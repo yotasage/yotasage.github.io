@@ -26,7 +26,7 @@ import {
   switchSolveFor,
   Tone,
 } from '../../lib/simsetup/calc';
-import { DigitGrouping, NumberFormat } from '../../lib/simsetup/numbers';
+import { DigitGrouping, NumberFormat, parseQuantity } from '../../lib/simsetup/numbers';
 import { useI18n } from '../../lib/ui/i18n';
 import { useExperienceMode } from '../../lib/ui/mode';
 import { useDesignSystemPage } from '../../lib/ui/theme';
@@ -571,6 +571,23 @@ export default function SimSetup({ references }: { references: BibEntry[] }) {
                         >
                           {t('simsetup.rules.openTheory')}
                         </button>
+                        <Link
+                          href={`/stimulus/main?${(() => {
+                            const parsedTstart = parseQuantity(box1.text.tstart, 's');
+                            return new URLSearchParams({
+                              ...(box1Result.values.fs ? { fs: String(box1Result.values.fs) } : {}),
+                              ...(box1Result.values.f0 ? { f0: String(box1Result.values.f0) } : {}),
+                              ...(box1Result.values.ncyc ? { ncyc: String(Math.round(box1Result.values.ncyc)) } : {}),
+                              ...(box1Result.values.npts ? { n: String(Math.round(box1Result.values.npts)) } : {}),
+                              ...(parsedTstart.ok && parsedTstart.value > 0
+                                ? { tstart: String(parsedTstart.value) }
+                                : {}),
+                            }).toString();
+                          })()}`}
+                          className={styles.buttonGhost}
+                        >
+                          {t('simsetup.rules.openStimulus')}
+                        </Link>
                         <Link
                           href={`/fft/main?${new URLSearchParams({
                             ...(box1Result.values.fs ? { fs: String(box1Result.values.fs) } : {}),

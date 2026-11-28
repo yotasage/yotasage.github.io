@@ -63,6 +63,10 @@ export const en = {
   'home.tool.simsetup.category': 'Signal processing',
   'home.tool.simsetup.desc':
     'Compute coherent sampling parameters (f₀, Fs, Ncyc, Npts) for FFTs and simulations, and validate them against prime-ratio and power-of-two rules.',
+  'home.tool.stimulus.title': 'Stimulus generator',
+  'home.tool.stimulus.category': 'Signal processing',
+  'home.tool.stimulus.desc':
+    'Synthesize coherent multi-tone, PRBS (PRBS-7 to PRBS-31), and ramp waveforms with optional additive noise and timing jitter — export as SPICE PWL, CSV, NumPy .npy, or WAV.',
   'home.tool.fft.title': 'FFT & spectrum analyzer',
   'home.tool.fft.category': 'Signal processing',
   'home.tool.fft.desc':
@@ -156,6 +160,7 @@ export const en = {
   'home.tool.derivative.tags': 'Orders 1–4|Chain · Product · Quotient|Tangent line|Step-by-step & theory|Identities',
   'home.tool.boolean.tags': 'Truth tables|TikZ · IEEE circuits|WaveDrom timing|DFF · Delays|K-Map · QM',
   'home.tool.simsetup.tags': 'Coherent sampling|FFT|Powers of 2|Prime ratios',
+  'home.tool.stimulus.tags': 'Multi-tone · PRBS · Ramps|Noise · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
   'home.tool.resistor.tags': 'E3–E192|Colour bands|SMD · EIA-96|Combinations|Temp design',
   'home.tool.smith.tags': 'Z · Y · ZY grids|Drag & snap|Auto-solver|Freq sweep|SVG · TikZ · S1P',
@@ -244,6 +249,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.simsetup.category': 'Signalbehandling',
   'home.tool.simsetup.desc':
     'Beregn koherente samplingsparametre (f₀, Fs, Ncyc, Npts) for FFT og simuleringer, og kontroller dem mot regler for primtall og toerpotenser.',
+  'home.tool.stimulus.title': 'Stimulusgenerator',
+  'home.tool.stimulus.category': 'Signalbehandling',
+  'home.tool.stimulus.desc':
+    'Syntetiser koherente flertone-, PRBS- (PRBS-7 til PRBS-31) og rampebølgeformer med valgfri støy og tidsjitter — eksporter som SPICE PWL, CSV, NumPy .npy eller WAV.',
   'home.tool.fft.title': 'FFT- og spektrumanalysator',
   'home.tool.fft.category': 'Signalbehandling',
   'home.tool.fft.desc':
@@ -337,6 +346,7 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.derivative.tags': 'Orden 1–4|Kjerne · Produkt · Brøk|Tangentlinje|Steg-for-steg og teori|Identiteter',
   'home.tool.boolean.tags': 'Sannhetstabeller|TikZ · IEEE-kretser|WaveDrom-tidsdiagram|DFF · Forsinkelser|K-kart · QM',
   'home.tool.simsetup.tags': 'Koherent sampling|FFT|Toerpotenser|Primtallsforhold',
+  'home.tool.stimulus.tags': 'Flertone · PRBS · Ramper|Støy · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
   'home.tool.resistor.tags': 'E3–E192|Fargebånd|SMD · EIA-96|Kombinasjoner|Temperaturdesign',
   'home.tool.smith.tags': 'Z · Y · ZY-rutenett|Dra og fest|Autoløser|Frekvenssveip|SVG · TikZ · S1P',

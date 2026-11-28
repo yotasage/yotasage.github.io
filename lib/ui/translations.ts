@@ -72,6 +72,7 @@ import { en as smithTheory2En, nb as smithTheory2Nb } from './i18n/smithTheory2'
 import { en as smithTheory3En, nb as smithTheory3Nb } from './i18n/smithTheory3';
 import { en as smithTheory4En, nb as smithTheory4Nb } from './i18n/smithTheory4';
 import { en as smithWhysEn, nb as smithWhysNb } from './i18n/smithWhys';
+import { en as stimulusEn, nb as stimulusNb } from './i18n/stimulus';
 import { en as textcaseEn, nb as textcaseNb } from './i18n/textcase';
 import { en as timedateEn, nb as timedateNb } from './i18n/timedate';
 import { en as timestampEn, nb as timestampNb } from './i18n/timestamp';
@@ -98,6 +99,7 @@ export const en = {
   ...calculusIdentitiesEn,
   ...fftEn,
   ...simsetupEn,
+  ...stimulusEn,
   ...smithCoreEn,
   ...smithExamplesEn,
   ...smithLearnEn,
@@ -184,6 +186,7 @@ export const nb: Record<TranslationKey, string> = {
   ...calculusIdentitiesNb,
   ...fftNb,
   ...simsetupNb,
+  ...stimulusNb,
   ...smithCoreNb,
   ...smithExamplesNb,
   ...smithLearnNb,

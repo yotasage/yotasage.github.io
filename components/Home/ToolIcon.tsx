@@ -2,7 +2,7 @@ import React from 'react';
 
 // Icons for the tool cards on the main page, in the style of components/PdfTools/ToolIcon.tsx. Filled shapes use
 // currentColor, which the <svg> sets to the tool's colour.
-export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'fft' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
+export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
 
 const SAMPLES: [number, number][] = [[6, 24], [12, 12], [18, 12], [24, 24], [30, 36], [36, 36], [42, 24]];
 
@@ -80,6 +80,15 @@ const ICONS: Record<HomeIconName, React.ReactNode> = {
       <path d="M4 24h40M6 24C12 5 18 5 24 24S36 43 42 24" opacity={0.45} />
       <path d="M12 24V12M18 24V12M30 24v12M36 24v12" />
       {SAMPLES.map(([x, y]) => <circle key={x} cx={x} cy={y} r={2.6} fill="currentColor" stroke="none" />)}
+    </>
+  ),
+  // Stimulus generator: composite multi-tone wave over a PRBS digital pulse train and ramp edge.
+  stimulus: (
+    <>
+      <path d="M5 17c3.5-8.5 7-8.5 10.5 0s7 8.5 10.5 0 5-7.5 8.5-2.5L43 8" />
+      <path d="M5 17h38" opacity={0.25} strokeDasharray="2.5 2.5" />
+      <path d="M5 38h5v-9h6v9h4v-9h8v9h5v-9h5v9h5" opacity={0.85} />
+      <circle cx={43} cy={8} r={2.3} fill="currentColor" stroke="none" />
     </>
   ),
   // Spectrum analyzer: axes with fundamental peak, harmonic spikes, and noise floor.

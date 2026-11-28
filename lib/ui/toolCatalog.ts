@@ -48,7 +48,7 @@ export const CATEGORY_GROUPS: readonly { id: CategoryGroupId; labelKey: Translat
 ];
 
 export const SITE_TOOLS: readonly SiteTool[] = [
-  // Electronics & RF (6)
+  // Electronics & RF (7)
   {
     id: 'simsetup',
     href: '/simsetup/main',
@@ -63,6 +63,24 @@ export const SITE_TOOLS: readonly SiteTool[] = [
     aliases: ['sim', 'coherent', 'sampling'],
     searchKeywords: [
       'fft', 'coherent', 'adc', 'spice', 'simulation', 'simsetup', 'f0', 'fs', 'ncyc', 'npts', 'sampling', 'nyquist', 'signal', 'dsp',
+    ],
+  },
+  {
+    id: 'stimulus',
+    href: '/stimulus/main',
+    group: 'electronics',
+    titleKey: 'home.tool.stimulus.title',
+    categoryKey: 'home.tool.stimulus.category',
+    descKey: 'home.tool.stimulus.desc',
+    icon: 'stimulus',
+    accentLight: '#4f46e5',
+    accentDark: '#818cf8',
+    tagsKey: 'home.tool.stimulus.tags',
+    aliases: ['stimulus', 'waveform', 'pwl', 'prbs', 'multitone', 'awg'],
+    searchKeywords: [
+      'stimulus', 'generator', 'waveform', 'multitone', 'multi-tone', 'schroeder', 'prbs', 'prbs7', 'prbs15', 'prbs31',
+      'lfsr', 'ramp', 'triangle', 'sawtooth', 'staircase', 'noise', 'pink', 'white', 'jitter', 'aperture', 'pwl',
+      'spice', 'ltspice', 'ngspice', 'csv', 'npy', 'numpy', 'wav', 'coherent', 'adc', 'dac', 'serdes', 'bølgeform',
     ],
   },
   {
