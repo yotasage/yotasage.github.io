@@ -38,6 +38,7 @@ const PREFIX_MAP: ReadonlyArray<{ prefixes: readonly string[]; groupId: string; 
   { prefixes: ['boolean.'], groupId: 'boolean', labelKey: 'home.tool.boolean.title' },
   { prefixes: ['simsetup.'], groupId: 'simsetup', labelKey: 'home.tool.simsetup.title' },
   { prefixes: ['fft.'], groupId: 'fft', labelKey: 'home.tool.fft.title' },
+  { prefixes: ['plotter.'], groupId: 'plotter', labelKey: 'home.tool.plotter.title' },
   { prefixes: ['resistor.'], groupId: 'resistor', labelKey: 'home.tool.resistor.title' },
   { prefixes: ['smith.'], groupId: 'smith', labelKey: 'home.tool.smith.title' },
   { prefixes: ['pcb.'], groupId: 'pcb', labelKey: 'home.tool.pcb.title' },

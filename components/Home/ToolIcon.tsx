@@ -2,7 +2,7 @@ import React from 'react';
 
 // Icons for the tool cards on the main page, in the style of components/PdfTools/ToolIcon.tsx. Filled shapes use
 // currentColor, which the <svg> sets to the tool's colour.
-export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
+export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
 
 const SAMPLES: [number, number][] = [[6, 24], [12, 12], [18, 12], [24, 24], [30, 36], [36, 36], [42, 24]];
 
@@ -98,6 +98,17 @@ const ICONS: Record<HomeIconName, React.ReactNode> = {
       <path d="M9 34h4l3-22 3 22h5l2-12 2 12h4l2-7 2 7h5" />
       <circle cx={16} cy={12} r={2.3} fill="currentColor" stroke="none" />
       <path d="M9 30h32" opacity={0.35} strokeDasharray="2.5 2.5" />
+    </>
+  ),
+  // Plotter & waveform viewer: Matplotlib axes frame, dual traces, and vertical A/B cursors.
+  plotter: (
+    <>
+      <rect x={6} y={8} width={36} height={30} rx={2.5} opacity={0.55} />
+      <path d="M9 31C13 31 15 14 20 14s6 12 11 10 5-7 8-7" />
+      <path d="M9 24c4 5 8 7 13 2s9-10 17-3" opacity={0.55} />
+      <path d="M19 8v30M31 8v30" opacity={0.45} strokeDasharray="2.5 2.5" />
+      <circle cx={19} cy={14.5} r={2.3} fill="currentColor" stroke="none" />
+      <circle cx={31} cy={24} r={2.3} fill="currentColor" stroke="none" />
     </>
   ),
   qrcode: (

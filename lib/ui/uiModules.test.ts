@@ -61,8 +61,8 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageLike 
 const tEn = (key: TranslationKey) => translate('en', key);
 const tNb = (key: TranslationKey) => translate('nb', key);
 
-test('toolCatalog: 29 tools partitioned cleanly into 4 balanced categories', () => {
-  assert.equal(SITE_TOOLS.length, 29);
+test('toolCatalog: 30 tools partitioned cleanly into 4 balanced categories', () => {
+  assert.equal(SITE_TOOLS.length, 30);
   assert.equal(CATEGORY_GROUPS.length, 4);
 
   const counts = { electronics: 0, math: 0, media: 0, utilities: 0 };
@@ -75,7 +75,7 @@ test('toolCatalog: 29 tools partitioned cleanly into 4 balanced categories', () 
     ids.add(tool.id);
     hrefs.add(tool.href);
   }
-  assert.deepEqual(counts, { electronics: 7, math: 4, media: 4, utilities: 14 });
+  assert.deepEqual(counts, { electronics: 8, math: 4, media: 4, utilities: 14 });
 
   const allPdfIds = new Set(ALL_PDF_TOOLS.map((p) => p.id));
   assert.equal(POPULAR_PDF_TOOL_IDS.length, 10);

@@ -13,6 +13,7 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { parseTextDataset, parseUploadedFile } from '../../lib/fft/data/parsers';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
+import { consumeFftHandoff } from '../../lib/waveforms/handoff';
 import { runAnalysisAsync } from '../../lib/fft/worker/client';
 import {
   decodeSettingsHash,
@@ -111,6 +112,66 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         f0Hint: q.f0 ?? prev.f0Hint,
         n: q.n ? Math.min(prev.n, Math.max(16, Math.round(q.n))) : prev.n,
       }));
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('handoff') === '1') {
+      const payload = consumeFftHandoff(true);
+      if (payload && payload.samples.length >= 8) {
+        const n = payload.samples.length;
+        const timeArr = new Float64Array(n);
+        const valArr = Float64Array.from(payload.samples);
+        let minV = Infinity;
+        let maxV = -Infinity;
+        for (let i = 0; i < n; i++) {
+          timeArr[i] = i / payload.sampleRateHz;
+          if (valArr[i] < minV) minV = valArr[i];
+          if (valArr[i] > maxV) maxV = valArr[i];
+        }
+        const ds: ParsedDataset = {
+          id: `handoff-${payload.createdAt}`,
+          name: `${payload.sourceLabel} (from Plotter)`,
+          format: 'csv',
+          rows: n,
+          columns: [
+            {
+              index: 0,
+              name: 'Time',
+              unit: 's',
+              kind: 'float',
+              min: 0,
+              max: timeArr[n - 1] ?? 0,
+              nonFiniteCount: 0,
+              isMonotonic: true,
+            },
+            {
+              index: 1,
+              name: payload.sourceLabel,
+              unit: payload.unit || 'V',
+              kind: 'float',
+              min: minV,
+              max: maxV,
+              nonFiniteCount: 0,
+              isMonotonic: false,
+            },
+          ],
+          data: [timeArr, valArr],
+          defaultTimeCol: 0,
+          defaultSigACol: 1,
+          defaultSigBCol: null,
+          defaultKind: 'single',
+          defaultFs: payload.sampleRateHz,
+          defaultFullScale: Math.max(Math.abs(minV), Math.abs(maxV)) || 1,
+          defaultBits: null,
+          defaultBand: null,
+          notes: 'Imported directly from Plotter & Waveform Viewer',
+        };
+        setDatasets((prev) => [ds, ...prev]);
+        setCompareIds((prev) => [ds.id, ...prev]);
+        setActiveId(ds.id);
+        setActivePresetId(null);
+        setSignal(defaultSignalFor(ds));
+        setSetup(defaultSetupFor(ds));
+      }
     }
   }, []);
 

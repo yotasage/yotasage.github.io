@@ -71,6 +71,10 @@ export const en = {
   'home.tool.fft.category': 'Signal processing',
   'home.tool.fft.desc':
     'Analyze CSV, NumPy .npy, WAV, and SPICE .raw waveforms locally with SNDR, ENOB, SFDR, THD, Welch PSD, diagnostics, and Matplotlib-style PNG/SVG/PDF/TikZ exports.',
+  'home.tool.plotter.title': 'Plotter & waveform viewer',
+  'home.tool.plotter.category': 'Signal processing',
+  'home.tool.plotter.desc':
+    'Build publication-grade Matplotlib plots and inspect CSV, TSV, SPICE .raw, and VCD waveforms locally — with A/B cursors, calculator, statistics, eye diagrams, and FFT hand-off.',
   'home.tool.resistor.title': 'Resistor lookup',
   'home.tool.resistor.category': 'Electronics',
   'home.tool.resistor.desc':
@@ -162,6 +166,7 @@ export const en = {
   'home.tool.simsetup.tags': 'Coherent sampling|FFT|Powers of 2|Prime ratios',
   'home.tool.stimulus.tags': 'Multi-tone · PRBS · Ramps|Noise · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
+  'home.tool.plotter.tags': 'CSV · SPICE .raw · VCD|Cursors · Eye · Stats|Calculator · Dual-Y|SVG · PDF · TikZ · Python',
   'home.tool.resistor.tags': 'E3–E192|Colour bands|SMD · EIA-96|Combinations|Temp design',
   'home.tool.smith.tags': 'Z · Y · ZY grids|Drag & snap|Auto-solver|Freq sweep|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistic view|To KiCad',
@@ -257,6 +262,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.fft.category': 'Signalbehandling',
   'home.tool.fft.desc':
     'Analyser CSV-, NumPy .npy-, WAV- og SPICE .raw-bølgeformer lokalt med SNDR, ENOB, SFDR, THD, Welch PSD, diagnostikk og Matplotlib-eksport til PNG/SVG/PDF/TikZ.',
+  'home.tool.plotter.title': 'Plotter og bølgeformviser',
+  'home.tool.plotter.category': 'Signalbehandling',
+  'home.tool.plotter.desc':
+    'Lag publikasjonsklare Matplotlib-plott og inspiser CSV-, TSV-, SPICE .raw- og VCD-bølgeformer lokalt — med A/B-markører, kalkulator, statistikk, øyediagram og FFT-overføring.',
   'home.tool.resistor.title': 'Motstandsoppslag',
   'home.tool.resistor.category': 'Elektronikk',
   'home.tool.resistor.desc':
@@ -348,6 +357,7 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.simsetup.tags': 'Koherent sampling|FFT|Toerpotenser|Primtallsforhold',
   'home.tool.stimulus.tags': 'Flertone · PRBS · Ramper|Støy · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
+  'home.tool.plotter.tags': 'CSV · SPICE .raw · VCD|Markører · Øye · Statistikk|Kalkulator · Dobbel-Y|SVG · PDF · TikZ · Python',
   'home.tool.resistor.tags': 'E3–E192|Fargebånd|SMD · EIA-96|Kombinasjoner|Temperaturdesign',
   'home.tool.smith.tags': 'Z · Y · ZY-rutenett|Dra og fest|Autoløser|Frekvenssveip|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistisk visning|Til KiCad',
