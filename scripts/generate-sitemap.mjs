@@ -1,6 +1,6 @@
 // Scans pages/ and writes public/sitemap.xml for static GitHub Pages deployment.
 // Runs on `npm install` / `npm ci` via postinstall (and can be run standalone).
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,11 @@ function escapeXml(value) {
     .replaceAll("'", '&apos;');
 }
 
+function isNoIndexPage(filePath) {
+  const source = readFileSync(filePath, 'utf8');
+  return /<PageHead\b[\s\S]*?\bnoIndex(?:\s*=\s*\{?\s*true\s*\}?)?(?=[\s/>])/.test(source);
+}
+
 function collectRoutes(dir, routes = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith('_')) continue;
@@ -35,7 +40,10 @@ function collectRoutes(dir, routes = []) {
     const baseName = entry.name.slice(0, -ext.length);
     if (baseName.startsWith('_') || baseName === '404' || baseName === '500') continue;
 
-    const relPath = relative(pagesDir, join(dir, entry.name)).split(sep).join(posix.sep);
+    const fullPath = join(dir, entry.name);
+    if (isNoIndexPage(fullPath)) continue;
+
+    const relPath = relative(pagesDir, fullPath).split(sep).join(posix.sep);
     const withoutExt = relPath.slice(0, -ext.length);
 
     let route;

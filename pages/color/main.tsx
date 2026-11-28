@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/color';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import ColorFormatsPanel from '../../components/Color/ColorFormatsPanel';

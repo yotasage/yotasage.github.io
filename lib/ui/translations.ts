@@ -1,3 +1,4 @@
+import { registerI18n } from './i18nCore';
 import { en as baseEn, nb as baseNb } from './i18n/base';
 import { en as booleanEn, nb as booleanNb } from './i18n/boolean';
 import { en as booleanCatalogEn, nb as booleanCatalogNb } from './i18n/booleanCatalog';
@@ -10,6 +11,7 @@ import { en as calculusIdentitiesEn, nb as calculusIdentitiesNb } from './i18n/c
 import { en as chmodEn, nb as chmodNb } from './i18n/chmod';
 import { en as colorEn, nb as colorNb } from './i18n/color';
 import { en as commonEn, nb as commonNb } from './i18n/common';
+import { en as crcEn, nb as crcNb } from './i18n/crc';
 import { en as eeEn, nb as eeNb } from './i18n/ee';
 import { en as emCoreEn, nb as emCoreNb } from './i18n/emCore';
 import { en as emExamplesEn, nb as emExamplesNb } from './i18n/emExamples';
@@ -30,6 +32,7 @@ import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
 import { en as notepadEn, nb as notepadNb } from './i18n/notepad';
+import { en as numformatEn, nb as numformatNb } from './i18n/numformat';
 import { en as paintEn, nb as paintNb } from './i18n/paint';
 import { en as pcbEn, nb as pcbNb } from './i18n/pcb';
 import { en as pcbToolsEn, nb as pcbToolsNb } from './i18n/pcbTools';
@@ -126,7 +129,9 @@ export const en = {
   ...resistorRefEn,
   ...resistorTheoryEn,
   ...baseEn,
+  ...numformatEn,
   ...hashEn,
+  ...crcEn,
   ...chmodEn,
   ...colorEn,
   ...loremEn,
@@ -210,7 +215,9 @@ export const nb: Record<TranslationKey, string> = {
   ...resistorRefNb,
   ...resistorTheoryNb,
   ...baseNb,
+  ...numformatNb,
   ...hashNb,
+  ...crcNb,
   ...chmodNb,
   ...colorNb,
   ...loremNb,
@@ -252,3 +259,5 @@ export const TRANSLATIONS: Record<Locale, Record<TranslationKey, string>> = {
   en,
   nb,
 };
+
+registerI18n(en, nb);

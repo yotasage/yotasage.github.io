@@ -6,10 +6,11 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 3000",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.strict.json --noEmit",
+    "test": "node scripts/run-unit-tests.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "generate:meta": "node scripts/generate-page-meta.mjs",
     "build:export": "node scripts/build-export.mjs",
-    "verify": "npm run typecheck && npm run check:repo && npm run build:export",
+    "verify": "npm run typecheck && npm test && npm run check:repo && npm run build:export",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-pdf-wasm-assets.mjs && node scripts/copy-3d-assets.mjs && node scripts/copy-qr-assets.mjs && node scripts/copy-monaco-assets.mjs && node scripts/copy-fonts.mjs && node scripts/copy-flags.mjs && node scripts/copy-pyodide-assets.mjs && node scripts/copy-xterm-assets.mjs && node scripts/collect-licenses.mjs && node scripts/generate-sitemap.mjs && node scripts/generate-page-meta.mjs"
   },
   "dependencies": {

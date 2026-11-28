@@ -92,6 +92,7 @@ try {
   const build = spawnSync(process.execPath, [nextBin, 'build'], {
     cwd: root,
     stdio: 'inherit',
+    env: { ...process.env, NODE_ENV: 'production' },
   });
 
   if (build.error) {

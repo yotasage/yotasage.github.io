@@ -5,7 +5,7 @@ import { solveDerivative } from '../calculus/differentiate';
 import { solveIntegral } from '../calculus/integrate';
 import { simplifyBoolean } from '../boolean/simplify';
 import { LOCALES, TRANSLATIONS, en, nb } from './translations';
-import { translate } from './i18n';
+import { translate } from './i18nCore';
 import { localizeCalculusStep } from './localizeCalculusStep';
 import { localizeBooleanStep } from './localizeBooleanStep';
 import {

@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/base64';
 import React from 'react';
 
 import Decoder from '../../components/Base64Image/Decoder';

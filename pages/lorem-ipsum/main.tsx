@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/lorem';
 import React from 'react';
 
 import LoremGuide from '../../components/Lorem/LoremGuide';

@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/emsim';
 import React from 'react';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';

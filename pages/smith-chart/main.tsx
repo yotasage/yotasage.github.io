@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/smith';
 import { useRouter } from 'next/router';
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 

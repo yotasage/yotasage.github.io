@@ -1,22 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { LOCALES, Locale, TRANSLATIONS, TranslationKey } from './translations';
+import { getI18nRevision, LOCALES, subscribeI18n, translate } from './i18nCore';
+import type { Locale, TranslationKey, TranslationVars } from './i18nCore';
 
-export type { Locale, TranslationKey } from './translations';
+export type { I18nDictModule, Locale, TranslationKey, TranslationVars } from './i18nCore';
+export { hasTranslationKey, LOCALES, registerI18n, registerI18nModules, translate } from './i18nCore';
 
 const STORAGE_KEY = 'site.lang';
 
 function isLocale(value: string | null): value is Locale {
   return value === 'en' || value === 'nb';
-}
-
-export type TranslationVars = Record<string, string | number>;
-
-function interpolate(template: string, vars?: TranslationVars): string {
-  if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
-  );
 }
 
 export type TFunc = (key: TranslationKey | (string & {}), vars?: TranslationVars) => string;
@@ -27,17 +20,6 @@ export interface I18nContextValue {
   toggleLocale: () => void;
   t: TFunc;
   locales: readonly Locale[];
-}
-
-export function translate(
-  locale: Locale,
-  key: TranslationKey | (string & {}),
-  vars?: TranslationVars,
-): string {
-  const activeDict = TRANSLATIONS[locale] as Record<string, string>;
-  const fallbackDict = TRANSLATIONS.en as Record<string, string>;
-  const raw = activeDict[key] ?? fallbackDict[key] ?? key;
-  return interpolate(raw, vars);
 }
 
 function defaultT(key: TranslationKey | (string & {}), vars?: TranslationVars): string {
@@ -54,6 +36,12 @@ const I18nContext = createContext<I18nContextValue>({
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('en');
+  const [dictRev, setDictRev] = useState<number>(() => getI18nRevision());
+
+  useEffect(() => {
+    setDictRev(getI18nRevision());
+    return subscribeI18n(() => setDictRev(getI18nRevision()));
+  }, []);
 
   useEffect(() => {
     try {
@@ -89,12 +77,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback(
     (key: TranslationKey | (string & {}), vars?: TranslationVars): string => {
-      const activeDict = TRANSLATIONS[locale] as Record<string, string>;
-      const fallbackDict = TRANSLATIONS.en as Record<string, string>;
-      const raw = activeDict[key] ?? fallbackDict[key] ?? key;
-      return interpolate(raw, vars);
+      void dictRev;
+      return translate(locale, key, vars);
     },
-    [locale],
+    [locale, dictRev],
   );
 
   const value = useMemo<I18nContextValue>(

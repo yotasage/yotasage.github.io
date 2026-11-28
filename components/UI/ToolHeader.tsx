@@ -1,16 +1,17 @@
 import Link from 'next/link';
 import React from 'react';
 
+import { useCommandPalette } from '../../lib/ui/commandPalette';
 import { useI18n } from '../../lib/ui/i18n';
 import { useWideView } from '../../lib/ui/layout';
 import { useMathSettings } from '../../lib/ui/mathSettings';
 import { ExperienceMode, useExperienceMode } from '../../lib/ui/mode';
+import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useShareModal } from '../../lib/ui/shareModal';
 import { ResolvedTheme, useTheme } from '../../lib/ui/theme';
 import styles from '../../styles/DesignSystem.module.css';
 import HomeIcon from '../icons/home';
 import PillTabs, { PillTabItem } from './PillTabs';
-import SettingsModal from './SettingsModal';
 
 export interface WorkspaceTab<T extends string = string> {
   id: T;
@@ -21,6 +22,7 @@ export interface WorkspaceTab<T extends string = string> {
 export interface ToolHeaderProps<T extends string = string> {
   title: string;
   isHome?: boolean;
+  titleAsSpan?: boolean;
   hardHomeLink?: boolean;
   brandIcon?: React.ReactNode;
   workspaces?: readonly WorkspaceTab<T>[];
@@ -151,11 +153,31 @@ function QrShareIcon() {
   );
 }
 
+function SearchJumpIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
 const EXPERIENCE_MODES: readonly ExperienceMode[] = ['quick', 'standard', 'teaching'];
 
 export default function ToolHeader<T extends string = string>({
   title,
   isHome = false,
+  titleAsSpan = false,
   hardHomeLink = false,
   brandIcon,
   workspaces,
@@ -173,9 +195,11 @@ export default function ToolHeader<T extends string = string>({
   const { wide, mounted: wideMounted, toggleWide } = useWideView();
   const { isDefault: mathIsDefault, mounted: mathMounted } = useMathSettings();
   const { open: shareOpen, openShareModal } = useShareModal();
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const { open: settingsOpen, openSettingsModal } = useSettingsModal();
+  const { open: paletteOpen, openPalette } = useCommandPalette();
   const settingsBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const shareBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const cmdkBtnRef = React.useRef<HTMLButtonElement | null>(null);
 
   const workspaceItems: readonly PillTabItem<T>[] | undefined = workspaces;
   const activeTheme: ResolvedTheme = themeMounted ? theme : 'light';
@@ -195,8 +219,25 @@ export default function ToolHeader<T extends string = string>({
     };
   }, [wideActive]);
 
+  const handleSkipToContent = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const target =
+      document.getElementById('main-content') ??
+      document.querySelector<HTMLElement>('main');
+    if (!target) return;
+    event.preventDefault();
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    target.focus({ preventScroll: false });
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <header className={[styles.header, 'ds-no-print', className ?? ''].filter(Boolean).join(' ')}>
+      <a href="#main-content" className={styles.skipLink} onClick={handleSkipToContent}>
+        {t('common.skipToContent')}
+      </a>
+
       <div className={styles.headerInner}>
         <div className={styles.headerLeft}>
           {isHome ? (
@@ -226,7 +267,11 @@ export default function ToolHeader<T extends string = string>({
 
           <div className={styles.titleGroup}>
             {!isHome && <span className={styles.accentDot} aria-hidden="true" />}
-            <h1 className={styles.title}>{title}</h1>
+            {isHome || titleAsSpan ? (
+              <span className={styles.title}>{title}</span>
+            ) : (
+              <h1 className={styles.title}>{title}</h1>
+            )}
           </div>
         </div>
 
@@ -246,7 +291,11 @@ export default function ToolHeader<T extends string = string>({
           {actions && <div className={styles.actionsSlot}>{actions}</div>}
 
           {showExperienceMode && (
-            <div className={styles.segmented} role="group" aria-label={t('header.experienceMode')}>
+            <div
+              className={[styles.segmented, styles.modeSegmented].join(' ')}
+              role="group"
+              aria-label={t('header.experienceMode')}
+            >
               {EXPERIENCE_MODES.map((m) => {
                 const active = mode === m;
                 return (
@@ -280,7 +329,11 @@ export default function ToolHeader<T extends string = string>({
             </button>
           )}
 
-          <div className={styles.segmented} role="group" aria-label={t('header.themeSelector')}>
+          <div
+            className={[styles.segmented, styles.hideOnMobile].join(' ')}
+            role="group"
+            aria-label={t('header.themeSelector')}
+          >
             <button
               type="button"
               aria-label={t('theme.light')}
@@ -333,7 +386,7 @@ export default function ToolHeader<T extends string = string>({
 
           <button
             type="button"
-            className={styles.langBtn}
+            className={[styles.langBtn, styles.hideOnMobile].join(' ')}
             onClick={toggleLocale}
             aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
             title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
@@ -347,6 +400,23 @@ export default function ToolHeader<T extends string = string>({
               <img src="/flags/no.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
               <span>NB</span>
             </span>
+          </button>
+
+          <button
+            ref={cmdkBtnRef}
+            type="button"
+            className={styles.cmdkBtn}
+            onClick={() => openPalette(cmdkBtnRef.current)}
+            aria-label={t('header.commandPaletteAria')}
+            title={`${t('header.commandPalette')} (Ctrl+K)`}
+            aria-haspopup="dialog"
+            aria-expanded={paletteOpen}
+            data-cmdk-trigger=""
+          >
+            <SearchJumpIcon />
+            <kbd className={styles.cmdkKbd} aria-hidden="true">
+              Ctrl K
+            </kbd>
           </button>
 
           <button
@@ -369,7 +439,7 @@ export default function ToolHeader<T extends string = string>({
             className={[styles.settingsBtn, hasCustomSettings ? styles.settingsBtnCustomized : '']
               .filter(Boolean)
               .join(' ')}
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => openSettingsModal(settingsBtnRef.current, 'general')}
             aria-label={t('header.settingsAria')}
             title={t('header.settings')}
             aria-haspopup="dialog"
@@ -381,12 +451,6 @@ export default function ToolHeader<T extends string = string>({
           </button>
         </div>
       </div>
-
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        triggerRef={settingsBtnRef}
-      />
     </header>
   );
 }

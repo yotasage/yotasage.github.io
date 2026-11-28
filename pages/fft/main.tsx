@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/fft';
 // FFT & Spectrum Analyzer page (/fft/main)
 import { useState } from 'react';
 import PageHead from '../../components/PageHead';

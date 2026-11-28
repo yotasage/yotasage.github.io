@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/simsetup';
 import Link from 'next/link';
 import React from 'react';
 

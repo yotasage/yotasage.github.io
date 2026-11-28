@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/pdf';
 import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 

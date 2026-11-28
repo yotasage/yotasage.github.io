@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/chmod';
 import React from 'react';
 
 import ChmodGuide from '../../components/Chmod/ChmodGuide';

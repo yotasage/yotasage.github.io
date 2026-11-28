@@ -6,6 +6,33 @@
    ToolHeader
    -------------------------------------------------------------------------- */
 
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 12px;
+  z-index: 120;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent);
+  color: var(--ds-accent-ink);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: var(--ds-shadow-elev);
+  transform: translateY(-200%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.skipLink:focus-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--ds-ink);
+  outline-offset: 2px;
+}
+
 .header {
   position: sticky;
   top: 0;
@@ -406,9 +433,125 @@
   color: #ffe600;
 }
 
+/* Command Palette Trigger Button */
+
+.cmdkBtn {
+  appearance: none;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-w) solid var(--ds-border);
+  background: var(--ds-well);
+  color: var(--ds-ink-2);
+  font-family: var(--ds-font-ui);
+  font-size: 0.75rem;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cmdkBtn:hover {
+  background: var(--ds-well-hover);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-ink);
+}
+
+.cmdkKbd {
+  font-family: var(--ds-font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ds-ink-3);
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--ds-surface-solid);
+  border: var(--ds-border-w) solid var(--ds-border);
+}
+
+:global(html[data-ds-theme="hc"]) .cmdkBtn {
+  background: #000000;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+:global(html[data-ds-theme="hc"]) .cmdkBtn:hover {
+  border-color: #ffe600;
+  color: #ffe600;
+}
+
+:global(html[data-ds-theme="hc"]) .cmdkKbd {
+  background: #000000;
+  border-color: #ffe600;
+  color: #ffe600;
+}
+
+@media (max-width: 960px) {
+  .cmdkKbd {
+    display: none;
+  }
+
+  .cmdkBtn {
+    width: 32px;
+    padding: 0;
+  }
+}
+
 /* --------------------------------------------------------------------------
    PillTabs
    -------------------------------------------------------------------------- */
+
+.pillTabsWrap {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: var(--ds-radius-pill);
+  overflow: hidden;
+}
+
+.pillTabsWrap::before,
+.pillTabsWrap::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 26px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.pillTabsWrap::before {
+  left: 1px;
+  border-top-left-radius: var(--ds-radius-pill);
+  border-bottom-left-radius: var(--ds-radius-pill);
+  background: linear-gradient(to right, var(--ds-well) 25%, transparent);
+}
+
+.pillTabsWrap::after {
+  right: 1px;
+  border-top-right-radius: var(--ds-radius-pill);
+  border-bottom-right-radius: var(--ds-radius-pill);
+  background: linear-gradient(to left, var(--ds-well) 25%, transparent);
+}
+
+.pillTabsWrap[data-overflow-left="true"]::before {
+  opacity: 1;
+}
+
+.pillTabsWrap[data-overflow-right="true"]::after {
+  opacity: 1;
+}
+
+:global(html[data-ds-theme="hc"]) .pillTabsWrap::before,
+:global(html[data-ds-theme="hc"]) .pillTabsWrap::after {
+  display: none;
+}
 
 .pillTabs {
   display: inline-flex;
@@ -669,16 +812,28 @@
 
 @media (max-width: 640px) {
   .headerInner {
-    padding: 8px 12px;
-    gap: 8px;
+    padding: 6px 12px;
+    gap: 6px 8px;
+    min-height: 48px;
   }
 
   .headerLeft {
-    gap: 7px;
+    gap: 6px;
+    flex: 1 1 auto;
   }
 
   .headerRight {
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  /* Theme & language remain 1 tap away inside Settings on compact phone screens. */
+  .hideOnMobile {
+    display: none;
+  }
+
+  .modeSegmented {
+    display: none;
   }
 
   .segBtn {
@@ -692,77 +847,25 @@
     min-width: 26px;
   }
 
-  .langBtn {
-    height: 30px;
-    padding: 0 8px;
-    font-size: 0.69rem;
-  }
-
-  .settingsBtn {
+  .settingsBtn,
+  .cmdkBtn {
     width: 30px;
     height: 30px;
   }
 
   .homePill {
     height: 30px;
-    padding: 0 9px 0 8px;
+    padding: 0 8px;
     font-size: 0.78rem;
   }
 
-  .title {
-    font-size: 0.9rem;
-  }
-}
-
-@media (max-width: 440px) {
-  .homeLabel {
-    display: none;
-  }
-
-  .homePill {
-    padding: 0 8px;
-  }
-
+  .homeLabel,
   .separator {
     display: none;
   }
 
-  .headerRight {
-    width: 100%;
-    justify-content: space-between;
-    gap: 4px;
-  }
-
-  .segBtn {
-    font-size: 0.69rem;
-    padding: 0 6px;
-    height: 25px;
-  }
-
-  .segBtnIcon {
-    padding: 0 5px;
-    min-width: 24px;
-  }
-
-  .langBtn {
-    height: 29px;
-    padding: 0 6px;
-    font-size: 0.66rem;
-    gap: 3px;
-  }
-
-  .settingsBtn {
-    width: 29px;
-    height: 29px;
-  }
-
-  .langItem {
-    gap: 3px;
-  }
-
-  .langFlag {
-    width: 13px;
-    height: 10px;
+  .title {
+    font-size: 0.92rem;
   }
 }
 

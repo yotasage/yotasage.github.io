@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/calculus';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 

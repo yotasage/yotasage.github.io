@@ -2,7 +2,7 @@ import React from 'react';
 
 // Icons for the tool cards on the main page, in the style of components/PdfTools/ToolIcon.tsx. Filled shapes use
 // currentColor, which the <svg> sets to the tool's colour.
-export type HomeIconName = 'base' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'fft' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
+export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'fft' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
 
 const SAMPLES: [number, number][] = [[6, 24], [12, 12], [18, 12], [24, 24], [30, 36], [36, 36], [42, 24]];
 
@@ -20,6 +20,19 @@ const ICONS: Record<HomeIconName, React.ReactNode> = {
       <path d="M13 36H6M9 33l-3 3 3 3" opacity={0.75} />
       <path d="M20 28h9M20 34h7M20 28v13" />
       <path d="M33 28l9 13M42 28l-9 13" />
+    </>
+  ),
+  // IEEE-754 & fixed-point inspector: segmented sign/exponent/mantissa bit bar above binary radix point 1.01.
+  numformat: (
+    <>
+      <rect x={5} y={8} width={8} height={11} rx={2} fill="currentColor" fillOpacity={0.22} />
+      <rect x={16} y={8} width={11} height={11} rx={2} />
+      <rect x={30} y={8} width={13} height={11} rx={2} opacity={0.75} />
+      <path d="M9 11.5v4M21.5 11.5v4M34.5 11.5v4M38.5 11.5v4" opacity={0.85} />
+      <path d="M8 29l3-3v13M8 39h6" />
+      <circle cx={19.5} cy={38} r={2.1} fill="currentColor" stroke="none" />
+      <rect x={24.5} y={26} width={8.5} height={13} rx={4.25} />
+      <path d="M37 29l3-3v13M37 39h5" />
     </>
   ),
   // Boolean simplifier: IEEE NAND gate with input/output leads and logic bubble.

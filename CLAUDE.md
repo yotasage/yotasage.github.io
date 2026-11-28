@@ -53,12 +53,13 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 
 ## Verifying changes
 
-- `npm run verify`: full verification pipeline — runs `npm run typecheck` (`tsc --noEmit` + `tsc -p tsconfig.strict.json --noEmit`), `npm run check:repo` (static-export bans, case-sensitive relative imports, 40 kB budget/ratcheted allowlist, licence coverage, route/PDF/OG consistency, EN/NB i18n parity, generated page metadata, and `package.json` ↔ `package-lock.json` sync), and `npm run build:export` (local static export into `out/`, automatically cleaning up temporary `next.config.mjs` and restoring `next-env.d.ts`). Run before saying a change is done.
+- `npm run verify`: full verification pipeline — runs `npm run typecheck` (`tsc --noEmit` + `tsc -p tsconfig.strict.json --noEmit`), `npm test` (Node 22 unit tests across `lib/**/*.test.ts` via `scripts/run-unit-tests.mjs`), `npm run check:repo` (static-export bans, case-sensitive relative imports, 40 kB budget/ratcheted allowlist, licence coverage, route/PDF/OG consistency, EN/NB i18n parity, generated page metadata, and `package.json` ↔ `package-lock.json` sync), and `npm run build:export` (local static export into `out/`, automatically cleaning up temporary `next.config.mjs` and restoring `next-env.d.ts`). Run before saying a change is done.
+- `npm test`: runs all unit tests under `lib/**/*.test.ts` via `scripts/run-unit-tests.mjs` (zero external dependencies; compiles with `tsc` to a temp dir and executes with Node's built-in `node:test`).
 - `npm run typecheck`: runs both the repo-wide `tsconfig.json` (`strict: false`) and `tsconfig.strict.json` (`strict: true`, `noUnusedLocals: true`, covering shared UI, equation, simsetup, and foundation modules).
 - `npm run build`: plain Next.js build (non-export); rewrites import paths in `next-env.d.ts` (`next dev` writes them back), so restore it with `git checkout -- next-env.d.ts` rather than committing the change. Prefer `npm run build:export` or `npm run verify` to match GitHub Pages CI.
 - `npm run dev`: dev server on port 3020 bound to `0.0.0.0` (the owner tests on a phone). Not 3000: the Live Preview
   extension of VS Code serves on `127.0.0.1:3000`, which wins over `0.0.0.0:3000` for `localhost`.
-- There are no unit-test or lint scripts; tool verification lives in `scripts/harness/`.
+- End-to-end tool verification harnesses live in `scripts/harness/`.
 
 ## Layout and conventions
 
@@ -73,7 +74,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   (`Cite this tool`/`Cite this page` opening [components/UI/CiteModal.tsx](components/UI/CiteModal.tsx) via
   [lib/citation.ts](lib/citation.ts), `Licenses`, `GitHub`, `Report an issue` paired with
   [.github/ISSUE_TEMPLATE/feedback.md](.github/ISSUE_TEMPLATE/feedback.md), plus per-page last-changed date, commit
-  link, and short SHA-256 content hash) to every page; on the main page only it is fixed to the bottom of the screen.
+  link, and short SHA-256 content hash) to every page in normal document flow.
 - Layouts must work at phone width.
 - PDF tools: 33 client-side tools / 34 routes under `pages/pdf/` (Phase 1–4 complete) registered in
   [lib/pdf/tools.ts](lib/pdf/tools.ts) (hub tiles on `/pdf/main`), using shared frames/grids/prompts in

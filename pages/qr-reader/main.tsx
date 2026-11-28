@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/qrreader';
 import React from 'react';
 
 import PageHead from '../../components/PageHead';

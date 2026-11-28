@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/timedate';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import PageHead from '../../components/PageHead';

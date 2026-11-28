@@ -1,21 +1,33 @@
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { getPageMeta, getProjectMeta } from '../lib/citation';
 import { useI18n } from '../lib/ui/i18n';
 import { useShareModal } from '../lib/ui/shareModal';
 import styles from '../styles/SiteFooter.module.css';
-import CiteModal from './UI/CiteModal';
+import type CiteModalComponent from './UI/CiteModal';
 
-// Shown under every page by pages/_app.tsx. `fixed` keeps it at the bottom of the screen (the main page).
+const CiteModal = dynamic(
+  // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .tsx.
+  () => import('./UI/CiteModal') as Promise<{ default: typeof CiteModalComponent }>,
+  { ssr: false },
+);
+
+// Shown under every page by pages/_app.tsx.
 export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
   const { pathname } = useRouter();
   const { t } = useI18n();
   const { open: shareOpen, openShareModal } = useShareModal();
   const [citeOpen, setCiteOpen] = useState(false);
+  const [citeLoaded, setCiteLoaded] = useState(false);
   const citeBtnRef = useRef<HTMLButtonElement | null>(null);
   const shareBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (citeOpen) setCiteLoaded(true);
+  }, [citeOpen]);
 
   const page = getPageMeta(pathname);
   const project = getProjectMeta();
@@ -142,13 +154,15 @@ export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
         </div>
       </footer>
 
-      <CiteModal
-        open={citeOpen}
-        onClose={() => setCiteOpen(false)}
-        page={page}
-        project={project}
-        triggerRef={citeBtnRef}
-      />
+      {citeLoaded && (
+        <CiteModal
+          open={citeOpen}
+          onClose={() => setCiteOpen(false)}
+          page={page}
+          project={project}
+          triggerRef={citeBtnRef}
+        />
+      )}
     </>
   );
 }

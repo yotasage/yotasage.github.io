@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/python';
 import PageHead from '../../components/PageHead';
 import PythonPlayground from '../../components/Python/PythonPlayground';
 import { useI18n } from '../../lib/ui/i18n';

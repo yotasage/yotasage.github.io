@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/examples';
 import styles from '../../styles/DesignSystem.module.css';
 
 export interface ExampleCardItem<Id extends string = string> {

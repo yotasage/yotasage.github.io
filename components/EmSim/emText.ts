@@ -1,9 +1,8 @@
 // Shared localization helpers for EM Simulation components and pure helpers.
 // Node harnesses default to 'en'; EmSimTool syncs the active UI locale via setEmLocale().
 
-import { translate } from '../../lib/ui/i18n';
+import { hasTranslationKey, translate } from '../../lib/ui/i18nCore';
 import type { Locale, TranslationKey } from '../../lib/ui/translations';
-import { TRANSLATIONS } from '../../lib/ui/translations';
 import type { JlcPart } from '../../lib/emsim/jlcCalc';
 import type { TraceKind } from '../../lib/emsim/structure';
 import { KIND_INFO } from '../../lib/emsim/structure';
@@ -25,7 +24,7 @@ export function emT(key: TranslationKey, vars?: Record<string, string | number>,
 }
 
 export function emHasKey(key: string): key is TranslationKey {
-  return key in TRANSLATIONS.en;
+  return hasTranslationKey(key);
 }
 
 export function topicTitle(id: string, locale: Locale = currentLocale): string {

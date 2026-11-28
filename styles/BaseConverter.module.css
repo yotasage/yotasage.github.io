@@ -21,12 +21,43 @@
   display: none;
 }
 
+.leadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 18px;
+}
+
 .lead {
-  margin: 0 0 18px;
+  margin: 0;
   max-width: 78ch;
   color: var(--ds-ink-2);
   font-size: 0.94rem;
   line-height: 1.55;
+}
+
+.siblingLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--ds-radius-sm);
+  border: var(--ds-border-w) solid var(--ds-border-strong);
+  background: var(--ds-surface-solid);
+  color: var(--ds-accent);
+  font-size: 0.83rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.siblingLink:hover,
+.siblingLink:focus-visible {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
 }
 
 /* --------------------------------------------------------------------------

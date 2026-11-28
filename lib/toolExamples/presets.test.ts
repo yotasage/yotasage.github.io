@@ -5,7 +5,9 @@ import { parseInBase } from '../base/convert';
 import { BASE64_IMAGE_EXAMPLES } from '../base64image/examples';
 import { CALC_EXAMPLES } from '../calc/examples';
 import { DERIVATIVE_EXAMPLES, INTEGRAL_EXAMPLES } from '../calculus/examples';
+import { CRC_EXAMPLES } from '../hash/crcExamples';
 import { HASH_ALGORITHMS } from '../hash/types';
+import { NUMFORMAT_EXAMPLES } from '../numformat/examples';
 import { SCRATCHPAD_EXAMPLE_PRESETS } from '../notepad/examples';
 import { PAINT_EXAMPLES } from '../paint/examples';
 import { PCB_EXAMPLE_PRESETS } from '../pcb/examples';
@@ -32,7 +34,9 @@ const KEYED_CATALOGS = [
   ['derivative', DERIVATIVE_EXAMPLES],
   ['calc', CALC_EXAMPLES],
   ['hash', HASH_EXAMPLES],
+  ['crc', CRC_EXAMPLES],
   ['base', BASE_EXAMPLES],
+  ['numformat', NUMFORMAT_EXAMPLES],
   ['textcase', TEXT_CASE_EXAMPLES],
   ['timestamp', TIMESTAMP_EXAMPLES],
   ['color', COLOR_EXAMPLES],

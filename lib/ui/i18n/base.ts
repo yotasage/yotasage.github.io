@@ -8,6 +8,7 @@ export const en = {
 
   'base.tab.converter': 'Converter',
   'base.tab.guide': 'Reference & guide',
+  'base.siblingNumFormat': 'IEEE-754 & fixed-point →',
 
   'base.quick.badge': 'Quick mode',
   'base.quick.bannerText': 'Showing direct converter and live base board only. Switch mode for bit inspector and step-by-step math.',
@@ -183,6 +184,7 @@ export const nb: Record<keyof typeof en, string> = {
 
   'base.tab.converter': 'Konverterer',
   'base.tab.guide': 'Oppslag og veiledning',
+  'base.siblingNumFormat': 'IEEE-754 og fastpunkt →',
 
   'base.quick.badge': 'Hurtigmodus',
   'base.quick.bannerText': 'Viser kun direktekonverterer og flertallsvisning. Bytt modus for bitinspektør og steg-for-steg-utregning.',

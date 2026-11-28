@@ -1,18 +1,21 @@
+import '../../lib/ui/i18nRegister/hash';
 import React from 'react';
 
+import CrcCalculator from '../../components/Hash/CrcCalculator';
 import HashGuide from '../../components/Hash/HashGuide';
 import HashWorkbench from '../../components/Hash/HashWorkbench';
 import PageHead from '../../components/PageHead';
 import ExamplesGallery from '../../components/UI/ExamplesGallery';
 import TeachingCallout from '../../components/UI/TeachingCallout';
 import ToolHeader, { WorkspaceTab } from '../../components/UI/ToolHeader';
+import { CRC_EXAMPLES, type CrcExamplePreset } from '../../lib/hash/crcExamples';
 import { HASH_EXAMPLES, type HashExamplePreset } from '../../lib/toolExamples/presets';
 import { type TranslationKey, useI18n } from '../../lib/ui/i18n';
 import { useExperienceMode } from '../../lib/ui/mode';
 import { useDesignSystemPage } from '../../lib/ui/theme';
 import styles from '../../styles/Hash.module.css';
 
-type WorkspaceId = 'workbench' | 'examples' | 'guide';
+type WorkspaceId = 'workbench' | 'crc' | 'examples' | 'guide';
 
 export default function HashGeneratorPage() {
   useDesignSystemPage('#0369a1', '#38bdf8');
@@ -21,10 +24,20 @@ export default function HashGeneratorPage() {
 
   const [workspace, setWorkspace] = React.useState<WorkspaceId>('workbench');
   const [exampleRequest, setExampleRequest] = React.useState<{ preset: HashExamplePreset; seq: number } | null>(null);
+  const [crcExampleRequest, setCrcExampleRequest] = React.useState<{ preset: CrcExamplePreset; seq: number } | null>(null);
   const seqRef = React.useRef(0);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'crc' || tab === 'workbench' || tab === 'examples' || tab === 'guide') {
+      setWorkspace(tab);
+    }
+  }, []);
 
   const workspaces: readonly WorkspaceTab<WorkspaceId>[] = [
     { id: 'workbench', label: t('hash.workbench') },
+    { id: 'crc', label: t('crc.tab') },
     { id: 'examples', label: t('ex.tab') },
     { id: 'guide', label: t('hash.guide') },
   ];
@@ -41,6 +54,18 @@ export default function HashGeneratorPage() {
     [t],
   );
 
+  const crcExampleItems = React.useMemo(
+    () =>
+      CRC_EXAMPLES.map((ex) => ({
+        id: ex.id,
+        tag: t(ex.tagKey as TranslationKey),
+        code: ex.code,
+        title: t(ex.titleKey as TranslationKey),
+        description: t(ex.descKey as TranslationKey),
+      })),
+    [t],
+  );
+
   const handleSelectExample = React.useCallback((id: string) => {
     const preset = HASH_EXAMPLES.find((ex) => ex.id === id);
     if (!preset) return;
@@ -48,11 +73,18 @@ export default function HashGeneratorPage() {
     setWorkspace('workbench');
   }, []);
 
+  const handleSelectCrcExample = React.useCallback((id: string) => {
+    const preset = CRC_EXAMPLES.find((ex) => ex.id === id);
+    if (!preset) return;
+    setCrcExampleRequest({ preset, seq: ++seqRef.current });
+    setWorkspace('crc');
+  }, []);
+
   return (
     <div className={styles.page} data-ds="v2">
       <PageHead
         title={t('hash.pageTitle')}
-        description="Generate MD5, SHA-1, SHA-2, SHA-3, BLAKE2, RIPEMD-160, CRC32, and Adler-32 digests across multiple text or file inputs, verify against expected hashes, and compare outputs side by side."
+        description="Generate MD5, SHA-1, SHA-2, SHA-3, BLAKE2, RIPEMD-160, Adler-32, and custom 1–64 bit CRCs (CRC-8/16/24/32/64, Modbus, CCITT, custom polynomials, and lookup tables) entirely in your browser."
         path="/hash/main"
         ogImage="/og/home.png"
         ogAlt="yotasage.github.io browser engineering and document tools overview"
@@ -92,7 +124,11 @@ export default function HashGeneratorPage() {
             </div>
           )}
 
-          <HashWorkbench quickMode={mode === 'quick'} exampleRequest={exampleRequest} />
+          <HashWorkbench
+            quickMode={mode === 'quick'}
+            exampleRequest={exampleRequest}
+            onOpenCrc={() => setWorkspace('crc')}
+          />
 
           {mode === 'teaching' && (
             <div className={styles.teachingGrid}>
@@ -114,16 +150,45 @@ export default function HashGeneratorPage() {
 
         <section
           className={styles.workspacePanel}
+          hidden={workspace !== 'crc'}
+          aria-label={t('crc.tab')}
+        >
+          <p className={styles.lead}>{t('crc.lead')}</p>
+          <CrcCalculator quickMode={mode === 'quick'} exampleRequest={crcExampleRequest} />
+
+          {mode === 'teaching' && (
+            <div className={styles.teachingGrid}>
+              <TeachingCallout
+                title={t('crc.teaching.title')}
+                onTheoryClick={() => setWorkspace('guide')}
+              >
+                {t('crc.teaching.body')}
+              </TeachingCallout>
+            </div>
+          )}
+        </section>
+
+        <section
+          className={styles.workspacePanel}
           hidden={workspace !== 'examples'}
           aria-label={t('ex.tab')}
         >
-          <ExamplesGallery
-            title={t('ex.hash.title')}
-            subtitle={t('ex.hash.lead')}
-            items={exampleItems}
-            defaultActionLabel={t('ex.hash.action')}
-            onSelect={handleSelectExample}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+            <ExamplesGallery
+              title={t('ex.hash.title')}
+              subtitle={t('ex.hash.lead')}
+              items={exampleItems}
+              defaultActionLabel={t('ex.hash.action')}
+              onSelect={handleSelectExample}
+            />
+            <ExamplesGallery
+              title={t('crc.ex.sectionTitle')}
+              subtitle={t('crc.ex.sectionLead')}
+              items={crcExampleItems}
+              defaultActionLabel={t('crc.ex.action')}
+              onSelect={handleSelectCrcExample}
+            />
+          </div>
         </section>
 
         <section

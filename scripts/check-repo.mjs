@@ -412,16 +412,19 @@ function checkRoutesAndMeta() {
   const errors = [];
   const pagesDir = join(root, 'pages');
 
-  // 5a. Every pages/<tool>/main.tsx is linked from pages/index.tsx
+  // 5a. Every pages/<tool>/main.tsx is linked from pages/index.tsx (or lib/ui/toolCatalog.ts)
   const indexText = readFileSync(join(pagesDir, 'index.tsx'), 'utf8');
+  const catalogPath = join(root, 'lib', 'ui', 'toolCatalog.ts');
+  const catalogText = existsSync(catalogPath) ? readFileSync(catalogPath, 'utf8') : '';
+  const combinedCatalog = `${indexText}\n${catalogText}`;
   for (const entry of readdirSync(pagesDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith('_') || entry.name === 'api') continue;
     const toolDir = join(pagesDir, entry.name);
     const hasMain = [...PAGE_EXTENSIONS].some((ext) => existsExactCase(join(toolDir, `main${ext}`), true));
     if (!hasMain) continue;
     const expectedHref = `/${entry.name}/main`;
-    if (!indexText.includes(`'${expectedHref}'`) && !indexText.includes(`"${expectedHref}"`)) {
-      errors.push(`pages/${entry.name}/main.tsx is not linked ('${expectedHref}') from pages/index.tsx`);
+    if (!combinedCatalog.includes(`'${expectedHref}'`) && !combinedCatalog.includes(`"${expectedHref}"`)) {
+      errors.push(`pages/${entry.name}/main.tsx is not linked ('${expectedHref}') from pages/index.tsx or lib/ui/toolCatalog.ts`);
     }
   }
 
@@ -492,6 +495,30 @@ function checkRoutesAndMeta() {
     const full = join(root, 'public', normalized);
     if (!existsExactCase(full, true)) {
       errors.push(`${sourceFile}: ogImage '${ogPath}' does not exist at public/${normalized}`);
+    }
+  }
+
+  // 5d. Public hygiene & sitemap noIndex exclusion
+  if (existsSync(join(root, 'public', 'assets', 'aistudio'))) {
+    errors.push('public/assets/aistudio/ must not exist (remove scratch files before deploy)');
+  }
+  const sitemapPath = join(root, 'public', 'sitemap.xml');
+  if (existsSync(sitemapPath)) {
+    const sitemapText = readFileSync(sitemapPath, 'utf8');
+    const noIndexRe = /<PageHead\b[\s\S]*?\bnoIndex(?:\s*=\s*\{?\s*true\s*\}?)?(?=[\s/>])/;
+    for (const file of allPageFiles) {
+      const rel = toPosix(file);
+      const base = rel.split('/').pop();
+      const stem = base.slice(0, -extname(base).length);
+      if (stem.startsWith('_') || stem === '404' || stem === '500') continue;
+      const text = readFileSync(file, 'utf8');
+      if (!noIndexRe.test(text)) continue;
+      const relFromPages = relative(pagesDir, file).split(sep).join(posix.sep);
+      const withoutExt = relFromPages.slice(0, -extname(relFromPages).length);
+      const route = withoutExt === 'index' ? '/' : withoutExt.endsWith('/index') ? `/${withoutExt.slice(0, -'/index'.length)}` : `/${withoutExt}`;
+      if (sitemapText.includes(`<loc>https://yotasage.github.io${route}</loc>`)) {
+        errors.push(`public/sitemap.xml includes noIndex route '${route}' (run node scripts/generate-sitemap.mjs)`);
+      }
     }
   }
 

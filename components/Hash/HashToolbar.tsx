@@ -23,6 +23,7 @@ interface HashToolbarProps {
   hashEmpty: boolean;
   onHashEmptyChange: (hashEmpty: boolean) => void;
   quickMode: boolean;
+  onOpenCrc?: () => void;
 }
 
 const GROUPS: readonly { id: AlgorithmGroup; labelKey: TranslationKey }[] = [
@@ -49,6 +50,7 @@ export default function HashToolbar({
   hashEmpty,
   onHashEmptyChange,
   quickMode,
+  onOpenCrc,
 }: HashToolbarProps) {
   const { t } = useI18n();
   const selectedSet = React.useMemo(() => new Set(selectedAlgorithms), [selectedAlgorithms]);
@@ -121,6 +123,15 @@ export default function HashToolbar({
                     </button>
                   );
                 })}
+                {group.id === 'checksum' && onOpenCrc && (
+                  <button
+                    type="button"
+                    className={styles.presetBtn}
+                    onClick={onOpenCrc}
+                  >
+                    {t('crc.openFromToolbar')}
+                  </button>
+                )}
               </div>
             </div>
           );

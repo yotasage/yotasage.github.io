@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/calculator';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import GuideView from '../../components/Calculator/GuideView';

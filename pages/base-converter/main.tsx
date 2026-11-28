@@ -1,3 +1,5 @@
+import '../../lib/ui/i18nRegister/base';
+import Link from 'next/link';
 import React from 'react';
 
 import BaseGuide from '../../components/Base/BaseGuide';
@@ -73,7 +75,12 @@ export default function NumberBaseConverterPage() {
           hidden={workspace !== 'converter'}
           aria-label={t('base.tab.converter')}
         >
-          <p className={styles.lead}>{t('base.lead')}</p>
+          <div className={styles.leadRow}>
+            <p className={styles.lead}>{t('base.lead')}</p>
+            <Link href="/number-formats/main" className={styles.siblingLink}>
+              {t('base.siblingNumFormat')}
+            </Link>
+          </div>
 
           {mode === 'quick' && (
             <div className={styles.quickBanner}>

@@ -32,6 +32,7 @@ import HashVerifierPanel from './HashVerifierPanel';
 interface HashWorkbenchProps {
   quickMode: boolean;
   exampleRequest?: { preset: HashExamplePreset; seq: number } | null;
+  onOpenCrc?: () => void;
 }
 
 interface WorkbenchField extends HashFieldEntry {
@@ -103,7 +104,11 @@ function digestsEqual(
   return true;
 }
 
-export default function HashWorkbench({ quickMode, exampleRequest = null }: HashWorkbenchProps) {
+export default function HashWorkbench({
+  quickMode,
+  exampleRequest = null,
+  onOpenCrc,
+}: HashWorkbenchProps) {
   const { t } = useI18n();
   const nextIdRef = React.useRef(3);
   const batchFileInputRef = React.useRef<HTMLInputElement>(null);
@@ -674,6 +679,7 @@ export default function HashWorkbench({ quickMode, exampleRequest = null }: Hash
         hashEmpty={hashEmpty}
         onHashEmptyChange={setHashEmpty}
         quickMode={quickMode}
+        onOpenCrc={onOpenCrc}
       />
 
       <HashVerifierPanel
