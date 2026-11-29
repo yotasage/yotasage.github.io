@@ -43,7 +43,7 @@ export default function PlotterGuide() {
           <h3>{t('plotter.guide.exportTitle')}</h3>
           <p>{t('plotter.guide.exportBody')}</p>
           <div className={styles.formulaRow}>
-            <KatexSpan text="\mathrm{Opening}\% = 100 \cdot \frac{\min(V_1) - \max(V_0)}{\mu_1 - \mu_0}" />
+            <KatexSpan text="\eta_{\mathrm{eye}} = \frac{V_{1,\min} - V_{0,\max}}{\mu_1 - \mu_0}" />
             <KatexSpan text="f_{\Delta} = \frac{1}{|\Delta X|}" />
           </div>
         </article>

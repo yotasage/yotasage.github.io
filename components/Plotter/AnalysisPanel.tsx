@@ -6,14 +6,20 @@ import {
   IconSliders as SlidersHorizontal,
 } from './PlotterIcons';
 import { useI18n } from '../../lib/ui/i18n';
+import { resolveCursorSample } from '../../lib/plotter/interaction';
 import {
   computeEyeDiagram,
   computePropagationDelay,
   computeWaveformMeasurements,
-  sampleAtX,
 } from '../../lib/plotter/measurements';
 import { computePolynomialRegression, computeStats } from '../../lib/plotter/stats';
-import { CursorState, FigureConfig, ResolvedTrace, formatEng } from '../../lib/plotter/types';
+import {
+  CursorSnapMode,
+  CursorState,
+  FigureConfig,
+  ResolvedTrace,
+  formatEng,
+} from '../../lib/plotter/types';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
 import styles from '../../styles/Plotter.module.css';
 
@@ -31,6 +37,8 @@ interface AnalysisPanelProps {
   onSelectActiveTrace: (id: string) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
+  onResetZoom: () => void;
+  onClearHomeLimits: () => void;
   onAddDerivedTrace: (expression: string, label: string, unit: string) => void;
 }
 
@@ -56,6 +64,8 @@ export default function AnalysisPanel({
   onSelectActiveTrace,
   onUpdateCursors,
   onUpdateFigure,
+  onResetZoom,
+  onClearHomeLimits,
   onAddDerivedTrace,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
@@ -118,8 +128,10 @@ export default function AnalysisPanel({
   }, [activeTrace, figure.regression.degree, winMin, winMax]);
 
   const yUnit = activeTrace?.config.unit ?? '';
-  const yA = activeTrace ? sampleAtX(activeTrace.x, activeTrace.y, cursors.a) : Number.NaN;
-  const yB = activeTrace ? sampleAtX(activeTrace.x, activeTrace.y, cursors.b) : Number.NaN;
+  const sampleA = resolveCursorSample(cursors.a, cursors.aTraceId, cursors.snapMode, activeTrace, traces);
+  const sampleB = resolveCursorSample(cursors.b, cursors.bTraceId, cursors.snapMode, activeTrace, traces);
+  const yA = sampleA.y;
+  const yB = sampleB.y;
   const dx = cursors.b - cursors.a;
   const dy = yB - yA;
   const invDx = Math.abs(dx) > 1e-18 ? Math.abs(1 / dx) : Number.NaN;
@@ -226,6 +238,20 @@ export default function AnalysisPanel({
 
           {tab === 'measurements' && (
             <>
+              <div className={styles.field} style={{ minWidth: '150px' }}>
+                <label className={styles.fieldLabel}>{t('plotter.snap.label')}</label>
+                <select
+                  className={styles.select}
+                  value={cursors.snapMode ?? 'free'}
+                  onChange={(e) =>
+                    onUpdateCursors({ snapMode: e.target.value as CursorSnapMode })
+                  }
+                >
+                  <option value="free">{t('plotter.snap.free')}</option>
+                  <option value="selected">{t('plotter.snap.selected')}</option>
+                  <option value="closest">{t('plotter.snap.closest')}</option>
+                </select>
+              </div>
               <div className={styles.field} style={{ width: '120px' }}>
                 <label className={styles.fieldLabel}>{t('plotter.scope.cursorA')}</label>
                 <input
@@ -481,7 +507,13 @@ export default function AnalysisPanel({
 
       {/* TAB 4: Figure Styling & Matplotlib Python Code */}
       {tab === 'style' && (
-        <StyleAndAxesPanel traces={traces} figure={figure} onUpdateFigure={onUpdateFigure} />
+        <StyleAndAxesPanel
+          traces={traces}
+          figure={figure}
+          onUpdateFigure={onUpdateFigure}
+          onResetZoom={onResetZoom}
+          onClearHomeLimits={onClearHomeLimits}
+        />
       )}
     </section>
   );

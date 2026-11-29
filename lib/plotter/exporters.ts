@@ -12,6 +12,7 @@ import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
 import { strToU8, zipSync } from 'fflate';
 import { formatDigitalValue } from '../waveforms/vcd';
 import { renderPlotCanvas } from './engine';
+import { computeMarkerLabelRect } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
 import { computeEyeDiagram } from './measurements';
 import { computeHistogram } from './stats';
@@ -124,9 +125,31 @@ export function exportPlotSvg(
   });
   out.push('</defs>');
 
+  const showXLabel = figure.showXLabel !== false;
+  const showYLabel = figure.showYLabel !== false;
+  const showXTicks = figure.showXTicks !== false;
+  const showYTicks = figure.showYTicks !== false;
+
   layout.subplots.forEach((sub, sIdx) => {
     const isBottom = sIdx === layout.subplots.length - 1;
     out.push(`<rect x="${sub.x}" y="${sub.y}" width="${sub.width}" height="${sub.height}" fill="${theme.axesBg}"/>`);
+
+    if (figure.showMinorGrid) {
+      for (let i = 0; i < layout.xDomain.ticks.length - 1; i++) {
+        const p0 = mapValueToPx(layout.xDomain.ticks[i].value, layout.xDomain, sub.x, sub.width);
+        const p1 = mapValueToPx(layout.xDomain.ticks[i + 1].value, layout.xDomain, sub.x, sub.width);
+        const pm = 0.5 * (p0 + p1);
+        out.push(`<line x1="${pm.toFixed(2)}" y1="${sub.y}" x2="${pm.toFixed(2)}" y2="${sub.y + sub.height}" stroke="${theme.grid}" stroke-opacity="0.55" stroke-width="0.6" stroke-dasharray="2 3"/>`);
+      }
+      if (sub.kind === 'analog') {
+        for (let i = 0; i < sub.yLeft.ticks.length - 1; i++) {
+          const p0 = mapValueToPx(sub.yLeft.ticks[i].value, sub.yLeft, sub.y, sub.height, true);
+          const p1 = mapValueToPx(sub.yLeft.ticks[i + 1].value, sub.yLeft, sub.y, sub.height, true);
+          const pm = 0.5 * (p0 + p1);
+          out.push(`<line x1="${sub.x}" y1="${pm.toFixed(2)}" x2="${sub.x + sub.width}" y2="${pm.toFixed(2)}" stroke="${theme.grid}" stroke-opacity="0.55" stroke-width="0.6" stroke-dasharray="2 3"/>`);
+        }
+      }
+    }
 
     if (figure.showGrid) {
       for (const tk of layout.xDomain.ticks) {
@@ -244,20 +267,24 @@ export function exportPlotSvg(
         out.push(`<text x="${(sub.x - 10).toFixed(1)}" y="${(yMid + 3.5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="${tr.config.color}">${escapeXml(tr.config.label)}</text>`);
       });
     } else {
-      for (const tk of sub.yLeft.ticks) {
-        const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
-        out.push(`<text x="${(sub.x - 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="11" fill="${theme.muted}">${escapeXml(tk.label)}</text>`);
+      if (showYTicks) {
+        for (const tk of sub.yLeft.ticks) {
+          const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
+          out.push(`<text x="${(sub.x - 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="11" fill="${theme.muted}">${escapeXml(tk.label)}</text>`);
+        }
       }
-      if (sub.yLeftLabel) {
+      if (showYLabel && sub.yLeftLabel) {
         out.push(`<text x="18" y="${(sub.y + sub.height / 2).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${theme.fg}" transform="rotate(-90 18 ${(sub.y + sub.height / 2).toFixed(1)})">${escapeXml(sub.yLeftLabel)}</text>`);
       }
       if (sub.yRight) {
         const col = sub.traces.find((t) => t.config.yAxis === 'right')?.config.color ?? theme.fg;
-        for (const tk of sub.yRight.ticks) {
-          const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
-          out.push(`<text x="${(sub.x + sub.width + 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="start" font-size="11" fill="${col}">${escapeXml(tk.label)}</text>`);
+        if (showYTicks) {
+          for (const tk of sub.yRight.ticks) {
+            const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
+            out.push(`<text x="${(sub.x + sub.width + 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="start" font-size="11" fill="${col}">${escapeXml(tk.label)}</text>`);
+          }
         }
-        if (sub.yRightLabel) {
+        if (showYLabel && sub.yRightLabel) {
           const rx = width - 16;
           const ry = sub.y + sub.height / 2;
           out.push(`<text x="${rx}" y="${ry.toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}" transform="rotate(90 ${rx} ${ry.toFixed(1)})">${escapeXml(sub.yRightLabel)}</text>`);
@@ -268,11 +295,13 @@ export function exportPlotSvg(
     out.push(`<rect x="${sub.x}" y="${sub.y}" width="${sub.width}" height="${sub.height}" fill="none" stroke="${theme.spine}" stroke-width="1.15"/>`);
 
     if (isBottom) {
-      for (const tk of layout.xDomain.ticks) {
-        const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
-        out.push(`<text x="${px.toFixed(1)}" y="${(sub.y + sub.height + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="${theme.muted}">${escapeXml(tk.label)}</text>`);
+      if (showXTicks) {
+        for (const tk of layout.xDomain.ticks) {
+          const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
+          out.push(`<text x="${px.toFixed(1)}" y="${(sub.y + sub.height + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="${theme.muted}">${escapeXml(tk.label)}</text>`);
+        }
       }
-      if (layout.xLabel) {
+      if (showXLabel && layout.xLabel) {
         out.push(`<text x="${(sub.x + sub.width / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="${theme.fg}">${escapeXml(layout.xLabel)}</text>`);
       }
     }
@@ -285,6 +314,90 @@ export function exportPlotSvg(
       if (val >= layout.xDomain.min && val <= layout.xDomain.max) {
         const px = mapValueToPx(val, layout.xDomain, first.x, first.width);
         out.push(`<line x1="${px.toFixed(1)}" y1="${first.y}" x2="${px.toFixed(1)}" y2="${last.y + last.height}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 3"/>`);
+      }
+    }
+  }
+
+  // Persistent trace markers in SVG (honoring custom movable textbox offset)
+  for (const m of figure.markers) {
+    const sub = layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') continue;
+    const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
+    const col = m.color || theme.cursorA;
+    const caption = m.label || `(${m.x.toPrecision(3)}, ${m.y.toPrecision(3)})`;
+    const estW = Math.max(46, caption.length * 6.8 + 14);
+    const { bx, by, boxW, boxH } = computeMarkerLabelRect(m, px, py, sub, estW, 20);
+    const lx = Math.max(bx, Math.min(bx + boxW, px));
+    const ly = Math.max(by, Math.min(by + boxH, py));
+    if (Math.hypot(lx - px, ly - py) > 4) {
+      out.push(
+        `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-width="1" stroke-dasharray="3 2"/>`
+      );
+    }
+    out.push(
+      `<polygon points="${px.toFixed(1)},${(py - 6).toFixed(1)} ${(px + 6).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + 6).toFixed(1)} ${(px - 6).toFixed(1)},${py.toFixed(1)}" fill="${col}" stroke="${theme.bg}" stroke-width="1.5"/>`
+    );
+    out.push(
+      `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="3" fill="${theme.axesBg}" fill-opacity="0.92" stroke="${col}" stroke-width="1"/>`
+    );
+    out.push(
+      `<text x="${(bx + 6).toFixed(1)}" y="${(by + 13.5).toFixed(1)}" font-size="10.5" font-weight="600" fill="${theme.fg}">${escapeXml(caption)}</text>`
+    );
+  }
+
+  // Persistent multi-line textboxes and arrows in SVG
+  for (const ann of figure.annotations) {
+    const sub = layout.subplots.find((s) => s.index === ann.subplot) ?? layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') continue;
+    const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
+    const col = ann.color || theme.fg;
+    if (ann.kind === 'textbox') {
+      const fontSize = ann.fontSize ?? 11.5;
+      const fontWeight = ann.fontWeight === 'normal' ? '400' : '600';
+      const align = ann.textAlign ?? 'left';
+      const pad = ann.padding ?? 8;
+      const bgOpacity = ann.bgOpacity ?? 0.92;
+      const borderWidth = ann.borderWidth ?? 1.2;
+      const lines = (ann.text || 'Note').split('\n');
+      const lineH = Math.round(fontSize * 1.35);
+      const maxChars = Math.max(...lines.map((l) => l.length), 4);
+      const boxW = Math.max(48, maxChars * (fontSize * 0.62) + pad * 2);
+      const boxH = lines.length * lineH + pad * 1.5;
+      const topY = py - boxH / 2;
+      if (bgOpacity > 0 || borderWidth > 0) {
+        out.push(
+          `<rect x="${px.toFixed(1)}" y="${topY.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" rx="3" fill="${ann.bgColor || theme.axesBg}" fill-opacity="${bgOpacity.toFixed(2)}" stroke="${col}" stroke-width="${borderWidth.toFixed(1)}"/>`
+        );
+      }
+      const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
+      const tx = align === 'center' ? px + boxW / 2 : align === 'right' ? px + boxW - pad : px + pad;
+      lines.forEach((line, li) => {
+        const ty = topY + pad * 0.75 + (li + 0.78) * lineH;
+        out.push(
+          `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${col}">${escapeXml(line)}</text>`
+        );
+      });
+    } else {
+      const px2 = mapValueToPx(ann.x2 ?? ann.x, layout.xDomain, sub.x, sub.width);
+      const py2 = mapValueToPx(ann.y2 ?? ann.y, yDom, sub.y, sub.height, true);
+      const ang = Math.atan2(py - py2, px - px2);
+      const a1x = px - 10 * Math.cos(ang - Math.PI / 6);
+      const a1y = py - 10 * Math.sin(ang - Math.PI / 6);
+      const a2x = px - 10 * Math.cos(ang + Math.PI / 6);
+      const a2y = py - 10 * Math.sin(ang + Math.PI / 6);
+      out.push(`<line x1="${px2.toFixed(1)}" y1="${py2.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${col}" stroke-width="1.8"/>`);
+      out.push(`<polygon points="${px.toFixed(1)},${py.toFixed(1)} ${a1x.toFixed(1)},${a1y.toFixed(1)} ${a2x.toFixed(1)},${a2y.toFixed(1)}" fill="${col}"/>`);
+      if (ann.text) {
+        const lines = ann.text.split('\n');
+        lines.forEach((line, li) => {
+          out.push(
+            `<text x="${px2.toFixed(1)}" y="${(py2 - 8 - (lines.length - 1 - li) * 14).toFixed(1)}" text-anchor="middle" font-size="${ann.fontSize ?? 11}" font-weight="600" fill="${col}">${escapeXml(line)}</text>`
+          );
+        });
       }
     }
   }
@@ -389,11 +502,16 @@ export async function exportPlotPdf(
       }
     }
 
-    if (sub.kind === 'analog') {
+    const showXLabelPdf = figure.showXLabel !== false;
+    const showXTicksPdf = figure.showXTicks !== false;
+    const showYTicksPdf = figure.showYTicks !== false;
+
+    if (sub.kind === 'analog' && showYTicksPdf) {
       for (const tk of sub.yLeft.ticks) {
         const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
-        const tw = font.widthOfTextAtSize(tk.label, 9);
-        page.drawText(tk.label, {
+        const safeLabel = tk.label.replace(/µ/g, 'u');
+        const tw = font.widthOfTextAtSize(safeLabel, 9);
+        page.drawText(safeLabel, {
           x: sub.x - tw - 6,
           y: toPdfY(py) - 3,
           size: 9,
@@ -404,25 +522,93 @@ export async function exportPlotPdf(
     }
 
     if (isBottom) {
-      for (const tk of layout.xDomain.ticks) {
-        const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
-        const tw = font.widthOfTextAtSize(tk.label, 9);
-        page.drawText(tk.label, {
-          x: px - tw / 2,
-          y: toPdfY(sub.y + sub.height + 15),
-          size: 9,
-          font,
-          color: rgb(cFg[0], cFg[1], cFg[2]),
-        });
+      if (showXTicksPdf) {
+        for (const tk of layout.xDomain.ticks) {
+          const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
+          const safeLabel = tk.label.replace(/µ/g, 'u');
+          const tw = font.widthOfTextAtSize(safeLabel, 9);
+          page.drawText(safeLabel, {
+            x: px - tw / 2,
+            y: toPdfY(sub.y + sub.height + 15),
+            size: 9,
+            font,
+            color: rgb(cFg[0], cFg[1], cFg[2]),
+          });
+        }
       }
-      if (layout.xLabel) {
-        const lw = fontBold.widthOfTextAtSize(layout.xLabel, 10);
-        page.drawText(layout.xLabel, {
+      if (showXLabelPdf && layout.xLabel) {
+        const safeXLabel = layout.xLabel.replace(/µ/g, 'u');
+        const lw = fontBold.widthOfTextAtSize(safeXLabel, 10);
+        page.drawText(safeXLabel, {
           x: sub.x + (sub.width - lw) / 2,
           y: 12,
           size: 10,
           font: fontBold,
           color: rgb(cFg[0], cFg[1], cFg[2]),
+        });
+      }
+    }
+  }
+
+  // Persistent markers and annotations in PDF
+  for (const m of figure.markers) {
+    const sub = layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') continue;
+    const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
+    const col = hexToRgbTuple(m.color || theme.cursorA);
+    page.drawCircle({ x: px, y: toPdfY(py), size: 3.5, color: rgb(col[0], col[1], col[2]) });
+    if (m.label) {
+      const safe = m.label.replace(/µ/g, 'u');
+      const rect = computeMarkerLabelRect(m, px, py, sub, Math.max(40, safe.length * 5.5 + 12), 18);
+      page.drawText(safe, {
+        x: rect.bx + 4,
+        y: toPdfY(rect.by + 12),
+        size: 8.5,
+        font: fontBold,
+        color: rgb(cFg[0], cFg[1], cFg[2]),
+      });
+    }
+  }
+
+  for (const ann of figure.annotations) {
+    const sub = layout.subplots.find((s) => s.index === ann.subplot) ?? layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') continue;
+    const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
+    const col = hexToRgbTuple(ann.color || theme.fg);
+    if (ann.kind === 'textbox') {
+      const fSize = Math.max(7, Math.min(20, (ann.fontSize ?? 11.5) * 0.85));
+      const f = ann.fontWeight === 'normal' ? font : fontBold;
+      const lines = (ann.text || 'Note').replace(/µ/g, 'u').split('\n');
+      const lineH = fSize * 1.3;
+      lines.forEach((line, li) => {
+        page.drawText(line, {
+          x: px + 4,
+          y: toPdfY(py) - li * lineH,
+          size: fSize,
+          font: f,
+          color: rgb(col[0], col[1], col[2]),
+        });
+      });
+    } else {
+      const px2 = mapValueToPx(ann.x2 ?? ann.x, layout.xDomain, sub.x, sub.width);
+      const py2 = mapValueToPx(ann.y2 ?? ann.y, yDom, sub.y, sub.height, true);
+      page.drawLine({
+        start: { x: px2, y: toPdfY(py2) },
+        end: { x: px, y: toPdfY(py) },
+        thickness: 1.4,
+        color: rgb(col[0], col[1], col[2]),
+      });
+      if (ann.text) {
+        page.drawText(ann.text.replace(/µ/g, 'u').replace(/\n/g, ' '), {
+          x: px2,
+          y: toPdfY(py2) + 5,
+          size: 9,
+          font: fontBold,
+          color: rgb(col[0], col[1], col[2]),
         });
       }
     }
@@ -436,6 +622,14 @@ export async function exportPlotPdf(
 /** Generate standalone TikZ / pgfplots LaTeX (.tex) document. */
 export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): string {
   const visible = traces.filter((t) => t.config.visible);
+  const gridOpt =
+    figure.showGrid && figure.showMinorGrid
+      ? '  grid=both,'
+      : figure.showGrid
+        ? '  grid=major,'
+        : figure.showMinorGrid
+          ? '  grid=minor,'
+          : '';
   const lines: string[] = [
     '\\documentclass[tikz,border=4pt]{standalone}',
     '\\usepackage{pgfplots}',
@@ -445,11 +639,13 @@ export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): s
     '\\begin{axis}[',
     '  width=12cm, height=7cm,',
     `  title={${escapeTex(figure.title || 'Waveform Figure')}},`,
-    `  xlabel={${escapeTex(figure.xLabel)}},`,
-    `  ylabel={${escapeTex(figure.yLeftLabel)}},`,
+    figure.showXLabel !== false ? `  xlabel={${escapeTex(figure.xLabel)}},` : '',
+    figure.showYLabel !== false ? `  ylabel={${escapeTex(figure.yLeftLabel)}},` : '',
+    figure.showXTicks === false ? '  xticklabels={,,},' : '',
+    figure.showYTicks === false ? '  yticklabels={,,},' : '',
     figure.xScale === 'log' ? '  xmode=log,' : '',
     figure.yLeftScale === 'log' ? '  ymode=log,' : '',
-    figure.showGrid ? '  grid=major,' : '',
+    gridOpt,
     '  legend pos=north east,',
     ']',
   ].filter(Boolean);
@@ -470,6 +666,27 @@ export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): s
     }
     lines.push('};');
     lines.push(`\\addlegendentry{${escapeTex(tr.config.label)}}`);
+  }
+
+  for (const m of figure.markers) {
+    lines.push(
+      `\\node[pin=45:{${escapeTex(m.label || 'M')}}, circle, fill, inner sep=1.6pt] at (axis cs:${m.x.toPrecision(6)},${m.y.toPrecision(6)}) {};`
+    );
+  }
+  for (const ann of figure.annotations) {
+    if (ann.kind === 'textbox') {
+      const texBody = ann.text.split('\n').map(escapeTex).join(' \\\\ ');
+      const align = ann.textAlign ?? 'left';
+      lines.push(
+        `\\node[draw, fill=white, align=${align}, font=\\footnotesize, anchor=west] at (axis cs:${ann.x.toPrecision(6)},${ann.y.toPrecision(6)}) {${texBody}};`
+      );
+    } else {
+      const x2 = ann.x2 ?? ann.x;
+      const y2 = ann.y2 ?? ann.y;
+      lines.push(
+        `\\draw[->, thick] (axis cs:${x2.toPrecision(6)},${y2.toPrecision(6)}) node[above, font=\\footnotesize] {${escapeTex(ann.text)}} -- (axis cs:${ann.x.toPrecision(6)},${ann.y.toPrecision(6)});`
+      );
+    }
   }
 
   lines.push('\\end{axis}', '\\end{tikzpicture}', '\\end{document}');
@@ -534,21 +751,62 @@ export function generateMatplotlibCode(traces: ResolvedTrace[], figure: FigureCo
 
   lines.push('');
   if (figure.title) lines.push(`ax.set_title("${figure.title.replace(/"/g, '\\"')}")`);
-  if (figure.xLabel) lines.push(`ax.set_xlabel("${figure.xLabel.replace(/"/g, '\\"')}")`);
-  if (figure.yLeftLabel) lines.push(`ax.set_ylabel("${figure.yLeftLabel.replace(/"/g, '\\"')}")`);
-  if (hasRight && figure.yRightLabel) {
+  if (figure.showXLabel !== false && figure.xLabel) {
+    lines.push(`ax.set_xlabel("${figure.xLabel.replace(/"/g, '\\"')}")`);
+  }
+  if (figure.showYLabel !== false && figure.yLeftLabel) {
+    lines.push(`ax.set_ylabel("${figure.yLeftLabel.replace(/"/g, '\\"')}")`);
+  }
+  if (hasRight && figure.showYLabel !== false && figure.yRightLabel) {
     lines.push(`ax2.set_ylabel("${figure.yRightLabel.replace(/"/g, '\\"')}")`);
   }
+  if (figure.showXTicks === false) lines.push('ax.tick_params(axis="x", labelbottom=False)');
+  if (figure.showYTicks === false) lines.push('ax.tick_params(axis="y", labelleft=False)');
   if (figure.xScale === 'log') lines.push('ax.set_xscale("log")');
   if (figure.yLeftScale === 'log') lines.push('ax.set_yscale("log")');
-  if (figure.showGrid) lines.push(`ax.grid(True, which="${figure.showMinorGrid ? 'both' : 'major'}", alpha=0.45)`);
-  if (figure.xLim) lines.push(`ax.set_xlim(${figure.xLim[0]}, ${figure.xLim[1]})`);
-  if (figure.yLeftLim) lines.push(`ax.set_ylim(${figure.yLeftLim[0]}, ${figure.yLeftLim[1]})`);
+  if (figure.showGrid && figure.showMinorGrid) {
+    lines.push('ax.minorticks_on()', 'ax.grid(True, which="both", alpha=0.45)');
+  } else if (figure.showGrid) {
+    lines.push('ax.grid(True, which="major", alpha=0.45)');
+  } else if (figure.showMinorGrid) {
+    lines.push('ax.minorticks_on()', 'ax.grid(True, which="minor", alpha=0.35)');
+  }
+  const effXLim = figure.xLim ?? (figure.homeXLim && figure.homeXLim[0] != null && figure.homeXLim[1] != null ? [figure.homeXLim[0], figure.homeXLim[1]] : null);
+  const effYLim = figure.yLeftLim ?? (figure.homeYLeftLim && figure.homeYLeftLim[0] != null && figure.homeYLeftLim[1] != null ? [figure.homeYLeftLim[0], figure.homeYLeftLim[1]] : null);
+  if (effXLim) lines.push(`ax.set_xlim(${effXLim[0]}, ${effXLim[1]})`);
+  if (effYLim) lines.push(`ax.set_ylim(${effYLim[0]}, ${effYLim[1]})`);
   for (const ref of figure.refLines) {
     if (ref.orientation === 'h') {
       lines.push(`ax.axhline(${ref.value}, color="${ref.color}", ls="--", lw=1.2, label="${ref.label}")`);
     } else {
       lines.push(`ax.axvline(${ref.value}, color="${ref.color}", ls="--", lw=1.2, label="${ref.label}")`);
+    }
+  }
+  for (const m of figure.markers) {
+    const lbl = (m.label || 'M').replace(/"/g, '\\"');
+    const ox = typeof m.labelDx === 'number' ? Math.round(m.labelDx) : 8;
+    const oy = typeof m.labelDy === 'number' ? Math.round(-m.labelDy) : 8;
+    lines.push(
+      `ax.scatter([${m.x}], [${m.y}], marker="D", s=42, color="${m.color}", zorder=6)`,
+      `ax.annotate("${lbl}", xy=(${m.x}, ${m.y}), xytext=(${ox}, ${oy}), textcoords="offset points", fontsize=9, arrowprops=dict(arrowstyle="-", color="${m.color}", lw=0.8), bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="${m.color}", alpha=0.9))`
+    );
+  }
+  for (const ann of figure.annotations) {
+    const txt = ann.text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
+    if (ann.kind === 'textbox') {
+      const fSize = ann.fontSize ?? 10;
+      const weight = ann.fontWeight ?? 'bold';
+      const ha = ann.textAlign ?? 'left';
+      const fc = ann.bgColor || 'white';
+      const alpha = ann.bgOpacity ?? 0.92;
+      const lw = ann.borderWidth ?? 1.2;
+      lines.push(
+        `ax.text(${ann.x}, ${ann.y}, "${txt}", color="${ann.color}", fontsize=${fSize}, fontweight="${weight}", ha="${ha}", va="center", bbox=dict(boxstyle="round,pad=0.3", fc="${fc}", ec="${ann.color}", lw=${lw}, alpha=${alpha.toFixed(2)}))`
+      );
+    } else {
+      lines.push(
+        `ax.annotate("${txt}", xy=(${ann.x}, ${ann.y}), xytext=(${ann.x2 ?? ann.x}, ${ann.y2 ?? ann.y}), arrowprops=dict(arrowstyle="->", color="${ann.color}", lw=1.6), color="${ann.color}", fontsize=${ann.fontSize ?? 10})`
+      );
     }
   }
   if (figure.showLegend) {

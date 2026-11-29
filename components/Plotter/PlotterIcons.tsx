@@ -196,3 +196,58 @@ export const IconSliders = (p: IconProps) => (
     <circle cx={10} cy={18} r={2} />
   </Svg>
 );
+
+export const IconPin = (p: IconProps) => (
+  <Svg {...p}>
+    <polygon points="12 3 19 10 12 17 5 10 12 3" />
+    <line x1={12} y1={17} x2={12} y2={22} />
+  </Svg>
+);
+
+export const IconType = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="4 7 4 4 20 4 20 7" />
+    <line x1={9} y1={20} x2={15} y2={20} />
+    <line x1={12} y1={4} x2={12} y2={20} />
+  </Svg>
+);
+
+export const IconArrowUpRight = (p: IconProps) => (
+  <Svg {...p}>
+    <line x1={5} y1={19} x2={19} y2={5} />
+    <polyline points="9 5 19 5 19 15" />
+  </Svg>
+);
+
+export const IconMagnet = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 15v-2a6 6 0 1 1 12 0v2" />
+    <rect x={4} y={15} width={4} height={5} rx={1} />
+    <rect x={16} y={15} width={4} height={5} rx={1} />
+  </Svg>
+);
+
+export const IconChevronDown = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="6 9 12 15 18 9" />
+  </Svg>
+);
+
+export const IconChevronUp = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="18 15 12 9 6 15" />
+  </Svg>
+);
+
+export const IconChevronLeft = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="15 18 9 12 15 6" />
+  </Svg>
+);
+
+export const IconChevronRight = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="9 18 15 12 9 6" />
+  </Svg>
+);
+

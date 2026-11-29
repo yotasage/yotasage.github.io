@@ -18,6 +18,12 @@ import {
 import { computeEyeDiagram } from './measurements';
 import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
 import {
+  CanvasOverlayState,
+  drawCursorSnapDots,
+  drawMarkersAndAnnotations,
+  drawTransientOverlays,
+} from './overlayRenderer';
+import {
   CursorState,
   FigureConfig,
   LineStyle,
@@ -27,12 +33,7 @@ import {
   ResolvedTrace,
 } from './types';
 
-export interface RenderInteractionOverlay {
-  hoverPx?: { x: number; y: number } | null;
-  zoomBox?: { x0: number; y0: number; x1: number; y1: number } | null;
-  showCursors?: boolean;
-  transparentBg?: boolean;
-}
+export type RenderInteractionOverlay = CanvasOverlayState;
 
 function setDash(ctx: CanvasRenderingContext2D, style: LineStyle): void {
   if (style === 'dashed') ctx.setLineDash([7, 4]);
@@ -211,7 +212,8 @@ function drawAnalogSubplot(
   sub: SubplotRect,
   layout: PlotLayout,
   figure: FigureConfig,
-  theme: PlotThemeTokens
+  theme: PlotThemeTokens,
+  overlay: RenderInteractionOverlay
 ): void {
   const xDom = layout.xDomain;
 
@@ -397,10 +399,12 @@ function drawAnalogSubplot(
       if (xs.length === 0) return;
 
       ctx.save();
-      ctx.globalAlpha = tr.config.opacity;
+      const isHovered = overlay.hoveredTraceId === tr.config.id;
+      const isDragged = overlay.traceDrag?.traceId === tr.config.id;
+      ctx.globalAlpha = isDragged ? 0.55 : tr.config.opacity;
       ctx.strokeStyle = tr.config.color;
       ctx.fillStyle = tr.config.color;
-      ctx.lineWidth = tr.config.lineWidth;
+      ctx.lineWidth = isHovered ? tr.config.lineWidth + 1.1 : tr.config.lineWidth;
       setDash(ctx, tr.config.lineStyle);
 
       if (figure.mode === 'bar') {
@@ -638,7 +642,12 @@ export function renderPlotCanvas(
     ctx.font = `700 14.5px ${theme.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(figure.title, layout.marginLeft + (width - layout.marginLeft - layout.marginRight) / 2, 22);
+    ctx.fillText(
+      figure.title,
+      layout.marginLeft + (width - layout.marginLeft - layout.marginRight) / 2,
+      22,
+      Math.max(120, width - 24)
+    );
   }
 
   // Render each subplot
@@ -649,8 +658,8 @@ export function renderPlotCanvas(
     ctx.fillStyle = theme.axesBg;
     ctx.fillRect(sub.x, sub.y, sub.width, sub.height);
 
-    // Minor grid
-    if (figure.showGrid && figure.showMinorGrid) {
+    // Minor grid (independent of major grid so major grid can be toggled off on its own)
+    if (figure.showMinorGrid) {
       ctx.strokeStyle = theme.minorGrid;
       ctx.lineWidth = 0.6;
       ctx.beginPath();
@@ -693,7 +702,7 @@ export function renderPlotCanvas(
     if (sub.kind === 'digital') {
       drawDigitalSubplot(ctx, sub, layout, theme);
     } else {
-      drawAnalogSubplot(ctx, sub, layout, figure, theme);
+      drawAnalogSubplot(ctx, sub, layout, figure, theme, overlay);
     }
 
     // Spines (Matplotlib box)
@@ -701,25 +710,32 @@ export function renderPlotCanvas(
     ctx.lineWidth = 1.15;
     ctx.strokeRect(sub.x, sub.y, sub.width, sub.height);
 
+    const showXLabel = figure.showXLabel !== false;
+    const showYLabel = figure.showYLabel !== false;
+    const showXTicks = figure.showXTicks !== false;
+    const showYTicks = figure.showYTicks !== false;
+
     // Left Y ticks & label
     if (sub.kind === 'analog') {
-      ctx.fillStyle = theme.muted;
-      ctx.strokeStyle = theme.spine;
-      ctx.lineWidth = 1;
-      ctx.font = `500 11px ${theme.fontFamily}`;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (const tk of sub.yLeft.ticks) {
-        const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
-        if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
-        ctx.beginPath();
-        ctx.moveTo(sub.x - 4, py);
-        ctx.lineTo(sub.x, py);
-        ctx.stroke();
-        ctx.fillText(tk.label, sub.x - 8, py);
+      if (showYTicks) {
+        ctx.fillStyle = theme.muted;
+        ctx.strokeStyle = theme.spine;
+        ctx.lineWidth = 1;
+        ctx.font = `500 11px ${theme.fontFamily}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (const tk of sub.yLeft.ticks) {
+          const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
+          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
+          ctx.beginPath();
+          ctx.moveTo(sub.x - 4, py);
+          ctx.lineTo(sub.x, py);
+          ctx.stroke();
+          ctx.fillText(tk.label, sub.x - 8, py);
+        }
       }
 
-      if (sub.yLeftLabel) {
+      if (showYLabel && sub.yLeftLabel) {
         ctx.save();
         ctx.translate(18, sub.y + sub.height / 2);
         ctx.rotate(-Math.PI / 2);
@@ -735,23 +751,25 @@ export function renderPlotCanvas(
     // Right Y ticks & label (Dual-Y)
     if (sub.yRight) {
       const rightTraceColor = sub.traces.find((t) => t.config.yAxis === 'right')?.config.color ?? theme.fg;
-      ctx.fillStyle = rightTraceColor;
-      ctx.strokeStyle = rightTraceColor;
-      ctx.lineWidth = 1;
-      ctx.font = `500 11px ${theme.fontFamily}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      for (const tk of sub.yRight.ticks) {
-        const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
-        if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
-        ctx.beginPath();
-        ctx.moveTo(sub.x + sub.width, py);
-        ctx.lineTo(sub.x + sub.width + 4, py);
-        ctx.stroke();
-        ctx.fillText(tk.label, sub.x + sub.width + 8, py);
+      if (showYTicks) {
+        ctx.fillStyle = rightTraceColor;
+        ctx.strokeStyle = rightTraceColor;
+        ctx.lineWidth = 1;
+        ctx.font = `500 11px ${theme.fontFamily}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (const tk of sub.yRight.ticks) {
+          const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
+          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
+          ctx.beginPath();
+          ctx.moveTo(sub.x + sub.width, py);
+          ctx.lineTo(sub.x + sub.width + 4, py);
+          ctx.stroke();
+          ctx.fillText(tk.label, sub.x + sub.width + 8, py);
+        }
       }
 
-      if (sub.yRightLabel) {
+      if (showYLabel && sub.yRightLabel) {
         ctx.save();
         ctx.translate(width - 16, sub.y + sub.height / 2);
         ctx.rotate(Math.PI / 2);
@@ -766,22 +784,24 @@ export function renderPlotCanvas(
 
     // X ticks on bottom subplot
     if (isBottom) {
-      ctx.fillStyle = theme.muted;
-      ctx.strokeStyle = theme.spine;
-      ctx.lineWidth = 1;
-      ctx.font = `500 11px ${theme.fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      for (const tk of layout.xDomain.ticks) {
-        const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
-        if (px < sub.x - 2 || px > sub.x + sub.width + 2) continue;
-        ctx.beginPath();
-        ctx.moveTo(px, sub.y + sub.height);
-        ctx.lineTo(px, sub.y + sub.height + 4);
-        ctx.stroke();
-        ctx.fillText(tk.label, px, sub.y + sub.height + 8);
+      if (showXTicks) {
+        ctx.fillStyle = theme.muted;
+        ctx.strokeStyle = theme.spine;
+        ctx.lineWidth = 1;
+        ctx.font = `500 11px ${theme.fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (const tk of layout.xDomain.ticks) {
+          const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
+          if (px < sub.x - 2 || px > sub.x + sub.width + 2) continue;
+          ctx.beginPath();
+          ctx.moveTo(px, sub.y + sub.height);
+          ctx.lineTo(px, sub.y + sub.height + 4);
+          ctx.stroke();
+          ctx.fillText(tk.label, px, sub.y + sub.height + 8);
+        }
       }
-      if (layout.xLabel) {
+      if (showXLabel && layout.xLabel) {
         ctx.fillStyle = theme.fg;
         ctx.font = `600 12px ${theme.fontFamily}`;
         ctx.textAlign = 'center';
@@ -827,10 +847,14 @@ export function renderPlotCanvas(
 
     drawCursorLine(cursors.a, theme.cursorA, 'A');
     drawCursorLine(cursors.b, theme.cursorB, 'B');
+    drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null);
   }
 
+  // Persistent trace markers & textbox/arrow annotations
+  drawMarkersAndAnnotations(ctx, layout, traces, figure, theme, overlay);
+
   // Hover crosshair
-  if (overlay.hoverPx) {
+  if (overlay.hoverPx && !overlay.traceDrag) {
     const { x: hx, y: hy } = overlay.hoverPx;
     const hitSub = layout.subplots.find(
       (s) => hx >= s.x && hx <= s.x + s.width && hy >= s.y && hy <= s.y + s.height
@@ -851,16 +875,33 @@ export function renderPlotCanvas(
     }
   }
 
-  // Box-zoom rectangle
+  // Live marker preview, arrow draft, and trace-to-subplot drop zones
+  drawTransientOverlays(ctx, layout, theme, overlay);
+
+  // Box-zoom rectangle (2D or X-only when dragged from outside plot bounds)
   if (overlay.zoomBox) {
-    const { x0, y0, x1, y1 } = overlay.zoomBox;
+    const { x0, y0, x1, y1, xOnly } = overlay.zoomBox;
+    const rx = Math.min(x0, x1);
+    const ry = Math.min(y0, y1);
+    const rw = Math.abs(x1 - x0);
+    const rh = Math.abs(y1 - y0);
     ctx.save();
-    ctx.fillStyle = 'rgba(16,185,129,0.14)';
-    ctx.strokeStyle = '#059669';
+    ctx.fillStyle = xOnly ? 'rgba(2,132,199,0.14)' : 'rgba(16,185,129,0.14)';
+    ctx.strokeStyle = xOnly ? '#0284c7' : '#059669';
     ctx.lineWidth = 1.4;
     ctx.setLineDash([4, 3]);
-    ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
-    ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.setLineDash([]);
+    if (xOnly && rw > 28) {
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(rx + rw / 2 - 26, ry + 6, 52, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 10px ${theme.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('X-zoom', rx + rw / 2, ry + 14);
+    }
     ctx.restore();
   }
 

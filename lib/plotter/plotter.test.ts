@@ -16,7 +16,24 @@ import {
   exportPlotTikz,
   generateMatplotlibCode,
 } from './exporters';
-import { computePlotLayout, decimateSeries, niceLinearTicks, niceLogTicks } from './layout';
+import {
+  hitTestAnnotation,
+  hitTestMarker,
+  hitTestTrace,
+  resolveCursorSample,
+  resolveDropSubplot,
+  snapPointToTrace,
+} from './interaction';
+import {
+  applyPartialLimits,
+  buildRemappedTicks,
+  computePlotLayout,
+  decimateSeries,
+  formatTickValue,
+  mapValueToPx,
+  niceLinearTicks,
+  niceLogTicks,
+} from './layout';
 import { evaluateWaveformExpression } from './math';
 import {
   computeEyeDiagram,
@@ -343,4 +360,176 @@ describe('Waveform Calculator, Stats & Measurements (lib/plotter)', () => {
       assert.ok(zipBytes.byteLength > 200);
     }
   });
+
+  it('snaps cursors/markers across free, selected, and closest modes and hit-tests traces, markers, annotations, and drop zones', () => {
+    const { traces, figure, cursors } = resolvePresetTraces(0); // RLC multi-corner preset (TT, FF, SS, V(in))
+    const layout = computePlotLayout(traces, figure, 960, 520);
+    const sub = layout.subplots[0];
+    assert.ok(sub && traces.length >= 3);
+
+    // Pick a mid-range sample on the second trace (FF corner)
+    const tr0 = traces[0];
+    const tr1 = traces[1];
+    const sampleIdx = Math.floor(tr1.x.length * 0.2);
+    const sx = tr1.x[sampleIdx];
+    const sy = tr1.y[sampleIdx];
+    const px = mapValueToPx(sx, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(sy, sub.yLeft, sub.y, sub.height, true);
+
+    // 1. Closest mode snaps to tr1 at exact sample
+    const snapClosest = snapPointToTrace(px + 1, py - 1, layout, 'closest', tr0.config.id);
+    assert.ok(snapClosest);
+    assert.equal(snapClosest.traceId, tr1.config.id);
+    assert.ok(Math.abs(snapClosest.x - sx) < 1e-12);
+    assert.ok(Math.abs(snapClosest.y - sy) < 1e-12);
+
+    // 2. Selected mode locks to tr0 even when pointer is on tr1
+    const snapSelected = snapPointToTrace(px, py, layout, 'selected', tr0.config.id);
+    assert.ok(snapSelected);
+    assert.equal(snapSelected.traceId, tr0.config.id);
+
+    // 3. Free mode returns null traceId and unclamped data point
+    const snapFree = snapPointToTrace(px, py, layout, 'free', tr0.config.id);
+    assert.ok(snapFree);
+    assert.equal(snapFree.traceId, null);
+
+    // 4. resolveCursorSample honors closest traceId
+    const resolved = resolveCursorSample(sx, tr1.config.id, 'closest', tr0, traces);
+    assert.equal(resolved.trace?.config.id, tr1.config.id);
+    assert.ok(Math.abs(resolved.y - sy) < 1e-3);
+
+    // 5. Trace hit-test hits tr1 near its curve
+    const traceHit = hitTestTrace(px, py, layout, 10);
+    assert.ok(traceHit);
+    assert.equal(traceHit.trace.config.id, tr1.config.id);
+
+    // 6. Marker & annotation hit-testing (distinguishing pin vs movable callout textbox)
+    const marker = {
+      id: 'm1',
+      x: sx,
+      y: sy,
+      subplot: 0,
+      yAxis: 'left' as const,
+      traceId: tr1.config.id,
+      label: 'Peak',
+      color: '#dc2626',
+      labelDx: 34,
+      labelDy: -28,
+    };
+    const pinHit = hitTestMarker(px + 2, py + 2, [marker], layout);
+    assert.equal(pinHit?.marker.id, 'm1');
+    assert.equal(pinHit?.handle, 'pin');
+    const lblHit = hitTestMarker(px + 48, py - 18, [marker], layout);
+    assert.equal(lblHit?.marker.id, 'm1');
+    assert.equal(lblHit?.handle, 'label');
+
+    const textAnn = {
+      id: 'a1',
+      kind: 'textbox' as const,
+      x: sx,
+      y: sy,
+      subplot: 0,
+      yAxis: 'left' as const,
+      text: 'Overshoot\nLine 2',
+      color: '#2563eb',
+      fontSize: 13,
+      fontWeight: 'bold' as const,
+      textAlign: 'center' as const,
+      bgOpacity: 0.85,
+      borderWidth: 1.5,
+      padding: 8,
+    };
+    const txHit = hitTestAnnotation(px + 12, py, [textAnn], layout);
+    assert.equal(txHit?.annotation.id, 'a1');
+    assert.equal(txHit?.handle, 'body');
+
+    const tailX = tr1.x[Math.min(tr1.x.length - 1, sampleIdx + 60)];
+    const tailY = sy + 0.5;
+    const arrowAnn = {
+      id: 'a2',
+      kind: 'arrow' as const,
+      x: sx,
+      y: sy,
+      x2: tailX,
+      y2: tailY,
+      subplot: 0,
+      yAxis: 'left' as const,
+      text: 'FF Peak',
+      color: '#0f172a',
+    };
+    assert.equal(hitTestAnnotation(px, py, [arrowAnn], layout)?.handle, 'tip');
+    const tailPx = mapValueToPx(tailX, layout.xDomain, sub.x, sub.width);
+    const tailPy = mapValueToPx(tailY, sub.yLeft, sub.y, sub.height, true);
+    assert.equal(hitTestAnnotation(tailPx, tailPy, [arrowAnn], layout)?.handle, 'tail');
+
+    // 7. Subplot drop target resolves existing lane vs bottom "+ New subplot" strip
+    const midDrop = resolveDropSubplot(sub.y + sub.height * 0.35, layout, 0);
+    assert.equal(midDrop?.kind, 'existing');
+    assert.equal(midDrop?.targetSubplot, 0);
+    const newDrop = resolveDropSubplot(sub.y + sub.height - 10, layout, 0);
+    assert.equal(newDrop?.kind, 'new');
+    assert.equal(newDrop?.targetSubplot, 1);
+
+    // 8. Export fidelity for markers (with custom offset), multi-line textboxes, and arrows
+    const annotatedFigure = {
+      ...figure,
+      markers: [marker],
+      annotations: [textAnn, arrowAnn],
+    };
+    const svg = exportPlotSvg(traces, annotatedFigure, cursors, 800);
+    assert.ok(svg.includes('Peak') && svg.includes('Overshoot') && svg.includes('Line 2') && svg.includes('FF Peak'));
+
+    const tikz = exportPlotTikz(traces, annotatedFigure);
+    assert.ok(tikz.includes('Peak') && tikz.includes('Overshoot \\\\ Line 2') && tikz.includes('FF Peak'));
+
+    const pyCode = generateMatplotlibCode(traces, annotatedFigure);
+    assert.ok(pyCode.includes('Overshoot\\nLine 2') && pyCode.includes('FF Peak') && pyCode.includes('arrowprops'));
+  });
+
+  it('formats ticks (SI µ vs ASCII u, plain, sci), remaps display ranges, and honors home limits & label toggles', () => {
+    // 1. Tick formatting modes ('u' vs 'µ', plain, sci)
+    assert.equal(formatTickValue(5e-6, 'si'), '5µ');
+    assert.equal(formatTickValue(5e-6, 'si-ascii'), '5u');
+    assert.equal(formatTickValue(5e-6, 'sci'), '5e-6');
+    assert.equal(formatTickValue(12.5, 'plain'), '12.5');
+
+    // 2. Display range remapping: 0..20 us -> 0..10 (even when zoomed into 4..12 us -> 2..6!)
+    const remappedFull = buildRemappedTicks(0, 20e-6, 0, 20e-6, [0, 10], 5, 'plain').ticks;
+    assert.ok(remappedFull.some((tk) => tk.label === '0'));
+    assert.ok(remappedFull.some((tk) => tk.label === '10'));
+    const tick4 = remappedFull.find((tk) => tk.label === '4');
+    assert.ok(tick4 && Math.abs(tick4.value - 8e-6) < 1e-12);
+
+    const remappedZoom = buildRemappedTicks(4e-6, 12e-6, 0, 20e-6, [0, 10], 5, 'plain').ticks;
+    assert.ok(remappedZoom.every((tk) => tk.value >= 4e-6 - 1e-12 && tk.value <= 12e-6 + 1e-12));
+    assert.ok(remappedZoom.some((tk) => tk.label === '2' || tk.label === '4'));
+
+    // 3. Partial home limits & layout fallback when xLim/yLeftLim are reset to null
+    assert.deepEqual(applyPartialLimits(0, 20e-6, [2e-6, null]), [2e-6, 20e-6]);
+    assert.deepEqual(applyPartialLimits(-1, 5, [null, 3.3]), [-1, 3.3]);
+
+    const { traces, figure } = resolvePresetTraces(0);
+    const homeFig = {
+      ...figure,
+      homeXLim: [0, 10e-6] as [number | null, number | null],
+      homeYLeftLim: [-0.5, 4.0] as [number | null, number | null],
+      xLim: null,
+      yLeftLim: null,
+      xTickFormat: 'si-ascii' as const,
+      xDisplayRange: [0, 10] as [number, number],
+      showXLabel: false,
+      showYLabel: false,
+    };
+    const lay = computePlotLayout(traces, homeFig, 900, 500);
+    assert.ok(Math.abs(lay.xDomain.min - 0) < 1e-12);
+    assert.ok(Math.abs(lay.xDomain.max - 10e-6) < 1e-12);
+    assert.ok(Math.abs(lay.subplots[0].yLeft.min - (-0.5)) < 1e-9);
+    assert.ok(Math.abs(lay.subplots[0].yLeft.max - 4.0) < 1e-9);
+    assert.ok(lay.xDomain.ticks.some((tk) => tk.label === '10'));
+    // Hiding X/Y titles compacts margins
+    const fullLay = computePlotLayout(traces, figure, 900, 500);
+    assert.ok(lay.marginBottom < fullLay.marginBottom);
+    assert.ok(lay.marginLeft < fullLay.marginLeft);
+  });
 });
+

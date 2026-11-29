@@ -12,17 +12,135 @@
 }
 
 .workbench {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 0.95rem;
-  align-items: start;
-}
-
-.sidebar {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
+}
+
+.topDataBar {
+  padding: 0.65rem 0.9rem;
+}
+
+.topDataHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.collapseHeaderBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: none;
+  background: transparent;
+  padding: 0.15rem 0.25rem;
+  margin-left: -0.25rem;
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-ink);
+  cursor: pointer;
+}
+
+.collapseHeaderBtn:hover {
+  background: var(--ds-well);
+}
+
+.topDataBody {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--ds-border);
+}
+
+.topDataGrid {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: stretch;
+}
+
+.horizontalRuns {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.55rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
   min-width: 0;
+}
+
+.runBlockHorizontal {
+  flex: 1 0 230px;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+}
+
+.stageRow {
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: stretch;
+}
+
+.stageRowCollapsed {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.tracesSidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 760px;
+  overflow: hidden;
+  padding: 0.75rem 0.8rem;
+}
+
+.tracesSidebarCollapsed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.65rem;
+  height: 100%;
+  padding: 0.55rem 0.25rem;
+}
+
+.verticalRailLabel {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  border: none;
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ds-ink-2);
+  cursor: pointer;
+  padding: 0.35rem 0.1rem;
+  white-space: nowrap;
+}
+
+.verticalRailLabel:hover {
+  color: var(--ds-ink);
+}
+
+.tracesListRegion {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.annotListSection {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--ds-border);
+}
+
+.inspectorScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.15rem;
 }
 
 .mainColumn {
@@ -257,7 +375,8 @@
 }
 
 .input,
-.select {
+.select,
+.textarea {
   width: 100%;
   padding: 0.34rem 0.5rem;
   font-size: 0.78rem;
@@ -266,6 +385,12 @@
   background: var(--ds-surface-solid);
   color: var(--ds-ink);
   min-width: 0;
+}
+
+.textarea {
+  font-family: inherit;
+  line-height: 1.38;
+  resize: vertical;
 }
 
 .inputMono {
@@ -336,6 +461,15 @@
   filter: brightness(1.06);
 }
 
+.toolBtnDanger {
+  color: var(--ds-bad);
+  border-color: var(--ds-bad);
+}
+
+.toolBtnDanger:hover {
+  background: var(--ds-bad-soft);
+}
+
 .iconBtn {
   display: inline-flex;
   align-items: center;
@@ -369,6 +503,16 @@
   height: auto;
 }
 
+.annotBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.85rem;
+  border-top: 1px solid var(--ds-border);
+  background: var(--ds-accent-soft);
+}
+
 .readoutBar {
   display: flex;
   flex-wrap: wrap;
@@ -399,6 +543,23 @@
 .cursorTagB {
   color: var(--ds-accent);
   font-weight: 700;
+}
+
+.limitsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.42rem 0.75rem;
+  border-top: 1px solid var(--ds-border);
+  background: var(--ds-surface-elevated);
+}
+
+.limitInput {
+  width: 82px;
+  padding: 0.22rem 0.42rem;
+  font-size: 0.74rem;
 }
 
 .exportBar {
@@ -533,7 +694,7 @@
 /* Guide */
 .guideGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -543,6 +704,7 @@
   border-radius: var(--ds-radius-card);
   box-shadow: var(--ds-shadow-card);
   padding: 1.1rem 1.2rem;
+  min-width: 0;
 }
 
 .guideCard h3 {
@@ -568,20 +730,65 @@
   background: var(--ds-well);
   border: 1px solid var(--ds-border);
   margin-top: 0.4rem;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.axesGroupBox {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface-solid);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.checkRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  align-items: center;
+}
+
+.checkLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.77rem;
+  color: var(--ds-ink);
+  cursor: pointer;
 }
 
 @media (max-width: 960px) {
-  .workbench {
+  .topDataGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mainColumn {
-    order: -1;
+  .stageRow,
+  .stageRowCollapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tracesSidebar {
+    max-height: none;
+    height: auto;
+  }
+  .tracesSidebarCollapsed {
+    flex-direction: row;
+    height: auto;
+    padding: 0.45rem 0.75rem;
+  }
+  .verticalRailLabel {
+    writing-mode: horizontal-tb;
+    transform: none;
   }
   .runList,
   .traceList {
     max-height: none;
   }
   .calcForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guideGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

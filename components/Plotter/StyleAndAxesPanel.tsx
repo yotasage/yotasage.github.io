@@ -1,25 +1,78 @@
 import { useMemo, useState } from 'react';
-import { IconCheck as Check, IconCopy as Copy, IconPlus as Plus, IconX as X } from './PlotterIcons';
+import {
+  IconCheck as Check,
+  IconCopy as Copy,
+  IconMaximize as Maximize2,
+  IconPlus as Plus,
+  IconX as X,
+} from './PlotterIcons';
 import { useI18n } from '../../lib/ui/i18n';
 import { generateMatplotlibCode } from '../../lib/plotter/exporters';
-import { FigureConfig, LegendPosition, ResolvedTrace } from '../../lib/plotter/types';
+import {
+  FigureConfig,
+  LegendPosition,
+  ResolvedTrace,
+  TickFormatMode,
+} from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
 
 interface StyleAndAxesPanelProps {
   traces: ResolvedTrace[];
   figure: FigureConfig;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
+  onResetZoom: () => void;
+  onClearHomeLimits: () => void;
+}
+
+const ENG_SUFFIX: Record<string, number> = {
+  f: 1e-15,
+  p: 1e-12,
+  n: 1e-9,
+  u: 1e-6,
+  µ: 1e-6,
+  m: 1e-3,
+  k: 1e3,
+  K: 1e3,
+  M: 1e6,
+  G: 1e9,
+  T: 1e12,
+};
+
+function parseOptionalNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const direct = Number(trimmed);
+  if (Number.isFinite(direct)) return direct;
+  const match = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*([fpnuµmkKMGT])$/.exec(trimmed);
+  if (match) {
+    const base = Number(match[1]);
+    const mult = ENG_SUFFIX[match[2]];
+    if (Number.isFinite(base) && mult) return base * mult;
+  }
+  return null;
 }
 
 export default function StyleAndAxesPanel({
   traces,
   figure,
   onUpdateFigure,
+  onResetZoom,
+  onClearHomeLimits,
 }: StyleAndAxesPanelProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [refVal, setRefVal] = useState('0');
   const [refLabel, setRefLabel] = useState('');
+
+  // String drafts for numeric inputs so typing partial numbers like "0." or "20e-6" stays smooth
+  const [xMinDraft, setXMinDraft] = useState<string | null>(null);
+  const [xMaxDraft, setXMaxDraft] = useState<string | null>(null);
+  const [yMinDraft, setYMinDraft] = useState<string | null>(null);
+  const [yMaxDraft, setYMaxDraft] = useState<string | null>(null);
+  const [xDispMinDraft, setXDispMinDraft] = useState<string | null>(null);
+  const [xDispMaxDraft, setXDispMaxDraft] = useState<string | null>(null);
+  const [yDispMinDraft, setYDispMinDraft] = useState<string | null>(null);
+  const [yDispMaxDraft, setYDispMaxDraft] = useState<string | null>(null);
 
   const pythonCode = useMemo(() => generateMatplotlibCode(traces, figure), [traces, figure]);
 
@@ -57,48 +110,392 @@ export default function StyleAndAxesPanel({
     onUpdateFigure({ refLines: figure.refLines.filter((r) => r.id !== id) });
   };
 
+  const updateHomeX = (which: 0 | 1, raw: string) => {
+    const num = parseOptionalNumber(raw);
+    const cur: [number | null, number | null] = [
+      figure.homeXLim?.[0] ?? null,
+      figure.homeXLim?.[1] ?? null,
+    ];
+    cur[which] = num;
+    const isEmpty = cur[0] == null && cur[1] == null;
+    onUpdateFigure({ homeXLim: isEmpty ? null : cur, xLim: null });
+  };
+
+  const updateHomeY = (which: 0 | 1, raw: string) => {
+    const num = parseOptionalNumber(raw);
+    const cur: [number | null, number | null] = [
+      figure.homeYLeftLim?.[0] ?? null,
+      figure.homeYLeftLim?.[1] ?? null,
+    ];
+    cur[which] = num;
+    const isEmpty = cur[0] == null && cur[1] == null;
+    onUpdateFigure({ homeYLeftLim: isEmpty ? null : cur, yLeftLim: null });
+  };
+
+  const updateDisplayRange = (axis: 'x' | 'y', which: 0 | 1, raw: string) => {
+    const current = axis === 'x' ? figure.xDisplayRange : figure.yDisplayRange;
+    const otherIdx = which === 0 ? 1 : 0;
+    const parsed = parseOptionalNumber(raw);
+    const otherDraft =
+      axis === 'x'
+        ? otherIdx === 0
+          ? xDispMinDraft
+          : xDispMaxDraft
+        : otherIdx === 0
+          ? yDispMinDraft
+          : yDispMaxDraft;
+    const otherVal =
+      otherDraft != null ? parseOptionalNumber(otherDraft) : current ? current[otherIdx] : null;
+    if (parsed != null && otherVal != null && (which === 0 ? otherVal > parsed : parsed > otherVal)) {
+      const next: [number, number] = which === 0 ? [parsed, otherVal] : [otherVal, parsed];
+      onUpdateFigure(axis === 'x' ? { xDisplayRange: next } : { yDisplayRange: next });
+    } else if (parsed == null && otherVal == null) {
+      onUpdateFigure(axis === 'x' ? { xDisplayRange: null } : { yDisplayRange: null });
+    }
+  };
+
+  const xMinValue = xMinDraft ?? (figure.homeXLim?.[0] != null ? String(figure.homeXLim[0]) : '');
+  const xMaxValue = xMaxDraft ?? (figure.homeXLim?.[1] != null ? String(figure.homeXLim[1]) : '');
+  const yMinValue = yMinDraft ?? (figure.homeYLeftLim?.[0] != null ? String(figure.homeYLeftLim[0]) : '');
+  const yMaxValue = yMaxDraft ?? (figure.homeYLeftLim?.[1] != null ? String(figure.homeYLeftLim[1]) : '');
+
+  const xDispMinVal = xDispMinDraft ?? (figure.xDisplayRange ? String(figure.xDisplayRange[0]) : '');
+  const xDispMaxVal = xDispMaxDraft ?? (figure.xDisplayRange ? String(figure.xDisplayRange[1]) : '');
+  const yDispMinVal = yDispMinDraft ?? (figure.yDisplayRange ? String(figure.yDisplayRange[0]) : '');
+  const yDispMaxVal = yDispMaxDraft ?? (figure.yDisplayRange ? String(figure.yDisplayRange[1]) : '');
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-      {/* Labels, Legend & Aspect */}
-      <div className={styles.controlRow}>
-        <div className={styles.field} style={{ flex: '2 1 200px' }}>
-          <label className={styles.fieldLabel}>{t('plotter.style.figTitle')}</label>
-          <input
-            type="text"
-            className={styles.input}
-            value={figure.title}
-            onChange={(e) => onUpdateFigure({ title: e.target.value })}
-          />
+      {/* Home Axis Limits (xmin, xmax, ymin, ymax) + Reset */}
+      <div className={styles.axesGroupBox}>
+        <div className={styles.cardHeader} style={{ marginBottom: 0 }}>
+          <span className={styles.cardTitle}>
+            {t('plotter.style.xLimits')} &amp; {t('plotter.style.yLimits')}
+          </span>
+          <div className={styles.toolbarGroup}>
+            <button
+              type="button"
+              data-testid="btn-reset-to-limits"
+              className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}
+              onClick={onResetZoom}
+            >
+              <Maximize2 size={12} />
+              {t('plotter.style.resetLimits')}
+            </button>
+            <button
+              type="button"
+              data-testid="btn-clear-limits"
+              className={styles.toolBtn}
+              onClick={() => {
+                setXMinDraft(null);
+                setXMaxDraft(null);
+                setYMinDraft(null);
+                setYMaxDraft(null);
+                onClearHomeLimits();
+              }}
+            >
+              {t('plotter.style.clearLimits')}
+            </button>
+          </div>
         </div>
-        <div className={styles.field} style={{ flex: '1 1 140px' }}>
-          <label className={styles.fieldLabel}>{t('plotter.style.xLabel')}</label>
-          <input
-            type="text"
-            className={styles.input}
-            value={figure.xLabel}
-            onChange={(e) => onUpdateFigure({ xLabel: e.target.value })}
-          />
-        </div>
-        <div className={styles.field} style={{ flex: '1 1 140px' }}>
-          <label className={styles.fieldLabel}>{t('plotter.style.yLeftLabel')}</label>
-          <input
-            type="text"
-            className={styles.input}
-            value={figure.yLeftLabel}
-            onChange={(e) => onUpdateFigure({ yLeftLabel: e.target.value })}
-          />
-        </div>
-        <div className={styles.field} style={{ flex: '1 1 140px' }}>
-          <label className={styles.fieldLabel}>{t('plotter.style.yRightLabel')}</label>
-          <input
-            type="text"
-            className={styles.input}
-            value={figure.yRightLabel}
-            onChange={(e) => onUpdateFigure({ yRightLabel: e.target.value })}
-          />
+
+        <div className={styles.controlRow} style={{ marginBottom: 0 }}>
+          <div className={styles.field} style={{ width: '118px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.xMin')}</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-xmin"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="auto"
+              value={xMinValue}
+              onChange={(e) => {
+                setXMinDraft(e.target.value);
+                updateHomeX(0, e.target.value);
+              }}
+              onBlur={() => setXMinDraft(null)}
+            />
+          </div>
+          <div className={styles.field} style={{ width: '118px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.xMax')}</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-xmax"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="auto"
+              value={xMaxValue}
+              onChange={(e) => {
+                setXMaxDraft(e.target.value);
+                updateHomeX(1, e.target.value);
+              }}
+              onBlur={() => setXMaxDraft(null)}
+            />
+          </div>
+          <div className={styles.field} style={{ width: '118px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.yMin')}</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-ymin"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="auto"
+              value={yMinValue}
+              onChange={(e) => {
+                setYMinDraft(e.target.value);
+                updateHomeY(0, e.target.value);
+              }}
+              onBlur={() => setYMinDraft(null)}
+            />
+          </div>
+          <div className={styles.field} style={{ width: '118px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.yMax')}</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-ymax"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="auto"
+              value={yMaxValue}
+              onChange={(e) => {
+                setYMaxDraft(e.target.value);
+                updateHomeY(1, e.target.value);
+              }}
+              onBlur={() => setYMaxDraft(null)}
+            />
+          </div>
         </div>
       </div>
 
+      {/* Labels, Grid & Visibility Toggles */}
+      <div className={styles.axesGroupBox}>
+        <div className={styles.controlRow} style={{ marginBottom: 0 }}>
+          <div className={styles.field} style={{ flex: '2 1 190px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.figTitle')}</label>
+            <input
+              type="text"
+              className={styles.input}
+              value={figure.title}
+              onChange={(e) => onUpdateFigure({ title: e.target.value })}
+            />
+          </div>
+          <div className={styles.field} style={{ flex: '1 1 135px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.xLabel')}</label>
+            <input
+              type="text"
+              className={styles.input}
+              value={figure.xLabel}
+              onChange={(e) => onUpdateFigure({ xLabel: e.target.value })}
+            />
+          </div>
+          <div className={styles.field} style={{ flex: '1 1 135px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.yLeftLabel')}</label>
+            <input
+              type="text"
+              className={styles.input}
+              value={figure.yLeftLabel}
+              onChange={(e) => onUpdateFigure({ yLeftLabel: e.target.value })}
+            />
+          </div>
+          <div className={styles.field} style={{ flex: '1 1 135px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.yRightLabel')}</label>
+            <input
+              type="text"
+              className={styles.input}
+              value={figure.yRightLabel}
+              onChange={(e) => onUpdateFigure({ yRightLabel: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className={styles.checkRow}>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="chk-major-grid"
+              checked={figure.showGrid}
+              onChange={(e) => onUpdateFigure({ showGrid: e.target.checked })}
+            />
+            {t('plotter.action.grid')}
+          </label>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="chk-minor-grid"
+              checked={figure.showMinorGrid}
+              onChange={(e) => onUpdateFigure({ showMinorGrid: e.target.checked })}
+            />
+            {t('plotter.action.minorGrid')}
+          </label>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="chk-show-xlabel"
+              checked={figure.showXLabel !== false}
+              onChange={(e) => onUpdateFigure({ showXLabel: e.target.checked })}
+            />
+            {t('plotter.style.showXLabel')}
+          </label>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="chk-show-xticks"
+              checked={figure.showXTicks !== false}
+              onChange={(e) => onUpdateFigure({ showXTicks: e.target.checked })}
+            />
+            {t('plotter.style.showXTicks')}
+          </label>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="chk-show-ylabel"
+              checked={figure.showYLabel !== false}
+              onChange={(e) => onUpdateFigure({ showYLabel: e.target.checked })}
+            />
+            {t('plotter.style.showYLabel')}
+          </label>
+          <label className={styles.checkLabel}>
+            <input
+              type="checkbox"
+              data-testid="chk-show-yticks"
+              checked={figure.showYTicks !== false}
+              onChange={(e) => onUpdateFigure({ showYTicks: e.target.checked })}
+            />
+            {t('plotter.style.showYTicks')}
+          </label>
+        </div>
+
+        {/* Per-Axis Tick Formatting & Scale Remapping */}
+        <div className={styles.controlRow} style={{ marginBottom: 0 }}>
+          <div className={styles.field} style={{ width: '142px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.xTickFormat')}</label>
+            <select
+              data-testid="select-xtick-format"
+              className={styles.select}
+              value={figure.xTickFormat ?? 'si'}
+              onChange={(e) =>
+                onUpdateFigure({ xTickFormat: e.target.value as TickFormatMode })
+              }
+            >
+              <option value="si">{t('plotter.style.fmtSi')}</option>
+              <option value="si-ascii">{t('plotter.style.fmtSiAscii')}</option>
+              <option value="plain">{t('plotter.style.fmtPlain')}</option>
+              <option value="sci">{t('plotter.style.fmtSci')}</option>
+            </select>
+          </div>
+          <div className={styles.field} style={{ width: '84px' }}>
+            <label className={styles.fieldLabel}>
+              {t('plotter.style.xRemap')} ({t('plotter.style.remapFrom')})
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-xremap-min"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="0"
+              value={xDispMinVal}
+              onChange={(e) => {
+                setXDispMinDraft(e.target.value);
+                updateDisplayRange('x', 0, e.target.value);
+              }}
+              onBlur={() => {
+                if (figure.xDisplayRange) setXDispMinDraft(null);
+              }}
+            />
+          </div>
+          <div className={styles.field} style={{ width: '84px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.remapTo')}</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-xremap-max"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="10"
+              value={xDispMaxVal}
+              onChange={(e) => {
+                setXDispMaxDraft(e.target.value);
+                updateDisplayRange('x', 1, e.target.value);
+              }}
+              onBlur={() => {
+                if (figure.xDisplayRange) setXDispMaxDraft(null);
+              }}
+            />
+          </div>
+
+          <div className={styles.field} style={{ width: '142px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.yTickFormat')}</label>
+            <select
+              data-testid="select-ytick-format"
+              className={styles.select}
+              value={figure.yTickFormat ?? 'si'}
+              onChange={(e) =>
+                onUpdateFigure({ yTickFormat: e.target.value as TickFormatMode })
+              }
+            >
+              <option value="si">{t('plotter.style.fmtSi')}</option>
+              <option value="si-ascii">{t('plotter.style.fmtSiAscii')}</option>
+              <option value="plain">{t('plotter.style.fmtPlain')}</option>
+              <option value="sci">{t('plotter.style.fmtSci')}</option>
+            </select>
+          </div>
+          <div className={styles.field} style={{ width: '84px' }}>
+            <label className={styles.fieldLabel}>
+              {t('plotter.style.yRemap')} ({t('plotter.style.remapFrom')})
+            </label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-yremap-min"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="0"
+              value={yDispMinVal}
+              onChange={(e) => {
+                setYDispMinDraft(e.target.value);
+                updateDisplayRange('y', 0, e.target.value);
+              }}
+              onBlur={() => {
+                if (figure.yDisplayRange) setYDispMinDraft(null);
+              }}
+            />
+          </div>
+          <div className={styles.field} style={{ width: '84px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.remapTo')}</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              data-testid="input-yremap-max"
+              className={`${styles.input} ${styles.inputMono}`}
+              placeholder="10"
+              value={yDispMaxVal}
+              onChange={(e) => {
+                setYDispMaxDraft(e.target.value);
+                updateDisplayRange('y', 1, e.target.value);
+              }}
+              onBlur={() => {
+                if (figure.yDisplayRange) setYDispMaxDraft(null);
+              }}
+            />
+          </div>
+          {(figure.xDisplayRange || figure.yDisplayRange) && (
+            <button
+              type="button"
+              className={styles.toolBtn}
+              onClick={() => {
+                setXDispMinDraft(null);
+                setXDispMaxDraft(null);
+                setYDispMinDraft(null);
+                setYDispMaxDraft(null);
+                onUpdateFigure({ xDisplayRange: null, yDisplayRange: null });
+              }}
+            >
+              <X size={12} />
+              Clear remap
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Legend, Aspect & Mode-specific Controls */}
       <div className={styles.controlRow}>
         <div className={styles.field} style={{ minWidth: '140px' }}>
           <label className={styles.fieldLabel}>{t('plotter.style.legend')}</label>
@@ -132,15 +529,6 @@ export default function StyleAndAxesPanel({
             <option value="1">1:1 Square</option>
           </select>
         </div>
-
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.77rem' }}>
-          <input
-            type="checkbox"
-            checked={figure.showMinorGrid}
-            onChange={(e) => onUpdateFigure({ showMinorGrid: e.target.checked })}
-          />
-          {t('plotter.action.minorGrid')}
-        </label>
 
         {/* Mode-specific parameters */}
         {figure.mode === 'eye' && (

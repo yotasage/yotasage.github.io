@@ -27,7 +27,9 @@ export type PlotThemeId =
 export type LineStyle = 'solid' | 'dashed' | 'dotted' | 'dashdot';
 export type MarkerShape = 'none' | 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
 export type LegendPosition = 'upper-right' | 'upper-left' | 'lower-right' | 'lower-left' | 'outside-top' | 'none';
-export type InteractionTool = 'cursors' | 'zoom' | 'pan';
+export type InteractionTool = 'cursors' | 'zoom' | 'pan' | 'marker' | 'textbox' | 'arrow';
+export type CursorSnapMode = 'free' | 'selected' | 'closest';
+export type TickFormatMode = 'si' | 'si-ascii' | 'plain' | 'sci';
 
 export interface TraceConfig {
   id: string;
@@ -81,6 +83,43 @@ export interface ShadedSpanItem {
   subplot: number;
 }
 
+export interface PlotMarker {
+  id: string;
+  x: number;
+  y: number;
+  traceId: string | null;
+  label: string;
+  color: string;
+  subplot: number;
+  yAxis: 'left' | 'right';
+  /** Optional user-dragged pixel offset of the marker's callout textbox relative to the pin. */
+  labelDx?: number;
+  labelDy?: number;
+}
+
+export interface PlotAnnotation {
+  id: string;
+  kind: 'textbox' | 'arrow';
+  /** Anchor point in data coordinates (textbox position or arrow tip). */
+  x: number;
+  y: number;
+  /** Tail / label position in data coordinates for arrows. */
+  x2?: number;
+  y2?: number;
+  text: string;
+  color: string;
+  bgColor?: string;
+  /** Optional textbox styling properties (edited in unified Properties inspector). */
+  fontSize?: number;
+  fontWeight?: 'normal' | 'bold';
+  textAlign?: 'left' | 'center' | 'right';
+  bgOpacity?: number;
+  borderWidth?: number;
+  padding?: number;
+  subplot: number;
+  yAxis: 'left' | 'right';
+}
+
 export interface EyeConfig {
   /** Symbol period (1 UI) in X units (e.g. 1e-10 s for 10 Gbps). */
   uiPeriod: number;
@@ -130,10 +169,29 @@ export interface FigureConfig {
   yLeftLim: [number, number] | null;
   /** Custom Right Y limits or null for auto-fit. */
   yRightLim: [number, number] | null;
+  /** User-configured home X bounds restored on Reset View after zooming. */
+  homeXLim?: [number | null, number | null] | null;
+  /** User-configured home Left Y bounds restored on Reset View after zooming. */
+  homeYLeftLim?: [number | null, number | null] | null;
+  /** Individual axis title & tick label visibility toggles. */
+  showXLabel?: boolean;
+  showYLabel?: boolean;
+  showXTicks?: boolean;
+  showYTicks?: boolean;
+  /** Tick number formatting mode per axis (SI µ, SI u, plain decimal, scientific). */
+  xTickFormat?: TickFormatMode;
+  yTickFormat?: TickFormatMode;
+  /** Optional linear display remapping [dispMin, dispMax] mapped onto the full X/Y data range. */
+  xDisplayRange?: [number, number] | null;
+  yDisplayRange?: [number, number] | null;
   /** Reference lines (axhline / axvline). */
   refLines: RefLineItem[];
   /** Shaded regions (axvspan / axhspan). */
   spans: ShadedSpanItem[];
+  /** Persistent data markers pinned onto traces or coordinates. */
+  markers: PlotMarker[];
+  /** Canvas textboxes and callout arrows in data coordinates. */
+  annotations: PlotAnnotation[];
   /** For X-Y mode: trace ID used as X source. */
   xyXTraceId: string | null;
   /** Eye diagram configuration. */
@@ -150,6 +208,9 @@ export interface CursorState {
   enabled: boolean;
   a: number;
   b: number;
+  snapMode?: CursorSnapMode;
+  aTraceId?: string | null;
+  bTraceId?: string | null;
 }
 
 export interface StatsResult {

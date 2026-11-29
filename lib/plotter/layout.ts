@@ -7,7 +7,7 @@
 
 import { computeEyeDiagram } from './measurements';
 import { computeHistogram } from './stats';
-import { FigureConfig, ResolvedTrace } from './types';
+import { FigureConfig, ResolvedTrace, TickFormatMode } from './types';
 
 export interface TickMark {
   value: number;
@@ -85,11 +85,25 @@ function toSuperscript(n: number): string {
     .join('');
 }
 
-/** Format a tick value cleanly with SI prefixes for sub-millisecond/kilohertz ranges. */
-export function formatTickValue(val: number): string {
+/** Format a tick value cleanly according to the configured axis format mode. */
+export function formatTickValue(val: number, fmt: TickFormatMode = 'si'): string {
   if (!Number.isFinite(val)) return '';
   if (Math.abs(val) < 1e-18) return '0';
   const abs = Math.abs(val);
+
+  if (fmt === 'plain') {
+    if (abs >= 1e-4 && abs < 1e7) {
+      return String(Number(val.toPrecision(4)));
+    }
+    return val.toExponential(2);
+  }
+
+  if (fmt === 'sci') {
+    const exp = Math.floor(Math.log10(abs));
+    const mant = Number((val / Math.pow(10, exp)).toPrecision(3));
+    if (exp === 0) return String(mant);
+    return `${mant}e${exp}`;
+  }
 
   if (abs >= 1e-2 && abs < 1e3) {
     return String(Number(val.toPrecision(4)));
@@ -101,7 +115,8 @@ export function formatTickValue(val: number): string {
     if (entry) {
       const scaled = val / Math.pow(10, entry.exp);
       const clean = Number(scaled.toPrecision(4));
-      return `${clean}${entry.sym}`;
+      const sym = fmt === 'si-ascii' && entry.sym === 'µ' ? 'u' : entry.sym;
+      return `${clean}${sym}`;
     }
   }
 
@@ -114,7 +129,12 @@ export function formatTickValue(val: number): string {
 }
 
 /** Matplotlib-style "nice numbers" linear tick locator (1, 2, 2.5, 5 × 10^k). */
-export function niceLinearTicks(minVal: number, maxVal: number, targetCount = 6): {
+export function niceLinearTicks(
+  minVal: number,
+  maxVal: number,
+  targetCount = 6,
+  fmt: TickFormatMode = 'si'
+): {
   ticks: TickMark[];
   minorTicks: number[];
 } {
@@ -137,7 +157,7 @@ export function niceLinearTicks(minVal: number, maxVal: number, targetCount = 6)
   const ticks: TickMark[] = [];
   for (let v = first; v <= hi + step * 1e-6 && ticks.length < 24; v += step) {
     const clean = Math.abs(v) < step * 1e-9 ? 0 : v;
-    ticks.push({ value: clean, label: formatTickValue(clean) });
+    ticks.push({ value: clean, label: formatTickValue(clean, fmt) });
   }
 
   const minorStep = niceMult === 5 ? step / 5 : step / 4;
@@ -150,7 +170,11 @@ export function niceLinearTicks(minVal: number, maxVal: number, targetCount = 6)
 }
 
 /** Decade logarithmic tick locator with 2..9 minor ticks per decade. */
-export function niceLogTicks(minVal: number, maxVal: number): {
+export function niceLogTicks(
+  minVal: number,
+  maxVal: number,
+  fmt: TickFormatMode = 'si'
+): {
   ticks: TickMark[];
   minorTicks: number[];
 } {
@@ -166,7 +190,7 @@ export function niceLogTicks(minVal: number, maxVal: number): {
   for (let d = dMin; d <= dMax; d++) {
     const base = Math.pow(10, d);
     if ((d - dMin) % stepDec === 0 && base >= lo * 0.999 && base <= hi * 1.001) {
-      const label = d >= -12 && d <= 12 ? formatTickValue(base) : `10${toSuperscript(d)}`;
+      const label = d >= -12 && d <= 12 ? formatTickValue(base, fmt) : `10${toSuperscript(d)}`;
       ticks.push({ value: base, label });
     }
     if (spanDec <= 8) {
@@ -177,6 +201,42 @@ export function niceLogTicks(minVal: number, maxVal: number): {
     }
   }
   return { ticks, minorTicks };
+}
+
+/**
+ * Generate nice linear ticks in a custom display coordinate range [dispMin, dispMax]
+ * mapped onto the underlying full data range [dataMin, dataMax], then project tick
+ * positions back into data coordinates for the currently visible [viewMin, viewMax] window.
+ */
+export function buildRemappedTicks(
+  viewMin: number,
+  viewMax: number,
+  dataMin: number,
+  dataMax: number,
+  displayRange: [number, number],
+  targetCount: number,
+  fmt: TickFormatMode
+): { ticks: TickMark[]; minorTicks: number[] } {
+  const dataSpan = dataMax - dataMin;
+  const [dispMin, dispMax] = displayRange;
+  const dispSpan = dispMax - dispMin;
+  if (
+    !Number.isFinite(dataSpan) ||
+    Math.abs(dataSpan) < 1e-24 ||
+    !Number.isFinite(dispSpan) ||
+    Math.abs(dispSpan) < 1e-24
+  ) {
+    return niceLinearTicks(viewMin, viewMax, targetCount, fmt);
+  }
+  const toDisp = (v: number) => dispMin + ((v - dataMin) / dataSpan) * dispSpan;
+  const toData = (d: number) => dataMin + ((d - dispMin) / dispSpan) * dataSpan;
+  const dLo = Math.min(toDisp(viewMin), toDisp(viewMax));
+  const dHi = Math.max(toDisp(viewMin), toDisp(viewMax));
+  const { ticks: dispTicks, minorTicks: dispMinor } = niceLinearTicks(dLo, dHi, targetCount, fmt);
+  return {
+    ticks: dispTicks.map((tk) => ({ value: toData(tk.value), label: tk.label })),
+    minorTicks: dispMinor.map((mv) => toData(mv)),
+  };
 }
 
 export function mapValueToPx(val: number, domain: AxisDomain, startPx: number, sizePx: number, invert = false): number {
@@ -274,7 +334,9 @@ function buildDomain(
   maxRaw: number,
   log: boolean,
   padFrac: number,
-  targetTicks: number
+  targetTicks: number,
+  fmt: TickFormatMode = 'si',
+  remap?: { dataMin: number; dataMax: number; displayRange: [number, number] } | null
 ): AxisDomain {
   let lo = minRaw;
   let hi = maxRaw;
@@ -285,7 +347,7 @@ function buildDomain(
   if (log) {
     lo = Math.max(lo, 1e-18);
     hi = Math.max(hi, lo * 1.1);
-    const { ticks, minorTicks } = niceLogTicks(lo, hi);
+    const { ticks, minorTicks } = niceLogTicks(lo, hi, fmt);
     return { min: lo, max: hi, log: true, ticks, minorTicks };
   }
   if (hi <= lo) {
@@ -297,8 +359,25 @@ function buildDomain(
     lo -= pad;
     hi += pad;
   }
-  const { ticks, minorTicks } = niceLinearTicks(lo, hi, targetTicks);
+  const { ticks, minorTicks } = remap
+    ? buildRemappedTicks(lo, hi, remap.dataMin, remap.dataMax, remap.displayRange, targetTicks, fmt)
+    : niceLinearTicks(lo, hi, targetTicks, fmt);
   return { min: lo, max: hi, log: false, ticks, minorTicks };
+}
+
+/** Resolve active axis bounds from optional user-configured [min|null, max|null] home bounds. */
+export function applyPartialLimits(
+  autoMin: number,
+  autoMax: number,
+  partial: [number | null, number | null] | null | undefined
+): [number, number] | null {
+  if (!partial) return null;
+  const [pMin, pMax] = partial;
+  if (pMin === null && pMax === null) return null;
+  const lo = pMin !== null && Number.isFinite(pMin) ? pMin : autoMin;
+  const hi = pMax !== null && Number.isFinite(pMax) ? pMax : autoMax;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return null;
+  return [lo, hi];
 }
 
 /** Compute complete multi-subplot layout with exact domains and pixel boxes. */
@@ -356,36 +435,45 @@ export function computePlotLayout(
     return list.length > 0 && list.every((t) => t.kind === 'digital');
   });
 
-  const marginLeft = hasDigitalSubplot ? 108 : 74;
-  const marginRight = hasRightAxis ? 74 : 24;
+  const showXLabel = figure.showXLabel !== false;
+  const showYLabel = figure.showYLabel !== false;
+  const showXTicks = figure.showXTicks !== false;
+  const showYTicks = figure.showYTicks !== false;
+  const xFmt: TickFormatMode = figure.xTickFormat ?? 'si';
+  const yFmt: TickFormatMode = figure.yTickFormat ?? 'si';
+
+  const marginLeft = hasDigitalSubplot
+    ? 108
+    : (showYLabel ? 26 : 6) + (showYTicks ? 48 : 10);
+  const marginRight = hasRightAxis ? (showYLabel ? 26 : 6) + (showYTicks ? 48 : 10) : 24;
   const marginTop = figure.title ? 46 : figure.legendPos === 'outside-top' && figure.showLegend ? 38 : 20;
-  const marginBottom = 54;
+  const marginBottom = (showXLabel ? 24 : 6) + (showXTicks ? 28 : 10);
 
   // Compute global X range
-  let xMin = Infinity;
-  let xMax = -Infinity;
+  let dataXMin = Infinity;
+  let dataXMax = -Infinity;
   const xLog = figure.xScale === 'log' && !isHistogram && !isEye && !isXY;
   let xLabel = figure.xLabel;
 
   if (isHistogram && visible.length > 0) {
     const hist = computeHistogram(visible[0].y, figure.histogram.bins, figure.histogram.density);
     if (hist) {
-      xMin = hist.edges[0];
-      xMax = hist.edges[hist.edges.length - 1];
+      dataXMin = hist.edges[0];
+      dataXMax = hist.edges[hist.edges.length - 1];
     }
     xLabel = visible[0].config.unit
       ? `${visible[0].config.label} [${visible[0].config.unit}]`
       : visible[0].config.label;
   } else if (isEye) {
-    xMin = 0;
-    xMax = Math.max(1e-15, figure.eye.uiPeriod * Math.max(1, figure.eye.uiSpan));
+    dataXMin = 0;
+    dataXMax = Math.max(1e-15, figure.eye.uiPeriod * Math.max(1, figure.eye.uiSpan));
   } else if (isXY && visible.length >= 2) {
     const xSrc = visible.find((t) => t.config.id === figure.xyXTraceId) ?? visible[0];
     for (let i = 0; i < xSrc.y.length; i++) {
       const v = xSrc.y[i];
       if (Number.isFinite(v)) {
-        if (v < xMin) xMin = v;
-        if (v > xMax) xMax = v;
+        if (v < dataXMin) dataXMin = v;
+        if (v > dataXMax) dataXMax = v;
       }
     }
     xLabel = xSrc.config.unit ? `${xSrc.config.label} [${xSrc.config.unit}]` : xSrc.config.label;
@@ -395,18 +483,37 @@ export function computePlotLayout(
         const v = tr.x[i];
         if (!Number.isFinite(v)) continue;
         if (xLog && v <= 0) continue;
-        if (v < xMin) xMin = v;
-        if (v > xMax) xMax = v;
+        if (v < dataXMin) dataXMin = v;
+        if (v > dataXMax) dataXMax = v;
       }
     }
   }
 
+  let xMin = dataXMin;
+  let xMax = dataXMax;
+  const homeXResolved = applyPartialLimits(dataXMin, dataXMax, figure.homeXLim);
   if (figure.xLim && Number.isFinite(figure.xLim[0]) && Number.isFinite(figure.xLim[1])) {
     xMin = figure.xLim[0];
     xMax = figure.xLim[1];
+  } else if (homeXResolved) {
+    xMin = homeXResolved[0];
+    xMax = homeXResolved[1];
   }
 
-  const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8);
+  const xRemap =
+    !xLog &&
+    figure.xDisplayRange &&
+    Number.isFinite(dataXMin) &&
+    Number.isFinite(dataXMax) &&
+    dataXMax > dataXMin
+      ? {
+          dataMin: homeXResolved ? homeXResolved[0] : dataXMin,
+          dataMax: homeXResolved ? homeXResolved[1] : dataXMax,
+          displayRange: figure.xDisplayRange,
+        }
+      : null;
+
+  const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap);
 
   // Allocate vertical space among subplots
   const gapY = 18;
@@ -474,25 +581,61 @@ export function computePlotLayout(
       yLMax = Math.max(1, subTraces.length);
     }
 
+    const dataYLMin = yLMin;
+    const dataYLMax = yLMax;
+    const homeYResolved =
+      sIdx === 0 && !isDig && !isHistogram
+        ? applyPartialLimits(dataYLMin, dataYLMax, figure.homeYLeftLim)
+        : null;
+    const explicitYL = sIdx === 0 && !isDig && !isHistogram && (figure.yLeftLim || homeYResolved);
     if (sIdx === 0 && figure.yLeftLim && !isDig && !isHistogram) {
       yLMin = figure.yLeftLim[0];
       yLMax = figure.yLeftLim[1];
+    } else if (homeYResolved) {
+      yLMin = homeYResolved[0];
+      yLMax = homeYResolved[1];
     }
     if (sIdx === 0 && figure.yRightLim && hasRight) {
       yRMin = figure.yRightLim[0];
       yRMax = figure.yRightLim[1];
     }
 
-    const leftPad = isHistogram || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : 0.07;
+    const leftPad =
+      explicitYL || isHistogram || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : 0.07;
+    const yLeftLog = figure.yLeftScale === 'log' && !isDig && !isHistogram;
+    const yRemap =
+      sIdx === 0 &&
+      !yLeftLog &&
+      !isDig &&
+      figure.yDisplayRange &&
+      Number.isFinite(dataYLMin) &&
+      Number.isFinite(dataYLMax) &&
+      dataYLMax > dataYLMin
+        ? {
+            dataMin: homeYResolved ? homeYResolved[0] : dataYLMin,
+            dataMax: homeYResolved ? homeYResolved[1] : dataYLMax,
+            displayRange: figure.yDisplayRange,
+          }
+        : null;
+
     const yLeft = buildDomain(
       yLMin,
       yLMax,
-      figure.yLeftScale === 'log' && !isDig && !isHistogram,
+      yLeftLog,
       leftPad,
-      Math.max(3, Math.round(h / 54))
+      Math.max(3, Math.round(h / 54)),
+      yFmt,
+      yRemap
     );
     const yRight = hasRight
-      ? buildDomain(yRMin, yRMax, figure.yRightScale === 'log', 0.07, Math.max(3, Math.round(h / 54)))
+      ? buildDomain(
+          yRMin,
+          yRMax,
+          figure.yRightScale === 'log',
+          figure.yRightLim ? 0 : 0.07,
+          Math.max(3, Math.round(h / 54)),
+          yFmt
+        )
       : null;
 
     const leftUnits = Array.from(

@@ -1,0 +1,427 @@
+/**
+ * Canvas 2D overlay renderer for interactive & exportable plot features:
+ *   - Selected/hovered trace emphasis
+ *   - Cursor A/B snap target dots on curves
+ *   - Persistent snapped data markers (PlotMarker) + hover preview
+ *   - Textboxes & callout arrows (PlotAnnotation) + live arrow draft
+ *   - Drag-and-drop subplot lane highlight zones
+ */
+
+import {
+  SnappedPoint,
+  SubplotDropTarget,
+  computeMarkerLabelRect,
+  resolveCursorSample,
+} from './interaction';
+import { PlotLayout, mapValueToPx } from './layout';
+import {
+  CursorState,
+  FigureConfig,
+  PlotThemeTokens,
+  ResolvedTrace,
+  formatEng,
+} from './types';
+
+export interface SelectedCanvasItem {
+  kind: 'marker' | 'annotation';
+  id: string;
+}
+
+export interface ArrowDraft {
+  subplot: number;
+  yAxis: 'left' | 'right';
+  x2: number;
+  y2: number;
+  x: number;
+  y: number;
+}
+
+export interface TraceDragOverlay {
+  traceId: string;
+  traceLabel: string;
+  traceColor: string;
+  pointerPx: { x: number; y: number };
+  dropTarget: SubplotDropTarget | null;
+}
+
+export interface CanvasOverlayState {
+  hoverPx?: { x: number; y: number } | null;
+  zoomBox?: { x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null;
+  showCursors?: boolean;
+  transparentBg?: boolean;
+  selectedTraceId?: string | null;
+  hoveredTraceId?: string | null;
+  selectedItem?: SelectedCanvasItem | null;
+  markerPreview?: SnappedPoint | null;
+  arrowDraft?: ArrowDraft | null;
+  traceDrag?: TraceDragOverlay | null;
+  xUnit?: string;
+}
+
+function drawArrowHead(
+  ctx: CanvasRenderingContext2D,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  color: string,
+  size = 10
+): void {
+  const angle = Math.atan2(toY - fromY, toX - fromX);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(toX - size * Math.cos(angle - Math.PI / 6), toY - size * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(toX - size * Math.cos(angle + Math.PI / 6), toY - size * Math.sin(angle + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Render persistent markers and textbox/arrow annotations (used in both live canvas & PNG export). */
+export function drawMarkersAndAnnotations(
+  ctx: CanvasRenderingContext2D,
+  layout: PlotLayout,
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  theme: PlotThemeTokens,
+  overlay: CanvasOverlayState
+): void {
+  const xUnit = overlay.xUnit ?? '';
+
+  // 1. Placed data markers
+  for (const m of figure.markers) {
+    const sub = layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') continue;
+    const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
+    if (px < sub.x - 4 || px > sub.x + sub.width + 4 || py < sub.y - 4 || py > sub.y + sub.height + 4) {
+      continue;
+    }
+
+    const isSelected = overlay.selectedItem?.kind === 'marker' && overlay.selectedItem.id === m.id;
+    const trUnit = traces.find((t) => t.config.id === m.traceId)?.config.unit ?? '';
+    const coordStr = `(${formatEng(m.x, xUnit)}, ${formatEng(m.y, trUnit)})`;
+    const caption = m.label ? `${m.label} ${coordStr}` : coordStr;
+
+    ctx.save();
+    // Outer ring if selected
+    if (isSelected) {
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Crisp diamond pin with white halo
+    ctx.fillStyle = m.color || theme.cursorA;
+    ctx.strokeStyle = theme.bg;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(px, py - 6.5);
+    ctx.lineTo(px + 6.5, py);
+    ctx.lineTo(px, py + 6.5);
+    ctx.lineTo(px - 6.5, py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Callout badge (individually movable via m.labelDx / m.labelDy)
+    ctx.font = `600 10.5px ${theme.fontFamily}`;
+    const tw = ctx.measureText(caption).width;
+    const boxW = tw + 12;
+    const boxH = 20;
+    const { bx, by } = computeMarkerLabelRect(m, px, py, sub, boxW, boxH);
+
+    // Connector leader line from pin to nearest point on the callout box
+    const anchorX = Math.max(bx, Math.min(bx + boxW, px));
+    const anchorY = Math.max(by, Math.min(by + boxH, py));
+    ctx.strokeStyle = m.color || theme.cursorA;
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash(m.labelDx !== undefined || m.labelDy !== undefined ? [3, 2] : []);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(anchorX, anchorY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = theme.legendBg;
+    ctx.strokeStyle = isSelected ? '#059669' : m.color || theme.legendBorder;
+    ctx.lineWidth = isSelected ? 1.6 : 1.1;
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    ctx.fillStyle = theme.fg;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(caption, bx + 6, by + boxH / 2);
+    ctx.restore();
+  }
+
+  // 2. Textboxes & Arrows
+  for (const ann of figure.annotations) {
+    const sub = layout.subplots.find((s) => s.index === ann.subplot) ?? layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') continue;
+    const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
+    const isSelected =
+      overlay.selectedItem?.kind === 'annotation' && overlay.selectedItem.id === ann.id;
+
+    ctx.save();
+    if (ann.kind === 'textbox') {
+      const label = ann.text || 'Note';
+      const fontSize = ann.fontSize ?? 11.5;
+      const weight = ann.fontWeight === 'normal' ? '400' : '600';
+      const align = ann.textAlign ?? 'left';
+      const pad = ann.padding ?? 8;
+      const borderW = ann.borderWidth ?? 1.25;
+      const bgOpacity = ann.bgOpacity ?? 0.94;
+
+      ctx.font = `${weight} ${fontSize}px ${theme.fontFamily}`;
+      const lines = label.split('\n');
+      const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width), 36);
+      const lineH = Math.round(fontSize * 1.35);
+      const boxW = maxW + pad * 2;
+      const boxH = lines.length * lineH + pad * 1.5;
+      const by = py - boxH / 2;
+
+      if (bgOpacity > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, bgOpacity));
+        ctx.fillStyle = ann.bgColor || theme.bg;
+        ctx.fillRect(px, by, boxW, boxH);
+        ctx.restore();
+      }
+      if (isSelected || borderW > 0) {
+        ctx.strokeStyle = isSelected ? '#059669' : ann.color || theme.legendBorder;
+        ctx.lineWidth = isSelected ? Math.max(2, borderW) : borderW;
+        ctx.strokeRect(px, by, boxW, boxH);
+      }
+
+      ctx.fillStyle = ann.color || theme.fg;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'middle';
+      const textX =
+        align === 'center' ? px + boxW / 2 : align === 'right' ? px + boxW - pad : px + pad;
+      const startY = by + (boxH - lines.length * lineH) / 2;
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, textX, startY + (idx + 0.5) * lineH);
+      });
+    } else {
+      const px2 = mapValueToPx(ann.x2 ?? ann.x, layout.xDomain, sub.x, sub.width);
+      const py2 = mapValueToPx(ann.y2 ?? ann.y, yDom, sub.y, sub.height, true);
+      const col = ann.color || theme.fg;
+      const fontSize = ann.fontSize ?? 11;
+      const weight = ann.fontWeight === 'normal' ? '400' : '600';
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = isSelected ? 2.4 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(px2, py2);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      drawArrowHead(ctx, px2, py2, px, py, col, 10);
+
+      if (ann.text) {
+        ctx.font = `${weight} ${fontSize}px ${theme.fontFamily}`;
+        const lines = ann.text.split('\n');
+        const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width), 24);
+        const lineH = Math.round(fontSize * 1.32);
+        const boxW = maxW + 12;
+        const boxH = lines.length * lineH + 8;
+        const bx = px2 - boxW / 2;
+        const by = py2 - boxH - 4;
+        ctx.fillStyle = ann.bgColor || theme.legendBg;
+        ctx.strokeStyle = isSelected ? '#059669' : col;
+        ctx.lineWidth = isSelected ? 1.6 : 1;
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeRect(bx, by, boxW, boxH);
+        ctx.fillStyle = col;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        lines.forEach((ln, idx) => {
+          ctx.fillText(ln, px2, by + 4 + (idx + 0.5) * lineH);
+        });
+      }
+
+      if (isSelected) {
+        for (const [hx, hy] of [[px, py], [px2, py2]] as const) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#059669';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+}
+
+/** Render snap dots on curves for A/B cursors when snap mode is active. */
+export function drawCursorSnapDots(
+  ctx: CanvasRenderingContext2D,
+  layout: PlotLayout,
+  traces: ResolvedTrace[],
+  cursors: CursorState,
+  theme: PlotThemeTokens,
+  selectedTraceId: string | null
+): void {
+  const snapMode = cursors.snapMode ?? 'free';
+  if (snapMode === 'free' || layout.isHistogram || layout.isXY) return;
+  const activeTrace =
+    traces.find((t) => t.config.id === selectedTraceId) ??
+    traces.find((t) => t.config.visible) ??
+    null;
+
+  const drawDot = (xVal: number, traceId: string | null | undefined, color: string) => {
+    if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
+    const { trace, y } = resolveCursorSample(xVal, traceId, snapMode, activeTrace, traces);
+    if (!trace || !Number.isFinite(y)) return;
+    const sub =
+      layout.subplots.find((s) => s.traces.some((t) => t.config.id === trace.config.id)) ??
+      layout.subplots[0];
+    if (!sub || sub.kind !== 'analog') return;
+    const yDom = trace.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const px = mapValueToPx(xVal, layout.xDomain, sub.x, sub.width);
+    const py = mapValueToPx(y, yDom, sub.y, sub.height, true);
+    if (py < sub.y || py > sub.y + sub.height) return;
+
+    ctx.save();
+    ctx.fillStyle = theme.bg;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = trace.config.color;
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawDot(cursors.a, cursors.aTraceId, theme.cursorA);
+  drawDot(cursors.b, cursors.bTraceId, theme.cursorB);
+}
+
+/** Render live transient interaction previews (marker snap preview, arrow draft, trace drag drop-zones). */
+export function drawTransientOverlays(
+  ctx: CanvasRenderingContext2D,
+  layout: PlotLayout,
+  theme: PlotThemeTokens,
+  overlay: CanvasOverlayState
+): void {
+  // 1. Live marker placement preview target
+  if (overlay.markerPreview) {
+    const mp = overlay.markerPreview;
+    ctx.save();
+    ctx.strokeStyle = mp.color || '#059669';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(mp.px, mp.py, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = mp.color || '#059669';
+    ctx.beginPath();
+    ctx.arc(mp.px, mp.py, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 2. Live arrow drawing preview
+  if (overlay.arrowDraft) {
+    const d = overlay.arrowDraft;
+    const sub = layout.subplots.find((s) => s.index === d.subplot) ?? layout.subplots[0];
+    if (sub && sub.kind === 'analog') {
+      const yDom = d.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+      const x1 = mapValueToPx(d.x, layout.xDomain, sub.x, sub.width);
+      const y1 = mapValueToPx(d.y, yDom, sub.y, sub.height, true);
+      const x2 = mapValueToPx(d.x2, layout.xDomain, sub.x, sub.width);
+      const y2 = mapValueToPx(d.y2, yDom, sub.y, sub.height, true);
+      ctx.save();
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawArrowHead(ctx, x2, y2, x1, y1, '#059669', 10);
+      ctx.restore();
+    }
+  }
+
+  // 3. Drag-and-drop trace onto another subplot overlay
+  if (overlay.traceDrag) {
+    const td = overlay.traceDrag;
+    const last = layout.subplots[layout.subplots.length - 1];
+    const maxExisting = layout.subplots
+      .filter((s) => s.kind === 'analog')
+      .reduce((m, s) => Math.max(m, s.index), 0);
+
+    ctx.save();
+    // Show subtle dashed "+ New subplot" zone at the bottom of the last subplot
+    if (last && maxExisting < 3) {
+      const nh = Math.min(54, Math.max(34, last.height * 0.24));
+      const ny = last.y + last.height - nh;
+      const activeNew = td.dropTarget?.kind === 'new';
+      ctx.fillStyle = activeNew ? 'rgba(5,150,105,0.22)' : 'rgba(5,150,105,0.08)';
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = activeNew ? 2 : 1.3;
+      ctx.setLineDash([6, 4]);
+      ctx.fillRect(last.x + 2, ny, last.width - 4, nh - 2);
+      ctx.strokeRect(last.x + 2, ny, last.width - 4, nh - 2);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#059669';
+      ctx.font = `700 11.5px ${theme.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`+ Drop here to split into Lane ${maxExisting + 2}`, last.x + last.width / 2, ny + nh / 2);
+    }
+
+    // Highlight active drop target lane
+    if (td.dropTarget && td.dropTarget.kind === 'existing') {
+      const r = td.dropTarget.rect;
+      ctx.fillStyle = 'rgba(5,150,105,0.12)';
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.fillRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
+      ctx.strokeRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#059669';
+      ctx.font = `700 11.5px ${theme.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(td.dropTarget.label, r.x + r.width / 2, r.y + 8);
+    }
+
+    // Floating dragged trace pill following pointer
+    const pillText = `Dragging: ${td.traceLabel}`;
+    ctx.font = `600 11px ${theme.fontFamily}`;
+    const pw = ctx.measureText(pillText).width + 26;
+    const ph = 24;
+    const px = Math.min(layout.width - pw - 8, Math.max(8, td.pointerPx.x + 12));
+    const py = Math.max(8, td.pointerPx.y - 28);
+    ctx.fillStyle = theme.legendBg;
+    ctx.strokeStyle = td.traceColor;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeRect(px, py, pw, ph);
+    ctx.fillStyle = td.traceColor;
+    ctx.fillRect(px + 7, py + 7, 10, 10);
+    ctx.fillStyle = theme.fg;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pillText, px + 22, py + ph / 2);
+    ctx.restore();
+  }
+}

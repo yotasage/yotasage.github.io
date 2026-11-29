@@ -5,6 +5,7 @@ import { saveFftHandoff } from '../../lib/waveforms/handoff';
 import { parseWaveformFile, parseWaveformText } from '../../lib/waveforms/loaders';
 import { WaveformChannel, WaveformDataset, makeWaveformId } from '../../lib/waveforms/types';
 import { alignChannelToX, evaluateWaveformExpression } from '../../lib/plotter/math';
+import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import {
   CursorState,
@@ -15,9 +16,10 @@ import {
 } from '../../lib/plotter/types';
 import ExamplesGallery, { ExampleCardItem } from '../UI/ExamplesGallery';
 import AnalysisPanel from './AnalysisPanel';
-import DataAndTracesPanel from './DataAndTracesPanel';
 import PlotCanvasStage from './PlotCanvasStage';
 import PlotterGuide from './PlotterGuide';
+import TopDataBar from './TopDataBar';
+import TracesAndInspectorPanel from './TracesAndInspectorPanel';
 import styles from '../../styles/Plotter.module.css';
 
 export type PlotterWorkspaceId = 'workbench' | 'examples' | 'guide';
@@ -40,6 +42,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(
     initial.traces[1]?.id ?? initial.traces[0]?.id ?? null
   );
+  const [selectedItem, setSelectedItem] = useState<SelectedCanvasItem | null>(null);
+  const [tracesCollapsed, setTracesCollapsed] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
   const [fftStatus, setFftStatus] = useState<string | null>(null);
@@ -53,6 +57,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setFigure(built.figure);
       setCursors(built.cursors);
       setSelectedTraceId(built.traces[0]?.id ?? null);
+      setSelectedItem(null);
       setParseError(null);
       setCalcError(null);
       onWorkspaceChange('workbench');
@@ -143,6 +148,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setDatasets(mergedDatasets);
       setTraces(mergedTraces);
       if (newTraces[0]) setSelectedTraceId(newTraces[0].id);
+      setSelectedItem(null);
 
       const x0 = ds.x[0] ?? 0;
       const x1 = ds.x[ds.x.length - 1] ?? 1;
@@ -161,6 +167,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         xLim: null,
         yLeftLim: null,
         yRightLim: null,
+        homeXLim: null,
+        homeYLeftLim: null,
       }));
     },
     [datasets, traces, figure.autoDualY, nextColor]
@@ -223,11 +231,12 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         markerSize: 4,
         opacity: 1,
         yAxis,
-        subplot: ch.kind === 'digital' ? 0 : 0,
+        subplot: 0,
         radix: ch.digital?.radix,
       };
       setTraces((prev) => [...prev, newTrace]);
       setSelectedTraceId(newTrace.id);
+      setSelectedItem(null);
     },
     [traces, datasets.length, figure.autoDualY, nextColor]
   );
@@ -283,8 +292,35 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     setCursors((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  // Reset active mouse zoom back to user-configured homeXLim / homeYLeftLim (or full auto-fit if unset)
   const handleResetZoom = useCallback(() => {
     setFigure((prev) => ({ ...prev, xLim: null, yLeftLim: null, yRightLim: null }));
+  }, []);
+
+  const handleClearHomeLimits = useCallback(() => {
+    setFigure((prev) => ({
+      ...prev,
+      xLim: null,
+      yLeftLim: null,
+      yRightLim: null,
+      homeXLim: null,
+      homeYLeftLim: null,
+    }));
+  }, []);
+
+  const handleMoveTraceToSubplot = useCallback((traceId: string, targetSubplot: number) => {
+    const clamped = Math.max(0, Math.min(3, targetSubplot));
+    setTraces((prev) => {
+      const next = prev.map((tr) => (tr.id === traceId ? { ...tr, subplot: clamped } : tr));
+      const distinctLanes = new Set(next.filter((tr) => tr.visible).map((tr) => tr.subplot));
+      setFigure((f) => ({
+        ...f,
+        subplotMode: distinctLanes.size > 1 ? 'stacked' : f.subplotMode,
+      }));
+      return next;
+    });
+    setSelectedTraceId(traceId);
+    setSelectedItem(null);
   }, []);
 
   // Build available signal reference names for the waveform calculator
@@ -363,6 +399,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         };
         setTraces((prev) => [...prev, newTrace]);
         setSelectedTraceId(newTrace.id);
+        setSelectedItem(null);
       } catch (err) {
         setCalcError(err instanceof Error ? err.message : 'Expression evaluation failed.');
       }
@@ -431,51 +468,84 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   return (
     <main id="main-content" className={mainClass}>
       <div className={styles.workbench}>
-        <DataAndTracesPanel
+        {/* Top Collapsible Horizontal Bar: Data & signals + Loaded runs */}
+        <TopDataBar
           datasets={datasets}
           traces={traces}
-          selectedTraceId={selectedTraceId}
           parseError={parseError}
-          onSelectTrace={setSelectedTraceId}
           onUploadFiles={handleUploadFiles}
           onPasteData={handlePasteData}
           onToggleSignal={handleToggleSignal}
           onAddAllFromDataset={handleAddAllFromDataset}
           onRemoveDataset={handleRemoveDataset}
-          onUpdateTrace={handleUpdateTrace}
-          onRemoveTrace={handleRemoveTrace}
           onResetPreset={() => loadPresetById('rlc-corners')}
         />
 
-        <div className={styles.mainColumn}>
+        {/* Middle Stage Row: Horizontally Collapsible Full-Height Traces & Properties Sidebar + Plot Box */}
+        <div
+          className={`${styles.stageRow} ${tracesCollapsed ? styles.stageRowCollapsed : ''}`}
+          data-testid="plotter-stage-row"
+        >
+          <TracesAndInspectorPanel
+            datasets={datasets}
+            traces={traces}
+            figure={figure}
+            xUnit={primaryXUnit}
+            selectedTraceId={selectedTraceId}
+            selectedItem={selectedItem}
+            collapsed={tracesCollapsed}
+            onToggleCollapse={() => setTracesCollapsed((v) => !v)}
+            onSelectTrace={(id) => {
+              setSelectedTraceId(id);
+              setSelectedItem(null);
+            }}
+            onSelectItem={setSelectedItem}
+            onUpdateTrace={handleUpdateTrace}
+            onRemoveTrace={handleRemoveTrace}
+            onUpdateFigure={handleUpdateFigure}
+          />
+
           <PlotCanvasStage
             traces={resolvedTraces}
             activeTrace={activeTrace}
+            selectedTraceId={selectedTraceId}
+            selectedItem={selectedItem}
             figure={figure}
             cursors={cursors}
             xUnit={primaryXUnit}
+            onSelectTrace={(id) => {
+              setSelectedTraceId(id);
+              setSelectedItem(null);
+            }}
+            onSelectItem={setSelectedItem}
+            onMoveTraceToSubplot={handleMoveTraceToSubplot}
             onUpdateFigure={handleUpdateFigure}
             onUpdateCursors={handleUpdateCursors}
             onResetZoom={handleResetZoom}
+            onClearHomeLimits={handleClearHomeLimits}
             onSendToFft={handleSendToFft}
             fftStatus={fftStatus}
           />
-
-          <AnalysisPanel
-            traces={resolvedTraces}
-            activeTrace={activeTrace}
-            figure={figure}
-            cursors={cursors}
-            xUnit={primaryXUnit}
-            signalNames={signalCatalog.names}
-            calcError={calcError}
-            onSelectActiveTrace={setSelectedTraceId}
-            onUpdateCursors={handleUpdateCursors}
-            onUpdateFigure={handleUpdateFigure}
-            onAddDerivedTrace={handleAddDerivedTrace}
-          />
         </div>
+
+        {/* Bottom Analysis & Axes/Style Tray */}
+        <AnalysisPanel
+          traces={resolvedTraces}
+          activeTrace={activeTrace}
+          figure={figure}
+          cursors={cursors}
+          xUnit={primaryXUnit}
+          signalNames={signalCatalog.names}
+          calcError={calcError}
+          onSelectActiveTrace={setSelectedTraceId}
+          onUpdateCursors={handleUpdateCursors}
+          onUpdateFigure={handleUpdateFigure}
+          onResetZoom={handleResetZoom}
+          onClearHomeLimits={handleClearHomeLimits}
+          onAddDerivedTrace={handleAddDerivedTrace}
+        />
       </div>
     </main>
   );
 }
+
