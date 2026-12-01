@@ -1,19 +1,11 @@
-import React, { useState } from 'react';
+import type React from 'react';
 import {
   IconActivity as Activity,
-  IconDownload as Download,
   IconTrash as Trash2,
 } from './PlotterIcons';
+import ColorSwatchPicker from './ColorSwatchPicker';
+import SiNumberInput from './SiNumberInput';
 import { useI18n } from '../../lib/ui/i18n';
-import {
-  exportMatplotlibZipBundle,
-  exportPlotPdf,
-  exportPlotPng,
-  exportPlotSvg,
-  exportPlotTikz,
-  exportTracesDelimited,
-  triggerDownload,
-} from '../../lib/plotter/exporters';
 import { resolveCursorSample } from '../../lib/plotter/interaction';
 import {
   CursorSnapMode,
@@ -66,42 +58,8 @@ export default function PlotStageFooter({
   onSendToFft,
 }: PlotStageFooterProps) {
   const { t } = useI18n();
-  const [transparentExport, setTransparentExport] = useState(false);
-  const [limDraft, setLimDraft] = useState<{
-    x0?: string;
-    x1?: string;
-    y0?: string;
-    y1?: string;
-  }>({});
 
-  const parseOpt = (raw: string): number | null => {
-    const s = raw.trim();
-    if (!s) return null;
-    const n = Number(s);
-    if (Number.isFinite(n)) return n;
-    const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*([fpnuµmkKMGT])$/.exec(s);
-    if (!m) return null;
-    const mults: Record<string, number> = {
-      f: 1e-15,
-      p: 1e-12,
-      n: 1e-9,
-      u: 1e-6,
-      µ: 1e-6,
-      m: 1e-3,
-      k: 1e3,
-      K: 1e3,
-      M: 1e6,
-      G: 1e9,
-      T: 1e12,
-    };
-    const base = Number(m[1]);
-    return Number.isFinite(base) && mults[m[2]] ? base * mults[m[2]] : null;
-  };
-
-  const applyHomeLim = (axis: 'x' | 'y', idx: 0 | 1, raw: string) => {
-    const key = `${axis}${idx}` as 'x0' | 'x1' | 'y0' | 'y1';
-    setLimDraft((prev) => ({ ...prev, [key]: raw }));
-    const val = parseOpt(raw);
+  const applyHomeLim = (axis: 'x' | 'y', idx: 0 | 1, val: number | null) => {
     const cur: [number | null, number | null] =
       axis === 'x'
         ? [figure.homeXLim?.[0] ?? null, figure.homeXLim?.[1] ?? null]
@@ -115,14 +73,6 @@ export default function PlotStageFooter({
     }
   };
 
-  const clearDraftKey = (key: 'x0' | 'x1' | 'y0' | 'y1') => {
-    setLimDraft((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  };
-
   const dx = cursors.b - cursors.a;
   const invDx = Math.abs(dx) > 1e-18 ? Math.abs(1 / dx) : Number.NaN;
   const sampleA = resolveCursorSample(cursors.a, cursors.aTraceId, snapMode, activeTrace, traces);
@@ -130,42 +80,9 @@ export default function PlotStageFooter({
   const yA = sampleA.y;
   const yB = sampleB.y;
   const dy = yB - yA;
+  const slope = Math.abs(dx) > 1e-18 && Number.isFinite(dy) ? dy / dx : Number.NaN;
   const unitA = sampleA.trace?.config.unit ?? activeTrace?.config.unit ?? '';
   const unitB = sampleB.trace?.config.unit ?? activeTrace?.config.unit ?? '';
-
-  const handleExportPng = async (dpi: 300 | 600) => {
-    const blob = await exportPlotPng(traces, figure, cursors, dpi, transparentExport);
-    triggerDownload(blob, `figure_${dpi}dpi.png`, 'image/png');
-  };
-
-  const handleExportSvg = () => {
-    const svg = exportPlotSvg(traces, figure, cursors, 960, transparentExport);
-    triggerDownload(svg, 'figure.svg', 'image/svg+xml;charset=utf-8');
-  };
-
-  const handleExportPdf = async () => {
-    const bytes = await exportPlotPdf(traces, figure, cursors);
-    triggerDownload(bytes, 'figure.pdf', 'application/pdf');
-  };
-
-  const handleExportTikz = () => {
-    const tex = exportPlotTikz(traces, figure);
-    triggerDownload(tex, 'figure.tex', 'text/plain;charset=utf-8');
-  };
-
-  const handleExportZip = () => {
-    const bytes = exportMatplotlibZipBundle(traces, figure, cursors);
-    triggerDownload(bytes, 'matplotlib_bundle.zip', 'application/zip');
-  };
-
-  const handleExportDelimited = (sep: ',' | '\t') => {
-    const txt = exportTracesDelimited(traces, sep, false);
-    triggerDownload(
-      txt,
-      sep === '\t' ? 'waveforms.tsv' : 'waveforms.csv',
-      'text/plain;charset=utf-8'
-    );
-  };
 
   return (
     <>
@@ -225,28 +142,27 @@ export default function PlotStageFooter({
               }}
             />
           )}
-          <input
-            type="color"
-            aria-label="Annotation color"
-            className={styles.input}
-            style={{ width: '38px', padding: '0.1rem' }}
-            value={selectedMarker ? selectedMarker.color : selectedAnnotation?.color ?? '#dc2626'}
-            onChange={(e) => {
-              if (selectedMarker) {
-                onUpdateFigure({
-                  markers: figure.markers.map((m) =>
-                    m.id === selectedMarker.id ? { ...m, color: e.target.value } : m
-                  ),
-                });
-              } else if (selectedAnnotation) {
-                onUpdateFigure({
-                  annotations: figure.annotations.map((a) =>
-                    a.id === selectedAnnotation.id ? { ...a, color: e.target.value } : a
-                  ),
-                });
-              }
-            }}
-          />
+          <div style={{ width: '112px' }}>
+            <ColorSwatchPicker
+              ariaLabel="Annotation color"
+              value={selectedMarker ? selectedMarker.color : selectedAnnotation?.color ?? '#dc2626'}
+              onChange={(hex) => {
+                if (selectedMarker) {
+                  onUpdateFigure({
+                    markers: figure.markers.map((m) =>
+                      m.id === selectedMarker.id ? { ...m, color: hex } : m
+                    ),
+                  });
+                } else if (selectedAnnotation) {
+                  onUpdateFigure({
+                    annotations: figure.annotations.map((a) =>
+                      a.id === selectedAnnotation.id ? { ...a, color: hex } : a
+                    ),
+                  });
+                }
+              }}
+            />
+          </div>
           {selectedMarker && (
             <span className={styles.runMeta}>
               ({formatEng(selectedMarker.x, xUnit)},{' '}
@@ -291,12 +207,18 @@ export default function PlotStageFooter({
                 {snapMode === 'closest' && sampleB.trace ? ` [${sampleB.trace.config.label}]` : ''}
               </span>
               <span>
-                <strong>ΔX:</strong> {formatEng(dx, xUnit)}
+                <strong>&Delta;X:</strong> {formatEng(dx, xUnit)}
                 {xUnit === 's' && Number.isFinite(invDx) ? ` (${formatEng(invDx, 'Hz')})` : ''}
               </span>
               {Number.isFinite(dy) && (
                 <span>
-                  <strong>ΔY:</strong> {formatEng(dy, unitA)}
+                  <strong>&Delta;Y:</strong> {formatEng(dy, unitA)}
+                </span>
+              )}
+              {Number.isFinite(slope) && (
+                <span className={styles.readoutSlope}>
+                  <strong>&Delta;Y/&Delta;X:</strong>{' '}
+                  {formatEng(slope, unitA && xUnit ? `${unitA}/${xUnit}` : '')}
                 </span>
               )}
             </>
@@ -308,7 +230,7 @@ export default function PlotStageFooter({
             </span>
           )}
         </div>
-        <div>
+        <div className={styles.readoutHint}>
           {hoveredTraceLabel
             ? `${hoveredTraceLabel} — click to select or drag to subplot`
             : hoverReadout
@@ -317,64 +239,63 @@ export default function PlotStageFooter({
         </div>
       </div>
 
-      {/* Quick Home Axis Bounds (xmin / xmax / ymin / ymax) + Reset */}
+      {/* Streamlined Bounds + One-Click Workflow Actions + FFT Hand-Off */}
       <div className={styles.limitsBar} data-testid="plotter-limits-bar">
         <div className={styles.toolbarGroup}>
           <span className={styles.fieldLabel}>{t('plotter.style.xMin')}</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            aria-label={t('plotter.style.xMin')}
-            data-testid="quick-xmin"
-            className={`${styles.input} ${styles.inputMono} ${styles.limitInput}`}
-            placeholder="auto"
-            value={limDraft.x0 ?? (figure.homeXLim?.[0] != null ? String(figure.homeXLim[0]) : '')}
-            onChange={(e) => applyHomeLim('x', 0, e.target.value)}
-            onBlur={() => clearDraftKey('x0')}
+          <SiNumberInput
+            value={figure.homeXLim?.[0] ?? null}
+            unit={xUnit}
+            ariaLabel={t('plotter.style.xMin')}
+            testId="quick-xmin"
+            className={styles.limitInput}
+            allowEmpty
+            onCommit={(val) => applyHomeLim('x', 0, val)}
           />
           <span className={styles.fieldLabel}>{t('plotter.style.xMax')}</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            aria-label={t('plotter.style.xMax')}
-            data-testid="quick-xmax"
-            className={`${styles.input} ${styles.inputMono} ${styles.limitInput}`}
-            placeholder="auto"
-            value={limDraft.x1 ?? (figure.homeXLim?.[1] != null ? String(figure.homeXLim[1]) : '')}
-            onChange={(e) => applyHomeLim('x', 1, e.target.value)}
-            onBlur={() => clearDraftKey('x1')}
+          <SiNumberInput
+            value={figure.homeXLim?.[1] ?? null}
+            unit={xUnit}
+            ariaLabel={t('plotter.style.xMax')}
+            testId="quick-xmax"
+            className={styles.limitInput}
+            allowEmpty
+            onCommit={(val) => applyHomeLim('x', 1, val)}
           />
-          <span className={styles.fieldLabel} style={{ marginLeft: '0.25rem' }}>
+          <span className={styles.fieldLabel} style={{ marginLeft: '0.15rem' }}>
             {t('plotter.style.yMin')}
           </span>
-          <input
-            type="text"
-            inputMode="decimal"
-            aria-label={t('plotter.style.yMin')}
-            data-testid="quick-ymin"
-            className={`${styles.input} ${styles.inputMono} ${styles.limitInput}`}
-            placeholder="auto"
-            value={
-              limDraft.y0 ?? (figure.homeYLeftLim?.[0] != null ? String(figure.homeYLeftLim[0]) : '')
-            }
-            onChange={(e) => applyHomeLim('y', 0, e.target.value)}
-            onBlur={() => clearDraftKey('y0')}
+          <SiNumberInput
+            value={figure.homeYLeftLim?.[0] ?? null}
+            unit={activeTrace?.config.unit ?? ''}
+            ariaLabel={t('plotter.style.yMin')}
+            testId="quick-ymin"
+            className={styles.limitInput}
+            allowEmpty
+            onCommit={(val) => applyHomeLim('y', 0, val)}
           />
           <span className={styles.fieldLabel}>{t('plotter.style.yMax')}</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            aria-label={t('plotter.style.yMax')}
-            data-testid="quick-ymax"
-            className={`${styles.input} ${styles.inputMono} ${styles.limitInput}`}
-            placeholder="auto"
-            value={
-              limDraft.y1 ?? (figure.homeYLeftLim?.[1] != null ? String(figure.homeYLeftLim[1]) : '')
-            }
-            onChange={(e) => applyHomeLim('y', 1, e.target.value)}
-            onBlur={() => clearDraftKey('y1')}
+          <SiNumberInput
+            value={figure.homeYLeftLim?.[1] ?? null}
+            unit={activeTrace?.config.unit ?? ''}
+            ariaLabel={t('plotter.style.yMax')}
+            testId="quick-ymax"
+            className={styles.limitInput}
+            allowEmpty
+            onCommit={(val) => applyHomeLim('y', 1, val)}
           />
+          {(figure.homeXLim || figure.homeYLeftLim || figure.xLim || figure.yLeftLim) && (
+            <button
+              type="button"
+              data-testid="quick-clear-limits"
+              className={styles.toolBtn}
+              onClick={onClearHomeLimits}
+            >
+              {t('plotter.action.clearLimits')}
+            </button>
+          )}
         </div>
+
         <div className={styles.toolbarGroup}>
           <button
             type="button"
@@ -384,81 +305,17 @@ export default function PlotStageFooter({
           >
             {t('plotter.action.resetZoom')}
           </button>
-          {(figure.homeXLim || figure.homeYLeftLim || figure.xLim || figure.yLeftLim) && (
-            <button
-              type="button"
-              data-testid="quick-clear-limits"
-              className={styles.toolBtn}
-              onClick={() => {
-                setLimDraft({});
-                onClearHomeLimits();
-              }}
-            >
-              {t('plotter.action.clearLimits')}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Publication Export & FFT Hand-Off Bar */}
-      <div className={styles.exportBar}>
-        <div className={styles.toolbarGroup}>
-          <span className={styles.cardTitle} style={{ marginRight: '0.25rem' }}>
-            <Download size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
-            {t('plotter.export.title')}
-          </span>
-          <button type="button" className={styles.toolBtn} onClick={() => handleExportPng(300)}>
-            {t('plotter.export.png300')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={() => handleExportPng(600)}>
-            {t('plotter.export.png600')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={handleExportSvg}>
-            {t('plotter.export.svg')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={handleExportPdf}>
-            {t('plotter.export.pdf')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={handleExportTikz}>
-            {t('plotter.export.tikz')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={handleExportZip}>
-            {t('plotter.export.pyZip')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={() => handleExportDelimited(',')}>
-            {t('plotter.export.csv')}
-          </button>
-          <button type="button" className={styles.toolBtn} onClick={() => handleExportDelimited('\t')}>
-            {t('plotter.export.tsv')}
-          </button>
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              fontSize: '0.73rem',
-              color: 'var(--ds-ink-2)',
-            }}
+          <button
+            type="button"
+            className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}
+            title={t('plotter.action.sendFftTip')}
+            onClick={onSendToFft}
+            disabled={!activeTrace}
           >
-            <input
-              type="checkbox"
-              checked={transparentExport}
-              onChange={(e) => setTransparentExport(e.target.checked)}
-            />
-            {t('plotter.export.transparent')}
-          </label>
+            <Activity size={13} />
+            {fftStatus || t('plotter.action.sendFft')}
+          </button>
         </div>
-
-        <button
-          type="button"
-          className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}
-          title={t('plotter.action.sendFftTip')}
-          onClick={onSendToFft}
-          disabled={!activeTrace}
-        >
-          <Activity size={13} />
-          {fftStatus || t('plotter.action.sendFft')}
-        </button>
       </div>
     </>
   );

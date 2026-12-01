@@ -1,0 +1,88 @@
+/**
+ * Client-side module Web Worker for offloading heavy waveform parsing
+ * (CSV/SPICE/VCD/WAV/NPY/JSON) and math expression evaluation off the main thread.
+ */
+
+import { parseNpyBuffer, parseWavBuffer, parseWaveformText } from '../waveforms/loaders';
+import { parseSpiceRawBuffer } from '../waveforms/spiceRaw';
+import { WaveformDataset } from '../waveforms/types';
+import { parseVcdText } from '../waveforms/vcd';
+import { CsvMappingConfig, parseDelimitedWithMapping } from './csvMapper';
+import { evaluateWaveformExpression } from './math';
+
+export type PlotterWorkerRequest =
+  | {
+      id: number;
+      type: 'parseBuffer';
+      filename: string;
+      buffer: ArrayBuffer;
+      runLabel?: string;
+    }
+  | {
+      id: number;
+      type: 'parseText';
+      filename: string;
+      text: string;
+      runLabel?: string;
+      csvMapping?: CsvMappingConfig;
+    }
+  | {
+      id: number;
+      type: 'evalMath';
+      expression: string;
+      x: Float64Array;
+      channels: Array<[string, Float64Array]>;
+    };
+
+export type PlotterWorkerResponse =
+  | { id: number; ok: true; dataset?: WaveformDataset; values?: Float64Array }
+  | { id: number; ok: false; error: string };
+
+self.onmessage = (ev: MessageEvent<PlotterWorkerRequest>) => {
+  const req = ev.data;
+  try {
+    if (req.type === 'parseBuffer') {
+      const lower = req.filename.toLowerCase();
+      let dataset: WaveformDataset;
+      if (lower.endsWith('.raw')) {
+        dataset = parseSpiceRawBuffer(req.buffer, req.filename, req.runLabel);
+      } else if (lower.endsWith('.npy')) {
+        dataset = parseNpyBuffer(req.buffer, req.filename, { runLabel: req.runLabel });
+      } else if (lower.endsWith('.wav')) {
+        dataset = parseWavBuffer(req.buffer, req.filename, { runLabel: req.runLabel });
+      } else {
+        const text = new TextDecoder().decode(req.buffer);
+        dataset = lower.endsWith('.vcd')
+          ? parseVcdText(text, req.filename, req.runLabel)
+          : parseWaveformText(text, req.filename, { runLabel: req.runLabel });
+      }
+      const res: PlotterWorkerResponse = { id: req.id, ok: true, dataset };
+      self.postMessage(res);
+      return;
+    }
+
+    if (req.type === 'parseText') {
+      const dataset = req.csvMapping
+        ? parseDelimitedWithMapping(req.text, req.filename, req.csvMapping)
+        : parseWaveformText(req.text, req.filename, { runLabel: req.runLabel });
+      const res: PlotterWorkerResponse = { id: req.id, ok: true, dataset };
+      self.postMessage(res);
+      return;
+    }
+
+    if (req.type === 'evalMath') {
+      const chMap = new Map<string, Float64Array>(req.channels);
+      const values = evaluateWaveformExpression(req.expression, { x: req.x, channels: chMap });
+      const res: PlotterWorkerResponse = { id: req.id, ok: true, values };
+      self.postMessage(res);
+      return;
+    }
+  } catch (err) {
+    const res: PlotterWorkerResponse = {
+      id: req.id,
+      ok: false,
+      error: err instanceof Error ? err.message : 'Worker processing failed.',
+    };
+    self.postMessage(res);
+  }
+};

@@ -5,9 +5,9 @@
  * PDF exporter, and interactive cursor/zoom hit-testing.
  */
 
-import { computeEyeDiagram } from './measurements';
-import { computeHistogram } from './stats';
-import { FigureConfig, ResolvedTrace, TickFormatMode } from './types';
+import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
+import { HistogramData, computeHistogram } from './stats';
+import { EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode } from './types';
 
 export interface TickMark {
   value: number;
@@ -50,6 +50,61 @@ export interface PlotLayout {
   isEye: boolean;
   isXY: boolean;
   xLabel: string;
+  cachedHistogram?: HistogramData | null;
+  cachedEye?: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null;
+}
+
+interface ArrayBounds {
+  min: number;
+  max: number;
+  posMin: number;
+  monotonicAsc: boolean;
+}
+
+const ARRAY_BOUNDS_CACHE = new WeakMap<Float64Array, ArrayBounds>();
+
+function getArrayBounds(arr: Float64Array): ArrayBounds {
+  const hit = ARRAY_BOUNDS_CACHE.get(arr);
+  if (hit) return hit;
+  let min = Infinity;
+  let max = -Infinity;
+  let posMin = Infinity;
+  let monotonicAsc = true;
+  let prev = -Infinity;
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i];
+    if (!Number.isFinite(v)) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+    if (v > 0 && v < posMin) posMin = v;
+    if (v < prev) monotonicAsc = false;
+    prev = v;
+  }
+  const bounds: ArrayBounds = { min, max, posMin, monotonicAsc };
+  ARRAY_BOUNDS_CACHE.set(arr, bounds);
+  return bounds;
+}
+
+function binarySearchLo(x: Float64Array, target: number): number {
+  let lo = 0;
+  let hi = x.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (x[mid] < target) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+function binarySearchHi(x: Float64Array, target: number): number {
+  let lo = 0;
+  let hi = x.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (x[mid] > target) hi = mid;
+    else lo = mid + 1;
+  }
+  return hi;
 }
 
 const SI_TICK_PREFIXES: Array<{ exp: number; sym: string }> = [
@@ -275,11 +330,22 @@ export function decimateSeries(
   const n = Math.min(x.length, y.length);
   if (n === 0) return { xs: [], ys: [] };
 
-  // Binary search visible window (with 1-sample margin on each side)
+  // O(log N) binary search visible window (with 1-sample margin on each side) for monotonic X
   let lo = 0;
   let hi = n - 1;
-  while (lo < n - 1 && x[lo + 1] < xMin) lo++;
-  while (hi > lo && x[hi - 1] > xMax) hi--;
+  const xBounds = getArrayBounds(x);
+  if (xBounds.monotonicAsc && n > 16) {
+    if (Number.isFinite(xMin) && xMin > x[0]) {
+      lo = Math.max(0, binarySearchLo(x, xMin));
+    }
+    if (Number.isFinite(xMax) && xMax < x[n - 1]) {
+      hi = Math.min(n - 1, binarySearchHi(x, xMax));
+    }
+    if (hi < lo) hi = lo;
+  } else {
+    while (lo < n - 1 && x[lo + 1] < xMin) lo++;
+    while (hi > lo && x[hi - 1] > xMax) hi--;
+  }
 
   const visCount = hi - lo + 1;
   if (visCount <= maxBuckets * 2) {
@@ -449,17 +515,19 @@ export function computePlotLayout(
   const marginTop = figure.title ? 46 : figure.legendPos === 'outside-top' && figure.showLegend ? 38 : 20;
   const marginBottom = (showXLabel ? 24 : 6) + (showXTicks ? 28 : 10);
 
-  // Compute global X range
+  // Compute global X range (using cached array bounds & caching histogram/eye once per layout)
   let dataXMin = Infinity;
   let dataXMax = -Infinity;
   const xLog = figure.xScale === 'log' && !isHistogram && !isEye && !isXY;
   let xLabel = figure.xLabel;
+  let cachedHistogram: HistogramData | null = null;
+  let cachedEye: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null = null;
 
   if (isHistogram && visible.length > 0) {
-    const hist = computeHistogram(visible[0].y, figure.histogram.bins, figure.histogram.density);
-    if (hist) {
-      dataXMin = hist.edges[0];
-      dataXMax = hist.edges[hist.edges.length - 1];
+    cachedHistogram = computeHistogram(visible[0].y, figure.histogram.bins, figure.histogram.density);
+    if (cachedHistogram) {
+      dataXMin = cachedHistogram.edges[0];
+      dataXMax = cachedHistogram.edges[cachedHistogram.edges.length - 1];
     }
     xLabel = visible[0].config.unit
       ? `${visible[0].config.label} [${visible[0].config.unit}]`
@@ -467,25 +535,21 @@ export function computePlotLayout(
   } else if (isEye) {
     dataXMin = 0;
     dataXMax = Math.max(1e-15, figure.eye.uiPeriod * Math.max(1, figure.eye.uiSpan));
+    if (visible.length > 0) {
+      cachedEye = computeEyeDiagram(visible[0].x, visible[0].y, figure.eye);
+    }
   } else if (isXY && visible.length >= 2) {
     const xSrc = visible.find((t) => t.config.id === figure.xyXTraceId) ?? visible[0];
-    for (let i = 0; i < xSrc.y.length; i++) {
-      const v = xSrc.y[i];
-      if (Number.isFinite(v)) {
-        if (v < dataXMin) dataXMin = v;
-        if (v > dataXMax) dataXMax = v;
-      }
-    }
+    const xb = getArrayBounds(xSrc.y);
+    dataXMin = xb.min;
+    dataXMax = xb.max;
     xLabel = xSrc.config.unit ? `${xSrc.config.label} [${xSrc.config.unit}]` : xSrc.config.label;
   } else {
     for (const tr of visible) {
-      for (let i = 0; i < tr.x.length; i++) {
-        const v = tr.x[i];
-        if (!Number.isFinite(v)) continue;
-        if (xLog && v <= 0) continue;
-        if (v < dataXMin) dataXMin = v;
-        if (v > dataXMax) dataXMax = v;
-      }
+      const xb = getArrayBounds(tr.x);
+      const lo = xLog ? xb.posMin : xb.min;
+      if (lo < dataXMin) dataXMin = lo;
+      if (xb.max > dataXMax) dataXMax = xb.max;
     }
   }
 
@@ -515,13 +579,16 @@ export function computePlotLayout(
 
   const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap);
 
-  // Allocate vertical space among subplots
+  // Allocate vertical space among subplots (honoring custom draggable height weights)
   const gapY = 18;
   const availH = Math.max(80, height - marginTop - marginBottom - gapY * (orderedKeys.length - 1));
   const availW = Math.max(120, width - marginLeft - marginRight);
 
-  // Give digital bus subplot slightly more weight if it has many lanes
-  const weights = orderedKeys.map((k) => {
+  const weights = orderedKeys.map((k, sIdx) => {
+    const customW = figure.subplotConfigs?.[sIdx]?.heightWeight;
+    if (typeof customW === 'number' && Number.isFinite(customW) && customW > 0.15) {
+      return customW;
+    }
     const list = groups.get(k) ?? [];
     const isDig = list.length > 0 && list.every((t) => t.kind === 'digital');
     return isDig ? Math.max(1.2, list.length * 0.36) : 1;
@@ -535,6 +602,7 @@ export function computePlotLayout(
     const subTraces = groups.get(key) ?? [];
     const h = (availH * weights[sIdx]) / totalWeight;
     const isDig = subTraces.length > 0 && subTraces.every((t) => t.kind === 'digital');
+    const subCfg = figure.subplotConfigs?.[sIdx];
 
     let yLMin = Infinity;
     let yLMax = -Infinity;
@@ -543,12 +611,12 @@ export function computePlotLayout(
     let hasRight = false;
 
     if (isHistogram && subTraces.length > 0) {
-      const hist = computeHistogram(subTraces[0].y, figure.histogram.bins, figure.histogram.density);
+      const hist = cachedHistogram ?? computeHistogram(subTraces[0].y, figure.histogram.bins, figure.histogram.density);
       yLMin = 0;
       yLMax = hist ? Math.max(...hist.heights, 1e-6) * 1.12 : 1;
     } else if (isEye && subTraces.length > 0) {
-      const { segments } = computeEyeDiagram(subTraces[0].x, subTraces[0].y, figure.eye);
-      for (const seg of segments) {
+      const eyeData = cachedEye ?? computeEyeDiagram(subTraces[0].x, subTraces[0].y, figure.eye);
+      for (const seg of eyeData.segments) {
         for (const v of seg.y) {
           if (v < yLMin) yLMin = v;
           if (v > yLMax) yLMax = v;
@@ -556,23 +624,46 @@ export function computePlotLayout(
       }
     } else if (!isDig) {
       const xyXId = isXY ? (figure.xyXTraceId ?? subTraces[0]?.config.id) : null;
+      const isFullXRange = !figure.xLim && !homeXResolved;
       for (const tr of subTraces) {
         if (isXY && subTraces.length >= 2 && tr.config.id === xyXId) continue;
         const isRight = tr.config.yAxis === 'right';
         if (isRight) hasRight = true;
         const isLogAxis = isRight ? figure.yRightScale === 'log' : figure.yLeftScale === 'log';
-        for (let i = 0; i < tr.y.length; i++) {
-          const xv = tr.x[i];
-          const yv = tr.y[i];
-          if (!Number.isFinite(yv)) continue;
-          if (!isXY && (xv < xDomain.min || xv > xDomain.max)) continue;
-          if (isLogAxis && yv <= 0) continue;
+
+        if (isXY || isFullXRange) {
+          const yb = getArrayBounds(tr.y);
+          const lo = isLogAxis ? yb.posMin : yb.min;
           if (isRight) {
-            if (yv < yRMin) yRMin = yv;
-            if (yv > yRMax) yRMax = yv;
+            if (lo < yRMin) yRMin = lo;
+            if (yb.max > yRMax) yRMax = yb.max;
           } else {
-            if (yv < yLMin) yLMin = yv;
-            if (yv > yLMax) yLMax = yv;
+            if (lo < yLMin) yLMin = lo;
+            if (yb.max > yLMax) yLMax = yb.max;
+          }
+        } else {
+          // Use binary-search index range for zoomed X windows
+          const xb = getArrayBounds(tr.x);
+          const n = Math.min(tr.x.length, tr.y.length);
+          let start = 0;
+          let end = n - 1;
+          if (xb.monotonicAsc && n > 16) {
+            start = Math.max(0, binarySearchLo(tr.x, xDomain.min));
+            end = Math.min(n - 1, binarySearchHi(tr.x, xDomain.max));
+          }
+          for (let i = start; i <= end; i++) {
+            const xv = tr.x[i];
+            const yv = tr.y[i];
+            if (!Number.isFinite(yv)) continue;
+            if (xv < xDomain.min || xv > xDomain.max) continue;
+            if (isLogAxis && yv <= 0) continue;
+            if (isRight) {
+              if (yv < yRMin) yRMin = yv;
+              if (yv > yRMax) yRMax = yv;
+            } else {
+              if (yv < yLMin) yLMin = yv;
+              if (yv > yLMax) yLMax = yv;
+            }
           }
         }
       }
@@ -587,8 +678,14 @@ export function computePlotLayout(
       sIdx === 0 && !isDig && !isHistogram
         ? applyPartialLimits(dataYLMin, dataYLMax, figure.homeYLeftLim)
         : null;
-    const explicitYL = sIdx === 0 && !isDig && !isHistogram && (figure.yLeftLim || homeYResolved);
-    if (sIdx === 0 && figure.yLeftLim && !isDig && !isHistogram) {
+    const subExplicitY = !isDig && !isHistogram ? subCfg?.yLeftLim ?? null : null;
+    const explicitYL =
+      Boolean(subExplicitY) || (sIdx === 0 && !isDig && !isHistogram && Boolean(figure.yLeftLim || homeYResolved));
+
+    if (subExplicitY && Number.isFinite(subExplicitY[0]) && Number.isFinite(subExplicitY[1]) && subExplicitY[1] > subExplicitY[0]) {
+      yLMin = subExplicitY[0];
+      yLMax = subExplicitY[1];
+    } else if (sIdx === 0 && figure.yLeftLim && !isDig && !isHistogram) {
       yLMin = figure.yLeftLim[0];
       yLMax = figure.yLeftLim[1];
     } else if (homeYResolved) {
@@ -649,13 +746,15 @@ export function computePlotLayout(
       ? figure.histogram.density
         ? 'Probability Density'
         : 'Count'
-      : orderedKeys.length === 1 && figure.yLeftLabel
-        ? figure.yLeftLabel
-        : isDig
-          ? ''
-          : leftUnits.length === 1
-            ? `${subTraces[0]?.config.label ?? 'Value'} [${leftUnits[0]}]`
-            : subTraces[0]?.config.label ?? figure.yLeftLabel;
+      : subCfg?.yLeftLabel
+        ? subCfg.yLeftLabel
+        : orderedKeys.length === 1 && figure.yLeftLabel
+          ? figure.yLeftLabel
+          : isDig
+            ? ''
+            : leftUnits.length === 1
+              ? `${subTraces[0]?.config.label ?? 'Value'} [${leftUnits[0]}]`
+              : subTraces[0]?.config.label ?? figure.yLeftLabel;
 
     const yRightLabel =
       orderedKeys.length === 1 && figure.yRightLabel
@@ -694,5 +793,7 @@ export function computePlotLayout(
     isEye,
     isXY,
     xLabel,
+    cachedHistogram,
+    cachedEye,
   };
 }

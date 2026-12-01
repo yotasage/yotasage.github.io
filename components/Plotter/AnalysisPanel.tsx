@@ -1,16 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import {
   IconChart as BarChart3,
   IconCalculator as Calculator,
+  IconPin as PinIcon,
   IconRuler as Ruler,
   IconSliders as SlidersHorizontal,
+  IconSparkles as SparklesIcon,
 } from './PlotterIcons';
+import SiNumberInput from './SiNumberInput';
+import StyleAndAxesPanel from './StyleAndAxesPanel';
 import { useI18n } from '../../lib/ui/i18n';
 import { resolveCursorSample } from '../../lib/plotter/interaction';
 import {
   computeEyeDiagram,
   computePropagationDelay,
   computeWaveformMeasurements,
+  sampleAtX,
 } from '../../lib/plotter/measurements';
 import { computePolynomialRegression, computeStats } from '../../lib/plotter/stats';
 import {
@@ -20,7 +25,6 @@ import {
   ResolvedTrace,
   formatEng,
 } from '../../lib/plotter/types';
-import StyleAndAxesPanel from './StyleAndAxesPanel';
 import styles from '../../styles/Plotter.module.css';
 
 type AnalysisTab = 'measurements' | 'stats' | 'calc' | 'style';
@@ -40,13 +44,23 @@ interface AnalysisPanelProps {
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
   onAddDerivedTrace: (expression: string, label: string, unit: string) => void;
+  onReevaluateDerivedTrace: (traceId: string, expression: string) => void;
+  onPinPeaks: () => void;
+  onShadeAB: () => void;
+  onAnnotateRiseTime: () => void;
 }
 
 const CALC_FUNCTIONS = [
   'diff()',
   'integ()',
   'movavg(, 11)',
+  'savgol(, 11)',
+  'lowpass(, 1e3)',
+  'highpass(, 100)',
+  'bandpass(, 100, 1e4)',
+  'delay(, 1e-6)',
   'db20()',
+  'unwrap()',
   'detrend()',
   'norm()',
   'abs()',
@@ -67,78 +81,159 @@ export default function AnalysisPanel({
   onResetZoom,
   onClearHomeLimits,
   onAddDerivedTrace,
+  onReevaluateDerivedTrace,
+  onPinPeaks,
+  onShadeAB,
+  onAnnotateRiseTime,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<AnalysisTab>('measurements');
   const [rangeScope, setRangeScope] = useState<RangeScope>('full');
   const [delayRefId, setDelayRefId] = useState<string>('');
 
-  // Calculator inputs
   const [expr, setExpr] = useState('');
   const [calcLabel, setCalcLabel] = useState('');
   const [calcUnit, setCalcUnit] = useState('');
+  const [editingDerivedId, setEditingDerivedId] = useState<string | null>(null);
 
-  const [winMin, winMax] = useMemo((): [number | undefined, number | undefined] => {
-    if (rangeScope === 'cursors' && cursors.enabled) {
-      return [Math.min(cursors.a, cursors.b), Math.max(cursors.a, cursors.b)];
+  const deferredCursors = useDeferredValue(cursors);
+  const deferredXLim = useDeferredValue(figure.xLim);
+
+  const analogTraces = useMemo(
+    () => traces.filter((tr) => tr.kind === 'analog' && tr.config.visible),
+    [traces]
+  );
+
+  const derivedTraces = useMemo(
+    () => traces.filter((tr) => Boolean(tr.config.expression)),
+    [traces]
+  );
+
+  const rangeBounds = useMemo<[number | undefined, number | undefined]>(() => {
+    if (rangeScope === 'cursors' && deferredCursors.enabled) {
+      return [
+        Math.min(deferredCursors.a, deferredCursors.b),
+        Math.max(deferredCursors.a, deferredCursors.b),
+      ];
     }
-    if (rangeScope === 'visible' && figure.xLim) {
-      return [Math.min(figure.xLim[0], figure.xLim[1]), Math.max(figure.xLim[0], figure.xLim[1])];
+    if (rangeScope === 'visible' && deferredXLim) {
+      return [
+        Math.min(deferredXLim[0], deferredXLim[1]),
+        Math.max(deferredXLim[0], deferredXLim[1]),
+      ];
     }
     return [undefined, undefined];
-  }, [rangeScope, cursors, figure.xLim]);
+  }, [rangeScope, deferredCursors, deferredXLim]);
 
-  const stats = useMemo(
-    () => (activeTrace ? computeStats(activeTrace.x, activeTrace.y, winMin, winMax) : null),
-    [activeTrace, winMin, winMax]
-  );
+  const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
 
-  const measurements = useMemo(
-    () =>
-      activeTrace ? computeWaveformMeasurements(activeTrace.x, activeTrace.y, winMin, winMax) : null,
-    [activeTrace, winMin, winMax]
-  );
+  const cursorReadout = useMemo(() => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return null;
+    const sA = resolveCursorSample(cursors.a, cursors.aTraceId, snapMode, activeTrace, traces);
+    const sB = resolveCursorSample(cursors.b, cursors.bTraceId, snapMode, activeTrace, traces);
+    const ya = sA.y;
+    const yb = sB.y;
+    const dx = cursors.b - cursors.a;
+    const dy = yb - ya;
+    const freq = Math.abs(dx) > 1e-18 ? 1 / Math.abs(dx) : Number.NaN;
+    const slope = Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
+    return {
+      ya,
+      yb,
+      dx,
+      dy,
+      freq,
+      slope,
+      labelA: sA.trace?.config.label ?? activeTrace.config.label,
+      labelB: sB.trace?.config.label ?? activeTrace.config.label,
+    };
+  }, [activeTrace, cursors, snapMode, traces]);
+
+  // All-traces cursor comparison table rows
+  const cursorTableRows = useMemo(() => {
+    if (!cursors.enabled || analogTraces.length < 2) return [];
+    const dx = cursors.b - cursors.a;
+    return analogTraces.map((tr) => {
+      const ya = sampleAtX(tr.x, tr.y, cursors.a);
+      const yb = sampleAtX(tr.x, tr.y, cursors.b);
+      const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
+      const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
+      return { tr, ya, yb, dy, slope };
+    });
+  }, [analogTraces, cursors]);
+
+  const measurements = useMemo(() => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return null;
+    return computeWaveformMeasurements(activeTrace.x, activeTrace.y, rangeBounds[0], rangeBounds[1]);
+  }, [activeTrace, rangeBounds]);
+
+  const delayMeas = useMemo(() => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return null;
+    const refTrace =
+      analogTraces.find((tr) => tr.config.id === delayRefId) ??
+      analogTraces.find((tr) => tr.config.id !== activeTrace.config.id);
+    if (!refTrace) return null;
+    return computePropagationDelay(
+      refTrace.x,
+      refTrace.y,
+      activeTrace.x,
+      activeTrace.y
+    );
+  }, [activeTrace, analogTraces, delayRefId]);
 
   const eyeMetrics = useMemo(() => {
-    if (figure.mode !== 'eye' || !activeTrace) return null;
-    return computeEyeDiagram(activeTrace.x, activeTrace.y, figure.eye).metrics;
+    if (figure.mode !== 'eye' || !activeTrace || activeTrace.kind !== 'analog') return null;
+    return computeEyeDiagram(activeTrace.x, activeTrace.y, figure.eye)?.metrics ?? null;
   }, [figure.mode, figure.eye, activeTrace]);
 
-  const delayRefTrace = useMemo(() => {
-    if (!activeTrace || traces.length < 2) return null;
-    const picked = traces.find((tr) => tr.config.id === delayRefId);
-    if (picked && picked.config.id !== activeTrace.config.id) return picked;
-    return traces.find((tr) => tr.config.id !== activeTrace.config.id) ?? null;
-  }, [traces, activeTrace, delayRefId]);
-
-  const propDelay = useMemo(() => {
-    if (!activeTrace || !delayRefTrace) return null;
-    return computePropagationDelay(delayRefTrace.x, delayRefTrace.y, activeTrace.x, activeTrace.y);
-  }, [activeTrace, delayRefTrace]);
+  const stats = useMemo(() => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return null;
+    return computeStats(activeTrace.x, activeTrace.y, rangeBounds[0], rangeBounds[1]);
+  }, [activeTrace, rangeBounds]);
 
   const regression = useMemo(() => {
-    if (!activeTrace) return null;
+    if (!activeTrace || activeTrace.kind !== 'analog') return null;
     return computePolynomialRegression(
       activeTrace.x,
       activeTrace.y,
       figure.regression.degree,
-      winMin,
-      winMax
+      rangeBounds[0],
+      rangeBounds[1]
     );
-  }, [activeTrace, figure.regression.degree, winMin, winMax]);
+  }, [activeTrace, figure.regression.degree, rangeBounds]);
 
   const yUnit = activeTrace?.config.unit ?? '';
-  const sampleA = resolveCursorSample(cursors.a, cursors.aTraceId, cursors.snapMode, activeTrace, traces);
-  const sampleB = resolveCursorSample(cursors.b, cursors.bTraceId, cursors.snapMode, activeTrace, traces);
-  const yA = sampleA.y;
-  const yB = sampleB.y;
-  const dx = cursors.b - cursors.a;
-  const dy = yB - yA;
-  const invDx = Math.abs(dx) > 1e-18 ? Math.abs(1 / dx) : Number.NaN;
-  const slope = Math.abs(dx) > 1e-18 && Number.isFinite(dy) ? dy / dx : Number.NaN;
+  const freqUnit = xUnit === 's' ? 'Hz' : xUnit ? `1/${xUnit}` : '';
+  const slopeUnit = yUnit && xUnit ? `${yUnit}/${xUnit}` : '';
+  const fmtOrNa = (v: number | null | undefined, u = '') =>
+    v === null || v === undefined || !Number.isFinite(v) ? '—' : formatEng(v, u);
 
-  const insertToken = (tok: string) => {
-    setExpr((prev) => (prev ? `${prev} ${tok}` : tok));
+  const renderTile = (label: string, val: string) => {
+    const dim = val === '—';
+    return (
+      <div className={`${styles.metricTile} ${dim ? styles.metricTileDim : ''}`} key={label}>
+        <div className={styles.metricLabel}>{label}</div>
+        <div className={styles.metricValue}>{val}</div>
+      </div>
+    );
+  };
+
+  const handleSubmitCalc = () => {
+    const cleaned = expr.trim();
+    if (!cleaned) return;
+    if (editingDerivedId) {
+      onReevaluateDerivedTrace(editingDerivedId, cleaned);
+      setEditingDerivedId(null);
+      setExpr('');
+      setCalcLabel('');
+      setCalcUnit('');
+      return;
+    }
+    const label = calcLabel.trim() || cleaned.slice(0, 26);
+    onAddDerivedTrace(cleaned, label, calcUnit.trim());
+    setExpr('');
+    setCalcLabel('');
+    setCalcUnit('');
   };
 
   return (
@@ -186,189 +281,293 @@ export default function AnalysisPanel({
         </button>
       </div>
 
-      {/* Shared trace + range selector for measurements & stats */}
-      {(tab === 'measurements' || tab === 'stats') && traces.length > 0 && (
-        <div className={styles.controlRow}>
-          <div className={styles.field} style={{ minWidth: '180px' }}>
-            <label className={styles.fieldLabel}>{t('plotter.scope.targetTrace')}</label>
-            <select
-              className={styles.select}
-              value={activeTrace?.config.id ?? ''}
-              onChange={(e) => onSelectActiveTrace(e.target.value)}
-            >
-              {traces.map((tr) => (
-                <option key={tr.config.id} value={tr.config.id}>
-                  {tr.config.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className={styles.field} style={{ minWidth: '150px' }}>
-            <label className={styles.fieldLabel}>Window</label>
-            <select
-              className={styles.select}
-              value={rangeScope}
-              onChange={(e) => setRangeScope(e.target.value as RangeScope)}
-            >
-              <option value="full">{t('plotter.scope.rangeFull')}</option>
-              <option value="cursors">{t('plotter.scope.rangeCursors')}</option>
-              <option value="visible">{t('plotter.scope.rangeVisible')}</option>
-            </select>
-          </div>
-
-          {tab === 'measurements' && traces.length >= 2 && (
-            <div className={styles.field} style={{ minWidth: '170px' }}>
-              <label className={styles.fieldLabel}>{t('plotter.scope.delayRef')}</label>
+      {/* TAB 1: Cursors & Scope Measurements */}
+      {tab === 'measurements' && (
+        <div>
+          <div className={styles.controlRow}>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel}>{t('plotter.scope.targetTrace')}</label>
               <select
                 className={styles.select}
-                value={delayRefTrace?.config.id ?? ''}
-                onChange={(e) => setDelayRefId(e.target.value)}
+                value={activeTrace?.config.id ?? ''}
+                onChange={(e) => onSelectActiveTrace(e.target.value)}
               >
-                {traces
-                  .filter((tr) => tr.config.id !== activeTrace?.config.id)
-                  .map((tr) => (
+                {analogTraces.map((tr) => (
+                  <option key={tr.config.id} value={tr.config.id}>
+                    {tr.config.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {analogTraces.length > 1 && (
+              <div className={styles.field}>
+                <label className={styles.fieldLabel}>{t('plotter.scope.delayRef')}</label>
+                <select
+                  className={styles.select}
+                  value={delayRefId}
+                  onChange={(e) => setDelayRefId(e.target.value)}
+                >
+                  <option value="">Auto</option>
+                  {analogTraces.map((tr) => (
                     <option key={tr.config.id} value={tr.config.id}>
                       {tr.config.label}
                     </option>
                   ))}
+                </select>
+              </div>
+            )}
+
+            <div className={styles.field}>
+              <label className={styles.fieldLabel}>Window</label>
+              <div className={styles.toolbarGroup}>
+                {(['full', 'visible', 'cursors'] as RangeScope[]).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    className={`${styles.toolBtn} ${rangeScope === sc ? styles.toolBtnActive : ''}`}
+                    onClick={() => setRangeScope(sc)}
+                  >
+                    {sc === 'full'
+                      ? t('plotter.scope.rangeFull')
+                      : sc === 'visible'
+                        ? t('plotter.scope.rangeVisible')
+                        : t('plotter.scope.rangeCursors')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {cursors.enabled && (
+              <>
+                <div className={styles.field} style={{ width: '115px' }}>
+                  <label className={styles.fieldLabel}>{t('plotter.scope.cursorA')}</label>
+                  <SiNumberInput
+                    ariaLabel={t('plotter.scope.cursorA')}
+                    value={cursors.a}
+                    unit={xUnit}
+                    onCommit={(v) => {
+                      if (v !== null) onUpdateCursors({ a: v });
+                    }}
+                  />
+                </div>
+                <div className={styles.field} style={{ width: '115px' }}>
+                  <label className={styles.fieldLabel}>{t('plotter.scope.cursorB')}</label>
+                  <SiNumberInput
+                    ariaLabel={t('plotter.scope.cursorB')}
+                    value={cursors.b}
+                    unit={xUnit}
+                    onCommit={(v) => {
+                      if (v !== null) onUpdateCursors({ b: v });
+                    }}
+                  />
+                </div>
+              </>
+            )}
+
+            <div className={styles.toolbarGroup} style={{ marginLeft: 'auto' }}>
+              <button type="button" className={styles.toolBtn} onClick={onPinPeaks}>
+                <PinIcon size={12} />
+                {t('plotter.quick.pinPeaks')}
+              </button>
+              {cursors.enabled && (
+                <button type="button" className={styles.toolBtn} onClick={onShadeAB}>
+                  {t('plotter.quick.shadeAB')}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.toolBtn}
+                title={t('plotter.quick.annotateRiseTip')}
+                onClick={onAnnotateRiseTime}
+              >
+                <SparklesIcon size={12} />
+                {t('plotter.quick.annotateRise')}
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.metricsGrid}>
+            {cursors.enabled && cursorReadout && (
+              <>
+                {renderTile(`${t('plotter.scope.cursorA')} (${cursorReadout.labelA})`, formatEng(cursorReadout.ya, yUnit))}
+                {renderTile(`${t('plotter.scope.cursorB')} (${cursorReadout.labelB})`, formatEng(cursorReadout.yb, yUnit))}
+                {renderTile(t('plotter.scope.deltaX'), formatEng(cursorReadout.dx, xUnit))}
+                {renderTile(t('plotter.scope.invDeltaX'), fmtOrNa(cursorReadout.freq, freqUnit))}
+                {renderTile(t('plotter.scope.deltaY'), formatEng(cursorReadout.dy, yUnit))}
+                {renderTile(t('plotter.scope.slope'), fmtOrNa(cursorReadout.slope, slopeUnit))}
+              </>
+            )}
+
+            {eyeMetrics ? (
+              <>
+                {renderTile(t('plotter.scope.eyeHeight'), formatEng(eyeMetrics.eyeHeight, yUnit))}
+                {renderTile(t('plotter.scope.eyeWidth'), formatEng(eyeMetrics.eyeWidth, xUnit))}
+                {renderTile(t('plotter.scope.eyeOpening'), `${eyeMetrics.eyeOpeningPct.toFixed(1)}%`)}
+                {renderTile(t('plotter.scope.jitterPP'), formatEng(eyeMetrics.jitterPP, xUnit))}
+                {renderTile(t('plotter.scope.eyeSnr'), `${eyeMetrics.snrDb.toFixed(1)} dB`)}
+                {renderTile(t('plotter.scope.crossing'), `${eyeMetrics.crossingPct.toFixed(1)}%`)}
+              </>
+            ) : (
+              measurements && (
+                <>
+                  {renderTile(t('plotter.scope.rise1090'), fmtOrNa(measurements.riseTime1090, xUnit))}
+                  {renderTile(t('plotter.scope.rise2080'), fmtOrNa(measurements.riseTime2080, xUnit))}
+                  {renderTile(t('plotter.scope.fall9010'), fmtOrNa(measurements.fallTime9010, xUnit))}
+                  {renderTile(t('plotter.scope.period'), fmtOrNa(measurements.period, xUnit))}
+                  {renderTile(t('plotter.scope.freq'), fmtOrNa(measurements.frequency, freqUnit))}
+                  {renderTile(
+                    t('plotter.scope.duty'),
+                    measurements.dutyCyclePct !== null ? `${measurements.dutyCyclePct.toFixed(1)}%` : '—'
+                  )}
+                  {renderTile(t('plotter.scope.slewRise'), fmtOrNa(measurements.risingSlewRate, slopeUnit))}
+                  {renderTile(
+                    t('plotter.scope.overshoot'),
+                    measurements.overshootPct !== null ? `${measurements.overshootPct.toFixed(2)}%` : '—'
+                  )}
+                  {renderTile(
+                    t('plotter.scope.undershoot'),
+                    measurements.undershootPct !== null ? `${measurements.undershootPct.toFixed(2)}%` : '—'
+                  )}
+                  {renderTile(t('plotter.scope.settling'), fmtOrNa(measurements.settlingTime, xUnit))}
+                  {delayMeas && (
+                    <>
+                      {renderTile(t('plotter.scope.tpdRise'), fmtOrNa(delayMeas.tpdRise, xUnit))}
+                      {renderTile(t('plotter.scope.tpdFall'), fmtOrNa(delayMeas.tpdFall, xUnit))}
+                    </>
+                  )}
+                </>
+              )
+            )}
+          </div>
+
+          {/* All-Traces Cursor Comparison Table */}
+          {cursorTableRows.length > 1 && (
+            <div className={styles.previewTableWrap} style={{ marginTop: '0.7rem' }}>
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>{t('plotter.table.trace')}</th>
+                    <th>Y(A)</th>
+                    <th>Y(B)</th>
+                    <th>ΔY</th>
+                    <th>ΔY/ΔX</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cursorTableRows.map(({ tr, ya, yb, dy, slope }) => {
+                    const u = tr.config.unit ?? '';
+                    const su = u && xUnit ? `${u}/${xUnit}` : '';
+                    const isActive = tr.config.id === activeTrace?.config.id;
+                    return (
+                      <tr
+                        key={tr.config.id}
+                        className={isActive ? styles.dataTableRowActive : undefined}
+                        onClick={() => onSelectActiveTrace(tr.config.id)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td>
+                          <span className={styles.tableTraceCell}>
+                            <span className={styles.traceSwatch} style={{ background: tr.config.color }} />
+                            {tr.config.label}
+                          </span>
+                        </td>
+                        <td>{fmtOrNa(ya, u)}</td>
+                        <td>{fmtOrNa(yb, u)}</td>
+                        <td>{fmtOrNa(dy, u)}</td>
+                        <td>{fmtOrNa(slope, su)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: Statistics & Polynomial Fit */}
+      {tab === 'stats' && (
+        <div>
+          <div className={styles.controlRow}>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel}>{t('plotter.scope.targetTrace')}</label>
+              <select
+                className={styles.select}
+                value={activeTrace?.config.id ?? ''}
+                onChange={(e) => onSelectActiveTrace(e.target.value)}
+              >
+                {analogTraces.map((tr) => (
+                  <option key={tr.config.id} value={tr.config.id}>
+                    {tr.config.label}
+                  </option>
+                ))}
               </select>
+            </div>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel}>Window</label>
+              <div className={styles.toolbarGroup}>
+                {(['full', 'visible', 'cursors'] as RangeScope[]).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    className={`${styles.toolBtn} ${rangeScope === sc ? styles.toolBtnActive : ''}`}
+                    onClick={() => setRangeScope(sc)}
+                  >
+                    {sc === 'full'
+                      ? t('plotter.scope.rangeFull')
+                      : sc === 'visible'
+                        ? t('plotter.scope.rangeVisible')
+                        : t('plotter.scope.rangeCursors')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {stats && (
+            <div className={styles.metricsGrid} style={{ marginBottom: '0.75rem' }}>
+              {renderTile(t('plotter.stats.samples'), String(stats.count))}
+              {renderTile(t('plotter.stats.min'), formatEng(stats.min, yUnit))}
+              {renderTile(t('plotter.stats.max'), formatEng(stats.max, yUnit))}
+              {renderTile(t('plotter.stats.vpp'), formatEng(stats.peakToPeak, yUnit))}
+              {renderTile(t('plotter.stats.mean'), formatEng(stats.mean, yUnit))}
+              {renderTile(t('plotter.stats.median'), formatEng(stats.median, yUnit))}
+              {renderTile(t('plotter.stats.std'), formatEng(stats.std, yUnit))}
+              {renderTile(t('plotter.stats.rms'), formatEng(stats.rms, yUnit))}
+              {renderTile(t('plotter.stats.acRms'), formatEng(stats.acRms, yUnit))}
+              {renderTile(t('plotter.stats.crest'), `${stats.crestFactorDb.toFixed(2)} dB`)}
+              {renderTile(t('plotter.stats.iqr'), formatEng(stats.iqr, yUnit))}
+              {renderTile(t('plotter.stats.p5p95'), `${formatEng(stats.p5)} / ${formatEng(stats.p95)}`)}
+              {renderTile(t('plotter.stats.skew'), stats.skewness.toFixed(3))}
+              {renderTile(t('plotter.stats.kurtosis'), stats.kurtosis.toFixed(3))}
+              {renderTile(
+                t('plotter.stats.integral'),
+                formatEng(stats.integral, yUnit && xUnit ? `${yUnit}·${xUnit}` : '')
+              )}
+              {renderTile(t('plotter.stats.power'), formatEng(stats.avgPower, yUnit ? `${yUnit}²` : ''))}
             </div>
           )}
 
-          {tab === 'measurements' && (
-            <>
-              <div className={styles.field} style={{ minWidth: '150px' }}>
-                <label className={styles.fieldLabel}>{t('plotter.snap.label')}</label>
-                <select
-                  className={styles.select}
-                  value={cursors.snapMode ?? 'free'}
-                  onChange={(e) =>
-                    onUpdateCursors({ snapMode: e.target.value as CursorSnapMode })
-                  }
-                >
-                  <option value="free">{t('plotter.snap.free')}</option>
-                  <option value="selected">{t('plotter.snap.selected')}</option>
-                  <option value="closest">{t('plotter.snap.closest')}</option>
-                </select>
-              </div>
-              <div className={styles.field} style={{ width: '120px' }}>
-                <label className={styles.fieldLabel}>{t('plotter.scope.cursorA')}</label>
-                <input
-                  type="number"
-                  step="any"
-                  className={`${styles.input} ${styles.inputMono}`}
-                  value={Number(cursors.a.toPrecision(6))}
-                  onChange={(e) => onUpdateCursors({ enabled: true, a: Number(e.target.value) || 0 })}
-                />
-              </div>
-              <div className={styles.field} style={{ width: '120px' }}>
-                <label className={styles.fieldLabel}>{t('plotter.scope.cursorB')}</label>
-                <input
-                  type="number"
-                  step="any"
-                  className={`${styles.input} ${styles.inputMono}`}
-                  value={Number(cursors.b.toPrecision(6))}
-                  onChange={(e) => onUpdateCursors({ enabled: true, b: Number(e.target.value) || 0 })}
-                />
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* TAB 1: Cursors & Scope Measurements */}
-      {tab === 'measurements' && (
-        <div className={styles.metricsGrid}>
-          {eyeMetrics ? (
-            <>
-              <MetricTile label={t('plotter.scope.eyeHeight')} value={formatEng(eyeMetrics.eyeHeight, yUnit)} />
-              <MetricTile label={t('plotter.scope.eyeWidth')} value={formatEng(eyeMetrics.eyeWidth, xUnit)} />
-              <MetricTile label={t('plotter.scope.eyeOpening')} value={`${eyeMetrics.eyeOpeningPct.toFixed(1)} %`} />
-              <MetricTile label={t('plotter.scope.jitterPP')} value={formatEng(eyeMetrics.jitterPP, xUnit)} />
-              <MetricTile label={t('plotter.scope.eyeSnr')} value={`${eyeMetrics.snrDb.toFixed(1)} dB`} />
-              <MetricTile label={t('plotter.scope.crossing')} value={`${eyeMetrics.crossingPct.toFixed(1)} %`} />
-            </>
-          ) : (
-            <>
-              <MetricTile label={t('plotter.scope.deltaX')} value={formatEng(dx, xUnit)} />
-              <MetricTile
-                label={t('plotter.scope.invDeltaX')}
-                value={xUnit === 's' ? formatEng(invDx, 'Hz') : formatEng(invDx)}
-              />
-              <MetricTile label={t('plotter.scope.deltaY')} value={formatEng(dy, yUnit)} />
-              <MetricTile
-                label={t('plotter.scope.slope')}
-                value={formatEng(slope, yUnit && xUnit ? `${yUnit}/${xUnit}` : '')}
-              />
-              <MetricTile
-                label={t('plotter.scope.rise1090')}
-                value={measurements?.riseTime1090 != null ? formatEng(measurements.riseTime1090, xUnit) : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.fall9010')}
-                value={measurements?.fallTime9010 != null ? formatEng(measurements.fallTime9010, xUnit) : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.period')}
-                value={measurements?.period != null ? formatEng(measurements.period, xUnit) : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.freq')}
-                value={measurements?.frequency != null ? formatEng(measurements.frequency, 'Hz') : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.duty')}
-                value={measurements?.dutyCyclePct != null ? `${measurements.dutyCyclePct.toFixed(1)} %` : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.overshoot')}
-                value={measurements?.overshootPct != null ? `${measurements.overshootPct.toFixed(1)} %` : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.settling')}
-                value={measurements?.settlingTime != null ? formatEng(measurements.settlingTime, xUnit) : '—'}
-              />
-              <MetricTile
-                label={t('plotter.scope.tpdRise')}
-                value={propDelay?.tpdRise != null ? formatEng(propDelay.tpdRise, xUnit) : '—'}
-              />
-            </>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: Statistics & Polynomial Regression */}
-      {tab === 'stats' && stats && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-          <div className={styles.metricsGrid}>
-            <MetricTile label={t('plotter.stats.samples')} value={stats.count.toLocaleString()} />
-            <MetricTile label={t('plotter.stats.min')} value={formatEng(stats.min, yUnit)} />
-            <MetricTile label={t('plotter.stats.max')} value={formatEng(stats.max, yUnit)} />
-            <MetricTile label={t('plotter.stats.vpp')} value={formatEng(stats.peakToPeak, yUnit)} />
-            <MetricTile label={t('plotter.stats.mean')} value={formatEng(stats.mean, yUnit)} />
-            <MetricTile label={t('plotter.stats.median')} value={formatEng(stats.median, yUnit)} />
-            <MetricTile label={t('plotter.stats.std')} value={formatEng(stats.std, yUnit)} />
-            <MetricTile label={t('plotter.stats.rms')} value={formatEng(stats.rms, yUnit)} />
-            <MetricTile label={t('plotter.stats.acRms')} value={formatEng(stats.acRms, yUnit)} />
-            <MetricTile label={t('plotter.stats.crest')} value={`${stats.crestFactorDb.toFixed(2)} dB`} />
-            <MetricTile label={t('plotter.stats.iqr')} value={formatEng(stats.iqr, yUnit)} />
-            <MetricTile
-              label={t('plotter.stats.p5p95')}
-              value={`${formatEng(stats.p5)} / ${formatEng(stats.p95)}`}
-            />
-            <MetricTile label={t('plotter.stats.skew')} value={stats.skewness.toFixed(3)} />
-            <MetricTile label={t('plotter.stats.kurtosis')} value={stats.kurtosis.toFixed(3)} />
-            <MetricTile
-              label={t('plotter.stats.integral')}
-              value={formatEng(stats.integral, yUnit && xUnit ? `${yUnit}·${xUnit}` : '')}
-            />
-            <MetricTile label={t('plotter.stats.power')} value={formatEng(stats.avgPower)} />
-          </div>
-
           <div className={styles.fitBox}>
             <div className={styles.controlRow} style={{ marginBottom: '0.45rem' }}>
-              <span className={styles.cardTitle}>{t('plotter.fit.title')}</span>
+              <label className={styles.checkLabel}>
+                <input
+                  type="checkbox"
+                  checked={figure.regression.enabled}
+                  onChange={(e) =>
+                    onUpdateFigure({
+                      regression: {
+                        ...figure.regression,
+                        enabled: e.target.checked,
+                        traceId: activeTrace?.config.id ?? null,
+                      },
+                    })
+                  }
+                />
+                <strong>{t('plotter.fit.title')}</strong> — {t('plotter.fit.enable')}
+              </label>
+
               <select
                 className={styles.select}
                 style={{ width: 'auto' }}
@@ -377,8 +576,8 @@ export default function AnalysisPanel({
                   onUpdateFigure({
                     regression: {
                       ...figure.regression,
-                      traceId: activeTrace?.config.id ?? null,
                       degree: Number(e.target.value) as 1 | 2 | 3,
+                      traceId: activeTrace?.config.id ?? null,
                     },
                   })
                 }
@@ -387,26 +586,11 @@ export default function AnalysisPanel({
                 <option value={2}>{t('plotter.fit.deg2')}</option>
                 <option value={3}>{t('plotter.fit.deg3')}</option>
               </select>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem' }}>
-                <input
-                  type="checkbox"
-                  checked={figure.regression.enabled}
-                  onChange={(e) =>
-                    onUpdateFigure({
-                      regression: {
-                        ...figure.regression,
-                        traceId: activeTrace?.config.id ?? null,
-                        enabled: e.target.checked,
-                      },
-                    })
-                  }
-                />
-                {t('plotter.fit.enable')}
-              </label>
             </div>
+
             {regression && (
               <div className={styles.fitStats}>
-                <strong>{regression.equation}</strong>
+                <span>{regression.equation}</span>
                 <span>
                   {t('plotter.fit.r2')} = {regression.r2.toFixed(5)}
                 </span>
@@ -419,65 +603,111 @@ export default function AnalysisPanel({
         </div>
       )}
 
-      {/* TAB 3: Waveform Calculator */}
+      {/* TAB 3: Safe Waveform Calculator with DSP operators & live editing */}
       {tab === 'calc' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          <form
-            className={styles.calcForm}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!expr.trim()) return;
-              onAddDerivedTrace(expr.trim(), calcLabel.trim() || expr.trim(), calcUnit.trim());
-            }}
-          >
+        <div>
+          <div className={styles.calcForm}>
             <div className={styles.field}>
-              <label className={styles.fieldLabel}>{t('plotter.calc.title')}</label>
+              <label className={styles.fieldLabel}>
+                {editingDerivedId ? t('plotter.calc.editing') : t('plotter.calc.title')}
+              </label>
               <input
                 type="text"
                 className={`${styles.input} ${styles.inputMono}`}
+                placeholder={t('plotter.calc.exprPlaceholder')}
                 value={expr}
                 onChange={(e) => setExpr(e.target.value)}
-                placeholder={t('plotter.calc.exprPlaceholder')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSubmitCalc();
+                }}
               />
             </div>
-            <div className={styles.field}>
-              <label className={styles.fieldLabel}>{t('plotter.data.label')}</label>
-              <input
-                type="text"
-                className={styles.input}
-                value={calcLabel}
-                onChange={(e) => setCalcLabel(e.target.value)}
-                placeholder={t('plotter.calc.namePlaceholder')}
-              />
+            {!editingDerivedId && (
+              <>
+                <div className={styles.field}>
+                  <label className={styles.fieldLabel}>{t('plotter.calc.namePlaceholder')}</label>
+                  <input
+                    type="text"
+                    className={styles.input}
+                    placeholder="e.g. V(diff)"
+                    value={calcLabel}
+                    onChange={(e) => setCalcLabel(e.target.value)}
+                  />
+                </div>
+                <div className={styles.field}>
+                  <label className={styles.fieldLabel}>Unit</label>
+                  <input
+                    type="text"
+                    className={`${styles.input} ${styles.inputMono}`}
+                    placeholder="V, W, dB"
+                    value={calcUnit}
+                    onChange={(e) => setCalcUnit(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+            <div className={styles.toolbarGroup}>
+              <button
+                type="button"
+                className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}
+                onClick={handleSubmitCalc}
+              >
+                {editingDerivedId ? t('plotter.calc.update') : t('plotter.calc.addTrace')}
+              </button>
+              {editingDerivedId && (
+                <button
+                  type="button"
+                  className={styles.toolBtn}
+                  onClick={() => {
+                    setEditingDerivedId(null);
+                    setExpr('');
+                  }}
+                >
+                  {t('plotter.data.pasteCancel')}
+                </button>
+              )}
             </div>
-            <div className={styles.field}>
-              <label className={styles.fieldLabel}>Unit</label>
-              <input
-                type="text"
-                className={styles.input}
-                value={calcUnit}
-                onChange={(e) => setCalcUnit(e.target.value)}
-                placeholder="V"
-              />
-            </div>
-            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}>
-              {t('plotter.calc.addTrace')}
-            </button>
-          </form>
+          </div>
 
           {calcError && <div className={styles.errorBanner}>{calcError}</div>}
 
-          <div>
-            <div className={styles.fieldLabel} style={{ marginBottom: '0.3rem' }}>
+          {derivedTraces.length > 0 && (
+            <div style={{ marginTop: '0.55rem' }}>
+              <div className={styles.fieldLabel} style={{ marginBottom: '0.25rem' }}>
+                {t('plotter.calc.existingDerived')}
+              </div>
+              <div className={styles.signalChips}>
+                {derivedTraces.map((tr) => (
+                  <button
+                    key={tr.config.id}
+                    type="button"
+                    className={`${styles.signalChip} ${
+                      editingDerivedId === tr.config.id ? styles.signalChipActive : ''
+                    }`}
+                    onClick={() => {
+                      setEditingDerivedId(tr.config.id);
+                      setExpr(tr.config.expression ?? '');
+                    }}
+                  >
+                    <span className={styles.traceSwatch} style={{ background: tr.config.color }} />
+                    {tr.config.label} = {tr.config.expression}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ marginTop: '0.6rem' }}>
+            <div className={styles.fieldLabel} style={{ marginBottom: '0.25rem' }}>
               {t('plotter.calc.signalsHint')}
             </div>
             <div className={styles.signalChips}>
-              {signalNames.map((name) => (
+              {signalNames.slice(0, 16).map((name) => (
                 <button
                   key={name}
                   type="button"
                   className={styles.signalChip}
-                  onClick={() => insertToken(name.includes(' ') ? `[${name}]` : name)}
+                  onClick={() => setExpr((prev) => (prev ? `${prev} ${name}` : name))}
                 >
                   {name}
                 </button>
@@ -485,8 +715,8 @@ export default function AnalysisPanel({
             </div>
           </div>
 
-          <div>
-            <div className={styles.fieldLabel} style={{ marginBottom: '0.3rem' }}>
+          <div style={{ marginTop: '0.5rem' }}>
+            <div className={styles.fieldLabel} style={{ marginBottom: '0.25rem' }}>
               {t('plotter.calc.funcsHint')}
             </div>
             <div className={styles.signalChips}>
@@ -495,7 +725,7 @@ export default function AnalysisPanel({
                   key={fn}
                   type="button"
                   className={styles.signalChip}
-                  onClick={() => insertToken(fn)}
+                  onClick={() => setExpr((prev) => (prev ? `${prev} + ${fn}` : fn))}
                 >
                   {fn}
                 </button>
@@ -505,27 +735,17 @@ export default function AnalysisPanel({
         </div>
       )}
 
-      {/* TAB 4: Figure Styling & Matplotlib Python Code */}
+      {/* TAB 4: Figure Style, Axes, Per-Subplot Controls, Spans & Matplotlib Code */}
       {tab === 'style' && (
         <StyleAndAxesPanel
           traces={traces}
           figure={figure}
+          xUnit={xUnit}
           onUpdateFigure={onUpdateFigure}
           onResetZoom={onResetZoom}
           onClearHomeLimits={onClearHomeLimits}
         />
       )}
     </section>
-  );
-}
-
-function MetricTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={styles.metricTile}>
-      <div className={styles.metricLabel}>{label}</div>
-      <div className={styles.metricValue} title={value}>
-        {value}
-      </div>
-    </div>
   );
 }

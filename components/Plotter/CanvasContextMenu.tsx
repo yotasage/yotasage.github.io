@@ -1,0 +1,186 @@
+import { useEffect, useRef } from 'react';
+import {
+  IconActivity,
+  IconCopy,
+  IconEyeOff,
+  IconMaximize,
+  IconPin,
+  IconSparkles,
+} from './PlotterIcons';
+import { useI18n } from '../../lib/ui/i18n';
+import { formatEng } from '../../lib/plotter/types';
+import styles from '../../styles/Plotter.module.css';
+
+export interface CanvasMenuState {
+  clientX: number;
+  clientY: number;
+  dataX: number;
+  dataY: number;
+  subplot: number;
+  yAxis: 'left' | 'right';
+  traceId: string | null;
+  traceLabel: string | null;
+  traceColor: string;
+  unit: string;
+}
+
+interface CanvasContextMenuProps {
+  menu: CanvasMenuState | null;
+  xUnit: string;
+  cursorsEnabled: boolean;
+  onClose: () => void;
+  onAddMarkerHere: (menu: CanvasMenuState) => void;
+  onCopyCoords: (menu: CanvasMenuState) => void;
+  onPinPeaks: () => void;
+  onShadeAB: () => void;
+  onResetZoom: () => void;
+  onSendToFft: () => void;
+  onHideTrace: (traceId: string) => void;
+}
+
+export default function CanvasContextMenu({
+  menu,
+  xUnit,
+  cursorsEnabled,
+  onClose,
+  onAddMarkerHere,
+  onCopyCoords,
+  onPinPeaks,
+  onShadeAB,
+  onResetZoom,
+  onSendToFft,
+  onHideTrace,
+}: CanvasContextMenuProps) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menu, onClose]);
+
+  if (!menu) return null;
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const left = Math.min(menu.clientX, vw - 224);
+  const top = Math.min(menu.clientY, vh - 260);
+
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label="Plot context menu"
+      className={styles.contextMenu}
+      style={{ left: `${Math.max(8, left)}px`, top: `${Math.max(8, top)}px` }}
+    >
+      <div className={styles.contextMenuHeader}>
+        {menu.traceLabel ? `${menu.traceLabel} · ` : ''}
+        {formatEng(menu.dataX, xUnit)}, {formatEng(menu.dataY, menu.unit)}
+      </div>
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.contextMenuItem}
+        onClick={() => {
+          onAddMarkerHere(menu);
+          onClose();
+        }}
+      >
+        <IconPin size={13} />
+        {t('plotter.ctx.addMarker')}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.contextMenuItem}
+        onClick={() => {
+          onCopyCoords(menu);
+          onClose();
+        }}
+      >
+        <IconCopy size={13} />
+        {t('plotter.ctx.copyCoords')}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.contextMenuItem}
+        onClick={() => {
+          onPinPeaks();
+          onClose();
+        }}
+      >
+        <IconSparkles size={13} />
+        {t('plotter.ctx.pinPeaks')}
+      </button>
+      {cursorsEnabled && (
+        <button
+          type="button"
+          role="menuitem"
+          className={styles.contextMenuItem}
+          onClick={() => {
+            onShadeAB();
+            onClose();
+          }}
+        >
+          <IconSparkles size={13} />
+          {t('plotter.ctx.shadeAB')}
+        </button>
+      )}
+      <div className={styles.contextMenuSep} />
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.contextMenuItem}
+        onClick={() => {
+          onResetZoom();
+          onClose();
+        }}
+      >
+        <IconMaximize size={13} />
+        {t('plotter.action.resetZoom')}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.contextMenuItem}
+        onClick={() => {
+          onSendToFft();
+          onClose();
+        }}
+      >
+        <IconActivity size={13} />
+        {t('plotter.action.sendFft')}
+      </button>
+      {menu.traceId && (
+        <>
+          <div className={styles.contextMenuSep} />
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onHideTrace(menu.traceId!);
+              onClose();
+            }}
+          >
+            <IconEyeOff size={13} />
+            {t('plotter.ctx.hideTrace')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

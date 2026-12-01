@@ -24,12 +24,21 @@ export type PlotThemeId =
   | 'dark-scope'
   | 'seaborn-clean';
 
+export type PlotThemeChoice = 'auto' | PlotThemeId;
+
 export type LineStyle = 'solid' | 'dashed' | 'dotted' | 'dashdot';
 export type MarkerShape = 'none' | 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
 export type LegendPosition = 'upper-right' | 'upper-left' | 'lower-right' | 'lower-left' | 'outside-top' | 'none';
 export type InteractionTool = 'cursors' | 'zoom' | 'pan' | 'marker' | 'textbox' | 'arrow';
 export type CursorSnapMode = 'free' | 'selected' | 'closest';
 export type TickFormatMode = 'si' | 'si-ascii' | 'plain' | 'sci';
+export type TickDirection = 'out' | 'in';
+
+export interface SubplotConfig {
+  yLeftLim?: [number, number] | null;
+  yLeftLabel?: string;
+  heightWeight?: number;
+}
 
 export interface TraceConfig {
   id: string;
@@ -149,7 +158,7 @@ export interface FigureConfig {
   yLeftLabel: string;
   yRightLabel: string;
   mode: PlotMode;
-  theme: PlotThemeId;
+  theme: PlotThemeChoice;
   xScale: 'linear' | 'log';
   yLeftScale: 'linear' | 'log';
   yRightScale: 'linear' | 'log';
@@ -157,8 +166,12 @@ export interface FigureConfig {
   showMinorGrid: boolean;
   showLegend: boolean;
   legendPos: LegendPosition;
+  /** Optional user-dragged pixel offset for the legend box relative to its anchored position. */
+  legendOffset?: { x: number; y: number } | null;
   /** Stacked subplot mode: 1 (single figure, optionally dual-Y) or auto/manual subplots. */
   subplotMode: 'single' | 'stacked';
+  /** Per-subplot Y limits, labels, and draggable height weights. */
+  subplotConfigs?: Record<number, SubplotConfig>;
   /** Auto-group distinct physical units (e.g. V vs A) onto left/right Y axes. */
   autoDualY: boolean;
   /** Aspect ratio (width / height) for export and canvas sizing. */
@@ -181,6 +194,10 @@ export interface FigureConfig {
   /** Tick number formatting mode per axis (SI µ, SI u, plain decimal, scientific). */
   xTickFormat?: TickFormatMode;
   yTickFormat?: TickFormatMode;
+  /** Publication typography & spine controls. */
+  fontSize?: number;
+  tickDirection?: TickDirection;
+  despine?: boolean;
   /** Optional linear display remapping [dispMin, dispMax] mapped onto the full X/Y data range. */
   xDisplayRange?: [number, number] | null;
   yDisplayRange?: [number, number] | null;
@@ -422,3 +439,74 @@ export function formatEng(value: number, unit = '', sig = 4): string {
   }
   return `${Number(value.toPrecision(sig))}${unit ? ` ${unit}` : ''}`;
 }
+
+/** Resolve 'auto' or explicit theme ID into concrete PlotThemeTokens. */
+export function resolvePlotTheme(
+  choice: PlotThemeChoice | undefined,
+  isSiteDark = false
+): PlotThemeTokens {
+  if (!choice || choice === 'auto') {
+    return isSiteDark ? PLOT_THEMES['dark-scope'] : PLOT_THEMES['mpl-grid'];
+  }
+  return PLOT_THEMES[choice] ?? PLOT_THEMES['mpl-grid'];
+}
+
+/** Curated Okabe-Ito & Tol color-blind-safe + high-contrast scope swatches. */
+export const CURATED_SWATCHES: ReadonlyArray<{ hex: string; label: string }> = [
+  { hex: '#0072b2', label: 'Okabe Blue' },
+  { hex: '#d55e00', label: 'Vermilion' },
+  { hex: '#009e73', label: 'Bluish Green' },
+  { hex: '#cc79a7', label: 'Reddish Purple' },
+  { hex: '#e69f00', label: 'Orange' },
+  { hex: '#56b4e9', label: 'Sky Blue' },
+  { hex: '#0f766e', label: 'Teal' },
+  { hex: '#dc2626', label: 'Crimson' },
+  { hex: '#7c3aed', label: 'Violet' },
+  { hex: '#facc15', label: 'Scope Yellow' },
+  { hex: '#38bdf8', label: 'Scope Cyan' },
+  { hex: '#4ade80', label: 'Scope Green' },
+  { hex: '#fb7185', label: 'Scope Rose' },
+  { hex: '#64748b', label: 'Slate' },
+  { hex: '#111827', label: 'Ink Black' },
+];
+
+const ENG_INPUT_PREFIX: Record<string, number> = {
+  f: 1e-15,
+  p: 1e-12,
+  n: 1e-9,
+  u: 1e-6,
+  'µ': 1e-6,
+  'μ': 1e-6,
+  m: 1e-3,
+  k: 1e3,
+  K: 1e3,
+  M: 1e6,
+  meg: 1e6,
+  MEG: 1e6,
+  G: 1e9,
+  g: 1e9,
+  T: 1e12,
+  t: 1e12,
+};
+
+/**
+ * Parse a user-entered engineering value such as "4.9 µs", "10kHz", "2.5m", "1e-6", or "-3.3 V".
+ * Returns null if blank or unparseable.
+ */
+export function parseEngNumber(raw: string): number | null {
+  const s = raw.trim();
+  if (!s) return null;
+  const direct = Number(s);
+  if (Number.isFinite(direct)) return direct;
+
+  // Match number followed by optional SI prefix and optional trailing unit letters (e.g. "4.9 µs", "10kHz", "1.2meg")
+  const m = s.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(meg|MEG|[fpnuµμmkKMGT])?(?:[a-zA-Z°Ω%]+)?$/);
+  if (!m) return null;
+  const base = Number.parseFloat(m[1]);
+  if (!Number.isFinite(base)) return null;
+  const pfx = m[2];
+  if (!pfx) return base;
+  const mult = ENG_INPUT_PREFIX[pfx];
+  return mult ? base * mult : base;
+}
+

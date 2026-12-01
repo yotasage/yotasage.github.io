@@ -1,25 +1,59 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useI18n } from '../../lib/ui/i18n';
+import { useTheme } from '../../lib/ui/theme';
 import { saveFftHandoff } from '../../lib/waveforms/handoff';
-import { parseWaveformFile, parseWaveformText } from '../../lib/waveforms/loaders';
 import { WaveformChannel, WaveformDataset, makeWaveformId } from '../../lib/waveforms/types';
-import { alignChannelToX, evaluateWaveformExpression } from '../../lib/plotter/math';
+import { CsvMappingConfig } from '../../lib/plotter/csvMapper';
+import { copyPlotPngToClipboard, triggerDownload } from '../../lib/plotter/exporters';
+import {
+  HistoryStack,
+  ZoomHistory,
+  canRedo,
+  canUndo,
+  createHistory,
+  createZoomHistory,
+  pushHistory,
+  pushZoomView,
+  redoHistory,
+  undoHistory,
+  zoomBack,
+  zoomForward,
+} from '../../lib/plotter/history';
+import { alignChannelToX } from '../../lib/plotter/math';
+import { computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import {
   CursorState,
   FigureConfig,
-  PLOT_THEMES,
+  PlotAnnotation,
+  PlotMarker,
   ResolvedTrace,
+  ShadedSpanItem,
   TraceConfig,
+  formatEng,
+  resolvePlotTheme,
 } from '../../lib/plotter/types';
+import {
+  evaluateExpressionAsync,
+  parseWaveformFileAsync,
+  parseWaveformTextAsync,
+} from '../../lib/plotter/workerClient';
+import {
+  deserializeWorkspace,
+  loadWorkspaceAutosave,
+  saveWorkspaceAutosave,
+  serializeWorkspace,
+} from '../../lib/plotter/workspace';
 import ExamplesGallery, { ExampleCardItem } from '../UI/ExamplesGallery';
 import AnalysisPanel from './AnalysisPanel';
+import CsvImportModal from './CsvImportModal';
+import ExportModal from './ExportModal';
 import PlotCanvasStage from './PlotCanvasStage';
 import PlotterGuide from './PlotterGuide';
-import TopDataBar from './TopDataBar';
-import TracesAndInspectorPanel from './TracesAndInspectorPanel';
+import ShortcutsModal from './ShortcutsModal';
+import TracesAndInspectorPanel, { SidebarTabId } from './TracesAndInspectorPanel';
 import styles from '../../styles/Plotter.module.css';
 
 export type PlotterWorkspaceId = 'workbench' | 'examples' | 'guide';
@@ -30,31 +64,206 @@ interface PlotterToolProps {
   wideView: boolean;
 }
 
+interface PlotSnapshot {
+  traces: TraceConfig[];
+  figure: FigureConfig;
+}
+
 export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: PlotterToolProps) {
   const { t } = useI18n();
+  const { theme: siteTheme, mounted: themeMounted } = useTheme();
   const router = useRouter();
+  const isSiteDark = themeMounted && (siteTheme === 'dark' || siteTheme === 'hc');
 
   const initial = useMemo(() => PLOTTER_PRESETS[0].build(), []);
   const [datasets, setDatasets] = useState<WaveformDataset[]>(initial.datasets);
-  const [traces, setTraces] = useState<TraceConfig[]>(initial.traces);
-  const [figure, setFigure] = useState<FigureConfig>(initial.figure);
+  const [history, setHistory] = useState<HistoryStack<PlotSnapshot>>(() =>
+    createHistory<PlotSnapshot>({ traces: initial.traces, figure: initial.figure }, 40)
+  );
+  const [zoomHist, setZoomHist] = useState<ZoomHistory>(() =>
+    createZoomHistory({
+      xLim: initial.figure.xLim,
+      yLeftLim: initial.figure.yLeftLim,
+      yRightLim: initial.figure.yRightLim,
+    })
+  );
   const [cursors, setCursors] = useState<CursorState>(initial.cursors);
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(
     initial.traces[1]?.id ?? initial.traces[0]?.id ?? null
   );
   const [selectedItem, setSelectedItem] = useState<SelectedCanvasItem | null>(null);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTabId>('traces');
   const [tracesCollapsed, setTracesCollapsed] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
   const [fftStatus, setFftStatus] = useState<string | null>(null);
+  const [copiedPng, setCopiedPng] = useState(false);
+
+  // Modals
+  const [exportOpen, setExportOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [csvModal, setCsvModal] = useState<{ open: boolean; rawText: string; filename: string }>({
+    open: false,
+    rawText: '',
+    filename: 'data.csv',
+  });
+
+  const { traces, figure } = history.present;
+  const restoredRef = useRef(false);
+
+  // Restore autosaved session once after hydration
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const saved = loadWorkspaceAutosave();
+    if (!saved || saved.datasets.length === 0) return;
+    setDatasets(saved.datasets);
+    setHistory(createHistory({ traces: saved.traces, figure: saved.figure }, 40));
+    setZoomHist(
+      createZoomHistory({
+        xLim: saved.figure.xLim,
+        yLeftLim: saved.figure.yLeftLim,
+        yRightLim: saved.figure.yRightLim,
+      })
+    );
+    setCursors(saved.cursors);
+    setSelectedTraceId(saved.selectedTraceId ?? saved.traces[0]?.id ?? null);
+  }, []);
+
+  // Debounced workspace autosave
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    const timer = window.setTimeout(() => {
+      saveWorkspaceAutosave({ datasets, traces, figure, cursors, selectedTraceId });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [datasets, traces, figure, cursors, selectedTraceId]);
+
+  const commitSnapshot = useCallback(
+    (updater: (prev: PlotSnapshot) => PlotSnapshot, record = true) => {
+      setHistory((h) => {
+        const next = updater(h.present);
+        if (record) return pushHistory(h, next);
+        return { ...h, present: next };
+      });
+    },
+    []
+  );
+
+  const handleUpdateFigure = useCallback(
+    (patch: Partial<FigureConfig>, recordHistory = true) => {
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          figure: { ...prev.figure, ...patch },
+        }),
+        recordHistory
+      );
+      if (recordHistory && ('xLim' in patch || 'yLeftLim' in patch || 'yRightLim' in patch)) {
+        setZoomHist((zh) =>
+          pushZoomView(zh, {
+            xLim: 'xLim' in patch ? patch.xLim ?? null : figure.xLim,
+            yLeftLim: 'yLeftLim' in patch ? patch.yLeftLim ?? null : figure.yLeftLim,
+            yRightLim: 'yRightLim' in patch ? patch.yRightLim ?? null : figure.yRightLim,
+          })
+        );
+      }
+    },
+    [commitSnapshot, figure.xLim, figure.yLeftLim, figure.yRightLim]
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistory((h) => undoHistory(h));
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setHistory((h) => redoHistory(h));
+  }, []);
+
+  const handleZoomBack = useCallback(() => {
+    setZoomHist((zh) => {
+      const res = zoomBack(zh);
+      if (res.entry) {
+        commitSnapshot(
+          (prev) => ({
+            ...prev,
+            figure: {
+              ...prev.figure,
+              xLim: res.entry!.xLim,
+              yLeftLim: res.entry!.yLeftLim,
+              yRightLim: res.entry!.yRightLim,
+            },
+          }),
+          false
+        );
+      }
+      return res.history;
+    });
+  }, [commitSnapshot]);
+
+  const handleZoomForward = useCallback(() => {
+    setZoomHist((zh) => {
+      const res = zoomForward(zh);
+      if (res.entry) {
+        commitSnapshot(
+          (prev) => ({
+            ...prev,
+            figure: {
+              ...prev.figure,
+              xLim: res.entry!.xLim,
+              yLeftLim: res.entry!.yLeftLim,
+              yRightLim: res.entry!.yRightLim,
+            },
+          }),
+          false
+        );
+      }
+      return res.history;
+    });
+  }, [commitSnapshot]);
+
+  // Global keyboard shortcuts for Undo/Redo and Zoom History
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          handleUndo();
+        } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+          e.preventDefault();
+          handleRedo();
+        }
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === '[') {
+          e.preventDefault();
+          handleZoomBack();
+        } else if (e.key === ']') {
+          e.preventDefault();
+          handleZoomForward();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleUndo, handleRedo, handleZoomBack, handleZoomForward]);
 
   const loadPresetById = useCallback(
     (presetId: string) => {
       const preset = PLOTTER_PRESETS.find((p) => p.id === presetId) ?? PLOTTER_PRESETS[0];
       const built = preset.build();
       setDatasets(built.datasets);
-      setTraces(built.traces);
-      setFigure(built.figure);
+      setHistory(createHistory({ traces: built.traces, figure: built.figure }, 40));
+      setZoomHist(
+        createZoomHistory({
+          xLim: built.figure.xLim,
+          yLeftLim: built.figure.yLeftLim,
+          yRightLim: built.figure.yRightLim,
+        })
+      );
       setCursors(built.cursors);
       setSelectedTraceId(built.traces[0]?.id ?? null);
       setSelectedItem(null);
@@ -98,10 +307,10 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
 
   const nextColor = useCallback(
     (index: number) => {
-      const pal = PLOT_THEMES[figure.theme]?.palette ?? PLOT_THEMES['mpl-grid'].palette;
+      const pal = resolvePlotTheme(figure.theme, isSiteDark).palette;
       return pal[index % pal.length];
     },
-    [figure.theme]
+    [figure.theme, isSiteDark]
   );
 
   const addDatasetAndPlot = useCallback(
@@ -146,60 +355,123 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       const mergedDatasets = [...baseDatasets, ds];
       const mergedTraces = [...baseTraces, ...newTraces];
       setDatasets(mergedDatasets);
-      setTraces(mergedTraces);
       if (newTraces[0]) setSelectedTraceId(newTraces[0].id);
       setSelectedItem(null);
 
       const x0 = ds.x[0] ?? 0;
       const x1 = ds.x[ds.x.length - 1] ?? 1;
-      setCursors({
+      setCursors((prev) => ({
+        ...prev,
         enabled: true,
         a: x0 + 0.2 * (x1 - x0),
         b: x0 + 0.7 * (x1 - x0),
-      });
-
-      setFigure((prev) => ({
-        ...prev,
-        title: shouldReplace ? ds.name : prev.title,
-        xLabel: ds.xUnit ? `${ds.xName} [${ds.xUnit}]` : ds.xName,
-        xScale: ds.xLogDefault ? 'log' : shouldReplace ? 'linear' : prev.xScale,
-        mode: ds.format === 'vcd' ? 'digital' : shouldReplace ? 'line' : prev.mode,
-        xLim: null,
-        yLeftLim: null,
-        yRightLim: null,
-        homeXLim: null,
-        homeYLeftLim: null,
       }));
+
+      commitSnapshot((prev) => ({
+        traces: mergedTraces,
+        figure: {
+          ...prev.figure,
+          title: shouldReplace ? ds.name : prev.figure.title,
+          xLabel: ds.xUnit ? `${ds.xName} [${ds.xUnit}]` : ds.xName,
+          xScale: ds.xLogDefault ? 'log' : shouldReplace ? 'linear' : prev.figure.xScale,
+          mode: ds.format === 'vcd' ? 'digital' : shouldReplace ? 'line' : prev.figure.mode,
+          xLim: null,
+          yLeftLim: null,
+          yRightLim: null,
+          homeXLim: null,
+          homeYLeftLim: null,
+        },
+      }));
+      setZoomHist(createZoomHistory({ xLim: null, yLeftLim: null, yRightLim: null }));
     },
-    [datasets, traces, figure.autoDualY, nextColor]
+    [datasets, traces, figure.autoDualY, nextColor, commitSnapshot]
   );
+
+  const handleLoadWorkspaceFile = useCallback(async (file: File) => {
+    setParseError(null);
+    setIsBusy(true);
+    try {
+      const text = await file.text();
+      const ws = deserializeWorkspace(text);
+      setDatasets(ws.datasets);
+      setHistory(createHistory({ traces: ws.traces, figure: ws.figure }, 40));
+      setZoomHist(
+        createZoomHistory({
+          xLim: ws.figure.xLim,
+          yLeftLim: ws.figure.yLeftLim,
+          yRightLim: ws.figure.yRightLim,
+        })
+      );
+      setCursors(ws.cursors);
+      setSelectedTraceId(ws.selectedTraceId ?? ws.traces[0]?.id ?? null);
+      setSelectedItem(null);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Invalid workspace file.');
+    } finally {
+      setIsBusy(false);
+    }
+  }, []);
+
+  const handleSaveWorkspace = useCallback(() => {
+    const json = serializeWorkspace({ datasets, traces, figure, cursors, selectedTraceId });
+    const slug = (figure.title || 'plotter_session').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    triggerDownload(json, `${slug}.ysplot.json`, 'application/json;charset=utf-8');
+  }, [datasets, traces, figure, cursors, selectedTraceId]);
 
   const handleUploadFiles = useCallback(
     async (files: FileList | File[]) => {
       setParseError(null);
+      setIsBusy(true);
       const list = Array.from(files);
       let first = true;
-      for (const file of list) {
-        try {
-          const ds = await parseWaveformFile(file);
+      try {
+        for (const file of list) {
+          if (file.name.toLowerCase().endsWith('.ysplot.json')) {
+            await handleLoadWorkspaceFile(file);
+            return;
+          }
+          const ds = await parseWaveformFileAsync(file);
           addDatasetAndPlot(ds, first);
           first = false;
-        } catch (err) {
-          setParseError(err instanceof Error ? err.message : `Failed to parse ${file.name}`);
         }
+      } catch (err) {
+        setParseError(err instanceof Error ? err.message : 'Failed to parse file.');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [addDatasetAndPlot, handleLoadWorkspaceFile]
+  );
+
+  const handlePasteData = useCallback(
+    async (text: string) => {
+      setParseError(null);
+      setIsBusy(true);
+      try {
+        const ds = await parseWaveformTextAsync(text, 'pasted_data.csv');
+        addDatasetAndPlot(ds, true);
+      } catch (err) {
+        setParseError(err instanceof Error ? err.message : 'Could not parse pasted text.');
+      } finally {
+        setIsBusy(false);
       }
     },
     [addDatasetAndPlot]
   );
 
-  const handlePasteData = useCallback(
-    (text: string) => {
+  const handleImportMappedCsv = useCallback(
+    async (text: string, filename: string, mapping: CsvMappingConfig) => {
       setParseError(null);
+      setIsBusy(true);
       try {
-        const ds = parseWaveformText(text, 'pasted_data.csv');
+        const ds = await parseWaveformTextAsync(text, filename, { csvMapping: mapping });
         addDatasetAndPlot(ds, true);
+        setCsvModal({ open: false, rawText: '', filename: 'data.csv' });
+        setSidebarTab('traces');
       } catch (err) {
-        setParseError(err instanceof Error ? err.message : 'Could not parse pasted text.');
+        setParseError(err instanceof Error ? err.message : 'CSV mapping failed.');
+      } finally {
+        setIsBusy(false);
       }
     },
     [addDatasetAndPlot]
@@ -209,7 +481,10 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     (ds: WaveformDataset, ch: WaveformChannel) => {
       const existing = traces.find((tr) => tr.datasetId === ds.id && tr.channelId === ch.id);
       if (existing) {
-        setTraces((prev) => prev.filter((tr) => tr.id !== existing.id));
+        commitSnapshot((prev) => ({
+          ...prev,
+          traces: prev.traces.filter((tr) => tr.id !== existing.id),
+        }));
         return;
       }
       const leftUnit = traces.find((tr) => tr.yAxis === 'left' && tr.unit)?.unit ?? '';
@@ -234,19 +509,19 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         subplot: 0,
         radix: ch.digital?.radix,
       };
-      setTraces((prev) => [...prev, newTrace]);
+      commitSnapshot((prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
       setSelectedTraceId(newTrace.id);
       setSelectedItem(null);
     },
-    [traces, datasets.length, figure.autoDualY, nextColor]
+    [traces, datasets.length, figure.autoDualY, nextColor, commitSnapshot]
   );
 
   const handleAddAllFromDataset = useCallback(
     (ds: WaveformDataset) => {
-      setTraces((prev) => {
+      commitSnapshot((prev) => {
         const added: TraceConfig[] = [];
         for (const ch of ds.channels) {
-          if (prev.some((tr) => tr.datasetId === ds.id && tr.channelId === ch.id)) continue;
+          if (prev.traces.some((tr) => tr.datasetId === ds.id && tr.channelId === ch.id)) continue;
           added.push({
             id: makeWaveformId('tr', `${ds.id}:${ch.id}`),
             datasetId: ds.id,
@@ -254,7 +529,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             label: datasets.length > 1 ? `${ch.name} (${ds.runLabel})` : ch.name,
             unit: ch.unit,
             visible: true,
-            color: nextColor(prev.length + added.length),
+            color: nextColor(prev.traces.length + added.length),
             lineWidth: 2,
             lineStyle: 'solid',
             marker: 'none',
@@ -265,63 +540,110 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             radix: ch.digital?.radix,
           });
         }
-        return [...prev, ...added];
+        return { ...prev, traces: [...prev.traces, ...added] };
       });
     },
-    [datasets.length, nextColor]
+    [datasets.length, nextColor, commitSnapshot]
   );
 
-  const handleRemoveDataset = useCallback((datasetId: string) => {
-    setDatasets((prev) => (prev.length > 1 ? prev.filter((d) => d.id !== datasetId) : prev));
-    setTraces((prev) => prev.filter((tr) => tr.datasetId !== datasetId));
-  }, []);
+  const handleRemoveDataset = useCallback(
+    (datasetId: string) => {
+      setDatasets((prev) => (prev.length > 1 ? prev.filter((d) => d.id !== datasetId) : prev));
+      commitSnapshot((prev) => ({
+        ...prev,
+        traces: prev.traces.filter((tr) => tr.datasetId !== datasetId),
+      }));
+    },
+    [commitSnapshot]
+  );
 
-  const handleUpdateTrace = useCallback((id: string, patch: Partial<TraceConfig>) => {
-    setTraces((prev) => prev.map((tr) => (tr.id === id ? { ...tr, ...patch } : tr)));
-  }, []);
+  const handleUpdateTrace = useCallback(
+    (id: string, patch: Partial<TraceConfig>) => {
+      commitSnapshot((prev) => ({
+        ...prev,
+        traces: prev.traces.map((tr) => (tr.id === id ? { ...tr, ...patch } : tr)),
+      }));
+    },
+    [commitSnapshot]
+  );
 
-  const handleRemoveTrace = useCallback((id: string) => {
-    setTraces((prev) => prev.filter((tr) => tr.id !== id));
-  }, []);
+  const handleSoloTrace = useCallback(
+    (id: string) => {
+      commitSnapshot((prev) => {
+        const othersVisible = prev.traces.some((tr) => tr.id !== id && tr.visible);
+        return {
+          ...prev,
+          traces: prev.traces.map((tr) => ({
+            ...tr,
+            visible: othersVisible ? tr.id === id : true,
+          })),
+        };
+      });
+    },
+    [commitSnapshot]
+  );
 
-  const handleUpdateFigure = useCallback((patch: Partial<FigureConfig>) => {
-    setFigure((prev) => ({ ...prev, ...patch }));
-  }, []);
+  const handleReorderTraces = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+      commitSnapshot((prev) => {
+        if (fromIndex >= prev.traces.length || toIndex >= prev.traces.length) return prev;
+        const copy = [...prev.traces];
+        const [moved] = copy.splice(fromIndex, 1);
+        copy.splice(toIndex, 0, moved);
+        return { ...prev, traces: copy };
+      });
+    },
+    [commitSnapshot]
+  );
+
+  const handleRemoveTrace = useCallback(
+    (id: string) => {
+      commitSnapshot((prev) => ({
+        ...prev,
+        traces: prev.traces.filter((tr) => tr.id !== id),
+      }));
+    },
+    [commitSnapshot]
+  );
 
   const handleUpdateCursors = useCallback((patch: Partial<CursorState>) => {
     setCursors((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  // Reset active mouse zoom back to user-configured homeXLim / homeYLeftLim (or full auto-fit if unset)
   const handleResetZoom = useCallback(() => {
-    setFigure((prev) => ({ ...prev, xLim: null, yLeftLim: null, yRightLim: null }));
-  }, []);
+    handleUpdateFigure({ xLim: null, yLeftLim: null, yRightLim: null });
+  }, [handleUpdateFigure]);
 
   const handleClearHomeLimits = useCallback(() => {
-    setFigure((prev) => ({
-      ...prev,
+    handleUpdateFigure({
       xLim: null,
       yLeftLim: null,
       yRightLim: null,
       homeXLim: null,
       homeYLeftLim: null,
-    }));
-  }, []);
-
-  const handleMoveTraceToSubplot = useCallback((traceId: string, targetSubplot: number) => {
-    const clamped = Math.max(0, Math.min(3, targetSubplot));
-    setTraces((prev) => {
-      const next = prev.map((tr) => (tr.id === traceId ? { ...tr, subplot: clamped } : tr));
-      const distinctLanes = new Set(next.filter((tr) => tr.visible).map((tr) => tr.subplot));
-      setFigure((f) => ({
-        ...f,
-        subplotMode: distinctLanes.size > 1 ? 'stacked' : f.subplotMode,
-      }));
-      return next;
     });
-    setSelectedTraceId(traceId);
-    setSelectedItem(null);
-  }, []);
+  }, [handleUpdateFigure]);
+
+  const handleMoveTraceToSubplot = useCallback(
+    (traceId: string, targetSubplot: number) => {
+      const clamped = Math.max(0, Math.min(3, targetSubplot));
+      commitSnapshot((prev) => {
+        const nextTraces = prev.traces.map((tr) => (tr.id === traceId ? { ...tr, subplot: clamped } : tr));
+        const distinctLanes = new Set(nextTraces.filter((tr) => tr.visible).map((tr) => tr.subplot));
+        return {
+          traces: nextTraces,
+          figure: {
+            ...prev.figure,
+            subplotMode: distinctLanes.size > 1 ? 'stacked' : prev.figure.subplotMode,
+          },
+        };
+      });
+      setSelectedTraceId(traceId);
+      setSelectedItem(null);
+    },
+    [commitSnapshot]
+  );
 
   // Build available signal reference names for the waveform calculator
   const signalCatalog = useMemo(() => {
@@ -332,7 +654,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       for (const ch of ds.channels) {
         const alias = `c${colIdx++}`;
         map.set(alias, { x: ds.x, y: ch.values });
-        const uniqueKey = datasets.length > 1 ? `${ch.name}_${ds.runLabel.replace(/[^a-zA-Z0-9]/g, '')}` : ch.name;
+        const uniqueKey =
+          datasets.length > 1 ? `${ch.name}_${ds.runLabel.replace(/[^a-zA-Z0-9]/g, '')}` : ch.name;
         if (!map.has(ch.name)) {
           map.set(ch.name, { x: ds.x, y: ch.values });
           map.set(ch.name.toLowerCase(), { x: ds.x, y: ch.values });
@@ -352,22 +675,20 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   }, [datasets, resolvedTraces]);
 
   const handleAddDerivedTrace = useCallback(
-    (expression: string, label: string, unit: string) => {
+    async (expression: string, label: string, unit: string) => {
       setCalcError(null);
       const baseDs = datasets[0];
       if (!baseDs) {
         setCalcError('Load a dataset first.');
         return;
       }
+      setIsBusy(true);
       try {
         const aligned = new Map<string, Float64Array>();
         for (const [k, v] of signalCatalog.map.entries()) {
           aligned.set(k, alignChannelToX(v.x, v.y, baseDs.x));
         }
-        const computed = evaluateWaveformExpression(expression, {
-          x: baseDs.x,
-          channels: aligned,
-        });
+        const computed = await evaluateExpressionAsync(expression, baseDs.x, aligned);
         const newCh: WaveformChannel = {
           id: makeWaveformId('calc', `${expression}:${Date.now()}`),
           name: label,
@@ -397,15 +718,177 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
           subplot: 0,
           expression,
         };
-        setTraces((prev) => [...prev, newTrace]);
+        commitSnapshot((prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
         setSelectedTraceId(newTrace.id);
         setSelectedItem(null);
       } catch (err) {
         setCalcError(err instanceof Error ? err.message : 'Expression evaluation failed.');
+      } finally {
+        setIsBusy(false);
       }
     },
-    [datasets, signalCatalog, traces, nextColor]
+    [datasets, signalCatalog, traces, nextColor, commitSnapshot]
   );
+
+  const handleReevaluateDerivedTrace = useCallback(
+    async (traceId: string, newExpr: string) => {
+      setCalcError(null);
+      const target = traces.find((tr) => tr.id === traceId);
+      const ds = target ? datasets.find((d) => d.id === target.datasetId) : null;
+      if (!target || !ds) return;
+      setIsBusy(true);
+      try {
+        const aligned = new Map<string, Float64Array>();
+        for (const [k, v] of signalCatalog.map.entries()) {
+          aligned.set(k, alignChannelToX(v.x, v.y, ds.x));
+        }
+        const computed = await evaluateExpressionAsync(newExpr, ds.x, aligned);
+        setDatasets((prev) =>
+          prev.map((d) =>
+            d.id === ds.id
+              ? {
+                  ...d,
+                  channels: d.channels.map((c) =>
+                    c.id === target.channelId ? { ...c, values: computed } : c
+                  ),
+                }
+              : d
+          )
+        );
+        commitSnapshot((prev) => ({
+          ...prev,
+          traces: prev.traces.map((tr) =>
+            tr.id === traceId ? { ...tr, expression: newExpr } : tr
+          ),
+        }));
+      } catch (err) {
+        setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [traces, datasets, signalCatalog, commitSnapshot]
+  );
+
+  // One-click annotation helpers
+  const handlePinPeaks = useCallback(() => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return;
+    const lim = figure.xLim ?? figure.homeXLim;
+    const lim0 = lim && lim[0] !== null ? lim[0] : null;
+    const lim1 = lim && lim[1] !== null ? lim[1] : null;
+    const xLo = lim0 !== null && lim1 !== null ? Math.min(lim0, lim1) : lim0 ?? -Infinity;
+    const xHi = lim0 !== null && lim1 !== null ? Math.max(lim0, lim1) : lim1 ?? Infinity;
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    let minX = 0;
+    let maxX = 0;
+    for (let i = 0; i < activeTrace.x.length; i++) {
+      const xv = activeTrace.x[i];
+      const yv = activeTrace.y[i];
+      if (!Number.isFinite(xv) || !Number.isFinite(yv) || xv < xLo || xv > xHi) continue;
+      if (yv < minVal) {
+        minVal = yv;
+        minX = xv;
+      }
+      if (yv > maxVal) {
+        maxVal = yv;
+        maxX = xv;
+      }
+    }
+    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return;
+    const ts = Date.now();
+    const newMarkers: PlotMarker[] = [
+      {
+        id: `mk_max_${ts}`,
+        x: maxX,
+        y: maxVal,
+        traceId: activeTrace.config.id,
+        label: 'Max',
+        color: activeTrace.config.color,
+        subplot: activeTrace.config.subplot,
+        yAxis: activeTrace.config.yAxis,
+      },
+      {
+        id: `mk_min_${ts + 1}`,
+        x: minX,
+        y: minVal,
+        traceId: activeTrace.config.id,
+        label: 'Min',
+        color: activeTrace.config.color,
+        subplot: activeTrace.config.subplot,
+        yAxis: activeTrace.config.yAxis,
+      },
+    ];
+    handleUpdateFigure({ markers: [...figure.markers, ...newMarkers] });
+  }, [activeTrace, figure.xLim, figure.homeXLim, figure.markers, handleUpdateFigure]);
+
+  const handleShadeAB = useCallback(() => {
+    if (!cursors.enabled) return;
+    const start = Math.min(cursors.a, cursors.b);
+    const end = Math.max(cursors.a, cursors.b);
+    if (Math.abs(end - start) <= 1e-18) return;
+    const theme = resolvePlotTheme(figure.theme, isSiteDark);
+    const span: ShadedSpanItem = {
+      id: `sp_${Date.now()}`,
+      orientation: 'v',
+      min: start,
+      max: end,
+      label: `Δ=${formatEng(end - start, primaryXUnit)}`,
+      color: theme.cursorB,
+      subplot: activeTrace?.config.subplot ?? 0,
+    };
+    handleUpdateFigure({ spans: [...figure.spans, span] });
+  }, [cursors, figure.theme, figure.spans, isSiteDark, primaryXUnit, activeTrace, handleUpdateFigure]);
+
+  const handleAnnotateRiseTime = useCallback(() => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return;
+    const lim = figure.xLim ?? figure.homeXLim;
+    const lim0 = lim && lim[0] !== null ? lim[0] : null;
+    const lim1 = lim && lim[1] !== null ? lim[1] : null;
+    const xMin = lim0 !== null && lim1 !== null ? Math.min(lim0, lim1) : lim0 ?? undefined;
+    const xMax = lim0 !== null && lim1 !== null ? Math.max(lim0, lim1) : lim1 ?? undefined;
+    const m = computeWaveformMeasurements(activeTrace.x, activeTrace.y, xMin, xMax);
+    if (!m) return;
+    const lines: string[] = [activeTrace.config.label];
+    if (m.riseTime1090 !== null) lines.push(`t_r (10–90%): ${formatEng(m.riseTime1090, primaryXUnit)}`);
+    if (m.overshootPct !== null) lines.push(`Overshoot: ${m.overshootPct.toFixed(1)}%`);
+    if (m.settlingTime !== null) lines.push(`Settling (2%): ${formatEng(m.settlingTime, primaryXUnit)}`);
+    if (lines.length === 1) return;
+
+    const x0 = xMin ?? activeTrace.x[0] ?? 0;
+    const x1 = xMax ?? activeTrace.x[activeTrace.x.length - 1] ?? 1;
+    const anchorX = x0 + 0.55 * (x1 - x0);
+    const anchorY = Number.isFinite(m.highLevel) ? m.highLevel : activeTrace.y[Math.floor(activeTrace.y.length / 2)] ?? 0;
+    const theme = resolvePlotTheme(figure.theme, isSiteDark);
+    const note: PlotAnnotation = {
+      id: `ann_rise_${Date.now()}`,
+      kind: 'textbox',
+      x: anchorX,
+      y: anchorY,
+      text: lines.join('\n'),
+      color: theme.fg,
+      bgColor: theme.axesBg,
+      bgOpacity: 0.94,
+      fontSize: 11,
+      fontWeight: 'bold',
+      textAlign: 'left',
+      borderWidth: 1.2,
+      padding: 8,
+      subplot: activeTrace.config.subplot,
+      yAxis: activeTrace.config.yAxis,
+    };
+    handleUpdateFigure({ annotations: [...figure.annotations, note] });
+    setSelectedItem({ kind: 'annotation', id: note.id });
+    setSidebarTab('inspector');
+  }, [activeTrace, figure.xLim, figure.homeXLim, figure.theme, figure.annotations, isSiteDark, primaryXUnit, handleUpdateFigure]);
+
+  const handleCopyPng = useCallback(async () => {
+    const ok = await copyPlotPngToClipboard(resolvedTraces, figure, cursors, 300, false, isSiteDark);
+    if (ok) {
+      setCopiedPng(true);
+      window.setTimeout(() => setCopiedPng(false), 1600);
+    }
+  }, [resolvedTraces, figure, cursors, isSiteDark]);
 
   // Direct hand-off to /fft/main
   const handleSendToFft = useCallback(() => {
@@ -428,6 +911,14 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     setFftStatus(t('plotter.action.fftSent'));
     void router.push('/fft/main?handoff=1');
   }, [activeTrace, figure.xLim, primaryXUnit, router, t]);
+
+  const handleSelectCanvasItem = useCallback((item: SelectedCanvasItem | null) => {
+    setSelectedItem(item);
+    if (item) {
+      setSidebarTab('inspector');
+      setTracesCollapsed(false);
+    }
+  }, []);
 
   const exampleItems: ExampleCardItem[] = useMemo(
     () =>
@@ -468,20 +959,6 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   return (
     <main id="main-content" className={mainClass}>
       <div className={styles.workbench}>
-        {/* Top Collapsible Horizontal Bar: Data & signals + Loaded runs */}
-        <TopDataBar
-          datasets={datasets}
-          traces={traces}
-          parseError={parseError}
-          onUploadFiles={handleUploadFiles}
-          onPasteData={handlePasteData}
-          onToggleSignal={handleToggleSignal}
-          onAddAllFromDataset={handleAddAllFromDataset}
-          onRemoveDataset={handleRemoveDataset}
-          onResetPreset={() => loadPresetById('rlc-corners')}
-        />
-
-        {/* Middle Stage Row: Horizontally Collapsible Full-Height Traces & Properties Sidebar + Plot Box */}
         <div
           className={`${styles.stageRow} ${tracesCollapsed ? styles.stageRowCollapsed : ''}`}
           data-testid="plotter-stage-row"
@@ -491,18 +968,37 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             traces={traces}
             figure={figure}
             xUnit={primaryXUnit}
+            isSiteDark={isSiteDark}
+            isBusy={isBusy}
+            parseError={parseError}
+            activeTab={sidebarTab}
             selectedTraceId={selectedTraceId}
             selectedItem={selectedItem}
             collapsed={tracesCollapsed}
+            onTabChange={setSidebarTab}
             onToggleCollapse={() => setTracesCollapsed((v) => !v)}
             onSelectTrace={(id) => {
               setSelectedTraceId(id);
               setSelectedItem(null);
             }}
-            onSelectItem={setSelectedItem}
+            onSelectItem={handleSelectCanvasItem}
             onUpdateTrace={handleUpdateTrace}
+            onSoloTrace={handleSoloTrace}
+            onReorderTraces={handleReorderTraces}
+            onReevaluateDerivedTrace={handleReevaluateDerivedTrace}
             onRemoveTrace={handleRemoveTrace}
-            onUpdateFigure={handleUpdateFigure}
+            onUpdateFigure={(patch) => handleUpdateFigure(patch)}
+            onUploadFiles={handleUploadFiles}
+            onOpenCsvMapper={(rawText, filename) =>
+              setCsvModal({ open: true, rawText, filename })
+            }
+            onPasteData={handlePasteData}
+            onToggleSignal={handleToggleSignal}
+            onAddAllFromDataset={handleAddAllFromDataset}
+            onRemoveDataset={handleRemoveDataset}
+            onLoadPreset={loadPresetById}
+            onSaveWorkspace={handleSaveWorkspace}
+            onLoadWorkspaceFile={handleLoadWorkspaceFile}
           />
 
           <PlotCanvasStage
@@ -513,22 +1009,38 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             figure={figure}
             cursors={cursors}
             xUnit={primaryXUnit}
+            isSiteDark={isSiteDark}
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
+            canZoomBack={zoomHist.index > 0}
+            canZoomForward={zoomHist.index < zoomHist.entries.length - 1}
+            copiedPng={copiedPng}
+            fftStatus={fftStatus}
             onSelectTrace={(id) => {
               setSelectedTraceId(id);
               setSelectedItem(null);
             }}
-            onSelectItem={setSelectedItem}
+            onSelectItem={handleSelectCanvasItem}
             onMoveTraceToSubplot={handleMoveTraceToSubplot}
             onUpdateFigure={handleUpdateFigure}
             onUpdateCursors={handleUpdateCursors}
+            onHideTrace={(id) => handleUpdateTrace(id, { visible: false })}
             onResetZoom={handleResetZoom}
             onClearHomeLimits={handleClearHomeLimits}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onZoomBack={handleZoomBack}
+            onZoomForward={handleZoomForward}
+            onCopyPng={handleCopyPng}
+            onOpenExport={() => setExportOpen(true)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+            onPinPeaks={handlePinPeaks}
+            onShadeAB={handleShadeAB}
+            onAnnotateRiseTime={handleAnnotateRiseTime}
             onSendToFft={handleSendToFft}
-            fftStatus={fftStatus}
           />
         </div>
 
-        {/* Bottom Analysis & Axes/Style Tray */}
         <AnalysisPanel
           traces={resolvedTraces}
           activeTrace={activeTrace}
@@ -539,13 +1051,37 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
           calcError={calcError}
           onSelectActiveTrace={setSelectedTraceId}
           onUpdateCursors={handleUpdateCursors}
-          onUpdateFigure={handleUpdateFigure}
+          onUpdateFigure={(patch) => handleUpdateFigure(patch)}
           onResetZoom={handleResetZoom}
           onClearHomeLimits={handleClearHomeLimits}
           onAddDerivedTrace={handleAddDerivedTrace}
+          onReevaluateDerivedTrace={handleReevaluateDerivedTrace}
+          onPinPeaks={handlePinPeaks}
+          onShadeAB={handleShadeAB}
+          onAnnotateRiseTime={handleAnnotateRiseTime}
         />
       </div>
+
+      <ExportModal
+        open={exportOpen}
+        traces={resolvedTraces}
+        figure={figure}
+        cursors={cursors}
+        isSiteDark={isSiteDark}
+        workspaceState={{ datasets, traces, figure, cursors, selectedTraceId }}
+        onUpdateFigure={(patch) => handleUpdateFigure(patch)}
+        onClose={() => setExportOpen(false)}
+      />
+
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      <CsvImportModal
+        open={csvModal.open}
+        rawText={csvModal.rawText}
+        filename={csvModal.filename}
+        onImport={handleImportMappedCsv}
+        onClose={() => setCsvModal((prev) => ({ ...prev, open: false }))}
+      />
     </main>
   );
 }
-

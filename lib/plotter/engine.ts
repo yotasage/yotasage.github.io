@@ -8,6 +8,7 @@
  */
 
 import { formatDigitalValue } from '../waveforms/vcd';
+import { computeLegendBox } from './interaction';
 import {
   PlotLayout,
   SubplotRect,
@@ -20,20 +21,48 @@ import { computeHistogram, computePolynomialRegression, evaluatePoly } from './s
 import {
   CanvasOverlayState,
   drawCursorSnapDots,
+  drawHoveredTraceOverlay,
   drawMarkersAndAnnotations,
   drawTransientOverlays,
+  roundedRectPath,
 } from './overlayRenderer';
 import {
   CursorState,
   FigureConfig,
   LineStyle,
   MarkerShape,
-  PLOT_THEMES,
   PlotThemeTokens,
+  RegressionResult,
   ResolvedTrace,
+  resolvePlotTheme,
 } from './types';
 
 export type RenderInteractionOverlay = CanvasOverlayState;
+
+const REGRESSION_CACHE = new WeakMap<Float64Array, Map<string, RegressionResult | null>>();
+
+function getCachedRegression(
+  x: Float64Array,
+  y: Float64Array,
+  degree: 1 | 2 | 3,
+  xMin: number,
+  xMax: number
+): RegressionResult | null {
+  let byKey = REGRESSION_CACHE.get(y);
+  if (!byKey) {
+    byKey = new Map();
+    REGRESSION_CACHE.set(y, byKey);
+  }
+  const key = `${degree}:${xMin.toPrecision(6)}:${xMax.toPrecision(6)}`;
+  if (byKey.has(key)) return byKey.get(key) ?? null;
+  const res = computePolynomialRegression(x, y, degree, xMin, xMax);
+  if (byKey.size > 16) byKey.clear();
+  byKey.set(key, res);
+  return res;
+}
+
+const crisp = (v: number) => Math.round(v) + 0.5;
+const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 function setDash(ctx: CanvasRenderingContext2D, style: LineStyle): void {
   if (style === 'dashed') ctx.setLineDash([7, 4]);
@@ -222,19 +251,45 @@ function drawAnalogSubplot(
   ctx.rect(sub.x, sub.y, sub.width, sub.height);
   ctx.clip();
 
-  // 1. Shaded spans (axvspan / axhspan)
+  // 1. Shaded spans (axvspan / axhspan) with subtle label pill
   for (const span of figure.spans) {
     if (span.subplot !== sub.index) continue;
-    ctx.fillStyle = span.color || 'rgba(16,185,129,0.14)';
+    ctx.save();
+    const rawFill = span.color || 'rgba(16,185,129,0.14)';
+    ctx.fillStyle = rawFill;
+    const isHexFill = rawFill.startsWith('#');
     if (span.orientation === 'v') {
       const px0 = mapValueToPx(span.min, xDom, sub.x, sub.width);
       const px1 = mapValueToPx(span.max, xDom, sub.x, sub.width);
-      ctx.fillRect(Math.min(px0, px1), sub.y, Math.abs(px1 - px0), sub.height);
+      const left = Math.min(px0, px1);
+      const rw = Math.abs(px1 - px0);
+      if (isHexFill) ctx.globalAlpha = 0.16;
+      ctx.fillRect(left, sub.y, rw, sub.height);
+      ctx.globalAlpha = 1;
+      if (span.label && rw >= 26) {
+        ctx.font = `600 10px ${theme.fontFamily}`;
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(span.label, left + rw / 2, sub.y + 6, Math.max(20, rw - 8));
+      }
     } else {
       const py0 = mapValueToPx(span.min, sub.yLeft, sub.y, sub.height, true);
       const py1 = mapValueToPx(span.max, sub.yLeft, sub.y, sub.height, true);
-      ctx.fillRect(sub.x, Math.min(py0, py1), sub.width, Math.abs(py1 - py0));
+      const top = Math.min(py0, py1);
+      const rh = Math.abs(py1 - py0);
+      if (isHexFill) ctx.globalAlpha = 0.16;
+      ctx.fillRect(sub.x, top, sub.width, rh);
+      ctx.globalAlpha = 1;
+      if (span.label && rh >= 14) {
+        ctx.font = `600 10px ${theme.fontFamily}`;
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(span.label, sub.x + sub.width - 8, top + rh / 2);
+      }
     }
+    ctx.restore();
   }
 
   // 2. Reference lines (axhline / axvline)
@@ -247,20 +302,26 @@ function drawAnalogSubplot(
     ctx.beginPath();
     if (ref.orientation === 'h') {
       const dom = ref.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-      const py = mapValueToPx(ref.value, dom, sub.y, sub.height, true);
+      const py = crisp(mapValueToPx(ref.value, dom, sub.y, sub.height, true));
       ctx.moveTo(sub.x, py);
       ctx.lineTo(sub.x + sub.width, py);
       ctx.stroke();
       if (ref.label) {
         ctx.setLineDash([]);
-        ctx.fillStyle = ref.color || theme.muted;
         ctx.font = `600 10.5px ${theme.fontFamily}`;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(ref.label, sub.x + sub.width - 6, py - 3);
+        const tw = ctx.measureText(ref.label).width;
+        const rx = sub.x + sub.width - tw - 12;
+        const ry = Math.max(sub.y + 4, py - 18);
+        ctx.fillStyle = theme.legendBg;
+        roundedRectPath(ctx, rx, ry, tw + 8, 15, 3);
+        ctx.fill();
+        ctx.fillStyle = ref.color || theme.muted;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ref.label, rx + 4, ry + 7.5);
       }
     } else {
-      const px = mapValueToPx(ref.value, xDom, sub.x, sub.width);
+      const px = crisp(mapValueToPx(ref.value, xDom, sub.x, sub.width));
       ctx.moveTo(px, sub.y);
       ctx.lineTo(px, sub.y + sub.height);
       ctx.stroke();
@@ -269,13 +330,14 @@ function drawAnalogSubplot(
         ctx.font = `600 10.5px ${theme.fontFamily}`;
         const tw = ctx.measureText(ref.label).width;
         const lx = px + 6;
-        const ly = sub.y + 14;
+        const ly = sub.y + 12;
         ctx.fillStyle = theme.legendBg;
-        ctx.fillRect(lx - 3, ly - 2, tw + 6, 15);
+        roundedRectPath(ctx, lx - 3, ly - 2, tw + 8, 16, 3);
+        ctx.fill();
         ctx.fillStyle = ref.color || theme.muted;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(ref.label, lx, ly);
+        ctx.fillText(ref.label, lx + 1, ly + 1);
       }
     }
     ctx.restore();
@@ -284,7 +346,7 @@ function drawAnalogSubplot(
   // 3. Special plot modes: Histogram, Eye, XY, or standard series modes
   if (layout.isHistogram && sub.traces.length > 0) {
     const tr = sub.traces[0];
-    const hist = computeHistogram(tr.y, figure.histogram.bins, figure.histogram.density);
+    const hist = layout.cachedHistogram ?? computeHistogram(tr.y, figure.histogram.bins, figure.histogram.density);
     if (hist) {
       const zeroY = mapValueToPx(0, sub.yLeft, sub.y, sub.height, true);
       for (let i = 0; i < hist.heights.length; i++) {
@@ -323,7 +385,7 @@ function drawAnalogSubplot(
     }
   } else if (layout.isEye && sub.traces.length > 0) {
     const tr = sub.traces[0];
-    const { segments, metrics } = computeEyeDiagram(tr.x, tr.y, figure.eye);
+    const { segments, metrics } = layout.cachedEye ?? computeEyeDiagram(tr.x, tr.y, figure.eye);
     ctx.save();
     ctx.strokeStyle = tr.config.color;
     ctx.lineWidth = Math.max(1, tr.config.lineWidth);
@@ -478,12 +540,12 @@ function drawAnalogSubplot(
       ctx.restore();
     });
 
-    // Optional polynomial regression trendline overlay
+    // Optional polynomial regression trendline overlay (cached per trace + domain)
     if (figure.regression.enabled) {
       const target =
         sub.traces.find((t) => t.config.id === figure.regression.traceId) ?? sub.traces[0];
       if (target) {
-        const reg = computePolynomialRegression(
+        const reg = getCachedRegression(
           target.x,
           target.y,
           figure.regression.degree,
@@ -508,19 +570,19 @@ function drawAnalogSubplot(
           }
           ctx.stroke();
           ctx.setLineDash([]);
-          // Compact equation badge in upper-left of subplot
           const badge = `${reg.equation}  (R² = ${reg.r2.toFixed(4)})`;
-          ctx.font = `600 11px ${theme.fontFamily}`;
-          const tw = ctx.measureText(badge).width + 14;
+          ctx.font = `600 11px ${MONO_FONT}`;
+          const tw = ctx.measureText(badge).width + 16;
           ctx.fillStyle = theme.legendBg;
           ctx.strokeStyle = theme.legendBorder;
           ctx.lineWidth = 1;
-          ctx.fillRect(sub.x + 10, sub.y + 10, tw, 22);
-          ctx.strokeRect(sub.x + 10, sub.y + 10, tw, 22);
+          roundedRectPath(ctx, sub.x + 10, sub.y + 10, tw, 24, 5);
+          ctx.fill();
+          ctx.stroke();
           ctx.fillStyle = theme.fg;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(badge, sub.x + 17, sub.y + 21);
+          ctx.fillText(badge, sub.x + 18, sub.y + 22);
           ctx.restore();
         }
       }
@@ -536,23 +598,20 @@ function drawLegend(
   figure: FigureConfig,
   theme: PlotThemeTokens
 ): void {
-  if (!figure.showLegend || figure.legendPos === 'none') return;
-  const sub = layout.subplots.find((s) => s.kind === 'analog') ?? layout.subplots[0];
-  if (!sub || sub.traces.length === 0) return;
-
-  const items = sub.traces.filter((t) => t.config.visible);
-  if (items.length === 0) return;
-
+  const fontSize = Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
   ctx.save();
-  ctx.font = `500 11.5px ${theme.fontFamily}`;
+  ctx.font = `500 ${fontSize}px ${theme.fontFamily}`;
+  const box = computeLegendBox(layout, figure, (s) => ctx.measureText(s).width);
+  if (!box) {
+    ctx.restore();
+    return;
+  }
 
-  if (figure.legendPos === 'outside-top') {
-    let totalW = 0;
-    const widths = items.map((it) => ctx.measureText(it.config.label).width + 32);
-    for (const w of widths) totalW += w;
-    let curX = Math.max(sub.x, sub.x + (sub.width - totalW) * 0.5);
-    const cy = sub.y - 14;
-    items.forEach((it, idx) => {
+  if (box.outsideTop) {
+    let curX = box.x;
+    const cy = box.y + box.height * 0.5;
+    box.items.forEach((it) => {
+      const w = ctx.measureText(it.config.label).width + 32;
       ctx.strokeStyle = it.config.color;
       ctx.lineWidth = 2.2;
       setDash(ctx, it.config.lineStyle);
@@ -565,71 +624,79 @@ function drawLegend(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(it.config.label, curX + 21, cy);
-      curX += widths[idx];
+      curX += w;
     });
     ctx.restore();
     return;
   }
 
-  const rowH = 18;
-  const padX = 10;
-  const padY = 7;
-  const maxTextW = Math.max(...items.map((it) => ctx.measureText(it.config.label).width));
-  const boxW = Math.min(sub.width * 0.52, maxTextW + 44);
-  const boxH = items.length * rowH + padY * 2;
-
-  let bx = sub.x + sub.width - boxW - 10;
-  let by = sub.y + 10;
-  if (figure.legendPos === 'upper-left') bx = sub.x + 10;
-  else if (figure.legendPos === 'lower-left') {
-    bx = sub.x + 10;
-    by = sub.y + sub.height - boxH - 10;
-  } else if (figure.legendPos === 'lower-right') {
-    by = sub.y + sub.height - boxH - 10;
-  }
-
+  // Crisp rounded legend card with subtle elevation shadow
+  ctx.save();
+  ctx.shadowColor = theme.id === 'dark-scope' ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.08)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
   ctx.fillStyle = theme.legendBg;
+  roundedRectPath(ctx, box.x, box.y, box.width, box.height, 6);
+  ctx.fill();
+  ctx.restore();
+
   ctx.strokeStyle = theme.legendBorder;
   ctx.lineWidth = 1;
-  ctx.fillRect(bx, by, boxW, boxH);
-  ctx.strokeRect(bx, by, boxW, boxH);
+  roundedRectPath(ctx, box.x, box.y, box.width, box.height, 6);
+  ctx.stroke();
 
-  items.forEach((it, idx) => {
-    const ry = by + padY + idx * rowH + rowH * 0.5;
+  box.items.forEach((it, idx) => {
+    const ry = box.y + box.padY + idx * box.rowH + box.rowH * 0.5;
     ctx.strokeStyle = it.config.color;
     ctx.lineWidth = 2.2;
     setDash(ctx, it.config.lineStyle);
     ctx.beginPath();
-    ctx.moveTo(bx + padX, ry);
-    ctx.lineTo(bx + padX + 18, ry);
+    ctx.moveTo(box.x + box.padX, ry);
+    ctx.lineTo(box.x + box.padX + 18, ry);
     ctx.stroke();
     ctx.setLineDash([]);
     if (it.config.marker !== 'none' || figure.mode === 'scatter') {
-      drawMarker(ctx, it.config.marker === 'none' ? 'circle' : it.config.marker, bx + padX + 9, ry, 3, it.config.color);
+      drawMarker(
+        ctx,
+        it.config.marker === 'none' ? 'circle' : it.config.marker,
+        box.x + box.padX + 9,
+        ry,
+        3,
+        it.config.color
+      );
     }
     ctx.fillStyle = theme.fg;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(it.config.label, bx + padX + 24, ry, boxW - padX * 2 - 24);
+    ctx.fillText(it.config.label, box.x + box.padX + 24, ry, box.width - box.padX * 2 - 24);
   });
   ctx.restore();
 }
 
-/** Render the complete Matplotlib figure onto a Canvas 2D context. */
-export function renderPlotCanvas(
+/**
+ * Layer 1 (Base Canvas): Renders background, title, axes, crisp 0.5px grids,
+ * shaded spans, reference lines, waveforms, spines, ticks, labels, and legend.
+ * Only re-runs when data, view limits, figure styling, or canvas size change.
+ */
+export function renderPlotBaseCanvas(
   ctx: CanvasRenderingContext2D,
   traces: ResolvedTrace[],
   figure: FigureConfig,
-  cursors: CursorState,
   width: number,
   height: number,
-  overlay: RenderInteractionOverlay = {}
+  opts: { transparentBg?: boolean; isSiteDark?: boolean; precomputedLayout?: PlotLayout } = {}
 ): PlotLayout {
-  const theme = PLOT_THEMES[figure.theme] ?? PLOT_THEMES['mpl-grid'];
-  const layout = computePlotLayout(traces, figure, width, height);
+  const theme = resolvePlotTheme(figure.theme, opts.isSiteDark);
+  const layout = opts.precomputedLayout ?? computePlotLayout(traces, figure, width, height);
+  const baseFont = Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
+  const tickFontSize = Math.max(9, baseFont - 0.5);
+  const labelFontSize = Math.min(17, baseFont + 0.5);
+  const titleFontSize = Math.min(20, baseFont + 3);
+  const tickDir = figure.tickDirection ?? 'out';
+  const despine = Boolean(figure.despine);
 
   ctx.save();
-  if (!overlay.transparentBg) {
+  if (!opts.transparentBg) {
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, width, height);
   } else {
@@ -638,19 +705,19 @@ export function renderPlotCanvas(
 
   // Title
   if (figure.title) {
+    const narrow = width < 520;
+    const effTitleSize = narrow ? Math.max(12, titleFontSize - 1.5) : titleFontSize;
+    const titleX = narrow
+      ? width / 2
+      : layout.marginLeft + (width - layout.marginLeft - layout.marginRight) / 2;
+    const maxTitleW = Math.max(120, Math.min(titleX - 10, width - titleX - 10) * 2);
     ctx.fillStyle = theme.fg;
-    ctx.font = `700 14.5px ${theme.fontFamily}`;
+    ctx.font = `700 ${effTitleSize}px ${theme.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(
-      figure.title,
-      layout.marginLeft + (width - layout.marginLeft - layout.marginRight) / 2,
-      22,
-      Math.max(120, width - 24)
-    );
+    ctx.fillText(figure.title, titleX, 22, maxTitleW);
   }
 
-  // Render each subplot
   layout.subplots.forEach((sub, idx) => {
     const isBottom = idx === layout.subplots.length - 1;
 
@@ -658,19 +725,19 @@ export function renderPlotCanvas(
     ctx.fillStyle = theme.axesBg;
     ctx.fillRect(sub.x, sub.y, sub.width, sub.height);
 
-    // Minor grid (independent of major grid so major grid can be toggled off on its own)
+    // Minor grid (crisp 0.5px aligned)
     if (figure.showMinorGrid) {
       ctx.strokeStyle = theme.minorGrid;
       ctx.lineWidth = 0.6;
       ctx.beginPath();
       for (const mv of layout.xDomain.minorTicks) {
-        const px = mapValueToPx(mv, layout.xDomain, sub.x, sub.width);
+        const px = crisp(mapValueToPx(mv, layout.xDomain, sub.x, sub.width));
         ctx.moveTo(px, sub.y);
         ctx.lineTo(px, sub.y + sub.height);
       }
       if (sub.kind === 'analog') {
         for (const mv of sub.yLeft.minorTicks) {
-          const py = mapValueToPx(mv, sub.yLeft, sub.y, sub.height, true);
+          const py = crisp(mapValueToPx(mv, sub.yLeft, sub.y, sub.height, true));
           ctx.moveTo(sub.x, py);
           ctx.lineTo(sub.x + sub.width, py);
         }
@@ -678,19 +745,19 @@ export function renderPlotCanvas(
       ctx.stroke();
     }
 
-    // Major grid
+    // Major grid (crisp 0.5px aligned)
     if (figure.showGrid) {
       ctx.strokeStyle = theme.grid;
-      ctx.lineWidth = 0.9;
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
       for (const tk of layout.xDomain.ticks) {
-        const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
+        const px = crisp(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
         ctx.moveTo(px, sub.y);
         ctx.lineTo(px, sub.y + sub.height);
       }
       if (sub.kind === 'analog') {
         for (const tk of sub.yLeft.ticks) {
-          const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
+          const py = crisp(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
           ctx.moveTo(sub.x, py);
           ctx.lineTo(sub.x + sub.width, py);
         }
@@ -698,38 +765,56 @@ export function renderPlotCanvas(
       ctx.stroke();
     }
 
-    // Draw trace content
+    // Draw trace content (base layer has no transient hover highlight)
     if (sub.kind === 'digital') {
       drawDigitalSubplot(ctx, sub, layout, theme);
     } else {
-      drawAnalogSubplot(ctx, sub, layout, figure, theme, overlay);
+      drawAnalogSubplot(ctx, sub, layout, figure, theme, {});
     }
 
-    // Spines (Matplotlib box)
+    // Spines (honor despine & crisp 0.5px alignment)
     ctx.strokeStyle = theme.spine;
-    ctx.lineWidth = 1.15;
-    ctx.strokeRect(sub.x, sub.y, sub.width, sub.height);
+    ctx.lineWidth = 1.1;
+    const sx0 = crisp(sub.x);
+    const sy0 = crisp(sub.y);
+    const sx1 = crisp(sub.x + sub.width);
+    const sy1 = crisp(sub.y + sub.height);
+    ctx.beginPath();
+    if (despine) {
+      // Bottom & left spines only (plus right spine if dual-Y active)
+      ctx.moveTo(sx0, sy0);
+      ctx.lineTo(sx0, sy1);
+      ctx.lineTo(sx1, sy1);
+      if (sub.yRight) {
+        ctx.moveTo(sx1, sy0);
+        ctx.lineTo(sx1, sy1);
+      }
+    } else {
+      ctx.rect(sx0, sy0, sx1 - sx0, sy1 - sy0);
+    }
+    ctx.stroke();
 
     const showXLabel = figure.showXLabel !== false;
     const showYLabel = figure.showYLabel !== false;
     const showXTicks = figure.showXTicks !== false;
     const showYTicks = figure.showYTicks !== false;
+    const tSign = tickDir === 'in' ? 1 : -1;
 
-    // Left Y ticks & label
+    // Left Y ticks & label (tabular monospace numerals)
     if (sub.kind === 'analog') {
       if (showYTicks) {
         ctx.fillStyle = theme.muted;
         ctx.strokeStyle = theme.spine;
         ctx.lineWidth = 1;
-        ctx.font = `500 11px ${theme.fontFamily}`;
+        ctx.font = `500 ${tickFontSize}px ${MONO_FONT}`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         for (const tk of sub.yLeft.ticks) {
-          const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
+          const py = crisp(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
           if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
           ctx.beginPath();
-          ctx.moveTo(sub.x - 4, py);
-          ctx.lineTo(sub.x, py);
+          ctx.moveTo(sx0, py);
+          ctx.lineTo(sx0 + 4.5 * tSign, py);
           ctx.stroke();
           ctx.fillText(tk.label, sub.x - 8, py);
         }
@@ -740,7 +825,7 @@ export function renderPlotCanvas(
         ctx.translate(18, sub.y + sub.height / 2);
         ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = theme.fg;
-        ctx.font = `600 12px ${theme.fontFamily}`;
+        ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(sub.yLeftLabel, 0, 0);
@@ -755,15 +840,15 @@ export function renderPlotCanvas(
         ctx.fillStyle = rightTraceColor;
         ctx.strokeStyle = rightTraceColor;
         ctx.lineWidth = 1;
-        ctx.font = `500 11px ${theme.fontFamily}`;
+        ctx.font = `500 ${tickFontSize}px ${MONO_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         for (const tk of sub.yRight.ticks) {
-          const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
+          const py = crisp(mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true));
           if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
           ctx.beginPath();
-          ctx.moveTo(sub.x + sub.width, py);
-          ctx.lineTo(sub.x + sub.width + 4, py);
+          ctx.moveTo(sx1, py);
+          ctx.lineTo(sx1 - 4.5 * tSign, py);
           ctx.stroke();
           ctx.fillText(tk.label, sub.x + sub.width + 8, py);
         }
@@ -774,7 +859,7 @@ export function renderPlotCanvas(
         ctx.translate(width - 16, sub.y + sub.height / 2);
         ctx.rotate(Math.PI / 2);
         ctx.fillStyle = rightTraceColor;
-        ctx.font = `600 12px ${theme.fontFamily}`;
+        ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(sub.yRightLabel, 0, 0);
@@ -788,22 +873,22 @@ export function renderPlotCanvas(
         ctx.fillStyle = theme.muted;
         ctx.strokeStyle = theme.spine;
         ctx.lineWidth = 1;
-        ctx.font = `500 11px ${theme.fontFamily}`;
+        ctx.font = `500 ${tickFontSize}px ${MONO_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         for (const tk of layout.xDomain.ticks) {
-          const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
+          const px = crisp(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
           if (px < sub.x - 2 || px > sub.x + sub.width + 2) continue;
           ctx.beginPath();
-          ctx.moveTo(px, sub.y + sub.height);
-          ctx.lineTo(px, sub.y + sub.height + 4);
+          ctx.moveTo(px, sy1);
+          ctx.lineTo(px, sy1 - 4.5 * tSign);
           ctx.stroke();
           ctx.fillText(tk.label, px, sub.y + sub.height + 8);
         }
       }
       if (showXLabel && layout.xLabel) {
         ctx.fillStyle = theme.fg;
-        ctx.font = `600 12px ${theme.fontFamily}`;
+        ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         ctx.fillText(layout.xLabel, sub.x + sub.width / 2, height - 8);
@@ -813,6 +898,34 @@ export function renderPlotCanvas(
 
   // Legend
   drawLegend(ctx, layout, figure, theme);
+  ctx.restore();
+  return layout;
+}
+
+/**
+ * Layer 2 (Interactive Overlay Canvas): Renders lightweight hover highlight,
+ * draggable A/B cursors, snap dots, markers & annotations, crosshair,
+ * transient previews, and zoom box at 60fps without redrawing the base canvas.
+ */
+export function renderPlotOverlayCanvas(
+  ctx: CanvasRenderingContext2D,
+  layout: PlotLayout,
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  overlay: RenderInteractionOverlay = {},
+  clearFirst = true
+): void {
+  const theme = resolvePlotTheme(figure.theme, overlay.isSiteDark);
+  ctx.save();
+  if (clearFirst) {
+    ctx.clearRect(0, 0, layout.width, layout.height);
+  }
+
+  // Hovered trace soft emphasis
+  if (overlay.hoveredTraceId) {
+    drawHoveredTraceOverlay(ctx, layout, figure, overlay.hoveredTraceId);
+  }
 
   // Draggable vertical cursors A & B
   const showCursors = overlay.showCursors ?? cursors.enabled;
@@ -824,7 +937,7 @@ export function renderPlotCanvas(
 
     const drawCursorLine = (xVal: number, color: string, tag: string) => {
       if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
-      const px = mapValueToPx(xVal, layout.xDomain, first.x, first.width);
+      const px = crisp(mapValueToPx(xVal, layout.xDomain, first.x, first.width));
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.5;
@@ -834,14 +947,15 @@ export function renderPlotCanvas(
       ctx.lineTo(px, botY);
       ctx.stroke();
       ctx.setLineDash([]);
-      // Top handle pill
+      // Rounded top handle pill
       ctx.fillStyle = color;
-      ctx.fillRect(px - 9, topY - 1, 18, 15);
+      roundedRectPath(ctx, px - 9, topY - 1, 18, 16, 4);
+      ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.font = `700 10px ${theme.fontFamily}`;
+      ctx.font = `700 10px ${MONO_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tag, px, topY + 6.5);
+      ctx.fillText(tag, px, topY + 7);
       ctx.restore();
     };
 
@@ -860,25 +974,27 @@ export function renderPlotCanvas(
       (s) => hx >= s.x && hx <= s.x + s.width && hy >= s.y && hy <= s.y + s.height
     );
     if (hitSub) {
+      const chx = crisp(hx);
+      const chy = crisp(hy);
       ctx.save();
       ctx.strokeStyle = theme.muted;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.5;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
-      ctx.moveTo(hx, hitSub.y);
-      ctx.lineTo(hx, hitSub.y + hitSub.height);
-      ctx.moveTo(hitSub.x, hy);
-      ctx.lineTo(hitSub.x + hitSub.width, hy);
+      ctx.moveTo(chx, hitSub.y);
+      ctx.lineTo(chx, hitSub.y + hitSub.height);
+      ctx.moveTo(hitSub.x, chy);
+      ctx.lineTo(hitSub.x + hitSub.width, chy);
       ctx.stroke();
       ctx.restore();
     }
   }
 
-  // Live marker preview, arrow draft, and trace-to-subplot drop zones
+  // Live marker preview, arrow draft, divider affordance, and trace-to-subplot drop zones
   drawTransientOverlays(ctx, layout, theme, overlay);
 
-  // Box-zoom rectangle (2D or X-only when dragged from outside plot bounds)
+  // Box-zoom rectangle
   if (overlay.zoomBox) {
     const { x0, y0, x1, y1, xOnly } = overlay.zoomBox;
     const rx = Math.min(x0, x1);
@@ -895,7 +1011,8 @@ export function renderPlotCanvas(
     ctx.setLineDash([]);
     if (xOnly && rw > 28) {
       ctx.fillStyle = '#0284c7';
-      ctx.fillRect(rx + rw / 2 - 26, ry + 6, 52, 16);
+      roundedRectPath(ctx, rx + rw / 2 - 26, ry + 6, 52, 16, 4);
+      ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 10px ${theme.fontFamily}`;
       ctx.textAlign = 'center';
@@ -906,5 +1023,22 @@ export function renderPlotCanvas(
   }
 
   ctx.restore();
+}
+
+/** Render the complete Matplotlib figure onto a single Canvas 2D context (used by PNG export & tests). */
+export function renderPlotCanvas(
+  ctx: CanvasRenderingContext2D,
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  width: number,
+  height: number,
+  overlay: RenderInteractionOverlay = {}
+): PlotLayout {
+  const layout = renderPlotBaseCanvas(ctx, traces, figure, width, height, {
+    transparentBg: overlay.transparentBg,
+    isSiteDark: overlay.isSiteDark,
+  });
+  renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, overlay, false);
   return layout;
 }

@@ -33,6 +33,7 @@ const KNOWN_FUNCTIONS = new Set([
   'db20', 'db10', 'sign', 'pow', 'min', 'max',
   'clip', 'unwrap', 'diff', 'integ', 'movavg',
   'detrend', 'norm', 'ch',
+  'savgol', 'lowpass', 'highpass', 'bandpass', 'delay',
 ]);
 
 function tokenize(expr: string): Token[] {
@@ -297,6 +298,95 @@ function computeUnwrap(y: Float64Array): Float64Array {
   return out;
 }
 
+/** Quadratic/cubic Savitzky-Golay smoothing filter with closed-form Gram weights for odd window (5..51). */
+function computeSavgol(y: Float64Array, windowSize: number): Float64Array {
+  const n = y.length;
+  if (n < 5) return new Float64Array(y);
+  let w = Math.max(5, Math.min(51, Math.round(windowSize)));
+  if (w % 2 === 0) w += 1;
+  if (w > n) w = n % 2 === 0 ? Math.max(5, n - 1) : n;
+  const m = (w - 1) / 2;
+
+  // Closed-form quadratic/cubic Savitzky-Golay weights for center point:
+  // c_i = (3*m^2 + 3*m - 1 - 5*i^2) / ((2m+3)(2m+1)(2m-1)/3)
+  const denom = ((2 * m + 3) * (2 * m + 1) * (2 * m - 1)) / 3;
+  const weights = new Float64Array(w);
+  let wSum = 0;
+  for (let k = -m; k <= m; k++) {
+    const wt = (3 * m * m + 3 * m - 1 - 5 * k * k) / denom;
+    weights[k + m] = wt;
+    wSum += wt;
+  }
+  for (let i = 0; i < w; i++) weights[i] /= wSum;
+
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let acc = 0;
+    for (let k = -m; k <= m; k++) {
+      let idx = i + k;
+      if (idx < 0) idx = -idx;
+      if (idx >= n) idx = 2 * n - 2 - idx;
+      idx = Math.max(0, Math.min(n - 1, idx));
+      acc += y[idx] * weights[k + m];
+    }
+    out[i] = acc;
+  }
+  return out;
+}
+
+function estimateDt(x: Float64Array): number {
+  const n = x.length;
+  if (n < 2) return 1;
+  const dt = (x[n - 1] - x[0]) / (n - 1);
+  return Number.isFinite(dt) && dt > 0 ? dt : 1;
+}
+
+/** Zero-phase (forward + backward) 2nd-order Butterworth-like RC cascade lowpass filter. */
+function computeLowpass(x: Float64Array, y: Float64Array, fc: number): Float64Array {
+  const n = y.length;
+  if (n < 3 || !(fc > 0)) return new Float64Array(y);
+  const dt = estimateDt(x);
+  const rc = 1 / (2 * Math.PI * fc);
+  const alpha = dt / (rc + dt);
+
+  const fwd = new Float64Array(n);
+  fwd[0] = y[0];
+  for (let i = 1; i < n; i++) {
+    fwd[i] = fwd[i - 1] + alpha * (y[i] - fwd[i - 1]);
+  }
+  const bwd = new Float64Array(n);
+  bwd[n - 1] = fwd[n - 1];
+  for (let i = n - 2; i >= 0; i--) {
+    bwd[i] = bwd[i + 1] + alpha * (fwd[i] - bwd[i + 1]);
+  }
+  return bwd;
+}
+
+/** Zero-phase highpass filter implemented as signal minus zero-phase lowpass. */
+function computeHighpass(x: Float64Array, y: Float64Array, fc: number): Float64Array {
+  const lp = computeLowpass(x, y, fc);
+  const out = new Float64Array(y.length);
+  for (let i = 0; i < y.length; i++) out[i] = y[i] - lp[i];
+  return out;
+}
+
+/** Zero-phase bandpass filter between fLow and fHigh (Hz). */
+function computeBandpass(x: Float64Array, y: Float64Array, fLow: number, fHigh: number): Float64Array {
+  const lo = Math.min(fLow, fHigh);
+  const hi = Math.max(fLow, fHigh);
+  return computeLowpass(x, computeHighpass(x, y, lo), hi);
+}
+
+/** Shift a waveform in time/X by dt (positive dt shifts right: out(x) = y(x - dt)). */
+function computeDelay(x: Float64Array, y: Float64Array, dt: number): Float64Array {
+  const n = Math.min(x.length, y.length);
+  const out = new Float64Array(n);
+  if (n === 0) return out;
+  const shiftedX = new Float64Array(n);
+  for (let i = 0; i < n; i++) shiftedX[i] = x[i] - dt;
+  return alignChannelToX(x, y, shiftedX);
+}
+
 export function evaluateWaveformExpression(
   expression: string,
   ctx: EvalContext
@@ -475,6 +565,31 @@ export function evaluateWaveformExpression(
       case 'detrend': return computeDetrend(ctx.x, toArray(a0, len));
       case 'norm': return computeNorm(toArray(a0, len));
       case 'unwrap': return computeUnwrap(toArray(a0, len));
+      case 'savgol': {
+        const w = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 11;
+        return computeSavgol(toArray(a0, len), w);
+      }
+      case 'lowpass': {
+        if (args.length < 2) throw new Error('lowpass(sig, fc) requires cutoff frequency fc.');
+        const fc = typeof args[1] === 'number' ? args[1] : args[1][0];
+        return computeLowpass(ctx.x, toArray(a0, len), fc);
+      }
+      case 'highpass': {
+        if (args.length < 2) throw new Error('highpass(sig, fc) requires cutoff frequency fc.');
+        const fc = typeof args[1] === 'number' ? args[1] : args[1][0];
+        return computeHighpass(ctx.x, toArray(a0, len), fc);
+      }
+      case 'bandpass': {
+        if (args.length < 3) throw new Error('bandpass(sig, fLow, fHigh) requires 3 arguments.');
+        const f1 = typeof args[1] === 'number' ? args[1] : args[1][0];
+        const f2 = typeof args[2] === 'number' ? args[2] : args[2][0];
+        return computeBandpass(ctx.x, toArray(a0, len), f1, f2);
+      }
+      case 'delay': {
+        if (args.length < 2) throw new Error('delay(sig, dt) requires shift amount dt.');
+        const dt = typeof args[1] === 'number' ? args[1] : args[1][0];
+        return computeDelay(ctx.x, toArray(a0, len), dt);
+      }
       default:
         throw new Error(`Unsupported function "${name}()"`);
     }

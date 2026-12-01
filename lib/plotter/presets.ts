@@ -51,7 +51,7 @@ export function createBaseFigure(overrides: Partial<FigureConfig> = {}): FigureC
     yLeftLabel: 'Voltage [V]',
     yRightLabel: '',
     mode: 'line',
-    theme: 'mpl-grid',
+    theme: 'auto',
     xScale: 'linear',
     yLeftScale: 'linear',
     yRightScale: 'linear',
@@ -187,7 +187,7 @@ function buildRlcCorners() {
       xLabel: 'Time [s]',
       yLeftLabel: 'Voltage [V]',
       mode: 'line',
-      theme: 'mpl-grid',
+      theme: 'auto',
       refLines: [
         { id: 'ref_vdd', orientation: 'h', value: 3.3, label: 'VDD = 3.3 V', color: '#94a3b8', subplot: 0, yAxis: 'left' },
       ],

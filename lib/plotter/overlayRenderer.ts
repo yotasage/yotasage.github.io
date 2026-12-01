@@ -13,7 +13,7 @@ import {
   computeMarkerLabelRect,
   resolveCursorSample,
 } from './interaction';
-import { PlotLayout, mapValueToPx } from './layout';
+import { PlotLayout, decimateSeries, mapValueToPx } from './layout';
 import {
   CursorState,
   FigureConfig,
@@ -49,13 +49,78 @@ export interface CanvasOverlayState {
   zoomBox?: { x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null;
   showCursors?: boolean;
   transparentBg?: boolean;
+  isSiteDark?: boolean;
   selectedTraceId?: string | null;
   hoveredTraceId?: string | null;
   selectedItem?: SelectedCanvasItem | null;
   markerPreview?: SnappedPoint | null;
   arrowDraft?: ArrowDraft | null;
   traceDrag?: TraceDragOverlay | null;
+  hoveredDividerY?: number | null;
   xUnit?: string;
+}
+
+export function roundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+/** Lightweight hovered-trace emphasis drawn on the overlay canvas without touching the base layer. */
+export function drawHoveredTraceOverlay(
+  ctx: CanvasRenderingContext2D,
+  layout: PlotLayout,
+  figure: FigureConfig,
+  hoveredTraceId: string | null | undefined
+): void {
+  if (!hoveredTraceId || layout.isHistogram || layout.isEye || layout.isXY) return;
+  for (const sub of layout.subplots) {
+    if (sub.kind !== 'analog') continue;
+    const tr = sub.traces.find((t) => t.config.id === hoveredTraceId && t.config.visible);
+    if (!tr) continue;
+    const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+    const { xs, ys } = decimateSeries(tr.x, tr.y, layout.xDomain.min, layout.xDomain.max, Math.max(240, Math.round(sub.width * 1.2)));
+    if (xs.length < 2) continue;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sub.x, sub.y, sub.width, sub.height);
+    ctx.clip();
+    ctx.strokeStyle = tr.config.color;
+    ctx.lineWidth = tr.config.lineWidth + 1.4;
+    ctx.globalAlpha = 0.42;
+    ctx.beginPath();
+    for (let i = 0; i < xs.length; i++) {
+      const px = mapValueToPx(xs[i], layout.xDomain, sub.x, sub.width);
+      const py = mapValueToPx(ys[i], yDom, sub.y, sub.height, true);
+      if (i === 0) ctx.moveTo(px, py);
+      else if (figure.mode === 'step') {
+        const prevPy = mapValueToPx(ys[i - 1], yDom, sub.y, sub.height, true);
+        ctx.lineTo(px, prevPy);
+        ctx.lineTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawArrowHead(
@@ -88,7 +153,8 @@ export function drawMarkersAndAnnotations(
   theme: PlotThemeTokens,
   overlay: CanvasOverlayState
 ): void {
-  const xUnit = overlay.xUnit ?? '';
+  const inferredXUnit = figure.xLabel.match(/\[([^\]]+)\]/)?.[1] ?? '';
+  const xUnit = overlay.xUnit ?? inferredXUnit;
 
   // 1. Placed data markers
   for (const m of figure.markers) {
@@ -151,8 +217,9 @@ export function drawMarkersAndAnnotations(
     ctx.fillStyle = theme.legendBg;
     ctx.strokeStyle = isSelected ? '#059669' : m.color || theme.legendBorder;
     ctx.lineWidth = isSelected ? 1.6 : 1.1;
-    ctx.fillRect(bx, by, boxW, boxH);
-    ctx.strokeRect(bx, by, boxW, boxH);
+    roundedRectPath(ctx, bx, by, boxW, boxH, 4);
+    ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = theme.fg;
     ctx.textAlign = 'left';
@@ -193,13 +260,15 @@ export function drawMarkersAndAnnotations(
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, bgOpacity));
         ctx.fillStyle = ann.bgColor || theme.bg;
-        ctx.fillRect(px, by, boxW, boxH);
+        roundedRectPath(ctx, px, by, boxW, boxH, 4);
+        ctx.fill();
         ctx.restore();
       }
       if (isSelected || borderW > 0) {
         ctx.strokeStyle = isSelected ? '#059669' : ann.color || theme.legendBorder;
         ctx.lineWidth = isSelected ? Math.max(2, borderW) : borderW;
-        ctx.strokeRect(px, by, boxW, boxH);
+        roundedRectPath(ctx, px, by, boxW, boxH, 4);
+        ctx.stroke();
       }
 
       ctx.fillStyle = ann.color || theme.fg;
@@ -238,8 +307,9 @@ export function drawMarkersAndAnnotations(
         ctx.fillStyle = ann.bgColor || theme.legendBg;
         ctx.strokeStyle = isSelected ? '#059669' : col;
         ctx.lineWidth = isSelected ? 1.6 : 1;
-        ctx.fillRect(bx, by, boxW, boxH);
-        ctx.strokeRect(bx, by, boxW, boxH);
+        roundedRectPath(ctx, bx, by, boxW, boxH, 4);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = col;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -414,14 +484,34 @@ export function drawTransientOverlays(
     ctx.fillStyle = theme.legendBg;
     ctx.strokeStyle = td.traceColor;
     ctx.lineWidth = 1.6;
-    ctx.fillRect(px, py, pw, ph);
-    ctx.strokeRect(px, py, pw, ph);
+    roundedRectPath(ctx, px, py, pw, ph, 5);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = td.traceColor;
-    ctx.fillRect(px + 7, py + 7, 10, 10);
+    roundedRectPath(ctx, px + 7, py + 7, 10, 10, 2);
+    ctx.fill();
     ctx.fillStyle = theme.fg;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(pillText, px + 22, py + ph / 2);
+    ctx.restore();
+  }
+
+  // 4. Hovered subplot height splitter affordance
+  if (typeof overlay.hoveredDividerY === 'number' && layout.subplots.length >= 2) {
+    const first = layout.subplots[0];
+    const y = Math.round(overlay.hoveredDividerY) + 0.5;
+    ctx.save();
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(first.x, y);
+    ctx.lineTo(first.x + first.width, y);
+    ctx.stroke();
+    const cx = first.x + first.width / 2;
+    ctx.fillStyle = '#059669';
+    roundedRectPath(ctx, cx - 22, y - 4, 44, 8, 4);
+    ctx.fill();
     ctx.restore();
   }
 }

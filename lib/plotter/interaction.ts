@@ -6,10 +6,12 @@
  *   - Subplot drag-and-drop target resolution (existing lane or "+ New subplot lane")
  */
 
+import { formatDigitalValue } from '../waveforms/vcd';
 import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from './layout';
 import { sampleAtX } from './measurements';
 import {
   CursorSnapMode,
+  FigureConfig,
   PlotAnnotation,
   PlotMarker,
   ResolvedTrace,
@@ -455,6 +457,230 @@ export function hitTestAnnotation(
     }
   }
   return null;
+}
+
+export interface LegendBoxRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rowH: number;
+  padX: number;
+  padY: number;
+  items: ResolvedTrace[];
+  outsideTop: boolean;
+}
+
+/** Compute deterministic pixel bounding box of the figure legend (shared by canvas, SVG, PDF & drag hit-test). */
+export function computeLegendBox(
+  layout: PlotLayout,
+  figure: FigureConfig,
+  measureText?: (text: string) => number
+): LegendBoxRect | null {
+  if (!figure.showLegend || figure.legendPos === 'none') return null;
+  const sub = layout.subplots.find((s) => s.kind === 'analog') ?? layout.subplots[0];
+  if (!sub || sub.traces.length === 0) return null;
+  const items = sub.traces.filter((t) => t.config.visible);
+  if (items.length === 0) return null;
+
+  const fontSize = Math.max(9, Math.min(16, (figure.fontSize ?? 11.5)));
+  const measure = measureText ?? ((s: string) => s.length * fontSize * 0.58);
+
+  if (figure.legendPos === 'outside-top') {
+    const totalW = items.reduce((acc, it) => acc + measure(it.config.label) + 32, 0);
+    const baseX = Math.max(sub.x, sub.x + (sub.width - totalW) * 0.5);
+    const baseY = sub.y - 24;
+    const dx = figure.legendOffset?.x ?? 0;
+    const dy = figure.legendOffset?.y ?? 0;
+    return {
+      x: baseX + dx,
+      y: baseY + dy,
+      width: Math.min(sub.width, totalW),
+      height: 20,
+      rowH: 18,
+      padX: 8,
+      padY: 4,
+      items,
+      outsideTop: true,
+    };
+  }
+
+  const rowH = Math.round(fontSize * 1.56);
+  const padX = 10;
+  const padY = 7;
+  const maxTextW = Math.max(...items.map((it) => measure(it.config.label)), 32);
+  const boxW = Math.min(sub.width * 0.54, maxTextW + 44);
+  const boxH = items.length * rowH + padY * 2;
+
+  let bx = sub.x + sub.width - boxW - 10;
+  let by = sub.y + 10;
+  if (figure.legendPos === 'upper-left') bx = sub.x + 10;
+  else if (figure.legendPos === 'lower-left') {
+    bx = sub.x + 10;
+    by = sub.y + sub.height - boxH - 10;
+  } else if (figure.legendPos === 'lower-right') {
+    by = sub.y + sub.height - boxH - 10;
+  }
+
+  const dx = figure.legendOffset?.x ?? 0;
+  const dy = figure.legendOffset?.y ?? 0;
+  return {
+    x: bx + dx,
+    y: by + dy,
+    width: boxW,
+    height: boxH,
+    rowH,
+    padX,
+    padY,
+    items,
+    outsideTop: false,
+  };
+}
+
+/** Hit-test the legend box so users can drag it freely on the canvas. */
+export function hitTestLegend(
+  px: number,
+  py: number,
+  layout: PlotLayout,
+  figure: FigureConfig
+): LegendBoxRect | null {
+  const box = computeLegendBox(layout, figure);
+  if (!box) return null;
+  if (px >= box.x - 4 && px <= box.x + box.width + 4 && py >= box.y - 4 && py <= box.y + box.height + 4) {
+    return box;
+  }
+  return null;
+}
+
+/** Hit-test horizontal dividers between stacked subplots for live height resizing. */
+export function hitTestSubplotDivider(
+  px: number,
+  py: number,
+  layout: PlotLayout,
+  tolerancePx = 7
+): { upperIndex: number; lowerIndex: number; y: number } | null {
+  if (layout.subplots.length < 2) return null;
+  for (let i = 0; i < layout.subplots.length - 1; i++) {
+    const upper = layout.subplots[i];
+    const lower = layout.subplots[i + 1];
+    if (px < upper.x || px > upper.x + upper.width) continue;
+    const midY = 0.5 * (upper.y + upper.height + lower.y);
+    if (Math.abs(py - midY) <= tolerancePx) {
+      return { upperIndex: upper.index, lowerIndex: lower.index, y: midY };
+    }
+  }
+  return null;
+}
+
+export interface AxisTextHit {
+  kind: 'title' | 'xLabel' | 'yLeftLabel' | 'yRightLabel';
+  subplotIndex: number;
+  currentText: string;
+  rect: { x: number; y: number; width: number; height: number };
+}
+
+/** Hit-test title, X label, or Y labels for inline double-click editing directly on the canvas. */
+export function hitTestAxisText(
+  px: number,
+  py: number,
+  layout: PlotLayout,
+  figure: FigureConfig
+): AxisTextHit | null {
+  const plotLeft = layout.marginLeft;
+  const plotW = Math.max(80, layout.width - layout.marginLeft - layout.marginRight);
+
+  // Title region at top
+  if (py <= Math.max(36, layout.marginTop) && px >= plotLeft && px <= plotLeft + plotW) {
+    return {
+      kind: 'title',
+      subplotIndex: 0,
+      currentText: figure.title,
+      rect: { x: plotLeft + plotW * 0.15, y: 6, width: plotW * 0.7, height: 28 },
+    };
+  }
+
+  // Bottom X-axis label region
+  const last = layout.subplots[layout.subplots.length - 1];
+  if (last && py >= last.y + last.height + 16 && py <= layout.height && px >= last.x && px <= last.x + last.width) {
+    return {
+      kind: 'xLabel',
+      subplotIndex: last.index,
+      currentText: figure.xLabel,
+      rect: { x: last.x + last.width * 0.25, y: layout.height - 28, width: last.width * 0.5, height: 24 },
+    };
+  }
+
+  // Left & Right Y-axis label regions
+  for (const sub of layout.subplots) {
+    if (sub.kind !== 'analog') continue;
+    if (py >= sub.y && py <= sub.y + sub.height) {
+      if (px >= 0 && px <= Math.max(34, layout.marginLeft - 28)) {
+        return {
+          kind: 'yLeftLabel',
+          subplotIndex: sub.index,
+          currentText:
+            figure.subplotConfigs?.[sub.index]?.yLeftLabel ??
+            (layout.subplots.length === 1 ? figure.yLeftLabel : sub.yLeftLabel),
+          rect: { x: 8, y: sub.y + sub.height / 2 - 14, width: 180, height: 28 },
+        };
+      }
+      if (sub.yRight && px >= sub.x + sub.width + 28 && px <= layout.width) {
+        return {
+          kind: 'yRightLabel',
+          subplotIndex: sub.index,
+          currentText: figure.yRightLabel || sub.yRightLabel,
+          rect: { x: Math.max(12, layout.width - 196), y: sub.y + sub.height / 2 - 14, width: 180, height: 28 },
+        };
+      }
+    }
+  }
+  return null;
+}
+
+export interface HoverTraceSample {
+  traceId: string;
+  label: string;
+  color: string;
+  unit: string;
+  y: number;
+  digitalValue?: string;
+}
+
+/** Sample all visible traces at a given X coordinate for the multi-trace floating hover HUD. */
+export function sampleAllVisibleAtX(traces: ResolvedTrace[], xVal: number): HoverTraceSample[] {
+  const out: HoverTraceSample[] = [];
+  for (const tr of traces) {
+    if (!tr.config.visible) continue;
+    if (tr.kind === 'digital' && tr.digital) {
+      const dig = tr.digital;
+      let rawVal = dig.values[0] ?? '0';
+      for (let i = 0; i < dig.times.length; i++) {
+        if (dig.times[i] <= xVal) rawVal = dig.values[i];
+        else break;
+      }
+      const radix = tr.config.radix ?? dig.radix ?? 'hex';
+      out.push({
+        traceId: tr.config.id,
+        label: tr.config.label,
+        color: tr.config.color,
+        unit: '',
+        y: Number.NaN,
+        digitalValue: dig.width > 1 ? formatDigitalValue(rawVal, dig.width, radix) : rawVal,
+      });
+    } else {
+      const y = sampleAtX(tr.x, tr.y, xVal);
+      if (Number.isFinite(y)) {
+        out.push({
+          traceId: tr.config.id,
+          label: tr.config.label,
+          color: tr.config.color,
+          unit: tr.config.unit,
+          y,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /**
