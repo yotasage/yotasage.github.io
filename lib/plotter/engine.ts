@@ -21,6 +21,7 @@ import { computeHistogram, computePolynomialRegression, evaluatePoly } from './s
 import {
   CanvasOverlayState,
   drawCursorSnapDots,
+  drawDynamicAndSelectedSpans,
   drawHoveredTraceOverlay,
   drawMarkersAndAnnotations,
   drawTransientOverlays,
@@ -251,22 +252,23 @@ function drawAnalogSubplot(
   ctx.rect(sub.x, sub.y, sub.width, sub.height);
   ctx.clip();
 
-  // 1. Shaded spans (axvspan / axhspan) with subtle label pill
+  // 1. Fixed shaded spans (axvspan / axhspan); followCursors spans render dynamically on overlay canvas
   for (const span of figure.spans) {
-    if (span.subplot !== sub.index) continue;
+    if (span.subplot !== sub.index || span.followCursors) continue;
     ctx.save();
     const rawFill = span.color || 'rgba(16,185,129,0.14)';
     ctx.fillStyle = rawFill;
     const isHexFill = rawFill.startsWith('#');
+    const alpha = Math.max(0.02, Math.min(0.85, typeof span.opacity === 'number' ? span.opacity : 0.16));
     if (span.orientation === 'v') {
       const px0 = mapValueToPx(span.min, xDom, sub.x, sub.width);
       const px1 = mapValueToPx(span.max, xDom, sub.x, sub.width);
       const left = Math.min(px0, px1);
       const rw = Math.abs(px1 - px0);
-      if (isHexFill) ctx.globalAlpha = 0.16;
+      if (isHexFill) ctx.globalAlpha = alpha;
       ctx.fillRect(left, sub.y, rw, sub.height);
       ctx.globalAlpha = 1;
-      if (span.label && rw >= 26) {
+      if (span.showLabel !== false && span.label && rw >= 26) {
         ctx.font = `600 10px ${theme.fontFamily}`;
         ctx.fillStyle = theme.muted;
         ctx.textAlign = 'center';
@@ -278,10 +280,10 @@ function drawAnalogSubplot(
       const py1 = mapValueToPx(span.max, sub.yLeft, sub.y, sub.height, true);
       const top = Math.min(py0, py1);
       const rh = Math.abs(py1 - py0);
-      if (isHexFill) ctx.globalAlpha = 0.16;
+      if (isHexFill) ctx.globalAlpha = alpha;
       ctx.fillRect(sub.x, top, sub.width, rh);
       ctx.globalAlpha = 1;
-      if (span.label && rh >= 14) {
+      if (span.showLabel !== false && span.label && rh >= 14) {
         ctx.font = `600 10px ${theme.fontFamily}`;
         ctx.fillStyle = theme.muted;
         ctx.textAlign = 'right';
@@ -921,6 +923,9 @@ export function renderPlotOverlayCanvas(
   if (clearFirst) {
     ctx.clearRect(0, 0, layout.width, layout.height);
   }
+
+  // Dynamic cursor-following spans + selected span outline/handles
+  drawDynamicAndSelectedSpans(ctx, layout, figure, cursors, theme, overlay);
 
   // Hovered trace soft emphasis
   if (overlay.hoveredTraceId) {

@@ -16,15 +16,18 @@ import {
 } from './PlotterIcons';
 import ColorSwatchPicker from './ColorSwatchPicker';
 import DataSidebarPanel from './DataSidebarPanel';
+import SpanInspector from './SpanInspector';
 import { useI18n } from '../../lib/ui/i18n';
 import { WaveformChannel, WaveformDataset } from '../../lib/waveforms/types';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
+  CursorState,
   FigureConfig,
   LineStyle,
   MarkerShape,
   PlotAnnotation,
   PlotMarker,
+  ShadedSpanItem,
   TraceConfig,
   formatEng,
   resolvePlotTheme,
@@ -37,6 +40,7 @@ interface TracesAndInspectorPanelProps {
   datasets: WaveformDataset[];
   traces: TraceConfig[];
   figure: FigureConfig;
+  cursors: CursorState;
   xUnit: string;
   isSiteDark: boolean;
   isBusy: boolean;
@@ -70,6 +74,7 @@ export default function TracesAndInspectorPanel({
   datasets,
   traces,
   figure,
+  cursors,
   xUnit,
   isSiteDark,
   isBusy,
@@ -112,6 +117,10 @@ export default function TracesAndInspectorPanel({
     selectedItem?.kind === 'annotation'
       ? figure.annotations.find((a) => a.id === selectedItem.id) ?? null
       : null;
+  const selectedSpan: ShadedSpanItem | null =
+    selectedItem?.kind === 'span'
+      ? figure.spans.find((s) => s.id === selectedItem.id) ?? null
+      : null;
 
   const selectedIsDigital = (() => {
     if (!selectedTrace) return false;
@@ -121,7 +130,7 @@ export default function TracesAndInspectorPanel({
   })();
 
   const theme = resolvePlotTheme(figure.theme, isSiteDark);
-  const totalItems = figure.markers.length + figure.annotations.length;
+  const totalItems = figure.markers.length + figure.annotations.length + figure.spans.length;
 
   const updateAnnotation = (id: string, patch: Partial<PlotAnnotation>) => {
     onUpdateFigure({
@@ -132,6 +141,12 @@ export default function TracesAndInspectorPanel({
   const updateMarker = (id: string, patch: Partial<PlotMarker>) => {
     onUpdateFigure({
       markers: figure.markers.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    });
+  };
+
+  const updateSpan = (id: string, patch: Partial<ShadedSpanItem>) => {
+    onUpdateFigure({
+      spans: figure.spans.map((s) => (s.id === id ? { ...s, ...patch } : s)),
     });
   };
 
@@ -148,6 +163,13 @@ export default function TracesAndInspectorPanel({
         >
           <ChevronRight size={15} />
         </button>
+        {selectedTrace && (
+          <span
+            className={styles.traceSwatch}
+            style={{ background: selectedTrace.color }}
+            title={`${t('plotter.readout.activeTrace')}: ${selectedTrace.label}`}
+          />
+        )}
         <button
           type="button"
           className={styles.verticalRailLabel}
@@ -243,7 +265,7 @@ export default function TracesAndInspectorPanel({
           ) : (
             <div className={styles.traceList} style={{ maxHeight: 'none', flex: '1 1 auto' }}>
               {traces.map((tr, idx) => {
-                const isSelected = !selectedMarker && !selectedAnnotation && selectedTrace?.id === tr.id;
+                const isSelected = !selectedMarker && !selectedAnnotation && !selectedSpan && selectedTrace?.id === tr.id;
                 const isDragOver = dragOverIdx === idx && dragIdx !== null && dragIdx !== idx;
                 return (
                   <div
@@ -373,6 +395,35 @@ export default function TracesAndInspectorPanel({
                     </div>
                   );
                 })}
+                {figure.spans.map((sp) => {
+                  const isSel = selectedSpan?.id === sp.id;
+                  const swatchCol = sp.color.startsWith('#') ? sp.color : '#10b981';
+                  const title =
+                    sp.label ||
+                    (sp.followCursors
+                      ? t('plotter.props.followABShort')
+                      : `${formatEng(sp.min)}–${formatEng(sp.max)}`);
+                  return (
+                    <div
+                      key={sp.id}
+                      data-testid={`sidebar-span-item-${sp.id}`}
+                      className={`${styles.traceRowCompact} ${isSel ? styles.traceRowSelected : ''}`}
+                      onClick={() => {
+                        onSelectItem({ kind: 'span', id: sp.id });
+                        onTabChange('inspector');
+                      }}
+                    >
+                      <LayersIcon size={12} style={{ color: swatchCol }} />
+                      <span className={styles.traceSwatch} style={{ background: swatchCol }} />
+                      <span className={styles.traceLabel} title={title}>
+                        {title}
+                      </span>
+                      <span className={styles.traceAxisTag}>
+                        {sp.followCursors ? 'A↔B' : sp.orientation.toUpperCase()}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -382,7 +433,19 @@ export default function TracesAndInspectorPanel({
       {/* TAB 3: Unified Properties Inspector */}
       {activeTab === 'inspector' && (
         <div className={styles.inspectorScroll} data-testid="plotter-properties-inspector">
-          {selectedAnnotation && selectedAnnotation.kind === 'textbox' ? (
+          {selectedSpan ? (
+            <SpanInspector
+              span={selectedSpan}
+              cursors={cursors}
+              xUnit={xUnit}
+              yUnit={selectedTrace?.unit ?? ''}
+              onUpdate={(patch) => updateSpan(selectedSpan.id, patch)}
+              onDelete={() => {
+                onUpdateFigure({ spans: figure.spans.filter((s) => s.id !== selectedSpan.id) });
+                onSelectItem(null);
+              }}
+            />
+          ) : selectedAnnotation && selectedAnnotation.kind === 'textbox' ? (
             <div className={styles.inspectorGrid} style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
               <div className={`${styles.field} ${styles.fieldFull}`}>
                 <div className={styles.cardTitle}>{t('plotter.props.textbox')}</div>
@@ -602,6 +665,19 @@ export default function TracesAndInspectorPanel({
                 <div className={styles.runMeta} style={{ paddingTop: '0.25rem' }}>
                   {formatEng(selectedMarker.x, xUnit)}, {formatEng(selectedMarker.y)}
                 </div>
+              </div>
+              <div className={`${styles.field} ${styles.fieldFull}`}>
+                <label className={styles.checkLabel}>
+                  <input
+                    type="checkbox"
+                    data-testid="marker-show-label-toggle"
+                    checked={selectedMarker.showLabel !== false}
+                    onChange={(e) =>
+                      updateMarker(selectedMarker.id, { showLabel: e.target.checked })
+                    }
+                  />
+                  {t('plotter.props.showTextbox')}
+                </label>
               </div>
               <div className={`${styles.field} ${styles.fieldFull}`}>
                 <p className={styles.dropHint} style={{ margin: 0, textAlign: 'left' }}>

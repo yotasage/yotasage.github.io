@@ -8,15 +8,18 @@ import {
   findSubplotAtPx,
   hitTestAnnotation,
   hitTestAxisText,
+  hitTestCursor,
   hitTestLegend,
   hitTestMarker,
+  hitTestSpan,
   hitTestSubplotDivider,
   hitTestTrace,
   resolveDropSubplot,
+  resolveSpanBounds,
   sampleAllVisibleAtX,
   snapPointToTrace,
 } from '../../lib/plotter/interaction';
-import { PlotLayout, mapPxToValue, mapValueToPx } from '../../lib/plotter/layout';
+import { PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
 import { ArrowDraft, SelectedCanvasItem, TraceDragOverlay } from '../../lib/plotter/overlayRenderer';
 import {
   CursorSnapMode,
@@ -49,6 +52,7 @@ interface UsePlotCanvasPointerArgs {
   traces: ResolvedTrace[];
   activeTrace: ResolvedTrace | null;
   selectedTraceId: string | null;
+  selectedItem: SelectedCanvasItem | null;
   figure: FigureConfig;
   cursors: CursorState;
   tool: InteractionTool;
@@ -116,6 +120,25 @@ type DragState =
       startPx: number;
       startPy: number;
       moved: boolean;
+    }
+  | {
+      kind: 'spanEdge';
+      pointerId: number;
+      id: string;
+      edge: 'min' | 'max';
+      orientation: 'v' | 'h';
+      subplotIdx: number;
+    }
+  | {
+      kind: 'spanBody';
+      pointerId: number;
+      id: string;
+      orientation: 'v' | 'h';
+      subplotIdx: number;
+      startPx: number;
+      startPy: number;
+      origMin: number;
+      origMax: number;
     };
 
 export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
@@ -133,6 +156,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     traces,
     activeTrace,
     selectedTraceId,
+    selectedItem,
     figure,
     cursors,
     tool,
@@ -377,20 +401,31 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       return;
     }
 
-    // 7. Cursors A / B drag
-    if (cursors.enabled && !layout.isHistogram && !layout.isXY) {
-      const first = layout.subplots[0];
-      const axPx = mapValueToPx(cursors.a, layout.xDomain, first.x, first.width);
-      const bxPx = mapValueToPx(cursors.b, layout.xDomain, first.x, first.width);
-      const distA = Math.abs(px - axPx);
-      const distB = Math.abs(px - bxPx);
-      if (distA <= 11 || distB <= 11) {
-        dragRef.current = {
-          kind: distA <= distB ? 'cursorA' : 'cursorB',
-          pointerId: e.pointerId,
-        };
-        canvas?.setPointerCapture(e.pointerId);
-        return;
+    // 7. Cursors A / B drag (strict proximity check — never snap on misclick)
+    const curHit = hitTestCursor(px, py, cursors, layout, 9);
+    if (curHit) {
+      dragRef.current = { kind: curHit, pointerId: e.pointerId };
+      canvas?.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    // 7b. Selected fixed span edge resize takes priority over trace hit
+    if (selectedItem?.kind === 'span') {
+      const selSpan = figure.spans.find((s) => s.id === selectedItem.id);
+      if (selSpan && !selSpan.followCursors) {
+        const edgeHit = hitTestSpan(px, py, [selSpan], layout, cursors, 8);
+        if (edgeHit && (edgeHit.handle === 'min' || edgeHit.handle === 'max')) {
+          dragRef.current = {
+            kind: 'spanEdge',
+            pointerId: e.pointerId,
+            id: selSpan.id,
+            edge: edgeHit.handle,
+            orientation: selSpan.orientation,
+            subplotIdx: selSpan.subplot,
+          };
+          canvas?.setPointerCapture(e.pointerId);
+          return;
+        }
       }
     }
 
@@ -416,23 +451,42 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       }
     }
 
-    // 9. Empty plot click in cursors mode: move nearest cursor to click X
-    if (sub && cursors.enabled && !layout.isHistogram && !layout.isXY) {
-      onSelectItem(null);
-      const xVal = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
-      const distA = Math.abs(xVal - cursors.a);
-      const distB = Math.abs(xVal - cursors.b);
-      if (distA <= distB) {
-        onUpdateCursors({ a: xVal });
-        dragRef.current = { kind: 'cursorA', pointerId: e.pointerId };
-      } else {
-        onUpdateCursors({ b: xVal });
-        dragRef.current = { kind: 'cursorB', pointerId: e.pointerId };
+    // 9. Hit shaded span -> select & allow edge resize or body move (for fixed spans)
+    const spHit = hitTestSpan(px, py, figure.spans, layout, cursors, 7);
+    if (spHit) {
+      const sp = spHit.span;
+      onSelectItem({ kind: 'span', id: sp.id });
+      if (!sp.followCursors) {
+        if (spHit.handle === 'min' || spHit.handle === 'max') {
+          dragRef.current = {
+            kind: 'spanEdge',
+            pointerId: e.pointerId,
+            id: sp.id,
+            edge: spHit.handle,
+            orientation: sp.orientation,
+            subplotIdx: sp.subplot,
+          };
+        } else {
+          const { min, max } = resolveSpanBounds(sp, cursors);
+          dragRef.current = {
+            kind: 'spanBody',
+            pointerId: e.pointerId,
+            id: sp.id,
+            orientation: sp.orientation,
+            subplotIdx: sp.subplot,
+            startPx: px,
+            startPy: py,
+            origMin: min,
+            origMax: max,
+          };
+        }
+        canvas?.setPointerCapture(e.pointerId);
       }
-      canvas?.setPointerCapture(e.pointerId);
-    } else {
-      onSelectItem(null);
+      return;
     }
+
+    // 10. Empty plot click: clear selection only (do NOT jump A/B cursors)
+    onSelectItem(null);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -643,6 +697,71 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         return;
       }
 
+      if (drag.kind === 'spanEdge') {
+        const sub = layout.subplots.find((s) => s.index === drag.subplotIdx) ?? layout.subplots[0];
+        if (sub && sub.kind === 'analog') {
+          const val =
+            drag.orientation === 'v'
+              ? mapPxToValue(Math.max(sub.x, Math.min(sub.x + sub.width, px)), layout.xDomain, sub.x, sub.width)
+              : mapPxToValue(Math.max(sub.y, Math.min(sub.y + sub.height, py)), sub.yLeft, sub.y, sub.height, true);
+          onUpdateFigure(
+            {
+              spans: figure.spans.map((s) =>
+                s.id === drag.id ? (drag.edge === 'min' ? { ...s, min: val } : { ...s, max: val }) : s
+              ),
+            },
+            false
+          );
+        }
+        return;
+      }
+
+      if (drag.kind === 'spanBody') {
+        const sub = layout.subplots.find((s) => s.index === drag.subplotIdx) ?? layout.subplots[0];
+        if (sub && sub.kind === 'analog') {
+          let nextMin = drag.origMin;
+          let nextMax = drag.origMax;
+          if (drag.orientation === 'v') {
+            if (layout.xDomain.log) {
+              const v0 = mapPxToValue(drag.startPx, layout.xDomain, sub.x, sub.width);
+              const v1 = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+              const ratio = v0 > 0 ? v1 / v0 : 1;
+              nextMin = drag.origMin * ratio;
+              nextMax = drag.origMax * ratio;
+            } else {
+              const v0 = mapPxToValue(drag.startPx, layout.xDomain, sub.x, sub.width);
+              const v1 = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+              const delta = v1 - v0;
+              nextMin = drag.origMin + delta;
+              nextMax = drag.origMax + delta;
+            }
+          } else {
+            if (sub.yLeft.log) {
+              const v0 = mapPxToValue(drag.startPy, sub.yLeft, sub.y, sub.height, true);
+              const v1 = mapPxToValue(py, sub.yLeft, sub.y, sub.height, true);
+              const ratio = v0 > 0 ? v1 / v0 : 1;
+              nextMin = drag.origMin * ratio;
+              nextMax = drag.origMax * ratio;
+            } else {
+              const v0 = mapPxToValue(drag.startPy, sub.yLeft, sub.y, sub.height, true);
+              const v1 = mapPxToValue(py, sub.yLeft, sub.y, sub.height, true);
+              const delta = v1 - v0;
+              nextMin = drag.origMin + delta;
+              nextMax = drag.origMax + delta;
+            }
+          }
+          onUpdateFigure(
+            {
+              spans: figure.spans.map((s) =>
+                s.id === drag.id ? { ...s, min: nextMin, max: nextMax } : s
+              ),
+            },
+            false
+          );
+        }
+        return;
+      }
+
       if (drag.kind === 'traceDrag') {
         if (!drag.moved && Math.hypot(px - drag.startPx, py - drag.startPy) > 10) {
           drag.moved = true;
@@ -685,12 +804,19 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         : null;
       setHoveredTraceLabel(trHit ? trHit.trace.config.label : null);
 
+      const curHover = hitTestCursor(px, py, cursors, layout, 9);
+      const spHover = hitTestSpan(px, py, figure.spans, layout, cursors, 7);
+
       if (divHit) setCursorStyle('row-resize');
       else if (tool === 'pan') setCursorStyle('grab');
       else if (tool === 'zoom' || tool === 'marker' || tool === 'arrow') setCursorStyle('crosshair');
       else if (tool === 'textbox') setCursorStyle('text');
       else if (hitTestLegend(px, py, layout, figure)) setCursorStyle('move');
-      else if (trHit) setCursorStyle('pointer');
+      else if (curHover) setCursorStyle('ew-resize');
+      else if (spHover && !spHover.span.followCursors && (spHover.handle === 'min' || spHover.handle === 'max')) {
+        setCursorStyle(spHover.span.orientation === 'v' ? 'ew-resize' : 'ns-resize');
+      } else if (trHit) setCursorStyle('pointer');
+      else if (spHover) setCursorStyle(spHover.span.followCursors ? 'pointer' : 'grab');
       else setCursorStyle('default');
     } else {
       markerPreviewRef.current = null;
@@ -812,6 +938,21 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         onSelectItem({ kind: 'annotation', id: newArrow.id });
         window.setTimeout(() => itemTextInputRef.current?.focus(), 40);
       }
+      scheduleOverlayRedraw();
+      return;
+    }
+
+    if (drag.kind === 'spanEdge' || drag.kind === 'spanBody') {
+      onUpdateFigure(
+        {
+          spans: figure.spans.map((s) =>
+            s.id === drag.id
+              ? { ...s, min: Math.min(s.min, s.max), max: Math.max(s.min, s.max) }
+              : s
+          ),
+        },
+        true
+      );
       scheduleOverlayRedraw();
       return;
     }

@@ -612,6 +612,19 @@
   gap: 0.28rem;
 }
 
+.toolbarInlineField {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.toolbarLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ds-ink-2);
+  white-space: nowrap;
+}
+
 .toolbarSelect {
   width: auto;
   max-width: 168px;
@@ -923,6 +936,52 @@
   flex-wrap: wrap;
   gap: 0.35rem 0.85rem;
   align-items: center;
+}
+
+.activeTraceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.14rem 0.42rem;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-solid);
+  color: var(--ds-ink);
+  font-family: inherit;
+  font-size: 0.73rem;
+}
+
+.activeTraceLabel {
+  color: var(--ds-ink-3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activeTraceSelect {
+  border: none;
+  background: transparent;
+  color: var(--ds-ink);
+  font-family: var(--ds-font-mono);
+  font-size: 0.73rem;
+  font-weight: 700;
+  max-width: 170px;
+  padding: 0 0.15rem 0 0;
+  cursor: pointer;
+}
+
+.activeTraceSelect:focus {
+  outline: none;
+}
+
+.infoNote {
+  padding: 0.36rem 0.5rem;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-border);
+  background: var(--ds-well);
+  font-family: var(--ds-font-mono);
+  font-size: 0.71rem;
+  color: var(--ds-ink-2);
+  line-height: 1.4;
 }
 
 .readoutSlope {

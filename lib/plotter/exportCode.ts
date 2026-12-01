@@ -5,9 +5,10 @@
  * despine, and inward/outward ticks.
  */
 
+import { resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries } from './layout';
 import { computePolynomialRegression } from './stats';
-import { FigureConfig, LineStyle, ResolvedTrace } from './types';
+import { CursorState, FigureConfig, LineStyle, ResolvedTrace } from './types';
 
 function escapeTex(s: string): string {
   return s.replace(/([_%&#${}])/g, '\\$1');
@@ -18,7 +19,11 @@ function escapePy(s: string): string {
 }
 
 /** Generate standalone TikZ / pgfplots LaTeX (.tex) document. */
-export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): string {
+export function exportPlotTikz(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors?: CursorState
+): string {
   const layout = computePlotLayout(traces, figure, 960, 540);
   const analogSubs = layout.subplots.filter((s) => s.kind === 'analog');
   const subsToEmit = analogSubs.length > 0 ? analogSubs : layout.subplots;
@@ -79,13 +84,16 @@ export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): s
     // Shaded spans
     for (const span of figure.spans) {
       if (span.subplot !== sub.index) continue;
+      const { min, max, active } = resolveSpanBounds(span, cursors);
+      if (!active) continue;
+      const alpha = typeof span.opacity === 'number' ? Math.max(0.02, Math.min(0.85, span.opacity)) : 0.35;
       if (span.orientation === 'v') {
         lines.push(
-          `\\fill[green!20, opacity=0.35] (axis cs:${span.min.toPrecision(6)},\\pgfkeysvalueof{/pgfplots/ymin}) rectangle (axis cs:${span.max.toPrecision(6)},\\pgfkeysvalueof{/pgfplots/ymax});`
+          `\\fill[green!20, opacity=${alpha.toFixed(2)}] (axis cs:${min.toPrecision(6)},\\pgfkeysvalueof{/pgfplots/ymin}) rectangle (axis cs:${max.toPrecision(6)},\\pgfkeysvalueof{/pgfplots/ymax});`
         );
       } else {
         lines.push(
-          `\\fill[green!20, opacity=0.35] (axis cs:\\pgfkeysvalueof{/pgfplots/xmin},${span.min.toPrecision(6)}) rectangle (axis cs:\\pgfkeysvalueof{/pgfplots/xmax},${span.max.toPrecision(6)});`
+          `\\fill[green!20, opacity=${alpha.toFixed(2)}] (axis cs:\\pgfkeysvalueof{/pgfplots/xmin},${min.toPrecision(6)}) rectangle (axis cs:\\pgfkeysvalueof{/pgfplots/xmax},${max.toPrecision(6)});`
         );
       }
     }
@@ -129,8 +137,9 @@ export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): s
 
     // Markers & annotations for this subplot
     for (const m of figure.markers.filter((mk) => mk.subplot === sub.index)) {
+      const pinOpt = m.showLabel === false ? '' : `pin=45:{${escapeTex(m.label || 'M')}}, `;
       lines.push(
-        `\\node[pin=45:{${escapeTex(m.label || 'M')}}, circle, fill, inner sep=1.6pt] at (axis cs:${m.x.toPrecision(6)},${m.y.toPrecision(6)}) {};`
+        `\\node[${pinOpt}circle, fill, inner sep=1.6pt] at (axis cs:${m.x.toPrecision(6)},${m.y.toPrecision(6)}) {};`
       );
     }
     for (const ann of figure.annotations.filter((a) => a.subplot === sub.index)) {
@@ -158,7 +167,11 @@ export function exportPlotTikz(traces: ResolvedTrace[], figure: FigureConfig): s
 }
 
 /** Generate clean, idiomatic, reproducible Matplotlib Python script matching the current figure. */
-export function generateMatplotlibCode(traces: ResolvedTrace[], figure: FigureConfig): string {
+export function generateMatplotlibCode(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors?: CursorState
+): string {
   const layout = computePlotLayout(traces, figure, 960, 540);
   const visible = traces.filter((t) => t.config.visible);
   const nSub = layout.subplots.length;
@@ -201,11 +214,15 @@ export function generateMatplotlibCode(traces: ResolvedTrace[], figure: FigureCo
 
     // Shaded spans
     for (const span of figure.spans.filter((sp) => sp.subplot === sub.index)) {
-      const lbl = span.label ? `, label="${escapePy(span.label)}"` : '';
+      const { min, max, label, active } = resolveSpanBounds(span, cursors);
+      if (!active) continue;
+      const col = span.color.startsWith('#') ? span.color : '#10b981';
+      const alpha = typeof span.opacity === 'number' ? Math.max(0.02, Math.min(0.85, span.opacity)) : 0.16;
+      const lbl = span.showLabel !== false && label ? `, label="${escapePy(label)}"` : '';
       if (span.orientation === 'v') {
-        lines.push(`${axVar}.axvspan(${span.min}, ${span.max}, color="#10b981", alpha=0.16${lbl})`);
+        lines.push(`${axVar}.axvspan(${min}, ${max}, color="${col}", alpha=${alpha.toFixed(2)}${lbl})`);
       } else {
-        lines.push(`${axVar}.axhspan(${span.min}, ${span.max}, color="#10b981", alpha=0.16${lbl})`);
+        lines.push(`${axVar}.axhspan(${min}, ${max}, color="${col}", alpha=${alpha.toFixed(2)}${lbl})`);
       }
     }
 
@@ -324,13 +341,17 @@ export function generateMatplotlibCode(traces: ResolvedTrace[], figure: FigureCo
     if (effYLim) lines.push(`${axVar}.set_ylim(${effYLim[0]}, ${effYLim[1]})`);
 
     for (const m of figure.markers.filter((mk) => mk.subplot === sub.index)) {
-      const lbl = escapePy(m.label || 'M');
-      const ox = typeof m.labelDx === 'number' ? Math.round(m.labelDx) : 8;
-      const oy = typeof m.labelDy === 'number' ? Math.round(-m.labelDy) : 8;
       lines.push(
-        `${axVar}.scatter([${m.x}], [${m.y}], marker="D", s=42, color="${m.color}", zorder=6)`,
-        `${axVar}.annotate("${lbl}", xy=(${m.x}, ${m.y}), xytext=(${ox}, ${oy}), textcoords="offset points", fontsize=9, arrowprops=dict(arrowstyle="-", color="${m.color}", lw=0.8), bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="${m.color}", alpha=0.9))`
+        `${axVar}.scatter([${m.x}], [${m.y}], marker="D", s=42, color="${m.color}", zorder=6)`
       );
+      if (m.showLabel !== false) {
+        const lbl = escapePy(m.label || 'M');
+        const ox = typeof m.labelDx === 'number' ? Math.round(m.labelDx) : 8;
+        const oy = typeof m.labelDy === 'number' ? Math.round(-m.labelDy) : 8;
+        lines.push(
+          `${axVar}.annotate("${lbl}", xy=(${m.x}, ${m.y}), xytext=(${ox}, ${oy}), textcoords="offset points", fontsize=9, arrowprops=dict(arrowstyle="-", color="${m.color}", lw=0.8), bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="${m.color}", alpha=0.9))`
+        );
+      }
     }
 
     for (const ann of figure.annotations.filter((a) => a.subplot === sub.index)) {

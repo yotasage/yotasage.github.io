@@ -33,6 +33,8 @@ interface CanvasContextMenuProps {
   onCopyCoords: (menu: CanvasMenuState) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
+  hasFollowShade: boolean;
+  onToggleFollowShade: () => void;
   onResetZoom: () => void;
   onSendToFft: () => void;
   onHideTrace: (traceId: string) => void;
@@ -47,6 +49,8 @@ export default function CanvasContextMenu({
   onCopyCoords,
   onPinPeaks,
   onShadeAB,
+  hasFollowShade,
+  onToggleFollowShade,
   onResetZoom,
   onSendToFft,
   onHideTrace,
@@ -126,18 +130,32 @@ export default function CanvasContextMenu({
         {t('plotter.ctx.pinPeaks')}
       </button>
       {cursorsEnabled && (
-        <button
-          type="button"
-          role="menuitem"
-          className={styles.contextMenuItem}
-          onClick={() => {
-            onShadeAB();
-            onClose();
-          }}
-        >
-          <IconSparkles size={13} />
-          {t('plotter.ctx.shadeAB')}
-        </button>
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onToggleFollowShade();
+              onClose();
+            }}
+          >
+            <IconSparkles size={13} />
+            {hasFollowShade ? t('plotter.ctx.stopFollowShadeAB') : t('plotter.ctx.followShadeAB')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onShadeAB();
+              onClose();
+            }}
+          >
+            <IconSparkles size={13} />
+            {t('plotter.ctx.shadeAB')}
+          </button>
+        </>
       )}
       <div className={styles.contextMenuSep} />
       <button

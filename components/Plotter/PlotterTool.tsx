@@ -835,10 +835,44 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       max: end,
       label: `Δ=${formatEng(end - start, primaryXUnit)}`,
       color: theme.cursorB,
+      opacity: 0.16,
+      followCursors: false,
       subplot: activeTrace?.config.subplot ?? 0,
     };
     handleUpdateFigure({ spans: [...figure.spans, span] });
+    setSelectedItem({ kind: 'span', id: span.id });
+    setSidebarTab('inspector');
   }, [cursors, figure.theme, figure.spans, isSiteDark, primaryXUnit, activeTrace, handleUpdateFigure]);
+
+  const hasFollowShade = useMemo(
+    () => figure.spans.some((s) => Boolean(s.followCursors && s.orientation === 'v')),
+    [figure.spans]
+  );
+
+  const handleToggleFollowShade = useCallback(() => {
+    if (!cursors.enabled) return;
+    const existing = figure.spans.find((s) => Boolean(s.followCursors && s.orientation === 'v'));
+    if (existing) {
+      handleUpdateFigure({ spans: figure.spans.filter((s) => s.id !== existing.id) });
+      if (selectedItem?.kind === 'span' && selectedItem.id === existing.id) setSelectedItem(null);
+      return;
+    }
+    const theme = resolvePlotTheme(figure.theme, isSiteDark);
+    const span: ShadedSpanItem = {
+      id: `sp_ab_${Date.now()}`,
+      orientation: 'v',
+      min: Math.min(cursors.a, cursors.b),
+      max: Math.max(cursors.a, cursors.b),
+      label: '',
+      color: theme.cursorB,
+      opacity: 0.16,
+      followCursors: true,
+      subplot: activeTrace?.config.subplot ?? 0,
+    };
+    handleUpdateFigure({ spans: [...figure.spans, span] });
+    setSelectedItem({ kind: 'span', id: span.id });
+    setSidebarTab('inspector');
+  }, [cursors, figure.spans, figure.theme, isSiteDark, activeTrace, selectedItem, handleUpdateFigure]);
 
   const handleAnnotateRiseTime = useCallback(() => {
     if (!activeTrace || activeTrace.kind !== 'analog') return;
@@ -967,6 +1001,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             datasets={datasets}
             traces={traces}
             figure={figure}
+            cursors={cursors}
             xUnit={primaryXUnit}
             isSiteDark={isSiteDark}
             isBusy={isBusy}
@@ -1036,6 +1071,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             onOpenShortcuts={() => setShortcutsOpen(true)}
             onPinPeaks={handlePinPeaks}
             onShadeAB={handleShadeAB}
+            hasFollowShade={hasFollowShade}
+            onToggleFollowShade={handleToggleFollowShade}
             onAnnotateRiseTime={handleAnnotateRiseTime}
             onSendToFft={handleSendToFft}
           />
@@ -1058,6 +1095,9 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
           onReevaluateDerivedTrace={handleReevaluateDerivedTrace}
           onPinPeaks={handlePinPeaks}
           onShadeAB={handleShadeAB}
+          hasFollowShade={hasFollowShade}
+          onToggleFollowShade={handleToggleFollowShade}
+          onSelectSpan={(id) => handleSelectCanvasItem({ kind: 'span', id })}
           onAnnotateRiseTime={handleAnnotateRiseTime}
         />
       </div>

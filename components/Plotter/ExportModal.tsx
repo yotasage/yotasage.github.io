@@ -123,10 +123,10 @@ export default function ExportModal({
         });
         triggerDownload(bytes, 'figure.pdf', 'application/pdf');
       } else if (format === 'tikz') {
-        const tex = exportPlotTikz(traces, exportFigure);
+        const tex = exportPlotTikz(traces, exportFigure, cursors);
         triggerDownload(tex, 'figure.tex', 'text/plain;charset=utf-8');
       } else if (format === 'python') {
-        const py = generateMatplotlibCode(traces, exportFigure);
+        const py = generateMatplotlibCode(traces, exportFigure, cursors);
         triggerDownload(py, 'plot_figure.py', 'text/x-python;charset=utf-8');
       } else if (format === 'zip') {
         const bytes = exportMatplotlibZipBundle(traces, exportFigure, cursors);

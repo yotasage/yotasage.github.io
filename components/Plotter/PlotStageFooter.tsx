@@ -14,6 +14,7 @@ import {
   PlotAnnotation,
   PlotMarker,
   ResolvedTrace,
+  ShadedSpanItem,
   formatEng,
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
@@ -27,10 +28,12 @@ interface PlotStageFooterProps {
   xUnit: string;
   selectedMarker: PlotMarker | null;
   selectedAnnotation: PlotAnnotation | null;
+  selectedSpan: ShadedSpanItem | null;
   itemTextInputRef: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
   hoveredTraceLabel: string | null;
   hoverReadout: { hx: number; hy: number } | null;
   fftStatus: string | null;
+  onSelectTrace: (id: string) => void;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
@@ -47,10 +50,12 @@ export default function PlotStageFooter({
   xUnit,
   selectedMarker,
   selectedAnnotation,
+  selectedSpan,
   itemTextInputRef,
   hoveredTraceLabel,
   hoverReadout,
   fftStatus,
+  onSelectTrace,
   onUpdateFigure,
   onResetZoom,
   onClearHomeLimits,
@@ -86,15 +91,17 @@ export default function PlotStageFooter({
 
   return (
     <>
-      {/* Inline Editor Bar for Selected Marker / Textbox / Arrow */}
-      {(selectedMarker || selectedAnnotation) && (
-        <div className={styles.annotBar}>
+      {/* Inline Editor Bar for Selected Marker / Textbox / Arrow / Shaded Span */}
+      {(selectedMarker || selectedAnnotation || selectedSpan) && (
+        <div className={styles.annotBar} data-testid="plotter-inline-annot-bar">
           <span className={styles.cardTitle}>
             {selectedMarker
               ? `Marker ${selectedMarker.label || ''}`
-              : selectedAnnotation?.kind === 'arrow'
-                ? 'Arrow'
-                : 'Textbox'}
+              : selectedSpan
+                ? t('plotter.props.spanShort')
+                : selectedAnnotation?.kind === 'arrow'
+                  ? 'Arrow'
+                  : 'Textbox'}
           </span>
           {selectedAnnotation?.kind === 'textbox' ? (
             <textarea
@@ -119,14 +126,30 @@ export default function PlotStageFooter({
               type="text"
               aria-label="Annotation text"
               className={styles.input}
-              style={{ width: '220px' }}
-              placeholder={t('plotter.annot.textPlaceholder')}
-              value={selectedMarker ? selectedMarker.label : selectedAnnotation?.text ?? ''}
+              style={{ width: '200px' }}
+              placeholder={
+                selectedSpan?.followCursors
+                  ? t('plotter.props.spanAutoLabel')
+                  : t('plotter.annot.textPlaceholder')
+              }
+              value={
+                selectedMarker
+                  ? selectedMarker.label
+                  : selectedSpan
+                    ? selectedSpan.label
+                    : selectedAnnotation?.text ?? ''
+              }
               onChange={(e) => {
                 if (selectedMarker) {
                   onUpdateFigure({
                     markers: figure.markers.map((m) =>
                       m.id === selectedMarker.id ? { ...m, label: e.target.value } : m
+                    ),
+                  });
+                } else if (selectedSpan) {
+                  onUpdateFigure({
+                    spans: figure.spans.map((s) =>
+                      s.id === selectedSpan.id ? { ...s, label: e.target.value } : s
                     ),
                   });
                 } else if (selectedAnnotation) {
@@ -145,12 +168,26 @@ export default function PlotStageFooter({
           <div style={{ width: '112px' }}>
             <ColorSwatchPicker
               ariaLabel="Annotation color"
-              value={selectedMarker ? selectedMarker.color : selectedAnnotation?.color ?? '#dc2626'}
+              value={
+                selectedMarker
+                  ? selectedMarker.color
+                  : selectedSpan
+                    ? selectedSpan.color.startsWith('#')
+                      ? selectedSpan.color
+                      : '#10b981'
+                    : selectedAnnotation?.color ?? '#dc2626'
+              }
               onChange={(hex) => {
                 if (selectedMarker) {
                   onUpdateFigure({
                     markers: figure.markers.map((m) =>
                       m.id === selectedMarker.id ? { ...m, color: hex } : m
+                    ),
+                  });
+                } else if (selectedSpan) {
+                  onUpdateFigure({
+                    spans: figure.spans.map((s) =>
+                      s.id === selectedSpan.id ? { ...s, color: hex } : s
                     ),
                   });
                 } else if (selectedAnnotation) {
@@ -164,18 +201,72 @@ export default function PlotStageFooter({
             />
           </div>
           {selectedMarker && (
-            <span className={styles.runMeta}>
-              ({formatEng(selectedMarker.x, xUnit)},{' '}
-              {formatEng(selectedMarker.y, activeTrace?.config.unit ?? '')})
-            </span>
+            <>
+              <label className={styles.checkLabel}>
+                <input
+                  type="checkbox"
+                  data-testid="inline-marker-show-label"
+                  checked={selectedMarker.showLabel !== false}
+                  onChange={(e) =>
+                    onUpdateFigure({
+                      markers: figure.markers.map((m) =>
+                        m.id === selectedMarker.id ? { ...m, showLabel: e.target.checked } : m
+                      ),
+                    })
+                  }
+                />
+                {t('plotter.props.showTextbox')}
+              </label>
+              <span className={styles.runMeta}>
+                ({formatEng(selectedMarker.x, xUnit)},{' '}
+                {formatEng(selectedMarker.y, activeTrace?.config.unit ?? '')})
+              </span>
+            </>
+          )}
+          {selectedSpan && (
+            <>
+              {selectedSpan.orientation === 'v' && (
+                <label className={styles.checkLabel}>
+                  <input
+                    type="checkbox"
+                    data-testid="inline-span-follow-ab"
+                    checked={Boolean(selectedSpan.followCursors)}
+                    onChange={(e) => {
+                      const lo = Math.min(cursors.a, cursors.b);
+                      const hi = Math.max(cursors.a, cursors.b);
+                      onUpdateFigure({
+                        spans: figure.spans.map((s) =>
+                          s.id === selectedSpan.id
+                            ? e.target.checked
+                              ? { ...s, followCursors: true }
+                              : { ...s, followCursors: false, min: lo, max: hi }
+                            : s
+                        ),
+                      });
+                    }}
+                  />
+                  {t('plotter.props.followABShort')}
+                </label>
+              )}
+              <span className={styles.runMeta}>
+                {selectedSpan.followCursors
+                  ? `A–B: ${formatEng(Math.min(cursors.a, cursors.b), xUnit)} → ${formatEng(Math.max(cursors.a, cursors.b), xUnit)}`
+                  : `[${formatEng(selectedSpan.min, selectedSpan.orientation === 'v' ? xUnit : activeTrace?.config.unit ?? '')}, ${formatEng(selectedSpan.max, selectedSpan.orientation === 'v' ? xUnit : activeTrace?.config.unit ?? '')}]`}
+              </span>
+            </>
           )}
           <button
             type="button"
+            data-testid="inline-annot-delete"
             className={`${styles.toolBtn} ${styles.toolBtnDanger}`}
             onClick={() => {
               if (selectedMarker) {
                 onUpdateFigure({
                   markers: figure.markers.filter((m) => m.id !== selectedMarker.id),
+                });
+              } else if (selectedSpan) {
+                onUpdateFigure({
+                  spans: figure.spans.filter((s) => s.id !== selectedSpan.id),
                 });
               } else if (selectedAnnotation) {
                 onUpdateFigure({
@@ -191,17 +282,39 @@ export default function PlotStageFooter({
         </div>
       )}
 
-      {/* Live Cursor & Crosshair Readout Bar */}
-      <div className={styles.readoutBar}>
+      {/* Live Active-Trace & Cursor Readout Bar */}
+      <div className={styles.readoutBar} data-testid="plotter-readout-bar">
         <div className={styles.readoutItems}>
+          {traces.length > 0 && activeTrace && (
+            <label className={styles.activeTraceBadge} title={t('plotter.readout.activeTraceTip')}>
+              <span
+                className={styles.traceSwatch}
+                style={{ background: activeTrace.config.color }}
+              />
+              <span className={styles.activeTraceLabel}>{t('plotter.readout.activeTrace')}:</span>
+              <select
+                aria-label={t('plotter.scope.targetTrace')}
+                data-testid="readout-active-trace"
+                className={styles.activeTraceSelect}
+                value={activeTrace.config.id}
+                onChange={(e) => onSelectTrace(e.target.value)}
+              >
+                {traces.map((tr) => (
+                  <option key={tr.config.id} value={tr.config.id}>
+                    {tr.config.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {cursors.enabled ? (
             <>
-              <span>
+              <span data-testid="readout-cursor-a">
                 <span className={styles.cursorTagA}>A:</span> {formatEng(cursors.a, xUnit)}
                 {Number.isFinite(yA) ? ` (${formatEng(yA, unitA)})` : ''}
                 {snapMode === 'closest' && sampleA.trace ? ` [${sampleA.trace.config.label}]` : ''}
               </span>
-              <span>
+              <span data-testid="readout-cursor-b">
                 <span className={styles.cursorTagB}>B:</span> {formatEng(cursors.b, xUnit)}
                 {Number.isFinite(yB) ? ` (${formatEng(yB, unitB)})` : ''}
                 {snapMode === 'closest' && sampleB.trace ? ` [${sampleB.trace.config.label}]` : ''}
@@ -224,9 +337,7 @@ export default function PlotStageFooter({
             </>
           ) : (
             <span>
-              {activeTrace
-                ? `${activeTrace.config.label} · ${activeTrace.x.length.toLocaleString()} pts`
-                : '—'}
+              {activeTrace ? `${activeTrace.x.length.toLocaleString()} pts` : '—'}
             </span>
           )}
         </div>

@@ -121,7 +121,7 @@ export function exportMatplotlibZipBundle(
   figure: FigureConfig,
   cursors: CursorState
 ): Uint8Array {
-  const py = generateMatplotlibCode(traces, figure);
+  const py = generateMatplotlibCode(traces, figure, cursors);
   const csv = exportTracesDelimited(traces, ',', true);
   const svg = exportPlotSvg(traces, figure, cursors);
   return zipSync({

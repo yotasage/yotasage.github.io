@@ -7,7 +7,7 @@
  */
 
 import { formatDigitalValue } from '../waveforms/vcd';
-import { computeLegendBox, computeMarkerLabelRect } from './interaction';
+import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
 import { computeEyeDiagram } from './measurements';
 import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
@@ -137,25 +137,28 @@ export function exportPlotSvg(
     if (sub.kind === 'analog') {
       for (const span of figure.spans) {
         if (span.subplot !== sub.index) continue;
-        const fill = span.color || 'rgba(16,185,129,0.14)';
-        const opAttr = fill.startsWith('#') ? ' fill-opacity="0.16"' : '';
+        const resolved = resolveSpanBounds(span, cursors);
+        if (!resolved.active) continue;
+        const fill = span.color || '#10b981';
+        const opVal = Math.max(0.04, Math.min(0.8, span.opacity ?? 0.16));
+        const opAttr = fill.startsWith('#') ? ` fill-opacity="${opVal.toFixed(2)}"` : '';
         if (span.orientation === 'v') {
-          const px0 = mapValueToPx(span.min, layout.xDomain, sub.x, sub.width);
-          const px1 = mapValueToPx(span.max, layout.xDomain, sub.x, sub.width);
+          const px0 = mapValueToPx(resolved.min, layout.xDomain, sub.x, sub.width);
+          const px1 = mapValueToPx(resolved.max, layout.xDomain, sub.x, sub.width);
           const left = Math.min(px0, px1);
           const rw = Math.abs(px1 - px0);
           out.push(`<rect x="${left.toFixed(1)}" y="${sub.y}" width="${rw.toFixed(1)}" height="${sub.height}" fill="${escapeXml(fill)}"${opAttr}/>`);
-          if (span.label && rw >= 26) {
-            out.push(`<text x="${(left + rw / 2).toFixed(1)}" y="${(sub.y + 15).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="${theme.muted}">${escapeXml(span.label)}</text>`);
+          if (span.showLabel !== false && resolved.label && rw >= 26) {
+            out.push(`<text x="${(left + rw / 2).toFixed(1)}" y="${(sub.y + 15).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="${theme.muted}">${escapeXml(resolved.label)}</text>`);
           }
         } else {
-          const py0 = mapValueToPx(span.min, sub.yLeft, sub.y, sub.height, true);
-          const py1 = mapValueToPx(span.max, sub.yLeft, sub.y, sub.height, true);
+          const py0 = mapValueToPx(resolved.min, sub.yLeft, sub.y, sub.height, true);
+          const py1 = mapValueToPx(resolved.max, sub.yLeft, sub.y, sub.height, true);
           const top = Math.min(py0, py1);
           const rh = Math.abs(py1 - py0);
           out.push(`<rect x="${sub.x}" y="${top.toFixed(1)}" width="${sub.width}" height="${rh.toFixed(1)}" fill="${escapeXml(fill)}"${opAttr}/>`);
-          if (span.label && rh >= 14) {
-            out.push(`<text x="${(sub.x + sub.width - 8).toFixed(1)}" y="${(top + rh / 2 + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="${theme.muted}">${escapeXml(span.label)}</text>`);
+          if (span.showLabel !== false && resolved.label && rh >= 14) {
+            out.push(`<text x="${(sub.x + sub.width - 8).toFixed(1)}" y="${(top + rh / 2 + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="${theme.muted}">${escapeXml(resolved.label)}</text>`);
           }
         }
       }
@@ -473,17 +476,21 @@ export function exportPlotSvg(
     const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
     const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     const col = m.color || theme.cursorA;
-    const caption = m.label || `(${m.x.toPrecision(3)}, ${m.y.toPrecision(3)})`;
-    const estW = Math.max(46, caption.length * 6.8 + 14);
-    const { bx, by, boxW, boxH } = computeMarkerLabelRect(m, px, py, sub, estW, 20);
-    const lx = Math.max(bx, Math.min(bx + boxW, px));
-    const ly = Math.max(by, Math.min(by + boxH, py));
-    if (Math.hypot(lx - px, ly - py) > 4) {
-      out.push(`<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-width="1" stroke-dasharray="3 2"/>`);
+    if (m.showLabel !== false) {
+      const caption = m.label || `(${m.x.toPrecision(3)}, ${m.y.toPrecision(3)})`;
+      const estW = Math.max(46, caption.length * 6.8 + 14);
+      const { bx, by, boxW, boxH } = computeMarkerLabelRect(m, px, py, sub, estW, 20);
+      const lx = Math.max(bx, Math.min(bx + boxW, px));
+      const ly = Math.max(by, Math.min(by + boxH, py));
+      if (Math.hypot(lx - px, ly - py) > 4) {
+        out.push(`<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-width="1" stroke-dasharray="3 2"/>`);
+      }
+      out.push(`<polygon points="${px.toFixed(1)},${(py - 6).toFixed(1)} ${(px + 6).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + 6).toFixed(1)} ${(px - 6).toFixed(1)},${py.toFixed(1)}" fill="${col}" stroke="${theme.bg}" stroke-width="1.5"/>`);
+      out.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="4" fill="${theme.axesBg}" fill-opacity="0.92" stroke="${col}" stroke-width="1"/>`);
+      out.push(`<text x="${(bx + 6).toFixed(1)}" y="${(by + 13.5).toFixed(1)}" font-size="10.5" font-weight="600" fill="${theme.fg}">${escapeXml(caption)}</text>`);
+    } else {
+      out.push(`<polygon points="${px.toFixed(1)},${(py - 6).toFixed(1)} ${(px + 6).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + 6).toFixed(1)} ${(px - 6).toFixed(1)},${py.toFixed(1)}" fill="${col}" stroke="${theme.bg}" stroke-width="1.5"/>`);
     }
-    out.push(`<polygon points="${px.toFixed(1)},${(py - 6).toFixed(1)} ${(px + 6).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + 6).toFixed(1)} ${(px - 6).toFixed(1)},${py.toFixed(1)}" fill="${col}" stroke="${theme.bg}" stroke-width="1.5"/>`);
-    out.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="4" fill="${theme.axesBg}" fill-opacity="0.92" stroke="${col}" stroke-width="1"/>`);
-    out.push(`<text x="${(bx + 6).toFixed(1)}" y="${(by + 13.5).toFixed(1)}" font-size="10.5" font-weight="600" fill="${theme.fg}">${escapeXml(caption)}</text>`);
   }
 
   // Persistent multi-line textboxes & arrows

@@ -47,6 +47,9 @@ interface AnalysisPanelProps {
   onReevaluateDerivedTrace: (traceId: string, expression: string) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
+  hasFollowShade: boolean;
+  onToggleFollowShade: () => void;
+  onSelectSpan: (id: string) => void;
   onAnnotateRiseTime: () => void;
 }
 
@@ -84,6 +87,9 @@ export default function AnalysisPanel({
   onReevaluateDerivedTrace,
   onPinPeaks,
   onShadeAB,
+  hasFollowShade,
+  onToggleFollowShade,
+  onSelectSpan,
   onAnnotateRiseTime,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
@@ -371,9 +377,24 @@ export default function AnalysisPanel({
                 {t('plotter.quick.pinPeaks')}
               </button>
               {cursors.enabled && (
-                <button type="button" className={styles.toolBtn} onClick={onShadeAB}>
-                  {t('plotter.quick.shadeAB')}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    data-testid="quick-follow-shade-ab"
+                    className={`${styles.toolBtn} ${hasFollowShade ? styles.toolBtnActive : ''}`}
+                    onClick={onToggleFollowShade}
+                  >
+                    {t('plotter.quick.followShadeAB')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="quick-shade-ab"
+                    className={styles.toolBtn}
+                    onClick={onShadeAB}
+                  >
+                    {t('plotter.quick.shadeAB')}
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -740,8 +761,10 @@ export default function AnalysisPanel({
         <StyleAndAxesPanel
           traces={traces}
           figure={figure}
+          cursors={cursors}
           xUnit={xUnit}
           onUpdateFigure={onUpdateFigure}
+          onSelectSpan={onSelectSpan}
           onResetZoom={onResetZoom}
           onClearHomeLimits={onClearHomeLimits}
         />

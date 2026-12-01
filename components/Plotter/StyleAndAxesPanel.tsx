@@ -11,6 +11,7 @@ import SiNumberInput from './SiNumberInput';
 import { useI18n } from '../../lib/ui/i18n';
 import { generateMatplotlibCode } from '../../lib/plotter/exporters';
 import {
+  CursorState,
   FigureConfig,
   LegendPosition,
   ResolvedTrace,
@@ -31,8 +32,10 @@ import styles from '../../styles/Plotter.module.css';
 interface StyleAndAxesPanelProps {
   traces: ResolvedTrace[];
   figure: FigureConfig;
+  cursors: CursorState;
   xUnit: string;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
+  onSelectSpan?: (id: string) => void;
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
 }
@@ -40,8 +43,10 @@ interface StyleAndAxesPanelProps {
 export default function StyleAndAxesPanel({
   traces,
   figure,
+  cursors,
   xUnit,
   onUpdateFigure,
+  onSelectSpan,
   onResetZoom,
   onClearHomeLimits,
 }: StyleAndAxesPanelProps) {
@@ -77,7 +82,10 @@ export default function StyleAndAxesPanel({
     return Array.from(set).sort((a, b) => a - b);
   }, [figure.subplotMode, analogTraces]);
 
-  const pythonCode = useMemo(() => generateMatplotlibCode(traces, figure), [traces, figure]);
+  const pythonCode = useMemo(
+    () => generateMatplotlibCode(traces, figure, cursors),
+    [traces, figure, cursors]
+  );
 
   const handleCopyPython = async () => {
     try {
@@ -119,10 +127,13 @@ export default function StyleAndAxesPanel({
       min: Math.min(a, b),
       max: Math.max(a, b),
       label: spanLabel.trim() || `${formatEng(Math.min(a, b))}–${formatEng(Math.max(a, b))}`,
-      color: 'rgba(37,99,235,0.14)',
+      color: '#2563eb',
+      opacity: 0.16,
+      followCursors: false,
       subplot: 0,
     };
     onUpdateFigure({ spans: [...figure.spans, item] });
+    onSelectSpan?.(item.id);
     setSpanLabel('');
   };
 
@@ -679,7 +690,15 @@ export default function StyleAndAxesPanel({
           <div className={styles.refLineList}>
             {figure.spans.map((sp) => (
               <span key={sp.id} className={styles.refLinePill}>
-                {sp.orientation === 'v' ? 'axvspan' : 'axhspan'} [{formatEng(sp.min)}, {formatEng(sp.max)}] ({sp.label})
+                <button
+                  type="button"
+                  className={styles.presetApplyLink}
+                  onClick={() => onSelectSpan?.(sp.id)}
+                >
+                  {sp.followCursors
+                    ? `A↔B (${sp.label || 'auto'})`
+                    : `${sp.orientation === 'v' ? 'axvspan' : 'axhspan'} [${formatEng(sp.min)}, ${formatEng(sp.max)}]${sp.label ? ` (${sp.label})` : ''}`}
+                </button>
                 <button
                   type="button"
                   className={styles.iconBtn}

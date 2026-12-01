@@ -51,6 +51,8 @@ interface PlotCanvasStageProps {
   onOpenShortcuts: () => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
+  hasFollowShade: boolean;
+  onToggleFollowShade: () => void;
   onAnnotateRiseTime: () => void;
   onSendToFft: () => void;
 }
@@ -87,6 +89,8 @@ export default function PlotCanvasStage({
   onOpenShortcuts,
   onPinPeaks,
   onShadeAB,
+  hasFollowShade,
+  onToggleFollowShade,
   onSendToFft,
 }: PlotCanvasStageProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -353,6 +357,8 @@ export default function PlotCanvasStage({
         e.preventDefault();
         if (selectedItem.kind === 'marker') {
           onUpdateFigure({ markers: figure.markers.filter((m) => m.id !== selectedItem.id) });
+        } else if (selectedItem.kind === 'span') {
+          onUpdateFigure({ spans: figure.spans.filter((s) => s.id !== selectedItem.id) });
         } else {
           onUpdateFigure({ annotations: figure.annotations.filter((a) => a.id !== selectedItem.id) });
         }
@@ -370,6 +376,7 @@ export default function PlotCanvasStage({
     selectedItem,
     figure.markers,
     figure.annotations,
+    figure.spans,
     snapMode,
     selectedTraceId,
     onUpdateFigure,
@@ -391,6 +398,7 @@ export default function PlotCanvasStage({
     traces,
     activeTrace,
     selectedTraceId,
+    selectedItem,
     figure,
     cursors,
     tool,
@@ -450,6 +458,8 @@ export default function PlotCanvasStage({
     selectedItem?.kind === 'annotation'
       ? figure.annotations.find((a) => a.id === selectedItem.id) ?? null
       : null;
+  const selectedSpan =
+    selectedItem?.kind === 'span' ? figure.spans.find((s) => s.id === selectedItem.id) ?? null : null;
 
   const hoverReadout = hoverHud
     ? { hx: hoverHud.xVal, hy: hoverHud.samples[0]?.y ?? Number.NaN }
@@ -581,6 +591,8 @@ export default function PlotCanvasStage({
         }}
         onPinPeaks={onPinPeaks}
         onShadeAB={onShadeAB}
+        hasFollowShade={hasFollowShade}
+        onToggleFollowShade={onToggleFollowShade}
         onResetZoom={onResetZoom}
         onSendToFft={onSendToFft}
         onHideTrace={onHideTrace}
@@ -595,10 +607,12 @@ export default function PlotCanvasStage({
         xUnit={xUnit}
         selectedMarker={selectedMarker}
         selectedAnnotation={selectedAnnotation}
+        selectedSpan={selectedSpan}
         itemTextInputRef={itemTextInputRef}
         hoveredTraceLabel={hoveredTraceLabel}
         hoverReadout={hoverReadout}
         fftStatus={fftStatus}
+        onSelectTrace={onSelectTrace}
         onUpdateFigure={onUpdateFigure}
         onResetZoom={onResetZoom}
         onClearHomeLimits={onClearHomeLimits}

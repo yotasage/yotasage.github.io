@@ -198,16 +198,22 @@ export default function PlotStageToolbar({
           </button>
         </div>
 
-        <select
-          aria-label={t('plotter.snap.label')}
-          className={styles.toolbarSelect}
-          value={snapMode}
-          onChange={(e) => onUpdateCursors({ snapMode: e.target.value as CursorSnapMode })}
-        >
-          <option value="free">{t('plotter.snap.free')}</option>
-          <option value="selected">{t('plotter.snap.selected')}</option>
-          <option value="closest">{t('plotter.snap.closest')}</option>
-        </select>
+        <div className={styles.toolbarInlineField}>
+          <label htmlFor="plotter-snap-select" className={styles.toolbarLabel}>
+            {t('plotter.snap.label')}:
+          </label>
+          <select
+            id="plotter-snap-select"
+            data-testid="plotter-snap-select"
+            className={styles.toolbarSelect}
+            value={snapMode}
+            onChange={(e) => onUpdateCursors({ snapMode: e.target.value as CursorSnapMode })}
+          >
+            <option value="free">{t('plotter.snap.free')}</option>
+            <option value="selected">{t('plotter.snap.selected')}</option>
+            <option value="closest">{t('plotter.snap.closest')}</option>
+          </select>
+        </div>
       </div>
 
       <div className={styles.toolbarGroup}>

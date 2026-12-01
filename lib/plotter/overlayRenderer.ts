@@ -12,6 +12,7 @@ import {
   SubplotDropTarget,
   computeMarkerLabelRect,
   resolveCursorSample,
+  resolveSpanBounds,
 } from './interaction';
 import { PlotLayout, decimateSeries, mapValueToPx } from './layout';
 import {
@@ -23,7 +24,7 @@ import {
 } from './types';
 
 export interface SelectedCanvasItem {
-  kind: 'marker' | 'annotation';
+  kind: 'marker' | 'annotation' | 'span';
   id: string;
 }
 
@@ -195,36 +196,38 @@ export function drawMarkersAndAnnotations(
     ctx.fill();
     ctx.stroke();
 
-    // Callout badge (individually movable via m.labelDx / m.labelDy)
-    ctx.font = `600 10.5px ${theme.fontFamily}`;
-    const tw = ctx.measureText(caption).width;
-    const boxW = tw + 12;
-    const boxH = 20;
-    const { bx, by } = computeMarkerLabelRect(m, px, py, sub, boxW, boxH);
+    // Callout badge (individually movable via m.labelDx / m.labelDy; hidden when showLabel === false)
+    if (m.showLabel !== false) {
+      ctx.font = `600 10.5px ${theme.fontFamily}`;
+      const tw = ctx.measureText(caption).width;
+      const boxW = tw + 12;
+      const boxH = 20;
+      const { bx, by } = computeMarkerLabelRect(m, px, py, sub, boxW, boxH);
 
-    // Connector leader line from pin to nearest point on the callout box
-    const anchorX = Math.max(bx, Math.min(bx + boxW, px));
-    const anchorY = Math.max(by, Math.min(by + boxH, py));
-    ctx.strokeStyle = m.color || theme.cursorA;
-    ctx.lineWidth = 1.1;
-    ctx.setLineDash(m.labelDx !== undefined || m.labelDy !== undefined ? [3, 2] : []);
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(anchorX, anchorY);
-    ctx.stroke();
-    ctx.setLineDash([]);
+      // Connector leader line from pin to nearest point on the callout box
+      const anchorX = Math.max(bx, Math.min(bx + boxW, px));
+      const anchorY = Math.max(by, Math.min(by + boxH, py));
+      ctx.strokeStyle = m.color || theme.cursorA;
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash(m.labelDx !== undefined || m.labelDy !== undefined ? [3, 2] : []);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(anchorX, anchorY);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-    ctx.fillStyle = theme.legendBg;
-    ctx.strokeStyle = isSelected ? '#059669' : m.color || theme.legendBorder;
-    ctx.lineWidth = isSelected ? 1.6 : 1.1;
-    roundedRectPath(ctx, bx, by, boxW, boxH, 4);
-    ctx.fill();
-    ctx.stroke();
+      ctx.fillStyle = theme.legendBg;
+      ctx.strokeStyle = isSelected ? '#059669' : m.color || theme.legendBorder;
+      ctx.lineWidth = isSelected ? 1.6 : 1.1;
+      roundedRectPath(ctx, bx, by, boxW, boxH, 4);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillStyle = theme.fg;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(caption, bx + 6, by + boxH / 2);
+      ctx.fillStyle = theme.fg;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(caption, bx + 6, by + boxH / 2);
+    }
     ctx.restore();
   }
 
@@ -330,6 +333,101 @@ export function drawMarkersAndAnnotations(
         }
       }
     }
+    ctx.restore();
+  }
+}
+
+/**
+ * Render cursor-following spans dynamically at 60fps on the overlay canvas,
+ * plus crisp selection outlines and edge resize handles for whichever span is selected.
+ */
+export function drawDynamicAndSelectedSpans(
+  ctx: CanvasRenderingContext2D,
+  layout: PlotLayout,
+  figure: FigureConfig,
+  cursors: CursorState,
+  theme: PlotThemeTokens,
+  overlay: CanvasOverlayState
+): void {
+  if (figure.spans.length === 0) return;
+  const inferredXUnit = figure.xLabel.match(/\[([^\]]+)\]/)?.[1] ?? '';
+  const xUnit = overlay.xUnit ?? inferredXUnit;
+
+  for (const span of figure.spans) {
+    const sub = layout.subplots.find((s) => s.index === span.subplot);
+    if (!sub || sub.kind !== 'analog') continue;
+    const isSelected = overlay.selectedItem?.kind === 'span' && overlay.selectedItem.id === span.id;
+    if (!span.followCursors && !isSelected) continue;
+
+    const { min, max, label, active } = resolveSpanBounds(span, cursors, xUnit);
+    if (!active) continue;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sub.x, sub.y, sub.width, sub.height);
+    ctx.clip();
+
+    if (span.orientation === 'v') {
+      const px0 = mapValueToPx(min, layout.xDomain, sub.x, sub.width);
+      const px1 = mapValueToPx(max, layout.xDomain, sub.x, sub.width);
+      const left = Math.min(px0, px1);
+      const rw = Math.abs(px1 - px0);
+
+      if (span.followCursors) {
+        const rawFill = span.color || theme.cursorB;
+        ctx.fillStyle = rawFill;
+        const alpha = typeof span.opacity === 'number' ? span.opacity : 0.16;
+        if (rawFill.startsWith('#')) ctx.globalAlpha = Math.max(0.02, Math.min(0.85, alpha));
+        ctx.fillRect(left, sub.y, rw, sub.height);
+        ctx.globalAlpha = 1;
+        if (span.showLabel !== false && label && rw >= 34) {
+          ctx.font = `600 10px ${theme.fontFamily}`;
+          ctx.fillStyle = theme.muted;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(label, left + rw / 2, sub.y + 20, Math.max(20, rw - 10));
+        }
+      }
+
+      if (isSelected) {
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 3]);
+        ctx.strokeRect(left + 0.5, sub.y + 0.5, Math.max(1, rw - 1), sub.height - 1);
+        ctx.setLineDash([]);
+        if (!span.followCursors) {
+          const midY = sub.y + sub.height / 2;
+          for (const ex of [left, left + rw]) {
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#059669';
+            ctx.lineWidth = 2;
+            roundedRectPath(ctx, ex - 4, midY - 12, 8, 24, 3);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+    } else if (isSelected) {
+      const py0 = mapValueToPx(min, sub.yLeft, sub.y, sub.height, true);
+      const py1 = mapValueToPx(max, sub.yLeft, sub.y, sub.height, true);
+      const top = Math.min(py0, py1);
+      const rh = Math.abs(py1 - py0);
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 3]);
+      ctx.strokeRect(sub.x + 0.5, top + 0.5, sub.width - 1, Math.max(1, rh - 1));
+      ctx.setLineDash([]);
+      const midX = sub.x + sub.width / 2;
+      for (const ey of [top, top + rh]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2;
+        roundedRectPath(ctx, midX - 12, ey - 4, 24, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 }

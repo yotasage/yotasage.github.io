@@ -11,10 +11,13 @@ import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from './layout';
 import { sampleAtX } from './measurements';
 import {
   CursorSnapMode,
+  CursorState,
   FigureConfig,
   PlotAnnotation,
   PlotMarker,
   ResolvedTrace,
+  ShadedSpanItem,
+  formatEng,
 } from './types';
 
 export interface SnappedPoint {
@@ -44,6 +47,110 @@ export interface MarkerHitResult {
 export interface AnnotationHitResult {
   annotation: PlotAnnotation;
   handle: 'body' | 'tip' | 'tail';
+}
+
+export interface SpanHitResult {
+  span: ShadedSpanItem;
+  handle: 'body' | 'min' | 'max';
+}
+
+export type CursorHitResult = 'cursorA' | 'cursorB';
+
+/** Resolve effective [min, max] bounds and display label for a fixed or cursor-following span. */
+export function resolveSpanBounds(
+  span: ShadedSpanItem,
+  cursors?: CursorState | null,
+  xUnit = ''
+): { min: number; max: number; label: string; active: boolean } {
+  if (span.followCursors && span.orientation === 'v') {
+    if (!cursors) {
+      return { min: span.min, max: span.max, label: span.label, active: false };
+    }
+    const lo = Math.min(cursors.a, cursors.b);
+    const hi = Math.max(cursors.a, cursors.b);
+    const autoLabel = span.label.trim() ? span.label : `Δ=${formatEng(hi - lo, xUnit)}`;
+    return { min: lo, max: hi, label: autoLabel, active: cursors.enabled };
+  }
+  const lo = Math.min(span.min, span.max);
+  const hi = Math.max(span.min, span.max);
+  return { min: lo, max: hi, label: span.label, active: true };
+}
+
+/** Hit-test vertical A/B cursors strictly within a pixel tolerance (prevents accidental misclick jumps). */
+export function hitTestCursor(
+  px: number,
+  py: number,
+  cursors: CursorState,
+  layout: PlotLayout,
+  tolerancePx = 9
+): CursorHitResult | null {
+  if (!cursors.enabled || layout.isHistogram || layout.isXY || layout.subplots.length === 0) {
+    return null;
+  }
+  const first = layout.subplots[0];
+  const last = layout.subplots[layout.subplots.length - 1];
+  if (py < first.y - 6 || py > last.y + last.height + 6) return null;
+  const axPx = mapValueToPx(cursors.a, layout.xDomain, first.x, first.width);
+  const bxPx = mapValueToPx(cursors.b, layout.xDomain, first.x, first.width);
+  const distA = Math.abs(px - axPx);
+  const distB = Math.abs(px - bxPx);
+  if (distA <= tolerancePx || distB <= tolerancePx) {
+    return distA <= distB ? 'cursorA' : 'cursorB';
+  }
+  return null;
+}
+
+/** Hit-test shaded spans (body and resizable min/max edges for fixed spans). */
+export function hitTestSpan(
+  px: number,
+  py: number,
+  spans: ShadedSpanItem[],
+  layout: PlotLayout,
+  cursors?: CursorState | null,
+  edgeTolerancePx = 7
+): SpanHitResult | null {
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const sp = spans[i];
+    const sub = layout.subplots.find((s) => s.index === sp.subplot);
+    if (!sub || sub.kind !== 'analog') continue;
+    const { min, max, active } = resolveSpanBounds(sp, cursors);
+    if (!active) continue;
+
+    if (sp.orientation === 'v') {
+      if (py < sub.y || py > sub.y + sub.height) continue;
+      const pMin = mapValueToPx(min, layout.xDomain, sub.x, sub.width);
+      const pMax = mapValueToPx(max, layout.xDomain, sub.x, sub.width);
+      const left = Math.min(pMin, pMax);
+      const right = Math.max(pMin, pMax);
+      if (!sp.followCursors) {
+        const dMin = Math.abs(px - pMin);
+        const dMax = Math.abs(px - pMax);
+        if (dMin <= edgeTolerancePx || dMax <= edgeTolerancePx) {
+          return { span: sp, handle: dMin <= dMax ? 'min' : 'max' };
+        }
+      }
+      if (px >= left && px <= right) {
+        return { span: sp, handle: 'body' };
+      }
+    } else {
+      if (px < sub.x || px > sub.x + sub.width) continue;
+      const pMin = mapValueToPx(min, sub.yLeft, sub.y, sub.height, true);
+      const pMax = mapValueToPx(max, sub.yLeft, sub.y, sub.height, true);
+      const top = Math.min(pMin, pMax);
+      const bot = Math.max(pMin, pMax);
+      if (!sp.followCursors) {
+        const dMin = Math.abs(py - pMin);
+        const dMax = Math.abs(py - pMax);
+        if (dMin <= edgeTolerancePx || dMax <= edgeTolerancePx) {
+          return { span: sp, handle: dMin <= dMax ? 'min' : 'max' };
+        }
+      }
+      if (py >= top && py <= bot) {
+        return { span: sp, handle: 'body' };
+      }
+    }
+  }
+  return null;
 }
 
 export interface SubplotDropTarget {
@@ -404,11 +511,13 @@ export function hitTestMarker(
     if (Math.hypot(px - mx, py - my) <= radiusPx) {
       return { marker: m, handle: 'pin' };
     }
-    const estChars = Math.max(14, (m.label ? m.label.length + 1 : 0) + 18);
-    const estW = estChars * 6.5 + 14;
-    const { bx, by, boxW, boxH } = computeMarkerLabelRect(m, mx, my, sub, estW, 20);
-    if (px >= bx - 3 && px <= bx + boxW + 3 && py >= by - 3 && py <= by + boxH + 3) {
-      return { marker: m, handle: 'label' };
+    if (m.showLabel !== false) {
+      const estChars = Math.max(14, (m.label ? m.label.length + 1 : 0) + 18);
+      const estW = estChars * 6.5 + 14;
+      const { bx, by, boxW, boxH } = computeMarkerLabelRect(m, mx, my, sub, estW, 20);
+      if (px >= bx - 3 && px <= bx + boxW + 3 && py >= by - 3 && py <= by + boxH + 3) {
+        return { marker: m, handle: 'label' };
+      }
     }
   }
   return null;

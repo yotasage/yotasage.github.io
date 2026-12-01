@@ -8,7 +8,7 @@
  */
 
 import { formatDigitalValue } from '../waveforms/vcd';
-import { computeLegendBox, computeMarkerLabelRect } from './interaction';
+import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
 import { computeEyeDiagram } from './measurements';
 import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
@@ -223,18 +223,21 @@ export async function exportPlotPdf(
     if (sub.kind === 'analog') {
       for (const span of figure.spans) {
         if (span.subplot !== sub.index) continue;
+        const { min, max, active } = resolveSpanBounds(span, cursors);
+        if (!active) continue;
         const fillCol = toRgb(span.color.startsWith('#') ? span.color : '#10b981');
+        const fillAlpha = typeof span.opacity === 'number' ? Math.max(0.02, Math.min(0.85, span.opacity)) : 0.16;
         if (span.orientation === 'v') {
-          const px0 = Math.max(sub.x, Math.min(sub.x + sub.width, mapValueToPx(span.min, layout.xDomain, sub.x, sub.width)));
-          const px1 = Math.max(sub.x, Math.min(sub.x + sub.width, mapValueToPx(span.max, layout.xDomain, sub.x, sub.width)));
+          const px0 = Math.max(sub.x, Math.min(sub.x + sub.width, mapValueToPx(min, layout.xDomain, sub.x, sub.width)));
+          const px1 = Math.max(sub.x, Math.min(sub.x + sub.width, mapValueToPx(max, layout.xDomain, sub.x, sub.width)));
           if (Math.abs(px1 - px0) > 0.5) {
-            page.drawRectangle({ x: Math.min(px0, px1), y: toPdfY(sub.y + sub.height), width: Math.abs(px1 - px0), height: sub.height, color: fillCol, opacity: 0.16 });
+            page.drawRectangle({ x: Math.min(px0, px1), y: toPdfY(sub.y + sub.height), width: Math.abs(px1 - px0), height: sub.height, color: fillCol, opacity: fillAlpha });
           }
         } else {
-          const py0 = Math.max(sub.y, Math.min(sub.y + sub.height, mapValueToPx(span.min, sub.yLeft, sub.y, sub.height, true)));
-          const py1 = Math.max(sub.y, Math.min(sub.y + sub.height, mapValueToPx(span.max, sub.yLeft, sub.y, sub.height, true)));
+          const py0 = Math.max(sub.y, Math.min(sub.y + sub.height, mapValueToPx(min, sub.yLeft, sub.y, sub.height, true)));
+          const py1 = Math.max(sub.y, Math.min(sub.y + sub.height, mapValueToPx(max, sub.yLeft, sub.y, sub.height, true)));
           if (Math.abs(py1 - py0) > 0.5) {
-            page.drawRectangle({ x: sub.x, y: toPdfY(Math.max(py0, py1)), width: sub.width, height: Math.abs(py1 - py0), color: fillCol, opacity: 0.16 });
+            page.drawRectangle({ x: sub.x, y: toPdfY(Math.max(py0, py1)), width: sub.width, height: Math.abs(py1 - py0), color: fillCol, opacity: fillAlpha });
           }
         }
       }
@@ -551,7 +554,7 @@ export async function exportPlotPdf(
     const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
     const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     page.drawCircle({ x: px, y: toPdfY(py), size: 3.5, color: toRgb(m.color || theme.cursorA) });
-    if (m.label) {
+    if (m.showLabel !== false && m.label) {
       const safe = pdfSafeText(m.label);
       const rect = computeMarkerLabelRect(m, px, py, sub, Math.max(40, safe.length * 5.5 + 12), 18);
       page.drawText(safe, { x: rect.bx + 4, y: toPdfY(rect.by + 12), size: 8.5, font: fontBold, color: cFg });

@@ -90,6 +90,12 @@ export interface ShadedSpanItem {
   label: string;
   color: string;
   subplot: number;
+  /** Optional fill opacity (0..1, default 0.16). */
+  opacity?: number;
+  /** When true on a vertical span, dynamically shades the region between Cursor A and Cursor B. */
+  followCursors?: boolean;
+  /** Show/hide the span label on the plot (default true). */
+  showLabel?: boolean;
 }
 
 export interface PlotMarker {
@@ -104,6 +110,8 @@ export interface PlotMarker {
   /** Optional user-dragged pixel offset of the marker's callout textbox relative to the pin. */
   labelDx?: number;
   labelDy?: number;
+  /** Show/hide the marker's callout textbox and leader line (default true). */
+  showLabel?: boolean;
 }
 
 export interface PlotAnnotation {
