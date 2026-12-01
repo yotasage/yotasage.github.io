@@ -24,7 +24,7 @@ const SHORTCUT_GROUPS: { title: string; items: { keys: string; desc: string }[] 
   {
     title: 'Navigation & Zoom',
     items: [
-      { keys: 'Right-drag', desc: '2D box zoom (outside axes: X-only zoom)' },
+      { keys: 'Right-drag', desc: '2D box zoom (outside axes or across subplots: X-only zoom)' },
       { keys: 'Right-click', desc: 'Open plot context menu' },
       { keys: 'Ctrl + Wheel', desc: 'Zoom X-axis at cursor' },
       { keys: 'Alt + Wheel', desc: 'Zoom Y-axis at cursor' },

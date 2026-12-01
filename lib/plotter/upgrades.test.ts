@@ -6,20 +6,27 @@ import { exportPlotPdf } from './exportPdf';
 import { exportPlotSvg } from './exportSvg';
 import { exportPlotTikz, generateMatplotlibCode } from './exportCode';
 import {
+  applySubplotYLimits,
   canUndo,
+  clearSubplotYLimits,
   createHistory,
   createZoomHistory,
+  extractSubplotYLimits,
+  hasSubplotYLimits,
   pushHistory,
   pushZoomView,
   redoHistory,
   undoHistory,
   zoomBack,
+  zoomEntryFromFigure,
   zoomForward,
 } from './history';
 import {
+  doesDragCrossSubplots,
   hitTestCursor,
   hitTestMarker,
   hitTestSpan,
+  resolveBoxZoomRect,
   resolveSpanBounds,
 } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
@@ -366,3 +373,184 @@ test('Marker showLabel: false hides callout label in hit-testing and SVG/Matplot
   assert.ok(!tikz.includes('SecretCalloutText'));
   assert.ok(tikz.includes('opacity=0.22'));
 });
+
+test('Right-drag box zoom crossing between subplots switches to X-only zoom spanning all subplots', () => {
+  const preset = PLOTTER_PRESETS[0].build();
+  preset.figure.subplotMode = 'stacked';
+  const resolved = preset.traces
+    .map((cfg) => {
+      const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
+      const ch = ds?.channels.find((c) => c.id === cfg.channelId);
+      return ds && ch
+        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        : null;
+    })
+    .filter((v): v is NonNullable<typeof v> => v !== null);
+
+  const layout = computePlotLayout(resolved, preset.figure, 900, 480);
+  assert.ok(layout.subplots.length >= 2);
+  const sub0 = layout.subplots[0];
+  const sub1 = layout.subplots[1];
+  const lastSub = layout.subplots[layout.subplots.length - 1];
+
+  const x0 = sub0.x + sub0.width * 0.25;
+  const x1 = sub0.x + sub0.width * 0.65;
+  const yIn0 = sub0.y + sub0.height * 0.5;
+  const yIn0Lower = sub0.y + sub0.height * 0.85;
+  const yIn1 = sub1.y + sub1.height * 0.4;
+
+  // Same subplot: stays 2D box zoom
+  assert.equal(doesDragCrossSubplots(yIn0, yIn0Lower, sub0.index, layout), false);
+  const sameBox = resolveBoxZoomRect(x0, yIn0, x1, yIn0Lower, sub0.index, false, true, layout);
+  assert.ok(sameBox);
+  assert.equal(sameBox.xOnly, false);
+  assert.equal(sameBox.crossedSubplots, false);
+  assert.equal(sameBox.y0, yIn0);
+  assert.equal(sameBox.y1, yIn0Lower);
+
+  // Overshooting slightly above top subplot into title margin (no subplot above): stays 2D box zoom clamped to sub0
+  const aboveBox = resolveBoxZoomRect(x0, yIn0, x1, 4, sub0.index, false, true, layout);
+  assert.ok(aboveBox);
+  assert.equal(aboveBox.xOnly, false);
+  assert.equal(aboveBox.y1, sub0.y);
+
+  // Crossing downward from subplot 0 into subplot 1 with right button: switches to X-only spanning all subplots
+  assert.equal(doesDragCrossSubplots(yIn0, yIn1, sub0.index, layout), true);
+  const crossDown = resolveBoxZoomRect(x0, yIn0, x1, yIn1, sub0.index, false, true, layout);
+  assert.ok(crossDown);
+  assert.equal(crossDown.xOnly, true);
+  assert.equal(crossDown.crossedSubplots, true);
+  assert.equal(crossDown.y0, sub0.y);
+  assert.equal(crossDown.y1, lastSub.y + lastSub.height);
+
+  // Crossing upward from subplot 1 into subplot 0 with right button: switches to X-only spanning all subplots
+  assert.equal(doesDragCrossSubplots(yIn1, yIn0, sub1.index, layout), true);
+  const crossUp = resolveBoxZoomRect(x0, yIn1, x1, yIn0, sub1.index, false, true, layout);
+  assert.ok(crossUp);
+  assert.equal(crossUp.xOnly, true);
+  assert.equal(crossUp.crossedSubplots, true);
+  assert.equal(crossUp.y0, sub0.y);
+  assert.equal(crossUp.y1, lastSub.y + lastSub.height);
+
+  // Left-button box zoom tool (allowCrossSubplotXOnly = false) stays 2D clamped to starting subplot
+  const leftCross = resolveBoxZoomRect(x0, yIn0, x1, yIn1, sub0.index, false, false, layout);
+  assert.ok(leftCross);
+  assert.equal(leftCross.xOnly, false);
+  assert.equal(leftCross.y1, sub0.y + sub0.height);
+
+  // Mixed-signal VCD + Analog preset: right-drag from analog bottom subplot up into digital top subplot -> X-only
+  const vcdPreset = PLOTTER_PRESETS.find((p) => p.id === 'mixed-vcd')!.build();
+  const vcdResolved = vcdPreset.traces
+    .map((cfg) => {
+      const ds = vcdPreset.datasets.find((d) => d.id === cfg.datasetId);
+      const ch = ds?.channels.find((c) => c.id === cfg.channelId);
+      return ds && ch
+        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        : null;
+    })
+    .filter((v): v is NonNullable<typeof v> => v !== null);
+  const vcdLayout = computePlotLayout(vcdResolved, vcdPreset.figure, 900, 480);
+  assert.equal(vcdLayout.subplots.length, 2);
+  const digSub = vcdLayout.subplots[0];
+  const anaSub = vcdLayout.subplots[1];
+  const vcdCross = resolveBoxZoomRect(
+    anaSub.x + 100,
+    anaSub.y + anaSub.height * 0.5,
+    anaSub.x + 300,
+    digSub.y + digSub.height * 0.5,
+    anaSub.index,
+    false,
+    true,
+    vcdLayout
+  );
+  assert.ok(vcdCross);
+  assert.equal(vcdCross.xOnly, true);
+  assert.equal(vcdCross.crossedSubplots, true);
+  assert.equal(vcdCross.y0, digSub.y);
+  assert.equal(vcdCross.y1, anaSub.y + anaSub.height);
+});
+
+test('Resetting view clears per-subplot Y limits while preserving labels/weights and restoring full Y auto-range', () => {
+  const preset = PLOTTER_PRESETS[0].build();
+  preset.figure.subplotMode = 'stacked';
+  preset.figure.subplotConfigs = {
+    0: { yLeftLabel: 'Input [V]', heightWeight: 1.4 },
+    1: { yLeftLabel: 'Output TT [V]', heightWeight: 1.0 },
+  };
+  const resolved = preset.traces
+    .map((cfg) => {
+      const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
+      const ch = ds?.channels.find((c) => c.id === cfg.channelId);
+      return ds && ch
+        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        : null;
+    })
+    .filter((v): v is NonNullable<typeof v> => v !== null);
+
+  const initialLayout = computePlotLayout(resolved, preset.figure, 900, 480);
+  const fullSub0YMin = initialLayout.subplots[0].yLeft.min;
+  const fullSub0YMax = initialLayout.subplots[0].yLeft.max;
+  const fullSub1YMin = initialLayout.subplots[1].yLeft.min;
+  const fullSub1YMax = initialLayout.subplots[1].yLeft.max;
+
+  // Simulate 2D box zoom inside subplot 0 and Alt+wheel Y zoom inside subplot 1
+  const zoomedFig = {
+    ...preset.figure,
+    xLim: [2e-6, 8e-6] as [number, number],
+    subplotConfigs: {
+      ...preset.figure.subplotConfigs,
+      0: { ...preset.figure.subplotConfigs[0], yLeftLim: [1.0, 2.2] as [number, number] },
+      1: { ...preset.figure.subplotConfigs[1], yLeftLim: [1.5, 3.0] as [number, number] },
+    },
+  };
+  assert.equal(hasSubplotYLimits(zoomedFig.subplotConfigs), true);
+  assert.deepEqual(extractSubplotYLimits(zoomedFig.subplotConfigs), {
+    0: [1.0, 2.2],
+    1: [1.5, 3.0],
+  });
+
+  const zoomedLayout = computePlotLayout(resolved, zoomedFig, 900, 480);
+  assert.equal(zoomedLayout.subplots[0].yLeft.min, 1.0);
+  assert.equal(zoomedLayout.subplots[0].yLeft.max, 2.2);
+  assert.equal(zoomedLayout.subplots[1].yLeft.min, 1.5);
+  assert.equal(zoomedLayout.subplots[1].yLeft.max, 3.0);
+
+  // Reset view clears xLim, yLeftLim, yRightLim, and all per-subplot yLeftLim while keeping labels & height weights
+  const resetSubCfgs = clearSubplotYLimits(zoomedFig.subplotConfigs);
+  assert.equal(hasSubplotYLimits(resetSubCfgs), false);
+  assert.equal(resetSubCfgs?.[0]?.yLeftLabel, 'Input [V]');
+  assert.equal(resetSubCfgs?.[0]?.heightWeight, 1.4);
+  assert.equal(resetSubCfgs?.[0]?.yLeftLim, undefined);
+  assert.equal(resetSubCfgs?.[1]?.yLeftLim, undefined);
+
+  const resetFig = {
+    ...zoomedFig,
+    xLim: null,
+    yLeftLim: null,
+    yRightLim: null,
+    subplotConfigs: resetSubCfgs,
+  };
+  const resetLayout = computePlotLayout(resolved, resetFig, 900, 480);
+  assert.ok(Math.abs(resetLayout.subplots[0].yLeft.min - fullSub0YMin) < 1e-12);
+  assert.ok(Math.abs(resetLayout.subplots[0].yLeft.max - fullSub0YMax) < 1e-12);
+  assert.ok(Math.abs(resetLayout.subplots[1].yLeft.min - fullSub1YMin) < 1e-12);
+  assert.ok(Math.abs(resetLayout.subplots[1].yLeft.max - fullSub1YMax) < 1e-12);
+
+  // Zoom history records and restores per-subplot Y limits on back/forward
+  let zh = createZoomHistory(zoomEntryFromFigure(preset.figure));
+  zh = pushZoomView(zh, zoomEntryFromFigure(zoomedFig));
+  zh = pushZoomView(zh, zoomEntryFromFigure(resetFig));
+  const back1 = zoomBack(zh);
+  assert.ok(back1.entry);
+  const restoredZoomed = applySubplotYLimits(resetFig.subplotConfigs, back1.entry.subplotYLimits);
+  assert.deepEqual(restoredZoomed?.[0]?.yLeftLim, [1.0, 2.2]);
+  assert.equal(restoredZoomed?.[0]?.yLeftLabel, 'Input [V]');
+  const back2 = zoomBack(back1.history);
+  assert.ok(back2.entry);
+  const restoredFull = applySubplotYLimits(restoredZoomed, back2.entry.subplotYLimits);
+  assert.equal(hasSubplotYLimits(restoredFull), false);
+  assert.equal(restoredFull?.[0]?.yLeftLabel, 'Input [V]');
+  const fwd = zoomForward(back2.history);
+  assert.deepEqual(fwd.entry?.subplotYLimits, { 0: [1.0, 2.2], 1: [1.5, 3.0] });
+});
+

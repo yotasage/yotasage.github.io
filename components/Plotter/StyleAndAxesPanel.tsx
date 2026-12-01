@@ -10,6 +10,7 @@ import {
 import SiNumberInput from './SiNumberInput';
 import { useI18n } from '../../lib/ui/i18n';
 import { generateMatplotlibCode } from '../../lib/plotter/exporters';
+import { hasSubplotYLimits } from '../../lib/plotter/history';
 import {
   CursorState,
   FigureConfig,
@@ -203,7 +204,8 @@ export default function StyleAndAxesPanel({
       figure.yLeftLim ||
       figure.yRightLim ||
       figure.homeXLim ||
-      figure.homeYLeftLim
+      figure.homeYLeftLim ||
+      hasSubplotYLimits(figure.subplotConfigs)
   );
 
   return (

@@ -678,7 +678,8 @@ export function computePlotLayout(
       sIdx === 0 && !isDig && !isHistogram
         ? applyPartialLimits(dataYLMin, dataYLMax, figure.homeYLeftLim)
         : null;
-    const subExplicitY = !isDig && !isHistogram ? subCfg?.yLeftLim ?? null : null;
+    const subExplicitY =
+      orderedKeys.length > 1 && !isDig && !isHistogram ? subCfg?.yLeftLim ?? null : null;
     const explicitYL =
       Boolean(subExplicitY) || (sIdx === 0 && !isDig && !isHistogram && Boolean(figure.yLeftLim || homeYResolved));
 

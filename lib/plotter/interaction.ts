@@ -174,6 +174,83 @@ export function findSubplotAtPx(
   return null;
 }
 
+export interface ResolvedBoxZoom {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  xOnly: boolean;
+  crossedSubplots: boolean;
+}
+
+/**
+ * Determine whether a drag from startY (originating inside startSubplotIdx)
+ * crosses vertically into any other subplot in the layout.
+ */
+export function doesDragCrossSubplots(
+  startY: number,
+  currentY: number,
+  startSubplotIdx: number,
+  layout: PlotLayout
+): boolean {
+  if (layout.subplots.length < 2) return false;
+  const minY = Math.min(startY, currentY);
+  const maxY = Math.max(startY, currentY);
+  for (const other of layout.subplots) {
+    if (other.index === startSubplotIdx) continue;
+    if (maxY >= other.y && minY <= other.y + other.height) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolve the effective zoom box rectangle and whether zoom should be X-axis only.
+ * Right-button drags that start outside axes, start in a digital subplot, or cross
+ * from one subplot into another zoom strictly along the shared X axis.
+ */
+export function resolveBoxZoomRect(
+  startPx: number,
+  startPy: number,
+  currentPx: number,
+  currentPy: number,
+  startSubplotIdx: number,
+  baseXOnly: boolean,
+  allowCrossSubplotXOnly: boolean,
+  layout: PlotLayout
+): ResolvedBoxZoom | null {
+  if (layout.subplots.length === 0) return null;
+  const startSub = layout.subplots.find((s) => s.index === startSubplotIdx) ?? layout.subplots[0];
+  const crossedSubplots =
+    allowCrossSubplotXOnly &&
+    !baseXOnly &&
+    doesDragCrossSubplots(startPy, currentPy, startSub.index, layout);
+  const xOnly = baseXOnly || startSub.kind !== 'analog' || crossedSubplots;
+
+  if (xOnly) {
+    const first = layout.subplots[0];
+    const last = layout.subplots[layout.subplots.length - 1];
+    return {
+      x0: Math.max(first.x, Math.min(first.x + first.width, startPx)),
+      y0: first.y,
+      x1: Math.max(first.x, Math.min(first.x + first.width, currentPx)),
+      y1: last.y + last.height,
+      xOnly: true,
+      crossedSubplots,
+    };
+  }
+
+  return {
+    x0: Math.max(startSub.x, Math.min(startSub.x + startSub.width, startPx)),
+    y0: Math.max(startSub.y, Math.min(startSub.y + startSub.height, startPy)),
+    x1: Math.max(startSub.x, Math.min(startSub.x + startSub.width, currentPx)),
+    y1: Math.max(startSub.y, Math.min(startSub.y + startSub.height, currentPy)),
+    xOnly: false,
+    crossedSubplots: false,
+  };
+}
+
 /** Find nearest sample index to targetX on a monotonic or semi-monotonic X array. */
 function findNearestSampleIndex(x: Float64Array, targetX: number): number {
   const n = x.length;

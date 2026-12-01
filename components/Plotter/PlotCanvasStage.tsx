@@ -319,6 +319,11 @@ export default function PlotCanvasStage({
         setTool('arrow');
         return;
       }
+      if (k === 'r') {
+        e.preventDefault();
+        onResetZoom();
+        return;
+      }
       if (e.key === '?') {
         e.preventDefault();
         onOpenShortcuts();
@@ -381,6 +386,7 @@ export default function PlotCanvasStage({
     selectedTraceId,
     onUpdateFigure,
     onSelectItem,
+    onResetZoom,
     onOpenShortcuts,
   ]);
 

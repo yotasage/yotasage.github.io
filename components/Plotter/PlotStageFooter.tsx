@@ -6,6 +6,7 @@ import {
 import ColorSwatchPicker from './ColorSwatchPicker';
 import SiNumberInput from './SiNumberInput';
 import { useI18n } from '../../lib/ui/i18n';
+import { hasSubplotYLimits } from '../../lib/plotter/history';
 import { resolveCursorSample } from '../../lib/plotter/interaction';
 import {
   CursorSnapMode,
@@ -395,7 +396,12 @@ export default function PlotStageFooter({
             allowEmpty
             onCommit={(val) => applyHomeLim('y', 1, val)}
           />
-          {(figure.homeXLim || figure.homeYLeftLim || figure.xLim || figure.yLeftLim) && (
+          {(figure.homeXLim ||
+            figure.homeYLeftLim ||
+            figure.xLim ||
+            figure.yLeftLim ||
+            figure.yRightLim ||
+            hasSubplotYLimits(figure.subplotConfigs)) && (
             <button
               type="button"
               data-testid="quick-clear-limits"

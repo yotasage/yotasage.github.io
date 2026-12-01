@@ -9,15 +9,19 @@ import { copyPlotPngToClipboard, triggerDownload } from '../../lib/plotter/expor
 import {
   HistoryStack,
   ZoomHistory,
+  applySubplotYLimits,
   canRedo,
   canUndo,
+  clearSubplotYLimits,
   createHistory,
   createZoomHistory,
+  extractSubplotYLimits,
   pushHistory,
   pushZoomView,
   redoHistory,
   undoHistory,
   zoomBack,
+  zoomEntryFromFigure,
   zoomForward,
 } from '../../lib/plotter/history';
 import { alignChannelToX } from '../../lib/plotter/math';
@@ -81,11 +85,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     createHistory<PlotSnapshot>({ traces: initial.traces, figure: initial.figure }, 40)
   );
   const [zoomHist, setZoomHist] = useState<ZoomHistory>(() =>
-    createZoomHistory({
-      xLim: initial.figure.xLim,
-      yLeftLim: initial.figure.yLeftLim,
-      yRightLim: initial.figure.yRightLim,
-    })
+    createZoomHistory(zoomEntryFromFigure(initial.figure))
   );
   const [cursors, setCursors] = useState<CursorState>(initial.cursors);
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(
@@ -120,13 +120,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     if (!saved || saved.datasets.length === 0) return;
     setDatasets(saved.datasets);
     setHistory(createHistory({ traces: saved.traces, figure: saved.figure }, 40));
-    setZoomHist(
-      createZoomHistory({
-        xLim: saved.figure.xLim,
-        yLeftLim: saved.figure.yLeftLim,
-        yRightLim: saved.figure.yRightLim,
-      })
-    );
+    setZoomHist(createZoomHistory(zoomEntryFromFigure(saved.figure)));
     setCursors(saved.cursors);
     setSelectedTraceId(saved.selectedTraceId ?? saved.traces[0]?.id ?? null);
   }, []);
@@ -160,17 +154,23 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         }),
         recordHistory
       );
-      if (recordHistory && ('xLim' in patch || 'yLeftLim' in patch || 'yRightLim' in patch)) {
+      if (
+        recordHistory &&
+        ('xLim' in patch || 'yLeftLim' in patch || 'yRightLim' in patch || 'subplotConfigs' in patch)
+      ) {
+        const nextSubplotConfigs =
+          'subplotConfigs' in patch ? patch.subplotConfigs : figure.subplotConfigs;
         setZoomHist((zh) =>
           pushZoomView(zh, {
             xLim: 'xLim' in patch ? patch.xLim ?? null : figure.xLim,
             yLeftLim: 'yLeftLim' in patch ? patch.yLeftLim ?? null : figure.yLeftLim,
             yRightLim: 'yRightLim' in patch ? patch.yRightLim ?? null : figure.yRightLim,
+            subplotYLimits: extractSubplotYLimits(nextSubplotConfigs),
           })
         );
       }
     },
-    [commitSnapshot, figure.xLim, figure.yLeftLim, figure.yRightLim]
+    [commitSnapshot, figure.xLim, figure.yLeftLim, figure.yRightLim, figure.subplotConfigs]
   );
 
   const handleUndo = useCallback(() => {
@@ -193,6 +193,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
               xLim: res.entry!.xLim,
               yLeftLim: res.entry!.yLeftLim,
               yRightLim: res.entry!.yRightLim,
+              subplotConfigs: applySubplotYLimits(prev.figure.subplotConfigs, res.entry!.subplotYLimits),
             },
           }),
           false
@@ -214,6 +215,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
               xLim: res.entry!.xLim,
               yLeftLim: res.entry!.yLeftLim,
               yRightLim: res.entry!.yRightLim,
+              subplotConfigs: applySubplotYLimits(prev.figure.subplotConfigs, res.entry!.subplotYLimits),
             },
           }),
           false
@@ -257,13 +259,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       const built = preset.build();
       setDatasets(built.datasets);
       setHistory(createHistory({ traces: built.traces, figure: built.figure }, 40));
-      setZoomHist(
-        createZoomHistory({
-          xLim: built.figure.xLim,
-          yLeftLim: built.figure.yLeftLim,
-          yRightLim: built.figure.yRightLim,
-        })
-      );
+      setZoomHist(createZoomHistory(zoomEntryFromFigure(built.figure)));
       setCursors(built.cursors);
       setSelectedTraceId(built.traces[0]?.id ?? null);
       setSelectedItem(null);
@@ -380,9 +376,10 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
           yRightLim: null,
           homeXLim: null,
           homeYLeftLim: null,
+          subplotConfigs: clearSubplotYLimits(prev.figure.subplotConfigs),
         },
       }));
-      setZoomHist(createZoomHistory({ xLim: null, yLeftLim: null, yRightLim: null }));
+      setZoomHist(createZoomHistory());
     },
     [datasets, traces, figure.autoDualY, nextColor, commitSnapshot]
   );
@@ -395,13 +392,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       const ws = deserializeWorkspace(text);
       setDatasets(ws.datasets);
       setHistory(createHistory({ traces: ws.traces, figure: ws.figure }, 40));
-      setZoomHist(
-        createZoomHistory({
-          xLim: ws.figure.xLim,
-          yLeftLim: ws.figure.yLeftLim,
-          yRightLim: ws.figure.yRightLim,
-        })
-      );
+      setZoomHist(createZoomHistory(zoomEntryFromFigure(ws.figure)));
       setCursors(ws.cursors);
       setSelectedTraceId(ws.selectedTraceId ?? ws.traces[0]?.id ?? null);
       setSelectedItem(null);
@@ -612,8 +603,13 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   }, []);
 
   const handleResetZoom = useCallback(() => {
-    handleUpdateFigure({ xLim: null, yLeftLim: null, yRightLim: null });
-  }, [handleUpdateFigure]);
+    handleUpdateFigure({
+      xLim: null,
+      yLeftLim: null,
+      yRightLim: null,
+      subplotConfigs: clearSubplotYLimits(figure.subplotConfigs),
+    });
+  }, [handleUpdateFigure, figure.subplotConfigs]);
 
   const handleClearHomeLimits = useCallback(() => {
     handleUpdateFigure({
@@ -622,8 +618,9 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       yRightLim: null,
       homeXLim: null,
       homeYLeftLim: null,
+      subplotConfigs: clearSubplotYLimits(figure.subplotConfigs),
     });
-  }, [handleUpdateFigure]);
+  }, [handleUpdateFigure, figure.subplotConfigs]);
 
   const handleMoveTraceToSubplot = useCallback(
     (traceId: string, targetSubplot: number) => {

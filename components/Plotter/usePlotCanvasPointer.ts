@@ -14,6 +14,7 @@ import {
   hitTestSpan,
   hitTestSubplotDivider,
   hitTestTrace,
+  resolveBoxZoomRect,
   resolveDropSubplot,
   resolveSpanBounds,
   sampleAllVisibleAtX,
@@ -76,7 +77,7 @@ interface UsePlotCanvasPointerArgs {
 type DragState =
   | { kind: 'cursorA'; pointerId: number }
   | { kind: 'cursorB'; pointerId: number }
-  | { kind: 'boxZoom'; pointerId: number; x0: number; y0: number; subplotIdx: number; xOnly: boolean }
+  | { kind: 'boxZoom'; pointerId: number; x0: number; y0: number; subplotIdx: number; xOnly: boolean; rightButton: boolean }
   | {
       kind: 'pan';
       pointerId: number;
@@ -203,9 +204,10 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         kind: 'boxZoom',
         pointerId: e.pointerId,
         x0: px,
-        y0: xOnly ? sub.y : py,
+        y0: py,
         subplotIdx: sub.index,
         xOnly,
+        rightButton: true,
       };
       canvas?.setPointerCapture(e.pointerId);
       return;
@@ -373,6 +375,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         y0: py,
         subplotIdx: sub.index,
         xOnly: false,
+        rightButton: false,
       };
       zoomBoxRef.current = { x0: px, y0: py, x1: px, y1: py, xOnly: false };
       canvas?.setPointerCapture(e.pointerId);
@@ -518,15 +521,26 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       if (drag.kind === 'boxZoom') {
         const dist = Math.hypot(px - drag.x0, py - drag.y0);
         if (dist > 5) {
-          const sub = layout.subplots.find((s) => s.index === drag.subplotIdx) ?? layout.subplots[0];
-          zoomBoxRef.current = {
-            x0: drag.x0,
-            y0: drag.xOnly ? sub.y : drag.y0,
-            x1: px,
-            y1: drag.xOnly ? sub.y + sub.height : py,
-            xOnly: drag.xOnly,
-          };
-          scheduleOverlayRedraw();
+          const resolved = resolveBoxZoomRect(
+            drag.x0,
+            drag.y0,
+            px,
+            py,
+            drag.subplotIdx,
+            drag.xOnly,
+            drag.rightButton,
+            layout
+          );
+          if (resolved) {
+            zoomBoxRef.current = {
+              x0: resolved.x0,
+              y0: resolved.y0,
+              x1: resolved.x1,
+              y1: resolved.y1,
+              xOnly: resolved.xOnly,
+            };
+            scheduleOverlayRedraw();
+          }
         }
         return;
       }
@@ -853,13 +867,27 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const { px, py } = getLocalPx(e);
 
     if (drag.kind === 'boxZoom') {
-      const box = zoomBoxRef.current;
       zoomBoxRef.current = null;
       const rcStart = rightClickStartRef.current;
       rightClickStartRef.current = null;
 
+      const dragDist = Math.hypot(px - drag.x0, py - drag.y0);
+      const box =
+        dragDist > 5
+          ? resolveBoxZoomRect(
+              drag.x0,
+              drag.y0,
+              px,
+              py,
+              drag.subplotIdx,
+              drag.xOnly,
+              drag.rightButton,
+              layout
+            )
+          : null;
+
       if (!box || (Math.abs(box.x1 - box.x0) < 8 && (box.xOnly || Math.abs(box.y1 - box.y0) < 8))) {
-        if (rcStart && e.button === 2) {
+        if (rcStart && e.button === 2 && dragDist < 8) {
           const sub = findSubplotAtPx(rcStart.px, rcStart.py, layout) ?? layout.subplots[0];
           if (sub) {
             const snapped = snapPointToTrace(rcStart.px, rcStart.py, layout, 'closest', selectedTraceId);
