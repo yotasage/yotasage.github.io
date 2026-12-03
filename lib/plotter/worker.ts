@@ -3,7 +3,7 @@
  * (CSV/SPICE/VCD/WAV/NPY/JSON) and math expression evaluation off the main thread.
  */
 
-import { parseNpyBuffer, parseWavBuffer, parseWaveformText } from '../waveforms/loaders';
+import { parseNpzBufferAsync, parseNpyBuffer, parseWavBuffer, parseWaveformText } from '../waveforms/loaders';
 import { parseSpiceRawBuffer } from '../waveforms/spiceRaw';
 import { WaveformDataset } from '../waveforms/types';
 import { parseVcdText } from '../waveforms/vcd';
@@ -38,7 +38,7 @@ export type PlotterWorkerResponse =
   | { id: number; ok: true; dataset?: WaveformDataset; values?: Float64Array }
   | { id: number; ok: false; error: string };
 
-self.onmessage = (ev: MessageEvent<PlotterWorkerRequest>) => {
+self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
   const req = ev.data;
   try {
     if (req.type === 'parseBuffer') {
@@ -48,6 +48,8 @@ self.onmessage = (ev: MessageEvent<PlotterWorkerRequest>) => {
         dataset = parseSpiceRawBuffer(req.buffer, req.filename, req.runLabel);
       } else if (lower.endsWith('.npy')) {
         dataset = parseNpyBuffer(req.buffer, req.filename, { runLabel: req.runLabel });
+      } else if (lower.endsWith('.npz')) {
+        dataset = await parseNpzBufferAsync(req.buffer, req.filename, { runLabel: req.runLabel });
       } else if (lower.endsWith('.wav')) {
         dataset = parseWavBuffer(req.buffer, req.filename, { runLabel: req.runLabel });
       } else {

@@ -47,6 +47,7 @@ import { en as pdfPages5En, nb as pdfPages5Nb } from './i18n/pdfPages5';
 import { en as pdfPages6En, nb as pdfPages6Nb } from './i18n/pdfPages6';
 import { en as pdfToolsEn, nb as pdfToolsNb } from './i18n/pdfTools';
 import { en as plotterEn, nb as plotterNb } from './i18n/plotter';
+import { en as plotterStudioEn, nb as plotterStudioNb } from './i18n/plotterStudio';
 import { en as pythonEn, nb as pythonNb } from './i18n/python';
 import { en as pythonDisplayEn, nb as pythonDisplayNb } from './i18n/python-display';
 import { en as pythonExamplesEn, nb as pythonExamplesNb } from './i18n/python-examples';
@@ -100,6 +101,7 @@ export const en = {
   ...calculusIdentitiesEn,
   ...fftEn,
   ...plotterEn,
+  ...plotterStudioEn,
   ...simsetupEn,
   ...stimulusEn,
   ...smithCoreEn,
@@ -188,6 +190,7 @@ export const nb: Record<TranslationKey, string> = {
   ...calculusIdentitiesNb,
   ...fftNb,
   ...plotterNb,
+  ...plotterStudioNb,
   ...simsetupNb,
   ...stimulusNb,
   ...smithCoreNb,

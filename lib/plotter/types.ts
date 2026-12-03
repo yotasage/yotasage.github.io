@@ -29,14 +29,20 @@ export type PlotThemeChoice = 'auto' | PlotThemeId;
 export type LineStyle = 'solid' | 'dashed' | 'dotted' | 'dashdot';
 export type MarkerShape = 'none' | 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
 export type LegendPosition = 'upper-right' | 'upper-left' | 'lower-right' | 'lower-left' | 'outside-top' | 'none';
-export type InteractionTool = 'cursors' | 'zoom' | 'pan' | 'marker' | 'textbox' | 'arrow';
+export type InteractionTool = 'cursors' | 'zoom' | 'pan' | 'marker' | 'textbox' | 'arrow' | 'span';
 export type CursorSnapMode = 'free' | 'selected' | 'closest';
 export type TickFormatMode = 'si' | 'si-ascii' | 'plain' | 'sci';
 export type TickDirection = 'out' | 'in';
+export type EyeRenderStyle = 'persistence' | 'uniform';
+export type EyePaletteId = 'phosphor' | 'viridis' | 'thermal' | 'ice';
+export type CurveFitModel = 'poly' | 'exp' | 'gaussian' | 'damped-sine' | 'power';
+export type ProtocolKind = 'spi' | 'i2c' | 'uart' | 'can';
 
 export interface SubplotConfig {
   yLeftLim?: [number, number] | null;
+  yRightLim?: [number, number] | null;
   yLeftLabel?: string;
+  yLeftScale?: 'linear' | 'log';
   heightWeight?: number;
 }
 
@@ -61,6 +67,14 @@ export interface TraceConfig {
   expression?: string;
   /** Optional digital display radix override. */
   radix?: 'hex' | 'dec' | 'bin';
+  /** Non-destructive horizontal deskew X offset in X units. */
+  xOffset?: number;
+  /** Non-destructive vertical scale gain multiplier (default 1). */
+  yGain?: number;
+  /** Non-destructive vertical Y offset in Y units. */
+  yOffset?: number;
+  /** Optional companion trace ID for Fill-Between / PVT confidence envelope shading. */
+  fillBetweenTraceId?: string | null;
 }
 
 export interface ResolvedTrace {
@@ -112,6 +126,8 @@ export interface PlotMarker {
   labelDy?: number;
   /** Show/hide the marker's callout textbox and leader line (default true). */
   showLabel?: boolean;
+  /** Pin symbol shape (default diamond). */
+  shape?: MarkerShape;
 }
 
 export interface PlotAnnotation {
@@ -137,15 +153,20 @@ export interface PlotAnnotation {
   yAxis: 'left' | 'right';
 }
 
+export interface EyeMaskConfig {
+  enabled: boolean;
+  marginX: number;
+  marginY: number;
+}
+
 export interface EyeConfig {
-  /** Symbol period (1 UI) in X units (e.g. 1e-10 s for 10 Gbps). */
   uiPeriod: number;
-  /** Trigger / phase offset in X units. */
   triggerOffset: number;
-  /** Number of UIs shown horizontally (usually 2). */
   uiSpan: number;
-  /** Decision threshold for eye opening measurement (auto mid if null). */
   threshold: number | null;
+  renderStyle?: EyeRenderStyle;
+  palette?: EyePaletteId;
+  mask?: EyeMaskConfig;
 }
 
 export interface HistogramConfig {
@@ -158,6 +179,34 @@ export interface RegressionOverlayConfig {
   enabled: boolean;
   traceId: string | null;
   degree: 1 | 2 | 3;
+  model?: CurveFitModel;
+  showResiduals?: boolean;
+}
+
+export interface MiniFftConfig {
+  enabled: boolean;
+  window: 'full' | 'cursors';
+  traceId?: string | null;
+}
+
+export interface ProtocolDecoderConfig {
+  id: string;
+  protocol: ProtocolKind;
+  label: string;
+  enabled: boolean;
+  channels: Record<string, string>;
+  baudRate?: number;
+  threshold?: number;
+  subplot?: number;
+}
+
+export interface ViewBookmark {
+  id: string;
+  name: string;
+  xLim: [number, number] | null;
+  yLeftLim: [number, number] | null;
+  yRightLim: [number, number] | null;
+  subplotYLimits?: Record<number, [number, number]> | null;
 }
 
 export interface FigureConfig {
@@ -227,15 +276,56 @@ export interface FigureConfig {
   regression: RegressionOverlayConfig;
   /** Whether to include A/B cursors in exported figures. */
   exportShowCursors: boolean;
+  /** Optional uniform vertical offset separating overlaid traces (waterfall mode). */
+  waterfallOffset?: number;
+  /** Optional live docked mini-FFT spectrum subplot. */
+  miniFft?: MiniFftConfig;
+  /** Optional digital protocol decoders (SPI, I2C, UART, CAN). */
+  decoders?: ProtocolDecoderConfig[];
+  /** Saved viewport bookmarks for rapid inspection. */
+  bookmarks?: ViewBookmark[];
+}
+
+export interface PlotCursorItem {
+  id: string;
+  orientation: 'v' | 'h';
+  value: number;
+  label: string;
+  color: string;
+  /** Target analog subplot index (0..3) for horizontal cursors. */
+  subplot?: number;
+  /** Target Y-axis ('left' | 'right') for horizontal cursors. */
+  yAxis?: 'left' | 'right';
 }
 
 export interface CursorState {
   enabled: boolean;
   a: number;
   b: number;
+  aLabel?: string;
+  bLabel?: string;
+  aColor?: string;
+  bColor?: string;
   snapMode?: CursorSnapMode;
   aTraceId?: string | null;
   bTraceId?: string | null;
+  /** Lock ΔX spacing so dragging A or B moves both cursors together. */
+  lockDeltaX?: boolean;
+  /** Optional horizontal Y1/Y2 amplitude cursors. */
+  yEnabled?: boolean;
+  y1?: number;
+  y2?: number;
+  y1Label?: string;
+  y2Label?: string;
+  y1Color?: string;
+  y2Color?: string;
+  ySubplot?: number;
+  y1Subplot?: number;
+  y2Subplot?: number;
+  y1Axis?: 'left' | 'right';
+  y2Axis?: 'left' | 'right';
+  /** User-added vertical (V) and horizontal (H) cursors placed with V/H hotkeys. */
+  extraCursors?: PlotCursorItem[];
 }
 
 export interface StatsResult {

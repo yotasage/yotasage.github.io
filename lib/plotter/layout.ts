@@ -6,8 +6,10 @@
  */
 
 import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
+import { MiniFftResult, computeMiniFft } from './miniFft';
+import { decimateWithPyramid } from './pyramid';
 import { HistogramData, computeHistogram } from './stats';
-import { EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode } from './types';
+import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode } from './types';
 
 export interface TickMark {
   value: number;
@@ -29,12 +31,13 @@ export interface SubplotRect {
   y: number;
   width: number;
   height: number;
-  kind: 'analog' | 'digital';
+  kind: 'analog' | 'digital' | 'fft';
   traces: ResolvedTrace[];
   yLeft: AxisDomain;
   yRight: AxisDomain | null;
   yLeftLabel: string;
   yRightLabel: string;
+  fftXDomain?: AxisDomain | null;
 }
 
 export interface PlotLayout {
@@ -52,6 +55,40 @@ export interface PlotLayout {
   xLabel: string;
   cachedHistogram?: HistogramData | null;
   cachedEye?: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null;
+  cachedMiniFft?: MiniFftResult | null;
+}
+
+/**
+ * Apply non-destructive per-trace transforms (xOffset deskew, yGain, yOffset) and
+ * figure-level waterfall stacking offset without mutating source Float64Arrays.
+ */
+export function applyTraceTransforms(
+  traces: ResolvedTrace[],
+  figure: Pick<FigureConfig, 'waterfallOffset'>
+): ResolvedTrace[] {
+  const wf = figure.waterfallOffset ?? 0;
+  let analogRank = 0;
+  return traces.map((tr) => {
+    if (tr.kind !== 'analog') return tr;
+    const rank = tr.config.visible ? analogRank++ : 0;
+    const xOff = tr.config.xOffset ?? 0;
+    const yGain = tr.config.yGain ?? 1;
+    const yOff = (tr.config.yOffset ?? 0) + (tr.config.visible ? rank * wf : 0);
+    const hasX = Number.isFinite(xOff) && xOff !== 0;
+    const hasY = (Number.isFinite(yGain) && yGain !== 1) || (Number.isFinite(yOff) && yOff !== 0);
+    if (!hasX && !hasY) return tr;
+    let nextX = tr.x;
+    let nextY = tr.y;
+    if (hasX) {
+      nextX = new Float64Array(tr.x.length);
+      for (let i = 0; i < tr.x.length; i++) nextX[i] = tr.x[i] + xOff;
+    }
+    if (hasY) {
+      nextY = new Float64Array(tr.y.length);
+      for (let i = 0; i < tr.y.length; i++) nextY[i] = tr.y[i] * yGain + yOff;
+    }
+    return { ...tr, x: nextX, y: nextY };
+  });
 }
 
 interface ArrayBounds {
@@ -330,6 +367,11 @@ export function decimateSeries(
   const n = Math.min(x.length, y.length);
   if (n === 0) return { xs: [], ys: [] };
 
+  const pyr = decimateWithPyramid(x, y, xMin, xMax, maxBuckets);
+  if (pyr) {
+    return { xs: Array.from(pyr.xs), ys: Array.from(pyr.ys) };
+  }
+
   // O(log N) binary search visible window (with 1-sample margin on each side) for monotonic X
   let lo = 0;
   let hi = n - 1;
@@ -451,7 +493,8 @@ export function computePlotLayout(
   traces: ResolvedTrace[],
   figure: FigureConfig,
   width: number,
-  height: number
+  height: number,
+  cursors?: CursorState
 ): PlotLayout {
   const visible = traces.filter((t) => t.config.visible);
   const isHistogram = figure.mode === 'histogram';
@@ -579,9 +622,26 @@ export function computePlotLayout(
 
   const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap);
 
+  // Optional docked Live Mini-FFT bottom subplot
+  let cachedMiniFft: MiniFftResult | null = null;
+  const fftTargetTrace =
+    figure.miniFft?.enabled && !isHistogram && !isEye && !isXY
+      ? visible.find((t) => t.kind === 'analog' && t.config.id === figure.miniFft?.traceId) ??
+        visible.find((t) => t.kind === 'analog') ??
+        null
+      : null;
+  if (fftTargetTrace && figure.miniFft?.enabled) {
+    const useCursors = figure.miniFft.window === 'cursors' && cursors?.enabled;
+    const fMin = useCursors ? Math.min(cursors.a, cursors.b) : undefined;
+    const fMax = useCursors ? Math.max(cursors.a, cursors.b) : undefined;
+    cachedMiniFft = computeMiniFft(fftTargetTrace.x, fftTargetTrace.y, { xMin: fMin, xMax: fMax });
+  }
+  const hasMiniFft = Boolean(cachedMiniFft && fftTargetTrace);
+
   // Allocate vertical space among subplots (honoring custom draggable height weights)
-  const gapY = 18;
-  const availH = Math.max(80, height - marginTop - marginBottom - gapY * (orderedKeys.length - 1));
+  const gapY = hasMiniFft ? 26 : 18;
+  const totalSlots = orderedKeys.length + (hasMiniFft ? 1 : 0);
+  const availH = Math.max(80, height - marginTop - marginBottom - gapY * (totalSlots - 1));
   const availW = Math.max(120, width - marginLeft - marginRight);
 
   const weights = orderedKeys.map((k, sIdx) => {
@@ -593,6 +653,7 @@ export function computePlotLayout(
     const isDig = list.length > 0 && list.every((t) => t.kind === 'digital');
     return isDig ? Math.max(1.2, list.length * 0.36) : 1;
   });
+  if (hasMiniFft) weights.push(0.75);
   const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
 
   const subplots: SubplotRect[] = [];
@@ -700,7 +761,7 @@ export function computePlotLayout(
 
     const leftPad =
       explicitYL || isHistogram || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : 0.07;
-    const yLeftLog = figure.yLeftScale === 'log' && !isDig && !isHistogram;
+    const yLeftLog = (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log' && !isDig && !isHistogram;
     const yRemap =
       sIdx === 0 &&
       !yLeftLog &&
@@ -781,6 +842,34 @@ export function computePlotLayout(
     curY += h + gapY;
   });
 
+  if (hasMiniFft && cachedMiniFft && fftTargetTrace) {
+    const fftH = (availH * weights[weights.length - 1]) / totalWeight;
+    let dbMin = Infinity;
+    let dbMax = -Infinity;
+    for (let i = 1; i < cachedMiniFft.magDb.length; i++) {
+      const v = cachedMiniFft.magDb[i];
+      if (v < dbMin) dbMin = v;
+      if (v > dbMax) dbMax = v;
+    }
+    if (!Number.isFinite(dbMax)) dbMax = 0;
+    dbMin = Math.max(dbMax - 110, Number.isFinite(dbMin) ? dbMin : dbMax - 80);
+    const fMax = cachedMiniFft.freqs[cachedMiniFft.freqs.length - 1] || 1;
+    subplots.push({
+      index: orderedKeys.length,
+      x: marginLeft,
+      y: curY,
+      width: availW,
+      height: fftH,
+      kind: 'fft',
+      traces: [fftTargetTrace],
+      yLeft: buildDomain(dbMin, dbMax + 6, false, 0, Math.max(3, Math.round(fftH / 44)), 'plain'),
+      yRight: null,
+      yLeftLabel: 'FFT [dB]',
+      yRightLabel: '',
+      fftXDomain: buildDomain(0, fMax, false, 0, width < 520 ? 5 : 7, xFmt),
+    });
+  }
+
   return {
     width,
     height,
@@ -796,5 +885,6 @@ export function computePlotLayout(
     xLabel,
     cachedHistogram,
     cachedEye,
+    cachedMiniFft,
   };
 }

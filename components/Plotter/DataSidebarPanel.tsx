@@ -1,3 +1,4 @@
+import { Table } from './StudioIcons';
 import { useMemo, useRef, useState } from 'react';
 import {
   IconAlertTriangle,
@@ -29,6 +30,7 @@ interface DataSidebarPanelProps {
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;
   onLoadWorkspaceFile: (file: File) => void;
+  onOpenDataTable?: () => void;
 }
 
 export default function DataSidebarPanel({
@@ -45,6 +47,7 @@ export default function DataSidebarPanel({
   onLoadPreset,
   onSaveWorkspace,
   onLoadWorkspaceFile,
+  onOpenDataTable,
 }: DataSidebarPanelProps) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -114,7 +117,7 @@ export default function DataSidebarPanel({
           ref={fileRef}
           type="file"
           multiple
-          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.wav,.json,.s1p,.s2p"
+          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p"
           style={{ display: 'none' }}
           onChange={(e) => {
             if (e.target.files?.length) onUploadFiles(e.target.files);
@@ -209,6 +212,18 @@ export default function DataSidebarPanel({
         >
           <IconFolderOpen size={14} />
         </button>
+        {onOpenDataTable && (
+          <button
+            type="button"
+            className={styles.iconBtn}
+            title={t('plotter.studio.dataTable')}
+            aria-label={t('plotter.studio.dataTable')}
+            data-testid="plotter-open-data-table"
+            onClick={onOpenDataTable}
+          >
+            <Table size={14} />
+          </button>
+        )}
         <input
           ref={wsFileRef}
           type="file"

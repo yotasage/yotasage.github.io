@@ -911,3 +911,82 @@ export function resolveDropSubplot(
 
   return null;
 }
+
+/** Hit-test horizontal Y1/Y2 cursors within pixel tolerance. */
+export function hitTestYCursor(
+  px: number,
+  py: number,
+  cursors: CursorState,
+  layout: PlotLayout,
+  tolerancePx = 9
+): 'y1' | 'y2' | null {
+  if (!cursors.yEnabled || layout.subplots.length === 0) return null;
+  const sub =
+    layout.subplots.find((s) => s.kind === 'analog' && s.index === (cursors.ySubplot ?? 0)) ??
+    layout.subplots.find((s) => s.kind === 'analog');
+  if (!sub || px < sub.x - 6 || px > sub.x + sub.width + 6) return null;
+  const y1 = cursors.y1 ?? sub.yLeft.min + (sub.yLeft.max - sub.yLeft.min) * 0.72;
+  const y2 = cursors.y2 ?? sub.yLeft.min + (sub.yLeft.max - sub.yLeft.min) * 0.28;
+  const py1 = mapValueToPx(y1, sub.yLeft, sub.y, sub.height, true);
+  const py2 = mapValueToPx(y2, sub.yLeft, sub.y, sub.height, true);
+  const d1 = Math.abs(py - py1);
+  const d2 = Math.abs(py - py2);
+  if (d1 <= tolerancePx || d2 <= tolerancePx) {
+    return d1 <= d2 ? 'y1' : 'y2';
+  }
+  return null;
+}
+
+export interface AxisStripHit {
+  axis: 'x' | 'yLeft' | 'yRight';
+  subplot: SubplotRect;
+}
+
+/** Hit-test the numeric axis tick strips for direct pan/wheel-zoom and axis popover double-click. */
+export function hitTestAxisStrip(
+  px: number,
+  py: number,
+  layout: PlotLayout
+): AxisStripHit | null {
+  if (layout.subplots.length === 0) return null;
+  const lastTime =
+    [...layout.subplots].reverse().find((s) => s.kind !== 'fft') ?? layout.subplots[layout.subplots.length - 1];
+  if (
+    lastTime &&
+    px >= lastTime.x &&
+    px <= lastTime.x + lastTime.width &&
+    py >= lastTime.y + lastTime.height &&
+    py <= lastTime.y + lastTime.height + 24
+  ) {
+    return { axis: 'x', subplot: lastTime };
+  }
+  for (const sub of layout.subplots) {
+    if (sub.kind !== 'analog') continue;
+    if (py >= sub.y && py <= sub.y + sub.height) {
+      if (px >= Math.max(0, sub.x - 48) && px < sub.x) {
+        return { axis: 'yLeft', subplot: sub };
+      }
+      if (sub.yRight && px > sub.x + sub.width && px <= sub.x + sub.width + 48) {
+        return { axis: 'yRight', subplot: sub };
+      }
+    }
+  }
+  return null;
+}
+
+/** Hit-test an individual trace row inside the legend box (distinguishing swatch vs label). */
+export function hitTestLegendItem(
+  px: number,
+  py: number,
+  layout: PlotLayout,
+  figure: FigureConfig
+): { traceId: string; swatchHit: boolean } | null {
+  const box = computeLegendBox(layout, figure);
+  if (!box || box.outsideTop) return null;
+  if (px < box.x || px > box.x + box.width || py < box.y || py > box.y + box.height) return null;
+  const row = Math.floor((py - box.y - box.padY) / box.rowH);
+  if (row < 0 || row >= box.items.length) return null;
+  const swatchHit = px <= box.x + box.padX + 22;
+  return { traceId: box.items[row].config.id, swatchHit };
+}
+

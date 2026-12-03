@@ -318,7 +318,7 @@ export function parseJsonWaveform(
   throw new Error('Unsupported JSON structure. Provide an array of objects or columnar arrays.');
 }
 
-/** Parse Touchstone RF S-parameter files (.s1p, .s2p). */
+/** Parse Touchstone RF S-parameter files (.s1p, .s2p, .s3p, .s4p). */
 export function parseTouchstoneText(
   text: string,
   filename: string,
@@ -326,8 +326,10 @@ export function parseTouchstoneText(
 ): WaveformDataset {
   let freqScale = 1e9;
   let fmt: 'db' | 'ma' | 'ri' = 'ma';
-  const rows: number[][] = [];
+  const extPortMatch = filename.toLowerCase().match(/\.s(\d+)p$/);
+  const extPorts = extPortMatch ? Math.max(1, Math.min(8, Number.parseInt(extPortMatch[1], 10))) : 0;
 
+  const rawLines: string[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.replace(/!.*$/, '').trim();
     if (!line) continue;
@@ -342,17 +344,47 @@ export function parseTouchstoneText(
       }
       continue;
     }
-    const nums = line.split(/\s+/).map(Number).filter(Number.isFinite);
-    if (nums.length >= 3) rows.push(nums);
+    if (line.startsWith('[')) continue;
+    rawLines.push(line);
   }
 
-  if (rows.length < 2) {
+  const allNums = rawLines.flatMap((line) => line.split(/\s+/).map(Number).filter(Number.isFinite));
+  const firstLineNums = rawLines[0] ? rawLines[0].split(/\s+/).map(Number).filter(Number.isFinite).length : 0;
+  const ports =
+    extPorts > 0
+      ? extPorts
+      : firstLineNums >= 33
+        ? 4
+        : firstLineNums >= 19
+          ? 3
+          : firstLineNums >= 9
+            ? 2
+            : 1;
+  const valuesPerPoint = 1 + 2 * ports * ports;
+  const n = Math.floor(allNums.length / valuesPerPoint);
+  if (n < 2) {
     throw new Error('Touchstone file contains fewer than 2 frequency points.');
   }
 
-  const isTwoPort = rows[0].length >= 9 || filename.toLowerCase().endsWith('.s2p');
-  const pairLabels = isTwoPort ? ['S11', 'S21', 'S12', 'S22'] : ['S11'];
-  const n = rows.length;
+  const rows: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    rows.push(allNums.slice(i * valuesPerPoint, (i + 1) * valuesPerPoint));
+  }
+
+  // Touchstone ordering: 2-port is S11, S21, S12, S22; N-port (N>=3) is row-major S11..S1N, S21..S2N, ...
+  const pairLabels: string[] = [];
+  if (ports === 1) {
+    pairLabels.push('S11');
+  } else if (ports === 2) {
+    pairLabels.push('S11', 'S21', 'S12', 'S22');
+  } else {
+    for (let r = 1; r <= ports; r++) {
+      for (let c = 1; c <= ports; c++) {
+        pairLabels.push(`S${r}${c}`);
+      }
+    }
+  }
+
   const x = new Float64Array(n);
   for (let i = 0; i < n; i++) x[i] = rows[i][0] * freqScale;
 
@@ -607,6 +639,93 @@ export function parseWavBuffer(
   };
 }
 
+/** Parse NumPy .npz ZIP archive containing multiple .npy arrays (lazy-loads fflate). */
+export async function parseNpzBufferAsync(
+  buffer: ArrayBuffer,
+  filename: string,
+  options: ParseOptions = {}
+): Promise<WaveformDataset> {
+  const { unzipSync } = await import('fflate');
+  const entries = unzipSync(new Uint8Array(buffer));
+  const npyNames = Object.keys(entries).filter((k) => k.toLowerCase().endsWith('.npy'));
+  if (npyNames.length === 0) {
+    throw new Error('NPZ archive contains no .npy arrays.');
+  }
+
+  const runLabel = options.runLabel || basenameNoExt(filename);
+  const parsed: Array<{ key: string; ds: WaveformDataset }> = [];
+  for (const name of npyNames) {
+    const raw = entries[name];
+    const slice = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+    try {
+      const ds = parseNpyBuffer(slice as ArrayBuffer, name, { runLabel });
+      parsed.push({ key: basenameNoExt(name), ds });
+    } catch {
+      // Skip unsupported multidimensional or string arrays inside the NPZ
+    }
+  }
+  if (parsed.length === 0) {
+    throw new Error('NPZ archive contained no supported 1D/2D numeric arrays.');
+  }
+
+  const xEntry = parsed.find((p) => /^(t|time|x|freq|frequency)$/i.test(p.key) && p.ds.channels.length === 1);
+  const targetLen = xEntry ? xEntry.ds.channels[0].values.length : parsed[0].ds.x.length;
+  const x = xEntry
+    ? new Float64Array(xEntry.ds.channels[0].values)
+    : (() => {
+        const arr = new Float64Array(targetLen);
+        for (let i = 0; i < targetLen; i++) arr[i] = i;
+        return arr;
+      })();
+  const xInfo = xEntry ? inferUnitFromName(xEntry.key) : { cleanName: 'Sample', unit: '' };
+  const channels: WaveformChannel[] = [];
+  const warnings: string[] = [];
+
+  for (const item of parsed) {
+    if (xEntry && item.key === xEntry.key) continue;
+    for (const ch of item.ds.channels) {
+      if (ch.values.length !== targetLen) {
+        warnings.push(`Skipped ${item.key} (length ${ch.values.length} ≠ ${targetLen}).`);
+        continue;
+      }
+      const label = item.ds.channels.length === 1 ? item.key : `${item.key}_${ch.name}`;
+      const info = inferUnitFromName(label);
+      channels.push({
+        id: makeWaveformId('ch', `${runLabel}:${label}`),
+        name: info.cleanName || label,
+        unit: info.unit,
+        kind: 'analog',
+        values: ch.values,
+        group: runLabel,
+      });
+    }
+  }
+
+  if (channels.length === 0 && xEntry) {
+    channels.push({
+      id: makeWaveformId('ch', `${runLabel}:${xEntry.key}`),
+      name: xEntry.key,
+      unit: xInfo.unit,
+      kind: 'analog',
+      values: xEntry.ds.channels[0].values,
+      group: runLabel,
+    });
+  }
+
+  return {
+    id: options.id || makeWaveformId('ds', `${filename}:${targetLen}`),
+    name: filename,
+    runLabel,
+    format: 'npy',
+    x,
+    xName: xInfo.cleanName || 'Sample',
+    xUnit: xInfo.unit,
+    sampleRateHz: estimateSampleRate(x, xInfo.unit),
+    channels,
+    warnings,
+  };
+}
+
 /** Auto-detect format and parse raw pasted text. */
 export function parseWaveformText(
   text: string,
@@ -621,7 +740,7 @@ export function parseWaveformText(
   if (lowerName.endsWith('.json') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return parseJsonWaveform(text, filename, options);
   }
-  if (/\.(s1p|s2p)$/i.test(lowerName) || /^#\s*(hz|khz|mhz|ghz)\s+s\s+/im.test(trimmed)) {
+  if (/\.(s[1-8]p)$/i.test(lowerName) || /^#\s*(hz|khz|mhz|ghz)\s+s\s+/im.test(trimmed)) {
     return parseTouchstoneText(text, filename, options);
   }
   if (lowerName.endsWith('.raw') || (/^Title:/m.test(trimmed) && /^Variables:/m.test(trimmed))) {
@@ -642,6 +761,9 @@ export async function parseWaveformFile(
   }
   if (lower.endsWith('.npy')) {
     return parseNpyBuffer(await file.arrayBuffer(), file.name, options);
+  }
+  if (lower.endsWith('.npz')) {
+    return parseNpzBufferAsync(await file.arrayBuffer(), file.name, options);
   }
   if (lower.endsWith('.wav')) {
     return parseWavBuffer(await file.arrayBuffer(), file.name, options);

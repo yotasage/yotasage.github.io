@@ -29,12 +29,17 @@ interface Token {
 
 const KNOWN_FUNCTIONS = new Set([
   'abs', 'sqrt', 'log', 'ln', 'log10', 'exp',
-  'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+  'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2',
   'db20', 'db10', 'sign', 'pow', 'min', 'max',
-  'clip', 'unwrap', 'diff', 'integ', 'movavg',
-  'detrend', 'norm', 'ch',
+  'clip', 'clamp', 'unwrap', 'diff', 'integ', 'movavg', 'smooth',
+  'detrend', 'norm', 'ch', 'rms', 'envelope', 'if',
   'savgol', 'lowpass', 'highpass', 'bandpass', 'delay',
 ]);
+
+const SI_MULT: Record<string, number> = {
+  f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6,
+  m: 1e-3, k: 1e3, K: 1e3, M: 1e6, meg: 1e6, MEG: 1e6, G: 1e9, T: 1e12,
+};
 
 function tokenize(expr: string): Token[] {
   const tokens: Token[] = [];
@@ -75,16 +80,30 @@ function tokenize(expr: string): Token[] {
       continue;
     }
 
-    // Number (supports scientific notation 1e-3)
+    // Number (supports scientific notation 1e-3 and SI suffixes like 1k, 2.5u, 10meg)
     if (/\d/.test(c) || (c === '.' && i + 1 < n && /\d/.test(expr[i + 1]))) {
       const start = i;
       while (i < n && /[\d.]/.test(expr[i])) i++;
-      if (i < n && (expr[i] === 'e' || expr[i] === 'E')) {
+      if (i < n && (expr[i] === 'e' || expr[i] === 'E') && i + 1 < n && /[\d+-]/.test(expr[i + 1])) {
         i++;
         if (i < n && (expr[i] === '+' || expr[i] === '-')) i++;
         while (i < n && /\d/.test(expr[i])) i++;
       }
-      tokens.push({ kind: 'num', value: expr.slice(start, i), pos: start });
+      const numStr = expr.slice(start, i);
+      let mult = 1;
+      const rem = expr.slice(i);
+      const megMatch = rem.match(/^(meg|MEG)(?![a-zA-Z0-9_])/);
+      if (megMatch) {
+        mult = 1e6;
+        i += 3;
+      } else if (i < n && Object.prototype.hasOwnProperty.call(SI_MULT, expr[i])) {
+        const nextCh = expr[i + 1];
+        if (!nextCh || !/[a-zA-Z0-9_]/.test(nextCh)) {
+          mult = SI_MULT[expr[i]];
+          i += 1;
+        }
+      }
+      tokens.push({ kind: 'num', value: String(Number.parseFloat(numStr) * mult), pos: start });
       continue;
     }
 
@@ -144,6 +163,19 @@ function tokenize(expr: string): Token[] {
         tokens.push({ kind: 'op', value: c, pos: i++ });
       }
       continue;
+    }
+
+    if ('<>!='.includes(c)) {
+      const two = expr.slice(i, i + 2);
+      if (two === '<=' || two === '>=' || two === '==' || two === '!=') {
+        tokens.push({ kind: 'op', value: two, pos: i });
+        i += 2;
+        continue;
+      }
+      if (c === '<' || c === '>') {
+        tokens.push({ kind: 'op', value: c, pos: i++ });
+        continue;
+      }
     }
 
     throw new Error(`Unexpected character "${c}" at position ${i}`);
@@ -341,28 +373,36 @@ function estimateDt(x: Float64Array): number {
   return Number.isFinite(dt) && dt > 0 ? dt : 1;
 }
 
-/** Zero-phase (forward + backward) 2nd-order Butterworth-like RC cascade lowpass filter. */
+/** Zero-phase 2nd-order Butterworth biquad (filtfilt) lowpass filter. */
 function computeLowpass(x: Float64Array, y: Float64Array, fc: number): Float64Array {
   const n = y.length;
-  if (n < 3 || !(fc > 0)) return new Float64Array(y);
-  const dt = estimateDt(x);
-  const rc = 1 / (2 * Math.PI * fc);
-  const alpha = dt / (rc + dt);
+  if (n < 4 || !(fc > 0)) return new Float64Array(y);
+  const fs = 1 / estimateDt(x);
+  const clampedFc = Math.min(fs * 0.45, Math.max(fs * 1e-5, fc));
+  const k = Math.tan((Math.PI * clampedFc) / fs);
+  const norm = 1 / (1 + Math.SQRT2 * k + k * k);
+  const b0 = k * k * norm;
+  const b1 = 2 * b0;
+  const b2 = b0;
+  const a1 = 2 * (k * k - 1) * norm;
+  const a2 = (1 - Math.SQRT2 * k + k * k) * norm;
 
-  const fwd = new Float64Array(n);
-  fwd[0] = y[0];
-  for (let i = 1; i < n; i++) {
-    fwd[i] = fwd[i - 1] + alpha * (y[i] - fwd[i - 1]);
-  }
-  const bwd = new Float64Array(n);
-  bwd[n - 1] = fwd[n - 1];
-  for (let i = n - 2; i >= 0; i--) {
-    bwd[i] = bwd[i + 1] + alpha * (fwd[i] - bwd[i + 1]);
-  }
-  return bwd;
+  const pass = (src: Float64Array, reverse: boolean): Float64Array => {
+    const out = new Float64Array(n);
+    const startVal = reverse ? src[n - 1] : src[0];
+    let x1 = startVal, x2 = startVal, y1 = startVal, y2 = startVal;
+    for (let j = 0; j < n; j++) {
+      const idx = reverse ? n - 1 - j : j;
+      const x0 = Number.isFinite(src[idx]) ? src[idx] : x1;
+      const y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      out[idx] = y0;
+      x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+    }
+    return out;
+  };
+  return pass(pass(y, false), true);
 }
 
-/** Zero-phase highpass filter implemented as signal minus zero-phase lowpass. */
 function computeHighpass(x: Float64Array, y: Float64Array, fc: number): Float64Array {
   const lp = computeLowpass(x, y, fc);
   const out = new Float64Array(y.length);
@@ -370,14 +410,12 @@ function computeHighpass(x: Float64Array, y: Float64Array, fc: number): Float64A
   return out;
 }
 
-/** Zero-phase bandpass filter between fLow and fHigh (Hz). */
 function computeBandpass(x: Float64Array, y: Float64Array, fLow: number, fHigh: number): Float64Array {
   const lo = Math.min(fLow, fHigh);
   const hi = Math.max(fLow, fHigh);
   return computeLowpass(x, computeHighpass(x, y, lo), hi);
 }
 
-/** Shift a waveform in time/X by dt (positive dt shifts right: out(x) = y(x - dt)). */
 function computeDelay(x: Float64Array, y: Float64Array, dt: number): Float64Array {
   const n = Math.min(x.length, y.length);
   const out = new Float64Array(n);
@@ -385,6 +423,25 @@ function computeDelay(x: Float64Array, y: Float64Array, dt: number): Float64Arra
   const shiftedX = new Float64Array(n);
   for (let i = 0; i < n; i++) shiftedX[i] = x[i] - dt;
   return alignChannelToX(x, y, shiftedX);
+}
+
+function computeRollingRms(y: Float64Array, windowSize: number): Float64Array {
+  const n = y.length;
+  const sq = new Float64Array(n);
+  for (let i = 0; i < n; i++) sq[i] = y[i] * y[i];
+  const avg = computeMovAvg(sq, windowSize);
+  for (let i = 0; i < n; i++) avg[i] = Math.sqrt(Math.max(0, avg[i]));
+  return avg;
+}
+
+function computeEnvelope(x: Float64Array, y: Float64Array): Float64Array {
+  const n = y.length;
+  const absArr = new Float64Array(n);
+  for (let i = 0; i < n; i++) absArr[i] = Math.abs(y[i]);
+  const w = Math.max(5, Math.min(41, Math.round(n / 40)));
+  const env = computeMovAvg(absArr, w);
+  for (let i = 0; i < n; i++) env[i] *= Math.SQRT2;
+  return env;
 }
 
 export function evaluateWaveformExpression(
@@ -410,7 +467,27 @@ export function evaluateWaveformExpression(
   };
 
   function parseExpression(): EvalVal {
-    return parseAdditive();
+    return parseComparison();
+  }
+
+  function parseComparison(): EvalVal {
+    let left = parseAdditive();
+    while (
+      peek().kind === 'op' &&
+      (peek().value === '<' || peek().value === '<=' || peek().value === '>' || peek().value === '>=' || peek().value === '==' || peek().value === '!=')
+    ) {
+      const op = consume().value;
+      const right = parseAdditive();
+      left = broadcastBinary(left, right, len, (a, b) => {
+        if (op === '<') return a < b ? 1 : 0;
+        if (op === '<=') return a <= b ? 1 : 0;
+        if (op === '>') return a > b ? 1 : 0;
+        if (op === '>=') return a >= b ? 1 : 0;
+        if (op === '==') return Math.abs(a - b) <= 1e-12 ? 1 : 0;
+        return Math.abs(a - b) > 1e-12 ? 1 : 0;
+      });
+    }
+    return left;
   }
 
   function parseAdditive(): EvalVal {
@@ -535,6 +612,10 @@ export function evaluateWaveformExpression(
       case 'asin': return mapUnary(a0, Math.asin);
       case 'acos': return mapUnary(a0, Math.acos);
       case 'atan': return mapUnary(a0, Math.atan);
+      case 'atan2': {
+        if (args.length < 2) throw new Error('atan2(y, x) requires 2 arguments.');
+        return broadcastBinary(a0, args[1], len, Math.atan2);
+      }
       case 'sign': return mapUnary(a0, Math.sign);
       case 'db20': return mapUnary(a0, (v) => 20 * Math.log10(Math.max(Math.abs(v), 1e-18)));
       case 'db10': return mapUnary(a0, (v) => 10 * Math.log10(Math.max(Math.abs(v), 1e-18)));
@@ -550,18 +631,34 @@ export function evaluateWaveformExpression(
         if (args.length < 2) throw new Error('max(a, b) requires 2 arguments.');
         return broadcastBinary(a0, args[1], len, Math.max);
       }
-      case 'clip': {
-        if (args.length < 3) throw new Error('clip(sig, lo, hi) requires 3 arguments.');
+      case 'clip':
+      case 'clamp': {
+        if (args.length < 3) throw new Error(`${name}(sig, lo, hi) requires 3 arguments.`);
         const lo = typeof args[1] === 'number' ? args[1] : args[1][0];
         const hi = typeof args[2] === 'number' ? args[2] : args[2][0];
         return mapUnary(a0, (v) => Math.max(lo, Math.min(hi, v)));
       }
+      case 'if': {
+        if (args.length < 3) throw new Error('if(cond, thenVal, elseVal) requires 3 arguments.');
+        const cArr = toArray(a0, len);
+        const tArr = toArray(args[1], len);
+        const fArr = toArray(args[2], len);
+        const out = new Float64Array(len);
+        for (let i = 0; i < len; i++) out[i] = cArr[i] !== 0 ? tArr[i] : fArr[i];
+        return out;
+      }
       case 'diff': return computeDiff(ctx.x, toArray(a0, len));
       case 'integ': return computeInteg(ctx.x, toArray(a0, len));
-      case 'movavg': {
+      case 'movavg':
+      case 'smooth': {
         const k = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 9;
         return computeMovAvg(toArray(a0, len), k);
       }
+      case 'rms': {
+        const k = args.length >= 2 && typeof args[1] === 'number' ? args[1] : 31;
+        return computeRollingRms(toArray(a0, len), k);
+      }
+      case 'envelope': return computeEnvelope(ctx.x, toArray(a0, len));
       case 'detrend': return computeDetrend(ctx.x, toArray(a0, len));
       case 'norm': return computeNorm(toArray(a0, len));
       case 'unwrap': return computeUnwrap(toArray(a0, len));

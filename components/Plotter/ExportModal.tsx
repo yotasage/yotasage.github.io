@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconCheck, IconCopy, IconDownload, IconX } from './PlotterIcons';
-import { useI18n } from '../../lib/ui/i18n';
 import { renderPlotCanvas } from '../../lib/plotter/engine';
 import {
   PHYSICAL_SIZE_PRESETS,
   PhysicalSizePresetId,
   copyPlotPngToClipboard,
-  exportMatplotlibZipBundle,
+  exportMatplotlibZipBundleAsync,
   exportPlotPdf,
   exportPlotPng,
   exportPlotSvg,
@@ -15,9 +13,12 @@ import {
   generateMatplotlibCode,
   triggerDownload,
 } from '../../lib/plotter/exporters';
-import { PlotterWorkspaceState, serializeWorkspace } from '../../lib/plotter/workspace';
 import { CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
+import { PlotterWorkspaceState, serializeWorkspace } from '../../lib/plotter/workspace';
+import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
+import studio from '../../styles/PlotterStudio.module.css';
+import { IconCheck, IconCopy, IconDownload, IconX } from './PlotterIcons';
 
 export type ExportFormatId = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'workspace';
 
@@ -48,8 +49,9 @@ export default function ExportModal({
   const [dpi, setDpi] = useState<150 | 300 | 600>(300);
   const [sizePresetId, setSizePresetId] = useState<PhysicalSizePresetId>('auto');
   const [transparentBg, setTransparentBg] = useState(false);
+  const [baseFilename, setBaseFilename] = useState('waveform_figure');
   const [busy, setBusy] = useState(false);
-  const [copiedPng, setCopiedPng] = useState(false);
+  const [copiedAction, setCopiedAction] = useState<'png' | 'svg' | 'code' | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,6 +79,25 @@ export default function ExportModal({
   const scale = dpi / 150;
   const pxW = Math.round(sizePreset.svgWidthPx * scale);
   const pxH = Math.round((sizePreset.svgWidthPx / Math.max(0.5, effectiveAspect)) * scale);
+  const safeName = baseFilename.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'waveform_figure';
+
+  const isCodeFormat =
+    format === 'python' || format === 'tikz' || format === 'csv' || format === 'tsv' || format === 'workspace';
+
+  const codePreview = useMemo(() => {
+    if (!open || !isCodeFormat) return '';
+    try {
+      let full = '';
+      if (format === 'python') full = generateMatplotlibCode(traces, exportFigure, cursors);
+      else if (format === 'tikz') full = exportPlotTikz(traces, exportFigure, cursors);
+      else if (format === 'csv') full = exportTracesDelimited(traces, ',', false);
+      else if (format === 'tsv') full = exportTracesDelimited(traces, '\t', false);
+      else if (format === 'workspace') full = serializeWorkspace(workspaceState);
+      return full.length > 6000 ? `${full.slice(0, 6000)}\n… (${full.length.toLocaleString()} chars total)` : full;
+    } catch {
+      return '';
+    }
+  }, [open, isCodeFormat, format, traces, exportFigure, cursors, workspaceState]);
 
   // Render crisp live preview thumbnail inside modal
   useEffect(() => {
@@ -84,7 +105,7 @@ export default function ExportModal({
     const canvas = previewCanvasRef.current;
     if (!canvas) return;
     const prevW = 540;
-    const prevH = Math.max(200, Math.min(360, Math.round(prevW / Math.max(0.7, effectiveAspect))));
+    const prevH = Math.max(190, Math.min(340, Math.round(prevW / Math.max(0.7, effectiveAspect))));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(prevW * dpr);
     canvas.height = Math.round(prevH * dpr);
@@ -103,6 +124,11 @@ export default function ExportModal({
 
   if (!open) return null;
 
+  const flashCopied = (kind: 'png' | 'svg' | 'code') => {
+    setCopiedAction(kind);
+    setTimeout(() => setCopiedAction(null), 1800);
+  };
+
   const handleDownload = async () => {
     setBusy(true);
     setStatusMsg(null);
@@ -112,34 +138,34 @@ export default function ExportModal({
           baseWidth: sizePreset.svgWidthPx,
           isSiteDark,
         });
-        triggerDownload(blob, `figure_${dpi}dpi.png`, 'image/png');
+        triggerDownload(blob, `${safeName}_${dpi}dpi.png`, 'image/png');
       } else if (format === 'svg') {
         const svg = exportPlotSvg(traces, exportFigure, cursors, sizePreset.svgWidthPx, transparentBg, isSiteDark);
-        triggerDownload(svg, 'figure.svg', 'image/svg+xml;charset=utf-8');
+        triggerDownload(svg, `${safeName}.svg`, 'image/svg+xml;charset=utf-8');
       } else if (format === 'pdf') {
         const bytes = await exportPlotPdf(traces, exportFigure, cursors, {
           widthPt: sizePreset.pdfWidthPt,
           isSiteDark,
         });
-        triggerDownload(bytes, 'figure.pdf', 'application/pdf');
+        triggerDownload(bytes, `${safeName}.pdf`, 'application/pdf');
       } else if (format === 'tikz') {
         const tex = exportPlotTikz(traces, exportFigure, cursors);
-        triggerDownload(tex, 'figure.tex', 'text/plain;charset=utf-8');
+        triggerDownload(tex, `${safeName}.tex`, 'text/plain;charset=utf-8');
       } else if (format === 'python') {
         const py = generateMatplotlibCode(traces, exportFigure, cursors);
-        triggerDownload(py, 'plot_figure.py', 'text/x-python;charset=utf-8');
+        triggerDownload(py, `${safeName}.py`, 'text/x-python;charset=utf-8');
       } else if (format === 'zip') {
-        const bytes = exportMatplotlibZipBundle(traces, exportFigure, cursors);
-        triggerDownload(bytes, 'matplotlib_bundle.zip', 'application/zip');
+        const bytes = await exportMatplotlibZipBundleAsync(traces, exportFigure, cursors, safeName);
+        triggerDownload(bytes, `${safeName}_bundle.zip`, 'application/zip');
       } else if (format === 'csv') {
         const txt = exportTracesDelimited(traces, ',', false);
-        triggerDownload(txt, 'waveforms.csv', 'text/csv;charset=utf-8');
+        triggerDownload(txt, `${safeName}.csv`, 'text/csv;charset=utf-8');
       } else if (format === 'tsv') {
         const txt = exportTracesDelimited(traces, '\t', false);
-        triggerDownload(txt, 'waveforms.tsv', 'text/tab-separated-values;charset=utf-8');
+        triggerDownload(txt, `${safeName}.tsv`, 'text/tab-separated-values;charset=utf-8');
       } else if (format === 'workspace') {
         const json = serializeWorkspace(workspaceState);
-        triggerDownload(json, 'session.ysplot.json', 'application/json;charset=utf-8');
+        triggerDownload(json, `${safeName}.ysplot.json`, 'application/json;charset=utf-8');
       }
       setStatusMsg(t('plotter.export.downloaded'));
     } catch (err) {
@@ -154,16 +180,33 @@ export default function ExportModal({
     setStatusMsg(null);
     try {
       const ok = await copyPlotPngToClipboard(traces, exportFigure, cursors, dpi, transparentBg, isSiteDark);
-      if (ok) {
-        setCopiedPng(true);
-        setTimeout(() => setCopiedPng(false), 1800);
-      } else {
-        setStatusMsg(t('plotter.export.clipboardUnavailable'));
-      }
+      if (ok) flashCopied('png');
+      else setStatusMsg(t('plotter.export.clipboardUnavailable'));
     } catch {
       setStatusMsg(t('plotter.export.clipboardUnavailable'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleCopySvgOrCode = async () => {
+    try {
+      if (format === 'svg') {
+        const svg = exportPlotSvg(traces, exportFigure, cursors, sizePreset.svgWidthPx, transparentBg, isSiteDark);
+        await navigator.clipboard.writeText(svg);
+        flashCopied('svg');
+      } else if (isCodeFormat) {
+        let full = '';
+        if (format === 'python') full = generateMatplotlibCode(traces, exportFigure, cursors);
+        else if (format === 'tikz') full = exportPlotTikz(traces, exportFigure, cursors);
+        else if (format === 'csv') full = exportTracesDelimited(traces, ',', false);
+        else if (format === 'tsv') full = exportTracesDelimited(traces, '\t', false);
+        else full = serializeWorkspace(workspaceState);
+        await navigator.clipboard.writeText(full);
+        flashCopied('code');
+      }
+    } catch {
+      setStatusMsg(t('plotter.export.clipboardUnavailable'));
     }
   };
 
@@ -207,8 +250,20 @@ export default function ExportModal({
         </div>
 
         <div className={styles.exportModalGrid}>
-          {/* Left: Format & Parameters */}
           <div className={styles.exportControls}>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor="export-base-filename">
+                {t('plotter.studio.exportFilename')}
+              </label>
+              <input
+                id="export-base-filename"
+                type="text"
+                className={styles.input}
+                value={baseFilename}
+                onChange={(e) => setBaseFilename(e.target.value)}
+              />
+            </div>
+
             <div className={styles.field}>
               <span className={styles.fieldLabel}>{t('plotter.export.format')}</span>
               <div className={styles.formatGrid}>
@@ -293,11 +348,8 @@ export default function ExportModal({
             {statusMsg && <div className={styles.runMeta}>{statusMsg}</div>}
           </div>
 
-          {/* Right: Live Preview + Dimensions */}
           <div className={styles.exportPreviewCol}>
-            <div
-              className={`${styles.exportPreviewFrame} ${transparentBg ? styles.checkerBg : ''}`}
-            >
+            <div className={`${styles.exportPreviewFrame} ${transparentBg ? styles.checkerBg : ''}`}>
               <canvas ref={previewCanvasRef} className={styles.exportPreviewCanvas} />
             </div>
             <div className={styles.exportDimRow}>
@@ -317,19 +369,28 @@ export default function ExportModal({
                 <span>{traces.filter((tr) => tr.config.visible).length} visible traces</span>
               )}
             </div>
+
+            {isCodeFormat && codePreview && (
+              <pre className={studio.codePreviewBox} data-testid="export-code-preview">
+                {codePreview}
+              </pre>
+            )}
           </div>
         </div>
 
         <div className={styles.modalFooter}>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={handleCopyImage}
-            disabled={busy}
-          >
-            {copiedPng ? <IconCheck size={13} /> : <IconCopy size={13} />}
-            {copiedPng ? t('plotter.style.copied') : t('plotter.export.copyPng')}
-          </button>
+          <div className={styles.toolbarGroup}>
+            <button type="button" className={styles.toolBtn} onClick={handleCopyImage} disabled={busy}>
+              {copiedAction === 'png' ? <IconCheck size={13} /> : <IconCopy size={13} />}
+              {copiedAction === 'png' ? t('plotter.style.copied') : t('plotter.export.copyPng')}
+            </button>
+            {(format === 'svg' || isCodeFormat) && (
+              <button type="button" className={styles.toolBtn} onClick={handleCopySvgOrCode} disabled={busy}>
+                {copiedAction === 'svg' || copiedAction === 'code' ? <IconCheck size={13} /> : <IconCopy size={13} />}
+                {format === 'svg' ? t('plotter.studio.copySvg') : t('plotter.studio.copyCode')}
+              </button>
+            )}
+          </div>
           <div className={styles.toolbarGroup}>
             <button type="button" className={styles.toolBtn} onClick={onClose}>
               {t('plotter.data.pasteCancel')}

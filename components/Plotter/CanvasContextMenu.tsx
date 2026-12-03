@@ -1,4 +1,9 @@
+import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight } from './StudioIcons';
 import { useEffect, useRef } from 'react';
+import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
+import { formatEng } from '../../lib/plotter/types';
+import { useI18n } from '../../lib/ui/i18n';
+import styles from '../../styles/Plotter.module.css';
 import {
   IconActivity,
   IconCopy,
@@ -7,9 +12,6 @@ import {
   IconPin,
   IconSparkles,
 } from './PlotterIcons';
-import { useI18n } from '../../lib/ui/i18n';
-import { formatEng } from '../../lib/plotter/types';
-import styles from '../../styles/Plotter.module.css';
 
 export interface CanvasMenuState {
   clientX: number;
@@ -22,6 +24,7 @@ export interface CanvasMenuState {
   traceLabel: string | null;
   traceColor: string;
   unit: string;
+  markerId?: string | null;
 }
 
 interface CanvasContextMenuProps {
@@ -38,6 +41,7 @@ interface CanvasContextMenuProps {
   onResetZoom: () => void;
   onSendToFft: () => void;
   onHideTrace: (traceId: string) => void;
+  onJumpMarkerExtremum?: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;
 }
 
 export default function CanvasContextMenu({
@@ -54,6 +58,7 @@ export default function CanvasContextMenu({
   onResetZoom,
   onSendToFft,
   onHideTrace,
+  onJumpMarkerExtremum,
 }: CanvasContextMenuProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -78,8 +83,8 @@ export default function CanvasContextMenu({
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const left = Math.min(menu.clientX, vw - 224);
-  const top = Math.min(menu.clientY, vh - 260);
+  const left = Math.min(menu.clientX, vw - 236);
+  const top = Math.min(menu.clientY, vh - (menu.markerId ? 380 : 270));
 
   return (
     <div
@@ -93,6 +98,61 @@ export default function CanvasContextMenu({
         {menu.traceLabel ? `${menu.traceLabel} · ` : ''}
         {formatEng(menu.dataX, xUnit)}, {formatEng(menu.dataY, menu.unit)}
       </div>
+
+      {menu.markerId && onJumpMarkerExtremum && (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onJumpMarkerExtremum(menu.markerId!, 'left', 'peak');
+              onClose();
+            }}
+          >
+            <ArrowUpLeft size={13} />
+            {t('plotter.studio.peakLeft')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onJumpMarkerExtremum(menu.markerId!, 'right', 'peak');
+              onClose();
+            }}
+          >
+            <ArrowUpRight size={13} />
+            {t('plotter.studio.peakRight')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onJumpMarkerExtremum(menu.markerId!, 'left', 'pit');
+              onClose();
+            }}
+          >
+            <ArrowDownLeft size={13} />
+            {t('plotter.studio.pitLeft')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.contextMenuItem}
+            onClick={() => {
+              onJumpMarkerExtremum(menu.markerId!, 'right', 'pit');
+              onClose();
+            }}
+          >
+            <ArrowDownRight size={13} />
+            {t('plotter.studio.pitRight')}
+          </button>
+          <div className={styles.contextMenuSep} />
+        </>
+      )}
+
       <button
         type="button"
         role="menuitem"

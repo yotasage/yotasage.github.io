@@ -1,12 +1,23 @@
+import { UploadCloud } from './StudioIcons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import CanvasContextMenu, { CanvasMenuState } from './CanvasContextMenu';
-import PlotStageFooter from './PlotStageFooter';
-import PlotStageToolbar from './PlotStageToolbar';
-import { HoverHudState, usePlotCanvasPointer } from './usePlotCanvasPointer';
+import { createCursorAtPointer } from '../../lib/plotter/cursors';
+import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotBaseCanvas, renderPlotOverlayCanvas } from '../../lib/plotter/engine';
-import { AxisTextHit, SnappedPoint, findSubplotAtPx, snapPointToTrace } from '../../lib/plotter/interaction';
+import {
+  AxisTextHit,
+  SnappedPoint,
+  findSubplotAtPx,
+  hitTestAxisStrip,
+  snapPointToTrace,
+} from '../../lib/plotter/interaction';
 import { PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
-import { ArrowDraft, SelectedCanvasItem, TraceDragOverlay } from '../../lib/plotter/overlayRenderer';
+import {
+  ArrowDraft,
+  SelectedCanvasItem,
+  SnapGuidesOverlay,
+  SpanDraft,
+  TraceDragOverlay,
+} from '../../lib/plotter/overlayRenderer';
 import {
   CursorSnapMode,
   CursorState,
@@ -17,17 +28,30 @@ import {
   ResolvedTrace,
   formatEng,
 } from '../../lib/plotter/types';
+import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
+import studio from '../../styles/PlotterStudio.module.css';
+import AxisPopover, { AxisPopoverState } from './AxisPopover';
+import CanvasContextMenu, { CanvasMenuState } from './CanvasContextMenu';
+import CanvasToolRail from './CanvasToolRail';
+import FloatingSelectionBar from './FloatingSelectionBar';
+import OverviewMinimap from './OverviewMinimap';
+import PlotStageFooter from './PlotStageFooter';
+import PlotStageToolbar from './PlotStageToolbar';
+import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 
 interface PlotCanvasStageProps {
   traces: ResolvedTrace[];
   activeTrace: ResolvedTrace | null;
   selectedTraceId: string | null;
   selectedItem: SelectedCanvasItem | null;
+  selectedItems: SelectedCanvasItem[];
   figure: FigureConfig;
   cursors: CursorState;
   xUnit: string;
   isSiteDark: boolean;
+  leftCollapsed: boolean;
+  rightCollapsed: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canZoomBack: boolean;
@@ -35,7 +59,11 @@ interface PlotCanvasStageProps {
   copiedPng: boolean;
   fftStatus: string | null;
   onSelectTrace: (id: string) => void;
-  onSelectItem: (item: SelectedCanvasItem | null) => void;
+  onToggleTraceVisibility: (traceId: string, soloAlt?: boolean) => void;
+  onSelectItem: (item: SelectedCanvasItem | null, additive?: boolean) => void;
+  onDeleteSelectedItems: () => void;
+  onDuplicateSelected: () => void;
+  onJumpMarkerExtremum: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;
   onMoveTraceToSubplot: (traceId: string, targetSubplot: number) => void;
   onUpdateFigure: (patch: Partial<FigureConfig>, recordHistory?: boolean) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
@@ -49,6 +77,10 @@ interface PlotCanvasStageProps {
   onCopyPng: () => void;
   onOpenExport: () => void;
   onOpenShortcuts: () => void;
+  onOpenCommandPalette: () => void;
+  onToggleLeftDrawer: () => void;
+  onToggleRightDrawer: () => void;
+  onDropFiles: (files: FileList | File[]) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
   hasFollowShade: boolean;
@@ -62,10 +94,13 @@ export default function PlotCanvasStage({
   activeTrace,
   selectedTraceId,
   selectedItem,
+  selectedItems,
   figure,
   cursors,
   xUnit,
   isSiteDark,
+  leftCollapsed,
+  rightCollapsed,
   canUndo,
   canRedo,
   canZoomBack,
@@ -73,7 +108,11 @@ export default function PlotCanvasStage({
   copiedPng,
   fftStatus,
   onSelectTrace,
+  onToggleTraceVisibility,
   onSelectItem,
+  onDeleteSelectedItems,
+  onDuplicateSelected,
+  onJumpMarkerExtremum,
   onMoveTraceToSubplot,
   onUpdateFigure,
   onUpdateCursors,
@@ -87,15 +126,21 @@ export default function PlotCanvasStage({
   onCopyPng,
   onOpenExport,
   onOpenShortcuts,
+  onOpenCommandPalette,
+  onToggleLeftDrawer,
+  onToggleRightDrawer,
+  onDropFiles,
   onPinPeaks,
   onShadeAB,
   hasFollowShade,
   onToggleFollowShade,
   onSendToFft,
 }: PlotCanvasStageProps) {
+  const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hoverHudRef = useRef<HTMLDivElement | null>(null);
   const layoutRef = useRef<PlotLayout | null>(null);
   const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
   const hoveredTraceRef = useRef<{ id: string; label: string } | null>(null);
@@ -103,30 +148,40 @@ export default function PlotCanvasStage({
   const hoveredDividerYRef = useRef<number | null>(null);
   const zoomBoxRef = useRef<{ x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null>(null);
   const arrowDraftRef = useRef<ArrowDraft | null>(null);
+  const spanDraftRef = useRef<SpanDraft | null>(null);
+  const snapGuidesRef = useRef<SnapGuidesOverlay | null>(null);
   const traceDragRef = useRef<TraceDragOverlay | null>(null);
   const rafRef = useRef<number | null>(null);
   const itemTextInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const prePaperThemeRef = useRef<PlotThemeChoice>('auto');
+  const pinchDistRef = useRef<number | null>(null);
+  const dragDepthRef = useRef(0);
 
-  const [canvasSize, setCanvasSize] = useState({ width: 880, height: 460 });
+  const [canvasSize, setCanvasSize] = useState({ width: 880, height: 520 });
   const [tool, setTool] = useState<InteractionTool>('cursors');
   const [cursorStyle, setCursorStyle] = useState<string>('default');
-  const [hoveredTraceLabel, setHoveredTraceLabel] = useState<string | null>(null);
-  const [hoverHud, setHoverHud] = useState<HoverHudState | null>(null);
   const [contextMenu, setContextMenu] = useState<CanvasMenuState | null>(null);
+  const [axisPopover, setAxisPopover] = useState<AxisPopoverState | null>(null);
   const [inlineEdit, setInlineEdit] = useState<AxisTextHit | null>(null);
   const [inlineEditVal, setInlineEditVal] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
 
-  // Resize observer keeps canvas crisp and viewport-fitted above the fold on 1440x900
+  const cycleSnapMode = useCallback(() => {
+    const order: CursorSnapMode[] = ['free', 'selected', 'closest'];
+    const next = order[(order.indexOf(snapMode) + 1) % order.length];
+    onUpdateCursors({ snapMode: next });
+  }, [snapMode, onUpdateCursors]);
+
+  // Observe fluid CSS viewport container directly (no 540px ceiling)
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const update = () => {
-      const w = Math.max(300, Math.floor(el.clientWidth));
-      const maxH = typeof window !== 'undefined' ? Math.max(340, Math.min(540, window.innerHeight - 285)) : 520;
-      const h = Math.max(300, Math.min(maxH, Math.round(w / Math.max(0.85, figure.aspectRatio))));
+      const w = Math.max(280, Math.floor(el.clientWidth));
+      const h = Math.max(300, Math.floor(el.clientHeight));
       setCanvasSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
     update();
@@ -137,7 +192,7 @@ export default function PlotCanvasStage({
       ro.disconnect();
       window.removeEventListener('resize', update);
     };
-  }, [figure.aspectRatio]);
+  }, [isFullscreen]);
 
   // Layer 2 (Overlay) redraw scheduled on requestAnimationFrame
   const drawOverlayNow = useCallback(() => {
@@ -154,22 +209,29 @@ export default function PlotCanvasStage({
       selectedTraceId,
       hoveredTraceId: hoveredTraceRef.current?.id ?? null,
       selectedItem,
+      selectedItems,
       markerPreview: tool === 'marker' ? markerPreviewRef.current : null,
       arrowDraft: arrowDraftRef.current,
+      spanDraft: spanDraftRef.current,
+      snapGuides: snapGuidesRef.current,
       traceDrag: traceDragRef.current,
       hoveredDividerY: hoveredDividerYRef.current,
       xUnit,
       isSiteDark,
     });
-  }, [traces, figure, cursors, selectedTraceId, selectedItem, tool, xUnit, isSiteDark]);
+  }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, tool, xUnit, isSiteDark]);
+
+  // Ref holds latest drawOverlayNow so Layer 1 (base canvas) NEVER re-renders on overlay-only changes
+  const drawOverlayNowRef = useRef(drawOverlayNow);
+  drawOverlayNowRef.current = drawOverlayNow;
 
   const scheduleOverlayRedraw = useCallback(() => {
     if (rafRef.current !== null) return;
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null;
-      drawOverlayNow();
+      drawOverlayNowRef.current();
     });
-  }, [drawOverlayNow]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -191,7 +253,15 @@ export default function PlotCanvasStage({
     }
   }, [canvasSize]);
 
-  // Layer 1 (Base Plot): redraws only when traces, figure, canvasSize, or site theme changes
+  // Only tie base-canvas re-render to cursor values when Mini-FFT uses the A↔B cursor window
+  const miniFftCursorKey =
+    figure.miniFft?.enabled && figure.miniFft.window === 'cursors' && cursors.enabled
+      ? `${cursors.a}:${cursors.b}`
+      : '';
+  const cursorsRef = useRef(cursors);
+  cursorsRef.current = cursors;
+
+  // Layer 1 (Base Plot): redraws ONLY when traces, figure, canvasSize, site theme, or Mini-FFT cursor window changes
   useEffect(() => {
     const canvas = baseCanvasRef.current;
     if (!canvas) return;
@@ -201,27 +271,34 @@ export default function PlotCanvasStage({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     layoutRef.current = renderPlotBaseCanvas(ctx, traces, figure, canvasSize.width, canvasSize.height, {
       isSiteDark,
+      cursors: cursorsRef.current,
     });
-    drawOverlayNow();
-  }, [traces, figure, canvasSize, isSiteDark, drawOverlayNow]);
+    drawOverlayNowRef.current();
+  }, [traces, figure, canvasSize, isSiteDark, miniFftCursorKey]);
 
+  // Layer 2 redraw on overlay state updates
   useEffect(() => {
     drawOverlayNow();
   }, [drawOverlayNow]);
 
-  // Wheel listener: Ctrl+Wheel zooms X (linear & log), Alt+Wheel zooms Y, Shift+Wheel pans X
+  // Wheel listener: direct axis-strip wheel zoom + Ctrl+Wheel X zoom + Alt+Wheel Y zoom + Shift+Wheel pan
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.altKey && !e.shiftKey) return;
       const layout = layoutRef.current;
       if (!layout || layout.subplots.length === 0 || layout.isHistogram) return;
-      e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
-      const sub = findSubplotAtPx(px, py, layout) ?? layout.subplots[0];
+
+      const axisHit = !e.ctrlKey && !e.altKey && !e.shiftKey ? hitTestAxisStrip(px, py, layout) : null;
+      if (!axisHit && !e.ctrlKey && !e.altKey && !e.shiftKey) return;
+
+      e.preventDefault();
+      const sub =
+        (axisHit ? axisHit.subplot : findSubplotAtPx(px, py, layout)) ??
+        layout.subplots[0];
 
       if (e.shiftKey && !e.ctrlKey && !e.altKey) {
         const deltaFrac = (e.deltaY !== 0 ? e.deltaY : e.deltaX) * 0.0012;
@@ -238,9 +315,13 @@ export default function PlotCanvasStage({
       }
 
       const factor = e.deltaY > 0 ? 1.18 : 0.85;
-      if (e.altKey && sub.kind === 'analog') {
+      const zoomYRight = axisHit?.axis === 'yRight';
+      const zoomYLeft = e.altKey || axisHit?.axis === 'yLeft';
+      const zoomX = e.ctrlKey || axisHit?.axis === 'x';
+
+      if ((zoomYLeft || zoomYRight) && sub.kind === 'analog') {
+        const yDom = zoomYRight && sub.yRight ? sub.yRight : sub.yLeft;
         const clampedPy = Math.max(sub.y, Math.min(sub.y + sub.height, py));
-        const yDom = sub.yLeft;
         const anchor = mapPxToValue(clampedPy, yDom, sub.y, sub.height, true);
         let newMin: number;
         let newMax: number;
@@ -255,7 +336,9 @@ export default function PlotCanvasStage({
           newMax = anchor + (yDom.max - anchor) * factor;
         }
         if (newMax > newMin) {
-          if (layout.subplots.length > 1) {
+          if (zoomYRight) {
+            onUpdateFigure({ yRightLim: [newMin, newMax] });
+          } else if (layout.subplots.length > 1) {
             onUpdateFigure({
               subplotConfigs: {
                 ...(figure.subplotConfigs ?? {}),
@@ -269,7 +352,7 @@ export default function PlotCanvasStage({
         return;
       }
 
-      if (e.ctrlKey) {
+      if (zoomX) {
         const clampedPx = Math.max(sub.x, Math.min(sub.x + sub.width, px));
         const anchor = mapPxToValue(clampedPx, layout.xDomain, sub.x, sub.width);
         let newMin: number;
@@ -291,44 +374,68 @@ export default function PlotCanvasStage({
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [onUpdateFigure, figure.subplotConfigs]);
 
-  // Tool & item keyboard shortcuts
+  // Tool, Studio & Marker Peak/Pit Jump keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        e.stopPropagation();
+        onOpenCommandPalette();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+          onCopyPng();
+          return;
+        }
+      }
+
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      const k = e.key.toLowerCase();
-      if (k === 'v') {
-        setTool('cursors');
+      // Directional Peak / Pit Marker Jump: [ / ] (Peak Left/Right) and Shift+[ / Shift+] (Pit Left/Right)
+      if (selectedItem?.kind === 'marker' && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+        e.preventDefault();
+        const dir: ExtremumDirection = e.code === 'BracketLeft' ? 'left' : 'right';
+        const kind: ExtremumKind = e.shiftKey ? 'pit' : 'peak';
+        onJumpMarkerExtremum(selectedItem.id, dir, kind);
         return;
       }
-      if (k === 'h') {
+
+      const k = e.key.toLowerCase();
+      if (k === 'h' || k === 'v') {
+        const pt = hoverPxRef.current;
+        const layout = layoutRef.current;
+        if (pt && layout && layout.subplots.length > 0) {
+          const created = createCursorAtPointer(cursorsRef.current, k, pt.x, pt.y, layout);
+          if (created) {
+            e.preventDefault();
+            onUpdateCursors(created.patch);
+            onSelectItem({ kind: 'cursor', id: created.newCursor.id });
+            return;
+          }
+        }
+        if (k === 'v') { setTool('cursors'); return; }
         setTool('pan');
         return;
       }
-      if (k === 'z') {
-        setTool('zoom');
-        return;
-      }
-      if (k === 't') {
-        setTool('textbox');
-        return;
-      }
-      if (k === 'a') {
-        setTool('arrow');
-        return;
-      }
-      if (k === 'r') {
-        e.preventDefault();
-        onResetZoom();
-        return;
-      }
-      if (e.key === '?') {
-        e.preventDefault();
-        onOpenShortcuts();
-        return;
-      }
+      if (k === '1') { setTool('cursors'); return; }
+      if (k === '2' || k === 'z') { setTool('zoom'); return; }
+      if (k === '3') { setTool('pan'); return; }
+      if (k === '4') { setTool('marker'); return; }
+      if (k === '5' || k === 't') { setTool('textbox'); return; }
+      if (k === '6' || k === 'a') { setTool('arrow'); return; }
+      if (k === '7') { setTool('span'); return; }
+      if (k === 'c') { e.preventDefault(); onUpdateCursors({ enabled: !cursors.enabled }); return; }
+      if (k === 'g') { e.preventDefault(); onUpdateFigure({ showGrid: !figure.showGrid }); return; }
+      if (k === 's') { e.preventDefault(); cycleSnapMode(); return; }
+      if (k === 'f') { e.preventDefault(); setIsFullscreen((v) => !v); return; }
+      if (k === 'r') { e.preventDefault(); onResetZoom(); return; }
+      if (e.key === '?') { e.preventDefault(); onOpenShortcuts(); return; }
+
       if (k === 'm') {
         const pt = hoverPxRef.current;
         const layout = layoutRef.current;
@@ -358,40 +465,44 @@ export default function PlotCanvasStage({
         setTool('marker');
         return;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItem) {
+
+      if ((e.key === 'Delete' || e.key === 'Backspace') && (selectedItems.length > 0 || selectedItem)) {
         e.preventDefault();
-        if (selectedItem.kind === 'marker') {
-          onUpdateFigure({ markers: figure.markers.filter((m) => m.id !== selectedItem.id) });
-        } else if (selectedItem.kind === 'span') {
-          onUpdateFigure({ spans: figure.spans.filter((s) => s.id !== selectedItem.id) });
-        } else {
-          onUpdateFigure({ annotations: figure.annotations.filter((a) => a.id !== selectedItem.id) });
-        }
-        onSelectItem(null);
+        onDeleteSelectedItems();
       } else if (e.key === 'Escape') {
         setContextMenu(null);
+        setAxisPopover(null);
         setInlineEdit(null);
+        setIsFullscreen(false);
         onSelectItem(null);
         setTool('cursors');
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     selectedItem,
+    selectedItems.length,
     figure.markers,
-    figure.annotations,
-    figure.spans,
+    figure.showGrid,
+    cursors.enabled,
     snapMode,
     selectedTraceId,
+    cycleSnapMode,
     onUpdateFigure,
+    onUpdateCursors,
     onSelectItem,
+    onDeleteSelectedItems,
+    onJumpMarkerExtremum,
     onResetZoom,
     onOpenShortcuts,
+    onOpenCommandPalette,
+    onCopyPng,
   ]);
 
   const { handlePointerDown, handlePointerMove, finishDrag, handleDoubleClick } = usePlotCanvasPointer({
     overlayCanvasRef,
+    hoverHudRef,
     layoutRef,
     hoverPxRef,
     hoveredTraceRef,
@@ -399,6 +510,8 @@ export default function PlotCanvasStage({
     hoveredDividerYRef,
     zoomBoxRef,
     arrowDraftRef,
+    spanDraftRef,
+    snapGuidesRef,
     traceDragRef,
     itemTextInputRef,
     traces,
@@ -410,13 +523,14 @@ export default function PlotCanvasStage({
     tool,
     snapMode,
     isSiteDark,
+    xUnit,
     setCursorStyle,
-    setHoveredTraceLabel,
-    setHoverHud,
     setContextMenu,
+    setAxisPopover,
     setInlineEdit,
     setInlineEditVal,
     onSelectTrace,
+    onToggleTraceVisibility,
     onSelectItem,
     onMoveTraceToSubplot,
     onUpdateFigure,
@@ -424,6 +538,36 @@ export default function PlotCanvasStage({
     onResetZoom,
     scheduleOverlayRedraw,
   });
+
+  // Two-finger touch pinch zoom on X-axis
+  const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchDistRef.current = Math.hypot(dx, dy);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length !== 2 || pinchDistRef.current === null) return;
+    const layout = layoutRef.current;
+    if (!layout || layout.isHistogram) return;
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 10) return;
+    const ratio = pinchDistRef.current / dist;
+    pinchDistRef.current = dist;
+    if (Math.abs(ratio - 1) < 0.01) return;
+    const xDom = layout.xDomain;
+    const mid = (xDom.min + xDom.max) / 2;
+    const half = ((xDom.max - xDom.min) / 2) * ratio;
+    if (half > 0) onUpdateFigure({ xLim: [mid - half, mid + half] }, false);
+  };
+
+  const handleTouchEnd = () => {
+    pinchDistRef.current = null;
+  };
 
   const commitInlineEdit = () => {
     if (!inlineEdit) return;
@@ -467,19 +611,41 @@ export default function PlotCanvasStage({
   const selectedSpan =
     selectedItem?.kind === 'span' ? figure.spans.find((s) => s.id === selectedItem.id) ?? null : null;
 
-  const hoverReadout = hoverHud
-    ? { hx: hoverHud.xVal, hy: hoverHud.samples[0]?.y ?? Number.NaN }
-    : null;
-
   return (
-    <div className={styles.stageCard}>
+    <div
+      className={`${studio.studioStageCard} ${isFullscreen ? studio.studioStageFullscreen : ''}`}
+      data-testid="plotter-canvas-stage"
+      onDragEnter={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+          dragDepthRef.current += 1;
+          setIsDraggingFiles(true);
+        }
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDragLeave={() => {
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setIsDraggingFiles(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragDepthRef.current = 0;
+        setIsDraggingFiles(false);
+        if (e.dataTransfer.files?.length) onDropFiles(e.dataTransfer.files);
+      }}
+    >
       <PlotStageToolbar
         figure={figure}
         cursors={cursors}
         tool={tool}
         snapMode={snapMode}
         isPaperPreview={isPaperPreview}
-        totalPinsAndNotes={figure.markers.length + figure.annotations.length}
+        isFullscreen={isFullscreen}
+        leftCollapsed={leftCollapsed}
+        rightCollapsed={rightCollapsed}
+        totalPinsAndNotes={figure.markers.length + figure.annotations.length + figure.spans.length}
         canUndo={canUndo}
         canRedo={canRedo}
         canZoomBack={canZoomBack}
@@ -487,6 +653,10 @@ export default function PlotCanvasStage({
         copiedPng={copiedPng}
         onToolChange={setTool}
         onTogglePaperPreview={togglePaperPreview}
+        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onToggleLeftDrawer={onToggleLeftDrawer}
+        onToggleRightDrawer={onToggleRightDrawer}
+        onOpenCommandPalette={onOpenCommandPalette}
         onUpdateFigure={onUpdateFigure}
         onUpdateCursors={onUpdateCursors}
         onClearSelection={() => onSelectItem(null)}
@@ -500,75 +670,123 @@ export default function PlotCanvasStage({
         onOpenShortcuts={onOpenShortcuts}
       />
 
-      <div ref={wrapRef} className={styles.canvasWrap} style={{ height: `${canvasSize.height}px` }}>
-        <canvas
-          ref={baseCanvasRef}
-          className={styles.canvasBase}
-          style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}
-        />
-        <canvas
-          ref={overlayCanvasRef}
-          data-testid="plotter-canvas"
-          className={styles.canvasOverlay}
-          style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px`, cursor: cursorStyle }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={(e) => finishDrag(e, false)}
-          onPointerCancel={(e) => finishDrag(e, true)}
-          onPointerLeave={() => {
-            hoverPxRef.current = null;
-            markerPreviewRef.current = null;
-            hoveredTraceRef.current = null;
-            hoveredDividerYRef.current = null;
-            setHoveredTraceLabel(null);
-            setHoverHud(null);
-            scheduleOverlayRedraw();
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-          onDoubleClick={handleDoubleClick}
+      <div className={studio.stageBodyRow}>
+        <CanvasToolRail
+          tool={tool}
+          snapMode={snapMode}
+          onSelectTool={setTool}
+          onCycleSnapMode={cycleSnapMode}
         />
 
-        {hoverHud && !inlineEdit && !contextMenu && hoverHud.samples.length > 0 && (
-          <div
-            className={styles.hoverHud}
-            style={{
-              left: `${Math.min(Math.max(12, hoverHud.px + 14), Math.max(12, canvasSize.width - 210))}px`,
-              top: `${Math.min(Math.max(12, hoverHud.py - 12), Math.max(12, canvasSize.height - 140))}px`,
-            }}
-          >
-            <div className={styles.hoverHudX}>x = {formatEng(hoverHud.xVal, xUnit)}</div>
-            {hoverHud.samples.slice(0, 6).map((s) => (
-              <div key={s.traceId} className={styles.hoverHudRow}>
-                <span className={styles.hoverHudDot} style={{ background: s.color }} />
-                <span className={styles.hoverHudLabel}>{s.label}</span>
-                <span className={styles.hoverHudVal}>
-                  {s.digitalValue !== undefined ? s.digitalValue : formatEng(s.y, s.unit)}
-                </span>
+        <div className={studio.canvasColumn}>
+          <div ref={wrapRef} className={studio.canvasViewport}>
+            <canvas
+              ref={baseCanvasRef}
+              className={styles.canvasBase}
+              style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}
+            />
+            <canvas
+              ref={overlayCanvasRef}
+              data-testid="plotter-canvas"
+              className={styles.canvasOverlay}
+              style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px`, cursor: cursorStyle }}
+              onMouseDown={(e) => {
+                if (e.button === 1) e.preventDefault();
+              }}
+              onAuxClick={(e) => {
+                if (e.button === 1) e.preventDefault();
+              }}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={(e) => finishDrag(e, false)}
+              onPointerCancel={(e) => finishDrag(e, true)}
+              onPointerLeave={() => {
+                hoverPxRef.current = null;
+                markerPreviewRef.current = null;
+                hoveredTraceRef.current = null;
+                hoveredDividerYRef.current = null;
+                hoverHudRef.current?.classList.remove(studio.hoverHudVisible);
+                scheduleOverlayRedraw();
+              }}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onContextMenu={(e) => e.preventDefault()}
+              onDoubleClick={handleDoubleClick}
+            />
+
+            {/* Imperative 60fps Hover HUD (zero React state updates during pointermove) */}
+            <div ref={hoverHudRef} className={studio.hoverHud} aria-hidden="true" />
+
+            {/* Contextual Floating Selection Bar */}
+            <FloatingSelectionBar
+              layout={layoutRef.current}
+              figure={figure}
+              cursors={cursors}
+              isSiteDark={isSiteDark}
+              selectedItem={selectedItem}
+              selectedCount={selectedItems.length}
+              onUpdateCursors={onUpdateCursors}
+              onJumpMarkerExtremum={onJumpMarkerExtremum}
+              onDuplicateSelected={onDuplicateSelected}
+              onDeleteSelected={onDeleteSelectedItems}
+            />
+
+            {/* Quick Axis Popover */}
+            {axisPopover && (
+              <AxisPopover
+                popover={axisPopover}
+                figure={figure}
+                xUnit={xUnit}
+                onUpdateFigure={(patch) => onUpdateFigure(patch)}
+                onClose={() => setAxisPopover(null)}
+              />
+            )}
+
+            {/* Inline Canvas Title / Axis Label Editor */}
+            {inlineEdit && (
+              <input
+                type="text"
+                autoFocus
+                aria-label="Edit axis or title label"
+                className={styles.inlineCanvasInput}
+                style={{
+                  left: `${Math.max(6, Math.min(canvasSize.width - 190, inlineEdit.rect.x))}px`,
+                  top: `${Math.max(4, Math.min(canvasSize.height - 32, inlineEdit.rect.y))}px`,
+                  width: `${Math.min(canvasSize.width - 16, Math.max(140, inlineEdit.rect.width))}px`,
+                }}
+                value={inlineEditVal}
+                onChange={(e) => setInlineEditVal(e.target.value)}
+                onBlur={commitInlineEdit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitInlineEdit();
+                  else if (e.key === 'Escape') setInlineEdit(null);
+                }}
+              />
+            )}
+
+            {/* Full-canvas File Drop Overlay */}
+            {isDraggingFiles && (
+              <div className={studio.dropOverlay}>
+                <UploadCloud size={28} />
+                <div className={studio.dropOverlayTitle}>{t('plotter.studio.dropFilesTitle')}</div>
+                <div className={studio.dropOverlaySub}>{t('plotter.studio.dropFilesSub')}</div>
               </div>
-            ))}
+            )}
           </div>
-        )}
 
-        {inlineEdit && (
-          <input
-            type="text"
-            autoFocus
-            aria-label="Edit axis or title label"
-            className={styles.inlineCanvasInput}
-            style={{
-              left: `${Math.max(6, Math.min(canvasSize.width - 190, inlineEdit.rect.x))}px`,
-              top: `${Math.max(4, Math.min(canvasSize.height - 32, inlineEdit.rect.y))}px`,
-              width: `${Math.min(canvasSize.width - 16, Math.max(140, inlineEdit.rect.width))}px`,
-            }}
-            value={inlineEditVal}
-            onChange={(e) => setInlineEditVal(e.target.value)}
-            onBlur={commitInlineEdit}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') commitInlineEdit();
-              else if (e.key === 'Escape') setInlineEdit(null);
-            }}
+          <OverviewMinimap
+            traces={traces}
+            figure={figure}
+            isSiteDark={isSiteDark}
+            onChangeXLim={(xLim) => onUpdateFigure({ xLim }, false)}
           />
-        )}
+
+          <div className={studio.stageHintStrip}>
+            <span>{t('plotter.studio.middlePanHint')}</span>
+            <span>{t('plotter.studio.cursorHint')}</span>
+          </div>
+        </div>
       </div>
 
       <CanvasContextMenu
@@ -602,6 +820,7 @@ export default function PlotCanvasStage({
         onResetZoom={onResetZoom}
         onSendToFft={onSendToFft}
         onHideTrace={onHideTrace}
+        onJumpMarkerExtremum={onJumpMarkerExtremum}
       />
 
       <PlotStageFooter
@@ -615,8 +834,8 @@ export default function PlotCanvasStage({
         selectedAnnotation={selectedAnnotation}
         selectedSpan={selectedSpan}
         itemTextInputRef={itemTextInputRef}
-        hoveredTraceLabel={hoveredTraceLabel}
-        hoverReadout={hoverReadout}
+        hoveredTraceLabel={null}
+        hoverReadout={null}
         fftStatus={fftStatus}
         onSelectTrace={onSelectTrace}
         onUpdateFigure={onUpdateFigure}

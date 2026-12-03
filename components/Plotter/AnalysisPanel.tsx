@@ -1,3 +1,4 @@
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, Lock, TableProperties, XCircle } from './StudioIcons';
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
   IconChart as BarChart3,
@@ -7,9 +8,13 @@ import {
   IconSliders as SlidersHorizontal,
   IconSparkles as SparklesIcon,
 } from './PlotterIcons';
+import MultiTraceMatrix from './MultiTraceMatrix';
 import SiNumberInput from './SiNumberInput';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
 import { useI18n } from '../../lib/ui/i18n';
+import { computeScientificFit } from '../../lib/plotter/curveFit';
+import { findNextThresholdCrossing } from '../../lib/plotter/extrema';
+import { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
 import { resolveCursorSample } from '../../lib/plotter/interaction';
 import {
   computeEyeDiagram,
@@ -17,8 +22,9 @@ import {
   computeWaveformMeasurements,
   sampleAtX,
 } from '../../lib/plotter/measurements';
-import { computePolynomialRegression, computeStats } from '../../lib/plotter/stats';
+import { computeStats } from '../../lib/plotter/stats';
 import {
+  CurveFitModel,
   CursorSnapMode,
   CursorState,
   FigureConfig,
@@ -26,8 +32,9 @@ import {
   formatEng,
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
+import studio from '../../styles/PlotterStudio.module.css';
 
-type AnalysisTab = 'measurements' | 'stats' | 'calc' | 'style';
+type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'style';
 type RangeScope = 'full' | 'cursors' | 'visible';
 
 interface AnalysisPanelProps {
@@ -66,6 +73,11 @@ const CALC_FUNCTIONS = [
   'unwrap()',
   'detrend()',
   'norm()',
+  'rms()',
+  'envelope()',
+  'clamp(, -1, 1)',
+  'atan2(, )',
+  'if( > 0, 1, 0)',
   'abs()',
   'sqrt()',
 ];
@@ -187,26 +199,48 @@ export default function AnalysisPanel({
     );
   }, [activeTrace, analogTraces, delayRefId]);
 
-  const eyeMetrics = useMemo(() => {
+  const eyeResult = useMemo(() => {
     if (figure.mode !== 'eye' || !activeTrace || activeTrace.kind !== 'analog') return null;
-    return computeEyeDiagram(activeTrace.x, activeTrace.y, figure.eye)?.metrics ?? null;
+    const data = computeEyeDiagram(activeTrace.x, activeTrace.y, figure.eye);
+    if (!data) return null;
+    const mask = evaluateEyeMask(data.segments, figure.eye, data.metrics);
+    return { metrics: data.metrics, mask };
   }, [figure.mode, figure.eye, activeTrace]);
+
+  const eyeMetrics = eyeResult?.metrics ?? null;
+  const eyeMaskRes = eyeResult?.mask ?? null;
 
   const stats = useMemo(() => {
     if (!activeTrace || activeTrace.kind !== 'analog') return null;
     return computeStats(activeTrace.x, activeTrace.y, rangeBounds[0], rangeBounds[1]);
   }, [activeTrace, rangeBounds]);
 
+  const fitModel: CurveFitModel = figure.regression.model ?? 'poly';
   const regression = useMemo(() => {
     if (!activeTrace || activeTrace.kind !== 'analog') return null;
-    return computePolynomialRegression(
+    return computeScientificFit(
       activeTrace.x,
       activeTrace.y,
+      fitModel,
       figure.regression.degree,
       rangeBounds[0],
       rangeBounds[1]
     );
-  }, [activeTrace, figure.regression.degree, rangeBounds]);
+  }, [activeTrace, fitModel, figure.regression.degree, rangeBounds]);
+
+  const handleJumpCursorEdge = (edge: 'rising' | 'falling') => {
+    if (!activeTrace || activeTrace.kind !== 'analog' || !stats) return;
+    const mid = 0.5 * (stats.min + stats.max);
+    const hit = findNextThresholdCrossing(activeTrace.x, activeTrace.y, cursors.a, mid, 'right', edge);
+    if (hit !== null) {
+      const dx = cursors.b - cursors.a;
+      onUpdateCursors({
+        enabled: true,
+        a: hit.x,
+        ...(cursors.lockDeltaX ? { b: hit.x + dx } : {}),
+      });
+    }
+  };
 
   const yUnit = activeTrace?.config.unit ?? '';
   const freqUnit = xUnit === 's' ? 'Hz' : xUnit ? `1/${xUnit}` : '';
@@ -254,6 +288,17 @@ export default function AnalysisPanel({
         >
           <Ruler size={13} />
           {t('plotter.tab.measurements')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'matrix'}
+          data-testid="plotter-tab-matrix"
+          className={`${styles.toolBtn} ${tab === 'matrix' ? styles.toolBtnActive : ''}`}
+          onClick={() => setTab('matrix')}
+        >
+          <TableProperties size={13} />
+          {t('plotter.studio.compareAll')}
         </button>
         <button
           type="button"
@@ -353,7 +398,10 @@ export default function AnalysisPanel({
                     value={cursors.a}
                     unit={xUnit}
                     onCommit={(v) => {
-                      if (v !== null) onUpdateCursors({ a: v });
+                      if (v !== null) {
+                        const dx = cursors.b - cursors.a;
+                        onUpdateCursors({ a: v, ...(cursors.lockDeltaX ? { b: v + dx } : {}) });
+                      }
                     }}
                   />
                 </div>
@@ -364,8 +412,75 @@ export default function AnalysisPanel({
                     value={cursors.b}
                     unit={xUnit}
                     onCommit={(v) => {
-                      if (v !== null) onUpdateCursors({ b: v });
+                      if (v !== null) {
+                        const dx = cursors.b - cursors.a;
+                        onUpdateCursors({ b: v, ...(cursors.lockDeltaX ? { a: v - dx } : {}) });
+                      }
                     }}
+                  />
+                </div>
+                <label className={styles.checkLabel} style={{ alignSelf: 'flex-end', paddingBottom: '0.28rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(cursors.lockDeltaX)}
+                    onChange={(e) => onUpdateCursors({ lockDeltaX: e.target.checked })}
+                  />
+                  <Lock size={11} /> {t('plotter.studio.lockDeltaX')}
+                </label>
+                <div className={styles.toolbarGroup} style={{ alignSelf: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className={styles.toolBtn}
+                    title={t('plotter.studio.jumpRising')}
+                    onClick={() => handleJumpCursorEdge('rising')}
+                  >
+                    <ArrowUpRight size={12} /> {t('plotter.studio.jumpRising')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.toolBtn}
+                    title={t('plotter.studio.jumpFalling')}
+                    onClick={() => handleJumpCursorEdge('falling')}
+                  >
+                    <ArrowDownRight size={12} /> {t('plotter.studio.jumpFalling')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            <label className={styles.checkLabel} style={{ alignSelf: 'flex-end', paddingBottom: '0.28rem' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(cursors.yEnabled)}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  const yMin = stats?.min ?? 0;
+                  const yMax = stats?.max ?? 1;
+                  onUpdateCursors({
+                    yEnabled: enabled,
+                    y1: cursors.y1 ?? yMin + 0.25 * (yMax - yMin),
+                    y2: cursors.y2 ?? yMin + 0.75 * (yMax - yMin),
+                  });
+                }}
+              />
+              {t('plotter.studio.yCursors')}
+            </label>
+            {cursors.yEnabled && (
+              <>
+                <div className={styles.field} style={{ width: '98px' }}>
+                  <label className={styles.fieldLabel}>Y1</label>
+                  <SiNumberInput
+                    value={cursors.y1 ?? 0}
+                    unit={yUnit}
+                    onCommit={(v) => v !== null && onUpdateCursors({ y1: v })}
+                  />
+                </div>
+                <div className={styles.field} style={{ width: '98px' }}>
+                  <label className={styles.fieldLabel}>Y2</label>
+                  <SiNumberInput
+                    value={cursors.y2 ?? 1}
+                    unit={yUnit}
+                    onCommit={(v) => v !== null && onUpdateCursors({ y2: v })}
                   />
                 </div>
               </>
@@ -420,8 +535,25 @@ export default function AnalysisPanel({
               </>
             )}
 
+            {cursors.yEnabled && cursors.y1 !== undefined && cursors.y2 !== undefined && (
+              renderTile('ΔY (Y2−Y1)', formatEng(cursors.y2 - cursors.y1, yUnit))
+            )}
+
             {eyeMetrics ? (
               <>
+                {eyeMaskRes && (
+                  <div className={styles.metricTile} data-testid="plotter-eye-mask-badge">
+                    <div className={styles.metricLabel}>{t('plotter.studio.eyeMask')}</div>
+                    <div className={styles.metricValue}>
+                      <span className={eyeMaskRes.passed ? studio.maskBadgePass : studio.maskBadgeFail}>
+                        {eyeMaskRes.passed ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                        {eyeMaskRes.passed
+                          ? t('plotter.studio.eyeMaskPass')
+                          : `${t('plotter.studio.eyeMaskFail')} (${eyeMaskRes.violationCount})`}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 {renderTile(t('plotter.scope.eyeHeight'), formatEng(eyeMetrics.eyeHeight, yUnit))}
                 {renderTile(t('plotter.scope.eyeWidth'), formatEng(eyeMetrics.eyeWidth, xUnit))}
                 {renderTile(t('plotter.scope.eyeOpening'), `${eyeMetrics.eyeOpeningPct.toFixed(1)}%`)}
@@ -507,7 +639,12 @@ export default function AnalysisPanel({
         </div>
       )}
 
-      {/* TAB 2: Statistics & Polynomial Fit */}
+      {/* TAB 1B: Multi-Trace Comparison Matrix */}
+      {tab === 'matrix' && (
+        <MultiTraceMatrix traces={traces} figure={figure} cursors={cursors} xUnit={xUnit} />
+      )}
+
+      {/* TAB 2: Statistics & Scientific Curve Fit */}
       {tab === 'stats' && (
         <div>
           <div className={styles.controlRow}>
@@ -592,21 +729,61 @@ export default function AnalysisPanel({
               <select
                 className={styles.select}
                 style={{ width: 'auto' }}
-                value={figure.regression.degree}
+                data-testid="plotter-fit-model"
+                value={fitModel}
                 onChange={(e) =>
                   onUpdateFigure({
                     regression: {
                       ...figure.regression,
-                      degree: Number(e.target.value) as 1 | 2 | 3,
+                      model: e.target.value as CurveFitModel,
                       traceId: activeTrace?.config.id ?? null,
                     },
                   })
                 }
               >
-                <option value={1}>{t('plotter.fit.deg1')}</option>
-                <option value={2}>{t('plotter.fit.deg2')}</option>
-                <option value={3}>{t('plotter.fit.deg3')}</option>
+                <option value="poly">{t('plotter.studio.fitPoly')}</option>
+                <option value="exp">{t('plotter.studio.fitExp')}</option>
+                <option value="gaussian">{t('plotter.studio.fitGaussian')}</option>
+                <option value="damped-sine">{t('plotter.studio.fitDampedSine')}</option>
+                <option value="power">{t('plotter.studio.fitPower')}</option>
               </select>
+
+              {fitModel === 'poly' && (
+                <select
+                  className={styles.select}
+                  style={{ width: 'auto' }}
+                  value={figure.regression.degree}
+                  onChange={(e) =>
+                    onUpdateFigure({
+                      regression: {
+                        ...figure.regression,
+                        degree: Number(e.target.value) as 1 | 2 | 3,
+                        traceId: activeTrace?.config.id ?? null,
+                      },
+                    })
+                  }
+                >
+                  <option value={1}>{t('plotter.fit.deg1')}</option>
+                  <option value={2}>{t('plotter.fit.deg2')}</option>
+                  <option value={3}>{t('plotter.fit.deg3')}</option>
+                </select>
+              )}
+
+              <label className={styles.checkLabel}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(figure.regression.showResiduals)}
+                  onChange={(e) =>
+                    onUpdateFigure({
+                      regression: {
+                        ...figure.regression,
+                        showResiduals: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                {t('plotter.studio.showResiduals')}
+              </label>
             </div>
 
             {regression && (

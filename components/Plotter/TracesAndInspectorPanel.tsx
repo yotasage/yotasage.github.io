@@ -68,6 +68,7 @@ interface TracesAndInspectorPanelProps {
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;
   onLoadWorkspaceFile: (file: File) => void;
+  onOpenDataTable?: () => void;
 }
 
 export default function TracesAndInspectorPanel({
@@ -102,6 +103,7 @@ export default function TracesAndInspectorPanel({
   onLoadPreset,
   onSaveWorkspace,
   onLoadWorkspaceFile,
+  onOpenDataTable,
 }: TracesAndInspectorPanelProps) {
   const { t } = useI18n();
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -250,6 +252,7 @@ export default function TracesAndInspectorPanel({
           onLoadPreset={onLoadPreset}
           onSaveWorkspace={onSaveWorkspace}
           onLoadWorkspaceFile={onLoadWorkspaceFile}
+          onOpenDataTable={onOpenDataTable}
         />
       )}
 

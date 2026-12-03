@@ -19,6 +19,7 @@ import {
   formatEng,
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
+import studio from '../../styles/PlotterStudio.module.css';
 
 interface PlotStageFooterProps {
   traces: ResolvedTrace[];
@@ -351,51 +352,64 @@ export default function PlotStageFooter({
         </div>
       </div>
 
-      {/* Streamlined Bounds + One-Click Workflow Actions + FFT Hand-Off */}
-      <div className={styles.limitsBar} data-testid="plotter-limits-bar">
-        <div className={styles.toolbarGroup}>
-          <span className={styles.fieldLabel}>{t('plotter.style.xMin')}</span>
-          <SiNumberInput
-            value={figure.homeXLim?.[0] ?? null}
-            unit={xUnit}
-            ariaLabel={t('plotter.style.xMin')}
-            testId="quick-xmin"
-            className={styles.limitInput}
-            allowEmpty
-            onCommit={(val) => applyHomeLim('x', 0, val)}
-          />
-          <span className={styles.fieldLabel}>{t('plotter.style.xMax')}</span>
-          <SiNumberInput
-            value={figure.homeXLim?.[1] ?? null}
-            unit={xUnit}
-            ariaLabel={t('plotter.style.xMax')}
-            testId="quick-xmax"
-            className={styles.limitInput}
-            allowEmpty
-            onCommit={(val) => applyHomeLim('x', 1, val)}
-          />
-          <span className={styles.fieldLabel} style={{ marginLeft: '0.15rem' }}>
-            {t('plotter.style.yMin')}
-          </span>
-          <SiNumberInput
-            value={figure.homeYLeftLim?.[0] ?? null}
-            unit={activeTrace?.config.unit ?? ''}
-            ariaLabel={t('plotter.style.yMin')}
-            testId="quick-ymin"
-            className={styles.limitInput}
-            allowEmpty
-            onCommit={(val) => applyHomeLim('y', 0, val)}
-          />
-          <span className={styles.fieldLabel}>{t('plotter.style.yMax')}</span>
-          <SiNumberInput
-            value={figure.homeYLeftLim?.[1] ?? null}
-            unit={activeTrace?.config.unit ?? ''}
-            ariaLabel={t('plotter.style.yMax')}
-            testId="quick-ymax"
-            className={styles.limitInput}
-            allowEmpty
-            onCommit={(val) => applyHomeLim('y', 1, val)}
-          />
+      {/* Compact Single-Row Bounds Bar (2×2 max on narrow viewports) + Reset & FFT Actions */}
+      <div className={studio.compactLimitsBar} data-testid="plotter-limits-bar">
+        <div className={studio.compactBoundsGrid}>
+          <label className={studio.compactBoundItem}>
+            <span className={styles.fieldLabel}>{t('plotter.style.xMin')}</span>
+            <SiNumberInput
+              value={figure.homeXLim?.[0] ?? null}
+              unit={xUnit}
+              ariaLabel={t('plotter.style.xMin')}
+              testId="quick-xmin"
+              wrapClassName={studio.compactBoundWrap}
+              className={styles.limitInput}
+              allowEmpty
+              onCommit={(val) => applyHomeLim('x', 0, val)}
+            />
+          </label>
+          <label className={studio.compactBoundItem}>
+            <span className={styles.fieldLabel}>{t('plotter.style.xMax')}</span>
+            <SiNumberInput
+              value={figure.homeXLim?.[1] ?? null}
+              unit={xUnit}
+              ariaLabel={t('plotter.style.xMax')}
+              testId="quick-xmax"
+              wrapClassName={studio.compactBoundWrap}
+              className={styles.limitInput}
+              allowEmpty
+              onCommit={(val) => applyHomeLim('x', 1, val)}
+            />
+          </label>
+          <label className={studio.compactBoundItem}>
+            <span className={styles.fieldLabel}>{t('plotter.style.yMin')}</span>
+            <SiNumberInput
+              value={figure.homeYLeftLim?.[0] ?? null}
+              unit={activeTrace?.config.unit ?? ''}
+              ariaLabel={t('plotter.style.yMin')}
+              testId="quick-ymin"
+              wrapClassName={studio.compactBoundWrap}
+              className={styles.limitInput}
+              allowEmpty
+              onCommit={(val) => applyHomeLim('y', 0, val)}
+            />
+          </label>
+          <label className={studio.compactBoundItem}>
+            <span className={styles.fieldLabel}>{t('plotter.style.yMax')}</span>
+            <SiNumberInput
+              value={figure.homeYLeftLim?.[1] ?? null}
+              unit={activeTrace?.config.unit ?? ''}
+              ariaLabel={t('plotter.style.yMax')}
+              testId="quick-ymax"
+              wrapClassName={studio.compactBoundWrap}
+              className={styles.limitInput}
+              allowEmpty
+              onCommit={(val) => applyHomeLim('y', 1, val)}
+            />
+          </label>
+        </div>
+
+        <div className={studio.compactLimitActions}>
           {(figure.homeXLim ||
             figure.homeYLeftLim ||
             figure.xLim ||
@@ -411,9 +425,6 @@ export default function PlotStageFooter({
               {t('plotter.action.clearLimits')}
             </button>
           )}
-        </div>
-
-        <div className={styles.toolbarGroup}>
           <button
             type="button"
             data-testid="quick-reset-limits"

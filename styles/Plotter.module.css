@@ -71,17 +71,18 @@
 }
 
 .sidebarTabBtn {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.28rem;
-  padding: 0.28rem 0.4rem;
+  gap: 0.2rem;
+  padding: 0.25rem 0.28rem;
   border: none;
   border-radius: calc(var(--ds-radius-sm) - 2px);
   background: transparent;
   color: var(--ds-ink-2);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;

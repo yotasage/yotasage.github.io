@@ -8,6 +8,14 @@
  */
 
 import { formatDigitalValue } from '../waveforms/vcd';
+import {
+  drawEyeSubplot,
+  drawFillBetweenBands,
+  drawHorizontalYCursors,
+  drawMiniFftSubplot,
+  drawProtocolDecodersOverlay,
+  drawScientificFitOverlay,
+} from './engineExtras';
 import { computeLegendBox } from './interaction';
 import {
   PlotLayout,
@@ -16,8 +24,8 @@ import {
   decimateSeries,
   mapValueToPx,
 } from './layout';
-import { computeEyeDiagram } from './measurements';
-import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
+import { computeHistogram } from './stats';
+import { drawRichTextCanvas, hasRichFormatting } from './richText';
 import {
   CanvasOverlayState,
   drawCursorSnapDots,
@@ -33,34 +41,11 @@ import {
   LineStyle,
   MarkerShape,
   PlotThemeTokens,
-  RegressionResult,
   ResolvedTrace,
   resolvePlotTheme,
 } from './types';
 
 export type RenderInteractionOverlay = CanvasOverlayState;
-
-const REGRESSION_CACHE = new WeakMap<Float64Array, Map<string, RegressionResult | null>>();
-
-function getCachedRegression(
-  x: Float64Array,
-  y: Float64Array,
-  degree: 1 | 2 | 3,
-  xMin: number,
-  xMax: number
-): RegressionResult | null {
-  let byKey = REGRESSION_CACHE.get(y);
-  if (!byKey) {
-    byKey = new Map();
-    REGRESSION_CACHE.set(y, byKey);
-  }
-  const key = `${degree}:${xMin.toPrecision(6)}:${xMax.toPrecision(6)}`;
-  if (byKey.has(key)) return byKey.get(key) ?? null;
-  const res = computePolynomialRegression(x, y, degree, xMin, xMax);
-  if (byKey.size > 16) byKey.clear();
-  byKey.set(key, res);
-  return res;
-}
 
 const crisp = (v: number) => Math.round(v) + 0.5;
 const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -241,6 +226,7 @@ function drawAnalogSubplot(
   ctx: CanvasRenderingContext2D,
   sub: SubplotRect,
   layout: PlotLayout,
+  allTraces: ResolvedTrace[],
   figure: FigureConfig,
   theme: PlotThemeTokens,
   overlay: RenderInteractionOverlay
@@ -386,50 +372,7 @@ function drawAnalogSubplot(
       }
     }
   } else if (layout.isEye && sub.traces.length > 0) {
-    const tr = sub.traces[0];
-    const { segments, metrics } = layout.cachedEye ?? computeEyeDiagram(tr.x, tr.y, figure.eye);
-    ctx.save();
-    ctx.strokeStyle = tr.config.color;
-    ctx.lineWidth = Math.max(1, tr.config.lineWidth);
-    ctx.globalAlpha = Math.max(0.16, Math.min(0.85, tr.config.opacity));
-    for (const seg of segments) {
-      ctx.beginPath();
-      for (let i = 0; i < seg.x.length; i++) {
-        const px = mapValueToPx(seg.x[i], xDom, sub.x, sub.width);
-        const py = mapValueToPx(seg.y[i], sub.yLeft, sub.y, sub.height, true);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-    }
-    // Draw eye-opening diamond indicator at detected eye center if metrics available
-    if (metrics && metrics.eyeHeight > 0) {
-      const rawCenter = metrics.eyeCenterPhase ?? 0.5 * figure.eye.uiPeriod;
-      const midX = rawCenter < 0.25 * figure.eye.uiPeriod && figure.eye.uiSpan >= 2
-        ? rawCenter + figure.eye.uiPeriod
-        : rawCenter;
-      const midY = 0.5 * (metrics.highMean + metrics.lowMean);
-      const pxC = mapValueToPx(midX, xDom, sub.x, sub.width);
-      const pyTop = mapValueToPx(midY + 0.5 * metrics.eyeHeight, sub.yLeft, sub.y, sub.height, true);
-      const pyBot = mapValueToPx(midY - 0.5 * metrics.eyeHeight, sub.yLeft, sub.y, sub.height, true);
-      const pxL = mapValueToPx(midX - 0.5 * metrics.eyeWidth, xDom, sub.x, sub.width);
-      const pxR = mapValueToPx(midX + 0.5 * metrics.eyeWidth, xDom, sub.x, sub.width);
-      const pyMid = mapValueToPx(midY, sub.yLeft, sub.y, sub.height, true);
-
-      ctx.globalAlpha = 0.92;
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(pxC, pyTop);
-      ctx.lineTo(pxR, pyMid);
-      ctx.lineTo(pxC, pyBot);
-      ctx.lineTo(pxL, pyMid);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.restore();
+    drawEyeSubplot(ctx, sub, layout, figure, theme);
   } else if (layout.isXY && sub.traces.length >= 2) {
     const xSrc = sub.traces.find((t) => t.config.id === figure.xyXTraceId) ?? sub.traces[0];
     for (const tr of sub.traces) {
@@ -452,6 +395,9 @@ function drawAnalogSubplot(
       ctx.restore();
     }
   } else {
+    // Confidence / PVT fill-between envelopes
+    drawFillBetweenBands(ctx, sub, layout, allTraces);
+
     // Standard plot modes: line, scatter, step, stem, bar, area
     const maxBuckets = Math.max(240, Math.round(sub.width * 1.4));
     const barTraces = sub.traces.filter((t) => t.kind === 'analog');
@@ -542,54 +488,12 @@ function drawAnalogSubplot(
       ctx.restore();
     });
 
-    // Optional polynomial regression trendline overlay (cached per trace + domain)
-    if (figure.regression.enabled) {
-      const target =
-        sub.traces.find((t) => t.config.id === figure.regression.traceId) ?? sub.traces[0];
-      if (target) {
-        const reg = getCachedRegression(
-          target.x,
-          target.y,
-          figure.regression.degree,
-          xDom.min,
-          xDom.max
-        );
-        if (reg) {
-          const yDom = target.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-          ctx.save();
-          ctx.strokeStyle = theme.cursorA;
-          ctx.lineWidth = 2.2;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          const steps = 140;
-          for (let i = 0; i <= steps; i++) {
-            const xv = xDom.min + (i / steps) * (xDom.max - xDom.min);
-            const yv = evaluatePoly(reg.coeffs, xv);
-            const px = mapValueToPx(xv, xDom, sub.x, sub.width);
-            const py = mapValueToPx(yv, yDom, sub.y, sub.height, true);
-            if (i === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-          ctx.setLineDash([]);
-          const badge = `${reg.equation}  (R² = ${reg.r2.toFixed(4)})`;
-          ctx.font = `600 11px ${MONO_FONT}`;
-          const tw = ctx.measureText(badge).width + 16;
-          ctx.fillStyle = theme.legendBg;
-          ctx.strokeStyle = theme.legendBorder;
-          ctx.lineWidth = 1;
-          roundedRectPath(ctx, sub.x + 10, sub.y + 10, tw, 24, 5);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = theme.fg;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(badge, sub.x + 18, sub.y + 22);
-          ctx.restore();
-        }
-      }
-    }
+    // Optional polynomial or nonlinear scientific curve-fit overlay + residuals
+    drawScientificFitOverlay(ctx, sub, layout, figure, theme);
   }
+
+  // Protocol decoder overlay ribbon (SPI / I2C / UART / CAN)
+  drawProtocolDecodersOverlay(ctx, sub, layout, allTraces, figure, theme);
 
   ctx.restore();
 }
@@ -686,10 +590,15 @@ export function renderPlotBaseCanvas(
   figure: FigureConfig,
   width: number,
   height: number,
-  opts: { transparentBg?: boolean; isSiteDark?: boolean; precomputedLayout?: PlotLayout } = {}
+  opts: {
+    transparentBg?: boolean;
+    isSiteDark?: boolean;
+    precomputedLayout?: PlotLayout;
+    cursors?: CursorState;
+  } = {}
 ): PlotLayout {
   const theme = resolvePlotTheme(figure.theme, opts.isSiteDark);
-  const layout = opts.precomputedLayout ?? computePlotLayout(traces, figure, width, height);
+  const layout = opts.precomputedLayout ?? computePlotLayout(traces, figure, width, height, opts.cursors);
   const baseFont = Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
   const tickFontSize = Math.max(9, baseFont - 0.5);
   const labelFontSize = Math.min(17, baseFont + 0.5);
@@ -705,7 +614,7 @@ export function renderPlotBaseCanvas(
     ctx.clearRect(0, 0, width, height);
   }
 
-  // Title
+  // Title (supports scientific rich text: subscripts, superscripts, Greek symbols)
   if (figure.title) {
     const narrow = width < 520;
     const effTitleSize = narrow ? Math.max(12, titleFontSize - 1.5) : titleFontSize;
@@ -714,21 +623,33 @@ export function renderPlotBaseCanvas(
       : layout.marginLeft + (width - layout.marginLeft - layout.marginRight) / 2;
     const maxTitleW = Math.max(120, Math.min(titleX - 10, width - titleX - 10) * 2);
     ctx.fillStyle = theme.fg;
-    ctx.font = `700 ${effTitleSize}px ${theme.fontFamily}`;
-    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(figure.title, titleX, 22, maxTitleW);
+    if (hasRichFormatting(figure.title)) {
+      drawRichTextCanvas(ctx, figure.title, titleX, 22, effTitleSize, '700', theme.fontFamily, 'center');
+    } else {
+      ctx.font = `700 ${effTitleSize}px ${theme.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(figure.title, titleX, 22, maxTitleW);
+    }
   }
 
+  const lastTimeSubIdx = (() => {
+    for (let i = layout.subplots.length - 1; i >= 0; i--) {
+      if (layout.subplots[i].kind !== 'fft') return i;
+    }
+    return layout.subplots.length - 1;
+  })();
+
   layout.subplots.forEach((sub, idx) => {
-    const isBottom = idx === layout.subplots.length - 1;
+    const isBottomTime = idx === lastTimeSubIdx;
+    const isFft = sub.kind === 'fft';
 
     // Axes background
     ctx.fillStyle = theme.axesBg;
     ctx.fillRect(sub.x, sub.y, sub.width, sub.height);
 
-    // Minor grid (crisp 0.5px aligned)
-    if (figure.showMinorGrid) {
+    // Minor grid (crisp 0.5px aligned; FFT subplot draws its own frequency grid)
+    if (figure.showMinorGrid && !isFft) {
       ctx.strokeStyle = theme.minorGrid;
       ctx.lineWidth = 0.6;
       ctx.beginPath();
@@ -748,7 +669,7 @@ export function renderPlotBaseCanvas(
     }
 
     // Major grid (crisp 0.5px aligned)
-    if (figure.showGrid) {
+    if (figure.showGrid && !isFft) {
       ctx.strokeStyle = theme.grid;
       ctx.lineWidth = 0.85;
       ctx.beginPath();
@@ -770,8 +691,10 @@ export function renderPlotBaseCanvas(
     // Draw trace content (base layer has no transient hover highlight)
     if (sub.kind === 'digital') {
       drawDigitalSubplot(ctx, sub, layout, theme);
+    } else if (sub.kind === 'fft') {
+      drawMiniFftSubplot(ctx, sub, layout, theme, tickFontSize, labelFontSize, tickDir === 'in' ? 1 : -1);
     } else {
-      drawAnalogSubplot(ctx, sub, layout, figure, theme, {});
+      drawAnalogSubplot(ctx, sub, layout, traces, figure, theme, {});
     }
 
     // Spines (honor despine & crisp 0.5px alignment)
@@ -827,10 +750,14 @@ export function renderPlotBaseCanvas(
         ctx.translate(18, sub.y + sub.height / 2);
         ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = theme.fg;
-        ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
-        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(sub.yLeftLabel, 0, 0);
+        if (hasRichFormatting(sub.yLeftLabel)) {
+          drawRichTextCanvas(ctx, sub.yLeftLabel, 0, 0, labelFontSize, '600', theme.fontFamily, 'center');
+        } else {
+          ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(sub.yLeftLabel, 0, 0);
+        }
         ctx.restore();
       }
     }
@@ -861,16 +788,20 @@ export function renderPlotBaseCanvas(
         ctx.translate(width - 16, sub.y + sub.height / 2);
         ctx.rotate(Math.PI / 2);
         ctx.fillStyle = rightTraceColor;
-        ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
-        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(sub.yRightLabel, 0, 0);
+        if (hasRichFormatting(sub.yRightLabel)) {
+          drawRichTextCanvas(ctx, sub.yRightLabel, 0, 0, labelFontSize, '600', theme.fontFamily, 'center');
+        } else {
+          ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(sub.yRightLabel, 0, 0);
+        }
         ctx.restore();
       }
     }
 
-    // X ticks on bottom subplot
-    if (isBottom) {
+    // X ticks on bottom time-domain subplot
+    if (isBottomTime && !isFft) {
       if (showXTicks) {
         ctx.fillStyle = theme.muted;
         ctx.strokeStyle = theme.spine;
@@ -889,11 +820,16 @@ export function renderPlotBaseCanvas(
         }
       }
       if (showXLabel && layout.xLabel) {
+        const labelY = idx === layout.subplots.length - 1 ? height - 8 : sub.y + sub.height + 32;
         ctx.fillStyle = theme.fg;
-        ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
-        ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(layout.xLabel, sub.x + sub.width / 2, height - 8);
+        if (hasRichFormatting(layout.xLabel)) {
+          drawRichTextCanvas(ctx, layout.xLabel, sub.x + sub.width / 2, labelY - labelFontSize * 0.5, labelFontSize, '600', theme.fontFamily, 'center');
+        } else {
+          ctx.font = `600 ${labelFontSize}px ${theme.fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(layout.xLabel, sub.x + sub.width / 2, labelY);
+        }
       }
     }
   });
@@ -932,42 +868,77 @@ export function renderPlotOverlayCanvas(
     drawHoveredTraceOverlay(ctx, layout, figure, overlay.hoveredTraceId);
   }
 
-  // Draggable vertical cursors A & B
+  // Draggable vertical cursors A, B & user-added V cursors (stop above FFT subplot if docked)
+  const timeSubplots = layout.subplots.filter((s) => s.kind !== 'fft');
   const showCursors = overlay.showCursors ?? cursors.enabled;
-  if (showCursors && !layout.isHistogram && !layout.isXY && layout.subplots.length > 0) {
-    const first = layout.subplots[0];
-    const last = layout.subplots[layout.subplots.length - 1];
+  const selectedCursorIds = new Set<string>();
+  if (overlay.selectedItem?.kind === 'cursor') selectedCursorIds.add(overlay.selectedItem.id);
+  for (const it of overlay.selectedItems ?? []) {
+    if (it.kind === 'cursor') selectedCursorIds.add(it.id);
+  }
+
+  const extraVCursors = (cursors.extraCursors ?? []).filter((c) => c.orientation === 'v');
+  if ((showCursors || extraVCursors.length > 0) && !layout.isHistogram && !layout.isXY && timeSubplots.length > 0) {
+    const first = timeSubplots[0];
+    const last = timeSubplots[timeSubplots.length - 1];
     const topY = first.y;
     const botY = last.y + last.height;
 
-    const drawCursorLine = (xVal: number, color: string, tag: string) => {
+    const drawCursorLine = (id: string, xVal: number, color: string, rawTag: string) => {
       if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
+      const isSelected = selectedCursorIds.has(id);
+      const tag = rawTag || id.toUpperCase();
       const px = crisp(mapValueToPx(xVal, layout.xDomain, first.x, first.width));
       ctx.save();
+      if (isSelected) {
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.25;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(px, topY);
+        ctx.lineTo(px, botY);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 3]);
+      ctx.lineWidth = isSelected ? 2.1 : 1.5;
+      ctx.setLineDash(isSelected ? [6, 3] : [5, 3]);
       ctx.beginPath();
       ctx.moveTo(px, topY);
       ctx.lineTo(px, botY);
       ctx.stroke();
       ctx.setLineDash([]);
-      // Rounded top handle pill
-      ctx.fillStyle = color;
-      roundedRectPath(ctx, px - 9, topY - 1, 18, 16, 4);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      // Dynamic rounded top handle pill
       ctx.font = `700 10px ${MONO_FONT}`;
+      const pillW = Math.max(18, Math.ceil(ctx.measureText(tag).width) + 10);
+      ctx.fillStyle = color;
+      roundedRectPath(ctx, px - pillW / 2, topY - 1, pillW, 16, 4);
+      ctx.fill();
+      if (isSelected) {
+        ctx.strokeStyle = theme.fg;
+        ctx.lineWidth = 1.5;
+        roundedRectPath(ctx, px - pillW / 2 - 1, topY - 2, pillW + 2, 18, 5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(tag, px, topY + 7);
       ctx.restore();
     };
 
-    drawCursorLine(cursors.a, theme.cursorA, 'A');
-    drawCursorLine(cursors.b, theme.cursorB, 'B');
-    drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null);
+    if (showCursors) {
+      drawCursorLine('a', cursors.a, cursors.aColor || theme.cursorA, cursors.aLabel ?? 'A');
+      drawCursorLine('b', cursors.b, cursors.bColor || theme.cursorB, cursors.bLabel ?? 'B');
+      drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null);
+    }
+    for (const vc of extraVCursors) {
+      drawCursorLine(vc.id, vc.value, vc.color, vc.label);
+    }
   }
+
+  // Horizontal Y1 / Y2 & user-added H amplitude cursors across all subplots
+  drawHorizontalYCursors(ctx, layout, cursors, theme, selectedCursorIds);
 
   // Persistent trace markers & textbox/arrow annotations
   drawMarkersAndAnnotations(ctx, layout, traces, figure, theme, overlay);
@@ -1043,6 +1014,7 @@ export function renderPlotCanvas(
   const layout = renderPlotBaseCanvas(ctx, traces, figure, width, height, {
     transparentBg: overlay.transparentBg,
     isSiteDark: overlay.isSiteDark,
+    cursors,
   });
   renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, overlay, false);
   return layout;

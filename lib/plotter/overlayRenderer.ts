@@ -24,7 +24,7 @@ import {
 } from './types';
 
 export interface SelectedCanvasItem {
-  kind: 'marker' | 'annotation' | 'span';
+  kind: 'marker' | 'annotation' | 'span' | 'cursor';
   id: string;
 }
 
@@ -45,6 +45,17 @@ export interface TraceDragOverlay {
   dropTarget: SubplotDropTarget | null;
 }
 
+export interface SpanDraft {
+  subplot: number;
+  x0: number;
+  x1: number;
+}
+
+export interface SnapGuidesOverlay {
+  x?: number;
+  y?: number;
+}
+
 export interface CanvasOverlayState {
   hoverPx?: { x: number; y: number } | null;
   zoomBox?: { x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null;
@@ -54,11 +65,24 @@ export interface CanvasOverlayState {
   selectedTraceId?: string | null;
   hoveredTraceId?: string | null;
   selectedItem?: SelectedCanvasItem | null;
+  selectedItems?: SelectedCanvasItem[];
   markerPreview?: SnappedPoint | null;
   arrowDraft?: ArrowDraft | null;
+  spanDraft?: SpanDraft | null;
+  snapGuides?: SnapGuidesOverlay | null;
   traceDrag?: TraceDragOverlay | null;
   hoveredDividerY?: number | null;
   xUnit?: string;
+}
+
+function isItemSelected(
+  overlay: CanvasOverlayState,
+  kind: SelectedCanvasItem['kind'],
+  id: string
+): boolean {
+  if (overlay.selectedItem?.kind === kind && overlay.selectedItem.id === id) return true;
+  if (overlay.selectedItems?.some((it) => it.kind === kind && it.id === id)) return true;
+  return false;
 }
 
 export function roundedRectPath(
@@ -168,7 +192,7 @@ export function drawMarkersAndAnnotations(
       continue;
     }
 
-    const isSelected = overlay.selectedItem?.kind === 'marker' && overlay.selectedItem.id === m.id;
+    const isSelected = isItemSelected(overlay, 'marker', m.id);
     const trUnit = traces.find((t) => t.config.id === m.traceId)?.config.unit ?? '';
     const coordStr = `(${formatEng(m.x, xUnit)}, ${formatEng(m.y, trUnit)})`;
     const caption = m.label ? `${m.label} ${coordStr}` : coordStr;
@@ -179,22 +203,57 @@ export function drawMarkersAndAnnotations(
       ctx.strokeStyle = '#059669';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(px, py, 9, 0, Math.PI * 2);
+      ctx.arc(px, py, 9.5, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Crisp diamond pin with white halo
-    ctx.fillStyle = m.color || theme.cursorA;
+    // Crisp custom marker pin with background halo
+    const shape = m.shape ?? 'diamond';
+    const pinColor = m.color || theme.cursorA;
+    ctx.fillStyle = pinColor;
     ctx.strokeStyle = theme.bg;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(px, py - 6.5);
-    ctx.lineTo(px + 6.5, py);
-    ctx.lineTo(px, py + 6.5);
-    ctx.lineTo(px - 6.5, py);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (shape === 'circle') {
+      ctx.arc(px, py, 5.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (shape === 'square') {
+      ctx.rect(px - 5.2, py - 5.2, 10.4, 10.4);
+      ctx.fill();
+      ctx.stroke();
+    } else if (shape === 'triangle') {
+      ctx.moveTo(px, py - 6.8);
+      ctx.lineTo(px + 6.2, py + 5.2);
+      ctx.lineTo(px - 6.2, py + 5.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (shape === 'cross') {
+      ctx.strokeStyle = theme.bg;
+      ctx.lineWidth = 4;
+      ctx.moveTo(px - 5.5, py - 5.5);
+      ctx.lineTo(px + 5.5, py + 5.5);
+      ctx.moveTo(px + 5.5, py - 5.5);
+      ctx.lineTo(px - 5.5, py + 5.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.strokeStyle = pinColor;
+      ctx.lineWidth = 2.2;
+      ctx.moveTo(px - 5.5, py - 5.5);
+      ctx.lineTo(px + 5.5, py + 5.5);
+      ctx.moveTo(px + 5.5, py - 5.5);
+      ctx.lineTo(px - 5.5, py + 5.5);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(px, py - 6.5);
+      ctx.lineTo(px + 6.5, py);
+      ctx.lineTo(px, py + 6.5);
+      ctx.lineTo(px - 6.5, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Callout badge (individually movable via m.labelDx / m.labelDy; hidden when showLabel === false)
     if (m.showLabel !== false) {
@@ -238,8 +297,7 @@ export function drawMarkersAndAnnotations(
     const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
     const px = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
     const py = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
-    const isSelected =
-      overlay.selectedItem?.kind === 'annotation' && overlay.selectedItem.id === ann.id;
+    const isSelected = isItemSelected(overlay, 'annotation', ann.id);
 
     ctx.save();
     if (ann.kind === 'textbox') {
@@ -356,7 +414,7 @@ export function drawDynamicAndSelectedSpans(
   for (const span of figure.spans) {
     const sub = layout.subplots.find((s) => s.index === span.subplot);
     if (!sub || sub.kind !== 'analog') continue;
-    const isSelected = overlay.selectedItem?.kind === 'span' && overlay.selectedItem.id === span.id;
+    const isSelected = isItemSelected(overlay, 'span', span.id);
     if (!span.followCursors && !isSelected) continue;
 
     const { min, max, label, active } = resolveSpanBounds(span, cursors, xUnit);
@@ -476,8 +534,8 @@ export function drawCursorSnapDots(
     ctx.restore();
   };
 
-  drawDot(cursors.a, cursors.aTraceId, theme.cursorA);
-  drawDot(cursors.b, cursors.bTraceId, theme.cursorB);
+  drawDot(cursors.a, cursors.aTraceId, cursors.aColor || theme.cursorA);
+  drawDot(cursors.b, cursors.bTraceId, cursors.bColor || theme.cursorB);
 }
 
 /** Render live transient interaction previews (marker snap preview, arrow draft, trace drag drop-zones). */
@@ -610,6 +668,65 @@ export function drawTransientOverlays(
     ctx.fillStyle = '#059669';
     roundedRectPath(ctx, cx - 22, y - 4, 44, 8, 4);
     ctx.fill();
+    ctx.restore();
+  }
+
+  // 5. Live shaded-span drag draft preview
+  if (overlay.spanDraft) {
+    const sd = overlay.spanDraft;
+    const sub = layout.subplots.find((s) => s.index === sd.subplot && s.kind === 'analog') ?? layout.subplots[0];
+    if (sub) {
+      const px0 = mapValueToPx(sd.x0, layout.xDomain, sub.x, sub.width);
+      const px1 = mapValueToPx(sd.x1, layout.xDomain, sub.x, sub.width);
+      const left = Math.min(px0, px1);
+      const rw = Math.abs(px1 - px0);
+      ctx.save();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]);
+      ctx.fillRect(left, sub.y, rw, sub.height);
+      ctx.strokeRect(left + 0.5, sub.y + 0.5, Math.max(1, rw - 1), sub.height - 1);
+      ctx.setLineDash([]);
+      if (rw > 40) {
+        const dx = Math.abs(sd.x1 - sd.x0);
+        const tag = `ΔX = ${formatEng(dx, overlay.xUnit ?? '')}`;
+        ctx.font = `700 10.5px ${theme.fontFamily}`;
+        const tw = ctx.measureText(tag).width + 12;
+        const bx = left + rw / 2 - tw / 2;
+        const by = sub.y + 8;
+        ctx.fillStyle = '#059669';
+        roundedRectPath(ctx, bx, by, tw, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, left + rw / 2, by + 9);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 6. Smart alignment snap guides (Adobe-style magenta dashed lines)
+  if (overlay.snapGuides && layout.subplots.length > 0) {
+    const first = layout.subplots[0];
+    const last = layout.subplots[layout.subplots.length - 1];
+    ctx.save();
+    ctx.strokeStyle = '#ec4899';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    if (typeof overlay.snapGuides.x === 'number') {
+      const gx = Math.round(overlay.snapGuides.x) + 0.5;
+      ctx.moveTo(gx, first.y);
+      ctx.lineTo(gx, last.y + last.height);
+    }
+    if (typeof overlay.snapGuides.y === 'number') {
+      const gy = Math.round(overlay.snapGuides.y) + 0.5;
+      ctx.moveTo(first.x, gy);
+      ctx.lineTo(first.x + first.width, gy);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 }

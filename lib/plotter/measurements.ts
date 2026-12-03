@@ -277,17 +277,14 @@ export function computePropagationDelay(
   const matchNearest = (aList: number[], bList: number[]): number | null => {
     if (aList.length === 0 || bList.length === 0) return null;
     const deltas: number[] = [];
-    for (const ta of aList) {
-      let best = Infinity;
-      let signed = 0;
-      for (const tb of bList) {
-        const d = tb - ta;
-        if (Math.abs(d) < best) {
-          best = Math.abs(d);
-          signed = d;
-        }
+    let bi = 0;
+    const bLen = bList.length;
+    for (let ai = 0; ai < aList.length; ai++) {
+      const ta = aList[ai];
+      while (bi + 1 < bLen && Math.abs(bList[bi + 1] - ta) <= Math.abs(bList[bi] - ta)) {
+        bi++;
       }
-      if (Number.isFinite(best)) deltas.push(signed);
+      deltas.push(bList[bi] - ta);
     }
     if (deltas.length === 0) return null;
     deltas.sort((a, b) => a - b);
@@ -408,14 +405,34 @@ export function computeEyeDiagram(
     return { segments, metrics: null };
   }
 
-  const highMean = highs.reduce((a, b) => a + b, 0) / highs.length;
-  const lowMean = lows.reduce((a, b) => a + b, 0) / lows.length;
-  const highMin = Math.min(...highs);
-  const lowMax = Math.max(...lows);
+  let highSum = 0;
+  let highMin = Infinity;
+  for (let i = 0; i < highs.length; i++) {
+    const v = highs[i];
+    highSum += v;
+    if (v < highMin) highMin = v;
+  }
+  let lowSum = 0;
+  let lowMax = -Infinity;
+  for (let i = 0; i < lows.length; i++) {
+    const v = lows[i];
+    lowSum += v;
+    if (v > lowMax) lowMax = v;
+  }
+  const highMean = highSum / highs.length;
+  const lowMean = lowSum / lows.length;
 
-  const highVar = highs.reduce((a, b) => a + (b - highMean) ** 2, 0) / highs.length;
-  const lowVar = lows.reduce((a, b) => a + (b - lowMean) ** 2, 0) / lows.length;
-  const noiseStd = Math.sqrt(highVar) + Math.sqrt(lowVar);
+  let highVarSum = 0;
+  for (let i = 0; i < highs.length; i++) {
+    const d = highs[i] - highMean;
+    highVarSum += d * d;
+  }
+  let lowVarSum = 0;
+  for (let i = 0; i < lows.length; i++) {
+    const d = lows[i] - lowMean;
+    lowVarSum += d * d;
+  }
+  const noiseStd = Math.sqrt(highVarSum / highs.length) + Math.sqrt(lowVarSum / lows.length);
 
   const eyeHeight = Math.max(0, highMin - lowMax);
   const nominalAmp = Math.max(1e-12, highMean - lowMean);

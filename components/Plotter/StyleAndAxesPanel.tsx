@@ -8,6 +8,7 @@ import {
   IconX as X,
 } from './PlotterIcons';
 import SiNumberInput from './SiNumberInput';
+import StyleExtrasSection from './StyleExtrasSection';
 import { useI18n } from '../../lib/ui/i18n';
 import { generateMatplotlibCode } from '../../lib/plotter/exporters';
 import { hasSubplotYLimits } from '../../lib/plotter/history';
@@ -39,6 +40,7 @@ interface StyleAndAxesPanelProps {
   onSelectSpan?: (id: string) => void;
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
+  hideCode?: boolean;
 }
 
 export default function StyleAndAxesPanel({
@@ -50,6 +52,7 @@ export default function StyleAndAxesPanel({
   onSelectSpan,
   onResetZoom,
   onClearHomeLimits,
+  hideCode = false,
 }: StyleAndAxesPanelProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -84,8 +87,8 @@ export default function StyleAndAxesPanel({
   }, [figure.subplotMode, analogTraces]);
 
   const pythonCode = useMemo(
-    () => generateMatplotlibCode(traces, figure, cursors),
-    [traces, figure, cursors]
+    () => (hideCode ? '' : generateMatplotlibCode(traces, figure, cursors)),
+    [hideCode, traces, figure, cursors]
   );
 
   const handleCopyPython = async () => {
@@ -168,7 +171,10 @@ export default function StyleAndAxesPanel({
     onUpdateFigure({ homeYLeftLim: nextHome, yLeftLim: null });
   };
 
-  const patchSubplotCfg = (subIdx: number, patch: { yLeftLabel?: string; yLeftLim?: [number, number] | null }) => {
+  const patchSubplotCfg = (
+    subIdx: number,
+    patch: { yLeftLabel?: string; yLeftLim?: [number, number] | null; yLeftScale?: 'linear' | 'log' }
+  ) => {
     onUpdateFigure({
       subplotConfigs: {
         ...(figure.subplotConfigs ?? {}),
@@ -537,6 +543,16 @@ export default function StyleAndAxesPanel({
                     }}
                   />
                 </div>
+                <label className={styles.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={(cfg.yLeftScale ?? figure.yLeftScale) === 'log'}
+                    onChange={(e) =>
+                      patchSubplotCfg(subIdx, { yLeftScale: e.target.checked ? 'log' : 'linear' })
+                    }
+                  />
+                  Log Y
+                </label>
               </div>
             );
           })}
@@ -820,17 +836,22 @@ export default function StyleAndAxesPanel({
         )}
       </div>
 
-      {/* Reproducible Matplotlib Python Code */}
-      <div>
-        <div className={styles.cardHeader} style={{ marginBottom: '0.25rem' }}>
-          <h4 className={styles.cardTitle}>{t('plotter.style.pythonCode')}</h4>
-          <button type="button" className={styles.toolBtn} onClick={handleCopyPython}>
-            {copied ? <Check size={12} /> : <Copy size={12} />}
-            {copied ? t('plotter.style.copied') : t('plotter.style.copyCode')}
-          </button>
+      {/* Studio Extras: Eye Persistence/Mask, Mini-FFT, Waterfall, Protocol Decoders, View Bookmarks */}
+      <StyleExtrasSection figure={figure} traces={traces} onUpdateFigure={onUpdateFigure} />
+
+      {/* Reproducible Matplotlib Python Code (omitted inside right sidebar Figure tab) */}
+      {!hideCode && (
+        <div data-testid="plotter-style-python-code">
+          <div className={styles.cardHeader} style={{ marginBottom: '0.25rem' }}>
+            <h4 className={styles.cardTitle}>{t('plotter.style.pythonCode')}</h4>
+            <button type="button" className={styles.toolBtn} onClick={handleCopyPython}>
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+              {copied ? t('plotter.style.copied') : t('plotter.style.copyCode')}
+            </button>
+          </div>
+          <pre className={styles.codeBlock}>{pythonCode}</pre>
         </div>
-        <pre className={styles.codeBlock}>{pythonCode}</pre>
-      </div>
+      )}
     </div>
   );
 }

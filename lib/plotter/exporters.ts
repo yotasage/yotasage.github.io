@@ -119,15 +119,36 @@ export function exportTracesDelimited(
 export function exportMatplotlibZipBundle(
   traces: ResolvedTrace[],
   figure: FigureConfig,
-  cursors: CursorState
+  cursors: CursorState,
+  baseFilename = 'plotter'
 ): Uint8Array {
+  const safe = baseFilename.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
   const py = generateMatplotlibCode(traces, figure, cursors);
   const csv = exportTracesDelimited(traces, ',', true);
   const svg = exportPlotSvg(traces, figure, cursors);
   return zipSync({
-    'plot_figure.py': strToU8(py),
-    'plotter_data.csv': strToU8(csv),
-    'figure.svg': strToU8(svg),
+    [`${safe}.py`]: strToU8(py),
+    [`${safe}_data.csv`]: strToU8(csv),
+    [`${safe}.svg`]: strToU8(svg),
+  });
+}
+
+/** Async ZIP bundle builder using dynamic fflate import for UI download buttons. */
+export async function exportMatplotlibZipBundleAsync(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  baseFilename = 'plotter'
+): Promise<Uint8Array> {
+  const { strToU8: toU8, zipSync: makeZip } = await import('fflate');
+  const safe = baseFilename.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
+  const py = generateMatplotlibCode(traces, figure, cursors);
+  const csv = exportTracesDelimited(traces, ',', true);
+  const svg = exportPlotSvg(traces, figure, cursors);
+  return makeZip({
+    [`${safe}.py`]: toU8(py),
+    [`${safe}_data.csv`]: toU8(csv),
+    [`${safe}.svg`]: toU8(svg),
   });
 }
 

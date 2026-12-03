@@ -10,6 +10,7 @@ import { formatDigitalValue } from '../waveforms/vcd';
 import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
 import { computeEyeDiagram } from './measurements';
+import { renderRichTextSvgInner } from './richText';
 import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
 import {
   CursorState,
@@ -84,7 +85,7 @@ export function exportPlotSvg(
   if (figure.title) {
     const cx = layout.marginLeft + (width - layout.marginLeft - layout.marginRight) / 2;
     out.push(
-      `<text x="${cx.toFixed(1)}" y="24" text-anchor="middle" font-size="${titleFontSize}" font-weight="700" fill="${theme.fg}">${escapeXml(figure.title)}</text>`
+      `<text x="${cx.toFixed(1)}" y="24" text-anchor="middle" font-size="${titleFontSize}" font-weight="700" fill="${theme.fg}">${renderRichTextSvgInner(figure.title, titleFontSize)}</text>`
     );
   }
 
@@ -393,7 +394,7 @@ export function exportPlotSvg(
         }
       }
       if (showYLabel && sub.yLeftLabel) {
-        out.push(`<text x="18" y="${(sub.y + sub.height / 2).toFixed(1)}" text-anchor="middle" font-size="${labelFontSize}" font-weight="600" fill="${theme.fg}" transform="rotate(-90 18 ${(sub.y + sub.height / 2).toFixed(1)})">${escapeXml(sub.yLeftLabel)}</text>`);
+        out.push(`<text x="18" y="${(sub.y + sub.height / 2).toFixed(1)}" text-anchor="middle" font-size="${labelFontSize}" font-weight="600" fill="${theme.fg}" transform="rotate(-90 18 ${(sub.y + sub.height / 2).toFixed(1)})">${renderRichTextSvgInner(sub.yLeftLabel, labelFontSize)}</text>`);
       }
       if (sub.yRight) {
         const col = sub.traces.find((t) => t.config.yAxis === 'right')?.config.color ?? theme.fg;
@@ -407,7 +408,7 @@ export function exportPlotSvg(
         if (showYLabel && sub.yRightLabel) {
           const rx = width - 16;
           const ry = sub.y + sub.height / 2;
-          out.push(`<text x="${rx}" y="${ry.toFixed(1)}" text-anchor="middle" font-size="${labelFontSize}" font-weight="600" fill="${col}" transform="rotate(90 ${rx} ${ry.toFixed(1)})">${escapeXml(sub.yRightLabel)}</text>`);
+          out.push(`<text x="${rx}" y="${ry.toFixed(1)}" text-anchor="middle" font-size="${labelFontSize}" font-weight="600" fill="${col}" transform="rotate(90 ${rx} ${ry.toFixed(1)})">${renderRichTextSvgInner(sub.yRightLabel, labelFontSize)}</text>`);
         }
       }
     }
@@ -428,7 +429,7 @@ export function exportPlotSvg(
         }
       }
       if (showXLabel && layout.xLabel) {
-        out.push(`<text x="${(sub.x + sub.width / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="${labelFontSize}" font-weight="600" fill="${theme.fg}">${escapeXml(layout.xLabel)}</text>`);
+        out.push(`<text x="${(sub.x + sub.width / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="${labelFontSize}" font-weight="600" fill="${theme.fg}">${renderRichTextSvgInner(layout.xLabel, labelFontSize)}</text>`);
       }
     }
   });
