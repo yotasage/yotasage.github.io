@@ -7,6 +7,7 @@
  * worker's. Choosing and spawning are in spawn.ts (kept apart: `import.meta` cannot load in the Node tests).
  */
 
+import { openIdbKv, type KvStore } from '../storage/kv';
 import { DataCore, type Surface } from './core';
 import { PROTOCOL_VERSION, checkReply, type Reply, type ReplyExpect, type ReplyType } from './protocol';
 
@@ -167,6 +168,14 @@ export function pageSurface(): (width: number, height: number) => Surface {
  * The same `DataCore` on the page. Frames are its canvas, reused for the next frame: the presenter draws a frame
  * when it arrives. `surface` is for tests (the recording context).
  */
+/** The page's next idle period (at most 500 ms away), so `LocalHost`'s chunk writes go between frames as P1b's did. */
+function idlePause(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 500 });
+    else setTimeout(resolve, 0);
+  });
+}
+
 export class LocalHost extends HostBase {
   readonly kind = 'local' as const;
   readonly core: DataCore;
@@ -175,7 +184,7 @@ export class LocalHost extends HostBase {
   private readonly coreTasks: Array<() => void> = [];
   private readonly channel = new MessageChannel();
 
-  constructor(opts: { surface?: (width: number, height: number) => Surface; fonts?: number } = {}) {
+  constructor(opts: { surface?: (width: number, height: number) => Surface; fonts?: number; storage?: () => Promise<KvStore | null> } = {}) {
     super(false);
     // One channel carries the three queues' wake-ups; each message is one task, as a worker's would be.
     this.channel.port2.onmessage = (ev: MessageEvent) => {
@@ -189,6 +198,8 @@ export class LocalHost extends HostBase {
       surface: opts.surface ?? pageSurface(),
       schedule: (fn) => this.wake(this.coreTasks, 2, fn),
       offscreen: false,
+      storage: opts.storage ?? (() => openIdbKv()),
+      pause: idlePause,
     });
     this.core.ready(opts.fonts ?? 0);
   }

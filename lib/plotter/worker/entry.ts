@@ -5,6 +5,7 @@
  */
 
 import { loadPlotFontsInWorker, type PlotFontSet } from '../render/fonts';
+import { openIdbKv } from '../storage/kv';
 import { DataCore, type Surface } from './core';
 
 interface WorkerScope {
@@ -44,6 +45,8 @@ const core = new DataCore({
     channel.port1.postMessage(0);
   },
   offscreen: ctx !== null,
+  // The worker owns the autosave database (P3b3); its chunk writes need no pause, the page's frames are elsewhere.
+  storage: () => openIdbKv(),
 });
 
 let started = false;

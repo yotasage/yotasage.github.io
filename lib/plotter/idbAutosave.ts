@@ -18,30 +18,17 @@
 
 import type { PlotDataset } from './data/dataset';
 import type { Values } from './data/timeAxis';
+import { CHUNK, arrayFor, manifestOf as storedManifestOf, putChunk, type ArrayRef } from './storage/datasets';
+import { CHUNKS, DATASETS, DB_NAME, DB_VERSION, SESSIONS } from './storage/kv';
+import { LEGACY_IDB_KEY, LEGACY_LS_KEYS } from './storage/migrate';
 import { WORKSPACE_LIMITS } from './validate';
 
-const DB_NAME = 'yotasage_plotter_studio_v1';
-const DB_VERSION = 2;
-const SESSIONS = 'sessions';
-const DATASETS = 'datasets';
-const CHUNKS = 'chunks';
 const WORKSPACE_KEY = 'workspace';
-const LEGACY_KEY = 'autosave_latest';
-const LEGACY_LS_KEYS = ['ys_plotter_autosave_v1', 'ys.plotter.autosave.v1'];
-/**
- * Samples per stored chunk: 1 MiB, so one chunk's copy and structured clone take about 1.5 ms and fit in the idle
- * time after a frame (4 MiB chunks, 6 ms each, raised the pan frames' p95 from 5 to 15 ms while a capture was saved).
- */
-export const CHUNK = 1 << 17;
+const LEGACY_KEY = LEGACY_IDB_KEY;
 /** Chunks read per request on restore. */
 const READ_BATCH = 32;
 
-export interface ArrayRef {
-  $a: string;
-  n: number;
-  /** `f32` for a Float32Array (P2c); absent for float64 (every autosave before P2c). */
-  t?: 'f32';
-}
+export { CHUNK, arrayFor, putChunk, type ArrayRef };
 
 /** What `loadAutosave` found: a workspace value with its arrays in place, or the text of an older autosave. */
 export type LoadedAutosave = { value: Record<string, unknown> } | { text: string };
@@ -112,40 +99,9 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 // --- writing --------------------------------------------------------------------------------------------------------
-function ref(a: Values, out: Values[]): ArrayRef {
-  out.push(a);
-  return a instanceof Float32Array ? { $a: arrayKey(a), n: a.length, t: 'f32' } : { $a: arrayKey(a), n: a.length };
-}
-
-/** The dataset without its arrays (each a reference), and the arrays in the order referenced. */
+/** The dataset without its arrays (each a reference), and the arrays in the order referenced (storage/datasets.ts). */
 export function manifestOf(ds: PlotDataset): { manifest: Record<string, unknown>; arrays: Values[] } {
-  const arrays: Values[] = [];
-  const t = ds.time;
-  const manifest = {
-    id: ds.id,
-    name: ds.name,
-    runLabel: ds.runLabel,
-    format: ds.source.format,
-    precisionSetting: ds.precisionSetting,
-    ...(t.kind === 'uniform' ? { time: { t0: t.t0, dt: t.dt, n: t.n, maxError: t.maxError } } : { x: ref(t.values, arrays) }),
-    xName: ds.xName,
-    xUnit: ds.xUnit,
-    xLogDefault: ds.xLogDefault,
-    sampleRateHz: ds.sampleRateHz,
-    warnings: ds.warnings,
-    channels: ds.channels.map((ch) => ({
-      id: ch.id,
-      name: ch.name,
-      unit: ch.unit,
-      kind: ch.kind,
-      group: ch.group,
-      values: ref(ch.values, arrays),
-      digital: ch.digital
-        ? { times: ref(ch.digital.times, arrays), values: ch.digital.values, width: ch.digital.width, scope: ch.digital.scope, radix: ch.digital.radix }
-        : undefined,
-    })),
-  };
-  return { manifest, arrays };
+  return storedManifestOf(ds, arrayKey);
 }
 
 /** The next idle period of the main thread (at most 500 ms away), so chunks are written between frames. */
@@ -278,19 +234,6 @@ export function saveAutosave(datasets: PlotDataset[], buildJson: (keys: string[]
 const isRef = (v: unknown): v is ArrayRef =>
   !!v && typeof v === 'object' && typeof (v as ArrayRef).$a === 'string' && Number.isSafeInteger((v as ArrayRef).n) && (v as ArrayRef).n >= 0;
 
-/** A new array for a stored reference: Float32Array when it says `f32`, else Float64Array (every older autosave). */
-export function arrayFor(r: ArrayRef): Values {
-  return r.t === 'f32' ? new Float32Array(r.n) : new Float64Array(r.n);
-}
-
-/** Copies stored chunk `c` (an ArrayBuffer of the reference's type) into `out`; throws when its size is wrong. */
-export function putChunk(out: Values, r: ArrayRef, c: number, buf: unknown): void {
-  const at = c * CHUNK;
-  const len = Math.min(CHUNK, r.n - at);
-  const f32 = out instanceof Float32Array;
-  if (!(buf instanceof ArrayBuffer) || buf.byteLength !== len * (f32 ? 4 : 8)) throw new Error('autosave chunk damaged');
-  out.set(f32 ? new Float32Array(buf) : new Float64Array(buf), at);
-}
 
 async function readArray(db: IDBDatabase, r: ArrayRef, budget: { left: number }): Promise<Values> {
   budget.left -= r.n;

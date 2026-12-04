@@ -15,6 +15,7 @@ import type { LayoutSnapshot } from '../render/snapshot';
 import type { CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
+import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -29,6 +30,10 @@ export const PROTOCOL_LIMITS = Object.freeze({
   maxId: 200,
   maxExpression: WORKSPACE_LIMITS.maxText,
   maxParamsJson: 20_000,
+  /** `store.save`'s workspace JSON (no sample arrays: a few kB) and each legacy text `store.restore` carries. */
+  maxStoreJson: 8_000_000,
+  maxLegacyTexts: 2,
+  maxSeriesTraces: 64,
 });
 
 export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow';
@@ -129,7 +134,15 @@ export type Request =
     }
   | { v: number; type: 'dataset'; dataset: PlotDataset }
   | { v: number; type: 'remove'; datasetId: string }
-  | { v: number; type: 'idle'; seq: number };
+  | { v: number; type: 'idle'; seq: number }
+  /** The points to draw of each trace over `[xMin, xMax]` in `columns` columns (`traceSeries`): SVG, PDF, code export. */
+  | { v: number; type: 'series'; job: number; traceIds: string[]; xMin: number; xMax: number; columns: number }
+  /** The FFT tool's payload of a trace over `range` (`buildFftHandoff`); the page writes it to `sessionStorage`. */
+  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string }
+  /** Saves the workspace JSON (without sample arrays) and the datasets it names, in this order. */
+  | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
+  /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
+  | { v: number; type: 'store.restore'; job: number; legacy: string[] };
 
 export type RequestType = Request['type'];
 
@@ -214,7 +227,32 @@ export type Reply =
   | { v: number; type: 'meta'; job: number; meta: DatasetMeta }
   | { v: number; type: 'slice'; job: number; values: Float64Array | Float32Array }
   | { v: number; type: 'error'; job?: number; code: string; message: string; params?: Record<string, string> }
-  | { v: number; type: 'idle'; seq: number };
+  | { v: number; type: 'idle'; seq: number }
+  | { v: number; type: 'series'; job: number; series: SeriesPart[] }
+  | { v: number; type: 'fftHandoff'; job: number; value: FftHandoffBuild }
+  | { v: number; type: 'stored'; job: number; ms: number; bytes: number; written: number; clearedLegacy: boolean }
+  | {
+      v: number;
+      type: 'restored';
+      job: number;
+      /** `none` when nothing is stored. */
+      form: 'native' | 'legacy' | 'none';
+      /** The workspace without sample arrays (`datasets: []`), for `checkWorkspace` with the metadata; null when none. */
+      json: string | null;
+      /** The restored datasets in the workspace's order (each also announced by `meta`). */
+      datasetIds: string[];
+      metas: DatasetMeta[];
+      /** Datasets left out or values reset by the checks. */
+      repairs: number;
+    };
+
+/** One trace's points of a `series` reply (copies, transferred). */
+export interface SeriesPart {
+  traceId: string;
+  xs: Float64Array;
+  ys: Float64Array;
+  mode: 'raw' | 'columns';
+}
 
 export type ReplyType = Reply['type'];
 
@@ -228,8 +266,12 @@ export interface Checked<T> {
 
 const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
-const REQUEST_TYPES: readonly RequestType[] = ['hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle'];
-const REPLY_TYPES: readonly ReplyType[] = ['ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle'];
+const REQUEST_TYPES: readonly RequestType[] = [
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore',
+];
+const REPLY_TYPES: readonly ReplyType[] = [
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored',
+];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const L = PROTOCOL_LIMITS;
 
@@ -278,6 +320,15 @@ class Strict {
     const v = own(this.o, k);
     if (!list.includes(v as T)) this.c.fix(k, 'not one of the choices');
     return v as T;
+  }
+  /** A list of at most `max` ids. */
+  ids(k: string, max: number): string[] {
+    const v = own(this.o, k);
+    if (!Array.isArray(v) || v.length > max || !v.every((x) => typeof x === 'string' && x.length > 0 && x.length <= L.maxId)) {
+      this.c.fix(k, `not a list of at most ${max} ids`);
+      return [];
+    }
+    return v.slice() as string[];
   }
   sub(k: string): Strict | null {
     const v = own(this.o, k);
@@ -516,6 +567,38 @@ export function checkRequest(raw: unknown): Checked<Request> {
     }
     case 'remove':
       return done(s, { v, type, datasetId: s.id('datasetId') ?? '' });
+    case 'series': {
+      const traceIds = s.ids('traceIds', L.maxSeriesTraces);
+      const xMin = s.num('xMin', -Number.MAX_VALUE, Number.MAX_VALUE);
+      const xMax = s.num('xMax', -Number.MAX_VALUE, Number.MAX_VALUE);
+      const columns = s.num('columns', 1, L.maxColumns);
+      return done(s, { v, type, job: s.count('job'), traceIds, xMin, xMax, columns });
+    }
+    case 'fftHandoff': {
+      const range = own(o, 'range');
+      const ok = Array.isArray(range) && range.length === 2 && range.every((x) => x === null || (typeof x === 'number' && Number.isFinite(x)));
+      if (!ok) s.c.fix('range', 'not [number | null, number | null]');
+      const msg: Request = {
+        v,
+        type,
+        job: s.count('job'),
+        traceId: s.id('traceId') ?? '',
+        range: ok ? [range[0] as number | null, range[1] as number | null] : [null, null],
+        xUnit: s.str('xUnit', WORKSPACE_LIMITS.maxLabel),
+      };
+      return done(s, msg);
+    }
+    case 'store.save':
+      return done(s, { v, type, job: s.count('job'), json: s.str('json', L.maxStoreJson), datasetIds: s.ids('datasetIds', WORKSPACE_LIMITS.maxDatasets) });
+    case 'store.restore': {
+      const list = own(o, 'legacy');
+      const legacy: string[] = [];
+      if (list !== undefined) {
+        if (!Array.isArray(list) || list.length > L.maxLegacyTexts || !list.every((t) => typeof t === 'string' && t.length <= L.maxStoreJson)) s.c.fix('legacy', 'not a short list of texts');
+        else legacy.push(...(list as string[]));
+      }
+      return done(s, { v, type, job: s.count('job'), legacy });
+    }
   }
 }
 
@@ -580,6 +663,36 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
     case 'ready':
       s.bool('offscreen');
       break;
+    case 'series': {
+      s.count('job');
+      const list = own(o, 'series');
+      const ok =
+        Array.isArray(list) &&
+        list.length <= L.maxSeriesTraces &&
+        list.every((p) => isPlainObject(p) && typeof p.traceId === 'string' && p.xs instanceof Float64Array && p.ys instanceof Float64Array && p.xs.length === p.ys.length);
+      if (!ok) s.c.fix('series', 'not a list of { traceId, xs, ys } of equal lengths');
+      break;
+    }
+    case 'fftHandoff': {
+      s.count('job');
+      const value = own(o, 'value');
+      const pl = isPlainObject(value) ? own(value, 'payload') : undefined;
+      if (!isPlainObject(value) || typeof value.ok !== 'boolean') s.c.fix('value', 'not a handoff result');
+      else if (pl !== undefined && !(isPlainObject(pl) && Array.isArray(pl.samples) && pl.samples.length <= MAX_HANDOFF_SAMPLES && typeof pl.sampleRateHz === 'number')) s.c.fix('value', 'payload too large or malformed');
+      break;
+    }
+    case 'stored':
+      s.count('job');
+      s.count('bytes');
+      break;
+    case 'restored': {
+      s.count('job');
+      const json = own(o, 'json');
+      if (json !== null && typeof json !== 'string') s.c.fix('json', 'not text or null');
+      s.ids('datasetIds', WORKSPACE_LIMITS.maxDatasets);
+      if (!Array.isArray(own(o, 'metas'))) s.c.fix('metas', 'not a list');
+      break;
+    }
   }
   return done(s, o as unknown as Reply);
 }

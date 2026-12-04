@@ -12,7 +12,7 @@
 
 import { datasetBytes, type PlotDataset } from '../data/dataset';
 import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMinMax, type PyramidBuilder } from '../data/pyramid';
-import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
+import { axisLength, axisRange, axisSorted } from '../data/timeAxis';
 import { withView } from '../figureView';
 import { mapPxToValue, type PlotLayout } from '../layout';
 import { renderPlotBaseCanvas } from '../render/base';
@@ -21,10 +21,14 @@ import { snapshotOf } from '../render/snapshot';
 import { traceSampleAt } from '../traceData';
 import { TraceResolver } from '../traceResolve';
 import type { ResolvedTrace } from '../types';
+import type { KvStore } from '../storage/kv';
+import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
+import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, type JobGen } from './jobs';
 import { evaluateFormula, loadDataset } from './load';
-import { PROTOCOL_VERSION, checkRequest, type AnalysisKey, type DatasetMeta, type Reply, type Request } from './protocol';
+import { PROTOCOL_VERSION, checkRequest, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
+import type { FftHandoffBuild } from '../../waveforms/handoff';
 import { hitTestTrace, resolveCursorSample, sampleAllVisibleAtX, snapPointToTrace } from './queries';
 
 /** A drawing surface of a frame's device size. `frame()` is what the reply carries (an `ImageBitmap`, a canvas). */
@@ -44,6 +48,10 @@ export interface CoreEnv {
   offscreen?: boolean;
   /** Notes about ignored or refused messages (dev only). */
   log?: (why: string) => void;
+  /** Opens the autosave database (`openIdbKv`; a `MemoryKv` in tests). Without it, `store.*` answer `error`. */
+  storage?: () => Promise<KvStore | null>;
+  /** Waits before each chunk write (the page's idle period on `LocalHost`). */
+  pause?: () => Promise<void>;
 }
 
 type Msg<T extends Request['type']> = Extract<Request, { type: T }>;
@@ -78,6 +86,7 @@ export class DataCore {
   private nextInternalJob = -1;
   /** Revisions are unique over every dataset, so a removed and re-added id never meets an old cached result. */
   private revs = 0;
+  private store: WorkspaceStore | null = null;
 
   constructor(private readonly env: CoreEnv) {
     this.now = env.now ?? (() => performance.now());
@@ -145,6 +154,18 @@ export class DataCore {
         return;
       case 'slice':
         this.slice(m);
+        break;
+      case 'series':
+        this.series(m);
+        break;
+      case 'fftHandoff':
+        this.fftHandoff(m);
+        break;
+      case 'store.save':
+        this.storeSave(m);
+        return;
+      case 'store.restore':
+        void this.storeRestore(m);
         return;
       case 'load':
         void this.load(m);
@@ -304,19 +325,108 @@ export class DataCore {
   private slice(m: Msg<'slice'>): void {
     const s = this.datasets.get(m.datasetId);
     if (!s) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
-    const n = axisLength(s.ds.time);
-    const i0 = Math.min(m.i0, n);
-    const i1 = Math.min(m.i1, n);
-    let out: Float64Array | Float32Array;
-    if (m.channelId === null) {
-      out = new Float64Array(i1 - i0);
-      for (let i = i0; i < i1; i++) out[i - i0] = timeAt(s.ds.time, i);
-    } else {
-      const ch = s.ds.channels.find((c) => c.id === m.channelId);
-      if (!ch) return this.error(m.job, 'unknown', `no channel ${m.channelId}`);
-      out = ch.values.slice(i0, Math.min(i1, ch.values.length));
+    if (m.channelId !== null && !s.ds.channels.some((c) => c.id === m.channelId)) return this.error(m.job, 'unknown', `no channel ${m.channelId}`);
+    this.jobs.start(
+      m.job,
+      null,
+      sliceJob(s.ds, m.channelId, m.i0, m.i1),
+      (out) => {
+        const values = out as Float64Array | Float32Array;
+        this.post({ v: PROTOCOL_VERSION, type: 'slice', job: m.job, values }, [values.buffer as ArrayBuffer]);
+      },
+      (err) => this.error(m.job, 'slice', String(err))
+    );
+  }
+
+  private series(m: Msg<'series'>): void {
+    const traces = this.traces();
+    const picked: ResolvedTrace[] = [];
+    for (const id of m.traceIds) {
+      const tr = traces.find((t) => t.config.id === id);
+      if (!tr) return this.error(m.job, 'unknown', `no trace ${id}`);
+      picked.push(tr);
     }
-    this.post({ v: PROTOCOL_VERSION, type: 'slice', job: m.job, values: out }, [out.buffer as ArrayBuffer]);
+    this.jobs.start(
+      m.job,
+      null,
+      seriesJob(picked, m.xMin, m.xMax, m.columns),
+      (out) => {
+        const series = out as SeriesPart[];
+        const transfer: ArrayBuffer[] = [];
+        for (const p of series) transfer.push(p.xs.buffer as ArrayBuffer, p.ys.buffer as ArrayBuffer);
+        this.post({ v: PROTOCOL_VERSION, type: 'series', job: m.job, series }, transfer);
+      },
+      (err) => this.error(m.job, 'series', String(err))
+    );
+  }
+
+  private fftHandoff(m: Msg<'fftHandoff'>): void {
+    const tr = this.traces().find((t) => t.config.id === m.traceId);
+    if (!tr) return this.error(m.job, 'unknown', `no trace ${m.traceId}`);
+    this.jobs.start(
+      m.job,
+      null,
+      fftHandoffJob(tr, m.range, m.xUnit),
+      (value) => this.post({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: m.job, value: value as FftHandoffBuild }),
+      (err) => this.error(m.job, 'fftHandoff', String(err))
+    );
+  }
+
+  // ---- Storage --------------------------------------------------------------------------------------------------
+
+  private storage(): WorkspaceStore | null {
+    if (!this.store && this.env.storage) this.store = new WorkspaceStore(this.env.storage, this.env.pause, this.now);
+    return this.store;
+  }
+
+  /** Writes the datasets the workspace names that the database lacks, then the workspace (`stored` when done). */
+  private storeSave(m: Msg<'store.save'>): void {
+    const store = this.storage();
+    if (!store) return this.error(m.job, 'store', 'no storage');
+    const items = [];
+    for (const id of m.datasetIds) {
+      const s = this.datasets.get(id);
+      if (!s) return this.error(m.job, 'unknown', `no dataset ${id}`);
+      items.push(s);
+    }
+    void store.save(m.json, items).then((r) => {
+      if (r.superseded) this.post({ v: PROTOCOL_VERSION, type: 'cancelled', job: m.job });
+      else if (!r.ok) this.error(m.job, 'store', r.error ?? 'the autosave could not be written');
+      else this.post({ v: PROTOCOL_VERSION, type: 'stored', job: m.job, ms: r.ms, bytes: r.bytes, written: r.written, clearedLegacy: r.clearedLegacy });
+    });
+  }
+
+  /**
+   * Reads the autosave, checks its datasets, adds them (each posts `meta`) and posts `restored`. A damaged autosave
+   * (missing or wrong-sized chunk, unreadable workspace, over the caps) adds nothing and answers `error { restore }`.
+   */
+  private async storeRestore(m: Msg<'store.restore'>): Promise<void> {
+    const store = this.storage();
+    if (!store) return this.error(m.job, 'store', 'no storage');
+    let ids: string[];
+    let repairs: number;
+    let stored;
+    try {
+      stored = await store.restore(m.legacy);
+      if (!stored) {
+        this.post({ v: PROTOCOL_VERSION, type: 'restored', job: m.job, form: 'none', json: null, datasetIds: [], metas: [], repairs: 0 });
+        return;
+      }
+      const checked = checkStored(stored, store);
+      repairs = checked.repairs;
+      ids = checked.datasets.map((ds) => ds.id);
+      checked.datasets.forEach((ds, i) => {
+        this.addDataset(ds, m.job);
+        const key = checked.keys[i];
+        if (key) store.adopt(this.rev(ds.id), key);
+      });
+    } catch (err) {
+      const e = err as { code?: unknown; params?: unknown; message?: unknown };
+      const code = typeof e.code === 'string' ? e.code : 'restore';
+      return this.error(m.job, code, typeof e.message === 'string' ? e.message : 'The autosave could not be read.', code !== 'restore' ? (e.params as Record<string, string>) : undefined);
+    }
+    const metas = ids.map((id) => this.meta(id, false) as DatasetMeta);
+    this.post({ v: PROTOCOL_VERSION, type: 'restored', job: m.job, form: stored.form, json: JSON.stringify(stored.value), datasetIds: ids, metas, repairs });
   }
 
   // ---- Traces, frames and queries -------------------------------------------------------------------------------

@@ -104,3 +104,54 @@ the screen stays 2 on the page (the protocol allows 3 for export). `WorkerHost` 
 requested device size or they are dropped (`host.refused`). Datasets made on the page go over with `dataset`
 (transfer their buffers; `LocalHost` shares them uncopied). Analysis panels: `analyse` with the key, `cancel` the old
 job when a key changes; results come with their key. `npm run ui` must then run once with `?plotterHost=local`.
+
+## P3b3: storage in the worker, copy jobs, FFT handoff split
+
+**Where things are.** `lib/plotter/storage/` ([modules.md](modules.md), "lib/plotter/storage/"): `kv.ts` (`KvStore`,
+`openIdbKv`, `MemoryKv`), `datasets.ts` (the native form moved from `idbAutosave.ts`: `manifestOf(ds, keyOf)`,
+`arrayFor`, `putChunk`, `CHUNK`, and `DatasetStore`), `migrate.ts` (the pre-P1 single string, `LEGACY_LS_KEYS`),
+`workspace.ts` (`WorkspaceStore`, `checkStored`). `worker/exportJobs.ts` has the `slice`, `series` and `fftHandoff`
+jobs. The database, its stores and the stored form are P1b/P2c's unchanged, so autosaves written by today's page
+restore under the worker and the other way round. The page is unchanged: `idbAutosave.ts` (now importing the format
+code from `storage/datasets.ts`) stays its autosave until P3c1, and `saveFftHandoff` keeps its signature.
+
+**The protocol as built.** Requests: `store.save { job, json, datasetIds }` (the workspace JSON without samples as
+`serializeSessionMeta` builds it; `datasetKeys` in it is replaced by the worker with the storage keys of
+`datasetIds`, in order), `store.restore { job, legacy }` (`legacy`: the page's `localStorage` texts, newest first,
+at most 2), `series { job, traceIds, xMin, xMax, columns }`, `fftHandoff { job, traceId, range: [min|null, max|null],
+xUnit }`. Replies: `stored { job, ms, bytes, written, clearedLegacy }` (a save replaced by a newer one before it ran
+answers `cancelled { job }`), `restored { job, form: 'native'|'legacy'|'none', json, datasetIds, metas, repairs }`
+(each restored dataset is also announced by `meta`, then `progress` and `meta` with bounds as any added dataset),
+`series { job, series: [{ traceId, xs, ys, mode }] }` (copies, transferred), `fftHandoff { job, value:
+FftHandoffBuild }`. `slice` is now a job too (copies in steps of 2^19, cancellable). Errors: `store` (no storage, a
+write failed), `unknown` (an id the core lacks), `restore` (damaged autosave: nothing is added) or the
+`WorkspaceError` code (`tooLarge`, `invalid`) with its params.
+
+**Saving.** A dataset's storage key is per core revision (`d:<id>~<stamp>.<n>`), arrays keep a key per array
+object, so a new revision writes only its new arrays (a formula channel: one array). Chunks are written one
+transaction each; in the worker the awaits between them are the slices (no pause), on `LocalHost` each waits for
+`requestIdleCallback` as P1b did. Then the workspace record, then (first save only) the old `autosave_latest`
+string is deleted and `clearedLegacy` is true, then manifests and arrays not named are deleted when the set of keys
+changed. Measured on `MemoryKv` only; IndexedDB timings come with P3c1's `npm run ui`.
+
+**Restoring.** All or nothing: the workspace and every named dataset are read and checked (`checkDataset`, one
+`WORKSPACE_LIMITS.maxNumbers` cap over all) before any is added; a missing manifest or chunk, a chunk of the wrong
+size or type, an unreadable workspace JSON → `error`, the page starts fresh (as today). A restored dataset whose
+arrays are the stored ones keeps its storage key (`adopt`), so the next save writes nothing for it. Legacy forms
+(IndexedDB string, then the posted `localStorage` texts) come back as `form: 'legacy'` with their datasets checked
+the same way; they are written natively by the next save.
+
+**Found.** A dataset without analog channels restores with `precision: 'f64'` even when it was read at 32-bit
+(`checkDataset` derives the precision from analog channels only); digital channels are 64-bit anyway, so only the
+panel's precision label could differ. Same through `idbAutosave.ts`; not changed.
+
+**For P3c1.** Open storage through the host (the worker's `CoreEnv.storage` is `openIdbKv`; `LocalHost` takes
+`storage`). At start: read `LEGACY_LS_KEYS` newest first in `try/catch` and post `store.restore { legacy }`; on
+`restored` with `json`, run `checkWorkspace` on the parsed JSON with the `metas` (datasets are already in the core;
+the page never receives their arrays); on `error`, start fresh. On every change: post `store.save { json:
+serializeSessionMeta(session, []), datasetIds }` (B-SAVE is the JSON build plus a post); on the first `stored` with
+`clearedLegacy`, remove `LEGACY_LS_KEYS` from `localStorage`. Without IndexedDB (`error { store: no storage }`) keep
+`saveSessionAutosave`'s small `localStorage` copy. Send to FFT: post `fftHandoff { traceId, range from figure.xLim,
+xUnit: primaryXUnit }` and write the reply with `writeFftHandoff(value)` before `router.push`. Data table and CSV:
+`slice`; SVG/PDF/code exports: `series` with the columns they use today (1200, 900, 400). Then delete
+`idbAutosave.ts` and `saveAutosave`'s callers.

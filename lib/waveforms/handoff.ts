@@ -19,13 +19,9 @@ export interface FftHandoffPayload {
   timeSec?: number[];
 }
 
-const MAX_HANDOFF_SAMPLES = 65536;
+export const MAX_HANDOFF_SAMPLES = 65536;
 
-/**
- * Uniformly resample (linear interpolation) if needed and store in sessionStorage.
- * Returns true if stored successfully.
- */
-export function saveFftHandoff(params: {
+export interface FftHandoffParams {
   x: Float64Array;
   y: Float64Array;
   xUnit: string;
@@ -33,7 +29,25 @@ export function saveFftHandoff(params: {
   unit: string;
   rangeMin?: number;
   rangeMax?: number;
-}): { ok: boolean; count: number; sampleRateHz: number; error?: string } {
+}
+
+export interface FftHandoffResult {
+  ok: boolean;
+  count: number;
+  sampleRateHz: number;
+  error?: string;
+}
+
+/** What `buildFftHandoff` gives: the result and, when it is `ok`, the payload to store. */
+export interface FftHandoffBuild extends FftHandoffResult {
+  payload?: FftHandoffPayload;
+}
+
+/**
+ * The payload for the FFT tool (pure, so the plotter's data worker runs it, F39): the samples in
+ * [rangeMin, rangeMax], resampled uniformly (linear interpolation) when they are not uniform or more than 65 536.
+ */
+export function buildFftHandoff(params: FftHandoffParams): FftHandoffBuild {
   const { x, y, xUnit, sourceLabel, unit, rangeMin, rangeMax } = params;
   const n = Math.min(x.length, y.length);
   if (n < 8) {
@@ -110,14 +124,28 @@ export function saveFftHandoff(params: {
     samples: outSamples,
   };
 
+  return { ok: true, count: outSamples.length, sampleRateHz: payload.sampleRateHz, payload };
+}
+
+/** Stores a built payload in `sessionStorage` (the page's part: workers have none). */
+export function writeFftHandoff(build: FftHandoffBuild): FftHandoffResult {
+  if (!build.ok || !build.payload) return { ok: false, count: 0, sampleRateHz: 1, error: build.error };
   try {
     if (typeof window !== 'undefined' && window.sessionStorage) {
-      window.sessionStorage.setItem(FFT_HANDOFF_STORAGE_KEY, JSON.stringify(payload));
+      window.sessionStorage.setItem(FFT_HANDOFF_STORAGE_KEY, JSON.stringify(build.payload));
     }
-    return { ok: true, count: outSamples.length, sampleRateHz: payload.sampleRateHz };
+    return { ok: true, count: build.count, sampleRateHz: build.sampleRateHz };
   } catch {
     return { ok: false, count: 0, sampleRateHz: 1, error: 'Browser session storage quota exceeded.' };
   }
+}
+
+/**
+ * Uniformly resample (linear interpolation) if needed and store in sessionStorage.
+ * Returns true if stored successfully.
+ */
+export function saveFftHandoff(params: FftHandoffParams): FftHandoffResult {
+  return writeFftHandoff(buildFftHandoff(params));
 }
 
 /** Read and optionally clear a pending FFT hand-off payload. */
