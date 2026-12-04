@@ -56,7 +56,7 @@ overlay canvas: cursors, hover, selection,  <--- frame done, timings, readouts
 
 **Per figure (D41).** Document, view, cursors and undo history are kept in a record keyed by a figure id, with one figure for now; the dataset store is shared. Multi-figure tabs (N15) then add figures without another rewrite.
 
-`FigureConfig` today mixes document and view (for example `xLim`). B2 separates them: `figure.view` (or a sibling `view` object; **SPIKE B2**) holds pan and zoom limits. Typing a limit in the Inspector is a document edit **and** a zoom-history entry; panning is only a zoom-history entry. Exports use the current view limits.
+`FigureConfig` today mixes document and view (for example `xLim`). B2 separates them: a sibling `view` object (decided in B2a, [notes-B2.md](notes-B2.md); the document's limit fields stay empty and `withView` merges the two for the renderers) holds pan and zoom limits; typed limits are the document's `homeXLim` / `homeYLeftLim`. Typing a limit in the Inspector is a document edit **and** a zoom-history entry; panning is only a zoom-history entry. Exports use the current view limits.
 
 ## 4. Undo
 

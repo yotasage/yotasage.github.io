@@ -6,6 +6,7 @@ import * as importedHistory from '../../../lib/plotter/history.ts';
 import * as importedLayout from '../../../lib/plotter/layout.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedPyramid from '../../../lib/plotter/pyramid.ts';
+import * as importedSession from '../../../lib/plotter/session.ts';
 import { expect, expectFail, guard, rel, rng, section } from './lib.mjs';
 
 const H = importedHistory.default ?? importedHistory;
@@ -13,6 +14,7 @@ const layout = importedLayout.default ?? importedLayout;
 const pyr = importedPyramid.default ?? importedPyramid;
 const handoff = importedHandoff.default ?? importedHandoff;
 const presets = importedPresets.default ?? importedPresets;
+const S = importedSession.default ?? importedSession;
 
 export async function runEngineChecks() {
   section('history');
@@ -83,6 +85,25 @@ export async function runEngineChecks() {
     const m = pageModel(base);
     m.update({ xLim: [1, 2] }, true);
     expectFail('F3', 'a box zoom does not enter the document undo history', [H.canUndo(m.h) ? 'zoom pushed a document undo entry' : '']);
+  });
+
+  // B2a: the same three cases on the engine's gesture API (lib/plotter/session.ts). The page still calls the old
+  // stack until B2b, so the page-model checks above stay XFAIL until B2b wires the page.
+  await guard('B2 engine', () => {
+    const start = () => S.createSession(S.createFigureState({ traces: [], figure: { ...base, legendOffset: { x: 0, y: 0 } }, cursors: { enabled: true, a: 0, b: 1 } }, 'f1'));
+    let s = S.reduceSession(start(), { type: 'gestureBegin', label: S.dragLabel('legend') });
+    for (let k = 1; k <= 3; k++) s = S.reduceSession(s, { type: 'gestureUpdate', change: { legendOffset: { x: 10 * k, y: 5 * k } } });
+    s = S.reduceSession(S.reduceSession(s, { type: 'gestureCommit' }), { type: 'undo' });
+    const back = S.activeFigure(s).history.present.figure.legendOffset;
+    expect('engine: drag the legend, then one Undo returns it to where it was (F2)',
+      [back.x === 0 && back.y === 0 ? '' : `after Undo the legend is at (${back.x}, ${back.y})`,
+        s.feedback?.label?.key === 'plotter.edit.moveLegend' ? '' : 'Undo did not report the label']);
+    const c = S.reduceSession(S.reduceSession(start(), { type: 'gestureBegin', label: S.dragLabel('legend') }), { type: 'gestureCommit' });
+    expect('engine: a click without movement adds no undo entry (F2)', [S.activeFigure(c).history.past.length ? 'an empty entry was pushed' : '']);
+    const z = S.reduceSession(start(), { type: 'edit', label: { key: 'zoom' }, change: { xLim: [1, 2] } });
+    const zf = S.activeFigure(z);
+    expect('engine: a box zoom does not enter the document undo history (F3)',
+      [zf.history.past.length ? 'zoom pushed a document undo entry' : '', zf.zoom.entries.length === 2 ? '' : 'no zoom history entry']);
   });
 
   section('transforms');

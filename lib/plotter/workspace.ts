@@ -6,6 +6,8 @@
 import { WaveformChannel, WaveformDataset } from '../waveforms/types';
 import { CursorState, FigureConfig, TraceConfig } from './types';
 import { normalizeFigureLegend } from './legend';
+import { FigureView, documentFigure, viewOfFigure, withView } from './figureView';
+import { FigureState, PlotterSession, createFigureState, createSession } from './session';
 
 export interface PlotterWorkspaceState {
   datasets: WaveformDataset[];
@@ -79,11 +81,27 @@ const AUTOSAVE_KEY = 'ys.plotter.autosave.v1';
 const STYLE_PRESETS_KEY = 'ys.plotter.stylePresets.v1';
 const MAX_AUTOSAVE_BYTES = 3_500_000;
 
-export function serializeWorkspace(state: PlotterWorkspaceState): string {
-  const payload: SerializedWorkspace = {
-    schema: 'ysplot-v1',
-    savedAt: new Date().toISOString(),
-    datasets: state.datasets.map((ds) => ({
+/** A saved figure of a session (B2): its document (no view limits), view, cursors and selected trace. */
+export interface SerializedFigure {
+  id: string;
+  traces: TraceConfig[];
+  figure: FigureConfig;
+  view: FigureView;
+  cursors: CursorState;
+  selectedTraceId?: string | null;
+}
+
+/** The workspace file from B2 on: datasets shared, figures keyed by id (D41), view limits apart (architecture §3). */
+export interface SerializedSessionV2 {
+  schema: 'ysplot-v2';
+  savedAt: string;
+  datasets: SerializedDataset[];
+  figures: SerializedFigure[];
+  activeFigureId: string;
+}
+
+function serializeDatasets(datasets: WaveformDataset[]): SerializedDataset[] {
+  return datasets.map((ds) => ({
       id: ds.id,
       name: ds.name,
       runLabel: ds.runLabel,
@@ -111,7 +129,14 @@ export function serializeWorkspace(state: PlotterWorkspaceState): string {
             }
           : undefined,
       })),
-    })),
+    }));
+}
+
+export function serializeWorkspace(state: PlotterWorkspaceState): string {
+  const payload: SerializedWorkspace = {
+    schema: 'ysplot-v1',
+    savedAt: new Date().toISOString(),
+    datasets: serializeDatasets(state.datasets),
     traces: state.traces,
     figure: state.figure,
     cursors: state.cursors,
@@ -120,12 +145,8 @@ export function serializeWorkspace(state: PlotterWorkspaceState): string {
   return JSON.stringify(payload);
 }
 
-export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
-  const raw = JSON.parse(jsonText) as Partial<SerializedWorkspace>;
-  if (!raw || raw.schema !== 'ysplot-v1' || !Array.isArray(raw.datasets) || !Array.isArray(raw.traces) || !raw.figure) {
-    throw new Error('Invalid .ysplot.json workspace file.');
-  }
-  const datasets: WaveformDataset[] = raw.datasets.map((ds) => ({
+function deserializeDatasets(list: SerializedDataset[]): WaveformDataset[] {
+  return list.map((ds) => ({
     id: ds.id,
     name: ds.name,
     runLabel: ds.runLabel,
@@ -156,14 +177,115 @@ export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
       })
     ),
   }));
+}
+
+const DEFAULT_CURSORS: CursorState = { enabled: true, a: 0, b: 1 };
+
+/** Reads a figure saved by any version: old legend names (F1) and view limits inside the figure (before B2). */
+function readFigure(
+  id: string,
+  traces: TraceConfig[],
+  figure: FigureConfig,
+  view: FigureView | null | undefined,
+  cursors: CursorState | undefined,
+  selectedTraceId: string | null | undefined
+): FigureState {
+  const fig = normalizeFigureLegend(figure);
+  // A v1 figure carries its pan and zoom limits; a v2 figure saves them in `view`.
+  return createFigureState(
+    {
+      traces,
+      figure: documentFigure(fig),
+      cursors: cursors ?? DEFAULT_CURSORS,
+      selectedTraceId: selectedTraceId ?? traces[0]?.id ?? null,
+      view: view ?? viewOfFigure(fig),
+    },
+    id
+  );
+}
+
+/** The figure id a workspace saved before B2 gets (it had one figure and no id). */
+export const LEGACY_FIGURE_ID = 'fig1';
+
+/** Saves a session and its datasets as a `ysplot-v2` workspace. */
+export function serializeSession(datasets: WaveformDataset[], session: PlotterSession): string {
+  const payload: SerializedSessionV2 = {
+    schema: 'ysplot-v2',
+    savedAt: new Date().toISOString(),
+    datasets: serializeDatasets(datasets),
+    figures: session.order
+      .map((id) => session.figures[id])
+      .filter((f): f is FigureState => !!f)
+      .map((f) => ({
+        id: f.id,
+        traces: f.history.present.traces,
+        figure: f.history.present.figure,
+        view: f.view,
+        cursors: f.cursors,
+        selectedTraceId: f.selectedTraceId,
+      })),
+    activeFigureId: session.activeFigureId,
+  };
+  return JSON.stringify(payload);
+}
+
+/**
+ * Reads a workspace of any version into a session: `ysplot-v2` as saved, `ysplot-v1` (before B2: one figure, no id,
+ * view limits inside the figure) upgraded to one figure `fig1` with its limits moved to the view.
+ */
+export function deserializeSession(jsonText: string): { datasets: WaveformDataset[]; session: PlotterSession } {
+  const raw = JSON.parse(jsonText) as Partial<SerializedWorkspace> | Partial<SerializedSessionV2> | null;
+  if (raw && raw.schema === 'ysplot-v2') {
+    const v2 = raw as Partial<SerializedSessionV2>;
+    if (!Array.isArray(v2.datasets) || !Array.isArray(v2.figures) || v2.figures.length === 0) {
+      throw new Error('Invalid .ysplot.json workspace file.');
+    }
+    const figures: FigureState[] = v2.figures.map((f, i) => {
+      if (!f || !Array.isArray(f.traces) || !f.figure) throw new Error('Invalid .ysplot.json workspace file.');
+      return readFigure(typeof f.id === 'string' && f.id ? f.id : `fig${i + 1}`, f.traces, f.figure, f.view, f.cursors, f.selectedTraceId);
+    });
+    const session = createSession(figures[0]);
+    for (const f of figures.slice(1)) {
+      if (session.figures[f.id]) continue;
+      session.figures[f.id] = f;
+      session.order.push(f.id);
+    }
+    if (typeof v2.activeFigureId === 'string' && session.figures[v2.activeFigureId]) session.activeFigureId = v2.activeFigureId;
+    return { datasets: deserializeDatasets(v2.datasets), session };
+  }
+  const ws = deserializeWorkspace(jsonText);
+  const fig = readFigure(LEGACY_FIGURE_ID, ws.traces, ws.figure, null, ws.cursors, ws.selectedTraceId);
+  return { datasets: ws.datasets, session: createSession(fig) };
+}
+
+/** Reads a workspace into the page's single-figure state (the active figure of a v2 file, merged with its view). */
+export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
+  const raw = JSON.parse(jsonText) as Partial<SerializedWorkspace> | Partial<SerializedSessionV2> | null;
+  if (raw && raw.schema === 'ysplot-v2') {
+    const { datasets, session } = deserializeSession(jsonText);
+    const f = session.figures[session.activeFigureId];
+    return {
+      datasets,
+      traces: f.history.present.traces,
+      figure: withView(f.history.present.figure, f.view),
+      cursors: f.cursors,
+      selectedTraceId: f.selectedTraceId,
+    };
+  }
+  const v1 = raw as Partial<SerializedWorkspace> | null;
+  if (!v1 || v1.schema !== 'ysplot-v1' || !Array.isArray(v1.datasets) || !Array.isArray(v1.traces) || !v1.figure) {
+    throw new Error('Invalid .ysplot.json workspace file.');
+  }
+  const datasets = deserializeDatasets(v1.datasets);
+  const raw1 = v1 as SerializedWorkspace;
 
   return {
     datasets,
-    traces: raw.traces,
+    traces: raw1.traces,
     // Legend positions saved by older versions (`top-right`, …, `hidden`) read as today's names (F1).
-    figure: normalizeFigureLegend(raw.figure),
-    cursors: raw.cursors ?? { enabled: true, a: 0, b: 1 },
-    selectedTraceId: raw.selectedTraceId ?? raw.traces[0]?.id ?? null,
+    figure: normalizeFigureLegend(raw1.figure),
+    cursors: raw1.cursors ?? DEFAULT_CURSORS,
+    selectedTraceId: raw1.selectedTraceId ?? raw1.traces[0]?.id ?? null,
   };
 }
 
