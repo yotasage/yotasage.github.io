@@ -57,8 +57,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - `npm test`: runs all unit tests under `lib/**/*.test.ts` via `scripts/run-unit-tests.mjs` (zero external dependencies; compiles with `tsc` to a temp dir and executes with Node's built-in `node:test`).
 - `npm run typecheck`: runs both the repo-wide `tsconfig.json` (`strict: false`) and `tsconfig.strict.json` (`strict: true`, `noUnusedLocals: true`, covering shared UI, equation, simsetup, and foundation modules).
 - `npm run build`: plain Next.js build (non-export); rewrites import paths in `next-env.d.ts` (`next dev` writes them back), so restore it with `git checkout -- next-env.d.ts` rather than committing the change. Prefer `npm run build:export` or `npm run verify` to match GitHub Pages CI.
-- `npm run dev`: dev server on port 3020 bound to `0.0.0.0` (the owner tests on a phone). Not 3000: the Live Preview
-  extension of VS Code serves on `127.0.0.1:3000`, which wins over `0.0.0.0:3000` for `localhost`.
+- `npm run dev`: dev server on port 3000 bound to `0.0.0.0` (the owner tests on a phone). It stays on 3000 because the
+  Gemini cloud session uses it (owner, 2026-12-04); earlier it was 3020 because the Live Preview extension of VS Code
+  serves on `127.0.0.1:3000`, which wins over `0.0.0.0:3000` for `localhost`.
 - End-to-end tool verification harnesses live in `scripts/harness/`.
 
 ## Layout and conventions

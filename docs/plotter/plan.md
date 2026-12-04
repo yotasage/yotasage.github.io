@@ -133,6 +133,7 @@ The owner approved every item below on 2026-12-04 for the workstation; S0 instal
 | Q7 | All of N1–N4 and the backlog rows, in a reasonable order (R9, phases 6–7; the rows BL210–BL222 moved into this plan) |
 | D33, D34 | Agreed |
 | D23 | Wait with install; build everything ready for it; do it now only if quick and easy (it is not: D23) |
+| Q13 (later on 2026-12-04) | **Do not stop at checkpoints or for small questions: finish the work.** The Claude run continues through every checkpoint without waiting; the coordinator decides small questions itself, records them, and raises only what truly needs the owner. Budgets of performance.md kept as written (B-JS target: 30 % below the 403 kB S1c baseline). LTspice install approved. Dev port stays 3000 (the Gemini cloud session uses it). sigrok-cli installed by the owner with its example data |
 
 ## Phases and status
 
@@ -147,7 +148,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | B2 | Undo model (D3, D4, D37, D41) | Done (B2a engine c6645f0, B2b page; F2, F3; notes-B2.md) |
 | B3 | Security fixes (D33) | Done (B3a exports X1–X5, a7287f1; B3b imports I1–I5 and L2: F30, F34, F45; notes-B3.md) |
 | P1 | Main-thread quick wins (memo, tab gating, decoder cache, zoomed Y by pyramid, autosave split, transfers) | Done (P1a f130620: F5, F6 per frame, F7, F9, F10; P1b: F4 split, F11, F12, selection instead of sorts; B-LONG still over on the Analysis tabs, P3b; notes-P1.md) |
-| | **Checkpoint 1: the owner compares `plotter` with `main`; the owner uses the tool for a few days** | |
+| | **Checkpoint 1: the owner compares `plotter` with `main`; the owner uses the tool for a few days** (Claude run: does not wait, Q13) | |
 | P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | Not started |
 | P3a–c | Data worker and `OffscreenCanvas` renderer: research, engine, page | Not started |
 | P4 | Streaming load with progress and Cancel | Not started |
