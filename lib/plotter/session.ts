@@ -67,6 +67,12 @@ export type DocChange = Partial<FigureConfig> | ((doc: PlotDocument) => PlotDocu
 export type SessionAction = { figureId?: string } & (
   /** A plain edit: one labelled undo entry (none when nothing changed); view fields in a patch go to the view. */
   | { type: 'edit'; label: HistoryLabel; change: DocChange }
+  /**
+   * A keystroke in a text field or a step of a slider (BL224): opens a gesture with this label if none runs, then
+   * changes the present like `gestureUpdate`, so the field's edits become one entry at `gestureCommit` (blur, Enter,
+   * slider release) and `gestureCancel` (Escape) restores the value from before editing.
+   */
+  | { type: 'liveEdit'; label: HistoryLabel; change: DocChange }
   /** Pointer-down on an editable item. */
   | { type: 'gestureBegin'; label: HistoryLabel }
   /** A move: changes the present without an entry; ignored when no gesture runs. */
@@ -188,10 +194,15 @@ export function reduceFigure(
     }
     case 'gestureBegin':
       return { fig: { ...fig, history: beginGesture(fig.history, action.label) }, feedback: null };
+    case 'liveEdit':
     case 'gestureUpdate': {
-      if (!fig.history.gesture) return { fig, feedback: null };
-      const { doc, view } = applyChange(fig, action.change);
-      let next: FigureState = { ...fig, history: { ...fig.history, present: doc } };
+      let base = fig;
+      if (!fig.history.gesture) {
+        if (action.type === 'gestureUpdate') return { fig, feedback: null };
+        base = { ...fig, history: beginGesture(fig.history, action.label) };
+      }
+      const { doc, view } = applyChange(base, action.change);
+      let next: FigureState = { ...base, history: { ...base.history, present: doc } };
       if (view && !sameView(view, fig.view)) next = { ...next, view };
       return { fig: next, feedback: null };
     }

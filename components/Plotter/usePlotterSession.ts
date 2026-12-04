@@ -1,7 +1,8 @@
 /**
  * The plotter page's document, view and undo state (step B2b): one `useReducer(reduceSession)` with the datasets
  * beside it, the autosave and restore (`ysplot-v2`), labelled edits, Undo/Redo with the D37 status line and flash,
- * zoom back/forward, and the drag sink the canvas calls for gestures and view moves. See docs/plotter/notes-B2.md.
+ * zoom back/forward, and the drag sink the canvas calls for gestures and view moves. Edits made while a field
+ * types or slides are one entry per field commit (`useFieldCommits`, B2c). See docs/plotter/notes-B2.md.
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ import {
 import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
 import { deserializeSession, loadSessionAutosave, saveSessionAutosave, serializeSession } from '../../lib/plotter/workspace';
+import { isTextEntry, useFieldCommits } from './useFieldCommits';
 
 /** How the canvas reports drags: gestures on items (one undo entry each) and view moves (never undo). */
 export interface DragSink {
@@ -90,16 +92,20 @@ export function usePlotterSession() {
   const docRef = useRef(doc);
   docRef.current = doc;
 
-  // --- edits ---
-  const edit = useCallback((label: HistoryLabel, change: DocChange) => dispatch({ type: 'edit', label, change }), []);
+  // --- edits (live while a field types or slides: one entry when the field commits) ---
+  const fields = useFieldCommits(dispatch);
+  const edit = useCallback(
+    (label: HistoryLabel, change: DocChange) => dispatch({ type: fields.live() ? 'liveEdit' : 'edit', label, change }),
+    [fields]
+  );
   const editDoc = useCallback(
     (key: Parameters<typeof editLabel>[0], params: Record<string, string | number> | undefined, change: (prev: PlotDocument) => PlotDocument) =>
-      dispatch({ type: 'edit', label: editLabel(key, params), change }),
-    []
+      edit(editLabel(key, params), change),
+    [edit]
   );
   const updateFigure = useCallback((patch: Partial<FigureConfig>, label?: HistoryLabel) => {
-    dispatch({ type: 'edit', label: label ?? figurePatchLabel(figureRef.current, patch), change: patch });
-  }, []);
+    edit(label ?? figurePatchLabel(figureRef.current, patch), patch);
+  }, [edit]);
   const updateCursors = useCallback((patch: Partial<CursorState>) => dispatch({ type: 'cursors', patch }), []);
   const selectTrace = useCallback((id: string | null) => dispatch({ type: 'selectTrace', id }), []);
   const traceName = useCallback((id: string) => docRef.current.traces.find((tr) => tr.id === id)?.label ?? '', []);
@@ -150,15 +156,15 @@ export function usePlotterSession() {
   }, [flushNudge, updateFigure]);
 
   // --- undo, redo, zoom history ---
-  const undo = useCallback(() => dispatch({ type: 'undo' }), []);
-  const redo = useCallback(() => dispatch({ type: 'redo' }), []);
+  const undo = useCallback(() => { fields.flush(); dispatch({ type: 'undo' }); }, [fields]);
+  const redo = useCallback(() => { fields.flush(); dispatch({ type: 'redo' }); }, [fields]);
   const zoomBack = useCallback(() => { flushNudge(); dispatch({ type: 'zoomBack' }); }, [flushNudge]);
   const zoomForward = useCallback(() => { flushNudge(); dispatch({ type: 'zoomForward' }); }, [flushNudge]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // A text field keeps its keys (its own text undo); a slider or checkbox does not.
+      if (isTextEntry(e.target) || (e.target as HTMLElement | null)?.tagName === 'SELECT') return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const k = e.key.toLowerCase();
         if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
