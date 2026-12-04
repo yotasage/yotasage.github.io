@@ -315,6 +315,32 @@ export function loadWorkspaceAutosave(): PlotterWorkspaceState | null {
   }
 }
 
+/** The page's autosave (B2b): the session as `ysplot-v2` under the same key, with the size limits above. */
+export function saveSessionAutosave(datasets: WaveformDataset[], session: PlotterSession, json?: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const totalPts = datasets.reduce((acc, ds) => acc + ds.x.length * (1 + ds.channels.length), 0);
+    if (totalPts > 60_000) return false;
+    const text = json ?? serializeSession(datasets, session);
+    if (text.length > MAX_AUTOSAVE_BYTES) return false;
+    window.localStorage.setItem(AUTOSAVE_KEY, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the `localStorage` autosave of any version (v1 upgraded) into a session; `null` when there is none. */
+export function loadSessionAutosave(): { datasets: WaveformDataset[]; session: PlotterSession } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(AUTOSAVE_KEY);
+    return raw ? deserializeSession(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearWorkspaceAutosave(): void {
   if (typeof window === 'undefined') return;
   try {

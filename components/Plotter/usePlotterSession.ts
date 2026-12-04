@@ -1,0 +1,290 @@
+/**
+ * The plotter page's document, view and undo state (step B2b): one `useReducer(reduceSession)` with the datasets
+ * beside it, the autosave and restore (`ysplot-v2`), labelled edits, Undo/Redo with the D37 status line and flash,
+ * zoom back/forward, and the drag sink the canvas calls for gestures and view moves. See docs/plotter/notes-B2.md.
+ */
+
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import { WaveformDataset } from '../../lib/waveforms/types';
+import { emptyView, splitFigurePatch } from '../../lib/plotter/figureView';
+import { HistoryLabel, clearSubplotYLimits, redoLabel, undoLabel } from '../../lib/plotter/history';
+import { loadAutosaveJson, saveAutosaveJson } from '../../lib/plotter/idbAutosave';
+import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
+import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
+import {
+  DocChange,
+  PlotDocument,
+  activeFigure,
+  createFigureState,
+  createSession,
+  editLabel,
+  figureForRender,
+  reduceSession,
+} from '../../lib/plotter/session';
+import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
+import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
+import { deserializeSession, loadSessionAutosave, saveSessionAutosave, serializeSession } from '../../lib/plotter/workspace';
+
+/** How the canvas reports drags: gestures on items (one undo entry each) and view moves (never undo). */
+export interface DragSink {
+  begin: (label: HistoryLabel) => void;
+  update: (patch: Partial<FigureConfig>) => void;
+  commit: () => void;
+  /** Escape or pointercancel: back to the state at pointer-down (also a running pan). */
+  cancel: () => void;
+  /** A pan move: the view follows, the zoom history waits for `viewCommit`. */
+  view: (patch: Partial<FigureConfig>) => void;
+  viewCommit: () => void;
+  /** A wheel step, pinch or minimap move: the view now, one zoom history entry once the moves pause. */
+  nudge: (patch: Partial<FigureConfig>) => void;
+}
+
+/** What the canvas stage and its toolbar show of the history. */
+export interface StageHistory {
+  canUndo: boolean;
+  canRedo: boolean;
+  undoTitle: string;
+  redoTitle: string;
+  canZoomBack: boolean;
+  canZoomForward: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onZoomBack: () => void;
+  onZoomForward: () => void;
+  /** "Undone: …" / "Redone: …" for 2 s after Undo or Redo (D37). */
+  status: string | null;
+  /** Items to outline for 150 ms after Undo or Redo (empty with reduced motion). */
+  flash: SelectedCanvasItem[];
+  /** The items the last Undo or Redo touched, kept while the status shows (for the harness). */
+  flashed: string;
+  drag: DragSink;
+}
+
+export interface WorkspaceInit {
+  datasets: WaveformDataset[];
+  traces: TraceConfig[];
+  figure: FigureConfig;
+  cursors: CursorState;
+  selectedTraceId?: string | null;
+}
+
+const NUDGE_COMMIT_MS = 400;
+
+export function usePlotterSession() {
+  const { t } = useI18n();
+  const [init] = useState(() => PLOTTER_PRESETS[0].build());
+  const [datasets, setDatasets] = useState<WaveformDataset[]>(init.datasets);
+  const [session, dispatch] = useReducer(reduceSession, init, (i) =>
+    createSession(
+      createFigureState({ traces: i.traces, figure: i.figure, cursors: i.cursors, selectedTraceId: i.traces[1]?.id ?? i.traces[0]?.id ?? null })
+    )
+  );
+
+  const fig = activeFigure(session);
+  const doc = fig.history.present;
+  const { traces } = doc;
+  const figure = useMemo(() => figureForRender(fig), [doc.figure, fig.view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const figureRef = useRef(figure);
+  figureRef.current = figure;
+  const docRef = useRef(doc);
+  docRef.current = doc;
+
+  // --- edits ---
+  const edit = useCallback((label: HistoryLabel, change: DocChange) => dispatch({ type: 'edit', label, change }), []);
+  const editDoc = useCallback(
+    (key: Parameters<typeof editLabel>[0], params: Record<string, string | number> | undefined, change: (prev: PlotDocument) => PlotDocument) =>
+      dispatch({ type: 'edit', label: editLabel(key, params), change }),
+    []
+  );
+  const updateFigure = useCallback((patch: Partial<FigureConfig>, label?: HistoryLabel) => {
+    dispatch({ type: 'edit', label: label ?? figurePatchLabel(figureRef.current, patch), change: patch });
+  }, []);
+  const updateCursors = useCallback((patch: Partial<CursorState>) => dispatch({ type: 'cursors', patch }), []);
+  const selectTrace = useCallback((id: string | null) => dispatch({ type: 'selectTrace', id }), []);
+  const traceName = useCallback((id: string) => docRef.current.traces.find((tr) => tr.id === id)?.label ?? '', []);
+
+  // --- view ---
+  const nudgeTimer = useRef(0);
+  const flushNudge = useCallback(() => {
+    if (!nudgeTimer.current) return;
+    window.clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = 0;
+    dispatch({ type: 'viewCommit' });
+  }, []);
+  const drag = useMemo<DragSink>(() => {
+    const view = (patch: Partial<FigureConfig>) => {
+      const v = splitFigurePatch(patch, figureRef.current).view;
+      if (v) dispatch({ type: 'viewUpdate', view: v });
+    };
+    return {
+      begin: (label) => dispatch({ type: 'gestureBegin', label }),
+      update: (patch) => dispatch({ type: 'gestureUpdate', change: patch }),
+      commit: () => dispatch({ type: 'gestureCommit' }),
+      cancel: () => dispatch({ type: 'gestureCancel' }),
+      view,
+      viewCommit: () => dispatch({ type: 'viewCommit' }),
+      nudge: (patch) => {
+        view(patch);
+        window.clearTimeout(nudgeTimer.current);
+        nudgeTimer.current = window.setTimeout(() => {
+          nudgeTimer.current = 0;
+          dispatch({ type: 'viewCommit' });
+        }, NUDGE_COMMIT_MS);
+      },
+    };
+  }, []);
+  useEffect(() => () => window.clearTimeout(nudgeTimer.current), []);
+
+  const resetView = useCallback(() => {
+    flushNudge();
+    dispatch({ type: 'setView', view: emptyView() });
+  }, [flushNudge]);
+  const clearHomeLimits = useCallback(() => {
+    flushNudge();
+    const f = figureRef.current;
+    updateFigure(
+      { xLim: null, yLeftLim: null, yRightLim: null, homeXLim: null, homeYLeftLim: null, subplotConfigs: clearSubplotYLimits(f.subplotConfigs) },
+      editLabel('plotter.edit.setLimits')
+    );
+  }, [flushNudge, updateFigure]);
+
+  // --- undo, redo, zoom history ---
+  const undo = useCallback(() => dispatch({ type: 'undo' }), []);
+  const redo = useCallback(() => dispatch({ type: 'redo' }), []);
+  const zoomBack = useCallback(() => { flushNudge(); dispatch({ type: 'zoomBack' }); }, [flushNudge]);
+  const zoomForward = useCallback(() => { flushNudge(); dispatch({ type: 'zoomForward' }); }, [flushNudge]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+        else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === '[' || e.key === 'ArrowLeft') { e.preventDefault(); zoomBack(); }
+        else if (e.key === ']' || e.key === 'ArrowRight') { e.preventDefault(); zoomForward(); }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo, zoomBack, zoomForward]);
+
+  // --- D37 feedback: the status line for 2 s and one flash of the items the step touched ---
+  const labelText = useCallback((l: HistoryLabel) => t(l.key, l.params), [t]);
+  const [feedback, setFeedback] = useState<{ status: string; flashed: string } | null>(null);
+  const [flash, setFlash] = useState<SelectedCanvasItem[]>([]);
+  const fb = session.feedback;
+  useEffect(() => {
+    if (!fb) return;
+    const h = session.figures[fb.figureId]?.history;
+    if (!h) return;
+    const before = fb.kind === 'undo' ? h.future[0]?.state : h.past[h.past.length - 1]?.state;
+    const items = changedCanvasItems(before?.figure, h.present.figure);
+    const status = t(fb.kind === 'undo' ? 'plotter.undo.undone' : 'plotter.undo.redone', { label: labelText(fb.label) });
+    setFeedback({ status, flashed: items.map((it) => `${it.kind}:${it.id}`).join(' ') });
+    const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setFlash(still ? [] : items);
+    const t1 = window.setTimeout(() => setFlash([]), 150);
+    const t2 = window.setTimeout(() => setFeedback(null), 2000);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [fb?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const uLabel = undoLabel(fig.history);
+  const rLabel = redoLabel(fig.history);
+  const stage: StageHistory = {
+    canUndo: !!uLabel,
+    canRedo: !!rLabel,
+    undoTitle: `${uLabel ? t('plotter.undo.button', { label: labelText(uLabel) }) : t('plotter.undo.nothing')} · Ctrl+Z`,
+    redoTitle: `${rLabel ? t('plotter.redo.button', { label: labelText(rLabel) }) : t('plotter.redo.nothing')} · Ctrl+Y`,
+    canZoomBack: fig.zoom.index > 0,
+    canZoomForward: fig.zoom.index < fig.zoom.entries.length - 1,
+    onUndo: undo,
+    onRedo: redo,
+    onZoomBack: zoomBack,
+    onZoomForward: zoomForward,
+    status: feedback?.status ?? null,
+    flash,
+    flashed: feedback?.flashed ?? '',
+    drag,
+  };
+
+  // --- workspaces ---
+  /** A new workspace in the active figure (an example, files opened into a fresh page): history and zoom reset. */
+  const replaceWorkspace = useCallback((w: WorkspaceInit) => {
+    flushNudge();
+    setDatasets(w.datasets);
+    dispatch({
+      type: 'replace',
+      document: { traces: w.traces, figure: w.figure },
+      cursors: w.cursors,
+      selectedTraceId: w.selectedTraceId ?? w.traces[0]?.id ?? null,
+    });
+  }, [flushNudge]);
+  /** Opens a `.ysplot.json` of any version (v1 upgraded); throws on an invalid file. */
+  const loadWorkspaceText = useCallback((text: string) => {
+    const loaded = deserializeSession(text);
+    flushNudge();
+    setDatasets(loaded.datasets);
+    dispatch({ type: 'load', session: loaded.session });
+  }, [flushNudge]);
+  const workspaceJson = useCallback(() => serializeSession(datasets, session), [datasets, session]);
+
+  // --- autosave (F4): IndexedDB first, then localStorage; written 800 ms after any change ---
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    let active = true;
+    void (async () => {
+      try {
+        const idbRaw = await loadAutosaveJson();
+        const saved = idbRaw ? deserializeSession(idbRaw) : loadSessionAutosave();
+        if (!active || !saved || saved.datasets.length === 0) return;
+        setDatasets(saved.datasets);
+        dispatch({ type: 'load', session: saved.session });
+      } catch {
+        // Ignore a corrupt autosave
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    const timer = window.setTimeout(() => {
+      const json = serializeSession(datasets, session);
+      saveSessionAutosave(datasets, session, json);
+      try { void saveAutosaveJson(json); } catch { /* ignore */ }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [datasets, session]);
+
+  return {
+    datasets,
+    setDatasets,
+    traces,
+    figure,
+    cursors: fig.cursors,
+    selectedTraceId: fig.selectedTraceId,
+    edit,
+    editDoc,
+    updateFigure,
+    updateCursors,
+    selectTrace,
+    traceName,
+    resetView,
+    clearHomeLimits,
+    undo,
+    redo,
+    stage,
+    replaceWorkspace,
+    loadWorkspaceText,
+    workspaceJson,
+  };
+}

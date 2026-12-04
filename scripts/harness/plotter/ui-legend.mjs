@@ -5,7 +5,7 @@
 // legend lists every lane's traces, lane by lane, so its box is taller than the overlaid one.
 
 import { expect, section } from './lib.mjs';
-import { closeArea, diffBox, frames, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { autosaveText, closeArea, diffBox, frames, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
 
 // A tall viewport, so the list, the canvas and the toolbar are all on screen and choosing never scrolls the page.
 const VIEW = { width: 1440, height: 1800 };
@@ -51,7 +51,7 @@ export async function runLegend(browser, base) {
 
     // F1: workspaces saved by older versions carry the old names; they load as the new ones (lib/plotter/legend.ts).
     for (const [old, now, quadrant] of [['bottom-left', 'lower-left', 'bl'], ['hidden', 'none', null]]) {
-      const autosave = await page.evaluate(() => localStorage.getItem('ys.plotter.autosave.v1'));
+      const autosave = await autosaveText(page);
       const w = JSON.parse(autosave);
       w.figure = { ...w.figure, legendPos: old, showLegend: true, legendOffset: null };
       const before = await readState(page);

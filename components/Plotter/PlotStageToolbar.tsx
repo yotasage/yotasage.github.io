@@ -53,6 +53,9 @@ interface PlotStageToolbarProps {
   totalPinsAndNotes: number;
   canUndo: boolean;
   canRedo: boolean;
+  /** "Undo: Move marker M1 · Ctrl+Z" (B2b). */
+  undoTitle: string;
+  redoTitle: string;
   canZoomBack: boolean;
   canZoomForward: boolean;
   copiedPng: boolean;
@@ -62,7 +65,7 @@ interface PlotStageToolbarProps {
   onToggleLeftDrawer?: () => void;
   onToggleRightDrawer?: () => void;
   onOpenCommandPalette?: () => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>, recordHistory?: boolean) => void;
+  onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onClearSelection: () => void;
   onUndo: () => void;
@@ -86,6 +89,8 @@ export default function PlotStageToolbar({
   totalPinsAndNotes,
   canUndo,
   canRedo,
+  undoTitle,
+  redoTitle,
   canZoomBack,
   canZoomForward,
   copiedPng,
@@ -289,8 +294,9 @@ export default function PlotStageToolbar({
             type="button"
             className={`${styles.toolBtn} ${styles.iconToolBtn}`}
             disabled={!canUndo}
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
+            title={undoTitle}
+            aria-label={undoTitle}
+            data-testid="plotter-undo"
             onClick={onUndo}
           >
             <UndoIcon size={13} />
@@ -299,8 +305,9 @@ export default function PlotStageToolbar({
             type="button"
             className={`${styles.toolBtn} ${styles.iconToolBtn}`}
             disabled={!canRedo}
-            title="Redo (Ctrl+Y)"
-            aria-label="Redo"
+            title={redoTitle}
+            aria-label={redoTitle}
+            data-testid="plotter-redo"
             onClick={onRedo}
           >
             <RedoIcon size={13} />

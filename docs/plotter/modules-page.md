@@ -9,22 +9,23 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 
 ## The orchestrator
 
-- [PlotterTool.tsx](../../components/Plotter/PlotterTool.tsx) (40.7 kB, over the cap, F37): all state (datasets, `history` of traces and figure, zoom history, cursors, selection, panels, toasts), autosave and restore (F4), `handleUpdateFigure` (F3), `resolvedTraces` and `activeTrace` (F5), file and paste loading, FFT handoff, workspace import and export, and the layout of every panel (`plotter-stage-row`). U1 splits it.
+- [PlotterTool.tsx](../../components/Plotter/PlotterTool.tsx) (34.8 kB, F37): selection, panels and toasts, `resolvedTraces` and `activeTrace` (F5), labelled trace edits (`editDoc` with `plotter.edit.*`), file and paste loading, FFT handoff, workspace import and export, and the layout of every panel (`plotter-stage-row`). U1 splits it further.
+- [usePlotterSession.ts](../../components/Plotter/usePlotterSession.ts) (11.9 kB, B2b): the document, view and undo state as `useReducer(reduceSession)` with the datasets beside it; `figure` = `figureForRender` of the active figure; `updateFigure(patch, label?)` (label from `figurePatchLabel` when not given), `editDoc`, cursors, selected trace; Undo/Redo, zoom back/forward and their keys; the D37 status line (2 s) and the 150 ms flash of the touched items (none with reduced motion); the `DragSink` (`begin`/`update`/`commit`/`cancel` for gestures, `view`/`viewCommit` for pans, `nudge` for wheel, pinch and minimap: the view at once, one zoom entry after a 400 ms pause); `replaceWorkspace`, `loadWorkspaceText`, `workspaceJson` (`ysplot-v2`); the autosave (IndexedDB, then `localStorage`, 800 ms after a change, one `serializeSession`) and its restore (v1 upgraded).
 - [usePlotterStudioHelpers.ts](../../components/Plotter/usePlotterStudioHelpers.ts) (19.4 kB): pure helpers for the orchestrator: `resolveTracesFromDatasets`, `mergeParsedDatasetsBatch`, `buildStudioCommands` (plotter palette), `buildSignalCatalog`, `buildPeakMarkers`, `computeJumpedMarker`, `duplicateCanvasItem`, `buildSlicedDigitalDatasetAndTrace`, `buildRiseTimeNote`, `buildCursorSpan`, `resolveStudioGridClass`.
 
 ## Canvas stage
 
-- [PlotCanvasStage.tsx](../../components/Plotter/PlotCanvasStage.tsx) (31.2 kB): base and overlay canvases (`plotter-canvas-stage`, `plotter-canvas`), redraw scheduling, keyboard handler (tools `1`–`7`, `V`/`H` by pointer position F29, `C`, `G`, `S`, `F`, `R`, `M`, `?`, Ctrl+K F21, Ctrl+Shift+C, Delete, Escape), drop overlay, inline title and axis-label editing, minimap.
-- [usePlotCanvasPointer.ts](../../components/Plotter/usePlotCanvasPointer.ts) (37.6 kB): every pointer gesture: pan, axis pan, box zoom, cursors, markers, annotations, legend, dividers, spans, trace drag between lanes; commits the drag on pointer-up (F2).
+- [PlotCanvasStage.tsx](../../components/Plotter/PlotCanvasStage.tsx) (31.6 kB): base and overlay canvases (`plotter-canvas-stage`, `plotter-canvas`), redraw scheduling, the `history` prop (`StageHistory`: Undo/Redo, zoom history, the status line `plotter-undo-status` in the hint strip, the flash drawn as extra selected items, the drag sink; wheel, pinch and minimap call `nudge`), keyboard handler (tools `1`–`7`, `V`/`H` by pointer position F29, `C`, `G`, `S`, `F`, `R`, `M`, `?`, Ctrl+K F21, Ctrl+Shift+C, Delete, Escape), drop overlay, inline title and axis-label editing, minimap.
+- [usePlotCanvasPointer.ts](../../components/Plotter/usePlotCanvasPointer.ts) (39.7 kB, near the cap): every pointer gesture: pan, axis pan, box zoom, cursors, markers, annotations, legend, dividers, spans, trace drag between lanes. B2b: a drag whose `POINTER_DRAGS` kind is `gesture` opens one at pointer-down (`gestureLabel`), moves call `drag.update`, pointer-up `drag.commit`; pans call `drag.view` / `drag.viewCommit`; Escape (its own window listener) and pointercancel call `drag.cancel` (F2).
 - [canvasPointerHelpers.ts](../../components/Plotter/canvasPointerHelpers.ts) (7.4 kB): `panDomainByPixels`, `zoomDomainAroundPx`, `buildYLimitPatch`, `computeAlignmentSnap`, `updateHoverHudDom`, `resolveIdleHoverCursor`.
 - [OverviewMinimap.tsx](../../components/Plotter/OverviewMinimap.tsx) (7.4 kB): overview strip with the visible window (`plotter-overview-minimap`; no `ResizeObserver`, F12).
-- [AxisPopover.tsx](../../components/Plotter/AxisPopover.tsx) (5.0 kB): limits and scale on double-click of an axis (`plotter-axis-popover`).
+- [AxisPopover.tsx](../../components/Plotter/AxisPopover.tsx) (5.6 kB): limits and scale on double-click of an axis (`plotter-axis-popover`); typed X and first-lane left Y limits are home limits (document edits, B2b), other axes set the view.
 - [CanvasContextMenu.tsx](../../components/Plotter/CanvasContextMenu.tsx) (7.2 kB): right-click menu.
 - [FloatingSelectionBar.tsx](../../components/Plotter/FloatingSelectionBar.tsx) (10.7 kB): movable bar for the selection: colour, peak/pit jumps (`plotter-floating-selection-bar`).
 
 ## Bars around the canvas
 
-- [PlotStageToolbar.tsx](../../components/Plotter/PlotStageToolbar.tsx) (13.4 kB): two-row toolbar: left drawer toggle, mode, theme, snap, reset view (`plotter-reset-view`, own icon since B1), fullscreen, shortcuts.
+- [PlotStageToolbar.tsx](../../components/Plotter/PlotStageToolbar.tsx) (13.4 kB): two-row toolbar: left drawer toggle, mode, theme, snap, Undo/Redo (`plotter-undo`, `plotter-redo`; tooltips name the step, B2b), reset view (`plotter-reset-view`, own icon since B1), fullscreen, shortcuts.
 - [CanvasToolRail.tsx](../../components/Plotter/CanvasToolRail.tsx) (3.0 kB): vertical tool rail with its own snap toggle (`plotter-tool-rail`, `plotter-snap-toggle`).
 - [PlotStageFooter.tsx](../../components/Plotter/PlotStageFooter.tsx) (17.5 kB): inline annotation bar (`plotter-inline-annot-bar`) and readout bar with active trace and limits (`plotter-readout-bar`).
 
@@ -48,7 +49,7 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 
 - [CsvImportModal.tsx](../../components/Plotter/CsvImportModal.tsx) (10.0 kB): CSV mapping: delimiter, decimal comma, columns, synthetic time, timestamps, units (`plotter-csv-modal`).
 - [DataTableDrawer.tsx](../../components/Plotter/DataTableDrawer.tsx) (5.3 kB): table of the samples (`plotter-data-table-modal`).
-- [ExportModal.tsx](../../components/Plotter/ExportModal.tsx) (16.9 kB): format, size preset, code preview, download (`plotter-export-modal`).
+- [ExportModal.tsx](../../components/Plotter/ExportModal.tsx) (16.9 kB): format, size preset, code preview, download (`plotter-export-modal`); the workspace format saves `ysplot-v2` through `workspace.json()` (B2b).
 - [CommandPalette.tsx](../../components/Plotter/CommandPalette.tsx) (3.8 kB): the plotter's own palette (`plotter-command-palette`; to merge into the site's, D27).
 - [ShortcutsModal.tsx](../../components/Plotter/ShortcutsModal.tsx) (4.7 kB): shortcut sheet (hand-written list; X3 generates it from the key table).
 - [PlotterGuide.tsx](../../components/Plotter/PlotterGuide.tsx) (2.2 kB): short guide text on the page.
@@ -62,4 +63,4 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 ## Styles and text
 
 - [styles/Plotter.module.css](../../styles/Plotter.module.css) (29.7 kB) and [styles/PlotterStudio.module.css](../../styles/PlotterStudio.module.css) (18.6 kB): about 370 uses of `var(--ds-*)` and about 50 raw colour values (to move to tokens in U-steps); dark minimap shade at `PlotterStudio.module.css:263` (F20).
-- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.4 kB): EN/NB strings; new strings go into [plotterShell.ts](../../lib/ui/i18n/plotterShell.ts) (B1: legend positions, mode trace picker, chip tooltip, "Opening…").
+- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.4 kB): EN/NB strings; new strings go into [plotterShell.ts](../../lib/ui/i18n/plotterShell.ts) (B1: legend positions, mode trace picker, chip tooltip, "Opening…"; B2: Undo/Redo tooltips "Undo: {label}", the status line and the `plotter.edit.*` labels).

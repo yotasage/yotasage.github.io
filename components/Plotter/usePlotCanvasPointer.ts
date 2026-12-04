@@ -1,5 +1,7 @@
 import type React from 'react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { POINTER_DRAGS } from '../../lib/plotter/session';
+import { gestureLabel } from '../../lib/plotter/undoLabels';
 import {
   findNearestAnalogSubplotAtY,
   hitTestAnyCursor,
@@ -47,6 +49,7 @@ import {
 import studio from '../../styles/PlotterStudio.module.css';
 import { AxisPopoverState } from './AxisPopover';
 import { CanvasMenuState } from './CanvasContextMenu';
+import type { DragSink } from './usePlotterSession';
 import {
   buildYLimitPatch,
   computeAlignmentSnap,
@@ -88,9 +91,12 @@ interface UsePlotCanvasPointerArgs {
   onToggleTraceVisibility?: (traceId: string, soloAlt?: boolean) => void;
   onSelectItem: (item: SelectedCanvasItem | null, additive?: boolean) => void;
   onMoveTraceToSubplot: (traceId: string, targetSubplot: number) => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>, recordHistory?: boolean) => void;
+  /** One labelled edit (the label follows from the patch, usePlotterSession.ts). */
+  onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onResetZoom: () => void;
+  /** Gestures on items and view moves (POINTER_DRAGS in lib/plotter/session.ts). */
+  drag: DragSink;
   scheduleOverlayRedraw: () => void;
 }
 
@@ -168,6 +174,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     onUpdateFigure,
     onUpdateCursors,
     onResetZoom,
+    drag: history,
     scheduleOverlayRedraw,
   } = args;
 
@@ -198,7 +205,55 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     overlayCanvasRef.current?.setPointerCapture(e.pointerId);
   };
 
+  /** Closes a gesture or pan: commit at pointer-up, cancel on Escape or pointercancel. */
+  const endUndoable = (kind: DragState['kind'], commit: boolean) => {
+    const undo = POINTER_DRAGS[kind].undo;
+    if (undo === 'gesture') {
+      if (commit) history.commit();
+      else history.cancel();
+    } else if (kind === 'pan' || kind === 'axisPan') {
+      if (commit) history.viewCommit();
+      else history.cancel();
+    }
+  };
+
+  /** Escape during a drag: drafts dropped, the item or view back where it was at pointer-down. */
+  const abortDrag = () => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    try { overlayCanvasRef.current?.releasePointerCapture(drag.pointerId); } catch { /* not captured */ }
+    endUndoable(drag.kind, false);
+    zoomBoxRef.current = null;
+    arrowDraftRef.current = null;
+    spanDraftRef.current = null;
+    traceDragRef.current = null;
+    snapGuidesRef.current = null;
+    rightClickStartRef.current = null;
+    setCursorStyle('default');
+    scheduleOverlayRedraw();
+  };
+  const abortRef = useRef(abortDrag);
+  abortRef.current = abortDrag;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && dragRef.current) abortRef.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const before = dragRef.current;
+    pointerDown(e);
+    const d = dragRef.current;
+    if (d && d !== before && POINTER_DRAGS[d.kind].undo === 'gesture') {
+      const label = gestureLabel(d.kind, 'id' in d ? d.id : null, figure);
+      if (label) history.begin(label);
+    }
+  };
+
+  const pointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const layout = layoutRef.current;
     if (!layout || layout.subplots.length === 0) return;
     setContextMenu(null);
@@ -317,7 +372,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           subplot: snapped.subplot,
           yAxis: snapped.yAxis,
         };
-        onUpdateFigure({ markers: [...figure.markers, newMarker] }, true);
+        onUpdateFigure({ markers: [...figure.markers, newMarker] });
         onSelectItem({ kind: 'marker', id: newMarker.id });
       }
       return;
@@ -337,7 +392,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         subplot: sub.index,
         yAxis: 'left',
       };
-      onUpdateFigure({ annotations: [...figure.annotations, newAnnot] }, true);
+      onUpdateFigure({ annotations: [...figure.annotations, newAnnot] });
       onSelectItem({ kind: 'annotation', id: newAnnot.id });
       window.setTimeout(() => itemTextInputRef.current?.focus(), 40);
       return;
@@ -562,19 +617,19 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         const nextX = panDomainByPixels(drag.xDom, px - drag.startX, drag.subWidth, false);
         if (drag.yDom) {
           const nextY = panDomainByPixels(drag.yDom, py - drag.startY, drag.subHeight, true);
-          onUpdateFigure({ xLim: nextX, ...buildYLimitPatch(figure, drag.subplotIdx, 'left', nextY) }, false);
+          history.view({ xLim: nextX, ...buildYLimitPatch(figure, drag.subplotIdx, 'left', nextY) });
         } else {
-          onUpdateFigure({ xLim: nextX }, false);
+          history.view({ xLim: nextX });
         }
         return;
       }
 
       if (drag.kind === 'axisPan') {
         if (drag.axis === 'x') {
-          onUpdateFigure({ xLim: panDomainByPixels(drag.domain, px - drag.startPx, drag.spanPx, false) }, false);
+          history.view({ xLim: panDomainByPixels(drag.domain, px - drag.startPx, drag.spanPx, false) });
         } else {
           const nextY = panDomainByPixels(drag.domain, py - drag.startPy, drag.spanPx, true);
-          onUpdateFigure(buildYLimitPatch(figure, drag.subplotIdx, drag.axis === 'yRight' ? 'right' : 'left', nextY), false);
+          history.view(buildYLimitPatch(figure, drag.subplotIdx, drag.axis === 'yRight' ? 'right' : 'left', nextY));
         }
         return;
       }
@@ -582,28 +637,26 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       if (drag.kind === 'markerPin') {
         const snapped = snapPointToTrace(px, py, layout, snapMode, selectedTraceId);
         if (snapped) {
-          onUpdateFigure(
+          history.update(
             {
               markers: figure.markers.map((m) =>
                 m.id === drag.id
                   ? { ...m, x: snapped.x, y: snapped.y, traceId: snapped.traceId, subplot: snapped.subplot, yAxis: snapped.yAxis }
                   : m
               ),
-            },
-            false
+            }
           );
         }
         return;
       }
 
       if (drag.kind === 'markerLabel') {
-        onUpdateFigure(
+        history.update(
           {
             markers: figure.markers.map((m) =>
               m.id === drag.id ? { ...m, labelDx: drag.origDx + (px - drag.startPx), labelDy: drag.origDy + (py - drag.startPy) } : m
             ),
-          },
-          false
+          }
         );
         return;
       }
@@ -619,13 +672,13 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         const yVal = mapPxToValue(snap.snappedPy, yDom, sub.y, sub.height, true);
 
         if (drag.kind === 'annotTip') {
-          onUpdateFigure({ annotations: figure.annotations.map((a) => (a.id === drag.id ? { ...a, x: xVal, y: yVal } : a)) }, false);
+          history.update({ annotations: figure.annotations.map((a) => (a.id === drag.id ? { ...a, x: xVal, y: yVal } : a)) });
         } else if (drag.kind === 'annotTail') {
-          onUpdateFigure({ annotations: figure.annotations.map((a) => (a.id === drag.id ? { ...a, x2: xVal, y2: yVal } : a)) }, false);
+          history.update({ annotations: figure.annotations.map((a) => (a.id === drag.id ? { ...a, x2: xVal, y2: yVal } : a)) });
         } else if (drag.kind === 'annotBody') {
           const dx = xVal - mapPxToValue(drag.startPx, layout.xDomain, sub.x, sub.width);
           const dy = yVal - mapPxToValue(drag.startPy, yDom, sub.y, sub.height, true);
-          onUpdateFigure(
+          history.update(
             {
               annotations: figure.annotations.map((a) =>
                 a.id === drag.id
@@ -638,8 +691,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
                     }
                   : a
               ),
-            },
-            false
+            }
           );
         }
         scheduleOverlayRedraw();
@@ -674,7 +726,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       }
 
       if (drag.kind === 'legend') {
-        onUpdateFigure({ legendOffset: { x: drag.origDx + (px - drag.startPx), y: drag.origDy + (py - drag.startPy) } }, false);
+        history.update({ legendOffset: { x: drag.origDx + (px - drag.startPx), y: drag.origDy + (py - drag.startPy) } });
         return;
       }
 
@@ -682,15 +734,14 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         const totalH = Math.max(80, drag.upperH + drag.lowerH);
         const totalW = drag.upperWeight + drag.lowerWeight;
         const fracUpper = Math.max(0.2, Math.min(0.8, (drag.upperH + (py - drag.startPy)) / totalH));
-        onUpdateFigure(
+        history.update(
           {
             subplotConfigs: {
               ...(figure.subplotConfigs ?? {}),
               [drag.upperIndex]: { ...(figure.subplotConfigs?.[drag.upperIndex] ?? {}), heightWeight: Number((totalW * fracUpper).toFixed(3)) },
               [drag.lowerIndex]: { ...(figure.subplotConfigs?.[drag.lowerIndex] ?? {}), heightWeight: Number((totalW * (1 - fracUpper)).toFixed(3)) },
             },
-          },
-          false
+          }
         );
         return;
       }
@@ -702,9 +753,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
             drag.orientation === 'v'
               ? mapPxToValue(Math.max(sub.x, Math.min(sub.x + sub.width, px)), layout.xDomain, sub.x, sub.width)
               : mapPxToValue(Math.max(sub.y, Math.min(sub.y + sub.height, py)), sub.yLeft, sub.y, sub.height, true);
-          onUpdateFigure(
-            { spans: figure.spans.map((s) => (s.id === drag.id ? (drag.edge === 'min' ? { ...s, min: val } : { ...s, max: val }) : s)) },
-            false
+          history.update(
+            { spans: figure.spans.map((s) => (s.id === drag.id ? (drag.edge === 'min' ? { ...s, min: val } : { ...s, max: val }) : s)) }
           );
         }
         return;
@@ -722,7 +772,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
             : mapPxToValue(py, dom, sub.y, sub.height, true);
           const nextMin = dom.log && v0 > 0 ? drag.origMin * (v1 / v0) : drag.origMin + (v1 - v0);
           const nextMax = dom.log && v0 > 0 ? drag.origMax * (v1 / v0) : drag.origMax + (v1 - v0);
-          onUpdateFigure({ spans: figure.spans.map((s) => (s.id === drag.id ? { ...s, min: nextMin, max: nextMax } : s)) }, false);
+          history.update({ spans: figure.spans.map((s) => (s.id === drag.id ? { ...s, min: nextMin, max: nextMax } : s)) });
         }
         return;
       }
@@ -774,6 +824,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     }
 
     if (!drag || !layout || cancelled) {
+      // pointercancel: a gesture or pan goes back to where it was at pointer-down (B2b).
+      if (drag && cancelled) endUndoable(drag.kind, false);
       zoomBoxRef.current = null;
       arrowDraftRef.current = null;
       spanDraftRef.current = null;
@@ -787,8 +839,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const { px, py } = getLocalPx(e);
 
     if (drag.kind === 'pan' || drag.kind === 'axisPan' || drag.kind === 'markerPin' || drag.kind === 'markerLabel' || drag.kind === 'annotBody' || drag.kind === 'annotTip' || drag.kind === 'annotTail' || drag.kind === 'legend' || drag.kind === 'divider') {
-      // Commit a single clean undo snapshot on pointerup
-      onUpdateFigure({}, true);
+      // One labelled undo entry if the item moved (none for a click); a pan adds one zoom history entry.
+      endUndoable(drag.kind, true);
       setCursorStyle(resolveIdleHoverCursor(px, py, tool, layout, figure, cursors));
       scheduleOverlayRedraw();
       return;
@@ -809,7 +861,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           opacity: 0.16,
           subplot: drag.subplotIdx,
         };
-        onUpdateFigure({ spans: [...figure.spans, sp] }, true);
+        onUpdateFigure({ spans: [...figure.spans, sp] });
         onSelectItem({ kind: 'span', id: sp.id });
       }
       scheduleOverlayRedraw();
@@ -857,12 +909,12 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       const x0Val = mapPxToValue(leftPx, layout.xDomain, sub.x, sub.width);
       const x1Val = mapPxToValue(rightPx, layout.xDomain, sub.x, sub.width);
       if (box.xOnly || sub.kind !== 'analog') {
-        if (x1Val > x0Val) onUpdateFigure({ xLim: [x0Val, x1Val] }, true);
+        if (x1Val > x0Val) onUpdateFigure({ xLim: [x0Val, x1Val] });
       } else {
         const yMaxVal = mapPxToValue(Math.max(sub.y, Math.min(sub.y + sub.height, Math.min(box.y0, box.y1))), sub.yLeft, sub.y, sub.height, true);
         const yMinVal = mapPxToValue(Math.max(sub.y, Math.min(sub.y + sub.height, Math.max(box.y0, box.y1))), sub.yLeft, sub.y, sub.height, true);
         if (x1Val > x0Val && yMaxVal > yMinVal) {
-          onUpdateFigure({ xLim: [x0Val, x1Val], ...buildYLimitPatch(figure, sub.index, 'left', [yMinVal, yMaxVal]) }, true);
+          onUpdateFigure({ xLim: [x0Val, x1Val], ...buildYLimitPatch(figure, sub.index, 'left', [yMinVal, yMaxVal]) });
         }
       }
       scheduleOverlayRedraw();
@@ -887,7 +939,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           subplot: sub.index,
           yAxis: drag.yAxis,
         };
-        onUpdateFigure({ annotations: [...figure.annotations, newArrow] }, true);
+        onUpdateFigure({ annotations: [...figure.annotations, newArrow] });
         onSelectItem({ kind: 'annotation', id: newArrow.id });
         window.setTimeout(() => itemTextInputRef.current?.focus(), 40);
       }
@@ -896,10 +948,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     }
 
     if (drag.kind === 'spanEdge' || drag.kind === 'spanBody') {
-      onUpdateFigure(
-        { spans: figure.spans.map((s) => (s.id === drag.id ? { ...s, min: Math.min(s.min, s.max), max: Math.max(s.min, s.max) } : s)) },
-        true
-      );
+      history.update({ spans: figure.spans.map((s) => (s.id === drag.id ? { ...s, min: Math.min(s.min, s.max), max: Math.max(s.min, s.max) } : s)) });
+      history.commit();
       scheduleOverlayRedraw();
       return;
     }

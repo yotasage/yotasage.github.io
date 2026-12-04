@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, expect, expectFail, note, section, skip } from './lib.mjs';
 import { hostileWorkspaces } from './fixtures/hostile.mjs';
-import { CANVAS, activeTool, closeArea, openArea, openFiles, readState, session, settle, waitFor } from './ui-lib.mjs';
+import { CANVAS, activeTool, autosaveText, closeArea, openArea, openFiles, readState, session, settle, waitFor } from './ui-lib.mjs';
 
 /** Areas whose page and console errors are judged here (an expected failure), not by the session check. */
 export const hostileErrorAreas = new Set();
@@ -41,7 +41,7 @@ async function openHostile(browser, base, label, input, finding) {
   try {
     const before = await readState(page);
     const file = typeof input === 'function'
-      ? { mimeType: 'application/json', ...input(await page.evaluate(() => localStorage.getItem('ys.plotter.autosave.v1'))) }
+      ? { mimeType: 'application/json', ...input(await autosaveText(page)) }
       : input;
     const r = await openFiles(page, [file], 30000);
     const outcome = !r.done ? 'no answer within 30 s' : r.done.ok ? 'accepted' : r.done.crashed ? 'accepted, then the page crashed' : `refused: ${r.done.error}`;

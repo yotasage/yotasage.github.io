@@ -7,7 +7,8 @@ import * as importedLayout from '../../../lib/plotter/layout.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedPyramid from '../../../lib/plotter/pyramid.ts';
 import * as importedSession from '../../../lib/plotter/session.ts';
-import { expect, expectFail, guard, rel, rng, section } from './lib.mjs';
+import * as importedUndoLabels from '../../../lib/plotter/undoLabels.ts';
+import { expect, guard, rel, rng, section } from './lib.mjs';
 
 const H = importedHistory.default ?? importedHistory;
 const layout = importedLayout.default ?? importedLayout;
@@ -15,6 +16,7 @@ const pyr = importedPyramid.default ?? importedPyramid;
 const handoff = importedHandoff.default ?? importedHandoff;
 const presets = importedPresets.default ?? importedPresets;
 const S = importedSession.default ?? importedSession;
+const UL = importedUndoLabels.default ?? importedUndoLabels;
 
 export async function runEngineChecks() {
   section('history');
@@ -52,58 +54,66 @@ export async function runEngineChecks() {
     expect('push/undo/redo against a model stack (3 limits × 3000 random steps)', p);
   });
 
-  // PlotterTool.tsx commitSnapshot/handleUpdateFigure (lines 184-191): record=true pushes the patched snapshot,
-  // record=false overwrites `present`. usePlotCanvasPointer.ts moves with (patch, false) and ends with ({}, true).
+  // The page's calls since B2b (components/Plotter/usePlotterSession.ts, usePlotCanvasPointer.ts): pointer-down on
+  // an item opens a gesture labelled by `gestureLabel`, each move is `gestureUpdate`, pointer-up `gestureCommit`; a box
+  // zoom is an `edit` labelled by `figurePatchLabel` whose patch holds only view fields; Ctrl+Z is `undo`.
   function pageModel(figure) {
-    let h = H.createHistory({ traces: [], figure }, 40);
+    let s = S.createSession(S.createFigureState({ traces: [], figure, cursors: { enabled: true, a: 0, b: 1 } }, 'f1'));
+    const fig = () => S.activeFigure(s);
     return {
-      update(patch, record = true) {
-        const next = { ...h.present, figure: { ...h.present.figure, ...patch } };
-        h = record ? H.pushHistory(h, next) : { ...h, present: next };
-      },
-      undo() { h = H.undoHistory(h); },
-      get h() { return h; },
+      down(kind, id = null) { s = S.reduceSession(s, { type: 'gestureBegin', label: UL.gestureLabel(kind, id, S.figureForRender(fig())) }); },
+      move(patch) { s = S.reduceSession(s, { type: 'gestureUpdate', change: patch }); },
+      up() { s = S.reduceSession(s, { type: 'gestureCommit' }); },
+      edit(patch) { s = S.reduceSession(s, { type: 'edit', label: UL.figurePatchLabel(S.figureForRender(fig()), patch), change: patch }); },
+      undo() { s = S.reduceSession(s, { type: 'undo' }); },
+      get fig() { return fig(); },
+      get session() { return s; },
     };
   }
   const base = presets.createBaseFigure();
 
   await guard('F2 drag', () => {
     const m = pageModel({ ...base, legendOffset: { x: 0, y: 0 } });
-    for (let k = 1; k <= 3; k++) m.update({ legendOffset: { x: 10 * k, y: 5 * k } }, false);
-    m.update({}, true);
-    const afterDrag = m.h.present.figure.legendOffset;
+    m.down('legend');
+    for (let k = 1; k <= 3; k++) m.move({ legendOffset: { x: 10 * k, y: 5 * k } });
+    m.up();
+    const afterDrag = m.fig.history.present.figure.legendOffset;
     m.undo();
-    const back = m.h.present.figure.legendOffset;
-    expectFail('F2', 'drag the legend, then one Undo returns it to where it was',
-      [back.x === 0 && back.y === 0 ? '' : `after Undo the legend is at (${back.x}, ${back.y}); after the drag (${afterDrag.x}, ${afterDrag.y})`]);
+    const back = m.fig.history.present.figure.legendOffset;
+    expect('drag the legend, then one Undo returns it to where it was (F2, page calls)',
+      [back.x === 0 && back.y === 0 ? '' : `after Undo the legend is at (${back.x}, ${back.y}); after the drag (${afterDrag.x}, ${afterDrag.y})`,
+        m.session.feedback?.label?.key === 'plotter.edit.moveLegend' ? '' : `Undo reported ${JSON.stringify(m.session.feedback?.label)}`]);
     const c = pageModel(base);
-    c.update({}, true);
-    expectFail('F2', 'a click without movement adds no undo entry', [H.canUndo(c.h) ? 'an empty entry was pushed' : '']);
+    c.down('legend');
+    c.up();
+    expect('a click without movement adds no undo entry (F2, page calls)', [c.fig.history.past.length ? 'an empty entry was pushed' : '']);
   });
 
   await guard('F3 view', () => {
     const m = pageModel(base);
-    m.update({ xLim: [1, 2] }, true);
-    expectFail('F3', 'a box zoom does not enter the document undo history', [H.canUndo(m.h) ? 'zoom pushed a document undo entry' : '']);
+    m.edit({ xLim: [1, 2] });
+    expect('a box zoom does not enter the document undo history (F3, page calls)',
+      [m.fig.history.past.length ? 'zoom pushed a document undo entry' : '', m.fig.zoom.entries.length === 2 ? '' : 'no zoom history entry']);
   });
 
-  // B2a: the same three cases on the engine's gesture API (lib/plotter/session.ts). The page still calls the old
-  // stack until B2b, so the page-model checks above stay XFAIL until B2b wires the page.
-  await guard('B2 engine', () => {
-    const start = () => S.createSession(S.createFigureState({ traces: [], figure: { ...base, legendOffset: { x: 0, y: 0 } }, cursors: { enabled: true, a: 0, b: 1 } }, 'f1'));
-    let s = S.reduceSession(start(), { type: 'gestureBegin', label: S.dragLabel('legend') });
-    for (let k = 1; k <= 3; k++) s = S.reduceSession(s, { type: 'gestureUpdate', change: { legendOffset: { x: 10 * k, y: 5 * k } } });
-    s = S.reduceSession(S.reduceSession(s, { type: 'gestureCommit' }), { type: 'undo' });
-    const back = S.activeFigure(s).history.present.figure.legendOffset;
-    expect('engine: drag the legend, then one Undo returns it to where it was (F2)',
-      [back.x === 0 && back.y === 0 ? '' : `after Undo the legend is at (${back.x}, ${back.y})`,
-        s.feedback?.label?.key === 'plotter.edit.moveLegend' ? '' : 'Undo did not report the label']);
-    const c = S.reduceSession(S.reduceSession(start(), { type: 'gestureBegin', label: S.dragLabel('legend') }), { type: 'gestureCommit' });
-    expect('engine: a click without movement adds no undo entry (F2)', [S.activeFigure(c).history.past.length ? 'an empty entry was pushed' : '']);
-    const z = S.reduceSession(start(), { type: 'edit', label: { key: 'zoom' }, change: { xLim: [1, 2] } });
-    const zf = S.activeFigure(z);
-    expect('engine: a box zoom does not enter the document undo history (F3)',
-      [zf.history.past.length ? 'zoom pushed a document undo entry' : '', zf.zoom.entries.length === 2 ? '' : 'no zoom history entry']);
+  await guard('B2 labels', () => {
+    const f = { ...base, markers: [{ id: 'm1', x: 1, y: 1, traceId: null, label: 'M1', color: '#000', subplot: 0, yAxis: 'left' }], annotations: [], spans: [] };
+    const cases = [
+      [{ markers: [] }, 'plotter.edit.deleteItem', 'M1'],
+      [{ markers: [...f.markers, { ...f.markers[0], id: 'm2', label: 'M2' }] }, 'plotter.edit.addMarker', 'M2'],
+      [{ markers: [{ ...f.markers[0], x: 2 }] }, 'plotter.edit.editMarker', 'M1'],
+      [{ legendOffset: { x: 3, y: 4 } }, 'plotter.edit.moveLegend', undefined],
+      [{ homeXLim: [0, 1], xLim: null }, 'plotter.edit.setLimits', undefined],
+      [{ showGrid: false }, 'plotter.edit.figure', undefined],
+    ];
+    const p = [];
+    for (const [patch, key, name] of cases) {
+      const l = UL.figurePatchLabel(f, patch);
+      if (l.key !== key || (name !== undefined && l.params?.name !== name)) p.push(`${JSON.stringify(patch).slice(0, 40)} → ${JSON.stringify(l)}`);
+    }
+    const flash = UL.changedCanvasItems(f, { ...f, markers: [{ ...f.markers[0], x: 2 }] });
+    if (flash.length !== 1 || flash[0].id !== 'm1') p.push(`changed items ${JSON.stringify(flash)}`);
+    expect('undo labels of the page’s figure patches and the items an Undo flashes', p);
   });
 
   section('transforms');

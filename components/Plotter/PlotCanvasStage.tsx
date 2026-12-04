@@ -39,6 +39,8 @@ import OverviewMinimap from './OverviewMinimap';
 import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
+import type { StageHistory } from './usePlotterSession';
+import type { HistoryLabel } from '../../lib/plotter/history';
 
 interface PlotCanvasStageProps {
   traces: ResolvedTrace[];
@@ -52,10 +54,8 @@ interface PlotCanvasStageProps {
   isSiteDark: boolean;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
-  canZoomBack: boolean;
-  canZoomForward: boolean;
+  /** Undo, redo, zoom history, the D37 status line and flash, and the drag sink (usePlotterSession.ts). */
+  history: StageHistory;
   copiedPng: boolean;
   fftStatus: string | null;
   onSelectTrace: (id: string) => void;
@@ -65,15 +65,11 @@ interface PlotCanvasStageProps {
   onDuplicateSelected: () => void;
   onJumpMarkerExtremum: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;
   onMoveTraceToSubplot: (traceId: string, targetSubplot: number) => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>, recordHistory?: boolean) => void;
+  onUpdateFigure: (patch: Partial<FigureConfig>, label?: HistoryLabel) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onHideTrace: (traceId: string) => void;
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
-  onZoomBack: () => void;
-  onZoomForward: () => void;
   onCopyPng: () => void;
   onOpenExport: () => void;
   onOpenShortcuts: () => void;
@@ -101,10 +97,7 @@ export default function PlotCanvasStage({
   isSiteDark,
   leftCollapsed,
   rightCollapsed,
-  canUndo,
-  canRedo,
-  canZoomBack,
-  canZoomForward,
+  history,
   copiedPng,
   fftStatus,
   onSelectTrace,
@@ -119,10 +112,6 @@ export default function PlotCanvasStage({
   onHideTrace,
   onResetZoom,
   onClearHomeLimits,
-  onUndo,
-  onRedo,
-  onZoomBack,
-  onZoomForward,
   onCopyPng,
   onOpenExport,
   onOpenShortcuts,
@@ -137,6 +126,8 @@ export default function PlotCanvasStage({
   onSendToFft,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
+  // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
+  const nudge = history.drag.nudge;
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -209,7 +200,7 @@ export default function PlotCanvasStage({
       selectedTraceId,
       hoveredTraceId: hoveredTraceRef.current?.id ?? null,
       selectedItem,
-      selectedItems,
+      selectedItems: history.flash.length > 0 ? [...selectedItems, ...history.flash] : selectedItems,
       markerPreview: tool === 'marker' ? markerPreviewRef.current : null,
       arrowDraft: arrowDraftRef.current,
       spanDraft: spanDraftRef.current,
@@ -219,7 +210,7 @@ export default function PlotCanvasStage({
       xUnit,
       isSiteDark,
     });
-  }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, tool, xUnit, isSiteDark]);
+  }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, history.flash, tool, xUnit, isSiteDark]);
 
   // Ref holds latest drawOverlayNow so Layer 1 (base canvas) NEVER re-renders on overlay-only changes
   const drawOverlayNowRef = useRef(drawOverlayNow);
@@ -306,10 +297,10 @@ export default function PlotCanvasStage({
           const l0 = Math.log10(Math.max(1e-30, layout.xDomain.min));
           const l1 = Math.log10(Math.max(1e-30, layout.xDomain.max));
           const shift = deltaFrac * (l1 - l0);
-          onUpdateFigure({ xLim: [Math.pow(10, l0 + shift), Math.pow(10, l1 + shift)] }, false);
+          nudge({ xLim: [Math.pow(10, l0 + shift), Math.pow(10, l1 + shift)] });
         } else {
           const shift = deltaFrac * (layout.xDomain.max - layout.xDomain.min);
-          onUpdateFigure({ xLim: [layout.xDomain.min + shift, layout.xDomain.max + shift] }, false);
+          nudge({ xLim: [layout.xDomain.min + shift, layout.xDomain.max + shift] });
         }
         return;
       }
@@ -337,16 +328,16 @@ export default function PlotCanvasStage({
         }
         if (newMax > newMin) {
           if (zoomYRight) {
-            onUpdateFigure({ yRightLim: [newMin, newMax] });
+            nudge({ yRightLim: [newMin, newMax] });
           } else if (layout.subplots.length > 1) {
-            onUpdateFigure({
+            nudge({
               subplotConfigs: {
                 ...(figure.subplotConfigs ?? {}),
                 [sub.index]: { ...(figure.subplotConfigs?.[sub.index] ?? {}), yLeftLim: [newMin, newMax] },
               },
             });
           } else {
-            onUpdateFigure({ yLeftLim: [newMin, newMax] });
+            nudge({ yLeftLim: [newMin, newMax] });
           }
         }
         return;
@@ -367,12 +358,12 @@ export default function PlotCanvasStage({
           newMin = anchor - (anchor - layout.xDomain.min) * factor;
           newMax = anchor + (layout.xDomain.max - anchor) * factor;
         }
-        if (newMax > newMin) onUpdateFigure({ xLim: [newMin, newMax] });
+        if (newMax > newMin) nudge({ xLim: [newMin, newMax] });
       }
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [onUpdateFigure, figure.subplotConfigs]);
+  }, [nudge, figure.subplotConfigs]);
 
   // Tool, Studio & Marker Peak/Pit Jump keyboard shortcuts
   useEffect(() => {
@@ -536,6 +527,7 @@ export default function PlotCanvasStage({
     onUpdateFigure,
     onUpdateCursors,
     onResetZoom,
+    drag: history.drag,
     scheduleOverlayRedraw,
   });
 
@@ -562,7 +554,7 @@ export default function PlotCanvasStage({
     const xDom = layout.xDomain;
     const mid = (xDom.min + xDom.max) / 2;
     const half = ((xDom.max - xDom.min) / 2) * ratio;
-    if (half > 0) onUpdateFigure({ xLim: [mid - half, mid + half] }, false);
+    if (half > 0) nudge({ xLim: [mid - half, mid + half] });
   };
 
   const handleTouchEnd = () => {
@@ -646,10 +638,12 @@ export default function PlotCanvasStage({
         leftCollapsed={leftCollapsed}
         rightCollapsed={rightCollapsed}
         totalPinsAndNotes={figure.markers.length + figure.annotations.length + figure.spans.length}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        canZoomBack={canZoomBack}
-        canZoomForward={canZoomForward}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        undoTitle={history.undoTitle}
+        redoTitle={history.redoTitle}
+        canZoomBack={history.canZoomBack}
+        canZoomForward={history.canZoomForward}
         copiedPng={copiedPng}
         onToolChange={setTool}
         onTogglePaperPreview={togglePaperPreview}
@@ -660,10 +654,10 @@ export default function PlotCanvasStage({
         onUpdateFigure={onUpdateFigure}
         onUpdateCursors={onUpdateCursors}
         onClearSelection={() => onSelectItem(null)}
-        onUndo={onUndo}
-        onRedo={onRedo}
-        onZoomBack={onZoomBack}
-        onZoomForward={onZoomForward}
+        onUndo={history.onUndo}
+        onRedo={history.onRedo}
+        onZoomBack={history.onZoomBack}
+        onZoomForward={history.onZoomForward}
         onResetZoom={onResetZoom}
         onCopyPng={onCopyPng}
         onOpenExport={onOpenExport}
@@ -779,12 +773,18 @@ export default function PlotCanvasStage({
             traces={traces}
             figure={figure}
             isSiteDark={isSiteDark}
-            onChangeXLim={(xLim) => onUpdateFigure({ xLim }, false)}
+            onChangeXLim={(xLim) => nudge({ xLim })}
           />
 
           <div className={studio.stageHintStrip}>
-            <span>{t('plotter.studio.middlePanHint')}</span>
-            <span>{t('plotter.studio.cursorHint')}</span>
+            {history.status ? (
+              <span role="status" data-testid="plotter-undo-status" data-flashed={history.flashed}>{history.status}</span>
+            ) : (
+              <>
+                <span>{t('plotter.studio.middlePanHint')}</span>
+                <span>{t('plotter.studio.cursorHint')}</span>
+              </>
+            )}
           </div>
         </div>
       </div>

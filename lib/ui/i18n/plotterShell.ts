@@ -13,8 +13,8 @@ export const en = {
   'plotter.calc.chipTitle': 'Inserts {ref} at the cursor (also known as {alias})',
   'plotter.data.opening': 'Opening…',
   // Undo and redo (B2): tooltips, the status line of D37 and the labels of each undo entry.
-  'plotter.undo.button': 'Undo {label}',
-  'plotter.redo.button': 'Redo {label}',
+  'plotter.undo.button': 'Undo: {label}',
+  'plotter.redo.button': 'Redo: {label}',
   'plotter.undo.undone': 'Undone: {label}',
   'plotter.undo.redone': 'Redone: {label}',
   'plotter.undo.nothing': 'Nothing to undo',
@@ -41,6 +41,12 @@ export const en = {
   'plotter.edit.addTraces': 'Add traces',
   'plotter.edit.removeTrace': 'Remove trace {name}',
   'plotter.edit.editTrace': 'Edit trace {name}',
+  'plotter.edit.addMarkers': 'Add {count} markers',
+  'plotter.edit.editMarker': 'Edit marker {name}',
+  'plotter.edit.editAnnotation': 'Edit annotation',
+  'plotter.edit.editSpan': 'Edit region {name}',
+  'plotter.edit.reorderTraces': 'Reorder traces',
+  'plotter.edit.removeDataset': 'Remove file {name}',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -56,8 +62,8 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.mode.noTrace': 'Ingen synlig kurve',
   'plotter.calc.chipTitle': 'Setter inn {ref} ved markøren (også kalt {alias})',
   'plotter.data.opening': 'Åpner…',
-  'plotter.undo.button': 'Angre {label}',
-  'plotter.redo.button': 'Gjør om {label}',
+  'plotter.undo.button': 'Angre: {label}',
+  'plotter.redo.button': 'Gjør om: {label}',
   'plotter.undo.undone': 'Angret: {label}',
   'plotter.undo.redone': 'Gjort om: {label}',
   'plotter.undo.nothing': 'Ingenting å angre',
@@ -84,4 +90,10 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.edit.addTraces': 'Legg til kurver',
   'plotter.edit.removeTrace': 'Fjern kurven {name}',
   'plotter.edit.editTrace': 'Endre kurven {name}',
+  'plotter.edit.addMarkers': 'Legg til {count} markører',
+  'plotter.edit.editMarker': 'Endre markør {name}',
+  'plotter.edit.editAnnotation': 'Endre merknad',
+  'plotter.edit.editSpan': 'Endre området {name}',
+  'plotter.edit.reorderTraces': 'Endre rekkefølgen på kurvene',
+  'plotter.edit.removeDataset': 'Fjern filen {name}',
 };

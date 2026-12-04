@@ -14,7 +14,7 @@ import {
   triggerDownload,
 } from '../../lib/plotter/exporters';
 import { CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
-import { PlotterWorkspaceState, serializeWorkspace } from '../../lib/plotter/workspace';
+import type { WaveformDataset } from '../../lib/waveforms/types';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -28,7 +28,8 @@ interface ExportModalProps {
   figure: FigureConfig;
   cursors: CursorState;
   isSiteDark: boolean;
-  workspaceState: PlotterWorkspaceState;
+  /** The datasets and the workspace as `ysplot-v2` text (usePlotterSession.ts). */
+  workspace: { datasets: WaveformDataset[]; json: () => string };
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onClose: () => void;
 }
@@ -39,7 +40,7 @@ export default function ExportModal({
   figure,
   cursors,
   isSiteDark,
-  workspaceState,
+  workspace,
   onUpdateFigure,
   onClose,
 }: ExportModalProps) {
@@ -92,12 +93,12 @@ export default function ExportModal({
       else if (format === 'tikz') full = exportPlotTikz(traces, exportFigure, cursors);
       else if (format === 'csv') full = exportTracesDelimited(traces, ',', false);
       else if (format === 'tsv') full = exportTracesDelimited(traces, '\t', false);
-      else if (format === 'workspace') full = serializeWorkspace(workspaceState);
+      else if (format === 'workspace') full = workspace.json();
       return full.length > 6000 ? `${full.slice(0, 6000)}\n… (${full.length.toLocaleString()} chars total)` : full;
     } catch {
       return '';
     }
-  }, [open, isCodeFormat, format, traces, exportFigure, cursors, workspaceState]);
+  }, [open, isCodeFormat, format, traces, exportFigure, cursors, workspace]);
 
   // Render crisp live preview thumbnail inside modal
   useEffect(() => {
@@ -118,9 +119,9 @@ export default function ExportModal({
       showCursors: exportFigure.exportShowCursors && cursors.enabled,
       transparentBg,
       isSiteDark,
-      xUnit: workspaceState.datasets[0]?.xUnit ?? '',
+      xUnit: workspace.datasets[0]?.xUnit ?? '',
     });
-  }, [open, traces, exportFigure, cursors, effectiveAspect, transparentBg, isSiteDark, workspaceState.datasets]);
+  }, [open, traces, exportFigure, cursors, effectiveAspect, transparentBg, isSiteDark, workspace.datasets]);
 
   if (!open) return null;
 
@@ -164,7 +165,7 @@ export default function ExportModal({
         const txt = exportTracesDelimited(traces, '\t', false);
         triggerDownload(txt, `${safeName}.tsv`, 'text/tab-separated-values;charset=utf-8');
       } else if (format === 'workspace') {
-        const json = serializeWorkspace(workspaceState);
+        const json = workspace.json();
         triggerDownload(json, `${safeName}.ysplot.json`, 'application/json;charset=utf-8');
       }
       setStatusMsg(t('plotter.export.downloaded'));
@@ -201,7 +202,7 @@ export default function ExportModal({
         else if (format === 'tikz') full = exportPlotTikz(traces, exportFigure, cursors);
         else if (format === 'csv') full = exportTracesDelimited(traces, ',', false);
         else if (format === 'tsv') full = exportTracesDelimited(traces, '\t', false);
-        else full = serializeWorkspace(workspaceState);
+        else full = workspace.json();
         await navigator.clipboard.writeText(full);
         flashCopied('code');
       }

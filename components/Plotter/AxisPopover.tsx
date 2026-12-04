@@ -30,12 +30,14 @@ export default function AxisPopover({
   const { t } = useI18n();
   const subCfg = figure.subplotConfigs?.[popover.subplot];
 
+  const home = (h: [number | null, number | null] | null | undefined): [number, number] | null =>
+    h && h[0] !== null && h[1] !== null ? [h[0], h[1]] : null;
   const curLim: [number, number] | null =
     popover.axis === 'x'
-      ? figure.xLim
+      ? (figure.xLim ?? home(figure.homeXLim))
       : popover.axis === 'yRight'
         ? (subCfg?.yRightLim ?? figure.yRightLim)
-        : (subCfg?.yLeftLim ?? figure.yLeftLim);
+        : (subCfg?.yLeftLim ?? figure.yLeftLim ?? (popover.subplot === 0 ? home(figure.homeYLeftLim) : null));
 
   const curLog =
     popover.axis === 'x'
@@ -44,9 +46,17 @@ export default function AxisPopover({
         ? figure.yRightScale === 'log'
         : (subCfg?.yLeftScale ? subCfg.yLeftScale === 'log' : figure.yLeftScale === 'log');
 
+  // Typed limits are document edits (architecture §3): X and the first lane's left Y set the home limits (one undo
+  // entry, and the view goes to them: one zoom history entry); other axes have no home limit and set the view.
   const setLim = (next: [number, number] | null) => {
     if (popover.axis === 'x') {
-      onUpdateFigure({ xLim: next });
+      onUpdateFigure({ homeXLim: next, xLim: null });
+      return;
+    }
+    if (popover.axis === 'yLeft' && popover.subplot === 0) {
+      const { yLeftLim: _drop, ...sub0 } = figure.subplotConfigs?.[0] ?? {};
+      void _drop;
+      onUpdateFigure({ homeYLeftLim: next, yLeftLim: null, subplotConfigs: { ...(figure.subplotConfigs ?? {}), 0: sub0 } });
       return;
     }
     const nextSubs = {

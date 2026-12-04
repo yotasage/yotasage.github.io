@@ -112,6 +112,28 @@ export async function waitFor(page, cond, ms = 4000, every = 50) {
 
 // --- state: the page's own autosave (PlotterTool writes it 800 ms after any change of traces, figure or cursors) ---
 
+/**
+ * A v2 autosave (`ysplot-v2`, B2b) as the v1 shape the checks read: the active figure's document with its view merged
+ * in (as `withView` in lib/plotter/figureView.ts does), its traces, cursors and selected trace. v1 text passes through.
+ */
+export function autosaveAsV1(w) {
+  if (!w || w.schema !== 'ysplot-v2') return w;
+  const f = w.figures.find((x) => x.id === w.activeFigureId) ?? w.figures[0];
+  const v = f.view ?? {};
+  const subs = { ...(f.figure.subplotConfigs ?? {}) };
+  for (const [k, lim] of Object.entries(v.subplotYLimits ?? {})) subs[k] = { ...(subs[k] ?? {}), yLeftLim: lim };
+  for (const [k, lim] of Object.entries(v.subplotYRightLimits ?? {})) subs[k] = { ...(subs[k] ?? {}), yRightLim: lim };
+  const figure = { ...f.figure, xLim: v.xLim ?? null, yLeftLim: v.yLeftLim ?? null, yRightLim: v.yRightLim ?? null };
+  if (Object.keys(subs).length) figure.subplotConfigs = subs;
+  return { schema: 'ysplot-v1', savedAt: w.savedAt, datasets: w.datasets, traces: f.traces, figure, cursors: f.cursors, selectedTraceId: f.selectedTraceId };
+}
+
+/** The page's autosave (localStorage `ys.plotter.autosave.v1`) as v1 workspace text, datasets included. */
+export async function autosaveText(page) {
+  const raw = await page.evaluate(() => localStorage.getItem('ys.plotter.autosave.v1'));
+  return raw === null ? null : JSON.stringify(autosaveAsV1(JSON.parse(raw)));
+}
+
 /** `{ savedAt, figure, cursors, traces, selectedTraceId }` from localStorage `ys.plotter.autosave.v1`, without the data. */
 export async function readState(page) {
   // Returned as text and parsed here, so own keys such as `__proto__` (a hostile workspace) survive the trip.
@@ -119,9 +141,17 @@ export async function readState(page) {
     const raw = localStorage.getItem('ys.plotter.autosave.v1');
     if (!raw) return null;
     const w = JSON.parse(raw);
+    if (w.schema === 'ysplot-v2') {
+      const f = w.figures.find((x) => x.id === w.activeFigureId) ?? w.figures[0];
+      return JSON.stringify({ v2: true, savedAt: w.savedAt, figure: f.figure, view: f.view, cursors: f.cursors, traces: f.traces, selectedTraceId: f.selectedTraceId });
+    }
     return JSON.stringify({ savedAt: w.savedAt, figure: w.figure, cursors: w.cursors, traces: w.traces, selectedTraceId: w.selectedTraceId });
   });
-  return text === null ? null : JSON.parse(text);
+  if (text === null) return null;
+  const st = JSON.parse(text);
+  if (!st.v2) return st;
+  const { figure } = autosaveAsV1({ schema: 'ysplot-v2', activeFigureId: 'x', figures: [{ id: 'x', figure: st.figure, view: st.view, traces: [] }] });
+  return { savedAt: st.savedAt, figure, view: st.view, cursors: st.cursors, traces: st.traces, selectedTraceId: st.selectedTraceId };
 }
 
 /**
