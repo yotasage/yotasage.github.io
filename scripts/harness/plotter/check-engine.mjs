@@ -8,6 +8,7 @@ import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedPyramid from '../../../lib/plotter/pyramid.ts';
 import * as importedSession from '../../../lib/plotter/session.ts';
 import * as importedResolve from '../../../lib/plotter/traceResolve.ts';
+import * as importedSelect from '../../../lib/plotter/select.ts';
 import * as importedUndoLabels from '../../../lib/plotter/undoLabels.ts';
 import { expect, guard, rel, rng, section } from './lib.mjs';
 
@@ -19,6 +20,7 @@ const presets = importedPresets.default ?? importedPresets;
 const S = importedSession.default ?? importedSession;
 const UL = importedUndoLabels.default ?? importedUndoLabels;
 const TR = importedResolve.default ?? importedResolve;
+const SEL = importedSelect.default ?? importedSelect;
 
 export async function runEngineChecks() {
   section('history');
@@ -309,6 +311,37 @@ export async function runEngineChecks() {
     if (gained[3].x !== after[3].x) p.push('X offset copy rebuilt for a Y change');
     if (gained[1] !== after[1]) p.push('another trace changed with the gain');
     expect('same numbers as applyTraceTransforms; objects and copies kept until their own inputs change', p);
+  });
+
+  section('order statistics (P1b)');
+  await guard('quantiles by selection', () => {
+    // Statistics and measurements take percentiles and medians by quickselect instead of a sort: every value must be
+    // the one the typed sort puts at that index (sorted, reversed, two-valued, constant, organ-pipe, random, short).
+    const r = rng(611);
+    const p = [];
+    const ps = [0, 0.05, 0.25, 0.5, 0.75, 0.95, 1, 0.333];
+    const shapes = {
+      random: (i, n) => r(), sorted: (i) => i, reversed: (i, n) => n - i, twoValued: () => (r() < 0.5 ? 0 : 1),
+      constant: () => 3, organ: (i, n) => Math.min(i, n - i), fewValues: () => Math.floor(r() * 4), signedZero: () => (r() < 0.5 ? -0 : 0),
+    };
+    let cases = 0;
+    for (const [name, f] of Object.entries(shapes)) {
+      for (const n of [1, 2, 3, 7, 24, 25, 100, 1001, 65537]) {
+        const a = Float64Array.from({ length: n }, (_, i) => f(i, n));
+        const sorted = a.slice().sort();
+        const want = ps.map((q) => { const at = q * (n - 1), lo = Math.floor(at), hi = Math.ceil(at); return lo === hi ? sorted[lo] : sorted[lo] * (1 - (at - lo)) + sorted[hi] * (at - lo); });
+        const got = SEL.quantiles(a.slice(), ps);
+        cases++;
+        // -0 and 0 may trade places (they print the same), so compare with ===.
+        got.forEach((g, k) => { if (!(g === want[k])) p.push(`${name} n=${n} p=${ps[k]}: ${g} instead of ${want[k]}`); });
+        const k = Math.floor(n / 2);
+        const b = a.slice();
+        const v = SEL.selectKth(b, k);
+        if (v !== sorted[k]) p.push(`${name} n=${n}: selectKth ${v} instead of ${sorted[k]}`);
+        for (let i = 0; i < n; i++) if (i < k ? b[i] > v : i > k ? b[i] < v : false) { p.push(`${name} n=${n}: not partitioned at ${i}`); break; }
+      }
+    }
+    expect('quickselect gives the order statistics of the typed sort', p.slice(0, 5), `${cases} arrays, ${ps.length} quantiles each, and the partition around the median`);
   });
 
   section('FFT handoff (F39)');

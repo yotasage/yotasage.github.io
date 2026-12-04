@@ -3,17 +3,8 @@
  * for the Plotter & Waveform Viewer.
  */
 
+import { quantiles } from './select';
 import { RegressionResult, StatsResult } from './types';
-
-function quantile(sorted: ArrayLike<number>, p: number): number {
-  if (sorted.length === 0) return Number.NaN;
-  const idx = p * (sorted.length - 1);
-  const lo = Math.floor(idx);
-  const hi = Math.ceil(idx);
-  if (lo === hi) return sorted[lo];
-  const frac = idx - lo;
-  return sorted[lo] * (1 - frac) + sorted[hi] * frac;
-}
 
 /**
  * Compute comprehensive waveform statistics over the full trace or an optional [xMin, xMax] window.
@@ -102,12 +93,8 @@ export function computeStats(
   const span = count > 1 ? xs[count - 1] - xs[0] : 0;
   const avgPower = span > 0 ? energy / span : sumSq / count;
 
-  const sorted = ys.slice().sort();
-  const median = quantile(sorted, 0.5);
-  const q1 = quantile(sorted, 0.25);
-  const q3 = quantile(sorted, 0.75);
-  const p5 = quantile(sorted, 0.05);
-  const p95 = quantile(sorted, 0.95);
+  // `ys` is this function's own copy and is not read again, so the percentiles are selected in place (P1b).
+  const [median, q1, q3, p5, p95] = quantiles(ys, [0.5, 0.25, 0.75, 0.05, 0.95]);
 
   return {
     count,
@@ -251,17 +238,19 @@ export function computePolynomialRegression(
   xMin?: number,
   xMax?: number
 ): RegressionResult | null {
-  const xs: number[] = [];
-  const ys: number[] = [];
+  // Typed copies instead of growing number[] lists (P1b): the same values, without the boxing and regrowth.
   const n = Math.min(x.length, y.length);
+  const xs = new Float64Array(n);
+  const ys = new Float64Array(n);
+  let m = 0;
   for (let i = 0; i < n; i++) {
     if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
     if (xMin !== undefined && x[i] < xMin) continue;
     if (xMax !== undefined && x[i] > xMax) continue;
-    xs.push(x[i]);
-    ys.push(y[i]);
+    xs[m] = x[i];
+    ys[m] = y[i];
+    m++;
   }
-  const m = xs.length;
   const p = degree + 1;
   if (m < p + 1) return null;
 

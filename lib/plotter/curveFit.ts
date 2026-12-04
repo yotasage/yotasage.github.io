@@ -31,18 +31,21 @@ function collectRange(
   xMax?: number
 ): { xs: Float64Array; ys: Float64Array } {
   const n = Math.min(x.length, y.length);
-  const bx: number[] = [];
-  const by: number[] = [];
+  // Typed arrays filled in place (P1b) instead of number[] lists copied at the end: the same values.
+  const bx = new Float64Array(n);
+  const by = new Float64Array(n);
+  let k = 0;
   for (let i = 0; i < n; i++) {
     const xv = x[i];
     const yv = y[i];
     if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
     if (xMin !== undefined && xv < xMin) continue;
     if (xMax !== undefined && xv > xMax) continue;
-    bx.push(xv);
-    by.push(yv);
+    bx[k] = xv;
+    by[k] = yv;
+    k++;
   }
-  return { xs: Float64Array.from(bx), ys: Float64Array.from(by) };
+  return k === n ? { xs: bx, ys: by } : { xs: bx.slice(0, k), ys: by.slice(0, k) };
 }
 
 function scoreFit(

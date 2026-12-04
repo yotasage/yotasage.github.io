@@ -443,15 +443,18 @@ function checkFigureEntry(c: Checker, p: string, o: Obj, id: string): CheckedFig
 }
 
 /**
- * Reads and checks a workspace file of any version. Throws a `WorkspaceError` for text that is not a workspace, a
- * schema newer than this page reads, or more numbers than the cap; anything else loads, repaired where needed.
+ * Reads and checks a workspace file of any version: its text, or (the autosave, P1b) the value already parsed with
+ * its sample arrays in place. Throws a `WorkspaceError` for something that is not a workspace, a schema newer than
+ * this page reads, or more numbers than the cap; anything else loads, repaired where needed.
  */
-export function checkWorkspace(text: string): CheckedWorkspace {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    throw new WorkspaceError('invalid');
+export function checkWorkspace(input: string | Record<string, unknown>): CheckedWorkspace {
+  let raw: unknown = input;
+  if (typeof input === 'string') {
+    try {
+      raw = JSON.parse(input);
+    } catch {
+      throw new WorkspaceError('invalid');
+    }
   }
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new WorkspaceError('invalid');
   const o = raw as Obj;

@@ -10,7 +10,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { WaveformDataset } from '../../lib/waveforms/types';
 import { emptyView, splitFigurePatch } from '../../lib/plotter/figureView';
 import { HistoryLabel, clearSubplotYLimits, redoLabel, undoLabel } from '../../lib/plotter/history';
-import { loadAutosaveJson, saveAutosaveJson } from '../../lib/plotter/idbAutosave';
+import { adoptRestored, loadAutosave, saveAutosave } from '../../lib/plotter/idbAutosave';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import {
@@ -25,7 +25,7 @@ import {
 } from '../../lib/plotter/session';
 import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
-import { deserializeSession, loadSessionAutosave, saveSessionAutosave, serializeSession } from '../../lib/plotter/workspace';
+import { deserializeSession, saveSessionAutosave, serializeSession, serializeSessionMeta } from '../../lib/plotter/workspace';
 import { isTextEntry, useFieldCommits } from './useFieldCommits';
 
 /** How the canvas reports drags: gestures on items (one undo entry each) and view moves (never undo). */
@@ -245,35 +245,38 @@ export function usePlotterSession() {
   }, [flushNudge]);
   const workspaceJson = useCallback(() => serializeSession(datasets, session), [datasets, session]);
 
-  // --- autosave (F4): IndexedDB first, then localStorage; written 800 ms after any change ---
-  const restoredRef = useRef(false);
+  // --- autosave (F4, P1b): restored once, then saved 800 ms after any change. The timer only builds the workspace
+  // JSON without sample arrays (a few kB); datasets the store lacks are written natively by idbAutosave.ts, a chunk
+  // per task. Saving starts only once the restore has finished, so a slow restore is never overwritten. ---
+  const [restoreDone, setRestoreDone] = useState(false);
   useEffect(() => {
-    if (restoredRef.current) return;
-    restoredRef.current = true;
     let active = true;
     void (async () => {
       try {
-        const idbRaw = await loadAutosaveJson();
-        const saved = idbRaw ? deserializeSession(idbRaw) : loadSessionAutosave();
-        if (!active || !saved || saved.datasets.length === 0) return;
-        setDatasets(saved.datasets);
-        dispatch({ type: 'load', session: saved.session });
+        const found = await loadAutosave();
+        const saved = found ? deserializeSession('value' in found ? found.value : found.text) : null;
+        if (active && saved && saved.datasets.length > 0) {
+          adoptRestored(saved.datasets);
+          setDatasets(saved.datasets);
+          dispatch({ type: 'load', session: saved.session });
+        }
       } catch {
-        // Ignore a corrupt autosave
+        // A damaged autosave: start fresh (the next save replaces it)
       }
+      if (active) setRestoreDone(true);
     })();
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (!restoredRef.current) return;
+    if (!restoreDone) return;
     const timer = window.setTimeout(() => {
-      const json = serializeSession(datasets, session);
-      saveSessionAutosave(datasets, session, json);
-      try { void saveAutosaveJson(json); } catch { /* ignore */ }
+      void saveAutosave(datasets, (keys) => serializeSessionMeta(session, keys)).then((ok) => {
+        if (!ok) saveSessionAutosave(datasets, session);
+      });
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [datasets, session]);
+  }, [datasets, session, restoreDone]);
 
   return {
     datasets,

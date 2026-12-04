@@ -3,6 +3,7 @@
  * and Eye Diagram folding + opening/jitter metrics.
  */
 
+import { orderStatistics, selectKth } from './select';
 import { EyeConfig, EyeMetrics, WaveformMeasurements } from './types';
 
 /** Linearly interpolate Y at target X on a monotonic X array. */
@@ -50,32 +51,66 @@ function findCrossings(
 }
 
 /**
+ * `findCrossings` for several ascending levels in one pass (P1b): for each level, its rising and its falling
+ * crossings, the same numbers in the same order as one `findCrossings` call per level and direction. A sample pair
+ * that spans no level (most of them) costs two comparisons.
+ */
+function findCrossingsAt(x: Float64Array, y: Float64Array, levels: number[]): { rising: number[][]; falling: number[][] } {
+  const m = levels.length;
+  const rising = levels.map(() => [] as number[]);
+  const falling = levels.map(() => [] as number[]);
+  if (m === 0) return { rising, falling };
+  const first = levels[0];
+  const last = levels[m - 1];
+  const n = Math.min(x.length, y.length);
+  for (let i = 1; i < n; i++) {
+    const y0 = y[i - 1];
+    const y1 = y[i];
+    if (y1 > y0) {
+      if (y1 < first || y0 >= last) continue;
+      if (!Number.isFinite(y0) || !Number.isFinite(y1)) continue;
+      for (let k = 0; k < m; k++) {
+        const level = levels[k];
+        if (y0 < level && y1 >= level) rising[k].push(x[i - 1] + ((level - y0) / (y1 - y0)) * (x[i] - x[i - 1]));
+      }
+    } else if (y1 < y0) {
+      if (y0 <= first || y1 > last) continue;
+      if (!Number.isFinite(y0) || !Number.isFinite(y1)) continue;
+      for (let k = 0; k < m; k++) {
+        const level = levels[k];
+        if (y0 > level && y1 <= level) falling[k].push(x[i - 1] + ((level - y0) / (y1 - y0)) * (x[i] - x[i - 1]));
+      }
+    }
+  }
+  return { rising, falling };
+}
+
+/**
  * Estimate robust low (base) and high (top) levels using a bimodal histogram,
  * falling back to 5th/95th percentiles for non-bimodal waveforms (like sine waves or single steps).
  */
 function estimateLevels(y: Float64Array): { low: number; high: number; min: number; max: number } {
-  // A typed copy and the typed sort: the same values and order as number[] with a comparator, several times faster.
-  const all = new Float64Array(y.length);
+  // The finite values are counted and binned in place; a typed copy is made only for the percentile fallback.
   let count = 0;
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < y.length; i++) {
     const v = y[i];
     if (!Number.isFinite(v)) continue;
-    all[count++] = v;
+    count++;
     if (v < min) min = v;
     if (v > max) max = v;
   }
-  const vals = all.subarray(0, count);
-  if (vals.length < 4 || max === min) {
+  if (count < 4 || max === min) {
     return { low: min, high: max, min, max };
   }
 
   const bins = 40;
   const counts = new Array<number>(bins).fill(0);
   const span = max - min;
-  for (let i = 0; i < vals.length; i++) {
-    const v = vals[i];
+  for (let i = 0; i < y.length; i++) {
+    const v = y[i];
+    if (!Number.isFinite(v)) continue;
     const idx = Math.min(bins - 1, Math.max(0, Math.floor(((v - min) / span) * bins)));
     counts[idx]++;
   }
@@ -98,7 +133,7 @@ function estimateLevels(y: Float64Array): { low: number; high: number; min: numb
     }
   }
 
-  const bimodalEnough = loCnt > vals.length * 0.04 && hiCnt > vals.length * 0.04;
+  const bimodalEnough = loCnt > count * 0.04 && hiCnt > count * 0.04;
   if (bimodalEnough) {
     return {
       low: min + ((loBin + 0.5) / bins) * span,
@@ -108,13 +143,18 @@ function estimateLevels(y: Float64Array): { low: number; high: number; min: numb
     };
   }
 
-  vals.sort();
-  return {
-    low: vals[Math.floor(vals.length * 0.05)],
-    high: vals[Math.floor(vals.length * 0.95)],
-    min,
-    max,
-  };
+  // A typed copy of the finite values, its two percentiles selected in place instead of sorting it (P1b).
+  const vals = new Float64Array(count);
+  for (let i = 0, j = 0; i < y.length; i++) if (Number.isFinite(y[i])) vals[j++] = y[i];
+  const lowAt = Math.floor(vals.length * 0.05);
+  const highAt = Math.floor(vals.length * 0.95);
+  const v = orderStatistics(vals, [lowAt, highAt]);
+  return { low: v.get(lowAt) as number, high: v.get(highAt) as number, min, max };
+}
+
+/** `sorted[floor(n / 2)]` of the values, by selection on a typed copy instead of a comparator sort (P1b). */
+function medianUpper(values: number[]): number {
+  return selectKth(Float64Array.from(values), values.length >> 1);
 }
 
 function isAscending(a: number[]): boolean {
@@ -175,17 +215,9 @@ export function computeWaveformMeasurements(
   const l80 = low + 0.8 * amp;
   const l90 = low + 0.9 * amp;
 
-  const rise10 = findCrossings(fx, fy, l10, 'rising');
-  const rise20 = findCrossings(fx, fy, l20, 'rising');
-  const rise50 = findCrossings(fx, fy, l50, 'rising');
-  const rise80 = findCrossings(fx, fy, l80, 'rising');
-  const rise90 = findCrossings(fx, fy, l90, 'rising');
-
-  const fall90 = findCrossings(fx, fy, l90, 'falling');
-  const fall80 = findCrossings(fx, fy, l80, 'falling');
-  const fall50 = findCrossings(fx, fy, l50, 'falling');
-  const fall20 = findCrossings(fx, fy, l20, 'falling');
-  const fall10 = findCrossings(fx, fy, l10, 'falling');
+  const cr = findCrossingsAt(fx, fy, [l10, l20, l50, l80, l90]);
+  const [rise10, rise20, rise50, rise80, rise90] = cr.rising;
+  const [fall10, fall20, fall50, fall80, fall90] = cr.falling;
 
   const pairDelta = (starts: number[], ends: number[]): number | null => {
     const deltas: number[] = [];
@@ -211,8 +243,7 @@ export function computeWaveformMeasurements(
       }
     }
     if (deltas.length === 0) return null;
-    deltas.sort((a, b) => a - b);
-    return deltas[Math.floor(deltas.length / 2)];
+    return medianUpper(deltas);
   };
 
   const riseTime1090 = pairDelta(rise10, rise90);
@@ -224,8 +255,7 @@ export function computeWaveformMeasurements(
   if (rise50.length >= 2) {
     const periods: number[] = [];
     for (let i = 1; i < rise50.length; i++) periods.push(rise50[i] - rise50[i - 1]);
-    periods.sort((a, b) => a - b);
-    period = periods[Math.floor(periods.length / 2)];
+    period = medianUpper(periods);
   }
   const frequency = period && period > 0 ? 1 / period : null;
 
@@ -310,8 +340,7 @@ export function computePropagationDelay(
       deltas.push(bList[bi] - ta);
     }
     if (deltas.length === 0) return null;
-    deltas.sort((a, b) => a - b);
-    return deltas[Math.floor(deltas.length / 2)];
+    return medianUpper(deltas);
   };
 
   return {

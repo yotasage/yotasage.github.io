@@ -165,10 +165,14 @@ export const LEGACY_FIGURE_ID = 'fig1';
 
 /** Saves a session and its datasets as a `ysplot-v2` workspace. */
 export function serializeSession(datasets: WaveformDataset[], session: PlotterSession): string {
-  const payload: SerializedSessionV2 = {
+  return JSON.stringify(sessionPayload(serializeDatasets(datasets), session));
+}
+
+function sessionPayload(datasets: SerializedDataset[], session: PlotterSession): SerializedSessionV2 {
+  return {
     schema: 'ysplot-v2',
     savedAt: new Date().toISOString(),
-    datasets: serializeDatasets(datasets),
+    datasets,
     figures: session.order
       .map((id) => session.figures[id])
       .filter((f): f is FigureState => !!f)
@@ -182,7 +186,14 @@ export function serializeSession(datasets: WaveformDataset[], session: PlotterSe
       })),
     activeFigureId: session.activeFigureId,
   };
-  return JSON.stringify(payload);
+}
+
+/**
+ * The autosave's workspace part (P1b, F4): `ysplot-v2` without sample arrays (`datasets: []`), naming the datasets
+ * stored natively beside it by `datasetKeys` (lib/plotter/idbAutosave.ts). A few kB however large the data.
+ */
+export function serializeSessionMeta(session: PlotterSession, datasetKeys: string[]): string {
+  return JSON.stringify({ ...sessionPayload([], session), datasetKeys });
 }
 
 /**
@@ -191,8 +202,8 @@ export function serializeSession(datasets: WaveformDataset[], session: PlotterSe
  * checked first (security.md I1, L2): a newer schema or a file that is no workspace throws a `WorkspaceError`;
  * values that are not valid are reset to their defaults and counted in `repairs`.
  */
-export function deserializeSession(jsonText: string): { datasets: WaveformDataset[]; session: PlotterSession; repairs: Repairs } {
-  const ws = checkWorkspace(jsonText);
+export function deserializeSession(input: string | Record<string, unknown>): { datasets: WaveformDataset[]; session: PlotterSession; repairs: Repairs } {
+  const ws = checkWorkspace(input);
   const figures = ws.figures.map(readFigure);
   const session = createSession(figures[0]);
   for (const f of figures.slice(1)) {
@@ -216,33 +227,10 @@ export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
   };
 }
 
-export function saveWorkspaceAutosave(state: PlotterWorkspaceState): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    // Only autosave reasonably sized sessions so localStorage stays snappy
-    const totalPts = state.datasets.reduce((acc, ds) => acc + ds.x.length * (1 + ds.channels.length), 0);
-    if (totalPts > 60_000) return false;
-    const json = serializeWorkspace(state);
-    if (json.length > MAX_AUTOSAVE_BYTES) return false;
-    window.localStorage.setItem(AUTOSAVE_KEY, json);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function loadWorkspaceAutosave(): PlotterWorkspaceState | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(AUTOSAVE_KEY);
-    if (!raw) return null;
-    return deserializeWorkspace(raw);
-  } catch {
-    return null;
-  }
-}
-
-/** The page's autosave (B2b): the session as `ysplot-v2` under the same key, with the size limits above. */
+/**
+ * The autosave's fallback when IndexedDB is not available (P1b): the whole session as `ysplot-v2` in `localStorage`,
+ * only for small sessions (at most 60 000 points and 3.5 MB of text); `loadAutosave` reads it back.
+ */
 export function saveSessionAutosave(datasets: WaveformDataset[], session: PlotterSession, json?: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -254,26 +242,6 @@ export function saveSessionAutosave(datasets: WaveformDataset[], session: Plotte
     return true;
   } catch {
     return false;
-  }
-}
-
-/** Reads the `localStorage` autosave of any version (v1 upgraded) into a session; `null` when there is none. */
-export function loadSessionAutosave(): { datasets: WaveformDataset[]; session: PlotterSession } | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(AUTOSAVE_KEY);
-    return raw ? deserializeSession(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function clearWorkspaceAutosave(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(AUTOSAVE_KEY);
-  } catch {
-    // Ignore
   }
 }
 

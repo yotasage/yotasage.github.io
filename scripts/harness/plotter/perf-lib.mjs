@@ -11,9 +11,10 @@ import { CANVAS } from './ui-lib.mjs';
  * Added to every perf page before its own scripts (`context.addInitScript(PERF_INIT, { watchDraw })`):
  * - `__lt`: every `longtask` entry `{ s, d }` (start, duration in ms, page clock).
  * - `__saves`: every run of a 800 ms timer callback `{ at, dur, threw }`: the plotter's autosave is the only 800 ms
- *   timer (PlotterTool.tsx `setTimeout(…, 800)`), and its callback serialises the workspace twice synchronously.
- * - `__puts`: every `IDBObjectStore.put` call `{ at, dur, len }` (the autosave's IndexedDB write; the call's own time
- *   holds the structured clone of the value).
+ *   timer (usePlotterSession.ts `setTimeout(…, 800)`); since P1b its callback builds the workspace JSON without samples.
+ * - `__puts`: every `IDBObjectStore.put` call `{ at, dur, len, bytes }` (the autosave's IndexedDB writes; the call's
+ *   own time holds the structured clone of the value; `len` is a string's length (the workspace JSON), else -1;
+ *   `bytes` an ArrayBuffer's size (a chunk of samples, P1b), else 0).
  * - `__loadedAt`: page time when a toast with "Loaded" first appears after `__loadedAt` was reset to null;
  *   `__loadDrawnAt`: two animation frames later (the base canvas effect of that commit has run by then).
  * - `watchDraw`: `__drawnAt`, page time of the first animation frame whose base canvas has trace colours.
@@ -37,7 +38,7 @@ export function PERF_INIT({ watchDraw = false } = {}) {
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...a) {
     const t = performance.now();
-    try { return put.apply(this, a); } finally { window.__puts.push({ at: t, dur: performance.now() - t, len: typeof a[0] === 'string' ? a[0].length : -1 }); }
+    try { return put.apply(this, a); } finally { window.__puts.push({ at: t, dur: performance.now() - t, len: typeof a[0] === 'string' ? a[0].length : -1, bytes: a[0] instanceof ArrayBuffer ? a[0].byteLength : 0 }); }
   };
   window.__loadedAt = null;
   const seen = () => {

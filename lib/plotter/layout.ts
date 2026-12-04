@@ -91,7 +91,7 @@ export function applyTraceTransforms(
   });
 }
 
-interface ArrayBounds {
+export interface ArrayBounds {
   min: number;
   max: number;
   posMin: number;
@@ -102,7 +102,8 @@ interface ArrayBounds {
 
 const ARRAY_BOUNDS_CACHE = new WeakMap<Float64Array, ArrayBounds>();
 
-function getArrayBounds(arr: Float64Array): ArrayBounds {
+/** Min, max, smallest positive value, sortedness and finiteness of an array, cached per array (shared with the minimap). */
+export function getArrayBounds(arr: Float64Array): ArrayBounds {
   const hit = ARRAY_BOUNDS_CACHE.get(arr);
   if (hit) return hit;
   let min = Infinity;

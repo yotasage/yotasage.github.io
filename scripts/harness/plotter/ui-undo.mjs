@@ -7,7 +7,7 @@
 // tooltip and status line in Norwegian.
 
 import { expect, section } from './lib.mjs';
-import { autosaveText, canvasBox, closeArea, diffBox, frames, hover, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { autosaveText, readAutosave, canvasBox, closeArea, diffBox, frames, hover, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -231,7 +231,7 @@ export async function runUndoItems(browser, base) {
     b = await readState(page);
     const op = await openFiles(page, [{ name: 'pre-b2.ysplot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(v1)) }], 20000);
     const ld = await settle(page, b, (s) => s.figure.title === 'Saved before B2');
-    const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('ys.plotter.autosave.v1')));
+    const raw = JSON.parse(await readAutosave(page));
     const f2 = raw?.figures?.[0];
     expect('a workspace saved before B2 (ysplot-v1) loads; its limits become the view, the autosave is ysplot-v2', [
       op.done?.ok ? '' : `not loaded: ${op.done ? op.done.error : 'no answer within 20 s'}`,

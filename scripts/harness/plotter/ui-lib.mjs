@@ -66,7 +66,7 @@ export async function launchBrowser(args = []) {
 }
 
 /** A fresh context (empty storage) and page on the plotter, with the recorders attached; waits for the first autosave. */
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 } } = {}) {
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const page = await context.newPage();
@@ -76,6 +76,11 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
   });
   page.on('request', (r) => session.requests.push({ area, url: r.url() }));
   page.on('download', (d) => session.downloads.push({ area, name: d.suggestedFilename() }));
+  // `prepare(page)`: runs on the site's home page first (same origin), e.g. to leave storage an older page wrote.
+  if (prepare) {
+    await page.goto(base + '/', { waitUntil: 'load', timeout: 30000 });
+    await prepare(page);
+  }
   await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 30000 });
   await page.waitForSelector(CANVAS, { timeout: 20000 });
   if (!(await waitFor(page, async () => (await readState(page)) !== null, 6000))) throw new Error('the page wrote no autosave within 6 s');
@@ -128,30 +133,69 @@ export function autosaveAsV1(w) {
   return { schema: 'ysplot-v1', savedAt: w.savedAt, datasets: w.datasets, traces: f.traces, figure, cursors: f.cursors, selectedTraceId: f.selectedTraceId };
 }
 
-/** The page's autosave (localStorage `ys.plotter.autosave.v1`) as v1 workspace text, datasets included. */
+/**
+ * The page's autosave as it is in IndexedDB (P1b, lib/plotter/idbAutosave.ts): the workspace JSON text (no samples),
+ * or with `data` that workspace with its stored datasets put back, samples as number lists (NaN as null, as JSON
+ * writes them). `null` when there is none. The connection is closed at once, so the page can upgrade the database.
+ */
+export async function readAutosave(page, data = false) {
+  return page.evaluate(async (data) => {
+    const db = await new Promise((res) => {
+      const r = indexedDB.open('yotasage_plotter_studio_v1');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    });
+    if (!db) return null;
+    const get = (store, q, all = false) => new Promise((res, rej) => {
+      const os = db.transaction(store, 'readonly').objectStore(store);
+      const r = all ? os.getAll(q) : os.get(q);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    try {
+      if (!db.objectStoreNames.contains('sessions')) return null;
+      const text = await get('sessions', 'workspace');
+      if (typeof text !== 'string' || !data) return text ?? null;
+      const w = JSON.parse(text);
+      const arr = async (ref) => {
+        const chunks = await get('chunks', IDBKeyRange.bound([ref.$a, 0], [ref.$a, Infinity]), true);
+        const out = [];
+        for (const c of chunks) for (const v of new Float64Array(c)) out.push(Number.isNaN(v) ? null : v);
+        return out;
+      };
+      w.datasets = [];
+      for (const k of w.datasetKeys ?? []) {
+        const m = await get('datasets', k);
+        m.x = await arr(m.x);
+        for (const ch of m.channels) {
+          ch.values = await arr(ch.values);
+          if (ch.digital) ch.digital.times = await arr(ch.digital.times);
+        }
+        w.datasets.push(m);
+      }
+      return JSON.stringify(w);
+    } finally {
+      db.close();
+    }
+  }, data);
+}
+
+/** The page's autosave as v1 workspace text, datasets included. */
 export async function autosaveText(page) {
-  const raw = await page.evaluate(() => localStorage.getItem('ys.plotter.autosave.v1'));
+  const raw = await readAutosave(page, true);
   return raw === null ? null : JSON.stringify(autosaveAsV1(JSON.parse(raw)));
 }
 
-/** `{ savedAt, figure, cursors, traces, selectedTraceId }` from localStorage `ys.plotter.autosave.v1`, without the data. */
+/** `{ savedAt, figure, cursors, traces, selectedTraceId }` of the page's autosave, without the data. */
 export async function readState(page) {
-  // Returned as text and parsed here, so own keys such as `__proto__` (a hostile workspace) survive the trip.
-  const text = await page.evaluate(() => {
-    const raw = localStorage.getItem('ys.plotter.autosave.v1');
-    if (!raw) return null;
-    const w = JSON.parse(raw);
-    if (w.schema === 'ysplot-v2') {
-      const f = w.figures.find((x) => x.id === w.activeFigureId) ?? w.figures[0];
-      return JSON.stringify({ v2: true, savedAt: w.savedAt, figure: f.figure, view: f.view, cursors: f.cursors, traces: f.traces, selectedTraceId: f.selectedTraceId });
-    }
-    return JSON.stringify({ savedAt: w.savedAt, figure: w.figure, cursors: w.cursors, traces: w.traces, selectedTraceId: w.selectedTraceId });
-  });
-  if (text === null) return null;
-  const st = JSON.parse(text);
-  if (!st.v2) return st;
-  const { figure } = autosaveAsV1({ schema: 'ysplot-v2', activeFigureId: 'x', figures: [{ id: 'x', figure: st.figure, view: st.view, traces: [] }] });
-  return { savedAt: st.savedAt, figure, view: st.view, cursors: st.cursors, traces: st.traces, selectedTraceId: st.selectedTraceId };
+  // Parsed here from the text, so own keys such as `__proto__` (a hostile workspace) survive the trip.
+  const raw = await readAutosave(page);
+  if (raw === null) return null;
+  const w = JSON.parse(raw);
+  if (w.schema !== 'ysplot-v2') return { savedAt: w.savedAt, figure: w.figure, cursors: w.cursors, traces: w.traces, selectedTraceId: w.selectedTraceId };
+  const f = w.figures.find((x) => x.id === w.activeFigureId) ?? w.figures[0];
+  const { figure } = autosaveAsV1({ schema: 'ysplot-v2', activeFigureId: 'x', figures: [{ id: 'x', figure: f.figure, view: f.view, traces: [] }] });
+  return { savedAt: w.savedAt, figure, view: f.view, cursors: f.cursors, traces: f.traces, selectedTraceId: f.selectedTraceId };
 }
 
 /**

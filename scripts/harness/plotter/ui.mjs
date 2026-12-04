@@ -15,17 +15,18 @@ import { runUndoFields } from './ui-undo-fields.mjs';
 import { runKeys } from './ui-keys.mjs';
 import { runExport } from './ui-export.mjs';
 import { runHostile, hostileErrorAreas } from './ui-hostile.mjs';
+import { runAutosave } from './ui-autosave.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;
 
 // Console errors that are not the plotter's fault, each with the reason it is allowed. None so far.
 const CONSOLE_ALLOW = [];
-// Storage the plotter may leave (security.md L3), found in the code: localStorage `ys.plotter.autosave.v1`,
-// `ys.plotter.stylePresets.v1` (lib/plotter/workspace.ts) and the legacy `ys_plotter_autosave_v1`
-// (lib/plotter/idbAutosave.ts); IndexedDB `yotasage_plotter_studio_v1` (idbAutosave.ts); sessionStorage
+// Storage the plotter may leave (security.md L3), found in the code: localStorage `ys.plotter.autosave.v1` (only
+// without IndexedDB), `ys.plotter.stylePresets.v1` (lib/plotter/workspace.ts) and the legacy `ys_plotter_autosave_v1`
+// (read, then removed); IndexedDB `yotasage_plotter_studio_v1` (lib/plotter/idbAutosave.ts); sessionStorage
 // `yotasage:fft-handoff:v1` (lib/waveforms/handoff.ts). The site's own keys start `site.` (theme, language, mode,
 // recent and pinned tools) or `ds.` (wide view, math scale).
 const LOCAL_OK = /^(ys\.plotter\.|ys_plotter_|site\.|ds\.)/;

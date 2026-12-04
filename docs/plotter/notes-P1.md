@@ -71,3 +71,90 @@ fails inside its `try` (F4).
 - The Analysis range settles 120 ms after the view stops (`SETTLE_MS` in `useAnalysisResults.ts`); the harness does
   not depend on it today.
 - Opening the matrix and stats tabs is still seconds of main-thread work on 10M samples (P3b worker).
+
+## P1b
+
+**What changed**
+
+- **F4 (autosave split):** `lib/plotter/idbAutosave.ts` was rewritten. The 800 ms timer now only builds the workspace
+  JSON without samples (`serializeSessionMeta`: `ysplot-v2`, `datasets: []`, `datasetKeys`; about 5 kB with
+  gen-10M-4ch) and stores it in IndexedDB `yotasage_plotter_studio_v1` (version 2) `sessions`/`workspace`. Datasets
+  are stored natively: a manifest per dataset in `datasets` (names, units, digital labels, `{ $a, n }` array
+  references) and each Float64Array in `chunks` as copies of 2^17 samples under `[array key, chunk]`, one transaction
+  per chunk, each started from `requestIdleCallback` (500 ms timeout). Keys are per dataset object and per array
+  (WeakMaps), so a view or style change writes no samples, and a dataset rebuilt around the same arrays writes only its
+  manifest. After the workspace is written, manifests and arrays it no longer names are deleted. Saves run one at a
+  time, the newest waiting one next. Saving starts only once the restore has finished, so a slow restore of a large
+  session is never overwritten by the preset.
+- **Copies removed:** the second copy (`localStorage` for ≤ 60 000 points) and the third (`ys_plotter_autosave_v1`
+  when IndexedDB failed) are gone. **Choice:** without IndexedDB (or when its write fails) the page keeps the small
+  `localStorage` copy of the whole session (`saveSessionAutosave`, ≤ 60 000 points, ≤ 3.5 MB) under
+  `ys.plotter.autosave.v1`, since a workspace without its samples restores nothing.
+- **Restore:** `loadAutosave` reads the split form and hands the workspace value with its arrays in place to
+  `deserializeSession`, so `checkWorkspace` checks it like a file (`Checker.data` takes a Float64Array as it is and
+  counts it against the cap; the reader also stops at the cap before allocating). A missing or damaged chunk throws and
+  the page starts fresh. Older autosaves still restore: the pre-P1 string in `sessions`/`autosave_latest` (IndexedDB
+  version 1 is upgraded in place), then `localStorage` `ys.plotter.autosave.v1` and `ys_plotter_autosave_v1`; all three
+  are removed after the first save in the new form. `adoptRestored` gives the restored datasets their stored keys, so
+  a reload writes no samples again.
+- **F11:** `worker.ts` replies through `reply()`, which transfers every distinct ArrayBuffer of the dataset or values.
+- **F12:** the minimap measures its canvas with a `ResizeObserver` and a `(resolution: …dppx)` media query and draws at
+  CSS size × device pixel ratio (up to 3); its range is the X arrays' cached minimum and maximum (`getArrayBounds`,
+  now exported from `layout.ts`), and its Y range the cached bounds too (was every 400th sample). **Unsorted X is drawn
+  as dots** (at most 4000 per trace, evenly strided) rather than sorting a copy: no extra memory and no line scribbled
+  back and forth. It also redraws after switching back from Histogram, Eye or XY mode (the canvas remounts).
+- **B-LONG, cheap fixes on the main thread:** `lib/plotter/select.ts` (quickselect) replaces the full sorts: the five
+  percentiles of `computeStats` are selected in place on its own copy (10M: 0.77 s to 0.25 s), `estimateLevels` selects
+  its two percentiles and copies only when it needs them, the medians of edge deltas and periods are selected on a
+  typed copy instead of a comparator sort, and the ten crossing lists of `computeWaveformMeasurements` come from one
+  pass (`findCrossingsAt`; 10M: 0.64 s to 0.21 s). `computeScientificFit` and `computePolynomialRegression` collect
+  into typed arrays (linear fit of 10M: 0.63 s to 0.27 s). Compared with f130620 on 1200 random cases (sine, square,
+  noise, steps, few values, NaN, jittered and reversed X, windows) for measurements, statistics and delay, and 780 fit
+  cases: identical JSON. The Matrix tab caches each trace's results per arrays and window and computes the first 1M
+  samples while rendering, the rest one part per task (cells show "…" until done).
+- **"select" taking 2.3 s:** not reproduced. Traced step by step 15 s after the load (scratch script, CDP trace), the
+  click is 30 ms wall on both f130620 and P1b. The 2.3 s in P1a's B-LONG was the step waiting behind the load's
+  2 s autosave callback (head's B-SAVE (10M) callback is 2.0 s), which F4 removed: B-LONG now runs all 7 steps in 3 s.
+
+**Checks.** `npm run verify` passes. Harness `npm run check`: 74 PASS, 0 FAIL, 7 SKIP, 4 NOTE (new: quickselect's
+quantiles and median against the typed sort on 72 arrays). `npm run ui`: 134 PASS, 0 FAIL, 1 XFAIL (F44), 0 XPASS;
+new area `autosave` (`ui-autosave.mjs`): a pre-P1 autosave written directly in IndexedDB version 1 restores with
+every sample (NaN too) and is migrated; gen-1M-2ch restores after a reload with the same keys and chunks and 64
+probes per array equal to the file. `ui-lib.mjs` reads the autosave from IndexedDB now (`readAutosave`).
+
+**A/B** (`npm run perf --only B-SAVE,B-LONG,B-PAN,B-HOVER --runs 1`, `next start` builds, P1b on 3026, f130620 in the
+`.ab-head` worktree on 3028; interleaved head 1, P1b 1, head 2, P1b 2 with 4 MiB chunks, then P1b 3, head 3, P1b 4
+with the final 1 MiB chunks written in idle time). Main-thread work; gen-10M-4ch unless noted.
+
+| Row | f130620 (runs 1 / 2 / 3) | P1b, 4 MiB chunks (1 / 2) | P1b final (3 / 4) |
+|---|---|---|---|
+| B-SAVE, preset (callback + put) | 0.7 / 0.6 / 0.6 ms | 0.2 / 0.2 ms | 0.1 / 0.0 ms |
+| B-SAVE (10M), JSON part | 2.0 s (callback; writes nothing) ×3 | 0.1 / 0.4 ms | 0.1 / 0.2 ms |
+| B-SAVE (10M), dataset write | none (fails) | 100 puts, 475 ms, longest 5.4–5.9 ms | 385 puts, 258–260 ms, longest 3.6–4.0 ms, 3.5 s |
+| B-LONG longest (count, total) | 2.5 s (4, 6.0 s); 2.5 s (4, 6.0 s); 2.7 s (4, 6.2 s) | 557 ms (5, 1.3 s); 551 ms (4, 1.2 s) | 545 ms (5, 1.3 s); 692 ms (5, 1.5 s) |
+| B-PAN p50 / p95 | 2.7 / 5.1; 2.8 / 4.2; 2.8 / 3.8 ms | 3.9 / 15.3; 4.1 / 15.1 ms | 3.9 / 5.2; 4.0 / 5.3 ms |
+| B-HOVER p50 / p95 | 1.2 / 1.9; 1.2 / 1.9; 1.3 / 1.8 ms | 1.2 / 1.8; 1.3 / 2.1 ms | 1.2 / 1.8; 1.3 / 2.0 ms |
+
+B-SAVE passes on both rows (≤ 2 ms). B-PAN passes (p95 ≤ 8 ms) but is about 1 ms higher at p50 than f130620: B-PAN is
+the first row after the load, so its frames overlap the 3.5 s dataset write, whose chunks run in the idle time after
+each frame (rAF p95 stays 16.9 ms). The first try, 4 MiB chunks without idle scheduling, raised the pan p95 to 15 ms;
+that is why the chunks are now 1 MiB and wait for idle time. B-HOVER is unchanged.
+
+**B-LONG does not pass.** The longest task (0.55–0.69 s) is opening the Stats tab: `computeStats` and
+`computeScientificFit` of one 10M-sample trace in one render (about 0.25 s each). Next: the Matrix parts (about
+0.13 s each on the zoomed window), back to Measurements (0.33 s: measurements and propagation delay of 10M samples).
+These are single passes and selections over 10M samples now; splitting them further on the main thread would mean
+chunking each algorithm, which is what the P3b analysis worker replaces. Everything else in the session (pan, zoom,
+hover, select, marker drag, autosave) has no long task.
+
+**P1's Done when:** B-SAVE passes; B-PAN improved by the A/B (P1a: 15 s to 3–4 ms per frame); autosaves written before
+P1 restore; `npm run verify` passes. **Not met:** B-LONG (Analysis tabs on 10M samples, 0.55–0.7 s; P3b).
+
+**For P3b / later**
+
+- The worker should hold and write the datasets (F4's remaining part: 385 chunk copies and clones, about 0.26 s of
+  puts, still run on the main thread in idle time) and run the Analysis computations (B-LONG).
+- architecture.md §9 plans a new database `ys-plotter`; P1b kept `yotasage_plotter_studio_v1` (bumped to version 2)
+  so the old string sits next to the new stores and migrates in place.
+- Two tabs of the plotter share one autosave; the last to save wins, and its clean-up may delete the other tab's
+  stored datasets (that tab writes them again when its dataset list next changes). Before P1 the last save won too.

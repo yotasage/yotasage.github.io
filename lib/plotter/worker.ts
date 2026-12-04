@@ -39,6 +39,26 @@ export type PlotterWorkerResponse =
   | { id: number; ok: true; dataset?: WaveformDataset; values?: Float64Array }
   | { id: number; ok: false; error: string; limit?: { code: string; params: Record<string, string> } };
 
+/** Every distinct ArrayBuffer of a reply, so it is transferred rather than copied (F11). */
+function buffersOf(dataset?: WaveformDataset, values?: Float64Array): ArrayBuffer[] {
+  const out = new Set<ArrayBuffer>();
+  const add = (a: Float64Array) => { if (a.buffer instanceof ArrayBuffer) out.add(a.buffer); };
+  if (dataset) {
+    add(dataset.x);
+    for (const ch of dataset.channels) {
+      add(ch.values);
+      if (ch.digital) add(ch.digital.times);
+    }
+  }
+  if (values) add(values);
+  return [...out];
+}
+
+function reply(res: PlotterWorkerResponse): void {
+  const transfer = res.ok ? buffersOf(res.dataset, res.values) : [];
+  (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(res, transfer);
+}
+
 self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
   const req = ev.data;
   try {
@@ -59,8 +79,7 @@ self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
           ? parseVcdText(text, req.filename, req.runLabel)
           : parseWaveformText(text, req.filename, { runLabel: req.runLabel });
       }
-      const res: PlotterWorkerResponse = { id: req.id, ok: true, dataset };
-      self.postMessage(res);
+      reply({ id: req.id, ok: true, dataset });
       return;
     }
 
@@ -68,16 +87,14 @@ self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
       const dataset = req.csvMapping
         ? parseDelimitedWithMapping(req.text, req.filename, req.csvMapping)
         : parseWaveformText(req.text, req.filename, { runLabel: req.runLabel });
-      const res: PlotterWorkerResponse = { id: req.id, ok: true, dataset };
-      self.postMessage(res);
+      reply({ id: req.id, ok: true, dataset });
       return;
     }
 
     if (req.type === 'evalMath') {
       const chMap = new Map<string, Float64Array>(req.channels);
       const values = evaluateWaveformExpression(req.expression, { x: req.x, channels: chMap });
-      const res: PlotterWorkerResponse = { id: req.id, ok: true, values };
-      self.postMessage(res);
+      reply({ id: req.id, ok: true, values });
       return;
     }
   } catch (err) {

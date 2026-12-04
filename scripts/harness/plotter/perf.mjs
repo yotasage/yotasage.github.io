@@ -193,16 +193,31 @@ const ROWS = [
     },
   },
   {
-    id: 'B-SAVE (10M)', what: 'The same autosave after opening gen-10M-4ch', fixture: 'gen-10M-4ch', budget: '≤ 2 ms',
+    id: 'B-SAVE (10M)', what: 'The same autosave after opening gen-10M-4ch: the workspace JSON (judged), and the native dataset write apart', fixture: 'gen-10M-4ch', budget: '≤ 2 ms',
     key: 'save', judge: (v) => v.save <= 2,
-    show: (v) => `${ms(v.save)} (callback ${ms(v.cb)}, put ${ms(v.put)}; ${v.putLen > 0 ? `${(v.putLen / 1e6).toFixed(0)} M chars written` : 'nothing written to IndexedDB'})`,
+    show: (v) => `${ms(v.save)} JSON (callback ${ms(v.cb)}, put ${ms(v.put)} of ${v.jsonLen} chars); data: ${v.chunks} chunk puts of ${(v.bytes / 1e6).toFixed(0)} MB, ${ms(v.dataPut)} in puts (longest ${ms(v.dataMax)}), written in ${ms(v.span)}`,
     async measure() {
       const { page, open: o } = await bigPage();
       if (!o.save) throw new Error('no autosave within 90 s of the load');
-      await page.waitForTimeout(300);
+      // The datasets are written chunk by chunk after the callback: wait until no put came for 2 s (limit 90 s).
+      const w0 = Date.now();
+      let last = -1;
+      for (;;) {
+        await page.waitForTimeout(2000);
+        const c = await page.evaluate(() => window.__puts.length);
+        if (c === last || Date.now() - w0 > 90000) break;
+        last = c;
+      }
       const puts = await page.evaluate((at) => window.__puts.filter((x) => x.at >= at), o.save.at);
-      const put = puts.reduce((a, x) => a + x.dur, 0);
-      return { cb: o.save.dur, put, save: o.save.dur + put, putLen: puts[0]?.len ?? -1 };
+      const json = puts.filter((x) => x.len >= 0);
+      const data = puts.filter((x) => x.len < 0);
+      const put = json.reduce((a, x) => a + x.dur, 0);
+      return {
+        cb: o.save.dur, put, save: o.save.dur + put, jsonLen: json.reduce((a, x) => a + x.len, 0),
+        chunks: data.filter((x) => x.bytes > 0).length, bytes: data.reduce((a, x) => a + x.bytes, 0),
+        dataPut: data.reduce((a, x) => a + x.dur, 0), dataMax: data.reduce((a, x) => Math.max(a, x.dur), 0),
+        span: puts.length ? puts[puts.length - 1].at + puts[puts.length - 1].dur - o.save.at : 0,
+      };
     },
   },
   {

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { decimateSeries } from '../../lib/plotter/layout';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { decimateSeries, getArrayBounds } from '../../lib/plotter/layout';
 import { FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -32,26 +32,53 @@ export default function OverviewMinimap({
     [traces]
   );
 
+  // The X range from each axis's cached bounds, so an unsorted X axis (F12) spans its real minimum and maximum.
   const fullRange = useMemo<[number, number] | null>(() => {
     let min = Infinity;
     let max = -Infinity;
     for (const tr of analogTraces) {
-      if (tr.x[0] < min) min = tr.x[0];
-      const last = tr.x[tr.x.length - 1];
-      if (last > max) max = last;
+      const b = getArrayBounds(tr.x);
+      if (b.min < min) min = b.min;
+      if (b.max > max) max = b.max;
     }
     if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
     return [min, max];
   }, [analogTraces]);
 
-  // Draw lightweight decimated overview sparklines
+  // The canvas's CSS size and device pixel ratio: redrawn sharp after a resize, a zoom or a move to another screen.
+  const [size, setSize] = useState<{ w: number; h: number; dpr: number } | null>(null);
+  const shown = !!fullRange && figure.mode !== 'histogram' && figure.mode !== 'eye' && figure.mode !== 'xy';
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !fullRange) return;
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(120, Math.round(rect.width));
-    const h = Math.max(36, Math.round(rect.height));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!canvas) return undefined;
+    let mq: MediaQueryList | null = null;
+    const measure = () => {
+      const rect = canvas.getBoundingClientRect();
+      const next = {
+        w: Math.max(120, Math.round(rect.width)),
+        h: Math.max(36, Math.round(rect.height)),
+        dpr: Math.min(3, window.devicePixelRatio || 1),
+      };
+      setSize((cur) => (cur && cur.w === next.w && cur.h === next.h && cur.dpr === next.dpr ? cur : next));
+      mq?.removeEventListener('change', measure);
+      mq = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`) ?? null;
+      mq?.addEventListener('change', measure);
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(canvas);
+    return () => {
+      ro?.disconnect();
+      mq?.removeEventListener('change', measure);
+    };
+  }, [shown]);
+
+  // Draw lightweight decimated overview sparklines: lines through the min/max pyramid for a sorted X axis, dots
+  // (at most 4000 per trace, evenly strided) for an unsorted one, which a line would scribble across (F12).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !fullRange || !size || !shown) return;
+    const { w, h, dpr } = size;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext('2d');
@@ -59,17 +86,13 @@ export default function OverviewMinimap({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // Compute global Y range
+    const shownTraces = analogTraces.slice(0, 4);
     let yMin = Infinity;
     let yMax = -Infinity;
-    for (const tr of analogTraces.slice(0, 4)) {
-      for (let i = 0; i < tr.y.length; i += Math.max(1, Math.floor(tr.y.length / 400))) {
-        const v = tr.y[i];
-        if (Number.isFinite(v)) {
-          if (v < yMin) yMin = v;
-          if (v > yMax) yMax = v;
-        }
-      }
+    for (const tr of shownTraces) {
+      const b = getArrayBounds(tr.y);
+      if (b.min < yMin) yMin = b.min;
+      if (b.max > yMax) yMax = b.max;
     }
     if (!Number.isFinite(yMin) || !Number.isFinite(yMax) || yMax <= yMin) {
       yMin = -1;
@@ -77,6 +100,8 @@ export default function OverviewMinimap({
     }
     const ySpan = yMax - yMin;
     const xSpan = fullRange[1] - fullRange[0];
+    const px = (v: number) => ((v - fullRange[0]) / xSpan) * w;
+    const py = (v: number) => h - 4 - ((v - yMin) / ySpan) * (h - 8);
 
     ctx.strokeStyle = isSiteDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
     ctx.lineWidth = 1;
@@ -85,25 +110,34 @@ export default function OverviewMinimap({
     ctx.lineTo(w, h / 2);
     ctx.stroke();
 
-    for (const tr of analogTraces.slice(0, 4)) {
+    for (const tr of shownTraces) {
+      ctx.globalAlpha = 0.72;
+      if (!getArrayBounds(tr.x).monotonicAsc) {
+        ctx.fillStyle = tr.config.color;
+        const n = Math.min(tr.x.length, tr.y.length);
+        const step = Math.max(1, Math.ceil(n / 4000));
+        for (let i = 0; i < n; i += step) {
+          const xv = tr.x[i];
+          const yv = tr.y[i];
+          if (Number.isFinite(xv) && Number.isFinite(yv)) ctx.fillRect(px(xv) - 0.75, py(yv) - 0.75, 1.5, 1.5);
+        }
+        continue;
+      }
       const { xs, ys } = decimateSeries(tr.x, tr.y, fullRange[0], fullRange[1], Math.min(260, w));
       if (xs.length < 2) continue;
       ctx.strokeStyle = tr.config.color;
-      ctx.globalAlpha = 0.72;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       for (let i = 0; i < xs.length; i++) {
-        const px = ((xs[i] - fullRange[0]) / xSpan) * w;
-        const py = h - 4 - ((ys[i] - yMin) / ySpan) * (h - 8);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        if (i === 0) ctx.moveTo(px(xs[i]), py(ys[i]));
+        else ctx.lineTo(px(xs[i]), py(ys[i]));
       }
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-  }, [analogTraces, fullRange, isSiteDark]);
+  }, [analogTraces, fullRange, isSiteDark, size, shown]);
 
-  if (!fullRange || figure.mode === 'histogram' || figure.mode === 'eye' || figure.mode === 'xy') {
+  if (!fullRange || !shown) {
     return null;
   }
 

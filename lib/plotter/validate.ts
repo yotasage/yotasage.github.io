@@ -289,9 +289,19 @@ export class Checker {
     return out;
   }
 
-  /** Numbers of a dataset (`null` in JSON is a saved NaN); counted against the workspace's cap. */
+  /**
+   * Numbers of a dataset (`null` in JSON is a saved NaN); counted against the workspace's cap. A Float64Array (the
+   * autosave's natively stored samples, P1b) is taken as it is: any double is a valid sample.
+   */
   data(path: string, v: unknown): Float64Array {
     if (v === undefined || v === null) return new Float64Array(0);
+    if (v instanceof Float64Array) {
+      this.numbers += v.length;
+      if (this.numbers > WORKSPACE_LIMITS.maxNumbers) {
+        throw new WorkspaceError('tooLarge', { limit: WORKSPACE_LIMITS.maxNumbers.toLocaleString('en-US') });
+      }
+      return v;
+    }
     if (!Array.isArray(v)) {
       this.fix(path, 'not a list of numbers');
       return new Float64Array(0);
