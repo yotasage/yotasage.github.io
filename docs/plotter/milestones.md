@@ -86,7 +86,7 @@ Gesture API and labels in `lib/plotter/history.ts` (architecture §4); separate 
 
 ### P2: Data model (engine)
 
-`lib/plotter/data/`: time axes (architecture §5), the precision setting (D9: Auto, Always 64-bit, Always 32-bit), draw-time transforms (§6), pyramid with smallest positive value and progressive levels (§7), digital window search and XY reduction (F13). `lib/waveforms` output is converted, not changed, so the FFT tool keeps working.
+`lib/plotter/data/`: time axes (architecture §5), the precision setting (D9: Auto, Always 64-bit, Always 32-bit), draw-time transforms (§6), pyramid with smallest positive value and progressive levels (§7), digital window search and XY reduction (F13). Revisit the reader caps of B3b (notes-B3.md: 20M rows, 2^27 numbers per file) so they follow the precision setting and the memory rule of performance.md §2 instead of a fixed count. `lib/waveforms` output is converted, not changed, so the FFT tool keeps working.
 
 **Done when:** for 10 000 random (transform, window, fixture) cases the drawn minima and maxima equal those of a materialised copy; uniform detection is right on every fixture, including the real LTspice and MATLAB ones; each precision setting gives the expected array type and memory; B-MEM passes; the FFT handoff check passes; `npm run verify` passes.
 
