@@ -3,6 +3,7 @@
  * synchronous fallback for SSR / Node unit tests / restricted environments.
  */
 
+import { limitErrorFrom } from '../waveforms/limits';
 import { parseWaveformFile, parseWaveformText } from '../waveforms/loaders';
 import { WaveformDataset } from '../waveforms/types';
 import { CsvMappingConfig, parseDelimitedWithMapping } from './csvMapper';
@@ -76,7 +77,7 @@ export async function parseWaveformFileAsync(
       { id: reqSeq++, type: 'parseBuffer', filename: file.name, buffer: buf, runLabel },
       [buf]
     );
-    if (res.ok === false) throw new Error(res.error);
+    if (res.ok === false) throw limitErrorFrom(res.limit) ?? new Error(res.error);
     if (res.dataset) return res.dataset;
     throw new Error('Empty worker dataset.');
   } catch (err) {
@@ -108,7 +109,7 @@ export async function parseWaveformTextAsync(
       runLabel: opts?.runLabel,
       csvMapping: opts?.csvMapping,
     });
-    if (res.ok === false) throw new Error(res.error);
+    if (res.ok === false) throw limitErrorFrom(res.limit) ?? new Error(res.error);
     if (res.dataset) return res.dataset;
     throw new Error('Empty worker dataset.');
   } catch (err) {

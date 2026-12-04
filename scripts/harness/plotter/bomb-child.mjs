@@ -1,6 +1,7 @@
 // Child process of check-security.mjs: opens one .npz with the plotter's reader behind allocation guards, so a
 // reader that would allocate what an archive claims is caught before it allocates. Run as
-// `node --max-old-space-size=256 --import tsx bomb-child.mjs <file>`; prints one JSON line.
+// `node --max-old-space-size=256 --import tsx bomb-child.mjs <file>`; prints one JSON line, with `grewBytes`: how much
+// the peak resident memory grew while reading (security.md §7 I2: under 100 MB).
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -33,6 +34,8 @@ globalThis.Float64Array = guarded(Float64Array, 8);
 globalThis.Float32Array = guarded(Float32Array, 4);
 globalThis.ArrayBuffer = guarded(ArrayBuffer, 1);
 
+// Peak resident memory (maxRSS, KiB) before and after reading: what the reader added at its worst moment.
+const rssBefore = process.resourceUsage().maxRSS;
 let result;
 try {
   const ds = await loaders.parseNpzBufferAsync(ab, basename(file), {});
@@ -42,4 +45,5 @@ try {
     ? { outcome: 'guard', message: String(e?.message ?? e).slice(0, 200), attempted: Math.max(...attempts) }
     : { outcome: 'refused', message: String(e?.message ?? e).slice(0, 200) };
 }
+result.grewBytes = (process.resourceUsage().maxRSS - rssBefore) * 1024;
 process.stdout.write(`${JSON.stringify(result)}\n`);

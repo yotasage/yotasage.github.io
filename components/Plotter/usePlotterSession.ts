@@ -232,12 +232,16 @@ export function usePlotterSession() {
       selectedTraceId: w.selectedTraceId ?? w.traces[0]?.id ?? null,
     });
   }, [flushNudge]);
-  /** Opens a `.ysplot.json` of any version (v1 upgraded); throws on an invalid file. */
+  /**
+   * Opens a `.ysplot.json` of any version (v1 upgraded), every value checked (security.md I1); throws a
+   * `WorkspaceError` for a file it refuses, and returns what it repaired.
+   */
   const loadWorkspaceText = useCallback((text: string) => {
     const loaded = deserializeSession(text);
     flushNudge();
     setDatasets(loaded.datasets);
     dispatch({ type: 'load', session: loaded.session });
+    return { repairs: loaded.repairs };
   }, [flushNudge]);
   const workspaceJson = useCallback(() => serializeSession(datasets, session), [datasets, session]);
 

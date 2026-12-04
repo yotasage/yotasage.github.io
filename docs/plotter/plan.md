@@ -5,7 +5,7 @@
 | Page | `/plotter/main` (`pages/plotter/main.tsx`), live since 2026-11-28 |
 | Branch | These docs go on `main` (tag `plotter-plan`). From S0 on, Claude Code works on `plotter` (workstation) and Gemini 4 Neon on `main` (cloud), one commit per step; see "Two runs side by side" |
 | Written | 2026-12-04, from a planning chat: two outside reviews (Gemini 4 Neon, then Claude Sonnet 5.5 checking it against the code), the coordinator's own reading of the code, and the owner's goal and answers. Modelled on `docs/python/` |
-| Status | Plan written and answered (Q1–Q7, 2026-12-04). S0, S1 and S2 done on `plotter` (Claude run, 2026-12-04); S1 waits only for the owner's keep-or-move of the budgets. B1 and B2 done. Next: B3 |
+| Status | Plan written and answered (Q1–Q7, 2026-12-04). S0, S1 and S2 done on `plotter` (Claude run, 2026-12-04); S1 waits only for the owner's keep-or-move of the budgets. B1, B2 and B3 done. Next: P1 |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R9). A decision marked **Approved** was recommended in the chat and agreed by the owner on 2026-12-04; **Proposed** waits for the owner; **Deferred** waits for the owner's go. Facts carry a label: **Verified** (read in the code on 2026-12-04, with `file:line`), **Reported** (claimed by a review, not checked by the coordinator), **General knowledge** (confirm in the named step before relying on it). [findings.md](findings.md) holds every finding with its label and the step that fixes it.
 
@@ -145,7 +145,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | S2 | Screenshot matrix and baseline benchmark | Done (Claude, 2026-12-04; notes-S2.md) |
 | B1 | Small bug fixes (legend values, legend over lanes, chips at the caret, icons, hint text) | Done (F1, F14, F15, F17, F18, F24 text, F46 label, F50) |
 | B2 | Undo model (D3, D4, D37, D41) | Done (B2a engine c6645f0, B2b page; F2, F3; notes-B2.md) |
-| B3 | Security fixes (D33) | B3a (exports, X1–X5) done; B3b (imports) next |
+| B3 | Security fixes (D33) | Done (B3a exports X1–X5, a7287f1; B3b imports I1–I5 and L2: F30, F34, F45; notes-B3.md) |
 | P1 | Main-thread quick wins (memo, tab gating, decoder cache, zoomed Y by pyramid, autosave split, transfers) | Not started |
 | | **Checkpoint 1: the owner compares `plotter` with `main`; the owner uses the tool for a few days** | |
 | P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | Not started |

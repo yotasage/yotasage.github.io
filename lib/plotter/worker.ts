@@ -3,6 +3,7 @@
  * (CSV/SPICE/VCD/WAV/NPY/JSON) and math expression evaluation off the main thread.
  */
 
+import { WaveformLimitError } from '../waveforms/limits';
 import { parseNpzBufferAsync, parseNpyBuffer, parseWavBuffer, parseWaveformText } from '../waveforms/loaders';
 import { parseSpiceRawBuffer } from '../waveforms/spiceRaw';
 import { WaveformDataset } from '../waveforms/types';
@@ -36,7 +37,7 @@ export type PlotterWorkerRequest =
 
 export type PlotterWorkerResponse =
   | { id: number; ok: true; dataset?: WaveformDataset; values?: Float64Array }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string; limit?: { code: string; params: Record<string, string> } };
 
 self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
   const req = ev.data;
@@ -84,6 +85,7 @@ self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
       id: req.id,
       ok: false,
       error: err instanceof Error ? err.message : 'Worker processing failed.',
+      limit: err instanceof WaveformLimitError ? { code: err.code, params: err.params } : undefined,
     };
     self.postMessage(res);
   }

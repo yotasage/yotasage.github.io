@@ -1,6 +1,7 @@
 // Security checks of docs/plotter/security.md §7 that run in Node: export escaping through lib/plotter/escape.ts
 // (X1 Python, X2 TikZ with a pdflatex -no-shell-escape compile when pdflatex is on PATH, X3 SVG, X4 PDF, X5 CSV/TSV),
-// workspace validation (I1, F30), archive limits (I2, F34) in a guarded child process, and the I4/I5 grep.
+// workspace validation (I1, L2: F30, F45), archive limits (I2, F34) in a guarded child process whose memory is
+// measured, and the I4/I5 grep. The limits of every reader at and past each cap (I3) are in check-limits.mjs.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedSvg from '../../../lib/plotter/exportSvg.ts';
 import * as importedWorkspace from '../../../lib/plotter/workspace.ts';
 import { HOSTILE_COLOUR, hostileWorkspaces, traversalNpz } from './fixtures/hostile.mjs';
-import { expect, expectFail, guard, HERE, manifest, note, OUT, ROOT, section, skip } from './lib.mjs';
+import { expect, guard, HERE, manifest, note, OUT, ROOT, section, skip } from './lib.mjs';
 
 const code = importedCode.default ?? importedCode;
 const exporters = importedExporters.default ?? importedExporters;
@@ -230,11 +231,34 @@ export async function runSecurityChecks() {
   for (const c of hostileWorkspaces()) {
     await guard(c.name, () => {
       let problem;
-      try { problem = c.clean(workspace.deserializeWorkspace(c.json)); } catch { problem = ''; }
-      if (c.name === 'newer-schema') expect(`${c.name}: refused`, [problem]);
-      else expectFail('F30', `${c.name}: refused or cleaned on load`, [problem]);
+      let detail = 'loaded, cleaned';
+      try {
+        const loaded = workspace.deserializeSession(c.json);
+        problem = c.clean(workspace.deserializeWorkspace(c.json));
+        detail = `loaded, ${loaded.repairs.count} values repaired`;
+      } catch (e) {
+        // A refusal must be the plain WorkspaceError, never a TypeError from reading a broken file.
+        problem = e?.name === 'WorkspaceError' ? '' : `threw ${e?.name}: ${e?.message}`;
+        detail = `refused (${e?.code}): ${e?.message}`;
+      }
+      if (c.name === 'newer-schema') expect(`I1 ${c.name}: refused with the newer-version message`, [/newer version/.test(detail) ? '' : detail], detail);
+      else expect(`I1 ${c.name}: refused or cleaned on load (F30)`, [problem], detail);
     });
   }
+  await guard('F45', () => {
+    // S1a's files carry a minimal figure (title, mode, a legend field): every field the page reads is filled in.
+    const ws = workspace.deserializeWorkspace(hostileWorkspaces().find((c) => c.name === 'hostile-colour').json);
+    const f = ws.figure;
+    const missing = ['refLines', 'spans', 'markers', 'annotations'].filter((k) => !Array.isArray(f[k]))
+      .concat(['eye', 'histogram', 'regression'].filter((k) => !f[k] || typeof f[k] !== 'object'))
+      .concat(['xScale', 'theme', 'subplotMode', 'legendPos'].filter((k) => typeof f[k] !== 'string'));
+    expect('I1 a minimal figure is filled from the defaults (F45)', missing.map((k) => `${k} missing`));
+  });
+  await guard('L2 prototype', () => {
+    const before = Object.prototype.polluted;
+    workspace.deserializeSession(hostileWorkspaces().find((c) => c.name === 'proto-keys').json);
+    expect('L2 loading own __proto__ keys leaves Object.prototype untouched', [Object.prototype.polluted !== before ? 'Object.prototype was changed' : '']);
+  });
 
   section('archives');
   const child = (file) => {
@@ -247,14 +271,16 @@ export async function runSecurityChecks() {
     const m = manifest().files['gen-npz-bomb'];
     if (!m) { skip('gen-npz-bomb', 'fixture missing'); return; }
     const r = child(join(OUT, m.file));
-    expectFail('F34', 'gen-npz-bomb (claims 50 GB) refused before allocation',
-      [r.outcome === 'refused' ? '' : `${r.outcome}: ${r.message}${r.attempted ? ` (tried ${(r.attempted / 2 ** 30).toFixed(1)} GiB)` : ''}`]);
+    expect('I2 gen-npz-bomb (claims 50 GB) refused before allocation (F34)',
+      [r.outcome === 'refused' ? '' : `${r.outcome}: ${r.message}${r.attempted ? ` (tried ${(r.attempted / 2 ** 30).toFixed(1)} GiB)` : ''}`], r.message);
+    const mb = r.grewBytes === undefined ? NaN : r.grewBytes / 2 ** 20;
+    expect('I2 the peak memory of the reading process grows by under 100 MB while refusing the bomb', [mb < 100 ? '' : `grew ${mb.toFixed(1)} MB`], `grew ${mb.toFixed(1)} MB (peak resident memory)`);
   });
   await guard('npz traversal', () => {
     const f = join(TMP, 'traversal.npz');
     writeFileSync(f, traversalNpz());
     const r = child(f);
-    expectFail('F34', 'path-traversal .npz entry (../../evil/x.npy) refused', [r.outcome === 'refused' ? '' : `${r.outcome}: ${r.message}`]);
+    expect('I2 path-traversal .npz entry (../../evil/x.npy) refused (F34)', [r.outcome === 'refused' ? '' : `${r.outcome}: ${r.message}`], r.message);
   });
 
   section('code rules');
@@ -271,7 +297,8 @@ export async function runSecurityChecks() {
         }
       }
     };
-    for (const d of ['lib/plotter', 'lib/waveforms', 'components/Plotter']) if (existsSync(join(ROOT, d))) walk(join(ROOT, d));
-    expect('I4/I5: no eval, new Function, innerHTML or dangerouslySetInnerHTML in plotter code', hits);
+    const dirs = ['lib/plotter', 'lib/waveforms', 'components/Plotter', 'components/Fft'];
+    for (const d of dirs) if (existsSync(join(ROOT, d))) walk(join(ROOT, d));
+    expect('I4/I5: no eval, new Function, innerHTML or dangerouslySetInnerHTML in plotter code', hits, dirs.join(', '));
   });
 }

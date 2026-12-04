@@ -112,7 +112,7 @@ export function hostileWorkspaces() {
   }
   {
     const w = baseWorkspace();
-    w.schema = 'ysplot-v2';
+    w.schema = 'ysplot-v3';
     cases.push({ name: 'newer-schema', json: JSON.stringify(w), clean: () => 'a newer schema was accepted' });
   }
   return cases;

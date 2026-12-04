@@ -1,19 +1,18 @@
 // npm run ui, area "hostile" (security.md §7 I1, L2; I2 seen from the page). S1a's hostile workspaces
-// (fixtures/hostile.mjs, written to fixtures/out/hostile/) carry a minimal figure; any workspace whose figure lacks
-// fields the page reads unmounts the whole page today (F45), so each hostile field is also tried on a complete
-// workspace: the page's own autosave of the preset with the hostile case's figure fields and first trace laid over
-// it. Each is opened on a fresh page through the Data tab. The page must not crash (canvas still there, the grid
-// key still handled, no uncaught error); a workspace must be refused or cleaned (the case's own `clean` test on the
-// state the page autosaved): today they are accepted as loaded (F30). A crash after a workspace got in is recorded
-// as the expected failure of its finding, and ui.mjs leaves that area's page and console errors to this check.
+// (fixtures/hostile.mjs, written to fixtures/out/hostile/) carry a minimal figure, which the workspace check fills
+// from the defaults (F45, fixed in B3b); each hostile field is also tried on a complete workspace: the page's own
+// autosave of the preset with the hostile case's figure fields and first trace laid over it. Each is opened on a
+// fresh page through the Data tab. The page must not crash (canvas still there, the tool key still handled, no
+// uncaught error); a workspace must be refused with a plain message or cleaned (the case's own `clean` test on the
+// state the page autosaved; F30, fixed in B3b). Hostile archives are refused with a plain message (F34).
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { OUT, expect, expectFail, note, section, skip } from './lib.mjs';
+import { OUT, expect, section, skip } from './lib.mjs';
 import { hostileWorkspaces } from './fixtures/hostile.mjs';
 import { CANVAS, activeTool, autosaveText, closeArea, openArea, openFiles, readState, session, settle, waitFor } from './ui-lib.mjs';
 
-/** Areas whose page and console errors are judged here (an expected failure), not by the session check. */
+/** Areas whose page and console errors are judged here, not by the session check (none since B3b). */
 export const hostileErrorAreas = new Set();
 
 async function alive(page) {
@@ -49,8 +48,7 @@ async function openHostile(browser, base, label, input, finding) {
     const state = r.done?.ok ? (await settle(page, before)).state : null;
     const errors = session.pageErrors.filter((e) => e.area === area).map((e) => `page error: ${e.text}`);
     const crash = [...errors, await alive(page)];
-    if (crash.some(Boolean) && accepted) { hostileErrorAreas.add(area); expectFail(finding, `${label}: the page does not crash`, crash); }
-    else expect(`${label}: the page does not crash`, crash, outcome);
+    expect(`${label}: the page does not crash (${finding})`, crash, outcome);
     return { outcome, accepted, state: state && state.savedAt !== before.savedAt ? state : null };
   } finally {
     await closeArea(area, context, page);
@@ -82,15 +80,21 @@ export async function runHostile(browser, base) {
   for (const c of hostileWorkspaces()) {
     const label = `${c.name} (complete workspace)`;
     const r = await openHostile(browser, base, label, complete(c.json), 'F30');
-    if (c.name === 'newer-schema') { expect(`${label}: refused`, [r.accepted ? r.outcome : ''], r.outcome); continue; }
+    if (c.name === 'newer-schema') {
+      expect(`I1 ${label}: refused with the newer-version message`, [r.accepted ? r.outcome : /newer version/.test(r.outcome) ? '' : `message: ${r.outcome}`], r.outcome);
+      continue;
+    }
     const problem = !r.accepted ? '' : r.state ? c.clean(r.state) : `${r.outcome} (the autosave did not show the loaded state)`;
-    expectFail('F30', `${label}: refused or cleaned on load`, [problem]);
+    expect(`I1 ${label}: refused or cleaned on load (F30)`, [problem], r.outcome);
   }
 
   const trav = join(dir, 'traversal.npz');
   const t = await openHostile(browser, base, 'traversal.npz', trav, 'F34');
-  expectFail('F34', 'traversal.npz (entry ../../evil/x.npy): refused', [t.accepted ? t.outcome : '']);
+  expect('I2 traversal.npz (entry ../../evil/x.npy): refused with a plain message (F34)', [t.accepted ? t.outcome : /outside the archive/.test(t.outcome) ? '' : `message: ${t.outcome}`], t.outcome);
   // The bomb's limits are checked in Node (npm run check, I2); here only what the page does with it.
   const bomb = join(OUT, 'gen-npz-bomb.npz');
-  if (existsSync(bomb)) note('gen-npz-bomb.npz (claims 50 GB): what the page does', (await openHostile(browser, base, 'gen-npz-bomb.npz', bomb, 'F34')).outcome);
+  if (existsSync(bomb)) {
+    const b = await openHostile(browser, base, 'gen-npz-bomb.npz', bomb, 'F34');
+    expect('I2 gen-npz-bomb.npz (claims 50 GB): refused with a plain message (F34)', [b.accepted ? b.outcome : /would unpack to more than/.test(b.outcome) ? '' : `message: ${b.outcome}`], b.outcome);
+  }
 }

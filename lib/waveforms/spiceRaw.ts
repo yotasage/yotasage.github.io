@@ -12,6 +12,7 @@ import {
   inferUnitFromName,
   makeWaveformId,
 } from './types';
+import { checkCount, checkValues, waveformLimits } from './limits';
 
 interface RawVar {
   index: number;
@@ -176,14 +177,22 @@ export function parseSpiceRawBuffer(
 
   const nVars = meta.variables.length;
   const nPoints = meta.nPoints;
+  const lim = waveformLimits();
+  checkCount('channels', nVars, lim.maxChannels);
+  // The header's point count is a claim: allocate no more points than the bytes after the header can hold (I3).
+  const remaining = Math.max(0, bytes.length - dataOffset);
+  const minBytesPerPoint = mode === 'binary' ? nVars * (isComplex ? 16 : 4) : nVars * 2 * (utf16 ? 2 : 1);
+  const allocPoints = Math.min(nPoints, Math.floor(remaining / Math.max(1, minBytesPerPoint)));
+  checkCount('rows', allocPoints, lim.maxRows);
+  checkValues(allocPoints, nVars * (isComplex ? 2 : 1));
 
   // Allocate storage: for complex, keep real + imag per variable
-  const realCols: Float64Array[] = Array.from({ length: nVars }, () => new Float64Array(nPoints));
+  const realCols: Float64Array[] = Array.from({ length: nVars }, () => new Float64Array(allocPoints));
   const imagCols: Float64Array[] | null = isComplex
-    ? Array.from({ length: nVars }, () => new Float64Array(nPoints))
+    ? Array.from({ length: nVars }, () => new Float64Array(allocPoints))
     : null;
 
-  let actualPoints = nPoints;
+  let actualPoints = allocPoints;
 
   if (mode === 'binary') {
     const view = new DataView(buffer, dataOffset);
@@ -256,7 +265,7 @@ export function parseSpiceRawBuffer(
         v = 0;
         valueToken = pointLead[2].trim();
       }
-      if (p < 0 || p >= nPoints) continue;
+      if (p < 0 || p >= allocPoints) continue;
       if (v >= nVars) continue;
 
       if (isComplex) {
@@ -271,7 +280,7 @@ export function parseSpiceRawBuffer(
       }
       v++;
     }
-    actualPoints = Math.max(0, Math.min(nPoints, p + 1));
+    actualPoints = Math.max(0, Math.min(allocPoints, p + 1));
   }
 
   if (actualPoints < 2) {

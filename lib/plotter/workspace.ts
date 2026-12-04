@@ -3,10 +3,11 @@
  * and reusable custom figure style presets for the Plotter & Waveform Viewer.
  */
 
-import { WaveformChannel, WaveformDataset } from '../waveforms/types';
+import { WaveformDataset } from '../waveforms/types';
 import { CursorState, FigureConfig, TraceConfig } from './types';
-import { normalizeFigureLegend } from './legend';
 import { FigureView, documentFigure, viewOfFigure, withView } from './figureView';
+import { Checker, Repairs } from './validate';
+import { CheckedFigure, checkStyle, checkWorkspace } from './validateFigure';
 import { FigureState, PlotterSession, createFigureState, createSession } from './session';
 
 export interface PlotterWorkspaceState {
@@ -145,62 +146,17 @@ export function serializeWorkspace(state: PlotterWorkspaceState): string {
   return JSON.stringify(payload);
 }
 
-function deserializeDatasets(list: SerializedDataset[]): WaveformDataset[] {
-  return list.map((ds) => ({
-    id: ds.id,
-    name: ds.name,
-    runLabel: ds.runLabel,
-    format: ds.format,
-    x: Float64Array.from(ds.x ?? []),
-    xName: ds.xName ?? 'X',
-    xUnit: ds.xUnit ?? '',
-    xLogDefault: ds.xLogDefault,
-    sampleRateHz: ds.sampleRateHz,
-    warnings: Array.isArray(ds.warnings) ? ds.warnings : [],
-    channels: (ds.channels ?? []).map(
-      (ch): WaveformChannel => ({
-        id: ch.id,
-        name: ch.name,
-        unit: ch.unit ?? '',
-        kind: ch.kind === 'digital' ? 'digital' : 'analog',
-        values: Float64Array.from(ch.values ?? []),
-        group: ch.group,
-        digital: ch.digital
-          ? {
-              times: Float64Array.from(ch.digital.times ?? []),
-              values: Array.isArray(ch.digital.values) ? ch.digital.values : [],
-              width: ch.digital.width ?? 1,
-              scope: ch.digital.scope ?? '',
-              radix: ch.digital.radix ?? 'hex',
-            }
-          : undefined,
-      })
-    ),
-  }));
-}
-
-const DEFAULT_CURSORS: CursorState = { enabled: true, a: 0, b: 1 };
-
-/** Reads a figure saved by any version: old legend names (F1) and view limits inside the figure (before B2). */
-function readFigure(
-  id: string,
-  traces: TraceConfig[],
-  figure: FigureConfig,
-  view: FigureView | null | undefined,
-  cursors: CursorState | undefined,
-  selectedTraceId: string | null | undefined
-): FigureState {
-  const fig = normalizeFigureLegend(figure);
-  // A v1 figure carries its pan and zoom limits; a v2 figure saves them in `view`.
+/** A checked figure of any version as session state: view limits inside a v1 figure move to the view (B2). */
+function readFigure(f: CheckedFigure): FigureState {
   return createFigureState(
     {
-      traces,
-      figure: documentFigure(fig),
-      cursors: cursors ?? DEFAULT_CURSORS,
-      selectedTraceId: selectedTraceId ?? traces[0]?.id ?? null,
-      view: view ?? viewOfFigure(fig),
+      traces: f.traces,
+      figure: documentFigure(f.figure),
+      cursors: f.cursors,
+      selectedTraceId: f.selectedTraceId,
+      view: f.view ?? viewOfFigure(f.figure),
     },
-    id
+    f.id
   );
 }
 
@@ -231,61 +187,32 @@ export function serializeSession(datasets: WaveformDataset[], session: PlotterSe
 
 /**
  * Reads a workspace of any version into a session: `ysplot-v2` as saved, `ysplot-v1` (before B2: one figure, no id,
- * view limits inside the figure) upgraded to one figure `fig1` with its limits moved to the view.
+ * view limits inside the figure) upgraded to one figure `fig1` with its limits moved to the view. Every value is
+ * checked first (security.md I1, L2): a newer schema or a file that is no workspace throws a `WorkspaceError`;
+ * values that are not valid are reset to their defaults and counted in `repairs`.
  */
-export function deserializeSession(jsonText: string): { datasets: WaveformDataset[]; session: PlotterSession } {
-  const raw = JSON.parse(jsonText) as Partial<SerializedWorkspace> | Partial<SerializedSessionV2> | null;
-  if (raw && raw.schema === 'ysplot-v2') {
-    const v2 = raw as Partial<SerializedSessionV2>;
-    if (!Array.isArray(v2.datasets) || !Array.isArray(v2.figures) || v2.figures.length === 0) {
-      throw new Error('Invalid .ysplot.json workspace file.');
-    }
-    const figures: FigureState[] = v2.figures.map((f, i) => {
-      if (!f || !Array.isArray(f.traces) || !f.figure) throw new Error('Invalid .ysplot.json workspace file.');
-      return readFigure(typeof f.id === 'string' && f.id ? f.id : `fig${i + 1}`, f.traces, f.figure, f.view, f.cursors, f.selectedTraceId);
-    });
-    const session = createSession(figures[0]);
-    for (const f of figures.slice(1)) {
-      if (session.figures[f.id]) continue;
-      session.figures[f.id] = f;
-      session.order.push(f.id);
-    }
-    if (typeof v2.activeFigureId === 'string' && session.figures[v2.activeFigureId]) session.activeFigureId = v2.activeFigureId;
-    return { datasets: deserializeDatasets(v2.datasets), session };
+export function deserializeSession(jsonText: string): { datasets: WaveformDataset[]; session: PlotterSession; repairs: Repairs } {
+  const ws = checkWorkspace(jsonText);
+  const figures = ws.figures.map(readFigure);
+  const session = createSession(figures[0]);
+  for (const f of figures.slice(1)) {
+    session.figures[f.id] = f;
+    session.order.push(f.id);
   }
-  const ws = deserializeWorkspace(jsonText);
-  const fig = readFigure(LEGACY_FIGURE_ID, ws.traces, ws.figure, null, ws.cursors, ws.selectedTraceId);
-  return { datasets: ws.datasets, session: createSession(fig) };
+  if (ws.activeFigureId && session.figures[ws.activeFigureId]) session.activeFigureId = ws.activeFigureId;
+  return { datasets: ws.datasets, session, repairs: ws.repairs };
 }
 
-/** Reads a workspace into the page's single-figure state (the active figure of a v2 file, merged with its view). */
+/** Reads a workspace into the page's single-figure state (the active figure, merged with its view), checked as above. */
 export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
-  const raw = JSON.parse(jsonText) as Partial<SerializedWorkspace> | Partial<SerializedSessionV2> | null;
-  if (raw && raw.schema === 'ysplot-v2') {
-    const { datasets, session } = deserializeSession(jsonText);
-    const f = session.figures[session.activeFigureId];
-    return {
-      datasets,
-      traces: f.history.present.traces,
-      figure: withView(f.history.present.figure, f.view),
-      cursors: f.cursors,
-      selectedTraceId: f.selectedTraceId,
-    };
-  }
-  const v1 = raw as Partial<SerializedWorkspace> | null;
-  if (!v1 || v1.schema !== 'ysplot-v1' || !Array.isArray(v1.datasets) || !Array.isArray(v1.traces) || !v1.figure) {
-    throw new Error('Invalid .ysplot.json workspace file.');
-  }
-  const datasets = deserializeDatasets(v1.datasets);
-  const raw1 = v1 as SerializedWorkspace;
-
+  const { datasets, session } = deserializeSession(jsonText);
+  const f = session.figures[session.activeFigureId];
   return {
     datasets,
-    traces: raw1.traces,
-    // Legend positions saved by older versions (`top-right`, …, `hidden`) read as today's names (F1).
-    figure: normalizeFigureLegend(raw1.figure),
-    cursors: raw1.cursors ?? DEFAULT_CURSORS,
-    selectedTraceId: raw1.selectedTraceId ?? raw1.traces[0]?.id ?? null,
+    traces: f.history.present.traces,
+    figure: withView(f.history.present.figure, f.view),
+    cursors: f.cursors,
+    selectedTraceId: f.selectedTraceId,
   };
 }
 
@@ -373,10 +300,21 @@ export function loadCustomStylePresets(): CustomStylePreset[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    // Style presets saved by older versions carry the old legend names (F1).
-    return (parsed as CustomStylePreset[]).map((p) =>
-      p && p.style && typeof p.style === 'object' ? { ...p, style: normalizeFigureLegend(p.style) } : p
-    );
+    // Read back like a workspace (L2): fresh objects, checked values; old legend names read as new ones (F1).
+    const out: CustomStylePreset[] = [];
+    for (const p of parsed.slice(0, 12)) {
+      if (!p || typeof p !== 'object' || Array.isArray(p)) continue;
+      const c = new Checker();
+      const id = c.id('id', Object.prototype.hasOwnProperty.call(p, 'id') ? p.id : undefined);
+      if (!id) continue;
+      out.push({
+        id,
+        name: c.str('name', Object.prototype.hasOwnProperty.call(p, 'name') ? p.name : undefined, 'Custom Style', 200),
+        createdAt: c.str('createdAt', Object.prototype.hasOwnProperty.call(p, 'createdAt') ? p.createdAt : undefined, '', 64),
+        style: extractStyleFromFigure(checkStyle(c, Object.prototype.hasOwnProperty.call(p, 'style') ? p.style : undefined)),
+      });
+    }
+    return out;
   } catch {
     return [];
   }

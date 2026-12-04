@@ -49,6 +49,22 @@ export const en = {
   'plotter.edit.removeDataset': 'Remove file {name}',
   // Export dialog (B3a, security.md X5).
   'plotter.export.csvFormulaNote': "Names that start with =, +, - or @ get a leading ' so spreadsheets do not run them as formulas.",
+  // Opening workspaces and files (B3b, security.md I1–I3).
+  'plotter.ws.refused.invalid': 'This file is not a plotter workspace that can be opened.',
+  'plotter.ws.refused.newer': 'This workspace was saved by a newer version of the plotter ({schema}). Reload the page to get the newest version, then open it again.',
+  'plotter.ws.refused.tooLarge': 'This workspace holds more than {limit} numbers, the most a workspace can have here.',
+  'plotter.ws.repaired': '{count} values that were not valid were reset to their defaults',
+  'plotter.limit.rows': 'This file has more than {limit} rows, the most a file can have here.',
+  'plotter.limit.channels': 'This file has more than {limit} columns or channels, the most a file can have here.',
+  'plotter.limit.signals': 'This VCD file has more than {limit} signals, the most a file can have here.',
+  'plotter.limit.transitions': 'This VCD file has more than {limit} value changes, the most a file can have here.',
+  'plotter.limit.values': 'This file holds more than {limit} numbers in all, the most a file can have here.',
+  'plotter.limit.header': 'The header of this file is longer than {limit}, so the file was not read.',
+  'plotter.limit.zipEntries': 'This archive holds more than {limit} files, so it was not opened.',
+  'plotter.limit.zipName': 'This archive holds a file named "{name}", which points outside the archive, so it was not opened.',
+  'plotter.limit.zipSize': 'This archive would unpack to more than {limit}, so it was not opened.',
+  'plotter.limit.zipRatio': 'A file in this archive claims to unpack to more than {limit} times its packed size, so it was not opened.',
+  'plotter.limit.npyShape': 'The array {name} claims more numbers than the file holds, so it was not read.',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -99,4 +115,19 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.edit.reorderTraces': 'Endre rekkefølgen på kurvene',
   'plotter.edit.removeDataset': 'Fjern filen {name}',
   'plotter.export.csvFormulaNote': "Navn som starter med =, +, - eller @ får en ' foran, så regneark ikke kjører dem som formler.",
+  'plotter.ws.refused.invalid': 'Denne filen er ikke et plotter-arbeidsområde som kan åpnes.',
+  'plotter.ws.refused.newer': 'Dette arbeidsområdet ble lagret av en nyere versjon av plotteren ({schema}). Last inn siden på nytt for å få den nyeste versjonen, og åpne det så igjen.',
+  'plotter.ws.refused.tooLarge': 'Dette arbeidsområdet har mer enn {limit} tall, det meste et arbeidsområde kan ha her.',
+  'plotter.ws.repaired': '{count} verdier som ikke var gyldige, ble satt tilbake til standard',
+  'plotter.limit.rows': 'Denne filen har mer enn {limit} rader, det meste en fil kan ha her.',
+  'plotter.limit.channels': 'Denne filen har mer enn {limit} kolonner eller kanaler, det meste en fil kan ha her.',
+  'plotter.limit.signals': 'Denne VCD-filen har mer enn {limit} signaler, det meste en fil kan ha her.',
+  'plotter.limit.transitions': 'Denne VCD-filen har mer enn {limit} verdiendringer, det meste en fil kan ha her.',
+  'plotter.limit.values': 'Denne filen har mer enn {limit} tall i alt, det meste en fil kan ha her.',
+  'plotter.limit.header': 'Hodet i denne filen er lengre enn {limit}, så filen ble ikke lest.',
+  'plotter.limit.zipEntries': 'Dette arkivet har mer enn {limit} filer, så det ble ikke åpnet.',
+  'plotter.limit.zipName': 'Dette arkivet har en fil som heter «{name}», som peker ut av arkivet, så det ble ikke åpnet.',
+  'plotter.limit.zipSize': 'Dette arkivet ville pakket seg ut til mer enn {limit}, så det ble ikke åpnet.',
+  'plotter.limit.zipRatio': 'En fil i dette arkivet sier at den pakker seg ut til mer enn {limit} ganger sin pakkede størrelse, så arkivet ble ikke åpnet.',
+  'plotter.limit.npyShape': 'Tabellen {name} oppgir flere tall enn filen har, så den ble ikke lest.',
 };

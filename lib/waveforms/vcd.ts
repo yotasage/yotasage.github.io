@@ -12,6 +12,7 @@ import {
   basenameNoExt,
   makeWaveformId,
 } from './types';
+import { checkCount, checkHeader, checkValues, waveformLimits } from './limits';
 
 interface VcdVarDef {
   idCode: string;
@@ -84,6 +85,8 @@ export function parseVcdText(
     throw new Error('Invalid VCD file: missing $enddefinitions header block.');
   }
 
+  const lim = waveformLimits();
+  checkHeader(endDefsIdx, lim.maxVcdHeaderBytes);
   const headerPart = text.slice(0, endDefsIdx);
   const bodyStart = text.indexOf('$end', endDefsIdx);
   const bodyPart = bodyStart >= 0 ? text.slice(bodyStart + 4) : text.slice(endDefsIdx + 15);
@@ -111,6 +114,7 @@ export function parseVcdText(
         const scope = scopeStack.join('.');
         const fullPath = scope ? `${scope}.${refName}` : refName;
         const def: VcdVarDef = { idCode, name: refName, fullPath, scope, width };
+        checkCount('signals', orderedVars.length + 1, lim.maxSignals);
         orderedVars.push(def);
         const list = varsById.get(idCode) ?? [];
         list.push(def);
@@ -136,6 +140,8 @@ export function parseVcdText(
   let currentTime = 0;
   let maxTime = 0;
   const lines = bodyPart.split(/\r?\n/);
+  let transitions = 0;
+  const maxTransitions = lim.maxTransitions;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -172,6 +178,7 @@ export function parseVcdText(
           if (tArr.length > 0 && tArr[tArr.length - 1] === currentTime) {
             vArr[vArr.length - 1] = vNorm;
           } else {
+            if (++transitions > maxTransitions) checkCount('transitions', transitions, maxTransitions);
             tArr.push(currentTime);
             vArr.push(vNorm);
           }
@@ -188,7 +195,8 @@ export function parseVcdText(
             if (tArr.length > 0 && tArr[tArr.length - 1] === currentTime) {
               vArr[vArr.length - 1] = bits;
             } else {
-              tArr.push(currentTime);
+              if (++transitions > maxTransitions) checkCount('transitions', transitions, maxTransitions);
+            tArr.push(currentTime);
               vArr.push(bits);
             }
             allTimestamps.add(currentTime);
@@ -203,6 +211,7 @@ export function parseVcdText(
           const tArr = transTimes.get(idCode);
           const vArr = transVals.get(idCode);
           if (tArr && vArr) {
+            if (++transitions > maxTransitions) checkCount('transitions', transitions, maxTransitions);
             tArr.push(currentTime);
             vArr.push(valStr);
             allTimestamps.add(currentTime);
@@ -220,6 +229,8 @@ export function parseVcdText(
     sortedTimes.push(sortedTimes[0] + timescaleSec * 10);
   }
 
+  checkCount('rows', sortedTimes.length, lim.maxRows);
+  checkValues(sortedTimes.length, orderedVars.length + 1);
   const x = Float64Array.from(sortedTimes);
   const runLabel = runLabelOverride || basenameNoExt(filename);
   const channels: WaveformChannel[] = [];

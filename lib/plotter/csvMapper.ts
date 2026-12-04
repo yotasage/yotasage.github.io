@@ -5,6 +5,7 @@
  * choosing included Y columns, and explicit decimal-comma / delimiter overrides.
  */
 
+import { checkCount, checkValues, waveformLimits } from '../waveforms/limits';
 import { parseNumericToken } from '../waveforms/loaders';
 import {
   WaveformChannel,
@@ -163,6 +164,10 @@ export function parseDelimitedWithMapping(
   const colCount = preview.headers.length;
   const sep = preview.delimiter;
   const decimalComma = preview.decimalComma;
+  const lim = waveformLimits();
+  checkCount('rows', dataLines.length, lim.maxRows);
+  checkCount('channels', colCount, lim.maxChannels);
+  checkValues(dataLines.length, colCount);
 
   const xCol = mapping.xColumn;
   const yCols = mapping.includeColumns.filter(

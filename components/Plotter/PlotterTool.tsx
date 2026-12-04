@@ -54,6 +54,7 @@ import {
 } from './usePlotterStudioHelpers';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
+import { loadErrorText } from './loadErrors';
 
 export type PlotterWorkspaceId = 'workbench' | 'examples' | 'guide';
 
@@ -172,16 +173,16 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setParseError(null);
       setIsBusy(true);
       try {
-        sess.loadWorkspaceText(await file.text());
+        const { repairs } = sess.loadWorkspaceText(await file.text());
         setSelectedItems([]);
-        pushToast(`Restored session: ${file.name}`);
+        pushToast(`Restored session: ${file.name}${repairs.count ? ` · ${t('plotter.ws.repaired', { count: repairs.count })}` : ''}`);
       } catch (err) {
-        setParseError(err instanceof Error ? err.message : 'Invalid workspace file.');
+        setParseError(loadErrorText(err, t, 'Invalid workspace file.'));
       } finally {
         setIsBusy(false);
       }
     },
-    [pushToast, sess.loadWorkspaceText]
+    [pushToast, sess.loadWorkspaceText, t]
   );
 
   const handleSaveWorkspace = useCallback(() => {
@@ -206,12 +207,12 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         }
         ingestDatasetsBatch(parsed, true);
       } catch (err) {
-        setParseError(err instanceof Error ? err.message : 'Failed to parse file.');
+        setParseError(loadErrorText(err, t, 'Failed to parse file.'));
       } finally {
         setIsBusy(false);
       }
     },
-    [ingestDatasetsBatch, handleLoadWorkspaceFile]
+    [ingestDatasetsBatch, handleLoadWorkspaceFile, t]
   );
 
   const handlePasteData = useCallback(
@@ -221,12 +222,12 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       try {
         ingestDatasetsBatch([await parseWaveformTextAsync(text, 'pasted_data.csv')], true);
       } catch (err) {
-        setParseError(err instanceof Error ? err.message : 'Could not parse pasted text.');
+        setParseError(loadErrorText(err, t, 'Could not parse pasted text.'));
       } finally {
         setIsBusy(false);
       }
     },
-    [ingestDatasetsBatch]
+    [ingestDatasetsBatch, t]
   );
 
   useEffect(() => {
@@ -252,12 +253,12 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         setCsvModal({ open: false, rawText: '', filename: 'data.csv' });
         setSidebarTab('traces');
       } catch (err) {
-        setParseError(err instanceof Error ? err.message : 'CSV mapping failed.');
+        setParseError(loadErrorText(err, t, 'CSV mapping failed.'));
       } finally {
         setIsBusy(false);
       }
     },
-    [ingestDatasetsBatch]
+    [ingestDatasetsBatch, t]
   );
 
   const handleToggleSignal = useCallback(

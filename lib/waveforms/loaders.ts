@@ -5,6 +5,7 @@
  * JSON (array-of-objects or columnar), and Touchstone (.s1p/.s2p).
  */
 
+import { WaveformLimitError, checkCount, checkHeader, checkValues, waveformLimits, zipEntryChecker } from './limits';
 import { parseSpiceRawBuffer } from './spiceRaw';
 import {
   ParseOptions,
@@ -128,6 +129,11 @@ export function parseDelimitedText(
   const colCount = hasHeader
     ? firstTokens.length
     : splitDelimitedLine(dataLines[0], detected.sep).length;
+  const lim = waveformLimits();
+  if (hasHeader) checkHeader(allLines[0].length, lim.maxTextHeaderBytes);
+  checkCount('rows', dataLines.length, lim.maxRows);
+  checkCount('channels', colCount, lim.maxChannels);
+  checkValues(dataLines.length, colCount);
 
   const headers = hasHeader
     ? firstTokens.map((h, i) => h.replace(/^["']|["']$/g, '').trim() || `col_${i}`)
@@ -227,6 +233,10 @@ export function parseJsonWaveform(
       throw new Error('JSON array objects contain no numeric fields.');
     }
     const n = parsed.length;
+    const lim = waveformLimits();
+    checkCount('rows', n, lim.maxRows);
+    checkCount('channels', numericKeys.length, lim.maxChannels);
+    checkValues(n, numericKeys.length);
     const single = numericKeys.length === 1;
     const x = new Float64Array(n);
     const xInfo = single ? { cleanName: 'Sample', unit: '' } : inferUnitFromName(numericKeys[0]);
@@ -274,7 +284,12 @@ export function parseJsonWaveform(
     if (arrayKeys.length === 0) {
       throw new Error('JSON object contains no numeric data arrays.');
     }
-    const n = Math.min(...arrayKeys.map((k) => (obj[k] as number[]).length));
+    const lim = waveformLimits();
+    checkCount('channels', arrayKeys.length, lim.maxChannels);
+    let n = Infinity;
+    for (const k of arrayKeys) n = Math.min(n, (obj[k] as number[]).length);
+    checkCount('rows', n, lim.maxRows);
+    checkValues(n, arrayKeys.length);
     const single = arrayKeys.length === 1;
     const xKey = arrayKeys.find((k) => /^(t|time|x|freq|frequency)$/i.test(k)) ?? arrayKeys[0];
     const x = new Float64Array(n);
@@ -365,6 +380,7 @@ export function parseTouchstoneText(
   if (n < 2) {
     throw new Error('Touchstone file contains fewer than 2 frequency points.');
   }
+  checkCount('rows', n, waveformLimits().maxRows);
 
   const rows: number[][] = [];
   for (let i = 0; i < n; i++) {
@@ -442,6 +458,8 @@ export function parseTouchstoneText(
   };
 }
 
+const NPY_ITEM_SIZE: Record<string, number> = { f8: 8, f4: 4, i4: 4, u4: 4, i2: 2, u2: 2, i1: 1, u1: 1 };
+
 /** Parse strict numeric 1D or 2D NumPy .npy binary files (v1.0/v2.0). */
 export function parseNpyBuffer(
   buffer: ArrayBuffer,
@@ -454,8 +472,12 @@ export function parseNpyBuffer(
   }
   const major = bytes[6];
   const view = new DataView(buffer);
-  const headerLen = major >= 2 ? view.getUint32(8, true) : view.getUint16(8, true);
   const headerStart = major >= 2 ? 12 : 10;
+  if (bytes.length < headerStart) throw new Error('Invalid .npy file magic header.');
+  const headerLen = major >= 2 ? view.getUint32(8, true) : view.getUint16(8, true);
+  const lim = waveformLimits();
+  checkHeader(headerLen, lim.maxNpyHeaderBytes);
+  if (headerStart + headerLen > bytes.length) throw new Error('Could not parse .npy dtype or shape.');
   const headerStr = new TextDecoder('latin1').decode(bytes.subarray(headerStart, headerStart + headerLen));
 
   const descrMatch = headerStr.match(/'descr'\s*:\s*'([^']+)'/);
@@ -473,14 +495,22 @@ export function parseNpyBuffer(
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((s) => Number.parseInt(s, 10));
+    .map((s) => (/^\d{1,16}L?$/.test(s) ? Number.parseInt(s, 10) : NaN));
 
-  if (dims.length === 0 || dims.length > 2 || dims.some((d) => !Number.isFinite(d) || d <= 0)) {
+  if (dims.length === 0 || dims.length > 2 || dims.some((d) => !Number.isSafeInteger(d) || d <= 0)) {
     throw new Error('Only 1D and 2D numeric .npy arrays are supported.');
   }
 
+  const itemSize = NPY_ITEM_SIZE[typeCode];
+  if (!itemSize) throw new Error(`Unsupported .npy numeric dtype: ${descr}`);
   const dataOffset = headerStart + headerLen;
-  const total = dims.reduce((a, b) => a * b, 1);
+  const nColsClaim = dims.length === 2 ? dims[1] : 1;
+  checkCount('rows', dims[0], lim.maxRows);
+  checkCount('channels', nColsClaim, lim.maxChannels);
+  const total = dims[0] * nColsClaim;
+  // The shape is a claim: the numbers it names must be in the file before anything is allocated (I2, I3).
+  if (total * itemSize > bytes.length - dataOffset) throw new WaveformLimitError('npyShape', { name: filename.slice(0, 120) });
+  checkValues(dims[0], nColsClaim + 1);
   const raw = new Float64Array(total);
   const dv = new DataView(buffer, dataOffset);
 
@@ -582,8 +612,13 @@ export function parseWavBuffer(
 
   const bytesPerSample = Math.ceil(bitsPerSample / 8);
   const frameSize = bytesPerSample * numChannels;
+  if (frameSize < 1) throw new Error('WAV file missing valid fmt/data chunks.');
   const nFrames = Math.floor(dataSize / frameSize);
   if (nFrames < 2) throw new Error('WAV file contains fewer than 2 samples.');
+  const lim = waveformLimits();
+  checkCount('channels', numChannels, lim.maxChannels);
+  checkCount('rows', nFrames, lim.maxRows);
+  checkValues(nFrames, numChannels + 1);
 
   const x = new Float64Array(nFrames);
   for (let i = 0; i < nFrames; i++) x[i] = i / sampleRate;
@@ -646,7 +681,17 @@ export async function parseNpzBufferAsync(
   options: ParseOptions = {}
 ): Promise<WaveformDataset> {
   const { unzipSync } = await import('fflate');
-  const entries = unzipSync(new Uint8Array(buffer));
+  const zipped = new Uint8Array(buffer);
+  // First pass: every entry's name and declared sizes are checked and nothing is unpacked (I2, F34).
+  const check = zipEntryChecker(zipped.length);
+  let entries: Record<string, Uint8Array>;
+  try {
+    unzipSync(zipped, { filter: (e) => { check(e); return false; } });
+    entries = unzipSync(zipped, { filter: (e) => e.name.toLowerCase().endsWith('.npy') });
+  } catch (err) {
+    if (err instanceof WaveformLimitError) throw err;
+    throw new Error('Invalid .npz archive (not a readable ZIP file).');
+  }
   const npyNames = Object.keys(entries).filter((k) => k.toLowerCase().endsWith('.npy'));
   if (npyNames.length === 0) {
     throw new Error('NPZ archive contains no .npy arrays.');
@@ -660,8 +705,9 @@ export async function parseNpzBufferAsync(
     try {
       const ds = parseNpyBuffer(slice as ArrayBuffer, name, { runLabel });
       parsed.push({ key: basenameNoExt(name), ds });
-    } catch {
-      // Skip unsupported multidimensional or string arrays inside the NPZ
+    } catch (err) {
+      // A limit refuses the whole archive; unsupported multidimensional or string arrays are skipped.
+      if (err instanceof WaveformLimitError) throw err;
     }
   }
   if (parsed.length === 0) {
