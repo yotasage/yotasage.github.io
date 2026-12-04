@@ -8,6 +8,7 @@
  */
 
 import { formatDigitalValue } from '../waveforms/vcd';
+import { cleanForExport, colourRgb01, pdfText } from './escape';
 import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
 import { computeEyeDiagram } from './measurements';
@@ -19,25 +20,6 @@ import {
   ResolvedTrace,
   resolvePlotTheme,
 } from './types';
-
-function hexToRgbTuple(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  if (clean.length === 3) {
-    return [
-      Number.parseInt(clean[0] + clean[0], 16) / 255,
-      Number.parseInt(clean[1] + clean[1], 16) / 255,
-      Number.parseInt(clean[2] + clean[2], 16) / 255,
-    ];
-  }
-  if (clean.length >= 6) {
-    return [
-      Number.parseInt(clean.slice(0, 2), 16) / 255,
-      Number.parseInt(clean.slice(2, 4), 16) / 255,
-      Number.parseInt(clean.slice(4, 6), 16) / 255,
-    ];
-  }
-  return [0.1, 0.1, 0.1];
-}
 
 function pdfDashArray(style: LineStyle): number[] | undefined {
   if (style === 'dashed') return [6, 3.5];
@@ -80,16 +62,6 @@ function clipSegment(
   return [x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy];
 }
 
-function pdfSafeText(s: string): string {
-  return s
-    .replace(/µ|μ/g, 'u')
-    .replace(/—|–/g, '-')
-    .replace(/°/g, ' deg')
-    .replace(/²/g, '^2')
-    .replace(/·/g, '*')
-    .replace(/[^\x20-\x7E]/g, '?');
-}
-
 export interface PdfExportOptions {
   widthPt?: number;
   isSiteDark?: boolean;
@@ -103,6 +75,7 @@ export async function exportPlotPdf(
   cursors: CursorState,
   opts: PdfExportOptions = {}
 ): Promise<Uint8Array> {
+  ({ traces, figure } = cleanForExport(traces, figure));
   const { PDFDocument, StandardFonts, degrees, rgb } = opts.pdfLib ?? (await import('@cantoo/pdf-lib'));
 
   const width = opts.widthPt ?? 792;
@@ -117,7 +90,7 @@ export async function exportPlotPdf(
 
   const toPdfY = (yCanvas: number) => height - yCanvas;
   const toRgb = (hex: string) => {
-    const [r, g, b] = hexToRgbTuple(hex);
+    const [r, g, b] = colourRgb01(hex, [0.1, 0.1, 0.1]);
     return rgb(r, g, b);
   };
 
@@ -132,7 +105,7 @@ export async function exportPlotPdf(
   page.drawRectangle({ x: 0, y: 0, width, height, color: cBg });
 
   if (figure.title) {
-    const safeTitle = pdfSafeText(figure.title);
+    const safeTitle = pdfText(figure.title);
     const tw = fontBold.widthOfTextAtSize(safeTitle, 13);
     page.drawText(safeTitle, {
       x: layout.marginLeft + (width - layout.marginLeft - layout.marginRight - tw) / 2,
@@ -251,7 +224,7 @@ export async function exportPlotPdf(
           if (py >= sub.y && py <= sub.y + sub.height) {
             page.drawLine({ start: { x: sub.x, y: toPdfY(py) }, end: { x: sub.x + sub.width, y: toPdfY(py) }, thickness: 1, color: col, dashArray: [4, 3] });
             if (ref.label) {
-              const s = pdfSafeText(ref.label);
+              const s = pdfText(ref.label);
               const tw = fontBold.widthOfTextAtSize(s, 8.5);
               page.drawText(s, { x: sub.x + sub.width - tw - 6, y: toPdfY(py) + 3, size: 8.5, font: fontBold, color: col });
             }
@@ -261,7 +234,7 @@ export async function exportPlotPdf(
           if (px >= sub.x && px <= sub.x + sub.width) {
             page.drawLine({ start: { x: px, y: toPdfY(sub.y) }, end: { x: px, y: toPdfY(sub.y + sub.height) }, thickness: 1, color: col, dashArray: [4, 3] });
             if (ref.label) {
-              page.drawText(pdfSafeText(ref.label), { x: px + 5, y: toPdfY(sub.y + 18), size: 8.5, font: fontBold, color: col });
+              page.drawText(pdfText(ref.label), { x: px + 5, y: toPdfY(sub.y + 18), size: 8.5, font: fontBold, color: col });
             }
           }
         }
@@ -278,7 +251,7 @@ export async function exportPlotPdf(
         const yLo = top + laneH - padY;
         const yMid = 0.5 * (yHi + yLo);
         const col = toRgb(tr.config.color);
-        const lbl = pdfSafeText(tr.config.label);
+        const lbl = pdfText(tr.config.label);
         const tw = fontBold.widthOfTextAtSize(lbl, 8.5);
         page.drawText(lbl, { x: sub.x - tw - 8, y: toPdfY(yMid) - 3, size: 8.5, font: fontBold, color: col });
 
@@ -297,7 +270,7 @@ export async function exportPlotPdf(
           } else if (x1 - x0 >= 1) {
             page.drawRectangle({ x: x0, y: toPdfY(yLo), width: x1 - x0, height: yLo - yHi, color: col, opacity: 0.12, borderColor: col, borderWidth: 0.9 });
             if (x1 - x0 >= 32) {
-              const txt = pdfSafeText(formatDigitalValue(dig.values[i], dig.width, radix));
+              const txt = pdfText(formatDigitalValue(dig.values[i], dig.width, radix));
               const w = fontBold.widthOfTextAtSize(txt, 8);
               page.drawText(txt, { x: (x0 + x1 - w) / 2, y: toPdfY(yMid) - 3, size: 8, font: fontBold, color: cFg });
             }
@@ -415,7 +388,7 @@ export async function exportPlotPdf(
               pts.push([mapValueToPx(xv, layout.xDomain, sub.x, sub.width), mapValueToPx(evaluatePoly(reg.coeffs, xv), yDom, sub.y, sub.height, true)]);
             }
             drawClippedPolyline(pts, sub, toRgb(theme.cursorA), 1.6, 1, [5, 3]);
-            const badge = pdfSafeText(`${reg.equation}  (R^2 = ${reg.r2.toFixed(4)})`);
+            const badge = pdfText(`${reg.equation}  (R^2 = ${reg.r2.toFixed(4)})`);
             page.drawText(badge, { x: sub.x + 12, y: toPdfY(sub.y + 20), size: 8.5, font: fontBold, color: cFg });
           }
         }
@@ -438,13 +411,13 @@ export async function exportPlotPdf(
       if (showYTicksPdf) {
         for (const tk of sub.yLeft.ticks) {
           const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
-          const safeLabel = pdfSafeText(tk.label);
+          const safeLabel = pdfText(tk.label);
           const tw = font.widthOfTextAtSize(safeLabel, 9);
           page.drawText(safeLabel, { x: sub.x - tw - 6, y: toPdfY(py) - 3, size: 9, font, color: cMuted });
         }
       }
       if (showYLabelPdf && sub.yLeftLabel) {
-        const s = pdfSafeText(sub.yLeftLabel);
+        const s = pdfText(sub.yLeftLabel);
         const lw = fontBold.widthOfTextAtSize(s, 9.5);
         page.drawText(s, {
           x: 16,
@@ -460,11 +433,11 @@ export async function exportPlotPdf(
         if (showYTicksPdf) {
           for (const tk of sub.yRight.ticks) {
             const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
-            page.drawText(pdfSafeText(tk.label), { x: sub.x + sub.width + 6, y: toPdfY(py) - 3, size: 9, font, color: rightCol });
+            page.drawText(pdfText(tk.label), { x: sub.x + sub.width + 6, y: toPdfY(py) - 3, size: 9, font, color: rightCol });
           }
         }
         if (showYLabelPdf && sub.yRightLabel) {
-          const s = pdfSafeText(sub.yRightLabel);
+          const s = pdfText(sub.yRightLabel);
           const lw = fontBold.widthOfTextAtSize(s, 9.5);
           page.drawText(s, {
             x: width - 14,
@@ -483,13 +456,13 @@ export async function exportPlotPdf(
       if (showXTicksPdf) {
         for (const tk of layout.xDomain.ticks) {
           const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
-          const safeLabel = pdfSafeText(tk.label);
+          const safeLabel = pdfText(tk.label);
           const tw = font.widthOfTextAtSize(safeLabel, 9);
           page.drawText(safeLabel, { x: px - tw / 2, y: toPdfY(sub.y + sub.height + 15), size: 9, font, color: cMuted });
         }
       }
       if (showXLabelPdf && layout.xLabel) {
-        const safeXLabel = pdfSafeText(layout.xLabel);
+        const safeXLabel = pdfText(layout.xLabel);
         const lw = fontBold.widthOfTextAtSize(safeXLabel, 10);
         page.drawText(safeXLabel, { x: sub.x + (sub.width - lw) / 2, y: 12, size: 10, font: fontBold, color: cFg });
       }
@@ -497,7 +470,7 @@ export async function exportPlotPdf(
   }
 
   // Legend in PDF
-  const legendBox = computeLegendBox(layout, figure, (s) => font.widthOfTextAtSize(pdfSafeText(s), 9));
+  const legendBox = computeLegendBox(layout, figure, (s) => font.widthOfTextAtSize(pdfText(s), 9));
   if (legendBox && !legendBox.outsideTop) {
     page.drawRectangle({
       x: legendBox.x,
@@ -518,7 +491,7 @@ export async function exportPlotPdf(
         color: toRgb(it.config.color),
         dashArray: pdfDashArray(it.config.lineStyle),
       });
-      page.drawText(pdfSafeText(it.config.label), {
+      page.drawText(pdfText(it.config.label), {
         x: legendBox.x + legendBox.padX + 22,
         y: toPdfY(ry) - 3,
         size: 9,
@@ -555,7 +528,7 @@ export async function exportPlotPdf(
     const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     page.drawCircle({ x: px, y: toPdfY(py), size: 3.5, color: toRgb(m.color || theme.cursorA) });
     if (m.showLabel !== false && m.label) {
-      const safe = pdfSafeText(m.label);
+      const safe = pdfText(m.label);
       const rect = computeMarkerLabelRect(m, px, py, sub, Math.max(40, safe.length * 5.5 + 12), 18);
       page.drawText(safe, { x: rect.bx + 4, y: toPdfY(rect.by + 12), size: 8.5, font: fontBold, color: cFg });
     }
@@ -571,7 +544,7 @@ export async function exportPlotPdf(
     if (ann.kind === 'textbox') {
       const fSize = Math.max(7, Math.min(20, (ann.fontSize ?? 11.5) * 0.85));
       const f = ann.fontWeight === 'normal' ? font : fontBold;
-      const lines = pdfSafeText(ann.text || 'Note').split('\n');
+      const lines = pdfText(ann.text || 'Note').split('\n');
       lines.forEach((line, li) => {
         page.drawText(line, { x: px + 4, y: toPdfY(py) - li * fSize * 1.3, size: fSize, font: f, color: col });
       });
@@ -580,7 +553,7 @@ export async function exportPlotPdf(
       const py2 = mapValueToPx(ann.y2 ?? ann.y, yDom, sub.y, sub.height, true);
       page.drawLine({ start: { x: px2, y: toPdfY(py2) }, end: { x: px, y: toPdfY(py) }, thickness: 1.4, color: col });
       if (ann.text) {
-        page.drawText(pdfSafeText(ann.text).replace(/\n/g, ' '), { x: px2, y: toPdfY(py2) + 5, size: 9, font: fontBold, color: col });
+        page.drawText(pdfText(ann.text).replace(/\n/g, ' '), { x: px2, y: toPdfY(py2) + 5, size: 9, font: fontBold, color: col });
       }
     }
   }

@@ -346,6 +346,11 @@ export default function ExportModal({
               </>
             )}
 
+            {(format === 'csv' || format === 'tsv') && (
+              <p className={styles.infoNote} data-testid="export-csv-note">
+                {t('plotter.export.csvFormulaNote')}
+              </p>
+            )}
             {statusMsg && <div className={styles.runMeta}>{statusMsg}</div>}
           </div>
 

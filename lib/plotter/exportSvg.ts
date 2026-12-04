@@ -7,6 +7,7 @@
  */
 
 import { formatDigitalValue } from '../waveforms/vcd';
+import { cleanForExport, xmlText } from './escape';
 import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
 import { computeEyeDiagram } from './measurements';
@@ -21,13 +22,6 @@ import {
   resolvePlotTheme,
 } from './types';
 
-function escapeXml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function svgDash(style: LineStyle): string {
   if (style === 'dashed') return ' stroke-dasharray="7 4"';
@@ -64,6 +58,7 @@ export function exportPlotSvg(
   transparentBg = false,
   isSiteDark = false
 ): string {
+  ({ traces, figure } = cleanForExport(traces, figure));
   const height = Math.round(width / Math.max(0.6, figure.aspectRatio));
   const theme = resolvePlotTheme(figure.theme, isSiteDark);
   const layout = computePlotLayout(traces, figure, width, height);
@@ -77,7 +72,7 @@ export function exportPlotSvg(
   const out: string[] = [];
 
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${escapeXml(theme.fontFamily)}">`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${xmlText(theme.fontFamily)}">`
   );
   if (!transparentBg) {
     out.push(`<rect width="${width}" height="${height}" fill="${theme.bg}"/>`);
@@ -148,18 +143,18 @@ export function exportPlotSvg(
           const px1 = mapValueToPx(resolved.max, layout.xDomain, sub.x, sub.width);
           const left = Math.min(px0, px1);
           const rw = Math.abs(px1 - px0);
-          out.push(`<rect x="${left.toFixed(1)}" y="${sub.y}" width="${rw.toFixed(1)}" height="${sub.height}" fill="${escapeXml(fill)}"${opAttr}/>`);
+          out.push(`<rect x="${left.toFixed(1)}" y="${sub.y}" width="${rw.toFixed(1)}" height="${sub.height}" fill="${xmlText(fill)}"${opAttr}/>`);
           if (span.showLabel !== false && resolved.label && rw >= 26) {
-            out.push(`<text x="${(left + rw / 2).toFixed(1)}" y="${(sub.y + 15).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="${theme.muted}">${escapeXml(resolved.label)}</text>`);
+            out.push(`<text x="${(left + rw / 2).toFixed(1)}" y="${(sub.y + 15).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="${theme.muted}">${xmlText(resolved.label)}</text>`);
           }
         } else {
           const py0 = mapValueToPx(resolved.min, sub.yLeft, sub.y, sub.height, true);
           const py1 = mapValueToPx(resolved.max, sub.yLeft, sub.y, sub.height, true);
           const top = Math.min(py0, py1);
           const rh = Math.abs(py1 - py0);
-          out.push(`<rect x="${sub.x}" y="${top.toFixed(1)}" width="${sub.width}" height="${rh.toFixed(1)}" fill="${escapeXml(fill)}"${opAttr}/>`);
+          out.push(`<rect x="${sub.x}" y="${top.toFixed(1)}" width="${sub.width}" height="${rh.toFixed(1)}" fill="${xmlText(fill)}"${opAttr}/>`);
           if (span.showLabel !== false && resolved.label && rh >= 14) {
-            out.push(`<text x="${(sub.x + sub.width - 8).toFixed(1)}" y="${(top + rh / 2 + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="${theme.muted}">${escapeXml(resolved.label)}</text>`);
+            out.push(`<text x="${(sub.x + sub.width - 8).toFixed(1)}" y="${(top + rh / 2 + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-weight="600" fill="${theme.muted}">${xmlText(resolved.label)}</text>`);
           }
         }
       }
@@ -173,13 +168,13 @@ export function exportPlotSvg(
           const py = mapValueToPx(ref.value, dom, sub.y, sub.height, true);
           out.push(`<line x1="${sub.x}" y1="${py.toFixed(1)}" x2="${sub.x + sub.width}" y2="${py.toFixed(1)}" stroke="${col}" stroke-width="1.25" stroke-dasharray="5 4"/>`);
           if (ref.label) {
-            out.push(`<text x="${(sub.x + sub.width - 8).toFixed(1)}" y="${Math.max(sub.y + 12, py - 4).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="600" fill="${col}">${escapeXml(ref.label)}</text>`);
+            out.push(`<text x="${(sub.x + sub.width - 8).toFixed(1)}" y="${Math.max(sub.y + 12, py - 4).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="600" fill="${col}">${xmlText(ref.label)}</text>`);
           }
         } else {
           const px = mapValueToPx(ref.value, layout.xDomain, sub.x, sub.width);
           out.push(`<line x1="${px.toFixed(1)}" y1="${sub.y}" x2="${px.toFixed(1)}" y2="${sub.y + sub.height}" stroke="${col}" stroke-width="1.25" stroke-dasharray="5 4"/>`);
           if (ref.label) {
-            out.push(`<text x="${(px + 6).toFixed(1)}" y="${(sub.y + 22).toFixed(1)}" text-anchor="start" font-size="10.5" font-weight="600" fill="${col}">${escapeXml(ref.label)}</text>`);
+            out.push(`<text x="${(px + 6).toFixed(1)}" y="${(sub.y + 22).toFixed(1)}" text-anchor="start" font-size="10.5" font-weight="600" fill="${col}">${xmlText(ref.label)}</text>`);
           }
         }
       }
@@ -225,7 +220,7 @@ export function exportPlotSvg(
             out.push(`<polygon points="${poly}" fill="${tr.config.color}" fill-opacity="0.12" stroke="${tr.config.color}" stroke-width="1.3"/>`);
             if (w >= 34) {
               const txt = formatDigitalValue(dig.values[i], dig.width, radix);
-              out.push(`<text x="${((x0 + x1) / 2).toFixed(1)}" y="${(yMid + 3.5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="${theme.fg}">${escapeXml(txt)}</text>`);
+              out.push(`<text x="${((x0 + x1) / 2).toFixed(1)}" y="${(yMid + 3.5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="${theme.fg}">${xmlText(txt)}</text>`);
             }
           }
         }
@@ -370,7 +365,7 @@ export function exportPlotSvg(
             const badge = `${reg.equation}  (R² = ${reg.r2.toFixed(4)})`;
             const bw = badge.length * 6.8 + 16;
             out.push(`<rect x="${(sub.x + 10).toFixed(1)}" y="${(sub.y + 10).toFixed(1)}" width="${bw.toFixed(1)}" height="24" rx="5" fill="${theme.bg}" fill-opacity="0.92" stroke="${theme.legendBorder}" stroke-width="1"/>`);
-            out.push(`<text x="${(sub.x + 18).toFixed(1)}" y="${(sub.y + 25.5).toFixed(1)}" font-size="11" font-weight="600" fill="${theme.fg}">${escapeXml(badge)}</text>`);
+            out.push(`<text x="${(sub.x + 18).toFixed(1)}" y="${(sub.y + 25.5).toFixed(1)}" font-size="11" font-weight="600" fill="${theme.fg}">${xmlText(badge)}</text>`);
           }
         }
       }
@@ -383,14 +378,14 @@ export function exportPlotSvg(
       const laneH = sub.height / Math.max(1, sub.traces.length);
       sub.traces.forEach((tr, idx) => {
         const yMid = sub.y + (idx + 0.5) * laneH;
-        out.push(`<text x="${(sub.x - 10).toFixed(1)}" y="${(yMid + 3.5).toFixed(1)}" text-anchor="end" font-size="${tickFontSize}" font-weight="600" fill="${tr.config.color}">${escapeXml(tr.config.label)}</text>`);
+        out.push(`<text x="${(sub.x - 10).toFixed(1)}" y="${(yMid + 3.5).toFixed(1)}" text-anchor="end" font-size="${tickFontSize}" font-weight="600" fill="${tr.config.color}">${xmlText(tr.config.label)}</text>`);
       });
     } else {
       if (showYTicks) {
         for (const tk of sub.yLeft.ticks) {
           const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
           out.push(`<line x1="${sub.x}" y1="${py.toFixed(1)}" x2="${(sub.x + 4.5 * tSign).toFixed(1)}" y2="${py.toFixed(1)}" stroke="${theme.spine}" stroke-width="1"/>`);
-          out.push(`<text x="${(sub.x - 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="${tickFontSize}" fill="${theme.muted}">${escapeXml(tk.label)}</text>`);
+          out.push(`<text x="${(sub.x - 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="end" font-size="${tickFontSize}" fill="${theme.muted}">${xmlText(tk.label)}</text>`);
         }
       }
       if (showYLabel && sub.yLeftLabel) {
@@ -402,7 +397,7 @@ export function exportPlotSvg(
           for (const tk of sub.yRight.ticks) {
             const py = mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true);
             out.push(`<line x1="${(sub.x + sub.width).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(sub.x + sub.width - 4.5 * tSign).toFixed(1)}" y2="${py.toFixed(1)}" stroke="${col}" stroke-width="1"/>`);
-            out.push(`<text x="${(sub.x + sub.width + 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="start" font-size="${tickFontSize}" fill="${col}">${escapeXml(tk.label)}</text>`);
+            out.push(`<text x="${(sub.x + sub.width + 8).toFixed(1)}" y="${(py + 3.5).toFixed(1)}" text-anchor="start" font-size="${tickFontSize}" fill="${col}">${xmlText(tk.label)}</text>`);
           }
         }
         if (showYLabel && sub.yRightLabel) {
@@ -425,7 +420,7 @@ export function exportPlotSvg(
         for (const tk of layout.xDomain.ticks) {
           const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
           out.push(`<line x1="${px.toFixed(1)}" y1="${(sub.y + sub.height).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(sub.y + sub.height - 4.5 * tSign).toFixed(1)}" stroke="${theme.spine}" stroke-width="1"/>`);
-          out.push(`<text x="${px.toFixed(1)}" y="${(sub.y + sub.height + 18).toFixed(1)}" text-anchor="middle" font-size="${tickFontSize}" fill="${theme.muted}">${escapeXml(tk.label)}</text>`);
+          out.push(`<text x="${px.toFixed(1)}" y="${(sub.y + sub.height + 18).toFixed(1)}" text-anchor="middle" font-size="${tickFontSize}" fill="${theme.muted}">${xmlText(tk.label)}</text>`);
         }
       }
       if (showXLabel && layout.xLabel) {
@@ -442,7 +437,7 @@ export function exportPlotSvg(
       const cy = legendBox.y + legendBox.height * 0.5;
       for (const it of legendBox.items) {
         out.push(`<line x1="${curX.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(curX + 16).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${it.config.color}" stroke-width="2.2"${svgDash(it.config.lineStyle)}/>`);
-        out.push(`<text x="${(curX + 21).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" font-size="${baseFont}" font-weight="500" fill="${theme.fg}">${escapeXml(it.config.label)}</text>`);
+        out.push(`<text x="${(curX + 21).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" font-size="${baseFont}" font-weight="500" fill="${theme.fg}">${xmlText(it.config.label)}</text>`);
         curX += it.config.label.length * baseFont * 0.58 + 32;
       }
     } else {
@@ -450,7 +445,7 @@ export function exportPlotSvg(
       legendBox.items.forEach((it, idx) => {
         const ry = legendBox.y + legendBox.itemY[idx];
         out.push(`<line x1="${(legendBox.x + legendBox.padX).toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(legendBox.x + legendBox.padX + 18).toFixed(1)}" y2="${ry.toFixed(1)}" stroke="${it.config.color}" stroke-width="2.2"${svgDash(it.config.lineStyle)}/>`);
-        out.push(`<text x="${(legendBox.x + legendBox.padX + 24).toFixed(1)}" y="${(ry + 3.5).toFixed(1)}" font-size="${baseFont}" font-weight="500" fill="${theme.fg}">${escapeXml(it.config.label)}</text>`);
+        out.push(`<text x="${(legendBox.x + legendBox.padX + 24).toFixed(1)}" y="${(ry + 3.5).toFixed(1)}" font-size="${baseFont}" font-weight="500" fill="${theme.fg}">${xmlText(it.config.label)}</text>`);
       });
     }
   }
@@ -488,7 +483,7 @@ export function exportPlotSvg(
       }
       out.push(`<polygon points="${px.toFixed(1)},${(py - 6).toFixed(1)} ${(px + 6).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + 6).toFixed(1)} ${(px - 6).toFixed(1)},${py.toFixed(1)}" fill="${col}" stroke="${theme.bg}" stroke-width="1.5"/>`);
       out.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="4" fill="${theme.axesBg}" fill-opacity="0.92" stroke="${col}" stroke-width="1"/>`);
-      out.push(`<text x="${(bx + 6).toFixed(1)}" y="${(by + 13.5).toFixed(1)}" font-size="10.5" font-weight="600" fill="${theme.fg}">${escapeXml(caption)}</text>`);
+      out.push(`<text x="${(bx + 6).toFixed(1)}" y="${(by + 13.5).toFixed(1)}" font-size="10.5" font-weight="600" fill="${theme.fg}">${xmlText(caption)}</text>`);
     } else {
       out.push(`<polygon points="${px.toFixed(1)},${(py - 6).toFixed(1)} ${(px + 6).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + 6).toFixed(1)} ${(px - 6).toFixed(1)},${py.toFixed(1)}" fill="${col}" stroke="${theme.bg}" stroke-width="1.5"/>`);
     }
@@ -522,7 +517,7 @@ export function exportPlotSvg(
       const tx = align === 'center' ? px + boxW / 2 : align === 'right' ? px + boxW - pad : px + pad;
       lines.forEach((line, li) => {
         const ty = topY + pad * 0.75 + (li + 0.78) * lineH;
-        out.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${col}">${escapeXml(line)}</text>`);
+        out.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${fontSize}" font-weight="${fontWeight}" fill="${col}">${xmlText(line)}</text>`);
       });
     } else {
       const px2 = mapValueToPx(ann.x2 ?? ann.x, layout.xDomain, sub.x, sub.width);
@@ -537,7 +532,7 @@ export function exportPlotSvg(
       if (ann.text) {
         const lines = ann.text.split('\n');
         lines.forEach((line, li) => {
-          out.push(`<text x="${px2.toFixed(1)}" y="${(py2 - 8 - (lines.length - 1 - li) * 14).toFixed(1)}" text-anchor="middle" font-size="${ann.fontSize ?? 11}" font-weight="600" fill="${col}">${escapeXml(line)}</text>`);
+          out.push(`<text x="${px2.toFixed(1)}" y="${(py2 - 8 - (lines.length - 1 - li) * 14).toFixed(1)}" text-anchor="middle" font-size="${ann.fontSize ?? 11}" font-weight="600" fill="${col}">${xmlText(line)}</text>`);
         });
       }
     }

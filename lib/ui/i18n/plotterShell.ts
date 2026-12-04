@@ -47,6 +47,8 @@ export const en = {
   'plotter.edit.editSpan': 'Edit region {name}',
   'plotter.edit.reorderTraces': 'Reorder traces',
   'plotter.edit.removeDataset': 'Remove file {name}',
+  // Export dialog (B3a, security.md X5).
+  'plotter.export.csvFormulaNote': "Names that start with =, +, - or @ get a leading ' so spreadsheets do not run them as formulas.",
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -96,4 +98,5 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.edit.editSpan': 'Endre området {name}',
   'plotter.edit.reorderTraces': 'Endre rekkefølgen på kurvene',
   'plotter.edit.removeDataset': 'Fjern filen {name}',
+  'plotter.export.csvFormulaNote': "Navn som starter med =, +, - eller @ får en ' foran, så regneark ikke kjører dem som formler.",
 };

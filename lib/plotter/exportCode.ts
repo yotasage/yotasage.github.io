@@ -5,18 +5,29 @@
  * despine, and inward/outward ticks.
  */
 
+import {
+  cleanForExport,
+  colourHex6,
+  FALLBACK_COLOUR,
+  oneOf,
+  pyColour,
+  pyNum,
+  pyStr,
+  texRuns,
+  texText,
+} from './escape';
 import { resolveSpanBounds } from './interaction';
 import { computePlotLayout, decimateSeries } from './layout';
+import { parseScientificRichText } from './richText';
 import { computePolynomialRegression } from './stats';
 import { CursorState, FigureConfig, LineStyle, ResolvedTrace } from './types';
 
-function escapeTex(s: string): string {
-  return s.replace(/([_%&#${}])/g, '\\$1');
+/** A label that may hold rich text (`V_{out}`, `x^2`) as TeX, built from the parsed runs, never copied raw. */
+function texRich(s: unknown): string {
+  return texRuns(parseScientificRichText(typeof s === 'string' ? s : s == null ? '' : String(s)));
 }
 
-function escapePy(s: string): string {
-  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-}
+const ALIGNS = ['left', 'center', 'right'] as const;
 
 /** Generate standalone TikZ / pgfplots LaTeX (.tex) document. */
 export function exportPlotTikz(
@@ -24,6 +35,7 @@ export function exportPlotTikz(
   figure: FigureConfig,
   cursors?: CursorState
 ): string {
+  ({ traces, figure } = cleanForExport(traces, figure));
   const layout = computePlotLayout(traces, figure, 960, 540);
   const analogSubs = layout.subplots.filter((s) => s.kind === 'analog');
   const subsToEmit = analogSubs.length > 0 ? analogSubs : layout.subplots;
@@ -50,7 +62,7 @@ export function exportPlotTikz(
 
   // Define trace colors upfront
   for (const tr of traces.filter((t) => t.config.visible)) {
-    const hex = tr.config.color.replace('#', '');
+    const hex = colourHex6(tr.config.color, FALLBACK_COLOUR);
     lines.push(`\\definecolor{c${tr.config.id.replace(/[^a-zA-Z0-9]/g, '')}}{HTML}{${hex}}`);
   }
 
@@ -66,9 +78,9 @@ export function exportPlotTikz(
     const header = [
       envOpen,
       !multiSub ? '  width=12cm, height=7cm,' : '',
-      sIdx === 0 && figure.title ? `  title={${escapeTex(figure.title)}},` : '',
-      isBottom && figure.showXLabel !== false ? `  xlabel={${escapeTex(layout.xLabel || figure.xLabel)}},` : '',
-      figure.showYLabel !== false && sub.yLeftLabel ? `  ylabel={${escapeTex(sub.yLeftLabel)}},` : '',
+      sIdx === 0 && figure.title ? `  title={${texRich(figure.title)}},` : '',
+      isBottom && figure.showXLabel !== false ? `  xlabel={${texRich(layout.xLabel || figure.xLabel)}},` : '',
+      figure.showYLabel !== false && sub.yLeftLabel ? `  ylabel={${texRich(sub.yLeftLabel)}},` : '',
       figure.showXTicks === false ? '  xticklabels={,,},' : '',
       figure.showYTicks === false ? '  yticklabels={,,},' : '',
       figure.xScale === 'log' ? '  xmode=log,' : '',
@@ -131,21 +143,21 @@ export function exportPlotTikz(
       }
       lines.push('};');
       if (figure.showLegend) {
-        lines.push(`\\addlegendentry{${escapeTex(tr.config.label)}}`);
+        lines.push(`\\addlegendentry{${texText(tr.config.label)}}`);
       }
     }
 
     // Markers & annotations for this subplot
     for (const m of figure.markers.filter((mk) => mk.subplot === sub.index)) {
-      const pinOpt = m.showLabel === false ? '' : `pin=45:{${escapeTex(m.label || 'M')}}, `;
+      const pinOpt = m.showLabel === false ? '' : `pin=45:{${texText(m.label || 'M')}}, `;
       lines.push(
         `\\node[${pinOpt}circle, fill, inner sep=1.6pt] at (axis cs:${m.x.toPrecision(6)},${m.y.toPrecision(6)}) {};`
       );
     }
     for (const ann of figure.annotations.filter((a) => a.subplot === sub.index)) {
       if (ann.kind === 'textbox') {
-        const texBody = ann.text.split('\n').map(escapeTex).join(' \\\\ ');
-        const align = ann.textAlign ?? 'left';
+        const texBody = String(ann.text ?? '').split('\n').map(texText).join(' \\\\ ');
+        const align = oneOf(ann.textAlign, ALIGNS, 'left');
         lines.push(
           `\\node[draw, fill=white, align=${align}, font=\\footnotesize, anchor=west] at (axis cs:${ann.x.toPrecision(6)},${ann.y.toPrecision(6)}) {${texBody}};`
         );
@@ -153,7 +165,7 @@ export function exportPlotTikz(
         const x2 = ann.x2 ?? ann.x;
         const y2 = ann.y2 ?? ann.y;
         lines.push(
-          `\\draw[->, thick] (axis cs:${x2.toPrecision(6)},${y2.toPrecision(6)}) node[above, font=\\footnotesize] {${escapeTex(ann.text)}} -- (axis cs:${ann.x.toPrecision(6)},${ann.y.toPrecision(6)});`
+          `\\draw[->, thick] (axis cs:${x2.toPrecision(6)},${y2.toPrecision(6)}) node[above, font=\\footnotesize] {${texText(ann.text)}} -- (axis cs:${ann.x.toPrecision(6)},${ann.y.toPrecision(6)});`
         );
       }
     }
@@ -172,6 +184,7 @@ export function generateMatplotlibCode(
   figure: FigureConfig,
   cursors?: CursorState
 ): string {
+  ({ traces, figure } = cleanForExport(traces, figure));
   const layout = computePlotLayout(traces, figure, 960, 540);
   const visible = traces.filter((t) => t.config.visible);
   const nSub = layout.subplots.length;
@@ -216,13 +229,13 @@ export function generateMatplotlibCode(
     for (const span of figure.spans.filter((sp) => sp.subplot === sub.index)) {
       const { min, max, label, active } = resolveSpanBounds(span, cursors);
       if (!active) continue;
-      const col = span.color.startsWith('#') ? span.color : '#10b981';
+      const col = pyColour(span.color, '#10b981');
       const alpha = typeof span.opacity === 'number' ? Math.max(0.02, Math.min(0.85, span.opacity)) : 0.16;
-      const lbl = span.showLabel !== false && label ? `, label="${escapePy(label)}"` : '';
+      const lbl = span.showLabel !== false && label ? `, label=${pyStr(label)}` : '';
       if (span.orientation === 'v') {
-        lines.push(`${axVar}.axvspan(${min}, ${max}, color="${col}", alpha=${alpha.toFixed(2)}${lbl})`);
+        lines.push(`${axVar}.axvspan(${pyNum(min)}, ${pyNum(max)}, color=${col}, alpha=${alpha.toFixed(2)}${lbl})`);
       } else {
-        lines.push(`${axVar}.axhspan(${min}, ${max}, color="${col}", alpha=${alpha.toFixed(2)}${lbl})`);
+        lines.push(`${axVar}.axhspan(${pyNum(min)}, ${pyNum(max)}, color=${col}, alpha=${alpha.toFixed(2)}${lbl})`);
       }
     }
 
@@ -230,13 +243,13 @@ export function generateMatplotlibCode(
     if (figure.mode === 'eye' && sub.traces.length > 0) {
       const colName = traceColIndex.get(sub.traces[0].config.id) ?? 'y_1';
       lines.push(
-        `# Fold signal into ${figure.eye.uiSpan}-UI eye diagram`,
-        `ui = ${figure.eye.uiPeriod}`,
-        `span = ${figure.eye.uiSpan} * ui`,
-        `phase = np.mod(df["x"] - ${figure.eye.triggerOffset}, span)`,
+        `# Fold signal into ${pyNum(figure.eye.uiSpan, 2)}-UI eye diagram`,
+        `ui = ${pyNum(figure.eye.uiPeriod, 1)}`,
+        `span = ${pyNum(figure.eye.uiSpan, 2)} * ui`,
+        `phase = np.mod(df["x"] - ${pyNum(figure.eye.triggerOffset)}, span)`,
         `splits = np.where(np.diff(phase) < 0)[0] + 1`,
         `for px, py in zip(np.split(phase, splits), np.split(df["${colName}"].to_numpy(), splits)):`,
-        `    ${axVar}.plot(px, py, color="${sub.traces[0].config.color}", lw=${sub.traces[0].config.lineWidth.toFixed(1)}, alpha=${Math.max(0.2, sub.traces[0].config.opacity).toFixed(2)})`
+        `    ${axVar}.plot(px, py, color=${pyColour(sub.traces[0].config.color, FALLBACK_COLOUR)}, lw=${sub.traces[0].config.lineWidth.toFixed(1)}, alpha=${Math.max(0.2, sub.traces[0].config.opacity).toFixed(2)})`
       );
     } else if (figure.mode === 'xy' && sub.traces.length >= 2) {
       const xSrc = sub.traces.find((t) => t.config.id === figure.xyXTraceId) ?? sub.traces[0];
@@ -245,41 +258,42 @@ export function generateMatplotlibCode(
         if (tr.config.id === xSrc.config.id) continue;
         const yCol = traceColIndex.get(tr.config.id) ?? 'y_2';
         lines.push(
-          `${axVar}.plot(df["${xCol}"], df["${yCol}"], color="${tr.config.color}", lw=${tr.config.lineWidth.toFixed(1)}, label="${escapePy(tr.config.label)}")`
+          `${axVar}.plot(df["${xCol}"], df["${yCol}"], color=${pyColour(tr.config.color, FALLBACK_COLOUR)}, lw=${tr.config.lineWidth.toFixed(1)}, label=${pyStr(tr.config.label)})`
         );
       }
     } else {
       sub.traces.forEach((tr, tIdx) => {
         const axisVar = tr.config.yAxis === 'right' && hasRight ? ax2Var : axVar;
         const colName = traceColIndex.get(tr.config.id) ?? `y_${tIdx + 1}`;
-        const label = escapePy(tr.config.label);
-        const ls = lsMap[tr.config.lineStyle];
+        const label = pyStr(tr.config.label);
+        const color = pyColour(tr.config.color, FALLBACK_COLOUR);
+        const ls = pyStr(lsMap[tr.config.lineStyle] ?? '-');
         if (figure.mode === 'scatter') {
           lines.push(
-            `${axisVar}.scatter(df["x"], df["${colName}"], s=${(tr.config.markerSize * 6).toFixed(0)}, color="${tr.config.color}", alpha=${tr.config.opacity.toFixed(2)}, label="${label}")`
+            `${axisVar}.scatter(df["x"], df["${colName}"], s=${(tr.config.markerSize * 6).toFixed(0)}, color=${color}, alpha=${tr.config.opacity.toFixed(2)}, label=${label})`
           );
         } else if (figure.mode === 'step') {
           lines.push(
-            `${axisVar}.step(df["x"], df["${colName}"], where="post", color="${tr.config.color}", lw=${tr.config.lineWidth.toFixed(1)}, ls="${ls}", label="${label}")`
+            `${axisVar}.step(df["x"], df["${colName}"], where="post", color=${color}, lw=${tr.config.lineWidth.toFixed(1)}, ls=${ls}, label=${label})`
           );
         } else if (figure.mode === 'stem') {
-          lines.push(`${axisVar}.stem(df["x"], df["${colName}"], linefmt="${tr.config.color}", label="${label}")`);
+          lines.push(`${axisVar}.stem(df["x"], df["${colName}"], linefmt=${color}, label=${label})`);
         } else if (figure.mode === 'bar') {
-          lines.push(`${axisVar}.bar(df["x"], df["${colName}"], color="${tr.config.color}", alpha=${tr.config.opacity.toFixed(2)}, label="${label}")`);
+          lines.push(`${axisVar}.bar(df["x"], df["${colName}"], color=${color}, alpha=${tr.config.opacity.toFixed(2)}, label=${label})`);
         } else if (figure.mode === 'area') {
           lines.push(
-            `${axisVar}.plot(df["x"], df["${colName}"], color="${tr.config.color}", lw=${tr.config.lineWidth.toFixed(1)}, label="${label}")`,
-            `${axisVar}.fill_between(df["x"], df["${colName}"], color="${tr.config.color}", alpha=${(0.2 * tr.config.opacity).toFixed(2)})`
+            `${axisVar}.plot(df["x"], df["${colName}"], color=${color}, lw=${tr.config.lineWidth.toFixed(1)}, label=${label})`,
+            `${axisVar}.fill_between(df["x"], df["${colName}"], color=${color}, alpha=${(0.2 * tr.config.opacity).toFixed(2)})`
           );
         } else if (figure.mode === 'histogram') {
           if (tIdx === 0) {
             lines.push(
-              `${axVar}.hist(df["${colName}"], bins=${figure.histogram.bins}, density=${figure.histogram.density ? 'True' : 'False'}, color="${tr.config.color}", alpha=0.8, edgecolor="white", label="${label}")`
+              `${axVar}.hist(df["${colName}"], bins=${pyNum(figure.histogram.bins, 40)}, density=${figure.histogram.density ? 'True' : 'False'}, color=${color}, alpha=0.8, edgecolor="white", label=${label})`
             );
           }
         } else {
           lines.push(
-            `${axisVar}.plot(df["x"], df["${colName}"], color="${tr.config.color}", lw=${tr.config.lineWidth.toFixed(1)}, ls="${ls}", alpha=${tr.config.opacity.toFixed(2)}, label="${label}")`
+            `${axisVar}.plot(df["x"], df["${colName}"], color=${color}, lw=${tr.config.lineWidth.toFixed(1)}, ls=${ls}, alpha=${tr.config.opacity.toFixed(2)}, label=${label})`
           );
         }
       });
@@ -292,9 +306,9 @@ export function generateMatplotlibCode(
         const colName = traceColIndex.get(target.config.id) ?? 'y_1';
         const reg = computePolynomialRegression(target.x, target.y, figure.regression.degree, layout.xDomain.min, layout.xDomain.max);
         lines.push(
-          `poly_c = np.polyfit(df["x"], df["${colName}"], ${figure.regression.degree})`,
+          `poly_c = np.polyfit(df["x"], df["${colName}"], ${pyNum(figure.regression.degree, 1)})`,
           `x_fit = np.linspace(df["x"].min(), df["x"].max(), 200)`,
-          `${axVar}.plot(x_fit, np.polyval(poly_c, x_fit), "--", color="#e11d48", lw=2.0, label="${escapePy(reg ? `Fit (R^2=${reg.r2.toFixed(4)})` : 'Polynomial Fit')}")`
+          `${axVar}.plot(x_fit, np.polyval(poly_c, x_fit), "--", color="#e11d48", lw=2.0, label=${pyStr(reg ? `Fit (R^2=${reg.r2.toFixed(4)})` : 'Polynomial Fit')})`
         );
       }
     }
@@ -302,18 +316,18 @@ export function generateMatplotlibCode(
     // Reference lines
     for (const ref of figure.refLines.filter((r) => r.subplot === sub.index)) {
       if (ref.orientation === 'h') {
-        lines.push(`${axVar}.axhline(${ref.value}, color="${ref.color}", ls="--", lw=1.2, label="${escapePy(ref.label)}")`);
+        lines.push(`${axVar}.axhline(${pyNum(ref.value)}, color=${pyColour(ref.color, '#64748b')}, ls="--", lw=1.2, label=${pyStr(ref.label)})`);
       } else {
-        lines.push(`${axVar}.axvline(${ref.value}, color="${ref.color}", ls="--", lw=1.2, label="${escapePy(ref.label)}")`);
+        lines.push(`${axVar}.axvline(${pyNum(ref.value)}, color=${pyColour(ref.color, '#64748b')}, ls="--", lw=1.2, label=${pyStr(ref.label)})`);
       }
     }
 
-    if (sIdx === 0 && figure.title) lines.push(`${axVar}.set_title("${escapePy(figure.title)}")`);
+    if (sIdx === 0 && figure.title) lines.push(`${axVar}.set_title(${pyStr(figure.title)})`);
     if (figure.showYLabel !== false && sub.yLeftLabel) {
-      lines.push(`${axVar}.set_ylabel("${escapePy(sub.yLeftLabel)}")`);
+      lines.push(`${axVar}.set_ylabel(${pyStr(sub.yLeftLabel)})`);
     }
     if (hasRight && figure.showYLabel !== false && (sub.yRightLabel || figure.yRightLabel)) {
-      lines.push(`${ax2Var}.set_ylabel("${escapePy(sub.yRightLabel || figure.yRightLabel)}")`);
+      lines.push(`${ax2Var}.set_ylabel(${pyStr(sub.yRightLabel || figure.yRightLabel)})`);
     }
     if (figure.yLeftScale === 'log') lines.push(`${axVar}.set_yscale("log")`);
     if (figure.tickDirection === 'in') lines.push(`${axVar}.tick_params(direction="in")`);
@@ -338,31 +352,35 @@ export function generateMatplotlibCode(
             ? [figure.homeYLeftLim[0], figure.homeYLeftLim[1]]
             : null)
         : null);
-    if (effYLim) lines.push(`${axVar}.set_ylim(${effYLim[0]}, ${effYLim[1]})`);
+    if (effYLim) lines.push(`${axVar}.set_ylim(${pyNum(effYLim[0])}, ${pyNum(effYLim[1], 1)})`);
 
     for (const m of figure.markers.filter((mk) => mk.subplot === sub.index)) {
+      const mc = pyColour(m.color, '#dc2626');
       lines.push(
-        `${axVar}.scatter([${m.x}], [${m.y}], marker="D", s=42, color="${m.color}", zorder=6)`
+        `${axVar}.scatter([${pyNum(m.x)}], [${pyNum(m.y)}], marker="D", s=42, color=${mc}, zorder=6)`
       );
       if (m.showLabel !== false) {
-        const lbl = escapePy(m.label || 'M');
+        const lbl = pyStr(m.label || 'M');
         const ox = typeof m.labelDx === 'number' ? Math.round(m.labelDx) : 8;
         const oy = typeof m.labelDy === 'number' ? Math.round(-m.labelDy) : 8;
         lines.push(
-          `${axVar}.annotate("${lbl}", xy=(${m.x}, ${m.y}), xytext=(${ox}, ${oy}), textcoords="offset points", fontsize=9, arrowprops=dict(arrowstyle="-", color="${m.color}", lw=0.8), bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="${m.color}", alpha=0.9))`
+          `${axVar}.annotate(${lbl}, xy=(${pyNum(m.x)}, ${pyNum(m.y)}), xytext=(${ox}, ${oy}), textcoords="offset points", fontsize=9, arrowprops=dict(arrowstyle="-", color=${mc}, lw=0.8), bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=${mc}, alpha=0.9))`
         );
       }
     }
 
     for (const ann of figure.annotations.filter((a) => a.subplot === sub.index)) {
-      const txt = escapePy(ann.text).replace(/\n/g, '\\n');
+      const txt = pyStr(ann.text);
+      const ac = pyColour(ann.color, '#0f172a');
+      const ax = pyNum(ann.x);
+      const ay = pyNum(ann.y);
       if (ann.kind === 'textbox') {
         lines.push(
-          `${axVar}.text(${ann.x}, ${ann.y}, "${txt}", color="${ann.color}", fontsize=${ann.fontSize ?? 10}, fontweight="${ann.fontWeight ?? 'bold'}", ha="${ann.textAlign ?? 'left'}", va="center", bbox=dict(boxstyle="round,pad=0.3", fc="${ann.bgColor || 'white'}", ec="${ann.color}", lw=${ann.borderWidth ?? 1.2}, alpha=${(ann.bgOpacity ?? 0.92).toFixed(2)}))`
+          `${axVar}.text(${ax}, ${ay}, ${txt}, color=${ac}, fontsize=${pyNum(ann.fontSize, 10)}, fontweight=${pyStr(oneOf(ann.fontWeight, ['normal', 'bold'] as const, 'bold'))}, ha=${pyStr(oneOf(ann.textAlign, ALIGNS, 'left'))}, va="center", bbox=dict(boxstyle="round,pad=0.3", fc=${pyColour(ann.bgColor || 'white', '#ffffff')}, ec=${ac}, lw=${pyNum(ann.borderWidth, 1.2)}, alpha=${(ann.bgOpacity ?? 0.92).toFixed(2)}))`
         );
       } else {
         lines.push(
-          `${axVar}.annotate("${txt}", xy=(${ann.x}, ${ann.y}), xytext=(${ann.x2 ?? ann.x}, ${ann.y2 ?? ann.y}), arrowprops=dict(arrowstyle="->", color="${ann.color}", lw=1.6), color="${ann.color}", fontsize=${ann.fontSize ?? 10})`
+          `${axVar}.annotate(${txt}, xy=(${ax}, ${ay}), xytext=(${pyNum(ann.x2 ?? ann.x)}, ${pyNum(ann.y2 ?? ann.y)}), arrowprops=dict(arrowstyle="->", color=${ac}, lw=1.6), color=${ac}, fontsize=${pyNum(ann.fontSize, 10)})`
         );
       }
     }
@@ -378,7 +396,7 @@ export function generateMatplotlibCode(
 
   const bottomAx = multiSub ? `axes[${nSub - 1}]` : 'ax';
   if (figure.showXLabel !== false && (layout.xLabel || figure.xLabel)) {
-    lines.push(`${bottomAx}.set_xlabel("${escapePy(layout.xLabel || figure.xLabel)}")`);
+    lines.push(`${bottomAx}.set_xlabel(${pyStr(layout.xLabel || figure.xLabel)})`);
   }
   if (figure.showXTicks === false) lines.push(`${bottomAx}.tick_params(axis="x", labelbottom=False)`);
   if (figure.showYTicks === false) lines.push(`${bottomAx}.tick_params(axis="y", labelleft=False)`);
@@ -388,7 +406,7 @@ export function generateMatplotlibCode(
     (figure.homeXLim && figure.homeXLim[0] != null && figure.homeXLim[1] != null
       ? [figure.homeXLim[0], figure.homeXLim[1]]
       : null);
-  if (effXLim) lines.push(`${bottomAx}.set_xlim(${effXLim[0]}, ${effXLim[1]})`);
+  if (effXLim) lines.push(`${bottomAx}.set_xlim(${pyNum(effXLim[0])}, ${pyNum(effXLim[1], 1)})`);
 
   lines.push('fig.tight_layout()', 'fig.savefig("figure.png", dpi=300)', 'plt.show()');
   return lines.join('\n');

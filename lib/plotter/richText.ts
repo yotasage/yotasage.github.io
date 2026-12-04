@@ -4,6 +4,8 @@
  * and common LaTeX-style Greek/math tokens (`\mu`, `\Omega`, `\Delta`, `\pi`, `\pm`, etc.).
  */
 
+import { xmlText } from './escape';
+
 export interface RichRun {
   text: string;
   script: 'normal' | 'sub' | 'sup';
@@ -129,19 +131,16 @@ export function drawRichTextCanvas(
   ctx.textAlign = prevAlign;
 }
 
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 export function renderRichTextSvgInner(text: string, baseFontSize: number): string {
   const runs = parseScientificRichText(text);
-  if (runs.length === 1 && runs[0].script === 'normal') return escapeXml(runs[0].text);
+  if (runs.length === 1 && runs[0].script === 'normal') return xmlText(runs[0].text);
   const subSize = Math.max(7.5, baseFontSize * 0.72).toFixed(1);
   return runs
     .map((run) => {
-      if (run.script === 'normal') return escapeXml(run.text);
+      if (run.script === 'normal') return xmlText(run.text);
       const shift = run.script === 'sub' ? 'sub' : 'super';
-      return `<tspan baseline-shift="${shift}" font-size="${subSize}">${escapeXml(run.text)}</tspan>`;
+      return `<tspan baseline-shift="${shift}" font-size="${subSize}">${xmlText(run.text)}</tspan>`;
     })
     .join('');
 }

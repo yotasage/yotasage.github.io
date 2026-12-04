@@ -40,10 +40,11 @@ One line per file: what it does and its main exports, as of commit `1fa5977` (20
 
 ## lib/plotter/ — export and workers
 
-- [exporters.ts](../../lib/plotter/exporters.ts) (6.7 kB): PNG export and clipboard copy, delimited export, matplotlib ZIP bundle, `PHYSICAL_SIZE_PRESETS`, `triggerDownload`.
-- [exportSvg.ts](../../lib/plotter/exportSvg.ts) (33.8 kB): `exportPlotSvg` (own walk of the figure; colours unescaped, F33).
-- [exportPdf.ts](../../lib/plotter/exportPdf.ts) (26.1 kB): `exportPlotPdf` (own walk; skips outside-top legends, F19).
-- [exportCode.ts](../../lib/plotter/exportCode.ts) (18.6 kB): `exportPlotTikz` and `generateMatplotlibCode` with `escapeTex` / `escapePy` (incomplete, F31, F32).
+- [escape.ts](../../lib/plotter/escape.ts) (13.4 kB, B3a): every escaping and validation function the exporters use for document values (security.md §3): `pyStr`, `pyNum`, `pyColour` (X1); `texText`, `texRuns` (X2); `xmlText`, `xmlAttr` (X3); `pdfText` (X4); `csvCell` (X5: formula prefix and quoting); `parseColour`, `safeColour`, `colourHex`, `colourHex6`, `colourRgb01`, `finiteOr`, `oneOf`; `cleanForExport(traces, figure)`, which each exporter calls first (colours validated, numbers finite, annotation enums checked, inputs untouched). Imports only types; `richText.ts` imports `xmlText` from it.
+- [exporters.ts](../../lib/plotter/exporters.ts) (6.9 kB): PNG export and clipboard copy, delimited export (header cells through `csvCell`), matplotlib ZIP bundle, `PHYSICAL_SIZE_PRESETS`, `triggerDownload`.
+- [exportSvg.ts](../../lib/plotter/exportSvg.ts) (33.7 kB): `exportPlotSvg` (own walk of the figure; inputs through `cleanForExport`, text through `xmlText` since B3a).
+- [exportPdf.ts](../../lib/plotter/exportPdf.ts) (25.4 kB): `exportPlotPdf` (own walk; skips outside-top legends, F19; inputs through `cleanForExport`, text through `pdfText` and pdf-lib's own string encoding, colours through `colourRgb01`).
+- [exportCode.ts](../../lib/plotter/exportCode.ts) (19.4 kB): `exportPlotTikz` (`texText`, rich labels through `texRuns`, `colourHex6`) and `generateMatplotlibCode` (`pyStr`, `pyNum`, `pyColour`); generated column names `y_1`, `y_2`.
 - [worker.ts](../../lib/plotter/worker.ts) (3.2 kB): worker entry: `parseBuffer` (raw, npy, npz, wav, vcd, text), `parseText` (with CSV mapping), `evalMath`; replies not transferred (F11).
 - [workerClient.ts](../../lib/plotter/workerClient.ts) (4.7 kB): `parseWaveformFileAsync`, `parseWaveformTextAsync`, `evaluateExpressionAsync` (promise wrappers, fallback without a worker).
 
@@ -62,8 +63,9 @@ One line per file: what it does and its main exports, as of commit `1fa5977` (20
 - [upgrades.test.ts](../../lib/plotter/upgrades.test.ts) (22.6 kB, 14 tests): SI number parsing, theme resolution, `decimateSeries`, DSP filters, history and zoom history, CSV mapper, workspace round trip, span export in all four exporters, span and cursor hit tests, marker labels, cross-subplot box zoom, view reset.
 
 - [history.test.ts](../../lib/plotter/history.test.ts) (21.1 kB, B2a, 10 tests, about 0.2 s): undo stack gestures and limit, seeded property tests of the session (N Undos return the first document, Redo the last, labels in order, no entry without a change, cancel restores, view and cursors never touch undo), F2/F3 on the engine, per-figure routing, view split/merge, v1 workspace upgrade and v2 round trip, drag labels translated.
+- [escape.test.ts](../../lib/plotter/escape.test.ts) (7.8 kB, B3a, 10 tests): `pyStr` read back for hostile strings, `pyNum`, colour forms and fallbacks, TeX specials and control sequences, rich runs, XML text and attributes, `pdfText`, `csvCell` prefix and quoting, `cleanForExport` without touching its inputs.
 - [fixes.test.ts](../../lib/plotter/fixes.test.ts) (B1, 6 tests): legend positions and old names (also through a workspace), legend corners, one legend over stacked lanes, the Histogram/Eye trace, chip names the formula reader accepts and inserts at the caret.
 
 Run by `npm test` (`scripts/run-unit-tests.mjs`).
 
-- **Harness** `scripts/harness/plotter/` (S1a): `npm run fixtures`, `npm run real`, `npm run check` (readers on every fixture, history and drag properties, transforms, pyramid, FFT handoff, export escaping, workspace and archive limits, with F2, F3 (the page's call pattern, until B2b), F30–F34 as expected failures; F2/F3 on the engine API pass since B2a); files in [modules-harness.md](modules-harness.md), fixtures in [test-files.md](test-files.md). The browser part (`npm run ui`, `npm run perf`) is S1b.
+- **Harness** `scripts/harness/plotter/` (S1a): `npm run fixtures`, `npm run real`, `npm run check` (readers on every fixture, history and drag properties, transforms, pyramid, FFT handoff, export escaping, workspace and archive limits, with F30 and F34 as expected failures (F31–F33 pass since B3a); F2/F3 on the engine API pass since B2a); files in [modules-harness.md](modules-harness.md), fixtures in [test-files.md](test-files.md). The browser part (`npm run ui`, `npm run perf`) is S1b.

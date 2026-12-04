@@ -145,7 +145,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | S2 | Screenshot matrix and baseline benchmark | Done (Claude, 2026-12-04; notes-S2.md) |
 | B1 | Small bug fixes (legend values, legend over lanes, chips at the caret, icons, hint text) | Done (F1, F14, F15, F17, F18, F24 text, F46 label, F50) |
 | B2 | Undo model (D3, D4, D37, D41) | Done (B2a engine c6645f0, B2b page; F2, F3; notes-B2.md) |
-| B3 | Security fixes (D33) | Not started |
+| B3 | Security fixes (D33) | B3a (exports, X1–X5) done; B3b (imports) next |
 | P1 | Main-thread quick wins (memo, tab gating, decoder cache, zoomed Y by pyramid, autosave split, transfers) | Not started |
 | | **Checkpoint 1: the owner compares `plotter` with `main`; the owner uses the tool for a few days** | |
 | P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | Not started |

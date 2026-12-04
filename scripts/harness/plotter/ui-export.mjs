@@ -1,6 +1,7 @@
 // npm run ui, area "export": every format of the export dialog (ExportModal.tsx) on the preset plot. A download must
 // happen and its bytes must be the format: PNG signature, SVG read by the strict XML reader of the security checks,
 // PDF header, TikZ picture, Python with matplotlib, ZIP signature, CSV/TSV header with its separator, workspace JSON.
+// Also (B3a) the SVG read by the browser's DOMParser and the CSV/TSV line about the formula prefix (security.md X3, X5).
 
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,6 +38,10 @@ export async function runExport(browser, base) {
         if (!offered.length) offered.push(...(await page.locator('[data-testid^=export-fmt-]').evaluateAll((els) => els.map((e) => e.dataset.testid.replace('export-fmt-', '')))));
       }
       await page.click(`[data-testid=export-fmt-${id}]`);
+      if (id === 'csv' || id === 'tsv') {
+        const said = (await page.locator('[data-testid=export-csv-note]').textContent({ timeout: 3000 }).catch(() => '')) ?? '';
+        expect(`${id}: the dialog says in one line that formula-like names get a leading ' (X5)`, [/=/.test(said) && /'/.test(said) ? '' : `note ${JSON.stringify(said)}`], said);
+      }
       const [dl] = await Promise.all([
         page.waitForEvent('download', { timeout: 20000 }),
         page.click('[data-testid=export-download-btn]'),
@@ -45,6 +50,13 @@ export async function runExport(browser, base) {
       await dl.saveAs(file);
       const bytes = readFileSync(file);
       expect(`${id}: downloads a non-empty file of its type`, [bytes.length ? '' : 'empty file', ...(bytes.length ? check(bytes) : [])], `${dl.suggestedFilename()}, ${bytes.length} bytes`);
+      if (id === 'svg') {
+        const err = await page.evaluate((t) => {
+          const pe = new DOMParser().parseFromString(t, 'image/svg+xml').getElementsByTagName('parsererror')[0];
+          return pe ? (pe.textContent || 'parsererror').slice(0, 160) : '';
+        }, bytes.toString('utf8'));
+        expect("svg: the browser's DOMParser reads it as XML (X3)", [err]);
+      }
     }
     const unchecked = offered.filter((f) => !(f in FORMATS));
     expect('every offered format is checked', unchecked.map((f) => `format ${f} has no check`), offered.join(', '));

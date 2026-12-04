@@ -1,11 +1,14 @@
-// Security checks of docs/plotter/security.md §7 that run in Node: export escaping (X1 Python, X2 TikZ, X3 SVG,
-// X5 CSV), workspace validation (I1, F30), archive limits (I2, F34) in a guarded child process, and the I4/I5 grep.
+// Security checks of docs/plotter/security.md §7 that run in Node: export escaping through lib/plotter/escape.ts
+// (X1 Python, X2 TikZ with a pdflatex -no-shell-escape compile when pdflatex is on PATH, X3 SVG, X4 PDF, X5 CSV/TSV),
+// workspace validation (I1, F30), archive limits (I2, F34) in a guarded child process, and the I4/I5 grep.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import * as importedCode from '../../../lib/plotter/exportCode.ts';
 import * as importedExporters from '../../../lib/plotter/exporters.ts';
+import * as importedPdf from '../../../lib/plotter/exportPdf.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedSvg from '../../../lib/plotter/exportSvg.ts';
 import * as importedWorkspace from '../../../lib/plotter/workspace.ts';
@@ -14,6 +17,7 @@ import { expect, expectFail, guard, HERE, manifest, note, OUT, ROOT, section, sk
 
 const code = importedCode.default ?? importedCode;
 const exporters = importedExporters.default ?? importedExporters;
+const pdfMod = importedPdf.default ?? importedPdf;
 const presets = importedPresets.default ?? importedPresets;
 const svgMod = importedSvg.default ?? importedSvg;
 const workspace = importedWorkspace.default ?? importedWorkspace;
@@ -102,6 +106,20 @@ export async function runSecurityChecks() {
   const figure = () => presets.createBaseFigure({ title: 'Hostile' });
 
   section('export escaping');
+  const hostileFigure = () => {
+    const fig = figure();
+    fig.title = 'title "q" \\ \n line';
+    fig.markers = [{ id: 'm1', x: 1e-5, y: 0.5, label: 'M") ; __import__("os")', color: HOSTILE_COLOUR, subplot: 0 }];
+    fig.annotations = [
+      { id: 'a1', kind: 'textbox', x: 2e-5, y: 0, text: 'box "x"\nline2 \\', color: '#123456', bgColor: 'white" onload="x', textAlign: 'evil", x="', fontWeight: 'bold', fontSize: 9, subplot: 0 },
+      { id: 'a2', kind: 'arrow', x: 3e-5, y: 0, x2: 4e-5, y2: 0.5, text: 'arrow\'s', color: HOSTILE_COLOUR, subplot: 0 },
+    ];
+    fig.refLines = [{ id: 'r1', orientation: 'h', value: 0.2, label: 'ref "\\"', color: HOSTILE_COLOUR, subplot: 0 }];
+    fig.spans = [{ id: 's1', orientation: 'v', min: 1e-5, max: 2e-5, label: 'span\n"x"', color: HOSTILE_COLOUR, subplot: 0 }];
+    return fig;
+  };
+  const BAD_CALLS = ['__import__', 'exec', 'eval', 'open', 'compile', 'system'];
+
   await guard('X1', () => {
     const py = findPython();
     if (!py) { skip('X1 Python export parses', 'no Python found'); return; }
@@ -112,43 +130,100 @@ export async function runSecurityChecks() {
       return JSON.parse(r.stdout.trim() || '{"ok":false,"error":"no output"}');
     };
     const a = parse(code.generateMatplotlibCode(makeTraces(LABELS), figure()), 'x1-labels.py');
-    expectFail('F31', 'X1 hostile labels: the script parses and its strings equal the labels',
+    expect('X1 hostile labels: the script parses and its strings equal the labels',
       a.ok ? LABELS.filter((l) => !a.strings.includes(l)).map((l) => `label ${JSON.stringify(l)} not a string constant`) : [`does not parse: ${a.error}`]);
     const b = parse(code.generateMatplotlibCode(makeTraces(['v'], HOSTILE_COLOUR), figure()), 'x1-colour.py');
-    const bad = b.ok ? b.calls.filter((c) => ['__import__', 'exec', 'eval', 'open', 'compile'].includes(c)) : [];
-    expectFail('F31', 'X1 hostile colour: the script parses and calls nothing it should not',
+    const bad = b.ok ? [...b.calls, ...b.attrs].filter((c) => BAD_CALLS.includes(c)) : [];
+    expect('X1 hostile colour: the script parses and calls nothing it should not',
       b.ok ? bad.map((c) => `the colour injects a call to ${c}()`) : [`does not parse: ${b.error}`]);
+    const fig = hostileFigure();
+    const c = parse(code.generateMatplotlibCode(makeTraces(LABELS, HOSTILE_COLOUR), fig, { enabled: true, a: 0, b: 1e-4 }), 'x1-figure.py');
+    const want = [...LABELS, fig.title, 'box "x"\nline2 \\', 'arrow\'s', 'ref "\\"', 'span\n"x"', 'M") ; __import__("os")'];
+    const badC = c.ok ? [...c.calls, ...c.attrs].filter((n) => BAD_CALLS.includes(n)) : [];
+    expect('X1 hostile markers, text boxes, arrows, reference lines and spans: parses, keeps the texts, calls nothing it should not',
+      c.ok ? [...want.filter((l) => !c.strings.includes(l)).map((l) => `text ${JSON.stringify(l)} not a string constant`), ...badC.map((n) => `injected call ${n}()`)] : [`does not parse: ${c.error}`],
+      `${c.strings?.length ?? 0} string constants`);
   });
 
   await guard('X2', () => {
-    const FORBIDDEN = /\\(input|include|write|openout|catcode|csname)(?![A-Za-z])/g;
+    const FORBIDDEN = /\\(input|include|write|openout|catcode|csname|immediate|def|read|openin|special|directlua|usepackage)(?![A-Za-z])/g;
     const plain = code.exportPlotTikz(makeTraces(['plain']), figure());
     const baseHits = (plain.match(FORBIDDEN) ?? []).length;
-    const labels = ['\\input{/etc/passwd}', '\\immediate\\write18{calc}', 'a^b~c', '\\catcode`\\@=11'];
-    const fig = figure();
+    const labels = ['\\input{/etc/passwd}', '\\immediate\\write18{calc}', 'a^b~c', '\\catcode`\\@=11', '5 µs ± 1 Ω, 50 % & #1 $x$ <a|b>', 'line\n\nbreak'];
+    const fig = hostileFigure();
     fig.title = labels[0];
-    const tex = code.exportPlotTikz(makeTraces(labels), fig);
+    fig.xLabel = 'V_{out} 10^{-3} \\csname x\\endcsname';
+    fig.showLegend = true;
+    const tex = code.exportPlotTikz(makeTraces(labels, HOSTILE_COLOUR), fig);
     const hits = (tex.match(FORBIDDEN) ?? []).length - baseHits;
     const loose = ['^', '~'].filter((ch) => tex.includes(`a${ch}`) || tex.includes(`${ch}c`));
-    expectFail('F32', 'X2 hostile labels in TikZ: no forbidden control sequence, ^ and ~ escaped',
-      [hits > 0 ? `${hits} forbidden control sequence(s) from labels` : '', loose.length ? `${loose.join(' ')} left raw` : '']);
-    note('X2 pdflatex compile', 'not run in S1a (one check per item); the string check above stands for it');
+    expect('X2 hostile labels in TikZ: no forbidden control sequence, ^ and ~ escaped',
+      [hits > 0 ? `${hits} forbidden control sequence(s) from labels` : '', loose.length ? `${loose.join(' ')} left raw` : '',
+        /\{HTML\}\{[0-9a-f]{6}\}/.test(tex) && !/\{HTML\}\{(?![0-9a-f]{6}\})/.test(tex) ? '' : 'a colour is not six hex digits']);
+    const ver = spawnSync('pdflatex', ['--version'], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
+    if (ver.status !== 0) { skip('X2 pdflatex -no-shell-escape compiles the hostile TikZ', 'pdflatex not found'); return; }
+    const dir = join(TMP, 'x2-tex');
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'x2.tex'), tex);
+    const r = spawnSync('pdflatex', ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', 'x2.tex'],
+      { cwd: dir, encoding: 'utf8', timeout: 240_000, windowsHide: true });
+    const log = existsSync(join(dir, 'x2.log')) ? readFileSync(join(dir, 'x2.log'), 'latin1') : '';
+    const err = /^! .*$/m.exec(log)?.[0];
+    expect('X2 pdflatex -no-shell-escape compiles the hostile TikZ without errors and reads no other file',
+      [r.error ? `pdflatex: ${r.error.message}` : '', r.status === 0 ? '' : `exit ${r.status}${err ? `: ${err}` : ''}`,
+        existsSync(join(dir, 'x2.pdf')) ? '' : 'no PDF', /passwd/.test(log) ? 'the log mentions passwd' : ''],
+      `${(ver.stdout.split('\n')[0] || '').trim()}`);
   });
 
   await guard('X3', () => {
     const colourSvg = svgMod.exportPlotSvg(makeTraces(['v'], HOSTILE_COLOUR.replace('"); ', '" onload="alert(1)" x="')), figure(), { enabled: false, a: 0, b: 1 }, 960, false, false);
-    expectFail('F33', 'X3 hostile colour: SVG well-formed, no script, event attribute or external href', svgProblems(colourSvg));
+    expect('X3 hostile colour: SVG well-formed, no script, event attribute or external href', svgProblems(colourSvg));
     const fig = figure();
     fig.title = '</text><script>alert(1)</script>';
     fig.xLabel = '" onmouseover="alert(1)';
-    const labelSvg = svgMod.exportPlotSvg(makeTraces(['</text><script>alert(2)</script>', 'a & b < c', '" onclick="x']), fig, { enabled: false, a: 0, b: 1 }, 960, false, false);
+    const labelSvg = svgMod.exportPlotSvg(makeTraces(['</text><script>alert(2)</script>', 'a & b < c', '" onclick="x', 'nul\u0000esc\u001b']), fig, { enabled: false, a: 0, b: 1 }, 960, false, false);
     expect('X3 hostile labels and title: SVG well-formed, no script, event attribute or external href', svgProblems(labelSvg));
+    const numTraces = makeTraces(['n']);
+    numTraces[0].config.lineWidth = '1" onload="alert(3)';
+    numTraces[0].config.opacity = '1" onclick="x';
+    const hf = hostileFigure();
+    hf.annotations[0].fontSize = '9" onload="alert(4)';
+    hf.annotations[0].color = 'url(https://example.invalid/x)';
+    const numSvg = svgMod.exportPlotSvg(numTraces, hf, { enabled: true, a: 0, b: 1e-4 }, 960, false, false);
+    expect('X3 hostile numbers and colours of markers, text boxes, arrows, reference lines and spans: SVG well-formed, no script, event attribute or external href',
+      [...svgProblems(numSvg), /example\.invalid/.test(numSvg) ? 'external url() kept' : '']);
+  });
+
+  await guard('X4', async () => {
+    const pdfLib = await import('@cantoo/pdf-lib');
+    const fig = hostileFigure();
+    fig.title = '/JavaScript (app.alert(1)) /Launch /URI (http://example.invalid) >> endobj';
+    const bytes = await pdfMod.exportPlotPdf(makeTraces(['/S /JavaScript /JS (x)', ') Tj /URI (y) (', '\\) /Launch'], HOSTILE_COLOUR), fig, { enabled: false, a: 0, b: 1 }, { pdfLib });
+    const raw = Buffer.from(bytes).toString('latin1');
+    // Every stream (content and object streams) inflated, so a name inside a compressed object stream is seen too.
+    const parts = [raw];
+    for (const m of raw.matchAll(/stream\r?\n/g)) {
+      const start = m.index + m[0].length;
+      const end = raw.indexOf('endstream', start);
+      if (end < 0) continue;
+      try { parts.push(inflateSync(Buffer.from(raw.slice(start, end), 'latin1')).toString('latin1')); } catch { /* not Flate */ }
+    }
+    const all = parts.join('\n');
+    const names = [...new Set(all.match(/\/(JavaScript|JS|Launch|URI|OpenAction|AA|SubmitForm|ImportData|GoToR|EmbeddedFile)(?![A-Za-z])/g) ?? [])];
+    expect('X4 hostile labels in PDF: no /JavaScript, /Launch, /URI or other action we did not write; text written as pdf-lib strings',
+      [raw.startsWith('%PDF-') ? '' : 'not a PDF', names.length ? `found ${names.join(' ')}` : '', /example\.invalid/.test(all) ? 'the title reached the file as plain text' : ''],
+      `${bytes.length} bytes, ${parts.length - 1} streams inflated`);
   });
 
   await guard('X5', () => {
-    const csv = exporters.exportTracesDelimited(makeTraces(['=HYPERLINK("http://example.invalid")', '+1+1', '@SUM(A1)', '-2']), ',', false);
+    const csv = exporters.exportTracesDelimited(makeTraces(['=HYPERLINK("http://example.invalid")', '+1+1', '@SUM(A1)', '-2', '-cmd|x', 'plain']), ',', false);
     const header = csv.split('\n')[0];
-    note('X5 CSV header cells', `${header}  (cells starting = + - @ are ${/(^|,)[=+\-@]/.test(header) ? 'not prefixed today' : 'prefixed'})`);
+    const want = 'X,"\'=HYPERLINK(""http://example.invalid"")",\'+1+1,\'@SUM(A1),-2,\'-cmd|x,plain';
+    expect('X5 CSV: header cells starting = + - @ that are not numbers get a leading \' (and quoting where needed)', [header === want ? '' : `header ${header}`], header);
+    const tsv = exporters.exportTracesDelimited(makeTraces(['\t=1+1', '=A1']), '\t', false);
+    const th = tsv.split('\n')[0];
+    expect('X5 TSV: the same for tab-separated files', [th === 'X\t"\'\t=1+1"\t\'=A1' ? '' : `header ${JSON.stringify(th)}`], JSON.stringify(th));
   });
 
   section('workspace validation');

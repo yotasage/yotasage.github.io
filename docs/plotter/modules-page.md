@@ -50,7 +50,7 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 
 - [CsvImportModal.tsx](../../components/Plotter/CsvImportModal.tsx) (10.0 kB): CSV mapping: delimiter, decimal comma, columns, synthetic time, timestamps, units (`plotter-csv-modal`).
 - [DataTableDrawer.tsx](../../components/Plotter/DataTableDrawer.tsx) (5.3 kB): table of the samples (`plotter-data-table-modal`).
-- [ExportModal.tsx](../../components/Plotter/ExportModal.tsx) (16.9 kB): format, size preset, code preview, download (`plotter-export-modal`); the workspace format saves `ysplot-v2` through `workspace.json()` (B2b).
+- [ExportModal.tsx](../../components/Plotter/ExportModal.tsx) (16.9 kB): format, size preset, code preview, download (`plotter-export-modal`); the workspace format saves `ysplot-v2` through `workspace.json()` (B2b); for CSV and TSV one line (`export-csv-note`, `plotter.export.csvFormulaNote`) says formula-like names get a leading `'` (B3a, X5).
 - [CommandPalette.tsx](../../components/Plotter/CommandPalette.tsx) (3.8 kB): the plotter's own palette (`plotter-command-palette`; to merge into the site's, D27).
 - [ShortcutsModal.tsx](../../components/Plotter/ShortcutsModal.tsx) (4.7 kB): shortcut sheet (hand-written list; X3 generates it from the key table).
 - [PlotterGuide.tsx](../../components/Plotter/PlotterGuide.tsx) (2.2 kB): short guide text on the page.
@@ -64,4 +64,4 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 ## Styles and text
 
 - [styles/Plotter.module.css](../../styles/Plotter.module.css) (29.7 kB) and [styles/PlotterStudio.module.css](../../styles/PlotterStudio.module.css) (18.6 kB): about 370 uses of `var(--ds-*)` and about 50 raw colour values (to move to tokens in U-steps); dark minimap shade at `PlotterStudio.module.css:263` (F20).
-- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.4 kB): EN/NB strings; new strings go into [plotterShell.ts](../../lib/ui/i18n/plotterShell.ts) (B1: legend positions, mode trace picker, chip tooltip, "Opening…"; B2: Undo/Redo tooltips "Undo: {label}", the status line and the `plotter.edit.*` labels).
+- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.4 kB): EN/NB strings; new strings go into [plotterShell.ts](../../lib/ui/i18n/plotterShell.ts) (B1: legend positions, mode trace picker, chip tooltip, "Opening…"; B2: Undo/Redo tooltips "Undo: {label}", the status line and the `plotter.edit.*` labels; B3a: the CSV/TSV formula-prefix line).

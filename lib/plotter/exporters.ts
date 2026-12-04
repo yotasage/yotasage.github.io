@@ -11,6 +11,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { renderPlotCanvas } from './engine';
 import { exportPlotTikz, generateMatplotlibCode } from './exportCode';
+import { csvCell } from './escape';
 import { exportPlotPdf } from './exportPdf';
 import { exportPlotSvg } from './exportSvg';
 import { alignChannelToX } from './math';
@@ -87,7 +88,8 @@ export async function copyPlotPngToClipboard(
 
 /**
  * Export visible traces as CSV or TSV, automatically aligning & linearly interpolating
- * traces onto the primary trace's X grid when traces come from datasets with different X axes.
+ * traces onto the primary trace's X grid when traces come from datasets with different X axes. Header cells go
+ * through `csvCell` (formula prefix, quoting); every other cell is a number.
  */
 export function exportTracesDelimited(
   traces: ResolvedTrace[],
@@ -101,7 +103,7 @@ export function exportTracesDelimited(
 
   const headers = [
     useScriptHeaders ? 'x' : 'X',
-    ...visible.map((t, i) => (useScriptHeaders ? `y_${i + 1}` : t.config.label.replace(/[,\t\r\n]/g, ' '))),
+    ...visible.map((t, i) => (useScriptHeaders ? `y_${i + 1}` : csvCell(String(t.config.label ?? '').replace(/[\r\n]+/g, ' '), delimiter))),
   ];
   const rows: string[] = [headers.join(delimiter)];
   for (let i = 0; i < refX.length; i++) {
