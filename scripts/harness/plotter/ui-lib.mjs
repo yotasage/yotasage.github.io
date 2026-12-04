@@ -1,0 +1,215 @@
+// Browser helpers of the plotter's `npm run ui`: the browser, one context per area with the session recorders
+// (page errors, console errors, requests, storage keys), the page's state read from its own autosave, canvas pixels,
+// and waits that each end at a time limit. Every wait polls a condition; none sleeps blindly.
+
+import { chromium } from 'playwright-core';
+
+export const PORT = 3026;
+export const ROUTE = '/plotter/main';
+export const CANVAS = '[data-testid=plotter-canvas]';
+export const STAGE = '[data-testid=plotter-canvas-stage]';
+
+/** What the whole session saw; ui.mjs judges it at the end (security.md §7 L1, L3). */
+export const session = { requests: [], pageErrors: [], consoleErrors: [], storage: [], downloads: [] };
+
+export async function launchBrowser() {
+  const tried = [];
+  for (const channel of ['msedge', 'chrome', undefined]) {
+    try {
+      const browser = await chromium.launch({ channel, headless: true });
+      return { browser, name: channel ?? 'playwright chromium', version: browser.version() };
+    } catch (e) { tried.push(`${channel ?? 'chromium'}: ${String(e.message).split('\n')[0]}`); }
+  }
+  throw new Error(`no browser: ${tried.join('; ')}`);
+}
+
+/** A fresh context (empty storage) and page on the plotter, with the recorders attached; waits for the first autosave. */
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport, acceptDownloads: true });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => session.pageErrors.push({ area, text: String(e.message).slice(0, 300) }));
+  page.on('console', (m) => {
+    if (m.type() === 'error') session.consoleErrors.push({ area, text: m.text().slice(0, 300), url: m.location()?.url ?? '' });
+  });
+  page.on('request', (r) => session.requests.push({ area, url: r.url() }));
+  page.on('download', (d) => session.downloads.push({ area, name: d.suggestedFilename() }));
+  await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 30000 });
+  await page.waitForSelector(CANVAS, { timeout: 20000 });
+  if (!(await waitFor(page, async () => (await readState(page)) !== null, 6000))) throw new Error('the page wrote no autosave within 6 s');
+  return { context, page };
+}
+
+/** Records the storage the area left (localStorage, sessionStorage, IndexedDB names), then closes the context. */
+export async function closeArea(area, context, page) {
+  try {
+    // UI_SHOTS=<folder>: a screenshot of each area's last state, for debugging (never into the repo).
+    if (process.env.UI_SHOTS && !page.isClosed()) await page.screenshot({ path: `${process.env.UI_SHOTS}/${area.replace(/[^\w.-]+/g, '_')}.png`, scale: 'css' });
+    if (!page.isClosed()) {
+      const s = await page.evaluate(async () => ({
+        local: Object.keys(localStorage),
+        session: Object.keys(sessionStorage),
+        idb: indexedDB.databases ? (await indexedDB.databases()).map((d) => d.name) : [],
+      }));
+      session.storage.push({ area, ...s });
+    }
+  } catch { /* page gone: nothing to record */ }
+  await context.close().catch(() => {});
+}
+
+/** Polls `cond` (sync or async) every 50 ms until it is truthy or `ms` passes; returns its last value or false. */
+export async function waitFor(page, cond, ms = 4000, every = 50) {
+  const until = Date.now() + ms;
+  for (;;) {
+    const v = await cond();
+    if (v) return v;
+    if (Date.now() > until) return false;
+    await page.waitForTimeout(every);
+  }
+}
+
+// --- state: the page's own autosave (PlotterTool writes it 800 ms after any change of traces, figure or cursors) ---
+
+/** `{ savedAt, figure, cursors, traces, selectedTraceId }` from localStorage `ys.plotter.autosave.v1`, without the data. */
+export async function readState(page) {
+  // Returned as text and parsed here, so own keys such as `__proto__` (a hostile workspace) survive the trip.
+  const text = await page.evaluate(() => {
+    const raw = localStorage.getItem('ys.plotter.autosave.v1');
+    if (!raw) return null;
+    const w = JSON.parse(raw);
+    return JSON.stringify({ savedAt: w.savedAt, figure: w.figure, cursors: w.cursors, traces: w.traces, selectedTraceId: w.selectedTraceId });
+  });
+  return text === null ? null : JSON.parse(text);
+}
+
+/**
+ * After an action: waits until the autosave is newer than `before` (the debounce is 800 ms, so 2 s is the limit for
+ * "nothing changed"), then until `pred(state)` holds (another `ms`). Returns `{ ok, state }`.
+ */
+export async function settle(page, before, pred = () => true, ms = 2500) {
+  const prev = before?.savedAt;
+  await waitFor(page, async () => (await readState(page))?.savedAt !== prev, 2000);
+  let last = await readState(page);
+  const ok = await waitFor(page, async () => { last = await readState(page); return pred(last); }, ms);
+  return { ok: !!ok, state: last };
+}
+
+/** Runs `n` animation frames, so a redraw scheduled by the last state change has been painted. */
+export async function frames(page, n = 3) {
+  await page.evaluate((k) => new Promise((res) => { let i = 0; const f = () => (++i >= k ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+}
+
+// --- canvas -----------------------------------------------------------------------------------------------------
+
+export async function canvasBox(page) {
+  return page.locator(CANVAS).boundingBox();
+}
+
+/**
+ * Stores the composite pixels of the stage's base and overlay canvases under `name` in the page, and returns their
+ * statistics: `chromatic` counts pixels whose channels differ by more than 60 (trace colours; grid, axes and text are
+ * grey), `ink` counts pixels that are not the most common colour (the background).
+ */
+export async function snap(page, name) {
+  return page.evaluate((key) => {
+    const cs = [...document.querySelectorAll('[data-testid=plotter-canvas-stage] canvas')].slice(0, 2);
+    const w = cs[0].width, h = cs[0].height;
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (const c of cs) {
+      const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3] / 255;
+        if (a === 0) continue;
+        out[i] = d[i] * a + out[i] * (1 - a); out[i + 1] = d[i + 1] * a + out[i + 1] * (1 - a);
+        out[i + 2] = d[i + 2] * a + out[i + 2] * (1 - a); out[i + 3] = 255;
+      }
+    }
+    (window.__snaps ??= {})[key] = { w, h, data: out };
+    const counts = new Map();
+    let chromatic = 0;
+    for (let i = 0; i < out.length; i += 4) {
+      const r = out[i], g = out[i + 1], b = out[i + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 60) chromatic++;
+      const k = (r << 16) | (g << 8) | b;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const bg = Math.max(...counts.values());
+    return { w, h, chromatic, ink: w * h - bg };
+  }, name);
+}
+
+/**
+ * Pixels that differ between two snaps by more than `min` (sum of the three channels; redraws at another sub-pixel
+ * offset differ by less, a legend's text and frame by more): their count, bounding box (canvas px), the count in
+ * each quadrant (`tl`, `tr`, `bl`, `br`, split at the canvas centre) and the quadrant holding most of them.
+ */
+export async function diffBox(page, a, b, min = 150) {
+  return page.evaluate(([ka, kb, m]) => {
+    const A = window.__snaps[ka], B = window.__snaps[kb];
+    let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1, count = 0;
+    const q = { tl: 0, tr: 0, bl: 0, br: 0 };
+    for (let y = 0; y < A.h; y++) {
+      for (let x = 0; x < A.w; x++) {
+        const i = (y * A.w + x) * 4;
+        const d = Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]);
+        if (d <= m) continue;
+        count++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        q[(y < A.h / 2 ? 't' : 'b') + (x < A.w / 2 ? 'l' : 'r')]++;
+      }
+    }
+    const top = Object.entries(q).sort((u, v) => v[1] - u[1])[0];
+    return { count, x0, y0, x1, y1, w: A.w, h: A.h, q, quadrant: count ? top[0] : null, share: count ? top[1] / count : 0 };
+  }, [a, b, min]);
+}
+
+// --- page bits ----------------------------------------------------------------------------------------------------
+
+/** Text of the toasts (role=status in the stage row). */
+export async function toasts(page) {
+  return page.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e) => e.innerText).join(' | '));
+}
+
+/** Pressed tool of the rail (aria-pressed), e.g. 'cursors'. */
+export async function activeTool(page) {
+  return page.evaluate(() => document.querySelector('[data-testid=plotter-tool-rail] [aria-pressed=true]')?.getAttribute('data-testid')?.replace('plotter-tool-', '') ?? null);
+}
+
+/** Opens files through the Data tab's hidden file input; waits for the "Loaded" toast or the busy state to end. */
+export async function openFiles(page, paths, ms = 60000) {
+  // `paths`: file paths, or `{ name, mimeType, buffer }` payloads (Playwright's setInputFiles takes both).
+  await page.click('[data-testid=sidebar-tab-data]');
+  const input = page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]');
+  await input.waitFor({ state: 'attached', timeout: 5000 });
+  const t0 = Date.now();
+  await input.setInputFiles(paths);
+  // A toast says "Loaded …" or "Restored session …"; a refusal shows the data panel's error banner (a CSS-module
+  // class ending in `_errorBanner`: fragile, the only mark it has) once the open button is no longer busy.
+  const done = await waitFor(page, async () => page.evaluate(() => {
+    const panel = document.querySelector('[data-testid=plotter-data-panel]');
+    const busy = !!panel && [...panel.querySelectorAll('button')].some((b) => b.disabled);
+    const toast = [...document.querySelectorAll('[role=status]')].map((e) => e.innerText).join(' | ');
+    if (/Loaded|Restored/.test(toast)) return { ok: true, toast };
+    // A render error unmounts the whole page (Next.js "Application error"): the canvas is gone.
+    if (!document.querySelector('[data-testid=plotter-canvas]')) return { ok: false, crashed: true, error: document.body.innerText.slice(0, 120) };
+    const banner = panel?.querySelector('[class$="_errorBanner"], [class*="_errorBanner "]');
+    return banner && !busy ? { ok: false, error: banner.textContent.slice(0, 200) } : null;
+  }), ms, 100);
+  return { ms: Date.now() - t0, done };
+}
+
+/** Text of the Traces tab (the trace list). */
+export async function traceListText(page) {
+  await page.click('[data-testid=sidebar-tab-traces]');
+  await page.waitForSelector('[data-testid=plotter-traces-sidebar]', { timeout: 5000 });
+  return page.locator('[data-testid=plotter-traces-sidebar]').innerText();
+}
+
+/** Moves the pointer to a point of the canvas given as fractions of its size. */
+export async function hover(page, fx, fy) {
+  await page.locator(CANVAS).scrollIntoViewIfNeeded();
+  const b = await canvasBox(page);
+  const p = { x: b.x + b.width * fx, y: b.y + b.height * fy };
+  await page.mouse.move(p.x, p.y);
+  return p;
+}

@@ -7,7 +7,7 @@
     "check": "tsx check.mjs",
     "fixtures": "node fixtures/generate.mjs",
     "real": "node fixtures/make-real.mjs",
-    "ui": "node -e \"console.log('npm run ui: written by S1b'); process.exit(0)\"",
+    "ui": "tsx ui.mjs",
     "perf": "node -e \"console.log('npm run perf: written by S1b'); process.exit(0)\""
   },
   "devDependencies": {
