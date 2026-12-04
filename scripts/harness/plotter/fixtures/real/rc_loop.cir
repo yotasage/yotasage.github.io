@@ -1,0 +1,13 @@
+* rc stepped loop (plotter harness): R1 = 500, 1k, 2k; one header and data block per run, appended
+V1 in 0 PULSE(0 1 0 1n 1n 0.5m 1m)
+R1 in out 1k
+C1 out 0 100n
+.control
+set appendwrite
+foreach rval 500 1k 2k
+  alter R1 = $rval
+  tran 10u 2m
+  write ngspice_loop_ascii.raw v(out) v(in)
+end
+.endc
+.end

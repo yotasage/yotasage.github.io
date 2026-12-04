@@ -1,6 +1,6 @@
 # Plotter: module map (logic)
 
-One line per file: what it does and its main exports, as of commit `1fa5977` (2026-12-04), with sizes so agents know which files to read in parts (over 30 kB: outline first). Two parts: this file (`lib/plotter/`, `lib/waveforms/`, tests) and [modules-page.md](modules-page.md) (page, components, styles, text). The harness gets `modules-harness.md` in S1. Each step updates the lines for files it adds, splits or removes.
+One line per file: what it does and its main exports, as of commit `1fa5977` (2026-12-04), with sizes so agents know which files to read in parts (over 30 kB: outline first). Two parts: this file (`lib/plotter/`, `lib/waveforms/`, tests) and [modules-page.md](modules-page.md) (page, components, styles, text). The harness is in [modules-harness.md](modules-harness.md). Each step updates the lines for files it adds, splits or removes.
 
 ## lib/plotter/ — model and state
 
@@ -56,4 +56,6 @@ One line per file: what it does and its main exports, as of commit `1fa5977` (20
 - [studio.test.ts](../../lib/plotter/studio.test.ts) (18.1 kB, 13 tests): extrema and threshold search, pyramid peaks, eye heatmap and mask, propagation delay, decoders, formula extras, the five curve fits, mini FFT, rich text, multi-port Touchstone, studio helpers, multi-cursor engine.
 - [upgrades.test.ts](../../lib/plotter/upgrades.test.ts) (22.6 kB, 14 tests): SI number parsing, theme resolution, `decimateSeries`, DSP filters, history and zoom history, CSV mapper, workspace round trip, span export in all four exporters, span and cursor hit tests, marker labels, cross-subplot box zoom, view reset.
 
-Run by `npm test` (`scripts/run-unit-tests.mjs`). Nothing runs in a browser yet (F38); S1 adds the harness.
+Run by `npm test` (`scripts/run-unit-tests.mjs`).
+
+- **Harness** `scripts/harness/plotter/` (S1a): `npm run fixtures`, `npm run real`, `npm run check` (readers on every fixture, history and drag properties, transforms, pyramid, FFT handoff, export escaping, workspace and archive limits, with F2, F3, F30–F34 as expected failures); files in [modules-harness.md](modules-harness.md), fixtures in [test-files.md](test-files.md). The browser part (`npm run ui`, `npm run perf`) is S1b.

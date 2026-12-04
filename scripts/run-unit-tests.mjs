@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -130,7 +130,7 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
     : '';
   const run = spawnSync(
     process.execPath,
-    ['--no-warnings', '--import', resolveHookPath, '--test', ...compiledTests],
+    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...compiledTests],
     {
       cwd: root,
       stdio: 'inherit',
