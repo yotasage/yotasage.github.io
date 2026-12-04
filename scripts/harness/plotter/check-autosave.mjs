@@ -7,7 +7,7 @@
 // restored by WorkspaceStore at both precisions, the chunks idbAutosave.ts would write read back by it, and a damaged
 // chunk refused.
 
-import * as importedAutosave from '../../../lib/plotter/idbAutosave.ts';
+import * as importedDatasets from '../../../lib/plotter/storage/datasets.ts';
 import * as importedDataset from '../../../lib/plotter/data/dataset.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedSession from '../../../lib/plotter/session.ts';
@@ -16,7 +16,11 @@ import * as importedKv from '../../../lib/plotter/storage/kv.ts';
 import * as importedStore from '../../../lib/plotter/storage/workspace.ts';
 import { expect, guard, section } from './lib.mjs';
 
-const A = importedAutosave.default ?? importedAutosave;
+// The page wrote this form through idbAutosave.ts until P3c1 (removed then): its manifestOf was the storage module's
+// with one key per array object, as below.
+const SD = importedDatasets.default ?? importedDatasets;
+const arrayKeys = new WeakMap();
+const A = { CHUNK: SD.CHUNK, arrayFor: SD.arrayFor, putChunk: SD.putChunk, manifestOf: (ds) => SD.manifestOf(ds, (a) => { let k = arrayKeys.get(a); if (!k) arrayKeys.set(a, (k = `a:${Math.random().toString(36).slice(2)}`)); return k; }) };
 const D = importedDataset.default ?? importedDataset;
 const presets = importedPresets.default ?? importedPresets;
 const S = importedSession.default ?? importedSession;

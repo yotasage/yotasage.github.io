@@ -16,11 +16,8 @@ import { computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
-import {
-  evaluateExpressionAsync,
-  parseWaveformFileAsync,
-  parseWaveformTextAsync,
-} from '../../lib/plotter/workerClient';
+import { evaluateExpressionAsync } from '../../lib/plotter/workerClient';
+import { getPrecisionSetting } from '../../lib/plotter/data/precision';
 import ExamplesGallery, { ExampleCardItem } from '../UI/ExamplesGallery';
 import AnalysisPanel from './AnalysisPanel';
 import CommandPalette from './CommandPalette';
@@ -33,6 +30,7 @@ import RightInspectorPanel from './RightInspectorPanel';
 import ShortcutsModal from './ShortcutsModal';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
 import TracesAndInspectorPanel, { SidebarTabId } from './TracesAndInspectorPanel';
+import { usePlotHost } from './usePlotHost';
 import { usePlotterSession } from './usePlotterSession';
 import {
   alignCatalogToX,
@@ -77,7 +75,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   const router = useRouter();
   const isSiteDark = themeMounted && (siteTheme === 'dark' || siteTheme === 'hc');
 
-  const sess = usePlotterSession();
+  const plotHost = usePlotHost();
+  const sess = usePlotterSession(plotHost);
   const { datasets, setDatasets, traces, figure, cursors, selectedTraceId, editDoc, traceName } = sess;
   const { updateFigure: handleUpdateFigure, updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
   const [selectedItems, setSelectedItems] = useState<SelectedCanvasItem[]>([]);
@@ -119,6 +118,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const { resolvedTraces, activeTrace } = useResolvedTraces(datasets, traces, figure.waterfallOffset, selectedTraceId);
+  plotHost.setInputs(datasets, traces, figure, isSiteDark);
 
   const primaryXUnit = datasets[0]?.xUnit ?? '';
   const nextColor = useCallback(
@@ -193,7 +193,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             await handleLoadWorkspaceFile(file);
             return;
           }
-          parsed.push(await parseWaveformFileAsync(file));
+          parsed.push(await plotHost.load(file.name, file, { precision: getPrecisionSetting() }));
         }
         ingestDatasetsBatch(parsed, true);
       } catch (err) {
@@ -210,7 +210,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setParseError(null);
       setIsBusy(true);
       try {
-        ingestDatasetsBatch([await parseWaveformTextAsync(text, 'pasted_data.csv')], true);
+        ingestDatasetsBatch([await plotHost.load('pasted_data.csv', text, { precision: getPrecisionSetting() })], true);
       } catch (err) {
         setParseError(loadErrorText(err, t, 'Could not parse pasted text.'));
       } finally {
@@ -239,7 +239,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setParseError(null);
       setIsBusy(true);
       try {
-        ingestDatasetsBatch([await parseWaveformTextAsync(text, filename, { csvMapping: mapping })], true);
+        ingestDatasetsBatch([await plotHost.load(filename, text, { precision: getPrecisionSetting(), csvMapping: mapping })], true);
         setCsvModal({ open: false, rawText: '', filename: 'data.csv' });
         setSidebarTab('traces');
       } catch (err) {
@@ -640,6 +640,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
 
           <div className={studio.studioCenter}>
             <PlotCanvasStage
+              plotHost={plotHost}
               traces={resolvedTraces}
               activeTrace={activeTrace}
               selectedTraceId={selectedTraceId}

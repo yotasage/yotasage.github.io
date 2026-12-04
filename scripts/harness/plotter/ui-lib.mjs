@@ -9,7 +9,9 @@ import { chromium } from 'playwright-core';
 import { ROOT } from './lib.mjs';
 
 export const PORT = 3026;
-export const ROUTE = '/plotter/main';
+// PLOTTER_HOST=local runs every check on the page's own data core (`?plotterHost=local`, P3c1); otherwise the worker.
+export const HOST = process.env.PLOTTER_HOST === 'local' ? 'local' : 'worker';
+export const ROUTE = '/plotter/main' + (HOST === 'local' ? '?plotterHost=local' : '');
 export const CANVAS = '[data-testid=plotter-canvas]';
 export const STAGE = '[data-testid=plotter-canvas-stage]';
 
@@ -84,6 +86,9 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
   await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 30000 });
   await page.waitForSelector(CANVAS, { timeout: 20000 });
   if (!(await waitFor(page, async () => (await readState(page)) !== null, 6000))) throw new Error('the page wrote no autosave within 6 s');
+  const kind = await waitFor(page, () => page.evaluate(() => window.__plotter?.kind ?? null), 12000);
+  if (kind !== HOST) throw new Error(`the page runs its data core on ${kind || 'no host'}, not ${HOST}`);
+  await whenIdle(page);
   return { context, page };
 }
 
@@ -211,8 +216,22 @@ export async function settle(page, before, pred = () => true, ms = 2500) {
   return { ok: !!ok, state: last };
 }
 
-/** Runs `n` animation frames, so a redraw scheduled by the last state change has been painted. */
+/**
+ * Waits for the page's data host (P3c1): `window.__plotter.whenIdle()` resolves once the core has no frame, query or
+ * job left and the newest frame is presented (bounded here at 15 s; a page without the hook passes at once).
+ */
+export async function whenIdle(page, ms = 15000) {
+  await page.evaluate((ms) => Promise.race([window.__plotter?.whenIdle(), new Promise((res) => setTimeout(res, ms))]), ms).catch(() => {});
+}
+
+/** Runs `n` animation frames after the host is idle, so a redraw scheduled by the last state change has been painted. */
 export async function frames(page, n = 3) {
+  await frames0(page, 1);
+  await whenIdle(page);
+  await frames0(page, n);
+}
+
+async function frames0(page, n) {
   await page.evaluate((k) => new Promise((res) => { let i = 0; const f = () => (++i >= k ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 }
 
@@ -228,6 +247,7 @@ export async function canvasBox(page) {
  * grey), `ink` counts pixels that are not the most common colour (the background).
  */
 export async function snap(page, name) {
+  await whenIdle(page);
   return page.evaluate((key) => {
     const cs = [...document.querySelectorAll('[data-testid=plotter-canvas-stage] canvas')].slice(0, 2);
     const w = cs[0].width, h = cs[0].height;

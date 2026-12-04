@@ -2,7 +2,8 @@ import { UploadCloud } from './StudioIcons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
-import { renderPlotBaseCanvas, renderPlotOverlayCanvas } from '../../lib/plotter/engine';
+import { renderPlotOverlayCanvas } from '../../lib/plotter/engine';
+import { layoutOfSnapshot } from '../../lib/plotter/render/snapshot';
 import { loadPlotFontsInDocument } from '../../lib/plotter/render/fonts';
 import {
   AxisTextHit,
@@ -40,10 +41,13 @@ import OverviewMinimap from './OverviewMinimap';
 import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
+import type { PlotHostLink } from './usePlotHost';
 import type { StageHistory } from './usePlotterSession';
 import type { HistoryLabel } from '../../lib/plotter/history';
 
 interface PlotCanvasStageProps {
+  /** The data host: base frames are drawn by its core and presented here (P3c1). */
+  plotHost: PlotHostLink;
   traces: ResolvedTrace[];
   activeTrace: ResolvedTrace | null;
   selectedTraceId: string | null;
@@ -87,6 +91,7 @@ interface PlotCanvasStageProps {
 }
 
 export default function PlotCanvasStage({
+  plotHost,
   traces,
   activeTrace,
   selectedTraceId,
@@ -271,21 +276,33 @@ export default function PlotCanvasStage({
   const cursorsRef = useRef(cursors);
   cursorsRef.current = cursors;
 
-  // Layer 1 (Base Plot): redraws ONLY when traces, figure, canvasSize, site theme, Mini-FFT cursor window or hovered trace changes
+  // Layer 1 (Base Plot): drawn by the data host's core (P3c1) and presented here with the overlay on the frame's layout.
+  // A new frame is asked for ONLY when traces, figure, canvasSize, site theme, Mini-FFT cursor window or hovered trace
+  // changes; the host keeps one in flight and sends the newest request when it returns.
+  const tracesRef = useRef(traces);
+  tracesRef.current = traces;
   useEffect(() => {
-    const canvas = baseCanvasRef.current;
-    if (!canvas || !fontsReady) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    layoutRef.current = renderPlotBaseCanvas(ctx, traces, figure, canvasSize.width, canvasSize.height, {
-      isSiteDark,
-      cursors: cursorsRef.current,
-      hoveredTraceId: baseHoverId,
+    plotHost.setPresenter((image, snap) => {
+      const canvas = baseCanvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (!canvas || !ctx) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0);
+      layoutRef.current = layoutOfSnapshot(snap, new Map(tracesRef.current.map((tr) => [tr.config.id, tr])));
+      drawOverlayNowRef.current();
     });
-    drawOverlayNowRef.current();
-  }, [traces, figure, canvasSize, isSiteDark, miniFftCursorKey, baseHoverId, fontsReady]);
+    return () => plotHost.setPresenter(null);
+  }, [plotHost]);
+  useEffect(() => {
+    if (!fontsReady) return;
+    plotHost.requestFrame({
+      size: { w: canvasSize.width, h: canvasSize.height },
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      hoveredTraceId: baseHoverId,
+      cursors: cursorsRef.current,
+    });
+  }, [plotHost, traces, figure, canvasSize, isSiteDark, miniFftCursorKey, baseHoverId, fontsReady]);
 
   // Layer 2 redraw on overlay state updates
   useEffect(() => {

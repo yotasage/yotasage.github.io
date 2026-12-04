@@ -142,7 +142,12 @@ export type Request =
   /** Saves the workspace JSON (without sample arrays) and the datasets it names, in this order. */
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
-  | { v: number; type: 'store.restore'; job: number; legacy: string[] };
+  | { v: number; type: 'store.restore'; job: number; legacy: string[] }
+  /**
+   * Temporary (P3c1, removed by P3c3): the page's copy of a dataset the core read or restored, for the readers still on
+   * the page (pointer, overlay values, analysis, table, exports). `LocalHost` answers with the core's own object.
+   */
+  | { v: number; type: 'datasetCopy'; job: number; datasetId: string };
 
 export type RequestType = Request['type'];
 
@@ -231,6 +236,8 @@ export type Reply =
   | { v: number; type: 'series'; job: number; series: SeriesPart[] }
   | { v: number; type: 'fftHandoff'; job: number; value: FftHandoffBuild }
   | { v: number; type: 'stored'; job: number; ms: number; bytes: number; written: number; clearedLegacy: boolean }
+  /** Temporary (P3c1, see the request). */
+  | { v: number; type: 'datasetCopy'; job: number; dataset: PlotDataset }
   | {
       v: number;
       type: 'restored';
@@ -267,10 +274,10 @@ export interface Checked<T> {
 const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetCopy',
 ];
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetCopy',
 ];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const L = PROTOCOL_LIMITS;
@@ -422,6 +429,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
       return done(s, { v, type, offscreen: own(o, 'offscreen') === true });
     case 'idle':
       return done(s, { v, type, seq: s.count('seq') });
+    case 'datasetCopy':
+      return done(s, { v, type, job: s.count('job'), datasetId: s.id('datasetId') ?? '' });
     case 'doc': {
       const rev = s.count('rev');
       const tracesRaw = own(o, 'traces');
@@ -638,6 +647,12 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
     case 'idle':
       s.count('seq');
       break;
+    case 'datasetCopy': {
+      s.count('job');
+      const ds = own(o, 'dataset') as { id?: unknown; channels?: unknown; time?: unknown } | null;
+      if (!isPlainObject(ds) || typeof ds?.id !== 'string' || !Array.isArray(ds.channels) || !isPlainObject(ds.time)) s.c.fix('dataset', 'not a dataset');
+      break;
+    }
     case 'result':
     case 'cancelled':
     case 'meta':

@@ -179,6 +179,13 @@ export class DataCore {
       case 'remove':
         this.datasets.delete(m.datasetId);
         break;
+      case 'datasetCopy': {
+        // Temporary (P3c1): the page's readers that P3c2/P3c3 move still need the arrays. Copied by the worker's post.
+        const ds = this.dataset(m.datasetId);
+        if (!ds) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
+        this.post({ v: PROTOCOL_VERSION, type: 'datasetCopy', job: m.job, dataset: ds });
+        return;
+      }
     }
     this.kick();
   }
