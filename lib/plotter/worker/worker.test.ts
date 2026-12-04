@@ -325,11 +325,12 @@ test('cancel stops a job within one slice; slices stay within 10 ms on 10M sampl
   assert.equal(core.jobs.steps, steps);
   assert.deepEqual(of('cancelled').map((c) => c.job), [2]);
   assert.equal(of('result').length, 1);
-  // The whole stats job: its copy slices stay in budget; the computation is one step (recorded, not asserted).
+  // The whole stats job: copies and the computation in slices (P3b4; every kind in sliced.test.ts).
   core.jobs.maxSliceMs = 0;
   core.handle({ v, type: 'analyse', job: 3, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
   pump();
-  t.diagnostic(`slices: pyramid ${pyramidMax.toFixed(2)} ms, rangeY ${rangeMax.toFixed(2)} ms, stats (one compute step) ${core.jobs.maxSliceMs.toFixed(1)} ms`);
+  assert.ok(core.jobs.maxSliceMs <= 10, `stats slice ${core.jobs.maxSliceMs.toFixed(2)} ms`);
+  t.diagnostic(`slices: pyramid ${pyramidMax.toFixed(2)} ms, rangeY ${rangeMax.toFixed(2)} ms, stats ${core.jobs.maxSliceMs.toFixed(2)} ms`);
 });
 
 // ---- M1, M2 ----------------------------------------------------------------------------------------------------

@@ -155,3 +155,54 @@ serializeSessionMeta(session, []), datasetIds }` (B-SAVE is the JSON build plus 
 xUnit: primaryXUnit }` and write the reply with `writeFftHandoff(value)` before `router.push`. Data table and CSV:
 `slice`; SVG/PDF/code exports: `series` with the columns they use today (1200, 900, 400). Then delete
 `idbAutosave.ts` and `saveAutosave`'s callers.
+
+## P3b4: sliced analysis
+
+**What changed.** Every analysis computation is a resumable generator in `lib/plotter/worker/` ([modules-engine.md](modules-engine.md)):
+`sliced.ts` (step size, chunked copies, the quickselect), `slicedMeasure.ts` (levels, measurements, delay, eye, mask)
+and `slicedStats.ts` (statistics, regression, fits). Each runs the one-step function's loops in the same order and
+yields after `sliceStep()` = 2^15 elements; the state carried between chunks is the loop's own locals (sums,
+moments, trapezoids, crossing lists, the partition's `i`/`j`), so no merge of partial results is needed and the
+results are **bit for bit** those of `computeStats`, `computeWaveformMeasurements`, `computePropagationDelay`,
+`computeEyeDiagram` + `evaluateEyeMask` and `computeScientificFit` (deep strict equality, also -0 and NaN, in
+`sliced.test.ts`: 1000 random cases at step sizes 1–64; the quickselect also leaves the array in the same order).
+The one-step functions stay for the page; their formatting and solving parts are shared (`polyCoeffs`,
+`polyEquation`, `fmtNum`, `pointInPolygon` exported).
+
+- **Quickselect:** the Hoare partition runs in `partitionSome`, a plain function that stops after about a step of
+  elements scanned, inside a scan as well (after the first percentile a range is partly ordered and one scan crossed
+  millions of elements: 7 ms steps), and resumes exactly where it was. A plain function keeps the scans as fast as
+  `selectKth` (a generator with yields in the scans doubled the time). Only the typed sort of a range that stopped
+  shrinking after about 2·log2 n bad pivots (an adversarial order, never seen on real data) is still one step.
+- **Eye:** the folded points are two flat `Float64Array`s with segment starts (`FoldedEye`) instead of 10M numbers in
+  `number[]` lists, and the top/bottom samples go to flat buffers; the lists made the collector pause 20–30 ms in the
+  middle of a job.
+- **Fits:** the searches (exponential candidates, 109 Gaussian and 127 damped-sine scores) need only the RMSE and no
+  longer write a residual array per candidate; the same sum of squares.
+- **Copies:** measurements and delay made a transformed `tr.y` in one step (15 ms); `samplesOf`/`timesOf` make it in
+  steps. `COPY_CHUNK` is 2^17 (was 2^19).
+- **JobQueue:** a slice stops when the elapsed time plus the predicted step passes 6 ms; the prediction is now the
+  longest recent step decaying by a quarter per step, and never below `reserveMs` = 3 ms. The first step over a new
+  array (a fresh copy's first touch) costs about 3 ms however cheap the steps before it were, and judging by the last
+  step alone let slices reach 8–11 ms. Total job times did not change measurably (stats 250 ms, eye 490 ms).
+
+**Longest slice per job on gen-10M-4ch** (harness `check-worker.mjs`, now PASS checks at ≤ 10 ms; before: NOTE lines,
+the computation one step):
+
+| Job | Before (P3b2) | After |
+|---|---|---|
+| measurements | 253 ms | 5.1 ms |
+| stats | 248 ms | 5.5 ms |
+| fit (poly 2) | 354 ms | 4.3 ms |
+| eye (with mask) | 465 ms | 5.8 ms |
+| matrix row | 241 ms | 5.2 ms |
+| rangeY | 9.4 ms | 7.2 ms |
+| pyramid | 6–8 ms | 6.0 ms |
+
+The unit test on 10M samples (two channels, a new transform per job) gives 3.2–6.1 ms for every kind, delay and the
+exponential fit included. **Hover during a job:** the core already answered a pending hover before the next slice;
+posted as a slice starts, it is answered within 6.3–7.8 ms (unit test, a fake port with timestamps: the slice plus
+the hover's own work on 10M samples), so no change to `core.ts` was needed.
+
+**For P3c1.** Nothing new to call: `analyse` results are unchanged. The Gaussian and damped-sine fits on 10M samples
+take seconds (100+ passes, as on the page today) but no longer block hover or frames.

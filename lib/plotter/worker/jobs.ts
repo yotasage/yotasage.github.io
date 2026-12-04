@@ -1,8 +1,12 @@
 /**
  * The data worker's job runner (P3b2; notes-P3a.md §2 "Analysis", §7 risk 1). A job is a generator that does a
  * bounded piece of work per `next()`; `slice()` runs the oldest job's steps for about `budgetMs` (6 ms; it stops before a
- * step that, judged by the last one, would end past the budget), then moves it to the back, so frames and hover
- * replies are served between slices. `cancel` drops a job at once: it runs no further step. Results are kept in a
+ * step that, judged by the job's recent steps, would end past the budget), then moves it to the back, so frames and
+ * hover replies are served between slices. The judge is the longest recent step, decaying by a quarter per step
+ * (P3b4): a job's steps differ where one pass ends and the next begins (a cheap tail, then a step that allocates or
+ * first touches a new copy), and judging by the last step alone let such a slice run to 10–11 ms. The judge is never
+ * below `reserveMs` (3 ms): the first step over a new array costs up to about 3 ms however cheap the ones before it
+ * were, so a slice stops once less than that is left. `cancel` drops a job at once: it runs no further step. Results are kept in a
  * small cache by key (the key holds the dataset revision, which makes a hit exact).
  */
 
@@ -15,6 +19,8 @@ interface Running {
   done: (value: unknown) => void;
   fail: (err: unknown) => void;
   lastStepMs: number;
+  /** The longest recent step, decaying by a quarter per step. */
+  predictMs: number;
 }
 
 export class JobQueue {
@@ -28,7 +34,8 @@ export class JobQueue {
   constructor(
     private readonly now: () => number,
     readonly budgetMs = 6,
-    private readonly cacheSize = 32
+    private readonly cacheSize = 32,
+    readonly reserveMs = 3
   ) {}
 
   get busy(): boolean {
@@ -59,7 +66,7 @@ export class JobQueue {
   }
 
   start(job: number, key: string | null, gen: JobGen, done: (value: unknown) => void, fail: (err: unknown) => void): void {
-    this.queue.push({ job, key, gen, done, fail, lastStepMs: 0 });
+    this.queue.push({ job, key, gen, done, fail, lastStepMs: 0, predictMs: 0 });
   }
 
   /** Drops the job; true when it was running. */
@@ -88,13 +95,14 @@ export class JobQueue {
         const s1 = this.now();
         this.steps++;
         r.lastStepMs = s1 - s0;
+        r.predictMs = Math.max(r.lastStepMs, r.predictMs * 0.75);
         if (step.done) {
           finished = true;
           if (r.key !== null) this.remember(r.key, step.value);
           r.done(step.value);
           break;
         }
-        if (s1 - t0 + r.lastStepMs > this.budgetMs) break;
+        if (s1 - t0 + Math.max(r.predictMs, this.reserveMs) > this.budgetMs) break;
       }
     } catch (err) {
       finished = true;

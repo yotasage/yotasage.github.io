@@ -147,7 +147,7 @@ export function buildEyePersistenceImage(
   return { pixels, width: w, height: h, maxHits };
 }
 
-function pointInPolygon(px: number, py: number, poly: Array<[number, number]>): boolean {
+export function pointInPolygon(px: number, py: number, poly: Array<[number, number]>): boolean {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const xi = poly[i][0];

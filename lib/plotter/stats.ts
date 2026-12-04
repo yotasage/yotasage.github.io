@@ -282,6 +282,36 @@ export function computePolynomialRegression(
     }
   }
 
+  const coeffs = polyCoeffs(degree, sums, rhs, mx, sx);
+  if (!coeffs) return null;
+
+  let ssRes = 0;
+  let ssTot = 0;
+  for (let i = 0; i < m; i++) {
+    const pred = evaluatePoly(coeffs, xs[i]);
+    const err = ys[i] - pred;
+    ssRes += err * err;
+    const d = ys[i] - my;
+    ssTot += d * d;
+  }
+  const r2 = ssTot > 1e-18 ? Math.max(0, 1 - ssRes / ssTot) : 1;
+  const rmse = Math.sqrt(ssRes / m);
+
+  return {
+    degree,
+    coeffs,
+    r2,
+    rmse,
+    equation: polyEquation(coeffs, degree),
+  };
+}
+
+/**
+ * The polynomial in x from the normal equations in u = (x − mx)/sx (`sums[k]` = Σu^k, `rhs[k]` = Σu^k·y), or null
+ * when they are singular. Shared with the data worker's sliced regression (P3b4).
+ */
+export function polyCoeffs(degree: 1 | 2 | 3, sums: number[], rhs: number[], mx: number, sx: number): number[] | null {
+  const p = degree + 1;
   const A: number[][] = Array.from({ length: p }, (_, r) =>
     Array.from({ length: p }, (_, c) => sums[r + c])
   );
@@ -301,20 +331,11 @@ export function computePolynomialRegression(
       coeffs[j] += scale * binom(k, j) * Math.pow(-mx, k - j);
     }
   }
+  return coeffs;
+}
 
-  let ssRes = 0;
-  let ssTot = 0;
-  for (let i = 0; i < m; i++) {
-    const pred = evaluatePoly(coeffs, xs[i]);
-    const err = ys[i] - pred;
-    ssRes += err * err;
-    const d = ys[i] - my;
-    ssTot += d * d;
-  }
-  const r2 = ssTot > 1e-18 ? Math.max(0, 1 - ssRes / ssTot) : 1;
-  const rmse = Math.sqrt(ssRes / m);
-
-  // Format readable equation highest degree first
+/** The readable equation, highest degree first. */
+export function polyEquation(coeffs: number[], degree: number): string {
   const parts: string[] = [];
   for (let k: number = degree; k >= 0; k--) {
     const c = coeffs[k];
@@ -323,14 +344,7 @@ export function computePolynomialRegression(
     const term = k === 0 ? mag : k === 1 ? `${mag}·x` : `${mag}·x^${k}`;
     parts.push(`${sign}${term}`);
   }
-
-  return {
-    degree,
-    coeffs,
-    r2,
-    rmse,
-    equation: `y = ${parts.join('')}`,
-  };
+  return `y = ${parts.join('')}`;
 }
 
 export function evaluatePoly(coeffs: number[], x: number): number {

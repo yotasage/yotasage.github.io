@@ -2,9 +2,9 @@
 // real files. Each file is read through the protocol's `load`, drawn by `frame` into the recording context and
 // compared operation for operation with the direct renderer on the same datasets (whole view, a zoom, log Y with
 // an offset, step and histogram); hover and cursor answers equal the direct queries; then the job slices on
-// gen-10M-4ch (the pyramid after the load, each analysis kind with a transform), with the budget checked where the
-// work is sliced and the one-step computations recorded. The protocol and 1000 random analysis cases are the unit
-// test lib/plotter/worker/worker.test.ts.
+// gen-10M-4ch (the pyramid after the load, each analysis kind with a transform), with the 10 ms budget checked for
+// every slice (the computations are sliced since P3b4). The protocol and the 1000 random analysis cases are the unit
+// tests lib/plotter/worker/worker.test.ts and sliced.test.ts.
 
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +16,7 @@ import * as importedResolve from '../../../lib/plotter/traceResolve.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedView from '../../../lib/plotter/figureView.ts';
 import * as importedTrace from '../../../lib/plotter/traceData.ts';
-import { expect, guard, manifest, note, OUT, readAb, REAL, section, skip } from './lib.mjs';
+import { expect, guard, manifest, OUT, readAb, REAL, section, skip } from './lib.mjs';
 
 const unwrap = (m) => m.default ?? m;
 const C = unwrap(importedCore);
@@ -161,9 +161,12 @@ export async function runWorkerChecks() {
     const ry = run('rangeY', 1.5);
     expect('rangeY with a transform (copies and scan sliced)', [ry.max > 10 && `longest slice ${ry.max.toFixed(2)} ms`], `${ry.slices} slices, longest ${ry.max.toFixed(2)} ms, ${ry.ms.toFixed(0)} ms in all`);
     const eye = { uiPeriod: 2e-7, triggerOffset: 0, uiSpan: 2, threshold: null };
-    for (const [kind, params] of [['measurements'], ['stats'], ['fit', { regression: { enabled: true, traceId: null, degree: 2, model: 'poly' } }], ['eye', { eye }], ['matrixRow']]) {
-      const r = run(kind, 2.5, params);
-      note(`${kind}: longest slice`, `${r.max.toFixed(1)} ms (the computation is one step), ${r.slices} slices, ${r.ms.toFixed(0)} ms in all`);
+    // P3b4: the computations are sliced too (before: one step of 240–470 ms each); a new gain per run makes the copies again.
+    let gain = 2.5;
+    for (const [kind, params] of [['measurements'], ['stats'], ['fit', { regression: { enabled: true, traceId: null, degree: 2, model: 'poly' } }], ['eye', { eye: { ...eye, mask: { enabled: true, marginX: 0.22, marginY: 0.24 } } }], ['matrixRow']]) {
+      const r = run(kind, (gain += 0.25), params);
+      const errors = h.of('error');
+      expect(`${kind}: every slice within 10 ms`, [r.max > 10 && `longest slice ${r.max.toFixed(2)} ms`, errors.length > 0 && JSON.stringify(errors.at(-1))], `longest slice ${r.max.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms in all`);
     }
   });
 }

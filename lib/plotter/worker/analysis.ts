@@ -1,25 +1,25 @@
 /**
- * The Analysis panel's computations as data-worker jobs (P3b2): measurements, propagation delay, eye metrics and
- * mask, statistics, curve fit, the Y range of a window and a row of the multi-trace matrix. Each is a generator for
- * `JobQueue`: the float64 copies the computation reads (`tr.x`, `tr.y`) are made in steps of `COPY_CHUNK` samples
- * and kept as the trace's cached copies, the Y range is scanned in such steps, and the computation itself runs as
- * one step (the percentiles' selection and the fit's solve are not split; their time is recorded by the harness).
- * Every value equals what the page computed directly (useAnalysisResults.ts, MultiTraceMatrix.tsx): the same
- * functions on element-for-element the same copies.
+ * The Analysis panel's computations as data-worker jobs (P3b2, P3b4): measurements, propagation delay, eye metrics
+ * and mask, statistics, curve fit, the Y range of a window and a row of the multi-trace matrix. Each is a generator
+ * for `JobQueue`: the float64 copies the computation reads (`tr.x`, `tr.y`) are made in steps of `COPY_CHUNK` samples
+ * and kept as the trace's cached copies, the Y range is scanned in such steps, and the computations themselves are
+ * the resumable versions of `sliced.ts`, `slicedMeasure.ts` and `slicedStats.ts` (steps of `sliceStep()` elements),
+ * so no step takes more than about 2 ms on 10M samples. Every value equals what the page computes directly
+ * (useAnalysisResults.ts, MultiTraceMatrix.tsx), bit for bit: the same arithmetic on the same copies.
  */
 
-import { computeScientificFit, type ScientificFitResult } from '../curveFit';
+import type { ScientificFitResult } from '../curveFit';
+import type { Samples, Times } from '../measurements';
 import { axisLength, type TimeAxis, type Values } from '../data/timeAxis';
-import { evaluateEyeMask } from '../eyePersistence';
-import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../measurements';
-import { computeStats } from '../stats';
 import { cachedMaterialX, cachedMaterialY, keepMaterialX, keepMaterialY, traceSamples, traceTimes } from '../traceData';
 import type { CurveFitModel, ResolvedTrace } from '../types';
 import type { JobGen } from './jobs';
 import type { AnalysisKey } from './protocol';
+import { delaySl, eyeDiagramSl, eyeMaskSl, measurementsSl } from './slicedMeasure';
+import { scientificFitSl, statsSl } from './slicedStats';
 
-/** Samples per step of a copy or a scan (about 1–3 ms; a new copy's first touch of its pages costs the most). */
-export const COPY_CHUNK = 1 << 19;
+/** Samples per step of a copy or a scan (up to about 1.5 ms: a new copy's first touch of its pages costs the most; 2^19 until P3b4). */
+export const COPY_CHUNK = 1 << 17;
 
 function* materialXSliced(axis: TimeAxis, off: number): Generator<void, Float64Array, void> {
   const hit = cachedMaterialX(axis, off);
@@ -64,6 +64,20 @@ export function* copiesOf(tr: ResolvedTrace): Generator<void, { x: Float64Array;
   const x = yield* materialXSliced(tr.axis, t.xOffset);
   const y = yield* materialYSliced(tr.values, t.gain, t.offset);
   return { x, y };
+}
+
+/** `traceTimes(tr)` with a sampled axis's shifted copy made in steps (a uniform or unshifted axis needs none). */
+function* timesOf(tr: ResolvedTrace): Generator<void, Times, void> {
+  const t = tr.transform;
+  if (!tr.axis || !t || tr.axis.kind === 'uniform' || t.xOffset === 0) return traceTimes(tr);
+  return yield* materialXSliced(tr.axis, t.xOffset);
+}
+
+/** `traceSamples(tr)` with the transformed copy made in steps (the stored values when the transform keeps Y). */
+function* samplesOf(tr: ResolvedTrace): Generator<void, Samples, void> {
+  const t = tr.transform;
+  if (!tr.values || !t || (t.gain === 1 && t.offset === 0)) return traceSamples(tr);
+  return yield* materialYSliced(tr.values, t.gain, t.offset);
 }
 
 /** Min and max of the finite samples in [lo, hi], as `computeStats` finds them, without copying or sorting. */
@@ -131,10 +145,10 @@ export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
   const hi = key.range?.[1] ?? undefined;
   switch (key.kind) {
     case 'measurements':
-      return computeWaveformMeasurements(traceTimes(tr), traceSamples(tr), lo, hi);
+      return yield* measurementsSl(yield* timesOf(tr), yield* samplesOf(tr), lo, hi);
     case 'delay':
       if (!ref) throw new Error('delay needs refTraceId');
-      return computePropagationDelay(traceTimes(ref), traceSamples(ref), traceTimes(tr), traceSamples(tr));
+      return yield* delaySl(yield* timesOf(ref), yield* samplesOf(ref), yield* timesOf(tr), yield* samplesOf(tr));
     case 'rangeY':
       return yield* rangeYSliced(tr, lo, hi);
     case 'eye': {
@@ -142,29 +156,24 @@ export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
       if (!eye) throw new Error('eye needs params.eye');
       if (tr.kind !== 'analog') return null;
       const { x, y } = yield* copiesOf(tr);
-      yield;
-      const data = computeEyeDiagram(x, y, eye);
+      const data = yield* eyeDiagramSl(x, y, eye);
       if (!data) return null;
-      return { metrics: data.metrics, mask: evaluateEyeMask(data.segments, eye, data.metrics) };
+      return { metrics: data.metrics, mask: yield* eyeMaskSl(data.folded, eye, data.metrics) };
     }
     case 'stats': {
       const { x, y } = yield* copiesOf(tr);
-      yield;
-      return computeStats(x, y, lo, hi);
+      return yield* statsSl(x, y, lo, hi);
     }
     case 'fit': {
       const reg = key.params?.regression;
       const model: CurveFitModel = reg?.model ?? 'poly';
       const { x, y } = yield* copiesOf(tr);
-      yield;
-      return postableFit(computeScientificFit(x, y, model, reg?.degree ?? 1, lo, hi));
+      return postableFit(yield* scientificFitSl(x, y, model, reg?.degree ?? 1, lo, hi));
     }
     case 'matrixRow': {
       const { x, y } = yield* copiesOf(tr);
-      yield;
-      const stats = computeStats(x, y, lo, hi);
-      yield;
-      return { stats, meas: computeWaveformMeasurements(x, y, lo, hi) };
+      const stats = yield* statsSl(x, y, lo, hi);
+      return { stats, meas: yield* measurementsSl(x, y, lo, hi) };
     }
   }
 }

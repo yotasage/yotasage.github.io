@@ -16,7 +16,7 @@ export interface ScientificFitResult {
   residualsY: Float64Array;
 }
 
-function fmtNum(v: number): string {
+export function fmtNum(v: number): string {
   if (!Number.isFinite(v)) return '0';
   const a = Math.abs(v);
   if (a === 0) return '0';
