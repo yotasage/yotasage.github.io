@@ -439,7 +439,7 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#cbd5e1',
     cursorA: '#dc2626',
     cursorB: '#2563eb',
-    fontFamily: '"DejaVu Sans", "Inter", system-ui, -apple-system, sans-serif',
+    fontFamily: '"DejaVu Sans", "Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
     palette: ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#17becf'],
   },
   'mpl-grid': {
@@ -456,7 +456,7 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#cbd5e1',
     cursorA: '#e11d48',
     cursorB: '#0284c7',
-    fontFamily: '"DejaVu Sans", "Inter", system-ui, sans-serif',
+    fontFamily: '"DejaVu Sans", "Inter Variable", "Inter", system-ui, sans-serif',
     palette: ['#0f766e', '#d97706', '#2563eb', '#dc2626', '#7c3aed', '#0891b2', '#65a30d', '#be185d'],
   },
   'ieee-paper': {
@@ -490,7 +490,7 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#334155',
     cursorA: '#fb7185',
     cursorB: '#38bdf8',
-    fontFamily: '"JetBrains Mono", "Inter", system-ui, sans-serif',
+    fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", "Inter Variable", "Inter", system-ui, sans-serif',
     palette: ['#facc15', '#38bdf8', '#4ade80', '#fb7185', '#c084fc', '#fb923c', '#2dd4bf', '#f472b6'],
   },
   'seaborn-clean': {
@@ -507,7 +507,7 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#d1d5db',
     cursorA: '#e11d48',
     cursorB: '#2563eb',
-    fontFamily: '"Inter", system-ui, -apple-system, sans-serif',
+    fontFamily: '"Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
     palette: ['#4c72b0', '#dd8452', '#55a868', '#c44e52', '#8172b3', '#937860', '#da8bc3', '#64b5cd'],
   },
 };

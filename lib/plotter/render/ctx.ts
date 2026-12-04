@@ -12,7 +12,8 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type ScratchCanvas = HTMLCanvasElement | OffscreenCanvas;
 
 export const crisp = (v: number) => Math.round(v) + 0.5;
-export const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+/** The site's self-hosted mono face first (F51; loaded before first use, see `fonts.ts`), then the name used before. */
+export const MONO_FONT = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 /**
  * A scratch canvas of the given size: an `OffscreenCanvas` where there is one (workers, modern pages), otherwise

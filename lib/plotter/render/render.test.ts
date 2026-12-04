@@ -3,17 +3,20 @@
 //
 // golden.json holds, per fixture of renderFixtures.ts, the number of recorded operations and the SHA-256 of their
 // JSON. It was recorded from the engine of 6da5f79 (base layer, then drawHoveredTraceOverlay for the hover
-// fixtures) before the split, with the same fixtures and recording context. `UPDATE_GOLDEN=1 npm test` rewrites it
+// fixtures) before the split, with the same fixtures and recording context, and matched by the split renderer in
+// a4cae97; F51 (the self-hosted font names) then changed the `font` assignments only and golden.json was rewritten. `UPDATE_GOLDEN=1 npm test` rewrites it
 // from the current renderer (only for an intended change in what is drawn); `GOLDEN_DUMP=<folder>` writes each
 // fixture's operations there for a diff.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { AxisDomain, mapValueToPx } from '../layout';
-import type { ResolvedTrace } from '../types';
+import { PLOT_THEMES, type ResolvedTrace } from '../types';
 import { renderPlotBaseCanvas } from './base';
+import { MONO_FONT } from './ctx';
+import { loadPlotFontsInDocument, loadPlotFontsInWorker, PLOT_FONT_FACES, PLOT_MONO, PLOT_SANS } from './fonts';
 import { movedFrameTransform, type AxisView } from './present';
 import { createRecordingCanvas, createRecordingContext, type RecordedOp } from './recording';
 import { renderFixtures, type RenderFixture } from './renderFixtures';
@@ -174,5 +177,54 @@ test('the recording context keeps state and describes objects stably', () => {
     ['LinearGradient#1.addColorStop', 0, 'red'],
     ['=', 'fillStyle', 'LinearGradient#1'],
     ['drawImage', 'canvas 4x3 ["fillRect",0,0,1,1]', 0, 0],
+  ]);
+});
+
+test('the plot names the self-hosted faces first and lists them as the CSS declares them (F51)', () => {
+  const css = readFileSync(join(process.cwd(), 'styles', 'design-system.css'), 'utf8');
+  const rules = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => {
+    const get = (k: string) => (new RegExp(`${k}:\s*([^;]*);`).exec(m[1])?.[1] ?? '').replace(/\s+/g, ' ').trim();
+    return {
+      family: get('font-family').replace(/'/g, ''),
+      style: get('font-style'),
+      weight: get('font-weight'),
+      url: /url\('([^']*)'\)/.exec(m[1])?.[1] ?? '',
+      unicodeRange: get('unicode-range'),
+    };
+  });
+  const sort = (a: { url: string }, b: { url: string }) => a.url.localeCompare(b.url);
+  assert.deepEqual([...PLOT_FONT_FACES].sort(sort), rules.filter((r) => /Inter|JetBrains/.test(r.family)).sort(sort));
+  for (const f of PLOT_FONT_FACES) assert.ok(existsSync(join(process.cwd(), 'public', f.url)), f.url);
+  assert.ok(MONO_FONT.startsWith(`"${PLOT_MONO}", "JetBrains Mono"`), MONO_FONT);
+  for (const id of Object.keys(PLOT_THEMES) as (keyof typeof PLOT_THEMES)[]) {
+    const fam = PLOT_THEMES[id].fontFamily;
+    if (/"Inter"/.test(fam)) assert.ok(fam.indexOf(`"${PLOT_SANS}"`) >= 0 && fam.indexOf(`"${PLOT_SANS}"`) < fam.indexOf('"Inter"'), fam);
+    if (/"JetBrains Mono"/.test(fam)) assert.ok(fam.indexOf(`"${PLOT_MONO}"`) < fam.indexOf('"JetBrains Mono"'), fam);
+  }
+});
+
+test('the worker adds and loads every face before use; the page loads each family once (F51)', async () => {
+  const added: { family: string; source: string; d: FontFaceDescriptors | undefined }[] = [];
+  class FakeFace {
+    constructor(public family: string, public source: string, public d?: FontFaceDescriptors) {}
+    load(): Promise<this> {
+      return this.source.includes('italic') ? Promise.reject(new Error('offline')) : Promise.resolve(this);
+    }
+  }
+  const set = {
+    load: async () => [],
+    add: (f: FontFace) => void added.push({ family: f.family, source: (f as unknown as FakeFace).source, d: (f as unknown as FakeFace).d }),
+  };
+  const n = await loadPlotFontsInWorker(set, FakeFace as unknown as typeof FontFace, 'https://example.test/plotter/main');
+  assert.equal(n, PLOT_FONT_FACES.length - 1, 'the failing face is skipped, not thrown');
+  assert.equal(added.length, PLOT_FONT_FACES.length);
+  assert.ok(added.every((a) => a.source.startsWith('url(https://example.test/fonts/') && a.d?.unicodeRange));
+  const loads: string[] = [];
+  const doc = { load: async (font: string, text?: string) => void loads.push(`${font}|${text}`), add: () => undefined };
+  await Promise.all([loadPlotFontsInDocument(doc), loadPlotFontsInDocument(doc)]);
+  assert.deepEqual(loads.sort(), [
+    `italic 400 16px "${PLOT_SANS}"|Aā`,
+    `normal 400 16px "${PLOT_SANS}"|Aā`,
+    `normal 400 16px "${PLOT_MONO}"|Aā`,
   ]);
 });

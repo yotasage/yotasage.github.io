@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotBaseCanvas, renderPlotOverlayCanvas } from '../../lib/plotter/engine';
+import { loadPlotFontsInDocument } from '../../lib/plotter/render/fonts';
 import {
   AxisTextHit,
   SnappedPoint,
@@ -138,6 +139,17 @@ export default function PlotCanvasStage({
   // The hovered trace's emphasis is drawn by the base layer (P3b1); it is redrawn when the hovered trace changes.
   const [baseHoverId, setBaseHoverId] = useState<string | null>(null);
   const baseHoverIdRef = useRef<string | null>(null);
+  // The plot's self-hosted faces are loaded before the first plot is drawn or measured (F51).
+  const [fontsReady, setFontsReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadPlotFontsInDocument(document.fonts).then(() => {
+      if (live) setFontsReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const markerPreviewRef = useRef<SnappedPoint | null>(null);
   const hoveredDividerYRef = useRef<number | null>(null);
   const zoomBoxRef = useRef<{ x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null>(null);
@@ -262,7 +274,7 @@ export default function PlotCanvasStage({
   // Layer 1 (Base Plot): redraws ONLY when traces, figure, canvasSize, site theme, Mini-FFT cursor window or hovered trace changes
   useEffect(() => {
     const canvas = baseCanvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !fontsReady) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -273,7 +285,7 @@ export default function PlotCanvasStage({
       hoveredTraceId: baseHoverId,
     });
     drawOverlayNowRef.current();
-  }, [traces, figure, canvasSize, isSiteDark, miniFftCursorKey, baseHoverId]);
+  }, [traces, figure, canvasSize, isSiteDark, miniFftCursorKey, baseHoverId, fontsReady]);
 
   // Layer 2 redraw on overlay state updates
   useEffect(() => {

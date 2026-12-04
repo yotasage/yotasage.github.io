@@ -39,3 +39,12 @@ shimmer animation, and the contact sheets through those; no plot pixel changed.
   per character, so layouts in tests are deterministic but not the browser's.
 - `movedFrameTransform` gives the per-axis affine move of the last frame for the presenter (P3c); it returns `null`
   for zero spans, log bounds ≤ 0 and linear↔log changes, when the presenter should wait for the next frame.
+
+**F51 (second commit of P3b1).** The plot themes (`types.ts`) and `MONO_FONT` name the self-hosted faces first
+("Inter Variable", "JetBrains Mono Variable"), the names used before after them; the matplotlib-like themes keep
+"DejaVu Sans" first, so they draw in Inter only where DejaVu Sans is not installed (Windows). `render/fonts.ts` lists
+the five faces with the CSS's URLs and unicode ranges (a test reads the CSS). The page awaits
+`loadPlotFontsInDocument(document.fonts)` (latin and latin-ext through the sample text "Aā") before its first base
+draw. **P3b2 must** call `loadPlotFontsInWorker(self.fonts, FontFace, location.origin)` in the worker before it posts
+`ready` and before any `measureText`, since a worker that names a family unloaded keeps the fallback for its life.
+golden.json was rewritten for F51; the dumps differ from the engine's only in `font` assignments.
