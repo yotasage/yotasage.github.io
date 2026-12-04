@@ -5,7 +5,7 @@
 
 import { RegressionResult, StatsResult } from './types';
 
-function quantile(sorted: number[], p: number): number {
+function quantile(sorted: ArrayLike<number>, p: number): number {
   if (sorted.length === 0) return Number.NaN;
   const idx = p * (sorted.length - 1);
   const lo = Math.floor(idx);
@@ -25,8 +25,10 @@ export function computeStats(
   xMax?: number
 ): StatsResult | null {
   const n = Math.min(x.length, y.length);
-  const xs: number[] = [];
-  const ys: number[] = [];
+  // Typed arrays and a typed sort (same values, same order, several times faster than number[] and a comparator).
+  const xsAll = new Float64Array(n);
+  const ysAll = new Float64Array(n);
+  let count = 0;
 
   for (let i = 0; i < n; i++) {
     const xv = x[i];
@@ -34,11 +36,13 @@ export function computeStats(
     if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
     if (xMin !== undefined && xv < xMin) continue;
     if (xMax !== undefined && xv > xMax) continue;
-    xs.push(xv);
-    ys.push(yv);
+    xsAll[count] = xv;
+    ysAll[count] = yv;
+    count++;
   }
+  const xs = xsAll.subarray(0, count);
+  const ys = ysAll.subarray(0, count);
 
-  const count = ys.length;
   if (count === 0) return null;
 
   let min = Infinity;
@@ -98,7 +102,7 @@ export function computeStats(
   const span = count > 1 ? xs[count - 1] - xs[0] : 0;
   const avgPower = span > 0 ? energy / span : sumSq / count;
 
-  const sorted = [...ys].sort((a, b) => a - b);
+  const sorted = ys.slice().sort();
   const median = quantile(sorted, 0.5);
   const q1 = quantile(sorted, 0.25);
   const q3 = quantile(sorted, 0.75);

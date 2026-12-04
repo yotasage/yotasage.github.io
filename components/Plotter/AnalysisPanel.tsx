@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Lock, TableProperties, XCircle } from './StudioIcons';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   IconChart as BarChart3,
   IconCalculator as Calculator,
@@ -13,21 +13,10 @@ import MultiTraceMatrix from './MultiTraceMatrix';
 import SiNumberInput from './SiNumberInput';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
 import { useI18n } from '../../lib/ui/i18n';
-import { computeScientificFit } from '../../lib/plotter/curveFit';
 import { findNextThresholdCrossing } from '../../lib/plotter/extrema';
-import { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
-import { resolveCursorSample } from '../../lib/plotter/interaction';
-import { pickModeTrace } from '../../lib/plotter/layout';
-import {
-  computeEyeDiagram,
-  computePropagationDelay,
-  computeWaveformMeasurements,
-  sampleAtX,
-} from '../../lib/plotter/measurements';
-import { computeStats } from '../../lib/plotter/stats';
+import { AnalysisTab, RangeScope, rangeYMinMax, useAnalysisResults } from './useAnalysisResults';
 import {
   CurveFitModel,
-  CursorSnapMode,
   CursorState,
   FigureConfig,
   ResolvedTrace,
@@ -36,8 +25,6 @@ import {
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 
-type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'style';
-type RangeScope = 'full' | 'cursors' | 'visible';
 
 interface AnalysisPanelProps {
   traces: ResolvedTrace[];
@@ -95,125 +82,25 @@ export default function AnalysisPanel({
   const [calcUnit, setCalcUnit] = useState('');
   const [editingDerivedId, setEditingDerivedId] = useState<string | null>(null);
 
-  const deferredCursors = useDeferredValue(cursors);
-  const deferredXLim = useDeferredValue(figure.xLim);
-
-  const analogTraces = useMemo(
-    () => traces.filter((tr) => tr.kind === 'analog' && tr.config.visible),
-    [traces]
-  );
-
-  const derivedTraces = useMemo(
-    () => traces.filter((tr) => Boolean(tr.config.expression)),
-    [traces]
-  );
-
-  const rangeBounds = useMemo<[number | undefined, number | undefined]>(() => {
-    if (rangeScope === 'cursors' && deferredCursors.enabled) {
-      return [
-        Math.min(deferredCursors.a, deferredCursors.b),
-        Math.max(deferredCursors.a, deferredCursors.b),
-      ];
-    }
-    if (rangeScope === 'visible' && deferredXLim) {
-      return [
-        Math.min(deferredXLim[0], deferredXLim[1]),
-        Math.max(deferredXLim[0], deferredXLim[1]),
-      ];
-    }
-    return [undefined, undefined];
-  }, [rangeScope, deferredCursors, deferredXLim]);
-
-  const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
-
-  const cursorReadout = useMemo(() => {
-    if (!activeTrace || activeTrace.kind !== 'analog') return null;
-    const sA = resolveCursorSample(cursors.a, cursors.aTraceId, snapMode, activeTrace, traces);
-    const sB = resolveCursorSample(cursors.b, cursors.bTraceId, snapMode, activeTrace, traces);
-    const ya = sA.y;
-    const yb = sB.y;
-    const dx = cursors.b - cursors.a;
-    const dy = yb - ya;
-    const freq = Math.abs(dx) > 1e-18 ? 1 / Math.abs(dx) : Number.NaN;
-    const slope = Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-    return {
-      ya,
-      yb,
-      dx,
-      dy,
-      freq,
-      slope,
-      labelA: sA.trace?.config.label ?? activeTrace.config.label,
-      labelB: sB.trace?.config.label ?? activeTrace.config.label,
-    };
-  }, [activeTrace, cursors, snapMode, traces]);
-
-  // All-traces cursor comparison table rows
-  const cursorTableRows = useMemo(() => {
-    if (!cursors.enabled || analogTraces.length < 2) return [];
-    const dx = cursors.b - cursors.a;
-    return analogTraces.map((tr) => {
-      const ya = sampleAtX(tr.x, tr.y, cursors.a);
-      const yb = sampleAtX(tr.x, tr.y, cursors.b);
-      const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
-      const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-      return { tr, ya, yb, dy, slope };
-    });
-  }, [analogTraces, cursors]);
-
-  const measurements = useMemo(() => {
-    if (!activeTrace || activeTrace.kind !== 'analog') return null;
-    return computeWaveformMeasurements(activeTrace.x, activeTrace.y, rangeBounds[0], rangeBounds[1]);
-  }, [activeTrace, rangeBounds]);
-
-  const delayMeas = useMemo(() => {
-    if (!activeTrace || activeTrace.kind !== 'analog') return null;
-    const refTrace =
-      analogTraces.find((tr) => tr.config.id === delayRefId) ??
-      analogTraces.find((tr) => tr.config.id !== activeTrace.config.id);
-    if (!refTrace) return null;
-    return computePropagationDelay(
-      refTrace.x,
-      refTrace.y,
-      activeTrace.x,
-      activeTrace.y
-    );
-  }, [activeTrace, analogTraces, delayRefId]);
-
-  // The eye tiles measure the trace the Eye mode draws (F15), not the Analysis card's active trace.
-  const eyeResult = useMemo(() => {
-    const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, figure) : null;
-    if (!eyeTrace || eyeTrace.kind !== 'analog') return null;
-    const data = computeEyeDiagram(eyeTrace.x, eyeTrace.y, figure.eye);
-    if (!data) return null;
-    const mask = evaluateEyeMask(data.segments, figure.eye, data.metrics);
-    return { metrics: data.metrics, mask };
-  }, [figure, traces]);
-
-  const eyeMetrics = eyeResult?.metrics ?? null;
-  const eyeMaskRes = eyeResult?.mask ?? null;
-
-  const stats = useMemo(() => {
-    if (!activeTrace || activeTrace.kind !== 'analog') return null;
-    return computeStats(activeTrace.x, activeTrace.y, rangeBounds[0], rangeBounds[1]);
-  }, [activeTrace, rangeBounds]);
-
+  const {
+    analogTraces,
+    derivedTraces,
+    rangeBounds,
+    cursorReadout,
+    cursorTableRows,
+    measurements,
+    delayMeas,
+    eyeMetrics,
+    eyeMaskRes,
+    stats,
+    regression,
+  } = useAnalysisResults({ tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId });
   const fitModel: CurveFitModel = figure.regression.model ?? 'poly';
-  const regression = useMemo(() => {
-    if (!activeTrace || activeTrace.kind !== 'analog') return null;
-    return computeScientificFit(
-      activeTrace.x,
-      activeTrace.y,
-      fitModel,
-      figure.regression.degree,
-      rangeBounds[0],
-      rangeBounds[1]
-    );
-  }, [activeTrace, fitModel, figure.regression.degree, rangeBounds]);
 
   const handleJumpCursorEdge = (edge: 'rising' | 'falling') => {
-    if (!activeTrace || activeTrace.kind !== 'analog' || !stats) return;
-    const mid = 0.5 * (stats.min + stats.max);
+    const mm = rangeYMinMax(activeTrace, rangeBounds[0], rangeBounds[1]);
+    if (!activeTrace || !mm) return;
+    const mid = 0.5 * (mm.min + mm.max);
     const hit = findNextThresholdCrossing(activeTrace.x, activeTrace.y, cursors.a, mid, 'right', edge);
     if (hit !== null) {
       const dx = cursors.b - cursors.a;
@@ -437,8 +324,9 @@ export default function AnalysisPanel({
                 checked={Boolean(cursors.yEnabled)}
                 onChange={(e) => {
                   const enabled = e.target.checked;
-                  const yMin = stats?.min ?? 0;
-                  const yMax = stats?.max ?? 1;
+                  const mm = rangeYMinMax(activeTrace, rangeBounds[0], rangeBounds[1]);
+                  const yMin = mm?.min ?? 0;
+                  const yMax = mm?.max ?? 1;
                   onUpdateCursors({
                     yEnabled: enabled,
                     y1: cursors.y1 ?? yMin + 0.25 * (yMax - yMin),

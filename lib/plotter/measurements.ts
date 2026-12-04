@@ -54,16 +54,19 @@ function findCrossings(
  * falling back to 5th/95th percentiles for non-bimodal waveforms (like sine waves or single steps).
  */
 function estimateLevels(y: Float64Array): { low: number; high: number; min: number; max: number } {
-  const vals: number[] = [];
+  // A typed copy and the typed sort: the same values and order as number[] with a comparator, several times faster.
+  const all = new Float64Array(y.length);
+  let count = 0;
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < y.length; i++) {
     const v = y[i];
     if (!Number.isFinite(v)) continue;
-    vals.push(v);
+    all[count++] = v;
     if (v < min) min = v;
     if (v > max) max = v;
   }
+  const vals = all.subarray(0, count);
   if (vals.length < 4 || max === min) {
     return { low: min, high: max, min, max };
   }
@@ -71,7 +74,8 @@ function estimateLevels(y: Float64Array): { low: number; high: number; min: numb
   const bins = 40;
   const counts = new Array<number>(bins).fill(0);
   const span = max - min;
-  for (const v of vals) {
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i];
     const idx = Math.min(bins - 1, Math.max(0, Math.floor(((v - min) / span) * bins)));
     counts[idx]++;
   }
@@ -104,13 +108,18 @@ function estimateLevels(y: Float64Array): { low: number; high: number; min: numb
     };
   }
 
-  vals.sort((a, b) => a - b);
+  vals.sort();
   return {
     low: vals[Math.floor(vals.length * 0.05)],
     high: vals[Math.floor(vals.length * 0.95)],
     min,
     max,
   };
+}
+
+function isAscending(a: number[]): boolean {
+  for (let i = 1; i < a.length; i++) if (!(a[i] >= a[i - 1])) return false;
+  return true;
 }
 
 /** Measure rise/fall time, period, freq, duty, slew rate, overshoot, settling time. */
@@ -121,19 +130,21 @@ export function computeWaveformMeasurements(
   xMax?: number
 ): WaveformMeasurements | null {
   const n = Math.min(x.length, y.length);
-  const xs: number[] = [];
-  const ys: number[] = [];
+  const xsAll = new Float64Array(n);
+  const ysAll = new Float64Array(n);
+  let kept = 0;
   for (let i = 0; i < n; i++) {
     if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
     if (xMin !== undefined && x[i] < xMin) continue;
     if (xMax !== undefined && x[i] > xMax) continue;
-    xs.push(x[i]);
-    ys.push(y[i]);
+    xsAll[kept] = x[i];
+    ysAll[kept] = y[i];
+    kept++;
   }
-  if (xs.length < 4) return null;
+  if (kept < 4) return null;
 
-  const fx = Float64Array.from(xs);
-  const fy = Float64Array.from(ys);
+  const fx = xsAll.subarray(0, kept);
+  const fy = ysAll.subarray(0, kept);
   const { low, high, min, max } = estimateLevels(fy);
   const amp = high - low;
   if (!(amp > 1e-15)) {
@@ -178,7 +189,19 @@ export function computeWaveformMeasurements(
 
   const pairDelta = (starts: number[], ends: number[]): number | null => {
     const deltas: number[] = [];
-    for (const t0 of starts) {
+    if (isAscending(starts) && isAscending(ends)) {
+      // Sorted crossings (a sorted X axis): the first later end and start by two forward pointers, the same
+      // pairs as the search below in linear instead of quadratic time (100k edges took 35 s, P1a).
+      let je = 0;
+      let js = 0;
+      for (const t0 of starts) {
+        while (je < ends.length && !(ends[je] > t0)) je++;
+        if (je >= ends.length) continue;
+        const t1 = ends[je];
+        while (js < starts.length && !(starts[js] > t0)) js++;
+        if (js >= starts.length || t1 < starts[js]) deltas.push(t1 - t0);
+      }
+    } else for (const t0 of starts) {
       const t1 = ends.find((t) => t > t0);
       if (t1 !== undefined) {
         const nextStart = starts.find((t) => t > t0);

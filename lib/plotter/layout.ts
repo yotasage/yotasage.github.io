@@ -7,7 +7,7 @@
 
 import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
 import { MiniFftResult, computeMiniFft } from './miniFft';
-import { decimateWithPyramid } from './pyramid';
+import { decimateWithPyramid, pyramidRangeMinMax } from './pyramid';
 import { HistogramData, computeHistogram } from './stats';
 import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode } from './types';
 
@@ -96,6 +96,8 @@ interface ArrayBounds {
   max: number;
   posMin: number;
   monotonicAsc: boolean;
+  /** Every value is finite (no NaN or ±Infinity), so a binary search finds the exact window. */
+  allFinite: boolean;
 }
 
 const ARRAY_BOUNDS_CACHE = new WeakMap<Float64Array, ArrayBounds>();
@@ -107,17 +109,21 @@ function getArrayBounds(arr: Float64Array): ArrayBounds {
   let max = -Infinity;
   let posMin = Infinity;
   let monotonicAsc = true;
+  let allFinite = true;
   let prev = -Infinity;
   for (let i = 0; i < arr.length; i++) {
     const v = arr[i];
-    if (!Number.isFinite(v)) continue;
+    if (!Number.isFinite(v)) {
+      allFinite = false;
+      continue;
+    }
     if (v < min) min = v;
     if (v > max) max = v;
     if (v > 0 && v < posMin) posMin = v;
     if (v < prev) monotonicAsc = false;
     prev = v;
   }
-  const bounds: ArrayBounds = { min, max, posMin, monotonicAsc };
+  const bounds: ArrayBounds = { min, max, posMin, monotonicAsc, allFinite };
   ARRAY_BOUNDS_CACHE.set(arr, bounds);
   return bounds;
 }
@@ -142,6 +148,59 @@ function binarySearchHi(x: Float64Array, target: number): number {
     else lo = mid + 1;
   }
   return hi;
+}
+
+/**
+ * Min and max of the finite `y` whose `x` lies in [xMin, xMax], for a sorted, finite `x` (F7). On a log axis
+ * only positive values count: the pyramid answers when the window's minimum is positive, otherwise null (the
+ * caller scans). Null too when `y` is too short for a pyramid.
+ */
+export function windowMinMax(
+  x: Float64Array,
+  y: Float64Array,
+  n: number,
+  xMin: number,
+  xMax: number,
+  positiveOnly: boolean
+): { min: number; max: number } | null {
+  let lo = 0;
+  let hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (x[mid] < xMin) lo = mid + 1;
+    else hi = mid;
+  }
+  const i0 = lo;
+  hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (x[mid] <= xMax) lo = mid + 1;
+    else hi = mid;
+  }
+  const r = pyramidRangeMinMax(y, i0, lo - 1);
+  if (!r) return null;
+  if (positiveOnly && !(r.min > 0)) return r.max === -Infinity ? r : null;
+  return r;
+}
+
+/**
+ * Results computed from a trace's arrays (histogram, eye, mini FFT) per (x, y, settings), so a layout per pan
+ * frame reads them instead of recomputing; the entries go with the arrays.
+ */
+const DATA_MEMO = new WeakMap<Float64Array, Map<string, { x: Float64Array; value: unknown }>>();
+
+function memoOnData<T>(x: Float64Array, y: Float64Array, key: string, run: () => T): T {
+  let byKey = DATA_MEMO.get(y);
+  if (!byKey) {
+    byKey = new Map();
+    DATA_MEMO.set(y, byKey);
+  }
+  const hit = byKey.get(key);
+  if (hit && hit.x === x) return hit.value as T;
+  const value = run();
+  if (byKey.size > 8) byKey.clear();
+  byKey.set(key, { x, value });
+  return value;
 }
 
 const SI_TICK_PREFIXES: Array<{ exp: number; sym: string }> = [
@@ -587,7 +646,10 @@ export function computePlotLayout(
   let cachedEye: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null = null;
 
   if (isHistogram && visible.length > 0) {
-    cachedHistogram = computeHistogram(visible[0].y, figure.histogram.bins, figure.histogram.density);
+    const hy = visible[0].y;
+    cachedHistogram = memoOnData(hy, hy, `hist|${figure.histogram.bins}|${figure.histogram.density}`, () =>
+      computeHistogram(hy, figure.histogram.bins, figure.histogram.density)
+    );
     if (cachedHistogram) {
       dataXMin = cachedHistogram.edges[0];
       dataXMax = cachedHistogram.edges[cachedHistogram.edges.length - 1];
@@ -599,7 +661,8 @@ export function computePlotLayout(
     dataXMin = 0;
     dataXMax = Math.max(1e-15, figure.eye.uiPeriod * Math.max(1, figure.eye.uiSpan));
     if (visible.length > 0) {
-      cachedEye = computeEyeDiagram(visible[0].x, visible[0].y, figure.eye);
+      const { x: ex, y: ey } = visible[0];
+      cachedEye = memoOnData(ex, ey, `eye|${JSON.stringify(figure.eye)}`, () => computeEyeDiagram(ex, ey, figure.eye));
     }
   } else if (isXY && visible.length >= 2) {
     const xSrc = visible.find((t) => t.config.id === figure.xyXTraceId) ?? visible[0];
@@ -654,7 +717,8 @@ export function computePlotLayout(
     const useCursors = figure.miniFft.window === 'cursors' && cursors?.enabled;
     const fMin = useCursors ? Math.min(cursors.a, cursors.b) : undefined;
     const fMax = useCursors ? Math.max(cursors.a, cursors.b) : undefined;
-    cachedMiniFft = computeMiniFft(fftTargetTrace.x, fftTargetTrace.y, { xMin: fMin, xMax: fMax });
+    const { x: fx, y: fy } = fftTargetTrace;
+    cachedMiniFft = memoOnData(fx, fy, `fft|${fMin}|${fMax}`, () => computeMiniFft(fx, fy, { xMin: fMin, xMax: fMax }));
   }
   const hasMiniFft = Boolean(cachedMiniFft && fftTargetTrace);
 
@@ -726,6 +790,18 @@ export function computePlotLayout(
           // Use binary-search index range for zoomed X windows
           const xb = getArrayBounds(tr.x);
           const n = Math.min(tr.x.length, tr.y.length);
+          // A sorted, finite X axis: the window's min and max come from the pyramid (F7), exact.
+          const win = xb.monotonicAsc && xb.allFinite && n > 16 ? windowMinMax(tr.x, tr.y, n, xDomain.min, xDomain.max, isLogAxis) : null;
+          if (win) {
+            if (isRight) {
+              if (win.min < yRMin) yRMin = win.min;
+              if (win.max > yRMax) yRMax = win.max;
+            } else {
+              if (win.min < yLMin) yLMin = win.min;
+              if (win.max > yLMax) yLMax = win.max;
+            }
+            continue;
+          }
           let start = 0;
           let end = n - 1;
           if (xb.monotonicAsc && n > 16) {

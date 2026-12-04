@@ -7,6 +7,7 @@ import * as importedLayout from '../../../lib/plotter/layout.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedPyramid from '../../../lib/plotter/pyramid.ts';
 import * as importedSession from '../../../lib/plotter/session.ts';
+import * as importedResolve from '../../../lib/plotter/traceResolve.ts';
 import * as importedUndoLabels from '../../../lib/plotter/undoLabels.ts';
 import { expect, guard, rel, rng, section } from './lib.mjs';
 
@@ -17,6 +18,7 @@ const handoff = importedHandoff.default ?? importedHandoff;
 const presets = importedPresets.default ?? importedPresets;
 const S = importedSession.default ?? importedSession;
 const UL = importedUndoLabels.default ?? importedUndoLabels;
+const TR = importedResolve.default ?? importedResolve;
 
 export async function runEngineChecks() {
   section('history');
@@ -219,6 +221,94 @@ export async function runEngineChecks() {
       }
     }
     expect('level buckets and decimated windows against brute-force min/max', p, `${queries} windows on 3 series`);
+  });
+
+  section('zoomed auto-Y from the pyramid (F7)');
+  await guard('window min/max', () => {
+    // gen-1M-2ch-like: 1M samples per channel, a sine with noise and rare spikes, the second channel with NaN,
+    // +-Infinity and a non-uniform time axis; windows from 1 sample to the whole record, on linear and log axes.
+    const r = rng(404);
+    const p = [];
+    const n = 1_000_000;
+    let queries = 0, fromPyramid = 0;
+    for (const ch of [0, 1]) {
+      const y = new Float64Array(n);
+      const x = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        y[i] = (ch ? 0.4 : 0) + Math.sin(i / 2000 + ch) + 0.05 * (r() - 0.5) + (r() < 1e-4 ? (r() - 0.5) * 20 : 0);
+        if (ch && r() < 2e-5) y[i] = r() < 0.5 ? Number.NaN : (r() < 0.5 ? Infinity : -Infinity);
+        if (i) x[i] = x[i - 1] + (ch ? 1e-6 * (0.2 + r()) : 1e-6);
+      }
+      for (let q = 0; q < 200; q++) {
+        const span = x[n - 1] * (q < 20 ? r() * 1e-5 : q < 40 ? 1 : r());
+        const a = q % 37 === 0 ? -1 : x[0] + (x[n - 1] - span) * r();
+        const b = q % 41 === 0 ? x[n - 1] + 1 : a + span;
+        for (const pos of [false, true]) {
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < n; i++) {
+            const yv = y[i];
+            if (!Number.isFinite(yv) || x[i] < a || x[i] > b || (pos && yv <= 0)) continue;
+            if (yv < lo) lo = yv;
+            if (yv > hi) hi = yv;
+          }
+          const got = layout.windowMinMax(x, y, n, a, b, pos);
+          queries++;
+          if (!got) { if (!pos) p.push(`ch ${ch}, query ${q}: no pyramid answer`); continue; }
+          fromPyramid++;
+          if (got.min !== lo || got.max !== hi) p.push(`ch ${ch}, query ${q}, ${pos ? 'log' : 'linear'}: got ${got.min}..${got.max}, brute force ${lo}..${hi}`);
+          if (p.length > 3) break;
+        }
+      }
+    }
+    expect('window min/max from the pyramid equals brute force (linear and log axes)', p, `${queries} windows, ${fromPyramid} answered by the pyramid`);
+  });
+
+  section('stable traces (F5, F6)');
+  await guard('trace resolver', () => {
+    const r = rng(505);
+    const p = [];
+    const n = 4000;
+    const x = Float64Array.from({ length: n }, (_, i) => i * 1e-6);
+    const chans = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, unit: 'V', kind: 'analog', values: Float64Array.from({ length: n }, () => r() * 2 - 1) }));
+    chans.push({ id: 'e', name: 'e', unit: '', kind: 'digital', values: new Float64Array(n), digital: { times: new Float64Array([0]), values: ['0'], width: 1, radix: 'bin' } });
+    const datasets = [{ id: 'd', x, channels: chans, runLabel: 'r', xUnit: 's' }];
+    const cfg = (id, extra) => ({ id, datasetId: 'd', channelId: id, label: id, unit: 'V', visible: true, color: '#000000', lineWidth: 1, yAxis: 'left', subplot: 0, ...extra });
+    let traces = [cfg('a', {}), cfg('b', { yGain: 2.5, yOffset: -0.25 }), cfg('c', { visible: false, yGain: 3 }), cfg('d', { xOffset: 3e-6 }), cfg('e', {})];
+    const res = new TR.TraceResolver();
+    const same = (got, wf) => {
+      const raw = traces.map((c) => { const ch = chans.find((k) => k.id === c.channelId); return { config: c, x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: 'r' }; });
+      const want = layout.applyTraceTransforms(raw, { waterfallOffset: wf });
+      if (got.length !== want.length) return p.push(`wf ${wf}: ${got.length} traces, want ${want.length}`);
+      want.forEach((w, k) => {
+        const g = got[k];
+        if (g.config !== w.config || g.kind !== w.kind || g.digital !== w.digital) p.push(`wf ${wf}: trace ${k} fields differ`);
+        for (let i = 0; i < n; i++) if (g.x[i] !== w.x[i] || g.y[i] !== w.y[i]) { p.push(`wf ${wf}: trace ${k} sample ${i} differs`); break; }
+        if (w.x === x && g.x !== x) p.push(`wf ${wf}: trace ${k} X copied without an offset`);
+        if (w.y === chans[k].values && g.y !== w.y) p.push(`wf ${wf}: trace ${k} Y copied without a transform`);
+      });
+    };
+    for (const wf of [0, 0.5]) {
+      const first = res.resolve(datasets, traces, wf);
+      same(first, wf);
+      const again = res.resolve(datasets, [...traces], wf);
+      if (again !== first) p.push(`wf ${wf}: unchanged inputs gave a new array`);
+    }
+    // One trace's colour changes: only its object is new, and its transformed arrays are kept.
+    const before = res.resolve(datasets, traces, 0.5);
+    traces = traces.map((c) => (c.id === 'b' ? { ...c, color: '#ff0000' } : c));
+    const after = res.resolve(datasets, traces, 0.5);
+    same(after, 0.5);
+    after.forEach((tr, k) => {
+      if (k === 1) { if (tr === before[k] || tr.y !== before[k].y) p.push('recoloured trace: object kept or arrays recomputed'); }
+      else if (tr !== before[k]) p.push(`trace ${k}: new object though its inputs did not change`);
+    });
+    // A gain change makes a new Y copy for that trace only (its X is shared).
+    traces = traces.map((c) => (c.id === 'd' ? { ...c, yGain: 2 } : c));
+    const gained = res.resolve(datasets, traces, 0.5);
+    same(gained, 0.5);
+    if (gained[3].x !== after[3].x) p.push('X offset copy rebuilt for a Y change');
+    if (gained[1] !== after[1]) p.push('another trace changed with the gain');
+    expect('same numbers as applyTraceTransforms; objects and copies kept until their own inputs change', p);
   });
 
   section('FFT handoff (F39)');

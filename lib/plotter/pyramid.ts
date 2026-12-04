@@ -185,3 +185,57 @@ export function decimateWithPyramid(
 
   return { xs: Float64Array.from(outX), ys: Float64Array.from(outY) };
 }
+
+/**
+ * Exact minimum and maximum of the finite values of `y[i0..i1]` (both inclusive) from the pyramid (F7): full
+ * buckets of one level in the middle (the buckets keep finite values only), the partial buckets at the edges
+ * scanned sample by sample. The level's stride is near sqrt(span / 2), so a window of 10M samples costs about 9k
+ * reads instead of 10M. Returns null when `y` is too short to have a pyramid (the caller scans); min and max are
+ * +Infinity and -Infinity when no value in the window is finite.
+ */
+export function pyramidRangeMinMax(y: Float64Array, i0: number, i1: number): { min: number; max: number } | null {
+  const pyramid = getOrBuildPyramid(y);
+  if (!pyramid || pyramid.levels.length === 0) return null;
+  const a = Math.max(0, i0);
+  const b = Math.min(y.length - 1, i1);
+  const r = { min: Infinity, max: -Infinity };
+  if (b < a) return r;
+  const span = b - a + 1;
+  let level: PyramidLevel | null = null;
+  for (const l of pyramid.levels) {
+    if (2 * l.stride * l.stride > span) break;
+    level = l;
+  }
+  const s = level ? level.stride : 1;
+  const bA = Math.ceil(a / s);
+  const bB = Math.floor((b + 1) / s) - 1;
+  if (!level || bA > bB) {
+    scanFinite(y, a, b, r);
+    return r;
+  }
+  scanFinite(y, a, bA * s - 1, r);
+  const { minY, maxY } = level;
+  let lo = r.min;
+  let hi = r.max;
+  for (let k = bA; k <= bB; k++) {
+    if (minY[k] < lo) lo = minY[k];
+    if (maxY[k] > hi) hi = maxY[k];
+  }
+  r.min = lo;
+  r.max = hi;
+  scanFinite(y, (bB + 1) * s, b, r);
+  return r;
+}
+
+function scanFinite(y: Float64Array, from: number, to: number, r: { min: number; max: number }): void {
+  let lo = r.min;
+  let hi = r.max;
+  for (let i = from; i <= to; i++) {
+    const v = y[i];
+    if (!Number.isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  r.min = lo;
+  r.max = hi;
+}

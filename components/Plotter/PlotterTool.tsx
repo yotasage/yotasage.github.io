@@ -9,12 +9,11 @@ import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../..
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { copyPlotPngToClipboard, triggerDownload } from '../../lib/plotter/exporters';
 import { clearSubplotYLimits } from '../../lib/plotter/history';
-import { applyTraceTransforms } from '../../lib/plotter/layout';
 import { alignChannelToX } from '../../lib/plotter/math';
 import { computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
-import { ResolvedTrace, TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
+import { TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
 import {
   evaluateExpressionAsync,
   parseWaveformFileAsync,
@@ -50,11 +49,11 @@ import {
   mergeParsedDatasetsBatch,
   removeSelectedItemsPatch,
   resolveStudioGridClass,
-  resolveTracesFromDatasets,
 } from './usePlotterStudioHelpers';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { loadErrorText } from './loadErrors';
+import { useResolvedTraces } from './useResolvedTraces';
 
 export type PlotterWorkspaceId = 'workbench' | 'examples' | 'guide';
 
@@ -117,19 +116,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     [onWorkspaceChange, sess.replaceWorkspace]
   );
 
-  const resolvedTraces = useMemo<ResolvedTrace[]>(
-    () => resolveTracesFromDatasets(datasets, traces, figure, applyTraceTransforms),
-    [datasets, traces, figure]
-  );
-
-  const activeTrace = useMemo(
-    () =>
-      resolvedTraces.find((tr) => tr.config.id === selectedTraceId) ??
-      resolvedTraces.find((tr) => tr.config.visible) ??
-      resolvedTraces[0] ??
-      null,
-    [resolvedTraces, selectedTraceId]
-  );
+  const { resolvedTraces, activeTrace } = useResolvedTraces(datasets, traces, figure.waterfallOffset, selectedTraceId);
 
   const primaryXUnit = datasets[0]?.xUnit ?? '';
   const nextColor = useCallback(

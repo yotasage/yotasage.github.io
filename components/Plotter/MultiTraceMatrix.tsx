@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import { computeStats } from '../../lib/plotter/stats';
+import { SETTLE_MS, useSettled } from './useAnalysisResults';
 import { CursorState, FigureConfig, ResolvedTrace, formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -20,16 +21,18 @@ export default function MultiTraceMatrix({
 }: MultiTraceMatrixProps) {
   const { t } = useI18n();
 
+  // The window settles 120 ms after a pan or cursor drag stops (F10), so the full-array statistics are not redone
+  // per frame; the numbers are those of the window at rest.
+  const xMin = useSettled(cursors.enabled ? Math.min(cursors.a, cursors.b) : figure.xLim?.[0], SETTLE_MS);
+  const xMax = useSettled(cursors.enabled ? Math.max(cursors.a, cursors.b) : figure.xLim?.[1], SETTLE_MS);
   const rows = useMemo(() => {
     const visible = traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && tr.x.length > 0);
-    const xMin = cursors.enabled ? Math.min(cursors.a, cursors.b) : figure.xLim?.[0];
-    const xMax = cursors.enabled ? Math.max(cursors.a, cursors.b) : figure.xLim?.[1];
     return visible.map((tr) => ({
       trace: tr,
       stats: computeStats(tr.x, tr.y, xMin, xMax),
       meas: computeWaveformMeasurements(tr.x, tr.y, xMin, xMax),
     }));
-  }, [traces, figure.xLim, cursors.enabled, cursors.a, cursors.b]);
+  }, [traces, xMin, xMax]);
 
   if (rows.length === 0) {
     return <div className={studio.inspectorEmpty}>{t('plotter.data.noTraces')}</div>;

@@ -376,22 +376,66 @@ export function drawScientificFitOverlay(
   ctx.restore();
 }
 
+type DigitalSource = { times: Float64Array; values: string[] };
+
+/** Sliced analog traces per (y, x, threshold) (F9): the slice is a full pass over the samples. */
+const SLICE_CACHE = new WeakMap<Float64Array, Map<string, { x: Float64Array; src: DigitalSource }>>();
+
+function slicedSource(x: Float64Array, y: Float64Array, threshold: number | undefined): DigitalSource {
+  let byKey = SLICE_CACHE.get(y);
+  if (!byKey) {
+    byKey = new Map();
+    SLICE_CACHE.set(y, byKey);
+  }
+  const key = String(threshold);
+  const hit = byKey.get(key);
+  if (hit && hit.x === x) return hit.src;
+  const sliced = sliceAnalogToDigital(x, y, threshold);
+  const src = { times: sliced.times, values: sliced.values };
+  if (byKey.size > 8) byKey.clear();
+  byKey.set(key, { x, src });
+  return src;
+}
+
 function resolveDigitalSource(
   traces: ResolvedTrace[],
   traceId: string | undefined,
   threshold?: number
-): { times: Float64Array; values: string[] } | null {
+): DigitalSource | null {
   if (!traceId) return null;
   const tr = traces.find((t) => t.config.id === traceId);
   if (!tr) return null;
   if (tr.digital && tr.digital.times.length > 0) {
     return { times: tr.digital.times, values: tr.digital.values };
   }
-  if (tr.x.length > 1 && tr.y.length > 1) {
-    const sliced = sliceAnalogToDigital(tr.x, tr.y, threshold);
-    return { times: sliced.times, values: sliced.values };
-  }
+  if (tr.x.length > 1 && tr.y.length > 1) return slicedSource(tr.x, tr.y, threshold);
   return null;
+}
+
+/** Decoded frames per (decoder settings, source arrays) (F9); the paint only reads them. */
+interface DecodeEntry {
+  key: string;
+  refs: unknown[];
+  frames: DecodedFrame[];
+}
+const DECODE_CACHE: DecodeEntry[] = [];
+const DECODE_CACHE_MAX = 16;
+
+function decodeCached(key: string, refs: unknown[], run: () => DecodedFrame[]): DecodedFrame[] {
+  for (let i = 0; i < DECODE_CACHE.length; i++) {
+    const e = DECODE_CACHE[i];
+    if (e.key === key && e.refs.length === refs.length && e.refs.every((r, j) => r === refs[j])) {
+      if (i > 0) {
+        DECODE_CACHE.splice(i, 1);
+        DECODE_CACHE.unshift(e);
+      }
+      return e.frames;
+    }
+  }
+  const frames = run();
+  DECODE_CACHE.unshift({ key, refs, frames });
+  if (DECODE_CACHE.length > DECODE_CACHE_MAX) DECODE_CACHE.length = DECODE_CACHE_MAX;
+  return frames;
 }
 
 function runDecoder(dec: ProtocolDecoderConfig, traces: ResolvedTrace[]): DecodedFrame[] {
@@ -400,13 +444,26 @@ function runDecoder(dec: ProtocolDecoderConfig, traces: ResolvedTrace[]): Decode
   const csId = dec.channels.cs;
   const dataSrc = resolveDigitalSource(traces, dataId, dec.threshold);
   if (!dataSrc) return [];
-  if (dec.protocol === 'uart') return decodeUart(dataSrc.times, dataSrc.values, dec.baudRate ?? 115200);
-  if (dec.protocol === 'can') return decodeCan(dataSrc.times, dataSrc.values, dec.baudRate ?? 500_000);
+  const key = (extra: string) => `${dec.protocol}|${extra}`;
+  if (dec.protocol === 'uart') {
+    const baud = dec.baudRate ?? 115200;
+    return decodeCached(key(String(baud)), [dataSrc.times, dataSrc.values], () => decodeUart(dataSrc.times, dataSrc.values, baud));
+  }
+  if (dec.protocol === 'can') {
+    const baud = dec.baudRate ?? 500_000;
+    return decodeCached(key(String(baud)), [dataSrc.times, dataSrc.values], () => decodeCan(dataSrc.times, dataSrc.values, baud));
+  }
   const clkSrc = resolveDigitalSource(traces, clkId, dec.threshold);
   if (!clkSrc) return [];
-  if (dec.protocol === 'i2c') return decodeI2c(clkSrc.times, clkSrc.values, dataSrc.times, dataSrc.values);
+  if (dec.protocol === 'i2c') {
+    return decodeCached(key(''), [clkSrc.times, clkSrc.values, dataSrc.times, dataSrc.values], () =>
+      decodeI2c(clkSrc.times, clkSrc.values, dataSrc.times, dataSrc.values)
+    );
+  }
   const csSrc = resolveDigitalSource(traces, csId, dec.threshold);
-  return decodeSpi(clkSrc.times, clkSrc.values, dataSrc.times, dataSrc.values, csSrc?.times, csSrc?.values);
+  return decodeCached(key(''), [clkSrc.times, clkSrc.values, dataSrc.times, dataSrc.values, csSrc?.times, csSrc?.values], () =>
+    decodeSpi(clkSrc.times, clkSrc.values, dataSrc.times, dataSrc.values, csSrc?.times, csSrc?.values)
+  );
 }
 
 /** Draw decoded SPI / I2C / UART / CAN protocol pills along the top ribbon of the target subplot. */

@@ -521,23 +521,6 @@ export function alignCatalogToX(
   return aligned;
 }
 
-export function resolveTracesFromDatasets(
-  datasets: WaveformDataset[],
-  traces: TraceConfig[],
-  figure: FigureConfig,
-  applyTransforms: (raw: ResolvedTrace[], fig: FigureConfig) => ResolvedTrace[]
-): ResolvedTrace[] {
-  const dsMap = new Map(datasets.map((d) => [d.id, d]));
-  const raw: ResolvedTrace[] = [];
-  for (const cfg of traces) {
-    const ds = dsMap.get(cfg.datasetId);
-    const ch = ds?.channels.find((c) => c.id === cfg.channelId);
-    if (!ds || !ch) continue;
-    raw.push({ config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel });
-  }
-  return applyTransforms(raw, figure);
-}
-
 export function resolveStudioGridClass(
   studio: Record<string, string>,
   leftCollapsed: boolean,
