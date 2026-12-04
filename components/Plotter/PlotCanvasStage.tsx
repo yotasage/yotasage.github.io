@@ -135,6 +135,9 @@ export default function PlotCanvasStage({
   const layoutRef = useRef<PlotLayout | null>(null);
   const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
   const hoveredTraceRef = useRef<{ id: string; label: string } | null>(null);
+  // The hovered trace's emphasis is drawn by the base layer (P3b1); it is redrawn when the hovered trace changes.
+  const [baseHoverId, setBaseHoverId] = useState<string | null>(null);
+  const baseHoverIdRef = useRef<string | null>(null);
   const markerPreviewRef = useRef<SnappedPoint | null>(null);
   const hoveredDividerYRef = useRef<number | null>(null);
   const zoomBoxRef = useRef<{ x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null>(null);
@@ -193,12 +196,16 @@ export default function PlotCanvasStage({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const ctx = overlayCanvas.getContext('2d');
     if (!ctx) return;
+    const hoverId = hoveredTraceRef.current?.id ?? null;
+    if (hoverId !== baseHoverIdRef.current) {
+      baseHoverIdRef.current = hoverId;
+      setBaseHoverId(hoverId);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, {
       hoverPx: hoverPxRef.current,
       zoomBox: zoomBoxRef.current,
       selectedTraceId,
-      hoveredTraceId: hoveredTraceRef.current?.id ?? null,
       selectedItem,
       selectedItems: history.flash.length > 0 ? [...selectedItems, ...history.flash] : selectedItems,
       markerPreview: tool === 'marker' ? markerPreviewRef.current : null,
@@ -252,7 +259,7 @@ export default function PlotCanvasStage({
   const cursorsRef = useRef(cursors);
   cursorsRef.current = cursors;
 
-  // Layer 1 (Base Plot): redraws ONLY when traces, figure, canvasSize, site theme, or Mini-FFT cursor window changes
+  // Layer 1 (Base Plot): redraws ONLY when traces, figure, canvasSize, site theme, Mini-FFT cursor window or hovered trace changes
   useEffect(() => {
     const canvas = baseCanvasRef.current;
     if (!canvas) return;
@@ -263,9 +270,10 @@ export default function PlotCanvasStage({
     layoutRef.current = renderPlotBaseCanvas(ctx, traces, figure, canvasSize.width, canvasSize.height, {
       isSiteDark,
       cursors: cursorsRef.current,
+      hoveredTraceId: baseHoverId,
     });
     drawOverlayNowRef.current();
-  }, [traces, figure, canvasSize, isSiteDark, miniFftCursorKey]);
+  }, [traces, figure, canvasSize, isSiteDark, miniFftCursorKey, baseHoverId]);
 
   // Layer 2 redraw on overlay state updates
   useEffect(() => {

@@ -1,14 +1,12 @@
 /**
- * Extended Canvas 2D rendering routines kept modular so engine.ts stays lean:
+ * Extras of the base layer (moved from engineExtras.ts in P3b1):
  *   - Intensity-Graded Persistence & Uniform Alpha Eye Diagram + Hexagonal Eye Mask testing
  *   - Docked Live Mini-FFT spectrum subplot
  *   - Confidence / PVT Fill-Between bands
- *   - Nonlinear & Polynomial Scientific Curve Fitting + optional Residuals
- *   - SPI / I2C / UART / CAN Protocol Decoder overlay ribbon
- *   - Horizontal Y1 / Y2 Measurement Cursors
+ *   - Nonlinear & Polynomial Scientific Curve Fitting + optional Residuals (cached per array)
+ *   - SPI / I2C / UART / CAN Protocol Decoder overlay ribbon (decoded frames cached per source)
  */
-
-import { ScientificFitResult, computeScientificFit } from './curveFit';
+import { ScientificFitResult, computeScientificFit } from '../curveFit';
 import {
   DecodedFrame,
   decodeCan,
@@ -16,23 +14,20 @@ import {
   decodeSpi,
   decodeUart,
   sliceAnalogToDigital,
-} from './decoders';
-import { buildEyePersistenceImage, evaluateEyeMask } from './eyePersistence';
-import { PlotLayout, SubplotRect, decimateSeries, mapValueToPx } from './layout';
-import { traceLength, traceSeries } from './traceData';
-import { computeEyeDiagram } from './measurements';
-import { roundedRectPath } from './overlayRenderer';
+} from '../decoders';
+import { buildEyePersistenceImage, evaluateEyeMask } from '../eyePersistence';
+import { PlotLayout, SubplotRect, decimateSeries, mapValueToPx } from '../layout';
+import { traceLength, traceSeries } from '../traceData';
+import { computeEyeDiagram } from '../measurements';
 import {
-  CursorState,
   FigureConfig,
   PlotThemeTokens,
   ProtocolDecoderConfig,
   ResolvedTrace,
   formatEng,
-} from './types';
+} from '../types';
 
-const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-const crisp = (v: number) => Math.round(v) + 0.5;
+import { Ctx2D, MONO_FONT, ScratchCanvas, crisp, makeScratchCanvas, roundedRectPath } from './ctx';
 
 const FIT_CACHE = new WeakMap<Float64Array, Map<string, ScientificFitResult | null>>();
 
@@ -57,11 +52,12 @@ function getCachedScientificFit(
   return res;
 }
 
-let cachedOffscreenCanvas: HTMLCanvasElement | null = null;
+/** The eye's persistence raster (an OffscreenCanvas where there is one; see `makeScratchCanvas`). */
+let cachedOffscreenCanvas: ScratchCanvas | null = null;
 
 /** Render Eye Diagram in either Intensity-Graded Persistence heatmap OR classic Uniform Alpha style, plus Eye Mask. */
 export function drawEyeSubplot(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   sub: SubplotRect,
   layout: PlotLayout,
   figure: FigureConfig,
@@ -74,7 +70,7 @@ export function drawEyeSubplot(
   const renderStyle = figure.eye.renderStyle ?? 'persistence';
 
   ctx.save();
-  if (renderStyle === 'persistence' && typeof document !== 'undefined' && segments.length > 0) {
+  if (renderStyle === 'persistence' && segments.length > 0 && (cachedOffscreenCanvas ??= makeScratchCanvas(ctx, 300, 150))) {
     const rasterW = Math.max(64, Math.min(900, Math.round(sub.width)));
     const rasterH = Math.max(48, Math.min(540, Math.round(sub.height)));
     const palette = figure.eye.palette ?? 'phosphor';
@@ -88,12 +84,11 @@ export function drawEyeSubplot(
       rasterH,
       palette
     );
-    if (!cachedOffscreenCanvas) cachedOffscreenCanvas = document.createElement('canvas');
     if (cachedOffscreenCanvas.width !== img.width || cachedOffscreenCanvas.height !== img.height) {
       cachedOffscreenCanvas.width = img.width;
       cachedOffscreenCanvas.height = img.height;
     }
-    const octx = cachedOffscreenCanvas.getContext('2d');
+    const octx = (cachedOffscreenCanvas as OffscreenCanvas).getContext('2d') as Ctx2D | null;
     if (octx && typeof ImageData !== 'undefined') {
       const imageData = octx.createImageData(img.width, img.height);
       imageData.data.set(img.pixels);
@@ -164,7 +159,7 @@ export function drawEyeSubplot(
 
 /** Render the live docked Mini-FFT spectrum subplot. */
 export function drawMiniFftSubplot(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   sub: SubplotRect,
   layout: PlotLayout,
   theme: PlotThemeTokens,
@@ -281,7 +276,7 @@ export function drawMiniFftSubplot(
 
 /** Draw shaded confidence / PVT envelopes between paired traces (fillBetweenTraceId). */
 export function drawFillBetweenBands(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   sub: SubplotRect,
   layout: PlotLayout,
   allTraces: ResolvedTrace[]
@@ -321,7 +316,7 @@ export function drawFillBetweenBands(
 
 /** Draw linear/nonlinear scientific curve fit + optional residuals stems. */
 export function drawScientificFitOverlay(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   sub: SubplotRect,
   layout: PlotLayout,
   figure: FigureConfig,
@@ -469,7 +464,7 @@ function runDecoder(dec: ProtocolDecoderConfig, traces: ResolvedTrace[]): Decode
 
 /** Draw decoded SPI / I2C / UART / CAN protocol pills along the top ribbon of the target subplot. */
 export function drawProtocolDecodersOverlay(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   sub: SubplotRect,
   layout: PlotLayout,
   allTraces: ResolvedTrace[],
@@ -523,114 +518,3 @@ export function drawProtocolDecodersOverlay(
 }
 
 /** Draw horizontal Y1 / Y2 and user-added H amplitude cursors across any analog subplot. */
-export function drawHorizontalYCursors(
-  ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
-  cursors: CursorState,
-  theme: PlotThemeTokens,
-  selectedCursorIds?: ReadonlySet<string>
-): void {
-  const extraH = (cursors.extraCursors ?? []).filter((c) => c.orientation === 'h');
-  if (!cursors.yEnabled && extraH.length === 0) return;
-
-  const findSub = (subIdx: number): SubplotRect | undefined =>
-    layout.subplots.find((s) => s.kind === 'analog' && s.index === subIdx) ??
-    layout.subplots.find((s) => s.kind === 'analog');
-
-  const drawHLine = (
-    id: string,
-    sub: SubplotRect,
-    yAxis: 'left' | 'right',
-    val: number,
-    color: string,
-    rawTag: string
-  ) => {
-    const dom = yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    if (val < dom.min || val > dom.max) return;
-    const isSelected = Boolean(selectedCursorIds?.has(id));
-    const tag = rawTag || id.toUpperCase();
-    const py = crisp(mapValueToPx(val, dom, sub.y, sub.height, true));
-    ctx.save();
-    if (isSelected) {
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.24;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(sub.x, py);
-      ctx.lineTo(sub.x + sub.width, py);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = isSelected ? 2 : 1.4;
-    ctx.setLineDash(isSelected ? [6, 3] : [5, 3]);
-    ctx.beginPath();
-    ctx.moveTo(sub.x, py);
-    ctx.lineTo(sub.x + sub.width, py);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.font = `700 9.5px ${MONO_FONT}`;
-    const pillText = `${tag} ${formatEng(val)}`;
-    const pillW = Math.max(28, Math.ceil(ctx.measureText(pillText).width) + 10);
-    const bx = sub.x + sub.width - pillW - 4;
-    ctx.fillStyle = color;
-    roundedRectPath(ctx, bx, py - 8, pillW, 16, 4);
-    ctx.fill();
-    if (isSelected) {
-      ctx.strokeStyle = theme.fg;
-      ctx.lineWidth = 1.5;
-      roundedRectPath(ctx, bx - 1, py - 9, pillW + 2, 18, 5);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pillText, bx + pillW / 2, py);
-    ctx.restore();
-  };
-
-  if (cursors.yEnabled) {
-    const sub1 = findSub(cursors.y1Subplot ?? cursors.ySubplot ?? 0);
-    const sub2 = findSub(cursors.y2Subplot ?? cursors.ySubplot ?? 0);
-    const ax1 = cursors.y1Axis ?? 'left';
-    const ax2 = cursors.y2Axis ?? 'left';
-    if (sub1 && sub2) {
-      const dom1 = ax1 === 'right' && sub1.yRight ? sub1.yRight : sub1.yLeft;
-      const dom2 = ax2 === 'right' && sub2.yRight ? sub2.yRight : sub2.yLeft;
-      const y1 = cursors.y1 ?? dom1.min + (dom1.max - dom1.min) * 0.72;
-      const y2 = cursors.y2 ?? dom2.min + (dom2.max - dom2.min) * 0.28;
-      const tag1 = cursors.y1Label ?? 'Y1';
-      const tag2 = cursors.y2Label ?? 'Y2';
-      drawHLine('y1', sub1, ax1, y1, cursors.y1Color || '#d97706', tag1);
-      drawHLine('y2', sub2, ax2, y2, cursors.y2Color || '#7c3aed', tag2);
-
-      if (sub1.index === sub2.index && ax1 === ax2) {
-        const dy = y2 - y1;
-        const text = `${tag1}=${formatEng(y1)}  ${tag2}=${formatEng(y2)}  ΔY=${formatEng(dy)}`;
-        ctx.save();
-        ctx.font = `600 10px ${MONO_FONT}`;
-        const tw = ctx.measureText(text).width + 14;
-        const bx = sub1.x + sub1.width - tw - 8;
-        const by = sub1.y + sub1.height - 26;
-        ctx.fillStyle = theme.legendBg;
-        ctx.strokeStyle = theme.legendBorder;
-        ctx.lineWidth = 1;
-        roundedRectPath(ctx, bx, by, tw, 20, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = theme.fg;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, bx + 7, by + 10);
-        ctx.restore();
-      }
-    }
-  }
-
-  for (const hc of extraH) {
-    const sub = findSub(hc.subplot ?? 0);
-    if (!sub) continue;
-    drawHLine(hc.id, sub, hc.yAxis ?? 'left', hc.value, hc.color, hc.label);
-  }
-}

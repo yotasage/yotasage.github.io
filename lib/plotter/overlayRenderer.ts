@@ -15,7 +15,7 @@ import {
   resolveSpanBounds,
 } from './interaction';
 import { PlotLayout, mapValueToPx } from './layout';
-import { contextScale, traceSeries } from './traceData';
+import { roundedRectPath } from './render/ctx';
 import {
   CursorState,
   FigureConfig,
@@ -23,6 +23,8 @@ import {
   ResolvedTrace,
   formatEng,
 } from './types';
+
+export { roundedRectPath };
 
 export interface SelectedCanvasItem {
   kind: 'marker' | 'annotation' | 'span' | 'cursor';
@@ -86,68 +88,7 @@ function isItemSelected(
   return false;
 }
 
-export function roundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-): void {
-  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
-  ctx.closePath();
-}
 
-/** Lightweight hovered-trace emphasis drawn on the overlay canvas without touching the base layer. */
-export function drawHoveredTraceOverlay(
-  ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
-  figure: FigureConfig,
-  hoveredTraceId: string | null | undefined
-): void {
-  if (!hoveredTraceId || layout.isHistogram || layout.isEye || layout.isXY) return;
-  for (const sub of layout.subplots) {
-    if (sub.kind !== 'analog') continue;
-    const tr = sub.traces.find((t) => t.config.id === hoveredTraceId && t.config.visible);
-    if (!tr) continue;
-    const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const { xs, ys } = traceSeries(tr, layout.xDomain.min, layout.xDomain.max, sub.width * contextScale(ctx), 3);
-    if (xs.length < 2) continue;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(sub.x, sub.y, sub.width, sub.height);
-    ctx.clip();
-    ctx.strokeStyle = tr.config.color;
-    ctx.lineWidth = tr.config.lineWidth + 1.4;
-    ctx.globalAlpha = 0.42;
-    ctx.beginPath();
-    for (let i = 0; i < xs.length; i++) {
-      const px = mapValueToPx(xs[i], layout.xDomain, sub.x, sub.width);
-      const py = mapValueToPx(ys[i], yDom, sub.y, sub.height, true);
-      if (i === 0) ctx.moveTo(px, py);
-      else if (figure.mode === 'step') {
-        const prevPy = mapValueToPx(ys[i - 1], yDom, sub.y, sub.height, true);
-        ctx.lineTo(px, prevPy);
-        ctx.lineTo(px, py);
-      } else {
-        ctx.lineTo(px, py);
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-}
 
 function drawArrowHead(
   ctx: CanvasRenderingContext2D,

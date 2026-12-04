@@ -1,0 +1,122 @@
+{
+ "line": {
+  "ops": 2352,
+  "sha256": "2831a86b33c3d82d9a3369300cc5aa68fbac52650f6dc5de64f2ac4b424a79e4"
+ },
+ "line-dark-auto": {
+  "ops": 2360,
+  "sha256": "dc84398ed2889b5db889e42f2d7faec2ba7935fbb539334c3324f247c70e51a6"
+ },
+ "line-transparent-light-auto": {
+  "ops": 2351,
+  "sha256": "ceff4b5631c419d23e9934cfbcc76dd1465881fd0f7ca8ecaa665414d7650fc0"
+ },
+ "line-styles-transforms": {
+  "ops": 2398,
+  "sha256": "1ceaa1636f0c426482787ad91e637ea1f4a55b6228b4c5edffb716d0e1c35f7a"
+ },
+ "line-zoomed": {
+  "ops": 593,
+  "sha256": "3e7403685fb89defb97db7eaeab49231fe457f3aa1671167cb62c91d2a2a2a88"
+ },
+ "line-stacked-dual": {
+  "ops": 3505,
+  "sha256": "2cb1af0a84e051b36740c8c18c923378b7f47e45669492fa9ba4679b45e39745"
+ },
+ "line-log": {
+  "ops": 1233,
+  "sha256": "db6173cd9069e44e3694b3bbd82e2bc9cb02acbb28d353d84ae11a171aede3c0"
+ },
+ "line-bode": {
+  "ops": 1140,
+  "sha256": "008f08cdb6602ce70de8718149023fd42e63bc8de8097e5e784a6a7ed10c979a"
+ },
+ "step": {
+  "ops": 4348,
+  "sha256": "1a4b9d631d5347ccae29a4fb9aa99c40aaa8b73960a11c1d18e773462f35b587"
+ },
+ "step-hover": {
+  "ops": 5357,
+  "sha256": "cedfb5e53e64a84cc2278e7529a31f5955901bfbb41b4d342c401114cef3e99e"
+ },
+ "line-hover": {
+  "ops": 4447,
+  "sha256": "15ad9ff1052c820a4b6bb3c0f39ccd3f877ee626e4689508d1cc7745c4b717a2"
+ },
+ "scatter": {
+  "ops": 810,
+  "sha256": "1947f6cd5f913217798a4b3d89c53869f86f3aaa3383e2f81024ef5513060027"
+ },
+ "stem": {
+  "ops": 1085,
+  "sha256": "3399df24ba686cb76dd5d2f525c5ae44f52767d568b6bb54160367b1de6ae90c"
+ },
+ "bar": {
+  "ops": 436,
+  "sha256": "e0837f9737037040b768335455e8b518525b987c260f58862dc3f5d925a693bd"
+ },
+ "area": {
+  "ops": 2372,
+  "sha256": "55d5d6d9fea8291b38ab65f8265869f5f510ad30592432b7898071f1313f88df"
+ },
+ "xy": {
+  "ops": 2357,
+  "sha256": "bbf7f5f8ab6c6b882439a7dec5b5647fdd6420947145ffdcd3b5c5851222ef58"
+ },
+ "xy-preset0": {
+  "ops": 1812,
+  "sha256": "9c7de91ee6dfe1ef301cf8a2682c78f6c2db46317ee9f0a0a4e11fb478b0edc2"
+ },
+ "histogram": {
+  "ops": 739,
+  "sha256": "9f69b584a027c5475ea4d7b0ee09f7d12112cc92b72cc8c5db783c27e33fcc9e"
+ },
+ "histogram-counts": {
+  "ops": 506,
+  "sha256": "4aa888c931aabc13bae00f6b227600450c7f6e3e339356d262f8ab128e7cd14d"
+ },
+ "eye": {
+  "ops": 265,
+  "sha256": "35c8687ac790b7992f65e33d2a5eae4aac94e9c93125606f3e956f40d3319029"
+ },
+ "eye-uniform": {
+  "ops": 3461,
+  "sha256": "251df18dc9276bd2d4a598bf6a13b2c72cc049e6ff7ff7863d6e5bd882ee5bb0"
+ },
+ "digital": {
+  "ops": 1510,
+  "sha256": "a3354a5b26e60a6d7a8086f52d05f4d51d2c24643c328097759a8c7ec81b000f"
+ },
+ "digital-zoomed": {
+  "ops": 531,
+  "sha256": "50a0d6c8d058b38be869093b9389e651bd06640aa93c7ae4b05f7ad550ff915e"
+ },
+ "decoders": {
+  "ops": 1592,
+  "sha256": "57f4b6cbe0bcaa27c3b77952010901ba42b2896fcdce6ac269a67bcaa5c67cf1"
+ },
+ "mini-fft": {
+  "ops": 2589,
+  "sha256": "51bbac8d99a146d596f557bbca7209737c5280fcaf907447ca315b6c43b2885d"
+ },
+ "mini-fft-cursors": {
+  "ops": 3554,
+  "sha256": "25e17f562e9a890f7a139b54356f6821eb233cb435e4e7cd64f4ce528bee461b"
+ },
+ "fill-between": {
+  "ops": 3359,
+  "sha256": "0ea8c93e0d50acf7067616929973e6104a07c26e2bf66764d4b6fc1c26d3a99b"
+ },
+ "fit-poly": {
+  "ops": 810,
+  "sha256": "0ff36c9c5f3e8067c186f0f8fc2ae8e9dc5d73cb67f5a970200d47fab9ab4f8c"
+ },
+ "fit-damped-sine-residuals": {
+  "ops": 2726,
+  "sha256": "296a5237b4d5b41c415ec0659bdd04aa1de554bf1028d772e36d4fd4298d917e"
+ },
+ "fit-exp": {
+  "ops": 3582,
+  "sha256": "b9b47db0774af58ce90b96d4cf03ae1da4714d695c363bff2886a35dd8f75110"
+ }
+}

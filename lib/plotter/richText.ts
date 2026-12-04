@@ -5,6 +5,7 @@
  */
 
 import { xmlText } from './escape';
+import type { Ctx2D } from './render/ctx';
 
 export interface RichRun {
   text: string;
@@ -89,7 +90,7 @@ export function hasRichFormatting(input: string): boolean {
 }
 
 export function measureRichTextCanvas(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   text: string,
   baseFontSize: number,
   fontWeight: string,
@@ -106,7 +107,7 @@ export function measureRichTextCanvas(
 }
 
 export function drawRichTextCanvas(
-  ctx: CanvasRenderingContext2D,
+  ctx: Ctx2D,
   text: string,
   x: number,
   y: number,

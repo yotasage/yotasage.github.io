@@ -1,0 +1,98 @@
+/**
+ * The layout snapshot (P3b1): what the main thread needs of a `PlotLayout` once the data worker computes layouts
+ * (P3b2/P3c). The traces become their ids, the axis domains and ticks are copied as plain data, and of the caches
+ * only what the overlay and the hit tests read is kept (the histogram's bins for the readout, the eye's metrics);
+ * the folded eye segments and the mini FFT stay in the worker. A snapshot survives `structuredClone` and
+ * `postMessage` unchanged; `layoutOfSnapshot` gives a `PlotLayout` back for the overlay code of today, given the
+ * resolved traces by id.
+ */
+import type { AxisDomain, PlotLayout, SubplotRect } from '../layout';
+import type { HistogramData } from '../stats';
+import type { EyeMetrics, ResolvedTrace } from '../types';
+
+export const LAYOUT_SNAPSHOT_VERSION = 1;
+
+export interface SubplotSnapshot extends Omit<SubplotRect, 'traces'> {
+  traceIds: string[];
+}
+
+export interface LayoutSnapshot
+  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedEye' | 'cachedMiniFft'> {
+  v: typeof LAYOUT_SNAPSHOT_VERSION;
+  subplots: SubplotSnapshot[];
+  histogram: HistogramData | null;
+  eyeMetrics: EyeMetrics | null;
+}
+
+const domainCopy = (d: AxisDomain): AxisDomain => ({
+  min: d.min,
+  max: d.max,
+  log: d.log,
+  ticks: d.ticks.map((t) => (t.minor === undefined ? { value: t.value, label: t.label } : { ...t })),
+  minorTicks: d.minorTicks.slice(),
+});
+
+/** A plain-data copy of the layout without samples (traces as ids). */
+export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
+  const h = layout.cachedHistogram;
+  return {
+    v: LAYOUT_SNAPSHOT_VERSION,
+    width: layout.width,
+    height: layout.height,
+    marginLeft: layout.marginLeft,
+    marginRight: layout.marginRight,
+    marginTop: layout.marginTop,
+    marginBottom: layout.marginBottom,
+    xDomain: domainCopy(layout.xDomain),
+    subplots: layout.subplots.map((s) => {
+      const out: SubplotSnapshot = {
+        index: s.index,
+        x: s.x,
+        y: s.y,
+        width: s.width,
+        height: s.height,
+        kind: s.kind,
+        traceIds: s.traces.map((t) => t.config.id),
+        yLeft: domainCopy(s.yLeft),
+        yRight: s.yRight ? domainCopy(s.yRight) : null,
+        yLeftLabel: s.yLeftLabel,
+        yRightLabel: s.yRightLabel,
+      };
+      if (s.fftXDomain !== undefined) out.fftXDomain = s.fftXDomain ? domainCopy(s.fftXDomain) : null;
+      return out;
+    }),
+    isHistogram: layout.isHistogram,
+    isEye: layout.isEye,
+    isXY: layout.isXY,
+    xLabel: layout.xLabel,
+    histogram: h
+      ? {
+          edges: h.edges.slice(),
+          centers: h.centers.slice(),
+          heights: h.heights.slice(),
+          mean: h.mean,
+          std: h.std,
+          binWidth: h.binWidth,
+          totalCount: h.totalCount,
+        }
+      : null,
+    eyeMetrics: layout.cachedEye?.metrics ? { ...layout.cachedEye.metrics } : null,
+  };
+}
+
+/**
+ * A `PlotLayout` from a snapshot and the traces by id (ids not found are left out). The caches hold the snapshot's
+ * histogram and eye metrics (no folded segments, no mini FFT).
+ */
+export function layoutOfSnapshot(snap: LayoutSnapshot, traces: ReadonlyMap<string, ResolvedTrace>): PlotLayout {
+  const { v: _v, subplots, histogram, eyeMetrics, ...rest } = snap;
+  return {
+    ...rest,
+    subplots: subplots.map(({ traceIds, ...s }) => ({
+      ...s,
+      traces: traceIds.map((id) => traces.get(id)).filter((t): t is ResolvedTrace => !!t),
+    })),
+    cachedHistogram: histogram,
+    cachedEye: eyeMetrics || snap.isEye ? { segments: [], metrics: eyeMetrics } : null,
+  };
+}
