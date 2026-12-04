@@ -102,6 +102,12 @@ Read `lib/plotter/engine.ts`, `engineExtras.ts`, `layout.ts`, `overlayRenderer.t
 
 **Done when:** the worker, driven by unit tests, loads every fixture, renders frames, answers hover and analysis, saves and restores datasets natively; message validation tests pass (M1, M2); `npm run verify` passes.
 
+### P3b4: Sliced analysis (engine)
+
+Added by the coordinator after P3b2 (notes-P3b.md): measurements, statistics, fits, eye and matrix rows still run as one step of 240–470 ms each on `gen-10M-4ch`, so a hover or frame can wait behind them. Make each a resumable computation over sample ranges (partial sums, mergeable histograms, chunked edge search, fit iterations as slices), with the same results.
+
+**Done when:** every analysis job on `gen-10M-4ch` yields at least every 10 ms; results equal the one-step functions on 1000 random cases; a hover sent during a running job is answered within 16 ms; `npm run verify` passes.
+
 ### P3c: Wire the worker into the page (page)
 
 The page keeps metadata only; gestures move the last frame with a CSS transform and request new frames (newest wins); the main-thread fallback runs the same renderer.
