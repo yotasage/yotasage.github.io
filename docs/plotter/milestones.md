@@ -98,7 +98,7 @@ Read `lib/plotter/engine.ts`, `engineExtras.ts`, `layout.ts`, `overlayRenderer.t
 
 ### P3b: Data worker and renderer (engine)
 
-`lib/plotter/worker/`, `lib/plotter/render/`, `lib/plotter/storage/` as `notes-P3a.md` says; renderer tests that draw into a Node-side canvas stub or compare display operations.
+`lib/plotter/worker/`, `lib/plotter/render/`, `lib/plotter/storage/` as `notes-P3a.md` says; renderer tests that draw into a Node-side canvas stub or compare display operations. Also from P2c (notes-P2.md): the progressive minimap from the pyramid as it builds; zoomed log auto-Y with an offset answered in the worker without blocking; sampled time axes with repeated times treated as ascending (not unsorted).
 
 **Done when:** the worker, driven by unit tests, loads every fixture, renders frames, answers hover and analysis, saves and restores datasets natively; message validation tests pass (M1, M2); `npm run verify` passes.
 
@@ -110,7 +110,7 @@ The page keeps metadata only; gestures move the last frame with a CSS transform 
 
 ### P4: Streaming load (engine + page)
 
-Stream large text files (`File.stream()`, `TextDecoderStream`) and binary readers in chunks in the worker; progress, Cancel, the overview as soon as the first pyramid level is ready; import errors with line and column (D29, ux.md §5). Readers write samples at the chosen precision directly (P2a: today they build 64-bit arrays and convert, so a 32-bit file briefly needs twice its memory).
+Stream large text files (`File.stream()`, `TextDecoderStream`) and binary readers in chunks in the worker; progress, Cancel, the overview as soon as the first pyramid level is ready; import errors with line and column (D29, ux.md §5). Changing the precision setting offers to re-read open files whose bytes are still available, and a file refused at the size limit is offered at 32-bit (both left from P2c). Readers write samples at the chosen precision directly (P2a: today they build 64-bit arrays and convert, so a 32-bit file briefly needs twice its memory).
 
 **Done when:** B-OPEN-CSV and B-OPEN-RAW pass; Cancel frees memory; `gen-csv-messy` reports line 1042 with the decimal-comma fix; `npm run verify` passes.
 
