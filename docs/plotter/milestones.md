@@ -110,7 +110,7 @@ The page keeps metadata only; gestures move the last frame with a CSS transform 
 
 ### P4: Streaming load (engine + page)
 
-Stream large text files (`File.stream()`, `TextDecoderStream`) and binary readers in chunks in the worker; progress, Cancel, the overview as soon as the first pyramid level is ready; import errors with line and column (D29, ux.md §5).
+Stream large text files (`File.stream()`, `TextDecoderStream`) and binary readers in chunks in the worker; progress, Cancel, the overview as soon as the first pyramid level is ready; import errors with line and column (D29, ux.md §5). Readers write samples at the chosen precision directly (P2a: today they build 64-bit arrays and convert, so a 32-bit file briefly needs twice its memory).
 
 **Done when:** B-OPEN-CSV and B-OPEN-RAW pass; Cancel frees memory; `gen-csv-messy` reports line 1042 with the decimal-comma fix; `npm run verify` passes.
 
