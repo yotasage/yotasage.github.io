@@ -217,7 +217,7 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - The main session is the coordinator. One step agent at a time, with the watchdog the workflow describes.
 - Heavy steps split into research (`notes-<step>.md`, under 10k tokens), code (a fresh agent from the brief and the notes) and check.
 - Each step stays under about 200k tokens of context. Engine steps and page steps are separate; give page steps less than seems to fit.
-- A brief names the files to read **from the module map** ([modules.md](modules.md), [modules-page.md](modules-page.md)), never "read everything". Files over 40 kB are read in parts.
+- A brief names the files to read **from the module map** ([modules.md](modules.md), [modules-engine.md](modules-engine.md), [modules-page.md](modules-page.md)), never "read everything". Files over 40 kB are read in parts.
 - Every step updates the module map for the files it adds, splits or removes, and [findings.md](findings.md) for the findings it closes.
 - Work left out of a step goes to `docs/backlog/plotter.md` with the next free `BL<n>` from [docs/BACKLOG.md](../BACKLOG.md).
 - Budgets are judged with the interleaved A/B timing of agent-workflow.md ("Timing a step against the commit before it").
@@ -236,4 +236,4 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [security.md](security.md): trust boundaries, rules for imports, exports, storage, the worker and the service worker, and the check for each.
 - [milestones.md](milestones.md) and [milestones-2.md](milestones-2.md): harness, fixtures, and every step with its "Done when".
 - [research.md](research.md): the request, the two reviews in short, what was read, options considered, the benchmark, licence notes, general knowledge to confirm.
-- [modules.md](modules.md) (`lib/plotter/`, `lib/waveforms/`, tests) and [modules-page.md](modules-page.md) (page, components, styles, text): the module map as of 2026-12-04.
+- [modules.md](modules.md) (`lib/plotter/`, `lib/waveforms/`, tests), [modules-engine.md](modules-engine.md) (`lib/plotter/data/`, `render/`, `worker/`, `storage/`) and [modules-page.md](modules-page.md) (page, components, styles, text): the module map as of 2026-12-04.

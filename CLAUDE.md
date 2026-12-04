@@ -197,7 +197,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   it), `architecture.md`, `performance.md` (budgets, fixtures), `design.md` (the plotter's own design language; it need
   not match the site), `ux.md` (interaction rules; every wheel action needs a modifier), `security.md`,
   `milestones.md` / `milestones-2.md`, `research.md`. **Where code lives: the module map**, `modules.md` (`lib/plotter/`,
-  `lib/waveforms/`) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
+  `lib/waveforms/`), `modules-engine.md` (data, render, worker, storage) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
   `lib/waveforms/` is shared with the FFT tool. Feature freeze until the plan's U6. Checks will live in
   `scripts/harness/plotter/` (S1).
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
