@@ -1,0 +1,76 @@
+# Plotter: security
+
+The plotter has no server, so its risks come from untrusted files going into the page, from what the page writes out (code, TeX, SVG that the visitor later runs or compiles), and from data kept in browser storage that every tool on the site shares. The target is the smallest attack surface that automated checks can confirm. Every rule maps to a check in §7.
+
+## 1. Trust boundaries
+
+| Component | Trust |
+|---|---|
+| The page (`/plotter/main`) | Trusted first-party UI; treats everything below as untrusted |
+| Loaded files (CSV, TSV, TXT, RAW, VCD, NPY, NPZ, WAV, JSON, Touchstone) | Untrusted: may be malformed, huge or hostile |
+| Workspace files (`.ysplot.json`) | Untrusted, **including their settings**: a shared workspace may come from anyone |
+| Pasted text, formulas, labels | Untrusted text |
+| Exported files (Python, TikZ, SVG, PDF, CSV) | Leave the page and are run, compiled or opened elsewhere: what we write must be safe whatever the labels say |
+| Browser storage (IndexedDB, `localStorage`) | Private to the profile but shared by every page on `https://yotasage.github.io` |
+| Data worker | Same origin, our code; its messages are still validated (a bug must not become a crash or a confused state) |
+| Service worker (X2) | Our code, controls `/plotter/` pages; must never serve content that page data can write |
+
+## 2. Imports (`I1`–`I6`)
+
+- **I1 Validate workspaces.** `deserializeWorkspace` checks the whole document against a schema: types, ranges (line width 0–20 px, opacity 0–1, font sizes 4–72 pt), colours as `#rgb`/`#rrggbb`/`#rrggbbaa` or a named palette id only, ids as `[A-Za-z0-9_-]{1,64}`, enums from their type lists, arrays capped in length, no `__proto__`, `constructor` or `prototype` keys. Unknown fields are dropped; an unknown newer schema is refused, never guessed. Today `traces` and `figure` are taken as loaded (F30).
+- **I2 Archive limits.** `.npz` (and any later ZIP-based format) is checked before decompression: at most 256 entries, entry names without `..`, `/` at the start or drive letters, declared uncompressed size at most 2 GB in total and at most 200 × the compressed size per entry. Decompress entry by entry with a running total (F34).
+- **I3 Size limits.** Every reader has a cap on rows, columns, channels, signals and header length, with a plain message when it is reached. `.npy` headers are parsed with a length cap and the shape's product is checked against the bytes present before allocating.
+- **I4 Formulas are parsed, never evaluated as code.** `lib/plotter/math.ts` has its own parser and evaluator (Verified 2026-12-04: no `eval` or `new Function` in `lib/plotter`, `lib/waveforms` or `components/Plotter`). Keep it so; the harness greps for both. Formula length and nesting depth are capped.
+- **I5 Text renders as text.** Labels, file names, channel names and error messages go into React text nodes or canvas `fillText`, never `innerHTML` or `dangerouslySetInnerHTML` (Verified: none today; the harness greps for them in plotter code).
+- **I6 Files are read, not fetched.** Readers never follow references inside a file (an `include`, a URL, a path); the only inputs are the bytes the visitor gave.
+
+## 3. Exports (`X1`–`X5`)
+
+One module, `lib/plotter/escape.ts` (B3), holds every escaping function; exporters may not build strings from document values any other way.
+
+- **X1 Python.** Every string from the document goes into the script through one function that writes a valid Python string literal (escapes `\`, both quotes, line breaks and every control character, or uses `json.dumps`-style output, which is a valid Python literal for strings). Colours are validated (I1) and still escaped. Numbers are written with a function that only emits finite decimal numbers (`NaN` and infinities become `float("nan")` and so on). Column names are generated (`y_1`, `y_2`), never taken from file headers (F31).
+- **X2 TikZ / LaTeX.** Labels are escaped for every TeX special character (`\ { } $ & # ^ _ % ~`), with `\textbackslash{}`, `\textasciitilde{}` and `\textasciicircum{}` for the three that `escapeTex` misses today (F32). Rich text (`V_{out}`) is converted from our own parsed runs, never copied raw. The exported file never contains `\input`, `\include`, `\write`, `\openout`, `\catcode` or `\csname` unless we wrote them.
+- **X3 SVG.** Attribute values and text are XML-escaped; colours validated and escaped (F33). The SVG has no `<script>`, event attributes, `<foreignObject>` or external references.
+- **X4 PDF.** Text is written through the PDF library's string encoding, never spliced into content streams by hand. No JavaScript, launch actions or links other than those the visitor typed.
+- **X5 CSV.** Cells that start with `=`, `+`, `-`, `@`, tab or carriage return and are not numbers get a leading `'` (spreadsheet formula injection), and the export dialog says so in one line.
+
+## 4. Local data (`L1`–`L4`)
+
+- **L1 Namespaced storage.** IndexedDB `ys-plotter`, `localStorage` keys `ys.plotter.*`; every storage access is in `try/catch`; the plotter never reads another tool's storage. The migration (architecture §9) reads and then deletes the three old autosave places.
+- **L2 Validate what is read back.** Autosave and recent files pass the same checks as an imported workspace (I1): another tool on the origin, or a bug, could have written them.
+- **L3 No telemetry, no third-party requests.** The harness's network check fails on any request outside the site's origin.
+- **L4 Clear data.** A "Clear saved data" action in the File menu removes the plotter's databases and keys, and says what it removed.
+
+## 5. Worker messages (`M1`–`M2`)
+
+- **M1** Both sides check each message's `type` against the protocol (architecture §8) and ignore unknown ones; numbers are checked to be finite and in range before they size an allocation or a canvas.
+- **M2** Canvas sizes are capped (Proposed: 8192 px per side and 32 M pixels at export; DPR at most 3), so a hostile workspace cannot ask for a canvas that crashes the tab.
+
+## 6. Service worker and install (`W1`–`W3`, X2)
+
+- **W1** Scope `/plotter/` only; it caches the plotter's own page and build files from the site's origin, and nothing else.
+- **W2** It never serves anything from storage that page content can write (IndexedDB, `localStorage`); its cache is filled only from network responses of the site's own files, and a new deploy replaces it as a whole.
+- **W3** File handling (`launchQueue`) hands files to the same readers as Open, with the same limits.
+
+## 7. Checks
+
+| Rule | Check (harness `npm run check` unless named) |
+|---|---|
+| I1, L2 | Hostile workspace fixtures (wrong types, `__proto__`, huge arrays, colour `red"); import os` …, newer schema) are refused or cleaned; the page does not crash (`npm run ui`) |
+| I2 | `gen-npz-bomb` and a path-traversal `.npz` are refused before allocation; worker memory stays under 100 MB |
+| I3 | Fixtures at each cap and one past it give the plain message |
+| I4, I5 | `grep` finds no `eval`, `new Function`, `innerHTML`, `dangerouslySetInnerHTML` in plotter code |
+| X1 | Labels and colours with quotes, backslashes, line breaks and `__import__("os")` export to a script that `python -c "import ast; ast.parse(open(f).read())"` parses and whose string constants equal the labels (when Python is present; skipped with a note otherwise) |
+| X2 | The same labels in TikZ: the file contains none of the forbidden control sequences outside our template; compiled with `pdflatex -no-shell-escape` when present |
+| X3 | Exported SVG parsed by an XML parser; no `script`, `on*`, `foreignObject`, external `href` |
+| X4 | Exported PDF has no `/JavaScript`, `/Launch` or `/URI` we did not write |
+| X5 | CSV cells starting with `=` get the prefix |
+| L1, L3 | Network log of a full `npm run ui` session has only same-origin requests; storage keys after the session all start with the plotter's prefixes |
+| M1, M2 | Unit tests send malformed messages to the worker's handler |
+| W1–W3 | X2's checks: offline reload works; the cache holds only same-origin files; a fake `launchQueue` file goes through the same limits |
+
+## 8. Residual risks
+
+- A visitor can still run a hostile Python or TeX file they got elsewhere; we only promise that files the plotter writes are safe whatever the input said.
+- Anything that runs on `https://yotasage.github.io` (any tool, or a future bug in one) can read the plotter's stored data. Data stays on the device, but it is not isolated from the site's other tools.
+- Browsers may evict storage; installed apps with persistent storage are safer, and the page says to save a workspace file for anything that matters.

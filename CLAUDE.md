@@ -188,6 +188,17 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   layouts with shareable `SmartCalcLayoutV1` JSON import/export, and editable variables with Excel TSV copy. React UI
   lives in `components/Calculator/` and styles in `styles/Calculator*.module.css` (EN/NB in `lib/ui/i18n/calculator.ts`).
   Checks in `scripts/harness/calc/` (`npm run check`, `npm run ui`).
+- Plotter & waveform viewer (`pages/plotter/main.tsx`; plan written and answered 2026-12-04, not started):
+  [docs/plotter/plan.md](docs/plotter/plan.md) (goal, decisions, owner answers, open questions, status, "Two runs side
+  by side": Claude Code on the workstation on branch `plotter`, started from the tag `plotter-plan`, never pulling
+  `main` into it, because a Gemini cloud session builds the same plan directly on `main`; the owner compares them and
+  may replace `main` with Claude's work), `findings.md` (every known problem with its label and the step that fixes
+  it), `architecture.md`, `performance.md` (budgets, fixtures), `design.md` (the plotter's own design language; it need
+  not match the site), `ux.md` (interaction rules; every wheel action needs a modifier), `security.md`,
+  `milestones.md` / `milestones-2.md`, `research.md`. **Where code lives: the module map**, `modules.md` (`lib/plotter/`,
+  `lib/waveforms/`) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
+  `lib/waveforms/` is shared with the FFT tool. Feature freeze until the plan's U6. Checks will live in
+  `scripts/harness/plotter/` (S1).
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -238,6 +249,12 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   inventory and budget tracking (EN/NB translations are split under `lib/ui/i18n/` and re-exported by
   `lib/ui/translations.ts`). Never read `package-lock.json` or the generated glyph data
   `lib/pcb/font/newstroke-glyphs.ts`.
+- **Never search the owner's home folder or any OneDrive folder** (no `find`, `dir /s`, `ls -R`, Glob or Grep over
+  them, at any depth): OneDrive downloads cloud-only files when they are read, and the laptop has no room for them
+  (owner, 2026-12-04). Look up tools with `command -v` and known install paths only, and read a file only by its exact
+  path.
+- **Ask the owner before installing any software** (programs, Python packages, browser builds, global npm tools);
+  packages inside a harness's own `package.json` count too (owner, 2026-12-04).
 - **Test files** are on the owner's machines; read them where they are and never copy them into the repo. PCB samples
   are listed in [docs/pcb-viewer/test-files.md](docs/pcb-viewer/test-files.md). Real 3D models for the
   3D viewer (JLC/EasyEDA component models, STEP and WRL) are in
@@ -259,12 +276,15 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/em-sim/](docs/em-sim/plan.md): EM simulation plan (phase 1 done; branch `em-sim`): `plan.md`, `howto.md` (for visitors), `milestones.md`, `engine.md`,
   `later.md`, and the `notes-<step>.md` each step leaves.
 - [docs/smart-calculator/plan.md](docs/smart-calculator/plan.md): Smart Calculator plan (`/calculator/main`), module map, `SmartCalcLayoutV1` JSON schema, and step status (C0–C6).
+- [docs/plotter/](docs/plotter/plan.md): Plotter & waveform viewer improvement plan (performance, studio UI, UX,
+  export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
+  `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).
 - [docs/sharing/plan.md](docs/sharing/plan.md) and [docs/sharing/channels.md](docs/sharing/channels.md): sharing-readiness plan (metadata, Open Graph previews, built-in demo files, home/footer polish) and pre-share / community-posting playbook.
 - [docs/hygiene/plan.md](docs/hygiene/plan.md) and [docs/hygiene/notes-H4.md](docs/hygiene/notes-H4.md): engineering hygiene and guardrails plan (`npm run verify`, `scripts/check-repo.mjs`, `scripts/build-export.mjs`, 40 kB file-size budget, `tsconfig.strict.json`, and TypeScript strictness audit baseline).
-- [docs/BACKLOG.md](docs/BACKLOG.md): index for wanted-but-unscheduled work across every tool (ids `BL<n>`, never reused; holds the next free ID and links to category files under `docs/backlog/`: `em-sim.md`, `em-sim-2.md`, `pcb-viewer.md`, `smith-chart.md`, `other.md`, and `done.md` for completed/merged history). Work left out of a step goes here.
+- [docs/BACKLOG.md](docs/BACKLOG.md): index for wanted-but-unscheduled work across every tool (ids `BL<n>`, never reused; holds the next free ID and links to category files under `docs/backlog/`: `em-sim.md`, `em-sim-2.md`, `pcb-viewer.md`, `smith-chart.md`, `plotter.md`, `python.md`, `other.md`, and `done.md` for completed/merged history). Work left out of a step goes here.
 
 ## Commits
 

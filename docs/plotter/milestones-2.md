@@ -1,0 +1,215 @@
+# Plotter: steps, part 2 (U, X, E, N, R)
+
+Part 1 (harness, S, B, P) and the rules that apply to every step are in [milestones.md](milestones.md). Status lives in [plan.md](plan.md).
+
+UI steps are page steps: give them less than seems to fit (agent-workflow.md). Each U-step runs `npm run shots` and the coordinator compares the set with the previous one before the commit. Every step that touches a file near 40 kB splits it (F37) and updates [modules-page.md](modules-page.md). Every step follows the install-ready rules of [architecture.md](architecture.md) §11 and the per-figure state rule (D41). Every new reader follows [security.md](security.md) I1–I6.
+
+## Phase 3: the studio UI
+
+### U1: Studio shell and design tokens (page)
+
+The plotter's own tokens ([design.md](design.md) §2, D14) in a new `styles/PlotterTokens.module.css` (or a global file scoped to the plotter root), mapped from the site's theme choice; the shell of design.md §3: full height, regions, splitters with double-click collapse, dock, status line placeholder, breakpoints, fullscreen; the site footer below the shell. Split `PlotterTool.tsx` (40.7 kB) into the shell, the state hook(s) and the panels' wiring.
+
+**Done when:** at 1440×900 the shell fills the window and the canvas is at least 60 % of the window area (S0 measured the start, F25); panel sizes survive a reload; the matrix shows the shell in all themes and widths; no raw colour values in the plotter's CSS outside the token file; `npm run verify` passes.
+
+### U2: One Inspector (page)
+
+Merge the left and right Inspectors and the footer bar into the contextual Inspector of design.md §5–6; the floating bar keeps only quick actions that open the Inspector; remove the second `StyleAndAxesPanel` (F16); mode settings appear with their mode; the plotter's own select and `ColorSwatchPicker` replace native controls (F27). Split `TracesAndInspectorPanel.tsx` and `RightInspectorPanel.tsx` by section.
+
+**Done when:** every row of design.md §5 has exactly one home (a harness check counts the mounted copies of each control by `data-testid`); every setting that existed before U2 is still reachable (a list made at the start of the step, checked at the end); F16, F22, F27 closed; `npm run verify` passes.
+
+### U3: Toolbar, duplicates, status line, icons (page)
+
+The single-row toolbar of design.md §4; remove the remaining duplicates of design.md §5 (F23); one status line instead of the two hint strips (F24); one icon module (F35); tooltips with keys from one key table (prepares X3).
+
+**Done when:** no second toolbar row at 1024 px and above; F23, F24, F35 closed; `npm run verify` passes.
+
+### U4: Axes, readouts, typography, motion (engine + page)
+
+Tick and label rules, pixel-aligned lines, axis value badges, measurement chips, minimap scrim and handles (F20), scrub glyph only on hover or focus (F28), the motion of design.md §8 with reduced motion respected.
+
+**Done when:** unit tests cover tick labels (shortest distinct decimals, SI prefixes, no overlap at 200–2000 px axis lengths, timestamps across a day change); B-PAN and B-HOVER still pass; the matrix shows the new axes; `npm run verify` passes.
+
+### U5: Phone layout and touch (page)
+
+design.md §9 and ux.md §10: plot first, bottom sheets, two-finger pan and zoom, one finger for the active tool with Cursor as the default (D30), 40 px targets (F26).
+
+**Done when:** at 390 px the plot is visible without scrolling and fills at least 60 % of the height; scripted touch gestures (pinch, two-finger pan, one-finger cursor drag that does not pan, long press, double tap) pass in the harness's mobile emulation; B-PHONE passes in emulation; `npm run verify` passes.
+
+### U6: Accessibility and High Contrast (page)
+
+ux.md §11: focus order, keyboard access to canvas items, the canvas text alternative and live region, contrast in all three themes, High Contrast palette (F40).
+
+**Done when:** an automated accessibility scan (axe-core in the harness only; MPL-2.0, not served, so no licence question for the site; S0 confirms) reports no serious issues on the matrix states; a contrast check of the canvas palettes passes; every toolbar action works by keyboard; `npm run verify` passes.
+
+**Checkpoint 2.** The owner compares `plotter` with `main` and decides; nothing is merged while both runs go on (plan.md "Two runs side by side"); the owner uses the plotter on the PC and the phone and looks at the screenshot sets.
+
+## Phase 4: first impression and flow
+
+### X1: Start screen and recent files (page)
+
+ux.md §6 with the `recent` store of architecture §9 and thumbnails made at open time (F43).
+
+**Done when:** opening a file adds it to recent files with a thumbnail; reopening from the list restores the data without the original file; "Continue where you left off" restores the last session; B-START passes; `npm run verify` passes.
+
+### X3: Keys, wheel, palette, inline editing (page)
+
+The key map of ux.md §3 from one table (`lib/plotter/keys.ts`) driving the handler, tooltips and the shortcut sheet; Space-pan; the wheel rules of ux.md §2 (D38: every wheel action needs a modifier); plotter commands registered with the site palette and the plotter's own Ctrl+K removed (F21, F29); inline editing on the canvas for text boxes, arrow labels and marker labels.
+
+**Done when:** a harness check presses every key in the table with the pointer inside and outside the plot and gets the same action; plain wheel events over the plot and its axes change no limits (only the hint appears); Ctrl, Shift and Alt wheel do what ux.md §2 says; Ctrl+K opens the site palette with plotter commands; inline edits are one undo entry each; `npm run verify` passes.
+
+### X4: Import errors and smart defaults (engine + page)
+
+ux.md §5: error panels with line, column and fixes; skipped-line counts; defaults by unit, AC data as Bode lanes, digital lanes, palette, line width by density (D24).
+
+**Done when:** each messy fixture gives the expected message and fix; each example and fixture opens with the expected lanes and axes without a click (a table in the harness); `npm run verify` passes.
+
+## Phase 5: export
+
+### E1: Shared figure description (engine)
+
+`lib/plotter/scene/` (architecture §10): the semantic figure and the display list; the canvas renderer draws the display list. Read `exportSvg.ts`, `exportPdf.ts`, `exportCode.ts`, `engine.ts`, `engineExtras.ts` in parts.
+
+**Done when:** the canvas draws through the display list with no visible change in the matrix and no budget lost; unit tests cover each feature's entry in the semantic figure; `npm run verify` passes.
+
+### E2: Exporters on the description; parity (engine)
+
+SVG, PDF, PNG from the display list; TikZ and matplotlib from the semantic figure; scientific fits and residuals, insets, fills, decoders, all cursors, eye heatmaps, outside legends, arrowheads, text box styling (F19). The parity matrix test: every feature × every format.
+
+**Done when:** the parity matrix is green (features a format cannot express are listed with the reason and a note in the export dialog); the generated Python runs with the matplotlib on the owner's PC and the generated TikZ compiles where `pdflatex` exists (skipped with a note otherwise); X1–X5 still pass; B-EXPORT passes; `npm run verify` passes.
+
+### E3: Publication presets and live preview (page)
+
+ux.md §9: presets, sizes in points, the LaTeX-look fonts of D40 (CMU Serif, STIX Two; read each licence file, add to `/licenses`, self-host under `public/fonts/`), live preview that equals the file, remembered preset, one-click bundle.
+
+**Done when:** an IEEE single-column PDF is 3.5 in wide with 8 pt text when measured in the file; the fonts embed in PDF and SVG exports; the preview and the exported PNG match pixel for pixel at 1×; `npm run verify` passes.
+
+**Checkpoint 3.** The owner compares `plotter` with `main` and decides; nothing is merged while both runs go on; the coordinator runs the benchmark again (research.md §6).
+
+## Phase 6: data and analysis (D42)
+
+### N1a: File formats: research
+
+For Keysight `.bin`, Tektronix `.isf` and `.wfm`, Rigol `.wfm`, MATLAB `.mat` v5 and v7.3 (HDF5), HDF5, NI TDMS and Parquet: the published specifications, open-source readers to check against (licence of each; used only in the harness, never copied into the site), sample files whose licence allows testing (downloaded by the harness into a git-ignored folder, never committed), and libraries for the site (for example a pure-JavaScript Parquet reader and an HDF5 reader in WebAssembly; licence, size, self-hosting). MATLAB on the workstation writes `.mat` v5 and v7.3 fixtures; Python writes HDF5, Parquet and TDMS with `h5py`, `pyarrow` and `npTDMS` (approved installs I2–I4 in plan.md); reference readers for scope files likewise (I7).
+
+**Done when:** `notes-N1a.md` lists per format: spec source, fixture source, reference reader, site library (or own reader) with licence, and the split of N1b/N1c.
+
+### N1b: Scope binaries and MATLAB v5 (engine)
+
+Own readers in `lib/waveforms/` for the scope formats and `.mat` v5 (numeric arrays, structs of channels), in the worker, streamed where the format allows.
+
+**Done when:** every fixture reads to the values the reference reader gives (exact for integers, within 1 ulp after scaling); hostile fixtures stop at the caps (I3); the FFT tool can open the new formats; `npm run verify` passes.
+
+### N1c: HDF5, MATLAB v7.3, TDMS, Parquet (engine)
+
+The libraries chosen in N1a, lazy-loaded (D12) and self-hosted; channel picking through the existing mapping dialog when a file holds many datasets.
+
+**Done when:** as N1b, plus the libraries on `/licenses` and B-JS unchanged for visitors who never open these formats.
+
+### N2: Sweeps and corners (engine + page; BL221)
+
+Stepped SPICE runs (LTspice `.step`, ngspice `.step`/`alter` runs, several `.raw` files of one circuit, and the existing corner examples) shown as a **family**: runs grouped under one trace, colour by the stepped parameter (a sequential ramp with a legend scale), show or hide runs, an envelope band (min and max across runs), and a table of each run's measurements against its parameter. *Interpretation by the coordinator of Sonnet's "sweep/corner features"; the owner may correct it.*
+
+**Done when:** an LTspice `.step` fixture (made by LTspice on the owner's PC) opens as one family with the right parameter values; the envelope equals a brute-force min/max; the measurement table matches `measurements.ts` per run; `npm run verify` passes.
+
+### N3: Linked cursors across lanes (page)
+
+ux.md §7: vertical cursors span every lane and show each lane's value; deltas per lane.
+
+**Done when:** values at the cursor equal `sampleAtX` per lane in a harness check; `npm run verify` passes.
+
+### N4: Compare and align captures (engine + page; D35, BL215)
+
+ux.md §8: align on an edge or by cross-correlation; the difference trace; cross-correlation and transfer function H(f) also as formula functions (shared code).
+
+**Done when:** a fixture pair shifted by a known delay aligns within one sample; H(f) of a generated RC filter matches the analytic response within 0.1 dB up to 0.4 × the sample rate; `npm run verify` passes.
+
+### N5: Several traces in Histogram and Eye (engine + page; BL219)
+
+Translucent histogram overlays with mean and σ per trace; eye diagrams of several traces in lanes side by side with their own masks.
+
+**Done when:** per-trace statistics equal `computeStats`; exports show every trace (parity matrix row added); `npm run verify` passes.
+
+### N6: Bode gain and phase margins (engine + page; BL222)
+
+Cursors at the 0 dB crossing and the −180° crossing on the Bode layout of X4, with gain and phase margin readouts.
+
+**Done when:** margins of generated second- and third-order loops match their analytic values within 0.1 dB and 0.5°; `npm run verify` passes.
+
+### N7: Spectrogram and harmonic table (engine + page; BL213)
+
+A spectrogram mode (STFT in the worker, window and overlap settings, colour scale) and a harmonic and peak table for the FFT inset (THD, SFDR).
+
+**Done when:** a chirp fixture shows its line at the right frequency per time slice; THD of a generated signal with known harmonics matches within 0.1 dB; B-PAN holds in spectrogram mode; `npm run verify` passes.
+
+### N8: Error bars and ±σ bands (engine + page; BL214)
+
+Error bars from a chosen column or a constant, and ±σ bands from a running window or across sweep runs (N2); in every export.
+
+**Done when:** bands equal a brute-force computation; the parity matrix has the rows; `npm run verify` passes.
+
+### N9a: Density view: research
+
+WebGL2 in the worker on `OffscreenCanvas` (General knowledge: supported where `OffscreenCanvas` is), accumulation approach, colour maps, fallback where WebGL2 is missing, and how the eye persistence moves onto it.
+
+**Done when:** `notes-N9a.md` names the approach, the fallback and the budget.
+
+### N9b: Density view and GPU eye persistence (engine + page; D11)
+
+**Done when:** a 10M-point noisy fixture renders its density image within the B-PAN budget at the reference size; the CPU fallback gives the same image within 1 % per pixel; eye persistence matches the old output on the eye fixture; `npm run verify` passes.
+
+### N10: Protocol packet table (page; BL216)
+
+A searchable list of decoded UART, SPI, I2C and CAN frames in the dock; clicking a row zooms to the frame, clicking a frame selects its row.
+
+**Done when:** the decoder fixtures list the expected frames; selection works both ways in the harness; 100 000 frames scroll smoothly (virtualised list); `npm run verify` passes.
+
+**Checkpoint 4.** The owner compares `plotter` with `main` and decides; nothing is merged while both runs go on; the owner uses the analysis features.
+
+## Phase 7: editing and workspace
+
+### N11: Formula editor (page; BL220)
+
+Trace-name autocomplete, live syntax and unit feedback, derived traces that update when a parent trace changes (dependency graph, cycles refused).
+
+**Done when:** editing a parent updates its derived traces in one frame budget; a cycle gives a plain message; `npm run verify` passes.
+
+### N12: Rich text in every label (engine + page; BL218)
+
+`V_{out}`, `\mu s`, `f_0` in text boxes, arrow labels and legend labels, through the semantic figure so every export gains it.
+
+**Done when:** the parity matrix rows for rich text are green in every format; `npm run verify` passes.
+
+### N13: Canvas editing (page; BL212, BL211)
+
+Reference lines that can be clicked, dragged and inspected on the canvas; marquee selection, moving several items together, align and distribute.
+
+**Done when:** each action is one undo entry; marquee selects exactly the items inside in a harness check; `npm run verify` passes.
+
+### N14: Layers panel (page; BL217)
+
+Search across traces, collapsible dataset groups with a visibility toggle, lock per item, one-click palette themes (Okabe–Ito, Viridis, Tableau, scope colours).
+
+**Done when:** locked items cannot be moved or deleted from the canvas or by keys; palette themes keep colour-blind safety where the theme claims it; `npm run verify` passes.
+
+### N15: Multi-figure tabs (page; BL210)
+
+Several figures in tabs over one dataset store (D41), each with its own document, view, cursors and history; saved in the workspace file (`ysplot-v2` gains a list of figures).
+
+**Done when:** two figures keep separate undo histories; data shared by two figures is stored once; workspaces with one figure still load; `npm run verify` passes.
+
+## Release
+
+### R1: Release and end-to-end check
+
+The page's status note (what works, what is checked and how, what is not done yet, in the site's friendly words), `docs/plotter/howto.md` for visitors, README tools row, the CLAUDE.md entry brought up to date, EN/NB strings complete, `/licenses` entries for anything added, the final benchmark, and `npm run recheck`.
+
+**Done when:** a clean browser profile can open a file, measure, export a publication figure and compare two captures by following the page's own text; `npm run recheck` is green; `npm run verify` passes.
+
+## Deferred
+
+### X2: Installable app (when the owner says go, D23)
+
+Manifest, service worker scoped to `/plotter/`, file handling, persistent storage request, install entry, update prompt after a deploy (ux.md §12, security.md §6). Check against how `public/python/coi-sw.js` is registered so the two never overlap. Thanks to the install-ready rules (architecture §11) this step adds files and does not change existing code paths.
+
+**Done when:** the plotter installs in Edge and Chrome, opens offline, opens a `.csv` from the file manager when installed (Chromium desktop), shows an update prompt after a new build and never mixes old and new files; W1–W3 checks pass; `npm run verify` passes.

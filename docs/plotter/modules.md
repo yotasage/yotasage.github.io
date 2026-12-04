@@ -1,0 +1,59 @@
+# Plotter: module map (logic)
+
+One line per file: what it does and its main exports, as of commit `1fa5977` (2026-12-04), with sizes so agents know which files to read in parts (over 30 kB: outline first). Two parts: this file (`lib/plotter/`, `lib/waveforms/`, tests) and [modules-page.md](modules-page.md) (page, components, styles, text). The harness gets `modules-harness.md` in S1. Each step updates the lines for files it adds, splits or removes.
+
+## lib/plotter/ — model and state
+
+- [types.ts](../../lib/plotter/types.ts) (17.5 kB): every type of the plotter: `PlotMode`, `PlotThemeId`, `LineStyle`, `MarkerShape`, `LegendPosition` (F1), `InteractionTool`, `CursorSnapMode`, `TraceConfig`, `FigureConfig` (mixes document and view state, architecture §3), annotations, markers, spans, eye and decoder settings, `ResolvedTrace`.
+- [presets.ts](../../lib/plotter/presets.ts) (19.8 kB): `createBaseFigure` (default figure) and `PLOTTER_PRESETS`, the built-in examples with generated data (RLC step at TT/FF/SS corners, 10 Gb/s SerDes eye, DAC output, RLC low-pass AC sweep, …).
+- [history.ts](../../lib/plotter/history.ts) (6.5 kB): pure undo stack `createHistory`, `pushHistory`, `undoHistory`, `redoHistory`, `canUndo`, `canRedo`; zoom history (`ZoomHistory`, `ZoomViewEntry`); per-subplot Y limits helpers. No gesture API yet (F2, B2).
+- [workspace.ts](../../lib/plotter/workspace.ts) (7.3 kB): `.ysplot.json` (`ysplot-v1`) `serializeWorkspace` / `deserializeWorkspace` (no validation of traces and figure, F30); `localStorage` autosave `ys.plotter.autosave.v1` for ≤ 60 000 points; style presets `ys.plotter.stylePresets.v1`.
+- [idbAutosave.ts](../../lib/plotter/idbAutosave.ts) (2.3 kB): IndexedDB `yotasage_plotter_studio_v1` / store `sessions`, `saveAutosaveJson` / `loadAutosaveJson` (stores a JSON string; falls back to `localStorage` `ys_plotter_autosave_v1`) (F4).
+- [csvMapper.ts](../../lib/plotter/csvMapper.ts) (9.1 kB): `inspectDelimitedText` (preview, delimiter and decimal guess), `parseDelimitedWithMapping` (chosen columns, synthetic time from a sample rate), `parseTimestampSeconds`.
+
+## lib/plotter/ — layout and rendering
+
+- [layout.ts](../../lib/plotter/layout.ts) (29.2 kB): `computePlotLayout` (subplots, domains, auto limits incl. the zoomed Y scan F7), `applyTraceTransforms` (copies arrays, F6), ticks (`niceLinearTicks`, `niceLogTicks`, `buildRemappedTicks`, `formatTickValue`), `mapValueToPx` / `mapPxToValue`, `decimateSeries` (pyramid, F8), `applyPartialLimits`; bounds cache `ARRAY_BOUNDS_CACHE`.
+- [pyramid.ts](../../lib/plotter/pyramid.ts) (5.5 kB): min/max pyramid `buildMinMaxPyramid`, `getOrBuildPyramid` (WeakMap on the `Float64Array`), `decimateWithPyramid`.
+- [engine.ts](../../lib/plotter/engine.ts) (36.6 kB): `renderPlotBaseCanvas` (grid, axes, traces, modes incl. histogram/XY/digital), `renderPlotOverlayCanvas`, `renderPlotCanvas`; histogram uses `traces[0]` (F15).
+- [engineExtras.ts](../../lib/plotter/engineExtras.ts) (20.6 kB): `drawEyeSubplot` (`traces[0]`), `drawMiniFftSubplot`, `drawFillBetweenBands`, `drawScientificFitOverlay`, `drawProtocolDecodersOverlay` (decodes per paint, F9), `drawHorizontalYCursors`.
+- [overlayRenderer.ts](../../lib/plotter/overlayRenderer.ts) (25.3 kB): overlay drawing: hovered trace, markers and annotations, spans, cursor snap dots, transient drafts (`CanvasOverlayState`, `roundedRectPath`).
+- [richText.ts](../../lib/plotter/richText.ts) (4.5 kB): `V_{out}`-style rich text: `parseScientificRichText`, `expandScientificSymbols`, `measureRichTextCanvas`, `drawRichTextCanvas`, `renderRichTextSvgInner`.
+- [eyePersistence.ts](../../lib/plotter/eyePersistence.ts) (6.8 kB): eye heatmap image, palettes, mask polygon and test.
+
+## lib/plotter/ — interaction and analysis
+
+- [interaction.ts](../../lib/plotter/interaction.ts) (32.6 kB): hit tests (cursor, span, marker, annotation, trace, axis strip), `snapPointToTrace`, `findSubplotAtPx`, box zoom, `computeLegendBox` (first analog subplot only, F14).
+- [cursors.ts](../../lib/plotter/cursors.ts) (13.7 kB): cursor model and operations: create at pointer, resolve descriptors, list visible, hit test, update, remove.
+- [extrema.ts](../../lib/plotter/extrema.ts) (6.2 kB): peak/pit search, `nearestIndexAtX`, threshold crossings, auto mid threshold.
+- [measurements.ts](../../lib/plotter/measurements.ts) (13.9 kB): `computeWaveformMeasurements` (Vpp, rms, frequency, rise, fall, …), `computePropagationDelay`, `computeEyeDiagram`, `sampleAtX`.
+- [stats.ts](../../lib/plotter/stats.ts) (8.9 kB): `computeStats` (copies and sorts for percentiles), `computeHistogram`, `computePolynomialRegression` (still used by exporters, F19), `evaluatePoly`.
+- [curveFit.ts](../../lib/plotter/curveFit.ts) (9.7 kB): `computeScientificFit` (polynomial, exponential, Gaussian, damped sine, power; residuals).
+- [miniFft.ts](../../lib/plotter/miniFft.ts) (3.7 kB): `computeMiniFft` for the inset.
+- [decoders.ts](../../lib/plotter/decoders.ts) (7.3 kB): `sliceAnalogToDigital`, `decodeUart`, `decodeSpi`, `decodeI2c`, `decodeCan`.
+- [math.ts](../../lib/plotter/math.ts) (24.4 kB): formula parser and evaluator for derived traces (`evaluateWaveformExpression`, SI suffixes such as `meg`; no `eval`), `alignChannelToX`.
+
+## lib/plotter/ — export and workers
+
+- [exporters.ts](../../lib/plotter/exporters.ts) (6.7 kB): PNG export and clipboard copy, delimited export, matplotlib ZIP bundle, `PHYSICAL_SIZE_PRESETS`, `triggerDownload`.
+- [exportSvg.ts](../../lib/plotter/exportSvg.ts) (33.8 kB): `exportPlotSvg` (own walk of the figure; colours unescaped, F33).
+- [exportPdf.ts](../../lib/plotter/exportPdf.ts) (26.1 kB): `exportPlotPdf` (own walk; skips outside-top legends, F19).
+- [exportCode.ts](../../lib/plotter/exportCode.ts) (18.6 kB): `exportPlotTikz` and `generateMatplotlibCode` with `escapeTex` / `escapePy` (incomplete, F31, F32).
+- [worker.ts](../../lib/plotter/worker.ts) (3.2 kB): worker entry: `parseBuffer` (raw, npy, npz, wav, vcd, text), `parseText` (with CSV mapping), `evalMath`; replies not transferred (F11).
+- [workerClient.ts](../../lib/plotter/workerClient.ts) (4.7 kB): `parseWaveformFileAsync`, `parseWaveformTextAsync`, `evaluateExpressionAsync` (promise wrappers, fallback without a worker).
+
+## lib/waveforms/ — loaders (shared with the FFT tool)
+
+- [types.ts](../../lib/waveforms/types.ts) (5.9 kB): `WaveformDataset`, `WaveformChannel`, `DigitalTrack`, `WaveformFormat`, `ParseOptions`, `makeWaveformId`, `inferUnitFromName`, `estimateSampleRate`.
+- [loaders.ts](../../lib/waveforms/loaders.ts) (25.3 kB): `parseDelimitedText` (delimiter and decimal-comma detection), `parseJsonWaveform`, `parseTouchstoneText` (`.s1p`–`.s8p`), `parseNpyBuffer`, `parseNpzBufferAsync` (fflate `unzipSync`, no limits, F34), `parseWavBuffer`, `parseWaveformText`, `parseWaveformFile`.
+- [spiceRaw.ts](../../lib/waveforms/spiceRaw.ts) (11.3 kB): `parseSpiceRawBuffer` (LTspice/ngspice ASCII and binary `.raw`, real and complex).
+- [vcd.ts](../../lib/waveforms/vcd.ts) (8.7 kB): `parseVcdText`, `vcdValueToNumber`, `formatDigitalValue`.
+- [handoff.ts](../../lib/waveforms/handoff.ts) (4.6 kB): `saveFftHandoff` / `consumeFftHandoff`: sends a trace to the FFT tool through `localStorage`.
+
+## Tests
+
+- [plotter.test.ts](../../lib/plotter/plotter.test.ts) (20.2 kB, 10 tests): CSV/TSV, SPICE `.raw` (ASCII and binary, real and complex), VCD, JSON, Touchstone, NPY, WAV readers; formula evaluator; statistics and regression; measurements; layouts, decimation and exports for every preset; cursor snapping; tick formats.
+- [studio.test.ts](../../lib/plotter/studio.test.ts) (18.1 kB, 13 tests): extrema and threshold search, pyramid peaks, eye heatmap and mask, propagation delay, decoders, formula extras, the five curve fits, mini FFT, rich text, multi-port Touchstone, studio helpers, multi-cursor engine.
+- [upgrades.test.ts](../../lib/plotter/upgrades.test.ts) (22.6 kB, 14 tests): SI number parsing, theme resolution, `decimateSeries`, DSP filters, history and zoom history, CSV mapper, workspace round trip, span export in all four exporters, span and cursor hit tests, marker labels, cross-subplot box zoom, view reset.
+
+Run by `npm test` (`scripts/run-unit-tests.mjs`). Nothing runs in a browser yet (F38); S1 adds the harness.

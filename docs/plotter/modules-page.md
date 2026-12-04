@@ -1,0 +1,63 @@
+# Plotter: module map (page)
+
+The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). Logic is in [modules.md](modules.md). Files over 30 kB are read in parts (outline first). The `data-testid`s named here are what the harness drives.
+
+## Page
+
+- [pages/plotter/main.tsx](../../pages/plotter/main.tsx) (1.6 kB): `PageHead`, site header, mounts `PlotterTool`.
+- Home card: entry `plotter` in [lib/ui/toolCatalog.ts](../../lib/ui/toolCatalog.ts) (accent `#059669` / `#34d399`, aliases and search keywords).
+
+## The orchestrator
+
+- [PlotterTool.tsx](../../components/Plotter/PlotterTool.tsx) (40.7 kB, over the cap, F37): all state (datasets, `history` of traces and figure, zoom history, cursors, selection, panels, toasts), autosave and restore (F4), `handleUpdateFigure` (F3), `resolvedTraces` and `activeTrace` (F5), file and paste loading, FFT handoff, workspace import and export, and the layout of every panel (`plotter-stage-row`). U1 splits it.
+- [usePlotterStudioHelpers.ts](../../components/Plotter/usePlotterStudioHelpers.ts) (19.4 kB): pure helpers for the orchestrator: `resolveTracesFromDatasets`, `mergeParsedDatasetsBatch`, `buildStudioCommands` (plotter palette), `buildSignalCatalog`, `buildPeakMarkers`, `computeJumpedMarker`, `duplicateCanvasItem`, `buildSlicedDigitalDatasetAndTrace`, `buildRiseTimeNote`, `buildCursorSpan`, `resolveStudioGridClass`.
+
+## Canvas stage
+
+- [PlotCanvasStage.tsx](../../components/Plotter/PlotCanvasStage.tsx) (31.2 kB): base and overlay canvases (`plotter-canvas-stage`, `plotter-canvas`), redraw scheduling, keyboard handler (tools `1`–`7`, `V`/`H` by pointer position F29, `C`, `G`, `S`, `F`, `R`, `M`, `?`, Ctrl+K F21, Ctrl+Shift+C, Delete, Escape), drop overlay, inline title and axis-label editing, minimap.
+- [usePlotCanvasPointer.ts](../../components/Plotter/usePlotCanvasPointer.ts) (37.6 kB): every pointer gesture: pan, axis pan, box zoom, cursors, markers, annotations, legend, dividers, spans, trace drag between lanes; commits the drag on pointer-up (F2).
+- [canvasPointerHelpers.ts](../../components/Plotter/canvasPointerHelpers.ts) (7.4 kB): `panDomainByPixels`, `zoomDomainAroundPx`, `buildYLimitPatch`, `computeAlignmentSnap`, `updateHoverHudDom`, `resolveIdleHoverCursor`.
+- [OverviewMinimap.tsx](../../components/Plotter/OverviewMinimap.tsx) (7.4 kB): overview strip with the visible window (`plotter-overview-minimap`; no `ResizeObserver`, F12).
+- [AxisPopover.tsx](../../components/Plotter/AxisPopover.tsx) (5.0 kB): limits and scale on double-click of an axis (`plotter-axis-popover`).
+- [CanvasContextMenu.tsx](../../components/Plotter/CanvasContextMenu.tsx) (7.2 kB): right-click menu.
+- [FloatingSelectionBar.tsx](../../components/Plotter/FloatingSelectionBar.tsx) (10.7 kB): movable bar for the selection: colour, peak/pit jumps (`plotter-floating-selection-bar`).
+
+## Bars around the canvas
+
+- [PlotStageToolbar.tsx](../../components/Plotter/PlotStageToolbar.tsx) (13.4 kB): two-row toolbar: left drawer toggle, mode, theme, snap, reset view, fullscreen (same icon, F17), shortcuts.
+- [CanvasToolRail.tsx](../../components/Plotter/CanvasToolRail.tsx) (3.0 kB): vertical tool rail with its own snap toggle (`plotter-tool-rail`, `plotter-snap-toggle`).
+- [PlotStageFooter.tsx](../../components/Plotter/PlotStageFooter.tsx) (17.5 kB): inline annotation bar (`plotter-inline-annot-bar`) and readout bar with active trace and limits (`plotter-readout-bar`).
+
+## Side panels
+
+- [TracesAndInspectorPanel.tsx](../../components/Plotter/TracesAndInspectorPanel.tsx) (38.5 kB): left sidebar with tabs Data, Traces, Inspector (`sidebar-tab-*`); the left Inspector (swatch picker, opacity, marker size, formula, text box style).
+- [DataSidebarPanel.tsx](../../components/Plotter/DataSidebarPanel.tsx) (11.2 kB): open files (accepts `.csv .tsv .txt .raw .vcd .npy .npz .wav .json .s1p`–`.s8p`), presets, channel search, data table, workspace import (`plotter-data-panel`).
+- [RightInspectorPanel.tsx](../../components/Plotter/RightInspectorPanel.tsx) (27.6 kB): right Inspector with Properties and Style tabs: native colour input, deskew, gain, offset, fill-between, slice to digital, peak/pit jumps, cursor settings (`plotter-right-inspector`).
+- [SpanInspector.tsx](../../components/Plotter/SpanInspector.tsx) (6.7 kB): span label, opacity, follow cursors, delete.
+- [StyleAndAxesPanel.tsx](../../components/Plotter/StyleAndAxesPanel.tsx) (32.6 kB): figure style, axes, legend (F1), theme, bookmarks, Python code preview; mounted twice (F16).
+- [StyleExtrasSection.tsx](../../components/Plotter/StyleExtrasSection.tsx) (14.6 kB): eye render style, palette and mask, mini FFT, waterfall, decoders.
+
+## Bottom panel
+
+- [AnalysisPanel.tsx](../../components/Plotter/AnalysisPanel.tsx) (37.3 kB): tabs Measurements, Matrix, Stats, Calc (formulas, chips F18), Style (second `StyleAndAxesPanel`); fit model, eye mask badge, quick shade between cursors; computes for every tab (F10).
+- [MultiTraceMatrix.tsx](../../components/Plotter/MultiTraceMatrix.tsx) (3.3 kB): measurement table across traces (`plotter-multi-trace-matrix`).
+
+## Dialogs
+
+- [CsvImportModal.tsx](../../components/Plotter/CsvImportModal.tsx) (10.0 kB): CSV mapping: delimiter, decimal comma, columns, synthetic time, timestamps, units (`plotter-csv-modal`).
+- [DataTableDrawer.tsx](../../components/Plotter/DataTableDrawer.tsx) (5.3 kB): table of the samples (`plotter-data-table-modal`).
+- [ExportModal.tsx](../../components/Plotter/ExportModal.tsx) (16.9 kB): format, size preset, code preview, download (`plotter-export-modal`).
+- [CommandPalette.tsx](../../components/Plotter/CommandPalette.tsx) (3.8 kB): the plotter's own palette (`plotter-command-palette`; to merge into the site's, D27).
+- [ShortcutsModal.tsx](../../components/Plotter/ShortcutsModal.tsx) (4.7 kB): shortcut sheet (hand-written list; X3 generates it from the key table).
+- [PlotterGuide.tsx](../../components/Plotter/PlotterGuide.tsx) (2.2 kB): short guide text on the page.
+
+## Shared bits
+
+- [SiNumberInput.tsx](../../components/Plotter/SiNumberInput.tsx) (8.1 kB): scrubbable number field with SI prefixes (F28).
+- [ColorSwatchPicker.tsx](../../components/Plotter/ColorSwatchPicker.tsx) (3.3 kB): colour picker with colour-blind-safe swatches.
+- [PlotterIcons.tsx](../../components/Plotter/PlotterIcons.tsx) (10.1 kB) and [StudioIcons.tsx](../../components/Plotter/StudioIcons.tsx) (7.0 kB): two icon sets (F35).
+
+## Styles and text
+
+- [styles/Plotter.module.css](../../styles/Plotter.module.css) (29.7 kB) and [styles/PlotterStudio.module.css](../../styles/PlotterStudio.module.css) (18.6 kB): about 370 uses of `var(--ds-*)` and about 50 raw colour values (to move to tokens in U-steps); dark minimap shade at `PlotterStudio.module.css:263` (F20).
+- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.3 kB): EN/NB strings; new strings go into a new part file.
