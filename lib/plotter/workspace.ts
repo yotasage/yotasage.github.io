@@ -4,6 +4,8 @@
  */
 
 import { WaveformDataset } from '../waveforms/types';
+import { PlotDataset, datasetLength } from './data/dataset';
+import { axisTimes } from './data/timeAxis';
 import { CursorState, FigureConfig, TraceConfig } from './types';
 import { FigureView, documentFigure, viewOfFigure, withView } from './figureView';
 import { Checker, Repairs } from './validate';
@@ -11,7 +13,7 @@ import { CheckedFigure, checkStyle, checkWorkspace } from './validateFigure';
 import { FigureState, PlotterSession, createFigureState, createSession } from './session';
 
 export interface PlotterWorkspaceState {
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   traces: TraceConfig[];
   figure: FigureConfig;
   cursors: CursorState;
@@ -101,13 +103,14 @@ export interface SerializedSessionV2 {
   activeFigureId: string;
 }
 
-function serializeDatasets(datasets: WaveformDataset[]): SerializedDataset[] {
+function serializeDatasets(datasets: PlotDataset[]): SerializedDataset[] {
   return datasets.map((ds) => ({
       id: ds.id,
       name: ds.name,
       runLabel: ds.runLabel,
-      format: ds.format,
-      x: Array.from(ds.x),
+      format: ds.source.format,
+      // Workspaces keep every time: reconstructed for a uniform axis (architecture §5).
+      x: Array.from(axisTimes(ds.time)),
       xName: ds.xName,
       xUnit: ds.xUnit,
       xLogDefault: ds.xLogDefault,
@@ -164,7 +167,7 @@ function readFigure(f: CheckedFigure): FigureState {
 export const LEGACY_FIGURE_ID = 'fig1';
 
 /** Saves a session and its datasets as a `ysplot-v2` workspace. */
-export function serializeSession(datasets: WaveformDataset[], session: PlotterSession): string {
+export function serializeSession(datasets: PlotDataset[], session: PlotterSession): string {
   return JSON.stringify(sessionPayload(serializeDatasets(datasets), session));
 }
 
@@ -202,7 +205,7 @@ export function serializeSessionMeta(session: PlotterSession, datasetKeys: strin
  * checked first (security.md I1, L2): a newer schema or a file that is no workspace throws a `WorkspaceError`;
  * values that are not valid are reset to their defaults and counted in `repairs`.
  */
-export function deserializeSession(input: string | Record<string, unknown>): { datasets: WaveformDataset[]; session: PlotterSession; repairs: Repairs } {
+export function deserializeSession(input: string | Record<string, unknown>): { datasets: PlotDataset[]; session: PlotterSession; repairs: Repairs } {
   const ws = checkWorkspace(input);
   const figures = ws.figures.map(readFigure);
   const session = createSession(figures[0]);
@@ -231,10 +234,10 @@ export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
  * The autosave's fallback when IndexedDB is not available (P1b): the whole session as `ysplot-v2` in `localStorage`,
  * only for small sessions (at most 60 000 points and 3.5 MB of text); `loadAutosave` reads it back.
  */
-export function saveSessionAutosave(datasets: WaveformDataset[], session: PlotterSession, json?: string): boolean {
+export function saveSessionAutosave(datasets: PlotDataset[], session: PlotterSession, json?: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    const totalPts = datasets.reduce((acc, ds) => acc + ds.x.length * (1 + ds.channels.length), 0);
+    const totalPts = datasets.reduce((acc, ds) => acc + datasetLength(ds) * (1 + ds.channels.length), 0);
     if (totalPts > 60_000) return false;
     const text = json ?? serializeSession(datasets, session);
     if (text.length > MAX_AUTOSAVE_BYTES) return false;

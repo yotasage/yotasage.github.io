@@ -9,7 +9,8 @@
 import { formatDigitalValue } from '../waveforms/vcd';
 import { cleanForExport, xmlText } from './escape';
 import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
-import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
+import { computePlotLayout, mapValueToPx } from './layout';
+import { traceSeries } from './traceData';
 import { computeEyeDiagram } from './measurements';
 import { renderRichTextSvgInner } from './richText';
 import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
@@ -290,7 +291,7 @@ export function exportPlotSvg(
       const barCount = Math.max(1, sub.traces.filter((t) => t.kind === 'analog').length);
       sub.traces.forEach((tr, traceIdx) => {
         const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-        const { xs, ys } = decimateSeries(tr.x, tr.y, layout.xDomain.min, layout.xDomain.max, 1200);
+        const { xs, ys } = traceSeries(tr, layout.xDomain.min, layout.xDomain.max, 1200, 5);
         if (xs.length === 0) return;
 
         if (figure.mode === 'bar') {

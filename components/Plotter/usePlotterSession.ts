@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { WaveformDataset } from '../../lib/waveforms/types';
+import type { PlotDataset } from '../../lib/plotter/data/dataset';
 import { emptyView, splitFigurePatch } from '../../lib/plotter/figureView';
 import { HistoryLabel, clearSubplotYLimits, redoLabel, undoLabel } from '../../lib/plotter/history';
 import { adoptRestored, loadAutosave, saveAutosave } from '../../lib/plotter/idbAutosave';
@@ -64,7 +64,7 @@ export interface StageHistory {
 }
 
 export interface WorkspaceInit {
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   traces: TraceConfig[];
   figure: FigureConfig;
   cursors: CursorState;
@@ -76,7 +76,7 @@ const NUDGE_COMMIT_MS = 400;
 export function usePlotterSession() {
   const { t } = useI18n();
   const [init] = useState(() => PLOTTER_PRESETS[0].build());
-  const [datasets, setDatasets] = useState<WaveformDataset[]>(init.datasets);
+  const [datasets, setDatasets] = useState<PlotDataset[]>(init.datasets);
   const [session, dispatch] = useReducer(reduceSession, init, (i) =>
     createSession(
       createFigureState({ traces: i.traces, figure: i.figure, cursors: i.cursors, selectedTraceId: i.traces[1]?.id ?? i.traces[0]?.id ?? null })

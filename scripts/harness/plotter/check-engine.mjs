@@ -1,11 +1,13 @@
-// Engine checks: the undo stack and the drag gesture as the page drives it (F2, F3), trace transforms against a
-// materialised copy, pyramid queries against brute force, and the FFT handoff (F39) as FftTool reads it.
+// Engine checks: the undo stack and the drag gesture as the page drives it (F2, F3), draw-time trace transforms
+// (P2c) against a materialised copy, zoomed auto-Y against brute force, and the FFT handoff (F39) as FftTool reads it.
+// The pyramid itself is checked by check-draw.mjs.
 
 import * as importedHandoff from '../../../lib/waveforms/handoff.ts';
 import * as importedHistory from '../../../lib/plotter/history.ts';
 import * as importedLayout from '../../../lib/plotter/layout.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
-import * as importedPyramid from '../../../lib/plotter/pyramid.ts';
+import * as importedTraceData from '../../../lib/plotter/traceData.ts';
+import * as importedTimeAxis from '../../../lib/plotter/data/timeAxis.ts';
 import * as importedSession from '../../../lib/plotter/session.ts';
 import * as importedResolve from '../../../lib/plotter/traceResolve.ts';
 import * as importedSelect from '../../../lib/plotter/select.ts';
@@ -14,7 +16,8 @@ import { expect, guard, rel, rng, section } from './lib.mjs';
 
 const H = importedHistory.default ?? importedHistory;
 const layout = importedLayout.default ?? importedLayout;
-const pyr = importedPyramid.default ?? importedPyramid;
+const TD = importedTraceData.default ?? importedTraceData;
+const TA = importedTimeAxis.default ?? importedTimeAxis;
 const handoff = importedHandoff.default ?? importedHandoff;
 const presets = importedPresets.default ?? importedPresets;
 const S = importedSession.default ?? importedSession;
@@ -120,111 +123,6 @@ export async function runEngineChecks() {
     expect('undo labels of the page’s figure patches and the items an Undo flashes', p);
   });
 
-  section('transforms');
-  await guard('transforms', () => {
-    const r = rng(202);
-    const n = 5000;
-    const x = Float64Array.from({ length: n }, (_, i) => i * 1e-6);
-    const ys = [0, 1, 2, 3].map(() => Float64Array.from({ length: n }, () => r() * 2 - 1));
-    const copies = ys.map((y) => Float64Array.from(y));
-    const cfg = (id, extra) => ({ id, datasetId: 'd', channelId: id, label: id, unit: 'V', visible: true, color: '#000000', lineWidth: 1, lineStyle: 'solid', marker: 'none', markerSize: 3, opacity: 1, yAxis: 'left', subplot: 0, ...extra });
-    const traces = [
-      { config: cfg('a', {}), x, y: ys[0], kind: 'analog', runLabel: 'r' },
-      { config: cfg('b', { yGain: 2.5, yOffset: -0.25 }), x, y: ys[1], kind: 'analog', runLabel: 'r' },
-      { config: cfg('c', { visible: false, yGain: 3 }), x, y: ys[2], kind: 'analog', runLabel: 'r' },
-      { config: cfg('d', { xOffset: 3e-6, yOffset: 1 }), x, y: ys[3], kind: 'analog', runLabel: 'r' },
-      { config: cfg('e', {}), x, y: ys[0], kind: 'digital', runLabel: 'r' },
-    ];
-    const p = [];
-    for (const wf of [0, 0.5]) {
-      const out = layout.applyTraceTransforms(traces, { waterfallOffset: wf });
-      let rank = 0;
-      traces.forEach((tr, k) => {
-        const c = tr.config;
-        if (tr.kind !== 'analog') { if (out[k] !== tr) p.push(`wf ${wf}: digital trace changed`); return; }
-        const rk = c.visible ? rank++ : 0;
-        const gain = c.yGain ?? 1;
-        const off = (c.yOffset ?? 0) + (c.visible ? rk * wf : 0);
-        const xo = c.xOffset ?? 0;
-        for (let i = 0; i < n; i++) {
-          const wantY = tr.y[i] * gain + off;
-          const wantX = x[i] + xo;
-          if (rel(out[k].y[i], wantY) > 1e-15 || rel(out[k].x[i], wantX) > 1e-15) { p.push(`wf ${wf}, trace ${c.id}, sample ${i}: (${out[k].x[i]}, ${out[k].y[i]}) not (${wantX}, ${wantY})`); break; }
-        }
-        if (gain === 1 && off === 0 && xo === 0 && out[k] !== tr) p.push(`wf ${wf}: untransformed trace ${c.id} copied`);
-      });
-    }
-    ys.forEach((y, k) => { if (y.some((v, i) => v !== copies[k][i])) p.push(`source array ${k} was changed`); });
-    expect('gain, offset, X offset and waterfall against a materialised copy; sources untouched', p);
-  });
-
-  section('pyramid');
-  await guard('pyramid', () => {
-    const r = rng(303);
-    const p = [];
-    let queries = 0;
-    for (const [n, uniform] of [[200_000, true], [131_071, false], [1_000_003, true]]) {
-      const y = new Float64Array(n);
-      for (let i = 0; i < n; i++) y[i] = Math.sin(i / 300) + 0.1 * (r() - 0.5) + (r() < 1e-4 ? (r() - 0.5) * 20 : 0);
-      const x = new Float64Array(n);
-      for (let i = 1; i < n; i++) x[i] = x[i - 1] + (uniform ? 1e-6 : 1e-6 * (0.2 + r()));
-      const pyramid = pyr.getOrBuildPyramid(y);
-      // Every level's buckets hold the exact min/max (and their indices) of their samples.
-      for (const lvl of pyramid.levels) {
-        for (let t = 0; t < 50; t++) {
-          const k = Math.floor(r() * lvl.minY.length);
-          let lo = Infinity, hi = -Infinity;
-          for (let i = k * lvl.stride; i < Math.min(n, (k + 1) * lvl.stride); i++) { lo = Math.min(lo, y[i]); hi = Math.max(hi, y[i]); }
-          if (lvl.minY[k] !== lo || lvl.maxY[k] !== hi || y[lvl.minIdx[k]] !== lo || y[lvl.maxIdx[k]] !== hi) { p.push(`n ${n}: level stride ${lvl.stride} bucket ${k} wrong`); break; }
-        }
-      }
-      for (let q = 0; q < 60; q++) {
-        const a = x[Math.floor(r() * n * 0.9)];
-        const b = a + (x[n - 1] - a) * (0.05 + 0.95 * r());
-        const target = 64 + Math.floor(r() * 2000);
-        const res = pyr.decimateWithPyramid(x, y, a, b, target);
-        // The query's own arithmetic, from pyramid.ts decimateWithPyramid.
-        let lo0 = 0, hi0 = n;
-        while (lo0 < hi0) { const mid = (lo0 + hi0) >>> 1; if (x[mid] < a) lo0 = mid + 1; else hi0 = mid; }
-        let lo1 = 0, hi1 = n;
-        while (lo1 < hi1) { const mid = (lo1 + hi1) >>> 1; if (x[mid] <= b) lo1 = mid + 1; else hi1 = mid; }
-        const start = Math.max(0, lo0 - 1);
-        const end = Math.min(n - 1, lo1);
-        const span = end - start + 1;
-        const buckets = Math.max(64, Math.floor(target));
-        if (span <= buckets * 2) { if (res) p.push(`n ${n}: decimated a window of ${span} samples for ${buckets} buckets`); continue; }
-        let chosen = null;
-        for (let l = pyramid.levels.length - 1; l >= 0; l--) if (pyramid.levels[l].stride <= (span / buckets) * 0.5) { chosen = pyramid.levels[l]; break; }
-        if (!chosen) { if (res) p.push('result without a level'); continue; }
-        if (!res) { p.push(`n ${n}: no result for span ${span}`); continue; }
-        queries++;
-        let j = 0;
-        for (let bk = 0; bk < buckets; bk++) {
-          const sIdx = start + Math.floor((bk * span) / buckets);
-          const eIdx = Math.min(end, start + Math.floor(((bk + 1) * span) / buckets) - 1);
-          if (eIdx < sIdx) continue;
-          // The bucket covers whole pyramid cells: exact over that range, never inside [sIdx, eIdx] only.
-          const s0 = Math.floor(sIdx / chosen.stride) * chosen.stride;
-          const e0 = Math.min(n - 1, Math.min(chosen.minY.length - 1, Math.floor(eIdx / chosen.stride)) * chosen.stride + chosen.stride - 1);
-          let lo = Infinity, hi = -Infinity, loI = -1, hiI = -1, inLo = Infinity, inHi = -Infinity;
-          for (let i = s0; i <= e0; i++) {
-            if (y[i] < lo) { lo = y[i]; loI = i; }
-            if (y[i] > hi) { hi = y[i]; hiI = i; }
-            if (i >= sIdx && i <= eIdx) { inLo = Math.min(inLo, y[i]); inHi = Math.max(inHi, y[i]); }
-          }
-          const want = loI <= hiI ? [x[loI], lo, x[hiI], hi] : [x[hiI], hi, x[loI], lo];
-          const got = [res.xs[j], res.ys[j], res.xs[j + 1], res.ys[j + 1]];
-          if (want.some((v, k) => v !== got[k])) { p.push(`n ${n}, query ${q}, bucket ${bk}: got ${got.join(',')}, brute force ${want.join(',')}`); break; }
-          if (lo > inLo || hi < inHi) { p.push(`n ${n}, query ${q}, bucket ${bk}: envelope misses a sample`); break; }
-          j += 2;
-        }
-        if (j !== res.xs.length) p.push(`n ${n}, query ${q}: ${res.xs.length} points, expected ${j}`);
-        if (p.length > 3) break;
-      }
-    }
-    expect('level buckets and decimated windows against brute-force min/max', p, `${queries} windows on 3 series`);
-  });
-
   section('zoomed auto-Y from the pyramid (F7)');
   await guard('window min/max', () => {
     // gen-1M-2ch-like: 1M samples per channel, a sine with noise and rare spikes, the second channel with NaN,
@@ -241,6 +139,7 @@ export async function runEngineChecks() {
         if (ch && r() < 2e-5) y[i] = r() < 0.5 ? Number.NaN : (r() < 0.5 ? Infinity : -Infinity);
         if (i) x[i] = x[i - 1] + (ch ? 1e-6 * (0.2 + r()) : 1e-6);
       }
+      const tr = { config: { id: `w${ch}` }, x, y, kind: 'analog', runLabel: 'r' };
       for (let q = 0; q < 200; q++) {
         const span = x[n - 1] * (q < 20 ? r() * 1e-5 : q < 40 ? 1 : r());
         const a = q % 37 === 0 ? -1 : x[0] + (x[n - 1] - span) * r();
@@ -253,40 +152,56 @@ export async function runEngineChecks() {
             if (yv < lo) lo = yv;
             if (yv > hi) hi = yv;
           }
-          const got = layout.windowMinMax(x, y, n, a, b, pos);
+          // The page's query (traceData.traceWindowY → data/draw.windowMinMax); NaN where brute force found nothing.
+          const got = TD.traceWindowY(tr, a, b, pos);
           queries++;
-          if (!got) { if (!pos) p.push(`ch ${ch}, query ${q}: no pyramid answer`); continue; }
-          fromPyramid++;
-          if (got.min !== lo || got.max !== hi) p.push(`ch ${ch}, query ${q}, ${pos ? 'log' : 'linear'}: got ${got.min}..${got.max}, brute force ${lo}..${hi}`);
+          if (lo === Infinity) { lo = Number.NaN; hi = Number.NaN; }
+          else fromPyramid++;
+          if (!Object.is(got.min, lo) || !Object.is(got.max, hi)) p.push(`ch ${ch}, query ${q}, ${pos ? 'log' : 'linear'}: got ${got.min}..${got.max}, brute force ${lo}..${hi}`);
           if (p.length > 3) break;
         }
       }
     }
-    expect('window min/max from the pyramid equals brute force (linear and log axes)', p, `${queries} windows, ${fromPyramid} answered by the pyramid`);
+    expect('window min/max from the pyramid equals brute force (linear and log axes)', p, `${queries} windows, ${fromPyramid} with samples inside`);
   });
 
-  section('stable traces (F5, F6)');
+  section('draw-time transforms and stable traces (F5, F6)');
   await guard('trace resolver', () => {
     const r = rng(505);
     const p = [];
     const n = 4000;
     const x = Float64Array.from({ length: n }, (_, i) => i * 1e-6);
-    const chans = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, unit: 'V', kind: 'analog', values: Float64Array.from({ length: n }, () => r() * 2 - 1) }));
-    chans.push({ id: 'e', name: 'e', unit: '', kind: 'digital', values: new Float64Array(n), digital: { times: new Float64Array([0]), values: ['0'], width: 1, radix: 'bin' } });
-    const datasets = [{ id: 'd', x, channels: chans, runLabel: 'r', xUnit: 's' }];
+    const chans = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, unit: 'V', kind: 'analog', precision: 'f64', values: Float64Array.from({ length: n }, () => r() * 2 - 1) }));
+    chans.push({ id: 'e', name: 'e', unit: '', kind: 'digital', precision: 'f64', values: new Float64Array(n), digital: { times: new Float64Array([0]), values: ['0'], width: 1, radix: 'bin' } });
+    const copies = chans.map((c) => Float64Array.from(c.values));
+    // The page's dataset: a uniform time axis (no X array) and the channels' values as stored.
+    const time = TA.detectTimeAxis(x);
+    if (time.kind !== 'uniform') p.push(`time axis ${time.kind}, want uniform`);
+    const datasets = [{ id: 'd', time, channels: chans, runLabel: 'r', xUnit: 's' }];
     const cfg = (id, extra) => ({ id, datasetId: 'd', channelId: id, label: id, unit: 'V', visible: true, color: '#000000', lineWidth: 1, yAxis: 'left', subplot: 0, ...extra });
-    let traces = [cfg('a', {}), cfg('b', { yGain: 2.5, yOffset: -0.25 }), cfg('c', { visible: false, yGain: 3 }), cfg('d', { xOffset: 3e-6 }), cfg('e', {})];
+    let traces = [cfg('a', {}), cfg('b', { yGain: 2.5, yOffset: -0.25 }), cfg('c', { visible: false, yGain: 3 }), cfg('d', { xOffset: 3e-6, yOffset: 1 }), cfg('e', {})];
     const res = new TR.TraceResolver();
     const same = (got, wf) => {
-      const raw = traces.map((c) => { const ch = chans.find((k) => k.id === c.channelId); return { config: c, x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: 'r' }; });
-      const want = layout.applyTraceTransforms(raw, { waterfallOffset: wf });
-      if (got.length !== want.length) return p.push(`wf ${wf}: ${got.length} traces, want ${want.length}`);
-      want.forEach((w, k) => {
+      if (got.length !== traces.length) return p.push(`wf ${wf}: ${got.length} traces, want ${traces.length}`);
+      let rank = 0;
+      traces.forEach((c, k) => {
         const g = got[k];
-        if (g.config !== w.config || g.kind !== w.kind || g.digital !== w.digital) p.push(`wf ${wf}: trace ${k} fields differ`);
-        for (let i = 0; i < n; i++) if (g.x[i] !== w.x[i] || g.y[i] !== w.y[i]) { p.push(`wf ${wf}: trace ${k} sample ${i} differs`); break; }
-        if (w.x === x && g.x !== x) p.push(`wf ${wf}: trace ${k} X copied without an offset`);
-        if (w.y === chans[k].values && g.y !== w.y) p.push(`wf ${wf}: trace ${k} Y copied without a transform`);
+        const ch = chans.find((q) => q.id === c.channelId);
+        if (g.config !== c || g.kind !== ch.kind || g.digital !== ch.digital || g.axis !== time || g.values !== ch.values) p.push(`wf ${wf}: trace ${k} fields differ`);
+        const analog = ch.kind === 'analog';
+        const rk = analog && c.visible ? rank++ : 0;
+        const gain = analog ? (c.yGain ?? 1) : 1;
+        const off = analog ? (c.yOffset ?? 0) + (c.visible ? rk * wf : 0) : 0;
+        const xo = analog ? (c.xOffset ?? 0) : 0;
+        const t = g.transform;
+        if (t.gain !== gain || t.offset !== off || t.xOffset !== xo) p.push(`wf ${wf}: trace ${k} transform ${JSON.stringify(t)}`);
+        // The materialised copy (what analyses read) and the per-sample helpers (hover, readouts) against the formula.
+        for (let i = 0; i < n; i++) {
+          const wantY = ch.values[i] * gain + off;
+          const wantX = TA.timeAt(time, i) + xo;
+          if (g.y[i] !== wantY || g.x[i] !== wantX || TD.traceValueAt(g, i) !== wantY || TD.traceTimeAt(g, i) !== wantX) { p.push(`wf ${wf}: trace ${k} sample ${i} differs`); break; }
+        }
+        if (gain === 1 && off === 0 && g.y !== ch.values) p.push(`wf ${wf}: trace ${k} Y copied without a transform`);
       });
     };
     for (const wf of [0, 0.5]) {
@@ -295,22 +210,25 @@ export async function runEngineChecks() {
       const again = res.resolve(datasets, [...traces], wf);
       if (again !== first) p.push(`wf ${wf}: unchanged inputs gave a new array`);
     }
-    // One trace's colour changes: only its object is new, and its transformed arrays are kept.
+    // One trace's colour changes: only its object is new; its materialised copy is the cached one.
     const before = res.resolve(datasets, traces, 0.5);
+    const yBefore = before[1].y;
     traces = traces.map((c) => (c.id === 'b' ? { ...c, color: '#ff0000' } : c));
     const after = res.resolve(datasets, traces, 0.5);
     same(after, 0.5);
     after.forEach((tr, k) => {
-      if (k === 1) { if (tr === before[k] || tr.y !== before[k].y) p.push('recoloured trace: object kept or arrays recomputed'); }
+      if (k === 1) { if (tr === before[k] || tr.y !== yBefore) p.push('recoloured trace: object kept or copy recomputed'); }
       else if (tr !== before[k]) p.push(`trace ${k}: new object though its inputs did not change`);
     });
-    // A gain change makes a new Y copy for that trace only (its X is shared).
+    // A gain change makes a new trace object for that trace only; its X copy is shared.
     traces = traces.map((c) => (c.id === 'd' ? { ...c, yGain: 2 } : c));
     const gained = res.resolve(datasets, traces, 0.5);
     same(gained, 0.5);
+    if (gained[3] === after[3]) p.push('gain change kept the trace object');
     if (gained[3].x !== after[3].x) p.push('X offset copy rebuilt for a Y change');
     if (gained[1] !== after[1]) p.push('another trace changed with the gain');
-    expect('same numbers as applyTraceTransforms; objects and copies kept until their own inputs change', p);
+    chans.forEach((c, k) => { if (c.values.some((v, i) => v !== copies[k][i])) p.push(`source array ${k} was changed`); });
+    expect('transforms at draw time equal a materialised copy; sources untouched; objects kept until their own inputs change', p);
   });
 
   section('order statistics (P1b)');

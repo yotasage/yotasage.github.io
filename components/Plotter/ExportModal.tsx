@@ -14,7 +14,7 @@ import {
   triggerDownload,
 } from '../../lib/plotter/exporters';
 import { CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
-import type { WaveformDataset } from '../../lib/waveforms/types';
+import type { PlotDataset } from '../../lib/plotter/data/dataset';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -29,7 +29,7 @@ interface ExportModalProps {
   cursors: CursorState;
   isSiteDark: boolean;
   /** The datasets and the workspace as `ysplot-v2` text (usePlotterSession.ts). */
-  workspace: { datasets: WaveformDataset[]; json: () => string };
+  workspace: { datasets: PlotDataset[]; json: () => string };
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onClose: () => void;
 }

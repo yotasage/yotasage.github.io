@@ -19,6 +19,7 @@ import {
 } from './decoders';
 import { buildEyePersistenceImage, evaluateEyeMask } from './eyePersistence';
 import { PlotLayout, SubplotRect, decimateSeries, mapValueToPx } from './layout';
+import { traceLength, traceSeries } from './traceData';
 import { computeEyeDiagram } from './measurements';
 import { roundedRectPath } from './overlayRenderer';
 import {
@@ -291,10 +292,10 @@ export function drawFillBetweenBands(
     const targetId = tr.config.fillBetweenTraceId;
     if (!targetId || tr.kind !== 'analog') continue;
     const peer = allTraces.find((t) => t.config.id === targetId && t.kind === 'analog');
-    if (!peer || peer.x.length < 2) continue;
+    if (!peer || traceLength(peer) < 2) continue;
     const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const a = decimateSeries(tr.x, tr.y, xDom.min, xDom.max, maxBuckets);
-    const b = decimateSeries(peer.x, peer.y, xDom.min, xDom.max, maxBuckets);
+    const a = traceSeries(tr, xDom.min, xDom.max, maxBuckets, 1);
+    const b = traceSeries(peer, xDom.min, xDom.max, maxBuckets, 2);
     if (a.xs.length < 2 || b.xs.length < 2) continue;
 
     ctx.save();

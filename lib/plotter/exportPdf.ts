@@ -10,7 +10,8 @@
 import { formatDigitalValue } from '../waveforms/vcd';
 import { cleanForExport, colourRgb01, pdfText } from './escape';
 import { computeLegendBox, computeMarkerLabelRect, resolveSpanBounds } from './interaction';
-import { computePlotLayout, decimateSeries, mapValueToPx } from './layout';
+import { computePlotLayout, mapValueToPx } from './layout';
+import { traceSeries } from './traceData';
 import { computeEyeDiagram } from './measurements';
 import { computeHistogram, computePolynomialRegression, evaluatePoly } from './stats';
 import {
@@ -332,7 +333,7 @@ export async function exportPlotPdf(
       sub.traces.forEach((tr, traceIdx) => {
         const col = toRgb(tr.config.color);
         const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-        const { xs, ys } = decimateSeries(tr.x, tr.y, layout.xDomain.min, layout.xDomain.max, 900);
+        const { xs, ys } = traceSeries(tr, layout.xDomain.min, layout.xDomain.max, 900, 5);
         if (xs.length === 0) return;
 
         if (figure.mode === 'bar') {

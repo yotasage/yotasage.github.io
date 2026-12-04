@@ -2,6 +2,7 @@
 // and Eye use (F15), and the Calculator's chips (F18, F50).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { axisTimes } from './data/timeAxis';
 import { insertFunction, insertSignal, formulaRefForSignal } from './formulaInsert';
 import { computeLegendBox, hitTestLegendItem } from './interaction';
 import { computePlotLayout, pickModeTrace } from './layout';
@@ -24,7 +25,7 @@ function presetResolved(index = 0) {
       const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       if (!ds || !ch) return null;
-      return { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel };
+      return { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel };
     })
     .filter((t): t is ResolvedTrace => t !== null);
   return { preset, resolved };

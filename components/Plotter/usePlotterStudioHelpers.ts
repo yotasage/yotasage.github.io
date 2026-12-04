@@ -16,7 +16,10 @@ import {
   ShadedSpanItem,
   TraceConfig,
 } from '../../lib/plotter/types';
-import { WaveformDataset, makeWaveformId } from '../../lib/waveforms/types';
+import { makeWaveformId } from '../../lib/waveforms/types';
+import type { PlotDataset } from '../../lib/plotter/data/dataset';
+import { isStrictlyAscending } from '../../lib/plotter/data/timeAxis';
+import { materialX, materialY } from '../../lib/plotter/traceData';
 export interface StudioCommandItem {
   id: string;
   label: string;
@@ -30,11 +33,11 @@ const DEFAULT_PALETTE = PLOT_THEMES['mpl-grid'].palette;
 
 /** Atomically merge one or more newly parsed datasets into existing datasets & trace configs. */
 export function mergeParsedDatasetsBatch(
-  existingDatasets: WaveformDataset[],
+  existingDatasets: PlotDataset[],
   existingTraces: TraceConfig[],
-  incoming: WaveformDataset[],
+  incoming: PlotDataset[],
   palette: readonly string[] = DEFAULT_PALETTE
-): { datasets: WaveformDataset[]; traces: TraceConfig[]; firstNewTraceId: string | null } {
+): { datasets: PlotDataset[]; traces: TraceConfig[]; firstNewTraceId: string | null } {
   const datasets = [...existingDatasets, ...incoming];
   const traces = [...existingTraces];
   let colorIdx = traces.length;
@@ -153,16 +156,15 @@ export function duplicateCanvasItem(
 export function buildSlicedDigitalDatasetAndTrace(
   source: ResolvedTrace,
   paletteIdx: number
-): { dataset: WaveformDataset; trace: TraceConfig } {
+): { dataset: PlotDataset; trace: TraceConfig } {
   const digital = sliceAnalogToDigital(source.x, source.y);
   const dsId = makeWaveformId('ds', `dig:${source.config.id}:${Date.now()}`);
   const chId = makeWaveformId('ch', `dig:${source.config.label}`);
-  const dataset: WaveformDataset = {
+  const dataset: PlotDataset = {
     id: dsId,
     name: `${source.config.label} (Digital)`,
     runLabel: 'Sliced',
-    format: 'vcd',
-    x: new Float64Array(source.x),
+    time: { kind: 'samples', values: new Float64Array(source.x), ascending: isStrictlyAscending(source.x) },
     xName: 'Time',
     xUnit: 's',
     channels: [
@@ -172,11 +174,16 @@ export function buildSlicedDigitalDatasetAndTrace(
         unit: '',
         kind: 'digital',
         values: new Float64Array(source.x.length),
+        precision: 'f64',
         digital,
         group: 'Sliced',
       },
     ],
     warnings: [],
+    precisionSetting: 'f64',
+    precision: 'f64',
+    maxError: 0,
+    source: { format: 'vcd' },
   };
   const trace: TraceConfig = {
     id: makeWaveformId('tr', `dig:${chId}`),
@@ -285,7 +292,7 @@ export function buildStudioCommands(opts: {
 }
 
 export function buildSignalCatalog(
-  datasets: WaveformDataset[],
+  datasets: PlotDataset[],
   resolvedTraces: ResolvedTrace[]
 ): { names: string[]; map: Map<string, { x: Float64Array; y: Float64Array }> } {
   const names: string[] = [];
@@ -293,18 +300,22 @@ export function buildSignalCatalog(
   let colIdx = 1;
   for (const ds of datasets) {
     for (const ch of ds.channels) {
-      map.set(`c${colIdx++}`, { x: ds.x, y: ch.values });
+      // Float64 copies only when an expression reads the signal (materialX / materialY cache them).
+      const sig = { get x() { return materialX(ds.time, 0); }, get y() { return materialY(ch.values, 1, 0); } };
+      map.set(`c${colIdx++}`, sig);
       const uniqueKey =
         datasets.length > 1 ? `${ch.name}_${ds.runLabel.replace(/[^a-zA-Z0-9]/g, '')}` : ch.name;
       const key = map.has(ch.name) ? uniqueKey : ch.name;
-      map.set(key, { x: ds.x, y: ch.values });
-      map.set(key.toLowerCase(), { x: ds.x, y: ch.values });
+      map.set(key, sig);
+      map.set(key.toLowerCase(), sig);
       names.push(key);
     }
   }
   for (const tr of resolvedTraces) {
-    map.set(tr.config.label, { x: tr.x, y: tr.y });
-    map.set(tr.config.label.toLowerCase(), { x: tr.x, y: tr.y });
+    // The trace's transformed copy, made only when an expression reads it.
+    const sig = { get x() { return tr.x; }, get y() { return tr.y; } };
+    map.set(tr.config.label, sig);
+    map.set(tr.config.label.toLowerCase(), sig);
   }
   return { names, map };
 }
@@ -425,7 +436,7 @@ export function buildCursorSpan(
 }
 
 export function buildChannelTraceConfig(opts: {
-  dataset: WaveformDataset;
+  dataset: PlotDataset;
   channel: { id: string; name: string; unit: string; kind: 'analog' | 'digital'; digital?: { radix?: TraceConfig['radix'] } };
   multiDataset: boolean;
   color: string;
@@ -456,7 +467,7 @@ export function buildChannelTraceConfig(opts: {
 }
 
 export function buildMissingDatasetTraces(
-  ds: WaveformDataset,
+  ds: PlotDataset,
   existingTraces: TraceConfig[],
   multiDataset: boolean,
   nextColor: (idx: number) => string
@@ -478,7 +489,7 @@ export function buildMissingDatasetTraces(
 
 export function buildIngestedFigurePatch(
   prev: FigureConfig,
-  ds: WaveformDataset,
+  ds: PlotDataset,
   shouldReplace: boolean,
   clearedSubplots: FigureConfig['subplotConfigs']
 ): FigureConfig {
@@ -487,7 +498,7 @@ export function buildIngestedFigurePatch(
     title: shouldReplace ? ds.name : prev.title,
     xLabel: ds.xUnit ? `${ds.xName} [${ds.xUnit}]` : ds.xName,
     xScale: ds.xLogDefault ? 'log' : shouldReplace ? 'linear' : prev.xScale,
-    mode: ds.format === 'vcd' ? 'digital' : shouldReplace ? 'line' : prev.mode,
+    mode: ds.source.format === 'vcd' ? 'digital' : shouldReplace ? 'line' : prev.mode,
     xLim: null,
     yLeftLim: null,
     yRightLim: null,
@@ -538,21 +549,22 @@ export function resolveStudioGridClass(
 }
 
 export function buildDerivedChannelAndTrace(opts: {
-  baseDs: WaveformDataset;
+  baseDs: PlotDataset;
   expression: string;
   label: string;
   unit: string;
   computed: Float64Array;
   traces: TraceConfig[];
   color: string;
-}): { channel: WaveformDataset['channels'][number]; trace: TraceConfig } {
+}): { channel: PlotDataset['channels'][number]; trace: TraceConfig } {
   const { baseDs, expression, label, unit, computed, traces, color } = opts;
-  const channel: WaveformDataset['channels'][number] = {
+  const channel: PlotDataset['channels'][number] = {
     id: makeWaveformId('calc', `${expression}:${Date.now()}`),
     name: label,
     unit,
     kind: 'analog',
     values: computed,
+    precision: 'f64',
     group: 'Calculator',
   };
   const leftUnit = traces.find((tr) => tr.yAxis === 'left' && tr.unit)?.unit ?? '';

@@ -2,6 +2,7 @@
 // kept out of undo (F2, F3), per-figure state (D41) and workspaces saved before B2. Property tests run seeded random
 // sequences against a model of what undo must do.
 import assert from 'node:assert/strict';
+import { datasetLength } from './data/dataset';
 import test from 'node:test';
 import {
   HistoryLabel,
@@ -426,7 +427,10 @@ test('workspaces: one saved before B2 upgrades on load; v2 round-trips; the old 
   const g = activeFigure(back.session);
   assert.equal(g.history.present.figure.title, 'Saved');
   assert.deepEqual(g.view, activeFigure(edited).view);
-  assert.equal(back.datasets[0].x.length, preset.datasets[0].x.length);
+  assert.equal(datasetLength(back.datasets[0]), datasetLength(preset.datasets[0]));
+  // Workspaces write reconstructed times, so the axis comes back uniform with the same start and step.
+  const [ta, tb] = [back.datasets[0].time, preset.datasets[0].time];
+  assert.ok(ta.kind === 'uniform' && tb.kind === 'uniform' && ta.t0 === tb.t0 && ta.dt === tb.dt && ta.n === tb.n);
   // The page's reader until B2b gets the merged figure from a v2 file.
   const ws = deserializeWorkspace(v2);
   assert.deepEqual(ws.figure.xLim, [1e-6, 2e-6]);

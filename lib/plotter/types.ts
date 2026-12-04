@@ -4,6 +4,8 @@
  */
 
 import { DigitalTrack } from '../waveforms/types';
+import type { TimeAxis, Values } from './data/timeAxis';
+import type { Transform } from './data/draw';
 
 export type PlotMode =
   | 'line'
@@ -79,8 +81,13 @@ export interface TraceConfig {
 
 export interface ResolvedTrace {
   config: TraceConfig;
-  x: Float64Array;
-  y: Float64Array;
+  /** Transformed times and values as float64: materialised on first read for page traces (`traceData.ts`). */
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  /** The channel's time axis, values at their stored precision and the draw-time transform (P2c); absent on traces built from bare arrays. */
+  axis?: TimeAxis;
+  values?: Values;
+  transform?: Transform;
   kind: 'analog' | 'digital';
   digital?: DigitalTrack;
   runLabel: string;

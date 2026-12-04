@@ -18,7 +18,7 @@ import ColorSwatchPicker from './ColorSwatchPicker';
 import DataSidebarPanel from './DataSidebarPanel';
 import SpanInspector from './SpanInspector';
 import { useI18n } from '../../lib/ui/i18n';
-import { WaveformChannel, WaveformDataset } from '../../lib/waveforms/types';
+import type { PlotChannel, PlotDataset } from '../../lib/plotter/data/dataset';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
   CursorState,
@@ -37,7 +37,7 @@ import styles from '../../styles/Plotter.module.css';
 export type SidebarTabId = 'data' | 'traces' | 'inspector';
 
 interface TracesAndInspectorPanelProps {
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   traces: TraceConfig[];
   figure: FigureConfig;
   cursors: CursorState;
@@ -62,8 +62,8 @@ interface TracesAndInspectorPanelProps {
   onUploadFiles: (files: FileList | File[]) => void;
   onOpenCsvMapper: (rawText: string, filename: string) => void;
   onPasteData: (text: string) => void;
-  onToggleSignal: (ds: WaveformDataset, ch: WaveformChannel) => void;
-  onAddAllFromDataset: (ds: WaveformDataset) => void;
+  onToggleSignal: (ds: PlotDataset, ch: PlotChannel) => void;
+  onAddAllFromDataset: (ds: PlotDataset) => void;
   onRemoveDataset: (datasetId: string) => void;
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;

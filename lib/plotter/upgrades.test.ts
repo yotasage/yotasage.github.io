@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { axisTimes } from './data/timeAxis';
 import * as pdfLib from '@cantoo/pdf-lib';
 import { inspectDelimitedText, parseDelimitedWithMapping, parseTimestampSeconds } from './csvMapper';
 import { exportPlotPdf } from './exportPdf';
@@ -183,8 +184,8 @@ test('SVG, PDF, Matplotlib Python, and TikZ exporters include shaded spans and t
       if (!ds || !ch) return null;
       return {
         config: cfg,
-        x: ds.x,
-        y: ch.values,
+        x: axisTimes(ds.time),
+        y: ch.values as Float64Array,
         kind: ch.kind,
         digital: ch.digital,
         runLabel: ds.runLabel,
@@ -248,7 +249,7 @@ test('hitTestCursor enforces proximity tolerance and avoids empty-space misclick
       const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       return ds && ch
-        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        ? { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
         : null;
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);
@@ -277,7 +278,7 @@ test('hitTestSpan supports body selection and edge resize on fixed spans, and bo
       const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       return ds && ch
-        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        ? { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
         : null;
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);
@@ -319,7 +320,7 @@ test('Marker showLabel: false hides callout label in hit-testing and SVG/Matplot
       const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       return ds && ch
-        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        ? { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
         : null;
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);
@@ -382,7 +383,7 @@ test('Right-drag box zoom crossing between subplots switches to X-only zoom span
       const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       return ds && ch
-        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        ? { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
         : null;
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);
@@ -445,7 +446,7 @@ test('Right-drag box zoom crossing between subplots switches to X-only zoom span
       const ds = vcdPreset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       return ds && ch
-        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        ? { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
         : null;
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);
@@ -482,7 +483,7 @@ test('Resetting view clears per-subplot Y limits while preserving labels/weights
       const ds = preset.datasets.find((d) => d.id === cfg.datasetId);
       const ch = ds?.channels.find((c) => c.id === cfg.channelId);
       return ds && ch
-        ? { config: cfg, x: ds.x, y: ch.values, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
+        ? { config: cfg, x: axisTimes(ds.time), y: ch.values as Float64Array, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel }
         : null;
     })
     .filter((v): v is NonNullable<typeof v> => v !== null);

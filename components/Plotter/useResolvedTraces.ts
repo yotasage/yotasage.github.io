@@ -7,10 +7,10 @@
 import { useMemo, useRef } from 'react';
 import { TraceResolver } from '../../lib/plotter/traceResolve';
 import type { ResolvedTrace, TraceConfig } from '../../lib/plotter/types';
-import type { WaveformDataset } from '../../lib/waveforms/types';
+import type { PlotDataset } from '../../lib/plotter/data/dataset';
 
 export function useResolvedTraces(
-  datasets: WaveformDataset[],
+  datasets: PlotDataset[],
   traces: TraceConfig[],
   waterfallOffset: number | undefined,
   selectedTraceId: string | null | undefined

@@ -9,7 +9,8 @@ import { computeScientificFit } from '../../lib/plotter/curveFit';
 import { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
 import { resolveCursorSample } from '../../lib/plotter/interaction';
 import { pickModeTrace } from '../../lib/plotter/layout';
-import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements, sampleAtX } from '../../lib/plotter/measurements';
+import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
+import { traceSampleAt, traceSamples, traceTimes } from '../../lib/plotter/traceData';
 import { computeStats } from '../../lib/plotter/stats';
 import { CurveFitModel, CursorSnapMode, CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
 
@@ -88,8 +89,11 @@ export function useAnalysisResults(opts: {
 
   const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
   const analogActive = activeTrace && activeTrace.kind === 'analog' ? activeTrace : null;
-  const ax = analogActive?.x;
-  const ay = analogActive?.y;
+  // Analyses read float64 copies of the transformed data (materialised once per channel and transform), only when shown.
+  // Measurements and delay read the stored values and a uniform axis as start and step (no copies); statistics and
+  // fits sort or solve on float64 copies, made only while the Stats tab is open.
+  const ax = onStats ? analogActive?.x : undefined;
+  const ay = onStats ? analogActive?.y : undefined;
 
   const cursorReadout = useMemo(() => {
     if (!onMeasure || !analogActive) return null;
@@ -117,8 +121,8 @@ export function useAnalysisResults(opts: {
     if (!onMeasure || !cursors.enabled || analogTraces.length < 2) return [];
     const dx = cursors.b - cursors.a;
     return analogTraces.map((tr) => {
-      const ya = sampleAtX(tr.x, tr.y, cursors.a);
-      const yb = sampleAtX(tr.x, tr.y, cursors.b);
+      const ya = traceSampleAt(tr, cursors.a);
+      const yb = traceSampleAt(tr, cursors.b);
       const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
       const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
       return { tr, ya, yb, dy, slope };
@@ -126,25 +130,23 @@ export function useAnalysisResults(opts: {
   }, [onMeasure, analogTraces, cursors]);
 
   const measurements = useMemo(() => {
-    if (!onMeasure || !ax || !ay) return null;
-    return computeWaveformMeasurements(ax, ay, rangeBounds[0], rangeBounds[1]);
-  }, [onMeasure, ax, ay, rangeBounds]);
+    if (!onMeasure || !analogActive) return null;
+    return computeWaveformMeasurements(traceTimes(analogActive), traceSamples(analogActive), rangeBounds[0], rangeBounds[1]);
+  }, [onMeasure, analogActive, rangeBounds]);
 
   const activeId = analogActive?.config.id;
   const refTrace = analogActive
     ? (analogTraces.find((tr) => tr.config.id === delayRefId) ?? analogTraces.find((tr) => tr.config.id !== activeId) ?? null)
     : null;
-  const rx = refTrace?.x;
-  const ry = refTrace?.y;
   const delayMeas = useMemo(() => {
-    if (!onMeasure || !ax || !ay || !rx || !ry) return null;
-    return computePropagationDelay(rx, ry, ax, ay);
-  }, [onMeasure, ax, ay, rx, ry]);
+    if (!onMeasure || !analogActive || !refTrace) return null;
+    return computePropagationDelay(traceTimes(refTrace), traceSamples(refTrace), traceTimes(analogActive), traceSamples(analogActive));
+  }, [onMeasure, analogActive, refTrace]);
 
   // The eye tiles measure the trace the Eye mode draws (F15), not the Analysis card's active trace.
   const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, figure) : null;
-  const ex = eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace.x : undefined;
-  const ey = eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace.y : undefined;
+  const ex = onMeasure && eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace.x : undefined;
+  const ey = onMeasure && eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace.y : undefined;
   const eyeCfg = figure.eye;
   const eyeResult = useMemo(() => {
     if (!onMeasure || !ex || !ey) return null;

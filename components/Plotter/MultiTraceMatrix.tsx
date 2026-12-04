@@ -5,6 +5,7 @@ import { SETTLE_MS, useSettled } from './useAnalysisResults';
 import { CursorState, FigureConfig, ResolvedTrace, formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
+import { traceLength } from '../../lib/plotter/traceData';
 
 interface MultiTraceMatrixProps {
   traces: ResolvedTrace[];
@@ -47,7 +48,7 @@ export default function MultiTraceMatrix({
   // per frame; the numbers are those of the window at rest.
   const xMin = useSettled(cursors.enabled ? Math.min(cursors.a, cursors.b) : figure.xLim?.[0], SETTLE_MS);
   const xMax = useSettled(cursors.enabled ? Math.max(cursors.a, cursors.b) : figure.xLim?.[1], SETTLE_MS);
-  const visible = useMemo(() => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && tr.x.length > 0), [traces]);
+  const visible = useMemo(() => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && traceLength(tr) > 0), [traces]);
 
   // Results per trace, kept while its arrays and the window are the same. Short traces are computed while rendering;
   // long ones one part (statistics or measurements of one trace) per task, so opening the tab on 10M-sample traces is

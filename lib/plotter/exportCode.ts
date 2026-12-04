@@ -17,7 +17,8 @@ import {
   texText,
 } from './escape';
 import { resolveSpanBounds } from './interaction';
-import { computePlotLayout, decimateSeries } from './layout';
+import { computePlotLayout } from './layout';
+import { traceSeries } from './traceData';
 import { parseScientificRichText } from './richText';
 import { computePolynomialRegression } from './stats';
 import { CursorState, FigureConfig, LineStyle, ResolvedTrace } from './types';
@@ -127,7 +128,7 @@ export function exportPlotTikz(
     for (const tr of sub.traces) {
       if (!tr.config.visible) continue;
       const cid = `c${tr.config.id.replace(/[^a-zA-Z0-9]/g, '')}`;
-      const { xs, ys } = decimateSeries(tr.x, tr.y, layout.xDomain.min, layout.xDomain.max, 400);
+      const { xs, ys } = traceSeries(tr, layout.xDomain.min, layout.xDomain.max, 400, 5);
       const styleOpts = [
         `color=${cid}`,
         `line width=${(tr.config.lineWidth * 0.6).toFixed(2)}pt`,

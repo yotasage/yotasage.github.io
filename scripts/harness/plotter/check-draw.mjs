@@ -1,7 +1,7 @@
 // npm run check, sections "draw: …" (milestones.md P2, step P2b): the pyramid, draw-time transforms, digital window
 // search and XY reduction of lib/plotter/data/ on real and generated fixtures, each against a materialised copy or a
-// full scan; the pyramid's bytes at 64-bit and 32-bit (B-MEM), and Node timings against today's lib/plotter/pyramid.ts
-// (NOTE: what P2c can expect). The 10 000 synthetic random cases are the unit test lib/plotter/data/draw.test.ts.
+// full scan; the pyramid's bytes at 64-bit and 32-bit (B-MEM), and Node timings of the page's drawing (NOTE; the
+// pyramid before P2b was retired in P2c, its numbers are in notes-P2.md). The 10 000 synthetic random cases are the unit test lib/plotter/data/draw.test.ts.
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,6 @@ import * as importedDraw from '../../../lib/plotter/data/draw.ts';
 import * as importedPyr from '../../../lib/plotter/data/pyramid.ts';
 import * as importedTime from '../../../lib/plotter/data/timeAxis.ts';
 import * as importedXY from '../../../lib/plotter/data/xy.ts';
-import * as importedOld from '../../../lib/plotter/pyramid.ts';
 import { expect, guard, manifest, note, OUT, parseLikeWorker, readAb, REAL, rng, section, skip } from './lib.mjs';
 
 const D = importedDataset.default ?? importedDataset;
@@ -20,7 +19,6 @@ const DR = importedDraw.default ?? importedDraw;
 const P = importedPyr.default ?? importedPyr;
 const T = importedTime.default ?? importedTime;
 const XY = importedXY.default ?? importedXY;
-const OLD = importedOld.default ?? importedOld;
 
 const same = (a, b) => Object.is(a, b) || a === b;
 const ms = (f) => { const t = performance.now(); f(); return performance.now() - t; };
@@ -172,15 +170,7 @@ export async function runDrawChecks() {
     }
     expect('B-MEM: pyramid bytes ≈ 0.29 × values (0.30 with the smallest positive values), within budget, on gen-10M-4ch', p, rows.join('; '));
 
-    // Today's pyramid: float64 min/max + int32 indices per 4 samples, on a Float64Array.
     const pd = times.f64.pd;
-    const old = [];
-    let oldBytes = 0;
-    for (const ch of ds.channels) {
-      let o;
-      old.push(ms(() => { o = OLD.buildMinMaxPyramid(ch.values); }));
-      for (const lv of o.levels) oldBytes += lv.minY.byteLength * 2 + lv.minIdx.byteLength * 2;
-    }
     // A pan frame: 4 channels, 1920 columns, the window moved by 1 % per frame; three zoom levels.
     const axis = pd.time;
     const span = T.timeAt(axis, n - 1) - T.timeAt(axis, 0);
@@ -196,22 +186,14 @@ export async function runDrawChecks() {
       }
       return median(t);
     };
-    const oldFrame = (width) => {
-      const t = [];
-      for (let f = 0; f < 21; f++) {
-        const xMin = ds.x[0] + (f / 100) * (span - width);
-        t.push(ms(() => { for (const ch of ds.channels) { const r = OLD.decimateWithPyramid(ds.x, ch.values, xMin, xMin + width, 1920 * 1.4); if (r) { Array.from(r.xs); Array.from(r.ys); } } }));
-      }
-      return median(t);
-    };
     const copy = ms(() => { const v = ds.channels[0].values; const c = new Float64Array(v.length); for (let i = 0; i < v.length; i++) c[i] = v[i] * 2 + 0.25; });
     const f = (x) => x.toFixed(x < 10 ? 2 : 0);
     note('timings on gen-10M-4ch (Node, median)', [
-      `build per channel: new ${f(times.f64.build)} ms (64-bit), ${f(times.f32.build)} ms (32-bit); today's ${f(median(old))} ms`,
-      `pyramid bytes per sample: new ${(P.pyramidBytes(P.getPyramid(pd.channels[0].values)) / n).toFixed(2)} (64-bit), today's ${(oldBytes / n / ds.channels.length).toFixed(2)}`,
-      `pan frame, 4 channels, 1920 columns: whole record new ${f(frame('f64', span))} ms (32-bit ${f(frame('f32', span))}), today's ${f(oldFrame(span))} ms`,
-      `10 % window new ${f(frame('f64', span / 10))} ms, today's ${f(oldFrame(span / 10))} ms; 0.1 % window new ${f(frame('f64', span / 1000))} ms`,
-      `with gain −2, offset 0.25, X offset 0.1 ms: new ${f(frame('f64', span / 10, tf))} ms and no copy; today one transformed copy costs ${f(copy)} ms and 80 MB per channel and change`,
+      `build per channel: ${f(times.f64.build)} ms (64-bit), ${f(times.f32.build)} ms (32-bit)`,
+      `pyramid bytes per sample: ${(P.pyramidBytes(P.getPyramid(pd.channels[0].values)) / n).toFixed(2)} (64-bit)`,
+      `pan frame, 4 channels, 1920 columns: whole record ${f(frame('f64', span))} ms (32-bit ${f(frame('f32', span))})`,
+      `10 % window ${f(frame('f64', span / 10))} ms; 0.1 % window ${f(frame('f64', span / 1000))} ms`,
+      `with gain −2, offset 0.25, X offset 0.1 ms: ${f(frame('f64', span / 10, tf))} ms and no copy, where one transformed copy (before P2c) cost ${f(copy)} ms and 80 MB per channel and change`,
     ].join('; '));
   });
 

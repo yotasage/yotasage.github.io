@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { axisTimes } from './data/timeAxis';
 import { describe, it } from 'node:test';
 import {
   parseDelimitedText,
@@ -59,8 +60,8 @@ function resolvePresetTraces(presetIndex: number): {
     if (ds && ch) {
       traces.push({
         config: cfg,
-        x: ds.x,
-        y: ch.values,
+        x: axisTimes(ds.time),
+        y: ch.values as Float64Array,
         kind: ch.kind,
         digital: ch.digital,
         runLabel: ds.runLabel,

@@ -5,7 +5,7 @@
 | Page | `/plotter/main` (`pages/plotter/main.tsx`), live since 2026-11-28 |
 | Branch | These docs go on `main` (tag `plotter-plan`). From S0 on, Claude Code works on `plotter` (workstation) and Gemini 4 Neon on `main` (cloud), one commit per step; see "Two runs side by side" |
 | Written | 2026-12-04, from a planning chat: two outside reviews (Gemini 4 Neon, then Claude Sonnet 5.5 checking it against the code), the coordinator's own reading of the code, and the owner's goal and answers. Modelled on `docs/python/` |
-| Status | Plan written and answered (Q1–Q7, 2026-12-04). S0, S1 and S2 done on `plotter` (Claude run, 2026-12-04); S1 waits only for the owner's keep-or-move of the budgets. B1, B2, B3 and P1 done. Next: Checkpoint 1 |
+| Status | Plan written and answered (Q1–Q7, 2026-12-04). S0, S1 and S2 done on `plotter` (Claude run, 2026-12-04); S1 waits only for the owner's keep-or-move of the budgets. B1, B2, B3, P1 and P2 done. Next: P3a |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R9). A decision marked **Approved** was recommended in the chat and agreed by the owner on 2026-12-04; **Proposed** waits for the owner; **Deferred** waits for the owner's go. Facts carry a label: **Verified** (read in the code on 2026-12-04, with `file:line`), **Reported** (claimed by a review, not checked by the coordinator), **General knowledge** (confirm in the named step before relying on it). [findings.md](findings.md) holds every finding with its label and the step that fixes it.
 
@@ -149,7 +149,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | B3 | Security fixes (D33) | Done (B3a exports X1–X5, a7287f1; B3b imports I1–I5 and L2: F30, F34, F45; notes-B3.md) |
 | P1 | Main-thread quick wins (memo, tab gating, decoder cache, zoomed Y by pyramid, autosave split, transfers) | Done (P1a f130620: F5, F6 per frame, F7, F9, F10; P1b: F4 split, F11, F12, selection instead of sorts; B-LONG still over on the Analysis tabs, P3b; notes-P1.md) |
 | | **Checkpoint 1: the owner compares `plotter` with `main`; the owner uses the tool for a few days** (Claude run: does not wait, Q13) | |
-| P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | P2a, P2b done (P2a: time axes, uniform detection with tolerance 1e-2 of a step, precision setting, `PlotDataset` conversion, reader caps as a 1.5 GiB byte budget; P2b: pyramid at the values' precision, 0.30 × values, progressive; draw-time transforms; typed drawing series; digital window search; XY reduction; notes-P2.md); P2c not started |
+| P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | Done (P2a, P2b, P2c; P2a: time axes, uniform detection with tolerance 1e-2 of a step, precision setting, `PlotDataset` conversion, reader caps as a 1.5 GiB byte budget; P2b: pyramid at the values' precision, 0.30 × values, progressive; draw-time transforms; typed drawing series; digital window search; XY reduction; P2c: the page on `PlotDataset`s with draw-time transforms and the new pyramid, the precision setting in the Data panel, native autosave; notes-P2.md) |
 | P3a–c | Data worker and `OffscreenCanvas` renderer: research, engine, page | Not started |
 | P4 | Streaming load with progress and Cancel | Not started |
 | P5 | Lazy loading and the first-load budget | Not started |

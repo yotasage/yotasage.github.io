@@ -4,8 +4,9 @@
  * - the workspace: `ysplot-v2` JSON without sample arrays (`datasets: []`, `datasetKeys` naming the stored datasets),
  *   written after every change (`sessions` store, key `workspace`);
  * - the datasets: each stored natively, once, when it is new or its data changed (a dataset object or sample array
- *   the store has not seen): a manifest (names, units, digital labels, array references) in `datasets`, and each
- *   Float64Array as copies of at most `CHUNK` samples in `chunks` under `[array key, chunk index]`, one transaction
+ *   the store has not seen): a manifest (names, units, digital labels, a uniform time axis as `time: { t0, dt, n,
+ *   maxError }`, array references with their type) in `datasets`, and each Float64Array or Float32Array as copies
+ *   of at most `CHUNK` samples in `chunks` under `[array key, chunk index]`, one transaction
  *   per chunk, each started in an idle period so frames go first. Datasets and arrays no longer named are deleted
  *   afterwards.
  *
@@ -15,7 +16,8 @@
  * caller keeps a small `localStorage` copy instead (`saveSessionAutosave`).
  */
 
-import { WaveformDataset } from '../waveforms/types';
+import type { PlotDataset } from './data/dataset';
+import type { Values } from './data/timeAxis';
 import { WORKSPACE_LIMITS } from './validate';
 
 const DB_NAME = 'yotasage_plotter_studio_v1';
@@ -34,9 +36,11 @@ export const CHUNK = 1 << 17;
 /** Chunks read per request on restore. */
 const READ_BATCH = 32;
 
-interface ArrayRef {
+export interface ArrayRef {
   $a: string;
   n: number;
+  /** `f32` for a Float32Array (P2c); absent for float64 (every autosave before P2c). */
+  t?: 'f32';
 }
 
 /** What `loadAutosave` found: a workspace value with its arrays in place, or the text of an older autosave. */
@@ -45,15 +49,15 @@ export type LoadedAutosave = { value: Record<string, unknown> } | { text: string
 // --- keys: a dataset object or sample array keeps its key for the page's lifetime ------------------------------
 let seq = 0;
 const stamp = Date.now().toString(36);
-const datasetKeys = new WeakMap<WaveformDataset, string>();
-const arrayKeys = new WeakMap<Float64Array, string>();
+const datasetKeys = new WeakMap<PlotDataset, string>();
+const arrayKeys = new WeakMap<Values, string>();
 const newKey = (prefix: string) => `${prefix}~${stamp}.${(seq++).toString(36)}`;
-function datasetKey(ds: WaveformDataset): string {
+function datasetKey(ds: PlotDataset): string {
   let k = datasetKeys.get(ds);
   if (!k) datasetKeys.set(ds, (k = newKey(`d:${ds.id.slice(0, 40)}`)));
   return k;
 }
-function arrayKey(a: Float64Array): string {
+function arrayKey(a: Values): string {
   let k = arrayKeys.get(a);
   if (!k) arrayKeys.set(a, (k = newKey('a')));
   return k;
@@ -108,20 +112,22 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 // --- writing --------------------------------------------------------------------------------------------------------
-function ref(a: Float64Array, out: Float64Array[]): ArrayRef {
+function ref(a: Values, out: Values[]): ArrayRef {
   out.push(a);
-  return { $a: arrayKey(a), n: a.length };
+  return a instanceof Float32Array ? { $a: arrayKey(a), n: a.length, t: 'f32' } : { $a: arrayKey(a), n: a.length };
 }
 
 /** The dataset without its arrays (each a reference), and the arrays in the order referenced. */
-function manifestOf(ds: WaveformDataset): { manifest: Record<string, unknown>; arrays: Float64Array[] } {
-  const arrays: Float64Array[] = [];
+export function manifestOf(ds: PlotDataset): { manifest: Record<string, unknown>; arrays: Values[] } {
+  const arrays: Values[] = [];
+  const t = ds.time;
   const manifest = {
     id: ds.id,
     name: ds.name,
     runLabel: ds.runLabel,
-    format: ds.format,
-    x: ref(ds.x, arrays),
+    format: ds.source.format,
+    precisionSetting: ds.precisionSetting,
+    ...(t.kind === 'uniform' ? { time: { t0: t.t0, dt: t.dt, n: t.n, maxError: t.maxError } } : { x: ref(t.values, arrays) }),
     xName: ds.xName,
     xUnit: ds.xUnit,
     xLogDefault: ds.xLogDefault,
@@ -150,7 +156,7 @@ function idle(): Promise<void> {
   });
 }
 
-async function writeArray(db: IDBDatabase, a: Float64Array): Promise<void> {
+async function writeArray(db: IDBDatabase, a: Values): Promise<void> {
   const key = arrayKey(a);
   if (storedArrays.has(key)) return;
   for (let c = 0, at = 0; at < a.length; c++, at += CHUNK) {
@@ -196,7 +202,7 @@ async function collect(db: IDBDatabase, keep: string[]): Promise<void> {
 
 interface Job {
   json: string;
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   keys: string[];
 }
 let pending: Job | null = null;
@@ -241,7 +247,7 @@ async function run(job: Job): Promise<boolean> {
  * one at a time; a save asked for while one runs replaces any other waiting one. Resolves `false` when IndexedDB is
  * not available or a write failed (the caller then keeps its small `localStorage` copy).
  */
-export function saveAutosave(datasets: WaveformDataset[], buildJson: (keys: string[]) => string): Promise<boolean> {
+export function saveAutosave(datasets: PlotDataset[], buildJson: (keys: string[]) => string): Promise<boolean> {
   const keys = datasets.map(datasetKey);
   const job: Job = { json: buildJson(keys), datasets, keys };
   if (running) {
@@ -272,29 +278,37 @@ export function saveAutosave(datasets: WaveformDataset[], buildJson: (keys: stri
 const isRef = (v: unknown): v is ArrayRef =>
   !!v && typeof v === 'object' && typeof (v as ArrayRef).$a === 'string' && Number.isSafeInteger((v as ArrayRef).n) && (v as ArrayRef).n >= 0;
 
-async function readArray(db: IDBDatabase, r: ArrayRef, budget: { left: number }): Promise<Float64Array> {
+/** A new array for a stored reference: Float32Array when it says `f32`, else Float64Array (every older autosave). */
+export function arrayFor(r: ArrayRef): Values {
+  return r.t === 'f32' ? new Float32Array(r.n) : new Float64Array(r.n);
+}
+
+/** Copies stored chunk `c` (an ArrayBuffer of the reference's type) into `out`; throws when its size is wrong. */
+export function putChunk(out: Values, r: ArrayRef, c: number, buf: unknown): void {
+  const at = c * CHUNK;
+  const len = Math.min(CHUNK, r.n - at);
+  const f32 = out instanceof Float32Array;
+  if (!(buf instanceof ArrayBuffer) || buf.byteLength !== len * (f32 ? 4 : 8)) throw new Error('autosave chunk damaged');
+  out.set(f32 ? new Float32Array(buf) : new Float64Array(buf), at);
+}
+
+async function readArray(db: IDBDatabase, r: ArrayRef, budget: { left: number }): Promise<Values> {
   budget.left -= r.n;
   if (budget.left < 0) throw new Error('autosave larger than a workspace may be');
-  const out = new Float64Array(r.n);
+  const out = arrayFor(r);
   const chunks = Math.ceil(r.n / CHUNK);
   for (let c0 = 0; c0 < chunks; c0 += READ_BATCH) {
     const c1 = Math.min(chunks, c0 + READ_BATCH) - 1;
     const tx = db.transaction(CHUNKS, 'readonly');
     const got = await request(tx.objectStore(CHUNKS).getAll(IDBKeyRange.bound([r.$a, c0], [r.$a, c1])));
     if (got.length !== c1 - c0 + 1) throw new Error('autosave chunk missing');
-    for (let i = 0; i < got.length; i++) {
-      const buf = got[i];
-      const at = (c0 + i) * CHUNK;
-      const len = Math.min(CHUNK, r.n - at);
-      if (!(buf instanceof ArrayBuffer) || buf.byteLength !== len * 8) throw new Error('autosave chunk damaged');
-      out.set(new Float64Array(buf), at);
-    }
+    for (let i = 0; i < got.length; i++) putChunk(out, r, c0 + i, got[i]);
   }
   arrayKeys.set(out, r.$a);
   return out;
 }
 
-const restored = new Map<string, { key: string; x: Float64Array | null }>();
+const restored = new Map<string, { key: string; first: unknown }>();
 
 /** The manifest with its references replaced by the stored arrays (anything malformed is left for the checker). */
 async function readDataset(db: IDBDatabase, key: string, budget: { left: number }): Promise<unknown> {
@@ -320,7 +334,9 @@ async function readDataset(db: IDBDatabase, key: string, budget: { left: number 
   }
   stored.set(key, used);
   for (const a of used) storedArrays.add(a);
-  if (typeof o.id === 'string') restored.set(o.id, { key, x: o.x instanceof Float64Array ? o.x : null });
+  // A restored dataset is known by its first channel's array, which the checker keeps as it is.
+  const first = Array.isArray(o.channels) && o.channels[0] && typeof o.channels[0] === 'object' ? (o.channels[0] as Record<string, unknown>).values : null;
+  if (typeof o.id === 'string') restored.set(o.id, { key, first: ArrayBuffer.isView(first) ? first : null });
   return o;
 }
 
@@ -362,10 +378,10 @@ export async function loadAutosave(): Promise<LoadedAutosave | null> {
 }
 
 /** After a restore: the page's checked datasets keep the stored keys when they hold the restored arrays. */
-export function adoptRestored(datasets: WaveformDataset[]): void {
+export function adoptRestored(datasets: PlotDataset[]): void {
   for (const ds of datasets) {
     const r = restored.get(ds.id);
-    if (r && r.x === ds.x) datasetKeys.set(ds, r.key);
+    if (r && r.first !== null && r.first === ds.channels[0]?.values) datasetKeys.set(ds, r.key);
   }
   restored.clear();
 }

@@ -9,11 +9,12 @@
  */
 
 import { WaveformDataset } from '../waveforms/types';
+import { PlotDataset, fromWaveformDataset } from './data/dataset';
 import { parseVcdText } from '../waveforms/vcd';
 import { CursorState, FigureConfig, PLOT_THEMES, TraceConfig } from './types';
 
 export interface BuiltPreset {
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   traces: TraceConfig[];
   figure: FigureConfig;
   cursors: CursorState;
@@ -26,6 +27,9 @@ export interface PlotterPreset {
   badge: string;
   build: () => BuiltPreset;
 }
+
+/** What the builders below make: the reader's form, converted by `PLOTTER_PRESETS` (float64, uniform axes detected). */
+type RawPreset = Omit<BuiltPreset, 'datasets'> & { datasets: WaveformDataset[] };
 
 /** Deterministic PRNG (mulberry32) so presets are reproducible across renders and tests. */
 function mulberry32(seed: number): () => number {
@@ -196,7 +200,7 @@ function buildRlcCorners() {
   };
 }
 
-function buildSerdesEye(): BuiltPreset {
+function buildSerdesEye(): RawPreset {
   const rng = mulberry32(42071);
   const ui = 100e-12; // 10 Gbps -> 100 ps UI
   const spb = 24; // samples per bit
@@ -404,7 +408,7 @@ function buildMixedVcd() {
   };
 }
 
-function buildBodeFilter(): BuiltPreset {
+function buildBodeFilter(): RawPreset {
   const n = 360;
   const fMin = 10;
   const fMax = 1e6;
@@ -473,7 +477,7 @@ function buildBodeFilter(): BuiltPreset {
   };
 }
 
-function buildSensorFit(): BuiltPreset {
+function buildSensorFit(): RawPreset {
   const rng = mulberry32(99103);
   const n = 72;
   const x = new Float64Array(n);
@@ -519,7 +523,7 @@ function buildSensorFit(): BuiltPreset {
   };
 }
 
-function buildDiffAmp(): BuiltPreset {
+function buildDiffAmp(): RawPreset {
   const n = 1024;
   const fs = 1e6; // 1 MSa/s -> 1.024 ms window
   const x = new Float64Array(n);
@@ -584,7 +588,7 @@ function buildDiffAmp(): BuiltPreset {
   };
 }
 
-export const PLOTTER_PRESETS: PlotterPreset[] = [
+const RAW_PRESETS: Array<Omit<PlotterPreset, 'build'> & { build: () => RawPreset }> = [
   {
     id: 'rlc-corners',
     titleKey: 'plotter.preset.rlc.title',
@@ -628,3 +632,11 @@ export const PLOTTER_PRESETS: PlotterPreset[] = [
     build: buildDiffAmp,
   },
 ];
+
+export const PLOTTER_PRESETS: PlotterPreset[] = RAW_PRESETS.map((p) => ({
+  ...p,
+  build: (): BuiltPreset => {
+    const raw = p.build();
+    return { ...raw, datasets: raw.datasets.map((d) => fromWaveformDataset(d, { precision: 'f64' })) };
+  },
+}));

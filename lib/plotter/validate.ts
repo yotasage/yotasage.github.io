@@ -8,7 +8,10 @@
  * with a `WorkspaceError`. The figure, trace and cursor parts are in `validateFigure.ts`.
  */
 
-import type { WaveformChannel, WaveformDataset, WaveformFormat } from '../waveforms/types';
+import type { WaveformFormat } from '../waveforms/types';
+import type { PlotChannel, PlotDataset } from './data/dataset';
+import { PRECISION_SETTINGS, getPrecisionSetting } from './data/precision';
+import { detectTimeAxis, type TimeAxis, type Values } from './data/timeAxis';
 import { colourHex, parseColour } from './escape';
 
 export type Obj = Record<string, unknown>;
@@ -293,6 +296,18 @@ export class Checker {
    * Numbers of a dataset (`null` in JSON is a saved NaN); counted against the workspace's cap. A Float64Array (the
    * autosave's natively stored samples, P1b) is taken as it is: any double is a valid sample.
    */
+  /** `data` for channel values: a Float32Array (a 32-bit dataset stored natively, P2c) is taken as it is too. */
+  values(path: string, v: unknown): Values {
+    if (v instanceof Float32Array) {
+      this.numbers += v.length;
+      if (this.numbers > WORKSPACE_LIMITS.maxNumbers) {
+        throw new WorkspaceError('tooLarge', { limit: WORKSPACE_LIMITS.maxNumbers.toLocaleString('en-US') });
+      }
+      return v;
+    }
+    return this.data(path, v);
+  }
+
   data(path: string, v: unknown): Float64Array {
     if (v === undefined || v === null) return new Float64Array(0);
     if (v instanceof Float64Array) {
@@ -332,18 +347,20 @@ export function safeKey(k: string): boolean {
 
 // ---------------------------------------------------------------------------------------------- datasets
 
-function checkChannel(c: Checker, p: string, v: unknown): WaveformChannel | null {
+function checkChannel(c: Checker, p: string, v: unknown): PlotChannel | null {
   const o = c.obj(p, v);
   if (!o) return null;
   const id = c.id(`${p}.id`, own(o, 'id'));
   if (!id) return null;
   const L = WORKSPACE_LIMITS;
-  const ch: WaveformChannel = {
+  const values = c.values(`${p}.values`, own(o, 'values'));
+  const ch: PlotChannel = {
     id,
     name: c.str(`${p}.name`, own(o, 'name'), id, L.maxLabel),
     unit: c.str(`${p}.unit`, own(o, 'unit'), '', L.maxLabel),
     kind: c.pick(`${p}.kind`, own(o, 'kind'), ['analog', 'digital'] as const, 'analog'),
-    values: c.data(`${p}.values`, own(o, 'values')),
+    values,
+    precision: values instanceof Float32Array ? 'f32' : 'f64',
   };
   const group = c.optStr(`${p}.group`, own(o, 'group'));
   if (group !== undefined) ch.group = group;
@@ -360,23 +377,47 @@ function checkChannel(c: Checker, p: string, v: unknown): WaveformChannel | null
   return ch;
 }
 
-export function checkDataset(c: Checker, p: string, v: unknown): WaveformDataset | null {
+/**
+ * The time axis of a stored dataset: `time` as `{ t0, dt, n, maxError }` (a uniform axis, autosaved natively since
+ * P2c), else the samples of `x` (workspace files and autosaves from before P2c), detected as files are.
+ */
+function checkTime(c: Checker, p: string, o: Obj): TimeAxis {
+  const t = own(o, 'time');
+  if (t && typeof t === 'object' && !Array.isArray(t)) {
+    const to = t as Obj;
+    const n = c.int(`${p}.time.n`, own(to, 'n'), 0, 0, WORKSPACE_LIMITS.maxNumbers);
+    const t0 = c.num(`${p}.time.t0`, own(to, 't0'), 0);
+    const dt = c.num(`${p}.time.dt`, own(to, 'dt'), 1, Number.MIN_VALUE);
+    const maxError = c.num(`${p}.time.maxError`, own(to, 'maxError'), 0, 0);
+    return { kind: 'uniform', t0, dt, n, maxError };
+  }
+  return detectTimeAxis(c.data(`${p}.x`, own(o, 'x')));
+}
+
+export function checkDataset(c: Checker, p: string, v: unknown): PlotDataset | null {
   const o = c.obj(p, v);
   if (!o) return null;
   const id = c.id(`${p}.id`, own(o, 'id'));
   if (!id) return null;
   const L = WORKSPACE_LIMITS;
   const name = c.str(`${p}.name`, own(o, 'name'), id, L.maxLabel);
-  const ds: WaveformDataset = {
+  const time = checkTime(c, p, o);
+  const channels = c.list(`${p}.channels`, own(o, 'channels'), L.maxChannels, (ch, q) => checkChannel(c, q, ch));
+  // Values are kept as stored: 32-bit arrays of a native autosave stay 32-bit, numbers of a file are 64-bit.
+  const precision = channels.some((ch) => ch.kind === 'analog' && ch.precision === 'f32') ? 'f32' : 'f64';
+  const ds: PlotDataset = {
     id,
     name,
     runLabel: c.str(`${p}.runLabel`, own(o, 'runLabel'), name, L.maxLabel),
-    format: c.pick(`${p}.format`, own(o, 'format'), FORMATS, 'csv'),
-    x: c.data(`${p}.x`, own(o, 'x')),
+    time,
     xName: c.str(`${p}.xName`, own(o, 'xName'), 'X', L.maxLabel),
     xUnit: c.str(`${p}.xUnit`, own(o, 'xUnit'), '', L.maxLabel),
-    channels: c.list(`${p}.channels`, own(o, 'channels'), L.maxChannels, (ch, q) => checkChannel(c, q, ch)),
+    channels,
     warnings: c.list(`${p}.warnings`, own(o, 'warnings'), L.maxWarnings, (w, q) => c.str(q, w, '', L.maxLabel)),
+    precisionSetting: c.pick(`${p}.precisionSetting`, own(o, 'precisionSetting') ?? getPrecisionSetting(), PRECISION_SETTINGS, 'auto'),
+    precision,
+    maxError: time.kind === 'uniform' ? time.maxError : 0,
+    source: { format: c.pick(`${p}.format`, own(o, 'format'), FORMATS, 'csv') },
   };
   const xLog = c.optBool(`${p}.xLogDefault`, own(o, 'xLogDefault'));
   if (xLog !== undefined) ds.xLogDefault = xLog;

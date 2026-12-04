@@ -21,9 +21,11 @@ import {
   PlotLayout,
   SubplotRect,
   computePlotLayout,
-  decimateSeries,
   mapValueToPx,
 } from './layout';
+import { visibleTransitions } from './data/digital';
+import { XYReducer } from './data/xy';
+import { contextScale, traceSeries, traceValues, traceXf } from './traceData';
 import { computeHistogram } from './stats';
 import { drawRichTextCanvas, hasRichFormatting } from './richText';
 import {
@@ -44,6 +46,9 @@ import {
   ResolvedTrace,
   resolvePlotTheme,
 } from './types';
+
+/** Shared by every XY subplot drawn on the main thread (its visited map is reused). */
+const XY_REDUCER = new XYReducer();
 
 export type RenderInteractionOverlay = CanvasOverlayState;
 
@@ -156,7 +161,8 @@ function drawDigitalSubplot(
       ctx.lineWidth = Math.max(1.5, tr.config.lineWidth);
       ctx.beginPath();
       let started = false;
-      for (let i = 0; i < dig.times.length; i++) {
+      const vis = visibleTransitions(dig.times, layout.xDomain.min, layout.xDomain.max);
+      for (let i = vis.start; i < vis.end; i++) {
         const t0 = dig.times[i];
         const t1 = i + 1 < dig.times.length ? dig.times[i + 1] : layout.xDomain.max;
         if (t1 < layout.xDomain.min || t0 > layout.xDomain.max) continue;
@@ -176,7 +182,8 @@ function drawDigitalSubplot(
     } else {
       // Multi-bit hexagonal bus envelope with formatted values inside
       const bevel = 4;
-      for (let i = 0; i < dig.times.length; i++) {
+      const vis = visibleTransitions(dig.times, layout.xDomain.min, layout.xDomain.max);
+      for (let i = vis.start; i < vis.end; i++) {
         const t0 = dig.times[i];
         const t1 = i + 1 < dig.times.length ? dig.times[i + 1] : layout.xDomain.max;
         if (t1 < layout.xDomain.min || t0 > layout.xDomain.max) continue;
@@ -375,21 +382,50 @@ function drawAnalogSubplot(
     drawEyeSubplot(ctx, sub, layout, figure, theme);
   } else if (layout.isXY && sub.traces.length >= 2) {
     const xSrc = sub.traces.find((t) => t.config.id === figure.xyXTraceId) ?? sub.traces[0];
+    const scale = contextScale(ctx);
+    const xVals = traceValues(xSrc);
+    const xT = traceXf(xSrc);
     for (const tr of sub.traces) {
       if (tr.config.id === xSrc.config.id) continue;
-      const n = Math.min(xSrc.y.length, tr.y.length);
+      const yVals = traceValues(tr);
+      const yT = traceXf(tr);
+      const n = Math.min(xVals.length, yVals.length);
       const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
+      // One point per newly occupied device pixel (F13), segments kept where they join drawn cells.
+      const count = XY_REDUCER.reduce(
+        xVals,
+        yVals,
+        {
+          xMin: xDom.min,
+          xMax: xDom.max,
+          yMin: yDom.min,
+          yMax: yDom.max,
+          width: Math.max(1, Math.round(sub.width * scale)),
+          height: Math.max(1, Math.round(sub.height * scale)),
+          logX: xDom.log,
+          logY: yDom.log,
+        },
+        { lines: true, n, xMap: { gain: xT.gain, offset: xT.offset }, yMap: { gain: yT.gain, offset: yT.offset } }
+      );
+      const idx = XY_REDUCER.indices;
       ctx.save();
       ctx.strokeStyle = tr.config.color;
       ctx.lineWidth = tr.config.lineWidth;
       ctx.globalAlpha = tr.config.opacity;
       setDash(ctx, tr.config.lineStyle);
       ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const px = mapValueToPx(xSrc.y[i], xDom, sub.x, sub.width);
-        const py = mapValueToPx(tr.y[i], yDom, sub.y, sub.height, true);
-        if (i === 0) ctx.moveTo(px, py);
+      let pen = false;
+      for (let k = 0; k < count; k++) {
+        const i = idx[k];
+        if (i < 0) {
+          pen = false;
+          continue;
+        }
+        const px = mapValueToPx(xVals[i] * xT.gain + xT.offset, xDom, sub.x, sub.width);
+        const py = mapValueToPx(yVals[i] * yT.gain + yT.offset, yDom, sub.y, sub.height, true);
+        if (!pen) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
+        pen = true;
       }
       ctx.stroke();
       ctx.restore();
@@ -399,13 +435,13 @@ function drawAnalogSubplot(
     drawFillBetweenBands(ctx, sub, layout, allTraces);
 
     // Standard plot modes: line, scatter, step, stem, bar, area
-    const maxBuckets = Math.max(240, Math.round(sub.width * 1.4));
+    const columns = Math.max(1, Math.round(sub.width * contextScale(ctx)));
     const barTraces = sub.traces.filter((t) => t.kind === 'analog');
     const barCount = Math.max(1, barTraces.length);
 
     sub.traces.forEach((tr, traceIdx) => {
       const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-      const { xs, ys } = decimateSeries(tr.x, tr.y, xDom.min, xDom.max, maxBuckets);
+      const { xs, ys } = traceSeries(tr, xDom.min, xDom.max, columns);
       if (xs.length === 0) return;
 
       ctx.save();

@@ -136,7 +136,7 @@ export function autosaveAsV1(w) {
 /**
  * The page's autosave as it is in IndexedDB (P1b, lib/plotter/idbAutosave.ts): the workspace JSON text (no samples),
  * or with `data` that workspace with its stored datasets put back, samples as number lists (NaN as null, as JSON
- * writes them). `null` when there is none. The connection is closed at once, so the page can upgrade the database.
+ * writes them; 32-bit arrays (`t: 'f32'`) widened, a uniform time axis stored as `time` (P2c) written out as `x`). `null` when there is none. The connection is closed at once, so the page can upgrade the database.
  */
 export async function readAutosave(page, data = false) {
   return page.evaluate(async (data) => {
@@ -160,13 +160,14 @@ export async function readAutosave(page, data = false) {
       const arr = async (ref) => {
         const chunks = await get('chunks', IDBKeyRange.bound([ref.$a, 0], [ref.$a, Infinity]), true);
         const out = [];
-        for (const c of chunks) for (const v of new Float64Array(c)) out.push(Number.isNaN(v) ? null : v);
+        for (const c of chunks) for (const v of ref.t === 'f32' ? new Float32Array(c) : new Float64Array(c)) out.push(Number.isNaN(v) ? null : v);
         return out;
       };
       w.datasets = [];
       for (const k of w.datasetKeys ?? []) {
         const m = await get('datasets', k);
-        m.x = await arr(m.x);
+        if (m.time && !m.x) m.x = Array.from({ length: m.time.n }, (_, i) => m.time.t0 + i * m.time.dt);
+        else m.x = await arr(m.x);
         for (const ch of m.channels) {
           ch.values = await arr(ch.values);
           if (ch.digital) ch.digital.times = await arr(ch.digital.times);

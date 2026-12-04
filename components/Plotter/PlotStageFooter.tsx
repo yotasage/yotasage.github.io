@@ -20,6 +20,7 @@ import {
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
+import { traceLength } from '../../lib/plotter/traceData';
 
 interface PlotStageFooterProps {
   traces: ResolvedTrace[];
@@ -339,7 +340,7 @@ export default function PlotStageFooter({
             </>
           ) : (
             <span>
-              {activeTrace ? `${activeTrace.x.length.toLocaleString()} pts` : '—'}
+              {activeTrace ? `${traceLength(activeTrace).toLocaleString()} pts` : '—'}
             </span>
           )}
         </div>

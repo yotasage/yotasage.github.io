@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { axisTimes } from './data/timeAxis';
 import test from 'node:test';
 import {
   computeJumpedMarker,
@@ -14,7 +15,9 @@ import { buildEyePersistenceImage, evaluateEyeMask } from './eyePersistence';
 import { evaluateWaveformExpression } from './math';
 import { computeEyeDiagram, computePropagationDelay } from './measurements';
 import { computeMiniFft } from './miniFft';
-import { buildMinMaxPyramid, decimateWithPyramid } from './pyramid';
+import { buildPyramid } from './data/pyramid';
+import { fromWaveformDataset } from './data/dataset';
+import { decimateSeries } from './layout';
 import { parseScientificRichText, renderRichTextSvgInner } from './richText';
 import { PLOTTER_PRESETS } from './presets';
 import {
@@ -92,10 +95,10 @@ test('Min-Max Mipmap Pyramid preserves exact peaks on 100k-point series', () => 
   y[42_123] = 9.5;
   y[71_337] = -8.25;
 
-  const pyr = buildMinMaxPyramid(y);
+  const pyr = buildPyramid(y);
   assert.ok(pyr.levels.length >= 2);
-  const dec = decimateWithPyramid(x, y, 0, n - 1, 400);
-  assert.ok(dec && dec.xs.length <= 1800);
+  const dec = decimateSeries(x, y, 0, n - 1, 400);
+  assert.ok(dec.xs.length <= 1800);
   let maxY = -Infinity;
   let minY = Infinity;
   for (let i = 0; i < dec.ys.length; i++) {
@@ -372,7 +375,7 @@ test('Studio helpers: atomic batch merge, marker extremum jump, and item duplica
     warnings: [],
   };
   const ds2: WaveformDataset = { ...ds1, id: 'ds2', name: 'Run 2', runLabel: 'Run 2' };
-  const merged = mergeParsedDatasetsBatch([], [], [ds1, ds2]);
+  const merged = mergeParsedDatasetsBatch([], [], [fromWaveformDataset(ds1), fromWaveformDataset(ds2)]);
   assert.equal(merged.datasets.length, 2);
   assert.equal(merged.traces.length, 2);
   assert.ok(merged.firstNewTraceId);
@@ -412,8 +415,8 @@ test('Multi-cursor engine: H/V spawn at pointer, cross-subplot drag, selection h
     const ch = ds.channels.find((c) => c.id === cfg.channelId) ?? ds.channels[0];
     return {
       config: { ...cfg, visible: true, subplot: idx },
-      x: ds.x,
-      y: ch.values,
+      x: axisTimes(ds.time),
+      y: ch.values as Float64Array,
       kind: 'analog',
       runLabel: ds.runLabel,
     };

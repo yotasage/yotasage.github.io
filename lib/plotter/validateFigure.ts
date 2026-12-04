@@ -4,7 +4,7 @@
  * fields; optional fields that are missing stay missing, so a valid file reads back exactly as it was saved.
  */
 
-import type { WaveformDataset } from '../waveforms/types';
+import type { PlotDataset } from './data/dataset';
 import type { FigureView } from './figureView';
 import { FALLBACK_COLOUR } from './escape';
 import { DEFAULT_LEGEND_POSITION, normalizeLegendPosition } from './legend';
@@ -424,7 +424,7 @@ export interface CheckedFigure {
 
 export interface CheckedWorkspace {
   schema: 'ysplot-v1' | 'ysplot-v2';
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   figures: CheckedFigure[];
   activeFigureId: string | null;
   repairs: Repairs;

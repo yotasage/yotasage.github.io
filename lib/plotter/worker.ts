@@ -3,13 +3,15 @@
  * (CSV/SPICE/VCD/WAV/NPY/JSON) and math expression evaluation off the main thread.
  */
 
-import { WaveformLimitError } from '../waveforms/limits';
+import { WaveformLimitError, setReaderPrecision } from '../waveforms/limits';
 import { parseNpzBufferAsync, parseNpyBuffer, parseWavBuffer, parseWaveformText } from '../waveforms/loaders';
 import { parseSpiceRawBuffer } from '../waveforms/spiceRaw';
 import { WaveformDataset } from '../waveforms/types';
 import { parseVcdText } from '../waveforms/vcd';
 import { CsvMappingConfig, parseDelimitedWithMapping } from './csvMapper';
 import { evaluateWaveformExpression } from './math';
+import { PlotDataset, datasetTransferables, fromWaveformDataset } from './data/dataset';
+import type { PrecisionSetting } from './data/precision';
 
 export type PlotterWorkerRequest =
   | {
@@ -18,6 +20,8 @@ export type PlotterWorkerRequest =
       filename: string;
       buffer: ArrayBuffer;
       runLabel?: string;
+      /** The page's precision setting (the worker has no localStorage). */
+      precision: PrecisionSetting;
     }
   | {
       id: number;
@@ -26,6 +30,7 @@ export type PlotterWorkerRequest =
       text: string;
       runLabel?: string;
       csvMapping?: CsvMappingConfig;
+      precision: PrecisionSetting;
     }
   | {
       id: number;
@@ -36,22 +41,14 @@ export type PlotterWorkerRequest =
     };
 
 export type PlotterWorkerResponse =
-  | { id: number; ok: true; dataset?: WaveformDataset; values?: Float64Array }
+  | { id: number; ok: true; dataset?: PlotDataset; values?: Float64Array }
   | { id: number; ok: false; error: string; limit?: { code: string; params: Record<string, string> } };
 
 /** Every distinct ArrayBuffer of a reply, so it is transferred rather than copied (F11). */
-function buffersOf(dataset?: WaveformDataset, values?: Float64Array): ArrayBuffer[] {
-  const out = new Set<ArrayBuffer>();
-  const add = (a: Float64Array) => { if (a.buffer instanceof ArrayBuffer) out.add(a.buffer); };
-  if (dataset) {
-    add(dataset.x);
-    for (const ch of dataset.channels) {
-      add(ch.values);
-      if (ch.digital) add(ch.digital.times);
-    }
-  }
-  if (values) add(values);
-  return [...out];
+function buffersOf(dataset?: PlotDataset, values?: Float64Array): ArrayBuffer[] {
+  const out = dataset ? datasetTransferables(dataset) : [];
+  if (values && values.buffer instanceof ArrayBuffer && !out.includes(values.buffer)) out.push(values.buffer);
+  return out;
 }
 
 function reply(res: PlotterWorkerResponse): void {
@@ -63,6 +60,7 @@ self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
   const req = ev.data;
   try {
     if (req.type === 'parseBuffer') {
+      setReaderPrecision(req.precision);
       const lower = req.filename.toLowerCase();
       let dataset: WaveformDataset;
       if (lower.endsWith('.raw')) {
@@ -79,15 +77,16 @@ self.onmessage = async (ev: MessageEvent<PlotterWorkerRequest>) => {
           ? parseVcdText(text, req.filename, req.runLabel)
           : parseWaveformText(text, req.filename, { runLabel: req.runLabel });
       }
-      reply({ id: req.id, ok: true, dataset });
+      reply({ id: req.id, ok: true, dataset: fromWaveformDataset(dataset, { precision: req.precision, filename: req.filename, bytes: req.buffer.byteLength }) });
       return;
     }
 
     if (req.type === 'parseText') {
+      setReaderPrecision(req.precision);
       const dataset = req.csvMapping
         ? parseDelimitedWithMapping(req.text, req.filename, req.csvMapping)
         : parseWaveformText(req.text, req.filename, { runLabel: req.runLabel });
-      reply({ id: req.id, ok: true, dataset });
+      reply({ id: req.id, ok: true, dataset: fromWaveformDataset(dataset, { precision: req.precision, filename: req.filename }) });
       return;
     }
 

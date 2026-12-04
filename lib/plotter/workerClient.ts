@@ -3,9 +3,11 @@
  * synchronous fallback for SSR / Node unit tests / restricted environments.
  */
 
-import { limitErrorFrom } from '../waveforms/limits';
+import { limitErrorFrom, setReaderPrecision } from '../waveforms/limits';
 import { parseWaveformFile, parseWaveformText } from '../waveforms/loaders';
 import { WaveformDataset } from '../waveforms/types';
+import { PlotDataset, fromWaveformDataset } from './data/dataset';
+import { PrecisionSetting, getPrecisionSetting } from './data/precision';
 import { CsvMappingConfig, parseDelimitedWithMapping } from './csvMapper';
 import { evaluateWaveformExpression } from './math';
 import type { PlotterWorkerRequest, PlotterWorkerResponse } from './worker';
@@ -63,18 +65,32 @@ function callWorker(req: PlotterWorkerRequest, transfer?: Transferable[]): Promi
   });
 }
 
+/** Reads on the main thread with the reader precision set for this read only (the readers' byte cap follows it). */
+async function onMainThread(precision: PrecisionSetting, read: () => WaveformDataset | Promise<WaveformDataset>): Promise<WaveformDataset> {
+  const before = setReaderPrecision(precision);
+  try {
+    return await read();
+  } finally {
+    setReaderPrecision(before);
+  }
+}
+
+function convert(ds: WaveformDataset, precision: PrecisionSetting, filename: string, bytes?: number): PlotDataset {
+  return fromWaveformDataset(ds, { precision, filename, bytes });
+}
+
 /** Parse an uploaded File off the main thread when large (> 64 kB), with main-thread fallback. */
 export async function parseWaveformFileAsync(
   file: File,
-  runLabel?: string
-): Promise<WaveformDataset> {
-  if (file.size < 65_536) {
-    return parseWaveformFile(file, { runLabel });
-  }
+  runLabel?: string,
+  precision: PrecisionSetting = getPrecisionSetting()
+): Promise<PlotDataset> {
+  const onMain = async () => convert(await onMainThread(precision, () => parseWaveformFile(file, { runLabel })), precision, file.name, file.size);
+  if (file.size < 65_536) return onMain();
   try {
     const buf = await file.arrayBuffer();
     const res = await callWorker(
-      { id: reqSeq++, type: 'parseBuffer', filename: file.name, buffer: buf, runLabel },
+      { id: reqSeq++, type: 'parseBuffer', filename: file.name, buffer: buf, runLabel, precision },
       [buf]
     );
     if (res.ok === false) throw limitErrorFrom(res.limit) ?? new Error(res.error);
@@ -82,9 +98,7 @@ export async function parseWaveformFileAsync(
     throw new Error('Empty worker dataset.');
   } catch (err) {
     // Only fallback if worker failed to spawn/communicate; propagate actual parse errors
-    if (workerFailed) {
-      return parseWaveformFile(file, { runLabel });
-    }
+    if (workerFailed) return onMain();
     throw err;
   }
 }
@@ -93,13 +107,18 @@ export async function parseWaveformFileAsync(
 export async function parseWaveformTextAsync(
   text: string,
   filename: string,
-  opts?: { runLabel?: string; csvMapping?: CsvMappingConfig }
-): Promise<WaveformDataset> {
-  if (text.length < 65_536) {
-    return opts?.csvMapping
-      ? parseDelimitedWithMapping(text, filename, opts.csvMapping)
-      : parseWaveformText(text, filename, { runLabel: opts?.runLabel });
-  }
+  opts?: { runLabel?: string; csvMapping?: CsvMappingConfig; precision?: PrecisionSetting }
+): Promise<PlotDataset> {
+  const precision = opts?.precision ?? getPrecisionSetting();
+  const onMain = async () =>
+    convert(
+      await onMainThread(precision, () =>
+        opts?.csvMapping ? parseDelimitedWithMapping(text, filename, opts.csvMapping) : parseWaveformText(text, filename, { runLabel: opts?.runLabel })
+      ),
+      precision,
+      filename
+    );
+  if (text.length < 65_536) return onMain();
   try {
     const res = await callWorker({
       id: reqSeq++,
@@ -108,16 +127,13 @@ export async function parseWaveformTextAsync(
       text,
       runLabel: opts?.runLabel,
       csvMapping: opts?.csvMapping,
+      precision,
     });
     if (res.ok === false) throw limitErrorFrom(res.limit) ?? new Error(res.error);
     if (res.dataset) return res.dataset;
     throw new Error('Empty worker dataset.');
   } catch (err) {
-    if (workerFailed) {
-      return opts?.csvMapping
-        ? parseDelimitedWithMapping(text, filename, opts.csvMapping)
-        : parseWaveformText(text, filename, { runLabel: opts?.runLabel });
-    }
+    if (workerFailed) return onMain();
     throw err;
   }
 }

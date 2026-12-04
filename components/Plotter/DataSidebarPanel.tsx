@@ -13,19 +13,20 @@ import {
 import { useI18n } from '../../lib/ui/i18n';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { TraceConfig } from '../../lib/plotter/types';
-import { WaveformChannel, WaveformDataset } from '../../lib/waveforms/types';
+import { datasetLength, type PlotChannel, type PlotDataset } from '../../lib/plotter/data/dataset';
+import { PRECISION_SETTINGS, getPrecisionSetting, setPrecisionSetting, type PrecisionSetting } from '../../lib/plotter/data/precision';
 import styles from '../../styles/Plotter.module.css';
 
 interface DataSidebarPanelProps {
-  datasets: WaveformDataset[];
+  datasets: PlotDataset[];
   traces: TraceConfig[];
   parseError: string | null;
   isBusy: boolean;
   onUploadFiles: (files: FileList | File[]) => void;
   onOpenCsvMapper: (rawText: string, filename: string) => void;
   onPasteData: (text: string) => void;
-  onToggleSignal: (ds: WaveformDataset, ch: WaveformChannel) => void;
-  onAddAllFromDataset: (ds: WaveformDataset) => void;
+  onToggleSignal: (ds: PlotDataset, ch: PlotChannel) => void;
+  onAddAllFromDataset: (ds: PlotDataset) => void;
   onRemoveDataset: (datasetId: string) => void;
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;
@@ -56,6 +57,8 @@ export default function DataSidebarPanel({
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  // Read once on mount (localStorage); it applies to files opened from then on, not to those already open.
+  const [precision, setPrecision] = useState<PrecisionSetting>(() => getPrecisionSetting());
 
   const isSignalPlotted = (dsId: string, chId: string) =>
     traces.some((tr) => tr.datasetId === dsId && tr.channelId === chId);
@@ -237,6 +240,30 @@ export default function DataSidebarPanel({
         />
       </div>
 
+      {/* Sample precision (D9): applies when a file is read */}
+      <label className={styles.sidebarSectionRow} title={t('plotter.precision.hint')}>
+        <span style={{ fontSize: '0.75rem', color: 'var(--ds-ink-2)', whiteSpace: 'nowrap' }}>{t('plotter.precision.label')}</span>
+        <select
+          data-testid="plotter-precision-select"
+          className={styles.select}
+          value={precision}
+          onChange={(e) => {
+            const next = e.target.value as PrecisionSetting;
+            setPrecision(next);
+            setPrecisionSetting(next);
+          }}
+        >
+          {PRECISION_SETTINGS.map((p) => (
+            <option key={p} value={p}>
+              {t(`plotter.precision.${p}` as Parameters<typeof t>[0])}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div style={{ fontSize: '0.7rem', color: 'var(--ds-ink-3)', margin: '-0.2rem 0 0.35rem' }} data-testid="plotter-precision-hint">
+        {t('plotter.precision.hint')}
+      </div>
+
       {/* Channel Search Filter */}
       <div className={styles.searchWrap}>
         <IconSearch size={13} style={{ color: 'var(--ds-ink-3)', flexShrink: 0 }} />
@@ -264,7 +291,13 @@ export default function DataSidebarPanel({
                     {ds.runLabel}
                   </div>
                   <div className={styles.runMeta}>
-                    {ds.x.length.toLocaleString()} pts &middot; {ds.format.toUpperCase()}
+                    {datasetLength(ds).toLocaleString()} pts &middot; {ds.source.format.toUpperCase()} &middot;{' '}
+                    <span data-testid="dataset-precision">{t(ds.precision === 'f32' ? 'plotter.precision.f32short' : 'plotter.precision.f64short')}</span>
+                    {ds.maxError > 0 && (
+                      <span data-testid="dataset-max-error" title={t('plotter.precision.maxErrorHint')}>
+                        {' '}&middot; {t('plotter.precision.maxError', { err: ds.maxError.toPrecision(2), unit: ds.xUnit })}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.15rem', flexShrink: 0 }}>

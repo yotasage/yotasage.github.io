@@ -14,7 +14,8 @@ import {
   resolveCursorSample,
   resolveSpanBounds,
 } from './interaction';
-import { PlotLayout, decimateSeries, mapValueToPx } from './layout';
+import { PlotLayout, mapValueToPx } from './layout';
+import { contextScale, traceSeries } from './traceData';
 import {
   CursorState,
   FigureConfig,
@@ -120,7 +121,7 @@ export function drawHoveredTraceOverlay(
     const tr = sub.traces.find((t) => t.config.id === hoveredTraceId && t.config.visible);
     if (!tr) continue;
     const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const { xs, ys } = decimateSeries(tr.x, tr.y, layout.xDomain.min, layout.xDomain.max, Math.max(240, Math.round(sub.width * 1.2)));
+    const { xs, ys } = traceSeries(tr, layout.xDomain.min, layout.xDomain.max, sub.width * contextScale(ctx), 3);
     if (xs.length < 2) continue;
 
     ctx.save();

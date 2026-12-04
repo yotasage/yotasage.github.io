@@ -7,6 +7,22 @@ import { orderStatistics, selectKth } from './select';
 import { EyeConfig, EyeMetrics, WaveformMeasurements } from './types';
 
 /** Linearly interpolate Y at target X on a monotonic X array. */
+/**
+ * Times a measurement reads (P2c): a float64 array, or an evenly sampled axis described by its start, step and offset
+ * (`t0 + i·dt + off`, the times `materialX` would write), so a uniform record needs no copy of its times.
+ */
+export interface UniformTimes {
+  readonly t0: number;
+  readonly dt: number;
+  readonly off: number;
+  readonly length: number;
+}
+export type Times = Float64Array | UniformTimes;
+/** Samples a measurement reads: float64 or the stored 32-bit values. */
+export type Samples = ArrayLike<number>;
+
+const tAt = (x: Times, i: number): number => (x instanceof Float64Array ? x[i] : x.t0 + i * x.dt + x.off);
+
 export function sampleAtX(x: Float64Array, y: Float64Array, targetX: number): number {
   const n = Math.min(x.length, y.length);
   if (n === 0) return Number.NaN;
@@ -29,8 +45,8 @@ export function sampleAtX(x: Float64Array, y: Float64Array, targetX: number): nu
 
 /** Find linearly interpolated crossing timestamps where y crosses `level` upward or downward. */
 function findCrossings(
-  x: Float64Array,
-  y: Float64Array,
+  x: Times,
+  y: Samples,
   level: number,
   direction: 'rising' | 'falling'
 ): number[] {
@@ -44,7 +60,7 @@ function findCrossings(
       direction === 'rising' ? y0 < level && y1 >= level : y0 > level && y1 <= level;
     if (hit && y1 !== y0) {
       const frac = (level - y0) / (y1 - y0);
-      crossings.push(x[i - 1] + frac * (x[i] - x[i - 1]));
+      crossings.push(tAt(x, i - 1) + frac * (tAt(x, i) - tAt(x, i - 1)));
     }
   }
   return crossings;
@@ -89,7 +105,7 @@ function findCrossingsAt(x: Float64Array, y: Float64Array, levels: number[]): { 
  * Estimate robust low (base) and high (top) levels using a bimodal histogram,
  * falling back to 5th/95th percentiles for non-bimodal waveforms (like sine waves or single steps).
  */
-function estimateLevels(y: Float64Array): { low: number; high: number; min: number; max: number } {
+function estimateLevels(y: Samples): { low: number; high: number; min: number; max: number } {
   // The finite values are counted and binned in place; a typed copy is made only for the percentile fallback.
   let count = 0;
   let min = Infinity;
@@ -164,8 +180,8 @@ function isAscending(a: number[]): boolean {
 
 /** Measure rise/fall time, period, freq, duty, slew rate, overshoot, settling time. */
 export function computeWaveformMeasurements(
-  x: Float64Array,
-  y: Float64Array,
+  x: Times,
+  y: Samples,
   xMin?: number,
   xMax?: number
 ): WaveformMeasurements | null {
@@ -174,10 +190,11 @@ export function computeWaveformMeasurements(
   const ysAll = new Float64Array(n);
   let kept = 0;
   for (let i = 0; i < n; i++) {
-    if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
-    if (xMin !== undefined && x[i] < xMin) continue;
-    if (xMax !== undefined && x[i] > xMax) continue;
-    xsAll[kept] = x[i];
+    const xi = tAt(x, i);
+    if (!Number.isFinite(xi) || !Number.isFinite(y[i])) continue;
+    if (xMin !== undefined && xi < xMin) continue;
+    if (xMax !== undefined && xi > xMax) continue;
+    xsAll[kept] = xi;
     ysAll[kept] = y[i];
     kept++;
   }
@@ -312,10 +329,10 @@ export function computeWaveformMeasurements(
 
 /** Measure 50%-to-50% propagation delay t_pd from reference trace A to target trace B. */
 export function computePropagationDelay(
-  xA: Float64Array,
-  yA: Float64Array,
-  xB: Float64Array,
-  yB: Float64Array
+  xA: Times,
+  yA: Samples,
+  xB: Times,
+  yB: Samples
 ): { tpdRise: number | null; tpdFall: number | null } {
   const levA = estimateLevels(yA);
   const levB = estimateLevels(yB);

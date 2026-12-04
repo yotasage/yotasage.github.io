@@ -4,6 +4,7 @@ import { ResolvedTrace, formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
+import { traceLength } from '../../lib/plotter/traceData';
 
 interface DataTableDrawerProps {
   open: boolean;
@@ -27,7 +28,7 @@ export default function DataTableDrawer({
   const [scrollTop, setScrollTop] = useState(0);
 
   const visibleAnalog = useMemo(
-    () => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && tr.x.length > 0).slice(0, 6),
+    () => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && traceLength(tr) > 0).slice(0, 6),
     [traces]
   );
 

@@ -3,6 +3,7 @@
 // (docs/plotter/milestones.md "Harness", security.md §7). Prints one line per check, then a summary table.
 // Exit 1 on any FAIL or XPASS (an expected failure that now passes: the step that fixed it flips the check).
 
+import { runAutosaveChecks } from './check-autosave.mjs';
 import { runDataChecks } from './check-data.mjs';
 import { runDrawChecks } from './check-draw.mjs';
 import { runEngineChecks } from './check-engine.mjs';
@@ -17,6 +18,7 @@ await runEngineChecks();
 await runDataChecks();
 await runDrawChecks();
 await runSecurityChecks();
+await runAutosaveChecks();
 await runLimitChecks();
 
 process.exit(printSummary(t0) ? 1 : 0);

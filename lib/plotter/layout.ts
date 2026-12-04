@@ -7,7 +7,7 @@
 
 import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
 import { MiniFftResult, computeMiniFft } from './miniFft';
-import { decimateWithPyramid, pyramidRangeMinMax } from './pyramid';
+import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { HistogramData, computeHistogram } from './stats';
 import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode } from './types';
 
@@ -56,132 +56,6 @@ export interface PlotLayout {
   cachedHistogram?: HistogramData | null;
   cachedEye?: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null;
   cachedMiniFft?: MiniFftResult | null;
-}
-
-/**
- * Apply non-destructive per-trace transforms (xOffset deskew, yGain, yOffset) and
- * figure-level waterfall stacking offset without mutating source Float64Arrays.
- */
-export function applyTraceTransforms(
-  traces: ResolvedTrace[],
-  figure: Pick<FigureConfig, 'waterfallOffset'>
-): ResolvedTrace[] {
-  const wf = figure.waterfallOffset ?? 0;
-  let analogRank = 0;
-  return traces.map((tr) => {
-    if (tr.kind !== 'analog') return tr;
-    const rank = tr.config.visible ? analogRank++ : 0;
-    const xOff = tr.config.xOffset ?? 0;
-    const yGain = tr.config.yGain ?? 1;
-    const yOff = (tr.config.yOffset ?? 0) + (tr.config.visible ? rank * wf : 0);
-    const hasX = Number.isFinite(xOff) && xOff !== 0;
-    const hasY = (Number.isFinite(yGain) && yGain !== 1) || (Number.isFinite(yOff) && yOff !== 0);
-    if (!hasX && !hasY) return tr;
-    let nextX = tr.x;
-    let nextY = tr.y;
-    if (hasX) {
-      nextX = new Float64Array(tr.x.length);
-      for (let i = 0; i < tr.x.length; i++) nextX[i] = tr.x[i] + xOff;
-    }
-    if (hasY) {
-      nextY = new Float64Array(tr.y.length);
-      for (let i = 0; i < tr.y.length; i++) nextY[i] = tr.y[i] * yGain + yOff;
-    }
-    return { ...tr, x: nextX, y: nextY };
-  });
-}
-
-export interface ArrayBounds {
-  min: number;
-  max: number;
-  posMin: number;
-  monotonicAsc: boolean;
-  /** Every value is finite (no NaN or ±Infinity), so a binary search finds the exact window. */
-  allFinite: boolean;
-}
-
-const ARRAY_BOUNDS_CACHE = new WeakMap<Float64Array, ArrayBounds>();
-
-/** Min, max, smallest positive value, sortedness and finiteness of an array, cached per array (shared with the minimap). */
-export function getArrayBounds(arr: Float64Array): ArrayBounds {
-  const hit = ARRAY_BOUNDS_CACHE.get(arr);
-  if (hit) return hit;
-  let min = Infinity;
-  let max = -Infinity;
-  let posMin = Infinity;
-  let monotonicAsc = true;
-  let allFinite = true;
-  let prev = -Infinity;
-  for (let i = 0; i < arr.length; i++) {
-    const v = arr[i];
-    if (!Number.isFinite(v)) {
-      allFinite = false;
-      continue;
-    }
-    if (v < min) min = v;
-    if (v > max) max = v;
-    if (v > 0 && v < posMin) posMin = v;
-    if (v < prev) monotonicAsc = false;
-    prev = v;
-  }
-  const bounds: ArrayBounds = { min, max, posMin, monotonicAsc, allFinite };
-  ARRAY_BOUNDS_CACHE.set(arr, bounds);
-  return bounds;
-}
-
-function binarySearchLo(x: Float64Array, target: number): number {
-  let lo = 0;
-  let hi = x.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (x[mid] < target) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo;
-}
-
-function binarySearchHi(x: Float64Array, target: number): number {
-  let lo = 0;
-  let hi = x.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (x[mid] > target) hi = mid;
-    else lo = mid + 1;
-  }
-  return hi;
-}
-
-/**
- * Min and max of the finite `y` whose `x` lies in [xMin, xMax], for a sorted, finite `x` (F7). On a log axis
- * only positive values count: the pyramid answers when the window's minimum is positive, otherwise null (the
- * caller scans). Null too when `y` is too short for a pyramid.
- */
-export function windowMinMax(
-  x: Float64Array,
-  y: Float64Array,
-  n: number,
-  xMin: number,
-  xMax: number,
-  positiveOnly: boolean
-): { min: number; max: number } | null {
-  let lo = 0;
-  let hi = n;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (x[mid] < xMin) lo = mid + 1;
-    else hi = mid;
-  }
-  const i0 = lo;
-  hi = n;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (x[mid] <= xMax) lo = mid + 1;
-    else hi = mid;
-  }
-  const r = pyramidRangeMinMax(y, i0, lo - 1);
-  if (!r) return null;
-  if (positiveOnly && !(r.min > 0)) return r.max === -Infinity ? r : null;
-  return r;
 }
 
 /**
@@ -416,7 +290,10 @@ export function mapPxToValue(px: number, domain: AxisDomain, startPx: number, si
   return domain.min + frac * (domain.max - domain.min);
 }
 
-/** Envelope min/max decimation preserving peaks & transients at pixel resolution. */
+/**
+ * Envelope min/max decimation of bare arrays (exports of derived data, tests): `drawSeries` over a sampled axis,
+ * exact at every column edge. Page traces use `traceSeries` (`traceData.ts`), which needs no copies.
+ */
 export function decimateSeries(
   x: Float64Array,
   y: Float64Array,
@@ -424,77 +301,9 @@ export function decimateSeries(
   xMax: number,
   maxBuckets: number
 ): { xs: number[]; ys: number[] } {
-  const n = Math.min(x.length, y.length);
-  if (n === 0) return { xs: [], ys: [] };
-
-  const pyr = decimateWithPyramid(x, y, xMin, xMax, maxBuckets);
-  if (pyr) {
-    return { xs: Array.from(pyr.xs), ys: Array.from(pyr.ys) };
-  }
-
-  // O(log N) binary search visible window (with 1-sample margin on each side) for monotonic X
-  let lo = 0;
-  let hi = n - 1;
-  const xBounds = getArrayBounds(x);
-  if (xBounds.monotonicAsc && n > 16) {
-    if (Number.isFinite(xMin) && xMin > x[0]) {
-      lo = Math.max(0, binarySearchLo(x, xMin));
-    }
-    if (Number.isFinite(xMax) && xMax < x[n - 1]) {
-      hi = Math.min(n - 1, binarySearchHi(x, xMax));
-    }
-    if (hi < lo) hi = lo;
-  } else {
-    while (lo < n - 1 && x[lo + 1] < xMin) lo++;
-    while (hi > lo && x[hi - 1] > xMax) hi--;
-  }
-
-  const visCount = hi - lo + 1;
-  if (visCount <= maxBuckets * 2) {
-    const xs: number[] = [];
-    const ys: number[] = [];
-    for (let i = lo; i <= hi; i++) {
-      if (Number.isFinite(x[i]) && Number.isFinite(y[i])) {
-        xs.push(x[i]);
-        ys.push(y[i]);
-      }
-    }
-    return { xs, ys };
-  }
-
-  const bucketSize = visCount / maxBuckets;
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (let b = 0; b < maxBuckets; b++) {
-    const start = lo + Math.floor(b * bucketSize);
-    const end = Math.min(hi, lo + Math.floor((b + 1) * bucketSize) - 1);
-    let minVal = Infinity;
-    let maxVal = -Infinity;
-    let minIdx = start;
-    let maxIdx = start;
-    for (let i = start; i <= end; i++) {
-      const v = y[i];
-      if (!Number.isFinite(v)) continue;
-      if (v < minVal) {
-        minVal = v;
-        minIdx = i;
-      }
-      if (v > maxVal) {
-        maxVal = v;
-        maxIdx = i;
-      }
-    }
-    if (Number.isFinite(minVal) && Number.isFinite(maxVal)) {
-      if (minIdx <= maxIdx) {
-        xs.push(x[minIdx], x[maxIdx]);
-        ys.push(minVal, maxVal);
-      } else {
-        xs.push(x[maxIdx], x[minIdx]);
-        ys.push(maxVal, minVal);
-      }
-    }
-  }
-  return { xs, ys };
+  if (Math.min(x.length, y.length) === 0) return { xs: [], ys: [] };
+  const r = arraySeries(x, y, xMin, xMax, maxBuckets);
+  return { xs: Array.from(r.xs), ys: Array.from(r.ys) };
 }
 
 function buildDomain(
@@ -667,15 +476,14 @@ export function computePlotLayout(
     }
   } else if (isXY && visible.length >= 2) {
     const xSrc = visible.find((t) => t.config.id === figure.xyXTraceId) ?? visible[0];
-    const xb = getArrayBounds(xSrc.y);
+    const xb = traceYRange(xSrc, false);
     dataXMin = xb.min;
     dataXMax = xb.max;
     xLabel = xSrc.config.unit ? `${xSrc.config.label} [${xSrc.config.unit}]` : xSrc.config.label;
   } else {
     for (const tr of visible) {
-      const xb = getArrayBounds(tr.x);
-      const lo = xLog ? xb.posMin : xb.min;
-      if (lo < dataXMin) dataXMin = lo;
+      const xb = traceXRange(tr, xLog);
+      if (xb.min < dataXMin) dataXMin = xb.min;
       if (xb.max > dataXMax) dataXMax = xb.max;
     }
   }
@@ -777,52 +585,14 @@ export function computePlotLayout(
         if (isRight) hasRight = true;
         const isLogAxis = isRight ? figure.yRightScale === 'log' : figure.yLeftScale === 'log';
 
-        if (isXY || isFullXRange) {
-          const yb = getArrayBounds(tr.y);
-          const lo = isLogAxis ? yb.posMin : yb.min;
-          if (isRight) {
-            if (lo < yRMin) yRMin = lo;
-            if (yb.max > yRMax) yRMax = yb.max;
-          } else {
-            if (lo < yLMin) yLMin = lo;
-            if (yb.max > yLMax) yLMax = yb.max;
-          }
+        // Whole record (or XY): the transformed bounds from the pyramid; zoomed: the window's (F7). Both exact.
+        const yb = isXY || isFullXRange ? traceYRange(tr, isLogAxis) : traceWindowY(tr, xDomain.min, xDomain.max, isLogAxis);
+        if (isRight) {
+          if (yb.min < yRMin) yRMin = yb.min;
+          if (yb.max > yRMax) yRMax = yb.max;
         } else {
-          // Use binary-search index range for zoomed X windows
-          const xb = getArrayBounds(tr.x);
-          const n = Math.min(tr.x.length, tr.y.length);
-          // A sorted, finite X axis: the window's min and max come from the pyramid (F7), exact.
-          const win = xb.monotonicAsc && xb.allFinite && n > 16 ? windowMinMax(tr.x, tr.y, n, xDomain.min, xDomain.max, isLogAxis) : null;
-          if (win) {
-            if (isRight) {
-              if (win.min < yRMin) yRMin = win.min;
-              if (win.max > yRMax) yRMax = win.max;
-            } else {
-              if (win.min < yLMin) yLMin = win.min;
-              if (win.max > yLMax) yLMax = win.max;
-            }
-            continue;
-          }
-          let start = 0;
-          let end = n - 1;
-          if (xb.monotonicAsc && n > 16) {
-            start = Math.max(0, binarySearchLo(tr.x, xDomain.min));
-            end = Math.min(n - 1, binarySearchHi(tr.x, xDomain.max));
-          }
-          for (let i = start; i <= end; i++) {
-            const xv = tr.x[i];
-            const yv = tr.y[i];
-            if (!Number.isFinite(yv)) continue;
-            if (xv < xDomain.min || xv > xDomain.max) continue;
-            if (isLogAxis && yv <= 0) continue;
-            if (isRight) {
-              if (yv < yRMin) yRMin = yv;
-              if (yv > yRMax) yRMax = yv;
-            } else {
-              if (yv < yLMin) yLMin = yv;
-              if (yv > yLMax) yLMax = yv;
-            }
-          }
+          if (yb.min < yLMin) yLMin = yb.min;
+          if (yb.max > yLMax) yLMax = yb.max;
         }
       }
     } else {

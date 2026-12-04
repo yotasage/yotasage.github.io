@@ -8,7 +8,7 @@
 
 import { formatDigitalValue } from '../waveforms/vcd';
 import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from './layout';
-import { sampleAtX } from './measurements';
+import { traceLength, traceNearestIndex, traceSampleAt, traceTimeAt, traceValueAt } from './traceData';
 import {
   CursorSnapMode,
   CursorState,
@@ -252,38 +252,6 @@ export function resolveBoxZoomRect(
 }
 
 /** Find nearest sample index to targetX on a monotonic or semi-monotonic X array. */
-function findNearestSampleIndex(x: Float64Array, targetX: number): number {
-  const n = x.length;
-  if (n === 0) return -1;
-  if (n === 1) return 0;
-
-  // Binary search works cleanly for sorted X (standard time/freq sweeps)
-  if (x[0] <= x[n - 1]) {
-    if (targetX <= x[0]) return 0;
-    if (targetX >= x[n - 1]) return n - 1;
-    let lo = 0;
-    let hi = n - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (x[mid] <= targetX) lo = mid;
-      else hi = mid;
-    }
-    return Math.abs(x[lo] - targetX) <= Math.abs(x[hi] - targetX) ? lo : hi;
-  }
-
-  // Fallback linear scan for unsorted X
-  let best = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < n; i++) {
-    const d = Math.abs(x[i] - targetX);
-    if (d < bestDist) {
-      bestDist = d;
-      best = i;
-    }
-  }
-  return best;
-}
-
 /** Find the closest sample of a single trace in pixel space around (px, py). */
 function closestSampleOnTrace(
   px: number,
@@ -292,13 +260,13 @@ function closestSampleOnTrace(
   sub: SubplotRect,
   layout: PlotLayout
 ): { x: number; y: number; px: number; py: number; distPx: number } | null {
-  const n = Math.min(tr.x.length, tr.y.length);
+  const n = traceLength(tr);
   if (n === 0) return null;
   const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
   const targetX = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
 
   // Search a local window around the nearest X index for accuracy & speed on large arrays
-  const centerIdx = findNearestSampleIndex(tr.x, targetX);
+  const centerIdx = traceNearestIndex(tr, targetX);
   const windowHalf = Math.min(n, 48);
   const start = Math.max(0, centerIdx - windowHalf);
   const end = Math.min(n - 1, centerIdx + windowHalf);
@@ -309,8 +277,8 @@ function closestSampleOnTrace(
   let bestPy = py;
 
   for (let i = start; i <= end; i++) {
-    const xv = tr.x[i];
-    const yv = tr.y[i];
+    const xv = traceTimeAt(tr, i);
+    const yv = traceValueAt(tr, i);
     if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
     const spx = mapValueToPx(xv, layout.xDomain, sub.x, sub.width);
     const spy = mapValueToPx(yv, yDom, sub.y, sub.height, true);
@@ -325,8 +293,8 @@ function closestSampleOnTrace(
 
   if (!Number.isFinite(bestDist)) return null;
   return {
-    x: tr.x[bestIdx],
-    y: tr.y[bestIdx],
+    x: traceTimeAt(tr, bestIdx),
+    y: traceValueAt(tr, bestIdx),
     px: bestPx,
     py: bestPy,
     distPx: bestDist,
@@ -398,10 +366,10 @@ export function snapPointToTrace(
     }
     if (targetTrace) {
       // For 'selected' mode, snap strictly to the X sample directly under pointer X
-      const idx = findNearestSampleIndex(targetTrace.x, freeX);
+      const idx = traceNearestIndex(targetTrace, freeX);
       if (idx >= 0) {
-        const sx = targetTrace.x[idx];
-        const sy = targetTrace.y[idx];
+        const sx = traceTimeAt(targetTrace, idx);
+        const sy = traceValueAt(targetTrace, idx);
         const yDom =
           targetTrace.config.yAxis === 'right' && targetSub.yRight
             ? targetSub.yRight
@@ -474,7 +442,7 @@ export function resolveCursorSample(
     tr = traces.find((t) => t.config.id === cursorTraceId && t.config.visible) ?? activeTrace;
   }
   if (!tr) return { trace: null, y: Number.NaN };
-  return { trace: tr, y: sampleAtX(tr.x, tr.y, xVal) };
+  return { trace: tr, y: traceSampleAt(tr, xVal) };
 }
 
 /** Shortest distance from point (px, py) to line segment (x0, y0)-(x1, y1). */
@@ -521,19 +489,19 @@ export function hitTestTrace(
 
   for (const tr of sub.traces) {
     if (!tr.config.visible || tr.kind !== 'analog') continue;
-    const n = Math.min(tr.x.length, tr.y.length);
+    const n = traceLength(tr);
     if (n < 2) continue;
     const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const centerIdx = findNearestSampleIndex(tr.x, targetX);
+    const centerIdx = traceNearestIndex(tr, targetX);
     const start = Math.max(1, centerIdx - 18);
     const end = Math.min(n - 1, centerIdx + 18);
 
     let minDist = Infinity;
     for (let i = start; i <= end; i++) {
-      const x0 = mapValueToPx(tr.x[i - 1], layout.xDomain, sub.x, sub.width);
-      const y0 = mapValueToPx(tr.y[i - 1], yDom, sub.y, sub.height, true);
-      const x1 = mapValueToPx(tr.x[i], layout.xDomain, sub.x, sub.width);
-      const y1 = mapValueToPx(tr.y[i], yDom, sub.y, sub.height, true);
+      const x0 = mapValueToPx(traceTimeAt(tr, i - 1), layout.xDomain, sub.x, sub.width);
+      const y0 = mapValueToPx(traceValueAt(tr, i - 1), yDom, sub.y, sub.height, true);
+      const x1 = mapValueToPx(traceTimeAt(tr, i), layout.xDomain, sub.x, sub.width);
+      const y1 = mapValueToPx(traceValueAt(tr, i), yDom, sub.y, sub.height, true);
       const d = pointToSegmentDist(px, py, x0, y0, x1, y1);
       if (d < minDist) minDist = d;
     }
@@ -887,7 +855,7 @@ export function sampleAllVisibleAtX(traces: ResolvedTrace[], xVal: number): Hove
         digitalValue: dig.width > 1 ? formatDigitalValue(rawVal, dig.width, radix) : rawVal,
       });
     } else {
-      const y = sampleAtX(tr.x, tr.y, xVal);
+      const y = traceSampleAt(tr, xVal);
       if (Number.isFinite(y)) {
         out.push({
           traceId: tr.config.id,

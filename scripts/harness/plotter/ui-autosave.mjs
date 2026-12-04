@@ -58,10 +58,12 @@ function storedProbes(page, names, probes) {
         const m = await req('datasets', key);
         if (m.channels.map((c) => c.name).join('|') !== names.join('|')) continue;
         const CH = 1 << 17; // CHUNK of lib/plotter/idbAutosave.ts
-        const at = async (ref, i) => (i < ref.n ? new Float64Array(await req('chunks', [ref.$a, Math.floor(i / CH)]))[i % CH] : 'missing');
-        const out = { key, n: m.x.n, x: [], ch: m.channels.map(() => []) };
+        const at = async (ref, i) => (i < ref.n ? new (ref.t === 'f32' ? Float32Array : Float64Array)(await req('chunks', [ref.$a, Math.floor(i / CH)]))[i % CH] : 'missing');
+        // P2c: a uniform time axis is stored as t0/dt/n (no chunks); its times are reconstructed, within maxError.
+        const t = m.time;
+        const out = { key, n: t ? t.n : m.x.n, maxError: t ? t.maxError : 0, x: [], ch: m.channels.map(() => []) };
         for (const i of probes) {
-          out.x.push(await at(m.x, i));
+          out.x.push(t ? (i < t.n ? t.t0 + i * t.dt : 'missing') : await at(m.x, i));
           for (let c = 0; c < m.channels.length; c++) out.ch[c].push(await at(m.channels[c].values, i));
         }
         return out;
@@ -82,6 +84,8 @@ export async function runAutosave(browser, base) {
       delete w.datasetKeys;
       const ds = w.datasets[0];
       ds.x = fixtureX();
+      delete ds.time; // the page's own uniform axis (P2c); an autosave before P1 had only `x`
+      delete ds.precisionSetting;
       ds.channels.forEach((ch, k) => { ch.values = fixtureY(k); });
       w.datasets = [ds];
       w.figures.forEach((f) => { f.figure.title = 'Saved before P1'; f.view = {}; });
@@ -96,11 +100,13 @@ export async function runAutosave(browser, base) {
       const ds = back?.datasets?.find((d) => d.id === legacy.datasets[0].id);
       const keys = await storeKeys(page);
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const near = (a, b, e) => Number.isFinite(e) && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= e);
       expect('an autosave written before P1 (one string in IndexedDB v1) restores and is saved in the new form', [
         st ? '' : 'the title "Saved before P1" never reached the new autosave',
         !back || back.datasetKeys?.length === 1 ? '' : `${back.datasetKeys?.length} stored datasets`,
         !back || ds ? '' : 'the dataset is not in the store',
-        !ds || same(ds.x, legacy.datasets[0].x) ? '' : 'X differs',
+        // P2c: an evenly sampled X is stored as t0/dt/n and read back reconstructed, within the axis' maxError.
+        !ds || same(ds.x, legacy.datasets[0].x) || near(ds.x, legacy.datasets[0].x, ds.time?.maxError) ? '' : `X differs (${ds.x.length} times, axis ${JSON.stringify(ds.time ?? 'stored')})`,
         ...(ds ? ds.channels.map((c, k) => (same(c.values, legacy.datasets[0].channels[k].values) ? '' : `channel ${c.name} differs`)) : []),
         keys?.legacy === undefined ? '' : 'the old record is still there',
       ], `${N} samples × ${legacy.datasets[0].channels.length + 1} arrays equal, NaN included; old record removed`);
@@ -115,6 +121,7 @@ export async function runAutosave(browser, base) {
   const probes = [0, 1, (1 << 17) - 1, 1 << 17, n - 1, ...Array.from({ length: 59 }, (_, i) => Math.floor(((i + 1) * n) / 61))];
   const want = { x: probes.map((i) => parsed.x[i]), ch: parsed.channels.map((c) => probes.map((i) => c.values[i])) };
   const eq = (a, b) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  const near = (p, b) => p.x.length === b.length && p.x.every((v, i) => Object.is(v, b[i]) || Math.abs(v - b[i]) <= p.maxError);
   const { context, page } = await openArea(browser, base, 'autosave:reload');
   try {
     const r = await openFiles(page, [file], 30000);
@@ -133,12 +140,12 @@ export async function runAutosave(browser, base) {
     expect('gen-1M-2ch: the autosave restores after a reload with equal samples, nothing written again', [
       r.done?.ok ? '' : `not loaded: ${r.done ? r.done.error : 'no answer within 30 s'}`,
       before ? '' : 'its samples never reached the store',
-      before && !(eq(before.x, want.x) && before.ch.every((c, k) => eq(c, want.ch[k]))) ? 'stored samples differ from the file' : '',
+      before && !(near(before, want.x) && before.ch.every((c, k) => eq(c, want.ch[k]))) ? 'stored samples differ from the file' : '',
       after ? '' : 'no autosave after the reload within 30 s',
       after && JSON.stringify(after.datasetKeys) !== JSON.stringify(ws1.datasetKeys) ? 'the dataset keys changed: the data was written again' : '',
       JSON.stringify(keys2?.chunks) === JSON.stringify(keys1?.chunks) ? '' : `stored chunks changed (${keys1?.chunks.length} → ${keys2?.chunks.length})`,
-      probed && eq(probed.x, want.x) && probed.ch.every((c, k) => eq(c, want.ch[k])) ? '' : 'samples after the reload differ',
+      probed && near(probed, want.x) && probed.ch.every((c, k) => eq(c, want.ch[k])) ? '' : 'samples after the reload differ',
       names.every((nm) => list.includes(nm)) ? '' : `trace list after the reload lacks ${names.filter((nm) => !list.includes(nm)).join(', ')}`,
-    ], `${n} samples × ${names.length + 1} arrays in ${keys1?.chunks.length} chunks; ${probes.length} probes of each equal the file before and after`);
+    ], `${n} samples × ${names.length} channels in ${keys1?.chunks.length} chunks, times within ${before?.maxError ?? '?'} s of the file's; ${probes.length} probes of each equal the file before and after`);
   } finally { await closeArea('autosave:reload', context, page); }
 }

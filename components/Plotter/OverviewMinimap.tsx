@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decimateSeries, getArrayBounds } from '../../lib/plotter/layout';
+import { axisSorted } from '../../lib/plotter/data/timeAxis';
+import { traceAxis, traceLength, traceSeries, traceTimeAt, traceValueAt, traceXRange, traceYRange } from '../../lib/plotter/traceData';
 import { FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -28,7 +29,7 @@ export default function OverviewMinimap({
   } | null>(null);
 
   const analogTraces = useMemo(
-    () => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && tr.x.length >= 2),
+    () => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && traceLength(tr) >= 2),
     [traces]
   );
 
@@ -37,7 +38,7 @@ export default function OverviewMinimap({
     let min = Infinity;
     let max = -Infinity;
     for (const tr of analogTraces) {
-      const b = getArrayBounds(tr.x);
+      const b = traceXRange(tr, false);
       if (b.min < min) min = b.min;
       if (b.max > max) max = b.max;
     }
@@ -90,7 +91,7 @@ export default function OverviewMinimap({
     let yMin = Infinity;
     let yMax = -Infinity;
     for (const tr of shownTraces) {
-      const b = getArrayBounds(tr.y);
+      const b = traceYRange(tr, false);
       if (b.min < yMin) yMin = b.min;
       if (b.max > yMax) yMax = b.max;
     }
@@ -112,18 +113,18 @@ export default function OverviewMinimap({
 
     for (const tr of shownTraces) {
       ctx.globalAlpha = 0.72;
-      if (!getArrayBounds(tr.x).monotonicAsc) {
+      if (!axisSorted(traceAxis(tr))) {
         ctx.fillStyle = tr.config.color;
-        const n = Math.min(tr.x.length, tr.y.length);
+        const n = traceLength(tr);
         const step = Math.max(1, Math.ceil(n / 4000));
         for (let i = 0; i < n; i += step) {
-          const xv = tr.x[i];
-          const yv = tr.y[i];
+          const xv = traceTimeAt(tr, i);
+          const yv = traceValueAt(tr, i);
           if (Number.isFinite(xv) && Number.isFinite(yv)) ctx.fillRect(px(xv) - 0.75, py(yv) - 0.75, 1.5, 1.5);
         }
         continue;
       }
-      const { xs, ys } = decimateSeries(tr.x, tr.y, fullRange[0], fullRange[1], Math.min(260, w));
+      const { xs, ys } = traceSeries(tr, fullRange[0], fullRange[1], Math.min(260, w), 4);
       if (xs.length < 2) continue;
       ctx.strokeStyle = tr.config.color;
       ctx.lineWidth = 1.2;

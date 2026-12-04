@@ -3,7 +3,9 @@ import { useRouter } from 'next/router';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
 import { saveFftHandoff } from '../../lib/waveforms/handoff';
-import { WaveformChannel, WaveformDataset } from '../../lib/waveforms/types';
+import type { PlotChannel, PlotDataset } from '../../lib/plotter/data/dataset';
+import { axisLength, timeAt } from '../../lib/plotter/data/timeAxis';
+import { materialX } from '../../lib/plotter/traceData';
 import { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
@@ -125,9 +127,9 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const ingestDatasetsBatch = useCallback(
-    (incoming: WaveformDataset[], replaceIfOnlyPreset: boolean) => {
+    (incoming: PlotDataset[], replaceIfOnlyPreset: boolean) => {
       if (incoming.length === 0) return;
-      const shouldReplace = replaceIfOnlyPreset && datasets.every((d) => d.format === 'preset');
+      const shouldReplace = replaceIfOnlyPreset && datasets.every((d) => d.source.format === 'preset');
       const merged = mergeParsedDatasetsBatch(
         shouldReplace ? [] : datasets,
         shouldReplace ? [] : traces,
@@ -136,8 +138,9 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       );
       setSelectedItems([]);
       const ds = incoming[0];
-      const x0 = ds.x[0] ?? 0;
-      const x1 = ds.x[ds.x.length - 1] ?? 1;
+      const n = axisLength(ds.time);
+      const x0 = n > 0 ? timeAt(ds.time, 0) : 0;
+      const x1 = n > 0 ? timeAt(ds.time, n - 1) : 1;
       const nextCursors = { ...cursors, enabled: true, a: x0 + 0.2 * (x1 - x0), b: x0 + 0.7 * (x1 - x0) };
       const nextFigure = buildIngestedFigurePatch(figure, ds, shouldReplace, clearSubplotYLimits(figure.subplotConfigs));
       if (shouldReplace) {
@@ -184,7 +187,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setParseError(null);
       setIsBusy(true);
       try {
-        const parsed: WaveformDataset[] = [];
+        const parsed: PlotDataset[] = [];
         for (const file of Array.from(files)) {
           if (file.name.toLowerCase().endsWith('.ysplot.json')) {
             await handleLoadWorkspaceFile(file);
@@ -249,7 +252,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const handleToggleSignal = useCallback(
-    (ds: WaveformDataset, ch: WaveformChannel) => {
+    (ds: PlotDataset, ch: PlotChannel) => {
       const existing = traces.find((tr) => tr.datasetId === ds.id && tr.channelId === ch.id);
       if (existing) {
         editDoc('plotter.edit.removeTrace', { name: existing.label }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.id !== existing.id) }));
@@ -272,7 +275,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const handleAddAllFromDataset = useCallback(
-    (ds: WaveformDataset) => {
+    (ds: PlotDataset) => {
       editDoc('plotter.edit.addTraces', undefined, (prev) => ({
         ...prev,
         traces: [...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, datasets.length > 1, nextColor)],
@@ -429,7 +432,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       if (!baseDs) { setCalcError('Load a dataset first.'); return; }
       setIsBusy(true);
       try {
-        const computed = await evaluateExpressionAsync(expression, baseDs.x, alignCatalogToX(signalCatalog.map, baseDs.x, alignChannelToX));
+        const computed = await evaluateExpressionAsync(expression, materialX(baseDs.time, 0), alignCatalogToX(signalCatalog.map, materialX(baseDs.time, 0), alignChannelToX));
         const { channel: newCh, trace: newTrace } = buildDerivedChannelAndTrace({
           baseDs,
           expression,
@@ -460,7 +463,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       if (!target || !ds) return;
       setIsBusy(true);
       try {
-        const computed = await evaluateExpressionAsync(newExpr, ds.x, alignCatalogToX(signalCatalog.map, ds.x, alignChannelToX));
+        const computed = await evaluateExpressionAsync(newExpr, materialX(ds.time, 0), alignCatalogToX(signalCatalog.map, materialX(ds.time, 0), alignChannelToX));
         setDatasets((prev) =>
           prev.map((d) =>
             d.id === ds.id

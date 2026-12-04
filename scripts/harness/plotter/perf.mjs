@@ -227,6 +227,12 @@ const ROWS = [
     measure: () => memRow(),
   },
   {
+    id: 'B-MEM-32', what: 'B-MEM with the sample precision set to Always 32-bit (P2c)', fixture: 'gen-10M-4ch', budget: '≤ 5.5 MB (32-bit)',
+    key: 'perM', judge: (v) => v.perM <= 5.5,
+    show: (v) => `${v.perM.toFixed(1)} MB (${v.how}; +${(v.delta / 1e6).toFixed(0)} MB: window ${(v.dWin / 1e6).toFixed(0)}, worker ${(v.dWorker / 1e6).toFixed(0)}; main heap +${(v.dHeap / 1e6).toFixed(0)} MB)`,
+    measure: () => memRow('f32'),
+  },
+  {
     id: 'B-PHONE', what: 'Pan frame, Pixel 7 emulation, 4× CPU slowdown', fixture: 'gen-1M-2ch', budget: 'p95 ≤ 16 ms',
     key: 'work95', judge: (v) => v.work95 <= 16, show: (v) => FR(v),
     async measure() {
@@ -305,15 +311,19 @@ async function longRow() {
 
 /** B-MEM on the COOP/COEP proxy: memory after the preset, then after opening gen-10M-4ch and its autosave, each
  * after a forced GC. The page must still draw and open the file there. */
-async function memRow() {
+async function memRow(precision = null) {
   const p = await newPage(proxy.base);
   try {
+    // The setting as the Data panel stores it (read when a file is opened); cleared again before the page closes.
+    await p.page.goto(proxy.base + '/', { waitUntil: 'load', timeout: 30000 });
+    await p.page.evaluate((v) => (v ? localStorage.setItem('ys.plotter.precision.v1', v) : localStorage.removeItem('ys.plotter.precision.v1')), precision);
     await gotoPlotter(p, proxy.base);
     const m0 = await memoryNow(p.page);
     await openTimed(p.page, F.big);
     const m1 = await memoryNow(p.page);
     const how = Number.isFinite(m1.uasm) ? 'measureUserAgentSpecificMemory, isolated' : `performance.memory (isolated ${m1.isolated})`;
     const delta = Number.isFinite(m1.uasm) ? m1.uasm - m0.uasm : m1.heap - m0.heap;
+    await p.page.evaluate(() => localStorage.removeItem('ys.plotter.precision.v1'));
     return { perM: delta / 1e6 / (BIG_M * BIG_CH), delta, dWin: m1.window - m0.window, dWorker: m1.worker - m0.worker, dHeap: m1.heap - m0.heap, how, isolated: m1.isolated };
   } finally { await closePage(p); }
 }

@@ -234,3 +234,86 @@ Replace the copies and old pyramid in the page's path (line numbers as of `2f67a
   across 0 open every crossing bucket (worst case a scan of the window, ~1.4 ns per sample); P2c should take the log
   auto range from `minPositiveAll` (cached) when the window is the whole record and throttle zoomed log auto-Y to
   the 120 ms rest of P1a, or leave it to the worker (P3).
+
+## P2c
+
+The page runs on the data model of P2a and P2b, on the main thread (P3 moves it into a worker).
+
+### What changed
+
+- **Datasets are `PlotDataset`s** everywhere in the page (`usePlotterSession`, panels, studio helpers, workspace,
+  autosave). They are made where loader output arrives: the worker sets the reader precision from the request
+  (`setReaderPrecision`), converts with `fromWaveformDataset(ds, { precision, filename, bytes })` and transfers
+  `datasetTransferables`; small files and the fallback do the same on the main thread with the reader precision set
+  for that read only (`workerClient.ts`). Presets are built as reader datasets and converted at 64-bit.
+- **Traces carry `axis`, `values` and `transform`** (`traceResolve.ts`, `traceData.ts` new). `TraceResolver` makes no
+  copies; `tr.x` / `tr.y` are getters that materialise a transformed float64 copy on first read, cached per (axis,
+  X offset) and per (values, gain, offset), at most 4 each. Only analyses read them: measurements, statistics, fits
+  and delay (now only while their tab is open), eye, histogram and mini FFT, decoders, the data table, CSV export,
+  the FFT handoff, formula evaluation (the catalogue's signals are getters too). Hand-built traces (tests, FFT view)
+  keep working through `arrayAxis`.
+- **Drawing**: `traceSeries` (`drawSeries` into a `SeriesBuffer` per trace and slot) at one column per device pixel
+  (`contextScale`) in `engine.ts`, the hovered trace (`overlayRenderer.ts`), fill-between bands, the minimap
+  (260 columns) and the SVG, PDF and code exports; digital lanes from `visibleTransitions`; XY through `XYReducer` on
+  the device-pixel grid with the transforms as axis maps, drawing `indices` with a `moveTo` after each `-1`.
+- **Bounds** (`layout.ts`): X from `traceXRange` (log: the first positive transformed time by `shiftedBound`), Y of
+  the whole record from `traceYRange` (`transformedBounds`; log from `minPositiveAll`, cached), zoomed from
+  `traceWindowY` (`windowMinMax`). Brute-force empty windows give NaN, which the comparisons skip as Infinity did.
+- **Hover, snapping, readouts** (`interaction.ts`, `useAnalysisResults.ts`): `traceNearestIndex`, `traceTimeAt`,
+  `traceValueAt`, `traceSampleAt` (the same interpolation as `sampleAtX` on the copy).
+- **Retired**: `lib/plotter/pyramid.ts`, `applyTraceTransforms`, `getArrayBounds`, the old `windowMinMax` and binary
+  searches in `layout.ts`; `decimateSeries` remains for bare arrays (through `arraySeries`).
+- **Precision setting** (Data panel, `plotter-precision-select`, EN/NB in `plotterShell.ts`): Auto (32-bit above 20M
+  samples) / Always 64-bit / Always 32-bit, stored by `setPrecisionSetting`. **It applies to files opened from then
+  on**; the hint under the select says so. Re-reading open files was not chosen: the page does not keep a file's
+  bytes after reading it (a 50 MB capture would double its memory), so only a restore could offer it, and P3b's
+  storage is the place for that. Each dataset lists its precision and, for a uniform axis whose `maxError` is not
+  zero, "even steps, times within … s".
+- **Autosave** stores the new form natively: a uniform axis as `time: { t0, dt, n, maxError }` (no chunks), each
+  array with its type (`t: 'f32'` on the reference, chunks of 4-byte values). `checkDataset` gives a `PlotDataset`:
+  a stored `time` as it is, else `x` detected as files are; values stay at the precision they were stored in.
+  Autosaves and workspaces from before P2c restore (X detected, values 64-bit). Workspace files (`ysplot-v2`) still
+  write every time (`axisTimes`), so files from either side open in the other.
+- **Measurements without copies**: `computeWaveformMeasurements` and `computePropagationDelay` take `Times` (a
+  float64 array or a uniform axis as `{ t0, dt, off, length }`) and `Samples` (any array-like, the stored 32-bit
+  values too); `traceTimes` / `traceSamples` hand them the trace's own data. The first B-MEM run showed why: the
+  Measurements tab, open by default, read `tr.x` and two `tr.y`, 80 MB each (12.5 / 11.2 MB per M per channel).
+
+### Checks and numbers
+
+- `npm test` 353 pass. `npm run check`: 121 PASS, 0 FAIL, 0 XFAIL, 0 XPASS, 7 SKIP, 6 NOTE; FFT handoff (F39) PASS.
+  New `check-autosave.mjs` (native form at 64-bit and 32-bit, pre-P2c autosave); `check-engine.mjs`'s transform and
+  resolver checks now compare the draw-time transforms with the formula, zoomed auto-Y goes through `traceWindowY`;
+  the old pyramid's checks went with it. `npm run ui`: 136 PASS, 0 FAIL, 1 XFAIL (F44), 0 XPASS; new area
+  `precision` (32-bit open, the Data panel, Send to FFT Analyzer opens `/fft/main` with the trace); `ui-autosave`
+  and `ui-lib` read the native form. `npm run verify` passes.
+- **A/B** (`npm run perf --only B-MEM,B-MEM-32,B-PAN,B-PAN-W,B-HOVER,B-OPEN-RAW --runs 1`, `next start` builds,
+  `f16e186` in `.ab-head` on 3028, P2c on 3026; interleaved head 1, P2c 1, head 2, P2c 2, then two P2c runs after the
+  measurement fix above; B-MEM-32 sets "Always 32-bit", which the head ignores):
+
+| Row | f16e186 (run 1 / 2) | P2c final (run 3 / 4) | Budget |
+|---|---|---|---|
+| B-MEM (Auto = 64-bit) | 22.0 / 22.0 MB (+881 MB) | **10.45 / 10.45 MB** (+418 MB) | ≤ 10.5 |
+| B-MEM-32 | 22.0 / 22.0 MB | **5.25 / 5.25 MB** (+210 MB) | ≤ 5.5 |
+| B-PAN p50 / p95 / p99 | 4.3 / 5.5 / 5.7; 4.2 / 5.8 / 6.2 ms | 4.2 / 5.8 / 6.5; 4.3 / 5.8 / 6.7 ms | p95 ≤ 8 |
+| B-PAN-W p50 / p95 / p99 | 4.0 / 5.2 / 5.6; 3.9 / 4.8 / 5.1 ms | 4.3 / 6.1 / 6.8; 4.1 / 6.3 / 7.0 ms | p95 ≤ 8 |
+| B-HOVER p50 / p95 | 1.6 / 2.2; 1.7 / 2.5 ms | 1.8 / 2.5; 1.9 / 2.7 ms | p95 ≤ 4 |
+| B-OPEN-RAW drawn / loaded | 292 / 227; 298 / 232 ms | 250 / 217; 260 / 225 ms | ≤ 2 s |
+
+B-MEM passes at both precisions (values + pyramid only: the time axis is three numbers, no copy is kept). B-PAN is
+unchanged within noise. B-PAN-W's p95 is about 1 ms higher (6.1–6.5 against 4.8–5.5 ms): the columns of
+`drawSeries` are exact at every edge and each transformed trace maps its pyramid answers, where the head drew from
+ready copies; it stays inside its budget. B-HOVER is about 0.3 ms higher at p95 (the nearest-sample search gallops on
+transformed times), far inside 4 ms. B-OPEN-RAW is a little faster (no X copy kept for the uniform axis).
+
+### Left for later
+
+- Re-reading open files when the precision changes (needs the source bytes or the stored dataset: P3b's storage).
+- A refusal at the byte cap does not yet offer 32-bit storage or every n-th sample (performance.md §2).
+- The progressive overview (minimap over `[0, built)` while the worker builds the pyramid) belongs with the worker
+  of P3; on the main thread the pyramid is built on first draw (`getPyramid`).
+- Statistics, fits, eye, histogram, decoders, the data table, CSV export, the FFT handoff and formulas still read
+  float64 copies (`tr.x` / `tr.y`, cached per channel and transform) when they run; zoomed log auto-Y with an offset
+  that moves data across 0 can scan a window (P2b's known cost), not throttled yet.
+- Strictly ascending is required for a sorted sampled axis (`isStrictlyAscending`); a sampled axis with repeated
+  times is drawn as unsorted (every sample). No fixture has one; P3 should accept non-decreasing axes.
