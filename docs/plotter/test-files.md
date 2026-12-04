@@ -13,25 +13,29 @@ Claude Code on the owner's workstation (plan.md "Two runs side by side"), checke
 
 | Tool | Version | Path `make-real.mjs` looks at |
 |---|---|---|
-| LTspice | **absent** (only `%LOCALAPPDATA%\LTspice` libraries are left) | `C:\Program Files\ADI\LTspice\LTspice.exe`, then `%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe` |
+| LTspice | 26.1.1 (installed per user on 2026-12-04 with the owner's approval) | `%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe`, then `C:\Program Files\ADI\LTspice\LTspice.exe` |
 | ngspice | 47 (installed by S0b) | `C:\Spice64\bin\ngspice_con.exe` |
 | MATLAB | R2023a Update 2 | `matlab` on PATH (`C:\Program Files\MATLAB\R2023a\bin\matlab.exe`) |
 | Python | 3.14.4: numpy 2.4.4, scipy 1.17.1, pandas 3.1.1, matplotlib 3.10.9, h5py 3.16.0, pyarrow 26.0.1, npTDMS 1.14.0, RigolWFM 1.6.0 | `py -3.14` (`C:\Python314\python.exe`) |
 | Excel | Microsoft 365 16.0.20625 | `C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE` (not automated; Python imitates its CSV) |
 | TeX Live | 2026 | `pdflatex`, `lualatex` on PATH |
 | Playwright browsers | Firefox 159.0 (firefox-1572), WebKit 27.2 (webkit-2388), for `playwright-core` 1.65.0 | `%LOCALAPPDATA%\ms-playwright` |
-| sigrok-cli | absent (installer needs admin; skipped) | none |
+| sigrok-cli | 0.8.0-git-f44dd91 (libsigrok 0.6.0-git; installed by the owner); decoders `uart`, `spi`, `i2c`, `can` (also `lin`, `i2s`, `usb_signalling`); its 15 example `.sr` captures are in `C:\Program Files\sigrok\sigrok-cli\examples\` (UART `mtk3339_8n1_9600.sr`, CAN `mcp2515dm-bm-125kbits_msg_222_5bytes.sr`, SPI flash `mx25l1605d_read.sr`, I²C with analog `sainsmart_dds120_powerup_scl_sda_analog.sr`, …); no `sigrok-dumps` folder in `E:\repos\` | `C:\Program Files\sigrok\sigrok-cli\sigrok-cli.exe` (not used by `make-real.mjs` or the checks yet: N10) |
 
 ## Recipes for `make-real.mjs`
 
-Each was run once by S0b and its output inspected, except LTspice (absent).
+Each was run once and its output inspected (by S0b; LTspice and sigrok-cli on 2026-12-04, after their installs).
 
 - **ngspice, ASCII `.raw`:** `ngspice_con -b -r <out>.raw <net>.cir` (the Windows build's `spinit` sets `filetype=ascii`; CRLF; complex values as `re,im`).
 - **ngspice, binary `.raw`:** the same, run in a folder holding a `.spiceinit` with `set filetype=binary` (header in ASCII with LF, then float64 rows, complex128 for AC).
 - **ngspice, stepped:** `ngspice_con -b <loop>.cir` with `.control` `set appendwrite` / `foreach v … / alter … / tran … / write <out>.raw … / end`: one full header and data block per run, appended.
 - **MATLAB:** `matlab -batch "cd('<dir>'); <script>"` with `save(f, vars…, '-v6')` (v5 uncompressed), `'-v7'` (v5 zlib), `'-v7.3'` (HDF5 with a 512-byte user block); about 11 s per call, so one call writes every `.mat`.
 - **Python:** `py -3.14 <script>.py <outdir>` for `.npy`/`.npz`, WAV, Excel-style CSV, HDF5 (h5py), Parquet (pyarrow), TDMS (npTDMS).
-- **LTspice (to confirm when installed):** `LTspice.exe -b <net>.cir` (binary, UTF-16LE header), `LTspice.exe -b -ascii <net>.cir`; `.options plotwinsize=0` turns compression off, `.options numdgt=7` makes every variable float64, `.step` gives one data block flagged `stepped`.
+- **LTspice, binary `.raw`:** `LTspice.exe -b <net>.net` writes `<net>.raw`, `<net>.op.raw` (operating point) and `<net>.log` beside the netlist, about 0.1 s for a small netlist. UTF-16LE header with LF, ending `Binary:`; time float64, every other variable float32 (`Flags: real forward`).
+- **LTspice, options:** `.options plotwinsize=0` adds `nocompression` to the flags. The default (compression on) dropped no point and wrote no negative time in these runs, which all set a maximum step. `.options numdgt=7` gives `Flags: real double forward …` and float64 for every variable. AC is `Flags: complex forward log`: complex128 for every variable, frequency included.
+- **LTspice, ASCII:** `LTspice.exe -b -ascii <net>.net`: single-byte header and values with CRLF, `Values:`, then per point its index, a tab and the first value, and one tab-indented `%.15e` value per line after it.
+- **LTspice, `.step`:** `Flags: … stepped`; all steps one after another in one block (`No. Points` is their sum, time goes back to 0 at each new step); the step values are only in the `.log` (`.step r=500`).
+- **sigrok-cli, decode to text:** `sigrok-cli -i <file>.sr -P uart:baudrate=9600:rx=TX -A uart=rx-data --protocol-decoder-samplenum` prints one `76-243 uart-1: 31` line per annotation (sample range, decoder, hex byte); `sigrok-cli -i <file>.sr --show` lists the channel names the decoder options take.
 
 ## Generated fixtures (S1a)
 
@@ -53,14 +57,14 @@ Each was run once by S0b and its output inspected, except LTspice (absent).
 
 ## Real fixtures (S1a)
 
-`npm run real` (`fixtures/make-real.mjs`, about 8 s) runs each tool on the sources in `fixtures/real/` (committed) and writes into `fixtures/out/real/` with `made.json` (made or skipped, and why). Made on the workstation on 2026-12-04:
+`npm run real` (`fixtures/make-real.mjs`, about 22 s) runs each tool on the sources in `fixtures/real/` (committed) and writes into `fixtures/out/real/` with `made.json` (made or skipped, and why). Made on the workstation on 2026-12-04:
 
 | Tool | Source | Files |
 |---|---|---|
-| LTspice | none | **skipped** (absent; the owner asked to skip it). `gen-raw-50MB` imitates its binary format |
+| LTspice 26.1.1, `LTspice.exe -b [-ascii] <work>\<out>.net` (each netlist copied under its output's name into a temporary work folder; about 5 s for all) | `lt_rc_tran.net` (RC 1 kΩ / 100 nF, 1 kHz pulse, default options), `lt_rlc_tran.net` (series 10 Ω, 1 mH `Rser=0`, 1 µF on a 1 V step; `numdgt=7`), `lt_rc_ac.net`, `lt_rc_step.net` (`.step param R list 500 1k 2k`), `lt_rc_long.net` (18 ms at 10 ns) | `ltspice_tran.raw` (2042 points, float32), `ltspice_tran_ascii.raw` (`-ascii`), `ltspice_rlc_double.raw` (4027 points, float64), `ltspice_ac.raw` (41 points, complex), `ltspice_step.raw` (772 points in one block, N2) with `ltspice_step.log`, `ltspice_long.raw` (50.4 MB, 1 800 056 points: a real file for B-OPEN-RAW). Skipped with a note when LTspice is absent (the cloud run) |
 | ngspice 47, `C:\Spice64\bin\ngspice_con.exe -b -r <out> <net>` | `rc_tran.cir`, `rc_ac.cir` (RC 1 kΩ / 100 nF) | `ngspice_tran_ascii.raw` (2073 points), `ngspice_tran_binary.raw`, `ngspice_ac_ascii.raw` (41 points, complex), `ngspice_ac_binary.raw`; ASCII and binary from a `.spiceinit` in a temporary working folder |
 | ngspice, `ngspice_con -b rc_loop.cir` | `rc_loop.cir` (`alter R1` to 500, 1k, 2k with `appendwrite`) | `ngspice_loop_ascii.raw`: three appended header and data blocks of 289 points (N2) |
 | MATLAB R2023a, `matlab -batch "cd('<real>'); mkmat('<out>')"` | `mkmat.m` | `matlab_v6.mat` (v5), `matlab_v7.mat` (v5 compressed), `matlab_v73.mat` (HDF5): `t`, `v` (1000 points of a 1 kHz sine), `vs` (single), struct `s` |
 | Python 3.14, `py -3.14 make_real.py <out>` | `make_real.py` | `py_1d_f8.npy`, `py_2d_f4.npy` (1000 × 3 float32), `py_savez.npz`, `py_savez_compressed.npz` (`t`, `v`, `i`), `py_int16_stereo.wav` (48 kHz), `py_float32_mono.wav` (44.1 kHz), `py_excel_no.csv` (semicolons, decimal commas, BOM, CRLF), `py_data.h5`, `py_data.parquet`, `py_data.tdms`, and `expect.json` with the values the checks compare |
 
-No reader takes `.mat`, HDF5, Parquet or TDMS yet (N1): the checks list them as SKIP with what the page does today (it refuses them as text).
+The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (binary = ASCII to 3e-8); the reader opens the 50 MB file in about 60 ms in Node. The stepped file is read as one run whose time goes back twice (NOTE, N2). No reader takes `.mat`, HDF5, Parquet or TDMS yet (N1): the checks list them as SKIP with what the page does today (it refuses them as text).

@@ -254,7 +254,7 @@ Found with `command -v`, the registry's uninstall keys and `Test-Path` on known 
 
 | Tool | Version | Path | How found |
 |---|---|---|---|
-| LTspice | **absent** | none of `C:\Program Files\ADI\LTspice\LTspice.exe`, `%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe`, `C:\Program Files\LTC\LTspiceXVII\XVIIx64.exe`, `C:\Program Files (x86)\LTC\LTspiceIV\scad3.exe`, `D:`/`E:\Program Files\ADI\LTspice`; no uninstall key, no Start-menu link, no `.asc` association. Only its library folder `%LOCALAPPDATA%\LTspice` (lib, examples, `ChangeLog.txt`, dated 2026-10-29) is left | Test-Path, registry |
+| LTspice | 26.1.1 (absent at S0b; **installed 2026-12-04**, see I9) | `%LOCALAPPDATA%\Programs\ADI\LTspice\LTspice.exe` | Test-Path |
 | MATLAB | R2023a Update 2 (9.14.0.2254940) | `C:\Program Files\MATLAB\R2023a\bin\matlab.exe` (on PATH) | `command -v`, registry |
 | ngspice | ngspice-47 (built 2026-08-11) | `C:\Spice64\bin\ngspice_con.exe` (console), `ngspice.exe` (GUI); not on PATH | **installed by S0b** (I1) |
 | Python (default `py`, `python`) | 3.14.4 | `C:\Python314\python.exe`; user packages in `%APPDATA%\Python\Python314\site-packages` | `py -0p` |
@@ -269,7 +269,7 @@ Found with `command -v`, the registry's uninstall keys and `Test-Path` on known 
 | Playwright Firefox | 159.0 (build firefox-1572) | `%LOCALAPPDATA%\ms-playwright\firefox-1572` | already present (I5) |
 | Playwright WebKit | 27.2 (build webkit-2388) | `%LOCALAPPDATA%\ms-playwright\webkit-2388` | already present (I5) |
 | 7-Zip | 22.01 | `C:\Program Files\7-Zip\7z.exe` | Test-Path |
-| sigrok-cli | **absent, skipped** (I8) | | see below |
+| sigrok-cli | 0.8.0-git-f44dd91 (absent at S0b, I8; installed by the owner 2026-12-04 with its 15 example `.sr` files in `examples\`) | `C:\Program Files\sigrok\sigrok-cli\sigrok-cli.exe` | Test-Path |
 
 ### Installs
 
@@ -280,6 +280,7 @@ Found with `command -v`, the registry's uninstall keys and `Test-Path` on known 
 - **I8 sigrok-cli:** skipped. sigrok.org offers only NSIS installers for Windows (`sigrok-cli-0.7.2-x86_64-installer.exe`, no zip); its manifest says `requireAdministrator`, so it needs a UAC prompt. The download was deleted.
 - **Other scope-file readers on PyPI (not installed):** `lecroyparser` 1.4.2 (MIT, LeCroy `.trc`), `isfreader` 1.2.0 (MIT, Tektronix `.isf`), `tm-data-types` 0.6.0 (Apache-2.0, Tektronix's own `.wfm` reader/writer), `wavebin` 2.3.1 (MIT, Agilent/Keysight/Rigol `.bin`). N1a decides.
 - **LTspice** is not on the approved list (it was expected to be present), so it was not installed: question for the owner.
+- **I9 LTspice (2026-12-04, owner's approval):** `LTspice64.msi` (144.7 MB, SHA-256 `f22163f1…eebc357`, Authenticode signed by Analog Devices International UC, product 26.1.1.2) from `https://ltspice.analog.com/software/LTspice64.msi` (analog.com's page did not answer from here), installed with `msiexec /i LTspice64.msi /qn ALLUSERS=2 MSIINSTALLPERUSER=1` (the MSI's own default is per user): no admin prompt, to `%LOCALAPPDATA%\Programs\ADI\LTspice\`.
 
 ### ngspice batch recipes (run and inspected)
 
@@ -300,9 +301,16 @@ Found with `command -v`, the registry's uninstall keys and `Test-Path` on known 
 - **`-v7.3`** (HDF5, 46.3 kB): text `MATLAB 7.3 MAT-file, … HDF5 schema 1.00 .` in a 512-byte user block, HDF5 signature at 512. Datasets carry `MATLAB_class` (`double`, `single`); `v` is stored transposed as (1, 1000); the struct is a group with `MATLAB_class=struct` and one dataset per field; a `#refs#` group exists; small arrays are not compressed.
 - scipy reads both v5 files (double `<f8`, single `<f4`, struct as a record array); h5py reads v7.3.
 
-### LTspice (not run: absent)
+### LTspice batch recipes (run and inspected, 2026-12-04)
 
-From LTspice's documentation, for S1 to confirm once it is installed: `LTspice.exe -b rc.cir` writes `rc.raw` and `rc.log` beside the netlist; `-ascii` gives ASCII; the binary header is UTF-16LE; time is float64 and other variables float32 unless `.options numdgt=7` or more (`Flags: real forward double`); AC is complex float64; `.options plotwinsize=0` turns waveform compression off; a `.step` run sets `Flags: … stepped` and puts all steps one after another in one data block, with the step values only in the `.log`.
+LTspice 26.1.1; netlists as for ngspice (`.tran 0 2m 0 1u`, `.ac dec 10 10 100k`), each run once; sizes checked against header + points × row.
+
+- **Binary:** `LTspice.exe -b rc.net` (about 0.1 s) writes `rc.raw`, `rc.op.raw` (operating point, `Plotname: Operating Point`) and `rc.log` beside the netlist. Header UTF-16LE with LF: `Title: <netlist path>` / `Date: …` / `Plotname: Transient Analysis` / `Flags: real forward` / `No. Variables: 6` / `No. Points:         2042` / `Offset:    0.0000000000000000e+00` / `Command: Linear Technology Corporation LTspice` / `Variables:` (`0 time time`, `1 V(in) voltage`, …, `I(C1) device_current`) / `Binary:`. Rows: time float64, the rest float32 (874 + 2042 × 28 bytes).
+- **Compression:** `.options plotwinsize=0` adds `nocompression` to the flags. The default dropped no point and wrote no negative time in any run here (all set a maximum step; also 50 018 points for a 5 ms sine at 100 ns with `plotwinsize=300`).
+- **Double:** `.options numdgt=7` gives `Flags: real double forward nocompression` (with `plotwinsize=0`), float64 for every variable.
+- **AC:** `Flags: complex forward log`, complex128 for every variable, frequency included (890 + 41 × 6 × 16 bytes).
+- **ASCII:** `LTspice.exe -b -ascii rc.net`: single-byte text with CRLF, `Values:`, then per point `<index>\t\t<time>` and one `\t<value>` line per variable (`%.15e`).
+- **`.step param R list 500 1k 2k`:** `Flags: real forward nocompression stepped`, one block with `No. Points: 772` (259 + 257 + 256; time restarts at 0); step values only in the `.log` (`.step r=500`).
 
 ### Firefox and WebKit capabilities
 
@@ -324,4 +332,4 @@ All MATLAB, ngspice and Playwright browser processes ended with their runs. None
 4. **LTspice is not installed on the workstation** (only its library folder `%LOCALAPPDATA%\LTspice` is left), and it is not on the approved install list. Should the owner install it (or approve an install by S1: the official per-user installer from analog.com), or does S1 make LTspice-style `.raw` only from the harness's own writer until then?
 5. **sigrok-cli (I8)** needs an admin installer. Install it by hand, or leave the decoders checked against our own vectors only?
 
-Questions 1, 4 and 5 were put to the owner on 2026-12-04; until answered, S1 skips LTspice and sigrok-cli with a note (rule 2 of plan.md "Two runs side by side").
+Questions 1, 4 and 5 were put to the owner on 2026-12-04; until answered, S1 skips LTspice and sigrok-cli with a note (rule 2 of plan.md "Two runs side by side"). Answered the same day: LTspice may be installed (done, I9) and the owner installed sigrok-cli; see test-files.md for both.

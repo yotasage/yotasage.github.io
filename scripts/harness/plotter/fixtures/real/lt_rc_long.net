@@ -1,0 +1,7 @@
+* LTspice long rc transient (plotter harness, about 50 MB for B-OPEN-RAW): 1 kHz pulse for 18 ms at 10 ns steps
+V1 in 0 PULSE(0 1 0 1n 1n 0.5m 1m)
+R1 in out 1k
+C1 out 0 100n
+.tran 0 18m 0 10n
+.options plotwinsize=0
+.end

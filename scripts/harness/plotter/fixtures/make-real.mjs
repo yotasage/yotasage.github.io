@@ -27,15 +27,51 @@ function onPath(cmd) {
 const run = (exe, args, opts) => spawnSync(exe, args, { encoding: 'utf8', windowsHide: true, ...opts });
 const listNew = (dir, ext) => readdirSync(dir).filter((f) => ext.some((e) => f.endsWith(e)) && statSync(join(dir, f)).size > 0);
 
-// --- LTspice: absent on the workstation; the owner asked to skip it --------------------------------------
+// --- LTspice ---------------------------------------------------------------------------------------------
+// `LTspice.exe -b <net>` writes <net>.raw (binary, UTF-16LE header), <net>.op.raw and <net>.log beside the netlist;
+// `-ascii` writes the .raw as single-byte text with CRLF. Each netlist is copied into a temporary work folder under
+// the name of its output, run there (up to 120 s), and only the .raw (and the stepped run's .log) is kept.
 {
   const paths = win
-    ? ['C:\\Program Files\\ADI\\LTspice\\LTspice.exe', join(process.env.LOCALAPPDATA ?? '', 'Programs', 'ADI', 'LTspice', 'LTspice.exe')]
+    ? [join(process.env.LOCALAPPDATA ?? '', 'Programs', 'ADI', 'LTspice', 'LTspice.exe'), 'C:\\Program Files\\ADI\\LTspice\\LTspice.exe']
     : [];
-  const found = paths.find((p) => existsSync(p));
-  log('LTspice', 'skipped', found
-    ? `found at ${found}, but its batch recipe is not confirmed yet (S0b); skipped as the owner asked`
-    : 'not installed (owner asked to skip it); gen-raw-50MB imitates its binary format');
+  const exe = paths.find((p) => existsSync(p));
+  if (!exe) log('LTspice', 'skipped', 'not installed (%LOCALAPPDATA%\\Programs\\ADI\\LTspice or C:\\Program Files\\ADI\\LTspice); gen-raw-50MB imitates its binary format');
+  else {
+    const work = join(OUT, 'ltspice-work');
+    rmSync(work, { recursive: true, force: true });
+    mkdirSync(work, { recursive: true });
+    const jobs = [
+      ['lt_rc_tran', 'ltspice_tran', []],
+      ['lt_rc_tran', 'ltspice_tran_ascii', ['-ascii']],
+      ['lt_rlc_tran', 'ltspice_rlc_double', []],
+      ['lt_rc_ac', 'ltspice_ac', []],
+      ['lt_rc_step', 'ltspice_step', [], ['.log']],
+      ['lt_rc_long', 'ltspice_long', []],
+    ];
+    const files = [];
+    const errs = [];
+    const t0 = performance.now();
+    for (const [net, name, flags, keep = []] of jobs) {
+      const target = join(OUT, `${name}.raw`);
+      rmSync(target, { force: true });
+      const netFile = join(work, `${name}.net`);
+      copyFileSync(join(SRC, `${net}.net`), netFile);
+      const r = run(exe, ['-b', ...flags, netFile], { cwd: work, timeout: 120_000 });
+      const raw = join(work, `${name}.raw`);
+      if (r.status === 0 && existsSync(raw) && statSync(raw).size > 0) {
+        copyFileSync(raw, target);
+        files.push(`${name}.raw`);
+        for (const ext of keep) {
+          copyFileSync(join(work, `${name}${ext}`), join(OUT, `${name}${ext}`));
+          files.push(`${name}${ext}`);
+        }
+      } else errs.push(`${name}: exit ${r.status} ${r.error?.message ?? ''}`.trim());
+    }
+    rmSync(work, { recursive: true, force: true });
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    log('LTspice', errs.length ? 'partial' : 'made', errs.length ? errs.join('; ') : `${exe} (${secs} s)`, files);
+  }
 }
 
 // --- ngspice ---------------------------------------------------------------------------------------------

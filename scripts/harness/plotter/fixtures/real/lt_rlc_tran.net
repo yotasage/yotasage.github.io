@@ -1,0 +1,8 @@
+* LTspice series RLC step (plotter harness): 10 Ohm, 1 mH (Rser=0), 1 uF; every value float64, no compression
+V1 in 0 PULSE(0 1 0 1n 1n 10m 20m)
+R1 in a 10
+L1 a out 1m Rser=0
+C1 out 0 1u
+.tran 0 2m 0 0.5u
+.options numdgt=7 plotwinsize=0
+.end

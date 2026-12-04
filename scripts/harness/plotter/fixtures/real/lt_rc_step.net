@@ -1,0 +1,9 @@
+* LTspice rc stepped (plotter harness): R1 = 500, 1k, 2k in one data block flagged "stepped"; step values only in the .log
+V1 in 0 PULSE(0 1 0 1n 1n 0.5m 1m)
+R1 in out {R}
+C1 out 0 100n
+.param R=1k
+.step param R list 500 1k 2k
+.tran 0 2m 0 10u
+.options plotwinsize=0
+.end

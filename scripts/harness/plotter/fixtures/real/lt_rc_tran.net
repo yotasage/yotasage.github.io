@@ -1,0 +1,6 @@
+* LTspice rc transient (plotter harness): 1 kOhm, 100 nF, 1 kHz pulse; default options (flags "real forward", float32 values)
+V1 in 0 PULSE(0 1 0 1n 1n 0.5m 1m)
+R1 in out 1k
+C1 out 0 100n
+.tran 0 2m 0 1u
+.end

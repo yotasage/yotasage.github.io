@@ -181,6 +181,144 @@ export async function runLoaderChecks() {
   const has = (f) => existsSync(join(REAL, f));
   const open = (f) => parseLikeWorker(f, readAb(join(REAL, f)));
 
+  // LTspice (fixtures/real/lt_*.net). RC: 1 kΩ, 100 nF (τ = 0.1 ms), 1 V pulse high for 0.5 ms of every 1 ms.
+  const tau = 1e-4;
+  const vOutAt = (() => {
+    // v(out) of the ideal RC on the pulse, evaluated in increasing t (a running half-period state).
+    let k = 0;
+    let vk = 0;
+    return (t, reset) => {
+      if (reset) { k = 0; vk = 0; }
+      while (t >= (k + 1) * 5e-4) { vk = (k % 2 ? 0 : 1) + (vk - (k % 2 ? 0 : 1)) * Math.exp(-5e-4 / tau); k++; }
+      const target = k % 2 ? 0 : 1;
+      return target + (vk - target) * Math.exp(-(t - k * 5e-4) / tau);
+    };
+  })();
+  const rcWorst = (ds) => {
+    const out = ds.channels.find((c) => /^v\(out\)$/i.test(c.name));
+    const vin = ds.channels.find((c) => /^v\(in\)$/i.test(c.name));
+    const ir = ds.channels.find((c) => /^i\(r1\)$/i.test(c.name));
+    if (!out || !vin || !ir) return { err: `channels: ${ds.channels.map((c) => c.name).join(', ')}` };
+    let v = 0;
+    let i = 0;
+    let mono = true;
+    vOutAt(0, true);
+    for (let n = 0; n < ds.x.length; n++) {
+      if (n && ds.x[n] < ds.x[n - 1]) { mono = false; break; }
+      v = Math.max(v, Math.abs(out.values[n] - vOutAt(ds.x[n])));
+      i = Math.max(i, Math.abs(ir.values[n] - (vin.values[n] - out.values[n]) / 1e3));
+    }
+    return { v, i, mono };
+  };
+  const rcProblems = (p, w) => {
+    if (w.err) { p.push(w.err); return; }
+    if (!w.mono) p.push('time is not increasing');
+    if (w.v > 2e-3) p.push(`v(out) differs from the RC formula by ${w.v.toExponential(2)} V`);
+    if (w.i > 1e-9) p.push(`I(R1) differs from (V(in) − V(out))/1k by ${w.i.toExponential(2)} A`);
+  };
+  const rawHeader = (f) => {
+    const b = readFileSync(join(REAL, f));
+    const text = (b[1] === 0 ? b.subarray(0, 4096).toString('utf16le') : b.subarray(0, 2048).toString('latin1'));
+    return { flags: text.match(/^Flags:\s*(.*?)\r?$/m)?.[1] ?? '', points: Number(text.match(/^No\. Points:\s*(\d+)/m)?.[1]) };
+  };
+
+  await guard('LTspice transient', async () => {
+    if (!has('ltspice_tran.raw') || !has('ltspice_tran_ascii.raw')) { skip('LTspice transient', 'files missing'); return; }
+    const a = await open('ltspice_tran.raw');
+    const b = await open('ltspice_tran_ascii.raw');
+    const h = rawHeader('ltspice_tran.raw');
+    const p = [];
+    compare(p, 'channels', a.channels.length, 5);
+    compare(p, 'points', a.x.length, h.points);
+    compare(p, 'points binary = ascii', b.x.length, a.x.length);
+    let worst = 0;
+    for (let n = 0; n < Math.min(a.x.length, b.x.length); n++) {
+      worst = Math.max(worst, Math.abs(a.x[n] - b.x[n]) / 2e-3);
+      for (let c = 0; c < 2; c++) worst = Math.max(worst, Math.abs(a.channels[c].values[n] - b.channels[c].values[n]));
+    }
+    if (worst > 1e-6) p.push(`binary (float32) and ASCII differ by ${worst.toExponential(2)} of full scale`);
+    const w = rcWorst(a);
+    const wa = rcWorst(b);
+    rcProblems(p, w);
+    rcProblems(p, wa);
+    expect('LTspice transient (UTF-16 binary, float32; and -ascii): RC formula, binary = ASCII', p,
+      `5 × ${a.x.length}, flags "${h.flags}", |v − formula| ≤ ${Math.max(w.v, wa.v).toExponential(1)} V, binary vs ASCII ${worst.toExponential(1)}`);
+  });
+
+  await guard('LTspice RLC double', async () => {
+    if (!has('ltspice_rlc_double.raw')) { skip('LTspice RLC', 'file missing'); return; }
+    const ds = await open('ltspice_rlc_double.raw');
+    const h = rawHeader('ltspice_rlc_double.raw');
+    const p = [];
+    if (!/\bdouble\b/.test(h.flags)) p.push(`flags "${h.flags}" lack "double"`);
+    compare(p, 'points', ds.x.length, h.points);
+    // Series RLC (10 Ω, 1 mH, 1 µF) on a 1 V step: v_C = 1 − e^(−αt)(cos ω_d t + α/ω_d sin ω_d t).
+    const alpha = 10 / (2 * 1e-3);
+    const wd = Math.sqrt(1 / (1e-3 * 1e-6) - alpha * alpha);
+    const out = ds.channels.find((c) => /^v\(out\)$/i.test(c.name));
+    let worst = 0;
+    if (!out) p.push(`channels: ${ds.channels.map((c) => c.name).join(', ')}`);
+    else for (let n = 0; n < ds.x.length; n++) {
+      const t = Math.max(0, ds.x[n] - 0.5e-9);
+      const want = 1 - Math.exp(-alpha * t) * (Math.cos(wd * t) + (alpha / wd) * Math.sin(wd * t));
+      worst = Math.max(worst, Math.abs(out.values[n] - want));
+    }
+    if (worst > 2e-3) p.push(`v(out) differs from the RLC formula by ${worst.toExponential(2)} V`);
+    expect('LTspice RLC (numdgt=7: every value float64): step response as the formula', p,
+      `${ds.channels.length} × ${ds.x.length}, flags "${h.flags}", |v − formula| ≤ ${worst.toExponential(1)} V`);
+  });
+
+  await guard('LTspice AC', async () => {
+    if (!has('ltspice_ac.raw')) { skip('LTspice AC', 'file missing'); return; }
+    const a = await open('ltspice_ac.raw');
+    const h = rawHeader('ltspice_ac.raw');
+    const p = [];
+    compare(p, 'points', a.x.length, h.points);
+    const db = a.channels.find((c) => /^v\(out\)/i.test(c.name) && c.unit === 'dB');
+    const deg = a.channels.find((c) => /^v\(out\)/i.test(c.name) && c.unit === 'deg');
+    let worst = 0;
+    if (!db || !deg) p.push(`channels: ${a.channels.map((c) => `${c.name} [${c.unit}]`).join(', ')}`);
+    else {
+      for (let n = 0; n < a.x.length; n++) {
+        const w = 2 * Math.PI * a.x[n] * 1e-4;
+        worst = Math.max(worst, Math.abs(db.values[n] + 10 * Math.log10(1 + w * w)), Math.abs(deg.values[n] + (Math.atan(w) * 180) / Math.PI) / 10);
+      }
+      if (worst > 1e-6) p.push(`|H| and phase differ from 1/(1 + jωRC) by ${worst}`);
+    }
+    if (!a.xLogDefault) p.push('frequency axis not logarithmic by default');
+    expect('LTspice AC (complex float64): dB and phase of 1/(1 + jωRC)', p, `${a.x.length} points, flags "${h.flags}", worst ${worst.toExponential(1)}`);
+  });
+
+  await guard('LTspice stepped', async () => {
+    if (!has('ltspice_step.raw')) { skip('LTspice stepped', 'file missing'); return; }
+    const h = rawHeader('ltspice_step.raw');
+    const steps = has('ltspice_step.log') ? (readFileSync(join(REAL, 'ltspice_step.log'), 'latin1').match(/^\.step /gm) ?? []).length : '?';
+    try {
+      const ds = await open('ltspice_step.raw');
+      let back = 0;
+      for (let n = 1; n < ds.x.length; n++) if (ds.x[n] < ds.x[n - 1]) back++;
+      note('LTspice stepped (.step R 500, 1k, 2k)', `flags "${h.flags}", one block of ${h.points} points, ${steps} steps in the .log only; read as one run of ${ds.x.length} points, ${ds.channels.length} channels, time going back ${back} times (N2 splits the steps)`);
+    } catch (e) {
+      note('LTspice stepped (.step R 500, 1k, 2k)', `flags "${h.flags}"; reader throws: ${e.message}`);
+    }
+  });
+
+  await guard('LTspice long', async () => {
+    if (!has('ltspice_long.raw')) { skip('LTspice long', 'file missing'); return; }
+    const h = rawHeader('ltspice_long.raw');
+    const t0 = performance.now();
+    const ds = await open('ltspice_long.raw');
+    const ms = performance.now() - t0;
+    const p = [];
+    compare(p, 'channels', ds.channels.length, 5);
+    compare(p, 'points', ds.x.length, h.points);
+    const w = rcWorst(ds);
+    rcProblems(p, w);
+    const mb = readAb(join(REAL, 'ltspice_long.raw')).byteLength / 1e6;
+    expect('LTspice long transient (B-OPEN-RAW size): every sample as the RC formula', p,
+      `${mb.toFixed(1)} MB, 5 × ${ds.x.length}, |v − formula| ≤ ${w.v?.toExponential(1)} V, read in ${ms.toFixed(0)} ms`);
+  });
+
   await guard('ngspice transient', async () => {
     if (!has('ngspice_tran_ascii.raw') || !has('ngspice_tran_binary.raw')) { skip('ngspice transient', 'files missing'); return; }
     const a = await open('ngspice_tran_ascii.raw');
