@@ -17,7 +17,10 @@ export interface UniformAxis {
   maxError: number;
 }
 
-/** The stored times; `ascending` when every step is > 0 (strictly increasing). */
+/**
+ * The stored times; `ascending` when every time is finite and every step is ≥ 0 (non-decreasing: repeated times, as
+ * simulators write at breakpoints, count as sorted since P3b2, so bisection and windows apply to them too).
+ */
 export interface SampledAxis {
   kind: 'samples';
   values: Float64Array;
@@ -97,6 +100,20 @@ export function isStrictlyAscending(x: ArrayLike<number>): boolean {
   return true;
 }
 
+/** True when every value is finite and every step is ≥ 0 (repeated times allowed): the axis is sorted. */
+export function isNonDecreasing(x: ArrayLike<number>): boolean {
+  const n = x.length;
+  if (n === 0) return true;
+  let prev = x[0];
+  if (!(prev - prev === 0)) return false;
+  for (let i = 1; i < n; i++) {
+    const v = x[i];
+    if (!(v >= prev) || !(v - v === 0)) return false;
+    prev = v;
+  }
+  return true;
+}
+
 /**
  * The axis for the samples `x`: `uniform` when there are at least two, every step is > 0 and every time is within
  * `tolerance × dt` of `x[0] + i·dt` with `dt = (x[n−1] − x[0]) / (n − 1)`; otherwise `samples` (sharing `x`, not a
@@ -123,7 +140,7 @@ export function detectTimeAxis(x: Float64Array, tolerance: number = UNIFORM_TOLE
       if (i === n) return { kind: 'uniform', t0, dt, n, maxError: maxErr };
     }
   }
-  return { kind: 'samples', values: x, ascending: isStrictlyAscending(x) };
+  return { kind: 'samples', values: x, ascending: isNonDecreasing(x) };
 }
 
 /** A uniform axis made from a known start and step (WAV, generated data): no detection pass. */

@@ -48,3 +48,59 @@ the five faces with the CSS's URLs and unicode ranges (a test reads the CSS). Th
 draw. **P3b2 must** call `loadPlotFontsInWorker(self.fonts, FontFace, location.origin)` in the worker before it posts
 `ready` and before any `measureText`, since a worker that names a family unloaded keeps the fallback for its life.
 golden.json was rewritten for F51; the dumps differ from the engine's only in `font` assignments.
+
+## P3b2: data core, protocol, queries and analysis jobs
+
+**Where things are.** `lib/plotter/worker/` ([modules.md](modules.md), "lib/plotter/worker/"): `protocol.ts` (types,
+`checkRequest`, `checkReply`), `core.ts` (`DataCore`), `queries.ts` (moved from `interaction.ts`, which re-exports
+them), `jobs.ts` (`JobQueue`), `analysis.ts`, `load.ts` (today's `parseBuffer`/`parseText`/`evalMath` as functions,
+so the Node tests and `LocalHost` load too), `entry.ts` (the worker), `host.ts` (`WorkerHost`, `LocalHost`),
+`spawn.ts` (`spawnDataWorker`, `openDataHost`; apart because `import.meta` cannot load in the Node tests). The page
+is unchanged: it still uses `worker.ts` and `workerClient.ts`; only `interaction.ts` and `useAnalysisResults.ts`
+re-export what moved.
+
+**The protocol as built** (notes-P3a.md §2 with these changes): `dataset` (a `PlotDataset` the page made: presets,
+formulas made on the page, a restored workspace; checked by `checkDataset` in its workspace form) and `idle { seq }`
+(answered when no frame, query or job is left; `DataHost.whenIdle` for the harness, §7 risk 5) were added;
+`cancelled { job }` is a reply of its own; `series`, `fftHandoff` and `store.*` are not built yet (`slice` is).
+`cursors` asks for `rows` (the cursor table). `hover` replies with `x` (the pointer's X in the subplot under it),
+`samples` (`{ traceId, y, digitalValue? }`), `snap`, `hit`. `load` replies `meta` (no bounds), then `result {
+datasetId }`, then `progress { datasetId, built, n }` per pyramid step and a second `meta` with each analog channel's
+`min`, `max`, `minPositive`. Analysis keys carry `params { eye?, regression? }` (cleaned as a figure's parts); the
+core adds the resolved traces' dataset, channel and transform to the cache key (a transform does not change `rev`);
+revisions are unique over all datasets, so a re-added id never meets an old result. A key whose `dataRev` is not the
+dataset's ends in `error { code: 'stale' }`. Fit results drop `evaluate` (`postableFit`; the panel shows equation,
+R², RMSE): every result is tested to survive `structuredClone`.
+
+**Frames.** The drain renders the newest frame with `renderPlotBaseCanvas` after `setTransform(dpr)` on the
+surface, as `PlotCanvasStage` does; `withView(doc.figure, frame.view)` gives the figure. The reply carries the
+`LayoutSnapshot`, `ms` and `built` (pyramid progress over every analog channel); the core keeps the `PlotLayout`
+for hover and cursor queries. A frame whose `docRev` has not arrived waits for that `doc`. Frames equal the direct
+renderer's operations on 14 presets × 7 modes (unit test) and on 18 real files in five views (harness).
+
+**Slices.** `JobQueue` budget 6 ms; copies and scans in steps of 2^19 samples, pyramid steps of 2^19. On
+gen-10M-4ch: pyramid slices ≤ 6–8 ms (80 progress replies, 0.3 s), rangeY with a transform 6–9.4 ms (15 slices).
+The computations themselves are one step each and are recorded, not split: measurements ~260 ms, stats ~280 ms, fit
+~350 ms, eye ~430 ms, matrix row ~240 ms per step (NOTE lines of `check-worker.mjs`). Splitting them (moments and
+fit sums in chunks, percentiles through a histogram, edge search resumable) is left for a later step; meanwhile a
+hover or frame waits at most one such step. Cancel runs no further step: the generator is returned at once.
+
+**P2c's leftovers.** Non-decreasing sampled axes count as sorted (`isNonDecreasing`, `detectTimeAxis`, `arrayAxis`;
+`isStrictlyAscending` stays for `measureSpacing` and the page's own data builder); lookups equal a scan in the tests.
+Zoomed log auto-Y with an offset: `windowMinMax` remembers the window's smallest positive value per complete pyramid
+(16 entries) when the map can open buckets, and the worker answers it in the frame's layout (the page never scans).
+`progressiveBuilder(values)` registers a `PyramidBuilder` as the cached pyramid; `getPyramid` completes it in place
+when a frame needs it first; `cachedPyramid` reads progress without building.
+
+**For P3b3.** `DataCore.addDataset`, `dataset(id)`, `rev(id)` and `meta(id, bounds)` are what storage needs; restore
+can add datasets with `addDataset` and post `meta` without passing arrays through the page. `CoreEnv` has no
+storage opener yet: add one (`kv.ts`) rather than a global.
+
+**For P3c1.** Open the host with `openDataHost({ forceLocal: query has plotterHost=local })`; post `doc` once per
+document revision and `frame` per view change with at most one in flight (keep the newest pending); present
+`frame.bitmap` (an `ImageBitmap` from the worker; from `LocalHost` its canvas, reused for the next frame, so draw it
+when it arrives); rebuild the overlay's layout with `layoutOfSnapshot(frame.layout, tracesById)`. The DPR cap of
+the screen stays 2 on the page (the protocol allows 3 for export). `WorkerHost` frames must be `ImageBitmap`s of the
+requested device size or they are dropped (`host.refused`). Datasets made on the page go over with `dataset`
+(transfer their buffers; `LocalHost` shares them uncopied). Analysis panels: `analyse` with the key, `cancel` the old
+job when a key changes; results come with their key. `npm run ui` must then run once with `?plotterHost=local`.

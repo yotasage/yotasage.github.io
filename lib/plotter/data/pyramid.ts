@@ -189,10 +189,43 @@ export function pyramidBytes(p: Pyramid): number {
 }
 
 const CACHE = new WeakMap<Values, Pyramid>();
+const BUILDERS = new WeakMap<Pyramid, PyramidBuilder>();
+
+/**
+ * A builder whose pyramid is the cached pyramid of `values` while it is built (P3b2: the data worker advances it in
+ * slices after a load and reports `progress { built }`). `getPyramid` completes it in place when a query needs the
+ * whole pyramid first, so the work is never done twice. Returns the running builder when there is one, and `null`
+ * when the pyramid is already complete.
+ */
+export function progressiveBuilder(values: Values): PyramidBuilder | null {
+  const p = CACHE.get(values);
+  if (p && p.n === values.length) {
+    if (p.built === p.n) return null;
+    const known = BUILDERS.get(p);
+    if (known) return known;
+  }
+  const b = new PyramidBuilder(values);
+  CACHE.set(values, b.pyramid);
+  BUILDERS.set(b.pyramid, b);
+  return b;
+}
+
+/** The cached pyramid of `values` as far as it is built, without building anything. */
+export function cachedPyramid(values: Values): Pyramid | undefined {
+  const p = CACHE.get(values);
+  return p && p.n === values.length ? p : undefined;
+}
 
 /** The complete pyramid of `values`, built on first use and kept as long as the array lives. */
 export function getPyramid(values: Values): Pyramid {
   let p = CACHE.get(values);
+  if (p && p.n === values.length && p.built !== p.n) {
+    const b = BUILDERS.get(p);
+    if (b) {
+      b.advance(p.n);
+      return p;
+    }
+  }
   if (!p || p.n !== values.length || p.built !== p.n) {
     p = buildPyramid(values);
     CACHE.set(values, p);

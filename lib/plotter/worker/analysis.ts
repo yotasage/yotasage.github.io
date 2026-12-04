@@ -1,0 +1,170 @@
+/**
+ * The Analysis panel's computations as data-worker jobs (P3b2): measurements, propagation delay, eye metrics and
+ * mask, statistics, curve fit, the Y range of a window and a row of the multi-trace matrix. Each is a generator for
+ * `JobQueue`: the float64 copies the computation reads (`tr.x`, `tr.y`) are made in steps of `COPY_CHUNK` samples
+ * and kept as the trace's cached copies, the Y range is scanned in such steps, and the computation itself runs as
+ * one step (the percentiles' selection and the fit's solve are not split; their time is recorded by the harness).
+ * Every value equals what the page computed directly (useAnalysisResults.ts, MultiTraceMatrix.tsx): the same
+ * functions on element-for-element the same copies.
+ */
+
+import { computeScientificFit, type ScientificFitResult } from '../curveFit';
+import { axisLength, type TimeAxis, type Values } from '../data/timeAxis';
+import { evaluateEyeMask } from '../eyePersistence';
+import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../measurements';
+import { computeStats } from '../stats';
+import { cachedMaterialX, cachedMaterialY, keepMaterialX, keepMaterialY, traceSamples, traceTimes } from '../traceData';
+import type { CurveFitModel, ResolvedTrace } from '../types';
+import type { JobGen } from './jobs';
+import type { AnalysisKey } from './protocol';
+
+/** Samples per step of a copy or a scan (about 1–3 ms; a new copy's first touch of its pages costs the most). */
+export const COPY_CHUNK = 1 << 19;
+
+function* materialXSliced(axis: TimeAxis, off: number): Generator<void, Float64Array, void> {
+  const hit = cachedMaterialX(axis, off);
+  if (hit) return hit;
+  const n = axisLength(axis);
+  const out = new Float64Array(n);
+  for (let s = 0; s < n; s += COPY_CHUNK) {
+    const e = Math.min(n, s + COPY_CHUNK);
+    if (axis.kind === 'uniform') {
+      const { t0, dt } = axis;
+      for (let i = s; i < e; i++) out[i] = t0 + i * dt + off;
+    } else {
+      const v = axis.values;
+      for (let i = s; i < e; i++) out[i] = v[i] + off;
+    }
+    if (e < n) yield;
+  }
+  keepMaterialX(axis, off, out);
+  return out;
+}
+
+function* materialYSliced(values: Values, gain: number, offset: number): Generator<void, Float64Array, void> {
+  const hit = cachedMaterialY(values, gain, offset);
+  if (hit) return hit;
+  const n = values.length;
+  const out = new Float64Array(n);
+  const plain = gain === 1 && offset === 0;
+  for (let s = 0; s < n; s += COPY_CHUNK) {
+    const e = Math.min(n, s + COPY_CHUNK);
+    if (plain) for (let i = s; i < e; i++) out[i] = values[i];
+    else for (let i = s; i < e; i++) out[i] = values[i] * gain + offset;
+    if (e < n) yield;
+  }
+  keepMaterialY(values, gain, offset, out);
+  return out;
+}
+
+/** `tr.x` and `tr.y`, made in steps when not cached yet. */
+export function* copiesOf(tr: ResolvedTrace): Generator<void, { x: Float64Array; y: Float64Array }, void> {
+  if (!tr.axis || !tr.values || !tr.transform) return { x: tr.x, y: tr.y };
+  const t = tr.transform;
+  const x = yield* materialXSliced(tr.axis, t.xOffset);
+  const y = yield* materialYSliced(tr.values, t.gain, t.offset);
+  return { x, y };
+}
+
+/** Min and max of the finite samples in [lo, hi], as `computeStats` finds them, without copying or sorting. */
+export function rangeYMinMax(tr: ResolvedTrace | null, lo: number | undefined, hi: number | undefined): { min: number; max: number } | null {
+  if (!tr || tr.kind !== 'analog') return null;
+  const { x, y } = tr;
+  const n = Math.min(x.length, y.length);
+  let min = Infinity;
+  let max = -Infinity;
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const xv = x[i];
+    const yv = y[i];
+    if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+    if (lo !== undefined && xv < lo) continue;
+    if (hi !== undefined && xv > hi) continue;
+    count++;
+    if (yv < min) min = yv;
+    if (yv > max) max = yv;
+  }
+  return count > 0 ? { min, max } : null;
+}
+
+function* rangeYSliced(tr: ResolvedTrace, lo: number | undefined, hi: number | undefined): Generator<void, { min: number; max: number } | null, void> {
+  if (tr.kind !== 'analog') return null;
+  const { x, y } = yield* copiesOf(tr);
+  const n = Math.min(x.length, y.length);
+  let min = Infinity;
+  let max = -Infinity;
+  let count = 0;
+  for (let s = 0; s < n; s += COPY_CHUNK) {
+    const e = Math.min(n, s + COPY_CHUNK);
+    for (let i = s; i < e; i++) {
+      const xv = x[i];
+      const yv = y[i];
+      if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+      if (lo !== undefined && xv < lo) continue;
+      if (hi !== undefined && xv > hi) continue;
+      count++;
+      if (yv < min) min = yv;
+      if (yv > max) max = yv;
+    }
+    if (e < n) yield;
+  }
+  return count > 0 ? { min, max } : null;
+}
+
+/** The fit without its `evaluate` closure, which cannot be posted (the panel shows equation, R² and RMSE). */
+export function postableFit(fit: ScientificFitResult | null): Omit<ScientificFitResult, 'evaluate'> | null {
+  if (!fit) return null;
+  const { evaluate: _evaluate, ...rest } = fit;
+  return rest;
+}
+
+/** A job's input: the key's trace (and the delay's reference) as the core resolved them. */
+export interface AnalysisInput {
+  key: AnalysisKey;
+  trace: ResolvedTrace;
+  ref?: ResolvedTrace | null;
+}
+
+/** The job for `key`. Throws (the job ends in `error`) when the key lacks what its kind needs. */
+export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
+  const lo = key.range?.[0] ?? undefined;
+  const hi = key.range?.[1] ?? undefined;
+  switch (key.kind) {
+    case 'measurements':
+      return computeWaveformMeasurements(traceTimes(tr), traceSamples(tr), lo, hi);
+    case 'delay':
+      if (!ref) throw new Error('delay needs refTraceId');
+      return computePropagationDelay(traceTimes(ref), traceSamples(ref), traceTimes(tr), traceSamples(tr));
+    case 'rangeY':
+      return yield* rangeYSliced(tr, lo, hi);
+    case 'eye': {
+      const eye = key.params?.eye;
+      if (!eye) throw new Error('eye needs params.eye');
+      if (tr.kind !== 'analog') return null;
+      const { x, y } = yield* copiesOf(tr);
+      yield;
+      const data = computeEyeDiagram(x, y, eye);
+      if (!data) return null;
+      return { metrics: data.metrics, mask: evaluateEyeMask(data.segments, eye, data.metrics) };
+    }
+    case 'stats': {
+      const { x, y } = yield* copiesOf(tr);
+      yield;
+      return computeStats(x, y, lo, hi);
+    }
+    case 'fit': {
+      const reg = key.params?.regression;
+      const model: CurveFitModel = reg?.model ?? 'poly';
+      const { x, y } = yield* copiesOf(tr);
+      yield;
+      return postableFit(computeScientificFit(x, y, model, reg?.degree ?? 1, lo, hi));
+    }
+    case 'matrixRow': {
+      const { x, y } = yield* copiesOf(tr);
+      yield;
+      const stats = computeStats(x, y, lo, hi);
+      yield;
+      return { stats, meas: computeWaveformMeasurements(x, y, lo, hi) };
+    }
+  }
+}

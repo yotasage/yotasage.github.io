@@ -9,7 +9,7 @@
  */
 import { MinMax, Pyramid, getPyramid, minPositiveAll } from './data/pyramid';
 import { IDENTITY_TRANSFORM, SeriesBuffer, Transform, drawSeries, shiftedBound, transformedBounds, transformedXRange, windowMinMax } from './data/draw';
-import { TimeAxis, Values, axisLength, axisSorted, isStrictlyAscending, timeAt } from './data/timeAxis';
+import { TimeAxis, Values, axisLength, axisSorted, isNonDecreasing, timeAt } from './data/timeAxis';
 import type { DigitalTrack } from '../waveforms/types';
 import type { Samples, Times } from './measurements';
 import type { ResolvedTrace, TraceConfig } from './types';
@@ -52,6 +52,35 @@ export function materialY(values: Values, gain: number, offset: number): Float64
   return out;
 }
 
+/**
+ * The cached copy `materialX` / `materialY` would return, or `undefined` when it would have to make one (P3b2: the
+ * data worker's analysis jobs then make it in slices and hand it over with `keepMaterialX` / `keepMaterialY`).
+ */
+export function cachedMaterialX(axis: TimeAxis, xOffset: number): Float64Array | undefined {
+  if (axis.kind === 'samples' && xOffset === 0) return axis.values;
+  return X_COPIES.get(axis)?.get(xOffset);
+}
+
+export function cachedMaterialY(values: Values, gain: number, offset: number): Float64Array | undefined {
+  if (gain === 1 && offset === 0 && values instanceof Float64Array) return values;
+  return Y_COPIES.get(values)?.get(`${gain}|${offset}`);
+}
+
+/** Keeps a copy made elsewhere (element for element what `materialX` makes) as the cached one. */
+export function keepMaterialX(axis: TimeAxis, xOffset: number, out: Float64Array): void {
+  let m = X_COPIES.get(axis);
+  if (!m) X_COPIES.set(axis, (m = new Map()));
+  if (m.size >= MAX_COPIES) m.clear();
+  m.set(xOffset, out);
+}
+
+export function keepMaterialY(values: Values, gain: number, offset: number, out: Float64Array): void {
+  let m = Y_COPIES.get(values);
+  if (!m) Y_COPIES.set(values, (m = new Map()));
+  if (m.size >= MAX_COPIES) m.clear();
+  m.set(`${gain}|${offset}`, out);
+}
+
 /** A trace over a channel: `x` and `y` are getters that materialise only when read (and are cached). */
 export function makeTrace(
   config: TraceConfig,
@@ -86,7 +115,7 @@ const ARRAY_AXES = new WeakMap<Float64Array, TimeAxis>();
 /** A sampled axis over a bare array (cached per array). */
 export function arrayAxis(x: Float64Array): TimeAxis {
   let a = ARRAY_AXES.get(x);
-  if (!a) ARRAY_AXES.set(x, (a = { kind: 'samples', values: x, ascending: isStrictlyAscending(x) }));
+  if (!a) ARRAY_AXES.set(x, (a = { kind: 'samples', values: x, ascending: isNonDecreasing(x) }));
   return a;
 }
 

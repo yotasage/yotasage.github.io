@@ -66,7 +66,7 @@ One module, `lib/plotter/escape.ts` (B3), holds every escaping function; exporte
 | X4 | Exported PDF has no `/JavaScript`, `/Launch` or `/URI` we did not write |
 | X5 | CSV cells starting with `=` get the prefix |
 | L1, L3 | Network log of a full `npm run ui` session has only same-origin requests; storage keys after the session all start with the plotter's prefixes |
-| M1, M2 | Unit tests send malformed messages to the worker's handler |
+| M1, M2 | Checked since P3b2 by `lib/plotter/worker/worker.test.ts` (`checkRequest`/`checkReply` of `worker/protocol.ts`): unknown types ignored without a reply; wrong version, NaN, Infinity, sizes outside 1–8192 CSS px, DPR outside 0.5–3, more than 32 M device pixels, slices over 2^24, ids over 200 characters, hostile datasets refused (a refused job is answered with `error`); replies: a frame of another size than requested, not an `ImageBitmap` from the worker, a slice longer than asked, refused. The page uses the protocol from P3c1 |
 | W1–W3 | X2's checks: offline reload works; the cache holds only same-origin files; a fake `launchQueue` file goes through the same limits |
 
 ## 8. Residual risks

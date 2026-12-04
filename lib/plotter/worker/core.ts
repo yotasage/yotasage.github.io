@@ -1,0 +1,479 @@
+/**
+ * The data core (P3b2; notes-P3a.md §1, §2, §5): the datasets with their revisions, the document snapshot, the
+ * trace resolver, the base-layer frames, the pointer queries and the analysis jobs, behind the message protocol of
+ * protocol.ts. It knows no global: `CoreEnv` gives it a surface to draw on, a way to post replies and a way to run
+ * its drain as a new task. The worker (entry.ts) gives it an `OffscreenCanvas` and posts `ImageBitmap`s; the page's
+ * fallback (host.ts `LocalHost`) gives it a canvas; Node tests give it the recording context.
+ *
+ * Messages only store themselves and schedule the drain. The drain answers, in this order: the newest `hover`, the
+ * newest `cursors`, the newest `frame` (older ones are dropped: newest wins), then one slice of the oldest job, and
+ * schedules itself again while work is left; `idle` is answered once nothing is.
+ */
+
+import { datasetBytes, type PlotDataset } from '../data/dataset';
+import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMinMax, type PyramidBuilder } from '../data/pyramid';
+import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
+import { withView } from '../figureView';
+import { mapPxToValue, type PlotLayout } from '../layout';
+import { renderPlotBaseCanvas } from '../render/base';
+import type { Ctx2D } from '../render/ctx';
+import { snapshotOf } from '../render/snapshot';
+import { traceSampleAt } from '../traceData';
+import { TraceResolver } from '../traceResolve';
+import type { ResolvedTrace } from '../types';
+import { analysisJob } from './analysis';
+import { JobQueue, type JobGen } from './jobs';
+import { evaluateFormula, loadDataset } from './load';
+import { PROTOCOL_VERSION, checkRequest, type AnalysisKey, type DatasetMeta, type Reply, type Request } from './protocol';
+import { hitTestTrace, resolveCursorSample, sampleAllVisibleAtX, snapPointToTrace } from './queries';
+
+/** A drawing surface of a frame's device size. `frame()` is what the reply carries (an `ImageBitmap`, a canvas). */
+export interface Surface {
+  ctx: Ctx2D;
+  frame(): { width: number; height: number };
+}
+
+export interface CoreEnv {
+  post(msg: Reply, transfer?: Transferable[]): void;
+  /** A surface of `width × height` device pixels (it may be reused between frames). */
+  surface(width: number, height: number): Surface;
+  /** Runs `fn` as a new task (a `MessageChannel` post; not `setTimeout`, which is clamped after nesting). */
+  schedule(fn: () => void): void;
+  now?: () => number;
+  /** Whether frames are bitmaps made off the page (the `ready` reply says so). */
+  offscreen?: boolean;
+  /** Notes about ignored or refused messages (dev only). */
+  log?: (why: string) => void;
+}
+
+type Msg<T extends Request['type']> = Extract<Request, { type: T }>;
+
+interface Stored {
+  ds: PlotDataset;
+  rev: number;
+}
+
+/** Samples a pyramid step covers (about 2–4 ms with the first touch of new level arrays). */
+const PYRAMID_CHUNK = 1 << 19;
+
+const isBitmap = (x: unknown): x is ImageBitmap => typeof ImageBitmap !== 'undefined' && x instanceof ImageBitmap;
+
+export class DataCore {
+  private readonly datasets = new Map<string, Stored>();
+  private doc: Msg<'doc'> | null = null;
+  private readonly resolver = new TraceResolver();
+  private layout: PlotLayout | null = null;
+  private pendingFrame: Msg<'frame'> | null = null;
+  /** A frame whose document revision has not arrived yet (only after a restart: messages are ordered). */
+  private waitingFrame: Msg<'frame'> | null = null;
+  private pendingHover: Msg<'hover'> | null = null;
+  private pendingCursors: Msg<'cursors'> | null = null;
+  private idles: number[] = [];
+  private scheduled = false;
+  private readonly now: () => number;
+  readonly jobs: JobQueue;
+  /** Counters for the checks. */
+  readonly counts = { frames: 0, hovers: 0, cursors: 0, ignored: 0, refused: 0 };
+  private fonts = 0;
+  private nextInternalJob = -1;
+  /** Revisions are unique over every dataset, so a removed and re-added id never meets an old cached result. */
+  private revs = 0;
+
+  constructor(private readonly env: CoreEnv) {
+    this.now = env.now ?? (() => performance.now());
+    this.jobs = new JobQueue(this.now);
+  }
+
+  private post(msg: Reply, transfer: Transferable[] = []): void {
+    this.env.post(msg, transfer);
+  }
+
+  private error(job: number | undefined, code: string, message: string, params?: Record<string, string>): void {
+    const msg: Reply = { v: PROTOCOL_VERSION, type: 'error', code, message };
+    if (job !== undefined) msg.job = job;
+    if (params) msg.params = params;
+    this.post(msg);
+  }
+
+  /** Posts `ready` (entry.ts once the fonts are loaded; again on `hello`). */
+  ready(fonts: number): void {
+    this.fonts = fonts;
+    this.post({ v: PROTOCOL_VERSION, type: 'ready', offscreen: this.env.offscreen === true, fonts });
+  }
+
+  /** One message from the page. */
+  handle(raw: unknown): void {
+    const r = checkRequest(raw);
+    if (!r.ok) {
+      if (r.unknown) this.counts.ignored++;
+      else this.counts.refused++;
+      this.env.log?.(r.why);
+      const job = (raw as { job?: unknown } | null)?.job;
+      if (!r.unknown && typeof job === 'number' && Number.isSafeInteger(job)) this.error(job, 'invalid', r.why);
+      return;
+    }
+    const m = r.msg as Request;
+    switch (m.type) {
+      case 'hello':
+        this.ready(this.fonts);
+        return;
+      case 'doc':
+        this.doc = m;
+        if (this.waitingFrame && this.waitingFrame.docRev === m.rev) {
+          this.pendingFrame = this.waitingFrame;
+          this.waitingFrame = null;
+        }
+        break;
+      case 'frame':
+        if (!this.doc || this.doc.rev !== m.docRev) this.waitingFrame = m;
+        else this.pendingFrame = m;
+        break;
+      case 'hover':
+        this.pendingHover = m;
+        break;
+      case 'cursors':
+        this.pendingCursors = m;
+        break;
+      case 'idle':
+        this.idles.push(m.seq);
+        break;
+      case 'analyse':
+        this.analyse(m);
+        break;
+      case 'cancel':
+        if (this.jobs.cancel(m.job)) this.post({ v: PROTOCOL_VERSION, type: 'cancelled', job: m.job });
+        return;
+      case 'slice':
+        this.slice(m);
+        return;
+      case 'load':
+        void this.load(m);
+        return;
+      case 'formula':
+        this.formula(m);
+        return;
+      case 'dataset':
+        this.addDataset(m.dataset, 0);
+        break;
+      case 'remove':
+        this.datasets.delete(m.datasetId);
+        break;
+    }
+    this.kick();
+  }
+
+  // ---- Datasets -------------------------------------------------------------------------------------------------
+
+  /** The dataset store, for the checks and the storage of P3b3. */
+  dataset(id: string): PlotDataset | undefined {
+    return this.datasets.get(id)?.ds;
+  }
+
+  rev(id: string): number {
+    return this.datasets.get(id)?.rev ?? 0;
+  }
+
+  /** Stores a dataset (a new revision), posts its `meta` and builds its pyramids in slices. */
+  addDataset(ds: PlotDataset, job: number): void {
+    const rev = ++this.revs;
+    this.datasets.set(ds.id, { ds, rev });
+    this.post({ v: PROTOCOL_VERSION, type: 'meta', job, meta: this.meta(ds.id, false) as DatasetMeta });
+    this.buildPyramids(ds.id, job);
+    this.kick();
+  }
+
+  /** The dataset's description; with `bounds`, each channel's raw bounds from its (complete) pyramid. */
+  meta(id: string, bounds: boolean): DatasetMeta | null {
+    const s = this.datasets.get(id);
+    if (!s) return null;
+    const { ds, rev } = s;
+    const t = ds.time;
+    const n = axisLength(t);
+    const r = axisRange(t);
+    const meta: DatasetMeta = {
+      id: ds.id,
+      name: ds.name,
+      runLabel: ds.runLabel,
+      rev,
+      xName: ds.xName,
+      xUnit: ds.xUnit,
+      time: { kind: t.kind, n, sorted: axisSorted(t), min: r.min, max: r.max, maxError: ds.maxError },
+      channels: ds.channels.map((c) => {
+        const cm: DatasetMeta['channels'][number] = { id: c.id, name: c.name, unit: c.unit, kind: c.kind, precision: c.precision, length: c.values.length };
+        if (bounds && c.kind === 'analog') {
+          const p = getPyramid(c.values);
+          const mm = rangeMinMax(p, c.values, 0, p.n - 1);
+          cm.min = mm.min;
+          cm.max = mm.max;
+          cm.minPositive = minPositiveAll(p, c.values, { gain: 1, offset: 0 });
+        }
+        return cm;
+      }),
+      bytes: datasetBytes(ds).total,
+      warnings: ds.warnings.slice(0, 100),
+      precision: ds.precision,
+      precisionSetting: ds.precisionSetting,
+    };
+    if (t.kind === 'uniform') {
+      meta.time.t0 = t.t0;
+      meta.time.dt = t.dt;
+    }
+    return meta;
+  }
+
+  /** Builds the dataset's pyramids in slices, posting `progress { built }`, then `meta` with the bounds. */
+  private buildPyramids(id: string, job: number): void {
+    const s = this.datasets.get(id);
+    if (!s) return;
+    const builders: PyramidBuilder[] = [];
+    let total = 0;
+    for (const c of s.ds.channels) {
+      if (c.kind !== 'analog') continue;
+      const b = progressiveBuilder(c.values);
+      total += c.values.length;
+      if (b) builders.push(b);
+    }
+    const self = this;
+    function* run(): JobGen {
+      let doneBefore = total - builders.reduce((a, b) => a + (b.pyramid.n - b.pyramid.built), 0);
+      for (const b of builders) {
+        while (!b.complete) {
+          const before = b.pyramid.built;
+          b.advance(before + PYRAMID_CHUNK);
+          doneBefore += b.pyramid.built - before;
+          self.post({ v: PROTOCOL_VERSION, type: 'progress', job, datasetId: id, built: total > 0 ? doneBefore / total : 1, n: total });
+          yield;
+        }
+      }
+      if (self.datasets.get(id) === s) self.post({ v: PROTOCOL_VERSION, type: 'meta', job, meta: self.meta(id, true) as DatasetMeta });
+      return null;
+    }
+    this.jobs.start(this.nextInternalJob--, null, run(), () => {}, (err) => this.error(job, 'pyramid', String(err)));
+  }
+
+  /** Pyramid progress over every analog channel, 0–1. */
+  private built(): number {
+    let n = 0;
+    let built = 0;
+    for (const { ds } of this.datasets.values()) {
+      for (const c of ds.channels) {
+        if (c.kind !== 'analog') continue;
+        n += c.values.length;
+        built += cachedPyramid(c.values)?.built ?? 0;
+      }
+    }
+    return n > 0 ? built / n : 1;
+  }
+
+  private async load(m: Msg<'load'>): Promise<void> {
+    let ds: PlotDataset;
+    try {
+      ds = await loadDataset(m);
+    } catch (err) {
+      const e = err as { code?: unknown; params?: unknown; message?: unknown };
+      const limit = typeof e.code === 'string' && e.params && typeof e.params === 'object';
+      this.error(m.job, limit ? (e.code as string) : 'read', typeof e.message === 'string' ? e.message : 'The file could not be read.', limit ? (e.params as Record<string, string>) : undefined);
+      return;
+    }
+    this.addDataset(ds, m.job);
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: ds.id } });
+    this.kick();
+  }
+
+  private formula(m: Msg<'formula'>): void {
+    const s = this.datasets.get(m.datasetId);
+    if (!s) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
+    let values: Float64Array;
+    try {
+      values = evaluateFormula(m.expression, s.ds, m.channels);
+    } catch (err) {
+      return this.error(m.job, 'formula', err instanceof Error ? err.message : 'The formula failed.');
+    }
+    if (m.store) {
+      const { channelId, name, unit } = m.store;
+      const channels = s.ds.channels.filter((c) => c.id !== channelId);
+      channels.push({ id: channelId, name, unit, kind: 'analog', values, precision: 'f64' });
+      this.addDataset({ ...s.ds, channels }, m.job);
+      this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: values.slice() });
+      this.kick();
+      return;
+    }
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: values }, [values.buffer as ArrayBuffer]);
+  }
+
+  private slice(m: Msg<'slice'>): void {
+    const s = this.datasets.get(m.datasetId);
+    if (!s) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
+    const n = axisLength(s.ds.time);
+    const i0 = Math.min(m.i0, n);
+    const i1 = Math.min(m.i1, n);
+    let out: Float64Array | Float32Array;
+    if (m.channelId === null) {
+      out = new Float64Array(i1 - i0);
+      for (let i = i0; i < i1; i++) out[i - i0] = timeAt(s.ds.time, i);
+    } else {
+      const ch = s.ds.channels.find((c) => c.id === m.channelId);
+      if (!ch) return this.error(m.job, 'unknown', `no channel ${m.channelId}`);
+      out = ch.values.slice(i0, Math.min(i1, ch.values.length));
+    }
+    this.post({ v: PROTOCOL_VERSION, type: 'slice', job: m.job, values: out }, [out.buffer as ArrayBuffer]);
+  }
+
+  // ---- Traces, frames and queries -------------------------------------------------------------------------------
+
+  /** The document's traces resolved over the datasets (the same objects while nothing they use changed). */
+  traces(): ResolvedTrace[] {
+    if (!this.doc) return [];
+    const list: PlotDataset[] = [];
+    for (const s of this.datasets.values()) list.push(s.ds);
+    return this.resolver.resolve(list, this.doc.traces, this.doc.waterfallOffset);
+  }
+
+  private analyse(m: Msg<'analyse'>): void {
+    const { key, job } = m;
+    const traces = this.traces();
+    const find = (id: string | undefined) => (id === undefined ? null : (traces.find((t) => t.config.id === id) ?? null));
+    const tr = find(key.traceId);
+    if (!tr) return this.error(job, 'unknown', `no trace ${key.traceId}`);
+    if (this.rev(tr.config.datasetId) !== key.dataRev) return this.error(job, 'stale', 'the data changed');
+    const ref = find(key.refTraceId);
+    if (key.refTraceId !== undefined && !ref) return this.error(job, 'unknown', `no trace ${key.refTraceId}`);
+    // The transforms are part of the key (they do not change the revision), and so is the channel a trace reads.
+    const keyStr = `${keyString(key)}|${traceKey(tr)}|${ref ? traceKey(ref) : ''}`;
+    const hit = this.jobs.cached(keyStr);
+    if (hit !== undefined) {
+      this.post({ v: PROTOCOL_VERSION, type: 'result', job, key, value: hit });
+      return;
+    }
+    this.jobs.start(
+      job,
+      keyStr,
+      analysisJob({ key, trace: tr, ref }),
+      (value) => this.post({ v: PROTOCOL_VERSION, type: 'result', job, key, value }),
+      (err) => this.error(job, 'analysis', err instanceof Error ? err.message : String(err))
+    );
+  }
+
+  private renderFrame(f: Msg<'frame'>): void {
+    const doc = this.doc;
+    if (!doc) return;
+    const t0 = this.now();
+    const { w, h } = f.size;
+    const surface = this.env.surface(Math.round(w * f.dpr), Math.round(h * f.dpr));
+    surface.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+    const figure = withView(doc.figure, f.view);
+    const layout = renderPlotBaseCanvas(surface.ctx, this.traces(), figure, w, h, {
+      isSiteDark: doc.isSiteDark,
+      cursors: f.cursors,
+      hoveredTraceId: f.hoveredTraceId,
+    });
+    this.layout = layout;
+    this.counts.frames++;
+    const bitmap = surface.frame();
+    this.post(
+      { v: PROTOCOL_VERSION, type: 'frame', seq: f.seq, docRev: f.docRev, bitmap, layout: snapshotOf(layout), ms: this.now() - t0, built: this.built() },
+      isBitmap(bitmap) ? [bitmap] : []
+    );
+  }
+
+  /** The layout of the last frame (queries are answered against what the page shows). */
+  lastLayout(): PlotLayout | null {
+    return this.layout;
+  }
+
+  private answerHover(q: Msg<'hover'>): void {
+    this.counts.hovers++;
+    const layout = this.layout;
+    const reply: Reply = { v: PROTOCOL_VERSION, type: 'hover', seq: q.seq, x: NaN, samples: null, snap: null, hit: null };
+    if (layout && layout.subplots.length > 0) {
+      const sub = layout.subplots.find((s) => q.py >= s.y && q.py <= s.y + s.height) ?? layout.subplots[0];
+      reply.x = mapPxToValue(q.px, layout.xDomain, sub.x, sub.width);
+      if (q.want.samples) {
+        reply.samples = sampleAllVisibleAtX(this.traces(), reply.x).map((s) => (s.digitalValue === undefined ? { traceId: s.traceId, y: s.y } : { traceId: s.traceId, y: s.y, digitalValue: s.digitalValue }));
+      }
+      if (q.want.snap) {
+        const p = snapPointToTrace(q.px, q.py, layout, q.snapMode, q.selectedTraceId);
+        if (p) reply.snap = { x: p.x, y: p.y, px: p.px, py: p.py, traceId: p.traceId, subplot: p.subplot, yAxis: p.yAxis };
+      }
+      if (q.want.hit) {
+        const hit = hitTestTrace(q.px, q.py, layout);
+        if (hit) reply.hit = { traceId: hit.trace.config.id, dist: hit.distPx };
+      }
+    }
+    this.post(reply);
+  }
+
+  private answerCursors(q: Msg<'cursors'>): void {
+    this.counts.cursors++;
+    const traces = this.traces();
+    const active = traces.find((t) => t.config.id === q.activeTraceId && t.kind === 'analog') ?? null;
+    const sA = resolveCursorSample(q.a, q.aTraceId, q.snapMode, active, traces);
+    const sB = resolveCursorSample(q.b, q.bTraceId, q.snapMode, active, traces);
+    const dx = q.b - q.a;
+    const rows = q.rows
+      ? traces
+          .filter((tr) => tr.kind === 'analog' && tr.config.visible)
+          .map((tr) => {
+            const ya = traceSampleAt(tr, q.a);
+            const yb = traceSampleAt(tr, q.b);
+            const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
+            const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
+            return { traceId: tr.config.id, ya, yb, dy, slope };
+          })
+      : [];
+    this.post({
+      v: PROTOCOL_VERSION,
+      type: 'cursorSamples',
+      seq: q.seq,
+      a: { traceId: sA.trace?.config.id ?? null, y: sA.y },
+      b: { traceId: sB.trace?.config.id ?? null, y: sB.y },
+      rows,
+    });
+  }
+
+  // ---- The drain ------------------------------------------------------------------------------------------------
+
+  private kick(): void {
+    if (this.scheduled) return;
+    this.scheduled = true;
+    this.env.schedule(() => this.drain());
+  }
+
+  /** True when frames, queries and jobs are all done. */
+  get idle(): boolean {
+    return !this.pendingFrame && !this.pendingHover && !this.pendingCursors && !this.jobs.busy;
+  }
+
+  drain(): void {
+    this.scheduled = false;
+    try {
+      const hover = this.pendingHover;
+      this.pendingHover = null;
+      if (hover) this.answerHover(hover);
+      const cursors = this.pendingCursors;
+      this.pendingCursors = null;
+      if (cursors) this.answerCursors(cursors);
+      const frame = this.pendingFrame;
+      this.pendingFrame = null;
+      if (frame) this.renderFrame(frame);
+      // Queries and frames that arrived meanwhile go before the next slice (they are served first next drain).
+      if (this.jobs.busy && !this.pendingHover && !this.pendingFrame && !this.pendingCursors) this.jobs.slice();
+    } catch (err) {
+      this.error(undefined, 'internal', err instanceof Error ? err.message : String(err));
+    }
+    if (!this.idle) this.kick();
+    else if (this.idles.length > 0) {
+      for (const seq of this.idles.splice(0)) this.post({ v: PROTOCOL_VERSION, type: 'idle', seq });
+    }
+  }
+}
+
+const traceKey = (tr: ResolvedTrace): string => {
+  const t = tr.transform;
+  return `${tr.config.datasetId}/${tr.config.channelId}/${t ? `${t.xOffset},${t.gain},${t.offset}` : ''}`;
+};
+
+/** The cache key of an analysis: its JSON with the members in a fixed order. */
+export function keyString(k: AnalysisKey): string {
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null]);
+}

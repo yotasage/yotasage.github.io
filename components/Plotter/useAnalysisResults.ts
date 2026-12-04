@@ -12,6 +12,7 @@ import { pickModeTrace } from '../../lib/plotter/layout';
 import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import { traceSampleAt, traceSamples, traceTimes } from '../../lib/plotter/traceData';
 import { computeStats } from '../../lib/plotter/stats';
+import { rangeYMinMax } from '../../lib/plotter/worker/analysis';
 import { CurveFitModel, CursorSnapMode, CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
 
 export type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'style';
@@ -31,30 +32,8 @@ export function useSettled<T>(value: T, ms: number): T {
   return settled;
 }
 
-/** Min and max of the finite samples in [lo, hi], as `computeStats` finds them, without copying or sorting. */
-export function rangeYMinMax(
-  tr: ResolvedTrace | null,
-  lo: number | undefined,
-  hi: number | undefined
-): { min: number; max: number } | null {
-  if (!tr || tr.kind !== 'analog') return null;
-  const { x, y } = tr;
-  const n = Math.min(x.length, y.length);
-  let min = Infinity;
-  let max = -Infinity;
-  let count = 0;
-  for (let i = 0; i < n; i++) {
-    const xv = x[i];
-    const yv = y[i];
-    if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
-    if (lo !== undefined && xv < lo) continue;
-    if (hi !== undefined && xv > hi) continue;
-    count++;
-    if (yv < min) min = yv;
-    if (yv > max) max = yv;
-  }
-  return count > 0 ? { min, max } : null;
-}
+/** Moved to lib/plotter/worker/analysis.ts (P3b2), where the data worker's Y-range job uses it too. */
+export { rangeYMinMax };
 
 export function useAnalysisResults(opts: {
   tab: AnalysisTab;

@@ -126,10 +126,30 @@ export function windowMinMax(
   if (!(out.min === out.min)) return out;
   mapMinMax(out, t);
   if (positiveOnly) {
-    if (out.max > 0) out.min = minPositive(p, values, a, b, t);
+    if (out.max > 0) out.min = windowMinPositive(p, values, a, b, t);
     else out.min = out.max = NaN;
   }
   return out;
+}
+
+const POS_WINDOWS = new WeakMap<Pyramid, Map<string, number>>();
+
+/**
+ * `minPositive` of a window, remembered per complete pyramid for the last 16 (window, gain, offset) when the map can
+ * open buckets (offset ≠ 0 or gain < 0: zoomed log auto-Y with an offset, P2c's leftover). The data worker answers
+ * that auto-Y in the frame's layout; a repeated frame of the same view (hover redraws, resizes) does not scan again.
+ */
+function windowMinPositive(p: Pyramid, values: Values, a: number, b: number, t: Transform): number {
+  if ((t.gain > 0 && t.offset === 0) || p.built !== p.n) return minPositive(p, values, a, b, t);
+  let m = POS_WINDOWS.get(p);
+  if (!m) POS_WINDOWS.set(p, (m = new Map()));
+  const key = `${a}|${b}|${t.gain}|${t.offset}`;
+  const hit = m.get(key);
+  if (hit !== undefined) return hit;
+  const r = minPositive(p, values, a, b, t);
+  if (m.size >= 16) m.clear();
+  m.set(key, r);
+  return r;
 }
 
 function scanWindow(values: Values, axis: TimeAxis, t: Transform, xMin: number, xMax: number, positiveOnly: boolean, out: MinMax): MinMax {

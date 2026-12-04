@@ -111,6 +111,10 @@ export async function resolve(specifier, context, nextResolve) {
         }
       }
     }
+    // A bare package loaded with a dynamic import (fflate in the npz reader): resolve it from the repo.
+    if (!specifier.startsWith('.') && !specifier.includes(':')) {
+      return await nextResolve(specifier, { ...context, parentURL: ${JSON.stringify(pathToFileURL(join(root, 'package.json')).href)} });
+    }
     throw err;
   }
 }
