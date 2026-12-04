@@ -62,7 +62,7 @@ Harness `npm run check` before: 28 PASS, 11 XFAIL (F31 ×2, F32, F33, F30 ×5, F
 | entry names | | no `..` part, no leading `/` or `\`, no drive letter, no control characters, at most 1024 characters |
 | `.npy` shape | | rows × columns × item size must fit in the bytes after the header |
 
-The largest fixtures stay inside: `gen-csv-100MB` (100 MB, 5 columns), `gen-10M-4ch` (10 M frames × 4 channels: 50 M numbers), `gen-vcd-large` (1 M transitions), `gen-raw-50MB`.
+Since P2a, `maxRows` is 2^28 and `maxValues` is replaced by a byte cap of 1.5 GiB at the precision setting (notes-P2.md, "Reader caps"). The largest fixtures stay inside: `gen-csv-100MB` (100 MB, 5 columns), `gen-10M-4ch` (10 M frames × 4 channels: 50 M numbers), `gen-vcd-large` (1 M transitions), `gen-raw-50MB`.
 
 **Checks per row of security.md §7**
 

@@ -149,7 +149,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | B3 | Security fixes (D33) | Done (B3a exports X1–X5, a7287f1; B3b imports I1–I5 and L2: F30, F34, F45; notes-B3.md) |
 | P1 | Main-thread quick wins (memo, tab gating, decoder cache, zoomed Y by pyramid, autosave split, transfers) | Done (P1a f130620: F5, F6 per frame, F7, F9, F10; P1b: F4 split, F11, F12, selection instead of sorts; B-LONG still over on the Analysis tabs, P3b; notes-P1.md) |
 | | **Checkpoint 1: the owner compares `plotter` with `main`; the owner uses the tool for a few days** (Claude run: does not wait, Q13) | |
-| P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | Not started |
+| P2 | Data model: time axis as start and step, transforms at draw time, precision setting (engine) | P2a done (time axes, uniform detection with tolerance 1e-2 of a step, precision setting, `PlotDataset` conversion, reader caps as a 1.5 GiB byte budget; notes-P2.md); P2b, P2c not started |
 | P3a–c | Data worker and `OffscreenCanvas` renderer: research, engine, page | Not started |
 | P4 | Streaming load with progress and Cancel | Not started |
 | P5 | Lazy loading and the first-load budget | Not started |

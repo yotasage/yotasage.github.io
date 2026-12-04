@@ -66,7 +66,9 @@ function npyBytes8() { return Buffer.concat([npyHeader('<f8', [4]), Buffer.from(
 const CASES = [
   ['CSV rows', { maxRows: 100 }, () => L.parseDelimitedText(csv(100, 3), 'a.csv'), () => L.parseDelimitedText(csv(101, 3), 'a.csv'), 'rows'],
   [`CSV columns (${CAP.maxChannels})`, null, () => L.parseDelimitedText(csv(2, CAP.maxChannels), 'a.csv'), () => L.parseDelimitedText(csv(2, CAP.maxChannels + 1), 'a.csv'), 'channels'],
-  ['CSV numbers (rows × columns)', { maxValues: 1000 }, () => L.parseDelimitedText(csv(100, 10), 'a.csv'), () => L.parseDelimitedText(csv(101, 10), 'a.csv'), 'values'],
+  ['CSV array bytes at 64-bit (rows × columns × 8)', { maxArrayBytes: 8000 }, () => L.parseDelimitedText(csv(100, 10), 'a.csv'), () => L.parseDelimitedText(csv(101, 10), 'a.csv'), 'values'],
+  ['CSV array bytes at 32-bit (X 8, others 4 bytes)', { maxArrayBytes: 8000, precision: 'f32' }, () => L.parseDelimitedText(csv(181, 10), 'a.csv'), () => L.parseDelimitedText(csv(182, 10), 'a.csv'), 'values'],
+  ['SPICE .raw array bytes, Auto (64-bit up to 20M points)', { maxArrayBytes: 8000, precision: 'auto' }, () => raw.parseSpiceRawBuffer(spice(3, 333), 'a.raw'), () => raw.parseSpiceRawBuffer(spice(3, 334), 'a.raw'), 'values'],
   ['CSV header length', { maxTextHeaderBytes: 200 }, () => L.parseDelimitedText(`h,${'y'.repeat(198)}\n1,2\n3,4`, 'a.csv'), () => L.parseDelimitedText(`h,${'y'.repeat(199)}\n1,2\n3,4`, 'a.csv'), 'header'],
   ['CSV mapper rows', { maxRows: 100 }, () => csvMap.parseDelimitedWithMapping(csv(100, 3), 'a.csv', { xColumn: 0, includeColumns: [1, 2] }), () => csvMap.parseDelimitedWithMapping(csv(101, 3), 'a.csv', { xColumn: 0, includeColumns: [1, 2] }), 'rows'],
   ['JSON rows', { maxRows: 100 }, () => L.parseJsonWaveform(JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ t: i, v: i }))), 'a.json'), () => L.parseJsonWaveform(JSON.stringify(Array.from({ length: 101 }, (_, i) => ({ t: i, v: i }))), 'a.json'), 'rows'],

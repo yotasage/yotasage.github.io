@@ -3,10 +3,29 @@
  * is refused with a `WaveformLimitError`, whose English message the FFT tool shows as it is and whose `code` and
  * `params` the plotter turns into its own words (`plotter.limit.<code>`, English and Norwegian). The limits are
  * generous: the harness's largest fixtures (a 100 MB CSV, a 10 M × 4 WAV, a VCD of 1 M transitions) stay well inside.
+ *
+ * Since P2a (docs/plotter/notes-P2.md) the numbers a file may hold follow the memory rule of performance.md §2: the
+ * arrays kept after reading may take at most `maxArrayBytes` (1.5 GiB) at the precision they are stored in (D9), with
+ * the X column counted as float64 (a time axis that is not uniform keeps its float64 samples). The FFT tool and the
+ * plotter until P2c read at `f64`; the plotter's worker sets its precision setting with `setReaderPrecision`.
  */
 
+/** The sample precision setting (D9): `auto` stores 32-bit above `AUTO_F32_ROWS` samples per channel. */
+export type StoragePrecision = 'auto' | 'f64' | 'f32';
+
+/** Above this many samples per channel, the `auto` precision stores 32-bit values (D9). */
+export const AUTO_F32_ROWS = 20_000_000;
+
+/** Bytes per stored value of a channel of `rows` samples at `precision`. */
+export function storedValueBytes(precision: StoragePrecision, rows: number): 8 | 4 {
+  return precision === 'f32' || (precision === 'auto' && rows > AUTO_F32_ROWS) ? 4 : 8;
+}
+
 export interface WaveformLimits {
-  /** Data rows of a text table, objects of a JSON array, points of a Touchstone or SPICE file, frames of a WAV. */
+  /**
+   * Data rows of a text table, objects of a JSON array, points of a Touchstone or SPICE file, frames of a WAV: 2^28,
+   * a bound on indices only; the memory a file may take is `maxArrayBytes`.
+   */
   maxRows: number;
   /** Columns of a text table or .npy, numeric keys of JSON, channels of a WAV, variables of a SPICE file. */
   maxChannels: number;
@@ -14,8 +33,10 @@ export interface WaveformLimits {
   maxSignals: number;
   /** Value changes of a VCD file. */
   maxTransitions: number;
-  /** Numbers a file may hold in all (rows × channels): 2^27, 1 GiB as float64. */
-  maxValues: number;
+  /** Bytes of arrays a file may keep after reading (performance.md §2): 1.5 GiB, at `precision`, X as float64. */
+  maxArrayBytes: number;
+  /** The precision the arrays will be stored at (D9); `f64` unless the plotter's worker sets its setting. */
+  precision: StoragePrecision;
   /** Header lengths: the first line of a text table, the header of a .npy, the definitions of a VCD. */
   maxTextHeaderBytes: number;
   maxNpyHeaderBytes: number;
@@ -27,11 +48,12 @@ export interface WaveformLimits {
 }
 
 const DEFAULT_LIMITS: Readonly<WaveformLimits> = Object.freeze({
-  maxRows: 20_000_000,
+  maxRows: 268_435_456,
   maxChannels: 4096,
   maxSignals: 4096,
   maxTransitions: 50_000_000,
-  maxValues: 134_217_728,
+  maxArrayBytes: 1_610_612_736,
+  precision: 'f64',
   maxTextHeaderBytes: 1_048_576,
   maxNpyHeaderBytes: 65_536,
   maxVcdHeaderBytes: 16_777_216,
@@ -47,7 +69,17 @@ export function waveformLimits(): Readonly<WaveformLimits> {
   return current;
 }
 
-/** The default limits, as recorded in docs/plotter/notes-B3.md. */
+/**
+ * Sets the precision the next reads are counted at (the plotter's worker, from the page's setting); the other limits
+ * stay. Returns the previous one.
+ */
+export function setReaderPrecision(precision: StoragePrecision): StoragePrecision {
+  const before = current.precision;
+  if (precision === 'auto' || precision === 'f64' || precision === 'f32') current = Object.freeze({ ...current, precision });
+  return before;
+}
+
+/** The default limits, as recorded in docs/plotter/notes-B3.md and notes-P2.md. */
 export const WAVEFORM_LIMITS: Readonly<WaveformLimits> = DEFAULT_LIMITS;
 
 /**
@@ -111,10 +143,25 @@ export function checkCount(code: WaveformLimitCode, count: number, limit: number
   if (!(count <= limit)) throw new WaveformLimitError(code, { limit: fmt(limit) });
 }
 
-/** Throws when `rows × channels` is over the limit of numbers in a file. */
-export function checkValues(rows: number, channels: number): void {
-  const { maxValues } = current;
-  if (!(rows * channels <= maxValues)) throw new WaveformLimitError('values', { limit: fmt(maxValues) });
+/**
+ * Bytes the arrays of `rows` × `columns` numbers keep after reading: the first column (X) as float64, the others at
+ * the precision in force.
+ */
+export function arrayBytes(rows: number, columns: number, precision: StoragePrecision = current.precision): number {
+  if (rows === 0 || columns === 0) return 0;
+  return rows * (8 + (columns - 1) * storedValueBytes(precision, rows));
+}
+
+/**
+ * Throws when `rows × columns` numbers (X included) would keep more than `maxArrayBytes` of arrays at the precision in
+ * force. The message gives the numbers a file with this many columns may hold.
+ */
+export function checkValues(rows: number, columns: number): void {
+  const { maxArrayBytes, precision } = current;
+  if (arrayBytes(rows, columns, precision) <= maxArrayBytes) return;
+  const perRow = 8 + Math.max(0, columns - 1) * storedValueBytes(precision, rows);
+  const limit = Math.floor(maxArrayBytes / perRow) * Math.max(1, columns);
+  throw new WaveformLimitError('values', { limit: fmt(limit) });
 }
 
 /** Throws when a header of `length` bytes is longer than `limit`. */
