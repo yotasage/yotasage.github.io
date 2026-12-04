@@ -2,20 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   IconCheck as Check,
   IconCopy as Copy,
-  IconMaximize as Maximize2,
   IconPlus as Plus,
+  IconResetView as ResetViewIcon,
   IconSave as SaveIcon,
   IconX as X,
 } from './PlotterIcons';
+import ModeTracePicker from './ModeTracePicker';
 import SiNumberInput from './SiNumberInput';
 import StyleExtrasSection from './StyleExtrasSection';
 import { useI18n } from '../../lib/ui/i18n';
 import { generateMatplotlibCode } from '../../lib/plotter/exporters';
 import { hasSubplotYLimits } from '../../lib/plotter/history';
+import { LEGEND_POSITION_OPTIONS, legendPositionPatch, legendPositionShown } from '../../lib/plotter/legend';
 import {
   CursorState,
   FigureConfig,
-  LegendPosition,
   ResolvedTrace,
   ShadedSpanItem,
   TickDirection,
@@ -262,23 +263,18 @@ export default function StyleAndAxesPanel({
           <label className={styles.fieldLabel}>{t('plotter.style.legend')}</label>
           <select
             className={styles.select}
-            value={figure.showLegend ? figure.legendPos : 'hidden'}
-            onChange={(e) =>
-              e.target.value === 'hidden'
-                ? onUpdateFigure({ showLegend: false })
-                : onUpdateFigure({
-                    showLegend: true,
-                    legendPos: e.target.value as LegendPosition,
-                    legendOffset: null,
-                  })
-            }
+            data-testid="plotter-legend-position"
+            value={legendPositionShown(figure)}
+            onChange={(e) => {
+              const opt = LEGEND_POSITION_OPTIONS.find((o) => o.value === e.target.value);
+              if (opt) onUpdateFigure(legendPositionPatch(opt.value));
+            }}
           >
-            <option value="top-right">Top right</option>
-            <option value="top-left">Top left</option>
-            <option value="bottom-right">Bottom right</option>
-            <option value="bottom-left">Bottom left</option>
-            <option value="outside-top">Outside top</option>
-            <option value="hidden">Hidden</option>
+            {LEGEND_POSITION_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {t(o.labelKey)}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -381,7 +377,7 @@ export default function StyleAndAxesPanel({
           </div>
           <div className={styles.toolbarGroup}>
             <button type="button" className={styles.toolBtn} onClick={onResetZoom}>
-              <Maximize2 size={12} />
+              <ResetViewIcon size={12} />
               {t('plotter.style.resetLimits')}
             </button>
             {hasLimits && (
@@ -562,6 +558,7 @@ export default function StyleAndAxesPanel({
       {/* Mode-specific controls: Eye / Histogram / X-Y */}
       {figure.mode === 'eye' && (
         <div className={styles.controlRow} style={{ marginBottom: 0 }}>
+          <ModeTracePicker traces={traces} figure={figure} onUpdateFigure={onUpdateFigure} />
           <div className={styles.field} style={{ width: '130px' }}>
             <label className={styles.fieldLabel}>{t('plotter.style.eyeUi')}</label>
             <SiNumberInput
@@ -600,6 +597,7 @@ export default function StyleAndAxesPanel({
 
       {figure.mode === 'histogram' && (
         <div className={styles.controlRow} style={{ marginBottom: 0 }}>
+          <ModeTracePicker traces={traces} figure={figure} onUpdateFigure={onUpdateFigure} />
           <div className={styles.field} style={{ width: '90px' }}>
             <label className={styles.fieldLabel}>{t('plotter.style.histBins')}</label>
             <input

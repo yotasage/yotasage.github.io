@@ -448,7 +448,7 @@ export function exportPlotSvg(
     } else {
       out.push(`<rect x="${legendBox.x.toFixed(1)}" y="${legendBox.y.toFixed(1)}" width="${legendBox.width.toFixed(1)}" height="${legendBox.height.toFixed(1)}" rx="6" fill="${theme.bg}" fill-opacity="0.93" stroke="${theme.legendBorder}" stroke-width="1"/>`);
       legendBox.items.forEach((it, idx) => {
-        const ry = legendBox.y + legendBox.padY + idx * legendBox.rowH + legendBox.rowH * 0.5;
+        const ry = legendBox.y + legendBox.itemY[idx];
         out.push(`<line x1="${(legendBox.x + legendBox.padX).toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(legendBox.x + legendBox.padX + 18).toFixed(1)}" y2="${ry.toFixed(1)}" stroke="${it.config.color}" stroke-width="2.2"${svgDash(it.config.lineStyle)}/>`);
         out.push(`<text x="${(legendBox.x + legendBox.padX + 24).toFixed(1)}" y="${(ry + 3.5).toFixed(1)}" font-size="${baseFont}" font-weight="500" fill="${theme.fg}">${escapeXml(it.config.label)}</text>`);
       });

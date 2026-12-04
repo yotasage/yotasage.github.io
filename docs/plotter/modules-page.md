@@ -24,22 +24,24 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 
 ## Bars around the canvas
 
-- [PlotStageToolbar.tsx](../../components/Plotter/PlotStageToolbar.tsx) (13.4 kB): two-row toolbar: left drawer toggle, mode, theme, snap, reset view, fullscreen (same icon, F17), shortcuts.
+- [PlotStageToolbar.tsx](../../components/Plotter/PlotStageToolbar.tsx) (13.4 kB): two-row toolbar: left drawer toggle, mode, theme, snap, reset view (`plotter-reset-view`, own icon since B1), fullscreen, shortcuts.
 - [CanvasToolRail.tsx](../../components/Plotter/CanvasToolRail.tsx) (3.0 kB): vertical tool rail with its own snap toggle (`plotter-tool-rail`, `plotter-snap-toggle`).
 - [PlotStageFooter.tsx](../../components/Plotter/PlotStageFooter.tsx) (17.5 kB): inline annotation bar (`plotter-inline-annot-bar`) and readout bar with active trace and limits (`plotter-readout-bar`).
 
 ## Side panels
 
 - [TracesAndInspectorPanel.tsx](../../components/Plotter/TracesAndInspectorPanel.tsx) (38.5 kB): left sidebar with tabs Data, Traces, Inspector (`sidebar-tab-*`); the left Inspector (swatch picker, opacity, marker size, formula, text box style).
-- [DataSidebarPanel.tsx](../../components/Plotter/DataSidebarPanel.tsx) (11.2 kB): open files (accepts `.csv .tsv .txt .raw .vcd .npy .npz .wav .json .s1p`–`.s8p`), presets, channel search, data table, workspace import (`plotter-data-panel`).
+- [DataSidebarPanel.tsx](../../components/Plotter/DataSidebarPanel.tsx) (11.2 kB): open files (accepts `.csv .tsv .txt .raw .vcd .npy .npz .wav .json .s1p`–`.s8p`), presets, channel search, data table, workspace import (`plotter-data-panel`); the Open files button reads "Opening…" while busy (F46, B1).
 - [RightInspectorPanel.tsx](../../components/Plotter/RightInspectorPanel.tsx) (27.6 kB): right Inspector with Properties and Style tabs: native colour input, deskew, gain, offset, fill-between, slice to digital, peak/pit jumps, cursor settings (`plotter-right-inspector`).
 - [SpanInspector.tsx](../../components/Plotter/SpanInspector.tsx) (6.7 kB): span label, opacity, follow cursors, delete.
-- [StyleAndAxesPanel.tsx](../../components/Plotter/StyleAndAxesPanel.tsx) (32.6 kB): figure style, axes, legend (F1), theme, bookmarks, Python code preview; mounted twice (F16).
+- [StyleAndAxesPanel.tsx](../../components/Plotter/StyleAndAxesPanel.tsx) (32.7 kB): figure style, axes, legend list from `LEGEND_POSITION_OPTIONS` (`plotter-legend-position`, B1), mode settings (with `ModeTracePicker` in Histogram and Eye), theme, bookmarks, Python code preview; mounted twice (F16).
+- [ModeTracePicker.tsx](../../components/Plotter/ModeTracePicker.tsx) (1.9 kB, B1): the trace Histogram or Eye mode draws (`plotter-mode-trace`), set in `figure.histogram.traceId` / `figure.eye.traceId` (F15).
 - [StyleExtrasSection.tsx](../../components/Plotter/StyleExtrasSection.tsx) (14.6 kB): eye render style, palette and mask, mini FFT, waterfall, decoders.
 
 ## Bottom panel
 
-- [AnalysisPanel.tsx](../../components/Plotter/AnalysisPanel.tsx) (37.3 kB): tabs Measurements, Matrix, Stats, Calc (formulas, chips F18), Style (second `StyleAndAxesPanel`); fit model, eye mask badge, quick shade between cursors; computes for every tab (F10).
+- [AnalysisPanel.tsx](../../components/Plotter/AnalysisPanel.tsx) (36.2 kB): tabs Measurements, Matrix, Stats, Calc (formula field `plotter-calc-expr`; eye tiles measure the Eye mode's trace), Style (second `StyleAndAxesPanel`); fit model, eye mask badge, quick shade between cursors; computes for every tab (F10).
+- [FormulaChips.tsx](../../components/Plotter/FormulaChips.tsx) (3.5 kB, B1): the Calculator's signal chips (`plotter-calc-signal-chips`, `data-ref` = the name inserted) and function chips (`plotter-calc-function-chips`): insert at the caret, wrap the selection (F18, F50).
 - [MultiTraceMatrix.tsx](../../components/Plotter/MultiTraceMatrix.tsx) (3.3 kB): measurement table across traces (`plotter-multi-trace-matrix`).
 
 ## Dialogs
@@ -60,4 +62,4 @@ The page, its components, styles and text, as of commit `1fa5977` (2026-12-04). 
 ## Styles and text
 
 - [styles/Plotter.module.css](../../styles/Plotter.module.css) (29.7 kB) and [styles/PlotterStudio.module.css](../../styles/PlotterStudio.module.css) (18.6 kB): about 370 uses of `var(--ds-*)` and about 50 raw colour values (to move to tokens in U-steps); dark minimap shade at `PlotterStudio.module.css:263` (F20).
-- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.3 kB): EN/NB strings; new strings go into a new part file.
+- [lib/ui/i18n/plotter.ts](../../lib/ui/i18n/plotter.ts) (35.7 kB, near the cap) and [plotterStudio.ts](../../lib/ui/i18n/plotterStudio.ts) (10.4 kB): EN/NB strings; new strings go into [plotterShell.ts](../../lib/ui/i18n/plotterShell.ts) (B1: legend positions, mode trace picker, chip tooltip, "Opening…").

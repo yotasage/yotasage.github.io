@@ -551,8 +551,21 @@ function drawLegend(
   roundedRectPath(ctx, box.x, box.y, box.width, box.height, 6);
   ctx.stroke();
 
+  // Lines between the lanes of a stacked plot (F14)
+  if (box.separators.length > 0) {
+    ctx.strokeStyle = theme.legendBorder;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const sy of box.separators) {
+      const yy = Math.round(box.y + sy) + 0.5;
+      ctx.moveTo(box.x + box.padX * 0.5, yy);
+      ctx.lineTo(box.x + box.width - box.padX * 0.5, yy);
+    }
+    ctx.stroke();
+  }
+
   box.items.forEach((it, idx) => {
-    const ry = box.y + box.padY + idx * box.rowH + box.rowH * 0.5;
+    const ry = box.y + box.itemY[idx];
     ctx.strokeStyle = it.config.color;
     ctx.lineWidth = 2.2;
     setDash(ctx, it.config.lineStyle);

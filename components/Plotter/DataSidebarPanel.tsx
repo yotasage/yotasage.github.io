@@ -102,7 +102,7 @@ export default function DataSidebarPanel({
             onClick={() => fileRef.current?.click()}
           >
             <IconUpload size={13} />
-            {isBusy ? t('plotter.export.working') : t('plotter.data.browse')}
+            {isBusy ? t('plotter.data.opening') : t('plotter.data.browse')}
           </button>
           <button
             type="button"

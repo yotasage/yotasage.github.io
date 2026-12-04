@@ -9,12 +9,13 @@ import { expect, guard, note, printSummary, section } from './lib.mjs';
 import { ROUTE, launchBrowser, session, startSite } from './ui-lib.mjs';
 import { runOpen } from './ui-open.mjs';
 import { runLegend } from './ui-legend.mjs';
+import { runPanels } from './ui-panels.mjs';
 import { runUndo } from './ui-undo.mjs';
 import { runKeys } from './ui-keys.mjs';
 import { runExport } from './ui-export.mjs';
 import { runHostile, hostileErrorAreas } from './ui-hostile.mjs';
 
-const ALL = [runOpen, runLegend, runUndo, runKeys, runExport, runHostile];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runKeys, runExport, runHostile];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

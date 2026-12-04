@@ -122,6 +122,15 @@ export const IconMaximize = (p: IconProps) => (
   </Svg>
 );
 
+/** Reset view (F17): a counter-clockwise arrow around the plot frame, unlike Fullscreen's outward arrows. */
+export const IconResetView = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8.27" />
+    <polyline points="3 3 3 8.27 8.27 8.27" />
+    <rect x={9} y={9} width={6} height={6} rx={1} />
+  </Svg>
+);
+
 export const IconDownload = (p: IconProps) => (
   <Svg {...p}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

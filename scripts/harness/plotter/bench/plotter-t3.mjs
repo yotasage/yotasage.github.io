@@ -1,8 +1,9 @@
 // T3 on the plotter (research.md §6): two captures of the same signal (t3-capture-a/b.csv), aligned on the rising
 // edge, their difference shown. Today there is no alignment (N4): the nearest a person can do is read the delay
 // between the two with the Analysis card's "Delay ref (t_pd)" (both captures are listed as "v [V]", in file order),
-// type it into the Calculator as `c1 - delay(c2, -<delay>)` (the signal chips insert "v [V]", which the formula
-// reader refuses, so the c1/c2 names of the placeholder are needed), and type it again into the right Inspector's
+// type it into the Calculator as `c1 - delay(c2, -<delay>)` (until B1 the signal chips inserted "v [V]", which the
+// formula reader refused; since B1 they insert "v [V]" quoted, at the caret; the session still types the formula
+// so the counts stay comparable with S2b), and type it again into the right Inspector's
 // Deskew field of capture B so the two are drawn on top of each other. Returns the actions, the work, the delay read
 // and the difference trace's RMS from the Statistics tab (read for the check only, not counted).
 

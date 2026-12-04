@@ -167,12 +167,16 @@ export interface EyeConfig {
   renderStyle?: EyeRenderStyle;
   palette?: EyePaletteId;
   mask?: EyeMaskConfig;
+  /** The trace folded into the eye; missing or not visible: the first visible trace (F15). */
+  traceId?: string | null;
 }
 
 export interface HistogramConfig {
   bins: number;
   density: boolean;
   showGaussianFit: boolean;
+  /** The trace whose values are counted; missing or not visible: the first visible trace (F15). */
+  traceId?: string | null;
 }
 
 export interface RegressionOverlayConfig {

@@ -653,7 +653,12 @@ export interface LegendBoxRect {
   rowH: number;
   padX: number;
   padY: number;
+  /** Every visible trace of every analog lane, lane by lane (F14). */
   items: ResolvedTrace[];
+  /** Centre of each item's row, measured from `y` (rows of later lanes sit below a separator). */
+  itemY: number[];
+  /** The lines between lanes, measured from `y`; empty with one lane. */
+  separators: number[];
   outsideTop: boolean;
 }
 
@@ -664,10 +669,18 @@ export function computeLegendBox(
   measureText?: (text: string) => number
 ): LegendBoxRect | null {
   if (!figure.showLegend || figure.legendPos === 'none') return null;
-  const sub = layout.subplots.find((s) => s.kind === 'analog') ?? layout.subplots[0];
-  if (!sub || sub.traces.length === 0) return null;
-  const items = sub.traces.filter((t) => t.config.visible);
-  if (items.length === 0) return null;
+  // One legend over all lanes, grouped by lane (F14): the visible traces of every analog subplot, in lane order.
+  const lanes = layout.subplots.filter((s) => s.kind === 'analog');
+  if (lanes.length === 0 && layout.subplots[0]) lanes.push(layout.subplots[0]);
+  const groups: { sub: SubplotRect; items: ResolvedTrace[] }[] = [];
+  for (const lane of lanes) {
+    const vis = lane.traces.filter((t) => t.config.visible);
+    if (vis.length > 0) groups.push({ sub: lane, items: vis });
+  }
+  if (groups.length === 0) return null;
+  const items = groups.flatMap((g) => g.items);
+  const sub = groups[0].sub;
+  const last = groups[groups.length - 1].sub;
 
   const fontSize = Math.max(9, Math.min(16, (figure.fontSize ?? 11.5)));
   const measure = measureText ?? ((s: string) => s.length * fontSize * 0.58);
@@ -687,6 +700,8 @@ export function computeLegendBox(
       padX: 8,
       padY: 4,
       items,
+      itemY: items.map(() => 10),
+      separators: [],
       outsideTop: true,
     };
   }
@@ -694,18 +709,34 @@ export function computeLegendBox(
   const rowH = Math.round(fontSize * 1.56);
   const padX = 10;
   const padY = 7;
+  const sepH = Math.round(rowH * 0.5);
+  const itemY: number[] = [];
+  const separators: number[] = [];
+  let cy = padY;
+  groups.forEach((g, gi) => {
+    if (gi > 0) {
+      separators.push(cy + sepH * 0.5);
+      cy += sepH;
+    }
+    for (let i = 0; i < g.items.length; i++) {
+      itemY.push(cy + rowH * 0.5);
+      cy += rowH;
+    }
+  });
   const maxTextW = Math.max(...items.map((it) => measure(it.config.label)), 32);
   const boxW = Math.min(sub.width * 0.54, maxTextW + 44);
-  const boxH = items.length * rowH + padY * 2;
+  const boxH = cy + padY;
+  const top = sub.y;
+  const bottom = last.y + last.height;
 
   let bx = sub.x + sub.width - boxW - 10;
-  let by = sub.y + 10;
+  let by = top + 10;
   if (figure.legendPos === 'upper-left') bx = sub.x + 10;
   else if (figure.legendPos === 'lower-left') {
     bx = sub.x + 10;
-    by = sub.y + sub.height - boxH - 10;
+    by = bottom - boxH - 10;
   } else if (figure.legendPos === 'lower-right') {
-    by = sub.y + sub.height - boxH - 10;
+    by = bottom - boxH - 10;
   }
 
   const dx = figure.legendOffset?.x ?? 0;
@@ -719,6 +750,8 @@ export function computeLegendBox(
     padX,
     padY,
     items,
+    itemY,
+    separators,
     outsideTop: false,
   };
 }
@@ -984,8 +1017,9 @@ export function hitTestLegendItem(
   const box = computeLegendBox(layout, figure);
   if (!box || box.outsideTop) return null;
   if (px < box.x || px > box.x + box.width || py < box.y || py > box.y + box.height) return null;
-  const row = Math.floor((py - box.y - box.padY) / box.rowH);
-  if (row < 0 || row >= box.items.length) return null;
+  const half = box.rowH * 0.5;
+  const row = box.itemY.findIndex((cy) => Math.abs(py - box.y - cy) <= half);
+  if (row < 0) return null;
   const swatchHit = px <= box.x + box.padX + 22;
   return { traceId: box.items[row].config.id, swatchHit };
 }

@@ -7,23 +7,24 @@ One line per file: what it does and its main exports, as of commit `1fa5977` (20
 - [types.ts](../../lib/plotter/types.ts) (17.5 kB): every type of the plotter: `PlotMode`, `PlotThemeId`, `LineStyle`, `MarkerShape`, `LegendPosition` (F1), `InteractionTool`, `CursorSnapMode`, `TraceConfig`, `FigureConfig` (mixes document and view state, architecture §3), annotations, markers, spans, eye and decoder settings, `ResolvedTrace`.
 - [presets.ts](../../lib/plotter/presets.ts) (19.8 kB): `createBaseFigure` (default figure) and `PLOTTER_PRESETS`, the built-in examples with generated data (RLC step at TT/FF/SS corners, 10 Gb/s SerDes eye, DAC output, RLC low-pass AC sweep, …).
 - [history.ts](../../lib/plotter/history.ts) (6.5 kB): pure undo stack `createHistory`, `pushHistory`, `undoHistory`, `redoHistory`, `canUndo`, `canRedo`; zoom history (`ZoomHistory`, `ZoomViewEntry`); per-subplot Y limits helpers. No gesture API yet (F2, B2).
-- [workspace.ts](../../lib/plotter/workspace.ts) (7.3 kB): `.ysplot.json` (`ysplot-v1`) `serializeWorkspace` / `deserializeWorkspace` (no validation of traces and figure, F30); `localStorage` autosave `ys.plotter.autosave.v1` for ≤ 60 000 points; style presets `ys.plotter.stylePresets.v1`.
+- [workspace.ts](../../lib/plotter/workspace.ts) (7.6 kB): `.ysplot.json` (`ysplot-v1`) `serializeWorkspace` / `deserializeWorkspace` (no validation of traces and figure, F30; old legend names read as new ones, B1); `localStorage` autosave `ys.plotter.autosave.v1` for ≤ 60 000 points; style presets `ys.plotter.stylePresets.v1`.
+- [legend.ts](../../lib/plotter/legend.ts) (3.2 kB, B1): `LEGEND_POSITION_OPTIONS` (every `LegendPosition` with its label key), `normalizeLegendPosition` / `normalizeFigureLegend` (old `top-right` … `hidden` → new names; used by `deserializeWorkspace` and the style presets), `legendPositionShown`, `legendPositionPatch`.
 - [idbAutosave.ts](../../lib/plotter/idbAutosave.ts) (2.3 kB): IndexedDB `yotasage_plotter_studio_v1` / store `sessions`, `saveAutosaveJson` / `loadAutosaveJson` (stores a JSON string; falls back to `localStorage` `ys_plotter_autosave_v1`) (F4).
 - [csvMapper.ts](../../lib/plotter/csvMapper.ts) (9.1 kB): `inspectDelimitedText` (preview, delimiter and decimal guess), `parseDelimitedWithMapping` (chosen columns, synthetic time from a sample rate), `parseTimestampSeconds`.
 
 ## lib/plotter/ — layout and rendering
 
-- [layout.ts](../../lib/plotter/layout.ts) (29.2 kB): `computePlotLayout` (subplots, domains, auto limits incl. the zoomed Y scan F7), `applyTraceTransforms` (copies arrays, F6), ticks (`niceLinearTicks`, `niceLogTicks`, `buildRemappedTicks`, `formatTickValue`), `mapValueToPx` / `mapPxToValue`, `decimateSeries` (pyramid, F8), `applyPartialLimits`; bounds cache `ARRAY_BOUNDS_CACHE`.
+- [layout.ts](../../lib/plotter/layout.ts) (29.2 kB): `computePlotLayout` (subplots, domains, auto limits incl. the zoomed Y scan F7), `applyTraceTransforms` (copies arrays, F6), ticks (`niceLinearTicks`, `niceLogTicks`, `buildRemappedTicks`, `formatTickValue`), `mapValueToPx` / `mapPxToValue`, `decimateSeries` (pyramid, F8), `applyPartialLimits`, `pickModeTrace` (the trace Histogram and Eye draw: `figure.histogram.traceId` / `figure.eye.traceId`, else the first visible; put first in the layout, B1); bounds cache `ARRAY_BOUNDS_CACHE`.
 - [pyramid.ts](../../lib/plotter/pyramid.ts) (5.5 kB): min/max pyramid `buildMinMaxPyramid`, `getOrBuildPyramid` (WeakMap on the `Float64Array`), `decimateWithPyramid`.
-- [engine.ts](../../lib/plotter/engine.ts) (36.6 kB): `renderPlotBaseCanvas` (grid, axes, traces, modes incl. histogram/XY/digital), `renderPlotOverlayCanvas`, `renderPlotCanvas`; histogram uses `traces[0]` (F15).
-- [engineExtras.ts](../../lib/plotter/engineExtras.ts) (20.6 kB): `drawEyeSubplot` (`traces[0]`), `drawMiniFftSubplot`, `drawFillBetweenBands`, `drawScientificFitOverlay`, `drawProtocolDecodersOverlay` (decodes per paint, F9), `drawHorizontalYCursors`.
+- [engine.ts](../../lib/plotter/engine.ts) (37.0 kB): `renderPlotBaseCanvas` (grid, axes, traces, modes incl. histogram/XY/digital), `renderPlotOverlayCanvas`, `renderPlotCanvas`; histogram and eye draw the subplot's first trace, the chosen one (F15, B1).
+- [engineExtras.ts](../../lib/plotter/engineExtras.ts) (20.6 kB): `drawEyeSubplot` (`traces[0]`, the chosen trace), `drawMiniFftSubplot`, `drawFillBetweenBands`, `drawScientificFitOverlay`, `drawProtocolDecodersOverlay` (decodes per paint, F9), `drawHorizontalYCursors`.
 - [overlayRenderer.ts](../../lib/plotter/overlayRenderer.ts) (25.3 kB): overlay drawing: hovered trace, markers and annotations, spans, cursor snap dots, transient drafts (`CanvasOverlayState`, `roundedRectPath`).
 - [richText.ts](../../lib/plotter/richText.ts) (4.5 kB): `V_{out}`-style rich text: `parseScientificRichText`, `expandScientificSymbols`, `measureRichTextCanvas`, `drawRichTextCanvas`, `renderRichTextSvgInner`.
 - [eyePersistence.ts](../../lib/plotter/eyePersistence.ts) (6.8 kB): eye heatmap image, palettes, mask polygon and test.
 
 ## lib/plotter/ — interaction and analysis
 
-- [interaction.ts](../../lib/plotter/interaction.ts) (32.6 kB): hit tests (cursor, span, marker, annotation, trace, axis strip), `snapPointToTrace`, `findSubplotAtPx`, box zoom, `computeLegendBox` (first analog subplot only, F14).
+- [interaction.ts](../../lib/plotter/interaction.ts) (33.8 kB): hit tests (cursor, span, marker, annotation, trace, axis strip), `snapPointToTrace`, `findSubplotAtPx`, box zoom, `computeLegendBox` (every analog lane's traces, lane by lane with `itemY` rows and `separators`, B1), `hitTestLegendItem`.
 - [cursors.ts](../../lib/plotter/cursors.ts) (13.7 kB): cursor model and operations: create at pointer, resolve descriptors, list visible, hit test, update, remove.
 - [extrema.ts](../../lib/plotter/extrema.ts) (6.2 kB): peak/pit search, `nearestIndexAtX`, threshold crossings, auto mid threshold.
 - [measurements.ts](../../lib/plotter/measurements.ts) (13.9 kB): `computeWaveformMeasurements` (Vpp, rms, frequency, rise, fall, …), `computePropagationDelay`, `computeEyeDiagram`, `sampleAtX`.
@@ -31,6 +32,7 @@ One line per file: what it does and its main exports, as of commit `1fa5977` (20
 - [curveFit.ts](../../lib/plotter/curveFit.ts) (9.7 kB): `computeScientificFit` (polynomial, exponential, Gaussian, damped sine, power; residuals).
 - [miniFft.ts](../../lib/plotter/miniFft.ts) (3.7 kB): `computeMiniFft` for the inset.
 - [decoders.ts](../../lib/plotter/decoders.ts) (7.3 kB): `sliceAnalogToDigital`, `decodeUart`, `decodeSpi`, `decodeI2c`, `decodeCan`.
+- [formulaInsert.ts](../../lib/plotter/formulaInsert.ts) (3.6 kB, B1): `formulaRefForSignal` (the name a signal chip inserts: bare when `math.ts` reads it as one identifier, else quoted, else `c<n>`), `insertSignal` (at the caret), `insertFunction` (wraps the selection).
 - [math.ts](../../lib/plotter/math.ts) (24.4 kB): formula parser and evaluator for derived traces (`evaluateWaveformExpression`, SI suffixes such as `meg`; no `eval`), `alignChannelToX`.
 
 ## lib/plotter/ — export and workers
@@ -55,6 +57,8 @@ One line per file: what it does and its main exports, as of commit `1fa5977` (20
 - [plotter.test.ts](../../lib/plotter/plotter.test.ts) (20.2 kB, 10 tests): CSV/TSV, SPICE `.raw` (ASCII and binary, real and complex), VCD, JSON, Touchstone, NPY, WAV readers; formula evaluator; statistics and regression; measurements; layouts, decimation and exports for every preset; cursor snapping; tick formats.
 - [studio.test.ts](../../lib/plotter/studio.test.ts) (18.1 kB, 13 tests): extrema and threshold search, pyramid peaks, eye heatmap and mask, propagation delay, decoders, formula extras, the five curve fits, mini FFT, rich text, multi-port Touchstone, studio helpers, multi-cursor engine.
 - [upgrades.test.ts](../../lib/plotter/upgrades.test.ts) (22.6 kB, 14 tests): SI number parsing, theme resolution, `decimateSeries`, DSP filters, history and zoom history, CSV mapper, workspace round trip, span export in all four exporters, span and cursor hit tests, marker labels, cross-subplot box zoom, view reset.
+
+- [fixes.test.ts](../../lib/plotter/fixes.test.ts) (B1, 6 tests): legend positions and old names (also through a workspace), legend corners, one legend over stacked lanes, the Histogram/Eye trace, chip names the formula reader accepts and inserts at the caret.
 
 Run by `npm test` (`scripts/run-unit-tests.mjs`).
 

@@ -5,6 +5,7 @@
 
 import { WaveformChannel, WaveformDataset } from '../waveforms/types';
 import { CursorState, FigureConfig, TraceConfig } from './types';
+import { normalizeFigureLegend } from './legend';
 
 export interface PlotterWorkspaceState {
   datasets: WaveformDataset[];
@@ -159,7 +160,8 @@ export function deserializeWorkspace(jsonText: string): PlotterWorkspaceState {
   return {
     datasets,
     traces: raw.traces,
-    figure: raw.figure,
+    // Legend positions saved by older versions (`top-right`, …, `hidden`) read as today's names (F1).
+    figure: normalizeFigureLegend(raw.figure),
     cursors: raw.cursors ?? { enabled: true, a: 0, b: 1 },
     selectedTraceId: raw.selectedTraceId ?? raw.traces[0]?.id ?? null,
   };
@@ -222,7 +224,11 @@ export function loadCustomStylePresets(): CustomStylePreset[] {
     const raw = window.localStorage.getItem(STYLE_PRESETS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as CustomStylePreset[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Style presets saved by older versions carry the old legend names (F1).
+    return (parsed as CustomStylePreset[]).map((p) =>
+      p && p.style && typeof p.style === 'object' ? { ...p, style: normalizeFigureLegend(p.style) } : p
+    );
   } catch {
     return [];
   }

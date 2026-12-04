@@ -22,6 +22,7 @@ import {
   IconLayers as Layers,
   IconMaximize as Maximize2,
   IconRedo as RedoIcon,
+  IconResetView as ResetViewIcon,
   IconSunPaper as PaperIcon,
   IconTrash as Trash2,
   IconUndo as UndoIcon,
@@ -329,9 +330,10 @@ export default function PlotStageToolbar({
             className={`${styles.toolBtn} ${styles.iconToolBtn}`}
             title={`${t('plotter.action.resetZoom')} (R)`}
             aria-label={t('plotter.action.resetZoom')}
+            data-testid="plotter-reset-view"
             onClick={onResetZoom}
           >
-            <Maximize2 size={13} />
+            <ResetViewIcon size={13} />
           </button>
 
           {totalPinsAndNotes > 0 && (

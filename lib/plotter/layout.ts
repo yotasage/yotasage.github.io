@@ -488,6 +488,21 @@ export function applyPartialLimits(
   return [lo, hi];
 }
 
+/**
+ * The trace Histogram or Eye mode draws (F15): the figure's chosen trace when it is visible, else the first visible
+ * one. `null` in other modes or when nothing is visible.
+ */
+export function pickModeTrace<T extends { config: { id: string; visible: boolean } }>(
+  traces: readonly T[],
+  figure: Pick<FigureConfig, 'mode' | 'histogram' | 'eye'>
+): T | null {
+  const chosen =
+    figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : undefined;
+  if (chosen === undefined) return null;
+  const visible = traces.filter((t) => t.config.visible);
+  return (chosen ? visible.find((t) => t.config.id === chosen) : undefined) ?? visible[0] ?? null;
+}
+
 /** Compute complete multi-subplot layout with exact domains and pixel boxes. */
 export function computePlotLayout(
   traces: ResolvedTrace[],
@@ -496,10 +511,15 @@ export function computePlotLayout(
   height: number,
   cursors?: CursorState
 ): PlotLayout {
-  const visible = traces.filter((t) => t.config.visible);
+  let visible = traces.filter((t) => t.config.visible);
   const isHistogram = figure.mode === 'histogram';
   const isEye = figure.mode === 'eye';
   const isXY = figure.mode === 'xy';
+  // Histogram and Eye draw the first trace of their subplot: put the chosen one first (F15).
+  if (isHistogram || isEye) {
+    const pick = pickModeTrace(visible, figure);
+    if (pick && pick !== visible[0]) visible = [pick, ...visible.filter((t) => t !== pick)];
+  }
 
   // Determine subplot groupings
   const groups = new Map<number, ResolvedTrace[]>();

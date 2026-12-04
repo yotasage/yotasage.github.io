@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Lock, TableProperties, XCircle } from './StudioIcons';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   IconChart as BarChart3,
   IconCalculator as Calculator,
@@ -8,6 +8,7 @@ import {
   IconSliders as SlidersHorizontal,
   IconSparkles as SparklesIcon,
 } from './PlotterIcons';
+import FormulaChips from './FormulaChips';
 import MultiTraceMatrix from './MultiTraceMatrix';
 import SiNumberInput from './SiNumberInput';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
@@ -16,6 +17,7 @@ import { computeScientificFit } from '../../lib/plotter/curveFit';
 import { findNextThresholdCrossing } from '../../lib/plotter/extrema';
 import { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
 import { resolveCursorSample } from '../../lib/plotter/interaction';
+import { pickModeTrace } from '../../lib/plotter/layout';
 import {
   computeEyeDiagram,
   computePropagationDelay,
@@ -60,28 +62,6 @@ interface AnalysisPanelProps {
   onAnnotateRiseTime: () => void;
 }
 
-const CALC_FUNCTIONS = [
-  'diff()',
-  'integ()',
-  'movavg(, 11)',
-  'savgol(, 11)',
-  'lowpass(, 1e3)',
-  'highpass(, 100)',
-  'bandpass(, 100, 1e4)',
-  'delay(, 1e-6)',
-  'db20()',
-  'unwrap()',
-  'detrend()',
-  'norm()',
-  'rms()',
-  'envelope()',
-  'clamp(, -1, 1)',
-  'atan2(, )',
-  'if( > 0, 1, 0)',
-  'abs()',
-  'sqrt()',
-];
-
 export default function AnalysisPanel({
   traces,
   activeTrace,
@@ -110,6 +90,7 @@ export default function AnalysisPanel({
   const [delayRefId, setDelayRefId] = useState<string>('');
 
   const [expr, setExpr] = useState('');
+  const exprInputRef = useRef<HTMLInputElement>(null);
   const [calcLabel, setCalcLabel] = useState('');
   const [calcUnit, setCalcUnit] = useState('');
   const [editingDerivedId, setEditingDerivedId] = useState<string | null>(null);
@@ -199,13 +180,15 @@ export default function AnalysisPanel({
     );
   }, [activeTrace, analogTraces, delayRefId]);
 
+  // The eye tiles measure the trace the Eye mode draws (F15), not the Analysis card's active trace.
   const eyeResult = useMemo(() => {
-    if (figure.mode !== 'eye' || !activeTrace || activeTrace.kind !== 'analog') return null;
-    const data = computeEyeDiagram(activeTrace.x, activeTrace.y, figure.eye);
+    const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, figure) : null;
+    if (!eyeTrace || eyeTrace.kind !== 'analog') return null;
+    const data = computeEyeDiagram(eyeTrace.x, eyeTrace.y, figure.eye);
     if (!data) return null;
     const mask = evaluateEyeMask(data.segments, figure.eye, data.metrics);
     return { metrics: data.metrics, mask };
-  }, [figure.mode, figure.eye, activeTrace]);
+  }, [figure, traces]);
 
   const eyeMetrics = eyeResult?.metrics ?? null;
   const eyeMaskRes = eyeResult?.mask ?? null;
@@ -813,6 +796,8 @@ export default function AnalysisPanel({
                 type="text"
                 className={`${styles.input} ${styles.inputMono}`}
                 placeholder={t('plotter.calc.exprPlaceholder')}
+                ref={exprInputRef}
+                data-testid="plotter-calc-expr"
                 value={expr}
                 onChange={(e) => setExpr(e.target.value)}
                 onKeyDown={(e) => {
@@ -895,41 +880,7 @@ export default function AnalysisPanel({
             </div>
           )}
 
-          <div style={{ marginTop: '0.6rem' }}>
-            <div className={styles.fieldLabel} style={{ marginBottom: '0.25rem' }}>
-              {t('plotter.calc.signalsHint')}
-            </div>
-            <div className={styles.signalChips}>
-              {signalNames.slice(0, 16).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={styles.signalChip}
-                  onClick={() => setExpr((prev) => (prev ? `${prev} ${name}` : name))}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ marginTop: '0.5rem' }}>
-            <div className={styles.fieldLabel} style={{ marginBottom: '0.25rem' }}>
-              {t('plotter.calc.funcsHint')}
-            </div>
-            <div className={styles.signalChips}>
-              {CALC_FUNCTIONS.map((fn) => (
-                <button
-                  key={fn}
-                  type="button"
-                  className={styles.signalChip}
-                  onClick={() => setExpr((prev) => (prev ? `${prev} + ${fn}` : fn))}
-                >
-                  {fn}
-                </button>
-              ))}
-            </div>
-          </div>
+          <FormulaChips signalNames={signalNames} inputRef={exprInputRef} expr={expr} setExpr={setExpr} />
         </div>
       )}
 

@@ -8,7 +8,7 @@ import {
   IconActivity,
   IconCopy,
   IconEyeOff,
-  IconMaximize,
+  IconResetView,
   IconPin,
   IconSparkles,
 } from './PlotterIcons';
@@ -227,7 +227,7 @@ export default function CanvasContextMenu({
           onClose();
         }}
       >
-        <IconMaximize size={13} />
+        <IconResetView size={13} />
         {t('plotter.action.resetZoom')}
       </button>
       <button

@@ -510,7 +510,7 @@ export async function exportPlotPdf(
       borderWidth: 0.8,
     });
     legendBox.items.forEach((it, idx) => {
-      const ry = legendBox.y + legendBox.padY + idx * legendBox.rowH + legendBox.rowH * 0.5;
+      const ry = legendBox.y + legendBox.itemY[idx];
       page.drawLine({
         start: { x: legendBox.x + legendBox.padX, y: toPdfY(ry) },
         end: { x: legendBox.x + legendBox.padX + 16, y: toPdfY(ry) },
