@@ -60,7 +60,7 @@ The key map of ux.md §3 from one table (`lib/plotter/keys.ts`) driving the hand
 
 ### X4: Import errors and smart defaults (engine + page)
 
-ux.md §5: error panels with line, column and fixes; skipped-line counts; defaults by unit, AC data as Bode lanes, digital lanes, palette, line width by density (D24).
+ux.md §5: error panels with line, column and fixes; skipped-line counts; timestamps with decimal-comma fractions as Norwegian Excel writes them (F44); defaults by unit, AC data as Bode lanes, digital lanes, palette, line width by density (D24).
 
 **Done when:** each messy fixture gives the expected message and fix; each example and fixture opens with the expected lanes and axes without a click (a table in the harness); `npm run verify` passes.
 
