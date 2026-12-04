@@ -131,3 +131,106 @@ float64 array) removes the peak; the plotter's worker should at least convert ch
   Autosave (`idbAutosave.ts`) stores `WaveformDataset` today: storing the `PlotDataset` (uniform axis as three numbers,
   Float32Array chunks) belongs with P3b's storage. Measure B-MEM in the browser on gen-10M-4ch once the pyramid of P2b
   is in. A refusal at the byte cap should offer 32-bit storage or every n-th sample (performance.md §2).
+
+## P2b
+
+Engine only, in `lib/plotter/data/` (framework-free, checked by unit tests and the harness); nothing existing imports
+the new modules yet: P2c wires them.
+
+### API
+
+- **`pyramid.ts`**: `Pyramid { n, built, levels: PyramidLevel { size, min, max, minPos }[], done, posCache }`. Base
+  bucket 8 samples, factor 8 (level k: buckets of 8^(k+1)); only complete buckets are stored (`floor(n / size)`), so
+  the ragged ends of any window are answered by finer levels and finally by the samples: every query is exact. The
+  arrays have the values' type (Float32Array levels for 32-bit data, exact since each stored number is a value). An
+  empty bucket (no finite value) is +Inf / −Inf; NaN and ±Infinity never enter min/max (as today's pyramid).
+  `minPos` (smallest positive value) from level 1 up; level 0 rereads its 8 samples. `PyramidBuilder(values)` with
+  `advance(end)` (progressive: fills every bucket inside `[0, end)`; queries clamp to `built`; chunks give the same
+  arrays as one build), `buildPyramid`, `buildPyramidChunked(values, chunk, onChunk(pyramid, built))`, `getPyramid`
+  (WeakMap per array, the replacement of `getOrBuildPyramid`), `pyramidBytes`, `rangeMinMax(p, values, a, b)`
+  (inclusive; full buckets of the coarsest level with one, then a descent at both ends: at most about 16 buckets per
+  level plus 14 samples), `rangeMinMaxT` / `mapMinMax` (through `y · gain + offset`, swapped for a negative gain),
+  `minPositive(p, values, a, b, { gain, offset })` (exact: buckets wholly above or below 0 after the map answer from
+  min/max, with gain > 0 and offset 0 a bucket crossing 0 answers from `minPos`, otherwise it is opened),
+  `minPositiveAll` (every sample, cached per `gain|offset`, architecture §6).
+- **`draw.ts`**: `Transform { xOffset, gain, offset }`, `IDENTITY_TRANSFORM`, `isIdentity`, `traceTransform(cfg, rank,
+  waterfallOffset)` (what `TraceResolver` applies: X offset, Y gain, Y offset + rank × waterfall for visible traces;
+  non-finite fields count as unset), `shiftedBound(axis, edge, xOffset, strict)` (first index with
+  `timeAt(i) + xOffset` ≥ / > edge: a raw guess, then galloping on the transformed times, so window edges equal those
+  of a materialised copy even when a large offset rounds many times together), `transformedXRange`,
+  `transformedBounds` (raw bounds mapped), `windowMinMax(p, values, axis, t, xMin, xMax, positiveOnly)` (zoomed
+  auto-Y; unsorted axes scanned), `columnEdge(xMin, xMax, columns, c)` = `xMin + c · ((xMax − xMin) / columns)`,
+  `columnStarts`, `columnMinMax(..., columns, buf, positiveOnly)` (into `buf.colMin` / `buf.colMax`; one pyramid level
+  per column, the one with the fewest reads: span / size + size), `SeriesBuffer` (reusable Float64Arrays `xs`, `ys`,
+  `length`, grown by doubling) and `drawSeries(p, values, axis, t, { xMin, xMax, columns }, buf)` → `'raw'` (every
+  finite sample of the window plus the neighbour outside each edge, transformed, when the window holds ≤ 2 per
+  column, or every sample when the axis is unsorted) or `'columns'` (neighbour before; per non-empty column its min
+  and max at the column centre, one point when equal, ordered first → A → B → last by least vertical travel;
+  neighbour after). The points are those of a materialised copy; non-positive ones included on a log axis (the
+  renderer clamps them, as today), because a column's smallest positive value after an offset can cost a scan.
+- **`digital.ts`**: `visibleTransitions(times, xMin, xMax, xOffset = 0)` → `[start, end)`: exactly the segments the
+  engine draws (`t1 < xMin || t0 > xMax` skipped), two bisections.
+- **`xy.ts`**: `XYReducer.reduce(x, y, { xMin, xMax, yMin, yMax, width, height, logX?, logY? }, { lines = true, n,
+  xMap, yMap })` → count; `indices` (Int32Array, `-1` = pen up). Keeps every point in a cell no earlier point fell in;
+  with lines also a point after a jump of more than one cell, and before a kept point whose predecessor was dropped,
+  a pen-up and that predecessor, so every drawn segment is an original one and every dropped one joins neighbouring
+  cells that are drawn already. Inputs of at most W·H points come back whole (the brief's "exact for small inputs").
+  Visited map reused (W·H bytes).
+
+### Checks and numbers
+
+- `lib/plotter/data/draw.test.ts` (8 tests, about 2 s): **10 000 random (transform, window, fixture) cases** on 30
+  synthetic fixtures (uniform and jittered sampled axes, 64-bit and 32-bit, four signal shapes, NaN and ±Infinity,
+  gains 1, negative, 0 and positive, offsets, X offsets up to ±500 s on µs data, windows beyond the edges, 1–400
+  columns, a quarter positive only): every column's min/max, the window's min/max and smallest positive and the
+  drawing series equal those of a materialised copy, exactly (every path taken ≥ 100 times); progressive = full
+  build on 40 arrays with queries on partial builds; `minPositive` and `rangeMinMax` on 1800 random ranges; bytes;
+  `shiftedBound` on 8000 edges; digital on 9000 windows; XY on 16 curves, both modes. All pass.
+- Harness `check-draw.mjs` (10 checks): 3360 more cases on gen-1M-2ch, LTspice `long` and `tran`, ngspice binary and
+  a WAV at both precisions (up to 2000 columns) PASS; progressive build of gen-1M-2ch in 65 537-sample chunks equals
+  one build PASS; B-MEM bytes; digital on gen-vcd-large PASS; XY on gen-xy-500k at 600 × 400: 500 000 → 81 184 points
+  (39 708 pen-ups), every one of 41 476 cells, 12 ms PASS. `npm run check`: 121 PASS, 0 FAIL, 0 XFAIL, 0 XPASS, 7 SKIP,
+  6 NOTE (16 s; the P2a NOTE on today's pyramid is gone). `npm run verify` passes.
+- **Pyramid bytes: 0.304 × values at 64-bit and at 32-bit** (2/7 for min/max, 1/56 for the smallest positive
+  values): 2.43 bytes per sample at 64-bit against today's 12.00; values + pyramid 10.43 MB per M samples per channel
+  at 64-bit (budget 10.5), 5.21 MB at 32-bit (budget 5.5).
+- **Node timings on gen-10M-4ch** (median, this PC; the NOTE line in `npm run check` repeats them):
+
+| | New (`data/pyramid.ts`, `draw.ts`) | Today (`pyramid.ts`) |
+|---|---|---|
+| Build, per 10M channel | 24–26 ms (64-bit and 32-bit) | 38–54 ms |
+| Pan frame, 4 channels, 1920 columns, whole record | 2.2–3.0 ms (32-bit 2.1–2.6) | 1.0–1.1 ms (approximate: whole buckets cross column edges) |
+| Pan frame, 10 % window | 1.4–1.9 ms | 1.1–1.2 ms |
+| Pan frame, 0.1 % window (raw samples) | 0.26 ms | — |
+| Pan frame with gain −2, offset 0.25, X offset 0.1 ms | 1.5–2.0 ms, no copy | a copy per channel and change: 14–17 ms and 80 MB |
+| `minPositive` over 4 × 10M, offset 0 / offset 0.1 on data crossing 0 | 0.03–0.07 ms / 54–57 ms (then cached by `minPositiveAll`) | `getArrayBounds` scan |
+
+The new frame is exact at every column edge and stays far inside B-PAN's 8 ms; today's is faster only because a
+bucket straddling a column boundary counts for both columns.
+
+### For P2c
+
+Replace the copies and old pyramid in the page's path (line numbers as of `2f67a65`):
+
+- `lib/plotter/traceResolve.ts:34-77` (`resolve`), `:79-121` (`transformed`): stop making transformed copies; `ResolvedTrace` carries the
+  channel's `axis` and `values` (and the `Pyramid` from `getPyramid`) plus `traceTransform(cfg, rank, wf)`; keep the
+  object-identity rules (a transform change makes a new trace object, the arrays stay). `applyTraceTransforms`
+  (`layout.ts:65-92`) goes with it (the harness's `applyTraceTransforms` check moves to `traceTransform`).
+- `lib/plotter/layout.ts:106-128` (`getArrayBounds` on transformed copies): Y bounds from `transformedBounds`, log
+  from `minPositiveAll`, X from `transformedXRange`; `:159-191` `windowMinMax` and its call at `:795` →
+  `data/draw.ts` `windowMinMax(p, values, axis, t, xMin, xMax, isLogAxis)`; bounds at `:670-677`, `:781-795`.
+- `lib/plotter/layout.ts:420-498` `decimateSeries` → `drawSeries` with a `SeriesBuffer` per trace (F8); its callers
+  `engine.ts:408`, `overlayRenderer.ts:123`, `engineExtras.ts:296-297`, `components/Plotter/OverviewMinimap.tsx:126`
+  (the FFT's `engineExtras.ts:200` can keep the old path or take an identity transform over a sampled axis). Columns =
+  the subplot's width in device pixels (today `maxBuckets` = 1.4 × CSS width).
+- `lib/plotter/engine.ts:159`, `:179` (digital loops) → `for (i = start; i < end; i++)` from `visibleTransitions`.
+- `lib/plotter/engine.ts:376-397` (XY) → `XYReducer.reduce(xSrc values, tr values, grid in device pixels, { lines })`,
+  drawing `indices` with `moveTo` after each `-1`; with gain/offset pass `xMap` / `yMap`.
+- `lib/plotter/pyramid.ts` can go once nothing imports it (the old harness checks of `decimateWithPyramid` and
+  `pyramidRangeMinMax` in `check-engine.mjs` go with it, `check-draw.mjs` keeps the comparison NOTE until then).
+- Progressive overview: the worker drives a `PyramidBuilder` while it loads and posts `built`; the minimap draws
+  `drawSeries` over `[0, built)`.
+- Known cost: `windowMinMax(..., positiveOnly)` and `columnMinMax(..., positiveOnly)` with an offset that moves data
+  across 0 open every crossing bucket (worst case a scan of the window, ~1.4 ns per sample); P2c should take the log
+  auto range from `minPositiveAll` (cached) when the window is the whole record and throttle zoomed log auto-Y to
+  the 120 ms rest of P1a, or leave it to the worker (P3).

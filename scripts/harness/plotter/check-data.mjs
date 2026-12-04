@@ -195,6 +195,5 @@ export async function runDataChecks() {
     // Auto above 20M samples per channel stores 32-bit (resolved, not allocated here).
     if (P.resolvePrecision('auto', 20_000_001) !== 'f32' || P.resolvePrecision('auto', n) !== 'f64') p.push('auto does not switch at 20M');
     expect('B-MEM arithmetic: each precision gives its array type and bytes on gen-10M-4ch; uniform time holds 0 bytes', p, rows.join('; '));
-    note('B-MEM pyramid today', 'lib/plotter/pyramid.ts still keeps float64 min/max and int32 indices per 4 samples (about 12 bytes per sample); the 0.29 × values pyramid is P2b, the measured B-MEM is P2c');
   });
 }

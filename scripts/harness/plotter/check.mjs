@@ -1,9 +1,10 @@
 // The plotter harness's Node checks (`npm run check`): readers on every fixture, history and gesture properties,
-// transforms, pyramid queries, the FFT handoff, the data model (uniform detection, lookup, precision), export escaping, workspace validation, archive and size limits
+// transforms, pyramid queries, the FFT handoff, the data model (uniform detection, lookup, precision; pyramid, draw-time transforms, digital and XY windows), export escaping, workspace validation, archive and size limits
 // (docs/plotter/milestones.md "Harness", security.md §7). Prints one line per check, then a summary table.
 // Exit 1 on any FAIL or XPASS (an expected failure that now passes: the step that fixed it flips the check).
 
 import { runDataChecks } from './check-data.mjs';
+import { runDrawChecks } from './check-draw.mjs';
 import { runEngineChecks } from './check-engine.mjs';
 import { runLimitChecks } from './check-limits.mjs';
 import { runLoaderChecks } from './check-loaders.mjs';
@@ -14,6 +15,7 @@ const t0 = performance.now();
 await runLoaderChecks();
 await runEngineChecks();
 await runDataChecks();
+await runDrawChecks();
 await runSecurityChecks();
 await runLimitChecks();
 
