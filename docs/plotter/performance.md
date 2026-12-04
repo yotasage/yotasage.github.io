@@ -64,7 +64,7 @@ Oscilloscope binaries (N1) cannot be made here: N1a finds sample files whose lic
 
 - **Frame times:** the renderer reports its own time per frame (`frame { ms }`); the harness also records `requestAnimationFrame` intervals on the page during a scripted pan of 120 frames.
 - **Long tasks:** a `PerformanceObserver` for `longtask` (Chromium) collects every main-thread task over 50 ms during the scripted session.
-- **Memory:** `performance.measureUserAgentSpecificMemory()` where available (needs cross-origin isolation, so the harness may run a special `next start` with COOP/COEP headers; **SPIKE S1**), otherwise the worker reports the bytes it holds.
+- **Memory:** `performance.measureUserAgentSpecificMemory()` where available (needs cross-origin isolation; S1c: the harness's Node proxy on 3027 adds COOP `same-origin` and COEP `require-corp` in front of `next start`, the page draws and opens files there, and the call works in Edge, split into window and worker; `perf-lib.mjs` `startIsolatedProxy`), otherwise the worker reports the bytes it holds.
 - **Start and JS size:** from the build output and a cold-cache navigation in the harness.
 - **A/B:** a budget a step claims to improve is judged by the interleaved A/B of [agent-workflow.md](../agent-workflow.md) against the commit before, because the machine's baseline drifts more than a step changes it.
 - **Developer overlay:** with `?perf=1`, the page shows frame time, points drawn, worker queue length and long-task count. It is never shown otherwise and costs nothing when off.

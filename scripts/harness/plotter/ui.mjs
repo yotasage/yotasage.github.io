@@ -5,11 +5,8 @@
 // its own context; then the session's network requests, storage keys, page errors and console errors are judged.
 // Prints one table; exit 1 on FAIL or XPASS. Later steps add areas: a `ui-<area>.mjs` exporting `run…(browser, base)`.
 
-import { spawn, spawnSync, execSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ROOT, expect, guard, note, printSummary, section } from './lib.mjs';
-import { PORT, ROUTE, launchBrowser, session } from './ui-lib.mjs';
+import { expect, guard, note, printSummary, section } from './lib.mjs';
+import { ROUTE, launchBrowser, session, startSite } from './ui-lib.mjs';
 import { runOpen } from './ui-open.mjs';
 import { runLegend } from './ui-legend.mjs';
 import { runUndo } from './ui-undo.mjs';
@@ -34,38 +31,8 @@ const SESSION_OK = /^yotasage:fft-handoff:/;
 const IDB_OK = /^yotasage_plotter_studio_v1$/;
 
 const t0 = performance.now();
-let base = process.argv[2];
-let server = null;
-const stopServer = () => {
-  if (!server) return;
-  try { execSync(process.platform === 'win32' ? `taskkill /pid ${server.pid} /T /F` : `kill ${server.pid}`, { stdio: 'ignore' }); } catch { /* gone */ }
-  server = null;
-};
-process.on('exit', stopServer);
-process.on('SIGINT', () => { stopServer(); process.exit(130); });
-
-const up = async (url) => { try { return (await fetch(url, { signal: AbortSignal.timeout(3000) })).ok; } catch { return false; } };
-
-if (!base) {
-  const keep = ['next-env.d.ts', 'AGENTS.md'].map((f) => join(ROOT, f)).filter(existsSync).map((f) => [f, readFileSync(f, 'utf8')]);
-  const build = () => spawnSync('npx next build', { cwd: ROOT, stdio: 'inherit', shell: true });
-  const tb = performance.now();
-  console.log('=== next build');
-  let b = build();
-  if (b.status !== 0) { console.log('=== next build failed once: retrying (Next.js stops the first build of an agent session on an advisory)'); b = build(); }
-  for (const [f, text] of keep) if (readFileSync(f, 'utf8') !== text) writeFileSync(f, text);
-  if (b.status !== 0) { console.log('FAILED next build'); process.exit(1); }
-  console.log(`=== built in ${((performance.now() - tb) / 1000).toFixed(0)} s`);
-  base = `http://localhost:${PORT}`;
-  if (await up(base + ROUTE)) { console.log(`Port ${PORT} is taken: stop what serves it first.`); process.exit(1); }
-  server = spawn(`npx next start -p ${PORT}`, { cwd: ROOT, shell: true, stdio: 'ignore' });
-  const until = Date.now() + 60000;
-  while (!(await up(base + ROUTE))) {
-    if (Date.now() > until) { console.log(`FAILED next start did not answer on ${PORT} within 60 s`); stopServer(); process.exit(1); }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-}
-base = base.replace(/\/$/, '');
+const site = await startSite(process.argv[2]);
+const base = site.base;
 const tr = performance.now();
 const { browser, name, version } = await launchBrowser();
 console.log(`=== ${name} ${version} against ${base}${ROUTE}`);
@@ -94,5 +61,5 @@ expect('no console error', cons.map((e) => `${e.area}: ${e.text}`));
 note('downloads', `${session.downloads.length}: ${session.downloads.map((d) => d.name).join(', ')}`);
 console.log(`=== browser checks took ${((performance.now() - tr) / 1000).toFixed(0)} s`);
 
-stopServer();
+site.stop();
 process.exit(printSummary(t0) ? 1 : 0);

@@ -2,7 +2,11 @@
 // (page errors, console errors, requests, storage keys), the page's state read from its own autosave, canvas pixels,
 // and waits that each end at a time limit. Every wait polls a condition; none sleeps blindly.
 
+import { spawn, spawnSync, execSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { ROOT } from './lib.mjs';
 
 export const PORT = 3026;
 export const ROUTE = '/plotter/main';
@@ -12,11 +16,49 @@ export const STAGE = '[data-testid=plotter-canvas-stage]';
 /** What the whole session saw; ui.mjs judges it at the end (security.md §7 L1, L3). */
 export const session = { requests: [], pageErrors: [], consoleErrors: [], storage: [], downloads: [] };
 
-export async function launchBrowser() {
+const up = async (url) => { try { return (await fetch(url, { signal: AbortSignal.timeout(3000) })).ok; } catch { return false; } };
+
+/**
+ * The site to test: `given` (a base URL) as it is, else `next build` at the repo root (retried once: Next.js may stop
+ * the first build of an agent session when the installed version has an advisory; next-env.d.ts and AGENTS.md are
+ * written back if the build changed them) and `next start` on PORT. Returns `{ base, stop }`; `stop` ends the server
+ * (also on exit and Ctrl+C). Exits the process when the build fails or the port is taken.
+ */
+export async function startSite(given) {
+  if (given) return { base: given.replace(/\/$/, ''), stop: () => {} };
+  const keep = ['next-env.d.ts', 'AGENTS.md'].map((f) => join(ROOT, f)).filter(existsSync).map((f) => [f, readFileSync(f, 'utf8')]);
+  const build = () => spawnSync('npx next build', { cwd: ROOT, stdio: 'inherit', shell: true });
+  const tb = performance.now();
+  console.log('=== next build');
+  let b = build();
+  if (b.status !== 0) { console.log('=== next build failed once: retrying (Next.js stops the first build of an agent session on an advisory)'); b = build(); }
+  for (const [f, text] of keep) if (readFileSync(f, 'utf8') !== text) writeFileSync(f, text);
+  if (b.status !== 0) { console.log('FAILED next build'); process.exit(1); }
+  console.log(`=== built in ${((performance.now() - tb) / 1000).toFixed(0)} s`);
+  const base = `http://localhost:${PORT}`;
+  if (await up(base + ROUTE)) { console.log(`Port ${PORT} is taken: stop what serves it first.`); process.exit(1); }
+  let server = spawn(`npx next start -p ${PORT}`, { cwd: ROOT, shell: true, stdio: 'ignore' });
+  const stop = () => {
+    if (!server) return;
+    try { execSync(process.platform === 'win32' ? `taskkill /pid ${server.pid} /T /F` : `kill ${server.pid}`, { stdio: 'ignore' }); } catch { /* gone */ }
+    server = null;
+  };
+  process.on('exit', stop);
+  process.on('SIGINT', () => { stop(); process.exit(130); });
+  const until = Date.now() + 60000;
+  while (!(await up(base + ROUTE))) {
+    if (Date.now() > until) { console.log(`FAILED next start did not answer on ${PORT} within 60 s`); stop(); process.exit(1); }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return { base, stop };
+}
+
+/** Edge headless, else Chrome, else Playwright's Chromium; `args` are extra command-line switches. */
+export async function launchBrowser(args = []) {
   const tried = [];
   for (const channel of ['msedge', 'chrome', undefined]) {
     try {
-      const browser = await chromium.launch({ channel, headless: true });
+      const browser = await chromium.launch({ channel, headless: true, args });
       return { browser, name: channel ?? 'playwright chromium', version: browser.version() };
     } catch (e) { tried.push(`${channel ?? 'chromium'}: ${String(e.message).split('\n')[0]}`); }
   }

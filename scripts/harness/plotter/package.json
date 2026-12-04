@@ -8,7 +8,7 @@
     "fixtures": "node fixtures/generate.mjs",
     "real": "node fixtures/make-real.mjs",
     "ui": "tsx ui.mjs",
-    "perf": "node -e \"console.log('npm run perf: written by S1b'); process.exit(0)\""
+    "perf": "tsx perf.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.10.0",
