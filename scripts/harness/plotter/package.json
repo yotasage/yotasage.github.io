@@ -9,7 +9,8 @@
     "real": "node fixtures/make-real.mjs",
     "ui": "tsx ui.mjs",
     "perf": "tsx perf.mjs",
-    "shots": "tsx shots.mjs"
+    "shots": "tsx shots.mjs",
+    "bench": "tsx bench.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.10.0",

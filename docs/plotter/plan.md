@@ -5,7 +5,7 @@
 | Page | `/plotter/main` (`pages/plotter/main.tsx`), live since 2026-11-28 |
 | Branch | These docs go on `main` (tag `plotter-plan`). From S0 on, Claude Code works on `plotter` (workstation) and Gemini 4 Neon on `main` (cloud), one commit per step; see "Two runs side by side" |
 | Written | 2026-12-04, from a planning chat: two outside reviews (Gemini 4 Neon, then Claude Sonnet 5.5 checking it against the code), the coordinator's own reading of the code, and the owner's goal and answers. Modelled on `docs/python/` |
-| Status | Plan written and answered (Q1–Q7, 2026-12-04). S0 and S1 done on `plotter` (Claude run, 2026-12-04) except the owner's keep-or-move of the budgets. Next: S2 |
+| Status | Plan written and answered (Q1–Q7, 2026-12-04). S0, S1 and S2 done on `plotter` (Claude run, 2026-12-04); S1 waits only for the owner's keep-or-move of the budgets. Next: B1 |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R9). A decision marked **Approved** was recommended in the chat and agreed by the owner on 2026-12-04; **Proposed** waits for the owner; **Deferred** waits for the owner's go. Facts carry a label: **Verified** (read in the code on 2026-12-04, with `file:line`), **Reported** (claimed by a review, not checked by the coordinator), **General knowledge** (confirm in the named step before relying on it). [findings.md](findings.md) holds every finding with its label and the step that fixes it.
 
@@ -142,7 +142,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 |---|---|---|
 | S0 | Survey: measure the page, check every Reported finding, browser capabilities, ports (research) | Done (Claude, 2026-12-04; notes-S0.md) |
 | S1 | Harness, fixtures (generated and real), `modules-harness.md`, `test-files.md`, baseline numbers | Done except the owner's budget decision (Claude, 2026-12-04; notes-S1.md) |
-| S2 | Screenshot matrix and baseline benchmark | Not started |
+| S2 | Screenshot matrix and baseline benchmark | Done (Claude, 2026-12-04; notes-S2.md) |
 | B1 | Small bug fixes (legend values, legend over lanes, chips at the caret, icons, hint text) | Not started |
 | B2 | Undo model (D3, D4, D37, D41) | Not started |
 | B3 | Security fixes (D33) | Not started |
