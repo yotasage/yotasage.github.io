@@ -54,7 +54,7 @@ Create the harness, the fixture generator (generated files, plus `fixtures/make-
 - Legend options from a typed constant list of `LegendPosition` with labels; no cast (F1). Read old saved values (`top-right` …, `hidden`) as their new names.
 - Legend over all lanes: one legend grouped by lane (F14).
 - Histogram and Eye show which trace they use, with a picker in the mode's settings (F15; several traces in N5).
-- Formula chips insert at the caret, or wrap the selection (F18).
+- Formula chips insert at the caret, or wrap the selection (F18), and insert names the formula parser accepts (F50).
 - Distinct icons for Reset view and Fullscreen (F17); hint text that matches the behaviour (F24).
 
 **Done when:** the expected failures for F1 and F14 pass; a unit test covers old legend values; `npm run verify` passes.
