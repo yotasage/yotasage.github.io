@@ -67,7 +67,7 @@ Gesture API and labels in `lib/plotter/history.ts` (architecture §4); separate 
 
 ### B3: Security fixes (engine)
 
-`lib/plotter/escape.ts` and its use in every exporter (X1–X5), workspace schema validation (I1, L2), archive and size limits (I2, I3), the greps of I4 and I5 in the harness.
+`lib/plotter/escape.ts` and its use in every exporter (X1–X5), workspace schema validation (I1, L2; missing fields filled from the defaults, F45), archive and size limits (I2, I3), the greps of I4 and I5 in the harness.
 
 **Done when:** every security.md §7 row for I1–I5 and X1–X5 passes; the exported Python and TikZ of the hostile labels fixture parse and keep the labels as text; `npm run verify` passes.
 
