@@ -168,6 +168,10 @@ panel with its fixes, precision offers; the budgets in the browser).
   (10.1 ms, slice 8.8 ms; P4a measured 8.6 ms): the slice that allocates the binary columns at once (P4a "Left and
   limits") is near the bound. The overview costs ≈ 0.1 ms and runs in its own task. In the browser B-OPEN-RAW shows no
   long task.
+- **Coordinator fix after P4b:** the binary readers (WAV, `.npy`, SPICE `.raw`) now allocate their columns one per
+  slice (`ColumnSink` with `lazy` and `allocateSliced`), and check-stream holds the reader's own slices to 10 ms and the
+  event-loop gap, which also holds Node's garbage collection, to one 16 ms frame. `npm run check`: 151 PASS, 0 FAIL;
+  `npm run ui` in Edge: 150 PASS, 1 XFAIL (F44); `npm run verify` passes.
 
 ### Left and limits
 

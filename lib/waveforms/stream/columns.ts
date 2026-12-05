@@ -24,7 +24,12 @@ export class ColumnSink implements ColumnsView {
    * `capColumns` the columns the byte cap counts (X included), as the whole-file reader counts them. With `exact`
    * the capacity is the row count (binary formats: checked, precision chosen for it, never grown).
    */
-  constructor(nChannels: number, setting: StoragePrecision, capacity: number, private readonly capColumns = nChannels + 1, exact = false) {
+  /** Rows still to allocate when the sink was made with `lazy` (see `allocateSliced`). */
+  private pending = -1;
+  private readonly nChannels: number;
+
+  constructor(nChannels: number, setting: StoragePrecision, capacity: number, private readonly capColumns = nChannels + 1, exact = false, lazy = false) {
+    this.nChannels = nChannels;
     this.setting = setting;
     const lim = waveformLimits();
     let cap = Math.max(0, Math.floor(capacity));
@@ -38,8 +43,31 @@ export class ColumnSink implements ColumnsView {
       this.f32 = setting === 'f32';
       if (setting === 'auto') cap = Math.min(cap, AUTO_F32_ROWS);
     }
+    if (lazy) {
+      // Binary formats know their full size up front; allocating every column at once can take longer than one slice,
+      // so `allocateSliced` makes them one at a time.
+      this.pending = cap;
+      this.x = new Float64Array(0);
+      this.channels = [];
+      return;
+    }
     this.x = new Float64Array(cap);
     this.channels = Array.from({ length: nChannels }, () => (this.f32 ? new Float32Array(cap) : new Float64Array(cap)));
+  }
+
+  /** Allocates the columns of a `lazy` sink one by one, pausing between them when the slice is due. */
+  async allocateSliced(ticker: { tick(): Promise<void> }): Promise<void> {
+    if (this.pending < 0) return;
+    const cap = this.pending;
+    this.pending = -1;
+    this.x = new Float64Array(cap);
+    await ticker.tick();
+    const channels: ColumnArray[] = [];
+    for (let i = 0; i < this.nChannels; i++) {
+      channels.push(this.f32 ? new Float32Array(cap) : new Float64Array(cap));
+      await ticker.tick();
+    }
+    this.channels = channels;
   }
 
   get capacity(): number {

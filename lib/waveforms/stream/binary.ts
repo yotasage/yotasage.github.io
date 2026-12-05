@@ -99,7 +99,8 @@ export async function streamWav(source: ByteSource, filename: string, options: P
   if (nFrames < 2) throw new Error('WAV file contains fewer than 2 samples.');
   const lim = waveformLimits();
   checkCount('channels', numChannels, lim.maxChannels);
-  const sink = new ColumnSink(numChannels, options.precision ?? 'f64', nFrames, numChannels + 1, true);
+  const sink = new ColumnSink(numChannels, options.precision ?? 'f64', nFrames, numChannels + 1, true, true);
+  await sink.allocateSliced(ticker);
   const x = sink.x;
   const ch = sink.channels;
   await ticker.tick();
@@ -162,7 +163,8 @@ export async function streamNpy(source: ByteSource, filename: string, options: P
   const nRows = L.dims[0];
   const nCols = L.dims.length === 2 ? L.dims[1] : 1;
   if (!(L.typeCode in GETTERS)) return wholeRead(parseNpyBuffer(await readAll(source), filename, options));
-  const sink = new ColumnSink(nCols, options.precision ?? 'f64', nRows, nCols + 1, true);
+  const sink = new ColumnSink(nCols, options.precision ?? 'f64', nRows, nCols + 1, true, true);
+  await sink.allocateSliced(ticker);
   const x = sink.x;
   const ch = sink.channels;
   const get = GETTERS[L.typeCode];
@@ -242,7 +244,8 @@ export async function streamSpiceRaw(source: ByteSource, filename: string, runLa
   const { nVars, meta, useMixedFloat32, isDouble, stride } = L;
   const points = L.points;
   // X is column 0 of the reader (float64); the variables after it are the channels.
-  const sink = new ColumnSink(nVars - 1, precision, points, nVars, true);
+  const sink = new ColumnSink(nVars - 1, precision, points, nVars, true, true);
+  await sink.allocateSliced(ticker);
   const x = sink.x;
   const ch = sink.channels;
   await ticker.tick();

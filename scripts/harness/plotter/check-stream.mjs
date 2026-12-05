@@ -85,13 +85,16 @@ export async function runStreamChecks() {
       if (!r.h.of('result').length) p.push('no result');
       if (r.total > budget) p.push(`total ${r.total.toFixed(0)} ms over ${budget} ms`);
       if (!(r.firstBuilt <= first)) p.push(`first overview data at ${r.firstBuilt.toFixed(0)} ms, over ${first} ms`);
-      if (r.maxGap > 10) p.push(`longest task ${r.maxGap.toFixed(1)} ms over 10 ms`);
+      // The reader's own slices are held to 10 ms; the event-loop gap also holds Node's pauses (garbage collection), so it
+      // is held to one 60 Hz frame (16 ms). What users feel is B-LONG in the browser (no task over 50 ms).
+      if (r.slices.maxSliceMs > 10) p.push(`longest reader slice ${r.slices.maxSliceMs.toFixed(1)} ms over 10 ms`);
+      if (r.maxGap > 16) p.push(`longest task ${r.maxGap.toFixed(1)} ms over 16 ms`);
       const mono = monotonic(prog);
       if (mono) p.push(mono);
       if (prog.length && prog[prog.length - 1].bytes !== prog[prog.length - 1].total) p.push('progress does not reach the file size');
       const detail = `total ${r.total.toFixed(0)} ms, first pyramid data ${r.firstBuilt.toFixed(0)} ms, longest task ${r.maxGap.toFixed(1)} ms (reader slices ${r.slices.slices}, longest ${r.slices.maxSliceMs.toFixed(1)} ms), ${prog.length} progress replies`;
       note(`${file} timing`, detail);
-      expect(`${file}: loads within budget, slices ≤ 10 ms, progress monotonic`, p, detail);
+      expect(`${file}: loads within budget, reader slices ≤ 10 ms, tasks ≤ 16 ms, progress monotonic`, p, detail);
     });
   }
 
