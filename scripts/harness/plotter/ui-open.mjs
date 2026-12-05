@@ -6,7 +6,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { OUT, REAL, expect, expectFail, note, parseLikeWorker, readAb, section, skip } from './lib.mjs';
-import { closeArea, diffBox, frames, openArea, openFiles, snap, traceListText } from './ui-lib.mjs';
+import { applyFix, closeArea, diffBox, frames, openArea, openFiles, snap, traceListText } from './ui-lib.mjs';
 
 const FILES = [
   { path: join(OUT, 'gen-1M-2ch.npz') },
@@ -14,7 +14,8 @@ const FILES = [
   { path: join(OUT, 'gen-xy-500k.csv') },
   { path: join(OUT, 'gen-raw-50MB.raw') },
   // Timestamp first column with decimal-comma fractions: every X value is NaN today, nothing is drawn (F44).
-  { path: join(OUT, 'gen-csv-messy.csv'), drawFinding: 'F44' },
+  // P4b: the first read stops at line 1042 (the error card); its "Skip lines" fix loads it.
+  { path: join(OUT, 'gen-csv-messy.csv'), drawFinding: 'F44', fix: 'skip-bad-lines' },
   { path: join(REAL, 'ngspice_tran_binary.raw') },
   { path: join(REAL, 'ngspice_ac_ascii.raw') },
   { path: join(REAL, 'ngspice_loop_ascii.raw') },
@@ -33,7 +34,8 @@ async function openOne(browser, base, f) {
   const { context, page } = await openArea(browser, base, `open:${name}`);
   try {
     const before = await snap(page, 'preset');
-    const r = await openFiles(page, [f.path], f.limit ?? 30000);
+    let r = await openFiles(page, [f.path], f.limit ?? 30000);
+    if (f.fix && r.done && !r.done.ok && r.done.fixes?.includes(f.fix)) r = await applyFix(page, f.fix, 30000);
     const mb = (statSync(f.path).size / 1e6).toFixed(1);
     if (!r.done) {
       if (f.limit) note(`${name} (${mb} MB) opens within ${f.limit / 1000} s`, `not loaded after ${(r.ms / 1000).toFixed(1)} s (S1c measures it)`);

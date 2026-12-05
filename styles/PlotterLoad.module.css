@@ -1,0 +1,173 @@
+/* The plotter's load panel (P4b): progress with the early overview and Cancel, the import error panel, notes. */
+
+.dock {
+  position: absolute;
+  top: 3.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(30rem, calc(100% - 1.5rem));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.card {
+  pointer-events: auto;
+  background: var(--ds-surface-elevated, var(--ds-surface-solid));
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+  padding: 0.7rem 0.85rem;
+  color: var(--ds-ink);
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.error {
+  border-color: var(--ds-bad);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.error .name {
+  color: var(--ds-bad);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--ds-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bar {
+  appearance: none;
+  width: 100%;
+  height: 0.45rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--ds-well);
+  overflow: hidden;
+}
+
+.bar::-webkit-progress-bar {
+  background: var(--ds-well);
+  border-radius: 999px;
+}
+
+.bar::-webkit-progress-value {
+  background: var(--ds-accent);
+  border-radius: 999px;
+}
+
+.bar::-moz-progress-bar {
+  background: var(--ds-accent);
+  border-radius: 999px;
+}
+
+.preview {
+  width: 100%;
+  height: 4.5rem;
+  display: block;
+  background: var(--ds-well);
+  border-radius: var(--ds-radius-sm);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.btn {
+  font: inherit;
+  font-size: 0.76rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--ds-radius-ctrl, var(--ds-radius-sm));
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-solid);
+  color: var(--ds-ink);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--ds-well-hover, var(--ds-well));
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 1px;
+}
+
+.primary {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: var(--ds-accent-ink);
+}
+
+.primary:hover {
+  background: var(--ds-accent);
+  filter: brightness(1.08);
+}
+
+.where {
+  font-weight: 600;
+}
+
+.excerpt {
+  font-family: var(--ds-font-mono);
+  font-size: 0.74rem;
+  background: var(--ds-well);
+  border-radius: var(--ds-radius-sm);
+  padding: 0.25rem 0.45rem;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--ds-ink-2);
+  font-size: 0.74rem;
+}
+
+.note {
+  border-color: var(--ds-warn);
+  background: var(--ds-warn-soft, var(--ds-surface-solid));
+}
+
+.offer {
+  border: 1px solid var(--ds-accent);
+  background: var(--ds-accent-soft);
+  border-radius: var(--ds-radius-sm);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.74rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: -0.1rem 0 0.4rem;
+}

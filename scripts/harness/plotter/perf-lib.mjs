@@ -17,6 +17,7 @@ import { CANVAS } from './ui-lib.mjs';
  *   `bytes` an ArrayBuffer's size (a chunk of samples, P1b), else 0).
  * - `__loadedAt`: page time when a toast with "Loaded" first appears after `__loadedAt` was reset to null;
  *   `__loadDrawnAt`: two animation frames later (the base canvas effect of that commit has run by then).
+ * - `__previewAt` (P4b): page time when the load panel's early overview first appears after it was reset to null.
  * - `watchDraw`: `__drawnAt`, page time of the first animation frame whose base canvas has trace colours.
  */
 export function PERF_INIT({ watchDraw = false } = {}) {
@@ -41,7 +42,10 @@ export function PERF_INIT({ watchDraw = false } = {}) {
     try { return put.apply(this, a); } finally { window.__puts.push({ at: t, dur: performance.now() - t, len: typeof a[0] === 'string' ? a[0].length : -1, bytes: a[0] instanceof ArrayBuffer ? a[0].byteLength : 0 }); }
   };
   window.__loadedAt = null;
+  window.__previewAt = null;
   const seen = () => {
+    // P4b: the load panel's early overview (the first picture of the data while the file arrives).
+    if (window.__previewAt === null && document.querySelector('[data-testid=plotter-load-preview]')) window.__previewAt = performance.now();
     if (window.__loadedAt === null && [...document.querySelectorAll('[role=status]')].some((e) => /Loaded/.test(e.textContent))) {
       window.__loadedAt = performance.now();
       window.__loadDrawnAt = null;

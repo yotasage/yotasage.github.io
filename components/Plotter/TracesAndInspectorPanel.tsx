@@ -15,6 +15,7 @@ import {
   IconType as TypeIcon,
 } from './PlotterIcons';
 import ColorSwatchPicker from './ColorSwatchPicker';
+import type { FileLoader } from './fileLoad';
 import DataSidebarPanel from './DataSidebarPanel';
 import SpanInspector from './SpanInspector';
 import { useI18n } from '../../lib/ui/i18n';
@@ -45,6 +46,7 @@ interface TracesAndInspectorPanelProps {
   isSiteDark: boolean;
   isBusy: boolean;
   parseError: string | null;
+  loader: FileLoader;
   activeTab: SidebarTabId;
   selectedTraceId: string | null;
   selectedItem: SelectedCanvasItem | null;
@@ -80,6 +82,7 @@ export default function TracesAndInspectorPanel({
   isSiteDark,
   isBusy,
   parseError,
+  loader,
   activeTab,
   selectedTraceId,
   selectedItem,
@@ -242,6 +245,7 @@ export default function TracesAndInspectorPanel({
           datasets={datasets}
           traces={traces}
           parseError={parseError}
+          loader={loader}
           isBusy={isBusy}
           onUploadFiles={onUploadFiles}
           onOpenCsvMapper={onOpenCsvMapper}

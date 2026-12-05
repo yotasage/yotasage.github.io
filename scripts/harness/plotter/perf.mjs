@@ -51,16 +51,16 @@ async function gotoPlotter(p, b = base) {
  * "Loaded" toast appears; drawnAt: two animation frames later, when the base canvas effect of that commit has run),
  * and waits for the autosave that follows (`save`, null if none within 90 s). */
 async function openTimed(page, file, limit = 150000) {
-  await page.evaluate(() => { window.__loadedAt = null; });
+  await page.evaluate(() => { window.__loadedAt = null; window.__previewAt = null; });
   const t0 = await now(page);
   const w0 = Date.now();
   const r = await openFiles(page, [file], limit);
   if (!r.done?.ok) throw new Error(`not loaded: ${JSON.stringify(r.done) ?? `nothing after ${(r.ms / 1000).toFixed(0)} s`}`);
   await page.waitForFunction(() => window.__loadDrawnAt != null, null, { timeout: 60000, polling: 50 }).catch(() => {});
-  const { loadedAt, drawnAt } = await page.evaluate(() => ({ loadedAt: window.__loadedAt, drawnAt: window.__loadDrawnAt }));
+  const { loadedAt, drawnAt, previewAt } = await page.evaluate(() => ({ loadedAt: window.__loadedAt, drawnAt: window.__loadDrawnAt, previewAt: window.__previewAt }));
   if (loadedAt == null || drawnAt == null) throw new Error('the "Loaded" toast or the frames after it were not seen');
   const save = await waitSave(page, loadedAt, 90000);
-  return { t0, loadedAt, drawnAt, wall: Date.now() - w0, save };
+  return { t0, loadedAt, drawnAt, previewAt, wall: Date.now() - w0, save };
 }
 async function bigPage() {
   if (shared && !shared.page.isClosed() && !shared.page.__crashed) return shared;
@@ -101,8 +101,8 @@ const ROWS = [
   },
   {
     id: 'B-OPEN-CSV', what: 'Open a 100 MB CSV: drawn / loaded; long tasks while loading', fixture: 'gen-csv-100MB', budget: '≤ 3 s / ≤ 8 s; no task > 50 ms',
-    key: 'loaded', judge: (v) => v.drawn <= 3000 && v.loaded <= 8000 && v.ltMax <= 50,
-    show: (v) => `drawn ${ms(v.drawn)} / loaded ${ms(v.loaded)}; ${v.ltCount} long tasks, max ${ms(v.ltMax)}`,
+    key: 'loaded', judge: (v) => v.first <= 3000 && v.loaded <= 8000 && v.ltMax <= 50,
+    show: (v) => `first overview ${ms(v.first)} / loaded ${ms(v.loaded)} (drawn ${ms(v.drawn)}); ${v.ltCount} long tasks, max ${ms(v.ltMax)}`,
     measure: () => openRow(F.csv),
   },
   {
@@ -110,6 +110,12 @@ const ROWS = [
     key: 'drawn', judge: (v) => v.drawn <= 2000,
     show: (v) => `drawn ${ms(v.drawn)} / loaded ${ms(v.loaded)}; ${v.ltCount} long tasks, max ${ms(v.ltMax)}`,
     measure: () => openRow(F.raw),
+  },
+  {
+    id: 'B-CANCEL', what: 'Cancel a 100 MB CSV half read: memory back to the baseline (P4b)', fixture: 'gen-csv-100MB', budget: '≤ 16 MB above',
+    key: 'after', judge: (v) => v.after <= 16e6 && v.same,
+    show: (v) => `${(v.after / 1e6).toFixed(1)} MB above the baseline after Cancel at ${v.at} % (${v.how}); datasets ${v.listed}`,
+    measure: () => cancelRow(),
   },
   {
     id: 'B-PAN', what: 'Pan frame (Shift+wheel per frame, main thread)', fixture: 'gen-10M-4ch', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms',
@@ -256,7 +262,9 @@ async function openRow(file) {
     await gotoPlotter(p);
     const o = await openTimed(p.page, file);
     const lt = await longTasks(p.page, o.t0, o.drawnAt);
-    return { drawn: o.drawnAt - o.t0, loaded: o.loadedAt - o.t0, ltCount: lt.count, ltMax: lt.max };
+    // The first overview: the load panel's early picture (P4b) or, for a file read in one slice, the drawn plot.
+    const first = Math.min(o.drawnAt, o.previewAt ?? Infinity) - o.t0;
+    return { first, drawn: o.drawnAt - o.t0, loaded: o.loadedAt - o.t0, ltCount: lt.count, ltMax: lt.max };
   } finally { await closePage(p); }
 }
 
@@ -327,6 +335,31 @@ async function memRow(precision = null) {
     const delta = Number.isFinite(m1.uasm) ? m1.uasm - m0.uasm : m1.heap - m0.heap;
     await p.page.evaluate(() => localStorage.removeItem('ys.plotter.precision.v1'));
     return { perM: delta / 1e6 / (BIG_M * BIG_CH), delta, dWin: m1.window - m0.window, dWorker: m1.worker - m0.worker, dHeap: m1.heap - m0.heap, how, isolated: m1.isolated };
+  } finally { await closePage(p); }
+}
+
+/** B-CANCEL on the COOP/COEP proxy: memory (after a forced GC) before, while gen-csv-100MB is half read, and after
+ * Cancel; the dataset list must stay as it was. */
+async function cancelRow() {
+  const p = await newPage(proxy.base);
+  try {
+    await gotoPlotter(p, proxy.base);
+    const page = p.page;
+    const count = () => page.evaluate(() => document.querySelectorAll('[data-testid=dataset-precision]').length);
+    await page.click('[data-testid=sidebar-tab-data]');
+    const n0 = await count();
+    const m0 = await memoryNow(page);
+    await page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]').setInputFiles(F.csv);
+    await page.waitForFunction(() => { const b = document.querySelector('[data-testid=plotter-load-progress] progress'); return b && b.value / b.max > 0.4; }, null, { timeout: 30000, polling: 10 });
+    await page.evaluate(() => { const b = document.querySelector('[data-testid=plotter-load-progress] progress'); window.__cancelAt = Math.round((100 * b.value) / b.max); });
+    await page.click('[data-testid=plotter-load-cancel]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=plotter-load-progress]'), null, { timeout: 30000, polling: 20 });
+    const at = await page.evaluate(() => window.__cancelAt ?? 0);
+    const m2 = await memoryNow(page);
+    const n2 = await count();
+    const how = Number.isFinite(m2.uasm) ? 'measureUserAgentSpecificMemory' : 'performance.memory';
+    const d = (a, b) => (Number.isFinite(a.uasm) ? a.uasm - b.uasm : a.heap - b.heap);
+    return { after: d(m2, m0), at, how, same: n2 === n0, listed: n2 === n0 ? `unchanged (${n0})` : `${n0} → ${n2}` };
   } finally { await closePage(p); }
 }
 

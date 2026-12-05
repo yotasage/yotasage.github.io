@@ -17,8 +17,9 @@ import { runExport } from './ui-export.mjs';
 import { runHostile, hostileErrorAreas } from './ui-hostile.mjs';
 import { runAutosave } from './ui-autosave.mjs';
 import { runPrecision } from './ui-fft.mjs';
+import { runLoad, runLoadNb } from './ui-load.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

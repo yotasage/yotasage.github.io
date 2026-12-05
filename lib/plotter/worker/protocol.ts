@@ -142,6 +142,10 @@ export type Request =
       decimalComma?: boolean;
       delimiter?: Delimiter;
       badLines?: BadLinePolicy;
+      /** P4b: the dataset this read replaces (a re-read at another precision): its id and channel ids are kept. */
+      replaceId?: string;
+      /** P4b: a lower byte cap for this read (the harness); never raises `maxArrayBytes`. */
+      maxArrayBytes?: number;
     }
   | {
       v: number;
@@ -285,6 +289,11 @@ export type Reply =
   | { v: number; type: 'progress'; job: number; datasetId: string; built: number; n: number }
   /** P4a: a streaming load's bytes read of `total`, data rows so far and the share of their pyramids built. */
   | { v: number; type: 'loadProgress'; job: number; bytes: number; total: number; rows: number; built: number }
+  /**
+   * P4b: the early overview of a streaming load: `lanes` holds min and max of `width` columns over `estRows` rows for
+   * each of up to four channels (`lanes.length / (2 · width)`), NaN where no row is read yet.
+   */
+  | { v: number; type: 'loadPreview'; job: number; rows: number; estRows: number; width: number; lanes: Float32Array }
   | { v: number; type: 'meta'; job: number; meta: DatasetMeta }
   | { v: number; type: 'slice'; job: number; values: Float64Array | Float32Array }
   | { v: number; type: 'error'; job?: number; code: string; message: string; params?: Record<string, string> }
@@ -334,7 +343,7 @@ const REQUEST_TYPES: readonly RequestType[] = [
   'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetShell', 'sliceDigital', 'minimap', 'export',
 ];
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'loadProgress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported',
 ];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const L = PROTOCOL_LIMITS;
@@ -646,6 +655,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
         if (own(o, 'decimalComma') !== undefined) msg.decimalComma = s.bool('decimalComma');
         if (own(o, 'delimiter') !== undefined) msg.delimiter = s.pick('delimiter', DELIMITERS);
         if (own(o, 'badLines') !== undefined) msg.badLines = s.pick('badLines', BAD_LINES);
+        if (own(o, 'replaceId') !== undefined) msg.replaceId = s.id('replaceId') ?? undefined;
+        if (own(o, 'maxArrayBytes') !== undefined) msg.maxArrayBytes = s.count('maxArrayBytes');
       }
       return done(s, msg);
     }
@@ -807,6 +818,15 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       s.count('rows');
       s.num('built', 0, 1);
       break;
+    case 'loadPreview': {
+      s.count('job');
+      s.count('rows');
+      s.count('estRows');
+      const width = s.count('width');
+      const lanes = own(o, 'lanes');
+      if (!(lanes instanceof Float32Array) || width < 1 || width > 2048 || lanes.length % (2 * width) !== 0 || lanes.length > 8 * width) s.c.fix('lanes', 'not a preview');
+      break;
+    }
     case 'slice': {
       s.count('job');
       const values = own(o, 'values');

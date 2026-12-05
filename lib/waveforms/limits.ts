@@ -161,7 +161,9 @@ export function checkValues(rows: number, columns: number): void {
   if (arrayBytes(rows, columns, precision) <= maxArrayBytes) return;
   const perRow = 8 + Math.max(0, columns - 1) * storedValueBytes(precision, rows);
   const limit = Math.floor(maxArrayBytes / perRow) * Math.max(1, columns);
-  throw new WaveformLimitError('values', { limit: fmt(limit) });
+  // `f32`: the same numbers would fit at 32-bit (the page offers to read the file so, P4b).
+  const f32 = precision !== 'f32' && arrayBytes(rows, columns, 'f32') <= maxArrayBytes;
+  throw new WaveformLimitError('values', f32 ? { limit: fmt(limit), f32: 'yes' } : { limit: fmt(limit) });
 }
 
 /** Throws when a header of `length` bytes is longer than `limit`. */
@@ -176,7 +178,7 @@ export function limitErrorFrom(value: unknown): WaveformLimitError | null {
   if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(MESSAGES, code)) return null;
   const clean: Record<string, string> = {};
   if (params && typeof params === 'object') {
-    for (const k of ['limit', 'name']) {
+    for (const k of ['limit', 'name', 'f32']) {
       const v = (params as Record<string, unknown>)[k];
       if (typeof v === 'string') clean[k] = v.slice(0, 200);
     }

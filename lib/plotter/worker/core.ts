@@ -28,6 +28,8 @@ import { analysisJob } from './analysis';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, type JobGen } from './jobs';
 import { loadDataset } from './load';
+import { LoadPreviewer, takePlaceOf } from './loadPreview';
+import { waveformLimits, withWaveformLimits } from '../../waveforms/limits';
 import { LoadCancelledError } from '../../waveforms/stream';
 import { runExport } from './exportRun';
 import { shellOf } from '../data/shell';
@@ -323,8 +325,11 @@ export class DataCore {
     let ds: PlotDataset;
     const ctl = { aborted: false };
     this.loads.set(m.job, ctl);
-    try {
-      ds = await loadDataset(m, {
+    // P4b: the early overview while the file arrives, and the lines skipped (said in the `result`).
+    const preview = m.progress ? new LoadPreviewer(m.job, this.now, (msg, tr) => this.post(msg, tr), (fn) => this.env.schedule(fn)) : null;
+    let skipped: { malformed: number; empty: number; firstLine: number } | undefined;
+    const read = () =>
+      loadDataset(m, {
         signal: ctl,
         pause: () => new Promise<void>((resolve) => this.env.schedule(resolve)),
         now: this.now,
@@ -332,9 +337,18 @@ export class DataCore {
         budgetMs: 5,
         stats: this.loadStats,
         onProgress: m.progress
-          ? (p) => this.post({ v: PROTOCOL_VERSION, type: 'loadProgress', job: m.job, bytes: p.bytes, total: p.total, rows: p.rows, built: p.built })
+          ? (p) => {
+              preview?.progress(p.bytes, p.total);
+              this.post({ v: PROTOCOL_VERSION, type: 'loadProgress', job: m.job, bytes: p.bytes, total: p.total, rows: p.rows, built: p.built });
+            }
           : undefined,
+        onRows: preview ? (cols, builders) => preview.rows(cols, builders) : undefined,
+        onSkipped: (k) => (skipped = { malformed: k.malformed, empty: k.empty, firstLine: k.first?.line ?? 0 }),
       });
+    try {
+      // A lower byte cap for this read only (the harness's check of the 32-bit offer); never a higher one.
+      const cap = m.maxArrayBytes;
+      ds = cap !== undefined && cap < waveformLimits().maxArrayBytes ? await withWaveformLimits({ maxArrayBytes: cap }, read) : await read();
       this.loads.delete(m.job);
     } catch (err) {
       this.loads.delete(m.job);
@@ -347,8 +361,12 @@ export class DataCore {
       this.error(m.job, limit ? (e.code as string) : 'read', typeof e.message === 'string' ? e.message : 'The file could not be read.', limit ? (e.params as Record<string, string>) : undefined);
       return;
     }
+    if (m.replaceId !== undefined) {
+      const old = this.datasets.get(m.replaceId);
+      if (!old || !takePlaceOf(ds, old.ds)) return this.error(m.job, 'read', 'The file no longer has the channels of the open dataset.');
+    }
     this.addDataset(ds, m.job);
-    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: ds.id } });
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: ds.id, skipped } });
     this.kick();
   }
 

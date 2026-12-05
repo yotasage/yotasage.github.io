@@ -328,8 +328,8 @@ export async function openFiles(page, paths, ms = 60000) {
   await input.waitFor({ state: 'attached', timeout: 5000 });
   const t0 = Date.now();
   await input.setInputFiles(paths);
-  // A toast says "Loaded …" or "Restored session …"; a refusal shows the data panel's error banner (a CSS-module
-  // class ending in `_errorBanner`: fragile, the only mark it has) once the open button is no longer busy.
+  // A toast says "Loaded …" or "Restored session …"; a refusal shows the load panel's error card (P4b) or the data
+  // panel's error banner (a CSS-module class ending in `_errorBanner`) once the open button is no longer busy.
   const done = await waitFor(page, async () => page.evaluate(() => {
     const panel = document.querySelector('[data-testid=plotter-data-panel]');
     const busy = !!panel && [...panel.querySelectorAll('button')].some((b) => b.disabled);
@@ -337,8 +337,9 @@ export async function openFiles(page, paths, ms = 60000) {
     if (/Loaded|Restored/.test(toast)) return { ok: true, toast };
     // A render error unmounts the whole page (Next.js "Application error"): the canvas is gone.
     if (!document.querySelector('[data-testid=plotter-canvas]')) return { ok: false, crashed: true, error: document.body.innerText.slice(0, 120) };
-    const banner = panel?.querySelector('[class$="_errorBanner"], [class*="_errorBanner "]');
-    return banner && !busy ? { ok: false, error: banner.textContent.slice(0, 200) } : null;
+    // P4b: a file that cannot be read leaves the load panel's error card over the plot (with its fixes).
+    const banner = document.querySelector('[data-testid=plotter-load-error]') ?? panel?.querySelector('[class$="_errorBanner"], [class*="_errorBanner "]');
+    return banner && !busy ? { ok: false, error: banner.textContent.slice(0, 200), fixes: [...banner.querySelectorAll('[data-fix]')].map((b) => b.dataset.fix) } : null;
   }), ms, 100);
   return { ms: Date.now() - t0, done };
 }
@@ -357,4 +358,17 @@ export async function hover(page, fx, fy) {
   const p = { x: b.x + b.width * fx, y: b.y + b.height * fy };
   await page.mouse.move(p.x, p.y);
   return p;
+}
+
+/** Clicks a fix of the load panel's error card (`data-fix`) and waits as `openFiles` does (P4b). */
+export async function applyFix(page, fix, ms = 60000) {
+  const t0 = Date.now();
+  await page.click(`[data-testid=plotter-load-error] [data-fix="${fix}"]`);
+  const done = await waitFor(page, async () => page.evaluate(() => {
+    const toast = [...document.querySelectorAll('[role=status]')].map((e) => e.innerText).join(' | ');
+    if (/Loaded/.test(toast)) return { ok: true, toast };
+    const card = document.querySelector('[data-testid=plotter-load-error]');
+    return card ? { ok: false, error: card.textContent.slice(0, 200) } : null;
+  }), ms, 100);
+  return { ms: Date.now() - t0, done };
 }

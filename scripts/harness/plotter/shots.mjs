@@ -113,26 +113,24 @@ const STATES = {
     },
   },
   loading: {
-    how: 'gen-csv-100MB.csv given to the Data tab\'s file input, shot while the open button is busy ("Working…")',
+    how: 'gen-csv-100MB.csv given to the Data tab’s file input, shot once the load panel (P4b) shows its early overview, with bytes, rows and Cancel',
     async run(page) {
       await dataTab(page);
       const input = page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]');
       await input.setInputFiles(join(OUT, 'gen-csv-100MB.csv'));
-      if (!(await waitFor(page, () => page.evaluate(DATA_BUSY), 10000, 20))) throw new Error('the busy state never showed (loaded too fast?)');
-      return { busy: true };
+      const seen = await waitFor(page, () => page.evaluate(() => (document.querySelector('[data-testid=plotter-load-preview]') ? 'preview' : null)), 10000, 10);
+      if (!seen && !(await page.evaluate(DATA_BUSY))) throw new Error('the load panel never showed (loaded too fast?)');
+      return { busy: true, preview: !!seen };
     },
   },
   error: {
-    how: 'a 24-byte text file named broken.npy given to the Data tab\'s file input: the data panel\'s error banner (gen-csv-messy shows no error today, F44)',
+    how: 'gen-csv-messy.csv given to the Data tab’s file input: the load panel’s error card (P4b) with line 1042, column 3, what was found and the fix buttons',
     async run(page) {
       await dataTab(page);
       const input = page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]');
-      await input.setInputFiles({ name: 'broken.npy', mimeType: 'application/octet-stream', buffer: Buffer.from('this is not a NumPy file') });
-      const banner = await waitFor(page, async () => !(await page.evaluate(DATA_BUSY)) && page.evaluate(() => {
-        const p = document.querySelector('[data-testid=plotter-data-panel]');
-        return p?.querySelector('[class$="_errorBanner"], [class*="_errorBanner "]')?.textContent ?? null;
-      }), 10000, 50);
-      if (!banner) throw new Error('no error banner');
+      await input.setInputFiles(join(OUT, 'gen-csv-messy.csv'));
+      const banner = await waitFor(page, async () => !(await page.evaluate(DATA_BUSY)) && page.evaluate(() => document.querySelector('[data-testid=plotter-load-error]')?.textContent ?? null), 10000, 50);
+      if (!banner) throw new Error('no error card');
       return { banner };
     },
   },

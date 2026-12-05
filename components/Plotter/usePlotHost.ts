@@ -111,6 +111,30 @@ function finiteCursors(c: CursorState | undefined): CursorState | undefined {
   return c;
 }
 
+/** Reader options of a streaming load: the precision, an import error's fixes (D29), the dataset a re-read replaces. */
+export interface StreamLoadOptions {
+  precision: PrecisionSetting;
+  decimalComma?: boolean;
+  delimiter?: ',' | ';' | '	';
+  badLines?: 'skip' | 'error';
+  replaceId?: string;
+}
+/** Lines a text file skipped: bad lines, empty lines, the first bad line (1-based; 0 when none). */
+export interface SkippedNote {
+  malformed: number;
+  empty: number;
+  firstLine: number;
+}
+export interface LoadedFile {
+  dataset: DatasetShell;
+  skipped?: SkippedNote;
+}
+export interface LoadWatch {
+  onJob?(job: number): void;
+  onProgress?(p: Extract<Reply, { type: 'loadProgress' }>): void;
+  onPreview?(p: Extract<Reply, { type: 'loadPreview' }>): void;
+}
+
 export class PlotHostLink {
   host: DataHost | null = null;
   private datasets: DatasetShell[] = [];
@@ -335,7 +359,7 @@ export class PlotHostLink {
         host.on('error', (m) => {
           if (m.job !== job && m.code !== 'broken') return;
           done();
-          reject(limitErrorFrom(m) ?? Object.assign(new Error(m.message), { code: m.code }));
+          reject(limitErrorFrom(m) ?? Object.assign(new Error(m.message), { code: m.code, params: m.params }));
         }),
         host.on('cancelled', (m) => {
           if (m.job !== job) return;
@@ -405,6 +429,42 @@ export class PlotHostLink {
   async load(name: string, data: Blob | string, opts: { precision: PrecisionSetting; csvMapping?: CsvMappingConfig; runLabel?: string }): Promise<DatasetShell> {
     const r = await this.job({ type: 'load', name, data, precision: opts.precision, csvMapping: opts.csvMapping, runLabel: opts.runLabel }, 'result');
     return this.shell((r.value as { datasetId: string }).datasetId);
+  }
+
+  /** A lower byte cap for every read (the harness's `window.__plotter.lowerCap`, the 32-bit offer's check). */
+  testCap: number | undefined;
+
+  /**
+   * Reads a file in the core as a stream (P4b): `watch` hears the job id (for `cancelJob`), the progress and the early
+   * overview. Throws the reader's error: a limit as `WaveformLimitError`, a bad line with `code` 'importLine' and its
+   * `params`, `code` 'cancelled' after `cancelJob`.
+   */
+  async loadFile(file: Blob, name: string, opts: StreamLoadOptions, watch: LoadWatch = {}): Promise<LoadedFile> {
+    await this.whenHost();
+    const host = this.host;
+    if (!host) throw new Error('The data host is closed.');
+    let job = -1;
+    const offs = [
+      host.on('loadProgress', (m) => { if (m.job === job) watch.onProgress?.(m); }),
+      host.on('loadPreview', (m) => { if (m.job === job) watch.onPreview?.(m); }),
+    ];
+    try {
+      const msg: Record<string, unknown> = { type: 'load', name, data: file, progress: true, ...opts };
+      if (this.testCap !== undefined) msg.maxArrayBytes = this.testCap;
+      const r = await this.job(msg, 'result', (j) => {
+        job = j;
+        watch.onJob?.(j);
+      });
+      const v = r.value as { datasetId: string; skipped?: SkippedNote };
+      return { dataset: await this.shell(v.datasetId), skipped: v.skipped };
+    } finally {
+      offs.forEach((off) => off());
+    }
+  }
+
+  /** Cancels a job (a streaming load stops at its next slice and keeps nothing). */
+  cancelJob(job: number): void {
+    this.host?.post({ v: PROTOCOL_VERSION, type: 'cancel', job });
   }
 
   /**
@@ -621,7 +681,7 @@ export class PlotHostLink {
 declare global {
   interface Window {
     /** The harness's hook (P3c1): the host's kind and `whenIdle` (scripts/harness/plotter/ui-lib.mjs `frames`). */
-    __plotter?: { kind: 'worker' | 'local'; whenIdle: () => Promise<void>; frameTimes: () => number[] };
+    __plotter?: { kind: 'worker' | 'local'; whenIdle: () => Promise<void>; frameTimes: () => number[]; lowerCap: (bytes: number | undefined) => void };
   }
 }
 
@@ -634,7 +694,7 @@ export function usePlotHost(): PlotHostLink {
     void openDataHost({ forceLocal }).then((host) => {
       if (!live) return host.dispose();
       link.attach(host);
-      window.__plotter = { kind: host.kind, whenIdle: () => link.whenIdle(), frameTimes: () => link.frameMs.splice(0) };
+      window.__plotter = { kind: host.kind, whenIdle: () => link.whenIdle(), frameTimes: () => link.frameMs.splice(0), lowerCap: (b) => { link.testCap = b; } };
     });
     return () => {
       live = false;

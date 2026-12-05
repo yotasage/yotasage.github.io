@@ -15,12 +15,15 @@ import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { TraceConfig } from '../../lib/plotter/types';
 import { PRECISION_SETTINGS, getPrecisionSetting, setPrecisionSetting, type PrecisionSetting } from '../../lib/plotter/data/precision';
 import styles from '../../styles/Plotter.module.css';
+import type { FileLoader } from './fileLoad';
+import { RereadOfferNote } from './LoadPanel';
 import { shellLength, type ChannelShell, type DatasetShell } from '../../lib/plotter/data/shell';
 
 interface DataSidebarPanelProps {
   datasets: DatasetShell[];
   traces: TraceConfig[];
   parseError: string | null;
+  loader: FileLoader;
   isBusy: boolean;
   onUploadFiles: (files: FileList | File[]) => void;
   onOpenCsvMapper: (rawText: string, filename: string) => void;
@@ -38,6 +41,7 @@ export default function DataSidebarPanel({
   datasets,
   traces,
   parseError,
+  loader,
   isBusy,
   onUploadFiles,
   onOpenCsvMapper,
@@ -251,6 +255,7 @@ export default function DataSidebarPanel({
             const next = e.target.value as PrecisionSetting;
             setPrecision(next);
             setPrecisionSetting(next);
+            loader.precisionChanged(next);
           }}
         >
           {PRECISION_SETTINGS.map((p) => (
@@ -263,6 +268,7 @@ export default function DataSidebarPanel({
       <div style={{ fontSize: '0.7rem', color: 'var(--ds-ink-3)', margin: '-0.2rem 0 0.35rem' }} data-testid="plotter-precision-hint">
         {t('plotter.precision.hint')}
       </div>
+      <RereadOfferNote loader={loader} />
 
       {/* Channel Search Filter */}
       <div className={styles.searchWrap}>

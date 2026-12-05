@@ -109,3 +109,73 @@ panel with its fixes, precision offers; the budgets in the browser).
 - Precision offers (P2c's leftovers): re-read with another `precision` when the bytes are still there; a refusal at
   the byte cap offers 32-bit.
 - Run `npm run ui` with a large file once with `?plotterHost=local` (the page's own core pauses on its schedule).
+
+## P4b
+
+### What changed
+
+- **Page** (`components/Plotter/`): `fileLoad.ts` (`FileLoader`, state outside React so ~100 progress replies of a
+  100 MB file render only the panel) and `LoadPanel.tsx` over the plot (`studioCenter`, `styles/PlotterLoad.module.css`).
+  Every opened file goes through `PlotHostLink.loadFile` (the `File` itself, `progress: true`); there is **no size
+  threshold**: a small file is one slice, and pasted text and the CSV mapper's import are still read whole by `load`.
+  - **Progress** (design.md §10 Loading): file name (and "file i of n"), a `<progress>` bar, bytes of total and rows,
+    the early overview and Cancel (a button; Enter or Space on it, the harness uses Enter). Cancel sends `cancel { job }`;
+    the core drops what it read and answers `cancelled`; the page says "Stopped reading …; nothing was added." Files
+    opened together after it are not opened.
+  - **Early overview**: the core's `LoadPreviewer` (lib/plotter/worker/loadPreview.ts) posts `loadPreview` from
+    P4a's `onRows`: min and max of 240 columns for up to 4 channels from the pyramids built so far, spread over the rows
+    the whole file is expected to hold (from the bytes read), the first as soon as any pyramid data exists, then every
+    120 ms, each made in a core task of its own after the reader slice; the panel draws it (theme palette, each channel scaled to its own range) and it fills left to right.
+    `previewLanes` costs about 0.1 ms on 2.6M rows. The plot itself shows the dataset once it is read (0.7 s for
+    gen-csv-100MB), so the overview lives in the panel rather than in a temporary dataset.
+  - **Import errors** (F48, D29, ux.md §5): the first read of a file uses `badLines: 'error'`, so a bad line stops it and
+    the error card says "<file> could not be read", "Line L, column C: <problem>" (columns found of expected, not a
+    number, or looks like a decimal comma), "Found: <excerpt>", and one button per fix from `params.fixes` ("Skip
+    lines that cannot be read", "Read decimal commas", "Split at semicolons/tabs/commas"), each reading the file again
+    with `fixPatch(fix)` merged into its options. A read that skipped lines leaves the note "N lines of <file> could
+    not be read and were skipped (the first is line L)" (`result.value.skipped { malformed, empty, firstLine }`).
+    Limit and other errors show their message in the same card.
+  - **Precision offers**: the page keeps the `File` of each dataset opened in this visit. Changing the precision
+    select lists the open datasets the new setting would store otherwise: those with a `File` are offered "Read again"
+    (each read with `replaceId`, so the dataset keeps its id, name, channel ids and formula channels, and its traces
+    stay); those without (restored after a reload, examples, pasted text) are named in a sentence saying to open the
+    file again. A `values` refusal whose arrays would fit at 32-bit carries `f32: 'yes'` (`checkValues`), and the card
+    offers "Read at 32-bit" with the reason.
+- **Core and protocol**: `load` takes `replaceId` and `maxArrayBytes` (lower only; the harness's
+  `window.__plotter.lowerCap`), the reply `loadPreview { job, rows, estRows, width, lanes }` (checked: Float32Array,
+  width ≤ 2048, ≤ 4 lanes); `result.value.skipped`; errors keep their `params` on the page.
+- **Texts** `plotter.load.*` EN/NB in `lib/ui/i18n/plotterShell.ts`; the precision hint now says open files keep
+  their precision until read again.
+
+### Checks and numbers
+
+- `npm run perf --only B-OPEN-CSV,B-OPEN-RAW,B-CANCEL,B-LONG,B-PAN --runs 1` (Edge 158, Ryzen 9 7950X, final code):
+  **B-OPEN-CSV** first overview 64 ms / loaded 692 ms (drawn 717 ms), 0 long tasks; **B-OPEN-RAW** drawn 216 ms;
+  **B-CANCEL** (new: Cancel at 41 % on the COOP/COEP proxy) 1.4 MB above the baseline by
+  `measureUserAgentSpecificMemory`, dataset list unchanged; B-PAN p95 2.0 ms, p99 2.4 ms; B-LONG 0 long tasks. All PASS.
+- Unit test `lib/plotter/worker/loadPreview.test.ts` (4 tests): the overview equals a scan of the built rows (64- and
+  32-bit, NaN past them), a load with `progress` posts overviews and says 2 skipped lines (first line 1043), `replaceId`
+  keeps id and channel ids at 32-bit with a new revision, a lowered cap refuses 64-bit with `f32: 'yes'` and passes
+  32-bit (no hint for a 32-bit refusal). `npm test` 397 pass.
+- `npm run ui`: Edge (worker) 150 PASS, 0 FAIL, 1 XFAIL (F44), 8 NOTE; Edge `PLOTTER_HOST=local` 150 PASS, 0 FAIL,
+  1 XFAIL, 8 NOTE; WebKit 150 PASS, 0 FAIL, 1 XFAIL, 1 SKIP (copy PNG toast), 8 NOTE. The areas `load`/`loadnb`
+  (ui-load.mjs, 14 checks) pass on all three; gen-csv-messy in `open` now goes through its skip fix (F44 stays XFAIL).
+- `npm run shots P4b`: `loading` shows the progress card with the overview filling over the plot, `error` the
+  gen-csv-messy card (line 1042, column 3, "Found: #REF!", the skip and dismiss buttons). At 390 and 1024 px the plot
+  is below the Data panel, so a new card is scrolled into view (`scrollIntoView({ block: 'nearest' })`).
+- `npm run verify` passes. `npm run check`: 150 PASS, **1 FAIL**, 7 SKIP, 9 NOTE: check-stream's gen-raw-50MB
+  "longest task ≤ 10 ms" (10.3 ms; reader slice 9.2 ms). It fails at HEAD 3eec646 too on this machine today
+  (10.1 ms, slice 8.8 ms; P4a measured 8.6 ms): the slice that allocates the binary columns at once (P4a "Left and
+  limits") is near the bound. The overview costs ≈ 0.1 ms and runs in its own task. In the browser B-OPEN-RAW shows no
+  long task.
+
+### Left and limits
+
+- check-stream's raw timing above: allocating a binary file's columns in pieces (one tick per array) would give it
+  room; left for P5 or a hygiene step.
+- The overview lives in the load panel, not in the plot (a temporary dataset would need the page to add and remove
+  traces during the read); the plot shows the dataset once it is read.
+- The first read of a file stops at a bad line (`badLines: 'error'`), so a real file with a few junk lines now asks
+  once ("Skip lines that cannot be read"); with that fix it loads as before and says how many lines were skipped.
+- A file opened before a reload has no `File` on the page: the offer names those datasets and asks to open the file
+  again. Files opened together after a refused or cancelled one are opened only after a fix of the refused one.

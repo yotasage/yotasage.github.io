@@ -49,6 +49,8 @@ import {
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { loadErrorText } from './loadErrors';
+import { FileLoader } from './fileLoad';
+import LoadPanel from './LoadPanel';
 import { useResolvedTraces } from './useResolvedTraces';
 import { copyPngFromCore } from './useHostExport';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
@@ -183,27 +185,26 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     pushToast(`Saved ${slug}.ysplot.json`);
   }, [sess.workspaceJson, figure.title, pushToast]);
 
+  // Files stream into the core with progress, Cancel and the error panel (P4b, fileLoad.ts, LoadPanel.tsx).
+  const loader = useMemo(() => new FileLoader(), []);
+  loader.deps = {
+    host: plotHost,
+    t,
+    datasets: () => sess.datasets,
+    ingest: (shells) => ingestDatasetsBatch(shells, true),
+    replace: (shells) => setDatasets((prev) => prev.map((d) => shells.find((n) => n.id === d.id) ?? d)),
+    setBusy: setIsBusy,
+    toast: pushToast,
+  };
   const handleUploadFiles = useCallback(
     async (files: FileList | File[]) => {
       setParseError(null);
-      setIsBusy(true);
-      try {
-        const parsed: DatasetShell[] = [];
-        for (const file of Array.from(files)) {
-          if (file.name.toLowerCase().endsWith('.ysplot.json')) {
-            await handleLoadWorkspaceFile(file);
-            return;
-          }
-          parsed.push(await plotHost.load(file.name, file, { precision: getPrecisionSetting() }));
-        }
-        ingestDatasetsBatch(parsed, true);
-      } catch (err) {
-        setParseError(loadErrorText(err, t, 'Failed to parse file.'));
-      } finally {
-        setIsBusy(false);
-      }
+      const list = Array.from(files);
+      const ws = list.find((file) => file.name.toLowerCase().endsWith('.ysplot.json'));
+      if (ws) await handleLoadWorkspaceFile(ws);
+      else await loader.open(list);
     },
-    [ingestDatasetsBatch, handleLoadWorkspaceFile, t]
+    [loader, handleLoadWorkspaceFile]
   );
 
   const handlePasteData = useCallback(
@@ -631,6 +632,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             isSiteDark={isSiteDark}
             isBusy={isBusy}
             parseError={parseError}
+            loader={loader}
             activeTab={sidebarTab}
             selectedTraceId={selectedTraceId}
             selectedItem={selectedItem}
@@ -657,7 +659,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             onOpenDataTable={() => setDataTableOpen(true)}
           />
 
-          <div className={studio.studioCenter}>
+          <div className={studio.studioCenter} style={{ position: 'relative' }}>
+            <LoadPanel loader={loader} colors={resolvePlotTheme(figure.theme, isSiteDark).palette} />
             <PlotCanvasStage
               plotHost={plotHost}
               traces={resolvedTraces}
