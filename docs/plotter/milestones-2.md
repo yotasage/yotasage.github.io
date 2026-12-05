@@ -26,7 +26,7 @@ The single-row toolbar of design.md §4; remove the remaining duplicates of desi
 
 ### U4: Axes, readouts, typography, motion (engine + page)
 
-Tick and label rules, pixel-aligned lines, axis value badges, measurement chips, minimap scrim and handles (F20), scrub glyph only on hover or focus (F28), the motion of design.md §8 with reduced motion respected.
+Tick and label rules, pixel-aligned lines, axis value badges, measurement chips, minimap scrim and handles (F20), scrub glyph only on hover or focus (F28), the motion of design.md §8 with reduced motion respected. From P3c3b: the last frame also moves for Y and log-X changes during gestures (today only linear X moves until the new frame arrives).
 
 **Done when:** unit tests cover tick labels (shortest distinct decimals, SI prefixes, no overlap at 200–2000 px axis lengths, timestamps across a day change); B-PAN and B-HOVER still pass; the matrix shows the new axes; `npm run verify` passes.
 
@@ -74,7 +74,7 @@ ux.md §5: error panels with line, column and fixes; skipped-line counts; timest
 
 ### E2: Exporters on the description; parity (engine)
 
-SVG, PDF, PNG from the display list; TikZ and matplotlib from the semantic figure; scientific fits and residuals, insets, fills, decoders, all cursors, eye heatmaps, outside legends, arrowheads, text box styling (F19). The parity matrix test: every feature × every format.
+SVG, PDF, PNG from the display list; TikZ and matplotlib from the semantic figure; scientific fits and residuals, insets, fills, decoders, all cursors, eye heatmaps, outside legends, arrowheads, text box styling (F19). The parity matrix test: every feature × every format. From P3c3b: exports run in the data worker but in one go (up to ~234 ms on `gen-10M-4ch`), so hover and frames wait; run them as sliced jobs like the analyses (P3b4).
 
 **Done when:** the parity matrix is green (features a format cannot express are listed with the reason and a note in the export dialog); the generated Python runs with the matplotlib on the owner's PC and the generated TikZ compiles where `pdflatex` exists (skipped with a note otherwise); X1–X5 still pass; B-EXPORT passes; `npm run verify` passes.
 
