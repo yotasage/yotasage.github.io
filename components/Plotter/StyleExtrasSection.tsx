@@ -4,16 +4,16 @@ import {
   EyeRenderStyle,
   FigureConfig,
   ProtocolKind,
-  ResolvedTrace,
 } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import SiNumberInput from './SiNumberInput';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface StyleExtrasSectionProps {
   figure: FigureConfig;
-  traces: ResolvedTrace[];
+  traces: PageTrace[];
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
 }
 

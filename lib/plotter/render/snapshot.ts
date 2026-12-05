@@ -8,7 +8,7 @@
  */
 import type { AxisDomain, PlotLayout, SubplotRect } from '../layout';
 import type { HistogramData } from '../stats';
-import type { EyeMetrics, ResolvedTrace } from '../types';
+import type { EyeMetrics, TraceInfo } from '../types';
 
 export const LAYOUT_SNAPSHOT_VERSION = 1;
 
@@ -84,13 +84,13 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
  * A `PlotLayout` from a snapshot and the traces by id (ids not found are left out). The caches hold the snapshot's
  * histogram and eye metrics (no folded segments, no mini FFT).
  */
-export function layoutOfSnapshot(snap: LayoutSnapshot, traces: ReadonlyMap<string, ResolvedTrace>): PlotLayout {
+export function layoutOfSnapshot<T extends TraceInfo>(snap: LayoutSnapshot, traces: ReadonlyMap<string, T>): PlotLayout<T> {
   const { v: _v, subplots, histogram, eyeMetrics, ...rest } = snap;
   return {
     ...rest,
     subplots: subplots.map(({ traceIds, ...s }) => ({
       ...s,
-      traces: traceIds.map((id) => traces.get(id)).filter((t): t is ResolvedTrace => !!t),
+      traces: traceIds.map((id) => traces.get(id)).filter((t): t is T => !!t),
     })),
     cachedHistogram: histogram,
     cachedEye: eyeMetrics || snap.isEye ? { segments: [], metrics: eyeMetrics } : null,

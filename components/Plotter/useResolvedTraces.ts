@@ -1,23 +1,23 @@
 /**
- * The page's drawable traces and the active trace (F5, F6 per-frame part). Only datasets, trace configs and the
- * waterfall offset are inputs, never the view, and `TraceResolver` keeps each trace object and transformed copy
- * until its own inputs change, so a pan or zoom hands every consumer the same objects and the caches keyed on
- * arrays (pyramid, bounds, fits) keep hitting.
+ * The page's traces and the active trace (F5, F6 per-frame part). Since P3c3b they hold no samples (`PageTrace`: the
+ * config, kind, transform and length; the data core draws and computes). Only datasets, trace configs and the
+ * waterfall offset are inputs, never the view, and `PageTraceResolver` keeps each trace object until its own inputs
+ * change, so a pan or zoom hands every consumer the same objects.
  */
 import { useMemo, useRef } from 'react';
-import { TraceResolver } from '../../lib/plotter/traceResolve';
-import type { ResolvedTrace, TraceConfig } from '../../lib/plotter/types';
-import type { PlotDataset } from '../../lib/plotter/data/dataset';
+import { PageTraceResolver, type PageTrace } from '../../lib/plotter/traceResolve';
+import type { TraceConfig } from '../../lib/plotter/types';
+import type { DatasetShell } from '../../lib/plotter/data/shell';
 
 export function useResolvedTraces(
-  datasets: PlotDataset[],
+  datasets: DatasetShell[],
   traces: TraceConfig[],
   waterfallOffset: number | undefined,
   selectedTraceId: string | null | undefined
-): { resolvedTraces: ResolvedTrace[]; activeTrace: ResolvedTrace | null } {
-  const resolverRef = useRef<TraceResolver | null>(null);
+): { resolvedTraces: PageTrace[]; activeTrace: PageTrace | null } {
+  const resolverRef = useRef<PageTraceResolver | null>(null);
   const resolvedTraces = useMemo(
-    () => (resolverRef.current ??= new TraceResolver()).resolve(datasets, traces, waterfallOffset),
+    () => (resolverRef.current ??= new PageTraceResolver()).resolve(datasets, traces, waterfallOffset),
     [datasets, traces, waterfallOffset]
   );
   const activeTrace = useMemo(

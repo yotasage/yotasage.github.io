@@ -13,7 +13,7 @@ import {
   FigureConfig,
   PlotAnnotation,
   PlotMarker,
-  ResolvedTrace,
+  TraceInfo,
   ShadedSpanItem,
   formatEng,
 } from './types';
@@ -72,7 +72,7 @@ export function hitTestCursor(
   px: number,
   py: number,
   cursors: CursorState,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   tolerancePx = 9
 ): CursorHitResult | null {
   if (!cursors.enabled || layout.isHistogram || layout.isXY || layout.subplots.length === 0) {
@@ -96,7 +96,7 @@ export function hitTestSpan(
   px: number,
   py: number,
   spans: ShadedSpanItem[],
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   cursors?: CursorState | null,
   edgeTolerancePx = 7
 ): SpanHitResult | null {
@@ -168,7 +168,7 @@ export function doesDragCrossSubplots(
   startY: number,
   currentY: number,
   startSubplotIdx: number,
-  layout: PlotLayout
+  layout: PlotLayout<TraceInfo>
 ): boolean {
   if (layout.subplots.length < 2) return false;
   const minY = Math.min(startY, currentY);
@@ -195,7 +195,7 @@ export function resolveBoxZoomRect(
   startSubplotIdx: number,
   baseXOnly: boolean,
   allowCrossSubplotXOnly: boolean,
-  layout: PlotLayout
+  layout: PlotLayout<TraceInfo>
 ): ResolvedBoxZoom | null {
   if (layout.subplots.length === 0) return null;
   const startSub = layout.subplots.find((s) => s.index === startSubplotIdx) ?? layout.subplots[0];
@@ -232,7 +232,7 @@ export function computeMarkerLabelRect(
   marker: PlotMarker,
   px: number,
   py: number,
-  sub: SubplotRect,
+  sub: SubplotRect<TraceInfo>,
   boxW: number,
   boxH = 20
 ): { bx: number; by: number; boxW: number; boxH: number } {
@@ -255,7 +255,7 @@ export function hitTestMarker(
   px: number,
   py: number,
   markers: PlotMarker[],
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   radiusPx = 12
 ): MarkerHitResult | null {
   for (let i = markers.length - 1; i >= 0; i--) {
@@ -286,7 +286,7 @@ export function hitTestAnnotation(
   px: number,
   py: number,
   annotations: PlotAnnotation[],
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   radiusPx = 12
 ): AnnotationHitResult | null {
   for (let i = annotations.length - 1; i >= 0; i--) {
@@ -335,7 +335,7 @@ export interface LegendBoxRect {
   padX: number;
   padY: number;
   /** Every visible trace of every analog lane, lane by lane (F14). */
-  items: ResolvedTrace[];
+  items: TraceInfo[];
   /** Centre of each item's row, measured from `y` (rows of later lanes sit below a separator). */
   itemY: number[];
   /** The lines between lanes, measured from `y`; empty with one lane. */
@@ -345,7 +345,7 @@ export interface LegendBoxRect {
 
 /** Compute deterministic pixel bounding box of the figure legend (shared by canvas, SVG, PDF & drag hit-test). */
 export function computeLegendBox(
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   figure: FigureConfig,
   measureText?: (text: string) => number
 ): LegendBoxRect | null {
@@ -353,7 +353,7 @@ export function computeLegendBox(
   // One legend over all lanes, grouped by lane (F14): the visible traces of every analog subplot, in lane order.
   const lanes = layout.subplots.filter((s) => s.kind === 'analog');
   if (lanes.length === 0 && layout.subplots[0]) lanes.push(layout.subplots[0]);
-  const groups: { sub: SubplotRect; items: ResolvedTrace[] }[] = [];
+  const groups: { sub: SubplotRect<TraceInfo>; items: TraceInfo[] }[] = [];
   for (const lane of lanes) {
     const vis = lane.traces.filter((t) => t.config.visible);
     if (vis.length > 0) groups.push({ sub: lane, items: vis });
@@ -441,7 +441,7 @@ export function computeLegendBox(
 export function hitTestLegend(
   px: number,
   py: number,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   figure: FigureConfig
 ): LegendBoxRect | null {
   const box = computeLegendBox(layout, figure);
@@ -456,7 +456,7 @@ export function hitTestLegend(
 export function hitTestSubplotDivider(
   px: number,
   py: number,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   tolerancePx = 7
 ): { upperIndex: number; lowerIndex: number; y: number } | null {
   if (layout.subplots.length < 2) return null;
@@ -483,7 +483,7 @@ export interface AxisTextHit {
 export function hitTestAxisText(
   px: number,
   py: number,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   figure: FigureConfig
 ): AxisTextHit | null {
   const plotLeft = layout.marginLeft;
@@ -542,7 +542,7 @@ export function hitTestAxisText(
  */
 export function resolveDropSubplot(
   py: number,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   sourceSubplot: number
 ): SubplotDropTarget | null {
   if (layout.subplots.length === 0) return null;
@@ -585,7 +585,7 @@ export function hitTestYCursor(
   px: number,
   py: number,
   cursors: CursorState,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   tolerancePx = 9
 ): 'y1' | 'y2' | null {
   if (!cursors.yEnabled || layout.subplots.length === 0) return null;
@@ -607,14 +607,14 @@ export function hitTestYCursor(
 
 export interface AxisStripHit {
   axis: 'x' | 'yLeft' | 'yRight';
-  subplot: SubplotRect;
+  subplot: SubplotRect<TraceInfo>;
 }
 
 /** Hit-test the numeric axis tick strips for direct pan/wheel-zoom and axis popover double-click. */
 export function hitTestAxisStrip(
   px: number,
   py: number,
-  layout: PlotLayout
+  layout: PlotLayout<TraceInfo>
 ): AxisStripHit | null {
   if (layout.subplots.length === 0) return null;
   const lastTime =
@@ -646,7 +646,7 @@ export function hitTestAxisStrip(
 export function hitTestLegendItem(
   px: number,
   py: number,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   figure: FigureConfig
 ): { traceId: string; swatchHit: boolean } | null {
   const box = computeLegendBox(layout, figure);

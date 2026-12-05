@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
+import type { DatasetShell } from '../../lib/plotter/data/shell';
 import { emptyView, splitFigurePatch } from '../../lib/plotter/figureView';
 import { HistoryLabel, clearSubplotYLimits, redoLabel, undoLabel } from '../../lib/plotter/history';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
@@ -21,6 +22,7 @@ import {
   editLabel,
   figureForRender,
   reduceSession,
+  type PlotterSession,
 } from '../../lib/plotter/session';
 import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
@@ -77,7 +79,7 @@ const NUDGE_COMMIT_MS = 400;
 export function usePlotterSession(plotHost: PlotHostLink) {
   const { t } = useI18n();
   const [init] = useState(() => PLOTTER_PRESETS[0].build());
-  const [datasets, setDatasets] = useState<PlotDataset[]>(init.datasets);
+  const [datasets, setDatasets] = useState<DatasetShell[]>(() => init.datasets.map((d) => plotHost.adopt(d)));
   const [session, dispatch] = useReducer(reduceSession, init, (i) =>
     createSession(
       createFigureState({ traces: i.traces, figure: i.figure, cursors: i.cursors, selectedTraceId: i.traces[1]?.id ?? i.traces[0]?.id ?? null })
@@ -223,7 +225,7 @@ export function usePlotterSession(plotHost: PlotHostLink) {
 
   // --- workspaces ---
   /** A new workspace in the active figure (an example, files opened into a fresh page): history and zoom reset. */
-  const replaceWorkspace = useCallback((w: WorkspaceInit) => {
+  const replaceWorkspace = useCallback((w: Omit<WorkspaceInit, 'datasets'> & { datasets: DatasetShell[] }) => {
     flushNudge();
     setDatasets(w.datasets);
     dispatch({
@@ -240,11 +242,16 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   const loadWorkspaceText = useCallback((text: string) => {
     const loaded = deserializeSession(text);
     flushNudge();
-    setDatasets(loaded.datasets);
+    setDatasets(loaded.datasets.map((d) => plotHost.adopt(d)));
     dispatch({ type: 'load', session: loaded.session });
     return { repairs: loaded.repairs };
-  }, [flushNudge]);
-  const workspaceJson = useCallback(() => serializeSession(datasets, session), [datasets, session]);
+  }, [flushNudge, plotHost]);
+  /** The workspace file (`ysplot-v2` with samples): the datasets copied from the core in slices, one at a time. */
+  const workspaceJson = useCallback(async () => {
+    const full: PlotDataset[] = [];
+    for (const d of datasets) full.push(await plotHost.fullDataset(d));
+    return serializeSession(full, session);
+  }, [datasets, session, plotHost]);
 
   // --- autosave (F4, P1b; through the data host since P3c1): restored once, then saved 800 ms after any change. The
   // timer only builds the workspace JSON without sample arrays (a few kB) and posts it (`store.save`); the core writes
@@ -255,15 +262,16 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     let active = true;
     void (async () => {
       try {
-        let saved: ReturnType<typeof deserializeSession> | null = null;
+        let saved: { datasets: DatasetShell[]; session: PlotterSession } | null = null;
         try {
           const found = await plotHost.restore();
-          if (found) saved = { ...deserializeSession(found.json), datasets: found.datasets };
+          if (found) saved = { session: deserializeSession(found.json).session, datasets: found.datasets };
         } catch (err) {
           // No storage: the small `localStorage` copy, read on the page as before.
           if ((err as { code?: string }).code !== 'store') throw err;
           const text = LEGACY_LS_KEYS.map((k) => window.localStorage.getItem(k)).find((v) => !!v);
-          saved = text ? deserializeSession(text) : null;
+          const read = text ? deserializeSession(text) : null;
+          saved = read ? { session: read.session, datasets: read.datasets.map((d) => plotHost.adopt(d)) } : null;
         }
         if (active && saved && saved.datasets.length > 0) {
           setDatasets(saved.datasets);
@@ -281,7 +289,9 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     if (!restoreDone) return;
     const timer = window.setTimeout(() => {
       void plotHost.save(serializeSessionMeta(session, []), datasets.map((d) => d.id)).then((ok) => {
-        if (!ok) saveSessionAutosave(datasets, session);
+        // No storage: small sessions (60 000 points at most) go to `localStorage`, copied from the core.
+        if (ok || datasets.reduce((acc, d) => acc + d.time.n * (1 + d.channels.length), 0) > 60_000) return;
+        void Promise.all(datasets.map((d) => plotHost.fullDataset(d))).then((full) => saveSessionAutosave(full, session), () => undefined);
       });
     }, 800);
     return () => window.clearTimeout(timer);

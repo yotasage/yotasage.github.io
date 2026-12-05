@@ -11,6 +11,8 @@
 import { useEffect, useMemo } from 'react';
 import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
+import { shellOf, withArrays, type DatasetShell } from '../../lib/plotter/data/shell';
+import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
 import type { PrecisionSetting } from '../../lib/plotter/data/precision';
 import { splitFigureView, type FigureView } from '../../lib/plotter/figureView';
 import type { LayoutSnapshot } from '../../lib/plotter/render/snapshot';
@@ -18,7 +20,7 @@ import type { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/t
 import type { DataHost } from '../../lib/plotter/worker/host';
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
 import { limitErrorFrom } from '../../lib/waveforms/limits';
-import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
+import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type ExportFormat, type ExportOpts, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
 import { openDataHost } from '../../lib/plotter/worker/spawn';
 import { QueryLane } from './hostQuery';
 
@@ -111,12 +113,12 @@ function finiteCursors(c: CursorState | undefined): CursorState | undefined {
 
 export class PlotHostLink {
   host: DataHost | null = null;
-  private datasets: PlotDataset[] = [];
+  private datasets: DatasetShell[] = [];
   private inputs: DocInputs | null = null;
   private view: FigureView | null = null;
-  private readonly posted = new Map<string, PlotDataset>();
-  /** Page copies of datasets the core read or restored (`datasetCopy`): adopted by `syncDatasets` without a post. */
-  private readonly fromCore = new Map<string, PlotDataset>();
+  private readonly posted = new Map<string, DatasetShell>();
+  /** Datasets made on the page (examples, a workspace file) by their shells, posted once when the shell shows up. */
+  private readonly pending = new WeakMap<DatasetShell, PlotDataset>();
   private jobSeq = 0;
   private doc: DocInputs | null = null;
   private docRev = 0;
@@ -143,7 +145,7 @@ export class PlotHostLink {
   private readonly revs = new Map<string, number>();
   private revWaits: Array<() => void> = [];
   /** Page-side tokens of the datasets' objects, for the page's result caches (a new object: a new token). */
-  private readonly tokens = new WeakMap<PlotDataset, number>();
+  private readonly tokens = new WeakMap<DatasetShell, number>();
   private tokenSeq = 0;
   /** Other parts of the page that still wait on the core (queries, analysis), for `whenIdle`. */
   private readonly busyProbes = new Set<() => boolean>();
@@ -198,7 +200,7 @@ export class PlotHostLink {
   }
 
   /** The page's latest datasets and document (called on every render; posts happen in a microtask). */
-  setInputs(datasets: PlotDataset[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: boolean): void {
+  setInputs(datasets: DatasetShell[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: boolean): void {
     this.datasets = datasets;
     const split = splitFigureView(figure);
     this.view = finiteView(split.view);
@@ -278,7 +280,10 @@ export class PlotHostLink {
     }
   }
 
-  /** New dataset objects go to the core (the page keeps its own until P3c2/P3c3 move the readers); gone ids are removed. */
+  /**
+   * A dataset made on the page goes to the core when its shell (what the page keeps, P3c3b) first shows up in the
+   * page's datasets; shells of datasets the core made are already there. Gone ids are removed.
+   */
   private syncDatasets(host: DataHost): void {
     if (this.datasets.length === this.posted.size && this.datasets.every((ds) => this.posted.get(ds.id) === ds)) return;
     const seen = new Set<string>();
@@ -286,12 +291,11 @@ export class PlotHostLink {
       seen.add(ds.id);
       if (this.posted.get(ds.id) === ds) continue;
       this.posted.set(ds.id, ds);
-      if (this.fromCore.get(ds.id) === ds) {
-        this.fromCore.delete(ds.id);
-        continue;
-      }
+      const full = this.pending.get(ds);
+      if (!full) continue;
+      this.pending.delete(ds);
       this.revs.delete(ds.id);
-      host.post({ v: PROTOCOL_VERSION, type: 'dataset', dataset: ds });
+      host.post({ v: PROTOCOL_VERSION, type: 'dataset', dataset: full });
     }
     for (const id of [...this.posted.keys()]) {
       if (seen.has(id)) continue;
@@ -349,35 +353,65 @@ export class PlotHostLink {
    * kept as channel `store.channelId` of that dataset (P3c3a); resolves with the page's copy of the new revision.
    * Throws the evaluator's error (its message is shown).
    */
-  async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string }): Promise<PlotDataset> {
+  async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string }): Promise<DatasetShell> {
     await this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result');
-    return this.copyOf(datasetId);
+    return this.shell(datasetId);
   }
 
   /** Adds the digital dataset sliced from analog trace `traceId` in the core (P3c3a); resolves with the page's copy. */
-  async sliceDigital(traceId: string, datasetId: string, channelId: string): Promise<PlotDataset> {
+  async sliceDigital(traceId: string, datasetId: string, channelId: string): Promise<DatasetShell> {
     await this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result');
-    return this.copyOf(datasetId);
+    return this.shell(datasetId);
   }
 
-  /** Temporary (P3c1 → P3c3): the page's copy of a dataset in the core, for the readers still on the page. */
-  private async copyOf(datasetId: string): Promise<PlotDataset> {
-    const { dataset } = await this.job({ type: 'datasetCopy', datasetId }, 'datasetCopy');
-    this.fromCore.set(dataset.id, dataset);
-    return dataset;
+  /** What the page keeps of a dataset in the core (no samples, P3c3b). */
+  private async shell(datasetId: string): Promise<DatasetShell> {
+    return (await this.job({ type: 'datasetShell', datasetId }, 'datasetShell')).dataset;
+  }
+
+  /** A dataset made on the page (an example, a workspace file): its shell, which posts it once it is in the page's datasets. */
+  adopt(ds: PlotDataset): DatasetShell {
+    const sh = shellOf(ds);
+    this.pending.set(sh, ds);
+    return sh;
+  }
+
+  /** Samples `i0..i1` of a dataset's times (`channelId` null) or a channel's stored values (a `slice` job). */
+  async slice(datasetId: string, channelId: string | null, i0: number, i1: number): Promise<Float64Array | Float32Array> {
+    return (await this.job({ type: 'slice', datasetId, channelId, i0, i1 }, 'slice')).values;
+  }
+
+  /** The whole dataset again, its arrays copied from the core in slices (the workspace file). */
+  async fullDataset(sh: DatasetShell): Promise<PlotDataset> {
+    const n = sh.time.n;
+    const times = sh.time.kind === 'samples' ? ((await this.slice(sh.id, null, 0, n)) as Float64Array) : null;
+    const values = new Map<string, Float64Array | Float32Array>();
+    for (const ch of sh.channels) values.set(ch.id, await this.slice(sh.id, ch.id, 0, ch.length));
+    return withArrays(sh, times, values);
+  }
+
+  /** An export run by the core over its traces (`export`): the figure with its view, as the page shows it. */
+  async exportRun(format: ExportFormat, figure: FigureConfig, cursors: CursorState, opts: ExportOpts): Promise<Extract<Reply, { type: 'exported' }>> {
+    const split = splitFigureView(figure);
+    return this.job({ type: 'export', format, figure: split.figure, view: finiteView(split.view), cursors, opts }, 'exported');
+  }
+
+  /** The FFT tool's payload of a trace over `range` (`fftHandoff`), for `writeFftHandoff`. */
+  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string): Promise<FftHandoffBuild> {
+    return (await this.job({ type: 'fftHandoff', traceId, range, xUnit }, 'fftHandoff')).value;
   }
 
   /** Reads a file or pasted text in the core (`load`); throws the reader's error (a limit as `WaveformLimitError`). */
-  async load(name: string, data: Blob | string, opts: { precision: PrecisionSetting; csvMapping?: CsvMappingConfig; runLabel?: string }): Promise<PlotDataset> {
+  async load(name: string, data: Blob | string, opts: { precision: PrecisionSetting; csvMapping?: CsvMappingConfig; runLabel?: string }): Promise<DatasetShell> {
     const r = await this.job({ type: 'load', name, data, precision: opts.precision, csvMapping: opts.csvMapping, runLabel: opts.runLabel }, 'result');
-    return this.copyOf((r.value as { datasetId: string }).datasetId);
+    return this.shell((r.value as { datasetId: string }).datasetId);
   }
 
   /**
    * The autosave (`store.restore`), with the old `localStorage` forms posted for the core to read; null when nothing
    * is stored. Throws when it is damaged or there is no storage (`code` 'store': the caller reads `localStorage`).
    */
-  async restore(): Promise<{ json: string; datasets: PlotDataset[] } | null> {
+  async restore(): Promise<{ json: string; datasets: DatasetShell[] } | null> {
     const legacy: string[] = [];
     for (const key of LEGACY_LS_KEYS) {
       try {
@@ -389,8 +423,8 @@ export class PlotHostLink {
     }
     const r = await this.job({ type: 'store.restore', legacy: legacy.slice(0, 2) }, 'restored');
     if (r.json === null) return null;
-    const datasets: PlotDataset[] = [];
-    for (const id of r.datasetIds) datasets.push(await this.copyOf(id));
+    const datasets: DatasetShell[] = [];
+    for (const id of r.datasetIds) datasets.push(await this.shell(id));
     return { json: r.json, datasets };
   }
 
@@ -496,8 +530,12 @@ export class PlotHostLink {
     this.schedule();
   }
 
+  /** The core's drawing time of each frame (`frame.ms`), the newest 4096, for the harness (`window.__plotter.frameTimes`). */
+  readonly frameMs: number[] = [];
+
   private onFrame(m: Extract<Reply, { type: 'frame' }>): void {
     if (m.seq !== this.inFlight) return;
+    if (this.frameMs.push(m.ms) > 4096) this.frameMs.shift();
     this.release();
     const image = m.bitmap as unknown as FrameImage;
     if (this.host?.kind === 'local') {
@@ -569,7 +607,6 @@ export class PlotHostLink {
     this.host?.dispose();
     this.host = null;
     this.posted.clear();
-    this.fromCore.clear();
     this.revs.clear();
     this.metaMap = new Map();
     for (const fn of [...this.metaListeners]) fn();
@@ -584,7 +621,7 @@ export class PlotHostLink {
 declare global {
   interface Window {
     /** The harness's hook (P3c1): the host's kind and `whenIdle` (scripts/harness/plotter/ui-lib.mjs `frames`). */
-    __plotter?: { kind: 'worker' | 'local'; whenIdle: () => Promise<void> };
+    __plotter?: { kind: 'worker' | 'local'; whenIdle: () => Promise<void>; frameTimes: () => number[] };
   }
 }
 
@@ -597,7 +634,7 @@ export function usePlotHost(): PlotHostLink {
     void openDataHost({ forceLocal }).then((host) => {
       if (!live) return host.dispose();
       link.attach(host);
-      window.__plotter = { kind: host.kind, whenIdle: () => link.whenIdle() };
+      window.__plotter = { kind: host.kind, whenIdle: () => link.whenIdle(), frameTimes: () => link.frameMs.splice(0) };
     });
     return () => {
       live = false;

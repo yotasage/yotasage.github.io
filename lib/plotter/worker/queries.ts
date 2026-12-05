@@ -8,7 +8,7 @@
 import { formatDigitalValue } from '../../waveforms/vcd';
 import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from '../layout';
 import { traceLength, traceNearestIndex, traceSampleAt, traceTimeAt, traceValueAt } from '../traceData';
-import type { CursorSnapMode, ResolvedTrace } from '../types';
+import type { CursorSnapMode, ResolvedTrace, TraceInfo } from '../types';
 
 export interface SnappedPoint {
   x: number;
@@ -30,11 +30,11 @@ export interface TraceHitResult {
 }
 
 /** Find the subplot rect containing (px, py), or nearest vertical subplot if within X bounds. */
-export function findSubplotAtPx(
+export function findSubplotAtPx<T extends TraceInfo>(
   px: number,
   py: number,
-  layout: PlotLayout
-): SubplotRect | null {
+  layout: PlotLayout<T>
+): SubplotRect<T> | null {
   for (const sub of layout.subplots) {
     if (px >= sub.x && px <= sub.x + sub.width && py >= sub.y && py <= sub.y + sub.height) {
       return sub;

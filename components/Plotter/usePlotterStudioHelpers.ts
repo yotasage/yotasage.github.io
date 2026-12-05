@@ -12,12 +12,12 @@ import {
   PlotMarker,
   PlotMode,
   PlotThemeChoice,
-  ResolvedTrace,
   ShadedSpanItem,
   TraceConfig,
 } from '../../lib/plotter/types';
 import { makeWaveformId } from '../../lib/waveforms/types';
-import type { PlotDataset } from '../../lib/plotter/data/dataset';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
+import type { DatasetShell } from '../../lib/plotter/data/shell';
 export interface StudioCommandItem {
   id: string;
   label: string;
@@ -31,11 +31,11 @@ const DEFAULT_PALETTE = PLOT_THEMES['mpl-grid'].palette;
 
 /** Atomically merge one or more newly parsed datasets into existing datasets & trace configs. */
 export function mergeParsedDatasetsBatch(
-  existingDatasets: PlotDataset[],
+  existingDatasets: DatasetShell[],
   existingTraces: TraceConfig[],
-  incoming: PlotDataset[],
+  incoming: DatasetShell[],
   palette: readonly string[] = DEFAULT_PALETTE
-): { datasets: PlotDataset[]; traces: TraceConfig[]; firstNewTraceId: string | null } {
+): { datasets: DatasetShell[]; traces: TraceConfig[]; firstNewTraceId: string | null } {
   const datasets = [...existingDatasets, ...incoming];
   const traces = [...existingTraces];
   let colorIdx = traces.length;
@@ -131,7 +131,7 @@ export function duplicateCanvasItem(
 }
 
 /** The trace of a 1-bit digital channel the core sliced from `source` (`sliceDigital`; the page chose the ids). */
-export function buildSlicedDigitalTrace(source: ResolvedTrace, channelId: string, datasetId: string, paletteIdx: number): TraceConfig {
+export function buildSlicedDigitalTrace(source: PageTrace, channelId: string, datasetId: string, paletteIdx: number): TraceConfig {
   return {
     id: makeWaveformId('tr', `dig:${channelId}`),
     datasetId,
@@ -247,7 +247,7 @@ export function studioRange(figure: FigureConfig): [number | null, number | null
 
 /** The core's `peaks` answer as Max and Min markers. */
 export function buildPeakMarkers(
-  activeTrace: ResolvedTrace | null,
+  activeTrace: PageTrace | null,
   peaks: { minX: number; minVal: number; maxX: number; maxVal: number } | null
 ): PlotMarker[] {
   if (!activeTrace || activeTrace.kind !== 'analog' || !peaks) return [];
@@ -288,7 +288,7 @@ export interface RiseNoteData {
 }
 
 export function buildRiseTimeNote(
-  activeTrace: ResolvedTrace | null,
+  activeTrace: PageTrace | null,
   figure: FigureConfig,
   isSiteDark: boolean,
   primaryXUnit: string,
@@ -350,7 +350,7 @@ export function buildCursorSpan(
 }
 
 export function buildChannelTraceConfig(opts: {
-  dataset: PlotDataset;
+  dataset: DatasetShell;
   channel: { id: string; name: string; unit: string; kind: 'analog' | 'digital'; digital?: { radix?: TraceConfig['radix'] } };
   multiDataset: boolean;
   color: string;
@@ -381,7 +381,7 @@ export function buildChannelTraceConfig(opts: {
 }
 
 export function buildMissingDatasetTraces(
-  ds: PlotDataset,
+  ds: DatasetShell,
   existingTraces: TraceConfig[],
   multiDataset: boolean,
   nextColor: (idx: number) => string
@@ -403,7 +403,7 @@ export function buildMissingDatasetTraces(
 
 export function buildIngestedFigurePatch(
   prev: FigureConfig,
-  ds: PlotDataset,
+  ds: DatasetShell,
   shouldReplace: boolean,
   clearedSubplots: FigureConfig['subplotConfigs']
 ): FigureConfig {
@@ -454,7 +454,7 @@ export function resolveStudioGridClass(
 
 /** The new channel a formula is kept in (the core adds it with the values) and its trace. */
 export function buildDerivedTrace(opts: {
-  baseDs: PlotDataset;
+  baseDs: DatasetShell;
   expression: string;
   label: string;
   unit: string;

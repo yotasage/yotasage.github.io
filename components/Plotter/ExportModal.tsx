@@ -1,35 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { renderPlotCanvas } from '../../lib/plotter/engine';
-import {
-  PHYSICAL_SIZE_PRESETS,
-  PhysicalSizePresetId,
-  copyPlotPngToClipboard,
-  exportMatplotlibZipBundleAsync,
-  exportPlotPdf,
-  exportPlotPng,
-  exportPlotSvg,
-  exportPlotTikz,
-  exportTracesDelimited,
-  generateMatplotlibCode,
-  triggerDownload,
-} from '../../lib/plotter/exporters';
-import { CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
-import type { PlotDataset } from '../../lib/plotter/data/dataset';
+import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exporters';
+import type { ExportOpts } from '../../lib/plotter/worker/protocol';
+import { copyPngFromCore, exportText, useLatest } from './useHostExport';
+import type { PlotHostLink } from './usePlotHost';
+import { CursorState, FigureConfig } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { IconCheck, IconCopy, IconDownload, IconX } from './PlotterIcons';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
+import type { DatasetShell } from '../../lib/plotter/data/shell';
+
+/** Characters of a code format the preview shows. */
+const PREVIEW_CHARS = 6000;
 
 export type ExportFormatId = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'workspace';
 
 interface ExportModalProps {
   open: boolean;
-  traces: ResolvedTrace[];
+  traces: PageTrace[];
   figure: FigureConfig;
   cursors: CursorState;
   isSiteDark: boolean;
   /** The datasets and the workspace as `ysplot-v2` text (usePlotterSession.ts). */
-  workspace: { datasets: PlotDataset[]; json: () => string };
+  workspace: { datasets: DatasetShell[]; json: () => Promise<string> };
+  plotHost: PlotHostLink;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onClose: () => void;
 }
@@ -41,6 +36,7 @@ export default function ExportModal({
   cursors,
   isSiteDark,
   workspace,
+  plotHost,
   onUpdateFigure,
   onClose,
 }: ExportModalProps) {
@@ -85,43 +81,45 @@ export default function ExportModal({
   const isCodeFormat =
     format === 'python' || format === 'tikz' || format === 'csv' || format === 'tsv' || format === 'workspace';
 
-  const codePreview = useMemo(() => {
-    if (!open || !isCodeFormat) return '';
-    try {
-      let full = '';
-      if (format === 'python') full = generateMatplotlibCode(traces, exportFigure, cursors);
-      else if (format === 'tikz') full = exportPlotTikz(traces, exportFigure, cursors);
-      else if (format === 'csv') full = exportTracesDelimited(traces, ',', false);
-      else if (format === 'tsv') full = exportTracesDelimited(traces, '\t', false);
-      else if (format === 'workspace') full = workspace.json();
-      return full.length > 6000 ? `${full.slice(0, 6000)}\n… (${full.length.toLocaleString()} chars total)` : full;
-    } catch {
-      return '';
-    }
-  }, [open, isCodeFormat, format, traces, exportFigure, cursors, workspace]);
+  // Everything below is made by the data core over its own traces (P3c3b): the page holds no samples.
+  const opts = (extra: Partial<ExportOpts> = {}): ExportOpts => ({ isSiteDark, transparentBg, ...extra });
+  const textOf = async (fmt: 'tikz' | 'python' | 'csv' | 'tsv' | 'svg', limit?: number) =>
+    exportText(plotHost, fmt, exportFigure, cursors, opts(fmt === 'svg' ? { widthPx: sizePreset.svgWidthPx, limit } : { limit }));
 
-  // Render crisp live preview thumbnail inside modal
+  const codePreview = useLatest<string>(
+    open && isCodeFormat
+      ? async () => {
+          const r = format === 'workspace' ? await workspace.json().then((text) => ({ text, length: text.length })) : await textOf(format as 'tikz', PREVIEW_CHARS);
+          return r.length > PREVIEW_CHARS ? `${r.text.slice(0, PREVIEW_CHARS)}\n… (${r.length.toLocaleString()} chars total)` : r.text;
+        }
+      : null,
+    [open, isCodeFormat, format, traces, exportFigure, cursors, workspace, plotHost]
+  );
+
+  // The live preview thumbnail: the core's picture of the export, drawn on the modal's canvas.
+  const prevW = 540;
+  const prevH = Math.max(190, Math.min(340, Math.round(prevW / Math.max(0.7, effectiveAspect))));
+  const preview = useLatest(
+    open
+      ? async () => {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const r = await plotHost.exportRun('preview', exportFigure, cursors, opts({ size: { w: prevW, h: prevH }, dpr, xUnit: workspace.datasets[0]?.xUnit ?? '' }));
+          return r.image ? { image: r.image as CanvasImageSource & { width: number; height: number }, w: prevW, h: prevH } : null;
+        }
+      : null,
+    [open, traces, exportFigure, cursors, prevH, transparentBg, isSiteDark, workspace.datasets, plotHost]
+  );
   useEffect(() => {
-    if (!open) return;
     const canvas = previewCanvasRef.current;
-    if (!canvas) return;
-    const prevW = 540;
-    const prevH = Math.max(190, Math.min(340, Math.round(prevW / Math.max(0.7, effectiveAspect))));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(prevW * dpr);
-    canvas.height = Math.round(prevH * dpr);
+    if (!open || !canvas || !preview) return;
+    canvas.width = preview.image.width;
+    canvas.height = preview.image.height;
     canvas.style.width = '100%';
     canvas.style.height = 'auto';
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    renderPlotCanvas(ctx, traces, exportFigure, cursors, prevW, prevH, {
-      showCursors: exportFigure.exportShowCursors && cursors.enabled,
-      transparentBg,
-      isSiteDark,
-      xUnit: workspace.datasets[0]?.xUnit ?? '',
-    });
-  }, [open, traces, exportFigure, cursors, effectiveAspect, transparentBg, isSiteDark, workspace.datasets]);
+    ctx.drawImage(preview.image, 0, 0);
+  }, [open, preview]);
 
   if (!open) return null;
 
@@ -135,37 +133,27 @@ export default function ExportModal({
     setStatusMsg(null);
     try {
       if (format === 'png') {
-        const blob = await exportPlotPng(traces, exportFigure, cursors, dpi, transparentBg, {
-          baseWidth: sizePreset.svgWidthPx,
-          isSiteDark,
-        });
-        triggerDownload(blob, `${safeName}_${dpi}dpi.png`, 'image/png');
+        const r = await plotHost.exportRun('png', exportFigure, cursors, opts({ dpi, widthPx: sizePreset.svgWidthPx }));
+        if (!r.blob) throw new Error('Failed to encode PNG image.');
+        triggerDownload(r.blob, `${safeName}_${dpi}dpi.png`, 'image/png');
       } else if (format === 'svg') {
-        const svg = exportPlotSvg(traces, exportFigure, cursors, sizePreset.svgWidthPx, transparentBg, isSiteDark);
-        triggerDownload(svg, `${safeName}.svg`, 'image/svg+xml;charset=utf-8');
+        triggerDownload((await textOf('svg')).text, `${safeName}.svg`, 'image/svg+xml;charset=utf-8');
       } else if (format === 'pdf') {
-        const bytes = await exportPlotPdf(traces, exportFigure, cursors, {
-          widthPt: sizePreset.pdfWidthPt,
-          isSiteDark,
-        });
-        triggerDownload(bytes, `${safeName}.pdf`, 'application/pdf');
+        const r = await plotHost.exportRun('pdf', exportFigure, cursors, opts({ widthPt: sizePreset.pdfWidthPt }));
+        triggerDownload(r.bytes ?? new Uint8Array(0), `${safeName}.pdf`, 'application/pdf');
       } else if (format === 'tikz') {
-        const tex = exportPlotTikz(traces, exportFigure, cursors);
-        triggerDownload(tex, `${safeName}.tex`, 'text/plain;charset=utf-8');
+        triggerDownload((await textOf('tikz')).text, `${safeName}.tex`, 'text/plain;charset=utf-8');
       } else if (format === 'python') {
-        const py = generateMatplotlibCode(traces, exportFigure, cursors);
-        triggerDownload(py, `${safeName}.py`, 'text/x-python;charset=utf-8');
+        triggerDownload((await textOf('python')).text, `${safeName}.py`, 'text/x-python;charset=utf-8');
       } else if (format === 'zip') {
-        const bytes = await exportMatplotlibZipBundleAsync(traces, exportFigure, cursors, safeName);
-        triggerDownload(bytes, `${safeName}_bundle.zip`, 'application/zip');
+        const r = await plotHost.exportRun('zip', exportFigure, cursors, opts({ name: safeName }));
+        triggerDownload(r.bytes ?? new Uint8Array(0), `${safeName}_bundle.zip`, 'application/zip');
       } else if (format === 'csv') {
-        const txt = exportTracesDelimited(traces, ',', false);
-        triggerDownload(txt, `${safeName}.csv`, 'text/csv;charset=utf-8');
+        triggerDownload((await textOf('csv')).text, `${safeName}.csv`, 'text/csv;charset=utf-8');
       } else if (format === 'tsv') {
-        const txt = exportTracesDelimited(traces, '\t', false);
-        triggerDownload(txt, `${safeName}.tsv`, 'text/tab-separated-values;charset=utf-8');
+        triggerDownload((await textOf('tsv')).text, `${safeName}.tsv`, 'text/tab-separated-values;charset=utf-8');
       } else if (format === 'workspace') {
-        const json = workspace.json();
+        const json = await workspace.json();
         triggerDownload(json, `${safeName}.ysplot.json`, 'application/json;charset=utf-8');
       }
       setStatusMsg(t('plotter.export.downloaded'));
@@ -180,7 +168,7 @@ export default function ExportModal({
     setBusy(true);
     setStatusMsg(null);
     try {
-      const ok = await copyPlotPngToClipboard(traces, exportFigure, cursors, dpi, transparentBg, isSiteDark);
+      const ok = await copyPngFromCore(plotHost, exportFigure, cursors, opts({ dpi }));
       if (ok) flashCopied('png');
       else setStatusMsg(t('plotter.export.clipboardUnavailable'));
     } catch {
@@ -193,16 +181,11 @@ export default function ExportModal({
   const handleCopySvgOrCode = async () => {
     try {
       if (format === 'svg') {
-        const svg = exportPlotSvg(traces, exportFigure, cursors, sizePreset.svgWidthPx, transparentBg, isSiteDark);
-        await navigator.clipboard.writeText(svg);
+        // The text is asked for inside the ClipboardItem-free path: writeText after the await, as before.
+        await navigator.clipboard.writeText((await textOf('svg')).text);
         flashCopied('svg');
       } else if (isCodeFormat) {
-        let full = '';
-        if (format === 'python') full = generateMatplotlibCode(traces, exportFigure, cursors);
-        else if (format === 'tikz') full = exportPlotTikz(traces, exportFigure, cursors);
-        else if (format === 'csv') full = exportTracesDelimited(traces, ',', false);
-        else if (format === 'tsv') full = exportTracesDelimited(traces, '\t', false);
-        else full = workspace.json();
+        const full = format === 'workspace' ? await workspace.json() : (await textOf(format as 'tikz')).text;
         await navigator.clipboard.writeText(full);
         flashCopied('code');
       }

@@ -4,7 +4,7 @@
  */
 
 import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from './layout';
-import { CursorState, PlotCursorItem, PlotThemeTokens } from './types';
+import { CursorState, PlotCursorItem, PlotThemeTokens, TraceInfo } from './types';
 
 export const DEFAULT_Y1_COLOR = '#d97706';
 export const DEFAULT_Y2_COLOR = '#7c3aed';
@@ -31,7 +31,7 @@ export interface CursorHitResult {
 }
 
 /** Find the analog subplot at vertical coordinate py, or the nearest analog subplot when in a gap. */
-export function findNearestAnalogSubplotAtY(py: number, layout: PlotLayout): SubplotRect | null {
+export function findNearestAnalogSubplotAtY<T extends TraceInfo>(py: number, layout: PlotLayout<T>): SubplotRect<T> | null {
   const analog = layout.subplots.filter((s) => s.kind === 'analog');
   if (analog.length === 0) return null;
   for (const sub of analog) {
@@ -49,8 +49,8 @@ export function findNearestAnalogSubplotAtY(py: number, layout: PlotLayout): Sub
   return best;
 }
 
-/** Resolve the concrete SubplotRect for a requested analog subplot index. */
-export function resolveAnalogSubplot(layout: PlotLayout, subplotIdx: number): SubplotRect | null {
+/** Resolve the concrete SubplotRect<TraceInfo> for a requested analog subplot index. */
+export function resolveAnalogSubplot(layout: PlotLayout<TraceInfo>, subplotIdx: number): SubplotRect<TraceInfo> | null {
   return (
     layout.subplots.find((s) => s.kind === 'analog' && s.index === subplotIdx) ??
     layout.subplots.find((s) => s.kind === 'analog') ??
@@ -62,7 +62,7 @@ export function resolveAnalogSubplot(layout: PlotLayout, subplotIdx: number): Su
 export function resolveBuiltInYValue(
   cursors: CursorState,
   which: 'y1' | 'y2',
-  sub: SubplotRect,
+  sub: SubplotRect<TraceInfo>,
   yAxis: 'left' | 'right'
 ): number {
   const existing = which === 'y1' ? cursors.y1 : cursors.y2;
@@ -76,7 +76,7 @@ export function resolveBuiltInYValue(
 export function resolveCursorDescriptor(
   cursors: CursorState,
   id: string,
-  layout: PlotLayout | null,
+  layout: PlotLayout<TraceInfo> | null,
   theme?: Pick<PlotThemeTokens, 'cursorA' | 'cursorB'>
 ): ResolvedCursorDescriptor | null {
   const colA = cursors.aColor || theme?.cursorA || '#dc2626';
@@ -165,7 +165,7 @@ export function resolveCursorDescriptor(
 /** Enumerate all visible vertical and horizontal cursors in hit-test/render order. */
 export function listVisibleCursors(
   cursors: CursorState,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   theme?: Pick<PlotThemeTokens, 'cursorA' | 'cursorB'>
 ): ResolvedCursorDescriptor[] {
   const items: ResolvedCursorDescriptor[] = [];
@@ -202,7 +202,7 @@ export function hitTestAnyCursor(
   px: number,
   py: number,
   cursors: CursorState,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   tolerancePx = 9
 ): CursorHitResult | null {
   if (layout.subplots.length === 0) return null;
@@ -298,7 +298,7 @@ export function createCursorAtPointer(
   orientation: 'v' | 'h',
   px: number,
   py: number,
-  layout: PlotLayout
+  layout: PlotLayout<TraceInfo>
 ): { patch: Partial<CursorState>; newCursor: PlotCursorItem } | null {
   const existing = cursors.extraCursors ?? [];
   const sameKindCount = existing.filter((c) => c.orientation === orientation).length;
@@ -366,7 +366,7 @@ export function removeCursorsByIds(cursors: CursorState, ids: string[]): CursorS
 export function duplicateCursorById(
   cursors: CursorState,
   id: string,
-  layout: PlotLayout | null
+  layout: PlotLayout<TraceInfo> | null
 ): { patch: Partial<CursorState>; newCursor: PlotCursorItem } | null {
   const desc = resolveCursorDescriptor(cursors, id, layout);
   if (!desc) return null;

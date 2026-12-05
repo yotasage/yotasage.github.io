@@ -7,12 +7,13 @@
  */
 import { findSubplotAtPx, type SnappedPoint } from '../../lib/plotter/interaction';
 import { type PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
-import { type CursorSnapMode, type FigureConfig, type PlotMarker, type ResolvedTrace, formatEng } from '../../lib/plotter/types';
+import { type CursorSnapMode, type FigureConfig, type PlotMarker, formatEng } from '../../lib/plotter/types';
 import type { Reply, SnapAnswer } from '../../lib/plotter/worker/protocol';
 import type { PlotHostLink, XRange } from './usePlotHost';
 import { movedFrameTransform } from '../../lib/plotter/render/present';
 import type { UsePlotCanvasPointerArgs } from './usePlotCanvasPointer';
 import type { CanvasMenuState } from './CanvasContextMenu';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 export type HoverReply = Extract<Reply, { type: 'hover' }>;
 export interface HoverQ {
@@ -50,7 +51,7 @@ export async function hoverAt(link: PlotHostLink, q: HoverQ): Promise<HoverReply
 }
 
 /** The core's snapped point with the trace's label, colour and unit from the page's trace configs. */
-export function snapPointOf(s: SnapAnswer | null, traces: ResolvedTrace[]): SnappedPoint | null {
+export function snapPointOf(s: SnapAnswer | null, traces: PageTrace[]): SnappedPoint | null {
   if (!s) return null;
   const tr = s.traceId ? traces.find((t) => t.config.id === s.traceId) : undefined;
   return { ...s, traceLabel: tr?.config.label ?? '', color: tr?.config.color ?? '', unit: tr?.config.unit ?? '' };
@@ -74,8 +75,8 @@ export function markerAt(figure: FigureConfig, p: SnappedPoint, fallbackColor: s
 /** Writes the floating Hover HUD from a reply (zero React re-renders); the X and Y of the pointer itself need no data. */
 export function hudFromReply(
   el: HTMLDivElement | null,
-  layout: PlotLayout | null,
-  traces: ResolvedTrace[],
+  layout: PlotLayout<PageTrace> | null,
+  traces: PageTrace[],
   q: HoverQ | null,
   reply: HoverReply | null,
   xUnit: string,
@@ -157,8 +158,8 @@ export function hoverMove(link: PlotHostLink, a: () => UsePlotCanvasPointerArgs,
 /** The canvas context menu at a right click, at the core's snapped point (or the pointer's own values). */
 export function contextMenuAt(
   g: UsePlotCanvasPointerArgs,
-  layout: PlotLayout,
-  sub: PlotLayout['subplots'][number],
+  layout: PlotLayout<PageTrace>,
+  sub: PlotLayout<PageTrace>['subplots'][number],
   rc: { clientX: number; clientY: number; px: number; py: number },
   snapped: SnappedPoint | null,
   hitMarkerId: string | undefined
@@ -186,7 +187,7 @@ export function contextMenuAt(
  * to the X view `to` inside each subplot (`movedFrameTransform`), and sets `layout`'s X domain to `to` for the
  * overlay. `k` is device pixels per CSS pixel of the frame.
  */
-export function presentMoved(ctx: CanvasRenderingContext2D, image: CanvasImageSource, layout: PlotLayout, from: XRange, to: XRange, k: number): void {
+export function presentMoved(ctx: CanvasRenderingContext2D, image: CanvasImageSource, layout: PlotLayout<PageTrace>, from: XRange, to: XRange, k: number): void {
   const fromX = { min: from.min, max: from.max, log: false };
   const toX = { min: to.min, max: to.max, log: false };
   for (const sub of layout.subplots) {

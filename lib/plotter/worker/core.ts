@@ -28,6 +28,8 @@ import { analysisJob } from './analysis';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, type JobGen } from './jobs';
 import { loadDataset } from './load';
+import { runExport } from './exportRun';
+import { shellOf } from '../data/shell';
 import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
 import { PROTOCOL_VERSION, checkRequest, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
 import type { FftHandoffBuild } from '../../waveforms/handoff';
@@ -190,13 +192,15 @@ export class DataCore {
       case 'remove':
         this.datasets.delete(m.datasetId);
         break;
-      case 'datasetCopy': {
-        // Temporary (P3c1): the page's readers that P3c2/P3c3 move still need the arrays. Copied by the worker's post.
+      case 'datasetShell': {
         const ds = this.dataset(m.datasetId);
         if (!ds) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
-        this.post({ v: PROTOCOL_VERSION, type: 'datasetCopy', job: m.job, dataset: ds });
+        this.post({ v: PROTOCOL_VERSION, type: 'datasetShell', job: m.job, dataset: shellOf(ds) });
         return;
       }
+      case 'export':
+        this.runExport(m);
+        return;
     }
     this.kick();
   }
@@ -416,6 +420,19 @@ export class DataCore {
       (value) => this.post({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: m.job, value: value as FftHandoffBuild }),
       (err) => this.error(m.job, 'fftHandoff', String(err))
     );
+  }
+
+  /** An export over the core's traces (P3c3b), in one step between slices of other jobs. */
+  private runExport(m: Msg<'export'>): void {
+    const figure = withView(m.figure, m.view);
+    const traces = this.traces();
+    const fail = (err: unknown) => this.error(m.job, 'export', err instanceof Error ? err.message : String(err));
+    void runExport(traces, figure, m.cursors, m.format, m.opts).then((out) => {
+      const transfer: Transferable[] = [];
+      if (out.bytes) transfer.push(out.bytes.buffer as ArrayBuffer);
+      if (isBitmap(out.image)) transfer.push(out.image);
+      this.post({ v: PROTOCOL_VERSION, type: 'exported', job: m.job, ...out }, transfer);
+    }, fail);
   }
 
   // ---- Storage --------------------------------------------------------------------------------------------------

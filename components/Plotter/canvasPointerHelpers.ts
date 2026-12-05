@@ -19,6 +19,7 @@ import {
   FigureConfig,
   InteractionTool,
 } from '../../lib/plotter/types';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 /** Pan an AxisDomain by deltaPx pixels along its axis (respects log scale). */
 export function panDomainByPixels(
@@ -94,7 +95,7 @@ export function computeAlignmentSnap(
   subplotIdx: number,
   excludeId: string,
   figure: FigureConfig,
-  layout: PlotLayout,
+  layout: PlotLayout<PageTrace>,
   tolerancePx = 6
 ): { snappedPx: number; snappedPy: number; guides: SnapGuidesOverlay | null } {
   const sub = layout.subplots.find((s) => s.index === subplotIdx && s.kind === 'analog');
@@ -153,7 +154,7 @@ export function resolveIdleHoverCursor(
   px: number,
   py: number,
   tool: InteractionTool,
-  layout: PlotLayout,
+  layout: PlotLayout<PageTrace>,
   figure: FigureConfig,
   cursors: CursorState
 ): string {

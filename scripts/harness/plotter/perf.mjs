@@ -72,7 +72,9 @@ async function bigPage() {
 }
 
 // --- rows -------------------------------------------------------------------------------------------------------
-const FR = (v) => `work p50 ${ms(v.work50)} p95 ${ms(v.work95)} p99 ${ms(v.work99)}; rAF p50 ${ms(v.raf50)} p95 ${ms(v.raf95)}; ${v.frames} frames in ${ms(v.wall)}`;
+const FR = (v) =>
+  `work p50 ${ms(v.work50)} p95 ${ms(v.work95)} p99 ${ms(v.work99)}; rAF p50 ${ms(v.raf50)} p95 ${ms(v.raf95)}; ${v.frames} frames in ${ms(v.wall)}` +
+  (v.coreFrames ? `; ${v.host} frame.ms p50 ${ms(v.core50)} p95 ${ms(v.core95)} (${v.coreFrames} frames)` : '');
 const ROWS = [
   {
     id: 'B-START', what: 'Cold start to the drawn example (no start screen yet: the preset is drawn on load)', fixture: '—', budget: '≤ 1.5 s',

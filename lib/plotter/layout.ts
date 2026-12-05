@@ -9,7 +9,7 @@ import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
 import { MiniFftResult, computeMiniFft } from './miniFft';
 import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { HistogramData, computeHistogram } from './stats';
-import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode } from './types';
+import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
 
 export interface TickMark {
   value: number;
@@ -25,14 +25,14 @@ export interface AxisDomain {
   minorTicks: number[];
 }
 
-export interface SubplotRect {
+export interface SubplotRect<T extends TraceInfo = ResolvedTrace> {
   index: number;
   x: number;
   y: number;
   width: number;
   height: number;
   kind: 'analog' | 'digital' | 'fft';
-  traces: ResolvedTrace[];
+  traces: T[];
   yLeft: AxisDomain;
   yRight: AxisDomain | null;
   yLeftLabel: string;
@@ -40,7 +40,8 @@ export interface SubplotRect {
   fftXDomain?: AxisDomain | null;
 }
 
-export interface PlotLayout {
+/** A layout; the page's (P3c3b) holds `PageTrace`s, which have no samples. */
+export interface PlotLayout<T extends TraceInfo = ResolvedTrace> {
   width: number;
   height: number;
   marginLeft: number;
@@ -48,7 +49,7 @@ export interface PlotLayout {
   marginTop: number;
   marginBottom: number;
   xDomain: AxisDomain;
-  subplots: SubplotRect[];
+  subplots: SubplotRect<T>[];
   isHistogram: boolean;
   isEye: boolean;
   isXY: boolean;

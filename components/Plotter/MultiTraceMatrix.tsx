@@ -2,16 +2,16 @@ import { useMemo } from 'react';
 import type { computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import type { computeStats } from '../../lib/plotter/stats';
 import { SETTLE_MS, useSettled } from './useAnalysisResults';
-import { CursorState, FigureConfig, ResolvedTrace, formatEng } from '../../lib/plotter/types';
+import { CursorState, FigureConfig, formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
-import { traceLength } from '../../lib/plotter/traceData';
 import type { PlotHostLink } from './usePlotHost';
 import { jobSpec, keyRange, useHostJobs } from './useHostJob';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface MultiTraceMatrixProps {
   plotHost: PlotHostLink;
-  traces: ResolvedTrace[];
+  traces: PageTrace[];
   figure: FigureConfig;
   cursors: CursorState;
   xUnit: string;
@@ -35,7 +35,7 @@ export default function MultiTraceMatrix({
   // for per frame; the numbers are those of the window at rest.
   const xMin = useSettled(cursors.enabled ? Math.min(cursors.a, cursors.b) : figure.xLim?.[0], SETTLE_MS);
   const xMax = useSettled(cursors.enabled ? Math.max(cursors.a, cursors.b) : figure.xLim?.[1], SETTLE_MS);
-  const visible = useMemo(() => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && traceLength(tr) > 0), [traces]);
+  const visible = useMemo(() => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && tr.length > 0), [traces]);
 
   // Each row (statistics and measurements of one trace) is a `matrixRow` job that the core runs in slices (P3c2);
   // its cells show "…" until it is done.

@@ -5,13 +5,16 @@
 import { spawn, spawnSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { ROOT } from './lib.mjs';
 
 export const PORT = 3026;
 // PLOTTER_HOST=local runs every check on the page's own data core (`?plotterHost=local`, P3c1); otherwise the worker.
-export const HOST = process.env.PLOTTER_HOST === 'local' ? 'local' : 'worker';
-export const ROUTE = '/plotter/main' + (HOST === 'local' ? '?plotterHost=local' : '');
+// PLOTTER_BROWSER=webkit runs Playwright's WebKit, which has no `OffscreenCanvas`: the page takes `LocalHost` by itself
+// (P3c3b, the fallback), so the host checked is `local` without the query flag.
+export const BROWSER = process.env.PLOTTER_BROWSER === 'webkit' ? 'webkit' : 'chromium';
+export const HOST = process.env.PLOTTER_HOST === 'local' || BROWSER === 'webkit' ? 'local' : 'worker';
+export const ROUTE = '/plotter/main' + (process.env.PLOTTER_HOST === 'local' ? '?plotterHost=local' : '');
 export const CANVAS = '[data-testid=plotter-canvas]';
 export const STAGE = '[data-testid=plotter-canvas-stage]';
 
@@ -57,6 +60,10 @@ export async function startSite(given) {
 
 /** Edge headless, else Chrome, else Playwright's Chromium; `args` are extra command-line switches. */
 export async function launchBrowser(args = []) {
+  if (BROWSER === 'webkit') {
+    const browser = await webkit.launch({ headless: true });
+    return { browser, name: 'playwright webkit', version: browser.version() };
+  }
   const tried = [];
   for (const channel of ['msedge', 'chrome', undefined]) {
     try {
@@ -70,7 +77,8 @@ export async function launchBrowser(args = []) {
 /** A fresh context (empty storage) and page on the plotter, with the recorders attached; waits for the first autosave. */
 export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  // WebKit knows no clipboard permissions (asking breaks the context): not asked there.
+  if (BROWSER !== 'webkit') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const page = await context.newPage();
   page.on('pageerror', (e) => session.pageErrors.push({ area, text: String(e.message).slice(0, 300) }));
   page.on('console', (m) => {

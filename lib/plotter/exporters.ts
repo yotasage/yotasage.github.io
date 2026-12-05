@@ -50,10 +50,8 @@ export async function exportPlotPng(
   const baseW = opts.baseWidth ?? 960;
   const baseH = Math.round(baseW / Math.max(0.6, figure.aspectRatio));
   const scale = dpi / 150;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(baseW * scale);
-  canvas.height = Math.round(baseH * scale);
-  const ctx = canvas.getContext('2d');
+  const canvas = exportCanvas(Math.round(baseW * scale), Math.round(baseH * scale));
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
   if (!ctx) throw new Error('Canvas 2D context unavailable for PNG export.');
   ctx.scale(scale, scale);
   renderPlotCanvas(ctx, traces, figure, cursors, baseW, baseH, {
@@ -61,12 +59,22 @@ export async function exportPlotPng(
     transparentBg,
     isSiteDark: opts.isSiteDark,
   });
+  if (!('toBlob' in canvas)) return canvas.convertToBlob({ type: 'image/png' });
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error('Failed to encode PNG image.'));
     }, 'image/png');
   });
+}
+
+/** A new canvas for an export: an `OffscreenCanvas` where there is one (the data worker), else a document canvas. */
+export function exportCanvas(width: number, height: number): OffscreenCanvas | HTMLCanvasElement {
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
 }
 
 /** Copy a rendered high-DPI PNG directly to the system clipboard (when supported by the browser). */

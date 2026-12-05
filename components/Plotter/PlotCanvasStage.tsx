@@ -27,7 +27,6 @@ import {
   InteractionTool,
   PlotMarker,
   PlotThemeChoice,
-  ResolvedTrace,
   formatEng,
 } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -45,12 +44,13 @@ import type { PlotHostLink } from './usePlotHost';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
 import type { HistoryLabel } from '../../lib/plotter/history';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface PlotCanvasStageProps {
   /** The data host: base frames are drawn by its core and presented here (P3c1). */
   plotHost: PlotHostLink;
-  traces: ResolvedTrace[];
-  activeTrace: ResolvedTrace | null;
+  traces: PageTrace[];
+  activeTrace: PageTrace | null;
   selectedTraceId: string | null;
   selectedItem: SelectedCanvasItem | null;
   selectedItems: SelectedCanvasItem[];
@@ -139,7 +139,7 @@ export default function PlotCanvasStage({
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hoverHudRef = useRef<HTMLDivElement | null>(null);
-  const layoutRef = useRef<PlotLayout | null>(null);
+  const layoutRef = useRef<PlotLayout<PageTrace> | null>(null);
   const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
   const hoveredTraceRef = useRef<{ id: string; label: string } | null>(null);
   // The hovered trace's emphasis is drawn by the base layer (P3b1); it is redrawn when the hovered trace changes.

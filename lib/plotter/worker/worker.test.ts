@@ -14,7 +14,9 @@ import { getPyramid, progressiveBuilder } from '../data/pyramid';
 import { windowMinMax } from '../data/draw';
 import { axisLength, detectTimeAxis, lowerBound, nearestIndex, timeAt, uniformAxis, upperBound, type TimeAxis, type Values } from '../data/timeAxis';
 import { evaluateEyeMask } from '../eyePersistence';
-import { viewOfFigure, withView } from '../figureView';
+import { splitFigureView, viewOfFigure, withView } from '../figureView';
+import { exportPlotSvg, exportPlotTikz, exportTracesDelimited, generateMatplotlibCode } from '../exporters';
+import { shellOf, withArrays } from '../data/shell';
 import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../measurements';
 import { PLOTTER_PRESETS } from '../presets';
 import { renderPlotBaseCanvas } from '../render/base';
@@ -508,4 +510,39 @@ test('the progressive pyramid is completed in place by a query, and zoomed log a
     assert.deepEqual(got, want);
     assert.deepEqual(again, want);
   }
+});
+
+test('exports in the core equal the exporters over the same traces, and a dataset shell has no arrays (P3c3b)', async () => {
+  const { core, of, built } = presetCore();
+  const { figure, view } = splitFigureView(built.figure);
+  const traces = new TraceResolver().resolve(built.datasets, built.traces, built.figure.waterfallOffset);
+  const opts = { isSiteDark: true, transparentBg: false };
+  const want: Record<string, string> = {
+    csv: exportTracesDelimited(traces, ',', false),
+    tsv: exportTracesDelimited(traces, '\t', false),
+    tikz: exportPlotTikz(traces, built.figure, built.cursors),
+    python: generateMatplotlibCode(traces, built.figure, built.cursors),
+    svg: exportPlotSvg(traces, built.figure, built.cursors, 960, false, true),
+  };
+  let job = 0;
+  for (const format of Object.keys(want)) {
+    const msg = { v, type: 'export', job: ++job, format, figure, view, cursors: built.cursors, opts: format === 'svg' ? { ...opts, widthPx: 960 } : opts };
+    assert.ok(checkRequest(msg).msg, `${format}: the request passes the check`);
+    core.handle(msg);
+    await new Promise((r) => setTimeout(r, 0));
+    const got = of('exported').find((r) => r.job === job);
+    assert.equal(got?.text, want[format], format);
+    assert.equal(got?.length, want[format].length);
+  }
+  core.handle({ v, type: 'export', job: ++job, format: 'python', figure, view, cursors: built.cursors, opts: { ...opts, limit: 100 } });
+  await new Promise((r) => setTimeout(r, 0));
+  const cut = of('exported').find((r) => r.job === job);
+  assert.equal(cut?.text, want.python.slice(0, 100));
+  assert.equal(cut?.length, want.python.length);
+  core.handle({ v, type: 'datasetShell', job: ++job, datasetId: built.datasets[0].id });
+  const shell = of('datasetShell')[0].dataset;
+  assert.deepEqual(shell, shellOf(built.datasets[0]));
+  assert.ok(shell.channels.every((c) => !('values' in c) && c.length === built.datasets[0].channels[0].values.length));
+  const back = withArrays(shell, built.datasets[0].time.kind === 'samples' ? built.datasets[0].time.values : null, new Map(built.datasets[0].channels.map((c) => [c.id, c.values])));
+  assert.ok(isDeepStrictEqual(back, built.datasets[0]));
 });

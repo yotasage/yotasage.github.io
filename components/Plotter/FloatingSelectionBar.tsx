@@ -19,9 +19,10 @@ import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { CursorState, FigureConfig, resolvePlotTheme } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface FloatingSelectionBarProps {
-  layout: PlotLayout | null;
+  layout: PlotLayout<PageTrace> | null;
   figure: FigureConfig;
   cursors: CursorState;
   isSiteDark: boolean;

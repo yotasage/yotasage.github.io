@@ -8,7 +8,7 @@
  */
 
 import { PlotLayout, SubplotRect, mapValueToPx } from './layout';
-import { CursorState, FigureConfig, PlotThemeTokens, ResolvedTrace, formatEng, resolvePlotTheme } from './types';
+import { CursorState, FigureConfig, PlotThemeTokens, ResolvedTrace, TraceInfo, formatEng, resolvePlotTheme } from './types';
 import {
   CanvasOverlayState,
   drawCursorSnapDots,
@@ -31,8 +31,8 @@ export type RenderInteractionOverlay = CanvasOverlayState;
  */
 export function renderPlotOverlayCanvas(
   ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
-  traces: ResolvedTrace[],
+  layout: PlotLayout<TraceInfo>,
+  traces: TraceInfo[],
   figure: FigureConfig,
   cursors: CursorState,
   overlay: RenderInteractionOverlay = {},
@@ -202,7 +202,7 @@ export function renderPlotCanvas(
 
 export function drawHorizontalYCursors(
   ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   cursors: CursorState,
   theme: PlotThemeTokens,
   selectedCursorIds?: ReadonlySet<string>
@@ -210,13 +210,13 @@ export function drawHorizontalYCursors(
   const extraH = (cursors.extraCursors ?? []).filter((c) => c.orientation === 'h');
   if (!cursors.yEnabled && extraH.length === 0) return;
 
-  const findSub = (subIdx: number): SubplotRect | undefined =>
+  const findSub = (subIdx: number): SubplotRect<TraceInfo> | undefined =>
     layout.subplots.find((s) => s.kind === 'analog' && s.index === subIdx) ??
     layout.subplots.find((s) => s.kind === 'analog');
 
   const drawHLine = (
     id: string,
-    sub: SubplotRect,
+    sub: SubplotRect<TraceInfo>,
     yAxis: 'left' | 'right',
     val: number,
     color: string,

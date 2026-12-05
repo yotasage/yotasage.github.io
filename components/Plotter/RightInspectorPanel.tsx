@@ -20,7 +20,6 @@ import {
   MarkerShape,
   PlotAnnotation,
   PlotMarker,
-  ResolvedTrace,
   ShadedSpanItem,
   TraceConfig,
   resolvePlotTheme,
@@ -29,13 +28,14 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import SiNumberInput from './SiNumberInput';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface RightInspectorPanelProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   activeTab: 'properties' | 'style';
   onChangeTab: (tab: 'properties' | 'style') => void;
-  traces: ResolvedTrace[];
+  traces: PageTrace[];
   selectedTraceId: string | null;
   selectedItem: SelectedCanvasItem | null;
   figure: FigureConfig;

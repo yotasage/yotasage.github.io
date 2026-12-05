@@ -141,3 +141,67 @@ of about 190 ms (three runs: 188–209 ms) in the Analysis tabs step**. A CPU pr
 the page copy's pyramids on first use. Until P3c3a the page's minimap built them while the file loaded (before B-LONG
 starts counting). It goes when P3c3b moves the code preview to `series`. Moving the build back onto the load would only
 hide it.
+
+## P3c3b: the page without samples, exports in the core, the fallback in WebKit
+
+**What changed.** The page keeps no sample arrays: the core owns them all.
+- **Shells.** `lib/plotter/data/shell.ts`: `DatasetShell` (what the panels read: names, units, precision, source,
+  warnings, a uniform axis as it is or a sampled one by its length, each channel's length, digital transitions).
+  `load`, `store.restore`, `formula` and `sliceDigital` answer with shells (`datasetShell`, replacing the P3c1 shim
+  `datasetCopy` in protocol.ts, core.ts and `PlotHostLink`). Datasets made on the page (the examples, a workspace file,
+  the no-IndexedDB `localStorage` copy) go through `PlotHostLink.adopt(ds)`: the shell enters the page's state and the
+  dataset is posted once when that shell first shows up, then dropped. A re-attached host (Fast Refresh in dev) has
+  no page copy to post again; production opens one host per page.
+- **Page traces.** `PageTrace` / `PageTraceResolver` (traceResolve.ts): config, kind, run label, transform, length.
+  `types.ts` `TraceInfo` is the part every holder knows; `ResolvedTrace` extends it. `PlotLayout<T>` and `SubplotRect<T>`
+  take the trace type, and the overlay, cursor and interaction helpers take `TraceInfo`, so the compiler found every
+  reader left: the data table, the export modal, the code preview, copy PNG, the FFT handoff, the workspace file and
+  the Matrix's visible filter. `drawCursorSnapDots` computes dots from samples only for traces that have them (the
+  export's overlay); the page's wait for the core's `cursors` answer, as in P3c2.
+- **Exports** (`export { format, figure, view, cursors, opts }` → `exported`; `worker/exportRun.ts`): PNG, SVG, PDF,
+  TikZ, Python, ZIP, CSV, TSV and the modal's preview picture run the unchanged exporters over the core's traces;
+  `exportPlotPng` draws on `exportCanvas` (an `OffscreenCanvas` where there is one). The modal's code preview and
+  the Figure & code tab's Python preview ask for at most 6000 characters / the text (`useLatest`: one run in flight,
+  the newest next). Copy PNG (toolbar, Ctrl+Shift+C, modal) puts the core's PNG promise in the `ClipboardItem`.
+  An export is one step in the core: on 10M samples the worker is busy for its length (SVG 34–40 ms, PDF 225–234 ms
+  in B-EXPORT), so hover and frames wait that long; slicing the exporters is left (BL).
+- **Data table:** rows in pages of 256 by `slice` (cells "…" until in), transformed as `tr.x`/`tr.y` were; Copy CSV
+  slices the first 10 000 rows. **FFT handoff:** `fftHandoff` then `writeFftHandoff`. **Workspace file:**
+  `fullDataset(shell)` copies each dataset back by slices, then `serializeSession` as before (the file is built on the
+  page, so it briefly holds the copies). **Matrix:** `PageTrace.length`.
+- **Harness:** `PLOTTER_BROWSER=webkit npm run ui` (WebKit takes `LocalHost` by itself, no query flag);
+  `driveFrames` also reads the core's `frame.ms` (`window.__plotter.frameTimes()`), shown by perf.mjs after the
+  page's work. Unit test: exports in the core equal the exporters, a cut text keeps its length, a shell has no arrays
+  and `withArrays` gives the dataset back.
+- **Moved frames for Y and log X:** not done (P3c2 moves X only); no row asks for it. Left for P4/P5 if a gesture
+  shows the need.
+
+**A/B against 35070fa** (`npm run perf <base> --only B-PAN,B-PAN-W,B-HOVER,B-LONG,B-EXPORT,B-MEM,B-MEM-32 --runs 1`,
+`next start` builds, P3c3b on 3026, 35070fa in `.ab-head` on 3028, interleaved new, old, new, old; main-thread work
+per frame, the worker's `frame.ms` after it):
+
+| Row | P3c3b (two runs) | 35070fa (two runs) | Budget |
+|---|---|---|---|
+| B-PAN p50 / p95 | 2.0 / 3.1; 1.5 / 1.9 ms (worker 1.4 / 2.3; 1.4 / 2.1) | 1.5 / 1.9; 1.5 / 2.1 ms | p95 ≤ 8 |
+| B-PAN-W p50 / p95 | 2.1 / 3.2; 2.1 / 2.9 ms (worker 1.5 / 2.3; 1.6 / 2.3) | 1.9 / 2.8; 1.8 / 2.9 ms | p95 ≤ 8 |
+| B-HOVER p50 / p95 | 1.8 / 2.2; 1.8 / 2.3 ms (worker 2.0 / 2.7; 2.0 / 2.4) | 2.1 / 2.7; 1.9 / 2.3 ms | p95 ≤ 4 |
+| B-LONG | 0; 0 long tasks | 1 (190 ms); 1 (193 ms) | none > 50 ms |
+| B-MEM 64-bit | 10.5; 10.5 MB (window +0, worker 419 MB) | 18.5; 18.5 MB (window 320, worker 419) | ≤ 10.5 |
+| B-MEM 32-bit | 5.3; 5.2 MB (window +0, worker 210 MB) | 9.2; 9.2 MB | ≤ 5.5 |
+| B-EXPORT SVG / PDF | 40 / 234; 34 / 225 ms, longest page task 0 | 68 / 228; 57 / 221 ms, PDF task 187 ms | ≤ 1.5 s, off the main thread |
+
+All pass: B-LONG's last task (the code preview's pyramid build) and the page's copy of the samples are gone, and the
+exports run off the main thread. B-MEM sits exactly at its budget (the pyramid and values in the worker); B-PAN's
+first run was 1 ms higher at p95, its second equal to the base.
+
+**Measured.** ui: Edge (worker) 136 PASS, 0 FAIL, 1 XFAIL (F44), 7 NOTE; Edge `PLOTTER_HOST=local` the same.
+WebKit 27.2 (Playwright's build; it takes `LocalHost` by itself, `window.__plotter.kind` local): 125 PASS, 3 FAIL,
+1 XFAIL, 7 NOTE. **Left (not fixed in P3c3b, budget):** (1) `keys` Ctrl+Shift+C copy PNG: no toast, as Playwright's
+WebKit grants no clipboard permission (unrelated to the host); (2) `undo` marker (F2) setup: the drag does not move the
+new marker in WebKit (the drag starts only when the core's hit reply comes before pointer-up, P3c2; WebKit's synthetic
+mouse may release first; Edge on `LocalHost` passes); (3) `autosave`: the harness's `storedProbes` finds no dataset
+manifest under a key the workspace names in WebKit's IndexedDB (a harness read racing a save, or WebKit's store: not
+yet known). Each is for P4's first step to look at. Screenshots (`npm run shots P3c3b` against `P3c3a`): byte-identical except
+the `loading` shots (shimmer), the contact sheets, and the 1440 `analysis` and full-page `example` shots (1440 and
+390), whose only difference is the footer's commit and hash line (bounding boxes x 681–801, y 604–610 of 1000×625 and
+the same row of the full pages); the export modal's preview, now drawn by the core, is the same in every shot.

@@ -11,13 +11,11 @@ import ModeTracePicker from './ModeTracePicker';
 import SiNumberInput from './SiNumberInput';
 import StyleExtrasSection from './StyleExtrasSection';
 import { useI18n } from '../../lib/ui/i18n';
-import { generateMatplotlibCode } from '../../lib/plotter/exporters';
 import { hasSubplotYLimits } from '../../lib/plotter/history';
 import { LEGEND_POSITION_OPTIONS, legendPositionPatch, legendPositionShown } from '../../lib/plotter/legend';
 import {
   CursorState,
   FigureConfig,
-  ResolvedTrace,
   ShadedSpanItem,
   TickDirection,
   TickFormatMode,
@@ -31,9 +29,12 @@ import {
   saveCustomStylePreset,
 } from '../../lib/plotter/workspace';
 import styles from '../../styles/Plotter.module.css';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
+import { exportText, useLatest } from './useHostExport';
+import type { PlotHostLink } from './usePlotHost';
 
 interface StyleAndAxesPanelProps {
-  traces: ResolvedTrace[];
+  traces: PageTrace[];
   figure: FigureConfig;
   cursors: CursorState;
   xUnit: string;
@@ -42,6 +43,8 @@ interface StyleAndAxesPanelProps {
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
   hideCode?: boolean;
+  /** The data host, which writes the code preview (P3c3b); no preview without it. */
+  plotHost?: PlotHostLink;
 }
 
 export default function StyleAndAxesPanel({
@@ -54,6 +57,7 @@ export default function StyleAndAxesPanel({
   onResetZoom,
   onClearHomeLimits,
   hideCode = false,
+  plotHost,
 }: StyleAndAxesPanelProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -87,10 +91,12 @@ export default function StyleAndAxesPanel({
     return Array.from(set).sort((a, b) => a - b);
   }, [figure.subplotMode, analogTraces]);
 
-  const pythonCode = useMemo(
-    () => (hideCode ? '' : generateMatplotlibCode(traces, figure, cursors)),
-    [hideCode, traces, figure, cursors]
-  );
+  // Written by the data core over its traces (P3c3b), the newest edit's once a run is done.
+  const pythonCode =
+    useLatest(
+      hideCode || !plotHost ? null : () => exportText(plotHost, 'python', figure, cursors, { isSiteDark: false, transparentBg: false }).then((r) => r.text),
+      [hideCode, plotHost, traces, figure, cursors]
+    ) ?? '';
 
   const handleCopyPython = async () => {
     try {

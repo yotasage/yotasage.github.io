@@ -13,20 +13,20 @@ import {
 import { useI18n } from '../../lib/ui/i18n';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { TraceConfig } from '../../lib/plotter/types';
-import { datasetLength, type PlotChannel, type PlotDataset } from '../../lib/plotter/data/dataset';
 import { PRECISION_SETTINGS, getPrecisionSetting, setPrecisionSetting, type PrecisionSetting } from '../../lib/plotter/data/precision';
 import styles from '../../styles/Plotter.module.css';
+import { shellLength, type ChannelShell, type DatasetShell } from '../../lib/plotter/data/shell';
 
 interface DataSidebarPanelProps {
-  datasets: PlotDataset[];
+  datasets: DatasetShell[];
   traces: TraceConfig[];
   parseError: string | null;
   isBusy: boolean;
   onUploadFiles: (files: FileList | File[]) => void;
   onOpenCsvMapper: (rawText: string, filename: string) => void;
   onPasteData: (text: string) => void;
-  onToggleSignal: (ds: PlotDataset, ch: PlotChannel) => void;
-  onAddAllFromDataset: (ds: PlotDataset) => void;
+  onToggleSignal: (ds: DatasetShell, ch: ChannelShell) => void;
+  onAddAllFromDataset: (ds: DatasetShell) => void;
   onRemoveDataset: (datasetId: string) => void;
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;
@@ -291,7 +291,7 @@ export default function DataSidebarPanel({
                     {ds.runLabel}
                   </div>
                   <div className={styles.runMeta}>
-                    {datasetLength(ds).toLocaleString()} pts &middot; {ds.source.format.toUpperCase()} &middot;{' '}
+                    {shellLength(ds).toLocaleString()} pts &middot; {ds.source.format.toUpperCase()} &middot;{' '}
                     <span data-testid="dataset-precision">{t(ds.precision === 'f32' ? 'plotter.precision.f32short' : 'plotter.precision.f64short')}</span>
                     {ds.maxError > 0 && (
                       <span data-testid="dataset-max-error" title={t('plotter.precision.maxErrorHint')}>

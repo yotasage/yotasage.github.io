@@ -1,11 +1,12 @@
 import { useId } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { pickModeTrace } from '../../lib/plotter/layout';
-import type { FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
+import type { FigureConfig } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface ModeTracePickerProps {
-  traces: ResolvedTrace[];
+  traces: PageTrace[];
   figure: FigureConfig;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
 }

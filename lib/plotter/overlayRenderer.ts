@@ -21,6 +21,7 @@ import {
   FigureConfig,
   PlotThemeTokens,
   ResolvedTrace,
+  TraceInfo,
   formatEng,
 } from './types';
 
@@ -122,8 +123,8 @@ function drawArrowHead(
 /** Render persistent markers and textbox/arrow annotations (used in both live canvas & PNG export). */
 export function drawMarkersAndAnnotations(
   ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
-  traces: ResolvedTrace[],
+  layout: PlotLayout<TraceInfo>,
+  traces: TraceInfo[],
   figure: FigureConfig,
   theme: PlotThemeTokens,
   overlay: CanvasOverlayState
@@ -351,7 +352,7 @@ export function drawMarkersAndAnnotations(
  */
 export function drawDynamicAndSelectedSpans(
   ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   figure: FigureConfig,
   cursors: CursorState,
   theme: PlotThemeTokens,
@@ -441,10 +442,12 @@ export function drawDynamicAndSelectedSpans(
 }
 
 /** Render snap dots on curves for A/B cursors when snap mode is active. */
+const hasSamples = (t: TraceInfo): t is ResolvedTrace => 'y' in t;
+
 export function drawCursorSnapDots(
   ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
-  traces: ResolvedTrace[],
+  layout: PlotLayout<TraceInfo>,
+  traces: TraceInfo[],
   cursors: CursorState,
   theme: PlotThemeTokens,
   selectedTraceId: string | null,
@@ -459,9 +462,11 @@ export function drawCursorSnapDots(
 
   const drawDot = (xVal: number, traceId: string | null | undefined, color: string, answer?: CursorSampleAnswer) => {
     if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
+    // The page's traces have no samples (P3c3b): their dots wait for the core's answer; exports compute them here.
+    if (!answer && !traces.every(hasSamples)) return;
     const { trace, y } = answer
       ? { trace: traces.find((t) => t.config.id === answer.traceId) ?? null, y: answer.y }
-      : resolveCursorSample(xVal, traceId, snapMode, activeTrace, traces);
+      : resolveCursorSample(xVal, traceId, snapMode, activeTrace as ResolvedTrace | null, traces as ResolvedTrace[]);
     if (!trace || !Number.isFinite(y)) return;
     const sub =
       layout.subplots.find((s) => s.traces.some((t) => t.config.id === trace.config.id)) ??
@@ -495,7 +500,7 @@ export function drawCursorSnapDots(
 /** Render live transient interaction previews (marker snap preview, arrow draft, trace drag drop-zones). */
 export function drawTransientOverlays(
   ctx: CanvasRenderingContext2D,
-  layout: PlotLayout,
+  layout: PlotLayout<TraceInfo>,
   theme: PlotThemeTokens,
   overlay: CanvasOverlayState
 ): void {

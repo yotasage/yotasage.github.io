@@ -18,7 +18,7 @@ export interface Signal {
 }
 
 /** The names of the catalog's channels in `c1`, `c2`, … order (FormulaChips); metadata only. */
-export function signalNames(datasets: ReadonlyArray<Pick<PlotDataset, 'runLabel' | 'channels'>>): string[] {
+export function signalNames(datasets: ReadonlyArray<{ runLabel: string; channels: ReadonlyArray<Omit<PlotDataset['channels'][number], 'values'>> }>): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
   let colIdx = 1;

@@ -30,6 +30,7 @@ import {
 } from './cursors';
 import { computePlotLayout } from './layout';
 import { CursorState, PlotMarker, ResolvedTrace } from './types';
+import { shellOf } from './data/shell';
 
 const BASE_FIGURE = PLOTTER_PRESETS[0].build().figure;
 
@@ -372,7 +373,7 @@ test('Studio helpers: atomic batch merge, marker extremum jump, and item duplica
     warnings: [],
   };
   const ds2: WaveformDataset = { ...ds1, id: 'ds2', name: 'Run 2', runLabel: 'Run 2' };
-  const merged = mergeParsedDatasetsBatch([], [], [fromWaveformDataset(ds1), fromWaveformDataset(ds2)]);
+  const merged = mergeParsedDatasetsBatch([], [], [shellOf(fromWaveformDataset(ds1)), shellOf(fromWaveformDataset(ds2))]);
   assert.equal(merged.datasets.length, 2);
   assert.equal(merged.traces.length, 2);
   assert.ok(merged.firstNewTraceId);

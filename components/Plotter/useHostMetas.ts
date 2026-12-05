@@ -3,9 +3,10 @@
  * channels' bounds, from the core's `meta` replies. Readers of counts use these instead of the page's arrays.
  */
 import { useSyncExternalStore } from 'react';
-import type { ResolvedTrace } from '../../lib/plotter/types';
+
 import type { DatasetMeta } from '../../lib/plotter/worker/protocol';
 import type { PlotHostLink } from './usePlotHost';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 const NONE: ReadonlyMap<string, DatasetMeta> = new Map();
 
@@ -19,7 +20,7 @@ export function useHostMetas(link: PlotHostLink): ReadonlyMap<string, DatasetMet
 }
 
 /** The trace's sample count (its axis and channel lengths, the smaller), or null while the core has not described it. */
-export function traceCount(metas: ReadonlyMap<string, DatasetMeta>, tr: ResolvedTrace): number | null {
+export function traceCount(metas: ReadonlyMap<string, DatasetMeta>, tr: PageTrace): number | null {
   const meta = metas.get(tr.config.datasetId);
   const ch = meta?.channels.find((c) => c.id === tr.config.channelId);
   return meta && ch ? Math.min(meta.time.n, ch.length) : null;

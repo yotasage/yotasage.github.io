@@ -20,17 +20,17 @@ import {
   CurveFitModel,
   CursorState,
   FigureConfig,
-  ResolvedTrace,
   formatEng,
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
 interface AnalysisPanelProps {
   plotHost: PlotHostLink;
-  traces: ResolvedTrace[];
-  activeTrace: ResolvedTrace | null;
+  traces: PageTrace[];
+  activeTrace: PageTrace | null;
   figure: FigureConfig;
   cursors: CursorState;
   xUnit: string;
@@ -787,6 +787,7 @@ export default function AnalysisPanel({
       {/* TAB 4: Figure Style, Axes, Per-Subplot Controls, Spans & Matplotlib Code */}
       {tab === 'style' && (
         <StyleAndAxesPanel
+          plotHost={plotHost}
           traces={traces}
           figure={figure}
           cursors={cursors}

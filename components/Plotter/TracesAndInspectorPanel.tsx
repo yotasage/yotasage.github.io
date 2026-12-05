@@ -18,7 +18,6 @@ import ColorSwatchPicker from './ColorSwatchPicker';
 import DataSidebarPanel from './DataSidebarPanel';
 import SpanInspector from './SpanInspector';
 import { useI18n } from '../../lib/ui/i18n';
-import type { PlotChannel, PlotDataset } from '../../lib/plotter/data/dataset';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
   CursorState,
@@ -33,11 +32,12 @@ import {
   resolvePlotTheme,
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
+import type { ChannelShell, DatasetShell } from '../../lib/plotter/data/shell';
 
 export type SidebarTabId = 'data' | 'traces' | 'inspector';
 
 interface TracesAndInspectorPanelProps {
-  datasets: PlotDataset[];
+  datasets: DatasetShell[];
   traces: TraceConfig[];
   figure: FigureConfig;
   cursors: CursorState;
@@ -62,8 +62,8 @@ interface TracesAndInspectorPanelProps {
   onUploadFiles: (files: FileList | File[]) => void;
   onOpenCsvMapper: (rawText: string, filename: string) => void;
   onPasteData: (text: string) => void;
-  onToggleSignal: (ds: PlotDataset, ch: PlotChannel) => void;
-  onAddAllFromDataset: (ds: PlotDataset) => void;
+  onToggleSignal: (ds: DatasetShell, ch: ChannelShell) => void;
+  onAddAllFromDataset: (ds: DatasetShell) => void;
   onRemoveDataset: (datasetId: string) => void;
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;

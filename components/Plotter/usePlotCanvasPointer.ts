@@ -39,7 +39,6 @@ import {
   FigureConfig,
   InteractionTool,
   PlotAnnotation,
-  ResolvedTrace,
   ShadedSpanItem,
   resolvePlotTheme,
 } from '../../lib/plotter/types';
@@ -55,12 +54,13 @@ import {
   panDomainByPixels,
   resolveIdleHoverCursor,
 } from './canvasPointerHelpers';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 export interface UsePlotCanvasPointerArgs {
   plotHost: PlotHostLink;
   overlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
   hoverHudRef: React.RefObject<HTMLDivElement | null>;
-  layoutRef: React.RefObject<PlotLayout | null>;
+  layoutRef: React.RefObject<PlotLayout<PageTrace> | null>;
   hoverPxRef: React.MutableRefObject<{ x: number; y: number } | null>;
   hoveredTraceRef: React.MutableRefObject<{ id: string; label: string } | null>;
   markerPreviewRef: React.MutableRefObject<SnappedPoint | null>;
@@ -71,8 +71,8 @@ export interface UsePlotCanvasPointerArgs {
   snapGuidesRef: React.MutableRefObject<SnapGuidesOverlay | null>;
   traceDragRef: React.MutableRefObject<TraceDragOverlay | null>;
   itemTextInputRef: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
-  traces: ResolvedTrace[];
-  activeTrace: ResolvedTrace | null;
+  traces: PageTrace[];
+  activeTrace: PageTrace | null;
   selectedTraceId: string | null;
   selectedItem: SelectedCanvasItem | null;
   figure: FigureConfig;
@@ -187,7 +187,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     return { px: e.clientX - rect.left, py: e.clientY - rect.top };
   };
 
-  const startPan = (e: React.PointerEvent<HTMLCanvasElement>, px: number, py: number, layout: PlotLayout) => {
+  const startPan = (e: React.PointerEvent<HTMLCanvasElement>, px: number, py: number, layout: PlotLayout<PageTrace>) => {
     const sub = findSubplotAtPx(px, py, layout) ?? layout.subplots.find((s) => s.kind === 'analog') ?? layout.subplots[0];
     if (!sub) return;
     dragRef.current = {
@@ -541,7 +541,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     pointerRest(e, px, py, layout);
   };
 
-  const pointerRest = (e: React.PointerEvent<HTMLCanvasElement>, px: number, py: number, layout: PlotLayout) => {
+  const pointerRest = (e: React.PointerEvent<HTMLCanvasElement>, px: number, py: number, layout: PlotLayout<PageTrace>) => {
     const canvas = overlayCanvasRef.current;
     // 10. Shaded span hit
     const spHit = hitTestSpan(px, py, figure.spans, layout, cursors, 7);

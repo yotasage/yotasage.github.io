@@ -79,18 +79,23 @@ export interface TraceConfig {
   fillBetweenTraceId?: string | null;
 }
 
-export interface ResolvedTrace {
+/** What every holder of a trace knows: its config, kind and run label (the page's traces have no samples, P3c3b). */
+export interface TraceInfo {
   config: TraceConfig;
-  /** Transformed times and values as float64: materialised on first read for page traces (`traceData.ts`). */
+  kind: 'analog' | 'digital';
+  digital?: DigitalTrack;
+  runLabel: string;
+}
+
+/** A trace with its samples (the data core, exports, tests). */
+export interface ResolvedTrace extends TraceInfo {
+  /** Transformed times and values as float64: materialised on first read (`traceData.ts`). */
   readonly x: Float64Array;
   readonly y: Float64Array;
   /** The channel's time axis, values at their stored precision and the draw-time transform (P2c); absent on traces built from bare arrays. */
   axis?: TimeAxis;
   values?: Values;
   transform?: Transform;
-  kind: 'analog' | 'digital';
-  digital?: DigitalTrack;
-  runLabel: string;
 }
 
 export interface RefLineItem {

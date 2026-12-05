@@ -12,7 +12,8 @@ import type { PlotDataset } from './data/dataset';
 import { traceTransform, type Transform } from './data/draw';
 import { IDENTITY_TRANSFORM } from './data/draw';
 import { makeTrace } from './traceData';
-import type { ResolvedTrace, TraceConfig } from './types';
+import type { ResolvedTrace, TraceConfig, TraceInfo } from './types';
+import type { DatasetShell } from './data/shell';
 
 const sameTransform = (a: Transform | undefined, b: Transform): boolean =>
   !!a && Object.is(a.xOffset, b.xOffset) && Object.is(a.gain, b.gain) && Object.is(a.offset, b.offset);
@@ -52,6 +53,53 @@ export class TraceResolver {
         tr = prev;
       } else {
         tr = makeTrace(cfg, ds.time, ch.values, t, ch.kind, ch.digital, ds.runLabel);
+        this.objects.set(cfg.id, tr);
+      }
+      out.push(tr);
+    }
+    for (const id of [...this.objects.keys()]) if (!seen.has(id)) this.objects.delete(id);
+    const last = this.last;
+    if (last.length === out.length && out.every((tr, i) => tr === last[i])) return last;
+    this.last = out;
+    return out;
+  }
+}
+
+/** A page trace (P3c3b): what the panels and the overlay read, without samples; `length` is its channel's samples. */
+export interface PageTrace extends TraceInfo {
+  transform: Transform;
+  length: number;
+}
+
+/** `TraceResolver` over the page's dataset shells: the same transforms and the same object-keeping rules. */
+export class PageTraceResolver {
+  private objects = new Map<string, PageTrace>();
+  private last: PageTrace[] = [];
+
+  resolve(datasets: DatasetShell[], traces: TraceConfig[], waterfallOffset: number | undefined): PageTrace[] {
+    const dsMap = new Map<string, DatasetShell>();
+    for (const d of datasets) dsMap.set(d.id, d);
+    const out: PageTrace[] = [];
+    const seen = new Set<string>();
+    let analogRank = 0;
+    for (const cfg of traces) {
+      const ds = dsMap.get(cfg.datasetId);
+      const ch = ds?.channels.find((c) => c.id === cfg.channelId);
+      if (!ds || !ch) continue;
+      let t: Transform = IDENTITY_TRANSFORM;
+      if (ch.kind === 'analog') {
+        const rank = cfg.visible ? analogRank++ : 0;
+        t = traceTransform(cfg, rank, waterfallOffset);
+      }
+      seen.add(cfg.id);
+      const length = Math.min(ds.time.n, ch.length);
+      const prev = this.objects.get(cfg.id);
+      let tr: PageTrace;
+      if (prev && prev.config === cfg && prev.length === length && sameTransform(prev.transform, t) && prev.kind === ch.kind && prev.digital === ch.digital && prev.runLabel === ds.runLabel) {
+        tr = prev;
+      } else {
+        tr = { config: cfg, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel, transform: t, length };
+        if (!ch.digital) delete tr.digital;
         this.objects.set(cfg.id, tr);
       }
       out.push(tr);

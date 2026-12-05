@@ -2,16 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
-import { saveFftHandoff } from '../../lib/waveforms/handoff';
-import type { PlotChannel, PlotDataset } from '../../lib/plotter/data/dataset';
+import { writeFftHandoff, type FftHandoffBuild } from '../../lib/waveforms/handoff';
 import { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
-import { copyPlotPngToClipboard, triggerDownload } from '../../lib/plotter/exporters';
+import { triggerDownload } from '../../lib/plotter/exporters';
 import { clearSubplotYLimits } from '../../lib/plotter/history';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
-import { type ResolvedTrace, TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
+import { TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
 import type { AnalysisKey, SearchAt } from '../../lib/plotter/worker/protocol';
 import { signalNames } from '../../lib/plotter/worker/studioJobs';
 import { makeWaveformId } from '../../lib/waveforms/types';
@@ -51,6 +50,9 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { loadErrorText } from './loadErrors';
 import { useResolvedTraces } from './useResolvedTraces';
+import { copyPngFromCore } from './useHostExport';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
+import type { ChannelShell, DatasetShell } from '../../lib/plotter/data/shell';
 
 export type PlotterWorkspaceId = 'workbench' | 'examples' | 'guide';
 
@@ -105,13 +107,14 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   const loadPresetById = useCallback(
     (presetId: string) => {
       const preset = PLOTTER_PRESETS.find((p) => p.id === presetId) ?? PLOTTER_PRESETS[0];
-      sess.replaceWorkspace(preset.build());
+      const w = preset.build();
+      sess.replaceWorkspace({ ...w, datasets: w.datasets.map((d) => plotHost.adopt(d)) });
       setSelectedItems([]);
       setParseError(null);
       setCalcError(null);
       onWorkspaceChange('workbench');
     },
-    [onWorkspaceChange, sess.replaceWorkspace]
+    [onWorkspaceChange, sess.replaceWorkspace, plotHost]
   );
 
   const { resolvedTraces, activeTrace } = useResolvedTraces(datasets, traces, figure.waterfallOffset, selectedTraceId);
@@ -124,7 +127,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const ingestDatasetsBatch = useCallback(
-    (incoming: PlotDataset[], replaceIfOnlyPreset: boolean) => {
+    (incoming: DatasetShell[], replaceIfOnlyPreset: boolean) => {
       if (incoming.length === 0) return;
       const shouldReplace = replaceIfOnlyPreset && datasets.every((d) => d.source.format === 'preset');
       const merged = mergeParsedDatasetsBatch(
@@ -173,8 +176,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     [pushToast, sess.loadWorkspaceText, t]
   );
 
-  const handleSaveWorkspace = useCallback(() => {
-    const json = sess.workspaceJson();
+  const handleSaveWorkspace = useCallback(async () => {
+    const json = await sess.workspaceJson();
     const slug = (figure.title || 'plotter_session').toLowerCase().replace(/[^a-z0-9]+/g, '_');
     triggerDownload(json, `${slug}.ysplot.json`, 'application/json;charset=utf-8');
     pushToast(`Saved ${slug}.ysplot.json`);
@@ -185,7 +188,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setParseError(null);
       setIsBusy(true);
       try {
-        const parsed: PlotDataset[] = [];
+        const parsed: DatasetShell[] = [];
         for (const file of Array.from(files)) {
           if (file.name.toLowerCase().endsWith('.ysplot.json')) {
             await handleLoadWorkspaceFile(file);
@@ -250,7 +253,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const handleToggleSignal = useCallback(
-    (ds: PlotDataset, ch: PlotChannel) => {
+    (ds: DatasetShell, ch: ChannelShell) => {
       const existing = traces.find((tr) => tr.datasetId === ds.id && tr.channelId === ch.id);
       if (existing) {
         editDoc('plotter.edit.removeTrace', { name: existing.label }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.id !== existing.id) }));
@@ -273,7 +276,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const handleAddAllFromDataset = useCallback(
-    (ds: PlotDataset) => {
+    (ds: DatasetShell) => {
       editDoc('plotter.edit.addTraces', undefined, (prev) => ({
         ...prev,
         traces: [...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, datasets.length > 1, nextColor)],
@@ -399,7 +402,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
 
   /** Runs a search or measurement on a trace in the core (P3c3a); null when there is no answer. */
   const askTrace = useCallback(
-    async <V,>(trace: ResolvedTrace, kind: AnalysisKey['kind'], range: [number | null, number | null] | null, at?: SearchAt): Promise<V | null> => {
+    async <V,>(trace: PageTrace, kind: AnalysisKey['kind'], range: [number | null, number | null] | null, at?: SearchAt): Promise<V | null> => {
       try {
         const key = { kind, traceId: trace.config.id, range, ...(at ? { params: { at } } : {}) };
         return (await plotHost.analyse(key, trace.config.datasetId).result) as V | null;
@@ -429,7 +432,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       if (!src) return;
       const dsId = makeWaveformId('ds', `dig:${src.config.id}:${Date.now()}`);
       const chId = makeWaveformId('ch', `dig:${src.config.label}`);
-      let dataset: PlotDataset;
+      let dataset: DatasetShell;
       try {
         dataset = await plotHost.sliceDigital(src.config.id, dsId, chId);
       } catch (err) {
@@ -537,23 +540,25 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   }, [activeTrace, figure, isSiteDark, primaryXUnit, askTrace, handleUpdateFigure, handleSelectCanvasItem]);
 
   const handleCopyPng = useCallback(async () => {
-    const ok = await copyPlotPngToClipboard(resolvedTraces, figure, cursors, 300, false, isSiteDark);
+    const ok = await copyPngFromCore(plotHost, figure, cursors, { dpi: 300, transparentBg: false, isSiteDark }).catch(() => false);
     if (ok) {
       setCopiedPng(true);
       pushToast('Copied high-DPI PNG to clipboard');
       window.setTimeout(() => setCopiedPng(false), 1600);
     }
-  }, [resolvedTraces, figure, cursors, isSiteDark, pushToast]);
+  }, [plotHost, figure, cursors, isSiteDark, pushToast]);
 
-  const handleSendToFft = useCallback(() => {
+  const handleSendToFft = useCallback(async () => {
     if (!activeTrace) return;
-    const rangeMin = figure.xLim ? Math.min(figure.xLim[0], figure.xLim[1]) : undefined;
-    const rangeMax = figure.xLim ? Math.max(figure.xLim[0], figure.xLim[1]) : undefined;
-    const res = saveFftHandoff({ x: activeTrace.x, y: activeTrace.y, xUnit: primaryXUnit, sourceLabel: activeTrace.config.label, unit: activeTrace.config.unit || 'V', rangeMin, rangeMax });
+    const rangeMin = figure.xLim ? Math.min(figure.xLim[0], figure.xLim[1]) : null;
+    const rangeMax = figure.xLim ? Math.max(figure.xLim[0], figure.xLim[1]) : null;
+    // The core copies the trace's samples in the range in slices (P3b3); the page writes the payload.
+    const build = await plotHost.fftHandoff(activeTrace.config.id, [rangeMin, rangeMax], primaryXUnit).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) }));
+    const res = writeFftHandoff(build);
     if (!res.ok) { setParseError(res.error ?? 'Could not prepare waveform for FFT Analyzer.'); return; }
     setFftStatus(t('plotter.action.fftSent'));
     void router.push('/fft/main?handoff=1');
-  }, [activeTrace, figure.xLim, primaryXUnit, router, t]);
+  }, [plotHost, activeTrace, figure.xLim, primaryXUnit, router, t]);
 
   const exampleItems: ExampleCardItem[] = useMemo(
     () =>
@@ -767,6 +772,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         figure={figure}
         cursors={cursors}
         isSiteDark={isSiteDark}
+        plotHost={plotHost}
         workspace={{ datasets, json: sess.workspaceJson }}
         onUpdateFigure={handleUpdateFigure}
         onClose={() => setExportOpen(false)}
@@ -776,6 +782,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       <DataTableDrawer
         open={dataTableOpen}
         traces={resolvedTraces}
+        plotHost={plotHost}
         xUnit={primaryXUnit}
         onClose={() => setDataTableOpen(false)}
         onNotify={(msg) => pushToast(msg)}

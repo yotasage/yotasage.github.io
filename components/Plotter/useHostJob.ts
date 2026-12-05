@@ -6,8 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisKey } from '../../lib/plotter/worker/protocol';
-import type { ResolvedTrace } from '../../lib/plotter/types';
+
 import type { PlotHostLink } from './usePlotHost';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 export interface JobSpec {
   cacheKey: string;
@@ -33,9 +34,9 @@ export function keyRange(lo: number | undefined, hi: number | undefined): [numbe
 export function jobSpec(
   link: PlotHostLink,
   kind: AnalysisKey['kind'],
-  tr: ResolvedTrace | null,
+  tr: PageTrace | null,
   range: AnalysisKey['range'],
-  extra: { ref?: ResolvedTrace | null; params?: AnalysisKey['params'] } = {}
+  extra: { ref?: PageTrace | null; params?: AnalysisKey['params'] } = {}
 ): JobSpec | null {
   if (!tr) return null;
   const key: Omit<AnalysisKey, 'dataRev'> = { kind, traceId: tr.config.id, range };

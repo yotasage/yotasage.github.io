@@ -13,7 +13,6 @@ import {
   FigureConfig,
   PlotAnnotation,
   PlotMarker,
-  ResolvedTrace,
   ShadedSpanItem,
   formatEng,
 } from '../../lib/plotter/types';
@@ -22,11 +21,12 @@ import studio from '../../styles/PlotterStudio.module.css';
 import { useEffect, useState } from 'react';
 import type { PlotHostLink } from './usePlotHost';
 import { traceCount, useHostMetas } from './useHostMetas';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface PlotStageFooterProps {
   plotHost: PlotHostLink;
-  traces: ResolvedTrace[];
-  activeTrace: ResolvedTrace | null;
+  traces: PageTrace[];
+  activeTrace: PageTrace | null;
   figure: FigureConfig;
   cursors: CursorState;
   snapMode: CursorSnapMode;

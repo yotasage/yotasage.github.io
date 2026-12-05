@@ -62,7 +62,7 @@ Oscilloscope binaries (N1) cannot be made here: N1a finds sample files whose lic
 
 ## 4. How it is measured
 
-- **Frame times:** the renderer reports its own time per frame (`frame { ms }`); the harness also records `requestAnimationFrame` intervals on the page during a scripted pan of 120 frames.
+- **Frame times:** the renderer reports its own time per frame (`frame { ms }`); the harness also records `requestAnimationFrame` intervals on the page during a scripted pan of 120 frames. Since P3c3b perf.mjs shows both: the page's main-thread work per frame (what the budgets judge) and the core's `frame.ms` (p50/p95, read through `window.__plotter.frameTimes()`; in the worker it is off the main thread).
 - **Long tasks:** a `PerformanceObserver` for `longtask` (Chromium) collects every main-thread task over 50 ms during the scripted session.
 - **Memory:** `performance.measureUserAgentSpecificMemory()` where available (needs cross-origin isolation; S1c: the harness's Node proxy on 3027 adds COOP `same-origin` and COEP `require-corp` in front of `next start`, the page draws and opens files there, and the call works in Edge, split into window and worker; `perf-lib.mjs` `startIsolatedProxy`), otherwise the worker reports the bytes it holds.
 - **Start and JS size:** from the build output and a cold-cache navigation in the harness.

@@ -118,6 +118,7 @@ export async function traced(page, fn) {
 export async function driveFrames(page, kind, frames = 120, limitMs = 45000) {
   await page.locator(CANVAS).scrollIntoViewIfNeeded();
   const b = await page.locator(CANVAS).boundingBox();
+  await page.evaluate(() => window.__plotter?.frameTimes?.());
   const { out, events } = await traced(page, () => page.evaluate(async ([k, n, limit, x, y, w, h]) => {
     const el = document.querySelector('[data-testid=plotter-canvas]');
     const t0 = performance.now();
@@ -134,10 +135,11 @@ export async function driveFrames(page, kind, frames = 120, limitMs = 45000) {
       };
       requestAnimationFrame(step);
     });
-    return { n: i, wallMs: performance.now() - t0 };
+    // The core's own drawing time per frame (`frame.ms`, P3c3b): in the worker it is not main-thread work.
+    return { n: i, wallMs: performance.now() - t0, core: window.__plotter?.frameTimes?.() ?? [], host: window.__plotter?.kind ?? null };
   }, [kind, frames, limitMs, b.x, b.y, b.width, b.height]));
   const marks = events.filter((e) => /^pf:\d+$/.test(e.name)).sort((a, c) => a.ts - c.ts);
-  if (marks.length < 2) return { n: 0, work: [], raf: [], wallMs: out.wallMs };
+  if (marks.length < 2) return { n: 0, work: [], raf: [], wallMs: out.wallMs, core: out.core, host: out.host };
   const { pid, tid } = marks[0];
   const tasks = events.filter((e) => e.name === 'RunTask' && e.ph === 'X' && e.pid === pid && e.tid === tid).map((e) => [e.ts, e.ts + (e.dur ?? 0)]);
   const work = [], raf = [];
@@ -149,12 +151,13 @@ export async function driveFrames(page, kind, frames = 120, limitMs = 45000) {
     raf.push((z - a) / 1000);
   }
   const skip = work.length > 10 ? 2 : 0;
-  return { n: work.length - skip, work: work.slice(skip), raf: raf.slice(skip), wallMs: out.wallMs };
+  return { n: work.length - skip, work: work.slice(skip), raf: raf.slice(skip), wallMs: out.wallMs, core: out.core, host: out.host };
 }
 
 /** p50/p95/p99 of the work and the rAF intervals of `driveFrames`. */
 export function frameStats(r) {
-  return { frames: r.n, work50: q(r.work, 0.5), work95: q(r.work, 0.95), work99: q(r.work, 0.99), raf50: q(r.raf, 0.5), raf95: q(r.raf, 0.95), raf99: q(r.raf, 0.99), wall: r.wallMs };
+  const core = r.core ?? [];
+  return { frames: r.n, work50: q(r.work, 0.5), work95: q(r.work, 0.95), work99: q(r.work, 0.99), raf50: q(r.raf, 0.5), raf95: q(r.raf, 0.95), raf99: q(r.raf, 0.99), wall: r.wallMs, coreFrames: core.length, core50: q(core, 0.5), core95: q(core, 0.95), host: r.host };
 }
 
 // --- memory: a proxy that makes the site cross-origin isolated --------------------------------------------------

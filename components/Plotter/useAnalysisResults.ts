@@ -13,9 +13,10 @@ import type { computeEyeDiagram, computePropagationDelay, computeWaveformMeasure
 import type { computeStats } from '../../lib/plotter/stats';
 import { rangeYMinMax } from '../../lib/plotter/worker/analysis';
 import type { CursorRow } from '../../lib/plotter/worker/protocol';
-import { CursorSnapMode, CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
+import { CursorSnapMode, CursorState, FigureConfig } from '../../lib/plotter/types';
 import type { PlotHostLink } from './usePlotHost';
 import { jobSpec, keyRange, useHostJobs } from './useHostJob';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 type Measurements = ReturnType<typeof computeWaveformMeasurements>;
 type Delay = ReturnType<typeof computePropagationDelay>;
@@ -53,8 +54,8 @@ export { rangeYMinMax };
 export function useAnalysisResults(opts: {
   plotHost: PlotHostLink;
   tab: AnalysisTab;
-  traces: ResolvedTrace[];
-  activeTrace: ResolvedTrace | null;
+  traces: PageTrace[];
+  activeTrace: PageTrace | null;
   figure: FigureConfig;
   cursors: CursorState;
   rangeScope: RangeScope;
@@ -115,7 +116,7 @@ export function useAnalysisResults(opts: {
 
   const cursorTableRows = useMemo(() => {
     if (!wantRows || !cursorReply) return [];
-    const out: Array<{ tr: ResolvedTrace; ya: number; yb: number; dy: number; slope: number }> = [];
+    const out: Array<{ tr: PageTrace; ya: number; yb: number; dy: number; slope: number }> = [];
     for (const row of cursorReply.rows) {
       const tr = analogTraces.find((t) => t.config.id === row.traceId);
       if (tr) out.push({ tr, ya: row.ya, yb: row.yb, dy: row.dy, slope: row.slope });

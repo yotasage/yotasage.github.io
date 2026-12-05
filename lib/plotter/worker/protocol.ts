@@ -9,6 +9,7 @@
 
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
+import type { DatasetShell } from '../data/shell';
 import { PRECISION_SETTINGS, type PrecisionSetting } from '../data/precision';
 import type { FigureView } from '../figureView';
 import type { LayoutSnapshot } from '../render/snapshot';
@@ -159,11 +160,35 @@ export type Request =
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
   | { v: number; type: 'store.restore'; job: number; legacy: string[] }
+  /** What the page keeps of a dataset the core read, restored or changed (`shellOf`: no sample arrays, P3c3b). */
+  | { v: number; type: 'datasetShell'; job: number; datasetId: string }
   /**
-   * Temporary (P3c1, removed by P3c3): the page's copy of a dataset the core read or restored, for the readers still on
-   * the page (pointer, overlay values, analysis, table, exports). `LocalHost` answers with the core's own object.
+   * An export of the document's traces (P3c3b; `runExport`): the figure as frames send it (`figure` without the view,
+   * `view`), the cursors and the format's options. Answered by `exported`.
    */
-  | { v: number; type: 'datasetCopy'; job: number; datasetId: string };
+  | { v: number; type: 'export'; job: number; format: ExportFormat; figure: FigureConfig; view: FigureView; cursors: CursorState; opts: ExportOpts };
+
+export type ExportFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'preview';
+export const EXPORT_FORMATS: readonly ExportFormat[] = ['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'csv', 'tsv', 'preview'];
+
+/** Options of an export; each format reads its own (exporters.ts, ExportModal.tsx). */
+export interface ExportOpts {
+  isSiteDark: boolean;
+  transparentBg: boolean;
+  /** PNG: dots per inch (150, 300 or 600); `widthPx`: its base width (960 when left out). */
+  dpi?: number;
+  widthPx?: number;
+  /** PDF: the page width in points. */
+  widthPt?: number;
+  /** ZIP: the files' base name. */
+  name?: string;
+  /** Text formats: at most this many characters are sent (`length` gives the whole length). */
+  limit?: number;
+  /** `preview`: the picture's CSS size and device pixel ratio, and the X unit it labels. */
+  size?: { w: number; h: number };
+  dpr?: number;
+  xUnit?: string;
+}
 
 export type RequestType = Request['type'];
 
@@ -255,8 +280,9 @@ export type Reply =
   | { v: number; type: 'series'; job: number; series: SeriesPart[] }
   | { v: number; type: 'fftHandoff'; job: number; value: FftHandoffBuild }
   | { v: number; type: 'stored'; job: number; ms: number; bytes: number; written: number; clearedLegacy: boolean }
-  /** Temporary (P3c1, see the request). */
-  | { v: number; type: 'datasetCopy'; job: number; dataset: PlotDataset }
+  | { v: number; type: 'datasetShell'; job: number; dataset: DatasetShell }
+  /** An export: `text` (cut at `opts.limit`, `length` the whole), `bytes` (PDF, ZIP), `blob` (PNG) or `image` (preview). */
+  | { v: number; type: 'exported'; job: number; text?: string; length?: number; bytes?: Uint8Array; blob?: Blob; image?: { width: number; height: number } }
   | {
       v: number;
       type: 'restored';
@@ -293,10 +319,10 @@ export interface Checked<T> {
 const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetCopy', 'sliceDigital', 'minimap',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetShell', 'sliceDigital', 'minimap', 'export',
 ];
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetCopy', 'minimap',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported',
 ];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const L = PROTOCOL_LIMITS;
@@ -470,8 +496,36 @@ export function checkRequest(raw: unknown): Checked<Request> {
       return done(s, { v, type, offscreen: own(o, 'offscreen') === true });
     case 'idle':
       return done(s, { v, type, seq: s.count('seq') });
-    case 'datasetCopy':
+    case 'datasetShell':
       return done(s, { v, type, job: s.count('job'), datasetId: s.id('datasetId') ?? '' });
+    case 'export': {
+      const job = s.count('job');
+      const format = s.pick('format', EXPORT_FORMATS);
+      if (!isPlainObject(own(o, 'figure'))) s.c.fix('figure', 'not an object');
+      const oo = s.sub('opts');
+      if (s.bad || !oo) return done(s, null as never);
+      const c = new Checker();
+      const figure = checkFigure(c, 'figure', own(o, 'figure'));
+      const view = checkView(c, 'view', own(o, 'view'));
+      const cursors = checkCursors(c, 'cursors', own(o, 'cursors'));
+      if (!view || c.count > 0) s.c.fix('figure', 'not a figure, view and cursors');
+      const opts: ExportOpts = { isSiteDark: oo.bool('isSiteDark'), transparentBg: oo.bool('transparentBg') };
+      const optNum = (k: 'dpi' | 'widthPx' | 'widthPt' | 'limit' | 'dpr', min: number, max: number) => {
+        if (own(oo.o, k) !== undefined) opts[k] = oo.num(k, min, max);
+      };
+      optNum('dpi', 72, 600);
+      optNum('widthPx', 1, L.maxSide);
+      optNum('widthPt', 1, 14400);
+      optNum('limit', 0, WORKSPACE_LIMITS.maxText);
+      optNum('dpr', L.minDpr, L.maxDpr);
+      if (own(oo.o, 'name') !== undefined) opts.name = oo.str('name', WORKSPACE_LIMITS.maxLabel);
+      if (own(oo.o, 'xUnit') !== undefined) opts.xUnit = oo.str('xUnit', WORKSPACE_LIMITS.maxLabel);
+      const size = own(oo.o, 'size') !== undefined ? oo.sub('size') : null;
+      if (size) opts.size = { w: size.num('w', 1, L.maxSide), h: size.num('h', 1, L.maxSide) };
+      oo.join(size, 'size');
+      s.join(oo, 'opts');
+      return done(s, { v, type, job, format, figure, view: view as FigureView, cursors, opts });
+    }
     case 'doc': {
       const rev = s.count('rev');
       const tracesRaw = own(o, 'traces');
@@ -700,10 +754,22 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
     case 'idle':
       s.count('seq');
       break;
-    case 'datasetCopy': {
+    case 'datasetShell': {
       s.count('job');
       const ds = own(o, 'dataset') as { id?: unknown; channels?: unknown; time?: unknown } | null;
       if (!isPlainObject(ds) || typeof ds?.id !== 'string' || !Array.isArray(ds.channels) || !isPlainObject(ds.time)) s.c.fix('dataset', 'not a dataset');
+      break;
+    }
+    case 'exported': {
+      s.count('job');
+      const text = own(o, 'text');
+      const bytes = own(o, 'bytes');
+      const blob = own(o, 'blob');
+      const image = own(o, 'image') as { width?: unknown; height?: unknown } | undefined;
+      if (text !== undefined && typeof text !== 'string') s.c.fix('text', 'not text');
+      if (bytes !== undefined && !(bytes instanceof Uint8Array)) s.c.fix('bytes', 'not bytes');
+      if (blob !== undefined && !(typeof Blob !== 'undefined' && blob instanceof Blob)) s.c.fix('blob', 'not a Blob');
+      if (image !== undefined && !(image && Number.isSafeInteger(image.width) && Number.isSafeInteger(image.height))) s.c.fix('image', 'no size');
       break;
     }
     case 'result':
