@@ -36,8 +36,19 @@ export const PROTOCOL_LIMITS = Object.freeze({
   maxSeriesTraces: 64,
 });
 
-export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow';
-export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow'];
+export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote';
+export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote'];
+
+/**
+ * Where a search starts (P3c3a): `edge` looks right of `x` for the next `edge` crossing of the range's mid level,
+ * `extremum` for the next `extremum` (peak or pit) towards `dir`.
+ */
+export interface SearchAt {
+  x: number;
+  edge?: 'rising' | 'falling';
+  dir?: 'left' | 'right';
+  extremum?: 'peak' | 'pit';
+}
 
 /**
  * What an analysis job computes. `dataRev` is the trace's dataset revision when the page asked: a key whose
@@ -50,7 +61,7 @@ export interface AnalysisKey {
   /** The delay's reference trace. */
   refTraceId?: string;
   dataRev: number;
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression'] };
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }
@@ -126,12 +137,17 @@ export type Request =
       type: 'formula';
       job: number;
       expression: string;
+      /** The dataset whose times the result has (every other signal is aligned to them). */
       datasetId: string;
-      /** Names the expression uses and the channels they read. */
-      channels: Array<[string, string]>;
-      /** Keep the result as this channel of the dataset (raises its `rev`). */
+      /** The page's datasets in its order: the catalog's `c<n>` names and name clashes follow it (P3c3a). */
+      datasetIds: string[];
+      /** Keep the result as this channel of the dataset (replaced in place when it exists; raises its `rev`). */
       store?: { channelId: string; name: string; unit: string };
     }
+  /** The 1-bit digital dataset sliced from an analog trace, added as `datasetId` (P3c3a); replies `result { datasetId }`. */
+  | { v: number; type: 'sliceDigital'; job: number; traceId: string; datasetId: string; channelId: string }
+  /** A small picture of every visible analog trace over the whole X range (the overview minimap, P3c3a). */
+  | { v: number; type: 'minimap'; seq: number; size: { w: number; h: number }; dpr: number }
   | { v: number; type: 'dataset'; dataset: PlotDataset }
   | { v: number; type: 'remove'; datasetId: string }
   | { v: number; type: 'idle'; seq: number }
@@ -171,7 +187,8 @@ export interface DatasetMeta {
   rev: number;
   xName: string;
   xUnit: string;
-  time: { kind: 'uniform' | 'samples'; n: number; t0?: number; dt?: number; sorted: boolean; min: number; max: number; maxError: number };
+  /** `first`, `last`: the times of the first and last sample (NaN when there is none). */
+  time: { kind: 'uniform' | 'samples'; n: number; t0?: number; dt?: number; sorted: boolean; min: number; max: number; first: number; last: number; maxError: number };
   channels: ChannelMeta[];
   bytes: number;
   warnings: string[];
@@ -217,6 +234,8 @@ export type Reply =
       /** Pyramid progress over every dataset, 0–1. */
       built: number;
     }
+  /** `range`: the whole X range drawn, null when there is none (the minimap is then hidden). */
+  | { v: number; type: 'minimap'; seq: number; bitmap: { width: number; height: number }; range: [number, number] | null; built: number }
   | { v: number; type: 'hover'; seq: number; x: number; samples: HoverSample[] | null; snap: SnapAnswer | null; hit: { traceId: string; dist: number } | null }
   | {
       v: number;
@@ -274,10 +293,10 @@ export interface Checked<T> {
 const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetCopy',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetCopy', 'sliceDigital', 'minimap',
 ];
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetCopy',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetCopy', 'minimap',
 ];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const L = PROTOCOL_LIMITS;
@@ -394,6 +413,28 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
       key.params = {};
       if (own(params, 'eye') !== undefined) key.params.eye = f.eye;
       if (own(params, 'regression') !== undefined) key.params.regression = f.regression;
+      const at = own(params, 'at');
+      if (at !== undefined) {
+        const a = isPlainObject(at) ? (at as Obj) : null;
+        const x = a ? own(a, 'x') : undefined;
+        const edge = a ? own(a, 'edge') : undefined;
+        const dir = a ? own(a, 'dir') : undefined;
+        const ext = a ? own(a, 'extremum') : undefined;
+        const ok =
+          !!a &&
+          typeof x === 'number' &&
+          Number.isFinite(x) &&
+          (edge === undefined || edge === 'rising' || edge === 'falling') &&
+          (dir === undefined || dir === 'left' || dir === 'right') &&
+          (ext === undefined || ext === 'peak' || ext === 'pit');
+        if (!ok) o.c.fix('params', 'at: not { x, edge?, dir?, extremum? }');
+        else {
+          key.params.at = { x: x as number };
+          if (edge !== undefined) key.params.at.edge = edge as 'rising' | 'falling';
+          if (dir !== undefined) key.params.at.dir = dir as 'left' | 'right';
+          if (ext !== undefined) key.params.at.extremum = ext as 'peak' | 'pit';
+        }
+      }
     }
   }
   s.join(o, k);
@@ -537,21 +578,13 @@ export function checkRequest(raw: unknown): Checked<Request> {
       return done(s, msg);
     }
     case 'formula': {
-      const list = own(o, 'channels');
-      const channels: Array<[string, string]> = [];
-      if (!Array.isArray(list) || list.length > WORKSPACE_LIMITS.maxChannels) s.c.fix('channels', 'not a list');
-      else
-        for (const pair of list) {
-          if (Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string' && pair[0].length <= L.maxId && pair[1].length <= L.maxId) channels.push([pair[0], pair[1]]);
-          else s.c.fix('channels', 'not [name, channel id] pairs');
-        }
       const msg: Request = {
         v,
         type,
         job: s.count('job'),
         expression: s.str('expression', L.maxExpression),
         datasetId: s.id('datasetId') ?? '',
-        channels,
+        datasetIds: s.ids('datasetIds', WORKSPACE_LIMITS.maxDatasets),
       };
       if (own(o, 'store') !== undefined) {
         const st = s.sub('store');
@@ -559,6 +592,15 @@ export function checkRequest(raw: unknown): Checked<Request> {
         s.join(st, 'store');
       }
       return done(s, msg);
+    }
+    case 'sliceDigital':
+      return done(s, { v, type, job: s.count('job'), traceId: s.id('traceId') ?? '', datasetId: s.id('datasetId') ?? '', channelId: s.id('channelId') ?? '' });
+    case 'minimap': {
+      const size = s.sub('size');
+      const w = size ? size.num('w', 1, L.maxSide) : NaN;
+      const hh = size ? size.num('h', 1, L.maxSide) : NaN;
+      s.join(size, 'size');
+      return done(s, { v, type, seq: s.count('seq'), size: { w, h: hh }, dpr: s.num('dpr', L.minDpr, L.maxDpr) });
     }
     case 'dataset': {
       const c = new Checker();
@@ -639,6 +681,17 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       if (bm && expect.device && (bm.width !== expect.device.width || bm.height !== expect.device.height)) s.c.fix('bitmap', 'not the requested device size');
       if (!isPlainObject(own(o, 'layout'))) s.c.fix('layout', 'not a layout');
       s.num('ms', 0, Number.MAX_VALUE);
+      s.num('built', 0, 1);
+      break;
+    }
+    case 'minimap': {
+      s.count('seq');
+      const bm = own(o, 'bitmap') as { width?: unknown; height?: unknown } | null;
+      if (expect.imageBitmap && !(typeof ImageBitmap !== 'undefined' && bm instanceof ImageBitmap)) s.c.fix('bitmap', 'not an ImageBitmap');
+      else if (!bm || typeof bm !== 'object' || !Number.isSafeInteger(bm.width) || !Number.isSafeInteger(bm.height)) s.c.fix('bitmap', 'no size');
+      if (bm && expect.device && (bm.width !== expect.device.width || bm.height !== expect.device.height)) s.c.fix('bitmap', 'not the requested device size');
+      const range = own(o, 'range');
+      if (range !== null && !(Array.isArray(range) && range.length === 2 && range.every((x) => typeof x === 'number' && Number.isFinite(x)))) s.c.fix('range', 'not [number, number] or null');
       s.num('built', 0, 1);
       break;
     }

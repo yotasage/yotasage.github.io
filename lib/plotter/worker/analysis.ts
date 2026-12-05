@@ -13,6 +13,7 @@ import type { Samples, Times } from '../measurements';
 import { axisLength, type TimeAxis, type Values } from '../data/timeAxis';
 import { cachedMaterialX, cachedMaterialY, keepMaterialX, keepMaterialY, traceSamples, traceTimes } from '../traceData';
 import type { CurveFitModel, ResolvedTrace } from '../types';
+import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
 import type { JobGen } from './jobs';
 import type { AnalysisKey } from './protocol';
 import { delaySl, eyeDiagramSl, eyeMaskSl, measurementsSl } from './slicedMeasure';
@@ -126,6 +127,30 @@ function* rangeYSliced(tr: ResolvedTrace, lo: number | undefined, hi: number | u
 }
 
 /** The fit without its `evaluate` closure, which cannot be posted (the panel shows equation, R² and RMSE). */
+/** The largest and smallest sample in [lo, hi] and where (the first of equals), as Pin peaks marks them. */
+function* peaksSliced(tr: ResolvedTrace, lo: number, hi: number): Generator<void, { minX: number; minVal: number; maxX: number; maxVal: number } | null, void> {
+  if (tr.kind !== 'analog') return null;
+  const { x, y } = yield* copiesOf(tr);
+  const n = x.length;
+  let minVal = Infinity;
+  let maxVal = -Infinity;
+  let minX = 0;
+  let maxX = 0;
+  for (let s = 0; s < n; s += COPY_CHUNK) {
+    const e = Math.min(n, s + COPY_CHUNK);
+    for (let i = s; i < e; i++) {
+      const xv = x[i];
+      const yv = y[i];
+      if (!Number.isFinite(xv) || !Number.isFinite(yv) || xv < lo || xv > hi) continue;
+      if (yv < minVal) { minVal = yv; minX = xv; }
+      if (yv > maxVal) { maxVal = yv; maxX = xv; }
+    }
+    if (e < n) yield;
+  }
+  if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return null;
+  return { minX, minVal, maxX, maxVal };
+}
+
 export function postableFit(fit: ScientificFitResult | null): Omit<ScientificFitResult, 'evaluate'> | null {
   if (!fit) return null;
   const { evaluate: _evaluate, ...rest } = fit;
@@ -174,6 +199,42 @@ export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
       const { x, y } = yield* copiesOf(tr);
       const stats = yield* statsSl(x, y, lo, hi);
       return { stats, meas: yield* measurementsSl(x, y, lo, hi) };
+    }
+    case 'edge': {
+      // The Measurements tab's edge jump: the next crossing right of cursor A of the range's mid level (one step).
+      const at = key.params?.at;
+      if (!at?.edge) throw new Error('edge needs params.at.edge');
+      const mm = yield* rangeYSliced(tr, lo, hi);
+      if (!mm) return null;
+      const { x, y } = yield* copiesOf(tr);
+      return findNextThresholdCrossing(x, y, at.x, 0.5 * (mm.min + mm.max), 'right', at.edge);
+    }
+    case 'extremum': {
+      // A marker's jump to the next peak or pit (one step).
+      const at = key.params?.at;
+      if (!at?.dir || !at.extremum) throw new Error('extremum needs params.at.dir and extremum');
+      if (tr.kind !== 'analog') return null;
+      const { x, y } = yield* copiesOf(tr);
+      return x.length < 3 ? null : findDirectionalExtremum(x, y, at.x, at.extremum, at.dir);
+    }
+    case 'peaks':
+      return yield* peaksSliced(tr, lo ?? -Infinity, hi ?? Infinity);
+    case 'riseNote': {
+      // The rise-time note: the measurements, and the record's ends and middle sample for its place.
+      if (tr.kind !== 'analog') return null;
+      const { x, y } = yield* copiesOf(tr);
+      const m = yield* measurementsSl(x, y, lo, hi);
+      if (!m) return null;
+      const n = x.length;
+      return {
+        riseTime1090: m.riseTime1090,
+        overshootPct: m.overshootPct,
+        settlingTime: m.settlingTime,
+        highLevel: m.highLevel,
+        x0: n > 0 ? x[0] : null,
+        x1: n > 0 ? x[n - 1] : null,
+        yMid: y.length > 0 ? y[Math.floor(y.length / 2)] : null,
+      };
     }
   }
 }

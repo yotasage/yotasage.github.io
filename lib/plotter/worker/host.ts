@@ -35,6 +35,7 @@ abstract class HostBase implements DataHost {
   private readonly listeners = new Map<ReplyType, Set<Listener>>();
   private readonly frames = new Map<number, { width: number; height: number }>();
   private readonly slices = new Map<number, number>();
+  private readonly minimaps = new Map<number, { width: number; height: number }>();
   private idleSeq = 0;
   private readonly idleWaits = new Map<number, () => void>();
   private readyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -57,6 +58,10 @@ abstract class HostBase implements DataHost {
     if (m.type === 'frame' && typeof m.seq === 'number' && m.size && typeof m.dpr === 'number') {
       this.frames.set(m.seq, { width: Math.round(m.size.w * m.dpr), height: Math.round(m.size.h * m.dpr) });
       if (this.frames.size > 64) this.frames.delete(this.frames.keys().next().value as number);
+    }
+    if (m.type === 'minimap' && typeof m.seq === 'number' && m.size && typeof m.dpr === 'number') {
+      this.minimaps.set(m.seq, { width: Math.round(m.size.w * m.dpr), height: Math.round(m.size.h * m.dpr) });
+      if (this.minimaps.size > 64) this.minimaps.delete(this.minimaps.keys().next().value as number);
     }
     if (m.type === 'slice' && typeof m.job === 'number' && typeof m.i0 === 'number' && typeof m.i1 === 'number') this.slices.set(m.job, m.i1 - m.i0);
     this.send(msg, transfer);
@@ -86,6 +91,11 @@ abstract class HostBase implements DataHost {
       expect.device = this.frames.get(seq) ?? { width: -1, height: -1 };
       expect.imageBitmap = this.imageBitmap;
       this.frames.delete(seq);
+    }
+    if (type === 'minimap') {
+      expect.device = this.minimaps.get(seq) ?? { width: -1, height: -1 };
+      expect.imageBitmap = this.imageBitmap;
+      this.minimaps.delete(seq);
     }
     if (type === 'slice') {
       expect.sliceLength = this.slices.get(job) ?? 0;
@@ -196,6 +206,8 @@ export class LocalHost extends HostBase {
     this.core = new DataCore({
       post: (msg) => this.wake(this.toPage, 1, msg),
       surface: opts.surface ?? pageSurface(),
+      // A canvas of its own: the main frame's canvas is the last presented frame, which a gesture moves.
+      minimapSurface: opts.surface ?? pageSurface(),
       schedule: (fn) => this.wake(this.coreTasks, 2, fn),
       offscreen: false,
       storage: opts.storage ?? (() => openIdbKv()),

@@ -18,7 +18,7 @@ import type { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/t
 import type { DataHost } from '../../lib/plotter/worker/host';
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
 import { limitErrorFrom } from '../../lib/waveforms/limits';
-import { PROTOCOL_VERSION, type AnalysisKey, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
+import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
 import { openDataHost } from '../../lib/plotter/worker/spawn';
 import { QueryLane } from './hostQuery';
 
@@ -150,10 +150,42 @@ export class PlotHostLink {
   private openAnalyses = 0;
   private hoverLane: QueryLane<'hover'> | null = null;
   private cursorLane: QueryLane<'cursors'> | null = null;
+  private minimapLane: QueryLane<'minimap'> | null = null;
+  /** The core's newest description of each dataset (counts, bounds once built), replaced as a whole on each `meta`. */
+  private metaMap: ReadonlyMap<string, DatasetMeta> = new Map();
+  private readonly metaListeners = new Set<() => void>();
+  private readonly progressListeners = new Set<() => void>();
 
   /** The `hover` queries (HUD samples, snap, hit tests), one in flight (hostQuery.ts). */
   get hover(): QueryLane<'hover'> {
     return (this.hoverLane ??= new QueryLane(this, 'hover'));
+  }
+
+  /** The overview minimap's pictures (P3c3a), one in flight. */
+  get minimap(): QueryLane<'minimap'> {
+    return (this.minimapLane ??= new QueryLane(this, 'minimap'));
+  }
+
+  /** The core's dataset descriptions by id (a new map whenever one changes; `useHostMetas`). */
+  get metas(): ReadonlyMap<string, DatasetMeta> {
+    return this.metaMap;
+  }
+
+  /** Calls `fn` whenever a dataset description changes; returns the unsubscribe function. */
+  onMeta(fn: () => void): () => void {
+    this.metaListeners.add(fn);
+    return () => this.metaListeners.delete(fn);
+  }
+
+  /** Calls `fn` on each pyramid progress step of the core; returns the unsubscribe function. */
+  onProgress(fn: () => void): () => void {
+    this.progressListeners.add(fn);
+    return () => this.progressListeners.delete(fn);
+  }
+
+  /** Posts the page's datasets and document now (before a query that reads them). */
+  sync(): void {
+    this.pump();
   }
 
   /** The `cursors` queries (snap dots, the cursor readout and table), one in flight. */
@@ -197,11 +229,16 @@ export class PlotHostLink {
     this.offs.push(
       host.on('meta', (m) => {
         this.revs.set(m.meta.id, m.meta.rev);
+        const metas = new Map(this.metaMap);
+        metas.set(m.meta.id, m.meta);
+        this.metaMap = metas;
+        for (const fn of [...this.metaListeners]) fn();
         const waits = this.revWaits;
         this.revWaits = [];
         for (const w of waits) w();
       })
     );
+    this.offs.push(host.on('progress', () => { for (const fn of [...this.progressListeners]) fn(); }));
     this.settleHost();
     this.schedule();
   }
@@ -305,6 +342,22 @@ export class PlotHostLink {
       const done = () => offs.forEach((off) => off());
       host.post({ ...msg, v: PROTOCOL_VERSION, job });
     });
+  }
+
+  /**
+   * Evaluates a formula in the core over every dataset (in the page's order) aligned to the times of `datasetId`,
+   * kept as channel `store.channelId` of that dataset (P3c3a); resolves with the page's copy of the new revision.
+   * Throws the evaluator's error (its message is shown).
+   */
+  async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string }): Promise<PlotDataset> {
+    await this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result');
+    return this.copyOf(datasetId);
+  }
+
+  /** Adds the digital dataset sliced from analog trace `traceId` in the core (P3c3a); resolves with the page's copy. */
+  async sliceDigital(traceId: string, datasetId: string, channelId: string): Promise<PlotDataset> {
+    await this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result');
+    return this.copyOf(datasetId);
   }
 
   /** Temporary (P3c1 → P3c3): the page's copy of a dataset in the core, for the readers still on the page. */
@@ -518,6 +571,8 @@ export class PlotHostLink {
     this.posted.clear();
     this.fromCore.clear();
     this.revs.clear();
+    this.metaMap = new Map();
+    for (const fn of [...this.metaListeners]) fn();
     this.doc = null;
     this.ask = null;
     this.inFlight = 0;

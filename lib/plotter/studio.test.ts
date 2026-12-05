@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { axisTimes } from './data/timeAxis';
 import test from 'node:test';
-import {
-  computeJumpedMarker,
-  duplicateCanvasItem,
-  mergeParsedDatasetsBatch,
-} from '../../components/Plotter/usePlotterStudioHelpers';
+import { duplicateCanvasItem, mergeParsedDatasetsBatch } from '../../components/Plotter/usePlotterStudioHelpers';
+import { computeJumpedMarker } from './worker/studioJobs';
 import { parseWaveformText } from '../waveforms/loaders';
 import { WaveformDataset } from '../waveforms/types';
 import { computeScientificFit } from './curveFit';

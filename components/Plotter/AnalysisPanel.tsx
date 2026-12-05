@@ -14,8 +14,8 @@ import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
 import { useI18n } from '../../lib/ui/i18n';
-import { findNextThresholdCrossing } from '../../lib/plotter/extrema';
-import { AnalysisTab, RangeScope, rangeYMinMax, useAnalysisResults } from './useAnalysisResults';
+import { AnalysisTab, RangeScope, useAnalysisResults } from './useAnalysisResults';
+import { keyRange } from './useHostJob';
 import {
   CurveFitModel,
   CursorState,
@@ -100,12 +100,20 @@ export default function AnalysisPanel({
   } = useAnalysisResults({ plotHost, tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId });
   const fitModel: CurveFitModel = figure.regression.model ?? 'poly';
 
-  const handleJumpCursorEdge = (edge: 'rising' | 'falling') => {
-    const mm = rangeYMinMax(activeTrace, rangeBounds[0], rangeBounds[1]);
-    if (!activeTrace || !mm) return;
-    const mid = 0.5 * (mm.min + mm.max);
-    const hit = findNextThresholdCrossing(activeTrace.x, activeTrace.y, cursors.a, mid, 'right', edge);
-    if (hit !== null) {
+  // The Y range of the active trace over the measured range and the edge jump are asked of the core (P3c3a).
+  const askActive = async <V,>(kind: 'rangeY' | 'edge', at?: { x: number; edge: 'rising' | 'falling' }): Promise<V | null> => {
+    if (!activeTrace) return null;
+    const key = { kind, traceId: activeTrace.config.id, range: keyRange(rangeBounds[0], rangeBounds[1]), ...(at ? { params: { at } } : {}) };
+    try {
+      return (await plotHost.analyse(key, activeTrace.config.datasetId).result) as V | null;
+    } catch {
+      return null;
+    }
+  };
+
+  const handleJumpCursorEdge = async (edge: 'rising' | 'falling') => {
+    const hit = await askActive<{ x: number; y: number }>('edge', { x: cursors.a, edge });
+    if (hit) {
       const dx = cursors.b - cursors.a;
       onUpdateCursors({
         enabled: true,
@@ -325,9 +333,10 @@ export default function AnalysisPanel({
               <input
                 type="checkbox"
                 checked={Boolean(cursors.yEnabled)}
-                onChange={(e) => {
+                onChange={async (e) => {
                   const enabled = e.target.checked;
-                  const mm = rangeYMinMax(activeTrace, rangeBounds[0], rangeBounds[1]);
+                  // The defaults are needed only for a cursor not placed yet.
+                  const mm = cursors.y1 !== undefined && cursors.y1 !== null && cursors.y2 !== undefined && cursors.y2 !== null ? null : await askActive<{ min: number; max: number }>('rangeY');
                   const yMin = mm?.min ?? 0;
                   const yMax = mm?.max ?? 1;
                   onUpdateCursors({

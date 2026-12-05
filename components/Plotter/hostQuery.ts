@@ -1,6 +1,6 @@
 /**
  * Queries the page asks the data core (P3c2, notes-P3a.md §2 "Hover at most once per animation frame"): `hover`
- * (HUD samples, snap, hit test) and `cursors` (the cursors' samples and the cursor table). The core keeps one pending
+ * (HUD samples, snap, hit test), `cursors` (the cursors' samples and the cursor table) and `minimap` (P3c3a). The core keeps one pending
  * query of each type and answers the newest, so a lane keeps at most one in flight; each consumer has one waiting
  * request, which a newer one of the same consumer replaces (the replaced one resolves with null). Streams (pointer
  * moves) send from an animation frame; awaited asks (a click) go as soon as the lane is free.
@@ -9,8 +9,9 @@ import { PROTOCOL_VERSION, type Reply } from '../../lib/plotter/worker/protocol'
 import type { DataHost } from '../../lib/plotter/worker/host';
 import type { PlotHostLink } from './usePlotHost';
 
-type LaneType = 'hover' | 'cursors';
-type ReplyOf<T extends LaneType> = Extract<Reply, { type: T extends 'hover' ? 'hover' : 'cursorSamples' }>;
+type LaneType = 'hover' | 'cursors' | 'minimap';
+type ReplyTypeOf<T extends LaneType> = T extends 'cursors' ? 'cursorSamples' : T;
+type ReplyOf<T extends LaneType> = Extract<Reply, { type: ReplyTypeOf<T> }>;
 
 /** A reply lost this long (a broken worker) frees the lane. */
 const LOST_MS = 3000;
@@ -100,11 +101,13 @@ export class QueryLane<T extends LaneType> {
     if (host !== this.host) {
       this.off?.();
       this.host = host;
-      const replyType = this.type === 'hover' ? 'hover' : 'cursorSamples';
+      const replyType = (this.type === 'cursors' ? 'cursorSamples' : this.type) as ReplyTypeOf<T>;
       this.off = host.on(replyType, (m) => {
         if (this.inFlight && (m as { seq: number }).seq === this.inFlight.seq) this.free(m as ReplyOf<T>);
       });
     }
+    // The datasets and document go first (a minimap may be asked for in the commit that changed them).
+    if (this.type === 'minimap') this.link.sync();
     const seq = ++seqs;
     this.inFlight = { seq, resolve: pick[1].resolve };
     this.lost = setTimeout(() => this.free(null), LOST_MS);

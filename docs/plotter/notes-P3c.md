@@ -98,3 +98,46 @@ Screenshots (`npm run shots P3c2` against `P3c1`): byte-identical except the `lo
 sheets, and the 1440 `analysis` and full-page `example` shots, which differ only in the footer's commit and hash. A
 first run found the cursor readout and cursor table missing: queries asked before the host was attached were
 dropped; a lane now waits for the host (`whenHost`) instead.
+
+## P3c3a: minimap, Y cursors, footer, Studio helpers and formulas through the host
+
+**What changed.** These page readers no longer touch samples:
+- **Minimap**: a `minimap { seq, size, dpr }` query (lane `minimap` in hostQuery.ts, which posts the datasets and
+  document first). The core draws `lib/plotter/render/minimap.ts` (the former page drawing, moved as it was) on
+  `CoreEnv.minimapSurface` (`LocalHost` gives it a canvas of its own, as its frame canvas is the last presented frame)
+  and answers `minimap { bitmap, range, built }` (checked like a frame: an `ImageBitmap` of the requested device size).
+  The page asks when the traces, theme, metadata or its size change, and again on the next `progress` while
+  `built` < 1; it draws the bitmap and places the window by `range` (hidden when null). Frames already complete a
+  pyramid in place when they need it, so in practice the first picture is complete.
+- **Measurements tab**: the Y-cursor defaults are a `rangeY` job (asked only when a cursor is not placed) and the edge
+  jump an `edge` job (`params.at { x, edge }`: rangeY, then the crossing of the mid level right of cursor A).
+- **Footer**: the cursors' values come from the `cursors` lane (consumer `footer`), the point count from the core's
+  `meta` (`useHostMetas`, `traceCount`). The file ingest places the cursors from `meta.time.first`/`last` (new).
+- **Studio helpers**: Pin peaks (`peaks`, sliced), the rise-time note (`riseNote`), the marker's extremum jump
+  (`extremum`) are `analyse` jobs; the digital slice is `sliceDigital` (the core adds the dataset, the page takes its
+  copy through the shim). `usePlotterStudioHelpers.ts` reads no samples.
+- **Formulas**: `formula { expression, datasetId, datasetIds, store }` builds the catalog over every dataset in the
+  page's order and the document's traces and aligns each name the expression reads to the target's times
+  (`studioJobs.ts`); a re-evaluated channel keeps its place and name. The page posts the text and takes the new
+  revision's copy. `studioJobs.test.ts` checks the values equal the former page alignment, across two datasets with
+  other times and a transformed trace; the ui `panels` area checks the chips' formula. `evaluateFormula` is gone;
+  `lib/plotter/worker.ts` (`evalMath`) and `workerClient.ts` are no longer used by the page (P3c3b may delete them).
+- `useResolvedTraces` reads no samples itself; its traces keep the arrays only for the readers below.
+
+**Readers left for P3c3b** (with the `datasetCopy` shim, `usePlotHost.ts` `copyOf`): the data table and its CSV
+(`DataTableDrawer.tsx:31, 38, 50, 52, 142`); exports (`ExportModal.tsx:92, 118, 156, 183, 201`, through
+`exporters.ts`/`engine.ts`, the export overlay's snap dots at `engine.ts:112`); the code preview of the Figure & code
+tab (`StyleAndAxesPanel.tsx:91`, `generateMatplotlibCode`); copy PNG (`PlotterTool.tsx:540`); the FFT handoff
+(`PlotterTool.tsx:552`); the workspace file (`usePlotterSession.ts:247`, `serializeSession`); the Matrix's visible
+filter (`MultiTraceMatrix.tsx:38`, `traceLength`: a count, `traceCount` fits).
+
+**Measured.** ui: worker 136 PASS, 0 FAIL, 1 XFAIL (F44), 7 NOTE; local the same. `npm run check` 147 PASS, 0 FAIL.
+Unit tests pass (`studioJobs.test.ts` 3 new). Screenshots (`npm run shots P3c3a` against `P3c2`): byte-identical except
+the `loading` shots (shimmer), the contact sheets, and the 1440 `analysis` and full-page `example` shots, which differ
+only in the footer's commit and hash (bounding box of the change at the bottom row); the minimap is the same in every
+shot. perf (one run, `next start` build): B-PAN p95 3.1 ms PASS, B-HOVER p95 2.6 ms PASS, **B-LONG OVER: one long task
+of about 190 ms (three runs: 188–209 ms) in the Analysis tabs step**. A CPU profile of that step shows
+`PyramidBuilder.advance` on the main thread: the Figure & code tab's code preview (`StyleAndAxesPanel.tsx:91`) builds
+the page copy's pyramids on first use. Until P3c3a the page's minimap built them while the file loaded (before B-LONG
+starts counting). It goes when P3c3b moves the code preview to `series`. Moving the build back onto the load would only
+hide it.

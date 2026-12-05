@@ -4,19 +4,17 @@ import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
 import { saveFftHandoff } from '../../lib/waveforms/handoff';
 import type { PlotChannel, PlotDataset } from '../../lib/plotter/data/dataset';
-import { axisLength, timeAt } from '../../lib/plotter/data/timeAxis';
-import { materialX } from '../../lib/plotter/traceData';
 import { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { copyPlotPngToClipboard, triggerDownload } from '../../lib/plotter/exporters';
 import { clearSubplotYLimits } from '../../lib/plotter/history';
-import { alignChannelToX } from '../../lib/plotter/math';
-import { computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
-import { TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
-import { evaluateExpressionAsync } from '../../lib/plotter/workerClient';
+import { type ResolvedTrace, TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
+import type { AnalysisKey, SearchAt } from '../../lib/plotter/worker/protocol';
+import { signalNames } from '../../lib/plotter/worker/studioJobs';
+import { makeWaveformId } from '../../lib/waveforms/types';
 import { getPrecisionSetting } from '../../lib/plotter/data/precision';
 import ExamplesGallery, { ExampleCardItem } from '../UI/ExamplesGallery';
 import AnalysisPanel from './AnalysisPanel';
@@ -33,18 +31,17 @@ import TracesAndInspectorPanel, { SidebarTabId } from './TracesAndInspectorPanel
 import { usePlotHost } from './usePlotHost';
 import { usePlotterSession } from './usePlotterSession';
 import {
-  alignCatalogToX,
   buildChannelTraceConfig,
   buildCursorSpan,
-  buildDerivedChannelAndTrace,
+  buildDerivedTrace,
   buildIngestedFigurePatch,
   buildMissingDatasetTraces,
   buildPeakMarkers,
   buildRiseTimeNote,
-  buildSignalCatalog,
-  buildSlicedDigitalDatasetAndTrace,
+  buildSlicedDigitalTrace,
   buildStudioCommands,
-  computeJumpedMarker,
+  type RiseNoteData,
+  studioRange,
   duplicateCanvasItem,
   mergeParsedDatasetsBatch,
   removeSelectedItemsPatch,
@@ -138,9 +135,10 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       );
       setSelectedItems([]);
       const ds = incoming[0];
-      const n = axisLength(ds.time);
-      const x0 = n > 0 ? timeAt(ds.time, 0) : 0;
-      const x1 = n > 0 ? timeAt(ds.time, n - 1) : 1;
+      // The first and last time from the core's description (P3c3a).
+      const time = plotHost.metas.get(ds.id)?.time;
+      const x0 = time && time.n > 0 ? time.first : 0;
+      const x1 = time && time.n > 0 ? time.last : 1;
       const nextCursors = { ...cursors, enabled: true, a: x0 + 0.2 * (x1 - x0), b: x0 + 0.7 * (x1 - x0) };
       const nextFigure = buildIngestedFigurePatch(figure, ds, shouldReplace, clearSubplotYLimits(figure.subplotConfigs));
       if (shouldReplace) {
@@ -399,31 +397,54 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     setSelectedItems([res.nextItem]);
   }, [selectedItem, figure, cursors, handleUpdateFigure, handleUpdateCursors]);
 
+  /** Runs a search or measurement on a trace in the core (P3c3a); null when there is no answer. */
+  const askTrace = useCallback(
+    async <V,>(trace: ResolvedTrace, kind: AnalysisKey['kind'], range: [number | null, number | null] | null, at?: SearchAt): Promise<V | null> => {
+      try {
+        const key = { kind, traceId: trace.config.id, range, ...(at ? { params: { at } } : {}) };
+        return (await plotHost.analyse(key, trace.config.datasetId).result) as V | null;
+      } catch {
+        return null;
+      }
+    },
+    [plotHost]
+  );
+
   const handleJumpMarkerExtremum = useCallback(
-    (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => {
+    async (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => {
       const marker = figure.markers.find((m) => m.id === markerId);
       if (!marker) return;
       const trace = (marker.traceId ? resolvedTraces.find((tr) => tr.config.id === marker.traceId) : null) ?? activeTrace ?? undefined;
-      const jumped = computeJumpedMarker(marker, trace, direction, kind);
-      if (!jumped) { pushToast(t('plotter.studio.noExtremumFound'), true); return; }
+      const hit = trace ? await askTrace<{ x: number; y: number }>(trace, 'extremum', null, { x: marker.x, dir: direction, extremum: kind }) : null;
+      if (!hit) { pushToast(t('plotter.studio.noExtremumFound'), true); return; }
+      const jumped = { ...marker, x: hit.x, y: hit.y };
       handleUpdateFigure({ markers: figure.markers.map((m) => (m.id === markerId ? jumped : m)) });
     },
-    [figure.markers, resolvedTraces, activeTrace, handleUpdateFigure, pushToast, t]
+    [figure.markers, resolvedTraces, activeTrace, askTrace, handleUpdateFigure, pushToast, t]
   );
 
   const handleSliceAnalogToDigital = useCallback(
-    (traceId: string) => {
+    async (traceId: string) => {
       const src = resolvedTraces.find((tr) => tr.config.id === traceId && tr.kind === 'analog');
       if (!src) return;
-      const { dataset, trace } = buildSlicedDigitalDatasetAndTrace(src, traces.length);
+      const dsId = makeWaveformId('ds', `dig:${src.config.id}:${Date.now()}`);
+      const chId = makeWaveformId('ch', `dig:${src.config.label}`);
+      let dataset: PlotDataset;
+      try {
+        dataset = await plotHost.sliceDigital(src.config.id, dsId, chId);
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'The trace could not be sliced.', true);
+        return;
+      }
+      const trace = buildSlicedDigitalTrace(src, chId, dsId, traces.length);
       setDatasets((prev) => [...prev, dataset]);
       editDoc('plotter.edit.addTraces', undefined, (prev) => ({ traces: [...prev.traces, trace], figure: { ...prev.figure, subplotMode: 'stacked' } }));
       pushToast(`Sliced ${src.config.label} to digital lane`);
     },
-    [resolvedTraces, traces.length, setDatasets, editDoc, pushToast]
+    [plotHost, resolvedTraces, traces.length, setDatasets, editDoc, pushToast]
   );
 
-  const signalCatalog = useMemo(() => buildSignalCatalog(datasets, resolvedTraces), [datasets, resolvedTraces]);
+  const signalNameList = useMemo(() => signalNames(datasets), [datasets]);
 
   const handleAddDerivedTrace = useCallback(
     async (expression: string, label: string, unit: string) => {
@@ -432,17 +453,10 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       if (!baseDs) { setCalcError('Load a dataset first.'); return; }
       setIsBusy(true);
       try {
-        const computed = await evaluateExpressionAsync(expression, materialX(baseDs.time, 0), alignCatalogToX(signalCatalog.map, materialX(baseDs.time, 0), alignChannelToX));
-        const { channel: newCh, trace: newTrace } = buildDerivedChannelAndTrace({
-          baseDs,
-          expression,
-          label,
-          unit,
-          computed,
-          traces,
-          color: nextColor(traces.length),
-        });
-        setDatasets((prev) => prev.map((d, idx) => (idx === 0 ? { ...d, channels: [...d.channels, newCh] } : d)));
+        // The core aligns every signal to the base dataset's times and keeps the result as a new channel of it.
+        const { channelId, trace: newTrace } = buildDerivedTrace({ baseDs, expression, label, unit, traces, color: nextColor(traces.length) });
+        const next = await plotHost.formula(expression, baseDs.id, datasets.map((d) => d.id), { channelId, name: label, unit });
+        setDatasets((prev) => prev.map((d) => (d.id === next.id ? next : d)));
         editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
         setSelectedTraceId(newTrace.id);
         setSelectedItems([]);
@@ -452,7 +466,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         setIsBusy(false);
       }
     },
-    [datasets, setDatasets, signalCatalog, traces, nextColor, editDoc, setSelectedTraceId]
+    [plotHost, datasets, setDatasets, traces, nextColor, editDoc, setSelectedTraceId]
   );
 
   const handleReevaluateDerivedTrace = useCallback(
@@ -463,14 +477,8 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       if (!target || !ds) return;
       setIsBusy(true);
       try {
-        const computed = await evaluateExpressionAsync(newExpr, materialX(ds.time, 0), alignCatalogToX(signalCatalog.map, materialX(ds.time, 0), alignChannelToX));
-        setDatasets((prev) =>
-          prev.map((d) =>
-            d.id === ds.id
-              ? { ...d, channels: d.channels.map((c) => (c.id === target.channelId ? { ...c, values: computed } : c)) }
-              : d
-          )
-        );
+        const next = await plotHost.formula(newExpr, ds.id, datasets.map((d) => d.id), { channelId: target.channelId, name: target.label, unit: target.unit });
+        setDatasets((prev) => prev.map((d) => (d.id === next.id ? next : d)));
         editDoc('plotter.edit.editTrace', { name: target.label }, (prev) => ({ ...prev, traces: prev.traces.map((tr) => (tr.id === traceId ? { ...tr, expression: newExpr } : tr)) }));
       } catch (err) {
         setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
@@ -478,13 +486,16 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         setIsBusy(false);
       }
     },
-    [traces, datasets, setDatasets, signalCatalog, editDoc]
+    [plotHost, traces, datasets, setDatasets, editDoc]
   );
 
-  const handlePinPeaks = useCallback(() => {
-    const mks = buildPeakMarkers(activeTrace, figure);
+  const handlePinPeaks = useCallback(async () => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return;
+    const [lo, hi] = studioRange(figure);
+    const peaks = await askTrace<{ minX: number; minVal: number; maxX: number; maxVal: number }>(activeTrace, 'peaks', lo === null && hi === null ? null : [lo, hi]);
+    const mks = buildPeakMarkers(activeTrace, peaks);
     if (mks.length > 0) handleUpdateFigure({ markers: [...figure.markers, ...mks] });
-  }, [activeTrace, figure, handleUpdateFigure]);
+  }, [activeTrace, figure, askTrace, handleUpdateFigure]);
 
   const handleShadeAB = useCallback(() => {
     if (!cursors.enabled || Math.abs(cursors.b - cursors.a) <= 1e-18) return;
@@ -515,12 +526,15 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
     handleSelectCanvasItem({ kind: 'span', id: span.id });
   }, [cursors, figure.spans, figure.theme, isSiteDark, activeTrace, handleUpdateFigure, handleSelectCanvasItem]);
 
-  const handleAnnotateRiseTime = useCallback(() => {
-    const note = buildRiseTimeNote(activeTrace, figure, isSiteDark, primaryXUnit, computeWaveformMeasurements, formatEng, resolvePlotTheme);
+  const handleAnnotateRiseTime = useCallback(async () => {
+    if (!activeTrace || activeTrace.kind !== 'analog') return;
+    const [lo, hi] = studioRange(figure);
+    const m = await askTrace<RiseNoteData>(activeTrace, 'riseNote', lo === null && hi === null ? null : [lo, hi]);
+    const note = buildRiseTimeNote(activeTrace, figure, isSiteDark, primaryXUnit, m, formatEng, resolvePlotTheme);
     if (!note) return;
     handleUpdateFigure({ annotations: [...figure.annotations, note] });
     handleSelectCanvasItem({ kind: 'annotation', id: note.id });
-  }, [activeTrace, figure, isSiteDark, primaryXUnit, handleUpdateFigure, handleSelectCanvasItem]);
+  }, [activeTrace, figure, isSiteDark, primaryXUnit, askTrace, handleUpdateFigure, handleSelectCanvasItem]);
 
   const handleCopyPng = useCallback(async () => {
     const ok = await copyPlotPngToClipboard(resolvedTraces, figure, cursors, 300, false, isSiteDark);
@@ -689,7 +703,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
               figure={figure}
               cursors={cursors}
               xUnit={primaryXUnit}
-              signalNames={signalCatalog.names}
+              signalNames={signalNameList}
               calcError={calcError}
               onSelectActiveTrace={setSelectedTraceId}
               onUpdateCursors={handleUpdateCursors}

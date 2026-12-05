@@ -822,6 +822,7 @@ export default function PlotCanvasStage({
           </div>
 
           <OverviewMinimap
+            plotHost={plotHost}
             traces={traces}
             figure={figure}
             isSiteDark={isSiteDark}
@@ -876,6 +877,7 @@ export default function PlotCanvasStage({
       />
 
       <PlotStageFooter
+        plotHost={plotHost}
         traces={traces}
         activeTrace={activeTrace}
         figure={figure}

@@ -1,11 +1,17 @@
+/**
+ * The overview minimap (P3c3a): the data core draws the picture (lib/plotter/render/minimap.ts, a `minimap` query of
+ * its own size over the whole X range, asked again while the pyramids are being built) and says the range it spans;
+ * the page draws the picture and the window over it.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { axisSorted } from '../../lib/plotter/data/timeAxis';
-import { traceAxis, traceLength, traceSeries, traceTimeAt, traceValueAt, traceXRange, traceYRange } from '../../lib/plotter/traceData';
 import { FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
+import type { PlotHostLink } from './usePlotHost';
+import { useHostMetas } from './useHostMetas';
 
 interface OverviewMinimapProps {
+  plotHost: PlotHostLink;
   traces: ResolvedTrace[];
   figure: FigureConfig;
   isSiteDark: boolean;
@@ -13,6 +19,7 @@ interface OverviewMinimapProps {
 }
 
 export default function OverviewMinimap({
+  plotHost,
   traces,
   figure,
   isSiteDark,
@@ -27,28 +34,15 @@ export default function OverviewMinimap({
     origMin: number;
     origMax: number;
   } | null>(null);
+  const metas = useHostMetas(plotHost);
 
-  const analogTraces = useMemo(
-    () => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && traceLength(tr) >= 2),
-    [traces]
-  );
-
-  // The X range from each axis's cached bounds, so an unsorted X axis (F12) spans its real minimum and maximum.
-  const fullRange = useMemo<[number, number] | null>(() => {
-    let min = Infinity;
-    let max = -Infinity;
-    for (const tr of analogTraces) {
-      const b = traceXRange(tr, false);
-      if (b.min < min) min = b.min;
-      if (b.max > max) max = b.max;
-    }
-    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
-    return [min, max];
-  }, [analogTraces]);
+  // Whether there may be something to draw; the core says the range (null: nothing, the minimap is hidden).
+  const anyAnalog = useMemo(() => traces.some((tr) => tr.config.visible && tr.kind === 'analog'), [traces]);
+  const shown = anyAnalog && figure.mode !== 'histogram' && figure.mode !== 'eye' && figure.mode !== 'xy';
+  const [fullRange, setFullRange] = useState<[number, number] | null | undefined>(undefined);
 
   // The canvas's CSS size and device pixel ratio: redrawn sharp after a resize, a zoom or a move to another screen.
   const [size, setSize] = useState<{ w: number; h: number; dpr: number } | null>(null);
-  const shown = !!fullRange && figure.mode !== 'histogram' && figure.mode !== 'eye' && figure.mode !== 'xy';
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
@@ -74,72 +68,50 @@ export default function OverviewMinimap({
     };
   }, [shown]);
 
-  // Draw lightweight decimated overview sparklines: lines through the min/max pyramid for a sorted X axis, dots
-  // (at most 4000 per trace, evenly strided) for an unsorted one, which a line would scribble across (F12).
+  // Asks the core for the picture when the traces, theme, data or size change, and again on each pyramid step
+  // while the reply says the pyramids are not all built.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !fullRange || !size || !shown) return;
-    const { w, h, dpr } = size;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-
-    const shownTraces = analogTraces.slice(0, 4);
-    let yMin = Infinity;
-    let yMax = -Infinity;
-    for (const tr of shownTraces) {
-      const b = traceYRange(tr, false);
-      if (b.min < yMin) yMin = b.min;
-      if (b.max > yMax) yMax = b.max;
-    }
-    if (!Number.isFinite(yMin) || !Number.isFinite(yMax) || yMax <= yMin) {
-      yMin = -1;
-      yMax = 1;
-    }
-    const ySpan = yMax - yMin;
-    const xSpan = fullRange[1] - fullRange[0];
-    const px = (v: number) => ((v - fullRange[0]) / xSpan) * w;
-    const py = (v: number) => h - 4 - ((v - yMin) / ySpan) * (h - 8);
-
-    ctx.strokeStyle = isSiteDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
-
-    for (const tr of shownTraces) {
-      ctx.globalAlpha = 0.72;
-      if (!axisSorted(traceAxis(tr))) {
-        ctx.fillStyle = tr.config.color;
-        const n = traceLength(tr);
-        const step = Math.max(1, Math.ceil(n / 4000));
-        for (let i = 0; i < n; i += step) {
-          const xv = traceTimeAt(tr, i);
-          const yv = traceValueAt(tr, i);
-          if (Number.isFinite(xv) && Number.isFinite(yv)) ctx.fillRect(px(xv) - 0.75, py(yv) - 0.75, 1.5, 1.5);
+    if (!size || !shown) return undefined;
+    let live = true;
+    let offProgress: (() => void) | null = null;
+    const ask = () => {
+      void plotHost.minimap.ask('minimap', { size: { w: size.w, h: size.h }, dpr: size.dpr }).then((r) => {
+        if (!r) return;
+        const image = r.bitmap as unknown as CanvasImageSource & { width: number; height: number; close?: () => void };
+        const canvas = canvasRef.current;
+        if (live && canvas) {
+          canvas.width = image.width;
+          canvas.height = image.height;
+          canvas.getContext('2d')?.drawImage(image, 0, 0);
+          setFullRange(r.range);
         }
-        continue;
-      }
-      const { xs, ys } = traceSeries(tr, fullRange[0], fullRange[1], Math.min(260, w), 4);
-      if (xs.length < 2) continue;
-      ctx.strokeStyle = tr.config.color;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let i = 0; i < xs.length; i++) {
-        if (i === 0) ctx.moveTo(px(xs[i]), py(ys[i]));
-        else ctx.lineTo(px(xs[i]), py(ys[i]));
-      }
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }, [analogTraces, fullRange, isSiteDark, size, shown]);
+        if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
+        if (live && r.built < 1 && !offProgress) {
+          offProgress = plotHost.onProgress(() => {
+            offProgress?.();
+            offProgress = null;
+            if (live) ask();
+          });
+        }
+      });
+    };
+    ask();
+    return () => {
+      live = false;
+      offProgress?.();
+    };
+  }, [plotHost, traces, isSiteDark, metas, size, shown]);
 
-  if (!fullRange || !shown) {
+  if (!shown) {
     return null;
+  }
+  if (!fullRange) {
+    // Not answered yet (the canvas is measured meanwhile) or no range: nothing to move over.
+    return (
+      <div ref={wrapRef} className={studio.minimapWrap} data-testid="plotter-overview-minimap" hidden={fullRange === null} aria-hidden>
+        <canvas ref={canvasRef} className={studio.minimapCanvas} />
+      </div>
+    );
   }
 
   const [fullMin, fullMax] = fullRange;

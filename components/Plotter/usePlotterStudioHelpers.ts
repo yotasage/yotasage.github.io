@@ -1,9 +1,9 @@
 /**
- * Pure Studio helper routines for PlotterTool so the main orchestrator stays modular and unit-testable.
+ * Pure Studio helper routines for PlotterTool so the main orchestrator stays modular and unit-testable. They read no
+ * samples (P3c3a): what needs the arrays (formulas, the digital slice, the extremum jump, peaks, the rise-time
+ * measurements) is done by the data core (lib/plotter/worker/studioJobs.ts, analysis.ts) and handed in here.
  */
 
-import { sliceAnalogToDigital } from '../../lib/plotter/decoders';
-import { ExtremumDirection, ExtremumKind, findDirectionalExtremum } from '../../lib/plotter/extrema';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
   FigureConfig,
@@ -18,8 +18,6 @@ import {
 } from '../../lib/plotter/types';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
-import { isStrictlyAscending } from '../../lib/plotter/data/timeAxis';
-import { materialX, materialY } from '../../lib/plotter/traceData';
 export interface StudioCommandItem {
   id: string;
   label: string;
@@ -70,26 +68,6 @@ export function mergeParsedDatasetsBatch(
   }
 
   return { datasets, traces, firstNewTraceId };
-}
-
-/**
- * Move an existing snapped marker to the nearest local peak or pit
- * in the chosen direction ('left' | 'right') along its snapped trace.
- */
-export function computeJumpedMarker(
-  marker: PlotMarker,
-  trace: ResolvedTrace | undefined,
-  direction: ExtremumDirection,
-  kind: ExtremumKind
-): PlotMarker | null {
-  if (!trace || trace.kind !== 'analog' || trace.x.length < 3) return null;
-  const hit = findDirectionalExtremum(trace.x, trace.y, marker.x, kind, direction);
-  if (!hit) return null;
-  return {
-    ...marker,
-    x: hit.x,
-    y: hit.y,
-  };
 }
 
 /** Duplicate a selected marker, annotation, or shaded span with a gentle visual offset. */
@@ -152,43 +130,12 @@ export function duplicateCanvasItem(
   return null;
 }
 
-/** Convert an analog trace into a 1-bit sliced digital channel & trace appended to a new dataset. */
-export function buildSlicedDigitalDatasetAndTrace(
-  source: ResolvedTrace,
-  paletteIdx: number
-): { dataset: PlotDataset; trace: TraceConfig } {
-  const digital = sliceAnalogToDigital(source.x, source.y);
-  const dsId = makeWaveformId('ds', `dig:${source.config.id}:${Date.now()}`);
-  const chId = makeWaveformId('ch', `dig:${source.config.label}`);
-  const dataset: PlotDataset = {
-    id: dsId,
-    name: `${source.config.label} (Digital)`,
-    runLabel: 'Sliced',
-    time: { kind: 'samples', values: new Float64Array(source.x), ascending: isStrictlyAscending(source.x) },
-    xName: 'Time',
-    xUnit: 's',
-    channels: [
-      {
-        id: chId,
-        name: `${source.config.label}_DIG`,
-        unit: '',
-        kind: 'digital',
-        values: new Float64Array(source.x.length),
-        precision: 'f64',
-        digital,
-        group: 'Sliced',
-      },
-    ],
-    warnings: [],
-    precisionSetting: 'f64',
-    precision: 'f64',
-    maxError: 0,
-    source: { format: 'vcd' },
-  };
-  const trace: TraceConfig = {
-    id: makeWaveformId('tr', `dig:${chId}`),
-    datasetId: dsId,
-    channelId: chId,
+/** The trace of a 1-bit digital channel the core sliced from `source` (`sliceDigital`; the page chose the ids). */
+export function buildSlicedDigitalTrace(source: ResolvedTrace, channelId: string, datasetId: string, paletteIdx: number): TraceConfig {
+  return {
+    id: makeWaveformId('tr', `dig:${channelId}`),
+    datasetId,
+    channelId,
     label: `${source.config.label}_DIG`,
     unit: '',
     visible: true,
@@ -202,7 +149,6 @@ export function buildSlicedDigitalDatasetAndTrace(
     subplot: 0,
     radix: 'bin',
   };
-  return { dataset, trace };
 }
 
 /** Build the command list for the Cmd+K / Ctrl+K Studio Command Palette. */
@@ -291,60 +237,26 @@ export function buildStudioCommands(opts: {
   return cmds;
 }
 
-export function buildSignalCatalog(
-  datasets: PlotDataset[],
-  resolvedTraces: ResolvedTrace[]
-): { names: string[]; map: Map<string, { x: Float64Array; y: Float64Array }> } {
-  const names: string[] = [];
-  const map = new Map<string, { x: Float64Array; y: Float64Array }>();
-  let colIdx = 1;
-  for (const ds of datasets) {
-    for (const ch of ds.channels) {
-      // Float64 copies only when an expression reads the signal (materialX / materialY cache them).
-      const sig = { get x() { return materialX(ds.time, 0); }, get y() { return materialY(ch.values, 1, 0); } };
-      map.set(`c${colIdx++}`, sig);
-      const uniqueKey =
-        datasets.length > 1 ? `${ch.name}_${ds.runLabel.replace(/[^a-zA-Z0-9]/g, '')}` : ch.name;
-      const key = map.has(ch.name) ? uniqueKey : ch.name;
-      map.set(key, sig);
-      map.set(key.toLowerCase(), sig);
-      names.push(key);
-    }
-  }
-  for (const tr of resolvedTraces) {
-    // The trace's transformed copy, made only when an expression reads it.
-    const sig = { get x() { return tr.x; }, get y() { return tr.y; } };
-    map.set(tr.config.label, sig);
-    map.set(tr.config.label.toLowerCase(), sig);
-  }
-  return { names, map };
-}
-
-export function buildPeakMarkers(activeTrace: ResolvedTrace | null, figure: FigureConfig): PlotMarker[] {
-  if (!activeTrace || activeTrace.kind !== 'analog') return [];
+/** The X range Pin peaks and the rise-time note measure over: the zoom, else the home range (open ends: null). */
+export function studioRange(figure: FigureConfig): [number | null, number | null] {
   const lim = figure.xLim ?? figure.homeXLim;
   const l0 = lim && lim[0] !== null ? lim[0] : null;
   const l1 = lim && lim[1] !== null ? lim[1] : null;
-  const xLo = l0 !== null && l1 !== null ? Math.min(l0, l1) : l0 ?? -Infinity;
-  const xHi = l0 !== null && l1 !== null ? Math.max(l0, l1) : l1 ?? Infinity;
-  let minVal = Infinity;
-  let maxVal = -Infinity;
-  let minX = 0;
-  let maxX = 0;
-  for (let i = 0; i < activeTrace.x.length; i++) {
-    const xv = activeTrace.x[i];
-    const yv = activeTrace.y[i];
-    if (!Number.isFinite(xv) || !Number.isFinite(yv) || xv < xLo || xv > xHi) continue;
-    if (yv < minVal) { minVal = yv; minX = xv; }
-    if (yv > maxVal) { maxVal = yv; maxX = xv; }
-  }
-  if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return [];
+  return l0 !== null && l1 !== null ? [Math.min(l0, l1), Math.max(l0, l1)] : [l0, l1];
+}
+
+/** The core's `peaks` answer as Max and Min markers. */
+export function buildPeakMarkers(
+  activeTrace: ResolvedTrace | null,
+  peaks: { minX: number; minVal: number; maxX: number; maxVal: number } | null
+): PlotMarker[] {
+  if (!activeTrace || activeTrace.kind !== 'analog' || !peaks) return [];
   const ts = Date.now();
   return [
     {
       id: `mk_max_${ts}`,
-      x: maxX,
-      y: maxVal,
+      x: peaks.maxX,
+      y: peaks.maxVal,
       traceId: activeTrace.config.id,
       label: 'Max',
       color: activeTrace.config.color,
@@ -353,8 +265,8 @@ export function buildPeakMarkers(activeTrace: ResolvedTrace | null, figure: Figu
     },
     {
       id: `mk_min_${ts + 1}`,
-      x: minX,
-      y: minVal,
+      x: peaks.minX,
+      y: peaks.minVal,
       traceId: activeTrace.config.id,
       label: 'Min',
       color: activeTrace.config.color,
@@ -364,42 +276,44 @@ export function buildPeakMarkers(activeTrace: ResolvedTrace | null, figure: Figu
   ];
 }
 
+/** The core's `riseNote` answer: the measurements, the record's first and last X and its middle sample. */
+export interface RiseNoteData {
+  riseTime1090: number | null;
+  overshootPct: number | null;
+  settlingTime: number | null;
+  highLevel: number;
+  x0: number | null;
+  x1: number | null;
+  yMid: number | null;
+}
+
 export function buildRiseTimeNote(
   activeTrace: ResolvedTrace | null,
   figure: FigureConfig,
   isSiteDark: boolean,
   primaryXUnit: string,
-  computeMeas: (x: Float64Array, y: Float64Array, xMin?: number, xMax?: number) => {
-    riseTime1090: number | null;
-    overshootPct: number | null;
-    settlingTime: number | null;
-    highLevel: number;
-  } | null,
+  m: RiseNoteData | null,
   formatEngFn: (v: number, u?: string) => string,
   resolveThemeFn: (choice: PlotThemeChoice | undefined, dark: boolean) => { fg: string; axesBg: string }
 ): PlotAnnotation | null {
-  if (!activeTrace || activeTrace.kind !== 'analog') return null;
-  const lim = figure.xLim ?? figure.homeXLim;
-  const l0 = lim && lim[0] !== null ? lim[0] : null;
-  const l1 = lim && lim[1] !== null ? lim[1] : null;
-  const xMin = l0 !== null && l1 !== null ? Math.min(l0, l1) : l0 ?? undefined;
-  const xMax = l0 !== null && l1 !== null ? Math.max(l0, l1) : l1 ?? undefined;
-  const m = computeMeas(activeTrace.x, activeTrace.y, xMin, xMax);
-  if (!m) return null;
+  if (!activeTrace || activeTrace.kind !== 'analog' || !m) return null;
+  const [l0, l1] = studioRange(figure);
+  const xMin = l0 ?? undefined;
+  const xMax = l1 ?? undefined;
   const lines: string[] = [activeTrace.config.label];
   if (m.riseTime1090 !== null) lines.push(`t_r (10–90%): ${formatEngFn(m.riseTime1090, primaryXUnit)}`);
   if (m.overshootPct !== null) lines.push(`Overshoot: ${m.overshootPct.toFixed(1)}%`);
   if (m.settlingTime !== null) lines.push(`Settling (2%): ${formatEngFn(m.settlingTime, primaryXUnit)}`);
   if (lines.length === 1) return null;
 
-  const x0 = xMin ?? activeTrace.x[0] ?? 0;
-  const x1 = xMax ?? activeTrace.x[activeTrace.x.length - 1] ?? 1;
+  const x0 = xMin ?? m.x0 ?? 0;
+  const x1 = xMax ?? m.x1 ?? 1;
   const theme = resolveThemeFn(figure.theme, isSiteDark);
   return {
     id: `ann_rise_${Date.now()}`,
     kind: 'textbox',
     x: x0 + 0.55 * (x1 - x0),
-    y: Number.isFinite(m.highLevel) ? m.highLevel : activeTrace.y[Math.floor(activeTrace.y.length / 2)] ?? 0,
+    y: Number.isFinite(m.highLevel) ? m.highLevel : m.yMid ?? 0,
     text: lines.join('\n'),
     color: theme.fg,
     bgColor: theme.axesBg,
@@ -522,16 +436,6 @@ export function removeSelectedItemsPatch(
   };
 }
 
-export function alignCatalogToX(
-  catalog: Map<string, { x: Float64Array; y: Float64Array }>,
-  targetX: Float64Array,
-  alignFn: (x: Float64Array, y: Float64Array, tx: Float64Array) => Float64Array
-): Map<string, Float64Array> {
-  const aligned = new Map<string, Float64Array>();
-  for (const [k, v] of catalog.entries()) aligned.set(k, alignFn(v.x, v.y, targetX));
-  return aligned;
-}
-
 export function resolveStudioGridClass(
   studio: Record<string, string>,
   leftCollapsed: boolean,
@@ -548,25 +452,17 @@ export function resolveStudioGridClass(
   return mod ? `${studio.studioGrid} ${mod}` : studio.studioGrid;
 }
 
-export function buildDerivedChannelAndTrace(opts: {
+/** The new channel a formula is kept in (the core adds it with the values) and its trace. */
+export function buildDerivedTrace(opts: {
   baseDs: PlotDataset;
   expression: string;
   label: string;
   unit: string;
-  computed: Float64Array;
   traces: TraceConfig[];
   color: string;
-}): { channel: PlotDataset['channels'][number]; trace: TraceConfig } {
-  const { baseDs, expression, label, unit, computed, traces, color } = opts;
-  const channel: PlotDataset['channels'][number] = {
-    id: makeWaveformId('calc', `${expression}:${Date.now()}`),
-    name: label,
-    unit,
-    kind: 'analog',
-    values: computed,
-    precision: 'f64',
-    group: 'Calculator',
-  };
+}): { channelId: string; trace: TraceConfig } {
+  const { baseDs, expression, label, unit, traces, color } = opts;
+  const channel = { id: makeWaveformId('calc', `${expression}:${Date.now()}`), name: label, unit, kind: 'analog' as const };
   const leftUnit = traces.find((tr) => tr.yAxis === 'left' && tr.unit)?.unit ?? '';
   const trace = buildChannelTraceConfig({
     dataset: baseDs,
@@ -578,8 +474,5 @@ export function buildDerivedChannelAndTrace(opts: {
     expression,
     idSeed: channel.id,
   });
-  return { channel, trace };
+  return { channelId: channel.id, trace };
 }
-
-
-

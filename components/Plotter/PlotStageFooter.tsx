@@ -7,7 +7,6 @@ import ColorSwatchPicker from './ColorSwatchPicker';
 import SiNumberInput from './SiNumberInput';
 import { useI18n } from '../../lib/ui/i18n';
 import { hasSubplotYLimits } from '../../lib/plotter/history';
-import { resolveCursorSample } from '../../lib/plotter/interaction';
 import {
   CursorSnapMode,
   CursorState,
@@ -20,9 +19,12 @@ import {
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
-import { traceLength } from '../../lib/plotter/traceData';
+import { useEffect, useState } from 'react';
+import type { PlotHostLink } from './usePlotHost';
+import { traceCount, useHostMetas } from './useHostMetas';
 
 interface PlotStageFooterProps {
+  plotHost: PlotHostLink;
   traces: ResolvedTrace[];
   activeTrace: ResolvedTrace | null;
   figure: FigureConfig;
@@ -45,6 +47,7 @@ interface PlotStageFooterProps {
 }
 
 export default function PlotStageFooter({
+  plotHost,
   traces,
   activeTrace,
   figure,
@@ -83,8 +86,24 @@ export default function PlotStageFooter({
 
   const dx = cursors.b - cursors.a;
   const invDx = Math.abs(dx) > 1e-18 ? Math.abs(1 / dx) : Number.NaN;
-  const sampleA = resolveCursorSample(cursors.a, cursors.aTraceId, snapMode, activeTrace, traces);
-  const sampleB = resolveCursorSample(cursors.b, cursors.bTraceId, snapMode, activeTrace, traces);
+  // The cursors' samples from the core's `cursors` query (P3c3a), asked when the cursors or the traces change.
+  const metas = useHostMetas(plotHost);
+  const [cursorAns, setCursorAns] = useState<{ a: { traceId: string | null; y: number }; b: { traceId: string | null; y: number } } | null>(null);
+  const activeId = activeTrace?.config.id ?? null;
+  useEffect(() => {
+    if (!cursors.enabled) return;
+    let live = true;
+    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode, activeTraceId: activeId, rows: false };
+    void plotHost.cursorQuery.ask('footer', msg).then((r) => {
+      if (live && r) setCursorAns({ a: r.a, b: r.b });
+    });
+    return () => {
+      live = false;
+    };
+  }, [plotHost, cursors.enabled, cursors.a, cursors.b, cursors.aTraceId, cursors.bTraceId, snapMode, activeId, traces, metas]);
+  const traceOf = (id: string | null | undefined) => (id ? (traces.find((tr) => tr.config.id === id) ?? null) : null);
+  const sampleA = { trace: traceOf(cursorAns?.a.traceId), y: cursorAns?.a.y ?? Number.NaN };
+  const sampleB = { trace: traceOf(cursorAns?.b.traceId), y: cursorAns?.b.y ?? Number.NaN };
   const yA = sampleA.y;
   const yB = sampleB.y;
   const dy = yB - yA;
@@ -340,7 +359,7 @@ export default function PlotStageFooter({
             </>
           ) : (
             <span>
-              {activeTrace ? `${traceLength(activeTrace).toLocaleString()} pts` : '—'}
+              {activeTrace ? `${(traceCount(metas, activeTrace) ?? 0).toLocaleString()} pts` : '—'}
             </span>
           )}
         </div>

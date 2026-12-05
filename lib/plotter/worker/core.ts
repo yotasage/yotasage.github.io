@@ -12,10 +12,11 @@
 
 import { datasetBytes, type PlotDataset } from '../data/dataset';
 import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMinMax, type PyramidBuilder } from '../data/pyramid';
-import { axisLength, axisRange, axisSorted } from '../data/timeAxis';
+import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
 import { withView } from '../figureView';
 import { mapPxToValue, type PlotLayout } from '../layout';
 import { renderPlotBaseCanvas } from '../render/base';
+import { renderMinimap } from '../render/minimap';
 import type { Ctx2D } from '../render/ctx';
 import { snapshotOf } from '../render/snapshot';
 import { traceSampleAt } from '../traceData';
@@ -26,7 +27,8 @@ import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, type JobGen } from './jobs';
-import { evaluateFormula, loadDataset } from './load';
+import { loadDataset } from './load';
+import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
 import { PROTOCOL_VERSION, checkRequest, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
 import type { FftHandoffBuild } from '../../waveforms/handoff';
 import { hitTestTrace, resolveCursorSample, sampleAllVisibleAtX, snapPointToTrace } from './queries';
@@ -41,6 +43,8 @@ export interface CoreEnv {
   post(msg: Reply, transfer?: Transferable[]): void;
   /** A surface of `width × height` device pixels (it may be reused between frames). */
   surface(width: number, height: number): Surface;
+  /** The minimap's surface, when frames must not share one (`LocalHost` reuses its frame canvas); else `surface`. */
+  minimapSurface?(width: number, height: number): Surface;
   /** Runs `fn` as a new task (a `MessageChannel` post; not `setTimeout`, which is clamped after nesting). */
   schedule(fn: () => void): void;
   now?: () => number;
@@ -76,12 +80,13 @@ export class DataCore {
   private waitingFrame: Msg<'frame'> | null = null;
   private pendingHover: Msg<'hover'> | null = null;
   private pendingCursors: Msg<'cursors'> | null = null;
+  private pendingMinimap: Msg<'minimap'> | null = null;
   private idles: number[] = [];
   private scheduled = false;
   private readonly now: () => number;
   readonly jobs: JobQueue;
   /** Counters for the checks. */
-  readonly counts = { frames: 0, hovers: 0, cursors: 0, ignored: 0, refused: 0 };
+  readonly counts = { frames: 0, hovers: 0, cursors: 0, minimaps: 0, ignored: 0, refused: 0 };
   private fonts = 0;
   private nextInternalJob = -1;
   /** Revisions are unique over every dataset, so a removed and re-added id never meets an old cached result. */
@@ -143,6 +148,12 @@ export class DataCore {
       case 'cursors':
         this.pendingCursors = m;
         break;
+      case 'minimap':
+        this.pendingMinimap = m;
+        break;
+      case 'sliceDigital':
+        this.sliceDigital(m);
+        return;
       case 'idle':
         this.idles.push(m.seq);
         break;
@@ -225,7 +236,7 @@ export class DataCore {
       rev,
       xName: ds.xName,
       xUnit: ds.xUnit,
-      time: { kind: t.kind, n, sorted: axisSorted(t), min: r.min, max: r.max, maxError: ds.maxError },
+      time: { kind: t.kind, n, sorted: axisSorted(t), min: r.min, max: r.max, first: n > 0 ? timeAt(t, 0) : Number.NaN, last: n > 0 ? timeAt(t, n - 1) : Number.NaN, maxError: ds.maxError },
       channels: ds.channels.map((c) => {
         const cm: DatasetMeta['channels'][number] = { id: c.id, name: c.name, unit: c.unit, kind: c.kind, precision: c.precision, length: c.values.length };
         if (bounds && c.kind === 'analog') {
@@ -308,25 +319,53 @@ export class DataCore {
     this.kick();
   }
 
+  /**
+   * Evaluates a formula over the catalog of every dataset (in the page's order) and the document's traces, aligned to
+   * the times of `datasetId` (P3c3a; the page did this until P3c2). With `store` the result becomes that channel of
+   * the dataset (a new revision; the page then takes its copy), else the values are the reply.
+   */
   private formula(m: Msg<'formula'>): void {
     const s = this.datasets.get(m.datasetId);
     if (!s) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
+    const list: PlotDataset[] = [];
+    for (const id of m.datasetIds) {
+      const d = this.datasets.get(id);
+      if (!d) return this.error(m.job, 'unknown', `no dataset ${id}`);
+      list.push(d.ds);
+    }
     let values: Float64Array;
     try {
-      values = evaluateFormula(m.expression, s.ds, m.channels);
+      values = evaluateCatalogFormula(m.expression, list, this.traces(), s.ds);
     } catch (err) {
       return this.error(m.job, 'formula', err instanceof Error ? err.message : 'The formula failed.');
     }
     if (m.store) {
       const { channelId, name, unit } = m.store;
-      const channels = s.ds.channels.filter((c) => c.id !== channelId);
-      channels.push({ id: channelId, name, unit, kind: 'analog', values, precision: 'f64' });
+      const has = s.ds.channels.some((c) => c.id === channelId);
+      const channels = has
+        ? s.ds.channels.map((c) => (c.id === channelId ? { ...c, values } : c))
+        : [...s.ds.channels, { id: channelId, name, unit, kind: 'analog' as const, values, precision: 'f64' as const, group: 'Calculator' }];
       this.addDataset({ ...s.ds, channels }, m.job);
-      this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: values.slice() });
+      this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: m.datasetId } });
       this.kick();
       return;
     }
     this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: values }, [values.buffer as ArrayBuffer]);
+  }
+
+  /** Adds the digital dataset sliced from an analog trace (P3c3a). */
+  private sliceDigital(m: Msg<'sliceDigital'>): void {
+    const tr = this.traces().find((t) => t.config.id === m.traceId && t.kind === 'analog');
+    if (!tr) return this.error(m.job, 'unknown', `no analog trace ${m.traceId}`);
+    let ds: PlotDataset;
+    try {
+      ds = slicedDigitalDataset(tr, { datasetId: m.datasetId, channelId: m.channelId });
+    } catch (err) {
+      return this.error(m.job, 'slice', err instanceof Error ? err.message : String(err));
+    }
+    this.addDataset(ds, m.job);
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: ds.id } });
+    this.kick();
   }
 
   private slice(m: Msg<'slice'>): void {
@@ -493,6 +532,18 @@ export class DataCore {
     );
   }
 
+  /** The overview minimap over the whole X range (P3c3a), on a surface of its own when the env has one. */
+  private renderMinimapFrame(q: Msg<'minimap'>): void {
+    this.counts.minimaps++;
+    const { w, h } = q.size;
+    const make = this.env.minimapSurface ?? this.env.surface;
+    const surface = make.call(this.env, Math.round(w * q.dpr), Math.round(h * q.dpr));
+    surface.ctx.setTransform(q.dpr, 0, 0, q.dpr, 0, 0);
+    const range = renderMinimap(surface.ctx, this.traces(), w, h, this.doc?.isSiteDark === true);
+    const bitmap = surface.frame();
+    this.post({ v: PROTOCOL_VERSION, type: 'minimap', seq: q.seq, bitmap, range, built: this.built() }, isBitmap(bitmap) ? [bitmap] : []);
+  }
+
   /** The layout of the last frame (queries are answered against what the page shows). */
   lastLayout(): PlotLayout | null {
     return this.layout;
@@ -558,7 +609,7 @@ export class DataCore {
 
   /** True when frames, queries and jobs are all done. */
   get idle(): boolean {
-    return !this.pendingFrame && !this.pendingHover && !this.pendingCursors && !this.jobs.busy;
+    return !this.pendingFrame && !this.pendingHover && !this.pendingCursors && !this.pendingMinimap && !this.jobs.busy;
   }
 
   drain(): void {
@@ -573,8 +624,11 @@ export class DataCore {
       const frame = this.pendingFrame;
       this.pendingFrame = null;
       if (frame) this.renderFrame(frame);
+      const minimap = this.pendingMinimap;
+      this.pendingMinimap = null;
+      if (minimap) this.renderMinimapFrame(minimap);
       // Queries and frames that arrived meanwhile go before the next slice (they are served first next drain).
-      if (this.jobs.busy && !this.pendingHover && !this.pendingFrame && !this.pendingCursors) this.jobs.slice();
+      if (this.jobs.busy && !this.pendingHover && !this.pendingFrame && !this.pendingCursors && !this.pendingMinimap) this.jobs.slice();
     } catch (err) {
       this.error(undefined, 'internal', err instanceof Error ? err.message : String(err));
     }
@@ -592,5 +646,5 @@ const traceKey = (tr: ResolvedTrace): string => {
 
 /** The cache key of an analysis: its JSON with the members in a fixed order. */
 export function keyString(k: AnalysisKey): string {
-  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null]);
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null]);
 }
