@@ -205,3 +205,29 @@ yet known). Each is for P4's first step to look at. Screenshots (`npm run shots 
 the `loading` shots (shimmer), the contact sheets, and the 1440 `analysis` and full-page `example` shots (1440 and
 390), whose only difference is the footer's commit and hash line (bounding boxes x 681–801, y 604–610 of 1000×625 and
 the same row of the full pages); the export modal's preview, now drawn by the core, is the same in every shot.
+
+## P3d: WebKit's three FAILs
+
+`PLOTTER_BROWSER=webkit npm run ui` after P3c3b: 125 PASS, 3 FAIL. Each was looked at in WebKit 27.2 on its own.
+- **Marker drag (F2, `undo`): the page.** A marker pin moves only when the core answers a move's `hover` query
+  (sent from an animation frame), and only while the drag is open. Playwright's WebKit sends the eight moves and the
+  release before the first frame's reply comes back, so the gesture closed with the marker where it was; in Safari a
+  quick flick would end the same way, or short of the release point. Fix: `releaseMarkerPin` (pointerHover.ts) asks
+  the release point's snap (the last move's reply when it was there, `hoverAt`), moves the marker, then commits the
+  gesture; a release where the pointer went down only commits, so a click still adds no entry. The no-op `markerPin`
+  branch of the move handler is gone and two type literals are on one line each, so `usePlotCanvasPointer.ts` did not
+  grow (38 941 bytes).
+- **Autosave (`autosave`): the harness.** A dump of WebKit's IndexedDB while the file is saved shows the page's order
+  intact (chunks, the manifest, the workspace naming it, then the old manifests deleted). `storedProbes` read the
+  workspace and each manifest in transactions of their own, so the save's cleanup could delete the old workspace's
+  manifests between the two (`m` undefined); in WebKit the save runs on the page and lands in that gap. Fix: the
+  workspace and its manifests are read from one transaction; a manifest it names that is missing is now its own
+  failure line rather than a throw.
+- **Copy PNG (`keys`, Ctrl+Shift+C): the browser.** Hooking `navigator.clipboard.write` showed the page writing a
+  `ClipboardItem` whose `image/png` is the core's PNG (115 kB) and WebKit refusing it with `NotAllowedError`:
+  Playwright's WebKit has no clipboard permission to grant (`ui-lib.mjs` grants none there), so the page shows no
+  toast. In WebKit the check is now that the `ClipboardItem` holds an `image/png` over 1 kB, and the toast is a SKIP
+  with that reason.
+
+**Measured.** ui: WebKit 136 PASS, 0 FAIL, 1 XFAIL (F44), 1 SKIP (the copy PNG toast), 7 NOTE; Edge (worker) 136 PASS,
+0 FAIL, 1 XFAIL, 7 NOTE; Edge `PLOTTER_HOST=local` the same. `npm run check` 147 PASS, 0 FAIL.

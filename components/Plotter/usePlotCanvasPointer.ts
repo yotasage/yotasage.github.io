@@ -47,7 +47,7 @@ import { AxisPopoverState } from './AxisPopover';
 import { CanvasMenuState } from './CanvasContextMenu';
 import type { DragSink } from './usePlotterSession';
 import type { PlotHostLink } from './usePlotHost';
-import { contextMenuAt, hoverAt, hoverMove, markerAt, snapPointOf } from './pointerHover';
+import { contextMenuAt, hoverAt, hoverMove, markerAt, releaseMarkerPin, snapPointOf } from './pointerHover';
 import {
   buildYLimitPatch,
   computeAlignmentSnap,
@@ -103,28 +103,9 @@ type DragState =
   | { kind: 'vCursor'; cursorId: string; pointerId: number }
   | { kind: 'hCursor'; cursorId: string; pointerId: number; yAxis: 'left' | 'right' }
   | { kind: 'boxZoom'; pointerId: number; x0: number; y0: number; subplotIdx: number; xOnly: boolean; rightButton: boolean }
-  | {
-      kind: 'pan';
-      pointerId: number;
-      startX: number;
-      startY: number;
-      xDom: AxisDomain;
-      yDom: AxisDomain | null;
-      subplotIdx: number;
-      subWidth: number;
-      subHeight: number;
-    }
-  | {
-      kind: 'axisPan';
-      pointerId: number;
-      axis: 'x' | 'yLeft' | 'yRight';
-      subplotIdx: number;
-      startPx: number;
-      startPy: number;
-      domain: AxisDomain;
-      spanPx: number;
-    }
-  | { kind: 'markerPin'; pointerId: number; id: string }
+  | { kind: 'pan'; pointerId: number; startX: number; startY: number; xDom: AxisDomain; yDom: AxisDomain | null; subplotIdx: number; subWidth: number; subHeight: number }
+  | { kind: 'axisPan'; pointerId: number; axis: 'x' | 'yLeft' | 'yRight'; subplotIdx: number; startPx: number; startPy: number; domain: AxisDomain; spanPx: number }
+  | { kind: 'markerPin'; pointerId: number; id: string; startPx: number; startPy: number }
   | { kind: 'markerLabel'; pointerId: number; id: string; startPx: number; startPy: number; origDx: number; origDy: number }
   | { kind: 'annotBody'; pointerId: number; id: string; startPx: number; startPy: number; origX: number; origY: number; origX2?: number; origY2?: number }
   | { kind: 'annotTip' | 'annotTail'; pointerId: number; id: string }
@@ -278,15 +259,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       const hitSub = findSubplotAtPx(px, py, layout);
       const xOnly = !hitSub;
       const sub = hitSub ?? layout.subplots[0];
-      dragRef.current = {
-        kind: 'boxZoom',
-        pointerId: e.pointerId,
-        x0: px,
-        y0: py,
-        subplotIdx: sub.index,
-        xOnly,
-        rightButton: true,
-      };
+      dragRef.current = { kind: 'boxZoom', pointerId: e.pointerId, x0: px, y0: py, subplotIdx: sub.index, xOnly, rightButton: true };
       canvas?.setPointerCapture(e.pointerId);
       return;
     }
@@ -428,7 +401,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       dragRef.current =
         mkHit.handle === 'label'
           ? { kind: 'markerLabel', pointerId: e.pointerId, id: mk.id, startPx: px, startPy: py, origDx: mk.labelDx ?? 0, origDy: mk.labelDy ?? 0 }
-          : { kind: 'markerPin', pointerId: e.pointerId, id: mk.id };
+          : { kind: 'markerPin', pointerId: e.pointerId, id: mk.id, startPx: px, startPy: py };
       canvas?.setPointerCapture(e.pointerId);
       return;
     }
@@ -639,10 +612,6 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         return;
       }
 
-      if (drag.kind === 'markerPin') {
-        return;
-      }
-
       if (drag.kind === 'markerLabel') {
         history.update(
           {
@@ -830,7 +799,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
 
     if (drag.kind === 'pan' || drag.kind === 'axisPan' || drag.kind === 'markerPin' || drag.kind === 'markerLabel' || drag.kind === 'annotBody' || drag.kind === 'annotTip' || drag.kind === 'annotTail' || drag.kind === 'legend' || drag.kind === 'divider') {
       // One labelled undo entry if the item moved (none for a click); a pan adds one zoom history entry.
-      endUndoable(drag.kind, true);
+      if (drag.kind === 'markerPin') void releaseMarkerPin(plotHost, () => argsRef.current, drag, px, py, () => endUndoable('markerPin', true));
+      else endUndoable(drag.kind, true);
       setCursorStyle(resolveIdleHoverCursor(px, py, tool, layout, figure, cursors));
       scheduleOverlayRedraw();
       return;

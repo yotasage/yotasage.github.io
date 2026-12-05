@@ -106,6 +106,42 @@ export function hudFromReply(
 
 type DragLike = { kind: string; cursorId?: string; id?: string } | null;
 
+/** Moves marker `id` of the open gesture to a snapped point (nothing when there is none or it is there already). */
+function pinMarker(g: UsePlotCanvasPointerArgs, id: string, snapped: SnappedPoint | null): void {
+  if (!snapped) return;
+  const m = g.figure.markers.find((mk) => mk.id === id);
+  if (m && (m.x !== snapped.x || m.y !== snapped.y || m.traceId !== snapped.traceId)) {
+    g.drag.update({
+      markers: g.figure.markers.map((mk) => (mk.id === id ? { ...mk, x: snapped.x, y: snapped.y, traceId: snapped.traceId, subplot: snapped.subplot, yAxis: snapped.yAxis } : mk)),
+    });
+  }
+}
+
+/**
+ * A marker pin's release (P3d): the moves are answered from animation frames, so a quick drag (WebKit's, or a flick)
+ * can end before the core answered its last move, or any. The release point's snap (the last move's reply when it was
+ * there) moves the marker before `done` closes the gesture. A release where the pointer went down only closes it.
+ */
+export async function releaseMarkerPin(
+  link: PlotHostLink,
+  a: () => UsePlotCanvasPointerArgs,
+  drag: { id: string; startPx: number; startPy: number },
+  px: number,
+  py: number,
+  done: () => void
+): Promise<void> {
+  try {
+    if (px !== drag.startPx || py !== drag.startPy) {
+      const args = a();
+      const q: HoverQ = { px, py, snapMode: args.snapMode, selectedTraceId: args.selectedTraceId, want: { samples: true, snap: true, hit: false } };
+      const reply = await hoverAt(link, q);
+      if (reply) pinMarker(a(), drag.id, snapPointOf(reply.snap, a().traces));
+    }
+  } finally {
+    done();
+  }
+}
+
 /**
  * Sends the hover query for a pointer move (from the next animation frame) and applies its reply: the HUD, the
  * marker preview and hovered trace when idle, a marker pin's new place and a cursor's snapped trace while dragging.
@@ -129,14 +165,7 @@ export function hoverMove(link: PlotHostLink, a: () => UsePlotCanvasPointerArgs,
     hudFromReply(g.hoverHudRef.current, layout, g.traces, g.hoverPxRef.current ? q : null, reply, g.xUnit, hudClass);
     const snapped = snapPointOf(reply.snap, g.traces);
     if (now?.kind === 'markerPin' && d?.kind === 'markerPin') {
-      if (snapped) {
-        const m = g.figure.markers.find((mk) => mk.id === now.id);
-        if (m && (m.x !== snapped.x || m.y !== snapped.y || m.traceId !== snapped.traceId)) {
-          g.drag.update({
-            markers: g.figure.markers.map((mk) => (mk.id === now.id ? { ...mk, x: snapped.x, y: snapped.y, traceId: snapped.traceId, subplot: snapped.subplot, yAxis: snapped.yAxis } : mk)),
-          });
-        }
-      }
+      if (now.id) pinMarker(g, now.id, snapped);
       return;
     }
     if (now?.kind === 'vCursor' && closest && q.want.snap && !g.cursors.lockDeltaX && (now.cursorId === 'a' || now.cursorId === 'b')) {

@@ -52,10 +52,26 @@ function storedProbes(page, names, probes) {
   return page.evaluate(async ({ names, probes }) => {
     const db = await new Promise((res) => { const r = indexedDB.open('yotasage_plotter_studio_v1'); r.onsuccess = () => res(r.result); });
     const req = (store, q) => new Promise((res) => { const r = db.transaction(store, 'readonly').objectStore(store).get(q); r.onsuccess = () => res(r.result); });
+    // The workspace and its manifests from one transaction (P3d): a save's cleanup may delete the manifests an older
+    // workspace named between two reads of their own (seen in WebKit, where the save runs on the page).
+    const snapshot = () => new Promise((res) => {
+      const tx = db.transaction(['sessions', 'datasets'], 'readonly');
+      const out = { w: null, ms: [] };
+      const r = tx.objectStore('sessions').get('workspace');
+      r.onsuccess = () => {
+        out.w = r.result == null ? null : JSON.parse(r.result);
+        for (const key of out.w?.datasetKeys ?? []) {
+          const g = tx.objectStore('datasets').get(key);
+          g.onsuccess = () => out.ms.push([key, g.result]);
+        }
+      };
+      tx.oncomplete = () => res(out);
+      tx.onerror = () => res(out);
+    });
     try {
-      const w = JSON.parse(await req('sessions', 'workspace'));
-      for (const key of w.datasetKeys) {
-        const m = await req('datasets', key);
+      const { ms } = await snapshot();
+      for (const [key, m] of ms) {
+        if (!m) return { missing: key };
         if (m.channels.map((c) => c.name).join('|') !== names.join('|')) continue;
         const CH = 1 << 17; // CHUNK of lib/plotter/idbAutosave.ts
         const at = async (ref, i) => (i < ref.n ? new (ref.t === 'f32' ? Float32Array : Float64Array)(await req('chunks', [ref.$a, Math.floor(i / CH)]))[i % CH] : 'missing');
@@ -140,11 +156,12 @@ export async function runAutosave(browser, base) {
     expect('gen-1M-2ch: the autosave restores after a reload with equal samples, nothing written again', [
       r.done?.ok ? '' : `not loaded: ${r.done ? r.done.error : 'no answer within 30 s'}`,
       before ? '' : 'its samples never reached the store',
-      before && !(near(before, want.x) && before.ch.every((c, k) => eq(c, want.ch[k]))) ? 'stored samples differ from the file' : '',
+      before?.missing || probed?.missing ? `the workspace names a dataset the store lacks (${before?.missing ?? probed?.missing})` : '',
+      before && !before.missing && !(near(before, want.x) && before.ch.every((c, k) => eq(c, want.ch[k]))) ? 'stored samples differ from the file' : '',
       after ? '' : 'no autosave after the reload within 30 s',
       after && JSON.stringify(after.datasetKeys) !== JSON.stringify(ws1.datasetKeys) ? 'the dataset keys changed: the data was written again' : '',
       JSON.stringify(keys2?.chunks) === JSON.stringify(keys1?.chunks) ? '' : `stored chunks changed (${keys1?.chunks.length} → ${keys2?.chunks.length})`,
-      probed && near(probed, want.x) && probed.ch.every((c, k) => eq(c, want.ch[k])) ? '' : 'samples after the reload differ',
+      probed && !probed.missing && near(probed, want.x) && probed.ch.every((c, k) => eq(c, want.ch[k])) ? '' : 'samples after the reload differ',
       names.every((nm) => list.includes(nm)) ? '' : `trace list after the reload lacks ${names.filter((nm) => !list.includes(nm)).join(', ')}`,
     ], `${n} samples × ${names.length} channels in ${keys1?.chunks.length} chunks, times within ${before?.maxError ?? '?'} s of the file's; ${probes.length} probes of each equal the file before and after`);
   } finally { await closeArea('autosave:reload', context, page); }

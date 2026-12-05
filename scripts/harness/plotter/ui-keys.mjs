@@ -2,8 +2,8 @@
 // read from the tool rail's aria-pressed, the snap list, the dialogs and the page's autosave. V, H and M act on the
 // pointer's place when it is over the plot and pick a tool otherwise (F29): recorded as NOTE lines.
 
-import { expect, note, section } from './lib.mjs';
-import { STAGE, activeTool, closeArea, hover, openArea, readState, settle, toasts, waitFor } from './ui-lib.mjs';
+import { expect, note, section, skip } from './lib.mjs';
+import { BROWSER, STAGE, activeTool, closeArea, hover, openArea, readState, settle, toasts, waitFor } from './ui-lib.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -65,10 +65,28 @@ export async function runKeys(browser, base) {
     expect('Ctrl+K: plotter command palette (search focused, Escape closes it)', [pal ? '' : 'no plotter palette', focused ? '' : 'search field not focused', closed ? '' : 'Escape left it open']);
     if (!closed) await page.mouse.click(5, 5);
 
-    await blur();
-    await page.keyboard.press('Control+Shift+C');
-    const copied = await waitFor(page, async () => ((await toasts(page)).includes('Copied') ? true : null), 4000);
-    expect('Ctrl+Shift+C: copy PNG', [copied ? '' : `no "Copied" toast (${await toasts(page)})`]);
+    if (BROWSER === 'webkit') {
+      // Playwright's WebKit has no clipboard permission to grant (P3d): clipboard.write rejects with NotAllowedError,
+      // so the page shows no toast. What the page does is checked: the ClipboardItem it writes holds the core's PNG.
+      await page.evaluate(() => {
+        const w = navigator.clipboard.write.bind(navigator.clipboard);
+        navigator.clipboard.write = (items) => {
+          window.__p3dPng = items[0]?.getType('image/png').then((b) => `${b.type} ${b.size}`, (e) => `error ${e}`);
+          return w(items);
+        };
+      });
+      await blur();
+      await page.keyboard.press('Control+Shift+C');
+      const png = await waitFor(page, () => page.evaluate(() => window.__p3dPng ?? null), 4000);
+      const [type, size] = String(png).split(' ');
+      expect('Ctrl+Shift+C: copy PNG writes the core\'s PNG to the clipboard (WebKit)', [type === 'image/png' && Number(size) > 1000 ? '' : `ClipboardItem: ${png || 'none written'}`], png);
+      skip('Ctrl+Shift+C: copy PNG toast', 'Playwright\'s WebKit grants no clipboard permission, so clipboard.write is refused (NotAllowedError)');
+    } else {
+      await blur();
+      await page.keyboard.press('Control+Shift+C');
+      const copied = await waitFor(page, async () => ((await toasts(page)).includes('Copied') ? true : null), 4000);
+      expect('Ctrl+Shift+C: copy PNG', [copied ? '' : `no "Copied" toast (${await toasts(page)})`]);
+    }
 
     // Undo and redo on the grid key.
     const g = (await readState(page)).figure.showGrid;
