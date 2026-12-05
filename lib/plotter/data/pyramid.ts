@@ -91,6 +91,38 @@ export class PyramidBuilder {
     return this.pyramid.built >= this.pyramid.n;
   }
 
+  /** The array this builder reads. */
+  get source(): Values {
+    return this.values;
+  }
+
+  /**
+   * A builder over `values`, whose first `pyramid.built` samples equal this builder's (P4a: a streaming read's arrays
+   * grow, and are cut to their length at the end), keeping what is built. A change of precision starts over (the new
+   * builder's `built` is 0).
+   */
+  rebase(values: Values): PyramidBuilder {
+    const b = new PyramidBuilder(values);
+    const src = this.pyramid;
+    const dst = b.pyramid;
+    const sameType = values instanceof Float32Array === this.values instanceof Float32Array;
+    // Level 1's smallest positive values come from the level-0 pass: without a level 1 here they are not kept.
+    if (!sameType || src.built > values.length || (dst.levels.length > 1 && src.levels.length < 2)) return b;
+    const k = Math.min(src.levels.length, dst.levels.length);
+    for (let i = 0; i < k; i++) {
+      const s = src.levels[i];
+      const d = dst.levels[i];
+      const done = Math.min(src.done[i], d.min.length);
+      d.min.set(s.min.subarray(0, done));
+      d.max.set(s.max.subarray(0, done));
+      if (s.minPos && d.minPos) d.minPos.set(s.minPos.subarray(0, done));
+      dst.done[i] = done;
+    }
+    b.mpAcc = this.mpAcc;
+    dst.built = src.built;
+    return b;
+  }
+
   /** Covers the samples `[0, end)` (clamped to [built, n]) and returns the samples now covered. */
   advance(end: number): number {
     const p = this.pyramid;
@@ -208,6 +240,13 @@ export function progressiveBuilder(values: Values): PyramidBuilder | null {
   CACHE.set(values, b.pyramid);
   BUILDERS.set(b.pyramid, b);
   return b;
+}
+
+/** Makes `b` (a builder over `values`) the cached pyramid of `values`, as `progressiveBuilder` would (P4a). */
+export function adoptBuilder(values: Values, b: PyramidBuilder): void {
+  if (b.source !== values) throw new Error('adoptBuilder: the builder reads another array');
+  CACHE.set(values, b.pyramid);
+  BUILDERS.set(b.pyramid, b);
 }
 
 /** The cached pyramid of `values` as far as it is built, without building anything. */

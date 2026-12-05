@@ -17,6 +17,10 @@ import type { CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
 import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
+import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
+
+const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', 'ws'];
+const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
 
 export const PROTOCOL_VERSION = 1;
 
@@ -132,6 +136,12 @@ export type Request =
       precision: PrecisionSetting;
       csvMapping?: CsvMappingConfig;
       runLabel?: string;
+      /** P4a: post `loadProgress` while the file streams in. */
+      progress?: boolean;
+      /** P4a: the reader options an import error's fixes set (D29). */
+      decimalComma?: boolean;
+      delimiter?: Delimiter;
+      badLines?: BadLinePolicy;
     }
   | {
       v: number;
@@ -273,6 +283,8 @@ export type Reply =
   | { v: number; type: 'result'; job: number; key: AnalysisKey | null; value: unknown }
   | { v: number; type: 'cancelled'; job: number }
   | { v: number; type: 'progress'; job: number; datasetId: string; built: number; n: number }
+  /** P4a: a streaming load's bytes read of `total`, data rows so far and the share of their pyramids built. */
+  | { v: number; type: 'loadProgress'; job: number; bytes: number; total: number; rows: number; built: number }
   | { v: number; type: 'meta'; job: number; meta: DatasetMeta }
   | { v: number; type: 'slice'; job: number; values: Float64Array | Float32Array }
   | { v: number; type: 'error'; job?: number; code: string; message: string; params?: Record<string, string> }
@@ -322,7 +334,7 @@ const REQUEST_TYPES: readonly RequestType[] = [
   'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetShell', 'sliceDigital', 'minimap', 'export',
 ];
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'loadProgress', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported',
 ];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const L = PROTOCOL_LIMITS;
@@ -629,6 +641,12 @@ export function checkRequest(raw: unknown): Checked<Request> {
         if (!isPlainObject(own(o, 'csvMapping'))) s.c.fix('csvMapping', 'not an object');
         else msg.csvMapping = own(o, 'csvMapping') as CsvMappingConfig;
       }
+      if (msg.type === 'load') {
+        if (own(o, 'progress') !== undefined) msg.progress = s.bool('progress');
+        if (own(o, 'decimalComma') !== undefined) msg.decimalComma = s.bool('decimalComma');
+        if (own(o, 'delimiter') !== undefined) msg.delimiter = s.pick('delimiter', DELIMITERS);
+        if (own(o, 'badLines') !== undefined) msg.badLines = s.pick('badLines', BAD_LINES);
+      }
       return done(s, msg);
     }
     case 'formula': {
@@ -780,6 +798,13 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
     case 'progress':
       s.count('job');
       s.id('datasetId');
+      s.num('built', 0, 1);
+      break;
+    case 'loadProgress':
+      s.count('job');
+      s.count('bytes');
+      s.count('total');
+      s.count('rows');
       s.num('built', 0, 1);
       break;
     case 'slice': {

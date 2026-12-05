@@ -74,23 +74,46 @@ export function parseVcdText(
   filename: string,
   runLabelOverride?: string
 ): WaveformDataset {
-  const warnings: string[] = [];
-  const scopeStack: string[] = [];
-  const varsById = new Map<string, VcdVarDef[]>();
-  const orderedVars: VcdVarDef[] = [];
-
-  let timescaleSec = 1e-9;
   const endDefsIdx = text.indexOf('$enddefinitions');
   if (endDefsIdx < 0) {
     throw new Error('Invalid VCD file: missing $enddefinitions header block.');
   }
+  const r = vcdReader();
+  r.header(text.slice(0, endDefsIdx));
+  // The body starts at the `$end` of `$enddefinitions` itself (its `definitions $end` tail is skipped as tokens).
+  for (const rawLine of text.slice(endDefsIdx + 4).split(/\r?\n/)) r.line(rawLine);
+  return r.finish(filename, runLabelOverride);
+}
 
+export interface VcdReader {
+  /** The text before `$enddefinitions` (checked against the header cap). */
+  header(headerPart: string): void;
+  /** One body line (the text from the `$end` of `$enddefinitions` on, split at line ends). */
+  line(rawLine: string): void;
+  finish(filename: string, runLabelOverride?: string): WaveformDataset;
+}
+
+/**
+ * The VCD parser fed in pieces (P4a): `parseVcdText` gives it the whole text, the streaming reader
+ * (`stream/vcd.ts`) the header and then each line as it arrives, so both give the same dataset.
+ */
+export function vcdReader(): VcdReader {
+  const warnings: string[] = [];
+  const scopeStack: string[] = [];
+  const varsById = new Map<string, VcdVarDef[]>();
+  const orderedVars: VcdVarDef[] = [];
+  let timescaleSec = 1e-9;
   const lim = waveformLimits();
-  checkHeader(endDefsIdx, lim.maxVcdHeaderBytes);
-  const headerPart = text.slice(0, endDefsIdx);
-  const bodyStart = text.indexOf('$end', endDefsIdx);
-  const bodyPart = bodyStart >= 0 ? text.slice(bodyStart + 4) : text.slice(endDefsIdx + 15);
+  const transTimes = new Map<string, number[]>();
+  const transVals = new Map<string, string[]>();
+  const allTimestamps = new Set<number>();
+  let currentTime = 0;
+  let maxTime = 0;
+  let transitions = 0;
+  const maxTransitions = lim.maxTransitions;
 
+  function header(headerPart: string): void {
+  checkHeader(headerPart.length, lim.maxVcdHeaderBytes);
   // Parse header commands delimited by $... $end
   const cmdRegex = /\$([a-zA-Z_]+)([\s\S]*?)\$end/g;
   let match: RegExpExecArray | null;
@@ -128,27 +151,19 @@ export function parseVcdText(
   }
 
   // Transition buffers keyed by idCode
-  const transTimes = new Map<string, number[]>();
-  const transVals = new Map<string, string[]>();
   for (const idCode of varsById.keys()) {
     transTimes.set(idCode, []);
     transVals.set(idCode, []);
   }
+  }
 
   // Parse value changes
-  const allTimestamps = new Set<number>();
-  let currentTime = 0;
-  let maxTime = 0;
-  const lines = bodyPart.split(/\r?\n/);
-  let transitions = 0;
-  const maxTransitions = lim.maxTransitions;
-
-  for (const rawLine of lines) {
+  function line(rawLine: string): void {
     const line = rawLine.trim();
-    if (!line) continue;
+    if (!line) return;
     if (line.startsWith('$')) {
       // Skip $dumpvars, $dumpoff, $dumpon, $comment, $end
-      continue;
+      return;
     }
 
     // Multiple tokens can appear on one line in VCD
@@ -221,6 +236,7 @@ export function parseVcdText(
     }
   }
 
+  function finish(filename: string, runLabelOverride?: string): WaveformDataset {
   const sortedTimes = Array.from(allTimestamps).sort((a, b) => a - b);
   if (sortedTimes.length === 0) {
     sortedTimes.push(0, timescaleSec * 10);
@@ -283,4 +299,7 @@ export function parseVcdText(
     channels,
     warnings,
   };
+}
+
+  return { header, line, finish };
 }

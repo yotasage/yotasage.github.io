@@ -47,7 +47,11 @@ function harness() {
 
 async function load(h, name, data) {
   h.core.handle({ v, type: 'load', job: 1, name, data, precision: 'auto' });
-  for (let k = 0; k < 6000 && h.of('result').length + h.of('error').length === 0; k++) await new Promise((r) => setTimeout(r, 5));
+  // The load pauses between slices on the core's schedule (P4a): pump while waiting.
+  for (let k = 0; k < 60000 && h.of('result').length + h.of('error').length === 0; k++) {
+    h.pump();
+    await new Promise((r) => setTimeout(r, 1));
+  }
   h.pump();
   const err = h.of('error')[0];
   if (err) throw new Error(`${err.code}: ${err.message}`);

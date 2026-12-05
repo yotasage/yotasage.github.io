@@ -58,7 +58,7 @@ export function parseNumericToken(raw: string, decimalComma = false): number {
 }
 
 /** Auto-detect delimiter (tab, semicolon, comma, whitespace) and decimal comma convention. */
-function detectDelimiter(sampleLines: string[]): {
+export function detectDelimiter(sampleLines: string[]): {
   sep: '\t' | ';' | ',' | 'ws';
   decimalComma: boolean;
 } {
@@ -82,7 +82,7 @@ function detectDelimiter(sampleLines: string[]): {
   return { sep: 'ws', decimalComma: false };
 }
 
-function splitDelimitedLine(line: string, sep: '\t' | ';' | ',' | 'ws'): string[] {
+export function splitDelimitedLine(line: string, sep: '\t' | ';' | ',' | 'ws'): string[] {
   if (sep === 'ws') return line.trim().split(/\s+/);
   const out: string[] = [];
   let cur = '';
@@ -460,24 +460,31 @@ export function parseTouchstoneText(
 
 const NPY_ITEM_SIZE: Record<string, number> = { f8: 8, f4: 4, i4: 4, u4: 4, i2: 2, u2: 2, i1: 1, u1: 1 };
 
-/** Parse strict numeric 1D or 2D NumPy .npy binary files (v1.0/v2.0). */
-export function parseNpyBuffer(
-  buffer: ArrayBuffer,
-  filename: string,
-  options: ParseOptions = {}
-): WaveformDataset {
-  const bytes = new Uint8Array(buffer);
+/** What the header of a .npy file says (P4a: shared by the whole-file and streaming readers); caps checked. */
+export interface NpyLayout {
+  descr: string;
+  typeCode: string;
+  littleEndian: boolean;
+  fortranOrder: boolean;
+  dims: number[];
+  itemSize: number;
+  dataOffset: number;
+  total: number;
+}
+
+/** Reads the header from `bytes` (the first bytes of a file of `totalBytes`; 64 KiB and 12 bytes are enough). */
+export function npyLayout(bytes: Uint8Array, totalBytes: number, filename: string): NpyLayout {
   if (bytes.length < 10 || bytes[0] !== 0x93 || String.fromCharCode(...bytes.subarray(1, 6)) !== 'NUMPY') {
     throw new Error('Invalid .npy file magic header.');
   }
   const major = bytes[6];
-  const view = new DataView(buffer);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const headerStart = major >= 2 ? 12 : 10;
   if (bytes.length < headerStart) throw new Error('Invalid .npy file magic header.');
   const headerLen = major >= 2 ? view.getUint32(8, true) : view.getUint16(8, true);
   const lim = waveformLimits();
   checkHeader(headerLen, lim.maxNpyHeaderBytes);
-  if (headerStart + headerLen > bytes.length) throw new Error('Could not parse .npy dtype or shape.');
+  if (headerStart + headerLen > Math.min(bytes.length, totalBytes)) throw new Error('Could not parse .npy dtype or shape.');
   const headerStr = new TextDecoder('latin1').decode(bytes.subarray(headerStart, headerStart + headerLen));
 
   const descrMatch = headerStr.match(/'descr'\s*:\s*'([^']+)'/);
@@ -509,8 +516,19 @@ export function parseNpyBuffer(
   checkCount('channels', nColsClaim, lim.maxChannels);
   const total = dims[0] * nColsClaim;
   // The shape is a claim: the numbers it names must be in the file before anything is allocated (I2, I3).
-  if (total * itemSize > bytes.length - dataOffset) throw new WaveformLimitError('npyShape', { name: filename.slice(0, 120) });
+  if (total * itemSize > totalBytes - dataOffset) throw new WaveformLimitError('npyShape', { name: filename.slice(0, 120) });
   checkValues(dims[0], nColsClaim + 1);
+  return { descr, typeCode, littleEndian, fortranOrder, dims, itemSize, dataOffset, total };
+}
+
+/** Parse strict numeric 1D or 2D NumPy .npy binary files (v1.0/v2.0). */
+export function parseNpyBuffer(
+  buffer: ArrayBuffer,
+  filename: string,
+  options: ParseOptions = {}
+): WaveformDataset {
+  const bytes = new Uint8Array(buffer);
+  const { descr, typeCode, littleEndian, fortranOrder, dims, dataOffset, total } = npyLayout(bytes, bytes.length, filename);
   const raw = new Float64Array(total);
   const dv = new DataView(buffer, dataOffset);
 

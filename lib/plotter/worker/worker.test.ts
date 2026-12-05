@@ -427,7 +427,11 @@ test('every generated harness fixture loads through `load`', async (t) => {
     const b = readFileSync(join(OUT, name));
     const data = b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
     core.handle({ v, type: 'load', job: 1, name, data, precision: 'auto' });
-    for (let k = 0; k < 2000 && of('result').length + of('error').length === 0; k++) await new Promise((res) => setTimeout(res, 5));
+    // The load pauses between slices on the core's schedule (P4a): pump while waiting.
+    for (let k = 0; k < 60000 && of('result').length + of('error').length === 0; k++) {
+      pump();
+      await new Promise((res) => setTimeout(res, 1));
+    }
     pump();
     if (name.includes('bomb')) {
       assert.equal(of('error').length, 1, name);

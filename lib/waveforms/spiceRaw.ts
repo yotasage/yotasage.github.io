@@ -20,7 +20,7 @@ interface RawVar {
   varType: string;
 }
 
-function unitForSpiceType(varType: string, varName: string): string {
+export function unitForSpiceType(varType: string, varName: string): string {
   const t = varType.toLowerCase();
   if (t.includes('time')) return 's';
   if (t.includes('freq')) return 'Hz';
@@ -161,14 +161,33 @@ function parseHeaderMetadata(headerText: string): {
   return { title, plotName, flags, nVars, nPoints, variables };
 }
 
-export function parseSpiceRawBuffer(
-  buffer: ArrayBuffer,
-  filename: string,
-  runLabelOverride?: string
-): WaveformDataset {
-  const bytes = new Uint8Array(buffer);
-  const utf16 = detectUtf16LeHeader(bytes);
-  const { headerText, mode, dataOffset } = findHeaderSplit(bytes, utf16);
+/** What the header of a SPICE .raw file says about its body (P4a: shared by the whole-file and streaming readers). */
+export interface SpiceRawLayout {
+  utf16: boolean;
+  mode: 'binary' | 'ascii';
+  dataOffset: number;
+  meta: ReturnType<typeof parseHeaderMetadata>;
+  isComplex: boolean;
+  isDouble: boolean;
+  nVars: number;
+  nPoints: number;
+  /** Points storage is made for: the claim, cut to what the bytes after the header can hold (I3). */
+  allocPoints: number;
+  /** Binary bodies: LTspice's float64 time with float32 values, the bytes per point and the points present. */
+  useMixedFloat32: boolean;
+  stride: number;
+  /** Binary: the points the body holds (≤ nPoints, a warning when fewer); ASCII: `allocPoints`. */
+  points: number;
+  warnings: string[];
+}
+
+/**
+ * Reads the header from `head` (the first bytes of the file; 512 KiB are enough) of a file of `totalBytes` and checks
+ * the caps before anything is allocated.
+ */
+export function spiceRawLayout(head: Uint8Array, totalBytes: number): SpiceRawLayout {
+  const utf16 = detectUtf16LeHeader(head);
+  const { headerText, mode, dataOffset } = findHeaderSplit(head, utf16);
   const meta = parseHeaderMetadata(headerText);
 
   const isComplex = meta.flags.includes('complex');
@@ -180,11 +199,38 @@ export function parseSpiceRawBuffer(
   const lim = waveformLimits();
   checkCount('channels', nVars, lim.maxChannels);
   // The header's point count is a claim: allocate no more points than the bytes after the header can hold (I3).
-  const remaining = Math.max(0, bytes.length - dataOffset);
+  const remaining = Math.max(0, totalBytes - dataOffset);
   const minBytesPerPoint = mode === 'binary' ? nVars * (isComplex ? 16 : 4) : nVars * 2 * (utf16 ? 2 : 1);
   const allocPoints = Math.min(nPoints, Math.floor(remaining / Math.max(1, minBytesPerPoint)));
   checkCount('rows', allocPoints, lim.maxRows);
   checkValues(allocPoints, nVars * (isComplex ? 2 : 1));
+
+  let useMixedFloat32 = false;
+  let stride = 0;
+  let points = allocPoints;
+  if (mode === 'binary') {
+    // Detect LTspice mixed format: var 0 (time/freq) is float64, vars 1..N-1 are float32 unless 'double' flag set
+    const expectedAllDouble = nPoints * nVars * (isComplex ? 16 : 8);
+    const expectedLtspiceMixed = !isComplex ? nPoints * (8 + (nVars - 1) * 4) : expectedAllDouble;
+    useMixedFloat32 = !isComplex && !meta.flags.includes('double') && remaining >= expectedLtspiceMixed && remaining < expectedAllDouble;
+    stride = isComplex ? nVars * 16 : useMixedFloat32 ? 8 + (nVars - 1) * 4 : nVars * (isDouble ? 8 : 4);
+    const maxPts = Math.floor(remaining / stride);
+    if (maxPts < nPoints) {
+      warnings.push(`Truncated binary .raw data: read ${maxPts} of ${nPoints} points.`);
+      points = maxPts;
+    }
+  }
+  return { utf16, mode, dataOffset, meta, isComplex, isDouble, nVars, nPoints, allocPoints, useMixedFloat32, stride, points, warnings };
+}
+
+export function parseSpiceRawBuffer(
+  buffer: ArrayBuffer,
+  filename: string,
+  runLabelOverride?: string
+): WaveformDataset {
+  const bytes = new Uint8Array(buffer);
+  const L = spiceRawLayout(bytes, bytes.length);
+  const { utf16, mode, dataOffset, meta, isComplex, isDouble, nVars, allocPoints, useMixedFloat32, warnings } = L;
 
   // Allocate storage: for complex, keep real + imag per variable
   const realCols: Float64Array[] = Array.from({ length: nVars }, () => new Float64Array(allocPoints));
@@ -196,27 +242,7 @@ export function parseSpiceRawBuffer(
 
   if (mode === 'binary') {
     const view = new DataView(buffer, dataOffset);
-    const remaining = buffer.byteLength - dataOffset;
-    // Detect LTspice mixed format: var 0 (time/freq) is float64, vars 1..N-1 are float32 unless 'double' flag set
-    const expectedAllDouble = nPoints * nVars * (isComplex ? 16 : 8);
-    const expectedLtspiceMixed = !isComplex ? nPoints * (8 + (nVars - 1) * 4) : expectedAllDouble;
-    const useMixedFloat32 =
-      !isComplex &&
-      !meta.flags.includes('double') &&
-      remaining >= expectedLtspiceMixed &&
-      remaining < expectedAllDouble;
-
-    const stride = isComplex
-      ? nVars * 16
-      : useMixedFloat32
-        ? 8 + (nVars - 1) * 4
-        : nVars * (isDouble ? 8 : 4);
-
-    const maxPts = Math.floor(remaining / stride);
-    if (maxPts < nPoints) {
-      warnings.push(`Truncated binary .raw data: read ${maxPts} of ${nPoints} points.`);
-      actualPoints = maxPts;
-    }
+    actualPoints = L.points;
 
     let pos = 0;
     for (let p = 0; p < actualPoints; p++) {

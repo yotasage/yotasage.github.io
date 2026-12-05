@@ -28,6 +28,7 @@ import { analysisJob } from './analysis';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, type JobGen } from './jobs';
 import { loadDataset } from './load';
+import { LoadCancelledError } from '../../waveforms/stream';
 import { runExport } from './exportRun';
 import { shellOf } from '../data/shell';
 import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
@@ -94,6 +95,10 @@ export class DataCore {
   /** Revisions are unique over every dataset, so a removed and re-added id never meets an old cached result. */
   private revs = 0;
   private store: WorkspaceStore | null = null;
+  /** Streaming loads in progress, by job: setting `aborted` cancels one at its next slice (P4a). */
+  private readonly loads = new Map<number, { aborted: boolean }>();
+  /** The last load's slices: count and the longest, ms (for the checks). */
+  readonly loadStats = { slices: 0, maxSliceMs: 0 };
 
   constructor(private readonly env: CoreEnv) {
     this.now = env.now ?? (() => performance.now());
@@ -162,9 +167,13 @@ export class DataCore {
       case 'analyse':
         this.analyse(m);
         break;
-      case 'cancel':
-        if (this.jobs.cancel(m.job)) this.post({ v: PROTOCOL_VERSION, type: 'cancelled', job: m.job });
+      case 'cancel': {
+        // A streaming load stops at its next slice and answers `cancelled` itself, having dropped what it read.
+        const loading = this.loads.get(m.job);
+        if (loading) loading.aborted = true;
+        else if (this.jobs.cancel(m.job)) this.post({ v: PROTOCOL_VERSION, type: 'cancelled', job: m.job });
         return;
+      }
       case 'slice':
         this.slice(m);
         break;
@@ -288,6 +297,8 @@ export class DataCore {
           yield;
         }
       }
+      // A streamed file's pyramids are mostly built while it arrives (P4a): say they are complete all the same.
+      if (builders.length === 0) self.post({ v: PROTOCOL_VERSION, type: 'progress', job, datasetId: id, built: 1, n: total });
       if (self.datasets.get(id) === s) self.post({ v: PROTOCOL_VERSION, type: 'meta', job, meta: self.meta(id, true) as DatasetMeta });
       return null;
     }
@@ -310,9 +321,27 @@ export class DataCore {
 
   private async load(m: Msg<'load'>): Promise<void> {
     let ds: PlotDataset;
+    const ctl = { aborted: false };
+    this.loads.set(m.job, ctl);
     try {
-      ds = await loadDataset(m);
+      ds = await loadDataset(m, {
+        signal: ctl,
+        pause: () => new Promise<void>((resolve) => this.env.schedule(resolve)),
+        now: this.now,
+        // 5 ms of reading per slice leaves room for the pyramid step and a hover in the 10 ms budget.
+        budgetMs: 5,
+        stats: this.loadStats,
+        onProgress: m.progress
+          ? (p) => this.post({ v: PROTOCOL_VERSION, type: 'loadProgress', job: m.job, bytes: p.bytes, total: p.total, rows: p.rows, built: p.built })
+          : undefined,
+      });
+      this.loads.delete(m.job);
     } catch (err) {
+      this.loads.delete(m.job);
+      if (err instanceof LoadCancelledError) {
+        this.post({ v: PROTOCOL_VERSION, type: 'cancelled', job: m.job });
+        return;
+      }
       const e = err as { code?: unknown; params?: unknown; message?: unknown };
       const limit = typeof e.code === 'string' && e.params && typeof e.params === 'object';
       this.error(m.job, limit ? (e.code as string) : 'read', typeof e.message === 'string' ? e.message : 'The file could not be read.', limit ? (e.params as Record<string, string>) : undefined);
