@@ -1,19 +1,34 @@
 /**
- * The Analysis panel's computations (F10). Each runs only while its tab is open, is keyed on the trace's data
- * (its arrays) rather than the trace object, and reads a measurement range that settles 120 ms after the view or
- * the cursors stop moving, so pans, wheel bursts and cursor drags never redo full-array work per frame. Once
- * settled, every number is the one the panel showed before.
+ * The Analysis panel's results (F10). Each is asked of the data core only while its tab is open (P3c2: sliced
+ * jobs in the worker, cached on the page, cancelled when no longer wanted; the cursors' samples from the core's
+ * `cursors` query) and reads a measurement range that settles 120 ms after the view or the cursors stop moving, so
+ * pans, wheel bursts and cursor drags never ask for full-array work per frame. The numbers are those of the
+ * one-step functions (bit for bit, lib/plotter/worker/sliced.test.ts).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { computeScientificFit } from '../../lib/plotter/curveFit';
-import { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
-import { resolveCursorSample } from '../../lib/plotter/interaction';
+import type { ScientificFitResult } from '../../lib/plotter/curveFit';
+import type { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
 import { pickModeTrace } from '../../lib/plotter/layout';
-import { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
-import { traceSampleAt, traceSamples, traceTimes } from '../../lib/plotter/traceData';
-import { computeStats } from '../../lib/plotter/stats';
+import type { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
+import type { computeStats } from '../../lib/plotter/stats';
 import { rangeYMinMax } from '../../lib/plotter/worker/analysis';
-import { CurveFitModel, CursorSnapMode, CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
+import type { CursorRow } from '../../lib/plotter/worker/protocol';
+import { CursorSnapMode, CursorState, FigureConfig, ResolvedTrace } from '../../lib/plotter/types';
+import type { PlotHostLink } from './usePlotHost';
+import { jobSpec, keyRange, useHostJobs } from './useHostJob';
+
+type Measurements = ReturnType<typeof computeWaveformMeasurements>;
+type Delay = ReturnType<typeof computePropagationDelay>;
+type EyeResult = { metrics: NonNullable<ReturnType<typeof computeEyeDiagram>>['metrics']; mask: ReturnType<typeof evaluateEyeMask> };
+type Stats = ReturnType<typeof computeStats>;
+/** The fit as the core posts it (without `evaluate`, which the panel does not call). */
+type Fit = Omit<ScientificFitResult, 'evaluate'>;
+interface CursorReply {
+  a: { traceId: string | null; y: number };
+  b: { traceId: string | null; y: number };
+  rows: CursorRow[];
+  at: [number, number];
+}
 
 export type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'style';
 export type RangeScope = 'full' | 'cursors' | 'visible';
@@ -36,6 +51,7 @@ export function useSettled<T>(value: T, ms: number): T {
 export { rangeYMinMax };
 
 export function useAnalysisResults(opts: {
+  plotHost: PlotHostLink;
   tab: AnalysisTab;
   traces: ResolvedTrace[];
   activeTrace: ResolvedTrace | null;
@@ -44,7 +60,7 @@ export function useAnalysisResults(opts: {
   rangeScope: RangeScope;
   delayRefId: string;
 }) {
-  const { tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId } = opts;
+  const { plotHost, tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId } = opts;
   const onMeasure = tab === 'measurements';
   const onStats = tab === 'stats';
 
@@ -68,84 +84,61 @@ export function useAnalysisResults(opts: {
 
   const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
   const analogActive = activeTrace && activeTrace.kind === 'analog' ? activeTrace : null;
-  // Analyses read float64 copies of the transformed data (materialised once per channel and transform), only when shown.
-  // Measurements and delay read the stored values and a uniform axis as start and step (no copies); statistics and
-  // fits sort or solve on float64 copies, made only while the Stats tab is open.
-  const ax = onStats ? analogActive?.x : undefined;
-  const ay = onStats ? analogActive?.y : undefined;
+
+  // The cursors' samples and the cursor table from the core's `cursors` query (one in flight; the newest waits).
+  const [cursorReply, setCursorReply] = useState<CursorReply | null>(null);
+  const wantRows = onMeasure && cursors.enabled && analogTraces.length >= 2;
+  useEffect(() => {
+    if (!onMeasure || !analogActive) return undefined;
+    let live = true;
+    void plotHost.cursorQuery
+      .ask('panel', { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode, activeTraceId: analogActive.config.id, rows: wantRows })
+      .then((r) => {
+        if (live && r) setCursorReply({ a: r.a, b: r.b, rows: r.rows, at: [cursors.a, cursors.b] });
+      });
+    return () => {
+      live = false;
+    };
+  }, [plotHost, onMeasure, analogActive, cursors.a, cursors.b, cursors.aTraceId, cursors.bTraceId, snapMode, wantRows, traces]);
 
   const cursorReadout = useMemo(() => {
-    if (!onMeasure || !analogActive) return null;
-    const sA = resolveCursorSample(cursors.a, cursors.aTraceId, snapMode, analogActive, traces);
-    const sB = resolveCursorSample(cursors.b, cursors.bTraceId, snapMode, analogActive, traces);
-    const ya = sA.y;
-    const yb = sB.y;
+    if (!onMeasure || !analogActive || !cursorReply) return null;
+    const ya = cursorReply.a.y;
+    const yb = cursorReply.b.y;
     const dx = cursors.b - cursors.a;
     const dy = yb - ya;
     const freq = Math.abs(dx) > 1e-18 ? 1 / Math.abs(dx) : Number.NaN;
     const slope = Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-    return {
-      ya,
-      yb,
-      dx,
-      dy,
-      freq,
-      slope,
-      labelA: sA.trace?.config.label ?? analogActive.config.label,
-      labelB: sB.trace?.config.label ?? analogActive.config.label,
-    };
-  }, [onMeasure, analogActive, cursors, snapMode, traces]);
+    const label = (id: string | null) => traces.find((t) => t.config.id === id)?.config.label ?? analogActive.config.label;
+    return { ya, yb, dx, dy, freq, slope, labelA: label(cursorReply.a.traceId), labelB: label(cursorReply.b.traceId) };
+  }, [onMeasure, analogActive, cursors, cursorReply, traces]);
 
   const cursorTableRows = useMemo(() => {
-    if (!onMeasure || !cursors.enabled || analogTraces.length < 2) return [];
-    const dx = cursors.b - cursors.a;
-    return analogTraces.map((tr) => {
-      const ya = traceSampleAt(tr, cursors.a);
-      const yb = traceSampleAt(tr, cursors.b);
-      const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
-      const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-      return { tr, ya, yb, dy, slope };
-    });
-  }, [onMeasure, analogTraces, cursors]);
+    if (!wantRows || !cursorReply) return [];
+    const out: Array<{ tr: ResolvedTrace; ya: number; yb: number; dy: number; slope: number }> = [];
+    for (const row of cursorReply.rows) {
+      const tr = analogTraces.find((t) => t.config.id === row.traceId);
+      if (tr) out.push({ tr, ya: row.ya, yb: row.yb, dy: row.dy, slope: row.slope });
+    }
+    return out;
+  }, [wantRows, cursorReply, analogTraces]);
 
-  const measurements = useMemo(() => {
-    if (!onMeasure || !analogActive) return null;
-    return computeWaveformMeasurements(traceTimes(analogActive), traceSamples(analogActive), rangeBounds[0], rangeBounds[1]);
-  }, [onMeasure, analogActive, rangeBounds]);
-
+  // Every full-array result is a sliced job in the core (useHostJob.ts); `undefined` while it runs shows nothing.
+  const range = keyRange(rangeBounds[0], rangeBounds[1]);
   const activeId = analogActive?.config.id;
   const refTrace = analogActive
     ? (analogTraces.find((tr) => tr.config.id === delayRefId) ?? analogTraces.find((tr) => tr.config.id !== activeId) ?? null)
     : null;
-  const delayMeas = useMemo(() => {
-    if (!onMeasure || !analogActive || !refTrace) return null;
-    return computePropagationDelay(traceTimes(refTrace), traceSamples(refTrace), traceTimes(analogActive), traceSamples(analogActive));
-  }, [onMeasure, analogActive, refTrace]);
-
   // The eye tiles measure the trace the Eye mode draws (F15), not the Analysis card's active trace.
   const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, figure) : null;
-  const ex = onMeasure && eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace.x : undefined;
-  const ey = onMeasure && eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace.y : undefined;
-  const eyeCfg = figure.eye;
-  const eyeResult = useMemo(() => {
-    if (!onMeasure || !ex || !ey) return null;
-    const data = computeEyeDiagram(ex, ey, eyeCfg);
-    if (!data) return null;
-    const mask = evaluateEyeMask(data.segments, eyeCfg, data.metrics);
-    return { metrics: data.metrics, mask };
-  }, [onMeasure, ex, ey, eyeCfg]);
-
-  const stats = useMemo(() => {
-    if (!onStats || !ax || !ay) return null;
-    return computeStats(ax, ay, rangeBounds[0], rangeBounds[1]);
-  }, [onStats, ax, ay, rangeBounds]);
-
-  const fitModel: CurveFitModel = figure.regression.model ?? 'poly';
-  const fitDegree = figure.regression.degree;
-  const regression = useMemo(() => {
-    if (!onStats || !ax || !ay) return null;
-    return computeScientificFit(ax, ay, fitModel, fitDegree, rangeBounds[0], rangeBounds[1]);
-  }, [onStats, ax, ay, fitModel, fitDegree, rangeBounds]);
+  const eyeAnalog = eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace : null;
+  const [measurements, delayMeas, eyeResult, stats, regression] = useHostJobs<unknown>(plotHost, [
+    onMeasure ? jobSpec(plotHost, 'measurements', analogActive, range) : null,
+    onMeasure && refTrace ? jobSpec(plotHost, 'delay', analogActive, null, { ref: refTrace }) : null,
+    onMeasure ? jobSpec(plotHost, 'eye', eyeAnalog, null, { params: { eye: figure.eye } }) : null,
+    onStats ? jobSpec(plotHost, 'stats', analogActive, range) : null,
+    onStats ? jobSpec(plotHost, 'fit', analogActive, range, { params: { regression: figure.regression } }) : null,
+  ]) as unknown as [Measurements | null | undefined, Delay | null | undefined, EyeResult | null | undefined, Stats | null | undefined, Fit | null | undefined];
 
   return {
     analogTraces,
@@ -154,11 +147,11 @@ export function useAnalysisResults(opts: {
     snapMode,
     cursorReadout,
     cursorTableRows,
-    measurements,
-    delayMeas,
+    measurements: measurements ?? null,
+    delayMeas: delayMeas ?? null,
     eyeMetrics: eyeResult?.metrics ?? null,
     eyeMaskRes: eyeResult?.mask ?? null,
-    stats,
-    regression,
+    stats: stats ?? null,
+    regression: regression ?? null,
   };
 }

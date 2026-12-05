@@ -683,6 +683,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
             />
 
             <AnalysisPanel
+              plotHost={plotHost}
               traces={resolvedTraces}
               activeTrace={activeTrace}
               figure={figure}

@@ -10,11 +10,11 @@ import {
   SnappedPoint,
   findSubplotAtPx,
   hitTestAxisStrip,
-  snapPointToTrace,
 } from '../../lib/plotter/interaction';
 import { PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
 import {
   ArrowDraft,
+  CanvasOverlayState,
   SelectedCanvasItem,
   SnapGuidesOverlay,
   SpanDraft,
@@ -42,6 +42,7 @@ import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import type { PlotHostLink } from './usePlotHost';
+import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
 import type { HistoryLabel } from '../../lib/plotter/history';
 
@@ -156,6 +157,8 @@ export default function PlotCanvasStage({
     };
   }, []);
   const markerPreviewRef = useRef<SnappedPoint | null>(null);
+  const cursorSamplesRef = useRef<CanvasOverlayState['cursorSamples']>(null);
+  const scheduleOverlayRedrawRef = useRef(() => {});
   const hoveredDividerYRef = useRef<number | null>(null);
   const zoomBoxRef = useRef<{ x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null>(null);
   const arrowDraftRef = useRef<ArrowDraft | null>(null);
@@ -226,6 +229,7 @@ export default function PlotCanvasStage({
       selectedItem,
       selectedItems: history.flash.length > 0 ? [...selectedItems, ...history.flash] : selectedItems,
       markerPreview: tool === 'marker' ? markerPreviewRef.current : null,
+      cursorSamples: cursorSamplesRef.current,
       arrowDraft: arrowDraftRef.current,
       spanDraft: spanDraftRef.current,
       snapGuides: snapGuidesRef.current,
@@ -235,6 +239,19 @@ export default function PlotCanvasStage({
       isSiteDark,
     });
   }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, history.flash, tool, xUnit, isSiteDark]);
+
+  // The snap dots' samples from the core's `cursors` query (P3c2), asked when the cursors or the traces change.
+  useEffect(() => {
+    const snap = cursors.snapMode ?? 'free';
+    if (!cursors.enabled || snap === 'free') return;
+    const active = traces.find((t) => t.config.id === selectedTraceId) ?? traces.find((t) => t.config.visible) ?? null;
+    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: active?.config.id ?? null, rows: false };
+    void plotHost.cursorQuery.ask('overlay', msg).then((r) => {
+      if (!r) return;
+      cursorSamplesRef.current = { a: r.a, b: r.b };
+      scheduleOverlayRedrawRef.current();
+    });
+  }, [plotHost, cursors, traces, selectedTraceId]);
 
   // Ref holds latest drawOverlayNow so Layer 1 (base canvas) NEVER re-renders on overlay-only changes
   const drawOverlayNowRef = useRef(drawOverlayNow);
@@ -247,6 +264,7 @@ export default function PlotCanvasStage({
       drawOverlayNowRef.current();
     });
   }, []);
+  scheduleOverlayRedrawRef.current = scheduleOverlayRedraw;
 
   useEffect(() => {
     return () => {
@@ -282,14 +300,18 @@ export default function PlotCanvasStage({
   const tracesRef = useRef(traces);
   tracesRef.current = traces;
   useEffect(() => {
-    plotHost.setPresenter((image, snap) => {
+    plotHost.setPresenter((image, snap, moved) => {
       const canvas = baseCanvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0);
-      layoutRef.current = layoutOfSnapshot(snap, new Map(tracesRef.current.map((tr) => [tr.config.id, tr])));
+      const layout = layoutOfSnapshot(snap, new Map(tracesRef.current.map((tr) => [tr.config.id, tr])));
+      // During a gesture the last frame is moved to the current X view until its own frame arrives (P3c2); the
+      // overlay is drawn on the current view, so cursors and the moved traces agree.
+      if (moved) presentMoved(ctx, image, layout, moved.from, moved.to, image.width / Math.max(1, snap.width));
+      layoutRef.current = layout;
       drawOverlayNowRef.current();
     });
     return () => plotHost.setPresenter(null);
@@ -470,24 +492,16 @@ export default function PlotCanvasStage({
         if (pt && layout && layout.subplots.length > 0) {
           const sub = findSubplotAtPx(pt.x, pt.y, layout);
           if (sub && sub.kind === 'analog') {
-            const snapped = snapPointToTrace(pt.x, pt.y, layout, snapMode, selectedTraceId);
-            if (snapped) {
-              e.preventDefault();
-              const nextIdx = figure.markers.length + 1;
-              const newMarker: PlotMarker = {
-                id: `mk_${Date.now()}_${nextIdx}`,
-                x: snapped.x,
-                y: snapped.y,
-                traceId: snapped.traceId,
-                label: `M${nextIdx}`,
-                color: snapped.traceId ? snapped.color : '#dc2626',
-                subplot: snapped.subplot,
-                yAxis: snapped.yAxis,
-              };
+            // The core's snapped point (the latest move's when the pointer has not moved since, else asked now).
+            e.preventDefault();
+            void hoverAt(plotHost, { px: pt.x, py: pt.y, snapMode, selectedTraceId, want: { samples: true, snap: true, hit: false } }).then((r) => {
+              const snapped = snapPointOf(r?.snap ?? null, tracesRef.current);
+              if (!snapped) return setTool('marker');
+              const newMarker = markerAt(figure, snapped, '#dc2626');
               onUpdateFigure({ markers: [...figure.markers, newMarker] });
               onSelectItem({ kind: 'marker', id: newMarker.id });
-              return;
-            }
+            });
+            return;
           }
         }
         setTool('marker');
@@ -529,6 +543,7 @@ export default function PlotCanvasStage({
   ]);
 
   const { handlePointerDown, handlePointerMove, finishDrag, handleDoubleClick } = usePlotCanvasPointer({
+    plotHost,
     overlayCanvasRef,
     hoverHudRef,
     layoutRef,

@@ -10,6 +10,7 @@ import {
 } from './PlotterIcons';
 import FormulaChips from './FormulaChips';
 import MultiTraceMatrix from './MultiTraceMatrix';
+import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
 import StyleAndAxesPanel from './StyleAndAxesPanel';
 import { useI18n } from '../../lib/ui/i18n';
@@ -27,6 +28,7 @@ import studio from '../../styles/PlotterStudio.module.css';
 
 
 interface AnalysisPanelProps {
+  plotHost: PlotHostLink;
   traces: ResolvedTrace[];
   activeTrace: ResolvedTrace | null;
   figure: FigureConfig;
@@ -50,6 +52,7 @@ interface AnalysisPanelProps {
 }
 
 export default function AnalysisPanel({
+  plotHost,
   traces,
   activeTrace,
   figure,
@@ -94,7 +97,7 @@ export default function AnalysisPanel({
     eyeMaskRes,
     stats,
     regression,
-  } = useAnalysisResults({ tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId });
+  } = useAnalysisResults({ plotHost, tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId });
   const fitModel: CurveFitModel = figure.regression.model ?? 'poly';
 
   const handleJumpCursorEdge = (edge: 'rising' | 'falling') => {
@@ -512,7 +515,7 @@ export default function AnalysisPanel({
 
       {/* TAB 1B: Multi-Trace Comparison Matrix */}
       {tab === 'matrix' && (
-        <MultiTraceMatrix traces={traces} figure={figure} cursors={cursors} xUnit={xUnit} />
+        <MultiTraceMatrix plotHost={plotHost} traces={traces} figure={figure} cursors={cursors} xUnit={xUnit} />
       )}
 
       {/* TAB 2: Statistics & Scientific Curve Fit */}

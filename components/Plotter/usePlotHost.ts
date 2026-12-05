@@ -18,8 +18,9 @@ import type { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/t
 import type { DataHost } from '../../lib/plotter/worker/host';
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
 import { limitErrorFrom } from '../../lib/waveforms/limits';
-import { PROTOCOL_VERSION, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
+import { PROTOCOL_VERSION, type AnalysisKey, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
 import { openDataHost } from '../../lib/plotter/worker/spawn';
+import { QueryLane } from './hostQuery';
 
 /** What the stage asks a frame for; the view and the document come from the page's latest inputs. */
 export interface FrameAsk {
@@ -33,7 +34,15 @@ export interface FrameAsk {
 export type FrameImage = CanvasImageSource & { width: number; height: number };
 
 /** Draws one frame (base bitmap, then the overlay on its layout). */
-export type Presenter = (image: FrameImage, layout: LayoutSnapshot) => void;
+/**
+ * Draws a frame on the base canvas. With `moved`, the frame was drawn for the X view `from`: the presenter moves it
+ * (`movedFrameTransform`) to show `to` until the frame of that view arrives (P3c2, notes-P3a.md §4).
+ */
+export type Presenter = (image: FrameImage, layout: LayoutSnapshot, moved?: { from: XRange; to: XRange }) => void;
+export interface XRange {
+  min: number;
+  max: number;
+}
 
 interface DocInputs {
   figure: FigureConfig;
@@ -88,6 +97,12 @@ function finiteView(v: FigureView): FigureView {
 }
 
 /** Cursors at a position that is not finite (placed on a NaN axis, F44) are left out of the frame, as the check would refuse it. */
+/** The view's explicit X range (ordered), or null when X is automatic. */
+function xRangeOf(view: FigureView | null): XRange | null {
+  const lim = view?.xLim;
+  return lim ? { min: Math.min(lim[0], lim[1]), max: Math.max(lim[0], lim[1]) } : null;
+}
+
 function finiteCursors(c: CursorState | undefined): CursorState | undefined {
   if (!c) return c;
   for (const v of Object.values(c)) if (typeof v === 'number' && !Number.isFinite(v)) return undefined;
@@ -113,11 +128,38 @@ export class PlotHostLink {
   private waiting: { image: FrameImage; layout: LayoutSnapshot } | null = null;
   private raf = 0;
   private presenter: Presenter | null = null;
+  /** The last presented frame, kept to be moved during a gesture until the next frame arrives. */
+  private last: { image: FrameImage; layout: LayoutSnapshot; fromX: XRange | null } | null = null;
+  /** The X view each frame in flight was asked for. */
+  private inFlightX: XRange | null = null;
+  private waitingX: XRange | null = null;
+  private movedRaf = 0;
   private presentWaits: Array<() => void> = [];
   private readonly offs: Array<() => void> = [];
   private settleHost!: () => void;
   private hostOpen = this.newHostOpen();
   private disposed = false;
+  /** The core's revision of each dataset (from `meta`); absent while a posted dataset's `meta` is on its way. */
+  private readonly revs = new Map<string, number>();
+  private revWaits: Array<() => void> = [];
+  /** Page-side tokens of the datasets' objects, for the page's result caches (a new object: a new token). */
+  private readonly tokens = new WeakMap<PlotDataset, number>();
+  private tokenSeq = 0;
+  /** Other parts of the page that still wait on the core (queries, analysis), for `whenIdle`. */
+  private readonly busyProbes = new Set<() => boolean>();
+  private openAnalyses = 0;
+  private hoverLane: QueryLane<'hover'> | null = null;
+  private cursorLane: QueryLane<'cursors'> | null = null;
+
+  /** The `hover` queries (HUD samples, snap, hit tests), one in flight (hostQuery.ts). */
+  get hover(): QueryLane<'hover'> {
+    return (this.hoverLane ??= new QueryLane(this, 'hover'));
+  }
+
+  /** The `cursors` queries (snap dots, the cursor readout and table), one in flight. */
+  get cursorQuery(): QueryLane<'cursors'> {
+    return (this.cursorLane ??= new QueryLane(this, 'cursors'));
+  }
 
   private newHostOpen(): Promise<void> {
     return new Promise<void>((resolve) => (this.settleHost = resolve));
@@ -130,12 +172,36 @@ export class PlotHostLink {
     this.view = finiteView(split.view);
     this.inputs = { figure: split.figure, traces, waterfallOffset: figure.waterfallOffset, isSiteDark };
     this.schedule();
+    if (this.needsMove() && !this.movedRaf && typeof requestAnimationFrame !== 'undefined') {
+      this.movedRaf = requestAnimationFrame(() => {
+        this.movedRaf = 0;
+        const last = this.last;
+        const to = this.needsMove();
+        if (last?.fromX && to) this.presenter?.(last.image, last.layout, { from: last.fromX, to });
+      });
+    }
+  }
+
+  /** The current X view when the last presented frame shows another one (so it is to be moved), else null. */
+  private needsMove(): XRange | null {
+    const to = xRangeOf(this.view);
+    const from = this.last?.fromX;
+    if (!to || !from || this.last?.layout.xDomain.log) return null;
+    return from.min === to.min && from.max === to.max ? null : to;
   }
 
   attach(host: DataHost): void {
     this.disposed = false;
     this.host = host;
     this.offs.push(host.on('frame', (m) => this.onFrame(m)));
+    this.offs.push(
+      host.on('meta', (m) => {
+        this.revs.set(m.meta.id, m.meta.rev);
+        const waits = this.revWaits;
+        this.revWaits = [];
+        for (const w of waits) w();
+      })
+    );
     this.settleHost();
     this.schedule();
   }
@@ -169,6 +235,7 @@ export class PlotHostLink {
       const a = this.ask;
       this.ask = null;
       this.inFlight = ++this.seq;
+      this.inFlightX = xRangeOf(this.view);
       host.post({ v: PROTOCOL_VERSION, type: 'frame', seq: this.inFlight, docRev: this.docRev, view: this.view, size: a.size, dpr: a.dpr, hoveredTraceId: a.hoveredTraceId, cursors: finiteCursors(a.cursors) });
       this.lostTimer = setTimeout(() => this.release(), FRAME_LOST_MS);
     }
@@ -186,11 +253,13 @@ export class PlotHostLink {
         this.fromCore.delete(ds.id);
         continue;
       }
+      this.revs.delete(ds.id);
       host.post({ v: PROTOCOL_VERSION, type: 'dataset', dataset: ds });
     }
     for (const id of [...this.posted.keys()]) {
       if (seen.has(id)) continue;
       this.posted.delete(id);
+      this.revs.delete(id);
       host.post({ v: PROTOCOL_VERSION, type: 'remove', datasetId: id });
     }
   }
@@ -208,12 +277,13 @@ export class PlotHostLink {
   // ---- Jobs: load, storage and the temporary dataset copies ----------------------------------------------------
 
   /** Posts a job (after the datasets and document it may name) and resolves with its reply of `type`. */
-  private async job<T extends ReplyType>(msg: Record<string, unknown>, type: T): Promise<Extract<Reply, { type: T }>> {
+  async job<T extends ReplyType>(msg: Record<string, unknown>, type: T, onJob?: (job: number) => void): Promise<Extract<Reply, { type: T }>> {
     if (!this.host) await this.hostOpen;
     const host = this.host;
     if (!host) throw new Error('The data host is closed.');
     this.pump();
     const job = ++this.jobSeq;
+    onJob?.(job);
     return new Promise((resolve, reject) => {
       const offs = [
         host.on(type, (m) => {
@@ -293,6 +363,74 @@ export class PlotHostLink {
     }
   }
 
+  /** A token of the page's dataset object `id` (changes when the page's dataset is replaced); 0 when unknown. */
+  dataToken(id: string): number {
+    const ds = this.datasets.find((d) => d.id === id);
+    if (!ds) return 0;
+    let t = this.tokens.get(ds);
+    if (t === undefined) {
+      t = ++this.tokenSeq;
+      this.tokens.set(ds, t);
+    }
+    return t;
+  }
+
+  /** The core's revision of dataset `id`, once the core has the page's latest copy (10 s at most). */
+  private async revOf(id: string): Promise<number> {
+    if (!this.host) await this.hostOpen;
+    this.pump();
+    const limit = Date.now() + 10_000;
+    while (!this.revs.has(id)) {
+      if (this.disposed || Date.now() > limit) throw Object.assign(new Error(`no dataset ${id}`), { code: 'unknown' });
+      await new Promise<void>((resolve) => {
+        this.revWaits.push(resolve);
+        setTimeout(resolve, 500);
+      });
+    }
+    return this.revs.get(id) as number;
+  }
+
+  /**
+   * Runs an analysis job (`analyse`) on the trace of dataset `datasetId` at the core's current revision; `cancel()`
+   * sends `cancel` for a job still running (its promise then rejects with code 'cancelled'). A key that went stale
+   * while it was sent is asked again at the new revision.
+   */
+  analyse(key: Omit<AnalysisKey, 'dataRev'>, datasetId: string): { result: Promise<unknown>; cancel: () => void } {
+    let jobNo = 0;
+    let cancelled = false;
+    this.openAnalyses++;
+    const result = (async () => {
+      try {
+        for (let attempt = 0; ; attempt++) {
+          const dataRev = await this.revOf(datasetId);
+          if (cancelled) throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+          try {
+            const r = await this.job({ type: 'analyse', key: { ...key, dataRev } }, 'result', (j) => (jobNo = j));
+            return r.value;
+          } catch (err) {
+            if ((err as { code?: string }).code !== 'stale' || attempt >= 2) throw err;
+          }
+        }
+      } finally {
+        this.openAnalyses--;
+      }
+    })();
+    return {
+      result,
+      cancel: () => {
+        if (cancelled) return;
+        cancelled = true;
+        if (jobNo && this.host) this.host.post({ v: PROTOCOL_VERSION, type: 'cancel', job: jobNo });
+      },
+    };
+  }
+
+  /** Registers a part of the page that waits on the core, for `whenIdle`; returns the unregister function. */
+  addBusy(probe: () => boolean): () => void {
+    this.busyProbes.add(probe);
+    return () => this.busyProbes.delete(probe);
+  }
+
   private release(): void {
     if (this.lostTimer) clearTimeout(this.lostTimer);
     this.lostTimer = null;
@@ -306,25 +444,26 @@ export class PlotHostLink {
     const image = m.bitmap as unknown as FrameImage;
     if (this.host?.kind === 'local') {
       // The core's canvas, drawn over by the next frame: present it now.
-      this.present(image, m.layout);
+      this.present(image, m.layout, this.inFlightX);
       return;
     }
     if (this.waiting) (this.waiting.image as ImageBitmap).close();
     this.waiting = { image, layout: m.layout };
+    this.waitingX = this.inFlightX;
     if (!this.raf) {
       this.raf = requestAnimationFrame(() => {
         this.raf = 0;
         const w = this.waiting;
         this.waiting = null;
-        if (w) {
-          this.present(w.image, w.layout);
-          (w.image as ImageBitmap).close();
-        }
+        if (w) this.present(w.image, w.layout, this.waitingX);
       });
     }
   }
 
-  private present(image: FrameImage, layout: LayoutSnapshot): void {
+  private present(image: FrameImage, layout: LayoutSnapshot, fromX: XRange | null): void {
+    const prev = this.last;
+    if (prev && prev.image !== image && this.host?.kind !== 'local') (prev.image as ImageBitmap).close?.();
+    this.last = { image, layout, fromX };
     this.presenter?.(image, layout);
     const waits = this.presentWaits;
     this.presentWaits = [];
@@ -332,7 +471,9 @@ export class PlotHostLink {
   }
 
   private busy(): boolean {
-    return this.queued || !!this.ask || !!this.inFlight || !!this.waiting;
+    if (this.queued || !!this.ask || !!this.inFlight || !!this.waiting || this.openAnalyses > 0) return true;
+    for (const probe of this.busyProbes) if (probe()) return true;
+    return false;
   }
 
   /** Resolves once the core has nothing left and the newest requested frame is presented (bounded). */
@@ -356,6 +497,10 @@ export class PlotHostLink {
   detach(): void {
     this.disposed = true;
     if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.movedRaf) cancelAnimationFrame(this.movedRaf);
+    this.movedRaf = 0;
+    if (this.last && this.host?.kind !== 'local') (this.last.image as ImageBitmap).close?.();
+    this.last = null;
     if (this.lostTimer) clearTimeout(this.lostTimer);
     if (this.waiting) (this.waiting.image as ImageBitmap).close?.();
     this.waiting = null;
@@ -367,6 +512,7 @@ export class PlotHostLink {
     this.host = null;
     this.posted.clear();
     this.fromCore.clear();
+    this.revs.clear();
     this.doc = null;
     this.ask = null;
     this.inFlight = 0;

@@ -21,11 +21,9 @@ import {
   hitTestMarker,
   hitTestSpan,
   hitTestSubplotDivider,
-  hitTestTrace,
   resolveBoxZoomRect,
   resolveDropSubplot,
   resolveSpanBounds,
-  snapPointToTrace,
 } from '../../lib/plotter/interaction';
 import { AxisDomain, PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
 import {
@@ -41,7 +39,6 @@ import {
   FigureConfig,
   InteractionTool,
   PlotAnnotation,
-  PlotMarker,
   ResolvedTrace,
   ShadedSpanItem,
   resolvePlotTheme,
@@ -50,15 +47,17 @@ import studio from '../../styles/PlotterStudio.module.css';
 import { AxisPopoverState } from './AxisPopover';
 import { CanvasMenuState } from './CanvasContextMenu';
 import type { DragSink } from './usePlotterSession';
+import type { PlotHostLink } from './usePlotHost';
+import { contextMenuAt, hoverAt, hoverMove, markerAt, snapPointOf } from './pointerHover';
 import {
   buildYLimitPatch,
   computeAlignmentSnap,
   panDomainByPixels,
   resolveIdleHoverCursor,
-  updateHoverHudDom,
 } from './canvasPointerHelpers';
 
-interface UsePlotCanvasPointerArgs {
+export interface UsePlotCanvasPointerArgs {
+  plotHost: PlotHostLink;
   overlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
   hoverHudRef: React.RefObject<HTMLDivElement | null>;
   layoutRef: React.RefObject<PlotLayout | null>;
@@ -139,8 +138,8 @@ type DragState =
 
 export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
   const {
+    plotHost,
     overlayCanvasRef,
-    hoverHudRef,
     layoutRef,
     hoverPxRef,
     hoveredTraceRef,
@@ -153,7 +152,6 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     traceDragRef,
     itemTextInputRef,
     traces,
-    activeTrace,
     selectedTraceId,
     selectedItem,
     figure,
@@ -161,7 +159,6 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     tool,
     snapMode,
     isSiteDark,
-    xUnit,
     setCursorStyle,
     setContextMenu,
     setAxisPopover,
@@ -179,6 +176,9 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
   } = args;
 
   const dragRef = useRef<DragState | null>(null);
+  const argsRef = useRef(args);
+  argsRef.current = args;
+  const downRef = useRef<number | null>(null);
   const rightClickStartRef = useRef<{ clientX: number; clientY: number; px: number; py: number } | null>(null);
 
   const getLocalPx = (e: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement>) => {
@@ -244,8 +244,11 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const before = dragRef.current;
-    pointerDown(e);
+    downRef.current = e.pointerId;
+    began(dragRef.current, () => pointerDown(e));
+  };
+  const began = (before: DragState | null, fn: () => void) => {
+    fn();
     const d = dragRef.current;
     if (d && d !== before && POINTER_DRAGS[d.kind].undo === 'gesture') {
       const label = gestureLabel(d.kind, 'id' in d ? d.id : null, figure);
@@ -359,22 +362,13 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
 
     // 4. Creation tools (marker, textbox, arrow, span)
     if (tool === 'marker' && sub && sub.kind === 'analog') {
-      const snapped = snapPointToTrace(px, py, layout, snapMode, selectedTraceId);
-      if (snapped) {
-        const idx = figure.markers.length + 1;
-        const newMarker: PlotMarker = {
-          id: `mk_${Date.now()}_${idx}`,
-          x: snapped.x,
-          y: snapped.y,
-          traceId: snapped.traceId,
-          label: `M${idx}`,
-          color: snapped.traceId ? snapped.color : theme.cursorA,
-          subplot: snapped.subplot,
-          yAxis: snapped.yAxis,
-        };
+      void hoverAt(plotHost, { px, py, snapMode, selectedTraceId, want: { samples: true, snap: true, hit: false } }).then((r) => {
+        const snapped = snapPointOf(r?.snap ?? null, traces);
+        if (!snapped) return;
+        const newMarker = markerAt(figure, snapped, theme.cursorA);
         onUpdateFigure({ markers: [...figure.markers, newMarker] });
         onSelectItem({ kind: 'marker', id: newMarker.id });
-      }
+      });
       return;
     }
 
@@ -511,28 +505,44 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       }
     }
 
-    // 9. Trace hit -> select & drag across subplots
+    // 9. Trace hit -> select & drag across subplots (the core's hit test: the latest move's, or asked now); the rest
+    // runs when no trace is hit, a drag only while the pointer is still down.
     if (sub && sub.kind === 'analog') {
-      const trHit = hitTestTrace(px, py, layout);
-      if (trHit) {
-        onSelectTrace(trHit.trace.config.id);
-        onSelectItem(null);
-        dragRef.current = {
-          kind: 'traceDrag',
-          pointerId: e.pointerId,
-          traceId: trHit.trace.config.id,
-          traceLabel: trHit.trace.config.label,
-          traceColor: trHit.trace.config.color,
-          sourceSubplot: trHit.subplot.index,
-          startPx: px,
-          startPy: py,
-          moved: false,
-        };
-        canvas?.setPointerCapture(e.pointerId);
-        return;
-      }
+      const pid = e.pointerId;
+      void hoverAt(plotHost, { px, py, snapMode, selectedTraceId, want: { samples: true, snap: false, hit: true } }).then((r) => {
+        const tr = r?.hit ? traces.find((t) => t.config.id === r.hit?.traceId) : undefined;
+        began(dragRef.current, () => {
+          if (!tr) pointerRest(e, px, py, layout);
+          else {
+            onSelectTrace(tr.config.id);
+            onSelectItem(null);
+          dragRef.current = {
+            kind: 'traceDrag',
+            pointerId: pid,
+            traceId: tr.config.id,
+            traceLabel: tr.config.label,
+            traceColor: tr.config.color,
+            sourceSubplot: sub.index,
+            startPx: px,
+            startPy: py,
+            moved: false,
+          };
+            try {
+              canvas?.setPointerCapture(pid);
+            } catch {
+              // The pointer is already up.
+            }
+          }
+          if (downRef.current !== pid) dragRef.current = null;
+        });
+      });
+      return;
     }
+    pointerRest(e, px, py, layout);
+  };
 
+  const pointerRest = (e: React.PointerEvent<HTMLCanvasElement>, px: number, py: number, layout: PlotLayout) => {
+    const canvas = overlayCanvasRef.current;
     // 10. Shaded span hit
     const spHit = hitTestSpan(px, py, figure.spans, layout, cursors, 7);
     if (spHit) {
@@ -545,7 +555,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           const { min, max } = resolveSpanBounds(sp, cursors);
           dragRef.current = { kind: 'spanBody', pointerId: e.pointerId, id: sp.id, orientation: sp.orientation, subplotIdx: sp.subplot, startPx: px, startPy: py, origMin: min, origMax: max };
         }
-        canvas?.setPointerCapture(e.pointerId);
+        if (downRef.current === e.pointerId) canvas?.setPointerCapture(e.pointerId);
       }
       return;
     }
@@ -559,8 +569,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const { px, py } = getLocalPx(e);
     hoverPxRef.current = { x: px, y: py };
 
-    // Imperative 60fps Hover HUD update (zero React state updates!)
-    updateHoverHudDom(hoverHudRef.current, layout, traces, px, py, xUnit, studio.hoverHudVisible);
+    // The HUD, marker preview, hovered trace and drag snapping follow the core's reply (pointerHover.ts).
+    hoverMove(plotHost, () => argsRef.current, () => dragRef.current, px, py, studio.hoverHudVisible);
 
     const drag = dragRef.current;
     if (drag) {
@@ -568,19 +578,14 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         const first = layout.subplots[0];
         const clampedPx = Math.max(first.x, Math.min(first.x + first.width, px));
         const xVal = mapPxToValue(clampedPx, layout.xDomain, first.x, first.width);
-        let snapTraceId: string | null | undefined;
-        if (snapMode === 'closest' && (drag.cursorId === 'a' || drag.cursorId === 'b')) {
-          const snapped = snapPointToTrace(clampedPx, py, layout, 'closest', selectedTraceId);
-          snapTraceId = snapped?.traceId ?? null;
-        }
         if ((drag.cursorId === 'a' || drag.cursorId === 'b') && cursors.lockDeltaX) {
           const delta = cursors.b - cursors.a;
           if (drag.cursorId === 'a') onUpdateCursors({ a: xVal, b: xVal + delta });
           else onUpdateCursors({ b: xVal, a: xVal - delta });
         } else if (drag.cursorId === 'a') {
-          onUpdateCursors({ a: xVal, ...(snapTraceId !== undefined ? { aTraceId: snapTraceId } : {}) });
+          onUpdateCursors({ a: xVal });
         } else if (drag.cursorId === 'b') {
-          onUpdateCursors({ b: xVal, ...(snapTraceId !== undefined ? { bTraceId: snapTraceId } : {}) });
+          onUpdateCursors({ b: xVal });
         } else {
           onUpdateCursors(updateCursorById(cursors, drag.cursorId, { value: xVal }));
         }
@@ -635,18 +640,6 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       }
 
       if (drag.kind === 'markerPin') {
-        const snapped = snapPointToTrace(px, py, layout, snapMode, selectedTraceId);
-        if (snapped) {
-          history.update(
-            {
-              markers: figure.markers.map((m) =>
-                m.id === drag.id
-                  ? { ...m, x: snapped.x, y: snapped.y, traceId: snapped.traceId, subplot: snapped.subplot, yAxis: snapped.yAxis }
-                  : m
-              ),
-            }
-          );
-        }
         return;
       }
 
@@ -797,11 +790,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const divHit = hitTestSubplotDivider(px, py, layout);
     hoveredDividerYRef.current = divHit ? divHit.y : null;
     const sub = findSubplotAtPx(px, py, layout);
-    if (sub && sub.kind === 'analog') {
-      markerPreviewRef.current = tool === 'marker' ? snapPointToTrace(px, py, layout, snapMode, selectedTraceId) : null;
-      const trHit = hitTestTrace(px, py, layout);
-      hoveredTraceRef.current = trHit ? { id: trHit.trace.config.id, label: trHit.trace.config.label } : null;
-    } else {
+    if (!sub || sub.kind !== 'analog') {
       markerPreviewRef.current = null;
       hoveredTraceRef.current = null;
     }
@@ -810,6 +799,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
+    downRef.current = null;
     const drag = dragRef.current;
     dragRef.current = null;
     snapGuidesRef.current = null;
@@ -880,23 +870,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           const sub = findSubplotAtPx(rcStart.px, rcStart.py, layout) ?? layout.subplots[0];
           const mkHit = hitTestMarker(rcStart.px, rcStart.py, figure.markers, layout);
           if (sub) {
-            const snapped = snapPointToTrace(rcStart.px, rcStart.py, layout, 'closest', selectedTraceId);
-            const dataX = snapped ? snapped.x : mapPxToValue(rcStart.px, layout.xDomain, sub.x, sub.width);
-            const dataY = snapped ? snapped.y : mapPxToValue(rcStart.py, sub.yLeft, sub.y, sub.height, true);
-            const matchTrace = (snapped?.traceId ? traces.find((t) => t.config.id === snapped.traceId) : null) ?? activeTrace;
-            setContextMenu({
-              clientX: rcStart.clientX,
-              clientY: rcStart.clientY,
-              dataX,
-              dataY,
-              subplot: sub.index,
-              yAxis: snapped?.yAxis ?? 'left',
-              traceId: matchTrace?.config.id ?? null,
-              traceLabel: matchTrace?.config.label ?? null,
-              traceColor: matchTrace?.config.color ?? '#dc2626',
-              unit: matchTrace?.config.unit ?? '',
-              markerId: mkHit?.marker.id ?? (selectedItem?.kind === 'marker' ? selectedItem.id : null),
-            });
+            const q = { px: rcStart.px, py: rcStart.py, snapMode: 'closest' as const, selectedTraceId, want: { samples: true, snap: true, hit: false } };
+            void hoverAt(plotHost, q).then((r) => setContextMenu(contextMenuAt(argsRef.current, layout, sub, rcStart, snapPointOf(r?.snap ?? null, traces), mkHit?.marker.id)));
           }
         }
         scheduleOverlayRedraw();

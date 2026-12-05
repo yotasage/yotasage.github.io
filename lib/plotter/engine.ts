@@ -109,7 +109,7 @@ export function renderPlotOverlayCanvas(
     if (showCursors) {
       drawCursorLine('a', cursors.a, cursors.aColor || theme.cursorA, cursors.aLabel ?? 'A');
       drawCursorLine('b', cursors.b, cursors.bColor || theme.cursorB, cursors.bLabel ?? 'B');
-      drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null);
+      drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null, overlay.cursorSamples);
     }
     for (const vc of extraVCursors) {
       drawCursorLine(vc.id, vc.value, vc.color, vc.label);

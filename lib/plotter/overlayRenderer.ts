@@ -59,7 +59,15 @@ export interface SnapGuidesOverlay {
   y?: number;
 }
 
+/** A cursor's sample as the data core answers it (`cursorSamples`), for the snap dots without the samples. */
+export interface CursorSampleAnswer {
+  traceId: string | null;
+  y: number;
+}
+
 export interface CanvasOverlayState {
+  /** The A and B cursors' samples from the core (P3c2); without it the dots are resolved over the traces' samples. */
+  cursorSamples?: { a: CursorSampleAnswer; b: CursorSampleAnswer } | null;
   hoverPx?: { x: number; y: number } | null;
   zoomBox?: { x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null;
   showCursors?: boolean;
@@ -439,7 +447,8 @@ export function drawCursorSnapDots(
   traces: ResolvedTrace[],
   cursors: CursorState,
   theme: PlotThemeTokens,
-  selectedTraceId: string | null
+  selectedTraceId: string | null,
+  samples?: { a: CursorSampleAnswer; b: CursorSampleAnswer } | null
 ): void {
   const snapMode = cursors.snapMode ?? 'free';
   if (snapMode === 'free' || layout.isHistogram || layout.isXY) return;
@@ -448,9 +457,11 @@ export function drawCursorSnapDots(
     traces.find((t) => t.config.visible) ??
     null;
 
-  const drawDot = (xVal: number, traceId: string | null | undefined, color: string) => {
+  const drawDot = (xVal: number, traceId: string | null | undefined, color: string, answer?: CursorSampleAnswer) => {
     if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
-    const { trace, y } = resolveCursorSample(xVal, traceId, snapMode, activeTrace, traces);
+    const { trace, y } = answer
+      ? { trace: traces.find((t) => t.config.id === answer.traceId) ?? null, y: answer.y }
+      : resolveCursorSample(xVal, traceId, snapMode, activeTrace, traces);
     if (!trace || !Number.isFinite(y)) return;
     const sub =
       layout.subplots.find((s) => s.traces.some((t) => t.config.id === trace.config.id)) ??
@@ -476,8 +487,9 @@ export function drawCursorSnapDots(
     ctx.restore();
   };
 
-  drawDot(cursors.a, cursors.aTraceId, cursors.aColor || theme.cursorA);
-  drawDot(cursors.b, cursors.bTraceId, cursors.bColor || theme.cursorB);
+  if (samples === null) return;
+  drawDot(cursors.a, cursors.aTraceId, cursors.aColor || theme.cursorA, samples?.a);
+  drawDot(cursors.b, cursors.bTraceId, cursors.bColor || theme.cursorB, samples?.b);
 }
 
 /** Render live transient interaction previews (marker snap preview, arrow draft, trace drag drop-zones). */

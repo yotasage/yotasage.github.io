@@ -4,7 +4,6 @@
 
 import { hitTestAnyCursor } from '../../lib/plotter/cursors';
 import {
-  findSubplotAtPx,
   hitTestAnnotation,
   hitTestAxisStrip,
   hitTestLegend,
@@ -12,16 +11,13 @@ import {
   hitTestMarker,
   hitTestSpan,
   hitTestSubplotDivider,
-  sampleAllVisibleAtX,
 } from '../../lib/plotter/interaction';
-import { AxisDomain, PlotLayout, mapPxToValue, mapValueToPx } from '../../lib/plotter/layout';
+import { AxisDomain, PlotLayout, mapValueToPx } from '../../lib/plotter/layout';
 import { SnapGuidesOverlay } from '../../lib/plotter/overlayRenderer';
 import {
   CursorState,
   FigureConfig,
   InteractionTool,
-  ResolvedTrace,
-  formatEng,
 } from '../../lib/plotter/types';
 
 /** Pan an AxisDomain by deltaPx pixels along its axis (respects log scale). */
@@ -150,45 +146,6 @@ export function computeAlignmentSnap(
     snappedPy: bestY ?? py,
     guides,
   };
-}
-
-/** Update the floating Hover HUD DOM element imperatively (zero React re-renders at 60fps). */
-export function updateHoverHudDom(
-  el: HTMLDivElement | null,
-  layout: PlotLayout | null,
-  traces: ResolvedTrace[],
-  px: number | null,
-  py: number | null,
-  xUnit: string,
-  visibleClass: string
-): void {
-  if (!el) return;
-  if (!layout || px === null || py === null) {
-    el.classList.remove(visibleClass);
-    return;
-  }
-  const sub = findSubplotAtPx(px, py, layout);
-  if (!sub || sub.kind === 'fft') {
-    el.classList.remove(visibleClass);
-    return;
-  }
-  const xVal = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
-  const yVal = mapPxToValue(py, sub.yLeft, sub.y, sub.height, true);
-  const samples = sampleAllVisibleAtX(traces, xVal).slice(0, 3);
-  const parts = [`X: ${formatEng(xVal, xUnit)}`];
-  if (samples.length > 0 && !layout.isHistogram && !layout.isXY) {
-    for (const s of samples) {
-      parts.push(
-        s.digitalValue !== undefined
-          ? `${s.label}: ${s.digitalValue}`
-          : `${s.label}: ${formatEng(s.y, s.unit)}`
-      );
-    }
-  } else {
-    parts.push(`Y: ${formatEng(yVal)}`);
-  }
-  el.textContent = parts.join('   |   ');
-  el.classList.add(visibleClass);
 }
 
 /** Resolve the idle hover CSS cursor for a pointer position on the figure canvas. */

@@ -1,42 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { computeWaveformMeasurements } from '../../lib/plotter/measurements';
-import { computeStats } from '../../lib/plotter/stats';
+import { useMemo } from 'react';
+import type { computeWaveformMeasurements } from '../../lib/plotter/measurements';
+import type { computeStats } from '../../lib/plotter/stats';
 import { SETTLE_MS, useSettled } from './useAnalysisResults';
 import { CursorState, FigureConfig, ResolvedTrace, formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
 import { traceLength } from '../../lib/plotter/traceData';
+import type { PlotHostLink } from './usePlotHost';
+import { jobSpec, keyRange, useHostJobs } from './useHostJob';
 
 interface MultiTraceMatrixProps {
+  plotHost: PlotHostLink;
   traces: ResolvedTrace[];
   figure: FigureConfig;
   cursors: CursorState;
   xUnit: string;
 }
 
-/** Samples computed while rendering before the rest moves to later tasks. */
-const SYNC_SAMPLES = 1_000_000;
-
-interface MatrixEntry {
-  x: Float64Array;
-  y: Float64Array;
-  lo: number | undefined;
-  hi: number | undefined;
-  stats?: ReturnType<typeof computeStats>;
-  meas?: ReturnType<typeof computeWaveformMeasurements>;
-}
-
-/** The cached entry of a trace for these arrays and this window (a fresh one when any of them changed). */
-function entryFor(cache: Map<string, MatrixEntry>, tr: ResolvedTrace, lo: number | undefined, hi: number | undefined): MatrixEntry {
-  const id = tr.config.id;
-  const e = cache.get(id);
-  if (e && e.x === tr.x && e.y === tr.y && Object.is(e.lo, lo) && Object.is(e.hi, hi)) return e;
-  const next: MatrixEntry = { x: tr.x, y: tr.y, lo, hi };
-  cache.set(id, next);
-  return next;
+interface MatrixRow {
+  stats: ReturnType<typeof computeStats>;
+  meas: ReturnType<typeof computeWaveformMeasurements>;
 }
 
 export default function MultiTraceMatrix({
+  plotHost,
   traces,
   figure,
   cursors,
@@ -44,47 +31,20 @@ export default function MultiTraceMatrix({
 }: MultiTraceMatrixProps) {
   const { t } = useI18n();
 
-  // The window settles 120 ms after a pan or cursor drag stops (F10), so the full-array statistics are not redone
-  // per frame; the numbers are those of the window at rest.
+  // The window settles 120 ms after a pan or cursor drag stops (F10), so the full-array statistics are not asked
+  // for per frame; the numbers are those of the window at rest.
   const xMin = useSettled(cursors.enabled ? Math.min(cursors.a, cursors.b) : figure.xLim?.[0], SETTLE_MS);
   const xMax = useSettled(cursors.enabled ? Math.max(cursors.a, cursors.b) : figure.xLim?.[1], SETTLE_MS);
   const visible = useMemo(() => traces.filter((tr) => tr.config.visible && tr.kind === 'analog' && traceLength(tr) > 0), [traces]);
 
-  // Results per trace, kept while its arrays and the window are the same. Short traces are computed while rendering;
-  // long ones one part (statistics or measurements of one trace) per task, so opening the tab on 10M-sample traces is
-  // several tasks of a few hundred ms instead of one of seconds (P1b, B-LONG); their cells show "…" until done.
-  const cache = useRef(new Map<string, MatrixEntry>());
-  const [tick, setTick] = useState(0);
-  const rows = useMemo(() => {
-    void tick;
-    let budget = SYNC_SAMPLES;
-    const ids = new Set(visible.map((tr) => tr.config.id));
-    for (const id of [...cache.current.keys()]) if (!ids.has(id)) cache.current.delete(id);
-    return visible.map((tr) => {
-      const e = entryFor(cache.current, tr, xMin, xMax);
-      if (tr.x.length <= budget) {
-        budget -= tr.x.length;
-        if (e.stats === undefined) e.stats = computeStats(tr.x, tr.y, xMin, xMax);
-        if (e.meas === undefined) e.meas = computeWaveformMeasurements(tr.x, tr.y, xMin, xMax);
-      }
-      return { trace: tr, stats: e.stats, meas: e.meas };
-    });
-  }, [visible, xMin, xMax, tick]);
-  const pending = rows.some((r) => r.stats === undefined || r.meas === undefined);
-  useEffect(() => {
-    if (!pending) return undefined;
-    const id = window.setTimeout(() => {
-      for (const tr of visible) {
-        const e = entryFor(cache.current, tr, xMin, xMax);
-        if (e.stats === undefined) e.stats = computeStats(tr.x, tr.y, xMin, xMax);
-        else if (e.meas === undefined) e.meas = computeWaveformMeasurements(tr.x, tr.y, xMin, xMax);
-        else continue;
-        break;
-      }
-      setTick((n) => n + 1);
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [pending, visible, xMin, xMax, tick]);
+  // Each row (statistics and measurements of one trace) is a `matrixRow` job that the core runs in slices (P3c2);
+  // its cells show "…" until it is done.
+  const range = keyRange(xMin, xMax);
+  const results = useHostJobs<MatrixRow>(plotHost, visible.map((tr) => jobSpec(plotHost, 'matrixRow', tr, range)));
+  const rows = visible.map((tr, i) => {
+    const r = results[i];
+    return { trace: tr, stats: r === undefined ? undefined : (r?.stats ?? null), meas: r === undefined ? undefined : (r?.meas ?? null) };
+  });
 
   if (rows.length === 0) {
     return <div className={studio.inspectorEmpty}>{t('plotter.data.noTraces')}</div>;
