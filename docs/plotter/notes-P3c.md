@@ -44,3 +44,57 @@ deleted; `check-autosave.mjs` builds the old writer's manifests from `storage/da
 **Measured.** ui: worker 136 PASS, 0 FAIL, 7 NOTE; local 136 PASS, 0 FAIL, 7 NOTE (F44 stays XFAIL). Screenshots
 against `P3c1-before` (4ccf620): every shot byte-identical except the `loading` shots (skeleton shimmer) and the
 contact sheets that contain them. perf: B-PAN p95 4.1 ms, B-HOVER p95 3.1 ms, B-MEM 20.9 MB (over, see above).
+
+## P3c2: pointer, hover, gestures and the Analysis panel through the host
+
+**What changed.** The page no longer computes over samples for these readers:
+- **Analysis and Matrix** (`useHostJob.ts`): measurements, delay, eye, statistics and fit (`useAnalysisResults`) and
+  every Matrix row (`matrixRow`) are `analyse` jobs, which the core runs in slices (P3b4). `PlotHostLink.analyse`
+  waits for the core's revision of the trace's dataset (from `meta`; a posted dataset clears it until its `meta`
+  comes), asks again once on `stale`, and sends `cancel` for a job whose key is no longer wanted (tab closed, range
+  moved). Results are cached on the page by the key's JSON, the page's dataset token (`dataToken`) and the trace
+  config (96 entries); cells show nothing (panel) or "…" (matrix) while a job runs. The fit is posted without
+  `evaluate`, which the panel never called.
+- **Queries** (`hostQuery.ts` `QueryLane`): `hover` and `cursors` each keep one query in flight, because the core keeps
+  only the newest pending one and would never answer a replaced one; each consumer has one waiting request (a newer
+  one replaces it). Pointer moves are sent from an animation frame (at most one per frame), clicks at once.
+- **Pointer** (`pointerHover.ts`): the HUD, marker preview and hovered trace follow the move's reply; a marker pin
+  drag and a cursor's snapped trace (closest mode) are applied when the reply comes; a click (new marker, trace
+  select and drag, the `m` key, the context menu) uses the latest move's reply when it was for the same place, else
+  asks and waits. When the reply comes after the pointer is up, the trace is selected but no drag starts. The snap
+  dots of the A/B cursors use the `cursors` answer (consumer `overlay`); the Measurements tab's readout and cursor
+  table use it with `rows` (consumer `panel`).
+- **Moved frames**: the link keeps the last presented frame and the X view it was asked for; when the page's X view
+  changes, the next animation frame presents that frame moved (`presentMoved`: identity first, so margins and labels
+  stay, then per subplot clipped, cleared and drawn with `movedFrameTransform`), and the overlay is drawn on a layout
+  whose X domain is the new view. A newer frame wins. X only: Y moves and log X wait for the frame.
+- `usePlotCanvasPointer.ts` went from 39.7 to 38.9 kB (the context menu and new-marker code moved out);
+  `updateHoverHudDom` is gone from `canvasPointerHelpers.ts`.
+
+**A/B against 285465c** (`npm run perf <base> --only B-PAN,B-PAN-W,B-HOVER,B-LONG --runs 1`, `next start` builds,
+P3c2 on 3026 and 285465c in `.ab-head` on 3028, interleaved new, old, new, old; main-thread work per frame):
+
+| Row | P3c2 (two runs) | 285465c (two runs) | Budget |
+|---|---|---|---|
+| B-PAN p50 / p95 | 2.2 / 3.1; 2.0 / 3.0 ms | 2.0 / 3.6; 2.2 / 3.8 ms | p95 ≤ 8 |
+| B-PAN-W p50 / p95 | 1.7 / 2.7; 1.7 / 2.9 ms | 1.7 / 2.7; 1.9 / 2.9 ms | p95 ≤ 8 |
+| B-HOVER p50 / p95 | 1.6 / 2.5; 1.8 / 2.3 ms | 1.4 / 2.0; 1.7 / 2.2 ms | p95 ≤ 4 |
+| B-LONG | 0 long tasks; 0 long tasks | 10 (max 503 ms, 2.3 s); 9 (max 501 ms, 2.1 s) | none > 50 ms |
+
+All four pass. B-LONG went from about ten tasks of up to 0.5 s (the Analysis tabs' computations) to none. B-HOVER is
+about 0.2–0.3 ms higher at p95 (the reply's HUD write comes in a later task of the same frame), well inside budget.
+
+**Left on the page's arrays for P3c3** (with the `datasetCopy` shim and the page's `PlotDataset` arrays, so B-MEM stays
+over budget with the worker): the minimap (`OverviewMinimap.tsx`, `traceSeries` over the pyramid and the dots of an
+unsorted axis; to become a small worker frame, progressive while `built` grows, not done in P3c2), the Y-cursor
+defaults and the edge jump of the Measurements tab (`rangeYMinMax`, `findNextThresholdCrossing` in
+`AnalysisPanel.tsx`), `useResolvedTraces` (the traces the page hands to the layout snapshot and the configs), the data
+table, exports (SVG, PDF, PNG copy, and `drawCursorSnapDots` without `cursorSamples` in the export overlay), the FFT
+handoff, the workspace file, formulas (`evaluateExpressionAsync`), `PlotStageFooter.tsx` and
+`usePlotterStudioHelpers.ts`.
+
+**Measured.** ui: worker 136 PASS, 0 FAIL, 1 XFAIL, 7 NOTE; local 136 PASS, 0 FAIL, 1 XFAIL, 7 NOTE. `npm run check` 147 PASS, 0 FAIL.
+Screenshots (`npm run shots P3c2` against `P3c1`): byte-identical except the `loading` shots (shimmer), the contact
+sheets, and the 1440 `analysis` and full-page `example` shots, which differ only in the footer's commit and hash. A
+first run found the cursor readout and cursor table missing: queries asked before the host was attached were
+dropped; a lane now waits for the host (`whenHost`) instead.

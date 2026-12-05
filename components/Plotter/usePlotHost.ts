@@ -425,6 +425,11 @@ export class PlotHostLink {
     };
   }
 
+  /** Resolves once a host is attached (at once when one is). */
+  whenHost(): Promise<void> {
+    return this.host ? Promise.resolve() : this.hostOpen;
+  }
+
   /** Registers a part of the page that waits on the core, for `whenIdle`; returns the unregister function. */
   addBusy(probe: () => boolean): () => void {
     this.busyProbes.add(probe);

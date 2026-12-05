@@ -30,6 +30,7 @@ export class QueryLane<T extends LaneType> {
   private host: DataHost | null = null;
   private off: (() => void) | null = null;
   private raf = 0;
+  private awaitingHost = false;
   private lost: ReturnType<typeof setTimeout> | null = null;
   private readonly unbusy: () => void;
 
@@ -74,9 +75,14 @@ export class QueryLane<T extends LaneType> {
     if (this.inFlight) return;
     const host = this.link.host;
     if (!host) {
-      // No host yet (or it closed): nothing can answer; the waiting asks resolve with null.
-      for (const w of this.waiting.values()) w.resolve(null);
-      this.waiting.clear();
+      // No host yet (the page mounts before the worker is ready, or it is being reopened): send once it is open.
+      if (!this.awaitingHost && this.waiting.size > 0) {
+        this.awaitingHost = true;
+        void this.link.whenHost().then(() => {
+          this.awaitingHost = false;
+          this.pump(false);
+        });
+      }
       return;
     }
     let pick: [string, Waiting<T>] | null = null;
