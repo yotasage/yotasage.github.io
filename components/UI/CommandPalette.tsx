@@ -19,13 +19,15 @@ interface PaletteActionItem {
   title: string;
   subtitle: string;
   keywords: readonly string[];
+  /** A page command's keys, shown at the right. */
+  keys?: string;
   run: () => void;
 }
 
 type PaletteEntry = CatalogSearchHit | PaletteActionItem;
 
 interface PaletteSection {
-  id: 'tools' | 'pdf' | 'actions';
+  id: 'page' | 'tools' | 'pdf' | 'actions';
   label: string;
   items: PaletteEntry[];
 }
@@ -69,7 +71,7 @@ function ActionBoltIcon() {
 
 export default function CommandPalette() {
   const router = useRouter();
-  const { open, closePalette, triggerRef } = useCommandPalette();
+  const { open, closePalette, triggerRef, getPageCommands } = useCommandPalette();
   const { locale, toggleLocale, t } = useI18n();
   const { setTheme } = useTheme();
   const { toggleWide } = useWideView();
@@ -217,6 +219,15 @@ export default function CommandPalette() {
       : quickActions.slice(0, 5);
 
     const out: PaletteSection[] = [];
+    // The open page's own commands first (the plotter's key table), every one when nothing is typed.
+    const page = open ? getPageCommands() : null;
+    if (page) {
+      const words = q.split(/s+/).filter(Boolean);
+      const items: PaletteActionItem[] = page.items
+        .filter((c) => words.every((w) => `${c.title} ${c.keys ?? ''} ${c.keywords ?? ''}`.toLowerCase().includes(w)))
+        .map((c) => ({ kind: 'action', id: `page:${c.id}`, title: c.title, subtitle: '', keywords: [], keys: c.keys, run: () => { closePalette(); c.run(); } }));
+      if (items.length > 0) out.push({ id: 'page', label: page.label, items });
+    }
     if (toolHits.length > 0) {
       out.push({ id: 'tools', label: t('cmdk.section.tools'), items: toolHits });
     }
@@ -227,7 +238,7 @@ export default function CommandPalette() {
       out.push({ id: 'actions', label: t('cmdk.section.actions'), items: matchedActions });
     }
     return out;
-  }, [query, quickActions, t]);
+  }, [query, quickActions, t, open, getPageCommands, closePalette]);
 
   const flatItems = useMemo<PaletteEntry[]>(
     () => sections.flatMap((section) => section.items),
@@ -313,6 +324,7 @@ export default function CommandPalette() {
     <dialog
       ref={dialogRef}
       data-ds="v2"
+      data-testid="site-command-palette"
       className={styles.dialog}
       aria-label={t('cmdk.title')}
       onClose={() => {
@@ -352,7 +364,7 @@ export default function CommandPalette() {
               <p className={styles.empty}>{t('cmdk.empty', { query: query.trim() })}</p>
             ) : (
               sections.map((section) => (
-                <div key={section.id} className={styles.group}>
+                <div key={section.id} className={styles.group} data-section={section.id}>
                   <div className={styles.groupLabel}>{section.label}</div>
                   {section.items.map((item) => {
                     const idx = runningIndex;
@@ -393,8 +405,9 @@ export default function CommandPalette() {
                         </span>
                         <span className={styles.itemBody}>
                           <span className={styles.itemTitle}>{item.title}</span>
-                          <span className={styles.itemSubtitle}>{item.subtitle}</span>
+                          {item.subtitle && <span className={styles.itemSubtitle}>{item.subtitle}</span>}
                         </span>
+                        {item.kind === 'action' && item.keys && <kbd className={styles.itemMeta}>{item.keys}</kbd>}
                         {item.kind !== 'action' && (
                           <span className={styles.itemMeta}>{item.category}</span>
                         )}

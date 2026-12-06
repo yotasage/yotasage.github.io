@@ -4,7 +4,6 @@ import type { en } from './plotterStudio';
 export const nb: Record<keyof typeof en, string> = {
   'plotter.studio.leftDrawer': 'Data og kurver',
   'plotter.studio.rightDrawer': 'Inspektør',
-  'plotter.studio.commandPalette': 'Kommandopalett',
   'plotter.studio.commandSearch': 'Søk etter kommandoer, maler, moduser, temaer…',
   'plotter.studio.noCommands': 'Ingen treff.',
   'plotter.studio.minimapLabel': 'Oversiktskart — dra eller endre størrelse på visningsvindu',

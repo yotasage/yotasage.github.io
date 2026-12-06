@@ -29,7 +29,7 @@ async function checkLine(page, L) {
   expect(`${L.tag}the tool hint follows the tool, with its keys from the key table`, [
     h0.startsWith(L.cursorsHint) ? '' : `cursors: "${h0.slice(0, 90)}"`,
     h1.startsWith(L.zoomHint) ? '' : `box zoom: "${h1.slice(0, 90)}"`,
-    h0.includes('Middle-drag: ') && h0.includes('Ctrl+Wheel: ') ? '' : `the gestures missing in "${h0}"`,
+    h0.includes('Space: ') && h0.includes('Ctrl+Wheel: ') && h0.includes('Alt+Wheel: ') ? '' : `the gestures missing in "${h0}"`,
   ], `"${h1.slice(0, 70)}…"`);
 
   // --- the A/B readout with the deltas ---
@@ -146,7 +146,7 @@ export async function runStatusNb(browser, base) {
 
 const EN = {
   tag: '',
-  cursorsHint: 'Cursors and selection (1): drag A or B to measure',
+  cursorsHint: 'Cursors and selection (V / 1): drag A or B to measure',
   zoomHint: 'Box zoom (Z / 2): drag a box to zoom · Middle-drag: Pan in X and Y',
   saving: 'Saving…',
   saved: 'Saved',
@@ -156,7 +156,7 @@ const EN = {
 };
 const NB = {
   tag: 'nb: ',
-  cursorsHint: 'Markører og utvalg (1): dra A eller B for å måle',
+  cursorsHint: 'Markører og utvalg (V / 1): dra A eller B for å måle',
   zoomHint: 'Rammezoom (Z / 2): dra en ramme for å zoome · Middle-drag: Panorer i X og Y',
   saving: 'Lagrer…',
   saved: 'Lagret',

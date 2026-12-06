@@ -103,7 +103,7 @@ export function useCanvasKeyboard(o: Options) {
       c.drag.update(p.figure);
       return;
     }
-    if (!c.selectedItem) {
+    if (!c.selectedItem && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { // + and - are the page's keys (X3a)
       const lim = viewKeyLimits(e.key, e.shiftKey, layout);
       if (lim) {
         e.preventDefault();

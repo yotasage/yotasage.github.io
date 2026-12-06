@@ -210,9 +210,9 @@ async function toolbarKeys(page) {
   // File menu: the data table, a dialog with its focus kept inside and given back.
   out.push(await menuChoose(page, 'plotter-tb-file-more', 'plotter-tb-data-table'));
   out.push(...(await dialogKeys(page, '[data-testid=plotter-data-table-modal]', 'plotter-tb-file-more')));
-  // More menu: the command palette.
+  // More menu: the site's command palette with the Plotter group (X3a).
   out.push(await menuChoose(page, 'plotter-tb-more', 'plotter-open-palette'));
-  out.push(...(await dialogKeys(page, '[data-testid=plotter-command-palette]', 'plotter-tb-more')));
+  out.push(...(await dialogKeys(page, '[data-testid=site-command-palette][open]', 'plotter-tb-more')));
   // Help: the shortcut sheet by Enter on its button.
   await page.focus('[data-testid=plotter-open-shortcuts]');
   await page.keyboard.press('Enter');
@@ -304,10 +304,10 @@ async function canvasKeys(page) {
     /Cursor A at /.test(lastText) && /ΔX/.test(lastText) ? '' : `text "${lastText}"`,
   ], `${live.length} changes in ${(((live.at(-1)?.t ?? tStart) - tStart) / 1000).toFixed(1)} s: "${lastText}"`);
 
-  // A marker (M over the plot) moved by a held ArrowUp is one undo entry; Ctrl+Z puts it back.
+  // A marker (Shift+M over the plot) moved by a held ArrowUp is one undo entry; Ctrl+Z puts it back.
   st = await readState(page);
   await hover(page, 0.45, 0.4);
-  await page.keyboard.press('m');
+  await page.keyboard.press('Shift+M');
   r = await settle(page, st, (s) => s.figure.markers.length === st.figure.markers.length + 1);
   const mk = r.state?.figure.markers.at(-1);
   await page.focus(CANVAS);

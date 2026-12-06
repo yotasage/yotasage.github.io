@@ -45,16 +45,32 @@ test('key presses map to their actions', () => {
   assert.equal(keyAction(ev('Z', { ctrl: true, shift: true })), 'edit.redo');
   assert.equal(keyAction(ev('y', { ctrl: true })), 'edit.redo');
   assert.equal(keyAction(ev('C', { ctrl: true, shift: true })), 'file.copyPng');
-  assert.equal(keyAction(ev('ArrowLeft', { alt: true })), 'view.back');
-  assert.equal(keyAction(ev(']', { alt: true })), 'view.forward');
+  // ux.md §3's map (X3a): a key does the same wherever the pointer is.
+  assert.equal(keyAction(ev('v')), 'tool.cursors');
+  assert.equal(keyAction(ev('h')), 'tool.pan');
+  assert.equal(keyAction(ev('m')), 'tool.marker');
+  assert.equal(keyAction(ev('V', { shift: true })), 'cursor.vAtPointer');
+  assert.equal(keyAction(ev('H', { shift: true })), 'cursor.hAtPointer');
+  assert.equal(keyAction(ev('M', { shift: true })), 'marker.atPointer');
+  assert.equal(keyAction(ev('b')), 'view.back');
+  assert.equal(keyAction(ev('B', { shift: true })), 'view.forward');
+  assert.equal(keyAction(ev('ArrowLeft', { alt: true })), null);
+  assert.equal(keyAction(ev('+')), 'view.zoomIn');
+  assert.equal(keyAction(ev('=')), 'view.zoomIn');
+  assert.equal(keyAction(ev('-')), 'view.zoomOut');
+  assert.equal(keyAction(ev('o', { ctrl: true })), 'file.open');
+  assert.equal(keyAction(ev('s', { ctrl: true })), 'file.save');
+  assert.equal(keyAction(ev('e', { ctrl: true })), 'file.export');
+  assert.equal(keyAction({ ...ev('å'), code: 'BracketLeft' }), 'marker.peak');
+  assert.equal(keyAction({ ...ev('{', { shift: true }), code: 'BracketLeft' }), 'marker.pit');
   assert.equal(keyAction(ev('?', { shift: true })), 'help.shortcuts');
   assert.equal(keyAction(ev('Escape')), 'edit.escape');
   assert.equal(keyAction(ev('Backspace')), 'edit.delete');
   assert.equal(keyAction(ev('r')), 'view.fit');
   assert.equal(keyAction(ev('r', { ctrl: true })), null);
-  // V, H and M depend on the pointer and are handled before the table (listed, not matched).
-  assert.equal(keyAction(ev('v')), null);
-  assert.equal(keyAction(ev('m')), null);
+  // Ctrl+K is the site palette's (D27, F21) and Space is held (usePlotKeys.ts): listed, not matched.
+  assert.equal(keyAction(ev('k', { ctrl: true })), null);
+  assert.equal(keyAction(ev(' ')), null);
   assert.equal(keyName(ev('ArrowLeft', { shift: true })), 'Shift+Left');
 });
 

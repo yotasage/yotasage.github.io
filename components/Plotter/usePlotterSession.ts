@@ -29,9 +29,24 @@ import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types'
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
 import type * as WorkspaceModule from '../../lib/plotter/workspace';
-import { isTextEntry, useFieldCommits } from './useFieldCommits';
-import { keyAction, keyHint } from '../../lib/plotter/keys';
+import { useFieldCommits } from './useFieldCommits';
+import { keyHint } from '../../lib/plotter/keys';
 import type { PlotHostLink } from './usePlotHost';
+
+/** `localStorage` hint of whether the last visit left a saved session ('1'), none ('0'), or unknown (null). */
+const SESSION_HINT_KEY = 'ys.plotter.session';
+const START_WAIT_MS = 200;
+function readSessionHint(): '0' | '1' | null {
+  try {
+    const v = window.localStorage.getItem(SESSION_HINT_KEY);
+    return v === '0' || v === '1' ? v : null;
+  } catch {
+    return '1'; // no storage to ask: wait for the restore as before
+  }
+}
+function writeSessionHint(has: boolean): void {
+  try { window.localStorage.setItem(SESSION_HINT_KEY, has ? '1' : '0'); } catch { /* no storage */ }
+}
 
 /**
  * The workspace file's reader and writer with their checks (validateFigure.ts), loaded on first use (P5): the restore
@@ -214,20 +229,6 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   const zoomBack = useCallback(() => { flushNudge(); plotHost.animateNext(); dispatch({ type: 'zoomBack' }); }, [flushNudge, plotHost]);
   const zoomForward = useCallback(() => { flushNudge(); plotHost.animateNext(); dispatch({ type: 'zoomForward' }); }, [flushNudge, plotHost]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // A text field keeps its keys (its own text undo); a slider or checkbox does not.
-      if (isTextEntry(e.target) || (e.target as HTMLElement | null)?.tagName === 'SELECT') return;
-      // The keys are the key table's (lib/plotter/keys.ts).
-      const act = keyAction(e);
-      if (act === 'edit.undo') { e.preventDefault(); undo(); }
-      else if (act === 'edit.redo') { e.preventDefault(); redo(); }
-      else if (act === 'view.back') { e.preventDefault(); zoomBack(); }
-      else if (act === 'view.forward') { e.preventDefault(); zoomForward(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, zoomBack, zoomForward]);
 
   // --- D37 feedback: the status line for 2 s and one flash of the items the step touched ---
   const labelText = useCallback((l: HistoryLabel) => t(l.key, l.params), [t]);
@@ -307,8 +308,15 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   // the datasets its store lacks, a chunk per slice. Saving starts only once the restore has finished, so a slow
   // restore is never overwritten. Without IndexedDB, small sessions go to `localStorage` as before. ---
   const [restoreDone, setRestoreDone] = useState(false);
+  // When the start screen may show (X3a): at once when the last visit left no session (the hint says '0'), after at most
+  // START_WAIT_MS when the hint is missing (a first visit: opening IndexedDB in a new profile can take 300 ms), and only
+  // after the restore when a session was saved. A restore that finds a session still replaces the start screen.
+  const [startReady, setStartReady] = useState(false);
   useEffect(() => {
     let active = true;
+    const hint = readSessionHint();
+    const wait = hint === '0' ? 0 : hint === null ? START_WAIT_MS : -1;
+    const waitTimer = wait >= 0 ? window.setTimeout(() => { if (active) setStartReady(true); }, wait) : 0;
     const ws = loadWorkspaceModule();
     void (async () => {
       try {
@@ -329,16 +337,17 @@ export function usePlotterSession(plotHost: PlotHostLink) {
           setDatasetsRaw(saved.datasets);
           dispatchRaw({ type: 'load', session: saved.session });
           for (const a of queued) dispatchRaw(a);
-        }
+        } else if (!saved) writeSessionHint(false);
       } catch {
         // A damaged autosave: start fresh (the next save replaces it)
       }
       if (active) {
         pendingRef.current = null;
         setRestoreDone(true);
+        setStartReady(true);
       }
     })();
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(waitTimer); };
   }, [plotHost]);
 
   // The status line's saved state (U3b, design.md §10): "Saving…" from a change until its save is written, then "Saved";
@@ -349,7 +358,11 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     if (!restoreDone) return;
     const seq = ++saveSeqRef.current;
     setSaveState('saving');
-    const done = (state: 'saved' | 'unsaved') => { if (saveSeqRef.current === seq) setSaveState(state); };
+    const done = (state: 'saved' | 'unsaved') => {
+      if (saveSeqRef.current !== seq) return;
+      setSaveState(state);
+      if (state === 'saved') writeSessionHint(datasets.length > 0);
+    };
     const timer = window.setTimeout(async () => {
       const ws = await loadWorkspaceModule();
       void plotHost.save(ws.serializeSessionMeta(session, []), datasets.map((d) => d.id)).then((ok) => {
@@ -365,6 +378,7 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   return {
     saveState,
     restoreDone,
+    startReady,
     datasets,
     setDatasets,
     traces,

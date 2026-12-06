@@ -32,6 +32,7 @@ import {
 } from './PlotterIcons';
 import { Bookmarks, Btn, OPEN_ACCEPT, PLOT_MODES, SNAPS, TOOLS, pasteData } from './PlotStageToolbar';
 import ToolbarMenu, { MenuItem, useCloseMenu } from './ToolbarMenu';
+import { useCommandPalette } from '../../lib/ui/commandPalette';
 import type { PlotterController } from './usePlotterController';
 
 type Key = Parameters<PlotterController['t']>[0];
@@ -88,6 +89,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  */
 export default function PhoneTopBar({ c }: { c: PlotterController }) {
   const { t, sess, ui, data, edits } = c;
+  const { openPalette } = useCommandPalette();
   const { figure, cursors, stage: history } = sess;
   const openRef = useRef<HTMLInputElement | null>(null);
   const wsRef = useRef<HTMLInputElement | null>(null);
@@ -227,7 +229,7 @@ export default function PhoneTopBar({ c }: { c: PlotterController }) {
               }}
             />
             <Item label={t('plotter.shortcuts.title')} icon={<IconHelpCircle />} testId="plotter-open-shortcuts" onClick={() => ui.setShortcutsOpen(true)} />
-            <Item label={t('plotter.tb.palette')} icon={<IconCommand />} testId="plotter-open-palette" onClick={() => ui.setPaletteOpen(true)} />
+            <Item label={t('plotter.tb.palette')} icon={<IconCommand />} testId="plotter-open-palette" onClick={() => openPalette()} />
           </Section>
         </div>
       </ToolbarMenu>

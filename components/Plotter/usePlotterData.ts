@@ -50,7 +50,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
   // for it; anything opened from it starts a new workspace, and any open closes it.
   const recent = useRecentFiles(plotHost);
   const [startAsked, setStartAsked] = useState(false);
-  const startShown = startAsked || (sess.restoreDone && datasets.length === 0);
+  const startShown = startAsked || (sess.startReady && datasets.length === 0);
   const startRef = useRef(startShown);
   startRef.current = startShown;
   const start = useMemo(

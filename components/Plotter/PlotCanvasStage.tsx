@@ -9,9 +9,8 @@ import {
   AxisTextHit,
   SnappedPoint,
   findSubplotAtPx,
-  hitTestAxisStrip,
 } from '../../lib/plotter/interaction';
-import { PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
+import { PlotLayout } from '../../lib/plotter/layout';
 import {
   ArrowDraft,
   CanvasOverlayState,
@@ -29,7 +28,7 @@ import {
   PlotMarker,
   formatEng,
 } from '../../lib/plotter/types';
-import { keyAction } from '../../lib/plotter/keys';
+import { zoomAround } from '../../lib/plotter/wheel';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -42,6 +41,8 @@ import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import { useCanvasTouch } from './useCanvasTouch';
 import { useCanvasKeyboard } from './useCanvasKeyboard';
+import { useRegisterActions, type PlotActionsRef } from './usePlotKeys';
+import { usePlotWheel } from './usePlotWheel';
 import type { PlotHostLink } from './usePlotHost';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
@@ -88,7 +89,10 @@ interface PlotCanvasStageProps {
   onResetZoom: () => void;
   onCopyPng: () => void;
   onOpenShortcuts: () => void;
-  onOpenCommandPalette: () => void;
+  /** The key table's actions (X3a): the stage registers its own. */
+  actions: PlotActionsRef;
+  /** A plain wheel over the plot (D38): the status line shows how to zoom and pan. */
+  onWheelHint: () => void;
   onDropFiles: (files: FileList | File[]) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
@@ -140,7 +144,8 @@ export default function PlotCanvasStage({
   onResetZoom,
   onCopyPng,
   onOpenShortcuts,
-  onOpenCommandPalette,
+  actions,
+  onWheelHint,
   onDropFiles,
   onPinPeaks,
   onShadeAB,
@@ -395,217 +400,8 @@ export default function PlotCanvasStage({
     drawOverlayNow();
   }, [drawOverlayNow]);
 
-  // Wheel listener: direct axis-strip wheel zoom + Ctrl+Wheel X zoom + Alt+Wheel Y zoom + Shift+Wheel pan
-  useEffect(() => {
-    const canvas = overlayCanvasRef.current;
-    if (!canvas) return;
-    const onWheel = (e: WheelEvent) => {
-      const layout = layoutRef.current;
-      if (!layout || layout.subplots.length === 0 || layout.isHistogram) return;
-      const rect = canvas.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-
-      const axisHit = !e.ctrlKey && !e.altKey && !e.shiftKey ? hitTestAxisStrip(px, py, layout) : null;
-      if (!axisHit && !e.ctrlKey && !e.altKey && !e.shiftKey) return;
-
-      e.preventDefault();
-      const sub =
-        (axisHit ? axisHit.subplot : findSubplotAtPx(px, py, layout)) ??
-        layout.subplots[0];
-
-      if (e.shiftKey && !e.ctrlKey && !e.altKey) {
-        const deltaFrac = (e.deltaY !== 0 ? e.deltaY : e.deltaX) * 0.0012;
-        if (layout.xDomain.log) {
-          const l0 = Math.log10(Math.max(1e-30, layout.xDomain.min));
-          const l1 = Math.log10(Math.max(1e-30, layout.xDomain.max));
-          const shift = deltaFrac * (l1 - l0);
-          nudge({ xLim: [Math.pow(10, l0 + shift), Math.pow(10, l1 + shift)] });
-        } else {
-          const shift = deltaFrac * (layout.xDomain.max - layout.xDomain.min);
-          nudge({ xLim: [layout.xDomain.min + shift, layout.xDomain.max + shift] });
-        }
-        return;
-      }
-
-      const factor = e.deltaY > 0 ? 1.18 : 0.85;
-      const zoomYRight = axisHit?.axis === 'yRight';
-      const zoomYLeft = e.altKey || axisHit?.axis === 'yLeft';
-      const zoomX = e.ctrlKey || axisHit?.axis === 'x';
-
-      if ((zoomYLeft || zoomYRight) && sub.kind === 'analog') {
-        const yDom = zoomYRight && sub.yRight ? sub.yRight : sub.yLeft;
-        const clampedPy = Math.max(sub.y, Math.min(sub.y + sub.height, py));
-        const anchor = mapPxToValue(clampedPy, yDom, sub.y, sub.height, true);
-        let newMin: number;
-        let newMax: number;
-        if (yDom.log) {
-          const la = Math.log10(Math.max(1e-30, anchor));
-          const l0 = Math.log10(Math.max(1e-30, yDom.min));
-          const l1 = Math.log10(Math.max(1e-30, yDom.max));
-          newMin = Math.pow(10, la - (la - l0) * factor);
-          newMax = Math.pow(10, la + (l1 - la) * factor);
-        } else {
-          newMin = anchor - (anchor - yDom.min) * factor;
-          newMax = anchor + (yDom.max - anchor) * factor;
-        }
-        if (newMax > newMin) {
-          if (zoomYRight) {
-            nudge({ yRightLim: [newMin, newMax] });
-          } else if (layout.subplots.length > 1) {
-            nudge({
-              subplotConfigs: {
-                ...(figure.subplotConfigs ?? {}),
-                [sub.index]: { ...(figure.subplotConfigs?.[sub.index] ?? {}), yLeftLim: [newMin, newMax] },
-              },
-            });
-          } else {
-            nudge({ yLeftLim: [newMin, newMax] });
-          }
-        }
-        return;
-      }
-
-      if (zoomX) {
-        const clampedPx = Math.max(sub.x, Math.min(sub.x + sub.width, px));
-        const anchor = mapPxToValue(clampedPx, layout.xDomain, sub.x, sub.width);
-        let newMin: number;
-        let newMax: number;
-        if (layout.xDomain.log) {
-          const la = Math.log10(Math.max(1e-30, anchor));
-          const l0 = Math.log10(Math.max(1e-30, layout.xDomain.min));
-          const l1 = Math.log10(Math.max(1e-30, layout.xDomain.max));
-          newMin = Math.pow(10, la - (la - l0) * factor);
-          newMax = Math.pow(10, la + (l1 - la) * factor);
-        } else {
-          newMin = anchor - (anchor - layout.xDomain.min) * factor;
-          newMax = anchor + (layout.xDomain.max - anchor) * factor;
-        }
-        if (newMax > newMin) nudge({ xLim: [newMin, newMax] });
-      }
-    };
-    canvas.addEventListener('wheel', onWheel, { passive: false });
-    return () => canvas.removeEventListener('wheel', onWheel);
-  }, [nudge, figure.subplotConfigs]);
-
-  // Tool, Studio & Marker Peak/Pit Jump keyboard shortcuts
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Every key here is looked up in the key table (lib/plotter/keys.ts); V, H and M depend on the pointer (X3).
-      const act = keyAction(e);
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (act === 'help.palette') {
-        e.preventDefault();
-        e.stopPropagation();
-        onOpenCommandPalette();
-        return;
-      }
-      if (act === 'file.copyPng') {
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-          e.preventDefault();
-          onCopyPng();
-        }
-        return;
-      }
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // A dialog, menu, list or open select keeps its own keys (type-ahead, Escape) (U6a).
-      if ((e.target as Element | null)?.closest?.('[role=dialog],[role=menu],[role=listbox],[role=combobox][aria-expanded=true]')) return;
-
-      // Directional Peak / Pit Marker Jump: [ / ] (Peak Left/Right) and Shift+[ / Shift+] (Pit Left/Right)
-      if (selectedItem?.kind === 'marker' && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
-        e.preventDefault();
-        const dir: ExtremumDirection = e.code === 'BracketLeft' ? 'left' : 'right';
-        const kind: ExtremumKind = e.shiftKey ? 'pit' : 'peak';
-        onJumpMarkerExtremum(selectedItem.id, dir, kind);
-        return;
-      }
-
-      const k = e.key.toLowerCase();
-      if (k === 'h' || k === 'v') {
-        const pt = hoverPxRef.current;
-        const layout = layoutRef.current;
-        if (pt && layout && layout.subplots.length > 0) {
-          const created = createCursorAtPointer(cursorsRef.current, k, pt.x, pt.y, layout);
-          if (created) {
-            e.preventDefault();
-            onUpdateCursors(created.patch);
-            onSelectItem({ kind: 'cursor', id: created.newCursor.id });
-            return;
-          }
-        }
-        if (k === 'v') { setTool('cursors'); return; }
-        setTool('pan');
-        return;
-      }
-      if (k === 'm') {
-        const pt = hoverPxRef.current;
-        const layout = layoutRef.current;
-        if (pt && layout && layout.subplots.length > 0) {
-          const sub = findSubplotAtPx(pt.x, pt.y, layout);
-          if (sub && sub.kind === 'analog') {
-            // The core's snapped point (the latest move's when the pointer has not moved since, else asked now).
-            e.preventDefault();
-            void hoverAt(plotHost, { px: pt.x, py: pt.y, snapMode, selectedTraceId, want: { samples: true, snap: true, hit: false } }).then((r) => {
-              const snapped = snapPointOf(r?.snap ?? null, tracesRef.current);
-              if (!snapped) return setTool('marker');
-              const newMarker = markerAt(figure, snapped, '#dc2626');
-              onUpdateFigure({ markers: [...figure.markers, newMarker] });
-              onSelectItem({ kind: 'marker', id: newMarker.id });
-            });
-            return;
-          }
-        }
-        setTool('marker');
-        return;
-      }
-
-      if (act?.startsWith('tool.')) { setTool(act.slice(5) as InteractionTool); return; }
-      switch (act) {
-        case 'cursors.toggle': e.preventDefault(); onUpdateCursors({ enabled: !cursors.enabled }); return;
-        case 'grid.toggle': e.preventDefault(); onUpdateFigure({ showGrid: !figure.showGrid }); return;
-        case 'snap.cycle': e.preventDefault(); cycleSnapMode(); return;
-        case 'view.fullscreen': e.preventDefault(); setIsFullscreen((v) => !v); return;
-        case 'view.fit': e.preventDefault(); onResetZoom(); return;
-        case 'help.shortcuts': e.preventDefault(); onOpenShortcuts(); return;
-        case 'edit.delete':
-          if (selectedItems.length > 0 || selectedItem) {
-            e.preventDefault();
-            onDeleteSelectedItems();
-          }
-          return;
-        case 'edit.escape':
-          setContextMenu(null);
-          setAxisPopover(null);
-          setInlineEdit(null);
-          setIsFullscreen(false);
-          onSelectItem(null);
-          setTool('cursors');
-          return;
-        default:
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [
-    selectedItem,
-    selectedItems.length,
-    figure.markers,
-    figure.showGrid,
-    cursors.enabled,
-    snapMode,
-    selectedTraceId,
-    cycleSnapMode,
-    onUpdateFigure,
-    onUpdateCursors,
-    onSelectItem,
-    onDeleteSelectedItems,
-    onJumpMarkerExtremum,
-    onResetZoom,
-    onOpenShortcuts,
-    onOpenCommandPalette,
-    onCopyPng,
-  ]);
+  // The wheel (X3a, D38): every action needs a modifier; a plain wheel shows the hint (usePlotWheel.ts).
+  usePlotWheel({ canvasRef: overlayCanvasRef, layoutRef, figure, nudge, onHint: onWheelHint });
 
   const pointer = usePlotCanvasPointer({
     plotHost,
@@ -650,6 +446,100 @@ export default function PlotCanvasStage({
 
   // Touch (U5b): one finger the active tool, two fingers pan and pinch, long press a cursor, double tap Fit.
   const touch = useCanvasTouch({ canvasRef: overlayCanvasRef, layoutRef, figure, cursors, drag: history.drag, pointer, onUpdateCursors, onSelectItem });
+
+  // The stage's actions of the key table (X3a): the one key handler (usePlotKeys.ts) and the site palette run these.
+  // Keys that place something use the pointer when it is over the plot, else the centre of the first plot.
+  const placeAt = () => {
+    const layout = layoutRef.current;
+    if (!layout || layout.subplots.length === 0 || layout.isHistogram) return null;
+    const pt = hoverPxRef.current;
+    if (pt && findSubplotAtPx(pt.x, pt.y, layout)) return { pt, layout };
+    const sub = layout.subplots.find((p) => p.kind === 'analog') ?? layout.subplots[0];
+    return { pt: { x: sub.x + sub.width / 2, y: sub.y + sub.height / 2 }, layout };
+  };
+  const cursorHere = (k: 'v' | 'h') => {
+    const at = placeAt();
+    const created = at ? createCursorAtPointer(cursorsRef.current, k, at.pt.x, at.pt.y, at.layout) : null;
+    if (!created) return false;
+    onUpdateCursors(created.patch);
+    onSelectItem({ kind: 'cursor', id: created.newCursor.id });
+  };
+  const markerHere = () => {
+    const at = placeAt();
+    const sub = at ? findSubplotAtPx(at.pt.x, at.pt.y, at.layout) : null;
+    if (!at || !sub || sub.kind !== 'analog') return false;
+    // The core's snapped point (the latest move's when the pointer has not moved since, else asked now).
+    void hoverAt(plotHost, { px: at.pt.x, py: at.pt.y, snapMode, selectedTraceId, want: { samples: true, snap: true, hit: false } }).then((r) => {
+      const snapped = snapPointOf(r?.snap ?? null, tracesRef.current);
+      if (!snapped) return;
+      const newMarker = markerAt(figure, snapped, '#dc2626');
+      onUpdateFigure({ markers: [...figure.markers, newMarker] });
+      onSelectItem({ kind: 'marker', id: newMarker.id });
+    });
+  };
+  const zoomKey = (f: number) => {
+    const layout = layoutRef.current;
+    const d = layout && !layout.isHistogram && layout.subplots.length > 0 ? layout.xDomain : null;
+    const lim = d ? zoomAround(d.min, d.max, d.log ? Math.sqrt(d.min * d.max) : (d.min + d.max) / 2, f, d.log) : null;
+    if (!lim) return false;
+    nudge({ xLim: lim });
+  };
+  const jump = (kind: ExtremumKind) => (e?: KeyboardEvent) => {
+    if (selectedItem?.kind !== 'marker' || !e) return false;
+    const dir: ExtremumDirection = e.code === 'BracketLeft' || e.key === '[' || e.key === '{' ? 'left' : 'right';
+    onJumpMarkerExtremum(selectedItem.id, dir, kind);
+  };
+  const spaceFrom = useRef<InteractionTool | null>(null);
+  useRegisterActions(actions, {
+    'tool.cursors': () => setTool('cursors'),
+    'tool.zoom': () => setTool('zoom'),
+    'tool.pan': () => setTool('pan'),
+    'tool.marker': () => setTool('marker'),
+    'tool.textbox': () => setTool('textbox'),
+    'tool.arrow': () => setTool('arrow'),
+    'tool.span': () => setTool('span'),
+    // Space held (D28): Pan from any tool; the tool comes back on release.
+    'tool.spacePan': (held) => {
+      if (held && spaceFrom.current === null && tool !== 'pan') {
+        spaceFrom.current = tool;
+        setTool('pan');
+        setCursorStyle('grab'); // at once, not at the next pointer move
+      } else if (!held && spaceFrom.current !== null) {
+        setTool(spaceFrom.current);
+        spaceFrom.current = null;
+        setCursorStyle('default');
+      }
+    },
+    'cursor.vAtPointer': () => cursorHere('v'),
+    'cursor.hAtPointer': () => cursorHere('h'),
+    'marker.atPointer': markerHere,
+    'cursors.toggle': () => onUpdateCursors({ enabled: !cursorsRef.current.enabled }),
+    'grid.toggle': () => onUpdateFigure({ showGrid: !figure.showGrid }),
+    'snap.cycle': () => cycleSnapMode(),
+    'view.fullscreen': () => setIsFullscreen((v) => !v),
+    'view.fit': () => onResetZoom(),
+    'view.zoomIn': () => zoomKey(1 / 1.25),
+    'view.zoomOut': () => zoomKey(1.25),
+    'help.shortcuts': () => onOpenShortcuts(),
+    'file.copyPng': () => onCopyPng(),
+    'edit.delete': () => {
+      if (selectedItems.length === 0 && !selectedItem) return false;
+      onDeleteSelectedItems();
+    },
+    // Esc: cancel the running gesture (restores the state from pointer-down), else clear the selection (ux.md §3).
+    'edit.escape': () => {
+      if (pointer.cancelGesture()) return;
+      setContextMenu(null);
+      setAxisPopover(null);
+      setInlineEdit(null);
+      setIsFullscreen(false);
+      onSelectItem(null);
+      setTool('cursors');
+      return false;
+    },
+    'marker.peak': jump('peak'),
+    'marker.pit': jump('pit'),
+  });
 
 
   const commitInlineEdit = () => {

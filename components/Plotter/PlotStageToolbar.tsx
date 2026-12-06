@@ -43,6 +43,8 @@ import {
   IconX,
 } from './PlotterIcons';
 import ToolbarMenu, { MenuItem, MenuSeparator, useCloseMenu } from './ToolbarMenu';
+import { useCommandPalette } from '../../lib/ui/commandPalette';
+import { useRegisterActions } from './usePlotKeys';
 import type { PlotterController } from './usePlotterController';
 
 /** Every plot type, in the order the mode menu lists them; the first four are also the segmented control's. */
@@ -187,6 +189,7 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
   const { t, sess, ui, data, edits } = c;
   const { figure, cursors, stage: history } = sess;
   const openRef = useRef<HTMLInputElement | null>(null);
+  const { openPalette } = useCommandPalette();
   const wsRef = useRef<HTMLInputElement | null>(null);
   const snapMode = cursors.snapMode ?? 'free';
   const pins = figure.markers.length + figure.annotations.length + figure.spans.length;
@@ -195,6 +198,8 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
   const setMode = (mode: PlotMode) => sess.updateFigure({ mode });
 
   const paste = () => pasteData(c);
+  // Ctrl+O and the palette's Open and Paste (X3a): the file input lives here.
+  useRegisterActions(c.actions, { 'file.open': () => openRef.current?.click(), 'file.paste': paste });
 
   return (
     <div className={s.wrap}>
@@ -392,7 +397,7 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
             {t('plotter.annot.clearAll')}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<IconCommand />} keys={keyHint('help.palette')} testId="plotter-open-palette" onSelect={() => ui.setPaletteOpen(true)}>
+          <MenuItem icon={<IconCommand />} keys={keyHint('help.palette')} testId="plotter-open-palette" onSelect={() => openPalette(document.querySelector<HTMLButtonElement>('[data-testid=plotter-tb-more]'))}>
             {t('plotter.tb.palette')}
           </MenuItem>
         </ToolbarMenu>

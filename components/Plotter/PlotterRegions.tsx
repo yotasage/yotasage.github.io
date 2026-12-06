@@ -4,7 +4,7 @@ import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageToolbar from './PlotStageToolbar';
 import Inspector, { focusInspector, openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
-import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
+import { AnalysisPanel, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
 
 /*
@@ -98,7 +98,8 @@ export function PlotterStageRegion({ c, onOpenMeasure, phone }: RegionProps & { 
         onResetZoom={sess.resetView}
         onCopyPng={edits.handleCopyPng}
         onOpenShortcuts={() => ui.setShortcutsOpen(true)}
-        onOpenCommandPalette={() => ui.setPaletteOpen(true)}
+        actions={c.actions}
+        onWheelHint={() => ui.showNotice(c.t('plotter.status.wheelHint'))}
         onDropFiles={data.handleUploadFiles}
         onPinPeaks={edits.handlePinPeaks}
         onShadeAB={edits.handleShadeAB}
@@ -180,7 +181,7 @@ export function PlotterRightRegion({ c }: RegionProps) {
 
 /** Dialogs (each mounted from its first opening on, P5) and the toasts. */
 export function PlotterOverlays({ c }: RegionProps) {
-  const { sess, ui, data, edits, mounted } = c;
+  const { sess, ui, data, mounted } = c;
   return (
     <>
       {mounted.export && <ExportModal
@@ -195,7 +196,6 @@ export function PlotterOverlays({ c }: RegionProps) {
         onClose={() => ui.setExportOpen(false)}
       />}
       {mounted.shortcuts && <ShortcutsModal open={ui.shortcutsOpen} onClose={() => ui.setShortcutsOpen(false)} />}
-      {mounted.palette && <CommandPalette open={ui.paletteOpen} commands={edits.studioCommands} onClose={() => ui.setPaletteOpen(false)} />}
       {mounted.dataTable && <DataTableDrawer
         open={ui.dataTableOpen}
         traces={c.resolvedTraces}

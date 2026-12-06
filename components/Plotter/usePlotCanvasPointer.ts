@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { POINTER_DRAGS } from '../../lib/plotter/session';
 import { gestureLabel } from '../../lib/plotter/undoLabels';
 import {
@@ -217,15 +217,12 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     setCursorStyle('default');
     scheduleOverlayRedraw();
   };
-  const abortRef = useRef(abortDrag);
-  abortRef.current = abortDrag;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dragRef.current) abortRef.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+  /** Esc of the key table (X3a, usePlotKeys.ts): true when a drag was running and is now undone. */
+  const cancelGesture = () => {
+    if (!dragRef.current) return false;
+    abortDrag();
+    return true;
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     downRef.current = e.pointerId;
@@ -954,6 +951,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
   };
 
   return {
+    cancelGesture,
     handlePointerDown,
     handlePointerMove,
     finishDrag,

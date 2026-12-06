@@ -29,7 +29,6 @@ import type MeasureChipsComponent from './MeasureChips';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
-import type CommandPaletteComponent from './CommandPalette';
 import type CsvImportModalComponent from './CsvImportModal';
 import type DataTableDrawerComponent from './DataTableDrawer';
 import type ExportModalComponent from './ExportModal';
@@ -142,12 +141,6 @@ export const ExportModal = dynamic(
 export const ShortcutsModal = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./ShortcutsModal') as Promise<{ default: typeof ShortcutsModalComponent }>,
-  { ssr: false, loading: () => <Loading float /> },
-);
-
-export const CommandPalette = dynamic(
-  // @ts-expect-error TS2835, see above.
-  () => import('./CommandPalette') as Promise<{ default: typeof CommandPaletteComponent }>,
   { ssr: false, loading: () => <Loading float /> },
 );
 

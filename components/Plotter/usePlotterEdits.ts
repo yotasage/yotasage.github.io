@@ -17,7 +17,6 @@ import {
   buildCursorSpan,
   buildPeakMarkers,
   buildRiseTimeNote,
-  buildStudioCommands,
   type RiseNoteData,
   studioRange,
   duplicateCanvasItem,
@@ -44,9 +43,7 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
   const router = useRouter();
   const { traces, figure, cursors, editDoc, traceName } = sess;
   const { updateFigure: handleUpdateFigure, updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
-  const { resetView: handleResetZoom } = sess;
   const { selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem, pushToast, setCopiedPng, setParseError } = ui;
-  const { setRightCollapsed, setExportOpen, setDataTableOpen, setShortcutsOpen } = ui;
 
   const handleUpdateTrace = useCallback(
     (id: string, patch: Partial<TraceConfig>) => {
@@ -259,37 +256,12 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
     [t]
   );
 
-  const studioCommands = useMemo(
-    () =>
-      buildStudioCommands({
-        onResetZoom: handleResetZoom,
-        onToggleCursors: () => handleUpdateCursors({ enabled: !cursors.enabled }),
-        onToggleYCursors: () => handleUpdateCursors({ yEnabled: !cursors.yEnabled }),
-        onToggleGrid: () => handleUpdateFigure({ showGrid: !figure.showGrid }),
-        onToggleMiniFft: () =>
-          handleUpdateFigure({
-            miniFft: { enabled: !(figure.miniFft?.enabled ?? false), window: figure.miniFft?.window ?? 'full', traceId: figure.miniFft?.traceId ?? null },
-          }),
-        onToggleFullscreen: () => setRightCollapsed((v) => !v),
-        onOpenExport: () => setExportOpen(true),
-        onOpenDataTable: () => setDataTableOpen(true),
-        onOpenShortcuts: () => setShortcutsOpen(true),
-        onCopyPng: () => void handleCopyPng(),
-        onUndo: sess.undo,
-        onRedo: sess.redo,
-        onSetMode: (mode) => handleUpdateFigure({ mode }),
-        onSetTheme: (theme) => handleUpdateFigure({ theme }),
-        onLoadPreset: loadPresetById,
-        presetItems: PLOTTER_PRESETS.map((p) => ({ id: p.id, label: t(p.titleKey as Parameters<typeof t>[0]) })),
-      }),
-    [handleResetZoom, handleUpdateCursors, handleUpdateFigure, handleCopyPng, sess.undo, sess.redo, loadPresetById, cursors.enabled, cursors.yEnabled, figure.showGrid, figure.miniFft, t]
-  );
 
   return {
     handleUpdateTrace, handleSoloTrace, handleToggleTraceVisibility, handleReorderTraces, handleRemoveTrace, handleMoveTraceToSubplot,
     handleRemoveCursor, handleDeleteSelectedItems, handleDuplicateSelected, handleJumpMarkerExtremum,
     handlePinPeaks, handleShadeAB, hasFollowShade, handleToggleFollowShade, handleAnnotateRiseTime,
-    isPaperPreview, togglePaperPreview, handleCopyPng, handleSendToFft, exampleItems, studioCommands,
+    isPaperPreview, togglePaperPreview, handleCopyPng, handleSendToFft, exampleItems,
   };
 }
 

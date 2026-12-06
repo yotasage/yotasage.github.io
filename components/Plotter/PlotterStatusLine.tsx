@@ -62,8 +62,10 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock, phone = fal
 
   return (
     <>
-      {phone && cursors.enabled && !status ? null : status ? (
+      {phone && cursors.enabled && !status && !ui.notice ? null : status ? (
         <span className={shell.statusHint} role="status" data-testid="plotter-undo-status" data-flashed={flashed}>{status}</span>
+      ) : ui.notice ? (
+        <span className={shell.statusHint} role="status" data-testid="plotter-status-notice">{ui.notice}</span>
       ) : (
         <span className={shell.statusHint} data-testid="plotter-status-hint" data-tool={ui.tool} title={hint}>{hint}</span>
       )}

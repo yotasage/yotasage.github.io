@@ -11,23 +11,13 @@ import {
   PLOT_THEMES,
   PlotAnnotation,
   PlotMarker,
-  PlotMode,
   PlotThemeChoice,
   ShadedSpanItem,
   TraceConfig,
 } from '../../lib/plotter/types';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
-import { keyHint } from '../../lib/plotter/keys';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
-export interface StudioCommandItem {
-  id: string;
-  label: string;
-  category: string;
-  shortcut?: string;
-  keywords?: string;
-  run: () => void;
-}
 
 const DEFAULT_PALETTE = PLOT_THEMES['mpl-grid'].palette;
 
@@ -153,91 +143,6 @@ export function buildSlicedDigitalTrace(source: PageTrace, channelId: string, da
   };
 }
 
-/** Build the command list for the Cmd+K / Ctrl+K Studio Command Palette. */
-export function buildStudioCommands(opts: {
-  onResetZoom: () => void;
-  onToggleCursors: () => void;
-  onToggleYCursors: () => void;
-  onToggleGrid: () => void;
-  onToggleMiniFft: () => void;
-  onToggleFullscreen: () => void;
-  onOpenExport: () => void;
-  onOpenDataTable: () => void;
-  onOpenShortcuts: () => void;
-  onCopyPng: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
-  onSetMode: (mode: PlotMode) => void;
-  onSetTheme: (theme: PlotThemeChoice) => void;
-  onLoadPreset: (presetId: string) => void;
-  presetItems: Array<{ id: string; label: string }>;
-}): StudioCommandItem[] {
-  const cmds: StudioCommandItem[] = [
-    { id: 'reset-zoom', label: 'Reset Zoom / Fit All Data', category: 'View', shortcut: keyHint('view.fit'), run: opts.onResetZoom },
-    { id: 'toggle-cursors', label: 'Toggle A/B Vertical Cursors', category: 'Measure', shortcut: keyHint('cursors.toggle'), run: opts.onToggleCursors },
-    { id: 'toggle-y-cursors', label: 'Toggle Y1/Y2 Horizontal Cursors', category: 'Measure', run: opts.onToggleYCursors },
-    { id: 'toggle-grid', label: 'Toggle Major Grid', category: 'View', shortcut: keyHint('grid.toggle'), run: opts.onToggleGrid },
-    { id: 'toggle-mini-fft', label: 'Toggle Live Mini-FFT Spectrum Dock', category: 'Analysis', run: opts.onToggleMiniFft },
-    { id: 'fullscreen', label: 'Toggle Fullscreen Canvas', category: 'View', shortcut: keyHint('view.fullscreen'), run: opts.onToggleFullscreen },
-    { id: 'export', label: 'Open Export Studio (PNG / SVG / PDF / Python / ZIP)', category: 'Export', run: opts.onOpenExport },
-    { id: 'copy-png', label: 'Copy High-DPI PNG to Clipboard', category: 'Export', shortcut: keyHint('file.copyPng'), run: opts.onCopyPng },
-    { id: 'data-table', label: 'Inspect Raw Waveform Data Table', category: 'Data', run: opts.onOpenDataTable },
-    { id: 'shortcuts', label: 'Show Keyboard Shortcuts', category: 'Help', shortcut: keyHint('help.shortcuts'), run: opts.onOpenShortcuts },
-    { id: 'undo', label: 'Undo', category: 'Edit', shortcut: keyHint('edit.undo'), run: opts.onUndo },
-    { id: 'redo', label: 'Redo', category: 'Edit', shortcut: keyHint('edit.redo'), run: opts.onRedo },
-  ];
-
-  const modes: Array<[PlotMode, string]> = [
-    ['line', 'Line Plot'],
-    ['scatter', 'Scatter Plot'],
-    ['step', 'Step Plot'],
-    ['stem', 'Stem Plot'],
-    ['bar', 'Bar Chart'],
-    ['area', 'Area Plot'],
-    ['histogram', 'Histogram + Gaussian'],
-    ['xy', 'X-Y / Lissajous'],
-    ['eye', 'Eye Diagram (Persistence / Uniform)'],
-  ];
-  for (const [m, name] of modes) {
-    cmds.push({
-      id: `mode-${m}`,
-      label: `Plot Mode: ${name}`,
-      category: 'Plot Mode',
-      keywords: `mode ${m}`,
-      run: () => opts.onSetMode(m),
-    });
-  }
-
-  const themes: Array<[PlotThemeChoice, string]> = [
-    ['auto', 'Auto (Follow Site)'],
-    ['mpl-grid', 'Matplotlib Grid'],
-    ['mpl-default', 'Matplotlib Classic'],
-    ['ieee-paper', 'Paper / IEEE'],
-    ['dark-scope', 'Dark Scope'],
-    ['seaborn-clean', 'Seaborn Clean'],
-  ];
-  for (const [th, name] of themes) {
-    cmds.push({
-      id: `theme-${th}`,
-      label: `Theme: ${name}`,
-      category: 'Theme',
-      keywords: `theme style ${th}`,
-      run: () => opts.onSetTheme(th),
-    });
-  }
-
-  for (const p of opts.presetItems) {
-    cmds.push({
-      id: `preset-${p.id}`,
-      label: `Load Preset: ${p.label}`,
-      category: 'Preset',
-      keywords: `demo example ${p.label}`,
-      run: () => opts.onLoadPreset(p.id),
-    });
-  }
-
-  return cmds;
-}
 
 /** The X range Pin peaks and the rise-time note measure over: the zoom, else the home range (open ends: null). */
 export function studioRange(figure: FigureConfig): [number | null, number | null] {

@@ -12,7 +12,7 @@ import { runLegend } from './ui-legend.mjs';
 import { runPanels } from './ui-panels.mjs';
 import { runUndo, runUndoItems } from './ui-undo.mjs';
 import { runUndoFields } from './ui-undo-fields.mjs';
-import { runKeys } from './ui-keys.mjs';
+import { runKeys, runKeysNb } from './ui-keys.mjs';
 import { runExport } from './ui-export.mjs';
 import { runHostile, hostileErrorAreas } from './ui-hostile.mjs';
 import { runAutosave } from './ui-autosave.mjs';
@@ -31,7 +31,7 @@ import { runTouch } from './ui-touch.mjs';
 import { runA11y, runAxe } from './ui-a11y.mjs';
 import { runStart, runStartNb } from './ui-start.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runLazy, runRtb, runRtbNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runLazy, runRtb, runRtbNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

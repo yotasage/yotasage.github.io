@@ -78,8 +78,8 @@ export async function runUndo(browser, base) {
   try {
     // Setup: a marker M1 where the pointer is (snap Free: exactly there).
     const p = await hover(page, 0.4, 0.5);
-    const made = await T.key('m', (s) => s.figure.markers.length === 1);
-    if (!made.ok) { expect('drag setup: M places a marker at the pointer', ['no marker after M']); return; }
+    const made = await T.key('Shift+M', (s) => s.figure.markers.length === 1);
+    if (!made.ok) { expect('drag setup: Shift+M places a marker at the pointer', ['no marker after Shift+M']); return; }
     const x0 = made.state.figure.markers[0].x;
 
     // Drag it 80 px to the right with the Cursors tool, Ctrl+Z (back at x0), Ctrl+Y (at x1 again).
@@ -137,8 +137,8 @@ export async function runUndo(browser, base) {
     expect('Ctrl+Z after a pan undoes the edit before it, not the pan (F3)', [up.ok ? '' : `after Ctrl+Z: grid ${up.state.figure.showGrid === gp ? 'undone' : 'still toggled'}, xLim ${same(up.state.figure.xLim, panned.state.figure.xLim) ? 'kept' : 'moved back'}`]);
 
     // Back and forward walk the view (zoom history), not the document.
-    const back = await T.key('Alt+BracketLeft', (s) => same(s.figure.xLim, zoomed.state.figure.xLim));
-    const fwd = await T.key('Alt+BracketRight', (s) => same(s.figure.xLim, panned.state.figure.xLim));
+    const back = await T.key('b', (s) => same(s.figure.xLim, zoomed.state.figure.xLim));
+    const fwd = await T.key('Shift+B', (s) => same(s.figure.xLim, panned.state.figure.xLim));
     expect('Alt+[ goes back to the view before the pan, Alt+] forward to it again; the document stays', [
       back.ok ? '' : `after Alt+[ xLim ${JSON.stringify(back.state.figure.xLim)}, zoomed ${JSON.stringify(zoomed.state.figure.xLim)}`,
       fwd.ok ? '' : `after Alt+] xLim ${JSON.stringify(fwd.state.figure.xLim)}, panned ${JSON.stringify(panned.state.figure.xLim)}`,

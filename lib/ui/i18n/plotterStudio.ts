@@ -2,7 +2,6 @@
 export const en = {
   'plotter.studio.leftDrawer': 'Data & Traces',
   'plotter.studio.rightDrawer': 'Inspector',
-  'plotter.studio.commandPalette': 'Command Palette',
   'plotter.studio.commandSearch': 'Search commands, presets, modes, themes…',
   'plotter.studio.noCommands': 'No matching commands.',
   'plotter.studio.minimapLabel': 'Overview Minimap — drag or resize viewport window',

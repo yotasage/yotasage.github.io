@@ -45,7 +45,14 @@ export function usePlotterUi() {
 
   const [exportOpen, setExportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  // A short note in the status line (X3a: the plain wheel's hint, D38), gone after 2 s.
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef(0);
+  const showNotice = useCallback((text: string) => {
+    setNotice(text);
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 2000);
+  }, []);
   const [dataTableOpen, setDataTableOpen] = useState(false);
   const [csvModal, setCsvModal] = useState({ open: false, rawText: '', filename: 'data.csv' });
 
@@ -76,7 +83,7 @@ export function usePlotterUi() {
     tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef, phoneRef,
     isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, rangeScope, setRangeScope, copiedPng, setCopiedPng,
     toasts, pushToast,
-    exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, paletteOpen, setPaletteOpen, dataTableOpen, setDataTableOpen,
+    exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, notice, showNotice, dataTableOpen, setDataTableOpen,
     csvModal, setCsvModal,
   };
 }

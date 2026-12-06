@@ -88,9 +88,14 @@ const ROWS = [
       const p = await newPage(base, { watchDraw: true });
       try {
         await p.page.goto(base + ROUTE, { waitUntil: 'commit', timeout: 30000 });
-        const card = p.page.locator(`${START} [data-testid=plotter-start-examples] button`).first();
-        await card.waitFor({ state: 'visible', timeout: 30000 });
-        const cardAt = await p.page.evaluate(() => performance.now());
+        const sel = `${START} [data-testid=plotter-start-examples] button`;
+        const card = p.page.locator(sel).first();
+        // Polled every frame (X3a): a locator's own wait backs off to 500 ms between looks, which made a card shown at
+        // 500 ms read as 1.0–1.2 s in about one run in three.
+        const cardAt = await (await p.page.waitForFunction((q) => {
+          const b = document.querySelector(q)?.getBoundingClientRect();
+          return b && b.width > 0 && b.height > 0 ? performance.now() : 0;
+        }, sel, { timeout: 30000, polling: 'raf' })).jsonValue();
         await card.click();
         await p.page.waitForFunction(() => window.__drawnAt !== null, null, { timeout: 30000, polling: 50 });
         return await p.page.evaluate((c) => ({
@@ -298,7 +303,7 @@ async function longRow() {
       ['marker drag', async () => {
         const m = at(0.4, 0.5);
         await page.mouse.move(m.x, m.y);
-        await page.keyboard.press('m');
+        await page.keyboard.press('Shift+M');
         await page.mouse.down();
         for (let i = 1; i <= 2; i++) await page.mouse.move(m.x + i * 30, m.y);
         await page.mouse.up();

@@ -7,6 +7,8 @@ import { usePlotterUi } from './usePlotterUi';
 import { usePlotterData } from './usePlotterData';
 import { usePlotterEdits } from './usePlotterEdits';
 import { useOpenedOnce } from './lazy';
+import { usePlotActionsRef, usePlotKeys, useRegisterActions } from './usePlotKeys';
+import { usePlotterCommands } from './usePlotterCommands';
 import type { SiteShade } from '../../lib/plotter/types';
 
 /**
@@ -35,7 +37,6 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   const mounted = {
     export: useOpenedOnce(ui.exportOpen),
     shortcuts: useOpenedOnce(ui.shortcutsOpen),
-    palette: useOpenedOnce(ui.paletteOpen),
     dataTable: useOpenedOnce(ui.dataTableOpen),
     csv: useOpenedOnce(ui.csvModal.open),
   };
@@ -43,7 +44,20 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   /** Selecting a trace from a list or the legend clears the canvas selection. */
   const selectTraceOnly = (id: string) => { sess.selectTrace(id); ui.setSelectedItems([]); ui.setTraceInspected(true); };
 
-  return { t, isSiteDark, plotHost, sess, ui, data, edits, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly };
+  // The key table's actions the page owns (X3a); the stage and the toolbar register theirs. One key handler runs them.
+  const actions = usePlotActionsRef();
+  useRegisterActions(actions, {
+    'edit.undo': sess.undo,
+    'edit.redo': sess.redo,
+    'view.back': sess.stage.onZoomBack,
+    'view.forward': sess.stage.onZoomForward,
+    'file.save': () => void data.handleSaveWorkspace(),
+    'file.export': () => ui.setExportOpen(true),
+  });
+  usePlotKeys(actions);
+  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions };
+  usePlotterCommands(c);
+  return c;
 }
 
 export type PlotterController = ReturnType<typeof usePlotterController>;
