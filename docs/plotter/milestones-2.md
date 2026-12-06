@@ -72,6 +72,18 @@ ux.md §5: error panels with line, column and fixes; skipped-line counts; timest
 
 **Done when:** the canvas draws through the display list with no visible change in the matrix and no budget lost; unit tests cover each feature's entry in the semantic figure; `npm run verify` passes.
 
+### O1: The owner's requests of 2026-12-07 (engine + page; run next)
+
+Asked by the owner after trying the plotter (2026-12-07); run before E2, split into a and b if needed:
+
+1. **Fit Y to the selected trace, and Fit Y to all traces**, each over either **the X range in view** or **the whole X axis** (four commands, or two with a range choice that is remembered). Read as Y auto-scale (zoom to fit), not curve fitting; ask the owner in one line if the step is unsure. In the View group's Fit menu, the key table and the site palette; one undo entry each; animated as U4b's Fit.
+2. **Sampling rate in a trace's statistics/info**: the rate when the time axis is uniform (from `TimeAxis.uniform`, with the step), otherwise "average rate" with min/max step and a note that the samples are not evenly spaced.
+3. **Dataset info dialog**: right-click a dataset (and a menu item / key for keyboard and touch) opens a modal with everything known about the file: name, size, format, reader, rows, channels, time axis (start, step or average, uniform or not), precision, time origin, the file's own header fields (for RTB2000 every `<Prop>` of the `.BXM`/`.FXM` with its unit, `FWVersion`, `DataFormat`, byte order) and the likely instrument ("Rohde & Schwarz RTB2000 series, firmware 02.202" from the header signature; other readers state what their header names). Readers keep their header metadata on the dataset (stored with autosave, validated on read).
+4. **Pairs by drag and drop**: dropping a `.BXM`+`.BIN` or `.FXM`+`.FLT` pair together reads it as one dataset (N1r-b built this: check it in a ui area with a real drop of two files, fix if not); when only one of a pair is dropped, the missing-file card offers a **drop zone** as well as the file picker.
+5. **Send to FFT says what it sends**: the menu item, its tooltip and a short confirmation state which trace (the active one), which range (the X range in view or the whole trace) and how many samples, at what rate; if the choice is not obvious, let the visitor pick trace and range in a small popover before sending.
+
+**Done when:** each item has a ui check (EN and NB), item 1 over view and full range for one and all traces (Y limits match the data's min/max with the usual margin), item 3 on the owner's committed RTB excerpts; `npm run verify` passes.
+
 ### E2: Exporters on the description; parity (engine)
 
 SVG, PDF, PNG from the display list; TikZ and matplotlib from the semantic figure; scientific fits and residuals, insets, fills, decoders, all cursors, eye heatmaps, outside legends, arrowheads, text box styling (F19). The parity matrix test: every feature × every format. From P3c3b: exports run in the data worker but in one go (up to ~234 ms on `gen-10M-4ch`), so hover and frames wait; run them as sliced jobs like the analyses (P3b4).
