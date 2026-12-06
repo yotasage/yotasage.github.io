@@ -124,7 +124,7 @@ export default function DataSidebarPanel({
           ref={fileRef}
           type="file"
           multiple
-          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p"
+          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p"
           style={{ display: 'none' }}
           onChange={(e) => {
             if (e.target.files?.length) onUploadFiles(e.target.files);

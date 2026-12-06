@@ -9,6 +9,11 @@
  *
  * Every file takes the streaming path (a small file is one slice, so there is no threshold); pasted text and the CSV
  * mapper's import are read whole by `PlotHostLink.load` as before.
+ *
+ * N1r-b: when a name among the files opened together is that of a Rohde & Schwarz RTB2000 file (.BXM/.BIN/.FXM/.FLT),
+ * `rtbFiles.ts` is loaded and pairs each header with its data file, which then load as one dataset (the data file as
+ * the load request's `companion`). A header or data file alone is refused by the core with the name of the file it
+ * needs; the error card offers to pick that file (`pickNeeded`), which reads the pair.
  */
 
 import type { TFunc } from '../../lib/ui/i18n';
@@ -17,6 +22,16 @@ import { shellLength, type DatasetShell } from '../../lib/plotter/data/shell';
 import { WaveformLimitError } from '../../lib/waveforms/limits';
 import { loadErrorText } from './loadErrors';
 import type { LoadedFile, PlotHostLink, StreamLoadOptions } from './usePlotHost';
+import type * as RtbFiles from './rtbFiles';
+
+/** Names of RTB2000 header and data files (headers are also found by content, once one of these is among the files). */
+const RTB_NAME = /\.(bxm|bin|fxm|flt)$/i;
+let rtbFiles: Promise<typeof RtbFiles> | null = null;
+/** The RTB pairing and its words (`plotter.rsRtb.*`), loaded on first use. */
+function loadRtb(): Promise<typeof RtbFiles> {
+  // @ts-expect-error TS2835: with "module": "node16" our own files want an extension in import() (CLAUDE.md).
+  return (rtbFiles ??= import('./rtbFiles') as Promise<typeof RtbFiles>);
+}
 
 export interface LoadPreview {
   rows: number;
@@ -49,6 +64,8 @@ export interface LoadFailure {
   f32: boolean;
   /** Files opened together after this one, opened once it is read. */
   rest: File[];
+  /** N1r-b: the RTB header or data file this one needs (the card offers to pick it). */
+  need?: string;
 }
 
 export interface RereadOffer {
@@ -95,8 +112,8 @@ export class FileLoader {
   deps!: LoaderDeps;
   private state: LoaderState = EMPTY;
   private readonly listeners = new Set<() => void>();
-  /** The file each dataset of this visit was read from. */
-  private readonly files = new Map<string, File>();
+  /** The file each dataset of this visit was read from (with its RTB data file). */
+  private readonly files = new Map<string, { file: File; companion?: StreamLoadOptions['companion'] }>();
   private job = -1;
 
   readonly subscribe = (fn: () => void): (() => void) => {
@@ -121,13 +138,16 @@ export class FileLoader {
     this.set({ failure: null, note: null });
     const shells: DatasetShell[] = [];
     const notes: string[] = [];
+    const units: RtbFiles.OpenUnit[] = files.some((f) => RTB_NAME.test(f.name)) ? await (await loadRtb()).pairFiles(files) : files.map((file) => ({ file }));
     try {
-      for (let i = 0; i < files.length; i++) {
+      for (let i = 0; i < units.length; i++) {
+        const { file, companion } = units[i];
+        const rest = units.slice(i + 1).flatMap((u) => (u.companion ? [u.file, u.companion.data] : [u.file]));
         // Bad lines stop the first read, so the error panel can say where they are and offer to skip them (D29).
-        const r = await this.read(files[i], { precision: getPrecisionSetting(), badLines: 'error' }, i + 1, files.length, files.slice(i + 1));
+        const r = await this.read(file, { precision: getPrecisionSetting(), badLines: 'error', companion }, i + 1, units.length, rest);
         if (!r) break;
         shells.push(r.dataset);
-        const note = this.skippedNote(files[i].name, r);
+        const note = this.skippedNote(file.name, r);
         if (note) notes.push(note);
       }
     } finally {
@@ -151,6 +171,12 @@ export class FileLoader {
   readF32(): Promise<void> {
     const f = this.state.failure;
     return f ? this.retry(f, { ...f.opts, precision: 'f32' }) : Promise.resolve();
+  }
+
+  /** Reads the refused RTB header or data file again with the file it needed, picked on the error card. */
+  pickNeeded(file: File): Promise<void> {
+    const f = this.state.failure;
+    return f?.need ? this.retry(f, { ...f.opts, companion: { name: file.name, data: file } }) : Promise.resolve();
   }
 
   dismiss(): void {
@@ -183,8 +209,8 @@ export class FileLoader {
     const shells: DatasetShell[] = [];
     try {
       for (let i = 0; i < ids.length; i++) {
-        const file = this.files.get(ids[i]) as File;
-        const r = await this.read(file, { precision: offer.setting, replaceId: ids[i] }, i + 1, ids.length, []);
+        const { file, companion } = this.files.get(ids[i]) as { file: File; companion?: StreamLoadOptions['companion'] };
+        const r = await this.read(file, { precision: offer.setting, replaceId: ids[i], companion }, i + 1, ids.length, []);
         if (!r) break;
         shells.push(r.dataset);
       }
@@ -216,7 +242,7 @@ export class FileLoader {
   /** One file through the core with progress; null when it was refused (the failure is set) or cancelled. */
   private async read(file: File, opts: StreamLoadOptions, index: number, count: number, rest: File[]): Promise<LoadedFile | null> {
     const { t, host } = this.deps;
-    const loading: LoadingState = { name: file.name, index, count, bytes: 0, total: file.size, rows: 0, preview: null };
+    const loading: LoadingState = { name: file.name, index, count, bytes: 0, total: file.size + (opts.companion?.data.size ?? 0), rows: 0, preview: null };
     this.set({ loading });
     this.deps.setBusy(true);
     try {
@@ -225,7 +251,7 @@ export class FileLoader {
         onProgress: (p) => this.set({ loading: { ...(this.state.loading ?? loading), bytes: p.bytes, total: p.total, rows: p.rows } }),
         onPreview: (p) => this.set({ loading: { ...(this.state.loading ?? loading), preview: { rows: p.rows, estRows: p.estRows, width: p.width, lanes: p.lanes } } }),
       });
-      this.files.set(r.dataset.id, file);
+      this.files.set(r.dataset.id, { file, companion: opts.companion });
       return r;
     } catch (err) {
       const e = err as { code?: unknown; params?: unknown };
@@ -238,6 +264,9 @@ export class FileLoader {
       if (e.code === 'importLine') {
         failure.kind = 'import';
         failure.fixes = String(params.fixes ?? '').split(',').filter(Boolean);
+      } else if (e.code === 'rsRtb') {
+        // An RTB file refused by the core: its words (and the file it needs) come with the pairing, loaded once.
+        await loadRtb().then((m) => m.rtbFailure(failure, t), () => undefined);
       } else if (err instanceof WaveformLimitError) {
         failure.kind = 'limit';
         failure.f32 = err.code === 'values' && params.f32 === 'yes' && opts.precision !== 'f32';

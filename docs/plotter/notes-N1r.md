@@ -1,7 +1,7 @@
 # Plotter: notes of step N1r
 
 Run by Claude (Claude Code, Opus 5.5) on the workstation (Windows 11, Node 26 locally; CI Node 22), branch `plotter`,
-2026-12-06. N1r-a is the engine part; N1r-b (the page) is next.
+2026-12-06. N1r-a is the engine part, N1r-b the page part (both done).
 
 ## N1r-a: Rohde & Schwarz RTB2000 files in the data core
 
@@ -114,3 +114,53 @@ error (never guessed). N1a/N1b confirm these from the manual (or files the owner
 - 8-bit codes, `MSBFirst="1"` on a real file, several channels per file, digital channels, math and reference sources:
   wait for N1a/N1b and files saved with those settings.
 - The "Read as raw samples" fallback waits for N1b.
+
+## N1r-b: the page
+
+### What the page does
+
+- **Every way in takes RTB files.** The Data tab's file input accepts `.bxm .bin .fxm .flt` (any case) besides the
+  formats before; drop on the plot or the Data tab and the file input all reach `FileLoader.open` (architecture.md
+  §11 rule 1).
+- **Pairs load as one dataset.** When a name among the files opened together is an RTB name, `open` loads
+  `components/Plotter/rtbFiles.ts` (`await import`), which reads the first 512 bytes of each file and pairs them with
+  `pairRtbFiles` (headers by content, data files by name, case-insensitive; a pair takes the place of the first of
+  its two files, so `WFMSS02.BIN` before `WFMSS02.BXM` is still one read). Each pair is one `load` request with the
+  header as the file and the data file as `companion`; the dataset is named after the header (`WFMSS02`), its
+  channel after `Source` (`C2 [V]` on the Data tab's chip), format `RS-RTB`. The data file is kept with the dataset's
+  `File`, so "Read again" at another precision reads the pair again.
+- **A lone header or data file.** It goes to the core like any file and is refused there by content and name
+  (`code` 'rsRtb'). The card says, in the page's language, "WFMSS02.BIN holds bare samples; open it together with its
+  header file WFMSS02.BXM." (or "… is the header of a Rohde & Schwarz waveform; open it together with its data file
+  WFMSS01.FLT.") with a primary button "Choose WFMSS02.BXM…" (`plotter-load-pick`); its file input accepts the
+  needed extension, and the picked file is read with the refused one as the pair, then any files opened after it.
+  The other refusals (`header`, `format`, `size`) are worded from `plotter.rsRtb.*` too.
+- **The scope's CSV** (`in s,C2 in V`) opens as channel `C2` in V (the engine's work in N1r-a; checked on the page).
+- **First load.** The pairing, `pairRtbFiles` and the words (`lib/ui/i18n/plotterRtb.ts`, EN and NB in one file,
+  registered by `lib/ui/i18nRegister/plotterRtb.ts` when `rtbFiles.ts` arrives) are one chunk loaded on first use, also when the
+  core refuses an RTB file whose name gave no hint (a header renamed `.xml`). What stays in the first load is the
+  name test, the units loop, `pickNeeded` and the companion kept per dataset.
+
+### Checks and numbers
+
+- `npm run perf -- --only B-JS,B-START` (Edge, worker host): B-JS **282.0 kB gzip** (906.7 kB raw, 18 scripts;
+  HEAD before this step 281.7 kB, 905.9 kB raw), PASS at ≤ 282 000 bytes with almost nothing left; B-START drawn
+  674 ms (648 / 681 / 674 ms), PASS. The next step that adds anything to the first load has to move something out
+  first (P5's list: the site-wide i18n and `page-meta.json` in `_app` are the largest).
+- `ui-rtb.mjs` (areas `rtb`, `rtbnb`; 10 checks plus the 4 session checks): 14 PASS, 0 FAIL in Edge with the worker
+  host, in Edge with `PLOTTER_HOST=local` and in WebKit; every request same-origin. Full `npm run ui` in Edge (worker):
+  172 PASS, 0 FAIL, 1 XFAIL (F44), 0 XPASS, 8 SKIP.
+- **WebKit and the excerpts' file times.** Playwright's WebKit on Windows refuses to read a file picked from disk
+  whose modification time is the one WFMSS02.* carry (the capture's, 2026-12-05 11:31:48): `NotFoundError` "The
+  object can not be found here" for any read, also a lone `.BIN`. The same files with a fresh time, or handed over as
+  bytes, read; so `ui-rtb.mjs` hands WebKit the files as bytes. Not a page problem (Edge reads the same files from disk).
+- Harness `npm run check`: 158 PASS, 0 FAIL, 7 SKIP. The site's `npm run verify` passes (402 unit tests, check:repo,
+  static export); `lib/ui/uiModules.test.ts` wants every i18n module named in `lib/ui/i18nRegister/`, hence
+  `i18nRegister/plotterRtb.ts`, imported only by the lazy `rtbFiles.ts`.
+
+### Left
+
+- The FFT tool still opens one file at a time; opening an RTB pair there is BL225 (`parseRtbPair` is ready). The
+  plotter's "Send to FFT Analyzer" carries an RTB trace over.
+- The drop hint and the guide's list of formats do not name the RTB files yet: their English is in the first load,
+  which has no room left (B-JS); the U-steps that rewrite those texts can add them.

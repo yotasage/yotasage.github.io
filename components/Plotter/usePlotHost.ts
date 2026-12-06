@@ -118,6 +118,8 @@ export interface StreamLoadOptions {
   delimiter?: ',' | ';' | '	';
   badLines?: 'skip' | 'error';
   replaceId?: string;
+  /** N1r-b: the data file of an RTB2000 header (or the header of a data file), read with it as one dataset. */
+  companion?: { name: string; data: Blob };
 }
 /** Lines a text file skipped: bad lines, empty lines, the first bad line (1-based; 0 when none). */
 export interface SkippedNote {

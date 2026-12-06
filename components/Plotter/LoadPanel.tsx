@@ -2,7 +2,8 @@
  * The load panel over the plot (P4b, design.md §10 Loading and Error, ux.md §5): while a file is read, its name,
  * bytes, rows, a progress bar, the early overview the data core sends (`loadPreview`) and Cancel; when a file is
  * refused, where (line and column), what was found and one button per fix (D29), or the 32-bit offer at the byte
- * cap; after a read that skipped lines, how many. State comes from `FileLoader` (fileLoad.ts).
+ * cap; an RTB2000 header or data file opened alone, a button to pick the file it needs (N1r-b); after a read that
+ * skipped lines, how many. State comes from `FileLoader` (fileLoad.ts).
  */
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -87,6 +88,31 @@ function problemText(f: LoadFailure, t: TFunc): string {
   return t(f.fixes.includes('decimal-comma') ? 'plotter.load.problem.decimalComma' : 'plotter.load.problem.number', { excerpt: p.excerpt });
 }
 
+/** Picks the RTB header or data file a refused file needs; the pair is then read (N1r-b). */
+function PickNeeded({ loader, need, t }: { loader: FileLoader; need: string; t: TFunc }) {
+  const input = useRef<HTMLInputElement | null>(null);
+  const dot = need.lastIndexOf('.');
+  return (
+    <>
+      <button type="button" className={`${styles.btn} ${styles.primary}`} data-testid="plotter-load-pick" onClick={() => input.current?.click()}>
+        {t('plotter.rsRtb.pick', { name: need })}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={dot > 0 ? need.slice(dot).toLowerCase() : undefined}
+        style={{ display: 'none' }}
+        data-testid="plotter-load-pick-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void loader.pickNeeded(file);
+        }}
+      />
+    </>
+  );
+}
+
 function Failure({ loader, f, t }: { loader: FileLoader; f: LoadFailure; t: TFunc }) {
   const imp = f.kind === 'import';
   return (
@@ -108,6 +134,7 @@ function Failure({ loader, f, t }: { loader: FileLoader; f: LoadFailure; t: TFun
       )}
       {f.f32 && <div className={styles.hint}>{t('plotter.load.f32Hint')}</div>}
       <div className={styles.actions}>
+        {f.need && <PickNeeded loader={loader} need={f.need} t={t} />}
         {f.fixes.map((fix, i) => (
           <button key={fix} type="button" className={`${styles.btn} ${i === 0 ? styles.primary : ''}`} data-fix={fix} onClick={() => void loader.fix(fix)}>
             {t(`plotter.load.fix.${fix}`)}
