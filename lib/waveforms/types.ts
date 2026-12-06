@@ -55,6 +55,8 @@ export interface WaveformDataset {
   xUnit: string;
   /** Whether X is naturally logarithmic (e.g. AC sweep or Touchstone frequency). */
   xLogDefault?: boolean;
+  /** Epoch second of X = 0 when X was read from date-time fields (X4); the axis then shows dates and clock times. */
+  timeOrigin?: number;
   /** Estimated uniform sample rate in Hz, if uniform time-domain. */
   sampleRateHz?: number;
   channels: WaveformChannel[];

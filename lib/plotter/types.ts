@@ -292,6 +292,8 @@ export interface FigureConfig {
   regression: RegressionOverlayConfig;
   /** Whether to include A/B cursors in exported figures. */
   exportShowCursors: boolean;
+  /** Epoch second of X = 0 when X is clock time (X4: a reader's timestamp column); the X ticks then show dates and times. */
+  xTimeOrigin?: number | null;
   /** Optional uniform vertical offset separating overlaid traces (waterfall mode). */
   waterfallOffset?: number;
   /** Optional live docked mini-FFT spectrum subplot. */

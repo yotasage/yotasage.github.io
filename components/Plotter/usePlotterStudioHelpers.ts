@@ -21,47 +21,6 @@ import type { DatasetShell } from '../../lib/plotter/data/shell';
 
 const DEFAULT_PALETTE = PLOT_THEMES['mpl-grid'].palette;
 
-/** Atomically merge one or more newly parsed datasets into existing datasets & trace configs. */
-export function mergeParsedDatasetsBatch(
-  existingDatasets: DatasetShell[],
-  existingTraces: TraceConfig[],
-  incoming: DatasetShell[],
-  palette: readonly string[] = DEFAULT_PALETTE
-): { datasets: DatasetShell[]; traces: TraceConfig[]; firstNewTraceId: string | null } {
-  const datasets = [...existingDatasets, ...incoming];
-  const traces = [...existingTraces];
-  let colorIdx = traces.length;
-  let firstNewTraceId: string | null = null;
-
-  for (const ds of incoming) {
-    for (let i = 0; i < ds.channels.length; i++) {
-      const ch = ds.channels[i];
-      const id = makeWaveformId('tr', `${ds.id}:${ch.id}:${traces.length}`);
-      if (!firstNewTraceId) firstNewTraceId = id;
-      traces.push({
-        id,
-        datasetId: ds.id,
-        channelId: ch.id,
-        label: ch.name,
-        unit: ch.unit,
-        visible: i < 8,
-        color: palette[colorIdx % palette.length],
-        lineWidth: 2,
-        lineStyle: 'solid',
-        marker: 'none',
-        markerSize: 4,
-        opacity: 1,
-        yAxis: 'left',
-        subplot: 0,
-        radix: ch.digital?.radix ?? 'hex',
-      });
-      colorIdx++;
-    }
-  }
-
-  return { datasets, traces, firstNewTraceId };
-}
-
 /** Duplicate a selected marker, annotation, or shaded span with a gentle visual offset. */
 export function duplicateCanvasItem(
   figure: FigureConfig,
@@ -259,19 +218,19 @@ export function buildCursorSpan(
 export function buildChannelTraceConfig(opts: {
   dataset: DatasetShell;
   channel: { id: string; name: string; unit: string; kind: 'analog' | 'digital'; digital?: { radix?: TraceConfig['radix'] } };
-  multiDataset: boolean;
   color: string;
   yAxis?: 'left' | 'right';
   lineWidth?: number;
   expression?: string;
   idSeed?: string;
 }): TraceConfig {
-  const { dataset, channel, multiDataset, color, yAxis = 'left', lineWidth = 2, expression, idSeed } = opts;
+  const { dataset, channel, color, yAxis = 'left', lineWidth = 2, expression, idSeed } = opts;
   return {
     id: makeWaveformId('tr', idSeed ?? `${dataset.id}:${channel.id}`),
     datasetId: dataset.id,
     channelId: channel.id,
-    label: multiDataset ? `${channel.name} (${dataset.runLabel})` : channel.name,
+    // Named by file only when the name clashes (F49): `relabelClashes` (lib/plotter/defaults.ts) after adding.
+    label: channel.name,
     unit: channel.unit,
     visible: true,
     color,
@@ -290,7 +249,6 @@ export function buildChannelTraceConfig(opts: {
 export function buildMissingDatasetTraces(
   ds: DatasetShell,
   existingTraces: TraceConfig[],
-  multiDataset: boolean,
   nextColor: (idx: number) => string
 ): TraceConfig[] {
   const added: TraceConfig[] = [];
@@ -300,33 +258,11 @@ export function buildMissingDatasetTraces(
       buildChannelTraceConfig({
         dataset: ds,
         channel: ch,
-        multiDataset,
         color: nextColor(existingTraces.length + added.length),
       })
     );
   }
   return added;
-}
-
-export function buildIngestedFigurePatch(
-  prev: FigureConfig,
-  ds: DatasetShell,
-  shouldReplace: boolean,
-  clearedSubplots: FigureConfig['subplotConfigs']
-): FigureConfig {
-  return {
-    ...prev,
-    title: shouldReplace ? ds.name : prev.title,
-    xLabel: ds.xUnit ? `${ds.xName} [${ds.xUnit}]` : ds.xName,
-    xScale: ds.xLogDefault ? 'log' : shouldReplace ? 'linear' : prev.xScale,
-    mode: ds.source.format === 'vcd' ? 'digital' : shouldReplace ? 'line' : prev.mode,
-    xLim: null,
-    yLeftLim: null,
-    yRightLim: null,
-    homeXLim: null,
-    homeYLeftLim: null,
-    subplotConfigs: clearedSubplots,
-  };
 }
 
 export function removeSelectedItemsPatch(
@@ -358,7 +294,6 @@ export function buildDerivedTrace(opts: {
   const trace = buildChannelTraceConfig({
     dataset: baseDs,
     channel,
-    multiDataset: false,
     color,
     yAxis: unit && leftUnit && unit !== leftUnit ? 'right' : 'left',
     lineWidth: 2.2,

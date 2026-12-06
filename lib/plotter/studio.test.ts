@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { axisTimes } from './data/timeAxis';
 import test from 'node:test';
-import { duplicateCanvasItem, mergeParsedDatasetsBatch } from '../../components/Plotter/usePlotterStudioHelpers';
+import { duplicateCanvasItem } from '../../components/Plotter/usePlotterStudioHelpers';
+import { ingestWithDefaults } from './defaults';
 import { computeJumpedMarker } from './worker/studioJobs';
 import { parseWaveformText } from '../waveforms/loaders';
 import { WaveformDataset } from '../waveforms/types';
@@ -16,7 +17,7 @@ import { buildPyramid } from './data/pyramid';
 import { fromWaveformDataset } from './data/dataset';
 import { decimateSeries } from './layout';
 import { parseScientificRichText, renderRichTextSvgInner } from './richText';
-import { PLOTTER_PRESETS } from './presets';
+import { createBaseFigure, PLOTTER_PRESETS } from './presets';
 import {
   createCursorAtPointer,
   duplicateCursorById,
@@ -373,7 +374,7 @@ test('Studio helpers: atomic batch merge, marker extremum jump, and item duplica
     warnings: [],
   };
   const ds2: WaveformDataset = { ...ds1, id: 'ds2', name: 'Run 2', runLabel: 'Run 2' };
-  const merged = mergeParsedDatasetsBatch([], [], [shellOf(fromWaveformDataset(ds1)), shellOf(fromWaveformDataset(ds2))]);
+  const merged = ingestWithDefaults({ existingDatasets: [], existingTraces: [], incoming: [shellOf(fromWaveformDataset(ds1)), shellOf(fromWaveformDataset(ds2))], figure: createBaseFigure(), replace: true, palette: ['#000'] });
   assert.equal(merged.datasets.length, 2);
   assert.equal(merged.traces.length, 2);
   assert.ok(merged.firstNewTraceId);

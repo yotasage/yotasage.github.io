@@ -421,6 +421,8 @@ export function checkDataset(c: Checker, p: string, v: unknown): PlotDataset | n
   };
   const xLog = c.optBool(`${p}.xLogDefault`, own(o, 'xLogDefault'));
   if (xLog !== undefined) ds.xLogDefault = xLog;
+  const origin = c.optNum(`${p}.timeOrigin`, own(o, 'timeOrigin'), -1e11, 1e11);
+  if (origin !== undefined) ds.timeOrigin = origin;
   const rate = c.optNum(`${p}.sampleRateHz`, own(o, 'sampleRateHz'), Number.MIN_VALUE);
   if (rate !== undefined) ds.sampleRateHz = rate;
   return ds;

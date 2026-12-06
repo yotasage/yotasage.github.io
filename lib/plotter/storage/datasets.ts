@@ -49,6 +49,7 @@ export function manifestOf(ds: PlotDataset, keyOf: (a: Values) => string): { man
     xName: ds.xName,
     xUnit: ds.xUnit,
     xLogDefault: ds.xLogDefault,
+    timeOrigin: ds.timeOrigin,
     sampleRateHz: ds.sampleRateHz,
     warnings: ds.warnings,
     channels: ds.channels.map((ch) => ({

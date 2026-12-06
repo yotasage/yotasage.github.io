@@ -45,6 +45,7 @@ interface SerializedDataset {
   xName: string;
   xUnit: string;
   xLogDefault?: boolean;
+  timeOrigin?: number;
   sampleRateHz?: number;
   channels: SerializedChannel[];
   warnings: string[];
@@ -114,6 +115,7 @@ function serializeDatasets(datasets: PlotDataset[]): SerializedDataset[] {
       xName: ds.xName,
       xUnit: ds.xUnit,
       xLogDefault: ds.xLogDefault,
+      timeOrigin: ds.timeOrigin,
       sampleRateHz: ds.sampleRateHz,
       warnings: ds.warnings,
       channels: ds.channels.map((ch) => ({

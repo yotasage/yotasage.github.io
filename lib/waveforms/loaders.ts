@@ -6,6 +6,7 @@
  */
 
 import { WaveformLimitError, checkCount, checkHeader, checkValues, waveformLimits, zipEntryChecker } from './limits';
+import { TimestampColumn, timestampKind } from './timestamp';
 import { isRtbDataName, isRtbHeader, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from './rsRtb';
 import { parseSpiceRawBuffer } from './spiceRaw';
 import {
@@ -140,6 +141,10 @@ export function parseDelimitedText(
     ? firstTokens.map((h, i) => h.replace(/^["']|["']$/g, '').trim() || `col_${i}`)
     : Array.from({ length: colCount }, (_, i) => (i === 0 && colCount > 1 ? 'x' : `ch_${i + 1}`));
 
+  // A first column of dates or times of day is X in seconds after the first one (X4, F44).
+  const firstParts = colCount > 1 ? splitDelimitedLine(dataLines[0], detected.sep) : [];
+  const tsKind = firstParts.length > 0 && !Number.isFinite(parseNumericToken(firstParts[0], decimalComma)) ? timestampKind(firstParts[0]) : null;
+  const ts = tsKind ? new TimestampColumn(tsKind) : null;
   const rows: number[][] = [];
   let skippedRows = 0;
   for (const line of dataLines) {
@@ -151,9 +156,9 @@ export function parseDelimitedText(
     const vals = new Array<number>(colCount);
     let anyFinite = false;
     for (let c = 0; c < colCount; c++) {
-      const v = parseNumericToken(parts[c], decimalComma);
+      const v = c === 0 && ts ? ts.read(parts[0]) : parseNumericToken(parts[c], decimalComma);
       vals[c] = v;
-      if (Number.isFinite(v)) anyFinite = true;
+      if (Number.isFinite(v) && (c > 0 || !ts)) anyFinite = true;
     }
     if (anyFinite) rows.push(vals);
   }
@@ -179,8 +184,8 @@ export function parseDelimitedText(
     for (let i = 0; i < n; i++) x[i] = i;
   } else {
     const xInfo = inferUnitFromName(headers[0]);
-    xName = xInfo.cleanName || 'X';
-    xUnit = xInfo.unit;
+    xName = xInfo.cleanName || (ts ? 'Time' : 'X');
+    xUnit = ts ? 's' : xInfo.unit;
     for (let i = 0; i < n; i++) x[i] = rows[i][0];
   }
 
@@ -213,6 +218,7 @@ export function parseDelimitedText(
     xUnit,
     xLogDefault: isFreq,
     sampleRateHz: isFreq ? undefined : estimateSampleRate(x, xUnit),
+    ...(ts?.origin != null ? { timeOrigin: ts.origin } : {}),
     channels,
     warnings,
   };
