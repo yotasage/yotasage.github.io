@@ -59,6 +59,8 @@ import { en as plotterShellEn } from './i18n/plotterShell';
 import { nb as plotterShellNb } from './i18n/plotterShellNb';
 import { en as plotterStudioEn } from './i18n/plotterStudio';
 import { nb as plotterStudioNb } from './i18n/plotterStudioNb';
+import { en as plotterInspectorEn } from './i18n/plotterInspector';
+import { nb as plotterInspectorNb } from './i18n/plotterInspectorNb';
 import { en as pythonEn, nb as pythonNb } from './i18n/python';
 import { en as pythonDisplayEn, nb as pythonDisplayNb } from './i18n/python-display';
 import { en as pythonExamplesEn, nb as pythonExamplesNb } from './i18n/python-examples';
@@ -121,6 +123,7 @@ export const en = {
   ...plotterRtbEn,
   ...plotterShellEn,
   ...plotterStudioEn,
+  ...plotterInspectorEn,
   ...simsetupEn,
   ...stimulusEn,
   ...smithCoreEn,
@@ -218,6 +221,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterRtbNb,
   ...plotterShellNb,
   ...plotterStudioNb,
+  ...plotterInspectorNb,
   ...simsetupNb,
   ...stimulusNb,
   ...smithCoreNb,

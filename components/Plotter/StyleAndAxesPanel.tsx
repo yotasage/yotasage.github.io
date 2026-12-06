@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   IconCheck as Check,
   IconCopy as Copy,
@@ -45,6 +45,16 @@ interface StyleAndAxesPanelProps {
   hideCode?: boolean;
   /** The data host, which writes the code preview (P3c3b); no preview without it. */
   plotHost?: PlotHostLink;
+  /** The Inspector's sections (U2a): given, the panel hands its parts to it instead of stacking them. */
+  sections?: (parts: FigureParts) => ReactNode;
+}
+
+/** The panel's parts by Inspector section (design.md §6). */
+export interface FigureParts {
+  appearance: ReactNode;
+  axes: ReactNode;
+  mode: ReactNode;
+  advanced: ReactNode;
 }
 
 export default function StyleAndAxesPanel({
@@ -58,6 +68,7 @@ export default function StyleAndAxesPanel({
   onClearHomeLimits,
   hideCode = false,
   plotHost,
+  sections,
 }: StyleAndAxesPanelProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -221,8 +232,8 @@ export default function StyleAndAxesPanel({
       hasSubplotYLimits(figure.subplotConfigs)
   );
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+  const appearance = (
+    <>
       {/* Titles & Labels */}
       <div className={styles.controlRow} style={{ marginBottom: 0 }}>
         <div className={styles.field} style={{ flex: '1 1 200px' }}>
@@ -344,6 +355,56 @@ export default function StyleAndAxesPanel({
         </label>
       </div>
 
+      {/* Reusable Custom Style Presets */}
+      <div className={styles.axesGroupBox}>
+        <div className={styles.controlRow} style={{ marginBottom: 0 }}>
+          <div className={styles.field} style={{ flex: '1 1 200px' }}>
+            <label className={styles.fieldLabel}>{t('plotter.style.customPresets')}</label>
+            <input
+              type="text"
+              className={styles.input}
+              placeholder={t('plotter.style.presetNamePlaceholder')}
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveCustomPreset();
+              }}
+            />
+          </div>
+          <button type="button" className={styles.toolBtn} onClick={handleSaveCustomPreset}>
+            <SaveIcon size={12} />
+            {t('plotter.style.savePreset')}
+          </button>
+        </div>
+        {customPresets.length > 0 && (
+          <div className={styles.refLineList}>
+            {customPresets.map((p) => (
+              <span key={p.id} className={styles.refLinePill}>
+                <button
+                  type="button"
+                  className={styles.presetApplyLink}
+                  onClick={() => handleApplyCustomPreset(p)}
+                >
+                  {p.name}
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  style={{ width: '16px', height: '16px' }}
+                  aria-label={`Delete preset ${p.name}`}
+                  onClick={() => handleDeleteCustomPreset(p.id)}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+  const axes = (
+    <>
       {/* Home Limits, Axis Labels/Ticks Visibility, Tick Format & Scale Remap */}
       <div className={styles.axesGroupBox}>
         <div className={styles.controlRow} style={{ marginBottom: 0 }}>
@@ -560,7 +621,10 @@ export default function StyleAndAxesPanel({
           })}
         </div>
       )}
-
+    </>
+  );
+  const mode = (
+    <>
       {/* Mode-specific controls: Eye / Histogram / X-Y */}
       {figure.mode === 'eye' && (
         <div className={styles.controlRow} style={{ marginBottom: 0 }}>
@@ -666,6 +730,11 @@ export default function StyleAndAxesPanel({
         </div>
       )}
 
+      <StyleExtrasSection part="mode" figure={figure} traces={traces} onUpdateFigure={onUpdateFigure} />
+    </>
+  );
+  const advanced = (
+    <>
       {/* Shaded Regions (axvspan / axhspan) */}
       <div className={styles.axesGroupBox}>
         <div className={styles.controlRow} style={{ marginBottom: 0 }}>
@@ -793,57 +862,21 @@ export default function StyleAndAxesPanel({
         )}
       </div>
 
-      {/* Reusable Custom Style Presets */}
-      <div className={styles.axesGroupBox}>
-        <div className={styles.controlRow} style={{ marginBottom: 0 }}>
-          <div className={styles.field} style={{ flex: '1 1 200px' }}>
-            <label className={styles.fieldLabel}>{t('plotter.style.customPresets')}</label>
-            <input
-              type="text"
-              className={styles.input}
-              placeholder={t('plotter.style.presetNamePlaceholder')}
-              value={presetName}
-              onChange={(e) => setPresetName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSaveCustomPreset();
-              }}
-            />
-          </div>
-          <button type="button" className={styles.toolBtn} onClick={handleSaveCustomPreset}>
-            <SaveIcon size={12} />
-            {t('plotter.style.savePreset')}
-          </button>
-        </div>
-        {customPresets.length > 0 && (
-          <div className={styles.refLineList}>
-            {customPresets.map((p) => (
-              <span key={p.id} className={styles.refLinePill}>
-                <button
-                  type="button"
-                  className={styles.presetApplyLink}
-                  onClick={() => handleApplyCustomPreset(p)}
-                >
-                  {p.name}
-                </button>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  style={{ width: '16px', height: '16px' }}
-                  aria-label={`Delete preset ${p.name}`}
-                  onClick={() => handleDeleteCustomPreset(p.id)}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      <StyleExtrasSection part="advanced" figure={figure} traces={traces} onUpdateFigure={onUpdateFigure} />
+    </>
+  );
 
-      {/* Studio Extras: Eye Persistence/Mask, Mini-FFT, Waterfall, Protocol Decoders, View Bookmarks */}
-      <StyleExtrasSection figure={figure} traces={traces} onUpdateFigure={onUpdateFigure} />
+  // The Inspector (U2a) places the parts in its own sections; the dock shows them one after the other.
+  if (sections) return <>{sections({ appearance, axes, mode, advanced })}</>;
 
-      {/* Reproducible Matplotlib Python Code (omitted inside right sidebar Figure tab) */}
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+      {appearance}
+      {axes}
+      {mode}
+      {advanced}
+
+      {/* Reproducible Matplotlib Python Code (the dock only) */}
       {!hideCode && (
         <div data-testid="plotter-style-python-code">
           <div className={styles.cardHeader} style={{ marginBottom: '0.25rem' }}>

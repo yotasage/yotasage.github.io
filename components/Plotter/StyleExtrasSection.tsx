@@ -15,12 +15,15 @@ interface StyleExtrasSectionProps {
   figure: FigureConfig;
   traces: PageTrace[];
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
+  /** mode: eye, mini-FFT and waterfall, decoders; advanced: view bookmarks (U2a: the Inspector's sections). */
+  part: 'mode' | 'advanced';
 }
 
 export default function StyleExtrasSection({
   figure,
   traces,
   onUpdateFigure,
+  part,
 }: StyleExtrasSectionProps) {
   const { t } = useI18n();
   const eyeStyle: EyeRenderStyle = figure.eye.renderStyle ?? 'persistence';
@@ -56,6 +59,60 @@ export default function StyleExtrasSection({
     };
     onUpdateFigure({ bookmarks: [...bookmarks, next] });
   };
+
+  if (part === 'advanced') {
+    return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+      {/* View Bookmarks */}
+      <div className={studio.inspectorSection}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h4 className={studio.inspectorTitle}>{t('plotter.studio.bookmarks')}</h4>
+          <button
+            type="button"
+            className={styles.toolBtn}
+            onClick={handleSaveBookmark}
+          >
+            <Bookmark size={12} /> {t('plotter.studio.saveBookmark')}
+          </button>
+        </div>
+        {bookmarks.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+            {bookmarks.map((bm) => (
+              <div
+                key={bm.id}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+              >
+                <button
+                  type="button"
+                  className={styles.toolBtn}
+                  onClick={() =>
+                    onUpdateFigure({
+                      xLim: bm.xLim,
+                      yLeftLim: bm.yLeftLim,
+                      yRightLim: bm.yRightLim,
+                    })
+                  }
+                >
+                  {bm.name}
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label={t('plotter.annot.delete')}
+                  onClick={() =>
+                    onUpdateFigure({ bookmarks: bookmarks.filter((x) => x.id !== bm.id) })
+                  }
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
@@ -334,54 +391,6 @@ export default function StyleExtrasSection({
             </div>
           </div>
         ))}
-      </div>
-
-      {/* View Bookmarks */}
-      <div className={studio.inspectorSection}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h4 className={studio.inspectorTitle}>{t('plotter.studio.bookmarks')}</h4>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={handleSaveBookmark}
-          >
-            <Bookmark size={12} /> {t('plotter.studio.saveBookmark')}
-          </button>
-        </div>
-        {bookmarks.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-            {bookmarks.map((bm) => (
-              <div
-                key={bm.id}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}
-              >
-                <button
-                  type="button"
-                  className={styles.toolBtn}
-                  onClick={() =>
-                    onUpdateFigure({
-                      xLim: bm.xLim,
-                      yLeftLim: bm.yLeftLim,
-                      yRightLim: bm.yRightLim,
-                    })
-                  }
-                >
-                  {bm.name}
-                </button>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  aria-label={t('plotter.annot.delete')}
-                  onClick={() =>
-                    onUpdateFigure({ bookmarks: bookmarks.filter((x) => x.id !== bm.id) })
-                  }
-                >
-                  <Trash2 size={11} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

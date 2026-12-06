@@ -39,7 +39,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   };
 
   /** Selecting a trace from a list or the legend clears the canvas selection. */
-  const selectTraceOnly = (id: string) => { sess.selectTrace(id); ui.setSelectedItems([]); };
+  const selectTraceOnly = (id: string) => { sess.selectTrace(id); ui.setSelectedItems([]); ui.setTraceInspected(true); };
 
   return { t, isSiteDark, plotHost, sess, ui, data, edits, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly };
 }

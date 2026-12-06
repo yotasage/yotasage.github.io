@@ -4,13 +4,16 @@ import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 import { en as plotterEn } from '../i18n/plotter';
 import { en as plotterShellEn } from '../i18n/plotterShell';
 import { en as plotterStudioEn } from '../i18n/plotterStudio';
+import { en as plotterInspectorEn } from '../i18n/plotterInspector';
 import type * as PlotterNb from '../i18n/plotterNb';
 import type * as PlotterShellNb from '../i18n/plotterShellNb';
 import type * as PlotterStudioNb from '../i18n/plotterStudioNb';
+import type * as PlotterInspectorNb from '../i18n/plotterInspectorNb';
 
 registerI18n(plotterEn, {});
 registerI18n(plotterShellEn, {});
 registerI18n(plotterStudioEn, {});
+registerI18n(plotterInspectorEn, {});
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.
@@ -19,5 +22,7 @@ registerI18nNbLoader(() =>
     import('../i18n/plotterShellNb') as Promise<typeof PlotterShellNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/plotterStudioNb') as Promise<typeof PlotterStudioNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/plotterInspectorNb') as Promise<typeof PlotterInspectorNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );

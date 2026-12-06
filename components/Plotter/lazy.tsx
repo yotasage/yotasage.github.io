@@ -1,8 +1,8 @@
 /**
  * The parts of the plotter that the first paint does not need (P5, D12), loaded on first use with `next/dynamic`:
  * the guide (KaTeX), the examples gallery, the analysis panel under the plot (its chunk follows the first frame), the Export, Shortcuts, CSV mapping and data table dialogs, the command
- * palette and the Style panel, the Data and Inspector tabs of the left panel, the right panel's properties of a
- * selected cursor, marker, annotation or span, and the canvas's selection bar,
+ * palette and the Style panel, the left panel's Data tab, the Inspector's body (U2a: the sections of a trace, a
+ * cursor, marker, annotation or span, several items or the Figure), and the canvas's selection bar,
  * axis popover and context menu and the load panel (these show nothing while their small chunk arrives; the load
  * panel's is asked for when the first file starts to be read). While a chunk arrives, a small "Loading…" shows in its place (inline for views and
  * panels, centred over the page for dialogs). Dialogs are mounted from their first opening on (`useOpenedOnce`) and
@@ -24,8 +24,7 @@ import type CanvasContextMenuComponent from './CanvasContextMenu';
 import type DataSidebarPanelComponent from './DataSidebarPanel';
 import type FloatingSelectionBarComponent from './FloatingSelectionBar';
 import type { FileLoader } from './fileLoad';
-import type InspectorTabComponent from './InspectorTab';
-import type ItemPropertiesComponent from './ItemProperties';
+import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
 import type CommandPaletteComponent from './CommandPalette';
 import type CsvImportModalComponent from './CsvImportModal';
@@ -69,9 +68,9 @@ export const DataSidebarPanel = dynamic(
   { ssr: false, loading: () => <Loading float={false} /> },
 );
 
-export const InspectorTab = dynamic(
+export const InspectorBody = dynamic(
   // @ts-expect-error TS2835, see above.
-  () => import('./InspectorTab') as Promise<{ default: typeof InspectorTabComponent }>,
+  () => import('./inspector/InspectorBody') as Promise<{ default: typeof InspectorBodyComponent }>,
   { ssr: false, loading: () => <Loading float={false} /> },
 );
 
@@ -91,12 +90,6 @@ export const CanvasContextMenu = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./CanvasContextMenu') as Promise<{ default: typeof CanvasContextMenuComponent }>,
   { ssr: false, loading: () => null },
-);
-
-export const ItemProperties = dynamic(
-  // @ts-expect-error TS2835, see above.
-  () => import('./ItemProperties') as Promise<{ default: typeof ItemPropertiesComponent }>,
-  { ssr: false, loading: () => <Loading float={false} /> },
 );
 
 const LoadPanelChunk = dynamic(

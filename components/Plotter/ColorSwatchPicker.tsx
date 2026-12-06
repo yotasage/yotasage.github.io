@@ -6,6 +6,9 @@ interface ColorSwatchPickerProps {
   value: string;
   ariaLabel?: string;
   onChange: (hex: string) => void;
+  /** Shown in place of the hex value when several items differ ("Mixed", U2a); the value is then the empty string. */
+  mixed?: string;
+  testId?: string;
 }
 
 /**
@@ -16,6 +19,8 @@ export default function ColorSwatchPicker({
   value,
   ariaLabel = 'Choose color',
   onChange,
+  mixed,
+  testId,
 }: ColorSwatchPickerProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -45,10 +50,11 @@ export default function ColorSwatchPicker({
         className={styles.swatchTrigger}
         aria-label={ariaLabel}
         aria-expanded={open}
+        data-testid={testId}
         onClick={() => setOpen((v) => !v)}
       >
         <span className={styles.swatchPreview} style={{ background: value }} />
-        <span className={styles.swatchHex}>{value.toUpperCase()}</span>
+        <span className={styles.swatchHex}>{mixed ?? value.toUpperCase()}</span>
       </button>
 
       {open && (

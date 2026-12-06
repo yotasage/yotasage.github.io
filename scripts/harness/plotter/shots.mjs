@@ -50,7 +50,7 @@ const openInspector = async (page) => {
   await jsClick(page, '[data-testid=plotter-toggle-right-drawer]');
   await page.waitForSelector('[data-testid=plotter-right-inspector]', { state: 'attached', timeout: 5000 });
 };
-const LANE = '[data-testid=plotter-right-inspector] select:has(option[value="0"]):has(option[value="3"])';
+const LANE = '[data-testid=plotter-inspector-lane]';
 const DATA_BUSY = () => [...(document.querySelector('[data-testid=plotter-data-panel]')?.querySelectorAll('button') ?? [])].some((b) => b.disabled);
 
 /** name → { how, run(page) }. `how` goes into the notes; "stand-in" marks a state the page does not have yet. */

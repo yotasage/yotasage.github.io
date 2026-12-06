@@ -378,3 +378,15 @@ export async function applyFix(page, fix, ms = 60000) {
   }), ms, 100);
   return { ms: Date.now() - t0, done };
 }
+
+/** The one Inspector (U2a): opens it on the selected trace with the trace row's Inspect button, then waits for the lane list. */
+export async function inspectSelectedTrace(page) {
+  const st = await readState(page);
+  const i = Math.max(0, st.traces.findIndex((t) => t.id === st.selectedTraceId));
+  await page.evaluate(() => document.querySelector('[data-testid=sidebar-tab-traces]')?.click());
+  await page.locator('[data-testid=plotter-trace-inspect]').nth(i).click();
+  await page.waitForSelector('[data-testid=plotter-inspector-lane]', { timeout: 8000 });
+}
+
+/** The lane list of the trace in the Inspector (U2a). */
+export const INSPECTOR_LANE = '[data-testid=plotter-inspector-lane]';

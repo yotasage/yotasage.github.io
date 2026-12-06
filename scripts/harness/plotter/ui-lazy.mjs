@@ -34,14 +34,14 @@ export async function runLazy(browser, base) {
     await escape('[data-testid=plotter-command-palette]');
     lazyFetched += await open('Export dialog', () => page.click('[data-testid=plotter-open-export]'), '[data-testid=export-download-btn]');
     await escape('[data-testid=plotter-export-modal]');
-    lazyFetched += await open('Style panel', () => page.click('[data-testid=plotter-right-tab-style]'), '[data-testid=plotter-legend-position]');
-    await page.click('[data-testid=plotter-right-tab-properties]');
+    // U2a: the Inspector (open in this layout) shows the Figure with nothing selected: its body and the Style panel load at once.
+    lazyFetched += await open('Inspector (Figure)', async () => {}, '[data-testid=plotter-right-inspector] [data-testid=plotter-legend-position]');
     lazyFetched += await open('Data tab', () => page.click('[data-testid=sidebar-tab-data]'), '[data-testid=plotter-data-panel]');
     lazyFetched += await open('data table', () => page.click('[data-testid=plotter-open-data-table]'), '[data-testid=plotter-data-table-modal]');
     await page.click('[data-testid=plotter-data-table-modal] button[aria-label=Close]');
     await page.locator('[data-testid=plotter-data-table-modal]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
-    lazyFetched += await open('Inspector tab', () => page.click('[data-testid=sidebar-tab-inspector]'), '[data-testid=plotter-properties-inspector]');
     await page.click('[data-testid=sidebar-tab-traces]');
+    lazyFetched += await open('Inspector on a trace', () => page.locator('[data-testid=plotter-trace-inspect]').first().click(), '[data-testid=plotter-inspector-section-data]');
     await blur();
     lazyFetched += await open('Guide (KaTeX)', () => page.getByRole('tab', { name: 'Guide' }).click(), '.katex');
     lazyFetched += await open('Examples', () => page.getByRole('tab', { name: 'Examples' }).click(), 'main button');

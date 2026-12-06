@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import type { InteractionTool } from '../../lib/plotter/types';
-import type { SidebarTabId } from './TracesAndInspectorPanel';
+import type { SidebarTabId } from './TracesPanel';
 
 export interface ToastMsg {
   id: number;
@@ -19,7 +19,8 @@ export function usePlotterUi() {
   const [sidebarTab, setSidebarTab] = useState<SidebarTabId>('traces');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
-  const [rightTab, setRightTab] = useState<'properties' | 'style'>('properties');
+  // The Inspector shows the selected trace once the visitor picked one (U2a); a canvas item or clearing ends it.
+  const [traceInspected, setTraceInspected] = useState(false);
   const [tool, setTool] = useState<InteractionTool>('cursors');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const itemTextInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
@@ -45,19 +46,19 @@ export function usePlotterUi() {
   }, []);
 
   const handleSelectCanvasItem = useCallback((item: SelectedCanvasItem | null, additive = false) => {
+    setTraceInspected(false);
     if (!item) { setSelectedItems([]); return; }
     setSelectedItems((prev) => {
       if (!additive) return [item];
       const exists = prev.some((x) => x.kind === item.kind && x.id === item.id);
       return exists ? prev.filter((x) => !(x.kind === item.kind && x.id === item.id)) : [...prev, item];
     });
-    setRightTab('properties');
     setRightCollapsed(false);
   }, []);
 
   return {
     selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem,
-    sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, rightTab, setRightTab,
+    sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, traceInspected, setTraceInspected,
     tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef,
     isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, fftStatus, setFftStatus, copiedPng, setCopiedPng,
     toasts, pushToast,

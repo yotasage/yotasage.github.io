@@ -7,7 +7,7 @@
 // tooltip and status line in Norwegian.
 
 import { expect, section } from './lib.mjs';
-import { autosaveText, readAutosave, canvasBox, closeArea, diffBox, frames, hover, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { autosaveText, readAutosave, canvasBox, closeArea, diffBox, frames, hover, INSPECTOR_LANE, inspectSelectedTrace, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -199,11 +199,12 @@ export async function runUndoItems(browser, base) {
       else await dragUndoRedo(page, T, 'legend', at, -120, 60, (s) => s.figure.legendOffset ?? { x: 0, y: 0 }, 'Move legend');
     }
 
-    // Divider: V(out) — TT moved to lane 2 in the right Inspector stacks the plot; the divider is found by the
+    // Divider: V(out) — TT moved to lane 2 in the Inspector stacks the plot; the divider is found by the
     // row-resize pointer down the middle of the canvas.
     await page.evaluate(() => document.activeElement?.blur?.());
-    await page.keyboard.press('Escape'); // deselects the legend's items, so the Inspector shows the selected trace
-    const lane = page.locator('[data-testid=plotter-right-inspector] select:has(option[value="0"]):has(option[value="3"])').first();
+    await page.keyboard.press('Escape'); // deselects the legend's items
+    await inspectSelectedTrace(page);
+    const lane = page.locator(INSPECTOR_LANE).first();
     b = await readState(page);
     await lane.selectOption('1');
     await settle(page, b, (st) => st.traces.some((t) => t.subplot === 1));

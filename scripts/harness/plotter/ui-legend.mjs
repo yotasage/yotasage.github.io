@@ -5,7 +5,7 @@
 // legend lists every lane's traces, lane by lane, so its box is taller than the overlaid one.
 
 import { expect, section } from './lib.mjs';
-import { autosaveText, closeArea, diffBox, frames, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { autosaveText, closeArea, diffBox, frames, INSPECTOR_LANE, inspectSelectedTrace, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
 
 // A tall viewport, so the list, the canvas and the toolbar are all on screen and choosing never scrolls the page.
 const VIEW = { width: 1440, height: 1800 };
@@ -77,8 +77,9 @@ export async function runLegend(browser, base) {
     }
 
     // F14: stacked lanes. The overlaid legend lists the four preset traces; stacked, it should list them all too.
-    // The right Inspector's lane list of the selected trace (V(out) — TT) moves it to lane 2, which stacks the plot.
-    const lane = page.locator('[data-testid=plotter-right-inspector] select:has(option[value="0"]):has(option[value="3"])').first();
+    // The Inspector's lane list of the selected trace (V(out) — TT) moves it to lane 2, which stacks the plot.
+    await inspectSelectedTrace(page);
+    const lane = page.locator(INSPECTOR_LANE).first();
     const b0 = await readState(page);
     await lane.selectOption('1');
     await settle(page, b0, (st) => st.traces.some((t) => t.subplot === 1));

@@ -10,15 +10,13 @@ import {
   IconGripVertical as GripIcon,
   IconLayers as LayersIcon,
   IconPin as Pin,
-  IconSliders as SlidersIcon,
   IconType as TypeIcon,
 } from './PlotterIcons';
 import type { FileLoader } from './fileLoad';
-import { DataSidebarPanel, InspectorTab } from './lazy';
+import { DataSidebarPanel } from './lazy';
 import { useI18n } from '../../lib/ui/i18n';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
-  CursorState,
   FigureConfig,
   PlotAnnotation,
   PlotMarker,
@@ -29,15 +27,13 @@ import {
 import styles from '../../styles/Plotter.module.css';
 import type { ChannelShell, DatasetShell } from '../../lib/plotter/data/shell';
 
-export type SidebarTabId = 'data' | 'traces' | 'inspector';
+/** Data & Layers (U2a: the Inspector tab moved to the one Inspector in the right region, Inspector.tsx). */
+export type SidebarTabId = 'data' | 'traces';
 
-export interface TracesAndInspectorPanelProps {
+export interface TracesPanelProps {
   datasets: DatasetShell[];
   traces: TraceConfig[];
   figure: FigureConfig;
-  cursors: CursorState;
-  xUnit: string;
-  isSiteDark: boolean;
   isBusy: boolean;
   parseError: string | null;
   loader: FileLoader;
@@ -50,11 +46,10 @@ export interface TracesAndInspectorPanelProps {
   onSelectTrace: (id: string) => void;
   onSelectItem: (item: SelectedCanvasItem | null) => void;
   onUpdateTrace: (id: string, patch: Partial<TraceConfig>) => void;
+  /** Selects the trace and opens the Inspector on it. */
+  onInspectTrace: (id: string) => void;
   onSoloTrace: (id: string) => void;
   onReorderTraces: (fromIndex: number, toIndex: number) => void;
-  onReevaluateDerivedTrace: (traceId: string, newExpr: string) => void;
-  onRemoveTrace: (id: string) => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onOpenCsvMapper: (rawText: string, filename: string) => void;
   onPasteData: (text: string) => void;
@@ -67,7 +62,7 @@ export interface TracesAndInspectorPanelProps {
   onOpenDataTable?: () => void;
 }
 
-export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelProps) {
+export default function TracesPanel(props: TracesPanelProps) {
   const {
     datasets,
     traces,
@@ -84,6 +79,7 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
     onSelectTrace,
     onSelectItem,
     onUpdateTrace,
+    onInspectTrace,
     onSoloTrace,
     onReorderTraces,
     onUploadFiles,
@@ -100,7 +96,6 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
   const { t } = useI18n();
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
-  const [exprDraft, setExprDraft] = useState<Record<string, string>>({});
 
   const selectedTrace = traces.find((tr) => tr.id === selectedTraceId) ?? traces[0] ?? null;
   const selectedMarker: PlotMarker | null =
@@ -116,8 +111,6 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
       ? figure.spans.find((s) => s.id === selectedItem.id) ?? null
       : null;
   const totalItems = figure.markers.length + figure.annotations.length + figure.spans.length;
-
-
 
 
   if (collapsed) {
@@ -154,7 +147,7 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
 
   return (
     <aside className={`${styles.card} ${styles.tracesSidebar}`} data-testid="plotter-traces-sidebar">
-      {/* Segmented 3-Tab Header + Collapse */}
+      {/* Tabs (Data, Traces) and collapse */}
       <div className={styles.sidebarHeader}>
         <div className={styles.sidebarTabs} role="tablist" aria-label="Plotter panels">
           <button
@@ -178,17 +171,6 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
           >
             <LayersIcon size={12} />
             {t('plotter.sidebar.traces')} ({traces.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="sidebar-tab-inspector"
-            aria-selected={activeTab === 'inspector'}
-            className={`${styles.sidebarTabBtn} ${activeTab === 'inspector' ? styles.sidebarTabBtnActive : ''}`}
-            onClick={() => onTabChange('inspector')}
-          >
-            <SlidersIcon size={12} />
-            {t('plotter.sidebar.inspector')}
           </button>
         </div>
 
@@ -299,13 +281,13 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
                     <button
                       type="button"
                       className={styles.iconBtn}
-                      aria-label={`Inspect ${tr.label}`}
-                      title={t('plotter.sidebar.inspector')}
+                      aria-label={`${t('plotter.studio.rightDrawer')}: ${tr.label}`}
+                      title={t('plotter.studio.rightDrawer')}
+                      data-testid="plotter-trace-inspect"
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectItem(null);
-                        onSelectTrace(tr.id);
-                        onTabChange('inspector');
+                        onInspectTrace(tr.id);
                       }}
                     >
                       <EditIcon size={12} />
@@ -327,10 +309,10 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
                   return (
                     <div
                       key={m.id}
+                      data-testid={`sidebar-marker-item-${m.id}`}
                       className={`${styles.traceRowCompact} ${isSel ? styles.traceRowSelected : ''}`}
                       onClick={() => {
                         onSelectItem({ kind: 'marker', id: m.id });
-                        onTabChange('inspector');
                       }}
                     >
                       <Pin size={12} style={{ color: m.color }} />
@@ -346,10 +328,10 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
                   return (
                     <div
                       key={ann.id}
+                      data-testid={`sidebar-annotation-item-${ann.id}`}
                       className={`${styles.traceRowCompact} ${isSel ? styles.traceRowSelected : ''}`}
                       onClick={() => {
                         onSelectItem({ kind: 'annotation', id: ann.id });
-                        onTabChange('inspector');
                       }}
                     >
                       {ann.kind === 'arrow' ? (
@@ -382,7 +364,6 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
                       className={`${styles.traceRowCompact} ${isSel ? styles.traceRowSelected : ''}`}
                       onClick={() => {
                         onSelectItem({ kind: 'span', id: sp.id });
-                        onTabChange('inspector');
                       }}
                     >
                       <LayersIcon size={12} style={{ color: swatchCol }} />
@@ -402,8 +383,6 @@ export default function TracesAndInspectorPanel(props: TracesAndInspectorPanelPr
         </div>
       )}
 
-      {/* TAB 3: Unified Properties Inspector */}
-      {activeTab === 'inspector' && <InspectorTab {...props} exprDraft={exprDraft} setExprDraft={setExprDraft} />}
     </aside>
   );
 }

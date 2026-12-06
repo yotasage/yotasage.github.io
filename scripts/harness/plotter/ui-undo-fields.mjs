@@ -12,7 +12,7 @@ export async function runUndoFields(browser, base) {
   section('undo');
   const { context, page } = await openArea(browser, base, 'undo-fields');
   try {
-    await page.click('[data-testid=plotter-right-tab-style]');
+    // U2a: with nothing selected the Inspector shows the Figure (the Style panel's parts in its sections).
     const title = page.locator(`${PANEL} label:text-is("Figure title") + input`);
     const xLabel = page.locator(`${PANEL} label:text-is("X-axis label") + input`);
     const slider = page.locator(`${PANEL} label:has-text("Base font size") + input[type=range]`);

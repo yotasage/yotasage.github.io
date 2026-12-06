@@ -487,8 +487,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         began(dragRef.current, () => {
           if (!tr) pointerRest(e, px, py, layout);
           else {
+            onSelectItem(null); // first: clearing the items also ends a trace's inspection (U2a)
             onSelectTrace(tr.config.id);
-            onSelectItem(null);
           dragRef.current = {
             kind: 'traceDrag',
             pointerId: pid,

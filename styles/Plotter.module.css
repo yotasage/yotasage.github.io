@@ -185,13 +185,6 @@
   border-top: 1px solid var(--pl-line);
 }
 
-.inspectorScroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 0.15rem;
-}
-
 .mainColumn {
   display: flex;
   flex-direction: column;
@@ -527,25 +520,12 @@
   flex-shrink: 0;
 }
 
-/* Inspector & Forms */
-.inspectorGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--pl-line);
-}
-
+/* Forms */
 .field {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
-}
-
-.fieldFull {
-  grid-column: 1 / -1;
 }
 
 .fieldLabel {

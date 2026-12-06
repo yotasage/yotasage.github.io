@@ -3,9 +3,9 @@ import studio from '../../styles/PlotterStudio.module.css';
 import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
-import RightInspectorPanel from './RightInspectorPanel';
-import TracesAndInspectorPanel from './TracesAndInspectorPanel';
-import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, ShortcutsModal, StyleAndAxesPanel } from './lazy';
+import Inspector from './Inspector';
+import TracesPanel from './TracesPanel';
+import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
 
 /*
@@ -18,17 +18,14 @@ interface RegionProps {
   c: PlotterController;
 }
 
-/** Left panel: data, traces and the left Inspector tab. */
+/** Left panel: Data & Layers (the Data and Traces tabs). */
 export function PlotterLeftRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
   return (
-    <TracesAndInspectorPanel
+    <TracesPanel
       datasets={sess.datasets}
       traces={sess.traces}
       figure={sess.figure}
-      cursors={sess.cursors}
-      xUnit={c.primaryXUnit}
-      isSiteDark={c.isSiteDark}
       isBusy={ui.isBusy}
       parseError={ui.parseError}
       loader={data.loader}
@@ -41,11 +38,9 @@ export function PlotterLeftRegion({ c }: RegionProps) {
       onSelectTrace={c.selectTraceOnly}
       onSelectItem={(item) => ui.handleSelectCanvasItem(item, false)}
       onUpdateTrace={edits.handleUpdateTrace}
+      onInspectTrace={(id) => { c.selectTraceOnly(id); ui.setRightCollapsed(false); }}
       onSoloTrace={edits.handleSoloTrace}
       onReorderTraces={edits.handleReorderTraces}
-      onReevaluateDerivedTrace={data.handleReevaluateDerivedTrace}
-      onRemoveTrace={edits.handleRemoveTrace}
-      onUpdateFigure={sess.updateFigure}
       onUploadFiles={data.handleUploadFiles}
       onOpenCsvMapper={(rawText, filename) => ui.setCsvModal({ open: true, rawText, filename })}
       onPasteData={data.handlePasteData}
@@ -228,48 +223,35 @@ export function PlotterDockRegion({ c }: RegionProps) {
   );
 }
 
-/** Right Inspector: the selection's properties and the Style tab. */
+/** The one Inspector (U2a): the selection's sections, or the Figure with nothing selected. */
 export function PlotterRightRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
-  const { figure, updateFigure } = sess;
-  const clear = () => ui.setSelectedItems([]);
   return (
-    <RightInspectorPanel
+    <Inspector
       collapsed={ui.rightCollapsed}
       onToggleCollapse={() => ui.setRightCollapsed((v) => !v)}
-      activeTab={ui.rightTab}
-      onChangeTab={ui.setRightTab}
       traces={c.resolvedTraces}
+      datasets={sess.datasets}
       selectedTraceId={sess.selectedTraceId}
-      selectedItem={ui.selectedItem}
-      figure={figure}
+      traceInspected={ui.traceInspected}
+      selectedItems={ui.selectedItems}
+      figure={sess.figure}
       cursors={sess.cursors}
       isSiteDark={c.isSiteDark}
       xUnit={c.primaryXUnit}
       onUpdateTrace={edits.handleUpdateTrace}
+      onRemoveTrace={edits.handleRemoveTrace}
+      onReevaluateDerivedTrace={data.handleReevaluateDerivedTrace}
+      onSliceAnalogToDigital={data.handleSliceAnalogToDigital}
+      onUpdateFigure={sess.updateFigure}
       onUpdateCursors={sess.updateCursors}
       onRemoveCursor={edits.handleRemoveCursor}
-      onUpdateMarker={(id, p) => updateFigure({ markers: figure.markers.map((m) => (m.id === id ? { ...m, ...p } : m)) })}
-      onRemoveMarker={(id) => { updateFigure({ markers: figure.markers.filter((m) => m.id !== id) }); clear(); }}
       onJumpMarkerExtremum={edits.handleJumpMarkerExtremum}
-      onUpdateAnnotation={(id, p) => updateFigure({ annotations: figure.annotations.map((a) => (a.id === id ? { ...a, ...p } : a)) })}
-      onRemoveAnnotation={(id) => { updateFigure({ annotations: figure.annotations.filter((a) => a.id !== id) }); clear(); }}
-      onUpdateSpan={(id, p) => updateFigure({ spans: figure.spans.map((s) => (s.id === id ? { ...s, ...p } : s)) })}
-      onRemoveSpan={(id) => { updateFigure({ spans: figure.spans.filter((s) => s.id !== id) }); clear(); }}
-      onSliceAnalogToDigital={data.handleSliceAnalogToDigital}
-      stylePanelNode={
-        <StyleAndAxesPanel
-          traces={c.resolvedTraces}
-          figure={figure}
-          cursors={sess.cursors}
-          xUnit={c.primaryXUnit}
-          onUpdateFigure={updateFigure}
-          onSelectSpan={(id) => ui.handleSelectCanvasItem({ kind: 'span', id })}
-          onResetZoom={sess.resetView}
-          onClearHomeLimits={sess.clearHomeLimits}
-          hideCode
-        />
-      }
+      onDeleteSelected={edits.handleDeleteSelectedItems}
+      onClearSelection={() => ui.setSelectedItems([])}
+      onSelectSpan={(id) => ui.handleSelectCanvasItem({ kind: 'span', id })}
+      onResetZoom={sess.resetView}
+      onClearHomeLimits={sess.clearHomeLimits}
     />
   );
 }
