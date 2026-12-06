@@ -8,6 +8,7 @@
 import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
 import { MiniFftResult, computeMiniFft } from './miniFft';
 import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
+import { AUTO_Y_PAD } from './fitY';
 import { HistogramData, computeHistogram } from './stats';
 import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
 import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
@@ -573,13 +574,21 @@ export function computePlotLayout(
       yLMin = homeYResolved[0];
       yLMax = homeYResolved[1];
     }
-    if (sIdx === 0 && figure.yRightLim && hasRight) {
+    // A lane's own right limits with several lanes (O1a: Fit Y per lane), else the figure's on lane 0.
+    const subExplicitYR = orderedKeys.length > 1 && hasRight ? subCfg?.yRightLim ?? null : null;
+    let explicitYR = false;
+    if (subExplicitYR && Number.isFinite(subExplicitYR[0]) && Number.isFinite(subExplicitYR[1]) && subExplicitYR[1] > subExplicitYR[0]) {
+      yRMin = subExplicitYR[0];
+      yRMax = subExplicitYR[1];
+      explicitYR = true;
+    } else if (sIdx === 0 && figure.yRightLim && hasRight) {
       yRMin = figure.yRightLim[0];
       yRMax = figure.yRightLim[1];
+      explicitYR = true;
     }
 
     const leftPad =
-      explicitYL || isHistogram || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : 0.07;
+      explicitYL || isHistogram || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : AUTO_Y_PAD;
     const yLeftLog = (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log' && !isDig && !isHistogram;
     const yRemap =
       sIdx === 0 &&
@@ -639,7 +648,7 @@ export function computePlotLayout(
           yRMin,
           yRMax,
           figure.yRightScale === 'log',
-          figure.yRightLim ? 0 : 0.07,
+          explicitYR ? 0 : AUTO_Y_PAD,
           Math.max(3, Math.round(h / 54)),
           yFmt,
           null,

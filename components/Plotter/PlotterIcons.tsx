@@ -129,6 +129,15 @@ export const IconResetView = (p: IconProps) => (
   </Svg>
 );
 
+/** Fit Y (O1a): a vertical double arrow between two bars. */
+export const IconFitY = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 3h16M4 21h16M12 6v12" />
+    <polyline points="9 9 12 6 15 9" />
+    <polyline points="9 15 12 18 15 15" />
+  </Svg>
+);
+
 export const IconDownload = (p: IconProps) => (
   <Svg {...p}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

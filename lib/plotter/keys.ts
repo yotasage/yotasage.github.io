@@ -18,7 +18,7 @@ export type KeyActionId =
   | 'tool.cursors' | 'tool.zoom' | 'tool.pan' | 'tool.marker' | 'tool.textbox' | 'tool.arrow' | 'tool.span' | 'tool.spacePan'
   | 'cursor.vAtPointer' | 'cursor.hAtPointer' | 'marker.atPointer'
   | 'cursors.toggle' | 'grid.toggle' | 'snap.cycle'
-  | 'view.fit' | 'view.back' | 'view.forward' | 'view.zoomIn' | 'view.zoomOut' | 'view.fullscreen'
+  | 'view.fit' | 'view.fitYSel' | 'view.fitYAll' | 'view.fitYSelFull' | 'view.fitYAllFull' | 'view.back' | 'view.forward' | 'view.zoomIn' | 'view.zoomOut' | 'view.fullscreen'
   | 'edit.undo' | 'edit.redo' | 'edit.delete' | 'edit.escape'
   | 'file.open' | 'file.save' | 'file.export' | 'file.paste' | 'file.copyPng'
   | 'help.palette' | 'help.shortcuts'
@@ -54,6 +54,11 @@ export const KEY_TABLE: readonly KeyEntry[] = [
   { id: 'cursor.hAtPointer', keys: ['Shift+H'], label: 'plotter.keys.cursorH', group: 'tools' },
   { id: 'marker.atPointer', keys: ['Shift+M'], label: 'plotter.keys.markerAtPointer', group: 'tools' },
   { id: 'view.fit', keys: ['R'], label: 'plotter.keys.fit', group: 'view' },
+  // O1a: Fit Y (Y auto-scale) of the selected trace or of all traces, over the X range in view or the whole X axis.
+  { id: 'view.fitYSel', keys: ['Y'], label: 'plotter.fitY.sel', group: 'view' },
+  { id: 'view.fitYAll', keys: ['Shift+Y'], label: 'plotter.fitY.all', group: 'view' },
+  { id: 'view.fitYSelFull', keys: ['Alt+Y'], label: 'plotter.fitY.selFull', group: 'view' },
+  { id: 'view.fitYAllFull', keys: ['Shift+Alt+Y'], label: 'plotter.fitY.allFull', group: 'view' },
   { id: 'view.back', keys: ['B'], label: 'plotter.keys.zoomBack', group: 'view' },
   { id: 'view.forward', keys: ['Shift+B'], label: 'plotter.keys.zoomForward', group: 'view' },
   { id: 'view.zoomIn', keys: ['+'], label: 'plotter.keys.zoomIn', group: 'view' },
@@ -126,7 +131,7 @@ export function withKeys(name: string, id: KeyActionId): string {
 
 interface KeyLike {
   key: string;
-  /** The physical key, read for the brackets (Norwegian keyboards type them with AltGr). */
+  /** The physical key, read for the brackets (Norwegian keyboards type them with AltGr) and Alt+letter (macOS). */
   code?: string;
   ctrlKey: boolean;
   metaKey: boolean;
@@ -139,6 +144,8 @@ const NAMED: Record<string, string> = { ArrowLeft: 'Left', ArrowRight: 'Right', 
 /** The event as the table writes a key ("Ctrl+Shift+C", "?", "Alt+Left"); Cmd counts as Ctrl. */
 export function keyName(e: KeyLike): string {
   let key = NAMED[e.key] ?? e.key;
+  // Alt with a letter types another character on macOS (Option+Y is ¥): the letter is read by its place then.
+  if (e.altKey && !/^[a-z]$/i.test(key) && e.code && /^Key[A-Z]$/.test(e.code)) key = e.code.slice(3);
   const letter = /^[a-z]$/i.test(key);
   if (letter) key = key.toUpperCase();
   // Shift is part of a printed character (?, +), but it is written with letters and named keys.

@@ -158,10 +158,12 @@ interface MenuItemProps {
   /** The key from the key table, shown at the right. */
   keys?: string;
   disabled?: boolean;
+  /** Tooltip (O1a: why a disabled item cannot run). */
+  title?: string;
   children: ReactNode;
 }
 
-export function MenuItem({ onSelect, checked, role = 'menuitem', testId, value, icon, keys, disabled, children }: MenuItemProps) {
+export function MenuItem({ onSelect, checked, role = 'menuitem', testId, value, icon, keys, disabled, title, children }: MenuItemProps) {
   const close = useContext(CloseCtx);
   return (
     <button
@@ -173,6 +175,7 @@ export function MenuItem({ onSelect, checked, role = 'menuitem', testId, value, 
       data-testid={testId}
       data-value={value}
       disabled={disabled}
+      title={title}
       onClick={() => {
         close();
         onSelect();
