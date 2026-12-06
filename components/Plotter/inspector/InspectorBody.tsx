@@ -2,11 +2,10 @@
  * The Inspector's body (U2a, design.md §6), loaded on first use (lazy.tsx): the target's sections in their fixed order
  * (Appearance, Data / Transform, Axes, Mode, Advanced), each collapsible with its state kept in the browser
  * (`ys.plotter.inspector.v1`), and in Quick mode (D34) only Appearance and Axes. No selection shows the Figure: the
- * Style panel's parts (one mounted `StyleAndAxesPanel`) in the same sections.
+ * figure's fields (FigureParts.tsx) in the same sections.
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
-import StyleAndAxesPanel, { type FigureParts } from '../StyleAndAxesPanel';
 import {
   INSPECTOR_STATE_KEY,
   parseInspectorState,
@@ -18,6 +17,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import { useExperienceMode } from '../../../lib/ui/mode';
 import ins from '../../../styles/PlotterInspector.module.css';
 import { Hint, Section } from './Field';
+import FigureParts from './FigureParts';
 import { annotationParts, cursorParts, markerParts } from './ItemParts';
 import { multiParts, spanParts } from './SpanParts';
 import { traceParts } from './TraceParts';
@@ -84,26 +84,6 @@ export default function InspectorBody(props: InspectorProps & { target: Inspecto
     case 'multi':
       return render(multiParts(props, target.items, t));
     case 'figure':
-      return (
-        <StyleAndAxesPanel
-          traces={props.traces}
-          figure={props.figure}
-          cursors={props.cursors}
-          xUnit={props.xUnit}
-          onUpdateFigure={props.onUpdateFigure}
-          onSelectSpan={props.onSelectSpan}
-          onResetZoom={props.onResetZoom}
-          onClearHomeLimits={props.onClearHomeLimits}
-          hideCode
-          sections={(f: FigureParts) =>
-            render({
-              appearance: <div className={ins.figurePart}>{f.appearance}</div>,
-              axes: <div className={ins.figurePart}>{f.axes}</div>,
-              mode: <div className={ins.figurePart}>{f.mode}</div>,
-              advanced: <div className={ins.figurePart}>{f.advanced}</div>,
-            })
-          }
-        />
-      );
+      return <FigureParts p={props} render={render} />;
   }
 }

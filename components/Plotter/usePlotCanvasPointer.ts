@@ -51,6 +51,7 @@ import { contextMenuAt, hoverAt, hoverMove, markerAt, releaseMarkerPin, snapPoin
 import {
   buildYLimitPatch,
   computeAlignmentSnap,
+  focusItemText,
   panDomainByPixels,
   resolveIdleHoverCursor,
 } from './canvasPointerHelpers';
@@ -361,7 +362,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       };
       onUpdateFigure({ annotations: [...figure.annotations, newAnnot] });
       onSelectItem({ kind: 'annotation', id: newAnnot.id });
-      window.setTimeout(() => itemTextInputRef.current?.focus(), 40);
+      focusItemText(itemTextInputRef);
       return;
     }
 
@@ -886,7 +887,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         };
         onUpdateFigure({ annotations: [...figure.annotations, newArrow] });
         onSelectItem({ kind: 'annotation', id: newArrow.id });
-        window.setTimeout(() => itemTextInputRef.current?.focus(), 40);
+        focusItemText(itemTextInputRef);
       }
       scheduleOverlayRedraw();
       return;
@@ -935,14 +936,14 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const mkHit = hitTestMarker(px, py, figure.markers, layout);
     if (mkHit) {
       onSelectItem({ kind: 'marker', id: mkHit.marker.id });
-      window.setTimeout(() => itemTextInputRef.current?.focus(), 30);
+      focusItemText(itemTextInputRef);
       return;
     }
 
     const anHit = hitTestAnnotation(px, py, figure.annotations, layout);
     if (anHit) {
       onSelectItem({ kind: 'annotation', id: anHit.annotation.id });
-      window.setTimeout(() => itemTextInputRef.current?.focus(), 30);
+      focusItemText(itemTextInputRef);
       return;
     }
 

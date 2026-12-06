@@ -887,16 +887,6 @@
 }
 
 /* Stage Footer */
-.annotBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.42rem 0.75rem;
-  border-top: 1px solid var(--pl-line);
-  background: var(--pl-accent-soft);
-}
-
 .readoutBar {
   display: flex;
   flex-wrap: wrap;
@@ -914,6 +904,8 @@
 
 .readoutItems {
   display: flex;
+  flex: 1 1 20rem; /* U2b: shares the row with Reset and Send to FFT */
+  min-width: 0;
   flex-wrap: wrap;
   gap: 0.35rem 0.85rem;
   align-items: center;
@@ -936,22 +928,6 @@
   color: var(--pl-ink-3);
   font-weight: 600;
   white-space: nowrap;
-}
-
-.activeTraceSelect {
-  border: none;
-  background: transparent;
-  color: var(--pl-ink);
-  font-family: var(--pl-mono);
-  font-size: 0.73rem;
-  font-weight: 700;
-  max-width: 170px;
-  padding: 0 0.15rem 0 0;
-  cursor: pointer;
-}
-
-.activeTraceSelect:focus {
-  outline: none;
 }
 
 .infoNote {
@@ -993,12 +969,6 @@
   padding: 0.42rem 0.75rem;
   border-top: 1px solid var(--pl-line);
   background: var(--pl-panel-raised);
-}
-
-.limitInput {
-  width: 82px;
-  padding: 0.22rem 0.42rem;
-  font-size: 0.74rem;
 }
 
 /* Bottom Analysis Tray */
@@ -1545,4 +1515,10 @@
   .metricsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* The curve fit's model and degree lists (U2b: the plotter's own select) keep their natural width. */
+.fitSelect {
+  width: auto;
+  min-width: 9rem;
 }

@@ -180,3 +180,17 @@ export function resolveIdleHoverCursor(
   }
   return 'default';
 }
+
+/**
+ * Focuses the selected item's text in the Inspector (U2b: the footer's copy is gone) once it is there: the Inspector's
+ * body loads on first use, so this tries every 40 ms for up to 2 s.
+ */
+export function focusItemText(ref: { current: HTMLTextAreaElement | HTMLInputElement | null }, tries = 50): void {
+  window.setTimeout(() => {
+    const el = ref.current;
+    if (el && el.isConnected) {
+      el.focus();
+      el.select?.();
+    } else if (tries > 1) focusItemText(ref, tries - 1);
+  }, 40);
+}

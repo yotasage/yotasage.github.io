@@ -88,3 +88,19 @@ export default function Inspector(props: InspectorProps) {
     </aside>
   );
 }
+
+/**
+ * Opens the colour list of the selection in the Inspector (the floating bar's swatch, U2b), once the Inspector and its
+ * body are there: tries every 40 ms for up to 2 s.
+ */
+export function openInspectorColor(tries = 50): void {
+  window.setTimeout(() => {
+    const btn = document.querySelector<HTMLButtonElement>(
+      '[data-testid=plotter-right-inspector] [data-testid=plotter-inspector-color], [data-testid=plotter-right-inspector] [data-testid=plotter-cursor-color-input]'
+    );
+    if (btn) {
+      btn.focus();
+      if (btn.getAttribute('aria-expanded') !== 'true') btn.click();
+    } else if (tries > 1) openInspectorColor(tries - 1);
+  }, 40);
+}

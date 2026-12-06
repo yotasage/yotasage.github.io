@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Binary, Trash2 } from '../StudioIcons';
 import ColorSwatchPicker from '../ColorSwatchPicker';
+import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import type { LineStyle, MarkerShape } from '../../../lib/plotter/types';
 import type { PageTrace } from '../../../lib/plotter/traceResolve';
@@ -70,17 +71,13 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
         <SiNumberInput value={c.lineWidth} min={0.5} max={8} step={0.25} testId="plotter-inspector-linewidth" onCommit={(v) => v !== null && up({ lineWidth: v })} />
       </Field>
       <Field label={t('plotter.inspector.lineStyle')}>
-        <select className={styles.select} data-testid="plotter-inspector-linestyle" value={c.lineStyle} onChange={(e) => up({ lineStyle: e.target.value as LineStyle })}>
-          {LINE_STYLES.map((v) => <option key={v} value={v}>{t(`plotter.inspector.ls.${v}`)}</option>)}
-        </select>
+        <PlSelect testId="plotter-inspector-linestyle" ariaLabel={t('plotter.inspector.lineStyle')} value={c.lineStyle} onChange={(v) => up({ lineStyle: v })} options={LINE_STYLES.map((v) => [v, t(`plotter.inspector.ls.${v}`)] as const)} />
       </Field>
       <Field label={t('plotter.inspector.opacity')} unit="%">
         <SiNumberInput value={Math.round(c.opacity * 100)} min={10} max={100} step={5} testId="trace-opacity-input" onCommit={(v) => v !== null && up({ opacity: Math.min(1, Math.max(0.1, v / 100)) })} />
       </Field>
       <Field label={t('plotter.inspector.markers')}>
-        <select className={styles.select} data-testid="plotter-inspector-marker" value={c.marker} onChange={(e) => up({ marker: e.target.value as MarkerShape })}>
-          {MARKER_SHAPES.map((v) => <option key={v} value={v}>{t(`plotter.inspector.shape.${v}`)}</option>)}
-        </select>
+        <PlSelect testId="plotter-inspector-marker" ariaLabel={t('plotter.inspector.markers')} value={c.marker} onChange={(v) => up({ marker: v })} options={MARKER_SHAPES.map((v) => [v, t(`plotter.inspector.shape.${v}`)] as const)} />
       </Field>
       <Field label={t('plotter.inspector.markerSize')} unit="px">
         <SiNumberInput value={c.markerSize} min={2} max={10} step={0.5} testId="trace-marker-size-input" onCommit={(v) => v !== null && up({ markerSize: v })} />
@@ -103,12 +100,13 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
             <SiNumberInput value={c.yOffset ?? 0} unit={c.unit} testId="plotter-inspector-yoffset" onCommit={(v) => up({ yOffset: v ?? 0 })} />
           </Field>
           <Field label={t('plotter.inspector.fillTo')}>
-            <select className={styles.select} data-testid="plotter-inspector-fill" value={c.fillBetweenTraceId ?? ''} onChange={(e) => up({ fillBetweenTraceId: e.target.value || null })}>
-              <option value="">{t('plotter.inspector.none')}</option>
-              {p.traces
-                .filter((o) => o.config.id !== id && o.kind === 'analog')
-                .map((o) => <option key={o.config.id} value={o.config.id}>{o.config.label}</option>)}
-            </select>
+            <PlSelect
+              testId="plotter-inspector-fill"
+              ariaLabel={t('plotter.inspector.fillTo')}
+              value={c.fillBetweenTraceId ?? ''}
+              onChange={(v) => up({ fillBetweenTraceId: v || null })}
+              options={[['', t('plotter.inspector.none')] as const, ...p.traces.filter((o) => o.config.id !== id && o.kind === 'analog').map((o) => [o.config.id, o.config.label] as const)]}
+            />
           </Field>
           <Row>
             <button type="button" className={styles.toolBtn} data-testid="plotter-inspector-slice" onClick={() => p.onSliceAnalogToDigital(id)}>
@@ -119,9 +117,7 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
       )}
       {isBus && (
         <Field label={t('plotter.inspector.radix')}>
-          <select className={styles.select} value={c.radix ?? 'hex'} onChange={(e) => up({ radix: e.target.value as 'hex' | 'dec' | 'bin' })}>
-            {(['hex', 'dec', 'bin'] as const).map((v) => <option key={v} value={v}>{t(`plotter.inspector.radix.${v}`)}</option>)}
-          </select>
+          <PlSelect testId="plotter-inspector-radix" ariaLabel={t('plotter.inspector.radix')} value={c.radix ?? 'hex'} onChange={(v) => up({ radix: v })} options={(['hex', 'dec', 'bin'] as const).map((v) => [v, t(`plotter.inspector.radix.${v}`)] as const)} />
         </Field>
       )}
     </>
@@ -130,15 +126,10 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
   const axes = (
     <>
       <Field label={t('plotter.inspector.yAxis')}>
-        <select className={styles.select} data-testid="plotter-inspector-yaxis" value={c.yAxis} onChange={(e) => up({ yAxis: e.target.value as 'left' | 'right' })}>
-          <option value="left">{t('plotter.inspector.yLeft')}</option>
-          <option value="right">{t('plotter.inspector.yRight')}</option>
-        </select>
+        <PlSelect testId="plotter-inspector-yaxis" ariaLabel={t('plotter.inspector.yAxis')} value={c.yAxis} onChange={(v) => up({ yAxis: v })} options={[['left', t('plotter.inspector.yLeft')], ['right', t('plotter.inspector.yRight')]] as const} />
       </Field>
       <Field label={t('plotter.inspector.lane')}>
-        <select className={styles.select} data-testid="plotter-inspector-lane" value={c.subplot} onChange={(e) => up({ subplot: Number(e.target.value) })}>
-          {LANES.map((i) => <option key={i} value={i}>{t('plotter.inspector.laneN').replace('{n}', String(i + 1))}</option>)}
-        </select>
+        <PlSelect testId="plotter-inspector-lane" ariaLabel={t('plotter.inspector.lane')} value={c.subplot} onChange={(v) => up({ subplot: v })} options={LANES.map((i) => [i, t('plotter.inspector.laneN').replace('{n}', String(i + 1))] as const)} />
       </Field>
     </>
   );

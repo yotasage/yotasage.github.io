@@ -5,7 +5,7 @@
  * types or slides are one entry per field commit (`useFieldCommits`, B2c). See docs/plotter/notes-B2.md.
  */
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type SetStateAction } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
@@ -23,6 +23,7 @@ import {
   figureForRender,
   reduceSession,
   type PlotterSession,
+  type SessionAction,
 } from '../../lib/plotter/session';
 import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
@@ -91,12 +92,39 @@ const NUDGE_COMMIT_MS = 400;
 export function usePlotterSession(plotHost: PlotHostLink) {
   const { t } = useI18n();
   const [init] = useState(() => PLOTTER_PRESETS[0].build());
-  const [datasets, setDatasets] = useState<DatasetShell[]>(() => init.datasets.map((d) => plotHost.adopt(d)));
-  const [session, dispatch] = useReducer(reduceSession, init, (i) =>
+  const [datasets, setDatasetsRaw] = useState<DatasetShell[]>(() => init.datasets.map((d) => plotHost.adopt(d)));
+  const [session, dispatchRaw] = useReducer(reduceSession, init, (i) =>
     createSession(
       createFigureState({ traces: i.traces, figure: i.figure, cursors: i.cursors, selectedTraceId: i.traces[1]?.id ?? i.traces[0]?.id ?? null })
     )
   );
+  // The reload race (F53, U2b): the page shows the first example at once and the autosave replaces it when read. What
+  // the visitor does in between (picks a trace, edits a field, moves a cursor) is kept here and done again on the
+  // restored session, so it lands where the visitor meant it; if the visitor changed the data (opened a file or an
+  // example, added a derived trace), the restore is left out and the visitor's page stays. Only what follows the
+  // visitor's first key or pointer press counts, so the page's own start-up changes are not done twice.
+  const pendingRef = useRef<SessionAction[] | null>([]);
+  const actedRef = useRef(false);
+  const dataTouchedRef = useRef(false);
+  const dispatch = useCallback((a: SessionAction) => {
+    if (actedRef.current) pendingRef.current?.push(a);
+    dispatchRaw(a);
+  }, []);
+  const setDatasets = useCallback((v: SetStateAction<DatasetShell[]>) => {
+    if (pendingRef.current && actedRef.current) dataTouchedRef.current = true;
+    setDatasetsRaw(v);
+  }, []);
+  useEffect(() => {
+    const acted = (e: Event) => {
+      if (e.isTrusted) actedRef.current = true;
+    };
+    window.addEventListener('pointerdown', acted, true);
+    window.addEventListener('keydown', acted, true);
+    return () => {
+      window.removeEventListener('pointerdown', acted, true);
+      window.removeEventListener('keydown', acted, true);
+    };
+  }, []);
 
   const fig = activeFigure(session);
   const doc = fig.history.present;
@@ -287,14 +315,20 @@ export function usePlotterSession(plotHost: PlotHostLink) {
           const read = text ? (await ws).deserializeSession(text) : null;
           saved = read ? { session: read.session, datasets: read.datasets.map((d) => plotHost.adopt(d)) } : null;
         }
-        if (active && saved && saved.datasets.length > 0) {
-          setDatasets(saved.datasets);
-          dispatch({ type: 'load', session: saved.session });
+        if (active && saved && saved.datasets.length > 0 && !dataTouchedRef.current) {
+          const queued = pendingRef.current ?? [];
+          pendingRef.current = null;
+          setDatasetsRaw(saved.datasets);
+          dispatchRaw({ type: 'load', session: saved.session });
+          for (const a of queued) dispatchRaw(a);
         }
       } catch {
         // A damaged autosave: start fresh (the next save replaces it)
       }
-      if (active) setRestoreDone(true);
+      if (active) {
+        pendingRef.current = null;
+        setRestoreDone(true);
+      }
     })();
     return () => { active = false; };
   }, [plotHost]);

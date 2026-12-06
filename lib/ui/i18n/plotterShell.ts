@@ -8,7 +8,6 @@ export const en = {
   'plotter.legend.hidden': 'Hidden',
   'plotter.mode.histTrace': 'Histogram of',
   'plotter.mode.eyeTrace': 'Eye of',
-  'plotter.mode.traceHint': 'The trace this mode draws (one trace at a time)',
   'plotter.mode.noTrace': 'No visible trace',
   'plotter.calc.chipTitle': 'Inserts {ref} at the cursor (also known as {alias})',
   'plotter.data.opening': 'Opening…',

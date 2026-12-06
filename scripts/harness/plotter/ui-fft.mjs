@@ -19,7 +19,7 @@ export async function runPrecision(browser, base) {
     const r = await openFiles(page, [file], 30000);
     if (!r.done?.ok) { expect('gen-1M-2ch opens at 32-bit', [`not loaded: ${r.done?.error ?? 'timeout'}`]); return; }
     const panel = await page.evaluate(() => ({
-      select: document.querySelector('[data-testid=plotter-precision-select]')?.value ?? null,
+      select: document.querySelector('[data-testid=plotter-precision-select]')?.getAttribute('data-value') ?? null,
       labels: [...document.querySelectorAll('[data-testid=dataset-precision]')].map((e) => e.textContent),
       errors: [...document.querySelectorAll('[data-testid=dataset-max-error]')].map((e) => e.textContent.trim()),
       hint: document.querySelector('[data-testid=plotter-precision-hint]')?.textContent ?? '',

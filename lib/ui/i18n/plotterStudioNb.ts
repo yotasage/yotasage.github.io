@@ -42,7 +42,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.studio.dataTableTitle': 'Rå bølgeform-prøver',
   'plotter.studio.copyCsv': 'Kopier CSV',
   'plotter.studio.waterfallOffset': 'Foss-forskyvning (Y)',
-  'plotter.studio.protocolDecoders': 'Protokolldekodere',
   'plotter.studio.addDecoder': 'Legg til dekoder',
   'plotter.studio.bookmarks': 'Visningsbokmerker',
   'plotter.studio.saveBookmark': 'Lagre nåværende visning',

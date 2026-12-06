@@ -12,7 +12,7 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright-core';
 import { OUT } from './lib.mjs';
-import { CANVAS, ROUTE, launchBrowser, openFiles, startSite } from './ui-lib.mjs';
+import { CANVAS, ROUTE, launchBrowser, openFiles, showFigure, startSite } from './ui-lib.mjs';
 import { PERF_INIT, driveFrames, firstLoadJs, frameStats, longTasks, median, memoryNow, ms, now, startIsolatedProxy, waitSave, withLimit } from './perf-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -140,8 +140,8 @@ const ROWS = [
     key: 'work95', judge: (v) => v.work95 <= 8, show: (v) => `${FR(v)}; offset field ${v.offset}`,
     async measure() {
       const p = await bigPage();
-      await p.page.getByRole('tab', { name: 'Figure & code' }).click();
-      const input = p.page.locator('label:has-text("Waterfall Y Offset") input');
+      await showFigure(p.page); // U2b: the waterfall offset is in the Inspector's Figure › Mode
+      const input = p.page.locator('[data-testid=plotter-waterfall-offset]');
       await input.fill('1');
       const t = await now(p.page);
       await input.press('Enter');
@@ -295,7 +295,7 @@ async function longRow() {
         await page.mouse.up();
       }],
       ['Analysis tabs', async () => {
-        const list = page.locator('[role=tablist]').filter({ has: page.getByRole('tab', { name: 'Figure & code' }) });
+        const list = page.locator('[role=tablist]').filter({ has: page.getByRole('tab', { name: 'Python code' }) });
         const n = await list.getByRole('tab').count();
         for (let i = 0; i < n; i++) await list.getByRole('tab').nth(i).click({ timeout: 60000 });
         await list.getByRole('tab').first().click({ timeout: 60000 });

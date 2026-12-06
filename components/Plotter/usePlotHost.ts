@@ -487,6 +487,10 @@ export class PlotHostLink {
     if (r.json === null) return null;
     const datasets: DatasetShell[] = [];
     for (const id of r.datasetIds) datasets.push(await this.shell(id));
+    // The harness's slow restore (`window.__plotterRestoreDelay`, ms, at most 5 s): widens the moment after a reload in
+    // which the visitor may already act (the reload race, F53). Never set on the site.
+    const delay = window.__plotterRestoreDelay;
+    if (typeof delay === 'number' && delay > 0) await new Promise((res) => window.setTimeout(res, Math.min(delay, 5000)));
     return { json: r.json, datasets };
   }
 
@@ -683,6 +687,8 @@ export class PlotHostLink {
 declare global {
   interface Window {
     /** The harness's hook (P3c1): the host's kind and `whenIdle` (scripts/harness/plotter/ui-lib.mjs `frames`). */
+    /** The harness's delay of the autosave restore in ms (ui-onehome.mjs, the reload race F53); unset on the site. */
+    __plotterRestoreDelay?: number;
     __plotter?: { kind: 'worker' | 'local'; whenIdle: () => Promise<void>; frameTimes: () => number[]; lowerCap: (bytes: number | undefined) => void };
   }
 }

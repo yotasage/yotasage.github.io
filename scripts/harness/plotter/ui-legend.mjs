@@ -1,11 +1,11 @@
-// npm run ui, area "legend": the legend list of the Figure & code tab (StyleAndAxesPanel). The legend is found as
+// npm run ui, area "legend": the legend list of the Inspector's Figure (U2b; the Figure & code tab before). The legend is found as
 // the pixels that differ between the canvas with the legend hidden and shown; the quadrant holding most of them is
 // where it is drawn. F1 (fixed in B1): the list offers the LegendPosition values themselves, and a workspace saved
 // with the old names (`bottom-left`, …, `hidden`) loads with the new ones. F14 (fixed in B1): in stacked lanes one
 // legend lists every lane's traces, lane by lane, so its box is taller than the overlaid one.
 
 import { expect, section } from './lib.mjs';
-import { autosaveText, closeArea, diffBox, frames, INSPECTOR_LANE, inspectSelectedTrace, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { autosaveText, choose as pick, optionsOf, valueOf, closeArea, diffBox, frames, INSPECTOR_LANE, inspectSelectedTrace, openArea, openFiles, readState, settle, showFigure, snap } from './ui-lib.mjs';
 
 // A tall viewport, so the list, the canvas and the toolbar are all on screen and choosing never scrolls the page.
 const VIEW = { width: 1440, height: 1800 };
@@ -14,18 +14,18 @@ export async function runLegend(browser, base) {
   section('legend');
   const { context, page } = await openArea(browser, base, 'legend', { viewport: VIEW });
   try {
-    await page.getByRole('tab', { name: 'Figure & code' }).click();
+    await showFigure(page);
     const list = page.locator('[data-testid=plotter-legend-position]').first();
     await list.waitFor({ timeout: 5000 });
     const choose = async (value, shot) => {
       const before = await readState(page);
-      await list.selectOption(value);
+      await pick(list, value);
       const st = await settle(page, before, (s) => (value === 'none' ? !s.figure.showLegend : s.figure.showLegend && s.figure.legendPos === value));
       await frames(page);
       await snap(page, shot);
       return st.state.figure;
     };
-    const values = await list.evaluate((el) => [...el.options].map((o) => o.value));
+    const values = (await optionsOf(list)).map((o) => o.value);
     const want = ['upper-right', 'upper-left', 'lower-right', 'lower-left', 'outside-top', 'none'];
     expect('legend list offers the LegendPosition values', [values.join(',') === want.join(',') ? '' : `offers ${values.join(', ')}`], values.join(', '));
     await choose('none', 'hidden');
@@ -57,10 +57,10 @@ export async function runLegend(browser, base) {
       const before = await readState(page);
       const r = await openFiles(page, [{ name: `legend-${old}.ysplot.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(w)) }], 20000);
       const st = await settle(page, before, (s) => s.figure.legendPos === now || (now === 'none' && !s.figure.showLegend));
-      await page.getByRole('tab', { name: 'Figure & code' }).click();
+      await showFigure(page);
       await frames(page);
       await snap(page, `ws-${old}`);
-      const shown = await list.inputValue();
+      const shown = await valueOf(list);
       const problems = [
         r.done?.ok ? '' : `not loaded: ${r.done ? r.done.error : 'no answer within 20 s'}`,
         st.state.figure.legendPos === now || (now === 'none' && !st.state.figure.showLegend) ? '' : `figure.legendPos '${st.state.figure.legendPos}', showLegend ${st.state.figure.showLegend}`,
@@ -81,7 +81,7 @@ export async function runLegend(browser, base) {
     await inspectSelectedTrace(page);
     const lane = page.locator(INSPECTOR_LANE).first();
     const b0 = await readState(page);
-    await lane.selectOption('1');
+    await pick(lane, 1);
     await settle(page, b0, (st) => st.traces.some((t) => t.subplot === 1));
     // The lane list does not stack the plot by itself (handleMoveTraceToSubplot does; this list patches the trace).
     const b1 = await readState(page);
@@ -89,6 +89,7 @@ export async function runLegend(browser, base) {
     const stacked = await settle(page, b1, (st) => st.figure.subplotMode === 'stacked' && st.traces.some((t) => t.subplot === 1));
     const lanes = stacked.state.traces.map((t) => `${t.label}: lane ${t.subplot + 1}`).join(', ');
     if (!stacked.ok) { expect('stacked lanes: setup', [`not stacked (${stacked.state.figure.subplotMode}; ${lanes})`]); return; }
+    await showFigure(page); // U2b: the legend list is the Figure's, not the trace's
     await choose('upper-right', 'st-shown');
     await choose('none', 'st-hidden');
     const s = await diffBox(page, 'st-hidden', 'st-shown');

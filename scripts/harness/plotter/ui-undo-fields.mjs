@@ -13,9 +13,9 @@ export async function runUndoFields(browser, base) {
   const { context, page } = await openArea(browser, base, 'undo-fields');
   try {
     // U2a: with nothing selected the Inspector shows the Figure (the Style panel's parts in its sections).
-    const title = page.locator(`${PANEL} label:text-is("Figure title") + input`);
-    const xLabel = page.locator(`${PANEL} label:text-is("X-axis label") + input`);
-    const slider = page.locator(`${PANEL} label:has-text("Base font size") + input[type=range]`);
+    const title = page.locator(`${PANEL} [data-testid=plotter-figure-title]`);
+    const xLabel = page.locator(`${PANEL} [data-testid=plotter-figure-xlabel]`);
+    const slider = page.locator(`${PANEL} [data-testid=plotter-figure-fontsize]`);
     await title.first().waitFor({ timeout: 8000 }).catch(() => {}); // the Style panel loads on first use (P5)
     if ((await title.count()) !== 1 || (await slider.count()) !== 1) {
       expect('undo fields setup: the Figure tab shows the title field and the font size slider', [`title ${await title.count()}, slider ${await slider.count()}`]);

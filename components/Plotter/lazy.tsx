@@ -32,7 +32,6 @@ import type DataTableDrawerComponent from './DataTableDrawer';
 import type ExportModalComponent from './ExportModal';
 import type PlotterGuideComponent from './PlotterGuide';
 import type ShortcutsModalComponent from './ShortcutsModal';
-import type StyleAndAxesPanelComponent from './StyleAndAxesPanel';
 
 function Loading({ float }: { float: boolean }) {
   const { t } = useI18n();
@@ -104,12 +103,6 @@ export function LoadPanel({ loader, colors }: { loader: FileLoader; colors: stri
   const used = useOpenedOnce(!!(s.loading || s.failure || s.note));
   return used ? <LoadPanelChunk loader={loader} colors={colors} /> : null;
 }
-
-export const StyleAndAxesPanel = dynamic(
-  // @ts-expect-error TS2835, see above.
-  () => import('./StyleAndAxesPanel') as Promise<{ default: typeof StyleAndAxesPanelComponent }>,
-  { ssr: false, loading: () => <Loading float={false} /> },
-);
 
 export const ExportModal = dynamic(
   // @ts-expect-error TS2835, see above.

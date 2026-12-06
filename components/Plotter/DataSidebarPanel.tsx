@@ -1,4 +1,5 @@
 import { Table } from './StudioIcons';
+import PlSelect from './PlSelect';
 import { useMemo, useRef, useState } from 'react';
 import {
   IconAlertTriangle,
@@ -180,27 +181,14 @@ export default function DataSidebarPanel({
 
       {/* Quick Preset & Session Bar */}
       <div className={styles.sidebarSectionRow}>
-        <select
-          aria-label={t('plotter.data.quickPreset')}
-          data-testid="quick-preset-select"
-          className={styles.select}
-          defaultValue=""
-          onChange={(e) => {
-            if (e.target.value) {
-              onLoadPreset(e.target.value);
-              e.target.value = '';
-            }
-          }}
-        >
-          <option value="" disabled>
-            {t('plotter.data.quickPreset')}
-          </option>
-          {PLOTTER_PRESETS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {t(p.titleKey as Parameters<typeof t>[0])}
-            </option>
-          ))}
-        </select>
+        <PlSelect
+          ariaLabel={t('plotter.data.quickPreset')}
+          testId="quick-preset-select"
+          value={"" as string}
+          placeholder={t('plotter.data.quickPreset')}
+          onChange={(v) => { if (v) onLoadPreset(v); }}
+          options={PLOTTER_PRESETS.map((p) => [p.id, t(p.titleKey as Parameters<typeof t>[0])] as const)}
+        />
         <button
           type="button"
           className={styles.iconBtn}
@@ -247,23 +235,17 @@ export default function DataSidebarPanel({
       {/* Sample precision (D9): applies when a file is read */}
       <label className={styles.sidebarSectionRow} title={t('plotter.precision.hint')}>
         <span style={{ fontSize: '0.75rem', color: 'var(--pl-ink-2)', whiteSpace: 'nowrap' }}>{t('plotter.precision.label')}</span>
-        <select
-          data-testid="plotter-precision-select"
-          className={styles.select}
+        <PlSelect
+          testId="plotter-precision-select"
+          ariaLabel={t('plotter.precision.label')}
           value={precision}
-          onChange={(e) => {
-            const next = e.target.value as PrecisionSetting;
+          onChange={(next) => {
             setPrecision(next);
             setPrecisionSetting(next);
             loader.precisionChanged(next);
           }}
-        >
-          {PRECISION_SETTINGS.map((p) => (
-            <option key={p} value={p}>
-              {t(`plotter.precision.${p}` as Parameters<typeof t>[0])}
-            </option>
-          ))}
-        </select>
+          options={PRECISION_SETTINGS.map((p) => [p, t(`plotter.precision.${p}` as Parameters<typeof t>[0])] as const)}
+        />
       </label>
       <div style={{ fontSize: '0.7rem', color: 'var(--pl-ink-3)', margin: '-0.2rem 0 0.35rem' }} data-testid="plotter-precision-hint">
         {t('plotter.precision.hint')}

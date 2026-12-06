@@ -76,6 +76,8 @@ interface PlotCanvasStageProps {
   onMoveTraceToSubplot: (traceId: string, targetSubplot: number) => void;
   onUpdateFigure: (patch: Partial<FigureConfig>, label?: HistoryLabel) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
+  /** The floating bar's swatch: opens the Inspector's colour list for the selection (U2b). */
+  onOpenInspectorColor: () => void;
   onHideTrace: (traceId: string) => void;
   onResetZoom: () => void;
   onCopyPng: () => void;
@@ -118,6 +120,7 @@ export default function PlotCanvasStage({
   onMoveTraceToSubplot,
   onUpdateFigure,
   onUpdateCursors,
+  onOpenInspectorColor,
   onHideTrace,
   onResetZoom,
   onCopyPng,
@@ -674,9 +677,7 @@ export default function PlotCanvasStage({
       <div className={studio.stageBodyRow}>
         <CanvasToolRail
           tool={tool}
-          snapMode={snapMode}
           onSelectTool={setTool}
-          onCycleSnapMode={cycleSnapMode}
         />
 
         <div className={studio.canvasColumn}>
@@ -727,8 +728,7 @@ export default function PlotCanvasStage({
               isSiteDark={isSiteDark}
               selectedItem={selectedItem}
               selectedCount={selectedItems.length}
-              onUpdateCursors={onUpdateCursors}
-              onJumpMarkerExtremum={onJumpMarkerExtremum}
+              onOpenColor={onOpenInspectorColor}
               onDuplicateSelected={onDuplicateSelected}
               onDeleteSelected={onDeleteSelectedItems}
             />}

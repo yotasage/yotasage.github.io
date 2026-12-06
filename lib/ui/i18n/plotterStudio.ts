@@ -40,7 +40,6 @@ export const en = {
   'plotter.studio.dataTableTitle': 'Raw Waveform Samples',
   'plotter.studio.copyCsv': 'Copy CSV',
   'plotter.studio.waterfallOffset': 'Waterfall Y Offset',
-  'plotter.studio.protocolDecoders': 'Protocol Decoders',
   'plotter.studio.addDecoder': 'Add Decoder',
   'plotter.studio.bookmarks': 'View Bookmarks',
   'plotter.studio.saveBookmark': 'Save Current View',

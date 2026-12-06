@@ -7,7 +7,7 @@
 // tooltip and status line in Norwegian.
 
 import { expect, section } from './lib.mjs';
-import { autosaveText, readAutosave, canvasBox, closeArea, diffBox, frames, hover, INSPECTOR_LANE, inspectSelectedTrace, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { autosaveText, readAutosave, canvasBox, choose as pick, closeArea, diffBox, frames, hover, INSPECTOR_LANE, inspectSelectedTrace, openArea, showFigure, openFiles, readState, settle, snap } from './ui-lib.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -177,13 +177,13 @@ export async function runUndoItems(browser, base) {
       if (r) expect('after Undo the moved annotation flashes (D37)', [r.flashed.includes(`annotation:${id}`) ? '' : `flashed "${r.flashed}"`]);
     }
 
-    // Legend: found as the pixels that differ between the legend hidden and shown (Figure & code tab).
-    await page.getByRole('tab', { name: 'Figure & code' }).click();
+    // Legend: found as the pixels that differ between the legend hidden and shown (the Inspector's Figure).
+    await showFigure(page);
     const list = page.locator('[data-testid=plotter-legend-position]').first();
     await list.waitFor({ timeout: 5000 });
     const choose = async (value, shot) => {
       const bb = await readState(page);
-      await list.selectOption(value);
+      await pick(list, value);
       await settle(page, bb, (s) => (value === 'none' ? !s.figure.showLegend : s.figure.showLegend && s.figure.legendPos === value));
       await frames(page);
       await snap(page, shot);
@@ -206,7 +206,7 @@ export async function runUndoItems(browser, base) {
     await inspectSelectedTrace(page);
     const lane = page.locator(INSPECTOR_LANE).first();
     b = await readState(page);
-    await lane.selectOption('1');
+    await pick(lane, 1);
     await settle(page, b, (st) => st.traces.some((t) => t.subplot === 1));
     b = await readState(page);
     if (b.figure.subplotMode !== 'stacked') await page.locator('[data-testid=plotter-toggle-stacked]').click();

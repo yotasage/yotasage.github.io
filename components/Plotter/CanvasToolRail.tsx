@@ -1,30 +1,24 @@
 import {
   ArrowUpRight,
-  Crosshair,
   Hand,
-  Magnet,
   MapPin,
   MousePointer2,
   RectangleHorizontal,
   Search,
   Type,
 } from './StudioIcons';
-import { CursorSnapMode, InteractionTool } from '../../lib/plotter/types';
+import { InteractionTool } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
 
 interface CanvasToolRailProps {
   tool: InteractionTool;
-  snapMode: CursorSnapMode;
   onSelectTool: (tool: InteractionTool) => void;
-  onCycleSnapMode: () => void;
 }
 
 export default function CanvasToolRail({
   tool,
-  snapMode,
   onSelectTool,
-  onCycleSnapMode,
 }: CanvasToolRailProps) {
   const { t } = useI18n();
 
@@ -42,13 +36,6 @@ export default function CanvasToolRail({
     { id: 'arrow', kbd: '6', label: t('plotter.tool.arrow'), icon: <ArrowUpRight size={15} /> },
     { id: 'span', kbd: '7', label: t('plotter.studio.toolSpan'), icon: <RectangleHorizontal size={15} /> },
   ];
-
-  const snapLabel =
-    snapMode === 'free'
-      ? 'Snap: Free (S)'
-      : snapMode === 'selected'
-        ? 'Snap: Selected Trace (S)'
-        : 'Snap: Closest Trace (S)';
 
   return (
     <div
@@ -76,20 +63,6 @@ export default function CanvasToolRail({
           </button>
         </div>
       ))}
-      <div className={studio.toolRailDivider} />
-      <button
-        type="button"
-        className={`${studio.toolRailBtn} ${snapMode !== 'free' ? studio.toolRailBtnActive : ''}`}
-        title={snapLabel}
-        aria-label={snapLabel}
-        data-testid="plotter-snap-toggle"
-        onClick={onCycleSnapMode}
-      >
-        {snapMode === 'free' ? <Crosshair size={14} /> : <Magnet size={14} />}
-        <span className={studio.toolRailKbd} aria-hidden="true">
-          S
-        </span>
-      </button>
     </div>
   );
 }

@@ -50,3 +50,16 @@ export function sharedValue<T>(values: readonly T[]): T | undefined {
   for (let i = 1; i < values.length; i++) if (values[i] !== first) return undefined;
   return first;
 }
+
+/** The groups of mode settings the Inspector's Mode section shows (U2b, design.md §5). */
+export type ModeSettingGroup = 'eye' | 'histogram' | 'xy' | 'miniFft' | 'waterfall' | 'decoders';
+
+/**
+ * Mode settings appear only in their mode: eye, histogram and X-Y each in theirs; the mini-FFT, the waterfall offset
+ * and the protocol decoders in the time modes, the only ones that draw them (layout.ts leaves the mini-FFT out of
+ * histogram, eye and X-Y; render/analog.ts draws the decoders).
+ */
+export function modeSettingGroups(mode: string): ModeSettingGroup[] {
+  if (mode === 'eye' || mode === 'histogram' || mode === 'xy') return [mode];
+  return ['miniFft', 'waterfall', 'decoders'];
+}

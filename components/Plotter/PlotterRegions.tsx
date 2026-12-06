@@ -3,7 +3,7 @@ import studio from '../../styles/PlotterStudio.module.css';
 import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
-import Inspector from './Inspector';
+import Inspector, { openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
 import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
@@ -98,32 +98,21 @@ export function PlotterToolbarRegion({ c }: RegionProps) {
   );
 }
 
-/** Footer below the canvas: the inline annotation bar and the readout bar (the status line's place in U3). */
+/** Footer below the canvas: the readout bar with reset and Send to FFT (the status line's place in U3); the selection's fields are in the Inspector (U2b). */
 export function PlotterFooterRegion({ c }: RegionProps) {
   const { sess, ui, edits } = c;
-  const { figure, cursors } = sess;
-  const item = ui.selectedItem;
   return (
     <PlotStageFooter
       plotHost={c.plotHost}
       traces={c.resolvedTraces}
       activeTrace={c.activeTrace}
-      figure={figure}
-      cursors={cursors}
-      snapMode={cursors.snapMode ?? 'free'}
+      cursors={sess.cursors}
+      snapMode={sess.cursors.snapMode ?? 'free'}
       xUnit={c.primaryXUnit}
-      selectedMarker={item?.kind === 'marker' ? figure.markers.find((m) => m.id === item.id) ?? null : null}
-      selectedAnnotation={item?.kind === 'annotation' ? figure.annotations.find((a) => a.id === item.id) ?? null : null}
-      selectedSpan={item?.kind === 'span' ? figure.spans.find((s) => s.id === item.id) ?? null : null}
-      itemTextInputRef={ui.itemTextInputRef}
       hoveredTraceLabel={null}
       hoverReadout={null}
       fftStatus={ui.fftStatus}
-      onSelectTrace={c.selectTraceOnly}
-      onUpdateFigure={sess.updateFigure}
       onResetZoom={sess.resetView}
-      onClearHomeLimits={sess.clearHomeLimits}
-      onClearSelection={() => ui.handleSelectCanvasItem(null)}
       onSendToFft={edits.handleSendToFft}
     />
   );
@@ -163,6 +152,7 @@ export function PlotterStageRegion({ c }: RegionProps) {
         onMoveTraceToSubplot={edits.handleMoveTraceToSubplot}
         onUpdateFigure={sess.updateFigure}
         onUpdateCursors={sess.updateCursors}
+        onOpenInspectorColor={() => { ui.setRightCollapsed(false); openInspectorColor(); }}
         onHideTrace={(id) => edits.handleUpdateTrace(id, { visible: false })}
         onResetZoom={sess.resetView}
         onCopyPng={edits.handleCopyPng}
@@ -193,7 +183,7 @@ export function PlotterStatusRegion({ c }: RegionProps) {
   );
 }
 
-/** Dock: the analysis panel (Measurements, Matrix, Stats, Calc, Style); loaded after the first frame (P5). */
+/** Dock: the analysis panel (Measurements, Matrix, Stats, Calc, Python code); loaded after the first frame (P5). */
 export function PlotterDockRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
   return (
@@ -209,15 +199,12 @@ export function PlotterDockRegion({ c }: RegionProps) {
       onSelectActiveTrace={sess.selectTrace}
       onUpdateCursors={sess.updateCursors}
       onUpdateFigure={sess.updateFigure}
-      onResetZoom={sess.resetView}
-      onClearHomeLimits={sess.clearHomeLimits}
       onAddDerivedTrace={data.handleAddDerivedTrace}
       onReevaluateDerivedTrace={data.handleReevaluateDerivedTrace}
       onPinPeaks={edits.handlePinPeaks}
       onShadeAB={edits.handleShadeAB}
       hasFollowShade={edits.hasFollowShade}
       onToggleFollowShade={edits.handleToggleFollowShade}
-      onSelectSpan={(id) => ui.handleSelectCanvasItem({ kind: 'span', id })}
       onAnnotateRiseTime={edits.handleAnnotateRiseTime}
     />
   );
@@ -252,6 +239,7 @@ export function PlotterRightRegion({ c }: RegionProps) {
       onSelectSpan={(id) => ui.handleSelectCanvasItem({ kind: 'span', id })}
       onResetZoom={sess.resetView}
       onClearHomeLimits={sess.clearHomeLimits}
+      itemTextRef={ui.itemTextInputRef}
     />
   );
 }

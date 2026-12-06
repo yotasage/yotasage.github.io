@@ -4,21 +4,21 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, expect, section, skip } from './lib.mjs';
-import { closeArea, diffBox, frames, openArea, openFiles, readState, settle, snap } from './ui-lib.mjs';
+import { choose, closeArea, diffBox, frames, openArea, openFiles, optionsOf, readState, settle, showFigure, snap, valueOf } from './ui-lib.mjs';
 
 const VIEW = { width: 1440, height: 1800 };
 
-/** F15: in `mode`, the picker of the Figure & code tab shows the trace drawn, and choosing another redraws with it. */
+/** F15: in `mode`, the picker of the Inspector's Figure › Mode (U2b) shows the trace drawn, and choosing another redraws with it. */
 async function modePicker(page, mode) {
   const b = await readState(page);
   await page.locator('[data-testid=plotter-mode-select]').selectOption(mode);
   await settle(page, b, (s) => s.figure.mode === mode);
-  await page.getByRole('tab', { name: 'Figure & code' }).click();
+  await showFigure(page);
   const picker = page.locator('[data-testid=plotter-mode-trace]').first();
   await picker.waitFor({ timeout: 8000 }).catch(() => {}); // the Style panel loads on first use (P5)
-  if (!(await picker.count())) { expect(`${mode}: the trace picker is shown`, ['no [data-testid=plotter-mode-trace] in the Figure & code tab']); return; }
-  const opts = await picker.evaluate((el) => [...el.options].map((o) => ({ value: o.value, label: o.textContent })));
-  const first = await picker.inputValue();
+  if (!(await picker.count())) { expect(`${mode}: the trace picker is shown`, ['no [data-testid=plotter-mode-trace] in the Inspector Figure']); return; }
+  const opts = await optionsOf(picker);
+  const first = await valueOf(picker);
   const st0 = await readState(page);
   const firstVisible = st0.traces.find((t) => t.visible)?.id;
   expect(`${mode}: the picker shows the trace drawn (the first visible one by default)`, [
@@ -29,7 +29,7 @@ async function modePicker(page, mode) {
   await snap(page, `${mode}-first`);
   const other = opts.find((o) => o.value !== first);
   const b2 = await readState(page);
-  await picker.selectOption(other.value);
+  await choose(picker, other.value);
   const key = mode === 'eye' ? 'eye' : 'histogram';
   const st = await settle(page, b2, (s) => s.figure[key]?.traceId === other.value);
   await frames(page);
@@ -37,7 +37,7 @@ async function modePicker(page, mode) {
   const d = await diffBox(page, `${mode}-first`, `${mode}-other`);
   expect(`${mode}: choosing another trace in the picker draws that trace`, [
     st.ok ? '' : `figure.${key}.traceId is ${st.state.figure[key]?.traceId}`,
-    (await picker.inputValue()) === other.value ? '' : 'the picker does not show the chosen trace',
+    (await valueOf(picker)) === other.value ? '' : 'the picker does not show the chosen trace',
     d.count < 200 ? `the canvas barely changed (${d.count} px)` : '',
   ], `${other.label}: figure.${key}.traceId set, ${d.count} px redrawn`);
 }

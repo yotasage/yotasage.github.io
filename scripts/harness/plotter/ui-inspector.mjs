@@ -63,14 +63,14 @@ export async function runInspector(browser, base) {
     // One field per section, each undone with Ctrl+Z.
     const s0 = await readState(page);
     const fig = s0.figure;
-    const titleField = page.locator(`${INS} [data-testid=plotter-inspector-section-appearance] label:text-is("Figure title") + input`);
+    const titleField = page.locator(`${INS} [data-testid=plotter-inspector-section-appearance] [data-testid=plotter-figure-title]`);
     await titleField.fill('Inspector check');
     await blur(page);
     let st = await settle(page, s0, (s) => s.figure.title === 'Inspector check');
     let un = await undo(page, (s) => s.figure.title === fig.title);
     expect('Figure › Appearance: the title field edits the figure and Ctrl+Z restores it', [st.ok ? '' : `title "${st.state.figure.title}"`, un.ok ? '' : `after Ctrl+Z "${un.state.figure.title}"`]);
 
-    const xTicks = page.locator(`${INS} [data-testid=plotter-inspector-section-axes] label:has-text("Show X ticks") input[type=checkbox]`).first();
+    const xTicks = page.locator(`${INS} [data-testid=plotter-inspector-section-axes] [data-testid=plotter-figure-show-xticks]`).first();
     let b = await readState(page);
     await xTicks.click();
     st = await settle(page, b, (s) => s.figure.showXTicks !== b.figure.showXTicks);
@@ -85,7 +85,7 @@ export async function runInspector(browser, base) {
 
     b = await readState(page);
     const nBm = (s) => (s.figure.bookmarks ?? []).length;
-    await page.locator(`${INS} [data-testid=plotter-inspector-section-advanced] button:has-text("Save Current View")`).first().click();
+    await page.locator(`${INS} [data-testid=plotter-inspector-section-advanced] [data-testid=plotter-save-bookmark]`).first().click();
     st = await settle(page, b, (s) => nBm(s) === nBm(b) + 1);
     un = await undo(page, (s) => nBm(s) === nBm(b));
     expect('Figure › Advanced: saving a view bookmark edits the figure and Ctrl+Z removes it', [st.ok ? '' : `${nBm(st.state)} bookmarks`, un.ok ? '' : 'Ctrl+Z did not remove it']);

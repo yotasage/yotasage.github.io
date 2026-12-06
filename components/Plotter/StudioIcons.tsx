@@ -67,9 +67,6 @@ export const Command = (p: IconProps) => (
 export const Copy = (p: IconProps) => (
   <Svg {...p}><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></Svg>
 );
-export const Crosshair = (p: IconProps) => (
-  <Svg {...p}><circle cx="12" cy="12" r="10" /><line x1="22" y1="12" x2="18" y2="12" /><line x1="6" y1="12" x2="2" y2="12" /><line x1="12" y1="6" x2="12" y2="2" /><line x1="12" y1="22" x2="12" y2="18" /></Svg>
-);
 export const GripVertical = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" />
@@ -85,9 +82,6 @@ export const Hand = (p: IconProps) => (
 );
 export const Lock = (p: IconProps) => (
   <Svg {...p}><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Svg>
-);
-export const Magnet = (p: IconProps) => (
-  <Svg {...p}><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15" /><path d="m5 8 4 4" /><path d="m12 15 4 4" /></Svg>
 );
 export const MapPin = (p: IconProps) => (
   <Svg {...p}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></Svg>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   INSPECTOR_SECTIONS,
+  modeSettingGroups,
   parseInspectorState,
   serializeInspectorState,
   sharedValue,
@@ -32,4 +33,13 @@ test('sharedValue: one value when all agree, undefined ("Mixed") otherwise', () 
   assert.equal(sharedValue(['#fff', '#000']), undefined);
   assert.equal(sharedValue([]), undefined);
   assert.equal(sharedValue([3]), 3);
+});
+
+test('mode settings appear only in their mode (U2b)', () => {
+  assert.deepEqual(modeSettingGroups('eye'), ['eye']);
+  assert.deepEqual(modeSettingGroups('histogram'), ['histogram']);
+  assert.deepEqual(modeSettingGroups('xy'), ['xy']);
+  for (const m of ['line', 'scatter', 'step', 'stem', 'bar', 'area', 'digital']) {
+    assert.deepEqual(modeSettingGroups(m), ['miniFft', 'waterfall', 'decoders'], m);
+  }
 });

@@ -4,6 +4,7 @@
  */
 
 import ColorSwatchPicker from '../ColorSwatchPicker';
+import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import { updateCursorById } from '../../../lib/plotter/cursors';
 import { sharedValue } from '../../../lib/plotter/inspectorState';
@@ -32,7 +33,7 @@ export function spanParts(p: InspectorProps, sp: ShadedSpanItem, t: T): Parts {
     appearance: (
       <>
         <Field label={t('plotter.inspector.label')}>
-          <input type="text" className={styles.input} data-testid="span-label-input" placeholder={follow ? t('plotter.inspector.autoLabel') : ''} value={sp.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
+          <input ref={(el) => { p.itemTextRef.current = el; }} type="text" className={styles.input} data-testid="span-label-input" placeholder={follow ? t('plotter.inspector.autoLabel') : ''} value={sp.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
         </Field>
         <Field label={t('plotter.inspector.showLabel')}>
           <input type="checkbox" data-testid="span-show-label-toggle" checked={sp.showLabel !== false} onChange={(e) => up({ showLabel: e.target.checked })} />
@@ -59,10 +60,7 @@ export function spanParts(p: InspectorProps, sp: ShadedSpanItem, t: T): Parts {
         ) : (
           <>
             <Field label={t('plotter.inspector.orientation')}>
-              <select className={styles.select} value={sp.orientation} onChange={(e) => up({ orientation: e.target.value as 'v' | 'h', followCursors: false })}>
-                <option value="v">{t('plotter.inspector.orientV')}</option>
-                <option value="h">{t('plotter.inspector.orientH')}</option>
-              </select>
+              <PlSelect testId="span-orientation" ariaLabel={t('plotter.inspector.orientation')} value={sp.orientation} onChange={(v) => up({ orientation: v, followCursors: false })} options={[['v', t('plotter.inspector.orientV')], ['h', t('plotter.inspector.orientH')]] as const} />
             </Field>
             <Field label={t('plotter.inspector.from')}>
               <SiNumberInput value={sp.min} unit={unit} testId="span-min-input" onCommit={(v) => v !== null && up({ min: v })} />
@@ -77,9 +75,7 @@ export function spanParts(p: InspectorProps, sp: ShadedSpanItem, t: T): Parts {
     ),
     axes: (
       <Field label={t('plotter.inspector.lane')}>
-        <select className={styles.select} value={sp.subplot ?? 0} onChange={(e) => up({ subplot: Number(e.target.value) })}>
-          {LANES.map((i) => <option key={i} value={i}>{t('plotter.inspector.laneN').replace('{n}', String(i + 1))}</option>)}
-        </select>
+        <PlSelect testId="span-lane" ariaLabel={t('plotter.inspector.lane')} value={sp.subplot ?? 0} onChange={(v) => up({ subplot: v })} options={LANES.map((i) => [i, t('plotter.inspector.laneN').replace('{n}', String(i + 1))] as const)} />
       </Field>
     ),
     advanced: (

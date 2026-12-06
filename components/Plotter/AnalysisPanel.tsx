@@ -12,7 +12,8 @@ import FormulaChips from './FormulaChips';
 import MultiTraceMatrix from './MultiTraceMatrix';
 import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
-import { StyleAndAxesPanel } from './lazy';
+import PlSelect from './PlSelect';
+import PythonCodePanel from './PythonCodePanel';
 import { useI18n } from '../../lib/ui/i18n';
 import { AnalysisTab, RangeScope, useAnalysisResults } from './useAnalysisResults';
 import { keyRange } from './useHostJob';
@@ -39,15 +40,12 @@ interface AnalysisPanelProps {
   onSelectActiveTrace: (id: string) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
-  onResetZoom: () => void;
-  onClearHomeLimits: () => void;
   onAddDerivedTrace: (expression: string, label: string, unit: string) => void;
   onReevaluateDerivedTrace: (traceId: string, expression: string) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
   hasFollowShade: boolean;
   onToggleFollowShade: () => void;
-  onSelectSpan: (id: string) => void;
   onAnnotateRiseTime: () => void;
 }
 
@@ -63,15 +61,12 @@ export default function AnalysisPanel({
   onSelectActiveTrace,
   onUpdateCursors,
   onUpdateFigure,
-  onResetZoom,
-  onClearHomeLimits,
   onAddDerivedTrace,
   onReevaluateDerivedTrace,
   onPinPeaks,
   onShadeAB,
   hasFollowShade,
   onToggleFollowShade,
-  onSelectSpan,
   onAnnotateRiseTime,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
@@ -204,12 +199,12 @@ export default function AnalysisPanel({
         <button
           type="button"
           role="tab"
-          aria-selected={tab === 'style'}
-          className={`${styles.toolBtn} ${tab === 'style' ? styles.toolBtnActive : ''}`}
-          onClick={() => setTab('style')}
+          aria-selected={tab === 'code'}
+          className={`${styles.toolBtn} ${tab === 'code' ? styles.toolBtnActive : ''}`}
+          onClick={() => setTab('code')}
         >
           <SlidersHorizontal size={13} />
-          {t('plotter.tab.style')}
+          {t('plotter.tab.code')}
         </button>
       </div>
 
@@ -219,34 +214,22 @@ export default function AnalysisPanel({
           <div className={styles.controlRow}>
             <div className={styles.field}>
               <label className={styles.fieldLabel}>{t('plotter.scope.targetTrace')}</label>
-              <select
-                className={styles.select}
-                value={activeTrace?.config.id ?? ''}
-                onChange={(e) => onSelectActiveTrace(e.target.value)}
-              >
-                {analogTraces.map((tr) => (
-                  <option key={tr.config.id} value={tr.config.id}>
-                    {tr.config.label}
-                  </option>
-                ))}
-              </select>
+              <span className={styles.activeTraceBadge} data-testid="plotter-analysis-trace" title={t('plotter.readout.activeTraceTip')}>
+                <span className={styles.traceSwatch} style={{ background: activeTrace?.config.color }} />
+                <span className={styles.activeTraceLabel}>{activeTrace?.config.label ?? '—'}</span>
+              </span>
             </div>
 
             {analogTraces.length > 1 && (
               <div className={styles.field}>
                 <label className={styles.fieldLabel}>{t('plotter.scope.delayRef')}</label>
-                <select
-                  className={styles.select}
+                <PlSelect
+                  testId="plotter-delay-ref"
+                  ariaLabel={t('plotter.scope.delayRef')}
                   value={delayRefId}
-                  onChange={(e) => setDelayRefId(e.target.value)}
-                >
-                  <option value="">Auto</option>
-                  {analogTraces.map((tr) => (
-                    <option key={tr.config.id} value={tr.config.id}>
-                      {tr.config.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setDelayRefId}
+                  options={[['', 'Auto'] as const, ...analogTraces.map((tr) => [tr.config.id, tr.config.label] as const)]}
+                />
               </div>
             )}
 
@@ -533,17 +516,10 @@ export default function AnalysisPanel({
           <div className={styles.controlRow}>
             <div className={styles.field}>
               <label className={styles.fieldLabel}>{t('plotter.scope.targetTrace')}</label>
-              <select
-                className={styles.select}
-                value={activeTrace?.config.id ?? ''}
-                onChange={(e) => onSelectActiveTrace(e.target.value)}
-              >
-                {analogTraces.map((tr) => (
-                  <option key={tr.config.id} value={tr.config.id}>
-                    {tr.config.label}
-                  </option>
-                ))}
-              </select>
+              <span className={styles.activeTraceBadge} data-testid="plotter-analysis-trace" title={t('plotter.readout.activeTraceTip')}>
+                <span className={styles.traceSwatch} style={{ background: activeTrace?.config.color }} />
+                <span className={styles.activeTraceLabel}>{activeTrace?.config.label ?? '—'}</span>
+              </span>
             </div>
             <div className={styles.field}>
               <label className={styles.fieldLabel}>Window</label>
@@ -609,47 +585,30 @@ export default function AnalysisPanel({
                 <strong>{t('plotter.fit.title')}</strong> — {t('plotter.fit.enable')}
               </label>
 
-              <select
-                className={styles.select}
-                style={{ width: 'auto' }}
-                data-testid="plotter-fit-model"
+              <PlSelect
+                className={styles.fitSelect}
+                testId="plotter-fit-model"
+                ariaLabel={t('plotter.fit.title')}
                 value={fitModel}
-                onChange={(e) =>
-                  onUpdateFigure({
-                    regression: {
-                      ...figure.regression,
-                      model: e.target.value as CurveFitModel,
-                      traceId: activeTrace?.config.id ?? null,
-                    },
-                  })
-                }
-              >
-                <option value="poly">{t('plotter.studio.fitPoly')}</option>
-                <option value="exp">{t('plotter.studio.fitExp')}</option>
-                <option value="gaussian">{t('plotter.studio.fitGaussian')}</option>
-                <option value="damped-sine">{t('plotter.studio.fitDampedSine')}</option>
-                <option value="power">{t('plotter.studio.fitPower')}</option>
-              </select>
+                onChange={(v) => onUpdateFigure({ regression: { ...figure.regression, model: v, traceId: activeTrace?.config.id ?? null } })}
+                options={[
+                  ['poly', t('plotter.studio.fitPoly')],
+                  ['exp', t('plotter.studio.fitExp')],
+                  ['gaussian', t('plotter.studio.fitGaussian')],
+                  ['damped-sine', t('plotter.studio.fitDampedSine')],
+                  ['power', t('plotter.studio.fitPower')],
+                ] as const}
+              />
 
               {fitModel === 'poly' && (
-                <select
-                  className={styles.select}
-                  style={{ width: 'auto' }}
+                <PlSelect
+                  className={styles.fitSelect}
+                  testId="plotter-fit-degree"
+                  ariaLabel={t('plotter.fit.title')}
                   value={figure.regression.degree}
-                  onChange={(e) =>
-                    onUpdateFigure({
-                      regression: {
-                        ...figure.regression,
-                        degree: Number(e.target.value) as 1 | 2 | 3,
-                        traceId: activeTrace?.config.id ?? null,
-                      },
-                    })
-                  }
-                >
-                  <option value={1}>{t('plotter.fit.deg1')}</option>
-                  <option value={2}>{t('plotter.fit.deg2')}</option>
-                  <option value={3}>{t('plotter.fit.deg3')}</option>
-                </select>
+                  onChange={(v) => onUpdateFigure({ regression: { ...figure.regression, degree: v, traceId: activeTrace?.config.id ?? null } })}
+                  options={[[1, t('plotter.fit.deg1')], [2, t('plotter.fit.deg2')], [3, t('plotter.fit.deg3')]] as const}
+                />
               )}
 
               <label className={styles.checkLabel}>
@@ -785,19 +744,7 @@ export default function AnalysisPanel({
       )}
 
       {/* TAB 4: Figure Style, Axes, Per-Subplot Controls, Spans & Matplotlib Code */}
-      {tab === 'style' && (
-        <StyleAndAxesPanel
-          plotHost={plotHost}
-          traces={traces}
-          figure={figure}
-          cursors={cursors}
-          xUnit={xUnit}
-          onUpdateFigure={onUpdateFigure}
-          onSelectSpan={onSelectSpan}
-          onResetZoom={onResetZoom}
-          onClearHomeLimits={onClearHomeLimits}
-        />
-      )}
+      {tab === 'code' && <PythonCodePanel plotHost={plotHost} traces={traces} figure={figure} cursors={cursors} />}
     </section>
   );
 }

@@ -10,7 +10,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.legend.hidden': 'Skjult',
   'plotter.mode.histTrace': 'Histogram av',
   'plotter.mode.eyeTrace': 'Øyediagram av',
-  'plotter.mode.traceHint': 'Kurven denne modusen tegner (én kurve om gangen)',
   'plotter.mode.noTrace': 'Ingen synlig kurve',
   'plotter.calc.chipTitle': 'Setter inn {ref} ved markøren (også kalt {alias})',
   'plotter.data.opening': 'Åpner…',

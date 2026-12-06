@@ -10,7 +10,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, expect, note, section, skip } from './lib.mjs';
-import { applyFix, closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
+import { applyFix, choose, closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
 const BIG = join(OUT, 'gen-csv-100MB.csv');
 const MESSY = join(OUT, 'gen-csv-messy.csv');
@@ -139,21 +139,21 @@ async function decimalComma(page) {
 async function precisionOffer(page) {
   // Only the example's datasets are open: they have no file at hand.
   await page.click('[data-testid=sidebar-tab-data]');
-  await page.selectOption('[data-testid=plotter-precision-select]', 'f32');
+  await choose(page.locator('[data-testid=plotter-precision-select]'), 'f32');
   const only = await waitFor(page, () => page.evaluate(() => document.querySelector('[data-testid=plotter-reread-offer]')?.textContent ?? null), 3000);
   expect('with only the example open, changing the precision says its datasets have no file at hand (nothing to read again)', [
     /not opened from a file during this visit/.test(only ?? '') ? '' : `offer "${only}"`,
     /Read again/.test(only ?? '') ? 'offers to read again' : '',
   ], only?.slice(0, 120));
   await page.click('[data-testid=plotter-reread-keep]').catch(() => {});
-  await page.selectOption('[data-testid=plotter-precision-select]', 'auto');
+  await choose(page.locator('[data-testid=plotter-precision-select]'), 'auto');
   await page.click('[data-testid=plotter-reread-keep]').catch(() => {});
   const file = csv('reread.csv', 2000);
   const r = await openFiles(page, [file], 20000);
   if (!r.done?.ok) { expect('re-read offer: the file opens', [`not loaded: ${r.done?.error ?? 'timeout'}`]); return; }
   const before = await datasets(page);
   const tracesBefore = await tracesSaved(page);
-  await page.selectOption('[data-testid=plotter-precision-select]', 'f32');
+  await choose(page.locator('[data-testid=plotter-precision-select]'), 'f32');
   const offer = await waitFor(page, () => page.evaluate(() => {
     const o = document.querySelector('[data-testid=plotter-reread-offer]');
     return o ? { text: o.textContent, missing: !!o.querySelector('[data-testid=plotter-reread-missing]') } : null;
@@ -174,7 +174,7 @@ async function precisionOffer(page) {
     after.at(-1)?.name === before.at(-1)?.name ? '' : `name ${before.at(-1)?.name} → ${after.at(-1)?.name}`,
     tracesAfter === tracesBefore && tracesAfter.length > 0 ? '' : `traces ${tracesBefore} → ${tracesAfter}`,
   ], `${after.at(-1)?.name}: ${after.at(-1)?.precision}; traces ${tracesAfter.split(' ').length} unchanged`);
-  await page.selectOption('[data-testid=plotter-precision-select]', 'f64');
+  await choose(page.locator('[data-testid=plotter-precision-select]'), 'f64');
   await page.click('[data-testid=plotter-reread-keep]').catch(() => {});
 }
 
@@ -182,7 +182,7 @@ async function capOffer(page) {
   // 100 000 rows of t,a,b: 2.4 MB of arrays at 64-bit, 1.6 MB at 32-bit, under a 2 MB cap.
   await page.evaluate(() => window.__plotter.lowerCap(2_000_000));
   await page.click('[data-testid=sidebar-tab-data]');
-  await page.selectOption('[data-testid=plotter-precision-select]', 'f64');
+  await choose(page.locator('[data-testid=plotter-precision-select]'), 'f64');
   await page.click('[data-testid=plotter-reread-keep]').catch(() => {});
   const r = await openFiles(page, [csv('at-the-cap.csv', 100000)], 20000);
   const card = await page.evaluate(() => {

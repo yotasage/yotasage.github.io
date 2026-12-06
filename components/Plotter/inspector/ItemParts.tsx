@@ -5,6 +5,7 @@
 
 import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Trash2 } from '../StudioIcons';
 import ColorSwatchPicker from '../ColorSwatchPicker';
+import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import { updateCursorById, type ResolvedCursorDescriptor } from '../../../lib/plotter/cursors';
 import { formatEng, resolvePlotTheme, type PlotAnnotation, type PlotMarker } from '../../../lib/plotter/types';
@@ -48,15 +49,10 @@ export function cursorParts(p: InspectorProps, cur: ResolvedCursorDescriptor, t:
         {cur.orientation === 'h' && (
           <>
             <Field label={t('plotter.inspector.lane')}>
-              <select className={styles.select} data-testid="plotter-cursor-subplot-select" value={cur.subplot} onChange={(e) => up({ subplot: Number(e.target.value) })}>
-                {LANES.map((i) => <option key={i} value={i}>{t('plotter.inspector.laneN').replace('{n}', String(i + 1))}</option>)}
-              </select>
+              <PlSelect testId="plotter-cursor-subplot-select" ariaLabel={t('plotter.inspector.lane')} value={cur.subplot} onChange={(v) => up({ subplot: v })} options={LANES.map((i) => [i, t('plotter.inspector.laneN').replace('{n}', String(i + 1))] as const)} />
             </Field>
             <Field label={t('plotter.inspector.yAxis')}>
-              <select className={styles.select} data-testid="plotter-cursor-yaxis-select" value={cur.yAxis} onChange={(e) => up({ yAxis: e.target.value as 'left' | 'right' })}>
-                <option value="left">{t('plotter.inspector.yLeft')}</option>
-                <option value="right">{t('plotter.inspector.yRight')}</option>
-              </select>
+              <PlSelect testId="plotter-cursor-yaxis-select" ariaLabel={t('plotter.inspector.yAxis')} value={cur.yAxis} onChange={(v) => up({ yAxis: v })} options={[['left', t('plotter.inspector.yLeft')], ['right', t('plotter.inspector.yRight')]] as const} />
             </Field>
           </>
         )}
@@ -76,15 +72,13 @@ export function markerParts(p: InspectorProps, m: PlotMarker, t: T): Parts {
     appearance: (
       <>
         <Field label={t('plotter.inspector.label')}>
-          <input type="text" className={styles.input} data-testid="plotter-inspector-label" value={m.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
+          <input ref={(el) => { p.itemTextRef.current = el; }} type="text" className={styles.input} data-testid="plotter-inspector-label" value={m.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
         </Field>
         <Field label={t('plotter.inspector.color')} group>
           <ColorSwatchPicker ariaLabel={t('plotter.inspector.color')} testId="plotter-inspector-color" value={m.color || '#059669'} onChange={(hex) => up({ color: hex })} />
         </Field>
         <Field label={t('plotter.inspector.shape')}>
-          <select className={styles.select} data-testid="plotter-inspector-marker-shape" value={m.shape ?? 'diamond'} onChange={(e) => up({ shape: e.target.value as PlotMarker['shape'] })}>
-            {MARKER_PIN_SHAPES.map((v) => <option key={v} value={v}>{t(`plotter.inspector.shape.${v}`)}</option>)}
-          </select>
+          <PlSelect testId="plotter-inspector-marker-shape" ariaLabel={t('plotter.inspector.shape')} value={m.shape ?? 'diamond'} onChange={(v) => up({ shape: v })} options={MARKER_PIN_SHAPES.map((v) => [v, t(`plotter.inspector.shape.${v}`)] as const)} />
         </Field>
         <Field label={t('plotter.inspector.badge')}>
           <input type="checkbox" data-testid="marker-show-label-toggle" checked={m.showLabel !== false} onChange={(e) => up({ showLabel: e.target.checked })} />
@@ -140,7 +134,7 @@ export function annotationParts(p: InspectorProps, a: PlotAnnotation, t: T): Par
     appearance: (
       <>
         <Field label={t('plotter.inspector.text')} tall>
-          <textarea rows={box ? 3 : 2} className={styles.textarea} data-testid="textbox-props-textarea" placeholder={t('plotter.inspector.textPlaceholder')} value={a.text} onChange={(e) => up({ text: e.target.value })} />
+          <textarea ref={(el) => { p.itemTextRef.current = el; }} rows={box ? 3 : 2} className={styles.textarea} data-testid="textbox-props-textarea" placeholder={t('plotter.inspector.textPlaceholder')} value={a.text} onChange={(e) => up({ text: e.target.value })} />
         </Field>
         <Field label={t('plotter.inspector.color')} group>
           <ColorSwatchPicker ariaLabel={t('plotter.inspector.color')} testId="plotter-inspector-color" value={a.color || (box ? theme.fg : theme.cursorA)} onChange={(hex) => up({ color: hex })} />
@@ -149,15 +143,10 @@ export function annotationParts(p: InspectorProps, a: PlotAnnotation, t: T): Par
         {box && (
           <>
             <Field label={t('plotter.inspector.weight')}>
-              <select className={styles.select} value={a.fontWeight ?? 'bold'} onChange={(e) => up({ fontWeight: e.target.value as 'normal' | 'bold' })}>
-                <option value="normal">{t('plotter.inspector.weight.normal')}</option>
-                <option value="bold">{t('plotter.inspector.weight.bold')}</option>
-              </select>
+              <PlSelect testId="plotter-inspector-weight" ariaLabel={t('plotter.inspector.weight')} value={a.fontWeight ?? 'bold'} onChange={(v) => up({ fontWeight: v })} options={[['normal', t('plotter.inspector.weight.normal')], ['bold', t('plotter.inspector.weight.bold')]] as const} />
             </Field>
             <Field label={t('plotter.inspector.align')}>
-              <select className={styles.select} value={a.textAlign ?? 'left'} onChange={(e) => up({ textAlign: e.target.value as 'left' | 'center' | 'right' })}>
-                {(['left', 'center', 'right'] as const).map((v) => <option key={v} value={v}>{t(`plotter.inspector.align.${v}`)}</option>)}
-              </select>
+              <PlSelect testId="plotter-inspector-align" ariaLabel={t('plotter.inspector.align')} value={a.textAlign ?? 'left'} onChange={(v) => up({ textAlign: v })} options={(['left', 'center', 'right'] as const).map((v) => [v, t(`plotter.inspector.align.${v}`)] as const)} />
             </Field>
             <Field label={t('plotter.inspector.fill')} group>
               <ColorSwatchPicker ariaLabel={t('plotter.inspector.fill')} value={a.bgColor || theme.axesBg} onChange={(hex) => up({ bgColor: hex })} />

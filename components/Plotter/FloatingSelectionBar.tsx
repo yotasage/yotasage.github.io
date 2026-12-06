@@ -1,19 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowDownLeft,
-  ArrowDownRight,
-  ArrowUpLeft,
-  ArrowUpRight,
-  Copy,
-  GripVertical,
-  Trash2,
-} from './StudioIcons';
-import {
-  resolveAnalogSubplot,
-  resolveCursorDescriptor,
-  updateCursorById,
-} from '../../lib/plotter/cursors';
-import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
+import { Copy, GripVertical, Trash2 } from './StudioIcons';
+import { resolveAnalogSubplot, resolveCursorDescriptor } from '../../lib/plotter/cursors';
+import { itemColours } from './inspector/types';
 import { PlotLayout, mapValueToPx } from '../../lib/plotter/layout';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { CursorState, FigureConfig, resolvePlotTheme } from '../../lib/plotter/types';
@@ -28,14 +16,15 @@ interface FloatingSelectionBarProps {
   isSiteDark: boolean;
   selectedItem: SelectedCanvasItem | null;
   selectedCount: number;
-  onUpdateCursors: (patch: Partial<CursorState>) => void;
-  onJumpMarkerExtremum: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;
+  /** Opens the Inspector on the selection with its colour list open (U2b: the bar keeps only quick actions). */
+  onOpenColor: () => void;
   onDuplicateSelected: () => void;
   onDeleteSelected: () => void;
 }
 
 /**
- * Movable, slightly translucent floating action bar positioned clearly away from
+ * Quick actions on the canvas selection (U2b, design.md §5): a colour swatch that opens the Inspector's colour list,
+ * duplicate and delete; every property is in the Inspector. Movable, slightly translucent floating action bar positioned clearly away from
  * the selected marker/cursor/annotation so it never obscures the mark on the trace.
  */
 export default function FloatingSelectionBar({
@@ -45,8 +34,7 @@ export default function FloatingSelectionBar({
   isSiteDark,
   selectedItem,
   selectedCount,
-  onUpdateCursors,
-  onJumpMarkerExtremum,
+  onOpenColor,
   onDuplicateSelected,
   onDeleteSelected,
 }: FloatingSelectionBarProps) {
@@ -74,7 +62,6 @@ export default function FloatingSelectionBar({
   let defaultX = Math.max(8, (layout.width - estBarW) / 2);
   let defaultY = 12;
   let tag = '';
-  let isMarker = false;
   let cursorDesc: ReturnType<typeof resolveCursorDescriptor> = null;
 
   if (selectedItem.kind === 'marker') {
@@ -91,7 +78,6 @@ export default function FloatingSelectionBar({
     defaultY = belowY + estBarH <= layout.height - 8 ? belowY : Math.max(8, aboveY);
     defaultX = px - estBarW / 2;
     tag = m.label || 'Marker';
-    isMarker = true;
   } else if (selectedItem.kind === 'annotation') {
     const ann = figure.annotations.find((x) => x.id === selectedItem.id);
     if (!ann) return null;
@@ -186,6 +172,10 @@ export default function FloatingSelectionBar({
     }
   };
 
+  // The selection's colour when one item is selected (or all share one).
+  const colours = selectedCount > 1 ? [] : itemColours({ figure, cursors, isSiteDark }, [selectedItem]);
+  const colour = colours.length === 1 ? colours[0] : null;
+
   return (
     <div
       ref={barRef}
@@ -211,61 +201,18 @@ export default function FloatingSelectionBar({
         </span>
       </span>
 
-      {cursorDesc && selectedCount <= 1 && (
+      {colour && (
         <>
           <span className={studio.floatingBarSep} />
-          <input
-            type="color"
-            aria-label="Cursor color"
-            data-testid="plotter-float-cursor-color"
-            className={studio.floatingColorInput}
-            value={cursorDesc.color}
-            onChange={(e) =>
-              onUpdateCursors(updateCursorById(cursors, cursorDesc!.id, { color: e.target.value }))
-            }
+          <button
+            type="button"
+            className={studio.floatingSwatch}
+            style={{ background: colour }}
+            title={t('plotter.inspector.openColor')}
+            aria-label={t('plotter.inspector.openColor')}
+            data-testid="plotter-float-color"
+            onClick={onOpenColor}
           />
-        </>
-      )}
-
-      {isMarker && selectedCount <= 1 && (
-        <>
-          <span className={studio.floatingBarSep} />
-          <button
-            type="button"
-            className={studio.floatingBtn}
-            title={`${t('plotter.studio.peakLeft')} ([)`}
-            data-testid="plotter-float-peak-left"
-            onClick={() => onJumpMarkerExtremum(selectedItem.id, 'left', 'peak')}
-          >
-            <ArrowUpLeft size={13} /> {t('plotter.studio.peakLeft')}
-          </button>
-          <button
-            type="button"
-            className={studio.floatingBtn}
-            title={`${t('plotter.studio.peakRight')} (])`}
-            data-testid="plotter-float-peak-right"
-            onClick={() => onJumpMarkerExtremum(selectedItem.id, 'right', 'peak')}
-          >
-            <ArrowUpRight size={13} /> {t('plotter.studio.peakRight')}
-          </button>
-          <button
-            type="button"
-            className={studio.floatingBtn}
-            title={`${t('plotter.studio.pitLeft')} (Shift+[)`}
-            data-testid="plotter-float-pit-left"
-            onClick={() => onJumpMarkerExtremum(selectedItem.id, 'left', 'pit')}
-          >
-            <ArrowDownLeft size={13} /> {t('plotter.studio.pitLeft')}
-          </button>
-          <button
-            type="button"
-            className={studio.floatingBtn}
-            title={`${t('plotter.studio.pitRight')} (Shift+])`}
-            data-testid="plotter-float-pit-right"
-            onClick={() => onJumpMarkerExtremum(selectedItem.id, 'right', 'pit')}
-          >
-            <ArrowDownRight size={13} /> {t('plotter.studio.pitRight')}
-          </button>
         </>
       )}
 

@@ -390,3 +390,41 @@ export async function inspectSelectedTrace(page) {
 
 /** The lane list of the trace in the Inspector (U2a). */
 export const INSPECTOR_LANE = '[data-testid=plotter-inspector-lane]';
+
+/**
+ * Chooses `value` in a list (U2b): the plotter's own select (a button with role=combobox, its options in a listbox
+ * while open, the value in `data-value`) or a native `<select>` (the toolbar's until U3, the dialogs').
+ */
+export async function choose(locator, value, opts = {}) {
+  const el = locator.first();
+  const tag = await el.evaluate((e) => e.tagName);
+  if (tag === 'SELECT') return el.selectOption(String(value), opts);
+  if ((await el.getAttribute('data-value')) === String(value)) return;
+  await el.click(opts);
+  await el.page().locator(`[role=listbox] [role=option][data-value="${String(value)}"]`).first().click(opts);
+}
+
+/** The value a list shows: `data-value` of the plotter's own select, else the native select's value. */
+export async function valueOf(locator) {
+  return locator.first().evaluate((e) => (e.tagName === 'SELECT' ? e.value : e.getAttribute('data-value')));
+}
+
+/** The options of the plotter's own select ({ value, label }), read by opening it and closing it with Escape. */
+export async function optionsOf(locator) {
+  const el = locator.first();
+  if ((await el.evaluate((e) => e.tagName)) === 'SELECT') return el.evaluate((e) => [...e.options].map((o) => ({ value: o.value, label: o.textContent })));
+  await el.click();
+  const opts = await el.page().locator('[role=listbox] [role=option]').evaluateAll((os) => os.map((o) => ({ value: o.dataset.value, label: o.textContent })));
+  await el.press('Escape');
+  return opts;
+}
+
+/** Shows the Figure in the Inspector (U2b: its fields left the dock): Escape clears the selection, the Inspector opens. */
+export async function showFigure(page) {
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press('Escape');
+  if (!(await page.locator('[data-testid=plotter-right-inspector]').count())) {
+    await page.evaluate(() => document.querySelector('[data-testid=plotter-toggle-right-drawer]')?.click());
+  }
+  await page.waitForSelector('[data-testid=plotter-right-inspector][data-target=figure] [data-testid=plotter-legend-position]', { timeout: 8000 });
+}

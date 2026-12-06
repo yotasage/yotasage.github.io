@@ -307,14 +307,19 @@
   cursor: grabbing;
 }
 
-.floatingColorInput {
+.floatingSwatch {
   width: 22px;
   height: 22px;
   padding: 0;
   border: 1px solid var(--pl-line-strong);
   border-radius: 4px;
-  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--pl-swatch-line);
   cursor: pointer;
+}
+
+.floatingSwatch:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
 }
 
 .floatingBarTag {
@@ -425,6 +430,14 @@
   font-weight: 700;
   color: var(--pl-ink-3);
   letter-spacing: -1px;
+  opacity: 0;
+  transition: opacity var(--pl-dur-fast) var(--pl-ease);
+}
+
+/* F28 (U2b): the scrub glyph shows only while the field is pointed at, focused or scrubbed. */
+.scrubWrap:hover .scrubGrip,
+.scrubWrap:focus-within .scrubGrip,
+.scrubInputActive + .scrubGrip {
   opacity: 0.7;
 }
 
@@ -694,29 +707,7 @@
   white-space: pre;
 }
 
-/* Right Inspector Sections */
-.inspectorSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--pl-line);
-}
-
-.inspectorSection:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.inspectorTitle {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--pl-ink-2);
-  margin: 0;
-}
-
+/* The axis popover's two fields. */
 .inspectorGrid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -773,40 +764,7 @@
   background: var(--pl-toast-warn-bg);
 }
 
-/* Compact Single-Row Bounds Strip (max 2x2 grid on narrow screens) */
-.compactLimitsBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-  padding: 0.36rem 0.6rem;
-  border-top: 1px solid var(--pl-line);
-  background: var(--pl-well);
-  border-radius: var(--pl-radius-s);
-}
-
-.compactBoundsGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, auto));
-  align-items: center;
-  gap: 0.45rem;
-  flex: 0 1 auto;
-}
-
-.compactBoundItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.compactBoundWrap {
-  width: 76px;
-  flex: 0 0 76px;
-}
-
+/* The readout bar's reset and Send to FFT (U2b: the limits are in the Inspector). */
 .compactLimitActions {
   display: inline-flex;
   align-items: center;
@@ -825,18 +783,6 @@
     flex-direction: row;
     justify-content: space-between;
     padding: 0.4rem 0.65rem;
-  }
-}
-
-@media (max-width: 960px) {
-  .compactBoundsGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-
-  .compactBoundWrap {
-    width: 100%;
-    flex: 1 1 auto;
   }
 }
 
