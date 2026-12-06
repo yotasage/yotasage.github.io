@@ -2,7 +2,7 @@
 
 Part of the module map ([modules.md](modules.md); the data core and renderer in [modules-engine.md](modules-engine.md)).
 The figure description of [architecture.md §10](architecture.md): two levels, built per frame where the samples are (the
-data worker, the page's fallback, the PNG export) and per export (the SVG since E2a). Notes: [notes-E1.md](notes-E1.md),
+data worker, the page's fallback) and per export (the SVG since E2a, the PDF and PNG since E2b). Notes: [notes-E1.md](notes-E1.md),
 [notes-E2.md](notes-E2.md).
 
 - [figure.ts](../../lib/plotter/scene/figure.ts): the **semantic figure**. `buildFigure(doc, view, data, size, theme)` →
@@ -57,8 +57,9 @@ data worker, the page's fallback, the PNG export) and per export (the SVG since 
   halo, callout with leader line and coordinates), text boxes (fill with its opacity, border, padding, alignment, lines)
   and arrows (line, filled head, label box), and the A and B badges of `layoutBadges`. Circles are 32-gons.
 - [export.ts](../../lib/plotter/scene/export.ts) (E2a): `exportDisplayList(traces, figure, cursors, width, transparentBg,
-  isSiteDark)` → `{ list, measure }` (the vector exports' list: `cleanForExport`, `buildFigure` with `dpr` 1, images,
-  height from the aspect ratio, overlay on); `exportMeasure()` (an `OffscreenCanvas` 2D context where there is one, else
+  isSiteDark, { measure?, dpr?, xUnit?, height? })` → `{ list, measure }` (every export's list: `cleanForExport`, `buildFigure` with `dpr` (1;
+  E2b: the PNG's and preview's pixels per unit), images, height from the aspect ratio or `height`, overlay on; the PDF
+  passes its fonts' `measure`); `exportMeasure()` (an `OffscreenCanvas` 2D context where there is one, else
   per-character em widths of a sans face and 0.6 em for mono; cached per export).
 - [svg.ts](../../lib/plotter/scene/svg.ts) (E2a): `displayListSvg(list, { measure, idPrefix? })`, `svgNum` (0.01,
   finite, no exponent). Rect, path (`starts`/`segments`, close, fill then stroke, dash, `fill-opacity`/`stroke-opacity`
@@ -68,6 +69,16 @@ data worker, the page's fallback, the PNG export) and per export (the SVG since 
   with `spacingAndGlyphs` only when wider than `maxWidth`; runs of one font and colour in one `<g>`), markers (one path
   per item, `drawMarker`'s shapes), images (PNG data URIs through `lib/emsim/figure/png.ts`), clip groups (`<clipPath>`,
   ids `<prefix>c<n>`). Colours through `parseColour` (else `#808080`); root `xml:space="preserve"`, miter limit 10.
+- [pdf.ts](../../lib/plotter/scene/pdf.ts) (E2b): `writeDisplayListPdf(doc, list, fonts, ptPerUnit = 0.75)` → `{ page, content }`
+  and `PdfFonts(doc, lib)` (standard fonts embedded on use: Helvetica, Times or Courier by the family's first name, bold
+  and italic, Symbol for Greek and maths signs; `measure(text, css)` for the layout; `pieces` splits text by font, any
+  other character through `pdfText`). One `cm` to y-down figure units; rect, path (`B`/`f`/`S`, non-finite points
+  skipped), rounded rect (cubic corners; shadow as three translucent offset copies), clip `q re W n … Q`, alpha by one
+  ExtGState per (fill, stroke) alpha (colour alpha × item alpha), markers (circle as four cubics), images (RGB XObject +
+  SMask, `Interpolate`), text (`encodeText` hex only, X4; `Tm` with the rotation, baseline from ascender/descender, rich
+  runs with `Ts`, `maxWidth` by `Tz`); state set only when it changes, saved with `q`/`Q`.
+- [pdf.test.ts](../../lib/plotter/scene/pdf.test.ts) (E2b, 4 tests): every item kind's operators, hostile text, every
+  render fixture balanced and readable by pdf-lib, page size per preset and the fonts' measure.
 - [svg.test.ts](../../lib/plotter/scene/svg.test.ts) (E2a, 6 tests): every item kind, numbers and colours, every render
   fixture well-formed with one element per drawn item, the features the SVG gained, the overlay's items, hostile text.
 - [scene.test.ts](../../lib/plotter/scene/scene.test.ts): every feature's entry in the semantic figure (axes and ticks,

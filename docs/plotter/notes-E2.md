@@ -59,3 +59,47 @@ Run: Claude Code (Opus 5.5) on the workstation, branch `plotter`, Edge 158 headl
   differently and drop the legend's shadow (note for the dialog if the owner's tools show it).
 - **Sliced jobs (E2d)**: the list is built in one go (cheap); the serialiser is a loop over items and can be sliced by
   item index, the eye's PNG encoding being the largest single item.
+
+## E2b: PDF and PNG from the display list (engine)
+
+Run: Claude Code (Opus 5.5) on the workstation, branch `plotter`, Edge 158 headless for the harness and the comparison.
+
+### What was done
+
+- **PDF** (`exportPdf.ts` 25.4 → 1.9 kB): `exportDisplayList` → `scene/pdf.ts` (`writeDisplayListPdf`, `PdfFonts`).
+  The page is `widthPt` wide (preset, 792 pt default) and `list.height × 0.75` high; the figure is laid out at
+  `widthPt / 0.75` units (a CSS pixel is 0.75 pt), so text has its CSS size in points. Fonts are the standard ones,
+  as before, but chosen by family (Helvetica, Times for the IEEE theme, Courier for mono; bold, italic) plus Symbol
+  for Greek and maths signs (`ΔY`, `Ω`, `μ` → `µ`), and the layout measures with them (`exportDisplayList`'s new
+  `measure` option), so legend cards, pills and text boxes fit the PDF's glyphs. Other characters become `pdfText`'s
+  ASCII. Text is only ever `encodeText` hex strings (X4). Everything else as planned (module map); **shadows** are
+  three translucent copies of the card, offset and grown by thirds of the blur (soft edge, no filter).
+- **PNG** (`exporters.ts`): `exportPlotPng` and the worker's `preview` draw `exportDisplayList`'s list with
+  `drawExportList` (`dpr` = pixels per unit for grid snapping; the preview passes its own `height`); PNG, SVG and PDF
+  share every item and the readouts' X unit (`xUnit` from the job, else the X label's). `render/full.ts`
+  (`renderPlotCanvas`) is removed; `render/base.ts` stays for the data core and the golden test.
+- Harness: `vector-compare.mjs` also renders the PDF with the site's pdf.js (served to the page by request routing)
+  and compares both vectors with the PNG (PDF limit 3.5 %, `VECTOR_PDF_LIMIT`).
+
+### Numbers
+
+- `npm test` 487 pass (pdf.test.ts 4); typecheck and `check:repo` pass. Harness `npm run check` X1–X5 PASS (one F55
+  slice-timing flake on the first run, clean on the rerun); `UI_ONLY=export,legend npm run ui` 27 PASS, 0 FAIL.
+- Comparison at 900 × 506 (share of pixels differing by > 32/255), SVG / PDF: line with every overlay item
+  1.37 / 2.21 %, eye 1.11 / 1.81 %, decoders with overlay 1.76 / 3.10 %, damped-sine fit 0.90 / 1.50 %, mini FFT
+  1.48 / 2.60 %, outside-top legend 0.98 / 1.54 %. SVG dropped (the badges' unit). The PDF's extra is glyph shapes
+  (Helvetica/Courier against the page's faces; the decoders case is the mono theme, which the harness page draws in
+  a fallback sans because the site's fonts are not loaded there, so its text box and title are sized differently)
+  and pdf.js line anti-aliasing (4× crops show the same curve positions). PDF 4–17 kB in 1–5 ms (first one 25 ms,
+  font embedding), the eye 91 kB in 35 ms.
+
+### Notes for E2c–E2d
+
+- **Parity matrix**: PDF lacks real blur (shadow as layered copies), shows only WinAnsi + Symbol characters (others as
+  ASCII stand-ins, CJK and emoji as `?`), has no transparent background (the page always has the theme's), and
+  draws the standard fonts, not the theme's faces (widths measured, so layout fits). Overlapping translucent markers
+  of one item do not compound alpha (as in the SVG).
+- **TikZ/matplotlib (E2c)** can walk the same list; `computePolynomialRegression` is now used by `exportCode.ts`
+  and `curveFit.ts` only.
+- **Sliced jobs (E2d)**: `PdfWriter.items` is a loop over items like the SVG's; the eye's image (flate of RGB + alpha)
+  and `doc.save()` are the largest single steps.

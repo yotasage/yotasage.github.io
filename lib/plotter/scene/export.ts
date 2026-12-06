@@ -1,5 +1,5 @@
 /**
- * The display list of a vector export (E2a; SVG now, PDF from E2b): `exportDisplayList` checks the document values
+ * The display list of an export (E2a SVG, E2b PDF and PNG): `exportDisplayList` checks the document values
  * (`cleanForExport`), builds the semantic figure at the export width with `dpr` 1 and embedded images, and returns its
  * display list with the overlay's items and the measure it was laid out with.
  *
@@ -66,6 +66,16 @@ export function exportMeasure(): Measure {
   };
 }
 
+/** What an export may set besides the figure: the text measure it lays out with (the PDF's own font metrics), the
+ *  device pixels per unit grid lines snap to (the PNG's scale) and the X unit of readouts (the page's). */
+export interface ExportListOptions {
+  measure?: Measure;
+  dpr?: number;
+  xUnit?: string;
+  /** Height in figure units instead of the one from the aspect ratio (the dialog's preview box). */
+  height?: number;
+}
+
 /** The export's display list (overlay included) at `width` figure units, its height from the aspect ratio. */
 export function exportDisplayList(
   traces: ResolvedTrace[],
@@ -73,13 +83,16 @@ export function exportDisplayList(
   cursors: CursorState,
   width = 960,
   transparentBg = false,
-  isSiteDark: SiteShade = false
+  isSiteDark: SiteShade = false,
+  opts: ExportListOptions = {}
 ): { list: DisplayList; measure: Measure } {
   ({ traces, figure } = cleanForExport(traces, figure));
   const w = Number.isFinite(width) && width > 0 ? width : 960;
-  const height = Math.round(w / Math.max(0.6, figure.aspectRatio || 1));
-  const measure = exportMeasure();
+  const height = opts.height !== undefined && Number.isFinite(opts.height) && opts.height > 0 ? opts.height : Math.round(w / Math.max(0.6, figure.aspectRatio || 1));
+  const measure = opts.measure ?? exportMeasure();
   const theme = resolvePlotTheme(figure.theme, isSiteDark);
-  const scene = buildFigure({ figure, cursors }, { transparentBg }, traces, { width: w, height, dpr: 1, images: true, measure }, theme);
+  const dpr = opts.dpr !== undefined && Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr : 1;
+  const view = opts.xUnit !== undefined ? { transparentBg, xUnit: opts.xUnit } : { transparentBg };
+  const scene = buildFigure({ figure, cursors }, view, traces, { width: w, height, dpr, images: true, measure }, theme);
   return { list: toDisplayList(scene, { overlay: true }), measure };
 }

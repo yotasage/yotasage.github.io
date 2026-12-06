@@ -1,15 +1,19 @@
 /**
  * Unified Plotter export coordinator:
- *   - PNG export (150/300/600 DPI + physical paper presets + transparent bg + clipboard copy)
+ *   - PNG export (150/300/600 DPI + physical paper presets + transparent bg + clipboard copy), drawn from the same
+ *     display list as the SVG and PDF (scene/export.ts, E2b)
  *   - Vector SVG (delegated to ./exportSvg)
- *   - Lazy-loaded Vector PDF (delegated to ./exportPdf)
+ *   - Vector PDF (delegated to ./exportPdf; pdf-lib loaded on use)
  *   - TikZ/pgfplots & Matplotlib Python (delegated to ./exportCode)
  *   - Reproducible .zip bundle (sync for tests + async lazy-loaded fflate for UI)
  *   - Common-X aligned CSV / TSV export (linearly interpolates mismatched sample rates)
  */
 
 import { strToU8, zipSync } from 'fflate';
-import { renderPlotCanvas } from './render/full';
+import type { Ctx2D } from './render/ctx';
+import { drawDisplayList } from './scene/canvas';
+import { exportDisplayList } from './scene/export';
+import type { DisplayList } from './scene/list';
 import { exportPlotTikz, generateMatplotlibCode } from './exportCode';
 import { csvCell } from './escape';
 import { exportPlotPdf } from './exportPdf';
@@ -21,27 +25,28 @@ export { exportPlotPdf, exportPlotSvg, exportPlotTikz, generateMatplotlibCode };
 
 export { PHYSICAL_SIZE_PRESETS, triggerDownload, type PhysicalSizePreset, type PhysicalSizePresetId } from './exportBasics';
 
-/** Export high-resolution PNG Blob rendered directly through the Matplotlib Canvas engine. */
+/** The PNG export's drawing: the export display list (overlay included, as the SVG and PDF have it) on `ctx` at
+ *  `scale` device pixels per figure unit, grid lines snapped to those pixels. */
+export function drawExportList(ctx: Ctx2D, list: DisplayList, scale: number): void {
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  drawDisplayList(ctx, list);
+}
+
+/** The figure as a PNG Blob: `baseWidth` figure units (960) at `dpi / 150` device pixels per unit. */
 export async function exportPlotPng(
   traces: ResolvedTrace[],
   figure: FigureConfig,
   cursors: CursorState,
   dpi: 150 | 300 | 600 = 300,
   transparentBg = false,
-  opts: { baseWidth?: number; isSiteDark?: boolean } = {}
+  opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string } = {}
 ): Promise<Blob> {
-  const baseW = opts.baseWidth ?? 960;
-  const baseH = Math.round(baseW / Math.max(0.6, figure.aspectRatio));
   const scale = dpi / 150;
-  const canvas = exportCanvas(Math.round(baseW * scale), Math.round(baseH * scale));
-  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+  const { list } = exportDisplayList(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit });
+  const canvas = exportCanvas(Math.round(list.width * scale), Math.round(list.height * scale));
+  const ctx = canvas.getContext('2d') as Ctx2D | null;
   if (!ctx) throw new Error('Canvas 2D context unavailable for PNG export.');
-  ctx.scale(scale, scale);
-  renderPlotCanvas(ctx, traces, figure, cursors, baseW, baseH, {
-    showCursors: figure.exportShowCursors && cursors.enabled,
-    transparentBg,
-    isSiteDark: opts.isSiteDark,
-  });
+  drawExportList(ctx, list, scale);
   if (!('toBlob' in canvas)) return canvas.convertToBlob({ type: 'image/png' });
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
