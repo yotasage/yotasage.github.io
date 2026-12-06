@@ -902,6 +902,12 @@
   min-width: 0;
 }
 
+/* A tile opened from a measurement chip on the plot (U4b) shows a ring for a moment. */
+.metricTile[data-flash] {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
 .metricTileDim {
   opacity: 0.56;
 }

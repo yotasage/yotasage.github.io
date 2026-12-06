@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconDuplicate as Copy, IconGripVertical as GripVertical, IconTrash as Trash2 } from './PlotterIcons';
 import { resolveAnalogSubplot, resolveCursorDescriptor } from '../../lib/plotter/cursors';
 import { itemColours } from './inspector/types';
@@ -20,6 +20,8 @@ interface FloatingSelectionBarProps {
   onOpenColor: () => void;
   onDuplicateSelected: () => void;
   onDeleteSelected: () => void;
+  /** Height kept free at the bottom of the plot area (the measurement chips' row, U4b). */
+  reserveBottom?: number;
 }
 
 /**
@@ -37,9 +39,21 @@ export default function FloatingSelectionBar({
   onOpenColor,
   onDuplicateSelected,
   onDeleteSelected,
+  reserveBottom = 0,
 }: FloatingSelectionBarProps) {
   const { t } = useI18n();
   const barRef = useRef<HTMLDivElement | null>(null);
+  // The bar's real size (it wraps on narrow plots), so the clamp below keeps all of it inside the plot area.
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return undefined;
+    const read = () => setSize((p) => (p && p.w === el.offsetWidth && p.h === el.offsetHeight ? p : { w: el.offsetWidth, h: el.offsetHeight }));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const [customPos, setCustomPos] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{
@@ -57,8 +71,8 @@ export default function FloatingSelectionBar({
 
   if (!layout || !selectedItem) return null;
 
-  const estBarW = selectedItem.kind === 'marker' ? 420 : 220;
-  const estBarH = 38;
+  const estBarW = size?.w ?? 160;
+  const estBarH = size?.h ?? 30;
   let defaultX = Math.max(8, (layout.width - estBarW) / 2);
   let defaultY = 12;
   let tag = '';
@@ -123,10 +137,15 @@ export default function FloatingSelectionBar({
     }
   }
 
-  const barW = barRef.current?.offsetWidth || estBarW;
-  const barH = barRef.current?.offsetHeight || estBarH;
+  // Inside the plot area of the time lanes, above the measurement chips' row (U4b): never over the X axis, the chips
+  // or the minimap under the canvas, at any width.
+  const barW = estBarW;
+  const barH = estBarH;
+  const lanes = layout.subplots.filter((s) => s.kind !== 'fft');
+  const top = lanes.length ? lanes[0].y + 4 : 8;
+  const bottom = lanes.length ? lanes[lanes.length - 1].y + lanes[lanes.length - 1].height - reserveBottom : layout.height - 8;
   const clampX = (x: number) => Math.max(8, Math.min(Math.max(8, layout.width - barW - 8), x));
-  const clampY = (y: number) => Math.max(8, Math.min(Math.max(8, layout.height - barH - 8), y));
+  const clampY = (y: number) => Math.max(top, Math.min(Math.max(top, bottom - barH - 4), y));
 
   const leftPx = clampX(customPos ? customPos.x : defaultX);
   const topPx = clampY(customPos ? customPos.y : defaultY);

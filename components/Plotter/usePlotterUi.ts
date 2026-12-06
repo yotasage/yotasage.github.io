@@ -2,13 +2,19 @@ import { useCallback, useRef, useState } from 'react';
 import type { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import type { InteractionTool } from '../../lib/plotter/types';
 import type { SidebarTabId } from './TracesPanel';
-import type { AnalysisTab } from './useAnalysisResults';
+import type { AnalysisTab, RangeScope } from './useAnalysisResults';
 
 export interface ToastMsg {
   id: number;
   text: string;
   warn?: boolean;
+  /** Fading out (its last 150 ms, design.md §8). */
+  leaving?: boolean;
 }
+
+/** A toast stays 3 s, then fades out over --pl-dur (150 ms, 0 with reduced motion) and is removed. */
+const TOAST_STAY_MS = 3000;
+const TOAST_OUT_MS = 150;
 
 /**
  * The page's own UI state (U1a, out of PlotterTool.tsx): the canvas selection, the side panels, the active canvas tool
@@ -30,6 +36,8 @@ export function usePlotterUi() {
   const [calcError, setCalcError] = useState<string | null>(null);
   // The Analysis dock's tab (U3b: lifted so the status line's tab buttons open the closed dock on a tab).
   const [dockTab, setDockTab] = useState<AnalysisTab>('measurements');
+  /** The measurement range of the dock and the chips on the plot (U4b). */
+  const [rangeScope, setRangeScope] = useState<RangeScope>('full');
   const [copiedPng, setCopiedPng] = useState(false);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
 
@@ -43,8 +51,10 @@ export function usePlotterUi() {
 
   const pushToast = useCallback((text: string, warn = false) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
-    setToasts((prev) => [...prev.slice(-2), { id, text, warn }]);
-    window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 3000);
+    // At most two at a time (design.md §8): a third pushes the oldest out.
+    setToasts((prev) => [...prev.slice(-1), { id, text, warn }]);
+    window.setTimeout(() => setToasts((prev) => prev.map((item) => (item.id === id ? { ...item, leaving: true } : item))), TOAST_STAY_MS);
+    window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), TOAST_STAY_MS + TOAST_OUT_MS);
   }, []);
 
   const handleSelectCanvasItem = useCallback((item: SelectedCanvasItem | null, additive = false) => {
@@ -62,7 +72,7 @@ export function usePlotterUi() {
     selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem,
     sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, traceInspected, setTraceInspected,
     tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef,
-    isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, copiedPng, setCopiedPng,
+    isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, rangeScope, setRangeScope, copiedPng, setCopiedPng,
     toasts, pushToast,
     exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, paletteOpen, setPaletteOpen, dataTableOpen, setDataTableOpen,
     csvModal, setCsvModal,

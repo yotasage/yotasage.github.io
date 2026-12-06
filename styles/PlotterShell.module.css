@@ -359,6 +359,8 @@
 
 .shell[data-dock-open] .dock {
   display: block;
+  /* Panels, sheets and the dock come in over --pl-dur-slow (design.md §8). */
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
 }
 
 .dock > section {
@@ -436,16 +438,6 @@
 .statusCursors b {
   color: var(--pl-ink-3);
   font-weight: 600;
-}
-
-.statusCursors .tagA {
-  color: var(--pl-bad);
-  font-weight: 700;
-}
-
-.statusCursors .tagB {
-  color: var(--pl-accent);
-  font-weight: 700;
 }
 
 .statusItem {

@@ -42,7 +42,6 @@ import {
   ShadedSpanItem,
   resolvePlotTheme,
 } from '../../lib/plotter/types';
-import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
 import type { DragSink } from './usePlotterSession';
@@ -60,7 +59,8 @@ import type { PageTrace } from '../../lib/plotter/traceResolve';
 export interface UsePlotCanvasPointerArgs {
   plotHost: PlotHostLink;
   overlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
-  hoverHudRef: React.RefObject<HTMLDivElement | null>;
+  /** The core's samples at the pointer's X for the axis badges (U4b). */
+  hoverSamplesRef: React.MutableRefObject<ReadonlyArray<{ traceId: string; y: number; digitalValue?: string }> | null>;
   layoutRef: React.RefObject<PlotLayout<PageTrace> | null>;
   hoverPxRef: React.MutableRefObject<{ x: number; y: number } | null>;
   hoveredTraceRef: React.MutableRefObject<{ id: string; label: string } | null>;
@@ -544,7 +544,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     hoverPxRef.current = { x: px, y: py };
 
     // The HUD, marker preview, hovered trace and drag snapping follow the core's reply (pointerHover.ts).
-    hoverMove(plotHost, () => argsRef.current, () => dragRef.current, px, py, studio.hoverHudVisible);
+    hoverMove(plotHost, () => argsRef.current, () => dragRef.current, px, py);
 
     const drag = dragRef.current;
     if (drag) {
@@ -854,6 +854,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       const rightPx = Math.max(sub.x, Math.min(sub.x + sub.width, Math.max(box.x0, box.x1)));
       const x0Val = mapPxToValue(leftPx, layout.xDomain, sub.x, sub.width);
       const x1Val = mapPxToValue(rightPx, layout.xDomain, sub.x, sub.width);
+      plotHost.animateNext(); // the zoom box's release animates (design.md §8)
       if (box.xOnly || sub.kind !== 'analog') {
         if (x1Val > x0Val) onUpdateFigure({ xLim: [x0Val, x1Val] });
       } else {

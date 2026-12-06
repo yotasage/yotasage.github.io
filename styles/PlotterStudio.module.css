@@ -72,34 +72,7 @@
   touch-action: none;
 }
 
-/* Imperative 60fps Hover HUD (zero React re-renders on pointermove) */
-.hoverHud {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  z-index: 12;
-  pointer-events: none;
-  display: none;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.22rem 0.55rem;
-  border-radius: var(--pl-radius-s);
-  background: var(--pl-hud-bg);
-  color: var(--pl-hud-ink);
-  border: 1px solid var(--pl-hud-line);
-  backdrop-filter: blur(6px);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-  box-shadow: var(--pl-shadow-hud);
-  white-space: nowrap;
-}
-
-.hoverHudVisible {
-  display: inline-flex;
-}
-
-/* Interactive Overview Minimap: 28 px tall (design.md §3, U3b); U4 restyles its scrim and handles (F20). */
+/* Interactive Overview Minimap: 28 px tall (design.md §3, U3b); its scrim, view wash and 8 px handles with a grip (F20, U4b). */
 .minimapWrap {
   position: relative;
   flex: 0 0 auto;
@@ -133,7 +106,7 @@
   top: 2px;
   bottom: 2px;
   border: 1.5px solid var(--pl-accent);
-  background: var(--pl-green-wash);
+  background: var(--pl-minimap-window);
   border-radius: 3px;
   cursor: grab;
   box-sizing: border-box;
@@ -147,20 +120,24 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 7px;
-  height: 18px;
+  width: 8px;
+  height: 20px;
   border-radius: 3px;
-  background: var(--pl-accent);
+  /* The grip: two 1 px lines down the middle. */
+  background:
+    linear-gradient(to right, transparent 2px, var(--pl-on-accent) 2px 3px, transparent 3px 5px, var(--pl-on-accent) 5px 6px, transparent 6px)
+      center / 8px 10px no-repeat,
+    var(--pl-accent);
   cursor: ew-resize;
   box-shadow: var(--pl-shadow-handle);
 }
 
 .minimapHandleLeft {
-  left: -4px;
+  left: -4.75px;
 }
 
 .minimapHandleRight {
-  right: -4px;
+  right: -4.75px;
 }
 
 /* Movable, Slightly Translucent Contextual Floating Selection Bar */
@@ -661,6 +638,19 @@
   font-weight: 600;
   box-shadow: var(--pl-shadow-pop);
   max-width: 320px;
+  /* 150 ms in, 3 s stay, 150 ms out (design.md §8); 0 with reduced motion (the tokens). */
+  animation: toastIn var(--pl-dur) var(--pl-ease);
+  transition: opacity var(--pl-dur) var(--pl-ease), transform var(--pl-dur) var(--pl-ease);
+}
+
+.toastItem[data-leaving] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
 
 .toastItemWarn {
@@ -690,4 +680,60 @@
     min-height: 340px;
     height: 52vh;
   }
+}
+
+/* Measurement chips along the bottom of the plot (U4b, design.md §7, D18); `top` is the row's bottom edge. */
+.measChips {
+  position: absolute;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  transform: translateY(-100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.measChipDot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.measChip {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: color-mix(in srgb, var(--pl-panel-raised) 88%, transparent);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease);
+}
+
+.measChip:hover {
+  background: var(--pl-well-hover);
+}
+
+.measChip:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.measChipLabel {
+  color: var(--pl-ink-3);
+}
+
+.measChipValue {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
 }

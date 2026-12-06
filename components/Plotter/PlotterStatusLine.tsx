@@ -17,8 +17,8 @@ interface StatusLineProps {
 
 /**
  * The status line (U3b, design.md §3, F24): the one line under the studio. Left the undo status of the last edit (D37),
- * else the active tool's hint with its keys from the key table; then the A/B cursor readout with ΔX, ΔY, ΔY/ΔX and
- * 1/ΔX (the readout bar's, which is gone); the active trace's points; the autosave's saved state; and, while the dock
+ * else the active tool's hint with its keys from the key table; then, with A and B on, ΔX, ΔY, ΔY/ΔX and 1/ΔX (the
+ * cursors' own values are badges on the axes since U4b, D18); the active trace's points; the autosave's saved state; and, while the dock
  * is closed, the dock's tabs as small buttons that open it (the dock no longer keeps a row of its own).
  */
 export default function PlotterStatusLine({ c, dockOpen, onOpenDock }: StatusLineProps) {
@@ -46,18 +46,14 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock }: StatusLin
 
   const traceOf = (id: string | null | undefined) => (id ? (traces.find((tr) => tr.config.id === id) ?? null) : null);
   const trA = traceOf(ans?.a.traceId);
-  const trB = traceOf(ans?.b.traceId);
   const yA = ans?.a.y ?? Number.NaN;
   const yB = ans?.b.y ?? Number.NaN;
   const unitA = trA?.config.unit ?? activeTrace?.config.unit ?? '';
-  const unitB = trB?.config.unit ?? activeTrace?.config.unit ?? '';
   const dx = cursors.b - cursors.a;
   const dy = yB - yA;
   const slope = Math.abs(dx) > 1e-18 && Number.isFinite(dy) ? dy / dx : Number.NaN;
   const inv = Math.abs(dx) > 1e-18 ? 1 / Math.abs(dx) : Number.NaN;
   const invUnit = xUnit === 's' ? 'Hz' : xUnit ? `1/${xUnit}` : '';
-  const at = (x: number, y: number, unit: string, tr: typeof trA) =>
-    `${formatEng(x, xUnit)}${Number.isFinite(y) ? ` (${formatEng(y, unit)})` : ''}${snapMode === 'closest' && tr ? ` [${tr.config.label}]` : ''}`;
 
   const count = activeTrace ? traceCount(metas, activeTrace) : null;
   const saveText = sess.saveState === 'saving' ? t('plotter.status.saving') : sess.saveState === 'saved' ? t('plotter.status.saved') : t('plotter.status.unsaved');
@@ -71,8 +67,6 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock }: StatusLin
       )}
       {cursors.enabled && (
         <span className={shell.statusCursors} data-testid="plotter-status-cursors" title={t('plotter.status.cursorsTip')}>
-          <span data-testid="plotter-status-a"><b className={shell.tagA}>A</b> {at(cursors.a, yA, unitA, trA)}</span>
-          <span data-testid="plotter-status-b"><b className={shell.tagB}>B</b> {at(cursors.b, yB, unitB, trB)}</span>
           <span data-testid="plotter-status-dx"><b>ΔX</b> {formatEng(dx, xUnit)}</span>
           {Number.isFinite(dy) && <span data-testid="plotter-status-dy"><b>ΔY</b> {formatEng(dy, unitA)}</span>}
           {Number.isFinite(slope) && <span data-testid="plotter-status-slope"><b>ΔY/ΔX</b> {formatEng(slope, unitA && xUnit ? `${unitA}/${xUnit}` : '')}</span>}

@@ -7,7 +7,7 @@
  */
 import { findSubplotAtPx, type SnappedPoint } from '../../lib/plotter/interaction';
 import { type PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
-import { type CursorSnapMode, type FigureConfig, type PlotMarker, formatEng } from '../../lib/plotter/types';
+import { type CursorSnapMode, type FigureConfig, type PlotMarker } from '../../lib/plotter/types';
 import type { Reply, SnapAnswer } from '../../lib/plotter/worker/protocol';
 import type { PlotHostLink } from './usePlotHost';
 import { movedFrames } from '../../lib/plotter/render/present';
@@ -73,37 +73,6 @@ export function markerAt(figure: FigureConfig, p: SnappedPoint, fallbackColor: s
   };
 }
 
-/** Writes the floating Hover HUD from a reply (zero React re-renders); the X and Y of the pointer itself need no data. */
-export function hudFromReply(
-  el: HTMLDivElement | null,
-  layout: PlotLayout<PageTrace> | null,
-  traces: PageTrace[],
-  q: HoverQ | null,
-  reply: HoverReply | null,
-  xUnit: string,
-  visibleClass: string
-): void {
-  if (!el) return;
-  const sub = layout && q ? findSubplotAtPx(q.px, q.py, layout) : null;
-  if (!layout || !q || !sub || sub.kind === 'fft') {
-    el.classList.remove(visibleClass);
-    return;
-  }
-  const xVal = mapPxToValue(q.px, layout.xDomain, sub.x, sub.width);
-  const yVal = mapPxToValue(q.py, sub.yLeft, sub.y, sub.height, true);
-  const parts = [`X: ${formatEng(xVal, xUnit)}`];
-  const samples = (reply?.samples ?? []).slice(0, 3);
-  if (samples.length > 0 && !layout.isHistogram && !layout.isXY) {
-    for (const s of samples) {
-      const cfg = traces.find((t) => t.config.id === s.traceId)?.config;
-      parts.push(s.digitalValue !== undefined ? `${cfg?.label ?? ''}: ${s.digitalValue}` : `${cfg?.label ?? ''}: ${formatEng(s.y, cfg?.unit ?? '')}`);
-    }
-  } else {
-    parts.push(`Y: ${formatEng(yVal)}`);
-  }
-  el.textContent = parts.join('   |   ');
-  el.classList.add(visibleClass);
-}
 
 type DragLike = { kind: string; cursorId?: string; id?: string } | null;
 
@@ -147,7 +116,7 @@ export async function releaseMarkerPin(
  * Sends the hover query for a pointer move (from the next animation frame) and applies its reply: the HUD, the
  * marker preview and hovered trace when idle, a marker pin's new place and a cursor's snapped trace while dragging.
  */
-export function hoverMove(link: PlotHostLink, a: () => UsePlotCanvasPointerArgs, drag: () => DragLike, px: number, py: number, hudClass: string): void {
+export function hoverMove(link: PlotHostLink, a: () => UsePlotCanvasPointerArgs, drag: () => DragLike, px: number, py: number): void {
   const args = a();
   const d = drag();
   const closest = d?.kind === 'vCursor';
@@ -163,7 +132,9 @@ export function hoverMove(link: PlotHostLink, a: () => UsePlotCanvasPointerArgs,
     const g = a();
     const now = drag();
     const layout = g.layoutRef.current;
-    hudFromReply(g.hoverHudRef.current, layout, g.traces, g.hoverPxRef.current ? q : null, reply, g.xUnit, hudClass);
+    // The axis badges' samples (U4b, D18: the badges replace the HUD), drawn with the overlay's next frame.
+    g.hoverSamplesRef.current = g.hoverPxRef.current ? reply.samples : null;
+    g.scheduleOverlayRedraw();
     const snapped = snapPointOf(reply.snap, g.traces);
     if (now?.kind === 'markerPin' && d?.kind === 'markerPin') {
       if (now.id) pinMarker(g, now.id, snapped);

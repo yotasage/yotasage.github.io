@@ -95,3 +95,85 @@ whose arrays grow) still copies what is built in one step.
 - `npm run shots U4a`: 99 of 99; example at 1440 dark and light looked at: "Time [µs]" with 0–20, "Voltage [V]"
   0.0–5.0 in steps of 0.5, minor marks on both axes, no overlap.
 - `npm run verify`: passes (typecheck, 426 unit tests, check:repo, static export of 68 routes).
+
+## U4b: value badges, measurement chips, the minimap (F20), motion, the floating bar
+
+Run: Claude (Opus), on the workstation (Windows 11, Edge headless for the harness, WebKit for the new areas), branch
+`plotter`, 2026-12-06.
+
+### Readouts (D18)
+
+- `lib/plotter/render/badges.ts`: `layoutBadges` puts the crosshair's X on the X axis under the lowest time lane and,
+  once the core's hover answer is there, each visible analog trace's value at that X on its own Y axis (left or right)
+  in the trace's colour; A and B get their X badges in the cursor colours and their samples (the `cursors` query, now
+  asked in every snap mode) on the sampled trace's axis. Badges on one axis are spread apart (`spreadAlong`: as little
+  movement as the others allow, inside the plot's extent), so none overlap; text in JetBrains Mono 10.5 px, white or
+  dark by the colour (`inkOn`). Histogram, X-Y and Eye show the pointer's own Y; digital lanes only the X.
+- The Hover HUD (the strip at the canvas's top left) is gone: the badges are its one home. `pointerHover.ts` keeps the
+  reply's samples in `hoverSamplesRef` and redraws the overlay; `renderPlotOverlayCanvas` returns the badges and the
+  stage writes them to the overlay canvas's `data-badges` for the harness.
+- The status line keeps ΔX, ΔY, ΔY/ΔX and 1/ΔX; `plotter-status-a|b` are gone (one home: the badges).
+
+### Measurement chips
+
+`MeasureChips.tsx` (lazy) sits at the bottom left of the lowest time lane's plot area: the active analog trace's
+amplitude (top − base, a new tile in the Measurements tab too), frequency, rise and fall time and duty cycle, the
+non-empty ones. They come from the same sliced `measurements` job as the dock, with the same range: the range scope
+moved from AnalysisPanel to the page (`ui.rangeScope`) and `useAnalysisRange` (settled 120 ms after the view or the
+cursors rest) is shared, so both read one cache entry and show the same numbers. A click opens the dock on
+Measurements and rings the tile (`data-meas`, `data-flash`). One chip group (the active trace) only: one job per
+visible trace on 10M-sample data would keep the core busy for little gain; left for later if wanted.
+
+### Minimap (F20)
+
+`--pl-minimap-shade` and the new `--pl-minimap-window` use `light-dark()`: on light themes as before (1.60:1), on
+dark ones the scrim darkens (black 62 %) and the view's wash lightens (white 17 %), since darkening alone cannot pass
+1.5:1 on a #1c1c21 well. Measured in Dark: **1.99:1** (composited from the computed colours). Handles 8 × 20 px with a
+two-line grip; dragging unchanged.
+
+### The floating bar
+
+It measures itself (`ResizeObserver`) and is clamped inside the time lanes' plot area, above a 30 px row kept for the
+chips (`reserveBottom`), whether placed or dragged: it can no longer reach the X axis, the chips or the minimap under
+the canvas. The old size guesses (420 px for a marker's bar) are gone with U2b's smaller bar.
+
+### Motion (D19, design.md §8)
+
+- **View jumps** (Fit, zoom-box release, bookmark jumps, zoom back/forward) call `plotHost.animateNext()`; the state
+  changes at once (undo, zoom history and autosave as before) and the host animates the picture: it keeps the frame on
+  screen, holds back the new view's frame when it arrives, and for 150 ms (`--pl-dur`, read from the stage) presents
+  the frame that shows more (the new one when zooming out, so no empty margins) moved with `movedFrames` to the domains
+  between the two (`render/viewAnim.ts`, linear or log10, ease-out), then the new frame as drawn. No core frame per
+  tick: a moved frame costs a `drawImage` per lane. Measured: about 10 animation frames, 180–200 ms from the click
+  (the new frame's 20–40 ms wait, then 150 ms).
+- A pointer press or wheel on the stage, or any other view change, ends it at once (the new frame shown next frame);
+  measured 75 ms after the click with the wheel 40 ms in (the harness's own latency). Not when the data changed with
+  the view (a file opened and fitted), not on the local host (its one canvas is drawn over by the next frame); it gives
+  up after 1 s without the new frame. `whenIdle` waits for it.
+- `prefers-reduced-motion: reduce` sets `--pl-dur-fast`, `--pl-dur` and `--pl-dur-slow` to 0 on `.plotterRoot`, which
+  also turns the view animation off (no animation frames, measured).
+- The open dock comes in over `--pl-dur-slow` (the side panels already did); toasts: at most two, 150 ms in, 3 s,
+  150 ms out. Tooltips are the browsers' own `title` tooltips, whose delay the browser sets; nothing to animate there.
+
+### Strings
+
+Added (English and Norwegian): `plotter.scope.amplitude`, `plotter.chips.tip`, `plotter.chips.label`.
+
+### Checks
+
+- `npm test`: 430 pass (`lib/plotter/render/badges.test.ts` new, 4 tests: spreading 500 random sets, `inkOn`, the
+  badges' values, axes, colours and no overlap, the animation's domains and the moved frame against `mapValueToPx`).
+  U4a's pyramid step-time test failed twice under the parallel test files (3.1 and 3.4 ms against 3): it now takes the
+  best of up to three builds, as a slow builder is slow every time.
+- `npm run perf --only B-JS,B-START,B-PAN,B-PAN-W,B-HOVER,B-LONG`: all PASS. B-JS 246.8 kB gzip (240.3 at U3b; U4a's
+  tick rules were not measured in between; this step's own code in the first load is about 2–3 kB, the chips and the
+  job hook are a lazy chunk), B-START drawn 540 ms, B-PAN p95 2.2 ms, B-PAN-W p95 2.7 ms, B-HOVER p95 1.4 ms (the
+  badges included), B-LONG no long task.
+- New areas `readouts` and `readoutsnb` (`ui-readouts.mjs`). `status` checks that only the deltas are left.
+- `npm run ui` (Edge 158, worker host): **258 PASS, 0 FAIL, 1 XFAIL (F44), 0 XPASS, 9 NOTE** (U3b: 249 PASS).
+  `PLOTTER_BROWSER=webkit UI_ONLY=readouts,readoutsnb,status`: all PASS, the motion check a NOTE (local host). The
+  hover check asks the core at the point the page received (WebKit rounds the mouse to whole pixels).
+- `npm run shots U4b`: 99 of 99; the example at 1440 dark and light looked at: A and B's X badges on the time axis and
+  their values on the voltage axis, the Amplitude and Rise chips at the plot's bottom left, nothing overlapping.
+- Harness `npm run check`: 159 PASS, 0 FAIL (a first run right after the servers stopped had the eye slice at
+  11.5 ms against 10, in worker code this step did not touch; the rerun passed). `npm run verify`: passes.

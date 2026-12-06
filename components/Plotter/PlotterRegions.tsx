@@ -60,7 +60,7 @@ export function PlotterToolbarRegion({ c }: RegionProps) {
 }
 
 /** Stage: the load card over the canvas card with the minimap under the canvas (the toolbar is the shell's row, U1b; the readout bar's contents are on the status line, U3b). */
-export function PlotterStageRegion({ c }: RegionProps) {
+export function PlotterStageRegion({ c, onOpenMeasure }: RegionProps & { onOpenMeasure: (meas: string) => void }) {
   const { sess, ui, data, edits } = c;
   return (
     <>
@@ -104,6 +104,8 @@ export function PlotterStageRegion({ c }: RegionProps) {
         onToggleFollowShade={edits.handleToggleFollowShade}
         onAnnotateRiseTime={edits.handleAnnotateRiseTime}
         onSendToFft={edits.handleSendToFft}
+        rangeScope={ui.rangeScope}
+        onOpenMeasure={onOpenMeasure}
       />
     </>
   );
@@ -134,6 +136,8 @@ export function PlotterDockRegion({ c }: RegionProps) {
       onAnnotateRiseTime={edits.handleAnnotateRiseTime}
       tab={ui.dockTab}
       onTabChange={ui.setDockTab}
+      rangeScope={ui.rangeScope}
+      onRangeScope={ui.setRangeScope}
     />
   );
 }
@@ -209,7 +213,7 @@ export function PlotterOverlays({ c }: RegionProps) {
       {ui.toasts.length > 0 && (
         <div className={studio.toastStack} role="status" aria-live="polite">
           {ui.toasts.map((tm) => (
-            <div key={tm.id} className={`${studio.toastItem} ${tm.warn ? studio.toastItemWarn : ''}`}>
+            <div key={tm.id} className={`${studio.toastItem} ${tm.warn ? studio.toastItemWarn : ''}`} data-leaving={tm.leaving ? '' : undefined}>
               {tm.text}
             </div>
           ))}

@@ -18,6 +18,7 @@ import {
   roundedRectPath,
 } from './overlayRenderer';
 import { MONO_FONT, crisp } from './render/ctx';
+import { type Badge, drawBadges, layoutBadges } from './render/badges';
 
 export type RenderInteractionOverlay = CanvasOverlayState;
 
@@ -34,7 +35,7 @@ export function renderPlotOverlayCanvas(
   cursors: CursorState,
   overlay: RenderInteractionOverlay = {},
   clearFirst = true
-): void {
+): Badge[] {
   const theme = resolvePlotTheme(figure.theme, overlay.isSiteDark);
   ctx.save();
   if (clearFirst) {
@@ -143,6 +144,21 @@ export function renderPlotOverlayCanvas(
     }
   }
 
+  // Value badges on the axes (U4b, D18): the crosshair's X and each trace's value at it, the A and B cursors' values.
+  let badges: Badge[] = [];
+  const hover = overlay.hoverPx && !overlay.traceDrag ? { px: overlay.hoverPx.x, py: overlay.hoverPx.y, samples: overlay.hoverSamples ?? null } : null;
+  const cs = overlay.cursorSamples;
+  const abOn = showCursors && !layout.isHistogram && !layout.isXY;
+  if (hover || abOn) {
+    ctx.font = `600 10.5px ${MONO_FONT}`;
+    badges = layoutBadges(layout, traces, theme, {
+      hover,
+      cursors: abOn ? { a: cursors.a, b: cursors.b, aColor: cursors.aColor || theme.cursorA, bColor: cursors.bColor || theme.cursorB, aSample: cs?.a ?? null, bSample: cs?.b ?? null } : null,
+      xUnit: overlay.xUnit ?? '',
+    }, (text) => ctx.measureText(text).width);
+    drawBadges(ctx, badges);
+  }
+
   // Live marker preview, arrow draft, divider affordance, and trace-to-subplot drop zones
   drawTransientOverlays(ctx, layout, theme, overlay);
 
@@ -175,6 +191,7 @@ export function renderPlotOverlayCanvas(
   }
 
   ctx.restore();
+  return badges;
 }
 
 export function drawHorizontalYCursors(

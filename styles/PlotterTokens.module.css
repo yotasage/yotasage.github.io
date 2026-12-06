@@ -59,7 +59,10 @@
   --pl-hud-line: rgba(255, 255, 255, 0.14);
   --pl-scrim: rgba(15, 23, 42, 0.56);
   --pl-scrim-soft: rgba(15, 23, 42, 0.48);
-  --pl-minimap-shade: rgba(15, 23, 42, 0.22);
+  /* The minimap's scrim outside the view and the view's own wash (F20, U4b): in dark themes the scrim darkens and the
+     view lightens, so shaded and unshaded differ by at least 1.5:1 in every theme (judged by the harness). */
+  --pl-minimap-shade: light-dark(rgba(15, 23, 42, 0.22), rgba(0, 0, 0, 0.62));
+  --pl-minimap-window: light-dark(rgba(16, 185, 129, 0.11), rgba(255, 255, 255, 0.17));
   --pl-checker: rgba(128, 128, 128, 0.16);
   --pl-swatch-line: rgba(128, 128, 128, 0.35);
   --pl-swatch-cell-line: rgba(0, 0, 0, 0.16);
@@ -103,4 +106,13 @@
   --pl-dur-fast: 80ms;
   --pl-dur: 150ms;
   --pl-dur-slow: 220ms;
+}
+
+/* Reduced motion (design.md §8): every duration is 0, also for the view animation, which reads --pl-dur. */
+@media (prefers-reduced-motion: reduce) {
+  .plotterRoot {
+    --pl-dur-fast: 0ms;
+    --pl-dur: 0ms;
+    --pl-dur-slow: 0ms;
+  }
 }

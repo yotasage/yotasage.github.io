@@ -34,7 +34,9 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
-import { AxisPopover, CanvasContextMenu, FloatingSelectionBar } from './lazy';
+import { AxisPopover, CanvasContextMenu, FloatingSelectionBar, MeasureChips } from './lazy';
+import type { ChipBox } from './MeasureChips';
+import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import type { PlotHostLink } from './usePlotHost';
@@ -87,7 +89,14 @@ interface PlotCanvasStageProps {
   onToggleFollowShade: () => void;
   onAnnotateRiseTime: () => void;
   onSendToFft: () => void;
+  /** The measurement range of the dock, which the chips on the plot share (U4b). */
+  rangeScope: RangeScope;
+  /** Opens a measurement chip's measurement in the dock's Measurements tab. */
+  onOpenMeasure: (meas: string) => void;
 }
+
+/** The row the measurement chips take at the plot's bottom (20 px chips, 6 px margin, 4 px air), kept clear by the floating bar. */
+const CHIP_ROW_PX = 30;
 
 export default function PlotCanvasStage({
   plotHost,
@@ -127,6 +136,8 @@ export default function PlotCanvasStage({
   hasFollowShade,
   onToggleFollowShade,
   onSendToFft,
+  rangeScope,
+  onOpenMeasure,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
   // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
@@ -134,7 +145,8 @@ export default function PlotCanvasStage({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const hoverHudRef = useRef<HTMLDivElement | null>(null);
+  const [chipBox, setChipBox] = useState<ChipBox | null>(null);
+  const hoverSamplesRef = useRef<ReadonlyArray<{ traceId: string; y: number; digitalValue?: string }> | null>(null);
   const layoutRef = useRef<PlotLayout<PageTrace> | null>(null);
   const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
   const hoveredTraceRef = useRef<{ id: string; label: string } | null>(null);
@@ -228,8 +240,10 @@ export default function PlotCanvasStage({
       setBaseHoverId(hoverId);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, {
-      hoverPx: hoverPxRef.current,
+    const hoverPx = hoverPxRef.current;
+    const badges = renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, {
+      hoverPx,
+      hoverSamples: hoverPx ? hoverSamplesRef.current : null,
       zoomBox: zoomBoxRef.current,
       selectedTraceId,
       selectedItem,
@@ -244,12 +258,15 @@ export default function PlotCanvasStage({
       xUnit,
       isSiteDark,
     });
+    // The badges' values and boxes for the harness and assistive tech reading the canvas (U4b).
+    const said = badges.map((b) => `${b.axis}|${b.of}|${b.text}|${Math.round(b.x)}|${Math.round(b.y)}|${Math.round(b.w)}|${b.bg}`).join(';');
+    if (overlayCanvas.dataset.badges !== said) overlayCanvas.dataset.badges = said;
   }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, history.flash, tool, xUnit, isSiteDark]);
 
   // The snap dots' samples from the core's `cursors` query (P3c2), asked when the cursors or the traces change.
   useEffect(() => {
     const snap = cursors.snapMode ?? 'free';
-    if (!cursors.enabled || snap === 'free') return;
+    if (!cursors.enabled) return;
     const active = traces.find((t) => t.config.id === selectedTraceId) ?? traces.find((t) => t.config.visible) ?? null;
     const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: active?.config.id ?? null, rows: false };
     void plotHost.cursorQuery.ask('overlay', msg).then((r) => {
@@ -319,8 +336,35 @@ export default function PlotCanvasStage({
       if (moved) presentMoved(ctx, image, layout, moved.from, moved.to, image.width / Math.max(1, snap.width));
       layoutRef.current = layout;
       drawOverlayNowRef.current();
+      // The plot area of the lowest time lane, where the measurement chips sit (changes only with the layout).
+      const lanes = layout.subplots.filter((sp) => sp.kind !== 'fft');
+      const lane = lanes[lanes.length - 1];
+      const box = lane ? { left: lane.x, bottom: lane.y + lane.height, width: lane.width } : null;
+      setChipBox((prev) => (prev && box && prev.left === box.left && prev.bottom === box.bottom && prev.width === box.width) || prev === box ? prev : box);
     });
     return () => plotHost.setPresenter(null);
+  }, [plotHost]);
+  // View jumps animate over --pl-dur (0 with reduced motion, the tokens); a pointer press or a wheel on the stage (the
+  // canvas and the minimap) ends one at once. Read when asked: the stage's element may mount after this effect.
+  useEffect(() => {
+    plotHost.animDuration = () => {
+      const el = wrapRef.current;
+      if (!el) return 0;
+      const v = getComputedStyle(el).getPropertyValue('--pl-dur').trim();
+      const n = parseFloat(v);
+      return Number.isFinite(n) ? (v.endsWith('ms') ? n : n * 1000) : 0;
+    };
+    const stop = (e: Event) => {
+      const area = wrapRef.current?.parentElement;
+      if (area && e.target instanceof Node && area.contains(e.target)) plotHost.cancelAnimation();
+    };
+    window.addEventListener('pointerdown', stop, true);
+    window.addEventListener('wheel', stop, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', stop, true);
+      window.removeEventListener('wheel', stop, true);
+      plotHost.animDuration = () => 0;
+    };
   }, [plotHost]);
   useEffect(() => {
     if (!fontsReady) return;
@@ -550,7 +594,7 @@ export default function PlotCanvasStage({
   const { handlePointerDown, handlePointerMove, finishDrag, handleDoubleClick } = usePlotCanvasPointer({
     plotHost,
     overlayCanvasRef,
-    hoverHudRef,
+    hoverSamplesRef,
     layoutRef,
     hoverPxRef,
     hoveredTraceRef,
@@ -694,7 +738,7 @@ export default function PlotCanvasStage({
                 markerPreviewRef.current = null;
                 hoveredTraceRef.current = null;
                 hoveredDividerYRef.current = null;
-                hoverHudRef.current?.classList.remove(studio.hoverHudVisible);
+                hoverSamplesRef.current = null;
                 scheduleOverlayRedraw();
               }}
               onTouchStart={handleTouchStart}
@@ -703,9 +747,6 @@ export default function PlotCanvasStage({
               onContextMenu={(e) => e.preventDefault()}
               onDoubleClick={handleDoubleClick}
             />
-
-            {/* Imperative 60fps Hover HUD (zero React state updates during pointermove) */}
-            <div ref={hoverHudRef} className={studio.hoverHud} aria-hidden="true" />
 
             {/* Contextual Floating Selection Bar */}
             {selectedItem && <FloatingSelectionBar
@@ -718,7 +759,20 @@ export default function PlotCanvasStage({
               onOpenColor={onOpenInspectorColor}
               onDuplicateSelected={onDuplicateSelected}
               onDeleteSelected={onDeleteSelectedItems}
+              reserveBottom={CHIP_ROW_PX}
             />}
+
+            {/* Measurement chips along the bottom of the plot (U4b, D18) */}
+            <MeasureChips
+              plotHost={plotHost}
+              activeTrace={activeTrace}
+              figure={figure}
+              cursors={cursors}
+              xUnit={xUnit}
+              rangeScope={rangeScope}
+              box={chipBox}
+              onOpen={onOpenMeasure}
+            />
 
             {/* Quick Axis Popover */}
             {axisPopover && (

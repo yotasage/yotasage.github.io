@@ -70,6 +70,8 @@ export interface CanvasOverlayState {
   /** The A and B cursors' samples from the core (P3c2); without it the dots are resolved over the traces' samples. */
   cursorSamples?: { a: CursorSampleAnswer; b: CursorSampleAnswer } | null;
   hoverPx?: { x: number; y: number } | null;
+  /** The core's samples of the visible traces at the pointer's X (`hover` reply), for the axis badges (U4b). */
+  hoverSamples?: ReadonlyArray<{ traceId: string; y: number; digitalValue?: string }> | null;
   zoomBox?: { x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null;
   showCursors?: boolean;
   transparentBg?: boolean;

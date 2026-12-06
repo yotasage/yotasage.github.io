@@ -13,7 +13,6 @@ import PlSelect from './PlSelect';
 import PythonCodePanel from './PythonCodePanel';
 import { useI18n } from '../../lib/ui/i18n';
 import { AnalysisTab, RangeScope, useAnalysisResults } from './useAnalysisResults';
-import { keyRange } from './useHostJob';
 import {
   CurveFitModel,
   CursorState,
@@ -47,6 +46,9 @@ interface AnalysisPanelProps {
   /** The open tab (U3b: the page's, so the status line's tab buttons open the closed dock on a tab). */
   tab: AnalysisTab;
   onTabChange: (tab: AnalysisTab) => void;
+  /** The measurement range (the page's, so the chips on the plot measure the same, U4b). */
+  rangeScope: RangeScope;
+  onRangeScope: (scope: RangeScope) => void;
 }
 
 export default function AnalysisPanel({
@@ -70,9 +72,10 @@ export default function AnalysisPanel({
   onAnnotateRiseTime,
   tab,
   onTabChange,
+  rangeScope,
+  onRangeScope: setRangeScope,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
-  const [rangeScope, setRangeScope] = useState<RangeScope>('full');
   const [delayRefId, setDelayRefId] = useState<string>('');
 
   const [expr, setExpr] = useState('');
@@ -84,7 +87,7 @@ export default function AnalysisPanel({
   const {
     analogTraces,
     derivedTraces,
-    rangeBounds,
+    range,
     cursorReadout,
     cursorTableRows,
     measurements,
@@ -99,7 +102,7 @@ export default function AnalysisPanel({
   // The Y range of the active trace over the measured range and the edge jump are asked of the core (P3c3a).
   const askActive = async <V,>(kind: 'rangeY' | 'edge', at?: { x: number; edge: 'rising' | 'falling' }): Promise<V | null> => {
     if (!activeTrace) return null;
-    const key = { kind, traceId: activeTrace.config.id, range: keyRange(rangeBounds[0], rangeBounds[1]), ...(at ? { params: { at } } : {}) };
+    const key = { kind, traceId: activeTrace.config.id, range, ...(at ? { params: { at } } : {}) };
     try {
       return (await plotHost.analyse(key, activeTrace.config.datasetId).result) as V | null;
     } catch {
@@ -125,10 +128,10 @@ export default function AnalysisPanel({
   const fmtOrNa = (v: number | null | undefined, u = '') =>
     v === null || v === undefined || !Number.isFinite(v) ? '—' : formatEng(v, u);
 
-  const renderTile = (label: string, val: string) => {
+  const renderTile = (label: string, val: string, meas?: string) => {
     const dim = val === '—';
     return (
-      <div className={`${styles.metricTile} ${dim ? styles.metricTileDim : ''}`} key={label}>
+      <div className={`${styles.metricTile} ${dim ? styles.metricTileDim : ''}`} key={label} data-meas={meas}>
         <div className={styles.metricLabel}>{label}</div>
         <div className={styles.metricValue}>{val}</div>
       </div>
@@ -394,14 +397,16 @@ export default function AnalysisPanel({
             ) : (
               measurements && (
                 <>
-                  {renderTile(t('plotter.scope.rise1090'), fmtOrNa(measurements.riseTime1090, xUnit))}
+                  {renderTile(t('plotter.scope.amplitude'), formatEng(measurements.amplitude, yUnit), 'amp')}
+                  {renderTile(t('plotter.scope.rise1090'), fmtOrNa(measurements.riseTime1090, xUnit), 'rise')}
                   {renderTile(t('plotter.scope.rise2080'), fmtOrNa(measurements.riseTime2080, xUnit))}
-                  {renderTile(t('plotter.scope.fall9010'), fmtOrNa(measurements.fallTime9010, xUnit))}
+                  {renderTile(t('plotter.scope.fall9010'), fmtOrNa(measurements.fallTime9010, xUnit), 'fall')}
                   {renderTile(t('plotter.scope.period'), fmtOrNa(measurements.period, xUnit))}
-                  {renderTile(t('plotter.scope.freq'), fmtOrNa(measurements.frequency, freqUnit))}
+                  {renderTile(t('plotter.scope.freq'), fmtOrNa(measurements.frequency, freqUnit), 'freq')}
                   {renderTile(
                     t('plotter.scope.duty'),
-                    measurements.dutyCyclePct !== null ? `${measurements.dutyCyclePct.toFixed(1)}%` : '—'
+                    measurements.dutyCyclePct !== null ? `${measurements.dutyCyclePct.toFixed(1)}%` : '—',
+                    'duty'
                   )}
                   {renderTile(t('plotter.scope.slewRise'), fmtOrNa(measurements.risingSlewRate, slopeUnit))}
                   {renderTile(

@@ -36,6 +36,21 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
     if (tab) ui.setDockTab(tab);
     L.setDockOpen(true);
   };
+  // A measurement chip on the plot (U4b): the dock on Measurements, that tile scrolled into view with a short ring
+  // (the panel's chunk may still be on its way: looked for every 50 ms for up to 2 s).
+  const openMeasure = (meas: string) => {
+    openDock('measurements');
+    let tries = 0;
+    const find = () => {
+      const el = document.querySelector<HTMLElement>(`#plotter-dock [data-meas="${meas}"]`);
+      if (el) {
+        el.scrollIntoView({ block: 'nearest' });
+        el.setAttribute('data-flash', '');
+        window.setTimeout(() => el.removeAttribute('data-flash'), 1200);
+      } else if (++tries < 40) window.setTimeout(find, 50);
+    };
+    window.setTimeout(find, 0);
+  };
 
   return (
     <div
@@ -60,7 +75,7 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
           </div>
           <Splitter label={t('plotter.shell.splitLeft')} props={L.splitter('left')} />
           <div className={shell.stage}>
-            <PlotterStageRegion c={c} />
+            <PlotterStageRegion c={c} onOpenMeasure={openMeasure} />
           </div>
           <Splitter label={t('plotter.shell.splitRight')} props={L.splitter('right')} />
           <div id="plotter-right-pane" className={shell.right}>

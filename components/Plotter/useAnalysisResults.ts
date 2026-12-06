@@ -34,7 +34,6 @@ export type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'code';
 export type RangeScope = 'full' | 'cursors' | 'visible';
 
 export const SETTLE_MS = 120;
-const FULL_RANGE: [number | undefined, number | undefined] = [undefined, undefined];
 
 /** `value` once it has not changed for `ms` (the first value at once). */
 export function useSettled<T>(value: T, ms: number): T {
@@ -45,6 +44,23 @@ export function useSettled<T>(value: T, ms: number): T {
     return () => clearTimeout(id);
   }, [value, settled, ms]);
   return settled;
+}
+
+/**
+ * The measurement range of `rangeScope` as a job key's range: each bound settled while the scope is chosen at once, so
+ * a pan or a cursor drag moves it only once things rest (and never for the full scope). Shared by the dock and the
+ * measurement chips on the plot (U4b), so both ask the same job and show the same numbers.
+ */
+export function useAnalysisRange(figure: FigureConfig, cursors: CursorState, rangeScope: RangeScope): ReturnType<typeof keyRange> {
+  const xLo = useSettled(figure.xLim ? Math.min(figure.xLim[0], figure.xLim[1]) : undefined, SETTLE_MS);
+  const xHi = useSettled(figure.xLim ? Math.max(figure.xLim[0], figure.xLim[1]) : undefined, SETTLE_MS);
+  const cLo = useSettled(Math.min(cursors.a, cursors.b), SETTLE_MS);
+  const cHi = useSettled(Math.max(cursors.a, cursors.b), SETTLE_MS);
+  const byCursors = rangeScope === 'cursors' && cursors.enabled;
+  const byView = !byCursors && rangeScope === 'visible' && xLo !== undefined && xHi !== undefined;
+  const rangeLo = byCursors ? cLo : byView ? xLo : undefined;
+  const rangeHi = byCursors ? cHi : byView ? xHi : undefined;
+  return keyRange(rangeLo, rangeHi);
 }
 
 export function useAnalysisResults(opts: {
@@ -64,20 +80,7 @@ export function useAnalysisResults(opts: {
   const analogTraces = useMemo(() => traces.filter((tr) => tr.kind === 'analog' && tr.config.visible), [traces]);
   const derivedTraces = useMemo(() => traces.filter((tr) => Boolean(tr.config.expression)), [traces]);
 
-  // The range: primitives, each bound settled while the scope is chosen at once, so a pan or a cursor drag
-  // moves it only once things rest (and never for the full scope).
-  const xLo = useSettled(figure.xLim ? Math.min(figure.xLim[0], figure.xLim[1]) : undefined, SETTLE_MS);
-  const xHi = useSettled(figure.xLim ? Math.max(figure.xLim[0], figure.xLim[1]) : undefined, SETTLE_MS);
-  const cLo = useSettled(Math.min(cursors.a, cursors.b), SETTLE_MS);
-  const cHi = useSettled(Math.max(cursors.a, cursors.b), SETTLE_MS);
-  const byCursors = rangeScope === 'cursors' && cursors.enabled;
-  const byView = !byCursors && rangeScope === 'visible' && xLo !== undefined && xHi !== undefined;
-  const rangeLo = byCursors ? cLo : byView ? xLo : undefined;
-  const rangeHi = byCursors ? cHi : byView ? xHi : undefined;
-  const rangeBounds = useMemo<[number | undefined, number | undefined]>(
-    () => (rangeLo === undefined && rangeHi === undefined ? FULL_RANGE : [rangeLo, rangeHi]),
-    [rangeLo, rangeHi]
-  );
+  const range = useAnalysisRange(figure, cursors, rangeScope);
 
   const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
   const analogActive = activeTrace && activeTrace.kind === 'analog' ? activeTrace : null;
@@ -121,7 +124,6 @@ export function useAnalysisResults(opts: {
   }, [wantRows, cursorReply, analogTraces]);
 
   // Every full-array result is a sliced job in the core (useHostJob.ts); `undefined` while it runs shows nothing.
-  const range = keyRange(rangeBounds[0], rangeBounds[1]);
   const activeId = analogActive?.config.id;
   const refTrace = analogActive
     ? (analogTraces.find((tr) => tr.config.id === delayRefId) ?? analogTraces.find((tr) => tr.config.id !== activeId) ?? null)
@@ -140,7 +142,7 @@ export function useAnalysisResults(opts: {
   return {
     analogTraces,
     derivedTraces,
-    rangeBounds,
+    range,
     snapMode,
     cursorReadout,
     cursorTableRows,

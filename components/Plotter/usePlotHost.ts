@@ -16,6 +16,7 @@ import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
 import type { PrecisionSetting } from '../../lib/plotter/data/precision';
 import { splitFigureView, type FigureView } from '../../lib/plotter/figureView';
 import { movedFrames, sameViewLimits } from '../../lib/plotter/render/present';
+import { animSource, domainsOf, easeOut, framesMatch, lerpDomains, limitsOf } from '../../lib/plotter/render/viewAnim';
 import type { LayoutSnapshot } from '../../lib/plotter/render/snapshot';
 import type { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import type { DataHost } from '../../lib/plotter/worker/host';
@@ -154,6 +155,14 @@ export class PlotHostLink {
   private inFlightView: FigureView | null = null;
   private waitingView: FigureView | null = null;
   private movedRaf = 0;
+  /** A view change before this time (performance.now) is animated (`animateNext`). */
+  private animArm = 0;
+  /** The running view animation (design.md §8): the frame on screen `a`, the new view's frame `b` once it arrived. */
+  private anim: { a: { image: FrameImage; layout: LayoutSnapshot }; b: { image: FrameImage; layout: LayoutSnapshot; view: FigureView | null } | null; start: number; dur: number; raf: number } | null = null;
+  /** The last view animation for the harness (`window.__plotter.anim()`): its ticks, length and how it ended. */
+  animStats = { started: 0, ticks: 0, ms: 0, cancelled: false, skipped: '' };
+  /** The animation's length in ms (the page reads `--pl-dur`, 0 with reduced motion). */
+  animDuration: () => number = () => 0;
   private presentWaits: Array<() => void> = [];
   private readonly offs: Array<() => void> = [];
   private settleHost!: () => void;
@@ -219,11 +228,25 @@ export class PlotHostLink {
 
   /** The page's latest datasets and document (called on every render; posts happen in a microtask). */
   setInputs(datasets: DatasetShell[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: boolean): void {
+    const prev = this.inputs;
+    const sameData = this.datasets === datasets && !!prev && prev.traces === traces && prev.isSiteDark === isSiteDark;
     this.datasets = datasets;
     const split = splitFigureView(figure);
+    const prevView = this.view;
     this.view = finiteView(split.view);
     this.inputs = { figure: split.figure, traces, waterfallOffset: figure.waterfallOffset, isSiteDark };
+    if (prevView && this.view && !sameViewLimits(prevView, this.view)) {
+      // Any other view change (a pan, a wheel) ends a running animation at once; an armed jump starts one.
+      if (this.anim) this.cancelAnimation();
+      if (this.animArm > performance.now()) {
+        // Not when the data changed with the view (a file opened and fitted): that is a new picture, not a jump.
+        if (sameData) this.startAnimation();
+        else this.animStats.skipped = 'data changed';
+      }
+      this.animArm = 0;
+    }
     this.schedule();
+    if (this.anim) return;
     if (this.needsMove() && !this.movedRaf && typeof requestAnimationFrame !== 'undefined') {
       this.movedRaf = requestAnimationFrame(() => {
         this.movedRaf = 0;
@@ -276,6 +299,68 @@ export class PlotHostLink {
 
   setPresenter(fn: Presenter | null): void {
     this.presenter = fn;
+  }
+
+  /**
+   * Animates the next view change (within 200 ms) over `animDuration()` (design.md §8, D19): fit, zoom-box release,
+   * bookmark jumps, zoom back and forward. Not on the local host, whose one canvas the next frame draws over.
+   */
+  animateNext(): void {
+    this.animArm = performance.now() + 200;
+  }
+
+  /** Ends a running view animation at once and shows the new view's frame when it is there (a gesture never waits). */
+  cancelAnimation(): void {
+    if (!this.anim) return;
+    this.animStats.cancelled = true;
+    this.endAnimation();
+  }
+
+  private startAnimation(): void {
+    const dur = this.animDuration();
+    const last = this.last;
+    if (!(dur > 0) || !last || this.host?.kind !== 'worker' || typeof requestAnimationFrame === 'undefined') {
+      this.animStats.skipped = !(dur > 0) ? 'duration 0' : !last ? 'no frame' : 'local host';
+      return;
+    }
+    const an = { a: { image: last.image, layout: last.layout }, b: null, start: 0, dur, raf: 0 };
+    this.anim = an;
+    this.animStats = { started: performance.now(), ticks: 0, ms: 0, cancelled: false, skipped: '' };
+    // A frame that never comes (lost, refused) must not hold the picture: the animation gives up after a second.
+    setTimeout(() => {
+      if (this.anim === an && !an.b) this.anim = null;
+    }, 1000);
+  }
+
+  /** One animation frame: the frame that shows more, moved to the domains between the two (no core frame per tick). */
+  private readonly animTick = (): void => {
+    const an = this.anim;
+    if (!an?.b) return;
+    an.raf = 0;
+    const now = performance.now();
+    if (!an.start) an.start = now;
+    const t = (now - an.start) / an.dur;
+    if (t >= 1 || !framesMatch(an.a.layout, an.b.layout)) {
+      this.endAnimation();
+      return;
+    }
+    const da = domainsOf(an.a.layout);
+    const db = domainsOf(an.b.layout);
+    const src = animSource(da, db) === 'b' ? an.b : an.a;
+    const to = limitsOf(lerpDomains(da, db, easeOut(t)));
+    this.presenter?.(src.image, src.layout, { from: limitsOf(domainsOf(src.layout)), to });
+    this.animStats.ticks++;
+    an.raf = requestAnimationFrame(this.animTick);
+  };
+
+  /** Ends the animation: the new view's frame is presented as drawn (crisp), or the next frame will be. */
+  private endAnimation(): void {
+    const an = this.anim;
+    if (!an) return;
+    this.anim = null;
+    this.animStats.ms = performance.now() - this.animStats.started;
+    if (an.raf) cancelAnimationFrame(an.raf);
+    if (an.b) this.presentSoon(an.b.image, an.b.layout, an.b.view);
   }
 
   private schedule(): void {
@@ -601,14 +686,33 @@ export class PlotHostLink {
     if (this.frameMs.push(m.ms) > 4096) this.frameMs.shift();
     this.release();
     const image = m.bitmap as unknown as FrameImage;
+    const an = this.anim;
+    if (an && this.host?.kind === 'worker') {
+      // During a view animation the new view's frame waits for the last tick; a frame of an older view is dropped.
+      const forNow = !!this.inFlightView && !!this.view && sameViewLimits(this.inFlightView, this.view);
+      if (!forNow) {
+        (image as ImageBitmap).close?.();
+        return;
+      }
+      const first = !an.b;
+      if (an.b) (an.b.image as ImageBitmap).close?.();
+      an.b = { image, layout: m.layout, view: this.inFlightView };
+      if (first) an.raf = requestAnimationFrame(this.animTick);
+      return;
+    }
     if (this.host?.kind === 'local') {
       // The core's canvas, drawn over by the next frame: present it now.
       this.present(image, m.layout, this.inFlightView);
       return;
     }
+    this.presentSoon(image, m.layout, this.inFlightView);
+  }
+
+  /** Presents a frame from the next animation frame (the newest one waiting wins). */
+  private presentSoon(image: FrameImage, layout: LayoutSnapshot, view: FigureView | null): void {
     if (this.waiting) (this.waiting.image as ImageBitmap).close();
-    this.waiting = { image, layout: m.layout };
-    this.waitingView = this.inFlightView;
+    this.waiting = { image, layout };
+    this.waitingView = view;
     if (!this.raf) {
       this.raf = requestAnimationFrame(() => {
         this.raf = 0;
@@ -630,7 +734,7 @@ export class PlotHostLink {
   }
 
   private busy(): boolean {
-    if (this.queued || !!this.ask || !!this.inFlight || !!this.waiting || this.openAnalyses > 0) return true;
+    if (this.anim || this.queued || !!this.ask || !!this.inFlight || !!this.waiting || this.openAnalyses > 0) return true;
     for (const probe of this.busyProbes) if (probe()) return true;
     return false;
   }
@@ -655,6 +759,9 @@ export class PlotHostLink {
   /** Drops the host (unmount, or React's double effect in development); a later `attach` starts afresh. */
   detach(): void {
     this.disposed = true;
+    if (this.anim?.raf) cancelAnimationFrame(this.anim.raf);
+    if (this.anim?.b) (this.anim.b.image as ImageBitmap).close?.();
+    this.anim = null;
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.movedRaf) cancelAnimationFrame(this.movedRaf);
     this.movedRaf = 0;
@@ -686,7 +793,16 @@ declare global {
     /** The harness's hook (P3c1): the host's kind and `whenIdle` (scripts/harness/plotter/ui-lib.mjs `frames`). */
     /** The harness's delay of the autosave restore in ms (ui-onehome.mjs, the reload race F53); unset on the site. */
     __plotterRestoreDelay?: number;
-    __plotter?: { kind: 'worker' | 'local'; whenIdle: () => Promise<void>; frameTimes: () => number[]; lowerCap: (bytes: number | undefined) => void };
+    __plotter?: {
+      kind: 'worker' | 'local';
+      whenIdle: () => Promise<void>;
+      frameTimes: () => number[];
+      lowerCap: (bytes: number | undefined) => void;
+      /** The core's hover answer at a canvas point (ui-readouts.mjs compares the axis badges with it, U4b). */
+      hover: (px: number, py: number) => Promise<unknown>;
+      /** The last view animation's ticks, length and whether a gesture ended it (U4b). */
+      anim: () => { started: number; ticks: number; ms: number; cancelled: boolean; skipped: string };
+    };
   }
 }
 
@@ -699,7 +815,14 @@ export function usePlotHost(): PlotHostLink {
     void openDataHost({ forceLocal }).then((host) => {
       if (!live) return host.dispose();
       link.attach(host);
-      window.__plotter = { kind: host.kind, whenIdle: () => link.whenIdle(), frameTimes: () => link.frameMs.splice(0), lowerCap: (b) => { link.testCap = b; } };
+      window.__plotter = {
+        kind: host.kind,
+        whenIdle: () => link.whenIdle(),
+        frameTimes: () => link.frameMs.splice(0),
+        lowerCap: (b) => { link.testCap = b; },
+        hover: (px, py) => link.hover.ask('click', { px, py, snapMode: 'free', selectedTraceId: null, want: { samples: true, snap: false, hit: false } }, false),
+        anim: () => ({ ...link.animStats }),
+      };
     });
     return () => {
       live = false;

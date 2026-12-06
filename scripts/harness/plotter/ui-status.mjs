@@ -37,13 +37,13 @@ async function checkLine(page, L) {
   if (!on) await page.click('[data-testid=plotter-toggle-ab]');
   const shown = await waitFor(page, async () => ((await count(page, '[data-testid=plotter-status-dy]')) ? true : null), 4000);
   const parts = {};
-  for (const k of ['a', 'b', 'dx', 'dy', 'slope', 'invdx']) parts[k] = await text(page, `[data-testid=plotter-status-${k}]`);
+  for (const k of ['dx', 'dy', 'slope', 'invdx']) parts[k] = await text(page, `[data-testid=plotter-status-${k}]`);
   const st = await readState(page);
   await page.click('[data-testid=plotter-toggle-ab]');
   const gone = await waitFor(page, async () => ((await count(page, '[data-testid=plotter-status-cursors]')) === 0 ? true : null), 2000);
-  expect(`${L.tag}A and B on: their readout with ΔX, ΔY, ΔY/ΔX and 1/ΔX on the status line; off: gone`, [
+  expect(`${L.tag}A and B on: ΔX, ΔY, ΔY/ΔX and 1/ΔX on the status line (their own values are axis badges, U4b); off: gone`, [
     shown ? '' : 'no ΔY within 4 s',
-    /^A \S/.test(parts.a) && /^B \S/.test(parts.b) ? '' : `A "${parts.a}", B "${parts.b}"`,
+    (await count(page, '[data-testid=plotter-status-a], [data-testid=plotter-status-b]')) ? 'the A/B values are still on the status line (one home: the axis badges)' : '',
     /^ΔX -?\d/.test(parts.dx) && /^ΔY -?\d/.test(parts.dy) && /^ΔY\/ΔX -?\d/.test(parts.slope) && /^1\/ΔX \d/.test(parts.invdx) ? '' : `deltas ${JSON.stringify(parts)}`,
     st && /Hz$/.test(parts.invdx) === (st.traces?.length > 0) ? '' : `1/ΔX "${parts.invdx}" (time axis: Hz)`,
     gone ? '' : 'the readout stayed after A and B were turned off',

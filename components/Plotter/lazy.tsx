@@ -3,7 +3,7 @@
  * the guide (KaTeX), the examples gallery, the analysis panel under the plot (its chunk follows the first frame), the Export, Shortcuts, CSV mapping and data table dialogs, the command
  * palette and the Style panel, the left panel's Data tab, the Inspector's body (U2a: the sections of a trace, a
  * cursor, marker, annotation or span, several items or the Figure), and the canvas's selection bar,
- * axis popover and context menu and the load panel (these show nothing while their small chunk arrives; the load
+ * axis popover, context menu and measurement chips and the load panel (these show nothing while their small chunk arrives; the load
  * panel's is asked for when the first file starts to be read). While a chunk arrives, a small "Loading…" shows in its place (inline for views and
  * panels, centred over the page for dialogs). Dialogs are mounted from their first opening on (`useOpenedOnce`) and
  * then stay mounted, so they keep their state between openings as before.
@@ -23,6 +23,7 @@ import type AxisPopoverComponent from './AxisPopover';
 import type CanvasContextMenuComponent from './CanvasContextMenu';
 import type DataSidebarPanelComponent from './DataSidebarPanel';
 import type FloatingSelectionBarComponent from './FloatingSelectionBar';
+import type MeasureChipsComponent from './MeasureChips';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
@@ -76,6 +77,13 @@ export const InspectorBody = dynamic(
 export const FloatingSelectionBar = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./FloatingSelectionBar') as Promise<{ default: typeof FloatingSelectionBarComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** The measurement chips on the plot (U4b): their chunk shares the data core's job hook with the analysis panel. */
+export const MeasureChips = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./MeasureChips') as Promise<{ default: typeof MeasureChipsComponent }>,
   { ssr: false, loading: () => null },
 );
 

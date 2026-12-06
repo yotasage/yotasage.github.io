@@ -186,15 +186,18 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   }, []);
   useEffect(() => () => window.clearTimeout(nudgeTimer.current), []);
 
+  // View jumps animate over --pl-dur (design.md §8, D19): the host moves the frames, the state jumps at once.
   const resetView = useCallback(() => {
     flushNudge();
+    plotHost.animateNext();
     dispatch({ type: 'setView', view: emptyView() });
-  }, [flushNudge]);
+  }, [flushNudge, plotHost]);
   /** A saved view (a bookmark): the view and one zoom history entry. */
   const setView = useCallback((view: Partial<FigureView>) => {
     flushNudge();
+    plotHost.animateNext();
     dispatch({ type: 'setView', view });
-  }, [flushNudge]);
+  }, [flushNudge, plotHost]);
   const clearHomeLimits = useCallback(() => {
     flushNudge();
     const f = figureRef.current;
@@ -207,8 +210,8 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   // --- undo, redo, zoom history ---
   const undo = useCallback(() => { fields.flush(); dispatch({ type: 'undo' }); }, [fields]);
   const redo = useCallback(() => { fields.flush(); dispatch({ type: 'redo' }); }, [fields]);
-  const zoomBack = useCallback(() => { flushNudge(); dispatch({ type: 'zoomBack' }); }, [flushNudge]);
-  const zoomForward = useCallback(() => { flushNudge(); dispatch({ type: 'zoomForward' }); }, [flushNudge]);
+  const zoomBack = useCallback(() => { flushNudge(); plotHost.animateNext(); dispatch({ type: 'zoomBack' }); }, [flushNudge, plotHost]);
+  const zoomForward = useCallback(() => { flushNudge(); plotHost.animateNext(); dispatch({ type: 'zoomForward' }); }, [flushNudge, plotHost]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
