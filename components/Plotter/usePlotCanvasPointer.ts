@@ -43,8 +43,8 @@ import {
   resolvePlotTheme,
 } from '../../lib/plotter/types';
 import studio from '../../styles/PlotterStudio.module.css';
-import { AxisPopoverState } from './AxisPopover';
-import { CanvasMenuState } from './CanvasContextMenu';
+import type { AxisPopoverState } from './AxisPopover';
+import type { CanvasMenuState } from './CanvasContextMenu';
 import type { DragSink } from './usePlotterSession';
 import type { PlotHostLink } from './usePlotHost';
 import { contextMenuAt, hoverAt, hoverMove, markerAt, releaseMarkerPin, snapPointOf } from './pointerHover';

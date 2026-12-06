@@ -8,7 +8,7 @@
  */
 
 import { PlotLayout, SubplotRect, mapValueToPx } from './layout';
-import { CursorState, FigureConfig, PlotThemeTokens, ResolvedTrace, TraceInfo, formatEng, resolvePlotTheme } from './types';
+import { CursorState, FigureConfig, PlotThemeTokens, TraceInfo, formatEng, resolvePlotTheme } from './types';
 import {
   CanvasOverlayState,
   drawCursorSnapDots,
@@ -17,10 +17,7 @@ import {
   drawTransientOverlays,
   roundedRectPath,
 } from './overlayRenderer';
-import { renderPlotBaseCanvas } from './render/base';
 import { MONO_FONT, crisp } from './render/ctx';
-
-export { renderPlotBaseCanvas };
 
 export type RenderInteractionOverlay = CanvasOverlayState;
 
@@ -178,26 +175,6 @@ export function renderPlotOverlayCanvas(
   }
 
   ctx.restore();
-}
-
-/** Render the complete Matplotlib figure onto a single Canvas 2D context (used by PNG export & tests). */
-export function renderPlotCanvas(
-  ctx: CanvasRenderingContext2D,
-  traces: ResolvedTrace[],
-  figure: FigureConfig,
-  cursors: CursorState,
-  width: number,
-  height: number,
-  overlay: RenderInteractionOverlay = {}
-): PlotLayout {
-  const layout = renderPlotBaseCanvas(ctx, traces, figure, width, height, {
-    transparentBg: overlay.transparentBg,
-    isSiteDark: overlay.isSiteDark,
-    cursors,
-    hoveredTraceId: overlay.hoveredTraceId,
-  });
-  renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, overlay, false);
-  return layout;
 }
 
 export function drawHorizontalYCursors(

@@ -35,17 +35,17 @@ import type {
 } from './types';
 import { Checker, Obj, Repairs, WORKSPACE_LIMITS as L, WorkspaceError, checkDataset, members, own, safeKey } from './validate';
 
-export const PLOT_MODES = members<PlotMode>({ line: 1, scatter: 1, step: 1, stem: 1, bar: 1, area: 1, histogram: 1, xy: 1, eye: 1, digital: 1 });
-export const THEME_CHOICES = members<PlotThemeChoice>({ auto: 1, 'mpl-default': 1, 'mpl-grid': 1, 'ieee-paper': 1, 'dark-scope': 1, 'seaborn-clean': 1 });
-export const LINE_STYLES = members<LineStyle>({ solid: 1, dashed: 1, dotted: 1, dashdot: 1 });
-export const MARKER_SHAPES = members<MarkerShape>({ none: 1, circle: 1, square: 1, triangle: 1, diamond: 1, cross: 1 });
-const SNAP_MODES = members<CursorSnapMode>({ free: 1, selected: 1, closest: 1 });
-const TICK_FORMATS = members<TickFormatMode>({ si: 1, 'si-ascii': 1, plain: 1, sci: 1 });
-const TICK_DIRECTIONS = members<TickDirection>({ out: 1, in: 1 });
-const EYE_STYLES = members<EyeRenderStyle>({ persistence: 1, uniform: 1 });
-const EYE_PALETTES = members<EyePaletteId>({ phosphor: 1, viridis: 1, thermal: 1, ice: 1 });
-const FIT_MODELS = members<CurveFitModel>({ poly: 1, exp: 1, gaussian: 1, 'damped-sine': 1, power: 1 });
-const PROTOCOLS = members<ProtocolKind>({ spi: 1, i2c: 1, uart: 1, can: 1 });
+export const PLOT_MODES = /* @__PURE__ */ members<PlotMode>({ line: 1, scatter: 1, step: 1, stem: 1, bar: 1, area: 1, histogram: 1, xy: 1, eye: 1, digital: 1 });
+export const THEME_CHOICES = /* @__PURE__ */ members<PlotThemeChoice>({ auto: 1, 'mpl-default': 1, 'mpl-grid': 1, 'ieee-paper': 1, 'dark-scope': 1, 'seaborn-clean': 1 });
+export const LINE_STYLES = /* @__PURE__ */ members<LineStyle>({ solid: 1, dashed: 1, dotted: 1, dashdot: 1 });
+export const MARKER_SHAPES = /* @__PURE__ */ members<MarkerShape>({ none: 1, circle: 1, square: 1, triangle: 1, diamond: 1, cross: 1 });
+const SNAP_MODES = /* @__PURE__ */ members<CursorSnapMode>({ free: 1, selected: 1, closest: 1 });
+const TICK_FORMATS = /* @__PURE__ */ members<TickFormatMode>({ si: 1, 'si-ascii': 1, plain: 1, sci: 1 });
+const TICK_DIRECTIONS = /* @__PURE__ */ members<TickDirection>({ out: 1, in: 1 });
+const EYE_STYLES = /* @__PURE__ */ members<EyeRenderStyle>({ persistence: 1, uniform: 1 });
+const EYE_PALETTES = /* @__PURE__ */ members<EyePaletteId>({ phosphor: 1, viridis: 1, thermal: 1, ice: 1 });
+const FIT_MODELS = /* @__PURE__ */ members<CurveFitModel>({ poly: 1, exp: 1, gaussian: 1, 'damped-sine': 1, power: 1 });
+const PROTOCOLS = /* @__PURE__ */ members<ProtocolKind>({ spi: 1, i2c: 1, uart: 1, can: 1 });
 const AXES = ['left', 'right'] as const;
 const HV = ['h', 'v'] as const;
 const SCALES = ['linear', 'log'] as const;

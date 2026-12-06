@@ -34,7 +34,8 @@ import { LoadCancelledError } from '../../waveforms/stream';
 import { runExport } from './exportRun';
 import { shellOf } from '../data/shell';
 import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
-import { PROTOCOL_VERSION, checkRequest, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
+import { checkRequest } from './checkRequest';
+import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
 import type { FftHandoffBuild } from '../../waveforms/handoff';
 import { hitTestTrace, resolveCursorSample, sampleAllVisibleAtX, snapPointToTrace } from './queries';
 

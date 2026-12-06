@@ -94,8 +94,8 @@ const ROWS = [
     },
   },
   {
-    id: 'B-JS', what: 'First-load JS of /plotter/main (gzip 9, from the served build)', fixture: '—', budget: 'S1 baseline − 30 % after P5',
-    key: 'gzip', judge: () => null, once: true,
+    id: 'B-JS', what: 'First-load JS of /plotter/main (gzip 9, from the served build)', fixture: '—', budget: '≤ 282 kB gzip (S1c 403.2 kB − 30 %; P5)',
+    key: 'gzip', judge: (v) => v.gzip <= 282000, once: true,
     show: (v) => `${(v.gzip / 1000).toFixed(1)} kB gzip (${(v.raw / 1000).toFixed(1)} kB raw, ${v.scripts} scripts)`,
     measure: () => firstLoadJs(base, ROUTE),
   },

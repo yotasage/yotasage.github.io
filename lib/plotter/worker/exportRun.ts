@@ -4,7 +4,7 @@
  * export of a 10M-sample file keeps the worker busy for its length (hover and frames wait; notes-P3c.md P3c3b).
  */
 
-import { renderPlotCanvas } from '../engine';
+import { renderPlotCanvas } from '../render/full';
 import { exportCanvas, exportMatplotlibZipBundleAsync, exportPlotPdf, exportPlotPng, exportPlotSvg, exportPlotTikz, exportTracesDelimited, generateMatplotlibCode } from '../exporters';
 import type { CursorState, FigureConfig, ResolvedTrace } from '../types';
 import type { ExportFormat, ExportOpts } from './protocol';

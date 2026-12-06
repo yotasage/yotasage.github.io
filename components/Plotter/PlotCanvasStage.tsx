@@ -32,10 +32,10 @@ import {
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
-import AxisPopover, { AxisPopoverState } from './AxisPopover';
-import CanvasContextMenu, { CanvasMenuState } from './CanvasContextMenu';
+import type { AxisPopoverState } from './AxisPopover';
+import type { CanvasMenuState } from './CanvasContextMenu';
+import { AxisPopover, CanvasContextMenu, FloatingSelectionBar } from './lazy';
 import CanvasToolRail from './CanvasToolRail';
-import FloatingSelectionBar from './FloatingSelectionBar';
 import OverviewMinimap from './OverviewMinimap';
 import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
@@ -765,7 +765,7 @@ export default function PlotCanvasStage({
             <div ref={hoverHudRef} className={studio.hoverHud} aria-hidden="true" />
 
             {/* Contextual Floating Selection Bar */}
-            <FloatingSelectionBar
+            {selectedItem && <FloatingSelectionBar
               layout={layoutRef.current}
               figure={figure}
               cursors={cursors}
@@ -776,7 +776,7 @@ export default function PlotCanvasStage({
               onJumpMarkerExtremum={onJumpMarkerExtremum}
               onDuplicateSelected={onDuplicateSelected}
               onDeleteSelected={onDeleteSelectedItems}
-            />
+            />}
 
             {/* Quick Axis Popover */}
             {axisPopover && (
@@ -842,7 +842,7 @@ export default function PlotCanvasStage({
         </div>
       </div>
 
-      <CanvasContextMenu
+      {contextMenu && <CanvasContextMenu
         menu={contextMenu}
         xUnit={xUnit}
         cursorsEnabled={cursors.enabled}
@@ -874,7 +874,7 @@ export default function PlotCanvasStage({
         onSendToFft={onSendToFft}
         onHideTrace={onHideTrace}
         onJumpMarkerExtremum={onJumpMarkerExtremum}
-      />
+      />}
 
       <PlotStageFooter
         plotHost={plotHost}

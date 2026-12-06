@@ -171,3 +171,51 @@
   gap: 0.4rem;
   margin: -0.1rem 0 0.4rem;
 }
+
+/* P5: what shows while a part loaded on first use (guide, examples, dialogs, panels) arrives. */
+.lazyInline,
+.lazyFloat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ds-ink-2);
+  font-size: 0.8rem;
+}
+
+.lazyInline {
+  padding: 1rem;
+}
+
+.lazyFloat {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+  padding: 0.55rem 0.9rem;
+  background: var(--ds-surface-elevated, var(--ds-surface-solid));
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+}
+
+.lazySpin {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid var(--ds-border-strong);
+  border-top-color: var(--ds-accent);
+  animation: lazySpin 0.8s linear infinite;
+}
+
+@keyframes lazySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lazySpin {
+    animation: none;
+  }
+}

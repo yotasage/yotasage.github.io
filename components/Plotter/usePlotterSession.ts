@@ -27,9 +27,21 @@ import {
 import { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabels';
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
-import { deserializeSession, saveSessionAutosave, serializeSession, serializeSessionMeta } from '../../lib/plotter/workspace';
+import type * as WorkspaceModule from '../../lib/plotter/workspace';
 import { isTextEntry, useFieldCommits } from './useFieldCommits';
 import type { PlotHostLink } from './usePlotHost';
+
+/**
+ * The workspace file's reader and writer with their checks (validateFigure.ts), loaded on first use (P5): the restore
+ * asks for it at once, in parallel with the data core's answer, so the first paint does not carry it. With
+ * "module": "node16" our own files need the `@ts-expect-error` (CLAUDE.md).
+ */
+let workspaceModule: Promise<typeof WorkspaceModule> | null = null;
+function loadWorkspaceModule(): Promise<typeof WorkspaceModule> {
+  // @ts-expect-error TS2835, see above.
+  workspaceModule ??= import('../../lib/plotter/workspace') as Promise<typeof WorkspaceModule>;
+  return workspaceModule;
+}
 
 /** How the canvas reports drags: gestures on items (one undo entry each) and view moves (never undo). */
 export interface DragSink {
@@ -239,8 +251,8 @@ export function usePlotterSession(plotHost: PlotHostLink) {
    * Opens a `.ysplot.json` of any version (v1 upgraded), every value checked (security.md I1); throws a
    * `WorkspaceError` for a file it refuses, and returns what it repaired.
    */
-  const loadWorkspaceText = useCallback((text: string) => {
-    const loaded = deserializeSession(text);
+  const loadWorkspaceText = useCallback(async (text: string) => {
+    const loaded = (await loadWorkspaceModule()).deserializeSession(text);
     flushNudge();
     setDatasets(loaded.datasets.map((d) => plotHost.adopt(d)));
     dispatch({ type: 'load', session: loaded.session });
@@ -248,9 +260,10 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   }, [flushNudge, plotHost]);
   /** The workspace file (`ysplot-v2` with samples): the datasets copied from the core in slices, one at a time. */
   const workspaceJson = useCallback(async () => {
+    const ws = loadWorkspaceModule();
     const full: PlotDataset[] = [];
     for (const d of datasets) full.push(await plotHost.fullDataset(d));
-    return serializeSession(full, session);
+    return (await ws).serializeSession(full, session);
   }, [datasets, session, plotHost]);
 
   // --- autosave (F4, P1b; through the data host since P3c1): restored once, then saved 800 ms after any change. The
@@ -260,17 +273,18 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   const [restoreDone, setRestoreDone] = useState(false);
   useEffect(() => {
     let active = true;
+    const ws = loadWorkspaceModule();
     void (async () => {
       try {
         let saved: { datasets: DatasetShell[]; session: PlotterSession } | null = null;
         try {
           const found = await plotHost.restore();
-          if (found) saved = { session: deserializeSession(found.json).session, datasets: found.datasets };
+          if (found) saved = { session: (await ws).deserializeSession(found.json).session, datasets: found.datasets };
         } catch (err) {
           // No storage: the small `localStorage` copy, read on the page as before.
           if ((err as { code?: string }).code !== 'store') throw err;
           const text = LEGACY_LS_KEYS.map((k) => window.localStorage.getItem(k)).find((v) => !!v);
-          const read = text ? deserializeSession(text) : null;
+          const read = text ? (await ws).deserializeSession(text) : null;
           saved = read ? { session: read.session, datasets: read.datasets.map((d) => plotHost.adopt(d)) } : null;
         }
         if (active && saved && saved.datasets.length > 0) {
@@ -287,11 +301,12 @@ export function usePlotterSession(plotHost: PlotHostLink) {
 
   useEffect(() => {
     if (!restoreDone) return;
-    const timer = window.setTimeout(() => {
-      void plotHost.save(serializeSessionMeta(session, []), datasets.map((d) => d.id)).then((ok) => {
+    const timer = window.setTimeout(async () => {
+      const ws = await loadWorkspaceModule();
+      void plotHost.save(ws.serializeSessionMeta(session, []), datasets.map((d) => d.id)).then((ok) => {
         // No storage: small sessions (60 000 points at most) go to `localStorage`, copied from the core.
         if (ok || datasets.reduce((acc, d) => acc + d.time.n * (1 + d.channels.length), 0) > 60_000) return;
-        void Promise.all(datasets.map((d) => plotHost.fullDataset(d))).then((full) => saveSessionAutosave(full, session), () => undefined);
+        void Promise.all(datasets.map((d) => plotHost.fullDataset(d))).then((full) => ws.saveSessionAutosave(full, session), () => undefined);
       });
     }, 800);
     return () => window.clearTimeout(timer);

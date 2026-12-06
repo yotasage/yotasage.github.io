@@ -3,30 +3,23 @@ import { useRouter } from 'next/router';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
 import { writeFftHandoff, type FftHandoffBuild } from '../../lib/waveforms/handoff';
-import { CsvMappingConfig } from '../../lib/plotter/csvMapper';
+import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../../lib/plotter/cursors';
-import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
-import { triggerDownload } from '../../lib/plotter/exporters';
+import type { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
+import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { clearSubplotYLimits } from '../../lib/plotter/history';
-import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
+import type { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
 import type { AnalysisKey, SearchAt } from '../../lib/plotter/worker/protocol';
-import { signalNames } from '../../lib/plotter/worker/studioJobs';
+import { signalNames } from '../../lib/plotter/signalNames';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import { getPrecisionSetting } from '../../lib/plotter/data/precision';
-import ExamplesGallery, { ExampleCardItem } from '../UI/ExamplesGallery';
-import AnalysisPanel from './AnalysisPanel';
-import CommandPalette from './CommandPalette';
-import CsvImportModal from './CsvImportModal';
-import DataTableDrawer from './DataTableDrawer';
-import ExportModal from './ExportModal';
+import type { ExampleCardItem } from '../UI/ExamplesGallery';
 import PlotCanvasStage from './PlotCanvasStage';
-import PlotterGuide from './PlotterGuide';
 import RightInspectorPanel from './RightInspectorPanel';
-import ShortcutsModal from './ShortcutsModal';
-import StyleAndAxesPanel from './StyleAndAxesPanel';
-import TracesAndInspectorPanel, { SidebarTabId } from './TracesAndInspectorPanel';
+import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExamplesGallery, ExportModal, LoadPanel, PlotterGuide, ShortcutsModal, StyleAndAxesPanel, useOpenedOnce } from './lazy';
+import TracesAndInspectorPanel, { type SidebarTabId } from './TracesAndInspectorPanel';
 import { usePlotHost } from './usePlotHost';
 import { usePlotterSession } from './usePlotterSession';
 import {
@@ -50,7 +43,6 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { loadErrorText } from './loadErrors';
 import { FileLoader } from './fileLoad';
-import LoadPanel from './LoadPanel';
 import { useResolvedTraces } from './useResolvedTraces';
 import { copyPngFromCore } from './useHostExport';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
@@ -166,7 +158,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
       setParseError(null);
       setIsBusy(true);
       try {
-        const { repairs } = sess.loadWorkspaceText(await file.text());
+        const { repairs } = await sess.loadWorkspaceText(await file.text());
         setSelectedItems([]);
         pushToast(`Restored session: ${file.name}${repairs.count ? ` · ${t('plotter.ws.repaired', { count: repairs.count })}` : ''}`);
       } catch (err) {
@@ -600,6 +592,12 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
   );
 
   const mainClass = wideView ? styles.pageMainWide : styles.pageMain;
+  // Dialogs are loaded and mounted from their first opening on (P5, lazy.tsx), then stay mounted.
+  const exportMounted = useOpenedOnce(exportOpen);
+  const shortcutsMounted = useOpenedOnce(shortcutsOpen);
+  const paletteMounted = useOpenedOnce(paletteOpen);
+  const dataTableMounted = useOpenedOnce(dataTableOpen);
+  const csvMounted = useOpenedOnce(csvModal.open);
 
   if (workspace === 'examples') {
     return (
@@ -769,7 +767,7 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         </div>
       </div>
 
-      <ExportModal
+      {exportMounted && <ExportModal
         open={exportOpen}
         traces={resolvedTraces}
         figure={figure}
@@ -779,24 +777,24 @@ export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: 
         workspace={{ datasets, json: sess.workspaceJson }}
         onUpdateFigure={handleUpdateFigure}
         onClose={() => setExportOpen(false)}
-      />
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <CommandPalette open={paletteOpen} commands={studioCommands} onClose={() => setPaletteOpen(false)} />
-      <DataTableDrawer
+      />}
+      {shortcutsMounted && <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
+      {paletteMounted && <CommandPalette open={paletteOpen} commands={studioCommands} onClose={() => setPaletteOpen(false)} />}
+      {dataTableMounted && <DataTableDrawer
         open={dataTableOpen}
         traces={resolvedTraces}
         plotHost={plotHost}
         xUnit={primaryXUnit}
         onClose={() => setDataTableOpen(false)}
         onNotify={(msg) => pushToast(msg)}
-      />
-      <CsvImportModal
+      />}
+      {csvMounted && <CsvImportModal
         open={csvModal.open}
         rawText={csvModal.rawText}
         filename={csvModal.filename}
         onImport={handleImportMappedCsv}
         onClose={() => setCsvModal((prev) => ({ ...prev, open: false }))}
-      />
+      />}
 
       {toasts.length > 0 && (
         <div className={studio.toastStack} role="status" aria-live="polite">

@@ -27,8 +27,9 @@ import { TraceResolver } from '../traceResolve';
 import type { FigureConfig, PlotMode, TraceConfig } from '../types';
 import { postableFit, rangeYMinMax } from './analysis';
 import { DataCore, type Surface } from './core';
-import { LocalHost } from './host';
-import { PROTOCOL_VERSION as v, checkReply, checkRequest, type AnalysisKey, type Reply } from './protocol';
+import { LocalHost } from './localHost';
+import { checkRequest } from './checkRequest';
+import { PROTOCOL_VERSION as v, checkReply, type AnalysisKey, type Reply } from './protocol';
 import { sampleAllVisibleAtX } from './queries';
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};

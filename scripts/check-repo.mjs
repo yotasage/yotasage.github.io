@@ -697,8 +697,16 @@ function checkTranslations() {
       for (const file of splitFiles) {
         const rel = toPosix(file);
         const text = readFileSync(file, 'utf8');
+        // A module may keep its Norwegian in `<stem>Nb.ts` (loaded only when Norwegian is chosen, as the
+        // plotter's): that file is checked with its English one, not on its own.
+        const nbTwin = file.replace(/\.ts$/, 'Nb.ts');
+        if (/Nb\.ts$/.test(file) && existsSync(file.replace(/Nb\.ts$/, '.ts'))) {
+          const stemNb = rel.replace(/^lib\/ui\/i18n\//, '').replace(/\.ts$/, '');
+          if (!barrelText.includes(`'./i18n/${stemNb}'`)) errors.push(`lib/ui/translations.ts: missing import for './i18n/${stemNb}'`);
+          continue;
+        }
         const enObj = extractExportedObjectKeys(text, 'en');
-        const nbObj = extractExportedObjectKeys(text, 'nb');
+        const nbObj = extractExportedObjectKeys(existsSync(nbTwin) ? readFileSync(nbTwin, 'utf8') : text, 'nb');
         compareLocalePair(rel, enObj, nbObj, errors);
         if (enObj && enObj.keys.length === 0) {
           errors.push(`${rel}: parsed 0 keys from en`);

@@ -15,6 +15,7 @@ async function modePicker(page, mode) {
   await settle(page, b, (s) => s.figure.mode === mode);
   await page.getByRole('tab', { name: 'Figure & code' }).click();
   const picker = page.locator('[data-testid=plotter-mode-trace]').first();
+  await picker.waitFor({ timeout: 8000 }).catch(() => {}); // the Style panel loads on first use (P5)
   if (!(await picker.count())) { expect(`${mode}: the trace picker is shown`, ['no [data-testid=plotter-mode-trace] in the Figure & code tab']); return; }
   const opts = await picker.evaluate((el) => [...el.options].map((o) => ({ value: o.value, label: o.textContent })));
   const first = await picker.inputValue();
@@ -73,6 +74,7 @@ async function openingLabel(page) {
   const file = join(OUT, 'gen-1M-2ch.npz');
   if (!existsSync(file)) { skip('Open files label while opening', 'fixture missing: run npm run fixtures'); return; }
   await page.click('[data-testid=sidebar-tab-data]');
+  await page.locator('[data-testid=plotter-data-panel]').waitFor({ timeout: 8000 }); // loads on first use (P5)
   await page.evaluate(() => {
     const panel = document.querySelector('[data-testid=plotter-data-panel]');
     const seen = (window.__openLabels = new Set());

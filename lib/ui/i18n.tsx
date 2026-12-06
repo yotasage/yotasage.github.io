@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { getI18nRevision, LOCALES, subscribeI18n, translate } from './i18nCore';
+import { getI18nRevision, LOCALES, subscribeI18n, translate, wantLocale } from './i18nCore';
 import type { Locale, TranslationKey, TranslationVars } from './i18nCore';
 
 export type { I18nDictModule, Locale, TranslationKey, TranslationVars } from './i18nCore';
@@ -57,6 +57,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    wantLocale(locale);
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {

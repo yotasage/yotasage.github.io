@@ -1,0 +1,62 @@
+// P5: every part the page loads on first use (components/Plotter/lazy.tsx, the workspace module, the Norwegian
+// strings) opened once on a fresh page: it shows within 8 s, no "Loading…" placeholder is left behind, and a new
+// script was fetched for it (so it really was not in the first load). Then the same page in Norwegian.
+
+import { expect, section } from './lib.mjs';
+import { closeArea, openArea, waitFor } from './ui-lib.mjs';
+
+const LIMIT = 8000;
+
+export async function runLazy(browser, base) {
+  section('lazy');
+  const { context, page } = await openArea(browser, base, 'lazy');
+  const scripts = [];
+  page.on('request', (r) => { if (/\/_next\/static\/.+\.js(\?|$)/.test(r.url())) scripts.push(r.url()); });
+  const shows = (sel) => page.locator(sel).first().waitFor({ timeout: LIMIT }).then(() => '', () => `${sel} did not show within ${LIMIT / 1000} s`);
+  const noPlaceholder = async () => ((await waitFor(page, async () => ((await page.locator('[data-testid=plotter-lazy-loading]').count()) === 0 ? true : null), LIMIT)) ? '' : 'a "Loading…" placeholder stayed');
+  const blur = () => page.evaluate(() => document.activeElement?.blur?.());
+  const open = async (name, click, sel, after = null) => {
+    const n0 = scripts.length;
+    const t0 = Date.now();
+    await click();
+    const problems = [await shows(sel), await noPlaceholder()];
+    if (after) problems.push(...(await after()));
+    expect(`${name} works on first use`, problems, `${Date.now() - t0} ms, ${scripts.length - n0} script(s) fetched`);
+    return scripts.length - n0;
+  };
+  const escape = async (sel) => { await page.keyboard.press('Escape'); await page.locator(sel).waitFor({ state: 'detached', timeout: 3000 }).catch(() => {}); };
+  try {
+    let lazyFetched = 0;
+    lazyFetched += await open('analysis panel (under the plot)', async () => {}, '[data-testid=plotter-tab-matrix]');
+    lazyFetched += await open('Shortcuts sheet', () => page.click('[data-testid=plotter-open-shortcuts]'), '[data-testid=plotter-shortcuts-modal]');
+    await escape('[data-testid=plotter-shortcuts-modal]');
+    lazyFetched += await open('command palette', () => page.click('[data-testid=plotter-open-palette]'), '[data-testid=plotter-command-search]');
+    await escape('[data-testid=plotter-command-palette]');
+    lazyFetched += await open('Export dialog', () => page.click('[data-testid=plotter-open-export]'), '[data-testid=export-download-btn]');
+    await escape('[data-testid=plotter-export-modal]');
+    lazyFetched += await open('Style panel', () => page.click('[data-testid=plotter-right-tab-style]'), '[data-testid=plotter-legend-position]');
+    await page.click('[data-testid=plotter-right-tab-properties]');
+    lazyFetched += await open('Data tab', () => page.click('[data-testid=sidebar-tab-data]'), '[data-testid=plotter-data-panel]');
+    lazyFetched += await open('data table', () => page.click('[data-testid=plotter-open-data-table]'), '[data-testid=plotter-data-table-modal]');
+    await page.click('[data-testid=plotter-data-table-modal] button[aria-label=Close]');
+    await page.locator('[data-testid=plotter-data-table-modal]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+    lazyFetched += await open('Inspector tab', () => page.click('[data-testid=sidebar-tab-inspector]'), '[data-testid=plotter-properties-inspector]');
+    await page.click('[data-testid=sidebar-tab-traces]');
+    await blur();
+    lazyFetched += await open('Guide (KaTeX)', () => page.getByRole('tab', { name: 'Guide' }).click(), '.katex');
+    lazyFetched += await open('Examples', () => page.getByRole('tab', { name: 'Examples' }).click(), 'main button');
+    expect('the parts above were not in the first load', [lazyFetched >= 5 ? '' : `only ${lazyFetched} scripts were fetched on first use`], `${lazyFetched} scripts fetched on first use`);
+  } finally {
+    await closeArea('lazy', context, page);
+  }
+
+  // Norwegian: the plotter's Norwegian strings arrive after the first paint (registerI18nNbLoader).
+  const prepare = (p) => p.evaluate(() => localStorage.setItem('site.lang', 'nb'));
+  const nb = await openArea(browser, base, 'lazynb', { prepare });
+  try {
+    const got = await nb.page.getByRole('tab', { name: 'Veiledning' }).first().waitFor({ timeout: LIMIT }).then(() => true, () => false);
+    expect('Norwegian plotter strings load when Norwegian is chosen', [got ? '' : 'no "Veiledning" tab within 8 s']);
+  } finally {
+    await closeArea('lazynb', nb.context, nb.page);
+  }
+}

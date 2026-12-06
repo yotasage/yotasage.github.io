@@ -12,7 +12,7 @@ import FormulaChips from './FormulaChips';
 import MultiTraceMatrix from './MultiTraceMatrix';
 import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
-import StyleAndAxesPanel from './StyleAndAxesPanel';
+import { StyleAndAxesPanel } from './lazy';
 import { useI18n } from '../../lib/ui/i18n';
 import { AnalysisTab, RangeScope, useAnalysisResults } from './useAnalysisResults';
 import { keyRange } from './useHostJob';

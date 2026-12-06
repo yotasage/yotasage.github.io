@@ -60,6 +60,38 @@ export function registerI18nModules(mods: readonly I18nDictModule[]): void {
   if (changed) notifyListeners();
 }
 
+/**
+ * Norwegian parts that a page loads only when Norwegian is chosen (the plotter's, P5): each loader runs once, the
+ * first time `wantLocale('nb')` is called (by `I18nProvider`) or at once when Norwegian is already wanted. Until its
+ * part arrives, `translate` falls back to English for those keys.
+ */
+const nbLoaders: Array<() => Promise<readonly Record<string, string>[]>> = [];
+let nbWanted = false;
+
+function runNbLoaders(): void {
+  for (const load of nbLoaders.splice(0)) {
+    load().then(
+      (parts) => {
+        for (const part of parts) Object.assign(dictNb, part);
+        notifyListeners();
+      },
+      () => undefined,
+    );
+  }
+}
+
+export function registerI18nNbLoader(load: () => Promise<readonly Record<string, string>[]>): void {
+  nbLoaders.push(load);
+  if (nbWanted) runNbLoaders();
+}
+
+/** Called with the active locale: Norwegian starts the loaders registered with `registerI18nNbLoader`. */
+export function wantLocale(locale: Locale): void {
+  if (locale !== 'nb' || nbWanted) return;
+  nbWanted = true;
+  runNbLoaders();
+}
+
 export function getI18nRevision(): number {
   return revision;
 }

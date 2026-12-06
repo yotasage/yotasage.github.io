@@ -11,7 +11,6 @@ import type { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
 import { pickModeTrace } from '../../lib/plotter/layout';
 import type { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import type { computeStats } from '../../lib/plotter/stats';
-import { rangeYMinMax } from '../../lib/plotter/worker/analysis';
 import type { CursorRow } from '../../lib/plotter/worker/protocol';
 import { CursorSnapMode, CursorState, FigureConfig } from '../../lib/plotter/types';
 import type { PlotHostLink } from './usePlotHost';
@@ -47,9 +46,6 @@ export function useSettled<T>(value: T, ms: number): T {
   }, [value, settled, ms]);
   return settled;
 }
-
-/** Moved to lib/plotter/worker/analysis.ts (P3b2), where the data worker's Y-range job uses it too. */
-export { rangeYMinMax };
 
 export function useAnalysisResults(opts: {
   plotHost: PlotHostLink;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exporters';
+import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exportBasics';
 import type { ExportOpts } from '../../lib/plotter/worker/protocol';
 import { copyPngFromCore, exportText, useLatest } from './useHostExport';
 import type { PlotHostLink } from './usePlotHost';

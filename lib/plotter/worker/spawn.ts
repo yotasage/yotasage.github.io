@@ -5,7 +5,8 @@
  * within 10 s is dropped for `LocalHost` as well. Apart from host.ts because `import.meta` cannot load in Node tests.
  */
 
-import { LocalHost, WorkerHost, type DataHost } from './host';
+import { WorkerHost, type DataHost } from './host';
+import type { LocalHost as LocalHostClass } from './localHost';
 
 export function spawnDataWorker(): Worker {
   // @ts-expect-error -- tsconfig uses module: node16 which flags import.meta.url; Next.js bundles module workers
@@ -28,5 +29,8 @@ export async function openDataHost(opts: { forceLocal?: boolean } = {}): Promise
     }
     host?.dispose();
   }
+  // P5: the page's core (DataCore with its readers and renderers) is loaded only when it is used.
+  // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+  const { LocalHost } = (await import('./localHost')) as { LocalHost: typeof LocalHostClass };
   return new LocalHost();
 }

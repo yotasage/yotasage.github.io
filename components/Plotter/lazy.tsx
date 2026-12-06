@@ -1,0 +1,156 @@
+/**
+ * The parts of the plotter that the first paint does not need (P5, D12), loaded on first use with `next/dynamic`:
+ * the guide (KaTeX), the examples gallery, the analysis panel under the plot (its chunk follows the first frame), the Export, Shortcuts, CSV mapping and data table dialogs, the command
+ * palette and the Style panel, the Data and Inspector tabs of the left panel, the right panel's properties of a
+ * selected cursor, marker, annotation or span, and the canvas's selection bar,
+ * axis popover and context menu and the load panel (these show nothing while their small chunk arrives; the load
+ * panel's is asked for when the first file starts to be read). While a chunk arrives, a small "Loading…" shows in its place (inline for views and
+ * panels, centred over the page for dialogs). Dialogs are mounted from their first opening on (`useOpenedOnce`) and
+ * then stay mounted, so they keep their state between openings as before.
+ *
+ * With "module": "node16", TypeScript takes the site's files for CommonJS and wants a file extension in `import()`
+ * (which Turbopack does not resolve), hence the `@ts-expect-error` on each (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+ * Next.js wants each `dynamic` call's options as an object literal, so they are written out every time.
+ */
+
+import dynamic from 'next/dynamic';
+import { useState, useSyncExternalStore } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import load from '../../styles/PlotterLoad.module.css';
+import type ExamplesGalleryComponent from '../UI/ExamplesGallery';
+import type AnalysisPanelComponent from './AnalysisPanel';
+import type AxisPopoverComponent from './AxisPopover';
+import type CanvasContextMenuComponent from './CanvasContextMenu';
+import type DataSidebarPanelComponent from './DataSidebarPanel';
+import type FloatingSelectionBarComponent from './FloatingSelectionBar';
+import type { FileLoader } from './fileLoad';
+import type InspectorTabComponent from './InspectorTab';
+import type ItemPropertiesComponent from './ItemProperties';
+import type LoadPanelComponent from './LoadPanel';
+import type CommandPaletteComponent from './CommandPalette';
+import type CsvImportModalComponent from './CsvImportModal';
+import type DataTableDrawerComponent from './DataTableDrawer';
+import type ExportModalComponent from './ExportModal';
+import type PlotterGuideComponent from './PlotterGuide';
+import type ShortcutsModalComponent from './ShortcutsModal';
+import type StyleAndAxesPanelComponent from './StyleAndAxesPanel';
+
+function Loading({ float }: { float: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className={float ? load.lazyFloat : load.lazyInline} role="status" data-testid="plotter-lazy-loading">
+      <span className={load.lazySpin} aria-hidden="true" />
+      {t('plotter.lazy.loading')}
+    </div>
+  );
+}
+
+export const PlotterGuide = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./PlotterGuide') as Promise<{ default: typeof PlotterGuideComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+export const ExamplesGallery = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('../UI/ExamplesGallery') as Promise<{ default: typeof ExamplesGalleryComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+) as typeof ExamplesGalleryComponent;
+
+export const AnalysisPanel = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./AnalysisPanel') as Promise<{ default: typeof AnalysisPanelComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+export const DataSidebarPanel = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./DataSidebarPanel') as Promise<{ default: typeof DataSidebarPanelComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+export const InspectorTab = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./InspectorTab') as Promise<{ default: typeof InspectorTabComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+export const FloatingSelectionBar = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./FloatingSelectionBar') as Promise<{ default: typeof FloatingSelectionBarComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+export const AxisPopover = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./AxisPopover') as Promise<{ default: typeof AxisPopoverComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+export const CanvasContextMenu = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./CanvasContextMenu') as Promise<{ default: typeof CanvasContextMenuComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+export const ItemProperties = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./ItemProperties') as Promise<{ default: typeof ItemPropertiesComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+const LoadPanelChunk = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./LoadPanel') as Promise<{ default: typeof LoadPanelComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** The load panel over the plot (LoadPanel.tsx), mounted from the first time it has something to show. */
+export function LoadPanel({ loader, colors }: { loader: FileLoader; colors: string[] }) {
+  const s = useSyncExternalStore(loader.subscribe, loader.get, loader.get);
+  const used = useOpenedOnce(!!(s.loading || s.failure || s.note));
+  return used ? <LoadPanelChunk loader={loader} colors={colors} /> : null;
+}
+
+export const StyleAndAxesPanel = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./StyleAndAxesPanel') as Promise<{ default: typeof StyleAndAxesPanelComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+export const ExportModal = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./ExportModal') as Promise<{ default: typeof ExportModalComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+export const ShortcutsModal = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./ShortcutsModal') as Promise<{ default: typeof ShortcutsModalComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+export const CommandPalette = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./CommandPalette') as Promise<{ default: typeof CommandPaletteComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+export const DataTableDrawer = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./DataTableDrawer') as Promise<{ default: typeof DataTableDrawerComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+export const CsvImportModal = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./CsvImportModal') as Promise<{ default: typeof CsvImportModalComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+/** True from the first render with `open` on: a dialog is mounted (and its chunk loaded) only once it is opened. */
+export function useOpenedOnce(open: boolean): boolean {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  return opened || open;
+}

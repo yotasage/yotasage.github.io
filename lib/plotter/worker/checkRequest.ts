@@ -1,0 +1,344 @@
+/**
+ * `checkRequest`: the worker's check of every page → worker message (M1, M2 in docs/plotter/security.md), with the
+ * figure and trace checks of validateFigure.ts for the document it carries. Apart from protocol.ts since P5 so the
+ * page, which only runs `checkReply`, does not load them.
+ */
+
+import type { CsvMappingConfig } from '../csvMapper';
+import type { PlotDataset } from '../data/dataset';
+import { PRECISION_SETTINGS } from '../data/precision';
+import type { FigureView } from '../figureView';
+import type { CursorSnapMode, TraceConfig } from '../types';
+import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
+import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
+import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
+import {
+  ANALYSIS_KINDS,
+  EXPORT_FORMATS,
+  PROTOCOL_LIMITS,
+  PROTOCOL_VERSION,
+  Strict,
+  done,
+  head,
+  type AnalysisKey,
+  type Checked,
+  type ExportOpts,
+  type Request,
+  type RequestType,
+} from './protocol';
+
+const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', 'ws'];
+const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
+const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
+const REQUEST_TYPES: readonly RequestType[] = [
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetShell', 'sliceDigital', 'minimap', 'export',
+];
+const L = PROTOCOL_LIMITS;
+
+function checkKey(s: Strict, k: string): AnalysisKey | null {
+  const o = s.sub(k);
+  if (!o) return null;
+  const key: AnalysisKey = {
+    kind: o.pick('kind', ANALYSIS_KINDS),
+    traceId: o.id('traceId') ?? '',
+    dataRev: o.count('dataRev'),
+    range: null,
+  };
+  const ref = own(o.o, 'refTraceId');
+  if (ref !== undefined) key.refTraceId = o.id('refTraceId') ?? undefined;
+  const range = own(o.o, 'range');
+  if (range !== null && range !== undefined) {
+    const ok = Array.isArray(range) && range.length === 2 && range.every((x) => x === null || (typeof x === 'number' && Number.isFinite(x)));
+    if (!ok) o.c.fix('range', 'not [number | null, number | null]');
+    else key.range = [range[0] as number | null, range[1] as number | null];
+  }
+  const params = own(o.o, 'params');
+  if (params !== undefined) {
+    let json = '';
+    try {
+      json = JSON.stringify(params) ?? '';
+    } catch {
+      json = '';
+    }
+    if (!isPlainObject(params) || json.length > L.maxParamsJson) o.c.fix('params', 'not a small object');
+    else {
+      // Cleaned as a figure's parts are (a repair here is fine: the page sends its own figure's parts).
+      const f = checkFigure(new Checker(), 'params', { eye: own(params, 'eye'), regression: own(params, 'regression') });
+      key.params = {};
+      if (own(params, 'eye') !== undefined) key.params.eye = f.eye;
+      if (own(params, 'regression') !== undefined) key.params.regression = f.regression;
+      const at = own(params, 'at');
+      if (at !== undefined) {
+        const a = isPlainObject(at) ? (at as Obj) : null;
+        const x = a ? own(a, 'x') : undefined;
+        const edge = a ? own(a, 'edge') : undefined;
+        const dir = a ? own(a, 'dir') : undefined;
+        const ext = a ? own(a, 'extremum') : undefined;
+        const ok =
+          !!a &&
+          typeof x === 'number' &&
+          Number.isFinite(x) &&
+          (edge === undefined || edge === 'rising' || edge === 'falling') &&
+          (dir === undefined || dir === 'left' || dir === 'right') &&
+          (ext === undefined || ext === 'peak' || ext === 'pit');
+        if (!ok) o.c.fix('params', 'at: not { x, edge?, dir?, extremum? }');
+        else {
+          key.params.at = { x: x as number };
+          if (edge !== undefined) key.params.at.edge = edge as 'rising' | 'falling';
+          if (dir !== undefined) key.params.at.dir = dir as 'left' | 'right';
+          if (ext !== undefined) key.params.at.extremum = ext as 'peak' | 'pit';
+        }
+      }
+    }
+  }
+  s.join(o, k);
+  return key;
+}
+
+/**
+ * A `PlotDataset` in the form `checkDataset` reads (a workspace's: a uniform `time` or the times as `x`, the format
+ * at the top), so a dataset the page hands over is checked by the same rules as one in a file.
+ */
+function workspaceForm(v: unknown): unknown {
+  if (!isPlainObject(v)) return v;
+  const time = own(v, 'time') as { kind?: unknown; values?: unknown } | undefined;
+  const source = own(v, 'source') as { format?: unknown } | undefined;
+  const out: Obj = { ...v, format: source?.format };
+  if (time && time.kind === 'samples') {
+    out.x = time.values;
+    delete out.time;
+  } else if (!time || time.kind !== 'uniform') delete out.time;
+  return out;
+}
+
+/** Checks a page → worker message (M1, M2). Unknown types come back with `unknown: true` and are ignored. */
+export function checkRequest(raw: unknown): Checked<Request> {
+  const h = head(raw, REQUEST_TYPES);
+  if (!h.ok) return h as Checked<never>;
+  const o = h.msg as Obj;
+  const s = new Strict(o);
+  const v = PROTOCOL_VERSION;
+  const type = own(o, 'type') as RequestType;
+  switch (type) {
+    case 'hello':
+      return done(s, { v, type, offscreen: own(o, 'offscreen') === true });
+    case 'idle':
+      return done(s, { v, type, seq: s.count('seq') });
+    case 'datasetShell':
+      return done(s, { v, type, job: s.count('job'), datasetId: s.id('datasetId') ?? '' });
+    case 'export': {
+      const job = s.count('job');
+      const format = s.pick('format', EXPORT_FORMATS);
+      if (!isPlainObject(own(o, 'figure'))) s.c.fix('figure', 'not an object');
+      const oo = s.sub('opts');
+      if (s.bad || !oo) return done(s, null as never);
+      const c = new Checker();
+      const figure = checkFigure(c, 'figure', own(o, 'figure'));
+      const view = checkView(c, 'view', own(o, 'view'));
+      const cursors = checkCursors(c, 'cursors', own(o, 'cursors'));
+      if (!view || c.count > 0) s.c.fix('figure', 'not a figure, view and cursors');
+      const opts: ExportOpts = { isSiteDark: oo.bool('isSiteDark'), transparentBg: oo.bool('transparentBg') };
+      const optNum = (k: 'dpi' | 'widthPx' | 'widthPt' | 'limit' | 'dpr', min: number, max: number) => {
+        if (own(oo.o, k) !== undefined) opts[k] = oo.num(k, min, max);
+      };
+      optNum('dpi', 72, 600);
+      optNum('widthPx', 1, L.maxSide);
+      optNum('widthPt', 1, 14400);
+      optNum('limit', 0, WORKSPACE_LIMITS.maxText);
+      optNum('dpr', L.minDpr, L.maxDpr);
+      if (own(oo.o, 'name') !== undefined) opts.name = oo.str('name', WORKSPACE_LIMITS.maxLabel);
+      if (own(oo.o, 'xUnit') !== undefined) opts.xUnit = oo.str('xUnit', WORKSPACE_LIMITS.maxLabel);
+      const size = own(oo.o, 'size') !== undefined ? oo.sub('size') : null;
+      if (size) opts.size = { w: size.num('w', 1, L.maxSide), h: size.num('h', 1, L.maxSide) };
+      oo.join(size, 'size');
+      s.join(oo, 'opts');
+      return done(s, { v, type, job, format, figure, view: view as FigureView, cursors, opts });
+    }
+    case 'doc': {
+      const rev = s.count('rev');
+      const tracesRaw = own(o, 'traces');
+      if (!Array.isArray(tracesRaw) || tracesRaw.length > WORKSPACE_LIMITS.maxTraces) s.c.fix('traces', 'not a list of traces');
+      if (!isPlainObject(own(o, 'figure'))) s.c.fix('figure', 'not an object');
+      if (s.bad) return done(s, null as never);
+      const c = new Checker();
+      const figure = checkFigure(c, 'figure', own(o, 'figure'));
+      const traces: TraceConfig[] = [];
+      (tracesRaw as unknown[]).forEach((t, i) => {
+        const tr = checkTrace(c, `traces[${i}]`, t);
+        if (tr) traces.push(tr);
+      });
+      const wf = own(o, 'waterfallOffset');
+      const msg: Request = { v, type, rev, figure, traces, isSiteDark: own(o, 'isSiteDark') === true };
+      if (wf !== undefined) msg.waterfallOffset = s.num('waterfallOffset', -Number.MAX_VALUE, Number.MAX_VALUE);
+      return done(s, msg);
+    }
+    case 'frame': {
+      const seq = s.count('seq');
+      const docRev = s.count('docRev');
+      const size = s.sub('size');
+      const w = size ? size.num('w', 1, L.maxSide) : NaN;
+      const hh = size ? size.num('h', 1, L.maxSide) : NaN;
+      s.join(size, 'size');
+      const dpr = s.num('dpr', L.minDpr, L.maxDpr);
+      if (!s.bad && Math.round(w * dpr) * Math.round(hh * dpr) > L.maxDevicePixels) s.c.fix('size', 'more than 32 M device pixels');
+      const vc = new Checker();
+      const view = checkView(vc, 'view', own(o, 'view'));
+      if (!view || vc.count > 0) s.c.fix('view', 'not a view');
+      const msg: Request = { v, type, seq, docRev, view: view as FigureView, size: { w, h: hh }, dpr, hoveredTraceId: s.id('hoveredTraceId', true) };
+      if (own(o, 'cursors') !== undefined) {
+        const cc = new Checker();
+        msg.cursors = checkCursors(cc, 'cursors', own(o, 'cursors'));
+        if (cc.count > 0) s.c.fix('cursors', 'not cursors');
+      }
+      return done(s, msg);
+    }
+    case 'hover': {
+      const want = s.sub('want');
+      const msg: Request = {
+        v,
+        type,
+        seq: s.count('seq'),
+        px: s.num('px', -L.maxSide, 2 * L.maxSide),
+        py: s.num('py', -L.maxSide, 2 * L.maxSide),
+        snapMode: s.pick('snapMode', SNAP_MODES),
+        selectedTraceId: s.id('selectedTraceId', true),
+        want: { samples: want?.bool('samples') ?? false, snap: want?.bool('snap') ?? false, hit: want?.bool('hit') ?? false },
+      };
+      s.join(want, 'want');
+      return done(s, msg);
+    }
+    case 'cursors':
+      return done(s, {
+        v,
+        type,
+        seq: s.count('seq'),
+        a: s.num('a', -Number.MAX_VALUE, Number.MAX_VALUE),
+        b: s.num('b', -Number.MAX_VALUE, Number.MAX_VALUE),
+        aTraceId: s.id('aTraceId', true),
+        bTraceId: s.id('bTraceId', true),
+        snapMode: s.pick('snapMode', SNAP_MODES),
+        activeTraceId: s.id('activeTraceId', true),
+        rows: own(o, 'rows') === true,
+      });
+    case 'analyse': {
+      const job = s.count('job');
+      const key = checkKey(s, 'key');
+      return done(s, { v, type, job, key: key as AnalysisKey });
+    }
+    case 'cancel':
+      return done(s, { v, type, job: s.count('job') });
+    case 'slice': {
+      const msg: Request = {
+        v,
+        type,
+        job: s.count('job'),
+        datasetId: s.id('datasetId') ?? '',
+        channelId: s.id('channelId', true),
+        i0: s.count('i0'),
+        i1: s.count('i1'),
+      };
+      if (!s.bad && !(msg.i1 >= msg.i0 && msg.i1 - msg.i0 <= L.maxSlice)) s.c.fix('i1', 'not in i0..i0 + 2^24');
+      return done(s, msg);
+    }
+    case 'load': {
+      const data = own(o, 'data');
+      const isBlob = typeof Blob !== 'undefined' && data instanceof Blob;
+      if (!(data instanceof ArrayBuffer) && typeof data !== 'string' && !isBlob) s.c.fix('data', 'not bytes, a file or text');
+      const msg: Request = {
+        v,
+        type,
+        job: s.count('job'),
+        name: s.str('name', WORKSPACE_LIMITS.maxLabel),
+        data: data as ArrayBuffer,
+        precision: s.pick('precision', PRECISION_SETTINGS),
+      };
+      if (own(o, 'runLabel') !== undefined) msg.runLabel = s.str('runLabel', WORKSPACE_LIMITS.maxLabel);
+      if (own(o, 'csvMapping') !== undefined) {
+        if (!isPlainObject(own(o, 'csvMapping'))) s.c.fix('csvMapping', 'not an object');
+        else msg.csvMapping = own(o, 'csvMapping') as CsvMappingConfig;
+      }
+      if (msg.type === 'load') {
+        if (own(o, 'progress') !== undefined) msg.progress = s.bool('progress');
+        if (own(o, 'decimalComma') !== undefined) msg.decimalComma = s.bool('decimalComma');
+        if (own(o, 'delimiter') !== undefined) msg.delimiter = s.pick('delimiter', DELIMITERS);
+        if (own(o, 'badLines') !== undefined) msg.badLines = s.pick('badLines', BAD_LINES);
+        if (own(o, 'replaceId') !== undefined) msg.replaceId = s.id('replaceId') ?? undefined;
+        if (own(o, 'maxArrayBytes') !== undefined) msg.maxArrayBytes = s.count('maxArrayBytes');
+      }
+      return done(s, msg);
+    }
+    case 'formula': {
+      const msg: Request = {
+        v,
+        type,
+        job: s.count('job'),
+        expression: s.str('expression', L.maxExpression),
+        datasetId: s.id('datasetId') ?? '',
+        datasetIds: s.ids('datasetIds', WORKSPACE_LIMITS.maxDatasets),
+      };
+      if (own(o, 'store') !== undefined) {
+        const st = s.sub('store');
+        if (st) msg.store = { channelId: st.id('channelId') ?? '', name: st.str('name', WORKSPACE_LIMITS.maxLabel), unit: st.str('unit', WORKSPACE_LIMITS.maxLabel) };
+        s.join(st, 'store');
+      }
+      return done(s, msg);
+    }
+    case 'sliceDigital':
+      return done(s, { v, type, job: s.count('job'), traceId: s.id('traceId') ?? '', datasetId: s.id('datasetId') ?? '', channelId: s.id('channelId') ?? '' });
+    case 'minimap': {
+      const size = s.sub('size');
+      const w = size ? size.num('w', 1, L.maxSide) : NaN;
+      const hh = size ? size.num('h', 1, L.maxSide) : NaN;
+      s.join(size, 'size');
+      return done(s, { v, type, seq: s.count('seq'), size: { w, h: hh }, dpr: s.num('dpr', L.minDpr, L.maxDpr) });
+    }
+    case 'dataset': {
+      const c = new Checker();
+      let ds: PlotDataset | null = null;
+      try {
+        ds = checkDataset(c, 'dataset', workspaceForm(own(o, 'dataset')));
+        const src = own(o, 'dataset') as { source?: { filename?: unknown; bytes?: unknown } };
+        if (ds && typeof src.source?.filename === 'string' && src.source.filename.length <= WORKSPACE_LIMITS.maxLabel) ds.source.filename = src.source.filename;
+        if (ds && typeof src.source?.bytes === 'number' && Number.isSafeInteger(src.source.bytes) && src.source.bytes >= 0) ds.source.bytes = src.source.bytes;
+      } catch (err) {
+        s.c.fix('dataset', err instanceof Error ? err.message : 'too large');
+      }
+      if (!ds || c.count > 0) s.c.fix('dataset', `not a dataset${c.notes.length ? `: ${c.notes.slice(0, 3).join('; ')}` : ''}`);
+      return done(s, { v, type, dataset: ds as PlotDataset });
+    }
+    case 'remove':
+      return done(s, { v, type, datasetId: s.id('datasetId') ?? '' });
+    case 'series': {
+      const traceIds = s.ids('traceIds', L.maxSeriesTraces);
+      const xMin = s.num('xMin', -Number.MAX_VALUE, Number.MAX_VALUE);
+      const xMax = s.num('xMax', -Number.MAX_VALUE, Number.MAX_VALUE);
+      const columns = s.num('columns', 1, L.maxColumns);
+      return done(s, { v, type, job: s.count('job'), traceIds, xMin, xMax, columns });
+    }
+    case 'fftHandoff': {
+      const range = own(o, 'range');
+      const ok = Array.isArray(range) && range.length === 2 && range.every((x) => x === null || (typeof x === 'number' && Number.isFinite(x)));
+      if (!ok) s.c.fix('range', 'not [number | null, number | null]');
+      const msg: Request = {
+        v,
+        type,
+        job: s.count('job'),
+        traceId: s.id('traceId') ?? '',
+        range: ok ? [range[0] as number | null, range[1] as number | null] : [null, null],
+        xUnit: s.str('xUnit', WORKSPACE_LIMITS.maxLabel),
+      };
+      return done(s, msg);
+    }
+    case 'store.save':
+      return done(s, { v, type, job: s.count('job'), json: s.str('json', L.maxStoreJson), datasetIds: s.ids('datasetIds', WORKSPACE_LIMITS.maxDatasets) });
+    case 'store.restore': {
+      const list = own(o, 'legacy');
+      const legacy: string[] = [];
+      if (list !== undefined) {
+        if (!Array.isArray(list) || list.length > L.maxLegacyTexts || !list.every((t) => typeof t === 'string' && t.length <= L.maxStoreJson)) s.c.fix('legacy', 'not a short list of texts');
+        else legacy.push(...(list as string[]));
+      }
+      return done(s, { v, type, job: s.count('job'), legacy });
+    }
+  }
+}
