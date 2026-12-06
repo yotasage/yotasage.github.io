@@ -127,7 +127,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | E2 | Exporters rebuilt on it; parity matrix | Not started |
 | E3 | Publication presets and live export preview | Not started |
 | | **Checkpoint 3: compare and decide; benchmark again** | |
-| N1a–c | File formats: research; scope binaries and MATLAB v5; HDF5 (MATLAB v7.3), TDMS, Parquet | Not started |
+| N1a–c | File formats: research; scope binaries and MATLAB v5; HDF5 (MATLAB v7.3), TDMS, Parquet | N1a done (notes-N1a.md: signatures and test order, spec, fixtures and reference reader per format; N1b = own readers for Keysight/Rigol `.bin`, Rigol `.wfm`, Tektronix `.isf`/`.wfm`, LeCroy `.trc`, `.mat` v5, about 7 agent-steps; N1c = `jsfive` (public domain) for HDF5 and `.mat` v7.3, own TDMS reader, `hyparquet` (MIT) for Parquet, about 4 agent-steps). Next: N1b |
 | N2 | Sweeps and corners (BL221) | Not started |
 | N3 | Linked cursors across lanes | Not started |
 | N4 | Compare and align captures; cross-correlation and H(f) (BL215) | Not started |
