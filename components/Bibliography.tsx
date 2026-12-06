@@ -13,6 +13,7 @@
 // listed. Both are worked out while the page renders, so bib.list() must come after the last citation.
 // bib can be passed to child components that cite as well.
 
+import '../lib/ui/i18nRegister/bibliography';
 import React from 'react';
 
 import { BibEntry, formatNames, latexToText } from '../lib/bibtex';

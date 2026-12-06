@@ -11,6 +11,12 @@ import { en as calculusIdentitiesEn, nb as calculusIdentitiesNb } from './i18n/c
 import { en as chmodEn, nb as chmodNb } from './i18n/chmod';
 import { en as colorEn, nb as colorNb } from './i18n/color';
 import { en as commonEn, nb as commonNb } from './i18n/common';
+import { en as siteSettingsEn, nb as siteSettingsNb } from './i18n/siteSettings';
+import { en as siteShareEn, nb as siteShareNb } from './i18n/siteShare';
+import { en as siteCiteEn, nb as siteCiteNb } from './i18n/siteCite';
+import { en as siteLicensesEn, nb as siteLicensesNb } from './i18n/siteLicenses';
+import { en as siteReferencesEn, nb as siteReferencesNb } from './i18n/siteReferences';
+import { en as bibliographyEn, nb as bibliographyNb } from './i18n/bibliography';
 import { en as crcEn, nb as crcNb } from './i18n/crc';
 import { en as eeEn, nb as eeNb } from './i18n/ee';
 import { en as emCoreEn, nb as emCoreNb } from './i18n/emCore';
@@ -95,6 +101,12 @@ export const LOCALES: readonly Locale[] = ['en', 'nb'] as const;
 
 export const en = {
   ...commonEn,
+  ...siteSettingsEn,
+  ...siteShareEn,
+  ...siteCiteEn,
+  ...siteLicensesEn,
+  ...siteReferencesEn,
+  ...bibliographyEn,
   ...homeEn,
   ...booleanEn,
   ...booleanCatalogEn,
@@ -186,6 +198,12 @@ export type TranslationKey = keyof typeof en;
 
 export const nb: Record<TranslationKey, string> = {
   ...commonNb,
+  ...siteSettingsNb,
+  ...siteShareNb,
+  ...siteCiteNb,
+  ...siteLicensesNb,
+  ...siteReferencesNb,
+  ...bibliographyNb,
   ...homeNb,
   ...booleanNb,
   ...booleanCatalogNb,

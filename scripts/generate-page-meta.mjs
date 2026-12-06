@@ -1,4 +1,4 @@
-// Generates lib/generated/page-meta.json with per-route canonical metadata,
+// Generates lib/generated/page-meta.json (and its first-paint excerpt page-head.json) with per-route canonical metadata,
 // git last-changed date/commit traced across each route's relative import graph,
 // and a cross-platform deterministic SHA-256 content integrity fingerprint.
 // Runs on `npm install` / `npm ci` via postinstall, before build:export, and via `npm run generate:meta`.
@@ -70,6 +70,7 @@ const CANONICAL_TITLES = {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pagesDir = join(root, 'pages');
 const outFile = join(root, 'lib', 'generated', 'page-meta.json');
+const headFile = join(root, 'lib', 'generated', 'page-head.json');
 
 function toPosix(absPath) {
   return relative(root, absPath).split(sep).join(posix.sep);
@@ -538,6 +539,30 @@ const manifest = {
 
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+// The few facts every page's first paint needs (PageHead's citation tags, the footer's date, commit and hash; read by
+// lib/ui/pageHeadMeta.ts), so the full metadata above and the citation formats load only on first use (P5b).
+const KIND_CODES = { project: 'p', page: 'g', tool: 't' };
+const head = {
+  project: {
+    title: SITE_TITLE,
+    author: SITE_AUTHOR,
+    origin: SITE_ORIGIN,
+    repository: REPOSITORY_URL,
+    commitShort: manifest.project.commitShort,
+    lastChanged: manifest.project.lastChanged,
+    hash8: projectContentHash.slice(0, 8),
+  },
+  // route: [title, kind (p project, g page, t tool), lastChanged, commitShort, first 8 hex digits of the content hash]
+  routes: Object.fromEntries(
+    Object.entries(routes).map(([route, r]) => [
+      route,
+      [r.title, KIND_CODES[r.kind], r.lastChanged, r.commitShort, r.contentHash.slice(0, 8)],
+    ]),
+  ),
+};
+writeFileSync(headFile, `${JSON.stringify(head)}
+`, 'utf8');
+
 console.log(
   `Generated lib/generated/page-meta.json with ${pages.length} routes (HEAD ${manifest.project.commitShort}, sha256:${manifest.project.contentHash}).`,
 );

@@ -8,7 +8,7 @@ import { download, errorMessage, formatBytes, isImage, safeFileName } from '../.
 import { groupDigits } from '../../lib/simsetup/numbers';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Base64Image.module.css';
-import { DropTarget, FilePickerButton } from '../PdfTools/ToolPage';
+import { DropTarget, FilePickerButton } from '../PdfTools/FileInputs';
 import { Field } from '../UI/Fields';
 
 const count = (n: number) => groupDigits(String(n), 'space');

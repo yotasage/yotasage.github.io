@@ -7,6 +7,7 @@ import * as pdfPages3 from '../i18n/pdfPages3';
 import * as pdfPages4 from '../i18n/pdfPages4';
 import * as pdfPages5 from '../i18n/pdfPages5';
 import * as pdfPages6 from '../i18n/pdfPages6';
+import * as pdfTools from '../i18n/pdfTools';
 import { registerI18nModules } from '../i18nCore';
 
 registerI18nModules([
@@ -19,4 +20,5 @@ registerI18nModules([
   pdfPages4,
   pdfPages5,
   pdfPages6,
+  pdfTools,
 ]);

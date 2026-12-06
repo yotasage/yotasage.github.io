@@ -1,3 +1,4 @@
+import './i18nRegister/home';
 import type { HomeIconName } from '../../components/Home/ToolIcon';
 import { PdfTool, TOOL_CATEGORIES } from '../pdf/tools';
 import type { TranslationKey } from './translations';

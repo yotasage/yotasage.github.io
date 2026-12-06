@@ -5,7 +5,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { useExperienceMode } from '../../lib/ui/mode';
 import styles from '../../styles/Viewer3D.module.css';
 import ToolIcon from '../Home/ToolIcon';
-import { DropTarget, FilePickerButton } from '../PdfTools/ToolPage';
+import { DropTarget, FilePickerButton } from '../PdfTools/FileInputs';
 import TeachingCallout from '../UI/TeachingCallout';
 import type WorkspaceComponent from './Workspace';
 

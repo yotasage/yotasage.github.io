@@ -16,8 +16,8 @@ import { ModeProvider } from '../lib/ui/mode';
 import { SettingsModalProvider, useSettingsModal } from '../lib/ui/settingsModal';
 import { ShareModalProvider, useShareModal } from '../lib/ui/shareModal';
 import { ThemeProvider } from '../lib/ui/theme';
-import { findToolByPath } from '../lib/ui/toolCatalog';
-import { recordRecentToolVisit } from '../lib/ui/toolPrefs';
+import type * as ToolCatalogModule from '../lib/ui/toolCatalog';
+import type * as ToolPrefsModule from '../lib/ui/toolPrefs';
 
 const ShareModal = dynamic(
   // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .tsx.
@@ -57,11 +57,26 @@ function AppOverlays() {
     if (paletteOpen) setPaletteLoaded(true);
   }, [paletteOpen]);
 
+  // The tool catalog (every tool's card data and the PDF tool list) loads after first paint, so it is not part of every
+  // page's first load (P5b).
   useEffect(() => {
-    const tool = findToolByPath(pathname);
-    if (tool) {
-      recordRecentToolVisit(tool.id);
-    }
+    let live = true;
+    Promise.all([
+      // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .ts.
+      import('../lib/ui/toolCatalog') as Promise<typeof ToolCatalogModule>,
+      // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .ts.
+      import('../lib/ui/toolPrefs') as Promise<typeof ToolPrefsModule>,
+    ]).then(
+      ([catalog, prefs]) => {
+        if (!live) return;
+        const tool = catalog.findToolByPath(pathname);
+        if (tool) prefs.recordRecentToolVisit(tool.id);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
   }, [pathname]);
 
   return (

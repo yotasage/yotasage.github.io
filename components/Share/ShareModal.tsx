@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/siteShare';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';

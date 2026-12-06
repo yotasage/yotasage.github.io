@@ -1,3 +1,4 @@
+import '../lib/ui/i18nRegister/siteLicenses';
 import React from 'react';
 
 import PageHead from '../components/PageHead';

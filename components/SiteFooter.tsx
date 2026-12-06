@@ -1,10 +1,11 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getPageMeta, getProjectMeta } from '../lib/citation';
+import type * as CitationModule from '../lib/citation';
 import { useI18n } from '../lib/ui/i18n';
+import { getPageHeadMeta, SITE_REPOSITORY } from '../lib/ui/pageHeadMeta';
 import { useShareModal } from '../lib/ui/shareModal';
 import styles from '../styles/SiteFooter.module.css';
 import type CiteModalComponent from './UI/CiteModal';
@@ -15,7 +16,9 @@ const CiteModal = dynamic(
   { ssr: false },
 );
 
-// Shown under every page by pages/_app.tsx.
+// Shown under every page by pages/_app.tsx. The date, commit and hash come from the small per-route excerpt of
+// lib/ui/pageHeadMeta.ts; the full commit and hash of the tooltips (lib/citation.ts) load when the visitor points at or
+// focuses them, and the Cite dialog loads its own (P5b), so neither is part of any page's first load.
 export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
   const { pathname } = useRouter();
   const { t } = useI18n();
@@ -29,9 +32,22 @@ export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
     if (citeOpen) setCiteLoaded(true);
   }, [citeOpen]);
 
-  const page = getPageMeta(pathname);
-  const project = getProjectMeta();
-  const commitUrl = page.commit ? `${project.repository}/commit/${page.commit}` : '';
+  const page = getPageHeadMeta(pathname);
+  const [full, setFull] = useState<{ route: string; commit: string; hash: string } | null>(null);
+  const fullHere = full && full.route === page.route ? full : null;
+  const loadFull = useCallback(() => {
+    if (fullHere) return;
+    // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .ts.
+    (import('../lib/citation') as Promise<typeof CitationModule>).then(
+      (m) => {
+        const meta = m.getPageMeta(pathname);
+        setFull({ route: page.route, commit: meta.commit, hash: meta.contentHashFull });
+      },
+      () => undefined,
+    );
+  }, [fullHere, pathname, page.route]);
+  const commit = fullHere?.commit ?? page.commitShort;
+  const commitUrl = page.commitShort && page.commitShort !== 'unknown' ? `${SITE_REPOSITORY}/commit/${commit}` : '';
   const hardExit = pathname.startsWith('/python');
 
   return (
@@ -119,7 +135,7 @@ export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
 
           <span className={styles.groupSep} aria-hidden="true">|</span>
 
-          <div className={styles.metaGroup}>
+          <div className={styles.metaGroup} onPointerEnter={loadFull} onFocus={loadFull}>
             {page.lastChanged && (
               <span>{t('footer.updated', { date: page.lastChanged })}</span>
             )}
@@ -131,22 +147,22 @@ export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
                   href={commitUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title={t('footer.commitTitle', { hash: page.commit })}
+                  title={t('footer.commitTitle', { hash: commit })}
                 >
                   {page.commitShort}
                 </a>
               </>
             )}
-            {page.contentHash && (
+            {page.hash8 && (
               <>
                 <span className={styles.dot} aria-hidden="true">·</span>
                 <button
                   type="button"
                   className={styles.hashBtn}
                   onClick={() => setCiteOpen(true)}
-                  title={t('footer.hashTitle', { hash: page.contentHashFull })}
+                  title={t('footer.hashTitle', { hash: fullHere?.hash ?? page.hash8 })}
                 >
-                  sha256:{page.contentHash.slice(0, 8)}
+                  sha256:{page.hash8}
                 </button>
               </>
             )}
@@ -158,8 +174,7 @@ export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
         <CiteModal
           open={citeOpen}
           onClose={() => setCiteOpen(false)}
-          page={page}
-          project={project}
+          pathname={pathname}
           triggerRef={citeBtnRef}
         />
       )}

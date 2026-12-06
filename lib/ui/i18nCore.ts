@@ -1,6 +1,7 @@
+// Only the site's shell words (`common`: header, footer, theme, 404, …) are part of every page's first load. Every
+// other part is registered by the module that uses it, through lib/ui/i18nRegister/ (the tool catalog's `home` and
+// `pdfTools` by lib/ui/toolCatalog.ts, the dialogs' by the dialogs, a tool's by its page) (P5b).
 import { en as commonEn, nb as commonNb } from './i18n/common';
-import { en as homeEn, nb as homeNb } from './i18n/home';
-import { en as pdfToolsEn, nb as pdfToolsNb } from './i18n/pdfTools';
 import type { Locale, TranslationKey } from './translations';
 
 export type { Locale, TranslationKey } from './translations';
@@ -14,19 +15,11 @@ export interface I18nDictModule {
   readonly nb: Record<string, string>;
 }
 
-const dictEn: Record<string, string> = {
-  ...commonEn,
-  ...homeEn,
-  ...pdfToolsEn,
-};
+const dictEn: Record<string, string> = { ...commonEn };
 
-const dictNb: Record<string, string> = {
-  ...commonNb,
-  ...homeNb,
-  ...pdfToolsNb,
-};
+const dictNb: Record<string, string> = { ...commonNb };
 
-const registeredRefs = new WeakSet<object>([commonEn, homeEn, pdfToolsEn]);
+const registeredRefs = new WeakSet<object>([commonEn]);
 const listeners = new Set<() => void>();
 let revision = 0;
 

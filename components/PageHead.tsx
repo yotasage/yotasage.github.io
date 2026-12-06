@@ -1,6 +1,6 @@
 import Head from 'next/head';
 
-import { getPageMeta, getProjectMeta } from '../lib/citation';
+import { getPageHeadMeta, SITE_AUTHOR } from '../lib/ui/pageHeadMeta';
 
 export const SITE_ORIGIN = 'https://yotasage.github.io';
 
@@ -29,8 +29,7 @@ export default function PageHead({
   const normalizedOgImage = ogImage.startsWith('/') ? ogImage : `/${ogImage}`;
   const ogImageUrl = `${SITE_ORIGIN}${normalizedOgImage}`;
   const imageAlt = ogAlt ?? fullTitle;
-  const pageMeta = getPageMeta(normalizedPath);
-  const projectMeta = getProjectMeta();
+  const pageMeta = getPageHeadMeta(normalizedPath);
 
   return (
     <Head>
@@ -52,7 +51,7 @@ export default function PageHead({
       <meta key="twitter:description" name="twitter:description" content={description} />
       <meta key="twitter:image" name="twitter:image" content={ogImageUrl} />
       <meta key="citation_title" name="citation_title" content={pageMeta.title} />
-      <meta key="citation_author" name="citation_author" content={projectMeta.author} />
+      <meta key="citation_author" name="citation_author" content={SITE_AUTHOR} />
       {pageMeta.lastChanged && (
         <meta key="citation_online_date" name="citation_online_date" content={pageMeta.lastChanged} />
       )}

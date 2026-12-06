@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/cite';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -9,9 +10,9 @@ import {
   formatInTextCitation,
   formatPlainText,
   getFormatDownloadMeta,
-  PageCitationMeta,
+  getPageMeta,
+  getProjectMeta,
   PlainTextStyle,
-  ProjectCitationMeta,
   resolveCitationTarget,
 } from '../../lib/citation';
 import { useI18n } from '../../lib/ui/i18n';
@@ -21,8 +22,8 @@ import PillTabs, { PillTabItem } from './PillTabs';
 export interface CiteModalProps {
   open: boolean;
   onClose: () => void;
-  page: PageCitationMeta;
-  project: ProjectCitationMeta;
+  /** The route cited; its metadata and the project's come from lib/citation.ts, loaded with this dialog (P5b). */
+  pathname: string;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
@@ -89,10 +90,11 @@ function triggerDownload(content: string, filename: string, mimeType: string): v
 export default function CiteModal({
   open,
   onClose,
-  page,
-  project,
+  pathname,
   triggerRef,
 }: CiteModalProps) {
+  const page = useMemo(() => getPageMeta(pathname), [pathname]);
+  const project = getProjectMeta();
   const { locale, t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const wasOpenRef = useRef(false);

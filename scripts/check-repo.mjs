@@ -829,6 +829,24 @@ function checkPageMeta() {
     }
   }
 
+  // The first-paint excerpt (lib/ui/pageHeadMeta.ts, P5b) must agree with the full metadata.
+  const headPath = join(root, 'lib', 'generated', 'page-head.json');
+  let head = null;
+  try {
+    head = JSON.parse(readFileSync(headPath, 'utf8'));
+  } catch (err) {
+    errors.push(`lib/generated/page-head.json is missing or invalid (run npm run generate:meta): ${err.message}`);
+  }
+  if (head) {
+    for (const [route, entry] of Object.entries(data.routes)) {
+      const row = head.routes?.[route];
+      const want = [entry.title, entry.lastChanged, entry.commitShort, String(entry.contentHash).slice(0, 8)];
+      if (!Array.isArray(row) || row[0] !== want[0] || row[2] !== want[1] || row[3] !== want[2] || row[4] !== want[3]) {
+        errors.push(`lib/generated/page-head.json: route '${route}' does not match page-meta.json (run npm run generate:meta)`);
+      }
+    }
+  }
+
   return errors;
 }
 

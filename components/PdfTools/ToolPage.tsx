@@ -11,6 +11,12 @@ import PageHead from '../PageHead';
 import ToolHeader from '../UI/ToolHeader';
 import ToolIcon from './ToolIcon';
 
+// The file inputs live in FileInputs.tsx so pages outside the PDF tools can use them without the PDF tools' words and
+// tool list (P5b).
+import { DropTarget, FilePickerButton } from './FileInputs';
+
+export { DropTarget, FilePickerButton };
+
 const PDF_HUB_DESCRIPTION =
   'Read, compare, merge, split, compress, OCR, sign, redact, convert, and scrub metadata from PDFs directly in your browser — files never leave your device.';
 
@@ -107,89 +113,6 @@ export function PdfPage({
         {lead && <p className={styles.lead}>{lead}</p>}
         {children}
       </main>
-    </div>
-  );
-}
-
-export function FilePickerButton({
-  accept,
-  multiple = true,
-  onFiles,
-  className,
-  children,
-}: {
-  accept: string;
-  multiple?: boolean;
-  onFiles: (files: File[]) => void;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const input = React.useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <button type="button" className={className ?? styles.button} onClick={() => input.current?.click()}>
-        {children}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        className={styles.visuallyHidden}
-        tabIndex={-1}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          e.target.value = '';
-          if (files.length) onFiles(files);
-        }}
-      />
-    </>
-  );
-}
-
-// Accepts files dragged in from the desktop. Reordering cards inside the page does not carry files and is ignored.
-// Pages outside the PDF tools pass their own overClassName for the highlight while files are dragged over.
-export function DropTarget({
-  onFiles,
-  className,
-  overClassName = styles.dropOver,
-  children,
-}: {
-  onFiles: (files: File[]) => void;
-  className: string;
-  overClassName?: string;
-  children: React.ReactNode;
-}) {
-  const [over, setOver] = React.useState(false);
-  const depth = React.useRef(0);
-  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
-  return (
-    <div
-      className={[className, over ? overClassName : ''].filter(Boolean).join(' ')}
-      onDragEnter={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        depth.current += 1;
-        setOver(true);
-      }}
-      onDragOver={(e) => {
-        if (hasFiles(e)) e.preventDefault();
-      }}
-      onDragLeave={(e) => {
-        if (!hasFiles(e)) return;
-        depth.current -= 1;
-        if (depth.current <= 0) setOver(false);
-      }}
-      onDrop={(e) => {
-        if (!hasFiles(e)) return;
-        e.preventDefault();
-        depth.current = 0;
-        setOver(false);
-        const files = Array.from(e.dataTransfer.files);
-        if (files.length) onFiles(files);
-      }}
-    >
-      {children}
     </div>
   );
 }

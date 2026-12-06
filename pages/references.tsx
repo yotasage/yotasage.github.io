@@ -1,3 +1,5 @@
+import '../lib/ui/i18nRegister/home';
+import '../lib/ui/i18nRegister/siteReferences';
 import Link from 'next/link';
 import React, { useMemo, useState } from 'react';
 

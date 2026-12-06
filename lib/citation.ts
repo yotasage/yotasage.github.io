@@ -1,6 +1,7 @@
 // Framework-free, browser-safe citation metadata lookup and multi-format serializer.
 // Consumes build-time metadata generated into lib/generated/page-meta.json.
 import rawMeta from './generated/page-meta.json';
+import { humanizePath, normalizePathname } from './ui/pageHeadMeta';
 
 export type PageKind = 'project' | 'tool' | 'page';
 
@@ -139,26 +140,6 @@ function parseIsoDate(value?: string): ParsedDate | null {
     monthNum,
     dayNum,
   };
-}
-
-function normalizePathname(pathname: string): string {
-  const withoutHash = pathname.split('#', 1)[0] ?? '';
-  const withoutQuery = withoutHash.split('?', 1)[0] ?? '';
-  const collapsed = withoutQuery.replace(/\/{2,}/g, '/');
-  const withLeading = collapsed.startsWith('/') ? collapsed : `/${collapsed}`;
-  if (withLeading.length > 1 && withLeading.endsWith('/')) {
-    return withLeading.slice(0, -1);
-  }
-  return withLeading || '/';
-}
-
-function humanizePath(route: string): string {
-  const cleaned = route.replace(/^\/+/, '').replace(/\/main$/, '');
-  if (!cleaned) return manifest.project.title;
-  const words = cleaned.split(/[/_-]+/).filter(Boolean);
-  if (words.length === 0) return manifest.project.title;
-  const joined = words.join(' ');
-  return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
 function synthesizeKey(route: string): string {

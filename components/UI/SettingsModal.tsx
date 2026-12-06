@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/siteSettings';
 import dynamic from 'next/dynamic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

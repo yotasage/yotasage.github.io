@@ -47,7 +47,8 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `/licenses`; the list is found by scanning imports in `pages/`, `components/`, `lib/`),
   [scripts/generate-sitemap.mjs](scripts/generate-sitemap.mjs) (→ `public/sitemap.xml`, git-ignored), and
   [scripts/generate-page-meta.mjs](scripts/generate-page-meta.mjs) (→ `lib/generated/page-meta.json`, per-route
-  last-changed date, git commit, and SHA-256 content hash for [lib/citation.ts](lib/citation.ts)). All outputs are
+  last-changed date, git commit, and SHA-256 content hash for [lib/citation.ts](lib/citation.ts); its excerpt
+  `page-head.json` is all PageHead and the footer load up front, through `lib/ui/pageHeadMeta.ts`). All outputs are
   git-ignored. After adding, updating, or removing any dependency in `package.json`, always run `npm install` (or
   `npm install --package-lock-only`) so `package-lock.json` and the licence list stay in sync for CI `npm ci`.
 
