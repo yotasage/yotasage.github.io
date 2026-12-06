@@ -54,6 +54,7 @@ import { en as pdfPages6En, nb as pdfPages6Nb } from './i18n/pdfPages6';
 import { en as pdfToolsEn, nb as pdfToolsNb } from './i18n/pdfTools';
 import { en as plotterEn } from './i18n/plotter';
 import { nb as plotterNb } from './i18n/plotterNb';
+import { en as plotterFormatsEn, nb as plotterFormatsNb } from './i18n/plotterFormats';
 import { en as plotterRtbEn, nb as plotterRtbNb } from './i18n/plotterRtb';
 import { en as plotterShellEn } from './i18n/plotterShell';
 import { nb as plotterShellNb } from './i18n/plotterShellNb';
@@ -123,6 +124,7 @@ export const en = {
   ...fftEn,
   ...plotterEn,
   ...plotterRtbEn,
+  ...plotterFormatsEn,
   ...plotterShellEn,
   ...plotterStudioEn,
   ...plotterInspectorEn,
@@ -222,6 +224,7 @@ export const nb: Record<TranslationKey, string> = {
   ...fftNb,
   ...plotterNb,
   ...plotterRtbNb,
+  ...plotterFormatsNb,
   ...plotterShellNb,
   ...plotterStudioNb,
   ...plotterInspectorNb,

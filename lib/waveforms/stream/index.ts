@@ -3,8 +3,15 @@
  * reader as `parseWaveformFile` / the data core's `load` do (by name, then by the first 1 MiB of text). CSV/TSV,
  * VCD, WAV, .npy and binary real .raw stream; .npz, JSON, Touchstone and text or complex .raw files are read whole
  * by the whole-file readers (they are small, or zip archives). The whole-file API of `loaders.ts` is unchanged.
+ *
+ * N1b-1: before the choice by name, the file is recognised by its content (`detectSource`, ../detect.ts: the first
+ * 4 KiB and the last 8 bytes). A format recognised but not read yet, an ambiguous file, a binary file no reader claims
+ * and the refused kinds (an encrypted Parquet footer, a TDMS index) stop with a `FormatError`, so a binary file never
+ * reaches the CSV reader; WAV and .npy are read by content whatever their name. With `options.raw` (the import error
+ * card's "Read as raw samples") the file is read as raw samples instead (stream/raw.ts).
  */
 
+import { detectSource, formatError, refusesRead } from '../detect';
 import { checkHeader, waveformLimits, type StoragePrecision } from '../limits';
 import { parseNpzBufferAsync, parseWaveformText } from '../loaders';
 import { isRtbDataName, isRtbHeader, RTB_MAX_HEADER_BYTES, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from '../rsRtb';
@@ -12,11 +19,14 @@ import type { WaveformDataset } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
 import { type DelimitedStreamOptions, streamDelimited, type StreamedRead } from './csv';
+import { type RawSampleOptions, streamRawSamples } from './raw';
 import { streamRtbPair } from './rsRtb';
 import { type ByteSource, eachChunk, LineSplitter, LoadCancelledError, type StreamControl, Ticker } from './source';
 
 export { byteSource, LoadCancelledError, type ByteSource, type ColumnsView, type StreamControl, type StreamProgress } from './source';
 export { streamRtbPair } from './rsRtb';
+export { rawFrames, rawOptionsProblem, RAW_SAMPLE_BYTES, streamRawSamples, type RawSampleOptions } from './raw';
+export { FormatError, RAW_SAMPLE_TYPES, type ByteOrder, type RawSampleType } from '../detect';
 export { fixOptions, ImportLineError, type BadLinePolicy, type Delimiter, type DelimitedStreamOptions, type ImportFixId, type ImportIssue, type SkippedLines, type StreamedRead } from './csv';
 
 const SNIFF_BYTES = 1 << 20;
@@ -28,7 +38,12 @@ export interface StreamOptions extends DelimitedStreamOptions {
    * the page with `pairRtbFiles`. Either file may be the main one; it is used only when one of the two is an RTB header.
    */
   companion?: { name: string; source: ByteSource };
+  /** N1b-1: read the file as raw samples with these settings (the import error card's form); nothing is detected. */
+  raw?: RawSampleOptions;
 }
+
+/** Names whose readers check their own content (a binary file with one of them is not refused as unknown). */
+const BINARY_NAME = /.(raw|npy|npz|wav)$/i;
 
 async function sniffRtb(source: ByteSource): Promise<boolean> {
   return source.size <= RTB_MAX_HEADER_BYTES && isRtbHeader(await source.read(0, Math.min(source.size, RTB_SNIFF_BYTES)));
@@ -56,7 +71,13 @@ function whole(ds: WaveformDataset): StreamedRead {
 export async function streamWaveform(source: ByteSource, filename: string, options: StreamOptions = {}, control: StreamControl = {}): Promise<StreamedRead> {
   const lower = filename.toLowerCase();
   const precision = options.precision ?? 'f64';
-  const rtb = await rtbRead(source, filename, options, control);
+  if (options.raw) return streamRawSamples(source, filename, options.raw, { runLabel: options.runLabel, precision }, control);
+  // A data file paired with its RTB header has no header of its own: the pair is read before any content test.
+  const paired = options.companion ? await rtbRead(source, filename, options, control) : null;
+  if (paired) return paired;
+  const det = await detectSource(source, filename);
+  if (refusesRead(det) || (det.kind === 'unknown' && !isRtbDataName(filename) && !BINARY_NAME.test(lower))) throw formatError(det, filename, source.size);
+  const rtb = options.companion ? null : await rtbRead(source, filename, options, control);
   if (rtb) return rtb;
   if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control);
   if (lower.endsWith('.npy')) return streamNpy(source, filename, { runLabel: options.runLabel, precision }, control);
@@ -65,6 +86,8 @@ export async function streamWaveform(source: ByteSource, filename: string, optio
     const all = await source.read(0, source.size);
     return whole(await parseNpzBufferAsync(all.slice().buffer as ArrayBuffer, filename, { runLabel: options.runLabel }));
   }
+  if (det.kind === 'format' && det.format === 'wav') return streamWav(source, filename, { runLabel: options.runLabel, precision }, control);
+  if (det.kind === 'format' && det.format === 'npy') return streamNpy(source, filename, { runLabel: options.runLabel, precision }, control);
   const head = new TextDecoder().decode(await source.read(0, Math.min(source.size, SNIFF_BYTES)), { stream: source.size > SNIFF_BYTES });
   // The patterns are looked for in the first 64 KiB, `$enddefinitions` in the first 1 MiB; then a new slice starts.
   const start = head.slice(0, 1 << 16);

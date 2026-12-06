@@ -10,7 +10,8 @@
     "ui": "tsx ui.mjs",
     "perf": "tsx perf.mjs",
     "shots": "tsx shots.mjs",
-    "bench": "tsx bench.mjs"
+    "bench": "tsx bench.mjs",
+    "public": "node fixtures/public.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.10.0",

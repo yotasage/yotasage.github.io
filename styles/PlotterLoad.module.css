@@ -219,3 +219,52 @@
     animation: none;
   }
 }
+
+/* N1b-1: "Read as raw samples" on the error card (RawSamplesForm.tsx). */
+.raw {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-top: 1px solid var(--pl-line);
+  padding-top: 0.5rem;
+}
+
+.rawTitle {
+  font-weight: 600;
+}
+
+.rawGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.4rem 0.6rem;
+}
+
+.rawField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.72rem;
+  color: var(--pl-ink-2);
+  min-width: 0;
+}
+
+.rawInput {
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--pl-ink);
+  background: var(--pl-well);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl, var(--pl-radius-s));
+  padding: 0.22rem 0.4rem;
+  min-width: 0;
+}
+
+.rawInput:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

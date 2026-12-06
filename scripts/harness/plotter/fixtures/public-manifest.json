@@ -1,0 +1,293 @@
+{
+  "about": "Public test files for recognition by content (N1b-1, notes-N1a.md section 5). `npm run public` downloads them, pinned to a commit, into the git-ignored fixtures/out/public/<source id>/<path> and checks each SHA-256; `npm run check` runs detectFormat over every file present and expects `expect` (the folder's, or the file's own). Never committed. `npm run public -- --update` writes the hashes of a first download back here.",
+  "sources": [
+    {
+      "id": "rigolwfm",
+      "repo": "scottprahl/RigolWFM",
+      "commit": "18abaf005779b3e018b7f8e6062623136131dde3",
+      "licence": "BSD-3-Clause (repository LICENSE; per-file origin not confirmed)",
+      "folders": {
+        "tests/files/bin": "keysight-bin",
+        "tests/files/wfm-tek": "tek-wfm",
+        "tests/files/wfm": "rigol-wfm",
+        "tests/files/trc": "lecroy-trc",
+        "tests/files/rs": "unknown"
+      },
+      "files": [
+        {
+          "path": "tests/files/bin/agilent_1.bin",
+          "sha256": "0a02556a49ac699e08454defba16771368ebde8b1eaa05d7d3038dbde2a9c66e",
+          "size": 8164
+        },
+        {
+          "path": "tests/files/bin/agilent_2.bin",
+          "sha256": "b9bcb802838dddf30d24e5031052b3dd5d3fd8141fc562f9eb1f580664a3ed75",
+          "size": 100316
+        },
+        {
+          "path": "tests/files/bin/agilent_3.bin",
+          "sha256": "999cf0e0e218df14300c64e536ebf0eb78ade83b397f1475b8dac2e923e53cd9",
+          "size": 32316
+        },
+        {
+          "path": "tests/files/bin/agilent_4.bin",
+          "sha256": "36cd92f438cea7fa10cdc14c9ab8c8bc6245b673ed9e66616434efd7d79bb9f6",
+          "size": 7976
+        },
+        {
+          "path": "tests/files/bin/MSO5000-A.bin",
+          "sha256": "0946acf148614e011e5d33646488fef0723c62deaab1d4ff6f76cbd66bde4791",
+          "size": 16620
+        },
+        {
+          "path": "tests/files/bin/MSO5074-A.bin",
+          "sha256": "a0b20e67d93008e9b5bfaee5425246aee4d6cef11a0a1f09a803dc613fa190da",
+          "size": 2336
+        },
+        {
+          "path": "tests/files/bin/MSO5074-B.bin",
+          "sha256": "2d2788c8e7342b2dee6125d922311dc1d05c514ea6582b7037ccbabc71ad152e",
+          "size": 400672
+        },
+        {
+          "path": "tests/files/bin/DHO824-ch1.bin",
+          "sha256": "99a89e17254e165640f8f95c5612ea6b6765dc85eba5829af593e67020c24b81",
+          "size": 40172
+        },
+        {
+          "path": "tests/files/bin/SDS814X-3v0-probe1x.bin",
+          "expect": "unknown",
+          "note": "Siglent .bin: not in the table, so the raw-samples card",
+          "sha256": "6804c02a8c2f32b2240230a34c90d03e2a9a3dc0218d820277084696ee879c70",
+          "size": 8096
+        },
+        {
+          "path": "tests/files/wfm-tek/analog_waveform.wfm",
+          "sha256": "20e58a5c0d5f22b6fd294125c529ae0d29e880d76f886933ef98305a82fc169a",
+          "size": 101081
+        },
+        {
+          "path": "tests/files/wfm-tek/digital_waveform.wfm",
+          "sha256": "3061fc4b491d8a32381fe5df6e7992ce527e09ef709584194c1b4038b6b3fa04",
+          "size": 3510
+        },
+        {
+          "path": "tests/files/wfm-tek/iq_waveform.wfm",
+          "sha256": "5325da1be865512b90bc69e8341be18d12fbe0b30f6fae8b67762c4b48046525",
+          "size": 15528
+        },
+        {
+          "path": "tests/files/wfm-tek/golden_analog.wfm",
+          "sha256": "07a54541e1d8ce064fe7de8ee552d9efe670d768e4a3c7d1965b81441d5c4ba6",
+          "size": 992
+        },
+        {
+          "path": "tests/files/wfm-tek/data_test_waveform.wfm",
+          "sha256": "668b7460a2a31c70a26dae1c8176762040594478bba3592f496cdf932ca675bc",
+          "size": 3081
+        },
+        {
+          "path": "tests/files/wfm-tek/FF5MhzX100From5Series.wfm",
+          "sha256": "329ab3c4c0a5ae2ed182d4bc6728cdeb4e38f248df21f60efa24c72d7bf2a745",
+          "size": 262671
+        },
+        {
+          "path": "tests/files/wfm/DS1054Z-A.wfm",
+          "sha256": "bf673f4ee827f06ef3d145233bec975aa1301009ef143a76aea6191faf899653",
+          "size": 4325
+        },
+        {
+          "path": "tests/files/wfm/DS1054Z-ch1SquareCH2Uart.wfm",
+          "sha256": "15467dd9c4bce8b4b7646d1ecfe7ecea19a2ec952536a98514dacf78b9f6044b",
+          "size": 123725
+        },
+        {
+          "path": "tests/files/wfm/DZ1104Z-A.wfm",
+          "sha256": "d5e7c9f249eb8b80568a1a49c4d0901ec8ce71229f79f101cf71403cdbffc5e3",
+          "size": 15725
+        },
+        {
+          "path": "tests/files/wfm/DS1000E-A.wfm",
+          "sha256": "f441868d0055e9ba22d1ae6bdec07c255e7dd3ee0b1a3d4e2c35b6f5339e7752",
+          "size": 16660
+        },
+        {
+          "path": "tests/files/wfm/DS1052E.wfm",
+          "sha256": "d3526d45dce72d021c2fac04544d30c5047dcb269cb9b75aafbc3f65195895ff",
+          "size": 16660
+        },
+        {
+          "path": "tests/files/wfm/DS1102D-A.wfm",
+          "sha256": "c06eff32b44e4f3805c461c3c30632142ce5df6026368a4bcf9dfc45d43fc591",
+          "size": 2324
+        },
+        {
+          "path": "tests/files/wfm/DS1042C-A.wfm",
+          "sha256": "f6a5ccb5e0d2df5101fd75c27efa5d1a898d7aba5c47c99a7c34bb3bc31c6972",
+          "size": 524560
+        },
+        {
+          "path": "tests/files/wfm/DS1202CA-A.wfm",
+          "sha256": "d79b37538e0c1e03f23c48abfa0993f98563e4d8fede8cfc843f4bdd3158ac9e",
+          "size": 10496
+        },
+        {
+          "path": "tests/files/wfm/DS1204B-A.wfm",
+          "sha256": "7003c107c80612fd6b600f24e45764f62d141f8a94fbd66950737d1a936e7235",
+          "size": 41380
+        },
+        {
+          "path": "tests/files/wfm/DS2000-A.wfm",
+          "sha256": "3d3df0e88d62024ca353bcb5810d9ae52427e457caf7b0bfcd0ae5f845d04499",
+          "size": 1422112
+        },
+        {
+          "path": "tests/files/wfm/DS2072A-5.wfm",
+          "sha256": "810f8ee46d09ef8e0ca325faafd8add0600ee66b3af2720113c02b6d1bdfb62b",
+          "size": 49216
+        },
+        {
+          "path": "tests/files/wfm/DS2072A-8.wfm",
+          "sha256": "7df5402d14db62e1fd4db81d31d29f8a74cb2e24e30b14454a7af14081adc7f6",
+          "size": 35096
+        },
+        {
+          "path": "tests/files/wfm/DS4022-A.wfm",
+          "sha256": "816b703244120e53158b1a55dfad9c9eebeb729f2f6df73443b184d9a646d0ba",
+          "size": 54636
+        },
+        {
+          "path": "tests/files/wfm/DHO824-ch1.wfm",
+          "sha256": "415af94a67675d454a0730504d0d420d6b0a2779072901e7260fb0376489055f",
+          "size": 22882
+        },
+        {
+          "path": "tests/files/wfm/DHO1074.wfm",
+          "sha256": "9c1783ebd85d557b86886b3cc813986839206ed187d59d949196d6343acb0ccc",
+          "size": 82745
+        },
+        {
+          "path": "tests/files/trc/lecroy_1.trc",
+          "sha256": "b59335022f07ab0723d228440158780229506d0897e9d402007dcc6af7b058ed",
+          "size": 357
+        },
+        {
+          "path": "tests/files/trc/lecroy_2.trc",
+          "sha256": "6ba648bed5c0fd412c1603f0f56fab4cae2e1b870d5e39f0c74102b7a4b99214",
+          "size": 200361
+        },
+        {
+          "path": "tests/files/trc/lecroy_3.trc",
+          "sha256": "a674cfec031d433ca58c1f00a648893f1addb67ad0c1264a8def56194acb4b36",
+          "size": 20757
+        },
+        {
+          "path": "tests/files/trc/lecroy_4.trc",
+          "sha256": "2b680f727bc1a868d985f7ba68e22fbf924c67339f6f68db4c7de680d1d74746",
+          "size": 1361
+        },
+        {
+          "path": "tests/files/trc/trace1.000",
+          "sha256": "563898513d4af407cd26dea24b945c0dec8fdcc005c9dc4d000f4e9c583b126b",
+          "size": 10325
+        },
+        {
+          "path": "tests/files/rs/rs_rtp_01.Wfm.bin",
+          "note": "R&S RTP data file: not in the table (a later candidate)",
+          "sha256": "c91c2130268569abf22232acd0be87f59ffaa50aa0d051d889bb50b4636ff35d",
+          "size": 16288
+        }
+      ]
+    },
+    {
+      "id": "scipy",
+      "repo": "scipy/scipy",
+      "commit": "7e706546cfd3d36ae101081e31a42fe383386ec7",
+      "licence": "BSD-3-Clause",
+      "folders": {
+        "scipy/io/matlab/tests/data": "mat5"
+      },
+      "files": [
+        {
+          "path": "scipy/io/matlab/tests/data/testdouble_7.4_GLNX86.mat",
+          "sha256": "4eb909e17c7f742f58acf75ec25b0ebd8b3fc5a83b813ddc3781e40ec2664fc2",
+          "size": 232
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testdouble_6.1_SOL2.mat",
+          "note": "big-endian (MI)",
+          "sha256": "0e907e9952b1d60b2397edc86f17f11cdbb3539767ba4bbe30340203c9002d52",
+          "size": 272
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testdouble_4.2c_SOL2.mat",
+          "expect": "unknown",
+          "note": "MATLAB v4 has no text header (not planned)",
+          "sha256": "3334fb3983c45171d834f06b564c8a11a1b909ab3668e034c6faceee5e184eb4",
+          "size": 103
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testhdf5_7.4_GLNX86.mat",
+          "expect": "mat73",
+          "sha256": "66855b1a4dfcfcc0a9a59d0b46be8e134ec72fc641e2b1d780c8fd2f05018068",
+          "size": 4168
+        }
+      ]
+    },
+    {
+      "id": "parquet-testing",
+      "repo": "apache/parquet-testing",
+      "commit": "c2530e407a50ccd9ccefa7292d45c88582c48865",
+      "licence": "Apache-2.0",
+      "folders": {
+        "data": "parquet"
+      },
+      "files": [
+        {
+          "path": "data/alltypes_plain.parquet",
+          "sha256": "12a618d20a59ee0967fef45e7ec1ff6d451e724838edc1bbeac780ca15e8fcc4",
+          "size": 1851
+        },
+        {
+          "path": "data/single_nan.parquet",
+          "sha256": "ea3371c44ed1794843a2f529888120537f68aedcb80d6fbe32cea1003ab5769e",
+          "size": 660
+        },
+        {
+          "path": "data/encrypt_columns_plaintext_footer.parquet.encrypted",
+          "note": "plaintext footer: PAR1 at both ends",
+          "sha256": "81c55445badc672251616ce3b57663b65a6fa45990c029a72fef3d247f0e0eeb",
+          "size": 4795
+        },
+        {
+          "path": "data/encrypt_columns_and_footer.parquet.encrypted",
+          "expect": "refused:parquet-encrypted",
+          "note": "PARE footer",
+          "sha256": "fc99c013e3e7c7aaa79ea6c9a4f70b80a2245d2fb8e67feac27eb593403c02db",
+          "size": 4721
+        }
+      ]
+    },
+    {
+      "id": "h5py",
+      "repo": "h5py/h5py",
+      "commit": "e19c4daf8915cffbd655e8f9ae7647e5cf662796",
+      "licence": "BSD-3-Clause",
+      "folders": {
+        "h5py/tests/data_files": "hdf5"
+      },
+      "files": [
+        {
+          "path": "h5py/tests/data_files/vlen_string_dset.h5",
+          "sha256": "900f8baf19d3d8c4d1193ac1ac6019ee7774005e85c030af44e6757b38d29793",
+          "size": 6304
+        },
+        {
+          "path": "h5py/tests/data_files/compound-dtype-complex.h5",
+          "sha256": "ebcd9658096064f16e46a2d74b9532c9e6a6ad5b67a827f2fb4f6379f6b05380",
+          "size": 13792
+        }
+      ]
+    }
+  ]
+}

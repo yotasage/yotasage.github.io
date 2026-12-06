@@ -21,6 +21,7 @@ import { getPrecisionSetting, resolvePrecision, type PrecisionSetting } from '..
 import { shellLength, type DatasetShell } from '../../lib/plotter/data/shell';
 import { WaveformLimitError } from '../../lib/waveforms/limits';
 import { loadErrorText } from './loadErrors';
+import type { RawSampleOptions } from '../../lib/waveforms/stream';
 import type { LoadedFile, PlotHostLink, StreamLoadOptions } from './usePlotHost';
 import type * as RtbFiles from './rtbFiles';
 
@@ -55,8 +56,11 @@ export interface LoadFailure {
   name: string;
   file: File;
   opts: StreamLoadOptions;
-  /** `import`: a line that cannot be read (with `params` and `fixes`); `limit`: a cap; `other`: the reader's words. */
-  kind: 'import' | 'limit' | 'other';
+  /**
+   * `import`: a line that cannot be read (with `params` and `fixes`); `limit`: a cap; `format` (N1b-1): refused by its
+   * content (`params.problem`, `fixes` `raw-samples` where the bytes may be read as samples); `other`: the reader's words.
+   */
+  kind: 'import' | 'limit' | 'format' | 'other';
   message: string;
   params: Record<string, string>;
   fixes: string[];
@@ -115,7 +119,7 @@ export class FileLoader {
   private state: LoaderState = EMPTY;
   private readonly listeners = new Set<() => void>();
   /** The file each dataset of this visit was read from (with its RTB data file). */
-  private readonly files = new Map<string, { file: File; companion?: StreamLoadOptions['companion'] }>();
+  private readonly files = new Map<string, { file: File; companion?: StreamLoadOptions['companion']; raw?: RawSampleOptions }>();
   private job = -1;
 
   readonly subscribe = (fn: () => void): (() => void) => {
@@ -175,6 +179,12 @@ export class FileLoader {
     return f ? this.retry(f, { ...f.opts, precision: 'f32' }) : Promise.resolve();
   }
 
+  /** Reads the refused file as raw samples with the settings of the error card's form (N1b-1). */
+  readRaw(raw: RawSampleOptions): Promise<void> {
+    const f = this.state.failure;
+    return f ? this.retry(f, { ...f.opts, raw }) : Promise.resolve();
+  }
+
   /** Reads the refused RTB header or data file again with the file it needed, picked on the error card. */
   pickNeeded(file: File): Promise<void> {
     const f = this.state.failure;
@@ -211,8 +221,8 @@ export class FileLoader {
     const shells: DatasetShell[] = [];
     try {
       for (let i = 0; i < ids.length; i++) {
-        const { file, companion } = this.files.get(ids[i]) as { file: File; companion?: StreamLoadOptions['companion'] };
-        const r = await this.read(file, { precision: offer.setting, replaceId: ids[i], companion }, i + 1, ids.length, []);
+        const { file, companion, raw } = this.files.get(ids[i]) as { file: File; companion?: StreamLoadOptions['companion']; raw?: RawSampleOptions };
+        const r = await this.read(file, { precision: offer.setting, replaceId: ids[i], companion, raw }, i + 1, ids.length, []);
         if (!r) break;
         shells.push(r.dataset);
       }
@@ -255,7 +265,7 @@ export class FileLoader {
         onProgress: (p) => this.set({ loading: { ...(this.state.loading ?? loading), bytes: p.bytes, total: p.total, rows: p.rows } }),
         onPreview: (p) => this.set({ loading: { ...(this.state.loading ?? loading), preview: { rows: p.rows, estRows: p.estRows, width: p.width, lanes: p.lanes } } }),
       });
-      this.files.set(r.dataset.id, { file, companion: opts.companion });
+      this.files.set(r.dataset.id, { file, companion: opts.companion, raw: opts.raw });
       this.deps.remember?.(r.dataset, file.name, loading.total);
       return r;
     } catch (err) {
@@ -266,8 +276,8 @@ export class FileLoader {
       }
       const params = e.params && typeof e.params === 'object' ? (e.params as Record<string, string>) : {};
       const failure: LoadFailure = { name: file.name, file, opts, kind: 'other', message: loadErrorText(err, t, 'Failed to parse file.'), params, fixes: [], f32: false, rest };
-      if (e.code === 'importLine') {
-        failure.kind = 'import';
+      if (e.code === 'importLine' || e.code === 'format') {
+        failure.kind = e.code === 'format' ? 'format' : 'import';
         failure.fixes = String(params.fixes ?? '').split(',').filter(Boolean);
       } else if (e.code === 'rsRtb') {
         // An RTB file refused by the core: its words (and the file it needs) come with the pairing, loaded once.

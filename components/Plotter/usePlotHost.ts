@@ -14,6 +14,7 @@ import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
 import { shellOf, withArrays, type DatasetShell } from '../../lib/plotter/data/shell';
 import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
+import type { RawSampleOptions } from '../../lib/waveforms/stream';
 import type { PrecisionSetting } from '../../lib/plotter/data/precision';
 import { splitFigureView, type FigureView } from '../../lib/plotter/figureView';
 import { movedFrames, sameViewLimits } from '../../lib/plotter/render/present';
@@ -114,6 +115,8 @@ export interface StreamLoadOptions {
   replaceId?: string;
   /** N1r-b: the data file of an RTB2000 header (or the header of a data file), read with it as one dataset. */
   companion?: { name: string; data: Blob };
+  /** N1b-1: the import error card's "Read as raw samples" settings. */
+  raw?: RawSampleOptions;
 }
 /** Lines a text file skipped: bad lines, empty lines, the first bad line (1-based; 0 when none). */
 export interface SkippedNote {
