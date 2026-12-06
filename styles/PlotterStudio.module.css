@@ -1,25 +1,5 @@
 /* Adobe-grade Engineering Studio layout, chrome, overlays & micro-interactions for Plotter (/plotter/main). */
 
-.studioGrid {
-  display: grid;
-  grid-template-columns: 276px minmax(0, 1fr) 292px;
-  gap: 0.7rem;
-  align-items: stretch;
-  transition: grid-template-columns 0.16s ease;
-}
-
-.studioGridLeftCollapsed {
-  grid-template-columns: 38px minmax(0, 1fr) 292px;
-}
-
-.studioGridRightCollapsed {
-  grid-template-columns: 276px minmax(0, 1fr) 38px;
-}
-
-.studioGridBothCollapsed {
-  grid-template-columns: 38px minmax(0, 1fr) 38px;
-}
-
 .studioDrawer {
   display: flex;
   flex-direction: column;
@@ -48,13 +28,6 @@
   box-shadow: var(--pl-shadow-card);
 }
 
-.studioCenter {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  min-width: 0;
-}
-
 .studioStageCard {
   position: relative;
   display: flex;
@@ -66,14 +39,6 @@
   border-radius: var(--pl-radius-pop);
   box-shadow: var(--pl-shadow-card);
   min-width: 0;
-}
-
-.studioStageFullscreen {
-  position: fixed;
-  inset: 0.5rem;
-  z-index: 95;
-  max-height: none;
-  box-shadow: var(--pl-shadow-dialog);
 }
 
 .stageToolbarStack {
@@ -196,18 +161,14 @@
 .canvasViewport {
   position: relative;
   width: 100%;
-  min-height: 440px;
-  height: clamp(460px, 58vh, 720px);
+  flex: 1 1 0;
+  min-height: 120px;
   border: 1px solid var(--pl-line);
   border-radius: var(--pl-radius-ctrl);
   overflow: hidden;
   background: var(--pl-panel);
   user-select: none;
   touch-action: none;
-}
-
-.studioStageFullscreen .canvasViewport {
-  height: calc(100vh - 175px);
 }
 
 /* Imperative 60fps Hover HUD (zero React re-renders on pointermove) */
@@ -812,17 +773,6 @@
   background: var(--pl-toast-warn-bg);
 }
 
-.stageHintStrip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  font-size: 0.7rem;
-  color: var(--pl-ink-3);
-  padding: 0 0.15rem;
-}
-
 /* Compact Single-Row Bounds Strip (max 2x2 grid on narrow screens) */
 .compactLimitsBar {
   display: flex;
@@ -866,14 +816,7 @@
 }
 
 /* Responsive reflow down to 390px phone width */
-@media (max-width: 1180px) {
-  .studioGrid,
-  .studioGridLeftCollapsed,
-  .studioGridRightCollapsed,
-  .studioGridBothCollapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+@media (max-width: 767px) {
   .studioDrawer {
     max-height: 460px;
   }
@@ -916,6 +859,7 @@
   }
 
   .canvasViewport {
+    flex: none;
     min-height: 340px;
     height: 52vh;
   }

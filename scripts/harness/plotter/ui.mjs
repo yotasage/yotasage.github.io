@@ -20,8 +20,9 @@ import { runPrecision } from './ui-fft.mjs';
 import { runLoad, runLoadNb } from './ui-load.mjs';
 import { runLazy } from './ui-lazy.mjs';
 import { runRtb, runRtbNb } from './ui-rtb.mjs';
+import { runShell, runShellNb } from './ui-shell.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runLazy, runRtb, runRtbNb];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runLazy, runRtb, runRtbNb, runShell, runShellNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

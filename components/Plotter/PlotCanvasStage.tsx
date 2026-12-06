@@ -188,17 +188,31 @@ export default function PlotCanvasStage({
     const el = wrapRef.current;
     if (!el) return;
     const update = () => {
-      const w = Math.max(280, Math.floor(el.clientWidth));
-      const h = Math.max(300, Math.floor(el.clientHeight));
+      const w = Math.max(160, Math.floor(el.clientWidth));
+      const h = Math.max(120, Math.floor(el.clientHeight));
       setCanvasSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
+    // While a pointer gesture runs on the canvas, a change of the stage's size (the inline bar of the item just
+    // selected appears under it, U1b's shell lets the canvas flex) waits for the pointer's release, so the gesture
+    // keeps the frame it started on; the canvas keeps its pixel size meanwhile (clipped by the viewport).
+    let held = false;
+    let pending = false;
+    const onResize = () => { if (held) pending = true; else update(); };
+    const down = () => { held = true; };
+    const up = () => { held = false; if (pending) { pending = false; update(); } };
     update();
-    const ro = new ResizeObserver(update);
+    const ro = new ResizeObserver(onResize);
     ro.observe(el);
-    window.addEventListener('resize', update);
+    el.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    window.addEventListener('resize', onResize);
     return () => {
       ro.disconnect();
-      window.removeEventListener('resize', update);
+      el.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [isFullscreen]);
 
@@ -632,7 +646,7 @@ export default function PlotCanvasStage({
 
   return (
     <div
-      className={`${studio.studioStageCard} ${isFullscreen ? studio.studioStageFullscreen : ''}`}
+      className={studio.studioStageCard}
       data-testid="plotter-canvas-stage"
       onDragEnter={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
@@ -770,16 +784,6 @@ export default function PlotCanvasStage({
             onChangeXLim={(xLim) => nudge({ xLim })}
           />
 
-          <div className={studio.stageHintStrip}>
-            {history.status ? (
-              <span role="status" data-testid="plotter-undo-status" data-flashed={history.flashed}>{history.status}</span>
-            ) : (
-              <>
-                <span>{t('plotter.studio.middlePanHint')}</span>
-                <span>{t('plotter.studio.cursorHint')}</span>
-              </>
-            )}
-          </div>
         </div>
       </div>
 

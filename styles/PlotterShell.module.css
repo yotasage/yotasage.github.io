@@ -1,0 +1,579 @@
+/* The plotter's studio shell (U1b, design.md §3): title bar, toolbar row, panels with splitters, dock, status line.
+   Only --pl-* tokens (check-tokens.mjs). --sh-left, --sh-right and --sh-dock come from useShellLayout. */
+
+.shell {
+  --sh-split: 6px;
+  --sh-dock-strip: 36px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+}
+
+.shell[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+/* ---- Title bar ---- */
+.titleBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-titlebar-h);
+  padding: env(safe-area-inset-top) var(--pl-space-3) 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+}
+
+.skipLink {
+  position: absolute;
+  left: var(--pl-space-2);
+  top: -40px;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  z-index: 120;
+}
+
+.skipLink:focus {
+  top: var(--pl-space-1);
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pl-radius-ctrl);
+  color: var(--pl-ink-2);
+}
+
+.homeLink:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.appTitle {
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.workspaceName {
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pl-ink-3);
+}
+
+.workspaceName::before {
+  content: '·';
+  margin-right: var(--pl-space-2);
+}
+
+.titleTabs {
+  display: flex;
+  min-width: 0;
+  margin-left: var(--pl-space-2);
+  transform-origin: left center;
+}
+
+.titleTabs [role='tablist'] {
+  padding: 2px;
+  gap: 2px;
+}
+
+.titleTabs [role='tab'] {
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  font-size: var(--pl-text-s);
+}
+
+.titleRight {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  margin-left: auto;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+.segBtn,
+.titleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  height: 24px;
+  min-width: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.titleBtn {
+  height: 28px;
+  padding: 0 var(--pl-space-2);
+}
+
+.segBtn:hover,
+.titleBtn:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.segBtn[aria-pressed='true'] {
+  background: var(--pl-panel-raised);
+  border-color: var(--pl-line);
+  color: var(--pl-accent);
+}
+
+.segBtn:focus-visible,
+.titleBtn:focus-visible,
+.homeLink:focus-visible,
+.splitter:focus-visible,
+.dockToggle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.hcLabel {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.langActive {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.kbd {
+  font-family: var(--pl-mono);
+  font-size: 10px;
+  color: var(--pl-ink-3);
+}
+
+/* ---- Toolbar row (today's toolbar; U3 makes it one row of --pl-toolbar-h) ---- */
+.toolbarRow {
+  flex: 0 0 auto;
+  min-height: var(--pl-toolbar-h);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.toolbarRow > * {
+  border-radius: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ---- Body: panels and canvas, then the dock ---- */
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  outline: none;
+}
+
+.mainRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--sh-lw, var(--sh-left)) var(--sh-split) minmax(0, 1fr) var(--sh-split) var(--sh-rw, var(--sh-right));
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.shell:not([data-left-open]) .mainRow {
+  --sh-lw: var(--sh-rail);
+}
+
+.shell:not([data-right-open]) .mainRow {
+  --sh-rw: var(--sh-rail);
+}
+
+.left,
+.right {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pl-bg);
+}
+
+.left > aside,
+.right > aside {
+  height: 100%;
+  max-height: none;
+  box-sizing: border-box;
+  border-radius: 0;
+  border-top: 0;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.left > aside {
+  border-left: 0;
+}
+
+.right > aside {
+  border-right: 0;
+}
+
+/* Fixed columns, so a hidden panel (fullscreen) never moves the canvas into its column. */
+.left { grid-column: 1; grid-row: 1; }
+.mainRow > [data-pane='left'] { grid-column: 2; grid-row: 1; }
+.stage { grid-column: 3; grid-row: 1; }
+.mainRow > [data-pane='right'] { grid-column: 4; grid-row: 1; }
+.right { grid-column: 5; grid-row: 1; }
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage > [data-testid='plotter-canvas-stage'] {
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  padding: var(--pl-space-2);
+  gap: var(--pl-space-1);
+}
+
+/* The inline bar of a selected marker, text box or span floats over the bars under the canvas, so selecting an item
+   never changes the canvas's size (a marker placed at the pointer stays under it). */
+.stage [data-testid='plotter-inline-annot-bar'] {
+  position: absolute;
+  left: var(--pl-space-2);
+  right: var(--pl-space-2);
+  bottom: var(--pl-space-2);
+  z-index: 16;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: linear-gradient(var(--pl-accent-soft), var(--pl-accent-soft)), var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+}
+
+/* 6 px hit area, 1 px line; the line takes the accent while dragged or focused. */
+.splitter {
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--pl-line);
+  transition: background var(--pl-dur-fast) var(--pl-ease);
+}
+
+.splitter[aria-orientation='horizontal'] {
+  flex: 0 0 var(--sh-split);
+  cursor: row-resize;
+}
+
+.splitter[aria-orientation='horizontal']::before {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.splitter:hover::before,
+.splitter:focus-visible::before,
+.shell[data-dragging] .splitter[data-pane]:active::before {
+  background: var(--pl-accent);
+}
+
+.shell[data-dragging] {
+  user-select: none;
+}
+
+.shell[data-dragging='left'],
+.shell[data-dragging='right'] {
+  cursor: col-resize;
+}
+
+.shell[data-dragging='dock'] {
+  cursor: row-resize;
+}
+
+/* ---- Dock: closed it is the analysis tab strip (a tab opens it); open it takes --sh-dock of the body ---- */
+.dock {
+  position: relative;
+  flex: 0 0 var(--sh-dock-strip);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pl-panel);
+}
+
+.shell[data-dock-open] .dock {
+  flex-basis: var(--sh-dock);
+  overflow: auto;
+}
+
+.dock > section {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--pl-space-1) 44px var(--pl-space-2) var(--pl-space-2);
+  background: transparent;
+}
+
+.dock > section > [role='tablist'] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: var(--pl-space-1);
+  margin-bottom: var(--pl-space-2);
+}
+
+.dockToggle {
+  position: absolute;
+  top: 4px;
+  right: var(--pl-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.dockToggle:hover {
+  color: var(--pl-ink);
+  background: var(--pl-well-hover);
+}
+
+/* ---- Status line (U3 gives it its content) ---- */
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+  flex: 0 0 var(--pl-status-h);
+  min-height: var(--pl-status-h);
+  padding: 0 var(--pl-space-3);
+  overflow: hidden;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  white-space: nowrap;
+}
+
+.status > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Fullscreen: the toolbar, canvas and status line only ---- */
+.shell[data-fullscreen] .mainRow {
+  grid-template-columns: 0 0 minmax(0, 1fr) 0 0;
+}
+
+.shell[data-fullscreen] .left,
+.shell[data-fullscreen] .right,
+.shell[data-fullscreen] .splitter,
+.shell[data-fullscreen] .dock {
+  display: none;
+}
+
+/* ---- 1024–1279: the Inspector overlays the canvas when opened ---- */
+.shell[data-mode='medium'] .mainRow,
+.shell[data-mode='narrow'] .mainRow {
+  --sh-rw: var(--sh-rail);
+}
+
+.shell[data-mode='medium'] .splitter[data-pane='right'],
+.shell[data-mode='narrow'] .splitter[data-pane='right'],
+.shell[data-mode='narrow'] .splitter[data-pane='left'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.shell[data-mode='medium'][data-right-open] .right,
+.shell[data-mode='narrow'][data-right-open] .right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--sh-right);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-pop);
+}
+
+/* ---- 768–1023: both side panels overlay ---- */
+.shell[data-mode='narrow'] .mainRow {
+  --sh-lw: var(--sh-rail);
+}
+
+.shell[data-mode='narrow'][data-left-open] .left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sh-left);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-pop);
+}
+
+.shell[data-mode='medium'] .right,
+.shell[data-mode='narrow'] .right,
+.shell[data-mode='narrow'] .left {
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+@keyframes shellSlide {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---- Below 768: the regions stack in the page as before (the phone layout is U5) ---- */
+@media (max-width: 767px) {
+  .shell {
+    height: auto;
+    overflow: visible;
+  }
+
+  .shell[data-fullscreen] {
+    height: 100dvh;
+    overflow: auto;
+  }
+
+  .titleBar {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-bottom: var(--pl-space-1);
+  }
+
+  .titleTabs {
+    order: 5;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .kbd {
+    display: none;
+  }
+
+  .body {
+    flex: 0 0 auto;
+  }
+
+  .mainRow,
+  .shell[data-fullscreen] .mainRow {
+    flex: none;
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--pl-space-2);
+    padding: var(--pl-space-2);
+  }
+
+  .left,
+  .right {
+    overflow: visible;
+  }
+
+  .stage > [data-testid='plotter-canvas-stage'] {
+    flex: none;
+  }
+
+  .stage [data-testid='plotter-inline-annot-bar'] {
+    position: static;
+    box-shadow: none;
+  }
+
+  .left > aside,
+  .right > aside {
+    height: auto;
+    max-height: 460px;
+    border: 1px solid var(--pl-line);
+    border-radius: var(--pl-radius-pop);
+  }
+
+  .splitter {
+    display: none;
+  }
+
+  .dock,
+  .shell[data-dock-open] .dock {
+    flex: 0 0 auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .shell:not([data-dock-open]) .dock {
+    max-height: var(--sh-dock-strip);
+    overflow: hidden;
+  }
+
+  .status {
+    white-space: normal;
+    flex-wrap: wrap;
+    height: auto;
+    padding: var(--pl-space-1) var(--pl-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell *,
+  .shell *::before {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

@@ -104,4 +104,9 @@ export const en = {
   'plotter.load.rereadKeep': 'Keep as they are',
   'plotter.load.rereadMissing': '{count} open datasets were not opened from a file during this visit (restored after a reload, an example or pasted text): open the file again to read it at the new precision.',
   'plotter.load.rereadDone': 'Read {count} files again at the new precision',
+  'plotter.shell.splitLeft': 'Resize Data & Layers (arrow keys; Enter or double-click hides or shows it)',
+  'plotter.shell.splitRight': 'Resize the Inspector (arrow keys; Enter or double-click hides or shows it)',
+  'plotter.shell.splitDock': 'Resize the Analysis dock (arrow keys; Enter or double-click hides or shows it)',
+  'plotter.shell.dockOpen': 'Show the Analysis dock',
+  'plotter.shell.dockClose': 'Hide the Analysis dock',
 };

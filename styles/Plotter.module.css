@@ -1515,14 +1515,8 @@
   white-space: nowrap;
 }
 
-@media (max-width: 960px) {
-  .stageRow,
-  .stageRowCollapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .stageCard {
-    order: -1;
-  }
+/* Below 768 the studio shell stacks the side panels (PlotterShell.module.css): their rails lie flat. */
+@media (max-width: 767px) {
   .tracesSidebar {
     max-height: none;
     height: auto;
@@ -1539,6 +1533,16 @@
   .runList,
   .traceList {
     max-height: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .stageRow,
+  .stageRowCollapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stageCard {
+    order: -1;
   }
   .calcForm {
     grid-template-columns: minmax(0, 1fr);

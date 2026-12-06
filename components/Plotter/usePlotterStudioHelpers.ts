@@ -436,22 +436,6 @@ export function removeSelectedItemsPatch(
   };
 }
 
-export function resolveStudioGridClass(
-  studio: Record<string, string>,
-  leftCollapsed: boolean,
-  rightCollapsed: boolean
-): string {
-  const mod =
-    leftCollapsed && rightCollapsed
-      ? studio.studioGridBothCollapsed
-      : leftCollapsed
-        ? studio.studioGridLeftCollapsed
-        : rightCollapsed
-          ? studio.studioGridRightCollapsed
-          : '';
-  return mod ? `${studio.studioGrid} ${mod}` : studio.studioGrid;
-}
-
 /** The new channel a formula is kept in (the core adds it with the values) and its trace. */
 export function buildDerivedTrace(opts: {
   baseDs: DatasetShell;

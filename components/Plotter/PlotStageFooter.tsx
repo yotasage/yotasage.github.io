@@ -363,13 +363,14 @@ export default function PlotStageFooter({
             </span>
           )}
         </div>
-        <div className={styles.readoutHint}>
-          {hoveredTraceLabel
-            ? `${hoveredTraceLabel} — click to select or drag to subplot`
-            : hoverReadout
-              ? `x = ${formatEng(hoverReadout.hx, xUnit)} · y = ${formatEng(hoverReadout.hy, activeTrace?.config.unit ?? '')}`
-              : t('plotter.hint.mouse')}
-        </div>
+        {/* The mouse hint itself is on the shell's status line (U1b); this line shows only a hover description. */}
+        {(hoveredTraceLabel || hoverReadout) && (
+          <div className={styles.readoutHint}>
+            {hoveredTraceLabel
+              ? `${hoveredTraceLabel} — click to select or drag to subplot`
+              : `x = ${formatEng(hoverReadout!.hx, xUnit)} · y = ${formatEng(hoverReadout!.hy, activeTrace?.config.unit ?? '')}`}
+          </div>
+        )}
       </div>
 
       {/* Compact Single-Row Bounds Bar (2×2 max on narrow viewports) + Reset & FFT Actions */}

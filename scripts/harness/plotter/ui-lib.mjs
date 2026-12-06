@@ -75,8 +75,14 @@ export async function launchBrowser(args = []) {
 }
 
 /** A fresh context (empty storage) and page on the plotter, with the recorders attached; waits for the first autosave. */
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null } = {}) {
+// The studio shell's stored layout (U1b) each area starts from: the Inspector open, as every area before U1b was
+// written for (the shell opens it only on a selection when no layout is stored). `layout: null` starts with none.
+export const LAYOUT_KEY = 'ys.plotter.layout.v1';
+export const INSPECTOR_OPEN = '{"rightOpen":true}';
+
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null, layout = INSPECTOR_OPEN } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
+  if (layout) await context.addInitScript(([k, v]) => { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, v); } catch { /* opaque origin */ } }, [LAYOUT_KEY, layout]);
   // WebKit knows no clipboard permissions (asking breaks the context): not asked there.
   if (BROWSER !== 'webkit') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const page = await context.newPage();

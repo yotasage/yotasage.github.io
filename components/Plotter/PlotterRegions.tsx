@@ -10,9 +10,8 @@ import type { PlotterController } from './usePlotterController';
 
 /*
  * The plotter's regions (U1a): each takes the controller (usePlotterController) and wires one region's panels to it, so
- * the studio shell (U1b, design.md §3) can place them without touching logic. Today's layout is in PlotterTool.tsx:
- * left panel | stage (toolbar, canvas, footer; the load card over it) and dock below it | right Inspector, then the
- * dialogs and toasts.
+ * the studio shell (PlotterShell.tsx, U1b, design.md §3) places them: toolbar row; left panel | stage (canvas and footer,
+ * the load card over it) | right Inspector; the dock; the status line; then the dialogs and toasts.
  */
 
 interface RegionProps {
@@ -135,7 +134,7 @@ export function PlotterFooterRegion({ c }: RegionProps) {
   );
 }
 
-/** Stage: the load card over the canvas card, which holds the toolbar and footer regions around the canvas. */
+/** Stage: the load card over the canvas card, which holds the footer region below the canvas (the toolbar is the shell's row, U1b). */
 export function PlotterStageRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
   return (
@@ -158,7 +157,7 @@ export function PlotterStageRegion({ c }: RegionProps) {
         isFullscreen={ui.isFullscreen}
         onFullscreenChange={ui.setIsFullscreen}
         itemTextInputRef={ui.itemTextInputRef}
-        toolbar={<PlotterToolbarRegion c={c} />}
+        toolbar={null}
         footer={<PlotterFooterRegion c={c} />}
         onSelectTrace={c.selectTraceOnly}
         onToggleTraceVisibility={edits.handleToggleTraceVisibility}
@@ -182,6 +181,19 @@ export function PlotterStageRegion({ c }: RegionProps) {
         onAnnotateRiseTime={edits.handleAnnotateRiseTime}
         onSendToFft={edits.handleSendToFft}
       />
+    </>
+  );
+}
+
+/** Status line (U1b: the hint strip that was under the minimap and the readout bar's mouse hint; U3 gives it its content): the undo status, else the gesture hints. */
+export function PlotterStatusRegion({ c }: RegionProps) {
+  const { status, flashed } = c.sess.stage;
+  return status ? (
+    <span role="status" data-testid="plotter-undo-status" data-flashed={flashed}>{status}</span>
+  ) : (
+    <>
+      <span>{c.t('plotter.studio.middlePanHint')}</span>
+      <span>{c.t('plotter.hint.mouse')} · {c.t('plotter.studio.cursorHint')}</span>
     </>
   );
 }

@@ -1,56 +1,44 @@
 import styles from '../../styles/Plotter.module.css';
-import studio from '../../styles/PlotterStudio.module.css';
 import { ExamplesGallery, PlotterGuide } from './lazy';
-import { PlotterDockRegion, PlotterLeftRegion, PlotterOverlays, PlotterRightRegion, PlotterStageRegion } from './PlotterRegions';
+import PlotterShell from './PlotterShell';
+import PlotterTitleBar from './PlotterTitleBar';
+import type { PlotterWorkspaceId } from './PlotterTitleBar';
 import { usePlotterController } from './usePlotterController';
-import { resolveStudioGridClass } from './usePlotterStudioHelpers';
 
-export type PlotterWorkspaceId = 'workbench' | 'examples' | 'guide';
+export type { PlotterWorkspaceId } from './PlotterTitleBar';
 
 interface PlotterToolProps {
   workspace: PlotterWorkspaceId;
   onWorkspaceChange: (ws: PlotterWorkspaceId) => void;
-  wideView: boolean;
 }
 
 /**
- * The plotter's layout (U1a): the controller holds the state and handlers (usePlotterController), the regions wire
- * the panels to it (PlotterRegions.tsx), and this component only places them. The studio shell (U1b) replaces the grid.
+ * The plotter's page body: the controller holds the state and handlers (usePlotterController, U1a), the studio shell
+ * places the regions (PlotterShell, U1b), and the Examples and Guide workspaces sit under the same title bar.
  */
-export default function PlotterTool({ workspace, onWorkspaceChange, wideView }: PlotterToolProps) {
+export default function PlotterTool({ workspace, onWorkspaceChange }: PlotterToolProps) {
   const c = usePlotterController(onWorkspaceChange);
-  const { t, ui } = c;
-  const mainClass = wideView ? styles.pageMainWide : styles.pageMain;
+  const { t } = c;
+  const titleBar = (
+    <PlotterTitleBar
+      workspace={workspace}
+      onWorkspaceChange={onWorkspaceChange}
+      workspaceName={workspace === 'workbench' ? c.sess.figure.title.trim() : ''}
+    />
+  );
 
-  if (workspace === 'examples') {
-    return (
-      <main id="main-content" className={mainClass}>
-        <ExamplesGallery title={t('plotter.examples.title')} subtitle={t('plotter.examples.subtitle')} items={c.edits.exampleItems} defaultActionLabel={t('plotter.ws.workbench')} onSelect={c.data.loadPresetById} />
-      </main>
-    );
-  }
-
-  if (workspace === 'guide') {
-    return (
-      <main id="main-content" className={mainClass}>
-        <PlotterGuide />
-      </main>
-    );
-  }
+  if (workspace === 'workbench') return <PlotterShell c={c} titleBar={titleBar} />;
 
   return (
-    <main id="main-content" className={mainClass}>
-      <div className={styles.workbench}>
-        <div className={resolveStudioGridClass(studio, ui.leftCollapsed, ui.rightCollapsed)} data-testid="plotter-stage-row">
-          <PlotterLeftRegion c={c} />
-          <div className={studio.studioCenter} style={{ position: 'relative' }}>
-            <PlotterStageRegion c={c} />
-            <PlotterDockRegion c={c} />
-          </div>
-          <PlotterRightRegion c={c} />
-        </div>
-      </div>
-      <PlotterOverlays c={c} />
-    </main>
+    <>
+      {titleBar}
+      <main id="main-content" className={styles.pageMain}>
+        {workspace === 'examples' ? (
+          <ExamplesGallery title={t('plotter.examples.title')} subtitle={t('plotter.examples.subtitle')} items={c.edits.exampleItems} defaultActionLabel={t('plotter.ws.workbench')} onSelect={c.data.loadPresetById} />
+        ) : (
+          <PlotterGuide />
+        )}
+      </main>
+    </>
   );
 }

@@ -103,4 +103,9 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.load.rereadKeep': 'Behold som de er',
   'plotter.load.rereadMissing': '{count} åpne datasett ble ikke åpnet fra en fil i dette besøket (gjenopprettet etter en ny innlasting, et eksempel eller limt inn tekst): åpne filen på nytt for å lese den med den nye presisjonen.',
   'plotter.load.rereadDone': 'Leste {count} filer på nytt med den nye presisjonen',
+  'plotter.shell.splitLeft': 'Endre bredden på Data og lag (piltaster; Enter eller dobbeltklikk skjuler eller viser panelet)',
+  'plotter.shell.splitRight': 'Endre bredden på inspektøren (piltaster; Enter eller dobbeltklikk skjuler eller viser panelet)',
+  'plotter.shell.splitDock': 'Endre høyden på analysepanelet (piltaster; Enter eller dobbeltklikk skjuler eller viser det)',
+  'plotter.shell.dockOpen': 'Vis analysepanelet',
+  'plotter.shell.dockClose': 'Skjul analysepanelet',
 };

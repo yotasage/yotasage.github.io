@@ -44,6 +44,12 @@ const selectRow = async (page, i) => {
   const st = await settle(page, before, (s) => s.selectedTraceId === want);
   if (!st.ok) throw new Error(`trace ${i + 1} not selected`);
 };
+/** Opens the right Inspector when the shell has it closed (U1b: closed on a first visit, an overlay below 1280 px). */
+const openInspector = async (page) => {
+  if (await page.$('[data-testid=plotter-right-inspector]')) return;
+  await jsClick(page, '[data-testid=plotter-toggle-right-drawer]');
+  await page.waitForSelector('[data-testid=plotter-right-inspector]', { state: 'attached', timeout: 5000 });
+};
 const LANE = '[data-testid=plotter-right-inspector] select:has(option[value="0"]):has(option[value="3"])';
 const DATA_BUSY = () => [...(document.querySelector('[data-testid=plotter-data-panel]')?.querySelectorAll('button') ?? [])].some((b) => b.disabled);
 
@@ -69,6 +75,7 @@ const STATES = {
     async run(page) {
       for (const [row, lane] of [[1, '1'], [2, '2']]) {
         await selectRow(page, row);
+        await openInspector(page);
         const before = await readState(page);
         await choose(page, LANE, lane);
         if (!(await settle(page, before, (s) => s.traces[row].subplot === Number(lane))).ok) throw new Error(`trace ${row + 1} not moved to lane ${Number(lane) + 1}`);
@@ -93,16 +100,27 @@ const STATES = {
     },
   },
   analysis: {
-    how: 'stand-in (no Analysis dock yet): the Analysis card under the plot (its first tab, Cursors & scope) scrolled to the top of the viewport',
+    how: 'the Analysis dock (U1b) opened by its first tab, Cursors & scope',
     async run(page) {
       const ok = await page.evaluate(() => {
-        const tab = [...document.querySelectorAll('[role=tab]')].find((e) => /Cursors & scope/.test(e.textContent));
-        const card = tab?.closest('section');
-        if (!card) return false;
-        card.scrollIntoView({ block: 'start' });
+        const tab = [...document.querySelectorAll('#plotter-dock [role=tab]')].find((e) => /Cursors & scope/.test(e.textContent));
+        if (!tab) return false;
+        tab.click();
         return true;
       });
-      if (!ok) throw new Error('Analysis card not found');
+      if (!ok) throw new Error('Analysis dock tab not found');
+      await page.waitForSelector('[data-testid=plotter-shell][data-dock-open]', { state: 'attached', timeout: 5000 });
+    },
+  },
+  inspector: {
+    how: 'the right Inspector opened with the toolbar button (U1b: beside the canvas from 1280 px, over it at 1024)',
+    async run(page) { await openInspector(page); },
+  },
+  fullscreen: {
+    how: 'the fullscreen button of the toolbar (U1b: title bar, side panels and dock hidden)',
+    async run(page) {
+      if (!(await jsClick(page, '[data-testid=plotter-toggle-fullscreen]'))) throw new Error('no fullscreen button');
+      await page.waitForSelector('[data-testid=plotter-shell][data-fullscreen]', { state: 'attached', timeout: 5000 });
     },
   },
   export: {
