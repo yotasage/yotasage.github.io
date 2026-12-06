@@ -125,3 +125,9 @@ Stream large text files (`File.stream()`, `TextDecoderStream`) and binary reader
 Chunks of architecture §11 loaded on first use, with a small inline progress where a chunk takes noticeable time.
 
 **Done when:** B-JS and B-START pass; each lazy feature works on first use in `npm run ui`; `npm run verify` passes.
+
+### P5b: Site-wide first-load trim (site, then page)
+
+Added by the coordinator on 2026-12-06: after P5 and N1r the plotter's first load was 282.0 kB gzip against B-JS ≤ 282 kB, and about 176 kB of it is code every page of the site loads (notes-P5.md: React and Next.js 75 kB, the site-wide i18n of `common`, `home` and `pdfTools` 27 kB, the PDF tool list 12 kB, `page-meta.json` and citations 30 kB). Move what a page does not need for its first paint out of `_app` and the shared components: the footer's per-route date, commit and hash without shipping every route's metadata, the citation code on first use of Cite, each tool's strings and lists only on the pages that use them. Every page of the site keeps working and looks the same.
+
+**Done when:** B-JS has at least 30 kB of headroom; the first load of `/`, `/text-case/main` and `/pdf/main` is measured before and after and none grows; the footer, Cite dialog, language switch and home page work on every route; `npm run verify` passes, and the plotter, resistor, Smith chart, EM simulation, calculator, PDF and QR harnesses' quick checks still pass.
