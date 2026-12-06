@@ -45,8 +45,6 @@ export interface InspectorProps {
   onSelectSpan: (id: string) => void;
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
-  /** The selected marker's label, text box's text or span's label: focused after a text box is placed or an item double-clicked. */
-  itemTextRef: { current: HTMLTextAreaElement | HTMLInputElement | null };
 }
 
 export type InspectorTarget =

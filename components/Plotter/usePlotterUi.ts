@@ -30,7 +30,6 @@ export function usePlotterUi() {
   const [traceInspected, setTraceInspected] = useState(false);
   const [tool, setTool] = useState<InteractionTool>('cursors');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const itemTextInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   // The phone layout (U5a), set by the shell: there a canvas selection offers the Inspector sheet instead of opening it.
   const phoneRef = useRef(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -80,7 +79,7 @@ export function usePlotterUi() {
   return {
     selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem,
     sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, traceInspected, setTraceInspected,
-    tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef, phoneRef,
+    tool, setTool, isFullscreen, setIsFullscreen, phoneRef,
     isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, rangeScope, setRangeScope, copiedPng, setCopiedPng,
     toasts, pushToast,
     exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, notice, showNotice, dataTableOpen, setDataTableOpen,

@@ -1,7 +1,8 @@
 /**
  * The plot by keyboard (U6a, ux.md §11, D31). The canvas is one tab stop; while it has the focus Tab and Shift+Tab
  * walk its items (canvasItems of lib/plotter/canvasKeys.ts: cursors, markers, text boxes and arrows, regions) and the
- * focus leaves after the last; Enter opens the selected item in the Inspector; arrow keys move it one pixel step
+ * focus leaves after the last; Enter or F2 edits a text box's, arrow's or marker's text in place (X3b), Enter opens
+ * other items in the Inspector; arrow keys move the selected item one pixel step
  * (Shift: ten): a cursor as its drag does (not undoable, D3), a marker, text box, arrow or region as one undo entry per
  * burst of keys (committed on key release or blur); with nothing selected Left/Right pan and + / − zoom in X (the
  * zoom history's nudge). Delete and Escape stay with the stage's key handler. The text alternative (figure, traces and
@@ -30,6 +31,8 @@ interface Options {
   onSelectItem: (item: SelectedCanvasItem | null) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onInspect: () => void;
+  /** X3b: opens the inline editor on a text box, arrow or marker; false for items without text. */
+  onEditText: (item: SelectedCanvasItem) => boolean;
 }
 
 const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
@@ -79,9 +82,11 @@ export function useCanvasKeyboard(o: Options) {
       return;
     }
     fresh.current = false;
-    if (e.key === 'Enter' && c.selectedItem) {
+    if ((e.key === 'Enter' || e.key === 'F2') && c.selectedItem) {
       e.preventDefault();
-      c.onInspect();
+      endBurst();
+      // Enter and F2 edit a text box's, arrow's or marker's text in place (X3b); Enter opens other items in the Inspector.
+      if (!c.onEditText(c.selectedItem) && e.key === 'Enter') c.onInspect();
       return;
     }
     const dir = ARROWS[e.key];
@@ -166,5 +171,12 @@ export function useCanvasKeyboard(o: Options) {
     window.clearTimeout(liveTimer.current);
   }, []);
 
-  return { onKeyDown, onKeyUp, onFocus, onBlur, refreshSummary, summaryRef, liveRef };
+  /** Back from the inline editor by key (X3b): the focus returns with the selection kept, so Tab goes on from it. */
+  const refocus = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    fresh.current = false;
+  }, []);
+
+  return { onKeyDown, onKeyUp, onFocus, onBlur, refocus, refreshSummary, summaryRef, liveRef };
 }

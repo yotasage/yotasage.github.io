@@ -33,7 +33,7 @@ export function spanParts(p: InspectorProps, sp: ShadedSpanItem, t: T): Parts {
     appearance: (
       <>
         <Field label={t('plotter.inspector.label')}>
-          <input ref={(el) => { p.itemTextRef.current = el; }} type="text" className={styles.input} data-testid="span-label-input" placeholder={follow ? t('plotter.inspector.autoLabel') : ''} value={sp.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
+          <input type="text" className={styles.input} data-testid="span-label-input" placeholder={follow ? t('plotter.inspector.autoLabel') : ''} value={sp.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
         </Field>
         <Field label={t('plotter.inspector.showLabel')}>
           <input type="checkbox" data-testid="span-show-label-toggle" checked={sp.showLabel !== false} onChange={(e) => up({ showLabel: e.target.checked })} />

@@ -77,7 +77,7 @@ export const KEY_TABLE: readonly KeyEntry[] = [
   { id: 'marker.pit', keys: ['Shift+[', 'Shift+]'], label: 'plotter.keys.markerPit', group: 'marker' },
   // U6a: the plot with the focus (components/Plotter/useCanvasKeyboard.ts handles these on the canvas itself).
   { id: 'canvas.items', keys: ['Tab', 'Shift+Tab'], label: 'plotter.keys.canvasItems', group: 'canvas', match: false },
-  { id: 'canvas.inspect', keys: ['Enter'], label: 'plotter.keys.canvasInspect', group: 'canvas', match: false },
+  { id: 'canvas.inspect', keys: ['Enter', 'F2'], label: 'plotter.keys.canvasInspect', group: 'canvas', match: false },
   { id: 'canvas.nudge', keys: ['Arrows', 'Shift+Arrows'], label: 'plotter.keys.canvasNudge', group: 'canvas', match: false },
   { id: 'canvas.pan', keys: ['Left', 'Right'], label: 'plotter.keys.canvasPan', group: 'canvas', match: false },
   // The wheel (D38, ux.md §2): every wheel action needs a modifier; usePlotWheel.ts.

@@ -39,7 +39,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.keys.groupMouse': 'Mus',
   'plotter.keys.groupCanvas': 'Plott (når det har fokus)',
   'plotter.keys.canvasItems': 'Neste / forrige element i plottet',
-  'plotter.keys.canvasInspect': 'Åpne det valgte elementet i Inspektøren',
+  'plotter.keys.canvasInspect': 'Rediger teksten til det valgte elementet (andre: åpne Inspektøren)',
   'plotter.keys.canvasNudge': 'Flytt det valgte elementet ett steg (Shift: ti)',
   'plotter.keys.canvasPan': 'Uten utvalg: panorer i X (Shift: et halvt plott)',
   'plotter.keys.toolCursors': 'Markører og utvalg',

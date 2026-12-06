@@ -72,7 +72,7 @@ export function markerParts(p: InspectorProps, m: PlotMarker, t: T): Parts {
     appearance: (
       <>
         <Field label={t('plotter.inspector.label')}>
-          <input ref={(el) => { p.itemTextRef.current = el; }} type="text" className={styles.input} data-testid="plotter-inspector-label" value={m.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
+          <input type="text" className={styles.input} data-testid="plotter-inspector-label" value={m.label ?? ''} onChange={(e) => up({ label: e.target.value })} />
         </Field>
         <Field label={t('plotter.inspector.color')} group>
           <ColorSwatchPicker ariaLabel={t('plotter.inspector.color')} testId="plotter-inspector-color" value={m.color || '#059669'} onChange={(hex) => up({ color: hex })} />
@@ -134,7 +134,7 @@ export function annotationParts(p: InspectorProps, a: PlotAnnotation, t: T): Par
     appearance: (
       <>
         <Field label={t('plotter.inspector.text')} tall>
-          <textarea ref={(el) => { p.itemTextRef.current = el; }} rows={box ? 3 : 2} className={styles.textarea} data-testid="textbox-props-textarea" placeholder={t('plotter.inspector.textPlaceholder')} value={a.text} onChange={(e) => up({ text: e.target.value })} />
+          <textarea rows={box ? 3 : 2} className={styles.textarea} data-testid="textbox-props-textarea" placeholder={t('plotter.inspector.textPlaceholder')} value={a.text} onChange={(e) => up({ text: e.target.value })} />
         </Field>
         <Field label={t('plotter.inspector.color')} group>
           <ColorSwatchPicker ariaLabel={t('plotter.inspector.color')} testId="plotter-inspector-color" value={a.color || (box ? theme.fg : theme.cursorA)} onChange={(hex) => up({ color: hex })} />

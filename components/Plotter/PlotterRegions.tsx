@@ -81,7 +81,6 @@ export function PlotterStageRegion({ c, onOpenMeasure, phone }: RegionProps & { 
         onToolChange={ui.setTool}
         isFullscreen={ui.isFullscreen}
         onFullscreenChange={ui.setIsFullscreen}
-        itemTextInputRef={ui.itemTextInputRef}
         onSelectTrace={c.selectTraceOnly}
         onToggleTraceVisibility={edits.handleToggleTraceVisibility}
         onSelectItem={ui.handleSelectCanvasItem}
@@ -174,7 +173,6 @@ export function PlotterRightRegion({ c }: RegionProps) {
       onSelectSpan={(id) => ui.handleSelectCanvasItem({ kind: 'span', id })}
       onResetZoom={sess.resetView}
       onClearHomeLimits={sess.clearHomeLimits}
-      itemTextRef={ui.itemTextInputRef}
     />
   );
 }

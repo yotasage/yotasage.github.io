@@ -17,7 +17,7 @@ const span = (d) => d[1] - d[0];
 const rel = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
 
 /** Touches at page coordinates: CDP in Chromium, pointer events of type touch on the canvas in WebKit. */
-async function toucher(page, context) {
+export async function toucher(page, context) {
   if (BROWSER !== 'webkit') {
     const cdp = await context.newCDPSession(page);
     const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i + 1 })) });

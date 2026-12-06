@@ -1,5 +1,5 @@
 import { IconUploadCloud as UploadCloud } from './PlotterIcons';
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotOverlayCanvas } from '../../lib/plotter/engine';
@@ -27,6 +27,7 @@ import {
   InteractionTool,
   PlotMarker,
   formatEng,
+  resolvePlotTheme,
 } from '../../lib/plotter/types';
 import { zoomAround } from '../../lib/plotter/wheel';
 import { useI18n } from '../../lib/ui/i18n';
@@ -34,13 +35,14 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
-import { AxisPopover, CanvasContextMenu, FloatingSelectionBar, MeasureChips } from './lazy';
+import { AxisPopover, CanvasContextMenu, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
 import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import { useCanvasTouch } from './useCanvasTouch';
 import { useCanvasKeyboard } from './useCanvasKeyboard';
+import { useItemTextEdit } from './useItemTextEdit';
 import { useRegisterActions, type PlotActionsRef } from './usePlotKeys';
 import { usePlotWheel } from './usePlotWheel';
 import type { PlotHostLink } from './usePlotHost';
@@ -69,7 +71,6 @@ interface PlotCanvasStageProps {
   isFullscreen: boolean;
   onFullscreenChange: Dispatch<SetStateAction<boolean>>;
   /** The Inspector's text field, focused by the canvas's text tool. */
-  itemTextInputRef: MutableRefObject<HTMLTextAreaElement | HTMLInputElement | null>;
   onSelectTrace: (id: string) => void;
   onToggleTraceVisibility: (traceId: string, soloAlt?: boolean) => void;
   onSelectItem: (item: SelectedCanvasItem | null, additive?: boolean) => void;
@@ -127,7 +128,6 @@ export default function PlotCanvasStage({
   onToolChange: setTool,
   isFullscreen,
   onFullscreenChange: setIsFullscreen,
-  itemTextInputRef,
   onSelectTrace,
   onToggleTraceVisibility,
   onSelectItem,
@@ -335,10 +335,15 @@ export default function PlotCanvasStage({
   // Layer 1 (Base Plot): drawn by the data host's core (P3c1) and presented here with the overlay on the frame's layout.
   // A new frame is asked for ONLY when traces, figure, canvasSize, site theme, Mini-FFT cursor window or hovered trace
   // changes; the host keeps one in flight and sends the newest request when it returns.
+  // Inline editing of text boxes, arrow labels and marker labels (X3b): one undo entry per edit.
+  const itemText = useItemTextEdit(figure);
+  const itemFieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const itemCommitRef = useRef<(() => void) | null>(null);
   const keyboard = useCanvasKeyboard({
     layoutRef, figure, cursors, selectedItem, xUnit, drag: history.drag, t,
-    onSelectItem, onUpdateCursors, onInspect: onInspectSelection,
-  });  const tracesRef = useRef(traces);
+    onSelectItem, onUpdateCursors, onInspect: onInspectSelection, onEditText: (item) => itemText.open(item),
+  });
+  const tracesRef = useRef(traces);
   tracesRef.current = traces;
   useEffect(() => {
     plotHost.setPresenter((image, snap, moved) => {
@@ -417,7 +422,7 @@ export default function PlotCanvasStage({
     spanDraftRef,
     snapGuidesRef,
     traceDragRef,
-    itemTextInputRef,
+    onEditItemText: itemText.open,
     traces,
     activeTrace,
     selectedTraceId,
@@ -592,7 +597,17 @@ export default function PlotCanvasStage({
     >
       <div className={studio.stageBodyRow}>
         <div className={studio.canvasColumn}>
-          <div ref={wrapRef} className={studio.canvasViewport}>
+          <div
+            ref={wrapRef}
+            className={studio.canvasViewport}
+            // A click away from the inline editor commits it before the click acts (X3b).
+            onPointerDownCapture={(e) => {
+              preloadItemTextEditor();
+              if (e.target !== itemFieldRef.current) itemCommitRef.current?.();
+            }}
+            onFocusCapture={preloadItemTextEditor}
+            onPointerEnter={preloadItemTextEditor}
+          >
             <canvas
               ref={baseCanvasRef}
               className={styles.canvasBase}
@@ -692,6 +707,28 @@ export default function PlotCanvasStage({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') commitInlineEdit();
                   else if (e.key === 'Escape') setInlineEdit(null);
+                }}
+              />
+            )}
+
+            {itemText.edit && (
+              <ItemTextEditor
+                key={`${itemText.edit.kind}:${itemText.edit.id}`}
+                edit={itemText.edit}
+                figure={figure}
+                layout={layoutRef.current}
+                theme={resolvePlotTheme(figure.theme, isSiteDark)}
+                width={canvasSize.width}
+                height={canvasSize.height}
+                t={t}
+                fieldRef={itemFieldRef}
+                commitRef={itemCommitRef}
+                drag={history.drag}
+                onUpdateFigure={onUpdateFigure}
+                onSelectItem={onSelectItem}
+                onDone={(byKey) => {
+                  itemText.close();
+                  if (byKey) keyboard.refocus(overlayCanvasRef.current);
                 }}
               />
             )}

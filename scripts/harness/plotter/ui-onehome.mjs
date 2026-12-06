@@ -146,14 +146,14 @@ export async function runOneHome(browser, base) {
       await page.keyboard.press('Escape');
     } else expect('one home: setup, the Marker tool places a marker', ['no marker added']);
 
-    // A text box (Text box tool): the Inspector's text field gets the focus (the footer's copy is gone).
+    // A text box (Text box tool): its text is typed in the inline editor on the canvas (X3b; the Inspector keeps its field).
     await page.click('[data-testid=plotter-tool-textbox]');
     const pa = await hover(page, 0.3, 0.3);
     b = await readState(page);
     await page.mouse.click(pa.x, pa.y);
     st = await settle(page, b, (s) => s.figure.annotations.length > b.figure.annotations.length);
-    const focused = await waitFor(page, () => page.evaluate(() => document.activeElement?.dataset?.testid === 'textbox-props-textarea'), 3000);
-    expect('a new text box puts the focus in the Inspector\'s text field', [focused ? '' : `focus on ${await page.evaluate(() => document.activeElement?.dataset?.testid || document.activeElement?.tagName)}`]);
+    const focused = await waitFor(page, () => page.evaluate(() => document.activeElement?.dataset?.testid === 'plotter-item-editor'), 3000);
+    expect('a new text box puts the focus in the inline editor on the canvas (X3b)', [focused ? '' : `focus on ${await page.evaluate(() => document.activeElement?.dataset?.testid || document.activeElement?.tagName)}`]);
     await judge(page, 'a text box selected', ['text box text', 'item colour', 'item delete', ...TOOLBAR], ['figure title', 'marker badge']);
     await page.evaluate(() => document.activeElement?.blur?.());
     await page.click('[data-testid=plotter-tool-cursors]');

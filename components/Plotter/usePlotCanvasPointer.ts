@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useRef } from 'react';
 import { POINTER_DRAGS } from '../../lib/plotter/session';
-import { gestureLabel } from '../../lib/plotter/undoLabels';
+import { figurePatchLabel, gestureLabel } from '../../lib/plotter/undoLabels';
 import {
   findNearestAnalogSubplotAtY,
   hitTestAnyCursor,
@@ -51,7 +51,6 @@ import { contextMenuAt, hoverAt, hoverMove, markerAt, releaseMarkerPin, snapPoin
 import {
   buildYLimitPatch,
   computeAlignmentSnap,
-  focusItemText,
   panDomainByPixels,
   resolveIdleHoverCursor,
 } from './canvasPointerHelpers';
@@ -73,7 +72,8 @@ export interface UsePlotCanvasPointerArgs {
   spanDraftRef: React.MutableRefObject<SpanDraft | null>;
   snapGuidesRef: React.MutableRefObject<SnapGuidesOverlay | null>;
   traceDragRef: React.MutableRefObject<TraceDragOverlay | null>;
-  itemTextInputRef: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
+  /** X3b: opens the inline editor on a text box, arrow or marker (ItemTextEditor.tsx); `isNew` while placing one. */
+  onEditItemText: (item: SelectedCanvasItem, isNew?: boolean) => boolean;
   traces: PageTrace[];
   activeTrace: PageTrace | null;
   selectedTraceId: string | null;
@@ -134,7 +134,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     spanDraftRef,
     snapGuidesRef,
     traceDragRef,
-    itemTextInputRef,
+    onEditItemText,
     traces,
     selectedTraceId,
     selectedItem,
@@ -359,9 +359,14 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         subplot: sub.index,
         yAxis: 'left',
       };
-      onUpdateFigure({ annotations: [...figure.annotations, newAnnot] });
+      // Placing and the first edit of its text are one gesture, so one undo entry (X3b, ItemTextEditor.tsx). No
+      // mouse-down follows, so the press does not move the focus from the editor to the canvas.
+      e.preventDefault();
+      const patch = { annotations: [...figure.annotations, newAnnot] };
+      history.begin(figurePatchLabel(figure, patch));
+      history.update(patch);
       onSelectItem({ kind: 'annotation', id: newAnnot.id });
-      focusItemText(itemTextInputRef);
+      onEditItemText({ kind: 'annotation', id: newAnnot.id }, true);
       return;
     }
 
@@ -885,9 +890,11 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           subplot: sub.index,
           yAxis: drag.yAxis,
         };
-        onUpdateFigure({ annotations: [...figure.annotations, newArrow] });
+        const patch = { annotations: [...figure.annotations, newArrow] };
+        history.begin(figurePatchLabel(figure, patch));
+        history.update(patch);
         onSelectItem({ kind: 'annotation', id: newArrow.id });
-        focusItemText(itemTextInputRef);
+        onEditItemText({ kind: 'annotation', id: newArrow.id }, true);
       }
       scheduleOverlayRedraw();
       return;
@@ -936,14 +943,14 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const mkHit = hitTestMarker(px, py, figure.markers, layout);
     if (mkHit) {
       onSelectItem({ kind: 'marker', id: mkHit.marker.id });
-      focusItemText(itemTextInputRef);
+      onEditItemText({ kind: 'marker', id: mkHit.marker.id });
       return;
     }
 
     const anHit = hitTestAnnotation(px, py, figure.annotations, layout);
     if (anHit) {
       onSelectItem({ kind: 'annotation', id: anHit.annotation.id });
-      focusItemText(itemTextInputRef);
+      onEditItemText({ kind: 'annotation', id: anHit.annotation.id });
       return;
     }
 

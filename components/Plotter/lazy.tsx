@@ -19,6 +19,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import load from '../../styles/PlotterLoad.module.css';
 import type ExamplesGalleryComponent from '../UI/ExamplesGallery';
 import type StartScreenComponent from './StartScreen';
+import type ItemTextEditorComponent from './ItemTextEditor';
 import type AnalysisPanelComponent from './AnalysisPanel';
 import type AxisPopoverComponent from './AxisPopover';
 import type CanvasContextMenuComponent from './CanvasContextMenu';
@@ -62,6 +63,21 @@ export function preloadStartScreen(): void {
   // @ts-expect-error TS2835, see above.
   void import('./StartScreen').catch(() => undefined);
 }
+
+/** The inline editor's chunk (X3b), fetched at the first press or focus on the plot so a double click finds it. */
+let itemEditorAsked = false;
+export function preloadItemTextEditor(): void {
+  if (itemEditorAsked) return;
+  itemEditorAsked = true;
+  // @ts-expect-error TS2835, see above.
+  void import('./ItemTextEditor').catch(() => { itemEditorAsked = false; });
+}
+
+export const ItemTextEditor = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./ItemTextEditor') as Promise<{ default: typeof ItemTextEditorComponent }>,
+  { ssr: false },
+) as typeof ItemTextEditorComponent;
 
 export const StartScreen = dynamic(
   // @ts-expect-error TS2835, see above.

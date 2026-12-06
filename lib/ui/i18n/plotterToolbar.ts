@@ -37,7 +37,7 @@ export const en = {
   'plotter.keys.groupMouse': 'Mouse',
   'plotter.keys.groupCanvas': 'Plot (when it has the focus)',
   'plotter.keys.canvasItems': 'Next / previous item on the plot',
-  'plotter.keys.canvasInspect': 'Open the selected item in the Inspector',
+  'plotter.keys.canvasInspect': 'Edit the text of the selected item (others: open the Inspector)',
   'plotter.keys.canvasNudge': 'Move the selected item one step (Shift: ten)',
   'plotter.keys.canvasPan': 'Nothing selected: pan in X (Shift: half a plot)',
   'plotter.keys.toolCursors': 'Cursors and selection',

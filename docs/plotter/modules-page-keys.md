@@ -26,7 +26,31 @@ Part of the page's module map ([modules-page.md](modules-page.md)), as of X3a (2
   of `usePlotCanvasPointer.ts` first, else clear and back to Cursors), the marker brackets (only with a selected
   marker); [PlotStageToolbar.tsx](../../components/Plotter/PlotStageToolbar.tsx) open (its file input) and paste.
 - [useCanvasKeyboard.ts](../../components/Plotter/useCanvasKeyboard.ts): the focused plot keeps Tab, Enter and the
-  arrows (U6a); `+`/`-` moved to the table.
+  arrows (U6a); `+`/`-` moved to the table. X3b: Enter or F2 on a selected text box, arrow or marker opens the inline
+  editor (`onEditText`), Enter on other items the Inspector; `refocus` gives the plot the focus back after the editor
+  closes by key, with the selection kept (Tab goes on from it).
+
+## Inline editing on the canvas (X3b)
+
+- [useItemTextEdit.ts](../../components/Plotter/useItemTextEdit.ts) (1.5 kB, first load): the open edit
+  (`ItemEdit`: `annotation` or `marker`, id, `isNew`), `open(item, isNew)` (false for items without text) and `close`.
+- [ItemTextEditor.tsx](../../components/Plotter/ItemTextEditor.tsx) (10.9 kB, lazy through `lazy.tsx`, fetched at the first
+  pointer enter, press or focus in the canvas viewport): the `plotter-item-editor` textarea laid over the item at its
+  place, font, size, colours and alignment (`boxOf` follows `drawMarkersAndAnnotations`: a text box from its anchor,
+  an arrow's label centred above its tail and growing upwards, a marker's label over its callout box), growing with
+  the text (canvas `measureText`). Enter commits, Shift+Enter is a new line (text boxes, arrow labels), Esc cancels;
+  `applyEdit` makes the end one undo entry: an existing item's edit is one `onUpdateFigure`; a new text box or arrow
+  is the gesture its tool began in `usePlotCanvasPointer.ts` (`drag.begin` + `drag.update` when placed), ended here
+  with `drag.update` + `drag.commit` (placing and typing undo together), `drag.commit` on Esc (kept as placed) or
+  `drag.cancel` when a new text box is left empty. A blur within 350 ms of opening to nowhere (a double tap's own
+  events) gives the focus back.
+- [PlotCanvasStage.tsx](../../components/Plotter/PlotCanvasStage.tsx): mounts the editor keyed by item; the canvas
+  viewport's pointer-down capture commits an open edit before the click acts (`commitRef`). Opened from
+  `usePlotCanvasPointer.ts` (`onEditItemText`): double click (and so the double tap of `useCanvasTouch.ts`) on a
+  marker or annotation, and placing a text box (its pointer-down `preventDefault`s so the mouse-down does not take
+  the focus back to the canvas) or an arrow. The Inspector's text fields stay, but nothing focuses them any more
+  (U2b's `itemTextInputRef` and `focusItemText` are gone). The title and axis-label editor (`setInlineEdit`) is
+  separate and unchanged.
 
 ## The wheel
 
