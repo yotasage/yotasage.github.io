@@ -59,6 +59,11 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
     if (tab) ui.setDockTab(tab);
     L.setDockOpen(true);
   };
+  // A decoded frame clicked on the plot (N10): the dock on Packets, the table selects and scrolls to its row.
+  const openPacket = (hit: { decoderId: string; t: number; tol: number }) => {
+    ui.setPacketFocus({ ...hit });
+    openDock('packets');
+  };
   // A measurement chip on the plot (U4b): the dock on Measurements, that tile scrolled into view with a short ring
   // (the panel's chunk may still be on its way: looked for every 50 ms for up to 2 s).
   const openMeasure = (meas: string) => {
@@ -101,7 +106,7 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
           </div>
           <Splitter label={t('plotter.shell.splitLeft')} props={L.splitter('left')} />
           <div className={shell.stage} data-start={start ? '' : undefined}>
-            <PlotterStageRegion c={c} onOpenMeasure={openMeasure} phone={phone} />
+            <PlotterStageRegion c={c} onOpenMeasure={openMeasure} onPacketHit={openPacket} phone={phone} />
             {start && (
               <StartScreen
                 t={t}

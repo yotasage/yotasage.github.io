@@ -8,6 +8,7 @@
  * `whenIdle()` (also `window.__plotter.whenIdle()` for the harness) resolves once the core is idle and the newest
  * requested frame is on the screen.
  */
+import type { PacketPage, PacketQuery } from '../../lib/plotter/packetView';
 import { useEffect, useMemo } from 'react';
 import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
@@ -470,6 +471,11 @@ export class PlotHostLink {
   async sliceDigital(traceId: string, datasetId: string, channelId: string): Promise<DatasetShell> {
     await this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result');
     return this.shell(datasetId);
+  }
+
+  /** N10: a page of the packet table of the document's decoders (lib/plotter/packets.ts), decoded in the core. */
+  async packets(q: PacketQuery): Promise<PacketPage> {
+    return (await this.job({ type: 'packets', ...q }, 'result')).value as PacketPage;
   }
 
   /** What the page keeps of a dataset in the core (no samples, P3c3b). */

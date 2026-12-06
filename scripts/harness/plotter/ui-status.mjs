@@ -86,7 +86,7 @@ async function checkLine(page, L) {
   await waitFor(page, async () => ((await count(page, `${LINE} [role=tab]`)) ? true : null), 2000);
   expect(`${L.tag}the closed dock takes no row; its tabs on the status line open it on that tab, by mouse and by keyboard`, [
     dock0 === 0 ? '' : `closed dock ${dock0} px high`,
-    tabs.length === 5 && tabs.includes(L.calc) ? '' : `tabs ${tabs.join(', ')}`,
+    tabs.length === 6 && tabs.includes(L.calc) ? '' : `tabs ${tabs.join(', ')}`,
     opened && sel === L.calc ? '' : `opened ${opened}, selected "${sel}"`,
     tabsOpen === 0 ? '' : `${tabsOpen} tab(s) left on the status line with the dock open`,
     byKey ? '' : `Enter on Stats did not open the dock on Stats`,

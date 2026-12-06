@@ -3,6 +3,7 @@ import type { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import type { InteractionTool } from '../../lib/plotter/types';
 import type { SidebarTabId } from './TracesPanel';
 import type { AnalysisTab, RangeScope } from './useAnalysisResults';
+import type { PacketFocus } from './PacketTable';
 
 export interface ToastMsg {
   id: number;
@@ -40,6 +41,8 @@ export function usePlotterUi() {
   /** The measurement range of the dock and the chips on the plot (U4b). */
   const [rangeScope, setRangeScope] = useState<RangeScope>('full');
   const [copiedPng, setCopiedPng] = useState(false);
+  /** N10: the packet table's row a click on a decoder's ribbon asks for (a new object per click). */
+  const [packetFocus, setPacketFocus] = useState<PacketFocus | null>(null);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
 
   const [exportOpen, setExportOpen] = useState(false);
@@ -81,6 +84,7 @@ export function usePlotterUi() {
     sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, traceInspected, setTraceInspected,
     tool, setTool, isFullscreen, setIsFullscreen, phoneRef,
     isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, rangeScope, setRangeScope, copiedPng, setCopiedPng,
+    packetFocus, setPacketFocus,
     toasts, pushToast,
     exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, notice, showNotice, dataTableOpen, setDataTableOpen,
     csvModal, setCsvModal,

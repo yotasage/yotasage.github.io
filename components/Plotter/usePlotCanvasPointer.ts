@@ -1,3 +1,4 @@
+import { packetRibbonAt } from '../../lib/plotter/packetView';
 import type React from 'react';
 import { useRef } from 'react';
 import { POINTER_DRAGS } from '../../lib/plotter/session';
@@ -97,6 +98,8 @@ export interface UsePlotCanvasPointerArgs {
   onUpdateFigure: (patch: Partial<FigureConfig>) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onResetZoom: () => void;
+  /** N10: a click on a decoder's ribbon (the decoder and the time under the pointer) selects its packet table row. */
+  onPacketHit?: (hit: { decoderId: string; t: number; tol: number }) => void;
   /** Gestures on items and view moves (POINTER_DRAGS in lib/plotter/session.ts). */
   drag: DragSink;
   scheduleOverlayRedraw: () => void;
@@ -155,6 +158,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     onUpdateFigure,
     onUpdateCursors,
     onResetZoom,
+    onPacketHit,
     drag: history,
     scheduleOverlayRedraw,
   } = args;
@@ -480,6 +484,15 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
           canvas?.setPointerCapture(e.pointerId);
           return;
         }
+      }
+    }
+
+    // 8b. A decoded frame on a decoder's ribbon (N10): its row in the packet table (no drag; cursors and items first).
+    if (onPacketHit) {
+      const pk = packetRibbonAt(layout, figure.decoders, px, py);
+      if (pk) {
+        onPacketHit(pk);
+        return;
       }
     }
 

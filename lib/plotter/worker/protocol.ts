@@ -8,6 +8,7 @@
  * `checkFigure` and `checkTrace` apply when a file is opened). Unknown types are ignored, never answered.
  */
 
+import type { PacketQuery } from '../packetView';
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
 import type { DatasetShell } from '../data/shell';
@@ -186,7 +187,12 @@ export type Request =
    * An export of the document's traces (P3c3b; `runExport`): the figure as frames send it (`figure` without the view,
    * `view`), the cursors and the format's options. Answered by `exported`.
    */
-  | { v: number; type: 'export'; job: number; format: ExportFormat; figure: FigureConfig; view: FigureView; cursors: CursorState; opts: ExportOpts };
+  | { v: number; type: 'export'; job: number; format: ExportFormat; figure: FigureConfig; view: FigureView; cursors: CursorState; opts: ExportOpts }
+  /**
+   * N10: a page of the packet table (lib/plotter/packets.ts) of the document's enabled decoders, filtered; with `find`
+   * (a click on a decoder's ribbon) or `row`, the page holding that row. Answered by `result` with a `PacketPage`.
+   */
+  | ({ v: number; type: 'packets'; job: number } & PacketQuery);
 
 export type ExportFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'preview';
 export const EXPORT_FORMATS: readonly ExportFormat[] = ['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'csv', 'tsv', 'preview'];

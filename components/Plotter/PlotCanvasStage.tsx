@@ -105,6 +105,8 @@ interface PlotCanvasStageProps {
   rangeScope: RangeScope;
   /** Opens a measurement chip's measurement in the dock's Measurements tab. */
   onOpenMeasure: (meas: string) => void;
+  /** N10: a click on a decoder's ribbon. */
+  onPacketHit?: (hit: { decoderId: string; t: number; tol: number }) => void;
 }
 
 /** The row the measurement chips take at the plot's bottom (20 px chips, 6 px margin, 4 px air), kept clear by the floating bar. */
@@ -154,6 +156,7 @@ export default function PlotCanvasStage({
   onSendToFft,
   rangeScope,
   onOpenMeasure,
+  onPacketHit,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
   // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
@@ -423,6 +426,7 @@ export default function PlotCanvasStage({
     snapGuidesRef,
     traceDragRef,
     onEditItemText: itemText.open,
+    onPacketHit,
     traces,
     activeTrace,
     selectedTraceId,
