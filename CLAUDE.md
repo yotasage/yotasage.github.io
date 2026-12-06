@@ -25,7 +25,11 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   Licences that only forbid changing or selling the files (e.g. BaKoMa CM fonts, Adobe AFM with its notice file kept
   alongside) are fine when the files are served unmodified and free. Every vendored file, including libraries and
   fonts bundled inside a package, is listed on `/licenses`. GPL-only/LGPL-only/AGPL, unknown or missing licences
-  need the owner's decision. The owner approved `occt-import-js` (LGPL-2.1, Open CASCADE) for the 3D viewer, on the condition that it is served
+  need the owner's decision. The owner approved `h5wasm` (2026-12-07; NIST's software licence: keep the notice,
+  credit NIST, mark changes; bundled HDF5 under The HDF Group's BSD-style licence, with its LBNL/LLNL notices) as the
+  site's HDF5 reader for the plotter and any later tool, chosen over `jsfive` for its full HDF5 coverage; serve it
+  unmodified as separate files lazy-loaded from `public/` and list it with every bundled notice on `/licenses`.
+  The owner approved `occt-import-js` (LGPL-2.1, Open CASCADE) for the 3D viewer, on the condition that it is served
   unmodified as separate files from `public/3d/occt/` and listed on `/licenses` with a link to its source.
 
 ## Build and deploy
@@ -226,7 +230,8 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   support@fritzing.org (Fritzing GmbH) asking for permission; the letter is in
   `.local/Breadboard/letter-to-fritzing.md`. **Push nothing of `breadboard` until they answer.** At the start of a
   session, remind the owner to check for a reply if none is recorded here, and ask whether to send a polite reminder
-  after about two weeks (2026-11-29). When they answer: their conditions decide whether to merge and publish, keep
+  after about two weeks (2026-11-29). On 2026-12-07 the owner chose to wait another week before a reminder: ask
+  again from 2026-12-14. When they answer: their conditions decide whether to merge and publish, keep
   it private, or draw our own part pictures (options in `docs/breadboard/notes.md` on the branch, "Licences in plain
   words"; the GPL audit in `docs/breadboard/code-provenance.md`). Then update or remove this note.
 
