@@ -9,8 +9,9 @@ import { findSubplotAtPx, type SnappedPoint } from '../../lib/plotter/interactio
 import { type PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
 import { type CursorSnapMode, type FigureConfig, type PlotMarker, formatEng } from '../../lib/plotter/types';
 import type { Reply, SnapAnswer } from '../../lib/plotter/worker/protocol';
-import type { PlotHostLink, XRange } from './usePlotHost';
-import { movedFrameTransform } from '../../lib/plotter/render/present';
+import type { PlotHostLink } from './usePlotHost';
+import { movedFrames } from '../../lib/plotter/render/present';
+import type { FigureView } from '../../lib/plotter/figureView';
 import type { UsePlotCanvasPointerArgs } from './usePlotCanvasPointer';
 import type { CanvasMenuState } from './CanvasContextMenu';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
@@ -212,25 +213,27 @@ export function contextMenuAt(
 }
 
 /**
- * Draws `image` (a frame drawn for the X view `from`, already drawn at identity, so margins and labels stay) moved
- * to the X view `to` inside each subplot (`movedFrameTransform`), and sets `layout`'s X domain to `to` for the
- * overlay. `k` is device pixels per CSS pixel of the frame.
+ * Draws `image` (a frame drawn for the view `from`, already drawn at identity, so margins and labels stay) moved to
+ * the view `to` inside each lane that moves (`movedFrames`: X and Y, linear or log, U4a), and sets `layout`'s domains
+ * to the moved ones for the overlay. `k` is device pixels per CSS pixel of the frame.
  */
-export function presentMoved(ctx: CanvasRenderingContext2D, image: CanvasImageSource, layout: PlotLayout<PageTrace>, from: XRange, to: XRange, k: number): void {
-  const fromX = { min: from.min, max: from.max, log: false };
-  const toX = { min: to.min, max: to.max, log: false };
-  for (const sub of layout.subplots) {
-    const m = movedFrameTransform(sub, fromX, toX);
-    if (!m) continue;
+export function presentMoved(ctx: CanvasRenderingContext2D, image: CanvasImageSource, layout: PlotLayout<PageTrace>, from: FigureView, to: FigureView, k: number): void {
+  const r = movedFrames(layout, from, to);
+  layout.subplots.forEach((sub, i) => {
+    const m = r.moves[i];
+    const y = r.y[i];
+    if (!m || !y) return;
     ctx.save();
     ctx.beginPath();
     ctx.rect(sub.x * k, sub.y * k, sub.width * k, sub.height * k);
     ctx.clip();
     ctx.clearRect(sub.x * k, sub.y * k, sub.width * k, sub.height * k);
-    ctx.imageSmoothingEnabled = m.sx < 1;
-    ctx.setTransform(m.sx, 0, 0, 1, m.tx * k, 0);
+    ctx.imageSmoothingEnabled = m.sx < 1 || m.sy < 1;
+    ctx.setTransform(m.sx, 0, 0, m.sy, m.tx * k, m.ty * k);
     ctx.drawImage(image, 0, 0);
     ctx.restore();
-  }
-  layout.xDomain = { ...layout.xDomain, min: to.min, max: to.max };
+    sub.yLeft = { ...sub.yLeft, min: y.left.min, max: y.left.max };
+    if (sub.yRight && y.right) sub.yRight = { ...sub.yRight, min: y.right.min, max: y.right.max };
+  });
+  layout.xDomain = { ...layout.xDomain, min: r.x.min, max: r.x.max };
 }

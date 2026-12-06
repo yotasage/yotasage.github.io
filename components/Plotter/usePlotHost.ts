@@ -15,6 +15,7 @@ import { shellOf, withArrays, type DatasetShell } from '../../lib/plotter/data/s
 import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
 import type { PrecisionSetting } from '../../lib/plotter/data/precision';
 import { splitFigureView, type FigureView } from '../../lib/plotter/figureView';
+import { movedFrames, sameViewLimits } from '../../lib/plotter/render/present';
 import type { LayoutSnapshot } from '../../lib/plotter/render/snapshot';
 import type { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import type { DataHost } from '../../lib/plotter/worker/host';
@@ -37,14 +38,10 @@ export type FrameImage = CanvasImageSource & { width: number; height: number };
 
 /** Draws one frame (base bitmap, then the overlay on its layout). */
 /**
- * Draws a frame on the base canvas. With `moved`, the frame was drawn for the X view `from`: the presenter moves it
- * (`movedFrameTransform`) to show `to` until the frame of that view arrives (P3c2, notes-P3a.md §4).
+ * Draws a frame on the base canvas. With `moved`, the frame was drawn for the view `from`: the presenter moves it
+ * (`movedFrames`, X and Y, linear or log: U4a) to show `to` until the frame of that view arrives (P3c2, notes-P3a.md §4).
  */
-export type Presenter = (image: FrameImage, layout: LayoutSnapshot, moved?: { from: XRange; to: XRange }) => void;
-export interface XRange {
-  min: number;
-  max: number;
-}
+export type Presenter = (image: FrameImage, layout: LayoutSnapshot, moved?: { from: FigureView; to: FigureView }) => void;
 
 interface DocInputs {
   figure: FigureConfig;
@@ -99,11 +96,6 @@ function finiteView(v: FigureView): FigureView {
 }
 
 /** Cursors at a position that is not finite (placed on a NaN axis, F44) are left out of the frame, as the check would refuse it. */
-/** The view's explicit X range (ordered), or null when X is automatic. */
-function xRangeOf(view: FigureView | null): XRange | null {
-  const lim = view?.xLim;
-  return lim ? { min: Math.min(lim[0], lim[1]), max: Math.max(lim[0], lim[1]) } : null;
-}
 
 function finiteCursors(c: CursorState | undefined): CursorState | undefined {
   if (!c) return c;
@@ -157,10 +149,10 @@ export class PlotHostLink {
   private raf = 0;
   private presenter: Presenter | null = null;
   /** The last presented frame, kept to be moved during a gesture until the next frame arrives. */
-  private last: { image: FrameImage; layout: LayoutSnapshot; fromX: XRange | null } | null = null;
+  private last: { image: FrameImage; layout: LayoutSnapshot; fromView: FigureView | null } | null = null;
   /** The X view each frame in flight was asked for. */
-  private inFlightX: XRange | null = null;
-  private waitingX: XRange | null = null;
+  private inFlightView: FigureView | null = null;
+  private waitingView: FigureView | null = null;
   private movedRaf = 0;
   private presentWaits: Array<() => void> = [];
   private readonly offs: Array<() => void> = [];
@@ -237,18 +229,23 @@ export class PlotHostLink {
         this.movedRaf = 0;
         const last = this.last;
         const to = this.needsMove();
-        if (last?.fromX && to) this.presenter?.(last.image, last.layout, { from: last.fromX, to });
+        if (last?.fromView && to) this.presenter?.(last.image, last.layout, { from: last.fromView, to });
       });
     }
   }
 
-  /** The current X view when the last presented frame shows another one (so it is to be moved), else null. */
-  private needsMove(): XRange | null {
-    const to = xRangeOf(this.view);
-    const from = this.last?.fromX;
-    if (!to || !from || this.last?.layout.xDomain.log) return null;
-    return from.min === to.min && from.max === to.max ? null : to;
+  /**
+   * The current view when the last presented frame was drawn for another one and some lane of it can be moved there
+   * (X and Y, linear or log: `movedFrames`, U4a), else null.
+   */
+  private needsMove(): FigureView | null {
+    const to = this.view;
+    const last = this.last;
+    const from = last?.fromView;
+    if (!to || !from || !last || sameViewLimits(from, to)) return null;
+    return movedFrames(last.layout, from, to).moved ? to : null;
   }
+
 
   attach(host: DataHost): void {
     this.disposed = false;
@@ -300,7 +297,7 @@ export class PlotHostLink {
       const a = this.ask;
       this.ask = null;
       this.inFlight = ++this.seq;
-      this.inFlightX = xRangeOf(this.view);
+      this.inFlightView = this.view;
       host.post({ v: PROTOCOL_VERSION, type: 'frame', seq: this.inFlight, docRev: this.docRev, view: this.view, size: a.size, dpr: a.dpr, hoveredTraceId: a.hoveredTraceId, cursors: finiteCursors(a.cursors) });
       this.lostTimer = setTimeout(() => this.release(), FRAME_LOST_MS);
     }
@@ -606,26 +603,26 @@ export class PlotHostLink {
     const image = m.bitmap as unknown as FrameImage;
     if (this.host?.kind === 'local') {
       // The core's canvas, drawn over by the next frame: present it now.
-      this.present(image, m.layout, this.inFlightX);
+      this.present(image, m.layout, this.inFlightView);
       return;
     }
     if (this.waiting) (this.waiting.image as ImageBitmap).close();
     this.waiting = { image, layout: m.layout };
-    this.waitingX = this.inFlightX;
+    this.waitingView = this.inFlightView;
     if (!this.raf) {
       this.raf = requestAnimationFrame(() => {
         this.raf = 0;
         const w = this.waiting;
         this.waiting = null;
-        if (w) this.present(w.image, w.layout, this.waitingX);
+        if (w) this.present(w.image, w.layout, this.waitingView);
       });
     }
   }
 
-  private present(image: FrameImage, layout: LayoutSnapshot, fromX: XRange | null): void {
+  private present(image: FrameImage, layout: LayoutSnapshot, fromView: FigureView | null): void {
     const prev = this.last;
     if (prev && prev.image !== image && this.host?.kind !== 'local') (prev.image as ImageBitmap).close?.();
-    this.last = { image, layout, fromX };
+    this.last = { image, layout, fromView };
     this.presenter?.(image, layout);
     const waits = this.presentWaits;
     this.presentWaits = [];

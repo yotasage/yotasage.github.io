@@ -182,11 +182,13 @@ export async function exportPlotPdf(
     // Major grid
     if (figure.showGrid) {
       for (const tk of layout.xDomain.ticks) {
+        if (tk.minor) continue;
         const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
         page.drawLine({ start: { x: px, y: toPdfY(sub.y) }, end: { x: px, y: toPdfY(sub.y + sub.height) }, thickness: 0.6, color: cGrid });
       }
       if (sub.kind === 'analog') {
         for (const tk of sub.yLeft.ticks) {
+          if (tk.minor) continue;
           const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
           page.drawLine({ start: { x: sub.x, y: toPdfY(py) }, end: { x: sub.x + sub.width, y: toPdfY(py) }, thickness: 0.6, color: cGrid });
         }

@@ -15,7 +15,7 @@ import {
   resolveSpanBounds,
 } from './interaction';
 import { PlotLayout, mapValueToPx } from './layout';
-import { roundedRectPath } from './render/ctx';
+import { MONO_FONT, roundedRectPath } from './render/ctx';
 import {
   CursorState,
   FigureConfig,
@@ -208,7 +208,7 @@ export function drawMarkersAndAnnotations(
 
     // Callout badge (individually movable via m.labelDx / m.labelDy; hidden when showLabel === false)
     if (m.showLabel !== false) {
-      ctx.font = `600 10.5px ${theme.fontFamily}`;
+      ctx.font = `600 10.5px ${MONO_FONT}`;
       const tw = ctx.measureText(caption).width;
       const boxW = tw + 12;
       const boxH = 20;
@@ -650,7 +650,7 @@ export function drawTransientOverlays(
       if (rw > 40) {
         const dx = Math.abs(sd.x1 - sd.x0);
         const tag = `ΔX = ${formatEng(dx, overlay.xUnit ?? '')}`;
-        ctx.font = `700 10.5px ${theme.fontFamily}`;
+        ctx.font = `700 10.5px ${MONO_FONT}`;
         const tw = ctx.measureText(tag).width + 12;
         const bx = left + rw / 2 - tw / 2;
         const by = sub.y + 8;

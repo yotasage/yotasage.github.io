@@ -117,11 +117,13 @@ export function exportPlotSvg(
 
     if (figure.showGrid) {
       for (const tk of layout.xDomain.ticks) {
+        if (tk.minor) continue;
         const px = mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width);
         out.push(`<line x1="${px.toFixed(2)}" y1="${sub.y}" x2="${px.toFixed(2)}" y2="${sub.y + sub.height}" stroke="${theme.grid}" stroke-width="0.85"/>`);
       }
       if (sub.kind === 'analog') {
         for (const tk of sub.yLeft.ticks) {
+          if (tk.minor) continue;
           const py = mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true);
           out.push(`<line x1="${sub.x}" y1="${py.toFixed(2)}" x2="${sub.x + sub.width}" y2="${py.toFixed(2)}" stroke="${theme.grid}" stroke-width="0.85"/>`);
         }

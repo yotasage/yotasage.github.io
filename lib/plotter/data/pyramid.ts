@@ -19,6 +19,8 @@ import type { Values } from './timeAxis';
 
 /** Samples per bucket at level 0, and the factor between levels. */
 export const PYRAMID_BASE = 8;
+/** Samples per piece of `advanceUntil` (about 0.1 ms of warm code). */
+export const PYRAMID_PIECE = 1 << 15;
 const SHIFT = 3;
 
 export interface PyramidLevel {
@@ -73,15 +75,11 @@ export class PyramidBuilder {
     for (let k = 0, size = PYRAMID_BASE; ; k++, size *= PYRAMID_BASE) {
       const count = Math.floor(n / size);
       if (count < 1) break;
+      // Not filled here (F52, U4a): `advance` writes every bucket it completes, and queries read only buckets inside
+      // `built`, so a new builder costs an allocation, not a pass over 0.3 × the values (6–9 ms for 20M samples).
       const min = newLike(values, count);
       const max = newLike(values, count);
-      min.fill(Infinity);
-      max.fill(-Infinity);
-      let minPos: Values | null = null;
-      if (k > 0) {
-        minPos = newLike(values, count);
-        minPos.fill(Infinity);
-      }
+      const minPos: Values | null = k > 0 ? newLike(values, count) : null;
       levels.push({ size, min, max, minPos });
     }
     this.pyramid = { n, built: 0, levels, done: levels.map(() => 0), posCache: new Map() };
@@ -121,6 +119,19 @@ export class PyramidBuilder {
     b.mpAcc = this.mpAcc;
     dst.built = src.built;
     return b;
+  }
+
+  /**
+   * Covers the samples towards `end` in pieces of `PYRAMID_PIECE` until `end` or the time `deadline`
+   * (`performance.now()`), at least one piece (F52, U4a): a step of a worker's job then stays near its time budget
+   * even while the code is still cold (the first 2^19 samples took 6–12 ms before the JIT, 1–2 ms after).
+   */
+  advanceUntil(end: number, deadline: number): number {
+    const p = this.pyramid;
+    const e = Math.min(p.n, Math.floor(end));
+    do this.advance(Math.min(e, p.built + PYRAMID_PIECE));
+    while (p.built < e && performance.now() < deadline);
+    return p.built;
   }
 
   /** Covers the samples `[0, end)` (clamped to [built, n]) and returns the samples now covered. */

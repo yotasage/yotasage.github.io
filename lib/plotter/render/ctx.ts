@@ -12,6 +12,29 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type ScratchCanvas = HTMLCanvasElement | OffscreenCanvas;
 
 export const crisp = (v: number) => Math.round(v) + 0.5;
+
+/** Device pixels per CSS pixel of the context's current transform (1 when it has none). */
+export function dprOf(ctx: Ctx2D): number {
+  const t = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+  const k = t ? Math.hypot(t.a, t.b) : 1;
+  return k > 0 && Number.isFinite(k) ? k : 1;
+}
+
+/** A line width of `css` CSS px rounded to whole device pixels (at least one) at `dpr`. */
+export function deviceWidth(css: number, dpr: number): number {
+  return Math.max(1, Math.round(css * dpr)) / dpr;
+}
+
+/**
+ * The CSS position nearest `v` at which a line `widthCss` wide (as `deviceWidth` gives it) covers whole device pixels
+ * at `dpr` (U4a): an odd number of device pixels is centred on a pixel's middle, an even number on a pixel edge, so
+ * 1 px grid and axis lines are sharp at DPR 1 and 2.
+ */
+export function snapLine(v: number, dpr: number, widthCss: number): number {
+  const w = Math.max(1, Math.round(widthCss * dpr));
+  const d = v * dpr;
+  return (w % 2 ? Math.floor(d) + 0.5 : Math.round(d)) / dpr;
+}
 /** The site's self-hosted mono face first (F51; loaded before first use, see `fonts.ts`), then the name used before. */
 export const MONO_FONT = '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 

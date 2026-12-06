@@ -71,3 +71,86 @@ export function movedFrameTransform(
   }
   return { sx: mx[0], tx: mx[1], sy: my[0], ty: my[1] };
 }
+
+/** The view limits a frame was asked for, as the plot host keeps them (`FigureView`'s shape). */
+export interface ViewLimits {
+  xLim: [number, number] | null;
+  yLeftLim: [number, number] | null;
+  yRightLim: [number, number] | null;
+  subplotYLimits?: Record<number, [number, number]> | null;
+  subplotYRightLimits?: Record<number, [number, number]> | null;
+}
+
+/** What `movedFrames` needs of a frame's layout (a `PlotLayout` or its snapshot). */
+export interface FrameAxes {
+  xDomain: AxisView;
+  subplots: ReadonlyArray<PixelRect & { index: number; kind: string; yLeft: AxisView; yRight: AxisView | null }>;
+}
+
+type Lim = [number, number] | null | undefined;
+
+const sameLim = (a: Lim, b: Lim) => (!a && !b) || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);
+
+/** The view's limit of a subplot's Y axis as the layout reads it (subplot limits with several analog lanes, then the figure's on lane 0). */
+function yLimOf(v: ViewLimits, index: number, lanes: number, right: boolean): Lim {
+  if (right) return index === 0 ? v.yRightLim : null;
+  const sub = lanes > 1 ? v.subplotYLimits?.[index] : null;
+  return sub ?? (index === 0 ? v.yLeftLim : null);
+}
+
+/** The domain `d` moved to `to` when the view's limit changed from `from` (else `d` as it is). */
+function target(d: AxisView, from: Lim, to: Lim): AxisView {
+  return to && !sameLim(from, to) ? { min: Math.min(to[0], to[1]), max: Math.max(to[0], to[1]), log: d.log } : d;
+}
+
+/** True when the two views have the same limits on every axis. */
+export function sameViewLimits(a: ViewLimits, b: ViewLimits): boolean {
+  if (!sameLim(a.xLim, b.xLim) || !sameLim(a.yLeftLim, b.yLeftLim) || !sameLim(a.yRightLim, b.yRightLim)) return false;
+  for (const key of ['subplotYLimits', 'subplotYRightLimits'] as const) {
+    const x = a[key] ?? {};
+    const y = b[key] ?? {};
+    const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+    for (const k of keys) if (!sameLim(x[Number(k)], y[Number(k)])) return false;
+  }
+  return true;
+}
+
+/**
+ * Per subplot, the move of a frame drawn for the view `from` (its layout `frame`) that shows the view `to` (U4a): X
+ * and both Y axes, linear or log, each axis moving only when its limit changed between the two views (so an axis
+ * the layout set by itself, such as an automatic Y, stays as drawn). A subplot is `null` when it stays as drawn:
+ * nothing moved, the mini-FFT lane (its X is frequency), a move `movedFrameTransform` refuses, or left and right Y
+ * axes that would need different moves. `moved` is true when any subplot moves. The targets are returned so the
+ * overlay can be drawn on the same axes.
+ */
+export function movedFrames(
+  frame: FrameAxes,
+  from: ViewLimits,
+  to: ViewLimits
+): { moves: (MovedFrame | null)[]; moved: boolean; x: AxisView; y: Array<{ left: AxisView; right: AxisView | null } | null> } {
+  const toX = target(frame.xDomain, from.xLim, to.xLim);
+  const lanes = frame.subplots.filter((s) => s.kind !== 'fft').length;
+  const moves: (MovedFrame | null)[] = [];
+  const y: Array<{ left: AxisView; right: AxisView | null } | null> = [];
+  let moved = false;
+  for (const sub of frame.subplots) {
+    if (sub.kind === 'fft') {
+      moves.push(null);
+      y.push(null);
+      continue;
+    }
+    const analog = sub.kind === 'analog';
+    const left = analog ? target(sub.yLeft, yLimOf(from, sub.index, lanes, false), yLimOf(to, sub.index, lanes, false)) : sub.yLeft;
+    const right = analog && sub.yRight ? target(sub.yRight, yLimOf(from, sub.index, lanes, true), yLimOf(to, sub.index, lanes, true)) : sub.yRight;
+    let m = movedFrameTransform(sub, frame.xDomain, toX, sub.yLeft, left);
+    if (m && sub.yRight && right) {
+      const r = movedFrameTransform(sub, frame.xDomain, toX, sub.yRight, right);
+      if (!r || Math.abs(r.sy - m.sy) > 1e-9 * Math.max(1, Math.abs(m.sy)) || Math.abs(r.ty - m.ty) > 1e-6) m = null;
+    }
+    const still = !m || (m.sx === 1 && m.tx === 0 && m.sy === 1 && m.ty === 0);
+    moves.push(still ? null : m);
+    y.push(still ? null : { left, right });
+    if (!still) moved = true;
+  }
+  return { moves, moved, x: toX, y };
+}

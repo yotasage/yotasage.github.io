@@ -76,12 +76,14 @@ export class StreamPyramids {
 
   update(cols: ColumnsView): void {
     this.rows = cols.rows;
+    // One time budget for every channel's step (F52, U4a); each channel advances by at least one piece.
+    const deadline = performance.now() + 2;
     cols.channels.forEach((arr, c) => {
       let b = this.builders[c] ?? null;
       if (b === null) b = new PyramidBuilder(arr);
       else if (b.source !== arr) b = b.rebase(arr);
       this.builders[c] = b;
-      b.advance(Math.min(cols.rows, b.pyramid.built + PYRAMID_STEP));
+      b.advanceUntil(Math.min(cols.rows, b.pyramid.built + PYRAMID_STEP), deadline);
     });
   }
 

@@ -520,7 +520,7 @@ export function hitTestAxisText(
           subplotIndex: sub.index,
           currentText:
             figure.subplotConfigs?.[sub.index]?.yLeftLabel ??
-            (layout.subplots.length === 1 ? figure.yLeftLabel : sub.yLeftLabel),
+            (layout.subplots.length === 1 ? figure.yLeftLabel : sub.yLeftLabelRaw ?? sub.yLeftLabel),
           rect: { x: 8, y: sub.y + sub.height / 2 - 14, width: 180, height: 28 },
         };
       }
@@ -528,7 +528,7 @@ export function hitTestAxisText(
         return {
           kind: 'yRightLabel',
           subplotIndex: sub.index,
-          currentText: figure.yRightLabel || sub.yRightLabel,
+          currentText: figure.yRightLabel || (sub.yRightLabelRaw ?? sub.yRightLabel),
           rect: { x: Math.max(12, layout.width - 196), y: sub.y + sub.height / 2 - 14, width: 180, height: 28 },
         };
       }

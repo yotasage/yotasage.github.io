@@ -9,13 +9,10 @@ import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
 import { MiniFftResult, computeMiniFft } from './miniFft';
 import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { HistogramData, computeHistogram } from './stats';
+import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
 import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
 
-export interface TickMark {
-  value: number;
-  label: string;
-  minor?: boolean;
-}
+export { formatTickValue, type TickMark } from './ticks';
 
 export interface AxisDomain {
   min: number;
@@ -23,6 +20,8 @@ export interface AxisDomain {
   log: boolean;
   ticks: TickMark[];
   minorTicks: number[];
+  /** The power of ten the tick labels are divided by, its SI prefix in the axis label (U4a); 0 or absent when none. */
+  exp?: number;
 }
 
 export interface SubplotRect<T extends TraceInfo = ResolvedTrace> {
@@ -37,6 +36,9 @@ export interface SubplotRect<T extends TraceInfo = ResolvedTrace> {
   yRight: AxisDomain | null;
   yLeftLabel: string;
   yRightLabel: string;
+  /** The labels before the SI prefix of the ticks went in (U4a; code exports plot in base units); absent when equal. */
+  yLeftLabelRaw?: string;
+  yRightLabelRaw?: string;
   fftXDomain?: AxisDomain | null;
 }
 
@@ -54,6 +56,8 @@ export interface PlotLayout<T extends TraceInfo = ResolvedTrace> {
   isEye: boolean;
   isXY: boolean;
   xLabel: string;
+  /** `xLabel` before the SI prefix of the ticks went in (U4a); absent when equal. */
+  xLabelRaw?: string;
   cachedHistogram?: HistogramData | null;
   cachedEye?: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null;
   cachedMiniFft?: MiniFftResult | null;
@@ -77,82 +81,6 @@ function memoOnData<T>(x: Float64Array, y: Float64Array, key: string, run: () =>
   if (byKey.size > 8) byKey.clear();
   byKey.set(key, { x, value });
   return value;
-}
-
-const SI_TICK_PREFIXES: Array<{ exp: number; sym: string }> = [
-  { exp: 12, sym: 'T' },
-  { exp: 9, sym: 'G' },
-  { exp: 6, sym: 'M' },
-  { exp: 3, sym: 'k' },
-  { exp: 0, sym: '' },
-  { exp: -3, sym: 'm' },
-  { exp: -6, sym: 'µ' },
-  { exp: -9, sym: 'n' },
-  { exp: -12, sym: 'p' },
-  { exp: -15, sym: 'f' },
-];
-
-function toSuperscript(n: number): string {
-  const map: Record<string, string> = {
-    '-': '⁻',
-    '0': '⁰',
-    '1': '¹',
-    '2': '²',
-    '3': '³',
-    '4': '⁴',
-    '5': '⁵',
-    '6': '⁶',
-    '7': '⁷',
-    '8': '⁸',
-    '9': '⁹',
-  };
-  return String(n)
-    .split('')
-    .map((ch) => map[ch] ?? ch)
-    .join('');
-}
-
-/** Format a tick value cleanly according to the configured axis format mode. */
-export function formatTickValue(val: number, fmt: TickFormatMode = 'si'): string {
-  if (!Number.isFinite(val)) return '';
-  if (Math.abs(val) < 1e-18) return '0';
-  const abs = Math.abs(val);
-
-  if (fmt === 'plain') {
-    if (abs >= 1e-4 && abs < 1e7) {
-      return String(Number(val.toPrecision(4)));
-    }
-    return val.toExponential(2);
-  }
-
-  if (fmt === 'sci') {
-    const exp = Math.floor(Math.log10(abs));
-    const mant = Number((val / Math.pow(10, exp)).toPrecision(3));
-    if (exp === 0) return String(mant);
-    return `${mant}e${exp}`;
-  }
-
-  if (abs >= 1e-2 && abs < 1e3) {
-    return String(Number(val.toPrecision(4)));
-  }
-
-  if (abs >= 1e-15 && abs < 1e15) {
-    const exp3 = Math.floor(Math.log10(abs) / 3) * 3;
-    const entry = SI_TICK_PREFIXES.find((p) => p.exp === exp3);
-    if (entry) {
-      const scaled = val / Math.pow(10, entry.exp);
-      const clean = Number(scaled.toPrecision(4));
-      const sym = fmt === 'si-ascii' && entry.sym === 'µ' ? 'u' : entry.sym;
-      return `${clean}${sym}`;
-    }
-  }
-
-  const exp = Math.floor(Math.log10(abs));
-  const mant = val / Math.pow(10, exp);
-  const mantClean = Number(mant.toPrecision(3));
-  if (Math.abs(mantClean - 1) < 1e-6) return `10${toSuperscript(exp)}`;
-  if (Math.abs(mantClean + 1) < 1e-6) return `-10${toSuperscript(exp)}`;
-  return `${mantClean}×10${toSuperscript(exp)}`;
 }
 
 /** Matplotlib-style "nice numbers" linear tick locator (1, 2, 2.5, 5 × 10^k). */
@@ -242,8 +170,9 @@ export function buildRemappedTicks(
   dataMax: number,
   displayRange: [number, number],
   targetCount: number,
-  fmt: TickFormatMode
-): { ticks: TickMark[]; minorTicks: number[] } {
+  fmt: TickFormatMode,
+  axis?: AxisTickOptions | null
+): { ticks: TickMark[]; minorTicks: number[]; exp?: number } {
   const dataSpan = dataMax - dataMin;
   const [dispMin, dispMax] = displayRange;
   const dispSpan = dispMax - dispMin;
@@ -253,16 +182,17 @@ export function buildRemappedTicks(
     !Number.isFinite(dispSpan) ||
     Math.abs(dispSpan) < 1e-24
   ) {
-    return niceLinearTicks(viewMin, viewMax, targetCount, fmt);
+    return axis ? linearTicks(viewMin, viewMax, { ...axis, fmt }) : niceLinearTicks(viewMin, viewMax, targetCount, fmt);
   }
   const toDisp = (v: number) => dispMin + ((v - dataMin) / dataSpan) * dispSpan;
   const toData = (d: number) => dataMin + ((d - dispMin) / dispSpan) * dataSpan;
   const dLo = Math.min(toDisp(viewMin), toDisp(viewMax));
   const dHi = Math.max(toDisp(viewMin), toDisp(viewMax));
-  const { ticks: dispTicks, minorTicks: dispMinor } = niceLinearTicks(dLo, dHi, targetCount, fmt);
+  const disp = axis ? linearTicks(dLo, dHi, { ...axis, fmt, timeOrigin: null }) : { ...niceLinearTicks(dLo, dHi, targetCount, fmt), exp: 0 };
   return {
-    ticks: dispTicks.map((tk) => ({ value: toData(tk.value), label: tk.label })),
-    minorTicks: dispMinor.map((mv) => toData(mv)),
+    ticks: disp.ticks.map((tk) => ({ value: toData(tk.value), label: tk.label })),
+    minorTicks: disp.minorTicks.map((mv) => toData(mv)),
+    exp: disp.exp,
   };
 }
 
@@ -307,6 +237,9 @@ export function decimateSeries(
   return { xs: Array.from(r.xs), ys: Array.from(r.ys) };
 }
 
+/** How an axis's ticks are laid out (U4a): its length, direction, font and label; without one the old fixed-count rules apply. */
+export type AxisTickOptions = Omit<TickOptions, 'fmt'>;
+
 function buildDomain(
   minRaw: number,
   maxRaw: number,
@@ -314,7 +247,8 @@ function buildDomain(
   padFrac: number,
   targetTicks: number,
   fmt: TickFormatMode = 'si',
-  remap?: { dataMin: number; dataMax: number; displayRange: [number, number] } | null
+  remap?: { dataMin: number; dataMax: number; displayRange: [number, number] } | null,
+  axis?: AxisTickOptions | null
 ): AxisDomain {
   let lo = minRaw;
   let hi = maxRaw;
@@ -325,7 +259,7 @@ function buildDomain(
   if (log) {
     lo = Math.max(lo, 1e-18);
     hi = Math.max(hi, lo * 1.1);
-    const { ticks, minorTicks } = niceLogTicks(lo, hi, fmt);
+    const { ticks, minorTicks } = axis ? logTicks(lo, hi, { ...axis, fmt }) : niceLogTicks(lo, hi, fmt);
     return { min: lo, max: hi, log: true, ticks, minorTicks };
   }
   if (hi <= lo) {
@@ -337,10 +271,12 @@ function buildDomain(
     lo -= pad;
     hi += pad;
   }
-  const { ticks, minorTicks } = remap
-    ? buildRemappedTicks(lo, hi, remap.dataMin, remap.dataMax, remap.displayRange, targetTicks, fmt)
-    : niceLinearTicks(lo, hi, targetTicks, fmt);
-  return { min: lo, max: hi, log: false, ticks, minorTicks };
+  const t: { ticks: TickMark[]; minorTicks: number[]; exp?: number } = remap
+    ? buildRemappedTicks(lo, hi, remap.dataMin, remap.dataMax, remap.displayRange, targetTicks, fmt, axis)
+    : axis
+      ? linearTicks(lo, hi, { ...axis, fmt })
+      : niceLinearTicks(lo, hi, targetTicks, fmt);
+  return { min: lo, max: hi, log: false, ticks: t.ticks, minorTicks: t.minorTicks, ...(t.exp ? { exp: t.exp } : {}) };
 }
 
 /** Resolve active axis bounds from optional user-configured [min|null, max|null] home bounds. */
@@ -513,7 +449,16 @@ export function computePlotLayout(
         }
       : null;
 
-  const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap);
+  const tickFont = tickFontPx(figure.fontSize);
+  const xAxisLen = Math.max(120, width - marginLeft - marginRight);
+  const xPrefixable = showXLabel && canCarryPrefix(xLabel);
+  const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap, {
+    lengthPx: xAxisLen,
+    fontPx: tickFont,
+    prefixInLabel: xPrefixable,
+  });
+  const xLabelRaw = xLabel;
+  if (xPrefixable && xDomain.exp) xLabel = prefixedAxisLabel(xLabel, xDomain.exp, xFmt);
 
   // Optional docked Live Mini-FFT bottom subplot
   let cachedMiniFft: MiniFftResult | null = null;
@@ -645,26 +590,6 @@ export function computePlotLayout(
           }
         : null;
 
-    const yLeft = buildDomain(
-      yLMin,
-      yLMax,
-      yLeftLog,
-      leftPad,
-      Math.max(3, Math.round(h / 54)),
-      yFmt,
-      yRemap
-    );
-    const yRight = hasRight
-      ? buildDomain(
-          yRMin,
-          yRMax,
-          figure.yRightScale === 'log',
-          figure.yRightLim ? 0 : 0.07,
-          Math.max(3, Math.round(h / 54)),
-          yFmt
-        )
-      : null;
-
     const leftUnits = Array.from(
       new Set(subTraces.filter((t) => t.config.yAxis === 'left' && t.config.unit).map((t) => t.config.unit))
     );
@@ -672,7 +597,7 @@ export function computePlotLayout(
       new Set(subTraces.filter((t) => t.config.yAxis === 'right' && t.config.unit).map((t) => t.config.unit))
     );
 
-    const yLeftLabel = isHistogram
+    const yLeftLabelRaw = isHistogram
       ? figure.histogram.density
         ? 'Probability Density'
         : 'Count'
@@ -686,12 +611,38 @@ export function computePlotLayout(
               ? `${subTraces[0]?.config.label ?? 'Value'} [${leftUnits[0]}]`
               : subTraces[0]?.config.label ?? figure.yLeftLabel;
 
-    const yRightLabel =
+    const yRightLabelRaw =
       orderedKeys.length === 1 && figure.yRightLabel
         ? figure.yRightLabel
         : rightUnits.length === 1
           ? `[${rightUnits[0]}]`
           : '';
+
+    const yLeft = buildDomain(
+      yLMin,
+      yLMax,
+      yLeftLog,
+      leftPad,
+      Math.max(3, Math.round(h / 54)),
+      yFmt,
+      yRemap,
+      { lengthPx: h, vertical: true, fontPx: tickFont, prefixInLabel: showYLabel && canCarryPrefix(yLeftLabelRaw) }
+    );
+    const yRight = hasRight
+      ? buildDomain(
+          yRMin,
+          yRMax,
+          figure.yRightScale === 'log',
+          figure.yRightLim ? 0 : 0.07,
+          Math.max(3, Math.round(h / 54)),
+          yFmt,
+          null,
+          { lengthPx: h, vertical: true, fontPx: tickFont, prefixInLabel: showYLabel && canCarryPrefix(yRightLabelRaw) }
+        )
+      : null;
+
+    const yLeftLabel = yLeft.exp ? prefixedAxisLabel(yLeftLabelRaw, yLeft.exp, yFmt) : yLeftLabelRaw;
+    const yRightLabel = yRight?.exp ? prefixedAxisLabel(yRightLabelRaw, yRight.exp, yFmt) : yRightLabelRaw;
 
     subplots.push({
       index: sIdx,
@@ -705,6 +656,8 @@ export function computePlotLayout(
       yRight,
       yLeftLabel,
       yRightLabel,
+      ...(yLeftLabel !== yLeftLabelRaw ? { yLeftLabelRaw } : {}),
+      ...(yRightLabel !== yRightLabelRaw ? { yRightLabelRaw } : {}),
     });
 
     curY += h + gapY;
@@ -730,11 +683,11 @@ export function computePlotLayout(
       height: fftH,
       kind: 'fft',
       traces: [fftTargetTrace],
-      yLeft: buildDomain(dbMin, dbMax + 6, false, 0, Math.max(3, Math.round(fftH / 44)), 'plain'),
+      yLeft: buildDomain(dbMin, dbMax + 6, false, 0, Math.max(3, Math.round(fftH / 44)), 'plain', null, { lengthPx: fftH, vertical: true, fontPx: tickFont }),
       yRight: null,
       yLeftLabel: 'FFT [dB]',
       yRightLabel: '',
-      fftXDomain: buildDomain(0, fMax, false, 0, width < 520 ? 5 : 7, xFmt),
+      fftXDomain: buildDomain(0, fMax, false, 0, width < 520 ? 5 : 7, xFmt, null, { lengthPx: availW, fontPx: tickFont }),
     });
   }
 
@@ -751,6 +704,7 @@ export function computePlotLayout(
     isEye,
     isXY,
     xLabel,
+    ...(xLabel !== xLabelRaw ? { xLabelRaw } : {}),
     cachedHistogram,
     cachedEye,
     cachedMiniFft,

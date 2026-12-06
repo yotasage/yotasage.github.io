@@ -80,8 +80,8 @@ export function exportPlotTikz(
       envOpen,
       !multiSub ? '  width=12cm, height=7cm,' : '',
       sIdx === 0 && figure.title ? `  title={${texRich(figure.title)}},` : '',
-      isBottom && figure.showXLabel !== false ? `  xlabel={${texRich(layout.xLabel || figure.xLabel)}},` : '',
-      figure.showYLabel !== false && sub.yLeftLabel ? `  ylabel={${texRich(sub.yLeftLabel)}},` : '',
+      isBottom && figure.showXLabel !== false ? `  xlabel={${texRich(layout.xLabelRaw ?? (layout.xLabel || figure.xLabel))}},` : '',
+      figure.showYLabel !== false && sub.yLeftLabel ? `  ylabel={${texRich(sub.yLeftLabelRaw ?? sub.yLeftLabel)}},` : '',
       figure.showXTicks === false ? '  xticklabels={,,},' : '',
       figure.showYTicks === false ? '  yticklabels={,,},' : '',
       figure.xScale === 'log' ? '  xmode=log,' : '',
@@ -325,10 +325,10 @@ export function generateMatplotlibCode(
 
     if (sIdx === 0 && figure.title) lines.push(`${axVar}.set_title(${pyStr(figure.title)})`);
     if (figure.showYLabel !== false && sub.yLeftLabel) {
-      lines.push(`${axVar}.set_ylabel(${pyStr(sub.yLeftLabel)})`);
+      lines.push(`${axVar}.set_ylabel(${pyStr(sub.yLeftLabelRaw ?? sub.yLeftLabel)})`);
     }
     if (hasRight && figure.showYLabel !== false && (sub.yRightLabel || figure.yRightLabel)) {
-      lines.push(`${ax2Var}.set_ylabel(${pyStr(sub.yRightLabel || figure.yRightLabel)})`);
+      lines.push(`${ax2Var}.set_ylabel(${pyStr(sub.yRightLabelRaw ?? (sub.yRightLabel || figure.yRightLabel))})`);
     }
     if (figure.yLeftScale === 'log') lines.push(`${axVar}.set_yscale("log")`);
     if (figure.tickDirection === 'in') lines.push(`${axVar}.tick_params(direction="in")`);
@@ -396,8 +396,8 @@ export function generateMatplotlibCode(
   });
 
   const bottomAx = multiSub ? `axes[${nSub - 1}]` : 'ax';
-  if (figure.showXLabel !== false && (layout.xLabel || figure.xLabel)) {
-    lines.push(`${bottomAx}.set_xlabel(${pyStr(layout.xLabel || figure.xLabel)})`);
+  if (figure.showXLabel !== false && (layout.xLabelRaw ?? (layout.xLabel || figure.xLabel))) {
+    lines.push(`${bottomAx}.set_xlabel(${pyStr(layout.xLabelRaw ?? (layout.xLabel || figure.xLabel))})`);
   }
   if (figure.showXTicks === false) lines.push(`${bottomAx}.tick_params(axis="x", labelbottom=False)`);
   if (figure.showYTicks === false) lines.push(`${bottomAx}.tick_params(axis="y", labelleft=False)`);

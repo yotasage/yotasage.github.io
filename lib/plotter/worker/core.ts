@@ -73,6 +73,8 @@ interface Stored {
 
 /** Samples a pyramid step covers (about 2–4 ms with the first touch of new level arrays). */
 const PYRAMID_CHUNK = 1 << 19;
+/** Time one step of the pyramid build may take before it yields (F52, U4a). */
+const PYRAMID_STEP_MS = 2;
 
 const isBitmap = (x: unknown): x is ImageBitmap => typeof ImageBitmap !== 'undefined' && x instanceof ImageBitmap;
 
@@ -294,7 +296,7 @@ export class DataCore {
       for (const b of builders) {
         while (!b.complete) {
           const before = b.pyramid.built;
-          b.advance(before + PYRAMID_CHUNK);
+          b.advanceUntil(before + PYRAMID_CHUNK, performance.now() + PYRAMID_STEP_MS);
           doneBefore += b.pyramid.built - before;
           self.post({ v: PROTOCOL_VERSION, type: 'progress', job, datasetId: id, built: total > 0 ? doneBefore / total : 1, n: total });
           yield;

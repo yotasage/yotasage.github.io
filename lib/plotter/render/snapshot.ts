@@ -30,6 +30,7 @@ const domainCopy = (d: AxisDomain): AxisDomain => ({
   log: d.log,
   ticks: d.ticks.map((t) => (t.minor === undefined ? { value: t.value, label: t.label } : { ...t })),
   minorTicks: d.minorTicks.slice(),
+  ...(d.exp ? { exp: d.exp } : {}),
 });
 
 /** A plain-data copy of the layout without samples (traces as ids). */
@@ -58,6 +59,8 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
         yLeftLabel: s.yLeftLabel,
         yRightLabel: s.yRightLabel,
       };
+      if (s.yLeftLabelRaw !== undefined) out.yLeftLabelRaw = s.yLeftLabelRaw;
+      if (s.yRightLabelRaw !== undefined) out.yRightLabelRaw = s.yRightLabelRaw;
       if (s.fftXDomain !== undefined) out.fftXDomain = s.fftXDomain ? domainCopy(s.fftXDomain) : null;
       return out;
     }),
@@ -65,6 +68,7 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
     isEye: layout.isEye,
     isXY: layout.isXY,
     xLabel: layout.xLabel,
+    ...(layout.xLabelRaw !== undefined ? { xLabelRaw: layout.xLabelRaw } : {}),
     histogram: h
       ? {
           edges: h.edges.slice(),

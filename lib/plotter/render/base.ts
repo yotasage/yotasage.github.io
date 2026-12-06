@@ -8,7 +8,7 @@ import { PlotLayout, computePlotLayout, mapValueToPx } from '../layout';
 import { drawRichTextCanvas, hasRichFormatting } from '../richText';
 import { CursorState, FigureConfig, ResolvedTrace, resolvePlotTheme } from '../types';
 import { drawAnalogSubplot, drawHoveredTrace } from './analog';
-import { Ctx2D, MONO_FONT, crisp } from './ctx';
+import { Ctx2D, MONO_FONT, deviceWidth, dprOf, snapLine } from './ctx';
 import { drawDigitalSubplot } from './digital';
 import { drawMiniFftSubplot } from './extras';
 import { drawLegend } from './legend';
@@ -36,6 +36,16 @@ export function renderPlotBaseCanvas(
   const titleFontSize = Math.min(20, baseFont + 3);
   const tickDir = figure.tickDirection ?? 'out';
   const despine = Boolean(figure.despine);
+  // Grid, spines and ticks on whole device pixels (U4a): widths rounded to device pixels, positions by `snapLine`.
+  const dpr = dprOf(ctx);
+  const minorW = deviceWidth(0.6, dpr);
+  const gridW = deviceWidth(0.85, dpr);
+  const spineW = deviceWidth(1.1, dpr);
+  const tickW = deviceWidth(1, dpr);
+  const snapMinor = (v: number) => snapLine(v, dpr, minorW);
+  const snapGrid = (v: number) => snapLine(v, dpr, gridW);
+  const snapSpine = (v: number) => snapLine(v, dpr, spineW);
+  const snapTick = (v: number) => snapLine(v, dpr, tickW);
 
   ctx.save();
   if (!opts.transparentBg) {
@@ -82,16 +92,16 @@ export function renderPlotBaseCanvas(
     // Minor grid (crisp 0.5px aligned; FFT subplot draws its own frequency grid)
     if (figure.showMinorGrid && !isFft) {
       ctx.strokeStyle = theme.minorGrid;
-      ctx.lineWidth = 0.6;
+      ctx.lineWidth = minorW;
       ctx.beginPath();
       for (const mv of layout.xDomain.minorTicks) {
-        const px = crisp(mapValueToPx(mv, layout.xDomain, sub.x, sub.width));
+        const px = snapMinor(mapValueToPx(mv, layout.xDomain, sub.x, sub.width));
         ctx.moveTo(px, sub.y);
         ctx.lineTo(px, sub.y + sub.height);
       }
       if (sub.kind === 'analog') {
         for (const mv of sub.yLeft.minorTicks) {
-          const py = crisp(mapValueToPx(mv, sub.yLeft, sub.y, sub.height, true));
+          const py = snapMinor(mapValueToPx(mv, sub.yLeft, sub.y, sub.height, true));
           ctx.moveTo(sub.x, py);
           ctx.lineTo(sub.x + sub.width, py);
         }
@@ -102,16 +112,18 @@ export function renderPlotBaseCanvas(
     // Major grid (crisp 0.5px aligned)
     if (figure.showGrid && !isFft) {
       ctx.strokeStyle = theme.grid;
-      ctx.lineWidth = 0.85;
+      ctx.lineWidth = gridW;
       ctx.beginPath();
       for (const tk of layout.xDomain.ticks) {
-        const px = crisp(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
+        if (tk.minor) continue;
+        const px = snapGrid(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
         ctx.moveTo(px, sub.y);
         ctx.lineTo(px, sub.y + sub.height);
       }
       if (sub.kind === 'analog') {
         for (const tk of sub.yLeft.ticks) {
-          const py = crisp(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
+          if (tk.minor) continue;
+          const py = snapGrid(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
           ctx.moveTo(sub.x, py);
           ctx.lineTo(sub.x + sub.width, py);
         }
@@ -130,11 +142,11 @@ export function renderPlotBaseCanvas(
 
     // Spines (honor despine & crisp 0.5px alignment)
     ctx.strokeStyle = theme.spine;
-    ctx.lineWidth = 1.1;
-    const sx0 = crisp(sub.x);
-    const sy0 = crisp(sub.y);
-    const sx1 = crisp(sub.x + sub.width);
-    const sy1 = crisp(sub.y + sub.height);
+    ctx.lineWidth = spineW;
+    const sx0 = snapSpine(sub.x);
+    const sy0 = snapSpine(sub.y);
+    const sx1 = snapSpine(sub.x + sub.width);
+    const sy1 = snapSpine(sub.y + sub.height);
     ctx.beginPath();
     if (despine) {
       // Bottom & left spines only (plus right spine if dual-Y active)
@@ -161,17 +173,27 @@ export function renderPlotBaseCanvas(
       if (showYTicks) {
         ctx.fillStyle = theme.muted;
         ctx.strokeStyle = theme.spine;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = tickW;
         ctx.font = `500 ${tickFontSize}px ${MONO_FONT}`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        for (const tk of sub.yLeft.ticks) {
-          const py = crisp(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
-          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
-          ctx.beginPath();
+        ctx.beginPath();
+        for (const mv of sub.yLeft.minorTicks) {
+          const py = snapTick(mapValueToPx(mv, sub.yLeft, sub.y, sub.height, true));
+          if (py < sub.y - 1 || py > sub.y + sub.height + 1) continue;
           ctx.moveTo(sx0, py);
-          ctx.lineTo(sx0 + 4.5 * tSign, py);
-          ctx.stroke();
+          ctx.lineTo(sx0 + 2.5 * tSign, py);
+        }
+        for (const tk of sub.yLeft.ticks) {
+          const py = snapTick(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
+          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
+          ctx.moveTo(sx0, py);
+          ctx.lineTo(sx0 + (tk.minor ? 3.5 : 4.5) * tSign, py);
+        }
+        ctx.stroke();
+        for (const tk of sub.yLeft.ticks) {
+          const py = snapTick(mapValueToPx(tk.value, sub.yLeft, sub.y, sub.height, true));
+          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
           ctx.fillText(tk.label, sub.x - 8, py);
         }
       }
@@ -203,13 +225,23 @@ export function renderPlotBaseCanvas(
         ctx.font = `500 ${tickFontSize}px ${MONO_FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        for (const tk of sub.yRight.ticks) {
-          const py = crisp(mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true));
-          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
-          ctx.beginPath();
+        ctx.beginPath();
+        for (const mv of sub.yRight.minorTicks) {
+          const py = snapTick(mapValueToPx(mv, sub.yRight, sub.y, sub.height, true));
+          if (py < sub.y - 1 || py > sub.y + sub.height + 1) continue;
           ctx.moveTo(sx1, py);
-          ctx.lineTo(sx1 - 4.5 * tSign, py);
-          ctx.stroke();
+          ctx.lineTo(sx1 - 2.5 * tSign, py);
+        }
+        for (const tk of sub.yRight.ticks) {
+          const py = snapTick(mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true));
+          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
+          ctx.moveTo(sx1, py);
+          ctx.lineTo(sx1 - (tk.minor ? 3.5 : 4.5) * tSign, py);
+        }
+        ctx.stroke();
+        for (const tk of sub.yRight.ticks) {
+          const py = snapTick(mapValueToPx(tk.value, sub.yRight, sub.y, sub.height, true));
+          if (py < sub.y - 2 || py > sub.y + sub.height + 2) continue;
           ctx.fillText(tk.label, sub.x + sub.width + 8, py);
         }
       }
@@ -236,17 +268,27 @@ export function renderPlotBaseCanvas(
       if (showXTicks) {
         ctx.fillStyle = theme.muted;
         ctx.strokeStyle = theme.spine;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = tickW;
         ctx.font = `500 ${tickFontSize}px ${MONO_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        for (const tk of layout.xDomain.ticks) {
-          const px = crisp(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
-          if (px < sub.x - 2 || px > sub.x + sub.width + 2) continue;
-          ctx.beginPath();
+        ctx.beginPath();
+        for (const mv of layout.xDomain.minorTicks) {
+          const px = snapTick(mapValueToPx(mv, layout.xDomain, sub.x, sub.width));
+          if (px < sub.x - 1 || px > sub.x + sub.width + 1) continue;
           ctx.moveTo(px, sy1);
-          ctx.lineTo(px, sy1 - 4.5 * tSign);
-          ctx.stroke();
+          ctx.lineTo(px, sy1 - 2.5 * tSign);
+        }
+        for (const tk of layout.xDomain.ticks) {
+          const px = snapTick(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
+          if (px < sub.x - 2 || px > sub.x + sub.width + 2) continue;
+          ctx.moveTo(px, sy1);
+          ctx.lineTo(px, sy1 - (tk.minor ? 3.5 : 4.5) * tSign);
+        }
+        ctx.stroke();
+        for (const tk of layout.xDomain.ticks) {
+          const px = snapTick(mapValueToPx(tk.value, layout.xDomain, sub.x, sub.width));
+          if (px < sub.x - 2 || px > sub.x + sub.width + 2) continue;
           ctx.fillText(tk.label, px, sub.y + sub.height + 8);
         }
       }
