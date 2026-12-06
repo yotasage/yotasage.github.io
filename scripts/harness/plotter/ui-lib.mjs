@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { ROOT } from './lib.mjs';
 
-export const PORT = 3026;
+export const PORT = Number(process.env.PLOTTER_PORT) || 3026;
 // PLOTTER_HOST=local runs every check on the page's own data core (`?plotterHost=local`, P3c1); otherwise the worker.
 // PLOTTER_BROWSER=webkit runs Playwright's WebKit, which has no `OffscreenCanvas`: the page takes `LocalHost` by itself
 // (P3c3b, the fallback), so the host checked is `local` without the query flag.

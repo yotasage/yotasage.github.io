@@ -20,7 +20,7 @@ const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args.spli
 const ONLY = flag('--only')?.split(',').map((s) => s.trim().toUpperCase());
 const RUNS = Math.max(1, Number(flag('--runs') ?? 3) | 0);
 const ENFORCE = args.includes('--enforce') && !!args.splice(args.indexOf('--enforce'), 1);
-const PROXY_PORT = 3027;
+const PROXY_PORT = Number(process.env.PLOTTER_PROXY_PORT) || 3027;
 const LIMIT = 180000;
 const VIEW = { width: 1440, height: 900 };
 const F = {
