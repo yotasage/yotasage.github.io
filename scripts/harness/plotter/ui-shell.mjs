@@ -151,7 +151,7 @@ export async function runShell(browser, base) {
     const kEnd = await leftW(page);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(100);
-    const kClosed = await attr(page, sp, 'aria-expanded');
+    const kClosed = await attr(page, sp, 'data-open');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(100);
     expect('the splitter is a separator the keys move (arrows, Home, End, Enter)', [
@@ -159,7 +159,7 @@ export async function runShell(browser, base) {
       k1 !== Math.min(360, k0 + 16) || kw1 !== k1 ? `ArrowRight: aria-valuenow ${k0} → ${k1}, width ${kw1}` : '',
       kHome !== 240 ? `Home: ${kHome} px` : '',
       kEnd !== 360 ? `End: ${kEnd} px` : '',
-      kClosed !== 'false' || (await attr(page, sp, 'aria-expanded')) !== 'true' ? `Enter: aria-expanded ${kClosed} then ${await attr(page, sp, 'aria-expanded')}` : '',
+      kClosed !== 'false' || (await attr(page, sp, 'data-open')) !== 'true' ? `Enter: data-open ${kClosed} then ${await attr(page, sp, 'data-open')}` : '',
     ], `aria-valuenow ${k0} → ${k1}; Home ${kHome}, End ${kEnd}`);
 
     // --- the dock ---

@@ -108,6 +108,16 @@
   --pl-dur-slow: 220ms;
 }
 
+/* The quiet ink (U6a): the site's ink-3 is under 4.5:1 on the plotter's hovered menu rows and tinted cards (light
+   #64748b on #e4eaf4: 3.9:1) and on its dark panels (#71717a on #131316: 3.8:1), so the plotter's is a step darker in
+   Light and lighter in Dark, still apart from ink-2. High Contrast keeps the site's (#d4d4d4). The page's script always
+   sets data-ds-theme (pages/_document.tsx). */
+:global(html[data-ds-theme='light']) .plotterRoot {
+  --pl-ink-3: #526075;
+}
+:global(html[data-ds-theme='dark']) .plotterRoot {
+  --pl-ink-3: #96969f;
+}
 /* Reduced motion (design.md §8): every duration is 0, also for the view animation, which reads --pl-dur. */
 @media (prefers-reduced-motion: reduce) {
   .plotterRoot {

@@ -93,6 +93,17 @@ export default function Inspector(props: InspectorProps) {
  * Opens the colour list of the selection in the Inspector (the floating bar's swatch, U2b), once the Inspector and its
  * body are there: tries every 40 ms for up to 2 s.
  */
+/** Enter on a canvas item (U6a): the focus moves to the Inspector's first field once it shows the selection. */
+export function focusInspector(tries = 50): void {
+  window.setTimeout(() => {
+    const el = document.querySelector<HTMLElement>(
+      '[data-testid=plotter-right-inspector] [data-testid^=plotter-inspector-section-] :is(input, select, textarea, button:not([data-testid^=plotter-inspector-toggle-]), [role=combobox])'
+    );
+    if (el) el.focus();
+    else if (tries > 1) focusInspector(tries - 1);
+  }, 40);
+}
+
 export function openInspectorColor(tries = 50): void {
   window.setTimeout(() => {
     const btn = document.querySelector<HTMLButtonElement>(

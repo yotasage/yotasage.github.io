@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exportBasics';
 import type { ExportOpts } from '../../lib/plotter/worker/protocol';
 import { copyPngFromCore, exportText, useLatest } from './useHostExport';
@@ -41,6 +42,8 @@ export default function ExportModal({
   onClose,
 }: ExportModalProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(open, dialogRef);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [format, setFormat] = useState<ExportFormatId>('png');
   const [dpi, setDpi] = useState<150 | 300 | 600>(300);
@@ -221,6 +224,8 @@ export default function ExportModal({
         aria-modal="true"
         aria-label={t('plotter.export.modalTitle')}
         data-testid="plotter-export-modal"
+        ref={dialogRef}
+        tabIndex={-1}
         className={`${styles.modalDialog} ${styles.modalDialogWide}`}
       >
         <div className={styles.modalHeader}>
@@ -228,7 +233,7 @@ export default function ExportModal({
             <h2 className={styles.modalTitle}>{t('plotter.export.modalTitle')}</h2>
             <p className={styles.modalSubtitle}>{t('plotter.export.modalDesc')}</p>
           </div>
-          <button type="button" className={styles.iconBtn} aria-label="Close export dialog" onClick={onClose}>
+          <button type="button" className={styles.iconBtn} aria-label={t('plotter.sheet.close')} onClick={onClose}>
             <IconX size={16} />
           </button>
         </div>

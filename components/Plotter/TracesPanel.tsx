@@ -149,7 +149,7 @@ export default function TracesPanel(props: TracesPanelProps) {
     <aside className={`${styles.card} ${styles.tracesSidebar}`} data-testid="plotter-traces-sidebar">
       {/* Tabs (Data, Traces) and collapse */}
       <div className={styles.sidebarHeader}>
-        <div className={styles.sidebarTabs} role="tablist" aria-label="Plotter panels">
+        <div className={styles.sidebarTabs} role="tablist" aria-label={t('plotter.a11y.panels')}>
           <button
             type="button"
             role="tab"

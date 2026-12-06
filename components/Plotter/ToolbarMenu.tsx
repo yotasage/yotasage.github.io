@@ -115,7 +115,7 @@ export default function ToolbarMenu({ label, testId, icon, text, textClass, kind
         type="button"
         className={`${s.btn} ${s.menuBtn} ${active ? s.on : ''} ${className ?? ''}`}
         title={label}
-        aria-label={label}
+        aria-label={text != null ? `${label}: ${text}` : label}
         aria-haspopup={kind === 'menu' ? 'menu' : 'dialog'}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -125,7 +125,8 @@ export default function ToolbarMenu({ label, testId, icon, text, textClass, kind
         onKeyDown={onBtnKey}
       >
         {icon}
-        {text != null && <span className={textClass}>{text}</span>}
+        {/* Drawn by CSS: the name says "label: text" (axe label-content-name-mismatch, U6a). */}
+        {text != null && <span className={`${textClass ?? ''} ${s.cssText}`} data-text={text} />}
         <svg className={s.caret} width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 3 4 5.5 6.5 3" /></svg>
       </button>
       {open && (

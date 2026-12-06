@@ -12,7 +12,7 @@
 
 import type { InteractionTool } from './types';
 
-export type KeyGroup = 'tools' | 'view' | 'cursors' | 'edit' | 'file' | 'marker' | 'mouse';
+export type KeyGroup = 'tools' | 'view' | 'cursors' | 'edit' | 'file' | 'marker' | 'canvas' | 'mouse';
 
 export type KeyActionId =
   | 'tool.cursors'
@@ -41,6 +41,11 @@ export type KeyActionId =
   | 'help.shortcuts'
   | 'marker.peak'
   | 'marker.pit'
+  | 'canvas.items'
+  | 'canvas.inspect'
+  | 'canvas.nudge'
+  | 'canvas.pan'
+  | 'canvas.zoom'
   | 'mouse.pan'
   | 'mouse.boxZoom'
   | 'mouse.menu'
@@ -90,6 +95,12 @@ export const KEY_TABLE: readonly KeyEntry[] = [
   { id: 'help.shortcuts', keys: ['?'], label: 'plotter.keys.shortcuts', group: 'file' },
   { id: 'marker.peak', keys: ['[', ']'], label: 'plotter.keys.markerPeak', group: 'marker', match: false },
   { id: 'marker.pit', keys: ['Shift+[', 'Shift+]'], label: 'plotter.keys.markerPit', group: 'marker', match: false },
+  // U6a: the plot with the focus (components/Plotter/useCanvasKeyboard.ts handles these on the canvas itself).
+  { id: 'canvas.items', keys: ['Tab', 'Shift+Tab'], label: 'plotter.keys.canvasItems', group: 'canvas', match: false },
+  { id: 'canvas.inspect', keys: ['Enter'], label: 'plotter.keys.canvasInspect', group: 'canvas', match: false },
+  { id: 'canvas.nudge', keys: ['Arrows', 'Shift+Arrows'], label: 'plotter.keys.canvasNudge', group: 'canvas', match: false },
+  { id: 'canvas.pan', keys: ['Left', 'Right'], label: 'plotter.keys.canvasPan', group: 'canvas', match: false },
+  { id: 'canvas.zoom', keys: ['+', '-'], label: 'plotter.keys.canvasZoom', group: 'canvas', match: false },
   { id: 'mouse.pan', keys: ['Middle-drag'], label: 'plotter.keys.mousePan', group: 'mouse', match: false },
   { id: 'mouse.boxZoom', keys: ['Right-drag'], label: 'plotter.keys.mouseBoxZoom', group: 'mouse', match: false },
   { id: 'mouse.menu', keys: ['Right-click'], label: 'plotter.keys.mouseMenu', group: 'mouse', match: false },
@@ -110,6 +121,7 @@ export const KEY_GROUPS: readonly (readonly [KeyGroup, string])[] = [
   ['edit', 'plotter.keys.groupEdit'],
   ['file', 'plotter.keys.groupFile'],
   ['marker', 'plotter.keys.groupMarker'],
+  ['canvas', 'plotter.keys.groupCanvas'],
   ['mouse', 'plotter.keys.groupMouse'],
 ];
 

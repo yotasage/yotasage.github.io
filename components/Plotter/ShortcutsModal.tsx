@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { IconX } from './PlotterIcons';
 import { KEY_GROUPS, KEY_TABLE } from '../../lib/plotter/keys';
 import { useI18n } from '../../lib/ui/i18n';
@@ -14,6 +15,8 @@ type Key = Parameters<ReturnType<typeof useI18n>['t']>[0];
 
 export default function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(open, dialogRef);
 
   useEffect(() => {
     if (!open) return;
@@ -39,6 +42,8 @@ export default function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
         aria-modal="true"
         aria-label={t('plotter.shortcuts.title')}
         data-testid="plotter-shortcuts-modal"
+        ref={dialogRef}
+        tabIndex={-1}
         className={styles.modalDialog}
       >
         <div className={styles.modalHeader}>
@@ -46,12 +51,12 @@ export default function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
             <h2 className={styles.modalTitle}>{t('plotter.shortcuts.title')}</h2>
             <p className={styles.modalSubtitle}>{t('plotter.shortcuts.subtitle')}</p>
           </div>
-          <button type="button" className={styles.iconBtn} aria-label="Close shortcuts dialog" onClick={onClose}>
+          <button type="button" className={styles.iconBtn} aria-label={t('plotter.sheet.close')} onClick={onClose}>
             <IconX size={16} />
           </button>
         </div>
 
-        <div className={styles.shortcutsBody}>
+        <div className={styles.shortcutsBody} tabIndex={0} role="region" aria-label={t('plotter.shortcuts.title')}>
           {KEY_GROUPS.map(([group, title]) => (
             <div key={group} className={styles.shortcutGroup} data-testid={`plotter-shortcuts-${group}`}>
               <h3 className={styles.cardTitle}>{t(title as Key)}</h3>

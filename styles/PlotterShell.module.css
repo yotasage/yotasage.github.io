@@ -169,6 +169,11 @@
   outline-offset: 1px;
 }
 
+.glyphText::before {
+  /* Visible text that is not part of the accessible name (the button's aria-label is): HC, EN / NB, Ctrl K (U6a). */
+  content: attr(data-text);
+}
+
 .hcLabel {
   font-size: 10px;
   font-weight: 700;

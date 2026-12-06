@@ -1,5 +1,6 @@
 import { IconSearch as Search } from './PlotterIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { StudioCommandItem } from './usePlotterStudioHelpers';
@@ -14,6 +15,8 @@ interface CommandPaletteProps {
 
 export default function CommandPalette({ open, commands, onClose }: CommandPaletteProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(open, dialogRef, onClose);
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -48,6 +51,8 @@ export default function CommandPalette({ open, commands, onClose }: CommandPalet
       aria-modal="true"
       aria-label={t('plotter.studio.commandPalette')}
       data-testid="plotter-command-palette"
+        ref={dialogRef}
+        tabIndex={-1}
       onClick={onClose}
     >
       <div className={studio.paletteCard} onClick={(e) => e.stopPropagation()}>

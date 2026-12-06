@@ -40,6 +40,7 @@ import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import { useCanvasTouch } from './useCanvasTouch';
+import { useCanvasKeyboard } from './useCanvasKeyboard';
 import type { PlotHostLink } from './usePlotHost';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
@@ -80,6 +81,8 @@ interface PlotCanvasStageProps {
   onOpenInspectorColor: () => void;
   /** On a phone (U5a): the floating bar offers the Inspector sheet with the selection's settings. */
   onOpenInspector?: () => void;
+  /** Enter on a selected canvas item (U6a): the Inspector opens on it and takes the focus. */
+  onInspectSelection: () => void;
   onHideTrace: (traceId: string) => void;
   onResetZoom: () => void;
   onCopyPng: () => void;
@@ -131,6 +134,7 @@ export default function PlotCanvasStage({
   onUpdateCursors,
   onOpenInspectorColor,
   onOpenInspector,
+  onInspectSelection,
   onHideTrace,
   onResetZoom,
   onCopyPng,
@@ -325,7 +329,10 @@ export default function PlotCanvasStage({
   // Layer 1 (Base Plot): drawn by the data host's core (P3c1) and presented here with the overlay on the frame's layout.
   // A new frame is asked for ONLY when traces, figure, canvasSize, site theme, Mini-FFT cursor window or hovered trace
   // changes; the host keeps one in flight and sends the newest request when it returns.
-  const tracesRef = useRef(traces);
+  const keyboard = useCanvasKeyboard({
+    layoutRef, figure, cursors, selectedItem, xUnit, drag: history.drag, t,
+    onSelectItem, onUpdateCursors, onInspect: onInspectSelection,
+  });  const tracesRef = useRef(traces);
   tracesRef.current = traces;
   useEffect(() => {
     plotHost.setPresenter((image, snap, moved) => {
@@ -341,6 +348,7 @@ export default function PlotCanvasStage({
       if (moved) presentMoved(ctx, image, layout, moved.from, moved.to, image.width / Math.max(1, snap.width));
       layoutRef.current = layout;
       drawOverlayNowRef.current();
+      keyboard.refreshSummary();
       // The plot area of the lowest time lane, where the measurement chips sit (changes only with the layout).
       const lanes = layout.subplots.filter((sp) => sp.kind !== 'fft');
       const lane = lanes[lanes.length - 1];
@@ -500,6 +508,8 @@ export default function PlotCanvasStage({
       }
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // A dialog, menu, list or open select keeps its own keys (type-ahead, Escape) (U6a).
+      if ((e.target as Element | null)?.closest?.('[role=dialog],[role=menu],[role=listbox],[role=combobox][aria-expanded=true]')) return;
 
       // Directional Peak / Pit Marker Jump: [ / ] (Peak Left/Right) and Shift+[ / Shift+] (Pit Left/Right)
       if (selectedItem?.kind === 'marker' && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
@@ -640,6 +650,7 @@ export default function PlotCanvasStage({
   // Touch (U5b): one finger the active tool, two fingers pan and pinch, long press a cursor, double tap Fit.
   const touch = useCanvasTouch({ canvasRef: overlayCanvasRef, layoutRef, figure, cursors, drag: history.drag, pointer, onUpdateCursors, onSelectItem });
 
+
   const commitInlineEdit = () => {
     if (!inlineEdit) return;
     if (inlineEdit.kind === 'title') onUpdateFigure({ title: inlineEditVal });
@@ -721,7 +732,18 @@ export default function PlotCanvasStage({
               }}
               onContextMenu={(e) => e.preventDefault()}
               onDoubleClick={touch.onDoubleClick}
+              tabIndex={0}
+              role="application"
+              aria-label={figure.title ? t('plotter.a11y.plotTitled', { title: figure.title }) : t('plotter.a11y.plot')}
+              aria-describedby="plotter-canvas-summary"
+              onKeyDown={keyboard.onKeyDown}
+              onKeyUp={keyboard.onKeyUp}
+              onFocus={keyboard.onFocus}
+              onBlur={keyboard.onBlur}
             />
+            {/* The plot's text alternative and live readouts (U6a): written by useCanvasKeyboard, not by React. */}
+            <div id="plotter-canvas-summary" ref={keyboard.summaryRef} data-testid="plotter-canvas-summary" hidden />
+            <div ref={keyboard.liveRef} className={studio.srOnly} role="status" aria-live="polite" aria-atomic="true" aria-label={t('plotter.a11y.readouts')} data-testid="plotter-canvas-live" />
 
             {/* Contextual Floating Selection Bar */}
             {selectedItem && <FloatingSelectionBar
@@ -766,7 +788,7 @@ export default function PlotCanvasStage({
               <input
                 type="text"
                 autoFocus
-                aria-label="Edit axis or title label"
+                aria-label={t('plotter.a11y.editLabel')}
                 className={styles.inlineCanvasInput}
                 style={{
                   left: `${Math.max(6, Math.min(canvasSize.width - 190, inlineEdit.rect.x))}px`,

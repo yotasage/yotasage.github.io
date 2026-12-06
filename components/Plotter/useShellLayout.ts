@@ -34,7 +34,7 @@ export interface SplitterProps {
   'aria-valuemin': number;
   'aria-valuemax': number;
   'aria-controls': string;
-  'aria-expanded': boolean;
+  'data-open': boolean;
   'data-pane': ShellPane;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onDoubleClick: () => void;
@@ -127,7 +127,7 @@ export function useShellLayout(ui: PlotterUi) {
       'aria-valuemin': 0,
       'aria-valuemax': Math.round(LAYOUT_LIMITS[pane].max * scale),
       'aria-controls': pane === 'left' ? 'plotter-left-pane' : pane === 'right' ? 'plotter-right-pane' : 'plotter-dock',
-      'aria-expanded': open,
+      'data-open': open,
       'data-pane': pane,
       onDoubleClick: () => setOpen(pane, !open),
       onKeyDown: (e) => {

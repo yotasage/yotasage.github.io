@@ -202,7 +202,7 @@ export async function runInspector(browser, base) {
         const mc = s2.figure.markers.find((m) => m.id === marker.id)?.color;
         const ac = s2.figure.annotations.find((a) => a.id === ann.id)?.color;
         const trig = page.locator(`${INS} [data-testid=plotter-inspector-color]`);
-        const before = await trig.innerText();
+        const before = (await trig.getAttribute('aria-label')) ?? ''; // U6a: the value is drawn by CSS and named "<label>: <value>"
         await trig.click();
         b = await readState(page);
         await page.locator(`${INS} [role=dialog] button[title*="#"]`).nth(3).click();

@@ -348,11 +348,11 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
       </Group>
 
       <div className={s.end} role="group" aria-label={t('plotter.tb.moreEnd')}>
-        <button type="button" className={s.btn} disabled={!history.canUndo} title={history.undoTitle} aria-label={history.undoTitle} aria-keyshortcuts="Control+Z" data-testid="plotter-undo" onClick={history.onUndo}>
+        <button type="button" className={s.btn} disabled={!history.canUndo} title={history.undoTitle} aria-keyshortcuts="Control+Z" data-testid="plotter-undo" onClick={history.onUndo}>
           <IconUndo />
           <span className={s.wideText}>{t('plotter.tb.undo')}</span>
         </button>
-        <button type="button" className={s.btn} disabled={!history.canRedo} title={history.redoTitle} aria-label={history.redoTitle} aria-keyshortcuts="Control+Shift+Z Control+Y" data-testid="plotter-redo" onClick={history.onRedo}>
+        <button type="button" className={s.btn} disabled={!history.canRedo} title={history.redoTitle} aria-keyshortcuts="Control+Shift+Z Control+Y" data-testid="plotter-redo" onClick={history.onRedo}>
           <IconRedo />
           <span className={s.wideText}>{t('plotter.tb.redo')}</span>
         </button>

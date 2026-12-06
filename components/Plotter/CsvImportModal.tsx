@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { IconX } from './PlotterIcons';
 import { useI18n } from '../../lib/ui/i18n';
 import { CsvMappingConfig, inspectDelimitedText } from '../../lib/plotter/csvMapper';
@@ -21,6 +22,8 @@ export default function CsvImportModal({
   onClose,
 }: CsvImportModalProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(open, dialogRef);
   const [delimiterOverride, setDelimiterOverride] = useState<'auto' | ',' | ';' | '\t' | 'ws'>('auto');
   const [decimalCommaOverride, setDecimalCommaOverride] = useState<'auto' | 'yes' | 'no'>('auto');
   const [xColumn, setXColumn] = useState<number | 'index'>(0);
@@ -91,6 +94,8 @@ export default function CsvImportModal({
         aria-modal="true"
         aria-label={t('plotter.csv.title')}
         data-testid="plotter-csv-modal"
+        ref={dialogRef}
+        tabIndex={-1}
         className={`${styles.modalDialog} ${styles.modalDialogWide}`}
       >
         <div className={styles.modalHeader}>
@@ -101,7 +106,7 @@ export default function CsvImportModal({
               {preview ? ` · ${preview.totalRows.toLocaleString()} rows · ${preview.headers.length} columns` : ''}
             </p>
           </div>
-          <button type="button" className={styles.iconBtn} aria-label="Close CSV mapper" onClick={onClose}>
+          <button type="button" className={styles.iconBtn} aria-label={t('plotter.sheet.close')} onClick={onClose}>
             <IconX size={16} />
           </button>
         </div>

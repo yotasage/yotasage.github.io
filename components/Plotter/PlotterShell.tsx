@@ -72,12 +72,12 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
       data-sheet-size={sheets.open ? sheets.size : undefined}
     >
       {!fullscreen && titleBar}
-      <div className={shell.toolbarRow} data-testid="plotter-toolbar-row">
+      <div className={shell.toolbarRow} data-testid="plotter-toolbar-row" role="region" aria-label={t('plotter.a11y.toolbar')}>
         <PlotterToolbarRegion c={c} phone={phone} />
       </div>
       <main id="main-content" ref={L.bodyRef} className={shell.body}>
         <div className={shell.mainRow} data-testid="plotter-stage-row">
-          <div id="plotter-left-pane" className={shell.left}>
+          <div id="plotter-left-pane" className={shell.left} role="region" aria-label={t('plotter.sheet.dataTitle')}>
             {phone && <SheetHead id="left" title={t('plotter.sheet.dataTitle')} sheets={sheets} t={t} />}
             <PlotterLeftRegion c={c} phone={phone} />
           </div>
@@ -86,13 +86,13 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
             <PlotterStageRegion c={c} onOpenMeasure={openMeasure} phone={phone} />
           </div>
           <Splitter label={t('plotter.shell.splitRight')} props={L.splitter('right')} />
-          <div id="plotter-right-pane" className={shell.right}>
+          <div id="plotter-right-pane" className={shell.right} role="region" aria-label={t('plotter.sheet.inspector')}>
             {phone && <SheetHead id="right" title={t('plotter.sheet.inspector')} sheets={sheets} t={t} />}
             <PlotterRightRegion c={c} />
           </div>
         </div>
         <Splitter label={t('plotter.shell.splitDock')} props={L.splitter('dock')} />
-        <div id="plotter-dock" className={shell.dock} data-testid="plotter-dock">
+        <div id="plotter-dock" className={shell.dock} data-testid="plotter-dock" role="region" aria-label={t('plotter.sheet.analysis')}>
           {phone && L.dockOpen && <SheetHead id="dock" title={t('plotter.sheet.analysis')} sheets={sheets} t={t} />}
           <PlotterDockRegion c={c} />
           {L.dockOpen && !phone && (
@@ -111,7 +111,7 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
           )}
         </div>
       </main>
-      <div className={shell.status} data-testid="plotter-status-line">
+      <div className={shell.status} data-testid="plotter-status-line" role="region" aria-label={t('plotter.a11y.status')}>
         <PlotterStatusLine c={c} dockOpen={L.dockOpen} onOpenDock={openDock} phone={phone} />
       </div>
       {phone && !fullscreen && <PhoneNav sheets={sheets} t={t} offer={ui.selectedItems.length > 0} />}

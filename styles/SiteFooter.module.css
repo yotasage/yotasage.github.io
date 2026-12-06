@@ -50,7 +50,8 @@
 
 .metaGroup {
   font-size: 0.78rem;
-  color: var(--ds-ink-3, #9a9a9a);
+  /* ink-2: ink-3 is 4.1:1 on the dark page background (axe, plotter U6a). */
+  color: var(--ds-ink-2, #9a9a9a);
 }
 
 .dot {

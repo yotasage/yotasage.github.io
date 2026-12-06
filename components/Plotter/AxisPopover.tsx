@@ -121,7 +121,7 @@ export default function AxisPopover({
         <button
           type="button"
           className={styles.iconBtn}
-          aria-label="Close"
+          aria-label={t('plotter.sheet.close')}
           onClick={onClose}
         >
           <X size={13} />

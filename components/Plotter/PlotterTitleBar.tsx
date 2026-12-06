@@ -52,7 +52,7 @@ export default function PlotterTitleBar({ workspace, onWorkspaceChange, workspac
   const themes: { id: ResolvedTheme; label: string; icon: React.ReactNode }[] = [
     { id: 'light', label: t('theme.light'), icon: <SunIcon /> },
     { id: 'dark', label: t('theme.dark'), icon: <MoonIcon /> },
-    { id: 'hc', label: t('theme.hc'), icon: <span className={shell.hcLabel}>HC</span> },
+    { id: 'hc', label: t('theme.hc'), icon: <span className={`${shell.hcLabel} ${shell.glyphText}`} data-text="HC" /> },
   ];
   const langLabel = locale === 'en' ? t('header.switchToNb') : t('header.switchToEn');
 
@@ -84,9 +84,10 @@ export default function PlotterTitleBar({ workspace, onWorkspaceChange, workspac
           ))}
         </div>
         <button type="button" className={shell.titleBtn} onClick={toggleLocale} aria-label={langLabel} title={langLabel}>
-          <span className={locale === 'en' ? shell.langActive : undefined}>EN</span>
-          <span aria-hidden="true">/</span>
-          <span className={locale === 'nb' ? shell.langActive : undefined}>NB</span>
+          {/* Drawn by CSS (data-text) so the accessible name is the label alone (axe label-content-name-mismatch, U6a). */}
+          <span className={`${shell.glyphText} ${locale === 'en' ? shell.langActive : ''}`} data-text="EN" />
+          <span className={shell.glyphText} data-text="/" />
+          <span className={`${shell.glyphText} ${locale === 'nb' ? shell.langActive : ''}`} data-text="NB" />
         </button>
         <button
           ref={cmdkRef}
@@ -100,7 +101,7 @@ export default function PlotterTitleBar({ workspace, onWorkspaceChange, workspac
           data-cmdk-trigger=""
         >
           <IconSearch size={16} />
-          <kbd className={shell.kbd} aria-hidden="true">Ctrl K</kbd>
+          <kbd className={`${shell.kbd} ${shell.glyphText}`} aria-hidden="true" data-text="Ctrl K" />
         </button>
         <button
           ref={settingsRef}

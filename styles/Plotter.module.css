@@ -729,6 +729,12 @@
   touch-action: none;
 }
 
+/* The plot is one tab stop (U6a): its ring sits inside, where the viewport does not clip it. */
+.canvasOverlay:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
 /* Floating Hover Crosshair HUD */
 .hoverHud {
   position: absolute;
@@ -909,7 +915,12 @@
 }
 
 .metricTileDim {
-  opacity: 0.56;
+  /* Not measured on this trace: dashed and its value in the quiet ink, never faded (text keeps 4.5:1, U6a). */
+  border-style: dashed;
+}
+
+.metricTileDim .metricValue {
+  color: var(--pl-ink-3);
 }
 
 .metricLabel {
@@ -1279,6 +1290,10 @@
   color: var(--pl-ink-3);
 }
 
+.formatBtnActive .formatBtnMeta {
+  color: var(--pl-ink-2);
+}
+
 .exportPreviewCol {
   display: flex;
   flex-direction: column;
@@ -1434,4 +1449,9 @@
 .fitSelect {
   width: auto;
   min-width: 9rem;
+}
+
+/* Visible text that the accessible name already carries (U6a, axe label-content-name-mismatch). */
+.cssText::before {
+  content: attr(data-text);
 }

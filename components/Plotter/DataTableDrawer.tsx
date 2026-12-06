@@ -1,5 +1,6 @@
 import { IconCopy as Copy, IconX as X } from './PlotterIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
@@ -41,6 +42,8 @@ export default function DataTableDrawer({
   onNotify,
 }: DataTableDrawerProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(open, dialogRef, onClose);
   const [scrollTop, setScrollTop] = useState(0);
   const [, setPagesIn] = useState(0);
 
@@ -127,6 +130,8 @@ export default function DataTableDrawer({
       aria-modal="true"
       aria-label={t('plotter.studio.dataTableTitle')}
       data-testid="plotter-data-table-modal"
+        ref={dialogRef}
+        tabIndex={-1}
       onClick={onClose}
     >
       <div
@@ -150,7 +155,7 @@ export default function DataTableDrawer({
             <button
               type="button"
               className={styles.iconBtn}
-              aria-label="Close"
+              aria-label={t('plotter.sheet.close')}
               onClick={onClose}
             >
               <X size={15} />

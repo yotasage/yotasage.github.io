@@ -2,7 +2,7 @@ import { resolvePlotTheme } from '../../lib/plotter/types';
 import studio from '../../styles/PlotterStudio.module.css';
 import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageToolbar from './PlotStageToolbar';
-import Inspector, { openInspectorColor } from './Inspector';
+import Inspector, { focusInspector, openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
 import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
@@ -93,6 +93,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, phone }: RegionProps & { 
         onUpdateCursors={sess.updateCursors}
         onOpenInspectorColor={() => { ui.setRightCollapsed(false); openInspectorColor(); }}
         onOpenInspector={phone ? () => ui.setRightCollapsed(false) : undefined}
+        onInspectSelection={() => { ui.setRightCollapsed(false); focusInspector(); }}
         onHideTrace={(id) => edits.handleUpdateTrace(id, { visible: false })}
         onResetZoom={sess.resetView}
         onCopyPng={edits.handleCopyPng}

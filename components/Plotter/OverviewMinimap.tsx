@@ -169,6 +169,7 @@ export default function OverviewMinimap({
       ref={wrapRef}
       className={studio.minimapWrap}
       data-testid="plotter-overview-minimap"
+      role="group"
       aria-label={t('plotter.studio.minimapLabel')}
       title={t('plotter.studio.minimapLabel')}
       onDoubleClick={() => onChangeXLim(null)}

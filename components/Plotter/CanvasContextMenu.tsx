@@ -90,7 +90,7 @@ export default function CanvasContextMenu({
     <div
       ref={ref}
       role="menu"
-      aria-label="Plot context menu"
+      aria-label={t('plotter.a11y.contextMenu')}
       className={styles.contextMenu}
       style={{ left: `${Math.max(8, left)}px`, top: `${Math.max(8, top)}px` }}
     >
