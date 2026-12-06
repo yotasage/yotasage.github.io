@@ -144,6 +144,8 @@ export type Request =
       replaceId?: string;
       /** P4b: a lower byte cap for this read (the harness); never raises `maxArrayBytes`. */
       maxArrayBytes?: number;
+      /** N1r: the other file of an R&S RTB2000 header and data pair (`pairRtbFiles`), bytes or a file. */
+      companion?: { name: string; data: ArrayBuffer | Blob };
     }
   | {
       v: number;

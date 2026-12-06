@@ -6,6 +6,7 @@
  */
 
 import { WaveformLimitError, checkCount, checkHeader, checkValues, waveformLimits, zipEntryChecker } from './limits';
+import { isRtbDataName, isRtbHeader, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from './rsRtb';
 import { parseSpiceRawBuffer } from './spiceRaw';
 import {
   ParseOptions,
@@ -798,6 +799,10 @@ export function parseWaveformText(
 ): WaveformDataset {
   const trimmed = text.trim();
   const lowerName = filename.toLowerCase();
+  // An RTB2000 header alone (its data file is read only together with it: `parseRtbPair`).
+  if (trimmed.startsWith('<') && isRtbHeader(new TextEncoder().encode(trimmed.slice(0, RTB_SNIFF_BYTES)))) {
+    throw new RtbFileError('missing-data', { file: filename, need: rtbDataNames(filename)[0] });
+  }
   if (lowerName.endsWith('.vcd') || trimmed.includes('$enddefinitions')) {
     return parseVcdText(text, filename, options.runLabel);
   }
@@ -820,6 +825,8 @@ export async function parseWaveformFile(
   options: ParseOptions = {}
 ): Promise<WaveformDataset> {
   const lower = file.name.toLowerCase();
+  // A Rohde & Schwarz .BIN/.FLT holds bare samples; it is read only with its header (`parseRtbPair`).
+  if (isRtbDataName(file.name)) throw new RtbFileError('missing-header', { file: file.name, need: rtbHeaderName(file.name) });
   if (lower.endsWith('.raw')) {
     return parseSpiceRawBuffer(await file.arrayBuffer(), file.name, options.runLabel);
   }

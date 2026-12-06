@@ -1,0 +1,16 @@
+<?xml version="1.0" standalone="no"?>
+
+<Database FWVersion="02.202" SaveItemType="Data">
+	<Group Name="ReferenceCurveAttributes" NofSubGroups="0" NofProperties="10">
+		<Prop Name="Source" Value="C2"/>
+		<Prop Name="XStart" Value="-2.116e-07" Unit="s"/>
+		<Prop Name="XStop" Value="2.912e-07" Unit="s"/>
+		<Prop Name="BaseYStart" Value="-3.995117e+00" Unit="V"/>
+		<Prop Name="BaseYStop" Value="6.004730e+00" Unit="V"/>
+		<Prop Name="RecordLength" Value="1258"/>
+		<Prop Name="InterleavedTraceCount" Value="1"/>
+		<Prop Name="MultiChannelExport" Value="1"/>
+		<Prop Name="DataFormat" Value="UINT16"/>
+		<Prop Name="MSBFirst" Value="0"/>
+	</Group>
+</Database>

@@ -264,6 +264,16 @@ export function checkRequest(raw: unknown): Checked<Request> {
         if (own(o, 'badLines') !== undefined) msg.badLines = s.pick('badLines', BAD_LINES);
         if (own(o, 'replaceId') !== undefined) msg.replaceId = s.id('replaceId') ?? undefined;
         if (own(o, 'maxArrayBytes') !== undefined) msg.maxArrayBytes = s.count('maxArrayBytes');
+        const comp = own(o, 'companion');
+        if (comp !== undefined) {
+          const cd = isPlainObject(comp) ? own(comp, 'data') : undefined;
+          const cn = isPlainObject(comp) ? own(comp, 'name') : undefined;
+          const blob = typeof Blob !== 'undefined' && cd instanceof Blob;
+          if (!isPlainObject(comp)) s.c.fix('companion', 'not an object');
+          else if (!(cd instanceof ArrayBuffer) && !blob) s.c.fix('companion', 'data not bytes or a file');
+          else if (typeof cn !== 'string' || cn.length === 0 || cn.length > WORKSPACE_LIMITS.maxLabel) s.c.fix('companion', 'name not a short string');
+          else msg.companion = { name: cn, data: cd as ArrayBuffer | Blob };
+        }
       }
       return done(s, msg);
     }

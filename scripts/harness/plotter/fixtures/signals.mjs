@@ -168,3 +168,19 @@ export const vcdInitial = () => SVCD.signals.map((s, k) => (s.width === 1 ? k & 
 
 // --- gen-npz-bomb: one entry whose ZIP64 size claims 50 GB and whose .npy header claims 6.25e9 float64 ---
 export const SBOMB = { claimBytes: 50_000_000_000, claimShape: 6_250_000_000 };
+
+/**
+ * R&S RTB2000 pairs (N1r): `flt` 10M REAL32 volts at 1.25 GS/s (as WFMSS01.FLT), `bin` 20M UINT16 codes (as
+ * WFMSS01.BIN), both little-endian. Header numbers as the header writes them; checks recompute any sample.
+ */
+const clampCode = (c) => Math.max(0, Math.min(65535, Math.round(c)));
+export const SRTB = {
+  flt: {
+    n: 10_000_000, source: 'C3', xStart: -4e-3, dt: 8e-10, yStart: -7.99512, yStop: 1.99512,
+    v: (i) => Math.fround(1.5 * Math.sin((2 * Math.PI * i) / 12_500) + 0.02 * gauss(71, i)),
+  },
+  bin: {
+    n: 20_000_000, source: 'C2', xStart: -8e-3, dt: 8e-10, yStart: -3.995117, yStop: 6.00473,
+    code: (i) => clampCode(32_768 + 20_000 * Math.sin((2 * Math.PI * i) / 25_000) + 300 * gauss(72, i)),
+  },
+};

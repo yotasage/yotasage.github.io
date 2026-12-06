@@ -10,6 +10,7 @@ import { runEngineChecks } from './check-engine.mjs';
 import { runLimitChecks } from './check-limits.mjs';
 import { runLoaderChecks } from './check-loaders.mjs';
 import { runSecurityChecks } from './check-security.mjs';
+import { runRtbChecks } from './check-rtb.mjs';
 import { runStreamChecks } from './check-stream.mjs';
 import { runWorkerChecks } from './check-worker.mjs';
 import { printSummary } from './lib.mjs';
@@ -24,5 +25,6 @@ await runAutosaveChecks();
 await runLimitChecks();
 await runWorkerChecks();
 await runStreamChecks();
+await runRtbChecks();
 
 process.exit(printSummary(t0) ? 1 : 0);

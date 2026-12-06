@@ -38,7 +38,7 @@ const gc = runInNewContext('gc');
  * Loads through the core; the longest event-loop gap while loading is the longest task. The garbage the earlier
  * checks left is collected first (a worker's heap holds only its own datasets).
  */
-async function timedLoad(name, data, extra = {}, onReply) {
+export async function timedLoad(name, data, extra = {}, onReply) {
   gc();
   const h = core();
   const t0 = performance.now();

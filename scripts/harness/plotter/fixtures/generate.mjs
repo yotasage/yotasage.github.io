@@ -7,9 +7,9 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ltspiceRawHeader, ngspiceRawHeader, npyBytes, npyHeader, wavFloat32Header, zipBytes } from './formats.mjs';
+import { ltspiceRawHeader, ngspiceRawHeader, npyBytes, npyHeader, rtbDataBytes, rtbHeaderXml, wavFloat32Header, zipBytes } from './formats.mjs';
 import { hostileWorkspaces, traversalNpz } from './hostile.mjs';
-import { GEN_VERSION, S10M, S10M_NAMES, S1M, SBOMB, SCSV, SMESSY, SNU, SRAW, SVCD, SXY, vcdEvents, vcdInitial } from './signals.mjs';
+import { GEN_VERSION, S10M, S10M_NAMES, S1M, SBOMB, SCSV, SMESSY, SNU, SRAW, SRTB, SVCD, SXY, vcdEvents, vcdInitial } from './signals.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const OUT = join(here, 'out');
@@ -182,6 +182,25 @@ const FIXTURES = [
       return { samples: n, channels: 3 };
     },
   },
+  ...['flt', 'bin'].map((kind) => {
+    const S = SRTB[kind];
+    const fmt = kind === 'flt' ? 'REAL32' : 'UINT16';
+    const base = `gen-rtb-${kind}-40MB`;
+    return {
+      name: base,
+      file: `${base}.${kind.toUpperCase()}`,
+      format: `R&S RTB2000 ${fmt} little-endian data file; header ${base}.${kind === 'flt' ? 'FXM' : 'BXM'} (N1r)`,
+      companion: {
+        file: `${base}.${kind === 'flt' ? 'FXM' : 'BXM'}`,
+        text: rtbHeaderXml({ source: S.source, xStart: S.xStart, xStop: S.xStart + (S.n - 1) * S.dt, yStart: S.yStart, yStop: S.yStop, recordLength: S.n, dataFormat: fmt }),
+      },
+      write(s) {
+        const CH = 1 << 20;
+        for (let i0 = 0; i0 < S.n; i0 += CH) s.buf(rtbDataBytes(kind === 'flt' ? S.v : S.code, fmt, 0, i0, Math.min(CH, S.n - i0)));
+        return { samples: S.n, channels: 1 };
+      },
+    };
+  }),
   {
     name: 'gen-vcd-large',
     file: 'gen-vcd-large.vcd',
@@ -235,6 +254,7 @@ function main() {
   for (const fx of FIXTURES) {
     if (only && !only.has(fx.name)) continue;
     const path = join(OUT, fx.file);
+    if (fx.companion) writeFileSync(join(OUT, fx.companion.file), fx.companion.text);
     const prev = manifest.files[fx.name];
     if (!force && prev && existsSync(path) && statSync(path).size === prev.bytes && hashFile(path) === prev.sha256) {
       rows.push([fx.name, prev.bytes, 'kept', '']);
@@ -244,7 +264,7 @@ function main() {
     const sink = new Sink(path);
     const meta = fx.write(sink);
     const { bytes, sha256 } = sink.close();
-    manifest.files[fx.name] = { file: fx.file, format: fx.format, bytes, sha256, ...meta };
+    manifest.files[fx.name] = { file: fx.file, format: fx.format, bytes, sha256, ...(fx.companion ? { companion: fx.companion.file } : {}), ...meta };
     rows.push([fx.name, bytes, 'written', `${((performance.now() - t0) / 1000).toFixed(1)} s`]);
     writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
   }

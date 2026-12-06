@@ -12,7 +12,8 @@ export type WaveformFormat =
   | 'wav'
   | 'json'
   | 'touchstone'
-  | 'preset';
+  | 'preset'
+  | 'rs-rtb';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */
@@ -105,6 +106,13 @@ export function inferUnitFromName(rawName: string): { cleanName: string; unit: s
     if (base.length > 1 && !/^[viVpP]$/.test(base)) {
       return { cleanName: base, unit: u };
     }
+  }
+
+  // Oscilloscope CSV headers (Rohde & Schwarz RTB2000 and others): "in s", "C2 in V", "Math1 in dBV".
+  const inMatch = trimmed.match(/^(.*?)\s*\bin\s+([a-zA-Z%°Ωµμ/0-9^]{1,8})$/);
+  if (inMatch && (inMatch[1] === '' || /^[A-Za-z][\w.:-]{0,31}$/.test(inMatch[1]))) {
+    const u = inMatch[2];
+    return { cleanName: inMatch[1] || (u === 's' ? 'Time' : 'X'), unit: u };
   }
 
   // SPICE-style prefixes: V(node), I(branch), P(dev)

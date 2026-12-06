@@ -7,19 +7,45 @@
 
 import { checkHeader, waveformLimits, type StoragePrecision } from '../limits';
 import { parseNpzBufferAsync, parseWaveformText } from '../loaders';
+import { isRtbDataName, isRtbHeader, RTB_MAX_HEADER_BYTES, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from '../rsRtb';
 import type { WaveformDataset } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
 import { type DelimitedStreamOptions, streamDelimited, type StreamedRead } from './csv';
+import { streamRtbPair } from './rsRtb';
 import { type ByteSource, eachChunk, LineSplitter, LoadCancelledError, type StreamControl, Ticker } from './source';
 
 export { byteSource, LoadCancelledError, type ByteSource, type ColumnsView, type StreamControl, type StreamProgress } from './source';
+export { streamRtbPair } from './rsRtb';
 export { fixOptions, ImportLineError, type BadLinePolicy, type Delimiter, type DelimitedStreamOptions, type ImportFixId, type ImportIssue, type SkippedLines, type StreamedRead } from './csv';
 
 const SNIFF_BYTES = 1 << 20;
 
 export interface StreamOptions extends DelimitedStreamOptions {
   precision?: StoragePrecision;
+  /**
+   * N1r: the other file of a header and data pair (Rohde & Schwarz RTB2000 `.BXM`/`.BIN`, `.FXM`/`.FLT`), paired by
+   * the page with `pairRtbFiles`. Either file may be the main one; it is used only when one of the two is an RTB header.
+   */
+  companion?: { name: string; source: ByteSource };
+}
+
+async function sniffRtb(source: ByteSource): Promise<boolean> {
+  return source.size <= RTB_MAX_HEADER_BYTES && isRtbHeader(await source.read(0, Math.min(source.size, RTB_SNIFF_BYTES)));
+}
+
+/** An RTB pair, or an RTB file alone (refused with the name of the file it needs); `null` for every other file. */
+async function rtbRead(source: ByteSource, filename: string, options: StreamOptions, control: StreamControl): Promise<StreamedRead | null> {
+  const c = options.companion;
+  const opts = { precision: options.precision ?? 'f64', runLabel: options.runLabel };
+  if (await sniffRtb(source)) {
+    if (!c) throw new RtbFileError('missing-data', { file: filename, need: rtbDataNames(filename)[0] });
+    return streamRtbPair(source, filename, c.source, c.name, opts, control);
+  }
+  if (!isRtbDataName(filename)) return null;
+  if (c && (await sniffRtb(c.source))) return streamRtbPair(c.source, c.name, source, filename, opts, control);
+  // A data file has no header of its own: never read by another reader.
+  throw new RtbFileError('missing-header', { file: filename, need: rtbHeaderName(filename) });
 }
 
 function whole(ds: WaveformDataset): StreamedRead {
@@ -30,6 +56,8 @@ function whole(ds: WaveformDataset): StreamedRead {
 export async function streamWaveform(source: ByteSource, filename: string, options: StreamOptions = {}, control: StreamControl = {}): Promise<StreamedRead> {
   const lower = filename.toLowerCase();
   const precision = options.precision ?? 'f64';
+  const rtb = await rtbRead(source, filename, options, control);
+  if (rtb) return rtb;
   if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control);
   if (lower.endsWith('.npy')) return streamNpy(source, filename, { runLabel: options.runLabel, precision }, control);
   if (lower.endsWith('.wav')) return streamWav(source, filename, { runLabel: options.runLabel, precision }, control);

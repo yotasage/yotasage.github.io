@@ -51,6 +51,8 @@ Each was run once and its output inspected (by S0b; LTspice and sigrok-cli on 20
 | `gen-csv-messy` | `gen-csv-messy.csv`, 280 633 | 5000 rows, semicolons, decimal commas, CRLF, a timestamp column first (`2026-12-04 10:00:00,040`), units in the header (`Tid [s]`, `Strøm [mA]`, `Temp (°C)`), line 1042 cut short with `#REF!` |
 | `gen-raw-50MB` | `gen-raw-50MB.raw`, 52 429 536 | LTspice-style binary `.raw`: UTF-16LE header, `Flags: real forward`, 2 621 440 points of float64 `time` (jittered) and float32 `V(in)`, `V(out)`, `I(R1)` |
 | `gen-vcd-large` | `gen-vcd-large.vcd`, 7 142 683 | 24 wires and 8 eight-bit buses in scopes `tb.dut` and `tb.io`, timescale 1 ns, 250 000 time steps of 4 changes (1M transitions) |
+| `gen-rtb-flt-40MB` | `gen-rtb-flt-40MB.FLT`, 40 000 000, and `.FXM` | N1r: R&S RTB2000 REAL32 pair, 10M samples at 1.25 GS/s of a 1.5 V sine with noise, little-endian (`SRTB.flt`) |
+| `gen-rtb-bin-40MB` | `gen-rtb-bin-40MB.BIN`, 40 000 000, and `.BXM` | N1r: R&S RTB2000 UINT16 pair, 20M codes of a sine with noise, little-endian (`SRTB.bin`); the manifest names each header as `companion` |
 | `gen-npz-bomb` | `gen-npz-bomb.npz`, 280 | ZIP64 archive, one deflated entry `huge.npy` whose ZIP sizes claim 50 GB and whose `.npy` header claims 6.25e9 float64 (F34) |
 
 `out/hostile/` (security.md §7, from `fixtures/hostile.mjs`): six `.ysplot.json` workspaces (`wrong-types`, `hostile-colour`, `proto-keys`, `huge-array`, `figure-not-object`, `newer-schema`) and `traversal.npz` (an entry named `../../evil/x.npy`). `npm run check` builds the same inputs in memory.
@@ -88,6 +90,8 @@ What the coordinator found on 2026-12-06 (N1a confirms the rest from R&S's docum
 
 **Kept in the repo** (owner, 2026-12-06: small versions committed, no 40 MB files): the RTB2000 step writes
 - **excerpts** of these captures into `scripts/harness/plotter/fixtures/real/rtb2004/`, each under about 50 kB: `WFMSS02.BXM`/`.BIN` and `WFMSS02.CSV` as they are (2.5 kB and 30 kB, the same capture), and the first few thousand samples of one `.FXM`/`.FLT` pair and one 20 M-sample `.BXM`/`.BIN` pair with `RecordLength` and `XStop` in the header rewritten to match (the only change; a `README.md` beside them says which file, which samples, and that the rest is unchanged);
+Done in N1r (notes-N1r.md): `fixtures/real/rtb2004/` holds WFMSS02.BXM/.BIN/.CSV unchanged and the first 10 000 samples of WFMSS01.FXM/.FLT and WFMSS01.BXM/.BIN (a `README.md` says which; `.gitattributes` keeps their CRLF), written by `fixtures/make-rtb-excerpts.mjs`; the generators are `rtbHeaderXml`, `rtbDataBytes`, `rtbNumber` and `rtbCsv` in `formats.mjs` (UINT16 or REAL32, either byte order, any length; one channel, as no multi-channel layout is documented yet), used by `generate.mjs` for `gen-rtb-*-40MB`. As planned:
+
 - **generators** in `fixtures/formats.mjs` for the RTB2000 header and data pair (UINT16 and REAL32, little- and big-endian, any length, several channels if N1a finds the layout) and its CSV, used by `generate.mjs` for the large timed fixtures, so nothing large is ever committed.
 
 The owner's notes (`notes.txt`), screenshots and full captures stay in the folder above. The repo is public: an excerpt is a few thousand samples of a test signal, nothing more.

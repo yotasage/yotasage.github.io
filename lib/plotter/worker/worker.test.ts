@@ -420,14 +420,19 @@ test('every generated harness fixture loads through `load`', async (t) => {
     t.skip('fixtures missing: run npm run fixtures in scripts/harness/plotter');
     return;
   }
-  const files = (JSON.parse(readFileSync(manifest, 'utf8')) as { files: Record<string, { file: string }> }).files;
+  const files = (JSON.parse(readFileSync(manifest, 'utf8')) as { files: Record<string, { file: string; companion?: string }> }).files;
   const names = Object.values(files).map((e) => e.file).filter((n) => n.startsWith('gen-') && existsSync(join(OUT, n)));
+  // N1r: a data file is read with its header (the manifest names it).
+  const companions = new Map(Object.values(files).map((e) => [e.file, e.companion]));
   assert.ok(names.length >= 5);
   for (const name of names) {
     const { core, pump, of } = harness();
     const b = readFileSync(join(OUT, name));
     const data = b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
-    core.handle({ v, type: 'load', job: 1, name, data, precision: 'auto' });
+    const comp = companions.get(name);
+    const cb = comp && existsSync(join(OUT, comp)) ? readFileSync(join(OUT, comp)) : undefined;
+    const companion = comp && cb ? { name: comp, data: cb.buffer.slice(cb.byteOffset, cb.byteOffset + cb.length) as ArrayBuffer } : undefined;
+    core.handle({ v, type: 'load', job: 1, name, data, precision: 'auto', ...(companion ? { companion } : {}) });
     // The load pauses between slices on the core's schedule (P4a): pump while waiting.
     for (let k = 0; k < 60000 && of('result').length + of('error').length === 0; k++) {
       pump();

@@ -156,3 +156,58 @@ export function ltspiceRawHeader(title, vars, points) {
   ];
   return Buffer.from(lines.join('\n'), 'utf16le');
 }
+
+/**
+ * Rohde & Schwarz RTB2000 header (`.BXM`/`.FXM`, N1r) as the scope writes it (firmware 02.202): XML declaration, one
+ * `ReferenceCurveAttributes` group of ten `Prop`s. `dataFormat` 'UINT16' or 'REAL32'; `msbFirst` 1 for big-endian.
+ * Numbers are written as given (strings pass through, numbers with `toExponential(7)`).
+ */
+export function rtbHeaderXml({ source = 'C1', xStart, xStop, yStart = -5, yStop = 5, recordLength, dataFormat = 'REAL32', msbFirst = 0, interleaved = 1, multi = 1, xUnit = 's', yUnit = 'V', fw = '02.202' }) {
+  const n = (v) => (typeof v === 'number' ? v.toExponential(7) : v);
+  const u = (unit) => (unit ? ` Unit="${unit}"` : '');
+  return [
+    '<?xml version="1.0" standalone="no"?>',
+    '',
+    `<Database FWVersion="${fw}" SaveItemType="Data">`,
+    '\t<Group Name="ReferenceCurveAttributes" NofSubGroups="0" NofProperties="10">',
+    `\t\t<Prop Name="Source" Value="${source}"/>`,
+    `\t\t<Prop Name="XStart" Value="${n(xStart)}"${u(xUnit)}/>`,
+    `\t\t<Prop Name="XStop" Value="${n(xStop)}"${u(xUnit)}/>`,
+    `\t\t<Prop Name="BaseYStart" Value="${n(yStart)}"${u(yUnit)}/>`,
+    `\t\t<Prop Name="BaseYStop" Value="${n(yStop)}"${u(yUnit)}/>`,
+    `\t\t<Prop Name="RecordLength" Value="${recordLength}"/>`,
+    `\t\t<Prop Name="InterleavedTraceCount" Value="${interleaved}"/>`,
+    `\t\t<Prop Name="MultiChannelExport" Value="${multi}"/>`,
+    `\t\t<Prop Name="DataFormat" Value="${dataFormat}"/>`,
+    `\t\t<Prop Name="MSBFirst" Value="${msbFirst}"/>`,
+    '\t</Group>',
+    '</Database>',
+    '',
+  ].join('\n');
+}
+
+/** RTB2000 data bytes: `values` are codes (UINT16) or volts (REAL32), from index `from` for `count` samples. */
+export function rtbDataBytes(values, dataFormat = 'REAL32', msbFirst = 0, from = 0, count = values.length - from) {
+  const size = dataFormat === 'UINT16' ? 2 : 4;
+  const b = Buffer.alloc(count * size);
+  for (let i = 0; i < count; i++) {
+    const v = typeof values === 'function' ? values(from + i) : values[from + i];
+    if (size === 2) msbFirst ? b.writeUInt16BE(v, 2 * i) : b.writeUInt16LE(v, 2 * i);
+    else msbFirst ? b.writeFloatBE(v, 4 * i) : b.writeFloatLE(v, 4 * i);
+  }
+  return b;
+}
+
+/** A number as the RTB2000 CSV prints it: `digits` after the point, upper-case `E`, two-digit exponent (`8.48633E-01`). */
+export function rtbNumber(v, digits) {
+  const [m, e] = v.toExponential(digits).split('e');
+  const ex = Number(e);
+  return `${m}E${ex < 0 ? '-' : '+'}${String(Math.abs(ex)).padStart(2, '0')}`;
+}
+
+/** The scope's CSV: `in s,<source> in V`, CRLF, time with 3 decimals of mantissa and volts with 5. */
+export function rtbCsv(t, v, source = 'C1') {
+  const lines = [`in s,${source} in V`];
+  for (let i = 0; i < t.length; i++) lines.push(`${rtbNumber(t[i], 3)},${rtbNumber(v[i], 5)}`);
+  return `${lines.join('\r\n')}\r\n`;
+}

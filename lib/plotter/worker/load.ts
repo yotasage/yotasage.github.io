@@ -29,6 +29,11 @@ export interface LoadInput {
   decimalComma?: boolean;
   delimiter?: Delimiter;
   badLines?: BadLinePolicy;
+  /**
+   * N1r: the other file of a header and data pair (R&S RTB2000 `.BXM`/`.BIN`, `.FXM`/`.FLT`) that the page paired by
+   * name (`pairRtbFiles`); either file may be `data`. Read through the streaming path only.
+   */
+  companion?: { name: string; data: ArrayBuffer | Blob };
 }
 
 /** A streaming load's progress: bytes read of `total`, rows so far, and the share of their pyramid built (0–1). */
@@ -114,7 +119,14 @@ export async function loadDataset(input: LoadInput, hooks: LoadHooks = {}): Prom
     const { ds, skipped } = await streamWaveform(
       source,
       input.name,
-      { precision: input.precision, runLabel: input.runLabel, decimalComma: input.decimalComma, delimiter: input.delimiter, badLines: input.badLines },
+      {
+        precision: input.precision,
+        runLabel: input.runLabel,
+        decimalComma: input.decimalComma,
+        delimiter: input.delimiter,
+        badLines: input.badLines,
+        companion: input.companion ? { name: input.companion.name, source: byteSource(input.companion.data) } : undefined,
+      },
       {
         signal: hooks.signal,
         pause: hooks.pause,
@@ -134,7 +146,8 @@ export async function loadDataset(input: LoadInput, hooks: LoadHooks = {}): Prom
     if (hooks.pause) await hooks.pause();
     if (hooks.signal?.aborted) throw new LoadCancelledError();
     // The streamed channels may already be 32-bit: `fromWaveformDataset` keeps arrays at the precision it resolves.
-    const pd = fromWaveformDataset(ds, { precision: input.precision, filename: input.name, bytes: source.size });
+    const bytes = source.size + (input.companion ? byteSource(input.companion.data).size : 0);
+    const pd = fromWaveformDataset(ds, { precision: input.precision, filename: input.name, bytes });
     if (pyramids.builders.length > 0) pyramids.finish(pd.channels.filter((c) => c.kind === 'analog').map((c) => c.values));
     return pd;
   } finally {

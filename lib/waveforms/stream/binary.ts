@@ -26,7 +26,7 @@ async function readAll(source: ByteSource): Promise<ArrayBuffer> {
  * Feeds the body from `from` to `decode` in whole units of `unit` bytes: `decode(view, units, first)` gets a view over
  * whole units and the index of the first. Pauses when a slice is due between pieces of at most 2^16 units.
  */
-async function eachUnit(
+export async function eachUnit(
   source: ByteSource,
   from: number,
   unit: number,
