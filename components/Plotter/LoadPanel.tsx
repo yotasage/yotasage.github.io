@@ -2,14 +2,16 @@
  * The load panel over the plot (P4b, design.md §10 Loading and Error, ux.md §5): while a file is read, its name,
  * bytes, rows, a progress bar, the early overview the data core sends (`loadPreview`) and Cancel; when a file is
  * refused, where (line and column), what was found and one button per fix (D29), or the 32-bit offer at the byte
- * cap; an RTB2000 header or data file opened alone, a button to pick the file it needs (N1r-b); after a read that
- * skipped lines, how many. State comes from `FileLoader` (fileLoad.ts).
+ * cap; an RTB2000 header or data file opened alone, a button to pick the file it needs (N1r-b); a file refused by its
+ * content (N1b-1: recognised but not read yet, unknown, ambiguous), the words for it and "Read as raw samples"
+ * (RawSamplesForm.tsx); after a read that skipped lines, how many. State comes from `FileLoader` (fileLoad.ts).
  */
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/PlotterLoad.module.css';
 import type { FileLoader, LoadFailure, LoadPreview, LoaderState, RereadOffer } from './fileLoad';
+import { RawSamplesForm } from './RawSamplesForm';
 
 /** Bytes as kB, MB or GB with three figures. */
 export function bytesText(n: number): string {
@@ -130,12 +132,15 @@ function Failure({ loader, f, t }: { loader: FileLoader; f: LoadFailure; t: TFun
           )}
         </>
       ) : (
-        <div data-testid="plotter-load-message">{f.message}</div>
+        <div data-testid="plotter-load-message" data-problem={f.kind === 'format' ? f.params.problem : undefined}>
+          {f.kind === 'format' ? t(`plotter.formats.${f.params.problem}`, f.params) : f.message}
+        </div>
       )}
+      {f.fixes.includes('raw-samples') && <RawSamplesForm loader={loader} f={f} t={t} />}
       {f.f32 && <div className={styles.hint}>{t('plotter.load.f32Hint')}</div>}
       <div className={styles.actions}>
         {f.need && <PickNeeded loader={loader} need={f.need} t={t} />}
-        {f.fixes.map((fix, i) => (
+        {f.fixes.filter((fix) => fix !== 'raw-samples').map((fix, i) => (
           <button key={fix} type="button" className={`${styles.btn} ${i === 0 ? styles.primary : ''}`} data-fix={fix} onClick={() => void loader.fix(fix)}>
             {t(`plotter.load.fix.${fix}`)}
           </button>

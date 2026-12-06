@@ -1,0 +1,48 @@
+// The plotter's words for files recognised by content and for "Read as raw samples" (N1b-1). Registered by
+// lib/ui/i18nRegister/plotterFormats.ts, imported by components/Plotter/RawSamplesForm.tsx, which comes with the load
+// panel's chunk (P5), so they stay out of the plotter's first load.
+export const en = {
+  'plotter.formats.unsupported': '{file} looks like a {format} file. The plotter recognises that format but cannot read it yet.',
+  'plotter.formats.unknown': '{file} is not in a format the plotter knows.',
+  'plotter.formats.ambiguous': '{file} could be any of {formats}, so it was not read.',
+  'plotter.formats.parquet-encrypted': '{file} is a Parquet file with an encrypted footer, which cannot be read.',
+  'plotter.formats.tdms-index': '{file} is the index of a TDMS file; open {need} instead.',
+  'plotter.formats.raw-options': 'These raw-sample settings do not fit {file}: check the {detail}.',
+  'plotter.formats.raw-empty': '{file} has no whole sample frame after the offset.',
+  'plotter.formats.rawTitle': 'Read as raw samples',
+  'plotter.formats.rawHint': 'If you know how the samples are stored, the bytes can be read as numbers.',
+  'plotter.formats.type': 'Sample type',
+  'plotter.formats.order': 'Byte order',
+  'plotter.formats.le': 'Little-endian',
+  'plotter.formats.be': 'Big-endian',
+  'plotter.formats.offset': 'Skip bytes',
+  'plotter.formats.channels': 'Channels',
+  'plotter.formats.interval': 'Sample interval (s)',
+  'plotter.formats.scale': 'Scale',
+  'plotter.formats.frames': '{frames} samples per channel',
+  'plotter.formats.noFrames': 'No whole sample after the skipped bytes.',
+  'plotter.formats.read': 'Read',
+};
+
+export const nb: Record<keyof typeof en, string> = {
+  'plotter.formats.unsupported': '{file} ser ut som en {format}-fil. Plotteren kjenner igjen formatet, men kan ikke lese det ennå.',
+  'plotter.formats.unknown': '{file} er ikke i et format plotteren kjenner.',
+  'plotter.formats.ambiguous': '{file} kan være {formats}, så den ble ikke lest.',
+  'plotter.formats.parquet-encrypted': '{file} er en Parquet-fil med kryptert bunntekst, som ikke kan leses.',
+  'plotter.formats.tdms-index': '{file} er indeksen til en TDMS-fil; åpne {need} i stedet.',
+  'plotter.formats.raw-options': 'Disse innstillingene for rå målepunkter passer ikke til {file}: sjekk {detail}.',
+  'plotter.formats.raw-empty': '{file} har ingen hel ramme med målepunkter etter forskyvningen.',
+  'plotter.formats.rawTitle': 'Les som rå målepunkter',
+  'plotter.formats.rawHint': 'Vet du hvordan målepunktene er lagret, kan bytene leses som tall.',
+  'plotter.formats.type': 'Talltype',
+  'plotter.formats.order': 'Byterekkefølge',
+  'plotter.formats.le': 'Little-endian',
+  'plotter.formats.be': 'Big-endian',
+  'plotter.formats.offset': 'Hopp over byte',
+  'plotter.formats.channels': 'Kanaler',
+  'plotter.formats.interval': 'Tid mellom punkter (s)',
+  'plotter.formats.scale': 'Skala',
+  'plotter.formats.frames': '{frames} målepunkter per kanal',
+  'plotter.formats.noFrames': 'Ingen hele målepunkter etter bytene som hoppes over.',
+  'plotter.formats.read': 'Les',
+};

@@ -19,7 +19,7 @@ import type { SiteShade, CursorSnapMode, CursorState, FigureConfig, TraceConfig 
 import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../validate';
 import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
 import { RECENT_LIMITS, checkRecentInfos, type RecentInfo } from '../storage/recent';
-import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
+import type { BadLinePolicy, Delimiter, RawSampleOptions } from '../../waveforms/stream';
 
 
 export const PROTOCOL_VERSION = 1;
@@ -149,6 +149,8 @@ export type Request =
       maxArrayBytes?: number;
       /** N1r: the other file of an R&S RTB2000 header and data pair (`pairRtbFiles`), bytes or a file. */
       companion?: { name: string; data: ArrayBuffer | Blob };
+      /** N1b-1: read as raw samples with the import error card's settings. */
+      raw?: RawSampleOptions;
     }
   | {
       v: number;

@@ -16,8 +16,11 @@ import { type ByteSource, eachChunk, LineSplitter, type StreamControl, Ticker } 
 
 export type Delimiter = '\t' | ';' | ',' | 'ws';
 export type BadLinePolicy = 'skip' | 'error';
-/** Fixes the page can offer for an import issue (ux.md §5); each maps to a reader option, see `fixOptions`. */
-export type ImportFixId = 'skip-bad-lines' | 'decimal-comma' | 'delimiter-semicolon' | 'delimiter-tab' | 'delimiter-comma';
+/**
+ * Fixes the page can offer for an import issue (ux.md §5); each maps to a reader option, see `fixOptions`.
+ * `raw-samples` (N1b-1, a `FormatError`) needs the settings of the card's form (`StreamOptions.raw`).
+ */
+export type ImportFixId = 'skip-bad-lines' | 'decimal-comma' | 'delimiter-semicolon' | 'delimiter-tab' | 'delimiter-comma' | 'raw-samples';
 
 export interface ImportIssue {
   /** 1-based line in the file (comment and empty lines counted). */
@@ -65,6 +68,7 @@ export function fixOptions(fix: ImportFixId): Partial<DelimitedStreamOptions> {
     case 'delimiter-semicolon': return { delimiter: ';' };
     case 'delimiter-tab': return { delimiter: '\t' };
     case 'delimiter-comma': return { delimiter: ',' };
+    case 'raw-samples': return {};
   }
 }
 

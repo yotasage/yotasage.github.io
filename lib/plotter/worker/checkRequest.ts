@@ -13,7 +13,7 @@ import type { CursorSnapMode, ProtocolKind, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
 import { RECENT_LIMITS } from '../storage/recent';
-import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
+import { RAW_SAMPLE_TYPES, type BadLinePolicy, type ByteOrder, type Delimiter, type RawSampleOptions } from '../../waveforms/stream';
 import {
   ANALYSIS_KINDS,
   EXPORT_FORMATS,
@@ -31,6 +31,7 @@ import {
 
 const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', 'ws'];
 const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
+const BYTE_ORDERS: readonly ByteOrder[] = ['le', 'be'];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const REQUEST_TYPES: readonly RequestType[] = [
   'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export', 'packets',
@@ -293,6 +294,24 @@ export function checkRequest(raw: unknown): Checked<Request> {
           else if (!(cd instanceof ArrayBuffer) && !blob) s.c.fix('companion', 'data not bytes or a file');
           else if (typeof cn !== 'string' || cn.length === 0 || cn.length > WORKSPACE_LIMITS.maxLabel) s.c.fix('companion', 'name not a short string');
           else msg.companion = { name: cn, data: cd as ArrayBuffer | Blob };
+        }
+        if (own(o, 'raw') !== undefined) {
+          // N1b-1: the import error card's raw-sample settings; the reader checks them against the file's size.
+          const r = s.sub('raw');
+          if (r) {
+            const raw: RawSampleOptions = {
+              sampleType: r.pick('sampleType', RAW_SAMPLE_TYPES),
+              byteOrder: r.pick('byteOrder', BYTE_ORDERS),
+              offset: r.count('offset'),
+              channels: r.count('channels'),
+              interval: r.num('interval', Number.MIN_VALUE, Number.MAX_VALUE),
+              scale: r.num('scale', -Number.MAX_VALUE, Number.MAX_VALUE),
+            };
+            if (own(r.o, 'offsetValue') !== undefined) raw.offsetValue = r.num('offsetValue', -Number.MAX_VALUE, Number.MAX_VALUE);
+            if (!r.bad && (raw.channels < 1 || raw.channels > 4096)) r.c.fix('channels', 'not in 1..4096');
+            s.join(r, 'raw');
+            msg.raw = raw;
+          }
         }
       }
       return done(s, msg);

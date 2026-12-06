@@ -13,7 +13,8 @@ export type WaveformFormat =
   | 'json'
   | 'touchstone'
   | 'preset'
-  | 'rs-rtb';
+  | 'rs-rtb'
+  | 'raw-samples';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

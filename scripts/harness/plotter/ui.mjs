@@ -22,6 +22,7 @@ import { runLoad, runLoadNb } from './ui-load.mjs';
 import { runImport, runImportNb } from './ui-import.mjs';
 import { runLazy } from './ui-lazy.mjs';
 import { runRtb, runRtbNb } from './ui-rtb.mjs';
+import { runFormats, runFormatsNb } from './ui-formats.mjs';
 import { runShell, runShellNb } from './ui-shell.mjs';
 import { runInspector, runInspectorNb } from './ui-inspector.mjs';
 import { runOneHome, runRace } from './ui-onehome.mjs';
@@ -35,7 +36,7 @@ import { runStart, runStartNb } from './ui-start.mjs';
 import { runPackets, runPacketsBig, runPacketsNb } from './ui-packets.mjs';
 import { runFity, runFityNb } from './ui-fity.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;
