@@ -197,4 +197,5 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [security.md](security.md): trust boundaries, rules for imports, exports, storage, the worker and the service worker, and the check for each.
 - [milestones.md](milestones.md) and [milestones-2.md](milestones-2.md): harness, fixtures, and every step with its "Done when".
 - [research.md](research.md): the request, the two reviews in short, what was read, options considered, the benchmark, licence notes, general knowledge to confirm.
+- [modules-harness-ui.md](modules-harness-ui.md): the browser checks, perf, shots and bench of the harness.
 - [modules.md](modules.md) (`lib/plotter/`, `lib/waveforms/`, tests), [modules-engine.md](modules-engine.md) (`lib/plotter/data/`, `render/`, `worker/`, `storage/`) and [modules-page.md](modules-page.md) (page, components, styles, text): the module map as of 2026-12-04.
