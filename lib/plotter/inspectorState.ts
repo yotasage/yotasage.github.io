@@ -57,7 +57,7 @@ export type ModeSettingGroup = 'eye' | 'histogram' | 'xy' | 'miniFft' | 'waterfa
 /**
  * Mode settings appear only in their mode: eye, histogram and X-Y each in theirs; the mini-FFT, the waterfall offset
  * and the protocol decoders in the time modes, the only ones that draw them (layout.ts leaves the mini-FFT out of
- * histogram, eye and X-Y; render/analog.ts draws the decoders).
+ * histogram, eye and X-Y; scene/displayPlot.ts draws the decoders).
  */
 export function modeSettingGroups(mode: string): ModeSettingGroup[] {
   if (mode === 'eye' || mode === 'histogram' || mode === 'xy') return [mode];

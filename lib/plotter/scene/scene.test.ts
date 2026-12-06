@@ -1,0 +1,218 @@
+// Step E1 of docs/plotter/plan.md: every feature has its entry in the semantic figure, the display list holds the
+// primitives a few figures need (counts and key coordinates), and the canvas replays a list with the state it says.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mapValueToPx } from '../layout';
+import { canvasFigure } from '../render/base';
+import { createRecordingContext, type RecordedOp } from '../render/recording';
+import { type RenderFixture, renderFixtures } from '../render/renderFixtures';
+import { traceSeries } from '../traceData';
+import type { FigureConfig } from '../types';
+import { drawDisplayList } from './canvas';
+import { type DLClip, type DLPath, type DLRect, type DLText, type DisplayItem, toDisplayList, walkItems } from './display';
+import type { SceneFigure } from './figure';
+
+(globalThis as Record<string, unknown>).ImageData ??= class {};
+
+const FIXTURES = new Map(renderFixtures().map((f) => [f.name, f]));
+
+function sceneOf(name: string, patch: (f: FigureConfig, fx: RenderFixture) => Partial<FigureConfig> = () => ({})): SceneFigure {
+  const fx = FIXTURES.get(name)!;
+  assert.ok(fx, name);
+  const figure = { ...fx.figure, ...patch(fx.figure, fx) };
+  const ctx = createRecordingContext([], undefined, fx.scale);
+  return canvasFigure(ctx, fx.traces, figure, fx.width, fx.height, {
+    isSiteDark: fx.isSiteDark,
+    transparentBg: fx.transparentBg,
+    cursors: fx.cursors,
+    hoveredTraceId: fx.hoveredTraceId,
+  });
+}
+
+const items = (fig: SceneFigure) => [...walkItems(toDisplayList(fig).items)];
+const texts = (list: DisplayItem[]) => list.filter((i): i is DLText => i.k === 'text').map((t) => t.text);
+
+test('axes: X and Y ticks, labels and the lane that carries the X axis', () => {
+  const fig = sceneOf('line-stacked-dual');
+  assert.equal(fig.x.side, 'bottom');
+  assert.ok(fig.x.domain.ticks.length >= 3);
+  assert.equal(fig.subplots.filter((s) => s.xAxis).length, 1, 'one lane carries the X axis');
+  assert.ok(fig.subplots[fig.subplots.length - 1].xAxis);
+  const dual = fig.subplots.find((s) => s.yRight);
+  assert.ok(dual, 'a lane with a right axis');
+  assert.equal(dual.yRight!.side, 'right');
+  assert.equal(dual.yRight!.color, dual.series.find((s) => s.axis === 'right')!.style.color, 'the right axis takes its trace colour');
+  const list = items(fig);
+  for (const tk of fig.x.domain.ticks) assert.ok(texts(list).includes(tk.label), `X tick ${tk.label}`);
+  for (const s of fig.subplots) for (const tk of s.yLeft!.domain.ticks) assert.ok(texts(list).includes(tk.label), `Y tick ${tk.label}`);
+});
+
+test('series: analog with its transform and style, digital lanes, X-Y', () => {
+  const line = sceneOf('line-styles-transforms');
+  const se = line.subplots[0].series;
+  assert.ok(se.length >= 2);
+  se.forEach((s) => {
+    assert.equal(s.kind, 'analog');
+    assert.equal(s.trace.config.id, s.id);
+    assert.ok(Number.isFinite(s.transform.gain) && Number.isFinite(s.transform.offset));
+  });
+  assert.equal(se[1].style.lineStyle, 'dotted');
+  assert.notEqual(se[1].transform.gain, 1, 'the draw-time gain is carried');
+
+  const dig = sceneOf('digital');
+  const lane = dig.subplots.find((s) => s.kind === 'digital')!;
+  assert.equal(lane.content, 'digital');
+  assert.ok(lane.series.every((s) => s.kind === 'digital' && s.trace.digital));
+
+  const xy = sceneOf('xy');
+  const sub = xy.subplots[0];
+  assert.equal(sub.content, 'xy');
+  assert.equal(sub.xyX!.id, xy.layout.subplots[0].traces[0].config.id);
+});
+
+test('histogram, eye (with and without persistence) and the mini FFT inset', () => {
+  const h = sceneOf('histogram').subplots[0];
+  assert.equal(h.content, 'histogram');
+  assert.ok(h.histogram && h.histogram.data.heights.length === 40 && h.histogram.gaussian && h.histogram.density);
+  const eye = sceneOf('eye').subplots[0];
+  assert.equal(eye.content, 'eye');
+  assert.ok(eye.eye!.segments.length > 0 && eye.eye!.persistence);
+  assert.equal(sceneOf('eye-uniform').subplots[0].eye!.persistence, false);
+  const fft = sceneOf('mini-fft');
+  const inset = fft.subplots.find((s) => s.kind === 'fft')!;
+  assert.equal(inset.inset!.kind, 'mini-fft');
+  assert.match(inset.inset!.badge, /^FFT Peak: .* dB\) · N=\d+$/);
+  assert.equal(inset.xAxis, false);
+});
+
+test('legend entries, fits with results, fills and decoder frames', () => {
+  const line = sceneOf('line');
+  assert.ok(line.legend);
+  assert.deepEqual(line.legend.entries.map((e) => e.id), line.subplots.flatMap((s) => s.series.filter((t) => t.trace.config.visible).map((t) => t.id)));
+  assert.equal(sceneOf('line', () => ({ showLegend: false })).legend, null);
+
+  const fit = sceneOf('fit-damped-sine-residuals').subplots[0].fit!;
+  assert.ok(fit && fit.showResiduals && fit.result.residualsX.length > 0);
+  assert.ok(Number.isFinite(fit.result.r2));
+  assert.equal(sceneOf('fit-poly').subplots[0].fit!.degree, 3);
+
+  const fills = sceneOf('fill-between').subplots.flatMap((s) => s.fills);
+  assert.ok(fills.length > 0 && fills.every((f) => f.peer.config.id === f.series.trace.config.fillBetweenTraceId));
+
+  const dec = sceneOf('decoders').subplots.flatMap((s) => s.decoders);
+  assert.ok(dec.length > 0 && dec.some((d) => d.frames.length > 0));
+  assert.ok(dec.flatMap((d) => d.frames).some((f) => /^0x[0-9A-F]{2}$/.test(f.label)));
+});
+
+test('spans, reference lines, annotations, markers and cursors', () => {
+  const fig = sceneOf('line', (f) => ({
+    spans: [
+      { id: 's1', orientation: 'v', min: 0, max: 1, label: 'gate', color: '#10b981', subplot: 0 },
+      { id: 's2', orientation: 'h', min: 0, max: 1, label: 'live', color: '#10b981', subplot: 0, followCursors: true },
+    ],
+    refLines: [{ id: 'r1', orientation: 'h', value: 0.5, label: 'Vref', color: '', subplot: 0, yAxis: 'left' }],
+    annotations: [{ id: 'a1', kind: 'textbox', x: 1, y: 2, text: 'note "x"', color: '#000' } as FigureConfig['annotations'][number]],
+    markers: [{ id: 'm1', x: 1, y: 2, traceId: null, label: 'peak', color: '#f00', subplot: 0, yAxis: 'left' }],
+    xLim: f.xLim,
+  }));
+  const s = fig.subplots[0];
+  assert.deepEqual(s.spans.map((x) => x.id), ['s1'], 'spans that follow the cursors are the overlay\'s');
+  assert.deepEqual(s.refLines.map((x) => x.id), ['r1']);
+  assert.equal(fig.annotations[0].text, 'note "x"', 'text stays raw');
+  assert.deepEqual(fig.markers.map((m) => [m.id, m.shape, m.showLabel]), [['m1', 'circle', true]]);
+  const list = items(fig);
+  assert.ok(texts(list).includes('gate') && texts(list).includes('Vref'));
+
+  const cur = sceneOf('mini-fft-cursors');
+  const ids = cur.cursors.map((c) => c.id);
+  assert.ok(ids.includes('A') && ids.includes('B'), ids.join());
+  assert.ok(cur.cursors.every((c) => Number.isFinite(c.value) && c.color));
+});
+
+test('the hovered trace is an entry of its lane', () => {
+  const fig = sceneOf('line-hover');
+  assert.equal(fig.hovered.length, 1);
+  assert.equal(fig.hovered[0].series.id, FIXTURES.get('line-hover')!.hoveredTraceId);
+  const last = toDisplayList(fig).items.at(-1) as DLClip;
+  assert.equal(last.k, 'clip');
+  assert.equal((last.items[0] as DLPath).alpha, 0.42);
+});
+
+test('display list of the line figure: background, lanes, grid, series, legend', () => {
+  const fx = FIXTURES.get('line')!;
+  const fig = sceneOf('line');
+  const list = toDisplayList(fig);
+  const bg = list.items[0] as DLRect;
+  assert.deepEqual([bg.k, bg.x, bg.y, bg.w, bg.h, bg.fill], ['rect', 0, 0, fx.width, fx.height, fig.theme.bg]);
+  const sub = fig.subplots[0];
+  const at = list.items.findIndex((i) => i.k === 'rect' && i.fill === fig.theme.axesBg);
+  const axesBg = list.items[at] as DLRect;
+  assert.deepEqual([axesBg.x, axesBg.y, axesBg.w, axesBg.h, axesBg.fill], [sub.x, sub.y, sub.width, sub.height, fig.theme.axesBg]);
+  const grid = list.items[at + 1] as DLPath;
+  const majors = fig.x.domain.ticks.filter((t) => !t.minor).length + sub.yLeft!.domain.ticks.filter((t) => !t.minor).length;
+  assert.equal(grid.segments, true);
+  assert.equal(grid.xy.length, majors * 4, 'two points per grid line');
+  const clip = list.items.find((i): i is DLClip => i.k === 'clip')!;
+  assert.deepEqual([clip.x, clip.y, clip.w, clip.h], [sub.x, sub.y, sub.width, sub.height]);
+  const paths = clip.items.filter((i): i is DLPath => i.k === 'path' && i.stroke !== undefined && !i.segments && i.xy.length > 4);
+  assert.equal(paths.length, sub.series.length, 'one polyline per trace');
+  const se = sub.series[0];
+  const { xs, ys } = traceSeries(se.trace, fig.x.domain.min, fig.x.domain.max, Math.round(sub.width * fig.dpr));
+  assert.equal(paths[0].xy.length, xs.length * 2);
+  assert.equal(paths[0].xy[0], mapValueToPx(xs[0], fig.x.domain, sub.x, sub.width));
+  assert.equal(paths[0].xy[1], mapValueToPx(ys[0], sub.yLeft!.domain, sub.y, sub.height, true));
+  assert.equal(paths[0].stroke!.color, se.style.color);
+  const legend = list.items.find((i) => i.k === 'rrect' && i.shadow);
+  assert.ok(legend && legend.k === 'rrect');
+  assert.deepEqual([legend.x, legend.y, legend.w, legend.h], [fig.legend!.box.x, fig.legend!.box.y, fig.legend!.box.width, fig.legend!.box.height]);
+});
+
+test('display list of step, bar, digital, eye and transparent figures', () => {
+  const step = sceneOf('step');
+  const sp = items(step).find((i): i is DLPath => i.k === 'path' && i.stroke?.color === step.subplots[0].series[0].style.color)!;
+  const se = step.subplots[0].series[0];
+  const n = traceSeries(se.trace, step.x.domain.min, step.x.domain.max, Math.round(step.subplots[0].width * step.dpr)).xs.length;
+  assert.equal(sp.xy.length, (2 * n - 1) * 2, 'a corner before every sample');
+  assert.equal(sp.xy[3], sp.xy[5], 'the corner keeps the previous level');
+
+  const bar = sceneOf('bar');
+  const bars = items(bar).filter((i) => i.k === 'rect' && i.fill === bar.subplots[0].series[0].style.color);
+  assert.ok(bars.length > 3);
+
+  const dig = items(sceneOf('digital'));
+  assert.ok(dig.filter((i) => i.k === 'clip').length >= 2, 'one clip per lane');
+  assert.ok(dig.some((i) => i.k === 'path' && i.close && i.fill), 'bus hexagons');
+
+  const eye = items(sceneOf('eye'));
+  const img = eye.find((i) => i.k === 'image');
+  assert.ok(img && img.k === 'image' && img.pixels.length === img.width * img.height * 4);
+  assert.ok(!items(sceneOf('eye-uniform')).some((i) => i.k === 'image'));
+
+  const clear = toDisplayList(sceneOf('line-transparent-light-auto')).items[0] as DLRect;
+  assert.equal(clear.clear, true);
+});
+
+test('the canvas replays a list with each item\'s state, assigning only what changed', () => {
+  const ops: RecordedOp[] = [];
+  const ctx = createRecordingContext(ops);
+  const font = { weight: '600', size: 10, family: 'X' };
+  drawDisplayList(ctx, {
+    width: 100,
+    height: 50,
+    items: [
+      { k: 'path', xy: Float64Array.of(0, 0, 10, 0, 10, 10, 20, 10), segments: true, stroke: { color: '#111', width: 1 } },
+      { k: 'path', xy: Float64Array.of(0, 0, 5, 5, 9, 9, 7, 7), starts: [0, 2], stroke: { color: '#111', width: 1, dash: [2, 3] }, alpha: 0.5 },
+      { k: 'text', text: 'a', x: 1, y: 2, font, color: '#222', align: 'left', baseline: 'top' },
+      { k: 'text', text: 'b', x: 3, y: 4, font, color: '#222', align: 'left', baseline: 'top', rotate: Math.PI / 2 },
+      { k: 'clip', x: 0, y: 0, w: 10, h: 10, items: [{ k: 'rect', x: 1, y: 1, w: 2, h: 2, fill: '#333' }] },
+    ],
+  });
+  const names = ops.map((o) => (o[0] === '=' ? `=${o[1]}` : o[0]));
+  assert.equal(names.filter((n) => n === 'moveTo').length, 4);
+  assert.equal(names.filter((n) => n === '=strokeStyle').length, 1, 'the same stroke colour is assigned once');
+  assert.equal(names.filter((n) => n === '=font').length, 1, 'the font once');
+  assert.deepEqual(ops.filter((o) => o[0] === 'setLineDash').map((o) => o[1]), [[], [2, 3]]);
+  assert.deepEqual(ops.filter((o) => o[0] === 'fillText').map((o) => o.slice(1)), [['a', 1, 2], ['b', 0, 0]]);
+  assert.ok(names.includes('rotate') && names.includes('clip'));
+  assert.equal(names.filter((n) => n === 'save').length, names.filter((n) => n === 'restore').length);
+});

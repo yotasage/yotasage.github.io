@@ -1,0 +1,488 @@
+/**
+ * The semantic figure (E1, architecture.md §10): what a plot shows, resolved once from the document, the view, the
+ * data, the size and the theme, with every feature in one place: subplots, axes with their ticks and labels, series
+ * with their draw-time transforms, legend entries, fits with their results, annotations, markers, cursors, fills,
+ * insets (the mini FFT lane) and decoder frames. It holds values and references to the samples, not pixels:
+ * `toDisplayList` (display.ts) turns it into primitives, and E2's code exports (TikZ, matplotlib) read it directly.
+ * Text stays raw here; escaping is each format's job (security.md X1–X4).
+ */
+import type { ScientificFitResult } from '../curveFit';
+import type { DecodedFrame } from '../decoders';
+import { evaluateEyeMask, type EyeMaskResult } from '../eyePersistence';
+import { computeLegendBox, type LegendBoxRect } from '../interaction';
+import { type AxisDomain, type PlotLayout, computePlotLayout } from '../layout';
+import { computeEyeDiagram, type FoldedEyeSegment } from '../measurements';
+import type { MiniFftResult } from '../miniFft';
+import { computeHistogram, type HistogramData } from '../stats';
+import { traceLength, traceXf } from '../traceData';
+import type {
+  CursorState,
+  EyeMetrics,
+  FigureConfig,
+  LineStyle,
+  MarkerShape,
+  PlotAnnotation,
+  PlotMode,
+  PlotThemeTokens,
+  ProtocolDecoderConfig,
+  RefLineItem,
+  ResolvedTrace,
+  ShadedSpanItem,
+} from '../types';
+import { formatEng } from '../types';
+import { cachedScientificFit, runDecoder } from './features';
+import { MONO_FONT } from '../render/ctx';
+
+/** What is drawn: the figure's settings and the cursors (the document's part a frame needs). */
+export interface FigureDocument {
+  figure: FigureConfig;
+  cursors?: CursorState;
+}
+
+/** The view a frame shows: a layout already computed for it (the data core's), the hovered trace, the background. */
+export interface FigureViewState {
+  layout?: PlotLayout;
+  hoveredTraceId?: string | null;
+  transparentBg?: boolean;
+}
+
+/** The surface: CSS pixels (figure units), device pixels per unit, a text measurer, whether images can be drawn. */
+export interface FigureSize {
+  width: number;
+  height: number;
+  dpr: number;
+  /** Width of `text` in `font` (a CSS font string) in figure units. */
+  measure: (text: string, font: string) => number;
+  /** False where the surface cannot draw raster images (the eye then falls back to its traces). Default true. */
+  images?: boolean;
+}
+
+/** A font in figure units. */
+export interface SceneFont {
+  weight: string;
+  size: number;
+  family: string;
+}
+
+export const fontCss = (f: SceneFont): string => `${f.weight} ${f.size}px ${f.family}`;
+
+export interface SceneAxis {
+  side: 'bottom' | 'left' | 'right';
+  domain: AxisDomain;
+  /** The label with the SI prefix of the ticks; `labelRaw` without it (code exports plot in base units). */
+  label: string;
+  labelRaw: string;
+  showTicks: boolean;
+  showLabel: boolean;
+  /** Ink of the ticks and label (a right axis takes its first trace's colour); null: the theme's. */
+  color: string | null;
+}
+
+export interface SceneStyle {
+  color: string;
+  lineWidth: number;
+  lineStyle: LineStyle;
+  marker: MarkerShape;
+  markerSize: number;
+  opacity: number;
+}
+
+/** A trace as drawn: a reference to its samples, the axis it uses, its style and draw-time transform. */
+export interface SceneSeries {
+  id: string;
+  label: string;
+  kind: 'analog' | 'digital';
+  axis: 'left' | 'right';
+  trace: ResolvedTrace;
+  style: SceneStyle;
+  /** y = values · gain + offset, x = times + xOffset (architecture.md §6). */
+  transform: { gain: number; offset: number; xOffset: number };
+}
+
+export interface SceneFill {
+  series: SceneSeries;
+  peer: ResolvedTrace;
+  color: string;
+  opacity: number;
+}
+
+export interface SceneFit {
+  series: SceneSeries;
+  model: string;
+  degree: number;
+  result: ScientificFitResult;
+  showResiduals: boolean;
+  color: string;
+  residualColor: string;
+}
+
+export interface SceneDecoderRow {
+  decoder: ProtocolDecoderConfig;
+  frames: DecodedFrame[];
+}
+
+export interface SceneHistogram {
+  series: SceneSeries;
+  data: HistogramData;
+  density: boolean;
+  gaussian: boolean;
+  gaussianColor: string;
+}
+
+export interface SceneEye {
+  series: SceneSeries;
+  segments: FoldedEyeSegment[];
+  metrics: EyeMetrics | null;
+  persistence: boolean;
+  palette: NonNullable<FigureConfig['eye']['palette']>;
+  mask: EyeMaskResult | null;
+  threshold: number | null;
+}
+
+/** The mini FFT lane: an inset spectrum of the first trace. */
+export interface SceneInset {
+  kind: 'mini-fft';
+  fft: MiniFftResult;
+  xDomain: AxisDomain;
+  color: string;
+  badge: string;
+  yLabel: string;
+}
+
+export interface SceneSubplot {
+  index: number;
+  kind: 'analog' | 'digital' | 'fft';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  yLeft: SceneAxis | null;
+  yRight: SceneAxis | null;
+  /** The lowest time lane carries the X ticks and label. */
+  xAxis: boolean;
+  series: SceneSeries[];
+  /** What the lane shows: the series in the figure's mode, or the histogram, eye or X-Y view of them. */
+  content: 'series' | 'histogram' | 'eye' | 'xy' | 'digital' | 'inset';
+  spans: ShadedSpanItem[];
+  refLines: RefLineItem[];
+  fills: SceneFill[];
+  fit: SceneFit | null;
+  decoders: SceneDecoderRow[];
+  histogram: SceneHistogram | null;
+  eye: SceneEye | null;
+  /** X-Y: the trace on X; the others are plotted against it. */
+  xyX: SceneSeries | null;
+  inset: SceneInset | null;
+}
+
+export interface SceneLegendEntry {
+  id: string;
+  label: string;
+  color: string;
+  lineStyle: LineStyle;
+  marker: MarkerShape;
+}
+
+export interface SceneLegend {
+  font: SceneFont;
+  entries: SceneLegendEntry[];
+  box: LegendBoxRect;
+  /** Each entry also shows its marker (scatter, or a marker set). */
+  scatter: boolean;
+}
+
+export interface SceneCursor {
+  id: string;
+  orientation: 'v' | 'h';
+  value: number;
+  label: string;
+  color: string;
+  subplot: number | null;
+  axis: 'left' | 'right';
+}
+
+export interface SceneMarker {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  showLabel: boolean;
+  color: string;
+  shape: MarkerShape;
+  subplot: number;
+  axis: 'left' | 'right';
+}
+
+export interface SceneFigure {
+  width: number;
+  height: number;
+  dpr: number;
+  theme: PlotThemeTokens;
+  /** The canvas colour, or null for a transparent figure. */
+  background: string | null;
+  mode: PlotMode;
+  title: { text: string; font: SceneFont } | null;
+  fonts: { tick: SceneFont; label: SceneFont; title: SceneFont };
+  tickDirection: 'in' | 'out';
+  despine: boolean;
+  showGrid: boolean;
+  showMinorGrid: boolean;
+  x: SceneAxis;
+  subplots: SceneSubplot[];
+  legend: SceneLegend | null;
+  /** The figure's own items; the page's overlay draws them on screen (with selection), E2's exports from here. */
+  annotations: PlotAnnotation[];
+  markers: SceneMarker[];
+  cursors: SceneCursor[];
+  hovered: { series: SceneSeries; subplot: number }[];
+  layout: PlotLayout;
+  measure: FigureSize['measure'];
+  images: boolean;
+}
+
+const MONO = MONO_FONT;
+
+function seriesOf(tr: ResolvedTrace): SceneSeries {
+  const c = tr.config;
+  const xf = traceXf(tr);
+  return {
+    id: c.id,
+    label: c.label,
+    kind: tr.kind,
+    axis: c.yAxis === 'right' ? 'right' : 'left',
+    trace: tr,
+    style: {
+      color: c.color,
+      lineWidth: c.lineWidth,
+      lineStyle: c.lineStyle,
+      marker: c.marker,
+      markerSize: c.markerSize,
+      opacity: c.opacity,
+    },
+    transform: { gain: xf.gain, offset: xf.offset, xOffset: c.xOffset ?? 0 },
+  };
+}
+
+function cursorsOf(c: CursorState | undefined, theme: PlotThemeTokens): SceneCursor[] {
+  if (!c) return [];
+  const out: SceneCursor[] = [];
+  if (c.enabled) {
+    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: c.aColor ?? theme.cursorA, subplot: null, axis: 'left' });
+    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: c.bColor ?? theme.cursorB, subplot: null, axis: 'left' });
+  }
+  if (c.yEnabled) {
+    const sub = (s: number | undefined) => s ?? c.ySubplot ?? 0;
+    if (c.y1 !== undefined) out.push({ id: 'Y1', orientation: 'h', value: c.y1, label: c.y1Label ?? 'Y1', color: c.y1Color ?? theme.cursorA, subplot: sub(c.y1Subplot), axis: c.y1Axis ?? 'left' });
+    if (c.y2 !== undefined) out.push({ id: 'Y2', orientation: 'h', value: c.y2, label: c.y2Label ?? 'Y2', color: c.y2Color ?? theme.cursorB, subplot: sub(c.y2Subplot), axis: c.y2Axis ?? 'left' });
+  }
+  for (const e of c.extraCursors ?? []) {
+    out.push({ id: e.id, orientation: e.orientation, value: e.value, label: e.label, color: e.color, subplot: e.subplot ?? null, axis: e.yAxis ?? 'left' });
+  }
+  return out;
+}
+
+/** The semantic figure of one frame. `theme` is the resolved plot theme (`resolvePlotTheme`). */
+export function buildFigure(
+  doc: FigureDocument,
+  view: FigureViewState,
+  data: ResolvedTrace[],
+  size: FigureSize,
+  theme: PlotThemeTokens
+): SceneFigure {
+  const figure = doc.figure;
+  const { width, height } = size;
+  const layout = view.layout ?? computePlotLayout(data, figure, width, height, doc.cursors);
+  const baseFont = Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
+  const fam = theme.fontFamily;
+  const tick: SceneFont = { weight: '500', size: Math.max(9, baseFont - 0.5), family: MONO };
+  const label: SceneFont = { weight: '600', size: Math.min(17, baseFont + 0.5), family: fam };
+  const titleFont: SceneFont = { weight: '700', size: Math.min(20, baseFont + 3), family: fam };
+  const showXLabel = figure.showXLabel !== false;
+  const showYLabel = figure.showYLabel !== false;
+  const showXTicks = figure.showXTicks !== false;
+  const showYTicks = figure.showYTicks !== false;
+
+  let lastTime = layout.subplots.length - 1;
+  for (let i = layout.subplots.length - 1; i >= 0; i--) {
+    if (layout.subplots[i].kind !== 'fft') {
+      lastTime = i;
+      break;
+    }
+  }
+
+  const subplots: SceneSubplot[] = layout.subplots.map((sub, idx) => {
+    const series = sub.traces.map(seriesOf);
+    const analog = sub.kind === 'analog';
+    const rightColor = sub.traces.find((t) => t.config.yAxis === 'right')?.config.color ?? theme.fg;
+    const s: SceneSubplot = {
+      index: sub.index,
+      kind: sub.kind,
+      x: sub.x,
+      y: sub.y,
+      width: sub.width,
+      height: sub.height,
+      yLeft: analog || sub.kind === 'fft'
+        ? { side: 'left', domain: sub.yLeft, label: sub.yLeftLabel, labelRaw: sub.yLeftLabelRaw ?? sub.yLeftLabel, showTicks: showYTicks, showLabel: showYLabel, color: null }
+        : null,
+      yRight: sub.yRight
+        ? { side: 'right', domain: sub.yRight, label: sub.yRightLabel, labelRaw: sub.yRightLabelRaw ?? sub.yRightLabel, showTicks: showYTicks, showLabel: showYLabel, color: rightColor }
+        : null,
+      xAxis: idx === lastTime && sub.kind !== 'fft',
+      series,
+      content: sub.kind === 'digital' ? 'digital' : sub.kind === 'fft' ? 'inset' : 'series',
+      spans: analog ? figure.spans.filter((sp) => sp.subplot === sub.index && !sp.followCursors) : [],
+      refLines: analog ? figure.refLines.filter((r) => r.subplot === sub.index) : [],
+      fills: [],
+      fit: null,
+      decoders: [],
+      histogram: null,
+      eye: null,
+      xyX: null,
+      inset: null,
+    };
+    if (sub.kind === 'fft') {
+      const fft = layout.cachedMiniFft;
+      if (fft && sub.fftXDomain) {
+        s.inset = {
+          kind: 'mini-fft',
+          fft,
+          xDomain: sub.fftXDomain,
+          color: sub.traces[0]?.config.color ?? '#0284c7',
+          badge: `FFT Peak: ${formatEng(fft.peakFreqHz, 'Hz')} (${fft.peakMagDb.toFixed(1)} dB) · N=${fft.nFft}`,
+          yLabel: 'FFT [dB]',
+        };
+      }
+      return s;
+    }
+    if (!analog) return s;
+
+    if (layout.isHistogram && series.length > 0) {
+      s.content = 'histogram';
+      const tr = series[0];
+      const hist = layout.cachedHistogram ?? computeHistogram(tr.trace.y, figure.histogram.bins, figure.histogram.density);
+      if (hist) {
+        s.histogram = { series: tr, data: hist, density: figure.histogram.density, gaussian: Boolean(figure.histogram.showGaussianFit), gaussianColor: theme.cursorA };
+      }
+    } else if (layout.isEye && series.length > 0) {
+      s.content = 'eye';
+      const tr = series[0];
+      const { segments, metrics } = layout.cachedEye ?? computeEyeDiagram(tr.trace.x, tr.trace.y, figure.eye);
+      s.eye = {
+        series: tr,
+        segments,
+        metrics,
+        persistence: (figure.eye.renderStyle ?? 'persistence') === 'persistence',
+        palette: figure.eye.palette ?? 'phosphor',
+        mask: evaluateEyeMask(segments, figure.eye, metrics),
+        threshold: figure.eye.threshold,
+      };
+    } else if (layout.isXY && series.length >= 2) {
+      s.content = 'xy';
+      s.xyX = series.find((t) => t.id === figure.xyXTraceId) ?? series[0];
+    } else {
+      for (const se of series) {
+        const targetId = se.trace.config.fillBetweenTraceId;
+        if (!targetId || se.kind !== 'analog') continue;
+        const peer = data.find((t) => t.config.id === targetId && t.kind === 'analog');
+        if (!peer || traceLength(peer) < 2) continue;
+        s.fills.push({ series: se, peer, color: se.style.color, opacity: 0.16 });
+      }
+      if (figure.regression.enabled) {
+        const se =
+          series.find((t) => t.id === figure.regression.traceId && t.kind === 'analog') ??
+          series.find((t) => t.kind === 'analog');
+        if (se) {
+          const model = figure.regression.model ?? 'poly';
+          const fit = cachedScientificFit(se.trace.x, se.trace.y, model, figure.regression.degree, layout.xDomain.min, layout.xDomain.max);
+          if (fit) {
+            s.fit = {
+              series: se,
+              model,
+              degree: figure.regression.degree,
+              result: fit,
+              showResiduals: Boolean(figure.regression.showResiduals),
+              color: theme.cursorA,
+              residualColor: theme.cursorB,
+            };
+          }
+        }
+      }
+    }
+    s.decoders = (figure.decoders ?? [])
+      .filter((d) => d.enabled && (d.subplot ?? 0) === sub.index)
+      .map((decoder) => ({ decoder, frames: runDecoder(decoder, data) }));
+    return s;
+  });
+
+  let legend: SceneLegend | null = null;
+  const legendFont: SceneFont = { weight: '500', size: baseFont, family: fam };
+  const lf = fontCss(legendFont);
+  const box = computeLegendBox(layout, figure, (t) => size.measure(t, lf));
+  if (box) {
+    legend = {
+      font: legendFont,
+      box,
+      scatter: figure.mode === 'scatter',
+      entries: box.items.map((it) => ({
+        id: it.config.id,
+        label: it.config.label,
+        color: it.config.color,
+        lineStyle: it.config.lineStyle,
+        marker: it.config.marker,
+      })),
+    };
+  }
+
+  const hovered: SceneFigure['hovered'] = [];
+  const hid = view.hoveredTraceId;
+  if (hid && !layout.isHistogram && !layout.isEye && !layout.isXY) {
+    subplots.forEach((s) => {
+      if (s.kind !== 'analog') return;
+      const se = s.series.find((t) => t.id === hid && t.trace.config.visible);
+      if (se) hovered.push({ series: se, subplot: s.index });
+    });
+  }
+
+  return {
+    width,
+    height,
+    dpr: size.dpr,
+    theme,
+    background: view.transparentBg ? null : theme.bg,
+    mode: figure.mode,
+    title: figure.title ? { text: figure.title, font: titleFont } : null,
+    fonts: { tick, label, title: titleFont },
+    tickDirection: figure.tickDirection === 'in' ? 'in' : 'out',
+    despine: Boolean(figure.despine),
+    showGrid: Boolean(figure.showGrid),
+    showMinorGrid: Boolean(figure.showMinorGrid),
+    x: {
+      side: 'bottom',
+      domain: layout.xDomain,
+      label: layout.xLabel,
+      labelRaw: layout.xLabelRaw ?? layout.xLabel,
+      showTicks: showXTicks,
+      showLabel: showXLabel,
+      color: null,
+    },
+    subplots,
+    legend,
+    annotations: figure.annotations,
+    markers: figure.markers.map((m) => ({
+      id: m.id,
+      x: m.x,
+      y: m.y,
+      label: m.label,
+      showLabel: m.showLabel !== false,
+      color: m.color,
+      shape: m.shape ?? 'circle',
+      subplot: m.subplot,
+      axis: m.yAxis,
+    })),
+    cursors: cursorsOf(doc.cursors, theme),
+    hovered,
+    layout,
+    measure: size.measure,
+    images: size.images !== false,
+  };
+}

@@ -1,0 +1,200 @@
+/**
+ * The display list (E1, architecture.md §10): `toDisplayList(figure)` turns the semantic figure into the primitives
+ * of list.ts. This file lays out the frame (background, title, per lane the axes background, grids, spines, ticks and
+ * axis labels); displayPlot.ts the lanes' contents, the legend and the hovered trace. Positions already carry the
+ * canvas's device-pixel snapping (grid, spines, ticks), which is why the figure knows its `dpr`.
+ */
+import { mapValueToPx } from '../layout';
+import { deviceWidth, snapLine } from '../render/ctx';
+import type { SceneAxis, SceneFigure, SceneSubplot } from './figure';
+import { hoveredItems, legendItems, subplotContent } from './displayPlot';
+import { type DLStroke, type DisplayItem, type DisplayList, PointList, textItem } from './list';
+
+export * from './list';
+
+/** A stroke of segments (pairs of points), or nothing when there are none. */
+function segmentsItem(pts: PointList, stroke: DLStroke, out: DisplayItem[]): void {
+  if (pts.n > 0) out.push({ k: 'path', xy: pts.array(), segments: true, stroke });
+}
+
+interface Snaps {
+  minorW: number;
+  gridW: number;
+  spineW: number;
+  tickW: number;
+  minor: (v: number) => number;
+  grid: (v: number) => number;
+  spine: (v: number) => number;
+  tick: (v: number) => number;
+}
+
+function snapsOf(dpr: number): Snaps {
+  const minorW = deviceWidth(0.6, dpr);
+  const gridW = deviceWidth(0.85, dpr);
+  const spineW = deviceWidth(1.1, dpr);
+  const tickW = deviceWidth(1, dpr);
+  return {
+    minorW,
+    gridW,
+    spineW,
+    tickW,
+    minor: (v) => snapLine(v, dpr, minorW),
+    grid: (v) => snapLine(v, dpr, gridW),
+    spine: (v) => snapLine(v, dpr, spineW),
+    tick: (v) => snapLine(v, dpr, tickW),
+  };
+}
+
+/** Grid lines of a lane (the mini FFT lane draws its own). */
+function gridItems(fig: SceneFigure, s: SceneSubplot, sn: Snaps, out: DisplayItem[]): void {
+  const xd = fig.x.domain;
+  const yd = s.kind === 'analog' && s.yLeft ? s.yLeft.domain : null;
+  if (fig.showMinorGrid) {
+    const p = new PointList(64);
+    for (const mv of xd.minorTicks) {
+      const px = sn.minor(mapValueToPx(mv, xd, s.x, s.width));
+      p.push(px, s.y);
+      p.push(px, s.y + s.height);
+    }
+    if (yd) {
+      for (const mv of yd.minorTicks) {
+        const py = sn.minor(mapValueToPx(mv, yd, s.y, s.height, true));
+        p.push(s.x, py);
+        p.push(s.x + s.width, py);
+      }
+    }
+    segmentsItem(p, { color: fig.theme.minorGrid, width: sn.minorW }, out);
+  }
+  if (fig.showGrid) {
+    const p = new PointList(32);
+    for (const tk of xd.ticks) {
+      if (tk.minor) continue;
+      const px = sn.grid(mapValueToPx(tk.value, xd, s.x, s.width));
+      p.push(px, s.y);
+      p.push(px, s.y + s.height);
+    }
+    if (yd) {
+      for (const tk of yd.ticks) {
+        if (tk.minor) continue;
+        const py = sn.grid(mapValueToPx(tk.value, yd, s.y, s.height, true));
+        p.push(s.x, py);
+        p.push(s.x + s.width, py);
+      }
+    }
+    segmentsItem(p, { color: fig.theme.grid, width: sn.gridW }, out);
+  }
+}
+
+/** A Y axis's tick marks, labels and title. */
+function yAxisItems(fig: SceneFigure, s: SceneSubplot, ax: SceneAxis, edge: number, sn: Snaps, out: DisplayItem[]): void {
+  const right = ax.side === 'right';
+  const dir = (fig.tickDirection === 'in' ? 1 : -1) * (right ? -1 : 1);
+  const d = ax.domain;
+  const ink = ax.color ?? fig.theme.muted;
+  if (ax.showTicks) {
+    const p = new PointList(32);
+    const labels: DisplayItem[] = [];
+    for (const mv of d.minorTicks) {
+      const py = sn.tick(mapValueToPx(mv, d, s.y, s.height, true));
+      if (py < s.y - 1 || py > s.y + s.height + 1) continue;
+      p.push(edge, py);
+      p.push(edge + 2.5 * dir, py);
+    }
+    for (const tk of d.ticks) {
+      const py = sn.tick(mapValueToPx(tk.value, d, s.y, s.height, true));
+      if (py < s.y - 2 || py > s.y + s.height + 2) continue;
+      p.push(edge, py);
+      p.push(edge + (tk.minor ? 3.5 : 4.5) * dir, py);
+      const lx = right ? s.x + s.width + 8 : s.x - 8;
+      labels.push({ k: 'text', text: tk.label, x: lx, y: py, font: fig.fonts.tick, color: ink, align: right ? 'left' : 'right', baseline: 'middle' });
+    }
+    segmentsItem(p, { color: ax.color ?? fig.theme.spine, width: right ? 1 : sn.tickW }, out);
+    for (const l of labels) out.push(l);
+  }
+  if (ax.showLabel && ax.label) {
+    const cx = right ? fig.width - 16 : 18;
+    out.push(textItem(ax.label, cx, s.y + s.height / 2, fig.fonts.label, ax.color ?? fig.theme.fg, 'center', 'middle', { rotate: right ? Math.PI / 2 : -Math.PI / 2 }));
+  }
+}
+
+function xAxisItems(fig: SceneFigure, s: SceneSubplot, last: boolean, sy1: number, sn: Snaps, out: DisplayItem[]): void {
+  const ax = fig.x;
+  const d = ax.domain;
+  const dir = fig.tickDirection === 'in' ? 1 : -1;
+  if (ax.showTicks) {
+    const p = new PointList(32);
+    const labels: DisplayItem[] = [];
+    for (const mv of d.minorTicks) {
+      const px = sn.tick(mapValueToPx(mv, d, s.x, s.width));
+      if (px < s.x - 1 || px > s.x + s.width + 1) continue;
+      p.push(px, sy1);
+      p.push(px, sy1 - 2.5 * dir);
+    }
+    for (const tk of d.ticks) {
+      const px = sn.tick(mapValueToPx(tk.value, d, s.x, s.width));
+      if (px < s.x - 2 || px > s.x + s.width + 2) continue;
+      p.push(px, sy1);
+      p.push(px, sy1 - (tk.minor ? 3.5 : 4.5) * dir);
+      labels.push({ k: 'text', text: tk.label, x: px, y: s.y + s.height + 8, font: fig.fonts.tick, color: fig.theme.muted, align: 'center', baseline: 'top' });
+    }
+    segmentsItem(p, { color: fig.theme.spine, width: sn.tickW }, out);
+    for (const l of labels) out.push(l);
+  }
+  if (ax.showLabel && ax.label) {
+    const labelY = last ? fig.height - 8 : s.y + s.height + 32;
+    const f = fig.fonts.label;
+    const item = textItem(ax.label, s.x + s.width / 2, labelY, f, fig.theme.fg, 'center', 'bottom');
+    // Rich runs are placed by their middle (the canvas renderer's rule since the engine).
+    if (item.rich) item.y = labelY - f.size * 0.5;
+    out.push(item);
+  }
+}
+
+function spineItem(fig: SceneFigure, s: SceneSubplot, sn: Snaps, out: DisplayItem[]): [number, number, number, number] {
+  const sx0 = sn.spine(s.x);
+  const sy0 = sn.spine(s.y);
+  const sx1 = sn.spine(s.x + s.width);
+  const sy1 = sn.spine(s.y + s.height);
+  const stroke = { color: fig.theme.spine, width: sn.spineW };
+  if (fig.despine) {
+    const xy = s.yRight ? [sx0, sy0, sx0, sy1, sx1, sy1, sx1, sy0, sx1, sy1] : [sx0, sy0, sx0, sy1, sx1, sy1];
+    out.push({ k: 'path', xy: Float64Array.from(xy), starts: s.yRight ? [0, 3] : undefined, stroke });
+  } else {
+    out.push({ k: 'rect', x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0, stroke });
+  }
+  return [sx0, sy0, sx1, sy1];
+}
+
+/** The display list of a semantic figure. */
+export function toDisplayList(fig: SceneFigure): DisplayList {
+  const out: DisplayItem[] = [];
+  const { width, height, theme } = fig;
+  const sn = snapsOf(fig.dpr);
+  out.push(fig.background === null ? { k: 'rect', x: 0, y: 0, w: width, h: height, clear: true } : { k: 'rect', x: 0, y: 0, w: width, h: height, fill: fig.background });
+
+  if (fig.title) {
+    const L = fig.layout;
+    const narrow = width < 520;
+    const f = fig.title.font;
+    const font = narrow ? { ...f, size: Math.max(12, f.size - 1.5) } : f;
+    const tx = narrow ? width / 2 : L.marginLeft + (width - L.marginLeft - L.marginRight) / 2;
+    const maxWidth = Math.max(120, Math.min(tx - 10, width - tx - 10) * 2);
+    out.push(textItem(fig.title.text, tx, 22, font, theme.fg, 'center', 'middle', { maxWidth }));
+  }
+
+  const lastIdx = fig.subplots.length - 1;
+  fig.subplots.forEach((s, idx) => {
+    out.push({ k: 'rect', x: s.x, y: s.y, w: s.width, h: s.height, fill: theme.axesBg });
+    if (s.kind !== 'fft') gridItems(fig, s, sn, out);
+    subplotContent(fig, s, out);
+    const [sx0, , sx1, sy1] = spineItem(fig, s, sn, out);
+    if (s.kind === 'analog' && s.yLeft) yAxisItems(fig, s, s.yLeft, sx0, sn, out);
+    if (s.yRight) yAxisItems(fig, s, s.yRight, sx1, sn, out);
+    if (s.xAxis) xAxisItems(fig, s, idx === lastIdx, sy1, sn, out);
+  });
+
+  legendItems(fig, out);
+  hoveredItems(fig, out);
+  return { width, height, items: out };
+}
+
