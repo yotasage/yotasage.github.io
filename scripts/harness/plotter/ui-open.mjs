@@ -13,9 +13,9 @@ const FILES = [
   { path: join(OUT, 'gen-vcd-large.vcd') },
   { path: join(OUT, 'gen-xy-500k.csv') },
   { path: join(OUT, 'gen-raw-50MB.raw') },
-  // Timestamp first column with decimal-comma fractions: every X value is NaN today, nothing is drawn (F44).
+  // Timestamp first column with decimal-comma fractions, read as clock time since X4 (F44).
   // P4b: the first read stops at line 1042 (the error card); its "Skip lines" fix loads it.
-  { path: join(OUT, 'gen-csv-messy.csv'), drawFinding: 'F44', fix: 'skip-bad-lines' },
+  { path: join(OUT, 'gen-csv-messy.csv'), fix: 'skip-bad-lines' },
   { path: join(REAL, 'ngspice_tran_binary.raw') },
   { path: join(REAL, 'ngspice_ac_ascii.raw') },
   { path: join(REAL, 'ngspice_loop_ascii.raw') },

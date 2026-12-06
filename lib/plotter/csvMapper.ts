@@ -7,6 +7,7 @@
 
 import { checkCount, checkValues, waveformLimits } from '../waveforms/limits';
 import { parseNumericToken } from '../waveforms/loaders';
+import { parseTimestampMs, timestampKind } from '../waveforms/timestamp';
 import {
   WaveformChannel,
   WaveformDataset,
@@ -87,6 +88,9 @@ function detectSep(sampleLines: string[]): { sep: '\t' | ';' | ',' | 'ws'; decim
 export function parseTimestampSeconds(raw: string): number {
   const s = raw.trim().replace(/^["']|["']$/g, '');
   if (!s) return Number.NaN;
+  // X4 (F44): decimal-comma fractions, `dd.mm.yyyy`, local time unless a zone is given.
+  const ms = parseTimestampMs(s);
+  if (Number.isFinite(ms)) return ms / 1000;
   const hms = s.match(/^(\d{1,2}):(\d{2}):(\d{2}(?:\.\d+)?)$/);
   if (hms) {
     return Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]);
@@ -181,6 +185,7 @@ export function parseDelimitedWithMapping(
   let skippedRows = 0;
   let tsOrigin: number | null = null;
   let usedTimestamps = false;
+  let tsDated = false;
 
   for (let r = 0; r < dataLines.length; r++) {
     const parts = splitRow(dataLines[r], sep);
@@ -204,7 +209,10 @@ export function parseDelimitedWithMapping(
           skippedRows++;
           continue;
         }
-        if (tsOrigin === null) tsOrigin = ts;
+        if (tsOrigin === null) {
+          tsOrigin = ts;
+          tsDated = timestampKind(rawX) === 'date';
+        }
         xVal = ts - tsOrigin;
         usedTimestamps = true;
       }
@@ -272,6 +280,7 @@ export function parseDelimitedWithMapping(
     xName,
     xUnit,
     xLogDefault: isFreq,
+    ...(usedTimestamps && tsDated && tsOrigin !== null ? { timeOrigin: tsOrigin } : {}),
     sampleRateHz:
       mapping.sampleRateHz && mapping.sampleRateHz > 0
         ? mapping.sampleRateHz

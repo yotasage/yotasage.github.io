@@ -345,6 +345,7 @@ export function checkFigure(c: Checker, p: string, v: unknown): FigureConfig {
   f.xDisplayRange = c.pair(`${p}.xDisplayRange`, g('xDisplayRange'));
   f.yDisplayRange = c.pair(`${p}.yDisplayRange`, g('yDisplayRange'));
   put('waterfallOffset', c.optNum(`${p}.waterfallOffset`, g('waterfallOffset')));
+  put('xTimeOrigin', c.optNum(`${p}.xTimeOrigin`, g('xTimeOrigin'), -1e11, 1e11));
   const fft = c.obj(`${p}.miniFft`, g('miniFft'));
   if (fft) {
     f.miniFft = {

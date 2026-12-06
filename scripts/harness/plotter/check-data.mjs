@@ -22,7 +22,7 @@ const GENERATED = [
   ['gen-10M-nonuniform', 'samples', '1 ns ± 20 % jitter'],
   ['gen-xy-500k', 'uniform', 'CSV t column, 7 significant digits'],
   ['gen-csv-100MB', 'uniform', 'CSV time, 10 significant digits'],
-  ['gen-csv-messy', 'samples', 'timestamp column read as NaN (F44)'],
+  ['gen-csv-messy', 'samples', 'timestamps 10 ms apart, one 20 ms gap at the skipped line 1042 (F44 read since X4)'],
   ['gen-raw-50MB', 'samples', 'LTspice-style jittered time'],
   ['gen-vcd-large', 'uniform', 'VCD changes every 10 ns'],
 ];

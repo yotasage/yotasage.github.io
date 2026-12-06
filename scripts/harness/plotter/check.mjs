@@ -5,6 +5,7 @@
 
 import { runAutosaveChecks } from './check-autosave.mjs';
 import { runDataChecks } from './check-data.mjs';
+import { runDefaultsChecks } from './check-defaults.mjs';
 import { runDrawChecks } from './check-draw.mjs';
 import { runEngineChecks } from './check-engine.mjs';
 import { runLimitChecks } from './check-limits.mjs';
@@ -27,6 +28,7 @@ await runLimitChecks();
 await runWorkerChecks();
 await runStreamChecks();
 await runRtbChecks();
+await runDefaultsChecks();
 section('Tokens');
 expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
 

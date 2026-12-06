@@ -48,6 +48,8 @@ export interface PlotDataset {
   xName: string;
   xUnit: string;
   xLogDefault?: boolean;
+  /** Epoch second of X = 0 for date-time X columns (X4). */
+  timeOrigin?: number;
   sampleRateHz?: number;
   channels: PlotChannel[];
   warnings: string[];
@@ -100,6 +102,7 @@ export function fromWaveformDataset(ds: WaveformDataset, options: ConvertOptions
     source: { format: ds.format },
   };
   if (ds.xLogDefault !== undefined) out.xLogDefault = ds.xLogDefault;
+  if (ds.timeOrigin !== undefined) out.timeOrigin = ds.timeOrigin;
   if (ds.sampleRateHz !== undefined) out.sampleRateHz = ds.sampleRateHz;
   if (options.filename !== undefined) out.source.filename = options.filename;
   if (options.bytes !== undefined) out.source.bytes = options.bytes;
@@ -128,6 +131,7 @@ export function toWaveformDataset(pd: PlotDataset): WaveformDataset {
     warnings: pd.warnings.slice(),
   };
   if (pd.xLogDefault !== undefined) ds.xLogDefault = pd.xLogDefault;
+  if (pd.timeOrigin !== undefined) ds.timeOrigin = pd.timeOrigin;
   if (pd.sampleRateHz !== undefined) ds.sampleRateHz = pd.sampleRateHz;
   return ds;
 }

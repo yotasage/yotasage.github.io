@@ -236,9 +236,11 @@ export class FileLoader {
   }
 
   private skippedNote(name: string, r: LoadedFile): string | null {
+    // X4: lines too short and lines without a value that reads (an error value in every cell) both count.
     const k = r.skipped;
-    if (!k || k.malformed <= 0) return null;
-    return this.deps.t(k.malformed === 1 ? 'plotter.load.skippedOne' : 'plotter.load.skipped', { count: k.malformed.toLocaleString(), name, line: k.firstLine });
+    const n = k ? k.malformed + k.empty : 0;
+    if (!k || n <= 0) return null;
+    return this.deps.t(n === 1 ? 'plotter.load.skippedOne' : 'plotter.load.skipped', { count: n.toLocaleString(), name, line: k.firstLine });
   }
 
   /** One file through the core with progress; null when it was refused (the failure is set) or cancelled. */

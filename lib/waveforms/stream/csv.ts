@@ -10,6 +10,7 @@
 import { checkCount, checkHeader, waveformLimits, type StoragePrecision } from '../limits';
 import { detectDelimiter, parseNumericToken, splitDelimitedLine } from '../loaders';
 import { basenameNoExt, estimateSampleRate, inferUnitFromName, makeWaveformId, type ParseOptions, type WaveformDataset, type WaveformFormat } from '../types';
+import { parseTimestampMs, TimestampColumn, timestampKind } from '../timestamp';
 import { type ColumnArray, ColumnSink } from './columns';
 import { type ByteSource, eachChunk, LineSplitter, type StreamControl, Ticker } from './source';
 
@@ -112,6 +113,8 @@ class DelimitedReader {
   cols = 0;
   headers: string[] = [];
   private numericCol: boolean[] = [];
+  /** The first column read as timestamps (X4, F44), when it holds dates or times of day. */
+  ts: TimestampColumn | null = null;
   private scratch = new Float64Array(0);
   sink: ColumnSink | null = null;
   filtered = 0;
@@ -161,6 +164,13 @@ class DelimitedReader {
       const parts = splitDelimitedLine(d.text, sep);
       for (let c = 0; c < cols && c < parts.length; c++) if (Number.isFinite(parseNumericToken(parts[c], this.dc))) this.numericCol[c] = true;
     }
+    if (cols > 1 && data.length > 0 && !this.numericCol[0]) {
+      const kind = timestampKind(splitDelimitedLine(data[0].text, sep)[0] ?? '');
+      if (kind) {
+        this.ts = new TimestampColumn(kind);
+        this.numericCol[0] = true;
+      }
+    }
     this.scratch = new Float64Array(cols);
     let chars = 0;
     for (const d of data) chars += d.text.length + 1;
@@ -176,9 +186,15 @@ class DelimitedReader {
     const sep = this.sep;
     const dc = this.dc;
     let count = 0;
+    const ts = this.ts;
     if (sep !== 'ws' && l.indexOf('"') < 0) {
       let pos = 0;
-      while (count < cols) {
+      if (ts) {
+        const e = l.indexOf(sep);
+        vals[count++] = ts.read(e < 0 ? l : l.slice(0, e));
+        pos = e < 0 ? l.length + 1 : e + 1;
+      }
+      while (count < cols && pos <= l.length) {
         const e = l.indexOf(sep, pos);
         vals[count++] = fieldNumber(e < 0 ? l.slice(pos) : l.slice(pos, e), dc);
         if (e < 0) break;
@@ -187,11 +203,13 @@ class DelimitedReader {
     } else {
       const parts = splitDelimitedLine(l, sep);
       count = Math.min(parts.length, cols);
-      for (let c = 0; c < count; c++) vals[c] = parseNumericToken(parts[c], dc);
+      for (let c = 0; c < count; c++) vals[c] = c === 0 && ts ? ts.read(parts[0]) : parseNumericToken(parts[c], dc);
     }
     if (count < cols) return this.bad(l, lineNo, 'columns');
+    // A timestamp alone carries nothing: with a timestamp X, some value must read (else a missing decimal-comma
+    // setting would pass as empty rows).
     let any = false;
-    for (let c = 0; c < cols; c++) {
+    for (let c = ts ? 1 : 0; c < cols; c++) {
       if (vals[c] - vals[c] === 0) {
         any = true;
         break;
@@ -229,6 +247,7 @@ class DelimitedReader {
     let looksDc = false;
     for (let c = 0; c < parts.length && c < expected; c++) {
       if (Number.isFinite(parseNumericToken(parts[c], this.dc)) || parts[c] === '') continue;
+      if (c === 0 && this.ts && Number.isFinite(parseTimestampMs(parts[0]))) continue;
       const dcHere = !this.dc && DECIMAL_COMMA.test(parts[c].trim());
       if (column < 0 || (dcHere && !looksDc)) {
         if (problem === 'columns' && !this.numericCol[c] && !dcHere) continue;
@@ -305,9 +324,10 @@ function delimitedDataset(reader: DelimitedReader, sink: ColumnSink, arrays: { x
   let xUnit = '';
   if (!singleCol) {
     const xInfo = inferUnitFromName(headers[0]);
-    xName = xInfo.cleanName || 'X';
-    xUnit = xInfo.unit;
+    xName = xInfo.cleanName || (reader.ts ? 'Time' : 'X');
+    xUnit = reader.ts ? 's' : xInfo.unit;
   }
+  const timeOrigin = reader.ts?.origin ?? null;
   const startCol = singleCol ? 0 : 1;
   const channels = arrays.channels.map((values, k) => {
     const c = k + startCol;
@@ -333,6 +353,7 @@ function delimitedDataset(reader: DelimitedReader, sink: ColumnSink, arrays: { x
     xUnit,
     xLogDefault: isFreq,
     sampleRateHz: isFreq ? undefined : estimateSampleRate(x, xUnit),
+    ...(timeOrigin !== null ? { timeOrigin } : {}),
     channels,
     warnings,
   };

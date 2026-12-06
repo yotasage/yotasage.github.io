@@ -451,11 +451,17 @@ export function computePlotLayout(
 
   const tickFont = tickFontPx(figure.fontSize);
   const xAxisLen = Math.max(120, width - marginLeft - marginRight);
-  const xPrefixable = showXLabel && canCarryPrefix(xLabel);
+  // Clock time on X (X4): a reader's timestamp origin gives date and time ticks (ticks.ts `timeTicks`).
+  const timeOrigin =
+    !xLog && !xRemap && !isXY && !isHistogram && !isEye && typeof figure.xTimeOrigin === 'number' && Number.isFinite(figure.xTimeOrigin)
+      ? figure.xTimeOrigin
+      : null;
+  const xPrefixable = showXLabel && timeOrigin === null && canCarryPrefix(xLabel);
   const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap, {
     lengthPx: xAxisLen,
     fontPx: tickFont,
     prefixInLabel: xPrefixable,
+    timeOrigin,
   });
   const xLabelRaw = xLabel;
   if (xPrefixable && xDomain.exp) xLabel = prefixedAxisLabel(xLabel, xDomain.exp, xFmt);

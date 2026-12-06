@@ -19,11 +19,10 @@ import type { PlotterUi } from './usePlotterUi';
 import {
   buildChannelTraceConfig,
   buildDerivedTrace,
-  buildIngestedFigurePatch,
   buildMissingDatasetTraces,
   buildSlicedDigitalTrace,
-  mergeParsedDatasetsBatch,
 } from './usePlotterStudioHelpers';
+import { ingestWithDefaults, relabelClashes } from '../../lib/plotter/defaults';
 
 export type PlotterSession = ReturnType<typeof usePlotterSession>;
 
@@ -82,12 +81,16 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       if (incoming.length === 0) return;
       const shouldReplace = replaceIfOnlyPreset && (startRef.current || datasets.every((d) => d.source.format === 'preset'));
       setStartAsked(false);
-      const merged = mergeParsedDatasetsBatch(
-        shouldReplace ? [] : datasets,
-        shouldReplace ? [] : traces,
+      // Good defaults (X4, D24): lanes and axes by unit, Bode lanes, digital lanes, line width by density, names by
+      // file when they clash (F49), clock time for timestamp columns (F44).
+      const merged = ingestWithDefaults({
+        existingDatasets: datasets,
+        existingTraces: traces,
         incoming,
-        resolvePlotTheme(figure.theme, isSiteDark).palette
-      );
+        figure: { ...figure, subplotConfigs: clearSubplotYLimits(figure.subplotConfigs) },
+        replace: shouldReplace,
+        palette: resolvePlotTheme(figure.theme, isSiteDark).palette,
+      });
       setSelectedItems([]);
       const ds = incoming[0];
       // The first and last time from the core's description (P3c3a).
@@ -95,7 +98,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       const x0 = time && time.n > 0 ? time.first : 0;
       const x1 = time && time.n > 0 ? time.last : 1;
       const nextCursors = { ...cursors, enabled: true, a: x0 + 0.2 * (x1 - x0), b: x0 + 0.7 * (x1 - x0) };
-      const nextFigure = buildIngestedFigurePatch(figure, ds, shouldReplace, clearSubplotYLimits(figure.subplotConfigs));
+      const nextFigure = merged.figure;
       if (shouldReplace) {
         // Files opened over the examples start a new workspace: not undoable (ux.md §4).
         sess.replaceWorkspace({ datasets: merged.datasets, traces: merged.traces, figure: nextFigure, cursors: nextCursors, selectedTraceId: merged.firstNewTraceId });
@@ -234,25 +237,24 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       const newTrace = buildChannelTraceConfig({
         dataset: ds,
         channel: ch,
-        multiDataset: datasets.length > 1,
         color: nextColor(traces.length),
         yAxis,
       });
-      editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
+      editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: relabelClashes([...prev.traces, newTrace], datasets) }));
       setSelectedTraceId(newTrace.id);
       setSelectedItems([]);
     },
-    [traces, datasets.length, figure.autoDualY, nextColor, editDoc, setSelectedTraceId]
+    [traces, datasets, figure.autoDualY, nextColor, editDoc, setSelectedTraceId]
   );
 
   const handleAddAllFromDataset = useCallback(
     (ds: DatasetShell) => {
       editDoc('plotter.edit.addTraces', undefined, (prev) => ({
         ...prev,
-        traces: [...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, datasets.length > 1, nextColor)],
+        traces: relabelClashes([...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, nextColor)], datasets),
       }));
     },
-    [datasets.length, nextColor, editDoc]
+    [datasets, nextColor, editDoc]
   );
 
   const handleRemoveDataset = useCallback(
