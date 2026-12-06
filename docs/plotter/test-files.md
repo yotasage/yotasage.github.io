@@ -68,3 +68,26 @@ Each was run once and its output inspected (by S0b; LTspice and sigrok-cli on 20
 | Python 3.14, `py -3.14 make_real.py <out>` | `make_real.py` | `py_1d_f8.npy`, `py_2d_f4.npy` (1000 × 3 float32), `py_savez.npz`, `py_savez_compressed.npz` (`t`, `v`, `i`), `py_int16_stereo.wav` (48 kHz), `py_float32_mono.wav` (44.1 kHz), `py_excel_no.csv` (semicolons, decimal commas, BOM, CRLF), `py_data.h5`, `py_data.parquet`, `py_data.tdms`, and `expect.json` with the values the checks compare |
 
 The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (binary = ASCII to 3e-8); the reader opens the 50 MB file in about 60 ms in Node. The stepped file is read as one run whose time goes back twice (NOTE, N2). No reader takes `.mat`, HDF5, Parquet or TDMS yet (N1): the checks list them as SKIP with what the page does today (it refuses them as text).
+
+## Owner's oscilloscope captures (R&S RTB2004)
+
+The owner's own measurements from a Rohde & Schwarz RTB2004 (firmware 02.202), saved on 2026-12-05 in `E:\OneDrive - NTNU\MEAS\` (owner, 2026-12-06). Read them where they are, by exact path, and never copy them into the repo or upload them; never search that folder (CLAUDE.md: OneDrive). The folder's `notes.txt` says what each capture is (channel, connector, test settings).
+
+| Files | What |
+|---|---|
+| `WFMSS01.CSV`, `WFMSS02.CSV` | The scope's CSV: header `in s,C2 in V`, then time and volts (`-2.116E-07,8.48633E-01`); 01 is 39.9 MB, 02 is 1258 rows |
+| `WFMSS01–04.BXM` + `.BIN` | 16-bit ADC codes, little-endian; 01, 03, 04 are 20 M samples (40 MB), 02 is 1258 samples and the same capture as `WFMSS02.CSV` |
+| `WFMSS01–27.FXM` + `.FLT` | 32-bit floats in volts, little-endian, 10 M samples (40 MB) each, at 1.25 GSa/s |
+
+What the coordinator found on 2026-12-06 (N1a confirms the rest from R&S's documentation):
+
+- The `.BXM`/`.FXM` header is XML: `<Database FWVersion SaveItemType="Data">` with one `<Group Name="ReferenceCurveAttributes">` of `<Prop Name Value [Unit]>`: `Source` (`C2`, `C3`), `XStart`, `XStop` (s), `BaseYStart`, `BaseYStop` (V), `RecordLength`, `InterleavedTraceCount` (1), `MultiChannelExport` (1), `DataFormat` (`UINT16` or `REAL32`), `MSBFirst` (0 = little-endian).
+- The data file is the bare samples, no header: its size is `RecordLength` × 2 (UINT16) or × 4 (REAL32).
+- UINT16 to volts: `BaseYStart + code × (BaseYStop − BaseYStart) / 65535` matches `WFMSS02.CSV` within 5e-6 V on every sample (the CSV prints 6 digits; `BaseYStart + code × 10 V / 65536` fits as well, so N1a confirms the exact form).
+- Time: sample i is at `XStart + i × (XStop − XStart) / (RecordLength − 1)` (matches the CSV's time column to 1e-22 s).
+
+**Kept in the repo** (owner, 2026-12-06: small versions committed, no 40 MB files): the RTB2000 step writes
+- **excerpts** of these captures into `scripts/harness/plotter/fixtures/real/rtb2004/`, each under about 50 kB: `WFMSS02.BXM`/`.BIN` and `WFMSS02.CSV` as they are (2.5 kB and 30 kB, the same capture), and the first few thousand samples of one `.FXM`/`.FLT` pair and one 20 M-sample `.BXM`/`.BIN` pair with `RecordLength` and `XStop` in the header rewritten to match (the only change; a `README.md` beside them says which file, which samples, and that the rest is unchanged);
+- **generators** in `fixtures/formats.mjs` for the RTB2000 header and data pair (UINT16 and REAL32, little- and big-endian, any length, several channels if N1a finds the layout) and its CSV, used by `generate.mjs` for the large timed fixtures, so nothing large is ever committed.
+
+The owner's notes (`notes.txt`), screenshots and full captures stay in the folder above. The repo is public: an excerpt is a few thousand samples of a test signal, nothing more.

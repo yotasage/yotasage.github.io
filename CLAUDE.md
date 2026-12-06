@@ -256,7 +256,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   path.
 - **Ask the owner before installing any software** (programs, Python packages, browser builds, global npm tools);
   packages inside a harness's own `package.json` count too (owner, 2026-12-04).
-- **Test files** are on the owner's machines; read them where they are and never copy them into the repo. PCB samples
+- **Test files** are on the owner's machines; read them where they are and never copy them into the repo (one exception: small excerpts of the owner's R&S RTB2004 captures, owner 2026-12-06, see docs/plotter/test-files.md). PCB samples
   are listed in [docs/pcb-viewer/test-files.md](docs/pcb-viewer/test-files.md). Real 3D models for the
   3D viewer (JLC/EasyEDA component models, STEP and WRL) are in
   `E:\OneDrive - NTNU\ULDAC\PCB\models\jlc-export\libraries\JLC\3dmodels`. Paths under OneDrive may exist on other

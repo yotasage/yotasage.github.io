@@ -92,19 +92,31 @@ ux.md §9: presets, sizes in points, the LaTeX-look fonts of D40 (CMU Serif, STI
 
 For Keysight `.bin`, Tektronix `.isf` and `.wfm`, Rigol `.wfm`, MATLAB `.mat` v5 and v7.3 (HDF5), HDF5, NI TDMS and Parquet: the published specifications, open-source readers to check against (licence of each; used only in the harness, never copied into the site), sample files whose licence allows testing (downloaded by the harness into a git-ignored folder, never committed), and libraries for the site (for example a pure-JavaScript Parquet reader and an HDF5 reader in WebAssembly; licence, size, self-hosting). MATLAB on the workstation writes `.mat` v5 and v7.3 fixtures; Python writes HDF5, Parquet and TDMS with `h5py`, `pyarrow` and `npTDMS` (approved installs I2–I4 in plan.md); reference readers for scope files likewise (I7).
 
-**Done when:** `notes-N1a.md` lists per format: spec source, fixture source, reference reader, site library (or own reader) with licence, and the split of N1b/N1c.
+Also **Rohde & Schwarz RTB2000** (the owner's RTB2004; owner, 2026-12-06): header and data in pairs, `.BXM` + `.BIN` (`DataFormat` UINT16, ADC codes) and `.FXM` + `.FLT` (REAL32, volts), and the scope's CSV (`in s,C2 in V`). The owner's captures are listed in [test-files.md](test-files.md) ("Owner's oscilloscope captures"), with what the coordinator found in the headers; N1a confirms the rest from R&S's manual (other `DataFormat` values such as 8-bit codes, `MSBFirst=1`, `InterleavedTraceCount` > 1 and `MultiChannelExport`, digital channels and math or reference sources) and writes big-endian and multi-channel examples if the manual is unclear, as synthetic fixtures made by the harness from the documented layout.
+
+**How a file is recognised** (coordinator, 2026-12-06; no device menu): by its content, the extension only a hint, as the PCB viewer's `lib/pcb/detect.ts` does. Most scope formats carry a signature (a magic number, a text header such as Tektronix's `:WFMPRE:`, R&S's `<Database … SaveItemType="Data">` with `ReferenceCurveAttributes`, or a vendor's CSV header line), and each reader checks the header's own consistency (sizes against the file size, known field values) before it claims a file. A data file with no header of its own (R&S `.BIN`/`.FLT`) is read only through the header it is paired with by name; alone it is refused with a message naming the header file it needs. A file that no reader claims, or that two claim, gets the import error card (D29) with **Read as raw samples**: sample type, byte order, offset, channels, sample interval and scale, as a last resort that is never chosen silently. N1a lists each format's signature and which models and firmware share it (for R&S: whether RTM, RTA and RTH write the same pair as the RTB).
+
+**Done when:** `notes-N1a.md` lists per format: signature and the models that share it, spec source, fixture source, reference reader, site library (or own reader) with licence, and the split of N1b/N1c.
 
 ### N1b: Scope binaries and MATLAB v5 (engine)
 
 Own readers in `lib/waveforms/` for the scope formats and `.mat` v5 (numeric arrays, structs of channels), in the worker, streamed where the format allows.
 
-**Done when:** every fixture reads to the values the reference reader gives (exact for integers, within 1 ulp after scaling); hostile fixtures stop at the caps (I3); the FFT tool can open the new formats; `npm run verify` passes.
+The R&S RTB2000 pairs are read as one dataset per pair: opening both files together (drop, Open, recent files) pairs them by name; opening only one says which file is missing and offers to pick it (the bytes of the 40 MB data file never leave the device, as with every file). The time axis is start and step (`XStart`, `(XStop − XStart)/(RecordLength − 1)`), the samples are written at the chosen precision while they arrive (P4a streaming), and the channel name and unit come from `Source` and the `Unit` attributes.
+
+**Done when:** every fixture reads to the values the reference reader gives (exact for integers, within 1 ulp after scaling); hostile fixtures stop at the caps (I3); the FFT tool can open the new formats; the owner's `WFMSS02.BIN`/`.BXM` matches `WFMSS02.CSV` (the same capture) within the CSV's printed digits and its time column within 1e-18 s, and the 40 MB `.FLT` and `.BIN` files meet B-OPEN-RAW; the committed excerpts and the generators of [test-files.md](test-files.md) ("Kept in the repo") are in place and checked by `npm run check`; `npm run verify` passes.
 
 ### N1c: HDF5, MATLAB v7.3, TDMS, Parquet (engine)
 
 The libraries chosen in N1a, lazy-loaded (D12) and self-hosted; channel picking through the existing mapping dialog when a file holds many datasets.
 
 **Done when:** as N1b, plus the libraries on `/licenses` and B-JS unchanged for visitors who never open these formats.
+
+### N1r: Rohde & Schwarz RTB2000 files, early (engine + small page part)
+
+Run right after P5 (owner, 2026-12-06: the owner has captures to look at; the coordinator chose the place, because the P4a streaming readers it builds on are fresh and it hardly touches the page that U1–U6 redesign). The RTB2000 part of N1a and N1b, done ahead of them: the research is the format notes in [test-files.md](test-files.md) ("Owner's oscilloscope captures") checked against R&S's RTB2000 user manual, the reader and pairing as N1b describes, recognition by content as "How a file is recognised" above, the committed excerpts and generators of test-files.md ("Kept in the repo"), and the scope's CSV recognised (channel and unit from `in s,C2 in V`). The "Read as raw samples" fallback waits for N1b. N1a and N1b later skip what N1r did.
+
+**Done when:** as N1b's "Done when" for the RTB2000 formats; the page opens a pair dropped together, names the missing file when one is opened alone, and opens the scope's CSV with its channel name and unit (a ui area in English and Norwegian); B-JS stays ≤ 282 kB; `npm run verify` passes.
 
 ### N2: Sweeps and corners (engine + page; BL221)
 
