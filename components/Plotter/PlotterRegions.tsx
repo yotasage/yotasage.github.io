@@ -99,6 +99,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         onOpenShortcuts={() => ui.setShortcutsOpen(true)}
         actions={c.actions}
         onWheelHint={() => ui.showNotice(c.t('plotter.status.wheelHint'))}
+        onNotice={(key) => ui.showNotice(c.t(key as Parameters<typeof c.t>[0]))}
         onDropFiles={data.handleUploadFiles}
         onPinPeaks={edits.handlePinPeaks}
         onShadeAB={edits.handleShadeAB}

@@ -91,10 +91,10 @@ type Lim = [number, number] | null | undefined;
 
 const sameLim = (a: Lim, b: Lim) => (!a && !b) || (!!a && !!b && a[0] === b[0] && a[1] === b[1]);
 
-/** The view's limit of a subplot's Y axis as the layout reads it (subplot limits with several analog lanes, then the figure's on lane 0). */
+/** The view's limit of a subplot's Y axis as the layout reads it (subplot limits with several lanes, left and right since O1a, then the figure's on lane 0). */
 function yLimOf(v: ViewLimits, index: number, lanes: number, right: boolean): Lim {
-  if (right) return index === 0 ? v.yRightLim : null;
-  const sub = lanes > 1 ? v.subplotYLimits?.[index] : null;
+  const sub = lanes > 1 ? (right ? v.subplotYRightLimits : v.subplotYLimits)?.[index] : null;
+  if (right) return sub ?? (index === 0 ? v.yRightLim : null);
   return sub ?? (index === 0 ? v.yLeftLim : null);
 }
 

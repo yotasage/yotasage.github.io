@@ -2,9 +2,13 @@
 // shortcut sheet read.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { en } from '../ui/i18n/plotterToolbar';
-import { nb } from '../ui/i18n/plotterToolbarNb';
+import { en as toolbarEn } from '../ui/i18n/plotterToolbar';
+import { nb as toolbarNb } from '../ui/i18n/plotterToolbarNb';
+import * as fitWords from '../ui/i18n/plotterFit';
 import { KEY_GROUPS, KEY_TABLE, TOOL_HINTS, keyAction, keyHint, keyName, toolHint, withKeys } from './keys';
+
+const en: Record<string, string> = { ...toolbarEn, ...fitWords.en };
+const nb: Record<string, string> = { ...toolbarNb, ...fitWords.nb };
 
 const ev = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
   key,
@@ -68,6 +72,13 @@ test('key presses map to their actions', () => {
   assert.equal(keyAction(ev('Backspace')), 'edit.delete');
   assert.equal(keyAction(ev('r')), 'view.fit');
   assert.equal(keyAction(ev('r', { ctrl: true })), null);
+  // O1a: Fit Y; Alt+letter is read by its place when Alt types another character (macOS: Option+Y is ¥).
+  assert.equal(keyAction(ev('y')), 'view.fitYSel');
+  assert.equal(keyAction(ev('Y', { shift: true })), 'view.fitYAll');
+  assert.equal(keyAction(ev('y', { alt: true })), 'view.fitYSelFull');
+  assert.equal(keyAction({ ...ev('¥', { alt: true }), code: 'KeyY' }), 'view.fitYSelFull');
+  assert.equal(keyAction({ ...ev('Á', { alt: true, shift: true }), code: 'KeyY' }), 'view.fitYAllFull');
+  assert.equal(keyAction(ev('y', { ctrl: true })), 'edit.redo');
   // Ctrl+K is the site palette's (D27, F21) and Space is held (usePlotKeys.ts): listed, not matched.
   assert.equal(keyAction(ev('k', { ctrl: true })), null);
   assert.equal(keyAction(ev(' ')), null);

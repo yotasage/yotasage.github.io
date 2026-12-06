@@ -22,6 +22,7 @@ import {
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
+import TraceRate from './TraceRate';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
@@ -517,6 +518,7 @@ export default function AnalysisPanel({
             </div>
           </div>
 
+          <TraceRate plotHost={plotHost} trace={activeTrace} xUnit={xUnit} />
           {stats && (
             <div className={styles.metricsGrid} style={{ marginBottom: '0.75rem' }}>
               {renderTile(t('plotter.stats.samples'), String(stats.count))}

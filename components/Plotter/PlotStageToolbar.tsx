@@ -43,6 +43,7 @@ import {
   IconX,
 } from './PlotterIcons';
 import ToolbarMenu, { MenuItem, MenuSeparator, useCloseMenu } from './ToolbarMenu';
+import FitYMenu from './FitYMenu';
 import { useCommandPalette } from '../../lib/ui/commandPalette';
 import { useRegisterActions } from './usePlotKeys';
 import type { PlotterController } from './usePlotterController';
@@ -289,6 +290,7 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
         <Btn label={t('plotter.tb.fit')} keyId="view.fit" testId="plotter-reset-view" onClick={sess.resetView}>
           <IconResetView />
         </Btn>
+        <FitYMenu c={c} />
         <Btn label={t('plotter.tb.back')} keyId="view.back" testId="plotter-zoom-back" disabled={!history.canZoomBack} onClick={history.onZoomBack}>
           <IconArrowLeft />
         </Btn>

@@ -436,3 +436,10 @@
 .cssText::before {
   content: attr(data-text);
 }
+
+/* O1a: the Fit Y menu as a narrow caret beside Fit (a split button). */
+.splitCaret {
+  min-width: 0;
+  padding: 0 3px;
+  margin-left: -1px;
+}

@@ -685,9 +685,16 @@ export class PlotHostLink {
   }
 
   /** The last presented frame's limits (the harness's `window.__plotter.domains`). */
-  shownDomains(): { x: [number, number]; y: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null {
+  shownDomains(): { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null {
     const l = this.last?.layout;
-    return l ? { x: [l.xDomain.min, l.xDomain.max], y: l.subplots.map((sp) => (sp.kind === 'analog' ? [sp.yLeft.min, sp.yLeft.max] : null)), boxes: l.subplots.map((sp) => [sp.x, sp.y, sp.width, sp.height]) } : null;
+    return l
+      ? {
+          x: [l.xDomain.min, l.xDomain.max],
+          y: l.subplots.map((sp) => (sp.kind === 'analog' ? [sp.yLeft.min, sp.yLeft.max] : null)),
+          yRight: l.subplots.map((sp) => (sp.kind === 'analog' && sp.yRight ? [sp.yRight.min, sp.yRight.max] : null)),
+          boxes: l.subplots.map((sp) => [sp.x, sp.y, sp.width, sp.height]),
+        }
+      : null;
   }
 
   /** The core's drawing time of each frame (`frame.ms`), the newest 4096, for the harness (`window.__plotter.frameTimes`). */
@@ -815,7 +822,7 @@ declare global {
       /** The last view animation's ticks, length and whether a gesture ended it (U4b). */
       anim: () => { started: number; ticks: number; ms: number; cancelled: boolean; skipped: string };
       /** The shown frame's X limits, each lane's left Y limits (ui-touch.mjs, U5b) and plot boxes in canvas px (X3a). */
-      domains: () => { x: [number, number]; y: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null;
+      domains: () => { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null;
     };
   }
 }
