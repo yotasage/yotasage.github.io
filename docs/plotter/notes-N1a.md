@@ -93,11 +93,11 @@ Notes. All binary formats contain NUL or non-UTF-8 bytes in their first 128 byte
 | Library | Licence | Size | Fit |
 |---|---|---|---|
 | `jsfive` 0.4.2 (`https://github.com/usnistgov/jsfive`), pure JS | **public domain** (its LICENSE.txt: "jsfive is in the public domain", based on pyfive, MIT 2016 J. Helmus; `package.json` says "SEE LICENSE") | 193 kB unpacked ESM, **39 kB gzip** including a bundled copy of pako (the npm package lists `pako`, MIT, as dependency) | Reads superblock v0, v2 and v3, B-tree v1/v2 chunked data, deflate and shuffle filters, strings and variable-length types, attributes; **no compound types** ("Compound type not yet implemented" in the source), so MATLAB complex data and compound tables fail; needs the whole file as one `ArrayBuffer` (up to the browser's 2 GiB limit; larger files are refused with a message). Works in a worker, no network. Whether it reads MATLAB's own v7.3 output (superblock, object references in `#refs#`) is **not confirmed**: N1c's first step is a spike against `matlab_v73.mat` |
-| `h5wasm` 0.10.3 (`https://github.com/usnistgov/h5wasm`), HDF5 C library in WebAssembly | NIST's own statement in `LICENSE.txt` ("provided as a public service ... may copy and distribute ... keep the notice intact ... acknowledge NIST"; GitHub shows "Other"); the bundled HDF5 library is under the HDF Group's BSD-style licence. **Not on CLAUDE.md's list: needs the owner's decision.** | `dist/esm/hdf5_util.js` 4.15 MB (wasm inlined), **987 kB gzip**; the loader `hdf5_hl.js` 48 kB, 10 kB gzip; IIFE build 5.7 MB, 1.06 MB gzip | Full HDF5 read: compound, all datatypes, chunked, gzip built in (blosc, bzip2, lzf, zstd need the extra `h5wasm-plugins` package), references, slicing of large datasets. Works in a worker (IIFE build for Firefox workers); the README says it reads from the Emscripten file system (`FS.writeFile` of the bytes, or a mounted `File` through `WORKERFS`: **mounted-file reads not confirmed by me**). The file would sit in `public/` as a separate file, lazy-loaded when an HDF5 or v7.3 file is opened, so B-JS is unchanged |
+| `h5wasm` 0.10.3 (`https://github.com/usnistgov/h5wasm`), HDF5 C library in WebAssembly | NIST's own statement in `LICENSE.txt` ("provided as a public service ... may copy and distribute ... keep the notice intact ... acknowledge NIST"; GitHub shows "Other"); the bundled HDF5 library is under the HDF Group's BSD-style licence. **Approved by the owner on 2026-12-07 (CLAUDE.md), and chosen over `jsfive` because other tools can use it too.** | `dist/esm/hdf5_util.js` 4.15 MB (wasm inlined), **987 kB gzip**; the loader `hdf5_hl.js` 48 kB, 10 kB gzip; IIFE build 5.7 MB, 1.06 MB gzip | Full HDF5 read: compound, all datatypes, chunked, gzip built in (blosc, bzip2, lzf, zstd need the extra `h5wasm-plugins` package), references, slicing of large datasets. Works in a worker (IIFE build for Firefox workers); the README says it reads from the Emscripten file system (`FS.writeFile` of the bytes, or a mounted `File` through `WORKERFS`: **mounted-file reads not confirmed by me**). The file would sit in `public/` as a separate file, lazy-loaded when an HDF5 or v7.3 file is opened, so B-JS is unchanged |
 | `hdf5-indexed-reader` 1.0.1 (`jrobinso`) | MIT | 456 kB unpacked | Reads one dataset by byte-range index (genomics `.h5`); not general; not recommended |
 | own reader | | | A reader for the plotter's subset (superblock v0/v2/v3, v1 object headers, v1 B-tree and chunk index, deflate with `fflate`, shuffle, fixed-point and float datasets, attributes) is about 1500-2000 lines and 8-12 kB gz; compound and fractal-heap links are the expensive parts. Not recommended before jsfive's gaps are measured |
 
-  **Recommendation:** try `jsfive` first (public domain, 39 kB gz, in a worker); if the spike on `matlab_v73.mat` and the `h5py` set shows gaps that matter (compound, big files), ask the owner for the NIST licence of `h5wasm` (the only complete option) and load it only for those files.
+  **Decision (owner, 2026-12-07):** `h5wasm` instead of `jsfive`. Served unmodified as separate files from `public/` (IIFE build for Firefox workers), loaded in a worker only when an HDF5 or `.mat` v7.3 file is opened, so B-JS is unchanged; listed on `/licenses` with NIST's notice and the bundled HDF5 notices (LBNL/LLNL). The optional `h5wasm-plugins` (blosc, zstd and others) would need a licence check of their own. (Earlier recommendation, superseded: `jsfive` first, `h5wasm` only for its gaps.)
 
 ### 3.3 NI TDMS
 
@@ -160,12 +160,12 @@ Downloads by the harness: pinned to a commit hash of each repository, written to
 
 **N1c: libraries (lazy-loaded, self-hosted, D12).** About 4 agent-steps:
 
-1. **N1c-1 HDF5 and `.mat` v7.3** (1.5 steps): spike with `jsfive` on the real fixtures; decide about `h5wasm` with the owner if needed; a dataset tree for the mapping dialog; the MATLAB conventions (column-major, `MATLAB_class`, struct groups).
+1. **N1c-1 HDF5 and `.mat` v7.3** (1.5 steps): `h5wasm` (approved, 2026-12-07) in a worker on the real fixtures, confirming reads of a mounted `File` (`WORKERFS`) or else `FS.writeFile` of the bytes; a dataset tree for the mapping dialog; the MATLAB conventions (column-major, `MATLAB_class`, struct groups).
 2. **N1c-2 NI TDMS, own reader** (1 step).
 3. **N1c-3 Parquet with `hyparquet`** (0.75 step).
 4. **N1c-4 channel picking for files with many datasets, `/licenses` entries and the B-JS check** (0.75 step).
 
-Dependency on the owner: only the `h5wasm` licence (if jsfive falls short) and, for N1b-5, one real two-channel R&S capture.
+Dependency on the owner: for N1b-5, one real two-channel R&S capture (the owner checks the scope around 2026-12-08: the RTB manual v15, FW 03.000+, offers saving all active channels into one file, but the multi-channel `.BIN`/`.FLT` layout is not documented; the owner's FW 02.202 files already carry `MultiChannelExport=1`). Keep the interleaving assumptions marked until that capture is read. The `h5wasm` licence was approved on 2026-12-07.
 
 ## 7. Not confirmed
 
@@ -174,5 +174,5 @@ Dependency on the owner: only the `h5wasm` licence (if jsfive falls short) and, 
 - Keysight digital-buffer bit assignment; the `AG03` 64-bit sizes are from the Kaitai file only.
 - Tektronix `.wfm` v3 byte offsets (read the manual PDF in N1b); no public `.isf` file.
 - MathWorks MAT-file format PDF (403 to my fetch) and NI's scaling property names; LeCroy remote-control manual URL.
-- `jsfive` on MATLAB's own v7.3 output; `h5wasm` reading a mounted `File`; `hyparquet`'s bundle size; npm `tdms` features; `h5wasm`'s licence acceptability (the owner decides).
+- `h5wasm` on MATLAB's own v7.3 output and reading a mounted `File`; `hyparquet`'s bundle size; npm `tdms` features. (`h5wasm`'s licence: approved by the owner, 2026-12-07.)
 - Per-file provenance of RigolWFM's test files (the repository's licence is BSD-3-Clause).
