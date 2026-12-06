@@ -39,6 +39,7 @@ import type { ChipBox } from './MeasureChips';
 import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
+import { useCanvasTouch } from './useCanvasTouch';
 import type { PlotHostLink } from './usePlotHost';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
@@ -179,7 +180,6 @@ export default function PlotCanvasStage({
   const snapGuidesRef = useRef<SnapGuidesOverlay | null>(null);
   const traceDragRef = useRef<TraceDragOverlay | null>(null);
   const rafRef = useRef<number | null>(null);
-  const pinchDistRef = useRef<number | null>(null);
   const dragDepthRef = useRef(0);
 
   const [canvasSize, setCanvasSize] = useState({ width: 880, height: 520 });
@@ -596,7 +596,7 @@ export default function PlotCanvasStage({
     onCopyPng,
   ]);
 
-  const { handlePointerDown, handlePointerMove, finishDrag, handleDoubleClick } = usePlotCanvasPointer({
+  const pointer = usePlotCanvasPointer({
     plotHost,
     overlayCanvasRef,
     hoverSamplesRef,
@@ -637,35 +637,8 @@ export default function PlotCanvasStage({
     scheduleOverlayRedraw,
   });
 
-  // Two-finger touch pinch zoom on X-axis
-  const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchDistRef.current = Math.hypot(dx, dy);
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    if (e.touches.length !== 2 || pinchDistRef.current === null) return;
-    const layout = layoutRef.current;
-    if (!layout || layout.isHistogram) return;
-    const dx = e.touches[0].clientX - e.touches[1].clientX;
-    const dy = e.touches[0].clientY - e.touches[1].clientY;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 10) return;
-    const ratio = pinchDistRef.current / dist;
-    pinchDistRef.current = dist;
-    if (Math.abs(ratio - 1) < 0.01) return;
-    const xDom = layout.xDomain;
-    const mid = (xDom.min + xDom.max) / 2;
-    const half = ((xDom.max - xDom.min) / 2) * ratio;
-    if (half > 0) nudge({ xLim: [mid - half, mid + half] });
-  };
-
-  const handleTouchEnd = () => {
-    pinchDistRef.current = null;
-  };
+  // Touch (U5b): one finger the active tool, two fingers pan and pinch, long press a cursor, double tap Fit.
+  const touch = useCanvasTouch({ canvasRef: overlayCanvasRef, layoutRef, figure, cursors, drag: history.drag, pointer, onUpdateCursors, onSelectItem });
 
   const commitInlineEdit = () => {
     if (!inlineEdit) return;
@@ -734,10 +707,10 @@ export default function PlotCanvasStage({
               onAuxClick={(e) => {
                 if (e.button === 1) e.preventDefault();
               }}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={(e) => finishDrag(e, false)}
-              onPointerCancel={(e) => finishDrag(e, true)}
+              onPointerDown={touch.onPointerDown}
+              onPointerMove={touch.onPointerMove}
+              onPointerUp={touch.onPointerUp}
+              onPointerCancel={touch.onPointerCancel}
               onPointerLeave={() => {
                 hoverPxRef.current = null;
                 markerPreviewRef.current = null;
@@ -746,11 +719,8 @@ export default function PlotCanvasStage({
                 hoverSamplesRef.current = null;
                 scheduleOverlayRedraw();
               }}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
               onContextMenu={(e) => e.preventDefault()}
-              onDoubleClick={handleDoubleClick}
+              onDoubleClick={touch.onDoubleClick}
             />
 
             {/* Contextual Floating Selection Bar */}

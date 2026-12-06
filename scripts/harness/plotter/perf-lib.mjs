@@ -130,9 +130,19 @@ export async function driveFrames(page, kind, frames = 120, limitMs = 45000) {
     await new Promise((res) => {
       const step = () => {
         performance.mark(`pf:${i}`);
-        if (i >= n || performance.now() - t0 > limit) return res();
+        if (i >= n || performance.now() - t0 > limit) {
+          if (k === 'touchpan') for (const id of [11, 12]) el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: id, pointerType: 'touch' }));
+          return res();
+        }
         const cx = x + w * (0.5 + 0.3 * Math.sin(i / 9));
-        if (k === 'pan') el.dispatchEvent(new WheelEvent('wheel', { deltaY: (Math.floor(i / 30) % 2 ? -40 : 40), shiftKey: true, clientX: x + w / 2, clientY: y + h / 2, bubbles: true, cancelable: true }));
+        // 'touchpan' (U5b): two fingers 120 px apart drag across the plot (pointer events as a phone sends them).
+        const touch = (type, id, px) => el.dispatchEvent(new PointerEvent(type, { clientX: px, clientY: y + h * 0.5, bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', isPrimary: id === 11 }));
+        if (k === 'touchpan') {
+          const off = w * 0.25 * Math.sin(i / 9);
+          if (i === 0) { touch('pointerdown', 11, x + w / 2 - 60); touch('pointerdown', 12, x + w / 2 + 60); }
+          touch('pointermove', 11, x + w / 2 - 60 + off);
+          touch('pointermove', 12, x + w / 2 + 60 + off);
+        } else if (k === 'pan') el.dispatchEvent(new WheelEvent('wheel', { deltaY: (Math.floor(i / 30) % 2 ? -40 : 40), shiftKey: true, clientX: x + w / 2, clientY: y + h / 2, bubbles: true, cancelable: true }));
         else el.dispatchEvent(new PointerEvent('pointermove', { clientX: cx, clientY: y + h * 0.45, bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
         i++;
         requestAnimationFrame(step);

@@ -330,6 +330,9 @@ export async function activeTool(page) {
 /** Opens files through the Data tab's hidden file input; waits for the "Loaded" toast or the busy state to end. */
 export async function openFiles(page, paths, ms = 60000) {
   // `paths`: file paths, or `{ name, mimeType, buffer }` payloads (Playwright's setInputFiles takes both).
+  // At phone width (U5a) Data & Layers is a sheet: opened from the bottom bar, closed again once the file is open.
+  const sheet = !(await page.locator('[data-testid=sidebar-tab-data]').isVisible()) && (await page.locator('[data-testid=plotter-toggle-left-drawer]').isVisible());
+  if (sheet) await page.click('[data-testid=plotter-toggle-left-drawer]');
   await page.click('[data-testid=sidebar-tab-data]');
   const input = page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]');
   await input.waitFor({ state: 'attached', timeout: 5000 });
@@ -348,6 +351,7 @@ export async function openFiles(page, paths, ms = 60000) {
     const banner = document.querySelector('[data-testid=plotter-load-error]') ?? panel?.querySelector('[class$="_errorBanner"], [class*="_errorBanner "]');
     return banner && !busy ? { ok: false, error: banner.textContent.slice(0, 200), fixes: [...banner.querySelectorAll('[data-fix]')].map((b) => b.dataset.fix) } : null;
   }), ms, 100);
+  if (sheet) await page.locator('[data-testid=plotter-sheet-close-left]').click().catch(() => {});
   return { ms: Date.now() - t0, done };
 }
 

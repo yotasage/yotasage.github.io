@@ -241,7 +241,7 @@ const ROWS = [
     measure: () => memRow('f32'),
   },
   {
-    id: 'B-PHONE', what: 'Pan frame, Pixel 7 emulation, 4× CPU slowdown', fixture: 'gen-1M-2ch', budget: 'p95 ≤ 16 ms',
+    id: 'B-PHONE', what: 'Two-finger pan frame, Pixel 7 emulation, 4× CPU slowdown', fixture: 'gen-1M-2ch', budget: 'p95 ≤ 16 ms',
     key: 'work95', judge: (v) => v.work95 <= 16, show: (v) => FR(v),
     async measure() {
       const p = await newPage(base, { device: devices['Pixel 7'] });
@@ -250,7 +250,7 @@ const ROWS = [
         await openTimed(p.page, F.phone);
         const cdp = await p.context.newCDPSession(p.page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-        try { return frameStats(await driveFrames(p.page, 'pan', 120, 40000)); } finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {}); }
+        try { return frameStats(await driveFrames(p.page, 'touchpan', 120, 40000)); } finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {}); }
       } finally { await closePage(p); }
     },
   },

@@ -55,6 +55,7 @@ import {
   resolveIdleHoverCursor,
 } from './canvasPointerHelpers';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
+import { TOUCH_HIT_PX } from '../../lib/plotter/touch';
 
 export interface UsePlotCanvasPointerArgs {
   plotHost: PlotHostLink;
@@ -435,7 +436,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     }
 
     // 7. Vertical (A, B, V*) & Horizontal (Y1, Y2, H*) Cursors — selectable & movable across subplots
-    const anyCurHit = hitTestAnyCursor(px, py, cursors, layout, 9);
+    const anyCurHit = hitTestAnyCursor(px, py, cursors, layout, e.pointerType === 'touch' ? TOUCH_HIT_PX : 9);
     if (anyCurHit) {
       if (anyCurHit.orientation === 'h' && (anyCurHit.cursorId === 'y1' || anyCurHit.cursorId === 'y2')) {
         const currentVal = anyCurHit.cursorId === 'y1' ? cursors.y1 : cursors.y2;
@@ -956,5 +957,11 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     handlePointerMove,
     finishDrag,
     handleDoubleClick,
+    /** Touch (useCanvasTouch.ts): a second finger or a long press ends the press. */
+    cancelPress: () => {
+      downRef.current = null;
+      abortDrag();
+    },
+    dragKind: () => dragRef.current?.kind ?? null,
   };
 }

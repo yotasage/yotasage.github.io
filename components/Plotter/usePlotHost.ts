@@ -678,6 +678,12 @@ export class PlotHostLink {
     this.schedule();
   }
 
+  /** The last presented frame's limits (the harness's `window.__plotter.domains`). */
+  shownDomains(): { x: [number, number]; y: Array<[number, number] | null> } | null {
+    const l = this.last?.layout;
+    return l ? { x: [l.xDomain.min, l.xDomain.max], y: l.subplots.map((sp) => (sp.kind === 'analog' ? [sp.yLeft.min, sp.yLeft.max] : null)) } : null;
+  }
+
   /** The core's drawing time of each frame (`frame.ms`), the newest 4096, for the harness (`window.__plotter.frameTimes`). */
   readonly frameMs: number[] = [];
 
@@ -802,6 +808,8 @@ declare global {
       hover: (px: number, py: number) => Promise<unknown>;
       /** The last view animation's ticks, length and whether a gesture ended it (U4b). */
       anim: () => { started: number; ticks: number; ms: number; cancelled: boolean; skipped: string };
+      /** The shown frame's X limits and each lane's left Y limits (ui-touch.mjs, U5b). */
+      domains: () => { x: [number, number]; y: Array<[number, number] | null> } | null;
     };
   }
 }
@@ -822,6 +830,7 @@ export function usePlotHost(): PlotHostLink {
         lowerCap: (b) => { link.testCap = b; },
         hover: (px, py) => link.hover.ask('click', { px, py, snapMode: 'free', selectedTraceId: null, want: { samples: true, snap: false, hit: false } }, false),
         anim: () => ({ ...link.animStats }),
+        domains: () => link.shownDomains(),
       };
     });
     return () => {
