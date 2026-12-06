@@ -72,9 +72,9 @@ ux.md §5: error panels with line, column and fixes; skipped-line counts; timest
 
 **Done when:** the canvas draws through the display list with no visible change in the matrix and no budget lost; unit tests cover each feature's entry in the semantic figure; `npm run verify` passes.
 
-### O1: The owner's requests of 2026-12-07 (engine + page; run next)
+### O1: The owner's requests of 2026-12-07 (engine + page; whenever it fits)
 
-Asked by the owner after trying the plotter (2026-12-07); run before E2, split into a and b if needed:
+Asked by the owner after trying the plotter (2026-12-07); no rush: run it where it fits best (items 2 and 3 go well with N1b's readers, item 5 with the FFT handoff), split into parts if needed:
 
 1. **Fit Y to the selected trace, and Fit Y to all traces**, each over either **the X range in view** or **the whole X axis** (four commands, or two with a range choice that is remembered). Read as Y auto-scale (zoom to fit), not curve fitting; ask the owner in one line if the step is unsure. In the View group's Fit menu, the key table and the site palette; one undo entry each; animated as U4b's Fit.
 2. **Sampling rate in a trace's statistics/info**: the rate when the time axis is uniform (from `TimeAxis.uniform`, with the step), otherwise "average rate" with min/max step and a note that the samples are not evenly spaced.
