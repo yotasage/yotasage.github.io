@@ -235,8 +235,8 @@ export default function StyleExtrasSection({
               gap: '0.3rem',
               padding: '0.4rem',
               borderRadius: '6px',
-              border: '1px solid var(--ds-border)',
-              background: 'var(--ds-well)',
+              border: '1px solid var(--pl-line)',
+              background: 'var(--pl-well)',
             }}
           >
             <div style={{ display: 'flex', gap: '0.3rem', alignItems: 'center' }}>

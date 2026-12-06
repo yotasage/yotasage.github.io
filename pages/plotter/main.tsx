@@ -6,6 +6,7 @@ import PlotterTool, { PlotterWorkspaceId } from '../../components/Plotter/Plotte
 import { useI18n } from '../../lib/ui/i18n';
 import { useWideView } from '../../lib/ui/layout';
 import { useDesignSystemPage } from '../../lib/ui/theme';
+import tokens from '../../styles/PlotterTokens.module.css';
 
 export default function PlotterMainPage() {
   useDesignSystemPage('#059669', '#34d399');
@@ -20,7 +21,7 @@ export default function PlotterMainPage() {
   ];
 
   return (
-    <div data-ds="v2" style={{ minHeight: '100vh', background: 'var(--ds-bg)' }}>
+    <div data-ds="v2" className={tokens.plotterRoot} style={{ minHeight: '100vh', background: 'var(--ds-bg)' }}>
       <PageHead
         title={t('plotter.pageTitle')}
         description={t('plotter.metaDescription')}

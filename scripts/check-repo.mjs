@@ -1,11 +1,13 @@
 // Zero-dependency repository guardrail script.
 // Checks static-export/self-hosted bans, exact-case relative imports, 40 KiB file-size budget,
-// generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, and EN/NB i18n parity.
+// generated third-party licence freshness, route/tool-card/PDF-registry/PageHead/OG wiring, EN/NB i18n parity, and the
+// plotter CSS token rule (scripts/harness/plotter/check-tokens.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, extname, join, posix, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { plotterCssTokenProblems } from './harness/plotter/check-tokens.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const t0 = performance.now();
@@ -937,6 +939,7 @@ const checks = [
   ['EN/NB translation parity', checkTranslations],
   ['Generated page metadata', checkPageMeta],
   ['Package lockfile sync', checkLockfileSync],
+  ['Plotter CSS tokens (no raw colours or --ds-* outside PlotterTokens)', plotterCssTokenProblems],
 ];
 
 let totalErrors = 0;

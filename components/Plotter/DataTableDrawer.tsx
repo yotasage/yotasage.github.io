@@ -194,7 +194,7 @@ export default function DataTableDrawer({
                         gridTemplateColumns: colTemplate,
                       }}
                     >
-                      <span style={{ color: 'var(--ds-ink-3)' }}>{idx}</span>
+                      <span style={{ color: 'var(--pl-ink-3)' }}>{idx}</span>
                       <span>{xCell(idx)}</span>
                       {visibleAnalog.map((tr) => {
                         const v = idx < tr.length ? cell(tr, 'y', idx) : NaN;

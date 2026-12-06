@@ -15,12 +15,12 @@
 
 .card {
   pointer-events: auto;
-  background: var(--ds-surface-elevated, var(--ds-surface-solid));
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-card);
-  box-shadow: var(--ds-shadow-card);
+  background: var(--pl-panel-raised, var(--pl-panel));
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop);
+  box-shadow: var(--pl-shadow-card);
   padding: 0.7rem 0.85rem;
-  color: var(--ds-ink);
+  color: var(--pl-ink);
   font-size: 0.8rem;
   display: flex;
   flex-direction: column;
@@ -28,7 +28,7 @@
 }
 
 .error {
-  border-color: var(--ds-bad);
+  border-color: var(--pl-bad);
 }
 
 .head {
@@ -48,13 +48,13 @@
 }
 
 .error .name {
-  color: var(--ds-bad);
+  color: var(--pl-bad);
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
 .meta {
-  color: var(--ds-ink-2);
+  color: var(--pl-ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -65,22 +65,22 @@
   height: 0.45rem;
   border: none;
   border-radius: 999px;
-  background: var(--ds-well);
+  background: var(--pl-well);
   overflow: hidden;
 }
 
 .bar::-webkit-progress-bar {
-  background: var(--ds-well);
+  background: var(--pl-well);
   border-radius: 999px;
 }
 
 .bar::-webkit-progress-value {
-  background: var(--ds-accent);
+  background: var(--pl-accent);
   border-radius: 999px;
 }
 
 .bar::-moz-progress-bar {
-  background: var(--ds-accent);
+  background: var(--pl-accent);
   border-radius: 999px;
 }
 
@@ -88,8 +88,8 @@
   width: 100%;
   height: 4.5rem;
   display: block;
-  background: var(--ds-well);
-  border-radius: var(--ds-radius-sm);
+  background: var(--pl-well);
+  border-radius: var(--pl-radius-s);
 }
 
 .row {
@@ -110,30 +110,30 @@
   font: inherit;
   font-size: 0.76rem;
   padding: 0.32rem 0.65rem;
-  border-radius: var(--ds-radius-ctrl, var(--ds-radius-sm));
-  border: 1px solid var(--ds-border-strong);
-  background: var(--ds-surface-solid);
-  color: var(--ds-ink);
+  border-radius: var(--pl-radius-ctrl, var(--pl-radius-s));
+  border: 1px solid var(--pl-line-strong);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
   cursor: pointer;
 }
 
 .btn:hover {
-  background: var(--ds-well-hover, var(--ds-well));
+  background: var(--pl-well-hover, var(--pl-well));
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--ds-accent);
+  outline: 2px solid var(--pl-accent);
   outline-offset: 1px;
 }
 
 .primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-accent-ink);
+  background: var(--pl-accent);
+  border-color: var(--pl-accent);
+  color: var(--pl-accent-ink);
 }
 
 .primary:hover {
-  background: var(--ds-accent);
+  background: var(--pl-accent);
   filter: brightness(1.08);
 }
 
@@ -142,28 +142,28 @@
 }
 
 .excerpt {
-  font-family: var(--ds-font-mono);
+  font-family: var(--pl-mono);
   font-size: 0.74rem;
-  background: var(--ds-well);
-  border-radius: var(--ds-radius-sm);
+  background: var(--pl-well);
+  border-radius: var(--pl-radius-s);
   padding: 0.25rem 0.45rem;
   overflow-wrap: anywhere;
 }
 
 .hint {
-  color: var(--ds-ink-2);
+  color: var(--pl-ink-2);
   font-size: 0.74rem;
 }
 
 .note {
-  border-color: var(--ds-warn);
-  background: var(--ds-warn-soft, var(--ds-surface-solid));
+  border-color: var(--pl-warn);
+  background: var(--pl-warn-soft, var(--pl-panel));
 }
 
 .offer {
-  border: 1px solid var(--ds-accent);
-  background: var(--ds-accent-soft);
-  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--pl-accent);
+  background: var(--pl-accent-soft);
+  border-radius: var(--pl-radius-s);
   padding: 0.45rem 0.6rem;
   font-size: 0.74rem;
   display: flex;
@@ -178,7 +178,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--ds-ink-2);
+  color: var(--pl-ink-2);
   font-size: 0.8rem;
 }
 
@@ -193,18 +193,18 @@
   transform: translate(-50%, -50%);
   z-index: 1000;
   padding: 0.55rem 0.9rem;
-  background: var(--ds-surface-elevated, var(--ds-surface-solid));
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-card);
-  box-shadow: var(--ds-shadow-card);
+  background: var(--pl-panel-raised, var(--pl-panel));
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop);
+  box-shadow: var(--pl-shadow-card);
 }
 
 .lazySpin {
   width: 0.9rem;
   height: 0.9rem;
   border-radius: 50%;
-  border: 2px solid var(--ds-border-strong);
-  border-top-color: var(--ds-accent);
+  border: 2px solid var(--pl-line-strong);
+  border-top-color: var(--pl-accent);
   animation: lazySpin 0.8s linear infinite;
 }
 

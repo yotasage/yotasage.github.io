@@ -246,7 +246,7 @@ export default function DataSidebarPanel({
 
       {/* Sample precision (D9): applies when a file is read */}
       <label className={styles.sidebarSectionRow} title={t('plotter.precision.hint')}>
-        <span style={{ fontSize: '0.75rem', color: 'var(--ds-ink-2)', whiteSpace: 'nowrap' }}>{t('plotter.precision.label')}</span>
+        <span style={{ fontSize: '0.75rem', color: 'var(--pl-ink-2)', whiteSpace: 'nowrap' }}>{t('plotter.precision.label')}</span>
         <select
           data-testid="plotter-precision-select"
           className={styles.select}
@@ -265,14 +265,14 @@ export default function DataSidebarPanel({
           ))}
         </select>
       </label>
-      <div style={{ fontSize: '0.7rem', color: 'var(--ds-ink-3)', margin: '-0.2rem 0 0.35rem' }} data-testid="plotter-precision-hint">
+      <div style={{ fontSize: '0.7rem', color: 'var(--pl-ink-3)', margin: '-0.2rem 0 0.35rem' }} data-testid="plotter-precision-hint">
         {t('plotter.precision.hint')}
       </div>
       <RereadOfferNote loader={loader} />
 
       {/* Channel Search Filter */}
       <div className={styles.searchWrap}>
-        <IconSearch size={13} style={{ color: 'var(--ds-ink-3)', flexShrink: 0 }} />
+        <IconSearch size={13} style={{ color: 'var(--pl-ink-3)', flexShrink: 0 }} />
         <input
           type="search"
           aria-label={t('plotter.data.searchChannels')}

@@ -8,8 +8,8 @@ export default function PlotterGuide() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div>
-        <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.2rem', color: 'var(--ds-ink)' }}>{t('plotter.guide.title')}</h2>
-        <p style={{ margin: 0, color: 'var(--ds-ink-2)', fontSize: '0.9rem' }}>
+        <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.2rem', color: 'var(--pl-ink)' }}>{t('plotter.guide.title')}</h2>
+        <p style={{ margin: 0, color: 'var(--pl-ink-2)', fontSize: '0.9rem' }}>
           {t('plotter.guide.subtitle')}
         </p>
       </div>

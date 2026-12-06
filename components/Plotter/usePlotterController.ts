@@ -1,0 +1,47 @@
+import { useTheme } from '../../lib/ui/theme';
+import { useI18n } from '../../lib/ui/i18n';
+import { usePlotHost } from './usePlotHost';
+import { usePlotterSession } from './usePlotterSession';
+import { useResolvedTraces } from './useResolvedTraces';
+import { usePlotterUi } from './usePlotterUi';
+import { usePlotterData } from './usePlotterData';
+import { usePlotterEdits } from './usePlotterEdits';
+import { useOpenedOnce } from './lazy';
+
+/**
+ * Everything the plotter's regions wire to (U1a): the data host, the session (document, view, undo), the page's UI
+ * state, the data and edit handlers, and the values derived from them. `PlotterTool.tsx` lays the regions out and each
+ * region in `PlotterRegions.tsx` reads what it needs from this one object, so a region moves without touching logic.
+ */
+export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => void) {
+  const { t } = useI18n();
+  const { theme: siteTheme, mounted: themeMounted } = useTheme();
+  const isSiteDark = themeMounted && (siteTheme === 'dark' || siteTheme === 'hc');
+
+  const plotHost = usePlotHost();
+  const sess = usePlotterSession(plotHost);
+  const ui = usePlotterUi();
+
+  const { resolvedTraces, activeTrace } = useResolvedTraces(sess.datasets, sess.traces, sess.figure.waterfallOffset, sess.selectedTraceId);
+  plotHost.setInputs(sess.datasets, sess.traces, sess.figure, isSiteDark);
+  const primaryXUnit = sess.datasets[0]?.xUnit ?? '';
+
+  const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });
+  const edits = usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById: data.loadPresetById });
+
+  // Dialogs are loaded and mounted from their first opening on (P5, lazy.tsx), then stay mounted.
+  const mounted = {
+    export: useOpenedOnce(ui.exportOpen),
+    shortcuts: useOpenedOnce(ui.shortcutsOpen),
+    palette: useOpenedOnce(ui.paletteOpen),
+    dataTable: useOpenedOnce(ui.dataTableOpen),
+    csv: useOpenedOnce(ui.csvModal.open),
+  };
+
+  /** Selecting a trace from a list or the legend clears the canvas selection. */
+  const selectTraceOnly = (id: string) => { sess.selectTrace(id); ui.setSelectedItems([]); };
+
+  return { t, isSiteDark, plotHost, sess, ui, data, edits, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly };
+}
+
+export type PlotterController = ReturnType<typeof usePlotterController>;

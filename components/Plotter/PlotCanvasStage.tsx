@@ -1,5 +1,5 @@
 import { UploadCloud } from './StudioIcons';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotOverlayCanvas } from '../../lib/plotter/engine';
@@ -26,7 +26,6 @@ import {
   FigureConfig,
   InteractionTool,
   PlotMarker,
-  PlotThemeChoice,
   formatEng,
 } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -37,8 +36,6 @@ import type { CanvasMenuState } from './CanvasContextMenu';
 import { AxisPopover, CanvasContextMenu, FloatingSelectionBar } from './lazy';
 import CanvasToolRail from './CanvasToolRail';
 import OverviewMinimap from './OverviewMinimap';
-import PlotStageFooter from './PlotStageFooter';
-import PlotStageToolbar from './PlotStageToolbar';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import type { PlotHostLink } from './usePlotHost';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
@@ -58,12 +55,18 @@ interface PlotCanvasStageProps {
   cursors: CursorState;
   xUnit: string;
   isSiteDark: boolean;
-  leftCollapsed: boolean;
-  rightCollapsed: boolean;
   /** Undo, redo, zoom history, the D37 status line and flash, and the drag sink (usePlotterSession.ts). */
   history: StageHistory;
-  copiedPng: boolean;
-  fftStatus: string | null;
+  /** The active canvas tool and fullscreen, kept by the page (usePlotterController) so the toolbar can live in any region (U1a). */
+  tool: InteractionTool;
+  onToolChange: Dispatch<SetStateAction<InteractionTool>>;
+  isFullscreen: boolean;
+  onFullscreenChange: Dispatch<SetStateAction<boolean>>;
+  /** The inline annotation bar's text field (in the footer region), focused by the canvas's text tool. */
+  itemTextInputRef: MutableRefObject<HTMLTextAreaElement | HTMLInputElement | null>;
+  /** The toolbar and footer regions, mounted where they were inside the stage card (PlotterRegions.tsx). */
+  toolbar: ReactNode;
+  footer: ReactNode;
   onSelectTrace: (id: string) => void;
   onToggleTraceVisibility: (traceId: string, soloAlt?: boolean) => void;
   onSelectItem: (item: SelectedCanvasItem | null, additive?: boolean) => void;
@@ -75,13 +78,9 @@ interface PlotCanvasStageProps {
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onHideTrace: (traceId: string) => void;
   onResetZoom: () => void;
-  onClearHomeLimits: () => void;
   onCopyPng: () => void;
-  onOpenExport: () => void;
   onOpenShortcuts: () => void;
   onOpenCommandPalette: () => void;
-  onToggleLeftDrawer: () => void;
-  onToggleRightDrawer: () => void;
   onDropFiles: (files: FileList | File[]) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
@@ -102,11 +101,14 @@ export default function PlotCanvasStage({
   cursors,
   xUnit,
   isSiteDark,
-  leftCollapsed,
-  rightCollapsed,
   history,
-  copiedPng,
-  fftStatus,
+  tool,
+  onToolChange: setTool,
+  isFullscreen,
+  onFullscreenChange: setIsFullscreen,
+  itemTextInputRef,
+  toolbar,
+  footer,
   onSelectTrace,
   onToggleTraceVisibility,
   onSelectItem,
@@ -118,13 +120,9 @@ export default function PlotCanvasStage({
   onUpdateCursors,
   onHideTrace,
   onResetZoom,
-  onClearHomeLimits,
   onCopyPng,
-  onOpenExport,
   onOpenShortcuts,
   onOpenCommandPalette,
-  onToggleLeftDrawer,
-  onToggleRightDrawer,
   onDropFiles,
   onPinPeaks,
   onShadeAB,
@@ -166,19 +164,15 @@ export default function PlotCanvasStage({
   const snapGuidesRef = useRef<SnapGuidesOverlay | null>(null);
   const traceDragRef = useRef<TraceDragOverlay | null>(null);
   const rafRef = useRef<number | null>(null);
-  const itemTextInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
-  const prePaperThemeRef = useRef<PlotThemeChoice>('auto');
   const pinchDistRef = useRef<number | null>(null);
   const dragDepthRef = useRef(0);
 
   const [canvasSize, setCanvasSize] = useState({ width: 880, height: 520 });
-  const [tool, setTool] = useState<InteractionTool>('cursors');
   const [cursorStyle, setCursorStyle] = useState<string>('default');
   const [contextMenu, setContextMenu] = useState<CanvasMenuState | null>(null);
   const [axisPopover, setAxisPopover] = useState<AxisPopoverState | null>(null);
   const [inlineEdit, setInlineEdit] = useState<AxisTextHit | null>(null);
   const [inlineEditVal, setInlineEditVal] = useState('');
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
 
   const snapMode: CursorSnapMode = cursors.snapMode ?? 'free';
@@ -636,25 +630,6 @@ export default function PlotCanvasStage({
     setInlineEdit(null);
   };
 
-  const isPaperPreview = figure.theme === 'ieee-paper';
-  const togglePaperPreview = () => {
-    if (isPaperPreview) {
-      onUpdateFigure({ theme: prePaperThemeRef.current || 'auto' });
-    } else {
-      prePaperThemeRef.current = figure.theme;
-      onUpdateFigure({ theme: 'ieee-paper' });
-    }
-  };
-
-  const selectedMarker =
-    selectedItem?.kind === 'marker' ? figure.markers.find((m) => m.id === selectedItem.id) ?? null : null;
-  const selectedAnnotation =
-    selectedItem?.kind === 'annotation'
-      ? figure.annotations.find((a) => a.id === selectedItem.id) ?? null
-      : null;
-  const selectedSpan =
-    selectedItem?.kind === 'span' ? figure.spans.find((s) => s.id === selectedItem.id) ?? null : null;
-
   return (
     <div
       className={`${studio.studioStageCard} ${isFullscreen ? studio.studioStageFullscreen : ''}`}
@@ -680,41 +655,7 @@ export default function PlotCanvasStage({
         if (e.dataTransfer.files?.length) onDropFiles(e.dataTransfer.files);
       }}
     >
-      <PlotStageToolbar
-        figure={figure}
-        cursors={cursors}
-        tool={tool}
-        snapMode={snapMode}
-        isPaperPreview={isPaperPreview}
-        isFullscreen={isFullscreen}
-        leftCollapsed={leftCollapsed}
-        rightCollapsed={rightCollapsed}
-        totalPinsAndNotes={figure.markers.length + figure.annotations.length + figure.spans.length}
-        canUndo={history.canUndo}
-        canRedo={history.canRedo}
-        undoTitle={history.undoTitle}
-        redoTitle={history.redoTitle}
-        canZoomBack={history.canZoomBack}
-        canZoomForward={history.canZoomForward}
-        copiedPng={copiedPng}
-        onToolChange={setTool}
-        onTogglePaperPreview={togglePaperPreview}
-        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
-        onToggleLeftDrawer={onToggleLeftDrawer}
-        onToggleRightDrawer={onToggleRightDrawer}
-        onOpenCommandPalette={onOpenCommandPalette}
-        onUpdateFigure={onUpdateFigure}
-        onUpdateCursors={onUpdateCursors}
-        onClearSelection={() => onSelectItem(null)}
-        onUndo={history.onUndo}
-        onRedo={history.onRedo}
-        onZoomBack={history.onZoomBack}
-        onZoomForward={history.onZoomForward}
-        onResetZoom={onResetZoom}
-        onCopyPng={onCopyPng}
-        onOpenExport={onOpenExport}
-        onOpenShortcuts={onOpenShortcuts}
-      />
+      {toolbar}
 
       <div className={studio.stageBodyRow}>
         <CanvasToolRail
@@ -876,28 +817,7 @@ export default function PlotCanvasStage({
         onJumpMarkerExtremum={onJumpMarkerExtremum}
       />}
 
-      <PlotStageFooter
-        plotHost={plotHost}
-        traces={traces}
-        activeTrace={activeTrace}
-        figure={figure}
-        cursors={cursors}
-        snapMode={snapMode}
-        xUnit={xUnit}
-        selectedMarker={selectedMarker}
-        selectedAnnotation={selectedAnnotation}
-        selectedSpan={selectedSpan}
-        itemTextInputRef={itemTextInputRef}
-        hoveredTraceLabel={null}
-        hoverReadout={null}
-        fftStatus={fftStatus}
-        onSelectTrace={onSelectTrace}
-        onUpdateFigure={onUpdateFigure}
-        onResetZoom={onResetZoom}
-        onClearHomeLimits={onClearHomeLimits}
-        onClearSelection={() => onSelectItem(null)}
-        onSendToFft={onSendToFft}
-      />
+      {footer}
     </div>
   );
 }

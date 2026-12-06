@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useMemo } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
+import { triggerDownload } from '../../lib/plotter/exportBasics';
+import { clearSubplotYLimits } from '../../lib/plotter/history';
+import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
+import { resolvePlotTheme } from '../../lib/plotter/types';
+import { signalNames } from '../../lib/plotter/signalNames';
+import { makeWaveformId } from '../../lib/waveforms/types';
+import { getPrecisionSetting } from '../../lib/plotter/data/precision';
+import type { ChannelShell, DatasetShell } from '../../lib/plotter/data/shell';
+import type { PageTrace } from '../../lib/plotter/traceResolve';
+import { FileLoader } from './fileLoad';
+import { loadErrorText } from './loadErrors';
+import type { PlotHostLink } from './usePlotHost';
+import type { usePlotterSession } from './usePlotterSession';
+import type { PlotterUi } from './usePlotterUi';
+import {
+  buildChannelTraceConfig,
+  buildDerivedTrace,
+  buildIngestedFigurePatch,
+  buildMissingDatasetTraces,
+  buildSlicedDigitalTrace,
+  mergeParsedDatasetsBatch,
+} from './usePlotterStudioHelpers';
+
+export type PlotterSession = ReturnType<typeof usePlotterSession>;
+
+interface DataDeps {
+  plotHost: PlotHostLink;
+  sess: PlotterSession;
+  ui: PlotterUi;
+  isSiteDark: boolean;
+  resolvedTraces: PageTrace[];
+  onWorkspaceChange: (ws: 'workbench') => void;
+}
+
+/**
+ * What changes the datasets (U1a, out of PlotterTool.tsx): examples, files (streamed through `FileLoader`, P4b), pasted
+ * text, mapped CSV, workspaces, signals added and removed, Calculator formulas and analog-to-digital slices.
+ */
+export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange }: DataDeps) {
+  const { t } = useI18n();
+  const { datasets, setDatasets, traces, figure, cursors, editDoc } = sess;
+  const { updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
+  const { setSelectedItems, setParseError, setCalcError, setIsBusy, pushToast, setCsvModal, setSidebarTab } = ui;
+
+  const loadPresetById = useCallback(
+    (presetId: string) => {
+      const preset = PLOTTER_PRESETS.find((p) => p.id === presetId) ?? PLOTTER_PRESETS[0];
+      const w = preset.build();
+      sess.replaceWorkspace({ ...w, datasets: w.datasets.map((d) => plotHost.adopt(d)) });
+      setSelectedItems([]);
+      setParseError(null);
+      setCalcError(null);
+      onWorkspaceChange('workbench');
+    },
+    [onWorkspaceChange, sess.replaceWorkspace, plotHost]
+  );
+
+  const nextColor = useCallback(
+    (index: number) => resolvePlotTheme(figure.theme, isSiteDark).palette[index % resolvePlotTheme(figure.theme, isSiteDark).palette.length],
+    [figure.theme, isSiteDark]
+  );
+
+  const ingestDatasetsBatch = useCallback(
+    (incoming: DatasetShell[], replaceIfOnlyPreset: boolean) => {
+      if (incoming.length === 0) return;
+      const shouldReplace = replaceIfOnlyPreset && datasets.every((d) => d.source.format === 'preset');
+      const merged = mergeParsedDatasetsBatch(
+        shouldReplace ? [] : datasets,
+        shouldReplace ? [] : traces,
+        incoming,
+        resolvePlotTheme(figure.theme, isSiteDark).palette
+      );
+      setSelectedItems([]);
+      const ds = incoming[0];
+      // The first and last time from the core's description (P3c3a).
+      const time = plotHost.metas.get(ds.id)?.time;
+      const x0 = time && time.n > 0 ? time.first : 0;
+      const x1 = time && time.n > 0 ? time.last : 1;
+      const nextCursors = { ...cursors, enabled: true, a: x0 + 0.2 * (x1 - x0), b: x0 + 0.7 * (x1 - x0) };
+      const nextFigure = buildIngestedFigurePatch(figure, ds, shouldReplace, clearSubplotYLimits(figure.subplotConfigs));
+      if (shouldReplace) {
+        // Files opened over the examples start a new workspace: not undoable (ux.md §4).
+        sess.replaceWorkspace({ datasets: merged.datasets, traces: merged.traces, figure: nextFigure, cursors: nextCursors, selectedTraceId: merged.firstNewTraceId });
+      } else {
+        setDatasets(merged.datasets);
+        editDoc('plotter.edit.addTraces', undefined, () => ({ traces: merged.traces, figure: nextFigure }));
+        sess.resetView();
+        handleUpdateCursors(nextCursors);
+        if (merged.firstNewTraceId) setSelectedTraceId(merged.firstNewTraceId);
+      }
+      pushToast(`Loaded ${incoming.length} file${incoming.length > 1 ? 's' : ''}`);
+    },
+    [datasets, traces, figure, cursors, isSiteDark, sess.replaceWorkspace, sess.resetView, editDoc, handleUpdateCursors, setSelectedTraceId, setDatasets, pushToast]
+  );
+
+  const handleLoadWorkspaceFile = useCallback(
+    async (file: File) => {
+      setParseError(null);
+      setIsBusy(true);
+      try {
+        const { repairs } = await sess.loadWorkspaceText(await file.text());
+        setSelectedItems([]);
+        pushToast(`Restored session: ${file.name}${repairs.count ? ` · ${t('plotter.ws.repaired', { count: repairs.count })}` : ''}`);
+      } catch (err) {
+        setParseError(loadErrorText(err, t, 'Invalid workspace file.'));
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [pushToast, sess.loadWorkspaceText, t]
+  );
+
+  const handleSaveWorkspace = useCallback(async () => {
+    const json = await sess.workspaceJson();
+    const slug = (figure.title || 'plotter_session').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    triggerDownload(json, `${slug}.ysplot.json`, 'application/json;charset=utf-8');
+    pushToast(`Saved ${slug}.ysplot.json`);
+  }, [sess.workspaceJson, figure.title, pushToast]);
+
+  // Files stream into the core with progress, Cancel and the error panel (P4b, fileLoad.ts, LoadPanel.tsx).
+  const loader = useMemo(() => new FileLoader(), []);
+  loader.deps = {
+    host: plotHost,
+    t,
+    datasets: () => sess.datasets,
+    ingest: (shells) => ingestDatasetsBatch(shells, true),
+    replace: (shells) => setDatasets((prev) => prev.map((d) => shells.find((n) => n.id === d.id) ?? d)),
+    setBusy: setIsBusy,
+    toast: pushToast,
+  };
+  const handleUploadFiles = useCallback(
+    async (files: FileList | File[]) => {
+      setParseError(null);
+      const list = Array.from(files);
+      const ws = list.find((file) => file.name.toLowerCase().endsWith('.ysplot.json'));
+      if (ws) await handleLoadWorkspaceFile(ws);
+      else await loader.open(list);
+    },
+    [loader, handleLoadWorkspaceFile]
+  );
+
+  const handlePasteData = useCallback(
+    async (text: string) => {
+      setParseError(null);
+      setIsBusy(true);
+      try {
+        ingestDatasetsBatch([await plotHost.load('pasted_data.csv', text, { precision: getPrecisionSetting() })], true);
+      } catch (err) {
+        setParseError(loadErrorText(err, t, 'Could not parse pasted text.'));
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [ingestDatasetsBatch, t]
+  );
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (text.trim().split(/\r?\n/).length >= 3 && /[\d]/.test(text)) {
+        e.preventDefault();
+        void handlePasteData(text);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [handlePasteData]);
+
+  const handleImportMappedCsv = useCallback(
+    async (text: string, filename: string, mapping: CsvMappingConfig) => {
+      setParseError(null);
+      setIsBusy(true);
+      try {
+        ingestDatasetsBatch([await plotHost.load(filename, text, { precision: getPrecisionSetting(), csvMapping: mapping })], true);
+        setCsvModal({ open: false, rawText: '', filename: 'data.csv' });
+        setSidebarTab('traces');
+      } catch (err) {
+        setParseError(loadErrorText(err, t, 'CSV mapping failed.'));
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [ingestDatasetsBatch, t]
+  );
+
+  const handleToggleSignal = useCallback(
+    (ds: DatasetShell, ch: ChannelShell) => {
+      const existing = traces.find((tr) => tr.datasetId === ds.id && tr.channelId === ch.id);
+      if (existing) {
+        editDoc('plotter.edit.removeTrace', { name: existing.label }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.id !== existing.id) }));
+        return;
+      }
+      const leftUnit = traces.find((tr) => tr.yAxis === 'left' && tr.unit)?.unit ?? '';
+      const yAxis = figure.autoDualY && ch.kind === 'analog' && leftUnit && ch.unit && ch.unit !== leftUnit ? 'right' : 'left';
+      const newTrace = buildChannelTraceConfig({
+        dataset: ds,
+        channel: ch,
+        multiDataset: datasets.length > 1,
+        color: nextColor(traces.length),
+        yAxis,
+      });
+      editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
+      setSelectedTraceId(newTrace.id);
+      setSelectedItems([]);
+    },
+    [traces, datasets.length, figure.autoDualY, nextColor, editDoc, setSelectedTraceId]
+  );
+
+  const handleAddAllFromDataset = useCallback(
+    (ds: DatasetShell) => {
+      editDoc('plotter.edit.addTraces', undefined, (prev) => ({
+        ...prev,
+        traces: [...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, datasets.length > 1, nextColor)],
+      }));
+    },
+    [datasets.length, nextColor, editDoc]
+  );
+
+  const handleRemoveDataset = useCallback(
+    (datasetId: string) => {
+      setDatasets((prev) => (prev.length > 1 ? prev.filter((d) => d.id !== datasetId) : prev));
+      const name = datasets.find((d) => d.id === datasetId)?.name ?? '';
+      editDoc('plotter.edit.removeDataset', { name }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.datasetId !== datasetId) }));
+    },
+    [datasets, setDatasets, editDoc]
+  );
+
+  const handleSliceAnalogToDigital = useCallback(
+    async (traceId: string) => {
+      const src = resolvedTraces.find((tr) => tr.config.id === traceId && tr.kind === 'analog');
+      if (!src) return;
+      const dsId = makeWaveformId('ds', `dig:${src.config.id}:${Date.now()}`);
+      const chId = makeWaveformId('ch', `dig:${src.config.label}`);
+      let dataset: DatasetShell;
+      try {
+        dataset = await plotHost.sliceDigital(src.config.id, dsId, chId);
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'The trace could not be sliced.', true);
+        return;
+      }
+      const trace = buildSlicedDigitalTrace(src, chId, dsId, traces.length);
+      setDatasets((prev) => [...prev, dataset]);
+      editDoc('plotter.edit.addTraces', undefined, (prev) => ({ traces: [...prev.traces, trace], figure: { ...prev.figure, subplotMode: 'stacked' } }));
+      pushToast(`Sliced ${src.config.label} to digital lane`);
+    },
+    [plotHost, resolvedTraces, traces.length, setDatasets, editDoc, pushToast]
+  );
+
+  const signalNameList = useMemo(() => signalNames(datasets), [datasets]);
+
+  const handleAddDerivedTrace = useCallback(
+    async (expression: string, label: string, unit: string) => {
+      setCalcError(null);
+      const baseDs = datasets[0];
+      if (!baseDs) { setCalcError('Load a dataset first.'); return; }
+      setIsBusy(true);
+      try {
+        // The core aligns every signal to the base dataset's times and keeps the result as a new channel of it.
+        const { channelId, trace: newTrace } = buildDerivedTrace({ baseDs, expression, label, unit, traces, color: nextColor(traces.length) });
+        const next = await plotHost.formula(expression, baseDs.id, datasets.map((d) => d.id), { channelId, name: label, unit });
+        setDatasets((prev) => prev.map((d) => (d.id === next.id ? next : d)));
+        editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
+        setSelectedTraceId(newTrace.id);
+        setSelectedItems([]);
+      } catch (err) {
+        setCalcError(err instanceof Error ? err.message : 'Expression evaluation failed.');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [plotHost, datasets, setDatasets, traces, nextColor, editDoc, setSelectedTraceId]
+  );
+
+  const handleReevaluateDerivedTrace = useCallback(
+    async (traceId: string, newExpr: string) => {
+      setCalcError(null);
+      const target = traces.find((tr) => tr.id === traceId);
+      const ds = target ? datasets.find((d) => d.id === target.datasetId) : null;
+      if (!target || !ds) return;
+      setIsBusy(true);
+      try {
+        const next = await plotHost.formula(newExpr, ds.id, datasets.map((d) => d.id), { channelId: target.channelId, name: target.label, unit: target.unit });
+        setDatasets((prev) => prev.map((d) => (d.id === next.id ? next : d)));
+        editDoc('plotter.edit.editTrace', { name: target.label }, (prev) => ({ ...prev, traces: prev.traces.map((tr) => (tr.id === traceId ? { ...tr, expression: newExpr } : tr)) }));
+      } catch (err) {
+        setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [plotHost, traces, datasets, setDatasets, editDoc]
+  );
+
+  return {
+    loader, loadPresetById, handleUploadFiles, handlePasteData, handleImportMappedCsv, handleLoadWorkspaceFile, handleSaveWorkspace,
+    handleToggleSignal, handleAddAllFromDataset, handleRemoveDataset, handleSliceAnalogToDigital,
+    signalNameList, handleAddDerivedTrace, handleReevaluateDerivedTrace,
+  };
+}
+
+export type PlotterData = ReturnType<typeof usePlotterData>;

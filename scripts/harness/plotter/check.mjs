@@ -13,7 +13,8 @@ import { runSecurityChecks } from './check-security.mjs';
 import { runRtbChecks } from './check-rtb.mjs';
 import { runStreamChecks } from './check-stream.mjs';
 import { runWorkerChecks } from './check-worker.mjs';
-import { printSummary } from './lib.mjs';
+import { plotterCssTokenProblems } from './check-tokens.mjs';
+import { expect, printSummary, section } from './lib.mjs';
 
 const t0 = performance.now();
 await runLoaderChecks();
@@ -26,5 +27,7 @@ await runLimitChecks();
 await runWorkerChecks();
 await runStreamChecks();
 await runRtbChecks();
+section('Tokens');
+expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
 
 process.exit(printSummary(t0) ? 1 : 0);
