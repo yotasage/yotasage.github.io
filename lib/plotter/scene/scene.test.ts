@@ -119,7 +119,7 @@ test('spans, reference lines, annotations, markers and cursors', () => {
   assert.deepEqual(s.spans.map((x) => x.id), ['s1'], 'spans that follow the cursors are the overlay\'s');
   assert.deepEqual(s.refLines.map((x) => x.id), ['r1']);
   assert.equal(fig.annotations[0].text, 'note "x"', 'text stays raw');
-  assert.deepEqual(fig.markers.map((m) => [m.id, m.shape, m.showLabel]), [['m1', 'circle', true]]);
+  assert.deepEqual(fig.markers.map((m) => [m.id, m.shape, m.showLabel]), [['m1', 'diamond', true]]);
   const list = items(fig);
   assert.ok(texts(list).includes('gate') && texts(list).includes('Vref'));
 

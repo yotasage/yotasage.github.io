@@ -89,7 +89,8 @@ export function svgProblems(svg) {
       if (seen.has(an)) problems.push(`duplicate attribute ${an} on <${name}>`);
       seen.add(an);
       if (/^on/i.test(an)) problems.push(`event attribute ${an} on <${name}>`);
-      if (/^(xlink:)?href$/i.test(an) && !av.slice(1, -1).startsWith('#')) problems.push(`external ${an}`);
+      // Only references inside the file: fragments, and the PNG data URIs of embedded images (the eye's raster, E2a).
+      if (/^(xlink:)?href$/i.test(an) && !/^(#|data:image\/png;base64,[A-Za-z0-9+/=]*$)/.test(av.slice(1, -1))) problems.push(`external ${an}`);
       checkText(av.slice(1, -1), `attribute ${an}`);
       j = attr.lastIndex;
     }

@@ -9,12 +9,12 @@
 import type { ScientificFitResult } from '../curveFit';
 import type { DecodedFrame } from '../decoders';
 import { evaluateEyeMask, type EyeMaskResult } from '../eyePersistence';
-import { computeLegendBox, type LegendBoxRect } from '../interaction';
+import { computeLegendBox, type LegendBoxRect, resolveSpanBounds } from '../interaction';
 import { type AxisDomain, type PlotLayout, computePlotLayout } from '../layout';
 import { computeEyeDiagram, type FoldedEyeSegment } from '../measurements';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
-import { traceLength, traceXf } from '../traceData';
+import { traceLength, traceSampleAt, traceXf } from '../traceData';
 import type {
   CursorState,
   EyeMetrics,
@@ -44,6 +44,8 @@ export interface FigureViewState {
   layout?: PlotLayout;
   hoveredTraceId?: string | null;
   transparentBg?: boolean;
+  /** The X unit of value readouts (cursor badges, marker captions); default: the `[unit]` of the X label. */
+  xUnit?: string;
 }
 
 /** The surface: CSS pixels (figure units), device pixels per unit, a text measurer, whether images can be drawn. */
@@ -199,6 +201,19 @@ export interface SceneCursor {
   color: string;
   subplot: number | null;
   axis: 'left' | 'right';
+  /** A and B with a snap mode: the sample the cursor snaps to (its trace, value and colour). */
+  sample?: { traceId: string; y: number; axis: 'left' | 'right'; color: string };
+}
+
+/** A span that follows the A and B cursors (resolved to their X range; drawn with the overlay's items). */
+export interface SceneCursorSpan {
+  subplot: number;
+  min: number;
+  max: number;
+  label: string;
+  color: string;
+  opacity?: number;
+  showLabel: boolean;
 }
 
 export interface SceneMarker {
@@ -211,6 +226,11 @@ export interface SceneMarker {
   shape: MarkerShape;
   subplot: number;
   axis: 'left' | 'right';
+  /** The unit of the marker's trace (its caption's Y value). */
+  unit: string;
+  /** The callout's offset from the pin when the visitor moved it. */
+  labelDx?: number;
+  labelDy?: number;
 }
 
 export interface SceneFigure {
@@ -234,6 +254,12 @@ export interface SceneFigure {
   annotations: PlotAnnotation[];
   markers: SceneMarker[];
   cursors: SceneCursor[];
+  /** Spans that follow the cursors (active ones only). */
+  cursorSpans: SceneCursorSpan[];
+  /** Whether exports show the A and B cursors (`exportShowCursors`). */
+  exportCursors: boolean;
+  /** The X unit of value readouts. */
+  xUnit: string;
   hovered: { series: SceneSeries; subplot: number }[];
   layout: PlotLayout;
   measure: FigureSize['measure'];
@@ -263,20 +289,55 @@ function seriesOf(tr: ResolvedTrace): SceneSeries {
   };
 }
 
-function cursorsOf(c: CursorState | undefined, theme: PlotThemeTokens): SceneCursor[] {
+function cursorsOf(c: CursorState | undefined, theme: PlotThemeTokens, layout: PlotLayout, data: ResolvedTrace[]): SceneCursor[] {
   if (!c) return [];
   const out: SceneCursor[] = [];
   if (c.enabled) {
-    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: c.aColor ?? theme.cursorA, subplot: null, axis: 'left' });
-    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: c.bColor ?? theme.cursorB, subplot: null, axis: 'left' });
+    const snap = c.snapMode ?? 'free';
+    const active = snap === 'free' || layout.isHistogram || layout.isXY ? null : (data.find((t) => t.config.visible) ?? null);
+    const sampleOf = (x: number, traceId: string | null | undefined, color: string): SceneCursor['sample'] => {
+      if (!active) return undefined;
+      const tr = snap === 'closest' && traceId ? (data.find((t) => t.config.id === traceId && t.config.visible) ?? active) : active;
+      const y = traceSampleAt(tr, x);
+      return Number.isFinite(y) ? { traceId: tr.config.id, y, axis: tr.config.yAxis === 'right' ? 'right' : 'left', color } : undefined;
+    };
+    const aColor = c.aColor || theme.cursorA;
+    const bColor = c.bColor || theme.cursorB;
+    out.push({ id: 'A', orientation: 'v', value: c.a, label: c.aLabel ?? 'A', color: aColor, subplot: null, axis: 'left', sample: sampleOf(c.a, c.aTraceId, aColor) });
+    out.push({ id: 'B', orientation: 'v', value: c.b, label: c.bLabel ?? 'B', color: bColor, subplot: null, axis: 'left', sample: sampleOf(c.b, c.bTraceId, bColor) });
   }
   if (c.yEnabled) {
-    const sub = (s: number | undefined) => s ?? c.ySubplot ?? 0;
-    if (c.y1 !== undefined) out.push({ id: 'Y1', orientation: 'h', value: c.y1, label: c.y1Label ?? 'Y1', color: c.y1Color ?? theme.cursorA, subplot: sub(c.y1Subplot), axis: c.y1Axis ?? 'left' });
-    if (c.y2 !== undefined) out.push({ id: 'Y2', orientation: 'h', value: c.y2, label: c.y2Label ?? 'Y2', color: c.y2Color ?? theme.cursorB, subplot: sub(c.y2Subplot), axis: c.y2Axis ?? 'left' });
+    // As the overlay draws them: a lane that is no analog lane falls back to the first analog lane, and a cursor
+    // without a value sits at 72 % (Y1) or 28 % (Y2) of its axis.
+    const subOf = (i: number) => layout.subplots.find((s) => s.kind === 'analog' && s.index === i) ?? layout.subplots.find((s) => s.kind === 'analog');
+    const y = (v: number | undefined, i: number, axis: 'left' | 'right', at: number): [number, number] | null => {
+      const s = subOf(i);
+      if (!s) return null;
+      const d = axis === 'right' && s.yRight ? s.yRight : s.yLeft;
+      return [v ?? d.min + (d.max - d.min) * at, s.index];
+    };
+    const ax1 = c.y1Axis ?? 'left';
+    const ax2 = c.y2Axis ?? 'left';
+    const y1 = y(c.y1, c.y1Subplot ?? c.ySubplot ?? 0, ax1, 0.72);
+    const y2 = y(c.y2, c.y2Subplot ?? c.ySubplot ?? 0, ax2, 0.28);
+    if (y1 && y2) {
+      out.push({ id: 'Y1', orientation: 'h', value: y1[0], label: c.y1Label ?? 'Y1', color: c.y1Color || '#d97706', subplot: y1[1], axis: ax1 });
+      out.push({ id: 'Y2', orientation: 'h', value: y2[0], label: c.y2Label ?? 'Y2', color: c.y2Color || '#7c3aed', subplot: y2[1], axis: ax2 });
+    }
   }
   for (const e of c.extraCursors ?? []) {
     out.push({ id: e.id, orientation: e.orientation, value: e.value, label: e.label, color: e.color, subplot: e.subplot ?? null, axis: e.yAxis ?? 'left' });
+  }
+  return out;
+}
+
+function cursorSpansOf(figure: FigureConfig, c: CursorState | undefined, xUnit: string): SceneCursorSpan[] {
+  const out: SceneCursorSpan[] = [];
+  for (const span of figure.spans) {
+    if (!span.followCursors || span.orientation !== 'v') continue;
+    const r = resolveSpanBounds(span, c, xUnit);
+    if (!r.active) continue;
+    out.push({ subplot: span.subplot, min: r.min, max: r.max, label: r.label, color: span.color, opacity: span.opacity, showLabel: span.showLabel !== false });
   }
   return out;
 }
@@ -298,6 +359,7 @@ export function buildFigure(
   const label: SceneFont = { weight: '600', size: Math.min(17, baseFont + 0.5), family: fam };
   const titleFont: SceneFont = { weight: '700', size: Math.min(20, baseFont + 3), family: fam };
   const showXLabel = figure.showXLabel !== false;
+  const xUnit = view.xUnit ?? figure.xLabel.match(/\[([^\]]+)\]/)?.[1] ?? '';
   const showYLabel = figure.showYLabel !== false;
   const showXTicks = figure.showXTicks !== false;
   const showYTicks = figure.showYTicks !== false;
@@ -475,11 +537,17 @@ export function buildFigure(
       label: m.label,
       showLabel: m.showLabel !== false,
       color: m.color,
-      shape: m.shape ?? 'circle',
+      shape: m.shape ?? 'diamond',
       subplot: m.subplot,
       axis: m.yAxis,
+      unit: (m.traceId ? data.find((t) => t.config.id === m.traceId)?.config.unit : undefined) ?? '',
+      labelDx: m.labelDx,
+      labelDy: m.labelDy,
     })),
-    cursors: cursorsOf(doc.cursors, theme),
+    cursors: cursorsOf(doc.cursors, theme, layout, data),
+    cursorSpans: cursorSpansOf(figure, doc.cursors, xUnit),
+    exportCursors: Boolean(figure.exportShowCursors),
+    xUnit,
     hovered,
     layout,
     measure: size.measure,

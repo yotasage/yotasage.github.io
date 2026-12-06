@@ -8,6 +8,7 @@ import { mapValueToPx } from '../layout';
 import { deviceWidth, snapLine } from '../render/ctx';
 import type { SceneAxis, SceneFigure, SceneSubplot } from './figure';
 import { hoveredItems, legendItems, subplotContent } from './displayPlot';
+import { overlayItems } from './displayOverlay';
 import { type DLStroke, type DisplayItem, type DisplayList, PointList, textItem } from './list';
 
 export * from './list';
@@ -165,8 +166,13 @@ function spineItem(fig: SceneFigure, s: SceneSubplot, sn: Snaps, out: DisplayIte
   return [sx0, sy0, sx1, sy1];
 }
 
+export interface DisplayListOptions {
+  /** Also the overlay's items as an export shows them (cursors, markers, annotations; displayOverlay.ts, E2a). */
+  overlay?: boolean;
+}
+
 /** The display list of a semantic figure. */
-export function toDisplayList(fig: SceneFigure): DisplayList {
+export function toDisplayList(fig: SceneFigure, opts: DisplayListOptions = {}): DisplayList {
   const out: DisplayItem[] = [];
   const { width, height, theme } = fig;
   const sn = snapsOf(fig.dpr);
@@ -195,6 +201,7 @@ export function toDisplayList(fig: SceneFigure): DisplayList {
 
   legendItems(fig, out);
   hoveredItems(fig, out);
+  if (opts.overlay) overlayItems(fig, out);
   return { width, height, items: out };
 }
 

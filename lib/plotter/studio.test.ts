@@ -16,7 +16,8 @@ import { computeMiniFft } from './miniFft';
 import { buildPyramid } from './data/pyramid';
 import { fromWaveformDataset } from './data/dataset';
 import { decimateSeries } from './layout';
-import { parseScientificRichText, renderRichTextSvgInner } from './richText';
+import { parseScientificRichText } from './richText';
+import { displayListSvg } from './scene/svg';
 import { createBaseFigure, PLOTTER_PRESETS } from './presets';
 import {
   createCursorAtPointer,
@@ -336,9 +337,11 @@ test('Scientific rich text parses subscripts, superscripts, Greek symbols, and S
   assert.ok(runs.some((r) => r.script === 'sup' && r.text === '-3'));
   assert.ok(runs.some((r) => r.text.includes('µ') && r.text.includes('Ω')));
 
-  const svgInner = renderRichTextSvgInner('f_0 = 10^6 \\Omega', 12);
-  assert.ok(svgInner.includes('<tspan'));
-  assert.ok(svgInner.includes('Ω'));
+  const font = { weight: '500', size: 12, family: 'sans-serif' };
+  const text = { k: 'text' as const, text: 'f_0 = 10^6 \\Omega', x: 0, y: 0, font, color: '#000', align: 'left' as const, baseline: 'middle' as const, rich: true };
+  const svg = displayListSvg({ width: 10, height: 10, items: [text] }, { measure: () => 0 });
+  assert.ok(svg.includes('<tspan'));
+  assert.ok(svg.includes('Ω'));
 });
 
 test('Multi-port Touchstone .s3p parser produces 3x3 S-parameter magnitude & phase channels', () => {

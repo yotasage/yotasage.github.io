@@ -1,10 +1,10 @@
 /**
- * Lightweight scientific rich-text parser & renderer for Canvas 2D and SVG.
+ * Lightweight scientific rich-text parser & renderer for Canvas 2D (the SVG writes the parsed runs as `<tspan>`s,
+ * scene/svg.ts).
  * Supports subscripts (`V_{out}`, `f_0`), superscripts (`x^2`, `10^{-3}`),
  * and common LaTeX-style Greek/math tokens (`\mu`, `\Omega`, `\Delta`, `\pi`, `\pm`, etc.).
  */
 
-import { xmlText } from './escape';
 import type { Ctx2D } from './render/ctx';
 
 export interface RichRun {
@@ -130,18 +130,4 @@ export function drawRichTextCanvas(
     curX += ctx.measureText(run.text).width;
   }
   ctx.textAlign = prevAlign;
-}
-
-
-export function renderRichTextSvgInner(text: string, baseFontSize: number): string {
-  const runs = parseScientificRichText(text);
-  if (runs.length === 1 && runs[0].script === 'normal') return xmlText(runs[0].text);
-  const subSize = Math.max(7.5, baseFontSize * 0.72).toFixed(1);
-  return runs
-    .map((run) => {
-      if (run.script === 'normal') return xmlText(run.text);
-      const shift = run.script === 'sub' ? 'sub' : 'super';
-      return `<tspan baseline-shift="${shift}" font-size="${subSize}">${xmlText(run.text)}</tspan>`;
-    })
-    .join('');
 }
