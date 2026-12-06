@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { resolvePlotTheme } from '../../lib/plotter/types';
+import { useI18n } from '../../lib/ui/i18n';
+import { StartScreen, preloadStartScreen } from './lazy';
 import shell from '../../styles/PlotterShell.module.css';
 import {
   PlotterDockRegion,
@@ -34,6 +37,21 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
   const fullscreen = ui.isFullscreen;
   const phone = L.mode === 'phone';
   ui.phoneRef.current = phone;
+  const { locale } = useI18n();
+  const { data, sess } = c;
+  // The start screen (X1) covers the canvas region; a file being read or refused shows its panel over the plot instead.
+  const load = useSyncExternalStore(data.loader.subscribe, data.loader.get, data.loader.get);
+  const start = data.start.shown && !load.loading && !load.failure;
+  // When the start screen goes away under the focus (an example or a recent file opened), the focus goes to the plot
+  // instead of being lost on the page (U6 rules).
+  useEffect(() => preloadStartScreen(), []);
+  const wasStart = useRef(start);
+  useEffect(() => {
+    if (wasStart.current && !start && (document.activeElement === document.body || !document.activeElement)) {
+      document.querySelector<HTMLElement>('[data-testid=plotter-canvas]')?.focus({ preventScroll: true });
+    }
+    wasStart.current = start;
+  }, [start]);
   const sheets = usePhoneSheets({ phone, leftOpen: !ui.leftCollapsed, rightOpen: !ui.rightCollapsed, dockOpen: L.dockOpen, setOpen: L.setOpen });
 
   // The closed dock takes no row (U3b): its tabs are on the status line, and one opens the dock on that tab.
@@ -82,8 +100,28 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
             <PlotterLeftRegion c={c} phone={phone} />
           </div>
           <Splitter label={t('plotter.shell.splitLeft')} props={L.splitter('left')} />
-          <div className={shell.stage}>
+          <div className={shell.stage} data-start={start ? '' : undefined}>
             <PlotterStageRegion c={c} onOpenMeasure={openMeasure} phone={phone} />
+            {start && (
+              <StartScreen
+                t={t}
+                locale={locale}
+                recent={data.recent}
+                examples={c.edits.exampleItems}
+                palette={resolvePlotTheme(sess.figure.theme, c.isSiteDark).palette}
+                session={sess.datasets.length > 0 ? sess.figure.title.trim() || sess.datasets[0].name : null}
+                asked={data.start.asked}
+                onContinue={() => {
+                  data.start.close();
+                  window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid=plotter-canvas]')?.focus(), 0);
+                }}
+                onFiles={(files) => void data.handleUploadFiles(files)}
+                onPaste={(text) => void data.handlePasteData(text)}
+                onRecent={(id) => void data.openRecent(id)}
+                onExample={data.loadPresetById}
+                toast={ui.pushToast}
+              />
+            )}
           </div>
           <Splitter label={t('plotter.shell.splitRight')} props={L.splitter('right')} />
           <div id="plotter-right-pane" className={shell.right} role="region" aria-label={t('plotter.sheet.inspector')}>

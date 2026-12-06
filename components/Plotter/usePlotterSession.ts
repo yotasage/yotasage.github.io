@@ -12,7 +12,7 @@ import type { DatasetShell } from '../../lib/plotter/data/shell';
 import { emptyView, splitFigurePatch, type FigureView } from '../../lib/plotter/figureView';
 import { HistoryLabel, clearSubplotYLimits, redoLabel, undoLabel } from '../../lib/plotter/history';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
-import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
+import { createBaseFigure } from '../../lib/plotter/presets';
 import {
   DocChange,
   PlotDocument,
@@ -92,7 +92,8 @@ const NUDGE_COMMIT_MS = 400;
 
 export function usePlotterSession(plotHost: PlotHostLink) {
   const { t } = useI18n();
-  const [init] = useState(() => PLOTTER_PRESETS[0].build());
+  // The page opens empty (X1, F43): the start screen shows until the autosave is restored or the visitor opens data.
+  const [init] = useState<WorkspaceInit>(() => ({ datasets: [], traces: [], figure: createBaseFigure(), cursors: { enabled: false, a: 0, b: 1 } }));
   const [datasets, setDatasetsRaw] = useState<DatasetShell[]>(() => init.datasets.map((d) => plotHost.adopt(d)));
   const [session, dispatchRaw] = useReducer(reduceSession, init, (i) =>
     createSession(
@@ -363,6 +364,7 @@ export function usePlotterSession(plotHost: PlotHostLink) {
 
   return {
     saveState,
+    restoreDone,
     datasets,
     setDatasets,
     traces,

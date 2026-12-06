@@ -24,6 +24,10 @@ export default function PlotterTool({ workspace, onWorkspaceChange }: PlotterToo
       workspace={workspace}
       onWorkspaceChange={onWorkspaceChange}
       workspaceName={workspace === 'workbench' ? c.sess.figure.title.trim() : ''}
+      onStart={() => {
+        onWorkspaceChange('workbench');
+        c.data.start.open();
+      }}
     />
   );
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import { triggerDownload } from '../../lib/plotter/exportBasics';
@@ -12,6 +12,7 @@ import type { ChannelShell, DatasetShell } from '../../lib/plotter/data/shell';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { FileLoader } from './fileLoad';
 import { loadErrorText } from './loadErrors';
+import { useRecentFiles } from './recentFiles';
 import type { PlotHostLink } from './usePlotHost';
 import type { usePlotterSession } from './usePlotterSession';
 import type { PlotterUi } from './usePlotterUi';
@@ -45,8 +46,21 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
   const { updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
   const { setSelectedItems, setParseError, setCalcError, setIsBusy, pushToast, setCsvModal, setSidebarTab } = ui;
 
+  // The start screen (X1, ux.md §6): shown when there is no data once the autosave is read, or when the visitor asks
+  // for it; anything opened from it starts a new workspace, and any open closes it.
+  const recent = useRecentFiles(plotHost);
+  const [startAsked, setStartAsked] = useState(false);
+  const startShown = startAsked || (sess.restoreDone && datasets.length === 0);
+  const startRef = useRef(startShown);
+  startRef.current = startShown;
+  const start = useMemo(
+    () => ({ shown: startShown, asked: startAsked, open: () => setStartAsked(true), close: () => setStartAsked(false) }),
+    [startShown, startAsked]
+  );
+
   const loadPresetById = useCallback(
     (presetId: string) => {
+      setStartAsked(false);
       const preset = PLOTTER_PRESETS.find((p) => p.id === presetId) ?? PLOTTER_PRESETS[0];
       const w = preset.build();
       sess.replaceWorkspace({ ...w, datasets: w.datasets.map((d) => plotHost.adopt(d)) });
@@ -66,7 +80,8 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
   const ingestDatasetsBatch = useCallback(
     (incoming: DatasetShell[], replaceIfOnlyPreset: boolean) => {
       if (incoming.length === 0) return;
-      const shouldReplace = replaceIfOnlyPreset && datasets.every((d) => d.source.format === 'preset');
+      const shouldReplace = replaceIfOnlyPreset && (startRef.current || datasets.every((d) => d.source.format === 'preset'));
+      setStartAsked(false);
       const merged = mergeParsedDatasetsBatch(
         shouldReplace ? [] : datasets,
         shouldReplace ? [] : traces,
@@ -102,6 +117,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       setIsBusy(true);
       try {
         const { repairs } = await sess.loadWorkspaceText(await file.text());
+        setStartAsked(false);
         setSelectedItems([]);
         pushToast(`Restored session: ${file.name}${repairs.count ? ` · ${t('plotter.ws.repaired', { count: repairs.count })}` : ''}`);
       } catch (err) {
@@ -130,6 +146,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
     replace: (shells) => setDatasets((prev) => prev.map((d) => shells.find((n) => n.id === d.id) ?? d)),
     setBusy: setIsBusy,
     toast: pushToast,
+    remember: (shell, name, size) => void recent.add(shell, name, size),
   };
   const handleUploadFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -147,14 +164,29 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       setParseError(null);
       setIsBusy(true);
       try {
-        ingestDatasetsBatch([await plotHost.load('pasted_data.csv', text, { precision: getPrecisionSetting() })], true);
-      } catch (err) {
-        setParseError(loadErrorText(err, t, 'Could not parse pasted text.'));
+        // Pasted text is opened as a file (one way in, X1), so it shows progress and errors and joins recent files.
+        await loader.open([new File([text], 'pasted_data.csv', { type: 'text/csv' })]);
       } finally {
         setIsBusy(false);
       }
     },
-    [ingestDatasetsBatch, t]
+    [loader]
+  );
+
+  /** Opens a recent file from the database (no file needed), as a file just read. */
+  const openRecent = useCallback(
+    async (id: string) => {
+      setParseError(null);
+      setIsBusy(true);
+      try {
+        ingestDatasetsBatch([await recent.open(id)], true);
+      } catch (err) {
+        pushToast(loadErrorText(err, t, 'This recent file could not be opened.'));
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [ingestDatasetsBatch, recent.open, pushToast, t]
   );
 
   useEffect(() => {
@@ -176,7 +208,9 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       setParseError(null);
       setIsBusy(true);
       try {
-        ingestDatasetsBatch([await plotHost.load(filename, text, { precision: getPrecisionSetting(), csvMapping: mapping })], true);
+        const shell = await plotHost.load(filename, text, { precision: getPrecisionSetting(), csvMapping: mapping });
+        void recent.add(shell, filename, text.length);
+        ingestDatasetsBatch([shell], true);
         setCsvModal({ open: false, rawText: '', filename: 'data.csv' });
         setSidebarTab('traces');
       } catch (err) {
@@ -223,7 +257,8 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
 
   const handleRemoveDataset = useCallback(
     (datasetId: string) => {
-      setDatasets((prev) => (prev.length > 1 ? prev.filter((d) => d.id !== datasetId) : prev));
+      // The last dataset can go too (F43): the start screen shows then.
+      setDatasets((prev) => prev.filter((d) => d.id !== datasetId));
       const name = datasets.find((d) => d.id === datasetId)?.name ?? '';
       editDoc('plotter.edit.removeDataset', { name }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.datasetId !== datasetId) }));
     },
@@ -297,7 +332,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
   );
 
   return {
-    loader, loadPresetById, handleUploadFiles, handlePasteData, handleImportMappedCsv, handleLoadWorkspaceFile, handleSaveWorkspace,
+    loader, recent, start, openRecent, loadPresetById, handleUploadFiles, handlePasteData, handleImportMappedCsv, handleLoadWorkspaceFile, handleSaveWorkspace,
     handleToggleSignal, handleAddAllFromDataset, handleRemoveDataset, handleSliceAnalogToDigital,
     signalNameList, handleAddDerivedTrace, handleReevaluateDerivedTrace,
   };

@@ -23,7 +23,7 @@ const SHELL = '[data-testid=plotter-shell]';
 const jsClick = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
 
 /** axe-core on the whole document (page.evaluate, so the page's CSP and the L1 request check never see it). */
-async function axeScan(page) {
+export async function axeScan(page) {
   await page.evaluate(AXE_SRC);
   return page.evaluate(async () => {
     const r = await window.axe.run(document, { resultTypes: ['violations'] });

@@ -130,7 +130,7 @@ IndexedDB database `ys-plotter` (new; the old `yotasage_plotter_studio_v1` and t
 |---|---|---|
 | `datasets` | id → `{ meta, time axis, channel arrays }` as typed arrays (structured clone) | by the worker when a dataset is added or changed |
 | `workspace` | document + view + cursors as small JSON, schema `ysplot-v2` | debounced 500 ms, on the main thread (≤ 2 ms) |
-| `recent` | recent files: name, size, date, dataset ids, a small PNG thumbnail | when a file is opened |
+| `recent` | recent files: name, size, date, the dataset's storage key, a small thumbnail (X1: the plot's envelope as bytes, drawn as SVG; one record in `sessions`, at most 12 entries and 256 MiB) | when a file is opened |
 
 Saved `.ysplot.json` files stay the exchange format (v2 reads v1). `navigator.storage.persist()` is asked for when the app is installed (X2). Style presets stay in `localStorage` (`ys.plotter.stylePresets.v1`).
 

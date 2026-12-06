@@ -822,3 +822,8 @@
     transition-duration: 0s !important;
   }
 }
+
+/* X1: the start screen covers the canvas region; what it covers stays laid out (the canvas keeps its size) but hidden. */
+.stage[data-start] > :not([data-testid='plotter-start']) {
+  visibility: hidden;
+}

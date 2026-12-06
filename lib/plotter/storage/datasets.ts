@@ -182,6 +182,32 @@ export class DatasetStore {
     return o;
   }
 
+  /**
+   * Makes a stored manifest known (the arrays it references, without reading them), so `collect` keeps its arrays:
+   * the recent files' datasets (X1). False when the manifest is missing or not an object.
+   */
+  async learn(kv: KvStore, key: string): Promise<boolean> {
+    if (this.stored.has(key)) return true;
+    const m = await kv.get(DATASETS, key);
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return false;
+    const o = m as Record<string, unknown>;
+    const used: string[] = [];
+    const take = (r: unknown) => {
+      if (isRef(r)) used.push(r.$a);
+    };
+    take(o.x);
+    if (Array.isArray(o.channels)) {
+      for (const ch of o.channels as unknown[]) {
+        if (!ch || typeof ch !== 'object') continue;
+        const c = ch as Record<string, unknown>;
+        take(c.values);
+        if (c.digital && typeof c.digital === 'object') take((c.digital as Record<string, unknown>).times);
+      }
+    }
+    this.stored.set(key, used);
+    return true;
+  }
+
   /** Deletes every manifest and array the database holds that `keep` (manifest keys) does not use. */
   async collect(kv: KvStore, keep: readonly string[]): Promise<void> {
     const keepSets = new Set(keep);

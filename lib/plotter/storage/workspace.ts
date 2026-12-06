@@ -55,16 +55,39 @@ export class WorkspaceStore {
   private pending: SaveJob | null = null;
   private legacyCleared = false;
   private lastSetKey = '';
+  /** The dataset keys the open workspace names (after a save or a restore; null before either). */
+  private lastKeys: string[] | null = null;
+  private chain: Promise<unknown> = Promise.resolve();
+  /** More dataset keys every collect keeps (the recent files, X1). */
+  keepAlso: ((kv: KvStore) => Promise<string[]>) | null = null;
 
   constructor(
     private readonly open: () => Promise<KvStore | null>,
-    private readonly pause: Pause = noPause,
+    readonly pause: Pause = noPause,
     private readonly now: () => number = () => performance.now()
   ) {}
 
   private store(): Promise<KvStore | null> {
     if (!this.kv) this.kv = this.open().catch(() => null);
     return this.kv;
+  }
+
+  kvStore(): Promise<KvStore | null> {
+    return this.store();
+  }
+
+  /** Runs `fn` after every save and recent-files operation before it (one at a time, so no collect meets a write). */
+  exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.chain.then(fn, fn);
+    this.chain = p.catch(() => undefined);
+    return p;
+  }
+
+  /** Deletes what neither the workspace nor `keepAlso` names; nothing before the first save or restore. */
+  async collectNow(kv: KvStore): Promise<void> {
+    if (!this.lastKeys) return;
+    const extra = this.keepAlso ? await this.keepAlso(kv) : [];
+    await this.datasets.collect(kv, [...this.lastKeys, ...extra]);
   }
 
   /** The storage key of a dataset revision (a restored one keeps the key it was read from). */
@@ -98,7 +121,8 @@ export class WorkspaceStore {
       this.pending = null;
       let result: SaveResult;
       try {
-        result = await this.run(job);
+        const j = job;
+        result = await this.exclusive(() => this.run(j));
       } catch (err) {
         this.lastSetKey = '';
         result = { ok: false, superseded: false, ms: 0, bytes: 0, written: 0, clearedLegacy: false, error: err instanceof Error ? err.message : String(err) };
@@ -130,8 +154,9 @@ export class WorkspaceStore {
       this.legacyCleared = clearedLegacy = true;
     }
     const setKey = keys.join('\n');
+    this.lastKeys = keys;
     if (setKey !== this.lastSetKey) {
-      await this.datasets.collect(kv, keys);
+      await this.collectNow(kv);
       this.lastSetKey = setKey;
     }
     return { ok: true, superseded: false, ms: this.now() - t0, bytes, written, clearedLegacy };
@@ -157,6 +182,7 @@ export class WorkspaceStore {
         const datasets: unknown[] = [];
         for (const k of keys) datasets.push(await this.datasets.read(kv, k, budget));
         this.lastSetKey = keys.join('\n');
+        this.lastKeys = keys;
         return { form: 'native', value: { ...value, datasets: [] }, datasets, keys };
       }
       if (typeof legacy === 'string') return legacyWorkspace(legacy);

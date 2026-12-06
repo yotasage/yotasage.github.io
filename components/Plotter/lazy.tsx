@@ -18,6 +18,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import load from '../../styles/PlotterLoad.module.css';
 import type ExamplesGalleryComponent from '../UI/ExamplesGallery';
+import type StartScreenComponent from './StartScreen';
 import type AnalysisPanelComponent from './AnalysisPanel';
 import type AxisPopoverComponent from './AxisPopover';
 import type CanvasContextMenuComponent from './CanvasContextMenu';
@@ -56,6 +57,18 @@ export const ExamplesGallery = dynamic(
   () => import('../UI/ExamplesGallery') as Promise<{ default: typeof ExamplesGalleryComponent }>,
   { ssr: false, loading: () => <Loading float={false} /> },
 ) as typeof ExamplesGalleryComponent;
+
+/** Fetches the start screen's chunk while the data core starts and the autosave is read (X1, B-START). */
+export function preloadStartScreen(): void {
+  // @ts-expect-error TS2835, see above.
+  void import('./StartScreen').catch(() => undefined);
+}
+
+export const StartScreen = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./StartScreen') as Promise<{ default: typeof StartScreenComponent }>,
+  { ssr: false, loading: () => <Loading float={false} /> },
+) as typeof StartScreenComponent;
 
 export const AnalysisPanel = dynamic(
   // @ts-expect-error TS2835, see above.

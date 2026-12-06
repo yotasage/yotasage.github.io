@@ -12,7 +12,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, OUT } from './lib.mjs';
-import { CANVAS, ROUTE, frames, launchBrowser, readState, settle, startSite, waitFor } from './ui-lib.mjs';
+import { CANVAS, ROUTE, START, frames, launchBrowser, readState, settle, startExample, startSite, waitFor } from './ui-lib.mjs';
 
 const args = process.argv.slice(2);
 const step = args.find((a) => !/^https?:/.test(a)) ?? 'S2';
@@ -77,8 +77,14 @@ const DATA_BUSY = () => [...(document.querySelector('[data-testid=plotter-data-p
 
 /** name → { how, run(page) }. `how` goes into the notes; "stand-in" marks a state the page does not have yet. */
 const STATES = {
+  start: {
+    how: 'the start screen of a fresh profile (X1): drop zone, no recent files yet, the example cards',
+    async run(page) {
+      await page.locator(`${START} [data-testid=plotter-start-examples] button`).first().waitFor({ timeout: 15000 });
+    },
+  },
   empty: {
-    how: 'stand-in (no start screen yet): every trace removed with the Data tab\'s "Remove run" on the preset run (the run itself stays)',
+    how: 'every run removed with the Data tab\'s "Remove run" (X1: the last one can go, and the start screen shows again)',
     async run(page) {
       await dataTab(page);
       const before = await readState(page);
@@ -87,7 +93,7 @@ const STATES = {
       if (!(await settle(page, before, (s) => s.traces.length === 0)).ok) throw new Error('traces left after Remove run');
     },
   },
-  example: { how: 'the page as it opens: the first preset (four traces), nothing clicked', async run() {} },
+  example: { how: 'the first example opened from the start screen (four traces), nothing else clicked', async run() {} },
   selected: {
     how: 'second row of the Traces tab clicked (the first trace is selected when the page opens)',
     async run(page) { await selectRow(page, 1); },
@@ -209,6 +215,8 @@ async function shoot(browser, base, state, [width, height], [theme, value]) {
     await page.waitForSelector(CANVAS, { state: 'attached', timeout: 20000 });
     if (!(await waitFor(page, async () => (await readState(page)) !== null, 6000))) throw new Error('no autosave within 6 s');
     await page.evaluate(() => document.fonts.ready);
+    // X1: every state but the start screen begins from the first example, as the page opened before.
+    if (state !== 'start') await startExample(page);
     const info = await STATES[state].run(page);
     if (state !== 'loading') { await frames(page, 3); await page.waitForTimeout(250); } // CSS transitions of dialogs and tabs
     writeFileSync(join(DIR, file), await downscale(await page.screenshot({ scale: 'css' })));

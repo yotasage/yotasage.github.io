@@ -1,6 +1,6 @@
 # Plotter: module map (page)
 
-The page, its components, styles and text, as of commit `1fa5977` (2026-12-04; the orchestrator's split and the tokens as of U1a, 2026-12-06). Logic is in [modules.md](modules.md). Files over 30 kB are read in parts (outline first). The phone layout (U5a) is in [modules-page-phone.md](modules-page-phone.md), keyboard access and the screen-reader parts (U6a) in [modules-page-a11y.md](modules-page-a11y.md). The `data-testid`s named here are what the harness drives.
+The page, its components, styles and text, as of commit `1fa5977` (2026-12-04; the orchestrator's split and the tokens as of U1a, 2026-12-06). Logic is in [modules.md](modules.md). Files over 30 kB are read in parts (outline first). The phone layout (U5a) is in [modules-page-phone.md](modules-page-phone.md), keyboard access and the screen-reader parts (U6a) in [modules-page-a11y.md](modules-page-a11y.md), the start screen and recent files (X1) in [modules-page-start.md](modules-page-start.md). The `data-testid`s named here are what the harness drives.
 
 ## Page
 

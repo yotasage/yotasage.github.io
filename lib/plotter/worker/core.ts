@@ -36,6 +36,7 @@ import { runExport } from './exportRun';
 import { shellOf } from '../data/shell';
 import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
 import { checkRequest } from './checkRequest';
+import { runRecent, type RecentCore } from './recentJobs';
 import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
 import type { FftHandoffBuild } from '../../waveforms/handoff';
 import { hitTestTrace, resolveCursorSample, sampleAllVisibleAtX, snapPointToTrace } from './queries';
@@ -195,6 +196,12 @@ export class DataCore {
         return;
       case 'store.restore':
         void this.storeRestore(m);
+        return;
+      case 'recent.list':
+      case 'recent.add':
+      case 'recent.open':
+      case 'recent.remove':
+        void runRecent(this.recentCore, m);
         return;
       case 'load':
         void this.load(m);
@@ -492,6 +499,18 @@ export class DataCore {
   }
 
   // ---- Storage --------------------------------------------------------------------------------------------------
+
+  /** The recent-files jobs' view of the core (X1, recentJobs.ts). */
+  private readonly recentCore: RecentCore = {
+    storage: () => this.storage(),
+    stored: (id) => this.datasets.get(id),
+    add: (ds, job) => {
+      this.addDataset(ds, job);
+      return this.rev(ds.id);
+    },
+    post: (msg) => this.post(msg),
+    error: (job, code, message) => this.error(job, code, message),
+  };
 
   private storage(): WorkspaceStore | null {
     if (!this.store && this.env.storage) this.store = new WorkspaceStore(this.env.storage, this.env.pause, this.now);

@@ -19,6 +19,8 @@ interface PlotterTitleBarProps {
   onWorkspaceChange: (ws: PlotterWorkspaceId) => void;
   /** The open workspace's name (the figure title), shown after "Plotter" when there is one. */
   workspaceName?: string;
+  /** Shows the start screen (X1). */
+  onStart?: () => void;
 }
 
 /**
@@ -26,7 +28,7 @@ interface PlotterTitleBarProps {
  * home link, "Plotter" and the workspace name, the workspace tabs, and the site's theme, language, command palette and
  * settings controls in the plotter's style. The share button is in the site footer.
  */
-export default function PlotterTitleBar({ workspace, onWorkspaceChange, workspaceName }: PlotterTitleBarProps) {
+export default function PlotterTitleBar({ workspace, onWorkspaceChange, workspaceName, onStart }: PlotterTitleBarProps) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -64,6 +66,11 @@ export default function PlotterTitleBar({ workspace, onWorkspaceChange, workspac
       </Link>
       <h1 className={shell.appTitle}>{t('plotter.headerTitle')}</h1>
       {workspaceName ? <span className={shell.workspaceName} title={workspaceName}>{workspaceName}</span> : null}
+      {onStart && (
+        <button type="button" className={shell.titleBtn} onClick={onStart} title={t('plotter.start.buttonTitle')} data-testid="plotter-start-button">
+          {t('plotter.start.button')}
+        </button>
+      )}
       <div className={shell.titleTabs}>
         <PillTabs items={workspaces} value={workspace} onChange={onWorkspaceChange} ariaLabel={t('header.workspaceNav')} />
       </div>

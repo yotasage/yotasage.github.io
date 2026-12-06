@@ -187,40 +187,38 @@ export async function runRace(browser, base) {
     await whenIdle(page);
     const saved = await readState(page);
     const savedSel = saved.selectedTraceId;
-    const pickIdx = saved.traces.findIndex((t) => t.id !== savedSel && t.visible !== false);
-    const pick = saved.traces[pickIdx];
-    if (!pick) { expect('race: setup, a second trace to pick', ['the example has one trace']); return; }
 
-    // Reload with the restore held back 2.5 s; pick the other trace and type its Y gain at once.
+    // X1: the page opens empty until the restore lands, so there is no trace to pick then (before X1 the first
+    // example was there). The race now: with the restore held back 2.5 s, the start screen must not flash, and an
+    // edit of the Figure made at once (the X label in the Inspector) lands on the restored session.
     await page.evaluate(() => { window.name = 'race'; });
     await context.addInitScript(() => { if (window.name === 'race') window.__plotterRestoreDelay = 2500; });
     const t0 = Date.now();
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector(CANVAS, { timeout: 20000 });
-    await page.evaluate(() => document.querySelector('[data-testid=sidebar-tab-traces]')?.click());
-    await page.locator('[data-testid=plotter-trace-inspect]').nth(pickIdx).click();
-    const gain = page.locator(`${INS} [data-testid=plotter-inspector-ygain]`);
-    await gain.waitFor({ timeout: 8000 });
-    await gain.click();
+    const xlabel = page.locator(`${INS} [data-testid=plotter-figure-xlabel]`);
+    await xlabel.waitFor({ timeout: 8000 });
+    const startDuring = await page.locator('[data-testid=plotter-start]').count();
+    // Real key presses: what the visitor does after the first key or pointer press is what the page replays (F53).
+    await xlabel.click();
     await page.keyboard.press('Control+a');
-    await page.keyboard.type('3');
-    await gain.press('Enter');
+    await page.keyboard.type('Edited during the restore');
+    await xlabel.press('Enter');
+    await page.evaluate(() => document.activeElement?.blur?.());
     const editedAfter = Date.now() - t0;
-    // Then wait for the restore and its autosave.
     const st = await waitFor(page, async () => {
       const s = await readState(page);
-      return s?.figure?.title === 'Restored by the autosave' && s.traces.find((t) => t.id === pick.id)?.yGain === 3 ? s : false;
+      return s?.figure?.title === 'Restored by the autosave' && s.figure.xLabel === 'Edited during the restore' ? s : false;
     }, 15000);
     const last = st || (await readState(page));
-    const header = await page.locator('[data-testid=plotter-inspector-title]').innerText().catch(() => '');
-    expect('race (F53): a trace picked and edited during the restore after a reload keeps the edit and the selection', [
+    expect('race (F53, X1): a Figure edit during the restore after a reload lands on the restored session; no start screen meanwhile', [
       editedAfter < 2500 ? '' : `the edit took ${editedAfter} ms, after the restore (the race was not reached)`,
+      startDuring === 0 ? '' : 'the start screen showed while the restore was held',
       last?.figure?.title === 'Restored by the autosave' ? '' : `the restore was lost (title "${last?.figure?.title}")`,
-      last?.traces.find((t) => t.id === pick.id)?.yGain === 3 ? '' : `Y gain of the picked trace is ${last?.traces.find((t) => t.id === pick.id)?.yGain}`,
-      (last?.traces.find((t) => t.id === savedSel)?.yGain ?? 1) === 1 ? '' : 'the restored selection got the edit',
-      last?.selectedTraceId === pick.id ? '' : `selected ${last?.selectedTraceId}, picked ${pick.id}`,
-      header.endsWith(pick.label) ? '' : `Inspector header "${header}"`,
-    ], `edited ${editedAfter} ms after the reload, restore held 2500 ms; ${pick.label} has Y gain 3, the title came back`);
+      last?.figure?.xLabel === 'Edited during the restore' ? '' : `X label "${last?.figure?.xLabel}"`,
+      last?.selectedTraceId === savedSel ? '' : `selected ${last?.selectedTraceId}, saved ${savedSel}`,
+      (await page.locator('[data-testid=plotter-start]').count()) === 0 ? '' : 'the start screen is over the restored session',
+    ], `edited ${editedAfter} ms after the reload, restore held 2500 ms; the title came back with the new X label`);
   } finally {
     await closeArea('race', context, page);
   }

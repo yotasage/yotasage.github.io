@@ -12,7 +12,7 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright-core';
 import { OUT } from './lib.mjs';
-import { CANVAS, ROUTE, launchBrowser, openFiles, showFigure, startSite } from './ui-lib.mjs';
+import { CANVAS, ROUTE, START, launchBrowser, openFiles, showFigure, startExample, startSite } from './ui-lib.mjs';
 import { PERF_INIT, driveFrames, firstLoadJs, frameStats, longTasks, median, memoryNow, ms, now, startIsolatedProxy, waitSave, withLimit } from './perf-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -46,6 +46,8 @@ async function gotoPlotter(p, b = base) {
   await p.page.goto(b + ROUTE, { waitUntil: 'load', timeout: 30000 });
   await p.page.waitForSelector(CANVAS, { timeout: 20000 });
   await waitSave(p.page, 0, 10000); // the page's first autosave, 800 ms after it mounts
+  // X1: the page opens on the start screen; the rows start from the first example, as the page did on load before.
+  await startExample(p.page);
 }
 /** Opens `file` through the Data tab; returns `{ t0, loadedAt, drawnAt, wall, save }` in page time (loadedAt: the
  * "Loaded" toast appears; drawnAt: two animation frames later, when the base canvas effect of that commit has run),
@@ -77,19 +79,26 @@ const FR = (v) =>
   (v.coreFrames ? `; ${v.host} frame.ms p50 ${ms(v.core50)} p95 ${ms(v.core95)} (${v.coreFrames} frames)` : '');
 const ROWS = [
   {
-    id: 'B-START', what: 'Cold start to the drawn example (no start screen yet: the preset is drawn on load)', fixture: '—', budget: '≤ 1.5 s',
+    // X1: cold start → the start screen's first example card shows → clicked at once → the figure is drawn. Until X1
+    // the preset was drawn on load (no start screen); `drawn` is page time from navigation, the click included.
+    id: 'B-START', what: 'Cold start to an interactive example (start screen card clicked, figure drawn)', fixture: '—', budget: '≤ 1.5 s',
     key: 'drawn', judge: (v) => v.drawn <= 1500,
-    show: (v) => `drawn ${ms(v.drawn)} (FCP ${ms(v.fcp)}, load ${ms(v.load)})`,
+    show: (v) => `drawn ${ms(v.drawn)} (card shown ${ms(v.card)}, FCP ${ms(v.fcp)}, load ${ms(v.load)})`,
     async measure() {
       const p = await newPage(base, { watchDraw: true });
       try {
-        await p.page.goto(base + ROUTE, { waitUntil: 'load', timeout: 30000 });
-        await p.page.waitForFunction(() => window.__drawnAt !== null, null, { timeout: 30000, polling: 100 });
-        return await p.page.evaluate(() => ({
+        await p.page.goto(base + ROUTE, { waitUntil: 'commit', timeout: 30000 });
+        const card = p.page.locator(`${START} [data-testid=plotter-start-examples] button`).first();
+        await card.waitFor({ state: 'visible', timeout: 30000 });
+        const cardAt = await p.page.evaluate(() => performance.now());
+        await card.click();
+        await p.page.waitForFunction(() => window.__drawnAt !== null, null, { timeout: 30000, polling: 50 });
+        return await p.page.evaluate((c) => ({
           drawn: window.__drawnAt,
+          card: c,
           fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? NaN,
           load: performance.getEntriesByType('navigation')[0]?.loadEventEnd ?? NaN,
-        }));
+        }), cardAt);
       } finally { await closePage(p); }
     },
   },

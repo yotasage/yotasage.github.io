@@ -11,6 +11,7 @@ import type { FigureView } from '../figureView';
 import type { CursorSnapMode, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
+import { RECENT_LIMITS } from '../storage/recent';
 import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
 import {
   ANALYSIS_KINDS,
@@ -31,7 +32,7 @@ const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', 'ws'];
 const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'datasetShell', 'sliceDigital', 'minimap', 'export',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -126,6 +127,22 @@ export function checkRequest(raw: unknown): Checked<Request> {
       return done(s, { v, type, seq: s.count('seq') });
     case 'datasetShell':
       return done(s, { v, type, job: s.count('job'), datasetId: s.id('datasetId') ?? '' });
+    case 'recent.list':
+      return done(s, { v, type, job: s.count('job') });
+    case 'recent.add':
+      return done(s, {
+        v,
+        type,
+        job: s.count('job'),
+        datasetId: s.id('datasetId') ?? '',
+        name: s.str('name', RECENT_LIMITS.maxName),
+        size: s.count('size'),
+        format: s.str('format', RECENT_LIMITS.maxFormat),
+      });
+    case 'recent.open':
+      return done(s, { v, type, job: s.count('job'), id: s.id('id') ?? '' });
+    case 'recent.remove':
+      return done(s, { v, type, job: s.count('job'), id: s.id('id', true) });
     case 'export': {
       const job = s.count('job');
       const format = s.pick('format', EXPORT_FORMATS);

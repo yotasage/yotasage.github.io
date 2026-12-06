@@ -92,6 +92,8 @@ export interface LoaderDeps {
   replace(shells: DatasetShell[]): void;
   setBusy(busy: boolean): void;
   toast(text: string): void;
+  /** A file read: added to recent files (X1). */
+  remember?(shell: DatasetShell, name: string, size: number): void;
 }
 
 /** The reader options a fix of an import error sets (as `fixOptions` of lib/waveforms/stream/csv.ts). */
@@ -252,6 +254,7 @@ export class FileLoader {
         onPreview: (p) => this.set({ loading: { ...(this.state.loading ?? loading), preview: { rows: p.rows, estRows: p.estRows, width: p.width, lanes: p.lanes } } }),
       });
       this.files.set(r.dataset.id, { file, companion: opts.companion });
+      this.deps.remember?.(r.dataset, file.name, loading.total);
       return r;
     } catch (err) {
       const e = err as { code?: unknown; params?: unknown };

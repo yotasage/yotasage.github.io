@@ -17,6 +17,7 @@ import type { LayoutSnapshot } from '../render/snapshot';
 import type { SiteShade, CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../validate';
 import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
+import { RECENT_LIMITS, checkRecentInfos, type RecentInfo } from '../storage/recent';
 import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
 
 
@@ -174,6 +175,11 @@ export type Request =
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
   | { v: number; type: 'store.restore'; job: number; legacy: string[] }
+  /** Recent files (X1, storage/recent.ts): the list; a file just read added; one opened again; one or all (`null`) removed. */
+  | { v: number; type: 'recent.list'; job: number }
+  | { v: number; type: 'recent.add'; job: number; datasetId: string; name: string; size: number; format: string }
+  | { v: number; type: 'recent.open'; job: number; id: string }
+  | { v: number; type: 'recent.remove'; job: number; id: string | null }
   /** What the page keeps of a dataset the core read, restored or changed (`shellOf`: no sample arrays, P3c3b). */
   | { v: number; type: 'datasetShell'; job: number; datasetId: string }
   /**
@@ -301,6 +307,8 @@ export type Reply =
   | { v: number; type: 'series'; job: number; series: SeriesPart[] }
   | { v: number; type: 'fftHandoff'; job: number; value: FftHandoffBuild }
   | { v: number; type: 'stored'; job: number; ms: number; bytes: number; written: number; clearedLegacy: boolean }
+  /** The recent files after a `recent.*` request; `opened`: the dataset `recent.open` added (announced by `meta`). */
+  | { v: number; type: 'recent'; job: number; entries: RecentInfo[]; added?: boolean; opened?: string }
   | { v: number; type: 'datasetShell'; job: number; dataset: DatasetShell }
   /** An export: `text` (cut at `opts.limit`, `length` the whole), `bytes` (PDF, ZIP), `blob` (PNG) or `image` (preview). */
   | { v: number; type: 'exported'; job: number; text?: string; length?: number; bytes?: Uint8Array; blob?: Blob; image?: { width: number; height: number } }
@@ -340,7 +348,7 @@ export interface Checked<T> {
 export const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -553,6 +561,14 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       s.count('job');
       s.count('bytes');
       break;
+    case 'recent': {
+      s.count('job');
+      const entries = own(o, 'entries');
+      if (!Array.isArray(entries) || entries.length > RECENT_LIMITS.maxEntries || checkRecentInfos(entries).length !== entries.length) s.c.fix('entries', 'not a list of recent files');
+      const opened = own(o, 'opened');
+      if (opened !== undefined && (typeof opened !== 'string' || opened.length === 0 || opened.length > L.maxId)) s.c.fix('opened', 'not an id');
+      break;
+    }
     case 'restored': {
       s.count('job');
       const json = own(o, 'json');

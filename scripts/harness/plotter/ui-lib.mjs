@@ -80,7 +80,7 @@ export async function launchBrowser(args = []) {
 export const LAYOUT_KEY = 'ys.plotter.layout.v1';
 export const INSPECTOR_OPEN = '{"rightOpen":true}';
 
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null, layout = INSPECTOR_OPEN, mobile = false } = {}) {
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null, layout = INSPECTOR_OPEN, mobile = false, start = 'example' } = {}) {
   // `mobile` (U5a): a phone as the shots emulate it: touch, `isMobile` and DPR 3.
   const context = await browser.newContext({ viewport, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   if (layout) await context.addInitScript(([k, v]) => { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, v); } catch { /* opaque origin */ } }, [LAYOUT_KEY, layout]);
@@ -104,7 +104,29 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
   const kind = await waitFor(page, () => page.evaluate(() => window.__plotter?.kind ?? null), 12000);
   if (kind !== HOST) throw new Error(`the page runs its data core on ${kind || 'no host'}, not ${HOST}`);
   await whenIdle(page);
+  // X1: a page without data shows the start screen; the areas written before it start from the first example, as the
+  // page did on load until then (`start: 'keep'` leaves the start screen).
+  if (start === 'example') await startExample(page);
   return { context, page };
+}
+
+export const START = '[data-testid=plotter-start]';
+
+/** Clicks the start screen's first example card when the start screen shows, and waits until it is drawn. */
+export async function startExample(page, index = 0) {
+  if (!(await page.locator(START).isVisible().catch(() => false))) return false;
+  const card = page.locator(`${START} [data-testid=plotter-start-examples] button`).nth(index);
+  await card.waitFor({ state: 'visible', timeout: 15000 });
+  const before = await readState(page);
+  await card.click();
+  await page.locator(START).waitFor({ state: 'detached', timeout: 10000 });
+  await settle(page, before, (st) => (st?.traces?.length ?? 0) > 0, 4000);
+  await whenIdle(page);
+  // The page moved the focus to the plot; the areas start as before X1, with nothing focused and the keyboard's
+  // starting point at the top (a click on the title bar's heading, then blur).
+  await page.locator('[data-testid=plotter-title-bar] h1').click().catch(() => {});
+  await page.evaluate(() => document.activeElement?.blur?.());
+  return true;
 }
 
 /** Records the storage the area left (localStorage, sessionStorage, IndexedDB names), then closes the context. */
