@@ -11,6 +11,7 @@ import {
 } from './PlotterRegions';
 import type { PlotterController } from './usePlotterController';
 import { useShellLayout } from './useShellLayout';
+import { IconDockDown, IconDockUp } from './PlotterIcons';
 import type { SplitterProps } from './useShellLayout';
 
 function Splitter({ label, props }: { label: string; props: SplitterProps }) {
@@ -77,9 +78,7 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
             title={L.dockOpen ? t('plotter.shell.dockClose') : t('plotter.shell.dockOpen')}
             onClick={() => L.setDockOpen(!L.dockOpen)}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={L.dockOpen ? 'm4 6 4 4 4-4' : 'm4 10 4-4 4 4'} />
-            </svg>
+            {L.dockOpen ? <IconDockDown /> : <IconDockUp />}
           </button>
         </div>
       </main>

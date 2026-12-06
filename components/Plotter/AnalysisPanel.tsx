@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, Lock, TableProperties, XCircle } from './StudioIcons';
+import { IconArrowDownRight as ArrowDownRight, IconArrowUpRight as ArrowUpRight, IconCheckCircle as CheckCircle2, IconLock as Lock, IconTableProperties as TableProperties, IconXCircle as XCircle } from './PlotterIcons';
 import { useRef, useState } from 'react';
 import {
   IconChart as BarChart3,

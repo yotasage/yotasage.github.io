@@ -1,17 +1,11 @@
 // More English plotter strings (the Studio); the Norwegian ones are in plotterStudioNb.ts (P5).
 export const en = {
-  'plotter.studio.toolRail': 'Tools',
-  'plotter.studio.toolSpan': 'Shaded Span',
   'plotter.studio.leftDrawer': 'Data & Traces',
   'plotter.studio.rightDrawer': 'Inspector',
   'plotter.studio.commandPalette': 'Command Palette',
   'plotter.studio.commandSearch': 'Search commands, presets, modes, themes…',
   'plotter.studio.noCommands': 'No matching commands.',
-  'plotter.studio.fullscreen': 'Fullscreen Canvas (F)',
-  'plotter.studio.exitFullscreen': 'Exit Fullscreen (Esc)',
   'plotter.studio.minimapLabel': 'Overview Minimap — drag or resize viewport window',
-  'plotter.studio.zoomPrev': 'Previous Zoom (Alt+Left)',
-  'plotter.studio.zoomNext': 'Next Zoom (Alt+Right)',
   'plotter.studio.middlePanHint': 'Middle-drag: pan • Ctrl+Wheel: zoom X • Alt+Wheel: zoom Y • Shift+Wheel: pan X • Wheel over an axis: zoom that axis',
   'plotter.studio.scrubHint': 'Drag horizontally or hold Alt + scroll to adjust (Shift = 10×)',
   'plotter.studio.peakLeft': 'Prev Peak',

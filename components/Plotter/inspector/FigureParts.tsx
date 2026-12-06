@@ -12,7 +12,7 @@ import SiNumberInput from '../SiNumberInput';
 import { useI18n } from '../../../lib/ui/i18n';
 import { hasSubplotYLimits } from '../../../lib/plotter/history';
 import { LEGEND_POSITION_OPTIONS, legendPositionPatch, legendPositionShown } from '../../../lib/plotter/legend';
-import { parseEngNumber, type FigureConfig, type TickFormatMode } from '../../../lib/plotter/types';
+import { PLOT_THEMES, parseEngNumber, type FigureConfig, type PlotThemeChoice, type TickFormatMode } from '../../../lib/plotter/types';
 import {
   deleteCustomStylePreset,
   loadCustomStylePresets,
@@ -108,6 +108,15 @@ export default function FigureParts({ p, render }: { p: InspectorProps; render: 
           value={legendPositionShown(figure)}
           onChange={(v) => up(legendPositionPatch(v))}
           options={LEGEND_POSITION_OPTIONS.map((o) => [o.value, t(o.labelKey)] as const)}
+        />
+      </Field>
+      <Field label={t('plotter.tb.theme')}>
+        <PlSelect
+          testId="plotter-theme-select"
+          ariaLabel={t('plotter.tb.theme')}
+          value={figure.theme}
+          onChange={(v) => up({ theme: v as PlotThemeChoice })}
+          options={[['auto', t('plotter.theme.auto')] as const, ...Object.values(PLOT_THEMES).map((th) => [th.id, th.name] as const)]}
         />
       </Field>
       <Field label={t('plotter.style.aspect')}>

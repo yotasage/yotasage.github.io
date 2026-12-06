@@ -26,13 +26,16 @@ const THEMES = [['light', 'light'], ['dark', 'dark'], ['hc', 'hc']]; // [file na
 // --- page helpers: clicks and choices through the DOM, so a control works at every width even when a drawer or the
 // phone layout puts it out of view (Playwright's actionability checks would wait for it to scroll into reach).
 const jsClick = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
-// The plotter's own select (U2b) opens with a click and its option is clicked; native lists (toolbar) are set directly.
+// The plotter's own select (U2b) and the toolbar's menus (U3a) open with a click and their item is clicked; native lists are set directly.
 const choose = async (page, sel, value) => {
   const native = await page.evaluate((s0) => document.querySelector(s0)?.tagName === 'SELECT', sel);
   if (native) return page.locator(sel).first().selectOption(String(value), { force: true, timeout: 5000 });
   await jsClick(page, sel);
-  await page.waitForSelector(`[role=listbox] [role=option][data-value="${value}"]`, { state: 'attached', timeout: 5000 });
-  await jsClick(page, `[role=listbox] [role=option][data-value="${value}"]`);
+  // A toolbar menu (U3a) lists menuitemradio items; the plotter's own select lists options.
+  const menu = await page.evaluate((s0) => document.querySelector(s0)?.getAttribute('aria-haspopup') === 'menu', sel);
+  const item = menu ? `[role=menu] [role=menuitemradio][data-value="${value}"]` : `[role=listbox] [role=option][data-value="${value}"]`;
+  await page.waitForSelector(item, { state: 'attached', timeout: 5000 });
+  await jsClick(page, item);
 };
 const dataTab = async (page) => { await jsClick(page, '[data-testid=sidebar-tab-data]'); await page.waitForSelector('[data-testid=plotter-data-panel]', { state: 'attached', timeout: 5000 }); };
 const tracesTab = async (page) => { await jsClick(page, '[data-testid=sidebar-tab-traces]'); await page.waitForSelector('[data-testid=plotter-traces-sidebar]', { state: 'attached', timeout: 5000 }); };

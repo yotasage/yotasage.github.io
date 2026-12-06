@@ -3,7 +3,7 @@
  * coordinates, badge reset) and the right panel's (cursor settings, marker shape, peak/pit jumps) properties (F22).
  */
 
-import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, Trash2 } from '../StudioIcons';
+import { IconArrowDownLeft as ArrowDownLeft, IconArrowDownRight as ArrowDownRight, IconArrowUpLeft as ArrowUpLeft, IconArrowUpRight as ArrowUpRight, IconTrash as Trash2 } from '../PlotterIcons';
 import ColorSwatchPicker from '../ColorSwatchPicker';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';

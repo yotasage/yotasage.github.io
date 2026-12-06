@@ -5,7 +5,7 @@
 // Inspector tab any more and the right panel no Properties/Figure tabs. Norwegian: the header and section names.
 
 import { expect, section } from './lib.mjs';
-import { CANVAS, closeArea, hover, openArea, readState, settle, waitFor, whenIdle } from './ui-lib.mjs';
+import { CANVAS, choose, closeArea, hover, openArea, readState, settle, waitFor, whenIdle } from './ui-lib.mjs';
 
 const INS = '[data-testid=plotter-right-inspector]';
 const ORDER = ['appearance', 'data', 'axes', 'mode', 'advanced'];
@@ -84,11 +84,16 @@ export async function runInspector(browser, base) {
     expect('Figure › Mode: the mini-FFT switch edits the figure and Ctrl+Z restores it', [st.ok ? '' : 'no change', un.ok ? '' : 'Ctrl+Z did not restore it']);
 
     b = await readState(page);
-    const nBm = (s) => (s.figure.bookmarks ?? []).length;
-    await page.locator(`${INS} [data-testid=plotter-inspector-section-advanced] [data-testid=plotter-save-bookmark]`).first().click();
-    st = await settle(page, b, (s) => nBm(s) === nBm(b) + 1);
-    un = await undo(page, (s) => nBm(s) === nBm(b));
-    expect('Figure › Advanced: saving a view bookmark edits the figure and Ctrl+Z removes it', [st.ok ? '' : `${nBm(st.state)} bookmarks`, un.ok ? '' : 'Ctrl+Z did not remove it']);
+    const theme0 = b.figure.theme;
+    const theme1 = theme0 === 'dark-scope' ? 'ieee-paper' : 'dark-scope';
+    // Scrolled to first and left to settle: the list closes when the panel scrolls under it (PlSelect).
+    const themeSel = page.locator(`${INS} [data-testid=plotter-theme-select]`);
+    await themeSel.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await choose(themeSel, theme1);
+    st = await settle(page, b, (s) => s.figure.theme === theme1);
+    un = await undo(page, (s) => s.figure.theme === theme0);
+    expect('Figure › Appearance: the plot theme (a toolbar list before U3a) edits the figure and Ctrl+Z restores it', [st.ok ? '' : `theme ${st.state.figure.theme}`, un.ok ? '' : 'Ctrl+Z did not restore it']);
 
     // A collapsed section stays collapsed after a reload (ys.plotter.inspector.v1).
     await page.click('[data-testid=plotter-inspector-toggle-axes]');

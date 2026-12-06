@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight } from './StudioIcons';
+import { IconArrowDownLeft as ArrowDownLeft, IconArrowDownRight as ArrowDownRight, IconArrowUpLeft as ArrowUpLeft, IconArrowUpRight as ArrowUpRight } from './PlotterIcons';
 import { useEffect, useRef } from 'react';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { formatEng } from '../../lib/plotter/types';

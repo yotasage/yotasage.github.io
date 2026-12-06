@@ -41,42 +41,6 @@
   min-width: 0;
 }
 
-.stageToolbarStack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.42rem 0.65rem;
-  border-bottom: 1px solid var(--pl-line);
-  background: var(--pl-well);
-  border-radius: var(--pl-radius-ctrl);
-}
-
-.toolbarTopRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-  width: 100%;
-}
-
-.toolbarTopRight {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.toolbarSecondRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-  padding-top: 0.3rem;
-  border-top: 1px solid var(--pl-line);
-}
-
 .stageBodyRow {
   display: flex;
   align-items: stretch;
@@ -85,69 +49,6 @@
   flex: 1 1 auto;
 }
 
-/* Slim Adobe-style Vertical Tool Rail */
-.toolRail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.22rem;
-  padding: 0.32rem 0.24rem;
-  background: var(--pl-well);
-  border: 1px solid var(--pl-line);
-  border-radius: var(--pl-radius-ctrl);
-  flex: 0 0 auto;
-}
-
-.toolRailBtn {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: var(--pl-radius-s);
-  background: transparent;
-  color: var(--pl-ink-2);
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-}
-
-.toolRailBtn:hover {
-  background: var(--pl-panel);
-  color: var(--pl-ink);
-  border-color: var(--pl-line);
-}
-
-.toolRailBtnActive {
-  background: var(--pl-accent);
-  color: var(--pl-on-accent);
-  border-color: var(--pl-accent);
-  box-shadow: var(--pl-shadow-accent);
-}
-
-.toolRailBtnActive:hover {
-  background: var(--pl-accent);
-  color: var(--pl-on-accent);
-}
-
-.toolRailDivider {
-  width: 18px;
-  height: 1px;
-  background: var(--pl-line);
-  margin: 0.18rem 0;
-}
-
-.toolRailKbd {
-  position: absolute;
-  right: 2px;
-  bottom: 1px;
-  font-size: 0.54rem;
-  font-weight: 700;
-  opacity: 0.72;
-  pointer-events: none;
-  font-family: var(--font-mono, ui-monospace, monospace);
-}
 
 /* Fluid Canvas Viewport */
 .canvasColumn {
@@ -789,19 +690,6 @@
 @media (max-width: 640px) {
   .stageBodyRow {
     flex-direction: column;
-  }
-
-  .toolRail {
-    flex-direction: row;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding: 0.25rem 0.35rem;
-  }
-
-  .toolRailDivider {
-    width: 1px;
-    height: 18px;
-    margin: 0 0.15rem;
   }
 
   .canvasViewport {

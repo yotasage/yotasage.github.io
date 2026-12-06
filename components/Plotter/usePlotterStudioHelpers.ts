@@ -17,6 +17,7 @@ import {
 } from '../../lib/plotter/types';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
+import { keyHint } from '../../lib/plotter/keys';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 export interface StudioCommandItem {
   id: string;
@@ -171,18 +172,18 @@ export function buildStudioCommands(opts: {
   presetItems: Array<{ id: string; label: string }>;
 }): StudioCommandItem[] {
   const cmds: StudioCommandItem[] = [
-    { id: 'reset-zoom', label: 'Reset Zoom / Fit All Data', category: 'View', shortcut: 'R', run: opts.onResetZoom },
-    { id: 'toggle-cursors', label: 'Toggle A/B Vertical Cursors', category: 'Measure', shortcut: 'C', run: opts.onToggleCursors },
+    { id: 'reset-zoom', label: 'Reset Zoom / Fit All Data', category: 'View', shortcut: keyHint('view.fit'), run: opts.onResetZoom },
+    { id: 'toggle-cursors', label: 'Toggle A/B Vertical Cursors', category: 'Measure', shortcut: keyHint('cursors.toggle'), run: opts.onToggleCursors },
     { id: 'toggle-y-cursors', label: 'Toggle Y1/Y2 Horizontal Cursors', category: 'Measure', run: opts.onToggleYCursors },
-    { id: 'toggle-grid', label: 'Toggle Major Grid', category: 'View', shortcut: 'G', run: opts.onToggleGrid },
+    { id: 'toggle-grid', label: 'Toggle Major Grid', category: 'View', shortcut: keyHint('grid.toggle'), run: opts.onToggleGrid },
     { id: 'toggle-mini-fft', label: 'Toggle Live Mini-FFT Spectrum Dock', category: 'Analysis', run: opts.onToggleMiniFft },
-    { id: 'fullscreen', label: 'Toggle Fullscreen Canvas', category: 'View', shortcut: 'F', run: opts.onToggleFullscreen },
+    { id: 'fullscreen', label: 'Toggle Fullscreen Canvas', category: 'View', shortcut: keyHint('view.fullscreen'), run: opts.onToggleFullscreen },
     { id: 'export', label: 'Open Export Studio (PNG / SVG / PDF / Python / ZIP)', category: 'Export', run: opts.onOpenExport },
-    { id: 'copy-png', label: 'Copy High-DPI PNG to Clipboard', category: 'Export', shortcut: 'Ctrl+Shift+C', run: opts.onCopyPng },
+    { id: 'copy-png', label: 'Copy High-DPI PNG to Clipboard', category: 'Export', shortcut: keyHint('file.copyPng'), run: opts.onCopyPng },
     { id: 'data-table', label: 'Inspect Raw Waveform Data Table', category: 'Data', run: opts.onOpenDataTable },
-    { id: 'shortcuts', label: 'Show Keyboard Shortcuts', category: 'Help', shortcut: '?', run: opts.onOpenShortcuts },
-    { id: 'undo', label: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', run: opts.onUndo },
-    { id: 'redo', label: 'Redo', category: 'Edit', shortcut: 'Ctrl+Y', run: opts.onRedo },
+    { id: 'shortcuts', label: 'Show Keyboard Shortcuts', category: 'Help', shortcut: keyHint('help.shortcuts'), run: opts.onOpenShortcuts },
+    { id: 'undo', label: 'Undo', category: 'Edit', shortcut: keyHint('edit.undo'), run: opts.onUndo },
+    { id: 'redo', label: 'Redo', category: 'Edit', shortcut: keyHint('edit.redo'), run: opts.onRedo },
   ];
 
   const modes: Array<[PlotMode, string]> = [

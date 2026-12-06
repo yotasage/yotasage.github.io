@@ -4,7 +4,7 @@
  * first use). Replaces the left panel's Inspector tab and the right panel's Properties and Figure tabs (F22).
  */
 
-import { ChevronLeft, ChevronRight } from './StudioIcons';
+import { IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight } from './PlotterIcons';
 import { InspectorBody } from './lazy';
 import { itemColours, resolveTarget, spanHex, type InspectorProps, type InspectorTarget } from './inspector/types';
 import { sharedValue } from '../../lib/plotter/inspectorState';

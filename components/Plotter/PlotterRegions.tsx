@@ -55,50 +55,12 @@ export function PlotterLeftRegion({ c }: RegionProps) {
   );
 }
 
-/** Toolbar: tools, mode, theme, snap, undo/redo, view history, export, fullscreen. */
+/** Toolbar: the one row of design.md §4 (U3a): File, View, Tools, Cursors and grid, Scale and the right end. */
 export function PlotterToolbarRegion({ c }: RegionProps) {
-  const { sess, ui, edits } = c;
-  const { figure, cursors, stage: history } = sess;
-  return (
-    <PlotStageToolbar
-      figure={figure}
-      cursors={cursors}
-      tool={ui.tool}
-      snapMode={cursors.snapMode ?? 'free'}
-      isPaperPreview={edits.isPaperPreview}
-      isFullscreen={ui.isFullscreen}
-      leftCollapsed={ui.leftCollapsed}
-      rightCollapsed={ui.rightCollapsed}
-      totalPinsAndNotes={figure.markers.length + figure.annotations.length + figure.spans.length}
-      canUndo={history.canUndo}
-      canRedo={history.canRedo}
-      undoTitle={history.undoTitle}
-      redoTitle={history.redoTitle}
-      canZoomBack={history.canZoomBack}
-      canZoomForward={history.canZoomForward}
-      copiedPng={ui.copiedPng}
-      onToolChange={ui.setTool}
-      onTogglePaperPreview={edits.togglePaperPreview}
-      onToggleFullscreen={() => ui.setIsFullscreen((v) => !v)}
-      onToggleLeftDrawer={() => ui.setLeftCollapsed((v) => !v)}
-      onToggleRightDrawer={() => ui.setRightCollapsed((v) => !v)}
-      onOpenCommandPalette={() => ui.setPaletteOpen(true)}
-      onUpdateFigure={sess.updateFigure}
-      onUpdateCursors={sess.updateCursors}
-      onClearSelection={() => ui.handleSelectCanvasItem(null)}
-      onUndo={history.onUndo}
-      onRedo={history.onRedo}
-      onZoomBack={history.onZoomBack}
-      onZoomForward={history.onZoomForward}
-      onResetZoom={sess.resetView}
-      onCopyPng={edits.handleCopyPng}
-      onOpenExport={() => ui.setExportOpen(true)}
-      onOpenShortcuts={() => ui.setShortcutsOpen(true)}
-    />
-  );
+  return <PlotStageToolbar c={c} />;
 }
 
-/** Footer below the canvas: the readout bar with reset and Send to FFT (the status line's place in U3); the selection's fields are in the Inspector (U2b). */
+/** Footer below the canvas: the readout bar with Send to FFT (Fit is the toolbar's, U3a) (the status line's place in U3); the selection's fields are in the Inspector (U2b). */
 export function PlotterFooterRegion({ c }: RegionProps) {
   const { sess, ui, edits } = c;
   return (
@@ -112,7 +74,6 @@ export function PlotterFooterRegion({ c }: RegionProps) {
       hoveredTraceLabel={null}
       hoverReadout={null}
       fftStatus={ui.fftStatus}
-      onResetZoom={sess.resetView}
       onSendToFft={edits.handleSendToFft}
     />
   );

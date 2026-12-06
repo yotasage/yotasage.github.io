@@ -30,7 +30,7 @@ export async function runLazy(browser, base) {
     lazyFetched += await open('analysis panel (under the plot)', async () => {}, '[data-testid=plotter-tab-matrix]');
     lazyFetched += await open('Shortcuts sheet', () => page.click('[data-testid=plotter-open-shortcuts]'), '[data-testid=plotter-shortcuts-modal]');
     await escape('[data-testid=plotter-shortcuts-modal]');
-    lazyFetched += await open('command palette', () => page.click('[data-testid=plotter-open-palette]'), '[data-testid=plotter-command-search]');
+    lazyFetched += await open('command palette', async () => { await page.click('[data-testid=plotter-tb-more]'); await page.click('[data-testid=plotter-open-palette]'); }, '[data-testid=plotter-command-search]');
     await escape('[data-testid=plotter-command-palette]');
     lazyFetched += await open('Export dialog', () => page.click('[data-testid=plotter-open-export]'), '[data-testid=export-download-btn]');
     await escape('[data-testid=plotter-export-modal]');

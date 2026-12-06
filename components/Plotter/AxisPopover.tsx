@@ -1,4 +1,4 @@
-import { X } from './StudioIcons';
+import { IconX as X } from './PlotterIcons';
 import { FigureConfig } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';

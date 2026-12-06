@@ -1,4 +1,4 @@
-import { Search } from './StudioIcons';
+import { IconSearch as Search } from './PlotterIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';

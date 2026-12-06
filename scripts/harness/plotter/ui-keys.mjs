@@ -3,7 +3,7 @@
 // pointer's place when it is over the plot and pick a tool otherwise (F29): recorded as NOTE lines.
 
 import { expect, note, section, skip } from './lib.mjs';
-import { BROWSER, STAGE, activeTool, closeArea, hover, openArea, readState, settle, toasts, waitFor } from './ui-lib.mjs';
+import { BROWSER, STAGE, activeTool, choose, closeArea, hover, openArea, readState, settle, toasts, valueOf, waitFor } from './ui-lib.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -33,10 +33,10 @@ export async function runKeys(browser, base) {
     expect('G: grid on/off', [r.ok ? '' : `showGrid stayed ${r.state.figure.showGrid}`]);
 
     const snapSel = page.locator('[data-testid=plotter-snap-select]');
-    const s0 = await snapSel.inputValue();
+    const s0 = await valueOf(snapSel);
     await blur();
     await page.keyboard.press('s');
-    const s1 = await waitFor(page, async () => { const v = await snapSel.inputValue(); return v !== s0 ? v : null; }, 2000);
+    const s1 = await waitFor(page, async () => { const v = await valueOf(snapSel); return v !== s0 ? v : null; }, 2000);
     expect('S: cycle snap', [s1 ? '' : `snap stayed ${s0}`], `${s0} → ${s1}`);
 
     const stage = page.locator(STAGE);
@@ -136,7 +136,7 @@ export async function runKeys(browser, base) {
 
     // Marker keys with a marker selected (M over the plot selects the new one). Snap to the closest trace first, so
     // the marker sits on a trace and [ ] can search it.
-    await page.locator('[data-testid=plotter-snap-select]').selectOption('closest');
+    await choose(page.locator('[data-testid=plotter-snap-select]'), 'closest');
     await page.click('[data-testid=plotter-tool-cursors]');
     await hover(page, 0.3, 0.5);
     const m = await press('m', (s) => s.figure.markers.length > 0);

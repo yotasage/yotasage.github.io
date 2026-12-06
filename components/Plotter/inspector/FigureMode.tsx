@@ -2,11 +2,11 @@
  * Inspector › Figure › Mode and Advanced (U2b). Mode shows only the settings of the mode on the plot
  * (`modeSettingGroups`): eye (trace, UI, offset, span, render style, palette, mask), histogram (trace, bins, density,
  * Gaussian), X-Y (X source), and in the time modes the mini-FFT, the waterfall offset and the protocol decoders.
- * Advanced: new spans and reference lines with their lists, and the view bookmarks (a toolbar popover in U3).
+ * Advanced: new spans and reference lines with their lists (the view bookmarks are the toolbar's popover, U3a).
  */
 
 import { useState } from 'react';
-import { Bookmark, Plus, Trash2 } from '../StudioIcons';
+import { IconPlus as Plus, IconTrash as Trash2 } from '../PlotterIcons';
 import { IconX as X } from '../PlotterIcons';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
@@ -213,7 +213,6 @@ export function FigureAdvanced({ p }: { p: InspectorProps }) {
   const [spanLabel, setSpanLabel] = useState('');
   const [refVal, setRefVal] = useState('0');
   const [refLabel, setRefLabel] = useState('');
-  const bookmarks = figure.bookmarks ?? [];
 
   const addSpan = (orientation: 'v' | 'h') => {
     const a = parseEngNumber(spanFrom);
@@ -285,28 +284,6 @@ export function FigureAdvanced({ p }: { p: InspectorProps }) {
         </div>
       )}
 
-      <Field label={t('plotter.studio.bookmarks')} group>
-        <button
-          type="button"
-          className={styles.toolBtn}
-          data-testid="plotter-save-bookmark"
-          onClick={() => up({ bookmarks: [...bookmarks, { id: `bm_${Date.now().toString(36)}`, name: `View ${bookmarks.length + 1}`, xLim: figure.xLim ? [figure.xLim[0], figure.xLim[1]] : null, yLeftLim: figure.yLeftLim ? [figure.yLeftLim[0], figure.yLeftLim[1]] : null, yRightLim: figure.yRightLim ? [figure.yRightLim[0], figure.yRightLim[1]] : null }] })}
-        >
-          <Bookmark size={12} /> {t('plotter.studio.saveBookmark')}
-        </button>
-      </Field>
-      {bookmarks.length > 0 && (
-        <div className={styles.refLineList}>
-          {bookmarks.map((bm) => (
-            <span key={bm.id} className={styles.refLinePill}>
-              <button type="button" className={styles.presetApplyLink} onClick={() => up({ xLim: bm.xLim, yLeftLim: bm.yLeftLim, yRightLim: bm.yRightLim })}>{bm.name}</button>
-              <button type="button" className={styles.iconBtn} aria-label={t('plotter.inspector.delete')} onClick={() => up({ bookmarks: bookmarks.filter((x) => x.id !== bm.id) })}>
-                <X size={11} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

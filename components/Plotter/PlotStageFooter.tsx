@@ -18,7 +18,6 @@ interface PlotStageFooterProps {
   hoveredTraceLabel: string | null;
   hoverReadout: { hx: number; hy: number } | null;
   fftStatus: string | null;
-  onResetZoom: () => void;
   onSendToFft: () => void;
 }
 
@@ -32,7 +31,6 @@ export default function PlotStageFooter({
   hoveredTraceLabel,
   hoverReadout,
   fftStatus,
-  onResetZoom,
   onSendToFft,
 }: PlotStageFooterProps) {
   const { t } = useI18n();
@@ -111,14 +109,6 @@ export default function PlotStageFooter({
           )}
         </div>
         <div className={studio.compactLimitActions}>
-          <button
-            type="button"
-            data-testid="quick-reset-limits"
-            className={styles.toolBtn}
-            onClick={onResetZoom}
-          >
-            {t('plotter.action.resetZoom')}
-          </button>
           <button
             type="button"
             className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}

@@ -257,7 +257,7 @@ export async function runUndoItems(browser, base) {
     expect('Norwegian: Undo tooltip, status line and Redo tooltip', [
       tNb === 'Angre: Endre figuren · Ctrl+Z' ? '' : `Undo tooltip "${tNb}"`,
       sNb?.text === 'Angret: Endre figuren' ? '' : `status "${sNb?.text ?? '(none)'}"`,
-      rNb === 'Gjør om: Endre figuren · Ctrl+Y' ? '' : `Redo tooltip "${rNb}"`,
+      rNb === 'Gjør om: Endre figuren · Ctrl+Shift+Z / Ctrl+Y' ? '' : `Redo tooltip "${rNb}"`,
     ], `"${tNb}", "${sNb?.text}"`);
   } finally {
     await closeArea('undo-items', context, page);

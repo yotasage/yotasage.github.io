@@ -593,40 +593,6 @@
   gap: 0.28rem;
 }
 
-.toolbarInlineField {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.toolbarLabel {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--pl-ink-2);
-  white-space: nowrap;
-}
-
-.toolbarSelect {
-  width: auto;
-  max-width: 168px;
-  flex: 0 0 auto;
-  padding: 0.28rem 0.45rem;
-  font-size: 0.74rem;
-  font-weight: 600;
-  border-radius: var(--pl-radius-s);
-  border: 1px solid var(--pl-line-strong);
-  background: var(--pl-panel);
-  color: var(--pl-ink);
-  cursor: pointer;
-}
-
-.toolbarSep {
-  width: 1px;
-  height: 18px;
-  background: var(--pl-line-strong);
-  margin: 0 0.12rem;
-}
-
 .segmented {
   display: inline-flex;
   align-items: center;
@@ -694,10 +660,6 @@
 .toolBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.iconToolBtn {
-  padding: 0.28rem 0.4rem;
 }
 
 .toolBtnActive {

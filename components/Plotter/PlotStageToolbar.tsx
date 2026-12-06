@@ -1,411 +1,396 @@
-import { Activity, Command, Minimize2, PanelLeft, PanelRight } from './StudioIcons';
+import { useRef, type ReactNode } from 'react';
+import { keyHint, withKeys, type KeyActionId } from '../../lib/plotter/keys';
+import type { CursorSnapMode, InteractionTool, PlotMode } from '../../lib/plotter/types';
+import s from '../../styles/PlotterToolbar.module.css';
 import {
-  CursorSnapMode,
-  CursorState,
-  FigureConfig,
-  InteractionTool,
-  PLOT_THEMES,
-  PlotMode,
-  PlotThemeChoice,
-} from '../../lib/plotter/types';
-import { useI18n } from '../../lib/ui/i18n';
-import styles from '../../styles/Plotter.module.css';
-import studio from '../../styles/PlotterStudio.module.css';
-import {
-  IconArrowLeft as ArrowLeft,
-  IconArrowRight as ArrowRight,
-  IconCheck as CheckIcon,
-  IconCopy as CopyIcon,
-  IconDownload as DownloadIcon,
-  IconGrid as Grid,
-  IconHelpCircle as HelpIcon,
-  IconLayers as Layers,
-  IconMaximize as Maximize2,
-  IconRedo as RedoIcon,
-  IconResetView as ResetViewIcon,
-  IconSunPaper as PaperIcon,
-  IconTrash as Trash2,
-  IconUndo as UndoIcon,
+  IconArrowLeft,
+  IconArrowRight,
+  IconArrowUpRight,
+  IconBookmark,
+  IconCommand,
+  IconCopy,
+  IconCursorsAB,
+  IconCursorsY,
+  IconDownload,
+  IconFolderOpen,
+  IconGrid,
+  IconHand,
+  IconHelpCircle,
+  IconLayers,
+  IconLogScale,
+  IconMagnet,
+  IconMaximize,
+  IconMinimize,
+  IconMore,
+  IconMousePointer,
+  IconPanelLeft,
+  IconPanelRight,
+  IconPaper,
+  IconPaste,
+  IconPin,
+  IconPlotType,
+  IconRedo,
+  IconResetView,
+  IconSave,
+  IconSearch,
+  IconSpan,
+  IconTable,
+  IconTrash,
+  IconType,
+  IconUndo,
+  IconUpload,
+  IconX,
 } from './PlotterIcons';
+import ToolbarMenu, { MenuItem, MenuSeparator, useCloseMenu } from './ToolbarMenu';
+import type { PlotterController } from './usePlotterController';
 
-const PLOT_MODES: PlotMode[] = [
-  'line',
-  'scatter',
-  'step',
-  'stem',
-  'bar',
-  'area',
-  'histogram',
-  'xy',
-  'eye',
-  'digital',
+/** Every plot type, in the order the mode menu lists them; the first four are also the segmented control's. */
+const PLOT_MODES: PlotMode[] = ['line', 'scatter', 'xy', 'eye', 'histogram', 'step', 'stem', 'bar', 'area', 'digital'];
+const SEGMENTED = 4;
+
+const TOOLS: { id: InteractionTool; label: string; icon: ReactNode }[] = [
+  { id: 'cursors', label: 'plotter.keys.toolCursors', icon: <IconMousePointer /> },
+  { id: 'pan', label: 'plotter.keys.toolPan', icon: <IconHand /> },
+  { id: 'zoom', label: 'plotter.keys.toolZoom', icon: <IconSearch /> },
+  { id: 'marker', label: 'plotter.keys.toolMarker', icon: <IconPin /> },
+  { id: 'textbox', label: 'plotter.keys.toolText', icon: <IconType /> },
+  { id: 'arrow', label: 'plotter.keys.toolArrow', icon: <IconArrowUpRight /> },
+  { id: 'span', label: 'plotter.keys.toolSpan', icon: <IconSpan /> },
 ];
 
-interface PlotStageToolbarProps {
-  figure: FigureConfig;
-  cursors: CursorState;
-  tool: InteractionTool;
-  snapMode: CursorSnapMode;
-  isPaperPreview: boolean;
-  isFullscreen?: boolean;
-  leftCollapsed?: boolean;
-  rightCollapsed?: boolean;
-  totalPinsAndNotes: number;
-  canUndo: boolean;
-  canRedo: boolean;
-  /** "Undo: Move marker M1 · Ctrl+Z" (B2b). */
-  undoTitle: string;
-  redoTitle: string;
-  canZoomBack: boolean;
-  canZoomForward: boolean;
-  copiedPng: boolean;
-  onToolChange: (tool: InteractionTool) => void;
-  onTogglePaperPreview: () => void;
-  onToggleFullscreen?: () => void;
-  onToggleLeftDrawer?: () => void;
-  onToggleRightDrawer?: () => void;
-  onOpenCommandPalette?: () => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>) => void;
-  onUpdateCursors: (patch: Partial<CursorState>) => void;
-  onClearSelection: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
-  onZoomBack: () => void;
-  onZoomForward: () => void;
-  onResetZoom: () => void;
-  onCopyPng: () => void;
-  onOpenExport: () => void;
-  onOpenShortcuts: () => void;
+const SNAPS: CursorSnapMode[] = ['free', 'selected', 'closest'];
+
+type T = PlotterController['t'];
+type Key = Parameters<T>[0];
+
+interface BtnProps {
+  label: string;
+  keyId?: KeyActionId;
+  testId?: string;
+  on?: boolean;
+  /** For toggles: `aria-pressed`. */
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  className?: string;
 }
 
-export default function PlotStageToolbar({
-  figure,
-  cursors,
-  snapMode,
-  isPaperPreview,
-  isFullscreen = false,
-  leftCollapsed = false,
-  rightCollapsed = false,
-  totalPinsAndNotes,
-  canUndo,
-  canRedo,
-  undoTitle,
-  redoTitle,
-  canZoomBack,
-  canZoomForward,
-  copiedPng,
-  onTogglePaperPreview,
-  onToggleFullscreen,
-  onToggleLeftDrawer,
-  onToggleRightDrawer,
-  onOpenCommandPalette,
-  onUpdateFigure,
-  onUpdateCursors,
-  onClearSelection,
-  onUndo,
-  onRedo,
-  onZoomBack,
-  onZoomForward,
-  onResetZoom,
-  onCopyPng,
-  onOpenExport,
-  onOpenShortcuts,
-}: PlotStageToolbarProps) {
-  const { t } = useI18n();
-  const miniFftOn = Boolean(figure.miniFft?.enabled);
+/** A toolbar button: its name and key (from the key table) as tooltip, the name as accessible name. */
+function Btn({ label, keyId, testId, on, pressed, disabled, onClick, children, className }: BtnProps) {
+  return (
+    <button
+      type="button"
+      className={`${s.btn} ${on ? s.on : ''} ${className ?? ''}`}
+      title={keyId ? withKeys(label, keyId) : label}
+      aria-label={label}
+      aria-pressed={pressed}
+      aria-keyshortcuts={keyId ? keyHint(keyId).split(' / ').join(' ') : undefined}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Group({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+  return (
+    <div className={s.group} role="group" aria-label={label} data-testid={testId}>
+      {children}
+    </div>
+  );
+}
+
+/** The view bookmarks' popover (design.md §5: next to zoom back and forward). */
+function Bookmarks({ c }: { c: PlotterController }) {
+  const { t, sess } = c;
+  const close = useCloseMenu();
+  const { figure } = sess;
+  const bookmarks = figure.bookmarks ?? [];
+  const save = () =>
+    sess.updateFigure({
+      bookmarks: [
+        ...bookmarks,
+        {
+          id: `bm_${Date.now().toString(36)}`,
+          name: `View ${bookmarks.length + 1}`,
+          xLim: figure.xLim ? [figure.xLim[0], figure.xLim[1]] : null,
+          yLeftLim: figure.yLeftLim ? [figure.yLeftLim[0], figure.yLeftLim[1]] : null,
+          yRightLim: figure.yRightLim ? [figure.yRightLim[0], figure.yRightLim[1]] : null,
+        },
+      ],
+    });
+  return (
+    <div className={s.bookmarks}>
+      <button type="button" className={s.popBtn} data-testid="plotter-save-bookmark" onClick={save}>
+        <IconBookmark /> {t('plotter.studio.saveBookmark')}
+      </button>
+      {bookmarks.length === 0 ? (
+        <p className={s.popNote}>{t('plotter.tb.noBookmarks')}</p>
+      ) : (
+        <ul className={s.bookmarkList}>
+          {bookmarks.map((bm) => (
+            <li key={bm.id} className={s.bookmarkRow}>
+              <button
+                type="button"
+                className={s.popLink}
+                data-testid="plotter-bookmark-apply"
+                onClick={() => {
+                  close();
+                  sess.setView({ xLim: bm.xLim, yLeftLim: bm.yLeftLim, yRightLim: bm.yRightLim });
+                }}
+              >
+                {bm.name}
+              </button>
+              <button
+                type="button"
+                className={s.popIcon}
+                aria-label={t('plotter.tb.deleteBookmark', { name: bm.name })}
+                title={t('plotter.tb.deleteBookmark', { name: bm.name })}
+                onClick={() => sess.updateFigure({ bookmarks: bookmarks.filter((x) => x.id !== bm.id) })}
+              >
+                <IconX size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The plotter's one toolbar row (U3a, design.md §4): File | View | Tools | Cursors and grid | Scale … Undo, Redo,
+ * Export, Fullscreen, Shortcuts and More, each group's rare items in its menu; the side panels' toggles at the ends.
+ * Tooltips show each action's keys from the key table (lib/plotter/keys.ts). Below the toolbar's widest layout the
+ * segmented plot types and the Undo/Redo/Export texts give way (container queries in PlotterToolbar.module.css); below
+ * 768 px the row scrolls sideways, so nothing becomes unreachable.
+ */
+export default function PlotStageToolbar({ c }: { c: PlotterController }) {
+  const { t, sess, ui, data, edits } = c;
+  const { figure, cursors, stage: history } = sess;
+  const openRef = useRef<HTMLInputElement | null>(null);
+  const wsRef = useRef<HTMLInputElement | null>(null);
+  const snapMode = cursors.snapMode ?? 'free';
+  const pins = figure.markers.length + figure.annotations.length + figure.spans.length;
+  const modeName = (m: PlotMode) => t(`plotter.mode.${m}` as Key);
+  const snapName = (m: CursorSnapMode) => t(`plotter.snap.${m}` as Key);
+  const setMode = (mode: PlotMode) => sess.updateFigure({ mode });
+
+  const paste = () => {
+    const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+    if (!clip?.readText) { ui.setParseError(t('plotter.tb.pasteFailed')); return; }
+    clip.readText().then(
+      (text) => { if (text.trim()) void data.handlePasteData(text); },
+      () => ui.setParseError(t('plotter.tb.pasteFailed')),
+    );
+  };
 
   return (
-    <div className={studio.stageToolbarStack}>
-      <div className={studio.toolbarTopRow}>
-        <div className={styles.toolbarGroup}>
-          {onToggleLeftDrawer && (
+    <div className={s.wrap}>
+    <div className={s.bar} data-testid="plotter-toolbar">
+      <Btn label={t('plotter.studio.leftDrawer')} testId="plotter-toggle-left-drawer" on={!ui.leftCollapsed} pressed={!ui.leftCollapsed} onClick={() => ui.setLeftCollapsed((v) => !v)}>
+        <IconPanelLeft />
+      </Btn>
+
+      <Group label={t('plotter.tb.file')} testId="plotter-tb-file">
+        <Btn label={t('plotter.tb.open')} testId="plotter-tb-open" onClick={() => openRef.current?.click()}>
+          <IconUpload />
+        </Btn>
+        <Btn label={t('plotter.tb.save')} testId="plotter-tb-save" onClick={() => void data.handleSaveWorkspace()}>
+          <IconSave />
+        </Btn>
+        <ToolbarMenu label={t('plotter.tb.moreFile')} testId="plotter-tb-file-more" icon={<IconMore />}>
+          <MenuItem icon={<IconPaste />} keys={keyHint('file.paste')} testId="plotter-tb-paste" onSelect={paste}>{t('plotter.tb.paste')}</MenuItem>
+          <MenuItem icon={<IconFolderOpen />} testId="plotter-tb-open-workspace" onSelect={() => wsRef.current?.click()}>{t('plotter.tb.openWorkspace')}</MenuItem>
+          <MenuItem icon={<IconTable />} testId="plotter-tb-data-table" onSelect={() => ui.setDataTableOpen(true)}>{t('plotter.tb.dataTable')}</MenuItem>
+        </ToolbarMenu>
+        <input
+          ref={openRef}
+          type="file"
+          multiple
+          hidden
+          data-testid="plotter-tb-open-input"
+          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p"
+          onChange={(e) => {
+            if (e.target.files?.length) void data.handleUploadFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <input
+          ref={wsRef}
+          type="file"
+          hidden
+          accept=".json,.ysplot.json"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void data.handleLoadWorkspaceFile(f);
+            e.target.value = '';
+          }}
+        />
+      </Group>
+
+      <Group label={t('plotter.tb.view')} testId="plotter-tb-view">
+        <div className={s.seg} role="group" aria-label={t('plotter.tb.mode')}>
+          {PLOT_MODES.slice(0, SEGMENTED).map((m) => (
             <button
+              key={m}
               type="button"
-              className={`${styles.toolBtn} ${styles.iconToolBtn} ${!leftCollapsed ? styles.toolBtnActive : ''}`}
-              title={t('plotter.studio.leftDrawer')}
-              aria-label={t('plotter.studio.leftDrawer')}
-              data-testid="plotter-toggle-left-drawer"
-              onClick={onToggleLeftDrawer}
+              className={`${s.segBtn} ${figure.mode === m ? s.segOn : ''}`}
+              aria-pressed={figure.mode === m}
+              data-testid={`plotter-mode-${m}`}
+              onClick={() => setMode(m)}
             >
-              <PanelLeft size={14} />
+              {modeName(m)}
             </button>
-          )}
-
-          <select
-            aria-label="Plot type"
-            data-testid="plotter-mode-select"
-            className={styles.toolbarSelect}
-            value={figure.mode}
-            onChange={(e) => onUpdateFigure({ mode: e.target.value as PlotMode })}
-          >
-            {PLOT_MODES.map((m) => (
-              <option key={m} value={m}>
-                {t(`plotter.mode.${m}` as Parameters<typeof t>[0])}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Plot theme"
-            data-testid="plotter-theme-select"
-            className={styles.toolbarSelect}
-            value={figure.theme}
-            onChange={(e) => onUpdateFigure({ theme: e.target.value as PlotThemeChoice })}
-          >
-            <option value="auto">{t('plotter.theme.auto')}</option>
-            {Object.values(PLOT_THEMES).map((th) => (
-              <option key={th.id} value={th.id}>
-                {th.name}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn} ${isPaperPreview ? styles.toolBtnActive : ''}`}
-            title={t('plotter.action.paperPreview')}
-            aria-label={t('plotter.action.paperPreview')}
-            onClick={onTogglePaperPreview}
-          >
-            <PaperIcon size={14} />
-          </button>
-
-          <div className={styles.toolbarInlineField}>
-            <label htmlFor="plotter-snap-select" className={styles.toolbarLabel}>
-              {t('plotter.snap.label')}:
-            </label>
-            <select
-              id="plotter-snap-select"
-              data-testid="plotter-snap-select"
-              className={styles.toolbarSelect}
-              value={snapMode}
-              onChange={(e) => onUpdateCursors({ snapMode: e.target.value as CursorSnapMode })}
-            >
-              <option value="free">{t('plotter.snap.free')}</option>
-              <option value="selected">{t('plotter.snap.selected')}</option>
-              <option value="closest">{t('plotter.snap.closest')}</option>
-            </select>
-          </div>
+          ))}
         </div>
+        <ToolbarMenu
+          label={t('plotter.tb.moreModes')}
+          testId="plotter-mode-select"
+          value={figure.mode}
+          icon={<IconPlotType />}
+          text={modeName(figure.mode)}
+          textClass={s.modeText}
+          className={s.modeBtn}
+        >
+          {PLOT_MODES.map((m) => (
+            <MenuItem key={m} role="menuitemradio" checked={figure.mode === m} value={m} onSelect={() => setMode(m)}>
+              {modeName(m)}
+            </MenuItem>
+          ))}
+        </ToolbarMenu>
+        <Btn
+          label={figure.subplotMode === 'stacked' ? t('plotter.action.single') : t('plotter.action.stacked')}
+          testId="plotter-toggle-stacked"
+          on={figure.subplotMode === 'stacked'}
+          pressed={figure.subplotMode === 'stacked'}
+          onClick={() => sess.updateFigure({ subplotMode: figure.subplotMode === 'stacked' ? 'single' : 'stacked' })}
+        >
+          <IconLayers />
+        </Btn>
+        <Btn label={t('plotter.tb.fit')} keyId="view.fit" testId="plotter-reset-view" onClick={sess.resetView}>
+          <IconResetView />
+        </Btn>
+        <Btn label={t('plotter.tb.back')} keyId="view.back" testId="plotter-zoom-back" disabled={!history.canZoomBack} onClick={history.onZoomBack}>
+          <IconArrowLeft />
+        </Btn>
+        <Btn label={t('plotter.tb.forward')} keyId="view.forward" testId="plotter-zoom-forward" disabled={!history.canZoomForward} onClick={history.onZoomForward}>
+          <IconArrowRight />
+        </Btn>
+        <ToolbarMenu label={t('plotter.studio.bookmarks')} testId="plotter-bookmarks" kind="dialog" icon={<IconBookmark />}>
+          <Bookmarks c={c} />
+        </ToolbarMenu>
+      </Group>
 
-        <div className={studio.toolbarTopRight} data-testid="plotter-toolbar-top-right">
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            title={`${t('plotter.shortcuts.title')} (?)`}
-            aria-label={t('plotter.shortcuts.title')}
-            data-testid="plotter-open-shortcuts"
-            onClick={onOpenShortcuts}
+      <Group label={t('plotter.tb.tools')} testId="plotter-tools">
+        {TOOLS.map((tool) => (
+          <Btn
+            key={tool.id}
+            label={t(tool.label as Key)}
+            keyId={`tool.${tool.id}` as KeyActionId}
+            testId={`plotter-tool-${tool.id}`}
+            on={ui.tool === tool.id}
+            pressed={ui.tool === tool.id}
+            onClick={() => ui.setTool(tool.id)}
           >
-            <HelpIcon size={13} />
-          </button>
+            {tool.icon}
+          </Btn>
+        ))}
+      </Group>
 
-          {onToggleRightDrawer && (
-            <button
-              type="button"
-              className={`${styles.toolBtn} ${styles.iconToolBtn} ${!rightCollapsed ? styles.toolBtnActive : ''}`}
-              title={t('plotter.studio.rightDrawer')}
-              aria-label={t('plotter.studio.rightDrawer')}
-              data-testid="plotter-toggle-right-drawer"
-              onClick={onToggleRightDrawer}
-            >
-              <PanelRight size={14} />
-            </button>
-          )}
-        </div>
-      </div>
+      <Group label={t('plotter.tb.cursorsGrid')} testId="plotter-tb-cursors">
+        <Btn label={t('plotter.action.toggleCursors')} keyId="cursors.toggle" testId="plotter-toggle-ab" on={cursors.enabled} pressed={cursors.enabled} onClick={() => sess.updateCursors({ enabled: !cursors.enabled })}>
+          <IconCursorsAB />
+        </Btn>
+        <Btn label={t('plotter.studio.yCursors')} testId="plotter-toggle-y1y2" on={cursors.yEnabled} pressed={cursors.yEnabled} onClick={() => sess.updateCursors({ yEnabled: !cursors.yEnabled })}>
+          <IconCursorsY />
+        </Btn>
+        <ToolbarMenu
+          label={`${withKeys(t('plotter.tb.snap'), 'snap.cycle')}: ${snapName(snapMode)}`}
+          testId="plotter-snap-select"
+          value={snapMode}
+          icon={<IconMagnet />}
+          active={snapMode !== 'free'}
+        >
+          {SNAPS.map((m) => (
+            <MenuItem key={m} role="menuitemradio" checked={snapMode === m} value={m} onSelect={() => sess.updateCursors({ snapMode: m })}>
+              {snapName(m)}
+            </MenuItem>
+          ))}
+        </ToolbarMenu>
+        <Btn label={t('plotter.action.grid')} keyId="grid.toggle" testId="plotter-toggle-grid" on={figure.showGrid} pressed={figure.showGrid} onClick={() => sess.updateFigure({ showGrid: !figure.showGrid })}>
+          <IconGrid />
+        </Btn>
+      </Group>
 
-      <div className={studio.toolbarSecondRow}>
-        <div className={styles.toolbarGroup}>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${cursors.enabled ? styles.toolBtnActive : ''}`}
-            title={`${t('plotter.action.toggleCursors')} (C)`}
-            data-testid="plotter-toggle-ab"
-            onClick={() => onUpdateCursors({ enabled: !cursors.enabled })}
-          >
-            A/B
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${cursors.yEnabled ? styles.toolBtnActive : ''}`}
-            title={t('plotter.studio.yCursors')}
-            data-testid="plotter-toggle-y1y2"
-            onClick={() => onUpdateCursors({ yEnabled: !cursors.yEnabled })}
-          >
-            Y1/Y2
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${miniFftOn ? styles.toolBtnActive : ''}`}
-            title={t('plotter.studio.miniFft')}
-            data-testid="plotter-toggle-minifft"
-            onClick={() =>
-              onUpdateFigure({
-                miniFft: {
-                  enabled: !miniFftOn,
-                  window: figure.miniFft?.window ?? 'full',
-                  traceId: figure.miniFft?.traceId ?? null,
-                },
-              })
-            }
-          >
-            <Activity size={12} /> FFT
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${figure.xScale === 'log' ? styles.toolBtnActive : ''}`}
-            onClick={() => onUpdateFigure({ xScale: figure.xScale === 'log' ? 'linear' : 'log' })}
-          >
+      <Group label={t('plotter.tb.scale')} testId="plotter-tb-scale">
+        <ToolbarMenu label={t('plotter.tb.scale')} testId="plotter-tb-scale-menu" icon={<IconLogScale />} active={figure.xScale === 'log' || figure.yLeftScale === 'log'}>
+          <MenuItem role="menuitemcheckbox" checked={figure.xScale === 'log'} testId="plotter-log-x" onSelect={() => sess.updateFigure({ xScale: figure.xScale === 'log' ? 'linear' : 'log' })}>
             {t('plotter.action.logX')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${figure.yLeftScale === 'log' ? styles.toolBtnActive : ''}`}
-            onClick={() => onUpdateFigure({ yLeftScale: figure.yLeftScale === 'log' ? 'linear' : 'log' })}
-          >
+          </MenuItem>
+          <MenuItem role="menuitemcheckbox" checked={figure.yLeftScale === 'log'} testId="plotter-log-y" onSelect={() => sess.updateFigure({ yLeftScale: figure.yLeftScale === 'log' ? 'linear' : 'log' })}>
             {t('plotter.action.logY')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn} ${figure.showGrid ? styles.toolBtnActive : ''}`}
-            title={`${t('plotter.action.grid')} (G)`}
-            aria-label={t('plotter.action.grid')}
-            onClick={() => onUpdateFigure({ showGrid: !figure.showGrid })}
-          >
-            <Grid size={13} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn} ${figure.subplotMode === 'stacked' ? styles.toolBtnActive : ''}`}
-            title={figure.subplotMode === 'stacked' ? t('plotter.action.single') : t('plotter.action.stacked')}
-            aria-label={t('plotter.action.stacked')}
-            data-testid="plotter-toggle-stacked"
-            onClick={() =>
-              onUpdateFigure({ subplotMode: figure.subplotMode === 'stacked' ? 'single' : 'stacked' })
-            }
-          >
-            <Layers size={13} />
-          </button>
+          </MenuItem>
+        </ToolbarMenu>
+      </Group>
 
-          <span className={styles.toolbarSep} aria-hidden="true" />
-
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            disabled={!canUndo}
-            title={undoTitle}
-            aria-label={undoTitle}
-            data-testid="plotter-undo"
-            onClick={onUndo}
+      <div className={s.end} role="group" aria-label={t('plotter.tb.moreEnd')}>
+        <button type="button" className={s.btn} disabled={!history.canUndo} title={history.undoTitle} aria-label={history.undoTitle} aria-keyshortcuts="Control+Z" data-testid="plotter-undo" onClick={history.onUndo}>
+          <IconUndo />
+          <span className={s.wideText}>{t('plotter.tb.undo')}</span>
+        </button>
+        <button type="button" className={s.btn} disabled={!history.canRedo} title={history.redoTitle} aria-label={history.redoTitle} aria-keyshortcuts="Control+Shift+Z Control+Y" data-testid="plotter-redo" onClick={history.onRedo}>
+          <IconRedo />
+          <span className={s.wideText}>{t('plotter.tb.redo')}</span>
+        </button>
+        <button type="button" className={`${s.btn} ${s.primary}`} title={t('plotter.export.title')} aria-label={t('plotter.export.title')} data-testid="plotter-open-export" onClick={() => ui.setExportOpen(true)}>
+          <IconDownload />
+          <span className={s.wideText}>{t('plotter.export.title')}…</span>
+        </button>
+        <Btn
+          label={ui.isFullscreen ? t('plotter.tb.exitFullscreen') : t('plotter.tb.fullscreen')}
+          keyId="view.fullscreen"
+          testId="plotter-toggle-fullscreen"
+          on={ui.isFullscreen}
+          pressed={ui.isFullscreen}
+          onClick={() => ui.setIsFullscreen((v) => !v)}
+        >
+          {ui.isFullscreen ? <IconMinimize /> : <IconMaximize />}
+        </Btn>
+        <Btn label={t('plotter.shortcuts.title')} keyId="help.shortcuts" testId="plotter-open-shortcuts" onClick={() => ui.setShortcutsOpen(true)}>
+          <IconHelpCircle />
+        </Btn>
+        <ToolbarMenu label={t('plotter.tb.moreEnd')} testId="plotter-tb-more" icon={<IconMore />}>
+          <MenuItem icon={<IconCopy />} keys={keyHint('file.copyPng')} testId="plotter-copy-png" onSelect={edits.handleCopyPng}>
+            {t('plotter.export.copyPng')}
+          </MenuItem>
+          <MenuItem role="menuitemcheckbox" checked={edits.isPaperPreview} icon={<IconPaper />} testId="plotter-paper-preview" onSelect={edits.togglePaperPreview}>
+            {t('plotter.action.paperPreview')}
+          </MenuItem>
+          <MenuItem
+            icon={<IconTrash />}
+            testId="plotter-clear-pins"
+            disabled={pins === 0}
+            onSelect={() => {
+              sess.updateFigure({ markers: [], annotations: [] });
+              ui.handleSelectCanvasItem(null);
+            }}
           >
-            <UndoIcon size={13} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            disabled={!canRedo}
-            title={redoTitle}
-            aria-label={redoTitle}
-            data-testid="plotter-redo"
-            onClick={onRedo}
-          >
-            <RedoIcon size={13} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            disabled={!canZoomBack}
-            title={t('plotter.studio.zoomPrev')}
-            aria-label={t('plotter.studio.zoomPrev')}
-            onClick={onZoomBack}
-          >
-            <ArrowLeft size={13} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            disabled={!canZoomForward}
-            title={t('plotter.studio.zoomNext')}
-            aria-label={t('plotter.studio.zoomNext')}
-            onClick={onZoomForward}
-          >
-            <ArrowRight size={13} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            title={`${t('plotter.action.resetZoom')} (R)`}
-            aria-label={t('plotter.action.resetZoom')}
-            data-testid="plotter-reset-view"
-            onClick={onResetZoom}
-          >
-            <ResetViewIcon size={13} />
-          </button>
-
-          {totalPinsAndNotes > 0 && (
-            <button
-              type="button"
-              className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-              title={t('plotter.annot.clearAll')}
-              aria-label={t('plotter.annot.clearAll')}
-              onClick={() => {
-                onUpdateFigure({ markers: [], annotations: [] });
-                onClearSelection();
-              }}
-            >
-              <Trash2 size={13} />
-            </button>
-          )}
-        </div>
-
-        <div className={styles.toolbarGroup}>
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              className={styles.toolBtn}
-              title={`${t('plotter.studio.commandPalette')} (Ctrl+K)`}
-              data-testid="plotter-open-palette"
-              onClick={onOpenCommandPalette}
-            >
-              <Command size={12} /> K
-            </button>
-          )}
-
-          {onToggleFullscreen && (
-            <button
-              type="button"
-              className={`${styles.toolBtn} ${styles.iconToolBtn} ${isFullscreen ? styles.toolBtnActive : ''}`}
-              title={isFullscreen ? t('plotter.studio.exitFullscreen') : t('plotter.studio.fullscreen')}
-              aria-label={t('plotter.studio.fullscreen')}
-              data-testid="plotter-toggle-fullscreen"
-              onClick={onToggleFullscreen}
-            >
-              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-            </button>
-          )}
-
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.iconToolBtn}`}
-            title={`${t('plotter.export.copyPng')} (Ctrl+Shift+C)`}
-            aria-label={t('plotter.export.copyPng')}
-            onClick={onCopyPng}
-          >
-            {copiedPng ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.toolBtn} ${styles.toolBtnPrimary}`}
-            data-testid="plotter-open-export"
-            onClick={onOpenExport}
-          >
-            <DownloadIcon size={13} />
-            {t('plotter.export.title')}…
-          </button>
-        </div>
+            {t('plotter.annot.clearAll')}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={<IconCommand />} keys={keyHint('help.palette')} testId="plotter-open-palette" onSelect={() => ui.setPaletteOpen(true)}>
+            {t('plotter.tb.palette')}
+          </MenuItem>
+        </ToolbarMenu>
+        <Btn label={t('plotter.studio.rightDrawer')} testId="plotter-toggle-right-drawer" on={!ui.rightCollapsed} pressed={!ui.rightCollapsed} onClick={() => ui.setRightCollapsed((v) => !v)}>
+          <IconPanelRight />
+        </Btn>
       </div>
+    </div>
     </div>
   );
 }

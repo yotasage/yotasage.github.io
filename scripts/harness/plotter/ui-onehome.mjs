@@ -8,7 +8,7 @@
 // and the selection, and the restore still brings back the saved figure.
 
 import { expect, section } from './lib.mjs';
-import { CANVAS, closeArea, hover, openArea, readState, settle, waitFor, whenIdle } from './ui-lib.mjs';
+import { CANVAS, choose, closeArea, hover, openArea, readState, settle, waitFor, whenIdle } from './ui-lib.mjs';
 
 const INS = '[data-testid=plotter-right-inspector]';
 
@@ -45,11 +45,15 @@ const CONTROLS = {
   'eye render style': ['plotter-eye-render-style'],
   'histogram bins': ['plotter-hist-bins'],
   'X-Y source': ['plotter-xy-source'],
-  'mini-FFT': ['plotter-mini-fft-toggle'],
+  'mini-FFT': ['plotter-mini-fft-toggle', 'plotter-toggle-minifft'],
   'waterfall offset': ['plotter-waterfall-offset'],
   'protocol decoders': ['plotter-add-decoder'],
   'snap': ['plotter-snap-select', 'plotter-snap-toggle'],
-  'view bookmarks': ['plotter-save-bookmark'],
+  'view bookmarks': ['plotter-bookmarks', 'plotter-save-bookmark'],
+  'plot theme': ['plotter-theme-select'],
+  'fit view': ['plotter-reset-view', 'quick-reset-limits'],
+  'plot type': ['plotter-mode-select'],
+  'box zoom tool': ['plotter-tool-zoom'],
   'Python code': ['plotter-style-python-code'],
 };
 /** Mode settings by mode (lib/plotter/inspectorState.ts `modeSettingGroups`). */
@@ -60,9 +64,11 @@ const MODE_CONTROLS = {
   xy: ['X-Y source'],
 };
 const ALL_MODE = [...new Set(Object.values(MODE_CONTROLS).flat())];
-const FIGURE = ['X min', 'X max', 'Y min', 'Y max', 'figure title', 'legend', 'base font size', 'view bookmarks'];
-/** The panels (not the toolbar, U3): no native list or colour input may be left there (F27). */
-const PANELS = [INS, '[data-testid=plotter-traces-sidebar]', '[data-testid=plotter-data-panel]', '#plotter-dock', '[data-testid=plotter-readout-bar]', '[data-testid=plotter-floating-selection-bar]'];
+const FIGURE = ['X min', 'X max', 'Y min', 'Y max', 'figure title', 'legend', 'base font size', 'plot theme'];
+/** The toolbar's controls (U3a), there in every state: snap, the bookmarks' popover, Fit (the readout bar's Reset is gone), the plot type, the tools (the rail is gone). */
+const TOOLBAR = ['snap', 'view bookmarks', 'fit view', 'plot type', 'box zoom tool'];
+/** The panels and the toolbar (U3a): no native list or colour input may be left there (F27). */
+const PANELS = ['[data-testid=plotter-toolbar]', INS, '[data-testid=plotter-traces-sidebar]', '[data-testid=plotter-data-panel]', '#plotter-dock', '[data-testid=plotter-readout-bar]', '[data-testid=plotter-floating-selection-bar]'];
 
 async function counts(page) {
   return page.evaluate(([controls, panels]) => {
@@ -105,19 +111,19 @@ export async function runOneHome(browser, base) {
     await page.waitForSelector('[data-testid=plotter-style-python-code]', { timeout: 8000 }).catch(() => {});
     for (const mode of ['eye', 'histogram', 'xy', 'line']) {
       const b = await readState(page);
-      await page.locator('[data-testid=plotter-mode-select]').selectOption(mode);
+      await choose(page.locator('[data-testid=plotter-mode-select]'), mode);
       await settle(page, b, (s) => s.figure.mode === mode);
       await figureTarget(page);
       await page.waitForSelector(`${INS} [data-testid=plotter-figure-mode][data-groups]`, { timeout: 8000 }).catch(() => {});
       const here = MODE_CONTROLS[mode];
-      await judge(page, `nothing selected, ${mode} mode (Figure)`, [...FIGURE, 'Python code', 'snap', ...here], ALL_MODE.filter((k) => !here.includes(k)));
+      await judge(page, `nothing selected, ${mode} mode (Figure)`, [...FIGURE, 'Python code', ...TOOLBAR, ...here], ALL_MODE.filter((k) => !here.includes(k)));
     }
 
     // A trace, from the Traces list's Inspect button.
     await page.evaluate(() => document.querySelector('[data-testid=sidebar-tab-traces]')?.click());
     await page.locator('[data-testid=plotter-trace-inspect]').first().click();
     await page.waitForSelector(`${INS}[data-target=trace] [data-testid=plotter-inspector-ygain]`, { timeout: 8000 }).catch(() => {});
-    await judge(page, 'a trace inspected', ['trace width', 'trace line style', 'trace opacity', 'trace markers', 'trace marker size', 'trace axis (Y1/Y2)', 'trace lane', 'Y gain', 'item colour', 'snap'], [...FIGURE, ...ALL_MODE]);
+    await judge(page, 'a trace inspected', ['trace width', 'trace line style', 'trace opacity', 'trace markers', 'trace marker size', 'trace axis (Y1/Y2)', 'trace lane', 'Y gain', 'item colour', ...TOOLBAR], [...FIGURE, ...ALL_MODE]);
 
     // A marker (Marker tool), selected: Inspector and floating bar.
     await page.click('[data-testid=plotter-tool-marker]');
@@ -132,7 +138,7 @@ export async function runOneHome(browser, base) {
       await page.click(`[data-testid=sidebar-marker-item-${marker.id}]`);
       await page.waitForSelector(`${INS}[data-target=marker] [data-testid=marker-show-label-toggle]`, { timeout: 8000 }).catch(() => {});
       await page.waitForSelector('[data-testid=plotter-floating-selection-bar]', { timeout: 4000 }).catch(() => {});
-      await judge(page, 'a marker selected (Inspector and floating bar)', ['item colour', 'marker label', 'marker badge', 'item delete', 'snap'], ['figure title', 'trace width']);
+      await judge(page, 'a marker selected (Inspector and floating bar)', ['item colour', 'marker label', 'marker badge', 'item delete', ...TOOLBAR], ['figure title', 'trace width']);
       // The bar's swatch opens the Inspector's colour list (it holds no colour field of its own).
       await page.click('[data-testid=plotter-float-color]').catch(() => {});
       const opened = await waitFor(page, () => page.evaluate((s) => document.querySelector(`${s} [data-testid=plotter-inspector-color]`)?.getAttribute('aria-expanded') === 'true', INS), 3000);
@@ -148,7 +154,7 @@ export async function runOneHome(browser, base) {
     st = await settle(page, b, (s) => s.figure.annotations.length > b.figure.annotations.length);
     const focused = await waitFor(page, () => page.evaluate(() => document.activeElement?.dataset?.testid === 'textbox-props-textarea'), 3000);
     expect('a new text box puts the focus in the Inspector\'s text field', [focused ? '' : `focus on ${await page.evaluate(() => document.activeElement?.dataset?.testid || document.activeElement?.tagName)}`]);
-    await judge(page, 'a text box selected', ['text box text', 'item colour', 'item delete', 'snap'], ['figure title', 'marker badge']);
+    await judge(page, 'a text box selected', ['text box text', 'item colour', 'item delete', ...TOOLBAR], ['figure title', 'marker badge']);
     await page.evaluate(() => document.activeElement?.blur?.());
     await page.click('[data-testid=plotter-tool-cursors]');
 
@@ -161,7 +167,7 @@ export async function runOneHome(browser, base) {
     await page.click('[data-testid=plotter-figure-add-vspan]');
     st = await settle(page, b, (s) => s.figure.spans.length > b.figure.spans.length);
     await page.waitForSelector(`${INS}[data-target=span] [data-testid=span-label-input]`, { timeout: 8000 }).catch(() => {});
-    await judge(page, 'a span selected', ['span label', 'span follows A–B', 'item colour', 'item delete', 'snap'], ['figure title']);
+    await judge(page, 'a span selected', ['span label', 'span follows A–B', 'item colour', 'item delete', ...TOOLBAR], ['figure title']);
   } finally {
     await closeArea('onehome', context, page);
   }

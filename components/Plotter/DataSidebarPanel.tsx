@@ -1,4 +1,4 @@
-import { Table } from './StudioIcons';
+import { IconTable as Table } from './PlotterIcons';
 import PlSelect from './PlSelect';
 import { useMemo, useRef, useState } from 'react';
 import {

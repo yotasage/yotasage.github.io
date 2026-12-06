@@ -11,7 +11,7 @@ const VIEW = { width: 1440, height: 1800 };
 /** F15: in `mode`, the picker of the Inspector's Figure › Mode (U2b) shows the trace drawn, and choosing another redraws with it. */
 async function modePicker(page, mode) {
   const b = await readState(page);
-  await page.locator('[data-testid=plotter-mode-select]').selectOption(mode);
+  await choose(page.locator('[data-testid=plotter-mode-select]'), mode);
   await settle(page, b, (s) => s.figure.mode === mode);
   await showFigure(page);
   const picker = page.locator('[data-testid=plotter-mode-trace]').first();
@@ -45,7 +45,7 @@ async function modePicker(page, mode) {
 /** F18, F50: chips insert at the caret, a function chip wraps the selection, and the formula is accepted. */
 async function chips(page) {
   const b = await readState(page);
-  await page.locator('[data-testid=plotter-mode-select]').selectOption('line');
+  await choose(page.locator('[data-testid=plotter-mode-select]'), 'line');
   await settle(page, b, (s) => s.figure.mode === 'line');
   await page.getByRole('tab', { name: 'Calculator' }).click();
   const input = page.locator('[data-testid=plotter-calc-expr]');

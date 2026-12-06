@@ -2,18 +2,12 @@
 import type { en } from './plotterStudio';
 
 export const nb: Record<keyof typeof en, string> = {
-  'plotter.studio.toolRail': 'Verktøy',
-  'plotter.studio.toolSpan': 'Skyggelagt område',
   'plotter.studio.leftDrawer': 'Data og kurver',
   'plotter.studio.rightDrawer': 'Inspektør',
   'plotter.studio.commandPalette': 'Kommandopalett',
   'plotter.studio.commandSearch': 'Søk etter kommandoer, maler, moduser, temaer…',
   'plotter.studio.noCommands': 'Ingen treff.',
-  'plotter.studio.fullscreen': 'Fullskjerm-lerret (F)',
-  'plotter.studio.exitFullscreen': 'Avslutt fullskjerm (Esc)',
   'plotter.studio.minimapLabel': 'Oversiktskart — dra eller endre størrelse på visningsvindu',
-  'plotter.studio.zoomPrev': 'Forrige zoom (Alt+Venstre)',
-  'plotter.studio.zoomNext': 'Neste zoom (Alt+Høyre)',
   'plotter.studio.middlePanHint': 'Midtknapp-dra: panorer • Ctrl+hjul: zoom X • Alt+hjul: zoom Y • Shift+hjul: panorer X • Hjul over en akse: zoom den aksen',
   'plotter.studio.scrubHint': 'Dra horisontalt eller hold Alt + skroll for å justere (Shift = 10×)',
   'plotter.studio.peakLeft': 'Forrige topp',

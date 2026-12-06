@@ -1,0 +1,158 @@
+/**
+ * The plotter's key table (U3a, prepares X3): every keyboard action with its key(s), its label (an i18n key) and the
+ * group the shortcut sheet lists it under. Tooltips (`keyHint`), the shortcut sheet (ShortcutsModal.tsx), the command
+ * palette's key column and the key handlers (`keyAction` in PlotCanvasStage.tsx and usePlotterSession.ts) all read this
+ * one table, so they cannot drift. The keys are today's (ux.md §3's map, approved for X3, replaces them; X3 also moves
+ * the context-dependent V, H and M into Shift+V, Shift+H and Shift+M).
+ *
+ * Key names: a letter in upper case ("Z"), a printed character as typed ("?", "[", "+"), or a named key ("Delete",
+ * "Esc", "Left"), after the modifiers in the order Ctrl, Shift, Alt ("Ctrl+Shift+C"). Shift is part of a printed
+ * character other than a letter ("?" is not "Shift+?"), except where the table writes it ("Shift+[").
+ */
+
+export type KeyGroup = 'tools' | 'view' | 'cursors' | 'edit' | 'file' | 'marker' | 'mouse';
+
+export type KeyActionId =
+  | 'tool.cursors'
+  | 'tool.zoom'
+  | 'tool.pan'
+  | 'tool.marker'
+  | 'tool.textbox'
+  | 'tool.arrow'
+  | 'tool.span'
+  | 'cursor.atPointer'
+  | 'marker.atPointer'
+  | 'cursors.toggle'
+  | 'grid.toggle'
+  | 'snap.cycle'
+  | 'view.fit'
+  | 'view.back'
+  | 'view.forward'
+  | 'view.fullscreen'
+  | 'edit.undo'
+  | 'edit.redo'
+  | 'edit.delete'
+  | 'edit.escape'
+  | 'file.paste'
+  | 'file.copyPng'
+  | 'help.palette'
+  | 'help.shortcuts'
+  | 'marker.peak'
+  | 'marker.pit'
+  | 'mouse.pan'
+  | 'mouse.boxZoom'
+  | 'mouse.menu'
+  | 'mouse.zoomX'
+  | 'mouse.zoomY'
+  | 'mouse.panX'
+  | 'mouse.fit'
+  | 'mouse.multi'
+  | 'mouse.legend'
+  | 'mouse.edit';
+
+export interface KeyEntry {
+  id: KeyActionId;
+  /** The keys, the one a tooltip shows first. */
+  keys: readonly string[];
+  /** i18n key of the action's name in the shortcut sheet. */
+  label: string;
+  group: KeyGroup;
+  /** False for gestures and keys handled elsewhere (the paste event, a selected marker's keys): listed, never matched. */
+  match?: false;
+}
+
+export const KEY_TABLE: readonly KeyEntry[] = [
+  { id: 'tool.cursors', keys: ['1'], label: 'plotter.keys.toolCursors', group: 'tools' },
+  { id: 'tool.zoom', keys: ['Z', '2'], label: 'plotter.keys.toolZoom', group: 'tools' },
+  { id: 'tool.pan', keys: ['3'], label: 'plotter.keys.toolPan', group: 'tools' },
+  { id: 'tool.marker', keys: ['4'], label: 'plotter.keys.toolMarker', group: 'tools' },
+  { id: 'tool.textbox', keys: ['T', '5'], label: 'plotter.keys.toolText', group: 'tools' },
+  { id: 'tool.arrow', keys: ['A', '6'], label: 'plotter.keys.toolArrow', group: 'tools' },
+  { id: 'tool.span', keys: ['X', '7'], label: 'plotter.keys.toolSpan', group: 'tools' },
+  { id: 'cursor.atPointer', keys: ['V', 'H'], label: 'plotter.keys.cursorAtPointer', group: 'tools', match: false },
+  { id: 'marker.atPointer', keys: ['M'], label: 'plotter.keys.markerAtPointer', group: 'tools', match: false },
+  { id: 'view.fit', keys: ['R'], label: 'plotter.keys.fit', group: 'view' },
+  { id: 'view.back', keys: ['Alt+Left', 'Alt+['], label: 'plotter.keys.zoomBack', group: 'view' },
+  { id: 'view.forward', keys: ['Alt+Right', 'Alt+]'], label: 'plotter.keys.zoomForward', group: 'view' },
+  { id: 'view.fullscreen', keys: ['F'], label: 'plotter.keys.fullscreen', group: 'view' },
+  { id: 'cursors.toggle', keys: ['C'], label: 'plotter.keys.cursors', group: 'cursors' },
+  { id: 'grid.toggle', keys: ['G'], label: 'plotter.keys.grid', group: 'cursors' },
+  { id: 'snap.cycle', keys: ['S'], label: 'plotter.keys.snap', group: 'cursors' },
+  { id: 'edit.undo', keys: ['Ctrl+Z'], label: 'plotter.keys.undo', group: 'edit' },
+  { id: 'edit.redo', keys: ['Ctrl+Shift+Z', 'Ctrl+Y'], label: 'plotter.keys.redo', group: 'edit' },
+  { id: 'edit.delete', keys: ['Delete', 'Backspace'], label: 'plotter.keys.delete', group: 'edit' },
+  { id: 'edit.escape', keys: ['Esc'], label: 'plotter.keys.escape', group: 'edit' },
+  { id: 'file.paste', keys: ['Ctrl+V'], label: 'plotter.keys.paste', group: 'file', match: false },
+  { id: 'file.copyPng', keys: ['Ctrl+Shift+C'], label: 'plotter.keys.copyPng', group: 'file' },
+  { id: 'help.palette', keys: ['Ctrl+K'], label: 'plotter.keys.palette', group: 'file' },
+  { id: 'help.shortcuts', keys: ['?'], label: 'plotter.keys.shortcuts', group: 'file' },
+  { id: 'marker.peak', keys: ['[', ']'], label: 'plotter.keys.markerPeak', group: 'marker', match: false },
+  { id: 'marker.pit', keys: ['Shift+[', 'Shift+]'], label: 'plotter.keys.markerPit', group: 'marker', match: false },
+  { id: 'mouse.pan', keys: ['Middle-drag'], label: 'plotter.keys.mousePan', group: 'mouse', match: false },
+  { id: 'mouse.boxZoom', keys: ['Right-drag'], label: 'plotter.keys.mouseBoxZoom', group: 'mouse', match: false },
+  { id: 'mouse.menu', keys: ['Right-click'], label: 'plotter.keys.mouseMenu', group: 'mouse', match: false },
+  { id: 'mouse.zoomX', keys: ['Ctrl+Wheel'], label: 'plotter.keys.mouseZoomX', group: 'mouse', match: false },
+  { id: 'mouse.zoomY', keys: ['Alt+Wheel'], label: 'plotter.keys.mouseZoomY', group: 'mouse', match: false },
+  { id: 'mouse.panX', keys: ['Shift+Wheel'], label: 'plotter.keys.mousePanX', group: 'mouse', match: false },
+  { id: 'mouse.fit', keys: ['Double-click'], label: 'plotter.keys.mouseFit', group: 'mouse', match: false },
+  { id: 'mouse.multi', keys: ['Shift+Click'], label: 'plotter.keys.mouseMulti', group: 'mouse', match: false },
+  { id: 'mouse.legend', keys: ['Click', 'Alt+Click'], label: 'plotter.keys.mouseLegend', group: 'mouse', match: false },
+  { id: 'mouse.edit', keys: ['Double-click'], label: 'plotter.keys.mouseEdit', group: 'mouse', match: false },
+];
+
+/** The shortcut sheet's groups in order, each with its i18n title. */
+export const KEY_GROUPS: readonly (readonly [KeyGroup, string])[] = [
+  ['tools', 'plotter.keys.groupTools'],
+  ['view', 'plotter.keys.groupView'],
+  ['cursors', 'plotter.keys.groupCursors'],
+  ['edit', 'plotter.keys.groupEdit'],
+  ['file', 'plotter.keys.groupFile'],
+  ['marker', 'plotter.keys.groupMarker'],
+  ['mouse', 'plotter.keys.groupMouse'],
+];
+
+const BY_ID = new Map(KEY_TABLE.map((e) => [e.id, e]));
+
+/** The keys of an action (empty for an id the table does not have). */
+export function keysOf(id: KeyActionId): readonly string[] {
+  return BY_ID.get(id)?.keys ?? [];
+}
+
+/** The keys as a tooltip shows them: "Z / 2". */
+export function keyHint(id: KeyActionId): string {
+  return keysOf(id).join(' / ');
+}
+
+/** A tooltip: the name, then its keys in brackets ("Box zoom (Z / 2)"); the name alone for an action without keys. */
+export function withKeys(name: string, id: KeyActionId): string {
+  const k = keyHint(id);
+  return k ? `${name} (${k})` : name;
+}
+
+interface KeyLike {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+const NAMED: Record<string, string> = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Escape: 'Esc' };
+
+/** The event as the table writes a key ("Ctrl+Shift+C", "?", "Alt+Left"); Cmd counts as Ctrl. */
+export function keyName(e: KeyLike): string {
+  let key = NAMED[e.key] ?? e.key;
+  const letter = /^[a-z]$/i.test(key);
+  if (letter) key = key.toUpperCase();
+  // Shift is part of a printed character (?, +), but it is written with letters and named keys.
+  const shift = e.shiftKey && (letter || key.length > 1);
+  return `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${shift ? 'Shift+' : ''}${e.altKey ? 'Alt+' : ''}${key}`;
+}
+
+const BY_KEY = new Map<string, KeyActionId>();
+for (const e of KEY_TABLE) if (e.match !== false) for (const k of e.keys) BY_KEY.set(k, e.id);
+
+/** The action a key press asks for, or null. */
+export function keyAction(e: KeyLike): KeyActionId | null {
+  return BY_KEY.get(keyName(e)) ?? null;
+}

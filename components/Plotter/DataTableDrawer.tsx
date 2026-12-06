@@ -1,4 +1,4 @@
-import { Copy, X } from './StudioIcons';
+import { IconCopy as Copy, IconX as X } from './PlotterIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';

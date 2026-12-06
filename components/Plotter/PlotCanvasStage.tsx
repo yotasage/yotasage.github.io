@@ -1,4 +1,4 @@
-import { UploadCloud } from './StudioIcons';
+import { IconUploadCloud as UploadCloud } from './PlotterIcons';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
@@ -28,13 +28,13 @@ import {
   PlotMarker,
   formatEng,
 } from '../../lib/plotter/types';
+import { keyAction } from '../../lib/plotter/keys';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
 import { AxisPopover, CanvasContextMenu, FloatingSelectionBar } from './lazy';
-import CanvasToolRail from './CanvasToolRail';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
 import type { PlotHostLink } from './usePlotHost';
@@ -438,22 +438,22 @@ export default function PlotCanvasStage({
   // Tool, Studio & Marker Peak/Pit Jump keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      // Every key here is looked up in the key table (lib/plotter/keys.ts); V, H and M depend on the pointer (X3).
+      const act = keyAction(e);
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (act === 'help.palette') {
         e.preventDefault();
         e.stopPropagation();
         onOpenCommandPalette();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
-        const tag = (e.target as HTMLElement | null)?.tagName;
+      if (act === 'file.copyPng') {
         if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
           e.preventDefault();
           onCopyPng();
-          return;
         }
+        return;
       }
-
-      const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -483,20 +483,6 @@ export default function PlotCanvasStage({
         setTool('pan');
         return;
       }
-      if (k === '1') { setTool('cursors'); return; }
-      if (k === '2' || k === 'z') { setTool('zoom'); return; }
-      if (k === '3') { setTool('pan'); return; }
-      if (k === '4') { setTool('marker'); return; }
-      if (k === '5' || k === 't') { setTool('textbox'); return; }
-      if (k === '6' || k === 'a') { setTool('arrow'); return; }
-      if (k === '7') { setTool('span'); return; }
-      if (k === 'c') { e.preventDefault(); onUpdateCursors({ enabled: !cursors.enabled }); return; }
-      if (k === 'g') { e.preventDefault(); onUpdateFigure({ showGrid: !figure.showGrid }); return; }
-      if (k === 's') { e.preventDefault(); cycleSnapMode(); return; }
-      if (k === 'f') { e.preventDefault(); setIsFullscreen((v) => !v); return; }
-      if (k === 'r') { e.preventDefault(); onResetZoom(); return; }
-      if (e.key === '?') { e.preventDefault(); onOpenShortcuts(); return; }
-
       if (k === 'm') {
         const pt = hoverPxRef.current;
         const layout = layoutRef.current;
@@ -519,16 +505,29 @@ export default function PlotCanvasStage({
         return;
       }
 
-      if ((e.key === 'Delete' || e.key === 'Backspace') && (selectedItems.length > 0 || selectedItem)) {
-        e.preventDefault();
-        onDeleteSelectedItems();
-      } else if (e.key === 'Escape') {
-        setContextMenu(null);
-        setAxisPopover(null);
-        setInlineEdit(null);
-        setIsFullscreen(false);
-        onSelectItem(null);
-        setTool('cursors');
+      if (act?.startsWith('tool.')) { setTool(act.slice(5) as InteractionTool); return; }
+      switch (act) {
+        case 'cursors.toggle': e.preventDefault(); onUpdateCursors({ enabled: !cursors.enabled }); return;
+        case 'grid.toggle': e.preventDefault(); onUpdateFigure({ showGrid: !figure.showGrid }); return;
+        case 'snap.cycle': e.preventDefault(); cycleSnapMode(); return;
+        case 'view.fullscreen': e.preventDefault(); setIsFullscreen((v) => !v); return;
+        case 'view.fit': e.preventDefault(); onResetZoom(); return;
+        case 'help.shortcuts': e.preventDefault(); onOpenShortcuts(); return;
+        case 'edit.delete':
+          if (selectedItems.length > 0 || selectedItem) {
+            e.preventDefault();
+            onDeleteSelectedItems();
+          }
+          return;
+        case 'edit.escape':
+          setContextMenu(null);
+          setAxisPopover(null);
+          setInlineEdit(null);
+          setIsFullscreen(false);
+          onSelectItem(null);
+          setTool('cursors');
+          return;
+        default:
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -675,11 +674,6 @@ export default function PlotCanvasStage({
       {toolbar}
 
       <div className={studio.stageBodyRow}>
-        <CanvasToolRail
-          tool={tool}
-          onSelectTool={setTool}
-        />
-
         <div className={studio.canvasColumn}>
           <div ref={wrapRef} className={studio.canvasViewport}>
             <canvas

@@ -1,0 +1,65 @@
+// Step U3a of docs/plotter/milestones-2.md: the key table (lib/plotter/keys.ts) that the handlers, tooltips and the
+// shortcut sheet read.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { en } from '../ui/i18n/plotterToolbar';
+import { nb } from '../ui/i18n/plotterToolbarNb';
+import { KEY_GROUPS, KEY_TABLE, keyAction, keyHint, keyName, withKeys } from './keys';
+
+const ev = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
+  key,
+  ctrlKey: Boolean(mods.ctrl),
+  metaKey: Boolean(mods.meta),
+  shiftKey: Boolean(mods.shift),
+  altKey: Boolean(mods.alt),
+});
+
+test('no key is bound to two matched actions, and ids are unique', () => {
+  const seen = new Map<string, string>();
+  for (const e of KEY_TABLE) {
+    if (e.match === false) continue;
+    for (const k of e.keys) {
+      assert.equal(seen.get(k), undefined, `${k} is bound to ${seen.get(k)} and ${e.id}`);
+      seen.set(k, e.id);
+    }
+  }
+  assert.equal(new Set(KEY_TABLE.map((e) => e.id)).size, KEY_TABLE.length);
+});
+
+test('every label and group title is translated in English and Norwegian, every group is listed', () => {
+  const keys = [...KEY_TABLE.map((e) => e.label), ...KEY_GROUPS.map(([, t]) => t)];
+  for (const k of keys) {
+    assert.ok(k in en, `${k} missing in English`);
+    assert.ok(k in nb, `${k} missing in Norwegian`);
+  }
+  const groups = new Set(KEY_GROUPS.map(([g]) => g));
+  for (const e of KEY_TABLE) assert.ok(groups.has(e.group), `${e.id}: group ${e.group} not listed`);
+});
+
+test('key presses map to their actions', () => {
+  assert.equal(keyAction(ev('z')), 'tool.zoom');
+  assert.equal(keyAction(ev('2')), 'tool.zoom');
+  assert.equal(keyAction(ev('x')), 'tool.span');
+  assert.equal(keyAction(ev('z', { ctrl: true })), 'edit.undo');
+  assert.equal(keyAction(ev('z', { meta: true })), 'edit.undo');
+  assert.equal(keyAction(ev('Z', { ctrl: true, shift: true })), 'edit.redo');
+  assert.equal(keyAction(ev('y', { ctrl: true })), 'edit.redo');
+  assert.equal(keyAction(ev('C', { ctrl: true, shift: true })), 'file.copyPng');
+  assert.equal(keyAction(ev('ArrowLeft', { alt: true })), 'view.back');
+  assert.equal(keyAction(ev(']', { alt: true })), 'view.forward');
+  assert.equal(keyAction(ev('?', { shift: true })), 'help.shortcuts');
+  assert.equal(keyAction(ev('Escape')), 'edit.escape');
+  assert.equal(keyAction(ev('Backspace')), 'edit.delete');
+  assert.equal(keyAction(ev('r')), 'view.fit');
+  assert.equal(keyAction(ev('r', { ctrl: true })), null);
+  // V, H and M depend on the pointer and are handled before the table (listed, not matched).
+  assert.equal(keyAction(ev('v')), null);
+  assert.equal(keyAction(ev('m')), null);
+  assert.equal(keyName(ev('ArrowLeft', { shift: true })), 'Shift+Left');
+});
+
+test('tooltips show every key of an action', () => {
+  assert.equal(keyHint('tool.zoom'), 'Z / 2');
+  assert.equal(withKeys('Box zoom', 'tool.zoom'), 'Box zoom (Z / 2)');
+  assert.equal(withKeys('Fit view', 'view.fit'), 'Fit view (R)');
+});

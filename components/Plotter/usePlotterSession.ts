@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Set
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
-import { emptyView, splitFigurePatch } from '../../lib/plotter/figureView';
+import { emptyView, splitFigurePatch, type FigureView } from '../../lib/plotter/figureView';
 import { HistoryLabel, clearSubplotYLimits, redoLabel, undoLabel } from '../../lib/plotter/history';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
@@ -30,6 +30,7 @@ import { changedCanvasItems, figurePatchLabel } from '../../lib/plotter/undoLabe
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
 import type * as WorkspaceModule from '../../lib/plotter/workspace';
 import { isTextEntry, useFieldCommits } from './useFieldCommits';
+import { keyAction, keyHint } from '../../lib/plotter/keys';
 import type { PlotHostLink } from './usePlotHost';
 
 /**
@@ -189,6 +190,11 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     flushNudge();
     dispatch({ type: 'setView', view: emptyView() });
   }, [flushNudge]);
+  /** A saved view (a bookmark): the view and one zoom history entry. */
+  const setView = useCallback((view: Partial<FigureView>) => {
+    flushNudge();
+    dispatch({ type: 'setView', view });
+  }, [flushNudge]);
   const clearHomeLimits = useCallback(() => {
     flushNudge();
     const f = figureRef.current;
@@ -208,14 +214,12 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     const onKey = (e: KeyboardEvent) => {
       // A text field keeps its keys (its own text undo); a slider or checkbox does not.
       if (isTextEntry(e.target) || (e.target as HTMLElement | null)?.tagName === 'SELECT') return;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-        const k = e.key.toLowerCase();
-        if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-        else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
-      } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        if (e.key === '[' || e.key === 'ArrowLeft') { e.preventDefault(); zoomBack(); }
-        else if (e.key === ']' || e.key === 'ArrowRight') { e.preventDefault(); zoomForward(); }
-      }
+      // The keys are the key table's (lib/plotter/keys.ts).
+      const act = keyAction(e);
+      if (act === 'edit.undo') { e.preventDefault(); undo(); }
+      else if (act === 'edit.redo') { e.preventDefault(); redo(); }
+      else if (act === 'view.back') { e.preventDefault(); zoomBack(); }
+      else if (act === 'view.forward') { e.preventDefault(); zoomForward(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -249,8 +253,8 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   const stage: StageHistory = {
     canUndo: !!uLabel,
     canRedo: !!rLabel,
-    undoTitle: `${uLabel ? t('plotter.undo.button', { label: labelText(uLabel) }) : t('plotter.undo.nothing')} · Ctrl+Z`,
-    redoTitle: `${rLabel ? t('plotter.redo.button', { label: labelText(rLabel) }) : t('plotter.redo.nothing')} · Ctrl+Y`,
+    undoTitle: `${uLabel ? t('plotter.undo.button', { label: labelText(uLabel) }) : t('plotter.undo.nothing')} · ${keyHint('edit.undo')}`,
+    redoTitle: `${rLabel ? t('plotter.redo.button', { label: labelText(rLabel) }) : t('plotter.redo.nothing')} · ${keyHint('edit.redo')}`,
     canZoomBack: fig.zoom.index > 0,
     canZoomForward: fig.zoom.index < fig.zoom.entries.length - 1,
     onUndo: undo,
@@ -360,6 +364,7 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     selectTrace,
     traceName,
     resetView,
+    setView,
     clearHomeLimits,
     undo,
     redo,

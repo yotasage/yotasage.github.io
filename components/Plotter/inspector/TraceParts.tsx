@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react';
-import { Binary, Trash2 } from '../StudioIcons';
+import { IconBinary as Binary, IconTrash as Trash2 } from '../PlotterIcons';
 import ColorSwatchPicker from '../ColorSwatchPicker';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';

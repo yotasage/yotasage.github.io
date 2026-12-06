@@ -1,0 +1,328 @@
+/* The plotter's one toolbar row (U3a, design.md §4): groups separated by 12 px and a hairline, 28 px controls with
+   16 px icons, the menus and popovers of ToolbarMenu.tsx. The row never wraps: from the toolbar's widest layout down,
+   the segmented plot types and the Undo/Redo/Export texts give way (container queries on .wrap), and below that the
+   row scrolls sideways (phone width), so nothing becomes unreachable. Tokens only (check-tokens.mjs). */
+
+.wrap {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1px;
+  min-height: calc(var(--pl-toolbar-h) - 2 * var(--pl-space-1));
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  font-family: var(--pl-font);
+}
+
+.group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+  padding-left: 6px;
+  margin-left: 5px;
+  border-left: 1px solid var(--pl-line);
+}
+
+.end {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+  margin-left: auto;
+  padding-left: 6px;
+  border-left: 1px solid var(--pl-line);
+}
+
+.btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  min-width: var(--pl-ctrl-h);
+  height: var(--pl-ctrl-h);
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn:focus-visible,
+.segBtn:focus-visible,
+.item:focus-visible,
+.popBtn:focus-visible,
+.popLink:focus-visible,
+.popIcon:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.btn[aria-expanded='true'] {
+  background: var(--pl-well);
+  color: var(--pl-ink);
+}
+
+.on,
+.on:hover:not(:disabled) {
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent-ink);
+  border-color: var(--pl-green-line);
+}
+
+
+/* A menu button: the icon and a small caret, 30 px wide. */
+.menuBtn {
+  gap: 1px;
+  padding: 0 2px 0 4px;
+}
+
+.primary,
+.primary:hover:not(:disabled) {
+  background: var(--pl-accent);
+  border-color: var(--pl-accent);
+  color: var(--pl-on-accent);
+}
+
+.caret {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  opacity: 0.7;
+}
+
+/* ---- Plot type: segmented control and its menu ---- */
+.seg {
+  display: none;
+  align-items: center;
+  height: var(--pl-ctrl-h);
+  padding: 2px;
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+.segBtn {
+  height: calc(var(--pl-ctrl-h) - 4px);
+  padding: 0 var(--pl-space-2);
+  border: 0;
+  border-radius: calc(var(--pl-radius-ctrl) - 2px);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segBtn:hover {
+  color: var(--pl-ink);
+}
+
+.segOn,
+.segOn:hover {
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  box-shadow: var(--pl-shadow-tab);
+}
+
+.modeBtn {
+  max-width: 120px;
+}
+
+.modeText {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wideText {
+  display: none;
+}
+
+@container (min-width: 1240px) {
+  .wideText,
+  .modeText {
+    display: inline;
+  }
+}
+
+@container (min-width: 1400px) {
+  .seg {
+    display: inline-flex;
+  }
+
+  .modeText {
+    display: none;
+  }
+}
+
+/* ---- Menus and popovers ---- */
+.pop {
+  position: fixed;
+  z-index: 60;
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 8px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: var(--pl-space-1);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  box-shadow: var(--pl-shadow-pop);
+  font: 400 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  width: 100%;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover:not(:disabled),
+.item:focus {
+  background: var(--pl-well-hover);
+}
+
+.item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tick {
+  display: inline-flex;
+  width: var(--pl-icon);
+  justify-content: center;
+  color: var(--pl-accent-ink);
+}
+
+.itemText {
+  flex: 1 1 auto;
+}
+
+.itemKeys {
+  color: var(--pl-ink-3);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-mono);
+}
+
+.menuSep {
+  height: 1px;
+  margin: var(--pl-space-1) 0;
+  background: var(--pl-line);
+}
+
+.menuLabel {
+  padding: var(--pl-space-1) var(--pl-space-2);
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+/* ---- View bookmarks ---- */
+.bookmarks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1);
+}
+
+.popBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.popNote {
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+.bookmarkList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bookmarkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.popLink {
+  flex: 1 1 auto;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.popLink:hover {
+  background: var(--pl-well-hover);
+}
+
+.popIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pl-ctrl-h);
+  height: var(--pl-ctrl-h);
+  border: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+}
+
+.popIcon:hover {
+  background: var(--pl-danger-soft);
+  color: var(--pl-danger);
+}

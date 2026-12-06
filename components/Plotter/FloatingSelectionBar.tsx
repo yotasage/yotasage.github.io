@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, GripVertical, Trash2 } from './StudioIcons';
+import { IconDuplicate as Copy, IconGripVertical as GripVertical, IconTrash as Trash2 } from './PlotterIcons';
 import { resolveAnalogSubplot, resolveCursorDescriptor } from '../../lib/plotter/cursors';
 import { itemColours } from './inspector/types';
 import { PlotLayout, mapValueToPx } from '../../lib/plotter/layout';

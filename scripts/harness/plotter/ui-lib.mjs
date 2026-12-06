@@ -323,7 +323,7 @@ export async function toasts(page) {
 
 /** Pressed tool of the rail (aria-pressed), e.g. 'cursors'. */
 export async function activeTool(page) {
-  return page.evaluate(() => document.querySelector('[data-testid=plotter-tool-rail] [aria-pressed=true]')?.getAttribute('data-testid')?.replace('plotter-tool-', '') ?? null);
+  return page.evaluate(() => document.querySelector('[data-testid=plotter-tools] [aria-pressed=true]')?.getAttribute('data-testid')?.replace('plotter-tool-', '') ?? null);
 }
 
 /** Opens files through the Data tab's hidden file input; waits for the "Loaded" toast or the busy state to end. */
@@ -393,7 +393,7 @@ export const INSPECTOR_LANE = '[data-testid=plotter-inspector-lane]';
 
 /**
  * Chooses `value` in a list (U2b): the plotter's own select (a button with role=combobox, its options in a listbox
- * while open, the value in `data-value`) or a native `<select>` (the toolbar's until U3, the dialogs').
+ * while open, the value in `data-value`) a toolbar menu (U3a: role=menu, items with `data-value`) or a native `<select>` (the dialogs').
  */
 export async function choose(locator, value, opts = {}) {
   const el = locator.first();
@@ -401,7 +401,9 @@ export async function choose(locator, value, opts = {}) {
   if (tag === 'SELECT') return el.selectOption(String(value), opts);
   if ((await el.getAttribute('data-value')) === String(value)) return;
   await el.click(opts);
-  await el.page().locator(`[role=listbox] [role=option][data-value="${String(value)}"]`).first().click(opts);
+  // The toolbar's menus (U3a): a button with aria-haspopup=menu, its items menuitemradio with data-value.
+  const list = (await el.getAttribute('aria-haspopup')) === 'menu' ? '[role=menu] [role=menuitemradio]' : '[role=listbox] [role=option]';
+  await el.page().locator(`${list}[data-value="${String(value)}"]`).first().click(opts);
 }
 
 /** The value a list shows: `data-value` of the plotter's own select, else the native select's value. */
