@@ -21,7 +21,8 @@ import type { Ctx2D } from '../render/ctx';
 import { snapshotOf } from '../render/snapshot';
 import { traceSampleAt } from '../traceData';
 import { TraceResolver } from '../traceResolve';
-import type { ResolvedTrace } from '../types';
+import { styleTraceConfigs } from '../traceStyle';
+import { resolvePlotTheme, type ResolvedTrace } from '../types';
 import type { KvStore } from '../storage/kv';
 import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
@@ -82,6 +83,7 @@ export class DataCore {
   private readonly datasets = new Map<string, Stored>();
   private doc: Msg<'doc'> | null = null;
   private readonly resolver = new TraceResolver();
+  private readonly exportResolver = new TraceResolver();
   private layout: PlotLayout | null = null;
   private pendingFrame: Msg<'frame'> | null = null;
   /** A frame whose document revision has not arrived yet (only after a restart: messages are ordered). */
@@ -475,7 +477,11 @@ export class DataCore {
   /** An export over the core's traces (P3c3b), in one step between slices of other jobs. */
   private runExport(m: Msg<'export'>): void {
     const figure = withView(m.figure, m.view);
-    const traces = this.traces();
+    // An export keeps the figure's own theme (never High Contrast), so its traces are styled for that canvas.
+    const list: PlotDataset[] = [];
+    for (const s of this.datasets.values()) list.push(s.ds);
+    const docTraces = this.doc?.traces ?? [];
+    const traces = this.exportResolver.resolve(list, styleTraceConfigs(docTraces, resolvePlotTheme(figure.theme, m.opts.isSiteDark)), this.doc?.waterfallOffset);
     const fail = (err: unknown) => this.error(m.job, 'export', err instanceof Error ? err.message : String(err));
     void runExport(traces, figure, m.cursors, m.format, m.opts).then((out) => {
       const transfer: Transferable[] = [];
@@ -549,7 +555,8 @@ export class DataCore {
     if (!this.doc) return [];
     const list: PlotDataset[] = [];
     for (const s of this.datasets.values()) list.push(s.ds);
-    return this.resolver.resolve(list, this.doc.traces, this.doc.waterfallOffset);
+    const theme = resolvePlotTheme(this.doc.figure.theme, this.doc.isSiteDark);
+    return this.resolver.resolve(list, styleTraceConfigs(this.doc.traces, theme), this.doc.waterfallOffset);
   }
 
   private analyse(m: Msg<'analyse'>): void {
@@ -606,7 +613,7 @@ export class DataCore {
     const make = this.env.minimapSurface ?? this.env.surface;
     const surface = make.call(this.env, Math.round(w * q.dpr), Math.round(h * q.dpr));
     surface.ctx.setTransform(q.dpr, 0, 0, q.dpr, 0, 0);
-    const range = renderMinimap(surface.ctx, this.traces(), w, h, this.doc?.isSiteDark === true);
+    const range = renderMinimap(surface.ctx, this.traces(), w, h, !!this.doc?.isSiteDark);
     const bitmap = surface.frame();
     this.post({ v: PROTOCOL_VERSION, type: 'minimap', seq: q.seq, bitmap, range, built: this.built() }, isBitmap(bitmap) ? [bitmap] : []);
   }

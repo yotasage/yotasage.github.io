@@ -168,7 +168,9 @@ export function checkRequest(raw: unknown): Checked<Request> {
         if (tr) traces.push(tr);
       });
       const wf = own(o, 'waterfallOffset');
-      const msg: Request = { v, type, rev, figure, traces, isSiteDark: own(o, 'isSiteDark') === true };
+      // The site's shade: true (Dark), 'hc' (High Contrast, its own canvas theme, U6b) or false.
+      const shade = own(o, 'isSiteDark');
+      const msg: Request = { v, type, rev, figure, traces, isSiteDark: shade === 'hc' ? 'hc' : shade === true };
       if (wf !== undefined) msg.waterfallOffset = s.num('waterfallOffset', -Number.MAX_VALUE, Number.MAX_VALUE);
       return done(s, msg);
     }

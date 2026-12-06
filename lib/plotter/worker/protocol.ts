@@ -14,7 +14,7 @@ import type { DatasetShell } from '../data/shell';
 import type { PrecisionSetting } from '../data/precision';
 import type { FigureView } from '../figureView';
 import type { LayoutSnapshot } from '../render/snapshot';
-import type { CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../types';
+import type { SiteShade, CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../validate';
 import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
 import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
@@ -84,7 +84,7 @@ export type Request =
       figure: FigureConfig;
       traces: TraceConfig[];
       waterfallOffset?: number;
-      isSiteDark: boolean;
+      isSiteDark: SiteShade;
     }
   | {
       v: number;

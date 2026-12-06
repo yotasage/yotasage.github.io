@@ -4,7 +4,7 @@ import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { clearSubplotYLimits } from '../../lib/plotter/history';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
-import { resolvePlotTheme } from '../../lib/plotter/types';
+import { type SiteShade, resolvePlotTheme } from '../../lib/plotter/types';
 import { signalNames } from '../../lib/plotter/signalNames';
 import { makeWaveformId } from '../../lib/waveforms/types';
 import { getPrecisionSetting } from '../../lib/plotter/data/precision';
@@ -30,7 +30,7 @@ interface DataDeps {
   plotHost: PlotHostLink;
   sess: PlotterSession;
   ui: PlotterUi;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
   resolvedTraces: PageTrace[];
   onWorkspaceChange: (ws: 'workbench') => void;
 }

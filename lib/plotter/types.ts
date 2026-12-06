@@ -412,7 +412,7 @@ export interface EyeMetrics {
 }
 
 export interface PlotThemeTokens {
-  id: PlotThemeId;
+  id: PlotThemeId | 'high-contrast';
   name: string;
   bg: string;
   axesBg: string;
@@ -425,9 +425,30 @@ export interface PlotThemeTokens {
   legendBorder: string;
   cursorA: string;
   cursorB: string;
+  /** Selected and focused canvas items (outlines, handles, drafts). */
+  select: string;
   fontFamily: string;
   palette: string[];
+  /** The least contrast every trace colour is shown with on this canvas; colours below it are lightened or darkened (High Contrast: 7). */
+  minTrace?: number;
 }
+
+/** The site's theme as the canvas needs it: false (Light), true (Dark) or 'hc' (High Contrast, its own plot theme, F40). */
+export type SiteShade = boolean | 'hc';
+
+/**
+ * Default trace colours (D24, design.md §7): Okabe–Ito in its order with black last (it is the axes' ink), each the
+ * light, dark or High Contrast variant of its slot. Light: darkened only as far as 3:1 on the canvas needs (orange,
+ * sky blue, yellow, reddish purple); Dark: each slot at least as far from the canvas as its light variant (the blue
+ * leans to violet so it stays apart from sky blue); High Contrast: 7:1 on black, with grey for the yellow (the focus
+ * colour is yellow there) and white for black. A trace whose stored colour is a slot of one set is drawn with the
+ * same slot of the current set (`traceStyle.ts`), so a workspace made in Light looks right in Dark and HC.
+ */
+export const DEFAULT_PALETTES = {
+  light: ['#bb8100', '#4794c0', '#009e73', '#968e29', '#0072b2', '#d55e00', '#c2739f', '#000000'],
+  dark: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#5b8cff', '#d55e00', '#cc79a7', '#ffffff'],
+  hc: ['#e69f00', '#56b4e9', '#29ae8a', '#b8b8b8', '#8fa8ff', '#df843c', '#d083ad', '#ffffff'],
+} as const;
 
 export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
   'mpl-default': {
@@ -444,8 +465,9 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#cbd5e1',
     cursorA: '#dc2626',
     cursorB: '#2563eb',
+    select: '#059669',
     fontFamily: '"DejaVu Sans", "Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
-    palette: ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#17becf'],
+    palette: ['#1f77b4', '#e4720d', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#d46fb6', '#14a1b0'],
   },
   'mpl-grid': {
     id: 'mpl-grid',
@@ -461,8 +483,9 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#cbd5e1',
     cursorA: '#e11d48',
     cursorB: '#0284c7',
+    select: '#059669',
     fontFamily: '"DejaVu Sans", "Inter Variable", "Inter", system-ui, sans-serif',
-    palette: ['#0f766e', '#d97706', '#2563eb', '#dc2626', '#7c3aed', '#0891b2', '#65a30d', '#be185d'],
+    palette: [...DEFAULT_PALETTES.light],
   },
   'ieee-paper': {
     id: 'ieee-paper',
@@ -478,8 +501,9 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#000000',
     cursorA: '#b91c1c',
     cursorB: '#1d4ed8',
+    select: '#047857',
     fontFamily: '"Times New Roman", "STIX Two Text", Georgia, serif',
-    palette: ['#000000', '#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9', '#4b5563'],
+    palette: ['#000000', '#0072b2', '#d55e00', '#009e73', '#ca78a5', '#c28600', '#4a9ac8', '#4b5563'],
   },
   'dark-scope': {
     id: 'dark-scope',
@@ -488,15 +512,16 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     axesBg: '#0f1722',
     fg: '#e5edf7',
     muted: '#94a3b8',
-    spine: '#475569',
+    spine: '#64748b',
     grid: '#1e293b',
     minorGrid: '#162032',
     legendBg: 'rgba(15,23,34,0.90)',
     legendBorder: '#334155',
     cursorA: '#fb7185',
     cursorB: '#38bdf8',
+    select: '#34d399',
     fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", "Inter Variable", "Inter", system-ui, sans-serif',
-    palette: ['#facc15', '#38bdf8', '#4ade80', '#fb7185', '#c084fc', '#fb923c', '#2dd4bf', '#f472b6'],
+    palette: [...DEFAULT_PALETTES.dark],
   },
   'seaborn-clean': {
     id: 'seaborn-clean',
@@ -512,9 +537,35 @@ export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
     legendBorder: '#d1d5db',
     cursorA: '#e11d48',
     cursorB: '#2563eb',
+    select: '#047857',
     fontFamily: '"Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
-    palette: ['#4c72b0', '#dd8452', '#55a868', '#c44e52', '#8172b3', '#937860', '#da8bc3', '#64b5cd'],
+    palette: ['#4c72b0', '#be7146', '#4a935b', '#c44e52', '#8172b3', '#937860', '#b0709d', '#4e8da0'],
   },
+};
+
+/**
+ * The canvas in the site's High Contrast theme (F40, design.md §2): black, white ink, 7:1 for text, traces and
+ * cursors, the site's yellow focus colour for selected items. Not offered as a figure theme; every screen figure
+ * uses it while the site is in High Contrast, and exports keep the figure's own theme.
+ */
+export const HC_PLOT_THEME: PlotThemeTokens = {
+  id: 'high-contrast',
+  name: 'High Contrast',
+  bg: '#000000',
+  axesBg: '#000000',
+  fg: '#ffffff',
+  muted: '#d4d4d4',
+  spine: '#ffffff',
+  grid: '#5c5c5c',
+  minorGrid: '#333333',
+  legendBg: 'rgba(0,0,0,0.94)',
+  legendBorder: '#ffffff',
+  cursorA: '#ff7a90',
+  cursorB: '#4cc4ff',
+  select: '#ffe600',
+  fontFamily: '"Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
+  palette: [...DEFAULT_PALETTES.hc],
+  minTrace: 7,
 };
 
 /** Format a number using clean SI / engineering prefixes or compact scientific notation. */
@@ -557,31 +608,29 @@ export function formatEng(value: number, unit = '', sig = 4): string {
 /** Resolve 'auto' or explicit theme ID into concrete PlotThemeTokens. */
 export function resolvePlotTheme(
   choice: PlotThemeChoice | undefined,
-  isSiteDark = false
+  isSiteDark: SiteShade = false
 ): PlotThemeTokens {
+  if (isSiteDark === 'hc') return HC_PLOT_THEME;
   if (!choice || choice === 'auto') {
     return isSiteDark ? PLOT_THEMES['dark-scope'] : PLOT_THEMES['mpl-grid'];
   }
   return PLOT_THEMES[choice] ?? PLOT_THEMES['mpl-grid'];
 }
 
-/** Curated Okabe-Ito & Tol color-blind-safe + high-contrast scope swatches. */
-export const CURATED_SWATCHES: ReadonlyArray<{ hex: string; label: string }> = [
-  { hex: '#0072b2', label: 'Okabe Blue' },
-  { hex: '#d55e00', label: 'Vermilion' },
-  { hex: '#009e73', label: 'Bluish Green' },
-  { hex: '#cc79a7', label: 'Reddish Purple' },
-  { hex: '#e69f00', label: 'Orange' },
-  { hex: '#56b4e9', label: 'Sky Blue' },
-  { hex: '#0f766e', label: 'Teal' },
-  { hex: '#dc2626', label: 'Crimson' },
-  { hex: '#7c3aed', label: 'Violet' },
-  { hex: '#facc15', label: 'Scope Yellow' },
-  { hex: '#38bdf8', label: 'Scope Cyan' },
-  { hex: '#4ade80', label: 'Scope Green' },
-  { hex: '#fb7185', label: 'Scope Rose' },
-  { hex: '#64748b', label: 'Slate' },
-  { hex: '#111827', label: 'Ink Black' },
+/**
+ * The colour picker's swatches (`ColorSwatchPicker`): the eight default slots first (D24, light set; drawn as the
+ * dark or High Contrast slot on those canvases), then scope and accent colours. `key` names it (`plotter.swatch.*`).
+ */
+export const CURATED_SWATCHES: ReadonlyArray<{ hex: string; key: string }> = [
+  ...DEFAULT_PALETTES.light.map((hex, i) => ({ hex, key: `plotter.swatch.${['orange', 'skyBlue', 'bluishGreen', 'yellow', 'blue', 'vermilion', 'reddishPurple', 'black'][i]}` })),
+  { hex: '#0f766e', key: 'plotter.swatch.teal' },
+  { hex: '#dc2626', key: 'plotter.swatch.crimson' },
+  { hex: '#7c3aed', key: 'plotter.swatch.violet' },
+  { hex: '#facc15', key: 'plotter.swatch.scopeYellow' },
+  { hex: '#38bdf8', key: 'plotter.swatch.scopeCyan' },
+  { hex: '#4ade80', key: 'plotter.swatch.scopeGreen' },
+  { hex: '#fb7185', key: 'plotter.swatch.scopeRose' },
+  { hex: '#64748b', key: 'plotter.swatch.slate' },
 ];
 
 const ENG_INPUT_PREFIX: Record<string, number> = {

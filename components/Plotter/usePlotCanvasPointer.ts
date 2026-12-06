@@ -34,6 +34,7 @@ import {
   TraceDragOverlay,
 } from '../../lib/plotter/overlayRenderer';
 import {
+  type SiteShade,
   CursorSnapMode,
   CursorState,
   FigureConfig,
@@ -81,7 +82,7 @@ export interface UsePlotCanvasPointerArgs {
   cursors: CursorState;
   tool: InteractionTool;
   snapMode: CursorSnapMode;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
   xUnit: string;
   setCursorStyle: (s: string) => void;
   setContextMenu: (menu: CanvasMenuState | null) => void;

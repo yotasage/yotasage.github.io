@@ -7,6 +7,7 @@ import { usePlotterUi } from './usePlotterUi';
 import { usePlotterData } from './usePlotterData';
 import { usePlotterEdits } from './usePlotterEdits';
 import { useOpenedOnce } from './lazy';
+import type { SiteShade } from '../../lib/plotter/types';
 
 /**
  * Everything the plotter's regions wire to (U1a): the data host, the session (document, view, undo), the page's UI
@@ -16,7 +17,8 @@ import { useOpenedOnce } from './lazy';
 export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => void) {
   const { t } = useI18n();
   const { theme: siteTheme, mounted: themeMounted } = useTheme();
-  const isSiteDark = themeMounted && (siteTheme === 'dark' || siteTheme === 'hc');
+  // High Contrast has its own canvas theme (F40); for everything else it counts as dark.
+  const isSiteDark: SiteShade = !themeMounted ? false : siteTheme === 'hc' ? 'hc' : siteTheme === 'dark';
 
   const plotHost = usePlotHost();
   const sess = usePlotterSession(plotHost);

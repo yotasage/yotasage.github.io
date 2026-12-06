@@ -17,6 +17,7 @@ import {
 import { PlotLayout, mapValueToPx } from './layout';
 import { MONO_FONT, roundedRectPath } from './render/ctx';
 import {
+  type SiteShade,
   CursorState,
   FigureConfig,
   PlotThemeTokens,
@@ -24,6 +25,7 @@ import {
   TraceInfo,
   formatEng,
 } from './types';
+import { shownColor } from './traceStyle';
 
 export { roundedRectPath };
 
@@ -75,7 +77,7 @@ export interface CanvasOverlayState {
   zoomBox?: { x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null;
   showCursors?: boolean;
   transparentBg?: boolean;
-  isSiteDark?: boolean;
+  isSiteDark?: SiteShade;
   selectedTraceId?: string | null;
   hoveredTraceId?: string | null;
   selectedItem?: SelectedCanvasItem | null;
@@ -153,7 +155,7 @@ export function drawMarkersAndAnnotations(
     ctx.save();
     // Outer ring if selected
     if (isSelected) {
-      ctx.strokeStyle = '#059669';
+      ctx.strokeStyle = theme.select;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(px, py, 9.5, 0, Math.PI * 2);
@@ -162,7 +164,7 @@ export function drawMarkersAndAnnotations(
 
     // Crisp custom marker pin with background halo
     const shape = m.shape ?? 'diamond';
-    const pinColor = m.color || theme.cursorA;
+    const pinColor = shownColor(theme, m.color || theme.cursorA);
     ctx.fillStyle = pinColor;
     ctx.strokeStyle = theme.bg;
     ctx.lineWidth = 1.8;
@@ -219,7 +221,7 @@ export function drawMarkersAndAnnotations(
       // Connector leader line from pin to nearest point on the callout box
       const anchorX = Math.max(bx, Math.min(bx + boxW, px));
       const anchorY = Math.max(by, Math.min(by + boxH, py));
-      ctx.strokeStyle = m.color || theme.cursorA;
+      ctx.strokeStyle = shownColor(theme, m.color || theme.cursorA);
       ctx.lineWidth = 1.1;
       ctx.setLineDash(m.labelDx !== undefined || m.labelDy !== undefined ? [3, 2] : []);
       ctx.beginPath();
@@ -229,7 +231,7 @@ export function drawMarkersAndAnnotations(
       ctx.setLineDash([]);
 
       ctx.fillStyle = theme.legendBg;
-      ctx.strokeStyle = isSelected ? '#059669' : m.color || theme.legendBorder;
+      ctx.strokeStyle = isSelected ? theme.select : m.color || theme.legendBorder;
       ctx.lineWidth = isSelected ? 1.6 : 1.1;
       roundedRectPath(ctx, bx, by, boxW, boxH, 4);
       ctx.fill();
@@ -279,7 +281,7 @@ export function drawMarkersAndAnnotations(
         ctx.restore();
       }
       if (isSelected || borderW > 0) {
-        ctx.strokeStyle = isSelected ? '#059669' : ann.color || theme.legendBorder;
+        ctx.strokeStyle = isSelected ? theme.select : ann.color || theme.legendBorder;
         ctx.lineWidth = isSelected ? Math.max(2, borderW) : borderW;
         roundedRectPath(ctx, px, by, boxW, boxH, 4);
         ctx.stroke();
@@ -319,7 +321,7 @@ export function drawMarkersAndAnnotations(
         const bx = px2 - boxW / 2;
         const by = py2 - boxH - 4;
         ctx.fillStyle = ann.bgColor || theme.legendBg;
-        ctx.strokeStyle = isSelected ? '#059669' : col;
+        ctx.strokeStyle = isSelected ? theme.select : col;
         ctx.lineWidth = isSelected ? 1.6 : 1;
         roundedRectPath(ctx, bx, by, boxW, boxH, 4);
         ctx.fill();
@@ -335,7 +337,7 @@ export function drawMarkersAndAnnotations(
       if (isSelected) {
         for (const [hx, hy] of [[px, py], [px2, py2]] as const) {
           ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#059669';
+          ctx.strokeStyle = theme.select;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(hx, hy, 5, 0, Math.PI * 2);
@@ -401,7 +403,7 @@ export function drawDynamicAndSelectedSpans(
       }
 
       if (isSelected) {
-        ctx.strokeStyle = '#059669';
+        ctx.strokeStyle = theme.select;
         ctx.lineWidth = 1.8;
         ctx.setLineDash([5, 3]);
         ctx.strokeRect(left + 0.5, sub.y + 0.5, Math.max(1, rw - 1), sub.height - 1);
@@ -410,7 +412,7 @@ export function drawDynamicAndSelectedSpans(
           const midY = sub.y + sub.height / 2;
           for (const ex of [left, left + rw]) {
             ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#059669';
+            ctx.strokeStyle = theme.select;
             ctx.lineWidth = 2;
             roundedRectPath(ctx, ex - 4, midY - 12, 8, 24, 3);
             ctx.fill();
@@ -423,7 +425,7 @@ export function drawDynamicAndSelectedSpans(
       const py1 = mapValueToPx(max, sub.yLeft, sub.y, sub.height, true);
       const top = Math.min(py0, py1);
       const rh = Math.abs(py1 - py0);
-      ctx.strokeStyle = '#059669';
+      ctx.strokeStyle = theme.select;
       ctx.lineWidth = 1.8;
       ctx.setLineDash([5, 3]);
       ctx.strokeRect(sub.x + 0.5, top + 0.5, sub.width - 1, Math.max(1, rh - 1));
@@ -431,7 +433,7 @@ export function drawDynamicAndSelectedSpans(
       const midX = sub.x + sub.width / 2;
       for (const ey of [top, top + rh]) {
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#059669';
+        ctx.strokeStyle = theme.select;
         ctx.lineWidth = 2;
         roundedRectPath(ctx, midX - 12, ey - 4, 24, 8, 3);
         ctx.fill();
@@ -487,7 +489,7 @@ export function drawCursorSnapDots(
     ctx.arc(px, py, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = trace.config.color;
+    ctx.fillStyle = shownColor(theme, trace.config.color);
     ctx.beginPath();
     ctx.arc(px, py, 2.5, 0, Math.PI * 2);
     ctx.fill();
@@ -510,12 +512,12 @@ export function drawTransientOverlays(
   if (overlay.markerPreview) {
     const mp = overlay.markerPreview;
     ctx.save();
-    ctx.strokeStyle = mp.color || '#059669';
+    ctx.strokeStyle = mp.color || theme.select;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(mp.px, mp.py, 7, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = mp.color || '#059669';
+    ctx.fillStyle = mp.color || theme.select;
     ctx.beginPath();
     ctx.arc(mp.px, mp.py, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -533,7 +535,7 @@ export function drawTransientOverlays(
       const x2 = mapValueToPx(d.x2, layout.xDomain, sub.x, sub.width);
       const y2 = mapValueToPx(d.y2, yDom, sub.y, sub.height, true);
       ctx.save();
-      ctx.strokeStyle = '#059669';
+      ctx.strokeStyle = theme.select;
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 3]);
       ctx.beginPath();
@@ -541,7 +543,7 @@ export function drawTransientOverlays(
       ctx.lineTo(x1, y1);
       ctx.stroke();
       ctx.setLineDash([]);
-      drawArrowHead(ctx, x2, y2, x1, y1, '#059669', 10);
+      drawArrowHead(ctx, x2, y2, x1, y1, theme.select, 10);
       ctx.restore();
     }
   }
@@ -561,13 +563,13 @@ export function drawTransientOverlays(
       const ny = last.y + last.height - nh;
       const activeNew = td.dropTarget?.kind === 'new';
       ctx.fillStyle = activeNew ? 'rgba(5,150,105,0.22)' : 'rgba(5,150,105,0.08)';
-      ctx.strokeStyle = '#059669';
+      ctx.strokeStyle = theme.select;
       ctx.lineWidth = activeNew ? 2 : 1.3;
       ctx.setLineDash([6, 4]);
       ctx.fillRect(last.x + 2, ny, last.width - 4, nh - 2);
       ctx.strokeRect(last.x + 2, ny, last.width - 4, nh - 2);
       ctx.setLineDash([]);
-      ctx.fillStyle = '#059669';
+      ctx.fillStyle = theme.select;
       ctx.font = `700 11.5px ${theme.fontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -578,13 +580,13 @@ export function drawTransientOverlays(
     if (td.dropTarget && td.dropTarget.kind === 'existing') {
       const r = td.dropTarget.rect;
       ctx.fillStyle = 'rgba(5,150,105,0.12)';
-      ctx.strokeStyle = '#059669';
+      ctx.strokeStyle = theme.select;
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       ctx.fillRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
       ctx.strokeRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
       ctx.setLineDash([]);
-      ctx.fillStyle = '#059669';
+      ctx.fillStyle = theme.select;
       ctx.font = `700 11.5px ${theme.fontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -619,14 +621,14 @@ export function drawTransientOverlays(
     const first = layout.subplots[0];
     const y = Math.round(overlay.hoveredDividerY) + 0.5;
     ctx.save();
-    ctx.strokeStyle = '#059669';
+    ctx.strokeStyle = theme.select;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(first.x, y);
     ctx.lineTo(first.x + first.width, y);
     ctx.stroke();
     const cx = first.x + first.width / 2;
-    ctx.fillStyle = '#059669';
+    ctx.fillStyle = theme.select;
     roundedRectPath(ctx, cx - 22, y - 4, 44, 8, 4);
     ctx.fill();
     ctx.restore();
@@ -643,7 +645,7 @@ export function drawTransientOverlays(
       const rw = Math.abs(px1 - px0);
       ctx.save();
       ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
-      ctx.strokeStyle = '#059669';
+      ctx.strokeStyle = theme.select;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 3]);
       ctx.fillRect(left, sub.y, rw, sub.height);
@@ -656,7 +658,7 @@ export function drawTransientOverlays(
         const tw = ctx.measureText(tag).width + 12;
         const bx = left + rw / 2 - tw / 2;
         const by = sub.y + 8;
-        ctx.fillStyle = '#059669';
+        ctx.fillStyle = theme.select;
         roundedRectPath(ctx, bx, by, tw, 18, 4);
         ctx.fill();
         ctx.fillStyle = '#ffffff';

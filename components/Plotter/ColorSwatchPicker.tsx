@@ -13,8 +13,8 @@ interface ColorSwatchPickerProps {
 }
 
 /**
- * Compact publication-grade color picker combining curated colorblind-safe
- * Okabe-Ito, Paul Tol, and scope palettes with custom hex / native picker.
+ * Compact colour picker: the default Okabe–Ito slots, scope and accent colours (named in English and Norwegian),
+ * and a custom hex / native picker.
  */
 export default function ColorSwatchPicker({
   value,
@@ -92,8 +92,8 @@ export default function ColorSwatchPicker({
                 <button
                   key={sw.hex}
                   type="button"
-                  title={`${sw.label} (${sw.hex})`}
-                  aria-label={sw.label}
+                  title={`${t(sw.key)} (${sw.hex})`}
+                  aria-label={t(sw.key)}
                   aria-pressed={active}
                   className={`${styles.swatchCell} ${active ? styles.swatchCellActive : ''}`}
                   style={{ background: sw.hex }}

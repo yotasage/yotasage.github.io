@@ -19,6 +19,7 @@ import {
 } from './overlayRenderer';
 import { MONO_FONT, crisp } from './render/ctx';
 import { type Badge, drawBadges, layoutBadges } from './render/badges';
+import { shownColor } from './traceStyle';
 
 export type RenderInteractionOverlay = CanvasOverlayState;
 
@@ -105,8 +106,8 @@ export function renderPlotOverlayCanvas(
     };
 
     if (showCursors) {
-      drawCursorLine('a', cursors.a, cursors.aColor || theme.cursorA, cursors.aLabel ?? 'A');
-      drawCursorLine('b', cursors.b, cursors.bColor || theme.cursorB, cursors.bLabel ?? 'B');
+      drawCursorLine('a', cursors.a, shownColor(theme, cursors.aColor || theme.cursorA), cursors.aLabel ?? 'A');
+      drawCursorLine('b', cursors.b, shownColor(theme, cursors.bColor || theme.cursorB), cursors.bLabel ?? 'B');
       drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null, overlay.cursorSamples);
     }
     for (const vc of extraVCursors) {
@@ -153,7 +154,7 @@ export function renderPlotOverlayCanvas(
     ctx.font = `600 10.5px ${MONO_FONT}`;
     badges = layoutBadges(layout, traces, theme, {
       hover,
-      cursors: abOn ? { a: cursors.a, b: cursors.b, aColor: cursors.aColor || theme.cursorA, bColor: cursors.bColor || theme.cursorB, aSample: cs?.a ?? null, bSample: cs?.b ?? null } : null,
+      cursors: abOn ? { a: cursors.a, b: cursors.b, aColor: shownColor(theme, cursors.aColor || theme.cursorA), bColor: shownColor(theme, cursors.bColor || theme.cursorB), aSample: cs?.a ?? null, bSample: cs?.b ?? null } : null,
       xUnit: overlay.xUnit ?? '',
     }, (text) => ctx.measureText(text).width);
     drawBadges(ctx, badges);
@@ -171,7 +172,7 @@ export function renderPlotOverlayCanvas(
     const rh = Math.abs(y1 - y0);
     ctx.save();
     ctx.fillStyle = xOnly ? 'rgba(2,132,199,0.14)' : 'rgba(16,185,129,0.14)';
-    ctx.strokeStyle = xOnly ? '#0284c7' : '#059669';
+    ctx.strokeStyle = xOnly ? '#0284c7' : theme.select;
     ctx.lineWidth = 1.4;
     ctx.setLineDash([4, 3]);
     ctx.fillRect(rx, ry, rw, rh);
@@ -273,8 +274,8 @@ export function drawHorizontalYCursors(
       const y2 = cursors.y2 ?? dom2.min + (dom2.max - dom2.min) * 0.28;
       const tag1 = cursors.y1Label ?? 'Y1';
       const tag2 = cursors.y2Label ?? 'Y2';
-      drawHLine('y1', sub1, ax1, y1, cursors.y1Color || '#d97706', tag1);
-      drawHLine('y2', sub2, ax2, y2, cursors.y2Color || '#7c3aed', tag2);
+      drawHLine('y1', sub1, ax1, y1, shownColor(theme, cursors.y1Color || '#d97706'), tag1);
+      drawHLine('y2', sub2, ax2, y2, shownColor(theme, cursors.y2Color || '#7c3aed'), tag2);
 
       if (sub1.index === sub2.index && ax1 === ax2) {
         const dy = y2 - y1;

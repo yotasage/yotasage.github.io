@@ -8,6 +8,7 @@
 import { type PlotLayout, mapPxToValue, mapValueToPx } from '../layout';
 import { type PlotThemeTokens, type TraceInfo, formatEng } from '../types';
 import { MONO_FONT, roundedRectPath } from './ctx';
+import { shownColor } from '../traceStyle';
 
 export const BADGE_H = 16;
 const BADGE_PAD = 4;
@@ -117,7 +118,7 @@ export function layoutBadges(
     const dom = right && sub.yRight ? sub.yRight : sub.yLeft;
     const py = mapValueToPx(s.y, dom, sub.y, sub.height, true);
     if (!(py >= sub.y && py <= sub.y + sub.height)) return;
-    wants.push({ axis: right ? 'yr' : 'yl', sub: sub.index, of, text: formatEng(s.y, tr.config.unit ?? ''), bg: bg ?? tr.config.color, c: py });
+    wants.push({ axis: right ? 'yr' : 'yl', sub: sub.index, of, text: formatEng(s.y, tr.config.unit ?? ''), bg: shownColor(theme, bg ?? tr.config.color), c: py });
   };
 
   const special = layout.isHistogram || layout.isXY || layout.isEye;

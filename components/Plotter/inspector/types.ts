@@ -7,6 +7,7 @@ import { resolveCursorDescriptor, type ResolvedCursorDescriptor } from '../../..
 import type { ExtremumDirection, ExtremumKind } from '../../../lib/plotter/extrema';
 import type { SelectedCanvasItem } from '../../../lib/plotter/overlayRenderer';
 import {
+  type SiteShade,
   resolvePlotTheme,
   type CursorState,
   type FigureConfig,
@@ -29,7 +30,7 @@ export interface InspectorProps {
   selectedItems: SelectedCanvasItem[];
   figure: FigureConfig;
   cursors: CursorState;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
   xUnit: string;
   onUpdateTrace: (id: string, patch: Partial<TraceConfig>) => void;
   onRemoveTrace: (id: string) => void;

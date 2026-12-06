@@ -5,7 +5,7 @@ import { writeFftHandoff, type FftHandoffBuild } from '../../lib/waveforms/hando
 import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../../lib/plotter/cursors';
 import type { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
-import { type PlotThemeChoice, TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
+import { type SiteShade, type PlotThemeChoice, TraceConfig, formatEng, resolvePlotTheme } from '../../lib/plotter/types';
 import type { AnalysisKey, SearchAt } from '../../lib/plotter/worker/protocol';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { ExampleCardItem } from '../UI/ExamplesGallery';
@@ -28,7 +28,7 @@ interface EditDeps {
   plotHost: PlotHostLink;
   sess: PlotterSession;
   ui: PlotterUi;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
   resolvedTraces: PageTrace[];
   activeTrace: PageTrace | null;
   primaryXUnit: string;
@@ -227,7 +227,7 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
   };
 
   const handleCopyPng = useCallback(async () => {
-    const ok = await copyPngFromCore(plotHost, figure, cursors, { dpi: 300, transparentBg: false, isSiteDark }).catch(() => false);
+    const ok = await copyPngFromCore(plotHost, figure, cursors, { dpi: 300, transparentBg: false, isSiteDark: !!isSiteDark }).catch(() => false);
     if (ok) {
       setCopiedPng(true);
       pushToast('Copied high-DPI PNG to clipboard');

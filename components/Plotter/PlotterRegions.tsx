@@ -188,7 +188,7 @@ export function PlotterOverlays({ c }: RegionProps) {
         traces={c.resolvedTraces}
         figure={sess.figure}
         cursors={sess.cursors}
-        isSiteDark={c.isSiteDark}
+        isSiteDark={!!c.isSiteDark}
         plotHost={c.plotHost}
         workspace={{ datasets: sess.datasets, json: sess.workspaceJson }}
         onUpdateFigure={sess.updateFigure}

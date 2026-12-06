@@ -11,7 +11,14 @@
 import { WaveformDataset } from '../waveforms/types';
 import { PlotDataset, fromWaveformDataset } from './data/dataset';
 import { parseVcdText } from '../waveforms/vcd';
-import { CursorState, FigureConfig, PLOT_THEMES, TraceConfig } from './types';
+import { CursorState, FigureConfig, TraceConfig } from './types';
+
+/**
+ * The examples keep the colours they were made with (before the Okabe–Ito default palette, D24, U6b); lime is a
+ * shade darker so every one has 3:1 on the light canvas. On the High Contrast canvas they are moved to 7:1 when drawn.
+ */
+const PRESET_LIGHT = ['#0f766e', '#d97706', '#2563eb', '#dc2626', '#7c3aed', '#0891b2', '#629e0d', '#be185d'];
+const PRESET_DARK = ['#facc15', '#38bdf8', '#4ade80', '#fb7185', '#c084fc', '#fb923c', '#2dd4bf', '#f472b6'];
 
 export interface BuiltPreset {
   datasets: PlotDataset[];
@@ -163,7 +170,7 @@ function buildRlcCorners() {
     warnings: [],
   };
 
-  const pal = PLOT_THEMES['mpl-grid'].palette;
+  const pal = PRESET_LIGHT;
   const traces: TraceConfig[] = [
     {
       id: 'tr_vin', datasetId: dsTT.id, channelId: 'ch_vin', label: 'V(in)', unit: 'V',
@@ -355,7 +362,7 @@ function buildMixedVcd() {
     warnings: [],
   };
 
-  const pal = PLOT_THEMES['dark-scope'].palette;
+  const pal = PRESET_DARK;
   const traces: TraceConfig[] = [
     ...vcdDs.channels.map((ch, idx): TraceConfig => ({
       id: `tr_vcd_${idx}`,
@@ -568,7 +575,7 @@ function buildDiffAmp(): RawPreset {
       },
       {
         id: 'tr_outn', datasetId: ds.id, channelId: 'ch_outn', label: 'V(outn)', unit: 'V',
-        visible: true, color: '#ff7f0e', lineWidth: 2, lineStyle: 'solid', marker: 'none', markerSize: 4, opacity: 1, yAxis: 'left', subplot: 0,
+        visible: true, color: '#e4720d', lineWidth: 2, lineStyle: 'solid', marker: 'none', markerSize: 4, opacity: 1, yAxis: 'left', subplot: 0,
       },
       {
         id: 'tr_ivdd', datasetId: ds.id, channelId: 'ch_ivdd', label: 'I(vdd)', unit: 'A',

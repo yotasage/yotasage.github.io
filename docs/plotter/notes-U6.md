@@ -95,3 +95,87 @@ Harness changes: `ui-shell.mjs` reads the splitters' `data-open`; `ui-inspector.
   wanted.
 - A screen reader has not been tried by hand (NVDA is not installed; installs need the owner). The roles and names are
   what axe and the harness read.
+
+## U6b: canvas contrast, the High Contrast canvas, the default palette, nothing by colour alone
+
+Run by Claude (Opus) on the workstation, branch `plotter`, 2026-12-06. Where the code lives: `contrast.ts`,
+`traceStyle.ts` and the plot themes of `types.ts` in [modules.md](modules.md); the swatch names in
+[modules-page-a11y.md](modules-page-a11y.md); the checks in [modules-harness-ui.md](modules-harness-ui.md) (`a11y hc`, axe in HC).
+
+### What changed
+
+- **Contrast module** (`lib/plotter/contrast.ts`): WCAG 2 luminance and ratio, alpha laid over the canvas, and
+  `withContrast` (towards white or black with the hue kept). `contrast.test.ts` checks every theme and prints the
+  worst ratios:
+
+  | Theme | Text (fg, tick labels on canvas, plot area, legend) | Lines (palette, cursors, selection) |
+  |---|---|---|
+  | Matplotlib Classic | 7.56:1 | 3.11:1 |
+  | Matplotlib Grid (Light) | 7.24:1 | 3.20:1 |
+  | Paper / IEEE | 10.31:1 | 3.11:1 |
+  | Dark Scope (Dark) | 7.02:1 | 3.78:1 |
+  | Seaborn Clean | 6.32:1 | 3.11:1 |
+  | High Contrast | 14.17:1 | 7.00:1 |
+
+  Fixed on the way: the figure themes' palettes had colours under 3:1 (Matplotlib's orange 2.5, pink 2.7, cyan 2.3;
+  IEEE's orange and sky blue 2.3; Seaborn's orange, green, pink and blue 1.9–2.4): each is darkened just to 3.1:1 with
+  its hue; the dark spine `#475569` (2.4:1) is `#64748b` (3.8:1); an example's orange and the light example's lime
+  likewise. The golden render hashes were rewritten (same operation counts in every fixture).
+- **Default palette (D24):** `DEFAULT_PALETTES` in Okabe–Ito order with black last (it is the axes' ink): orange, sky
+  blue, bluish green, yellow, blue, vermilion, reddish purple, black. Light: darkened only as far as 3:1 needs
+  (orange `#bb8100`, sky blue `#4794c0`, yellow `#968e29`, purple `#c2739f`). Dark: the Okabe–Ito colours, each at
+  least as far from the dark canvas as its light slot from the light one; the blue leans to violet (`#5b8cff`) so it
+  stays apart from sky blue; black becomes white. New traces take the next slot of the current theme's set. A trace
+  whose stored colour is a slot of any set is drawn as the same slot of the current set (`shownColor`), so a
+  workspace made in Light looks right in Dark and HC; other stored colours (older workspaces, the examples, picked
+  colours) are drawn as they are. The swatch picker starts with the eight default slots.
+- **High Contrast canvas (F40):** `HC_PLOT_THEME`, chosen whenever the site is in HC (over any figure theme, on
+  screen only; exports keep the figure's theme): black, white text and spines, tick labels `#d4d4d4` (14.2:1), grid
+  `#5c5c5c`, cursors `#ff7a90` and `#4cc4ff`, selected items in the site's focus yellow `#ffe600`. Its palette is
+  7:1 or more on black; the yellow slot is grey `#b8b8b8` there, so no trace is the selection colour. Every other
+  trace, cursor, marker and reference-line colour is moved to 7:1 when drawn. The site's shade reaches the data core
+  as `'hc'` (`SiteShade`; the request check had cut it to a boolean, which the first ui run showed). Line widths
+  stay: 2 px traces at 7:1 read well in the screenshots.
+- **Nothing by colour alone (ux.md §11):** with more than eight visible traces, a trace whose shown colour and line
+  style an earlier visible trace has takes the next free style (dashed, dotted, dash-dot), in the canvas, the
+  legend's sample and the export; a style the visitor chose is kept unless it repeats. Eight or fewer traces are
+  drawn as set.
+- Selected and focused items on the canvas use the theme's `select` colour instead of a fixed green.
+- The swatch names are site strings in English and Norwegian (`plotter.swatch.*`).
+
+### Checks
+
+- Unit tests `lib/plotter/contrast.test.ts` (9: the ratio itself, every theme's text and lines, the site themes and
+  spines, slot mapping, the >8 rule, every example's traces in Light, Dark and HC, the request check's shade).
+- `npm run ui` area `a11y` adds `a11y hc` (the canvas's pixels in HC with twelve traces) and reads a swatch's name;
+  `axe` adds five HC states.
+
+Runs (2026-12-06):
+
+| Run | Result |
+|---|---|
+| `UI_ONLY=a11y` (Edge 158, worker host) | 19 PASS, 0 FAIL: HC background 0,0,0, tick labels 14.17:1, trace colours 7.50–10.59:1, colours 1–4 one solid and one dashed line (62 runs) in the plot and 1/2 runs in the legend |
+| `UI_ONLY=axe` (Edge) | 27 PASS, 0 FAIL: 0 violations of any impact on the 5 HC states |
+| `UI_ONLY=a11y` in WebKit (local host) | 19 PASS, 0 FAIL |
+| `npm run ui`, full, Edge (worker host) | 324 PASS, 0 FAIL, 1 XFAIL, 0 XPASS, 11 NOTE |
+| `npm run perf --only B-JS,B-START,B-PAN,B-HOVER,B-LONG` | all PASS: B-JS 253.7 kB gzip (+1.5 kB on U6a: the contrast and trace-style modules on the page for the overlay's HC colours, the HC theme, 32 swatch strings), B-START drawn 425 ms, B-PAN p95 2.4 ms, B-HOVER p95 1.3 ms, B-LONG 0 long tasks |
+| `npm run shots U6b` | 99 of 99 + 6 full-page; the example at 1440 looked at in Light, Dark and HC |
+| harness `npm run check` | 159 PASS, 0 FAIL, 7 SKIP, 14 NOTE (of three runs, two had one timing check 0.3–0.8 ms over its 10 ms slice limit: the eye slices once, the raw stream reader once, neither touched by U6b, while the machine was busy) |
+| site `npm run verify` | passes (typecheck, 450 unit tests, check:repo, static export of 68 routes) |
+
+### U6 "Done when" (milestones-2.md)
+
+- *axe reports no serious issues on the matrix states:* 0 serious or critical on 23 scans (8 states in Light and
+  Dark, 2 in Norwegian, 5 in High Contrast).
+- *A contrast check of the canvas palettes passes:* `contrast.test.ts` for every theme (worst ratios above) and the
+  pixel check of the HC canvas in Edge and WebKit.
+- *Every toolbar action works by keyboard:* U6a (`a11y`: one action per group and every menu by keys).
+- *`npm run verify` passes:* yes.
+
+### Left for later
+
+- A screen reader by hand (NVDA, needs the owner's install), as U6a said.
+- The Data & Layers swatches (DOM) show the stored colour, not the colour the canvas draws in Dark or HC; they are
+  labels with 3:1 or more on the panels, but in HC they can differ from the line. Small; a later polish step.
+- The examples keep their own colours (not the default slots), so in Dark the light examples' teal and blue sit at
+  3.3 and 3.5:1 on the dark canvas: above the rule, below the default slots.

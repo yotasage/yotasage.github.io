@@ -5,7 +5,7 @@
  },
  "line-dark-auto": {
   "ops": 2472,
-  "sha256": "bce1d223babad8fccce78cbf31b640a1a6874b9f4985cc2ffa573c5c88080ab9"
+  "sha256": "5f0e0ea3d8af4e752c015fc52ded680d33eff60809eb0c90b85862e91de4a0d3"
  },
  "line-transparent-light-auto": {
   "ops": 2463,
@@ -21,7 +21,7 @@
  },
  "line-stacked-dual": {
   "ops": 3538,
-  "sha256": "94ccb73c525b866698cf42b579147fea159feca692977e09a50209ece5c5448f"
+  "sha256": "105a584ce33cd7afca922a09e404ca58d1e1e1e54d54142866af9236d67ace68"
  },
  "line-log": {
   "ops": 1499,
@@ -41,7 +41,7 @@
  },
  "line-hover": {
   "ops": 4538,
-  "sha256": "b37d8ef06195e489da134ca8e121c3b4f1ede4039a6624cad104d2f2372c0758"
+  "sha256": "9ce6229c9f5334ed410677e23521761b089dcf9bd6acdc80d8e16b7c7a7647c5"
  },
  "scatter": {
   "ops": 874,
@@ -61,7 +61,7 @@
  },
  "xy": {
   "ops": 2505,
-  "sha256": "5ba90f58475568a596294c77bbefc6bf6c0a8cb8e38caea39bf3b65fc4596199"
+  "sha256": "12ffd2e3f8f6e9ee61461899964f7660d04682d1ce801226f02ad731f7364535"
  },
  "xy-preset0": {
   "ops": 1926,
@@ -69,7 +69,7 @@
  },
  "histogram": {
   "ops": 797,
-  "sha256": "fbd6fe71cfee78b7e48fc2cf6fc28a70c4c43250fd6271c0604cd6cdaf549331"
+  "sha256": "ad14910989334ab7f709122959b7a3edc35f20d6177b4ab6f35a57c380b5e6ad"
  },
  "histogram-counts": {
   "ops": 610,
@@ -77,23 +77,23 @@
  },
  "eye": {
   "ops": 377,
-  "sha256": "b51dcb66cc897daa08d68da71686ac3540249ad2d3176a002b31481a220140bc"
+  "sha256": "f4b2aca928e81b5281d89b710538d587b9765847e959b14cc89b5911a25b161d"
  },
  "eye-uniform": {
   "ops": 3573,
-  "sha256": "ddbc48a4bedb6cd6eebdbaaf079489cced2760b137fb786b8c509e310cb3ffbb"
+  "sha256": "a34d2c47fb593508e687ee9860052e57044ceed20c9caa7edfb20b17392ba2c9"
  },
  "digital": {
   "ops": 1562,
-  "sha256": "42f3c0703736c52ffeb57e4c0fd0aa9beff7cfae6b5d604e676894a8913312fd"
+  "sha256": "75fde07d7efea31e845064e98f54d448329bdc3aa1d159f5cbf16fac228eeffb"
  },
  "digital-zoomed": {
   "ops": 603,
-  "sha256": "1a0d3421b5ead566d0b22fda507f16b1f683016e874e5c5f1591434c8430de70"
+  "sha256": "00fe96fd0e21a8a7e76bd036b80df1173669f4ab64d8c450a9005acda2c00f3b"
  },
  "decoders": {
   "ops": 1644,
-  "sha256": "8dcafe760ac158f1e6fc9bdbe8ac7e70d683a4ac8023d773a2e03d6590678475"
+  "sha256": "2dd2cb3979fae644582f59a1356817a5415ae8c03e05dc009066a0411af953e7"
  },
  "mini-fft": {
   "ops": 2663,
@@ -101,7 +101,7 @@
  },
  "mini-fft-cursors": {
   "ops": 3563,
-  "sha256": "8cc04d419654fbfa978cc10402872519c0e3b49f9b23fd6ba949fb9a65136f3b"
+  "sha256": "0d4a202ae18af3396a20b3028f422be4893ffd1302e3d70c248089cbbca48299"
  },
  "fill-between": {
   "ops": 3471,
@@ -117,6 +117,6 @@
  },
  "fit-exp": {
   "ops": 3673,
-  "sha256": "4ed086aedc76b3e90efad5b03758d152c4ae5774368aca350bdbd6679153e620"
+  "sha256": "7bfc363ab0165aa7bac7b69feccec786456a37ec5721f4aceecb23c65f5b32ec"
  }
 }

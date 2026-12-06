@@ -4,7 +4,7 @@
  * the page draws the picture and the window over it.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FigureConfig } from '../../lib/plotter/types';
+import { type SiteShade, FigureConfig } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { PlotHostLink } from './usePlotHost';
@@ -15,7 +15,7 @@ interface OverviewMinimapProps {
   plotHost: PlotHostLink;
   traces: PageTrace[];
   figure: FigureConfig;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
   onChangeXLim: (xLim: [number, number] | null) => void;
 }
 

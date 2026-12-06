@@ -6,7 +6,7 @@
  */
 import { PlotLayout, computePlotLayout, mapValueToPx } from '../layout';
 import { drawRichTextCanvas, hasRichFormatting } from '../richText';
-import { CursorState, FigureConfig, ResolvedTrace, resolvePlotTheme } from '../types';
+import { type SiteShade, CursorState, FigureConfig, ResolvedTrace, resolvePlotTheme } from '../types';
 import { drawAnalogSubplot, drawHoveredTrace } from './analog';
 import { Ctx2D, MONO_FONT, deviceWidth, dprOf, snapLine } from './ctx';
 import { drawDigitalSubplot } from './digital';
@@ -21,7 +21,7 @@ export function renderPlotBaseCanvas(
   height: number,
   opts: {
     transparentBg?: boolean;
-    isSiteDark?: boolean;
+    isSiteDark?: SiteShade;
     precomputedLayout?: PlotLayout;
     cursors?: CursorState;
     /** The hovered trace, drawn emphasised over the plot (it was on the overlay before P3b1). */

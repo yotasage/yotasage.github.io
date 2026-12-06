@@ -21,6 +21,7 @@ import {
   TraceDragOverlay,
 } from '../../lib/plotter/overlayRenderer';
 import {
+  type SiteShade,
   CursorSnapMode,
   CursorState,
   FigureConfig,
@@ -58,7 +59,7 @@ interface PlotCanvasStageProps {
   figure: FigureConfig;
   cursors: CursorState;
   xUnit: string;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
   /** Undo, redo, zoom history, the D37 status line and flash, and the drag sink (usePlotterSession.ts). */
   history: StageHistory;
   /** The active canvas tool and fullscreen, kept by the page (usePlotterController) so the toolbar can live in any region (U1a). */

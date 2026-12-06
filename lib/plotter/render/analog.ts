@@ -14,6 +14,7 @@ import {
   drawProtocolDecodersOverlay,
   drawScientificFitOverlay,
 } from './extras';
+import { shownColor } from '../traceStyle';
 
 /** Shared by every XY subplot drawn in this context (its visited map is reused). */
 const XY_REDUCER = new XYReducer();
@@ -86,7 +87,7 @@ export function drawAnalogSubplot(
   for (const ref of figure.refLines) {
     if (ref.subplot !== sub.index) continue;
     ctx.save();
-    ctx.strokeStyle = ref.color || theme.muted;
+    ctx.strokeStyle = shownColor(theme, ref.color || theme.muted);
     ctx.lineWidth = 1.25;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -105,7 +106,7 @@ export function drawAnalogSubplot(
         ctx.fillStyle = theme.legendBg;
         roundedRectPath(ctx, rx, ry, tw + 8, 15, 3);
         ctx.fill();
-        ctx.fillStyle = ref.color || theme.muted;
+        ctx.fillStyle = shownColor(theme, ref.color || theme.muted);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(ref.label, rx + 4, ry + 7.5);
@@ -124,7 +125,7 @@ export function drawAnalogSubplot(
         ctx.fillStyle = theme.legendBg;
         roundedRectPath(ctx, lx - 3, ly - 2, tw + 8, 16, 3);
         ctx.fill();
-        ctx.fillStyle = ref.color || theme.muted;
+        ctx.fillStyle = shownColor(theme, ref.color || theme.muted);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(ref.label, lx + 1, ly + 1);

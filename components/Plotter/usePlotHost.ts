@@ -18,7 +18,7 @@ import { splitFigureView, type FigureView } from '../../lib/plotter/figureView';
 import { movedFrames, sameViewLimits } from '../../lib/plotter/render/present';
 import { animSource, domainsOf, easeOut, framesMatch, lerpDomains, limitsOf } from '../../lib/plotter/render/viewAnim';
 import type { LayoutSnapshot } from '../../lib/plotter/render/snapshot';
-import type { CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
+import type { SiteShade, CursorState, FigureConfig, TraceConfig } from '../../lib/plotter/types';
 import type { DataHost } from '../../lib/plotter/worker/host';
 import { LEGACY_LS_KEYS } from '../../lib/plotter/storage/migrate';
 import { limitErrorFrom } from '../../lib/waveforms/limits';
@@ -48,7 +48,7 @@ interface DocInputs {
   figure: FigureConfig;
   traces: TraceConfig[];
   waterfallOffset: number | undefined;
-  isSiteDark: boolean;
+  isSiteDark: SiteShade;
 }
 
 /** No reply to a frame in this long (a refused or lost reply) frees the slot for the next request. */
@@ -227,7 +227,7 @@ export class PlotHostLink {
   }
 
   /** The page's latest datasets and document (called on every render; posts happen in a microtask). */
-  setInputs(datasets: DatasetShell[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: boolean): void {
+  setInputs(datasets: DatasetShell[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: SiteShade): void {
     const prev = this.inputs;
     const sameData = this.datasets === datasets && !!prev && prev.traces === traces && prev.isSiteDark === isSiteDark;
     this.datasets = datasets;

@@ -6,6 +6,7 @@
 
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
+  type SiteShade,
   FigureConfig,
   PLOT_THEMES,
   PlotAnnotation,
@@ -291,11 +292,11 @@ export interface RiseNoteData {
 export function buildRiseTimeNote(
   activeTrace: PageTrace | null,
   figure: FigureConfig,
-  isSiteDark: boolean,
+  isSiteDark: SiteShade,
   primaryXUnit: string,
   m: RiseNoteData | null,
   formatEngFn: (v: number, u?: string) => string,
-  resolveThemeFn: (choice: PlotThemeChoice | undefined, dark: boolean) => { fg: string; axesBg: string }
+  resolveThemeFn: (choice: PlotThemeChoice | undefined, dark: SiteShade) => { fg: string; axesBg: string }
 ): PlotAnnotation | null {
   if (!activeTrace || activeTrace.kind !== 'analog' || !m) return null;
   const [l0, l1] = studioRange(figure);
