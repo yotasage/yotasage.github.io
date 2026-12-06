@@ -326,3 +326,108 @@
   background: var(--pl-danger-soft);
   color: var(--pl-danger);
 }
+
+/* ---- The phone's top bar and its More panel (U5a, design.md §9; PhoneTopBar.tsx) ---- */
+.phoneBar {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: 44px;
+  font-family: var(--pl-font);
+}
+
+.phoneSpacer {
+  flex: 1 1 auto;
+}
+
+.phoneMode {
+  min-width: 0;
+  max-width: 50vw;
+}
+
+.phoneModeText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.morePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  width: min(360px, calc(100vw - 24px));
+  padding: var(--pl-space-1);
+}
+
+.moreSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+}
+
+.moreHead {
+  margin: 0;
+  color: var(--pl-ink-3);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.moreGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pl-space-1);
+}
+
+.moreBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.moreBtn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moreBtn.on {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent-ink);
+}
+
+.moreBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.moreBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.moreSection .bookmarks {
+  padding: 0;
+}
+
+@media (max-width: 767px) {
+  .pop {
+    max-width: calc(100vw - 8px);
+    max-height: calc(100dvh - 104px);
+  }
+
+  .item {
+    min-height: 40px;
+  }
+}

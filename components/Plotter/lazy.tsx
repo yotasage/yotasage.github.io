@@ -23,6 +23,7 @@ import type AxisPopoverComponent from './AxisPopover';
 import type CanvasContextMenuComponent from './CanvasContextMenu';
 import type DataSidebarPanelComponent from './DataSidebarPanel';
 import type FloatingSelectionBarComponent from './FloatingSelectionBar';
+import type PhoneTopBarComponent from './PhoneTopBar';
 import type MeasureChipsComponent from './MeasureChips';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
@@ -72,6 +73,13 @@ export const InspectorBody = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./inspector/InspectorBody') as Promise<{ default: typeof InspectorBodyComponent }>,
   { ssr: false, loading: () => <Loading float={false} /> },
+);
+
+/** The phone's top bar (U5a): only below 768 px. */
+export const PhoneTopBar = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./PhoneTopBar') as Promise<{ default: typeof PhoneTopBarComponent }>,
+  { ssr: false, loading: () => null },
 );
 
 export const FloatingSelectionBar = dynamic(

@@ -2,7 +2,7 @@
 // hint follows the active tool with its keys from the key table; with A and B on, the A/B readout and ΔX, ΔY, ΔY/ΔX
 // and 1/ΔX appear (the readout bar is gone) and leave with them; the saved state reads "Saving…" after an edit and
 // "Saved" once the autosave holds it; the closed dock takes no row and its tabs on the status line open it (by mouse
-// and by keyboard) on that tab; the minimap is 28 px; the line stays one 24 px row at 1024 and wraps at 390 px.
+// and by keyboard) on that tab; the minimap is 28 px; the line stays one 24 px row at 1024 and at 390 px (U5a) it keeps one short line while the bottom bar opens the dock as a sheet.
 // "statusnb" repeats the hint, readout, saved state and dock tabs in Norwegian.
 
 import { expect, section } from './lib.mjs';
@@ -119,13 +119,14 @@ export async function runStatus(browser, base) {
       ends.every((r) => r <= 1024) ? '' : `parts end at ${ends.join(', ')}`,
     ]);
 
-    // --- 390 px: the line wraps under the stacked regions; a dock tab still opens the dock ---
+    // --- 390 px (U5a): one short line; the bottom bar's Analysis opens the dock as a sheet ---
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
-    await page.locator(`${LINE} [data-testid=plotter-status-tab-measurements]`).click();
+    await page.locator('[data-testid=plotter-phone-nav] [data-testid=plotter-dock-toggle]').click();
     const phone = await waitFor(page, async () => ((await page.locator('#plotter-dock [role=tab][aria-selected=true]').count()) ? true : null), 3000);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect('at 390 px the status line wraps and its dock tab opens the dock', [phone ? '' : 'the dock did not open', w <= 391 ? '' : `page ${w} px wide`]);
+    const lh = await page.locator(LINE).evaluate((e) => e.getBoundingClientRect().height);
+    expect('at 390 px the status line is one row and the bottom bar opens the dock', [phone ? '' : 'the dock did not open', w <= 391 ? '' : `page ${w} px wide`, lh <= 25 ? '' : `line ${lh} px`]);
   } finally {
     await closeArea('status', context, page);
   }

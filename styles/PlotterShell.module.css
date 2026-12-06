@@ -539,93 +539,274 @@
   to { opacity: 1; }
 }
 
-/* ---- Below 768: the regions stack in the page as before (the phone layout is U5) ---- */
+/* ---- Below 768: the phone layout (U5a, design.md §9) ----
+   The plot first under a compact title bar and top bar (PhoneTopBar.tsx), the status line as one short line and the
+   bottom bar (.phoneNav) that opens Data & Layers, the Inspector and the dock as bottom sheets (PhoneSheet.tsx): half
+   or nearly full height, over the plot, one at a time. Every control is a touch target of at least 40 x 40 px (F26). */
+.sheetHead {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: 52px;
+  padding: 8px var(--pl-space-2) 2px var(--pl-space-3);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.sheetGrip {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--pl-line-strong);
+}
+
+.sheetTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  outline: none;
+}
+
+.sheetTitle:focus-visible,
+.sheetBtn:focus-visible,
+.phoneNavBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.sheetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.phoneNav {
+  display: flex;
+  flex: 0 0 var(--sh-nav-h);
+  gap: var(--pl-space-1);
+  height: var(--sh-nav-h);
+  padding: 2px var(--pl-space-2);
+  box-sizing: border-box;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.phoneNavBtn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phoneNavBtn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phoneNavBtn[aria-expanded='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+}
+
+.phoneNavBtn[data-offer] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent-ink);
+}
+
+@keyframes sheetIn {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 @media (max-width: 767px) {
   .shell {
-    height: auto;
-    overflow: visible;
+    --sh-nav-h: 48px;
   }
 
-  .shell[data-fullscreen] {
-    height: 100dvh;
-    overflow: auto;
+  /* Touch targets (F26): every control in the shell and its sheets, menus and popovers. A check box or radio is
+     reached through its label. */
+  .shell :is(button, select, summary, a[href], [role='tab'], [role='button'], [role='option'], [role='switch'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']),
+  .titleBar :is(button, a[href], [role='tab']) {
+    min-width: 40px;
+    min-height: 40px;
   }
 
+  .shell :is(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), textarea) {
+    min-height: 40px;
+  }
+
+  .shell label:has(input:is([type='checkbox'], [type='radio'])) {
+    min-height: 40px;
+  }
+
+  /* Title bar in two rows: home, name, theme and language; then the workspace tabs, the palette and the settings. */
   .titleBar {
     flex-wrap: wrap;
     row-gap: 0;
-    padding-bottom: var(--pl-space-1);
+    column-gap: var(--pl-space-1);
+    padding: env(safe-area-inset-top) var(--pl-space-2) 2px;
   }
 
-  .titleTabs {
-    order: 5;
+  .titleBar::before {
+    content: '';
+    order: 4;
     flex-basis: 100%;
-    margin-left: 0;
+    height: 0;
   }
 
+  .homeLink {
+    width: 40px;
+    height: 40px;
+  }
+
+  .appTitle {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .workspaceName,
   .kbd {
     display: none;
   }
 
-  .body {
-    flex: 0 0 auto;
+  .titleRight {
+    display: contents;
   }
 
+  .segmented {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .titleBtn {
+    order: 3;
+  }
+
+  .titleBar [data-cmdk-trigger],
+  .titleBar [data-settings-trigger] {
+    order: 6;
+  }
+
+  .titleTabs {
+    order: 5;
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .titleTabs [role='tab'] {
+    min-height: 40px;
+  }
+
+  .toolbarRow {
+    padding: 2px var(--pl-space-2);
+  }
+
+  /* The plot fills what the bars leave; the side panels are sheets, hidden until opened. */
   .mainRow,
   .shell[data-fullscreen] .mainRow {
-    flex: none;
-    min-height: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--pl-space-2);
-    padding: var(--pl-space-2);
   }
 
-  .left,
-  .right {
-    overflow: visible;
+  .stage {
+    flex: 1 1 0;
   }
 
   .stage > [data-testid='plotter-canvas-stage'] {
-    flex: none;
+    padding: var(--pl-space-1);
   }
 
-  .stage [data-testid='plotter-inline-annot-bar'] {
-    position: static;
-    box-shadow: none;
-  }
-
-  .left > aside,
-  .right > aside {
-    height: auto;
-    max-height: 460px;
-    border: 1px solid var(--pl-line);
-    border-radius: var(--pl-radius-pop);
-  }
-
+  .left,
+  .right,
   .splitter {
     display: none;
   }
 
-  .shell[data-dock-open] .dock {
-    flex: 0 0 auto;
+  .shell[data-sheet='left'] .left,
+  .shell[data-sheet='right'] .right,
+  .shell[data-sheet='dock'] .dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--sh-nav-h) + env(safe-area-inset-bottom));
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: 55dvh;
+    max-height: calc(100dvh - var(--sh-nav-h) - 8px);
+    box-sizing: border-box;
+    border-top: 1px solid var(--pl-line-strong);
+    border-radius: var(--pl-radius-pop) var(--pl-radius-pop) 0 0;
+    background: var(--pl-panel);
+    box-shadow: var(--pl-shadow-pop);
+    overflow: hidden;
+    animation: sheetIn var(--pl-dur-slow) var(--pl-ease);
+  }
+
+  .shell[data-sheet-size='full'] .left,
+  .shell[data-sheet-size='full'] .right,
+  .shell[data-sheet-size='full'] .dock {
+    height: calc(100dvh - var(--sh-nav-h) - env(safe-area-inset-top) - 8px);
+  }
+
+  .left > aside,
+  .right > aside,
+  .dock > section {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
     max-height: none;
-    overflow: visible;
+    overflow: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dock > section {
+    padding: var(--pl-space-1) var(--pl-space-2) var(--pl-space-2);
   }
 
   .status {
-    flex-wrap: wrap;
-    height: auto;
-    padding: var(--pl-space-1) var(--pl-space-3);
-  }
-
-  .statusHint {
-    flex-basis: 100%;
-  }
-
-  .statusCursors {
-    flex-wrap: wrap;
-    gap: 0 var(--pl-space-3);
+    padding: 0 var(--pl-space-2);
   }
 }
 

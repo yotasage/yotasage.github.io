@@ -64,11 +64,10 @@ export function useShellLayout(ui: PlotterUi) {
     const m = shellModeFor(window.innerWidth);
     setMode(m);
     setSizes({ left: l.left, right: l.right, dock: l.dock });
-    setDockOpen(l.dockOpen);
-    if (m !== 'phone') {
-      setLeftCollapsed(m === 'narrow' ? true : !l.leftOpen);
-      setRightCollapsed(m === 'wide' ? !l.rightOpen : true);
-    }
+    // Below 768 px (U5a) the panels and the dock are sheets over the plot: every one starts closed.
+    setDockOpen(m === 'phone' ? false : l.dockOpen);
+    setLeftCollapsed(m === 'narrow' || m === 'phone' ? true : !l.leftOpen);
+    setRightCollapsed(m === 'wide' ? !l.rightOpen : true);
     const queries = [768, 1024, 1280].map((w) => window.matchMedia(`(min-width: ${w}px)`));
     let last = m;
     const onChange = () => {
@@ -79,6 +78,7 @@ export function useShellLayout(ui: PlotterUi) {
       // A panel that would now cover the canvas is closed; it opens again from its rail or the toolbar.
       if (next === 'narrow') { setLeftCollapsed(true); setRightCollapsed(true); }
       if (next === 'medium') setRightCollapsed(true);
+      if (next === 'phone') { setLeftCollapsed(true); setRightCollapsed(true); setDockOpen(false); }
     };
     queries.forEach((q) => q.addEventListener('change', onChange));
     return () => queries.forEach((q) => q.removeEventListener('change', onChange));
@@ -94,7 +94,8 @@ export function useShellLayout(ui: PlotterUi) {
       left: sizes.left,
       right: sizes.right,
       dock: sizes.dock,
-      dockOpen,
+      // A phone sheet opened for a moment is not the desktop's dock either.
+      dockOpen: mode === 'phone' ? prev.dockOpen : dockOpen,
       leftOpen: mode === 'wide' || mode === 'medium' ? !leftCollapsed : prev.leftOpen,
       rightOpen: mode === 'wide' ? !rightCollapsed : prev.rightOpen,
     };
@@ -185,5 +186,5 @@ export function useShellLayout(ui: PlotterUi) {
     '--sh-rail': `${RAIL_W}px`,
   } as CSSProperties;
 
-  return { shellRef, bodyRef, mode, sizes, dockOpen, setDockOpen, splitter, style };
+  return { shellRef, bodyRef, mode, sizes, dockOpen, setDockOpen, setOpen, splitter, style };
 }

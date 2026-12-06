@@ -25,7 +25,19 @@ const THEMES = [['light', 'light'], ['dark', 'dark'], ['hc', 'hc']]; // [file na
 
 // --- page helpers: clicks and choices through the DOM, so a control works at every width even when a drawer or the
 // phone layout puts it out of view (Playwright's actionability checks would wait for it to scroll into reach).
-const jsClick = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
+const jsClickOnce = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
+// At phone width (U5a) the toolbar's other actions are in the top bar's More panel: opened when the action is not found.
+const jsClick = async (page, sel) => {
+  if (await jsClickOnce(page, sel)) return true;
+  if (!(await jsClickOnce(page, '[data-testid=plotter-toolbar][data-phone] [data-testid=plotter-tb-more]'))) return false;
+  await page.waitForTimeout(150);
+  return jsClickOnce(page, sel);
+};
+// At phone width (U5a) Data & Layers is a sheet: opened from the bottom bar.
+const phoneSheet = (page, id) => page.evaluate((id) => {
+  const sh = document.querySelector('[data-testid=plotter-shell]');
+  if (sh?.dataset.mode === 'phone' && sh.dataset.sheet !== id) document.querySelector(`[data-testid=${id === 'left' ? 'plotter-toggle-left-drawer' : 'plotter-dock-toggle'}]`)?.click();
+}, id);
 // The plotter's own select (U2b) and the toolbar's menus (U3a) open with a click and their item is clicked; native lists are set directly.
 const choose = async (page, sel, value) => {
   const native = await page.evaluate((s0) => document.querySelector(s0)?.tagName === 'SELECT', sel);
@@ -37,8 +49,8 @@ const choose = async (page, sel, value) => {
   await page.waitForSelector(item, { state: 'attached', timeout: 5000 });
   await jsClick(page, item);
 };
-const dataTab = async (page) => { await jsClick(page, '[data-testid=sidebar-tab-data]'); await page.waitForSelector('[data-testid=plotter-data-panel]', { state: 'attached', timeout: 5000 }); };
-const tracesTab = async (page) => { await jsClick(page, '[data-testid=sidebar-tab-traces]'); await page.waitForSelector('[data-testid=plotter-traces-sidebar]', { state: 'attached', timeout: 5000 }); };
+const dataTab = async (page) => { await phoneSheet(page, 'left'); await jsClick(page, '[data-testid=sidebar-tab-data]'); await page.waitForSelector('[data-testid=plotter-data-panel]', { state: 'attached', timeout: 5000 }); };
+const tracesTab = async (page) => { await phoneSheet(page, 'left'); await jsClick(page, '[data-testid=sidebar-tab-traces]'); await page.waitForSelector('[data-testid=plotter-traces-sidebar]', { state: 'attached', timeout: 5000 }); };
 /** Clicks the i-th row of the trace list (the row's own click selects the trace; its first button is the eye). */
 const selectRow = async (page, i) => {
   await tracesTab(page);
@@ -113,7 +125,7 @@ const STATES = {
     how: 'the Analysis dock (U1b) opened by its first tab on the status line (U3b), Cursors & scope',
     async run(page) {
       const ok = await page.evaluate(() => {
-        const tab = document.querySelector('[data-testid=plotter-status-tab-measurements]');
+        const tab = document.querySelector('[data-testid=plotter-status-tab-measurements]') ?? document.querySelector('[data-testid=plotter-phone-nav] [data-testid=plotter-dock-toggle]');
         if (!tab) return false;
         tab.click();
         return true;

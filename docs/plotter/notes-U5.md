@@ -1,0 +1,92 @@
+# Plotter U5: notes
+
+## U5a: the phone layout below 768 px (design.md §9, F26)
+
+Run: Claude (Opus), on the workstation (Windows 11, AMD Ryzen 9 7950X, Edge 158 headless and Playwright's WebKit for
+the harness), branch `plotter`, 2026-12-06. U5 is split: U5a (this, the page's layout below 768 px) and U5b (touch
+gestures of ux.md §10 and B-PHONE).
+
+### The layout
+
+From top to bottom at 390×844 (mobile emulation: touch, `isMobile`, DPR 3):
+
+| Row | Height | What |
+|---|---|---|
+| Title bar | 95 px | two rows: home, "Plotter", theme (3), EN/NB; then the workspace tabs, the site palette and settings |
+| Top bar (`PhoneTopBar.tsx`) | 49 px | Open, the plot type (menu with its name), Fit, A/B cursors, More |
+| Plot | the rest | the canvas stage with the chips and the 28 px minimap |
+| Status line | 24 px | one line: the undo status, else ΔX and ΔY with A and B on, else the tool hint |
+| Bottom bar (`PhoneNav`) | 48 px | Data, Inspector, Analysis: labelled buttons that open the sheets |
+
+- **The plot's share:** the canvas 380×583 px = **69.1 %** of the height at 390×844, 350×479 = **64.7 %** at 360×740
+  (S0: 195 of 437 px on the first screen; U1b's stacked page: 356×437). Below 640 px the canvas viewport had a fixed
+  `52vh` from before U1b; it now flexes like the wider layouts.
+- **The More panel** (a `kind="dialog"` ToolbarMenu, two columns of 40 px labelled buttons in the desktop toolbar's
+  groups) holds every desktop toolbar action not in the top bar: 32 test ids, each once, the same ids as the desktop
+  toolbar's (which is not rendered at this width), so the rest of the harness and the shots find them. Toggles keep
+  the panel open so their new state shows; actions close it. Snap is three buttons there (`plotter-snap-<mode>`)
+  instead of the desktop's menu; the view bookmarks are the desktop's popover content as a section.
+- **Sheets** (`PhoneSheet.tsx`): the shell's own panes (`.left`, `.right`, `.dock`) become fixed bottom sheets above
+  the bottom bar when open (`data-sheet` on the shell), so no panel mounts again when the width crosses 768 px. Half
+  is `55dvh`, full the window less the bottom bar. One at a time (a newly opened one closes the other, before paint).
+  The head: a grip, the title (focused on opening), a size button and a close button; a swipe on the head moves the
+  sheet with the finger and on release `sheetAfterSwipe` (`lib/plotter/shellLayout.ts`, unit-tested) makes it full
+  (up ≥ 48 px), half or closed (down ≥ 48 px; closed from full past 60 % of its height); a shorter travel changes
+  nothing. Escape closes the sheet unless a list or menu inside took the key; the focus goes back to what opened it.
+  Not modal: the plot above a half sheet stays usable, so an Inspector edit shows at once.
+- **Selection:** a trace or an item picked in Data & Layers opens the Inspector sheet (on "Trace · …"). A selection
+  on the canvas does not open the sheet over the plot (it does above 768 px): the floating bar gets a Settings button
+  (`plotter-float-inspector`, only at phone width, so the desktop bar and `onehome` are unchanged) and the bottom
+  bar's Inspector button is outlined in the accent while something is selected. The bar's colour swatch still opens
+  the Inspector on the colour list.
+- **Touch targets (F26):** below 768 px one rule in `PlotterShell.module.css` gives every button, link, field, tab,
+  option and menu item in the shell (title bar, bars, sheets, menus, popovers, dialogs) a minimum of 40×40 px, and a
+  check box or radio its label's row. `min-width`/`min-height` win over the components' fixed `height`, so no
+  component's CSS changed. Measured by `ui-phone.mjs` in every state below: **no control under 40×40 px, no
+  exceptions**. The measurement chips are 40 px tall at this width (still readable), so the floating bar keeps 44 px
+  free above the plot's bottom there (`CHIP_ROW_PHONE_PX`; 30 px above 768 px as in U4b).
+- **No hover-only controls:** every button in the bars has its name as text (bottom bar, More panel, sheet titles)
+  or is one of the five top-bar icons whose actions are also named in the More panel's sections' order; tooltips are
+  not needed for anything.
+- **768–1023 and up:** unchanged (U1b's overlays; `ui-shell` at 900, 1024, 1100, 1280, 1440 px). Crossing into the
+  phone width closes every panel; the dock's open state is not stored from the phone layout.
+
+### Measurements
+
+| Check | Result |
+|---|---|
+| Plot share 390×844 / 360×740 | 69.1 % / 64.7 % (≥ 60 %) |
+| Controls under 40×40 px (bars, type menu, More, each sheet at full height with each tab, Inspector on a trace, floating bar; EN and NB; 390 and 360 px) | none |
+| B-JS | 248.8 kB gzip (U4b 246.8; +2.0 kB: PhoneSheet in the first load; PhoneTopBar is lazy) |
+| B-START / B-PAN / B-HOVER / B-LONG | 563 ms / p95 2.3 ms / p95 1.4 ms / no long task: all PASS |
+
+### Harness
+
+- `ui-phone.mjs`: areas `phone` and `phonenb` (modules-harness.md). `openArea(…, { mobile: true })` in `ui-lib.mjs`.
+- Moved 390 px checks: `ui-shell` (the plot first, Data & Layers as a sheet), `ui-toolbar` (the top bar fits, More
+  holds the grid switch), `ui-status` (one 24 px row; the bottom bar opens the dock). `shots.mjs`: `jsClick` opens the
+  More panel when an action is not on the bar, and the data and analysis states open their sheets at 390 px.
+
+### Runs
+
+- `npm run ui` (Edge, worker host): 273 PASS, 0 FAIL, 1 XFAIL (F44, open), 9 NOTE. `PLOTTER_BROWSER=webkit` with
+  `UI_ONLY=phone,phonenb,status,toolbar,shell`: 60 PASS, 0 FAIL. WebKit does not focus a pressed button, so a closed
+  sheet gives the focus to its bottom-bar button when nothing else had it (the first WebKit run failed there).
+- Harness `npm run check`: 159 PASS, 0 FAIL. The site's `npm run verify`: passes (431 unit tests).
+- `npm run shots U5a`: every state at 390, 1024 and 1440 in three themes; looked at 390 light and dark (the example,
+  and the Inspector sheet on a trace). The bottom bar's open sheet button was dim in Dark (accent ink on the accent
+  wash): now the ink colour with an accent border.
+
+### Hooks for U5b (touch gestures, ux.md §10)
+
+- The canvas (`.canvasWrap`) already has `touch-action: none`; gestures go through `usePlotCanvasPointer.ts`. The
+  default tool is Cursors (D30), so one finger never pans; U5b adds two-finger pan and pinch (axis-locked when the
+  fingers line up with an axis), long press for a vertical cursor (with `navigator.vibrate` where it exists) and
+  double tap for Fit.
+- "Tap on an item: select; the Inspector sheet offers its settings" is done here (floating bar and bottom bar).
+- `ui.phoneRef` tells handlers outside React's render that the phone layout is on; the shell's `data-mode="phone"`
+  and `data-sheet` are there for CSS and the harness.
+- The sheet swipe is pointer events on the head only (`touch-action: none` there); the sheets' bodies scroll natively.
+- B-PHONE needs the mobile emulation of `openArea(…, { mobile: true })` and the CDP touch helper of `ui-phone.mjs`
+  (`touchSwipe`), which U5b can grow into pinch and two-finger pan (two `touchPoints`).
+- `docs/plotter/plan.md` is at 40.7 kB of the 40 KiB budget: the next step that adds to it should split it first.

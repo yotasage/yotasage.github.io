@@ -77,6 +77,8 @@ interface PlotCanvasStageProps {
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   /** The floating bar's swatch: opens the Inspector's colour list for the selection (U2b). */
   onOpenInspectorColor: () => void;
+  /** On a phone (U5a): the floating bar offers the Inspector sheet with the selection's settings. */
+  onOpenInspector?: () => void;
   onHideTrace: (traceId: string) => void;
   onResetZoom: () => void;
   onCopyPng: () => void;
@@ -97,6 +99,8 @@ interface PlotCanvasStageProps {
 
 /** The row the measurement chips take at the plot's bottom (20 px chips, 6 px margin, 4 px air), kept clear by the floating bar. */
 const CHIP_ROW_PX = 30;
+/** The chips' row in the phone layout (U5a), where every control is a 40 px touch target; `onOpenInspector` is given only there. */
+const CHIP_ROW_PHONE_PX = 44;
 
 export default function PlotCanvasStage({
   plotHost,
@@ -125,6 +129,7 @@ export default function PlotCanvasStage({
   onUpdateFigure,
   onUpdateCursors,
   onOpenInspectorColor,
+  onOpenInspector,
   onHideTrace,
   onResetZoom,
   onCopyPng,
@@ -757,9 +762,10 @@ export default function PlotCanvasStage({
               selectedItem={selectedItem}
               selectedCount={selectedItems.length}
               onOpenColor={onOpenInspectorColor}
+              onOpenInspector={onOpenInspector}
               onDuplicateSelected={onDuplicateSelected}
               onDeleteSelected={onDeleteSelectedItems}
-              reserveBottom={CHIP_ROW_PX}
+              reserveBottom={onOpenInspector ? CHIP_ROW_PHONE_PX : CHIP_ROW_PX}
             />}
 
             {/* Measurement chips along the bottom of the plot (U4b, D18) */}

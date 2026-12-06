@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconDuplicate as Copy, IconGripVertical as GripVertical, IconTrash as Trash2 } from './PlotterIcons';
+import { IconDuplicate as Copy, IconGripVertical as GripVertical, IconSliders, IconTrash as Trash2 } from './PlotterIcons';
 import { resolveAnalogSubplot, resolveCursorDescriptor } from '../../lib/plotter/cursors';
 import { itemColours } from './inspector/types';
 import { PlotLayout, mapValueToPx } from '../../lib/plotter/layout';
@@ -18,6 +18,8 @@ interface FloatingSelectionBarProps {
   selectedCount: number;
   /** Opens the Inspector on the selection with its colour list open (U2b: the bar keeps only quick actions). */
   onOpenColor: () => void;
+  /** On a phone (U5a): opens the Inspector sheet on the selection; the button shows only when given. */
+  onOpenInspector?: () => void;
   onDuplicateSelected: () => void;
   onDeleteSelected: () => void;
   /** Height kept free at the bottom of the plot area (the measurement chips' row, U4b). */
@@ -37,6 +39,7 @@ export default function FloatingSelectionBar({
   selectedItem,
   selectedCount,
   onOpenColor,
+  onOpenInspector,
   onDuplicateSelected,
   onDeleteSelected,
   reserveBottom = 0,
@@ -236,6 +239,18 @@ export default function FloatingSelectionBar({
       )}
 
       <span className={studio.floatingBarSep} />
+      {onOpenInspector && (
+        <button
+          type="button"
+          className={studio.floatingBtn}
+          title={t('plotter.sheet.offer')}
+          aria-label={t('plotter.sheet.offer')}
+          data-testid="plotter-float-inspector"
+          onClick={onOpenInspector}
+        >
+          <IconSliders size={13} />
+        </button>
+      )}
       <button
         type="button"
         className={studio.floatingBtn}

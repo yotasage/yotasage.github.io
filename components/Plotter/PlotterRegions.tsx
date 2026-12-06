@@ -4,7 +4,7 @@ import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageToolbar from './PlotStageToolbar';
 import Inspector, { openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
-import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, ShortcutsModal } from './lazy';
+import { AnalysisPanel, CommandPalette, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
 
 /*
@@ -17,8 +17,8 @@ interface RegionProps {
   c: PlotterController;
 }
 
-/** Left panel: Data & Layers (the Data and Traces tabs). */
-export function PlotterLeftRegion({ c }: RegionProps) {
+/** Left panel: Data & Layers (the Data and Traces tabs). On a phone (U5a) a trace picked here opens its Inspector sheet. */
+export function PlotterLeftRegion({ c, phone }: RegionProps & { phone: boolean }) {
   const { sess, ui, data, edits } = c;
   return (
     <TracesPanel
@@ -34,8 +34,8 @@ export function PlotterLeftRegion({ c }: RegionProps) {
       collapsed={ui.leftCollapsed}
       onTabChange={ui.setSidebarTab}
       onToggleCollapse={() => ui.setLeftCollapsed((v) => !v)}
-      onSelectTrace={c.selectTraceOnly}
-      onSelectItem={(item) => ui.handleSelectCanvasItem(item, false)}
+      onSelectTrace={(id) => { c.selectTraceOnly(id); if (phone) ui.setRightCollapsed(false); }}
+      onSelectItem={(item) => { ui.handleSelectCanvasItem(item, false); if (phone && item) ui.setRightCollapsed(false); }}
       onUpdateTrace={edits.handleUpdateTrace}
       onInspectTrace={(id) => { c.selectTraceOnly(id); ui.setRightCollapsed(false); }}
       onSoloTrace={edits.handleSoloTrace}
@@ -54,13 +54,13 @@ export function PlotterLeftRegion({ c }: RegionProps) {
   );
 }
 
-/** Toolbar: the one row of design.md §4 (U3a): File, View, Tools, Cursors and grid, Scale and the right end. */
-export function PlotterToolbarRegion({ c }: RegionProps) {
-  return <PlotStageToolbar c={c} />;
+/** Toolbar: the one row of design.md §4 (U3a): File, View, Tools, Cursors and grid, Scale and the right end; on a phone (U5a) the compact top bar with the rest in its More panel. */
+export function PlotterToolbarRegion({ c, phone }: RegionProps & { phone: boolean }) {
+  return phone ? <PhoneTopBar c={c} /> : <PlotStageToolbar c={c} />;
 }
 
 /** Stage: the load card over the canvas card with the minimap under the canvas (the toolbar is the shell's row, U1b; the readout bar's contents are on the status line, U3b). */
-export function PlotterStageRegion({ c, onOpenMeasure }: RegionProps & { onOpenMeasure: (meas: string) => void }) {
+export function PlotterStageRegion({ c, onOpenMeasure, phone }: RegionProps & { onOpenMeasure: (meas: string) => void; phone: boolean }) {
   const { sess, ui, data, edits } = c;
   return (
     <>
@@ -92,6 +92,7 @@ export function PlotterStageRegion({ c, onOpenMeasure }: RegionProps & { onOpenM
         onUpdateFigure={sess.updateFigure}
         onUpdateCursors={sess.updateCursors}
         onOpenInspectorColor={() => { ui.setRightCollapsed(false); openInspectorColor(); }}
+        onOpenInspector={phone ? () => ui.setRightCollapsed(false) : undefined}
         onHideTrace={(id) => edits.handleUpdateTrace(id, { visible: false })}
         onResetZoom={sess.resetView}
         onCopyPng={edits.handleCopyPng}

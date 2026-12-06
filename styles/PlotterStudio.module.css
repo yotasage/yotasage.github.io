@@ -675,10 +675,9 @@
     flex-direction: column;
   }
 
+  /* The phone layout (U5a) gives the plot the window's height between the bars: the viewport flexes as above 640 px. */
   .canvasViewport {
-    flex: none;
-    min-height: 340px;
-    height: 52vh;
+    min-height: 160px;
   }
 }
 

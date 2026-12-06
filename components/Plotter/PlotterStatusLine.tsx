@@ -13,6 +13,8 @@ interface StatusLineProps {
   dockOpen: boolean;
   /** Opens the dock, on a tab when one is given. */
   onOpenDock: (tab?: AnalysisTab) => void;
+  /** Below 768 px (U5a): one short line: the undo status, else ΔX and ΔY with A and B on, else the tool's hint; the dock's tabs are the bottom bar's Analysis sheet. */
+  phone?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface StatusLineProps {
  * cursors' own values are badges on the axes since U4b, D18); the active trace's points; the autosave's saved state; and, while the dock
  * is closed, the dock's tabs as small buttons that open it (the dock no longer keeps a row of its own).
  */
-export default function PlotterStatusLine({ c, dockOpen, onOpenDock }: StatusLineProps) {
+export default function PlotterStatusLine({ c, dockOpen, onOpenDock, phone = false }: StatusLineProps) {
   const { t, sess, ui, plotHost, activeTrace, resolvedTraces: traces, primaryXUnit: xUnit } = c;
   const { status, flashed } = sess.stage;
   const cursors = sess.cursors;
@@ -60,7 +62,7 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock }: StatusLin
 
   return (
     <>
-      {status ? (
+      {phone && cursors.enabled && !status ? null : status ? (
         <span className={shell.statusHint} role="status" data-testid="plotter-undo-status" data-flashed={flashed}>{status}</span>
       ) : (
         <span className={shell.statusHint} data-testid="plotter-status-hint" data-tool={ui.tool} title={hint}>{hint}</span>
@@ -69,24 +71,24 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock }: StatusLin
         <span className={shell.statusCursors} data-testid="plotter-status-cursors" title={t('plotter.status.cursorsTip')}>
           <span data-testid="plotter-status-dx"><b>ΔX</b> {formatEng(dx, xUnit)}</span>
           {Number.isFinite(dy) && <span data-testid="plotter-status-dy"><b>ΔY</b> {formatEng(dy, unitA)}</span>}
-          {Number.isFinite(slope) && <span data-testid="plotter-status-slope"><b>ΔY/ΔX</b> {formatEng(slope, unitA && xUnit ? `${unitA}/${xUnit}` : '')}</span>}
-          {Number.isFinite(inv) && <span data-testid="plotter-status-invdx"><b>1/ΔX</b> {formatEng(inv, invUnit)}</span>}
+          {!phone && Number.isFinite(slope) && <span data-testid="plotter-status-slope"><b>ΔY/ΔX</b> {formatEng(slope, unitA && xUnit ? `${unitA}/${xUnit}` : '')}</span>}
+          {!phone && Number.isFinite(inv) && <span data-testid="plotter-status-invdx"><b>1/ΔX</b> {formatEng(inv, invUnit)}</span>}
         </span>
       )}
-      {activeTrace && count !== null && (
+      {!phone && activeTrace && count !== null && (
         <span className={shell.statusItem} data-testid="plotter-status-points" title={t('plotter.status.pointsTip', { trace: activeTrace.config.label })}>
           {t('plotter.status.points', { count: count.toLocaleString() })}
         </span>
       )}
-      <span
+      {!phone && <span
         className={shell.statusItem}
         data-testid="plotter-save-state"
         data-state={sess.saveState}
         title={sess.saveState === 'unsaved' ? t('plotter.status.unsavedTip') : t('plotter.status.savedTip')}
       >
         {saveText}
-      </span>
-      {!dockOpen && (
+      </span>}
+      {!dockOpen && !phone && (
         <span className={shell.statusDock}>
           <span role="tablist" aria-label={t('plotter.status.dockTabs')} className={shell.statusTabs}>
             {DOCK_TABS.map((d) => (

@@ -31,6 +31,8 @@ export function usePlotterUi() {
   const [tool, setTool] = useState<InteractionTool>('cursors');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const itemTextInputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  // The phone layout (U5a), set by the shell: there a canvas selection offers the Inspector sheet instead of opening it.
+  const phoneRef = useRef(false);
   const [isBusy, setIsBusy] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
@@ -65,13 +67,13 @@ export function usePlotterUi() {
       const exists = prev.some((x) => x.kind === item.kind && x.id === item.id);
       return exists ? prev.filter((x) => !(x.kind === item.kind && x.id === item.id)) : [...prev, item];
     });
-    setRightCollapsed(false);
+    if (!phoneRef.current) setRightCollapsed(false);
   }, []);
 
   return {
     selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem,
     sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, traceInspected, setTraceInspected,
-    tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef,
+    tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef, phoneRef,
     isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, rangeScope, setRangeScope, copiedPng, setCopiedPng,
     toasts, pushToast,
     exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, paletteOpen, setPaletteOpen, dataTableOpen, setDataTableOpen,

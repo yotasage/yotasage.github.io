@@ -46,10 +46,10 @@ import ToolbarMenu, { MenuItem, MenuSeparator, useCloseMenu } from './ToolbarMen
 import type { PlotterController } from './usePlotterController';
 
 /** Every plot type, in the order the mode menu lists them; the first four are also the segmented control's. */
-const PLOT_MODES: PlotMode[] = ['line', 'scatter', 'xy', 'eye', 'histogram', 'step', 'stem', 'bar', 'area', 'digital'];
+export const PLOT_MODES: PlotMode[] = ['line', 'scatter', 'xy', 'eye', 'histogram', 'step', 'stem', 'bar', 'area', 'digital'];
 const SEGMENTED = 4;
 
-const TOOLS: { id: InteractionTool; label: string; icon: ReactNode }[] = [
+export const TOOLS: { id: InteractionTool; label: string; icon: ReactNode }[] = [
   { id: 'cursors', label: 'plotter.keys.toolCursors', icon: <IconMousePointer /> },
   { id: 'pan', label: 'plotter.keys.toolPan', icon: <IconHand /> },
   { id: 'zoom', label: 'plotter.keys.toolZoom', icon: <IconSearch /> },
@@ -59,7 +59,7 @@ const TOOLS: { id: InteractionTool; label: string; icon: ReactNode }[] = [
   { id: 'span', label: 'plotter.keys.toolSpan', icon: <IconSpan /> },
 ];
 
-const SNAPS: CursorSnapMode[] = ['free', 'selected', 'closest'];
+export const SNAPS: CursorSnapMode[] = ['free', 'selected', 'closest'];
 
 type T = PlotterController['t'];
 type Key = Parameters<T>[0];
@@ -78,7 +78,7 @@ interface BtnProps {
 }
 
 /** A toolbar button: its name and key (from the key table) as tooltip, the name as accessible name. */
-function Btn({ label, keyId, testId, on, pressed, disabled, onClick, children, className }: BtnProps) {
+export function Btn({ label, keyId, testId, on, pressed, disabled, onClick, children, className }: BtnProps) {
   return (
     <button
       type="button"
@@ -105,7 +105,7 @@ function Group({ label, children, testId }: { label: string; children: ReactNode
 }
 
 /** The view bookmarks' popover (design.md §5: next to zoom back and forward). */
-function Bookmarks({ c }: { c: PlotterController }) {
+export function Bookmarks({ c }: { c: PlotterController }) {
   const { t, sess } = c;
   const close = useCloseMenu();
   const { figure } = sess;
@@ -162,6 +162,20 @@ function Bookmarks({ c }: { c: PlotterController }) {
   );
 }
 
+/** File › Paste: the clipboard's text read as data (a refused clipboard says so). */
+export function pasteData(c: PlotterController) {
+  const { t, ui, data } = c;
+  const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+  if (!clip?.readText) { ui.setParseError(t('plotter.tb.pasteFailed')); return; }
+  clip.readText().then(
+    (text) => { if (text.trim()) void data.handlePasteData(text); },
+    () => ui.setParseError(t('plotter.tb.pasteFailed')),
+  );
+}
+
+/** The file types the Open button takes. */
+export const OPEN_ACCEPT = '.csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p';
+
 /**
  * The plotter's one toolbar row (U3a, design.md §4): File | View | Tools | Cursors and grid | Scale … Undo, Redo,
  * Export, Fullscreen, Shortcuts and More, each group's rare items in its menu; the side panels' toggles at the ends.
@@ -180,14 +194,7 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
   const snapName = (m: CursorSnapMode) => t(`plotter.snap.${m}` as Key);
   const setMode = (mode: PlotMode) => sess.updateFigure({ mode });
 
-  const paste = () => {
-    const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-    if (!clip?.readText) { ui.setParseError(t('plotter.tb.pasteFailed')); return; }
-    clip.readText().then(
-      (text) => { if (text.trim()) void data.handlePasteData(text); },
-      () => ui.setParseError(t('plotter.tb.pasteFailed')),
-    );
-  };
+  const paste = () => pasteData(c);
 
   return (
     <div className={s.wrap}>
@@ -216,7 +223,7 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
           multiple
           hidden
           data-testid="plotter-tb-open-input"
-          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p"
+          accept={OPEN_ACCEPT}
           onChange={(e) => {
             if (e.target.files?.length) void data.handleUploadFiles(e.target.files);
             e.target.value = '';

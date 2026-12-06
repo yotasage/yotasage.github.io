@@ -5,7 +5,7 @@
 // the table. One action per group is clicked (Open asks for files, Save downloads the workspace, a plot type, the
 // bookmarks popover saves a view and Ctrl+Z removes it, a tool, the grid, log X, Shortcuts); the File and More menus
 // open by mouse and by keyboard (ArrowDown, Down/End, Escape returns the focus); the mode menu is chosen by keys. At
-// 390 px the row scrolls sideways and every control can still be reached and pressed. "toolbarnb": Norwegian labels
+// 390 px the phone's top bar (U5a) holds Open, the plot type, Fit, A/B and More, and the grid switch in More works (ui-phone.mjs checks that every action is there). "toolbarnb": Norwegian labels
 // and tooltips with the same keys, one row at 1024 and 1280.
 
 import { expect, section } from './lib.mjs';
@@ -204,7 +204,7 @@ export async function runToolbar(browser, base) {
   // Phone width: the row scrolls, nothing is out of reach.
   const { context, page } = await openArea(browser, base, 'toolbar 390', { viewport: { width: 390, height: 844 } });
   try {
-    const ids = await page.locator(`${BAR} button[data-testid]`).evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-testid')));
+    const ids = await page.locator(`${BAR} > button[data-testid]`).evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-testid')));
     const unreachable = [];
     for (const id of ids) {
       const el = page.locator(`[data-testid=${id}]`).first();
@@ -214,9 +214,10 @@ export async function runToolbar(browser, base) {
     }
     const scrolls = await page.evaluate((bar) => { const b = document.querySelector(bar); return b.scrollWidth > b.clientWidth; }, BAR);
     const b = await readState(page);
+    await page.locator('[data-testid=plotter-tb-more]').click();
     await page.locator('[data-testid=plotter-toggle-grid]').click();
     const st = await settle(page, b, (s) => s.figure.showGrid === !b.figure.showGrid);
-    expect('390 px: the toolbar scrolls sideways and every control can be scrolled to and pressed', [unreachable.length ? `out of reach: ${unreachable.join(', ')}` : '', st.ok ? '' : 'the grid switch did not work'], `${ids.length} controls, ${scrolls ? 'scrolling' : 'fitting'}`);
+    expect('390 px: the phone top bar fits and every control in it can be pressed; More holds the grid switch', [unreachable.length ? `out of reach: ${unreachable.join(', ')}` : '', st.ok ? '' : 'the grid switch did not work'], `${ids.length} controls, ${scrolls ? 'scrolling' : 'fitting'}`);
   } finally {
     await closeArea('toolbar 390', context, page);
   }

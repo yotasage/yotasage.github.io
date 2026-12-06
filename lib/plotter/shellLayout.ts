@@ -99,3 +99,19 @@ export function sizeAfterKey(pane: ShellPane, value: number, key: string, shift:
   const step = pane === 'dock' ? (shift ? 0.08 : 0.02) : shift ? 64 : 16;
   return clampPane(pane, value + (key === grow ? step : -step));
 }
+
+/** A phone sheet's height (U5a, design.md §9): half the window or nearly all of it. */
+export type SheetSize = 'half' | 'full';
+
+/**
+ * What a vertical swipe on a phone sheet's handle does (U5a): `dy` is the finger's travel in CSS pixels (down is
+ * positive), `height` the sheet's height. Up by at least `min` grows a half sheet to full; down by at least `min`
+ * makes a full sheet half and closes a half one; a long swipe down (over 60 % of the sheet) closes either. A shorter
+ * travel keeps the size, so a tap or a small slip of the finger changes nothing.
+ */
+export function sheetAfterSwipe(size: SheetSize, dy: number, height: number, min = 48): SheetSize | 'closed' {
+  if (!Number.isFinite(dy)) return size;
+  if (dy <= -min) return 'full';
+  if (dy >= min) return size === 'half' || dy >= 0.6 * Math.max(height, min) ? 'closed' : 'half';
+  return size;
+}

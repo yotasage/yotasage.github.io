@@ -3,7 +3,7 @@
 // (milestones-2.md U1: at least 60 %); at 1280 and 1024 nothing is cut off. The left splitter is dragged (the canvas
 // is redrawn at its new device size, not stretched), the page is reloaded (same width), double-click collapses and
 // restores, the keys move it; a damaged stored layout is ignored; the dock opens from its tabs on the status line and resizes; 1100 px
-// overlays the Inspector, 900 px both panels, 390 px stacks the regions; fullscreen hides the title bar and the
+// overlays the Inspector, 900 px both panels, 390 px is the phone layout (U5a: the plot first, the panels as sheets, ui-phone.mjs); fullscreen hides the title bar and the
 // dock and Esc returns. "shellnb" repeats the labels and the start in Norwegian.
 
 import { expect, note, section } from './lib.mjs';
@@ -247,16 +247,18 @@ export async function runShell(browser, base) {
       expect(`at ${w}×${h} nothing is cut off and the shell works`, [...cut, ...(await check())], `mode ${await attr(page, SHELL, 'data-mode')}, canvas ${c.w.toFixed(0)}×${c.h.toFixed(0)}`);
     }
 
-    // --- phone: the regions stack, every part reachable ---
+    // --- phone (U5a): the plot first, Data & Layers a sheet from the bottom bar (ui-phone.mjs checks the rest) ---
     await context.close();
     ({ context, page } = await openArea(browser, base, 'shell:390', { viewport: { width: 390, height: 844 }, layout: null }));
     const ph = await page.evaluate(() => {
       const q = (s) => document.querySelector(s)?.getBoundingClientRect();
-      return { canvas: q('[data-testid=plotter-canvas]'), left: q('#plotter-left-pane'), guide: [...document.querySelectorAll('[role=tab]')].find((e) => /Guide/.test(e.textContent))?.getBoundingClientRect(), scroll: document.documentElement.scrollWidth };
+      document.querySelector('[data-testid=plotter-toggle-left-drawer]')?.click();
+      return { canvas: q('[data-testid=plotter-canvas]'), guide: [...document.querySelectorAll('[role=tab]')].find((e) => /Guide/.test(e.textContent))?.getBoundingClientRect(), scroll: document.documentElement.scrollWidth };
     });
-    expect('at 390 px the regions stack and stay reachable', [
-      ph.canvas.width < 300 || ph.canvas.height < 200 ? `canvas ${ph.canvas.width}×${ph.canvas.height}` : '',
-      ph.left.width < 300 ? `Data & Layers ${ph.left.width} px wide` : '',
+    const left = await waitFor(page, () => page.evaluate(() => document.querySelector('#plotter-left-pane')?.getBoundingClientRect().width ?? 0), 3000);
+    expect('at 390 px the plot comes first and Data & Layers opens as a sheet', [
+      ph.canvas.width < 300 || ph.canvas.height < 400 ? `canvas ${ph.canvas.width}×${ph.canvas.height}` : '',
+      left < 380 ? `Data & Layers ${left} px wide` : '',
       !ph.guide || ph.guide.right > 391 ? 'the Guide tab is cut off' : '',
       ph.scroll > 392 ? `the page scrolls sideways (${ph.scroll} px)` : '',
     ], `canvas ${ph.canvas.width.toFixed(0)}×${ph.canvas.height.toFixed(0)}`);

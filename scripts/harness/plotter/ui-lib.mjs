@@ -80,8 +80,9 @@ export async function launchBrowser(args = []) {
 export const LAYOUT_KEY = 'ys.plotter.layout.v1';
 export const INSPECTOR_OPEN = '{"rightOpen":true}';
 
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null, layout = INSPECTOR_OPEN } = {}) {
-  const context = await browser.newContext({ viewport, acceptDownloads: true });
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, prepare = null, layout = INSPECTOR_OPEN, mobile = false } = {}) {
+  // `mobile` (U5a): a phone as the shots emulate it: touch, `isMobile` and DPR 3.
+  const context = await browser.newContext({ viewport, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   if (layout) await context.addInitScript(([k, v]) => { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, v); } catch { /* opaque origin */ } }, [LAYOUT_KEY, layout]);
   // WebKit knows no clipboard permissions (asking breaks the context): not asked there.
   if (BROWSER !== 'webkit') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
