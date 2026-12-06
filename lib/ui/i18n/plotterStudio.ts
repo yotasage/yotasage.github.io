@@ -6,7 +6,6 @@ export const en = {
   'plotter.studio.commandSearch': 'Search commands, presets, modes, themes…',
   'plotter.studio.noCommands': 'No matching commands.',
   'plotter.studio.minimapLabel': 'Overview Minimap — drag or resize viewport window',
-  'plotter.studio.middlePanHint': 'Middle-drag: pan • Ctrl+Wheel: zoom X • Alt+Wheel: zoom Y • Shift+Wheel: pan X • Wheel over an axis: zoom that axis',
   'plotter.studio.scrubHint': 'Drag horizontally or hold Alt + scroll to adjust (Shift = 10×)',
   'plotter.studio.peakLeft': 'Prev Peak',
   'plotter.studio.peakRight': 'Next Peak',
@@ -64,6 +63,5 @@ export const en = {
   'plotter.studio.shortcutCommandPalette': 'Open Command Palette',
   'plotter.studio.shortcutFullscreen': 'Toggle Fullscreen Canvas',
   'plotter.studio.shortcutCopyPng': 'Copy High-DPI PNG to Clipboard',
-  'plotter.studio.cursorHint': 'Press H / V over plot to add horizontal / vertical cursor',
   'plotter.studio.dragBar': 'Drag to move bar',
 } as const;

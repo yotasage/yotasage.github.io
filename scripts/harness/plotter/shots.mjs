@@ -110,10 +110,10 @@ const STATES = {
     },
   },
   analysis: {
-    how: 'the Analysis dock (U1b) opened by its first tab, Cursors & scope',
+    how: 'the Analysis dock (U1b) opened by its first tab on the status line (U3b), Cursors & scope',
     async run(page) {
       const ok = await page.evaluate(() => {
-        const tab = [...document.querySelectorAll('#plotter-dock [role=tab]')].find((e) => /Cursors & scope/.test(e.textContent));
+        const tab = document.querySelector('[data-testid=plotter-status-tab-measurements]');
         if (!tab) return false;
         tab.click();
         return true;

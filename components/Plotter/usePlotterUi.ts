@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import type { InteractionTool } from '../../lib/plotter/types';
 import type { SidebarTabId } from './TracesPanel';
+import type { AnalysisTab } from './useAnalysisResults';
 
 export interface ToastMsg {
   id: number;
@@ -27,7 +28,8 @@ export function usePlotterUi() {
   const [isBusy, setIsBusy] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
-  const [fftStatus, setFftStatus] = useState<string | null>(null);
+  // The Analysis dock's tab (U3b: lifted so the status line's tab buttons open the closed dock on a tab).
+  const [dockTab, setDockTab] = useState<AnalysisTab>('measurements');
   const [copiedPng, setCopiedPng] = useState(false);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
 
@@ -60,7 +62,7 @@ export function usePlotterUi() {
     selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem,
     sidebarTab, setSidebarTab, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed, traceInspected, setTraceInspected,
     tool, setTool, isFullscreen, setIsFullscreen, itemTextInputRef,
-    isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, fftStatus, setFftStatus, copiedPng, setCopiedPng,
+    isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, copiedPng, setCopiedPng,
     toasts, pushToast,
     exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, paletteOpen, setPaletteOpen, dataTableOpen, setDataTableOpen,
     csvModal, setCsvModal,

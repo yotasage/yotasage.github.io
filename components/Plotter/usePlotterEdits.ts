@@ -45,7 +45,7 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
   const { traces, figure, cursors, editDoc, traceName } = sess;
   const { updateFigure: handleUpdateFigure, updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
   const { resetView: handleResetZoom } = sess;
-  const { selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem, pushToast, setCopiedPng, setParseError, setFftStatus } = ui;
+  const { selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem, pushToast, setCopiedPng, setParseError } = ui;
   const { setRightCollapsed, setExportOpen, setDataTableOpen, setShortcutsOpen } = ui;
 
   const handleUpdateTrace = useCallback(
@@ -243,9 +243,9 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
     const build = await plotHost.fftHandoff(activeTrace.config.id, [rangeMin, rangeMax], primaryXUnit).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) }));
     const res = writeFftHandoff(build);
     if (!res.ok) { setParseError(res.error ?? 'Could not prepare waveform for FFT Analyzer.'); return; }
-    setFftStatus(t('plotter.action.fftSent'));
+    pushToast(t('plotter.action.fftSent'));
     void router.push('/fft/main?handoff=1');
-  }, [plotHost, activeTrace, figure.xLim, primaryXUnit, router, t]);
+  }, [plotHost, activeTrace, figure.xLim, primaryXUnit, router, t, pushToast]);
 
   const exampleItems: ExampleCardItem[] = useMemo(
     () =>

@@ -73,4 +73,11 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.keys.mouseMulti': 'Velg flere punktpinner, tekstbokser eller områder',
   'plotter.keys.mouseLegend': 'Tegnforklaring: vis eller skjul en kurve / vis den alene',
   'plotter.keys.mouseEdit': 'Dobbeltklikk på tittelen eller en akse: rediger den',
+  'plotter.status.does.cursors': 'dra A eller B for å måle, klikk et element for å velge det',
+  'plotter.status.does.zoom': 'dra en ramme for å zoome',
+  'plotter.status.does.pan': 'dra for å panorere',
+  'plotter.status.does.marker': 'klikk en kurve for å feste en punktpinne',
+  'plotter.status.does.textbox': 'klikk for å plassere en tekstboks',
+  'plotter.status.does.arrow': 'dra for å tegne en pil',
+  'plotter.status.does.span': 'dra langs X for å skyggelegge et område',
 } as const;

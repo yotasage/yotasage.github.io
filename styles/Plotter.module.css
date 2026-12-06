@@ -848,31 +848,6 @@
   margin: 2px 0.25rem;
 }
 
-/* Stage Footer */
-.readoutBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem 1rem;
-  padding: 0.42rem 0.75rem;
-  border-top: 1px solid var(--pl-line);
-  background: var(--pl-well);
-  font-family: var(--pl-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.74rem;
-  color: var(--pl-ink-2);
-}
-
-.readoutItems {
-  display: flex;
-  flex: 1 1 20rem; /* U2b: shares the row with Reset and Send to FFT */
-  min-width: 0;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.85rem;
-  align-items: center;
-}
-
 .activeTraceBadge {
   display: inline-flex;
   align-items: center;
@@ -901,36 +876,6 @@
   font-size: 0.71rem;
   color: var(--pl-ink-2);
   line-height: 1.4;
-}
-
-.readoutSlope {
-  color: var(--pl-ink-3);
-}
-
-.readoutHint {
-  color: var(--pl-ink-3);
-  font-size: 0.71rem;
-}
-
-.cursorTagA {
-  color: var(--pl-bad);
-  font-weight: 700;
-}
-
-.cursorTagB {
-  color: var(--pl-accent);
-  font-weight: 700;
-}
-
-.limitsBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-  padding: 0.42rem 0.75rem;
-  border-top: 1px solid var(--pl-line);
-  background: var(--pl-panel-raised);
 }
 
 /* Bottom Analysis Tray */

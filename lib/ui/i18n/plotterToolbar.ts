@@ -71,4 +71,11 @@ export const en = {
   'plotter.keys.mouseMulti': 'Select several markers, text boxes or spans',
   'plotter.keys.mouseLegend': 'Legend: show or hide a trace / show it alone',
   'plotter.keys.mouseEdit': 'Double-click the title or an axis: edit it',
+  'plotter.status.does.cursors': 'drag A or B to measure, click an item to select it',
+  'plotter.status.does.zoom': 'drag a box to zoom',
+  'plotter.status.does.pan': 'drag to pan',
+  'plotter.status.does.marker': 'click a trace to pin a marker',
+  'plotter.status.does.textbox': 'click to place a text box',
+  'plotter.status.does.arrow': 'drag to draw an arrow',
+  'plotter.status.does.span': 'drag along X to shade a span',
 } as const;

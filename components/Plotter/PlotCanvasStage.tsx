@@ -1,5 +1,5 @@
 import { IconUploadCloud as UploadCloud } from './PlotterIcons';
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotOverlayCanvas } from '../../lib/plotter/engine';
@@ -62,11 +62,8 @@ interface PlotCanvasStageProps {
   onToolChange: Dispatch<SetStateAction<InteractionTool>>;
   isFullscreen: boolean;
   onFullscreenChange: Dispatch<SetStateAction<boolean>>;
-  /** The inline annotation bar's text field (in the footer region), focused by the canvas's text tool. */
+  /** The Inspector's text field, focused by the canvas's text tool. */
   itemTextInputRef: MutableRefObject<HTMLTextAreaElement | HTMLInputElement | null>;
-  /** The toolbar and footer regions, mounted where they were inside the stage card (PlotterRegions.tsx). */
-  toolbar: ReactNode;
-  footer: ReactNode;
   onSelectTrace: (id: string) => void;
   onToggleTraceVisibility: (traceId: string, soloAlt?: boolean) => void;
   onSelectItem: (item: SelectedCanvasItem | null, additive?: boolean) => void;
@@ -109,8 +106,6 @@ export default function PlotCanvasStage({
   isFullscreen,
   onFullscreenChange: setIsFullscreen,
   itemTextInputRef,
-  toolbar,
-  footer,
   onSelectTrace,
   onToggleTraceVisibility,
   onSelectItem,
@@ -671,8 +666,6 @@ export default function PlotCanvasStage({
         if (e.dataTransfer.files?.length) onDropFiles(e.dataTransfer.files);
       }}
     >
-      {toolbar}
-
       <div className={studio.stageBodyRow}>
         <div className={studio.canvasColumn}>
           <div ref={wrapRef} className={studio.canvasViewport}>
@@ -815,7 +808,6 @@ export default function PlotCanvasStage({
         onJumpMarkerExtremum={onJumpMarkerExtremum}
       />}
 
-      {footer}
     </div>
   );
 }

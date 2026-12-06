@@ -112,3 +112,69 @@ New `lib/ui/i18n/plotterToolbar.ts` / `plotterToolbarNb.ts` (`plotter.tb.*`, `pl
   `activeTool`), `shots` (`choose`).
 - `npm run shots`: 99 of 99 shots; looked at the example at 1440 dark and a selection at 1024 light: one row, no rail.
 - Harness `npm run check`: 159 PASS, 0 FAIL. Site `npm run verify`: passes.
+
+## U3b: the status line, the readout bar gone, the 28 px minimap, the dock strip
+
+Run: Claude (Opus), on the workstation (Windows 11, Edge headless for the harness, WebKit for the shell and status
+areas), branch `plotter`, 2026-12-06.
+
+### What moved where
+
+- **Status line** (`components/Plotter/PlotterStatusLine.tsx`, F24): one 24 px row, left to right: the undo status of
+  the last edit (D37, as before), else the active tool's hint, `toolHint(tool, t)` of `lib/plotter/keys.ts`: the tool's
+  name with its keys from the key table, what a click or drag does with it (`plotter.status.does.*`), then the gestures
+  and keys that also work there (`TOOL_HINTS[tool].also`, each "keys: label" from the table), so a key change in the
+  table changes the hint; it shrinks first, with an ellipsis and the whole text as its tooltip. Then, with A and B on,
+  the A/B readout (A and B: X and the sampled Y, the trace in brackets with Snap closest) and ΔX, ΔY, ΔY/ΔX and 1/ΔX
+  (in Hz on a time axis, else 1/unit; the readout bar showed it only for seconds); the active trace's points
+  ("500 pts"); the autosave's state ("Saving…" from a change until the save is written, "Saved", "Not saved" when no
+  store took it; `sess.saveState`); and while the dock is closed its five tabs as icon buttons and the open-dock toggle.
+  The two strips' strings (`plotter.studio.middlePanHint`, `plotter.studio.cursorHint`, `plotter.hint.mouse`) are gone.
+- **Readout bar** removed (`PlotStageFooter.tsx` deleted, with `plotter.action.sendFftTip` and seven CSS classes, and
+  the U2b leftover `.limitsBar`): the deltas and A/B values are the status line's (design.md §3 gives the status line
+  the deltas; §7's axis badges are U4, so the values wait there until then); the active-trace badge was a duplicate of
+  the Measurements and Stats tabs' and Data & Layers'; **Send to FFT Analyzer** is in the toolbar's File menu
+  (`plotter-send-fft`, after a separator; still in the canvas menu), its "Opening FFT Analyzer…" a toast (`fftStatus`
+  removed from the UI state).
+- **Minimap** 28 px (was 46), handles 18 px; the core draws it at the new height (its minimum 20 px). U4 restyles it.
+- **Dock strip**: the closed dock takes no row (`display: none`); its tabs are on the status line (`DOCK_TABS` in
+  `dockTabs.tsx`, read by both, `role=tab` with `aria-controls=plotter-dock`), one click or Enter opens the dock on
+  that tab (the tab is the page's `ui.dockTab` now); the dock splitter's Enter and double-click still open and close
+  it; the open dock keeps its own strip and the close toggle. Below 768 px the status line wraps and its tabs open the
+  stacked dock.
+
+### The canvas's share (F25)
+
+At 1440×900 on a first visit: **1124×739 px = 64.1 %** of the window with the Inspector closed (U1b 46.1 %, S0 28.6 %);
+**862×739 = 49.2 %** with it open (design.md's 248 + 300 px panels; not judged, a NOTE). The rows over and under the
+canvas: title bar 36, toolbar 40, stage padding 8 + 4 + 8, minimap 28, dock splitter 6, status line 24. `ui-shell.mjs`
+now judges ≥ 60 % (PASS) where it had the XFAIL.
+
+### Strings
+
+Added (English and Norwegian): `plotter.status.does.*` (7, in `plotterToolbar*.ts` beside the key labels) and
+`plotter.status.*` (9, in `plotterShell*.ts`). Removed: `plotter.hint.mouse`, `plotter.studio.middlePanHint`,
+`plotter.studio.cursorHint`, `plotter.action.sendFftTip`.
+
+### Checks (U3b)
+
+- Unit test (`lib/plotter/keys.test.ts`): every tool has a hint whose tool and gestures are in the key table, translated
+  in both languages, starting with the tool's tooltip and naming every gesture's keys.
+- `npm run perf --only B-JS,B-START,B-PAN,B-HOVER,B-LONG`: all PASS. B-JS 240.3 kB gzip (239.7 before, +0.6 kB: the
+  status line, the tool hints and their strings; budget 282), B-START drawn 540 ms, B-PAN p95 3.1 ms, B-HOVER p95
+  1.6 ms, B-LONG no long task (its Analysis tabs step opens the dock from the status line).
+- `npm run ui` (Edge 158, worker host): **249 PASS, 0 FAIL, 1 XFAIL (F44), 0 XPASS, 9 NOTE** (U3a: 235 PASS, 2 XFAIL;
+  F25 is a PASS now, `status` new). `PLOTTER_BROWSER=webkit UI_ONLY=shell,shellnb,status,statusnb`: 40 PASS, 0 FAIL.
+- New areas `status` and `statusnb` (`ui-status.mjs`). Areas changed for the new homes: `shell` (F25 judged, the
+  Inspector-open share noted, the closed dock 0 px), `lazy` (the analysis panel opened from the status line),
+  `precision` (Send to FFT from the File menu), `toolbar` (the File menu has four items), `onehome` (the status line
+  instead of the readout bar in the panels it scans); `perf` (B-LONG's Analysis tabs) and `shots` (the analysis state).
+- `npm run shots`: 99 of 99 shots; looked at the example at 1440 dark and the selection at 1024 light: the status line
+  holds the hint, the A/B readout, points, "Saved" and the dock tabs on one row; the minimap is the slim strip.
+- Harness `npm run check`: 159 PASS, 0 FAIL. Site `npm run verify`: passes.
+
+### Left for later
+
+- U4: the axis value badges of design.md §7 (then the A/B values may leave the status line), the minimap's scrim and
+  handles (F20), measurement chips.
+- The floating bar of a selected item sits at the stage's bottom, now over the minimap while an item is selected.

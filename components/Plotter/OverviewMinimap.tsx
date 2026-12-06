@@ -52,7 +52,7 @@ export default function OverviewMinimap({
       const rect = canvas.getBoundingClientRect();
       const next = {
         w: Math.max(120, Math.round(rect.width)),
-        h: Math.max(36, Math.round(rect.height)),
+        h: Math.max(20, Math.round(rect.height)),
         dpr: Math.min(3, window.devicePixelRatio || 1),
       };
       setSize((cur) => (cur && cur.w === next.w && cur.h === next.h && cur.dpr === next.dpr ? cur : next));

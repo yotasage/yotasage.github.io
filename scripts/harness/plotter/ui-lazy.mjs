@@ -27,7 +27,9 @@ export async function runLazy(browser, base) {
   const escape = async (sel) => { await page.keyboard.press('Escape'); await page.locator(sel).waitFor({ state: 'detached', timeout: 3000 }).catch(() => {}); };
   try {
     let lazyFetched = 0;
-    lazyFetched += await open('analysis panel (under the plot)', async () => {}, '[data-testid=plotter-tab-matrix]');
+    // U3b: the closed dock takes no row; its first tab on the status line opens it on the loaded panel.
+    lazyFetched += await open('analysis panel (under the plot)', () => page.click('[data-testid=plotter-status-tab-measurements]'), '#plotter-dock [data-testid=plotter-tab-matrix]');
+    await page.click('#plotter-dock [data-testid=plotter-dock-toggle]');
     lazyFetched += await open('Shortcuts sheet', () => page.click('[data-testid=plotter-open-shortcuts]'), '[data-testid=plotter-shortcuts-modal]');
     await escape('[data-testid=plotter-shortcuts-modal]');
     lazyFetched += await open('command palette', async () => { await page.click('[data-testid=plotter-tb-more]'); await page.click('[data-testid=plotter-open-palette]'); }, '[data-testid=plotter-command-search]');

@@ -108,4 +108,13 @@ export const en = {
   'plotter.shell.splitDock': 'Resize the Analysis dock (arrow keys; Enter or double-click hides or shows it)',
   'plotter.shell.dockOpen': 'Show the Analysis dock',
   'plotter.shell.dockClose': 'Hide the Analysis dock',
+  'plotter.status.points': '{count} pts',
+  'plotter.status.pointsTip': 'Points of the active trace ({trace}) in the data',
+  'plotter.status.saving': 'Saving…',
+  'plotter.status.saved': 'Saved',
+  'plotter.status.unsaved': 'Not saved',
+  'plotter.status.savedTip': 'The session is kept in this browser and comes back after a reload',
+  'plotter.status.unsavedTip': 'This browser could not keep the session (no storage, or too large without it): save the workspace to keep it',
+  'plotter.status.dockTabs': 'Open the Analysis dock on a tab',
+  'plotter.status.cursorsTip': 'A and B: the X position (the sampled Y value); ΔX, ΔY, slope and 1/ΔX between them',
 };

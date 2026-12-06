@@ -105,7 +105,7 @@ export async function runToolbar(browser, base) {
       expect('File: Open asks for files, Save downloads the workspace, the menu opens by mouse and Escape returns the focus', [
         asked ? '' : 'no file chooser',
         /\.ysplot\.json$/.test(saved) ? '' : `download "${saved}"`,
-        fm?.items.length === 3 ? '' : `menu ${JSON.stringify(fm?.items)}`,
+        fm?.items.length === 4 && /FFT/.test(fm.items[3]) ? '' : `menu ${JSON.stringify(fm?.items)}`,
         fm?.focusFirst ? '' : 'focus not on the first item',
         back === 'plotter-tb-file-more' ? '' : `focus on "${back}" after Escape`,
       ], `${saved}; menu: ${fm?.items.join(', ')}`);

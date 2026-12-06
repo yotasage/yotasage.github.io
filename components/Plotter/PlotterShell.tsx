@@ -1,4 +1,4 @@
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import shell from '../../styles/PlotterShell.module.css';
 import {
   PlotterDockRegion,
@@ -6,12 +6,13 @@ import {
   PlotterOverlays,
   PlotterRightRegion,
   PlotterStageRegion,
-  PlotterStatusRegion,
   PlotterToolbarRegion,
 } from './PlotterRegions';
 import type { PlotterController } from './usePlotterController';
 import { useShellLayout } from './useShellLayout';
-import { IconDockDown, IconDockUp } from './PlotterIcons';
+import { IconDockDown } from './PlotterIcons';
+import PlotterStatusLine from './PlotterStatusLine';
+import type { AnalysisTab } from './useAnalysisResults';
 import type { SplitterProps } from './useShellLayout';
 
 function Splitter({ label, props }: { label: string; props: SplitterProps }) {
@@ -20,8 +21,8 @@ function Splitter({ label, props }: { label: string; props: SplitterProps }) {
 
 /**
  * The studio shell (U1b, design.md §3): title bar, toolbar row, Data & Layers | canvas | Inspector with splitters,
- * the dock below and the status line, filling the window (100dvh) above the site footer. Breakpoints: from 1280 px
- * every region sits beside the canvas; 1024–1279 the Inspector overlays the canvas when opened; 768–1023 both side
+ * the dock below (closed, it takes no row: its tabs are on the status line, U3b) and the status line, filling the
+ * window (100dvh) above the site footer. Breakpoints: from 1280 px every region sits beside the canvas; 1024–1279 the Inspector overlays the canvas when opened; 768–1023 both side
  * panels do; below 768 the regions stack as before (the phone layout is U5). Fullscreen hides the title bar, the side
  * panels and the dock; Esc returns (PlotCanvasStage's keys). Each region is a component of PlotterRegions.tsx.
  */
@@ -30,9 +31,10 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
   const L = useShellLayout(ui);
   const fullscreen = ui.isFullscreen;
 
-  // A tab of the closed dock opens it (the tab strip is the closed dock's face).
-  const onDockClick = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (!L.dockOpen && (e.target as Element).closest?.('[role=tab]')) L.setDockOpen(true);
+  // The closed dock takes no row (U3b): its tabs are on the status line, and one opens the dock on that tab.
+  const openDock = (tab?: AnalysisTab) => {
+    if (tab) ui.setDockTab(tab);
+    L.setDockOpen(true);
   };
 
   return (
@@ -66,24 +68,26 @@ export default function PlotterShell({ c, titleBar }: { c: PlotterController; ti
           </div>
         </div>
         <Splitter label={t('plotter.shell.splitDock')} props={L.splitter('dock')} />
-        <div id="plotter-dock" className={shell.dock} data-testid="plotter-dock" onClickCapture={onDockClick}>
+        <div id="plotter-dock" className={shell.dock} data-testid="plotter-dock">
           <PlotterDockRegion c={c} />
-          <button
-            type="button"
-            className={shell.dockToggle}
-            data-testid="plotter-dock-toggle"
-            aria-expanded={L.dockOpen}
-            aria-controls="plotter-dock"
-            aria-label={L.dockOpen ? t('plotter.shell.dockClose') : t('plotter.shell.dockOpen')}
-            title={L.dockOpen ? t('plotter.shell.dockClose') : t('plotter.shell.dockOpen')}
-            onClick={() => L.setDockOpen(!L.dockOpen)}
-          >
-            {L.dockOpen ? <IconDockDown /> : <IconDockUp />}
-          </button>
+          {L.dockOpen && (
+            <button
+              type="button"
+              className={shell.dockToggle}
+              data-testid="plotter-dock-toggle"
+              aria-expanded
+              aria-controls="plotter-dock"
+              aria-label={t('plotter.shell.dockClose')}
+              title={t('plotter.shell.dockClose')}
+              onClick={() => L.setDockOpen(false)}
+            >
+              <IconDockDown />
+            </button>
+          )}
         </div>
       </main>
       <div className={shell.status} data-testid="plotter-status-line">
-        <PlotterStatusRegion c={c} />
+        <PlotterStatusLine c={c} dockOpen={L.dockOpen} onOpenDock={openDock} />
       </div>
       <PlotterOverlays c={c} />
     </div>

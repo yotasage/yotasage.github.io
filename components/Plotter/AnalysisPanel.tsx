@@ -1,14 +1,11 @@
-import { IconArrowDownRight as ArrowDownRight, IconArrowUpRight as ArrowUpRight, IconCheckCircle as CheckCircle2, IconLock as Lock, IconTableProperties as TableProperties, IconXCircle as XCircle } from './PlotterIcons';
+import { IconArrowDownRight as ArrowDownRight, IconArrowUpRight as ArrowUpRight, IconCheckCircle as CheckCircle2, IconLock as Lock, IconXCircle as XCircle } from './PlotterIcons';
 import { useRef, useState } from 'react';
 import {
-  IconChart as BarChart3,
-  IconCalculator as Calculator,
   IconPin as PinIcon,
-  IconRuler as Ruler,
-  IconSliders as SlidersHorizontal,
   IconSparkles as SparklesIcon,
 } from './PlotterIcons';
 import FormulaChips from './FormulaChips';
+import { DOCK_TABS } from './dockTabs';
 import MultiTraceMatrix from './MultiTraceMatrix';
 import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
@@ -47,6 +44,9 @@ interface AnalysisPanelProps {
   hasFollowShade: boolean;
   onToggleFollowShade: () => void;
   onAnnotateRiseTime: () => void;
+  /** The open tab (U3b: the page's, so the status line's tab buttons open the closed dock on a tab). */
+  tab: AnalysisTab;
+  onTabChange: (tab: AnalysisTab) => void;
 }
 
 export default function AnalysisPanel({
@@ -68,9 +68,10 @@ export default function AnalysisPanel({
   hasFollowShade,
   onToggleFollowShade,
   onAnnotateRiseTime,
+  tab,
+  onTabChange,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<AnalysisTab>('measurements');
   const [rangeScope, setRangeScope] = useState<RangeScope>('full');
   const [delayRefId, setDelayRefId] = useState<string>('');
 
@@ -155,57 +156,20 @@ export default function AnalysisPanel({
   return (
     <section className={styles.card}>
       <div className={styles.analysisTabs} role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'measurements'}
-          className={`${styles.toolBtn} ${tab === 'measurements' ? styles.toolBtnActive : ''}`}
-          onClick={() => setTab('measurements')}
-        >
-          <Ruler size={13} />
-          {t('plotter.tab.measurements')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'matrix'}
-          data-testid="plotter-tab-matrix"
-          className={`${styles.toolBtn} ${tab === 'matrix' ? styles.toolBtnActive : ''}`}
-          onClick={() => setTab('matrix')}
-        >
-          <TableProperties size={13} />
-          {t('plotter.studio.compareAll')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'stats'}
-          className={`${styles.toolBtn} ${tab === 'stats' ? styles.toolBtnActive : ''}`}
-          onClick={() => setTab('stats')}
-        >
-          <BarChart3 size={13} />
-          {t('plotter.tab.stats')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'calc'}
-          className={`${styles.toolBtn} ${tab === 'calc' ? styles.toolBtnActive : ''}`}
-          onClick={() => setTab('calc')}
-        >
-          <Calculator size={13} />
-          {t('plotter.tab.calc')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'code'}
-          className={`${styles.toolBtn} ${tab === 'code' ? styles.toolBtnActive : ''}`}
-          onClick={() => setTab('code')}
-        >
-          <SlidersHorizontal size={13} />
-          {t('plotter.tab.code')}
-        </button>
+        {DOCK_TABS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === d.id}
+            data-testid={d.testId}
+            className={`${styles.toolBtn} ${tab === d.id ? styles.toolBtnActive : ''}`}
+            onClick={() => onTabChange(d.id)}
+          >
+            {d.icon}
+            {t(d.label)}
+          </button>
+        ))}
       </div>
 
       {/* TAB 1: Cursors & Scope Measurements */}

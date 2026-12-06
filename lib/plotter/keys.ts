@@ -10,6 +10,8 @@
  * character other than a letter ("?" is not "Shift+?"), except where the table writes it ("Shift+[").
  */
 
+import type { InteractionTool } from './types';
+
 export type KeyGroup = 'tools' | 'view' | 'cursors' | 'edit' | 'file' | 'marker' | 'mouse';
 
 export type KeyActionId =
@@ -155,4 +157,25 @@ for (const e of KEY_TABLE) if (e.match !== false) for (const k of e.keys) BY_KEY
 /** The action a key press asks for, or null. */
 export function keyAction(e: KeyLike): KeyActionId | null {
   return BY_KEY.get(keyName(e)) ?? null;
+}
+
+/**
+ * The status line's hint for each canvas tool (U3b, F24, design.md §3): the tool with its keys, what a click or drag
+ * does with it, then the gestures and keys that also work there, each with its keys and label from this table.
+ */
+export const TOOL_HINTS: Readonly<Record<InteractionTool, { tool: KeyActionId; does: string; also: readonly KeyActionId[] }>> = {
+  cursors: { tool: 'tool.cursors', does: 'plotter.status.does.cursors', also: ['cursor.atPointer', 'mouse.pan', 'mouse.boxZoom', 'mouse.zoomX', 'mouse.zoomY', 'mouse.panX'] },
+  zoom: { tool: 'tool.zoom', does: 'plotter.status.does.zoom', also: ['mouse.pan', 'mouse.zoomX', 'mouse.zoomY', 'mouse.fit'] },
+  pan: { tool: 'tool.pan', does: 'plotter.status.does.pan', also: ['mouse.boxZoom', 'mouse.zoomX', 'mouse.zoomY', 'mouse.fit'] },
+  marker: { tool: 'tool.marker', does: 'plotter.status.does.marker', also: ['marker.atPointer', 'marker.peak', 'mouse.pan', 'mouse.zoomX'] },
+  textbox: { tool: 'tool.textbox', does: 'plotter.status.does.textbox', also: ['mouse.pan', 'mouse.zoomX', 'mouse.zoomY'] },
+  arrow: { tool: 'tool.arrow', does: 'plotter.status.does.arrow', also: ['mouse.pan', 'mouse.zoomX', 'mouse.zoomY'] },
+  span: { tool: 'tool.span', does: 'plotter.status.does.span', also: ['mouse.pan', 'mouse.zoomX', 'mouse.zoomY'] },
+};
+
+/** The hint as the status line writes it: "Box zoom (Z / 2): drag a box to zoom · Middle-drag: Pan in X and Y · …". */
+export function toolHint(tool: InteractionTool, t: (key: string) => string): string {
+  const h = TOOL_HINTS[tool];
+  const label = (id: KeyActionId) => t(BY_ID.get(id)?.label ?? id);
+  return [`${withKeys(label(h.tool), h.tool)}: ${t(h.does)}`, ...h.also.map((id) => `${keyHint(id)}: ${label(id)}`)].join(' · ');
 }

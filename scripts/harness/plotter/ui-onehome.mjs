@@ -68,14 +68,14 @@ const FIGURE = ['X min', 'X max', 'Y min', 'Y max', 'figure title', 'legend', 'b
 /** The toolbar's controls (U3a), there in every state: snap, the bookmarks' popover, Fit (the readout bar's Reset is gone), the plot type, the tools (the rail is gone). */
 const TOOLBAR = ['snap', 'view bookmarks', 'fit view', 'plot type', 'box zoom tool'];
 /** The panels and the toolbar (U3a): no native list or colour input may be left there (F27). */
-const PANELS = ['[data-testid=plotter-toolbar]', INS, '[data-testid=plotter-traces-sidebar]', '[data-testid=plotter-data-panel]', '#plotter-dock', '[data-testid=plotter-readout-bar]', '[data-testid=plotter-floating-selection-bar]'];
+const PANELS = ['[data-testid=plotter-toolbar]', INS, '[data-testid=plotter-traces-sidebar]', '[data-testid=plotter-data-panel]', '#plotter-dock', '[data-testid=plotter-status-line]', '[data-testid=plotter-floating-selection-bar]'];
 
 async function counts(page) {
   return page.evaluate(([controls, panels]) => {
     const out = {};
     for (const [name, ids] of Object.entries(controls)) out[name] = ids.reduce((n, id) => n + document.querySelectorAll(`[data-testid="${id}"]`).length, 0);
-    // The active trace's one home is the selection in Data & Layers: no picker for it in the readout or the dock.
-    out['active trace picker'] = document.querySelectorAll('[data-testid=plotter-readout-bar] :is(select,[role=combobox]), [data-testid=plotter-analysis-trace] :is(select,[role=combobox])').length;
+    // The active trace's one home is the selection in Data & Layers: no picker for it on the status line or in the dock.
+    out['active trace picker'] = document.querySelectorAll('[data-testid=plotter-status-line] :is(select,[role=combobox]), [data-testid=plotter-analysis-trace] :is(select,[role=combobox])').length;
     out['native lists and colour inputs in the panels'] = panels.reduce((n, p) => n + [...document.querySelectorAll(p)].reduce((m, el) => m + el.querySelectorAll('select, input[type=color]').length, 0), 0);
     return out;
   }, [CONTROLS, PANELS]);

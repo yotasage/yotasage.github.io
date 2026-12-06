@@ -3,7 +3,6 @@
 
 .shell {
   --sh-split: 6px;
-  --sh-dock-strip: 36px;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -164,7 +163,8 @@
 .titleBtn:focus-visible,
 .homeLink:focus-visible,
 .splitter:focus-visible,
-.dockToggle:focus-visible {
+.dockToggle:focus-visible,
+.statusBtn:focus-visible {
   outline: 2px solid var(--pl-focus);
   outline-offset: 1px;
 }
@@ -347,18 +347,18 @@
   cursor: row-resize;
 }
 
-/* ---- Dock: closed it is the analysis tab strip (a tab opens it); open it takes --sh-dock of the body ---- */
+/* ---- Dock: closed it takes no row (U3b: its tabs are on the status line); open it takes --sh-dock of the body ---- */
 .dock {
   position: relative;
-  flex: 0 0 var(--sh-dock-strip);
+  display: none;
+  flex: 0 0 var(--sh-dock);
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   background: var(--pl-panel);
 }
 
 .shell[data-dock-open] .dock {
-  flex-basis: var(--sh-dock);
-  overflow: auto;
+  display: block;
 }
 
 .dock > section {
@@ -415,9 +415,74 @@
   white-space: nowrap;
 }
 
-.status > span {
+.statusHint {
+  flex: 1 1 0;
+  min-width: 4rem;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.statusCursors {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: var(--pl-space-3);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.statusCursors b {
+  color: var(--pl-ink-3);
+  font-weight: 600;
+}
+
+.statusCursors .tagA {
+  color: var(--pl-bad);
+  font-weight: 700;
+}
+
+.statusCursors .tagB {
+  color: var(--pl-accent);
+  font-weight: 700;
+}
+
+.statusItem {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusDock,
+.statusTabs {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.statusDock {
+  padding-left: var(--pl-space-2);
+  border-left: 1px solid var(--pl-line);
+}
+
+.statusBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+}
+
+.statusBtn:hover {
+  color: var(--pl-ink);
+  background: var(--pl-well-hover);
 }
 
 /* ---- Fullscreen: the toolbar, canvas and status line only ---- */
@@ -550,23 +615,25 @@
     display: none;
   }
 
-  .dock,
   .shell[data-dock-open] .dock {
     flex: 0 0 auto;
     max-height: none;
     overflow: visible;
   }
 
-  .shell:not([data-dock-open]) .dock {
-    max-height: var(--sh-dock-strip);
-    overflow: hidden;
-  }
-
   .status {
-    white-space: normal;
     flex-wrap: wrap;
     height: auto;
     padding: var(--pl-space-1) var(--pl-space-3);
+  }
+
+  .statusHint {
+    flex-basis: 100%;
+  }
+
+  .statusCursors {
+    flex-wrap: wrap;
+    gap: 0 var(--pl-space-3);
   }
 }
 

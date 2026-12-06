@@ -99,10 +99,12 @@
   display: inline-flex;
 }
 
-/* Interactive Overview Minimap */
+/* Interactive Overview Minimap: 28 px tall (design.md §3, U3b); U4 restyles its scrim and handles (F20). */
 .minimapWrap {
   position: relative;
-  height: 46px;
+  flex: 0 0 auto;
+  height: 28px;
+  box-sizing: border-box;
   border: 1px solid var(--pl-line);
   border-radius: var(--pl-radius-s);
   background: var(--pl-well);
@@ -146,7 +148,7 @@
   top: 50%;
   transform: translateY(-50%);
   width: 7px;
-  height: 22px;
+  height: 18px;
   border-radius: 3px;
   background: var(--pl-accent);
   cursor: ew-resize;
@@ -663,15 +665,6 @@
 
 .toastItemWarn {
   background: var(--pl-toast-warn-bg);
-}
-
-/* The readout bar's reset and Send to FFT (U2b: the limits are in the Inspector). */
-.compactLimitActions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-left: auto;
-  flex-wrap: wrap;
 }
 
 /* Responsive reflow down to 390px phone width */

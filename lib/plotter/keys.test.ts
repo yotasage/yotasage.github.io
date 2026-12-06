@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { en } from '../ui/i18n/plotterToolbar';
 import { nb } from '../ui/i18n/plotterToolbarNb';
-import { KEY_GROUPS, KEY_TABLE, keyAction, keyHint, keyName, withKeys } from './keys';
+import { KEY_GROUPS, KEY_TABLE, TOOL_HINTS, keyAction, keyHint, keyName, toolHint, withKeys } from './keys';
 
 const ev = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
   key,
@@ -62,4 +62,20 @@ test('tooltips show every key of an action', () => {
   assert.equal(keyHint('tool.zoom'), 'Z / 2');
   assert.equal(withKeys('Box zoom', 'tool.zoom'), 'Box zoom (Z / 2)');
   assert.equal(withKeys('Fit view', 'view.fit'), 'Fit view (R)');
+});
+
+test('the status line names every tool with its keys and the gestures from the table, in English and Norwegian (U3b)', () => {
+  const ids = new Set(KEY_TABLE.map((e) => e.id));
+  for (const [tool, h] of Object.entries(TOOL_HINTS)) {
+    assert.ok(ids.has(h.tool), `${tool}: ${h.tool} not in the table`);
+    for (const id of h.also) assert.ok(ids.has(id), `${tool}: ${id} not in the table`);
+    for (const dict of [en, nb] as Record<string, string>[]) {
+      assert.ok(h.does in dict, `${h.does} missing`);
+      const text = toolHint(tool as keyof typeof TOOL_HINTS, (k) => dict[k] ?? `!${k}`);
+      assert.ok(!text.includes('!'), `${tool}: an untranslated part in "${text}"`);
+      assert.ok(text.startsWith(withKeys(dict[KEY_TABLE.find((e) => e.id === h.tool)!.label], h.tool)), `${tool}: "${text}"`);
+      for (const id of h.also) assert.ok(text.includes(`${keyHint(id)}: `), `${tool}: ${id}'s keys missing in "${text}"`);
+    }
+  }
+  assert.deepEqual(Object.keys(TOOL_HINTS).sort(), ['arrow', 'cursors', 'marker', 'pan', 'span', 'textbox', 'zoom']);
 });

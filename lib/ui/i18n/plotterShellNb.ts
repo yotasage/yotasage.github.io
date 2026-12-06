@@ -107,4 +107,13 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.shell.splitDock': 'Endre høyden på analysepanelet (piltaster; Enter eller dobbeltklikk skjuler eller viser det)',
   'plotter.shell.dockOpen': 'Vis analysepanelet',
   'plotter.shell.dockClose': 'Skjul analysepanelet',
+  'plotter.status.points': '{count} pkt',
+  'plotter.status.pointsTip': 'Punktene til den aktive kurven ({trace}) i dataene',
+  'plotter.status.saving': 'Lagrer…',
+  'plotter.status.saved': 'Lagret',
+  'plotter.status.unsaved': 'Ikke lagret',
+  'plotter.status.savedTip': 'Økten lagres i denne nettleseren og kommer tilbake etter en ny innlasting',
+  'plotter.status.unsavedTip': 'Denne nettleseren kunne ikke ta vare på økten (ingen lagring, eller for stor uten den): lagre arbeidsområdet for å beholde det',
+  'plotter.status.dockTabs': 'Åpne analysepanelet på en fane',
+  'plotter.status.cursorsTip': 'A og B: X-posisjonen (den samplede Y-verdien); ΔX, ΔY, stigning og 1/ΔX mellom dem',
 };

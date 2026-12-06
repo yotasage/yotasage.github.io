@@ -3,6 +3,7 @@ import { keyHint, withKeys, type KeyActionId } from '../../lib/plotter/keys';
 import type { CursorSnapMode, InteractionTool, PlotMode } from '../../lib/plotter/types';
 import s from '../../styles/PlotterToolbar.module.css';
 import {
+  IconActivity,
   IconArrowLeft,
   IconArrowRight,
   IconArrowUpRight,
@@ -206,6 +207,8 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
           <MenuItem icon={<IconPaste />} keys={keyHint('file.paste')} testId="plotter-tb-paste" onSelect={paste}>{t('plotter.tb.paste')}</MenuItem>
           <MenuItem icon={<IconFolderOpen />} testId="plotter-tb-open-workspace" onSelect={() => wsRef.current?.click()}>{t('plotter.tb.openWorkspace')}</MenuItem>
           <MenuItem icon={<IconTable />} testId="plotter-tb-data-table" onSelect={() => ui.setDataTableOpen(true)}>{t('plotter.tb.dataTable')}</MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={<IconActivity />} testId="plotter-send-fft" disabled={!c.activeTrace} onSelect={() => void edits.handleSendToFft()}>{t('plotter.action.sendFft')}</MenuItem>
         </ToolbarMenu>
         <input
           ref={openRef}

@@ -1,7 +1,6 @@
 import { resolvePlotTheme } from '../../lib/plotter/types';
 import studio from '../../styles/PlotterStudio.module.css';
 import PlotCanvasStage from './PlotCanvasStage';
-import PlotStageFooter from './PlotStageFooter';
 import PlotStageToolbar from './PlotStageToolbar';
 import Inspector, { openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
@@ -10,8 +9,8 @@ import type { PlotterController } from './usePlotterController';
 
 /*
  * The plotter's regions (U1a): each takes the controller (usePlotterController) and wires one region's panels to it, so
- * the studio shell (PlotterShell.tsx, U1b, design.md §3) places them: toolbar row; left panel | stage (canvas and footer,
- * the load card over it) | right Inspector; the dock; the status line; then the dialogs and toasts.
+ * the studio shell (PlotterShell.tsx, U1b, design.md §3) places them: toolbar row; left panel | stage (canvas and minimap,
+ * the load card over it) | right Inspector; the dock; then the dialogs and toasts (the status line is PlotterStatusLine.tsx).
  */
 
 interface RegionProps {
@@ -60,26 +59,7 @@ export function PlotterToolbarRegion({ c }: RegionProps) {
   return <PlotStageToolbar c={c} />;
 }
 
-/** Footer below the canvas: the readout bar with Send to FFT (Fit is the toolbar's, U3a) (the status line's place in U3); the selection's fields are in the Inspector (U2b). */
-export function PlotterFooterRegion({ c }: RegionProps) {
-  const { sess, ui, edits } = c;
-  return (
-    <PlotStageFooter
-      plotHost={c.plotHost}
-      traces={c.resolvedTraces}
-      activeTrace={c.activeTrace}
-      cursors={sess.cursors}
-      snapMode={sess.cursors.snapMode ?? 'free'}
-      xUnit={c.primaryXUnit}
-      hoveredTraceLabel={null}
-      hoverReadout={null}
-      fftStatus={ui.fftStatus}
-      onSendToFft={edits.handleSendToFft}
-    />
-  );
-}
-
-/** Stage: the load card over the canvas card, which holds the footer region below the canvas (the toolbar is the shell's row, U1b). */
+/** Stage: the load card over the canvas card with the minimap under the canvas (the toolbar is the shell's row, U1b; the readout bar's contents are on the status line, U3b). */
 export function PlotterStageRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
   return (
@@ -102,8 +82,6 @@ export function PlotterStageRegion({ c }: RegionProps) {
         isFullscreen={ui.isFullscreen}
         onFullscreenChange={ui.setIsFullscreen}
         itemTextInputRef={ui.itemTextInputRef}
-        toolbar={null}
-        footer={<PlotterFooterRegion c={c} />}
         onSelectTrace={c.selectTraceOnly}
         onToggleTraceVisibility={edits.handleToggleTraceVisibility}
         onSelectItem={ui.handleSelectCanvasItem}
@@ -131,19 +109,6 @@ export function PlotterStageRegion({ c }: RegionProps) {
   );
 }
 
-/** Status line (U1b: the hint strip that was under the minimap and the readout bar's mouse hint; U3 gives it its content): the undo status, else the gesture hints. */
-export function PlotterStatusRegion({ c }: RegionProps) {
-  const { status, flashed } = c.sess.stage;
-  return status ? (
-    <span role="status" data-testid="plotter-undo-status" data-flashed={flashed}>{status}</span>
-  ) : (
-    <>
-      <span>{c.t('plotter.studio.middlePanHint')}</span>
-      <span>{c.t('plotter.hint.mouse')} · {c.t('plotter.studio.cursorHint')}</span>
-    </>
-  );
-}
-
 /** Dock: the analysis panel (Measurements, Matrix, Stats, Calc, Python code); loaded after the first frame (P5). */
 export function PlotterDockRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
@@ -167,6 +132,8 @@ export function PlotterDockRegion({ c }: RegionProps) {
       hasFollowShade={edits.hasFollowShade}
       onToggleFollowShade={edits.handleToggleFollowShade}
       onAnnotateRiseTime={edits.handleAnnotateRiseTime}
+      tab={ui.dockTab}
+      onTabChange={ui.setDockTab}
     />
   );
 }

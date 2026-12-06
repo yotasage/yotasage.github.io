@@ -24,8 +24,9 @@ import { runShell, runShellNb } from './ui-shell.mjs';
 import { runInspector, runInspectorNb } from './ui-inspector.mjs';
 import { runOneHome, runRace } from './ui-onehome.mjs';
 import { runToolbar, runToolbarNb } from './ui-toolbar.mjs';
+import { runStatus, runStatusNb } from './ui-status.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runLazy, runRtb, runRtbNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runKeys, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runLazy, runRtb, runRtbNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

@@ -8,7 +8,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.studio.commandSearch': 'Søk etter kommandoer, maler, moduser, temaer…',
   'plotter.studio.noCommands': 'Ingen treff.',
   'plotter.studio.minimapLabel': 'Oversiktskart — dra eller endre størrelse på visningsvindu',
-  'plotter.studio.middlePanHint': 'Midtknapp-dra: panorer • Ctrl+hjul: zoom X • Alt+hjul: zoom Y • Shift+hjul: panorer X • Hjul over en akse: zoom den aksen',
   'plotter.studio.scrubHint': 'Dra horisontalt eller hold Alt + skroll for å justere (Shift = 10×)',
   'plotter.studio.peakLeft': 'Forrige topp',
   'plotter.studio.peakRight': 'Neste topp',
@@ -66,6 +65,5 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.studio.shortcutCommandPalette': 'Åpne kommandopalett',
   'plotter.studio.shortcutFullscreen': 'Veksle fullskjerm-lerret',
   'plotter.studio.shortcutCopyPng': 'Kopier høyoppløselig PNG til utklippstavle',
-  'plotter.studio.cursorHint': 'Trykk H / V over plottet for å legge til horisontal / vertikal markør',
   'plotter.studio.dragBar': 'Dra for å flytte linjen',
 };

@@ -337,20 +337,29 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     return () => { active = false; };
   }, [plotHost]);
 
+  // The status line's saved state (U3b, design.md §10): "Saving…" from a change until its save is written, then "Saved";
+  // "Not saved" when neither the core's store nor `localStorage` (too large) took it. A newer change wins over an older save.
+  const [saveState, setSaveState] = useState<'saving' | 'saved' | 'unsaved'>('saving');
+  const saveSeqRef = useRef(0);
   useEffect(() => {
     if (!restoreDone) return;
+    const seq = ++saveSeqRef.current;
+    setSaveState('saving');
+    const done = (state: 'saved' | 'unsaved') => { if (saveSeqRef.current === seq) setSaveState(state); };
     const timer = window.setTimeout(async () => {
       const ws = await loadWorkspaceModule();
       void plotHost.save(ws.serializeSessionMeta(session, []), datasets.map((d) => d.id)).then((ok) => {
+        if (ok) return done('saved');
         // No storage: small sessions (60 000 points at most) go to `localStorage`, copied from the core.
-        if (ok || datasets.reduce((acc, d) => acc + d.time.n * (1 + d.channels.length), 0) > 60_000) return;
-        void Promise.all(datasets.map((d) => plotHost.fullDataset(d))).then((full) => ws.saveSessionAutosave(full, session), () => undefined);
-      });
+        if (datasets.reduce((acc, d) => acc + d.time.n * (1 + d.channels.length), 0) > 60_000) return done('unsaved');
+        void Promise.all(datasets.map((d) => plotHost.fullDataset(d))).then((full) => done(ws.saveSessionAutosave(full, session) ? 'saved' : 'unsaved'), () => done('unsaved'));
+      }, () => done('unsaved'));
     }, 800);
     return () => window.clearTimeout(timer);
   }, [datasets, session, restoreDone, plotHost]);
 
   return {
+    saveState,
     datasets,
     setDatasets,
     traces,

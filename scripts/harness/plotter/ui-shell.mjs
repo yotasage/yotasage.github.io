@@ -2,11 +2,11 @@
 // the shell fills the window, the site footer follows below it and the canvas's share of the window is measured
 // (milestones-2.md U1: at least 60 %); at 1280 and 1024 nothing is cut off. The left splitter is dragged (the canvas
 // is redrawn at its new device size, not stretched), the page is reloaded (same width), double-click collapses and
-// restores, the keys move it; a damaged stored layout is ignored; the dock opens from its tabs and resizes; 1100 px
+// restores, the keys move it; a damaged stored layout is ignored; the dock opens from its tabs on the status line and resizes; 1100 px
 // overlays the Inspector, 900 px both panels, 390 px stacks the regions; fullscreen hides the title bar and the
 // dock and Esc returns. "shellnb" repeats the labels and the start in Norwegian.
 
-import { expect, expectFail, note, section } from './lib.mjs';
+import { expect, note, section } from './lib.mjs';
 import { CANVAS, LAYOUT_KEY, closeArea, openArea, waitFor, whenIdle } from './ui-lib.mjs';
 
 const SHELL = '[data-testid=plotter-shell]';
@@ -86,14 +86,22 @@ export async function runShell(browser, base) {
     ], `title bar ${title.h.toFixed(0)} px, status line ${status.h.toFixed(0)} px, footer from ${footerTop.toFixed(0)} px`);
     const share = (canvas.w * canvas.h) / (v.w * v.h);
     const shareText = `canvas ${canvas.w.toFixed(0)}×${canvas.h.toFixed(0)} = ${(share * 100).toFixed(1)} % of the window (S0: 714×520 = 28.6 %)`;
-    // U1's 60 % needs U3's one-row toolbar and status line and U2's Inspector, which take the rows under the canvas.
-    expectFail('F25', 'the canvas is at least 60 % of the window at 1440×900', [share >= 0.6 ? '' : shareText]);
-    note('canvas share at 1440×900 (first visit)', shareText);
+    // F25 (U3b): the one-row toolbar, the status line instead of the readout bar and the dock strip, the 28 px minimap.
+    expect('F25: the canvas is at least 60 % of the window at 1440×900 (Inspector closed)', [share >= 0.6 ? '' : shareText], shareText);
     expect('first visit: Data & Layers open, Inspector and dock closed', [
       (await leftW(page)) < 240 ? `left ${await leftW(page)} px` : '',
       (await attr(page, SHELL, 'data-right-open')) !== null ? 'Inspector open' : '',
       (await attr(page, SHELL, 'data-dock-open')) !== null ? 'dock open' : '',
     ]);
+    // With the Inspector open design.md's widths leave at most 55 % (notes-U1b.md): measured and noted, not judged.
+    await page.click('[data-testid=plotter-toggle-right-drawer]');
+    await waitFor(page, async () => ((await attr(page, SHELL, 'data-right-open')) !== null ? true : null), 2000);
+    await page.waitForTimeout(300);
+    const cvOpen = await box(page, CANVAS);
+    note('canvas share at 1440×900 with the Inspector open', `canvas ${cvOpen.w.toFixed(0)}×${cvOpen.h.toFixed(0)} = ${((cvOpen.w * cvOpen.h * 100) / (v.w * v.h)).toFixed(1)} %`);
+    await page.click('[data-testid=plotter-toggle-right-drawer]');
+    await waitFor(page, async () => ((await attr(page, SHELL, 'data-right-open')) === null ? true : null), 2000);
+    await waitFor(page, async () => (Math.abs((await box(page, CANVAS)).w - canvas.w) <= 2 ? true : null), 2000);
     expect('nothing cut off at 1440', await notCut(page, 1440));
 
     // --- left splitter: drag, a crisp frame, reload ---
@@ -166,8 +174,8 @@ export async function runShell(browser, base) {
     await waitFor(page, async () => ((await dockH()) > d1 + 20 ? true : null), 1000);
     const d2 = await dockH();
     const cv = await box(page, CANVAS);
-    expect('a tab of the closed dock opens it; the keys resize it', [
-      d0 > 40 ? `closed dock ${d0} px high` : '',
+    expect('a tab of the closed dock (on the status line, U3b) opens it; the keys resize it', [
+      d0 > 0 ? `closed dock ${d0} px high` : '',
       d1 < 150 ? `open dock ${d1} px` : '',
       calc ? '' : 'the Calculator is not visible in the open dock',
       d2 <= d1 + 20 ? `Shift+ArrowUp: ${d1} → ${d2} px` : '',
@@ -175,8 +183,8 @@ export async function runShell(browser, base) {
     ], `closed ${d0.toFixed(0)} px, open ${d1.toFixed(0)} px, +8 % ${d2.toFixed(0)} px`);
     expect('with the dock open the frame is crisp', [await crisp(page)]);
     await page.locator('[data-testid=plotter-splitter-dock]').dblclick();
-    await waitFor(page, async () => ((await dockH()) <= 40 ? true : null), 2000);
-    expect('double-click on the dock splitter closes the dock', [(await dockH()) > 40 ? `dock ${await dockH()} px` : '']);
+    await waitFor(page, async () => ((await dockH()) === 0 ? true : null), 2000);
+    expect('double-click on the dock splitter closes the dock (no row left)', [(await dockH()) > 0 ? `dock ${await dockH()} px` : '']);
 
     // --- fullscreen ---
     await page.waitForTimeout(300);

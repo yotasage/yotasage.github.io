@@ -35,7 +35,9 @@ export async function runPrecision(browser, base) {
       `${panel.labels.join(', ')}; select ${panel.select}; ${panel.errors.join(' / ') || 'no time notes'}`
     );
 
-    const send = page.locator('button', { hasText: 'Send to FFT Analyzer' }).first();
+    // U3b: Send to FFT Analyzer is in the toolbar's File menu (the readout bar is gone).
+    await page.click('[data-testid=plotter-tb-file-more]');
+    const send = page.locator('[data-testid=plotter-send-fft]');
     await send.waitFor({ state: 'visible', timeout: 5000 });
     await send.click();
     const arrived = await waitFor(page, async () => page.evaluate(() => location.pathname.startsWith('/fft/') && /from Plotter/.test(document.body.innerText)), 15000, 100);

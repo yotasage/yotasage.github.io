@@ -295,7 +295,10 @@ async function longRow() {
         await page.mouse.up();
       }],
       ['Analysis tabs', async () => {
-        const list = page.locator('[role=tablist]').filter({ has: page.getByRole('tab', { name: 'Python code' }) });
+        // U3b: the closed dock's tabs are on the status line; the first opens the dock, whose own strip is then clicked.
+        const opener = page.locator('[data-testid=plotter-status-tab-measurements]');
+        if (await opener.count()) await opener.click({ timeout: 60000 });
+        const list = page.locator('#plotter-dock [role=tablist]');
         const n = await list.getByRole('tab').count();
         for (let i = 0; i < n; i++) await list.getByRole('tab').nth(i).click({ timeout: 60000 });
         await list.getByRole('tab').first().click({ timeout: 60000 });
