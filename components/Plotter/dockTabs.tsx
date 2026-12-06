@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { IconCalculator, IconChart, IconRuler, IconSliders, IconTableProperties } from './PlotterIcons';
+import { IconBinary, IconCalculator, IconChart, IconRuler, IconSliders, IconTableProperties } from './PlotterIcons';
 import type { AnalysisTab } from './useAnalysisResults';
 
 /**
@@ -11,5 +11,6 @@ export const DOCK_TABS: readonly { id: AnalysisTab; label: string; icon: ReactNo
   { id: 'matrix', label: 'plotter.studio.compareAll', icon: <IconTableProperties size={13} />, testId: 'plotter-tab-matrix' },
   { id: 'stats', label: 'plotter.tab.stats', icon: <IconChart size={13} />, testId: 'plotter-tab-stats' },
   { id: 'calc', label: 'plotter.tab.calc', icon: <IconCalculator size={13} />, testId: 'plotter-tab-calc' },
+  { id: 'packets', label: 'plotter.tab.packets', icon: <IconBinary size={13} />, testId: 'plotter-tab-packets' },
   { id: 'code', label: 'plotter.tab.code', icon: <IconSliders size={13} />, testId: 'plotter-tab-code' },
 ];

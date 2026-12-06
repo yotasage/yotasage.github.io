@@ -4,11 +4,12 @@
  * page, which only runs `checkReply`, does not load them.
  */
 
+import { PACKET_LIMITS, PACKET_PROTOCOLS } from '../packetView';
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
 import { PRECISION_SETTINGS } from '../data/precision';
 import type { FigureView } from '../figureView';
-import type { CursorSnapMode, TraceConfig } from '../types';
+import type { CursorSnapMode, ProtocolKind, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
 import { RECENT_LIMITS } from '../storage/recent';
@@ -32,7 +33,7 @@ const DELIMITERS: readonly Delimiter[] = [',', ';', '\t', 'ws'];
 const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export', 'packets',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -310,6 +311,25 @@ export function checkRequest(raw: unknown): Checked<Request> {
         if (st) msg.store = { channelId: st.id('channelId') ?? '', name: st.str('name', WORKSPACE_LIMITS.maxLabel), unit: st.str('unit', WORKSPACE_LIMITS.maxLabel) };
         s.join(st, 'store');
       }
+      return done(s, msg);
+    }
+    case 'packets': {
+      const job = s.count('job');
+      const offset = s.num('offset', 0, 1e9);
+      const limit = s.num('limit', 1, PACKET_LIMITS.maxRows);
+      const text = s.str('text', PACKET_LIMITS.maxText);
+      const raw = own(o, 'protocols');
+      const protocols: ProtocolKind[] = [];
+      if (!Array.isArray(raw) || raw.length > PACKET_PROTOCOLS.length) s.c.fix('protocols', 'not a list of protocols');
+      else for (const p of raw) {
+        if (typeof p === 'string' && (PACKET_PROTOCOLS as readonly string[]).includes(p)) protocols.push(p as ProtocolKind);
+        else s.c.fix('protocols', 'not a protocol');
+      }
+      const msg: Extract<Request, { type: 'packets' }> = { v, type, job, offset, limit, text, protocols };
+      const f = own(o, 'find') !== undefined && own(o, 'find') !== null ? s.sub('find') : null;
+      if (f) msg.find = { decoderId: f.id('decoderId') ?? '', t: f.num('t', -Number.MAX_VALUE, Number.MAX_VALUE), tol: f.num('tol', 0, Number.MAX_VALUE) };
+      s.join(f, 'find');
+      if (own(o, 'row') !== undefined) msg.row = s.num('row', -1, 1e9);
       return done(s, msg);
     }
     case 'sliceDigital':

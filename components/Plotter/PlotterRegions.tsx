@@ -60,7 +60,7 @@ export function PlotterToolbarRegion({ c, phone }: RegionProps & { phone: boolea
 }
 
 /** Stage: the load card over the canvas card with the minimap under the canvas (the toolbar is the shell's row, U1b; the readout bar's contents are on the status line, U3b). */
-export function PlotterStageRegion({ c, onOpenMeasure, phone }: RegionProps & { onOpenMeasure: (meas: string) => void; phone: boolean }) {
+export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: RegionProps & { onOpenMeasure: (meas: string) => void; onPacketHit?: (hit: { decoderId: string; t: number; tol: number }) => void; phone: boolean }) {
   const { sess, ui, data, edits } = c;
   return (
     <>
@@ -108,6 +108,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, phone }: RegionProps & { 
         onSendToFft={edits.handleSendToFft}
         rangeScope={ui.rangeScope}
         onOpenMeasure={onOpenMeasure}
+        onPacketHit={onPacketHit}
       />
     </>
   );
@@ -140,6 +141,8 @@ export function PlotterDockRegion({ c }: RegionProps) {
       onTabChange={ui.setDockTab}
       rangeScope={ui.rangeScope}
       onRangeScope={ui.setRangeScope}
+      packetFocus={ui.packetFocus}
+      onZoomPacket={(t0, t1) => sess.setView({ xLim: [t0, t1] })}
     />
   );
 }

@@ -11,6 +11,7 @@ import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
 import PlSelect from './PlSelect';
 import PythonCodePanel from './PythonCodePanel';
+import PacketTable, { type PacketFocus } from './PacketTable';
 import { useI18n } from '../../lib/ui/i18n';
 import { AnalysisTab, RangeScope, useAnalysisResults } from './useAnalysisResults';
 import {
@@ -49,6 +50,9 @@ interface AnalysisPanelProps {
   /** The measurement range (the page's, so the chips on the plot measure the same, U4b). */
   rangeScope: RangeScope;
   onRangeScope: (scope: RangeScope) => void;
+  /** N10: the packet table's row asked for by a click on a decoder's ribbon, and a row's zoom. */
+  packetFocus: PacketFocus | null;
+  onZoomPacket: (t0: number, t1: number) => void;
 }
 
 export default function AnalysisPanel({
@@ -74,6 +78,8 @@ export default function AnalysisPanel({
   onTabChange,
   rangeScope,
   onRangeScope: setRangeScope,
+  packetFocus,
+  onZoomPacket,
 }: AnalysisPanelProps) {
   const { t } = useI18n();
   const [delayRefId, setDelayRefId] = useState<string>('');
@@ -713,6 +719,8 @@ export default function AnalysisPanel({
       )}
 
       {/* TAB 4: Figure Style, Axes, Per-Subplot Controls, Spans & Matplotlib Code */}
+      {tab === 'packets' && <PacketTable plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} focus={packetFocus} onZoom={onZoomPacket} />}
+
       {tab === 'code' && <PythonCodePanel plotHost={plotHost} traces={traces} figure={figure} cursors={cursors} />}
     </section>
   );

@@ -15,6 +15,7 @@ import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMin
 import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
 import { withView } from '../figureView';
 import { mapPxToValue, type PlotLayout } from '../layout';
+import { PacketTable } from '../packets';
 import { renderPlotBaseCanvas } from '../render/base';
 import { renderMinimap } from '../render/minimap';
 import type { Ctx2D } from '../render/ctx';
@@ -85,6 +86,7 @@ export class DataCore {
   private doc: Msg<'doc'> | null = null;
   private readonly resolver = new TraceResolver();
   private readonly exportResolver = new TraceResolver();
+  private readonly packetTable = new PacketTable();
   private layout: PlotLayout | null = null;
   private pendingFrame: Msg<'frame'> | null = null;
   /** A frame whose document revision has not arrived yet (only after a restart: messages are ordered). */
@@ -223,6 +225,9 @@ export class DataCore {
       }
       case 'export':
         this.runExport(m);
+        return;
+      case 'packets':
+        this.packets(m);
         return;
     }
     this.kick();
@@ -417,6 +422,12 @@ export class DataCore {
   }
 
   /** Adds the digital dataset sliced from an analog trace (P3c3a). */
+  /** N10: a page of the packet table of the document's decoders (decoded once per source and setting, then kept). */
+  private packets(m: Msg<'packets'>): void {
+    this.packetTable.update(this.doc?.figure.decoders ?? [], this.traces());
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: this.packetTable.query(m) });
+  }
+
   private sliceDigital(m: Msg<'sliceDigital'>): void {
     const tr = this.traces().find((t) => t.config.id === m.traceId && t.kind === 'analog');
     if (!tr) return this.error(m.job, 'unknown', `no analog trace ${m.traceId}`);

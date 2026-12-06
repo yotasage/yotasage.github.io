@@ -136,7 +136,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | N7 | Spectrogram and harmonic table (BL213) | Not started |
 | N8 | Error bars and ±σ bands (BL214) | Not started |
 | N9a–b | Density view and GPU eye persistence | Not started |
-| N10 | Protocol packet table (BL216) | Not started |
+| N10 | Protocol packet table (BL216) | **Done** (notes-N10.md: the dock's Packets tab lists every enabled decoder's frames with time, protocol, address/ID, data, ASCII and flags, from the data core in pages, virtualised (100 000 frames, scroll p95 5.7 ms a frame), search and protocol filters; a row click or Enter zooms to the frame, a click on a frame on the plot selects its row; CAN frames decoded whole with CRC; harness areas packets, packetsnb, packetsbig) |
 | | **Checkpoint 4: compare and decide; the owner uses the analysis features** | |
 | N11 | Formula editor (BL220) | Not started |
 | N12 | Rich text in every label (BL218) | Not started |

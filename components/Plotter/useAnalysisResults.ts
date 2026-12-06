@@ -30,7 +30,7 @@ interface CursorReply {
   at: [number, number];
 }
 
-export type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'code';
+export type AnalysisTab = 'measurements' | 'matrix' | 'stats' | 'calc' | 'packets' | 'code';
 export type RangeScope = 'full' | 'cursors' | 'visible';
 
 export const SETTLE_MS = 120;

@@ -10,6 +10,22 @@ export interface DecodedFrame {
   tEnd: number;
   label: string;
   kind: 'addr' | 'data' | 'control' | 'error';
+  /** The frame's byte (UART, SPI, I2C; the address byte with its R/W bit on an I2C address frame). */
+  byte?: number;
+  /** I2C: the 7-bit address of the transfer and its direction (also on its data frames); `ack` the ninth bit. */
+  addr?: number;
+  rw?: 'R' | 'W';
+  ack?: boolean;
+  /** I2C: the address byte of a transfer (kind 'addr', or 'error' when refused). */
+  addrFrame?: boolean;
+  /** CAN: the identifier (29 bits when `ext`), remote frame, data bytes and data length code. */
+  id?: number;
+  ext?: boolean;
+  rtr?: boolean;
+  data?: number[];
+  dlc?: number;
+  /** Errors and notes in the frame: FE (UART stop bit low), CRC, STUFF, FORM, NOACK (CAN). */
+  flags?: string[];
 }
 
 /** Convert an analog waveform into a 1-bit digital track using hysteresis thresholding. */
@@ -109,6 +125,8 @@ export function decodeUart(
         tEnd: tFrameEnd,
         label: stopBit === 1 ? `${hex}${ascii}` : `${hex} !FRM`,
         kind: stopBit === 1 ? 'data' : 'error',
+        byte: byteVal,
+        ...(stopBit === 1 ? {} : { flags: ['FE'] }),
       });
       while (i < times.length && times[i] < tFrameEnd - bitTime * 0.4) i++;
     } else {
@@ -149,6 +167,7 @@ export function decodeSpi(
         tEnd: t,
         label: `0x${curByte.toString(16).toUpperCase().padStart(2, '0')}`,
         kind: 'data',
+        byte: curByte,
       });
       bitCount = 0;
       curByte = 0;
@@ -179,6 +198,8 @@ export function decodeI2c(
   let bitCount = 0;
   let curByte = 0;
   let byteStart = 0;
+  let addr = 0;
+  let rwBit: 'R' | 'W' = 'W';
 
   for (const ev of events) {
     if (ev.src === 'sda') {
@@ -202,13 +223,18 @@ export function decodeI2c(
       } else {
         const ack = bit === 0;
         if (isFirstByte) {
-          const addr = curByte >>> 1;
-          const rw = curByte & 1 ? 'R' : 'W';
+          addr = curByte >>> 1;
+          rwBit = curByte & 1 ? 'R' : 'W';
           frames.push({
             tStart: byteStart,
             tEnd: ev.t,
-            label: `0x${addr.toString(16).toUpperCase().padStart(2, '0')} ${rw} ${ack ? 'ACK' : 'NACK'}`,
+            label: `0x${addr.toString(16).toUpperCase().padStart(2, '0')} ${rwBit} ${ack ? 'ACK' : 'NACK'}`,
             kind: ack ? 'addr' : 'error',
+            byte: curByte,
+            addrFrame: true,
+            addr,
+            rw: rwBit,
+            ack,
           });
           isFirstByte = false;
         } else {
@@ -217,6 +243,10 @@ export function decodeI2c(
             tEnd: ev.t,
             label: `0x${curByte.toString(16).toUpperCase().padStart(2, '0')} ${ack ? 'A' : 'N'}`,
             kind: ack ? 'data' : 'error',
+            byte: curByte,
+            addr,
+            rw: rwBit,
+            ack,
           });
         }
         bitCount = 0;
@@ -227,6 +257,22 @@ export function decodeI2c(
   return frames;
 }
 
+/** CRC-15 of CAN (polynomial 0x4599) over de-stuffed bits, most significant first. */
+export function canCrc15(bits: ArrayLike<number>, n = bits.length): number {
+  let crc = 0;
+  for (let i = 0; i < n; i++) {
+    const next = (bits[i] & 1) ^ ((crc >>> 14) & 1);
+    crc = (crc << 1) & 0x7fff;
+    if (next) crc ^= 0x4599;
+  }
+  return crc;
+}
+
+/**
+ * CAN 2.0A and 2.0B data and remote frames on one logic-level line (recessive 1): a hard sync on each start of frame,
+ * every bit sampled at its middle from there, stuff bits removed from SOF through the CRC, the CRC-15 checked, then the
+ * CRC delimiter, ACK slot and ACK delimiter read unstuffed. A frame cut off by the end of the record is left out.
+ */
 export function decodeCan(
   times: Float64Array,
   values: string[],
@@ -235,25 +281,90 @@ export function decodeCan(
   const frames: DecodedFrame[] = [];
   if (times.length < 2 || !(baudRate > 0)) return frames;
   const bt = 1 / baudRate;
+  const tLast = times[times.length - 1];
+  const bits: number[] = [];
   let i = 1;
   while (i < times.length) {
-    if (values[i - 1] === '1' && values[i] === '0') {
-      const t0 = times[i];
-      let id = 0;
-      for (let b = 0; b < 11; b++) {
-        id = (id << 1) | sampleBitAt(times, values, t0 + (1.5 + b) * bt);
-      }
-      frames.push({
-        tStart: t0,
-        tEnd: t0 + 12 * bt,
-        label: `ID 0x${id.toString(16).toUpperCase().padStart(3, '0')}`,
-        kind: 'addr',
-      });
-      const skipUntil = t0 + 24 * bt;
-      while (i < times.length && times[i] < skipUntil) i++;
-    } else {
+    if (!(values[i - 1] === '1' && values[i] === '0')) {
       i++;
+      continue;
     }
+    const t0 = times[i];
+    let k = 0;
+    let run = 0;
+    let last = -1;
+    let stuffErr = false;
+    bits.length = 0;
+    const raw = (): number => sampleBitAt(times, values, t0 + (k++ + 0.5) * bt);
+    const next = (): number => {
+      let b = raw();
+      if (run === 5) {
+        if (b === last) stuffErr = true;
+        last = b;
+        run = 1;
+        b = raw();
+      }
+      if (b === last) run++;
+      else {
+        last = b;
+        run = 1;
+      }
+      bits.push(b);
+      return b;
+    };
+    const read = (n: number): number => {
+      let v = 0;
+      for (let j = 0; j < n; j++) v = v * 2 + next();
+      return v;
+    };
+    next(); // SOF
+    let id = read(11);
+    const srrOrRtr = next();
+    const ide = next();
+    let rtr: number;
+    if (ide === 1) {
+      id = id * 262144 + read(18);
+      rtr = next();
+      next(); // r1
+      next(); // r0
+    } else {
+      rtr = srrOrRtr;
+      next(); // r0
+    }
+    const dlc = read(4);
+    const n = rtr ? 0 : Math.min(dlc, 8);
+    const data: number[] = [];
+    for (let j = 0; j < n; j++) data.push(read(8));
+    const crcBits = bits.length;
+    const crc = read(15);
+    const crcDelim = raw();
+    const ackSlot = raw();
+    const ackDelim = raw();
+    const tEnd = t0 + k * bt;
+    // Cut off by the end of the record (more than the frame's recessive tail is missing): left out.
+    if (tEnd > tLast + 25 * bt) break;
+    const flags: string[] = [];
+    if (canCrc15(bits, crcBits) !== crc) flags.push('CRC');
+    if (stuffErr) flags.push('STUFF');
+    if (crcDelim !== 1 || ackDelim !== 1) flags.push('FORM');
+    if (ackSlot !== 0) flags.push('NOACK');
+    const hexId = id.toString(16).toUpperCase().padStart(ide ? 8 : 3, '0');
+    const bytes = data.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+    frames.push({
+      tStart: t0,
+      tEnd,
+      label: `ID 0x${hexId}${rtr ? ' RTR' : ''} [${dlc}]${bytes ? ` ${bytes}` : ''}${flags.length ? ` !${flags.join(' !')}` : ''}`,
+      kind: flags.length ? 'error' : 'addr',
+      id,
+      ext: ide === 1,
+      rtr: rtr === 1,
+      dlc,
+      data,
+      ...(flags.length ? { flags } : {}),
+    });
+    // The end of frame (7 recessive bits) follows; the next frame starts with a falling edge after it.
+    const skipUntil = tEnd + 6.5 * bt;
+    while (i < times.length && times[i] < skipUntil) i++;
   }
   return frames;
 }

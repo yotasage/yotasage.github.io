@@ -1,0 +1,155 @@
+/* The protocol packet table in the Analysis dock (N10, components/Plotter/PacketTable.tsx). Rows are 24 px high:
+   PacketTable's ROW_H places the visible ones absolutely in a spacer as tall as every row. */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.search {
+  flex: 1 1 160px;
+  min-width: 0;
+  height: var(--pl-ctrl-h, 28px);
+  padding: 0 8px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.search:focus-visible,
+.proto:focus-visible,
+.grid:focus-visible {
+  outline: 2px solid var(--pl-focus, var(--pl-accent));
+  outline-offset: 1px;
+}
+
+.protos {
+  display: flex;
+  gap: 4px;
+}
+
+.proto {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+  font: 600 11px var(--pl-mono);
+  cursor: pointer;
+}
+
+.proto[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent-ink);
+}
+
+.count {
+  margin-left: auto;
+  color: var(--pl-ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  position: relative;
+  height: min(360px, 45vh);
+  min-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  font: 12px var(--pl-mono);
+  overscroll-behavior: contain;
+}
+
+.spacer {
+  position: relative;
+  min-width: 660px;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: 4.5em 8.5em 4em 8em minmax(7em, 1fr) minmax(5em, 0.6fr) 8em;
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  min-width: 660px;
+  padding: 0 8px;
+  color: var(--pl-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  contain: layout style;
+}
+
+.row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row:hover {
+  background: var(--pl-well-hover, var(--pl-panel));
+}
+
+.row[data-selected] {
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent-ink);
+}
+
+.row[data-error] .flags {
+  color: var(--pl-bad);
+  font-weight: 700;
+}
+
+.head {
+  position: sticky;
+  z-index: 1;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink-2);
+  font: 600 11px var(--pl-font, inherit);
+  cursor: default;
+}
+
+.head:hover {
+  background: var(--pl-panel-raised);
+}
+
+.num,
+.wait {
+  color: var(--pl-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.data {
+  font-variant-numeric: tabular-nums;
+}
+
+.message,
+.hint {
+  margin: 0;
+  color: var(--pl-ink-2);
+  font-size: 12px;
+}
+
+.hint {
+  font-size: 11px;
+}
