@@ -1,0 +1,9 @@
+{
+  "name": "inl-harness",
+  "private": true,
+  "description": "Checks of lib/inl for the INL & DNL analyser (/inl-dnl/main). Not part of the site. Nothing to install: the engine is compiled with the repo's own TypeScript.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  }
+}

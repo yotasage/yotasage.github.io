@@ -66,6 +66,7 @@
     "lib/fft/**/*",
     "components/Fft/**/*",
     "pages/fft/**/*",
+    "lib/inl/**/*",
     "lib/waveforms/**/*",
     "lib/plotter/**/*",
     "components/Plotter/**/*",

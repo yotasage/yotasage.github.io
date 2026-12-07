@@ -1,0 +1,176 @@
+// Engine checks of the INL & DNL analyser (docs/inl-dnl/milestones.md; step L1: logs). Compiles lib/inl with the repo's
+// own TypeScript into .build/ (git-ignored), then:
+//   1. synth: the owner-like pair (64 codes, 1350-reading dwell, 3 long runs, two files per log) written as HMC8012 text
+//      into out/ (git-ignored), read back through lib/waveforms, grouped into logs A and B and joined back sample for
+//      sample; A's log split into three files joins back too; the nonmono and flags fixtures read back.
+//   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
+//      the first missing number; skipped with a note when absent. With A0 and B0 alone, the counts and times of
+//      docs/inl-dnl/test-files.md are checked.
+// Usage: npm run check [-- --dir <folder of the owner's logs>]
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..', '..');
+const build = join(here, '.build');
+const out = join(here, 'out');
+const argDir = process.argv.indexOf('--dir');
+const ownerDir = argDir > 0 ? process.argv[argDir + 1] : 'E:\\OneDrive - NTNU\\MEAS';
+
+// ── Compile ────────────────────────────────────────────────────────────────────────────────────────────────────────
+const tsc = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+if (!existsSync(tsc)) {
+  console.error('TypeScript not found at node_modules/.bin/tsc: run npm install in the repo first.');
+  process.exit(1);
+}
+rmSync(build, { recursive: true, force: true });
+mkdirSync(build, { recursive: true });
+const cfg = join(build, 'tsconfig.json');
+writeFileSync(cfg, JSON.stringify({
+  compilerOptions: {
+    lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
+    resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
+    typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
+  },
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
+}));
+const t0 = performance.now();
+const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+if (c.status !== 0) process.exit(c.status ?? 1);
+writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
+console.log(`compiled lib/inl in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+const require = createRequire(import.meta.url);
+const L = require(join(build, 'lib', 'inl', 'logs.js'));
+const S = require(join(build, 'lib', 'inl', 'synth.js'));
+const Sel = require(join(build, 'lib', 'inl', 'selection.js'));
+
+// ── Helpers ────────────────────────────────────────────────────────────────────────────────────────────────────────
+let failures = 0;
+const fail = (msg) => {
+  failures++;
+  console.log(`  FAIL ${msg}`);
+};
+const ok = (cond, msg) => (cond ? true : (fail(msg), false));
+const p2 = (v) => String(v).padStart(2, '0');
+const when = (ms) => {
+  if (!Number.isFinite(ms)) return '—';
+  const d = new Date(Math.floor(ms / 1000) * 1000);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+};
+function table(rows) {
+  const head = ['log', 'parts', 'readings', 'start', 'end', 'flagged'];
+  const cells = [head, ...rows.map((r) => [r.log, r.parts, String(r.n), when(r.startMs), when(r.endMs), `${r.flagged}${r.detail ? ` (${r.detail})` : ''}`])];
+  const w = head.map((_, k) => Math.max(...cells.map((r) => r[k].length)));
+  for (const r of cells) console.log(`  ${r.map((v, k) => v.padEnd(w[k])).join('  ')}`);
+}
+async function readFiles(list) {
+  const parts = [];
+  for (const f of list) parts.push(await L.readPart({ name: f.name, data: f.bytes, lastModified: f.lastModified ?? null }));
+  return parts;
+}
+function summaryRows(logs, parts) {
+  return logs.map((log) => {
+    const v = L.joinLog(log, parts);
+    const s = L.viewSummary(v);
+    const detail = Object.entries(s.flagCounts).map(([k, n]) => `${k} ${n}`).join(', ');
+    return { log: log.name, parts: log.parts.map((id) => id.split(':')[0]).join('+'), n: s.n, startMs: s.startMs, endMs: s.endMs, flagged: s.flagged, detail, view: v };
+  });
+}
+/** Joined view against a synth truth, sample for sample: value, stamp and flag names. */
+function sameAsTruth(view, truth, label) {
+  const from = truth.loggedFrom;
+  if (!ok(view.n === truth.n - from, `${label}: ${view.n} readings, expected ${truth.n - from}`)) return false;
+  for (let i = 0; i < view.n; i++) {
+    const k = i + from;
+    if (view.values[i] !== truth.values[k] || view.tMs[i] !== truth.tMeterMs[k]) return ok(false, `${label}: sample ${i} is ${view.values[i]} at ${view.tMs[i]}, expected ${truth.values[k]} at ${truth.tMeterMs[k]}`);
+    const a = view.flags[i] ? view.flagNames.filter((_, b) => view.flags[i] & (1 << b)).join() : '';
+    const b = truth.flags[k] ? truth.flagNames.filter((_, q) => truth.flags[k] & (1 << q)).join() : '';
+    if (a !== b) return ok(false, `${label}: flags of sample ${i} are "${a}", expected "${b}"`);
+  }
+  return true;
+}
+const enc = new TextEncoder();
+function writeOut(dir, files) {
+  mkdirSync(dir, { recursive: true });
+  for (const f of files) writeFileSync(join(dir, f.name), f.text);
+  return files.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(join(dir, f.name))) }));
+}
+
+// ── 1. Synth ───────────────────────────────────────────────────────────────────────────────────────────────────────
+console.log('\nsynth-owner: the owner-like pair, two files per log, written to out/synth-owner and read back');
+{
+  const t = performance.now();
+  const spec = S.ownerPairSpec();
+  const { p, n } = S.synthPair(spec);
+  const gen = performance.now() - t;
+  const files = writeOut(join(out, 'synth-owner'), [...p.files, ...n.files]);
+  const tr = performance.now();
+  const parts = await readFiles(files);
+  const readMs = performance.now() - tr;
+  const logs = L.groupParts(parts);
+  const rows = summaryRows(logs, parts);
+  table(rows);
+  console.log(`  generated in ${(gen / 1000).toFixed(2)} s, read ${files.length} files (${(files.reduce((a, f) => a + f.bytes.length, 0) / 1e6).toFixed(1)} MB) in ${(readMs / 1000).toFixed(2)} s`);
+  if (ok(logs.length === 2 && logs[0].name === 'A' && logs[1].name === 'B', `logs ${logs.map((l) => l.name)}`)) {
+    if (sameAsTruth(rows[0].view, p.truth, 'A') && sameAsTruth(rows[1].view, n.truth, 'B')) console.log('  A and B join back sample for sample');
+    ok(logs.every((l) => l.reasons[1]?.kind === 'continues'), 'the second file continues each log');
+    const m = Sel.selectionMask(rows[0].view, Sel.defaultSelection());
+    ok(m.kept + m.dropped.flagged + m.dropped.nan === rows[0].view.n, 'the default selection keeps all but flagged readings');
+    console.log(`  default selection of A: ${m.kept} kept, ${m.dropped.flagged} flagged left out, ${m.starts.length} ranges`);
+  }
+  const t3 = S.synthLog({ ...spec.p, files: 3 });
+  const f3 = writeOut(join(out, 'synth-split3'), t3.files);
+  const parts3 = await readFiles(f3);
+  const logs3 = L.groupParts(parts3);
+  if (ok(logs3.length === 1 && logs3[0].parts.length === 3, 'three files make one log') && sameAsTruth(L.joinLog(logs3[0], parts3), t3.truth, 'A split in three')) {
+    console.log(`  A split into ${f3.map((f) => f.name).join(', ')} joins back sample for sample (${t3.truth.n} readings)`);
+  }
+}
+for (const name of ['nonmono', 'flags']) {
+  const s = S.synthLog(S.fixtureSpec(name));
+  const parts = await readFiles(writeOut(join(out, `synth-${name}`), s.files));
+  const logs = L.groupParts(parts);
+  const v = L.joinLog(logs[0], parts);
+  if (sameAsTruth(v, s.truth, name)) console.log(`synth-${name}: ${v.n} readings, ${s.truth.visits.length} visits, ${s.truth.runs.length} runs, ${L.viewSummary(v).flagged} flagged; reads back sample for sample`);
+}
+
+// ── 2. The owner's logs ──────────────────────────────────────────────────────────────────────────────────────────
+console.log(`\nowner's logs in ${ownerDir} (by exact name)`);
+const found = [];
+for (const stem of ['A', 'B']) {
+  for (let k = 0; ; k++) {
+    const path = join(ownerDir, `${stem}${k}.CSV`);
+    if (!existsSync(path)) break;
+    found.push({ name: `${stem}${k}.CSV`, path });
+  }
+}
+if (!found.length) console.log('  not found on this machine: skipped (the generated fixtures above are the required set)');
+else {
+  const t = performance.now();
+  const parts = await readFiles(found.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
+  const readMs = performance.now() - t;
+  const logs = L.groupParts(parts);
+  const rows = summaryRows(logs, parts);
+  table(rows);
+  console.log(`  read ${found.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
+  for (const p of parts) for (const w of p.source.warnings) if (!/flagged/.test(w)) console.log(`  note ${p.fileName}: ${w}`);
+  if (found.length === 2) {
+    // docs/inl-dnl/test-files.md "Per file".
+    const want = {
+      A: { n: 141046, start: '2026-12-05 14:59:32', end: '2026-12-07 06:10:17', flagged: 706 },
+      B: { n: 140074, start: '2026-12-05 23:18:38', end: '2026-12-07 14:13:11', flagged: 39 },
+    };
+    for (const r of rows) {
+      const w = want[r.log];
+      if (!ok(!!w, `unexpected log ${r.log}`)) continue;
+      ok(r.n === w.n && when(r.startMs) === w.start && when(r.endMs) === w.end && r.flagged === w.flagged, `${r.log}: ${r.n} readings ${when(r.startMs)} → ${when(r.endMs)}, ${r.flagged} flagged; test-files.md says ${w.n}, ${w.start} → ${w.end}, ${w.flagged}`);
+    }
+    if (rows.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
+  } else console.log('  more files than A0 and B0: the numbers of test-files.md are not checked');
+}
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+process.exit(failures ? 1 : 0);

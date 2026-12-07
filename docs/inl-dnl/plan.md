@@ -97,7 +97,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 |---|---|---|
 | L0 | Research: standards and methods, other tools' workflows, the owner's files, reusable code; fills research.md, architecture.md, test-files.md | **Done** 2026-12-07: D7, D10, D12 chosen (robust edge detector with schedule fit, IEEE 1241 terminal/independent lines, the plotter's display list and writers); owner's logs: 64 levels of a 6-bit binary differential DAC, B's clock 8 h 02 min 53 s ahead; D18–D21 added, L2–L13 scopes updated |
 | | **Phase 1: engine** (framework-free, tests only) | |
-| L1 | Logs: files → parts → logs (continuation `A0`, `A1`, …), absolute time, flags, selection; synthetic logs with a known answer; harness skeleton | Not started |
+| L1 | Logs: files → parts → logs (continuation `A0`, `A1`, …), absolute time, flags, selection; synthetic logs with a known answer; harness skeleton | **Done** 2026-12-07: `lib/inl/` types, logs, selection, synth (with `hmcText`), 21 unit tests; the owner's A0/B0 open as logs A and B with the counts and times of test-files.md; synth-owner and a three-file split join back sample for sample ([notes-L1.md](notes-L1.md)) |
 | L2 | Steps: detection, settling, per-visit statistics and filters, settling profile | Not started |
 | L3 | Levels, runs and codes: clustering, staircase runs, code assignment (order, sequence, code log, manual), monotonicity | Not started |
 | L4 | Linearity: pooled and per-run INL/DNL (endpoint, best fit, ideal), gain and offset, uncertainty, run differences, repeatability, bit weights | Not started |
@@ -153,3 +153,4 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [milestones.md](milestones.md): every step's scope and "done when".
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
 - [modules.md](modules.md): the module map, one line per file.
+- `notes-L<n>.md`: what each step built and left for the next ([notes-L1.md](notes-L1.md)).

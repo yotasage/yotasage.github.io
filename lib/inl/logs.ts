@@ -1,0 +1,393 @@
+/**
+ * Files → parts → logs (docs/inl-dnl/architecture.md §2–3 stages 1 and 2; decisions D3, D4, D5, D19).
+ *
+ * A file is read by `lib/waveforms` (`streamWaveform`, always `precision: 'f64'`, D3) into a `Part`: the measured
+ * channel, absolute times in ms since the epoch from the reader's `timeOrigin` (the HMC8012 header's date and the first
+ * row's clock time; midnights are the reader's), a flag bit per flag channel, the header. Parts whose names share a
+ * stem and differ in a trailing number (`A0`, `A1`; `log_003`) and whose times follow each other within a day join one
+ * `Log` in time order (D5), with the reason kept for every part; the grouping can be edited (move, split, join). A log is
+ * joined into one `LogView` by copying its parts once. Meter clock corrections (D19) are applied by `clockTime` and
+ * `alignedTimes` for display and pairing only; the view keeps the log's own times.
+ */
+
+import { byteSource, streamWaveform, type StreamControl } from '../waveforms/stream/index';
+import { basenameNoExt, type WaveformDataset } from '../waveforms/types';
+import { type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part } from './types';
+
+const DAY_MS = 86_400_000;
+const OTHER_BIT = MAX_FLAG_BITS - 1;
+
+/** A file to read: its name, bytes (a `File` is a `Blob`) and last-modified time. */
+export interface PartInput {
+  name: string;
+  data: Blob | ArrayBuffer | Uint8Array;
+  lastModified?: number | null;
+}
+
+export interface ReadPartOptions {
+  /** The value column to measure (by name, any case); the first value column when left out. */
+  channel?: string;
+  /** Progress, slices and cancel of the read (`lib/waveforms/stream/source.ts`). */
+  control?: StreamControl;
+}
+
+/** The default clock: the log's own times. */
+export const DEFAULT_CLOCK: Readonly<LogClock> = Object.freeze({ offsetMs: 0, ratePpm: 0, refMs: null, auto: true });
+
+/** Reads one file into a part through `lib/waveforms` (D3). */
+export async function readPart(input: PartInput, options: ReadPartOptions = {}): Promise<Part> {
+  const src = byteSource(input.data);
+  const { ds } = await streamWaveform(src, input.name, { precision: 'f64' }, options.control);
+  return partFromDataset(ds, { fileName: input.name, bytes: src.size, lastModified: input.lastModified ?? null }, options.channel);
+}
+
+/** D5: the stem and trailing number of a file name (`A0.CSV` → `A`, 0; `log_003.txt` → `log_`, 3; `A.csv` → `A`, null). */
+export function nameParts(fileName: string): { base: string; stem: string; index: number | null } {
+  const base = basenameNoExt(fileName);
+  const m = /^(.*?)(\d+)$/.exec(base);
+  if (!m) return { base, stem: base, index: null };
+  const index = Number(m[2]);
+  return Number.isSafeInteger(index) ? { base, stem: m[1], index } : { base, stem: base, index: null };
+}
+
+/** The name a stem gives its log: trailing separators dropped (`log_` → `log`), the file's base name when empty. */
+export function stemName(stem: string, base: string): string {
+  return stem.replace(/[\s_.\-]+$/, '') || base;
+}
+
+/** The median step of `t` over [from, to), from at most 4097 evenly spaced differences (0 when none is finite). */
+export function medianStep(t: ArrayLike<number>, from = 0, to = t.length): number {
+  const m = to - from - 1;
+  if (m < 1) return 0;
+  const count = Math.min(m, 4097);
+  const d: number[] = [];
+  for (let k = 0; k < count; k++) {
+    const i = from + 1 + Math.floor((k * m) / count);
+    const v = t[i] - t[i - 1];
+    if (v - v === 0) d.push(v);
+  }
+  if (!d.length) return 0;
+  d.sort((a, b) => a - b);
+  return d[d.length >> 1];
+}
+
+/** A part from a dataset the readers made; throws when the file has no value column (or not the one asked for). */
+export function partFromDataset(ds: WaveformDataset, meta: { fileName: string; bytes: number; lastModified: number | null }, channel?: string): Part {
+  const analog = ds.channels.filter((c) => c.kind === 'analog');
+  if (!analog.length) throw new Error(`${meta.fileName}: no value column was found.`);
+  const want = channel?.toLowerCase();
+  const ch = want ? analog.find((c) => c.name.toLowerCase() === want) : analog[0];
+  if (!ch) throw new Error(`${meta.fileName}: no value column named "${channel}".`);
+  const values = ch.values instanceof Float64Array ? ch.values : Float64Array.from(ch.values as ArrayLike<number>);
+  const n = values.length;
+  const tRelS = ds.x instanceof Float64Array ? ds.x : Float64Array.from(ds.x as ArrayLike<number>);
+  let tAbsMs: Float64Array | null = null;
+  const origin = ds.timeOrigin;
+  if (origin !== undefined && origin - origin === 0 && ds.xUnit === 's') {
+    // Whole µs: the reader's seconds are ms/1000, so integer-ms clocks come back exactly.
+    const o = Math.round(origin * 1000);
+    tAbsMs = new Float64Array(n);
+    for (let i = 0; i < n; i++) tAbsMs[i] = o + Math.round(tRelS[i] * 1e6) / 1000;
+  }
+  const flagChannels = ds.channels.filter((c) => c.kind === 'digital' && c.unit === 'bit');
+  const flags = new Uint8Array(n);
+  const flagNames: string[] = [];
+  for (let k = 0; k < flagChannels.length; k++) {
+    let bit = k;
+    if (k >= OTHER_BIT && flagChannels.length > MAX_FLAG_BITS) {
+      bit = OTHER_BIT;
+      if (flagNames.length <= OTHER_BIT) flagNames.push('Other flags');
+    } else flagNames.push(flagChannels[k].name);
+    const mask = 1 << bit;
+    const v = flagChannels[k].values;
+    for (let i = 0; i < n; i++) if (v[i] > 0) flags[i] |= mask;
+  }
+  let flagged = 0;
+  let nanCount = 0;
+  for (let i = 0; i < n; i++) {
+    if (flags[i]) flagged++;
+    const x = values[i];
+    if (x !== x) nanCount++;
+  }
+  const header: Record<string, string> = {};
+  for (const f of ds.sourceInfo?.fields ?? []) if (!(f.key in header)) header[f.key] = f.unit ? `${f.value} ${f.unit}` : f.value;
+  const inst = ds.sourceInfo?.instrument;
+  const instrument = inst ? `${inst.vendor} ${inst.model ?? inst.family ?? ''}`.trim() : undefined;
+  const { stem, index } = nameParts(meta.fileName);
+  const intervalS = ds.xUnit === 's' ? medianStep(tRelS) : 0;
+  return {
+    id: `${meta.fileName}:${meta.bytes}:${meta.lastModified ?? ''}`,
+    fileName: meta.fileName,
+    bytes: meta.bytes,
+    lastModified: meta.lastModified,
+    channel: ch.name,
+    unit: ch.unit,
+    otherChannels: analog.filter((c) => c !== ch).map((c) => c.name),
+    values,
+    tAbsMs,
+    tRelS,
+    flags,
+    flagNames,
+    flagged,
+    nanCount,
+    startMs: tAbsMs && n ? tAbsMs[0] : null,
+    endMs: tAbsMs && n ? tAbsMs[n - 1] : null,
+    intervalS,
+    source: { reader: ds.sourceInfo?.reader ?? ds.format, format: ds.format, ...(instrument ? { instrument } : {}), header, warnings: ds.warnings.slice() },
+    stem,
+    index,
+  };
+}
+
+type Lookup = ReadonlyMap<string, Part> | readonly Part[];
+
+function lookupOf(parts: Lookup): ReadonlyMap<string, Part> {
+  return Array.isArray(parts) ? new Map((parts as readonly Part[]).map((p) => [p.id, p])) : (parts as ReadonlyMap<string, Part>);
+}
+
+function partOf(map: ReadonlyMap<string, Part>, id: string): Part {
+  const p = map.get(id);
+  if (!p) throw new Error(`Unknown part ${id}.`);
+  return p;
+}
+
+const byName = (a: Part, b: Part) => (a.index ?? -1) - (b.index ?? -1) || a.fileName.localeCompare(b.fileName, undefined, { numeric: true });
+
+function uniqueName(base: string, taken: Set<string>): string {
+  let name = base;
+  for (let k = 2; taken.has(name); k++) name = `${base} (${k})`;
+  taken.add(name);
+  return name;
+}
+
+/**
+ * D5: groups parts into logs. Parts of one stem (any case), channel and unit join in time order while each starts no
+ * earlier than the previous one ends and within a day of it; a longer gap or an overlap starts a new log. Parts without
+ * a time origin join end to end in the order of their names' numbers. A name without a trailing number is a log of its
+ * own. Logs are ordered by name, then start.
+ */
+export function groupParts(parts: readonly Part[]): Log[] {
+  const buckets = new Map<string, Part[]>();
+  for (const p of parts) {
+    let key = `${p.stem.toLowerCase()}\u0000${p.channel.toLowerCase()}\u0000${p.unit}`;
+    if (p.index === null) key += `\u0000${p.id}`;
+    const b = buckets.get(key);
+    if (b) b.push(p);
+    else buckets.set(key, [p]);
+  }
+  const groups: Array<{ name: string; start: number; parts: string[]; reasons: GroupReason[] }> = [];
+  for (const bucket of buckets.values()) {
+    const name = stemName(bucket[0].stem, nameParts(bucket[0].fileName).base);
+    const timed = bucket.filter((p) => p.startMs !== null && p.endMs !== null).sort((a, b) => (a.startMs as number) - (b.startMs as number) || byName(a, b));
+    const untimed = bucket.filter((p) => p.startMs === null || p.endMs === null).sort(byName);
+    let cur: (typeof groups)[number] | null = null;
+    let prev: Part | null = null;
+    for (const p of timed) {
+      const s = p.startMs as number;
+      if (cur && prev) {
+        const gap = s - (prev.endMs as number);
+        if (gap >= 0 && gap <= DAY_MS) {
+          cur.parts.push(p.id);
+          cur.reasons.push({ kind: 'continues', part: p.id, after: prev.id, gapMs: gap, outOfNameOrder: (p.index ?? 0) < (prev.index ?? 0) });
+          prev = p;
+          continue;
+        }
+        const reason: GroupReason = gap < 0 ? { kind: 'overlap', part: p.id, after: prev.id, overlapMs: -gap } : { kind: 'gap', part: p.id, after: prev.id, gapMs: gap };
+        cur = { name, start: s, parts: [p.id], reasons: [reason] };
+      } else cur = { name, start: s, parts: [p.id], reasons: [{ kind: 'first', part: p.id, stem: p.stem }] };
+      groups.push(cur);
+      prev = p;
+    }
+    if (untimed.length) {
+      groups.push({
+        name,
+        start: Infinity,
+        parts: untimed.map((p) => p.id),
+        reasons: untimed.map((p, k) => ({ kind: 'no-time', part: p.id, after: k ? untimed[k - 1].id : null })),
+      });
+    }
+  }
+  groups.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.start - b.start);
+  const taken = new Set<string>();
+  return groups.map((g) => {
+    const name = uniqueName(g.name, taken);
+    return { id: `log:${name}`, name, parts: g.parts, reasons: g.reasons, clock: { ...DEFAULT_CLOCK } };
+  });
+}
+
+/** Parts in time order when all have times, else as given. */
+function ordered(ids: string[], map: ReadonlyMap<string, Part>): string[] {
+  const ps = ids.map((id) => partOf(map, id));
+  if (ps.some((p) => p.startMs === null)) return ids.slice();
+  return ps.sort((a, b) => (a.startMs as number) - (b.startMs as number) || byName(a, b)).map((p) => p.id);
+}
+
+/** Moves a part to another log (`to` a log id) or into a log of its own (`to` null); empty logs are dropped. */
+export function movePart(logs: readonly Log[], partId: string, to: string | null, parts: Lookup): Log[] {
+  const map = lookupOf(parts);
+  const p = partOf(map, partId);
+  const from = logs.find((l) => l.parts.includes(partId));
+  if (!from || from.id === to) return logs.slice();
+  const target = to ? logs.find((l) => l.id === to) : null;
+  if (to && !target) throw new Error(`Unknown log ${to}.`);
+  const left: Log = { ...from, parts: from.parts.filter((id) => id !== partId), reasons: from.reasons.filter((r) => r.part !== partId) };
+  const edited: GroupReason = { kind: 'edited', part: partId };
+  const out = logs.map((l) => (l.id === from.id ? left : target && l.id === target.id ? { ...l, parts: ordered([...l.parts, partId], map), reasons: [...l.reasons, edited] } : l));
+  if (!target) {
+    const name = uniqueName(stemName(p.stem, nameParts(p.fileName).base), new Set(out.filter((l) => l.parts.length).map((l) => l.name)));
+    out.push({ id: `log:${name}`, name, parts: [partId], reasons: [edited], clock: { ...DEFAULT_CLOCK } });
+  }
+  return out.filter((l) => l.parts.length > 0);
+}
+
+/** Splits a log before `atPart`: that part and those after it become a new log. */
+export function splitLog(logs: readonly Log[], logId: string, atPart: string): Log[] {
+  const log = logs.find((l) => l.id === logId);
+  const at = log ? log.parts.indexOf(atPart) : -1;
+  if (!log || at <= 0) return logs.slice();
+  const tail = log.parts.slice(at);
+  const keep: Log = { ...log, parts: log.parts.slice(0, at), reasons: log.reasons.filter((r) => !tail.includes(r.part)) };
+  const name = uniqueName(log.name, new Set(logs.map((l) => l.name)));
+  const reasons: GroupReason[] = log.reasons.filter((r) => tail.includes(r.part)).map((r) => (r.part === atPart ? { kind: 'edited', part: atPart } : r));
+  const added: Log = { id: `log:${name}`, name, parts: tail, reasons, clock: { ...log.clock } };
+  const out: Log[] = [];
+  for (const l of logs) {
+    if (l.id !== logId) out.push(l);
+    else out.push(keep, added);
+  }
+  return out;
+}
+
+/** Joins logs into the first of `ids` (its name and clock), parts in time order when all have times. */
+export function joinLogs(logs: readonly Log[], ids: readonly string[], parts: Lookup): Log[] {
+  const map = lookupOf(parts);
+  const chosen = ids.map((id) => logs.find((l) => l.id === id)).filter((l): l is Log => !!l);
+  if (chosen.length < 2) return logs.slice();
+  const first = chosen[0];
+  const all = chosen.flatMap((l) => l.parts);
+  const reasons: GroupReason[] = chosen.flatMap((l, k) => (k === 0 ? l.reasons : l.reasons.map((r): GroupReason => (r.part === l.parts[0] ? { kind: 'edited', part: r.part } : r))));
+  const joined: Log = { ...first, parts: ordered(all, map), reasons };
+  const drop = new Set(chosen.slice(1).map((l) => l.id));
+  return logs.filter((l) => !drop.has(l.id)).map((l) => (l.id === first.id ? joined : l));
+}
+
+/**
+ * Joins a log's parts into one view, copying each part once (a one-part log with nothing to remap uses the part's own
+ * arrays). With times on every part the view's times are ms since the epoch; otherwise the parts are put end to end
+ * (each one median interval after the previous one) in ms after the log's first reading. Flags are remapped onto the
+ * union of the parts' flag texts.
+ */
+export function joinLog(log: Log, parts: Lookup): LogView {
+  const map = lookupOf(parts);
+  const ps = log.parts.map((id) => partOf(map, id));
+  const timed = ps.length > 0 && ps.every((p) => p.tAbsMs !== null);
+  const flagNames: string[] = [];
+  const remaps: Uint8Array[] = [];
+  let identity = true;
+  for (const p of ps) {
+    const bitMap = new Uint8Array(MAX_FLAG_BITS);
+    for (let b = 0; b < p.flagNames.length; b++) {
+      let k = flagNames.indexOf(p.flagNames[b]);
+      if (k < 0) {
+        if (flagNames.length < OTHER_BIT || (flagNames.length === OTHER_BIT && p.flagNames[b] === 'Other flags')) k = flagNames.push(p.flagNames[b]) - 1;
+        else {
+          if (flagNames.length === OTHER_BIT) flagNames.push('Other flags');
+          k = OTHER_BIT;
+        }
+      }
+      bitMap[b] = k;
+      if (k !== b) identity = false;
+    }
+    const table = new Uint8Array(256);
+    for (let v = 1; v < 256; v++) {
+      let o = 0;
+      for (let b = 0; b < MAX_FLAG_BITS; b++) if (v & (1 << b)) o |= 1 << bitMap[b];
+      table[v] = o;
+    }
+    remaps.push(table);
+  }
+  let n = 0;
+  for (const p of ps) n += p.values.length;
+  const partStarts = new Int32Array(ps.length);
+  if (ps.length === 1 && identity && timed) {
+    const p = ps[0];
+    return { log: log.id, n, values: p.values, tMs: p.tAbsMs as Float64Array, timed, flags: p.flags, flagNames, partStarts, partIds: [p.id], intervalMs: medianStep(p.tAbsMs as Float64Array) };
+  }
+  const values = new Float64Array(n);
+  const tMs = new Float64Array(n);
+  const flags = new Uint8Array(n);
+  let at = 0;
+  let nextStart = 0;
+  for (let k = 0; k < ps.length; k++) {
+    const p = ps[k];
+    const m = p.values.length;
+    partStarts[k] = at;
+    values.set(p.values, at);
+    if (timed) tMs.set(p.tAbsMs as Float64Array, at);
+    else {
+      const scale = p.intervalS > 0 ? 1000 : 1;
+      const t0 = m ? p.tRelS[0] : 0;
+      for (let i = 0; i < m; i++) tMs[at + i] = nextStart + (p.tRelS[i] - t0) * scale;
+      const step = p.intervalS > 0 ? p.intervalS * 1000 : 1;
+      nextStart = (m ? tMs[at + m - 1] : nextStart) + step;
+    }
+    const table = remaps[k];
+    const f = p.flags;
+    for (let i = 0; i < m; i++) {
+      const v = f[i];
+      if (v) flags[at + i] = table[v];
+    }
+    at += m;
+  }
+  return { log: log.id, n, values, tMs, timed, flags, flagNames, partStarts, partIds: ps.map((p) => p.id), intervalMs: medianStep(tMs) };
+}
+
+/** Time gaps (a step more than `factor` × the median interval, either way) and part boundaries of a view. */
+export function logGaps(view: LogView, factor = 3): Gap[] {
+  const out: Gap[] = [];
+  const t = view.tMs;
+  const limit = factor * (view.intervalMs > 0 ? view.intervalMs : medianStep(t));
+  let p = 1;
+  for (let i = 1; i < view.n; i++) {
+    while (p < view.partStarts.length && view.partStarts[p] < i) p++;
+    const atPart = p < view.partStarts.length && view.partStarts[p] === i;
+    const dt = t[i] - t[i - 1];
+    if (atPart || dt > limit || dt < -limit) out.push({ at: i, fromMs: t[i - 1], toMs: t[i], kind: atPart ? 'part' : 'time' });
+  }
+  return out;
+}
+
+/** D19: a time of the log on the reference clock. `firstMs` stands in for the clock's `refMs` when that is null. */
+export function clockTime(t: number, clock: LogClock, firstMs: number): number {
+  return t + clock.offsetMs + clock.ratePpm * 1e-6 * (t - (clock.refMs ?? firstMs));
+}
+
+/** D19: the view's times on the reference clock (the view's own array when the clock is not corrected). */
+export function alignedTimes(view: LogView, clock: LogClock): Float64Array {
+  if (clock.offsetMs === 0 && clock.ratePpm === 0) return view.tMs;
+  const t = view.tMs;
+  const out = new Float64Array(view.n);
+  const ref = clock.refMs ?? (view.n ? t[0] : 0);
+  const r = clock.ratePpm * 1e-6;
+  for (let i = 0; i < view.n; i++) out[i] = t[i] + clock.offsetMs + r * (t[i] - ref);
+  return out;
+}
+
+/** What the logs panel and the harness show of a view: counts, first and last time, flagged and NaN readings. */
+export function viewSummary(view: LogView): { n: number; parts: number; startMs: number; endMs: number; flagged: number; nan: number; flagCounts: Record<string, number> } {
+  let flagged = 0;
+  let nan = 0;
+  const counts = new Float64Array(MAX_FLAG_BITS);
+  for (let i = 0; i < view.n; i++) {
+    const f = view.flags[i];
+    if (f) {
+      flagged++;
+      for (let b = 0; b < MAX_FLAG_BITS; b++) if (f & (1 << b)) counts[b]++;
+    }
+    const v = view.values[i];
+    if (v !== v) nan++;
+  }
+  const flagCounts: Record<string, number> = {};
+  view.flagNames.forEach((name, b) => (flagCounts[name] = counts[b]));
+  return { n: view.n, parts: view.partIds.length, startMs: view.n ? view.tMs[0] : NaN, endMs: view.n ? view.tMs[view.n - 1] : NaN, flagged, nan, flagCounts };
+}
