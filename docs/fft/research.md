@@ -82,8 +82,9 @@ fails.
 timed by a harness script; scripts counted in lines and timed; programs not installed counted from their manuals and
 labelled so. Each number of each side is compared with the truth and marked right or wrong with the difference.
 
-The FFT tool should need clearly fewer actions than every alternative, finish T1, T2 and T4 faster than the scripts,
-and be right on every number, by R1. A task where it does not is the next thing to fix.
+The FFT tool should need clearly fewer actions than every alternative that does the whole task (a scope that cannot
+open the file or overlay two captures does not count for that task), finish T1, T2 and T4 with less page work than
+the scripts' whole run (start-up included, as the user waits for it), and be right on every number, by R1 (D33). A task where it does not is the next thing to fix.
 
 ## 7. General knowledge to confirm
 

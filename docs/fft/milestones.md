@@ -64,11 +64,11 @@ budget has at least one fixture; the baseline table is in `notes-S1.md`.
 
 ### S2: Screenshot matrix and benchmark baseline
 
-`npm run shots` for design.md §7; `notes-S2.md` with the set's path and what looks wrong. The coordinator runs the
+S2a: `npm run shots` for design.md §7; `notes-S2a.md` with the set's path and what looks wrong. S2b: the
 benchmark of research.md §6: the tool's side as scripted sessions, numpy/scipy and MATLAB as scripts, the RTB2004's
 FFT and the vendor tools as counted steps from their manuals.
 
-**Done when:** the shot set exists and the benchmark table in `notes-S2.md` has every task for the tool and each
+**Done when:** the shot set exists and the benchmark table in `notes-S2b.md` has every task for the tool and each
 alternative, each number labelled timed, counted or checked.
 
 ## Phase 1: the numbers are right
