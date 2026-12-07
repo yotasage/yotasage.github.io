@@ -69,8 +69,34 @@
   top: 74px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
+  /* Several helper cards can be taller than the screen: the list below the Add button
+     scrolls on its own, so the button stays in one place. */
+  max-height: calc(100vh - 90px);
+}
+
+.helperAddBar {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.helperList {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the cards' shadows inside the scroll box. */
+  padding: 2px 6px 6px;
+  margin: -2px -6px 0;
+}
+
+.helperCard {
+  flex: none;
 }
 
 .quickLayout {
@@ -683,7 +709,50 @@
    -------------------------------------------------------------------------- */
 
 .helperTabsWrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin-bottom: 16px;
+}
+
+.helperTabsWrap > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.helperClose {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  background: transparent;
+  color: var(--ds-ink-3);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.helperClose:hover:not(:disabled) {
+  background: var(--ds-well-hover);
+  color: var(--ds-ink);
+}
+
+.helperClose:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus-ring);
+}
+
+.helperClose:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .helperSection {
@@ -755,8 +824,8 @@
 
 .helperFooter {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  flex-direction: column;
+  gap: 8px;
   padding-top: 4px;
 }
 
@@ -1234,6 +1303,11 @@
 
   .helperCol {
     position: static;
+    max-height: none;
+  }
+
+  .helperList {
+    overflow: visible;
   }
 }
 

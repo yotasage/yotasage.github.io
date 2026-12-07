@@ -1,16 +1,18 @@
 import '../../lib/ui/i18nRegister/simsetup';
-import Link from 'next/link';
 import React from 'react';
 
 import Bibliography from '../../components/Bibliography';
 import KatexSpan from '../../components/KatexSpan';
 import PageHead from '../../components/PageHead';
-import CalcBox, { CheckList, CheckText } from '../../components/SimSetup/CalcBox';
+import CalcBox, { CheckText } from '../../components/SimSetup/CalcBox';
 import CoherentSampling from '../../components/SimSetup/CoherentSampling';
 import ParameterList from '../../components/SimSetup/ParameterList';
-import PowerBox from '../../components/SimSetup/PowerBox';
-import PrimeBox, { MAX_PRIME_DIGITS } from '../../components/SimSetup/PrimeBox';
-import PillTabs, { PillTabItem } from '../../components/UI/PillTabs';
+import HelperCard, {
+  defaultHelperCard,
+  HelperCardState,
+  RulesStatus,
+} from '../../components/SimSetup/HelperCard';
+import { MAX_PRIME_DIGITS } from '../../components/SimSetup/PrimeBox';
 import TeachingCallout from '../../components/UI/TeachingCallout';
 import ToolHeader, { WorkspaceTab } from '../../components/UI/ToolHeader';
 import { BibEntry } from '../../lib/bibtex';
@@ -34,7 +36,6 @@ import useReplayHighlight from '../../lib/useReplayHighlight';
 import styles from '../../styles/SimSetup.module.css';
 
 type WorkspaceId = 'workbench' | 'examples' | 'theory';
-type HelperTabId = 'primes' | 'powers' | 'rules';
 
 const DEFAULT_PRECISION = 11;
 // A double holds 15 to 17 significant digits; more would only show rounding noise.
@@ -111,14 +112,16 @@ export default function SimSetup({ references }: { references: BibEntry[] }) {
 
   const nextId = React.useRef(3);
   const [workspace, setWorkspace] = React.useState<WorkspaceId>('workbench');
-  const [helperTab, setHelperTab] = React.useState<HelperTabId>('primes');
+  const nextHelperId = React.useRef(3);
+  const [helpers, setHelpers] = React.useState<HelperCardState[]>(() => [
+    defaultHelperCard(1, 'primes'),
+    defaultHelperCard(2, 'powers'),
+  ]);
   const [boxes, setBoxes] = React.useState<BoxState[]>(() => [defaultBox(1), defaultBox(2)]);
   const [precisionText, setPrecisionText] = React.useState(String(DEFAULT_PRECISION));
   const [precision, setPrecision] = React.useState(DEFAULT_PRECISION);
   const [format, setFormat] = React.useState<NumberFormat>('plain');
   const [grouping, setGrouping] = React.useState<DigitGrouping>('none');
-  const [primeText, setPrimeText] = React.useState('11');
-  const [powerText, setPowerText] = React.useState('16');
 
   const bib = new Bibliography(references);
   useReplayHighlight();
@@ -216,6 +219,19 @@ export default function SimSetup({ references }: { references: BibEntry[] }) {
     setBoxes((all) => all.filter((b) => b.id !== id));
   }
 
+  function addHelper() {
+    const newId = nextHelperId.current++;
+    setHelpers((all) => [...all, defaultHelperCard(newId)]);
+  }
+
+  function updateHelper(card: HelperCardState) {
+    setHelpers((all) => all.map((c) => (c.id === card.id ? card : c)));
+  }
+
+  function removeHelper(id: number) {
+    setHelpers((all) => (all.length > 1 ? all.filter((c) => c.id !== id) : all));
+  }
+
   function applyToBox1(param: 'ncyc' | 'npts', rawValue: string) {
     setBoxes((all) =>
       all.map((box, idx) => {
@@ -285,11 +301,26 @@ export default function SimSetup({ references }: { references: BibEntry[] }) {
     { id: 'theory', label: t('simsetup.theory') },
   ];
 
-  const helperTabs: readonly PillTabItem<HelperTabId>[] = [
-    { id: 'primes', label: t('simsetup.helper.primes') },
-    { id: 'powers', label: t('simsetup.helper.powers') },
-    { id: 'rules', label: t('simsetup.helper.rules'), badge: rulesBadge },
-  ];
+  const parsedTstart = parseQuantity(box1.text.tstart, 's');
+  const rulesStatus: RulesStatus = {
+    ncycChecks: box1NcycChecks,
+    nptsChecks: box1NptsChecks,
+    tone: overallTone,
+    label: overallLabel,
+    badge: rulesBadge,
+    stimulusHref: `/stimulus/main?${new URLSearchParams({
+      ...(box1Result.values.fs ? { fs: String(box1Result.values.fs) } : {}),
+      ...(box1Result.values.f0 ? { f0: String(box1Result.values.f0) } : {}),
+      ...(box1Result.values.ncyc ? { ncyc: String(Math.round(box1Result.values.ncyc)) } : {}),
+      ...(box1Result.values.npts ? { n: String(Math.round(box1Result.values.npts)) } : {}),
+      ...(parsedTstart.ok && parsedTstart.value > 0 ? { tstart: String(parsedTstart.value) } : {}),
+    }).toString()}`,
+    fftHref: `/fft/main?${new URLSearchParams({
+      ...(box1Result.values.fs ? { fs: String(box1Result.values.fs) } : {}),
+      ...(box1Result.values.f0 ? { f0: String(box1Result.values.f0) } : {}),
+      ...(box1Result.values.npts ? { n: String(Math.round(box1Result.values.npts)) } : {}),
+    }).toString()}`,
+  };
 
   const isQuick = mode === 'quick';
 
@@ -459,157 +490,34 @@ export default function SimSetup({ references }: { references: BibEntry[] }) {
 
               {/* Right / Sticky Helper column (~35%) */}
               <aside className={styles.helperCol} aria-label={t('simsetup.helperNavAria')}>
-                <div className={styles.card}>
-                  <div className={styles.helperTabsWrap}>
-                    <PillTabs<HelperTabId>
-                      items={helperTabs}
-                      value={helperTab}
-                      onChange={setHelperTab}
-                      ariaLabel={t('simsetup.helperNavAria')}
-                      size="sm"
-                      idPrefix="simsetup-helper"
-                    />
-                  </div>
-
-                  <div
-                    id="simsetup-helper-panel-primes"
-                    role="tabpanel"
-                    aria-labelledby="simsetup-helper-tab-primes"
-                    hidden={helperTab !== 'primes'}
-                  >
-                    <PrimeBox
-                      grouping={grouping}
-                      text={primeText}
-                      onTextChange={setPrimeText}
-                      onApply={(val) => applyToBox1('ncyc', val)}
-                      embedded
-                    />
-                  </div>
-
-                  <div
-                    id="simsetup-helper-panel-powers"
-                    role="tabpanel"
-                    aria-labelledby="simsetup-helper-tab-powers"
-                    hidden={helperTab !== 'powers'}
-                  >
-                    <PowerBox
-                      grouping={grouping}
-                      text={powerText}
-                      onTextChange={setPowerText}
-                      onApply={(val) => applyToBox1('npts', val)}
-                      embedded
-                    />
-                  </div>
-
-                  <div
-                    id="simsetup-helper-panel-rules"
-                    role="tabpanel"
-                    aria-labelledby="simsetup-helper-tab-rules"
-                    hidden={helperTab !== 'rules'}
-                  >
-                    <section className={styles.helperSection} aria-labelledby="live-rules-title">
-                      <div className={styles.helperHeader}>
-                        <h3 id="live-rules-title" className={styles.helperTitle}>
-                          {t('simsetup.rules.title')}
-                        </h3>
-                        <CheckText tone={overallTone}>{overallLabel}</CheckText>
-                      </div>
-                      <p className={styles.helperSubtext}>{t('simsetup.rules.subtitle')}</p>
-
-                      <div className={styles.liveRuleList}>
-                        <div className={styles.liveRuleItem}>
-                          <div className={styles.liveRuleHead}>
-                            <strong>{t('simsetup.rules.rule1Title')}</strong>
-                            <button
-                              type="button"
-                              className={styles.linkBtn}
-                              onClick={() => setHelperTab('primes')}
-                            >
-                              {t('simsetup.rules.openPrimes')}
-                            </button>
-                          </div>
-                          <p className={styles.liveRuleDesc}>{t('simsetup.rules.rule1Desc')}</p>
-                          {box1NcycChecks.length > 0 ? (
-                            <CheckList checks={box1NcycChecks} />
-                          ) : (
-                            <p className={styles.liveRuleEmpty}>{t('simsetup.rules.noData')}</p>
-                          )}
-                        </div>
-
-                        <div className={styles.liveRuleItem}>
-                          <div className={styles.liveRuleHead}>
-                            <strong>{t('simsetup.rules.rule2Title')}</strong>
-                            <button
-                              type="button"
-                              className={styles.linkBtn}
-                              onClick={() => setHelperTab('powers')}
-                            >
-                              {t('simsetup.rules.openPowers')}
-                            </button>
-                          </div>
-                          <p className={styles.liveRuleDesc}>{t('simsetup.rules.rule2Desc')}</p>
-                          {box1NptsChecks.length > 0 ? (
-                            <CheckList checks={box1NptsChecks} />
-                          ) : (
-                            <p className={styles.liveRuleEmpty}>{t('simsetup.rules.noData')}</p>
-                          )}
-                        </div>
-
-                        <div className={styles.liveRuleItem}>
-                          <div className={styles.liveRuleHead}>
-                            <strong>{t('simsetup.rules.rule3Title')}</strong>
-                          </div>
-                          <p className={styles.liveRuleDesc}>{t('simsetup.rules.rule3Desc')}</p>
-                        </div>
-                      </div>
-
-                      <div className={styles.helperFooter}>
-                        <button
-                          type="button"
-                          className={styles.buttonGhost}
-                          onClick={() => openTheory('coherent-title')}
-                        >
-                          {t('simsetup.rules.openTheory')}
-                        </button>
-                        <Link
-                          href={`/stimulus/main?${(() => {
-                            const parsedTstart = parseQuantity(box1.text.tstart, 's');
-                            return new URLSearchParams({
-                              ...(box1Result.values.fs ? { fs: String(box1Result.values.fs) } : {}),
-                              ...(box1Result.values.f0 ? { f0: String(box1Result.values.f0) } : {}),
-                              ...(box1Result.values.ncyc ? { ncyc: String(Math.round(box1Result.values.ncyc)) } : {}),
-                              ...(box1Result.values.npts ? { n: String(Math.round(box1Result.values.npts)) } : {}),
-                              ...(parsedTstart.ok && parsedTstart.value > 0
-                                ? { tstart: String(parsedTstart.value) }
-                                : {}),
-                            }).toString();
-                          })()}`}
-                          className={styles.buttonGhost}
-                        >
-                          {t('simsetup.rules.openStimulus')}
-                        </Link>
-                        <Link
-                          href={`/fft/main?${new URLSearchParams({
-                            ...(box1Result.values.fs ? { fs: String(box1Result.values.fs) } : {}),
-                            ...(box1Result.values.f0 ? { f0: String(box1Result.values.f0) } : {}),
-                            ...(box1Result.values.npts ? { n: String(Math.round(box1Result.values.npts)) } : {}),
-                          }).toString()}`}
-                          className={styles.buttonGhost}
-                        >
-                          {t('simsetup.rules.openFft')}
-                        </Link>
-                      </div>
-                    </section>
-                  </div>
+                <div className={styles.helperAddBar}>
+                  <button type="button" className={styles.buttonPrimary} onClick={addHelper}>
+                    + {t('simsetup.helper.add')}
+                  </button>
                 </div>
-
-                <TeachingCallout
-                  title={t('simsetup.teaching.helperTitle')}
-                  formula={<KatexSpan text={'\\gcd(N_{cyc},\\; 2^k) = 1'} />}
-                  onTheoryClick={() => openTheory('rule-1')}
-                >
-                  <p>{t('simsetup.teaching.helperBody')}</p>
-                </TeachingCallout>
+                <div className={styles.helperList}>
+                  {helpers.map((card, i) => (
+                    <HelperCard
+                      key={card.id}
+                      card={card}
+                      index={i}
+                      grouping={grouping}
+                      rules={rulesStatus}
+                      canClose={helpers.length > 1}
+                      onChange={updateHelper}
+                      onClose={() => removeHelper(card.id)}
+                      onApply={applyToBox1}
+                      onOpenTheory={openTheory}
+                    />
+                  ))}
+                  <TeachingCallout
+                    title={t('simsetup.teaching.helperTitle')}
+                    formula={<KatexSpan text={'\\gcd(N_{cyc},\\; 2^k) = 1'} />}
+                    onTheoryClick={() => openTheory('rule-1')}
+                  >
+                    <p>{t('simsetup.teaching.helperBody')}</p>
+                  </TeachingCallout>
+                </div>
               </aside>
             </div>
           )}

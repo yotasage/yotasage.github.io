@@ -12,6 +12,10 @@ export const en = {
   'simsetup.helper.primes': 'Primes',
   'simsetup.helper.powers': 'Powers of 2',
   'simsetup.helper.rules': 'Rules',
+  'simsetup.helper.add': 'Add helper',
+  'simsetup.helper.close': 'Close this helper',
+  'simsetup.helper.closeLast': 'At least one helper stays open',
+  'simsetup.helper.closeAria': 'Close helper {n}',
 
   'simsetup.calc.title': 'Calculator',
   'simsetup.calc.quickTitle': 'Coherent sampling calculator',
@@ -227,6 +231,10 @@ export const nb: Record<keyof typeof en, string> = {
   'simsetup.helper.primes': 'Primtall',
   'simsetup.helper.powers': 'Toerpotenser',
   'simsetup.helper.rules': 'Regler',
+  'simsetup.helper.add': 'Ny hjelper',
+  'simsetup.helper.close': 'Lukk denne hjelperen',
+  'simsetup.helper.closeLast': 'Minst én hjelper blir stående åpen',
+  'simsetup.helper.closeAria': 'Lukk hjelper {n}',
 
   'simsetup.calc.title': 'Kalkulator',
   'simsetup.calc.quickTitle': 'Kalkulator for koherent sampling',
