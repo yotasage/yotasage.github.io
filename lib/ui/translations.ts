@@ -61,6 +61,7 @@ import { en as plotterSendEn, nb as plotterSendNb } from './i18n/plotterSend';
 import { en as plotterExportEn, nb as plotterExportNb } from './i18n/plotterExport';
 import { en as plotterBodeEn, nb as plotterBodeNb } from './i18n/plotterBode';
 import { en as plotterInfoEn, nb as plotterInfoNb } from './i18n/plotterInfo';
+import { en as plotterEdgesEn, nb as plotterEdgesNb } from './i18n/plotterEdges';
 import { en as plotterShellEn } from './i18n/plotterShell';
 import { nb as plotterShellNb } from './i18n/plotterShellNb';
 import { en as plotterStudioEn } from './i18n/plotterStudio';
@@ -134,6 +135,7 @@ export const en = {
   ...plotterExportEn,
   ...plotterBodeEn,
   ...plotterInfoEn,
+  ...plotterEdgesEn,
   ...plotterFormatsEn,
   ...plotterShellEn,
   ...plotterStudioEn,
@@ -239,6 +241,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterExportNb,
   ...plotterBodeNb,
   ...plotterInfoNb,
+  ...plotterEdgesNb,
   ...plotterFormatsNb,
   ...plotterShellNb,
   ...plotterStudioNb,

@@ -305,6 +305,8 @@ export type Reply =
   | { v: number; type: 'result'; job: number; key: AnalysisKey | null; value: unknown }
   | { v: number; type: 'cancelled'; job: number }
   | { v: number; type: 'progress'; job: number; datasetId: string; built: number; n: number }
+  /** O2b: a running job's share done (0–1), posted when it moved by at least `PROGRESS_STEP` (jobs.ts) since the last. */
+  | { v: number; type: 'jobProgress'; job: number; done: number }
   /** P4a: a streaming load's bytes read of `total`, data rows so far and the share of their pyramids built. */
   | { v: number; type: 'loadProgress'; job: number; bytes: number; total: number; rows: number; built: number }
   /**
@@ -360,7 +362,7 @@ export interface Checked<T> {
 export const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'jobProgress', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -526,6 +528,10 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       s.count('job');
       s.id('datasetId');
       s.num('built', 0, 1);
+      break;
+    case 'jobProgress':
+      s.count('job');
+      s.num('done', 0, 1);
       break;
     case 'loadProgress':
       s.count('job');

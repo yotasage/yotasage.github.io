@@ -114,6 +114,10 @@ export class DataCore {
     this.now = env.now ?? (() => performance.now());
     this.jobs = new JobQueue(this.now);
     this.jobs.wake = () => this.kick();
+    // O2b: a page job's share done (internal jobs have negative numbers and no listener).
+    this.jobs.onProgress = (job, done) => {
+      if (job > 0) this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job, done });
+    };
   }
 
   private post(msg: Reply, transfer: Transferable[] = []): void {
@@ -779,5 +783,5 @@ const traceKey = (tr: ResolvedTrace): string => {
 
 /** The cache key of an analysis: its JSON with the members in a fixed order. */
 export function keyString(k: AnalysisKey): string {
-  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null, k.params?.send ?? null]);
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null, k.params?.send ?? null, k.params?.edges ?? null]);
 }

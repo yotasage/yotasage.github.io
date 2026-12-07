@@ -17,7 +17,7 @@
  */
 
 import type { Samples, Times } from './measurements';
-import { drain, quantilesSl, sliceStep, type Sl } from './worker/sliced';
+import { drain, progressed, quantilesSl, reportProgress, sliceStep, type Sl } from './worker/sliced';
 
 /**
  * How the counter's levels are chosen.
@@ -133,8 +133,13 @@ export function* edgesSl(x: Times, y: Samples, opts: EdgeOptions): Sl<EdgeResult
   const firstTime = n > 0 ? (xa ? xa[0] : t0 + off) : null;
   const [i0, i1] = indexRange(x, n, opts.xMin, opts.xMax);
 
-  // The levels.
+  // The levels. O2b: progress (`reportProgress`, for the page's busy note) by the steps each part takes on 10M samples
+  // (notes-O2.md): auto spends about 15 % copying, 70 % selecting the quantiles, 15 % scanning; the other modes scan.
   const th = opts.threshold;
+  const auto = th.kind === 'auto';
+  const scanFrom = auto ? 0.85 : 0;
+  const scanSpan = 0.99 - scanFrom;
+  const nIdx = Math.max(1, i1 - i0);
   let low: number;
   let high: number;
   let mid: number;
@@ -151,10 +156,14 @@ export function* edgesSl(x: Times, y: Samples, opts: EdgeOptions): Sl<EdgeResult
         if (!Number.isFinite(t) || !Number.isFinite(v) || t < xMin || t > xMax) continue;
         vals[k++] = v;
       }
-      if (e < i1) yield;
+      if (e < i1) {
+        reportProgress((0.15 * (e - i0)) / nIdx);
+        yield;
+      }
     }
     if (k === 0) return emptyResult(null, 0, cap, firstTime);
-    const q = yield* quantilesSl(vals.subarray(0, k), [AUTO_LOW_QUANTILE, AUTO_HIGH_QUANTILE]);
+    // The selection of two order-statistic pairs takes about 5 · k / step steps (measured, O2a).
+    const q = yield* progressed(quantilesSl(vals.subarray(0, k), [AUTO_LOW_QUANTILE, AUTO_HIGH_QUANTILE]), 0.15, 0.85, (5 * k) / st);
     p5 = q[0];
     p95 = q[1];
     mid = 0.5 * (p5 + p95);
@@ -239,7 +248,10 @@ export function* edgesSl(x: Times, y: Samples, opts: EdgeOptions): Sl<EdgeResult
       prevY = v;
       havePrev = true;
     }
-    if (e < i1) yield;
+    if (e < i1) {
+      reportProgress(scanFrom + (scanSpan * (e - i0)) / nIdx);
+      yield;
+    }
   }
 
   // The period statistics (sum in order, then the squared deviations from the mean, then the median by selection).

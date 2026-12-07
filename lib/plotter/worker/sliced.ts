@@ -25,6 +25,45 @@ export function setSliceStep(n: number): number {
   return was;
 }
 
+/**
+ * O2b: a job's share done (0–1). A resumable computation calls `reportProgress(f)` before a `yield` when it can tell
+ * how far it is; `JobQueue` points the sink at the running job around each slice (`setProgressSink`) and the data core
+ * posts `jobProgress` to the page. Without a sink (one-call drains, tests) it does nothing. Any job can report: O3's
+ * site-wide indicator reads the same messages.
+ */
+let progressSink: ((f: number) => void) | null = null;
+
+export function reportProgress(f: number): void {
+  if (progressSink) progressSink(f < 0 ? 0 : f > 1 ? 1 : f);
+}
+
+/** Sets where `reportProgress` goes (null: nowhere); returns the previous sink. */
+export function setProgressSink(fn: ((f: number) => void) | null): ((f: number) => void) | null {
+  const was = progressSink;
+  progressSink = fn;
+  return was;
+}
+
+/**
+ * Runs `g`, reporting progress from `from` to `to` by its steps against `expectedSteps` (an estimate: work whose length
+ * is not known in advance, such as a selection, never reports past 98 % of its share).
+ */
+export function* progressed<T>(g: Sl<T>, from: number, to: number, expectedSteps: number): Sl<T> {
+  const span = to - from;
+  const exp = Math.max(1, expectedSteps);
+  let n = 0;
+  for (;;) {
+    const s = g.next();
+    if (s.done) {
+      reportProgress(to);
+      return s.value;
+    }
+    n++;
+    reportProgress(from + span * Math.min(0.98, n / exp));
+    yield;
+  }
+}
+
 /** `Float64Array.from(values)` in steps. */
 export function* typedCopy(values: ArrayLike<number>, n = values.length): Sl<Float64Array> {
   const out = new Float64Array(n);

@@ -26,7 +26,7 @@ import { traceSamples, traceTimes } from '../traceData';
 import { TraceResolver } from '../traceResolve';
 import type { FigureConfig, PlotMode, TraceConfig } from '../types';
 import { postableFit, rangeYMinMax } from './analysis';
-import { DataCore, type Surface } from './core';
+import { DataCore, keyString, type Surface } from './core';
 import { LocalHost } from './localHost';
 import { timedMessage, timedRetry } from './timingTest';
 import { checkRequest } from './checkRequest';
@@ -593,4 +593,13 @@ test('exports in the core equal the exporters over the same traces, and a datase
   assert.ok(shell.channels.every((c) => !('values' in c) && c.length === built.datasets[0].channels[0].values.length));
   const back = withArrays(shell, built.datasets[0].time.kind === 'samples' ? built.datasets[0].time.values : null, new Map(built.datasets[0].channels.map((c) => [c.id, c.values])));
   assert.ok(isDeepStrictEqual(back, built.datasets[0]));
+});
+
+test('O2b: the core caches an edges job by its threshold (keyString holds params.edges), and checks jobProgress replies', () => {
+  const k = (threshold: NonNullable<NonNullable<AnalysisKey['params']>['edges']>['threshold']): AnalysisKey => ({ kind: 'edges', traceId: 't', dataRev: 1, range: null, params: { edges: { threshold } } });
+  const keys = [k({ kind: 'auto' }), k({ kind: 'single', level: 0.5, margin: 0 }), k({ kind: 'single', level: 0.5, margin: 0.1 }), k({ kind: 'schmitt', high: 0.6, low: 0.4 }), k({ kind: 'schmitt', high: 0.55, low: 0.4 })].map(keyString);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(checkReply({ v, type: 'jobProgress', job: 3, done: 0.42 }).ok);
+  assert.ok(!checkReply({ v, type: 'jobProgress', job: 3, done: 1.5 }).ok);
+  assert.ok(!checkReply({ v, type: 'jobProgress', job: -1, done: 0.5 }).ok);
 });

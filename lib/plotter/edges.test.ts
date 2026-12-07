@@ -4,8 +4,10 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countEdges, eyeUiFit, eyeUiFromEdges, type EdgeThreshold } from './edges';
+import { countEdges, edgesSl, eyeUiFit, eyeUiFromEdges, type EdgeThreshold } from './edges';
 import type { Times } from './measurements';
+import { JobQueue } from './worker/jobs';
+import { setSliceStep } from './worker/sliced';
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -192,4 +194,31 @@ test('the eye UI from the measured period: aligned, half-period, and a UI that d
   assert.ok(both && !both.matches);
   assert.equal(eyeUiFromEdges(countEdges(x, new Float64Array(n), { threshold: { kind: 'auto' } })), null);
   assert.equal(eyeUiFit([[]], T, 0, 0), null);
+});
+
+test('O2b: the job reports its share done, never going back, to 90 % or more, through JobQueue.onProgress', () => {
+  const { x, y } = square();
+  const was = setSliceStep(1024);
+  try {
+    for (const threshold of [{ kind: 'auto' }, { kind: 'schmitt', high: 0.7, low: 0.3 }] as EdgeThreshold[]) {
+      // Every clock read advances 1 ms, so a slice runs about two steps.
+      let clock = 0;
+      const q = new JobQueue(() => (clock += 1), 6, 4, 3);
+      const seen: number[] = [];
+      q.onProgress = (job, done) => {
+        assert.equal(job, 5);
+        seen.push(done);
+      };
+      let result: unknown = null;
+      q.start(5, null, edgesSl(x, y, { threshold }), (v) => (result = v), (e) => assert.fail(String(e)));
+      for (let i = 0; i < 100_000 && result === null; i++) q.slice();
+      assert.ok(result, `${threshold.kind}: finished`);
+      assert.ok(seen.length >= 10, `${threshold.kind}: ${seen.length} reports`);
+      for (let i = 1; i < seen.length; i++) assert.ok(seen[i] >= seen[i - 1], `${threshold.kind}: progress went back at ${i}`);
+      assert.ok(seen[seen.length - 1] >= 0.9 && seen[seen.length - 1] <= 1, `${threshold.kind}: last ${seen[seen.length - 1]}`);
+      assert.deepEqual((result as { rising: number }).rising, countEdges(x, y, { threshold }).rising);
+    }
+  } finally {
+    setSliceStep(was);
+  }
 });

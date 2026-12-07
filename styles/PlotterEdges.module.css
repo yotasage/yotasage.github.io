@@ -1,0 +1,121 @@
+/* O2b: the edge counter in the dock's Calculator tab, the edge estimates of the Statistics and Measurements tabs, and
+   the busy note of a running job (JobBusy.tsx, reusable by O3). Tokens only. */
+
+.section {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--pl-line);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--pl-ink);
+}
+
+.intro,
+.hint,
+.note {
+  font-size: 0.7rem;
+  color: var(--pl-ink-2);
+}
+
+.hint {
+  flex-basis: 100%;
+}
+
+/* The fields wrap at phone width (390 px): no fixed widths wider than half the dock. */
+.fieldNum {
+  width: 7.5rem;
+  max-width: 100%;
+}
+
+.results {
+  min-width: 0;
+}
+
+.copyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.estimates {
+  margin: 0.2rem 0 0.75rem;
+}
+
+.estTitle {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pl-ink-2);
+  margin-bottom: 0.3rem;
+}
+
+/* The busy note: what runs, its share done and the time left, over a thin bar. */
+.busy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px dashed var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  min-width: 0;
+}
+
+.busyText {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  font-size: 0.75rem;
+  color: var(--pl-ink);
+}
+
+.busyWhat {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.busyPct {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.busyLeft {
+  color: var(--pl-ink-2);
+}
+
+.busyBar {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: none;
+  border-radius: 2px;
+  background: var(--pl-well);
+  accent-color: var(--pl-accent);
+  overflow: hidden;
+}
+
+.busyBar::-webkit-progress-bar {
+  background: var(--pl-well);
+}
+
+.busyBar::-webkit-progress-value {
+  background: var(--pl-accent);
+}
+
+.busyBar::-moz-progress-bar {
+  background: var(--pl-accent);
+}

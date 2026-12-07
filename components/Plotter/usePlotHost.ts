@@ -637,17 +637,20 @@ export class PlotHostLink {
   /**
    * Runs an analysis job (`analyse`) on the trace of dataset `datasetId` at the core's current revision; `cancel()`
    * sends `cancel` for a job still running (its promise then rejects with code 'cancelled'). A key that went stale
-   * while it was sent is asked again at the new revision.
+   * while it was sent is asked again at the new revision. `onProgress` (O2b) hears the job's share done (0–1) when the
+   * job reports it (`jobProgress`; jobs that do not report never call it).
    */
-  analyse(key: Omit<AnalysisKey, 'dataRev'>, datasetId: string): { result: Promise<unknown>; cancel: () => void } {
+  analyse(key: Omit<AnalysisKey, 'dataRev'>, datasetId: string, onProgress?: (done: number) => void): { result: Promise<unknown>; cancel: () => void } {
     let jobNo = 0;
     let cancelled = false;
     this.openAnalyses++;
     const result = (async () => {
+      let off: (() => void) | null = null;
       try {
         for (let attempt = 0; ; attempt++) {
           const dataRev = await this.revOf(datasetId);
           if (cancelled) throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+          if (onProgress && !off && this.host) off = this.host.on('jobProgress', (m) => { if (m.job === jobNo) onProgress(m.done); });
           try {
             const r = await this.job({ type: 'analyse', key: { ...key, dataRev } }, 'result', (j) => (jobNo = j));
             return r.value;
@@ -656,6 +659,7 @@ export class PlotHostLink {
           }
         }
       } finally {
+        off?.();
         this.openAnalyses--;
       }
     })();

@@ -13,6 +13,7 @@
  */
 
 import type { Steps } from '../scene/steps';
+import { setProgressSink } from './sliced';
 
 /** An analysis job (never waits). */
 export type JobGen = Generator<void, unknown, void>;
@@ -26,7 +27,13 @@ interface Running {
   lastStepMs: number;
   /** The longest recent step, decaying by a quarter per step. */
   predictMs: number;
+  /** O2b: the share done the job last reported (`reportProgress`), and the share last passed to `onProgress`. */
+  progress: number;
+  sentProgress: number;
 }
+
+/** O2b: `onProgress` hears a job's share done when it moved by this much since the last call (not for a finished job: its result follows). */
+export const PROGRESS_STEP = 0.01;
 
 export class JobQueue {
   private readonly cache = new Map<string, unknown>();
@@ -35,6 +42,8 @@ export class JobQueue {
   private parked = new Set<Running>();
   /** Called when a parked job can run again. */
   wake: () => void = () => {};
+  /** O2b: called after a slice in which the job reported progress (`reportProgress`) that moved by `PROGRESS_STEP`. */
+  onProgress: (job: number, done: number) => void = () => {};
   /** Slices run, their longest and the steps run, for the checks. */
   slices = 0;
   maxSliceMs = 0;
@@ -83,7 +92,7 @@ export class JobQueue {
   }
 
   start(job: number, key: string | null, gen: Steps<unknown>, done: (value: unknown) => void, fail: (err: unknown) => void): void {
-    this.queue.push({ job, key, gen, done, fail, lastStepMs: 0, predictMs: 0 });
+    this.queue.push({ job, key, gen, done, fail, lastStepMs: 0, predictMs: 0, progress: 0, sentProgress: 0 });
   }
 
   /** Drops the job; true when it was running. */
@@ -111,6 +120,9 @@ export class JobQueue {
     const t0 = this.now();
     let finished = false;
     let parked = false;
+    const sinkWas = setProgressSink((f) => {
+      r.progress = f;
+    });
     try {
       for (;;) {
         const s0 = this.now();
@@ -141,6 +153,12 @@ export class JobQueue {
     } catch (err) {
       finished = true;
       r.fail(err);
+    } finally {
+      setProgressSink(sinkWas);
+    }
+    if (!finished && r.progress - r.sentProgress >= PROGRESS_STEP) {
+      r.sentProgress = r.progress;
+      this.onProgress(r.job, r.progress);
     }
     const ms = this.now() - t0;
     this.slices++;

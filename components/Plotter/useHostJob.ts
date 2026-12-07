@@ -48,12 +48,24 @@ export function jobSpec(
 }
 
 /**
- * The results of `specs` in order: the value, `null` when there is none (no spec, or the job failed) and `undefined`
- * while it is being computed.
+ * O2b: a running job's progress: `done` is its share done (0–1) once the core reports it (`jobProgress`), `null`
+ * before or for a job that does not report; `startedAt` is when the page asked for it (`performance.now()`), for the
+ * time-left estimate of `JobBusy`.
  */
-export function useHostJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>): Array<V | null | undefined> {
+export interface JobProgress {
+  done: number | null;
+  startedAt: number;
+}
+
+/**
+ * The results of `specs` in order: the value, `null` when there is none (no spec, or the job failed) and `undefined`
+ * while it is being computed. With `withProgress`, also each running job's `JobProgress` (null when not running); the
+ * page re-renders on every report (at most one per 1 % of the job, jobs.ts `PROGRESS_STEP`).
+ */
+function useJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>, withProgress: boolean): { values: Array<V | null | undefined>; progress: Array<JobProgress | null> } {
   const [, setTick] = useState(0);
   const running = useRef(new Map<string, () => void>());
+  const progress = useRef(new Map<string, JobProgress>());
   const failed = useRef(new Set<string>());
   const ids = specs.map((s) => s?.cacheKey ?? '').join('\u0001');
   const specsRef = useRef(specs);
@@ -65,16 +77,27 @@ export function useHostJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>)
       if (!spec || cache.has(spec.cacheKey) || failed.current.has(spec.cacheKey)) continue;
       wanted.add(spec.cacheKey);
       if (running.current.has(spec.cacheKey)) continue;
-      const run = link.analyse(spec.key, spec.datasetId);
       const k = spec.cacheKey;
+      const p: JobProgress = { done: null, startedAt: performance.now() };
+      progress.current.set(k, p);
+      const onProgress = withProgress
+        ? (done: number) => {
+            if (!running.current.has(k)) return;
+            progress.current.set(k, { done, startedAt: p.startedAt });
+            setTick((t) => t + 1);
+          }
+        : undefined;
+      const run = link.analyse(spec.key, spec.datasetId, onProgress);
       running.current.set(k, run.cancel);
       run.result.then(
         (v) => {
           remember(k, v);
+          progress.current.delete(k);
           if (running.current.delete(k)) setTick((t) => t + 1);
         },
         (err: { code?: string }) => {
           if (err?.code !== 'cancelled') failed.current.add(k);
+          progress.current.delete(k);
           if (running.current.delete(k)) setTick((t) => t + 1);
         }
       );
@@ -82,23 +105,36 @@ export function useHostJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>)
     for (const [k, cancel] of [...running.current]) {
       if (wanted.has(k)) continue;
       running.current.delete(k);
+      progress.current.delete(k);
       cancel();
     }
-  }, [link, ids]);
+  }, [link, ids, withProgress]);
 
   useEffect(
     () => () => {
       for (const cancel of running.current.values()) cancel();
       running.current.clear();
+      progress.current.clear();
     },
     []
   );
 
-  return specs.map((s) => {
+  const values = specs.map((s) => {
     if (!s) return null;
     if (cache.has(s.cacheKey)) return cache.get(s.cacheKey) as V;
     return failed.current.has(s.cacheKey) ? null : undefined;
   });
+  const prog = specs.map((s, i) => (s && values[i] === undefined ? (progress.current.get(s.cacheKey) ?? { done: null, startedAt: performance.now() }) : null));
+  return { values, progress: prog };
+}
+
+export function useHostJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>): Array<V | null | undefined> {
+  return useJobs<V>(link, specs, false).values;
+}
+
+/** `useHostJobs` with each running job's progress (O2b: the busy note's share done and time left). */
+export function useHostJobsProgress<V>(link: PlotHostLink, specs: Array<JobSpec | null>): { values: Array<V | null | undefined>; progress: Array<JobProgress | null> } {
+  return useJobs<V>(link, specs, true);
 }
 
 export function useHostJob<V>(link: PlotHostLink, spec: JobSpec | null): V | null | undefined {

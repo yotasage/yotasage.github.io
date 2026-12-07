@@ -113,3 +113,74 @@ against the coordinator's "about 14.6" (the check allows 10 %); its counts and m
   the duty is near 50 % (span 1), `eyeUiFit` for the note, `place: 'opening'` and the reason notes, and the MASK FAIL
   badge kept clear of the legend; the eye of WFMSS16 opened with defaults shows one clean period (milestones-2.md O2
   "Done when").
+
+## O2b: the page (2026-12-07)
+
+Built: `components/Plotter/EdgeCounter.tsx` (the counter), `EdgeEstimates.tsx` (the auto estimates), `JobBusy.tsx`
+(the busy note), `useHostJobsProgress` in `useHostJob.ts`, `PlotHostLink.analyse(…, onProgress)`, the core's
+`jobProgress` reply, words in `lib/ui/i18n/plotterEdges.ts` (EN and NB, out of the first load), styles in
+`styles/PlotterEdges.module.css`, the harness area `ui-edges.mjs` (`edges`, `edgesnb`).
+
+### Where it lives, and why
+
+- **The counter is a section at the end of the Calculator tab** (`plotter-edges`), not a seventh tab: the dock's
+  strip and the closed dock's tabs on the status line already carry six, and a seventh crowds the status line and
+  the phone strip; the milestone names the Calculator; and a formula made above it (C3 − C4) is counted right below.
+- **It counts live, no Count button**: the job is sliced and cached, the number fields commit on Enter or blur, the
+  View and A–B ranges settle 120 ms after the view or cursors rest (`useAnalysisRange`), and a job whose key is no
+  longer wanted is cancelled (`useHostJobs`). Auto on 10 M samples takes about 0.36 s on the page with the busy note.
+- Controls: trace (any analog trace, formula traces included; the active one until another is chosen), range (View /
+  Whole trace / A–B; A–B is disabled with the hint "Place cursors A and B (C) to count between them." while the
+  cursors are off), threshold (Auto; One threshold + margin; High and low), fields in the trace's unit, filled from
+  the trace's auto levels once known (an auto job is asked while a manual mode's fields wait for them). Settings are
+  kept in a module variable for the session (switching tabs keeps them; per trace for the levels).
+- Results: rising, falling, complete periods, period mean/median/min/max/σ, frequency (1 / mean), duty cycle, the
+  levels used. **Copy edge times**: one line per edge in time order, `rising` or `falling`, a tab, the time (full
+  precision; the words are the same in both languages, as data); "Only the first 100 000 edges of each direction
+  are copied." when `timesCapped`.
+- **Statistics tab** (`plotter-edges-est-stats`, under the statistics tiles): auto levels over the tab's range:
+  rising / falling edges, frequency from the median period, duty cycle.
+- **Measurements tab** (`plotter-edges-est-ab`, under the cursor readout while the cursors are on): auto levels over
+  A–B: edges, median period, frequency from it. The status line's ΔX readout is one line with no room; the dock's
+  cursor tiles are where A–B is read, so no new panel.
+- Every job is asked only while its tab is open. The counter and the estimates ask the same key for the same trace,
+  range and mode, so one's result is the other's at once (the page's job cache).
+
+### The busy note and progress (owner, 2026-12-07)
+
+- While a job runs, its result area is `aria-busy=true` and shows only `JobBusy` (no stale numbers): what runs
+  ("Counting edges of C3 − C4…", NB "Teller kanter i …"), the share done ("42 %") and a bar (indeterminate before the
+  first report), and after 1 s with countable progress a rounded time left from the rate so far ("about 5 s left";
+  under 10 s to the second, to 5 s under a minute, then minutes). `role=status`, polite.
+- Progress path: a sliced computation calls `reportProgress(f)` (sliced.ts) before a `yield`; `JobQueue.slice`
+  points the sink at the running job and calls `onProgress(job, done)` after a slice in which the share moved by 1 %
+  (`PROGRESS_STEP`); the core posts `{ type: 'jobProgress', job, done }` for page jobs (checked by `checkReply`,
+  0–1); `PlotHostLink.analyse(key, datasetId, onProgress)` listens for its job; `useHostJobsProgress` keeps a
+  `JobProgress { done | null, startedAt }` per running job. At most about 100 messages per job.
+- `edgesSl`'s shares, by the steps each part takes on 10 M samples: auto copies the finite samples (0–15 %),
+  selects the quantiles (15–85 %, through `progressed(gen, from, to, expectedSteps)`, an estimate of 5 · k / step
+  steps that never reports past 98 % of its share), scans (85–99 %); single and Schmitt scan (0–99 %).
+- **For O3** (a site-wide indicator for every plotter calculation): any sliced job reports by calling
+  `reportProgress` (or wrapping a part in `progressed`), nothing else; the page side is `useHostJobsProgress` and
+  `<JobBusy what progress testId>`, which needs only a label and a `JobProgress`. The `plotter.job.*` words are in
+  `plotterEdges.ts` (lazy); O3 should move them to a first-load file if the indicator is on the first screen.
+
+### Fixed on the way
+
+- `keyString` (core.ts), the core's result cache key, left out `params.edges` (O2a), so an `edges` job with another
+  threshold on the same trace and range got the first threshold's cached result (High/low and One threshold showed
+  the auto counts). It now holds `params.edges`; `worker.test.ts` checks five thresholds give five keys.
+
+### Harness (ui-edges.mjs, 2026-12-07)
+
+Square wave (CSV, 80 000 samples at 20 MS/s, 200 periods of 20 µs, 2 µs ramps, noise ±0.03): Auto 200/200/199
+(levels 0.448–0.552); High/low filled 0.5522/0.4477, then 0.6/0.4: 200/200/199; One threshold 0.5, margin 0: 234/234;
+Copy: 400 lines, first rising at 4.945 µs; A = 200 µs, B = 1 ms: 40/40/39, the A–B estimate 40/40, median 20 µs,
+50 kHz; Stats estimate 200/200, 50 kHz, duty 50.01 %. 10 M-sample WAV (50 000 periods): busy note seen with
+`aria-busy` and 55–61 rising percentages, result 50 000/50 000 after about 0.36 s. 390 px: the section is 374 px
+wide in the window. Owner's WFMSS16 (C3) by exact path: 400/399/399. Full `npm run ui`: 475 PASS, 0 FAIL (486 checks, 786 s); `npm run verify` passes.
+
+### Left for O2c
+
+- The eye's measured UI: ask `edgesSpec(link, trace, null, { kind: 'auto' })` (EdgeEstimates.tsx) with
+  `useHostJobsProgress`, show `JobBusy` while it runs, then `eyeUiFromEdges` / `eyeUiFit` as "API for O2c" above says.

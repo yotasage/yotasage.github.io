@@ -24,6 +24,8 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import TraceRate from './TraceRate';
 import BodeMarginsBlock from './BodeMargins';
+import EdgeCounter from './EdgeCounter';
+import EdgeEstimates from './EdgeEstimates';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
@@ -233,6 +235,7 @@ export default function AnalysisPanel({
                 <div className={styles.field} style={{ width: '115px' }}>
                   <label className={styles.fieldLabel}>{t('plotter.scope.cursorA')}</label>
                   <SiNumberInput
+                    testId="plotter-cursor-a-input"
                     ariaLabel={t('plotter.scope.cursorA')}
                     value={cursors.a}
                     unit={xUnit}
@@ -247,6 +250,7 @@ export default function AnalysisPanel({
                 <div className={styles.field} style={{ width: '115px' }}>
                   <label className={styles.fieldLabel}>{t('plotter.scope.cursorB')}</label>
                   <SiNumberInput
+                    testId="plotter-cursor-b-input"
                     ariaLabel={t('plotter.scope.cursorB')}
                     value={cursors.b}
                     unit={xUnit}
@@ -439,6 +443,9 @@ export default function AnalysisPanel({
             )}
           </div>
 
+          {/* O2b: edges, period and frequency between A and B with automatic levels. */}
+          {cursors.enabled && <EdgeEstimates plotHost={plotHost} trace={activeTrace} variant="ab" figure={figure} cursors={cursors} xUnit={xUnit} />}
+
           {/* All-Traces Cursor Comparison Table */}
           {cursorTableRows.length > 1 && (
             <div className={styles.previewTableWrap} style={{ marginTop: '0.7rem' }}>
@@ -545,6 +552,7 @@ export default function AnalysisPanel({
               {renderTile(t('plotter.stats.power'), formatEng(stats.avgPower, yUnit ? `${yUnit}²` : ''))}
             </div>
           )}
+          <EdgeEstimates plotHost={plotHost} trace={activeTrace} variant="stats" range={range} figure={figure} cursors={cursors} xUnit={xUnit} />
 
           <div className={styles.fitBox}>
             <div className={styles.controlRow} style={{ marginBottom: '0.45rem' }}>
@@ -720,6 +728,8 @@ export default function AnalysisPanel({
           )}
 
           <FormulaChips signalNames={signalNames} inputRef={exprInputRef} expr={expr} setExpr={setExpr} />
+
+          <EdgeCounter plotHost={plotHost} traces={traces} activeTrace={activeTrace} figure={figure} cursors={cursors} xUnit={xUnit} />
         </div>
       )}
 
