@@ -1,0 +1,448 @@
+// The FFT tool's performance budgets: `npm run perf [base URL] [-- --budget=B-SETTING,B-HOVER] [--runs=5]`
+// (docs/fft/performance.md, step S1c). Without a base URL: `next build` in the worktree (retried once; next-env.d.ts and
+// AGENTS.md written back) and `next start` on 3029, stopped at the end; with one, the build is skipped. Every budget
+// of performance.md §1 has a row; each measured budget runs `--runs` times (default 5), every run in a fresh Edge
+// (headless, 1440×900, phone rows in mobile emulation with 4× CPU slowdown), and the table gives the median and the
+// p95 over the runs of the judged value with the budget and PASS / OVER / XFAIL [finding] / XPASS / SKIP [reason] /
+// FAIL (the measurement itself broke). A budget whose feature does not exist yet is XFAIL naming its finding; a
+// measured XFAIL that meets its budget prints XPASS (the step that fixed it removes the finding). Exit 1 only on FAIL;
+// OVER is today's baseline until a step sets the budget as a gate.
+//
+// Measurements: long tasks from PerformanceObserver('longtask'); the time of a setting or a file to its result from the
+// shell's data-* changes (perf-lib PERF_INIT `__sh`, to the next animation frame after the settled result); hover
+// frames from a Chromium trace (main-thread work per frame); memory through a COOP/COEP proxy
+// (`measureUserAgentSpecificMemory`); first-load JS as scripts/harness/site/firstload.mjs (gzip level 9). The large
+// fixtures are made once in fixtures/out/ (fixtures/perf.mjs; `npm run fixtures -- --perf` ahead).
+
+import { cpus } from 'node:os';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from './lib.mjs';
+import { idle, launchBrowser, ROUTE, startSite } from './ui-lib.mjs';
+import { perfFixtures } from './fixtures/perf.mjs';
+import {
+  PERF_INIT, driveHover, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
+  startIsolatedProxy, withLimit,
+} from './perf-lib.mjs';
+
+const args = process.argv.slice(2);
+const given = args.find((a) => !a.startsWith('--'));
+const ONLY = args.find((a) => a.startsWith('--budget='))?.slice(9).split(',').map((s) => s.trim().toUpperCase()).map((s) => (s.startsWith('B-') ? s : `B-${s}`));
+const RUNS = Number(args.find((a) => a.startsWith('--runs='))?.slice(7)) || 5;
+const VIEW = { width: 1440, height: 900 };
+const PROXY_PORT = 3031;
+const LIMIT = 180_000;
+const N1M = 1 << 20;
+const N10M = 10_000_000;
+/** B-JS: the compressed first-load JavaScript of /fft/main measured in S1c (notes-S1c.md); P2's target is 75 % of it. */
+const JS_BASELINE_KB = 335.3;
+
+const F = perfFixtures();
+let browser = null;
+let base = '';
+let proxy = null;
+const open = new Set();
+
+// --- pages ----------------------------------------------------------------------------------------------------
+/** A fresh context on the FFT page (or `url`), with PERF_INIT, after the example's first analysis. */
+async function newPage({ url = base, mobile = false, downloads = false } = {}) {
+  const context = await browser.newContext(mobile
+    ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, acceptDownloads: downloads }
+    : { viewport: VIEW, acceptDownloads: downloads });
+  open.add(context);
+  await context.addInitScript(PERF_INIT);
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  await page.goto(url + ROUTE, { waitUntil: 'load', timeout: 60_000 });
+  if (!(await settledAfter(page, 0, { limit: 15_000 }))) await idle(page, 30_000);
+  await page.waitForTimeout(300);
+  return { context, page };
+}
+async function closePage(p) {
+  if (!p) return;
+  open.delete(p.context);
+  await p.context.close().catch(() => {});
+}
+
+/** Sets a select or an input as a visitor's one change would (one change/input event); returns the page time before it. */
+const setField = (page, sel, val) => page.evaluate(([s, v]) => {
+  const el = document.querySelector(s);
+  if (!el) throw new Error(`no ${s}`);
+  const t = performance.now();
+  if (el instanceof HTMLSelectElement) {
+    el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  } else {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  return t;
+}, [sel, String(val)]);
+
+/** One committed change and its settled result: `{ ms, worker, task, rec }` (null `rec` when it did not settle). */
+async function apply(page, sel, val, pred = 'true', limit = 120_000) {
+  const t0 = await setField(page, sel, val);
+  const rec = await settledAfter(page, t0, { pred, limit });
+  if (!rec) throw new Error(`${sel} = ${val} did not settle within ${limit / 1000} s`);
+  const lt = await longTasks(page, t0, rec.painted);
+  return { ms: rec.painted - t0, worker: rec.ms, task: lt.max, tasks: lt.count, rec };
+}
+const fieldValue = (page, sel) => page.evaluate((s) => document.querySelector(s)?.value ?? null, sel);
+/** Applies `val` only when the field holds something else. */
+async function ensure(page, sel, val, pred) {
+  if ((await fieldValue(page, sel)) === String(val)) return null;
+  return apply(page, sel, val, pred);
+}
+
+/** Opens a fixture file and waits for its spectrum: `{ ms, worker, task, tasks }`. */
+async function openFile(page, fx, limit = 120_000) {
+  const t0 = await now(page);
+  await page.locator('input[type=file]').first().setInputFiles(fx.file);
+  const rec = await settledAfter(page, t0, { pred: `r.full === ${fx.n}`, needBusy: false, limit });
+  if (!rec) throw new Error(`${fx.name} was not shown within ${limit / 1000} s`);
+  const lt = await longTasks(page, t0, rec.painted);
+  return { ms: rec.painted - t0, worker: rec.ms, task: lt.max, tasks: lt.count };
+}
+
+/** The 2^20-point DFT of the coherent 16-bit tone with Hann (B-SETTING, B-HOVER, B-EXPORT, B-LONG). */
+async function toneDft(page) {
+  await openFile(page, F.tone1M);
+  await ensure(page, '#fft-est', 'dft', "r.est === 'dft'");
+  await ensure(page, '#fft-n', N1M, `r.n === ${N1M}`);
+  await ensure(page, '#fft-window', 'hann', "r.window === 'hann'");
+}
+/** Welch over all 10 M samples with `k` segments. */
+async function noiseWelch(page, k) {
+  await ensure(page, '#fft-est', 'welch', "r.est === 'welch'");
+  await ensure(page, '#fft-n', N10M, `r.n === ${N10M}`);
+  await ensure(page, '#fft-w-seg', k);
+}
+
+/** Clicks an export button and waits for its download: `{ ms, task }` (page clock, click to download). */
+async function exportTimed(page, label) {
+  const { out, busy } = await mainThreadBusy(page, async () => {
+    const t0 = await now(page);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.getByRole('button', { name: label, exact: true }).click()]);
+    const t1 = await now(page);
+    await dl.delete().catch(() => {});
+    return { t0, t1 };
+  });
+  const lt = await longTasks(page, out.t0, out.t1);
+  return { ms: out.t1 - out.t0, task: lt.max, busy };
+}
+
+let shared = null;
+/** The run's page with the tone's 2^20-point DFT, made once per run for B-SETTING, B-HOVER and B-EXPORT. */
+async function tonePage() {
+  if (shared) return shared;
+  shared = await newPage({ downloads: true });
+  await toneDft(shared.page);
+  return shared;
+}
+
+// --- the budgets, in the order of performance.md §1 -------------------------------------------------------------
+const xfailOnly = (finding, why) => ({ xfail: finding, absent: why });
+const ROWS = [
+  {
+    id: 'B-TYPE', fixture: 'any', budget: '0 analyses while typing; no task > 16 ms',
+    ...xfailOnly('P29', 'no draft and commit yet: an analysis per keystroke ("50e6" ends at 506 Hz after 3 analyses, npm run ui today)'),
+  },
+  {
+    id: 'B-SETTING', fixture: 'tone 2^20, 16 bit, DFT', budget: '≤ 250 ms; no task > 50 ms', key: 'ms',
+    judge: (v) => v.ms <= 250 && v.task <= 50,
+    show: (v) => `${ms(v.ms)} (worker ${ms(v.worker)}), max task ${ms(v.task)}`,
+    async measure() {
+      const { page } = await tonePage();
+      const r = await apply(page, '#fft-window', 'blackman-harris', "r.window === 'blackman-harris'");
+      await apply(page, '#fft-window', 'hann', "r.window === 'hann'");
+      return { ms: r.ms, worker: r.worker, task: r.task };
+    },
+  },
+  {
+    id: 'B-WELCH', fixture: 'noise-white 10 M, K = 64', budget: '≤ 1.5 s; share and time left shown', key: 'ms',
+    judge: (v) => v.ms <= 1500 && Number.isFinite(v.shareAt) && Number.isFinite(v.leftAt),
+    show: (v) => `${ms(v.ms)} (worker ${ms(v.worker)}), share at ${ms(v.shareAt)}, time left at ${ms(v.leftAt)}, max task ${ms(v.task)}`,
+    async measure() {
+      const p = await newPage();
+      try {
+        await openFile(p.page, F.noiseWav);
+        await noiseWelch(p.page, 32);
+        await p.page.evaluate(() => {
+          window.__wt = { share: null, left: null };
+          window.__wi = setInterval(() => {
+            const w = document.querySelector('[data-testid=fft-wait]');
+            if (!w || w.dataset.shown !== 'true') return;
+            const t = performance.now();
+            if (window.__wt.share === null && w.dataset.progress) window.__wt.share = t;
+            if (window.__wt.left === null && w.dataset.left) window.__wt.left = t;
+          }, 10);
+        });
+        const r = await apply(p.page, '#fft-w-seg', 64);
+        const w = await p.page.evaluate(() => { clearInterval(window.__wi); return window.__wt; });
+        const t0 = r.rec.painted - r.ms;
+        return { ms: r.ms, worker: r.worker, task: r.task, shareAt: w.share === null ? NaN : w.share - t0, leftAt: w.left === null ? NaN : w.left - t0 };
+      } finally { await closePage(p); }
+    },
+  },
+  {
+    id: 'B-CANCEL', fixture: 'noise-white 10 M, Welch', budget: 'old work stops ≤ 50 ms',
+    ...xfailOnly('E34', 'no cancellation yet: a newer setting waits behind the running analysis'),
+  },
+  {
+    id: 'B-LONG', fixture: 'noise-white 10 M + tone 2^20', budget: 'no task > 50 ms', key: 'task',
+    judge: (v) => v.task <= 50,
+    show: (v) => `max task ${ms(v.task)}, ${v.count} long tasks, ${ms(v.total)} in all over ${ms(v.ms)} (open, window, estimator, N, hover, views, export; no pan, zoom or cursors yet)`,
+    async measure() {
+      const p = await newPage({ downloads: true });
+      const { page } = p;
+      try {
+        const t0 = await now(page);
+        const hover = async () => {
+          const b = await page.locator('[data-testid=fft-plot] canvas').boundingBox();
+          for (let i = 0; i < 40; i++) await page.mouse.move(b.x + b.width * (0.1 + 0.02 * i), b.y + b.height * 0.45);
+          await page.mouse.move(0, 0);
+        };
+        const tab = async (name) => { await page.getByRole('tab', { name, exact: true }).click(); await page.waitForTimeout(300); };
+        await openFile(page, F.noiseWav);
+        await noiseWelch(page, 64);
+        await apply(page, '#fft-window', 'blackman-harris', "r.window === 'blackman-harris'");
+        await apply(page, '#fft-est', 'dft', "r.est === 'dft'");
+        await ensure(page, '#fft-n', N1M, `r.n === ${N1M}`);
+        await hover();
+        await tab('Time domain');
+        await tab('Window');
+        await tab('Spectrum');
+        await exportTimed(page, 'SVG');
+        await toneDft(page);
+        await hover();
+        await exportTimed(page, 'Vector PDF');
+        await page.waitForTimeout(500);
+        const t1 = await now(page);
+        const lt = await longTasks(page, t0, t1);
+        return { task: lt.max, count: lt.count, total: lt.total, ms: t1 - t0 };
+      } finally { await closePage(p); }
+    },
+  },
+  {
+    id: 'B-PAN', fixture: '2^20-point DFT', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms',
+    ...xfailOnly('P8', 'no pan or zoom on the spectrum yet'),
+  },
+  {
+    id: 'B-HOVER', fixture: 'tone 2^20, DFT', budget: 'p95 ≤ 4 ms', key: 'work95',
+    judge: (v) => v.work95 <= 4,
+    show: (v) => `p95 ${ms(v.work95)} (p50 ${ms(v.work50)}, p99 ${ms(v.work99)}) main-thread work a frame, ${v.frames} frames`,
+    async measure() {
+      const { page } = await tonePage();
+      return frameStats(await driveHover(page, 120));
+    },
+  },
+  {
+    id: 'B-OPEN-CSV', fixture: `CSV 101 MB (${(F.noiseCsv.n / 1e6).toFixed(2)} M rows)`, budget: '≤ 3 s first / ≤ 8 s read; no task > 50 ms', key: 'ms',
+    judge: (v) => v.ms <= 3000 && v.task <= 50,
+    show: (v) => `${ms(v.ms)} to the spectrum (first = fully read today), max task ${ms(v.task)} (${v.tasks} long)`,
+    async measure() {
+      const p = await newPage();
+      try { return await openFile(p.page, F.noiseCsv, 170_000); } finally { await closePage(p); }
+    },
+  },
+  {
+    id: 'B-OPEN-WAV', fixture: 'noise-white 10 M, WAV 40 MB', budget: '≤ 1.5 s', key: 'ms',
+    judge: (v) => v.ms <= 1500,
+    show: (v) => `${ms(v.ms)} (analysis ${ms(v.worker)}), max task ${ms(v.task)}`,
+    async measure() {
+      const p = await newPage();
+      try { return await openFile(p.page, F.noiseWav); } finally { await closePage(p); }
+    },
+  },
+  {
+    id: 'B-RECEIVE', fixture: 'gen-10M-4ch (plotter)', budget: 'no task > 50 ms on either page',
+    skip: "measured by the plotter's npm run perf (O1e); a 10 M send needs the plotter's fixtures, which this harness does not generate",
+  },
+  {
+    id: 'B-MEM', fixture: 'noise-white 10 M, Welch K = 64', budget: '≤ 80 MB + 25 MB', key: 'delta',
+    judge: (v) => v.delta <= 105e6,
+    show: (v) => `+${(v.delta / 1e6).toFixed(0)} MB (window +${(v.dWin / 1e6).toFixed(0)}, worker +${(v.dWorker / 1e6).toFixed(0)}; main heap +${(v.dHeap / 1e6).toFixed(0)} MB)`,
+    unit: (x) => `${(x / 1e6).toFixed(0)} MB`,
+    async measure() {
+      const p = await newPage({ url: proxy.base });
+      try {
+        const m0 = await memoryNow(p.page);
+        if (!m0.isolated || !Number.isFinite(m0.uasm)) return { skip: `measureUserAgentSpecificMemory not available (isolated ${m0.isolated})` };
+        await openFile(p.page, F.noiseWav);
+        await noiseWelch(p.page, 64);
+        const m1 = await memoryNow(p.page);
+        return { delta: m1.uasm - m0.uasm, dWin: m1.window - m0.window, dWorker: m1.worker - m0.worker, dHeap: m1.heap - m0.heap };
+      } finally { await closePage(p); }
+    },
+  },
+  {
+    id: 'B-START', fixture: '— (the example)', budget: '≤ 1.0 s; no task > 50 ms', key: 'ms',
+    judge: (v) => v.ms <= 1000 && v.task <= 50,
+    show: (v) => `${ms(v.ms)} to the example's settled result, max task ${ms(v.task)} (${v.count} long)`,
+    async measure() {
+      const context = await browser.newContext({ viewport: VIEW });
+      open.add(context);
+      try {
+        await context.addInitScript(PERF_INIT);
+        const page = await context.newPage();
+        await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60_000 });
+        let rec = await settledAfter(page, 0, { limit: 20_000 });
+        if (!rec) rec = await settledAfter(page, 0, { needBusy: false, limit: 5_000 });
+        if (!rec) throw new Error('the example did not settle');
+        await page.waitForTimeout(1500);
+        const lt = await longTasks(page, 0, rec.painted + 1000);
+        return { ms: rec.painted, task: lt.max, count: lt.count };
+      } finally { open.delete(context); await context.close().catch(() => {}); }
+    },
+  },
+  {
+    id: 'B-JS', fixture: '—', budget: JS_BASELINE_KB ? `≤ ${(0.75 * JS_BASELINE_KB).toFixed(1)} kB (${JS_BASELINE_KB} − 25 %, P2)` : 'S1 baseline − 25 % after P2', key: 'kB',
+    xfail: 'P2', judge: (v) => JS_BASELINE_KB > 0 && v.kB <= 0.75 * JS_BASELINE_KB,
+    show: (v) => `${v.kB.toFixed(1)} kB gzip (${(v.raw / 1000).toFixed(0)} kB raw, ${v.scripts} scripts)`,
+    unit: (x) => `${x.toFixed(1)} kB`,
+    async measure() {
+      const r = await firstLoadJs(base, ROUTE);
+      return { kB: r.gzip / 1000, raw: r.raw, scripts: r.scripts };
+    },
+  },
+  {
+    id: 'B-PHONE', fixture: 'tone-coh-16, 2^16 DFT, 390 px, 4× CPU', budget: 'p95 ≤ 16 ms (pan)', key: 'work95',
+    judge: (v) => v.work95 <= 16,
+    show: (v) => `hover (no pan yet, P8): p95 ${ms(v.work95)} (p50 ${ms(v.work50)}) main-thread work a frame, ${v.frames} frames`,
+    async measure() {
+      const p = await newPage({ mobile: true });
+      try {
+        await openFile(p.page, F.phone);
+        await ensure(p.page, '#fft-est', 'dft', "r.est === 'dft'");
+        await ensure(p.page, '#fft-n', F.phone.n, `r.n === ${F.phone.n}`);
+        const cdp = await p.context.newCDPSession(p.page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        try { return frameStats(await driveHover(p.page, 120)); } finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {}); }
+      } finally { await closePage(p); }
+    },
+  },
+  {
+    id: 'B-EXPORT', fixture: 'tone 2^20, DFT', budget: '≤ 1 s, off the main thread', key: 'ms',
+    judge: (v) => v.ms <= 1000 && v.task <= 50,
+    show: (v) => `SVG ${ms(v.svg)} (main thread ${ms(v.svgBusy)}, longest task ${ms(v.svgTask)}), PDF ${ms(v.pdf)} (main thread ${ms(v.pdfBusy)}, longest task ${ms(v.pdfTask)}); on the main thread, at the fixed export size (no 1600 px option)`,
+    async measure() {
+      const { page } = await tonePage();
+      const s = await exportTimed(page, 'SVG');
+      const d = await exportTimed(page, 'Vector PDF');
+      return { ms: Math.max(s.ms, d.ms), task: Math.max(s.task, d.task), svg: s.ms, pdf: d.ms, svgTask: s.task, pdfTask: d.task, svgBusy: s.busy, pdfBusy: d.busy };
+    },
+  },
+  {
+    id: 'B-COMPARE', fixture: '4 × tone 2^20 (perf-cmp)', budget: 'each analysis in the worker; no task > 50 ms', key: 'task',
+    xfail: 'P32', judge: (v) => v.task <= 50,
+    show: (v) => `max task ${ms(v.task)} (${v.count} long, ${ms(v.total)} in all) opening Compare with 4 + the example`,
+    async measure() {
+      const p = await newPage();
+      const { page } = p;
+      try {
+        const t0 = await now(page);
+        await page.locator('input[type=file]').first().setInputFiles(F.cmp.map((c) => c.file));
+        if (!(await settledAfter(page, t0, { pred: `r.full === ${N1M} && r.active === '${F.cmp[0].name}'`, needBusy: false }))) throw new Error('the four files were not shown');
+        await page.waitForTimeout(500);
+        const t1 = await now(page);
+        await page.getByRole('tab', { name: 'Compare', exact: true }).click();
+        await page.waitForTimeout(3000);
+        const lt = await longTasks(page, t1, await now(page));
+        return { task: lt.max, count: lt.count, total: lt.total };
+      } finally { await closePage(p); }
+    },
+  },
+];
+
+// The order the rows run in: the shared tone page's rows first, then the rest.
+const ORDER = ['B-SETTING', 'B-HOVER', 'B-EXPORT', 'B-WELCH', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
+
+// --- run --------------------------------------------------------------------------------------------------------
+const unknown = (ONLY ?? []).filter((id) => !ROWS.some((r) => r.id === id));
+if (unknown.length) { console.log(`unknown budget ${unknown.join(', ')}; budgets: ${ROWS.map((r) => r.id).join(', ')}`); process.exit(1); }
+const rows = ONLY ? ROWS.filter((r) => ONLY.includes(r.id)) : ROWS;
+const measured = ORDER.map((id) => rows.find((r) => r.id === id)).filter(Boolean);
+
+const t0 = Date.now();
+const site = await startSite(given);
+base = site.base;
+proxy = await startIsolatedProxy(base, PROXY_PORT);
+const runs = [];
+let env = '';
+try {
+  for (let r = 0; r < (measured.length ? RUNS : 0); r++) {
+    const tr = Date.now();
+    const l = await launchBrowser(['--enable-precise-memory-info', '--enable-blink-features=ForceEagerMeasureMemory']);
+    browser = l.browser;
+    env = `${l.name} ${l.version}, ${cpus()[0].model.trim()} (${cpus().length} threads), Node ${process.version}, ${VIEW.width}×${VIEW.height}`;
+    console.log(`=== run ${r + 1}/${RUNS}: ${env}, against ${base}${ROUTE}`);
+    const res = {};
+    for (const row of measured) {
+      const tw = Date.now();
+      const out = await withLimit(LIMIT, () => row.measure(), async () => { for (const c of [...open]) await c.close().catch(() => {}); open.clear(); shared = null; });
+      if (out.timeout) res[row.id] = { problem: `did not finish within ${LIMIT / 1000} s` };
+      else if (out.error) res[row.id] = { problem: String(out.error?.message ?? out.error).split('\n')[0].slice(0, 160) };
+      else if (out.value?.skip) res[row.id] = { skip: out.value.skip };
+      else res[row.id] = { values: out.value };
+      if (!res[row.id].values && shared) { await closePage(shared); shared = null; }
+      if (row.id === 'B-EXPORT' || (shared && !['B-SETTING', 'B-HOVER'].includes(row.id))) { await closePage(shared); shared = null; }
+      const v = res[row.id];
+      console.log(`  ${row.id.padEnd(11)} ${((Date.now() - tw) / 1000).toFixed(0).padStart(4)} s  ${v.values ? row.show(v.values) : v.skip ? `SKIP ${v.skip}` : `FAIL ${v.problem}`}`);
+    }
+    await closePage(shared); shared = null;
+    await browser.close().catch(() => {});
+    browser = null;
+    console.log(`=== run ${r + 1} took ${((Date.now() - tr) / 1000).toFixed(0)} s`);
+    runs.push(res);
+  }
+} finally {
+  for (const c of [...open]) await c.close().catch(() => {});
+  await browser?.close().catch(() => {});
+  await proxy.close();
+  site.stop();
+}
+
+// --- the table --------------------------------------------------------------------------------------------------
+const table = [];
+for (const row of rows) {
+  if (row.absent) { table.push({ id: row.id, fixture: row.fixture, measured: row.absent, budget: row.budget, status: `XFAIL [${row.xfail}]` }); continue; }
+  if (row.skip && !row.measure) { table.push({ id: row.id, fixture: row.fixture, measured: '–', budget: row.budget, status: `SKIP [${row.skip}]` }); continue; }
+  const got = runs.map((x) => x[row.id]).filter(Boolean);
+  const ok = got.filter((x) => x.values);
+  if (!ok.length) {
+    const skipped = got.find((x) => x.skip);
+    if (skipped) table.push({ id: row.id, fixture: row.fixture, measured: '–', budget: row.budget, status: `SKIP [${skipped.skip}]` });
+    else table.push({ id: row.id, fixture: row.fixture, measured: got.map((x) => x.problem).find(Boolean) ?? 'not measured', budget: row.budget, status: 'FAIL' });
+    continue;
+  }
+  const v = {};
+  for (const k of Object.keys(ok[0].values)) v[k] = median(ok.map((x) => x.values[k]));
+  const keys = ok.map((x) => x.values[row.key]);
+  const unit = row.unit ?? ms;
+  const med = median(keys), p95 = q(keys, 0.95);
+  const spread = Math.min(...keys) > 0 ? Math.max(...keys) / Math.min(...keys) : NaN;
+  const pass = row.judge(v);
+  const status = row.xfail ? (pass ? 'XPASS' : `XFAIL [${row.xfail}]`) : pass ? 'PASS' : 'OVER';
+  const failed = got.length - ok.length;
+  table.push({
+    id: row.id, fixture: row.fixture, budget: row.budget, status,
+    measured: `median ${unit(med)}, p95 ${unit(p95)} (${ok.length} runs${failed ? `, ${failed} failed` : ''}, max/min ${Number.isFinite(spread) ? spread.toFixed(2) : '–'}): ${row.show(v)}`,
+  });
+}
+
+let build = '';
+try {
+  const next = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'next', 'package.json'), 'utf8')).version;
+  build = `next ${next} (next build + next start), commit ${execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim()}`;
+} catch { /* not shown */ }
+console.log(`\n${env}\n${given ? `site ${base}` : build}\n`);
+const W = { id: 11, fixture: 38, status: 11, budget: 42 };
+console.log(`${'budget'.padEnd(W.id)} ${'fixture'.padEnd(W.fixture)} ${'status'.padEnd(W.status)} ${'budget'.padEnd(W.budget)} measured`);
+for (const t of table) {
+  const [st, ...why] = t.status.split(' ');
+  console.log(`${t.id.padEnd(W.id)} ${t.fixture.slice(0, W.fixture).padEnd(W.fixture)} ${st.padEnd(W.status)} ${t.budget.slice(0, W.budget).padEnd(W.budget)} ${why.length ? `${why.join(' ')} ` : ''}${t.measured}`);
+}
+const count = (s) => table.filter((t) => t.status.split(' ')[0] === s).length;
+console.log(`\n${['PASS', 'OVER', 'XFAIL', 'XPASS', 'SKIP', 'FAIL'].map((s) => `${s} ${count(s)}`).join('  ')}   (${table.length} budgets, ${RUNS} runs, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+process.exit(count('FAIL') ? 1 : 0);

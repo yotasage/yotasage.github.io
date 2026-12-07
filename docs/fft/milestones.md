@@ -15,7 +15,7 @@ the module map and the findings files updated, and one commit on `fft`. A step t
 |---|---|
 | `npm run check` | the accuracy table of [accuracy.md](accuracy.md) §4 against the fixtures and references, the reader equality, security checks, the worker protocol in Node |
 | `npm run ui [base URL]` | `next build`, then browser scripts against `next start` on **3029**: open each fixture, fields, undo, cursors, keys, waits, exports, Send to FFT from the plotter, network and storage checks |
-| `npm run perf` | the budgets of [performance.md](performance.md) §1 as one table |
+| `npm run perf [base URL]` | the budgets of [performance.md](performance.md) §1 as one table, each the median and p95 of 5 runs (`-- --budget=B-…` for some, `--runs=`); the baseline is in [notes-S1c.md](notes-S1c.md) |
 | `npm run shots` | the screenshot matrix of [design.md](design.md) §7 |
 | `npm run bench` | the benchmark of [research.md](research.md) §6 |
 | `npm run recheck` | all of the above as one table of every step's "Done when" |
@@ -56,7 +56,7 @@ Create the harness, `fixtures/generate.mjs` (accuracy.md §3, with truth sidecar
 1057 fit) and `ref-matlab.m` (skipped with a note without the toolbox), `docs/fft/test-files.md`, and
 `docs/fft/modules-harness.md`. `npm run check` prints the A-table with today's failures as XFAIL naming their finding
 (E1, E10–E17 at least); `npm run ui` covers today's page with the moved FFT scripts, failing checks marked XFAIL with
-their finding (P8, P22, P25, P29, P30…). Run `npm run perf` once and write the baseline into `notes-S1.md` next to the
+their finding (P8, P22, P25, P29, P30…). Run `npm run perf` once and write the baseline into `notes-S1c.md` next to the
 budgets.
 
 **Done when:** all commands run from a clean clone (MATLAB rows skipped with a note where missing); every accuracy

@@ -2,15 +2,23 @@
 // opening in the tool by hand: <name>.f64 (float64 little-endian samples), <name>.t.f64 (times, when the fixture has
 // them), <name>.json (the sidecar: rate, setup, truth, the reference's window), and index.json. `--all` adds the
 // slow tier; `--only=a,b` writes those. check.mjs makes the same fixtures in memory and does not need these files.
+// `--perf` writes only the large fixtures of `npm run perf` (fixtures/perf.mjs: 40 MB WAV, 100 MB CSV, 2^20 tones).
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from '../lib.mjs';
 import { FIXTURES, fixture, forget, stamp } from './families.mjs';
+import { perfFixtures } from './perf.mjs';
 
 const args = process.argv.slice(2);
 const all = args.includes('--all');
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null;
+if (args.includes('--perf')) {
+  const t = performance.now();
+  perfFixtures();
+  console.log(`perf fixtures ready in fixtures/out/ (${((performance.now() - t) / 1000).toFixed(1)} s)`);
+  process.exit(0);
+}
 
 mkdirSync(OUT, { recursive: true });
 const t0 = performance.now();
