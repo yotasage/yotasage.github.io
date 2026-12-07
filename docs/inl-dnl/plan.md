@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), not built yet |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | Plan written. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0 done (2026-12-07); owner answers recorded. Plan written. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -42,6 +42,8 @@ faster to a right answer and shows more:
 | R8 | Plan and implement every addition that makes this a really useful tool | phases 3–4, [research.md](research.md) |
 | R9 | The same treatment as the plotter: research, decisions, budgets, design, UX, security, module maps, harness, benchmark | this set |
 | R10 | Site rules: every wait shown with progress and time left; no forced modes; files never leave the device; phone width; EN and NB | every page step |
+| R11 | Differential pairs: two logs marked as P and N of one DAC; INL/DNL of P, N and the differential (default for a pair), the common mode against code; visits paired by time, "matched in time" by default, "pooled separately" as the alternative (owner, 2026-12-07) | L3, L4, L7, L8 |
+| R12 | Meter clocks differ: an automatic clock offset between logs of one staircase, found by matching edges, shown as a chip with its value, editable, undoable (owner, 2026-12-07) | L3, L6, L7 |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -50,7 +52,7 @@ faster to a right answer and shows more:
   makes no request outside the site.
 - **Self-hosted assets only**; a **licence check** for every new dependency; every new library goes on `/licenses`.
   The plan expects no new site dependency (readers come from `lib/waveforms/`, PDF export from the `@cantoo/pdf-lib`
-  the site already has; L0 confirms).
+  the site already has, `^2.11.1` in package.json: confirmed by L0).
 - **Site rules:** `components/PageHead.tsx`, the home link, the site footer, a home card (`lib/ui/toolCatalog.ts`) with
   an icon (`components/Home/ToolIcon.tsx`), an Open Graph image in `public/og/`, EN/NB text with parity
   (`check:repo`), the site's themes (Light, Dark, High Contrast), phone width.
@@ -73,13 +75,14 @@ faster to a right answer and shows more:
 - **Do not stop at checkpoints** (owner, 2026-12-04): small questions are decided with the recommended option,
   recorded in decisions.md and raised in the progress message without halting the work.
 
-## Open questions for the owner (the work does not wait for them)
+## Owner answers (2026-12-07)
 
-| Q | Question | Default meanwhile |
-|---|---|---|
-| Q1 | What do `A` and `B` measure: two DAC channels, or one DAC stepped in both directions? Is each level one DAC code, or a coarse step of a finer DAC (63 levels of about 97 mV)? | Each log is its own device; levels are numbered as codes 0…N−1 in voltage order, with an easy way to set the first code and the code step (D6) |
-| Q2 | Does the test script write a log of which code it set and when? | The tool can read such a time → code file (L3); without it the codes are inferred |
-| Q3 | Is the DMM (HMC8012, Slow, 10 MΩ) on a fixed range? The first readings of each log carry `Overrange` | Flagged readings are left out by default, shown, and can be let back in (D11) |
+| Q | Question | Answer | Where it went |
+|---|---|---|---|
+| Q1 | What do `A` and `B` measure? | The positive and negative outputs of **one differential DAC** | D18 (pairs: P, N, differential, common mode), R11; L3, L4, L7, L8 |
+| Q2 | Does the test script write a code log? | **No** | D6: code inference by level order is the main path; a time → code file moves to L12 |
+| Q3 | Is the DMM on a fixed range? | **Auto range**; `Overrange` marks readings taken while the signal changed too fast | D11 stays (flagged readings left out by default); flags are edge hints (D7) |
+| — | (owner's own finding) B's meter clock runs about 8 h 03 min ahead of A's | Confirmed by L0: 8 h 02 min 53 s, +1.8 ppm (test-files.md) | D19 (clock offset per log, automatic, shown, editable), R12; L3, L6 |
 
 ## Phases and status
 
@@ -87,7 +90,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 
 | Step | What | Status |
 |---|---|---|
-| L0 | Research: standards and methods, other tools' workflows, the owner's files, reusable code; fills research.md, architecture.md, test-files.md | Not started |
+| L0 | Research: standards and methods, other tools' workflows, the owner's files, reusable code; fills research.md, architecture.md, test-files.md | **Done** 2026-12-07: D7, D10, D12 chosen (robust edge detector with schedule fit, IEEE 1241 terminal/independent lines, the plotter's display list and writers); owner's logs: 64 levels of a 6-bit binary differential DAC, B's clock 8 h 02 min 53 s ahead; D18–D21 added, L2–L13 scopes updated |
 | | **Phase 1: engine** (framework-free, tests only) | |
 | L1 | Logs: files → parts → logs (continuation `A0`, `A1`, …), absolute time, flags, selection; synthetic logs with a known answer; harness skeleton | Not started |
 | L2 | Steps: detection, settling, per-visit statistics and filters, settling profile | Not started |
@@ -136,7 +139,8 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 ## Files of this plan
 
 - [decisions.md](decisions.md): every decision with its status and reason (D1 and on).
-- [research.md](research.md): standards, methods, other tools' workflows, the features list with its source (L0).
+- [research.md](research.md): the answers in short and the sources (L0), with [research-methods.md](research-methods.md),
+  [research-steps.md](research-steps.md) and [research-tools.md](research-tools.md) (the features list, R8).
 - [architecture.md](architecture.md): the data model, the pipeline, the worker, what is reused from the site (L0).
 - [performance.md](performance.md): budgets, fixtures, how they are measured.
 - [ux.md](ux.md): the flow, the first minute, interaction rules. [design.md](design.md): the page's look.

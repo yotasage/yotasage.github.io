@@ -3,8 +3,8 @@
 ## The flow
 
 One page, top to bottom (and left to right at desktop width): **Data → Steps → Codes → Results**. Each stage shows
-what it found and what it assumed, as chips with the value ("63 levels · dwell 22.5 min · settling 60 s (auto) ·
-codes 0–62 by voltage · end-point line"). Clicking a chip opens that setting in place. Nothing is a mode the visitor
+what it found and what it assumed, as chips with the value ("64 levels · dwell 22.5 min · settling 1 reading (auto) · B clock +8 h 02 min 53 s · pair A − B ·
+codes 0–63 by voltage · end-point line"). Clicking a chip opens that setting in place. Nothing is a mode the visitor
 cannot leave: every automatic choice has a visible way back to automatic and undo.
 
 ## The first minute

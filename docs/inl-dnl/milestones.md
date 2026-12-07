@@ -32,15 +32,18 @@ owner's files are summarised in test-files.md, and the plan's later steps need n
 ## L1 Logs (engine)
 
 - `lib/inl/types.ts`: Part, Log, Selection, settings types (versioned).
-- `lib/inl/logs.ts`: datasets from `lib/waveforms` → parts (values Float64Array or Float32Array, absolute times,
+- `lib/inl/logs.ts`: datasets from `lib/waveforms` (`streamWaveform` with `precision: 'f64'`, D3) → parts (values Float64Array, absolute times,
   flag mask, source info); grouping into logs by D5 with the reasons kept for the page; editing the grouping; joining
-  parts into one log view without copying more than once; gaps.
+  parts into one log view without copying more than once; gaps; a clock offset (and rate) per log (D19), applied to
+  its times for display and pairing only.
 - `lib/inl/selection.ts`: the chosen range (by time, by run number later), exclusion ranges, flag filter → a sample
   mask (bitset or run list).
 - `lib/inl/synth.ts`: deterministic synthetic staircases (seeded): N codes with a known DNL/INL pattern (binary
   weights with a major-carry error, random), noise, 1/f-like drift, temperature drift, settling exponential,
   occasional outliers and flagged readings, dwell, runs up and down, partial runs, split into files; writes HMC8012
-  text exactly as the owner's instrument does (`hmcText`), and returns the truth.
+  text exactly as the owner's instrument does (`hmcText`), and returns the truth. Also what L0 measured
+  (test-files.md "Generated fixtures"): a P/N pair with mirrored levels, correlated noise and a clock offset, a fast
+  trial run, an all-flagged warm-up visit, transitional readings at edges, noise proportional to the level.
 - Tests: grouping (A0, A1, B0; out-of-order names; a time gap; no date), times across midnight and across files,
   selection masks, synth's truth.
 - `scripts/harness/inl/` with `package.json` (`tsx` only), `npm run check` (unit-free checks of the engine on synth
@@ -51,39 +54,50 @@ files joins back sample for sample.
 
 ## L2 Steps (engine)
 
-- `lib/inl/steps.ts`: the detector of D7 (or L0's choice) in one pass, sliced; settling (auto and fixed), trim,
-  outlier rejection; per visit: start, end, settled range, robust mean, σ, n, n_eff, slope (drift within the visit),
-  flags left out.
+- `lib/inl/steps.ts`: the detector of D7 as specified in research-steps.md §3 (noise scale per block, w automatic,
+  k = 8, minimum step, non-maximum suppression, confirmation, transitional segments, flags as hints, gaps and part
+  boundaries), sliced; the schedule fit (D21); settling (auto and fixed), lead and trail trim, 5σ clipping; per visit:
+  start, end, settled range, robust mean, σ, n, batch-means SE, n_eff, lag-1 ρ, integrated τ, slope (drift within the
+  visit), quality flags, flags left out.
 - `lib/inl/settling.ts`: the average step response (edges aligned, normalised) and the suggested settling time.
 - Tests on synth: every edge found within one sample, no false edge at noise 0.2 LSB, settled means within 3 standard
   errors of the truth, settling time suggestion within 20 % of the synth's time constant × ln(1/tolerance).
 
-Done when: the owner's A0 gives about 1350 s visits with about 63 levels per run (the counts in test-files.md) and
-the settling suggestion is printed by the harness.
+Done when: the owner's A0 and B0 give the edge counts, visit lengths (1349–1350 readings), schedule (1350 s) and
+lead/trail trims (1 and 1 reading) of test-files.md, and the harness prints the settling suggestion.
 
 ## L3 Levels, runs and codes (engine)
 
-- `lib/inl/levels.ts`: clustering visit means into levels (tolerance from the smallest gap between neighbours and the
-  drift), the runs of the staircase (direction, start, partial runs), code assignment (D6: value order, run order, a
-  code log by clock time, typed), non-monotonic and missing-code reports.
-- Tests on synth: up and down runs, partial runs, a non-monotonic code, a missing code, 4-bit to 16-bit code counts
-  (with coarse stepping of a fine DAC), drift of half a step between runs.
+- `lib/inl/levels.ts`: clustering the long visits' means into levels (natural break, short visits matched after,
+  run-position fallback when ambiguous; research-steps.md §6), the runs of the staircase (direction, full or partial
+  with the reason, dwell classes D20, unassigned visits with reasons), code assignment (D6: value order checked
+  against run order, first code, step, direction, typed), non-monotonic and missing-code reports.
+- `lib/inl/pairs.ts` (D18, D19): the clock offset between logs by voting on edge time differences and the median of
+  matched edges (with a rate), the pair suggestion (coinciding edges, mirrored levels), P/N visit pairs by time,
+  per paired visit the matched differential and common mode from paired readings (research-steps.md §9).
+- Tests on synth: up and down runs, partial runs, dwell classes, a non-monotonic code, a missing code, 4-bit to
+  16-bit code counts (with coarse stepping of a fine DAC), drift of half a step between runs; a pair with a known
+  clock offset (found within one reading interval) and its known differential.
 
-Done when: the owner's A0 and B0 give the same level count per run, the runs (full and partial) and codes consistent
-between A and B up to direction.
+Done when: the owner's A0 and B0 give 64 levels, the runs of test-files.md (fast partial, full, partial; dwell
+classes), B's clock offset 28 973 ± 1 s, the pairing k ↔ 63 − k, and the common mode −3.0299 V median.
 
 ## L4 Linearity (engine)
 
-- `lib/inl/linearity.ts`: per code pooled and per run: level, uncertainty (D8); the line (end-point, best fit, ideal),
-  LSB, offset and gain error (in LSB, V and % of full scale), DNL and INL with uncertainty, max |DNL| and |INL| with
-  their codes, monotonicity; "combine runs" (D9); run differences and per-code spread.
+- `lib/inl/linearity.ts`: per code pooled and per run: level, uncertainty (D8, with degrees of freedom); the line
+  (terminal based, independently based, ideal: D10 and research-methods.md §2), LSB, offset and gain error (in LSB,
+  V and % of full scale), DNL and INL with uncertainty, INL in % FS, max |DNL| and |INL| with their codes, RMS DNL,
+  monotonic / inverting / non-monotonic; "combine runs" (D9); run differences and per-code spread. For a pair
+  (D18): the same for P, N and the differential (matched in time by default, pooled separately as the alternative),
+  and the common mode against code.
 - `lib/inl/bitweights.ts`: least-squares bit weights for a binary DAC (and segmented: thermometer MSBs typed), the
   residual INL that weights cannot explain.
 - Harness: an independent numpy script (`scripts/harness/inl/ref.py`) computes the same numbers from the same visit
   table; the check compares within 1e-9 relative (skipped with a note without Python).
 - Tests on synth: INL and DNL within 3 standard errors of the truth; end-point line through the end codes exactly.
 
-Done when: the harness prints A0's and B0's INL/DNL summary (max, at which code) and agrees with numpy.
+Done when: the harness prints A0's, B0's and the differential's INL/DNL summary (max, at which code) matching
+test-files.md and agrees with numpy.
 
 ## L5 Worker (engine)
 
@@ -97,14 +111,15 @@ Done when: 10 M synth samples run with progress and no task over 50 ms on the pa
 
 ## Checkpoint E
 
-The coordinator runs the engine on A0/B0 and writes notes-CPE.md with the numbers (levels, runs, INL/DNL, drift
-between runs) and any decision changed. The work does not wait for the owner.
+The coordinator runs the engine on A0/B0 and writes notes-CPE.md with the numbers (levels, runs, INL/DNL of P, N and
+the differential, the clock offset, the common mode, drift between runs) and any decision changed. The work does not wait for the owner.
 
 ## L6 Page shell and data
 
-Route, `PageHead`, home link, home card and icon, OG image (`public/og/`), status note at the top (honest, kind,
-brief), EN/NB words. Open (picker, drop, paste), the example (D15), the logs panel (parts in order, continuation
-reasons, move/split/join, rename, colour), the overview chart (envelope of the whole log, steps as bands, runs
+Route, `PageHead`, home link, home card and icon, OG image (`public/og/inl-dnl.png`), status note at the top (honest,
+kind, brief), EN/NB words, everything architecture.md §6 lists for check:repo. Moves `fontCss`/`SceneFont` from
+`lib/plotter/scene/figure.ts` to `scene/font.ts` (D12; the plotter's unit tests run). Open (picker, drop, paste), the example (D15), the logs panel (parts in order, continuation
+reasons, move/split/join, rename, colour, the clock offset chip of D19, the P/N pair of D18), the overview chart (envelope of the whole log, steps as bands, runs
 marked, flagged readings marked), the range (drag on the overview, typed clock times, whole log), exclusion ranges,
 flags filter; waits with progress and time left; phone width. Harness `npm run ui` (Edge through `playwright-core`,
 `next start` on 3028) with an area per step.
@@ -114,27 +129,32 @@ Done when: dropping A0 and B0 shows two logs and their overviews with bands in u
 
 ## L7 Steps and codes on the page
 
-Detection settings with the automatic values shown and each override undoable; the settling view (overlaid aligned
-edges, suggested time, the chosen time drawn); the visits table (virtualised; exclude a visit, split, merge); the code
-panel (D6 choices, first code, step, direction, code log file, typed codes); warnings (non-monotonic, missing,
-partial run) as chips that lead to the place.
+Detection settings with the automatic values shown and each override undoable; the schedule (D21) and its off-schedule
+edges; the settling view (overlaid aligned edges, suggested time, the chosen time drawn); the visits table
+(virtualised; exclude a visit, split, merge); runs with their dwell classes (D20); the code panel (D6 choices, first
+code, step, direction, typed codes); the pair panel (mark P and N, swap, matched or pooled separately, the clock
+offset typed or reset); warnings (non-monotonic, missing, partial run, off schedule) as chips that lead to the place.
 
 ## L8 Results
 
 Summary tiles (LSB, offset, gain error, max |DNL|, max |INL|, monotonic, runs used); charts: transfer with the line,
 INL (error bars or bands), DNL (bars with error), histogram of DNL; the per-code table (virtualised, sortable, copy as
 TSV); runs compared (INL per run overlaid, difference to the pooled INL, the code × run map); one code's level over
-time (drift); logs compared (A and B on one INL chart). Hover and keyboard reading of every chart.
+time (drift); logs compared (A and B on one INL chart); for a pair, P, N and the differential side by side and the
+common mode against code; noise against level with its fitted a + b·|V| (F20); up against down runs (F24); limit
+lines from a datasheet with pass/fail per code (F26). Hover and keyboard reading of every chart.
 
 ## L9 Exports and sharing
 
 CSV/TSV (per code, per visit, per run), PNG/SVG/PDF of each chart, a one-page report (PDF and HTML) with the summary,
 the settings, the charts and the source files' names and hashes, a session file (settings and file names, never
-data), a settings link, Open in Plotter (if L0 finds a way in; else a CSV the plotter opens).
+data), a settings link, a Python/numpy script that recomputes the table from the exported visit CSV (F31), and a CSV
+of the levels over time that the plotter opens (L0: the plotter cannot receive data and is frozen until its U6, so a
+direct "Open in Plotter" is a backlog row).
 
 ## L10 Memory
 
-Settings kept per browser; recent logs in IndexedDB with "Continue where you left off"; the storage manager group;
+Settings kept per browser (`inl.*` keys, D17); recent logs in IndexedDB with "Continue where you left off"; the storage manager group;
 clearing it.
 
 ## L11 ADC tests
@@ -146,13 +166,15 @@ from transition levels; synth ADC fixtures; page mode switch (DAC staircase / AD
 ## L12 Drift and reference
 
 A joint model level(code, t) = L(code) + o(t) + g(t)·code with smooth o and g estimated from repeated visits,
-INL before and after; a second log as reference by clock time (ratio or difference, e.g. a reference voltage logged by
+INL before and after; the run difference fitted with bit weights (which bit's weight moved, F19); a time → code file
+for tests that log their codes (lower priority, D6); a second log as reference by clock time (ratio or difference, e.g. a reference voltage logged by
 another meter); an auxiliary column (temperature) with level vs temperature per code.
 
 ## L13 DAC architecture view
 
 Bit and segment weights with uncertainty, the major-carry steps marked on the DNL chart, the residual INL; noise per
-code and the effective resolution; what the result suggests in plain words (with care, as hints).
+code and the effective resolution; the noise of a visit against averaging time (batch means or Allan deviation, F21);
+INL against a 2nd/3rd-order polynomial (F27); what the result suggests in plain words (with care, as hints).
 
 ## L14 Theory, how-to and accessibility
 

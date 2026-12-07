@@ -6,22 +6,160 @@
 in the same folder as continuations: read them by exact name (`A1.CSV`, `A2.CSV`, …, stopping at the first missing
 number), never by listing the folder (OneDrive, CLAUDE.md).
 
-First look (coordinator, 2026-12-07; **Measured** with a scratch script, threshold 5 mV between readings):
+Everything below is **Measured** on 2026-12-07 (step L0) with a scratch Node script outside the repo that read the two
+files by exact path. Clock times are the logs' own (header date + `hh:mm:ss`, the instrument's local time). Levels
+are numbered **0…63 from the most negative voltage** (level 0 ≈ −6.06 V, level 63 ≈ 0 V), the script's own numbering.
+**Owner (2026-12-07):** A and B are the positive (P) and negative (N) outputs of one differential DAC; there is no
+code log; the meter is on auto range and `Overrange` marks readings taken while the signal changed too fast. B's
+meter clock runs 8 h 02 min 53 s ahead of A's (see "The pair" below): times of B below are B's own clock unless
+marked "A clock".
+
+### Format
+
+- 21 header lines: `"Rohde&Schwarz HMC8012 -Log-File"`, `"Date:"; 2026-12-05`, start and stop time, `#ADC Rate;Slow`,
+  `#Input Imp.;10M`, `#Mode;Unlimited`, `#Logging Interval[s];1.000`, `"Actual Count:";141046`, then the column line
+  `"DCV[V];Flag;Timestamp";`. Rows: `-3.066519;;14:59:32:997` (value; flag; `hh:mm:ss:mmm`). A flag is written with a
+  trailing space (`Overrange `). Values have six decimals (1 µV).
+- Read by `lib/waveforms/hmcLog.ts` (D3): X in seconds after the first row, a day added at every step back of more
+  than 12 h (both midnights), `timeOrigin` from the header date, each flag text as its own digital channel.
+
+### Per file
 
 | | A0.CSV | B0.CSV |
 |---|---|---|
-| Instrument | R&S HMC8012, DCV, ADC rate Slow, 10 MΩ, interval 1.000 s, mode Unlimited | same |
 | Size, readings | 3 392 533 B, 141 046 | 3 361 187 B, 140 074 |
-| Header date, start, stop | 2026-12-05, 14:59:32 → 06:10:17 (two midnights: ends 2026-12-07) | 2026-12-05, 23:18:38 → 14:13:11 (ends 2026-12-07) |
-| Timestamps | `hh:mm:ss:mmm`, every step 1 s ± 50 ms, no gaps | same |
-| Flags | 704 `Overrange`, 2 `Clipped` (mostly at the start) | 38 `Overrange`, 1 `Clipped` |
-| Range of values | −6.061 … 0.000 V | −6.063 … 0.000 V |
-| Staircase | 0 V → −6.06 V (falling), about 63 levels of about 97 mV, dwell 1349–1350 s, then repeats; about 1.6 runs; about 1400 s of other levels before the first run | −6.06 V → 0 V (rising), same levels and dwell, about 1.6 runs |
-| Step sizes | mostly 94–98 mV; about 76 mV between −2.99 and −3.07 V (mid-scale: a major-carry step) | same pattern |
+| First and last reading | 2026-12-05 14:59:32 → 2026-12-07 06:10:17 | 2026-12-05 23:18:38 → 2026-12-07 14:13:11 |
+| Interval | 999–1000 ms, no gap over 1.5 s | same |
+| Flags | `Overrange` 704 (one block, readings #306–#1009, 15:04:38–15:16:21: a whole 694-reading visit at −2.9946 V and 10 readings at −3.0135 V, values plausible); `Clipped` 2: #291 at 15:04:23 (−0.4844 V inside a mixed 39-reading stretch) and #68927 at 2026-12-06 10:08:19 (the first reading of a visit, 0.6 mV from its level) | `Overrange` 38 (readings #0–#37, 23:18:38–23:19:15, the first two short visits); `Clipped` 1: #86852 at 2026-12-06 23:26:10, the first reading after the reset from 0 V to −6.06 V (value −4.9965 V, a reading taken during the edge) |
+| Edges found (median-window detector, 10 mV floor) | 147 | 145 |
+| Levels | **64** (not 63): gaps between levels ≥ 74.9 mV; spread inside a level ≤ 0.92 mV | **64**: gaps ≥ 76.1 mV; spread ≤ 1.35 mV |
+| Direction | falling: level 63 (0 V) → level 0 (−6.06 V), then a reset to 0 V | rising: level 0 (−6.06 V) → level 63 (0 V), then a reset to −6.06 V |
+| Dwell | 1349–1350 readings (1350 s); a full run is 64 × 1350 s = 24 h 00 min | same |
 
-L0 completes this table (exact level counts per run, settling, drift of a level between runs, partial runs).
+### Runs and the start of each log
+
+| Log | What | From → to | Levels | Visits × readings |
+|---|---|---|---|---|
+| A | one visit before anything else | 12-05 14:59:32 → 15:03:58 | at −3.0666 V (level 31's place, +1.19 mV from its pooled value) | 1 × 267 |
+| A | warm-up: mixed stretch, an all-`Overrange` visit at −2.9946 V, short mixed visits | 15:03:59 → 15:16:50 | — | 39, 694, 10, 29 readings |
+| A | **fast run** (10 s dwell, partial) | 15:16:51 → 15:23:10 | 62 → 25 | 38 × 10 (then an 18-reading stretch) |
+| A | **run 1, full** | 12-05 15:23:29 → 12-06 15:23:15 | 63 → 0 (−0.000004 → −6.0591 V) | 64 × 1349–1350 |
+| A | **run 2, partial** (log ends inside a visit) | 12-06 15:23:16 → 12-07 06:10:17 | 63 → 24 (0 → −3.7474 V) | 39 × 1350 + 1 × 579 |
+| B | warm-up: two `Overrange` visits (−2.9992 V, −3.0301 V), a mixed 29-reading stretch | 12-05 23:18:38 → 23:19:43 | — | 27, 10, 29 readings |
+| B | **fast run** (10 s dwell, partial) | 23:19:44 → 23:26:03 | 1 → 38 (−5.9615 → −2.4111 V) | 38 × 10 (then an 18-reading stretch) |
+| B | **run 1, full** | 12-05 23:26:22 → 12-06 23:26:09 | 0 → 63 (−6.0592 → +0.0001 V) | 64 × 1349–1350 |
+| B | **run 2, partial** (log ends inside a visit) | 12-06 23:26:10 → 12-07 14:13:11 | 0 → 39 (−6.0605 → −2.3133 V) | 39 × 1350 + 1 × 579 |
+
+So each log has 1 full and 1 partial long run (104 long visits; A also the lone 267-reading visit), and a fast
+partial run with 10-reading visits at the start. The two logs overlap in time from 12-05 23:18 to 12-07 06:10.
+
+### Settling and edge readings
+
+- The first reading after an edge is already settled in the median: (reading − settled)/step = −7.5·10⁻⁵ (about
+  −7 µV of a 97 mV step); readings 1…40 after the edge stay within ±0.03 % of the step, and the median deviation at 5,
+  10, 20, 50, 100, 400, 1000 readings is within ±12 µV (no visible tail).
+- A 5-reading median comes within 1 mV of the settled level at once (0 readings) for every visit; within 0.1 mV after
+  a median of 0, p90 5 (A) / 10 (B), max 17 / 33 readings, and within 1 σ after a median 0, max 5 / 7. These counts are
+  set by the noise (σ up to 0.5 mV), not by settling.
+- **Transitional readings:** the first reading after an edge is more than 3 σ from its level in 8 of 105 (A) and 10
+  of 104 (B) visits (one was flagged `Clipped`); the last reading before an edge in 10 of 105 / 10 of 104. Readings 1–3
+  after an edge: 0 of 105 (A), 1 of 104 (B). So the 1 s reading that spans the edge is the only one affected: the
+  automatic rule should trim **1 reading at the start and 1 at the end** of each visit.
+
+### Noise and per-visit statistics (long visits, after the trim)
+
+| | A0 | B0 |
+|---|---|---|
+| σ per visit | 1.0–1.1 µV at 0 V, rising to 485–497 µV at −6.06 V | 0.6 µV at 0 V, up to about 490 µV |
+| σ model (least squares over visits) | 80.4 ppm × \|V\| − 4.1 µV | 79.6 ppm × \|V\| − 4.3 µV |
+| lag-1 autocorrelation (detrended), median | 0.024 | 0.017 |
+| integrated autocorrelation time τ, median / max | 1.30 / 8.0 | 1.23 / 28.7 |
+| batch means: sd(block means) ÷ (σ/√b) for b = 10, 30, 100 (median) | 1.16, 1.26, 1.52 | 1.15, 1.25, 1.49 |
+| standard error of one visit's mean: σ/√n, with τ | 5.3 µV, 5.9 µV (6·10⁻⁵ LSB) | 7.5 µV, 8.9 µV (9·10⁻⁵ LSB) |
+| slope inside a visit, median \|.\| (max) | 0.017 µV/s (0.19), 22 µV over a visit | 0.027 µV/s (0.15), 36 µV over a visit |
+| settled readings beyond 4 σ / 5 σ (Gaussian expects ≈ 9 / 0.08) | 150 / 20 of 139 141, max 6.0 σ | 136 / 22 of 138 882, max 7.3 σ |
+
+The noise is proportional to the output (about 80 ppm of |V|), so it comes from the DAC or its reference, not from
+the meter (1 µV floor). The batch-means ratio still rises at 100 readings: there is low-frequency (1/f-like) noise, so
+σ/√n_eff from the lag-1 autocorrelation understates a visit's standard error by up to about 1.5×.
+
+### Levels, DNL and INL (pooled over the long visits, weighted by readings)
+
+| | A0 | B0 |
+|---|---|---|
+| Level 0 and level 63 | −6.059106 V, −0.000004 V | −6.059867 V, +0.000073 V |
+| End-point LSB; best-fit LSB | 96.1762 mV; 95.9804 mV | 96.1895 mV; 95.9993 mV |
+| Smallest step | 76.14 mV, levels 31→32 (−3.0678 → −2.9917 V) | 76.54 mV, levels 31→32 (−3.0687 → −2.9922 V) |
+| Next smallest | 88.97 mV (47→48), 89.07 mV (15→16) | 89.38 mV (15→16), 89.39 mV (47→48) |
+| Largest steps | 97.78–97.83 mV (0→1, 4→5, 30→31) | 97.77–97.78 mV (32→33, 0→1, 2→3) |
+| Max \|DNL\| (end-point) | −0.208 LSB at 31→32 | −0.204 LSB at 31→32 |
+| DNL pattern | +0.016 at every odd step, +0.008 at steps ≡ 2 (mod 4), −0.020 at ≡ 4 (mod 8), −0.028…−0.031 at ≡ 8 (mod 16), −0.074/−0.075 at 16 and 48, −0.208 at 32 | the same within 0.005 LSB |
+| Max \|INL\| end-point; best fit | −0.106 LSB at level 32 (+0.102 at 31); 0.105 LSB at 32 | −0.108 at 32 (+0.097 at 31); 0.105 at 32 |
+| 6-bit binary weights fitted to the INL (bits of the level number) | bit errors b0…b5 = +0.016, +0.024, +0.020, +0.030, +0.013, −0.105 LSB; residual rms 1.7·10⁻³ LSB (max 3.5·10⁻³) against an INL rms of 0.058 | +0.016, +0.022, +0.018, +0.031, +0.015, −0.103; residual rms 2.3·10⁻³ (max 3.5·10⁻³) against 0.057 |
+
+64 levels, a mid-scale step 0.2 LSB short and quarter-scale steps 0.07 LSB short, and a superposition fit that
+explains 97 % of the INL point to a **6-bit binary-weighted** DAC (or six binary-weighted bits of a larger one). If the
+full scale is 6.25 V the ideal LSB is 97.656 mV and the gain error is about −1.5 % (an assumption: the full scale is not known).
+
+### Drift between runs (run 2 − run 1, same level, 24.00 h apart)
+
+| | A0 (40 levels in both runs: 24–63) | B0 (40 levels: 0–39) |
+|---|---|---|
+| Levels 32–63 (−2.99 … 0 V) | −27 … +98 µV, median +29 µV | levels 32–39: −13 … +90 µV, median +58 µV |
+| Levels 0–31 (−6.06 … −3.07 V) | levels 24–31: −750 … −891 µV, median −833 µV | −779 … −1349 µV, median −905 µV, growing towards −6.06 V |
+| Largest \|difference\| | 0.891 mV = 0.0093 LSB (level 24) | 1.349 mV = 0.0140 LSB (level 1) |
+
+The lower half (levels 0–31, where bit 5 of the level number is 0) moved by about −0.85 mV against the upper half in
+both logs: a change of the top bit's weight (plus a gain term in B), not an offset or gain change of the whole
+transfer. The fast run and A's first visit (12-05 afternoon) sit +0.8 … +1.4 mV above the pooled levels in the lower
+half, so this half kept moving in the same direction from the start. These differences are 5× (upper half) to 150×
+(lower half) a single visit's standard error: **run-to-run change, not noise, sets the uncertainty** of a pooled level.
+
+### The pair: A = P, B = N of one differential DAC
+
+**Clock offset (Measured by matching edges).** The time differences between every A edge and every B edge, counted
+in 1 s bins, have one clear peak: 120 votes at **B clock − A clock = 28 973 s = 8 h 02 min 53 s** (next best 94). With
+that offset, 145 of 145 B edges and 145 of 147 A edges coincide within 5 s; the 2 unmatched A edges (15:03:59 and
+15:04:38) are in A's warm-up before B's first reading. The matched edges differ by 28 973.000 … 28 974.002 s, median
+28 973.002 s; a linear fit gives +1.8 ppm (about +0.25 s over the 39 h, under the 1 s reading step; residual 0.37 s).
+On A's clock B's first reading is 2026-12-05 15:15:45 (16 min 13 s after A's first, 972 fewer readings) and its last
+2026-12-07 06:10:18 (A's last: 06:10:17). The owner's first look (8 h 02 min 53 s from the first edges, 8 h 02 min 54 s
+from the stop times) is confirmed. Both fast runs start at 15:16:51 on A's clock. 140 073 readings pair up within
+±500 ms (median skew 0 ms).
+
+**Levels pair as k ↔ 63 − k**: whenever A is at level k (counted from the most negative), B is at level 63 − k, for
+all 103 paired long visits.
+
+| | Measured |
+|---|---|
+| Common mode (A + B)/2 per paired visit | −3.0299 V median, −3.03044 … −3.02934 V (1.1 mV range); against the A level it is +0.5 mV at levels 0–13, about +0.2 mV at 16–24, −0.1 mV at 25–44, 0 … +0.2 mV at 45–63 (from −3.03 V) |
+| Noise correlation of paired readings, A against B | r = 0.67 median (0.65–0.78 away from 0 V; about 0 where A sits at 0 V); lag-1 cross-correlation 0.02 |
+| Noise of the difference and of the common mode | σ(A − B) = 0.75 × √(σ_A² + σ_B²); σ((A + B)/2) = 1.20 × ½√(σ_A² + σ_B²): the shared noise is common mode and cancels in the difference |
+| Differential (A − B) levels | 64, from −6.05918 V to +6.05986 V; end-point LSB **192.3658 mV** (2 × 96.18) |
+| Differential DNL | max \|DNL\| −0.206 LSB at step 31→32 (mid-scale); −0.072/−0.073 at quarter scale; the single-ended pattern |
+| Differential INL (end-point) | max \|INL\| 0.104 LSB at code 31, −0.101 at 32 |
+| Matched in time against pooled separately | the differential levels agree within 0.3 µV and the INL within 2·10⁻⁶ LSB, because both logs cover the same visits; they differ in the uncertainty (r = 0.67 is lost when the sides are pooled apart) and whenever one log has visits the other lacks |
+| Run 2 − run 1, same code, matched in time (39 codes) | differential: −0.84 … −0.97 mV for A levels 24–31, +0.80 … +1.36 mV for A levels 32–63; common mode −0.43 mV median (−0.67 … −0.33 mV); A alone +17 µV median, B alone −0.88 mV median |
+
+So between the runs the side that was below the common mode moved by about −0.85 mV (A for A levels 24–31, B for
+A levels 32–63) and the other side stayed within 0.1 mV.
+
+**Flags against edges (Measured).** Of A's 706 flagged readings, 674 are more than 10 readings from any edge (the
+704-reading `Overrange` block of the warm-up, where the readings were steady near −2.99 … −3.01 V) and 7 are within one
+reading of an edge; B: 17 of 39 far from edges (its first visit), 6 within one reading. Inside the long runs each log
+has a single flagged reading, at an edge (`Clipped`). So a flag is a reliable sign of a transitional reading where it
+appears, but almost all edges carry none.
+
+### Timing
+
+The scratch script (plain arrays, a median of 5 per sample, not optimised) read and analysed one log in about
+0.23–0.25 s in Node 26 on the workstation, so B-OWNER (1.5 s for both logs in the browser) has room.
 
 ## Generated fixtures
 
 See [performance.md](performance.md) "Fixtures": made by `lib/inl/synth.ts` with a known INL and DNL, written by the
-harness into a git-ignored folder.
+harness into a git-ignored folder. L0 adds to `synth-owner` what the owner's logs show: 64 codes of a 6-bit binary DAC
+with the bit errors above, noise of 80 ppm × |V| + 1 µV with a 1/f part, one transitional reading at about 10 % of
+the edges, a fast 10-s-dwell partial run and an all-flagged warm-up visit at the start, a weight change of the
+top bit of −0.85 mV between runs, and a **pair**: P and N logs (levels k and 63 − k, common mode −3.03 V, noise
+correlated with r ≈ 0.67) whose meter clocks differ by 8 h 02 min 53 s plus 2 ppm.
