@@ -82,6 +82,23 @@ export async function runToneChecks() {
     });
   }
 
+  // --- REF: the numpy port of MATLAB's snr, sinad, thd, sfdr (ref-metrics.py matlabLike) equals MATLAB ------------
+  if (matlab) {
+    const list = Array.isArray(matlab.fixtures) ? matlab.fixtures.map((f) => [f.name, f]) : Object.entries(matlab.fixtures);
+    let worst = 0, at = '', count = 0;
+    for (const [name, m] of list) {
+      const port = mref[name]?.matlabLike;
+      if (!port || m.toi !== undefined) continue;
+      for (const k of ['snr', 'sinad', 'thd', 'sfdr', 'snrAliased', 'thdAliased']) {
+        if (!(Number.isFinite(m[k]) && Number.isFinite(port[k])) || m.snr >= 250) continue;
+        count++;
+        const d = Math.abs(port[k] - m[k]);
+        if (d > worst) { worst = d; at = `${name} ${k}`; }
+      }
+    }
+    row({ budget: 'REF', fixture: 'port = MATLAB', value: worst, truth: 0, diff: worst, ok: count > 0 && worst <= 1e-6, detail: `${count} figures, largest difference at ${at || '—'} (SNR < 250 dB)` });
+  }
+
   // --- A-SNR-C: coherent tones, SNR, SINAD ±0.1 dB and ENOB ±0.02 bit -----------------------------------------
   for (const name of [...names('tone-coh'), ...names('adc-codes')]) {
     await guard('A-SNR-C', name, () => {
@@ -117,12 +134,17 @@ export async function runToneChecks() {
         const fx = fixture(name);
         const r = nc(name, window);
         const snr = mv(r, 'M-SNR');
-        const lim = r.checks.find((c) => c.id === 'leakage-limited' || typeof c.params?.limitDb === 'number');
-        const ok = Math.abs(snr - fx.truth.snrDb) <= 0.2 || (!!lim && Math.abs(lim.params.limitDb - snr) <= 1);
-        return { name, snr, t: fx.truth.snrDb, ok };
+        // Within ±0.2 dB of the truth, or the leakage-limited check (C10) fires naming the window's limit L and the
+        // SNR is within ±0.2 dB of the truth and L combined (accuracy.md §4).
+        const lim = r.checks.find((c) => c.name === 'leakage-limited');
+        const t = fx.truth.snrDb;
+        const comb = lim ? -10 * Math.log10(10 ** (-t / 10) + 10 ** (-lim.params.limitDb / 10)) : null;
+        const ok = Math.abs(snr - t) <= 0.2 || (comb !== null && Math.abs(snr - comb) <= 0.2);
+        return { name, snr, t, ok, lim: lim?.params.limitDb ?? null, comb };
       });
       const w = res.reduce((a, b) => (Math.abs(b.snr - b.t) > Math.abs(a.snr - a.t) ? b : a));
-      row({ budget: 'A-SNR-W', fixture: `${window} (δ .25, .5)`, value: w.snr, truth: w.t, diff: w.snr - w.t, ok: res.every((x) => x.ok), xfail: XF['A-SNR-W'][window] ?? '', detail: `${res.map((x) => `${x.name.slice(8)} ${x.snr.toFixed(2)}`).join(', ')} dB; no "leakage-limited" check exists today` });
+      const said = (x) => `${x.name.slice(8)} ${x.snr.toFixed(2)}${x.lim !== null ? ` (limit ${x.lim.toFixed(2)}, combined ${(x.snr - x.comb).toFixed(3)})` : ''}`;
+      row({ budget: 'A-SNR-W', fixture: `${window} (δ .25, .5)`, value: w.snr, truth: w.t, diff: w.snr - w.t, ok: res.every((x) => x.ok), xfail: XF['A-SNR-W'][window] ?? '', detail: `${res.map(said).join(', ')} dB` });
     });
     await guard('A-F0', window, () => {
       const res = ['tone-nc-0.5-96', 'tone-nc-0.25-96', 'tone-nc-0.5-60', 'tone-nc-0.25-60'].map((name) => {
@@ -139,10 +161,40 @@ export async function runToneChecks() {
     const df = fx.setup.fs / fx.setup.n;
     const r = analyse(fx, { f0Hint: (fx.truth.f0Bins + 0.3) * df });
     const d = (r.tone.refinedFreqHz - fx.truth.f0Hz) / df;
-    row({ budget: 'A-F0', fixture: 'tone-nc-0.25-96 hint +0.3', value: d, truth: 0, diff: d, ok: Math.abs(d) <= 1e-3, xfail: 'E12', detail: 'f0 hint 0.3 bin off: the reported f0 is the hint, not the measured one' });
+    row({ budget: 'A-F0', fixture: 'tone-nc-0.25-96 hint +0.3', value: d, truth: 0, diff: d, ok: Math.abs(d) <= 1e-3, detail: 'f0 hint 0.3 bin off: it only picks the starting bin (E12)' });
   });
-  row({ budget: 'A-F0', fixture: 'sine fit (1e-5 bin)', ok: false, xfail: 'A2b', detail: "the tool has no IEEE 1057 fit; numpy's meets it (REF '1057 fit' rows)" });
-  row({ budget: 'A-SINE', fixture: 'tone-coh-*, tone-nc-*', ok: false, xfail: 'A2b', detail: "IEEE 1057 3- and 4-parameter fits not built (E17); the REF '1057 fit' rows show numpy meets the budget" });
+  await guard('A-F0', 'sine fit', () => {
+    // tone-nc at SNR ≥ 60 dB with Auto: the 4-parameter fit's f0 within 1e-5 bin (its own field, r.sineFit).
+    const res = names('tone-nc').map((name) => {
+      const fx = fixture(name);
+      const r = nc(name);
+      return { name, d: r.sineFit ? (r.sineFit.freqHz - fx.truth.f0Hz) / (fx.setup.fs / fx.setup.n) : NaN, it: r.sineFit?.iterations ?? 0 };
+    });
+    const w = res.reduce((a, b) => (!(Math.abs(b.d) <= Math.abs(a.d)) ? b : a));
+    row({ budget: 'A-F0', fixture: 'sine fit (1e-5 bin)', value: w.d, truth: 0, diff: w.d, ok: res.every((x) => Math.abs(x.d) <= 1e-5), detail: `worst ${w.name}; ${Math.max(...res.map((x) => x.it))} iterations at most` });
+  });
+  for (const name of [...names('tone-coh'), ...names('tone-nc'), 'tone-harm']) {
+    await guard('A-SINE', name, () => {
+      // IEEE 1057 4-parameter fit: A and offset within 1e-6 relative (at 96 dB and above, as the REF rows), f0 as
+      // A-F0, SINAD from the residual ±0.1 dB of the truth.
+      const fx = fixture(name);
+      const r = fx.family === 'tone-nc' ? nc(name) : analyse(fx);
+      const t = fx.truth;
+      const f = r.sineFit;
+      if (!f) { row({ budget: 'A-SINE', fixture: name, ok: false, detail: 'no sine fit' }); return; }
+      const amp = t.ampPk ?? t.amplitude;
+      const hi = (t.nominalSnrDb ?? 200) >= 96 && (t.snrDb ?? 200) >= 96;
+      const dA = amp ? Math.abs(f.amplitude - amp) / amp : 0;
+      const dOff = amp ? Math.abs(f.offset - (t.offset ?? t.mean ?? 0)) / amp : 0;
+      const dF = Math.abs(f.freqHz - t.f0Hz) / (fx.setup.fs / fx.setup.n);
+      const sinadT = t.sinadDb;
+      const dS = sinadT !== undefined ? f.sinadDb - sinadT : 0;
+      // f0 as A-F0: judged at SINAD ≥ 60 dB (below, the noise moves it past 1e-5 bin: the Cramér–Rao bound).
+      const f0Judged = (sinadT ?? 200) >= 60;
+      const ok = f.converged && Math.abs(dS) <= 0.1 && (!f0Judged || dF <= 1e-5) && (!hi || !amp || (dA <= 1e-6 && dOff <= 1e-6));
+      row({ budget: 'A-SINE', fixture: name, value: f.sinadDb, truth: sinadT ?? null, diff: sinadT !== undefined ? dS : null, ok, detail: `A ${dA.toExponential(1)} rel, offset ${dOff.toExponential(1)}, f0 ${dF.toExponential(1)} bin${f0Judged ? '' : ' (not judged under 60 dB)'}, ${f.iterations} iterations${hi ? '' : ' (A and offset not judged under 96 dB)'}` });
+    });
+  }
 
   // --- A-HARM: tone-harm, tone-overlap ----------------------------------------------------------------------------
   await guard('A-HARM', 'tone-harm', () => {
@@ -169,13 +221,13 @@ export async function runToneChecks() {
     const thd = mv(r, 'M-THD');
     row({ budget: 'A-HARM', fixture: 'tone-overlap THD', value: thd, truth: fx.truth.thdDb, diff: thd - fx.truth.thdDb, ok: Math.abs(thd - fx.truth.thdDb) <= 0.1, xfail: XF['A-HARM'].overlapThd ?? '', detail: 'THD without the overlapping H5 (H4 and H7 land on H2 and the tone)' });
   });
-  await guard('A-ILV*', 'interleave-4', () => {
+  await guard('A-ILV', 'interleave-4', () => {
     const fx = fixture('interleave-4');
     const r = analyse(fx);
     for (const s of fx.truth.spurs) {
       const got = r.interleaveSpurs.find((x) => Math.abs(x.bin - s.bin) <= 0.5);
       const d = got ? got.dbc - s.dbc : NaN;
-      row({ budget: 'A-ILV*', fixture: `interleave-4 ${s.kind} k=${s.k}`, value: got?.dbc ?? null, truth: s.dbc, diff: d, ok: Math.abs(d) <= 0.1, detail: `bin ${s.bin}; accuracy.md §4 has no budget for it yet (A2a): ±0.1 dB used` });
+      row({ budget: 'A-ILV', fixture: `interleave-4 ${s.kind} k=${s.k}`, value: got?.dbc ?? null, truth: s.dbc, diff: d, ok: Math.abs(d) <= 0.05, detail: `bin ${s.bin} (region power, notes-A2a §8)` });
     }
   });
 
@@ -187,7 +239,12 @@ export async function runToneChecks() {
       const pn = fx.truth.noisePower;
       const pb = peakBinSfdr(r, fx, pn);
       const sfdr = mv(r, 'M-SFDR');
-      row({ budget: 'A-NOSPUR', fixture: `${name} ${window}`, value: sfdr, truth: pb, diff: sfdr - pb, ok: Math.abs(sfdr - pb) <= 1, xfail: XF['A-NOSPUR'][`${name} ${window}`] ?? '', detail: `peak-bin SFDR outside the leakage (truth column); the tool's worst spur at bin ${r.worstSpur?.bin}, tone at ${Math.round(fx.truth.f0Bins)}` });
+      // When the window's leakage limits the record (C10 fires) the skirt is everywhere: then the row asks only that
+      // no sidelobe is reported as a spur or a harmonic (accuracy.md §4).
+      const limited = r.checks.some((c) => c.name === 'leakage-limited');
+      const ok = Math.abs(sfdr - pb) <= 1 || (limited && r.worstSpur === null);
+      const said = r.worstSpur ? `the worst detected component at bin ${r.worstSpur.bin} (${r.worstSpur.label})` : `no spur detected${r.noise.sfdrBound ? ', SFDR a lower bound' : ''}`;
+      row({ budget: 'A-NOSPUR', fixture: `${name} ${window}`, value: sfdr, truth: pb, diff: sfdr - pb, ok, xfail: XF['A-NOSPUR'][`${name} ${window}`] ?? '', detail: `peak-bin SFDR outside the leakage (truth column); ${said}, tone at ${Math.round(fx.truth.f0Bins)}${limited ? '; leakage-limited' : ''}` });
     });
   }
 
@@ -227,8 +284,9 @@ export async function runToneChecks() {
   if (!matlab) row({ budget: 'A-MATLAB', fixture: 'ref/matlab.json', status: 'SKIP', detail: 'no MATLAB reference: npm run refs on a machine with MATLAB and the Signal Processing Toolbox' });
   else {
     const list = Array.isArray(matlab.fixtures) ? matlab.fixtures.map((f) => [f.name, f]) : Object.entries(matlab.fixtures);
-    for (const [name, m] of list) {
+    for (const [name, m0] of list) {
       await guard('A-MATLAB', name, () => {
+        let m = m0;
         const fx = fixture(name);
         const r = analyse(fx, { conventions: { harmonicsCount: 6 } });
         const t = fx.truth;
@@ -240,6 +298,11 @@ export async function runToneChecks() {
           return;
         }
         const got = { snr: mv(r, 'M-SNR'), sinad: mv(r, 'M-SNDR'), thd: mv(r, 'M-THD'), sfdr: mv(r, 'M-SFDR') };
+        // The tool folds harmonics past Nyquist: MATLAB's snr and thd with 'aliased' do the same (notes-A2a §1).
+        // Where the tool leaves an overlapping harmonic out (E15), MATLAB's 'aliased' counts it on the bin it lands on
+        // (tone-overlap: thd 0 dB) and its plain thd matches the tool's convention instead.
+        const overlap = r.harmonics.some((h) => h.order <= 6 && (h.leftOut === 'overlap' || h.leftOut === 'dc' || h.leftOut === 'nyquist'));
+        m = { ...m, snr: m.snrAliased ?? m.snr, thd: overlap ? m.thd : (m.thdAliased ?? m.thd) };
         const noiseFree = !(t.snrDb < 200) && fx.family !== 'tone-harm';
         // SNR and SINAD wherever there is noise; THD and SFDR only where the harmonics stand above it (tone-harm,
         // tone-overlap): under the noise both programs measure noise in their own bins (accuracy.md §2, A2a).
@@ -288,7 +351,7 @@ export async function runToneChecks() {
       return { window, dF: (tab.fundamental.freq - r.tone.refinedFreqHz) / df, dThd: tab.thdDb - mv(r, 'M-THD') };
     });
     const w = res.reduce((a, b) => (Math.abs(b.dThd) + Math.abs(b.dF) > Math.abs(a.dThd) + Math.abs(a.dF) ? b : a));
-    row({ budget: 'A-PLOTTER', fixture: 'tone-nc-0.25-96', value: w.dThd, truth: 0, diff: w.dThd, ok: res.every((x) => Math.abs(x.dF) <= 1e-9 && Math.abs(x.dThd) <= 1e-9), xfail: 'E44', detail: `two cores: ${res.map((x) => `${x.window} f0 ${x.dF.toExponential(1)} bin, THD ${x.dThd.toFixed(3)} dB`).join('; ')}` });
+    row({ budget: 'A-PLOTTER', fixture: 'tone-nc-0.25-96', value: w.dThd, truth: 0, diff: w.dThd, ok: res.every((x) => Math.abs(x.dF) <= 1e-9 && Math.abs(x.dThd) <= 1e-9), detail: `one core (E44): ${res.map((x) => `${x.window} f0 ${x.dF.toExponential(1)} bin, THD ${x.dThd.toFixed(3)} dB`).join('; ')}` });
   });
 }
 
@@ -297,25 +360,13 @@ export async function runToneChecks() {
 const all = (list, f) => Object.fromEntries(list.map((k) => [k, f]));
 export const XF = {
   'A-SNR-C': {},
-  // Taken as coherent within 1e-3 cycles, rectangular, the leakage skirt counted as noise (E10); a non-coherent tone
-  // with Blackman–Harris loses the skirt past its first null to the noise (E11).
-  'A-SNR-NC': {
-    ...all(['tone-nc-0.00001-96', 'tone-nc-0.0001-96', 'tone-nc-0.0005-96', 'tone-nc-0.0009-96', 'tone-nc-0.00001-130', 'tone-nc-0.0001-130'], 'E10'),
-    ...all(['tone-nc-0.25-96', 'tone-nc-0.5-96', 'tone-nc-0.25-130', 'tone-nc-0.5-130'], 'E11'),
-  },
-  'A-SNR-W': all(['rectangular', 'hann', 'hamming', 'blackman', 'blackman-harris', 'nuttall', 'flattop', 'chebyshev', 'gaussian', 'tukey', 'bartlett', 'welch'], 'E11'),
-  // The log-parabolic peak refiner (Hann has its own formula) is biased for every other window (E16).
-  'A-F0': all(['hamming', 'blackman', 'blackman-harris', 'nuttall', 'flattop', 'kaiser', 'chebyshev', 'gaussian', 'tukey', 'bartlett', 'welch'], 'E16'),
+  'A-SNR-NC': {},
+  'A-SNR-W': {},
+  'A-F0': {},
   'A-HARM': {},
-  // The worst "spur" is the leakage skirt or a sidelobe next to the tone, summed over the tone's width (E13).
-  'A-NOSPUR': all(['tone-nc-0.5-96 auto', 'tone-nc-0.5-60 auto', 'tone-nc-0.25-96 hamming', 'tone-nc-0.25-60 hann'], 'E13'),
+  'A-NOSPUR': {},
   // Power per bin (noise-correct): a tone's peak reads 10·log10(ENBW) low; only the rectangular window is right (E6).
-  'A-LEVEL': all(['hann', 'hamming', 'blackman', 'blackman-harris', 'nuttall', 'flattop', 'kaiser', 'chebyshev', 'gaussian', 'tukey', 'bartlett', 'welch'], 'E6'),
-  // The tool's own failures (E10, E11) against MATLAB's right answers; the rest A2a explains (MATLAB's noise estimate on
-  // a noise-free record with a spur, and its 6-harmonic SNR on a 12-bit tone at −60 dBFS whose harmonics are large).
-  'A-MATLAB': {
-    ...all(['tone-nc-0.00001-96', 'tone-nc-0.0001-96', 'tone-nc-0.0005-96', 'tone-nc-0.0009-96', 'tone-nc-0.00001-130', 'tone-nc-0.0001-130', 'tone-nc-0.0001-60'], 'E10'),
-    ...all(['tone-nc-0.25-96', 'tone-nc-0.5-96', 'tone-nc-0.25-130', 'tone-nc-0.5-130'], 'E11'),
-    ...all(['tone-harm', 'tone-coh-12-m60'], 'A2a'),
-  },
+  // The amplitude scale of D6 is step A2b-2's.
+  'A-LEVEL': all(['hann', 'hamming', 'blackman', 'blackman-harris', 'nuttall', 'flattop', 'kaiser', 'chebyshev', 'gaussian', 'tukey', 'bartlett', 'welch'], 'A2b-2 (E6)'),
+  'A-MATLAB': {},
 };

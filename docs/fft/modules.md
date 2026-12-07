@@ -25,8 +25,34 @@ plotter's harness (last section).
   `work` points, plan tables included, bit for bit `fftInPlace`; the plotter's alignment), `fftShape`, `realFftShape`,
   `cztShape` (passes and points the stage hook hears), `czt(samples, fs, f1, f2, points)` (on a smooth length). Test
   `fft.test.ts` (direct DFT for every kind; the resumable FFT at any work and its yield count).
-- [tone.ts](../../lib/dsp/tone.ts) (0.7, A1b): `gcd`, `foldFrequency` (moved from lib/fft/metrics/analyze.ts; the
-  FFT tool's analyze.ts and coherent.ts and the plotter's harmonics.ts import them).
+- [tone.ts](../../lib/dsp/tone.ts) (9.9, A1b, A2b-1): `gcd`, `foldFrequency` (the FFT tool, coherent.ts and the
+  plotter's harmonics.ts import them), `kaiserBetaForSidelobe` (Kaiser and Schafer, clamped 0–30), `kaiserEnbw`,
+  `SineFit`, `SINE_FIT_MAX_ITER`, `sineFit3(x, cycles)`, `sineFit4(x, cycles0)` (IEEE 1057, D10: Gauss–Newton on the
+  normal equations, t centred, block sums of 1024 with the angle recurrence re-seeded per block, stop at
+  |Δω| < 1e-13·ω, `converged: false` and the start's 3-parameter fit when the step grows, the residual rises or 8
+  iterations pass; a, b at the first sample). Test `tone.test.ts`.
+- [noise.ts](../../lib/dsp/noise.ts) (4.8, A2b-1): `SPUR_WINDOW` (513), `SPUR_FALSE_ALARM` (0.001), `medianFactor(ν)`
+  (ln 2, Wilson–Hilferty above ν = 2), `shiftCorrelation`, `welchDof(w, K, hop)` (ν = 2·K_eff), `selectInPlace`,
+  `medianInPlace`, `chi2SurvivalEven`, `chi2InverseSurvival`, `spurThreshold(ν, M_U, ENBW)` (D11's q). Tested in
+  `metrics.test.ts`.
+- [estimate.ts](../../lib/dsp/estimate.ts) (7.6, A2b-1): `SpectrumFacts` (a spectrum with its window's sums, first null,
+  prototype, ν, band), `ToneEstimate`, `estimateTone(facts, record, hintBin)` (peak or ±2 bins of the typed f0, E12;
+  fitToneBin; P_s and the floor; D7; `sineFit4` on the record's first 2^20 samples), `MeasureOptions`,
+  `measureSpectrumTone(facts, estimate, options)` (the window's responses, then `measureTone`). The FFT tool
+  (`lib/fft/metrics/tone.ts`, `measure.ts`) and the plotter's `harmonics.ts` both call these (E44).
+- [metrics.ts](../../lib/dsp/metrics.ts) (26.9, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
+  tool and, from A2b-2, the plotter. `FLOOR_REL`, `SNR_MAX_DB`, `REGION_BELOW_FLOOR`, `LEAKAGE_LIMITED_SHARE`, the bin
+  labels `BIN_*`, `WindowResponse` and `windowResponse(w, frac, s1, s2, rect)` (W(j − frac) for every j from one FFT of
+  the modulated window; the rectangular window at frac 0 needs none; the last two kept), `responseAt`, `RegionRule`
+  (D8 extents by binary search on the outer envelope of |W|², at least the main lobe, at most N/64), `ToneMetricsInput`,
+  `BinRegion`, `HarmonicMeasure`, `ToneMetrics`, `measureTone(input, toneResponse, dcResponse)`: DC (one image, P[0]·N·S2/S1²) and the
+  tone (both images) by D8, tone 2 for two-tone records, H2…H from their folded centres (left out at DC, Nyquist, out of
+  band, or when its main lobe meets an earlier component's; otherwise it takes its region's unclaimed and skirt bins), the
+  floor (median ÷ c(ν), clamped at P_s·1e−30), D11's local floor (513 unclaimed bins, exact at the bins over half the
+  threshold of a grid every 256), harmonics under that local floor marked, spurs with their regions, noise with fill (D9),
+  SNR, SINAD, THD, SFDR (or its bound), the leakage left in the unclaimed bins (complex two-image model with the fit's
+  a, b on one DFT, a power sum for Welch) and its limit, and `measureAt(centre)` for IMD products and interleaving spurs.
+  Test `metrics.test.ts`.
 - [windows.ts](../../lib/dsp/windows.ts) (8.1): `WindowKind`, `WindowParams`, `DEFAULT_WINDOW_PARAMS`,
   `WINDOW_CATALOGUE`, `WINDOW_OPTIONS`, `besselI0` (power series, E9), `generateWindow(kind, n, params)` (scipy's
   periodic windows, Chebyshev as `chebwin(N + 1)` without its last point, E1; the last 8 kept by kind, parameter and
@@ -46,9 +72,9 @@ plotter's harness (last section).
 Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`), the signal generator
 (`lib/stimulus/generate.ts`, `fftReal`) and the plotter (A1b): `spectrogram.ts` and `harmonics.ts` (`realFft`,
 windows, `WindowKind`, tone.ts), `xcorr.ts` (`fftSmoothSl`, `nextPow2`), `transfer.ts` (`fftInPlace`, the Hann
-window); `fftSliced.ts` is gone. Left in lib/plotter: harmonics.ts' peak refiners and table (A2b, E44) and
-`miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectrum; not in E44, notes-A1b.md). Tone metrics (`metrics.ts`,
-more of `tone.ts`) come in A2b.
+window); `fftSliced.ts` is gone. Since A2b-1 `harmonics.ts` measures with `estimate.ts` and `metrics.ts` (its peak
+refiners and table are gone; the table step is split in three: tone and sine fit, measurement, table). Left in
+lib/plotter: `miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectrum, notes-A1b.md), for A2b-2.
 
 ## lib/fft/ — the engine (framework-free)
 
@@ -110,13 +136,31 @@ more of `tone.ts`) come in A2b.
 
 ### metrics/
 
-- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (32.9, no growth: split first, E43): `formatSi`
-  (re-export), `MAX_FFT_N` (2^20), `DEFAULT_CONVENTIONS`, `createDefaultSetup`,
-  `runAnalysis(input)` (resample, stats, probe, spectrum, tone, harmonics, spurs, bin sets, SNR/SINAD/THD/SFDR/ENOB,
-  noise density, integrated noise, IMD, interleaving spurs, jitter bound, FoMs, CZT, the time plot, the window view;
-  enters analysisPlan.ts' phases), `analyzeDataset(dataset, signal, setup)`. E6–E19, E26, E35, E36.
-- [metrics/report.ts](../../lib/fft/metrics/report.ts) (19.7): `formatSi(value, unit, digits)`, `ChecksInput`,
-  `buildDiagnosticsChecks` (C1–C12), `MetricsListInput`, `buildMetricsList` (the grouped figures of merit).
+`runAnalysis` split by stage in A2b-1 (E43; architecture.md §8, kept in `metrics/` so the importers stay):
+
+- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (12.9): `formatSi`, `MAX_FFT_N` (re-exports),
+  `DEFAULT_CONVENTIONS` (noise fill on, D9), `createDefaultSetup`, `AnalysisInput`, `runAnalysis(input)` (the stages
+  below in order, entering analysisPlan.ts' phases; the result adds `conditions`, `sineFit`, `leakage`, `noise`, and its
+  `setup.windowParams` are the ones used, Auto's Kaiser β included), `analyzeDataset(dataset, signal, setup)`.
+- [metrics/record.ts](../../lib/fft/metrics/record.ts) (7.0): `MAX_FFT_N`, `PreparedRecord`, `prepareRecord` (time grid,
+  resampling, slice, clean copy, statistics, clipping), `plannedLength`, `buildTimePlotData`.
+- [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (4.6): `SpectrumStage`, `spectrumStage` (Auto: the
+  first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30; a typed window:
+  one spectrum), `cztStage`.
+- [metrics/tone.ts](../../lib/fft/metrics/tone.ts) (4.2): `ToneEstimate` (lib/dsp's with `f0Hz`), `transformLength`,
+  `spectrumDof`, `bandBins`, `spectrumFacts`, `estimateTone` (lib/dsp/estimate.ts on the first pass, the typed f0 as
+  a start bin), `autoWindow` (D8, with its `WindowReason`).
+- [metrics/measure.ts](../../lib/fft/metrics/measure.ts) (7.3): `Measured`, `fullScalePower`, `toneInfo`,
+  `measureSpectrum` (lib/dsp/metrics.ts on the analysed spectrum → ToneInfo, HarmonicInfo with `counted`, `underNoise`,
+  `leftOut`, `bins`, SpurInfo with `bins`, `peakBinDbc`, BinSets, the noise mask, LeakageLimit, NoiseAccount).
+- [metrics/twoTone.ts](../../lib/fft/metrics/twoTone.ts) (4.5): `twoToneStage` (second tone, IMD2, IMD3, OIP3, IIP3 by
+  region power), `interleaveStage` (offset and gain/timing spurs by region power, notes-A2a §8).
+- [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `formatSi`, `ChecksInput`, `buildDiagnosticsChecks`
+  (C1–C12; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
+  setting fixes it, an `action` id: `CheckAction` in types.ts).
+- [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (14.7): `MetricsListInput`, `buildMetricsList` (the
+  grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)", HD "≤" under the
+  noise or the reason it is left out, THD "includes noise").
 - [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,
   `AnalysisPlanInput`, `PlannedPhase`, `analysisPlan(p)` (each phase's share by a measured cost model),
   `enterPhase(plan, name)`.

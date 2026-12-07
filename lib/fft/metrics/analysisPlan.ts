@@ -18,7 +18,7 @@ export interface AnalysisPlanInput {
   /** The record's samples. */
   n: number;
   estimator: 'dft' | 'welch' | 'czt';
-  /** The DFT's Hann probe for the Auto window. */
+  /** Auto's first pass with Kaiser β 30 (D8). */
   probe: boolean;
   welchSegments: number;
   welchOverlap: number;
@@ -58,12 +58,15 @@ export function analysisPlan(p: AnalysisPlanInput): Map<AnalysisPhaseName, Plann
   if (p.resample) parts.push(['resample', NS_SAMPLE_RESAMPLE * p.rows, 0, 0]);
   parts.push(['stats', NS_SAMPLE_STATS * p.n, 0, 0]);
   const dft = realFft(p.n);
-  if (p.estimator === 'dft' && p.probe) parts.push(['probe', dft.cost, dft.stages, dft.points]);
+  // Auto's first pass (Kaiser β 30, notes-A2a §4) is the same transform as the spectrum.
+  if (p.estimator !== 'welch' && p.probe) parts.push(['probe', dft.cost, dft.stages, dft.points]);
   let bins: number;
   if (p.estimator === 'welch') {
     const w = welchLayout(p.n, p.welchSegments, p.welchOverlap);
     const seg = realFft(w.segLen);
-    parts.push(['spectrum', w.count * (seg.cost + NS_SAMPLE_WINDOW * w.segLen), 0, 0]);
+    const cost = w.count * (seg.cost + NS_SAMPLE_WINDOW * w.segLen);
+    if (p.probe) parts.push(['probe', cost, 0, 0]);
+    parts.push(['spectrum', cost, 0, 0]);
     bins = w.segLen / 2;
   } else {
     parts.push(['spectrum', dft.cost + NS_SAMPLE_WINDOW * p.n, dft.stages, dft.points]);

@@ -229,6 +229,101 @@ export interface ToneInfo {
   freqErrBins: number;
 }
 
+/** The IEEE 1057 4-parameter sine fit of the record (D10), x ≈ A·cos(2π f0 t + φ) + offset. */
+export interface SineFitInfo {
+  freqHz: number;
+  /** Cycles in the fitted samples. */
+  cycles: number;
+  amplitude: number;
+  offset: number;
+  /** Phase at the first fitted sample (rad), of A·cos(2π f0 t + φ). */
+  phaseRad: number;
+  /** SINAD from the residual's mean square (dB). */
+  sinadDb: number;
+  iterations: number;
+  converged: boolean;
+  /** Samples fitted: the analysed record, or its first 2^20 samples in Welch mode. */
+  samples: number;
+}
+
+/** Why the window is the one used: typed, or chosen by Auto (D8). */
+export interface WindowReason {
+  id: 'fixed' | 'auto-coherent' | 'auto-kaiser';
+  /** auto-coherent: the rectangular window's leakage (dBc, total) and how far it is under the noise (dB). */
+  leakageDbc?: number;
+  marginDb?: number;
+  /** auto-kaiser: the window's highest sidelobe (dB, negative), 10 dB under the noise floor. */
+  sidelobeDb?: number;
+}
+
+/** The conditions a result was measured under (shown with the numbers and written into exports). */
+export interface AnalysisConditions {
+  estimator: EstimatorKind;
+  /** Transform length: the record (DFT, CZT) or a Welch segment. */
+  transformN: number;
+  recordN: number;
+  segments: number;
+  overlap: number;
+  window: ResolvedWindowKind;
+  kaiserBeta: number | null;
+  windowReason: WindowReason;
+  enbwBins: number;
+  /** Degrees of freedom of a bin: 2 for one DFT, 2·K_eff for Welch. */
+  dof: number;
+  bandHz: [number, number];
+  /** Harmonics H2…H counted; MATLAB's thd and snr count 6 including the fundamental. */
+  harmonics: number;
+  noiseFill: boolean;
+  floor: {
+    /** Noise floor per bin (unit², median of the unclaimed bins ÷ c(ν)). */
+    perBin: number;
+    /** Fewer unclaimed bins than 64·ENBW: the floor's ±1 dB is not met. */
+    fewBins: boolean;
+    /** Spur threshold over the local floor (D11) and its false-alarm probability per record. */
+    spurFactor: number;
+    falseAlarm: number;
+  };
+  tone: {
+    estimator: 'sine-fit-4' | 'fit-tone-bin' | 'integer-bin';
+    /** D7: coherent by the rectangular window's leakage under 1 % of the noise, by the offset within 3σ, or not. */
+    coherentBy: 'leakage' | 'offset' | null;
+    /** Offset from the nearest bin (bins), its standard deviation, and the rectangular window's leakage (dBc). */
+    deltaBins: number;
+    sigmaDeltaBins: number;
+    leakageDbc: number;
+    fitConverged: boolean | null;
+    fitIterations: number;
+    fitSamples: number;
+    /** The typed f0 picked only the starting bin (E12). */
+    hintStart: boolean;
+  };
+}
+
+/** The leakage a window leaves in the noise bins and the SNR limit it sets (notes-A2a §4). */
+export interface LeakageLimit {
+  /** Leakage power in the unclaimed bins (unit²). */
+  power: number;
+  /** The SNR the window can show at most (dB): 10·log10(P_s·M_U/(L_u·M)). */
+  limitDb: number;
+  fires: boolean;
+}
+
+/** Noise accounting (D9) and SFDR details. */
+export interface NoiseAccount {
+  floorPerBin: number;
+  fillDensity: number;
+  noisePower: number;
+  bandBins: number;
+  unclaimedBins: number;
+  claimedBins: number;
+  thdIncludesNoise: boolean;
+  /** SNR over 250 dB: "> 250 dB (no noise in the record)". */
+  snrCapped: boolean;
+  /** No component above the noise: SFDR is a lower bound from the largest unclaimed bin. */
+  sfdrBound: boolean;
+  sfdrPeakBinDbc: number;
+}
+
 export interface HarmonicInfo {
   order: number;
   idealFreqHz: number;
@@ -238,7 +333,15 @@ export interface HarmonicInfo {
   power: number;
   dbc: number;
   dbfs: number | null;
+  /** "the fundamental", "DC", "H2", "tone 2", "at DC" or "at Nyquist" when it is left out of THD (E15). */
   overlappedWith: string | null;
+  /** Summed into THD and SINAD. */
+  counted: boolean;
+  /** Its region power is under the noise: shown as "≤ X dBc", still summed (THD then includes noise). */
+  underNoise: boolean;
+  leftOut: 'overlap' | 'dc' | 'nyquist' | 'band' | null;
+  /** Its bins (D8). */
+  bins: [number, number];
 }
 
 export interface SpurInfo {
@@ -250,6 +353,9 @@ export interface SpurInfo {
   isHarmonic: boolean;
   harmonicOrder: number | null;
   label: string;
+  /** Its bins (D8) and its peak bin's level (dBc against the tone's peak bin). */
+  bins: [number, number];
+  peakBinDbc: number;
 }
 
 export interface InterleaveSpur {
@@ -297,10 +403,23 @@ export interface MetricValue {
 
 export type CheckLevel = 'info' | 'warn' | 'error';
 
+/** The setting that fixes what a check found, for the page to offer as a button. */
+export type CheckAction =
+  | 'window-auto'
+  | 'coherent-setup'
+  | 'harmonics-count'
+  | 'full-scale'
+  | 'two-tone'
+  | 'resample'
+  | 'record-clean';
+
 export interface CheckResult {
   id: string;
   level: CheckLevel;
   params: Record<string, number | string>;
+  /** A stable name (C10: 'leakage-limited'). */
+  name?: string;
+  action?: CheckAction;
 }
 
 export interface SpectrumView {
@@ -369,6 +488,11 @@ export interface AnalysisResult {
   };
   /** The window in use: figures, exact response, tone-bin offsets and time overlays (FW1). */
   windowView?: WindowView;
+  /** What the numbers were measured under (D7–D11). */
+  conditions: AnalysisConditions;
+  sineFit: SineFitInfo | null;
+  leakage: LeakageLimit;
+  noise: NoiseAccount;
   /** Zoom FFT / CZT spectrum when estimator === 'czt'. */
   cztView?: {
     freqs: Float64Array;

@@ -92,7 +92,8 @@ describe('O3c: FFT analysis progress', () => {
         at = ph.to;
       }
       assert.ok(Math.abs(at - 1) < 1e-9, estimator);
-      assert.equal(plan.has('probe'), estimator === 'dft');
+      // Auto's first pass (Kaiser β 30) runs for every estimator (notes-A2a §4).
+      assert.equal(plan.has('probe'), true);
       assert.equal(plan.has('czt'), estimator === 'czt');
       assert.equal(plan.get('spectrum')!.stages > 0, estimator !== 'welch');
     }
@@ -130,8 +131,9 @@ describe('O3c: FFT analysis progress', () => {
     const ds = dataset(n);
     const r = counted(() => analyzeDataset(ds, SIG, createDefaultSetup({ fs: 1e8, n, estimator: 'dft' })));
     const stages = r.reports.filter((x) => x.count?.unit === 'stages');
-    // The Auto window's Hann probe and the spectrum: 17 stages each.
-    assert.equal(stages.length, 2 * realFftStages(n));
+    // Auto's first pass (Kaiser β 30) and the spectrum, a real FFT each; one when Auto keeps the first pass (β 30).
+    const ffts = r.value.conditions.kaiserBeta === 30 ? 1 : 2;
+    assert.equal(stages.length, ffts * realFftStages(n));
     assert.ok(r.reports.at(-1)!.done >= 0.95);
   });
 });

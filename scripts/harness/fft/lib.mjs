@@ -55,7 +55,7 @@ const line = (r) =>
 
 /** Prints the table (all rows, or with --summary only FAIL, XPASS and the counts) and returns the number of FAILs. */
 export function printTable(t0) {
-  const order = ['A-WIN', 'A-FACTS', 'A-FFT', 'A-SNR-C', 'A-SNR-NC', 'A-SNR-W', 'A-HARM', 'A-NOSPUR', 'A-F0', 'A-SINE', 'A-DENS', 'A-LEVEL', 'A-IMD', 'A-RESAMPLE', 'A-MATLAB', 'A-PLOTTER', 'A-READ', 'A-EXPORT', 'A-ILV*', 'REF', 'HOSTILE', 'SEC'];
+  const order = ['A-WIN', 'A-FACTS', 'A-FFT', 'A-SNR-C', 'A-SNR-NC', 'A-SNR-W', 'A-HARM', 'A-NOSPUR', 'A-F0', 'A-SINE', 'A-DENS', 'A-LEVEL', 'A-IMD', 'A-RESAMPLE', 'A-MATLAB', 'A-PLOTTER', 'A-READ', 'A-EXPORT', 'A-ILV', 'REF', 'HOSTILE', 'SEC'];
   const rank = (b) => { const i = order.indexOf(b); return i < 0 ? order.length : i; };
   const sorted = rows.map((r, i) => [r, i]).sort((a, b) => rank(a[0].budget) - rank(b[0].budget) || a[1] - b[1]).map((x) => x[0]);
   const summary = ARGS.has('--summary');
@@ -70,7 +70,7 @@ export function printTable(t0) {
   const budgets = new Set(rows.map((r) => r.budget));
   // A full run must give every budget of accuracy.md §4 a row (a run with --only checks a part).
   const partial = [...ARGS].some((a) => a.startsWith('--only='));
-  const missing = partial ? [] : order.filter((b) => b.startsWith('A-') && b !== 'A-ILV*' && !budgets.has(b));
+  const missing = partial ? [] : order.filter((b) => b.startsWith('A-') && !budgets.has(b));
   if (missing.length) console.log(`!! budgets without a row: ${missing.join(', ')}`);
   for (const r of rows.filter((x) => x.status === 'FAIL' || x.status === 'XPASS')) console.log(`!! ${r.status} ${r.budget} ${r.fixture}: ${r.detail}`);
   return count('FAIL') + missing.length;

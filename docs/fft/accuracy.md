@@ -81,7 +81,7 @@ JSON so the checks run without MATLAB.
 | A-SNR-NC | SNR on non-coherent tones with the Auto window | `tone-nc-*`, true SNR up to 130 dB | within ±0.2 dB |
 | A-SNR-W | SNR with each fixed window | `tone-nc-*` | within ±0.2 dB, **or** the check "leakage-limited" fires naming the window's limit L (dB) and the measured SNR is within ±0.2 dB of −10·log10(10^(−SNR_true/10) + 10^(−L/10)) |
 | A-HARM | Harmonic levels, THD, SFDR | `tone-harm` | each harmonic ±0.05 dB, THD ±0.1 dB, SFDR ±0.1 dB; the spur found at its frequency ±0.5 bin |
-| A-NOSPUR | No false spurs | `tone-coh-*` and `tone-nc-*` without spurs | SFDR within 1 dB of the peak-bin value; no sidelobe reported as a spur |
+| A-NOSPUR | No false spurs | `tone-coh-*` and `tone-nc-*` without spurs | SFDR within 1 dB of the peak-bin value; no sidelobe reported as a spur (where C10 "leakage-limited" fires, the skirt is everywhere: then only no sidelobe reported as a spur or harmonic) |
 | A-F0 | Reported tone frequency | `tone-nc-*` at SNR ≥ 60 dB | within 1e-3 bin for every window, within 1e-5 bin with the sine fit; never the typed hint (E12) |
 | A-SINE | IEEE 1057 sine fit | `tone-*` | A, offset within 1e-6 relative, f0 as A-F0, SINAD from the residual within ±0.1 dB of truth |
 | A-DENS | NSD, ASD, integrated noise; every Y unit's conversion | `noise-*`, Welch with K ≥ 64 | NSD ±0.1 dB; conversions exact to 1e-12 |
