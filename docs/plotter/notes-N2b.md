@@ -1,0 +1,77 @@
+# Plotter N2b: sweeps and corners, the page
+
+Step N2b of [milestones-2.md](milestones-2.md) "N2" (BL221), on N2a's engine ([notes-N2a.md](notes-N2a.md)): a family
+of runs on the page. Done 2026-12-07; with it N2 is done.
+
+## What the visitor gets
+
+- **Opening.** An LTspice `.raw` opened together with its `.log` (same base name, any order, one pick) is one unit:
+  `rtbFiles.ts` pairs them and the `.log` goes to the reader as the `companion`, so the runs carry the stepped
+  parameters' values (`r=4.7k`). A `.raw` alone opens as before with runs named `run 1…n`; the Runs part says so and
+  that opening the `.log` with it gives the values. `.log` is in every Open dialog's list.
+- **Drawing.** A family (two runs or more, analog, outside Bar and Stem) is drawn run by run: each shown run is a
+  path of its own over that run's samples only (`traceRunSeries`: a view of the run with its own pyramid, so the
+  per-pixel reduction works within a run, whose X rises even though the record's goes back at each run start). Never a
+  line from one run's end to the next run's start, on the canvas, in PNG, SVG and PDF (all drawn from the one display
+  list), in the hover emphasis and in the overview minimap. Python/TikZ code exports still take the whole record as
+  one series (BL235).
+- **Colour by parameter.** By default the runs are coloured by the first stepped parameter on viridis (positions on a
+  log scale when every value is positive and they span a decade), cut to the part that reads on the canvas
+  ([0, 0.82] light, [0.2, 1] dark). Inspector › Trace › Appearance › Runs › Colour by: any stepped parameter, the run
+  number, or the trace's own colour (the way back, "No forced modes"). With the legend shown, a colour scale box in
+  the lane's upper corner away from the legend names the parameter and lists each shown run's value with its colour
+  (past 8 shown runs: a ramp with the lowest, middle and highest value).
+- **Show and hide runs.** A box per run (the first 200 listed), Show all, Hide all. The hidden runs are
+  `TraceConfig.sweepView.hidden` and go to the jobs as `params.sweep.runs`.
+- **Envelope band.** A box turns it on: the page asks the data worker's `sweepEnvelope` over the whole record for the
+  shown runs (its wait in the status line with progress and time left, and a busy note under the box); the core keeps
+  the answer (`sweepCache.ts`), the page asks for the frame again (`plotHost.redraw()`), and the scene shades where two
+  runs or more count, reduced to pixel columns, in the trace's colour at 16 % under the runs.
+- **Run table.** In the dock's Measurements tab, for the active family: a row per shown run with its parameter values
+  and low, high, amplitude, rise 10–90 %, fall 90–10 %, frequency, overshoot and settling (`sweepTable`, whole runs),
+  with its busy note; Copy table writes tab-separated text, full precision, units in the header.
+- **Join as family.** When two or more open files (not already families) have the same X unit and analog channels,
+  the Data tab shows "Join as family" (and the palette "Join n open files as one family"): the core joins them
+  (`joinRuns` message, studioJobs.ts `joinedDataset`), one run per file named by its run label; the family's traces
+  take the first file's lanes, colours and widths, the files' own traces are hidden. One undo entry (the joined
+  dataset stays in the Data tab, as a sliced digital one does).
+- **Undo and the palette.** Each change (a run, Show/Hide all, Colour by, the envelope, Join) is one undo entry with
+  its own label. The palette lists Show every run (when some are hidden), Show/Hide the envelope band, Colour the runs
+  by each other choice, and Join. The Runs part lives in the Inspector, which the phone layout shows as its sheet.
+
+## Decisions
+
+- The view of a family is part of the trace (`sweepView`), stored with the workspace and the autosave and read back by
+  `sweepViewOf` (unknown fields dropped, indices cut to integers); absent means the defaults, so older files are
+  unchanged.
+- The band is not data in the document: the page runs the job (so the wait is shown) and the core draws from its
+  cache, keyed by channel array, runs and transform; exports in the worker reuse it. An export before the job has
+  answered has no band.
+- The scale box is placed with the legend's visibility and away from it rather than inside the legend box, so the
+  legend's layout and hit testing (interaction.ts) stay as they are.
+- `core.ts` was 40.5 kB: the join lives in `studioJobs.ts`, the core only adds the dataset (`added`, shared with Slice to
+  digital).
+
+## Checks
+
+- Unit tests `lib/plotter/sweepView.test.ts` (3): defaults and colouring, the stored view; each run its own path in the
+  display list (X never goes back within a path, one run's level per path, hidden runs left out, the trace colour on
+  request); the band only once an envelope is kept.
+- Harness `ui-sweep.mjs`, areas `sweep` (8 checks) and `sweepnb` (6, Norwegian), against LTspice's
+  `ltspice_step4.raw` + `.log` (fixtures/out/real, made by `npm run real`; SKIP without them):
+  - the family opens with the `.log`'s values (`r=1k, r=2k, r=4.7k, r=10k`, read from the `.log` here on its own);
+  - runs drawn apart: in the V(out) lane at t = 1 ms, 0 trace pixels where the line from a run's end (4 ms) back to the
+    next run's start (0 V) would pass, 14 px on the 10k run's own line just above (the control);
+  - envelope: 603 grid points, the core's answer (harness hook `window.__plotter.analyse`) equal to a brute-force min
+    and max of the runs computed from the file to 0 (largest difference 0.0e+0), counts equal, the band drawn (about
+    111 000 px change), Undo turns it off;
+  - run table: 4 rows × 8 measurements equal to `computeWaveformMeasurements` per run (1e-9 relative), Copy table gives
+    5 lines of 10 tab-separated fields; hiding run 2 leaves 3 rows, one Undo 4 again;
+  - the `.raw` alone: `run 1…4`; Join as family on the four synthetic RC files of fixtures/sweeps.mjs: one family of 4
+    runs, the files' traces hidden, one Undo shows them again.
+- Fixed on the way: the core's analysis cache key (`keyString`) left out `params.sweep`, so an envelope or run table
+  for some runs answered with the cached one for every run.
+- `UI_ONLY=sweep,sweepnb,load,legend,export,multi,current`: 68 PASS, 0 FAIL. Full `npm run ui`: 637 PASS, 0 FAIL, 20 NOTE (1199 s). `npm run typecheck`,
+  `npm test` (772 pass) and `npm run check:repo` pass. `npm run perf -- --only B-JS`: 274.8 kB gzip (budget 282 kB).
+- Left open: BL234 (hover, snap and cursors read the whole record, not the run under the pointer), BL235 (Python and
+  TikZ exports draw a family as one series).

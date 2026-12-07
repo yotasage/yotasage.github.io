@@ -1,5 +1,5 @@
 /**
- * Rohde & Schwarz RTB2000 header and data pairs on the page (N1r-b), loaded by `fileLoad.ts` with `await import` only
+ * Rohde & Schwarz RTB2000 header and data pairs on the page (N1r-b; N2b: also an LTspice `.raw` with its `.log`), loaded by `fileLoad.ts` with `await import` only
  * when a file with an RTB name is opened or the core refuses one (`code` 'rsRtb'), so neither the pairing nor its
  * words are in the plotter's first load (P5). Importing it registers the words (`plotter.rsRtb.*`,
  * lib/ui/i18nRegister/plotterRtb.ts).
@@ -40,6 +40,20 @@ export async function pairFiles(files: readonly File[]): Promise<OpenUnit[]> {
     const d = tekData.get(key);
     if (d === undefined) return;
     tekData.delete(key);
+    pairs.push({ header: i, data: d });
+  });
+  // N2b: an LTspice `.raw` and the `.log` of the same base name (a stepped run's parameter values, the `companion`).
+  const taken0 = new Set(pairs.flatMap((p) => [p.header, p.data]));
+  const logs = new Map<string, number>();
+  files.forEach((f, i) => {
+    if (!taken0.has(i) && /\.log$/i.test(f.name)) logs.set(f.name.slice(0, -4).toLowerCase(), i);
+  });
+  files.forEach((f, i) => {
+    if (taken0.has(i) || !/\.raw$/i.test(f.name)) return;
+    const key = f.name.slice(0, -4).toLowerCase();
+    const d = logs.get(key);
+    if (d === undefined) return;
+    logs.delete(key);
     pairs.push({ header: i, data: d });
   });
   const at = new Map<number, OpenUnit>();

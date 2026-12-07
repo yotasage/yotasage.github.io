@@ -41,7 +41,7 @@ import { waveformLimits, withWaveformLimits } from '../../waveforms/limits';
 import { LoadCancelledError } from '../../waveforms/stream';
 import { exportJob, type ExportOut } from './exportRun';
 import { shellOf } from '../data/shell';
-import { formulaOutcome, slicedDigitalDataset, type FormulaOutcome } from './studioJobs';
+import { formulaOutcome, joinedDataset, slicedDigitalDataset, type FormulaOutcome } from './studioJobs';
 import { checkRequest } from './checkRequest';
 import { runRecent, type RecentCore } from './recentJobs';
 import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
@@ -198,6 +198,8 @@ export class DataCore {
       case 'sliceDigital':
         this.sliceDigital(m);
         return;
+      case 'joinRuns':
+        return this.joinRuns(m);
       case 'idle':
         this.idles.push(m.seq);
         break;
@@ -461,9 +463,20 @@ export class DataCore {
     } catch (err) {
       return this.error(m.job, 'slice', err instanceof Error ? err.message : String(err));
     }
-    this.addDataset(ds, m.job);
-    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: ds.id } });
+    this.added(m.job, ds);
+  }
+
+  private added(job: number, ds: PlotDataset): void {
+    this.addDataset(ds, job);
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job, key: null, value: { datasetId: ds.id } });
     this.kick();
+  }
+
+  // N2b (studioJobs.ts)
+  private joinRuns(m: Msg<'joinRuns'>): void {
+    const ds = joinedDataset(m.datasetIds.map((id) => this.datasets.get(id)?.ds), m.datasetId, m.name);
+    if (typeof ds === 'string') return this.error(m.job, 'join', ds);
+    this.added(m.job, ds);
   }
 
   private slice(m: Msg<'slice'>): void {
@@ -890,7 +903,7 @@ const traceKey = (tr: ResolvedTrace): string => {
   return `${tr.config.datasetId}/${tr.config.channelId}/${t ? `${t.xOffset},${t.gain},${t.offset}` : ''}`;
 };
 
-/** The cache key of an analysis: its JSON with the members in a fixed order. */
+/** The cache key of an analysis: its JSON with the members in a fixed order (N2b: and the runs chosen). */
 export function keyString(k: AnalysisKey): string {
-  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null, k.params?.send ?? null, k.params?.edges ?? null, k.params?.align ?? null, k.params?.xcorr ?? null]);
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, ...(['eye', 'regression', 'at', 'send', 'edges', 'align', 'xcorr', 'sweep'] as const).map((p) => k.params?.[p] ?? null)]);
 }

@@ -41,7 +41,7 @@ const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
 const BYTE_ORDERS: readonly ByteOrder[] = ['le', 'be'];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export', 'packets', 'slow',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'joinRuns', 'minimap', 'export', 'packets', 'slow',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -477,6 +477,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
     }
     case 'sliceDigital':
       return done(s, { v, type, job: s.count('job'), traceId: s.id('traceId') ?? '', datasetId: s.id('datasetId') ?? '', channelId: s.id('channelId') ?? '' });
+    case 'joinRuns':
+      return done(s, { v, type, job: s.count('job'), datasetIds: s.ids('datasetIds', WORKSPACE_LIMITS.maxDatasets), datasetId: s.id('datasetId') ?? '', name: s.str('name', WORKSPACE_LIMITS.maxLabel) });
     case 'minimap': {
       const size = s.sub('size');
       const w = size ? size.num('w', 1, L.maxSide) : NaN;

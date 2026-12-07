@@ -5,7 +5,8 @@
  */
 
 import { axisSorted } from '../data/timeAxis';
-import { traceAxis, traceLength, traceSeries, traceTimeAt, traceValueAt, traceXRange, traceYRange } from '../traceData';
+import { traceAxis, traceLength, traceRunSeries, traceSeries, traceTimeAt, traceValueAt, traceXRange, traceYRange } from '../traceData';
+import { isFamily, shownRuns } from '../sweepView';
 import type { ResolvedTrace } from '../types';
 import type { Ctx2D } from './ctx';
 
@@ -63,7 +64,7 @@ export function renderMinimap(ctx: Ctx2D, traces: ResolvedTrace[], w: number, h:
 
   for (const tr of shownTraces) {
     ctx.globalAlpha = 0.72;
-    if (!axisSorted(traceAxis(tr))) {
+    if (!axisSorted(traceAxis(tr)) && !isFamily(tr.sweep)) {
       ctx.fillStyle = tr.config.color;
       const n = traceLength(tr);
       const step = Math.max(1, Math.ceil(n / 4000));
@@ -74,14 +75,16 @@ export function renderMinimap(ctx: Ctx2D, traces: ResolvedTrace[], w: number, h:
       }
       continue;
     }
-    const { xs, ys } = traceSeries(tr, fullRange[0], fullRange[1], Math.min(260, w), 4);
-    if (xs.length < 2) continue;
     ctx.strokeStyle = tr.config.color;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    for (let i = 0; i < xs.length; i++) {
-      if (i === 0) ctx.moveTo(px(xs[i]), py(ys[i]));
-      else ctx.lineTo(px(xs[i]), py(ys[i]));
+    // N2b: a family of runs, each shown run its own line (never joined to the next run's start).
+    for (const k of isFamily(tr.sweep) ? shownRuns(tr.sweep, tr.config.sweepView) : [-1]) {
+      const { xs, ys } = k < 0 ? traceSeries(tr, fullRange[0], fullRange[1], Math.min(260, w), 4) : traceRunSeries(tr, k, fullRange[0], fullRange[1], Math.min(260, w), 4);
+      for (let i = 0; i < xs.length; i++) {
+        if (i === 0) ctx.moveTo(px(xs[i]), py(ys[i]));
+        else ctx.lineTo(px(xs[i]), py(ys[i]));
+      }
     }
     ctx.stroke();
   }
