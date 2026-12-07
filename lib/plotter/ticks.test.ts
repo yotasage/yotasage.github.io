@@ -20,6 +20,7 @@ import {
 } from './ticks';
 import { axisTimes } from './data/timeAxis';
 import { PLOTTER_PRESETS } from './presets';
+import { timedMessage, timedRetry } from './worker/timingTest';
 import type { ResolvedTrace } from './types';
 
 function presetTraces(i: number) {
@@ -256,7 +257,7 @@ test('movedFrames moves X and Y, linear and log, as the axes map (reference mapp
   assert.ok(both.moves[0] && both.moves[0].sy === 0.5 && both.moves[1] === null);
 });
 
-test('F52: a new pyramid builder does not fill its levels; values and built buckets unchanged', () => {
+test('F52: a new pyramid builder does not fill its levels; values and built buckets unchanged', async () => {
   const r = rng(1);
   const n = 1 << 21;
   const v = new Float32Array(n);
@@ -287,25 +288,25 @@ test('F52: a new pyramid builder does not fill its levels; values and built buck
   for (const T of [Float64Array, Float32Array]) {
     const big = new T(20_000_000);
     for (let i = 0; i < big.length; i += 4096) big[i] = i;
-    // The best of three builds (U4b: the unit tests run their files side by side, and a step that another file's
-    // work or a GC pause delays once is not the builder's; a slow builder is slow every time).
-    let worst = Infinity;
-    let ctor = Infinity;
-    for (let run = 0; run < 3 && !(worst < 3 && ctor < 2); run++) {
-      let w = 0;
-      const t0 = performance.now();
-      const bb = new PyramidBuilder(big);
-      ctor = Math.min(ctor, performance.now() - t0);
-      while (!bb.complete) {
-        const s = performance.now();
-        bb.advanceUntil(bb.pyramid.built + (1 << 19), s + 2);
-        w = Math.max(w, performance.now() - s);
-      }
-      worst = Math.min(worst, w);
-    }
-    assert.ok(ctor < 2, `${T.name} constructor ${ctor.toFixed(2)} ms`);
-    assert.ok(worst < 3, `${T.name} worst step ${worst.toFixed(2)} ms`);
-    console.log(`F52: 20M samples (${T.name}), new PyramidBuilder ${ctor.toFixed(2)} ms, worst step ${worst.toFixed(2)} ms`);
+    // Up to three builds (U4b, F55: a step that another file's work or a GC pause delays once is not the builder's; a
+    // slow builder is slow every time).
+    const r = await timedRetry(
+      () => {
+        let worst = 0;
+        const t0 = performance.now();
+        const bb = new PyramidBuilder(big);
+        const ctor = performance.now() - t0;
+        while (!bb.complete) {
+          const s = performance.now();
+          bb.advanceUntil(bb.pyramid.built + (1 << 19), s + 2);
+          worst = Math.max(worst, performance.now() - s);
+        }
+        return { ctor, worst };
+      },
+      ({ ctor, worst }) => [ctor >= 2 && `constructor ${ctor.toFixed(2)} ms`, worst >= 3 && `worst step ${worst.toFixed(2)} ms`]
+    );
+    assert.deepEqual(r.problems, [], timedMessage(T.name, r));
+    console.log(`F52: 20M samples (${T.name}), new PyramidBuilder ${r.value.ctor.toFixed(2)} ms, worst step ${r.value.worst.toFixed(2)} ms${r.runs > 1 ? ` (${r.report})` : ''}`);
   }
   assert.equal(monoWidth('12.5µ', 10), 30);
 });

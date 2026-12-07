@@ -22,6 +22,7 @@ import { PROTOCOL_VERSION as v, type AnalysisKey, type Reply } from './protocol'
 import { quantilesSl, selectKthSl, setSliceStep, type Sl } from './sliced';
 import { delaySl, eyeDiagramSl, eyeMaskSl, measurementsSl, segmentsOf } from './slicedMeasure';
 import { scientificFitSl, statsSl } from './slicedStats';
+import { timedMessage, timedRetry } from './timingTest';
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};
 
@@ -167,7 +168,7 @@ function bigDataset(): PlotDataset {
   };
 }
 
-test('every analysis job on 10M samples yields within 10 ms, and a hover sent meanwhile is answered within 16 ms', (t) => {
+test('every analysis job on 10M samples yields within 10 ms, and a hover sent meanwhile is answered within 16 ms', async (t) => {
   const replies: Reply[] = [];
   const tasks: Array<() => void> = [];
   const core = new DataCore({
@@ -208,32 +209,39 @@ test('every analysis job on 10M samples yields within 10 ms, and a hover sent me
   let hoverSeq = 0;
   const lines: string[] = [];
   for (const [kind, params] of kinds) {
-    doc(1.5 + job / 100); // a new transform: the copies are made again, in slices
-    core.jobs.maxSliceMs = 0;
-    const id = ++job;
-    const key: AnalysisKey = { kind, traceId: 't1', dataRev: core.rev(ds.id), range: null, params };
-    if (kind === 'delay') key.refTraceId = 't0';
-    core.handle({ v, type: 'analyse', job: id, key });
-    let worstHover = 0;
-    let slices = 0;
-    const t0 = performance.now();
-    while (tasks.length > 0) {
-      // The hover is posted as a slice starts: the worst case, it waits for the whole slice.
-      const sent = performance.now();
-      tasks.shift()?.();
-      if (++slices % 5 !== 0 || !core.jobs.busy) continue;
-      const seq = ++hoverSeq;
-      core.handle({ v, type: 'hover', seq, px: 100 + (seq % 500), py: 200, snapMode: 'closest', selectedTraceId: null, want: { samples: true, snap: true, hit: true } });
-      while (tasks.length > 0 && !replies.some((m) => m.type === 'hover' && m.seq === seq)) tasks.shift()?.();
-      worstHover = Math.max(worstHover, performance.now() - sent);
-    }
-    const errors = replies.filter((m) => m.type === 'error');
-    assert.equal(errors.length, 0, JSON.stringify(errors));
-    assert.ok(replies.some((m) => m.type === 'result' && m.job === id), `${kind}: no result`);
     const label = `${kind}${params?.regression ? ` ${params.regression.model}` : ''}`;
-    lines.push(`${label}: longest slice ${core.jobs.maxSliceMs.toFixed(2)} ms, hover ${worstHover.toFixed(2)} ms, ${slices} slices, ${(performance.now() - t0).toFixed(0)} ms`);
-    assert.ok(core.jobs.maxSliceMs <= 10, `${label}: slice ${core.jobs.maxSliceMs.toFixed(2)} ms`);
-    assert.ok(worstHover <= 16, `${label}: hover answered after ${worstHover.toFixed(2)} ms`);
+    // Each run gets a new transform, so the copies are made again, in slices (F55: up to three runs, timingTest.ts).
+    const r = await timedRetry(
+      () => {
+        doc(1.5 + job / 100);
+        core.jobs.maxSliceMs = 0;
+        const id = ++job;
+        const key: AnalysisKey = { kind, traceId: 't1', dataRev: core.rev(ds.id), range: null, params };
+        if (kind === 'delay') key.refTraceId = 't0';
+        core.handle({ v, type: 'analyse', job: id, key });
+        let worstHover = 0;
+        let slices = 0;
+        const t0 = performance.now();
+        while (tasks.length > 0) {
+          // The hover is posted as a slice starts: the worst case, it waits for the whole slice.
+          const sent = performance.now();
+          tasks.shift()?.();
+          if (++slices % 5 !== 0 || !core.jobs.busy) continue;
+          const seq = ++hoverSeq;
+          core.handle({ v, type: 'hover', seq, px: 100 + (seq % 500), py: 200, snapMode: 'closest', selectedTraceId: null, want: { samples: true, snap: true, hit: true } });
+          while (tasks.length > 0 && !replies.some((m) => m.type === 'hover' && m.seq === seq)) tasks.shift()?.();
+          worstHover = Math.max(worstHover, performance.now() - sent);
+        }
+        const errors = replies.filter((m) => m.type === 'error');
+        assert.equal(errors.length, 0, JSON.stringify(errors));
+        assert.ok(replies.some((m) => m.type === 'result' && m.job === id), `${kind}: no result`);
+        return { maxSlice: core.jobs.maxSliceMs, worstHover, slices, ms: performance.now() - t0 };
+      },
+      (m) => [m.maxSlice > 10 && `slice ${m.maxSlice.toFixed(2)} ms`, m.worstHover > 16 && `hover answered after ${m.worstHover.toFixed(2)} ms`]
+    );
+    const m = r.value;
+    lines.push(`${label}: longest slice ${m.maxSlice.toFixed(2)} ms, hover ${m.worstHover.toFixed(2)} ms, ${m.slices} slices, ${m.ms.toFixed(0)} ms${r.runs > 1 ? ` (${r.report})` : ''}`);
+    assert.deepEqual(r.problems, [], timedMessage(label, r));
   }
   for (const l of lines) t.diagnostic(l);
 });

@@ -20,7 +20,7 @@ import { basenameNoExt, makeWaveformId, type DigitalTrack, type ParseOptions, ty
 import { sourceField, sourceInfo, type SourceField, type SourceInfo } from '../sourceInfo';
 import { ColumnSink, type ColumnArray } from './columns';
 import type { StreamedRead } from './csv';
-import { type ByteSource, type StreamControl, Ticker } from './source';
+import { type ByteSource, pieceUnits, type StreamControl, Ticker } from './source';
 
 const MAX_WAVEFORMS = 4096;
 const MAX_BUFFERS = 64;
@@ -190,7 +190,7 @@ interface AnalogPlan { buf: BinBuffer; name: string; unit: string }
 interface DigitalPlan { buf: BinBuffer; name: string; pod: boolean; base: number; codes: Uint16Array | null }
 
 /**
- * Reads `[from, from + units·unit)` in chunks, handing whole units to `take` (a piece of at most 2^16 units, its
+ * Reads `[from, from + units·unit)` in chunks, handing whole units to `take` (a piece of `PIECE_BYTES` (F55), its
  * count and the index of its first unit); pauses between pieces when the slice is due.
  */
 export async function eachRange(
@@ -204,7 +204,7 @@ export async function eachRange(
   take: (bytes: Uint8Array, count: number, first: number) => void
 ): Promise<void> {
   const end = from + units * unit;
-  const PIECE = 1 << 16;
+  const PIECE = pieceUnits(unit);
   let off = from;
   let done = 0;
   let carry: Uint8Array | null = null;

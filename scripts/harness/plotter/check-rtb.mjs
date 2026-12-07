@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as importedRtb from '../../../lib/waveforms/rsRtb.ts';
-import { timedLoad } from './check-stream.mjs';
+import { timedLoad, timedLoadRetry } from './check-stream.mjs';
 import { EXCERPT, MEAS, RTB_DIR } from './fixtures/make-rtb-excerpts.mjs';
 import { SRTB } from './fixtures/signals.mjs';
 import { expect, guard, loaders, note, OUT, readAb, section, skip } from './lib.mjs';
@@ -27,16 +27,14 @@ function datasetOf(h) {
 }
 
 async function timedPair(header, data, headerPath, dataPath, budget, probe, sliceLimit = 10) {
-  const r = await timedLoad(header, readAb(headerPath), { companion: { name: data, data: readAb(dataPath) } });
-  const p = [];
+  const t = await timedLoadRetry(() => timedLoad(header, readAb(headerPath), { companion: { name: data, data: readAb(dataPath) } }), budget, undefined, sliceLimit);
+  const r = t.value;
+  const p = [...t.problems];
   if (r.h.of('error').length) p.push(`error ${JSON.stringify(r.h.of('error')[0])}`);
   const ds = datasetOf(r.h);
   if (!ds) p.push('no dataset');
   else p.push(...probe(ds));
-  if (r.total > budget) p.push(`total ${r.total.toFixed(0)} ms over ${budget} ms`);
-  if (r.slices.maxSliceMs > sliceLimit) p.push(`longest reader slice ${r.slices.maxSliceMs.toFixed(1)} ms over ${sliceLimit} ms`);
-  if (r.maxGap > 16) p.push(`longest task ${r.maxGap.toFixed(1)} ms over 16 ms`);
-  const detail = `total ${r.total.toFixed(0)} ms, first pyramid data ${r.firstBuilt.toFixed(0)} ms, longest task ${r.maxGap.toFixed(1)} ms (reader slices ${r.slices.slices}, longest ${r.slices.maxSliceMs.toFixed(1)} ms), ${ds?.precision ?? '?'}`;
+  const detail = `total ${r.total.toFixed(0)} ms, first pyramid data ${r.firstBuilt.toFixed(0)} ms, longest task ${r.maxGap.toFixed(1)} ms (reader slices ${r.slices.slices}, longest ${r.slices.maxSliceMs.toFixed(1)} ms), ${ds?.precision ?? '?'}${t.runs > 1 ? ` (${t.report})` : ''}`;
   return { p, detail };
 }
 

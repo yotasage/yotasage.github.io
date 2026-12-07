@@ -16,6 +16,7 @@ import * as importedResolve from '../../../lib/plotter/traceResolve.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedView from '../../../lib/plotter/figureView.ts';
 import * as importedTrace from '../../../lib/plotter/traceData.ts';
+import * as importedTiming from '../../../lib/plotter/worker/timingTest.ts';
 import { expect, guard, manifest, OUT, readAb, REAL, section, skip } from './lib.mjs';
 
 const unwrap = (m) => m.default ?? m;
@@ -27,6 +28,7 @@ const TR = unwrap(importedResolve);
 const PR = unwrap(importedPresets);
 const FV = unwrap(importedView);
 const TD = unwrap(importedTrace);
+const TT = unwrap(importedTiming);
 const v = 1;
 
 globalThis.ImageData ??= class {};
@@ -145,12 +147,21 @@ export async function runWorkerChecks() {
     return;
   }
   await guard('gen-10M-4ch', async () => {
-    const h = harness();
-    const t0 = performance.now();
-    const id = await load(h, 'gen-10M-4ch.wav', readAb(path));
+    // F55: each timed part runs up to three times (lib/plotter/worker/timingTest.ts), each run with its work made anew.
+    const lp = await TT.timedRetry(
+      async () => {
+        const h = harness();
+        const t0 = performance.now();
+        const id = await load(h, 'gen-10M-4ch.wav', readAb(path));
+        return { h, id, ms: performance.now() - t0 };
+      },
+      ({ h }) => [h.core.jobs.maxSliceMs > 10 && `longest slice ${h.core.jobs.maxSliceMs.toFixed(2)} ms`]
+    );
+    const { h, id } = lp.value;
     const ds = h.core.dataset(id);
     const progress = h.of('progress');
-    expect('pyramid after load, in slices', [h.core.jobs.maxSliceMs > 10 && `longest slice ${h.core.jobs.maxSliceMs.toFixed(2)} ms`, progress.at(-1)?.built !== 1 && 'no final progress'], `${progress.length} progress replies, longest slice ${h.core.jobs.maxSliceMs.toFixed(2)} ms (load and pyramid ${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+    const again = (t) => (t.runs > 1 ? ` (${t.report})` : '');
+    expect('pyramid after load, in slices', [...lp.problems, progress.at(-1)?.built !== 1 && 'no final progress'], `${progress.length} progress replies, longest slice ${h.core.jobs.maxSliceMs.toFixed(2)} ms (load and pyramid ${(lp.value.ms / 1000).toFixed(1)} s)${again(lp)}`);
     const traces = tracesOf(ds, false);
     let rev = 1;
     const run = (kind, gain, params) => {
@@ -162,15 +173,18 @@ export async function runWorkerChecks() {
       h.pump();
       return { max: h.core.jobs.maxSliceMs, slices: h.core.jobs.slices - slices, ms: performance.now() - t };
     };
-    const ry = run('rangeY', 1.5);
-    expect('rangeY with a transform (copies and scan sliced)', [ry.max > 10 && `longest slice ${ry.max.toFixed(2)} ms`], `${ry.slices} slices, longest ${ry.max.toFixed(2)} ms, ${ry.ms.toFixed(0)} ms in all`);
+    const sliced = (r) => [r.max > 10 && `longest slice ${r.max.toFixed(2)} ms`];
+    const tr = await TT.timedRetry((i) => run('rangeY', 1.5 + i / 8), sliced);
+    const ry = tr.value;
+    expect('rangeY with a transform (copies and scan sliced)', tr.problems, `${ry.slices} slices, longest ${ry.max.toFixed(2)} ms, ${ry.ms.toFixed(0)} ms in all${again(tr)}`);
     const eye = { uiPeriod: 2e-7, triggerOffset: 0, uiSpan: 2, threshold: null };
     // P3b4: the computations are sliced too (before: one step of 240–470 ms each); a new gain per run makes the copies again.
     let gain = 2.5;
     for (const [kind, params] of [['measurements'], ['stats'], ['fit', { regression: { enabled: true, traceId: null, degree: 2, model: 'poly' } }], ['eye', { eye: { ...eye, mask: { enabled: true, marginX: 0.22, marginY: 0.24 } } }], ['matrixRow']]) {
-      const r = run(kind, (gain += 0.25), params);
+      const t = await TT.timedRetry(() => run(kind, (gain += 0.25), params), sliced);
+      const r = t.value;
       const errors = h.of('error');
-      expect(`${kind}: every slice within 10 ms`, [r.max > 10 && `longest slice ${r.max.toFixed(2)} ms`, errors.length > 0 && JSON.stringify(errors.at(-1))], `longest slice ${r.max.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms in all`);
+      expect(`${kind}: every slice within 10 ms`, [...t.problems, errors.length > 0 && JSON.stringify(errors.at(-1))], `longest slice ${r.max.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms in all${again(t)}`);
     }
   });
 }

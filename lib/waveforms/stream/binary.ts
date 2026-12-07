@@ -14,7 +14,7 @@ import { basenameNoExt, estimateSampleRate, makeWaveformId, type ParseOptions, t
 import { sourceField, sourceInfo } from '../sourceInfo';
 import { ColumnSink } from './columns';
 import type { StreamedRead } from './csv';
-import { type ByteSource, eachChunk, type StreamControl, Ticker } from './source';
+import { type ByteSource, eachChunk, pieceUnits, type StreamControl, Ticker } from './source';
 
 const HEAD_BYTES = 1 << 20;
 
@@ -25,7 +25,7 @@ async function readAll(source: ByteSource): Promise<ArrayBuffer> {
 
 /**
  * Feeds the body from `from` to `decode` in whole units of `unit` bytes: `decode(view, units, first)` gets a view over
- * whole units and the index of the first. Pauses when a slice is due between pieces of at most 2^16 units.
+ * whole units and the index of the first. Pauses when a slice is due between pieces of `PIECE_BYTES` (F55).
  */
 export async function eachUnit(
   source: ByteSource,
@@ -39,7 +39,7 @@ export async function eachUnit(
 ): Promise<void> {
   let carry: Uint8Array | null = null;
   let done = 0;
-  const PIECE = 1 << 16;
+  const PIECE = pieceUnits(unit);
   await eachChunk(source, from, ticker, control, () => sink.rows, async (bytes) => {
     let buf = bytes;
     if (carry !== null) {
