@@ -14,6 +14,7 @@ import {
 } from './PlotterIcons';
 import type { FileLoader } from './fileLoad';
 import { DataSidebarPanel } from './lazy';
+import { currentTraceConfig } from '../../lib/plotter/currentTrace';
 import { useI18n } from '../../lib/ui/i18n';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import {
@@ -100,7 +101,8 @@ export default function TracesPanel(props: TracesPanelProps) {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-  const selectedTrace = traces.find((tr) => tr.id === selectedTraceId) ?? traces[0] ?? null;
+  // The current trace (F2 fix): the row highlighted is the trace the Inspector, the status line and the dock name.
+  const selectedTrace = currentTraceConfig(traces, selectedTraceId);
   const selectedMarker: PlotMarker | null =
     selectedItem?.kind === 'marker'
       ? figure.markers.find((m) => m.id === selectedItem.id) ?? null
@@ -228,6 +230,9 @@ export default function TracesPanel(props: TracesPanelProps) {
                 return (
                   <div
                     key={tr.id}
+                    data-testid="plotter-trace-row"
+                    data-trace-id={tr.id}
+                    data-current={isSelected ? 'true' : undefined}
                     draggable
                     onDragStart={() => setDragIdx(idx)}
                     onDragOver={(e) => {

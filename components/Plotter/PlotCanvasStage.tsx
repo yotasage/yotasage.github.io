@@ -64,8 +64,8 @@ interface PlotCanvasStageProps {
   /** The data host: base frames are drawn by its core and presented here (P3c1). */
   plotHost: PlotHostLink;
   traces: PageTrace[];
+  /** The current trace (lib/plotter/currentTrace.ts): the cursor dots and the pointer's snap use it (F2 fix). */
   activeTrace: PageTrace | null;
-  selectedTraceId: string | null;
   selectedItem: SelectedCanvasItem | null;
   selectedItems: SelectedCanvasItem[];
   figure: FigureConfig;
@@ -142,7 +142,6 @@ export default function PlotCanvasStage({
   plotHost,
   traces,
   activeTrace,
-  selectedTraceId,
   selectedItem,
   selectedItems,
   figure,
@@ -187,6 +186,9 @@ export default function PlotCanvasStage({
   layoutChoice,
   align,
 }: PlotCanvasStageProps) {
+  // The current trace's id (F2 fix): the overlay, the cursor dots and the pointer's snap name the trace the Inspector,
+  // the trace list and the status line name, also when the chosen trace was removed.
+  const selectedTraceId = activeTrace?.config.id ?? null;
   const { t } = useI18n();
   // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
   const nudge = history.drag.nudge;
@@ -324,8 +326,7 @@ export default function PlotCanvasStage({
   useEffect(() => {
     const snap = cursors.snapMode ?? 'free';
     if (!cursors.enabled) return;
-    const active = traces.find((t) => t.config.id === selectedTraceId) ?? traces.find((t) => t.config.visible) ?? null;
-    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: active?.config.id ?? null, rows: false };
+    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: selectedTraceId, rows: false };
     void plotHost.cursorQuery.ask('overlay', msg).then((r) => {
       if (!r) return;
       cursorSamplesRef.current = { a: r.a, b: r.b };

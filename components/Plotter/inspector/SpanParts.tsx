@@ -17,6 +17,7 @@ import { DeleteButton } from './ItemParts';
 import { LANES } from './TraceParts';
 import { itemColours, spanHex, type InspectorProps } from './types';
 import type { Parts } from './InspectorBody';
+import { currentTrace } from '../../../lib/plotter/currentTrace';
 
 type T = (key: string) => string;
 
@@ -25,7 +26,7 @@ export function spanParts(p: InspectorProps, sp: ShadedSpanItem, t: T): Parts {
   const up = (patch: Partial<ShadedSpanItem>) => p.onUpdateFigure({ spans: figure.spans.map((x) => (x.id === sp.id ? { ...x, ...patch } : x)) });
   const vertical = sp.orientation === 'v';
   const follow = Boolean(sp.followCursors && vertical);
-  const yUnit = p.traces.find((tr) => tr.config.id === p.selectedTraceId)?.config.unit ?? '';
+  const yUnit = currentTrace(p.traces, p.selectedTraceId)?.config.unit ?? '';
   const unit = vertical ? p.xUnit : yUnit;
   const lo = Math.min(cursors.a, cursors.b);
   const hi = Math.max(cursors.a, cursors.b);

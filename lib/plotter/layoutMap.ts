@@ -6,6 +6,7 @@
 
 import type { AxisDomain } from './layout';
 import type { FigureConfig } from './types';
+import { firstVisibleTrace } from './currentTrace';
 
 export function mapValueToPx(val: number, domain: AxisDomain, startPx: number, sizePx: number, invert = false): number {
   let frac: number;
@@ -43,8 +44,7 @@ export function pickModeTrace<T extends { config: { id: string; visible: boolean
   const chosen =
     figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : figure.mode === 'spectrogram' ? (figure.spectrogram?.traceId ?? null) : undefined;
   if (chosen === undefined) return null;
-  const visible = traces.filter((t) => t.config.visible);
-  return (chosen ? visible.find((t) => t.config.id === chosen) : undefined) ?? visible[0] ?? null;
+  return (chosen ? traces.find((t) => t.config.id === chosen && t.config.visible) : undefined) ?? firstVisibleTrace(traces);
 }
 
 /** A lane's box and, for an eye lane (F1), its own X axis and its X per X of the figure. */

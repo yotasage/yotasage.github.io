@@ -20,6 +20,7 @@ import {
 } from '../../../lib/plotter/types';
 import type { DatasetShell } from '../../../lib/plotter/data/shell';
 import type { PageTrace } from '../../../lib/plotter/traceResolve';
+import { currentTrace } from '../../../lib/plotter/currentTrace';
 import type { HistoryLabel } from '../../../lib/plotter/history';
 import type { PlotHostLink } from '../usePlotHost';
 
@@ -101,7 +102,8 @@ export function resolveTarget(p: TargetInput): InspectorTarget {
     }
   }
   if (p.traceInspected) {
-    const trace = p.traces.find((tr) => tr.config.id === p.selectedTraceId);
+    // The current trace (F2 fix): the one the trace list highlights and the status line and dock name.
+    const trace = currentTrace(p.traces, p.selectedTraceId);
     if (trace) return { kind: 'trace', trace };
   }
   return { kind: 'figure' };
