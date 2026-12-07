@@ -77,6 +77,7 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
   (`MAX_FFT_N` = 2^20 for one FFT, Welch over any length; no Hann probe unless the estimator is the DFT; times i / fs
   without an array), `lib/fft/dsp/spectrum.ts` (Welch segments over 65 536 rounded down to a power of two),
   `lib/fft/data/parsers.ts` (`MAX_ROWS` = the byte budget ÷ 8, `maxRowsFor(columns)`), `lib/fft/state/settings.ts`.
+- The FFT tool's "Coherent setup…" panel (BL227): [components/Fft/CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (opened beside N in `SetupPanel.tsx` and from the coherence line in `PlotStage.tsx`; `FftTool.tsx` keeps the setup it opened on for Cancel and an `analysing` flag, the shell's `data-n`/`data-estimator`/`data-window`/`data-analysing`), styles in `styles/FftCoherent.module.css`, the tone fit over the record from Start in `lib/fft/dsp/coherentRecord.ts` (`fitToneAsync` in `client.ts`, request `fitTone` in `dspWorker.ts`, on the page up to 131 072 samples), setups from `lib/fft/dsp/coherent.ts`, texts `fft.coh.*` in `lib/ui/i18n/fft.ts`.
 - [lib/ui/i18n/plotterSend.ts](../../lib/ui/i18n/plotterSend.ts): `plotter.send.*`, EN and NB together, registered
   as plotterFit.ts; the FFT tool's `fft.received*` are in [fft.ts](../../lib/ui/i18n/fft.ts).
 - Tests (O1e): [handoffMulti.test.ts](../../lib/waveforms/handoffMulti.test.ts) (4: hostile multi-column payloads,

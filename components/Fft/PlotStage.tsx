@@ -18,6 +18,7 @@ import {
 } from '../../lib/fft/plot/exporters';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import styles from '../../styles/Fft.module.css';
+import coh from '../../styles/FftCoherent.module.css';
 
 export interface PlotStageProps {
   result: AnalysisResult;
@@ -35,6 +36,8 @@ export interface PlotStageProps {
   onToggleMarkers: () => void;
   onToggleIdealFloor: () => void;
   onToggleNoiseFloor: () => void;
+  /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
+  onOpenCoherent?: () => void;
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -64,8 +67,12 @@ export default function PlotStage({
   onToggleMarkers,
   onToggleIdealFloor,
   onToggleNoiseFloor,
+  onOpenCoherent,
 }: PlotStageProps) {
   const { t } = useI18n();
+  const coherenceText = result.tone.isCoherent
+    ? `${t('fft.kpi.coherent')} · M=${Math.round(result.tone.cycles)}`
+    : `${t('fft.kpi.nonCoherent')} · ${result.tone.cycles.toFixed(1)} cyc`;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [canvasW, setCanvasW] = useState(760);
@@ -202,13 +209,22 @@ export default function PlotStage({
         <div className={styles.kpiCell}>
           <div className={styles.kpiLabel}>Fundamental f₀</div>
           <div className={styles.kpiValue}>{formatSi(result.tone.refinedFreqHz, 'Hz', 4)}</div>
-          <div
-            className={`${styles.kpiSub} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`}
-          >
-            {result.tone.isCoherent
-              ? `${t('fft.kpi.coherent')} · M=${Math.round(result.tone.cycles)}`
-              : `${t('fft.kpi.nonCoherent')} · ${result.tone.cycles.toFixed(1)} cyc`}
-          </div>
+          {onOpenCoherent ? (
+            <button
+              type="button"
+              className={`${styles.kpiSub} ${coh.badgeButton} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`}
+              onClick={onOpenCoherent}
+              aria-haspopup="dialog"
+              title={t('fft.kpi.coherentOpen')}
+              data-testid="fft-coherence-badge"
+            >
+              {coherenceText}
+            </button>
+          ) : (
+            <div className={`${styles.kpiSub} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`}>
+              {coherenceText}
+            </div>
+          )}
         </div>
       </div>
 

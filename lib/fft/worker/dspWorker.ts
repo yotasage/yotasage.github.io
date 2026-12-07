@@ -4,10 +4,12 @@ import { analyzeDataset } from '../metrics/analyze';
 import { checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../waveforms/fftChannel';
 import { takeHandoff } from '../../waveforms/handoffStore';
 import { datasetFromHandoff } from '../data/handoff';
+import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
 
 export interface WorkerAnalyzeRequest {
   id: number;
-  kind: 'analyze';
+  /** 'fitTone' (BL227): the tone frequency fitted over the record from Start (dsp/coherentRecord.ts). */
+  kind: 'analyze' | 'fitTone';
   /** The dataset's key; `dataset` is sent the first time only (client.ts `useKey`). */
   key: number;
   dataset: ParsedDataset | null;
@@ -19,6 +21,12 @@ export interface WorkerAnalyzeResponse {
   id: number;
   ok: true;
   result: AnalysisResult;
+}
+
+export interface WorkerFitResponse {
+  id: number;
+  ok: true;
+  fit: RecordToneFit;
 }
 
 export interface WorkerErrorResponse {
@@ -98,10 +106,15 @@ self.onmessage = (ev: MessageEvent<WorkerAnalyzeRequest | WorkerListenRequest>) 
     listenFftHandoff(receive, { hello: !!msg.hello, seen: take });
     return;
   }
-  if (!msg || msg.kind !== 'analyze') return;
+  if (!msg || (msg.kind !== 'analyze' && msg.kind !== 'fitTone')) return;
   try {
     const dataset = holdDataset(msg.key, msg.dataset);
     if (!dataset) throw new Error(NOT_HELD);
+    if (msg.kind === 'fitTone') {
+      const fitResp: WorkerFitResponse = { id: msg.id, ok: true, fit: fitRecordTone(dataset, msg.signal, msg.setup) };
+      self.postMessage(fitResp);
+      return;
+    }
     const result = analyzeDataset(dataset, msg.signal, msg.setup);
     const resp: WorkerAnalyzeResponse = { id: msg.id, ok: true, result };
     self.postMessage(resp);

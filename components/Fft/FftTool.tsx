@@ -36,6 +36,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import ExamplesGallery, { type ExampleCardItem } from '../UI/ExamplesGallery';
 import CompareWorkspace from './CompareWorkspace';
 import TheoryWorkspace from './TheoryWorkspace';
+import CoherentSetup from './CoherentSetup';
 import styles from '../../styles/Fft.module.css';
 
 export type FftWorkspaceId = 'analyzer' | 'compare' | 'examples' | 'theory';
@@ -212,10 +213,13 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   // Run analysis whenever active dataset, signal, or setup changes (Worker-backed for large N)
   const reqIdRef = useRef(0);
+  /** An analysis of the setup in use is running (the "Coherent setup…" panel shows the wait). */
+  const [analysing, setAnalysing] = useState(false);
   useEffect(() => {
     if (!activeDs) return;
     const reqId = ++reqIdRef.current;
     let cancelled = false;
+    setAnalysing(true);
     runAnalysisAsync(activeDs, signal, setup)
       .then((res) => {
         if (!cancelled && reqId === reqIdRef.current) {
@@ -224,6 +228,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       })
       .catch(() => {
         // Fallback already handled inside runAnalysisAsync
+      })
+      .finally(() => {
+        if (reqId === reqIdRef.current) setAnalysing(false);
       });
     return () => {
       cancelled = true;
@@ -335,6 +342,19 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setSetup((prev) => ({ ...prev, n: clampedN }));
   }, [result, activeDs, setup.n, setup.fs, setup.start]);
 
+  // "Coherent setup…" (BL227): the setup when the panel opened, restored by Cancel; each choice is used at once.
+  const [coherentFrom, setCoherentFrom] = useState<Setup | null>(null);
+  const openCoherent = useCallback(() => setCoherentFrom((prev) => prev ?? setup), [setup]);
+  const applyCoherentN = useCallback(
+    (n: number) => setSetup((prev) => ({ ...prev, estimator: 'dft', n, window: 'auto' })),
+    [],
+  );
+  const cancelCoherent = useCallback(() => {
+    if (coherentFrom) setSetup(coherentFrom);
+    setCoherentFrom(null);
+  }, [coherentFrom]);
+  const doneCoherent = useCallback(() => setCoherentFrom(null), []);
+
   const handleCopySettingsLink = useCallback(async () => {
     try {
       const hash = encodeSettingsHash({
@@ -414,7 +434,23 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       data-received={datasets.filter((d) => d.id.startsWith('handoff-')).length}
       data-sends={sends}
       data-active={activeDs?.name ?? ''}
+      data-n={result.setup.n}
+      data-estimator={result.setup.estimator}
+      data-window={result.setup.window}
+      data-analysing={analysing ? '1' : '0'}
     >
+      {coherentFrom && activeDs && workspace === 'analyzer' && (
+        <CoherentSetup
+          dataset={activeDs}
+          signal={signal}
+          setup={setup}
+          result={result}
+          analysing={analysing}
+          onApply={applyCoherentN}
+          onCancel={cancelCoherent}
+          onDone={doneCoherent}
+        />
+      )}
       {received && workspace === 'analyzer' && (
         <div className={styles.receivedBanner} role="status" data-testid="fft-received">
           {t('fft.received', {
@@ -458,6 +494,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               result={result}
               onChange={setSetup}
               onSnapIntegerCycles={handleSnapIntegerCycles}
+              onOpenCoherent={openCoherent}
             />
           </aside>
 
@@ -478,6 +515,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               onToggleMarkers={() => setShowMarkers((v) => !v)}
               onToggleIdealFloor={() => setShowIdealFloor((v) => !v)}
               onToggleNoiseFloor={() => setShowNoiseFloor((v) => !v)}
+              onOpenCoherent={openCoherent}
             />
             <ResultsAndChecks
               result={result}

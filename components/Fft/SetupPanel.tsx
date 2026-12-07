@@ -14,6 +14,8 @@ export interface SetupPanelProps {
   result: AnalysisResult | null;
   onChange: (next: Setup) => void;
   onSnapIntegerCycles: () => void;
+  /** Opens the "Coherent setup…" panel (BL227). */
+  onOpenCoherent?: () => void;
 }
 
 export default function SetupPanel({
@@ -22,6 +24,7 @@ export default function SetupPanel({
   result,
   onChange,
   onSnapIntegerCycles,
+  onOpenCoherent,
 }: SetupPanelProps) {
   const { t } = useI18n();
 
@@ -73,9 +76,21 @@ export default function SetupPanel({
         </div>
 
         <div className={styles.formRow}>
-          <label className={styles.label} htmlFor="fft-n">
-            {t('fft.setup.n')}
-          </label>
+          <div className={styles.label}>
+            <label htmlFor="fft-n">{t('fft.setup.n')}</label>
+            {onOpenCoherent && (
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSmall}`}
+                onClick={onOpenCoherent}
+                aria-haspopup="dialog"
+                data-testid="fft-open-coherent"
+                style={{ padding: '1px 6px', fontSize: '0.68rem' }}
+              >
+                {t('fft.setup.coherent')}
+              </button>
+            )}
+          </div>
           <input
             id="fft-n"
             type="number"

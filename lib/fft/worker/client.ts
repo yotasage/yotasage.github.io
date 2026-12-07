@@ -2,10 +2,12 @@
 
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../types';
 import { analyzeDataset } from '../metrics/analyze';
+import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
 import type {
   WorkerAnalyzeRequest,
   WorkerAnalyzeResponse,
   WorkerErrorResponse,
+  WorkerFitResponse,
   WorkerHandoffMessage,
   WorkerListenRequest,
 } from './dspWorker';
@@ -39,7 +41,7 @@ function useKey(key: number): boolean {
 
 const pending = new Map<
   number,
-  { resolve: (res: AnalysisResult) => void; reject: (err: Error) => void; retry?: () => void }
+  { resolve: (res: unknown) => void; reject: (err: Error) => void; retry?: () => void }
 >();
 
 /** The page's half of the sends the worker receives (O1e, dspWorker.ts `listen`). */
@@ -58,7 +60,7 @@ function getWorker(): Worker | null {
   try {
     // @ts-expect-error -- tsconfig uses module: node16 which flags import.meta.url; Next.js bundles module workers
     const w = new Worker(new URL('./dspWorker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (ev: MessageEvent<WorkerAnalyzeResponse | WorkerErrorResponse | WorkerHandoffMessage>) => {
+    w.onmessage = (ev: MessageEvent<WorkerAnalyzeResponse | WorkerFitResponse | WorkerErrorResponse | WorkerHandoffMessage>) => {
       const msg = ev.data;
       if ('kind' in msg) {
         if (!receiver) return;
@@ -78,7 +80,7 @@ function getWorker(): Worker | null {
       }
       pending.delete(msg.id);
       if (msg.ok === true) {
-        entry.resolve(msg.result);
+        entry.resolve('fit' in msg ? msg.fit : msg.result);
       } else {
         entry.reject(new Error((msg as WorkerErrorResponse).error));
       }
@@ -100,32 +102,31 @@ function getWorker(): Worker | null {
   }
 }
 
-/** Run FFT analysis on the dedicated Web Worker for larger records, or directly on main thread. */
-export async function runAnalysisAsync(
+/**
+ * Sends `kind` for `dataset` to the worker, naming the dataset by key when the worker holds it (sent again once when
+ * it no longer does); `local` runs it on this thread when there is no worker or the message cannot be posted.
+ */
+function askWorker<T>(
+  kind: WorkerAnalyzeRequest['kind'],
   dataset: ParsedDataset,
   signal: SignalDef,
   setup: Setup,
-): Promise<AnalysisResult> {
-  // Small records (< 8192) finish in < 3 ms synchronously without postMessage clone overhead
-  if (setup.n < 8192 || typeof window === 'undefined') {
-    return analyzeDataset(dataset, signal, setup);
-  }
+  local: () => T,
+): Promise<T> {
   const w = getWorker();
-  if (!w) {
-    return analyzeDataset(dataset, signal, setup);
-  }
+  if (!w) return Promise.resolve().then(local);
   const id = ++reqSeq;
-  return new Promise<AnalysisResult>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     let key = datasetKeys.get(dataset);
     if (key === undefined) {
       key = ++keySeq;
       datasetKeys.set(dataset, key);
     }
     const has = useKey(key);
-    const req: WorkerAnalyzeRequest = { id, kind: 'analyze', key, dataset: has ? null : dataset, signal, setup };
+    const req: WorkerAnalyzeRequest = { id, kind, key, dataset: has ? null : dataset, signal, setup };
     const k0 = key;
     pending.set(id, {
-      resolve,
+      resolve: resolve as (res: unknown) => void,
       reject,
       retry: has
         ? () => {
@@ -141,12 +142,39 @@ export async function runAnalysisAsync(
       const k = key;
       held = held.filter((h) => h !== k);
       try {
-        resolve(analyzeDataset(dataset, signal, setup));
+        resolve(local());
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     }
   });
+}
+
+/** Run FFT analysis on the dedicated Web Worker for larger records, or directly on main thread. */
+export async function runAnalysisAsync(
+  dataset: ParsedDataset,
+  signal: SignalDef,
+  setup: Setup,
+): Promise<AnalysisResult> {
+  // Small records (< 8192) finish in < 3 ms synchronously without postMessage clone overhead
+  if (setup.n < 8192 || typeof window === 'undefined') {
+    return analyzeDataset(dataset, signal, setup);
+  }
+  return askWorker('analyze', dataset, signal, setup, () => analyzeDataset(dataset, signal, setup));
+}
+
+/** Records up to this many samples from Start are fitted on the page (about 2 ms), longer ones in the worker. */
+const FIT_LOCAL = 1 << 17;
+
+/**
+ * The tone frequency fitted over the record from setup.start to its end (BL227, the "Coherent setup…" dialog): in the
+ * worker for long records (about 70 ms per 10 M samples), on the page for short ones or without a worker.
+ */
+export async function fitToneAsync(dataset: ParsedDataset, signal: SignalDef, setup: Setup): Promise<RecordToneFit> {
+  if (dataset.rows - setup.start <= FIT_LOCAL || typeof window === 'undefined') {
+    return fitRecordTone(dataset, signal, setup);
+  }
+  return askWorker('fitTone', dataset, signal, setup, () => fitRecordTone(dataset, signal, setup));
 }
 
 /**
