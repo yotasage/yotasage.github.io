@@ -5,10 +5,11 @@ import test from 'node:test';
 import { en as toolbarEn } from '../ui/i18n/plotterToolbar';
 import { nb as toolbarNb } from '../ui/i18n/plotterToolbarNb';
 import * as fitWords from '../ui/i18n/plotterFit';
+import * as sendWords from '../ui/i18n/plotterSend';
 import { KEY_GROUPS, KEY_TABLE, TOOL_HINTS, keyAction, keyHint, keyName, toolHint, withKeys } from './keys';
 
-const en: Record<string, string> = { ...toolbarEn, ...fitWords.en };
-const nb: Record<string, string> = { ...toolbarNb, ...fitWords.nb };
+const en: Record<string, string> = { ...toolbarEn, ...fitWords.en, ...sendWords.en };
+const nb: Record<string, string> = { ...toolbarNb, ...fitWords.nb, ...sendWords.nb };
 
 const ev = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
   key,
@@ -44,6 +45,8 @@ test('key presses map to their actions', () => {
   assert.equal(keyAction(ev('z')), 'tool.zoom');
   assert.equal(keyAction(ev('2')), 'tool.zoom');
   assert.equal(keyAction(ev('x')), 'tool.span');
+  assert.equal(keyAction(ev('q')), 'send.quick');
+  assert.equal(keyAction(ev('Q', { shift: true })), 'send.advanced');
   assert.equal(keyAction(ev('z', { ctrl: true })), 'edit.undo');
   assert.equal(keyAction(ev('z', { meta: true })), 'edit.undo');
   assert.equal(keyAction(ev('Z', { ctrl: true, shift: true })), 'edit.redo');

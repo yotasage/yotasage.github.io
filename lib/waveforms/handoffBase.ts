@@ -13,6 +13,8 @@ export const HANDOFF_VERSION = 2;
 export const MAX_HANDOFF_SAMPLES = Math.floor(MAX_ARRAY_BYTES / 8);
 /** The fewest samples the FFT tool analyses. */
 export const MIN_HANDOFF_SAMPLES = 8;
+/** The smallest number of samples a reduction may ask for (the FFT tool needs at least 8); decimate.ts re-exports it. */
+export const MIN_REDUCE_TO = 16;
 
 export type HandoffSamples = Float32Array | Float64Array;
 

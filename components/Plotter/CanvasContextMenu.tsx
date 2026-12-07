@@ -1,4 +1,5 @@
 import { IconArrowDownLeft as ArrowDownLeft, IconArrowDownRight as ArrowDownRight, IconArrowUpLeft as ArrowUpLeft, IconArrowUpRight as ArrowUpRight } from './PlotterIcons';
+import type { SendFft } from './useSendFft';
 import { useEffect, useRef } from 'react';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { formatEng } from '../../lib/plotter/types';
@@ -39,7 +40,8 @@ interface CanvasContextMenuProps {
   hasFollowShade: boolean;
   onToggleFollowShade: () => void;
   onResetZoom: () => void;
-  onSendToFft: () => void;
+  /** Send to FFT (O1d-2): Quick and Advanced, of the trace under the pointer when it is a visible analog one. */
+  sendFft: Pick<SendFft, 'canSend' | 'quick' | 'openAdvanced' | 'quickLabelFor' | 'quickTitle' | 'advancedTitle'>;
   onHideTrace: (traceId: string) => void;
   onJumpMarkerExtremum?: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;
 }
@@ -56,7 +58,7 @@ export default function CanvasContextMenu({
   hasFollowShade,
   onToggleFollowShade,
   onResetZoom,
-  onSendToFft,
+  sendFft,
   onHideTrace,
   onJumpMarkerExtremum,
 }: CanvasContextMenuProps) {
@@ -234,13 +236,31 @@ export default function CanvasContextMenu({
         type="button"
         role="menuitem"
         className={styles.contextMenuItem}
+        disabled={!sendFft.canSend}
+        title={sendFft.quickTitle}
+        data-testid="plotter-ctx-send-quick"
         onClick={() => {
-          onSendToFft();
+          sendFft.quick(menu.traceId);
           onClose();
         }}
       >
         <IconActivity size={13} />
-        {t('plotter.action.sendFft')}
+        {sendFft.quickLabelFor(menu.traceId)}
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={styles.contextMenuItem}
+        disabled={!sendFft.canSend}
+        title={sendFft.advancedTitle}
+        data-testid="plotter-ctx-send-advanced"
+        onClick={() => {
+          sendFft.openAdvanced(menu.traceId);
+          onClose();
+        }}
+      >
+        <IconActivity size={13} />
+        {t('plotter.send.advanced')}
       </button>
       {menu.traceId && (
         <>

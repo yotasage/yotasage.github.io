@@ -14,7 +14,8 @@ const FIRST_USE = [
   ['ys-fft-handoff', 'lib/waveforms/fftChannel.ts (Send to FFT tab protocol)'],
   ['ys_fft_handoff_v1', 'lib/waveforms/handoffStore.ts'],
   ['The range holds no samples', 'lib/waveforms/handoff.ts (with decimate.ts)'],
-  ['Sends every sample of', 'lib/ui/i18n/plotterSend.ts'],
+  ['resampled to a uniform grid by linear', 'lib/ui/i18n/plotterSend.ts (Advanced dialog words; the toolbar ones are in plotterToolbar.ts)'],
+  ['Your choices are kept for this session', 'lib/ui/i18n/plotterSend.ts'],
   ['draws differently', 'lib/ui/i18n/plotterExport.ts (Export parity notes)'],
   ['gain and phase margins of', 'lib/ui/i18n/plotterBode.ts'],
   ['Fit Y to the selected trace', 'lib/ui/i18n/plotterFit.ts'],
@@ -59,6 +60,12 @@ export async function runLazy(browser, base) {
     await escape('[data-testid=plotter-shortcuts-modal]');
     lazyFetched += await open('Export dialog', () => page.click('[data-testid=plotter-open-export]'), '[data-testid=export-download-btn]');
     await escape('[data-testid=plotter-export-modal]');
+    // P5c: Send to FFT's Advanced dialog (O1d-2) and its words arrive on its first opening.
+    lazyFetched += await open('Send to FFT, Advanced dialog', () => page.click('[data-testid=plotter-tb-send-advanced]'), '[data-testid=plotter-send-modal]', async () => {
+      const title = (await page.locator('#plotter-send-title').textContent().catch(() => '')) ?? '';
+      return [title && !title.includes('plotter.send') ? '' : `the dialog's title reads "${title}"`];
+    });
+    await escape('[data-testid=plotter-send-modal]');
     // U2a: the Inspector (open in this layout) shows the Figure with nothing selected: its body and the Style panel load at once.
     lazyFetched += await open('Inspector (Figure)', async () => {}, '[data-testid=plotter-right-inspector] [data-testid=plotter-legend-position]');
     lazyFetched += await open('Data tab', () => page.click('[data-testid=sidebar-tab-data]'), '[data-testid=plotter-data-panel]');

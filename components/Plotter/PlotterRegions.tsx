@@ -4,7 +4,7 @@ import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageToolbar from './PlotStageToolbar';
 import Inspector, { focusInspector, openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
-import { AnalysisPanel, CsvImportModal, DataTableDrawer, DatasetInfoModal, ExportModal, LoadPanel, PhoneTopBar, SendFftPopover, ShortcutsModal } from './lazy';
+import { AnalysisPanel, CsvImportModal, DataTableDrawer, DatasetInfoModal, ExportModal, LoadPanel, PhoneTopBar, SendFftDialog, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
 
 /*
@@ -107,7 +107,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         hasFollowShade={edits.hasFollowShade}
         onToggleFollowShade={edits.handleToggleFollowShade}
         onAnnotateRiseTime={edits.handleAnnotateRiseTime}
-        onSendToFft={c.sendFft.request}
+        sendFft={c.sendFft}
         rangeScope={ui.rangeScope}
         onOpenMeasure={onOpenMeasure}
         onPacketHit={onPacketHit}
@@ -220,7 +220,7 @@ export function PlotterOverlays({ c }: RegionProps) {
         plotHost={c.plotHost}
         onClose={() => ui.setInfoDatasetId(null)}
       />}
-      {mounted.sendFft && <SendFftPopover send={c.sendFft} />}
+      {mounted.send && <SendFftDialog send={c.sendFft} />}
 
       {ui.toasts.length > 0 && (
         <div className={studio.toastStack} role="status" aria-live="polite">

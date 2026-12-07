@@ -163,6 +163,17 @@
   display: none;
 }
 
+/* O1d-2: the Quick and Advanced Send to FFT buttons only where the row has room (also in File › More at any width). */
+.sendBtn {
+  display: none;
+}
+
+@container (min-width: 1120px) {
+  .sendBtn {
+    display: inline-flex;
+  }
+}
+
 @container (min-width: 1240px) {
   .wideText,
   .modeText {

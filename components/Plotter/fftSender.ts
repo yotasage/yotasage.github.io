@@ -1,8 +1,12 @@
 /**
  * Send to FFT's sender (O1b, O1d-1): the tab protocol (lib/waveforms/fftChannel.ts), the IndexedDB store and the relay
- * worker, loaded by useSendFft.ts with `await import` on the first send, so they stay out of the first load (P5c).
+ * worker, and what a send delivers (the payload's info and the toast), loaded by useSendFft.ts with `await import` on the
+ * first send, so they stay out of the first load (P5c).
  */
-import { FftSender } from '../../lib/waveforms/fftChannel';
+import { countText, rateText, secondsPerUnit, type SendPlan, type SendRange } from '../../lib/plotter/sendFft';
+import type { TFunc } from '../../lib/ui/i18n';
+import { FftSender, type HandoffInfo } from '../../lib/waveforms/fftChannel';
+import type { FftHandoffBuild } from '../../lib/waveforms/handoffBase';
 import { putHandoff } from '../../lib/waveforms/handoffStore';
 import { spawnRelay } from '../../lib/waveforms/relaySpawn';
 
@@ -22,4 +26,57 @@ export function makeSender(): SendLink {
       relay?.close();
     },
   };
+}
+
+/** What a send delivers once the data core has built it (useSendFft.ts asks for both at the click). */
+export interface Delivery {
+  build: FftHandoffBuild;
+  plan: SendPlan | null;
+  probe: Promise<string | null>;
+  trace: string;
+  range: SendRange;
+  span: [number | null, number | null];
+  xUnit: string;
+  t: TFunc;
+  fmt: (v: number, unit: string) => string;
+  pushToast: (text: string, warn?: boolean) => void;
+  setParseError: (msg: string | null) => void;
+}
+
+const SHORT: Record<SendRange, 'plotter.send.viewShort' | 'plotter.send.allShort' | 'plotter.send.abShort' | 'plotter.send.typedShort'> = {
+  view: 'plotter.send.viewShort',
+  all: 'plotter.send.allShort',
+  ab: 'plotter.send.abShort',
+  typed: 'plotter.send.typedShort',
+};
+
+/** Sends the built payload with what it is (trace, range, samples) to the FFT tab the probe found, else a new one, and says so. */
+export async function deliver(link: SendLink, d: Delivery): Promise<void> {
+  const { build, plan: pl, span: rg, xUnit, t } = d;
+  if (!build.ok || !build.payload) {
+    d.setParseError(t('plotter.send.failed', { error: build.error ?? '' }));
+    return;
+  }
+  const info: HandoffInfo = {
+    trace: d.trace,
+    range: d.range,
+    from: pl?.from ?? rg[0] ?? 0,
+    to: pl?.to ?? rg[1] ?? 0,
+    xUnit,
+    inRange: pl?.inRange ?? build.count,
+  };
+  const outcome = await link.sender.send({ ...build.payload, info }, d.probe);
+  if (outcome === 'blocked') {
+    d.pushToast(t('plotter.send.blocked'), true);
+    return;
+  }
+  const p = {
+    trace: d.trace,
+    range: t(SHORT[d.range]),
+    // Every sample (O1d-1) unless the payload says it was reduced.
+    samples: build.payload.reduction.kind === 'none' ? t('plotter.send.every', { n: countText(build.count) }) : countText(build.count),
+    // The payload's rate is in Hz on a time axis (buildFftHandoff converts), else per X unit.
+    rate: rateText(build.sampleRateHz * (secondsPerUnit(xUnit) ?? 1), xUnit, d.fmt),
+  };
+  d.pushToast(t(outcome === 'tab' ? 'plotter.send.sentTab' : 'plotter.send.sentNew', p));
 }

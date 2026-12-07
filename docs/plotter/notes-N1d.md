@@ -1,0 +1,191 @@
+# N1d-1: The owner's lab instruments, research (2026-12-07)
+
+Run: Claude Code, Opus 5.5, workstation, 2026-12-07. Research only, no site code, no installs. Sources were fetched on 2026-12-07; anything not read in a maker's manual or programming guide is marked **not confirmed** (list in section 7).
+
+Contents: 1 what each instrument saves, 2 recognition by content, 3 layouts per format, 4 the existing Touchstone and CSV paths, 5 samples and reference readers, 6 recommendation and split, 7 not confirmed.
+
+## 1. What each instrument saves
+
+| Instrument | Saves (front panel / USB, and PC software) | Measured data the plotter could show | Relevant? |
+|---|---|---|---|
+| Keysight N9322C (spectrum analyser) | State `.STA`, trace `.TRA` (binary, own recall), setup `.SET`, screen `.JPG`, limits `.LIM`, trace data `.CSV` ("records the trace data and available for review on PC"), task planner `.TPF`; Spectrum Monitor logging `.SPE` or `.CSV` (200-1500 frames per file); marker and peak tables to CSV (User's Guide N9322-90002, "Locating and Viewing Files", "File Logging", "Exprt Table to CSV") | Trace CSV (amplitude vs frequency), spectrogram CSV | Yes, but the CSV layout is not documented: wait for the owner's files |
+| R&S ZNB 8 (VNA) | Touchstone `.snp` (v1.1 "ZNx", v1.1, v2.0), ASCII `.csv`, Matlab `.dat`; one file per channel; Re/Im, lin mag-phase or dB mag-phase; raw or "Formatted Values" (ZNB User Manual v74, 4.4.2 and "Trace Data" export dialog) | S-parameters, any trace (incl. memory, time domain, power/CW sweeps) | Yes: Touchstone (read already, fixes in section 4) and CSV (documented with example) |
+| PicoVNA 108 (VNA, PicoVNA 3/5 software) | PicoVNA 3: File > Save Measurements, Touchstone `.s1p`/`.s2p` and other formats chosen in a dialog, frequency always in MHz; Save-on-trigger files (one file per sweep, or one per parameter with a column per sweep). PicoVNA 5: Export Data > S-Parameters (Touchstone; several channels go into a ZIP of Touchstone files), CSV (more data types, several channels in one file), raw a/b data (User's Guide pvug-4 6.3.8, 6.5; PicoVNA 5 User's Guide v5.2.4, 4.11) | S-parameters, other trace formats, raw a/b | Touchstone yes (read already; ZIP of `.snp` new); CSV and raw a/b: layout not documented, wait for files |
+| Tektronix RSA306B + SignalVu-PC / RSA API | SignalVu-PC: acquisition data with setup `.tiq`, acquisition data export `.csv` or `.mat`, results export `.csv`, selected trace (extension varies), measurement settings `.txt`, setup `.setup`, pictures; recording: `.r3f` (SignalVu-PC Printable Help 077-0720-09, "Data, Settings, and Picture File Formats"). RSA API: IF streaming to `.r3f` or `.r3h`+`.r3a` (and Midas 2.0), IQ streaming to `.tiq`, `.siq` or `.siqh`+`.siqd` (and Midas 2.0) (RSA API Programming Reference 077-1031-04) | IQ time records (complex baseband), raw IF samples (real, 112 MS/s), spectra and other traces | Yes: TIQ, SIQ, R3F/R3H+R3A, the `.mat` export documented; results CSV only in outline |
+| R&S HMC8012 (DMM) | Logging to internal memory (50 000 values) or USB stick (FAT, 4 GB), file format CSV or TXT; settings; screenshots (HMC8012 User Manual de/en 06, 6.3) | Time series of the main (and second) reading | Yes: CSV documented with example |
+| R&S HMC8042 (PSU) | Logging (internal 512 kB or USB stick), CSV or TXT; settings `.HDS` (binary); screenshots BMP/PNG (HMC804x User Manual de/en 05, 7 and 8) | U and I per channel over time | Yes: CSV documented with example |
+| R&S HMF2525 (function/arb generator) | Loads arbitrary waveforms as CSV from a USB stick (point number, amplitude in -1..+1, comma separated, decimal point, CR LF, up to 256 000 points, no header); keeps them internally (Hameg HMF2525/2550 manual, arbitrary section, via manualslib) | None measured. An arb CSV already opens through the text path as index vs amplitude | No reader |
+| R&S SMB100A (signal generator) | Settings, list-mode and UCOR tables (setting files) | None | No (not confirmed from its manual) |
+| AimTTI EX752M, EL302RT (PSUs) | Nothing: no remote or storage interface on these models (the EL-R/EX datasheet lists USB only for the `-USB`/`P` variants) | None | No (not confirmed for the EL302RT) |
+
+## 2. Recognition by content (where the new tests go)
+
+The present order is in `lib/waveforms/detect.ts` `detectFormat` (notes-N1a section 1 plus WAV, NPY, NPZ, SPICE, VCD). TIQ starts with about 100 kB of XML text, so `looksText` passes and it would fall to the CSV path: its test must come before `looksText`. SIQ has a text header followed by binary within the first 4 kB, so without a test it is "binary content that no reader claims".
+
+| # | Test (first match wins; then the reader checks sizes) | Format | Place |
+|---|---|---|---|
+| T1 | bytes 0-26 `Tektronix RSA300 Data File` then `00`, and int32 LE at 512 = `0x12345678` (`78 56 34 12`); int32 at 2048 = 161; descriptor at 2052 non-zero and size = 16384 + k × 16384: `.r3f`; descriptor zero and size = 16384: `.r3h` (needs its `.r3a`) | Tektronix R3F / R3H | with the binary tests (line 24 list), after `testRigolWfm` |
+| T2 | bytes 0-17 `<DataFile offset="`, bytes 18-26 nine ASCII digits, then `"`; `<DataSetsCollection` within the first 4 kB; offset < size | Tektronix TIQ | after SPICE `Title:`, before `looksText` |
+| T3 | bytes 0-8 `RSASIQHT:`, then digits `,` digits CR LF; header size ≤ size. Size = header size (all text): `.siqh` (needs `.siqd`); larger: `.siq` | Tektronix SIQ / SIQH | same place as T2 |
+| T4 | first line `Rohde&Schwarz HMC8012 -Log-File` | R&S HMC8012 log | text, after `rs-rtb`, before CSV |
+| T5 | first line `#Device;R&S` + `HMC804` and a `#Format;LOG` line | R&S HMC804x log | as T4 |
+| T6 | first line `freq;`/`power;`/`time;`/`trigger;` and every name `re`/`im`/`mag`/`ang`/`db` + trace name, line ends with `;` | R&S ZNB ASCII export | CSV path with a header hint (not a format of its own) |
+| (T7) | bytes 0-3 `BLUE` | Midas 2.0 (RSA API option) | recognised only: "not supported" |
+
+Weakness: T2, T3, T4 and T5 are long literal strings, so a collision is unlikely. `.r3a` and `.siqd` are bare int16/int32 data: recognised only through their header file (like the R&S `.BIN` of N1r), else the raw-samples card with the guess int16 LE (`.r3a`).
+
+## 3. Layouts per format
+
+### 3.1 Tektronix TIQ (`.tiq`)
+
+Source: SignalVu-PC Printable Help 077-0720-09, "Acquisition Data with Setup File (.tiq) Format"; RSA API reference, `IQSTREAM_SetOutputConfiguration`; checked against the public sample (section 5).
+
+- Text XML header, then binary. Line 1 `<DataFile offset="000096648" version="0.3">`: the offset (9 digits, always from the 19th character) is the byte where the data starts.
+- `DataFile > DataSetsCollection > DataSets > DataDescription` holds `NumberSamples` (IQ pairs), `SamplingFrequency units="Hz"`, `NumberFormat` (`Int32`, or `Int16` from the RSA API: "TIQ format files only allow Int32 or Int16"), `Endian` (`Little`), `Scaling` (volts per count into 50 Ω), `DateTime` (ISO with zone), `TriggerPosition`, `TimestampOffset`; `ProductSpecific name="..."` holds `Frequency units="Hz"` (centre), `AcquisitionBandwidth`, `RFAttenuation`, `ReferenceLevel`, `SerialNumber`; `Setup` holds the whole SignalVu-PC state (`NumericParameter name pid`).
+- Data: interleaved I, Q, I, Q; value × `Scaling` = volts. Elements carry the namespace `http://www.tektronix.com`: match local names.
+- Plotter: two channels I and Q (V) on a time axis at `SamplingFrequency`, or one complex trace if the plotter gets IQ traces; centre frequency, bandwidth, reference level, instrument, serial and date into the dataset `source` record (O1c), so Send to FFT can label the axis as centre ± fs/2.
+
+### 3.2 Tektronix SIQ (`.siq`, `.siqh` + `.siqd`)
+
+Source: RSA API reference 077-1031-04, "IQ Streaming SIQ/SIQH/SIQD File Formats" (fully documented, with an example header).
+
+- Header: ASCII lines ending CR LF, `<InfoID>:<value>`, any order after line 1 `RSASIQHT:<headerSizeInBytes>,<version>` (version 1). In `.siq` the data starts at `headerSizeInBytes` (header padded with spaces); `.siqd` starts at byte 0.
+- Keys: `FileDateTime`, `Hardware` (`RSA306-B010114`), `Software/Firmware`, `ReferenceLevel` (dBm), `CenterFrequency` (Hz), `SampleRate`, `AcqBandwidth`, `NumberSamples` (IQ pairs), `NumberFormat` (`IQ-Single`, `IQ-Int32`, `IQ-Int16`), `DataScale` (to volts into 50 Ω; Int types; `IQ-Single` "scaled the same as Int32" for type 3), `DataEndian` (`Little`/`Big`), `RecordUtcSec` (seconds.nanoseconds since 1970), `RecordUtcTime`, `RecordLclTime`, `TriggerIndex`, `TriggerUtc*`, `AcqStatus` (hex), `RefTimeSource`, `FreqRefSource`.
+- Data: I(0) Q(0) I(1) Q(1) ... as in TIQ.
+
+### 3.3 Tektronix R3F (`.r3f`) and R3H + R3A
+
+Source: RSA API reference 077-1031-04, "Streaming IF Sample Data File Format", Table 5 (the PDF table is laid out in columns; the offsets below are added up from its sizes and agree with `iqtools/r3fdata.py`, which reads 1024, 2084 and 2192).
+
+- 16384-byte header (same in `.r3h`). `.r3f`: header, then 16384-byte frames of 8178 int16 LE IF samples + a 28-byte footer (trigger indicators, frame counter); only whole frames. `.r3a`: the samples only, contiguous.
+- Header fields (LE): 0 ID string (27 bytes + NUL); 512 endian check int32 `0x12345678`; 516 file format version (V.V.W: 1, 1, 2 bytes; 1.0.0 = API 3.4, 1.1.0 = 3.7, 1.2.0 = 3.10); 520 API version; 524 FX3 FW; 528 FPGA FW; 532 serial (64 bytes, string); 596 nomenclature (32 bytes, from v1.1, e.g. `RSA306B`); 1024 reference level dBm (f64); 1032 RF centre Hz (f64); 1040 temperature °C (f64); 1048 alignment int32; 1052 freq ref state; 1056 trigger mode; 1060 trigger source; 1064 trigger transition; 1068 trigger level dBm (f64); 2048 file data type (161 = 16-bit IF); 2052 six int32: offset to first frame (16384), frame size (16384), sample offset in frame (0), samples per frame (8178), non-sample offset (16356), non-sample size (28) (all zero in `.r3h`); 2076 IF centre of the sampled data Hz (f64, 28 MHz + LO offset); 2084 sample rate (f64, 112e6); 2092 usable bandwidth (f64, 40e6); 2100 data corrected int32 (0 = no); 2104 ref time type; 2108 wall time 7 × int32 (Y M D h m s ns); 2136 FPGA sample count (u64); 2144 ticks per second (u64, 112e6); 2152 UTC 7 × int32 (v1.1); 2180 ref time source; 2184 start sample count (u64, v1.2); 2192 start wall time 7 × int32 (v1.2); 3072 gain scaling factor (f64, volts per IF count into 50 Ω); 3080 signal path delay s (f64); 4096 correction type int32 (0 = LF, 1 = RF/IF); 4352 table length Nt int32 (≤ 501); 4356 frequencies Hz (f32 × 501); 6360 amplitudes dB (f32 × 501); 8364 phases deg (f32 × 501); 12288-16383 reserved.
+- Samples are "unscaled for signal path gain, and uncorrected for internal IF signal path channel amplitude and phase deviations": volts = count × gain factor; the channel correction is a frequency response to apply in the frequency domain (optional, a later step).
+- Plotter: one real channel at 112 MS/s (a 1 s recording is 112 M samples, 224 MB: the streamed path and the 1.5 GiB budget of O1d apply); IF centre and RF centre in the `source` record so a spectrum can be relabelled to RF (RF = IF frequency − IF centre + RF centre, sign per the spectral inversion, **not confirmed**).
+
+### 3.4 SignalVu-PC acquisition `.mat` and CSV
+
+Source: SignalVu-PC help, "Acquisition Data Files (.mat)" and "(.csv)". `.mat` is MATLAB Level 5 with `InputCenter` (Hz), `XDelta` (s), `Y` (complex IQ), `InputZoom` (Hz) plus SignalVu-PC settings: once N1b-6's `.mat` reader exists, a convention rule (variables `Y` complex and `XDelta`) turns it into an IQ record without the mapping dialog. The CSV export starts with `SamplingFrequency`, `NumberSamples`, `DateTime`, `Frequency`, `AcquisitionBandwidth`, then IQ pairs in volts, with `[...]` groups; exact lines **not confirmed**. Results export CSV: groups `[Global Parameters]`, `[Parameters]`, `[Trace Parameters]`, `[Results]`, `[Traces]` with `[Trace]` subgroups (units, number of points, x scaling, then points); exact keys **not confirmed**.
+
+### 3.5 R&S HMC8012 log (CSV)
+
+Source: HMC8012 User Manual de/en 06, 6.3.1 "Data Format Example for a Logging File".
+
+```
+Rohde&Schwarz HMC8012 -Log-File
+Date: 2016-02-08
+Start Time: 00:02:53
+Stop Time: 00:03:11
+Measurement Settings:
+#ADC Rate: Fast
+#AC Filter: ------
+#Input Imp.: 10M
+Logging Settings:
+#Mode;Unlimited
+#Logging Interval[s];1.000
+#Specified Logging Count ------
+#Specified Logging Time[s] -----
+Actual Count: 16
+"DCV[V];ACV[V];Flag;Timestamp"
+0,031153;0,004516; ;00:02:53:974
+```
+
+- Semicolon delimiter, decimal comma in the example; units in brackets in the names (`DCV[V]`); `Flag` is a space or `clipped` (OVER RANGE: show as a gap); `Timestamp` `hh:mm:ss:mmm` with a colon before the milliseconds and no date: the date comes from `Date:`, and a time that goes backwards means midnight passed. Header 374 bytes, 26 bytes per line; up to 200 Sa/s. Whether the column line is in quotes (the PDF prints typographic quotes) is **not confirmed**; the reader accepts both.
+
+### 3.6 R&S HMC804x log (CSV)
+
+Source: HMC804x User Manual de/en 05, 7.1 (example from an HMC8043).
+
+```
+#Device;R&S®HMC8043
+#Device Name;Device under test HM
+#Format;LOG
+#Date;2000-01-01
+#Version;00.014-02.301-03.651
+#Serial No.;NO SERIAL NUMBER
+#Mode;Unlimited
+#Logging Interval[s];1.000
+#Specified Logging Count;-----
+#Specified Logging Time[s];-----
+#Sequence;Off
+#CH1 Voltage Target[V];25.050   (and Current Target, Sequence Delay, EasyArb, OVP, OPP, Ramp, Analog in, per channel)
+#Start Time;01:20:15
+#Stop Time;01:20:18
+#Actual Count; 3
+U1[V];I1[A];U2[V];I2[A];U3[V];I3[A];Timestamp
+0.000;0.0000;0.000;0.0000;0.000;0.0000;01:20:16:136
+```
+
+- `#Key;value` header, semicolon delimiter, decimal point here (the HMC8012 example uses a comma: accept both, the semicolon keeps them apart), `U<n>[V];I<n>[A]` per channel (HMC8042: two channels), the same `hh:mm:ss:mmm` timestamp. The `®` is one byte or two (encoding **not confirmed**: read as Latin-1 if not UTF-8). The `#Date` spacing `2000 - 01 - 01` in the PDF text is most likely typesetting.
+- The plotter's `TIME_OF_DAY` (`lib/waveforms/timestamp.ts`) does not accept `:mmm`; the HMC reader parses its own column (or the regex gains `[.,:]` before the fraction for these files only).
+
+### 3.7 R&S ZNB ASCII export (`.csv`)
+
+Source: ZNB User Manual v74, 4.4.2.2 and the Trace Config "Export Data" options.
+
+```
+freq;reTrc1_S21;imTrc1_S21;reMem2[Trc1]_S21;imMem2[Trc1]_S21;
+300000.000000;0.000000;0.000000;0.000000;0.000000;
+```
+
+- First column `freq`, `power`, `time` or `trigger` (Hz, dBm, s; frequency always in Hz); per trace two columns `re`/`im`, `mag`/`ang` or `db`/`ang` + trace name; with "Formatted Values" a Cartesian trace gives one column (name prefix **not confirmed**). Field separator semicolon by default, or comma, tab or space; decimal separator point or comma; a separator ends every line (the existing CSV path must not make an empty last column). "Add Ref Impedances" adds Z0 lines to the header (layout **not confirmed**). Up to 15 decimals. Stimulus ascending.
+- `.dat` (Matlab): same option set, separator always fixed; layout **not confirmed**.
+
+### 3.8 Touchstone from the ZNB and PicoVNA
+
+- ZNB "Version 1.1 (ZNx)": `# HZ S RI R 50.00`, comments `! Rohde & Schwarz Vector Network Analyzer`, `! Rohde-Schwarz,ZNB8-4Port,<serial>,<fw>`, `! Created: UTC ...`, `! freq[Hz] re:S11 im:S11 ...` (physical port numbers; balanced `Sdd11` etc.). For 3-4 ports each matrix row is one line (public `RS_ZNB8.s4p`: 4 pairs per line). Port-renormalisation comments; "Version 2.0" writes `[Version]`, `[Number of Ports]`, `[Reference]`, `[Network Data]`, `[End]`; ZNB import honours only `[Two-Port Data Order]`.
+- PicoVNA: frequency always in MHz (`# MHZ`); partial sets (S11 and S21 only) are allowed but "not Touchstone compliant"; PicoVNA 5 writes several channels as a ZIP of Touchstone files.
+
+## 4. Gaps in the existing Touchstone and CSV paths
+
+`parseTouchstoneText` (`lib/waveforms/loaders.ts` 344) flattens every number after removing `!` comments, `#` and `[` lines:
+
+1. A 2-port noise block (rows of 5 numbers after the network data; frequency starts again) is read as network data (fixture: scikit-rf `ntwk_noise.s2p`).
+2. Touchstone 2.0 keywords are skipped: `[Number of Ports]` (needed for `.ts` files, whose extension gives no port count), `[Two-Port Data Order] 12_21` (swaps S21 and S12), `[Matrix Format] Upper/Lower` (reduced matrix), `[Number of Frequencies]`, `[Noise Data]`, per-port `[Reference]`.
+3. Without an `.snp` extension the port count is guessed from the first line, wrong for wrapped 3+ port files.
+4. The parameter letter (Y, Z, H, G) is ignored: every file is labelled S; `R` (reference) is not kept.
+5. Ports are clamped to 8.
+6. A ZIP of `.snp` files (PicoVNA 5) opens only if the ZIP path hands each entry to this parser (**not checked**).
+
+CSV path: `detectDelimiter` already handles `;` and decimal comma; the ZNB trailing `;` and the HMC header blocks need checking in N1d-4/5.
+
+## 5. Public samples and reference readers
+
+| Format | Sample (download by the harness, pinned, SHA-256 in the manifest) | Licence | Reference reader (harness only) |
+|---|---|---|---|
+| TIQ | `xaratustrah/iqtools` `docs/files/p_400_MeV_u_332_uA_0.tiq` (31.3 MB, RSA5103A, Int32 LE, 3 906 250 IQ pairs at 390 625 Hz, centre 244.7789 MHz), commit `4a261a5472c0b92e0a1cc45c8addc44a1dd1911d` | the repository's LICENSE.md: data set CC0-1.0, code GPL-3.0-or-later (the file itself carries no tag) | `iqtools/tiqdata.py` (GPL-3.0, never copied, run only); a 30-line numpy script in the harness is simpler |
+| TIQ Int16, SIQ, SIQH+SIQD | none public; synthetic from the documented layout (the manual's example header) | | harness numpy script |
+| R3F, R3H+R3A | none public; synthetic from Table 5 (sine at a known IF, known gain factor) | | `iqtools/r3fdata.py` (GPL-3.0; reads the fixed 8178/16384 layout and 1024/2084/2192) |
+| SignalVu-PC `.mat` | none public; synthetic with `scipy.io.savemat` (`InputCenter`, `XDelta`, complex `Y`, `InputZoom`) | | `scipy.io.loadmat` |
+| HMC8012 / HMC804x logs | none public; the manuals' examples typed in as fixtures (a few lines, documentation excerpt) | | the manual's printed values |
+| ZNB Touchstone | scikit-rf `skrf/tests/RS_ZNB8.s4p` (real ZNB8-4Port, FW 2.82, 858 kB) | BSD-3-Clause (scikit-rf, commit `6905f71971bddc4a28978b273cbdae44ebc6fbdb`) | `skrf.Network` (pip, BSD-3; needs the owner's approval to install) or numpy |
+| Touchstone 2.0, noise | scikit-rf `skrf/io/tests/ts/ex_1.ts` ... `ex_18` (the IBIS spec examples), `skrf/tests/ntwk_noise.s2p`, `skrf/io/tests/HFSS_2019R2/test_multiport.s1p`-`s9p` | BSD-3-Clause | as above |
+| ZNB CSV | none public; the manual's example | | manual values |
+
+Tektronix's `RSA_API` repository (commit `712cf5c84b22b2d8095984414bffc423be06bd19`) has no sample files; its licence (Tektronix sample source code licence, use only with Tektronix products) rules out copying any of it. Not found: N9322C, PicoVNA, HMC or SignalVu-PC CSV samples on GitHub (web search only; GitHub code search needs a login).
+
+## 6. Recommendation and split
+
+Build now (documented layout, and a public sample or the maker's own example):
+
+1. **N1d-2 Tektronix IQ: TIQ, SIQ, SIQH+SIQD** (1 step): tests T2, T3; header parsers; streamed int16/int32/float32 reads with scale; I and Q channels (or the complex trace) and the `source` record; the pair `.siqh`+`.siqd` through the existing pair mechanism of N1r; fixtures: iqtools TIQ (public, CC0) and synthetic SIQ/TIQ-Int16/big-endian. Done when the TIQ matches the reference to the printed digits of `Scaling`.
+2. **N1d-3 Tektronix R3F and R3H+R3A** (1 step): test T1, frame walking with the descriptor from the header (not hard-coded), scaling by the gain factor, the header into `source` (RF/IF centre, temperature, time stamps), 112 MS/s streaming within the byte budget; synthetic fixtures (also a v1.0 header without the nomenclature). The channel correction stays a backlog item.
+3. **N1d-4 R&S HMC logs** (0.75 step): tests T4, T5, the header into `source` (device, serial, interval, settings), `hh:mm:ss:mmm` with the header date and midnight roll-over, `clipped` as a gap, decimal comma or point; fixtures from both manuals plus synthetic long ones (200 Sa/s, past midnight).
+4. **N1d-5 VNA files** (1 step): Touchstone gaps 1-5 of section 4 (noise block, v2.0 keywords, `.ts`, parameter letter and reference into `source`, ports > 8 or a refusal), the ZIP of `.snp`, the ZNB CSV hint (T6: stimulus name and unit, `db`/`ang` pairs as dB and degrees, frequency X axis); fixtures from scikit-rf (BSD-3) and the manual's example.
+5. **SignalVu-PC `.mat`** (0.25 step, after N1b-6): the convention rule of 3.4, inside N1d-2 if N1b-6 is done by then, else after it.
+
+Order: N1d-5 first if the owner uses the VNAs most (smallest risk, fixes a reader already in use), then N1d-2, N1d-3, N1d-4. About 4 agent-steps in all.
+
+Wait for the owner's files: Keysight N9322C trace CSV and Spectrum Monitor CSV/`.SPE`; SignalVu-PC results export CSV, acquisition CSV and selected-trace files; PicoVNA CSV export, raw a/b data and Save-on-trigger files; HMC TXT logs; ZNB `.dat`; a real `.r3f` from the owner's RSA306B to confirm the synthetic reading (and the footer). Each is probably 0.25-0.5 step once a file exists.
+
+Not worth a reader: state/setup/limit files (`.STA`, `.SET`, `.LIM`, `.TPF`, `.TRA`, `.setup`, `.HDS`, SMB100A settings and lists), HMF2525 arb CSV (already opens as text), Midas 2.0 (recognise only), SMB100A and the AimTTI supplies (no data).
+
+## 7. Not confirmed
+
+- N9322C: the trace CSV and Spectrum Monitor CSV layouts (the User's Guide names the files only), `.TRA` and `.SPE` (binary, undocumented).
+- SignalVu-PC: exact keys of the results export and acquisition CSV; the selected-trace file extensions; whether newer SignalVu-PC versions changed TIQ `version="0.3"` or write Int16.
+- R3F: offsets were added up from a table the PDF text extraction scrambled (agrees with iqtools at 1024, 2084, 2192); the 28-byte footer layout; the sign of the IF-to-RF mapping.
+- HMC8012: quotes around the column line; whether the decimal mark follows a language setting; the TXT layout. HMC804x: the `®` encoding, `#Date` spacing, TXT layout.
+- ZNB: the formatted-values column prefixes, the reference-impedance header lines, the `.dat` layout.
+- PicoVNA: CSV export, raw a/b and Save-on-trigger layouts; whether PicoVNA 3 writes `# MHZ S RI R 50` or another format by default.
+- SMB100A and AimTTI EX752M/EL302RT save no data: from datasheets and general knowledge, manuals not read.
+- HMF2525: whether it can write an arb waveform back to the USB stick.

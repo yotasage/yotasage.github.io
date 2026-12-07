@@ -31,11 +31,11 @@ import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
 import type DatasetInfoModalComponent from './DatasetInfoModal';
+import type SendFftDialogComponent from './SendFftDialog';
 import type CsvImportModalComponent from './CsvImportModal';
 import type DataTableDrawerComponent from './DataTableDrawer';
 import type ExportModalComponent from './ExportModal';
 import type PlotterGuideComponent from './PlotterGuide';
-import type SendFftPopoverComponent from './SendFftPopover';
 import type ShortcutsModalComponent from './ShortcutsModal';
 
 function Loading({ float }: { float: boolean }) {
@@ -180,11 +180,10 @@ export const DatasetInfoModal = dynamic(
   { ssr: false, loading: () => <Loading float /> },
 );
 
-/** Send to FFT's popover (P5c): its chunk brings PlSelect, useDialogFocus and the send words; nothing shows meanwhile. */
-export const SendFftPopover = dynamic(
+export const SendFftDialog = dynamic(
   // @ts-expect-error TS2835, see above.
-  () => import('./SendFftPopover') as Promise<{ default: typeof SendFftPopoverComponent }>,
-  { ssr: false, loading: () => null },
+  () => import('./SendFftDialog') as Promise<{ default: typeof SendFftDialogComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
 );
 
 /** True from the first render with `open` on: a dialog is mounted (and its chunk loaded) only once it is opened. */

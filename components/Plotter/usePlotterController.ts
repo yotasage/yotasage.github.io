@@ -33,8 +33,8 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
 
   const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });
   const edits = usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById: data.loadPresetById });
-  // O1b: Send to FFT (says what it sends; a tab already open gets it, else a new tab).
-  const sendFft = useSendFft({ plotHost, figure: sess.figure, resolvedTraces, activeTrace, xUnit: primaryXUnit, pushToast: ui.pushToast, setParseError: ui.setParseError });
+  // O1b, O1d-2: Send to FFT, Quick and Advanced (says what it sends; a tab already open gets it, else a new tab).
+  const sendFft = useSendFft({ plotHost, figure: sess.figure, cursors: sess.cursors, resolvedTraces, activeTrace, xUnit: primaryXUnit, pushToast: ui.pushToast, setParseError: ui.setParseError });
 
   // Dialogs are loaded and mounted from their first opening on (P5, lazy.tsx), then stay mounted.
   const mounted = {
@@ -43,7 +43,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     dataTable: useOpenedOnce(ui.dataTableOpen),
     csv: useOpenedOnce(ui.csvModal.open),
     info: useOpenedOnce(ui.infoDatasetId !== null),
-    sendFft: useOpenedOnce(sendFft.open),
+    send: useOpenedOnce(sendFft.open),
   };
 
   /** Selecting a trace from a list or the legend clears the canvas selection. */
@@ -58,6 +58,8 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     'view.forward': sess.stage.onZoomForward,
     'file.save': () => void data.handleSaveWorkspace(),
     'file.export': () => ui.setExportOpen(true),
+    'send.quick': () => sendFft.quick(),
+    'send.advanced': () => sendFft.openAdvanced(),
   });
   usePlotKeys(actions);
   const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions };

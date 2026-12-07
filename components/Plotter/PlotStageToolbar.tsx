@@ -34,6 +34,7 @@ import {
   IconResetView,
   IconSave,
   IconSearch,
+  IconSliders,
   IconSpan,
   IconTable,
   IconTrash,
@@ -78,15 +79,17 @@ interface BtnProps {
   onClick: () => void;
   children: ReactNode;
   className?: string;
+  /** A tooltip of its own (else the name and key). */
+  title?: string;
 }
 
 /** A toolbar button: its name and key (from the key table) as tooltip, the name as accessible name. */
-export function Btn({ label, keyId, testId, on, pressed, disabled, onClick, children, className }: BtnProps) {
+export function Btn({ label, keyId, testId, on, pressed, disabled, onClick, children, className, title }: BtnProps) {
   return (
     <button
       type="button"
       className={`${s.btn} ${on ? s.on : ''} ${className ?? ''}`}
-      title={keyId ? withKeys(label, keyId) : label}
+      title={title ?? (keyId ? withKeys(label, keyId) : label)}
       aria-label={label}
       aria-pressed={pressed}
       aria-keyshortcuts={keyId ? keyHint(keyId).split(' / ').join(' ') : undefined}
@@ -216,12 +219,20 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
         <Btn label={t('plotter.tb.save')} testId="plotter-tb-save" onClick={() => void data.handleSaveWorkspace()}>
           <IconSave />
         </Btn>
+        {/* O1d-2: Send to FFT, Quick (at once) and Advanced (the dialog); shown where the row has room (PlotterToolbar.module.css). */}
+        <Btn label={c.sendFft.quickLabel} keyId="send.quick" title={`${withKeys(c.sendFft.quickLabel, 'send.quick')}. ${c.sendFft.quickTitle}`} testId="plotter-tb-send-quick" className={s.sendBtn} disabled={!c.sendFft.canSend} onClick={() => c.sendFft.quick()}>
+          <IconActivity />
+        </Btn>
+        <Btn label={t('plotter.send.advanced')} keyId="send.advanced" title={`${withKeys(t('plotter.send.advanced'), 'send.advanced')}. ${c.sendFft.advancedTitle}`} testId="plotter-tb-send-advanced" className={s.sendBtn} disabled={!c.sendFft.canSend} onClick={() => c.sendFft.openAdvanced()}>
+          <IconSliders />
+        </Btn>
         <ToolbarMenu label={t('plotter.tb.moreFile')} testId="plotter-tb-file-more" icon={<IconMore />}>
           <MenuItem icon={<IconPaste />} keys={keyHint('file.paste')} testId="plotter-tb-paste" onSelect={paste}>{t('plotter.tb.paste')}</MenuItem>
           <MenuItem icon={<IconFolderOpen />} testId="plotter-tb-open-workspace" onSelect={() => wsRef.current?.click()}>{t('plotter.tb.openWorkspace')}</MenuItem>
           <MenuItem icon={<IconTable />} testId="plotter-tb-data-table" onSelect={() => ui.setDataTableOpen(true)}>{t('plotter.tb.dataTable')}</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<IconActivity />} testId="plotter-send-fft" disabled={!c.sendFft.canSend} title={c.sendFft.title} onSelect={c.sendFft.request}>{c.sendFft.label}</MenuItem>
+          <MenuItem icon={<IconActivity />} keys={keyHint('send.quick')} testId="plotter-send-fft" disabled={!c.sendFft.canSend} title={c.sendFft.quickTitle} onSelect={() => c.sendFft.quick()}>{c.sendFft.quickLabel}</MenuItem>
+          <MenuItem icon={<IconSliders />} keys={keyHint('send.advanced')} testId="plotter-send-fft-advanced" disabled={!c.sendFft.canSend} title={c.sendFft.advancedTitle} onSelect={() => c.sendFft.openAdvanced()}>{t('plotter.send.advanced')}</MenuItem>
         </ToolbarMenu>
         <input
           ref={openRef}

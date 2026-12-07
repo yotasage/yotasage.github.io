@@ -5,7 +5,8 @@ headless. B-JS as `perf.mjs` measures it (every `/_next/static/**.js` the served
 
 ## Result
 
-B-JS: **274.1 → 261.8 kB gzip** (budget ≤ 282 kB; 260.0 kB at `ae0478b`). B-START 894 ms (runs 894 / 820 / 993 ms; ≤ 1.5 s). Run: `npm run perf -- --only B-JS,B-START` (ports 3036/3037).
+B-JS: **274.1 → 261.8 kB gzip** (budget ≤ 282 kB; 260.0 kB at `ae0478b`); **263.1 kB** after merging O1d-2 (Quick and
+Advanced send, `273acb3`), which added the Quick send's choice checks and the toolbar's two buttons (B-START 674 ms). B-START 894 ms (runs 894 / 820 / 993 ms; ≤ 1.5 s). Run: `npm run perf -- --only B-JS,B-START` (ports 3036/3037).
 
 Found by building `ae0478b` and this branch with `productionBrowserSourceMaps` (a temporary `next.config.js`), then
 counting each source's bytes in the first-load scripts from their source maps (scaled to the script's gzip size; a
@@ -28,7 +29,10 @@ few tenths of a kB move between modules with the scripts' compression ratio):
   `TraceRate` and `DatasetInfoModal`; `useSendFft` and `useFitY` ask for theirs right after the first render (the File
   menu and the Fit Y menu show them only when opened). The Fit Y caret's own label moved to `plotterToolbar`.
 - Send to FFT: `components/Plotter/fftSender.ts` (sender, IndexedDB store, relay worker) loads on the first send,
-  beside the core's copy, and the probe starts when it arrives; the popover is lazy, mounted from its first opening.
+  beside the core's copy, and the probe starts when it arrives; after the merge of O1d-2 it also holds `deliver` (the
+  payload's info, the send and the toast). The Advanced dialog (O1d-2's `SendFftDialog`, lazy already) registers the send's
+  words (`plotterSend`); the toolbar's Quick and Advanced buttons, tooltips and key names moved to `plotterToolbar.ts`
+  (Norwegian in `plotterToolbarNb.ts`, loaded only when Norwegian is chosen). `MIN_REDUCE_TO` lives in `handoffBase.ts`.
   `lib/waveforms/handoffBase.ts` holds the payload's constants, types and `secondsPerXUnit` (re-exported by
   `handoff.ts`), so `protocol.ts` and `sendFft.ts` no longer pull `handoff.ts` and `decimate.ts`; `planFromSpan`
   moved to `lib/plotter/sendPlan.ts` (data core only).
@@ -52,7 +56,11 @@ Closing the Export dialog threw React error #300 and blanked the page (since E2d
 
 ## Checks
 
-- `ui-lazy.mjs` checks that the first-load scripts hold none of these modules (a string literal of each).
+- `ui-lazy.mjs` checks that the first-load scripts hold none of these modules (a string literal of each) and opens the
+  Advanced dialog on first use. After the merge: `UI_ONLY=lazy,sendfft,sendfftnb,export,keys,toolbar` 113 PASS, 1 FAIL,
+  the FFT page's long task (63–82 ms) when 10 M samples reach an FFT tab already open, which `plotter` at `dd2ea40`
+  shows as well (63 ms). `exportRun.test.ts`'s slice timing fails now and then in the full `npm test` under load and
+  passes alone.
 - `npm run typecheck`, `npm test`, `npm run check:repo`: PASS. `tsconfig.json` excludes
   `scripts/harness/plotter/fixtures/out` (the public test set holds Touchstone `.ts` files that broke `tsc` and `next build`).
 - `npm run ui` with `UI_ONLY=lazy,fity,fitynb,sendfft,sendfftnb,info,infonb,bode,bodenb,formats,export,start,keys,toolbar,readouts`: all PASS after the Export fix (keys, lazy and export run again: 85 PASS, 0 FAIL; every request same-origin, no console error).

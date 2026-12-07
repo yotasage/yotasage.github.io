@@ -27,6 +27,6 @@
   "exclude": [
     "node_modules",
     "out",
-    "scripts/harness/plotter/fixtures/out"
+    "scripts/harness/**/fixtures/out"
   ]
 }

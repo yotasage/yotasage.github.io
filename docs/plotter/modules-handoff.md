@@ -1,4 +1,4 @@
-# Plotter: module map: Send to FFT (O1b, O1d-1)
+# Plotter: module map: Send to FFT (O1b, O1d-1, O1d-2)
 
 Part of the page module map ([modules-page.md](modules-page.md)); the lib side of Send to FFT (O1 items 5–7), kept
 here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](notes-O1.md) (O1b, O1d-1).
@@ -7,23 +7,29 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
   `samples` a Float32Array or Float64Array, `sampleRateHz`, `reduction` none | decimated ×k | resampled (+ ×k),
   `filled` gaps held at the last value), `MAX_HANDOFF_SAMPLES` (the 1.5 GiB byte budget ÷ 8 = 201 326 592),
   `secondsPerXUnit`, `HandoffSource` and `fftHandoffSteps` (sliced: every sample of the range copied at its stored
-  precision in steps of 2^18, an uneven axis resampled to as many evenly spaced points, then `reduceTo` by decimation),
+  precision in steps of 2^18, an uneven axis resampled to as many evenly spaced points or to `resampleRate` per X unit
+  (`resampledCount`, O1d-2), then `reduceTo` by decimation),
   `buildFftHandoff` (the same run to the end, for tests and the harness).
 - [lib/waveforms/decimate.ts](../../lib/waveforms/decimate.ts): decimation with an anti-alias filter. `decimationPlan(n,
   reduceTo)` (the smallest 7-smooth factor k ≥ n / reduceTo, stages largest first and the smallest last),
   `kaiserLowpass` (windowed sinc, Kaiser, 66 dB, odd length, taps sum to 1), `stageFilter` (passband 0.8 × the new
   Nyquist; an earlier stage stops from its output rate − the new Nyquist, the last from the new Nyquist),
   `decimateSteps` (folded symmetric FIR, ends held, ≤ 1.5 M multiply-adds per slice), `decimate`, `chainResponseDb`.
-- [lib/plotter/sendFft.ts](../../lib/plotter/sendFft.ts): `SendRange` (`view` | `all`), `SendPlan` (`inRange`,
-  `sent`, `rate` per X unit, `from`, `to`, `resampled`, `reduction`), `planFromSpan(count, x0, x1, uniform, reduceTo)`
-  (what `fftHandoffSteps` makes: every sample, or the decimation plan's count; rate (count − 1) / span / k),
-  `secondsPerUnit`, `rateText` (S/s on a time axis, else S/<unit>), `countText` (thin-space groups),
-  `sendSummaryParams`, `needsSendChoice(visibleAnalog, zoomed)`, the session's range `SEND_RANGE_KEY` =
-  `ys.plotter.sendFft.v1` with `loadSendRange`/`saveSendRange`.
+- [lib/plotter/sendFft.ts](../../lib/plotter/sendFft.ts): `SendRange` (`view` | `all` | `ab` | `typed`, fftChannel's
+  `HandoffRange`), `SendPlan` (`inRange`, `sent`, `rate` per X unit, `avgRate`, `from`, `to`, `resampled`,
+  `reduction`, `bytes`), `planFromSpan(count, x0, x1, uniform, reduceTo, resampleRate, f32)` (what `fftHandoffSteps`
+  makes: every sample, an uneven axis on `resampledCount` points, then the decimation plan's count; rate (points − 1)
+  / span / k), `secondsPerUnit`, `rateText`, `countText`, `sendSummaryParams`; O1d-2's dialog: `SendChoice` (range,
+  typed from/to, reduce and N, rate as typed), `DEFAULT_SEND_CHOICE`, `checkSendChoice(choice, {view, cursors, xUnit},
+  quick)` → `CheckedSend` (span, kind, `reduceTo` 16 … `MAX_HANDOFF_SAMPLES`, `resampleRate` per X unit, i18n error
+  keys; Quick keeps the range only and falls back to the view), `parseCount`, `parseRate` (S/s, SI prefixes), the
+  session's `SEND_CHOICE_KEY` = `ys.plotter.sendFft.v1` (JSON; O1b's bare range still read) with `loadSendChoice`
+  (every field checked, long or odd values dropped) and `saveSendChoice`.
 - [lib/plotter/worker/exportJobs.ts](../../lib/plotter/worker/exportJobs.ts): `sendSpan(tr, range)` (the range's
-  `i0..i1` by binary search on a sorted axis), `sendPlanOf(tr, range, reduceTo)` (no copy; the data core's analysis
-  kind `sendPlan`, protocol.ts `ANALYSIS_KINDS`, analysis.ts, without `reduceTo` until O1d-2), `fftHandoffJob(tr,
-  range, xUnit, reduceTo)`; the request `fftHandoff` carries `reduceTo` (null, or 16 … `MAX_HANDOFF_SAMPLES`) and the
+  `i0..i1` by binary search on a sorted axis), `sendPlanOf(tr, range, reduceTo, resampleRate)` (no copy; the data core's
+  analysis kind `sendPlan`, its key's `params.send` = `{ reduceTo, rate }` checked in checkRequest.ts and part of
+  `keyString`), `fftHandoffJob(tr, range, xUnit, reduceTo, resampleRate)`; the request `fftHandoff` carries `reduceTo`
+  (null, or 16 … `MAX_HANDOFF_SAMPLES`) and `resampleRate` (null or > 0) and the
   reply moves the samples' buffer to the page (transfer, no copy).
 - [lib/waveforms/fftChannel.ts](../../lib/waveforms/fftChannel.ts) (shared with the FFT tool): `FFT_CHANNEL` =
   `ys-fft-handoff`, `FFT_TARGET` = `ys-fft`, `fftUrl(id)` (`/fft/main?handoff=<id>`, or `=1`: hello only),
@@ -56,9 +62,10 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
   `lib/fft/data/parsers.ts` (`MAX_ROWS` = the byte budget ÷ 8, `maxRowsFor(columns)`), `lib/fft/state/settings.ts`.
 - [lib/ui/i18n/plotterSend.ts](../../lib/ui/i18n/plotterSend.ts): `plotter.send.*`, EN and NB together, registered
   as plotterFit.ts; the FFT tool's `fft.received*` are in [fft.ts](../../lib/ui/i18n/fft.ts).
-- Tests: [sendFft.test.ts](../../lib/plotter/sendFft.test.ts) (3: `sendPlan` equals the payload on uniform, sampled,
-  offset, 200 000-sample Float32 and reduced traces, gaps; words, the FFT note, EN/NB parity; popover rule and session
-  range), [fftChannel.test.ts](../../lib/waveforms/fftChannel.test.ts) (6: hostile payloads and buffers, the sliced
+- Tests: [sendFft.test.ts](../../lib/plotter/sendFft.test.ts) (5: `sendPlan` equals the payload on uniform, sampled,
+  offset, 200 000-sample Float32 and reduced traces, gaps; words, the FFT note, EN/NB parity; O1d-2: `sendPlan` with
+  `params.send` (reduced, resampled at a rate, both) equal to the payload and the core's checks of both messages; the
+  dialog's checks (typed ranges, A–B, reduce bounds, rates); the session choices from hostile sessionStorage), [fftChannel.test.ts](../../lib/waveforms/fftChannel.test.ts) (6: hostile payloads and buffers, the sliced
   scan, sender and listener on a fake bus: open tab with 200 000 Float32 samples, stored send and named tab with its
   id, hello without a store, a tab that never acks, blocked, no channel; 6th: the same paths through `RelayCore`), [decimate.test.ts](../../lib/waveforms/decimate.test.ts)
   (4: plans, identity and DC, passband ≤ 0.1 dB and alias ≤ −60 dB at ×10, ×64, ×200, slices).
