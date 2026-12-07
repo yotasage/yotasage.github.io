@@ -28,14 +28,25 @@ function dataset(n: number): ParsedDataset {
 }
 const SIG: SignalDef = { kind: 'single', timeCol: null, colA: 0, colB: null, gain: 1, offset: 0, unit: 'V' };
 
+/**
+ * The time a report is stamped with: this thread's CPU time in ms (the process's on Node 22, which lacks
+ * `threadCpuUsage`), not the wall clock, so other processes taking the CPU (a full `npm test` runs files in parallel)
+ * do not stretch the gaps between reports.
+ */
+const cpuThread = (process as unknown as { threadCpuUsage?: () => NodeJS.CpuUsage }).threadCpuUsage;
+function cpuMs(): number {
+  const u = cpuThread ? cpuThread.call(process) : process.cpuUsage();
+  return (u.user + u.system) / 1000;
+}
+
 /** Runs `fn` with a sink that records every report with its time. */
 function counted<T>(fn: () => T): { value: T; reports: { at: number; done: number; count?: AnalysisCount }[]; t0: number; t1: number } {
   const reports: { at: number; done: number; count?: AnalysisCount }[] = [];
-  const prev = setAnalysisSink((done, count) => reports.push({ at: performance.now(), done, count }));
-  const t0 = performance.now();
+  const prev = setAnalysisSink((done, count) => reports.push({ at: cpuMs(), done, count }));
+  const t0 = cpuMs();
   try {
     const value = fn();
-    return { value, reports, t0, t1: performance.now() };
+    return { value, reports, t0, t1: cpuMs() };
   } finally {
     setAnalysisSink(prev);
   }
@@ -90,20 +101,25 @@ describe('O3c: FFT analysis progress', () => {
     const setup = createDefaultSetup({ fs: 1e8, n, estimator: 'welch', welchSegments: Math.round((2 * n) / 65536 - 1) > 64 ? 64 : Math.round((2 * n) / 65536 - 1) });
     analyzeDataset(ds, SIG, setup); // warm the JIT
     const plain = analyzeDataset(ds, SIG, setup);
-    const r = counted(() => analyzeDataset(ds, SIG, setup));
-    assert.equal(r.value.tone.refinedFreqHz, plain.tone.refinedFreqHz);
-    assert.equal(r.value.spectrum.df, plain.spectrum.df);
-    let last = -1;
-    for (const x of r.reports) {
-      assert.ok(x.done >= last - 1e-12, 'never goes back');
-      last = x.done;
+    const shares: number[] = [];
+    for (let k = 0; k < 3; k++) {
+      const r = counted(() => analyzeDataset(ds, SIG, setup));
+      assert.equal(r.value.tone.refinedFreqHz, plain.tone.refinedFreqHz);
+      assert.equal(r.value.spectrum.df, plain.spectrum.df);
+      let last = -1;
+      for (const x of r.reports) {
+        assert.ok(x.done >= last - 1e-12, 'never goes back');
+        last = x.done;
+      }
+      assert.ok(r.reports.length >= 20, `${r.reports.length} reports`);
+      assert.ok(last >= 0.95, `last ${last}`);
+      const half = (r.t0 + r.t1) / 2;
+      shares.push(r.reports.filter((x) => x.at <= half).at(-1)?.done ?? 0);
     }
-    assert.ok(r.reports.length >= 20, `${r.reports.length} reports`);
-    assert.ok(last >= 0.95, `last ${last}`);
-    // The share follows the time: at half the call's time it is between 25 % and 75 % (a time left within a factor of two).
-    const half = (r.t0 + r.t1) / 2;
-    const at = r.reports.filter((x) => x.at <= half).at(-1)?.done ?? 0;
-    assert.ok(at > 0.25 && at < 0.75, `share at half time ${at.toFixed(3)}`);
+    // The share follows the time: at half the call's CPU time it is between 25 % and 75 % (a time left within a factor
+    // of two), in the median of three runs, so one run slowed by a collection or a coarse clock tick does not decide.
+    const at = shares.sort((p, q) => p - q)[1];
+    assert.ok(at > 0.25 && at < 0.75, `share at half time ${at.toFixed(3)} (runs ${shares.map((v) => v.toFixed(3)).join(', ')})`);
   });
 
   it('a counted DFT reports its FFT stages', () => {
