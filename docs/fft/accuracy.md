@@ -7,40 +7,45 @@ expected failures naming their finding; A1 and A2b turn them green.
 
 ## 1. Definitions (D5)
 
-IEEE Std 1241 terms for a sampled record of one tone of frequency f0 (General knowledge: A2a confirms each against the
-standard's text and the MATLAB documentation, and writes the result into §2):
+IEEE Std 1241 terms for a sampled record of one tone of frequency f0 (General knowledge: the standard's text was not at
+hand in A2a; MATLAB's behaviour is confirmed from its source, §2; the rules behind each number are in
+[notes-A2a.md](notes-A2a.md)):
 
 | Number | Definition used |
 |---|---|
-| Signal power P_s | Power of the fundamental: its bins (D8) summed, or the sine fit's A²/2 |
+| Signal power P_s | Power of the fundamental: its bins (D8: out to where its leakage falls under the floor − 10 dB) summed, or the sine fit's A²/2 |
 | Harmonic power P_hk | Power of the k-th harmonic, at k·f0 folded into the first Nyquist zone, its bins summed; harmonics 2…H (H default 10, MATLAB's 6 shown in the convention line) |
-| Noise power P_n | Everything else in the band except DC, the fundamental and the harmonics, with the excluded bins filled at the mean noise per bin (D9) |
+| Noise power P_n | Everything else in the band except DC, the fundamental and harmonics 2…H, **spurs included**, with the excluded bins filled at the mean noise per bin of the bins outside every component (D9) |
 | SNR | 10·log10(P_s / P_n) |
-| SINAD (SNDR) | 10·log10(P_s / (P_n + Σ P_hk + spurs)) = signal to everything else |
+| SINAD (SNDR) | 10·log10(P_s / (P_n + Σ P_hk)) = signal to everything else but DC |
 | THD | 10·log10(Σ P_hk / P_s) (dBc) and its % |
 | THD+N | the inverse of SINAD, in dB and % |
-| SFDR | level of the fundamental minus the largest other component (harmonic or spur, D11), in dBc; also in dBFS |
-| ENOB | (SINAD − 1.76 dB + full-scale correction) / 6.02 dB, the correction 20·log10(FS / A_peak) shown and switchable |
-| Noise floor / NSD / ASD | mean noise power per bin, per hertz (÷ ENBW·fs/N) and its square root, in V/√Hz, dBFS/Hz, dBm/Hz |
+| SFDR | level of the fundamental minus the largest other detected component (harmonic or spur, D11, its bins' power; its peak bin beside it), in dBc; also in dBFS; "> X dBc" when none stands above the noise |
+| ENOB | (SINAD − 1.76 dB + full-scale correction) / 6.02 dB, the correction 20·log10(FS / A_peak) shown and switchable; equals IEEE 1241's log2(FSR / (NAD_rms·√12)) when FS = FSR/2 |
+| Noise floor / NSD / ASD | mean noise power per bin; per hertz: the noise-scale power per bin ÷ fs/N (= the amplitude-scale power ÷ ENBW·fs/N, D6); its square root; in V/√Hz, dBFS/Hz, dBm/Hz |
 | Integrated noise | √(Σ noise PSD · Δf) over a band, in V rms |
-| IMD2, IMD3, OIP3 | two tones f1, f2: products at f2 ± f1, 2f1 − f2, 2f2 − f1 relative to the tones; OIP3 = P_tone + IMD3/2 |
+| IMD2, IMD3, OIP3 | two tones f1, f2: products at f2 ± f1, 2f1 − f2, 2f2 − f1 relative to the tones; OIP3 = P_tone + (P_tone − P_IMD3)/2 in dB, the weaker tone and the stronger product |
 
 The sine fit (IEEE 1057, 3-parameter at a known f0, 4-parameter with f0 free) gives A, phase, offset and f0; its
 residual's rms gives SINAD and ENOB independently of any window, as the standard's time-domain method.
 
 ## 2. Differences from other programs
 
-Filled in by A2a with each program's documented behaviour, checked on the fixtures of §3. Expected (General knowledge):
+MATLAB's rows are confirmed from its R2023a source and help (Signal Processing Toolbox 9.2) and reproduced by a numpy
+port (`matlabLike` in `ref/metrics.json`) within 5.4·10⁻⁸ dB on every single-tone fixture; the rest is General
+knowledge. Details and numbers: [notes-A2a.md](notes-A2a.md) §1.
 
-| Program | What may differ |
-|---|---|
-| MATLAB `snr`, `sinad`, `thd`, `sfdr` (Signal Processing Toolbox) | Modified periodogram with a Kaiser window (β = 38); `snr` excludes DC and the first 6 harmonics (fundamental included), `thd` uses 6 harmonics; harmonics above Nyquist aliased; tone width by the window's main lobe |
-| scipy / numpy scripts | No standard routine: each script chooses its window and bins; the harness's own numpy reference follows §1 exactly |
-| Oscilloscope FFTs (the owner's RTB2004) | Usually flat-top or Hann, peak per bin, often in dBm; no SNR or ENOB |
-| ADC evaluation software (TI HSDC Pro, ADI VisualAnalog/ACE) | Coherent captures with a rectangular window, a set number of bins around DC and the tone; noise compensation usually on (to confirm) |
+| Program | What differs from §1 | Effect on the fixtures |
+|---|---|---|
+| MATLAB `snr`, `sinad`, `thd` | Symmetric Kaiser β = 38 always (no rectangular for coherent records), mean removed, DC's lobe removed; each component's bins: the peak rolled down to the first local minimum on each side; f0 the power centroid; harmonics 2…6 ("6 including the fundamental"); harmonics past Nyquist are **noise** in `snr` and **ignored** in `thd` unless `'aliased'`; no overlap check; removed bins refilled with the median of the rest (no ln 2 correction, so SNR reads high by +0.007 dB at N = 65 536, up to +0.1 dB at 4096) | `tone-harm` SNR 88.45 (94.85 with `'aliased'`, = the tool with 6 harmonics); `tone-coh-12-m60` 15.33 (15.45 aliased, tool 15.45); with `'aliased'` a harmonic folding onto the tone gives THD 0 dB (`tone-overlap`) |
+| MATLAB `sfdr` | Mean kept; the largest bin after DC and the fundamental, its rolled-down lobe's power: harmonics count, and on a spur-free record the "spur" is a noise bump of a few bins (no threshold) | THD and SFDR differ wherever the harmonics are under the noise: each program sums noise in its own bins (NOTE rows in A-MATLAB) |
+| MATLAB `toi` | dB of the signal's unit² (no 50 Ω); mean of the two tones and of the two products, in dB | `two-tone` 29.99 against 43.00 dBm: 10·log10(1000/50) = 13.01 dB |
+| scipy / numpy scripts | No standard routine: each script chooses its window and bins; the harness's numpy reference follows §1 | — |
+| Oscilloscope FFTs (the owner's RTB2004) | Usually flat-top or Hann, peak per bin, often in dBm; no SNR or ENOB (General knowledge) | not compared |
+| ADC evaluation software (TI HSDC Pro, ADI VisualAnalog/ACE) | Coherent captures, rectangular window, a set number of bins around DC and the tone, noise compensation (General knowledge, not confirmed: no manuals here) | not compared |
 
-The page's convention line names where the tool's choice differs from MATLAB's ("10 harmonics; MATLAB's `thd` uses
-6"), so the visitor can match either.
+The page's convention line names where the tool's choice differs from MATLAB's ("10 harmonics, aliased ones folded;
+MATLAB's `thd` uses 6 and ignores those past Nyquist unless 'aliased'"), so the visitor can match either.
 
 ## 3. Signals with a known answer
 
@@ -70,11 +75,11 @@ JSON so the checks run without MATLAB.
 | ID | What | Signals | Budget |
 |---|---|---|---|
 | A-WIN | Every window equals scipy's `get_window(…, fftbins=True)` | N = 7, 8, 1025, 4096, 65 535; every window and parameter set | max \|Δ\| ≤ 1e-12 |
-| A-FACTS | Coherent gain, ENBW, −3/−6 dB widths, scalloping, highest sidelobe | every window | equal to Harris 1978 Table 1 to its printed digits; one module for metrics and view (E2) |
+| A-FACTS | Coherent gain, ENBW, −3/−6 dB widths, scalloping, highest sidelobe | every window | equal to the exact DTFT (numpy) within the printed digit, and to Harris 1978 Table 1 within one printed unit (sidelobes 1 dB) except his documented misprints (notes-A2a.md §7), each within 0.005 of its exact value; one module for metrics and view (E2) |
 | A-FFT | FFT of any length equals numpy's | N = 2^k, 3·2^k, 5·2^k, 15·2^k, primes up to 2^20 + 7 | rms relative error ≤ 1e-13·log2 N |
 | A-SNR-C | SNR, SINAD, ENOB on coherent tones | `tone-coh-*`, N ≥ 4096 | within ±0.1 dB, ENOB ±0.02 bit |
 | A-SNR-NC | SNR on non-coherent tones with the Auto window | `tone-nc-*`, true SNR up to 130 dB | within ±0.2 dB |
-| A-SNR-W | SNR with each fixed window | `tone-nc-*` | within ±0.2 dB, **or** the check "leakage-limited" fires and names a limit within 1 dB of the measured one |
+| A-SNR-W | SNR with each fixed window | `tone-nc-*` | within ±0.2 dB, **or** the check "leakage-limited" fires naming the window's limit L (dB) and the measured SNR is within ±0.2 dB of −10·log10(10^(−SNR_true/10) + 10^(−L/10)) |
 | A-HARM | Harmonic levels, THD, SFDR | `tone-harm` | each harmonic ±0.05 dB, THD ±0.1 dB, SFDR ±0.1 dB; the spur found at its frequency ±0.5 bin |
 | A-NOSPUR | No false spurs | `tone-coh-*` and `tone-nc-*` without spurs | SFDR within 1 dB of the peak-bin value; no sidelobe reported as a spur |
 | A-F0 | Reported tone frequency | `tone-nc-*` at SNR ≥ 60 dB | within 1e-3 bin for every window, within 1e-5 bin with the sine fit; never the typed hint (E12) |
@@ -83,7 +88,8 @@ JSON so the checks run without MATLAB.
 | A-LEVEL | A tone's peak on the plot (D6) | full-scale tone, every window, δ = 0 and 0.5 | 0 dBFS ±0.01 dB at δ = 0; the scalloping of the window at δ = 0.5 ±0.05 dB |
 | A-IMD | IMD2, IMD3, OIP3 | `two-tone` | ±0.1 dB |
 | A-RESAMPLE | Resampled non-uniform records | `tone-nonuniform` | level ±0.05 dB; alias products under −100 dBc |
-| A-MATLAB | The same numbers as MATLAB where the conventions are set to match | `tone-*`, `two-tone` | ±0.1 dB, or the difference explained in §2 |
+| A-MATLAB | The same numbers as MATLAB where the conventions are set to match (6 harmonics against `snr`/`thd` with `'aliased'`; THD and SFDR only where every counted harmonic stands above the noise) | `tone-*`, `two-tone` | ±0.1 dB, or the difference explained in §2; the numpy port equals MATLAB within 1e-6 dB (SNR < 250 dB) |
+| A-ILV | Interleaving spurs: offset at k·fs/M, gain and timing at ±f0 + k·fs/M | `interleave-4` | each at its predicted bin (±0.5 bin when not coherent), level ±0.05 dB |
 | A-PLOTTER | The plotter's harmonic table and the FFT tool agree (E44) | `tone-harm` sent through Send to FFT | identical numbers (one core, D4) |
 | A-READ | Every format gives the same samples as the plotter's reader | the plotter's format fixtures | bit-identical |
 | A-EXPORT | Numbers in CSV, JSON, LaTeX, Markdown and the report equal those shown | every fixture | identical strings at the shown precision |

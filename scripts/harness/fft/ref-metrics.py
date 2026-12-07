@@ -9,6 +9,8 @@ names a reference window (generate.mjs writes them to fixtures/out/), plus the I
   marked as overlapping and left out (D11).
 - Noise (D9): the mean noise per bin times N/2 (the excluded bins filled). SNR = Ps/Pn, SINAD = Ps/(Pn + sum Ph),
   THD = sum Ph / Ps, ENOB with the full-scale correction, SFDR by peak bin.
+- matlabLike: a port of MATLAB R2023a's snr, sinad, thd, sfdr (and snr, thd with 'aliased'), which agrees with
+  ref/matlab.json within 1e-7 dB wherever the SNR is under 250 dB (notes-A2a.md 1).
 Writes ref/metrics.json. Run: python -E -P ref-metrics.py"""
 
 import math
@@ -176,6 +178,87 @@ def tone_metrics(x, meta, H=10):
     }
 
 
+def _ml_tone(P, F, rbw, f=None):
+    """MATLAB R2023a signal.internal.getToneFromPSD: the peak (or the largest of the bins next to f), rolled down to
+    the first local minimum on each side; power = df * sum (bandpower), frequency = the power centroid."""
+    if f is None:
+        i = int(np.argmax(P))
+    else:
+        if not (F[0] <= f <= F[-1]):
+            return math.nan, math.nan, None, None
+        i = int(np.argmin(np.abs(F - f)))
+        lo, hi = max(0, i - 1), min(i + 1, len(P) - 1)
+        i = lo + int(np.argmax(P[lo:hi + 1]))
+    left, right = i - 1, i + 1
+    while left >= 0 and P[left] <= P[left + 1]:
+        left -= 1
+    while right < len(P) and P[right - 1] >= P[right]:
+        right += 1
+    left, right = left + 1, right - 1
+    seg = P[left:right + 1]
+    freq = float(np.dot(F[left:right + 1], seg) / seg.sum()) if seg.sum() > 0 else float(F[i])
+    pw = float(F[1] * seg.sum())
+    if pw < rbw * P[i]:
+        pw, freq = float(rbw * P[i]), float(F[i])
+    return pw, freq, left, right
+
+
+def matlab_like(x, fs, nh=6):
+    """MATLAB R2023a's snr, sinad, thd, sfdr (time-domain forms) as read from their source (docs/fft/notes-A2a.md 1):
+    symmetric Kaiser 38, one-sided PSD, DC bumped 3 dB and its rolled-down lobe removed, the fundamental at the
+    largest bin, harmonics at k * F (the centroid) inside the PSD's range only (or folded with 'aliased'), the removed
+    bins refilled with the median of the rest (no ln 2) capped by the original, sfdr without removing the mean."""
+    def psd(v):
+        n = len(v)
+        w = np.kaiser(n, 38.0)
+        P = np.abs(np.fft.rfft(v * w)) ** 2 / (fs * float(np.dot(w, w)))
+        P[1:] *= 2
+        if n % 2 == 0:
+            P[-1] /= 2
+        return P, np.arange(len(P)) * fs / n, fs * float(np.dot(w, w)) / float(w.sum()) ** 2
+
+    def total(Q, orig, df):
+        Q = Q.copy()
+        Q[Q == 0] = np.median(Q[Q > 0])
+        return df * float(np.minimum(Q, orig).sum())
+
+    def fold(f):
+        r = f % fs
+        return fs - r if r > fs / 2 else r
+
+    P, F, rbw = psd(x - x.mean())
+    df = F[1]
+    Q = P.copy()
+    Q[0] *= 2
+    _, _, a, b = _ml_tone(Q, F, rbw, 0.0)
+    Q[a:b + 1] = 0
+    pf, ff, a, b = _ml_tone(Q, F, rbw)
+    Qs = Q.copy()
+    Qs[a:b + 1] = 0
+    out = {'sinad': num(10 * math.log10(pf / total(Qs, P, df)))}
+    for tag, f_of in (('', lambda k: k * ff), ('Aliased', lambda k: fold(k * ff))):
+        Qn = Qs.copy()
+        hs = 0.0
+        for k in range(2, nh + 1):
+            hp, _, a, b = _ml_tone(Qn, F, rbw, f_of(k))
+            if not math.isnan(hp):
+                Qn[a:b + 1] = 0
+            hq = _ml_tone(Q, F, rbw, f_of(k))[0]
+            if not math.isnan(hq):
+                hs += hq
+        out['snr' + tag] = num(10 * math.log10(pf / total(Qn, P, df)))
+        out['thd' + tag] = num(10 * math.log10(hs / pf))
+    P2, F2, rbw2 = psd(x)
+    Q2 = P2.copy()
+    Q2[0] *= 2
+    _, _, a, b = _ml_tone(Q2, F2, rbw2, 0.0)
+    Q2[a:b + 1] = 0
+    pf2, _, a, b = _ml_tone(Q2, F2, rbw2)
+    Q2[a:b + 1] = 0
+    out['sfdr'] = num(10 * math.log10(pf2 / _ml_tone(Q2, F2, rbw2, F2[int(np.argmax(Q2))])[0]))
+    return out
+
+
 def main():
     out = {}
     for name in fixture_names():
@@ -197,6 +280,7 @@ def main():
             r['spurs'] = [{'bin': s['bin'], 'dbc': num(10 * math.log10(sp.P[int(s['bin'])] / ps))} for s in meta['truth']['spurs']]
         else:
             r.update(tone_metrics(x, meta))
+            r['matlabLike'] = matlab_like(x, meta['fs'])
             if fam in ('tone-coh', 'tone-nc', 'adc-codes'):
                 r['fit3'] = sine_fit(x, meta['truth']['f0Bins'], False)
                 r['fit4'] = sine_fit(x, r['f0Bins'] if fam == 'tone-nc' else float(meta['truth']['f0Bins']) + 0.01, True)
