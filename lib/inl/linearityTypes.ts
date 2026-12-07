@@ -1,0 +1,216 @@
+// Types of the linearity stage of the INL & DNL analyser (step L4a of docs/inl-dnl/milestones.md; D8, D9, D10, D18,
+// D22 of decisions.md; research-methods.md §2 and §4). The stage works on the visit tables of the steps, levels and
+// pairs stages and is O(codes + visits), so it runs in one call.
+
+/** The ideal line from typed bits and full scale (D10): Q₀ = FSR/M or FSR/(M − 1), L₀[c] = zeroV + c·Q₀. */
+export interface IdealSpec {
+  bits: number;
+  fullScaleV: number;
+  /** `codes`: Q₀ = FSR/2^bits (IEEE 1241); `codes-1`: Q₀ = FSR/(2^bits − 1) (the step between the first and last code). */
+  divisor: 'codes' | 'codes-1';
+  /** Nominal output at code 0, V. */
+  zeroV: number;
+  /** +1 when the output rises with the code, −1 when it falls; null takes the sign of the terminal line. */
+  sign: 1 | -1 | null;
+}
+
+export interface LinearitySettings {
+  /** D9: pooled over the visits (default), or each run fitted onto the pooled levels (offset and gain) then pooled. */
+  combine: 'pooled' | 'normalised';
+  /** D8: a visit weighs by its readings (default) or every visit the same. */
+  weights: 'readings' | 'visits';
+  /** Runs whose visits make the result: the dominant dwell class (D20), every run, or a list of run indices. */
+  runs: 'dominant' | 'all' | number[];
+  /** The line the headline numbers use (D10: terminal based, the default, as datasheets do). */
+  line: 'terminal' | 'best' | 'ideal';
+  ideal: IdealSpec | null;
+}
+
+/** One observation: a visit's mean at one code (a visit holding two codes gives one per code). */
+export interface LinearityRecord {
+  /** Index of the code's row (into the stage's code list) and the code. */
+  row: number;
+  code: number;
+  /** The visit (or paired visit) and the run it belongs to (−1 outside every run). */
+  visit: number;
+  run: number;
+  n: number;
+  mean: number;
+  /** Standard error of the visit's mean (batch means, research-methods.md §4). */
+  se: number;
+}
+
+/** A code's level pooled over its visits (D8). */
+export interface PooledLevel {
+  code: number;
+  value: number;
+  /** The standard uncertainty used for DNL and INL: between visits when there are 3 or more, else within. */
+  u: number;
+  uFrom: 'between' | 'within';
+  df: number;
+  /** Within-visit standard error of the pooled mean and its Welch–Satterthwaite degrees of freedom. */
+  seWithin: number;
+  dfWithin: number;
+  /** Standard error from the spread of the visit means (NaN with one visit; v − 1 degrees of freedom). */
+  seBetween: number;
+  dfBetween: number;
+  /** Two visits: half their difference, shown as "run to run" instead of a ±σ (D8); NaN otherwise. */
+  runToRun: number;
+  visits: number;
+  readings: number;
+  runs: number;
+}
+
+/** Steps between neighbouring measured codes (DNL spread over the codes a step spans, D10). */
+export interface StepInfo {
+  code: number;
+  prevCode: number;
+  /** Code difference, and whether codes inside it are missing from the data (span above the code step). */
+  span: number;
+  gap: boolean;
+  deltaV: number;
+}
+
+export interface Extreme {
+  code: number;
+  /** For DNL: the code below the step. */
+  prevCode: number;
+  value: number;
+  u: number;
+}
+
+/** INL and DNL against one line, in that line's LSB. */
+export interface LineResult {
+  kind: 'terminal' | 'best' | 'ideal';
+  /** LSB (V per code, signed: negative for an inverting output) and the line's value at code 0. */
+  lsb: number;
+  offsetV: number;
+  /** Per step (`steps`): DNL and its standard uncertainty. */
+  dnl: Float64Array;
+  dnlU: Float64Array;
+  /** Per level (`levels`): INL, its standard uncertainty, and INL in % of full scale (IEEE 1241 eq. 39). */
+  inl: Float64Array;
+  inlU: Float64Array;
+  inlPctFs: Float64Array;
+  maxDnl: Extreme | null;
+  maxInl: Extreme | null;
+  /** √(mean DNL² over the steps) (IEEE 1241 eq. 45, over every measured step of a DAC). */
+  rmsDnl: number;
+}
+
+/** Offset and gain error against the ideal line (research-methods.md §2; S3 §3.1–3.2). */
+export interface IdealErrors {
+  /** At the lowest measured code (the zero code when it was measured). */
+  atCode: number;
+  offsetV: number;
+  offsetLsb: number;
+  offsetPctFs: number;
+  offsetU: number;
+  gainV: number;
+  gainLsb: number;
+  gainPctFs: number;
+  gainU: number;
+}
+
+export type Monotonicity = 'monotonic' | 'monotonic-inverting' | 'non-monotonic';
+
+/** The linearity of one level table (a log, one run, N on P's codes, the differential). */
+export interface LinearityTable {
+  levels: PooledLevel[];
+  steps: StepInfo[];
+  /** Full scale used for % FS: the typed one, else the measured span |V_last − V_first|. */
+  fullScaleV: number;
+  fullScaleFrom: 'typed' | 'measured';
+  terminal: LineResult | null;
+  best: LineResult | null;
+  ideal: LineResult | null;
+  /** The chosen line (settings.line; terminal when the ideal is not typed). */
+  chosen: LineResult | null;
+  idealErrors: IdealErrors | null;
+  monotonic: Monotonicity;
+  /** Codes whose step goes against the line's direction (DNL ≤ −1). */
+  nonMonotonicAt: number[];
+}
+
+export interface RunLinearity {
+  run: number;
+  included: boolean;
+  full: boolean;
+  dwellClass: number;
+  table: LinearityTable;
+  /** D9 normalised: the run's levels ≈ a + b · the pooled levels (identity when not fitted). */
+  fit: { a: number; b: number; codes: number; fitted: boolean };
+}
+
+/** Run r − run `against` (the included run before it in time) over their common codes. */
+export interface RunDifference {
+  run: number;
+  against: number;
+  codes: number;
+  medianV: number;
+  maxAbsV: number;
+  maxAbsCode: number;
+  /** In the combined table's terminal LSB. */
+  maxAbsLsb: number;
+  /** Per common code: code, difference and its uncertainty from the two runs' within-visit SEs. */
+  perCode: Array<{ code: number; diffV: number; u: number }>;
+}
+
+/** Spread of a code's level over the included runs (D9). */
+export interface CodeSpread {
+  code: number;
+  runs: number;
+  sd: number;
+  range: number;
+}
+
+export interface LinearityResult {
+  settings: LinearitySettings;
+  /** The combined table (pooled or normalised, D9). */
+  table: LinearityTable;
+  /** Every run (included or not) on its own codes. */
+  runs: RunLinearity[];
+  differences: RunDifference[];
+  spread: CodeSpread[];
+  /** Largest spread over the codes, V and terminal LSB. */
+  maxSpreadV: number;
+  maxSpreadLsb: number;
+  /** What the error bars include, in words. */
+  uncertainty: string;
+  notes: string[];
+  ms: number;
+}
+
+/** Common mode against code (D18). */
+export interface CommonMode {
+  levels: PooledLevel[];
+  median: number;
+  min: number;
+  max: number;
+  /** Least-squares slope (V per code) and intercept at code 0. */
+  slopeVPerCode: number;
+  interceptV: number;
+}
+
+export interface PairLinearitySettings extends LinearitySettings {
+  /** D18: the default differential is matched in time; `pooled` subtracts each side's pooled levels. */
+  differential: 'matched' | 'pooled';
+  /** The ideal line of the differential (the sides use `ideal`). */
+  diffIdeal: IdealSpec | null;
+}
+
+export interface PairLinearity {
+  settings: PairLinearitySettings;
+  /** Each side on its own codes; N also on P's codes (D22), where it falls as P rises. */
+  p: LinearityResult;
+  n: LinearityResult;
+  nOnP: LinearityTable;
+  /** The differential P − N per code matched in time (with per-run results) and pooled separately (table only). */
+  matched: LinearityResult | null;
+  pooled: LinearityTable | null;
+  /** The chosen one (settings.differential, pooled when nothing is matched). */
+  differential: LinearityTable | null;
+  commonMode: CommonMode | null;
+  notes: string[];
+  ms: number;
+}

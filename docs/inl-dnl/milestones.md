@@ -87,7 +87,7 @@ classes).
 
 Done when: B's clock offset 28 973 ± 1 s, the pairing k ↔ 63 − k, and the common mode −3.0299 V median.
 
-## L4 Linearity (engine)
+## L4a Linearity (engine)
 
 - `lib/inl/linearity.ts`: per code pooled and per run: level, uncertainty (D8, with degrees of freedom); the line
   (terminal based, independently based, ideal: D10 and research-methods.md §2), LSB, offset and gain error (in LSB,
@@ -95,14 +95,22 @@ Done when: B's clock offset 28 973 ± 1 s, the pairing k ↔ 63 − k, and the c
   monotonic / inverting / non-monotonic; "combine runs" (D9); run differences and per-code spread. For a pair
   (D18): the same for P, N and the differential (matched in time by default, pooled separately as the alternative),
   and the common mode against code.
-- `lib/inl/bitweights.ts`: least-squares bit weights for a binary DAC (and segmented: thermometer MSBs typed), the
-  residual INL that weights cannot explain.
 - Harness: an independent numpy script (`scripts/harness/inl/ref.py`) computes the same numbers from the same visit
   table; the check compares within 1e-9 relative (skipped with a note without Python).
 - Tests on synth: INL and DNL within 3 standard errors of the truth; end-point line through the end codes exactly.
 
 Done when: the harness prints A0's, B0's and the differential's INL/DNL summary (max, at which code) matching
 test-files.md and agrees with numpy.
+
+## L4b Bit weights and error-bar coverage (engine)
+
+- `lib/inl/bitweights.ts`: least-squares bit weights for a binary DAC (and segmented: thermometer MSBs typed), the
+  residual INL that weights cannot explain.
+- A coverage study: on synth with drift and 1/f noise (truth including the drift at visit time), the share of codes
+  whose true INL/DNL falls within the reported ±2 SE; target 90–98 %; fix the uncertainty model if it is below.
+- Harness: the numpy reference (`ref.py`) also fits the bit weights from the same table and agrees within 1e-9 relative.
+
+Done when: the bit weights of A0 and B0 match test-files.md's fit, and the coverage study meets its target.
 
 ## L5 Worker (engine)
 

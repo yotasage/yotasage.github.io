@@ -1,9 +1,11 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (20 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (22 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL245 | INL & DNL analyser | Per-run results for the pooled-separately differential (P's and N's runs paired by time) and an ideal line for N on P's codes (today `nOnP` has no ideal line, as the typed zero is P's) | 2026-12-07, step L4a: the matched differential has per-run results and is the default; the pooled-separately one is a table only |
+| BL244 | INL & DNL analyser | The full covariance of INL across codes: the LSB's own uncertainty (left out to first order) and the drift common to a run, as a covariance matrix or Monte Carlo error bars over resampled runs, so a max \|INL\| or a bit weight gets an honest bar | 2026-12-07, step L4a: the bars carry the end points' or the fit's uncertainty but treat levels as independent; L4b's coverage study shows whether that matters |
 | BL243 | INL & DNL analyser | A faster clock vote for very long logs: the vote counts every difference between up to 512 reference edges and all of the other log's edges in a Map, O(512 × E); for a 16-bit DAC in one run (65 536 edges) that is about 33 M updates. A histogram over sorted differences, or a cross-correlation of the step patterns, would keep it linear | 2026-12-07, step L3b: 2 ms for the owner's 149 and 147 edges, not measured at 65 536 |
 | BL242 | INL & DNL analyser | Clocks for a group of more than two logs (D19 says "against the first log of a pair or group"): fit every log onto the first, and keep a log's clock with the log when P and N are swapped; today `analysePair` fits N's clock onto P's, so a swap moves the correction to the other log | 2026-12-07, step L3b: the owner has one pair; the page (L6) needs the rule |
 | BL241 | INL & DNL analyser | Visits marked noisy inside a run (B's fast-run code 2 with σ 1.2 mV, A's last 8-reading fast-run visit) are left out of the levels as holes; offer to use them weighted by their own σ, or to show why the steps stage marked them | 2026-12-07, step L3a: the run positions keep the codes right, but the visit's readings are lost |

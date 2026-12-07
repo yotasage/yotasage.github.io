@@ -7,6 +7,8 @@
 //      `--perf` also times it on the 1 M and 10 M fixtures.
 //   4. step L3a: levels, runs and codes on the synth fixtures against their truth and on the owner's logs (check-levels.mjs);
 //   5. step L3b: pairs and clocks on the owner-like synth pair against its truth and on the owner's A0/B0 (check-pairs.mjs);
+//   6. step L4a: linearity against the numpy reference ref.py, the synth truth, and the owner's A0/B0 and their
+//      differential (check-linearity.mjs; the numpy comparison is skipped with a note without Python and numpy);
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
 //      the first missing number; skipped with a note when absent. With A0 and B0 alone, the counts and times of
 //      docs/inl-dnl/test-files.md are checked.
@@ -39,7 +41,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'linearityTypes.ts', 'linearity.ts'].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -189,6 +191,10 @@ await checkLevels({ build, ok, ownerViews });
 // ── 5. Pairs and clocks (L3b) ──────────────────────────────────────────────────────────────────────────────────────
 const { checkPairs } = await import('./check-pairs.mjs');
 await checkPairs({ build, ok, ownerViews });
+
+// ── 6. Linearity (L4a) ─────────────────────────────────────────────────────────────────────────────────────────────
+const { checkLinearity } = await import('./check-linearity.mjs');
+await checkLinearity({ build, ok, ownerViews });
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
 process.exit(failures ? 1 : 0);

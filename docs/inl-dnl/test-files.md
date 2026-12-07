@@ -217,6 +217,27 @@ The fast runs include the 10-reading visit at the code before the 39 listed unde
 the run ends at 24; B's (code 40) is kept. B's fast-run code 2 is noisy too and stays a hole of the run (its place is
 known from the time).
 
+### Linearity (L4a)
+
+As `check-linearity.mjs` finds it (long runs, the dominant class, weighted by readings, terminal line unless named;
+numpy's `ref.py` agrees within 2·10⁻¹¹ relative):
+
+| | A0 | B0 | A − B matched in time |
+|---|---|---|---|
+| LSB terminal; best fit | 96.1762 mV; 95.9804 mV | 96.1895 mV; 95.9993 mV | 192.3657 mV; 191.9796 mV |
+| Max \|DNL\| | −0.207 ± 0.0001 LSB at 31→32 | −0.204 at 31→32 | −0.206 at 31→32 |
+| Max \|INL\| terminal; best fit | −0.106 at 32 (−0.164 % FS); −0.105 at 32 | −0.108 at 32; −0.105 at 32 | +0.104 at 31; +0.103 at 31 |
+| RMS DNL | 0.0333 LSB | 0.0325 LSB | 0.0329 LSB |
+| Monotonic | monotonic | monotonic (inverting on A's codes) | monotonic |
+| Run 2 − run 1 | 40 codes, median +16 µV, max 916 µV = 0.0095 LSB at 31 | 40 codes, median −876 µV, max 1350 µV = 0.0140 LSB at 1 | 40 codes, median +905 µV, max 1362 µV = 0.0071 LSB at 62 |
+
+The level bars are 6–8 µV (within-visit SE): every code has one or two long visits, so none takes the between-visit SE
+(D8 needs three) and the run-to-run half-difference (up to 0.46 mV on A, 0.67 mV on B) is shown beside the bar, not in
+it. Pooled separately the differential agrees with the matched one within 3·10⁻⁵ LSB in INL. The common mode is
+−3.02994 V median (−3.03022 … −3.02934 V) with a slope of −9.4 µV per code. If the full scale were 6.25 V with code
+63 at 0 V (an assumption), A's gain error would be −93.2 mV = −0.955 LSB = −1.49 % FS, as above. L0's numbers (L0 used
+its own trims) agree within 0.001 LSB; only A's max \|DNL\| reads −0.207 rather than −0.208.
+
 ### Timing
 
 The scratch script (plain arrays, a median of 5 per sample, not optimised) read and analysed one log in about
