@@ -1,0 +1,146 @@
+# INL & DNL analyser: plan
+
+| | |
+|---|---|
+| Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), not built yet |
+| Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
+| Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
+| Status | Plan written. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+
+**How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
+said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
+it, see [decisions.md](decisions.md)) or **Proposed** (waits for a step's research). Facts carry a label: **Measured**
+(computed from the owner's files or the code on the date given), **General knowledge** (confirm in the named step
+before relying on it).
+
+## Goal
+
+A static-linearity tool that an engineer chooses over a Python script, MATLAB or Excel for INL and DNL, because it is
+faster to a right answer and shows more:
+
+1. **It finds everything itself.** Open a multi-day log of a stepped test (one file or many), and the steps, their
+   settling, the levels, the runs of the staircase and the codes are found without settings; every automatic choice
+   is shown with its value and can be changed (no forced modes, CLAUDE.md).
+2. **It uses all the data and says how sure it is.** Every visit of a code anywhere in the chosen part of the log is
+   pooled, the uncertainty of each INL and DNL value is shown, and drift between runs is visible, not averaged away
+   unseen.
+3. **It is a polished, fast program.** Opening the owner's two 3.4 MB logs gives INL and DNL in about a second;
+   multi-million-sample logs show progress and time left ([performance.md](performance.md)); the result exports as
+   publication-ready figures, tables and a report.
+
+## Owner requirements (2026-12-07)
+
+| ID | Requirement | Planned in |
+|---|---|---|
+| R1 | Auto-detect the steps | L2 |
+| R2 | Offer filtering along the steps (which samples of a step count, outliers, per-step averaging, which steps count) | L2, L7 |
+| R3 | A staircase that repeats over days: consider all measurements of each level over all samples and days, even when a level's samples are not continuous (e.g. 10 min per step, back to that step later) | L3, L4 |
+| R4 | Alternatively show the difference in INL between staircase runs (one of several such alternatives) | L4, L8 |
+| R5 | Let the user choose which part of the full log to consider | L1, L6 |
+| R6 | Logs across several files (`A0`, `A1`, … continue `A0`; `B0`, `B1`, … continue `B0`) | L1, L6 |
+| R7 | Test with the owner's `A0.CSV` and `B0.CSV` in `E:\OneDrive - NTNU\MEAS` | every step's harness check |
+| R8 | Plan and implement every addition that makes this a really useful tool | phases 3–4, [research.md](research.md) |
+| R9 | The same treatment as the plotter: research, decisions, budgets, design, UX, security, module maps, harness, benchmark | this set |
+| R10 | Site rules: every wait shown with progress and time left; no forced modes; files never leave the device; phone width; EN and NB | every page step |
+
+## Ground rules (CLAUDE.md applied to this tool)
+
+- **Static export, no server.** Everything runs in the browser, heavy work in a Web Worker.
+- **Files never leave the device.** No uploads, analytics or third-party requests; the harness checks that the page
+  makes no request outside the site.
+- **Self-hosted assets only**; a **licence check** for every new dependency; every new library goes on `/licenses`.
+  The plan expects no new site dependency (readers come from `lib/waveforms/`, PDF export from the `@cantoo/pdf-lib`
+  the site already has; L0 confirms).
+- **Site rules:** `components/PageHead.tsx`, the home link, the site footer, a home card (`lib/ui/toolCatalog.ts`) with
+  an icon (`components/Home/ToolIcon.tsx`), an Open Graph image in `public/og/`, EN/NB text with parity
+  (`check:repo`), the site's themes (Light, Dark, High Contrast), phone width.
+- **Text in EN and NB** in `lib/ui/i18n/inl*.ts`, split into parts before any reaches 40 kB.
+- **Size.** No file over 40 kB, docs included.
+- **Where things go.** `lib/inl/` (framework-free engine), `lib/inl/worker/` (worker and protocol),
+  `components/Inl/`, `styles/Inl*.module.css`, `scripts/harness/inl/` (own `package.json`, `node_modules` ignored),
+  `docs/inl-dnl/`. Readers stay in `lib/waveforms/` (shared with the plotter and the FFT tool); a reader change there
+  runs the plotter's unit tests too.
+- **Verify** with `npm run verify` and the tool's harness (`npm run check`, later `npm run ui`) before a step is done.
+- **Test files.** The owner's logs are read where they are, by exact path, never copied into the repo and never
+  searched for (no listing of OneDrive folders: read `A0.CSV`, `B0.CSV` and, when they exist, `A1.CSV`, `B1.CSV`, …
+  by name). Generated fixtures (`lib/inl/synth.ts`) are the required set; the owner's files are an extra that the
+  harness skips with a note where they are missing.
+- **Ports.** Dev `3000` (CLAUDE.md); the harness's `next start` uses `3028` (3020–3027 are taken).
+- **Commits.** One per step on `inl-dnl`, explicit paths, no push, one paragraph of tagged sentences (`ADDED:`,
+  `CHANGED:`, `FIXED:`, `REMOVED:`, `UPDATED:`), ending with the Co-Authored-By line.
+- **The owner does not review code or run checks.** Quality comes from tests against known answers (synthetic logs
+  with a known INL and DNL), independent computations (numpy in the harness) and measured budgets.
+- **Do not stop at checkpoints** (owner, 2026-12-04): small questions are decided with the recommended option,
+  recorded in decisions.md and raised in the progress message without halting the work.
+
+## Open questions for the owner (the work does not wait for them)
+
+| Q | Question | Default meanwhile |
+|---|---|---|
+| Q1 | What do `A` and `B` measure: two DAC channels, or one DAC stepped in both directions? Is each level one DAC code, or a coarse step of a finer DAC (63 levels of about 97 mV)? | Each log is its own device; levels are numbered as codes 0…N−1 in voltage order, with an easy way to set the first code and the code step (D6) |
+| Q2 | Does the test script write a log of which code it set and when? | The tool can read such a time → code file (L3); without it the codes are inferred |
+| Q3 | Is the DMM (HMC8012, Slow, 10 MΩ) on a fixed range? The first readings of each log carry `Overrange` | Flagged readings are left out by default, shown, and can be let back in (D11) |
+
+## Phases and status
+
+Details and the "done when" of every step are in [milestones.md](milestones.md).
+
+| Step | What | Status |
+|---|---|---|
+| L0 | Research: standards and methods, other tools' workflows, the owner's files, reusable code; fills research.md, architecture.md, test-files.md | Not started |
+| | **Phase 1: engine** (framework-free, tests only) | |
+| L1 | Logs: files → parts → logs (continuation `A0`, `A1`, …), absolute time, flags, selection; synthetic logs with a known answer; harness skeleton | Not started |
+| L2 | Steps: detection, settling, per-visit statistics and filters, settling profile | Not started |
+| L3 | Levels, runs and codes: clustering, staircase runs, code assignment (order, sequence, code log, manual), monotonicity | Not started |
+| L4 | Linearity: pooled and per-run INL/DNL (endpoint, best fit, ideal), gain and offset, uncertainty, run differences, repeatability, bit weights | Not started |
+| L5 | Worker: one analysis core, sliced jobs with progress, cancel and the wait registry; caching by settings | Not started |
+| | **Checkpoint E: the coordinator runs the engine on A0/B0 and records the numbers (notes-CPE.md)** | |
+| | **Phase 2: page** | |
+| L6 | Page shell and data: route, card, icon, OG image, status note, open/drop/example, the logs panel, overview chart with step bands, range and exclusions, waits | Not started |
+| L7 | Steps and codes on the page: detection settings with automatic values, settling view, visits table, code mapping, manual edits with undo | Not started |
+| L8 | Results: summary tiles, transfer, INL and DNL charts with uncertainty, per-code table, runs compared, code drift, logs compared | Not started |
+| L9 | Exports and sharing: CSV/TSV, PNG/SVG/PDF figures, one-page report, session file, settings link, Open in Plotter | Not started |
+| L10 | Memory: settings kept, recent logs and "Continue where you left off" in IndexedDB, storage manager group | Not started |
+| | **Checkpoint P: the owner can use it** (the work does not wait) | |
+| | **Phase 3: more analysis** | |
+| L11 | ADC tests: code histogram (ramp, sine), stepped input with a codes column, transition levels, missing codes | Not started |
+| L12 | Drift and reference: joint drift model over runs, a reference log by clock time (ratio or difference), an auxiliary column (temperature) | Not started |
+| L13 | DAC architecture view: bit and segment weights, major-carry steps, noise and resolution per code | Not started |
+| | **Phase 4: polish and release** | |
+| L14 | Theory and how-to with citations; accessibility, High Contrast, keys, phone | Not started |
+| L15 | Benchmark against a Python/numpy script, Excel and MATLAB on the owner's files; full UI harness | Not started |
+| R1 | Release: status note, README, CLAUDE.md, licences, backlog for what is left | Not started |
+
+## How a step is run
+
+Follow [docs/agent-workflow.md](../agent-workflow.md):
+
+- The main session is the coordinator. One step agent at a time, with the watchdog the workflow describes.
+- Heavy steps split into research (a `notes-<step>.md` under 10k tokens), code (a fresh agent from the brief and the
+  notes) and check. Engine and page are separate steps; page steps get less than seems to fit.
+- Each step stays under about 200k tokens of context. A brief names the files to read from the module map
+  ([modules.md](modules.md)), never "read everything". Files over 40 kB are read in parts.
+- Every step updates [modules.md](modules.md) for the files it adds, splits or removes, writes its
+  `notes-<step>.md`, and sets its row above.
+- Work left out of a step goes to `docs/backlog/other.md` with the next free `BL<n>` from
+  [docs/BACKLOG.md](../BACKLOG.md).
+
+## Start here (prompt for a new session)
+
+> Read `CLAUDE.md` and `docs/agent-workflow.md`, then `docs/inl-dnl/plan.md`, `decisions.md` and `milestones.md`,
+> and the parts of `architecture.md`, `performance.md`, `ux.md`, `design.md` and `security.md` that the next step
+> names. You are the coordinator, on the branch `inl-dnl`. Set up the watchdog, find the first step that is not done
+> in "Phases and status", brief one agent for it, check its work against the step's "done when" in milestones.md,
+> and go on to the next step without stopping.
+
+## Files of this plan
+
+- [decisions.md](decisions.md): every decision with its status and reason (D1 and on).
+- [research.md](research.md): standards, methods, other tools' workflows, the features list with its source (L0).
+- [architecture.md](architecture.md): the data model, the pipeline, the worker, what is reused from the site (L0).
+- [performance.md](performance.md): budgets, fixtures, how they are measured.
+- [ux.md](ux.md): the flow, the first minute, interaction rules. [design.md](design.md): the page's look.
+- [security.md](security.md): what the tool reads and writes, and the limits.
+- [milestones.md](milestones.md): every step's scope and "done when".
+- [test-files.md](test-files.md): the owner's logs and the generated fixtures.
+- [modules.md](modules.md): the module map, one line per file.

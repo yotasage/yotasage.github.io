@@ -294,6 +294,11 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/plotter/](docs/plotter/plan.md): Plotter & waveform viewer improvement plan (performance, studio UI, UX,
   export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
   `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.
+- [docs/inl-dnl/](docs/inl-dnl/plan.md): INL & DNL analyser plan (owner's request 2026-12-07; branch `inl-dnl`,
+  steps L0–L15 and R1): `plan.md` (index: goal, requirements, ground rules, open questions, status), `decisions.md`,
+  `milestones.md`, `research.md`, `architecture.md`, `performance.md`, `ux.md`, `design.md`, `security.md`,
+  `test-files.md` (the owner's HMC8012 staircase logs `A0.CSV`/`B0.CSV` in `E:\OneDrive - NTNU\MEAS`, read by exact
+  name only) and `modules.md`.
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).
