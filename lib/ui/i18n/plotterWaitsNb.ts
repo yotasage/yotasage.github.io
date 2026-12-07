@@ -19,6 +19,8 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.wait.kind.extremum': 'Finner neste topp i {trace}',
   'plotter.wait.kind.peaks': 'Finner toppene i {trace}',
   'plotter.wait.kind.edges': 'Teller kanter i {trace}',
+  'plotter.wait.kind.alignEdge': 'Justerer {trace} etter en flanke på {ref}',
+  'plotter.wait.kind.alignXcorr': 'Korrelerer {trace} med {ref}',
   'plotter.wait.kind.riseNote': 'Måler stigningen til {trace}',
   'plotter.wait.kind.formula': 'Beregner {name}',
   'plotter.wait.kind.slice': 'Gjør {trace} om til et digitalt spor',

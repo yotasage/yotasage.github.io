@@ -99,6 +99,7 @@ export function checkTrace(c: Checker, p: string, v: unknown): TraceConfig | nul
   };
   const put = putter(t);
   put('expression', c.optStr(`${p}.expression`, own(o, 'expression'), L.maxText));
+  put('formulaOn', c.optRef(`${p}.formulaOn`, own(o, 'formulaOn')) ?? undefined);
   put('radix', c.optPick(`${p}.radix`, own(o, 'radix'), RADIXES));
   put('xOffset', c.optNum(`${p}.xOffset`, own(o, 'xOffset')));
   put('yGain', c.optNum(`${p}.yGain`, own(o, 'yGain')));

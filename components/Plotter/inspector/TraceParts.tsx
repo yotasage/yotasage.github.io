@@ -15,6 +15,7 @@ import styles from '../../../styles/Plotter.module.css';
 import { Field, Row } from './Field';
 import type { InspectorProps } from './types';
 import type { Parts } from './InspectorBody';
+import '../../../lib/ui/i18nRegister/plotterAlign';
 
 type T = (key: string) => string;
 
@@ -93,6 +94,18 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
           <Field label={t('plotter.inspector.deskew')}>
             <SiNumberInput value={c.xOffset ?? 0} unit={p.xUnit} testId="plotter-inspector-xoffset" onCommit={(v) => up({ xOffset: v ?? 0 })} />
           </Field>
+          {p.align && !c.formulaOn && (
+            <Row>
+              <button type="button" className={styles.toolBtn} data-testid="plotter-inspector-align" disabled={!p.align.canAlign} onClick={() => p.align?.openFor(id)}>
+                {t('plotter.align.alignTo')}
+              </button>
+              {p.align.isAligned(id) && (
+                <button type="button" className={styles.toolBtn} data-testid="plotter-inspector-align-reset" onClick={() => p.align?.reset(id)}>
+                  {t('plotter.align.reset')}
+                </button>
+              )}
+            </Row>
+          )}
           <Field label={t('plotter.inspector.gain')}>
             <SiNumberInput value={c.yGain ?? 1} step={0.1} testId="plotter-inspector-ygain" onCommit={(v) => up({ yGain: v ?? 1 })} />
           </Field>

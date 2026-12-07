@@ -4,7 +4,7 @@ import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageToolbar from './PlotStageToolbar';
 import Inspector, { focusInspector, openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
-import { AnalysisPanel, CsvImportModal, DataTableDrawer, DatasetInfoModal, ExportModal, LoadPanel, PhoneTopBar, SendFftDialog, ShortcutsModal } from './lazy';
+import { AlignDialog, AlignNote, AnalysisPanel, CsvImportModal, DataTableDrawer, DatasetInfoModal, ExportModal, LoadPanel, PhoneTopBar, SendFftDialog, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
 
 /*
@@ -66,6 +66,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
   return (
     <>
       <LoadPanel loader={data.loader} colors={resolvePlotTheme(sess.figure.theme, c.isSiteDark).palette} />
+      {data.ownView && <AlignNote view={data.ownView} onBack={data.showTimeTraces} />}
       <PlotCanvasStage
         plotHost={c.plotHost}
         traces={c.resolvedTraces}
@@ -114,6 +115,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         onPacketHit={onPacketHit}
         clock={c.clock}
         layoutChoice={c.layoutChoice}
+        align={c.align}
       />
     </>
   );
@@ -183,6 +185,7 @@ export function PlotterRightRegion({ c }: RegionProps) {
       onClearHomeLimits={sess.clearHomeLimits}
       plotHost={c.plotHost}
       clock={c.clock}
+      align={c.align}
     />
   );
 }
@@ -227,6 +230,7 @@ export function PlotterOverlays({ c }: RegionProps) {
         clock={c.clock.shown && c.clock.axis === 'clock'}
       />}
       {mounted.send && <SendFftDialog send={c.sendFft} />}
+      {mounted.align && <AlignDialog c={c} />}
 
       {ui.toasts.length > 0 && (
         <div className={studio.toastStack} role="status" aria-live="polite">

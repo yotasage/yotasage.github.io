@@ -52,6 +52,16 @@ export function usePlotterCommands(c: PlotterController): void {
         items.push({ id: 'daymarks', title: tt(clock.dayMarks ? 'plotter.clock.cmdDayMarksOff' : 'plotter.clock.cmdDayMarksOn'), keywords: 'day marks midnight date', run: () => clock.setDayMarks(!clock.dayMarks) });
       }
     }
+    // N4b: Align to…, Reset alignment and the difference of the active trace; the way back from an own-X result.
+    const al = c.align;
+    if (al.canAlign) {
+      const act = c.activeTrace && al.candidates.includes(c.activeTrace) ? c.activeTrace.config : null;
+      items.push({ id: 'align', title: tt('plotter.align.cmdAlignAny'), keywords: 'align compare edge cross correlation offset deskew', run: () => al.openFor(act?.id ?? null) });
+      if (act && al.isAligned(act.id)) items.push({ id: 'align-reset', title: tt('plotter.align.cmdReset', { name: act.label }), keywords: 'align reset offset deskew', run: () => al.reset(act.id) });
+      const pair = al.differencePair(act?.id ?? null);
+      if (pair) items.push({ id: 'align-diff', title: tt('plotter.align.addDiff', { a: pair[0].config.label, b: pair[1].config.label }), keywords: 'difference subtract compare', run: () => al.addDifference(pair[0].config.id, pair[1].config.id) });
+    }
+    if (c.data.ownView) items.push({ id: 'ownx-back', title: tt('plotter.align.showTime'), keywords: 'time traces back x axis', run: c.data.showTimeTraces });
     // O4b: ways out of the layout and the log X the plotter picks on opening (ux.md §1 "No forced modes").
     const lay = c.layoutChoice;
     if (lay.shown) {

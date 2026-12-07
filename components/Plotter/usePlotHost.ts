@@ -452,11 +452,12 @@ export class PlotHostLink {
   /**
    * Evaluates a formula in the core over every dataset (in the page's order) aligned to the times of `datasetId`,
    * kept as channel `store.channelId` of that dataset (P3c3a); resolves with the page's copy of the new revision.
-   * Throws the evaluator's error (its message is shown).
+   * Throws the evaluator's error. N4b: `gridOffset` shifts the target's times; an own-X result is the dataset
+   * `store.axisDatasetId`, whose shell is returned.
    */
-  async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string }): Promise<DatasetShell> {
-    await withWait(() => this.host, { kind: 'formula', name: store.name }, (on) => this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result', on));
-    return this.shell(datasetId);
+  async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string; axisDatasetId?: string }, gridOffset = 0): Promise<DatasetShell> {
+    await withWait(() => this.host, { kind: 'formula', name: store.name }, (on) => this.job({ type: 'formula', expression, datasetId, datasetIds, store, ...(gridOffset ? { gridOffset } : {}) }, 'result', on));
+    return this.shell(store.axisDatasetId ?? datasetId);
   }
 
   /** Adds the digital dataset sliced from analog trace `traceId` in the core (P3c3a); resolves with the page's copy. */
@@ -835,6 +836,8 @@ declare global {
       coreLongest: () => number;
       /** O3b: a slow machine for the waits' checks (every core job step and read pause takes `ms` more). */
       slow: (ms: number) => void;
+      /** N4b: a formula's values over a dataset's times, kept nowhere (ui-align.mjs). */
+      formula: (expression: string, datasetId: string, ids: string[]) => Promise<unknown>;
     };
   }
 }
@@ -859,6 +862,7 @@ export function usePlotHost(): PlotHostLink {
         revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown, eyeComplete: link.eyeShownComplete }),
         coreLongest: () => link.eyePrep.takeLongest(),
         slow: (ms) => link.host?.post({ v: PROTOCOL_VERSION, type: 'slow', ms }),
+        formula: async (expression, datasetId, datasetIds) => (await link.job({ type: 'formula', expression, datasetId, datasetIds }, 'result')).value,
       };
     });
     return () => {
