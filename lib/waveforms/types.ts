@@ -25,7 +25,8 @@ export type WaveformFormat =
   | 'lecroy-trc'
   | 'mat5'
   | 'mat73'
-  | 'hdf5';
+  | 'hdf5'
+  | 'tdms';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

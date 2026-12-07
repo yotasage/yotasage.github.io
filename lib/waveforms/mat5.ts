@@ -91,7 +91,7 @@ export interface Mat5File {
   compressed: boolean;
 }
 
-const article = (format: string) => (/^(HDF|[AEIOU])/.test(format) ? 'an' : 'a');
+const article = (format: string) => (/^(HDF|NI |[AEIOU])/.test(format) ? 'an' : 'a');
 
 /** A file whose elements do not fit together. */
 export function matDamaged(file: string, detail: string, format: string = FORMAT_NAMES.mat5): FormatError {

@@ -1,6 +1,6 @@
-# N1c notes: HDF5, MATLAB v7.3 (N1c-1); TDMS and Parquet (N1c-2, next)
+# N1c notes: HDF5, MATLAB v7.3 (N1c-1); NI TDMS (N1c-2); Parquet (N1c-3, waits for the owner)
 
-Contents: N1c-1 loading, mapping, caps and refusals, decisions, checks and results, the flaky unit test.
+Contents: N1c-1 loading, mapping, caps and refusals, decisions, checks and results, the flaky unit test; N1c-2 TDMS.
 
 ## N1c-1: HDF5 and MATLAB v7.3 through h5wasm (2026-12-07)
 
@@ -116,3 +116,75 @@ count, not a case number. That test then ran on the wall clock (performance.now)
 deterministic now. Nothing to change: the 1000-case tests (`sliced.test.ts`, whose case 962 is also a Gaussian
 fit, and `worker.test.ts`) use fixed seeds and no clock; `sliced.test.ts` passed 6 runs in a row and V8 gave the
 same `Math.exp`/`**`/`Math.pow` results with and without the JIT on 3 M inputs.
+
+## N1c-2: NI TDMS, own reader (2026-12-07)
+
+Parquet was left out of this step: it needs `hyparquet` (MIT), a new dependency the owner has not confirmed yet.
+
+### Reading (`lib/waveforms/tdms.ts`, `lib/waveforms/stream/tdms.ts`)
+
+- From NI's "TDMS File Format Internal Structure"; the DAQmx raw data index and the `NI_Scale[k]_…` properties as
+  npTDMS's documentation and behaviour show them (npTDMS is LGPL-3.0: read to learn the layout, nothing copied; it is
+  the harness's reference only). Versions 4712 and 4713, every segment in its own byte order (ToC bit 0x40; the
+  version, offsets and metadata are in that order too, so `detect.ts` now reads the version so: npTDMS's
+  `big_endian.tdms` was `unknown` before).
+- Two passes: `scanTdms` reads only lead-ins and metadata (a 64 KiB window, so a logger's thousands of small segments
+  cost few reads), merging the incremental metadata as NI describes it (no metadata: the last list; without the
+  new-object-list bit: named objects change in place or join the end; index 0 "as before" from the object's last
+  index in any earlier segment; 0xFFFFFFFF "no data here"; properties last-wins). Then the raw data is streamed in
+  file order (`SeqReader`, about a chunk read at a time) straight into the columns.
+- Layout per segment: contiguous (one block of rows per channel), interleaved (one block, rows of all channels), DAQmx
+  (one block per raw buffer, each scaler at its byte offset in the row; the digital line scaler's bit). A chunk with a
+  single block is read as one run of rows, so a cut chunk still gives its whole rows (interleaved, DAQmx, a lone
+  channel); several blocks give whole chunks only. This is npTDMS's count except for a cut chunk of several
+  contiguous channels (npTDMS gives each a share), where ours is a prefix of npTDMS's.
+- Writer stopped (next offset all ones) or a next offset past the end: the last segment ends at the end of the file,
+  with a warning naming the bytes after its last whole chunk. Metadata cut off: the segments before it are read.
+- Types: i8–i64, u8–u64, SGL, DBL (also "with unit"), Boolean (digital), complex SGL/DBL (`real(…)`, `imag(…)`),
+  time stamps (X, else not read), text (counted, named as not read). Extended floats and fixed point have no known
+  size: a file with them in raw data or properties is `not-read`.
+- **DAQmx: read, not refused.** The common case (`raw1.tdms`, DAQmx loggers) is linear or polynomial scaling over
+  one format-changing scaler, small to read exactly; a scale chain is followed through `Input_Source`, and a scale
+  without a type is the DAQmx scaler of that id (npTDMS's rule). Add/Subtract, thermocouple, RTD, table, strain,
+  thermistor and unknown types are not applied: the channel's raw values are read with a warning and no unit (a
+  thermocouple file shows its volts rather than nothing). DAQmx and other data in one segment: `not-read`.
+- Scaling is looked up on the channel, then its group, then the file. `NI_Scaling_Status = scaled` means no scaling
+  here; npTDMS then goes on to the group's scaling, which we do not (noted; the fixtures avoid that case).
+
+### Mapping
+
+- One dataset per file (a reader returns one). X is shared, so the channels of the length and `wf_increment` that
+  hold the most values form it, with step-less channels of that length; others (another rate, Digital_Input's
+  decimated groups) are named in "Not read" with their count and step, as v5/HDF5 series not as long as X are.
+- Names: `channel`, or `group/channel` when the read channels come from several groups; duplicates get ` (2)`.
+- X: `wf_start_offset + i·wf_increment` (`wf_xname`/`wf_xunit_string`, seconds by default); `wf_start_time` (not the
+  zero time LabVIEW writes for relative waveforms) is `timeOrigin` for records of at least 0.1 s (LeCroy's rule), the
+  epoch seconds as seconds − 2 082 844 800 + fraction. Channels whose start differs by more than 1/1000 of a step get
+  a warning (DAQmx writes starts a few 2^-64 s apart). Without a step: a time stamp channel (X from its first value,
+  which is the clock time), else a rising `t`/`time`/`zeit`/`tid` channel, else the sample number.
+- Units from `unit_string`, DAQmx's words as symbols (Volts V, Amps A, Deg C °C, Pascals Pa, Newtons N …).
+- Fields: Version, Segments, Layout, Time origin, Not read, then every property: `@name` (file), `group@name`,
+  `label@name`; a later channel's property equal to the first channel's is not repeated.
+
+### Caps (before anything is allocated)
+
+4 194 304 segments, 65 536 objects, 64 MiB of metadata per segment, 256 kept properties per object, 64 scalers or raw
+buffers per index, texts cut at 1024 characters; every count checked against the bytes left in its metadata (an object
+needs ≥ 12 bytes, a property ≥ 8). Values per channel are counted from the data bytes, so a claimed 2^50 values per
+chunk gives what the file holds; then the usual rows, channels and bytes caps.
+
+### Checks and results
+
+- Python has npTDMS 1.14.0 (installed before this step; nothing installed). `npm test` 705 pass (`stream/tdms.test.ts`
+  4 tests). Harness `check-tdms.mjs` 7 checks PASS: 11 synthetic files exact against the generator; 16 files (11
+  synthetic, the 4 public npTDMS test files now in the manifest, `py_data.tdms`), every channel exact against npTDMS,
+  X and clock time too (npTDMS 1.14 reads no complex raw data: `complex.tdms` against the generator only); 886
+  hostile, cut and flipped files stop with a reason or read; 80 MB in 250 segments in about 60 ms in Node.
+- ui `formats`/`formatsnb`: `clock.tdms` opens with Ch1, Ch2 in V, clock time on X, its properties in the info
+  dialog. The "recognised, not read" card is now shown with a Parquet file.
+  A first ui run waited for "two traces" and read the page's demo traces: the check now waits for the file's own.
+  The worktree had no `public/h5wasm` (postinstall had not run there), so N1c-1's HDF5 areas failed with a 404
+  until it was linked to the main checkout's folder, as `public/qr` and the others are.
+- Harness `npm run check`: 276 PASS, 0 FAIL (268 before: + 7 TDMS checks, + public files detected as tdms).
+- Full `npm run ui`: 572 PASS, 0 FAIL (formats and formatsnb each add the TDMS area).
+

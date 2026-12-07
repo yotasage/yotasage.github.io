@@ -74,7 +74,7 @@ test('HDF5 at 0 and after a user block; MATLAB v7.3; Parquet and its encrypted f
     file(64, (b, v) => {
       b.set(enc(tag), 0);
       v.setUint32(4, toc, true);
-      v.setUint32(8, ver, true);
+      v.setUint32(8, ver, (toc & 0x40) === 0);
     });
   assert.equal(what(det(tdms('TDSm', 0x0e, 4713))), 'tdms/2.0/le');
   assert.equal(what(det(tdms('TDSm', 0x4e, 4712))), 'tdms/1.0/be');
@@ -242,9 +242,12 @@ test('streamWaveform refuses recognised and unknown binary files before any read
   // A Keysight .bin is no longer taken for a lone Rohde & Schwarz data file: N1b-2 reads it (this one has no buffer).
   await assert.rejects(streamWaveform(byteSource(keysight), 'scope.bin'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');
   // A format recognised and not read yet is refused before any reader.
-  // (N1b-6 reads MATLAB v5 .mat, so an NI TDMS segment stands for the formats recognised and not read yet, until N1c.)
-  const tdms = file(4000, (b, v) => (b.set(enc('TDSm'), 0), v.setUint32(4, 0x0e, true), v.setUint32(8, 4713, true)));
-  await assert.rejects(streamWaveform(byteSource(tdms), 'run.tdms'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // (N1c-2 reads NI TDMS, so a Parquet file stands for the formats recognised and not read yet, until N1c-3.)
+  const parquet = file(4000, (b, v) => (b.set(enc('PAR1'), 0), v.setUint32(3992, 100, true), b.set(enc('PAR1'), 3996)));
+  await assert.rejects(streamWaveform(byteSource(parquet), 'run.parquet'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // A TDMS lead-in with nothing behind it reaches the TDMS reader, which refuses it as damaged.
+  const tdms = file(20, (b, v) => (b.set(enc('TDSm'), 0), v.setUint32(4, 0x0e, true), v.setUint32(8, 4713, true)));
+  await assert.rejects(streamWaveform(byteSource(tdms), 'run.tdms'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged' && /NI TDMS/.test(e.message));
   // MATLAB v7.3 (HDF5 inside) reaches the HDF5 reader (N1c-1), which refuses a signature with nothing behind it as
   // damaged; a MATLAB v5 header with no variables is not read.
   setH5Runtime(nodeH5Runtime);

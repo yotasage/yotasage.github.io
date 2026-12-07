@@ -540,6 +540,37 @@
       ]
     },
     {
+      "id": "nptdms",
+      "repo": "adamreeve/npTDMS",
+      "commit": "e236ab77abf383f14ad47f01de1fd874b62129b3",
+      "licence": "LGPL-3.0 (the npTDMS repository); downloaded for the harness only, never copied into the repo or served",
+      "folders": {
+        "nptdms/test/data": "tdms"
+      },
+      "files": [
+        {
+          "path": "nptdms/test/data/Digital_Input.tdms",
+          "sha256": "174d2f1789deb7b53bf949a940890570a3b72e7d91020ef7e67324534cac0202",
+          "size": 23819
+        },
+        {
+          "path": "nptdms/test/data/big_endian.tdms",
+          "sha256": "051833770eaa2f3a0cb4dce4c3a05f8559ffeda65b24d2d9b4ef7bef8f78ce6b",
+          "size": 57171
+        },
+        {
+          "path": "nptdms/test/data/raw1.tdms",
+          "sha256": "f4e33424abebe7863c369a936795924001a6f0e5886e5c26604cc9f52c1ea684",
+          "size": 34568
+        },
+        {
+          "path": "nptdms/test/data/raw_timestamps.tdms",
+          "sha256": "ed52f6ecc90ad819f33c515c1bf0358087e6e434170d3c557f2ab5de4ca8ba44",
+          "size": 1290
+        }
+      ]
+    },
+    {
       "id": "skrf",
       "repo": "scikit-rf/scikit-rf",
       "commit": "6905f71971bddc4a28978b273cbdae44ebc6fbdb",

@@ -57,7 +57,7 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['hdf5', 'mat73', 'keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'rs-rtb', 'tek-tiq', 'tek-siq', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['hdf5', 'mat73', 'tdms', 'keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'rs-rtb', 'tek-tiq', 'tek-siq', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 /** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
 export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000', 'ds1000e', 'ds1000c', 'ds1000b', 'ds4000', 'ds6000', 'dho']) };
@@ -342,7 +342,8 @@ export function detectFormat(head: Uint8Array, tail: Uint8Array | null, size: nu
   }
   if (sig4 === 'TDSm' && b.length >= 12) {
     const toc = u32le(b, 4);
-    const ver = u32le(b, 8);
+    // Every number after the table of contents is in the segment's byte order (bit 0x40: big-endian).
+    const ver = toc & 0x40 ? ((b[8] << 24) | (b[9] << 16) | (b[10] << 8) | b[11]) >>> 0 : u32le(b, 8);
     if (ver === 4712 || ver === 4713) return { kind: 'format', format: 'tdms', byteOrder: toc & 0x40 ? 'be' : 'le', family: ver === 4713 ? '2.0' : '1.0', reason: `TDSm, version ${ver}` };
   }
   if (sig4 === 'TDSh') {

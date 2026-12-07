@@ -1,5 +1,5 @@
-// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic NI TDMS
-// header (N1b-6; a Tektronix .wfm, a LeCroy .trc, then a MATLAB v5 .mat before, which are read now) gets the import
+// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic Parquet file
+// (N1c-2; a Tektronix .wfm, a LeCroy .trc, a MATLAB v5 .mat, then an NI TDMS header before, which are read now) gets the import
 // error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing float64;
 // a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
@@ -26,6 +26,9 @@
 // and a MATLAB v7.3 .mat (the real matlab_v73.mat) with t as X and s.v, v, vs; the HDF5 library is fetched from
 // /h5wasm/ only then (and nothing from another origin), and the data worker mounted the File instead of copying it.
 // /licenses lists h5wasm with NIST's notice and the HDF5 library with its LBNL and LLNL notices.
+// N1c-2: a synthetic NI TDMS file (clock.tdms of fixtures/tdms.mjs) opens with Ch1 and Ch2 in V and every point, the
+// figure's time origin is its wf_start_time (clock time on X), and its info dialog lists the file's, the group's and
+// the channels' properties (in both areas).
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -37,6 +40,7 @@ import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
 import { hmcLogSet } from './fixtures/hmclog.mjs';
 import { isfBytes, tekWfmBytes } from './fixtures/tek.mjs';
 import { lecroyBytes } from './fixtures/lecroy.mjs';
+import { clockFile } from './fixtures/tdms.mjs';
 import { chr, matFile, num, struct } from './fixtures/mat5gen.mjs';
 import { HERE, REAL, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
@@ -46,13 +50,41 @@ const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'fil
 const PUBLIC_BIN = join(PUBLIC, 'bin', 'agilent_3.bin');
 const N = 10000;
 
-/** N1b-6: a format recognised and not read yet (MATLAB v5 is read now; NI TDMS until N1c): a synthetic segment lead-in. */
+/** A format recognised and not read yet (NI TDMS is read since N1c-2; Parquet until N1c-3): PAR1 at both ends. */
 function unreadFile() {
   const b = Buffer.alloc(4000);
-  b.write('TDSm', 0, 'latin1');
-  b.writeUInt32LE(0x0e, 4);
-  b.writeUInt32LE(4713, 8);
-  return { name: 'run.tdms', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic TDMS lead-in' };
+  b.write('PAR1', 0, 'latin1');
+  b.writeUInt32LE(100, 3992);
+  b.write('PAR1', 3996, 'latin1');
+  return { name: 'run.parquet', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic Parquet file' };
+}
+
+/** N1c-2: an NI TDMS file with a start time: its channels, the clock time on X and its properties in the info dialog. */
+async function tdmsRead(page, label) {
+  const f = clockFile();
+  const r = await openFiles(page, [{ name: f.name, mimeType: 'application/octet-stream', buffer: f.bytes }], 20000);
+  const c = await card(page);
+  const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === 'clock' && d.pts === 1000) ?? null, 15000, 150);
+  const st = await waitFor(page, async () => {
+    const s = await readState(page);
+    // The page opens with its demo traces: wait for the file's own two.
+    return s && ds && (s.traces ?? []).filter((t) => t.datasetId === ds.id).length >= 2 ? s : null;
+  }, 8000, 200);
+  const units = (st?.traces ?? []).filter((t) => t.datasetId === ds?.id).map((t) => t.unit).join('');
+  const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+  const info = ds ? await openInfo(page, ds.id) : null;
+  const fields = Object.fromEntries((info?.fields ?? []).map((x) => [x[0], x[1]]));
+  const origin = st?.figure?.xTimeOrigin;
+  expect(`${label}: an NI TDMS file opens with Ch1 and Ch2 in V and every point, clock time on X from its wf_start_time, and its file, group and channel properties in the info dialog (N1c-2)`, [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    ds ? '' : `no dataset clock with 1000 points: ${JSON.stringify(await datasets(page))}`,
+    ['Ch1', 'Ch2'].every((n) => panel.includes(n)) ? '' : 'Ch1, Ch2 not in the Data tab',
+    units === 'VV' ? '' : `trace units "${units}"`,
+    origin === f.want.timeOrigin ? '' : `xTimeOrigin ${origin}, want ${f.want.timeOrigin}`,
+    fields['@Author'] === 'harness' && fields['Measured@Operator'] === 'N1c-2' && fields['Ch1@unit_string'] === 'Volts' && fields['Ch1@wf_increment'] === '0.001' ? '' : `fields ${JSON.stringify(info?.fields ?? null)}`,
+  ], `X from ${origin ? new Date(origin * 1000).toISOString() : '?'}; ${Object.keys(fields).length} fields`);
+  await page.keyboard.press('Escape');
 }
 
 /** N1b-6: a MATLAB v5 .mat: a struct of two channels with a time field, a scalar and a text, compressed. */
@@ -367,7 +399,7 @@ async function recognised(page, label, words) {
   const file = unreadFile();
   const r = await openFiles(page, [{ name: file.name, mimeType: file.mimeType, buffer: file.buffer }], 20000);
   const c = await card(page);
-  expect(`${label}: an NI TDMS file gets the card "recognised, not supported yet" with Read as raw samples (float64 guessed)`, [
+  expect(`${label}: a Parquet file gets the card "recognised, not supported yet" with Read as raw samples (float64 guessed)`, [
     r.done && !r.done.ok ? '' : 'the file was not refused',
     c ? '' : 'no error card',
     c?.problem === 'unsupported' ? '' : `problem ${c?.problem}`,
@@ -451,7 +483,8 @@ export async function runFormats(browser, base) {
     ['formats:mat5', (p) => matRead(p, 'formats')],
     ['formats:hdf5', (p) => hdf5Read(p, 'formats', base)],
     ['formats:licenses', (p) => licensesRead(p, base)],
-    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a NI TDMS file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
+    ['formats:tdms', (p) => tdmsRead(p, 'formats')],
+    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Parquet file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
     ['formats:hmc', hmcRead],
@@ -471,7 +504,7 @@ export async function runFormatsNb(browser, base) {
   const { context, page } = await openArea(browser, base, 'formatsnb', { prepare });
   try {
     await waitFor(page, () => page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
-    await recognised(page, 'formatsnb', { message: /ser ut som en NI TDMS-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
+    await recognised(page, 'formatsnb', { message: /ser ut som en Parquet-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
   } finally {
     await closeArea('formatsnb', context, page);
   }
@@ -482,6 +515,7 @@ export async function runFormatsNb(browser, base) {
     await lecroyRead(second.page, 'formatsnb');
     await matRead(second.page, 'formatsnb');
     await hdf5Read(second.page, 'formatsnb', base);
+    await tdmsRead(second.page, 'formatsnb');
   } finally {
     await closeArea('formatsnb', second.context, second.page);
   }
