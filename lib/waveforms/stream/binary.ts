@@ -11,6 +11,7 @@ import { checkCount, waveformLimits, type StoragePrecision } from '../limits';
 import { npyLayout, parseNpyBuffer, parseWavBuffer } from '../loaders';
 import { parseSpiceRawBuffer, spiceRawLayout, unitForSpiceType } from '../spiceRaw';
 import { basenameNoExt, estimateSampleRate, makeWaveformId, type ParseOptions, type WaveformChannel, type WaveformDataset } from '../types';
+import { sourceField, sourceInfo } from '../sourceInfo';
 import { ColumnSink } from './columns';
 import type { StreamedRead } from './csv';
 import { type ByteSource, eachChunk, type StreamControl, Ticker } from './source';
@@ -148,6 +149,13 @@ export async function streamWav(source: ByteSource, filename: string, options: P
     sampleRateHz: sampleRate,
     channels,
     warnings: [],
+    sourceInfo: sourceInfo('wav', [
+      sourceField('Audio format', audioFormat === 1 ? 'PCM' : audioFormat === 3 ? 'IEEE float' : audioFormat === 0xfffe ? 'extensible' : String(audioFormat)),
+      sourceField('Channels', numChannels),
+      sourceField('Sample rate', sampleRate, 'Hz'),
+      sourceField('Bits per sample', bitsPerSample),
+      sourceField('Frames', nFrames),
+    ], { byteOrder: 'little', dataFormat: `${audioFormat === 3 ? 'float' : 'PCM'} ${bitsPerSample}-bit` }),
   });
 }
 
@@ -221,6 +229,11 @@ export async function streamNpy(source: ByteSource, filename: string, options: P
     xUnit: '',
     channels,
     warnings: [],
+    sourceInfo: sourceInfo('npy', [
+      sourceField('dtype', L.descr),
+      sourceField('Shape', `(${L.dims.join(', ')})`),
+      sourceField('Fortran order', L.fortranOrder ? 'yes' : 'no'),
+    ], { byteOrder: L.itemSize === 1 ? undefined : L.littleEndian ? 'little' : 'big', dataFormat: L.descr }),
   });
 }
 
@@ -300,5 +313,12 @@ export async function streamSpiceRaw(source: ByteSource, filename: string, runLa
     sampleRateHz: isFreq ? undefined : estimateSampleRate(x, xUnit),
     channels,
     warnings: L.warnings,
+    sourceInfo: sourceInfo('spiceRaw', [
+      sourceField('Title', meta.title),
+      sourceField('Plotname', meta.plotName),
+      sourceField('Flags', meta.flags.join(' ')),
+      sourceField('Variables', nVars),
+      sourceField('Points', points),
+    ], { byteOrder: 'little', dataFormat: useMixedFloat32 ? 'float64 time, float32 values' : isDouble ? 'float64' : 'float32' }),
   });
 }

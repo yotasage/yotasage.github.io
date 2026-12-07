@@ -365,9 +365,6 @@ export function checkRequest(raw: unknown): Checked<Request> {
       let ds: PlotDataset | null = null;
       try {
         ds = checkDataset(c, 'dataset', workspaceForm(own(o, 'dataset')));
-        const src = own(o, 'dataset') as { source?: { filename?: unknown; bytes?: unknown } };
-        if (ds && typeof src.source?.filename === 'string' && src.source.filename.length <= WORKSPACE_LIMITS.maxLabel) ds.source.filename = src.source.filename;
-        if (ds && typeof src.source?.bytes === 'number' && Number.isSafeInteger(src.source.bytes) && src.source.bytes >= 0) ds.source.bytes = src.source.bytes;
       } catch (err) {
         s.c.fix('dataset', err instanceof Error ? err.message : 'too large');
       }

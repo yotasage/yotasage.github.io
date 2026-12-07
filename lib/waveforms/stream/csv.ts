@@ -11,10 +11,12 @@ import { checkCount, checkHeader, waveformLimits, type StoragePrecision } from '
 import { detectDelimiter, parseNumericToken, splitDelimitedLine } from '../loaders';
 import { basenameNoExt, estimateSampleRate, inferUnitFromName, makeWaveformId, type ParseOptions, type WaveformDataset, type WaveformFormat } from '../types';
 import { parseTimestampMs, TimestampColumn, timestampKind } from '../timestamp';
+import { sourceField, sourceInfo, type SourceField } from '../sourceInfo';
 import { type ColumnArray, ColumnSink } from './columns';
 import { type ByteSource, eachChunk, LineSplitter, type StreamControl, Ticker } from './source';
 
 export type Delimiter = '\t' | ';' | ',' | 'ws';
+const DELIMITER_NAMES: Record<Delimiter, string> = { '\t': 'tab', ';': 'semicolon', ',': 'comma', ws: 'spaces' };
 export type BadLinePolicy = 'skip' | 'error';
 /**
  * Fixes the page can offer for an import issue (ux.md §5); each maps to a reader option, see `fixOptions`.
@@ -114,11 +116,16 @@ class DelimitedReader {
   private started = false;
   sep: Delimiter = ',';
   private dc = false;
+  get decimalComma(): boolean {
+    return this.dc;
+  }
   cols = 0;
   headers: string[] = [];
   private numericCol: boolean[] = [];
   /** The first column read as timestamps (X4, F44), when it holds dates or times of day. */
   ts: TimestampColumn | null = null;
+  /** The line number of the header line, null without one (O1c: the dataset info). */
+  headerLine: number | null = null;
   private scratch = new Float64Array(0);
   sink: ColumnSink | null = null;
   filtered = 0;
@@ -158,6 +165,7 @@ class DelimitedReader {
     const cols = hasHeader ? firstTokens.length : splitDelimitedLine(data[0].text, sep).length;
     const lim = waveformLimits();
     if (hasHeader) checkHeader(lines[0].length, lim.maxTextHeaderBytes);
+    this.headerLine = hasHeader ? this.probe[0].line : null;
     checkCount('channels', cols, lim.maxChannels);
     this.cols = cols;
     this.headers = hasHeader
@@ -346,6 +354,15 @@ function delimitedDataset(reader: DelimitedReader, sink: ColumnSink, arrays: { x
     };
   });
   const format: WaveformFormat = sep === '\t' ? 'tsv' : 'csv';
+  const fields: SourceField[] = [
+    sourceField('Delimiter', DELIMITER_NAMES[sep]),
+    sourceField('Decimal comma', reader.decimalComma ? 'yes' : 'no'),
+    sourceField('Header line', reader.headerLine ?? 'none'),
+    sourceField('Columns', cols),
+  ];
+  if (reader.headerLine !== null) fields.push(sourceField('Column names', headers.join(', ')));
+  if (reader.ts) fields.push(sourceField('Time column', reader.ts.kind === 'date' ? 'date and time' : 'time of day'));
+  if (timeOrigin !== null) fields.push(sourceField('Time origin', new Date(timeOrigin * 1000).toISOString()));
   const isFreq = xUnit.toLowerCase() === 'hz' || xName.toLowerCase().includes('freq');
   return {
     id: options.id || makeWaveformId('ds', `${filename}:${n}`),
@@ -360,5 +377,6 @@ function delimitedDataset(reader: DelimitedReader, sink: ColumnSink, arrays: { x
     ...(timeOrigin !== null ? { timeOrigin } : {}),
     channels,
     warnings,
+    sourceInfo: sourceInfo('delimited', fields),
   };
 }

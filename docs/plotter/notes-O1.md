@@ -1,6 +1,6 @@
 # O1: the owner's requests of 2026-12-07 (notes)
 
-Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1a` (from `plotter`), Edge 158 headless. Items 3–4 (dataset info dialog, drop zone) are not started; O1b did items 5–6.
+Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1a` (from `plotter`), Edge 158 headless. O1b did items 5–6, O1c items 3–4.
 
 ## O1a: Fit Y and the sampling rate (items 1–2)
 
@@ -77,3 +77,40 @@ exception is in architecture.md §11 rule 4 and security.md M3.
 **Checks:** `sendFft.test.ts` (3), `fftChannel.test.ts` (5, hostile payloads and the tab protocol on a fake bus).
 `ui-sendfft.mjs`: areas `sendfft`, `sendfftnb`; `ui-fft.mjs` area `precision` now goes through the popover and a new
 page.
+
+## O1c: the dataset info dialog and the drop zone (items 3–4)
+
+**The source record** (`lib/waveforms/sourceInfo.ts`): `SourceInfo { reader, instrument?: { vendor, family?, model?,
+serial?, firmware? }, fields: { key, value, unit? }[], byteOrder?, dataFormat? }`, cut when a reader makes it (64
+fields; key 64, value 256, unit 32, other text 128 characters; control characters become spaces). `PlotSource` extends
+it (all optional), so `fromWaveformDataset` copies `WaveformDataset.sourceInfo`. Readers: `rsRtb` (FWVersion and every
+`<Prop>` in the file's order with its unit; Rohde & Schwarz RTB2000, firmware from `FWVersion`; `DataFormat`; byte
+order from `MSBFirst`), `keysightBin` (file version, waveform count, per waveform label, frame, type, points, X
+increment and origin with units, buffers, segment; model and serial from the first frame string `MODEL:SERIAL`, vendor
+Keysight (Agilent) or Rigol; no firmware in the format), `delimited` (delimiter, decimal comma, header line, columns,
+column names, time column, time origin), `wav`, `npy` (dtype, shape, order), `spiceRaw` (binary: title, plotname,
+flags, variables, points), `rawSamples` (the form's options); any other read names its reader only
+(`streamWaveform`). Whole-file readers keep none (stream.test.ts compares format, name and size only).
+
+**Stored and checked:** the manifest and the workspace file carry `source` (everything but the format, which stays
+apart; file name and size are stored now too). `checkSource` in validate.ts reads it field by field (security.md L2):
+typed, cut, capped, own keys only, unknown keys dropped, each fix counted; a record missing (autosaves and files from
+before O1c) leaves the format alone. The page's `dataset` request goes through the same check.
+
+**The dialog** (`DatasetInfoModal.tsx`, lazy, mounted from its first opening): right-click a dataset's block in the
+Data tab or its "i" button (keyboard, touch). Name, file, size, format, reader, rows, channels, X axis, start, end,
+sampling (O1a's `rateLine`: a uniform axis from its step; a sampled one from the core's `timing` on one of its analog
+traces, else the average from the core's meta), spacing, precision, time origin, the likely instrument, byte order,
+data format, then the header fields as a table; Copy as text. Words in `lib/ui/i18n/plotterInfo.ts`, registered by
+`i18nRegister/plotterInfo.ts` from the Data tab's chunk and the dialog (not in the first load).
+
+**Drop zone:** the RTB error card shows "Or drop WFMSS02.BXM here" under its message (`plotter-load-drop`); a dropped
+file with the needed extension (`.bin` or `.flt` for a header whose name gave no hint) is read with the refused file
+as the pair (`pickNeeded`), anything else is refused naming the file (`plotter-load-drop-wrong`); the drop stops there.
+A pair dropped together on the plot was already one dataset (N1r-b); `ui-info.mjs` checks it with BIN and BXM.
+
+**Checks:** `lib/plotter/sourceInfo.test.ts` (4 tests: both RTB pairs, a synthetic AG10 with a frame string, a CSV,
+a VCD; autosave and workspace round trips; a manifest without `source`; a hostile record with 1000 fields, 10 000
+character values, prototype and unknown keys). `ui-info.mjs`: `info` (8 checks: drop of the pair, the dialog by
+right-click, Copy as text, the info button by keyboard, the dialog after a reload, the card's drop zone refusing a
+.CSV and loading the pair from the .BXM) and `infonb` (4). With `rtb`, `rtbnb` and `autosave`: 27 PASS, 0 FAIL.
