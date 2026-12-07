@@ -103,3 +103,47 @@ Run: Claude Code (Opus 5.5) on the workstation, branch `plotter`, Edge 158 headl
   and `curveFit.ts` only.
 - **Sliced jobs (E2d)**: `PdfWriter.items` is a loop over items like the SVG's; the eye's image (flate of RGB + alpha)
   and `doc.save()` are the largest single steps.
+
+## E2c: TikZ and matplotlib from the semantic figure (engine)
+
+Run: Claude Code (Opus 5.5) on the workstation, branch `plotter`; Python 3.14 with matplotlib 3.10.9, TeX Live 2026.
+
+### What was done
+
+- `exportCode.ts` (19.4 → 1.9 kB) builds the export's semantic figure (`exportFigure` in scene/export.ts, which
+  `exportDisplayList` now uses too) and hands it to `scene/matplotlib.ts` (960 units) or `scene/tikz.ts` (600 units,
+  450 pt); shared reading in `scene/code.ts`. Both place each lane at its own rectangle with the scene's ticks and
+  SI-prefixed labels, and carry every item the display list has (module map). Fits are written from the new
+  `ScientificFitResult.form` (closed form, full-precision parameters; also set by the sliced fits): matplotlib as
+  `fit_model(X)`, TikZ as coordinates of `evaluate` with the formula in a comment. The ZIP bundle's script now reads the
+  bundle's own `<name>_data.csv` (it read `plotter_data.csv` whatever the name). `texText` turns characters pdflatex
+  cannot read into `?`; `mplText`/`mplRuns` escape `$` and write rich sub/superscripts as mathtext.
+- `computePolynomialRegression` stays: `curveFit.ts` (the poly model) uses it, so F19's removal no longer applies.
+- Harness `code-run.mjs` runs both for real.
+
+### Numbers
+
+- `npm test` 492 pass (code.test.ts 5); typecheck and `check:repo` pass. Harness `npm run check` 179 PASS, 0 FAIL
+  (X1–X5 PASS); `UI_ONLY=export npm run ui` 17 PASS, 0 FAIL.
+- `code-run.mjs`: 36 cases (every render fixture, six again with every overlay item), 72 PASS: every script runs and
+  writes its PNG, every TikZ compiles, 13 s. Scripts 3.4–28.5 kB, TikZ 3.8–97 kB.
+
+### What each code format cannot express (for E2d's parity matrix)
+
+- **Both**: the page's fonts (matplotlib's sans/serif/mono families; TikZ the document's Computer Modern, so ticks
+  and labels are wider than the layout assumed), the legend's shadow, hover emphasis. Digital lanes keep the first
+  4000 transitions in view, decoder rows 2000 frames (400 labels).
+- **matplotlib**: samples come from the CSV, where traces of another X grid are interpolated onto the first visible
+  trace's X (as the CSV export always did); hidden fill peers are embedded as reduced polygons. The eye persistence
+  is a 2-D histogram of the line densified per sample step, close to but not the canvas raster. Rich text other than
+  simple sub/superscripts stays as typed.
+- **TikZ**: series are the canvas's reduction (one min/max pair per column of the 600-unit figure), not the samples;
+  persistence is a 90 × 54 cell scatter, the uniform eye at most 120 segments × 160 points, X-Y 3000 points by stride;
+  a 600-unit layout has fewer ticks than the 960-unit PNG; characters beyond Latin, Greek and common signs print `?`.
+
+### Notes for E2d
+
+- The parity matrix can take the lists above; `code-run.mjs` is the check that the code runs, `vector-compare.mjs`
+  the one that a picture matches (a PNG of the script could join it later: the script writes `figure.png`).
+- Sliced jobs: both writers are one pass over lanes; the only heavy parts are the TikZ coordinate strings
+  (`seriesColumns` per trace) and the eye cells, both bounded by the caps.

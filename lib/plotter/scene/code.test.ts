@@ -1,0 +1,190 @@
+// Step E2c of docs/plotter/plan.md: the matplotlib script and the TikZ document written from the semantic figure.
+// Every feature of the render fixtures produces its code in both formats; fits are written as their closed form with
+// the fitted numbers (checked against the fit's own evaluate); hostile text stays inside string literals and escaped
+// TeX. Running the code for real is the harness's code-run.mjs.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { computeScientificFit, type FitForm } from '../curveFit';
+import { mplText, pyStr, texText } from '../escape';
+import { exportPlotTikz, generateMatplotlibCode } from '../exportCode';
+import { type RenderFixture, renderFixtures } from '../render/renderFixtures';
+import type { CursorState, CurveFitModel, FigureConfig } from '../types';
+
+const FIXTURES = new Map<string, RenderFixture>(renderFixtures().map((f) => [f.name, f] as const));
+const fx = (name: string): RenderFixture => {
+  const f = FIXTURES.get(name);
+  assert.ok(f, `fixture ${name}`);
+  return f;
+};
+const code = (f: RenderFixture, figure: FigureConfig = f.figure, cursors: CursorState = f.cursors) => ({
+  py: generateMatplotlibCode(f.traces, figure, cursors),
+  tex: exportPlotTikz(f.traces, figure, cursors),
+});
+const has = (text: string, ...parts: string[]) => {
+  for (const p of parts) assert.ok(text.includes(p), `expected ${JSON.stringify(p)}`);
+};
+
+/** The fixture with every overlay item (as the harness's code-run and vector-compare add them). */
+function withOverlay(f: RenderFixture, text = 'Text box'): { figure: FigureConfig; cursors: CursorState } {
+  const tr = f.traces.find((t) => t.config.visible && t.kind !== 'digital') ?? f.traces[0];
+  const at = (k: number) => tr.x[0] + (tr.x[tr.x.length - 1] - tr.x[0]) * k;
+  const yAt = (k: number) => tr.y[Math.round((tr.y.length - 1) * k)];
+  const sub = tr.config.subplot ?? 0;
+  return {
+    figure: {
+      ...f.figure,
+      exportShowCursors: true,
+      markers: [{ id: 'm1', x: at(0.3), y: yAt(0.3), traceId: tr.config.id, label: 'Peak', color: '#dc2626', subplot: sub, yAxis: 'left' }],
+      annotations: [
+        { id: 't1', kind: 'textbox', x: at(0.45), y: yAt(0.45), text, color: '#2563eb', bgColor: '#fef3c7', textAlign: 'center', padding: 10, borderWidth: 2, subplot: sub, yAxis: 'left' },
+        { id: 'a1', kind: 'arrow', x: at(0.62), y: yAt(0.62), x2: at(0.72), y2: yAt(0.72), text: 'Arrow', color: '#059669', subplot: sub, yAxis: 'left' },
+      ],
+    },
+    cursors: { ...f.cursors, enabled: true, a: at(0.2), b: at(0.8), yEnabled: true, snapMode: 'selected', extraCursors: [{ id: 'c3', orientation: 'v', value: at(0.55), label: 'C3', color: '#0891b2' }] },
+  };
+}
+
+test('every mode and lane kind produces its code in both formats', () => {
+  let c = code(fx('line-stacked-dual'));
+  has(c.py, 'fig.add_axes(place(', '.twinx()', 'pd.read_csv("plotter_data.csv")', 'y_1 = df["y_1"]');
+  has(c.tex, '\\begin{axis}', 'axis y line*=right', 'anchor=north west');
+  assert.ok((c.py.match(/fig\.add_axes/g) ?? []).length >= 2, 'one axes per lane');
+  has(code(fx('step')).py, 'drawstyle="steps-post"');
+  has(code(fx('step')).tex, 'const plot');
+  has(code(fx('scatter')).py, '.scatter(x, y_');
+  has(code(fx('scatter')).tex, 'only marks');
+  has(code(fx('stem')).py, '.vlines(xs, 0, ys');
+  has(code(fx('stem')).tex, 'ycomb');
+  has(code(fx('bar')).py, '.bar(xs');
+  has(code(fx('bar')).tex, 'ybar', 'bar shift=');
+  has(code(fx('area')).py, '.fill_between(x, y_');
+  has(code(fx('area')).tex, '\\closedcycle');
+  c = code(fx('xy'));
+  assert.match(c.py, /\.plot\(y_\d, y_\d/);
+  c = code(fx('histogram'));
+  has(c.py, '.hist(vals, bins=np.array(', 'density=True', 'np.exp(-0.5 * ((xg -');
+  has(c.tex, 'ybar interval');
+  c = code(fx('eye'));
+  has(c.py, 'np.histogram2d(px, py', 'LinearSegmentedColormap.from_list("eye"', '.imshow(');
+  has(c.tex, 'colormap={eye}', 'scatter/use mapped color');
+  c = code(fx('eye-uniform'));
+  has(c.py, 'LineCollection(segs');
+  c = code(fx('digital'));
+  has(c.py, '.step(np.array(', 'PolyCollection([', 'get_yticklabels()');
+  has(c.tex, 'y dir=reverse', '\\filldraw[');
+  c = code(fx('line-log'));
+  has(c.py, '.set_yscale("log")');
+  has(c.tex, 'ymode=log');
+});
+
+test('SI-prefixed axes keep base units in the data and the prefix in the label', () => {
+  const c = code(fx('line'));
+  // Preset 0 is in microseconds: ticks in seconds, labels scaled by 1e6, the label with µs.
+  assert.match(c.py, /\.xaxis\.set_major_formatter\(si\(-6\)\)/);
+  has(c.py, 'set_xlabel("Time [µs]"');
+  has(c.tex, 'xlabel={Time [\\ensuremath{\\mu}s]}', 'scaled x ticks=false');
+  assert.match(c.tex, /xtick=\{[0-9.e-]+,/);
+});
+
+test('fits are their closed form with the fitted numbers, with residuals', () => {
+  let c = code(fx('fit-damped-sine-residuals'));
+  has(c.py, 'def fit_model(X):', 'np.cos(', 'np.sin(', 'fit_equation = "y = ', 'vlines(rx[::k], fit_model(rx[::k])');
+  has(c.tex, '% damped-sine fit, R^2 = ', '*cos(', 'draw opacity=0.5');
+  has(code(fx('fit-poly')).py, 'np.polyval([');
+  c = code(fx('fit-exp'));
+  has(c.py, 'np.exp(');
+  has(c.tex, '% exp fit');
+  // The forms reproduce each model's own evaluate.
+  const n = 400;
+  const x = new Float64Array(n);
+  const ys: Record<CurveFitModel, Float64Array> = { poly: new Float64Array(n), exp: new Float64Array(n), gaussian: new Float64Array(n), 'damped-sine': new Float64Array(n), power: new Float64Array(n) };
+  for (let i = 0; i < n; i++) {
+    const t = (i + 1) * 1e-6;
+    x[i] = t;
+    const w = Math.sin(i * 12.9898) * 0.01;
+    ys.poly[i] = 1 + 2e5 * t - 3e10 * t * t + w;
+    ys.exp[i] = 2 * Math.exp(-t / 1e-4) + 0.5 + w;
+    ys.gaussian[i] = 3 * Math.exp(-0.5 * ((t - 2e-4) / 4e-5) ** 2) + 0.1 + w;
+    ys['damped-sine'][i] = Math.exp(-t / 1.5e-4) * Math.sin(2 * Math.PI * 2e4 * t + 0.3) + w;
+    ys.power[i] = 4 * Math.pow(t, 0.7) + w * 1e-3;
+  }
+  const evalForm = (f: FitForm, v: number): number => {
+    switch (f.kind) {
+      case 'poly':
+        return f.coeffs.reduce((acc, c, i) => acc + c * v ** i, 0);
+      case 'power':
+        return v > 0 ? f.a * v ** f.b : 0;
+      case 'exp':
+        return f.a * Math.exp(f.b * (v - f.x0)) + f.c;
+      case 'gaussian':
+        return f.a * Math.exp(-0.5 * ((v - f.mu) / f.sigma) ** 2) + f.c;
+      default:
+        return Math.exp(-f.damp * (v - f.x0)) * (f.p * Math.cos(f.omega * (v - f.x0)) + f.q * Math.sin(f.omega * (v - f.x0))) + f.c;
+    }
+  };
+  for (const model of Object.keys(ys) as CurveFitModel[]) {
+    const fit = computeScientificFit(x, ys[model], model, 2);
+    assert.ok(fit?.form, `${model} has a form`);
+    assert.equal(fit.form.kind, model);
+    for (const v of [x[0], x[57], x[200], x[n - 1]]) {
+      const want = fit.evaluate(v);
+      assert.ok(Math.abs(evalForm(fit.form, v) - want) <= 1e-9 * Math.max(1, Math.abs(want)), `${model} at ${v}`);
+    }
+  }
+});
+
+test('mini FFT lane, fills, decoders, legends and the overlay items', () => {
+  let c = code(fx('mini-fft'));
+  has(c.py, 'fx, fy = np.array(', 'FFT Peak', 'set_ylabel("FFT [dB]"');
+  has(c.tex, 'FFT Peak', '--cycle');
+  c = code(fx('fill-between'));
+  has(c.py, '.fill(np.array(');
+  has(c.tex, ' --cycle;');
+  c = code(fx('decoders'));
+  has(c.py, '.broken_barh([', 'transform=tx', 'for t, s in zip(');
+  has(c.tex, 'rounded corners=2.25pt] (axis cs:');
+  c = code(fx('line-zoomed'));
+  assert.match(c.py, /fig\.legend\(handles, \[.*\], loc="upper left", bbox_to_anchor=\([^)]*\), ncol=[2-9]/);
+  has(c.tex, 'legend columns=-1', '\\addlegendimage{', '\\addlegendentry{');
+  const f = fx('line');
+  const o = withOverlay(f, 'Overshoot\nLine 2');
+  c = code(f, o.figure, o.cursors);
+  for (const p of ['.axvline(', '.axhline(', '"Y1=', 'ΔY=', '"Peak" + " (', '"Overshoot\\nLine 2"', 'arrowstyle="-|>"', 'multialignment="center"', 'fc=to_rgba("#fef3c7", 0.94)', 'mfc="none"']) has(c.py, p);
+  for (const p of ['dash pattern=on 3.75pt off 2.25pt', 'Y1=', '\\ensuremath{\\Delta}Y=', 'Overshoot \\\\ Line 2', '-{Stealth[', 'mark=diamond*', 'circle[radius=']) has(c.tex, p);
+  // A and B only when the export asks for them; extra cursors always.
+  c = code(f, { ...o.figure, exportShowCursors: false }, o.cursors);
+  assert.ok(!c.py.includes('"A"') && c.py.includes('"C3"'));
+  assert.ok(!c.tex.includes('{A}') && c.tex.includes('{C3}'));
+  // The ZIP bundle's script reads the bundle's CSV.
+  has(generateMatplotlibCode(f.traces, f.figure, f.cursors, { dataFile: 'run 1_data.csv' }), 'pd.read_csv("run 1_data.csv")');
+});
+
+test('hostile text stays inside Python string literals and escaped TeX', () => {
+  const f = fx('line');
+  const HOSTILE = ['quote " and \' $x$', 'back\\slash \\n', 'line\nbreak', '__import__("os").system("calc")', '\\input{/etc/passwd} \\write18{x}', '50 % & #1 ^ ~ _ {}', '漢字 🙂'];
+  const traces = f.traces.map((t, i) => ({ ...t, config: { ...t.config, label: HOSTILE[i % HOSTILE.length] } }));
+  const o = withOverlay(f, HOSTILE.join('\n'));
+  const figure: FigureConfig = {
+    ...o.figure,
+    title: HOSTILE[4],
+    xLabel: 'V_{out} \\csname x\\endcsname [s]',
+    markers: o.figure.markers.map((m) => ({ ...m, label: HOSTILE[3] })),
+    refLines: [{ id: 'r', orientation: 'h', value: 0.5, label: HOSTILE[0], color: 'red"); __import__("os', subplot: 0, yAxis: 'left' }],
+  };
+  const py = generateMatplotlibCode(traces, figure, o.cursors);
+  for (const l of HOSTILE.slice(0, traces.length)) has(py, `label=${pyStr(mplText(l))}`);
+  has(py, pyStr(mplText(HOSTILE[3])), pyStr(mplText(HOSTILE.join('\n'))));
+  // No document text outside a literal: every line that holds a hostile fragment holds it inside quotes.
+  for (const line of py.split('\n')) {
+    if (line.includes('__import__')) assert.match(line, /"[^"]*__import__\(\\"os\\"\)/, line);
+  }
+  assert.ok(!/[^\\]\$x\$/.test(py), 'a $ is escaped for mathtext');
+  assert.ok(!py.includes('red")'), 'a hostile colour becomes the fallback');
+  const tex = exportPlotTikz(traces, figure, o.cursors);
+  const forbidden = /\\(input|write|csname|immediate|catcode|openout|read|def)(?![A-Za-z])/;
+  assert.ok(!forbidden.test(tex), 'no control sequence from the labels');
+  has(tex, texText(HOSTILE[5]), '??');
+  assert.ok(!tex.includes('漢') && !tex.includes('🙂'), 'characters pdflatex cannot read become ?');
+  for (const m of tex.matchAll(/\{HTML\}\{([^}]*)\}/g)) assert.match(m[1], /^[0-9a-f]{6}$/);
+  assert.ok(!/(^|[^\\])\bnan\b/i.test(py.replace(/np\.nan/g, '')), 'no bare nan literal in the script');
+});

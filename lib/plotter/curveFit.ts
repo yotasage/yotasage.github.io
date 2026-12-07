@@ -6,9 +6,23 @@
 import { computePolynomialRegression, evaluatePoly } from './stats';
 import { CurveFitModel } from './types';
 
+/**
+ * A fit's closed form with its parameters at full precision (the code exports write it with these numbers, E2c):
+ * poly y = Σ coeffs[i]·x^i; power y = a·x^b for x > 0, else 0; exp y = a·e^(b·(x − x0)) + c; gaussian
+ * y = a·e^(−((x − mu)/sigma)²/2) + c; damped sine y = e^(−damp·(x − x0))·(p·cos(omega·(x − x0)) + q·sin(omega·(x − x0))) + c.
+ */
+export type FitForm =
+  | { kind: 'poly'; coeffs: number[] }
+  | { kind: 'power'; a: number; b: number }
+  | { kind: 'exp'; a: number; b: number; c: number; x0: number }
+  | { kind: 'gaussian'; a: number; mu: number; sigma: number; c: number }
+  | { kind: 'damped-sine'; x0: number; damp: number; omega: number; p: number; q: number; c: number };
+
 export interface ScientificFitResult {
   model: CurveFitModel;
   equation: string;
+  /** The closed form (absent only on results of older callers). */
+  form?: FitForm;
   r2: number;
   rmse: number;
   evaluate: (x: number) => number;
@@ -104,7 +118,7 @@ export function computeScientificFit(
     if (!reg) return null;
     const evaluate = (xv: number) => evaluatePoly(reg.coeffs, xv);
     const { residualsY } = scoreFit(xs, ys, evaluate);
-    return { model: 'poly', equation: reg.equation, r2: reg.r2, rmse: reg.rmse, evaluate, residualsX: xs, residualsY };
+    return { model: 'poly', equation: reg.equation, form: { kind: 'poly', coeffs: reg.coeffs.slice() }, r2: reg.r2, rmse: reg.rmse, evaluate, residualsX: xs, residualsY };
   }
 
   if (model === 'power') {
@@ -122,7 +136,7 @@ export function computeScientificFit(
     const b = lin.slope;
     const evaluate = (xv: number) => (xv > 0 ? a * Math.pow(xv, b) : 0);
     const { r2, rmse, residualsY } = scoreFit(xs, ys, evaluate);
-    return { model: 'power', equation: `y = ${fmtNum(a)} · x^(${fmtNum(b)})`, r2, rmse, evaluate, residualsX: xs, residualsY };
+    return { model: 'power', equation: `y = ${fmtNum(a)} · x^(${fmtNum(b)})`, form: { kind: 'power', a, b }, r2, rmse, evaluate, residualsX: xs, residualsY };
   }
 
   if (model === 'exp') {
@@ -163,6 +177,7 @@ export function computeScientificFit(
     const { r2, rmse, residualsY } = scoreFit(xs, ys, evaluate);
     return {
       model: 'exp',
+      form: { kind: 'exp', a, b, c, x0 },
       equation: `y = ${fmtNum(a)}·exp(${fmtNum(b)}·Δx) ${c >= 0 ? '+' : '−'} ${fmtNum(Math.abs(c))}`,
       r2, rmse, evaluate, residualsX: xs, residualsY,
     };
@@ -203,6 +218,7 @@ export function computeScientificFit(
     const { r2, rmse, residualsY } = scoreFit(xs, ys, evaluate);
     return {
       model: 'gaussian',
+      form: { kind: 'gaussian', a, mu: bestMu, sigma: bestSig, c },
       equation: `y = ${fmtNum(a)}·exp(-(x−${fmtNum(bestMu)})²/(2·${fmtNum(bestSig)}²)) + ${fmtNum(c)}`,
       r2, rmse, evaluate, residualsX: xs, residualsY,
     };
@@ -272,6 +288,7 @@ export function computeScientificFit(
   const { r2, rmse, residualsY } = scoreFit(xs, ys, evaluate);
   return {
     model: 'damped-sine',
+    form: { kind: 'damped-sine', x0, damp: bestD, omega: bestW, p: bestPQ.p, q: bestPQ.q, c },
     equation: `y = ${fmtNum(amp)}·e^(-${fmtNum(bestD)}Δx)·sin(${fmtNum(bestW)}Δx ${phi >= 0 ? '+' : '−'} ${fmtNum(Math.abs(phi))}) + ${fmtNum(c)}`,
     r2, rmse, evaluate, residualsX: xs, residualsY,
   };

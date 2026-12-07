@@ -185,12 +185,30 @@ const TEX_CHARS: Record<string, string> = {
   '≥': '\\ensuremath{\\geq}',
   '≈': '\\ensuremath{\\approx}',
   '∞': '\\ensuremath{\\infty}',
+  '≠': '\\ensuremath{\\neq}',
+  '√': '\\ensuremath{\\surd}',
+  '∠': '\\ensuremath{\\angle}',
+  '→': '\\ensuremath{\\rightarrow}',
+  '←': '\\ensuremath{\\leftarrow}',
+  '∑': '\\ensuremath{\\Sigma}',
+  '∫': '\\ensuremath{\\int}',
+  '∂': '\\ensuremath{\\partial}',
 };
+// The rest of the Greek letters pdflatex has math commands for (TeX has no own capitals for those that look Latin).
+for (const [ch, name] of Object.entries({
+  ε: 'epsilon', ζ: 'zeta', η: 'eta', ι: 'iota', κ: 'kappa', ν: 'nu', ξ: 'xi', ρ: 'rho', υ: 'upsilon', χ: 'chi',
+  ψ: 'psi', Γ: 'Gamma', Θ: 'Theta', Λ: 'Lambda', Ξ: 'Xi', Π: 'Pi', Σ: 'Sigma', Υ: 'Upsilon', Φ: 'Phi', Ψ: 'Psi',
+})) TEX_CHARS[ch] = `\\ensuremath{\\${name}}`;
+
+// Characters beyond Latin-1 and Latin Extended-A that pdflatex's default UTF-8 input reads; any other one would stop
+// the compile ("not set up for use with LaTeX"), so it becomes `?`.
+const TEX_UNICODE_OK = new Set('–—‘’‚“”„…•€™‰†‡′″');
 
 /**
  * Plain text for TeX: every special character (`\ { } $ & # ^ _ % ~`, and `< > |`, which OT1 fonts misprint) becomes
  * a command that prints it, common engineering symbols become math commands, line breaks become spaces and other
- * control characters are dropped, so no label can start a control sequence of its own.
+ * control characters are dropped, so no label can start a control sequence of its own. Characters pdflatex cannot
+ * read without extra packages (CJK, emoji, most symbols) become `?`.
  */
 export function texText(value: unknown): string {
   const s = typeof value === 'string' ? value : value == null ? '' : String(value);
@@ -202,10 +220,30 @@ export function texText(value: unknown): string {
     else {
       const c = ch.codePointAt(0) as number;
       if (c < 0x20 || (c >= 0x7f && c <= 0x9f) || (c >= 0xd800 && c <= 0xdfff)) continue;
-      out += ch;
+      out += c > 0x17f && !TEX_UNICODE_OK.has(ch) ? '?' : ch;
     }
   }
   return out;
+}
+
+/**
+ * Matplotlib text (X1; the result still goes through `pyStr`): a literal `$` is escaped (`\$`), so no label starts
+ * mathtext, which would stop the script at draw time on anything mathtext cannot parse.
+ */
+export function mplText(value: unknown): string {
+  const s = typeof value === 'string' ? value : value == null ? '' : String(value);
+  return s.replace(/\$/g, '\\$');
+}
+
+/** Rich text runs (from `parseScientificRichText`) as Matplotlib text: plain runs through `mplText`, sub- and
+ *  superscripts of letters, digits and `. , + - =` as mathtext (`$_{\mathregular{out}}$`), any other one as typed. */
+export function mplRuns(runs: ReadonlyArray<{ text: string; script: 'normal' | 'sub' | 'sup' }>): string {
+  return runs
+    .map((r) => {
+      if (r.script === 'normal' || !/^[A-Za-z0-9.,+=-]+$/.test(r.text)) return r.script === 'normal' ? mplText(r.text) : mplText(`${r.script === 'sub' ? '_' : '^'}{${r.text}}`);
+      return `$${r.script === 'sub' ? '_' : '^'}{\\mathregular{${r.text}}}$`;
+    })
+    .join('');
 }
 
 /** Rich text runs (from `parseScientificRichText`) as TeX: each run escaped, sub- and superscripts as text commands. */

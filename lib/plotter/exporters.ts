@@ -121,7 +121,7 @@ export function exportMatplotlibZipBundle(
   baseFilename = 'plotter'
 ): Uint8Array {
   const safe = baseFilename.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
-  const py = generateMatplotlibCode(traces, figure, cursors);
+  const py = generateMatplotlibCode(traces, figure, cursors, { dataFile: `${safe}_data.csv` });
   const csv = exportTracesDelimited(traces, ',', true);
   const svg = exportPlotSvg(traces, figure, cursors);
   return zipSync({
@@ -140,7 +140,7 @@ export async function exportMatplotlibZipBundleAsync(
 ): Promise<Uint8Array> {
   const { strToU8: toU8, zipSync: makeZip } = await import('fflate');
   const safe = baseFilename.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
-  const py = generateMatplotlibCode(traces, figure, cursors);
+  const py = generateMatplotlibCode(traces, figure, cursors, { dataFile: `${safe}_data.csv` });
   const csv = exportTracesDelimited(traces, ',', true);
   const svg = exportPlotSvg(traces, figure, cursors);
   return makeZip({

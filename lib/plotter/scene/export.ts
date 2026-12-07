@@ -11,7 +11,7 @@
 import { cleanForExport } from '../escape';
 import { type CursorState, type FigureConfig, type ResolvedTrace, type SiteShade, resolvePlotTheme } from '../types';
 import { type DisplayList, toDisplayList } from './display';
-import { buildFigure } from './figure';
+import { type SceneFigure, buildFigure } from './figure';
 
 type Measure = (text: string, font: string) => number;
 
@@ -76,6 +76,14 @@ export interface ExportListOptions {
   height?: number;
 }
 
+/** What an export builds on: the semantic figure and the checked traces and figure settings it was built from. */
+export interface ExportFigure {
+  scene: SceneFigure;
+  traces: ResolvedTrace[];
+  figure: FigureConfig;
+  measure: Measure;
+}
+
 /** The export's display list (overlay included) at `width` figure units, its height from the aspect ratio. */
 export function exportDisplayList(
   traces: ResolvedTrace[],
@@ -86,6 +94,22 @@ export function exportDisplayList(
   isSiteDark: SiteShade = false,
   opts: ExportListOptions = {}
 ): { list: DisplayList; measure: Measure } {
+  const { scene, measure } = exportFigure(traces, figure, cursors, width, transparentBg, isSiteDark, opts);
+  return { list: toDisplayList(scene, { overlay: true }), measure };
+}
+
+/** The export's semantic figure at `width` figure units, its height from the aspect ratio (or `opts.height`); with
+ *  `images` false the eye's persistence raster is left out (the code exports draw it themselves). */
+export function exportFigure(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  width = 960,
+  transparentBg = false,
+  isSiteDark: SiteShade = false,
+  opts: ExportListOptions = {},
+  images = true
+): ExportFigure {
   ({ traces, figure } = cleanForExport(traces, figure));
   const w = Number.isFinite(width) && width > 0 ? width : 960;
   const height = opts.height !== undefined && Number.isFinite(opts.height) && opts.height > 0 ? opts.height : Math.round(w / Math.max(0.6, figure.aspectRatio || 1));
@@ -93,6 +117,6 @@ export function exportDisplayList(
   const theme = resolvePlotTheme(figure.theme, isSiteDark);
   const dpr = opts.dpr !== undefined && Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr : 1;
   const view = opts.xUnit !== undefined ? { transparentBg, xUnit: opts.xUnit } : { transparentBg };
-  const scene = buildFigure({ figure, cursors }, view, traces, { width: w, height, dpr, images: true, measure }, theme);
-  return { list: toDisplayList(scene, { overlay: true }), measure };
+  const scene = buildFigure({ figure, cursors }, view, traces, { width: w, height, dpr, images, measure }, theme);
+  return { scene, traces, figure, measure };
 }

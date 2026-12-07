@@ -366,7 +366,7 @@ test('Marker showLabel: false hides callout label in hit-testing and SVG/Matplot
   assert.ok(svg.includes('fill-opacity="0.22"'));
 
   const py = generateMatplotlibCode(resolved, preset.figure, preset.cursors);
-  assert.ok(py.includes('.scatter('));
+  assert.ok(py.includes('ls="none", marker="D"'), 'the marker is drawn with its shape');
   assert.ok(!py.includes('SecretCalloutText'));
   assert.ok(py.includes('axvspan') && py.includes('alpha=0.22'));
 

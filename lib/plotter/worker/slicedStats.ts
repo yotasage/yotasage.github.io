@@ -7,7 +7,7 @@
  * they score without writing a residual array (the one-step function allocates one per candidate).
  */
 
-import { fmtNum, type ScientificFitResult } from '../curveFit';
+import { type FitForm, fmtNum, type ScientificFitResult } from '../curveFit';
 import { evaluatePoly, polyCoeffs, polyEquation } from '../stats';
 import type { CurveFitModel, RegressionResult, StatsResult } from '../types';
 import { prefixCopy, quantilesSl, sliceStep, type Sl } from './sliced';
@@ -294,10 +294,12 @@ export function* scientificFitSl(
     name: CurveFitModel,
     equation: string,
     evaluate: (x: number) => number,
-    s: { r2: number; rmse: number; residualsY: Float64Array }
+    s: { r2: number; rmse: number; residualsY: Float64Array },
+    form: FitForm
   ): ScientificFitResult => ({
     model: name,
     equation,
+    form,
     r2: s.r2,
     rmse: s.rmse,
     evaluate,
@@ -310,7 +312,7 @@ export function* scientificFitSl(
     if (!reg) return null;
     const evaluate = (xv: number) => evaluatePoly(reg.coeffs, xv);
     const { residualsY } = yield* scoreSl(xs, ys, evaluate);
-    return { model: 'poly', equation: reg.equation, r2: reg.r2, rmse: reg.rmse, evaluate, residualsX: xs, residualsY };
+    return { model: 'poly', equation: reg.equation, form: { kind: 'poly', coeffs: reg.coeffs.slice() }, r2: reg.r2, rmse: reg.rmse, evaluate, residualsX: xs, residualsY };
   }
 
   if (model === 'power') {
@@ -333,7 +335,7 @@ export function* scientificFitSl(
     const a = Math.exp(lin.intercept);
     const b = lin.slope;
     const evaluate = (xv: number) => (xv > 0 ? a * Math.pow(xv, b) : 0);
-    return fit('power', `y = ${fmtNum(a)} · x^(${fmtNum(b)})`, evaluate, yield* scoreSl(xs, ys, evaluate));
+    return fit('power', `y = ${fmtNum(a)} · x^(${fmtNum(b)})`, evaluate, yield* scoreSl(xs, ys, evaluate), { kind: 'power', a, b });
   }
 
   if (model === 'exp') {
@@ -381,7 +383,7 @@ export function* scientificFitSl(
     if (!best) return null;
     const { a, b, c: cb } = best;
     const evaluate = (xv: number) => a * Math.exp(b * (xv - x0)) + cb;
-    return fit('exp', `y = ${fmtNum(a)}·exp(${fmtNum(b)}·Δx) ${cb >= 0 ? '+' : '−'} ${fmtNum(Math.abs(cb))}`, evaluate, yield* scoreSl(xs, ys, evaluate));
+    return fit('exp', `y = ${fmtNum(a)}·exp(${fmtNum(b)}·Δx) ${cb >= 0 ? '+' : '−'} ${fmtNum(Math.abs(cb))}`, evaluate, yield* scoreSl(xs, ys, evaluate), { kind: 'exp', a, b, c: cb, x0 });
   }
 
   if (model === 'gaussian') {
@@ -447,7 +449,7 @@ export function* scientificFitSl(
       }
     }
     const evaluate = gauss(bestMu, bestSig);
-    return fit('gaussian', `y = ${fmtNum(a)}·exp(-(x−${fmtNum(bestMu)})²/(2·${fmtNum(bestSig)}²)) + ${fmtNum(cg)}`, evaluate, yield* scoreSl(xs, ys, evaluate));
+    return fit('gaussian', `y = ${fmtNum(a)}·exp(-(x−${fmtNum(bestMu)})²/(2·${fmtNum(bestSig)}²)) + ${fmtNum(cg)}`, evaluate, yield* scoreSl(xs, ys, evaluate), { kind: 'gaussian', a, mu: bestMu, sigma: bestSig, c: cg });
   }
 
   // Damped sine
@@ -538,6 +540,7 @@ export function* scientificFitSl(
     'damped-sine',
     `y = ${fmtNum(amp)}·e^(-${fmtNum(bestD)}Δx)·sin(${fmtNum(bestW)}Δx ${phi >= 0 ? '+' : '−'} ${fmtNum(Math.abs(phi))}) + ${fmtNum(cd)}`,
     evaluate,
-    yield* scoreSl(xs, ys, evaluate)
+    yield* scoreSl(xs, ys, evaluate),
+    { kind: 'damped-sine', x0, damp: bestD, omega: bestW, p: bestPQ.p, q: bestPQ.q, c: cd }
   );
 }
