@@ -1,14 +1,15 @@
 /**
  * N4b, ux.md §8: "Align to…". The trace to move and the reference, the method (an edge: rising or falling, automatic
- * levels or a level with a band, the n-th edge in the range or the first after cursor A, the same or the nearest edge
- * of the other trace; or the cross-correlation over the view, A–B or the whole trace with a max lag), and a live
+ * levels or a level with a band, every edge in the range (the median over the pairs, N4c) or the n-th edge or the first
+ * after cursor A, the same or the nearest edge of the other trace, paired with the same or the opposite slope (chosen
+ * by the engine while the visitor has not: opposite when the traces look inverted); or the cross-correlation over the view, A–B or the whole trace with a max lag), and a live
  * preview of the shift from the data core's `alignEdge` / `alignXcorr` job ("Moves C4 by −10.008 µs; ρ = 0.998"),
  * busy with progress, time left and Cancel while it runs. Apply sets the trace's X offset (one undo entry); a doubtful
  * result (low ρ, the peak at the lag limit) says why and asks "Apply anyway"; a failed one (no edge, too short) says
  * why and cannot be applied. After Apply: "Add difference" and "Reset alignment".
  */
 import { useRef, useState } from 'react';
-import type { AlignEdgeParams, AlignEdgeResult } from '../../lib/plotter/alignEdge';
+import type { AlignEdgeParams, AlignEdgeResult, AlignPairing } from '../../lib/plotter/alignEdge';
 import type { EdgeThreshold } from '../../lib/plotter/edges';
 import { formatEng } from '../../lib/plotter/types';
 import type { AlignXcorrResult } from '../../lib/plotter/xcorr';
@@ -35,20 +36,23 @@ interface Settings {
   level: 'auto' | 'set';
   levelV: number | null;
   band: number | null;
-  pick: 'nth' | 'after';
+  pick: 'all' | 'nth' | 'after';
   nth: number;
+  /** The slope pairing the visitor chose, for the pair `pairingKey` (trace|reference); another pair starts on auto. */
+  pairing: AlignPairing;
+  pairingKey: string | null;
   nearest: boolean;
   range: Range;
   maxLag: number | null;
 }
 
 /** The choices are kept for the session (module state, as the edge counter's). */
-let kept: Settings = { refId: null, method: 'edge', edge: 'rising', level: 'auto', levelV: null, band: null, pick: 'nth', nth: 1, nearest: false, range: 'view', maxLag: null };
+let kept: Settings = { refId: null, method: 'edge', edge: 'rising', level: 'auto', levelV: null, band: null, pick: 'all', nth: 1, pairing: 'same', pairingKey: null, nearest: false, range: 'view', maxLag: null };
 
 /** Below this coefficient the shapes match poorly (xcorr.ts): the result is shown, but Apply asks again. */
 const RHO_DOUBT = 0.5;
 
-type Result = (AlignEdgeResult | AlignXcorrResult) & { xOffset?: number };
+type Result = (AlignEdgeResult | AlignXcorrResult) & { xOffset?: number; sameAxis?: boolean };
 
 export default function AlignDialog({ c }: { c: PlotterController }) {
   const { t } = useI18n();
@@ -70,7 +74,15 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
   const abOff = st.range === 'ab' && !cursors.enabled;
   const afterOff = st.pick === 'after' && !cursors.enabled;
   const threshold: EdgeThreshold = st.level === 'set' && st.levelV !== null ? { kind: 'single', level: st.levelV, margin: Math.max(0, st.band ?? 0) } : { kind: 'auto' };
-  const edgeParams: AlignEdgeParams = { edge: st.edge, threshold, ...(st.pick === 'after' ? { after: cursors.a } : { nth: Math.max(0, st.nth - 1) }), ...(st.nearest ? { match: 'nearest' as const } : {}) };
+  const pairKey = `${trace?.config.id ?? ''}|${refTrace?.config.id ?? ''}`;
+  const pairing: AlignPairing | 'auto' = st.pairingKey === pairKey ? st.pairing : 'auto';
+  const edgeParams: AlignEdgeParams = {
+    edge: st.edge,
+    threshold,
+    ...(st.pick === 'all' ? { all: true } : st.pick === 'after' ? { after: cursors.a } : { nth: Math.max(0, st.nth - 1) }),
+    pairing,
+    ...(st.nearest ? { match: 'nearest' as const } : {}),
+  };
   const done = al.applied && trace && al.applied.traceId === trace.config.id && (trace.config.xOffset ?? 0) === al.applied.xOffset ? al.applied : null;
   const ready = !!trace && !!refTrace && !abOff && !(st.method === 'edge' && afterOff) && !done;
   const spec = ready
@@ -88,7 +100,15 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
   const ed = r && 'refTime' in r ? r : null;
   const shift = r?.shift ?? null;
   const reason = r?.reason ?? null;
-  const warn = xc && shift !== null ? (xc.coefficient !== null && xc.coefficient < RHO_DOUBT ? 'lowRho' : xc.atLimit ? 'atLimit' : null) : null;
+  const warn =
+    shift === null ? null
+    : xc ? (xc.coefficient !== null && xc.coefficient < RHO_DOUBT ? 'lowRho' : xc.atLimit ? 'atLimit' : null)
+    : ed && ed.pairing === 'same' && ed.inverted === true ? 'halfPeriod'
+    : null;
+  // The pairing shown: the visitor's, else the one the engine chose (opposite when the traces look inverted).
+  const pairingShown = pairing !== 'auto' ? pairing : ed?.pairing ?? null;
+  const fmtSpread = (v: number | null) => (v === null || !Number.isFinite(v) ? '—' : formatEng(v, xUnit, 2));
+  const fmtDuty = (v: number | null) => (v === null || !Number.isFinite(v) ? '—' : `${v.toFixed(2)} %`);
   const canApply = !!r && shift !== null && Number.isFinite(shift) && r.xOffset !== undefined && !!trace && !!refTrace;
   const apply = () => {
     if (!canApply || !trace || !refTrace || r?.xOffset === undefined || shift === null) return;
@@ -157,6 +177,7 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                         </label>
                       </div>
                     )}
+                    {radio('pick', 'all', st.pick === 'all', t('plotter.align.pickAll'), () => set({ pick: 'all' }))}
                     {radio('pick', 'nth', st.pick === 'nth', t('plotter.align.pickNth'), () => set({ pick: 'nth' }))}
                     {st.pick === 'nth' && (
                       <div className={s.pair}>
@@ -168,6 +189,9 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                       <input type="checkbox" checked={st.nearest} onChange={(e) => set({ nearest: e.target.checked })} data-testid="plotter-align-nearest" />
                       {t('plotter.align.nearest')}
                     </label>
+                    <div className={s.label}>{t('plotter.align.pairWith', { trace: name })}</div>
+                    {radio('pairing', 'same', pairingShown === 'same', t('plotter.align.pairSame'), () => set({ pairing: 'same', pairingKey: pairKey }), false, pairing === 'auto' && ed?.pairing === 'same' && ed.inverted === false ? t('plotter.align.pairNotInverted') : undefined)}
+                    {radio('pairing', 'opposite', pairingShown === 'opposite', t('plotter.align.pairOpposite'), () => set({ pairing: 'opposite', pairingKey: pairKey }), false, pairing === 'auto' && ed?.pairing === 'opposite' ? t('plotter.align.pairInverted') : undefined)}
                   </fieldset>
                 ) : (
                   <fieldset className={s.field} data-testid="plotter-align-xcorr-fields">
@@ -197,6 +221,15 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                     data-offset={r?.xOffset ?? ''}
                     data-rho={xc?.coefficient ?? ''}
                     data-reason={reason ?? ''}
+                    data-pairs={ed?.pairs ?? ''}
+                    data-spread={ed?.spread ?? ''}
+                    data-stderr={ed?.stdErr ?? ''}
+                    data-period={ed?.period ?? ''}
+                    data-pairing={ed?.pairing ?? ''}
+                    data-inverted={ed?.inverted ?? ''}
+                    data-ref-duty={ed?.refDuty ?? ''}
+                    data-duty={ed?.duty ?? ''}
+                    data-same-axis={r?.sameAxis === undefined ? '' : String(r.sameAxis)}
                     data-warn={warn ?? ''}
                     aria-live="polite"
                     aria-busy={state === 'busy'}
@@ -212,9 +245,12 @@ export default function AlignDialog({ c }: { c: PlotterController }) {
                         <div>
                           {t('plotter.align.preview', { trace: name, shift: fmtX(shift) })}
                           {xc?.coefficient !== null && xc?.coefficient !== undefined && `; ρ = ${xc.coefficient.toFixed(3)}`}
+                          {ed && ed.pairs > 1 && ` ${t('plotter.align.pairs', { n: ed.pairs, spread: fmtSpread(ed.spread) })}`}
                         </div>
-                        {ed && <div className={s.note}>{t('plotter.align.edgesAt', { ref: refName, at: fmtX(ed.refTime), trace: name, at2: fmtX(ed.edgeTime) })}</div>}
-                        {warn && <div className={s.warn} role="alert" data-testid="plotter-align-warn">{t(warn === 'lowRho' ? 'plotter.align.warnRho' : 'plotter.align.warnLimit')}</div>}
+                        {r?.sameAxis && <div className={s.note} data-testid="plotter-align-same-axis">{t('plotter.align.sameAxis', { ref: refName, trace: name })}</div>}
+                        {ed && ed.pairs > 1 && <div className={s.note}>{t('plotter.align.pairsDetail', { se: fmtSpread(ed.stdErr), ref: refName, refDuty: fmtDuty(ed.refDuty), trace: name, duty: fmtDuty(ed.duty) })}</div>}
+                        {ed && <div className={s.note}>{t(ed.pairs > 1 ? 'plotter.align.firstEdgesAt' : 'plotter.align.edgesAt', { ref: refName, at: fmtX(ed.refTime), trace: name, at2: fmtX(ed.edgeTime) })}</div>}
+                        {warn && <div className={s.warn} role="alert" data-testid="plotter-align-warn">{t(warn === 'lowRho' ? 'plotter.align.warnRho' : warn === 'halfPeriod' ? 'plotter.align.warnHalf' : 'plotter.align.warnLimit', { ref: refName, trace: name })}</div>}
                       </>
                     ) : (
                       <div className={s.error} role="alert" data-testid="plotter-align-reason">
