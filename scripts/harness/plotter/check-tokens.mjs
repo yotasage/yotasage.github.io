@@ -1,4 +1,4 @@
-// The plotter's CSS uses only its own tokens (docs/plotter/design.md §2, U1a): no raw colour values (hex, rgb(),
+// The plotter's CSS (and the INL & DNL analyser's, styles/Inl*.module.css) uses only its own tokens (docs/plotter/design.md §2, U1a): no raw colour values (hex, rgb(),
 // rgba(), hsl(), hsla(), named colours) and no site `--ds-*` tokens in any plotter style module except the token
 // file `styles/PlotterTokens.module.css`. Zero dependencies, so `scripts/check-repo.mjs` (npm run verify) runs it
 // too; the plotter harness's `npm run check` reports it as one check. `node check-tokens.mjs` runs it alone.
@@ -15,7 +15,8 @@ const NAMED_COLOUR = /:[^;{}]*\b(?:white|black|red|green|blue|gray|grey|orange|y
 /** Problems as "file:line: text" strings; empty when every plotter style module keeps to the tokens. */
 export function plotterCssTokenProblems() {
   const dir = join(ROOT, 'styles');
-  const files = readdirSync(dir).filter((f) => /^Plotter.*\.module\.css$/.test(f) && f !== TOKEN_FILE);
+  // L6a of the INL & DNL analyser: its styles (styles/Inl*.module.css) keep to the same tokens (docs/inl-dnl/design.md).
+  const files = readdirSync(dir).filter((f) => /^(?:Plotter|Inl).*\.module\.css$/.test(f) && f !== TOKEN_FILE);
   const problems = [];
   for (const f of files) {
     const text = readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));

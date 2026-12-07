@@ -36,6 +36,7 @@ import { en as emWhys3En, nb as emWhys3Nb } from './i18n/emWhys3';
 import { en as fftEn, nb as fftNb } from './i18n/fft';
 import { en as fftWaitsEn, nb as fftWaitsNb } from './i18n/fftWaits';
 import { en as inlEn, nb as inlNb } from './i18n/inl';
+import { en as inlPageEn, nb as inlPageNb } from './i18n/inlPage';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -142,6 +143,7 @@ export const en = {
   ...fftEn,
   ...fftWaitsEn,
   ...inlEn,
+  ...inlPageEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -258,6 +260,7 @@ export const nb: Record<TranslationKey, string> = {
   ...fftNb,
   ...fftWaitsNb,
   ...inlNb,
+  ...inlPageNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

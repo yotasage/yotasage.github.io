@@ -1,9 +1,11 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (26 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (28 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL251 | INL & DNL analyser | More than one P/N pair at a time on the page: the core takes a list of pairs, but the page (L6a `settingsFor`) sends the first accepted pair (or the suggestion) only, so a session with four logs (two DACs) shows one differential | 2026-12-08, step L6a: one pair covers the owner's logs; with BL242's clock groups |
+| BL250 | INL & DNL analyser | Move a file between logs by dragging its row in the Logs panel (and by keys: a row picked with Space, moved with the arrows), beside L6a's menus | 2026-12-08, step L6a: the menus (move to, own log, split, join) do every edit; a drag is quicker with many files |
 | BL249 | INL & DNL analyser | Time reading a 10M-sample log file through the core (about 250 MB of HMC8012 text, in the worker and on the page), against B-10M | 2026-12-08, step L5: the 10M fixture has no text, so the harness adds it as a part; 1M is read through the core (23 MB in 0.23 s) |
 | BL248 | INL & DNL analyser | Slice the one-call stages so every slice stays near 10 ms at 10M samples: linearity at 4096 codes (150–200 ms), the selection mask (44 ms), levels (36 ms), pairs (25 ms on the owner's logs) as generators like the steps job | 2026-12-08, step L5: in the worker the page stays free (16 ms), but a cancel during linearity waits for it and the page's fallback has tasks that long |
 | BL247 | INL & DNL analyser | A run-to-run model of bit weights for the INL bars (L12's drift model): fit each run's change with the bit pattern and propagate the weights' run spread, so two runs give INL intervals from the pattern rather than from each code's own 1-df estimate (95 % factors of 12.7 today) | 2026-12-07, step L4b: D23's own-or-pooled rule covers 90–98 % on owner-like synth, but with two runs the coverage factor of a code that takes its own estimate is t(1) |

@@ -121,6 +121,23 @@ export const SITE_TOOLS: readonly SiteTool[] = [
     ],
   },
   {
+    id: 'inl',
+    href: '/inl-dnl/main',
+    group: 'electronics',
+    titleKey: 'home.tool.inl.title',
+    categoryKey: 'home.tool.inl.category',
+    descKey: 'home.tool.inl.desc',
+    icon: 'inl',
+    accentLight: '#a21caf',
+    accentDark: '#e879f9',
+    tagsKey: 'home.tool.inl.tags',
+    aliases: ['inl', 'dnl', 'linearity', 'staircase'],
+    searchKeywords: [
+      'inl', 'dnl', 'linearity', 'nonlinearity', 'dac', 'adc', 'staircase', 'ieee 1658', 'ieee 1241', 'lsb', 'monotonic',
+      'bit weights', 'multimeter', 'hmc8012', 'differential', 'linearitet',
+    ],
+  },
+  {
     id: 'resistor',
     href: '/resistor/main',
     group: 'electronics',

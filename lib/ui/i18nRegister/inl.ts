@@ -1,5 +1,7 @@
 import * as inl from '../i18n/inl';
+import * as inlPage from '../i18n/inlPage';
 import { registerI18nModules } from '../i18nCore';
 
-// L5: the INL & DNL analyser's words (its waits so far); the page (L6) imports this file.
-registerI18nModules([inl]);
+// The INL & DNL analyser's words: its waits (L5) and its page (L6a), English and Norwegian together;
+// pages/inl-dnl/main.tsx imports this file.
+registerI18nModules([inl, inlPage]);

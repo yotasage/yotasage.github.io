@@ -1,0 +1,281 @@
+/**
+ * L6a: the INL & DNL analyser's page state. The core runs in a worker (lib/inl/worker, made on the first open with
+ * `await import`, so the first load carries none of it); this hook sends it files, the grouping edits and the
+ * settings, and keeps what comes back: the logs (`LogsPayload`) and the results (`AnalysePayload`).
+ *
+ * What the visitor changes by hand (grouping edits, names, colours, the P/N pair, typed clocks, pairs not wanted) is
+ * one `InlEditState`; every change is one undo entry with a label (architecture.md §5), opening and closing files are
+ * not. A pair is suggested by analysing the first two logs by name as P and N until the visitor accepts or dismisses
+ * it (D18); its clock is N's fitted onto P's unless typed (D19).
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { LogClock } from '../../lib/inl/types';
+import type { AnalysePayload, FileInput, GroupEdit, InlSettingsV1, LogInfo, LogsPayload, PairSpec } from '../../lib/inl/worker/protocol';
+import type { InlClient, InlJob } from '../../lib/inl/worker/client';
+import type { openInlClient as OpenInlClientFn } from '../../lib/inl/worker/spawn';
+import type * as SynthModule from '../../lib/inl/synth';
+import { inlWaits } from '../../lib/inl/waits';
+
+export interface InlEditState {
+  edits: GroupEdit[];
+  /** Shown names by log id (the core's names otherwise). */
+  names: Record<string, string>;
+  /** Palette index by log id (the log's place otherwise). */
+  colours: Record<string, number>;
+  /** Accepted P/N pairs. */
+  pairs: Array<{ p: string; n: string }>;
+  /** Typed clocks of N by pair key `p|n` (fitted otherwise). */
+  clocks: Record<string, LogClock>;
+  /** Pair keys the visitor said are not pairs. */
+  dismissed: string[];
+}
+
+export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [] };
+const UNDO_MAX = 100;
+
+export interface UndoEntry {
+  state: InlEditState;
+  label: string;
+}
+
+export type InlPhase = 'empty' | 'opening' | 'ready';
+
+export interface InlSession {
+  phase: InlPhase;
+  logs: LogsPayload | null;
+  result: AnalysePayload | null;
+  /** True while an analysis runs (the result shown is from before). */
+  busy: boolean;
+  error: string | null;
+  cancelled: boolean;
+  /** `worker` or `page` once the core runs. */
+  host: 'worker' | 'page' | null;
+  edit: InlEditState;
+  /** The pair shown: accepted, or the suggestion being tried (`candidate`). */
+  pairKey: string | null;
+  candidate: boolean;
+  undoLabel: string | null;
+  redoLabel: string | null;
+  openFiles(files: ReadonlyArray<File | FileInput>): void;
+  openText(text: string): void;
+  openExample(): void;
+  closeAll(): void;
+  commit(label: string, next: InlEditState): void;
+  undo(): void;
+  redo(): void;
+}
+
+export const pairKeyOf = (p: string, n: string) => `${p}|${n}`;
+
+/** The settings for `analyse` and the pair key analysed (accepted pairs, else the suggestion to try). */
+export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { settings: InlSettingsV1; pairKey: string | null; candidate: boolean } {
+  const ids = new Set(logs.map((l) => l.id));
+  const spec = (p: string, n: string): PairSpec => {
+    const typed = edit.clocks[pairKeyOf(p, n)];
+    return typed ? { p, n, settings: { useClock: typed } } : { p, n };
+  };
+  const pairs = edit.pairs.filter((x) => ids.has(x.p) && ids.has(x.n) && x.p !== x.n).map((x) => spec(x.p, x.n));
+  let candidate = false;
+  if (pairs.length === 0 && logs.length >= 2) {
+    const [a, b] = [...logs].sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }));
+    if (!edit.dismissed.includes(pairKeyOf(a.id, b.id))) {
+      pairs.push(spec(a.id, b.id));
+      candidate = true;
+    }
+  }
+  const settings: InlSettingsV1 = { v: 1 };
+  if (pairs.length) settings.pairs = pairs.slice(0, 1);
+  return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
+}
+
+const sameEdits = (a: GroupEdit[], b: GroupEdit[]) => JSON.stringify(a) === JSON.stringify(b);
+
+function text(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export function useInlSession(): InlSession {
+  const [phase, setPhase] = useState<InlPhase>('empty');
+  const [logs, setLogs] = useState<LogsPayload | null>(null);
+  const [result, setResult] = useState<AnalysePayload | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [host, setHost] = useState<'worker' | 'page' | null>(null);
+  const [edit, setEdit] = useState<InlEditState>(EMPTY_EDIT);
+  const [pair, setPair] = useState<{ key: string | null; candidate: boolean }>({ key: null, candidate: false });
+  const [past, setPast] = useState<UndoEntry[]>([]);
+  const [future, setFuture] = useState<UndoEntry[]>([]);
+
+  const clientRef = useRef<Promise<InlClient> | null>(null);
+  const jobRef = useRef<InlJob<AnalysePayload> | null>(null);
+  const genRef = useRef(0);
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  const logsRef = useRef(logs);
+  logsRef.current = logs;
+
+  const client = useCallback((): Promise<InlClient> => {
+    if (!clientRef.current) {
+      const forceLocal = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('inlHost') === 'local';
+      // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+      clientRef.current = (import('../../lib/inl/worker/spawn') as Promise<{ openInlClient: typeof OpenInlClientFn }>).then(async ({ openInlClient }) => {
+        const c = await openInlClient({ waits: inlWaits, forceLocal });
+        setHost(c.kind === 'worker' ? 'worker' : 'page');
+        return c;
+      });
+    }
+    return clientRef.current;
+  }, []);
+
+  useEffect(() => () => {
+    jobRef.current?.cancel();
+    void clientRef.current?.then((c) => c.dispose());
+  }, []);
+
+  /** Analyses with `state` over `list` (cancelling the analysis before); stale replies are dropped. */
+  const analyse = useCallback(async (state: InlEditState, list: readonly LogInfo[]) => {
+    const gen = ++genRef.current;
+    jobRef.current?.cancel();
+    jobRef.current = null;
+    if (list.length === 0) {
+      setResult(null);
+      setBusy(false);
+      setPair({ key: null, candidate: false });
+      return;
+    }
+    const c = await client();
+    if (gen !== genRef.current) return;
+    const { settings, pairKey, candidate } = settingsFor(state, list);
+    const job = c.analyse(settings);
+    jobRef.current = job;
+    setBusy(true);
+    setCancelled(false);
+    try {
+      const r = await job.result;
+      if (gen !== genRef.current) return;
+      setResult(r);
+      setPair({ key: pairKey, candidate });
+      setError(null);
+    } catch (e) {
+      if (gen !== genRef.current) return;
+      if (e instanceof Error && e.name === 'InlCancelledError') setCancelled(true);
+      else setError(text(e));
+    } finally {
+      if (gen === genRef.current) {
+        setBusy(false);
+        jobRef.current = null;
+      }
+    }
+  }, [client]);
+
+  const took = useCallback((p: LogsPayload) => {
+    setLogs(p);
+    setPhase(p.logs.length ? 'ready' : 'empty');
+    void analyse(editRef.current, p.logs);
+  }, [analyse]);
+
+  const openFiles = useCallback((files: ReadonlyArray<File | FileInput>) => {
+    if (files.length === 0) return;
+    setPhase((ph) => (ph === 'ready' ? ph : 'opening'));
+    setError(null);
+    void (async () => {
+      try {
+        const c = await client();
+        took(await c.open(files).result);
+      } catch (e) {
+        setError(text(e));
+        setPhase(logsRef.current?.logs.length ? 'ready' : 'empty');
+      }
+    })();
+  }, [client, took]);
+
+  const openText = useCallback((t: string) => {
+    const n = (logsRef.current?.parts.filter((x) => x.fileName.startsWith('pasted')).length ?? 0) + 1;
+    openFiles([{ name: `pasted-${n}.csv`, data: new TextEncoder().encode(t), lastModified: Date.now() }]);
+  }, [openFiles]);
+
+  const openExample = useCallback(() => {
+    setPhase((ph) => (ph === 'ready' ? ph : 'opening'));
+    void (async () => {
+      // D15: the owner-like pair, built here as HMC8012 text and read through the same path as a dropped file.
+      // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+      const S = (await import('../../lib/inl/synth')) as typeof SynthModule;
+      const { p, n } = S.synthPair(S.ownerPairSpec({ dwell: 300, runs: 3, filesPerLog: 2 }));
+      const enc = new TextEncoder();
+      const now = Date.now();
+      openFiles([...p.files, ...n.files].map((f) => ({ name: f.name, data: enc.encode(f.text), lastModified: now })));
+    })().catch((e) => {
+      setError(text(e));
+      setPhase('empty');
+    });
+  }, [openFiles]);
+
+  const closeAll = useCallback(() => {
+    genRef.current++;
+    jobRef.current?.cancel();
+    jobRef.current = null;
+    setLogs(null);
+    setResult(null);
+    setBusy(false);
+    setError(null);
+    setPhase('empty');
+    setEdit(EMPTY_EDIT);
+    setPast([]);
+    setFuture([]);
+    setPair({ key: null, candidate: false });
+    void clientRef.current?.then((c) => c.close(null).result.catch(() => {}));
+  }, []);
+
+  /** Puts `next` in place: regroups when the edits changed, then analyses. */
+  const apply = useCallback((next: InlEditState, prev: InlEditState) => {
+    setEdit(next);
+    editRef.current = next;
+    if (!sameEdits(next.edits, prev.edits)) {
+      void (async () => {
+        try {
+          const c = await client();
+          const p = await c.group(next.edits).result;
+          if (editRef.current !== next) return;
+          setLogs(p);
+          void analyse(next, p.logs);
+        } catch (e) {
+          setError(text(e));
+        }
+      })();
+    } else void analyse(next, logsRef.current?.logs ?? []);
+  }, [analyse, client]);
+
+  const commit = useCallback((label: string, next: InlEditState) => {
+    const prev = editRef.current;
+    setPast((s) => [...s.slice(-(UNDO_MAX - 1)), { state: prev, label }]);
+    setFuture([]);
+    apply(next, prev);
+  }, [apply]);
+
+  const undo = useCallback(() => {
+    const last = past[past.length - 1];
+    if (!last) return;
+    const cur = editRef.current;
+    setPast(past.slice(0, -1));
+    setFuture((f) => [...f, { state: cur, label: last.label }]);
+    apply(last.state, cur);
+  }, [past, apply]);
+
+  const redo = useCallback(() => {
+    const last = future[future.length - 1];
+    if (!last) return;
+    const cur = editRef.current;
+    setFuture(future.slice(0, -1));
+    setPast((s) => [...s, { state: cur, label: last.label }]);
+    apply(last.state, cur);
+  }, [future, apply]);
+
+  return {
+    phase, logs, result, busy, error, cancelled, host, edit,
+    pairKey: pair.key, candidate: pair.candidate,
+    undoLabel: past.length ? past[past.length - 1].label : null,
+    redoLabel: future.length ? future[future.length - 1].label : null,
+    openFiles, openText, openExample, closeAll, commit, undo, redo,
+  };
+}

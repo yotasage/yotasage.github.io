@@ -129,17 +129,35 @@ the differential, the clock offset, the common mode, drift between runs) and any
 
 ## L6 Page shell and data
 
+Split on 2026-12-08 into L6a (the shell and the data path) and L6b (the overview and the range); both together are
+the L6 of the plan's first version.
+
+### L6a Page shell and data (first half)
+
 Route, `PageHead`, home link, home card and icon, OG image (`public/og/inl-dnl.png`), status note at the top (honest,
 kind, brief), EN/NB words, the plotter's studio shell and tokens (D14, design.md: `styles/PlotterTokens.module.css`
-imported as it is, the reused and copied shell parts of architecture.md §1, the token check extended to `Inl*`), everything architecture.md §6 lists for check:repo. Moves `fontCss`/`SceneFont` from
-`lib/plotter/scene/figure.ts` to `scene/font.ts` (D12; the plotter's unit tests run). Open (picker, drop, paste), the example (D15), the logs panel (parts in order, continuation
-reasons, move/split/join, rename, colour, the clock offset chip of D19, the P/N pair of D18), the overview chart (envelope of the whole log, steps as bands, runs
-marked, flagged readings marked), the range (drag on the overview, typed clock times, whole log), exclusion ranges,
-flags filter; waits with progress and time left; phone width. Harness `npm run ui` (Edge through `playwright-core`,
-`next start` on 3028) with an area per step.
+imported as it is, the reused and copied shell parts of architecture.md §1, the token check extended to `Inl*`),
+everything architecture.md §6 lists for check:repo. Open (picker, drop anywhere, paste), the example (D15), the logs
+panel (parts in order, continuation reasons, move/split/join, rename, colour, the clock offset chip of D19 with typed,
+nudged, fitted and header-only values, the P/N pair of D18: suggested, accept, swap, unpair), a text readout of the
+results in the canvas region until L8 (per log and for the pair: levels, runs, LSB, max |DNL| and |INL| with codes
+and 95 % intervals), undo/redo of the grouping, clock and pair edits, the Inspector's sections and the dock's tabs
+ready for L7/L8, waits on the status line, phone width. Harness `npm run ui` (Edge through the plotter harness's
+`playwright-core`, `next start` on 3028), area `shell`.
 
-Done when: dropping A0 and B0 shows two logs and their overviews with bands in under the budget, adding a synth
-`A1` joins log A, the range drag changes the selection, and `npm run ui` passes.
+Done when: the example and the owner's A0 and B0 (dropped) show two logs, the pair, the clock chip and the summary
+within B-OWNER, a synth `A1` dropped later joins log A, 390 px has no horizontal overflow, and `npm run ui` passes.
+
+### L6b Overview and range (second half)
+
+Moves `fontCss`/`SceneFont` from `lib/plotter/scene/figure.ts` to `scene/font.ts` (D12; the plotter's unit tests
+run). The overview chart (the worker's `overview` request: envelope of the whole log as Float32Array min/max per
+pixel, steps as bands, runs marked, flagged readings marked; the pair's N on P's clock), the range (drag on the
+overview, typed clock times, whole log), exclusion ranges, the flags filter, each with undo; fullscreen. Harness area
+`overview`.
+
+Done when: dropping A0 and B0 shows their overviews with bands in under the budget, the range drag changes the
+selection and the results, and `npm run ui` passes both areas.
 
 ## L7 Steps and codes on the page
 

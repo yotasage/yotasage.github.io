@@ -1,0 +1,271 @@
+/**
+ * L6a: the INL & DNL analyser's studio shell (D14, design.md "The shell"; the pattern of
+ * components/Plotter/PlotterShell.tsx): title bar, the status note, toolbar row, Logs | canvas | Inspector with
+ * splitters, the dock and the status line with the waits, filling the window (100dvh) above the site footer. Files
+ * open from the picker, a drop anywhere on the page or a paste (Ctrl+V); Ctrl+Z / Ctrl+Shift+Z undo and redo the
+ * hand edits. Below 768 px the Logs panel, the Inspector and the dock are bottom sheets opened from a bottom bar.
+ */
+import { useEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
+import { IconFolderOpen, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from '../Plotter/PlotterIcons';
+import tb from '../../styles/PlotterToolbar.module.css';
+import s from '../../styles/InlShell.module.css';
+import InlDock from './InlDock';
+import InlInspector from './InlInspector';
+import InlTitleBar from './InlTitleBar';
+import InlWait from './InlWait';
+import LogsPanel, { logName, shownPair } from './LogsPanel';
+import ResultReadout from './ResultReadout';
+import StartArea from './StartArea';
+import { aheadWords } from './ClockChip';
+import { useInlLayout, type InlPane, type SplitterProps } from './useInlLayout';
+import { useInlSession, type InlSession } from './useInlSession';
+
+function Splitter({ label, props, hidden }: { label: string; props: SplitterProps; hidden?: boolean }) {
+  return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
+}
+
+function SheetHead({ title, onClose, onSwipe }: { title: string; onClose(): void; onSwipe(dy: number): void }) {
+  const { t } = useI18n();
+  const start = useRef<number | null>(null);
+  return (
+    <div
+      className={s.sheetHead}
+      onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
+        start.current = e.clientY;
+      }}
+      onPointerUp={(e) => {
+        if (start.current !== null && Math.abs(e.clientY - start.current) > 8) onSwipe(e.clientY - start.current);
+        start.current = null;
+      }}
+    >
+      <span className={s.sheetGrip} aria-hidden="true" />
+      <h2 className={s.sheetTitle}>{title}</h2>
+      <button type="button" className={s.sheetBtn} onClick={onClose} aria-label={t('inl.shell.close', { what: title })}>
+        <IconX />
+      </button>
+    </div>
+  );
+}
+
+function sessionName(x: InlSession): string | null {
+  const logs = x.logs?.logs ?? [];
+  if (!logs.length) return null;
+  const sp = x.candidate ? null : shownPair(x);
+  if (sp) return `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`;
+  return logs.map((l) => logName(x.edit, l)).join(', ');
+}
+
+function chips(x: InlSession, t: ReturnType<typeof useI18n>['t']): string[] {
+  const out: string[] = [];
+  const r = x.result;
+  if (!r) return out;
+  const levels = r.logs[0]?.levels.value?.levels.length;
+  if (levels) out.push(t('inl.chip.levels', { n: levels }));
+  const sp = shownPair(x);
+  if (sp) {
+    const pr = sp.pa.pair.value!;
+    out.push(aheadWords(t, logName(x.edit, sp.p), logName(x.edit, sp.n), -pr.clock.offsetMs));
+    if (!x.candidate) out.push(t('inl.chip.pair', { p: logName(x.edit, sp.p), n: logName(x.edit, sp.n) }));
+  }
+  const line = r.logs[0]?.linearity.value?.linearity.table.chosen?.kind;
+  if (line) out.push(t(`inl.line.${line}`));
+  return out;
+}
+
+export default function InlTool() {
+  const { t } = useI18n();
+  const x = useInlSession();
+  const L = useInlLayout();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [noteOpen, setNoteOpen] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const phone = L.mode === 'phone';
+  const xRef = useRef(x);
+  xRef.current = x;
+
+  const openPicker = () => fileRef.current?.click();
+
+  // Drop anywhere on the page; Ctrl+V pastes files or text; Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo and redo.
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDragging(false);
+    };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (files.length) xRef.current.openFiles(files);
+    };
+    const inField = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+    const paste = (e: ClipboardEvent) => {
+      if (inField(e.target) || !e.clipboardData) return;
+      const files = [...e.clipboardData.files];
+      const text = e.clipboardData.getData('text/plain');
+      if (files.length) xRef.current.openFiles(files);
+      else if (text && text.includes('\n')) xRef.current.openText(text);
+      else return;
+      e.preventDefault();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || inField(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) xRef.current.undo();
+      else if ((k === 'z' && e.shiftKey) || k === 'y') xRef.current.redo();
+      else if (k === 'o') fileRef.current?.click();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    document.addEventListener('paste', paste);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+      document.removeEventListener('paste', paste);
+      window.removeEventListener('keydown', key);
+    };
+  }, []);
+
+  const pasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) x.openText(text);
+    } catch {
+      window.alert(t('inl.open.pasteKeys'));
+    }
+  };
+
+  const empty = x.phase !== 'ready';
+  const paneTitle: Record<InlPane, string> = { left: t('inl.logs.title'), right: t('inl.insp.title'), dock: t('inl.dock.title') };
+  const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
+  const statusChips = chips(x, t);
+
+  return (
+    <div
+      ref={L.shellRef}
+      className={s.shell}
+      style={L.style}
+      data-testid="inl-shell"
+      data-mode={L.mode}
+      data-dragging={L.dragging ?? undefined}
+      data-dock-open={L.dockShown ? '' : undefined}
+      data-sheet-size={phone && L.sheet ? L.sheetSize : undefined}
+      data-drop={dragging ? '' : undefined}
+    >
+      <InlTitleBar sessionName={sessionName(x)} />
+      {noteOpen && (
+        <div className={s.note} data-testid="inl-status-note" role="note">
+          <p>{t('inl.note.text')}</p>
+          <button type="button" className={s.titleBtn} onClick={() => setNoteOpen(false)} aria-label={t('inl.note.close')} title={t('inl.note.close')}>
+            <IconX />
+          </button>
+        </div>
+      )}
+      <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
+        <ToolbarMenu label={t('inl.tool.file')} icon={<IconFolderOpen />} text={phone ? undefined : t('inl.tool.file')} testId="inl-file-menu">
+          <MenuItem onSelect={openPicker} keys="Ctrl+O">{t('inl.open.files')}</MenuItem>
+          <MenuItem onSelect={() => void pasteFromClipboard()} keys="Ctrl+V">{t('inl.open.paste')}</MenuItem>
+          <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
+          <MenuSeparator />
+          <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
+        </ToolbarMenu>
+        <span className={s.toolSep} />
+        <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
+          <IconUndo />
+        </button>
+        <button type="button" className={tb.btn} onClick={x.redo} disabled={!x.redoLabel} aria-label={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} title={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} data-testid="inl-redo">
+          <IconRedo />
+        </button>
+        <span className={s.toolSpacer} />
+        {!phone && (
+          <>
+            <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.logs')} title={t('inl.shell.logs')} data-testid="inl-toggle-left">
+              <IconPanelLeft />
+            </button>
+            <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.insp.title')} title={t('inl.insp.title')} data-testid="inl-toggle-right">
+              <IconPanelRight />
+            </button>
+          </>
+        )}
+      </div>
+      <main id="main-content" className={s.body}>
+        <div className={s.mainRow}>
+          <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.logs.title')}>
+            {head('left')}
+            <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} />
+          </div>
+          <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
+          <div className={s.stage} data-testid="inl-stage">
+            {empty ? (
+              <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} />
+            ) : (
+              <ResultReadout x={x} />
+            )}
+          </div>
+          <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />
+          <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.insp.title')}>
+            {head('right')}
+            <InlInspector x={x} selected={selected} />
+          </div>
+        </div>
+        <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
+        <div className={s.dock} data-testid="inl-dock">
+          {L.dockShown && head('dock')}
+          {L.dockShown && <InlDock x={x} />}
+        </div>
+      </main>
+      <div className={s.status} data-testid="inl-status-line" role="region" aria-label={t('inl.shell.status')}>
+        <InlWait />
+        <div className={s.chips} data-testid="inl-chips">
+          {statusChips.map((c) => (
+            <span key={c} className={s.chip}>{c}</span>
+          ))}
+        </div>
+        <div className={s.statusRight}>
+          {x.undoLabel && !phone && <span className={s.statusItem} data-testid="inl-undo-label">{t('inl.undo.undoWhat', { what: x.undoLabel })}</span>}
+          {!phone && (
+            <button type="button" className={s.statusBtn} aria-expanded={L.dockShown} onClick={() => L.toggle('dock')} data-testid="inl-toggle-dock">
+              {t('inl.dock.title')}
+            </button>
+          )}
+        </div>
+      </div>
+      {phone && (
+        <nav className={s.phoneNav} aria-label={t('inl.shell.panels')} data-testid="inl-phone-nav">
+          {(['left', 'right', 'dock'] as const).map((p) => (
+            <button key={p} type="button" className={s.navBtn} aria-expanded={L.sheet === p} onClick={() => L.toggle(p)} data-testid={`inl-sheet-${p}`}>
+              {paneTitle[p]}
+            </button>
+          ))}
+        </nav>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        accept=".csv,.CSV,.txt,.tsv,.log,text/csv,text/plain"
+        hidden
+        data-testid="inl-file-input"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = '';
+          x.openFiles(files);
+        }}
+      />
+    </div>
+  );
+}

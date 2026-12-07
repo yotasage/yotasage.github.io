@@ -1,0 +1,259 @@
+/**
+ * L6a: the Logs panel (design.md "Left panel", the plotter's Data & Layers): the P/N pair with its clock chip (D18,
+ * D19: suggested, accept, swap, unpair), then every log with its colour, name (rename), readings and times, and its
+ * parts in order with the reason each is there (D5); a part can be moved to another log or a log of its own, a log
+ * split at a part or joined with another. Every change is one undo entry (useInlSession `commit`).
+ */
+import { useState } from 'react';
+import type { GroupReason, LogClock } from '../../lib/inl/types';
+import type { LogInfo, PairAnalysis, PartInfo } from '../../lib/inl/worker/protocol';
+import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
+import { IconMore } from '../Plotter/PlotterIcons';
+import ClockChip from './ClockChip';
+import { countText, durationText, LOG_COLOURS, stampText } from './format';
+import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
+import s from '../../styles/InlPanels.module.css';
+
+export function logName(edit: InlEditState, log: LogInfo): string {
+  return edit.names[log.id] ?? log.name;
+}
+
+export function logColour(edit: InlEditState, log: LogInfo, index: number): string {
+  return LOG_COLOURS[(edit.colours[log.id] ?? index) % LOG_COLOURS.length];
+}
+
+/** The pair shown (accepted, or the suggestion being tried) with its logs. */
+export function shownPair(x: InlSession): { pa: PairAnalysis; p: LogInfo; n: LogInfo } | null {
+  if (!x.pairKey || !x.result || !x.logs) return null;
+  const pa = x.result.pairs.find((q) => pairKeyOf(q.p, q.n) === x.pairKey);
+  const p = x.logs.logs.find((l) => l.id === pa?.p);
+  const n = x.logs.logs.find((l) => l.id === pa?.n);
+  return pa && p && n && pa.pair.value ? { pa, p, n } : null;
+}
+
+function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, PartInfo>): string {
+  if (!r) return '';
+  const file = (id: string | null) => (id ? parts.get(id)?.fileName ?? id : '');
+  switch (r.kind) {
+    case 'first':
+      return t('inl.reason.first');
+    case 'continues':
+      return t(r.outOfNameOrder ? 'inl.reason.continuesOut' : 'inl.reason.continues', { after: file(r.after), gap: durationText(r.gapMs) });
+    case 'gap':
+      return t('inl.reason.gap', { after: file(r.after), gap: durationText(r.gapMs) });
+    case 'overlap':
+      return t('inl.reason.overlap', { after: file(r.after), overlap: durationText(r.overlapMs) });
+    case 'no-time':
+      return r.after ? t('inl.reason.noTime', { after: file(r.after) }) : t('inl.reason.noTimeFirst');
+    default:
+      return t('inl.reason.edited');
+  }
+}
+
+function PairBlock({ x }: { x: InlSession }) {
+  const { t } = useI18n();
+  const logs = x.logs?.logs ?? [];
+  const sp = shownPair(x);
+  const e = x.edit;
+  if (!sp) {
+    if (logs.length < 2 || x.busy) return null;
+    const [a, b] = [...logs].sort((u, v) => u.name.localeCompare(v.name, 'en', { numeric: true }));
+    return (
+      <section className={s.pair} data-testid="inl-pair" data-state="none">
+        <button
+          type="button"
+          className={s.btn}
+          data-testid="inl-pair-make"
+          onClick={() => x.commit(t('inl.undo.pair', { p: logName(e, a), n: logName(e, b) }), { ...e, pairs: [{ p: a.id, n: b.id }], dismissed: e.dismissed.filter((k) => k !== pairKeyOf(a.id, b.id)) })}
+        >
+          {t('inl.pair.make', { p: logName(e, a), n: logName(e, b) })}
+        </button>
+      </section>
+    );
+  }
+  const { pa, p, n } = sp;
+  const pr = pa.pair.value!;
+  const key = pairKeyOf(p.id, n.id);
+  const pName = logName(e, p);
+  const nName = logName(e, n);
+  const rel = pr.relation;
+  const relText = rel.kind === 'mirror' ? t('inl.pair.mirror', { c: rel.constant }) : t('inl.pair.follow', { c: rel.constant });
+  const state = x.candidate ? (pr.suggestion.suggested ? 'suggested' : 'unlikely') : 'accepted';
+  const nPart = x.logs?.parts.find((q) => q.id === n.parts[0]);
+  const intervalMs = (nPart?.intervalS || 1) * 1000;
+  const onClock = (next: LogClock | null, label: string) => {
+    const clocks = { ...e.clocks };
+    if (next) clocks[key] = next;
+    else delete clocks[key];
+    x.commit(label, { ...e, clocks });
+  };
+  return (
+    <section className={s.pair} data-testid="inl-pair" data-state={state} data-p={pName} data-n={nName}>
+      <h3 className={s.pairHead}>
+        {state === 'accepted' ? t('inl.pair.accepted', { p: pName, n: nName }) : state === 'suggested' ? t('inl.pair.suggested', { p: pName, n: nName }) : t('inl.pair.unlikely', { p: pName, n: nName })}
+      </h3>
+      <p className={s.muted}>
+        {t('inl.pair.facts', { pct: Math.round(pr.suggestion.coincide * 100), relation: relText })}
+        {state === 'accepted' ? ` ${t('inl.pair.shown', { p: pName, n: nName })}` : ''}
+      </p>
+      <ClockChip pName={pName} nName={nName} pair={pr} typed={pr.settings.useClock ?? null} intervalMs={intervalMs} onClock={onClock} />
+      <div className={s.rowBtns}>
+        {state !== 'accepted' ? (
+          <>
+            <button type="button" className={`${s.btn} ${s.primary}`} data-testid="inl-pair-accept" onClick={() => x.commit(t('inl.undo.pair', { p: pName, n: nName }), { ...e, pairs: [{ p: p.id, n: n.id }] })}>
+              {t('inl.pair.accept')}
+            </button>
+            <button type="button" className={s.btn} data-testid="inl-pair-dismiss" onClick={() => x.commit(t('inl.undo.notPair', { p: pName, n: nName }), { ...e, dismissed: [...e.dismissed, key] })}>
+              {t('inl.pair.dismiss')}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={s.btn}
+              data-testid="inl-pair-swap"
+              onClick={() => {
+                const clocks = { ...e.clocks };
+                delete clocks[key];
+                x.commit(t('inl.undo.swap', { p: nName, n: pName }), { ...e, pairs: [{ p: n.id, n: p.id }], clocks });
+              }}
+            >
+              {t('inl.pair.swap')}
+            </button>
+            <button type="button" className={s.btn} data-testid="inl-pair-unpair" onClick={() => x.commit(t('inl.undo.unpair', { p: pName, n: nName }), { ...e, pairs: [], dismissed: [...e.dismissed, key] })}>
+              {t('inl.pair.unpair')}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void }) {
+  const { t } = useI18n();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const e = x.edit;
+  const logs = x.logs?.logs ?? [];
+  const parts = new Map((x.logs?.parts ?? []).map((q) => [q.id, q]));
+  const name = logName(e, log);
+  const colour = logColour(e, log, index);
+  const reasons = new Map(log.reasons.map((r) => [r.part, r]));
+  const others = logs.filter((l) => l.id !== log.id);
+  const sp = shownPair(x);
+  const role = sp && !x.candidate ? (sp.p.id === log.id ? 'P' : sp.n.id === log.id ? 'N' : null) : null;
+  const finishRename = () => {
+    const v = renaming?.trim();
+    setRenaming(null);
+    if (!v || v === name) return;
+    x.commit(t('inl.undo.rename', { from: name, to: v }), { ...e, names: { ...e.names, [log.id]: v } });
+  };
+  return (
+    <li className={s.log} data-testid="inl-log" data-log-id={log.id} data-name={name} data-parts={log.parts.length} aria-current={selected ? 'true' : undefined}>
+      <div className={s.logHead}>
+        <button
+          type="button"
+          className={s.swatch}
+          style={{ background: colour }}
+          title={t('inl.log.colourTip')}
+          aria-label={t('inl.log.colourTip')}
+          onClick={() => x.commit(t('inl.undo.colour', { name }), { ...e, colours: { ...e.colours, [log.id]: ((e.colours[log.id] ?? index) + 1) % LOG_COLOURS.length } })}
+        />
+        {renaming !== null ? (
+          <input
+            className={s.input}
+            autoFocus
+            value={renaming}
+            aria-label={t('inl.log.rename')}
+            onChange={(ev) => setRenaming(ev.target.value)}
+            onBlur={finishRename}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter') finishRename();
+              if (ev.key === 'Escape') setRenaming(null);
+            }}
+          />
+        ) : (
+          <button type="button" className={s.logName} onClick={onSelect} onDoubleClick={() => setRenaming(name)} title={t('inl.log.selectTip')}>
+            {name}
+          </button>
+        )}
+        {role && <span className={s.role} data-testid="inl-log-role">{role}</span>}
+        <ToolbarMenu label={t('inl.log.menu', { name })} icon={<IconMore />} testId="inl-log-menu">
+          <MenuItem onSelect={() => setRenaming(name)}>{t('inl.log.rename')}</MenuItem>
+          {others.length > 0 && <MenuSeparator />}
+          {others.length > 0 && <MenuLabel>{t('inl.log.joinWith')}</MenuLabel>}
+          {others.map((o) => (
+            <MenuItem key={o.id} onSelect={() => x.commit(t('inl.undo.join', { a: name, b: logName(e, o) }), { ...e, edits: [...e.edits, { kind: 'join', logs: [log.id, o.id] }] })}>
+              {logName(e, o)}
+            </MenuItem>
+          ))}
+        </ToolbarMenu>
+      </div>
+      <p className={`${s.muted} ${s.mono}`}>
+        {t('inl.log.facts', { n: countText(log.n), parts: log.parts.length })} · {stampText(log.startMs)} → {stampText(log.endMs)}
+        {log.flagged > 0 ? ` · ${t('inl.log.flagged', { n: countText(log.flagged) })}` : ''}
+      </p>
+      <ol className={s.parts}>
+        {log.parts.map((pid, k) => {
+          const part = parts.get(pid);
+          const file = part?.fileName ?? pid;
+          return (
+            <li key={pid} className={s.part} data-testid="inl-part" data-part={file}>
+              <div className={s.partHead}>
+                <span className={s.partName}>{file}</span>
+                <span className={`${s.muted} ${s.mono}`}>{part ? countText(part.n) : ''}</span>
+                <ToolbarMenu label={t('inl.part.menu', { file })} icon={<IconMore />} testId="inl-part-menu">
+                  {others.map((o) => (
+                    <MenuItem key={o.id} onSelect={() => x.commit(t('inl.undo.move', { part: file, to: logName(e, o) }), { ...e, edits: [...e.edits, { kind: 'move', part: pid, to: o.id }] })}>
+                      {t('inl.part.moveTo', { name: logName(e, o) })}
+                    </MenuItem>
+                  ))}
+                  {log.parts.length > 1 && (
+                    <MenuItem onSelect={() => x.commit(t('inl.undo.own', { part: file }), { ...e, edits: [...e.edits, { kind: 'move', part: pid, to: null }] })}>{t('inl.part.own')}</MenuItem>
+                  )}
+                  {k > 0 && (
+                    <MenuItem onSelect={() => x.commit(t('inl.undo.split', { name, part: file }), { ...e, edits: [...e.edits, { kind: 'split', log: log.id, at: pid }] })}>{t('inl.part.split')}</MenuItem>
+                  )}
+                  {others.length === 0 && log.parts.length === 1 && <MenuLabel>{t('inl.part.nothing')}</MenuLabel>}
+                </ToolbarMenu>
+              </div>
+              <p className={s.reason} data-testid="inl-reason" data-kind={reasons.get(pid)?.kind ?? ''}>{reasonText(t, reasons.get(pid), parts)}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </li>
+  );
+}
+
+export default function LogsPanel({ x, selected, onSelect, onOpen }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void }) {
+  const { t } = useI18n();
+  const logs = x.logs?.logs ?? [];
+  const failed = x.logs?.failed ?? [];
+  return (
+    <aside className={s.panel} data-testid="inl-logs" aria-label={t('inl.logs.title')}>
+      <div className={s.panelHead}>
+        <h2 className={s.panelTitle}>{t('inl.logs.title')}</h2>
+        <button type="button" className={s.btn} onClick={onOpen} data-testid="inl-logs-open">{t('inl.open.files')}</button>
+      </div>
+      <div className={s.panelBody}>
+        {logs.length === 0 && <p className={s.muted}>{t('inl.logs.empty')}</p>}
+        <PairBlock x={x} />
+        <ol className={s.logs}>
+          {logs.map((l, i) => (
+            <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} />
+          ))}
+        </ol>
+        {failed.length > 0 && (
+          <div className={s.failed} role="alert" data-testid="inl-failed">
+            {failed.map((f) => (
+              <p key={f.name}>{t('inl.logs.failed', { name: f.name, why: f.message })}</p>
+            ))}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

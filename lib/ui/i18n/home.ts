@@ -71,6 +71,10 @@ export const en = {
   'home.tool.fft.category': 'Signal processing',
   'home.tool.fft.desc':
     'Analyze CSV, NumPy .npy, WAV, and SPICE .raw waveforms locally with SNDR, ENOB, SFDR, THD, Welch PSD, diagnostics, and Matplotlib-style PNG/SVG/PDF/TikZ exports.',
+  'home.tool.inl.title': 'INL & DNL analyser',
+  'home.tool.inl.category': 'Measurement',
+  'home.tool.inl.desc':
+    'Find the INL and DNL of a DAC from a multimeter log of its staircase: steps, levels and codes found for you, P and N of a differential output paired across meter clocks, with uncertainties.',
   'home.tool.plotter.title': 'Plotter & waveform viewer',
   'home.tool.plotter.category': 'Signal processing',
   'home.tool.plotter.desc':
@@ -167,6 +171,7 @@ export const en = {
   'home.tool.stimulus.tags': 'Multi-tone · PRBS · Ramps|Noise · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
   'home.tool.plotter.tags': 'CSV · SPICE .raw · VCD|Cursors · Eye · Stats|Calculator · Dual-Y|SVG · PDF · TikZ · Python',
+  'home.tool.inl.tags': 'INL · DNL · LSB|DAC · staircase|HMC8012 logs|IEEE 1658 · 1241',
   'home.tool.resistor.tags': 'E3–E192|Colour bands|SMD · EIA-96|Combinations|Temp design',
   'home.tool.smith.tags': 'Z · Y · ZY grids|Drag & snap|Auto-solver|Freq sweep|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistic view|To KiCad',
@@ -262,6 +267,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.fft.category': 'Signalbehandling',
   'home.tool.fft.desc':
     'Analyser CSV-, NumPy .npy-, WAV- og SPICE .raw-bølgeformer lokalt med SNDR, ENOB, SFDR, THD, Welch PSD, diagnostikk og Matplotlib-eksport til PNG/SVG/PDF/TikZ.',
+  'home.tool.inl.title': 'INL- og DNL-analyse',
+  'home.tool.inl.category': 'Måling',
+  'home.tool.inl.desc':
+    'Finn INL og DNL for en DAC fra en multimeterlogg av trappen: trinn, nivåer og koder finnes for deg, P og N i en differensiell utgang pares på tvers av målerklokker, med usikkerheter.',
   'home.tool.plotter.title': 'Plotter og bølgeformviser',
   'home.tool.plotter.category': 'Signalbehandling',
   'home.tool.plotter.desc':
@@ -358,6 +367,7 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.stimulus.tags': 'Flertone · PRBS · Ramper|Støy · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
   'home.tool.plotter.tags': 'CSV · SPICE .raw · VCD|Markører · Øye · Statistikk|Kalkulator · Dobbel-Y|SVG · PDF · TikZ · Python',
+  'home.tool.inl.tags': 'INL · DNL · LSB|DAC · trapp|HMC8012-logger|IEEE 1658 · 1241',
   'home.tool.resistor.tags': 'E3–E192|Fargebånd|SMD · EIA-96|Kombinasjoner|Temperaturdesign',
   'home.tool.smith.tags': 'Z · Y · ZY-rutenett|Dra og fest|Autoløser|Frekvenssveip|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistisk visning|Til KiCad',

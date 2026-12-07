@@ -2,7 +2,7 @@ import React from 'react';
 
 // Icons for the tool cards on the main page, in the style of components/PdfTools/ToolIcon.tsx. Filled shapes use
 // currentColor, which the <svg> sets to the tool's colour.
-export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
+export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'inl' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
 
 const SAMPLES: [number, number][] = [[6, 24], [12, 12], [18, 12], [24, 24], [30, 36], [36, 36], [42, 24]];
 
@@ -109,6 +109,16 @@ const ICONS: Record<HomeIconName, React.ReactNode> = {
       <path d="M19 8v30M31 8v30" opacity={0.45} strokeDasharray="2.5 2.5" />
       <circle cx={19} cy={14.5} r={2.3} fill="currentColor" stroke="none" />
       <circle cx={31} cy={24} r={2.3} fill="currentColor" stroke="none" />
+    </>
+  ),
+  // INL & DNL analyser: a DAC staircase with one short step, the straight end-point line, and an INL error bar.
+  inl: (
+    <>
+      <path d="M6 38h36M6 10v28" opacity={0.65} />
+      <path d="M8 36h6v-6h6v-4h6v-8h6v-6h6v-4h4" />
+      <path d="M8 37L44 9" opacity={0.45} strokeDasharray="2.5 2.5" />
+      <path d="M23 26v-6M21 20h4M21 26h4" opacity={0.85} />
+      <circle cx={23} cy={23} r={2.3} fill="currentColor" stroke="none" />
     </>
   ),
   qrcode: (
