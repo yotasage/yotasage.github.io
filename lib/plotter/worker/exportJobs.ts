@@ -12,7 +12,8 @@ import type { ResolvedTrace } from '../types';
 import { fftHandoffSteps } from '../../waveforms/handoff';
 import type { JobGen } from './jobs';
 import type { SeriesPart } from './protocol';
-import { planFromSpan, type SendPlan } from '../sendFft';
+import type { SendPlan } from '../sendFft';
+import { planFromSpan } from '../sendPlan';
 
 /** Samples copied per step (about 1–2 ms). */
 export const COPY = 1 << 19;

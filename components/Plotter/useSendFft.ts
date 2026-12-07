@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { FftSender, type HandoffInfo } from '../../lib/waveforms/fftChannel';
-import { putHandoff } from '../../lib/waveforms/handoffStore';
-import { spawnRelay } from '../../lib/waveforms/relaySpawn';
-import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
+import type { HandoffInfo } from '../../lib/waveforms/fftChannel';
+import type { FftHandoffBuild } from '../../lib/waveforms/handoffBase';
 import {
   countText,
   loadSendRange,
@@ -18,6 +16,16 @@ import {
 import { formatEng, type FigureConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { PlotHostLink } from './usePlotHost';
+import type * as FftSenderModule from './fftSender';
+type SendLink = FftSenderModule.SendLink;
+
+// With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md).
+/** The words (`plotter.send.*`, lib/ui/i18nRegister/plotterSend.ts), asked for after the first render (P5c). */
+// @ts-expect-error TS2835, see above.
+const loadWords = () => import('../../lib/ui/i18nRegister/plotterSend') as Promise<unknown>;
+/** The sender, its store and relay worker (fftSender.ts), loaded on the first send (P5c). */
+// @ts-expect-error TS2835, see above.
+const loadSender = () => import('./fftSender') as Promise<typeof FftSenderModule>;
 
 interface SendDeps {
   plotHost: PlotHostLink;
@@ -40,6 +48,10 @@ const session = () => (typeof window === 'undefined' ? null : (() => { try { ret
  */
 export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUnit, pushToast, setParseError }: SendDeps) {
   const { t } = useI18n();
+  // The words arrive right after the first render; the File menu shows them only once it is opened.
+  useEffect(() => {
+    void loadWords().catch(() => undefined);
+  }, []);
   const candidates = useMemo(() => resolvedTraces.filter((tr) => tr.kind === 'analog' && tr.config.visible), [resolvedTraces]);
   const zoomed = !!figure.xLim;
   const view: Range2 = figure.xLim ? [Math.min(figure.xLim[0], figure.xLim[1]), Math.max(figure.xLim[0], figure.xLim[1])] : [null, null];
@@ -86,12 +98,11 @@ export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUni
   const label = !trace ? t('plotter.action.sendFft') : choose ? t('plotter.send.itemChoose') : t('plotter.send.item', { trace: name });
   const title = !trace ? t('plotter.send.noTrace') : choose ? `${tip(range)} ${t('plotter.send.tipChoose')}` : tip(range);
 
-  const senderRef = useRef<FftSender | null>(null);
-  const relayRef = useRef<ReturnType<typeof spawnRelay>>(null);
+  const senderRef = useRef<Promise<SendLink> | null>(null);
   useEffect(
     () => () => {
-      senderRef.current?.close();
-      relayRef.current?.close();
+      void senderRef.current?.then((l) => l.close(), () => undefined);
+      senderRef.current = null;
     },
     []
   );
@@ -101,13 +112,12 @@ export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUni
       const tr = candidates.find((c) => c.config.id === id);
       if (!tr) return;
       // The relay worker clones the samples for the channel and IndexedDB, off this page's main thread (O1d-1).
-      if (!senderRef.current) {
-        relayRef.current = spawnRelay();
-        senderRef.current = new FftSender({ open: (url, target) => window.open(url, target), store: putHandoff, carrier: relayRef.current });
-      }
-      const sender = senderRef.current;
+      // Its code arrives on the first send (P5c), beside the core's copy; a failed load is asked for again next time.
+      const linkP = (senderRef.current ??= loadSender().then((m) => m.makeSender()));
+      linkP.catch(() => { if (senderRef.current === linkP) senderRef.current = null; });
       // Ask for an open FFT tab at once, beside the core's copy, so a new tab still opens inside the click's activation.
-      const probe = sender.probe();
+      const probe = linkP.then((l) => l.sender.probe());
+      probe.catch(() => undefined);
       const rg = rangeArg(r);
       const [build, pl] = await Promise.all([
         plotHost.fftHandoff(id, rg, xUnit).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) })),
@@ -126,6 +136,13 @@ export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUni
         xUnit,
         inRange: pl?.inRange ?? build.count,
       };
+      let sender: SendLink['sender'];
+      try {
+        sender = (await linkP).sender;
+      } catch (err) {
+        setParseError(t('plotter.send.failed', { error: err instanceof Error ? err.message : String(err) }));
+        return;
+      }
       const outcome = await sender.send({ ...build.payload, info }, probe);
       if (outcome === 'blocked') {
         pushToast(t('plotter.send.blocked'), true);

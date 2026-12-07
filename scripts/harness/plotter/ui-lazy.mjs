@@ -1,14 +1,39 @@
 // P5: every part the page loads on first use (components/Plotter/lazy.tsx, the workspace module, the Norwegian
 // strings) opened once on a fresh page: it shows within 8 s, no "Loading…" placeholder is left behind, and a new
 // script was fetched for it (so it really was not in the first load). Then the same page in Norwegian.
+// P5c: the first-load scripts (every /_next/static/**.js the served HTML names, as B-JS counts them) hold none of the
+// code and words that load on first use since P5c, found by a string literal of each (FIRST_USE).
 
 import { expect, section } from './lib.mjs';
-import { closeArea, openArea, waitFor } from './ui-lib.mjs';
+import { ROUTE, closeArea, openArea, waitFor } from './ui-lib.mjs';
 
 const LIMIT = 8000;
 
+/** P5c: a string literal of each module that must stay out of the first load, and the module. */
+const FIRST_USE = [
+  ['ys-fft-handoff', 'lib/waveforms/fftChannel.ts (Send to FFT tab protocol)'],
+  ['ys_fft_handoff_v1', 'lib/waveforms/handoffStore.ts'],
+  ['The range holds no samples', 'lib/waveforms/handoff.ts (with decimate.ts)'],
+  ['Sends every sample of', 'lib/ui/i18n/plotterSend.ts'],
+  ['draws differently', 'lib/ui/i18n/plotterExport.ts (Export parity notes)'],
+  ['gain and phase margins of', 'lib/ui/i18n/plotterBode.ts'],
+  ['Fit Y to the selected trace', 'lib/ui/i18n/plotterFit.ts'],
+  ['ensuremath', 'lib/plotter/escape.ts (code and TeX escapes)'],
+];
+
+/** The first-load scripts of the plotter page, as text. */
+async function firstLoadText(base) {
+  const html = await (await fetch(base + ROUTE)).text();
+  const srcs = [...new Set([...html.matchAll(/["'](\/_next\/static\/[^"']+?\.js)["']/g)].map((m) => m[1]))];
+  const texts = await Promise.all(srcs.map(async (src) => (await fetch(base + src)).text()));
+  return { count: srcs.length, text: texts.join('\n') };
+}
+
 export async function runLazy(browser, base) {
   section('lazy');
+  const first = await firstLoadText(base);
+  const crept = FIRST_USE.filter(([mark]) => first.text.includes(mark)).map(([, mod]) => `${mod} is in the first load`);
+  expect('code and words of first use stay out of the first load (P5c)', first.count > 0 ? crept : ['no first-load script found'], `${FIRST_USE.length} modules checked in ${first.count} scripts`);
   const { context, page } = await openArea(browser, base, 'lazy');
   const scripts = [];
   page.on('request', (r) => { if (/\/_next\/static\/.+\.js(\?|$)/.test(r.url())) scripts.push(r.url()); });

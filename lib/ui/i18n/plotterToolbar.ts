@@ -3,6 +3,7 @@ export const en = {
   'plotter.tb.toolbar': 'Plot toolbar',
   'plotter.tb.file': 'File',
   'plotter.tb.view': 'View',
+  'plotter.fitY.menu': 'Fit Y',
   'plotter.tb.tools': 'Tools',
   'plotter.tb.cursorsGrid': 'Cursors and grid',
   'plotter.tb.scale': 'Scale',

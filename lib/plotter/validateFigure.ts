@@ -6,7 +6,7 @@
 
 import type { PlotDataset } from './data/dataset';
 import type { FigureView } from './figureView';
-import { FALLBACK_COLOUR } from './escape';
+import { FALLBACK_COLOUR } from './colour';
 import { DEFAULT_LEGEND_POSITION, normalizeLegendPosition } from './legend';
 import { createBaseFigure } from './presets';
 import type {

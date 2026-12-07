@@ -4,13 +4,14 @@ import { IconX } from './PlotterIcons';
 import { useHostMetas } from './useHostMetas';
 import type { PlotHostLink } from './usePlotHost';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
-import { rateLine, type AxisTiming } from '../../lib/plotter/fitY';
+import { rateLine, type AxisTiming } from '../../lib/plotter/rate';
 import { formatEng, type TraceConfig } from '../../lib/plotter/types';
 import type { DatasetMeta } from '../../lib/plotter/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/plotterInfo';
 import styles from '../../styles/Plotter.module.css';
 import info from '../../styles/PlotterInfo.module.css';
+import '../../lib/ui/i18nRegister/plotterFit';
 
 type Key = Parameters<TFunc>[0];
 

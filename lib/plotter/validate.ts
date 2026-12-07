@@ -13,7 +13,7 @@ import { BYTE_ORDERS, SOURCE_LIMITS, type InstrumentInfo, type SourceField } fro
 import type { PlotChannel, PlotDataset, PlotSource } from './data/dataset';
 import { PRECISION_SETTINGS, getPrecisionSetting } from './data/precision';
 import { detectTimeAxis, type TimeAxis, type Values } from './data/timeAxis';
-import { colourHex, parseColour } from './escape';
+import { colourHex, parseColour } from './colour';
 
 export type Obj = Record<string, unknown>;
 export type Limits = [number, number];

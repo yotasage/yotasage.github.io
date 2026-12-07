@@ -6,6 +6,7 @@ import s from '../../styles/PlotterSend.module.css';
 import PlSelect from './PlSelect';
 import { useDialogFocus } from './useDialogFocus';
 import type { SendFft } from './useSendFft';
+import '../../lib/ui/i18nRegister/plotterSend';
 
 /**
  * Send to FFT's small popover (O1 item 5): shown when the choice is not obvious (several traces shown, or a zoomed

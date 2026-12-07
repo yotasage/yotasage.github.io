@@ -4,6 +4,7 @@ import type { en } from './plotterToolbar';
 export const nb: Record<keyof typeof en, string> = {
   'plotter.tb.toolbar': 'Verktøylinje for plottet',
   'plotter.tb.file': 'Fil',
+  'plotter.fitY.menu': 'Tilpass Y',
   'plotter.tb.view': 'Visning',
   'plotter.tb.tools': 'Verktøy',
   'plotter.tb.cursorsGrid': 'Markører og rutenett',
