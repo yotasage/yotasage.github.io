@@ -113,6 +113,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         onAmendFigure={sess.amendFigure}
         onPacketHit={onPacketHit}
         clock={c.clock}
+        layoutChoice={c.layoutChoice}
       />
     </>
   );

@@ -7,7 +7,8 @@
  *   lane each; five to eight → lanes with a left and a right axis each (lane 3 takes the rest).
  * - **AC data as Bode lanes:** a magnitude in dB and a phase in degrees → magnitude lane over phase lane (log X from
  *   the reader); other units below them.
- * - **Digital channels:** digital mode (digital lanes over the analog lane).
+ * - **Digital channels:** digital mode (digital lanes over the analog lane), unless added to a plot the visitor took
+ *   out of it (O4b). Log X for frequency data on opening, not when added to a plot that shows data.
  * - **Line width by point density:** ≤ 2 000 points 2 px, ≤ 100 000 points 1.5 px, more 1 px.
  * - **Names by file when they clash (F49):** a channel name opened from two or more files is labelled
  *   `name (file)` on every trace still carrying its automatic label.
@@ -184,7 +185,10 @@ export function ingestWithDefaults(input: IngestInput): IngestResult {
   const kindOf = new Map<string, 'analog' | 'digital'>();
   for (const ds of datasets) for (const ch of ds.channels) kindOf.set(`${ds.id}\u0000${ch.id}`, ch.kind);
   const isDigital = (tr: TraceConfig) => kindOf.get(`${tr.datasetId}\u0000${tr.channelId}`) === 'digital';
-  const anyDigital = fresh.some(isDigital) || (!replace && prev.mode === 'digital');
+  // O4b (ux.md §1 "No forced modes"): a plot the visitor took out of the digital lanes (digital channels shown in
+  // another plot type) stays out when more digital data is added.
+  const leftDigital = !replace && prev.mode !== 'digital' && keepTr.some(isDigital);
+  const anyDigital = !leftDigital && (fresh.some(isDigital) || (!replace && prev.mode === 'digital'));
 
   let layout: LayoutKind;
   let subplotMode: FigureConfig['subplotMode'] = replace ? 'single' : prev.subplotMode;
@@ -274,7 +278,8 @@ export function ingestWithDefaults(input: IngestInput): IngestResult {
     xLabel,
     yLeftLabel,
     yRightLabel,
-    xScale: first.xLogDefault ? 'log' : replace ? 'linear' : prev.xScale,
+    // O4b: log X for frequency data on opening, or when added to a plot that shows nothing; else the plot's own X.
+    xScale: replace || !keepTr.some((t) => t.visible) ? (first.xLogDefault ? 'log' : 'linear') : prev.xScale,
     mode: anyDigital ? 'digital' : replace ? 'line' : prev.mode,
     subplotMode,
     subplotConfigs,

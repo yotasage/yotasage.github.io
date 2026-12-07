@@ -12,6 +12,7 @@ import type { EyeMaskResult } from '../eyePersistence';
 import { computeLegendBox, type LegendBoxRect, resolveSpanBounds } from '../interaction';
 import { type AxisDomain, type PlotLayout, computePlotLayout } from '../layout';
 import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
+import { type DayMark, dayMarks } from '../dayMarks';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
 import { traceLength, traceSampleAt, traceXf } from '../traceData';
@@ -261,6 +262,8 @@ export interface SceneFigure {
   despine: boolean;
   showGrid: boolean;
   showMinorGrid: boolean;
+  /** O4b: a line with the weekday and date at every local midnight in view while X shows clock time (dayMarks.ts). */
+  dayMarks: DayMark[];
   x: SceneAxis;
   subplots: SceneSubplot[];
   legend: SceneLegend | null;
@@ -580,6 +583,7 @@ export function buildFigure(
     despine: Boolean(figure.despine),
     showGrid: Boolean(figure.showGrid),
     showMinorGrid: Boolean(figure.showMinorGrid),
+    dayMarks: figure.xDayMarks === false ? [] : dayMarks(layout.xDomain.min, layout.xDomain.max, layout.xDomain.timeOrigin),
     x: {
       side: 'bottom',
       domain: layout.xDomain,

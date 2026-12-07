@@ -1,5 +1,5 @@
 // The plotter's words for clock time on X (O4a): the X axis switch, the alignment toggle, the note and the undo
-// labels, English and Norwegian together (small). Registered with the plotter's other words in
+// labels; the day marks, the clock X limits and the lane layout chip (O4b); English and Norwegian together (small). Registered with the plotter's other words in
 // lib/ui/i18nRegister/plotter.ts, as plotterWaits.ts.
 export const en = {
   'plotter.clock.group': 'Clock time on X',
@@ -22,6 +22,28 @@ export const en = {
   'plotter.edit.clockAlignOn': 'Align by clock time',
   'plotter.edit.clockAlignOff': 'Place files at their own start',
   'plotter.edit.showClock': 'Show clock time',
+  'plotter.clock.dayMarks': 'Day marks',
+  'plotter.clock.dayMarksTip': 'A line with the weekday and date at every midnight in view.',
+  'plotter.clock.cmdDayMarksOn': 'Show day marks',
+  'plotter.clock.cmdDayMarksOff': 'Hide day marks',
+  'plotter.clock.limitTip': 'A date and time (2026-12-06 00:00:00), a time of day on the first day in view (00:00), or seconds from {time} (+3600). Empty: automatic.',
+  'plotter.clock.limitBad': 'Could not read “{text}”. Type a date and time such as 2026-12-06 00:00:00, a time such as 00:00, or seconds such as +3600.',
+  'plotter.edit.dayMarksOn': 'Show day marks',
+  'plotter.edit.dayMarksOff': 'Hide day marks',
+  'plotter.layout.group': 'Layout',
+  'plotter.layout.digital': 'Digital lanes',
+  'plotter.layout.stacked': 'Stacked lanes',
+  'plotter.layout.single': 'One plot',
+  'plotter.layout.tip': 'How the channels are laid out. The plotter picked this when the data opened; choose another here.',
+  'plotter.layout.digitalShown': 'Show the digital channels',
+  'plotter.layout.cmd': 'Layout: {name}',
+  'plotter.layout.cmdHide': 'Hide the digital channels',
+  'plotter.layout.cmdShow': 'Show the digital channels',
+  'plotter.edit.layout': 'Layout: {name}',
+  'plotter.edit.digitalHide': 'Hide the digital channels',
+  'plotter.edit.digitalShow': 'Show the digital channels',
+  'plotter.cmd.xLog': 'X axis: Logarithmic',
+  'plotter.cmd.xLinear': 'X axis: Linear',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -45,4 +67,26 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.edit.clockAlignOn': 'Juster etter klokkeslett',
   'plotter.edit.clockAlignOff': 'Plasser filene ved sin egen start',
   'plotter.edit.showClock': 'Vis klokkeslett',
+  'plotter.clock.dayMarks': 'Dagsmerker',
+  'plotter.clock.dayMarksTip': 'En linje med ukedag og dato ved hver midnatt i visningen.',
+  'plotter.clock.cmdDayMarksOn': 'Vis dagsmerker',
+  'plotter.clock.cmdDayMarksOff': 'Skjul dagsmerker',
+  'plotter.clock.limitTip': 'En dato og et klokkeslett (2026-12-06 00:00:00), et klokkeslett på den første dagen i visningen (00:00), eller sekunder fra {time} (+3600). Tomt: automatisk.',
+  'plotter.clock.limitBad': 'Kunne ikke lese «{text}». Skriv en dato og et klokkeslett som 2026-12-06 00:00:00, et klokkeslett som 00:00, eller sekunder som +3600.',
+  'plotter.edit.dayMarksOn': 'Vis dagsmerker',
+  'plotter.edit.dayMarksOff': 'Skjul dagsmerker',
+  'plotter.layout.group': 'Oppsett',
+  'plotter.layout.digital': 'Digitale baner',
+  'plotter.layout.stacked': 'Stablede baner',
+  'plotter.layout.single': 'Ett plott',
+  'plotter.layout.tip': 'Hvordan kanalene legges ut. Plotteren valgte dette da dataene ble åpnet; velg et annet her.',
+  'plotter.layout.digitalShown': 'Vis de digitale kanalene',
+  'plotter.layout.cmd': 'Oppsett: {name}',
+  'plotter.layout.cmdHide': 'Skjul de digitale kanalene',
+  'plotter.layout.cmdShow': 'Vis de digitale kanalene',
+  'plotter.edit.layout': 'Oppsett: {name}',
+  'plotter.edit.digitalHide': 'Skjul de digitale kanalene',
+  'plotter.edit.digitalShow': 'Vis de digitale kanalene',
+  'plotter.cmd.xLog': 'X-akse: Logaritmisk',
+  'plotter.cmd.xLinear': 'X-akse: Lineær',
 };

@@ -565,6 +565,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* O4b: an X limit typed as clock time (ClockTimeInput.tsx ClockLimitInput) and its message */
+.clockLimit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.clockLimitBad {
+  color: var(--pl-danger);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
 /* Plot Stage */
 .stageCard {
   background: var(--pl-panel-raised);

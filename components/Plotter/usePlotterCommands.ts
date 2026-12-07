@@ -1,4 +1,5 @@
 import { KEY_TABLE, PALETTE_GROUPS, keyHint } from '../../lib/plotter/keys';
+import { LANE_LAYOUTS } from '../../lib/plotter/laneLayout';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { PLOT_THEMES, type PlotMode, type PlotThemeChoice } from '../../lib/plotter/types';
 import { usePageCommands, type PageCommand } from '../../lib/ui/commandPalette';
@@ -47,6 +48,24 @@ export function usePlotterCommands(c: PlotterController): void {
       if (clock.dated > 1) {
         items.push({ id: 'xalign', title: tt(clock.aligned ? 'plotter.clock.cmdAlignOff' : 'plotter.clock.cmdAlignOn'), keywords: 'align clock time offset files', run: () => clock.setAlign(!clock.aligned) });
       }
+      if (clock.axis === 'clock') {
+        items.push({ id: 'daymarks', title: tt(clock.dayMarks ? 'plotter.clock.cmdDayMarksOff' : 'plotter.clock.cmdDayMarksOn'), keywords: 'day marks midnight date', run: () => clock.setDayMarks(!clock.dayMarks) });
+      }
+    }
+    // O4b: ways out of the layout and the log X the plotter picks on opening (ux.md §1 "No forced modes").
+    const lay = c.layoutChoice;
+    if (lay.shown) {
+      for (const l of LANE_LAYOUTS) {
+        if (l === lay.layout || (l === 'digital' && !lay.hasDigital)) continue;
+        items.push({ id: `layout-${l}`, title: tt('plotter.layout.cmd', { name: tt(`plotter.layout.${l}`) }), keywords: 'layout lanes', run: () => lay.setLayout(l) });
+      }
+      if (lay.hasDigital) {
+        items.push({ id: 'digital-shown', title: tt(lay.digitalShown ? 'plotter.layout.cmdHide' : 'plotter.layout.cmdShow'), keywords: 'digital flags channels hide show', run: () => lay.setDigitalShown(!lay.digitalShown) });
+      }
+    }
+    if (sess.traces.length > 0) {
+      const log = sess.figure.xScale === 'log';
+      items.push({ id: 'xscale', title: tt(log ? 'plotter.cmd.xLinear' : 'plotter.cmd.xLog'), keywords: 'x axis log linear scale frequency', run: () => sess.updateFigure({ xScale: log ? 'linear' : 'log' }) });
     }
     for (const m of MODES) {
       items.push({ id: `mode-${m}`, title: tt('plotter.cmd.mode', { name: tt(`plotter.mode.${m}`) }), keywords: 'mode', run: () => sess.updateFigure({ mode: m }) });

@@ -34,8 +34,7 @@ import { waits, type WaitHandle } from '../../lib/plotter/waits';
 
 /** What the stage asks a frame for; the view and the document come from the page's latest inputs. */
 export interface FrameAsk {
-  /** CSS pixels. */
-  size: { w: number; h: number };
+  size: { w: number; h: number }; // CSS pixels
   dpr: number;
   hoveredTraceId: string | null;
   cursors?: CursorState;
@@ -43,7 +42,6 @@ export interface FrameAsk {
 
 export type FrameImage = CanvasImageSource & { width: number; height: number };
 
-/** Draws one frame (base bitmap, then the overlay on its layout). */
 /**
  * Draws a frame on the base canvas. With `moved`, the frame was drawn for the view `from`: the presenter moves it
  * (`movedFrames`, X and Y, linear or log: U4a) to show `to` until the frame of that view arrives (P3c2, notes-P3a.md §4).
@@ -55,6 +53,7 @@ interface DocInputs {
   traces: TraceConfig[];
   waterfallOffset: number | undefined;
   isSiteDark: SiteShade;
+  lang: 'en' | 'nb'; // O4b: the day marks' weekdays
 }
 
 /** No reply to a frame in this long (a refused or lost reply) frees the slot for the next request. */
@@ -218,14 +217,14 @@ export class PlotHostLink {
   }
 
   /** The page's latest datasets and document (called on every render; posts happen in a microtask). */
-  setInputs(datasets: DatasetShell[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: SiteShade): void {
+  setInputs(datasets: DatasetShell[], traces: TraceConfig[], figure: FigureConfig, isSiteDark: SiteShade, lang: 'en' | 'nb'): void {
     const prev = this.inputs;
     const sameData = this.datasets === datasets && !!prev && prev.traces === traces && prev.isSiteDark === isSiteDark;
     this.datasets = datasets;
     const split = splitFigureView(figure);
     const prevView = this.view;
     this.view = finiteView(split.view);
-    this.inputs = { figure: split.figure, traces, waterfallOffset: figure.waterfallOffset, isSiteDark };
+    this.inputs = { figure: split.figure, traces, waterfallOffset: figure.waterfallOffset, isSiteDark, lang };
     if (prevView && this.view && !sameViewLimits(prevView, this.view)) {
       // Any other view change (a pan, a wheel) ends a running animation at once; an armed jump starts one.
       if (this.anim) this.cancelAnimation();
@@ -411,10 +410,10 @@ export class PlotHostLink {
     const n = this.inputs;
     const d = this.doc;
     if (!n) return;
-    if (d && d.traces === n.traces && d.waterfallOffset === n.waterfallOffset && d.isSiteDark === n.isSiteDark && sameDocFigure(d.figure, n.figure)) return;
+    if (d && d.traces === n.traces && d.waterfallOffset === n.waterfallOffset && d.isSiteDark === n.isSiteDark && d.lang === n.lang && sameDocFigure(d.figure, n.figure)) return;
     this.doc = n;
     this.docRev++;
-    host.post({ v: PROTOCOL_VERSION, type: 'doc', rev: this.docRev, figure: n.figure, traces: n.traces, waterfallOffset: n.waterfallOffset, isSiteDark: n.isSiteDark });
+    host.post({ v: PROTOCOL_VERSION, type: 'doc', rev: this.docRev, figure: n.figure, traces: n.traces, waterfallOffset: n.waterfallOffset, isSiteDark: n.isSiteDark, lang: n.lang });
   }
 
   // ---- Jobs: load, storage and the temporary dataset copies ----------------------------------------------------
@@ -505,7 +504,7 @@ export class PlotHostLink {
     return withWait(() => this.host, { kind: format === 'preview' ? 'preview' : 'export', format }, (on) => this.job(msg, 'exported', on), format === 'preview' ? undefined : (j) => this.cancelJob(j));
   }
 
-  /** The FFT tool's payload of a trace over `range` (`fftHandoff`: every sample, or decimated to `reduceTo`; an uneven axis at `resampleRate` per X unit; O1e: `others` as further columns, `pair`: P and N), for `FftSender`. */
+  /** The FFT tool's payload of a trace over `range` (`fftHandoff`, for `FftSender`; O1e: `others`, `pair`). */
   async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: string[] = [], pair = false): Promise<FftHandoffBuild> {
     return (await this.job({ type: 'fftHandoff', traceId, range, xUnit, reduceTo, resampleRate, others, pair }, 'fftHandoff')).value;
   }

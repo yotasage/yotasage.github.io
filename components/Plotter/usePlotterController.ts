@@ -1,5 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useTheme } from '../../lib/ui/theme';
+import { setDayMarkLang } from '../../lib/plotter/dayMarks';
+import type { LaneLayout } from '../../lib/plotter/laneLayout';
+import { useLayoutChoice } from './useLayoutChoice';
 import { useI18n } from '../../lib/ui/i18n';
 import { usePlotHost } from './usePlotHost';
 import { usePlotterSession } from './usePlotterSession';
@@ -22,7 +25,7 @@ import { eyeFoldHeld, eyeTraceOf } from '../../lib/plotter/eyeHold';
  * region in `PlotterRegions.tsx` reads what it needs from this one object, so a region moves without touching logic.
  */
 export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => void) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { theme: siteTheme, mounted: themeMounted } = useTheme();
   // High Contrast has its own canvas theme (F40); for everything else it counts as dark.
   const isSiteDark: SiteShade = !themeMounted ? false : siteTheme === 'hc' ? 'hc' : siteTheme === 'dark';
@@ -36,12 +39,18 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   // object while nothing changes, so the document is not posted again.
   const held = eyeFoldHeld(sess.figure, eyeTraceOf(resolvedTraces, sess.figure)?.config.id ?? null);
   const hostFigure = useMemo(() => (held ? { ...sess.figure, eye: { ...sess.figure.eye, hold: true } } : sess.figure), [held, sess.figure]);
-  plotHost.setInputs(sess.datasets, sess.traces, hostFigure, isSiteDark);
+  // O4b: the day marks' weekdays in the page's language (here for the page's own scenes, in the worker by the doc).
+  const lang = locale === 'nb' ? 'nb' : 'en';
+  setDayMarkLang(lang);
+  plotHost.setInputs(sess.datasets, sess.traces, hostFigure, isSiteDark, lang);
   const primaryXUnit = sess.datasets[0]?.xUnit ?? '';
 
   // O4a: clock time on X (the axis switch, the alignment, the note's action), one set for every place that shows them.
   const clockName = useCallback((axis: XTimeAxis) => t(axis === 'clock' ? 'plotter.clock.clock' : 'plotter.clock.seconds'), [t]);
   const clock = useClockTime(sess, clockName);
+  // O4b: the lane layout the plotter picked on opening, and the way out of it (the chip on the plot, the palette).
+  const layoutName = useCallback((l: LaneLayout) => t(`plotter.layout.${l}` as const), [t]);
+  const layoutChoice = useLayoutChoice(sess, layoutName);
   const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });
   const edits = usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById: data.loadPresetById });
   // O1b, O1d-2: Send to FFT, Quick and Advanced (says what it sends; a tab already open gets it, else a new tab).
@@ -73,7 +82,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     'send.advanced': () => sendFft.openAdvanced(),
   });
   usePlotKeys(actions);
-  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock };
+  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock, layoutChoice };
   usePlotterCommands(c);
   return c;
 }

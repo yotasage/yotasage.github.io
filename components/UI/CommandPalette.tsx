@@ -222,7 +222,7 @@ export default function CommandPalette() {
     // The open page's own commands first (the plotter's key table), every one when nothing is typed.
     const page = open ? getPageCommands() : null;
     if (page) {
-      const words = q.split(/s+/).filter(Boolean);
+      const words = q.split(/\s+/).filter(Boolean);
       const items: PaletteActionItem[] = page.items
         .filter((c) => words.every((w) => `${c.title} ${c.keys ?? ''} ${c.keywords ?? ''}`.toLowerCase().includes(w)))
         .map((c) => ({ kind: 'action', id: `page:${c.id}`, title: c.title, subtitle: '', keywords: [], keys: c.keys, run: () => { closePalette(); c.run(); } }));

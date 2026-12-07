@@ -36,10 +36,12 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
-import { AxisPopover, CanvasContextMenu, ClockChip, EyeUiStage, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
+import { AxisPopover, CanvasContextMenu, ClockChip, EyeUiStage, LayoutChip, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
 import type { ClockControls } from './useClockTime';
+import type { LayoutControls } from './useLayoutChoice';
 import { clockOrigin, formatXValue } from '../../lib/plotter/clock';
+import { dayMarks } from '../../lib/plotter/dayMarks';
 import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
@@ -118,10 +120,14 @@ interface PlotCanvasStageProps {
   onPacketHit?: (hit: { decoderId: string; t: number; tol: number }) => void;
   /** O4a: clock time on X (the chip on the plot and the right-click menu's X axis items). */
   clock?: ClockControls;
+  /** O4b: the lane layout chip (LayoutChip.tsx). */
+  layoutChoice?: LayoutControls;
 }
 
 /** O4a: the width the clock chip (ClockChip.tsx) takes from the measurement chips' row. */
 const CLOCK_CHIP_RESERVE = 132;
+/** O4b: the width the layout chip (LayoutChip.tsx) takes from the row, left of the clock chip. */
+const LAYOUT_CHIP_RESERVE = 128;
 /** The row the measurement chips take at the plot's bottom (20 px chips, 6 px margin, 4 px air), kept clear by the floating bar. */
 const CHIP_ROW_PX = 30;
 /** The chips' row in the phone layout (U5a), where every control is a 40 px touch target; `onOpenInspector` is given only there. */
@@ -173,6 +179,7 @@ export default function PlotCanvasStage({
   onAmendFigure,
   onPacketHit,
   clock,
+  layoutChoice,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
   // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
@@ -298,6 +305,9 @@ export default function PlotCanvasStage({
     // O4a: the X tick labels, for the harness (clock time or seconds).
     const xt = layout.xDomain.ticks.map((tk) => tk.label).join('|');
     if (overlayCanvas.dataset.xticks !== xt) overlayCanvas.dataset.xticks = xt;
+    // O4b: the day marks the scene draws (the same rule), for the harness.
+    const dm = figure.xDayMarks === false ? '' : dayMarks(layout.xDomain.min, layout.xDomain.max, layout.xDomain.timeOrigin).map((m) => m.label).join('|');
+    if (overlayCanvas.dataset.daymarks !== dm) overlayCanvas.dataset.daymarks = dm;
   }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, history.flash, tool, xUnit, isSiteDark]);
 
   // The snap dots' samples from the core's `cursors` query (P3c2), asked when the cursors or the traces change.
@@ -700,13 +710,16 @@ export default function PlotCanvasStage({
               cursors={cursors}
               xUnit={xUnit}
               rangeScope={rangeScope}
-              box={clock?.shown && chipBox ? { ...chipBox, width: Math.max(0, chipBox.width - CLOCK_CHIP_RESERVE) } : chipBox}
+              box={chipBox && (clock?.shown || layoutChoice?.shown) ? { ...chipBox, width: Math.max(0, chipBox.width - (clock?.shown ? CLOCK_CHIP_RESERVE : 0) - (layoutChoice?.shown ? LAYOUT_CHIP_RESERVE : 0)) } : chipBox}
               onOpen={onOpenMeasure}
               onUpdateCursors={onUpdateCursors}
             />
 
             {/* O4a: clock time on X where it shows: the axis switch, the alignment and the note */}
             {clock?.shown && <ClockChip clock={clock} box={chipBox} />}
+
+            {/* O4b: the lane layout the plotter picked on opening, and the way out of it */}
+            {layoutChoice?.shown && <LayoutChip layout={layoutChoice} box={chipBox && clock?.shown ? { ...chipBox, width: Math.max(0, chipBox.width - CLOCK_CHIP_RESERVE) } : chipBox} />}
 
             {/* O2c: the eye's measured unit interval, its busy note and its chips (Eye mode only) */}
             {figure.mode === 'eye' && (
