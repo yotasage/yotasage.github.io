@@ -679,6 +679,7 @@ export default function PlotCanvasStage({
             {/* Measurement chips along the bottom of the plot (U4b, D18) */}
             <MeasureChips
               plotHost={plotHost}
+              traces={traces}
               activeTrace={activeTrace}
               figure={figure}
               cursors={cursors}
@@ -686,6 +687,7 @@ export default function PlotCanvasStage({
               rangeScope={rangeScope}
               box={chipBox}
               onOpen={onOpenMeasure}
+              onUpdateCursors={onUpdateCursors}
             />
 
             {/* Quick Axis Popover */}
