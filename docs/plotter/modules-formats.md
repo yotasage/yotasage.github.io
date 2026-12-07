@@ -49,6 +49,19 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
   in Ω and `Y…` in S, single formatted columns kept; format `csv`, reader `rsZnbCsv`, instrument Rohde & Schwarz ZNB).
   `parseWaveformText` and `streamWaveform` try Touchstone before JSON (`[Version]` starts with `[`) and the ZNB
   header before the delimited reader; both are read whole.
+- [hmcLog.ts](../../lib/waveforms/hmcLog.ts) (N1d-4): the R&S HMC8012 and HMC8041/8042/8043 logging files (notes-N1d
+  §3.5, §3.6, tests T4 and T5): `isHmcLog` (the title `Rohde&Schwarz HMC80xx -Log-File`, or `#Device;…HMC80xx` with a
+  `#Format;LOG` line; no `FormatId`, the text path asks it as it asks `isZnbCsv`), `HmcReader` (one linear pass: header
+  lines (`#Key;value`, `Key: value`, `#Key -----`; ≤ 1 MiB) up to the column line, then rows into `ColumnSink`; the
+  separator `;`, tab or `,` from the column line, decimal comma or point per field, quoted names, any column not
+  `Timestamp`/`Flag…` a value with its `[unit]` (`Ohm` → Ω), a non-blank flag (`clipped`) a gap, ragged lines skipped
+  and counted, `#` lines after the header kept), `hmcTimeMs` (`hh:mm:ss:mmm`, a char-code fast path), X in seconds
+  after the first row (a step back of more than 12 h adds a day), `timeOrigin` from `Date`/`#Date` and the first time
+  (local, as X4), without a date seconds only, without a `Timestamp` column the logging interval; `streamHmcLog`
+  (sliced, `streamWaveform` asks before the whole-text formats), `parseHmcLog` (whole text, `parseWaveformText`).
+  `sourceInfo('rsHmcLog')`: layout, separator, decimal mark, columns, rows, functions (HMC8012), time origin, flagged
+  rows, then every header field with its unit; instrument Rohde & Schwarz, model, serial (not `NO SERIAL NUMBER`),
+  firmware from `#Version`. Header counts (`Actual Count`) are compared with the rows, never allocated from.
 - [stream/tekIq.ts](../../lib/waveforms/stream/tekIq.ts) (N1d-2): `parseTiqHeader` (line 1's nine-digit offset ≤ 16 MiB, leaves of `DataDescription`/`DataSet`/`ProductSpecific` from at most the first MiB, any namespace prefix), `parseSiqHeader` (`RSASIQHT:<size>,<version>`, ≤ 1 MiB, `key:value` lines, padding skipped), `readTiqLayout`/`readSiqLayout`/`readSiqPairLayout`, every size checked before allocating (`damaged`), `streamIq` (I and Q, `ColumnSink` exact and lazy, one DataView loop per type, X = i / rate), `streamTiq`, `streamSiq`, `streamSiqPair`, `iqDataset` (format `tek-iq`, reader `tekIq`). Names: [tekIqNames.ts](../../lib/waveforms/tekIqNames.ts) (`siqPartner`, used by the page's pairing in `components/Plotter/rtbFiles.ts`). detect.ts: `tek-tiq` and `tek-siq` (family `siq` or `siqh`).
 - [stream/index.ts](../../lib/waveforms/stream/index.ts): `streamWaveform` runs `options.raw` first, a companion SIQ or RTB
   pair next (N1d-2: a lone `.siqd` or `.siqh` throws `RtbFileError` `siq-missing-*`), then `detectSource`: refused, ambiguous, recognised-without-reader and unknown binary files (except RTB
@@ -75,6 +88,10 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
   block and `[End]`; Lower/Upper; noise blocks of both versions; Y/Z/H/G units and normalisation; port count from the
   rows, 10 ports, negative MA, the -360 dB floor; recognition; refusals; the ZNB CSV (manual example, decimal comma,
   power sweep, streamed).
+- [hmcLog.test.ts](../../lib/waveforms/hmcLog.test.ts) (5 tests, N1d-4): recognition and near-misses, the time
+  parser; the HMC8012 manual example (decimal comma, units, `clipped` gap, clock time); an HMC8043 across midnight,
+  streamed at 1–1 MiB chunks equal to the whole text, a Latin-1 `®`; tab, comma, typographic quotes, extra columns, no
+  date, no timestamp; ragged lines, huge counts, refusals, a header past 1 MiB.
 - [detect.test.ts](../../lib/waveforms/detect.test.ts) (7 tests): every row on synthetic headers with the endianness
   variants and the rejected near-misses, the formats read before, `formatError`, and `streamWaveform` refusing binary.
 - [stream/keysightBin.test.ts](../../lib/waveforms/stream/keysightBin.test.ts) (3 tests): AG01/AG03/AG10/RG01/RG03 at random chunks and every precision; peak, pods, EXT, segments, codes, another axis and `loadDataset`; hostile sizes refused after reading only headers.

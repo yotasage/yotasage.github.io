@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { keysightBinFile, keysightBinSet, ltspiceRawHeader, ngspiceRawHeader, npyBytes, npyHeader, rtbDataBytes, rtbHeaderXml, wavFloat32Header, zipBytes } from './formats.mjs';
 import { hostileWorkspaces, traversalNpz } from './hostile.mjs';
 import { touchstoneSet, znbCsvSet } from './touchstone.mjs';
+import { hmcLogSet } from './hmclog.mjs';
 import { BODE_LOOPS, bodeRawText } from './bode.mjs';
 import { GEN_VERSION, S10M, S10M_NAMES, S1M, SBOMB, SCSV, SMESSY, SNU, SRAW, SRTB, SVCD, SXY, vcdEvents, vcdInitial } from './signals.mjs';
 
@@ -293,12 +294,16 @@ function main() {
   const tdir = join(OUT, 'touchstone');
   mkdirSync(tdir, { recursive: true });
   for (const e of [...touchstoneSet(), ...znbCsvSet()]) writeFileSync(join(tdir, e.name), e.text);
+  // N1d-4: the synthetic R&S HMC8012 / HMC804x logs (check-hmclog.mjs builds its own).
+  const mdir = join(OUT, 'hmc');
+  mkdirSync(mdir, { recursive: true });
+  for (const e of hmcLogSet()) writeFileSync(join(mdir, e.name), e.text);
   writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
 
   const w = [22, 13, 8];
   console.log(`${'fixture'.padEnd(w[0])}${'bytes'.padStart(w[1])}  ${'action'.padEnd(w[2])} time`);
   for (const [n, b, a, t] of rows) console.log(`${n.padEnd(w[0])}${String(b).padStart(w[1])}  ${a.padEnd(w[2])} ${t}`);
-  console.log(`hostile/: ${hostileWorkspaces().length} workspaces and traversal.npz; keysight/: ${keysightBinSet().length} .bin files; touchstone/: ${touchstoneSet().length + znbCsvSet().length} Touchstone and ZNB CSV files`);
+  console.log(`hostile/: ${hostileWorkspaces().length} workspaces and traversal.npz; keysight/: ${keysightBinSet().length} .bin files; touchstone/: ${touchstoneSet().length + znbCsvSet().length} Touchstone and ZNB CSV files; hmc/: ${hmcLogSet().length} HMC logs`);
   console.log(`total ${((performance.now() - t00) / 1000).toFixed(1)} s, into ${OUT}`);
 }
 

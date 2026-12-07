@@ -22,6 +22,7 @@ import { isRtbDataName, isRtbHeader, RTB_MAX_HEADER_BYTES, RTB_SNIFF_BYTES, RtbF
 import { sourceField, sourceInfo } from '../sourceInfo';
 import { looksTouchstone } from '../touchstone';
 import { isZnbCsv } from '../znbCsv';
+import { isHmcLog, streamHmcLog } from '../hmcLog';
 import type { WaveformDataset, WaveformFormat } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
@@ -156,6 +157,8 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   const start = head.slice(0, 1 << 16);
   const trimmed = start.trimStart();
   if (lower.endsWith('.vcd') || head.includes('$enddefinitions')) return streamVcd(source, filename, options.runLabel, control);
+  // N1d-4: R&S HMC8012 / HMC804x logs (a long USB log can have millions of rows): streamed by their own reader.
+  if (isHmcLog(start)) return streamHmcLog(source, filename, { runLabel: options.runLabel, precision }, control);
   const wholeText =
     lower.endsWith('.json') ||
     trimmed.startsWith('{') ||
