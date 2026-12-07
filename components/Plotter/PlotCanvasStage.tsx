@@ -36,8 +36,10 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
-import { AxisPopover, CanvasContextMenu, EyeUiStage, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
+import { AxisPopover, CanvasContextMenu, ClockChip, EyeUiStage, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
+import type { ClockControls } from './useClockTime';
+import { clockOrigin, formatXValue } from '../../lib/plotter/clock';
 import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
 import { usePlotCanvasPointer } from './usePlotCanvasPointer';
@@ -114,8 +116,12 @@ interface PlotCanvasStageProps {
   onAmendFigure: (patch: Partial<FigureConfig>) => void;
   /** N10: a click on a decoder's ribbon. */
   onPacketHit?: (hit: { decoderId: string; t: number; tol: number }) => void;
+  /** O4a: clock time on X (the chip on the plot and the right-click menu's X axis items). */
+  clock?: ClockControls;
 }
 
+/** O4a: the width the clock chip (ClockChip.tsx) takes from the measurement chips' row. */
+const CLOCK_CHIP_RESERVE = 132;
 /** The row the measurement chips take at the plot's bottom (20 px chips, 6 px margin, 4 px air), kept clear by the floating bar. */
 const CHIP_ROW_PX = 30;
 /** The chips' row in the phone layout (U5a), where every control is a 40 px touch target; `onOpenInspector` is given only there. */
@@ -166,6 +172,7 @@ export default function PlotCanvasStage({
   onOpenMeasure,
   onAmendFigure,
   onPacketHit,
+  clock,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
   // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
@@ -288,6 +295,9 @@ export default function PlotCanvasStage({
     // The badges' values and boxes for the harness and assistive tech reading the canvas (U4b).
     const said = badges.map((b) => `${b.axis}|${b.of}|${b.text}|${Math.round(b.x)}|${Math.round(b.y)}|${Math.round(b.w)}|${b.bg}`).join(';');
     if (overlayCanvas.dataset.badges !== said) overlayCanvas.dataset.badges = said;
+    // O4a: the X tick labels, for the harness (clock time or seconds).
+    const xt = layout.xDomain.ticks.map((tk) => tk.label).join('|');
+    if (overlayCanvas.dataset.xticks !== xt) overlayCanvas.dataset.xticks = xt;
   }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, history.flash, tool, xUnit, isSiteDark]);
 
   // The snap dots' samples from the core's `cursors` query (P3c2), asked when the cursors or the traces change.
@@ -690,10 +700,13 @@ export default function PlotCanvasStage({
               cursors={cursors}
               xUnit={xUnit}
               rangeScope={rangeScope}
-              box={chipBox}
+              box={clock?.shown && chipBox ? { ...chipBox, width: Math.max(0, chipBox.width - CLOCK_CHIP_RESERVE) } : chipBox}
               onOpen={onOpenMeasure}
               onUpdateCursors={onUpdateCursors}
             />
+
+            {/* O4a: clock time on X where it shows: the axis switch, the alignment and the note */}
+            {clock?.shown && <ClockChip clock={clock} box={chipBox} />}
 
             {/* O2c: the eye's measured unit interval, its busy note and its chips (Eye mode only) */}
             {figure.mode === 'eye' && (
@@ -779,6 +792,8 @@ export default function PlotCanvasStage({
       {contextMenu && <CanvasContextMenu
         menu={contextMenu}
         xUnit={xUnit}
+        clock={clock}
+        xTimeOrigin={clockOrigin(figure)}
         cursorsEnabled={cursors.enabled}
         onClose={() => setContextMenu(null)}
         onAddMarkerHere={(m) => {
@@ -797,7 +812,7 @@ export default function PlotCanvasStage({
           onSelectItem({ kind: 'marker', id: newMarker.id });
         }}
         onCopyCoords={(m) => {
-          const txt = `${formatEng(m.dataX, xUnit)}, ${formatEng(m.dataY, m.unit)}`;
+          const txt = `${formatXValue(m.dataX, xUnit, clockOrigin(figure))}, ${formatEng(m.dataY, m.unit)}`;
           void navigator.clipboard?.writeText(txt).catch(() => {});
         }}
         onPinPeaks={onPinPeaks}

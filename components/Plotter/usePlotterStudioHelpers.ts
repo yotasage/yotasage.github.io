@@ -223,8 +223,10 @@ export function buildChannelTraceConfig(opts: {
   lineWidth?: number;
   expression?: string;
   idSeed?: string;
+  /** O4a: the dataset's clock offset (`clock.ts` `clockOffsetOf`); 0 or absent for none. */
+  xOffset?: number;
 }): TraceConfig {
-  const { dataset, channel, color, yAxis = 'left', lineWidth = 2, expression, idSeed } = opts;
+  const { dataset, channel, color, yAxis = 'left', lineWidth = 2, expression, idSeed, xOffset } = opts;
   return {
     id: makeWaveformId('tr', idSeed ?? `${dataset.id}:${channel.id}`),
     datasetId: dataset.id,
@@ -243,13 +245,15 @@ export function buildChannelTraceConfig(opts: {
     subplot: 0,
     radix: channel.digital?.radix,
     ...(expression ? { expression } : {}),
+    ...(xOffset ? { xOffset } : {}),
   };
 }
 
 export function buildMissingDatasetTraces(
   ds: DatasetShell,
   existingTraces: TraceConfig[],
-  nextColor: (idx: number) => string
+  nextColor: (idx: number) => string,
+  xOffset = 0
 ): TraceConfig[] {
   const added: TraceConfig[] = [];
   for (const ch of ds.channels) {
@@ -259,6 +263,7 @@ export function buildMissingDatasetTraces(
         dataset: ds,
         channel: ch,
         color: nextColor(existingTraces.length + added.length),
+        xOffset,
       })
     );
   }

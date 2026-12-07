@@ -9,6 +9,8 @@ import { DOCK_TABS } from './dockTabs';
 import MultiTraceMatrix from './MultiTraceMatrix';
 import type { PlotHostLink } from './usePlotHost';
 import SiNumberInput from './SiNumberInput';
+import ClockTimeInput from './ClockTimeInput';
+import { clockOrigin, formatClockTime } from '../../lib/plotter/clock';
 import PlSelect from './PlSelect';
 import PythonCodePanel from './PythonCodePanel';
 import PacketTable, { type PacketFocus } from './PacketTable';
@@ -145,6 +147,10 @@ export default function AnalysisPanel({
   const fmtOrNa = (v: number | null | undefined, u = '') =>
     v === null || v === undefined || !Number.isFinite(v) ? '—' : formatEng(v, u);
 
+  // O4a: clock time on X: the cursor fields and tiles read and take clock times; Δ stays in seconds.
+  const xClock = clockOrigin(figure);
+  const setA = (v: number) => onUpdateCursors({ a: v, ...(cursors.lockDeltaX ? { b: v + (cursors.b - cursors.a) } : {}) });
+  const setB = (v: number) => onUpdateCursors({ b: v, ...(cursors.lockDeltaX ? { a: v - (cursors.b - cursors.a) } : {}) });
   const renderTile = (label: string, val: string, meas?: string, testId?: string, extra?: Record<string, string>) => {
     const dim = val === '—';
     return (
@@ -240,35 +246,21 @@ export default function AnalysisPanel({
 
             {cursors.enabled && (
               <>
-                <div className={styles.field} style={{ width: '115px' }}>
+                <div className={styles.field} style={{ width: xClock !== null ? '190px' : '115px' }}>
                   <label className={styles.fieldLabel}>{t('plotter.scope.cursorA')}</label>
-                  <SiNumberInput
-                    testId="plotter-cursor-a-input"
-                    ariaLabel={t('plotter.scope.cursorA')}
-                    value={cursors.a}
-                    unit={xUnit}
-                    onCommit={(v) => {
-                      if (v !== null) {
-                        const dx = cursors.b - cursors.a;
-                        onUpdateCursors({ a: v, ...(cursors.lockDeltaX ? { b: v + dx } : {}) });
-                      }
-                    }}
-                  />
+                  {xClock !== null ? (
+                    <ClockTimeInput testId="plotter-cursor-a-input" ariaLabel={t('plotter.scope.cursorA')} value={cursors.a} origin={xClock} onCommit={setA} />
+                  ) : (
+                    <SiNumberInput testId="plotter-cursor-a-input" ariaLabel={t('plotter.scope.cursorA')} value={cursors.a} unit={xUnit} onCommit={(v) => v !== null && setA(v)} />
+                  )}
                 </div>
-                <div className={styles.field} style={{ width: '115px' }}>
+                <div className={styles.field} style={{ width: xClock !== null ? '190px' : '115px' }}>
                   <label className={styles.fieldLabel}>{t('plotter.scope.cursorB')}</label>
-                  <SiNumberInput
-                    testId="plotter-cursor-b-input"
-                    ariaLabel={t('plotter.scope.cursorB')}
-                    value={cursors.b}
-                    unit={xUnit}
-                    onCommit={(v) => {
-                      if (v !== null) {
-                        const dx = cursors.b - cursors.a;
-                        onUpdateCursors({ b: v, ...(cursors.lockDeltaX ? { a: v - dx } : {}) });
-                      }
-                    }}
-                  />
+                  {xClock !== null ? (
+                    <ClockTimeInput testId="plotter-cursor-b-input" ariaLabel={t('plotter.scope.cursorB')} value={cursors.b} origin={xClock} onCommit={setB} />
+                  ) : (
+                    <SiNumberInput testId="plotter-cursor-b-input" ariaLabel={t('plotter.scope.cursorB')} value={cursors.b} unit={xUnit} onCommit={(v) => v !== null && setB(v)} />
+                  )}
                 </div>
                 <label className={styles.checkLabel} style={{ alignSelf: 'flex-end', paddingBottom: '0.28rem' }}>
                   <input
@@ -390,6 +382,8 @@ export default function AnalysisPanel({
               <>
                 {renderTile(`${t('plotter.scope.cursorA')} (${cursorReadout.labelA})`, formatEng(cursorReadout.ya, yUnit))}
                 {renderTile(`${t('plotter.scope.cursorB')} (${cursorReadout.labelB})`, formatEng(cursorReadout.yb, yUnit))}
+                {xClock !== null && renderTile(t('plotter.clock.at', { name: t('plotter.scope.cursorA') }), formatClockTime(cursors.a, xClock), undefined, 'plotter-cursor-a-time')}
+                {xClock !== null && renderTile(t('plotter.clock.at', { name: t('plotter.scope.cursorB') }), formatClockTime(cursors.b, xClock), undefined, 'plotter-cursor-b-time')}
                 {renderTile(t('plotter.scope.deltaX'), formatEng(cursorReadout.dx, xUnit))}
                 {renderTile(t('plotter.scope.invDeltaX'), fmtOrNa(cursorReadout.freq, freqUnit))}
                 {renderTile(t('plotter.scope.deltaY'), formatEng(cursorReadout.dy, yUnit))}

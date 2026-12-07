@@ -178,8 +178,23 @@ export default function FigureParts({ p, render }: { p: InspectorProps; render: 
   );
   const unitY = p.traces.find((tr) => tr.config.visible && tr.config.yAxis === 'left')?.config.unit ?? '';
 
+  const clock = p.clock?.shown ? p.clock : null;
   const axes = (
     <div className={ins.figurePart}>
+      {clock && (
+        <>
+          <Field label={t('plotter.clock.axis')}>
+            <PlSelect
+              testId="plotter-figure-xclock"
+              ariaLabel={t('plotter.clock.axis')}
+              value={clock.axis}
+              onChange={(v) => clock.setAxis(v)}
+              options={[['clock', t('plotter.clock.clock')], ['seconds', t('plotter.clock.seconds')]] as const}
+            />
+          </Field>
+          {clock.dated > 1 && check(t('plotter.clock.align'), 'plotter-figure-xalign', clock.aligned, (v) => clock.setAlign(v))}
+        </>
+      )}
       {lim(t('plotter.style.xMin'), 'plotter-figure-xmin', figure.homeXLim?.[0] ?? null, xUnit, (v) => homeLim('homeXLim', 0, v))}
       {lim(t('plotter.style.xMax'), 'plotter-figure-xmax', figure.homeXLim?.[1] ?? null, xUnit, (v) => homeLim('homeXLim', 1, v))}
       {lim(t('plotter.style.yMin'), 'plotter-figure-ymin', figure.homeYLeftLim?.[0] ?? null, unitY, (v) => homeLim('homeYLeftLim', 0, v))}

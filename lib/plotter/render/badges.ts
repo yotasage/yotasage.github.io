@@ -9,6 +9,7 @@ import { type PlotLayout, mapPxToValue, mapValueToPx } from '../layout';
 import { type PlotThemeTokens, type TraceInfo, formatEng } from '../types';
 import { MONO_FONT, roundedRectPath } from './ctx';
 import { shownColor } from '../traceStyle';
+import { formatXValue } from '../clock';
 
 export const BADGE_H = 16;
 const BADGE_PAD = 4;
@@ -104,6 +105,8 @@ export function layoutBadges(
   const first = time[0];
   const last = time[time.length - 1];
   const xDom = layout.xDomain;
+  // O4a: clock time on a clock axis ("2026-12-05 23:18:38.997"), else SI with the unit.
+  const xText = (x: number) => formatXValue(x, input.xUnit, xDom.timeOrigin ?? null);
   const inX = (v: number) => Number.isFinite(v) && v >= Math.min(xDom.min, xDom.max) && v <= Math.max(xDom.min, xDom.max);
   const traceOf = (id: string | null) => (id ? (traces.find((t) => t.config.id === id) ?? null) : null);
   const subOf = (id: string) => layout.subplots.find((s) => s.kind === 'analog' && s.traces.some((t) => t.config.id === id)) ?? null;
@@ -126,14 +129,14 @@ export function layoutBadges(
   if (c && !special) {
     for (const [id, x, color, sample] of [['a', c.a, c.aColor, c.aSample], ['b', c.b, c.bColor, c.bSample]] as const) {
       if (!inX(x)) continue;
-      wants.push({ axis: 'x', sub: -1, of: id, text: formatEng(x, input.xUnit), bg: color, c: mapValueToPx(x, xDom, first.x, first.width) });
+      wants.push({ axis: 'x', sub: -1, of: id, text: xText(x), bg: color, c: mapValueToPx(x, xDom, first.x, first.width) });
       if (sample) ySample(sample, id, color);
     }
   }
   const h = input.hover;
   const hit = h ? layout.subplots.find((s) => h.px >= s.x && h.px <= s.x + s.width && h.py >= s.y && h.py <= s.y + s.height) : undefined;
   if (h && hit && hit.kind !== 'fft') {
-    wants.push({ axis: 'x', sub: -1, of: 'hover', text: formatEng(mapPxToValue(h.px, xDom, hit.x, hit.width), input.xUnit), bg: theme.fg, c: h.px });
+    wants.push({ axis: 'x', sub: -1, of: 'hover', text: xText(mapPxToValue(h.px, xDom, hit.x, hit.width)), bg: theme.fg, c: h.px });
     // Histogram, X-Y and eye: the pointer's own Y; time plots: each trace's sample once the core answered.
     if (special) {
       if (hit.kind === 'analog') wants.push({ axis: 'yl', sub: hit.index, of: 'hover', text: formatEng(mapPxToValue(h.py, hit.yLeft, hit.y, hit.height, true)), bg: theme.fg, c: h.py });

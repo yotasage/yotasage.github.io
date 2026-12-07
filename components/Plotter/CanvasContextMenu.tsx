@@ -3,6 +3,8 @@ import type { SendFft } from './useSendFft';
 import { useEffect, useRef } from 'react';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { formatEng } from '../../lib/plotter/types';
+import { formatXValue } from '../../lib/plotter/clock';
+import type { ClockControls } from './useClockTime';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import {
@@ -26,11 +28,17 @@ export interface CanvasMenuState {
   traceColor: string;
   unit: string;
   markerId?: string | null;
+  /** O4a: the right-click started on the X axis (its clock items come first). */
+  xAxis?: boolean;
 }
 
 interface CanvasContextMenuProps {
   menu: CanvasMenuState | null;
   xUnit: string;
+  /** O4a: clock time on X; its items show while some dataset has a clock time. */
+  clock?: ClockControls;
+  /** The origin when X readouts are clock times (`clock.ts` `clockOrigin`), else null. */
+  xTimeOrigin?: number | null;
   cursorsEnabled: boolean;
   onClose: () => void;
   onAddMarkerHere: (menu: CanvasMenuState) => void;
@@ -49,6 +57,8 @@ interface CanvasContextMenuProps {
 export default function CanvasContextMenu({
   menu,
   xUnit,
+  clock,
+  xTimeOrigin = null,
   cursorsEnabled,
   onClose,
   onAddMarkerHere,
@@ -83,10 +93,50 @@ export default function CanvasContextMenu({
 
   if (!menu) return null;
 
+  // O4a: the X axis's clock items (Clock time / Seconds from start, Align by clock time), one undo entry each.
+  const clockItems = clock?.shown ? (
+    <div role="group" aria-label={t('plotter.clock.axis')} data-testid="plotter-ctx-clock">
+      <div className={styles.contextMenuSep} />
+      {(['clock', 'seconds'] as const).map((a) => (
+        <button
+          key={a}
+          type="button"
+          role="menuitemradio"
+          aria-checked={clock.axis === a}
+          className={styles.contextMenuItem}
+          data-testid={`plotter-ctx-clock-${a}`}
+          onClick={() => {
+            clock.setAxis(a);
+            onClose();
+          }}
+        >
+          <span aria-hidden="true" style={{ width: 13, textAlign: 'center' }}>{clock.axis === a ? '●' : '○'}</span>
+          {t('plotter.clock.cmdAxis', { name: t(a === 'clock' ? 'plotter.clock.clock' : 'plotter.clock.seconds') })}
+        </button>
+      ))}
+      {clock.dated > 1 && (
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={clock.aligned}
+          className={styles.contextMenuItem}
+          data-testid="plotter-ctx-clock-align"
+          onClick={() => {
+            clock.setAlign(!clock.aligned);
+            onClose();
+          }}
+        >
+          <span aria-hidden="true" style={{ width: 13, textAlign: 'center' }}>{clock.aligned ? '☑' : '☐'}</span>
+          {t('plotter.clock.align')}
+        </button>
+      )}
+    </div>
+  ) : null;
+
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   const left = Math.min(menu.clientX, vw - 236);
-  const top = Math.min(menu.clientY, vh - (menu.markerId ? 380 : 270));
+  const top = Math.min(menu.clientY, vh - (menu.markerId ? 380 : 270) - (clock?.shown ? 96 : 0));
 
   return (
     <div
@@ -98,8 +148,9 @@ export default function CanvasContextMenu({
     >
       <div className={styles.contextMenuHeader}>
         {menu.traceLabel ? `${menu.traceLabel} · ` : ''}
-        {formatEng(menu.dataX, xUnit)}, {formatEng(menu.dataY, menu.unit)}
+        {formatXValue(menu.dataX, xUnit, xTimeOrigin)}, {formatEng(menu.dataY, menu.unit)}
       </div>
+      {menu.xAxis && clockItems}
 
       {menu.markerId && onJumpMarkerExtremum && (
         <>
@@ -279,6 +330,7 @@ export default function CanvasContextMenu({
           </button>
         </>
       )}
+      {!menu.xAxis && clockItems}
     </div>
   );
 }
