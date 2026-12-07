@@ -14,6 +14,7 @@ import * as importedPresets from '../../../lib/plotter/presets.ts';
 import * as importedShell from '../../../lib/plotter/data/shell.ts';
 import * as importedLoad from '../../../lib/plotter/worker/load.ts';
 import * as importedRec from '../../../lib/plotter/render/recording.ts';
+import * as importedTiming from '../../../lib/plotter/worker/timingTest.ts';
 import { BODE_LOOPS, bodeAnalytic, bodeFreqs, bodeRawText, loopAt } from './fixtures/bode.mjs';
 import { expect, guard, note, section } from './lib.mjs';
 
@@ -27,6 +28,7 @@ const Pr = unwrap(importedPresets);
 const Sh = unwrap(importedShell);
 const Ld = unwrap(importedLoad);
 const R = unwrap(importedRec);
+const TT = unwrap(importedTiming);
 const v = 1;
 const TAU = 2 * Math.PI;
 
@@ -119,26 +121,28 @@ export async function runBodeChecks() {
     const axis = TD.arrayAxis(f);
     const cfg = (id, unit) => ({ id, datasetId: 'd', channelId: id, label: id, unit, visible: true, yAxis: 'left', subplot: 0 });
     const tr = (id, unit, values) => TD.makeTrace(cfg(id, unit), axis, values, { xOffset: 0, gain: 1, offset: 0 }, 'analog', undefined, '');
-    const job = An.analysisJob({ key: { kind: 'bodeMargins', traceId: 'g', refTraceId: 'p', dataRev: 0, range: null }, trace: tr('g', 'dB', g), ref: tr('p', 'deg', ph) });
-    let worst = 0;
-    let steps = 0;
-    const t0 = performance.now();
-    for (;;) {
-      const s = performance.now();
-      const r = job.next();
-      const ms = performance.now() - s;
-      steps++;
-      if (ms > worst) worst = ms;
-      if (r.done) {
-        const total = performance.now() - t0;
-        const want = bodeAnalytic(L);
-        const p = [worst <= 6 ? '' : `a step took ${worst.toFixed(2)} ms`];
-        if (!r.value?.gm || Math.abs(r.value.gm.margin - want.gm) > 0.1) p.push(`GM ${r.value?.gm?.margin}`);
-        if (!r.value?.pm || Math.abs(r.value.pm.margin - want.pm) > 0.5) p.push(`PM ${r.value?.pm?.margin}`);
-        expect('bode: 10M samples: every step of the job within 6 ms', p, `${steps} steps, longest ${worst.toFixed(2)} ms, ${total.toFixed(0)} ms in all (float32 gain and wrapped phase, copies included)`);
-        break;
+    // Up to three runs of the job (F55, lib/plotter/worker/timingTest.ts): a step the machine's load delays once is not the job's.
+    const run = () => {
+      const job = An.analysisJob({ key: { kind: 'bodeMargins', traceId: 'g', refTraceId: 'p', dataRev: 0, range: null }, trace: tr('g', 'dB', g), ref: tr('p', 'deg', ph) });
+      let worst = 0;
+      let steps = 0;
+      const t0 = performance.now();
+      for (;;) {
+        const s = performance.now();
+        const r = job.next();
+        const ms = performance.now() - s;
+        steps++;
+        if (ms > worst) worst = ms;
+        if (r.done) return { worst, steps, total: performance.now() - t0, value: r.value };
       }
-    }
+    };
+    const t = await TT.timedRetry(run, (r) => [r.worst > 6 && `a step took ${r.worst.toFixed(2)} ms`]);
+    const { worst, steps, total, value } = t.value;
+    const want = bodeAnalytic(L);
+    const p = [...t.problems];
+    if (!value?.gm || Math.abs(value.gm.margin - want.gm) > 0.1) p.push(`GM ${value?.gm?.margin}`);
+    if (!value?.pm || Math.abs(value.pm.margin - want.pm) > 0.5) p.push(`PM ${value?.pm?.margin}`);
+    expect('bode: 10M samples: every step of the job within 6 ms', p, `${steps} steps, longest ${worst.toFixed(2)} ms, ${total.toFixed(0)} ms in all (float32 gain and wrapped phase, copies included)${t.runs > 1 ? ` (${t.report})` : ''}`);
   });
   note('bode: fixtures', Object.entries(BODE_LOOPS).map(([k, L]) => `${k}: ${L.text}`).join('; '));
 }

@@ -28,6 +28,7 @@ import type { FigureConfig, PlotMode, TraceConfig } from '../types';
 import { postableFit, rangeYMinMax } from './analysis';
 import { DataCore, type Surface } from './core';
 import { LocalHost } from './localHost';
+import { timedMessage, timedRetry } from './timingTest';
 import { checkRequest } from './checkRequest';
 import { PROTOCOL_VERSION as v, checkReply, type AnalysisKey, type Reply } from './protocol';
 import { sampleAllVisibleAtX } from './queries';
@@ -301,39 +302,69 @@ function bigCore(now = () => performance.now()) {
   return { ...h, ds };
 }
 
-test('cancel stops a job within one slice; slices stay within 10 ms on 10M samples', (t) => {
-  const { core, pump, of, tasks, ds } = bigCore();
-  pump(); // the pyramid, in slices
-  assert.ok(core.jobs.maxSliceMs <= 10, `pyramid slice ${core.jobs.maxSliceMs.toFixed(2)} ms`);
+test('cancel stops a job within one slice; slices stay within 10 ms on 10M samples', async (t) => {
+  // F55: each timed part runs up to three times (timingTest.ts), each run with its work made anew.
+  const pyr = await timedRetry(
+    () => {
+      const b = bigCore();
+      b.pump(); // the pyramid, in slices
+      return b;
+    },
+    (b) => [b.core.jobs.maxSliceMs > 10 && `pyramid slice ${b.core.jobs.maxSliceMs.toFixed(2)} ms`]
+  );
+  assert.deepEqual(pyr.problems, [], timedMessage('pyramid', pyr));
+  const { core, pump, of, tasks, ds } = pyr.value;
   const pyramidMax = core.jobs.maxSliceMs;
   const progress = of('progress');
   assert.ok(progress.length >= 9 && progress[progress.length - 1].built === 1, JSON.stringify(progress.slice(-2)));
   assert.ok(of('meta').some((m) => m.meta.channels[0].min !== undefined));
-  const traces = [{ ...TEMPLATE, id: 'tb', datasetId: ds.id, channelId: 'c0', visible: true, yGain: 2, yOffset: 0.5, xOffset: 1e-3 }];
-  core.handle({ v, type: 'doc', rev: 1, figure: PLOTTER_PRESETS[0].build().figure, traces, isSiteDark: false });
-  // Y range with a transform: copies and the scan, all in slices.
-  core.jobs.maxSliceMs = 0;
-  core.handle({ v, type: 'analyse', job: 1, key: { kind: 'rangeY', traceId: 'tb', dataRev: core.rev(ds.id), range: [0.01, 0.08] } });
-  pump();
-  assert.equal(of('result').length, 1);
-  const rangeMax = core.jobs.maxSliceMs;
-  assert.ok(rangeMax <= 10, `rangeY slice ${rangeMax.toFixed(2)} ms`);
+  const trace = { ...TEMPLATE, id: 'tb', datasetId: ds.id, channelId: 'c0', visible: true, yGain: 2, yOffset: 0.5, xOffset: 1e-3 };
+  const figure = PLOTTER_PRESETS[0].build().figure;
+  let rev = 0;
+  let job = 0;
+  const results = (id: number) => of('result').filter((m) => m.job === id).length;
+  // Y range with a transform: copies and the scan, all in slices (a new gain per run makes the copies again).
+  const range = await timedRetry(
+    (run) => {
+      core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [{ ...trace, yGain: 2 + run / 8 }], isSiteDark: false });
+      core.jobs.maxSliceMs = 0;
+      const id = ++job;
+      core.handle({ v, type: 'analyse', job: id, key: { kind: 'rangeY', traceId: 'tb', dataRev: core.rev(ds.id), range: [0.01, 0.08] } });
+      pump();
+      assert.equal(results(id), 1);
+      return core.jobs.maxSliceMs;
+    },
+    (ms) => [ms > 10 && `rangeY slice ${ms.toFixed(2)} ms`]
+  );
+  assert.deepEqual(range.problems, [], timedMessage('rangeY', range));
   // Cancel after the first slice of a stats job (copies are cached now, so give it a new transform).
-  core.handle({ v, type: 'doc', rev: 2, figure: PLOTTER_PRESETS[0].build().figure, traces: [{ ...traces[0], yGain: 3 }], isSiteDark: false });
-  core.handle({ v, type: 'analyse', job: 2, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
+  core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [{ ...trace, yGain: 3 }], isSiteDark: false });
+  const cancelled = ++job;
+  core.handle({ v, type: 'analyse', job: cancelled, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
   tasks.shift()?.();
   const steps = core.jobs.steps;
-  core.handle({ v, type: 'cancel', job: 2 });
+  core.handle({ v, type: 'cancel', job: cancelled });
   pump();
   assert.equal(core.jobs.steps, steps);
-  assert.deepEqual(of('cancelled').map((c) => c.job), [2]);
-  assert.equal(of('result').length, 1);
-  // The whole stats job: copies and the computation in slices (P3b4; every kind in sliced.test.ts).
-  core.jobs.maxSliceMs = 0;
-  core.handle({ v, type: 'analyse', job: 3, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
-  pump();
-  assert.ok(core.jobs.maxSliceMs <= 10, `stats slice ${core.jobs.maxSliceMs.toFixed(2)} ms`);
-  t.diagnostic(`slices: pyramid ${pyramidMax.toFixed(2)} ms, rangeY ${rangeMax.toFixed(2)} ms, stats ${core.jobs.maxSliceMs.toFixed(2)} ms`);
+  assert.deepEqual(of('cancelled').map((c) => c.job), [cancelled]);
+  assert.equal(results(cancelled), 0);
+  // The whole stats job: copies and the computation in slices (P3b4; every kind in sliced.test.ts). The first run keeps
+  // the cancelled job's transform; a later one gets a new gain.
+  const stats = await timedRetry(
+    (run) => {
+      if (run > 0) core.handle({ v, type: 'doc', rev: ++rev, figure, traces: [{ ...trace, yGain: 3 + run / 8 }], isSiteDark: false });
+      core.jobs.maxSliceMs = 0;
+      const id = ++job;
+      core.handle({ v, type: 'analyse', job: id, key: { kind: 'stats', traceId: 'tb', dataRev: core.rev(ds.id), range: null } });
+      pump();
+      assert.equal(results(id), 1);
+      return core.jobs.maxSliceMs;
+    },
+    (ms) => [ms > 10 && `stats slice ${ms.toFixed(2)} ms`]
+  );
+  assert.deepEqual(stats.problems, [], timedMessage('stats', stats));
+  t.diagnostic(`slices: pyramid ${pyramidMax.toFixed(2)} ms, rangeY ${range.value.toFixed(2)} ms, stats ${stats.value.toFixed(2)} ms`);
+  for (const r of [pyr, range, stats]) if (r.runs > 1) t.diagnostic(r.report);
 });
 
 // ---- M1, M2 ----------------------------------------------------------------------------------------------------

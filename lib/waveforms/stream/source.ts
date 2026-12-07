@@ -49,6 +49,8 @@ export interface StreamControl {
   chunkBytes?: number | (() => number);
   /** Filled in: slices run and the longest, in ms (for the checks). */
   stats?: { slices: number; maxSliceMs: number };
+  /** Filled in by the reader: the ms left in the current slice (0 once it is due), for `onRows` to bound its work by. */
+  sliceLeft?: () => number;
 }
 
 export class LoadCancelledError extends Error {
@@ -60,6 +62,18 @@ export class LoadCancelledError extends Error {
 
 export const DEFAULT_CHUNK_BYTES = 1 << 20;
 
+/**
+ * Bytes of a chunk converted between two looks at the slice clock (F55): 64 KiB is 8–64 thousand samples, well under
+ * 0.1 ms of warm code and under 1 ms while the code is still cold, so a slice ends close to its budget. A whole 1 MiB
+ * chunk at once ran a slice to 9–10 ms (the first chunk, cold and writing to fresh pages, to 14 ms).
+ */
+export const PIECE_BYTES = 1 << 16;
+
+/** Whole units of `unit` bytes in one piece (at least one). */
+export function pieceUnits(unit: number): number {
+  return Math.max(1, Math.floor(PIECE_BYTES / Math.max(1, unit)));
+}
+
 /** Cuts the read into slices: `due()` says when the slice is over, `pause()` ends it. */
 export class Ticker {
   private readonly now: () => number;
@@ -69,6 +83,7 @@ export class Ticker {
     this.now = c.now ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     this.budget = c.budgetMs ?? 6;
     this.start = this.now();
+    c.sliceLeft = () => Math.max(0, this.budget - (this.now() - this.start));
     if (c.stats) {
       c.stats.slices = 0;
       c.stats.maxSliceMs = 0;

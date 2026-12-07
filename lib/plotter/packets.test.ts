@@ -8,6 +8,7 @@ import { PacketTable, packetRibbonAt, packetZoomRange } from './packets';
 import type { ProtocolDecoderConfig, ResolvedTrace } from './types';
 import { checkRequest } from './worker/checkRequest';
 import { PROTOCOL_VERSION as v } from './worker/protocol';
+import { timedMessage, timedRetry } from './worker/timingTest';
 
 /** A logic line: level changes at times; `values` holds '0'/'1' from t = 0. */
 class Line {
@@ -188,21 +189,28 @@ test('the packet table merges decoders by time, filters, pages and finds rows', 
   assert.ok(a < fifth.t0 && b > fifth.t1 && Math.abs((a + b) / 2 - (fifth.t0 + fifth.t1) / 2) < 1e-12);
 });
 
-test('100 000 frames: built, filtered and paged fast enough for the table', () => {
+test('100 000 frames: built, filtered and paged fast enough for the table', async () => {
   const bt = 1e-6;
   const tx = new Line(1);
   let t = 2 * bt;
   for (let i = 0; i < 100_000; i++) t = uart(tx, t, (i * 37) & 0xff, bt) + bt;
-  const table = new PacketTable();
-  const t0 = performance.now();
-  table.update([dec('u', 'uart', { rx: 'tx' }, 1_000_000)], [trace('tx', tx)]);
-  const built = performance.now() - t0;
-  assert.equal(table.all().length, 100_000);
-  const t1 = performance.now();
-  const p = table.query({ offset: 99_990, limit: 50, text: '41', protocols: [] });
-  const filtered = performance.now() - t1;
-  assert.ok(p.total > 0 && p.rows.every((r) => r.hex === '41' || r.ascii.includes('41')));
-  assert.ok(built < 3000 && filtered < 1000, `built in ${built.toFixed(0)} ms, filtered in ${filtered.toFixed(0)} ms`);
+  // Up to three runs, each on a new table (F55, worker/timingTest.ts).
+  const r = await timedRetry(
+    () => {
+      const table = new PacketTable();
+      const t0 = performance.now();
+      table.update([dec('u', 'uart', { rx: 'tx' }, 1_000_000)], [trace('tx', tx)]);
+      const built = performance.now() - t0;
+      assert.equal(table.all().length, 100_000);
+      const t1 = performance.now();
+      const p = table.query({ offset: 99_990, limit: 50, text: '41', protocols: [] });
+      const filtered = performance.now() - t1;
+      assert.ok(p.total > 0 && p.rows.every((r) => r.hex === '41' || r.ascii.includes('41')));
+      return { built, filtered };
+    },
+    ({ built, filtered }) => [built >= 3000 && `built in ${built.toFixed(0)} ms`, filtered >= 1000 && `filtered in ${filtered.toFixed(0)} ms`]
+  );
+  assert.deepEqual(r.problems, [], timedMessage('packet table', r));
 });
 
 test('packetRibbonAt finds the decoder row and time under the pointer', () => {

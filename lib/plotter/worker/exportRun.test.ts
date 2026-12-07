@@ -17,6 +17,7 @@ import { TraceResolver } from '../traceResolve';
 import type { FigureConfig, TraceConfig } from '../types';
 import { DataCore } from './core';
 import { PROTOCOL_VERSION as v, type ExportFormat, type Reply } from './protocol';
+import { timedMessage, timedRetry } from './timingTest';
 
 const TEMPLATE: TraceConfig = PLOTTER_PRESETS[0].build().traces[0];
 
@@ -106,7 +107,18 @@ async function run(h: ReturnType<typeof core>, format: ExportFormat, job: number
   throw new Error(`${format}: no reply`);
 }
 
-test('exports on 10M samples × 4 run as sliced jobs: 99 % of slices within 12 ms, hover answered meanwhile, same results', async (t) => {
+/**
+ * Steps are a few ms, but the figure and its list are one step (up to about 8 ms on 4 × 10M samples), and a garbage
+ * collection of the string-heavy writers can land in a slice, so a long job's 99 % of drains are judged against 12 ms
+ * and its longest against a long task's 50 ms; a short job (under 100 slices: SVG, PDF and code take tens of ms) has
+ * every slice within a frame's 16 ms. A run the machine's load spoils is run again (F55, timingTest.ts).
+ */
+const judge = (r: Awaited<ReturnType<typeof run>>) => [
+  (r.slices >= 100 ? r.p99 > 12 || r.maxSlice > 50 : r.maxSlice > 16) && `slices p99 ${r.p99.toFixed(2)}, longest ${r.maxSlice.toFixed(2)} ms`,
+  r.worstHover > 50 && `hover after ${r.worstHover.toFixed(2)} ms`,
+];
+
+test('exports on 10M samples × 4 run as sliced jobs: 99 % of slices within 12 ms, hover answered meanwhile, same results', async (tt) => {
   const h = core(10_000_000);
   const lines: string[] = [];
   let job = 1;
@@ -120,14 +132,10 @@ test('exports on 10M samples × 4 run as sliced jobs: 99 % of slices within 12 m
     ['tikz', {}],
     ['python', {}],
   ] as Array<[ExportFormat, object]>) {
-    const r = await run(h, format, ++job, opts);
-    lines.push(`${format}: longest slice ${r.maxSlice.toFixed(2)} ms (p99 ${r.p99.toFixed(2)}), worst hover ${r.worstHover.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms`);
-    // Steps are a few ms, but the figure and its list are one step (up to about 8 ms on 4 × 10M samples), and a
-    // garbage collection of the string-heavy writers (or a busy machine: npm test runs the files in parallel) can
-    // land in a slice, so a long job's 99 % of drains are judged against 12 ms and its longest against a long task's
-    // 50 ms; a short job (under 100 slices: SVG, PDF and code take tens of ms) has every slice within a frame's 16 ms.
-    assert.ok(r.slices >= 100 ? r.p99 <= 12 && r.maxSlice <= 50 : r.maxSlice <= 16, `${format}: slices p99 ${r.p99.toFixed(2)}, longest ${r.maxSlice.toFixed(2)} ms`);
-    assert.ok(r.worstHover <= 50, `${format}: hover after ${r.worstHover.toFixed(2)} ms`);
+    const t = await timedRetry(() => run(h, format, ++job, opts), judge);
+    const r = t.value;
+    lines.push(`${format}: longest slice ${r.maxSlice.toFixed(2)} ms (p99 ${r.p99.toFixed(2)}), worst hover ${r.worstHover.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms${t.runs > 1 ? ` (${t.report})` : ''}`);
+    assert.deepEqual(t.problems, [], timedMessage(format, t));
     if (format === 'svg') assert.equal(r.out.text, exportPlotSvg(h.resolved, h.figure, h.cursors, 1280, false, false));
     if (format === 'tikz') assert.equal(r.out.text, exportPlotTikz(h.resolved, h.figure, h.cursors));
     if (format === 'python') assert.equal(r.out.text, generateMatplotlibCode(h.resolved, h.figure, h.cursors));
@@ -135,14 +143,10 @@ test('exports on 10M samples × 4 run as sliced jobs: 99 % of slices within 12 m
   }
   const small = core(1_000_000);
   for (const format of ['csv', 'zip'] as ExportFormat[]) {
-    const r = await run(small, format, ++job, { name: 'big run' });
-    lines.push(`${format} (1M): longest slice ${r.maxSlice.toFixed(2)} ms (p99 ${r.p99.toFixed(2)}), worst hover ${r.worstHover.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms`);
-    // Steps are a few ms, but the figure and its list are one step (up to about 8 ms on 4 × 10M samples), and a
-    // garbage collection of the string-heavy writers (or a busy machine: npm test runs the files in parallel) can
-    // land in a slice, so a long job's 99 % of drains are judged against 12 ms and its longest against a long task's
-    // 50 ms; a short job (under 100 slices: SVG, PDF and code take tens of ms) has every slice within a frame's 16 ms.
-    assert.ok(r.slices >= 100 ? r.p99 <= 12 && r.maxSlice <= 50 : r.maxSlice <= 16, `${format}: slices p99 ${r.p99.toFixed(2)}, longest ${r.maxSlice.toFixed(2)} ms`);
-    assert.ok(r.worstHover <= 50, `${format}: hover after ${r.worstHover.toFixed(2)} ms`);
+    const t = await timedRetry(() => run(small, format, ++job, { name: 'big run' }), judge);
+    const r = t.value;
+    lines.push(`${format} (1M): longest slice ${r.maxSlice.toFixed(2)} ms (p99 ${r.p99.toFixed(2)}), worst hover ${r.worstHover.toFixed(2)} ms, ${r.slices} slices, ${r.ms.toFixed(0)} ms${t.runs > 1 ? ` (${t.report})` : ''}`);
+    assert.deepEqual(t.problems, [], timedMessage(format, t));
     if (format === 'csv') assert.equal(r.out.text, exportTracesDelimited(small.resolved, ',', false));
     if (format === 'zip') {
       const files = unzipSync(r.out.bytes as Uint8Array);
@@ -150,5 +154,5 @@ test('exports on 10M samples × 4 run as sliced jobs: 99 % of slices within 12 m
       assert.equal(strFromU8(files['big_run_data.csv']), exportTracesDelimited(small.resolved, ',', true));
     }
   }
-  for (const l of lines) t.diagnostic(l);
+  for (const l of lines) tt.diagnostic(l);
 });

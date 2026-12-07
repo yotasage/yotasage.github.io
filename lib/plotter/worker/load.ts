@@ -76,10 +76,11 @@ export class StreamPyramids {
   readonly builders: (PyramidBuilder | null)[] = [];
   private rows = 0;
 
-  update(cols: ColumnsView): void {
+  update(cols: ColumnsView, leftMs = 2): void {
     this.rows = cols.rows;
-    // One time budget for every channel's step (F52, U4a); each channel advances by at least one piece.
-    const deadline = performance.now() + 2;
+    // One time budget for every channel's step (F52, U4a), at most what is left of the reader's slice (F55); each
+    // channel advances by at least one piece.
+    const deadline = performance.now() + Math.min(2, leftMs);
     cols.channels.forEach((arr, c) => {
       let b = this.builders[c] ?? null;
       if (b === null) b = new PyramidBuilder(arr);
@@ -120,6 +121,19 @@ export async function loadDataset(input: LoadInput, hooks: LoadHooks = {}): Prom
     }
     const source = byteSource(input.data);
     const pyramids = new StreamPyramids();
+    const control: StreamControl = {
+      signal: hooks.signal,
+      pause: hooks.pause,
+      now: hooks.now,
+      budgetMs: hooks.budgetMs,
+      chunkBytes: hooks.chunkBytes,
+      stats: hooks.stats,
+      onRows: (cols) => {
+        pyramids.update(cols, control.sliceLeft?.());
+        hooks.onRows?.(cols, pyramids.builders);
+      },
+      onProgress: hooks.onProgress ? (p) => hooks.onProgress?.({ ...p, built: pyramids.built(p.rows) }) : undefined,
+    };
     const { ds, skipped } = await streamWaveform(
       source,
       input.name,
@@ -132,19 +146,7 @@ export async function loadDataset(input: LoadInput, hooks: LoadHooks = {}): Prom
         companion: input.companion ? { name: input.companion.name, source: byteSource(input.companion.data) } : undefined,
         raw: input.raw,
       },
-      {
-        signal: hooks.signal,
-        pause: hooks.pause,
-        now: hooks.now,
-        budgetMs: hooks.budgetMs,
-        chunkBytes: hooks.chunkBytes,
-        stats: hooks.stats,
-        onRows: (cols) => {
-          pyramids.update(cols);
-          hooks.onRows?.(cols, pyramids.builders);
-        },
-        onProgress: hooks.onProgress ? (p) => hooks.onProgress?.({ ...p, built: pyramids.built(p.rows) }) : undefined,
-      }
+      control
     );
     if (skipped.malformed + skipped.empty > 0) hooks.onSkipped?.(skipped);
     // The conversion (uniform detection) and handing on the pyramids start a task of their own.
