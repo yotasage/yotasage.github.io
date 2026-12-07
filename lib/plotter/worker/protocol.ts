@@ -242,6 +242,8 @@ export interface ExportOpts {
   size?: { w: number; h: number };
   dpr?: number;
   xUnit?: string;
+  /** E3a: PNG, SVG, PDF and the preview set their text in this publication font (fonts/registry.ts `PubFontId`). */
+  pubFont?: string;
 }
 
 export type RequestType = Request['type'];

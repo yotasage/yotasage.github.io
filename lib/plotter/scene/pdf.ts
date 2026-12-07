@@ -15,6 +15,9 @@ import type { PDFDocument, PDFFont, PDFPage } from '@cantoo/pdf-lib';
 import { parseColour, pdfText } from '../escape';
 import { parseScientificRichText } from '../richText';
 import type { SceneFont } from './figure';
+import type { PubFontSet } from '../fonts/load';
+import { PdfPubFont } from '../fonts/pdf';
+import { isBoldWeight, pubFontOf } from '../fonts/registry';
 import type { DLImage, DLMarkers, DLPath, DLRoundRect, DLStroke, DLText, DisplayItem, DisplayList } from './list';
 import { PIXEL_CHUNK, type Steps, runSteps, zlibSteps } from './steps';
 
@@ -60,8 +63,34 @@ export class PdfFonts {
   private asc = new Map<PDFFont, number>();
   private cache = new Map<string, Piece[]>();
   private parsed = new Map<string, { font: PDFFont; size: number }>();
+  /** E3a: the publication font's faces, each embedded once, and the lookup order behind each weight's first face. */
+  private pubFonts = new Map<unknown, PdfPubFont>();
+  private chains = new Map<PDFFont, PdfPubFont[]>();
+  /** The layout's measure: the standard fonts' widths, or the publication font's (fonts/load.ts) for its family. */
+  readonly measure: (text: string, css: string) => number;
 
-  constructor(private doc: PDFDocument, private lib: PdfLib) {}
+  constructor(private doc: PDFDocument, private lib: PdfLib, private pub?: PubFontSet) {
+    this.measure = pub ? pub.measureWith(this.stdMeasure) : this.stdMeasure;
+  }
+
+  /** The publication font's faces of a weight as PDF fonts, in lookup order (the first stands for the family). */
+  private pubChain(bold: boolean): PdfPubFont[] {
+    const chain = this.pub!.chain(bold).map((f) => {
+      let pf = this.pubFonts.get(f);
+      if (!pf) {
+        pf = new PdfPubFont(this.doc, this.lib, f);
+        this.pubFonts.set(f, pf);
+      }
+      return pf;
+    });
+    this.chains.set(chain[0] as unknown as PDFFont, chain);
+    return chain;
+  }
+
+  /** Writes the embedded publication fonts' objects (after the page, before `save`). */
+  finish(): void {
+    for (const f of this.pubFonts.values()) f.finish();
+  }
 
   private embed(name: string): PDFFont {
     let f = this.fonts.get(name);
@@ -74,6 +103,10 @@ export class PdfFonts {
 
   /** The standard font of a CSS family list and weight (italic from `style`). */
   font(family: string, weight: string, italic = false): PDFFont {
+    if (this.pub && pubFontOf(family) === this.pub.id) {
+      const chain = this.pubChain(isBoldWeight(weight));
+      if (chain.length) return chain[0] as unknown as PDFFont;
+    }
     const first = (family.split(',')[0] ?? '').replace(/["']/g, '').trim();
     const face: Face = /mono|courier|consol/i.test(first) ? 'Courier' : /sans/i.test(first) ? 'Helvetica' : /times|stix|georgia|serif|garamond|cambria/i.test(first) ? 'Times' : 'Helvetica';
     const bold = /bold|[6-9]00/.test(weight);
@@ -117,6 +150,7 @@ export class PdfFonts {
     if (out) return out;
     out = [];
     const main = this.charset(font);
+    const chain = this.chains.get(font);
     let sym: Set<number> | null = null;
     let cur: PDFFont | null = null;
     let buf = '';
@@ -125,10 +159,12 @@ export class PdfFonts {
       buf = '';
     };
     for (let ch of text) {
-      if (ch === 'μ') ch = 'µ';
+      if (ch === 'μ' && !chain) ch = 'µ';
       const cp = ch.codePointAt(0)!;
       let f: PDFFont;
+      let alt: PdfPubFont | undefined;
       if (main.has(cp)) f = font;
+      else if (chain && (alt = chain.find((c) => c.face.cps.has(cp)))) f = alt as unknown as PDFFont;
       else {
         if (!sym) sym = this.charset(this.embed(this.lib.StandardFonts.Symbol));
         if (sym.has(cp)) f = this.embed(this.lib.StandardFonts.Symbol);
@@ -156,8 +192,8 @@ export class PdfFonts {
     return em * size;
   }
 
-  /** The layout's measure: width of `text` in a CSS `font` (`[style] weight size px family`). */
-  measure = (text: string, css: string): number => {
+  /** Width of `text` in a CSS `font` (`[style] weight size px family`) in the standard fonts. */
+  private stdMeasure = (text: string, css: string): number => {
     let p = this.parsed.get(css);
     if (!p) {
       const m = /(\d+(?:\.\d+)?)px\s*(.*)$/.exec(css);

@@ -13,12 +13,15 @@ import { parseScientificRichText } from '../richText';
 import { fontCss } from './figure';
 import type { DLImage, DLMarkers, DLPath, DLRoundRect, DLStroke, DLText, DisplayItem, DisplayList } from './list';
 import { type Steps, base64Steps, encodePngSteps, runSteps } from './steps';
+import type { SvgPubFonts } from '../fonts/svg';
 
 export interface SvgOptions {
   /** Width of `text` in a CSS `font`, the measure the figure was laid out with (for `maxWidth`). */
   measure: (text: string, font: string) => number;
   /** Prefix of the ids of clip paths and filters (several SVGs in one page). Default `p`. */
   idPrefix?: string;
+  /** E3a: the publication font, embedded as `@font-face` rules of the glyphs used, its family names written as its own. */
+  fonts?: SvgPubFonts;
 }
 
 /** A coordinate: rounded to 0.01, finite, never in exponent form. */
@@ -160,12 +163,13 @@ class SvgWriter {
     const a = alphaOf(it.alpha);
     if (a <= 0) return;
     const css = fontCss(it.font);
+    this.o.fonts?.note(it.text, it.font);
     const key = `${css}|${it.color}|${a}`;
     if (key !== this.textKey) {
       this.closeText();
       const f = it.font;
       this.body.push(
-        `<g font-family="${xmlAttr(f.family)}" font-size="${n(f.size)}" font-weight="${xmlAttr(f.weight)}" fill="${this.colour(it.color)}"${a < 1 ? ` fill-opacity="${n(a)}"` : ''}>`
+        `<g font-family="${xmlAttr(this.o.fonts ? this.o.fonts.family(f.family) : f.family)}" font-size="${n(f.size)}" font-weight="${xmlAttr(f.weight)}" fill="${this.colour(it.color)}"${a < 1 ? ` fill-opacity="${n(a)}"` : ''}>`
       );
       this.textKey = key;
     }
@@ -266,6 +270,10 @@ class SvgWriter {
     const w = n(list.width);
     const h = n(list.height);
     const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" stroke-miterlimit="10" xml:space="preserve">`;
+    if (this.o.fonts) {
+      const style = yield* this.o.fonts.style();
+      if (style) this.defs.unshift(`<style>${style}</style>`);
+    }
     const defs = this.defs.length ? `<defs>\n${this.defs.join('\n')}\n</defs>` : '';
     return [head, defs, ...this.body, '</svg>'].filter(Boolean).join('\n');
   }

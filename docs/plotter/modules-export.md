@@ -15,3 +15,13 @@ Part of the logic module map ([modules.md](modules.md)); the scene the exporters
 - [worker.ts](../../lib/plotter/worker.ts) (4.0 kB): worker entry: `parseBuffer` (raw, npy, npz, wav, vcd, text), `parseText` (with CSV mapping), `evalMath`; sets the reader precision from the request's `precision` (P2c), converts the reader's dataset with `fromWaveformDataset` and replies with the `PlotDataset`, transferring each distinct ArrayBuffer (`datasetTransferables`, P1b F11); a refusal at a limit is sent as `limit: { code, params }` (B3b).
 - [workerClient.ts](../../lib/plotter/workerClient.ts) (4.8 kB): `parseWaveformFileAsync(file, runLabel, precision = getPrecisionSetting())`, `parseWaveformTextAsync` (give `PlotDataset`s; small files and the fallback read on the main thread with the reader precision set for that read only), `evaluateExpressionAsync` (promise wrappers, fallback without a worker); rethrows a worker's limit refusal as a `WaveformLimitError` (B3b).
 
+## lib/plotter/fonts/ — publication fonts (E3a)
+
+See [notes-E3a.md](notes-E3a.md). Loaded only by the export jobs (data worker) and, for the names, the Export dialog.
+
+- [registry.ts](../../lib/plotter/fonts/registry.ts): `PUB_FONTS` (STIX Two Text, CMU Serif: files under `/fonts/`, regular up to weight 600 and bold, fallback, excluded and missing characters), `pubFontCss`, `pubFontOf`, `isBoldWeight`, `pubFontFiles`, `LABEL_CHARS`.
+- [sfnt.ts](../../lib/plotter/fonts/sfnt.ts): `parseFont` (WOFF 1.0 or sfnt: cmap, advances, metrics, PostScript name, tables), `readTables`, `readCmap`.
+- [subset.ts](../../lib/plotter/fonts/subset.ts): `plainFont` (no layout tables, for the canvas), `augmentFace` (composite superscripts, aliases), `subsetFont` (glyph ids kept; glyf or CFF), `writeSfnt`, `writeCmap`.
+- [load.ts](../../lib/plotter/fonts/load.ts): `loadPubFont` (once per thread), `PubFontSet` (`faceFor`, `measureWith`), `registerCanvasFaces`, `exportFontSteps`, `setFontFileLoader` (tests).
+- [pdf.ts](../../lib/plotter/fonts/pdf.ts): `PdfPubFont` (Type 0, FontFile2 or FontFile3 /OpenType, W, ToUnicode), used by `scene/pdf.ts` `PdfFonts`.
+- [svg.ts](../../lib/plotter/fonts/svg.ts): `SvgPubFonts` (`@font-face` subsets in data URLs, the fonts' own family names), used by `scene/svg.ts`.

@@ -75,6 +75,8 @@ export interface ExportListOptions {
   xUnit?: string;
   /** Height in figure units instead of the one from the aspect ratio (the dialog's preview box). */
   height?: number;
+  /** E3a: the CSS family list every text is set in instead of the theme's (a publication font's, fonts/registry.ts). */
+  fontFamily?: string;
 }
 
 /** What an export builds on: the semantic figure and the checked traces and figure settings it was built from. */
@@ -130,7 +132,8 @@ export function exportFigure(
   const w = Number.isFinite(width) && width > 0 ? width : 960;
   const height = opts.height !== undefined && Number.isFinite(opts.height) && opts.height > 0 ? opts.height : Math.round(w / Math.max(0.6, figure.aspectRatio || 1));
   const measure = opts.measure ?? exportMeasure();
-  const theme = resolvePlotTheme(figure.theme, isSiteDark);
+  const resolved = resolvePlotTheme(figure.theme, isSiteDark);
+  const theme = opts.fontFamily ? { ...resolved, fontFamily: opts.fontFamily } : resolved;
   const dpr = opts.dpr !== undefined && Number.isFinite(opts.dpr) && opts.dpr > 0 ? opts.dpr : 1;
   const view = opts.xUnit !== undefined ? { transparentBg, xUnit: opts.xUnit } : { transparentBg };
   const scene = buildFigure({ figure, cursors }, view, traces, { width: w, height, dpr, images, measure }, theme);

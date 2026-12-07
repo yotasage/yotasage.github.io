@@ -12,7 +12,10 @@ import { exportPlotTikz, generateMatplotlibCode } from '../exportCode';
 import { plotPdfSteps } from '../exportPdf';
 import { delimitedCutSteps, zipBundleSteps } from '../exportSteps';
 import { drawDisplayListSteps } from '../scene/canvas';
-import { exportDisplayListSteps } from '../scene/export';
+import { exportDisplayListSteps, exportMeasure } from '../scene/export';
+import { exportFontSteps } from '../fonts/load';
+import { SvgPubFonts } from '../fonts/svg';
+import { isPubFontId } from '../fonts/registry';
 import type { Ctx2D } from '../render/ctx';
 import type { Steps } from '../scene/steps';
 import { countItems, itemsCounted } from '../scene/stepsProgress';
@@ -37,16 +40,18 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
   switch (format) {
     case 'png': {
       const dpi = o.dpi === 150 || o.dpi === 600 ? o.dpi : 300;
-      return { blob: yield* plotPngSteps(traces, figure, cursors, dpi, o.transparentBg, { baseWidth: o.widthPx, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
+      return { blob: yield* plotPngSteps(traces, figure, cursors, dpi, o.transparentBg, { baseWidth: o.widthPx, isSiteDark: o.isSiteDark, xUnit: o.xUnit, pubFont: o.pubFont }) };
     }
     case 'svg': {
-      const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, o.widthPx ?? 960, o.transparentBg, o.isSiteDark);
+      const pub = yield* exportFontSteps(o.pubFont, exportMeasure, false);
+      const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, o.widthPx ?? 960, o.transparentBg, o.isSiteDark, { measure: pub.measure, fontFamily: pub.fontFamily });
       reportProgress(0.2);
       yield;
-      return cut(yield* itemsCounted(displayListSvgSteps(list, { measure }), countItems(list.items), 0.2, 1), o.limit);
+      const svgOpts = pub.set ? { measure, fonts: new SvgPubFonts(pub.set) } : { measure };
+      return cut(yield* itemsCounted(displayListSvgSteps(list, svgOpts), countItems(list.items), 0.2, 1), o.limit);
     }
     case 'pdf':
-      return { bytes: yield* plotPdfSteps(traces, figure, cursors, { widthPt: o.widthPt, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
+      return { bytes: yield* plotPdfSteps(traces, figure, cursors, { widthPt: o.widthPt, isSiteDark: o.isSiteDark, xUnit: o.xUnit, pubFont: isPubFontId(o.pubFont) ? o.pubFont : undefined }) };
     case 'tikz':
       // The figure and the writer in one step: a few ms on 10M samples (series are the lane's columns, the rest capped).
       return cut(exportPlotTikz(traces, figure, cursors), o.limit);
@@ -64,7 +69,8 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
       const canvas = exportCanvas(Math.round(w * dpr), Math.round(h * dpr));
       const ctx = canvas.getContext('2d') as Ctx2D | null;
       if (!ctx) throw new Error('Canvas 2D context unavailable for the preview.');
-      const { list } = yield* exportDisplayListSteps(traces, figure, cursors, w, o.transparentBg, o.isSiteDark ?? false, { dpr, xUnit: o.xUnit, height: h });
+      const pub = yield* exportFontSteps(o.pubFont, exportMeasure, true);
+      const { list } = yield* exportDisplayListSteps(traces, figure, cursors, w, o.transparentBg, o.isSiteDark ?? false, { dpr, xUnit: o.xUnit, height: h, measure: pub.measure, fontFamily: pub.fontFamily });
       reportProgress(0.3);
       yield;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

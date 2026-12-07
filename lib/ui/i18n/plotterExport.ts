@@ -13,6 +13,11 @@ const NO_SHADOW_EN = 'No shadow under the legend.';
 const NO_SHADOW_NB = 'Ingen skygge under forklaringen.';
 
 export const en = {
+  'plotter.export.font': 'Text font',
+  'plotter.export.fontTheme': 'Theme font',
+  'plotter.export.fontStix': 'STIX Two Text (Times look, as IEEE papers)',
+  'plotter.export.fontCmu': 'CMU Serif (LaTeX look)',
+  'plotter.export.fontNote': 'PNG, SVG and PDF; embedded in SVG and PDF. Characters the font lacks come from STIX Two Text.',
   'plotter.export.parity': 'What {format} draws differently',
   'plotter.export.parityApprox': 'approximately',
   'plotter.export.parityNone': 'left out',
@@ -93,6 +98,11 @@ export const en = {
 };
 
 export const nb: Record<keyof typeof en, string> = {
+  'plotter.export.font': 'Skrift for tekst',
+  'plotter.export.fontTheme': 'Temaets skrift',
+  'plotter.export.fontStix': 'STIX Two Text (Times-preg, som i IEEE-artikler)',
+  'plotter.export.fontCmu': 'CMU Serif (LaTeX-preg)',
+  'plotter.export.fontNote': 'PNG, SVG og PDF; bygd inn i SVG og PDF. Tegn skriften mangler, hentes fra STIX Two Text.',
   'plotter.export.parity': 'Dette tegner {format} annerledes',
   'plotter.export.parityApprox': 'omtrent',
   'plotter.export.parityNone': 'utelatt',
