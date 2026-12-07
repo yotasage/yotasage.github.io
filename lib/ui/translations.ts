@@ -62,6 +62,7 @@ import { en as plotterExportEn, nb as plotterExportNb } from './i18n/plotterExpo
 import { en as plotterBodeEn, nb as plotterBodeNb } from './i18n/plotterBode';
 import { en as plotterInfoEn, nb as plotterInfoNb } from './i18n/plotterInfo';
 import { en as plotterEdgesEn, nb as plotterEdgesNb } from './i18n/plotterEdges';
+import { en as plotterAlignEn, nb as plotterAlignNb } from './i18n/plotterAlign';
 import { en as plotterWaitsEn } from './i18n/plotterWaits';
 import { nb as plotterWaitsNb } from './i18n/plotterWaitsNb';
 import { en as plotterClockEn } from './i18n/plotterClock';
@@ -141,6 +142,7 @@ export const en = {
   ...plotterBodeEn,
   ...plotterInfoEn,
   ...plotterEdgesEn,
+  ...plotterAlignEn,
   ...plotterWaitsEn,
   ...plotterClockEn,
   ...plotterEyeEn,
@@ -250,6 +252,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterBodeNb,
   ...plotterInfoNb,
   ...plotterEdgesNb,
+  ...plotterAlignNb,
   ...plotterWaitsNb,
   ...plotterClockNb,
   ...plotterEyeNb,

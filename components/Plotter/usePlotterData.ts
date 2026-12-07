@@ -14,12 +14,12 @@ import { FileLoader } from './fileLoad';
 import { waits } from '../../lib/plotter/waits';
 import { loadErrorText } from './loadErrors';
 import { useRecentFiles } from './recentFiles';
+import { useFormulaTraces } from './useFormulaTraces';
 import type { PlotHostLink } from './usePlotHost';
 import type { usePlotterSession } from './usePlotterSession';
 import type { PlotterUi } from './usePlotterUi';
 import {
   buildChannelTraceConfig,
-  buildDerivedTrace,
   buildMissingDatasetTraces,
   buildSlicedDigitalTrace,
 } from './usePlotterStudioHelpers';
@@ -303,53 +303,15 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
 
   const signalNameList = useMemo(() => signalNames(datasets), [datasets]);
 
-  const handleAddDerivedTrace = useCallback(
-    async (expression: string, label: string, unit: string) => {
-      setCalcError(null);
-      const baseDs = datasets[0];
-      if (!baseDs) { setCalcError('Load a dataset first.'); return; }
-      setIsBusy(true);
-      try {
-        // The core aligns every signal to the base dataset's times and keeps the result as a new channel of it.
-        const { channelId, trace: newTrace } = buildDerivedTrace({ baseDs, expression, label, unit, traces, color: nextColor(traces.length) });
-        const next = await plotHost.formula(expression, baseDs.id, datasets.map((d) => d.id), { channelId, name: label, unit });
-        setDatasets((prev) => prev.map((d) => (d.id === next.id ? next : d)));
-        editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: [...prev.traces, newTrace] }));
-        setSelectedTraceId(newTrace.id);
-        setSelectedItems([]);
-      } catch (err) {
-        setCalcError(err instanceof Error ? err.message : 'Expression evaluation failed.');
-      } finally {
-        setIsBusy(false);
-      }
-    },
-    [plotHost, datasets, setDatasets, traces, nextColor, editDoc, setSelectedTraceId]
-  );
-
-  const handleReevaluateDerivedTrace = useCallback(
-    async (traceId: string, newExpr: string) => {
-      setCalcError(null);
-      const target = traces.find((tr) => tr.id === traceId);
-      const ds = target ? datasets.find((d) => d.id === target.datasetId) : null;
-      if (!target || !ds) return;
-      setIsBusy(true);
-      try {
-        const next = await plotHost.formula(newExpr, ds.id, datasets.map((d) => d.id), { channelId: target.channelId, name: target.label, unit: target.unit });
-        setDatasets((prev) => prev.map((d) => (d.id === next.id ? next : d)));
-        editDoc('plotter.edit.editTrace', { name: target.label }, (prev) => ({ ...prev, traces: prev.traces.map((tr) => (tr.id === traceId ? { ...tr, expression: newExpr } : tr)) }));
-      } catch (err) {
-        setCalcError(err instanceof Error ? err.message : 'Expression update failed.');
-      } finally {
-        setIsBusy(false);
-      }
-    },
-    [plotHost, traces, datasets, setDatasets, editDoc]
-  );
+  // The Calculator's formula traces, the difference and the own-X results (N4b: useFormulaTraces.ts).
+  const formulas = useFormulaTraces({ plotHost, sess, ui, nextColor, t });
+  const { handleAddDerivedTrace, handleReevaluateDerivedTrace } = formulas;
 
   return {
     loader, recent, start, openRecent, loadPresetById, handleUploadFiles, handlePasteData, handleImportMappedCsv, handleLoadWorkspaceFile, handleSaveWorkspace,
     handleToggleSignal, handleAddAllFromDataset, handleRemoveDataset, handleSliceAnalogToDigital,
     signalNameList, handleAddDerivedTrace, handleReevaluateDerivedTrace,
+    addFormulaTrace: formulas.addFormulaTrace, ownView: formulas.ownView, showTimeTraces: formulas.showTimeTraces,
   };
 }
 

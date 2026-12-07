@@ -3,6 +3,7 @@
  * several canvas items, or nothing (the Figure). `resolveTarget` is shared by the header (eager) and the body (lazy).
  */
 
+import type { AlignControls } from '../useAlign';
 import type { ClockControls } from '../useClockTime';
 import { resolveCursorDescriptor, type ResolvedCursorDescriptor } from '../../../lib/plotter/cursors';
 import type { ExtremumDirection, ExtremumKind } from '../../../lib/plotter/extrema';
@@ -52,6 +53,8 @@ export interface InspectorProps {
   onClearHomeLimits: () => void;
   /** O4a: clock time on X (the X axis switch and the alignment in Axes); absent in tests. */
   clock?: ClockControls;
+  /** N4b: the trace's Align to… and Reset alignment (Data / Transform); absent in tests. */
+  align?: AlignControls;
 }
 
 export type InspectorTarget =

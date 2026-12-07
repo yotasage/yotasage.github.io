@@ -11,6 +11,7 @@ import { usePlotterUi } from './usePlotterUi';
 import { usePlotterData } from './usePlotterData';
 import { usePlotterEdits } from './usePlotterEdits';
 import { useSendFft } from './useSendFft';
+import { useAlign } from './useAlign';
 import { useOpenedOnce } from './lazy';
 import { usePlotActionsRef, usePlotKeys, useRegisterActions } from './usePlotKeys';
 import { usePlotterCommands } from './usePlotterCommands';
@@ -56,6 +57,9 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   // O1b, O1d-2: Send to FFT, Quick and Advanced (says what it sends; a tab already open gets it, else a new tab).
   const sendFft = useSendFft({ plotHost, figure: sess.figure, cursors: sess.cursors, resolvedTraces, activeTrace, xUnit: primaryXUnit, pushToast: ui.pushToast, setParseError: ui.setParseError });
 
+  // N4b: Align to… (the dialog), Reset alignment and the difference A − B (ux.md §8).
+  const align = useAlign({ sess, data, resolvedTraces, activeTrace, pushToast: ui.pushToast, t });
+
   // Dialogs are loaded and mounted from their first opening on (P5, lazy.tsx), then stay mounted.
   const mounted = {
     export: useOpenedOnce(ui.exportOpen),
@@ -64,6 +68,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     csv: useOpenedOnce(ui.csvModal.open),
     info: useOpenedOnce(ui.infoDatasetId !== null),
     send: useOpenedOnce(sendFft.open),
+    align: useOpenedOnce(align.open),
   };
 
   /** Selecting a trace from a list or the legend clears the canvas selection. */
@@ -82,7 +87,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     'send.advanced': () => sendFft.openAdvanced(),
   });
   usePlotKeys(actions);
-  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock, layoutChoice };
+  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock, layoutChoice, align };
   usePlotterCommands(c);
   return c;
 }

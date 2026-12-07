@@ -21,6 +21,8 @@ export const en = {
   'plotter.wait.kind.extremum': 'Finding the next peak of {trace}',
   'plotter.wait.kind.peaks': 'Finding the peaks of {trace}',
   'plotter.wait.kind.edges': 'Counting edges of {trace}',
+  'plotter.wait.kind.alignEdge': 'Aligning {trace} on an edge of {ref}',
+  'plotter.wait.kind.alignXcorr': 'Correlating {trace} with {ref}',
   'plotter.wait.kind.riseNote': 'Measuring the rise of {trace}',
   'plotter.wait.kind.formula': 'Computing {name}',
   'plotter.wait.kind.slice': 'Slicing {trace} into a digital lane',

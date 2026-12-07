@@ -67,6 +67,8 @@ export interface TraceConfig {
   subplot: number;
   /** Optional expression if this is a derived calculator trace. */
   expression?: string;
+  /** N4b: the dataset a formula with its own X (`xcorr`, `tf…`) was evaluated on (the trace's own dataset is its result). */
+  formulaOn?: string;
   /** Optional digital display radix override. */
   radix?: 'hex' | 'dec' | 'bin';
   /** Non-destructive horizontal deskew X offset in X units. */

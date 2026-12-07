@@ -1,5 +1,7 @@
 import { IconArrowDownLeft as ArrowDownLeft, IconArrowDownRight as ArrowDownRight, IconArrowUpLeft as ArrowUpLeft, IconArrowUpRight as ArrowUpRight } from './PlotterIcons';
 import type { SendFft } from './useSendFft';
+import type { AlignControls } from './useAlign';
+import '../../lib/ui/i18nRegister/plotterAlign';
 import { useEffect, useRef } from 'react';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { formatEng } from '../../lib/plotter/types';
@@ -51,6 +53,8 @@ interface CanvasContextMenuProps {
   /** Send to FFT (O1d-2): Quick and Advanced, of the trace under the pointer when it is a visible analog one. */
   sendFft: Pick<SendFft, 'canSend' | 'quick' | 'openAdvanced' | 'quickLabelFor' | 'quickTitle' | 'advancedTitle'>;
   onHideTrace: (traceId: string) => void;
+  /** N4b: Align to…, Reset alignment and Add difference for the trace under the pointer. */
+  align?: AlignControls;
   onJumpMarkerExtremum?: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;
 }
 
@@ -70,6 +74,7 @@ export default function CanvasContextMenu({
   onResetZoom,
   sendFft,
   onHideTrace,
+  align,
   onJumpMarkerExtremum,
 }: CanvasContextMenuProps) {
   const { t } = useI18n();
@@ -313,6 +318,24 @@ export default function CanvasContextMenu({
         <IconActivity size={13} />
         {t('plotter.send.advanced')}
       </button>
+      {menu.traceId && align && align.candidates.some((x) => x.config.id === menu.traceId) && (() => {
+        const id = menu.traceId!;
+        const pair = align.differencePair(id);
+        const item = (testId: string, label: string, run: () => void, disabled = false) => (
+          <button type="button" role="menuitem" className={styles.contextMenuItem} data-testid={testId} disabled={disabled} onClick={() => { run(); onClose(); }}>
+            <IconActivity size={13} />
+            {label}
+          </button>
+        );
+        return (
+          <>
+            <div className={styles.contextMenuSep} />
+            {item('plotter-ctx-align', t('plotter.align.cmdAlign', { name: menu.traceLabel ?? '' }), () => align.openFor(id), !align.canAlign)}
+            {align.isAligned(id) && item('plotter-ctx-align-reset', t('plotter.align.cmdReset', { name: menu.traceLabel ?? '' }), () => align.reset(id))}
+            {pair && item('plotter-ctx-diff', t('plotter.align.addDiff', { a: pair[0].config.label, b: pair[1].config.label }), () => align.addDifference(pair[0].config.id, pair[1].config.id))}
+          </>
+        );
+      })()}
       {menu.traceId && (
         <>
           <div className={styles.contextMenuSep} />

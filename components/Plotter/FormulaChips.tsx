@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { FormulaEdit, formulaRefForSignal, insertFunction, insertSignal } from '../../lib/plotter/formulaInsert';
 import styles from '../../styles/Plotter.module.css';
+import '../../lib/ui/i18nRegister/plotterAlign';
 
 const CALC_FUNCTIONS = [
   'diff()',
@@ -24,6 +25,14 @@ const CALC_FUNCTIONS = [
   'abs()',
   'sqrt()',
 ];
+
+/** N4b: functions whose result has an X of its own (lag, frequency): each is the whole formula, kept in a lane of its own. */
+const OWN_AXIS_FUNCTIONS = [
+  ['xcorr', 'xcorr(, )'],
+  ['tfmag', 'tfmag(, )'],
+  ['tfphase', 'tfphase(, )'],
+  ['tfcoh', 'tfcoh(, )'],
+] as const;
 
 interface FormulaChipsProps {
   /** Signal names in `c1`, `c2`, … order (buildSignalCatalog). */
@@ -96,6 +105,27 @@ export default function FormulaChips({ signalNames, inputRef, expr, setExpr }: F
               key={fn}
               type="button"
               className={styles.signalChip}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => apply((v, a, b) => insertFunction(v, a, b, fn))}
+            >
+              {fn}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ marginTop: '0.5rem' }}>
+        <div className={styles.fieldLabel} style={{ marginBottom: '0.25rem' }}>
+          {t('plotter.align.ownHint')}
+        </div>
+        <div className={styles.signalChips} data-testid="plotter-calc-own-chips">
+          {OWN_AXIS_FUNCTIONS.map(([id, fn]) => (
+            <button
+              key={id}
+              type="button"
+              className={styles.signalChip}
+              title={t(`plotter.align.fn.${id}`)}
+              data-fn={id}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => apply((v, a, b) => insertFunction(v, a, b, fn))}
             >

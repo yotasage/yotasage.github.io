@@ -118,3 +118,99 @@ coherence 0.99995. A 10-sample delay unwraps to −900° at fs/4 (within 0.5°).
 - Harness `check-align.mjs` (in `npm run check`): the pair end to end through the data core with the page's defaults
   (both methods, applied, asked again, the difference formula on the reference's grid with RMS 0.026 V against 0.028
   of the noise, the xcorr dataset with its Lag axis and its peak at 0), and the 10 M timings above.
+
+## N4b: the page (2026-12-07)
+
+ux.md §8 on the page, on N4a's API. Module map: modules-page-dialogs.md (N4b line), modules-engine.md (ownAxis.ts,
+alignPage.ts), modules-harness.md (`ui-align.mjs`).
+
+### Where it lives and how it reads
+
+- **Align to…** opens AlignDialog.tsx (lazy) from the canvas's right-click menu on a trace ("Align C4 to…", with
+  "Reset alignment of C4" when it is aligned and "Add difference C3 − C4"), the Inspector's trace section (Data /
+  Transform, under Deskew: "Align to…", "Reset alignment") and the palette ("Align a trace to another…", "Reset
+  alignment of …", "Add difference …"). The dialog: **Move** (the trace) and **Onto** (the reference: the one chosen
+  before, else a trace of another file), **Method** On an edge (Rising / Falling; automatic levels, each trace its own,
+  or a level with a band, filled from the reference's automatic levels; the n-th edge in the range or the first after
+  cursor A; "use the other trace's edge nearest to the reference's" = `match: 'nearest'`) or By cross-correlation
+  (largest shift searched, empty = half the range), **Range** the view (default), between A and B, the whole trace. The
+  choices are kept for the session.
+- **Preview**: the core's `alignEdge` / `alignXcorr` job is asked as the fields change (a key no longer wanted is
+  cancelled): "Moves C4 by −10.008 µs; ρ = 0.998" (5 significant digits), for an edge also where the two edges are.
+  While it runs: the busy note with the share, time left and **Cancel** (the status line's × too); a cancelled job says
+  so with Run again.
+- **Doubtful or failed**: ρ below 0.5 or the peak at the largest shift searched shows a warning and Apply becomes
+  **Apply anyway** (Enter does not apply then); a failure (`reason`: no edge on the reference or the trace, the nearest
+  edge past the listed ones, too short, unsorted, flat, no overlap) says why in words and Apply is off.
+- **Apply** sets the trace's X offset to the job's `xOffset` (one undo entry "Align C4 to C3"; kept in workspaces and
+  exports as every X offset); the dialog then shows "Moved C4 by …" and its offset, with **Add difference C3 − C4**,
+  **Reset alignment** and **Done** (no second job is asked for the applied pair).
+- **Reset alignment** sets the offset back to its clock part (`clockOffsetOf`; 0 without clock time) in one undo entry.
+  It shows whenever the offset differs from the clock part, so it also removes a typed deskew (the way out, ux.md §1.5).
+
+### Alignment and clock time (O4a)
+
+Both use the trace's one X offset. An alignment adds to the clock part: Apply sets clock part + shift found; "Align by
+clock time" off or on afterwards adds or takes away only the clock part of each dated dataset (`withClockAlign`), so
+the shift found stays relative to where the clock puts the file; Reset alignment returns to the clock part alone. The
+clock chip is unchanged (it speaks of the clock part only).
+
+### The difference trace and following an offset
+
+"Add difference A − B" (A the reference, B the aligned trace; from the dialog after Apply, the right-click menu for
+the trace under the pointer and the active one, the palette) adds the formula `A - B` by the traces' labels
+(`differenceFormula`: quoted when needed, label "C3 − C4", "(2)" when taken) in A's dataset and lane, with A's X
+offset as its own and as `gridOffset`, so it lies on A's samples where A is drawn. **Following**: useFormulaTraces.ts
+keeps each trace's transform (X offset, gain, offset); when one changes (an alignment, a typed deskew, Reset, undo,
+redo), `followTargets` (alignPage.ts, loaded with `await import` so the formula reader stays out of the first load)
+lists the formula traces that read it by label, or whose own X offset changed, and those that read them, in an order
+where a formula comes after the formulas it reads; they are evaluated again one after the other (no undo entry: the
+values follow the document). Errors show on the Calculator's error line.
+
+### Formula functions with their own X
+
+The Calculator's chips have a row "Over their own X" with `xcorr(, )`, `tfmag(, )`, `tfphase(, )`, `tfcoh(, )`, each
+with a tooltip (EN and NB) that says what it gives and that it is the whole formula. Such a formula is evaluated on its
+first signal's dataset and samples (`ownAxisFirstName`; that trace's X offset as `gridOffset`) and kept as a dataset of
+its own (`store.axisDatasetId`; the trace remembers the base in `TraceConfig.formulaOn`); its unit defaults to dB for
+`tfmag` and ° for `tfphase`. **Its own lane**: the plot has one X axis (layout.ts), so a lane with another X is not
+possible without per-lane X axes; the result opens in the first free lane among the results of its kind (tfmag then
+tfphase stack as Bode lanes), the traces over another X are hidden, X becomes log for `tf…` and linear for `xcorr`,
+and the view is fitted, all one undo entry ("Add …"). The way back (ux.md §1.5): the note over the plot "tfmag(vin,
+vout) is drawn over the frequency, so the traces over time are hidden." with **Show the time traces** (one undo
+entry: the hidden traces shown, the own-X traces hidden, the X scale before) and ×, the same in the palette, undo, and
+the traces' eye toggles and the Inspector's lane as for any trace. Editing such a formula keeps its kind (an ordinary
+formula cannot become one with its own X in place, and back).
+
+### The owner's captures
+
+WFMSS16 (C3) and WFMSS17 (C4), C4 aligned to C3 on the first rising edge in the view: −9.9775 µs. O2a's 10.0078 µs is
+the median over 399 edge pairs; one edge carries the edges' jitter (each trace's period sd is about 15 ns): edges 1–15
+give −9.977 … −10.044 µs, median −10.0063 µs. The check is the first edge within 0.05 µs and the median of edges 1–15
+within 0.01 µs of −10.008 µs. (The cross-correlation of these periodic captures has a peak every 20 µs, so it suits a
+window and a largest shift below half a period, or non-periodic signals.)
+
+### Checks
+
+- `npm test`: alignPage.test.ts (3 tests: `followTargets` order and closure, `differenceFormula` labels and values,
+  the own-X helpers).
+- `ui-align.mjs`, areas `align` (13 checks) and `alignnb` (4): the pair (ref 20 000 samples at 1 ns, late 50 000 at
+  0.4 ns delayed 41.77 ns, 0.02 V noise) as two CSV files: edge −0.188, xcorr −0.015 samples (ρ 0.9989), "Moves late
+  by −41.785 ns; ρ = 0.999"; Apply, the difference RMS 0.0263 V (< 0.035); +20 ns typed: 0.307 V, undo: 0.0263 V;
+  Reset and undo; undo of the Apply and redo. tfmag of the RC filter: −4.085 dB at 50 kHz (−0.0011 dB from exact),
+  −13.615 dB at 200 kHz (+0.0002); log X, time traces hidden, the note; Show the time traces. Two 10 M WAVs: busy
+  ("Correlating …", a share), Cancel, Run again (shift 0). 390 px from the palette. The owner's captures above.
+- `npm test` 692 pass; `npm run typecheck`, `npm run check:repo` pass; harness `npm run check` 254 PASS (8 SKIP); full
+  `npm run ui` 565 PASS, 0 FAIL (580 checks, 1 051 s).
+- `npm run perf`: B-JS 264.6 kB gzip (262.0 before; the dialog, the note, the words and alignPage.ts are lazy; the
+  first load has useAlign.ts, useFormulaTraces.ts, ownAxis.ts and the two wait words). B-PHONE was OVER (p95 16.2–18.8
+  ms) while another agent's checks ran on the machine; an interleaved A/B against fed9619 (agent-workflow.md, by
+  stashing this step): A 18.5, B 18.5, A 18.4, B 18.3 ms, so the step costs nothing there. The align controls keep
+  their identity while the view moves (only the clock fields are read).
+
+### Left
+
+- Lanes with an X axis of their own (an H(f) lane under the time lanes) need per-lane X domains in layout.ts, the
+  scenes and the exports; until then an own-X result hides the time traces (with the way back above).
+- The right-click menu's items are not driven by the harness (the Inspector and the palette are); `xcorr(…)` as a
+  formula on the page is covered by the engine checks only (check-align.mjs).

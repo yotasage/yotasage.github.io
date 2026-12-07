@@ -39,6 +39,7 @@ import type { CanvasMenuState } from './CanvasContextMenu';
 import { AxisPopover, CanvasContextMenu, ClockChip, EyeUiStage, LayoutChip, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
 import type { ClockControls } from './useClockTime';
+import type { AlignControls } from './useAlign';
 import type { LayoutControls } from './useLayoutChoice';
 import { clockOrigin, formatXValue } from '../../lib/plotter/clock';
 import { dayMarks } from '../../lib/plotter/dayMarks';
@@ -122,6 +123,8 @@ interface PlotCanvasStageProps {
   clock?: ClockControls;
   /** O4b: the lane layout chip (LayoutChip.tsx). */
   layoutChoice?: LayoutControls;
+  /** N4b: the right-click menu's Align to…, Reset alignment and Add difference. */
+  align?: AlignControls;
 }
 
 /** O4a: the width the clock chip (ClockChip.tsx) takes from the measurement chips' row. */
@@ -180,6 +183,7 @@ export default function PlotCanvasStage({
   onPacketHit,
   clock,
   layoutChoice,
+  align,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
   // Wheel, pinch and minimap moves: the view follows at once, one zoom history entry once they pause (B2b).
@@ -835,6 +839,7 @@ export default function PlotCanvasStage({
         onResetZoom={onResetZoom}
         sendFft={sendFft}
         onHideTrace={onHideTrace}
+        align={align}
         onJumpMarkerExtremum={onJumpMarkerExtremum}
       />}
 
