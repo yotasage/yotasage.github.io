@@ -52,15 +52,18 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
 - [hmcLog.ts](../../lib/waveforms/hmcLog.ts) (N1d-4): the R&S HMC8012 and HMC8041/8042/8043 logging files (notes-N1d
   §3.5, §3.6, tests T4 and T5): `isHmcLog` (the title `Rohde&Schwarz HMC80xx -Log-File`, or `#Device;…HMC80xx` with a
   `#Format;LOG` line; no `FormatId`, the text path asks it as it asks `isZnbCsv`), `HmcReader` (one linear pass: header
-  lines (`#Key;value`, `Key: value`, `#Key -----`; ≤ 1 MiB) up to the column line, then rows into `ColumnSink`; the
-  separator `;`, tab or `,` from the column line, decimal comma or point per field, quoted names, any column not
-  `Timestamp`/`Flag…` a value with its `[unit]` (`Ohm` → Ω), a non-blank flag (`clipped`) a gap, ragged lines skipped
-  and counted, `#` lines after the header kept), `hmcTimeMs` (`hh:mm:ss:mmm`, a char-code fast path), X in seconds
+  lines (`#Key;value`, `Key: value`, `#Key -----`, and the owner's quoted `"Key:"; value`, N1d-6; ≤ 1 MiB) up to the
+  column line, then rows into `ColumnSink`; the separator `;`, tab or `,` from the column line, decimal comma or point
+  per field, quoted names and title, any column not `Timestamp`/`Flag…` a value with its `[unit]` (`Ohm` → Ω), ragged
+  lines skipped and counted, `#` lines after the header kept; N1d-6: a flagged row keeps its reading, each flag text
+  (`Overrange`, `Clipped`, `clipped`; up to 7, the rest `Other flags`) a bit per row in a `Uint8Array` beside the sink
+  and at the end a digital channel of its own (unit `bit`, 0/1 values and a `DigitalTrack`, `flagChannels`), only a
+  value that is not a number a gap), `hmcTimeMs` (`hh:mm:ss:mmm`, a char-code fast path), X in seconds
   after the first row (a step back of more than 12 h adds a day), `timeOrigin` from `Date`/`#Date` and the first time
   (local, as X4), without a date seconds only, without a `Timestamp` column the logging interval; `streamHmcLog`
   (sliced, `streamWaveform` asks before the whole-text formats), `parseHmcLog` (whole text, `parseWaveformText`).
-  `sourceInfo('rsHmcLog')`: layout, separator, decimal mark, columns, rows, functions (HMC8012), time origin, flagged
-  rows, then every header field with its unit; instrument Rohde & Schwarz, model, serial (not `NO SERIAL NUMBER`),
+  `sourceInfo('rsHmcLog')`: layout, separator, decimal mark, columns, rows, functions (HMC8012), time origin,
+  `Flagged rows` (`39 (Overrange 38, Clipped 1)`, also a warning), then every header field with its unit; instrument Rohde & Schwarz, model, serial (not `NO SERIAL NUMBER`),
   firmware from `#Version`. Header counts (`Actual Count`) are compared with the rows, never allocated from.
 - [stream/tekIq.ts](../../lib/waveforms/stream/tekIq.ts) (N1d-2): `parseTiqHeader` (line 1's nine-digit offset ≤ 16 MiB, leaves of `DataDescription`/`DataSet`/`ProductSpecific` from at most the first MiB, any namespace prefix), `parseSiqHeader` (`RSASIQHT:<size>,<version>`, ≤ 1 MiB, `key:value` lines, padding skipped), `readTiqLayout`/`readSiqLayout`/`readSiqPairLayout`, every size checked before allocating (`damaged`), `streamIq` (I and Q, `ColumnSink` exact and lazy, one DataView loop per type, X = i / rate), `streamTiq`, `streamSiq`, `streamSiqPair`, `iqDataset` (format `tek-iq`, reader `tekIq`). Names: [tekIqNames.ts](../../lib/waveforms/tekIqNames.ts) (`siqPartner`, used by the page's pairing in `components/Plotter/rtbFiles.ts`). detect.ts: `tek-tiq` and `tek-siq` (family `siq` or `siqh`).
 - [stream/index.ts](../../lib/waveforms/stream/index.ts): `streamWaveform` runs `options.raw` first, a companion SIQ or RTB
@@ -88,8 +91,10 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
   block and `[End]`; Lower/Upper; noise blocks of both versions; Y/Z/H/G units and normalisation; port count from the
   rows, 10 ports, negative MA, the -360 dB floor; recognition; refusals; the ZNB CSV (manual example, decimal comma,
   power sweep, streamed).
-- [hmcLog.test.ts](../../lib/waveforms/hmcLog.test.ts) (5 tests, N1d-4): recognition and near-misses, the time
-  parser; the HMC8012 manual example (decimal comma, units, `clipped` gap, clock time); an HMC8043 across midnight,
+- [hmcLog.test.ts](../../lib/waveforms/hmcLog.test.ts) (6 tests, N1d-4, N1d-6): recognition and near-misses, the time
+  parser; the HMC8012 manual example (decimal comma, units, `clipped` as a digital channel, clock time); the owner's
+  form (quoted header into the record, LF and CRLF, padded count, two midnights across a year, `Overrange`/`Clipped`
+  channels, a non-number value a gap, streamed at 1–1 MiB chunks at f32, a count mismatch, 9 flag texts); an HMC8043 across midnight,
   streamed at 1–1 MiB chunks equal to the whole text, a Latin-1 `®`; tab, comma, typographic quotes, extra columns, no
   date, no timestamp; ragged lines, huge counts, refusals, a header past 1 MiB.
 - [detect.test.ts](../../lib/waveforms/detect.test.ts) (7 tests): every row on synthetic headers with the endianness
@@ -103,3 +108,11 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
   request check.
 - Harness: `fixtures/public-manifest.json`, `fixtures/public.mjs` (`npm run public`), `check-formats.mjs` (in
   `npm run check`), `ui-formats.mjs` (areas `formats`, `formatsnb`); see modules-harness.md and modules-harness-ui.md.
+- `ui-realfiles.mjs` (N1d-6): areas `realfiles` and `realfilesnb` (`UI_ONLY=realfiles,realfilesnb`), the owner's files
+  by exact path (`MEAS` of `fixtures/make-rtb-excerpts.mjs`; SKIP each one missing): B0.CSV gives one dataset of every
+  row, the traces DCV [V], Overrange and Clipped [bit], `xTimeOrigin` the header date and first row, and its info
+  dialog "Rohde & Schwarz HMC8012", reader `rsHmcLog`, the rows and the header fields (Date, Start/Stop Time, ADC
+  Rate, AC Filter, Input Imp., Mode, Logging Interval in s, Actual Count, Flagged rows) equal to a plain split of the
+  file; WFMSS01_VIS.CSV gives one dataset of 125 000 rows, traces C3 and C4 [V], and Send to FFT › Advanced ›
+  Differential pair (all samples) opens a new FFT page with Diff (C3 − C4), the CM monitor, 125 000 samples and
+  "Differential pair: C3 − C4". `realfilesnb`: the dialog's and the send dialog's words and the FFT note in Norwegian.

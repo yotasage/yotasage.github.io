@@ -231,7 +231,8 @@ like the ZNB CSV), streamed in slices; header lines into `sourceInfo` (`rsHmcLog
 HMC8043" with serial and firmware); `U1[V]`…, `DCV[V]`… as channels with units; `hh:mm:ss:mmm` as clock time: X in
 seconds after the first row, a step back of more than 12 h adds a day (smaller ones are kept and warned about), the
 header's `Date`/`#Date` with the first time is the dataset's local `timeOrigin` (X4), so the X axis shows clock
-times; without a date X is seconds only. `clipped` (any non-blank flag) makes the row a gap.
+times; without a date X is seconds only. `clipped` (any non-blank flag) made the row a gap (until N1d-6: now a digital
+channel beside the kept reading).
 
 **Checks.** 5 unit tests; `check-hmclog.mjs` (10 synthetic logs, 202 340 rows, exact; 9 hostile); ui `formats` opens
 the synthetic HMC8043 log. The 200 000-row log streams in about 0.13 s in Node.
@@ -242,3 +243,39 @@ column line is quoted; the decimal mark per language setting; the TXT layout (th
 `Key: value` and `#Key;value`, extra columns and a trailing separator, but a space-separated TXT is not read); the
 `®` byte; what an over-range value field holds (a non-number becomes a gap with a warning); whether the HMC804x adds
 power columns or a flag; and the `Actual Count` against the rows read (a mismatch is a warning).
+
+## N1d-6: the owner's real files (2026-12-07)
+
+**What differed from the manual** (§3.5) in the owner's HMC8012 logs `B0.CSV` and `A0.CSV` (test-files.md): the title
+is in quotes (`"Rohde&Schwarz HMC8012 -Log-File"`), so neither `isHmcLog` nor the reader recognised the file and it
+opened through the plain CSV reader as one column named after the title; the header lines are `"Date:"; 2026-12-05`
+(key and colon inside the quotes, a space before the value), the settings `#Key;value` (not `#Key: value`), section
+lines `"Measurement Settings:"` in quotes, `"Actual Count:";140074        ;` padded with spaces and a trailing `;`,
+LF and CRLF mixed, and the column line `"DCV[V];Flag;Timestamp";` (quoted, then `;`). The flag is `Overrange ` or
+`Clipped ` (trailing space; not the manual's `clipped`), always with a number in the value field; a blank flag is an
+empty field. Values use a decimal point.
+
+**Fixed** in `lib/waveforms/hmcLog.ts`: the title and header keys are unquoted (a trailing colon dropped), values
+lose the padding and trailing separators, a quoted section line is no field. **Flags** (coordinator's decision,
+2026-12-07): a flagged row keeps its reading; each flag text gets a digital channel named after it (`Overrange`,
+`Clipped`; unit `bit`, 1 on its rows, with a transition track; up to 7 texts, more share `Other flags`), the record's
+`Flagged rows` says `39 (Overrange 38, Clipped 1)` and a warning gives the same count; only a value that is not a
+number is a gap. The synthetic manual example's `clipped` rows now keep their numbers too. With digital channels the
+plot opens in the digital layout (DCV in an analog lane, the flags as lanes), as a mixed-signal scope file does.
+
+**The RTB2004 two-channel CSV** `WFMSS01_VIS.CSV` was already right: one dataset, C3 and C4 in V over s, 125 000 rows,
+the times on the 4.8 ns grid exactly (the scope prints its own rounding near 0 as `7.177612E-20`), stored as a
+uniform axis (max error 1.4e-19 s). The single-channel RTB CSV has no instrument guess either, so none was added.
+
+**Numbers** (independent plain split in the harness, every row): B0.CSV 140 074 rows = Actual Count, first
+−2.997893 V at 2026-12-05 23:18:38.997, last −2.313444 V at 2026-12-07 14:13:11.996 (X 140 072.999 s), midnights at
+rows 2482 (X 2482 s) and 88 882 (X 88 882 s), 39 flagged (Overrange 38, Clipped 1). A0.CSV 141 046 rows = Actual
+Count, first −3.066519 V at 2026-12-05 14:59:32.997, last −3.747308 V at 2026-12-07 06:10:17.994 (X 141 044.997 s),
+midnights at rows 32 428 and 118 828, 706 flagged (Clipped 2, Overrange 704). Each streams in about 30 ms in Node.
+The logger's clock drifts about 1 ms a day against its 1.000 s interval (`:997` → `:994`); no step back.
+
+**Checks.** hmcLog.test.ts (6 tests: the owner's form across two midnights and a year, flags, a non-number value,
+streamed at f32, 9 flag texts); `check-hmclog.mjs` (the synthetic set gains the owner's form; B0 and A0 whole,
+streamed and through the core); `check-rtb.mjs` (WFMSS01_VIS.CSV); ui `realfiles`/`realfilesnb` (B0's traces, time
+origin and info dialog; WFMSS01_VIS's two traces and a Differential pair C3 − C4 sent to the FFT tool, 125 000
+samples, Diff with the CM monitor).

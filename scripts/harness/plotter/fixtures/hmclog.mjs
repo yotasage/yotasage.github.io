@@ -1,7 +1,8 @@
 // N1d-4: synthetic R&S HMC8012 (multimeter) and HMC804x (power supply) logging files, written from the manuals'
 // examples (docs/plotter/notes-N1d.md §3.5, §3.6), with the truth each was written from: X as seconds after the first
 // row (clock time, the day added after midnight), the time origin (the header's local date and the first time), every
-// value as the number its text means, units and header fields. Used by check-hmclog.mjs, ui-formats.mjs and generate.mjs.
+// value as the number its text means, units and header fields; a flagged row keeps its reading and each flag text is a
+// digital channel (N1d-6). Used by check-hmclog.mjs, ui-formats.mjs and generate.mjs.
 
 const DAY = 86_400_000;
 const pad = (n, w) => String(n).padStart(w, '0');
@@ -17,10 +18,12 @@ function lcg(seed) {
 /**
  * A log: `kind` 'dmm' (HMC8012 title and `Key: value` lines) or 'psu' (`#Key;value`), `model`, `columns`
  * [{ name, unit, digits, scale }], `rows`, `start` (ms after midnight), `stepMs`, `date` [y, m, d] or null, `dc`
- * (decimal comma), `flagEvery` (a `clipped` flag every n rows, dmm), `sep`.
+ * (decimal comma), `flagEvery` (a `clipped` flag every n rows, dmm), `sep`, `owner` (dmm: the form of the owner's
+ * HMC8012, N1d-6: quoted title and `"Key:"; value` lines, `#Key;value` settings, `"Actual Count:";n        ;`, the
+ * column line `"…";`, flags `Overrange ` every `flagEvery` rows and `Clipped ` every `clipEvery`, blank flags empty).
  */
 export function hmcLogCase(o) {
-  const { name, kind, model, columns, rows, start, stepMs, date = [2026, 12, 7], dc = false, flagEvery = 0, sep = ';', seed = 1 } = o;
+  const { name, kind, model, columns, rows, start, stepMs, date = [2026, 12, 7], dc = false, flagEvery = 0, clipEvery = 0, sep = ';', seed = 1, owner = false } = o;
   const rnd = lcg(seed);
   const num = (v, digits) => {
     const t = v.toFixed(digits);
@@ -30,7 +33,14 @@ export function hmcLogCase(o) {
   const fields = {};
   const dateText = date ? `${date[0]}-${pad(date[1], 2)}-${pad(date[2], 2)}` : null;
   const stop = start + (rows - 1) * stepMs;
-  if (kind === 'dmm') {
+  if (kind === 'dmm' && owner) {
+    head.push(`"Rohde&Schwarz ${model} -Log-File"`);
+    if (dateText) head.push(`"Date:"; ${dateText}`);
+    head.push(`"Start Time:"; ${clock(start)}`, `"Stop Time:"; ${clock(stop % DAY)}`, '', '"Measurement Settings:"', '#ADC Rate;Slow', '#AC Filter;------', '#Input Imp.;10M', '', '', '"Logging Settings:"', '#Mode;Unlimited', `#Logging Interval[s];${(stepMs / 1000).toFixed(3)}`, '#Specified Logging Count;------', '#Specified Logging Time[s];------', '', `"Actual Count:";${String(rows).padEnd(14)};`, '', '');
+    head.push(`"${[...columns.map((c) => `${c.name}[${c.unit}]`), 'Flag', 'Timestamp'].join(';')}";`);
+    Object.assign(fields, { 'ADC Rate': 'Slow', 'AC Filter': '------', 'Input Imp.': '10M', Mode: 'Unlimited', 'Actual Count': String(rows), 'Start Time': clock(start), Layout: 'R&S HMC8012 log', Functions: columns.map((c) => c.name).join(', ') });
+    if (dateText) fields.Date = dateText;
+  } else if (kind === 'dmm') {
     head.push(`Rohde&Schwarz ${model} -Log-File`);
     if (dateText) head.push(`Date: ${dateText}`);
     head.push(`Start Time: ${clock(start)}`, `Stop Time: ${clock(stop % DAY)}`, 'Measurement Settings:', '#ADC Rate: Fast', '#AC Filter: ------', '#Input Imp.: 10M', 'Logging Settings:', '#Mode;Unlimited', `#Logging Interval[s];${(stepMs / 1000).toFixed(3)}`, '#Specified Logging Count ------', '#Specified Logging Time[s] -----', `Actual Count: ${rows}`);
@@ -50,6 +60,9 @@ export function hmcLogCase(o) {
   const lines = head.map((l) => (sep === ';' ? l : l.replace(/;/g, sep)));
   const x = new Float64Array(rows);
   const values = columns.map(() => new Float64Array(rows));
+  // The flag texts in the order first written, each with its 0/1 column (the reader's digital channels).
+  const flagCols = new Map();
+  let flagged = 0;
   let day = 0;
   let prev = start;
   for (let r = 0; r < rows; r++) {
@@ -58,14 +71,19 @@ export function hmcLogCase(o) {
     if (tod < prev) day += DAY;
     prev = tod;
     x[r] = (day + tod - start) / 1000;
-    const clipped = flagEvery > 0 && r % flagEvery === flagEvery - 1;
+    const flag = clipEvery > 0 && r % clipEvery === clipEvery - 1 ? 'Clipped' : flagEvery > 0 && r % flagEvery === flagEvery - 1 ? (owner ? 'Overrange' : 'clipped') : '';
     const f = columns.map((c, k) => {
       const v = c.scale * (Math.sin(r / 37 + k) + 0.25 * (rnd() - 0.5));
       const t = num(v, c.digits);
-      values[k][r] = clipped ? Number.NaN : Number(t.replace(',', '.'));
+      values[k][r] = Number(t.replace(',', '.'));
       return t;
     });
-    if (kind === 'dmm') f.push(clipped ? 'clipped' : ' ');
+    if (flag) {
+      if (!flagCols.has(flag)) flagCols.set(flag, new Float64Array(rows));
+      flagCols.get(flag)[r] = 1;
+      flagged++;
+    }
+    if (kind === 'dmm') f.push(flag ? (owner ? `${flag} ` : flag) : owner ? '' : ' ');
     f.push(stamp(tod));
     lines.push(f.join(sep));
   }
@@ -73,7 +91,16 @@ export function hmcLogCase(o) {
   return {
     name,
     text: `${lines.join('\r\n')}\r\n`,
-    want: { x, timeOrigin, channels: columns.map((c, k) => ({ name: c.name, unit: c.unit === 'Ohm' ? 'Ω' : c.unit, values: values[k] })), fields, model, clipped: flagEvery > 0 ? Math.floor(rows / flagEvery) : 0, days: day / DAY },
+    want: {
+      x,
+      timeOrigin,
+      channels: [...columns.map((c, k) => ({ name: c.name, unit: c.unit === 'Ohm' ? 'Ω' : c.unit, kind: 'analog', values: values[k] })), ...[...flagCols].map(([t, v]) => ({ name: t, unit: 'bit', kind: 'digital', values: v }))],
+      fields,
+      model,
+      flagged,
+      flags: [...flagCols].map(([t, v]) => `${t} ${v.reduce((a, b) => a + b, 0)}`).join(', '),
+      days: day / DAY,
+    },
   };
 }
 
@@ -91,6 +118,7 @@ export function hmcLogSet() {
     hmcLogCase({ name: 'hmc8043-comma.csv', kind: 'psu', model: 'HMC8043', columns: PSU3, rows: 250, start: 30_000_000, stepMs: 100, dc: true, seed: 7 }),
     hmcLogCase({ name: 'hmc8041-midnight.csv', kind: 'psu', model: 'HMC8041', columns: PSU3.slice(0, 2), rows: 400, start: DAY - 120_250, stepMs: 500, date: [2026, 12, 31], seed: 8 }),
     hmcLogCase({ name: 'hmc8042-long.csv', kind: 'psu', model: 'HMC8042', columns: PSU3.slice(0, 4), rows: 200_000, start: 43_200_000, stepMs: 5, seed: 9 }),
+    hmcLogCase({ name: 'hmc8012-owner-form.csv', kind: 'dmm', model: 'HMC8012', columns: [{ name: 'DCV', unit: 'V', digits: 6, scale: 3 }], rows: 3000, start: DAY - 600_003, stepMs: 49_999, date: [2026, 12, 5], flagEvery: 41, clipEvery: 997, owner: true, seed: 12 }),
     hmcLogCase({ name: 'hmc8042-tab.txt', kind: 'psu', model: 'HMC8042', columns: PSU3.slice(0, 4), rows: 90, start: 7_200_000, stepMs: 1000, sep: '\t', seed: 10 }),
   ];
 }
