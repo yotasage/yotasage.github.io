@@ -16,12 +16,16 @@
  *   text field the unit of its other fields; a struct `Units` of texts the unit of each field of the same name beside
  *   it (`s.Units.v` for `s.v`); `t_unit` the unit of X.
  * - Scalars and texts go into the dataset info dialog's fields (with the header text and what was not read).
+ *
+ * N1c-1: `mapMatParts` applies these rules to the parts of any reader (MATLAB v7.3 and HDF5 in ./hdf5.ts, with units,
+ * time-axis scalars and dimension scales from HDF5 attributes added; docs/plotter/notes-N1c.md).
  */
 
+import { FORMAT_NAMES } from '../detect';
 import { checkCount, checkValues, storedValueBytes, waveformLimits, type StoragePrecision } from '../limits';
-import { type DataRef, eachValues, type Mat5Array, matNotRead, scanMat5, CLASS_NAMES } from '../mat5';
+import { type DataRef, eachValues, type Mat5Array, type Mat5Skipped, matNotRead, scanMat5, CLASS_NAMES } from '../mat5';
 import { sourceField, sourceInfo, type SourceField } from '../sourceInfo';
-import { basenameNoExt, type DigitalTrack, makeWaveformId, type ParseOptions, type WaveformChannel } from '../types';
+import { basenameNoExt, type DigitalTrack, makeWaveformId, type ParseOptions, type WaveformChannel, type WaveformFormat } from '../types';
 import type { StreamedRead } from './csv';
 import { type ByteSource, type StreamControl, Ticker } from './source';
 import { axisName } from './tekCommon';
@@ -29,14 +33,16 @@ import { axisName } from './tekCommon';
 const TIME_NAMES = /^(t|time)$/i;
 const X_NAMES = /^x$/i;
 const RATE_NAMES = /^(fs|samplerate|sample_rate|samplingrate|sampling_rate|srate)$/i;
-const STEP_NAMES = /^(dt|ts|t_s|sampleinterval|sample_interval|deltat|delta_t)$/i;
-const START_NAMES = /^(t0|tstart|t_start|starttime|start_time)$/i;
+// N1c-1: also the names scope and DAQ files give their attributes (NI `wf_increment`/`wf_start_offset`, the SCPI
+// `XINCrement`/`XORigin` of Keysight and Tektronix exports, LeCroy's `HORIZ_INTERVAL`/`HORIZ_OFFSET`).
+const STEP_NAMES = /^(dt|ts|t_s|sampleinterval|sample_interval|deltat|delta_t|wf_increment|x_?increment|horiz_interval)$/i;
+const START_NAMES = /^(t0|tstart|t_start|starttime|start_time|wf_start_offset|x_?origin|horiz_offset)$/i;
 const UNIT_OF = /^(.+?)_?units?$/i;
 
 /** One series of an array: `count` values from `from` (a vector or a column), or row `row` of `rows`. */
-interface Series {
+export interface Series<R = DataRef> {
   label: string;
-  arr: Mat5Array;
+  arr: Mat5Array<R>;
   from: number;
   len: number;
   /** Row mode: the matrix's row count and this series' row. */
@@ -44,18 +50,60 @@ interface Series {
   row?: number;
 }
 
-type ArrayOut = Float64Array | Float32Array;
+export type ArrayOut = Float64Array | Float32Array;
 
-function seriesOf(a: Mat5Array): Series[] | string {
+/** How a series is named: MATLAB's `M(:,k)` / `M(k,:)` (1-based), or NumPy's `M[:, k]` / `M[k, :]` for HDF5. */
+export type SeriesStyle = 'matlab' | 'numpy';
+
+/**
+ * The series of an array (`dims` column-major, as MATLAB gives them; an HDF5 dataset's shape reversed). Samples run
+ * along the longer side; more than two non-singleton dimensions are not read (the reason is returned).
+ */
+export function seriesOf<R>(a: Mat5Array<R>, style: SeriesStyle = 'matlab'): Series<R>[] | string {
   const big = a.dims.filter((d) => d > 1);
-  if (big.length > 2) return `a ${a.dims.join('×')} array`;
+  if (big.length > 2) return `a ${(style === 'numpy' ? [...a.dims].reverse() : a.dims).join('×')} array`;
   const r = a.dims[0];
   const c = a.numel / r;
   if (r === 1 || c === 1) return [{ label: a.path, arr: a, from: 0, len: a.numel }];
-  const out: Series[] = [];
-  if (r >= c) for (let k = 0; k < c; k++) out.push({ label: `${a.path}(:,${k + 1})`, arr: a, from: k * r, len: r });
-  else for (let k = 0; k < r; k++) out.push({ label: `${a.path}(${k + 1},:)`, arr: a, from: 0, len: c, rows: r, row: k });
+  const out: Series<R>[] = [];
+  // For NumPy's C order the reversed dims make MATLAB's column k NumPy's row k and MATLAB's row k NumPy's column k.
+  const col = (k: number) => (style === 'numpy' ? `${a.path}[${k}, :]` : `${a.path}(:,${k + 1})`);
+  const row = (k: number) => (style === 'numpy' ? `${a.path}[:, ${k}]` : `${a.path}(${k + 1},:)`);
+  if (r >= c) for (let k = 0; k < c; k++) out.push({ label: col(k), arr: a, from: k * r, len: r });
+  else for (let k = 0; k < r; k++) out.push({ label: row(k), arr: a, from: 0, len: c, rows: r, row: k });
   return out;
+}
+
+/** Reads the values of a file's parts (MATLAB v5 from the elements, HDF5 through h5wasm). */
+export interface MatValues<R> {
+  /** The first value of a part (its real part, or the member `ref` names). */
+  scalar(ref: R): Promise<number>;
+  /** A whole series into `out[0…s.len)`. */
+  series(s: Series<R>, ref: R, out: ArrayOut): Promise<void>;
+}
+
+/** A file's parts and what the mapper needs besides (N1c-1: shared by MATLAB v5, v7.3 and HDF5). */
+export interface MatParts<R> {
+  format: WaveformFormat;
+  /** `sourceInfo`'s reader name. */
+  reader: string;
+  /** The format's name for messages (`FORMAT_NAMES`). */
+  formatName: string;
+  arrays: Mat5Array<R>[];
+  skipped: Mat5Skipped[];
+  /** The header's fields, shown first in the info dialog. */
+  fields: SourceField[];
+  /** The separator between a part's parent and its name (`.` for MATLAB, `/` for HDF5). */
+  sep: string;
+  style: SeriesStyle;
+  byteOrder: 'little' | 'big';
+  values: MatValues<R>;
+  /** Units known from elsewhere (HDF5 attributes), by part path; `<group>.*` for every part of a group. */
+  units?: Map<string, string>;
+  /** Named scalars known from elsewhere (HDF5 attributes), after the file's scalar variables. */
+  scalars?: [string, number][];
+  /** Paths of parts tried first as X (HDF5 dimension scales). */
+  xFirst?: string[];
 }
 
 const fmtNum = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(15))));
@@ -63,35 +111,50 @@ const fmtNum = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v
 export async function streamMat5(source: ByteSource, filename: string, options: ParseOptions & { precision?: StoragePrecision } = {}, control: StreamControl = {}): Promise<StreamedRead> {
   const ticker = new Ticker(control);
   const f = await scanMat5(source, filename, ticker);
-  const runLabel = options.runLabel || basenameNoExt(filename);
-  const warnings: string[] = [];
-  const lim = waveformLimits();
-
-  /** One value of a scalar array (real part). */
-  const scalar = async (ref: DataRef) => {
-    let v = NaN;
-    await eachValues(source, ref, f.le, 0, 1, ticker, (vals) => (v = vals[0]));
-    return v;
+  const values: MatValues<DataRef> = {
+    async scalar(ref) {
+      let v = NaN;
+      await eachValues(source, ref, f.le, 0, 1, ticker, (vals) => (v = vals[0]));
+      return v;
+    },
+    async series(s, ref, out) {
+      if (s.rows === undefined) {
+        await eachValues(source, ref, f.le, s.from, s.len, ticker, (v, first, n) => out.set(n === v.length ? v : v.subarray(0, n), first - s.from));
+        return;
+      }
+      const rows = s.rows;
+      const row = s.row as number;
+      await eachValues(source, ref, f.le, 0, s.arr.numel, ticker, (v, first, n) => {
+        for (let j = (row - (first % rows) + rows) % rows; j < n; j += rows) out[((first + j) / rows) | 0] = v[j];
+      });
+    },
   };
-  /** A whole series as float64. */
-  const readSeries = async (s: Series, ref: DataRef, out: ArrayOut) => {
-    if (s.rows === undefined) {
-      await eachValues(source, ref, f.le, s.from, s.len, ticker, (v, first, n) => out.set(n === v.length ? v : v.subarray(0, n), first - s.from));
-      return;
-    }
-    const rows = s.rows;
-    const row = s.row as number;
-    await eachValues(source, ref, f.le, 0, s.arr.numel, ticker, (v, first, n) => {
-      for (let j = (row - (first % rows) + rows) % rows; j < n; j += rows) out[((first + j) / rows) | 0] = v[j];
-    });
-  };
-
-  // Units from text variables, scalars and texts as fields.
-  const units = new Map<string, string>();
   const fields: SourceField[] = [];
   if (f.header) fields.push(sourceField('Header', f.header));
   fields.push(sourceField('Saved as', f.compressed ? 'MATLAB 7 (-v7, compressed)' : 'MATLAB 5/6 (-v6, not compressed)'));
-  const series: Series[] = [];
+  return mapMatParts(
+    { format: 'mat5', reader: 'mat5', formatName: FORMAT_NAMES.mat5, arrays: f.arrays, skipped: f.skipped, fields, sep: '.', style: 'matlab', byteOrder: f.le ? 'little' : 'big', values },
+    filename,
+    options,
+    ticker
+  );
+}
+
+/** Makes a dataset of a file's parts by the rules of this file's comment (MATLAB v5, v7.3 and HDF5 alike). */
+export async function mapMatParts<R>(f: MatParts<R>, filename: string, options: ParseOptions & { precision?: StoragePrecision }, ticker: Ticker): Promise<StreamedRead> {
+  const runLabel = options.runLabel || basenameNoExt(filename);
+  const warnings: string[] = [];
+  const lim = waveformLimits();
+  const sep = f.sep;
+  const join = (parent: string | undefined, name: string) => (parent ? `${parent}${sep}${name}` : name);
+  const unitsGroup = new RegExp(`^(?:(.*)${sep === '.' ? '\\.' : sep})?units?$`, 'i');
+  const scalar = (ref: R) => f.values.scalar(ref);
+  const readSeries = (s: Series<R>, ref: R, out: ArrayOut) => f.values.series(s, ref, out);
+
+  // Units from text variables, scalars and texts as fields.
+  const units = new Map<string, string>();
+  const fields: SourceField[] = [...f.fields];
+  const series: Series<R>[] = [];
   const scalars = new Map<string, number>();
   for (const a of f.arrays) {
     if (a.cls === 4) {
@@ -100,18 +163,18 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
       const m = UNIT_OF.exec(a.name);
       const u = text.trim();
       if (u && u.length <= 32 && !u.includes(';')) {
-        const group = a.parent ? /^(?:(.*)\.)?units?$/i.exec(a.parent) : null;
-        if (group) units.set(group[1] ? `${group[1]}.${a.name}` : a.name, u);
+        const group = a.parent ? unitsGroup.exec(a.parent) : null;
+        if (group) units.set(join(group[1], a.name), u);
         else if (/^units?$/i.test(a.name)) units.set(`${a.parent ?? ''}.*`, u);
-        else if (m) units.set(a.parent ? `${a.parent}.${m[1]}` : m[1], u);
+        else if (m) units.set(join(a.parent, m[1]), u);
       }
       continue;
     }
     if (a.numel === 0) continue;
     if (a.numel === 1) {
-      const re = await scalar(a.real as DataRef);
+      const re = await scalar(a.real as R);
       if (a.complex) {
-        const im = await scalar(a.imag as DataRef);
+        const im = await scalar(a.imag as R);
         fields.push(sourceField(a.path, `${fmtNum(re)} ${im < 0 ? '−' : '+'} ${fmtNum(Math.abs(im))}i`));
       } else {
         fields.push(sourceField(a.path, a.logical ? (re ? 'true' : 'false') : fmtNum(re)));
@@ -119,18 +182,20 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
       }
       continue;
     }
-    const s = seriesOf(a);
+    const s = seriesOf(a, f.style);
     if (typeof s === 'string') {
       f.skipped.push({ path: a.path, why: s });
       continue;
     }
     series.push(...s);
   }
-  const unitOf = (a: Mat5Array) => units.get(a.path) ?? units.get(`${a.parent ?? ''}.*`) ?? '';
+  for (const [k, u] of f.units ?? []) if (!units.has(k)) units.set(k, u);
+  for (const [k, v] of f.scalars ?? []) if (!scalars.has(k)) scalars.set(k, v);
+  const unitOf = (a: Mat5Array<R>) => units.get(a.path) ?? units.get(`${a.parent ?? ''}.*`) ?? '';
 
   // X: a time vector, a rising first column, or the sample index (with a rate when one is given).
   let x: Float64Array | null = null;
-  let xSeries: Series | null = null;
+  let xSeries: Series<R> | null = null;
   let xName = 'Sample';
   let xUnit = '';
   let rateHz: number | undefined;
@@ -140,17 +205,29 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
     for (let i = 1; i < v.length; i++) if (strict ? !(v[i] > v[i - 1]) : !(v[i] >= v[i - 1])) return false;
     return true;
   };
-  const real = (s: Series) => !s.arr.complex && !s.arr.logical && s.rows === undefined;
-  const named = [...series.filter((s) => real(s) && s.arr.numel === s.len && TIME_NAMES.test(s.arr.name)), ...series.filter((s) => real(s) && s.arr.numel === s.len && X_NAMES.test(s.arr.name))];
+  const real = (s: Series<R>) => !s.arr.complex && !s.arr.logical && s.rows === undefined;
+  const vector = (s: Series<R>) => real(s) && s.arr.numel === s.len;
+  const first = f.xFirst ?? [];
+  // A shallower part first (`t` before `s.t`), so the file's order (HDF5 lists names alphabetically) does not decide.
+  const depth = (s: Series<R>) => s.arr.path.split(/[./{(]/).length;
+  const byDepth = (list: Series<R>[]) => list.sort((a, b) => depth(a) - depth(b));
+  const named = [
+    ...series.filter((s) => vector(s) && first.includes(s.arr.path)),
+    ...byDepth(series.filter((s) => vector(s) && TIME_NAMES.test(s.arr.name))),
+    ...byDepth(series.filter((s) => vector(s) && X_NAMES.test(s.arr.name))),
+  ];
   for (const s of named) {
+    checkCount('rows', s.len, lim.maxRows);
     const v = new Float64Array(s.len);
-    await readSeries(s, s.arr.real as DataRef, v);
+    await readSeries(s, s.arr.real as R, v);
     if (vectorOK(v, false)) {
       x = v;
       xSeries = s;
       // Only a unit named for X itself (`t_unit`, `Units.time`): a struct's `unit` field is its channels' unit.
       const u = units.get(s.arr.path) ?? '';
       if (TIME_NAMES.test(s.arr.name)) [xName, xUnit] = u ? axisName(u) : ['Time', 's'];
+      // A dimension scale keeps its own name unless its unit says time or frequency.
+      else if (first.includes(s.arr.path)) [xName, xUnit] = u && axisName(u)[0] !== 'X' ? axisName(u) : [s.label, u];
       else [xName, xUnit] = [s.label, u];
       break;
     }
@@ -159,8 +236,9 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
   if (!x) {
     for (const s of series) {
       if (!real(s) || s.from !== 0 || s.arr.numel !== 2 * s.len) continue;
+      checkCount('rows', s.len, lim.maxRows);
       const v = new Float64Array(s.len);
-      await readSeries(s, s.arr.real as DataRef, v);
+      await readSeries(s, s.arr.real as R, v);
       if (vectorOK(v, true)) {
         x = v;
         xSeries = s;
@@ -193,7 +271,7 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
   }
   if (kept.length === 0) {
     const why = f.skipped.length ? f.skipped.slice(0, 4).map((s) => `${s.why} (${s.path})`).join(', ') : f.arrays.length ? 'only scalars and text' : 'no variables';
-    throw matNotRead(filename, why);
+    throw matNotRead(filename, why, f.formatName);
   }
 
   const names: string[] = [];
@@ -226,7 +304,7 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
   let classes = new Set<string>();
   for (const s of kept) {
     classes.add(s.arr.logical ? 'logical' : CLASS_NAMES[s.arr.cls]);
-    const parts: [string, DataRef][] = s.arr.complex ? [[`real(${s.label})`, s.arr.real as DataRef], [`imag(${s.label})`, s.arr.imag as DataRef]] : [[s.label, s.arr.real as DataRef]];
+    const parts: [string, R][] = s.arr.complex ? [[`real(${s.label})`, s.arr.real as R], [`imag(${s.label})`, s.arr.imag as R]] : [[s.label, s.arr.real as R]];
     for (const [name, ref] of parts) {
       const id = makeWaveformId('ch', `${runLabel}:${name}`);
       if (s.arr.logical) {
@@ -252,17 +330,17 @@ export async function streamMat5(source: ByteSource, filename: string, options: 
   const fieldsOut = fields.slice(0, 64);
   return {
     ds: {
-      id: options.id || makeWaveformId('ds', `${filename}:mat5:${n}`),
+      id: options.id || makeWaveformId('ds', `${filename}:${f.format}:${n}`),
       name: filename,
       runLabel,
-      format: 'mat5',
+      format: f.format,
       x,
       xName,
       xUnit,
       ...(rateHz !== undefined ? { sampleRateHz: rateHz } : {}),
       channels,
       warnings,
-      sourceInfo: sourceInfo('mat5', fieldsOut, { byteOrder: f.le ? 'little' : 'big', dataFormat: [...classes].join(', ') }),
+      sourceInfo: sourceInfo(f.reader, fieldsOut, { byteOrder: f.byteOrder, dataFormat: [...classes].join(', ') }),
     },
     skipped: { malformed: 0, empty: 0, first: null },
   };

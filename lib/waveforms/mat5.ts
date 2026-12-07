@@ -57,7 +57,8 @@ export interface DataRef {
   count: number;
 }
 
-export interface Mat5Array {
+/** One part of a file (MATLAB v5 here; MATLAB v7.3 and HDF5 in ../hdf5.ts with their own `R`). */
+export interface Mat5Array<R = DataRef> {
   /** MATLAB's own way of naming the part: `v`, `s.f`, `s(2).f`, `c{3}`. */
   path: string;
   /** The last name in the path (a field name or the variable's name). */
@@ -69,8 +70,8 @@ export interface Mat5Array {
   numel: number;
   complex: boolean;
   logical: boolean;
-  real?: DataRef;
-  imag?: DataRef;
+  real?: R;
+  imag?: R;
   text?: string;
 }
 
@@ -90,14 +91,16 @@ export interface Mat5File {
   compressed: boolean;
 }
 
+const article = (format: string) => (/^(HDF|[AEIOU])/.test(format) ? 'an' : 'a');
+
 /** A file whose elements do not fit together. */
-export function matDamaged(file: string, detail: string): FormatError {
-  return new FormatError('damaged', { file, format: FORMAT_NAMES.mat5, detail }, `${file} looks like a ${FORMAT_NAMES.mat5} file, but ${detail}.`);
+export function matDamaged(file: string, detail: string, format: string = FORMAT_NAMES.mat5): FormatError {
+  return new FormatError('damaged', { file, format, detail }, `${file} looks like ${article(format)} ${format} file, but ${detail}.`);
 }
 
 /** A well-formed file holding nothing the plotter reads. */
-export function matNotRead(file: string, detail: string): FormatError {
-  return new FormatError('not-read', { file, format: FORMAT_NAMES.mat5, detail }, `${file} is a ${FORMAT_NAMES.mat5} file, but it holds ${detail}, which the plotter cannot read yet.`);
+export function matNotRead(file: string, detail: string, format: string = FORMAT_NAMES.mat5): FormatError {
+  return new FormatError('not-read', { file, format, detail }, `${file} is ${article(format)} ${format} file, but it holds ${detail}, which the plotter cannot read yet.`);
 }
 
 /** Bytes of the file or of an inflated element, read from `base` on. */

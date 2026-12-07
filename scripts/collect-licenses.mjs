@@ -169,6 +169,31 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 
+// h5wasm (NIST) and the HDF5 library compiled into it, served unmodified from public/h5wasm (copy-h5wasm-assets.mjs)
+// and loaded by URL when an HDF5 or MATLAB v7.3 file is opened, so the scan above need not see it. NIST's notice asks to
+// keep it intact and to acknowledge NIST. The package's LICENSE.txt holds HDF5's licence as of 1.14 and points to
+// COPYING_LBNL_HDF5, which it does not ship: HDF5 2.0.0's own LICENSE and that LBNL notice (from HDF5 1.14.6, the last
+// release with the file) are kept in scripts/licenses.
+const h5Dir = resolvePackage('h5wasm', root);
+if (h5Dir) {
+  const h5 = JSON.parse(readFileSync(join(h5Dir, 'package.json'), 'utf8'));
+  const hdf5Version = /HDF5-([\d.]+)-Emscripten/.exec(read(h5Dir, 'CMakeLists.txt') ?? '')?.[1] ?? '2.0.0';
+  const served = 'Served unmodified as separate files from /h5wasm/ and loaded only when an HDF5 or MATLAB v7.3 file is opened in the '
+    + 'plotter or the FFT tool. h5wasm was developed by the National Institute of Standards and Technology (NIST), the source of '
+    + `this software. Source: https://github.com/usnistgov/h5wasm/tree/v${h5.version}`;
+  for (const key of [...packages.keys()]) if (key.startsWith('h5wasm@')) packages.delete(key);
+  packages.set(`h5wasm@${h5.version}`, {
+    name: 'h5wasm', version: h5.version, license: 'NIST-PD', url: 'https://github.com/usnistgov/h5wasm', author: 'Brian B. Maranville (NIST)',
+    text: `${served}\n\n${read(h5Dir, 'LICENSE.txt')}`,
+  });
+  const lic = join(root, 'scripts', 'licenses');
+  const rule = '-'.repeat(77);
+  packages.set(`HDF5@${hdf5Version}`, {
+    name: 'HDF5 (compiled into h5wasm)', version: hdf5Version, license: 'BSD-3-Clause', url: `https://github.com/HDFGroup/hdf5/tree/${hdf5Version}`, author: 'The HDF Group',
+    text: `${served}\n\n${read(lic, 'hdf5-2.0.0-LICENSE.txt')}\n\n${rule}\nCOPYING_LBNL_HDF5\n\n${read(lic, 'hdf5-COPYING_LBNL_HDF5.txt')}`,
+  });
+}
+
 const list = [...packages.values()].sort((a, b) => a.name.localeCompare(b.name));
 // Packages without a licence file: use the licence of a package from the same repository (such as @next/env and
 // next), or the standard MIT text, which is what such packages are released under.

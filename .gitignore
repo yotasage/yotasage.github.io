@@ -39,6 +39,9 @@ yarn-error.log*
 # QR code reader (zxing-wasm), copied from node_modules on install
 /public/qr/
 
+# HDF5 library (h5wasm) for the plotter and the FFT tool, copied from node_modules on install
+/public/h5wasm/
+
 # Self-hosted Monaco Editor bundle, copied from node_modules on install
 /public/monaco/
 

@@ -11,7 +11,7 @@
 // 3. Hostile files stop before any large allocation: sizes past the end, dimension overflow, negative dimensions, long
 //    names, deep nesting, decompression bombs (output past the inner tag's size; a declared size past the cap),
 //    corrupt zlib data and checksums, truncation, data sizes that do not fit the dimensions, nested compression, the
-//    channel cap. MATLAB v7.3 files are refused with the reason.
+//    channel cap. (MATLAB v7.3 files are read by N1c-1: check-hdf5.mjs.)
 // 4. The FFT tool's `parseUploadedFile` opens a `.mat` by content; reading speed in Node.
 
 import { spawnSync } from 'node:child_process';
@@ -144,7 +144,7 @@ function compareSpec(label, ds, s, f32 = false) {
   return p;
 }
 
-function findPython() {
+export function findPython() {
   const cands = process.platform === 'win32' ? [['C:/Python314/python.exe', []], ['py', ['-3']], ['python', []]] : [['python3', []], ['python', []]];
   for (const [cmd, pre] of cands) {
     if (cmd.includes('/') && !existsSync(cmd)) continue;
@@ -332,12 +332,8 @@ async function hostileChecks() {
   }
   const cap = await limits.withWaveformLimits({ maxChannels: 8 }, () => read(matFile([num('m', [20, 9], range(180, (i) => i))]), 'cap.mat'));
   if (cap.e?.code !== 'channels') p.push(`9 columns over a cap of 8: ${cap.e?.message ?? 'read'}`);
-  const v73 = [join(REAL, 'matlab_v73.mat')].filter(existsSync);
-  for (const path of v73) {
-    const { e } = await read(readFileSync(path), basename(path));
-    if (e?.params?.problem !== 'mat73' || !/saved with -v7\.3/.test(e.message)) p.push(`${basename(path)}: ${e?.message ?? 'read'}`);
-  }
-  expect('hostile .mat files stop with the reason before any large allocation (sizes, dimensions, names, nesting, bombs, zlib, truncation, channel cap); MATLAB v7.3 is refused naming -v7.3 and HDF5', p, `${list.length + 1} hostile files${v73.length ? ', matlab_v73.mat' : ''}`);
+  // MATLAB v7.3 (HDF5) is read by N1c-1's reader: check-hdf5.mjs.
+  expect('hostile .mat files stop with the reason before any large allocation (sizes, dimensions, names, nesting, bombs, zlib, truncation, channel cap)', p, `${list.length + 1} hostile files`);
 }
 
 async function fftAndSpeed() {

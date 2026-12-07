@@ -22,9 +22,14 @@
 // LeCroy and the WavePro model (in both areas).
 // N1b-6: a synthetic MATLAB v5 .mat (compressed, a struct of channels with a time field, scalars and a text) opens with
 // scope.ch1 and scope.ch2 and every point, and its info dialog lists the scalar and text variables (in both areas).
+// N1c-1: an HDF5 file (the real py_data.h5, or one written with h5wasm's Node build) opens with run1/v in V over Time
+// and a MATLAB v7.3 .mat (the real matlab_v73.mat) with t as X and s.v, v, vs; the HDF5 library is fetched from
+// /h5wasm/ only then (and nothing from another origin), and the data worker mounted the File instead of copying it.
+// /licenses lists h5wasm with NIST's notice and the HDF5 library with its LBNL and LLNL notices.
 // "formatsnb": the card and the form in Norwegian.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { keysightBinFile, keysightBinSet, rigolOldBytes, rigolWfmBytes } from './fixtures/formats.mjs';
 import { touchstoneCase, znbCsvSet } from './fixtures/touchstone.mjs';
@@ -33,7 +38,7 @@ import { hmcLogSet } from './fixtures/hmclog.mjs';
 import { isfBytes, tekWfmBytes } from './fixtures/tek.mjs';
 import { lecroyBytes } from './fixtures/lecroy.mjs';
 import { chr, matFile, num, struct } from './fixtures/mat5gen.mjs';
-import { HERE, expect, section } from './lib.mjs';
+import { HERE, REAL, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
@@ -75,6 +80,74 @@ async function matRead(page, label) {
     /^2\.5/.test(fields.gain ?? '') && /bench 4/.test(fields.operator ?? '') ? '' : `fields ${JSON.stringify(info?.fields ?? null)}`,
   ], `${k.source}: gain ${fields.gain}, operator ${fields.operator}`);
   await page.keyboard.press('Escape');
+}
+
+/** N1c-1: an HDF5 file: the real py_data.h5, or the same layout written with h5wasm's Node build. */
+async function hdf5File() {
+  const real = join(REAL, 'py_data.h5');
+  if (existsSync(real)) return { file: { name: 'py_data.h5', mimeType: 'application/x-hdf5', buffer: readFileSync(real) }, source: 'py_data.h5 (h5py)' };
+  const h5 = await import('h5wasm/node');
+  await h5.ready;
+  const dir = join(tmpdir(), 'plotter-harness-hdf5');
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, 'ui-py_data.h5');
+  const f = new h5.File(path, 'w');
+  const g = f.create_group('run1');
+  g.create_dataset({ name: 't', data: Float64Array.from({ length: 1000 }, (_, i) => i * 1e-6) });
+  g.create_dataset({ name: 'v', data: Float64Array.from({ length: 1000 }, (_, i) => Math.sin(i / 9)) }).create_attribute('unit', 'V');
+  f.close();
+  return { file: { name: 'py_data.h5', mimeType: 'application/x-hdf5', buffer: readFileSync(path) }, source: 'synthetic (h5wasm)' };
+}
+
+async function hdf5Read(page, label, base) {
+  const urls = [];
+  const onRequest = (r) => urls.push(r.url());
+  page.context().on('request', onRequest);
+  const p = [];
+  const notes = [];
+  try {
+    const h = await hdf5File();
+    await openFiles(page, [h.file], 30000);
+    const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === 'py_data' && d.pts === 1000) ?? null, 30000, 150);
+    const c = await card(page);
+    if (c) p.push(`error card "${c.message}"`);
+    if (!ds) p.push(`no dataset py_data with 1000 points: ${JSON.stringify(await datasets(page))}`);
+    const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+    if (!panel.includes('run1/v')) p.push('run1/v not in the Data tab');
+    const info = ds ? await openInfo(page, ds.id) : null;
+    const fields = Object.fromEntries((info?.fields ?? []).map((f) => [f[0], f[1]]));
+    if (fields['run1/v@unit'] !== 'V') p.push(`fields ${JSON.stringify(info?.fields ?? null)}`);
+    await page.keyboard.press('Escape');
+    notes.push(h.source);
+    const v73 = join(REAL, 'matlab_v73.mat');
+    if (existsSync(v73)) {
+      await openFiles(page, [{ name: 'matlab_v73.mat', mimeType: 'application/octet-stream', buffer: readFileSync(v73) }], 30000);
+      const m = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === 'matlab_v73' && d.pts === 1000) ?? null, 30000, 150);
+      const c2 = await card(page);
+      if (c2) p.push(`v7.3: error card "${c2.message}"`);
+      if (!m) p.push(`no dataset matlab_v73 with 1000 points: ${JSON.stringify(await datasets(page))}`);
+      const panel2 = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+      if (!['s.v', 'vs'].every((n) => panel2.includes(n))) p.push('s.v, vs not in the Data tab');
+      notes.push('matlab_v73.mat');
+    } else notes.push('matlab_v73.mat missing (only the .h5)');
+    const modes = [];
+    for (const w of page.workers()) modes.push(await w.evaluate(() => globalThis.__plotterH5Open ?? null).catch(() => null));
+    if (!modes.includes('mounted')) p.push(`the worker did not mount the File (${JSON.stringify(modes)})`);
+  } finally {
+    page.context().off('request', onRequest);
+  }
+  const origin = new URL(base).origin;
+  if (!urls.some((u) => u === `${origin}/h5wasm/hdf5_hl.js`) || !urls.some((u) => u === `${origin}/h5wasm/hdf5_util.js`)) p.push(`h5wasm not fetched from /h5wasm/: ${urls.filter((u) => /h5|hdf/i.test(u)).join(', ') || 'none'}`);
+  const foreign = urls.filter((u) => /^https?:/.test(u) && new URL(u).origin !== origin);
+  if (foreign.length) p.push(`requests to other origins: ${foreign.join(', ')}`);
+  expect(`${label}: an HDF5 file opens with run1/v (unit V from its attribute) and a MATLAB v7.3 .mat with s.v and vs; h5wasm is fetched from /h5wasm/ only then, the worker mounts the File, nothing leaves the origin (N1c-1)`, p, notes.join(', '));
+}
+
+async function licensesRead(page, base) {
+  await page.goto(`${base}/licenses`, { waitUntil: 'load' });
+  const text = await page.evaluate(() => document.body.textContent ?? '');
+  const want = ['h5wasm', 'HDF5 (compiled into h5wasm)', 'National Institute of Standards and Technology', 'Lawrence Berkeley National Laboratory', 'Lawrence Livermore National Laboratory', 'The HDF Group'];
+  expect("licenses: /licenses lists h5wasm with NIST's notice and the HDF5 library with its HDF Group, LBNL and LLNL notices (N1c-1)", want.filter((w) => !text.includes(w)).map((w) => `missing "${w}"`), want.join(', '));
 }
 
 /** N1b-5: a LeCroy .trc (the public lecroy_2.trc from a WavePro 254HD, 100 002 points, or a synthetic one). */
@@ -376,6 +449,8 @@ export async function runFormats(browser, base) {
     ['formats:znb-csv', znbCsvRead],
     ['formats:lecroy', (p) => lecroyRead(p, 'formats')],
     ['formats:mat5', (p) => matRead(p, 'formats')],
+    ['formats:hdf5', (p) => hdf5Read(p, 'formats', base)],
+    ['formats:licenses', (p) => licensesRead(p, base)],
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a NI TDMS file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
@@ -406,6 +481,7 @@ export async function runFormatsNb(browser, base) {
     await waitFor(second.page, () => second.page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
     await lecroyRead(second.page, 'formatsnb');
     await matRead(second.page, 'formatsnb');
+    await hdf5Read(second.page, 'formatsnb', base);
   } finally {
     await closeArea('formatsnb', second.context, second.page);
   }
