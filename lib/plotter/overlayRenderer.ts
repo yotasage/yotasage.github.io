@@ -16,6 +16,7 @@ import {
 } from './interaction';
 import type { PlotLayout } from './layout';
 import { mapValueToPx } from './layoutMap';
+import { currentTrace } from './currentTrace';
 import { MONO_FONT, roundedRectPath } from './render/ctx';
 import {
   type SiteShade,
@@ -460,10 +461,7 @@ export function drawCursorSnapDots(
 ): void {
   const snapMode = cursors.snapMode ?? 'free';
   if (snapMode === 'free' || layout.isHistogram || layout.isXY) return;
-  const activeTrace =
-    traces.find((t) => t.config.id === selectedTraceId) ??
-    traces.find((t) => t.config.visible) ??
-    null;
+  const activeTrace = currentTrace(traces, selectedTraceId);
 
   const drawDot = (xVal: number, traceId: string | null | undefined, color: string, answer?: CursorSampleAnswer) => {
     if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;

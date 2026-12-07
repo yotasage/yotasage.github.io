@@ -7,6 +7,7 @@
 import { useMemo, useRef } from 'react';
 import { PageTraceResolver, type PageTrace } from '../../lib/plotter/traceResolve';
 import type { TraceConfig } from '../../lib/plotter/types';
+import { currentTrace } from '../../lib/plotter/currentTrace';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 
 export function useResolvedTraces(
@@ -20,13 +21,7 @@ export function useResolvedTraces(
     () => (resolverRef.current ??= new PageTraceResolver()).resolve(datasets, traces, waterfallOffset),
     [datasets, traces, waterfallOffset]
   );
-  const activeTrace = useMemo(
-    () =>
-      resolvedTraces.find((tr) => tr.config.id === selectedTraceId) ??
-      resolvedTraces.find((tr) => tr.config.visible) ??
-      resolvedTraces[0] ??
-      null,
-    [resolvedTraces, selectedTraceId]
-  );
+  // The current trace (lib/plotter/currentTrace.ts): the one every part of the page names (F2 fix).
+  const activeTrace = useMemo(() => currentTrace(resolvedTraces, selectedTraceId), [resolvedTraces, selectedTraceId]);
   return { resolvedTraces, activeTrace };
 }

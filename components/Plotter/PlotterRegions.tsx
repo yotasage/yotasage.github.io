@@ -71,7 +71,6 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         plotHost={c.plotHost}
         traces={c.resolvedTraces}
         activeTrace={c.activeTrace}
-        selectedTraceId={sess.selectedTraceId}
         selectedItem={ui.selectedItem}
         selectedItems={ui.selectedItems}
         figure={sess.figure}
