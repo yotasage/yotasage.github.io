@@ -8,7 +8,8 @@ How the plotter behaves. The look is in [design.md](design.md); the code behind 
 2. **Edits are undoable, the view is not** (D3). The zoom history gives back and forward for the view.
 3. **Nothing blocks.** No dialog where an inline control works; no action freezes the page (performance.md); long work shows progress and can be cancelled.
 4. **Show more as the user asks for it** (D34): Quick mode shows data, plot, cursors and export; Standard shows everything; Teaching adds short "why" notes to measurements and modes.
-5. **Friendly, short text** in EN and NB; numbers with units and SI prefixes everywhere.
+5. **No forced modes** (owner, 2026-12-07: "Do not force a mode without a chance for the user to get out of it in a reasonable way"). Whatever the plotter picks on its own (a layout such as the digital lanes, clock time on X, an alignment, the eye's unit interval, Bode lanes, a log axis) is a default, never a lock: the way back is a visible control where the change shows (a chip, a toggle on the axis or lane, a note with an action), in the menus and palette as well, and one undo step; the choice is remembered, and the plotter never switches back on its own after the visitor has chosen.
+6. **Friendly, short text** in EN and NB; numbers with units and SI prefixes everywhere.
 
 ## 2. Tools
 

@@ -247,6 +247,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   visitor waits for, it says clearly what it is doing, shows the progress where the work can be counted, and gives a
   sense of how long is left (an estimate from the rate so far). Short waits (under ~150 ms) show nothing. Plotter: step
   O3 in `docs/plotter/milestones-2.md`.
+- **No forced modes** (owner, 2026-12-07): anything a tool picks on its own (a layout, an axis kind, an alignment, a
+  unit) is a default with a visible, easy way back where the change shows, plus undo; never a mode the visitor cannot
+  leave. Plotter: ux.md §1.
 - **Lasting knowledge goes in this repo** (CLAUDE.md or `docs/`), not only in Claude's local memory, so it follows the
   repo to other machines: the owner's preferences, lessons learnt, where test files are.
 - **Large work in steps by agents** follows [docs/agent-workflow.md](docs/agent-workflow.md): steps sized so one agent
