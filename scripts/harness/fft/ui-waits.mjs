@@ -1,10 +1,11 @@
 // The FFT tool's own waits (plotter milestones-2.md O3, CLAUDE.md "Every wait is shown"), area `waits` of `npm run ui`
 // (moved in S1b from the plotter harness's ui-waits3.mjs, whose send waits stay there), in English and Norwegian:
 // - a small file: nothing shown;
-// - a 40 MB WAV (10 M float32 samples, its reads slowed as on a slow disk): "Reading waits-40MB.wav (40 MB)" with
-//   "x MB of 40 MB" rising;
-// - a long Welch analysis (75 % overlap, segments of 2^19): "Computing the Welch spectrum of …", "segment n of m"
-//   rising and (English) a first time left within a factor of two of the time it then took.
+// - a 100 MB WAV (25 M float32 samples, its reads slowed as on a slow disk): "Reading waits-100MB.wav (100 MB)" with
+//   "x MB of 100 MB" rising;
+// - a long Welch analysis (75 % overlap, 64 segments of about 1.5 M samples; about 3 s, long enough for a time left
+//   since A1a's faster FFT): "Computing the Welch spectrum of …", "segment n of m" rising and (English) a first time
+//   left within a factor of two of the time it then took.
 // A flow with a failing check runs once more (one retry for wait-based checks); the second run's rows count.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,15 +13,15 @@ import { OUT } from './lib.mjs';
 import { check, closeArea, note, openArea, shell, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'waits';
-const NAME = 'waits-40MB.wav';
+const NAME = 'waits-100MB.wav';
 const W = {
   en: {
-    read: /^Reading waits-40MB\.wav \(40 MB\)…$/, of: /^[\d.]+ (kB|MB) of 40 MB$/,
-    welch: /^Computing the Welch spectrum of waits-40MB\.wav…$/, seg: /^segment \d+ of \d+$/,
+    read: /^Reading waits-100MB\.wav \(100 MB\)…$/, of: /^[\d.]+ (kB|MB) of 100 MB$/,
+    welch: /^Computing the Welch spectrum of waits-100MB\.wav…$/, seg: /^segment \d+ of \d+$/,
   },
   nb: {
-    read: /^Leser waits-40MB\.wav \(40 MB\)…$/, of: /^[\d.]+ (kB|MB) av 40 MB$/,
-    welch: /^Beregner Welch-spekteret til waits-40MB\.wav…$/, seg: /^segment \d+ av \d+$/,
+    read: /^Leser waits-100MB\.wav \(100 MB\)…$/, of: /^[\d.]+ (kB|MB) av 100 MB$/,
+    welch: /^Beregner Welch-spekteret til waits-100MB\.wav…$/, seg: /^segment \d+ av \d+$/,
   },
 };
 
@@ -52,7 +53,7 @@ function recorder() {
 
 /**
  * Slows every file read of the page (Blob.prototype.stream) by `window.__slowRead` ms per MiB, as a slow disk: a
- * 40 MB file then takes about a second, long enough to be shown.
+ * 100 MB file at 16 ms per MiB then takes about 1.5 s, long enough to be shown.
  */
 function slowReads() {
   const orig = Blob.prototype.stream;
@@ -98,12 +99,12 @@ function leftSeconds(text) {
   return /minute|minutt/.test(text) ? 50 : null;
 }
 
-/** A mono 32-bit float WAV of 10 M samples (40 MB) at 100 MS/s: a 1.234 MHz tone with a little noise, in fixtures/out/. */
-function wav40() {
+/** A mono 32-bit float WAV of 25 M samples (100 MB) at 100 MS/s: a 1.234 MHz tone with a little noise, in fixtures/out/. */
+function bigWav() {
   mkdirSync(OUT, { recursive: true });
   const file = join(OUT, NAME);
   if (existsSync(file)) return file;
-  const n = 10_000_000;
+  const n = 25_000_000;
   const fs = 100_000_000;
   const b = Buffer.alloc(44 + 4 * n);
   b.write('RIFF', 0); b.writeUInt32LE(36 + 4 * n, 4); b.write('WAVE', 8); b.write('fmt ', 12);
@@ -145,26 +146,27 @@ async function flow(browser, base, area, w, nb) {
     const shownSmall = rec.fft.filter((f) => f.shown === 'true');
     row('a small file shows no wait', [shownSmall.length ? `shown: ${JSON.stringify(shownSmall.slice(0, 2))}` : ''], `${rec.fft.filter((f) => f.kind !== 'gone').length} waits laid out, none shown`);
 
-    // 2. The 40 MB WAV, its reads slowed to about 40 ms per MiB: MB of MB rising.
-    const file = wav40();
-    await page.evaluate(() => (window.__slowRead = 40));
+    // 2. The 100 MB WAV, its reads slowed to about 16 ms per MiB: MB of MB rising.
+    const file = bigWav();
+    await page.evaluate(() => (window.__slowRead = 16));
     const t0 = await nowMs(page);
     await input.setInputFiles(file);
-    const loaded = await waitFor(page, async () => { const d = await shell(page); return d && Number(d.full) === 10_000_000 && d.analysing === '0' ? d : null; }, 120000, 200);
+    const loaded = await waitFor(page, async () => { const d = await shell(page); return d && Number(d.full) === 25_000_000 && d.analysing === '0' ? d : null; }, 120000, 200);
     await page.evaluate(() => (window.__slowRead = 0));
     rec = await take(page);
     const reads = rec.fft.filter((f) => f.kind === 'read');
     const counts = reads.map((f) => f.count).filter(Boolean);
     const rp = nums(reads, 'pct');
-    row(`a 40 MB file says "Reading ${NAME} (40 MB)" with MB of 40 MB rising`, [
+    row(`a 100 MB file says "Reading ${NAME} (100 MB)" with MB of 100 MB rising`, [
       loaded ? '' : 'the file was not analysed',
       reads.some((f) => f.shown === 'true' && w.read.test(f.what)) ? '' : `read words ${JSON.stringify(reads.slice(0, 2))}`,
       counts.length >= 3 && counts.every((c) => w.of.test(c)) ? '' : `counts ${JSON.stringify(counts.slice(0, 4))}`,
       between(rp).length >= 3 && rising(rp) ? '' : `percentages ${JSON.stringify(rp.slice(0, 12))}`,
     ], `${counts[0]} … ${counts.at(-1)}; ${reads.length} changes in ${(((reads.at(-1)?.t ?? t0) - t0) / 1000).toFixed(1)} s`);
 
-    // 3. A long Welch analysis: 75 % overlap gives 64 segments of 590 490 samples over the 10 M (about 1 s since A1a's
-    // FFT, 2 s before).
+    // 3. A long Welch analysis: 75 % overlap gives 64 segments of about 1.5 M samples over the 25 M (about 3 s with A1a's
+    // FFT; the 10 M record of before ended in 1.1 s, too soon for a time left, which shows once a wait has run 1 s with
+    // at least 0.5 s left).
     await take(page);
     const t1 = await nowMs(page);
     await page.locator('#fft-w-ov').selectOption('0.75');
@@ -185,12 +187,7 @@ async function flow(browser, base, area, w, nb) {
       segs.length >= 3 && segs.every((c) => w.seg.test(c)) ? '' : `counts ${JSON.stringify(segs.slice(0, 4))}`,
       between(ap).length >= 3 && rising(ap) ? '' : `percentages ${JSON.stringify(ap.slice(0, 12))}`,
     ], `${((tEnd - t1) / 1000).toFixed(1)} s; ${segs[0]} … ${segs.at(-1)}; ${ap.slice(0, 3).join(', ')} … ${ap.at(-1)} %`);
-    // A time left shows once a wait has run 1 s with at least 0.5 s left (lib/waits/timeLeft.ts): an analysis that
-    // ends sooner has none to judge (a NOTE; the estimate itself is checked by lib/waits' unit tests).
-    const tooShort = !firstLeft && tEnd - t1 < 1500 + 500;
-    if (!nb && tooShort) {
-      out.push({ note: true, name: "the analysis's first time left", detail: `none due: the analysis ended in ${((tEnd - t1) / 1000).toFixed(1)} s (a time left needs 1 s run and 0.5 s left)` });
-    } else if (!nb) {
+    if (!nb) {
       row("the analysis's first time left is within a factor of two of the time it then took", [
         firstLeft ? '' : `no time left shown (${ana.length} changes, ${((tEnd - t1) / 1000).toFixed(1)} s)`,
         ratio !== null && ratio >= 0.5 && ratio <= 2 ? '' : `said ${said} s, took ${took?.toFixed(1)} s`,

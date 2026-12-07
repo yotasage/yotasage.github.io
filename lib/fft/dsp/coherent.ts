@@ -3,7 +3,8 @@
 // the tone lands exactly on a bin (no leakage) and every sample hits a distinct phase.
 // Framework-free; no UI strings. The page's "Coherent setup…" dialog is built on this.
 
-import { gcd, MAX_FFT_N } from '../metrics/analyze';
+import { gcd } from '../../dsp/tone';
+import { MAX_FFT_N } from '../metrics/analyze';
 
 // ---------------------------------------------------------------------------------------------
 // Tone frequency from level crossings

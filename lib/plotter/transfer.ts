@@ -11,8 +11,9 @@
  * response to x). The frequencies are q / (nseg·dt) for q = 1 … nseg/2 (the mean-free DC bin is left out).
  */
 
-import { fftSl } from './fftSliced';
-import { drain, sliceStep, type Sl } from './worker/sliced';
+import { fftInPlace, fftPlan } from '../dsp/fft';
+import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
+import { sliceStep, type Sl } from './worker/sliced';
 
 export const TF_MIN_SEGMENT = 16;
 export const TF_MAX_SEGMENT = 16384;
@@ -42,8 +43,8 @@ export function* transferSl(x: Float64Array, y: Float64Array, dt: number, nseg?:
   if (n < 2 * TF_MIN_SEGMENT) throw new Error(`The transfer function needs at least ${2 * TF_MIN_SEGMENT} samples.`);
   if (!(dt > 0)) throw new Error('The X values must rise for the transfer function.');
   const half = seg >>> 1;
-  const win = new Float64Array(seg);
-  for (let i = 0; i < seg; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / seg);
+  const win = generateWindow('hann', seg, DEFAULT_WINDOW_PARAMS);
+  const plan = fftPlan(seg);
   const re = new Float64Array(seg);
   const im = new Float64Array(seg);
   const sxx = new Float64Array(half + 1);
@@ -66,7 +67,7 @@ export function* transferSl(x: Float64Array, y: Float64Array, dt: number, nseg?:
       re[i] = (x[s + i] - mx) * win[i];
       im[i] = (y[s + i] - my) * win[i];
     }
-    drain(fftSl(re, im, false));
+    fftInPlace(plan, re, im);
     for (let q = 0; q <= half; q++) {
       const r = (seg - q) & (seg - 1);
       const pr = re[q];

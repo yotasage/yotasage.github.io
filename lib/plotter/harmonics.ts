@@ -15,12 +15,13 @@
  * for a record that is not coherent) and transformed in steps.
  */
 
-import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
+import { realFft, realFftPlan } from '../dsp/fft';
+import { foldFrequency, gcd } from '../dsp/tone';
+import { DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind as ResolvedWindowKind } from '../dsp/windows';
 import { computeWindowMetrics } from '../fft/dsp/windowMetrics';
-import type { ResolvedWindowKind } from '../fft/types';
 import type { Samples, Times } from './measurements';
 import { SPEC_WINDOWS } from './specConfig';
-import { fftPlan, fftPow2, indexRange, timeAt } from './spectrogram';
+import { indexRange, timeAt } from './spectrogram';
 import { drain, reportProgress, sliceStep, type Sl } from './worker/sliced';
 
 const EPS_POWER = 1e-300;
@@ -79,26 +80,6 @@ export interface HarmonicTable {
   spur: { bin: number; freq: number; dbc: number; dbfs: number | null; order: number | null } | null;
   enob: number;
   noisePower: number;
-}
-
-export function foldFreq(f: number, fs: number): { folded: number; zone: number } {
-  if (fs <= 0) return { folded: 0, zone: 1 };
-  const af = Math.abs(f);
-  const nyq = fs / 2;
-  const zone = Math.floor(af / nyq) + 1;
-  const rem = af % fs;
-  return { folded: rem <= nyq ? rem : fs - rem, zone };
-}
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
-  while (y !== 0) {
-    const t = x % y;
-    x = y;
-    y = t;
-  }
-  return x;
 }
 
 function refineLog(power: Float64Array, k: number): number {
@@ -175,7 +156,7 @@ export function harmonicTable(power: Float64Array, fs: number, n: number, window
   const harmonics: HarmonicRow[] = [];
   let pThd = 0;
   for (let h = 2; h <= count; h++) {
-    const { folded, zone } = foldFreq(h * f0, fs);
+    const { folded, zone } = foldFrequency(h * f0, fs);
     const hb = Math.max(0, Math.min(end, Math.round(folded / df)));
     let overlapped: HarmonicRow['overlapped'] = null;
     let hp = 0;
@@ -288,13 +269,11 @@ export function* harmonicsSl(x: Times, y: Samples, lo: number | undefined, hi: n
   }
   reportProgress(0.3);
   yield;
-  // The FFT on kept tables (spectrogram.ts; made in a step of their own), so no step passes about 3 ms on 2^16 points.
-  const plan = fftPlan(N);
+  // The real FFT on a kept plan (lib/dsp/fft.ts; made in a step of its own), so no step passes about 3 ms on 2^16 points.
+  const plan = realFftPlan(N);
   reportProgress(0.4);
   yield;
-  const re = buf;
-  const im = new Float64Array(N);
-  fftPow2(re, im, plan);
+  const { re, im } = realFft(plan, buf);
   reportProgress(0.8);
   yield;
   const bins = (N >>> 1) + 1;

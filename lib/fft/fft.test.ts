@@ -8,7 +8,8 @@ import { computeWelchSpectrum, computeWindowedSpectrum } from './dsp/spectrum';
 import { analyseTimeGrid, resampleSignal } from './data/timegrid';
 import { parseNpyDataset, parseTextDataset } from './data/parsers';
 import { generateBuiltinPreset } from './data/presets';
-import { analyzeDataset, createDefaultSetup, foldFrequency } from './metrics/analyze';
+import { foldFrequency } from '../dsp/tone';
+import { analyzeDataset, createDefaultSetup } from './metrics/analyze';
 import { buildPlotSpec } from './plot/engine';
 import {
   exportPlotMatplotlibZip,

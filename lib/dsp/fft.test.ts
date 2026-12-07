@@ -7,8 +7,11 @@ import {
   czt,
   fftComplex,
   fftPlan,
+  fftInPlace,
   fftReal,
   fftShape,
+  fftSmoothSl,
+  fftSmoothSlSteps,
   isSmooth,
   nextSmooth,
   prevSmooth,
@@ -85,6 +88,46 @@ describe('lib/dsp/fft: complex FFT equals the direct DFT', () => {
     assert.equal(fftPlan(1009).kind, 'bluestein');
     assert.equal(fftPlan(525).kind, 'split');
     assert.equal(fftPlan(1001).kind, 'bluestein');
+  });
+});
+
+describe('lib/dsp/fft: resumable smooth FFT', () => {
+  it('equals fftInPlace bit for bit at any work, forward and inverse, and yields as counted', () => {
+    for (const n of [2, 4, 8, 64, 96, 320, 960, 1024, 3 * 5 * 64]) {
+      for (const inverse of [false, true]) {
+        const re0 = signal(n, n + 1);
+        const im0 = signal(n, n + 2);
+        const a = re0.slice();
+        const b = im0.slice();
+        fftInPlace(fftPlan(n), a, b, inverse);
+        for (const work of [1, 7, 64, 1 << 15]) {
+          const c = re0.slice();
+          const d = im0.slice();
+          const expected = fftSmoothSlSteps(n, work, inverse);
+          let yields = 0;
+          const g = fftSmoothSl(c, d, inverse, work, () => yields++);
+          let steps = 0;
+          while (!g.next().done) steps++;
+          assert.deepEqual([c, d], [a, b], `n=${n} work=${work} inverse=${inverse}`);
+          assert.equal(yields, steps);
+          assert.equal(steps, expected, `n=${n} work=${work} inverse=${inverse}: ${steps} yields, ${expected} counted`);
+        }
+      }
+    }
+  });
+
+  it('makes a plan that is not kept in steps, and refuses lengths that are not smooth', () => {
+    const n = 2 * 3 ** 7;
+    const re = signal(n, 1);
+    const im = signal(n, 2);
+    const ref = dft(re, im);
+    const counted = fftSmoothSlSteps(n, 64);
+    let steps = 0;
+    const g = fftSmoothSl(re, im, false, 64);
+    while (!g.next().done) steps++;
+    assert.ok(relErr(re, im, ref.re, ref.im, n) < 1e-13);
+    assert.ok(Math.abs(steps - counted) <= 3 && steps > counted - 3, `${steps} yields, ${counted} counted`);
+    assert.throws(() => fftSmoothSl(new Float64Array(14), new Float64Array(14), false, 64).next());
   });
 });
 

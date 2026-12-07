@@ -146,7 +146,15 @@ export interface RealFftPlan {
   /** Packed: cos and sin of 2π k / n for k < n / 2. */
   cos: Float64Array | null;
   sin: Float64Array | null;
+  /**
+   * Packed on a smooth half and n ≤ REAL_SCRATCH_MAX: the packed input and the inner transform's work arrays (n / 2 each), kept so the
+   * many short transforms of a Welch average or a spectrogram allocate nothing (no collector pauses).
+   */
+  scratch: Float64Array[] | null;
 }
+
+/** The longest real FFT whose work arrays its plan keeps. */
+const REAL_SCRATCH_MAX = 1 << 16;
 
 function radices(n: number): (2 | 3 | 4 | 5)[] | null {
   const out: (2 | 3 | 4 | 5)[] = [];
@@ -183,11 +191,13 @@ function smoothPart(n: number): number {
   return s;
 }
 
-function buildSmooth(n: number): SmoothPlan {
+/** The smooth plan's twiddles, yielding after about `work` of them (never with `work` = Infinity). */
+function* smoothTablesSl(n: number, work: number): Generator<void, SmoothPlan, void> {
   const rs = radices(n);
   if (!rs) throw new Error(`not a smooth length: ${n}`);
   const passes: Pass[] = [];
   let len = n;
+  let done = 0;
   for (const radix of rs) {
     const m = len / radix;
     const tw = new Float64Array(2 * (radix - 1) * m);
@@ -197,11 +207,22 @@ function buildSmooth(n: number): SmoothPlan {
         tw[t] = Math.cos(a);
         tw[t + 1] = -Math.sin(a);
       }
+      done += radix - 1;
+      if (done >= work) {
+        done = 0;
+        yield;
+      }
     }
     passes.push({ radix, len, tw });
     len = m;
   }
   return { kind: 'smooth', n, passes };
+}
+
+function buildSmooth(n: number): SmoothPlan {
+  const r = smoothTablesSl(n, Infinity).next();
+  if (!r.done) throw new Error('smooth tables yielded');
+  return r.value;
 }
 
 function buildBluestein(n: number): BluesteinPlan {
@@ -254,7 +275,7 @@ let planBytes = 0;
 const PLAN_BYTES_MAX = 160 * 2 ** 20;
 
 function planSize(p: FftPlan | RealFftPlan): number {
-  if ('packed' in p) return 8 * ((p.cos?.length ?? 0) + (p.sin?.length ?? 0));
+  if ('packed' in p) return 8 * ((p.cos?.length ?? 0) + (p.sin?.length ?? 0) + (p.scratch ? 2 * p.n : 0));
   if (p.kind === 'smooth') return p.passes.reduce((s, x) => s + 8 * x.tw.length, 0);
   if (p.kind === 'bluestein') return 8 * (2 * p.n + 2 * p.m);
   return 16 * p.rootCos.length;
@@ -307,25 +328,28 @@ export function realFftPlan(n: number): RealFftPlan {
         cos[k] = Math.cos(a);
         sin[k] = Math.sin(a);
       }
-      return { n, inner: fftPlan(half), packed: true, cos, sin };
+      const inner = fftPlan(half);
+      const scratch = n <= REAL_SCRATCH_MAX && inner.kind === 'smooth' ? [0, 1, 2, 3].map(() => new Float64Array(half)) : null;
+      return { n, inner, packed: true, cos, sin, scratch };
     }
-    return { n, inner: fftPlan(n), packed: false, cos: null, sin: null };
+    return { n, inner: fftPlan(n), packed: false, cos: null, sin: null, scratch: null };
   });
 }
 
 // --- passes ----------------------------------------------------------------------------------------------------
 
 // Stockham DIF pass of radix R over `s` interleaved sequences of length len = R·m: inputs at q + s(p + r m), outputs
-// at q + s(R p + k), each output k times the twiddle of (p, k).
+// at q + s(R p + k), each output k times the twiddle of (p, k). A call does the butterflies p0 ≤ p < p1, q0 ≤ q < q1
+// (the whole pass: 0, m, 0, s; `fftSmoothSl` runs a pass in chunks).
 
-function pass2(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
+function pass2(m: number, s: number, p0: number, p1: number, q0: number, q1: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
   const ms = m * s;
-  for (let p = 0; p < m; p++) {
+  for (let p = p0; p < p1; p++) {
     const wr = tw[2 * p];
     const wi = tw[2 * p + 1];
     const ib = s * p;
     const ob = 2 * s * p;
-    for (let q = 0; q < s; q++) {
+    for (let q = q0; q < q1; q++) {
       const i0 = ib + q;
       const i1 = i0 + ms;
       const ar = xr[i0];
@@ -343,9 +367,9 @@ function pass2(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Flo
   }
 }
 
-function pass4(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
+function pass4(m: number, s: number, p0: number, p1: number, q0: number, q1: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
   const ms = m * s;
-  for (let p = 0; p < m; p++) {
+  for (let p = p0; p < p1; p++) {
     const t = 6 * p;
     const w1r = tw[t];
     const w1i = tw[t + 1];
@@ -355,7 +379,7 @@ function pass4(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Flo
     const w3i = tw[t + 5];
     const ib = s * p;
     const ob = 4 * s * p;
-    for (let q = 0; q < s; q++) {
+    for (let q = q0; q < q1; q++) {
       const i0 = ib + q;
       const i1 = i0 + ms;
       const i2 = i1 + ms;
@@ -400,9 +424,9 @@ function pass4(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Flo
 
 const S3 = Math.sqrt(3) / 2;
 
-function pass3(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
+function pass3(m: number, s: number, p0: number, p1: number, q0: number, q1: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
   const ms = m * s;
-  for (let p = 0; p < m; p++) {
+  for (let p = p0; p < p1; p++) {
     const t = 4 * p;
     const w1r = tw[t];
     const w1i = tw[t + 1];
@@ -410,7 +434,7 @@ function pass3(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Flo
     const w2i = tw[t + 3];
     const ib = s * p;
     const ob = 3 * s * p;
-    for (let q = 0; q < s; q++) {
+    for (let q = q0; q < q1; q++) {
       const i0 = ib + q;
       const i1 = i0 + ms;
       const i2 = i1 + ms;
@@ -444,9 +468,9 @@ const C52 = Math.cos((2 * TWO_PI) / 5);
 const S51 = Math.sin(TWO_PI / 5);
 const S52 = Math.sin((2 * TWO_PI) / 5);
 
-function pass5(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
+function pass5(m: number, s: number, p0: number, p1: number, q0: number, q1: number, tw: Float64Array, xr: Float64Array, xi: Float64Array, yr: Float64Array, yi: Float64Array): void {
   const ms = m * s;
-  for (let p = 0; p < m; p++) {
+  for (let p = p0; p < p1; p++) {
     const t = 8 * p;
     const w1r = tw[t];
     const w1i = tw[t + 1];
@@ -458,7 +482,7 @@ function pass5(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Flo
     const w4i = tw[t + 7];
     const ib = s * p;
     const ob = 5 * s * p;
-    for (let q = 0; q < s; q++) {
+    for (let q = q0; q < q1; q++) {
       const i0 = ib + q;
       const i1 = i0 + ms;
       const i2 = i1 + ms;
@@ -509,6 +533,25 @@ function pass5(m: number, s: number, tw: Float64Array, xr: Float64Array, xi: Flo
   }
 }
 
+function runPass(
+  ps: Pass,
+  m: number,
+  s: number,
+  p0: number,
+  p1: number,
+  q0: number,
+  q1: number,
+  xr: Float64Array,
+  xi: Float64Array,
+  yr: Float64Array,
+  yi: Float64Array,
+): void {
+  if (ps.radix === 4) pass4(m, s, p0, p1, q0, q1, ps.tw, xr, xi, yr, yi);
+  else if (ps.radix === 2) pass2(m, s, p0, p1, q0, q1, ps.tw, xr, xi, yr, yi);
+  else if (ps.radix === 3) pass3(m, s, p0, p1, q0, q1, ps.tw, xr, xi, yr, yi);
+  else pass5(m, s, p0, p1, q0, q1, ps.tw, xr, xi, yr, yi);
+}
+
 /**
  * The passes of `plan` over `base` interleaved sequences, ping-ponging between (xr, xi) and (yr, yi). Reports each
  * pass with `points` (0: none). With `toX` the result ends in (xr, xi), else wherever the last pass put it; returns
@@ -531,10 +574,7 @@ function runSmooth(
   let s = base;
   for (const ps of plan.passes) {
     const m = ps.len / ps.radix;
-    if (ps.radix === 4) pass4(m, s, ps.tw, ar, ai, br, bi);
-    else if (ps.radix === 2) pass2(m, s, ps.tw, ar, ai, br, bi);
-    else if (ps.radix === 3) pass3(m, s, ps.tw, ar, ai, br, bi);
-    else pass5(m, s, ps.tw, ar, ai, br, bi);
+    runPass(ps, m, s, 0, m, 0, s, ar, ai, br, bi);
     s *= ps.radix;
     const tr = ar;
     const ti = ai;
@@ -684,11 +724,11 @@ function runSplit(plan: SplitPlan, re: Float64Array, im: Float64Array, wr: Float
 }
 
 /** In place on (re, im); `realIn` lets a split plan skip the rows the mirror image gives. */
-function transform(plan: FftPlan, re: Float64Array, im: Float64Array, realIn: boolean): void {
+function transform(plan: FftPlan, re: Float64Array, im: Float64Array, realIn: boolean, work?: Float64Array[] | null): void {
   const n = plan.n;
   if (n <= 1) return;
   if (plan.kind === 'smooth') {
-    runSmooth(plan, 1, re, im, new Float64Array(n), new Float64Array(n), n, true);
+    runSmooth(plan, 1, re, im, work ? work[2] : new Float64Array(n), work ? work[3] : new Float64Array(n), n, true);
   } else if (plan.kind === 'bluestein') {
     runBluestein(plan, bluesteinScratch(plan), re, im, 0, 1, re, im, 0, 1, plan.m);
   } else {
@@ -754,13 +794,14 @@ export function realFft(
     return { re: outRe, im: outIm };
   }
   const half = n / 2;
-  const zRe = new Float64Array(half);
-  const zIm = new Float64Array(half);
+  const sc = plan.scratch;
+  const zRe = sc ? sc[0] : new Float64Array(half);
+  const zIm = sc ? sc[1] : new Float64Array(half);
   for (let k = 0; k < half; k++) {
     zRe[k] = x[2 * k];
     zIm[k] = x[2 * k + 1];
   }
-  transform(plan.inner, zRe, zIm, false);
+  transform(plan.inner, zRe, zIm, false, sc);
   const cos = plan.cos as Float64Array;
   const sin = plan.sin as Float64Array;
   outRe[0] = zRe[0] + zIm[0];
@@ -790,6 +831,124 @@ export function fftReal(input: ArrayLike<number>): { re: Float64Array; im: Float
   const n = input.length;
   if (n === 0) return { re: new Float64Array(0), im: new Float64Array(0) };
   return realFft(realFftPlan(n), input);
+}
+
+// --- resumable transforms (the plotter's data worker: one chunk per step) --------------------------------------
+
+/** A resumable computation: yields between chunks of work, the result at the end. */
+export type Resumable<T> = Generator<void, T, void>;
+
+/**
+ * The complex FFT of (re, im) in place for a smooth length n = 2^a 3^b 5^c, resumable: forward, or inverse with 1/N,
+ * the same numbers as `fftInPlace` bit for bit whatever `work`. It yields after about `work` points of work (butterfly
+ * points of a pass, copied or scaled values; a twiddle made when the plan is not kept counts two, its cos and sin),
+ * calling `tick` before every yield; `fftSmoothSlSteps` counts the yields.
+ */
+export function* fftSmoothSl(re: Float64Array, im: Float64Array, inverse: boolean, work: number, tick?: () => void): Resumable<void> {
+  const n = re.length;
+  if (im.length !== n) throw new Error(`FFT of ${n} real and ${im.length} imaginary values`);
+  if (n <= 1) return;
+  if (!isSmooth(n)) throw new Error(`fftSmoothSl needs a 2^a 3^b 5^c length, got ${n}`);
+  const w = Math.max(1, Math.floor(work));
+  const key = `s${n}`;
+  let plan: SmoothPlan;
+  if (plans.has(key)) plan = getSmooth(n);
+  else {
+    const g = smoothTablesSl(n, Math.max(1, w >>> 1));
+    let r: IteratorResult<void, SmoothPlan>;
+    while (!(r = g.next()).done) {
+      tick?.();
+      yield;
+    }
+    const made = r.value;
+    plan = cached(key, () => made);
+  }
+  const yr = new Float64Array(n);
+  const yi = new Float64Array(n);
+  tick?.();
+  yield;
+  if (inverse) {
+    for (let a = 0; a < n; a += w) {
+      const e = Math.min(n, a + w);
+      for (let i = a; i < e; i++) im[i] = -im[i];
+      tick?.();
+      yield;
+    }
+  }
+  let ar: Float64Array = re;
+  let ai: Float64Array = im;
+  let br: Float64Array = yr;
+  let bi: Float64Array = yi;
+  let s = 1;
+  for (const ps of plan.passes) {
+    const m = ps.len / ps.radix;
+    const b = Math.max(1, Math.floor(w / ps.radix));
+    if (s >= b) {
+      for (let p = 0; p < m; p++) {
+        for (let q = 0; q < s; q += b) {
+          runPass(ps, m, s, p, p + 1, q, Math.min(s, q + b), ar, ai, br, bi);
+          tick?.();
+          yield;
+        }
+      }
+    } else {
+      const pc = Math.floor(b / s);
+      for (let p = 0; p < m; p += pc) {
+        runPass(ps, m, s, p, Math.min(m, p + pc), 0, s, ar, ai, br, bi);
+        tick?.();
+        yield;
+      }
+    }
+    stage(n);
+    s *= ps.radix;
+    const tr = ar;
+    const ti = ai;
+    ar = br;
+    ai = bi;
+    br = tr;
+    bi = ti;
+  }
+  // The result is in (ar, ai): copied back to (re, im) when the passes are odd, with the inverse's conjugate and 1/N.
+  if (ar === re && !inverse) return;
+  const inv = 1 / n;
+  for (let a = 0; a < n; a += w) {
+    const e = Math.min(n, a + w);
+    if (!inverse) {
+      re.set(ar.subarray(a, e), a);
+      im.set(ai.subarray(a, e), a);
+    } else {
+      for (let i = a; i < e; i++) {
+        re[i] = ar[i] * inv;
+        im[i] = -ai[i] * inv;
+      }
+    }
+    if (e < n) {
+      tick?.();
+      yield;
+    }
+  }
+}
+
+/** The yields of `fftSmoothSl(n, inverse, work)` (for progress; the plan's when it is not kept). */
+export function fftSmoothSlSteps(n: number, work: number, inverse = false): number {
+  if (n <= 1 || !isSmooth(n)) return 0;
+  const w = Math.max(1, Math.floor(work));
+  const rs = radices(n) as (2 | 3 | 4 | 5)[];
+  let steps = 1 + (inverse ? Math.ceil(n / w) : 0);
+  let tables = 0;
+  let len = n;
+  let s = 1;
+  for (const radix of rs) {
+    const m = len / radix;
+    tables += (radix - 1) * m;
+    const b = Math.max(1, Math.floor(w / radix));
+    steps += s >= b ? m * Math.ceil(s / b) : Math.ceil(m / Math.floor(b / s));
+    s *= radix;
+    len = m;
+  }
+  if (!plans.has(`s${n}`)) steps += Math.floor(tables / Math.max(1, w >>> 1));
+  if (rs.length % 2 === 1 || inverse) steps += Math.ceil(n / w) - 1;
+  return steps;
 }
 
 // --- shapes (for progress) -------------------------------------------------------------------------------------

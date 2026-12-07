@@ -11,6 +11,7 @@ import {
   computeWindowedSpectrum,
   type RawSpectrum,
 } from '../dsp/spectrum';
+import { foldFrequency, gcd } from '../../dsp/tone';
 import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../../dsp/windows';
 import { buildWindowView } from './windowView';
 import { analysisPlan, enterPhase } from './analysisPlan';
@@ -83,29 +84,6 @@ export function createDefaultSetup(overrides?: Partial<Setup>): Setup {
     conventions: { ...DEFAULT_CONVENTIONS },
     ...overrides,
   };
-}
-
-/** Greatest common divisor of two positive integers. */
-export function gcd(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
-  while (y !== 0) {
-    const t = x % y;
-    x = y;
-    y = t;
-  }
-  return x;
-}
-
-/** Folds a frequency f into [0, fs/2] and returns its Nyquist zone (1-based). */
-export function foldFrequency(f: number, fs: number): { folded: number; zone: number } {
-  if (fs <= 0) return { folded: 0, zone: 1 };
-  const af = Math.abs(f);
-  const nyq = fs / 2;
-  const zone = Math.floor(af / nyq) + 1;
-  const rem = af % fs;
-  const folded = rem <= nyq ? rem : fs - rem;
-  return { folded, zone };
 }
 
 /** Computes quadratic log-magnitude peak refinement around bin k for general windows. */

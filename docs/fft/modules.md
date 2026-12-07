@@ -15,13 +15,18 @@ plotter's harness (last section).
 
 ## lib/dsp/ — the shared DSP core (framework-free; A1a, D4)
 
-- [fft.ts](../../lib/dsp/fft.ts) (27.8): `isPowerOfTwo`, `nextPow2`, `isSmooth`, `nextSmooth`, `prevSmooth`,
+- [fft.ts](../../lib/dsp/fft.ts) (33.5): `isPowerOfTwo`, `nextPow2`, `isSmooth`, `nextSmooth`, `prevSmooth`,
   `setFftStageHook`, `quietFft(fn)`, `FftPlan`, `RealFftPlan`, `fftPlan(n)` (kept per length: `smooth` 2^a 3^b 5^c,
   Stockham passes of radix 4, 2, 3, 5; `split` S·R, S-point passes over R columns, a twiddle, one Bluestein row per
   k1, only the rows up to S/2 for real input; `bluestein` on nextSmooth(2N − 1) with the chirp and its transform
   kept), `realFftPlan(n)` (even from 4: packed into n/2), `fftInPlace(plan, re, im, inverse)`, `fftComplex`,
-  `realFft(plan, x, out)`, `fftReal`, `fftShape`, `realFftShape`, `cztShape` (passes and points the stage hook
-  hears), `czt(samples, fs, f1, f2, points)` (on a smooth length). Test `fft.test.ts` (direct DFT for every kind).
+  `realFft(plan, x, out)` (plans to 2^16 keep their work arrays: no allocation per call), `fftReal`, `Resumable`,
+  `fftSmoothSl(re, im, inverse, work, tick)` / `fftSmoothSlSteps` (A1b: a smooth complex FFT in chunks of about
+  `work` points, plan tables included, bit for bit `fftInPlace`; the plotter's alignment), `fftShape`, `realFftShape`,
+  `cztShape` (passes and points the stage hook hears), `czt(samples, fs, f1, f2, points)` (on a smooth length). Test
+  `fft.test.ts` (direct DFT for every kind; the resumable FFT at any work and its yield count).
+- [tone.ts](../../lib/dsp/tone.ts) (0.7, A1b): `gcd`, `foldFrequency` (moved from lib/fft/metrics/analyze.ts; the
+  FFT tool's analyze.ts and coherent.ts and the plotter's harmonics.ts import them).
 - [windows.ts](../../lib/dsp/windows.ts) (8.1): `WindowKind`, `WindowParams`, `DEFAULT_WINDOW_PARAMS`,
   `WINDOW_CATALOGUE`, `WINDOW_OPTIONS`, `besselI0` (power series, E9), `generateWindow(kind, n, params)` (scipy's
   periodic windows, Chebyshev as `chebwin(N + 1)` without its last point, E1; the last 8 kept by kind, parameter and
@@ -38,9 +43,12 @@ plotter's harness (last section).
 - [welch.ts](../../lib/dsp/welch.ts) (1.9): `WelchLayout`, `welchLayout(nTotal, segments, overlap)` (smooth segment
   lengths, never Bluestein, E4; exactly the segments asked for, E5).
 
-Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`) and the signal generator
-(`lib/stimulus/generate.ts`, `fftReal`); the plotter's `harmonics.ts` and `spectrogram.ts` import windows and
-`fftReal` from it (A1a changed only those import lines); their own DSP and `fftSliced.ts` move onto it in A1b; tone metrics (`tone.ts`, `metrics.ts`) come in A2b.
+Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`), the signal generator
+(`lib/stimulus/generate.ts`, `fftReal`) and the plotter (A1b): `spectrogram.ts` and `harmonics.ts` (`realFft`,
+windows, `WindowKind`, tone.ts), `xcorr.ts` (`fftSmoothSl`, `nextPow2`), `transfer.ts` (`fftInPlace`, the Hann
+window); `fftSliced.ts` is gone. Left in lib/plotter: harmonics.ts' peak refiners and table (A2b, E44) and
+`miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectrum; not in E44, notes-A1b.md). Tone metrics (`metrics.ts`,
+more of `tone.ts`) come in A2b.
 
 ## lib/fft/ — the engine (framework-free)
 
@@ -52,8 +60,8 @@ Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`) and th
   `window`, `intnoise`), `PlotThemeId` (`mpl-default`, `mpl-grid`, `mpl-dark`), `ColumnInfo`, `ParsedDataset`,
   `SignalDef`, `TimeGrid`, `ResampleReport`, `Conventions`, `Setup`, `ToneInfo`, `HarmonicInfo`, `SpurInfo`,
   `InterleaveSpur`, `ImToneInfo`, `BinSets`, `MetricGroup`, `MetricValue`, `CheckLevel`, `CheckResult`,
-  `SpectrumView`, `SignalStats`, `AnalysisResult`. The plotter imports `ResolvedWindowKind` from here
-  (`lib/plotter/types.ts`, `specConfig.ts`, `harmonics.ts`, `spectrogram.ts`) until A1b moves it to `lib/dsp/`.
+  `SpectrumView`, `SignalStats`, `AnalysisResult`. The plotter's `harmonics.ts` and `spectrogram.ts` take lib/dsp's
+  `WindowKind` (A1b); `lib/plotter/types.ts` and `specConfig.ts` still import `ResolvedWindowKind` from here.
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to
@@ -103,7 +111,7 @@ Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`) and th
 ### metrics/
 
 - [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (32.9, no growth: split first, E43): `formatSi`
-  (re-export), `MAX_FFT_N` (2^20), `DEFAULT_CONVENTIONS`, `createDefaultSetup`, `gcd`, `foldFrequency`,
+  (re-export), `MAX_FFT_N` (2^20), `DEFAULT_CONVENTIONS`, `createDefaultSetup`,
   `runAnalysis(input)` (resample, stats, probe, spectrum, tone, harmonics, spurs, bin sets, SNR/SINAD/THD/SFDR/ENOB,
   noise density, integrated noise, IMD, interleaving spurs, jitter bound, FoMs, CZT, the time plot, the window view;
   enters analysisPlan.ts' phases), `analyzeDataset(dataset, signal, setup)`. E6–E19, E26, E35, E36.
