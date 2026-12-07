@@ -14,7 +14,7 @@ import type { computeStats } from '../../lib/plotter/stats';
 import type { CursorRow } from '../../lib/plotter/worker/protocol';
 import { CursorSnapMode, CursorState, FigureConfig } from '../../lib/plotter/types';
 import type { PlotHostLink } from './usePlotHost';
-import { jobSpec, keyRange, useHostJobs } from './useHostJob';
+import { jobSpec, keyRange, placeJob, useHostJobsProgress } from './useHostJob';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 type Measurements = ReturnType<typeof computeWaveformMeasurements>;
@@ -133,13 +133,23 @@ export function useAnalysisResults(opts: {
   // O2d: no eye job while the UI is measured (eyeHold.ts): it would fold at a UI about to be replaced.
   const eyeAnalog = eyeTraceOf(traces, figure);
   const eyeHeld = eyeFoldHeld(figure, eyeAnalog?.config.id ?? null);
-  const [measurements, delayMeas, eyeResult, stats, regression] = useHostJobs<unknown>(plotHost, [
+  const specs = [
     onMeasure ? jobSpec(plotHost, 'measurements', analogActive, range) : null,
     onMeasure && refTrace ? jobSpec(plotHost, 'delay', analogActive, null, { ref: refTrace }) : null,
     onMeasure && !eyeHeld ? jobSpec(plotHost, 'eye', eyeAnalog, null, { params: { eye: figure.eye } }) : null,
     onStats ? jobSpec(plotHost, 'stats', analogActive, range) : null,
     onStats ? jobSpec(plotHost, 'fit', analogActive, range, { params: { regression: figure.regression } }) : null,
-  ]) as unknown as [Measurements | null | undefined, Delay | null | undefined, EyeResult | null | undefined, Stats | null | undefined, Fit | null | undefined];
+  ];
+  // O3: each place shows its job running (JobBusy) or cancelled from the status line (Run again), never older numbers.
+  const jr = useHostJobsProgress<unknown>(plotHost, specs);
+  const [measurements, delayMeas, eyeResult, stats, regression] = jr.values as unknown as [Measurements | null | undefined, Delay | null | undefined, EyeResult | null | undefined, Stats | null | undefined, Fit | null | undefined];
+  const jobs = {
+    measurements: placeJob(jr, specs, 0),
+    delay: placeJob(jr, specs, 1),
+    eye: placeJob(jr, specs, 2),
+    stats: placeJob(jr, specs, 3),
+    fit: placeJob(jr, specs, 4),
+  };
 
   return {
     analogTraces,
@@ -154,5 +164,6 @@ export function useAnalysisResults(opts: {
     eyeMaskRes: eyeResult?.mask ?? null,
     stats: stats ?? null,
     regression: regression ?? null,
+    jobs,
   };
 }

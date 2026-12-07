@@ -9,7 +9,7 @@ import { buildEyeMaskPolygon, pointInPolygon, type EyeMaskResult } from '../eyeP
 import { eyeMaskInOpening, eyeOpeningSl, type EyeOpeningResult } from '../eyeOpening';
 import type { FoldedEyeSegment, Samples, Times } from '../measurements';
 import type { EyeConfig, EyeMetrics, WaveformMeasurements } from '../types';
-import { medianUpperSl, orderStatisticsSl, reportProgress, sliceStep, type Sl } from './sliced';
+import { medianUpperSl, orderStatisticsSl, progressed, reportProgress, scaledProgress, sliceStep, type Sl } from './sliced';
 
 const tAt = (x: Times, i: number): number => (x instanceof Float64Array ? x[i] : x.t0 + i * x.dt + x.off);
 
@@ -29,7 +29,11 @@ export function* estimateLevelsSl(y: Samples): Sl<{ low: number; high: number; m
       if (v < min) min = v;
       if (v > max) max = v;
     }
-    if (e < n) yield;
+    // O3: the share done by passes (min and max, the histogram, else the copy and the selection, as each costs).
+    if (e < n) {
+      reportProgress((0.35 * e) / n);
+      yield;
+    }
   }
   if (count < 4 || max === min) return { low: min, high: max, min, max };
 
@@ -44,6 +48,7 @@ export function* estimateLevelsSl(y: Samples): Sl<{ low: number; high: number; m
       if (!Number.isFinite(v)) continue;
       counts[Math.min(bins - 1, Math.max(0, Math.floor(((v - min) / span) * bins)))]++;
     }
+    reportProgress(0.35 + (0.4 * e) / n);
   }
   let loBin = 0;
   let loCnt = -1;
@@ -70,10 +75,11 @@ export function* estimateLevelsSl(y: Samples): Sl<{ low: number; high: number; m
     yield;
     const e = Math.min(n, s + st);
     for (let i = s; i < e; i++) if (Number.isFinite(y[i])) vals[j++] = y[i];
+    reportProgress(0.75 + (0.05 * e) / n);
   }
   const lowAt = Math.floor(vals.length * 0.05);
   const highAt = Math.floor(vals.length * 0.95);
-  const v = yield* orderStatisticsSl(vals, [lowAt, highAt]);
+  const v = yield* progressed(orderStatisticsSl(vals, [lowAt, highAt]), 0.8, 1, (4 * vals.length) / st);
   return { low: v.get(lowAt) as number, high: v.get(highAt) as number, min, max };
 }
 
@@ -106,7 +112,10 @@ function* crossingsAtSl(x: Float64Array, y: Float64Array, n: number, levels: num
         }
       }
     }
-    if (e < n) yield;
+    if (e < n) {
+      reportProgress(e / n);
+      yield;
+    }
   }
   return { rising, falling };
 }
@@ -189,6 +198,13 @@ const NO_EDGES = {
   settlingTime: null,
 };
 
+/** O3: `measurementsSl`'s shares of its progress: the window copy, the levels, the crossings, the pairs, the tail mean. */
+const M_COPY = 0.18;
+const M_LEVELS = 0.45;
+const M_CROSS = 0.78;
+const M_PAIRS = 0.83;
+const M_TAIL = 0.86;
+
 /** `computeWaveformMeasurements` (measurements.ts) as a resumable computation. */
 export function* measurementsSl(x: Times, y: Samples, xMin?: number, xMax?: number): Sl<WaveformMeasurements | null> {
   const n = Math.min(x.length, y.length);
@@ -207,16 +223,21 @@ export function* measurementsSl(x: Times, y: Samples, xMin?: number, xMax?: numb
       ysAll[kept] = y[i];
       kept++;
     }
-    if (e < n) yield;
+    // O3: the share done by the parts' cost on 10M samples: the window copy, the levels, the crossings, the pairs and
+    // the settling time's two passes.
+    if (e < n) {
+      reportProgress((M_COPY * e) / n);
+      yield;
+    }
   }
   if (kept < 4) return null;
   const fx = xsAll.subarray(0, kept);
   const fy = ysAll.subarray(0, kept);
-  const { low, high, min, max } = yield* estimateLevelsSl(fy);
+  const { low, high, min, max } = yield* scaledProgress(estimateLevelsSl(fy), M_COPY, M_LEVELS);
   const amp = high - low;
   if (!(amp > 1e-15)) return { lowLevel: low, highLevel: high, amplitude: 0, ...NO_EDGES };
 
-  const cr = yield* crossingsAtSl(fx, fy, kept, [low + 0.1 * amp, low + 0.2 * amp, low + 0.5 * amp, low + 0.8 * amp, low + 0.9 * amp]);
+  const cr = yield* scaledProgress(crossingsAtSl(fx, fy, kept, [low + 0.1 * amp, low + 0.2 * amp, low + 0.5 * amp, low + 0.8 * amp, low + 0.9 * amp]), M_LEVELS, M_CROSS);
   const [rise10, rise20, rise50, rise80, rise90] = cr.rising;
   const [fall10, fall20, fall50, fall80, fall90] = cr.falling;
 
@@ -246,9 +267,11 @@ export function* measurementsSl(x: Times, y: Samples, xMin?: number, xMax?: numb
     const tEdge = rise50[0];
     const tailStart = Math.floor(kept * 0.85);
     let finalMean = 0;
+    reportProgress(M_PAIRS);
     for (let s = tailStart; s < kept; s += st) {
       const e = Math.min(kept, s + st);
       for (let i = s; i < e; i++) finalMean += fy[i];
+      reportProgress(M_PAIRS + ((M_TAIL - M_PAIRS) * (e - tailStart)) / (kept - tailStart));
       yield;
     }
     finalMean /= Math.max(1, kept - tailStart);
@@ -260,7 +283,10 @@ export function* measurementsSl(x: Times, y: Samples, xMin?: number, xMax?: numb
         if (fx[i] < tEdge) continue;
         if (Math.abs(fy[i] - finalMean) > band) lastOutside = fx[i];
       }
-      if (e < kept) yield;
+      if (e < kept) {
+        reportProgress(M_TAIL + ((1 - M_TAIL) * e) / kept);
+        yield;
+      }
     }
     if (lastOutside > tEdge && lastOutside < fx[kept - 1]) settlingTime = lastOutside - tEdge;
   }
@@ -302,7 +328,10 @@ function* crossingsSl(x: Times, y: Samples, level: number): Sl<{ rise: number[];
       if (y0 < level && y1 >= level) rise.push(tAt(x, i - 1) + ((level - y0) / (y1 - y0)) * (tAt(x, i) - tAt(x, i - 1)));
       else if (y0 > level && y1 <= level) fall.push(tAt(x, i - 1) + ((level - y0) / (y1 - y0)) * (tAt(x, i) - tAt(x, i - 1)));
     }
-    if (e < n) yield;
+    if (e < n) {
+      reportProgress(e / n);
+      yield;
+    }
   }
   return { rise, fall };
 }
@@ -328,11 +357,16 @@ function* matchNearestSl(aList: number[], bList: number[]): Sl<number | null> {
 
 /** `computePropagationDelay` (measurements.ts) as a resumable computation. */
 export function* delaySl(xA: Times, yA: Samples, xB: Times, yB: Samples): Sl<{ tpdRise: number | null; tpdFall: number | null }> {
-  const levA = yield* estimateLevelsSl(yA);
-  const levB = yield* estimateLevelsSl(yB);
-  const a = yield* crossingsSl(xA, yA, 0.5 * (levA.low + levA.high));
-  const b = yield* crossingsSl(xB, yB, 0.5 * (levB.low + levB.high));
-  return { tpdRise: yield* matchNearestSl(a.rise, b.rise), tpdFall: yield* matchNearestSl(a.fall, b.fall) };
+  // O3: the share done by each trace's samples (levels, then crossings), the matching last.
+  const na = yA.length;
+  const nb = yB.length;
+  const all = Math.max(1, 2 * (na + nb));
+  const at = (k: number) => (0.97 * k) / all;
+  const levA = yield* scaledProgress(estimateLevelsSl(yA), 0, at(na));
+  const levB = yield* scaledProgress(estimateLevelsSl(yB), at(na), at(na + nb));
+  const a = yield* scaledProgress(crossingsSl(xA, yA, 0.5 * (levA.low + levA.high)), at(na + nb), at(2 * na + nb));
+  const b = yield* scaledProgress(crossingsSl(xB, yB, 0.5 * (levB.low + levB.high)), at(2 * na + nb), 0.97);
+  return { tpdRise: yield* matchNearestSl(a.rise, b.rise), tpdFall: yield* scaledProgress(matchNearestSl(a.fall, b.fall), 0.985, 1) };
 }
 
 /**
@@ -427,7 +461,7 @@ export function* eyeDiagramSl(x: Times, y: Samples, cfg: EyeConfig): Sl<{ folded
   if (count < 2) return { folded, metrics: null };
 
   reportProgress(EYE_FOLD_SHARE);
-  const levels = yield* estimateLevelsSl(y);
+  const levels = yield* scaledProgress(estimateLevelsSl(y), EYE_FOLD_SHARE, EYE_LEVELS_SHARE);
   const threshold = cfg.threshold ?? 0.5 * (levels.low + levels.high);
   reportProgress(EYE_LEVELS_SHARE);
 
@@ -573,7 +607,7 @@ export function* eyeMaskSl(f: FoldedEye, eye: EyeConfig, metrics: EyeMetrics | n
   let polygon: Array<[number, number]>;
   let placed: Pick<EyeMaskResult, 'opening' | 'reason'> | null = null;
   if (eye.mask.place === 'opening') {
-    const o = opening ?? (yield* eyeOpeningOf(f, eye, metrics));
+    const o = opening ?? (yield* scaledProgress(eyeOpeningOf(f, eye, metrics), 0, 0));
     if (!o.opening) return { polygon: [], violationCount: 0, totalSamples: f.starts[f.count], passed: false, opening: null, reason: o.reason };
     polygon = eyeMaskInOpening(eye, o.opening);
     placed = { opening: o.opening, reason: null };
@@ -603,7 +637,10 @@ export function* eyeMaskSl(f: FoldedEye, eye: EyeConfig, metrics: EyeMetrics | n
       if (x < minX || x > maxX || y < minY || y > maxY) continue;
       if (pointInPolygon(x, y, polygon)) violations++;
     }
-    if (e < total) yield;
+    if (e < total) {
+      reportProgress(e / total);
+      yield;
+    }
   }
   const result: EyeMaskResult = { polygon, violationCount: violations, totalSamples: total, passed: violations === 0 };
   return placed ? { ...result, ...placed } : result;

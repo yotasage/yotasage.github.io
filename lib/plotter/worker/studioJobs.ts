@@ -65,9 +65,15 @@ class AlignedCatalog extends Map<string, Float64Array> {
  * Evaluates `expression` over the times of `target` with every catalog signal aligned to them: the same values as
  * the page's former `alignCatalogToX` + `evaluateWaveformExpression` (which aligned every name first).
  */
-export function evaluateCatalogFormula(expression: string, datasets: PlotDataset[], traces: ResolvedTrace[], target: PlotDataset): Float64Array {
+export function evaluateCatalogFormula(
+  expression: string,
+  datasets: PlotDataset[],
+  traces: ResolvedTrace[],
+  target: PlotDataset,
+  onProgress?: (done: number) => void
+): Float64Array {
   const x = materialX(target.time, 0);
-  return evaluateWaveformExpression(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x) });
+  return evaluateWaveformExpression(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x), onProgress });
 }
 
 /** The 1-bit digital dataset sliced from an analog trace (the page chooses the ids). */

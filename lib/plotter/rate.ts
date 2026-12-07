@@ -30,3 +30,18 @@ export function rateLine(
     params: { rate, min: fmt(tm.minStep, stepUnit), max: fmt(tm.maxStep, stepUnit) },
   };
 }
+
+/**
+ * The Stats tab's rate tiles (owner, 2026-12-07: tiles like every other statistic): "Sample rate" and "Sample step" of
+ * a uniform axis, "Average rate" and "Step" (min – max) of an uneven one; null with fewer than two samples.
+ */
+export function rateTiles(
+  tm: AxisTiming | null,
+  xUnit: string,
+  fmt: (v: number, unit: string) => string
+): { uniform: boolean; rate: string; step: string } | null {
+  if (!tm || tm.n < 2 || !(Math.abs(tm.step) > 0) || !Number.isFinite(tm.step)) return null;
+  const rate = fmt(1 / Math.abs(tm.step), xUnit ? `S/${xUnit}` : '');
+  if (tm.uniform) return { uniform: true, rate, step: fmt(tm.step, xUnit) };
+  return { uniform: false, rate, step: `${fmt(tm.minStep, xUnit)} – ${fmt(tm.maxStep, xUnit)}` };
+}

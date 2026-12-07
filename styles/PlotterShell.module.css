@@ -482,6 +482,90 @@
   background: var(--pl-well-hover);
 }
 
+/* O3: what runs (StatusWait.tsx): the longest-running job's words, share and time left, "+n more", a thin bar and
+   cancel. The indeterminate bar moves unless Reduced Motion asks for a still one. */
+.statusWait {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  max-width: 60%;
+  padding: 0 var(--pl-space-2);
+  border-left: 1px solid var(--pl-line);
+  border-right: 1px solid var(--pl-line);
+  color: var(--pl-ink);
+}
+
+.statusWait:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.statusWaitWhat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.statusWaitNum {
+  flex: 0 0 auto;
+  color: var(--pl-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.statusWaitBar {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 4px;
+  appearance: none;
+  border: none;
+  border-radius: 2px;
+  background: var(--pl-well);
+  overflow: hidden;
+}
+
+.statusWaitBar::-webkit-progress-bar {
+  background: var(--pl-well);
+}
+
+.statusWaitBar::-webkit-progress-value {
+  background: var(--pl-accent);
+}
+
+.statusWaitBar::-moz-progress-bar {
+  background: var(--pl-accent);
+}
+
+.statusWaitBar:indeterminate {
+  background: linear-gradient(90deg, var(--pl-well) 0 35%, var(--pl-accent) 35% 65%, var(--pl-well) 65% 100%);
+  background-size: 300% 100%;
+  animation: plStatusSweep 1.4s linear infinite;
+}
+
+.statusWaitBar:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+@keyframes plStatusSweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusWaitBar:indeterminate {
+    animation: none;
+    background: repeating-linear-gradient(90deg, var(--pl-accent) 0 6px, var(--pl-well) 6px 12px);
+  }
+}
+
 /* ---- Fullscreen: the toolbar, canvas and status line only ---- */
 .shell[data-fullscreen] .mainRow {
   grid-template-columns: 0 0 minmax(0, 1fr) 0 0;

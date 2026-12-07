@@ -1,6 +1,6 @@
 // The plotter's words for the edge counter (O2b: the Calculator tab's section, the Statistics tab's and the cursors'
-// estimates) and for the busy note of a running job (`plotter.job.*`, JobBusy.tsx; O3 may move them to the first
-// load when every calculation shows it), English and Norwegian together. Registered by lib/ui/i18nRegister/plotterEdges.ts.
+// estimates), English and Norwegian together (the busy note's `plotter.job.*` moved to the first load's plotterWaits.ts in
+// O3). Registered by lib/ui/i18nRegister/plotterEdges.ts.
 export const en = {
   'plotter.edges.title': 'Edge counter',
   'plotter.edges.intro': 'Counts rising and falling edges and the periods between them.',
@@ -45,10 +45,6 @@ export const en = {
   'plotter.edges.estEdges': 'Edges rising / falling',
   'plotter.edges.estPeriod': 'Period (median)',
   'plotter.edges.estFreq': 'Frequency (median period)',
-  'plotter.job.percent': '{pct} %',
-  'plotter.job.left': 'about {time} left',
-  'plotter.job.seconds': '{n} s',
-  'plotter.job.minutes': '{n} min',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -95,8 +91,4 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.edges.estEdges': 'Kanter stigende / fallende',
   'plotter.edges.estPeriod': 'Periode (median)',
   'plotter.edges.estFreq': 'Frekvens (medianperiode)',
-  'plotter.job.percent': '{pct} %',
-  'plotter.job.left': 'omtrent {time} igjen',
-  'plotter.job.seconds': '{n} s',
-  'plotter.job.minutes': '{n} min',
 };

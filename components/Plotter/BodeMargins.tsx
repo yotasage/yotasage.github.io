@@ -10,6 +10,7 @@ import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import { marginText, useBodeMargins } from './useBodeMargins';
+import { JobStatus } from './JobBusy';
 import type { PlotHostLink } from './usePlotHost';
 import '../../lib/ui/i18nRegister/plotterBode';
 
@@ -42,7 +43,7 @@ function othersLine(t: T, list: MarginCrossing[], count: number, kind: 'gm' | 'p
 
 export default function BodeMarginsBlock({ plotHost, traces, activeTrace, figure, cursors, xUnit, onUpdateCursors }: BodeMarginsBlockProps) {
   const { t } = useI18n();
-  const { pair, result } = useBodeMargins(plotHost, traces, activeTrace?.config.id ?? null, figure, cursors);
+  const { pair, result, job } = useBodeMargins(plotHost, traces, activeTrace?.config.id ?? null, figure, cursors);
   if (!pair) return null;
   const on = cursors.bodeMargins === true;
   const names = { gain: pair.gain.config.label, phase: pair.phase.config.label };
@@ -54,7 +55,8 @@ export default function BodeMarginsBlock({ plotHost, traces, activeTrace, figure
   const gmOthers = r ? othersLine(t, r.gmOthers, r.gmCount, 'gm', xUnit) : null;
   const pmOthers = r ? othersLine(t, r.pmOthers, r.pmCount, 'pm', xUnit) : null;
   return (
-    <div data-testid="plotter-bode-margins" data-on={on ? 'true' : 'false'} style={{ marginBottom: '0.75rem' }}>
+    <div data-testid="plotter-bode-margins" data-on={on ? 'true' : 'false'} aria-busy={job.state === 'busy'} style={{ marginBottom: '0.75rem' }}>
+      <JobStatus job={job} testId="plotter-bode-busy" />
       <div className={styles.controlRow}>
         <div className={styles.field}>
           <label className={styles.fieldLabel}>{t('plotter.bode.title')}</label>

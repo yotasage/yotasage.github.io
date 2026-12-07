@@ -108,7 +108,14 @@ async function openStats(page) {
   await page.waitForSelector('[data-testid=plotter-stats-rate]', { timeout: 8000 });
 }
 
-const rateText = (page) => page.locator('[data-testid=plotter-stats-rate]').innerText().catch(() => '');
+// O3 (owner, 2026-12-07): the rate and step are the Stats grid's first tiles: "label value | label value [note]".
+const rateText = (page) =>
+  page.evaluate(() => {
+    const tile = (id) => { const e = document.querySelector(`[data-testid=${id}]`); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+    const note = document.querySelector('[data-testid=plotter-stats-uneven]')?.textContent ?? '';
+    const first = document.querySelector('[data-testid=plotter-stats-tiles] [data-testid]')?.getAttribute('data-testid') ?? '';
+    return `${tile('plotter-stats-rate')} | ${tile('plotter-stats-step')}${note ? ` ${note}` : ''}${first === 'plotter-stats-rate' ? '' : ` (first tile ${first})`}`;
+  }).catch(() => '');
 
 async function flow(browser, base, lang) {
   const nb = lang === 'nb';
@@ -208,7 +215,7 @@ async function flow(browser, base, lang) {
     // The sampling rate on the Stats tab: uniform, then the jittered capture.
     await openStats(page);
     const uni = await waitFor(page, async () => { const t = await rateText(page); return /1\.25 GS\/s/.test(t) ? t : null; }, 5000) || (await rateText(page));
-    const wantUni = nb ? 'Samplingsrate 1.25 GS/s (steg 800 ps)' : 'Sample rate 1.25 GS/s (step 800 ps)';
+    const wantUni = nb ? 'Samplingsrate 1.25 GS/s | Samplingssteg 800 ps' : 'Sample rate 1.25 GS/s | Sample step 800 ps';
     const jit = jitterCapture();
     const r2 = await openFiles(page, [{ name: jit.name, mimeType: 'text/csv', buffer: Buffer.from(jit.text) }], 30000);
     const st2 = (await waitFor(page, async () => { const x = await readState(page); return x?.traces?.some((t) => t.label === 'jit') ? x : null; }, 8000, 200)) || (await readState(page));
@@ -216,8 +223,8 @@ async function flow(browser, base, lang) {
     if (ij >= 0) await inspect(page, ij);
     await openStats(page);
     const avg = await waitFor(page, async () => { const t = await rateText(page); return /kS\/s/.test(t) ? t : null; }, 5000) || (await rateText(page));
-    const wantAvg = nb ? 'Gjennomsnittlig rate 1 kS/s (steg 700 µs til 1.3 ms) Samplene ligger ikke med jevn avstand.' : 'Average rate 1 kS/s (step 700 µs to 1.3 ms) The samples are not evenly spaced.';
-    expect(`${area}: the Stats tab gives the sample rate of a uniform trace and the average rate with min and max step of an uneven one`, [
+    const wantAvg = nb ? 'Gjennomsnittlig rate 1 kS/s | Steg 700 µs – 1.3 ms Samplene ligger ikke med jevn avstand.' : 'Average rate 1 kS/s | Step 700 µs – 1.3 ms The samples are not evenly spaced.';
+    expect(`${area}: the Stats tab's first tiles give the sample rate (1.25 GS/s) and step of a uniform trace, the average rate and min – max step of an uneven one`, [
       uni.trim() === wantUni ? '' : `uniform "${uni}"`,
       r2.done?.ok && ij >= 0 ? '' : 'the jittered capture did not open',
       avg.replace(/\s+/g, ' ').trim() === wantAvg ? '' : `uneven "${avg}"`,

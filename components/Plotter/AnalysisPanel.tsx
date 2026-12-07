@@ -22,11 +22,12 @@ import {
 } from '../../lib/plotter/types';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
-import TraceRate from './TraceRate';
+import { rateTileList, useTraceRate } from './TraceRate';
 import BodeMarginsBlock from './BodeMargins';
 import EdgeCounter from './EdgeCounter';
 import EdgeEstimates from './EdgeEstimates';
 import EyeResults from './EyeResults';
+import { JobStatus, WaitBusy } from './JobBusy';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
@@ -108,7 +109,10 @@ export default function AnalysisPanel({
     eyeMaskRes,
     stats,
     regression,
+    jobs,
   } = useAnalysisResults({ plotHost, tab, traces, activeTrace, figure, cursors, rangeScope, delayRefId });
+  // The sample rate and step: the Stats grid's first tiles (owner, 2026-12-07), the core's `timing` job.
+  const rate = useTraceRate(plotHost, activeTrace, tab === 'stats');
   const fitModel: CurveFitModel = figure.regression.model ?? 'poly';
 
   // The Y range of the active trace over the measured range and the edge jump are asked of the core (P3c3a).
@@ -136,14 +140,15 @@ export default function AnalysisPanel({
 
   const yUnit = activeTrace?.config.unit ?? '';
   const freqUnit = xUnit === 's' ? 'Hz' : xUnit ? `1/${xUnit}` : '';
+  const rateView = tab === 'stats' && activeTrace?.kind === 'analog' && rate.timing !== undefined ? rateTileList(t, rate.timing, xUnit) : null;
   const slopeUnit = yUnit && xUnit ? `${yUnit}/${xUnit}` : '';
   const fmtOrNa = (v: number | null | undefined, u = '') =>
     v === null || v === undefined || !Number.isFinite(v) ? '—' : formatEng(v, u);
 
-  const renderTile = (label: string, val: string, meas?: string) => {
+  const renderTile = (label: string, val: string, meas?: string, testId?: string, extra?: Record<string, string>) => {
     const dim = val === '—';
     return (
-      <div className={`${styles.metricTile} ${dim ? styles.metricTileDim : ''}`} key={label} data-meas={meas}>
+      <div className={`${styles.metricTile} ${dim ? styles.metricTileDim : ''}`} key={label} data-meas={meas} data-testid={testId} {...extra}>
         <div className={styles.metricLabel}>{label}</div>
         <div className={styles.metricValue}>{val}</div>
       </div>
@@ -220,6 +225,7 @@ export default function AnalysisPanel({
                     key={sc}
                     type="button"
                     className={`${styles.toolBtn} ${rangeScope === sc ? styles.toolBtnActive : ''}`}
+                    data-testid={`plotter-scope-${sc}`}
                     onClick={() => setRangeScope(sc)}
                   >
                     {sc === 'full'
@@ -374,6 +380,11 @@ export default function AnalysisPanel({
 
           <BodeMarginsBlock plotHost={plotHost} traces={traces} activeTrace={activeTrace} figure={figure} cursors={cursors} xUnit={xUnit} onUpdateCursors={onUpdateCursors} />
 
+          {/* O3: the measurements, delay and eye jobs running (or cancelled), in place of their tiles. */}
+          <div aria-busy={jobs.measurements.state === 'busy' || jobs.delay.state === 'busy' || (figure.mode === 'eye' && jobs.eye.state === 'busy')} data-testid="plotter-meas-jobs">
+            {figure.mode === 'eye' ? <JobStatus job={jobs.eye} testId="plotter-eye-metrics-busy" /> : <JobStatus job={jobs.measurements} testId="plotter-meas-busy" />}
+            <JobStatus job={jobs.delay} testId="plotter-delay-busy" />
+          </div>
           <div className={styles.metricsGrid}>
             {cursors.enabled && cursorReadout && (
               <>
@@ -519,6 +530,7 @@ export default function AnalysisPanel({
                     key={sc}
                     type="button"
                     className={`${styles.toolBtn} ${rangeScope === sc ? styles.toolBtnActive : ''}`}
+                    data-testid={`plotter-scope-${sc}`}
                     onClick={() => setRangeScope(sc)}
                   >
                     {sc === 'full'
@@ -532,9 +544,13 @@ export default function AnalysisPanel({
             </div>
           </div>
 
-          <TraceRate plotHost={plotHost} trace={activeTrace} xUnit={xUnit} />
-          {stats && (
-            <div className={styles.metricsGrid} style={{ marginBottom: '0.75rem' }}>
+          <JobStatus job={rate.job} testId="plotter-stats-rate-busy" />
+          <JobStatus job={jobs.stats} testId="plotter-stats-busy" />
+          {(rateView || stats) && (
+            <div className={styles.metricsGrid} style={{ marginBottom: '0.75rem' }} data-testid="plotter-stats-tiles" data-stats={stats ? 'done' : 'busy'}>
+              {rateView?.tiles.map((r) => renderTile(r.label, r.value, undefined, `plotter-stats-${r.id}`, { 'data-uniform': rateView.uniform ? '1' : '0' }))}
+              {stats && (
+                <>
               {renderTile(t('plotter.stats.samples'), String(stats.count))}
               {renderTile(t('plotter.stats.min'), formatEng(stats.min, yUnit))}
               {renderTile(t('plotter.stats.max'), formatEng(stats.max, yUnit))}
@@ -554,8 +570,11 @@ export default function AnalysisPanel({
                 formatEng(stats.integral, yUnit && xUnit ? `${yUnit}·${xUnit}` : '')
               )}
               {renderTile(t('plotter.stats.power'), formatEng(stats.avgPower, yUnit ? `${yUnit}²` : ''))}
+                </>
+              )}
             </div>
           )}
+          {rateView && !rateView.uniform && <div className={studio.rateNote} data-testid="plotter-stats-uneven">{t('plotter.fitY.uneven')}</div>}
           <EdgeEstimates plotHost={plotHost} trace={activeTrace} variant="stats" range={range} figure={figure} cursors={cursors} xUnit={xUnit} />
 
           <div className={styles.fitBox}>
@@ -620,8 +639,9 @@ export default function AnalysisPanel({
               </label>
             </div>
 
+            <JobStatus job={jobs.fit} testId="plotter-fit-busy" />
             {regression && (
-              <div className={styles.fitStats}>
+              <div className={styles.fitStats} data-testid="plotter-fit-result">
                 <span>{regression.equation}</span>
                 <span>
                   {t('plotter.fit.r2')} = {regression.r2.toFixed(5)}
@@ -703,6 +723,7 @@ export default function AnalysisPanel({
             </div>
           </div>
 
+          <WaitBusy kind="formula" testId="plotter-calc-busy" />
           {calcError && <div className={styles.errorBanner}>{calcError}</div>}
 
           {derivedTraces.length > 0 && (

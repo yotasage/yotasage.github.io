@@ -9,7 +9,7 @@
  */
 
 import type { EyeConfig, EyeMetrics } from './types';
-import { sliceStep, type Sl } from './worker/sliced';
+import { reportProgress, sliceStep, type Sl } from './worker/sliced';
 
 /**
  * Why there is no opening (the page turns it into a note):
@@ -76,7 +76,10 @@ export function* eyeOpeningSl(px: ArrayLike<number>, py: ArrayLike<number>, tota
         if (v < min) min = v;
         if (v > max) max = v;
       }
-      if (e < total) yield;
+      if (e < total) {
+        reportProgress((0.5 * e) / total);
+        yield;
+      }
     }
     threshold = cfg.threshold ?? 0.5 * (min + max);
     amplitude = max - min;
@@ -100,7 +103,10 @@ export function* eyeOpeningSl(px: ArrayLike<number>, py: ArrayLike<number>, tota
         if (v < up[b]) up[b] = v;
       } else if (v > lo[b]) lo[b] = v;
     }
-    if (e < total) yield;
+    if (e < total) {
+      reportProgress(0.5 + (0.5 * e) / total);
+      yield;
+    }
   }
 
   // Runs of open bins; the interior one with the largest summed gap.

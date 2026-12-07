@@ -17,8 +17,10 @@ const FIRST_USE = [
   ['resampled to a uniform grid by linear', 'lib/ui/i18n/plotterSend.ts (Advanced dialog words; the toolbar ones are in plotterToolbar.ts)'],
   ['Your choices are kept for this session', 'lib/ui/i18n/plotterSend.ts'],
   ['draws differently', 'lib/ui/i18n/plotterExport.ts (Export parity notes)'],
-  ['gain and phase margins of', 'lib/ui/i18n/plotterBode.ts'],
-  ['Counting edges of', 'lib/ui/i18n/plotterEdges.ts (the edge counter and the busy note)'],
+  // O3a: the status line's words (plotterWaits.ts, first load) also say "gain and phase margins of" and "Counting
+  // edges of", so these two modules are found by strings of their own.
+  ['a cursor at each crossover', 'lib/ui/i18n/plotterBode.ts'],
+  ['Teller stigende og fallende kanter', 'lib/ui/i18n/plotterEdges.ts (the edge counter)'],
   ['Measuring the unit interval of', 'lib/ui/i18n/plotterEye.ts (the eye unit interval, O2c)'],
   ['Fit Y to the selected trace', 'lib/ui/i18n/plotterFit.ts'],
   ['ensuremath', 'lib/plotter/escape.ts (code and TeX escapes)'],

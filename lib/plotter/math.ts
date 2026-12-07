@@ -17,6 +17,11 @@ export interface EvalContext {
   x: Float64Array;
   /** Map of canonical/case-insensitive channel lookup names -> Float64Array (aligned to x). */
   channels: Map<string, Float64Array>;
+  /**
+   * O3: hears the share of the expression read so far (tokens consumed / tokens, then 1): each signal is read, aligned
+   * and combined as its tokens are consumed, so the share follows the work by the expression's parts.
+   */
+  onProgress?: (done: number) => void;
 }
 
 type TokenKind = 'num' | 'id' | 'str' | 'op' | 'lparen' | 'rparen' | 'comma' | 'eof';
@@ -455,7 +460,11 @@ export function evaluateWaveformExpression(
   const len = ctx.x.length;
 
   const peek = () => tokens[cursor];
-  const consume = () => tokens[cursor++];
+  const consume = () => {
+    const tk = tokens[cursor++];
+    ctx.onProgress?.(Math.min(0.99, cursor / tokens.length));
+    return tk;
+  };
 
   const lookupChannel = (name: string): Float64Array => {
     const direct = ctx.channels.get(name) ?? ctx.channels.get(name.toLowerCase());
@@ -696,7 +705,9 @@ export function evaluateWaveformExpression(
   if (peek().kind !== 'eof') {
     throw new Error(`Unexpected trailing token "${peek().value}"`);
   }
-  return toArray(result, len);
+  const out = toArray(result, len);
+  ctx.onProgress?.(1);
+  return out;
 }
 
 /** Resample a channel onto targetX using linear interpolation so cross-run math works cleanly. */

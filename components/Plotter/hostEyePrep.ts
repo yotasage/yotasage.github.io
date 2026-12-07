@@ -7,10 +7,13 @@
  */
 import type { DataHost } from '../../lib/plotter/worker/host';
 import type { JobProgress } from './useHostJob';
+import { waits, type WaitHandle } from '../../lib/plotter/waits';
 
 export class HostEyePrep {
   /** The share done and since when (a share lower than the last is a new making: its time starts then). */
   progress: JobProgress | null = null;
+  /** O3: the making as a wait of the page's registry (the status line names it), while it runs. */
+  private wait: WaitHandle | null = null;
   private longest = 0;
   private readonly listeners = new Set<() => void>();
 
@@ -21,7 +24,18 @@ export class HostEyePrep {
     return [
       host.on('eyePrep', (m) => {
         const was = this.progress;
-        this.progress = m.ready ? null : { done: m.done, startedAt: was && m.done >= (was.done ?? 0) ? was.startedAt : performance.now() };
+        const next = m.ready ? null : { done: m.done, startedAt: was && m.done >= (was.done ?? 0) ? was.startedAt : performance.now() };
+        this.progress = next;
+        if (!next) {
+          this.wait?.end();
+          this.wait = null;
+        } else {
+          if (!this.wait || next.startedAt !== was?.startedAt) {
+            this.wait?.end();
+            this.wait = waits.begin({ kind: 'eyeFold' }, { startedAt: next.startedAt });
+          }
+          this.wait.progress(m.done);
+        }
         if (m.ready) this.onReady();
         for (const fn of [...this.listeners]) fn();
       }),

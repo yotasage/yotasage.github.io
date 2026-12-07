@@ -19,6 +19,10 @@ export const en = {
   'plotter.fitY.rateAverage': 'Average rate {rate} (step {min} to {max})',
   'plotter.fitY.uneven': 'The samples are not evenly spaced.',
   'plotter.fitY.rateNone': 'Too few samples for a rate',
+  'plotter.fitY.tileRate': 'Sample rate',
+  'plotter.fitY.tileStep': 'Sample step',
+  'plotter.fitY.tileAvgRate': 'Average rate',
+  'plotter.fitY.tileStepRange': 'Step',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -39,4 +43,8 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.fitY.rateAverage': 'Gjennomsnittlig rate {rate} (steg {min} til {max})',
   'plotter.fitY.uneven': 'Samplene ligger ikke med jevn avstand.',
   'plotter.fitY.rateNone': 'For få sampler for en rate',
+  'plotter.fitY.tileRate': 'Samplingsrate',
+  'plotter.fitY.tileStep': 'Samplingssteg',
+  'plotter.fitY.tileAvgRate': 'Gjennomsnittlig rate',
+  'plotter.fitY.tileStepRange': 'Steg',
 };

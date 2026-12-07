@@ -4,6 +4,7 @@ import { toolHint } from '../../lib/plotter/keys';
 import shell from '../../styles/PlotterShell.module.css';
 import { DOCK_TABS } from './dockTabs';
 import { IconDockUp } from './PlotterIcons';
+import StatusWait from './StatusWait';
 import { traceCount, useHostMetas } from './useHostMetas';
 import type { AnalysisTab } from './useAnalysisResults';
 import type { PlotterController } from './usePlotterController';
@@ -21,7 +22,8 @@ interface StatusLineProps {
  * The status line (U3b, design.md §3, F24): the one line under the studio. Left the undo status of the last edit (D37),
  * else the active tool's hint with its keys from the key table; then, with A and B on, ΔX, ΔY, ΔY/ΔX and 1/ΔX (the
  * cursors' own values are badges on the axes since U4b, D18); the active trace's points; the autosave's saved state; and, while the dock
- * is closed, the dock's tabs as small buttons that open it (the dock no longer keeps a row of its own).
+ * is closed, the dock's tabs as small buttons that open it (the dock no longer keeps a row of its own). O3: what runs
+ * (StatusWait.tsx), once for the whole page, with its share, time left and cancel.
  */
 export default function PlotterStatusLine({ c, dockOpen, onOpenDock, phone = false }: StatusLineProps) {
   const { t, sess, ui, plotHost, activeTrace, resolvedTraces: traces, primaryXUnit: xUnit } = c;
@@ -69,6 +71,7 @@ export default function PlotterStatusLine({ c, dockOpen, onOpenDock, phone = fal
       ) : (
         <span className={shell.statusHint} data-testid="plotter-status-hint" data-tool={ui.tool} title={hint}>{hint}</span>
       )}
+      <StatusWait t={t} phone={phone} />
       {cursors.enabled && (
         <span className={shell.statusCursors} data-testid="plotter-status-cursors" title={t('plotter.status.cursorsTip')}>
           <span data-testid="plotter-status-dx"><b>ΔX</b> {formatEng(dx, xUnit)}</span>

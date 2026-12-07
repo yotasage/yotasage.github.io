@@ -1,48 +1,64 @@
 /**
- * The busy note of a running data-core job (O2b; the owner, 2026-12-07: say what runs, how far it is and about how
- * long is left). It names the work ("Counting edges of C3 − C4…"), shows the share done as a percentage and a bar once
- * the job reports it (`jobProgress`, `useHostJobsProgress`), an indeterminate bar before or for a job that does not
- * report, and, once the job has run for a second with countable progress, a rounded time left from the rate so far.
- * A `role=status` region (polite), so a screen reader hears it once; the result area around it carries `aria-busy`.
- * Made to be reused by O3's indicator for every plotter calculation: it needs only a label and a `JobProgress`.
+ * The busy note of a running job (O2b; O3: in every result place; the owner, 2026-12-07: say what runs, how far it is
+ * and about how long is left). It names the work ("Fitting a Gaussian to C3…"), shows the share done as a percentage
+ * and a bar once the job reports it (`jobProgress`), a moving bar before or for a job that cannot count (a still one
+ * with Reduced Motion), and the time left of lib/plotter/timeLeft.ts (the same estimate as the status line). It is laid
+ * out but hidden for the wait's first `SHOW_AFTER_MS` (a short job shows nothing). A `role=status` region (polite), so
+ * a screen reader hears it once; the result area around it carries `aria-busy`. `JobCancelled` is the place's note
+ * after the visitor cancelled its job (status line), with Run again.
  */
 import { useEffect, useState } from 'react';
-import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import { useI18n } from '../../lib/ui/i18n';
+import { SHOW_AFTER_MS, type WaitProgress } from '../../lib/plotter/waits';
 import css from '../../styles/PlotterEdges.module.css';
-import type { JobProgress } from './useHostJob';
-import '../../lib/ui/i18nRegister/plotterEdges';
+import type { PlaceJob } from './useHostJob';
+import { timeLeftText, waitWhatText } from './waitWords';
+import { useWaits } from './useWaits';
 
-/** Shown only after the job has run this long with countable progress (a short job never shows a guess). */
-export const TIME_LEFT_AFTER_MS = 1000;
+export { timeLeftText };
 
-/** The time left from the rate so far, rounded ("about 5 s left"), or null when not countable yet. */
-export function timeLeftText(t: TFunc, p: JobProgress, now: number): string | null {
-  const elapsed = now - p.startedAt;
-  if (p.done === null || p.done < 0.02 || p.done >= 1 || elapsed < TIME_LEFT_AFTER_MS) return null;
-  const left = (elapsed * (1 - p.done)) / p.done / 1000;
-  if (left < 0.5) return null;
-  const time =
-    left < 10
-      ? t('plotter.job.seconds', { n: Math.max(1, Math.round(left)) })
-      : left < 60
-        ? t('plotter.job.seconds', { n: Math.round(left / 5) * 5 })
-        : t('plotter.job.minutes', { n: Math.round(left / 60) });
-  return t('plotter.job.left', { time });
-}
-
-export default function JobBusy({ what, progress, testId }: { what: string; progress: JobProgress | null; testId?: string }) {
-  const { t } = useI18n();
-  // A clock for the time left while no report arrives (twice a second; only while shown).
+/**
+ * O3: whether a wait begun at `startedAt` is shown yet (after `SHOW_AFTER_MS`), and a clock ticking twice a second for
+ * its time left while no report arrives (only while mounted).
+ */
+export function useWaitClock(startedAt: number | null): { shown: boolean; now: number } {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     const id = setInterval(() => setNow(performance.now()), 500);
     return () => clearInterval(id);
   }, []);
+  const [shownAt, setShownAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (startedAt === null) return undefined;
+    const wait = startedAt + SHOW_AFTER_MS - performance.now();
+    if (wait <= 0) {
+      setShownAt(startedAt);
+      return undefined;
+    }
+    const id = setTimeout(() => setShownAt(startedAt), wait);
+    return () => clearTimeout(id);
+  }, [startedAt]);
+  return { shown: startedAt === null || shownAt === startedAt, now: Math.max(now, performance.now()) };
+}
+
+export default function JobBusy({ what, progress, testId }: { what: string; progress: WaitProgress | null; testId?: string }) {
+  const { t } = useI18n();
+  const { shown, now } = useWaitClock(progress?.startedAt ?? null);
   const done = progress?.done ?? null;
   const pct = done === null ? null : Math.floor(done * 100);
-  const left = progress ? timeLeftText(t, progress, Math.max(now, performance.now())) : null;
+  const left = progress ? timeLeftText(t, progress, now) : null;
   return (
-    <div className={css.busy} role="status" aria-live="polite" data-testid={testId} data-busy="true" data-progress={pct ?? ''}>
+    <div
+      className={css.busy}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      data-testid={testId}
+      data-busy="true"
+      data-shown={shown ? 'true' : 'false'}
+      data-progress={pct ?? ''}
+      data-left={left ?? ''}
+    >
       <span className={css.busyText}>
         <span className={css.busyWhat}>{what}…</span>
         {pct !== null && <span className={css.busyPct}>{t('plotter.job.percent', { pct })}</span>}
@@ -51,4 +67,37 @@ export default function JobBusy({ what, progress, testId }: { what: string; prog
       {done === null ? <progress className={css.busyBar} aria-label={what} /> : <progress className={css.busyBar} aria-label={what} max={1} value={done} />}
     </div>
   );
+}
+
+/** O3: the note of a job the visitor cancelled ("Cancelled: Fitting a Gaussian to C3."), with Run again. */
+export function JobCancelled({ what, onRetry, testId }: { what: string; onRetry: () => void; testId?: string }) {
+  const { t } = useI18n();
+  return (
+    <div className={css.cancelled} role="status" data-testid={testId} data-cancelled="true">
+      <span>{t('plotter.wait.cancelled', { what })}</span>
+      <button type="button" className={css.cancelledBtn} data-testid={testId ? `${testId}-again` : undefined} onClick={onRetry}>
+        {t('plotter.wait.runAgain')}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * O3: a result place's job: the busy note while it runs, "Cancelled" with Run again after the visitor cancelled it,
+ * nothing otherwise (the place shows its result). `testId` names the busy note; the cancelled note is `<testId>-cancelled`.
+ */
+export function JobStatus({ job, testId }: { job: PlaceJob; testId: string }) {
+  const { t } = useI18n();
+  if (job.state === 'busy') return <JobBusy what={waitWhatText(t, job.what)} progress={job.progress} testId={testId} />;
+  if (job.state === 'cancelled') return <JobCancelled what={waitWhatText(t, job.what)} onRetry={job.retry} testId={`${testId}-cancelled`} />;
+  return null;
+}
+
+/** O3: the busy note of the newest wait of `kind` in the page's registry (the formula of the Calculator tab), else nothing. */
+export function WaitBusy({ kind, testId }: { kind: string; testId: string }) {
+  const { t } = useI18n();
+  const list = useWaits();
+  let w = null;
+  for (let i = list.length - 1; i >= 0 && !w; i--) if (list[i].what.kind === kind) w = list[i];
+  return w ? <JobBusy what={waitWhatText(t, w.what)} progress={w.progress} testId={testId} /> : null;
 }

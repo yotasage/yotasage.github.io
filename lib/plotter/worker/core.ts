@@ -31,7 +31,7 @@ import { eyeFoldKey, eyeFoldSl, eyeImageFor, eyeMaskFor } from './eyeFold';
 import { scaledProgress } from './sliced';
 import type { Steps } from '../scene/steps';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
-import { JobQueue, type JobGen } from './jobs';
+import { JobQueue, PROGRESS_STEP, type JobGen } from './jobs';
 import { loadDataset } from './load';
 import { LoadPreviewer, takePlaceOf } from './loadPreview';
 import { waveformLimits, withWaveformLimits } from '../../waveforms/limits';
@@ -421,7 +421,15 @@ export class DataCore {
     }
     let values: Float64Array;
     try {
-      values = evaluateCatalogFormula(m.expression, list, this.traces(), s.ds);
+      // O3: one call (the evaluator is not resumable); its share by the expression's tokens is posted as it goes (the
+      // page receives a worker's messages while it computes).
+      let sent = 0;
+      values = evaluateCatalogFormula(m.expression, list, this.traces(), s.ds, (done) => {
+        if (done < 1 && done - sent >= PROGRESS_STEP) {
+          sent = done;
+          this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job: m.job, done });
+        }
+      });
     } catch (err) {
       return this.error(m.job, 'formula', err instanceof Error ? err.message : 'The formula failed.');
     }

@@ -10,7 +10,7 @@
 import { type FitForm, fmtNum, type ScientificFitResult } from '../curveFit';
 import { evaluatePoly, polyCoeffs, polyEquation } from '../stats';
 import type { CurveFitModel, RegressionResult, StatsResult } from '../types';
-import { prefixCopy, quantilesSl, sliceStep, type Sl } from './sliced';
+import { counted, prefixCopy, quantilesSl, reportProgress, scaledProgress, sliceStep, type Sl } from './sliced';
 
 /** The finite samples inside [xMin, xMax], in steps: buffers of length n and the count kept. */
 function* collectSl(x: ArrayLike<number>, y: ArrayLike<number>, xMin?: number, xMax?: number): Sl<{ xs: Float64Array; ys: Float64Array; count: number }> {
@@ -36,9 +36,24 @@ function* collectSl(x: ArrayLike<number>, y: ArrayLike<number>, xMin?: number, x
   return { xs, ys, count };
 }
 
+/**
+ * O3: the passes over the kept samples after the window's copy, as `counted` weighs them (steps against the steps of
+ * these passes): statistics (three sums, then five quantiles' selections), and each fit model (its regression, search
+ * and score passes; the exponential's 10 candidates and the Gaussian's and damped sine's 108 and 126 trial fits).
+ */
+export const STATS_PASSES = 9;
+const FIT_PASSES: Record<CurveFitModel, number> = { poly: 7, power: 4, exp: 33, gaussian: 113, 'damped-sine': 258 };
+
 /** `computeStats` (stats.ts) as a resumable computation. */
 export function* statsSl(x: Float64Array, y: Float64Array, xMin?: number, xMax?: number): Sl<StatsResult | null> {
-  const c = yield* collectSl(x, y, xMin, xMax);
+  // O3: the window's copy as one pass of the whole record, then the passes over what it kept.
+  const n = Math.min(x.length, y.length);
+  const a = 1 / (1 + STATS_PASSES);
+  const c = yield* counted(collectSl(x, y, xMin, xMax), 0, a, 1, n);
+  return yield* counted(statsOfSl(c), a, 1, STATS_PASSES, c.count);
+}
+
+function* statsOfSl(c: { xs: Float64Array; ys: Float64Array; count: number }): Sl<StatsResult | null> {
   const count = c.count;
   if (count === 0) return null;
   const xs = c.xs.subarray(0, count);
@@ -284,11 +299,20 @@ export function* scientificFitSl(
   xMin?: number,
   xMax?: number
 ): Sl<ScientificFitResult | null> {
-  const c = yield* collectSl(x, y, xMin, xMax);
+  // O3: the window's copy as one pass of the whole record, then the model's passes over what it kept.
+  const passes = FIT_PASSES[model] ?? FIT_PASSES.poly;
+  const a = 1 / (1 + passes);
+  const c = yield* counted(collectSl(x, y, xMin, xMax), 0, a, 1, Math.min(x.length, y.length));
   const n = c.count;
   const xs = n === c.xs.length ? c.xs : yield* prefixCopy(c.xs, n);
   const ys = n === c.ys.length ? c.ys : yield* prefixCopy(c.ys, n);
   if (n < 4) return null;
+  // The exponential skips the trial fits of candidates that keep too few samples, so it reports its own position.
+  const g = fitOfSl(xs, ys, n, model, degree);
+  return yield* (model === 'exp' ? scaledProgress(g, a, 1) : counted(g, a, 1, passes, n));
+}
+
+function* fitOfSl(xs: Float64Array, ys: Float64Array, n: number, model: CurveFitModel, degree: 1 | 2 | 3): Sl<ScientificFitResult | null> {
   const st = sliceStep();
   const fit = (
     name: CurveFitModel,
@@ -342,6 +366,7 @@ export function* scientificFitSl(
     const x0 = xs[0];
     let yMin = Infinity;
     let yMax = -Infinity;
+    const P = FIT_PASSES.exp;
     for (let s = 0; s < n; s += st) {
       yield;
       const e = Math.min(n, s + st);
@@ -349,6 +374,7 @@ export function* scientificFitSl(
         if (ys[i] < yMin) yMin = ys[i];
         if (ys[i] > yMax) yMax = ys[i];
       }
+      reportProgress(e / n / P);
     }
     const span = Math.max(yMax - yMin, 1e-12);
     const tailAvg = (ys[n - 1] + ys[Math.max(0, n - 2)] + ys[Math.max(0, n - 3)]) / 3;
@@ -356,10 +382,14 @@ export function* scientificFitSl(
     const tx = new Float64Array(n);
     const ly = new Float64Array(n);
     let best: { a: number; b: number; c: number; rmse: number } | null = null;
+    let trial = 0;
     for (const cc of candidates) {
       for (const sign of [1, -1]) {
+        // O3: each candidate is three passes of the 33 (its transform, line and RMSE), skipped or not.
+        const at = 1 + 3 * trial++;
         let k = 0;
         for (let s = 0; s < n; s += st) {
+          reportProgress((at + s / n) / P);
           yield;
           const e = Math.min(n, s + st);
           for (let i = s; i < e; i++) {
@@ -372,11 +402,14 @@ export function* scientificFitSl(
           }
         }
         if (k < Math.max(3, n * 0.4)) continue;
+        reportProgress((at + 1) / P);
         const lin = yield* linearFitSl(tx, ly, k);
         if (!lin) continue;
         const a = sign * Math.exp(lin.intercept);
         const b = lin.slope;
+        reportProgress((at + 2) / P);
         const rmse = yield* rmseSl(xs, ys, (xv) => a * Math.exp(b * (xv - x0)) + cc);
+        reportProgress((at + 3) / P);
         if (!best || rmse < best.rmse) best = { a, b, c: cc, rmse };
       }
     }

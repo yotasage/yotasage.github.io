@@ -17,7 +17,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import css from '../../styles/PlotterEdges.module.css';
 import { edgesSpec, freqUnitOf } from './EdgeEstimates';
-import JobBusy from './JobBusy';
+import JobBusy, { JobCancelled } from './JobBusy';
 import PlSelect from './PlSelect';
 import SiNumberInput from './SiNumberInput';
 import { useAnalysisRange } from './useAnalysisResults';
@@ -90,10 +90,11 @@ export default function EdgeCounter({ plotHost, traces, activeTrace, figure, cur
     s.mode === 'single' && single ? { kind: 'single', ...single } : s.mode === 'schmitt' && schmitt ? { kind: 'schmitt', ...schmitt } : null;
   // The automatic levels are asked for in Auto and while a manual mode's fields wait for them.
   const needAuto = s.mode === 'auto' || !manual;
-  const { values, progress } = useHostJobsProgress<EdgeResult>(plotHost, [
+  const specs = [
     canCount && needAuto ? edgesSpec(plotHost, trace, range, { kind: 'auto' }) : null,
     canCount && manual ? edgesSpec(plotHost, trace, range, manual) : null,
-  ]);
+  ];
+  const { values, progress, states, retry } = useHostJobsProgress<EdgeResult>(plotHost, specs);
   const [autoRes, manualRes] = values;
 
   // Fill the manual fields from the automatic levels once they are known.
@@ -116,7 +117,9 @@ export default function EdgeCounter({ plotHost, traces, activeTrace, figure, cur
   };
 
   const r = s.mode === 'auto' || !manual ? autoRes : manualRes;
-  const p = s.mode === 'auto' || !manual ? progress[0] : progress[1];
+  const at = s.mode === 'auto' || !manual ? 0 : 1;
+  const p = progress[at];
+  const cancelled = states[at] === 'cancelled';
   const busy = canCount && r === undefined;
   const yUnit = trace?.config.unit ?? '';
   const freqUnit = freqUnitOf(xUnit);
@@ -229,7 +232,7 @@ export default function EdgeCounter({ plotHost, traces, activeTrace, figure, cur
             className={css.results}
             data-testid="plotter-edges-result"
             aria-busy={busy}
-            data-state={!canCount ? 'off' : busy ? 'busy' : r ? 'done' : 'failed'}
+            data-state={!canCount ? 'off' : busy ? 'busy' : r ? 'done' : cancelled ? 'cancelled' : 'failed'}
             data-mode={s.mode}
             data-rising={r?.rising ?? ''}
             data-falling={r?.falling ?? ''}
@@ -239,6 +242,8 @@ export default function EdgeCounter({ plotHost, traces, activeTrace, figure, cur
           >
             {!canCount ? null : busy ? (
               <JobBusy what={t('plotter.edges.busy', { trace: trace.config.label })} progress={p} testId="plotter-edges-busy" />
+            ) : !r && cancelled ? (
+              <JobCancelled what={t('plotter.edges.busy', { trace: trace.config.label })} onRetry={() => retry(specs[at])} testId="plotter-edges-busy-cancelled" />
             ) : !r ? (
               <div className={css.note}>{t('plotter.edges.failed')}</div>
             ) : !lv ? (

@@ -750,14 +750,9 @@
   border: 0;
 }
 
-/* O1a: a trace's sampling rate on the Stats tab (TraceRate.tsx). */
-.rateLine {
-  font-size: 0.74rem;
-  color: var(--pl-ink-2);
-  margin: 0 0 0.6rem;
-  font-variant-numeric: tabular-nums;
-}
-
+/* O1a: the note under the Stats tab's rate tiles when the samples are not evenly spaced (TraceRate.tsx; O3: tiles). */
 .rateNote {
+  font-size: 0.74rem;
   color: var(--pl-ink-3);
+  margin: -0.4rem 0 0.75rem;
 }

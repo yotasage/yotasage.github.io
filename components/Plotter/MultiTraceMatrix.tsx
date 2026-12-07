@@ -6,7 +6,8 @@ import { CursorState, FigureConfig, formatEng } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { PlotHostLink } from './usePlotHost';
-import { jobSpec, keyRange, useHostJobs } from './useHostJob';
+import { jobSpec, keyRange, placeJob, useHostJobsProgress } from './useHostJob';
+import { JobStatus } from './JobBusy';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 interface MultiTraceMatrixProps {
@@ -40,7 +41,12 @@ export default function MultiTraceMatrix({
   // Each row (statistics and measurements of one trace) is a `matrixRow` job that the core runs in slices (P3c2);
   // its cells show "…" until it is done.
   const range = keyRange(xMin, xMax);
-  const results = useHostJobs<MatrixRow>(plotHost, visible.map((tr) => jobSpec(plotHost, 'matrixRow', tr, range)));
+  const specs = visible.map((tr) => jobSpec(plotHost, 'matrixRow', tr, range));
+  const jr = useHostJobsProgress<MatrixRow>(plotHost, specs);
+  const results = jr.values;
+  // O3: one note above the table for the rows still measured (the first running, or one cancelled with Run again).
+  const busyAt = jr.states.findIndex((s) => s === 'busy');
+  const noteAt = busyAt >= 0 ? busyAt : jr.states.findIndex((s) => s === 'cancelled');
   const rows = visible.map((tr, i) => {
     const r = results[i];
     return { trace: tr, stats: r === undefined ? undefined : (r?.stats ?? null), meas: r === undefined ? undefined : (r?.meas ?? null) };
@@ -51,7 +57,8 @@ export default function MultiTraceMatrix({
   }
 
   return (
-    <div className={studio.matrixWrap} data-testid="plotter-multi-trace-matrix">
+    <div className={studio.matrixWrap} data-testid="plotter-multi-trace-matrix" aria-busy={busyAt >= 0}>
+      {noteAt >= 0 && <JobStatus job={placeJob(jr, specs, noteAt)} testId="plotter-matrix-busy" />}
       <table className={studio.matrixTable}>
         <thead>
           <tr>
@@ -76,7 +83,7 @@ export default function MultiTraceMatrix({
             const u = trace.config.unit;
             const intUnit = u && xUnit ? `${u}·${xUnit}` : '';
             return (
-              <tr key={trace.config.id}>
+              <tr key={trace.config.id} aria-busy={stats === undefined} data-row-busy={stats === undefined ? 'true' : undefined}>
                 <td>
                   <span
                     className={studio.matrixTraceSwatch}

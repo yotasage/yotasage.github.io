@@ -28,6 +28,9 @@ import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type ExportFormat
 import { openDataHost } from '../../lib/plotter/worker/spawn';
 import { QueryLane } from './hostQuery';
 import { HostEyePrep } from './hostEyePrep';
+import { finiteCursors, finiteView, sameDocFigure } from './hostFinite';
+import { analysisWhat, withWait } from './hostWaits';
+import { waits, type WaitHandle } from '../../lib/plotter/waits';
 
 /** What the stage asks a frame for; the view and the document come from the page's latest inputs. */
 export interface FrameAsk {
@@ -58,54 +61,6 @@ interface DocInputs {
 const FRAME_LOST_MS = 3000;
 /** Rounds of `whenIdle` (core idle, then the newest frame presented) before it gives up. */
 const IDLE_ROUNDS = 40;
-
-/** Same document figure: every key the same object, `subplotConfigs` (rebuilt when the view strips limits) by value. */
-function sameDocFigure(a: FigureConfig, b: FigureConfig): boolean {
-  if (a === b) return true;
-  const ka = Object.keys(a) as Array<keyof FigureConfig>;
-  if (ka.length !== Object.keys(b).length) return false;
-  for (const k of ka) {
-    if (a[k] === b[k]) continue;
-    if (k === 'subplotConfigs' && JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
-    return false;
-  }
-  return true;
-}
-
-type Lim = [number, number] | null | undefined;
-const finiteLim = (l: Lim): [number, number] | null => (l && Number.isFinite(l[0]) && Number.isFinite(l[1]) ? l : null);
-function finiteLims(m: Record<number, Lim> | undefined): Record<number, [number, number]> | undefined {
-  if (!m) return m;
-  const out: Record<number, [number, number]> = {};
-  for (const [k, l] of Object.entries(m)) {
-    const f = finiteLim(l);
-    if (f) out[Number(k)] = f;
-  }
-  return out;
-}
-
-/**
- * The view as the protocol takes it: a limit that is not finite (a file whose X values are all NaN, F44) is left
- * out, so the frame is drawn as autoscaled, as the page drew it, instead of being refused by `checkRequest`.
- */
-function finiteView(v: FigureView): FigureView {
-  return {
-    ...v,
-    xLim: finiteLim(v.xLim),
-    yLeftLim: finiteLim(v.yLeftLim),
-    yRightLim: finiteLim(v.yRightLim),
-    subplotYLimits: finiteLims(v.subplotYLimits as Record<number, Lim> | undefined),
-    subplotYRightLimits: finiteLims(v.subplotYRightLimits as Record<number, Lim> | undefined),
-  } as FigureView;
-}
-
-/** Cursors at a position that is not finite (placed on a NaN axis, F44) are left out of the frame, as the check would refuse it. */
-
-function finiteCursors(c: CursorState | undefined): CursorState | undefined {
-  if (!c) return c;
-  for (const v of Object.values(c)) if (typeof v === 'number' && !Number.isFinite(v)) return undefined;
-  return c;
-}
 
 /** Reader options of a streaming load: the precision, an import error's fixes (D29), the dataset a re-read replaces. */
 export interface StreamLoadOptions {
@@ -501,13 +456,13 @@ export class PlotHostLink {
    * Throws the evaluator's error (its message is shown).
    */
   async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string }): Promise<DatasetShell> {
-    await this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result');
+    await withWait(this.host, { kind: 'formula', name: store.name }, (on) => this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result', on));
     return this.shell(datasetId);
   }
 
   /** Adds the digital dataset sliced from analog trace `traceId` in the core (P3c3a); resolves with the page's copy. */
   async sliceDigital(traceId: string, datasetId: string, channelId: string): Promise<DatasetShell> {
-    await this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result');
+    await withWait(this.host, analysisWhat(this.doc?.traces, { kind: 'slice', traceId }), (on) => this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result', on));
     return this.shell(datasetId);
   }
 
@@ -673,39 +628,41 @@ export class PlotHostLink {
    * Runs an analysis job (`analyse`) on the trace of dataset `datasetId` at the core's current revision; `cancel()`
    * sends `cancel` for a job still running (its promise then rejects with code 'cancelled'). A key that went stale
    * while it was sent is asked again at the new revision. `onProgress` (O2b) hears the job's share done (0–1) when the
-   * job reports it (`jobProgress`; jobs that do not report never call it).
+   * job reports it (`jobProgress`; jobs that do not report never call it). O3: the job is a wait of the page's registry
+   * (`wait`, lib/plotter/waits.ts) while it runs; cancelled from there (the status line) it rejects with `byUser`.
    */
-  analyse(key: Omit<AnalysisKey, 'dataRev'>, datasetId: string, onProgress?: (done: number) => void): { result: Promise<unknown>; cancel: () => void } {
+  analyse(key: Omit<AnalysisKey, 'dataRev'>, datasetId: string, onProgress?: (done: number) => void): { result: Promise<unknown>; cancel: () => void; wait: WaitHandle } {
     let jobNo = 0;
     let cancelled = false;
+    let byUser = false;
     this.openAnalyses++;
+    const cancel = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (jobNo && this.host) this.host.post({ v: PROTOCOL_VERSION, type: 'cancel', job: jobNo });
+    };
+    const wait = waits.begin(analysisWhat(this.doc?.traces, key), { cancel: () => ((byUser = true), cancel()) });
     const result = (async () => {
       let off: (() => void) | null = null;
       try {
         for (let attempt = 0; ; attempt++) {
           const dataRev = await this.revOf(datasetId);
-          if (cancelled) throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
-          if (onProgress && !off && this.host) off = this.host.on('jobProgress', (m) => { if (m.job === jobNo) onProgress(m.done); });
+          if (cancelled) throw Object.assign(new Error('cancelled'), { code: 'cancelled', byUser });
+          if (!off && this.host) off = this.host.on('jobProgress', (m) => { if (m.job === jobNo) (wait.progress(m.done), onProgress?.(m.done)); });
           try {
             const r = await this.job({ type: 'analyse', key: { ...key, dataRev } }, 'result', (j) => (jobNo = j));
             return r.value;
           } catch (err) {
-            if ((err as { code?: string }).code !== 'stale' || attempt >= 2) throw err;
+            if ((err as { code?: string }).code !== 'stale' || attempt >= 2) throw byUser ? Object.assign(err as object, { byUser }) : err;
           }
         }
       } finally {
         off?.();
+        wait.end();
         this.openAnalyses--;
       }
     })();
-    return {
-      result,
-      cancel: () => {
-        if (cancelled) return;
-        cancelled = true;
-        if (jobNo && this.host) this.host.post({ v: PROTOCOL_VERSION, type: 'cancel', job: jobNo });
-      },
-    };
+    return { result, cancel, wait };
   }
 
   /** Resolves once a host is attached (at once when one is). */

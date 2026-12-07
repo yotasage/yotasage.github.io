@@ -19,8 +19,8 @@ import type { EyeOpeningResult } from '../eyeOpening';
 import { eyePersistenceSl, type EyeImage, type EyeMaskResult } from '../eyePersistence';
 import type { Steps } from '../scene/steps';
 import type { EyeConfig, EyeMetrics, EyePaletteId, ResolvedTrace } from '../types';
-import { samplesOf, timesOf } from './copies';
-import { drain, reportProgress, setProgressSink, sliceStep, type Sl } from './sliced';
+import { copiesToMake, samplesOf, timesOf } from './copies';
+import { drain, reportProgress, scaledProgress, setProgressSink, sliceStep, type Sl } from './sliced';
 import { eyeDiagramSl, eyeMaskSl, eyeOpeningOf, type FoldedEye } from './slicedMeasure';
 
 /** A folded eye with its metrics and the range of its values. */
@@ -165,8 +165,13 @@ export function* eyeFoldSl(tr: ResolvedTrace, eye: EyeConfig, wait = true): Step
   let fold: EyeFold | null = null;
   foldsBegun++;
   try {
-    const x = yield* timesOf(tr);
-    const y = yield* samplesOf(tr);
+    // O3: the copies still to make (one pass each) as the first part of the share done; the fold about six passes.
+    const ct = copiesToMake(tr, 'times');
+    const cs = copiesToMake(tr, 'samples');
+    const c0 = (0.95 * ct) / (ct + cs + 6);
+    const c1 = (0.95 * (ct + cs)) / (ct + cs + 6);
+    const x = yield* scaledProgress(timesOf(tr), 0, c0);
+    const y = yield* scaledProgress(samplesOf(tr), c0, c1);
     // The fold's own share done goes to the caller and to those waiting (woken at every 1 %).
     const g = eyeDiagramSl(x, y, eye);
     let woke = 0;
@@ -174,7 +179,7 @@ export function* eyeFoldSl(tr: ResolvedTrace, eye: EyeConfig, wait = true): Step
     for (;;) {
       const outer = setProgressSink(null);
       setProgressSink((f) => {
-        p.done = 0.95 * f;
+        p.done = c1 + (0.95 - c1) * f;
         outer?.(p.done);
       });
       try {
@@ -245,8 +250,8 @@ export function* eyeMaskFor(fold: EyeFold, eye: EyeConfig): Sl<EyeMaskResult | n
   const k = maskKey(eye);
   const hit = e?.masks.get(k);
   if (hit !== undefined) return hit;
-  const opening = eye.mask.place === 'opening' ? yield* eyeOpeningFor(fold, eye) : undefined;
-  const m = yield* eyeMaskSl(fold.folded, eye, fold.metrics, opening);
+  const opening = eye.mask.place === 'opening' ? yield* scaledProgress(eyeOpeningFor(fold, eye), 0, 0.5) : undefined;
+  const m = yield* scaledProgress(eyeMaskSl(fold.folded, eye, fold.metrics, opening), opening ? 0.5 : 0, 1);
   if (e) {
     e.masks.delete(k);
     e.masks.set(k, m);

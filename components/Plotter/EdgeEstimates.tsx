@@ -16,7 +16,7 @@ import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import css from '../../styles/PlotterEdges.module.css';
-import JobBusy from './JobBusy';
+import JobBusy, { JobCancelled } from './JobBusy';
 import { useAnalysisRange } from './useAnalysisResults';
 import { jobSpec, useHostJobsProgress, type JobSpec } from './useHostJob';
 import type { PlotHostLink } from './usePlotHost';
@@ -51,7 +51,8 @@ export default function EdgeEstimates({ plotHost, trace, variant, range = null, 
   const abRange = useAnalysisRange(figure, cursors, 'cursors');
   const analog = trace && trace.kind === 'analog' ? trace : null;
   const on = !!analog && (variant === 'stats' || cursors.enabled);
-  const { values, progress } = useHostJobsProgress<EdgeResult>(plotHost, [on ? edgesSpec(plotHost, analog, variant === 'ab' ? abRange : range, AUTO, 0) : null]);
+  const specs = [on ? edgesSpec(plotHost, analog, variant === 'ab' ? abRange : range, AUTO, 0) : null];
+  const { values, progress, states, retry } = useHostJobsProgress<EdgeResult>(plotHost, specs);
   if (!on || !analog) return null;
   const r = values[0];
   const busy = r === undefined;
@@ -70,7 +71,7 @@ export default function EdgeEstimates({ plotHost, trace, variant, range = null, 
       className={css.estimates}
       data-testid={`plotter-edges-est-${variant}`}
       aria-busy={busy}
-      data-state={busy ? 'busy' : r ? 'done' : 'failed'}
+      data-state={busy ? 'busy' : r ? 'done' : states[0] === 'cancelled' ? 'cancelled' : 'failed'}
       data-rising={r?.rising ?? ''}
       data-falling={r?.falling ?? ''}
       data-periods={r?.periods ?? ''}
@@ -80,6 +81,8 @@ export default function EdgeEstimates({ plotHost, trace, variant, range = null, 
       <div className={css.estTitle}>{t(variant === 'ab' ? 'plotter.edges.estAB' : 'plotter.edges.estStats')}</div>
       {busy ? (
         <JobBusy what={t('plotter.edges.busy', { trace: analog.config.label })} progress={progress[0]} testId={`plotter-edges-est-${variant}-busy`} />
+      ) : !r && states[0] === 'cancelled' ? (
+        <JobCancelled what={t('plotter.edges.busy', { trace: analog.config.label })} onRetry={() => retry(specs[0])} testId={`plotter-edges-est-${variant}-busy-cancelled`} />
       ) : !r ? (
         <div className={css.note}>{t('plotter.edges.failed')}</div>
       ) : !r.levels ? (

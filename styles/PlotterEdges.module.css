@@ -119,3 +119,72 @@
 .busyBar::-moz-progress-bar {
   background: var(--pl-accent);
 }
+
+/* O3: an indeterminate bar moves (a job that cannot count its share); Reduced Motion: a still striped bar. The note is
+   laid out but not shown during a wait's first 150 ms (no flicker for short jobs). */
+.busy[data-shown='false'] {
+  visibility: hidden;
+}
+
+.busyBar:indeterminate {
+  background: linear-gradient(90deg, var(--pl-well) 0 35%, var(--pl-accent) 35% 65%, var(--pl-well) 65% 100%);
+  background-size: 300% 100%;
+  animation: plBusySweep 1.4s linear infinite;
+}
+
+.busyBar:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+.busyBar:indeterminate::-moz-progress-bar {
+  background: transparent;
+}
+
+@keyframes plBusySweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busyBar:indeterminate {
+    animation: none;
+    background: repeating-linear-gradient(90deg, var(--pl-accent) 0 6px, var(--pl-well) 6px 12px);
+  }
+}
+
+/* O3: a job the visitor cancelled: says so, with Run again. */
+.cancelled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px dashed var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  font-size: 0.75rem;
+  color: var(--pl-ink-2);
+}
+
+.cancelledBtn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  cursor: pointer;
+}
+
+.cancelledBtn:hover {
+  border-color: var(--pl-accent);
+}
+
+.cancelledBtn:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}

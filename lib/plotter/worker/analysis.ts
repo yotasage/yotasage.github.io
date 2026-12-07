@@ -10,7 +10,7 @@
 
 import type { ScientificFitResult } from '../curveFit';
 import { traceAxis, traceWindowY, traceYRange } from '../traceData';
-import { COPY_CHUNK, copiesOf, samplesOf, timesOf } from './copies';
+import { COPY_CHUNK, copiesOf, copiesToMake, samplesOf, timesOf } from './copies';
 import { axisTimingSl } from '../axisTiming';
 import { bodeMarginsSl } from '../bodeMargins';
 import { sendPlanOf } from './exportJobs';
@@ -18,7 +18,8 @@ import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
 import type { Steps } from '../scene/steps';
 import { eyeFoldSl, eyeMaskFor, eyeOpeningFor } from './eyeFold';
-import { scaledProgress } from './sliced';
+import { counted, reportProgress, scaledProgress, type Sl } from './sliced';
+import { TIMING_CHUNK } from '../axisTiming';
 import type { AnalysisKey } from './protocol';
 import { delaySl, measurementsSl } from './slicedMeasure';
 import { edgesSl } from '../edges';
@@ -66,7 +67,10 @@ function* rangeYSliced(tr: ResolvedTrace, lo: number | undefined, hi: number | u
       if (yv < min) min = yv;
       if (yv > max) max = yv;
     }
-    if (e < n) yield;
+    if (e < n) {
+      reportProgress(e / n);
+      yield;
+    }
   }
   return count > 0 ? { min, max } : null;
 }
@@ -90,7 +94,10 @@ function* peaksSliced(tr: ResolvedTrace, lo: number, hi: number): Generator<void
       if (yv < minVal) { minVal = yv; minX = xv; }
       if (yv > maxVal) { maxVal = yv; maxX = xv; }
     }
-    if (e < n) yield;
+    if (e < n) {
+      reportProgress(e / n);
+      yield;
+    }
   }
   if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return null;
   return { minX, minVal, maxX, maxVal };
@@ -111,18 +118,59 @@ export interface AnalysisInput {
   others?: ResolvedTrace[];
 }
 
+/**
+ * O3: a job's progress in parts by passes over the samples: the float64 copies it still has to make (`copiesToMake`, one
+ * pass each) come first, then its computation (`passes`). `at(k)` is the share after `k` passes; `copy(g)` runs the next
+ * copy (none to make: no share) and `rest(g)` the computation, each reporting into its part.
+ */
+function parts(copies: number, passes: number): { copy<T>(g: Sl<T>, makes: number): Sl<T>; rest<T>(g: Sl<T>, from?: number, to?: number): Sl<T> } {
+  const all = copies + passes;
+  let k = 0;
+  return {
+    copy(g, makes) {
+      const a = k / all;
+      k += makes;
+      return scaledProgress(g, a, k / all);
+    },
+    rest(g, from = 0, to = 1) {
+      const a = copies / all;
+      return scaledProgress(g, a + (1 - a) * from, a + (1 - a) * to);
+    },
+  };
+}
+
+/** O3: passes of the computations over the samples, by their cost on 10M samples (see `parts`). */
+const MEASURE_PASSES = 7;
+const DELAY_PASSES = 7;
+const STATS_ALL = 10;
+
 /** The job for `key`. Throws (the job ends in `error`) when the key lacks what its kind needs. */
 export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): Steps<unknown> {
   const lo = key.range?.[0] ?? undefined;
   const hi = key.range?.[1] ?? undefined;
   switch (key.kind) {
-    case 'measurements':
-      return yield* measurementsSl(yield* timesOf(tr), yield* samplesOf(tr), lo, hi);
-    case 'delay':
+    case 'measurements': {
+      const ct = copiesToMake(tr, 'times');
+      const cs = copiesToMake(tr, 'samples');
+      const p = parts(ct + cs, MEASURE_PASSES);
+      const xt = yield* p.copy(timesOf(tr), ct);
+      const ys = yield* p.copy(samplesOf(tr), cs);
+      return yield* p.rest(measurementsSl(xt, ys, lo, hi));
+    }
+    case 'delay': {
       if (!ref) throw new Error('delay needs refTraceId');
-      return yield* delaySl(yield* timesOf(ref), yield* samplesOf(ref), yield* timesOf(tr), yield* samplesOf(tr));
-    case 'rangeY':
-      return yield* rangeYSliced(tr, lo, hi);
+      const c = [copiesToMake(ref, 'times'), copiesToMake(ref, 'samples'), copiesToMake(tr, 'times'), copiesToMake(tr, 'samples')];
+      const p = parts(c[0] + c[1] + c[2] + c[3], DELAY_PASSES);
+      const xr = yield* p.copy(timesOf(ref), c[0]);
+      const yr = yield* p.copy(samplesOf(ref), c[1]);
+      const xt = yield* p.copy(timesOf(tr), c[2]);
+      const yt = yield* p.copy(samplesOf(tr), c[3]);
+      return yield* p.rest(delaySl(xr, yr, xt, yt));
+    }
+    case 'rangeY': {
+      const c = tr.kind === 'analog' ? copiesToMake(tr, 'both') : 0;
+      return yield* parts(c, 1).rest(rangeYSliced(tr, lo, hi));
+    }
     case 'yFit':
     case 'yFitLog': {
       // O1a Fit Y: the pyramid's exact bounds with the transforms (one step), as the automatic Y reads them.
@@ -131,16 +179,21 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const b = lo === undefined && hi === undefined ? traceYRange(tr, pos) : traceWindowY(tr, lo ?? -Infinity, hi ?? Infinity, pos);
       return Number.isFinite(b.min) && Number.isFinite(b.max) ? { min: b.min, max: b.max } : null;
     }
-    case 'timing':
-      return yield* axisTimingSl(traceAxis(tr));
+    case 'timing': {
+      const axis = traceAxis(tr);
+      return yield* counted(axisTimingSl(axis), 0, 1, 1, axis.kind === 'uniform' ? 1 : axis.values.length, TIMING_CHUNK);
+    }
     case 'bodeMargins': {
       // N6: gain and phase margins of the gain trace (dB, else linear) and the phase trace `ref` (deg, else rad), over
       // the whole sweep (the copies in steps, the two scans in steps of sliceStep()).
       if (!ref) throw new Error('bodeMargins needs refTraceId');
       if (tr.kind !== 'analog' || ref.kind !== 'analog') return null;
-      const g = yield* copiesOf(tr);
-      const p = yield* copiesOf(ref);
-      return yield* bodeMarginsSl(g.x, g.y, p.x, p.y, { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' });
+      const cg = copiesToMake(tr, 'both');
+      const cp = copiesToMake(ref, 'both');
+      const pt = parts(cg + cp, 6);
+      const g = yield* pt.copy(copiesOf(tr), cg);
+      const p = yield* pt.copy(copiesOf(ref), cp);
+      return yield* pt.rest(counted(bodeMarginsSl(g.x, g.y, p.x, p.y, { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' }), 0, 1, 2, Math.max(g.x.length, p.x.length)));
     }
     case 'sendPlan':
       // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches); O1d-2: reduced, or resampled at a rate.
@@ -152,29 +205,37 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       // O2e: the fold shared with the frame (eyeFold.ts: made once, a fold already running waited for); O2a: the
       // measured opening (eyeOpening.ts) always; the mask uses it with `mask.place: 'opening'` (O2c turns it on).
       const fold = yield* scaledProgress(eyeFoldSl(tr, eye), 0, 0.85);
-      const opening = yield* scaledProgress(eyeOpeningFor(fold, eye), 0.85, 0.95);
-      return { metrics: fold.metrics, mask: yield* eyeMaskFor(fold, eye), opening };
+      const opening = yield* scaledProgress(eyeOpeningFor(fold, eye), 0.85, 0.92);
+      return { metrics: fold.metrics, mask: yield* scaledProgress(eyeMaskFor(fold, eye), 0.92, 1), opening };
     }
     case 'stats': {
-      const { x, y } = yield* copiesOf(tr);
-      return yield* statsSl(x, y, lo, hi);
+      const c = copiesToMake(tr, 'both');
+      const p = parts(c, STATS_ALL);
+      const { x, y } = yield* p.copy(copiesOf(tr), c);
+      return yield* p.rest(statsSl(x, y, lo, hi));
     }
     case 'fit': {
       const reg = key.params?.regression;
       const model: CurveFitModel = reg?.model ?? 'poly';
-      const { x, y } = yield* copiesOf(tr);
-      return postableFit(yield* scientificFitSl(x, y, model, reg?.degree ?? 1, lo, hi));
+      const c = copiesToMake(tr, 'both');
+      // The copies are a small part of a fit (its model's passes, slicedStats.ts FIT_PASSES).
+      const p = parts(c, model === 'poly' ? 8 : model === 'power' ? 5 : 30);
+      const { x, y } = yield* p.copy(copiesOf(tr), c);
+      return postableFit(yield* p.rest(scientificFitSl(x, y, model, reg?.degree ?? 1, lo, hi)));
     }
     case 'matrixRow': {
-      const { x, y } = yield* copiesOf(tr);
-      const stats = yield* statsSl(x, y, lo, hi);
-      return { stats, meas: yield* measurementsSl(x, y, lo, hi) };
+      const c = copiesToMake(tr, 'both');
+      const p = parts(c, STATS_ALL + MEASURE_PASSES);
+      const { x, y } = yield* p.copy(copiesOf(tr), c);
+      const cut = STATS_ALL / (STATS_ALL + MEASURE_PASSES);
+      const stats = yield* p.rest(statsSl(x, y, lo, hi), 0, cut);
+      return { stats, meas: yield* p.rest(measurementsSl(x, y, lo, hi), cut, 1) };
     }
     case 'edge': {
       // The Measurements tab's edge jump: the next crossing right of cursor A of the range's mid level (one step).
       const at = key.params?.at;
       if (!at?.edge) throw new Error('edge needs params.at.edge');
-      const mm = yield* rangeYSliced(tr, lo, hi);
+      const mm = yield* parts(tr.kind === 'analog' ? copiesToMake(tr, 'both') : 0, 1).rest(rangeYSliced(tr, lo, hi), 0, 0.98);
       if (!mm) return null;
       const { x, y } = yield* copiesOf(tr);
       return findNextThresholdCrossing(x, y, at.x, 0.5 * (mm.min + mm.max), 'right', at.edge);
@@ -184,23 +245,32 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const at = key.params?.at;
       if (!at?.dir || !at.extremum) throw new Error('extremum needs params.at.dir and extremum');
       if (tr.kind !== 'analog') return null;
-      const { x, y } = yield* copiesOf(tr);
+      const { x, y } = yield* scaledProgress(copiesOf(tr), 0, 0.98);
       return x.length < 3 ? null : findDirectionalExtremum(x, y, at.x, at.extremum, at.dir);
     }
-    case 'peaks':
-      return yield* peaksSliced(tr, lo ?? -Infinity, hi ?? Infinity);
+    case 'peaks': {
+      const c = tr.kind === 'analog' ? copiesToMake(tr, 'both') : 0;
+      return yield* parts(c, 1).rest(peaksSliced(tr, lo ?? -Infinity, hi ?? Infinity));
+    }
     case 'edges': {
       // O2a: the edge and period counter over the key's range (edges.ts), on the trace's own times and samples.
       const ep = key.params?.edges;
       if (!ep) throw new Error('edges needs params.edges');
       if (tr.kind !== 'analog') return null;
-      return yield* edgesSl(yield* timesOf(tr), yield* samplesOf(tr), { threshold: ep.threshold, xMin: lo, xMax: hi, cap: ep.cap });
+      const ct = copiesToMake(tr, 'times');
+      const cs = copiesToMake(tr, 'samples');
+      const p = parts(ct + cs, 4);
+      const xt = yield* p.copy(timesOf(tr), ct);
+      const ys = yield* p.copy(samplesOf(tr), cs);
+      return yield* p.rest(edgesSl(xt, ys, { threshold: ep.threshold, xMin: lo, xMax: hi, cap: ep.cap }));
     }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.
       if (tr.kind !== 'analog') return null;
-      const { x, y } = yield* copiesOf(tr);
-      const m = yield* measurementsSl(x, y, lo, hi);
+      const c = copiesToMake(tr, 'both');
+      const p = parts(c, MEASURE_PASSES);
+      const { x, y } = yield* p.copy(copiesOf(tr), c);
+      const m = yield* p.rest(measurementsSl(x, y, lo, hi));
       if (!m) return null;
       const n = x.length;
       return {

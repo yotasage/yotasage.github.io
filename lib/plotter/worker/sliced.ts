@@ -88,6 +88,14 @@ export function* progressed<T>(g: Sl<T>, from: number, to: number, expectedSteps
   }
 }
 
+/**
+ * O3: `progressed` for a computation made of about `passes` passes over `n` elements, each a step per `per` elements
+ * (`sliceStep()` by default): its share done is the steps it has taken against the steps those passes take.
+ */
+export function counted<T>(g: Sl<T>, from: number, to: number, passes: number, n: number, per = step): Sl<T> {
+  return progressed(g, from, to, passes * Math.ceil(Math.max(1, n) / Math.max(1, per)));
+}
+
 /** `Float64Array.from(values)` in steps. */
 export function* typedCopy(values: ArrayLike<number>, n = values.length): Sl<Float64Array> {
   const out = new Float64Array(n);

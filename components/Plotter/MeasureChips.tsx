@@ -4,7 +4,9 @@ import { formatEng, type CursorState, type FigureConfig, type WaveformMeasuremen
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
 import { useAnalysisRange, type RangeScope } from './useAnalysisResults';
-import { jobSpec, useHostJobs } from './useHostJob';
+import { jobSpec, placeJob, useHostJobsProgress, type PlaceJob } from './useHostJob';
+import { useWaitClock } from './JobBusy';
+import { timeLeftText, waitWhatText } from './waitWords';
 import type { PlotHostLink } from './usePlotHost';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { marginLine } from './BodeMargins';
@@ -60,7 +62,10 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
   const timeMode = figure.mode !== 'histogram' && figure.mode !== 'xy' && figure.mode !== 'eye';
   const analog = timeMode && activeTrace && activeTrace.kind === 'analog' && activeTrace.config.visible ? activeTrace : null;
   const range = useAnalysisRange(figure, cursors, rangeScope);
-  const [m] = useHostJobs<WaveformMeasurements>(plotHost, [jobSpec(plotHost, 'measurements', bodeOn ? null : analog, range)]);
+  const specs = [jobSpec(plotHost, 'measurements', bodeOn ? null : analog, range)];
+  const jr = useHostJobsProgress<WaveformMeasurements>(plotHost, specs);
+  const [m] = jr.values;
+  const job = placeJob(jr, specs, 0);
   if (bodeOn && bode.pair && box) {
     const r = bode.result;
     const names = { gain: bode.pair.gain.config.label, phase: bode.pair.phase.config.label };
@@ -82,6 +87,15 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
             <span className={studio.measChipValue}>{r === undefined ? '…' : r && r[k] ? marginLine(t, r[k], k, xUnit) : t('plotter.bode.noneShort')}</span>
           </button>
         ))}
+      </div>
+    );
+  }
+  // O3: while the measurements run (or after a cancel), one chip says so in their place.
+  if (analog && box && (job.state === 'busy' || job.state === 'cancelled')) {
+    return (
+      <div className={studio.measChips} style={{ left: box.left + 6, top: box.bottom - 6, maxWidth: Math.max(0, box.width - 12) }} role="group" aria-label={`${t('plotter.chips.label')} · ${analog.config.label}`} aria-busy={job.state === 'busy'} data-testid="plotter-meas-chips" data-trace={analog.config.id}>
+        <span className={studio.measChipDot} style={{ background: analog.config.color }} aria-hidden="true" />
+        <BusyChip job={job} />
       </div>
     );
   }
@@ -114,5 +128,28 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
         </button>
       ))}
     </div>
+  );
+}
+
+/** O3: the chips' busy chip (after 150 ms: what runs, its share and time left as the tooltip) or Run again after a cancel. */
+function BusyChip({ job }: { job: PlaceJob }) {
+  const { t } = useI18n();
+  const { shown, now } = useWaitClock(job.state === 'busy' ? (job.progress?.startedAt ?? null) : null);
+  const what = waitWhatText(t, job.what);
+  if (job.state === 'cancelled') {
+    return (
+      <button type="button" className={studio.measChip} data-testid="plotter-chip-again" title={t('plotter.wait.cancelled', { what })} onClick={job.retry}>
+        <span className={studio.measChipLabel}>{t('plotter.wait.runAgain')}</span>
+      </button>
+    );
+  }
+  const done = job.progress?.done ?? null;
+  const pct = done === null ? null : Math.floor(done * 100);
+  const left = job.progress ? timeLeftText(t, job.progress, now) : null;
+  return (
+    <span className={studio.measChip} role="status" data-testid="plotter-chip-busy" data-shown={shown ? 'true' : 'false'} data-progress={pct ?? ''} title={left ?? what} style={shown ? undefined : { visibility: 'hidden' }}>
+      <span className={studio.measChipLabel}>{what}…</span>
+      {pct !== null && <span className={studio.measChipValue}>{t('plotter.job.percent', { pct })}</span>}
+    </span>
   );
 }
