@@ -13,6 +13,9 @@
 // R&S VNA reader named in the dialog.
 // N1d-2: a synthetic Tektronix .tiq opens with I and Q and every point, and a .siqh + .siqd pair opened together as
 // one dataset; their info dialogs name the instrument and show the centre frequency.
+// N1d-4: a synthetic R&S HMC8043 log (3 channels, 600 rows) opens with U1–U3 in V and I1–I3 in A on a clock-time X
+// axis (the figure's time origin is the header's date and first time), and its info dialog names the HMC8043 and shows
+// the logging interval.
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,9 +23,10 @@ import { join } from 'node:path';
 import { keysightBinFile, keysightBinSet, rigolOldBytes, rigolWfmBytes } from './fixtures/formats.mjs';
 import { touchstoneCase, znbCsvSet } from './fixtures/touchstone.mjs';
 import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
+import { hmcLogSet } from './fixtures/hmclog.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
-import { closeArea, openArea, openFiles, waitFor } from './ui-lib.mjs';
+import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
 const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
 const PUBLIC_WFM = join(PUBLIC, 'wfm-tek', 'golden_analog.wfm');
@@ -180,6 +184,34 @@ async function tekIqRead(page) {
   }
 }
 
+/** N1d-4: a synthetic HMC8043 log opened by content. */
+async function hmcRead(page) {
+  const e = hmcLogSet().find((x) => x.name === 'hmc8043-3ch.csv');
+  const n = e.want.x.length;
+  const r = await openFiles(page, [{ name: e.name, mimeType: 'text/csv', buffer: Buffer.from(e.text) }], 20000);
+  const c = await card(page);
+  const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === 'hmc8043-3ch' && d.pts === n) ?? null, 15000, 150);
+  const st = await waitFor(page, async () => {
+    const s = await readState(page);
+    return s && (s.traces ?? []).length >= 6 ? s : null;
+  }, 8000, 200);
+  const units = (st?.traces ?? []).map((t) => t.unit).sort().join('');
+  const info = ds ? await openInfo(page, ds.id) : null;
+  const ins = info?.rows?.instrument?.value ?? '';
+  const iv = info?.fields.find((f) => f[0] === 'Logging Interval');
+  const origin = st?.figure?.xTimeOrigin;
+  expect('formats: an R&S HMC8043 log opens with U1–U3 [V] and I1–I3 [A], every row and clock time on X; its info dialog names the HMC8043 and the logging interval (N1d-4)', [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    ds ? '' : `no dataset hmc8043-3ch with ${n} points: ${JSON.stringify(await datasets(page))}`,
+    units === 'AAAVVV' ? '' : `trace units "${units}": ${(st?.traces ?? []).map((t) => t.label ?? t.name).join(', ')}`,
+    origin === e.want.timeOrigin ? '' : `xTimeOrigin ${origin}, want ${e.want.timeOrigin}`,
+    /^Rohde & Schwarz HMC8043, serial 123456, firmware 00\.014-02\.301-03\.651$/.test(ins) ? '' : `instrument "${ins}"`,
+    iv?.[1] === '1.000' && iv?.[2] === 's' ? '' : `logging interval ${JSON.stringify(iv)}`,
+  ], `${ins}; Logging Interval ${iv?.slice(1).join(' ')}; X from ${origin ? new Date(origin * 1000).toISOString() : '?'}`);
+  await page.keyboard.press('Escape');
+}
+
 /** 10 000 float32 LE samples of a sine (zero bytes in the first 4 KiB make it binary). */
 function samples() {
   const b = Buffer.alloc(4 * N);
@@ -290,6 +322,7 @@ export async function runFormats(browser, base) {
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
+    ['formats:hmc', hmcRead],
   ]) {
     const { context, page } = await openArea(browser, base, name);
     try {

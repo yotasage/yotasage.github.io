@@ -223,3 +223,22 @@ installed. 10 synthetic files (22 131 pairs) round-trip exactly; 19 hostile case
 **For the FFT tool.** It would need the IQ as complex input: take `I + jQ` from the two channels, `sampleRateHz`, and
 the centre frequency from the `Frequency`/`CenterFrequency` field to label the axis `centre ± fs/2` (a two-sided
 spectrum); its whole-file `parseWaveformFile` does not read these formats yet.
+
+## N1d-4: R&S HMC8012 and HMC804x logs (2026-12-07)
+
+**Done.** `lib/waveforms/hmcLog.ts` (module map in modules-formats.md): tests T4/T5 in the text path (no `FormatId`,
+like the ZNB CSV), streamed in slices; header lines into `sourceInfo` (`rsHmcLog`, instrument "Rohde & Schwarz
+HMC8043" with serial and firmware); `U1[V]`…, `DCV[V]`… as channels with units; `hh:mm:ss:mmm` as clock time: X in
+seconds after the first row, a step back of more than 12 h adds a day (smaller ones are kept and warned about), the
+header's `Date`/`#Date` with the first time is the dataset's local `timeOrigin` (X4), so the X axis shows clock
+times; without a date X is seconds only. `clipped` (any non-blank flag) makes the row a gap.
+
+**Checks.** 5 unit tests; `check-hmclog.mjs` (10 synthetic logs, 202 340 rows, exact; 9 hostile); ui `formats` opens
+the synthetic HMC8043 log. The 200 000-row log streams in about 0.13 s in Node.
+
+**When the owner's files arrive** (notes-N1d §7), check: the HMC8012 column names per function (here `DCV`, `ACV`,
+`DCI`, `RES[Ohm]`, `TEMP`, `FREQ` are guesses past the manual's `DCV;ACV`) and its second-reading columns; whether the
+column line is quoted; the decimal mark per language setting; the TXT layout (the reader accepts `;`, tab or `,`,
+`Key: value` and `#Key;value`, extra columns and a trailing separator, but a space-separated TXT is not read); the
+`®` byte; what an over-range value field holds (a non-number becomes a gap with a warning); whether the HMC804x adds
+power columns or a flag; and the `Actual Count` against the rows read (a mismatch is a warning).

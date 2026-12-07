@@ -2,7 +2,8 @@
  * Unified zero-dependency waveform & tabular file loaders.
  * Supports: CSV, TSV, semicolon/whitespace text, SPICE .raw, VCD (.vcd),
  * NumPy .npy (1D/2D float/int), WAV (PCM 8/16/24/32 & float32/64),
- * JSON (array-of-objects or columnar), Touchstone (touchstone.ts) and the R&S VNA ASCII export (znbCsv.ts).
+ * JSON (array-of-objects or columnar), Touchstone (touchstone.ts), the R&S VNA ASCII export (znbCsv.ts) and the R&S
+ * HMC8012 / HMC804x logs (hmcLog.ts).
  */
 
 import { WaveformLimitError, checkCount, checkHeader, checkValues, waveformLimits, zipEntryChecker } from './limits';
@@ -22,6 +23,7 @@ import {
 import { parseVcdText } from './vcd';
 import { looksTouchstone, parseTouchstoneText } from './touchstone';
 import { isZnbCsv, parseZnbCsv } from './znbCsv';
+import { isHmcLog, parseHmcLog } from './hmcLog';
 
 export { parseTouchstoneText };
 
@@ -702,6 +704,7 @@ export function parseWaveformText(
     return parseSpiceRawBuffer(enc.buffer, filename, options.runLabel);
   }
   if (isZnbCsv(head)) return parseZnbCsv(text, filename, options);
+  if (isHmcLog(head)) return parseHmcLog(text, filename, options);
   return parseDelimitedText(text, filename, options);
 }
 
