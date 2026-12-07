@@ -10,7 +10,12 @@ import type {
   WorkerFitResponse,
   WorkerHandoffMessage,
   WorkerListenRequest,
+  WorkerProgressMessage,
 } from './dspWorker';
+import type { AnalysisCount } from '../dsp/progress';
+
+/** O3c: an analysis's share while it runs in the worker (dsp/progress.ts), with what was counted. */
+export type AnalysisProgress = (done: number, count?: AnalysisCount) => void;
 import type { CheckedHandoff, ColumnScan } from '../../waveforms/fftChannel';
 
 /** dspWorker.ts's `NOT_HELD` (not imported, so the page does not load the worker's modules). */
@@ -41,12 +46,15 @@ function useKey(key: number): boolean {
 
 const pending = new Map<
   number,
-  { resolve: (res: unknown) => void; reject: (err: Error) => void; retry?: () => void }
+  { resolve: (res: unknown) => void; reject: (err: Error) => void; retry?: () => void; onProgress?: AnalysisProgress }
 >();
 
 /** The page's half of the sends the worker receives (O1e, dspWorker.ts `listen`). */
 export interface HandoffReceiver {
-  reading(samples: number): void;
+  /** O3c: with the trace's name and bytes. */
+  reading(samples: number, name?: string, bytes?: number): void;
+  /** O3c: the share of the check and copy done. */
+  progress(done: number): void;
   done(p: CheckedHandoff, scans: ColumnScan[], key: number): void;
   bad(): void;
 }
@@ -60,11 +68,16 @@ function getWorker(): Worker | null {
   try {
     // @ts-expect-error -- tsconfig uses module: node16 which flags import.meta.url; Next.js bundles module workers
     const w = new Worker(new URL('./dspWorker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (ev: MessageEvent<WorkerAnalyzeResponse | WorkerFitResponse | WorkerErrorResponse | WorkerHandoffMessage>) => {
+    w.onmessage = (ev: MessageEvent<WorkerAnalyzeResponse | WorkerFitResponse | WorkerErrorResponse | WorkerHandoffMessage | WorkerProgressMessage>) => {
       const msg = ev.data;
+      if ('progress' in msg) {
+        pending.get(msg.id)?.onProgress?.(msg.progress, msg.count);
+        return;
+      }
       if ('kind' in msg) {
         if (!receiver) return;
-        if (msg.phase === 'reading') receiver.reading(msg.samples);
+        if (msg.phase === 'reading') receiver.reading(msg.samples, msg.name, msg.bytes);
+        else if (msg.phase === 'progress') receiver.progress(msg.done);
         else if (msg.phase === 'done') receiver.done(msg.p, msg.scans, msg.key);
         else receiver.bad();
         return;
@@ -112,6 +125,7 @@ function askWorker<T>(
   signal: SignalDef,
   setup: Setup,
   local: () => T,
+  onProgress?: AnalysisProgress,
 ): Promise<T> {
   const w = getWorker();
   if (!w) return Promise.resolve().then(local);
@@ -128,6 +142,7 @@ function askWorker<T>(
     pending.set(id, {
       resolve: resolve as (res: unknown) => void,
       reject,
+      onProgress,
       retry: has
         ? () => {
             useKey(k0);
@@ -150,17 +165,21 @@ function askWorker<T>(
   });
 }
 
-/** Run FFT analysis on the dedicated Web Worker for larger records, or directly on main thread. */
+/**
+ * Run FFT analysis on the dedicated Web Worker for larger records, or directly on main thread. O3c: `onProgress` hears
+ * the worker's share while it runs (the page's own short analyses report nothing).
+ */
 export async function runAnalysisAsync(
   dataset: ParsedDataset,
   signal: SignalDef,
   setup: Setup,
+  onProgress?: AnalysisProgress,
 ): Promise<AnalysisResult> {
   // Small records (< 8192) finish in < 3 ms synchronously without postMessage clone overhead
   if (setup.n < 8192 || typeof window === 'undefined') {
     return analyzeDataset(dataset, signal, setup);
   }
-  return askWorker('analyze', dataset, signal, setup, () => analyzeDataset(dataset, signal, setup));
+  return askWorker('analyze', dataset, signal, setup, () => analyzeDataset(dataset, signal, setup), onProgress);
 }
 
 /** Records up to this many samples from Start are fitted on the page (about 2 ms), longer ones in the worker. */

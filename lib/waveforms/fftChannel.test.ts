@@ -4,7 +4,7 @@
 // `hello` is answered, a blocked tab is reported.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkChannelMsg, checkHandoffFull, checkHandoffPayload, FFT_TARGET, fftUrl, FftSender, listenFftHandoff, scanHandoffSteps, type ChannelCtor, type ChannelLike, type CheckedHandoff, type WirePayload } from './fftChannel';
+import { ackTaken, checkChannelMsg, checkHandoffFull, checkHandoffPayload, FFT_TARGET, fftUrl, FftSender, listenFftHandoff, scanHandoffSteps, type ChannelCtor, type ChannelLike, type CheckedHandoff, type WirePayload } from './fftChannel';
 import { MAX_HANDOFF_SAMPLES, type FftHandoffPayload } from './handoff';
 import { RelayCore, relayCarrier, type RelayPort } from './handoffRelay';
 
@@ -249,4 +249,32 @@ test('the relay (handoffRelay.ts): the same three paths with the payload moved b
   sender.close();
   carrier.close();
   core.close();
+});
+
+test('O3c: FftSender.taken ends when the tab it opened took the stored send (ackTaken), null when blocked or closed', async () => {
+  const Bus = fakeBus();
+  const { sender, db } = harness(Bus);
+  // No FFT tab answers: the send is stored and a tab opens; it takes the send from IndexedDB and acks it.
+  assert.equal(await sender.send(good(64), sender.probe()), 'opened');
+  const [id] = [...db.keys()];
+  const seen: { tab?: string | null } = {};
+  const taken = sender.taken().then((t) => (seen.tab = t));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(!('tab' in seen), 'still opening');
+  ackTaken(id, { Channel: Bus });
+  await taken;
+  assert.ok(typeof seen.tab === 'string' && seen.tab.length > 0, `the new tab acked (${seen.tab})`);
+  // A hostile id is not posted; a blocked tab has nothing to wait for.
+  ackTaken('bad id!', { Channel: Bus });
+  const blocked = harness(Bus, { blocked: true });
+  assert.equal(await blocked.sender.send(good(64), blocked.sender.probe()), 'blocked');
+  assert.equal(await blocked.sender.taken(), null);
+  // Closing the sender ends an open wait at once (no 30 s timer left behind).
+  const s3 = harness(Bus);
+  assert.equal(await s3.sender.send(good(64), s3.sender.probe()), 'opened');
+  const w3 = s3.sender.taken();
+  s3.sender.close();
+  assert.equal(await w3, null);
+  sender.close();
+  blocked.sender.close();
 });

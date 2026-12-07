@@ -9,7 +9,7 @@
  */
 
 
-import { decimateSteps, decimationPlan, kaiserLowpass, MACS_PER_SLICE, PASS } from './decimate';
+import { decimateSteps, decimationPlan, decimationWork, kaiserLowpass, MACS_PER_SLICE, PASS } from './decimate';
 import { HANDOFF_VERSION, MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, secondsPerXUnit, type FftHandoffBuild, type FftHandoffPayload, type HandoffReduction, type HandoffSamples } from './handoffBase';
 
 export { HANDOFF_VERSION, MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, secondsPerXUnit } from './handoffBase';
@@ -190,8 +190,27 @@ const COPY = 1 << 18;
 
 const fail = (error: string): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error });
 
+/**
+ * O3c: the work of a send in one unit, so its share rises with the time it takes (measured in Node on 10 M samples,
+ * notes-O3.md O3c): a sample copied and checked costs `W_COPY` folded multiply-adds of the decimation, a sample
+ * interpolated onto the grid `W_INTERP`, a filtered sample of a mapped column one per tap.
+ */
+const W_COPY = 3;
+const W_INTERP = 6;
+
+/** The share of a send done, reported to `report` (the data core's `reportProgress`) as the work is ticked. */
+class Tally {
+  private done = 0;
+  constructor(private readonly total: number, private readonly report?: (done: number) => void) {}
+  add(work: number): void {
+    if (!this.report || !(this.total > 0)) return;
+    this.done += work;
+    this.report(Math.min(1, this.done / this.total));
+  }
+}
+
 /** `values[s0..s0+m)` · gain + offset into `out`, non-finite ones held at the last finite value, sliced. */
-function* copyHeld(values: HandoffSamples, s0: number, out: HandoffSamples, gain: number, offset: number): Generator<void, { filled: number; first: number }> {
+function* copyHeld(values: HandoffSamples, s0: number, out: HandoffSamples, gain: number, offset: number, tally?: Tally): Generator<void, { filled: number; first: number }> {
   const m = out.length;
   const plain = gain === 1 && offset === 0;
   let filled = 0;
@@ -211,6 +230,7 @@ function* copyHeld(values: HandoffSamples, s0: number, out: HandoffSamples, gain
         filled++;
       }
     }
+    tally?.add((e - o) * W_COPY);
     yield;
   }
   // Gaps before the first finite value take that value.
@@ -222,16 +242,18 @@ function* copyHeld(values: HandoffSamples, s0: number, out: HandoffSamples, gain
  * A further column mapped onto the grid (O1e): its samples `lo..hi` (gaps held), low-pass filtered by `taps` where its
  * rate is higher (evaluated only at the samples the interpolation reads), then linearly interpolated at `gridAt(k)`.
  */
-function* mapColumn(c: HandoffColumn, l: ColumnLayout, gridAt: (k: number) => number, m: number): Generator<void, { out: Float64Array; filled: number } | null> {
+function* mapColumn(c: HandoffColumn, l: ColumnLayout, gridAt: (k: number) => number, m: number, tally?: Tally): Generator<void, { out: Float64Array; filled: number } | null> {
   const len = l.hi - l.lo;
   const tmp = new Float64Array(len);
-  const r = yield* copyHeld(c.values, l.lo, tmp, c.gain, c.offset);
+  const r = yield* copyHeld(c.values, l.lo, tmp, c.gain, c.offset, tally);
   if (r.first < 0) return null;
   const h = l.taps;
   const hl = h ? h.length : 1;
   const half = (hl - 1) >> 1;
+  let calls = 0;
   const filt = (i: number): number => {
     if (!h) return tmp[i];
+    calls++;
     let s = 0;
     const b = i - half;
     if (b >= 0 && b + hl <= len) for (let k = 0; k < hl; k++) s += h[k] * tmp[b + k];
@@ -268,6 +290,8 @@ function* mapColumn(c: HandoffColumn, l: ColumnLayout, gridAt: (k: number) => nu
       const al = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
       out[k] = y0 + (y1 - y0) * (al < 0 ? 0 : al > 1 ? 1 : al);
     }
+    tally?.add((e - s) * W_INTERP + calls * hl);
+    calls = 0;
     yield;
   }
   return { out, filled: r.filled };
@@ -278,7 +302,7 @@ function* mapColumn(c: HandoffColumn, l: ColumnLayout, gridAt: (k: number) => nu
  * answers frames between slices). Evenly spaced samples keep their array type; non-finite ones are held at the last
  * finite value (counted in `filled`). Further traces (O1e) become further columns, as `handoffLayout` says.
  */
-export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoffBuild> {
+export function* fftHandoffSteps(src: HandoffSource, report?: (done: number) => void): Generator<void, FftHandoffBuild> {
   const L = handoffLayout(src);
   if (typeof L === 'string') return fail(L);
   const { values, xAt, uniform, gain, offset } = src;
@@ -288,10 +312,18 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
   const ncol = 1 + others.length;
   if (plan.out * ncol > MAX_HANDOFF_SAMPLES) return fail(`The range holds ${m} samples${ncol > 1 ? ` in each of ${ncol} traces` : ''}, more than the FFT Analyzer takes (${MAX_HANDOFF_SAMPLES}); reduce them first.`);
   const Out = values instanceof Float32Array ? Float32Array : Float64Array;
+  // O3c: the share done for the wait "Preparing C3 for the FFT tool": copies, the grid's interpolation, the decimation.
+  let total = m * (uniform ? W_COPY : W_INTERP) + ncol * decimationWork(m, plan);
+  for (let k = 0; k < others.length; k++) {
+    const l = L.cols[k];
+    const len = l.hi - l.lo;
+    total += l.exact ? m * W_COPY : len * W_COPY + m * W_INTERP + (l.taps ? len * l.taps.length : 0);
+  }
+  const tally = report ? new Tally(total, report) : undefined;
   const out: HandoffSamples = new Out(m);
   let filled = 0;
   if (uniform) {
-    const r = yield* copyHeld(values, i0, out, gain, offset);
+    const r = yield* copyHeld(values, i0, out, gain, offset, tally);
     if (r.first < 0) return fail('The range holds no finite samples.');
     filled = r.filled;
   } else {
@@ -321,6 +353,7 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
         }
         out[k] = v;
       }
+      tally?.add((e - s) * W_INTERP);
       yield;
     }
     if (first < 0) return fail('The range holds no finite samples.');
@@ -336,12 +369,12 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
     const l = L.cols[k];
     if (l.exact) {
       const o: HandoffSamples = new (c.values instanceof Float32Array ? Float32Array : Float64Array)(m);
-      const r = yield* copyHeld(c.values, l.q, o, c.gain, c.offset);
+      const r = yield* copyHeld(c.values, l.q, o, c.gain, c.offset, tally);
       if (r.first < 0) return fail(`${c.label ?? 'A trace'} holds no finite samples in the range.`);
       filled += r.filled;
       more.push(o);
     } else {
-      const r = yield* mapColumn(c, l, gridAt, m);
+      const r = yield* mapColumn(c, l, gridAt, m, tally);
       if (!r) return fail(`${c.label ?? 'A trace'} holds no finite samples in the range.`);
       filled += r.filled;
       mapped++;
@@ -351,8 +384,9 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
   }
   let samples: HandoffSamples = out;
   if (plan.factor > 1) {
-    samples = yield* decimateSteps(out, plan);
-    for (let k = 0; k < more.length; k++) more[k] = yield* decimateSteps(more[k], plan);
+    const tick = tally ? (w: number) => tally.add(w) : undefined;
+    samples = yield* decimateSteps(out, plan, tick);
+    for (let k = 0; k < more.length; k++) more[k] = yield* decimateSteps(more[k], plan, tick);
   }
   const sec = secondsPerXUnit(src.xUnit) ?? 1;
   const rate = ((m - 1) / span / plan.factor) / sec;

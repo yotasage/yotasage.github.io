@@ -12,6 +12,8 @@ import {
 } from '../dsp/spectrum';
 import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
 import { buildWindowView } from './windowView';
+import { analysisPlan, enterPhase } from './analysisPlan';
+import { analysisCounted } from '../dsp/progress';
 import { analyseTimeGrid, resampleSignal } from '../data/timegrid';
 import { buildSignalSamples } from '../data/parsers';
 import { buildDiagnosticsChecks, buildMetricsList, formatSi } from './report';
@@ -246,6 +248,21 @@ export function runAnalysis(input: {
 
   // 1. Time grid & optional resampling
   const timeGrid = analyseTimeGrid(input.time);
+  // O3c: the phases' shares for a counted analysis (in the FFT tool's worker; analysisPlan.ts), else nothing.
+  const rows = input.samples.length;
+  const plan = analysisCounted()
+    ? analysisPlan({
+        rows,
+        resample: timeGrid.kind === 'nonuniform' && !!input.time,
+        n: Math.max(4, Math.min(rows - Math.max(0, Math.floor(setup.start)), setup.estimator === 'welch' ? rows : MAX_FFT_N, Math.floor(setup.n))),
+        estimator: setup.estimator,
+        probe: setup.window === 'auto',
+        welchSegments: setup.welchSegments,
+        welchOverlap: setup.welchOverlap,
+        cztPoints: setup.cztPoints,
+      })
+    : null;
+  enterPhase(plan, 'resample');
   let activeSamplesFull = input.samples;
   let activeTimeFull = input.time;
   let activeCmFull = input.cmMonitor;
@@ -280,6 +297,7 @@ export function runAnalysis(input: {
   const record = activeSamplesFull.subarray(start, start + n);
 
   // 3. Time-domain statistics & NaN/Inf scan (C12)
+  enterPhase(plan, 'stats');
   let nonFiniteCount = 0;
   let sum = 0;
   let sumSq = 0;
@@ -335,6 +353,7 @@ export function runAnalysis(input: {
   if (setup.window === 'auto' && setup.estimator !== 'dft') {
     resolvedWindow = 'blackman-harris';
   } else if (setup.window === 'auto') {
+    enterPhase(plan, 'probe');
     hannProbe = computeWindowedSpectrum(cleanRecord, fs, 'hann', setup.windowParams);
     let probePeakBin = 3;
     let probePeakVal = -1;
@@ -357,6 +376,7 @@ export function runAnalysis(input: {
   }
 
   // 5. Compute spectrum (DFT or Welch)
+  enterPhase(plan, 'spectrum');
   let raw: RawSpectrum;
   if (setup.estimator === 'welch') {
     raw = computeWelchSpectrum(
@@ -376,6 +396,7 @@ export function runAnalysis(input: {
   const effN = Math.round(fs / raw.df);
   const pfs = setup.fullScale !== null && setup.fullScale > 0 ? (setup.fullScale * setup.fullScale) / 8 : null;
 
+  enterPhase(plan, 'metrics');
   // 6. Determine band bounds and DC / signal half-widths
   const bandStartBin =
     setup.band && setup.band[0] > 0
@@ -843,6 +864,7 @@ export function runAnalysis(input: {
       setup.cztF2 !== null && setup.cztF2 > f1
         ? Math.min(fs / 2, setup.cztF2)
         : Math.min(fs / 2, tone.refinedFreqHz + 25 * raw.df);
+    enterPhase(plan, 'czt');
     const w = raw.window ?? generateWindow(resolvedWindow, n, setup.windowParams);
     const windowed = new Float64Array(n);
     for (let i = 0; i < n; i++) windowed[i] = cleanRecord[i] * w[i];
@@ -882,6 +904,7 @@ export function runAnalysis(input: {
     totalBandBins,
   };
 
+  enterPhase(plan, 'timeplot');
   const timePlot = buildTimePlotData(activeTimeFull, fs, activeSamplesFull, activeCmFull, start, n);
   const windowView = buildWindowView({
     estimator: setup.estimator,

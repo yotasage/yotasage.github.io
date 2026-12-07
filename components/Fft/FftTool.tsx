@@ -14,9 +14,10 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { parseTextDataset, parseUploadedFile } from '../../lib/fft/data/parsers';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
-import { checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../lib/waveforms/fftChannel';
+import { ackTaken, checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../lib/waveforms/fftChannel';
 import { takeHandoff } from '../../lib/waveforms/handoffStore';
-import { countText } from '../../lib/plotter/sendFft';
+import { fftWaits } from '../../lib/fft/waits';
+import type { WaitHandle, WaitWhat } from '../../lib/waits/registry';
 import { datasetFromHandoff, handoffNote, keepReceived, pause, type HandoffNote } from '../../lib/fft/data/handoff';
 import { adoptDataset, listenInWorker, runAnalysisAsync } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
@@ -38,6 +39,7 @@ import ExamplesGallery, { type ExampleCardItem } from '../UI/ExamplesGallery';
 import CompareWorkspace from './CompareWorkspace';
 import TheoryWorkspace from './TheoryWorkspace';
 import CoherentSetup from './CoherentSetup';
+import { FftWaitBar } from './FftWait';
 import styles from '../../styles/Fft.module.css';
 
 export type FftWorkspaceId = 'analyzer' | 'compare' | 'examples' | 'theory';
@@ -114,7 +116,17 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   // The trace(s) the plotter sent last, shown above the workbench with where they came from (O1b; O1e: several).
   const [received, setReceived] = useState<(HandoffNote & { dropped: number }) | null>(null);
-  const [reading, setReading] = useState<string | null>(null);
+  // O3c: the wait "Receiving C3 from the plotter (80 MB)" while a send is checked and kept (lib/fft/waits.ts).
+  const recvWait = useRef<WaitHandle | null>(null);
+  const beginReceive = useCallback((what: WaitWhat) => {
+    const prev = recvWait.current;
+    recvWait.current = fftWaits.begin(what, prev ? { startedAt: prev.current.startedAt } : {});
+    prev?.end();
+  }, []);
+  const endReceive = useCallback(() => {
+    recvWait.current?.end();
+    recvWait.current = null;
+  }, []);
   /** Sends received since the page opened (the harness's `data-sends`). */
   const [sends, setSends] = useState(0);
   const recvRef = useRef(0);
@@ -123,7 +135,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   // O1e: every send adds a dataset (named after its traces and range); `replace` replaces the one received last.
   // Received datasets are kept within the byte budget, the oldest dropped first (the note says how many).
   const addReceived = useCallback((p: CheckedHandoff, scans: ColumnScan[], key: number | null) => {
-    setReading(null);
+    endReceive();
     const ds = datasetFromHandoff(p, scans);
     if (key !== null) adoptDataset(ds, key);
     const r = keepReceived(datasetsRef.current, ds, p.replace, MAX_ARRAY_BYTES);
@@ -142,15 +154,18 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   const receiveHandoff = useCallback(async (p: CheckedHandoff) => {
     const token = ++recvRef.current;
     performance.mark?.('fft-handoff-receive');
-    setReading(countText(p.samples.length * p.columns.length));
+    beginReceive({ kind: 'receive', name: p.sourceLabel, bytes: p.columns.reduce((a, c) => a + c.byteLength, 0) });
+    const slices = p.columns.reduce((a, c) => a + Math.ceil(c.length / (1 << 20)), 0) || 1;
     const g = scanColumnsSteps(p);
     let r = g.next();
+    let k = 0;
     while (!r.done) {
+      recvWait.current?.progress(Math.min(0.95, ++k / slices));
       await pause();
       if (token !== recvRef.current) return;
       r = g.next();
     }
-    setReading(null);
+    endReceive();
     if (!r.value) {
       setParseError(t('fft.received.bad'));
       return;
@@ -185,16 +200,21 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     // dataset.
     const token = new URLSearchParams(window.location.search).get('handoff');
     const id = token && /^[A-Za-z0-9_-]{1,64}$/.test(token) && token !== '1' ? token : null;
-    if (id) performance.mark?.('fft-handoff-receive');
+    if (id) {
+      performance.mark?.('fft-handoff-receive');
+      // O3c: the send the plotter stored is being taken; its name and size follow when the worker has it.
+      beginReceive({ kind: 'receive' });
+    }
     const inWorker = listenInWorker(
       {
-        reading: (n) => {
+        reading: (n, name, bytes) => {
           performance.mark?.('fft-handoff-receive');
-          setReading(countText(n));
+          beginReceive({ kind: 'receive', name, bytes: bytes ?? n * 8 });
         },
+        progress: (done) => recvWait.current?.progress(done),
         done: (p, scans, key) => addReceived(p, scans, key),
         bad: () => {
-          setReading(null);
+          endReceive();
           setParseError(t('fft.received.bad'));
         },
       },
@@ -205,7 +225,12 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     if (id) {
       void takeHandoff(id).then((raw) => {
         const p = raw ? checkHandoffPayload(raw) : null;
-        if (p) void receiveHandoff(p);
+        if (!p) {
+          endReceive();
+          return;
+        }
+        ackTaken(id);
+        void receiveHandoff(p);
       });
     }
     return listenFftHandoff((p) => void receiveHandoff(p), { hello: !!token, seen: id });
@@ -226,7 +251,10 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     const reqId = ++reqIdRef.current;
     let cancelled = false;
     setAnalysing(true);
-    runAnalysisAsync(activeDs, signal, setup)
+    // O3c: "Computing the Welch spectrum of C3" with its segments (or the FFT's stages), share and time left; shown
+    // only past 150 ms (lib/fft/waits.ts). A newer setup ends it (the worker then runs the new one after it).
+    const wait = fftWaits.begin({ kind: 'analysis', name: activeDs.name, model: setup.estimator, samples: Math.min(setup.n, activeDs.rows) });
+    runAnalysisAsync(activeDs, signal, setup, (done, count) => wait.progress(done, count))
       .then((res) => {
         if (!cancelled && reqId === reqIdRef.current) {
           setResult(res);
@@ -236,10 +264,12 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         // Fallback already handled inside runAnalysisAsync
       })
       .finally(() => {
+        wait.end();
         if (reqId === reqIdRef.current) setAnalysing(false);
       });
     return () => {
       cancelled = true;
+      wait.end();
     };
   }, [activeDs, signal, setup]);
 
@@ -271,13 +301,23 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       setParseError(null);
       const list = Array.from(files);
       const parsed: ParsedDataset[] = [];
-      for (const f of list) {
+      for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        // O3c: "Reading X (40 MB)" with the bytes read of the file's, cancellable (× on the wait).
+        const abort = { aborted: false };
+        const wait = fftWaits.begin({ kind: 'read', name: f.name, bytes: f.size, index: i + 1, count: list.length }, { cancel: () => void (abort.aborted = true) });
         try {
           const uid = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-          const ds = await parseUploadedFile(f, uid);
+          const ds = await parseUploadedFile(f, uid, {
+            onBytes: (read, total) => wait.progress(total > 0 ? read / total : null, { n: read, of: total, unit: 'bytes' }),
+            signal: abort,
+          });
           parsed.push(ds);
         } catch (err) {
-          setParseError(err instanceof Error ? err.message : `Could not parse ${f.name}`);
+          if (abort.aborted) setParseError(t('fft.wait.readCancelled', { name: f.name }));
+          else setParseError(err instanceof Error ? err.message : `Could not parse ${f.name}`);
+        } finally {
+          wait.end();
         }
       }
       if (parsed.length > 0) {
@@ -286,7 +326,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         activateDataset(parsed[0], null);
       }
     },
-    [activateDataset],
+    [activateDataset, t],
   );
 
   const handlePasteText = useCallback(
@@ -471,11 +511,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           {received.dropped > 0 && ` ${t('fft.received.dropped', { n: String(received.dropped) })}`}
         </div>
       )}
-      {reading && workspace === 'analyzer' && (
-        <div className={styles.receivedBanner} role="status" data-testid="fft-reading">
-          {t('fft.received.reading', { samples: reading })}
-        </div>
-      )}
+      <FftWaitBar />
       {workspace === 'analyzer' && (
         <div className={styles.workbenchGrid}>
           <aside className={styles.sidebar}>

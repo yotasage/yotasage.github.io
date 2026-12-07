@@ -1,10 +1,11 @@
 // Dedicated Web Worker for heavy FFT / Welch / Resampling computation.
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../types';
 import { analyzeDataset } from '../metrics/analyze';
-import { checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../waveforms/fftChannel';
+import { ackTaken, checkHandoffPayload, listenFftHandoff, SCAN_SLICE, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../waveforms/fftChannel';
 import { takeHandoff } from '../../waveforms/handoffStore';
 import { datasetFromHandoff } from '../data/handoff';
 import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
+import { setAnalysisSink, type AnalysisCount } from '../dsp/progress';
 
 export interface WorkerAnalyzeRequest {
   id: number;
@@ -29,6 +30,17 @@ export interface WorkerFitResponse {
   fit: RecordToneFit;
 }
 
+/**
+ * O3c: an analysis's share while it runs (dsp/progress.ts; posted at most every `PROGRESS_MS` and at the end of each
+ * count), heard by the page while the worker computes (client.ts `onProgress`).
+ */
+export interface WorkerProgressMessage {
+  id: number;
+  progress: number;
+  count?: AnalysisCount;
+}
+const PROGRESS_MS = 40;
+
 export interface WorkerErrorResponse {
   id: number;
   ok: false;
@@ -49,9 +61,13 @@ export interface WorkerListenRequest {
   take: string | null;
 }
 
-/** What the worker tells the page about a send: reading (samples, every column), received (held under `key`, with the page's own copy), or refused. */
+/**
+ * What the worker tells the page about a send: reading (samples, every column; O3c: the trace's name and bytes), its
+ * share while it is checked and kept (O3c), received (held under `key`, with the page's own copy), or refused.
+ */
 export type WorkerHandoffMessage =
-  | { kind: 'handoff'; phase: 'reading'; samples: number }
+  | { kind: 'handoff'; phase: 'reading'; samples: number; name?: string; bytes?: number }
+  | { kind: 'handoff'; phase: 'progress'; done: number }
   | { kind: 'handoff'; phase: 'done'; key: number; p: CheckedHandoff; scans: ColumnScan[] }
   | { kind: 'handoff'; phase: 'bad' };
 
@@ -78,12 +94,26 @@ function post(m: WorkerHandoffMessage, transfer: Transferable[] = []): void {
 
 /** A checked send: every column scanned, the dataset held, and a copy (made here) moved to the page. */
 function receive(p: CheckedHandoff): void {
-  post({ kind: 'handoff', phase: 'reading', samples: p.samples.length * p.columns.length });
+  const bytes = p.columns.reduce((s, c) => s + c.byteLength, 0);
+  post({ kind: 'handoff', phase: 'reading', samples: p.samples.length * p.columns.length, name: p.sourceLabel, bytes });
+  // O3c: the scan's share by its slices (to 85 %), then the copy for the page.
+  const slices = p.columns.reduce((s, c) => s + Math.ceil(c.length / SCAN_SLICE), 0) || 1;
   const g = scanColumnsSteps(p);
   let r = g.next();
-  while (!r.done) r = g.next();
+  let k = 0;
+  let at = performance.now();
+  while (!r.done) {
+    k++;
+    const now = performance.now();
+    if (now - at >= PROGRESS_MS) {
+      at = now;
+      post({ kind: 'handoff', phase: 'progress', done: Math.min(0.85, (0.85 * k) / slices) });
+    }
+    r = g.next();
+  }
   const scans = r.value;
   if (!scans) return post({ kind: 'handoff', phase: 'bad' });
+  post({ kind: 'handoff', phase: 'progress', done: 0.85 });
   const key = --recvKey;
   holdDataset(key, datasetFromHandoff(p, scans));
   const copies = scans.map((c) => ({ values: c.values.slice(), min: c.min, max: c.max }));
@@ -100,7 +130,10 @@ self.onmessage = (ev: MessageEvent<WorkerAnalyzeRequest | WorkerListenRequest>) 
     if (take) {
       void takeHandoff(take).then((raw) => {
         const p = raw ? checkHandoffPayload(raw) : null;
-        if (p) receive(p);
+        if (!p) return;
+        // O3c: the plotter that opened this tab ends its "Opening the FFT tool…".
+        ackTaken(take);
+        receive(p);
       });
     }
     listenFftHandoff(receive, { hello: !!msg.hello, seen: take });
@@ -115,7 +148,22 @@ self.onmessage = (ev: MessageEvent<WorkerAnalyzeRequest | WorkerListenRequest>) 
       self.postMessage(fitResp);
       return;
     }
-    const result = analyzeDataset(dataset, msg.signal, msg.setup);
+    // O3c: the share while it runs (throttled; a count's last step always goes).
+    const id = msg.id;
+    let last = -Infinity;
+    setAnalysisSink((done: number, count?: AnalysisCount) => {
+      const now = performance.now();
+      if (now - last < PROGRESS_MS && !(count && count.n === count.of)) return;
+      last = now;
+      const m: WorkerProgressMessage = { id, progress: done, ...(count ? { count } : {}) };
+      self.postMessage(m);
+    });
+    let result: AnalysisResult;
+    try {
+      result = analyzeDataset(dataset, msg.signal, msg.setup);
+    } finally {
+      setAnalysisSink(null);
+    }
     const resp: WorkerAnalyzeResponse = { id: msg.id, ok: true, result };
     self.postMessage(resp);
   } catch (err) {

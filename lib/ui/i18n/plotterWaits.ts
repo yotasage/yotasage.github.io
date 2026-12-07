@@ -3,7 +3,8 @@
 // the status line's item, "Cancelled" with "Run again", and the busy note's share and time left (`plotter.job.*`,
 // JobBusy.tsx; moved here from plotterEdges.ts). O3b: file loads, the autosave's restore, the workspace file, exports
 // and the export preview (in the first load: a PNG is copied from the toolbar without the Export dialog), and what a
-// wait counted (`plotter.wait.count.*`, components/Plotter/waitWords.ts `countWords`). O3c adds its own here.
+// wait counted (`plotter.wait.count.*`, components/Plotter/waitWords.ts `countWords`). O3c: Send to FFT's preparing,
+// opening and sending.
 export const en = {
   'plotter.wait.kind.measurements': 'Measuring {trace}',
   'plotter.wait.kind.delay': 'Measuring the delay from {ref} to {trace}',
@@ -27,6 +28,10 @@ export const en = {
   'plotter.wait.kind.formula': 'Computing {name}',
   'plotter.wait.kind.slice': 'Slicing {trace} into a digital lane',
   'plotter.wait.kind.eyeFold': 'Folding the trace into the eye',
+  'plotter.wait.kind.sendFft': 'Preparing {trace} for the FFT tool ({samples} samples)',
+  'plotter.wait.kind.sendFftPlain': 'Preparing {trace} for the FFT tool',
+  'plotter.wait.kind.sendFftOpen': 'Opening the FFT tool with {trace}',
+  'plotter.wait.kind.sendFftTab': 'Sending {trace} to the open FFT tab',
   'plotter.wait.kind.other': 'Computing',
   'plotter.wait.kind.load': 'Reading {name} ({size})',
   'plotter.wait.kind.loadOf': 'File {index} of {count}: reading {name} ({size})',

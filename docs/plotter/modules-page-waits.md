@@ -5,14 +5,18 @@ How each job counts its progress, the registry's API for O3b/O3c and the timings
 
 ## Framework-free (first load)
 
-- [lib/plotter/waits.ts](../../lib/plotter/waits.ts) (O3a): the page's registry of waits. `waits` (the one
-  `WaitRegistry`): `begin(what: WaitWhat, { cancel?, startedAt? })` → `WaitHandle { id, progress(done | null), end(),
+- [lib/waits/registry.ts](../../lib/waits/registry.ts) (O3a; O3c moved it from lib/plotter/ and shares it with the
+  FFT tool, whose own registry is `fftWaits` in lib/fft/waits.ts) and [lib/plotter/waits.ts](../../lib/plotter/waits.ts)
+  (re-exports it and holds the plotter's `waits`, the one `WaitRegistry`): the page's registry of waits. `begin(what: WaitWhat, { cancel?, startedAt? })` → `WaitHandle { id, progress(done | null), end(),
   current, cancelled }`; `cancel(id)` (only a wait with `cancel`; it leaves the list, then its `cancel` runs);
   `list()` (a snapshot array, new on each change), `subscribe(fn)`. `WaitWhat { kind, trace?, ref?, model?, name? }`,
   `WaitProgress { done | null, startedAt, at?, firstAt?, firstDone? }` (= useHostJob.ts `JobProgress`), `advance`
   (never goes back; keeps the first report), `SHOW_AFTER_MS` = 150, `shownWaits(list, now)` (run ≥ 150 ms, the
-  longest-running first). Tests `lib/plotter/waits.test.ts`.
-- [lib/plotter/timeLeft.ts](../../lib/plotter/timeLeft.ts) (O3a): the one time-left estimate: `secondsLeft(p, now)`
+  longest-running first). O3c: `WaitWhat.samples` (a send's count), `WaitCount.unit` also `segments`, `stages`,
+  `samples` (the FFT tool's). Tests `lib/plotter/waits.test.ts`, `lib/waits/registry.test.ts` (O3c: one implementation
+  behind both paths, the two registries apart, a segment-counted estimate).
+- [lib/waits/timeLeft.ts](../../lib/waits/timeLeft.ts) (O3a, moved in O3c; lib/plotter/timeLeft.ts re-exports it):
+  the one time-left estimate, the plotter's and the FFT tool's: `secondsLeft(p, now)`
   (the rate since the first report, else since the start; counted down from the last report; null before
   `ESTIMATE_AFTER_MS` = 1 s, without a count, or before 400 ms and 2 % since the first report), `roundTimeLeft`
   (whole seconds under 10 s, 5 s steps under 45 s, "under a minute", whole minutes), `estimateTimeLeft`.
@@ -68,6 +72,7 @@ How each job counts its progress, the registry's API for O3b/O3c and the timings
 | Edge counter, estimates | `plotter-edges-busy`, `plotter-edges-est-<v>-busy` (+ `-cancelled`) | `edges` |
 | Eye stage | `plotter-eye-stage-busy`, `plotter-eye-stage-folding` (O2c, O2e) | `edges`, `eyePrep` |
 | Status line only | Pin peaks, edge and extremum jumps, Fit Y, rise note, slice to digital, Send to FFT's plan | `peaks`, `edge`, `extremum`, `yFit`, `riseNote`, `slice`, `sendPlan` |
+| Send to FFT (O3c) | the status line; the Advanced dialog's `plotter-send-busy` (`WaitBusy`, Cancel `plotter-send-busy-cancel`, then `plotter-send-cancelled`) | `sendFft` (core job `fftHandoff`, cancellable), `sendFftTab`, `sendFftOpen` (page waits in fftSender.ts `deliver`) |
 
 The Stats tab's first tiles are the sample rate and step (TraceRate.tsx `useTraceRate`, `rateTileList`; lib
 `rateTiles` in rate.ts): `plotter-stats-rate` ("Sample rate" 1.25 GS/s, `data-uniform`), `plotter-stats-step`

@@ -120,8 +120,28 @@ export function stageFilter(m: number, rate: number, nu: number, last: boolean):
 
 type Samples = Float32Array | Float64Array;
 
+/**
+ * O3c: the work of a decimation in multiply-adds of its folded filters (each output sample (len + 1) / 2), as
+ * `decimateSteps` ticks it: the share of a send's preparation (handoff.ts).
+ */
+export function decimationWork(n: number, plan: DecimationPlan): number {
+  if (plan.factor === 1) return 0;
+  const nu = 1 / (2 * plan.factor);
+  let rate = 1;
+  let len = n;
+  let work = 0;
+  for (let k = 0; k < plan.stages.length; k++) {
+    const m = plan.stages[k];
+    const h = stageFilter(m, rate, nu, k === plan.stages.length - 1);
+    len = Math.ceil(len / m);
+    work += len * ((h.length + 1) >> 1);
+    rate /= m;
+  }
+  return work;
+}
+
 /** One stage: `x` filtered by the symmetric odd-length `h` and every `m`-th sample kept (ends held), sliced. */
-function* stageSteps(x: Samples, h: Float64Array, m: number): Generator<void, Float64Array> {
+function* stageSteps(x: Samples, h: Float64Array, m: number, tick?: (work: number) => void): Generator<void, Float64Array> {
   const n = x.length;
   const len = h.length;
   const mid = (len - 1) >> 1;
@@ -148,13 +168,17 @@ function* stageSteps(x: Samples, h: Float64Array, m: number): Generator<void, Fl
       }
       y[j] = acc;
     }
+    tick?.((e - s) * (mid + 1));
     if (e < outN) yield;
   }
   return y;
 }
 
-/** `x` decimated by the plan's stages (a copy into a Float64Array when the factor is 1), yielding between slices. */
-export function* decimateSteps(x: Samples, plan: DecimationPlan): Generator<void, Float64Array> {
+/**
+ * `x` decimated by the plan's stages (a copy into a Float64Array when the factor is 1), yielding between slices; `tick`
+ * hears each slice's multiply-adds (`decimationWork` in all, O3c).
+ */
+export function* decimateSteps(x: Samples, plan: DecimationPlan, tick?: (work: number) => void): Generator<void, Float64Array> {
   if (plan.factor === 1) return Float64Array.from(x);
   const nu = 1 / (2 * plan.factor);
   let cur: Samples = x;
@@ -162,7 +186,7 @@ export function* decimateSteps(x: Samples, plan: DecimationPlan): Generator<void
   for (let k = 0; k < plan.stages.length; k++) {
     const m = plan.stages[k];
     const h = stageFilter(m, rate, nu, k === plan.stages.length - 1);
-    cur = yield* stageSteps(cur, h, m);
+    cur = yield* stageSteps(cur, h, m, tick);
     rate /= m;
     yield;
   }

@@ -11,6 +11,7 @@ import { traceAxis, traceSeries, traceValues, traceXf } from '../traceData';
 import type { ResolvedTrace } from '../types';
 import { fftHandoffSteps, handoffLayout, type HandoffSource } from '../../waveforms/handoff';
 import type { JobGen } from './jobs';
+import { reportProgress } from './sliced';
 import type { SeriesPart } from './protocol';
 import type { SendPlan } from '../sendFft';
 import { planFromSpan } from '../sendPlan';
@@ -162,5 +163,6 @@ const gainOffset = (tr: ResolvedTrace) => {
  * uniform grid of an uneven axis (O1d-2; null: its average rate).
  */
 export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: readonly ResolvedTrace[] = [], pair = false): JobGen {
-  return yield* fftHandoffSteps(handoffSource(tr, range, xUnit, reduceTo, resampleRate, others, pair));
+  // O3c: the share done for the page's wait "Preparing C3 for the FFT tool" (copies, grid, decimation).
+  return yield* fftHandoffSteps(handoffSource(tr, range, xUnit, reduceTo, resampleRate, others, pair), (f) => reportProgress(f));
 }

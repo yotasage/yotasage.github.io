@@ -9,6 +9,7 @@ import { FftSender, type HandoffInfo } from '../../lib/waveforms/fftChannel';
 import type { FftHandoffBuild } from '../../lib/waveforms/handoffBase';
 import { putHandoff } from '../../lib/waveforms/handoffStore';
 import { spawnRelay } from '../../lib/waveforms/relaySpawn';
+import { waits } from '../../lib/plotter/waits';
 
 export interface SendLink {
   sender: FftSender;
@@ -69,7 +70,19 @@ export async function deliver(link: SendLink, d: Delivery): Promise<void> {
     xUnit,
     inRange: pl?.inRange ?? build.count,
   };
-  const outcome = await link.sender.send({ ...build.payload, info, replace: !!d.replace }, d.probe);
+  // O3c: "Sending C3 to the open FFT tab…" until that tab acks, else "Opening the FFT tool with C3…" until the new tab
+  // has taken the send (or TAKEN_MS; the toast comes as the tab opens, as before).
+  const tab = await d.probe.catch(() => null);
+  const w = waits.begin({ kind: tab ? 'sendFftTab' : 'sendFftOpen', trace });
+  let outcome: Awaited<ReturnType<typeof link.sender.send>>;
+  try {
+    outcome = await link.sender.send({ ...build.payload, info, replace: !!d.replace }, d.probe);
+  } catch (err) {
+    w.end();
+    throw err;
+  }
+  if (outcome === 'opened') void link.sender.taken().finally(() => w.end());
+  else w.end();
   if (outcome === 'blocked') {
     d.pushToast(t('plotter.send.blocked'), true);
     return;

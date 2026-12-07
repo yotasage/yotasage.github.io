@@ -641,7 +641,55 @@ const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm',
  * A scope binary through the plotter's own readers (loaded only when the first bytes say it is one), as columns:
  * time, then each analog channel (digital lines are left out); null for any other file.
  */
-async function parseScopeFile(file: File, id: string): Promise<ParsedDataset | null> {
+/**
+ * O3c: what a file's read reports (`onBytes` after every chunk: bytes read of the file's) and whether it was cancelled
+ * (`signal`, checked between chunks; the read then throws an error with `code` 'cancelled').
+ */
+export interface ReadWatch {
+  onBytes?(read: number, total: number): void;
+  signal?: { readonly aborted: boolean };
+}
+
+const cancelledError = () => Object.assign(new Error('cancelled'), { code: 'cancelled' });
+
+/** A new task, so the page paints between a watched read's slices (a message, not a clamped timer). */
+function nextTask(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise((r) => setTimeout(r, 0));
+  return new Promise((r) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => {
+      ch.port1.close();
+      r();
+    };
+    ch.port2.postMessage(0);
+  });
+}
+
+/** The file's bytes, read in chunks with `watch` (else in one call). */
+async function readBytes(file: File, watch?: ReadWatch): Promise<ArrayBuffer> {
+  if (!watch || typeof file.stream !== 'function') return file.arrayBuffer();
+  const out = new Uint8Array(file.size);
+  const reader = file.stream().getReader();
+  let at = 0;
+  for (;;) {
+    if (watch.signal?.aborted) {
+      void reader.cancel().catch(() => undefined);
+      throw cancelledError();
+    }
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (at + value.length > out.length) {
+      void reader.cancel().catch(() => undefined);
+      return file.arrayBuffer();
+    }
+    out.set(value, at);
+    at += value.length;
+    watch.onBytes?.(at, file.size);
+  }
+  return at === out.length ? out.buffer : out.slice(0, at).buffer;
+}
+
+async function parseScopeFile(file: File, id: string, watch?: ReadWatch): Promise<ParsedDataset | null> {
   if (file.size < 16) return null;
   // @ts-expect-error TS2835: TypeScript wants an extension that the bundler does not resolve (see CLAUDE.md).
   const detect = (await import('../../waveforms/detect')) as DetectModule;
@@ -651,7 +699,17 @@ async function parseScopeFile(file: File, id: string): Promise<ParsedDataset | n
   if (det.kind !== 'format' || !SCOPE_FORMATS.has(det.format) || !detect.isReadable(det)) return null;
   // @ts-expect-error TS2835: TypeScript wants an extension that the bundler does not resolve (see CLAUDE.md).
   const stream = (await import('../../waveforms/stream/index')) as StreamModule;
-  const { ds } = await stream.streamWaveform(stream.byteSource(file), file.name, { precision: 'f64' });
+  // O3c: a watched read reports its bytes and pauses between slices, so the page can show them.
+  const control = watch
+    ? { onProgress: (p: { bytes: number; total: number }) => watch.onBytes?.(p.bytes, p.total), pause: nextTask, ...(watch.signal ? { signal: watch.signal } : {}) }
+    : {};
+  let ds: Awaited<ReturnType<StreamModule['streamWaveform']>>['ds'];
+  try {
+    ({ ds } = await stream.streamWaveform(stream.byteSource(file), file.name, { precision: 'f64' }, control));
+  } catch (err) {
+    if (watch?.signal?.aborted) throw cancelledError();
+    throw err;
+  }
   const analog = ds.channels.filter((c) => c.kind === 'analog');
   if (analog.length === 0) throw new Error(`${file.name} holds only digital lines, which the FFT tool does not analyse.`);
   const cols = Math.min(analog.length, MAX_COLS - 1) + 1;
@@ -669,20 +727,21 @@ async function parseScopeFile(file: File, id: string): Promise<ParsedDataset | n
   );
 }
 
-export async function parseUploadedFile(file: File, id: string): Promise<ParsedDataset> {
-  const scope = await parseScopeFile(file, id);
+/** A file from the picker as a dataset; O3c: `watch` hears the bytes read and can cancel the read. */
+export async function parseUploadedFile(file: File, id: string, watch?: ReadWatch): Promise<ParsedDataset> {
+  const scope = await parseScopeFile(file, id, watch);
   if (scope) return scope;
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.npy')) {
-    return parseNpyDataset(await file.arrayBuffer(), file.name, id);
+    return parseNpyDataset(await readBytes(file, watch), file.name, id);
   }
   if (lower.endsWith('.wav')) {
-    return parseWavDataset(await file.arrayBuffer(), file.name, id);
+    return parseWavDataset(await readBytes(file, watch), file.name, id);
   }
   if (lower.endsWith('.raw')) {
-    return parseSpiceRawDataset(await file.arrayBuffer(), file.name, id);
+    return parseSpiceRawDataset(await readBytes(file, watch), file.name, id);
   }
-  const text = await file.text();
+  const text = watch ? new TextDecoder().decode(await readBytes(file, watch)) : await file.text();
   return parseTextDataset(text, file.name, id);
 }
 

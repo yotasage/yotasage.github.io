@@ -670,3 +670,61 @@
   color: var(--ds-ink);
   margin-bottom: 10px;
 }
+
+/* O3c: the FFT tool's waits (components/Fft/FftWait.tsx): a floating status at the bottom, so a wait never moves the page. */
+.waitBar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(560px, calc(100vw - 24px));
+  padding: 8px 12px 9px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--ds-surface, #fff);
+  border: 1px solid color-mix(in srgb, var(--ds-accent, #2563eb) 32%, var(--ds-border));
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  color: var(--ds-ink);
+}
+.waitBar[hidden] {
+  display: none;
+}
+.waitText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.waitWhat {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.waitMeta {
+  color: var(--ds-ink-2, #475569);
+  white-space: nowrap;
+}
+.waitCancel {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.waitProgress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 6px;
+  accent-color: var(--ds-accent, #2563eb);
+}
+@media (prefers-reduced-motion: reduce) {
+  .waitProgress:indeterminate {
+    animation: none;
+  }
+}

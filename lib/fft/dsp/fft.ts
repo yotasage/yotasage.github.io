@@ -4,6 +4,8 @@
 // - Real-input convenience helper, inverse FFT, Goertzel single-frequency DFT, and Zoom FFT (CZT)
 // - Naive O(N^2) reference DFT for unit-test verification.
 
+import { stageDone } from './progress';
+
 const TWO_PI = 2 * Math.PI;
 
 /** Returns true if n is a positive power of two. */
@@ -114,6 +116,8 @@ export function fftRadix2InPlace(
         im[even] += ti;
       }
     }
+    // O3c: a counted analysis (progress.ts) hears each stage; a no-op otherwise.
+    stageDone(n);
   }
 
   if (inverse) {

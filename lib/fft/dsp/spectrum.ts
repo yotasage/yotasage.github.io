@@ -3,6 +3,7 @@
 
 import type { ResolvedWindowKind, SpectrumView, WindowMetrics, WindowParams } from '../types';
 import { fftReal } from './fft';
+import { analysisCounted, reportAnalysis } from './progress';
 import { computeWindowMetrics, generateWindow } from './windows';
 
 const EPS_POWER = 1e-300;
@@ -154,6 +155,23 @@ export function computeWindowedSpectrum(
 /** Welch segments longer than this are rounded down to a power of two. */
 export const WELCH_POW2_ABOVE = 65536;
 
+/**
+ * The segments Welch uses on `nTotal` samples (O3c: shared with the analysis plan, metrics/analysisPlan.ts): length,
+ * hop and how many fit.
+ */
+export function welchLayout(nTotal: number, numSegments: number, overlapFraction: number): { segLen: number; hop: number; count: number } {
+  const segCount = Math.max(1, Math.min(64, Math.floor(numSegments)));
+  const overlap = Math.max(0, Math.min(0.85, overlapFraction));
+  // Solve for segment length L such that segCount segments with overlap cover nTotal:
+  // L + (segCount - 1) * L * (1 - overlap) <= nTotal
+  const rawSegLen = Math.floor(nTotal / (1 + (segCount - 1) * (1 - overlap)));
+  // Long segments (records of millions of samples, O1d-1) are rounded down to a power of two: a radix-2 FFT instead of
+  // Bluestein's three of twice the length; the loop below still covers the record with the extra segments.
+  const segLen = rawSegLen > WELCH_POW2_ABOVE ? 2 ** Math.floor(Math.log2(rawSegLen)) : Math.max(16, Math.min(nTotal, rawSegLen));
+  const hop = Math.max(1, Math.round(segLen * (1 - overlap)));
+  return { segLen, hop, count: nTotal >= segLen ? Math.floor((nTotal - segLen) / hop) + 1 : 0 };
+}
+
 export function computeWelchSpectrum(
   samples: Float64Array,
   fs: number,
@@ -164,15 +182,7 @@ export function computeWelchSpectrum(
   detrend: 'none' | 'mean' | 'linear',
 ): RawSpectrum {
   const nTotal = samples.length;
-  const segCount = Math.max(1, Math.min(64, Math.floor(numSegments)));
-  const overlap = Math.max(0, Math.min(0.85, overlapFraction));
-  // Solve for segment length L such that segCount segments with overlap cover nTotal:
-  // L + (segCount - 1) * L * (1 - overlap) <= nTotal
-  const rawSegLen = Math.floor(nTotal / (1 + (segCount - 1) * (1 - overlap)));
-  // Long segments (records of millions of samples, O1d-1) are rounded down to a power of two: a radix-2 FFT instead of
-  // Bluestein's three of twice the length; the loop below still covers the record with the extra segments.
-  const segLen = rawSegLen > WELCH_POW2_ABOVE ? 2 ** Math.floor(Math.log2(rawSegLen)) : Math.max(16, Math.min(nTotal, rawSegLen));
-  const hop = Math.max(1, Math.round(segLen * (1 - overlap)));
+  const { segLen, hop, count: totalSegments } = welchLayout(nTotal, numSegments, overlapFraction);
 
   const w = generateWindow(windowKind, segLen, windowParams);
   const windowMetrics = computeWindowMetrics(windowKind, segLen, windowParams, w);
@@ -185,6 +195,8 @@ export function computeWelchSpectrum(
 
   let actualSegments = 0;
   let expectedSumAvg = 0;
+  // O3c: segments done of the total, for a counted analysis (progress.ts).
+  const counted = analysisCounted();
 
   for (let start = 0; start + segLen <= nTotal; start += hop) {
     if (detrend === 'mean') {
@@ -225,6 +237,7 @@ export function computeWelchSpectrum(
       avgPower[k] += (factor * magSq) / denom;
     }
     actualSegments++;
+    if (counted) reportAnalysis(actualSegments / totalSegments, { n: actualSegments, of: totalSegments, unit: 'segments' });
   }
 
   if (actualSegments > 0) {
