@@ -221,7 +221,7 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
           <MenuItem icon={<IconFolderOpen />} testId="plotter-tb-open-workspace" onSelect={() => wsRef.current?.click()}>{t('plotter.tb.openWorkspace')}</MenuItem>
           <MenuItem icon={<IconTable />} testId="plotter-tb-data-table" onSelect={() => ui.setDataTableOpen(true)}>{t('plotter.tb.dataTable')}</MenuItem>
           <MenuSeparator />
-          <MenuItem icon={<IconActivity />} testId="plotter-send-fft" disabled={!c.activeTrace} onSelect={() => void edits.handleSendToFft()}>{t('plotter.action.sendFft')}</MenuItem>
+          <MenuItem icon={<IconActivity />} testId="plotter-send-fft" disabled={!c.sendFft.canSend} title={c.sendFft.title} onSelect={c.sendFft.request}>{c.sendFft.label}</MenuItem>
         </ToolbarMenu>
         <input
           ref={openRef}

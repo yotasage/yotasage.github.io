@@ -658,3 +658,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* What the plotter sent last (O1b): trace, range, samples and rate. */
+.receivedBanner {
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--ds-accent, #2563eb) 9%, var(--ds-surface));
+  border: 1px solid color-mix(in srgb, var(--ds-accent, #2563eb) 32%, var(--ds-border));
+  color: var(--ds-ink);
+  margin-bottom: 10px;
+}

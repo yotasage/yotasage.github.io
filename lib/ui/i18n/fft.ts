@@ -12,6 +12,10 @@ export const en = {
   'fft.ws.theory': 'Theory',
 
   'fft.data.title': 'Data & Signal',
+  'fft.received': 'From the Plotter: {trace}, {range} ({from} to {to}), {samples} samples at {rate}',
+  'fft.received.view': 'X range in view',
+  'fft.received.all': 'whole trace',
+  'fft.received.resampled': 'evenly resampled from {n} samples',
   'fft.data.dropHint': 'Drop CSV, TSV, .npy, .wav, or SPICE .raw — or click to browse',
   'fft.data.pasteBtn': 'Paste data',
   'fft.data.pastePlaceholder': 'Paste CSV / TSV / whitespace columns (e.g. time, voutp, voutn)…',
@@ -160,6 +164,10 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.ws.theory': 'Teori',
 
   'fft.data.title': 'Data og signal',
+  'fft.received': 'Fra plotteren: {trace}, {range} ({from} til {to}), {samples} punkter ved {rate}',
+  'fft.received.view': 'X-området som vises',
+  'fft.received.all': 'hele kurven',
+  'fft.received.resampled': 'jevnt omsamplet fra {n} punkter',
   'fft.data.dropHint': 'Slipp CSV, TSV, .npy, .wav eller SPICE .raw — eller klikk for å velge fil',
   'fft.data.pasteBtn': 'Lim inn data',
   'fft.data.pastePlaceholder': 'Lim inn CSV / TSV / mellomromskolonner (f.eks. time, voutp, voutn)…',

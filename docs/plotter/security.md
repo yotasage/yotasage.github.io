@@ -13,6 +13,7 @@ The plotter has no server, so its risks come from untrusted files going into the
 | Exported files (Python, TikZ, SVG, PDF, CSV) | Leave the page and are run, compiled or opened elsewhere: what we write must be safe whatever the labels say |
 | Browser storage (IndexedDB, `localStorage`) | Private to the profile but shared by every page on `https://yotasage.github.io` |
 | Data worker | Same origin, our code; its messages are still validated (a bug must not become a crash or a confused state) |
+| The FFT handoff channel (O1b) | `BroadcastChannel` `ys-fft-handoff` between the plotter and FFT tabs of this origin on this device; any page of the origin can post on it, so each side validates every message (M3) |
 | Service worker (X2) | Our code, controls `/plotter/` pages; must never serve content that page data can write |
 
 ## 2. Imports (`I1`–`I6`)
@@ -41,10 +42,11 @@ One module, `lib/plotter/escape.ts` (B3), holds every escaping function; exporte
 - **L3 No telemetry, no third-party requests.** The harness's network check fails on any request outside the site's origin.
 - **L4 Clear data.** A "Clear saved data" action in the File menu removes the plotter's databases and keys, and says what it removed.
 
-## 5. Worker messages (`M1`–`M2`)
+## 5. Worker and tab messages (`M1`–`M3`)
 
 - **M1** Both sides check each message's `type` against the protocol (architecture §8) and ignore unknown ones; numbers are checked to be finite and in range before they size an allocation or a canvas.
 - **M2** Canvas sizes are capped (Proposed: 8192 px per side and 32 M pixels at export; DPR at most 3), so a hostile workspace cannot ask for a canvas that crashes the tab.
+- **M3 Send to FFT across tabs (O1b, the owner's exception to architecture §11 rule 4).** The plotter opens `/fft/main?handoff=1` with `window.open(url, 'ys-fft')` (a named tab, never with data in the URL) or posts to an FFT tab already open on the `BroadcastChannel` `ys-fft-handoff`. The channel carries only data from this device: a ping, a pong, a hello, an ack and the data message (a structured clone of ≤ 65 536 samples). The FFT tool takes data only when it is addressed to its own tab id and passes `checkHandoffPayload` (lib/waveforms/fftChannel.ts) like a file import: version 1, 8 to 65 536 samples, all finite numbers (an array of numbers or a Float64Array, copied), a finite rate in (0, 1e15] Hz, texts cut to 200/32 characters with control characters dropped, ids of 1–64 `[A-Za-z0-9_-]`; the `sessionStorage` fallback is read through the same check. Unknown message kinds are ignored, never answered. Checked by `lib/waveforms/fftChannel.test.ts` (hostile sizes, NaN, Infinity, wrong types, foreign tab ids, a tab that pongs but never acks).
 
 ## 6. Service worker and install (`W1`–`W3`, X2)
 

@@ -13,6 +13,7 @@ import type { Samples, Times } from '../measurements';
 import { axisLength, type TimeAxis, type Values } from '../data/timeAxis';
 import { cachedMaterialX, cachedMaterialY, keepMaterialX, keepMaterialY, traceAxis, traceSamples, traceTimes, traceWindowY, traceYRange } from '../traceData';
 import { axisTimingSl } from '../axisTiming';
+import { sendPlanOf } from './exportJobs';
 import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
 import type { JobGen } from './jobs';
@@ -187,6 +188,9 @@ export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
     }
     case 'timing':
       return yield* axisTimingSl(traceAxis(tr));
+    case 'sendPlan':
+      // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches).
+      return tr.kind === 'analog' ? sendPlanOf(tr, key.range) : null;
     case 'eye': {
       const eye = key.params?.eye;
       if (!eye) throw new Error('eye needs params.eye');

@@ -1,6 +1,6 @@
 # O1: the owner's requests of 2026-12-07 (notes)
 
-Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1a` (from `plotter`), Edge 158 headless. Items 3–6 (dataset info dialog, drop zone, Send to FFT) are not started.
+Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1a` (from `plotter`), Edge 158 headless. Items 3–4 (dataset info dialog, drop zone) are not started; O1b did items 5–6.
 
 ## O1a: Fit Y and the sampling rate (items 1–2)
 
@@ -48,3 +48,32 @@ axes with and without transforms and a NaN gap, log, margins, lanes and right ax
 layout, `fitYBlock`, timing (uniform, uneven with NaN, one sample, sliced step count, cache), the rate lines EN/NB.
 keys.test.ts: the four keys and Alt+code. `ui-fity.mjs`: areas `fity` (5 checks), `fitynb` (4); with toolbar, keys,
 keysnb, readouts, readoutsnb, undo, a11y, axe, status, packets all pass.
+
+## O1b: Send to FFT says what it sends and opens a tab (items 5–6)
+
+**What it sends:** the trace is the active one (else the first visible analog trace), the range the X range in view
+when zoomed, else the whole trace. The data core's analysis `sendPlan` (two binary searches, `sendSpan` shared with
+`fftHandoffJob`) gives the samples and rate exactly as `buildFftHandoff` makes them (≤ 65 536, resampled evenly when
+more or uneven). The File menu item reads "Send CH1 to FFT Analyzer", its tooltip "Sends CH1 over the X range in view
+(1 ms to 3 ms): 2 001 samples at 1 MS/s …" (S/s on a time axis, S/<unit> otherwise); the toast after the send names
+trace, range, samples and rate and whether a new tab opened. With several analog traces shown or a zoomed view the item
+reads "Send to FFT Analyzer…" and opens a small popover (trace, X range in view or whole trace, the counted summary,
+Send/Cancel); its range is kept for the session (`sessionStorage` `ys.plotter.sendFft.v1`), the trace always starts
+at the active one (the item's words name it). There was no key for Send to FFT, so none was added.
+
+**A tab, not the same window** (`lib/waveforms/fftChannel.ts`): at the click the plotter pings on the
+`BroadcastChannel` `ys-fft-handoff` (beside the core's copy, so the new tab still opens inside the click's user
+activation). An FFT tab answers `pong` within 150 ms: the plotter posts the samples (a Float64Array clone) to that tab
+id and waits up to 1.5 s for its `ack`; no new tab opens. Otherwise (no answer, no ack, no `BroadcastChannel`) the
+payload goes to `sessionStorage` (copied into the tab `window.open` makes) and `window.open('/fft/main?handoff=1',
+'ys-fft')` opens or reuses the named tab; the plotter keeps the send 60 s for the new tab's `hello` (a browser that
+does not copy the storage, or a named tab that was navigated), each send taken once by its id. Focus: only a tab the
+plotter opened and still holds is focused (`win.focus()`); `window.open('', 'ys-fft')` was not used, as it opens a
+blank tab when the name is not found (an FFT tab opened by hand is not in the plotter's group). A blocked new tab
+gives a warning toast. The FFT tool shows "From the Plotter: CH1, X range in view (1 ms to 3 ms), 2 001 samples at
+1 MS/s" above the workbench (`fft-received`) and replaces the last received dataset (it has no undo). The owner's
+exception is in architecture.md §11 rule 4 and security.md M3.
+
+**Checks:** `sendFft.test.ts` (3), `fftChannel.test.ts` (5, hostile payloads and the tab protocol on a fake bus).
+`ui-sendfft.mjs`: areas `sendfft`, `sendfftnb`; `ui-fft.mjs` area `precision` now goes through the popover and a new
+page.

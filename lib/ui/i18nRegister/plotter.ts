@@ -7,6 +7,7 @@ import { en as plotterStudioEn } from '../i18n/plotterStudio';
 import { en as plotterInspectorEn } from '../i18n/plotterInspector';
 import { en as plotterToolbarEn } from '../i18n/plotterToolbar';
 import * as plotterFit from '../i18n/plotterFit';
+import * as plotterSend from '../i18n/plotterSend';
 import type * as PlotterNb from '../i18n/plotterNb';
 import type * as PlotterShellNb from '../i18n/plotterShellNb';
 import type * as PlotterStudioNb from '../i18n/plotterStudioNb';
@@ -20,6 +21,8 @@ registerI18n(plotterInspectorEn, {});
 registerI18n(plotterToolbarEn, {});
 // O1a: Fit Y and the sampling rate, English and Norwegian in one small file.
 registerI18nModules([plotterFit]);
+// O1b: Send to FFT, English and Norwegian in one small file.
+registerI18nModules([plotterSend]);
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.

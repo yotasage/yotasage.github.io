@@ -1,7 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { useRouter } from 'next/router';
 import { useI18n } from '../../lib/ui/i18n';
-import { writeFftHandoff, type FftHandoffBuild } from '../../lib/waveforms/handoff';
 import { duplicateCursorById, removeCursorById, removeCursorsByIds } from '../../lib/plotter/cursors';
 import type { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
@@ -36,14 +34,13 @@ interface EditDeps {
 
 /**
  * Edits of traces and canvas items, the quick analysis actions (peaks, shading, rise time, extremum jumps), the paper
- * preview, PNG copy, the FFT handoff and the command palette's commands (U1a, out of PlotterTool.tsx).
+ * preview, PNG copy and the command palette's commands (Send to FFT is useSendFft.ts, O1b) (U1a, out of PlotterTool.tsx).
  */
 export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById }: EditDeps) {
   const { t } = useI18n();
-  const router = useRouter();
   const { traces, figure, cursors, editDoc, traceName } = sess;
   const { updateFigure: handleUpdateFigure, updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
-  const { selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem, pushToast, setCopiedPng, setParseError } = ui;
+  const { selectedItems, setSelectedItems, selectedItem, handleSelectCanvasItem, pushToast, setCopiedPng } = ui;
 
   const handleUpdateTrace = useCallback(
     (id: string, patch: Partial<TraceConfig>) => {
@@ -232,18 +229,6 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
     }
   }, [plotHost, figure, cursors, isSiteDark, pushToast]);
 
-  const handleSendToFft = useCallback(async () => {
-    if (!activeTrace) return;
-    const rangeMin = figure.xLim ? Math.min(figure.xLim[0], figure.xLim[1]) : null;
-    const rangeMax = figure.xLim ? Math.max(figure.xLim[0], figure.xLim[1]) : null;
-    // The core copies the trace's samples in the range in slices (P3b3); the page writes the payload.
-    const build = await plotHost.fftHandoff(activeTrace.config.id, [rangeMin, rangeMax], primaryXUnit).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) }));
-    const res = writeFftHandoff(build);
-    if (!res.ok) { setParseError(res.error ?? 'Could not prepare waveform for FFT Analyzer.'); return; }
-    pushToast(t('plotter.action.fftSent'));
-    void router.push('/fft/main?handoff=1');
-  }, [plotHost, activeTrace, figure.xLim, primaryXUnit, router, t, pushToast]);
-
   const exampleItems: ExampleCardItem[] = useMemo(
     () =>
       PLOTTER_PRESETS.map((p, idx) => ({
@@ -261,7 +246,7 @@ export function usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces
     handleUpdateTrace, handleSoloTrace, handleToggleTraceVisibility, handleReorderTraces, handleRemoveTrace, handleMoveTraceToSubplot,
     handleRemoveCursor, handleDeleteSelectedItems, handleDuplicateSelected, handleJumpMarkerExtremum,
     handlePinPeaks, handleShadeAB, hasFollowShade, handleToggleFollowShade, handleAnnotateRiseTime,
-    isPaperPreview, togglePaperPreview, handleCopyPng, handleSendToFft, exampleItems,
+    isPaperPreview, togglePaperPreview, handleCopyPng, exampleItems,
   };
 }
 
