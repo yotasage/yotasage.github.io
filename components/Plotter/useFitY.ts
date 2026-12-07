@@ -1,11 +1,25 @@
-import { useRef } from 'react';
-import { autoPad, fitLimits, fitTargets, fitViewPatch, fitYBlock, unionBounds, type FitYRange, type FitYScope, type YBounds } from '../../lib/plotter/fitY';
+import { useEffect, useRef } from 'react';
+import { fitTargets, fitYBlock, type FitYRange, type FitYScope, type YBounds } from '../../lib/plotter/fitY';
+import type * as FitYLimits from '../../lib/plotter/fitYLimits';
 import { viewOfFigure, type FigureView } from '../../lib/plotter/figureView';
 import type { PlotLayout } from '../../lib/plotter/layout';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { FigureConfig } from '../../lib/plotter/types';
 import type { PlotActions } from './usePlotKeys';
 import type { PlotHostLink } from './usePlotHost';
+
+// The limits and the view change (fitYLimits.ts) load with the first fit, beside the data core's answer (P5c). With
+// "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md).
+let limitsP: Promise<typeof FitYLimits> | null = null;
+/** The words (Fit Y menu, key names, notice; lib/ui/i18nRegister/plotterFit.ts), asked for after the first render. */
+// @ts-expect-error TS2835, see above.
+const loadWords = () => import('../../lib/ui/i18nRegister/plotterFit') as Promise<unknown>;
+const loadLimits = () =>
+  // @ts-expect-error TS2835, see above.
+  (limitsP ??= (import('../../lib/plotter/fitYLimits') as Promise<typeof FitYLimits>).catch((err: unknown) => {
+    limitsP = null;
+    throw err;
+  }));
 
 interface FitYInput {
   plotHost: PlotHostLink;
@@ -28,6 +42,9 @@ export function useFitY(input: FitYInput): Pick<PlotActions, 'view.fitYSel' | 'v
   const ref = useRef(input);
   ref.current = input;
   const seq = useRef(0);
+  useEffect(() => {
+    void loadWords().catch(() => undefined);
+  }, []);
 
   const run = (scope: FitYScope, range: FitYRange) => (): boolean | void => {
     const { plotHost, traces, activeTrace, figure, layoutRef, onSetView, onNotice } = ref.current;
@@ -39,6 +56,7 @@ export function useFitY(input: FitYInput): Pick<PlotActions, 'view.fitYSel' | 'v
     const lanes = layout.subplots.filter((s) => s.kind !== 'fft').length;
     const mine = ++seq.current;
     void (async () => {
+      const libP = loadLimits();
       const bounds = await Promise.all(
         targets.map((tg) =>
           Promise.all(
@@ -48,6 +66,7 @@ export function useFitY(input: FitYInput): Pick<PlotActions, 'view.fitYSel' | 'v
           )
         )
       );
+      const { autoPad, fitLimits, fitViewPatch, unionBounds } = await libP;
       // A newer fit asked meanwhile wins.
       if (mine !== seq.current) return;
       const fits = [];

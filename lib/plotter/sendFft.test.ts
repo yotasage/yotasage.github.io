@@ -8,12 +8,20 @@ import { uniformAxis, type TimeAxis } from './data/timeAxis';
 import { formatEng, type ResolvedTrace, type TraceConfig } from './types';
 import { analysisJob } from './worker/analysis';
 import { fftHandoffJob, sendPlanOf } from './worker/exportJobs';
-import { checkSendChoice, countText, DEFAULT_SEND_CHOICE, loadSendChoice, parseCount, parseRate, planFromSpan, rateText, saveSendChoice, secondsPerUnit, sendSummaryParams, SEND_CHOICE_KEY, type SendChoice, type SendPlan } from './sendFft';
+import { checkSendChoice, countText, DEFAULT_SEND_CHOICE, loadSendChoice, parseCount, parseRate, rateText, saveSendChoice, secondsPerUnit, sendSummaryParams, SEND_CHOICE_KEY, type SendChoice, type SendPlan } from './sendFft';
+import { planFromSpan } from './sendPlan';
 import { checkRequest } from './worker/checkRequest';
 import { PROTOCOL_VERSION } from './worker/protocol';
 import type { FftHandoffBuild } from '../waveforms/handoff';
-import { en, nb } from '../ui/i18n/plotterSend';
+import * as sendWords from '../ui/i18n/plotterSend';
+import { en as toolbarEn } from '../ui/i18n/plotterToolbar';
+import { nb as toolbarNb } from '../ui/i18n/plotterToolbarNb';
 import { handoffNote, siText } from '../fft/data/handoff';
+
+// The send's words: the toolbar's (plotterToolbar.ts) and the rest (plotterSend.ts, loaded on first use, P5c).
+const only = (d: Record<string, string>) => Object.fromEntries(Object.entries(d).filter(([k]) => k.startsWith('plotter.send.')));
+const en: Record<string, string> = { ...sendWords.en, ...only(toolbarEn) };
+const nb: Record<string, string> = { ...sendWords.nb, ...only(toolbarNb) };
 
 function run(gen: Generator<void, unknown, void>): unknown {
   for (;;) {

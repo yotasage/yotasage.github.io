@@ -8,6 +8,7 @@ import PlSelect from './PlSelect';
 import { IconX } from './PlotterIcons';
 import { useDialogFocus } from './useDialogFocus';
 import type { SendFft } from './useSendFft';
+import '../../lib/ui/i18nRegister/plotterSend';
 
 const RANGES: readonly SendRange[] = ['view', 'all', 'ab', 'typed'];
 const RANGE_LABEL = {

@@ -12,6 +12,7 @@ import { IconCheck, IconCopy, IconDownload, IconX } from './PlotterIcons';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 import { type ParityFormat, featureKey, figureFeatures, parityNotes, reasonKey } from '../../lib/plotter/scene/parity';
+import '../../lib/ui/i18nRegister/plotterExport';
 
 /** Characters of a code format the preview shows. */
 const PREVIEW_CHARS = 6000;
@@ -125,6 +126,14 @@ export default function ExportModal({
     ctx.drawImage(preview.image, 0, 0);
   }, [open, preview]);
 
+  // E2d: what the chosen format draws approximately or leaves out, for the features this figure uses (parity.ts).
+  // Before the early return below, so the hooks are the same with the dialog closed (P5c: closing it threw React #300).
+  const parityFormat: ParityFormat | null = format === 'zip' ? 'python' : format === 'png' || format === 'svg' || format === 'pdf' || format === 'tikz' || format === 'python' ? format : null;
+  const parity = useMemo(
+    () => (open && parityFormat ? parityNotes(parityFormat, figureFeatures(exportFigure, traces, cursors, transparentBg)) : []),
+    [open, parityFormat, exportFigure, traces, cursors, transparentBg]
+  );
+
   if (!open) return null;
 
   const flashCopied = (kind: 'png' | 'svg' | 'code') => {
@@ -211,13 +220,6 @@ export default function ExportModal({
   ];
 
   const isVisualFormat = format === 'png' || format === 'svg' || format === 'pdf';
-
-  // E2d: what the chosen format draws approximately or leaves out, for the features this figure uses (parity.ts).
-  const parityFormat: ParityFormat | null = format === 'zip' ? 'python' : format === 'png' || format === 'svg' || format === 'pdf' || format === 'tikz' || format === 'python' ? format : null;
-  const parity = useMemo(
-    () => (parityFormat ? parityNotes(parityFormat, figureFeatures(exportFigure, traces, cursors, transparentBg)) : []),
-    [parityFormat, exportFigure, traces, cursors, transparentBg]
-  );
 
   return (
     <div

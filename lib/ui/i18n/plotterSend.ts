@@ -1,18 +1,8 @@
 // The plotter's words for Send to FFT (O1b: what it sends, the confirmation; O1d-1: every sample; O1d-2: Quick and
-// Advanced, the Advanced dialog), English and Norwegian together. Registered with the plotter's other words in
-// lib/ui/i18nRegister/plotter.ts, as plotterFit.ts.
+// Advanced, the Advanced dialog), English and Norwegian together. Registered by lib/ui/i18nRegister/plotterSend.ts: the
+// Advanced dialog imports it and useSendFft.ts asks for it right after the first render (P5c). The words the toolbar
+// shows at first paint are in plotterToolbar.ts (Norwegian in plotterToolbarNb.ts, loaded when Norwegian is chosen).
 export const en = {
-  'plotter.send.quick': 'Quick send {trace} to FFT',
-  'plotter.send.quickNone': 'Quick send to FFT',
-  'plotter.send.advanced': 'Advanced send to FFT…',
-  'plotter.send.keyQuick': 'Quick send to FFT (active trace, last range, every sample)',
-  'plotter.send.keyAdvanced': 'Advanced send to FFT…',
-  'plotter.send.tipView': 'Sends every sample of {trace} in the X range in view ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
-  'plotter.send.tipAll': 'Sends every sample of the whole of {trace} ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
-  'plotter.send.tipAb': 'Sends every sample of {trace} between cursors A and B ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
-  'plotter.send.tipTyped': 'Sends every sample of {trace} in the chosen X range ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
-  'plotter.send.tipAdvanced': 'Choose the trace, the X range, whether to reduce the samples and the rate, see what is sent, then send it to the FFT Analyzer',
-  'plotter.send.noTrace': 'Show an analog trace to send it to the FFT Analyzer',
   'plotter.send.title': 'Send to FFT Analyzer',
   'plotter.send.subtitle': 'Your choices are kept for this session; Quick send then uses the same range.',
   'plotter.send.trace': 'Trace',
@@ -54,17 +44,6 @@ export const en = {
 };
 
 export const nb: Record<keyof typeof en, string> = {
-  'plotter.send.quick': 'Hurtigsend {trace} til FFT',
-  'plotter.send.quickNone': 'Hurtigsend til FFT',
-  'plotter.send.advanced': 'Avansert sending til FFT…',
-  'plotter.send.keyQuick': 'Hurtigsend til FFT (aktiv kurve, siste område, alle punktene)',
-  'plotter.send.keyAdvanced': 'Avansert sending til FFT…',
-  'plotter.send.tipView': 'Sender alle punktene i {trace} over X-området som vises ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
-  'plotter.send.tipAll': 'Sender alle punktene i hele {trace} ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
-  'plotter.send.tipAb': 'Sender alle punktene i {trace} mellom markørene A og B ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
-  'plotter.send.tipTyped': 'Sender alle punktene i {trace} over det valgte X-området ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
-  'plotter.send.tipAdvanced': 'Velg kurve, X-område, om punktene skal reduseres og raten, se hva som sendes, og send det til FFT-analysatoren',
-  'plotter.send.noTrace': 'Vis en analog kurve for å sende den til FFT-analysatoren',
   'plotter.send.title': 'Send til FFT-analysator',
   'plotter.send.subtitle': 'Valgene huskes resten av økten; hurtigsending bruker da samme område.',
   'plotter.send.trace': 'Kurve',

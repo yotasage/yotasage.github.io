@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { rateLine, type AxisTiming } from '../../lib/plotter/fitY';
+import { rateLine, type AxisTiming } from '../../lib/plotter/rate';
 import { formatEng } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/PlotterStudio.module.css';
 import type { PlotHostLink } from './usePlotHost';
+import '../../lib/ui/i18nRegister/plotterFit';
 
 type Key = Parameters<ReturnType<typeof useI18n>['t']>[0];
 

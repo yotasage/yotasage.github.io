@@ -5,7 +5,7 @@
  * every trace on the same axis and every later ask reuses it. Framework-free; the data core's `timing` analysis.
  */
 
-import type { AxisTiming } from './fitY';
+import type { AxisTiming } from './rate';
 import type { TimeAxis } from './data/timeAxis';
 
 /** Times per step of the scan, as COPY_CHUNK (10M times on the workstation: 77 steps, 44 ms in all, the longest 1.8 ms). */

@@ -1,7 +1,7 @@
-// The plotter's words for Fit Y and a trace's sampling rate (O1a), English and Norwegian together. Registered with the
-// plotter's other words in lib/ui/i18nRegister/plotter.ts (the toolbar's View group shows them on first load).
+// The plotter's words for Fit Y and a trace's sampling rate (O1a), English and Norwegian together. Registered by
+// lib/ui/i18nRegister/plotterFit.ts, which useFitY.ts asks for right after the first render and the Stats tab and the
+// dataset info dialog import (P5c); the Fit Y caret's own label (plotter.fitY.menu) is in plotterToolbar.ts.
 export const en = {
-  'plotter.fitY.menu': 'Fit Y',
   'plotter.fitY.inView': 'Over the X range in view',
   'plotter.fitY.wholeX': 'Over the whole X axis',
   'plotter.fitY.sel': 'Fit Y to the selected trace',
@@ -22,7 +22,6 @@ export const en = {
 };
 
 export const nb: Record<keyof typeof en, string> = {
-  'plotter.fitY.menu': 'Tilpass Y',
   'plotter.fitY.inView': 'Over X-området som vises',
   'plotter.fitY.wholeX': 'Over hele X-aksen',
   'plotter.fitY.sel': 'Tilpass Y til valgt kurve',

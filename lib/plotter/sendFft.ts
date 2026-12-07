@@ -3,11 +3,11 @@
  * framework-free: the plan of a send (how many samples reach the FFT tool and at what rate, as `fftHandoffSteps` makes
  * them), the words that say it, the Advanced dialog's choices (checked by `checkSendChoice`) and their session copy.
  * The data core's `sendPlan` analysis finds the range's samples (`sendSpan` in worker/exportJobs.ts, a binary search on
- * a sorted axis) and calls `planFromSpan`.
+ * a sorted axis) and calls `planFromSpan` (sendPlan.ts, apart so that the page does not load handoff.ts and decimate.ts,
+ * P5c).
  */
 
-import { MAX_HANDOFF_SAMPLES, resampledCount, secondsPerXUnit, type HandoffReduction } from '../waveforms/handoff';
-import { decimationPlan, MIN_REDUCE_TO } from '../waveforms/decimate';
+import { MAX_HANDOFF_SAMPLES, MIN_REDUCE_TO, secondsPerXUnit, type HandoffReduction } from '../waveforms/handoffBase';
 import type { HandoffRange } from '../waveforms/fftChannel';
 import { parseEngNumber } from './types';
 
@@ -34,32 +34,6 @@ export interface SendPlan {
   reduction: HandoffReduction;
   /** Bytes of the samples sent (32-bit samples stay 32-bit unless decimated, which gives 64-bit). */
   bytes: number;
-}
-
-/**
- * The plan of `count` samples from `x0` to `x1` (`uniform`: the axis is stored as start and step), as
- * `fftHandoffSteps` makes it: every sample (an uneven axis resampled to as many evenly spaced points, or to
- * `resampleRate` per X unit by `resampledCount`), then with `reduceTo` decimated by the factor of `decimationPlan`;
- * the rate is (points − 1) / span / factor. `f32`: the trace's samples are stored as 32-bit floats.
- */
-export function planFromSpan(count: number, x0: number, x1: number, uniform: boolean, reduceTo: number | null = null, resampleRate: number | null = null, f32 = false): SendPlan | null {
-  if (!(count >= 1) || !Number.isFinite(x0) || !Number.isFinite(x1)) return null;
-  const span = x1 - x0;
-  const m = uniform ? count : resampledCount(count, span, resampleRate);
-  const d = decimationPlan(m, reduceTo);
-  const reduction: HandoffReduction = !uniform ? { kind: 'resampled', factor: d.factor } : d.factor > 1 ? { kind: 'decimated', factor: d.factor } : { kind: 'none' };
-  const spans = span > 0;
-  return {
-    inRange: count,
-    sent: d.out,
-    rate: spans && m > 1 ? (m - 1) / span / d.factor : Number.NaN,
-    avgRate: spans && count > 1 ? (count - 1) / span : Number.NaN,
-    from: x0,
-    to: x1,
-    resampled: !uniform,
-    reduction,
-    bytes: d.out * (f32 && d.factor === 1 ? 4 : 8),
-  };
 }
 
 /** Seconds per X unit for the time units the payload converts (it sends Hz); null for any other unit. */

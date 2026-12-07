@@ -17,7 +17,7 @@ import type { FigureView } from '../figureView';
 import type { LayoutSnapshot } from '../render/snapshot';
 import type { SiteShade, CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../validate';
-import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
+import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoffBase';
 import { RECENT_LIMITS, checkRecentInfos, type RecentInfo } from '../storage/recent';
 import type { BadLinePolicy, Delimiter, RawSampleOptions } from '../../waveforms/stream';
 

@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { FftSender, type HandoffInfo } from '../../lib/waveforms/fftChannel';
-import { putHandoff } from '../../lib/waveforms/handoffStore';
-import { spawnRelay } from '../../lib/waveforms/relaySpawn';
-import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
+import type { FftHandoffBuild } from '../../lib/waveforms/handoffBase';
 import {
   checkSendChoice,
-  countText,
   DEFAULT_SEND_CHOICE,
   loadSendChoice,
-  rateText,
   saveSendChoice,
-  secondsPerUnit,
   sendSummaryParams,
   type CheckedSend,
   type SendChoice,
@@ -22,6 +16,17 @@ import {
 import { formatEng, type CursorState, type FigureConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { PlotHostLink } from './usePlotHost';
+import type * as FftSenderModule from './fftSender';
+type SendLink = FftSenderModule.SendLink;
+
+// With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md).
+/** The words of the dialog, toasts and errors (`plotter.send.*`, lib/ui/i18nRegister/plotterSend.ts), asked for after the
+ *  first render (P5c); the toolbar's are in plotterToolbar.ts, on the page. */
+// @ts-expect-error TS2835, see above.
+const loadWords = () => import('../../lib/ui/i18nRegister/plotterSend') as Promise<unknown>;
+/** The sender, its store and relay worker (fftSender.ts), loaded on the first send (P5c). */
+// @ts-expect-error TS2835, see above.
+const loadSender = () => import('./fftSender') as Promise<typeof FftSenderModule>;
 
 interface SendDeps {
   plotHost: PlotHostLink;
@@ -36,12 +41,6 @@ interface SendDeps {
 
 type Span = [number | null, number | null];
 const session = () => (typeof window === 'undefined' ? null : (() => { try { return window.sessionStorage; } catch { return null; } })());
-const SHORT: Record<SendRange, 'plotter.send.viewShort' | 'plotter.send.allShort' | 'plotter.send.abShort' | 'plotter.send.typedShort'> = {
-  view: 'plotter.send.viewShort',
-  all: 'plotter.send.allShort',
-  ab: 'plotter.send.abShort',
-  typed: 'plotter.send.typedShort',
-};
 const TIP: Record<SendRange, 'plotter.send.tipView' | 'plotter.send.tipAll' | 'plotter.send.tipAb' | 'plotter.send.tipTyped'> = {
   view: 'plotter.send.tipView',
   all: 'plotter.send.tipAll',
@@ -87,6 +86,10 @@ function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span
  */
 export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTrace, xUnit, pushToast, setParseError }: SendDeps) {
   const { t } = useI18n();
+  // The send's other words arrive right after the first render; they show only in the dialog, menus and toasts.
+  useEffect(() => {
+    void loadWords().catch(() => undefined);
+  }, []);
   const fmt = formatEng;
   const candidates = useMemo(() => resolvedTraces.filter((tr) => tr.kind === 'analog' && tr.config.visible), [resolvedTraces]);
   const defaultTrace = activeTrace && candidates.includes(activeTrace) ? activeTrace : candidates[0] ?? null;
@@ -123,12 +126,11 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
   const quickTitle = defaultTrace ? t(TIP[quickSend.range], quickParams) : t('plotter.send.noTrace');
   const advancedTitle = defaultTrace ? t('plotter.send.tipAdvanced') : t('plotter.send.noTrace');
 
-  const senderRef = useRef<FftSender | null>(null);
-  const relayRef = useRef<ReturnType<typeof spawnRelay>>(null);
+  const senderRef = useRef<Promise<SendLink> | null>(null);
   useEffect(
     () => () => {
-      senderRef.current?.close();
-      relayRef.current?.close();
+      void senderRef.current?.then((l) => l.close(), () => undefined);
+      senderRef.current = null;
     },
     []
   );
@@ -136,13 +138,12 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
   const send = useCallback(
     async (tr: PageTrace, c: CheckedSend) => {
       // The relay worker clones the samples for the channel and IndexedDB, off this page's main thread (O1d-1).
-      if (!senderRef.current) {
-        relayRef.current = spawnRelay();
-        senderRef.current = new FftSender({ open: (url, target) => window.open(url, target), store: putHandoff, carrier: relayRef.current });
-      }
-      const sender = senderRef.current;
+      // Its code arrives on the first send (P5c), beside the core's copy; a failed load is asked for again next time.
+      const linkP = (senderRef.current ??= loadSender().then((m) => m.makeSender()));
+      linkP.catch(() => { if (senderRef.current === linkP) senderRef.current = null; });
       // Ask for an open FFT tab at once, beside the core's copy, so a new tab still opens inside the click's activation.
-      const probe = sender.probe();
+      const probe = linkP.then((l) => l.sender.probe());
+      probe.catch(() => undefined);
       const id = tr.config.id;
       const rg = c.span;
       const opts = c.reduceTo !== null || c.resampleRate !== null ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate } } : undefined;
@@ -150,32 +151,15 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
         plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) })),
         plotHost.analyse({ kind: 'sendPlan', traceId: id, range: rg[0] === null && rg[1] === null ? null : rg, params: opts }, tr.config.datasetId).result.catch(() => null) as Promise<SendPlan | null>,
       ]);
-      if (!build.ok || !build.payload) {
-        setParseError(t('plotter.send.failed', { error: build.error ?? '' }));
+      let link: SendLink;
+      try {
+        link = await linkP;
+      } catch (err) {
+        setParseError(t('plotter.send.failed', { error: err instanceof Error ? err.message : String(err) }));
         return;
       }
-      const info: HandoffInfo = {
-        trace: tr.config.label,
-        range: c.range,
-        from: pl?.from ?? rg[0] ?? 0,
-        to: pl?.to ?? rg[1] ?? 0,
-        xUnit,
-        inRange: pl?.inRange ?? build.count,
-      };
-      const outcome = await sender.send({ ...build.payload, info }, probe);
-      if (outcome === 'blocked') {
-        pushToast(t('plotter.send.blocked'), true);
-        return;
-      }
-      const p = {
-        trace: tr.config.label,
-        range: t(SHORT[c.range]),
-        // Every sample (O1d-1) unless the payload says it was reduced.
-        samples: build.payload.reduction.kind === 'none' ? t('plotter.send.every', { n: countText(build.count) }) : countText(build.count),
-        // The payload's rate is in Hz on a time axis (buildFftHandoff converts), else per X unit.
-        rate: rateText(build.sampleRateHz * (secondsPerUnit(xUnit) ?? 1), xUnit, fmt),
-      };
-      pushToast(t(outcome === 'tab' ? 'plotter.send.sentTab' : 'plotter.send.sentNew', p));
+      // The rest (the payload's info, the send, the toast) is in fftSender.ts, loaded with the sender (P5c).
+      await (await loadSender()).deliver(link, { build, plan: pl, probe, trace: tr.config.label, range: c.range, span: rg, xUnit, t, fmt, pushToast, setParseError });
     },
     [plotHost, xUnit, setParseError, pushToast, t, fmt]
   );

@@ -11,6 +11,7 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import { marginText, useBodeMargins } from './useBodeMargins';
 import type { PlotHostLink } from './usePlotHost';
+import '../../lib/ui/i18nRegister/plotterBode';
 
 interface BodeMarginsBlockProps {
   plotHost: PlotHostLink;

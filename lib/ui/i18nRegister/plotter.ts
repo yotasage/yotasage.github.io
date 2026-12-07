@@ -1,15 +1,11 @@
 // The plotter's strings: English at once, Norwegian loaded only when Norwegian is chosen (P5, registerI18nNbLoader).
 // With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md).
-import { registerI18n, registerI18nModules, registerI18nNbLoader } from '../i18nCore';
+import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 import { en as plotterEn } from '../i18n/plotter';
 import { en as plotterShellEn } from '../i18n/plotterShell';
 import { en as plotterStudioEn } from '../i18n/plotterStudio';
 import { en as plotterInspectorEn } from '../i18n/plotterInspector';
 import { en as plotterToolbarEn } from '../i18n/plotterToolbar';
-import * as plotterFit from '../i18n/plotterFit';
-import * as plotterSend from '../i18n/plotterSend';
-import * as plotterExport from '../i18n/plotterExport';
-import * as plotterBode from '../i18n/plotterBode';
 import type * as PlotterNb from '../i18n/plotterNb';
 import type * as PlotterShellNb from '../i18n/plotterShellNb';
 import type * as PlotterStudioNb from '../i18n/plotterStudioNb';
@@ -21,14 +17,9 @@ registerI18n(plotterShellEn, {});
 registerI18n(plotterStudioEn, {});
 registerI18n(plotterInspectorEn, {});
 registerI18n(plotterToolbarEn, {});
-// O1a: Fit Y and the sampling rate, English and Norwegian in one small file.
-registerI18nModules([plotterFit]);
-// O1b: Send to FFT, English and Norwegian in one small file.
-registerI18nModules([plotterSend]);
-// E2d: the Export dialog's parity notes, English and Norwegian in one small file.
-registerI18nModules([plotterExport]);
-// N6: the Bode margins, English and Norwegian in one small file.
-registerI18nModules([plotterBode]);
+// Fit Y and the sampling rate (plotterFit), Send to FFT (plotterSend), the Export dialog's parity notes (plotterExport)
+// and the Bode margins (plotterBode) are registered by the chunks that show them or asked for right after the first
+// render (lib/ui/i18nRegister/plotterFit.ts, plotterSend.ts, plotterExport.ts, plotterBode.ts; P5c).
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.

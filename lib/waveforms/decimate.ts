@@ -13,6 +13,8 @@
  * constant stays constant to the last sample. Output j sits at input index j·k (no delay).
  */
 
+import { MIN_REDUCE_TO } from './handoffBase';
+
 /** The passband edge, as a fraction of the new Nyquist frequency. */
 export const PASS = 0.8;
 /** The stopband attenuation each stage is designed for (≥ 60 dB with margin for the window formula's spread). */
@@ -94,8 +96,8 @@ export interface DecimationPlan {
   out: number;
 }
 
-/** The smallest number of samples a reduction may ask for (the FFT tool needs at least 8). */
-export const MIN_REDUCE_TO = 16;
+// The smallest number of samples a reduction may ask for: MIN_REDUCE_TO in handoffBase.ts (the page's checks use it, P5c).
+export { MIN_REDUCE_TO };
 
 /** The plan for `n` samples and `reduceTo` (none, or not fewer than `n`: factor 1, every sample kept). */
 export function decimationPlan(n: number, reduceTo?: number | null): DecimationPlan {
