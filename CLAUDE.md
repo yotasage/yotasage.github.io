@@ -243,6 +243,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   has tried it, with an honest note at the top of its page on what works, what is checked and how, and what is not
   done yet. Any text about how others use a tool (accuracy, no guarantees) is written in the site's own friendly words:
   never quote or paraphrase the owner's remarks about it, and keep it kind and brief.
+- **Every wait is shown** (owner, 2026-12-07): whenever a tool calculates, loads a file or does anything else the
+  visitor waits for, it says clearly what it is doing, shows the progress where the work can be counted, and gives a
+  sense of how long is left (an estimate from the rate so far). Short waits (under ~150 ms) show nothing. Plotter: step
+  O3 in `docs/plotter/milestones-2.md`.
 - **Lasting knowledge goes in this repo** (CLAUDE.md or `docs/`), not only in Claude's local memory, so it follows the
   repo to other machines: the owner's preferences, lessons learnt, where test files are.
 - **Large work in steps by agents** follows [docs/agent-workflow.md](docs/agent-workflow.md): steps sized so one agent
