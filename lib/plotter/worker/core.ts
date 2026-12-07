@@ -29,6 +29,7 @@ import type { KvStore } from '../storage/kv';
 import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
 import { eyeFoldKey, eyeFoldSl, eyeImageFor, eyeMaskFor } from './eyeFold';
+import { SpecPrep } from './specPrep';
 import { scaledProgress } from './sliced';
 import type { Steps } from '../scene/steps';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
@@ -113,6 +114,8 @@ export class DataCore {
    * size once the fold is there.
    */
   private eyePrep: { job: number; needs: EyeNeeds; foldKey: string } | null = null;
+  /** N7a: makes the frame's spectrogram. */
+  private readonly spec: SpecPrep;
   /** O2e: the longest drain since the last `idle` reply, ms (the harness checks a switch to the Eye with it). */
   private longestDrain = 0;
   private lastFrame: { f: Msg<'frame'>; ctx: Ctx2D } | null = null;
@@ -127,11 +130,13 @@ export class DataCore {
   constructor(private readonly env: CoreEnv) {
     this.now = env.now ?? (() => performance.now());
     this.jobs = new JobQueue(this.now);
+    this.spec = new SpecPrep(this.jobs, (m) => this.post(m), (m) => this.error(undefined, 'spectrogram', m), () => this.kick(), () => this.nextInternalJob--);
     this.jobs.wake = () => this.kick();
     // O2b: a page job's share done (internal jobs have negative numbers and no listener).
     this.jobs.onProgress = (job, done, count) => {
       if (job > 0) this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job, done, count });
       else if (job === this.eyePrep?.job) this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done, ready: false });
+      else this.spec.progress(job, done);
     };
   }
 
@@ -680,6 +685,7 @@ export class DataCore {
       this.eyePrep = null;
       this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 1, ready: true });
     }
+    this.spec.frame(layout);
     this.counts.frames++;
     const bitmap = surface.frame();
     this.post(

@@ -31,6 +31,7 @@ import {
   timeLanes,
   valueAt,
 } from './code';
+import { specCellFreq, specStops } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneAxis, SceneFigure, SceneFont, SceneSubplot } from './figure';
 
@@ -240,6 +241,40 @@ function histogramPlots(D: Doc, s: SceneSubplot): void {
     }
     D.push(plot([`draw=${D.c(h.gaussianColor, '#dc2626')}`, `line width=${L(2.1)}`, 'mark=none'], coords(xs, ys, xd, yd)));
   }
+}
+
+/**
+ * N7a: the spectrogram as cells of at most 120 × 72, each the largest raster cell in it, coloured over the colour range
+ * in the map's nine stops (the TikZ cannot embed the picture itself).
+ */
+function spectrogramPlots(D: Doc, s: SceneSubplot): void {
+  const m = s.spectrogram?.made;
+  if (!m || m.result.cols === 0) return;
+  const r = m.result;
+  const kx = Math.max(1, Math.ceil(r.cols / 120));
+  const ky = Math.max(1, Math.ceil(r.rows / 72));
+  const nx = Math.ceil(r.cols / kx);
+  const ny = Math.ceil(r.rows / ky);
+  const span = m.hi > m.lo ? m.hi - m.lo : 1;
+  const rows: string[] = [];
+  for (let cy = 0; cy < ny; cy++) {
+    const fy = specCellFreq(r, cy * ky, Math.min(r.rows, (cy + 1) * ky));
+    for (let cx = 0; cx < nx; cx++) {
+      let v = -Infinity;
+      for (let yy = cy * ky; yy < Math.min(r.rows, (cy + 1) * ky); yy++) for (let xx = cx * kx; xx < Math.min(r.cols, (cx + 1) * kx); xx++) {
+        const c = r.values[yy * r.cols + xx];
+        if (c > v) v = c;
+      }
+      if (!Number.isFinite(v)) continue;
+      const t = r.tStart + ((cx * kx + Math.min(r.cols, (cx + 1) * kx)) / 2 / r.cols) * (r.tEnd - r.tStart);
+      rows.push(`${tn(t)} ${tn(fy)} ${tn(Math.max(0, Math.min(1, (v - m.lo) / span)))}\\\\`);
+    }
+  }
+  const stops = specStops(m.palette).map((h) => `rgb255=(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)})`);
+  D.push(
+    `% Spectrogram: ${r.window} window of ${r.segment} samples, hop ${r.hopUsed}, ${r.scale} from ${tn(m.lo)} to ${tn(m.hi)}`,
+    `\\addplot[scatter, only marks, mark=square*, mark size=${L(Math.max(s.width / nx, s.height / ny) / 2)}, point meta=explicit, point meta min=0, point meta max=1, colormap={spec}{${stops.join(' ')}}, scatter/use mapped color={draw=mapped color, fill=mapped color}, forget plot] table[meta=c, row sep=\\\\] {\nx y c\\\\\n${rows.join('\n')}\n};`
+  );
 }
 
 function eyePlots(D: Doc, s: SceneSubplot): void {
@@ -579,6 +614,7 @@ function lane(D: Doc, s: SceneSubplot): void {
   if (s.content === 'series') seriesPlots(D, s, false);
   else if (s.content === 'histogram') histogramPlots(D, s);
   else if (s.content === 'eye') eyePlots(D, s);
+  else if (s.content === 'spectrogram') spectrogramPlots(D, s);
   else if (s.content === 'xy') xyPlots(D, s, false);
   else if (s.content === 'digital') digitalLanes(D, s);
   else if (s.content === 'inset') insetPlots(D, s);

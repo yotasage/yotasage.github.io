@@ -25,6 +25,8 @@ import { delaySl, measurementsSl } from './slicedMeasure';
 import { edgesSl } from '../edges';
 import { alignEdgeSl, sameTimeAxis } from '../alignEdge';
 import { alignXcorrSl } from '../xcorr';
+import { spectrogramSl } from '../spectrogram';
+import { harmonicsSl } from '../harmonics';
 import { scientificFitSl, statsSl } from './slicedStats';
 
 export { COPY_CHUNK };
@@ -286,6 +288,19 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
         : yield* p.rest(alignXcorrSl({ x: xr, y: yr }, { x: xt, y: yt }, { lo, hi, maxLag: key.params?.xcorr?.maxLag ?? null }));
       // N4c: `sameAxis` when both come from one capture (the same stored time axis): the shift is the remaining skew.
       return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift, sameAxis: sameTimeAxis(ref.axis, tr.axis) };
+    }
+    case 'spectrogram':
+    case 'harmonics': {
+      // N7a: the STFT raster of the range (spectrogram.ts) or the harmonic table of its spectrum (harmonics.ts).
+      if (tr.kind !== 'analog') return null;
+      const ct = copiesToMake(tr, 'times');
+      const cs = copiesToMake(tr, 'samples');
+      const p = parts(ct + cs, key.kind === 'spectrogram' ? 6 : 2);
+      const xt = yield* p.copy(timesOf(tr), ct);
+      const ys = yield* p.copy(samplesOf(tr), cs);
+      return key.kind === 'spectrogram'
+        ? yield* p.rest(spectrogramSl(xt, ys, lo, hi, key.params?.spectrogram ?? {}))
+        : yield* p.rest(harmonicsSl(xt, ys, lo, hi, key.params?.harmonics ?? {}));
     }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.
