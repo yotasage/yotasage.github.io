@@ -231,7 +231,7 @@ export interface SynthLogTruth {
   values: Float64Array;
   clean: Float64Array;
   /** The code the DAC was at, −1 for holds, warm-up and transitional readings. */
-  code: Int16Array;
+  code: Int32Array;
   transitional: Uint8Array;
   flags: Uint8Array;
   flagNames: string[];
@@ -303,7 +303,7 @@ export function synthLog(spec: SynthLogSpec, internal: Internal = {}): SynthLog 
   const phase = spec.edgePhase ?? 0.5;
   const pTrans = spec.transitional ?? 0;
   const base = new Float64Array(n);
-  const code = new Int16Array(n).fill(-1);
+  const code = new Int32Array(n).fill(-1);
   const transitional = new Uint8Array(n);
   const flags = new Uint8Array(n);
   const flagNames: string[] = [];

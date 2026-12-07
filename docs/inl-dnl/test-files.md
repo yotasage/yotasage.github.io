@@ -195,6 +195,26 @@ each; the readings show they are not:
 So the fast runs hold 39 visits of 10 readings (A: codes 62 → 24, B: 1 → 39) plus the 8-reading one. The settling
 measurement above (1 reading trimmed at each end) and the dwell and schedule agree with L0.
 
+### Levels, runs and codes (L3a)
+
+Measured on 2026-12-07 with `lib/inl/levels.ts` (`npm run check` in `scripts/harness/inl/`), flagged readings left out,
+every setting at its default (codes 0…63 from the most negative voltage):
+
+| | A0 | B0 |
+|---|---|---|
+| Levels | 64, all measured; −6.0591 V … −0.000004 V; natural break 83 at 8.3 mV over 103 long visits (64 clusters) | 64; −6.0599 V … +0.00007 V; natural break 56 at 10.1 mV |
+| Fast run (class 10 s) | codes 63 → 24, falling, partial (ends by the reset to 63), 39 visits, 15:16:41 → 15:23:20 | codes 0 → 40, rising, partial (ends by the reset to 0), 39 visits, 23:19:34 → 23:26:21 |
+| Run 1 (class 1350 s, dominant) | 63 → 0, full, 64 visits, 12-05 15:23:29 → 12-06 15:23:15 | 0 → 63, full, 64 visits, 12-05 23:26:22 → 12-06 23:26:09 |
+| Run 2 (class 1350 s) | 63 → 24, partial (the log ends), 40 visits, → 12-07 06:10:17 | 0 → 39, partial (the log ends), 40 visits, → 12-07 14:13:11 |
+| Outside the runs | 4 (the lone 267-reading visit at code 31's level, warm-up pieces), 4 noisy | 2, 3 noisy |
+| Reports | value order agrees with run order; no gap, hole or shared code | same |
+| Time | under 1 ms per log | |
+
+The fast runs include the 10-reading visit at the code before the 39 listed under "Steps (L2)" (A's code 63, B's code
+0). A's last fast-run visit (8 readings at code 23, where the run was stopped) is marked noisy by the steps stage, so
+the run ends at 24; B's (code 40) is kept. B's fast-run code 2 is noisy too and stays a hole of the run (its place is
+known from the time).
+
 ### Timing
 
 The scratch script (plain arrays, a median of 5 per sample, not optimised) read and analysed one log in about

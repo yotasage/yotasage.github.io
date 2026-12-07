@@ -1,0 +1,165 @@
+// Types of the levels stage of the INL & DNL analyser (step L3a of docs/inl-dnl/milestones.md; D6, D9, D20 of
+// decisions.md; research-steps.md §6–8). The stage works on the visit table of `StepsResult` and is cheap (O(V log V)
+// for V visits plus the run alignment), so it runs in one call.
+
+/** Settings of the levels stage (D6, D9, D20). */
+export interface LevelSettings {
+  /** Gap between sorted visit means that separates two levels, V; `auto` takes the natural break (§6.2). */
+  threshold: 'auto' | number;
+  /** A visit is long (clustered first) when it lasts at least this share of the dominant visit class's median length. */
+  longFactor: number;
+  /** Runs (and visits inside a run) whose dwell differs by this factor belong to another dwell class (D20). */
+  dwellFactor: number;
+  /** How runs are placed on one code axis: by the levels their visits fall in, by least squares over the visit means
+   *  (run position, §6.3), or `auto`: by levels when the clustering is clear and the votes agree, else by position. */
+  align: 'auto' | 'value' | 'position';
+  /** D6: code of the lowest level (`up`) or of the highest (`down`), and the code step between levels. */
+  firstCode: number;
+  codeStep: number;
+  direction: 'up' | 'down';
+  /** Typed codes of the levels from the lowest voltage up; used when its length matches the number of levels. */
+  codes: number[] | null;
+  /** Count a step of about m (≥ 2) median steps between neighbouring levels as m − 1 codes that were never output. */
+  fillGaps: boolean;
+  /** D20: level values from the runs of every dwell class instead of the dominant one only. */
+  allClasses: boolean;
+}
+
+/** The value clustering of the long visits' means (research-steps.md §6). */
+export interface LevelClustering {
+  /** Long visits clustered and the length (readings) that made a visit long. */
+  long: number;
+  minLen: number;
+  /** Gaps between the sorted long means, ascending (for the chart of gaps). */
+  gaps: Float64Array;
+  threshold: number;
+  /** g(i+1)/g(i) at the natural break; `clear` when ≥ 5 (or the threshold was typed). */
+  ratio: number;
+  clear: boolean;
+  auto: boolean;
+  /** Cluster centres (median of the members' means), ascending. */
+  centres: Float64Array;
+}
+
+/** Why a run starts or ends where it does. */
+export type RunCause = 'log-start' | 'log-end' | 'gap' | 'reset' | 'reversal' | 'jump' | 'dwell';
+
+/** One pass of the staircase (D9, research-steps.md §7). */
+export interface Run {
+  /** Visit indices in time order (a turnaround visit can belong to two runs). */
+  members: number[];
+  /** Per member: its place on the code axis (index into `LevelsResult.levels`) and how many codes it holds (2 or more:
+   *  one visit for several codes, DNL = −1). */
+  levels: number[];
+  spans: number[];
+  /** +1 rising in voltage, −1 falling; `codeDirection` in code. */
+  direction: 1 | -1;
+  codeDirection: 1 | -1;
+  firstCode: number;
+  lastCode: number;
+  /** Covers the code axis from end to end; otherwise which end is missing and why. */
+  full: boolean;
+  startCause: RunCause;
+  endCause: RunCause;
+  missingAtStart: number;
+  missingAtEnd: number;
+  /** The first visit is the last one of the run before (a turnaround that repeats its code). */
+  sharedStart: boolean;
+  /** Median visit length (readings) and time between visit starts (ms); `regular` when most visits keep it. */
+  dwell: number;
+  dwellMs: number;
+  regular: boolean;
+  /** Index into `LevelsResult.runClasses`. */
+  dwellClass: number;
+  startMs: number;
+  endMs: number;
+  readings: number;
+  /** How the run was placed on the code axis and how well: share of agreeing votes, or cost ratio of the next best. */
+  align: 'reference' | 'value' | 'position' | 'none';
+  agreement: number;
+  ambiguous: boolean;
+  /** Steps against the run's direction inside it (non-monotonic codes) and members whose level disagrees with the value clustering. */
+  disorder: number;
+  conflicts: number;
+}
+
+/** D20: runs grouped by median dwell; `dominant` holds the most readings and makes the result by default. */
+export interface RunClass {
+  minDwell: number;
+  maxDwell: number;
+  medianDwell: number;
+  runs: number;
+  readings: number;
+  dominant: boolean;
+}
+
+/** One code: a place on the code axis, from the lowest voltage up. */
+export interface Level {
+  code: number;
+  /** n-weighted mean of its visits' means in the included runs, its standard error and the spread of those means. */
+  value: number;
+  se: number;
+  spread: number;
+  /** Every visit placed at this level (runs of every class), the runs that visit it, and the visits making `value`. */
+  visits: number[];
+  runs: number[];
+  used: number;
+  /** No visit holds it (a hole in the runs, or a gap filled by `fillGaps`). */
+  measured: boolean;
+  filled: boolean;
+  /** Held by the same visit as the code below it in run order (two codes at one level). */
+  shared: boolean;
+  /** Rank of `value` among the measured levels (0 = lowest). */
+  valueRank: number;
+}
+
+export type VisitRole = 'run' | 'outside-run' | 'unmatched' | 'noisy' | 'empty' | 'unaligned';
+
+export interface VisitAssignment {
+  role: VisitRole;
+  /** Index into `levels` (−1 when none) and into `runs` (the first run holding it, −1 when none). */
+  level: number;
+  run: number;
+  /** Value cluster of the visit (−1 when none). */
+  cluster: number;
+}
+
+/** D6: a code whose level lies at or below the code before it (value order disagrees with run order). */
+export interface NonMonotonic {
+  code: number;
+  prevCode: number;
+  deltaV: number;
+  /** In median steps. */
+  steps: number;
+}
+
+/** Missing-code reports: a step of about m median steps (`gap`), a code no visit holds (`not-measured`), two codes at one visit (`shared`). */
+export interface MissingCodes {
+  kind: 'gap' | 'not-measured' | 'shared';
+  /** The codes concerned (for `gap`: the codes that would lie inside; empty when the step is not near a whole number). */
+  codes: number[];
+  /** Codes of the measured levels on either side. */
+  below: number;
+  above: number;
+  steps: number;
+  filled: boolean;
+}
+
+export interface LevelsResult {
+  settings: LevelSettings;
+  /** Median |step| of the edges (V), used to read the run steps, and median step between neighbouring levels. */
+  edgeStepV: number;
+  levelStepV: number;
+  clustering: LevelClustering;
+  runs: Run[];
+  runClasses: RunClass[];
+  /** From the lowest voltage up. */
+  levels: Level[];
+  /** One per visit of the steps result. */
+  visits: VisitAssignment[];
+  nonMonotonic: NonMonotonic[];
+  missing: MissingCodes[];
+  /** Notes in words (typed list length mismatch, clustering against runs). */
+  notes: string[];
+  ms: number;
+}

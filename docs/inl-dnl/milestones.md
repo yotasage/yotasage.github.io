@@ -66,21 +66,26 @@ files joins back sample for sample.
 Done when: the owner's A0 and B0 give the edge counts, visit lengths (1349–1350 readings), schedule (1350 s) and
 lead/trail trims (1 and 1 reading) of test-files.md, and the harness prints the settling suggestion.
 
-## L3 Levels, runs and codes (engine)
+## L3a Levels, runs and codes (engine)
 
 - `lib/inl/levels.ts`: clustering the long visits' means into levels (natural break, short visits matched after,
   run-position fallback when ambiguous; research-steps.md §6), the runs of the staircase (direction, full or partial
   with the reason, dwell classes D20, unassigned visits with reasons), code assignment (D6: value order checked
   against run order, first code, step, direction, typed), non-monotonic and missing-code reports.
+- Tests on synth: up and down runs, partial runs, dwell classes, a non-monotonic code, a missing code, 4-bit to
+  16-bit code counts (with coarse stepping of a fine DAC), drift of half a step between runs.
+
+Done when: the owner's A0 and B0 give 64 levels and the runs of test-files.md (fast partial, full, partial; dwell
+classes).
+
+## L3b Pairs and clocks (engine)
+
 - `lib/inl/pairs.ts` (D18, D19): the clock offset between logs by voting on edge time differences and the median of
   matched edges (with a rate), the pair suggestion (coinciding edges, mirrored levels), P/N visit pairs by time,
   per paired visit the matched differential and common mode from paired readings (research-steps.md §9).
-- Tests on synth: up and down runs, partial runs, dwell classes, a non-monotonic code, a missing code, 4-bit to
-  16-bit code counts (with coarse stepping of a fine DAC), drift of half a step between runs; a pair with a known
-  clock offset (found within one reading interval) and its known differential.
+- Tests on synth: a pair with a known clock offset (found within one reading interval) and its known differential.
 
-Done when: the owner's A0 and B0 give 64 levels, the runs of test-files.md (fast partial, full, partial; dwell
-classes), B's clock offset 28 973 ± 1 s, the pairing k ↔ 63 − k, and the common mode −3.0299 V median.
+Done when: B's clock offset 28 973 ± 1 s, the pairing k ↔ 63 − k, and the common mode −3.0299 V median.
 
 ## L4 Linearity (engine)
 

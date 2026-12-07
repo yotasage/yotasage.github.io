@@ -1,0 +1,149 @@
+// Step L3a of docs/inl-dnl/milestones.md: levels, runs and codes (D6, D9, D20) on synthetic logs with a known answer.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { LevelSettings, LevelsResult } from './levelTypes';
+import { findLevels, runClasses } from './levels';
+import { defaultSelection, selectionMask } from './selection';
+import { detectSteps } from './steps';
+import { fixtureSpec, ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth } from './synth';
+import type { StepsResult } from './types';
+
+const START = Date.UTC(2026, 11, 1);
+const stairs = (codes: number, lsbV: number, steps: SynthLogSpec['steps'], extra: Partial<SynthLogSpec> = {}): SynthLogSpec => ({
+  name: 'S', seed: 11, startMs: START, intervalMs: 1000, noise: { whiteV: 0.01 * lsbV, ppm: 0, flickerV: 0 }, settleTauS: 0.05,
+  dac: { codes, zeroV: 0, lsbV, randomLsb: 0.05, seed: 12 }, steps, ...extra,
+});
+
+interface Got { truth: SynthLogTruth; steps: StepsResult; lv: LevelsResult }
+function levelsOf(truth: SynthLogTruth, settings: Partial<LevelSettings> = {}): Got {
+  const view = synthView(truth);
+  const steps = detectSteps(view, selectionMask(view, defaultSelection()));
+  return { truth, steps, lv: findLevels(steps, settings) };
+}
+const make = (spec: SynthLogSpec, settings: Partial<LevelSettings> = {}) => levelsOf(synthLog(spec).truth, settings);
+
+/** Visits in runs whose code differs from the truth's (the first settled reading with a code), as text. */
+function codeErrors(g: Got, map: (c: number) => number = (c) => c): string[] {
+  const errs: string[] = [];
+  g.steps.visits.forEach((v, i) => {
+    const a = g.lv.visits[i];
+    if (a.role !== 'run') return;
+    let k = v.settledStart;
+    while (k < v.settledEnd - 1 && g.truth.code[k + g.truth.loggedFrom] < 0) k++;
+    const want = map(g.truth.code[k + g.truth.loggedFrom]);
+    const got = g.lv.levels[a.level].code;
+    if (want !== got) errs.push(`visit ${i}: ${got}, truth ${want}`);
+  });
+  return errs;
+}
+/** The codes the truth's runs visit, and the codes of the measured levels. */
+const truthCodes = (t: SynthLogTruth, map: (c: number) => number = (c) => c) => [...new Set(t.visits.filter((v) => v.run >= 0).map((v) => map(v.code)))].sort((a, b) => a - b);
+const measuredCodes = (lv: LevelsResult) => lv.levels.filter((l) => l.measured).map((l) => l.code).sort((a, b) => a - b);
+
+test('an owner-like pair: levels, the fast partial run, full runs, the partial last run, dwell classes, codes', () => {
+  const { p, n } = synthPair(ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 }));
+  for (const [s, dir] of [[p, 'up'], [n, 'down']] as const) {
+    const g = levelsOf(s.truth, { direction: dir });
+    const lv = g.lv;
+    const map = (c: number) => c;
+    assert.equal(lv.levels.length, 16, `${s.truth.name}: ${lv.levels.length} levels`);
+    assert.ok(lv.clustering.clear && lv.clustering.ratio > 20, `clustering ratio ${lv.clustering.ratio}`);
+    assert.deepEqual(measuredCodes(lv), truthCodes(s.truth, map));
+    assert.deepEqual(codeErrors(g, map), []);
+    const shape = lv.runs.map((r) => `${r.firstCode}→${r.lastCode} ${r.full ? 'full' : 'partial'} ${r.dwell}`);
+    assert.equal(lv.runs.length, 4, shape.join(', '));
+    const [fast, r1, r2, r3] = lv.runs;
+    assert.ok(!fast.full && fast.dwell === 10 && fast.endCause === 'reset', `fast run ${shape[0]} ends by ${fast.endCause}`);
+    assert.ok(r1.full && r2.full && !r3.full && r3.endCause === 'log-end' && r3.missingAtEnd > 0, shape.join(', '));
+    assert.equal(lv.runClasses.length, 2);
+    assert.ok(lv.runClasses[r1.dwellClass].dominant && !lv.runClasses[fast.dwellClass].dominant);
+    // The synth's code 0 is −6.06 V on both sides (N mirrored), so P falls in code and voltage, N rises in voltage.
+    assert.equal(r1.direction, s === p ? -1 : 1);
+    assert.equal(r1.codeDirection, -1);
+    assert.deepEqual(lv.nonMonotonic, []);
+    assert.equal(lv.missing.length, 0, JSON.stringify(lv.missing));
+    const lone = lv.visits.filter((a) => a.role === 'outside-run' || a.role === 'unmatched').length;
+    if (s === p) assert.ok(lone >= 1, 'the lone visit before the test is not in a run');
+  }
+});
+
+test('a non-monotonic code and a code the runs skip (nonmono fixture)', () => {
+  const t = synthLog(fixtureSpec('nonmono')).truth;
+  const g = levelsOf(t);
+  assert.equal(g.lv.levels.length, 63, 'code 20 is never output: 63 levels');
+  assert.deepEqual(g.lv.nonMonotonic.map((m) => [m.prevCode, m.code]), [[38, 39]], 'value order and run order disagree at code 40 (39 here)');
+  const gap = g.lv.missing.filter((m) => m.kind === 'gap');
+  assert.equal(gap.length, 1);
+  assert.ok(Math.abs(gap[0].steps - 2) < 0.25 && gap[0].below === 19 && gap[0].above === 20 && !gap[0].filled, JSON.stringify(gap[0]));
+  assert.ok(g.lv.runs.length === 2 && g.lv.runs.every((r) => r.full && r.disorder === 1), g.lv.runs.map((r) => `${r.full} ${r.disorder}`).join());
+  // With the gap filled, every code is the truth's.
+  const f = levelsOf(t, { fillGaps: true });
+  assert.equal(f.lv.levels.length, 64);
+  assert.deepEqual(codeErrors(f), []);
+  assert.deepEqual(f.lv.nonMonotonic.map((m) => [m.prevCode, m.code]), [[39, 40]]);
+  assert.deepEqual(f.lv.missing.filter((m) => m.kind === 'gap').map((m) => m.codes), [[20]]);
+});
+
+test('two codes at one level (DNL = −1): one visit holds both, the codes stay right', () => {
+  const lsb = 1e-3;
+  const g = make(stairs(32, lsb, [{ kind: 'run', dir: 1, dwell: 60 }, { kind: 'run', dir: 1, dwell: 60 }], { dac: { codes: 32, zeroV: 0, lsbV: lsb, randomLsb: 0, seed: 1, tweaks: [{ code: 12, deltaV: -lsb }] } }));
+  assert.equal(g.lv.levels.length, 32);
+  assert.deepEqual(codeErrors(g), []);
+  assert.deepEqual(g.lv.missing.map((m) => [m.kind, ...m.codes]), [['shared', 11, 12]]);
+  assert.ok(g.lv.runs.every((r) => r.full));
+});
+
+test('up and down runs with a turnaround that repeats the top code (flags fixture)', () => {
+  const g = levelsOf(synthLog(fixtureSpec('flags')).truth);
+  assert.equal(g.lv.levels.length, 64);
+  assert.deepEqual(codeErrors(g), []);
+  const [up, down] = g.lv.runs;
+  assert.ok(g.lv.runs.length === 2 && up.full && down.full && up.direction === 1 && down.direction === -1);
+  assert.ok(down.sharedStart && up.endCause === 'reversal', `${down.sharedStart} ${up.endCause}`);
+  assert.equal(g.lv.missing.length, 0);
+});
+
+test('drift of half a step between runs: ambiguous clustering, codes by run position', () => {
+  const lsb = 1e-3;
+  for (const second of [{ kind: 'run', dir: 1, dwell: 60 }, { kind: 'run', dir: 1, dwell: 60, stopAfter: 20 * 60 }] as const) {
+    const g = make(stairs(32, lsb, [{ kind: 'run', dir: 1, dwell: 60 }, second], { runShifts: [undefined, { offsetV: 0.5 * lsb }] }));
+    assert.ok(!g.lv.clustering.clear, `ratio ${g.lv.clustering.ratio}`);
+    assert.equal(g.lv.levels.length, 32);
+    assert.deepEqual(codeErrors(g), []);
+    assert.equal(g.lv.runs[1].align, 'position');
+    assert.equal(g.lv.runs[1].full, second.stopAfter === undefined);
+  }
+});
+
+test('code counts from 4 to 16 bits, coarse stepping of a fine DAC, first code, step, direction and a typed list', () => {
+  for (const [bits, dwell, runs] of [[4, 30, 3], [8, 20, 2], [12, 12, 2], [16, 8, 1]] as const) {
+    const codes = 2 ** bits;
+    const steps: SynthLogSpec['steps'] = Array.from({ length: runs }, (_, k) => ({ kind: 'run' as const, dir: (k % 2 ? -1 : 1) as 1 | -1, dwell }));
+    const g = make(stairs(codes, 1e-4, steps, { intervalMs: 10, settleTauS: 0.0005 }));
+    assert.equal(g.lv.levels.length, codes, `${bits} bits`);
+    assert.deepEqual(codeErrors(g), [], `${bits} bits`);
+    assert.equal(g.lv.runs.length, runs);
+    assert.ok(g.lv.runs.every((r) => r.full));
+    assert.ok(g.lv.ms < 2000, `${bits} bits: ${g.lv.ms} ms`);
+  }
+  // A 16-bit DAC stepped every 1024 codes: 64 levels, codes 0, 1024, … from the typed step.
+  const coarse = make(stairs(64, 1024 * 3e-5, [{ kind: 'run', dir: 1, dwell: 40 }, { kind: 'run', dir: -1, dwell: 40 }]), { codeStep: 1024 });
+  assert.deepEqual(codeErrors(coarse, (c) => c * 1024), []);
+  assert.equal(coarse.lv.levels[63].code, 63 * 1024);
+  // Direction down with a first code, and a typed list.
+  const base = stairs(16, 1e-3, [{ kind: 'run', dir: 1, dwell: 30 }, { kind: 'run', dir: 1, dwell: 30 }]);
+  const down = make(base, { direction: 'down', firstCode: 100 });
+  assert.deepEqual(codeErrors(down, (c) => 115 - c), []);
+  assert.ok(down.lv.runs.every((r) => r.direction === 1 && r.codeDirection === -1));
+  const list = Array.from({ length: 16 }, (_, k) => 3 * k + 7);
+  assert.deepEqual(codeErrors(make(base, { codes: list }), (c) => list[c]), []);
+  const short = make(base, { codes: [1, 2, 3] });
+  assert.ok(short.lv.notes.some((s) => /typed list/.test(s)));
+});
+
+test('run classes: a factor of 3 apart is another class; the one with the most readings is dominant', () => {
+  const r = runClasses([10, 1350, 1349, 11], [400, 86400, 54000, 380], 3);
+  assert.equal(r.classes.length, 2);
+  assert.deepEqual(r.of, [0, 1, 1, 0]);
+  assert.ok(r.classes[1].dominant && !r.classes[0].dominant);
+});
