@@ -18,6 +18,7 @@
  * N1c-3: Parquet by stream/parquet.ts (hyparquet and hyparquet-compressors, loaded only then).
  * N1d-2: Tektronix `.tiq`, `.siq` and `.siqh` + `.siqd` by stream/tekIq.ts; the SIQ pair comes as a `companion` like
  * the RTB pairs, and either file alone is refused naming the other (`RtbFileError` `siq-missing-*`).
+ * N1d-3: Tektronix `.r3f` and `.r3h` + `.r3a` by stream/tekR3f.ts, the pair as the SIQ pair (`r3-missing-*`).
  */
 
 import { detectSource, formatError, refusesRead } from '../detect';
@@ -44,12 +45,14 @@ import { streamTdms } from './tdms';
 import { streamParquet } from './parquet';
 import { streamRtbPair } from './rsRtb';
 import { isSiqHeaderOnly, SIQ_SNIFF_BYTES, streamSiq, streamSiqPair, streamTiq } from './tekIq';
-import { SIQ_DATA_NAME, siqPartner } from '../tekIqNames';
+import { isR3HeaderOnly, R3_HEADER_BYTES, streamR3f, streamR3Pair } from './tekR3f';
+import { R3_DATA_NAME, SIQ_DATA_NAME, siqPartner, tekPartner } from '../tekIqNames';
 import { type ByteSource, eachChunk, LineSplitter, LoadCancelledError, type StreamControl, Ticker } from './source';
 
 export { byteSource, LoadCancelledError, type ByteSource, type ColumnsView, type StreamControl, type StreamProgress } from './source';
 export { streamRtbPair } from './rsRtb';
 export { readSiqLayout, readSiqPairLayout, readTiqLayout, streamSiq, streamSiqPair, streamTiq } from './tekIq';
+export { readR3fLayout, readR3PairLayout, streamR3f, streamR3Pair } from './tekR3f';
 export { readBinLayout, streamKeysightBin } from './keysightBin';
 export { readRigolWfmLayout, streamRigolWfm } from './rigolWfm';
 export { readTekWfmLayout, streamTekWfm } from './tekWfm';
@@ -111,6 +114,20 @@ async function siqPair(source: ByteSource, filename: string, options: StreamOpti
   return null;
 }
 
+async function sniffR3Header(source: ByteSource): Promise<boolean> {
+  return source.size === R3_HEADER_BYTES && isR3HeaderOnly(await source.read(0, Math.min(source.size, 4096)), source.size);
+}
+
+/** N1d-3: a `.r3h` header with its `.r3a` (either may be the main file); `null` when neither is an R3H header file. */
+async function r3Pair(source: ByteSource, filename: string, options: StreamOptions, control: StreamControl): Promise<StreamedRead | null> {
+  const c = options.companion;
+  if (!c) return null;
+  const opts = { precision: options.precision ?? 'f64', runLabel: options.runLabel };
+  if (await sniffR3Header(source)) return streamR3Pair(source, filename, c.source, c.name, opts, control);
+  if (await sniffR3Header(c.source)) return streamR3Pair(c.source, c.name, source, filename, opts, control);
+  return null;
+}
+
 function whole(ds: WaveformDataset): StreamedRead {
   return { ds, skipped: { malformed: 0, empty: 0, first: null } };
 }
@@ -146,10 +163,11 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   const precision = options.precision ?? 'f64';
   if (options.raw) return streamRawSamples(source, filename, options.raw, { runLabel: options.runLabel, precision }, control);
   // A data file paired with its RTB header has no header of its own: the pair is read before any content test.
-  const paired = options.companion ? ((await siqPair(source, filename, options, control)) ?? (await rtbRead(source, filename, options, control))) : null;
+  const paired = options.companion ? ((await siqPair(source, filename, options, control)) ?? (await r3Pair(source, filename, options, control)) ?? (await rtbRead(source, filename, options, control))) : null;
   if (paired) return paired;
-  // A `.siqd` holds bare samples: read only with its header.
+  // A `.siqd` or `.r3a` holds bare samples: read only with its header.
   if (SIQ_DATA_NAME.test(filename) && !options.companion) throw new RtbFileError('siq-missing-header', { file: filename, need: siqPartner(filename) });
+  if (R3_DATA_NAME.test(filename) && !options.companion) throw new RtbFileError('r3-missing-header', { file: filename, need: tekPartner(filename) });
   const det = await detectSource(source, filename);
   if (refusesRead(det) || (det.kind === 'unknown' && !isRtbDataName(filename) && !BINARY_NAME.test(lower))) throw formatError(det, filename, source.size);
   // N1b-2: a Keysight/Rigol .bin is read by its content before an RTB data name (also .bin) is looked at.
@@ -166,6 +184,10 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   if (det.kind === 'format' && det.format === 'tek-siq') {
     if (det.family === 'siqh') throw new RtbFileError('siq-missing-data', { file: filename, need: siqPartner(filename) });
     return streamSiq(source, filename, { runLabel: options.runLabel, precision }, control);
+  }
+  if (det.kind === 'format' && det.format === 'tek-r3f') {
+    if (det.family === 'r3h') throw new RtbFileError('r3-missing-data', { file: filename, need: /\.r3h$/i.test(filename) ? tekPartner(filename) : `${filename.replace(/\.[^.]*$/, '')}.r3a` });
+    return streamR3f(source, filename, { runLabel: options.runLabel, precision }, control);
   }
   const rtb = options.companion ? null : await rtbRead(source, filename, options, control);
   if (rtb) return rtb;

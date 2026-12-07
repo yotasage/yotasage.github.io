@@ -8,7 +8,7 @@
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/plotterRtb';
 import { pairRtbFiles, RTB_SNIFF_BYTES } from '../../lib/waveforms/rsRtb';
-import { SIQ_DATA_NAME, SIQ_HEADER_NAME, siqPartner } from '../../lib/waveforms/tekIqNames';
+import { R3_DATA_NAME, R3_HEADER_NAME, SIQ_DATA_NAME, SIQ_HEADER_NAME, tekPartner } from '../../lib/waveforms/tekIqNames';
 import type { LoadFailure } from './fileLoad';
 
 /** One read: a file, or an RTB header with its data file as the load request's `companion`. */
@@ -27,17 +27,19 @@ export async function pairFiles(files: readonly File[]): Promise<OpenUnit[]> {
     files.map(async (f) => ({ name: f.name, size: f.size, head: new Uint8Array(await f.slice(0, RTB_SNIFF_BYTES).arrayBuffer()) })),
   );
   const { pairs } = pairRtbFiles(probes);
-  // N1d-2: a Tektronix `.siqh` and the `.siqd` of the same base name (the core checks the header's content).
+  // N1d-2, N1d-3: a Tektronix `.siqh` or `.r3h` and the `.siqd` or `.r3a` of the same base name (the core checks the
+  // header's content).
   const inRtb = new Set(pairs.flatMap((p) => [p.header, p.data]));
-  const siqd = new Map<string, number>();
+  const tekData = new Map<string, number>();
   files.forEach((f, i) => {
-    if (!inRtb.has(i) && SIQ_DATA_NAME.test(f.name) && !siqd.has(f.name.toLowerCase())) siqd.set(f.name.toLowerCase(), i);
+    if (!inRtb.has(i) && (SIQ_DATA_NAME.test(f.name) || R3_DATA_NAME.test(f.name)) && !tekData.has(f.name.toLowerCase())) tekData.set(f.name.toLowerCase(), i);
   });
   files.forEach((f, i) => {
-    if (inRtb.has(i) || !SIQ_HEADER_NAME.test(f.name)) return;
-    const d = siqd.get(siqPartner(f.name).toLowerCase());
+    if (inRtb.has(i) || !(SIQ_HEADER_NAME.test(f.name) || R3_HEADER_NAME.test(f.name))) return;
+    const key = tekPartner(f.name).toLowerCase();
+    const d = tekData.get(key);
     if (d === undefined) return;
-    siqd.delete(siqPartner(f.name).toLowerCase());
+    tekData.delete(key);
     pairs.push({ header: i, data: d });
   });
   const at = new Map<number, OpenUnit>();
@@ -61,5 +63,5 @@ export async function pairFiles(files: readonly File[]): Promise<OpenUnit[]> {
 export function rtbFailure(failure: LoadFailure, t: TFunc): void {
   const p = failure.params;
   failure.message = t(`plotter.rsRtb.${p.problem}`, p);
-  if (/^(siq-)?missing-(data|header)$/.test(p.problem ?? '') && p.need) failure.need = p.need;
+  if (/^(siq-|r3-)?missing-(data|header)$/.test(p.problem ?? '') && p.need) failure.need = p.need;
 }

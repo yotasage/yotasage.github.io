@@ -279,3 +279,46 @@ streamed at f32, 9 flag texts); `check-hmclog.mjs` (the synthetic set gains the 
 streamed and through the core); `check-rtb.mjs` (WFMSS01_VIS.CSV); ui `realfiles`/`realfilesnb` (B0's traces, time
 origin and info dialog; WFMSS01_VIS's two traces and a Differential pair C3 − C4 sent to the FFT tool, 125 000
 samples, Diff with the CM monitor).
+
+## N1d-3: Tektronix R3F, `.r3f` and `.r3h` + `.r3a` (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1d3` (branch `wt-n1d3`). Written from §3.3's Table 5 offsets
+only; `iqtools/r3fdata.py` (GPL-3.0) was neither read nor run.
+
+**Done.** `lib/waveforms/stream/tekR3f.ts`; `detect.ts` test T1 with the binary tests after `testRigolWfm`: the ID
+`Tektronix RSA300 Data File` + NUL claims the file (`tek-r3f`), so a wrong endian check, data type or descriptor is
+refused by the reader as a damaged R3F, never read as raw or text. Decisions:
+
+- **Family**: a file of exactly 16384 bytes is a `.r3h` (needs its `.r3a`), anything else a `.r3f` (a shorter file
+  is "ends inside its header"). The pair goes through N1r's pairing and card (`rtbFiles.ts` now pairs `.siqh`/`.siqd`
+  and `.r3h`/`.r3a`; `RtbFileError` `r3-missing-data`/`r3-missing-header`, EN/NB; `tekPartner` in `tekIqNames.ts`).
+- **Frames** are walked by the header's descriptor (offset of the first frame, frame size, sample offset, samples per
+  frame, footer offset and size), each checked against the frame and the file; only whole frames, a cut last frame is
+  a warning. Nothing assumes 16384/8178/28.
+- **Footer** (layout **not confirmed**; `FOOTER` in the reader): 8 reserved bytes, frame counter u32 at 8, trigger 2
+  and trigger 1 indices u16 at 12 and 14 (an index ≥ samples per frame is no trigger), time sync and status u16 at 16
+  and 18, a u64 time stamp at 20. A footer shorter than 28 bytes: counter and triggers not read, with a warning.
+- **Counter**: a gap of d − 1 frames moves the following frames' X by the frames missing (the plot shows the hole);
+  a repeat or step back, or a jump over 2^20 frames (a counter fault), keeps X running. Each is a warning and a
+  `Frame <k>` line in the source record (up to 8); `Frames read` and `Frame counter` (first to last) are listed.
+  Trigger indicators are listed as `Trigger 1 indicators` / `Trigger 2 indicators` (count, up to 8 positions).
+- **Samples**: one real channel `IF`, volts = int16 × gain scaling factor (3072); a zero gain shows counts with a
+  warning. X = (slot × samples per frame + i) / sample rate. Dataset format `tek-r3f`, reader `tekR3f`; the source
+  record starts with `Content: Real IF samples at 112 MS/s around 28 MHz (RF centre …)`, then every Table 5 field
+  (versions as V.V.W bytes 1, 1, u16, **not confirmed**; serial; nomenclature as the model, else family RSA300).
+- **Time**: the first sample's epoch is the UTC (2152) moved by (start count − reference count) / ticks per second,
+  else the start wall time, else the reference wall time (both taken as local time, **not confirmed**); listed as
+  `Start time`, and the clock origin of X when the record is at least 0.1 s (as LeCroy and TDMS).
+- **FFT tool**: `tek-r3f` in `SCOPE_FORMATS`; its picker lists only `.r3f` (it opens one file at a time, so a `.r3h`
+  or `.r3a` alone could only be refused). The plotter's three pickers list `.r3f`, `.r3h`, `.r3a`. A 28 MHz tone
+  sampled at 112 MS/s lands at 28 MHz (a plain DFT in the harness); relabelling to RF (sign of the mapping not
+  confirmed) and the channel correction table are not applied.
+
+**Checks.** tekR3f.test.ts (5 tests); `check-r3f.mjs` with `fixtures/r3f.mjs` (Table 5 writer): 8 `.r3f` and a pair,
+11 806 676 samples, every sample = code × gain exactly and within half an int16 step of the sine, X = the counter's
+time, the DFT peak at the tone, the source record; 18 hostile cases refused; 600 fuzzed or cut headers read or stop
+with a reason. 0.1 s at 112 MS/s (22.9 MB) streams in about 0.1 s in Node. ui `formats`/`formatsnb` (`ui-r3f.mjs`).
+
+**When the owner's real `.r3f` arrives** (test-files.md): check the version byte order, the footer (counter offset,
+what a frame without a trigger writes, the status bits), whether the wall time is local, the descriptor values, and
+the IF-to-RF sign with a known RF tone.
