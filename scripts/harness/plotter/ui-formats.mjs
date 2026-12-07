@@ -1,26 +1,36 @@
-// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A Keysight .bin (the
-// downloaded RigolWFM agilent_1.bin, or a synthetic AG10 header when `npm run public` has not run) gets the import
-// error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing float32;
+// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A Tektronix .wfm (the
+// downloaded RigolWFM golden_analog.wfm, or a synthetic header when `npm run public` has not run) gets the import
+// error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing int16;
+// a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
 // with float32, little-endian, 1 channel and 1 µs reads it as one dataset of 10 000 points.
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { keysightBinFile, keysightBinSet } from './fixtures/formats.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { closeArea, openArea, openFiles, waitFor } from './ui-lib.mjs';
 
-const PUBLIC_BIN = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files', 'bin', 'agilent_1.bin');
+const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
+const PUBLIC_WFM = join(PUBLIC, 'wfm-tek', 'golden_analog.wfm');
+const PUBLIC_BIN = join(PUBLIC, 'bin', 'agilent_3.bin');
 const N = 10000;
 
+function tekWfm() {
+  if (existsSync(PUBLIC_WFM)) return { name: 'golden_analog.wfm', mimeType: 'application/octet-stream', buffer: readFileSync(PUBLIC_WFM), source: 'RigolWFM golden_analog.wfm' };
+  const b = Buffer.alloc(4000);
+  b[0] = 0x0f;
+  b[1] = 0x0f;
+  b.write(':WFM#003', 2, 'latin1');
+  return { name: 'scope.wfm', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic Tektronix header (npm run public not run)' };
+}
+
+/** N1b-2: a Keysight .bin with two channels: the public agilent_3.bin (4000 points) or the synthetic ag03-two.bin. */
 function keysightBin() {
-  if (existsSync(PUBLIC_BIN)) return { name: 'agilent_1.bin', mimeType: 'application/octet-stream', buffer: readFileSync(PUBLIC_BIN), source: 'RigolWFM agilent_1.bin' };
-  const b = Buffer.alloc(8164);
-  b.write('AG10', 0, 'latin1');
-  b.writeUInt32LE(8164, 4);
-  b.writeUInt32LE(1, 8);
-  b.writeUInt32LE(140, 12);
-  return { name: 'scope.bin', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic AG10 header (npm run public not run)' };
+  if (existsSync(PUBLIC_BIN)) return { file: { name: 'agilent_3.bin', mimeType: 'application/octet-stream', buffer: readFileSync(PUBLIC_BIN) }, n: 4000, source: 'RigolWFM agilent_3.bin' };
+  const e = keysightBinSet().find((x) => x.name === 'ag03-two.bin');
+  return { file: { name: e.name, mimeType: 'application/octet-stream', buffer: Buffer.from(keysightBinFile(e)) }, n: e.expect.n, source: 'synthetic ag03-two.bin' };
 }
 
 /** 10 000 float32 LE samples of a sine (zero bytes in the first 4 KiB make it binary). */
@@ -49,10 +59,10 @@ const card = (page) =>
   });
 
 async function recognised(page, label, words) {
-  const file = keysightBin();
+  const file = tekWfm();
   const r = await openFiles(page, [{ name: file.name, mimeType: file.mimeType, buffer: file.buffer }], 20000);
   const c = await card(page);
-  expect(`${label}: a Keysight .bin gets the card "recognised, not supported yet" with Read as raw samples (float32 guessed)`, [
+  expect(`${label}: a Tektronix .wfm gets the card "recognised, not supported yet" with Read as raw samples (int16 guessed)`, [
     r.done && !r.done.ok ? '' : 'the file was not refused',
     c ? '' : 'no error card',
     c?.problem === 'unsupported' ? '' : `problem ${c?.problem}`,
@@ -60,7 +70,7 @@ async function recognised(page, label, words) {
     c?.form ? '' : 'no raw-samples form',
     words.title.test(c?.title ?? '') ? '' : `title "${c?.title}"`,
     words.read.test(c?.read ?? '') ? '' : `button "${c?.read}"`,
-    c?.type === 'float32' && c?.order === 'le' ? '' : `guess ${c?.type} ${c?.order}`,
+    c?.type === 'int16' && c?.order === 'le' ? '' : `guess ${c?.type} ${c?.order}`,
   ], `${file.source}: ${c?.message} [${c?.title}; ${c?.frames}]`);
 }
 
@@ -102,10 +112,30 @@ async function rawRead(page) {
   ], `${one?.frames}; ${meta}`);
 }
 
+async function keysightRead(page) {
+  const k = keysightBin();
+  const r = await openFiles(page, [k.file], 20000);
+  const c = await card(page);
+  await page.click('[data-testid=sidebar-tab-data]');
+  const all = () => page.evaluate(() => [...document.querySelectorAll('[data-testid=plotter-data-panel] [data-testid=dataset-precision]')].map((e) => e.closest('[class*=runBlock]')?.textContent ?? e.parentElement?.textContent ?? ''));
+  const stem = k.file.name.replace(/\.bin$/, '');
+  const meta = (await waitFor(page, async () => (await all()).find((t) => t.includes(stem)) ?? null, 10000, 100)) || (await all()).join(' / ');
+  // The meta line starts with the dataset's name (agilent_3), whose digits would run into the point count.
+  const pts = Number((/([\d,.\s  ]+)\s*pts/.exec((meta || '').slice((meta || '').indexOf(stem) + stem.length))?.[1] ?? '').replace(/[^\d]/g, '')) || 0;
+  const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+  expect('formats: a Keysight .bin opens as a dataset with its two channels and every point (N1b-2)', [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    pts === k.n ? '' : `meta "${meta}"`,
+    /CH1/.test(panel) && /CH2/.test(panel) ? '' : 'CH1 and CH2 not in the Data tab',
+  ], `${k.source}: ${meta}`);
+}
+
 export async function runFormats(browser, base) {
   section('formats: files recognised by content, Read as raw samples (N1b-1)');
   for (const [name, fn] of [
-    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Keysight\/Agilent or Rigol \.bin file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
+    ['formats:keysight', keysightRead],
+    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
   ]) {
     const { context, page } = await openArea(browser, base, name);
@@ -123,7 +153,7 @@ export async function runFormatsNb(browser, base) {
   const { context, page } = await openArea(browser, base, 'formatsnb', { prepare });
   try {
     await waitFor(page, () => page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
-    await recognised(page, 'formatsnb', { message: /ser ut som en Keysight\/Agilent or Rigol \.bin-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
+    await recognised(page, 'formatsnb', { message: /ser ut som en Tektronix \.wfm-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
   } finally {
     await closeArea('formatsnb', context, page);
   }

@@ -55,7 +55,7 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['rs-rtb', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rs-rtb', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 export const DETECT_HEAD_BYTES = 4096;
 export const DETECT_TAIL_BYTES = 8;
@@ -370,7 +370,7 @@ export function rawGuess(d: Detection, size: number): { sampleType: RawSampleTyp
   }
 }
 
-export type FormatProblem = 'unsupported' | 'unknown' | 'ambiguous' | RefusedKey | 'raw-options' | 'raw-empty';
+export type FormatProblem = 'unsupported' | 'unknown' | 'ambiguous' | RefusedKey | 'raw-options' | 'raw-empty' | 'damaged';
 
 /**
  * A file refused by its content. `code` and `params` travel from the data core to the page as a limit error's do;

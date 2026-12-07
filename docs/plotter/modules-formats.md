@@ -19,13 +19,14 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
   claims, or a weak magic in a file whose name says another format) or `refused` (`parquet-encrypted`, `tdms-index`).
   `detectSource` (reads 4 KiB + the last 8 bytes), `READABLE_FORMATS`, `refusesRead`, `FORMAT_NAMES`, `rawGuess`,
   `RAW_SAMPLE_TYPES`, `FormatError` (`code: 'format'`, `params.problem`: `unsupported`, `unknown`, `ambiguous`,
-  `parquet-encrypted`, `tdms-index`, `raw-options`, `raw-empty`; `fixes: 'raw-samples'`, `rawType`, `rawOrder`),
+  `parquet-encrypted`, `tdms-index`, `raw-options`, `raw-empty`, `damaged` (N1b-2, words `plotter.formats.damaged`); `fixes: 'raw-samples'`, `rawType`, `rawOrder`),
   `formatError`.
 - [stream/raw.ts](../../lib/waveforms/stream/raw.ts) (6.9 kB, N1b-1): `streamRawSamples` ("Read as raw samples":
   int8…float64, either byte order, bytes skipped, interleaved channels, interval, `raw · scale + offsetValue`; options
   checked by `rawOptionsProblem`, channels/rows/bytes caps before allocating, `ColumnSink` exact and lazy, one tight
   DataView loop per type, a partial last frame left out with a warning; format `raw-samples`), `rawFrames`,
   `RAW_SAMPLE_BYTES`, `RawSampleOptions`.
+- [stream/keysightBin.ts](../../lib/waveforms/stream/keysightBin.ts) (N1b-2): `readBinLayout` walks the file header, every waveform header (140 or 144 bytes, up to 4096) and data header (12, or 16 with 64-bit sizes) reading only headers, each size checked against the file (`FormatError` `damaged` with `detail`, and the raw-samples offer); RG01 file size ignored; the MSO5074's joined files (144-byte header, samples not ending the file) refused as RigolWFM refuses them. `streamKeysightBin`: the first waveform sets the axis (`t0 + i·dx`, Keysight `t0 = x_origin`, Rigol `−x_origin`), others on another axis or histograms left out with a warning; float32/float64/int16/uint8 buffers into `ColumnSink` (typed-array copies when aligned), peak detect as "max"/"min" traces, digital buffers (uint8, uint16, Rigol float32 logic) as one digital channel per bit (pods D(base+k), not confirmed; EXT only the bits used), segments named "seg n"; format `keysight-bin`.
 - [stream/index.ts](../../lib/waveforms/stream/index.ts): `streamWaveform` runs `options.raw` first, a companion RTB
   pair next, then `detectSource`: refused, ambiguous, recognised-without-reader and unknown binary files (except RTB
   data names and `.raw/.npy/.npz/.wav`) throw `formatError`; WAV and NPY are read by content under any name.
@@ -49,6 +50,7 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
 
 - [detect.test.ts](../../lib/waveforms/detect.test.ts) (7 tests): every row on synthetic headers with the endianness
   variants and the rejected near-misses, the formats read before, `formatError`, and `streamWaveform` refusing binary.
+- [stream/keysightBin.test.ts](../../lib/waveforms/stream/keysightBin.test.ts) (3 tests): AG01/AG03/AG10/RG01/RG03 at random chunks and every precision; peak, pods, EXT, segments, codes, another axis and `loadDataset`; hostile sizes refused after reading only headers.
 - [stream/raw.test.ts](../../lib/waveforms/stream/raw.test.ts) (4 tests): 8 types × 2 orders × (1 ch, 3 ch with a
   header) × f64/f32 with random chunks; partial frame; bad settings; caps on a 1 TiB source before any read; the
   request check.
