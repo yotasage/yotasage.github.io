@@ -38,7 +38,23 @@ const emptyResponse = (J: number): AlignedResponse => ({
  * Poisson expectation + 3 of its σ + 1 visit) of the visits beyond 3σ and a median z, signed toward the other level,
  * within ±max(0.25, 3 standard errors of that median).
  */
+/** Readings of work between two yields of `settlingJob` (as the steps job's slices). */
+const SETTLING_SLICE = 65_536;
+
+/** Runs `settlingJob` to the end. */
 export function settlingProfile(x: Float64Array, spans: readonly SettlingSpan[], opts: SettlingOptions): SettlingProfile {
+  const job = settlingJob(x, spans, opts);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value as SettlingProfile;
+  }
+}
+
+/**
+ * L5: the settling profile in slices: yields its share done (0–1) after about `SETTLING_SLICE` readings or offsets of
+ * work, so the steps job (and the worker's core) can pause; the same arithmetic in the same order as one call.
+ */
+export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], opts: SettlingOptions): Generator<number, SettlingProfile, void> {
   const tolLsb = opts.tolLsb ?? 0.1;
   const floor = opts.sigmaFloor ?? 0;
   const lens = new Float64Array(spans.length);
@@ -63,9 +79,15 @@ export function settlingProfile(x: Float64Array, spans: readonly SettlingSpan[],
   let maxLen = 0;
   for (const k of used) maxLen = Math.max(maxLen, spans[k].end - spans[k].start);
   const res = new Float64Array(maxLen);
+  let work = 0;
   for (let u = 0; u < V; u++) {
     const sp = spans[used[u]];
     const len = sp.end - sp.start;
+    work += 4 * len;
+    if (work >= SETTLING_SLICE) {
+      work = 0;
+      yield (0.8 * u) / V;
+    }
     const q = Math.min(J, len >> 2);
     const a = sp.start + q;
     const b = sp.end - q;
@@ -109,7 +131,7 @@ export function settlingProfile(x: Float64Array, spans: readonly SettlingSpan[],
   }
   const colR = new Float64Array(V);
   const colZ = new Float64Array(V);
-  const side = (lead: boolean): AlignedResponse => {
+  function* side(lead: boolean): Generator<number, AlignedResponse, void> {
     const r = emptyResponse(J);
     let vis = 0;
     for (let u = 0; u < V; u++) {
@@ -119,6 +141,11 @@ export function settlingProfile(x: Float64Array, spans: readonly SettlingSpan[],
     r.visits = vis;
     if (!vis) return r;
     for (let j = 0; j <= J; j++) {
+      work += 8 * V;
+      if (work >= SETTLING_SLICE) {
+        work = 0;
+        yield 0.8 + (0.1 * j) / (J + 1) + (lead ? 0 : 0.1);
+      }
       let m = 0;
       let out = 0;
       for (let u = 0; u < V; u++) {
@@ -143,9 +170,9 @@ export function settlingProfile(x: Float64Array, spans: readonly SettlingSpan[],
       r.p90[j] = quantile(colR, m, 0.9);
     }
     return r;
-  };
-  const lead = side(true);
-  const trail = side(false);
+  }
+  const lead = yield* side(true);
+  const trail = yield* side(false);
   const rule = (r: AlignedResponse): number => {
     if (!r.visits) return 0;
     // The share beyond 3σ once settled (the second half of the offsets) sets the bar when the noise is not Gaussian.

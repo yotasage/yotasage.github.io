@@ -1,0 +1,565 @@
+/**
+ * The INL & DNL analyser's analysis core (L5; docs/inl-dnl/architecture.md §3–4): files → parts and logs (L1) →
+ * selection → steps (L2) → levels, runs and codes (L3a) → clocks and pairs (L3b) → linearity and bit weights (L4a/b).
+ * The same core runs in the worker (inl.worker.ts through serve.ts) and, when no worker can be made, on the page
+ * (local.ts); framework-free and without `self`, `window` or `document`.
+ *
+ * Caching: every stage's result is kept under a key made from the key of the stage before it and the stage's own
+ * resolved settings (a short hash; `stageKey`), one result per log (or pair) and stage. Keys depend on settings only,
+ * so they are known before anything runs: a changed setting reruns its stage and those after it, never one before it.
+ * Parts (stage `read`) are kept by their id (file name + size + last modified) for the session.
+ *
+ * Slicing: each request runs as a generator of `Tick`s driven by `drive`, which runs steps until `budgetMs` has passed
+ * (8 ms by default), then yields to the event loop (`pause`: `setImmediate` in Node, a `MessageChannel` task in a
+ * browser), so a `cancel` is seen within one slice. The steps stage yields after at most 65 536 readings of work; the
+ * one-call stages (selection mask, levels, pairs, linearity) are one step each and start a fresh slice. Progress goes
+ * to `JobControl.onProgress` at most every `PROGRESS_MS` and whenever the stage or log changes, with the request's share
+ * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
+ */
+
+import { analyseBitWeights, DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightResult, type BitWeightSettings } from '../bitweights';
+import type { LevelSettings, LevelsResult } from '../levelTypes';
+import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
+import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS } from '../linearity';
+import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
+import { groupParts, joinLog, joinLogs, movePart, readPart, splitLog } from '../logs';
+import type { PairResult, PairSettings } from '../pairTypes';
+import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
+import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
+import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
+import type { Log, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult } from '../types';
+import { LoadCancelledError, type StreamControl } from '../../waveforms/stream/index';
+import {
+  STAGES, type AnalysePayload, type ErrorCode, type FileInput, type GroupEdit, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
+  type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
+} from './protocol';
+
+/** The request was cancelled (between two slices). */
+export class InlCancelled extends Error {
+  constructor() {
+    super('The analysis was cancelled.');
+    this.name = 'InlCancelled';
+  }
+}
+
+/** A request the core cannot carry out, with the protocol's error code. */
+export class InlError extends Error {
+  constructor(readonly code: ErrorCode, message: string) {
+    super(message);
+    this.name = 'InlError';
+  }
+}
+
+/** A step's report: the stage, its log, its count and the share of this stage's work done. */
+export interface Tick {
+  stage: StageName;
+  log: string | null;
+  done: number;
+  of: number;
+  unit: ProgressUnit;
+  /** Share of the current stage's work for this log, 0–1. */
+  frac: number;
+  /** The next step is one indivisible call: start it in a fresh slice. */
+  heavy?: boolean;
+}
+
+export interface CoreEnv {
+  now?(): number;
+  /** Ends a slice: resolves in a new task. */
+  pause?(): Promise<void>;
+  /** A slice's budget in ms (8); `Infinity` runs a request in one go (tests). */
+  budgetMs?: number;
+}
+
+/** What a request reports to and is stopped by. */
+export interface JobControl {
+  signal?: { readonly aborted: boolean };
+  onProgress?(p: { stage: StageName; log: string | null; done: number; of: number; unit: ProgressUnit; share: number }): void;
+}
+
+export const DEFAULT_BUDGET_MS = 8;
+/** Progress reports of one stage and log are at least this far apart (ms). */
+export const PROGRESS_MS = 50;
+
+/** A new task: `setImmediate` where there is one (Node), else a `MessageChannel` message (no 4 ms clamp of timers). */
+export function defaultPause(): () => Promise<void> {
+  if (typeof setImmediate === 'function') return () => new Promise<void>((resolve) => setImmediate(resolve));
+  const channel = new MessageChannel();
+  const waiting: Array<() => void> = [];
+  channel.port1.onmessage = () => waiting.shift()?.();
+  return () => new Promise<void>((resolve) => {
+    waiting.push(resolve);
+    channel.port2.postMessage(0);
+  });
+}
+
+// ── Keys ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** JSON with sorted keys and ±Infinity spelled out, so equal settings give equal text. */
+export function stableJson(v: unknown): string {
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : `"${v}"`;
+  if (v === null || typeof v !== 'object') return v === undefined ? 'null' : JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(',')}}`;
+}
+
+/** 53-bit string hash (cyrb53) as 14 hex digits. */
+function hash53(s: string, seed: number): string {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
+
+/** A stage's key: the stage, the keys it depends on and its own settings, hashed (`steps.` + 28 hex digits). */
+export function stageKey(stage: StageName, inputs: readonly string[], settings: unknown): string {
+  const text = `${stage}\u0000${inputs.join('\u0000')}\u0000${stableJson(settings)}`;
+  return `${stage}.${hash53(text, 1)}${hash53(text, 2)}`;
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+interface LogPlan {
+  log: Log;
+  n: number;
+  selection: Selection;
+  steps: StepSettings;
+  levels: LevelSettings;
+  linearity: LinearitySettings;
+  keys: { group: string; select: string; steps: string; levels: string; linearity: string };
+}
+
+interface PairPlan {
+  p: LogPlan;
+  n: LogPlan;
+  settings: PairSettings;
+  keys: { pairs: string; linearity: string };
+}
+
+function logSettingsOf(s: InlSettingsV1, id: string): Required<LogSettings> {
+  const d = s.defaults ?? {};
+  const l = s.logs?.[id] ?? {};
+  return {
+    selection: { ...defaultSelection(), ...d.selection, ...l.selection },
+    steps: { ...DEFAULT_STEP_SETTINGS, ...d.steps, ...l.steps },
+    levels: { ...DEFAULT_LEVEL_SETTINGS, ...d.levels, ...l.levels },
+  };
+}
+
+function emptyStats(): JobStats {
+  const stages = {} as Record<StageName, StageStats>;
+  for (const s of STAGES) stages[s] = { runs: 0, hits: 0, ms: 0, steps: 0, longestStepMs: 0 };
+  return { stages, slices: 0, longestSliceMs: 0, ms: 0 };
+}
+
+/** The request's progress bookkeeping. */
+interface JobState {
+  stats: JobStats;
+  total: number;
+  doneWeight: number;
+  weight: number;
+  share: number;
+}
+
+/** Share done of the steps stage from its own report (passes of the scan take halves of what is left of 0.1–0.7). */
+function stepsFrac(p: StepsProgress): number {
+  const f = p.total > 0 ? Math.min(1, p.done / p.total) : 0;
+  switch (p.stage) {
+    case 'noise': return 0.1 * f;
+    case 'scan': {
+      const k = Math.max(0, p.pass - 1);
+      return 0.1 + 0.6 * (1 - 0.5 ** k) + 0.6 * 0.5 ** (k + 1) * f;
+    }
+    case 'segments': return 0.7 + 0.05 * f;
+    case 'settling': return 0.75 + 0.05 * f;
+    default: return 0.8 + 0.2 * f;
+  }
+}
+
+function* once<T>(stage: StageName, log: string | null, of: number, unit: ProgressUnit, f: () => T): Generator<Tick, T, void> {
+  yield { stage, log, done: 0, of, unit, frac: 0, heavy: true };
+  const v = f();
+  yield { stage, log, done: of, of, unit, frac: 1 };
+  return v;
+}
+
+function partInfo(p: Part): PartInfo {
+  return {
+    id: p.id, fileName: p.fileName, bytes: p.bytes, lastModified: p.lastModified, channel: p.channel, unit: p.unit, otherChannels: p.otherChannels.slice(),
+    n: p.values.length, flagNames: p.flagNames.slice(), flagged: p.flagged, nanCount: p.nanCount, startMs: p.startMs, endMs: p.endMs, intervalS: p.intervalS,
+    source: p.source, stem: p.stem, index: p.index,
+  };
+}
+
+/** Relative weights of the stages per reading (for the share done; the steps stage is about 90 % of a fresh analysis). */
+const WEIGHT: Record<StageName, number> = { read: 1, group: 0.02, select: 0.03, steps: 1, levels: 0.03, pairs: 0.06, linearity: 0.02 };
+
+// ── The core ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export class InlCore {
+  /** Stage results computed over the core's life (the tests count reruns with it). */
+  readonly runs: Record<StageName, number> = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<StageName, number>;
+  private readonly parts = new Map<string, Part>();
+  private failed: Array<{ name: string; message: string }> = [];
+  private edits: GroupEdit[] = [];
+  private logs: Log[] = [];
+  /** `stage:slot` → the last result and its key. */
+  private readonly cache = new Map<string, { key: string; value: unknown }>();
+  private readonly now: () => number;
+  private readonly pause: () => Promise<void>;
+  readonly budgetMs: number;
+
+  constructor(env: CoreEnv = {}) {
+    this.now = env.now ?? (() => performance.now());
+    this.pause = env.pause ?? defaultPause();
+    this.budgetMs = env.budgetMs ?? DEFAULT_BUDGET_MS;
+  }
+
+  // ── Stages 1–2: files, parts and logs ──
+
+  /** Reads files into parts (parts already held by id are not read again), then groups every part into logs. */
+  async open(files: readonly FileInput[], ctl: JobControl = {}): Promise<LogsPayload> {
+    const t0 = this.now();
+    const stats = emptyStats();
+    const todo = files.filter((f) => !this.parts.has(partId(f)));
+    stats.stages.read.hits = files.length - todo.length;
+    const sizes = todo.map((f) => sizeOf(f.data));
+    const total = sizes.reduce((a, b) => a + b, 0) || 1;
+    let before = 0;
+    let lastPost = -Infinity;
+    this.failed = [];
+    for (let i = 0; i < todo.length; i++) {
+      const f = todo[i];
+      if (ctl.signal?.aborted) throw new InlCancelled();
+      const control: StreamControl = {
+        signal: ctl.signal, pause: this.pause, now: this.now, budgetMs: this.budgetMs, stats: { slices: 0, maxSliceMs: 0 },
+        onProgress: (p) => {
+          const t = this.now();
+          if (t - lastPost < PROGRESS_MS && p.bytes < p.total) return;
+          lastPost = t;
+          ctl.onProgress?.({ stage: 'read', log: f.name, done: p.bytes, of: p.total, unit: 'bytes', share: Math.min(1, (before + p.bytes) / total) });
+        },
+      };
+      const tr = this.now();
+      try {
+        const part = await readPart({ name: f.name, data: f.data, lastModified: f.lastModified }, { control });
+        this.parts.set(part.id, part);
+        this.runs.read++;
+        stats.stages.read.runs++;
+      } catch (e) {
+        if (e instanceof LoadCancelledError || ctl.signal?.aborted) throw new InlCancelled();
+        this.failed.push({ name: f.name, message: e instanceof Error ? e.message.slice(0, 2000) : String(e).slice(0, 2000) });
+      }
+      const st = stats.stages.read;
+      st.ms += this.now() - tr;
+      st.steps += control.stats!.slices;
+      st.longestStepMs = Math.max(st.longestStepMs, control.stats!.maxSliceMs);
+      stats.slices += control.stats!.slices;
+      stats.longestSliceMs = Math.max(stats.longestSliceMs, control.stats!.maxSliceMs);
+      before += sizes[i];
+    }
+    this.regroup(stats, true);
+    stats.ms = this.now() - t0;
+    return this.logsPayload(stats);
+  }
+
+  /** Adds parts made elsewhere (the harness's and tests' synthetic logs) as if their files had been read. */
+  addParts(parts: readonly Part[]): LogsPayload {
+    for (const p of parts) this.parts.set(p.id, p);
+    const stats = emptyStats();
+    this.regroup(stats, true);
+    return this.logsPayload(stats);
+  }
+
+  /** Replaces the grouping edits (applied in order to the automatic grouping); an edit naming what is not there fails the request. */
+  group(edits: readonly GroupEdit[]): LogsPayload {
+    const stats = emptyStats();
+    const t0 = this.now();
+    const prev = this.edits;
+    this.edits = edits.slice();
+    try {
+      this.regroup(stats, false);
+    } catch (e) {
+      this.edits = prev;
+      this.regroup(emptyStats(), true);
+      throw e;
+    }
+    stats.ms = this.now() - t0;
+    return this.logsPayload(stats);
+  }
+
+  /** Drops parts (null: all of them) and regroups. */
+  close(ids: readonly string[] | null): LogsPayload {
+    if (ids === null) this.parts.clear();
+    else for (const id of ids) this.parts.delete(id);
+    if (ids === null) this.edits = [];
+    const stats = emptyStats();
+    this.regroup(stats, true);
+    return this.logsPayload(stats);
+  }
+
+  /** The logs as they are grouped now. */
+  currentLogs(): readonly Log[] {
+    return this.logs;
+  }
+
+  private regroup(stats: JobStats, lenient: boolean): void {
+    const t = this.now();
+    let logs = groupParts([...this.parts.values()]);
+    const kept: GroupEdit[] = [];
+    for (const e of this.edits) {
+      const why = editProblem(e, logs, this.parts);
+      if (why) {
+        if (lenient) continue;
+        throw new InlError(e.kind === 'move' && !this.parts.has(e.part) ? 'unknown-part' : 'unknown-log', why);
+      }
+      logs = e.kind === 'move' ? movePart(logs, e.part, e.to, this.parts) : e.kind === 'split' ? splitLog(logs, e.log, e.at) : joinLogs(logs, e.logs, this.parts);
+      kept.push(e);
+    }
+    this.edits = kept;
+    this.logs = logs;
+    // Results of logs that are gone are dropped; the others stay under their keys.
+    const ids = new Set(logs.map((l) => l.id));
+    for (const slot of [...this.cache.keys()]) {
+      const id = slot.slice(slot.indexOf(':') + 1);
+      if (!id.split('\u0000').every((x) => ids.has(x))) this.cache.delete(slot);
+    }
+    this.runs.group++;
+    const st = stats.stages.group;
+    st.runs++;
+    st.steps++;
+    const dt = this.now() - t;
+    st.ms += dt;
+    st.longestStepMs = Math.max(st.longestStepMs, dt);
+  }
+
+  private logsPayload(stats: JobStats): LogsPayload {
+    const parts = [...this.parts.values()];
+    return {
+      parts: parts.map(partInfo),
+      failed: this.failed.slice(),
+      logs: this.logs.map((l): LogInfo => {
+        const ps = l.parts.map((id) => this.parts.get(id)!).filter(Boolean);
+        const starts = ps.map((p) => p.startMs);
+        const ends = ps.map((p) => p.endMs);
+        return {
+          id: l.id, name: l.name, parts: l.parts.slice(), reasons: l.reasons.slice(), clock: { ...l.clock },
+          n: ps.reduce((a, p) => a + p.values.length, 0), flagged: ps.reduce((a, p) => a + p.flagged, 0),
+          startMs: starts.every((s) => s !== null) && starts.length ? Math.min(...(starts as number[])) : null,
+          endMs: ends.every((s) => s !== null) && ends.length ? Math.max(...(ends as number[])) : null,
+        };
+      }),
+      stats,
+    };
+  }
+
+  // ── Stages 3–7: the analysis ──
+
+  /** Runs every stage whose key changed for the chosen logs and pairs, sliced, and returns every result. */
+  async analyse(settings: InlSettingsV1, ctl: JobControl = {}): Promise<AnalysePayload> {
+    const t0 = this.now();
+    const st: JobState = { stats: emptyStats(), total: 0, doneWeight: 0, weight: 0, share: 0 };
+    const { logs, pairs } = this.plan(settings);
+    // Weights of the work still to do, for the share done.
+    for (const lp of logs) {
+      for (const s of ['group', 'select', 'steps', 'levels', 'linearity'] as const) if (!this.has(s, lp.log.id, lp.keys[s])) st.total += WEIGHT[s] * lp.n;
+    }
+    for (const pp of pairs) {
+      const slot = pairSlot(pp);
+      if (!this.has('pairs', slot, pp.keys.pairs)) st.total += WEIGHT.pairs * (pp.p.n + pp.n.n);
+      if (!this.has('linearity', slot, pp.keys.linearity)) st.total += WEIGHT.linearity * (pp.p.n + pp.n.n);
+    }
+    const payload = await this.drive(this.analyseJob(logs, pairs, settings, st), st, ctl);
+    st.stats.ms = this.now() - t0;
+    payload.stats = st.stats;
+    return payload;
+  }
+
+  private has(stage: StageName, slot: string, key: string): boolean {
+    return this.cache.get(`${stage}:${slot}`)?.key === key;
+  }
+
+  private plan(s: InlSettingsV1): { logs: LogPlan[]; pairs: PairPlan[] } {
+    const byId = new Map(this.logs.map((l) => [l.id, l]));
+    const want: string[] = [];
+    const add = (id: string) => {
+      if (!byId.has(id)) throw new InlError('unknown-log', `No log ${id.slice(0, 80)} is open.`);
+      if (!want.includes(id)) want.push(id);
+    };
+    for (const id of s.only ?? this.logs.map((l) => l.id)) add(id);
+    for (const p of s.pairs ?? []) {
+      add(p.p);
+      add(p.n);
+    }
+    if (!want.length) throw new InlError('no-data', 'No log to analyse.');
+    const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...s.linearity } as PairLinearitySettings;
+    const logLin: LinearitySettings = { combine: lin.combine, weights: lin.weights, runs: lin.runs, line: lin.line, ideal: lin.ideal };
+    const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
+    const plans = new Map<string, LogPlan>();
+    for (const id of want) {
+      const log = byId.get(id)!;
+      const set = logSettingsOf(s, id);
+      const selection = normalizeSelection(set.selection);
+      const group = stageKey('group', log.parts, null);
+      const select = stageKey('select', [group], selection);
+      const steps = stageKey('steps', [select], set.steps);
+      const levels = stageKey('levels', [steps], set.levels);
+      const linearity = stageKey('linearity', [levels], { logLin, bw });
+      const n = log.parts.reduce((a, p) => a + (this.parts.get(p)?.values.length ?? 0), 0);
+      plans.set(id, { log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, linearity: logLin, keys: { group, select, steps, levels, linearity } });
+    }
+    const pairs = (s.pairs ?? []).map((spec): PairPlan => {
+      if (spec.p === spec.n) throw new InlError('unknown-log', 'A pair needs two different logs.');
+      const p = plans.get(spec.p)!;
+      const n = plans.get(spec.n)!;
+      const settings: PairSettings = { ...DEFAULT_PAIR_SETTINGS, ...spec.settings, clock: { ...DEFAULT_CLOCK_SETTINGS, ...spec.settings?.clock } };
+      const pk = stageKey('pairs', [p.keys.levels, n.keys.levels], settings);
+      return { p, n, settings, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin, bw }) } };
+    });
+    return { logs: want.map((id) => plans.get(id)!), pairs };
+  }
+
+  /** A stage for one slot: the kept result when its key matches, else `run`, kept under the key once it ends. */
+  private *stage<T>(st: JobState, stage: StageName, slot: string, key: string, weight: number, run: () => Generator<Tick, T, void>): Generator<Tick, T, void> {
+    const kept = this.cache.get(`${stage}:${slot}`);
+    if (kept && kept.key === key) {
+      st.stats.stages[stage].hits++;
+      return kept.value as T;
+    }
+    st.weight = weight;
+    const value = yield* run();
+    this.cache.set(`${stage}:${slot}`, { key, value });
+    this.runs[stage]++;
+    st.stats.stages[stage].runs++;
+    st.doneWeight += weight;
+    st.weight = 0;
+    return value;
+  }
+
+  private *analyseJob(logs: LogPlan[], pairs: PairPlan[], s: InlSettingsV1, st: JobState): Generator<Tick, AnalysePayload, void> {
+    const sides = new Map<string, { view: LogView; mask: SampleMask; steps: StepsResult; levels: LevelsResult }>();
+    const out: LogAnalysis[] = [];
+    const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
+    for (const lp of logs) {
+      const id = lp.log.id;
+      const n = lp.n;
+      const view = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => joinLog(lp.log, this.parts)));
+      const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => once('select', id, n, 'readings', () => selectionMask(view, lp.selection)));
+      const steps = yield* this.stage(st, 'steps', id, lp.keys.steps, WEIGHT.steps * n, () => stepTicks(view, mask, lp.steps, id));
+      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => once('levels', id, steps.visits.length, 'visits', () => findLevels(steps, lp.levels)));
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => once('linearity', id, levels.levels.length, 'items', () => {
+        const res: LinearityResult = analyseLinearity(steps, levels, lp.linearity);
+        return { linearity: res, bitWeights: analyseBitWeights(res, bw) as BitWeightResult };
+      }));
+      sides.set(id, { view, mask, steps, levels });
+      out.push({
+        log: id, name: lp.log.name, n: view.n,
+        mask: { key: lp.keys.select, value: mask }, steps: { key: lp.keys.steps, value: steps }, levels: { key: lp.keys.levels, value: levels },
+        linearity: { key: lp.keys.linearity, value: linearity },
+      });
+    }
+    const outPairs: PairAnalysis[] = [];
+    for (const pp of pairs) {
+      const slot = pairSlot(pp);
+      const p = sides.get(pp.p.log.id)!;
+      const n = sides.get(pp.n.log.id)!;
+      const w = pp.p.n + pp.n.n;
+      const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => once('pairs', slot, p.steps.visits.length + n.steps.visits.length, 'visits', () => analysePair(p, n, pp.settings)));
+      const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...s.linearity } as PairLinearitySettings;
+      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => once('linearity', slot, pair.codes.length, 'items', () => {
+        const res: PairLinearity = analysePairLinearity(p, n, pair as PairResult, lin);
+        return { linearity: res, bitWeights: res.matched ? analyseBitWeights(res.matched, bw) : null };
+      }));
+      outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
+    }
+    return { logs: out, pairs: outPairs, stats: st.stats };
+  }
+
+  /** Runs a job in slices of `budgetMs`, reporting progress and stopping at the first pause after a cancel. */
+  private async drive<T>(gen: Generator<Tick, T, void>, st: JobState, ctl: JobControl): Promise<T> {
+    const stats = st.stats;
+    let sliceStart = this.now();
+    let lastPost = -Infinity;
+    let lastWhere = '';
+    let lastStage: StageName = 'group';
+    if (ctl.signal?.aborted) throw new InlCancelled();
+    for (;;) {
+      const t0 = this.now();
+      const r = gen.next();
+      const t1 = this.now();
+      const dt = t1 - t0;
+      const stage = r.done ? lastStage : (r.value as Tick).stage;
+      const ss = stats.stages[stage];
+      ss.steps++;
+      ss.ms += dt;
+      if (dt > ss.longestStepMs) ss.longestStepMs = dt;
+      const used = t1 - sliceStart;
+      if (r.done) {
+        stats.slices++;
+        stats.longestSliceMs = Math.max(stats.longestSliceMs, used);
+        return r.value as T;
+      }
+      const tick = r.value as Tick;
+      lastStage = tick.stage;
+      const share = st.total > 0 ? Math.min(1, (st.doneWeight + st.weight * tick.frac) / st.total) : 1;
+      if (share > st.share) st.share = share;
+      const where = `${tick.stage}\u0000${tick.log}`;
+      if (ctl.onProgress && (where !== lastWhere || t1 - lastPost >= PROGRESS_MS)) {
+        lastPost = t1;
+        lastWhere = where;
+        ctl.onProgress({ stage: tick.stage, log: tick.log, done: tick.done, of: tick.of, unit: tick.unit, share: st.share });
+      }
+      if (used >= this.budgetMs || (tick.heavy && used >= 1 && this.budgetMs < Infinity)) {
+        stats.slices++;
+        stats.longestSliceMs = Math.max(stats.longestSliceMs, used);
+        await this.pause();
+        if (ctl.signal?.aborted) throw new InlCancelled();
+        sliceStart = this.now();
+      }
+    }
+  }
+}
+
+function* stepTicks(view: LogView, mask: SampleMask, settings: StepSettings, log: string): Generator<Tick, StepsResult, void> {
+  const job = stepsJob(view, mask, settings);
+  let frac = 0;
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value as StepsResult;
+    frac = Math.max(frac, stepsFrac(r.value as StepsProgress));
+    yield { stage: 'steps', log, done: Math.round(frac * view.n), of: view.n, unit: 'readings', frac };
+  }
+}
+
+const pairSlot = (pp: PairPlan): string => `${pp.p.log.id}\u0000${pp.n.log.id}`;
+
+function sizeOf(d: FileInput['data']): number {
+  return d instanceof ArrayBuffer ? d.byteLength : d instanceof Uint8Array ? d.byteLength : (d as Blob).size;
+}
+
+/** The read stage's key: what logs.ts makes a part's id from (file name, size, last modified). */
+function partId(f: FileInput): string {
+  return `${f.name}:${sizeOf(f.data)}:${f.lastModified ?? ''}`;
+}
+
+function editProblem(e: GroupEdit, logs: readonly Log[], parts: ReadonlyMap<string, Part>): string | null {
+  const has = (id: string) => logs.some((l) => l.id === id);
+  if (e.kind === 'move') {
+    if (!parts.has(e.part)) return `No part ${e.part.slice(0, 80)} is open.`;
+    return e.to !== null && !has(e.to) ? `No log ${e.to.slice(0, 80)} is open.` : null;
+  }
+  if (e.kind === 'split') {
+    const log = logs.find((l) => l.id === e.log);
+    if (!log) return `No log ${e.log.slice(0, 80)} is open.`;
+    return log.parts.includes(e.at) ? null : `Part ${e.at.slice(0, 80)} is not in ${log.name}.`;
+  }
+  const missing = e.logs.find((id) => !has(id));
+  return missing ? `No log ${missing.slice(0, 80)} is open.` : e.logs.length < 2 ? 'Joining needs two logs or more.' : null;
+}

@@ -26,7 +26,7 @@
  */
 import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
-import { settlingProfile, type SettlingSpan } from './settling';
+import { settlingJob, type SettlingSpan } from './settling';
 import {
   VISIT_CUT, VISIT_DRIFTING, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
   type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type SettlingProfile, type StepSchedule, type StepSettings, type StepsProgress,
@@ -408,11 +408,19 @@ function* pass(ctx: Ctx, domains: Domain[], w: number): Generator<StepsProgress,
     const at: number[] = [];
     const ks: number[] = [];
     let lo = d.start;
+    let placing = 0;
     for (let q = 0; q < peaks.length; q++) {
       const k = peaks[q];
       const p = cand.at[k];
       const hi = q + 1 < peaks.length ? Math.max(p + 1, cand.at[peaks[q + 1]] - w) : d.end;
       const e = placeEdge(ctx, p, cand.s[k], lo, hi, w);
+      // L5: placing thousands of edges is work too; yield between them like the scan.
+      placing += hi - lo;
+      if (placing >= SLICE) {
+        placing = 0;
+        ctx.progress.done = k;
+        yield ctx.progress;
+      }
       if (e <= lo || e >= d.end) continue;
       at.push(e);
       ks.push(k);
@@ -882,7 +890,18 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     spans.push({ start: s.start, end: s.end, stepIn: at.get(s.start)?.stepV ?? NaN, stepOut: at.get(s.end)?.stepV ?? NaN });
   }
   const tolLsb = st.settling.mode === 'auto' ? st.settling.tolLsb : 0.1;
-  const settling: SettlingProfile = settlingProfile(x, spans, { tolLsb, sigmaFloor: nz.floor, intervalMs: view.intervalMs });
+  const sjob = settlingJob(x, spans, { tolLsb, sigmaFloor: nz.floor, intervalMs: view.intervalMs });
+  let settling: SettlingProfile;
+  progress.total = view.n;
+  for (;;) {
+    const r = sjob.next();
+    if (r.done) {
+      settling = r.value as SettlingProfile;
+      break;
+    }
+    progress.done = Math.round((r.value as number) * view.n);
+    yield progress;
+  }
   let lead: number;
   let trail: number;
   if (st.settling.mode === 'auto') {

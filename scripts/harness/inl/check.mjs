@@ -11,10 +11,12 @@
 //      differential (check-linearity.mjs; the numpy comparison is skipped with a note without Python and numpy);
 //      step L4b adds the D23 error bars and the bit weights to both, and prints the owner's bars and weights per run;
 //   7. step L4b: the coverage study of the error bars (check-coverage.mjs): `--coverage N` seeds per case (default 24);
+//   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
+//      `--only core` compiles and runs this part alone.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
 //      the first missing number; skipped with a note when absent. With A0 and B0 alone, the counts and times of
 //      docs/inl-dnl/test-files.md are checked.
-// Usage: npm run check [-- --dir <folder of the owner's logs>] [-- --perf] [-- --coverage N]
+// Usage: npm run check [-- --dir <folder of the owner's logs>] [-- --perf] [-- --coverage N] [-- --only core]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -43,7 +45,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts'].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -105,6 +107,13 @@ function writeOut(dir, files) {
   mkdirSync(dir, { recursive: true });
   for (const f of files) writeFileSync(join(dir, f.name), f.text);
   return files.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(join(dir, f.name))) }));
+}
+
+if (process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1] === 'core') {
+  const { checkCore } = await import('./check-core.mjs');
+  await checkCore({ build, ok, ownerDir });
+  console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+  process.exit(failures ? 1 : 0);
 }
 
 // ── 1. Synth ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -208,6 +217,10 @@ for (const r of cov) {
   const [lo, hi] = r.drift ? [0.88, 0.99] : [0.9, 0.999];
   ok(r.shares.every((x) => x >= lo && x < hi), `coverage ${r.name}: ${r.shares.map((x) => (100 * x).toFixed(1)).join(', ')} % outside ${100 * lo}–${100 * hi} %`);
 }
+
+// ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
+const { checkCore } = await import('./check-core.mjs');
+await checkCore({ build, ok, ownerDir });
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
 process.exit(failures ? 1 : 0);

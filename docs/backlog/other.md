@@ -1,9 +1,11 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (24 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (26 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL249 | INL & DNL analyser | Time reading a 10M-sample log file through the core (about 250 MB of HMC8012 text, in the worker and on the page), against B-10M | 2026-12-08, step L5: the 10M fixture has no text, so the harness adds it as a part; 1M is read through the core (23 MB in 0.23 s) |
+| BL248 | INL & DNL analyser | Slice the one-call stages so every slice stays near 10 ms at 10M samples: linearity at 4096 codes (150–200 ms), the selection mask (44 ms), levels (36 ms), pairs (25 ms on the owner's logs) as generators like the steps job | 2026-12-08, step L5: in the worker the page stays free (16 ms), but a cancel during linearity waits for it and the page's fallback has tasks that long |
 | BL247 | INL & DNL analyser | A run-to-run model of bit weights for the INL bars (L12's drift model): fit each run's change with the bit pattern and propagate the weights' run spread, so two runs give INL intervals from the pattern rather than from each code's own 1-df estimate (95 % factors of 12.7 today) | 2026-12-07, step L4b: D23's own-or-pooled rule covers 90–98 % on owner-like synth, but with two runs the coverage factor of a code that takes its own estimate is t(1) |
 | BL246 | INL & DNL analyser | Extend the coverage study (check-coverage.mjs) to segmented DACs, a code step above 1, gain and offset drift alone with partial runs (the pooled-minus-normalised term over-covers there, about 99 %), and more than three runs | 2026-12-07, step L4b: the study covers owner-like binary pairs with two and three long runs |
 | BL245 | INL & DNL analyser | Per-run results for the pooled-separately differential (P's and N's runs paired by time) and an ideal line for N on P's codes (today `nOnP` has no ideal line, as the typed zero is P's) | 2026-12-07, step L4a: the matched differential has per-run results and is the default; the pooled-separately one is a table only |

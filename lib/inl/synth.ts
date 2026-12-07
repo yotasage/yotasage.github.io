@@ -14,7 +14,7 @@
  * correction (D19) and the INL and DNL of its levels.
  */
 
-import { type LogClock, type LogView } from './types';
+import { type LogClock, type LogView, type Part } from './types';
 
 /** sfc32 seeded through splitmix32: uniform numbers in [0, 1). */
 export function rng(seed: number): () => number {
@@ -639,5 +639,27 @@ export function synthView(truth: SynthLogTruth): LogView {
   return {
     log: `log:${truth.name}`, n: truth.n - from, values: truth.values.slice(from), tMs, timed: true, flags: truth.flags.slice(from), flagNames: truth.flagNames.slice(),
     partStarts: Int32Array.of(0), partIds: [`${truth.name}:synth`], intervalMs: iv,
+  };
+}
+
+/**
+ * L5: a synthetic log as one read part (the view of `synthView` with the fields a file's part has), for the core's
+ * `addParts` in the tests and the harness when no text is written (the 10M fixture).
+ */
+export function synthPart(truth: SynthLogTruth): Part {
+  const v = synthView(truth);
+  const tRelS = new Float64Array(v.n);
+  let flagged = 0;
+  let nanCount = 0;
+  for (let i = 0; i < v.n; i++) {
+    tRelS[i] = (v.tMs[i] - v.tMs[0]) / 1000;
+    if (v.flags[i]) flagged++;
+    if (v.values[i] !== v.values[i]) nanCount++;
+  }
+  const fileName = `${truth.name}.synth`;
+  return {
+    id: `${fileName}:${v.n}:`, fileName, bytes: 0, lastModified: null, channel: 'DCV', unit: 'V', otherChannels: [], values: v.values, tAbsMs: v.tMs, tRelS,
+    flags: v.flags, flagNames: v.flagNames, flagged, nanCount, startMs: v.n ? v.tMs[0] : null, endMs: v.n ? v.tMs[v.n - 1] : null, intervalS: v.intervalMs / 1000,
+    source: { reader: 'synth', format: 'synth', header: {}, warnings: [] }, stem: truth.name, index: null,
   };
 }
