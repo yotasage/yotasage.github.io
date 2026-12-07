@@ -26,6 +26,7 @@ export type WaveformFormat =
   | 'mat5'
   | 'mat73'
   | 'hdf5'
+  | 'tdms'
   | 'parquet';
 
 export interface DigitalTrack {

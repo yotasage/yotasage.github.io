@@ -400,7 +400,7 @@ export async function runLoaderChecks() {
   });
 
   // Formats no reader takes yet (N1): what the page does with them today.
-  for (const f of ['matlab_v6.mat', 'matlab_v7.mat', 'matlab_v73.mat', 'py_data.h5', 'py_data.tdms']) {
+  for (const f of ['matlab_v6.mat', 'matlab_v7.mat', 'matlab_v73.mat', 'py_data.h5']) {
     if (!has(f)) continue;
     let what;
     try {

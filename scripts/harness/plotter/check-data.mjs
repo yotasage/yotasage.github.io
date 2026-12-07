@@ -148,7 +148,6 @@ export async function runDataChecks() {
     });
   }
 
-  skip('uniform detection: py_data.tdms', 'no reader yet (N1c-2); its t is the one matlab_v6.mat and py_savez.npz hold (matlab_v73.mat and py_data.h5 are read by N1c-1: check-hdf5.mjs; py_data.parquet by N1c-3: check-parquet.mjs)');
 
   section('data: index lookup');
   await guard('index lookup on the fixtures', () => {
