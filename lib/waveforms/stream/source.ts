@@ -8,6 +8,8 @@
 export interface ByteSource {
   readonly size: number;
   read(offset: number, length: number): Promise<Uint8Array>;
+  /** The `Blob`/`File` itself, where there is one (N1c-1: a worker mounts it for the HDF5 library instead of copying it). */
+  readonly blob?: Blob;
 }
 
 export function byteSource(data: Blob | ArrayBuffer | Uint8Array): ByteSource {
@@ -16,7 +18,7 @@ export function byteSource(data: Blob | ArrayBuffer | Uint8Array): ByteSource {
     return { size: u8.length, read: async (o, n) => u8.subarray(o, Math.min(u8.length, o + n)) };
   }
   const blob = data;
-  return { size: blob.size, read: async (o, n) => new Uint8Array(await blob.slice(o, Math.min(blob.size, o + n)).arrayBuffer()) };
+  return { size: blob.size, blob, read: async (o, n) => new Uint8Array(await blob.slice(o, Math.min(blob.size, o + n)).arrayBuffer()) };
 }
 
 /** Progress of a streaming read: bytes read of `total`, data rows (samples per channel) so far. */

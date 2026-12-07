@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { detectFormat, DETECT_HEAD_BYTES, FormatError, formatError, rawGuess, refusesRead, type Detection } from './detect';
+import { nodeH5Runtime } from './h5node';
+import { setH5Runtime } from './h5runtime';
 import { RtbFileError } from './rsRtb';
 import { byteSource, streamWaveform } from './stream';
 
@@ -243,9 +245,11 @@ test('streamWaveform refuses recognised and unknown binary files before any read
   // (N1b-6 reads MATLAB v5 .mat, so an NI TDMS segment stands for the formats recognised and not read yet, until N1c.)
   const tdms = file(4000, (b, v) => (b.set(enc('TDSm'), 0), v.setUint32(4, 0x0e, true), v.setUint32(8, 4713, true)));
   await assert.rejects(streamWaveform(byteSource(tdms), 'run.tdms'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
-  // MATLAB v7.3 (HDF5 inside) is refused naming -v7.3 (N1c reads it); a MATLAB v5 header with no variables is not read.
+  // MATLAB v7.3 (HDF5 inside) reaches the HDF5 reader (N1c-1), which refuses a signature with nothing behind it as
+  // damaged; a MATLAB v5 header with no variables is not read.
+  setH5Runtime(nodeH5Runtime);
   const v73 = file(4000, (b) => (b.set(enc('MATLAB 7.3 MAT-file, Platform: GLNXA64'), 0), b.set([0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a], 512)));
-  await assert.rejects(streamWaveform(byteSource(v73), 'run.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'mat73' && /-v7\.3/.test(e.message));
+  await assert.rejects(streamWaveform(byteSource(v73), 'run.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged' && /MATLAB v7\.3/.test(e.message));
   const mat = file(128, (b) => (b.set(enc('MATLAB 5.0 MAT-file, Platform: x'), 0), b.set([0x00, 0x01], 124), b.set(enc('IM'), 126)));
   await assert.rejects(streamWaveform(byteSource(mat), 'scope.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'not-read');
   // A LeCroy WAVEDESC with nothing behind it now reaches its reader, which refuses it as damaged.

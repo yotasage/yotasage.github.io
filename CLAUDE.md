@@ -16,7 +16,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   with an icon in `components/Home/ToolIcon.tsx`). Don't add placeholder cards for tools that don't exist.
 - **Self-hosted assets only.** No CDN scripts, fonts, workers or wasm. pdf.js files are copied into `public/pdfjs/`
   the 3D viewer's readers and decoders (Open CASCADE, Draco, Basis Universal) into `public/3d/` and the QR code reader's
-  zxing-wasm reader into `public/qr/` on install.
+  zxing-wasm reader into `public/qr/` and h5wasm (the plotter's HDF5 reader) into `public/h5wasm/` on install.
 - **Files the user gives a tool never leave the device.** No uploads, no analytics, no third-party requests.
 - **Check the licence of a new dependency.** MIT/BSD/Apache-2.0/ISC are fine, and so are (approved 2026-11-25)
   PSF-2.0, HPND/MIT-CMU, the matplotlib licence, CC0/public domain, SIL OFL-1.1 fonts (the full OFL text shown on
@@ -46,6 +46,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - `postinstall` runs [scripts/copy-pdfjs-assets.mjs](scripts/copy-pdfjs-assets.mjs) (→ `public/pdfjs/`),
   [scripts/copy-pdf-wasm-assets.mjs](scripts/copy-pdf-wasm-assets.mjs) (→ `public/pdf-wasm/`, `public/ocr/`),
   [scripts/copy-3d-assets.mjs](scripts/copy-3d-assets.mjs) (→ `public/3d/`), [scripts/copy-qr-assets.mjs](scripts/copy-qr-assets.mjs) (→ `public/qr/`),
+  [scripts/copy-h5wasm-assets.mjs](scripts/copy-h5wasm-assets.mjs) (→ `public/h5wasm/`, loaded by URL in `lib/waveforms/h5runtime.ts`),
   [scripts/copy-fonts.mjs](scripts/copy-fonts.mjs) (→ `public/fonts/`, self-hosted Inter Variable and JetBrains Mono Variable),
   [scripts/collect-licenses.mjs](scripts/collect-licenses.mjs) (→ `lib/generated/third-party-licenses.json`, shown by
   `/licenses`; the list is found by scanning imports in `pages/`, `components/`, `lib/`),
