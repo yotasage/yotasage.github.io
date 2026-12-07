@@ -15,7 +15,7 @@ One line per file of `scripts/harness/plotter/` (its own `package.json`: `playwr
 
 ## Files
 
-The browser checks (`ui.mjs` and every `ui-*.mjs` area), `perf.mjs`, `shots.mjs` and the benchmark (`bench*`) are in [modules-harness-ui.md](modules-harness-ui.md).
+The browser checks (`ui.mjs` and every `ui-*.mjs` area), `perf.mjs`, and `shots.mjs` are in [modules-harness-ui.md](modules-harness-ui.md), the benchmark (`bench*`) in [modules-harness-bench.md](modules-harness-bench.md).
 
 Browser areas added since modules-harness-ui.md filled up (40 kB; listed here until it is split):
 

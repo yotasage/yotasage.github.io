@@ -1,0 +1,11 @@
+# Plotter: module map (harness, benchmark)
+
+The benchmark of research.md §6 (`npm run bench`), split from [modules-harness-ui.md](modules-harness-ui.md).
+
+- `bench.mjs` (S2b): the benchmark of research.md §6: runs the sessions and scripts, the checks (T1 against the rise time the generator implies at the levels each tool used, the plotter's from its Overshoot tile; T2 through `bench/check_pdf.py`; T3 against the true offset within one sample and an RMS of B − A recomputed from the files), line counts (non-blank, non-comment, without `# bench`/`% bench` lines, the block between `reader` and `task` comments counted apart), medians and the table.
+- `bench/data.mjs` (S2b): the task inputs into `fixtures/out/bench/` with `truth.json` (T2 two-channel CSV with units, T3 two captures of a ringing step: B 137.25 ns later, gain 1.03, other noise) and the true values (`T1`, `T2`, `T3`).
+- `bench/session.mjs` (S2b): `newSession` (counts actions: click, list = two, key, drag, scroll, typed field, file-dialog choice; `timed` measures from an action to a condition polled each frame in the page), `openThroughDialog` (Data tab, Open files, the file chooser), `card`, `tileText`, `TILE_HAS_VALUE`, `parseSi`.
+- `bench/plotter-t1.mjs`, `plotter-t2.mjs`, `plotter-t3.mjs` (S2b): the plotter's sessions: T1 opens the `.raw` and makes V(out) the Analysis card's active trace (Rise tile); T2 opens the CSV and exports Vector PDF at IEEE Single-Col; T3 opens both captures, reads Delay t_pd, types `c1 - delay(c2, -<delay>)` into the Calculator and the delay into capture B's Deskew, then reads the difference's RMS (not counted). Each header says what is missing today.
+- `bench/t1.py`, `t2.py`, `t3.py`, `t1.m`, `t2.m`, `t3.m` (S2b): the shortest clear Python + matplotlib and MATLAB scripts for T1–T3 (T1 with an inline LTspice `.raw` reader; MATLAB T1 uses `risetime`), each printing one `BENCH {json}` line with its result and its own work time.
+- `bench/check_pdf.py` (S2b): reads a T2 PDF with PyMuPDF: page size, every text span's size, an x label with ms and a y label with V in brackets; prints one JSON line.
+- `bench/manual.mjs` (S2b): Excel (T2, T3; ribbon names, Excel not opened) and LTspice viewer (T1; from documentation) as counted steps with what each cannot do.
