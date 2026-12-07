@@ -158,6 +158,8 @@ all 103 paired long visits.
 So between the runs the side that was below the common mode moved by about −0.85 mV (A for A levels 24–31, B for
 A levels 32–63) and the other side stayed within 0.1 mV.
 
+**As the engine finds it (L3b, `check-pairs.mjs`):** B 28 973.002 s ahead (offset only: +1.96 ± 0.73 ppm moves 0.27 readings), residual 0.45 readings rms, 147 edges matched, k ↔ 63 − k in all 142 paired visits (104 long), 139 203 readings paired with a median skew of 1 ms, common mode −3.02990 V median (−3.03044 … −3.02934 V), r 0.69, differential end-point LSB 192.3657 mV matched and pooled separately; the two differ by at most 6.45 µV per code (0.75 × the pooled SE), more than the 0.3 µV above because the engine trims and clips each visit its own way ([notes-L3b.md](notes-L3b.md)).
+
 **Flags against edges (Measured).** Of A's 706 flagged readings, 674 are more than 10 readings from any edge (the
 704-reading `Overrange` block of the warm-up, where the readings were steady near −2.99 … −3.01 V) and 7 are within one
 reading of an edge; B: 17 of 39 far from edges (its first visit), 6 within one reading. Inside the long runs each log
