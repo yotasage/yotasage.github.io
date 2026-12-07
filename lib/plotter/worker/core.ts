@@ -39,7 +39,7 @@ import { waveformLimits, withWaveformLimits } from '../../waveforms/limits';
 import { LoadCancelledError } from '../../waveforms/stream';
 import { exportJob, type ExportOut } from './exportRun';
 import { shellOf } from '../data/shell';
-import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
+import { formulaOutcome, slicedDigitalDataset, type FormulaOutcome } from './studioJobs';
 import { checkRequest } from './checkRequest';
 import { runRecent, type RecentCore } from './recentJobs';
 import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
@@ -411,11 +411,7 @@ export class DataCore {
     this.kick();
   }
 
-  /**
-   * Evaluates a formula over the catalog of every dataset (in the page's order) and the document's traces, aligned to
-   * the times of `datasetId` (P3c3a; the page did this until P3c2). With `store` the result becomes that channel of
-   * the dataset (a new revision; the page then takes its copy), else the values are the reply.
-   */
+  /** A formula over every dataset (the page's order) and the traces, on `datasetId`'s times (P3c3a; N4a: `formulaOutcome`). */
   private formula(m: Msg<'formula'>): void {
     const s = this.datasets.get(m.datasetId);
     if (!s) return this.error(m.job, 'unknown', `no dataset ${m.datasetId}`);
@@ -425,12 +421,11 @@ export class DataCore {
       if (!d) return this.error(m.job, 'unknown', `no dataset ${id}`);
       list.push(d.ds);
     }
-    let values: Float64Array;
+    let out: FormulaOutcome;
     try {
-      // O3: one call (the evaluator is not resumable); its share by the expression's tokens is posted as it goes (the
-      // page receives a worker's messages while it computes).
+      // O3: one call (not resumable); its share by the expression's tokens is posted as it goes.
       let sent = 0;
-      values = evaluateCatalogFormula(m.expression, list, this.traces(), s.ds, (done) => {
+      out = formulaOutcome(m, s.ds, list, this.traces(), (done) => {
         if (done < 1 && done - sent >= PROGRESS_STEP) {
           sent = done;
           this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job: m.job, done });
@@ -439,18 +434,9 @@ export class DataCore {
     } catch (err) {
       return this.error(m.job, 'formula', err instanceof Error ? err.message : 'The formula failed.');
     }
-    if (m.store) {
-      const { channelId, name, unit } = m.store;
-      const has = s.ds.channels.some((c) => c.id === channelId);
-      const channels = has
-        ? s.ds.channels.map((c) => (c.id === channelId ? { ...c, values } : c))
-        : [...s.ds.channels, { id: channelId, name, unit, kind: 'analog' as const, values, precision: 'f64' as const, group: 'Calculator' }];
-      this.addDataset({ ...s.ds, channels }, m.job);
-      this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: { datasetId: m.datasetId } });
-      this.kick();
-      return;
-    }
-    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: values }, [values.buffer as ArrayBuffer]);
+    if (out.dataset) this.addDataset(out.dataset, m.job);
+    this.post({ v: PROTOCOL_VERSION, type: 'result', job: m.job, key: null, value: out.value }, out.transfer);
+    if (out.dataset) this.kick();
   }
 
   /** Adds the digital dataset sliced from an analog trace (P3c3a). */
@@ -897,5 +883,5 @@ const traceKey = (tr: ResolvedTrace): string => {
 
 /** The cache key of an analysis: its JSON with the members in a fixed order. */
 export function keyString(k: AnalysisKey): string {
-  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null, k.params?.send ?? null, k.params?.edges ?? null]);
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null, k.params?.send ?? null, k.params?.edges ?? null, k.params?.align ?? null, k.params?.xcorr ?? null]);
 }

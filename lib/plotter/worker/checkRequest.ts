@@ -6,6 +6,7 @@
 
 import { PACKET_LIMITS, PACKET_PROTOCOLS } from '../packetView';
 import { EDGE_TIMES_CAP, type EdgeThreshold } from '../edges';
+import type { AlignEdgeParams } from '../alignEdge';
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
 import { PRECISION_SETTINGS } from '../data/precision';
@@ -40,6 +41,42 @@ const REQUEST_TYPES: readonly RequestType[] = [
   'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export', 'packets', 'slow',
 ];
 const L = PROTOCOL_LIMITS;
+
+/** An edge counter's threshold mode ({ kind: 'auto' | 'single' | 'schmitt', levels }), or null when it is not one. */
+function thresholdOf(th: unknown): EdgeThreshold | null {
+  const tv = isPlainObject(th) ? (th as Obj) : null;
+  if (!tv) return null;
+  const fin = (k: string) => own(tv, k);
+  const isNum = (q: unknown) => typeof q === 'number' && Number.isFinite(q);
+  const kind = own(tv, 'kind');
+  if (kind === 'auto') return { kind };
+  if (kind === 'single' && isNum(fin('level')) && isNum(fin('margin')) && (fin('margin') as number) >= 0) return { kind, level: fin('level') as number, margin: fin('margin') as number };
+  if (kind === 'schmitt' && isNum(fin('high')) && isNum(fin('low'))) return { kind, high: fin('high') as number, low: fin('low') as number };
+  return null;
+}
+
+/** N4a: the edge alignment's rule (alignEdge.ts `AlignEdgeParams`), or null when it is not one. */
+function alignOf(v: unknown): AlignEdgeParams | null {
+  const a = isPlainObject(v) ? (v as Obj) : null;
+  if (!a) return null;
+  const edge = own(a, 'edge');
+  const threshold = thresholdOf(own(a, 'threshold'));
+  const to = own(a, 'thresholdOther');
+  const thresholdOther = to === undefined ? undefined : thresholdOf(to);
+  const nth = own(a, 'nth');
+  const after = own(a, 'after');
+  const match = own(a, 'match');
+  if ((edge !== 'rising' && edge !== 'falling') || !threshold || thresholdOther === null) return null;
+  if (nth !== undefined && !(Number.isSafeInteger(nth) && (nth as number) >= 0 && (nth as number) < EDGE_TIMES_CAP)) return null;
+  if (after !== undefined && !(typeof after === 'number' && Number.isFinite(after))) return null;
+  if (match !== undefined && match !== 'same' && match !== 'nearest') return null;
+  const out: AlignEdgeParams = { edge, threshold };
+  if (thresholdOther) out.thresholdOther = thresholdOther;
+  if (nth !== undefined) out.nth = nth as number;
+  if (after !== undefined) out.after = after as number;
+  if (match !== undefined) out.match = match as 'same' | 'nearest';
+  return out;
+}
 
 function checkKey(s: Strict, k: string): AnalysisKey | null {
   const o = s.sub(k);
@@ -94,23 +131,24 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
       if (edges !== undefined) {
         // O2a: the edge counter's threshold mode ({ kind: 'auto' | 'single' | 'schmitt', levels }) and cap.
         const ev = isPlainObject(edges) ? (edges as Obj) : null;
-        const th = ev ? own(ev, 'threshold') : undefined;
-        const tv = isPlainObject(th) ? (th as Obj) : null;
+        const threshold = ev ? thresholdOf(own(ev, 'threshold')) : null;
         const cap = ev ? own(ev, 'cap') : undefined;
-        const fin = (k: string) => (tv ? own(tv, k) : undefined);
-        const isNum = (q: unknown) => typeof q === 'number' && Number.isFinite(q);
-        const kind = tv ? own(tv, 'kind') : undefined;
-        const thOk =
-          kind === 'auto' ||
-          (kind === 'single' && isNum(fin('level')) && isNum(fin('margin')) && (fin('margin') as number) >= 0) ||
-          (kind === 'schmitt' && isNum(fin('high')) && isNum(fin('low')));
         const capOk = cap === undefined || (Number.isSafeInteger(cap) && (cap as number) >= 0 && (cap as number) <= EDGE_TIMES_CAP);
-        if (!ev || !thOk || !capOk) o.c.fix('params', 'edges: not { threshold: auto | single { level, margin } | schmitt { high, low }, cap? }');
-        else {
-          const threshold: EdgeThreshold =
-            kind === 'auto' ? { kind } : kind === 'single' ? { kind, level: fin('level') as number, margin: fin('margin') as number } : { kind: 'schmitt', high: fin('high') as number, low: fin('low') as number };
-          key.params.edges = cap === undefined ? { threshold } : { threshold, cap: cap as number };
-        }
+        if (!ev || !threshold || !capOk) o.c.fix('params', 'edges: not { threshold: auto | single { level, margin } | schmitt { high, low }, cap? }');
+        else key.params.edges = cap === undefined ? { threshold } : { threshold, cap: cap as number };
+      }
+      const align = own(params, 'align');
+      if (align !== undefined) {
+        const a = alignOf(align);
+        if (!a) o.c.fix('params', 'align: not { edge, threshold, thresholdOther?, nth?, after?, match? }');
+        else key.params.align = a;
+      }
+      const xcorr = own(params, 'xcorr');
+      if (xcorr !== undefined) {
+        const xv = isPlainObject(xcorr) ? (xcorr as Obj) : null;
+        const ml = xv ? own(xv, 'maxLag') : undefined;
+        if (!xv || !(ml === null || ml === undefined || (typeof ml === 'number' && Number.isFinite(ml) && ml > 0))) o.c.fix('params', 'xcorr: not { maxLag: positive number | null }');
+        else key.params.xcorr = { maxLag: (ml as number | null | undefined) ?? null };
       }
       const at = own(params, 'at');
       if (at !== undefined) {
@@ -372,8 +410,19 @@ export function checkRequest(raw: unknown): Checked<Request> {
       };
       if (own(o, 'store') !== undefined) {
         const st = s.sub('store');
-        if (st) msg.store = { channelId: st.id('channelId') ?? '', name: st.str('name', WORKSPACE_LIMITS.maxLabel), unit: st.str('unit', WORKSPACE_LIMITS.maxLabel) };
+        if (st) {
+          msg.store = { channelId: st.id('channelId') ?? '', name: st.str('name', WORKSPACE_LIMITS.maxLabel), unit: st.str('unit', WORKSPACE_LIMITS.maxLabel) };
+          if (own(st.o, 'axisDatasetId') !== undefined) {
+            const id = st.id('axisDatasetId');
+            if (id) msg.store.axisDatasetId = id;
+          }
+        }
         s.join(st, 'store');
+      }
+      const go = own(o, 'gridOffset');
+      if (go !== undefined) {
+        if (typeof go === 'number' && Number.isFinite(go)) msg.gridOffset = go;
+        else s.c.fix('gridOffset', 'not a finite number');
       }
       return done(s, msg);
     }
