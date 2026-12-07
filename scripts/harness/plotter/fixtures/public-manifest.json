@@ -167,6 +167,21 @@
           "size": 82745
         },
         {
+          "path": "tests/files/wfm/DHO824-ch1234.wfm",
+          "sha256": "8db69b8478c32e7111131867c949026830c4c739d66265e63ac5b56d3f433047",
+          "size": 82882
+        },
+        {
+          "path": "tests/files/wfm/DS4024-A.wfm",
+          "sha256": "e8dd0f5495b7d036c0672453b094e60a488690e94fc87983beaa26f4c1db8e5c",
+          "size": 1457068
+        },
+        {
+          "path": "tests/files/wfm/DS1102E-E.wfm",
+          "sha256": "bd3007e99e965b6faf8bc822a7305f10f4f7b4acbe0795e6dad00093354fce54",
+          "size": 1048852
+        },
+        {
           "path": "tests/files/trc/lecroy_1.trc",
           "sha256": "b59335022f07ab0723d228440158780229506d0897e9d402007dcc6af7b058ed",
           "size": 357

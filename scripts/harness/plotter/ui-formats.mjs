@@ -5,12 +5,13 @@
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
 // with float32, little-endian, 1 channel and 1 µs reads it as one dataset of 10 000 points. N1b-3a: a Rigol DS1054Z
 // .wfm (DS1054Z-A.wfm, or a synthetic one) opens with CH1–CH4 and every point, and its info dialog names the Rigol
-// DS1000Z series and the firmware.
+// DS1000Z series and the firmware. N1b-3b: a DS1000E (DS1000E-A.wfm: CH1, CH2, 8192 points) and a DHO800
+// (DHO824-ch1.wfm: CH1, 10 000 points) open the same way and their info dialogs name the family.
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { keysightBinFile, keysightBinSet, rigolWfmBytes } from './fixtures/formats.mjs';
+import { keysightBinFile, keysightBinSet, rigolOldBytes, rigolWfmBytes } from './fixtures/formats.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, waitFor } from './ui-lib.mjs';
@@ -43,6 +44,31 @@ function rigolWfm() {
   const data = Uint8Array.from({ length: 4 * 278 }, (_, i) => (i * 7) & 255);
   const b = rigolWfmBytes({ family: 'ds1000z', channels: [1, 2, 3, 4], data });
   return { file: { name: 'DS1054Z-A.wfm', mimeType: 'application/octet-stream', buffer: Buffer.from(b) }, n: 278, firmware: '00.04.04.SP4', source: 'synthetic DS1054Z .wfm' };
+}
+
+/** N1b-3b: a public DS1000E or DHO800 file, else a synthetic one of the same family and size. */
+function rigolOld(name, old, n, two) {
+  const p = join(PUBLIC, 'wfm', name);
+  if (existsSync(p)) return { file: { name, mimeType: 'application/octet-stream', buffer: readFileSync(p) }, n, source: `RigolWFM ${name}` };
+  return { file: { name, mimeType: 'application/octet-stream', buffer: Buffer.from(rigolOldBytes({ old, points: n, two })) }, n, source: `synthetic ${old} .wfm` };
+}
+
+async function rigolOldRead(page, k, channels, want, title) {
+  const r = await openFiles(page, [k.file], 20000);
+  const c = await card(page);
+  const base = k.file.name.replace(/\.wfm$/, '');
+  const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === base && d.pts === k.n) ?? null, 15000, 150);
+  const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+  const info = ds ? await openInfo(page, ds.id) : null;
+  const ins = info?.rows?.instrument?.value ?? '';
+  expect(title, [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    ds ? '' : `no dataset ${base} with ${k.n} points: ${JSON.stringify(await datasets(page))}`,
+    channels.every((n) => panel.includes(n)) ? '' : `${channels.join(', ')} not in the Data tab`,
+    want.test(ins) ? '' : `instrument "${ins}"`,
+  ], `${k.source}: ${ins}`);
+  await page.keyboard.press('Escape');
 }
 
 async function rigolRead(page) {
@@ -166,6 +192,8 @@ export async function runFormats(browser, base) {
   for (const [name, fn] of [
     ['formats:keysight', keysightRead],
     ['formats:rigol', rigolRead],
+    ['formats:rigol-e', (p) => rigolOldRead(p, rigolOld('DS1000E-A.wfm', 'ds1000e', 8192, true), ['CH1', 'CH2'], /Rigol DS1000E\/D/,'formats: a Rigol DS1000E .wfm opens with CH1, CH2 and every point; its info dialog names the DS1000E/D series (N1b-3b)')],
+    ['formats:rigol-dho', (p) => rigolOldRead(p, rigolOld('DHO824-ch1.wfm', 'dho', 10000, false), ['CH1'], /Rigol DHO800/, 'formats: a Rigol DHO800 .wfm opens with CH1 and every point; its info dialog names the DHO800 series (N1b-3b)')],
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
   ]) {

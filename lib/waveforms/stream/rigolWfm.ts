@@ -1,7 +1,8 @@
 /**
  * Rigol `.wfm` (N1b-3a; layouts in docs/plotter/notes-N1a.md §2.4, formulas confirmed against RigolWFM 1.6.0 in
- * notes-N1b.md): DS1000Z/MSO1000Z (`01 FF FF FF`) and DS2000/MSO2000 (`A5 A5 38 00` with a DS2/MSO2 string). The other
- * Rigol families stay recognised, not read (detect.ts `READABLE_FAMILIES`).
+ * notes-N1b.md): DS1000Z/MSO1000Z (`01 FF FF FF`) and DS2000/MSO2000 (`A5 A5 38 00` with a DS2/MSO2 string) here.
+ * N1b-3b: DS1000E/D, DS1000C, DS1000B, DS4000 and DS6000 headers are walked by rigolWfmOld.ts and read here (one block
+ * a channel; DS1000B/C on RigolWFM's linspace axis; DS1000D logic words as D0–D15), DHO800/DHO1000 by rigolDho.ts.
  *
  * - DS1000Z: a 64-byte file header (model, firmware), the waveform header at 64 (channel mask, memory depth, sample
  *   rate in GHz, four 28-byte channel heads, the horizontal block's place); the samples follow the horizontal block as
@@ -22,79 +23,19 @@
  * raw-samples offer), the samples are streamed through `ColumnSink` at the chosen precision.
  */
 
-import { FormatError, FORMAT_NAMES } from '../detect';
 import { checkCount, waveformLimits, type StoragePrecision } from '../limits';
 import { basenameNoExt, makeWaveformId, type ParseOptions, type WaveformChannel } from '../types';
-import { sourceField, sourceInfo, type SourceField, type SourceInfo } from '../sourceInfo';
+import { sourceField, type SourceField } from '../sourceInfo';
 import { ColumnSink, type ColumnArray } from './columns';
 import type { StreamedRead } from './csv';
 import { bitChannel, eachRange } from './keysightBin';
+import { streamRigolDho } from './rigolDho';
+import { b1000, c1000, e1000, isC1000BySize, x4000, x6000 } from './rigolWfmOld';
+import { COUPLING, damaged, f32, head, probe, rigolSourceInfo, s64, text, TIME_MODES, u16, u32, u64, UNITS, type WfmChannel, type WfmLayout } from './rigolWfmCommon';
 import { type ByteSource, type StreamControl, Ticker } from './source';
 
-const HEAD = 512;
-const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
-const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
-const u64 = (b: Uint8Array, o: number) => u32(b, o) + u32(b, o + 4) * 4294967296;
-const s64 = (b: Uint8Array, o: number) => u32(b, o) + (b[o + 4] | (b[o + 5] << 8) | (b[o + 6] << 16) | (b[o + 7] << 24)) * 4294967296;
-const f32 = (b: Uint8Array, o: number) => new DataView(b.buffer, b.byteOffset + o, 4).getFloat32(0, true);
-const PROBES = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
-const probe = (i: number) => PROBES[i] ?? 1000;
-const UNITS = ['W', 'A', 'V', ''];
-const COUPLING = ['DC', 'AC', 'GND'];
-const TIME_MODES = ['YT', 'XY', 'Roll'];
-
-/** A NUL-ended field as printable ASCII (I5: shown as text only). */
-function text(b: Uint8Array, at: number, n: number): string {
-  let s = '';
-  for (let i = at; i < at + n && b[i] !== 0; i++) if (b[i] >= 0x20 && b[i] < 0x7f) s += String.fromCharCode(b[i]);
-  return s.trim();
-}
-
-function damaged(file: string, detail: string): FormatError {
-  const format = FORMAT_NAMES['rigol-wfm'];
-  return new FormatError('damaged', { file, format, detail, fixes: 'raw-samples', rawType: 'uint8', rawOrder: 'le' }, `${file} looks like a ${format} file, but ${detail}.`);
-}
-
-export interface WfmChannel {
-  /** 1–4. */
-  n: number;
-  unit: string;
-  /** volts = scale·(127 − code) − offset. */
-  scale: number;
-  offset: number;
-  /** DS1000Z: the byte lane in the interleaved block. */
-  lane: number;
-  /** DS2000: the block (or CH1's and CH2's blocks, interwoven) of this channel. */
-  blocks: number[];
-}
-
-export interface WfmLayout {
-  family: 'ds1000z' | 'ds2000';
-  model: string;
-  serial: string;
-  firmware: string;
-  /** Enabled channels by the header (DS1000Z: the mask). */
-  enabled: number;
-  /** DS1000Z: the interleaved block (`stride` bytes a frame, `points` frames). DS2000: the codes per block. */
-  dataAt: number;
-  stride: number;
-  points: number;
-  blockCodes: number;
-  /** The time offset (s), the step (s), the depth the start is centred on (null: the points). */
-  offset: number;
-  dt: number;
-  depth: number | null;
-  channels: WfmChannel[];
-  leftOut: string[];
-  fields: SourceField[];
-}
-
-async function head(source: ByteSource, file: string, need: number): Promise<Uint8Array> {
-  if (source.size < need) throw damaged(file, 'the header ends past the end of the file');
-  const b = await source.read(0, Math.min(source.size, HEAD));
-  if (b.length < need) throw damaged(file, 'the header ends past the end of the file');
-  return b;
-}
+export { rigolSourceInfo } from './rigolWfmCommon';
+export type { WfmChannel, WfmLayout } from './rigolWfmCommon';
 
 function z1000(h: Uint8Array, size: number, file: string): WfmLayout {
   const model = text(h, 8, 20);
@@ -143,7 +84,7 @@ function z1000(h: Uint8Array, size: number, file: string): WfmLayout {
       lane = before ? 0 : 1;
     } else if (stride === 4) lane = 3 - k;
     const unit = UNITS[h[o + 17]] ?? 'V';
-    channels.push({ n: k + 1, unit, scale: -v / 20, offset: shift - bias, lane, blocks: [] });
+    channels.push({ n: k + 1, unit, scale: -v / 20, offset: shift - bias, mid: 127, lane, blocks: [] });
     const p = `CH${k + 1} `;
     fields.push(
       sourceField(`${p}Scale`, scale, `${unit || 'U'}/div`),
@@ -223,7 +164,7 @@ function z2000(h: Uint8Array, size: number, file: string): WfmLayout {
     // RigolWFM: a newer header with ×0.01 and 50 Ω means ×1 and 1 MΩ.
     const fix = !legacy && h[o + 4] === 0 && h[o + 7] === 0;
     const ratio = fix ? 6 : h[o + 4];
-    channels.push({ n: k + 1, unit, scale: -(v / 25), offset: voff, lane: 0, blocks });
+    channels.push({ n: k + 1, unit, scale: -(v / 25), offset: voff, mid: 127, lane: 0, blocks });
     const p = `CH${k + 1} `;
     fields.push(
       sourceField(`${p}Scale`, vpd, `${unit || 'U'}/div`),
@@ -238,19 +179,39 @@ function z2000(h: Uint8Array, size: number, file: string): WfmLayout {
   return { family: 'ds2000', model: '', serial, firmware, enabled, dataAt: 0, stride: 1, points, blockCodes: codes, offset, dt, depth: storage, channels, leftOut, fields };
 }
 
-/** Walks the header (reads only it) and checks every block against the file. */
+/** Walks the header (reads only it, DS4000: 600 bytes) and checks every block against the file. DHO files are read by rigolDho.ts. */
 export async function readRigolWfmLayout(source: ByteSource, file: string): Promise<WfmLayout> {
   const h = await head(source, file, 8);
-  if (h[0] === 0x01 && h[1] === 0xff && h[2] === 0xff && h[3] === 0xff) {
-    if (h.length < 280) throw damaged(file, 'the header ends past the end of the file');
-    return z1000(h, source.size, file);
+  const size = source.size;
+  const need = (n: number) => {
+    if (h.length < n) throw damaged(file, 'the header ends past the end of the file');
+  };
+  const [b0, b1, b2, b3] = h;
+  if (b0 === 0x01 && b1 === 0xff && b2 === 0xff && b3 === 0xff) {
+    need(280);
+    return z1000(h, size, file);
   }
-  if (h[0] === 0xa5 && h[1] === 0xa5 && h[2] === 0x38 && h[3] === 0x00) {
-    if (h.length < 256) throw damaged(file, 'the header ends past the end of the file');
-    if (/^(?:DS|MSO)[46]/.test(text(h, 4, 20))) throw damaged(file, 'it is a DS4000/DS6000 file, which is not read yet');
-    return z2000(h, source.size, file);
+  if (b0 === 0xa5 && b1 === 0xa5 && b2 === 0x38 && b3 === 0x00) {
+    need(256);
+    const model = text(h, 4, 20);
+    if (/^(?:DS|MSO)6/.test(model)) return x6000(h, size, file);
+    if (!/^(?:DS|MSO)4/.test(model)) return z2000(h, size, file);
+    if (size < 600) throw damaged(file, 'the header ends past the end of the file');
+    const h4 = await source.read(0, 600);
+    if (h4.length < 600) throw damaged(file, 'the header ends past the end of the file');
+    return x4000(h4, size, file);
   }
-  throw damaged(file, 'its header is not a DS1000Z or DS2000 header');
+  if (b0 === 0xa5 && b1 === 0xa5 && b2 === 0xa4 && b3 === 0x01) {
+    need(226);
+    return b1000(h, size, file);
+  }
+  if ((b0 === 0xa5 || b0 === 0xa1) && b1 === 0xa5 && b2 === 0 && b3 === 0) {
+    need(146);
+    if (b0 === 0xa1 || isC1000BySize(h, size)) return c1000(h, size, file);
+    need(276);
+    return e1000(h, size, file);
+  }
+  throw damaged(file, 'its header is not one of a Rigol .wfm family the plotter reads');
 }
 
 /**
@@ -307,19 +268,10 @@ function mirrored(a: Uint8Array, b: Uint8Array, orA: number, orB: number): boole
   return max <= 1 && sum / ea.length <= 0.5;
 }
 
-export function rigolSourceInfo(L: WfmLayout): SourceInfo {
-  const fam = L.family === 'ds1000z' ? (L.model.startsWith('MSO') ? 'MSO1000Z' : 'DS1000Z') : 'DS2000/MSO2000';
-  return sourceInfo('rigolWfm', L.fields, {
-    instrument: { vendor: 'Rigol', family: fam, model: L.model, serial: L.serial, firmware: L.firmware },
-    byteOrder: 'little',
-    dataFormat: L.family === 'ds1000z' ? 'uint8 codes, interleaved' : 'uint8 codes',
-  });
-}
-
 /** volts of each code, as RigolWFM computes them in float64. */
 function table(c: WfmChannel): Float64Array {
   const t = new Float64Array(256);
-  for (let k = 0; k < 256; k++) t[k] = c.scale * (127 - k) - c.offset;
+  for (let k = 0; k < 256; k++) t[k] = c.scale * (c.mid - k) - c.offset;
   return t;
 }
 
@@ -329,6 +281,8 @@ export async function streamRigolWfm(
   options: ParseOptions & { precision?: StoragePrecision } = {},
   control: StreamControl = {}
 ): Promise<StreamedRead> {
+  const m = await source.read(0, Math.min(4, source.size));
+  if (m.length === 4 && m[0] === 2 && m[1] === 0 && m[2] === 0 && m[3] === 0) return streamRigolDho(source, filename, options, control);
   const L = await readRigolWfmLayout(source, filename);
   const warnings: string[] = [];
   const runLabel = options.runLabel || basenameNoExt(filename);
@@ -350,7 +304,9 @@ export async function streamRigolWfm(
   if (L.leftOut.length > 0) warnings.push(`Left out of ${filename}: ${L.leftOut.join('; ')}.`);
   const analog = L.channels;
   const n = L.points;
-  if (n < 1 || (analog.length === 0 && logicLanes.length === 0)) throw damaged(filename, analog.length === 0 && L.leftOut.length === 0 ? 'no channel is enabled in it' : 'it has no samples the plotter can show');
+  const words = L.logic ? new Uint16Array(n) : null;
+  if (words) warnings.push(`The logic channels of ${filename} are read as 16-bit words after the analog samples (D0–D15); RigolWFM does not read them and this layout is not confirmed by the maker.`);
+  if (n < 1 || (analog.length === 0 && logicLanes.length === 0 && !words)) throw damaged(filename, analog.length === 0 && L.leftOut.length === 0 ? 'no channel is enabled in it' : 'it has no samples the plotter can show');
 
   let t0 = 0;
   let dt = 1;
@@ -360,9 +316,13 @@ export async function streamRigolWfm(
     dt = L.dt;
     t0 = L.offset - ((L.depth ?? n) * dt) / 2;
   }
+  // DS1000B/C: RigolWFM's linspace(−h, h, n) + offset, h = n·dt/2.
+  const lin = L.linspace === true && !indexAxis;
+  const h = lin ? (n * dt) / 2 : 0;
+  const step = lin ? (n > 1 ? (h - -h) / (n - 1) : 0) : dt;
 
   const lim = waveformLimits();
-  const digitalMax = logicLanes.length * 8;
+  const digitalMax = logicLanes.length * 8 + (words ? 16 : 0);
   checkCount('channels', analog.length + digitalMax, lim.maxChannels);
   const sink = new ColumnSink(analog.length, options.precision ?? 'f64', n, analog.length + digitalMax + 1, true, true);
   await sink.allocateSliced(ticker);
@@ -370,9 +330,11 @@ export async function streamRigolWfm(
   const x = sink.x;
   for (let i = 0; i < n; i += 1 << 18) {
     const end = Math.min(n, i + (1 << 18));
-    for (let k = i; k < end; k++) x[k] = t0 + k * dt;
+    if (lin) for (let k = i; k < end; k++) x[k] = k * step + -h + L.offset;
+    else for (let k = i; k < end; k++) x[k] = t0 + k * dt;
     await ticker.tick();
   }
+  if (lin && n > 1) x[n - 1] = h + L.offset;
   await ticker.pause();
   control.onRows?.(sink);
   await ticker.pause();
@@ -420,11 +382,21 @@ export async function streamRigolWfm(
     });
     jobs.sort((p, q) => p.at - q.at);
     const last = analog[analog.length - 1];
-    if (last.blocks.length === 1) {
+    if (last && last.blocks.length === 1) {
       const i = jobs.findIndex((j) => j.at === last.blocks[0]);
       jobs.push(...jobs.splice(i, 1));
     }
     for (const j of jobs) await j.run();
+    if (L.logic && words) {
+      const lone = analog.length === 0;
+      await eachRange(source, L.logic.at, n, 2, ticker, control, rows, (b, count, first) => {
+        for (let i = 0, j = 0; i < count; i++, j += 2) words[first + i] = b[j] | (b[j + 1] << 8);
+        if (lone) {
+          sink.rows = first + count;
+          control.onRows?.(sink);
+        }
+      });
+    }
   }
   sink.rows = n;
   control.onRows?.(sink);
@@ -433,6 +405,20 @@ export async function streamRigolWfm(
     const name = `CH${c.n}`;
     return { id: makeWaveformId('ch', `${runLabel}:${name}`), name, unit: c.unit, kind: 'analog', values: sink.channels[k] as Float64Array, group: runLabel };
   });
+  if (words) {
+    let or = 0;
+    for (let i = 0; i < n; i++) or |= words[i];
+    const mask = L.logic!.mask || or;
+    for (let bit = 0; bit < 16; bit++) {
+      if (!(mask & (1 << bit))) continue;
+      const { values, track } = bitChannel(words, bit, x);
+      const name = `D${bit}`;
+      track.scope = runLabel;
+      channels.push({ id: makeWaveformId('ch', `${runLabel}:${name}`), name, unit: 'bit', kind: 'digital', values, digital: track, group: runLabel });
+      await ticker.tick();
+    }
+    if (channels.length === 0) throw damaged(filename, 'it has no samples the plotter can show');
+  }
   if (logicLanes.length > 0) {
     const [a, b] = lanesData;
     let orA = 0;
@@ -465,7 +451,7 @@ export async function streamRigolWfm(
       x,
       xName: indexAxis ? 'Sample' : 'Time',
       xUnit: indexAxis ? '' : 's',
-      ...(indexAxis ? {} : { sampleRateHz: 1 / dt }),
+      ...(indexAxis ? {} : { sampleRateHz: 1 / (n > 1 ? step : dt) }),
       channels,
       warnings,
       sourceInfo: rigolSourceInfo(L),
