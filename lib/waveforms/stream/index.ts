@@ -1,7 +1,7 @@
 /**
  * Streaming entry point (P4a): reads a file of any format the plotter opens from a `ByteSource` in chunks, choosing the
  * reader as `parseWaveformFile` / the data core's `load` do (by name, then by the first 1 MiB of text). CSV/TSV,
- * VCD, WAV, .npy and binary real .raw stream; .npz, JSON, Touchstone and text or complex .raw files are read whole
+ * VCD, WAV, .npy and binary real .raw stream; .npz, JSON, Touchstone, the R&S VNA ASCII export and text or complex .raw files are read whole
  * by the whole-file readers (they are small, or zip archives). The whole-file API of `loaders.ts` is unchanged.
  *
  * N1b-1: before the choice by name, the file is recognised by its content (`detectSource`, ../detect.ts: the first
@@ -20,6 +20,8 @@ import { checkHeader, waveformLimits, type StoragePrecision } from '../limits';
 import { parseNpzBufferAsync, parseWaveformText } from '../loaders';
 import { isRtbDataName, isRtbHeader, RTB_MAX_HEADER_BYTES, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from '../rsRtb';
 import { sourceField, sourceInfo } from '../sourceInfo';
+import { looksTouchstone } from '../touchstone';
+import { isZnbCsv } from '../znbCsv';
 import type { WaveformDataset, WaveformFormat } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
@@ -158,8 +160,8 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
     lower.endsWith('.json') ||
     trimmed.startsWith('{') ||
     trimmed.startsWith('[') ||
-    /\.(s[1-8]p)$/i.test(lower) ||
-    /^#\s*(hz|khz|mhz|ghz)\s+s\s+/im.test(start) ||
+    looksTouchstone(start, lower) ||
+    isZnbCsv(trimmed) ||
     (/^Title:/m.test(start) && /^Variables:/m.test(start));
   if (wholeText) {
     const text = new TextDecoder().decode(await source.read(0, source.size));

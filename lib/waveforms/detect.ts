@@ -294,7 +294,7 @@ const NAME_FORMATS: readonly [RegExp, FormatId][] = [
   [/\.tdms$/i, 'tdms'],
   [/\.trc$/i, 'lecroy-trc'],
   [/\.isf$/i, 'tek-isf'],
-  [/\.(wav|npy|npz|raw|vcd|csv|tsv|txt|json|s\dp)$/i, 'text'],
+  [/\.(wav|npy|npz|raw|vcd|csv|tsv|txt|json|s\d{1,2}p)$/i, 'text'],
 ];
 
 function nameFormat(name: string): FormatId | null {

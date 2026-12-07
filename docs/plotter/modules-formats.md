@@ -1,4 +1,4 @@
-# Plotter: module map (file formats, N1b–N1c)
+# Plotter: module map (file formats, N1b–N1d)
 
 Recognition by content and the readers of the scope and data formats of N1 (plan in [milestones-2.md](milestones-2.md),
 research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md)). Linked from [modules.md](modules.md).
@@ -32,6 +32,23 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
 - [stream/rigolWfmCommon.ts](../../lib/waveforms/stream/rigolWfmCommon.ts) (N1b-3b): byte helpers, `damaged`, `WfmLayout`/`WfmChannel`, `head`, `rigolSourceInfo` (family names per layout).
 - [stream/rigolWfmOld.ts](../../lib/waveforms/stream/rigolWfmOld.ts) (N1b-3b): header walkers `e1000` (DS1000E/D: roll skip, CH2 on another axis left out, logic words), `c1000`, `b1000` (fixed slots, +1.12·v/div), `x4000` (/32, /25 for a third model character 2; header and mask), `x6000` (mask and offset ≠ 0, zero point), `isC1000BySize`; every block checked against the file.
 - [stream/rigolDho.ts](../../lib/waveforms/stream/rigolDho.ts) (N1b-3b): `readDhoLayout` (metadata blocks ≤ 16 MiB inflated with fflate `unzlibSync`, raw when they do not inflate; DHO800 type-5 or DHO1000 type-9 calibration; the zero run; the 40-byte data head; channels by Python's round-half-even; model search) and `streamRigolDho` (interleaved uint16, `fround(scale·code + offset)`, warning that the layout is RigolWFM's reverse engineering).
+- [touchstone.ts](../../lib/waveforms/touchstone.ts) (N1d-5, moved out of loaders.ts, which re-exports it):
+  `parseTouchstoneText` scans the text once into one growing Float64Array: version 1.x and 2.0 (`[Version]`,
+  `[Number of Ports]`, `[Two-Port Data Order]` 12_21/21_12, `[Number of Frequencies]`, `[Matrix Format]`
+  Full/Lower/Upper, per-port `[Reference]` also on the next lines, `[Mixed-Mode Order]` kept, the information block
+  skipped, `[Network Data]`, `[Noise Data]`, `[End]`); the port count from the keyword, the `.s1p`–`.s99p` name, else
+  the record length (a record starts at a line with an odd count); S/Y/Z/H/G with units (Ω, S; dimensionless entries
+  and S as dB), version 1 Z/Y/H/G de-normalised by R, RI/MA/DB, Hz–GHz; a 2-port noise block (v1: the frequency stops
+  increasing; v2: `[Noise Data]`) left out with a warning and a source field; caps: channels 2N² ≤ `maxChannels`,
+  points ≤ `maxRows`, `checkValues`. `sourceInfo('touchstone')`: version, parameter, format, unit, ports, reference,
+  order, matrix, comments, the instrument from an `*IDN?` comment (`Rohde-Schwarz,ZNB8-4Port,…`) or PicoVNA.
+  `looksTouchstone(head, name)` (name, `[Version]`, or an option line of option words only), `TOUCHSTONE_NAME`.
+- [znbCsv.ts](../../lib/waveforms/znbCsv.ts) (N1d-5): the R&S VNA ASCII export (notes-N1d §3.7, test T6):
+  `isZnbCsv` (a `freq`/`power`/`time`/`trigger` header line ending in its separator with a `re`/`im`, `mag`/`ang` or
+  `db`/`ang` pair), `parseZnbCsv` (separator `;` `,` tab or space, decimal comma, pairs as `<trace> [dB]`/`[deg]`, `Z…`
+  in Ω and `Y…` in S, single formatted columns kept; format `csv`, reader `rsZnbCsv`, instrument Rohde & Schwarz ZNB).
+  `parseWaveformText` and `streamWaveform` try Touchstone before JSON (`[Version]` starts with `[`) and the ZNB
+  header before the delimited reader; both are read whole.
 - [stream/tekIq.ts](../../lib/waveforms/stream/tekIq.ts) (N1d-2): `parseTiqHeader` (line 1's nine-digit offset ≤ 16 MiB, leaves of `DataDescription`/`DataSet`/`ProductSpecific` from at most the first MiB, any namespace prefix), `parseSiqHeader` (`RSASIQHT:<size>,<version>`, ≤ 1 MiB, `key:value` lines, padding skipped), `readTiqLayout`/`readSiqLayout`/`readSiqPairLayout`, every size checked before allocating (`damaged`), `streamIq` (I and Q, `ColumnSink` exact and lazy, one DataView loop per type, X = i / rate), `streamTiq`, `streamSiq`, `streamSiqPair`, `iqDataset` (format `tek-iq`, reader `tekIq`). Names: [tekIqNames.ts](../../lib/waveforms/tekIqNames.ts) (`siqPartner`, used by the page's pairing in `components/Plotter/rtbFiles.ts`). detect.ts: `tek-tiq` and `tek-siq` (family `siq` or `siqh`).
 - [stream/index.ts](../../lib/waveforms/stream/index.ts): `streamWaveform` runs `options.raw` first, a companion SIQ or RTB
   pair next (N1d-2: a lone `.siqd` or `.siqh` throws `RtbFileError` `siq-missing-*`), then `detectSource`: refused, ambiguous, recognised-without-reader and unknown binary files (except RTB
@@ -54,6 +71,10 @@ research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md))
 
 ## Tests and harness
 
+- [touchstone.test.ts](../../lib/waveforms/touchstone.test.ts) (8 tests, N1d-5): 12_21 with reference, information
+  block and `[End]`; Lower/Upper; noise blocks of both versions; Y/Z/H/G units and normalisation; port count from the
+  rows, 10 ports, negative MA, the -360 dB floor; recognition; refusals; the ZNB CSV (manual example, decimal comma,
+  power sweep, streamed).
 - [detect.test.ts](../../lib/waveforms/detect.test.ts) (7 tests): every row on synthetic headers with the endianness
   variants and the rejected near-misses, the formats read before, `formatError`, and `streamWaveform` refusing binary.
 - [stream/keysightBin.test.ts](../../lib/waveforms/stream/keysightBin.test.ts) (3 tests): AG01/AG03/AG10/RG01/RG03 at random chunks and every precision; peak, pods, EXT, segments, codes, another axis and `loadDataset`; hostile sizes refused after reading only headers.

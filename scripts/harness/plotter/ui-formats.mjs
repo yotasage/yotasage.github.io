@@ -7,6 +7,10 @@
 // .wfm (DS1054Z-A.wfm, or a synthetic one) opens with CH1–CH4 and every point, and its info dialog names the Rigol
 // DS1000Z series and the firmware. N1b-3b: a DS1000E (DS1000E-A.wfm: CH1, CH2, 8192 points) and a DHO800
 // (DHO824-ch1.wfm: CH1, 10 000 points) open the same way and their info dialogs name the family.
+// N1d-5: scikit-rf's real ZNB8 .s4p (or a synthetic 4-port with the same *IDN? comment) opens with its 1001 points and
+// the 16 S-parameters as dB and degree traces, and its info dialog names the Rohde & Schwarz ZNB series, the model, the
+// firmware and 4 ports; a ZNB ASCII export (the synthetic znb-s4p.csv: 16 re/im traces) opens the same way with the
+// R&S VNA reader named in the dialog.
 // N1d-2: a synthetic Tektronix .tiq opens with I and Q and every point, and a .siqh + .siqd pair opened together as
 // one dataset; their info dialogs name the instrument and show the centre frequency.
 // "formatsnb": the card and the form in Norwegian.
@@ -14,6 +18,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { keysightBinFile, keysightBinSet, rigolOldBytes, rigolWfmBytes } from './fixtures/formats.mjs';
+import { touchstoneCase, znbCsvSet } from './fixtures/touchstone.mjs';
 import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
@@ -91,6 +96,57 @@ async function rigolRead(page) {
   ], `${k.source}: ${ins}`);
   await page.keyboard.press('Escape');
 }
+
+const S4P = Array.from({ length: 16 }, (_, k) => `S${Math.floor(k / 4) + 1}${(k % 4) + 1}`);
+
+/** N1d-5: the public RS_ZNB8.s4p (1001 points), else a synthetic 4-port with the ZNB's *IDN? comment. */
+function znbS4p() {
+  const p = join(HERE, 'fixtures', 'out', 'public', 'skrf', 'skrf', 'tests', 'RS_ZNB8.s4p');
+  if (existsSync(p)) return { file: { name: 'RS_ZNB8.s4p', mimeType: 'application/octet-stream', buffer: readFileSync(p) }, n: 1001, firmware: '2.82', source: 'scikit-rf RS_ZNB8.s4p' };
+  const c = touchstoneCase({ name: 'RS_ZNB8.s4p', ports: 4, version: 1, fmt: 'RI', unit: 'Hz', points: 101, seed: 9 });
+  return { file: { name: c.name, mimeType: 'application/octet-stream', buffer: Buffer.from(`! Rohde-Schwarz,ZNB8-4Port,0,2.82\n${c.text}`) }, n: 101, firmware: '2.82', source: 'synthetic 4-port .s4p' };
+}
+
+/** Opens a VNA file and checks its traces and its info dialog. */
+async function vnaRead(page, k, labels, want, title) {
+  const r = await openFiles(page, [k.file], 20000);
+  const c = await card(page);
+  const base = k.file.name.replace(/\.[^.]+$/, '');
+  const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === base && d.pts === k.n) ?? null, 15000, 150);
+  const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+  const info = ds ? await openInfo(page, ds.id) : null;
+  const ins = info?.rows?.instrument?.value ?? '';
+  const reader = info?.rows?.reader?.value ?? '';
+  const fields = Object.fromEntries((info?.fields ?? []).map((f) => [f[0], f[1]]));
+  const missing = labels.filter((l) => !panel.includes(l));
+  expect(title, [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    ds ? '' : `no dataset ${base} with ${k.n} points: ${JSON.stringify(await datasets(page))}`,
+    missing.length ? `not in the Data tab: ${missing.slice(0, 5).join(', ')}` : '',
+    ...want(ins, reader, fields),
+  ], `${k.source}: ${ins}; reader ${reader}; ${labels.length} traces`);
+  await page.keyboard.press('Escape');
+}
+
+const znbS4pRead = (page) => {
+  const k = znbS4p();
+  return vnaRead(page, k, S4P.flatMap((s) => [`${s} [dB]`, `${s} [deg]`]), (ins, reader, f) => [
+    /Rohde & Schwarz ZNB/.test(ins) && ins.includes('ZNB8-4Port') && ins.includes(k.firmware) ? '' : `instrument "${ins}"`,
+    reader === 'touchstone' ? '' : `reader "${reader}"`,
+    f.Ports === '4' ? '' : `Ports "${f.Ports}"`,
+  ], 'formats: a ZNB8 .s4p opens with every point and the 16 S-parameters in dB and degrees; its info dialog names the R&S ZNB, the model, the firmware and 4 ports (N1d-5)');
+};
+
+const znbCsvRead = (page) => {
+  const e = znbCsvSet().find((x) => x.name === 'znb-s4p.csv');
+  const k = { file: { name: e.name, mimeType: 'text/csv', buffer: Buffer.from(e.text) }, n: e.want.x.length, source: 'synthetic znb-s4p.csv' };
+  return vnaRead(page, k, e.want.traces.map((t) => t.name), (ins, reader, f) => [
+    /Rohde & Schwarz/.test(ins) ? '' : `instrument "${ins}"`,
+    reader === 'rsZnbCsv' ? '' : `reader "${reader}"`,
+    f.Traces === '16' ? '' : `Traces "${f.Traces}"`,
+  ], 'formats: a ZNB ASCII export (.csv) opens with every point and its 16 traces in dB and degrees; its info dialog names R&S, the VNA reader and 16 traces (N1d-5)');
+};
 
 /** N1d-2: a synthetic .tiq (12 345 IQ pairs) and a .siqh + .siqd pair (6 000 pairs), opened by content. */
 async function tekIqRead(page) {
@@ -229,6 +285,8 @@ export async function runFormats(browser, base) {
     ['formats:rigol', rigolRead],
     ['formats:rigol-e', (p) => rigolOldRead(p, rigolOld('DS1000E-A.wfm', 'ds1000e', 8192, true), ['CH1', 'CH2'], /Rigol DS1000E\/D/,'formats: a Rigol DS1000E .wfm opens with CH1, CH2 and every point; its info dialog names the DS1000E/D series (N1b-3b)')],
     ['formats:rigol-dho', (p) => rigolOldRead(p, rigolOld('DHO824-ch1.wfm', 'dho', 10000, false), ['CH1'], /Rigol DHO800/, 'formats: a Rigol DHO800 .wfm opens with CH1 and every point; its info dialog names the DHO800 series (N1b-3b)')],
+    ['formats:znb-s4p', znbS4pRead],
+    ['formats:znb-csv', znbCsvRead],
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],

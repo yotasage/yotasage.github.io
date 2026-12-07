@@ -190,6 +190,13 @@ Not worth a reader: state/setup/limit files (`.STA`, `.SET`, `.LIM`, `.TPF`, `.T
 - SMB100A and AimTTI EX752M/EL302RT save no data: from datasheets and general knowledge, manuals not read.
 - HMF2525: whether it can write an arb waveform back to the USB stick.
 
+## N1d-5: VNA files (done 2026-12-07)
+
+- **Touchstone** moved to `lib/waveforms/touchstone.ts` (loaders.ts re-exports `parseTouchstoneText`). Gaps 1-5 of section 4 fixed: v2.0 keywords (12_21, Full/Lower/Upper, per-port `[Reference]`, `[Number of Frequencies]`, information block, `[End]`), the port count from `[Number of Ports]` (`.ts`), the name (`.s1p`-`.s99p`) or the rows; ports up to the channel cap (2N² ≤ 4096, 45 ports); S/Y/Z/H/G labelled with units.
+- Decisions: the **noise block is left out** (its frequencies differ from the network data's) with a warning and a source field; Y/Z/H/G show magnitude in Ω or S (dimensionless entries in dB) and degrees; version 1 Z/Y/H/G are de-normalised by R, version 2 values taken as written (the spec examples ex_7/ex_9 agree); MA with a negative magnitude adds 180°; a 1-point file is still refused (the plotter needs 2 points); `[Mixed-Mode Order]` is kept as a field, labels stay numeric. A non-number in the data is now refused with its line (the old reader skipped it silently). Instrument from an `*IDN?` comment (ZNB8: family ZNB, model, serial, firmware) or a PicoVNA comment.
+- **ZNB ASCII export** (`lib/waveforms/znbCsv.ts`, T6): recognised by its header line, read whole; pairs become `<trace> [dB]`/`[deg]` like Touchstone, `Z…`/`Y…` traces in Ω/S, formatted single columns kept; reader `rsZnbCsv`, instrument Rohde & Schwarz ZNB (or the family a line before the header names; "Add Ref Impedances" lines are kept as Header fields, layout still not confirmed).
+- **Checks**: 19 synthetic files (470 traces) within 1e-12 of the complex truth whole and streamed, frequencies exact; 9 hostile files refused; 9 public v1 files (1191 points, ZNB8 included) against `ref-touchstone.py` (standard library; scikit-rf is not installed: SKIP); the spec pairs and hand values; 8 unit tests; ui `formats` opens RS_ZNB8.s4p and a 16-trace ZNB CSV.
+- Not done: the ZIP of `.snp` files (PicoVNA 5, gap 6), noise traces, ZNB `.dat`. The file pickers accept `.s9p`-`.s32p` and `.ts`. tsconfig excludes `scripts/harness/**/fixtures/out` (a downloaded `.ts` is not TypeScript).
 ## N1d-2: Tektronix IQ, `.tiq`, `.siq`, `.siqh` + `.siqd` (2026-12-07)
 
 Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1d2` (branch `wt-n1d2`).
