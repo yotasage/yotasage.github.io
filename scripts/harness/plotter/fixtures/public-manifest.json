@@ -303,6 +303,169 @@
           "size": 13792
         }
       ]
+    },
+    {
+      "id": "skrf",
+      "repo": "scikit-rf/scikit-rf",
+      "commit": "6905f71971bddc4a28978b273cbdae44ebc6fbdb",
+      "licence": "BSD-3-Clause (scikit-rf LICENSE.txt); the ex_*.ts files are the IBIS Touchstone 2.0 specification examples, RS_ZNB8.s4p a real ZNB8-4Port export",
+      "folders": {
+        "skrf/io/tests/ts": "text",
+        "skrf/tests": "text",
+        "skrf/io/tests/HFSS_2019R2": "text"
+      },
+      "files": [
+        {
+          "path": "skrf/tests/RS_ZNB8.s4p",
+          "sha256": "8c78bcb7bf944791fba3c99bfa9f196e62b02da7ed192f9e8017f9a08e32e217",
+          "size": 858823
+        },
+        {
+          "path": "skrf/tests/ntwk_noise.s2p",
+          "sha256": "62ae8ac71dead985ac553b50981f2f3ad405f24d4d5d4a576675804cd9b36167",
+          "size": 1174
+        },
+        {
+          "path": "skrf/tests/ntwk_noise_interp.s2p",
+          "sha256": "706aa6f1695606351a30ad50589f02f15eef85aae22a59838c4fc823edacbea5",
+          "size": 1320
+        },
+        {
+          "path": "skrf/tests/RS_ZVR_1.20_beta_f.s2p",
+          "sha256": "6c2fcd7f899b7905742f0c25ad46f58318408913796c7684f6c08e58c6c4f2fa",
+          "size": 771
+        },
+        {
+          "path": "skrf/tests/Clarity_example.S2P",
+          "sha256": "00e503eebf5ad3aae2b95f4a272a3d56235e4329e5f8387588db17e55e430b78",
+          "size": 6728
+        },
+        {
+          "path": "skrf/tests/hfss_19.2.s10p",
+          "sha256": "529690b08ea82d546135e9030d44564a2ceaa0b4e7cfed520dee3c1e4000f91f",
+          "size": 53926
+        },
+        {
+          "path": "skrf/tests/cst_example_6ports_V2.ts",
+          "sha256": "bc3af2f33edc0a93863050c0ab6156b4a5178b4c40d02e50d928996fc2729e99",
+          "size": 1286336
+        },
+        {
+          "path": "skrf/tests/thru.s2p",
+          "sha256": "283c848b8f0119461960ee40b4f19ff804ca83d5d1f3a0f60892c3b093a44cc1",
+          "size": 235
+        },
+        {
+          "path": "skrf/tests/fet.s2p",
+          "sha256": "64beec884bcb84d15e1f3fb60f4035acbd7e3c8f216a7f5baf8879efeca18ecd",
+          "size": 17600
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_1.ts",
+          "sha256": "ea238f3677656091adaa9075dc17fccfcab0cec193e993d664b7332e4a8a436a",
+          "size": 145
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_2.ts",
+          "sha256": "ed5eeb71d7cfd0044596f5e7cc7d266ad1911c2f9d9b80224182024b32e4579a",
+          "size": 163
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_3.ts",
+          "sha256": "c2402a8a88a8cda71ae587b4be4d26941344f9a4bdbb49aa5d0c320d914d546e",
+          "size": 301
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_4.ts",
+          "sha256": "565c04924301fd61732df656aef44c891b91479be7d2dde360ed86650c8640e2",
+          "size": 409
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_5.ts",
+          "sha256": "1fdabf6abc2c76d4e957d502f52547009977c88ce98ff0e6fda77fe4c329890f",
+          "size": 746
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_6.ts",
+          "sha256": "ba7048727f8b59123f9d5e061a20a56b4020f016793a0adc60a329cc1462e08e",
+          "size": 664
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_7.ts",
+          "sha256": "7cc9259eef3a5e75d2078394a1cab15fc82f4057d7e159a71972ec30d330d4b0",
+          "size": 238
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_8.s1p",
+          "sha256": "c4cad2ddd4ec6bdced065a438d6f0545762bd8ab451c2d3792f719ed49baf361",
+          "size": 104
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_9.s1p",
+          "sha256": "ba0b4513022248d70f356a833a31fd8444501f3ae840b276c2f6864c0f170ec2",
+          "size": 152
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_10.ts",
+          "sha256": "7cc9259eef3a5e75d2078394a1cab15fc82f4057d7e159a71972ec30d330d4b0",
+          "size": 238
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_11.s2p",
+          "sha256": "9d6dccc124b814aed213cfd916df90d6461581cbb848b0e7b66886f91db5d57b",
+          "size": 160
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_12.ts",
+          "sha256": "9c0962326cc8c494a14def238caf299d193284c35aa7fc4c348322643dd17577",
+          "size": 346
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_12_g.ts",
+          "sha256": "66da73a3e83e7cdc7263a7116fb605cd915bdef39fee1d8db3c015f5609de5f5",
+          "size": 378
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_13.s2p",
+          "sha256": "0d65d37a20b75ea9ac188153c099af486b03642c2d003419796ae5abf8e3799d",
+          "size": 324
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_14.s4p",
+          "sha256": "38230e0ddceec3ad89f7256418e7e42591db8766a27707e322cb35ef475473de",
+          "size": 814
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_16.ts",
+          "sha256": "96b7c83ab075b2b3a83b396274c6970db7889c9925964af20c368ff721569659",
+          "size": 574
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_17.ts",
+          "sha256": "a9c775d73c96295cd54aa4d61afa1fd69dc18afaf998a9d6574c904a8fed31ca",
+          "size": 384
+        },
+        {
+          "path": "skrf/io/tests/ts/ex_18.s2p",
+          "sha256": "302db4d274c42a3d593d9b4dad0febbfdf9ee498f5bdff1411e99bffaeebe7d2",
+          "size": 258
+        },
+        {
+          "path": "skrf/io/tests/ts/ansys.ts",
+          "sha256": "921319ecb638261cb5d53c520417debe921305ea6212ab7c0ba8a412e4eaa116",
+          "size": 1095
+        },
+        {
+          "path": "skrf/io/tests/HFSS_2019R2/test_multiport.s9p",
+          "sha256": "b47f6fa90de1416bd954bffba89b3e8d532e1d310f35bee6e6bac27b9715501f",
+          "size": 22214
+        },
+        {
+          "path": "skrf/io/tests/HFSS_2019R2/test_multiport.s12p",
+          "sha256": "59ee8f27fe888d10e6792a5cc11b8ad34b9ee7dbdd29d79fdde24c4543858c73",
+          "size": 36438
+        }
+      ]
     }
   ]
 }
