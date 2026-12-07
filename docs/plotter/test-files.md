@@ -101,6 +101,13 @@ The owner's own measurements from a Rohde & Schwarz RTB2004 (firmware 02.202), s
 | `WFMSS01.CSV`, `WFMSS02.CSV` | The scope's CSV: header `in s,C2 in V`, then time and volts (`-2.116E-07,8.48633E-01`); 01 is 39.9 MB, 02 is 1258 rows |
 | `WFMSS01–04.BXM` + `.BIN` | 16-bit ADC codes, little-endian; 01, 03, 04 are 20 M samples (40 MB), 02 is 1258 samples and the same capture as `WFMSS02.CSV` |
 | `WFMSS01–27.FXM` + `.FLT` | 32-bit floats in volts, little-endian, 10 M samples (40 MB) each, at 1.25 GSa/s |
+| `WFMSS01_VIS.CSV` (owner, 2026-12-07) | Two channels in one CSV (the scope exports several channels only as CSV): header `in s,C3 in V,C4 in V`, 125 000 rows, −300 µs to +300 µs (4.8 ns step), the visible part of the screen; 5.1 MB |
+
+The same folder holds the owner's **R&S HMC8012** multimeter logs (owner, 2026-12-07), read by exact path only and never copied into the repo:
+
+| Files | What |
+|---|---|
+| `B0.CSV` (3.4 MB), `A0.CSV` (3.4 MB) | `"Rohde&Schwarz HMC8012 -Log-File"`, `"Date:"; 2026-12-05`, `"Start Time:"; 23:18:38` / `"Stop Time:"; 14:13:11` (B0 runs about 39 h, past midnight twice, with one date), `"Measurement Settings:"` with `#ADC Rate;Slow`, `#AC Filter;------`, `#Input Imp.;10M`, `"Logging Settings:"` with `#Mode;Unlimited`, `#Logging Interval[s];1.000`, `"Actual Count:";140074        ;` (padded with spaces and a trailing `;`), then the column line in quotes with a trailing `;`: `"DCV[V];Flag;Timestamp";`, and rows `-2.997893;Overrange ;23:18:38:997` (decimal point; the flag `Overrange ` with a trailing space on rows whose value is a number, or empty: `-2.313191;;14:13:08:996`); A0: 141 046 rows from 14:59:32, no flags at its start |
 
 What the coordinator found on 2026-12-06 (N1a confirms the rest from R&S's documentation):
 
