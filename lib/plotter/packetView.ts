@@ -5,7 +5,7 @@
  */
 
 import type { AxisDomain } from './layout';
-import { mapPxToValue } from './layoutMap';
+import { pxToFigureX } from './layoutMap';
 import type { DecodedFrame } from './decoders';
 import type { ProtocolDecoderConfig, ProtocolKind } from './types';
 
@@ -89,8 +89,8 @@ export function packetRibbonAt(
   if (k < 0 || k >= rows.length) return null;
   const y0 = sub.y + PILL_TOP + k * (PILL_H + PILL_GAP);
   if (py > y0 + PILL_H) return null;
-  const t = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
-  const tol = Math.abs(mapPxToValue(px + PILL_MIN_W, layout.xDomain, sub.x, sub.width) - t);
+  const t = pxToFigureX(px, layout.xDomain, sub);
+  const tol = Math.abs(pxToFigureX(px + PILL_MIN_W, layout.xDomain, sub) - t);
   return { decoderId: rows[k].id, t, tol };
 }
 

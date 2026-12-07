@@ -95,3 +95,10 @@ trace; parity rows `histogramMulti`, `eyeMulti`; validateFigure.ts `histogram.mo
 - Words `plotter.multi.*` in `lib/ui/i18n/plotterMulti.ts` (EN, NB; `lib/ui/i18nRegister/plotterMulti.ts`); styles
   `styles/PlotterMulti.module.css`. Tests `lib/plotter/multiTrace.test.ts`; harness `ui-multi.mjs` (areas `multi`,
   `multinb`).
+- F1 (notes-F1.md): each lane on its own axes. eyeLanes.ts sets `SubplotRect.xPer` (its X per figure X, the first
+  lane's) and takes `subplotConfigs[k].yLeftLim` (lane 0 also the figure's); layoutMap.ts `figureXToPx`, `pxToFigureX`,
+  `laneValueX` map X in every pointer, cursor, marker and overlay path (identity outside eye lanes); badges.ts reads the
+  hover X on the lane's own axis under it; engine.ts and displayOverlay.ts draw a V cursor in each lane; cursors.ts hit
+  tests by lane and `findNearestAnalogSubplotAtY(py, layout, px)`; core.ts hover takes the lane under both px and py.
+  A legend per lane: interaction.ts `eyeLegendLanes`, `computeLegendBox(…, only)`; `SceneFigure.laneLegends` (lanes
+  after the first, `subplot`), drawn by displayPlot.ts, TikZ and matplotlib; the drag moves the first (one offset).

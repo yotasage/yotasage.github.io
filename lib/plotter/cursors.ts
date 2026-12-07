@@ -4,7 +4,7 @@
  */
 
 import type { PlotLayout, SubplotRect } from './layout';
-import { mapPxToValue, mapValueToPx } from './layoutMap';
+import { mapPxToValue, mapValueToPx, pxToFigureX, figureXToPx } from './layoutMap';
 import { CursorState, PlotCursorItem, PlotThemeTokens, TraceInfo } from './types';
 
 export const DEFAULT_Y1_COLOR = '#d97706';
@@ -31,17 +31,21 @@ export interface CursorHitResult {
   yAxis: 'left' | 'right';
 }
 
-/** Find the analog subplot at vertical coordinate py, or the nearest analog subplot when in a gap. */
-export function findNearestAnalogSubplotAtY<T extends TraceInfo>(py: number, layout: PlotLayout<T>): SubplotRect<T> | null {
+/**
+ * Find the analog subplot at vertical coordinate py, or the nearest analog subplot when in a gap. With `px` (F1: eye
+ * lanes side by side share their rows) the horizontal distance counts too.
+ */
+export function findNearestAnalogSubplotAtY<T extends TraceInfo>(py: number, layout: PlotLayout<T>, px?: number): SubplotRect<T> | null {
   const analog = layout.subplots.filter((s) => s.kind === 'analog');
   if (analog.length === 0) return null;
+  const dx = (sub: SubplotRect<T>) => (px === undefined ? 0 : px < sub.x ? sub.x - px : px > sub.x + sub.width ? px - sub.x - sub.width : 0);
   for (const sub of analog) {
-    if (py >= sub.y && py <= sub.y + sub.height) return sub;
+    if (py >= sub.y && py <= sub.y + sub.height && dx(sub) === 0) return sub;
   }
   let best = analog[0];
   let bestDist = Infinity;
   for (const sub of analog) {
-    const dist = py < sub.y ? sub.y - py : py - (sub.y + sub.height);
+    const dist = Math.max(0, py < sub.y ? sub.y - py : py - (sub.y + sub.height)) + dx(sub);
     if (dist < bestDist) {
       bestDist = dist;
       best = sub;
@@ -230,11 +234,16 @@ export function hitTestAnyCursor(
         };
       }
     } else if (firstTime && lastTime) {
-      if (py < firstTime.y - 6 || py > lastTime.y + lastTime.height + 6) continue;
+      // F1: an eye lane shows the cursor in its own range (the lane under the pointer); else one line over every lane.
+      const lane = firstTime.xPer !== undefined ? timeSubplots.find((s) => px >= s.x - 6 && px <= s.x + s.width + 6 && py >= s.y - 6 && py <= s.y + s.height + 6) : firstTime;
+      if (!lane) continue;
+      const top = lane.y;
+      const bottom = lane === firstTime ? lastTime.y + lastTime.height : lane.y + lane.height;
+      if (py < top - 6 || py > bottom + 6) continue;
       if (cur.value < layout.xDomain.min || cur.value > layout.xDomain.max) continue;
-      const cx = mapValueToPx(cur.value, layout.xDomain, firstTime.x, firstTime.width);
+      const cx = figureXToPx(cur.value, layout.xDomain, lane);
       const tagHalfW = Math.max(12, cur.label.length * 4 + 8);
-      const onPill = py >= firstTime.y - 4 && py <= firstTime.y + 18 && Math.abs(px - cx) <= tagHalfW;
+      const onPill = py >= top - 4 && py <= top + 18 && Math.abs(px - cx) <= tagHalfW;
       const d = onPill ? 0 : Math.abs(px - cx);
       if (d <= tolerancePx && (!best || d < best.dist)) {
         best = {
@@ -311,7 +320,7 @@ export function createCursorAtPointer(
       (s) => s.kind !== 'fft' && px >= s.x && px <= s.x + s.width && py >= s.y && py <= s.y + s.height
     );
     if (!sub) return null;
-    const xVal = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+    const xVal = pxToFigureX(px, layout.xDomain, sub);
     const newCursor: PlotCursorItem = {
       id: `cur_v_${uid}`,
       orientation: 'v',

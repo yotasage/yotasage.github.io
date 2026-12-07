@@ -108,8 +108,9 @@ export function eyeLanesLayout(inp: EyeLanesInput): Pick<PlotLayout, 'xDomain' |
       hi = fold.yMax;
     }
     let pad = AUTO_Y_PAD;
-    const yl = figure.yLeftLim;
-    if (k === 0 && yl && Number.isFinite(yl[0]) && Number.isFinite(yl[1]) && yl[1] > yl[0]) {
+    // F1: each lane's own Y zoom (`subplotConfigs[k].yLeftLim`, as a time plot's lanes); the first also takes the figure's.
+    const yl = figure.subplotConfigs?.[k]?.yLeftLim ?? (k === 0 ? figure.yLeftLim : null);
+    if (yl && Number.isFinite(yl[0]) && Number.isFinite(yl[1]) && yl[1] > yl[0]) {
       lo = yl[0];
       hi = yl[1];
       pad = 0;
@@ -141,6 +142,7 @@ export function eyeLanesLayout(inp: EyeLanesInput): Pick<PlotLayout, 'xDomain' |
       yRightLabel: '',
       ...(yLeftLabel !== yLabelRaw ? { yLeftLabelRaw: yLabelRaw } : {}),
       xDomain,
+      xPer: xMax / firstMax,
       xLabel,
       ...(xLabel !== xLabelRaw ? { xLabelRaw } : {}),
       eyeLane: lane,

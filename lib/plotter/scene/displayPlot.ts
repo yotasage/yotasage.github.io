@@ -14,7 +14,7 @@ import type { MarkerShape } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
 import { spectrogramItems } from './displaySpec';
-import { type SceneFigure, type SceneFont, type SceneSeries, type SceneSubplot, fontCss } from './figure';
+import { type SceneFigure, type SceneFont, type SceneLegend, type SceneSeries, type SceneSubplot, fontCss } from './figure';
 
 /** Shared by every X-Y lane (its visited map is reused). */
 const XY_REDUCER = new XYReducer();
@@ -572,8 +572,11 @@ function insetItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void
 }
 
 export function legendItems(fig: SceneFigure, out: DisplayItem[]): void {
-  const lg = fig.legend;
-  if (!lg) return;
+  // F1: several eye lanes have a legend each.
+  for (const lg of [fig.legend, ...(fig.laneLegends ?? [])]) if (lg) legendBoxItems(fig, lg, out);
+}
+
+function legendBoxItems(fig: SceneFigure, lg: SceneLegend, out: DisplayItem[]): void {
   const theme = fig.theme;
   const box = lg.box;
   const font = lg.font;

@@ -15,7 +15,7 @@ import {
   resolveSpanBounds,
 } from './interaction';
 import type { PlotLayout } from './layout';
-import { mapValueToPx } from './layoutMap';
+import { mapValueToPx, figureXToPx } from './layoutMap';
 import { MONO_FONT, roundedRectPath } from './render/ctx';
 import {
   type SiteShade,
@@ -142,7 +142,7 @@ export function drawMarkersAndAnnotations(
     const sub = layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
     if (!sub || sub.kind !== 'analog') continue;
     const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(m.x, layout.xDomain, sub);
     const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     if (px < sub.x - 4 || px > sub.x + sub.width + 4 || py < sub.y - 4 || py > sub.y + sub.height + 4) {
       continue;
@@ -251,7 +251,7 @@ export function drawMarkersAndAnnotations(
     const sub = layout.subplots.find((s) => s.index === ann.subplot) ?? layout.subplots[0];
     if (!sub || sub.kind !== 'analog') continue;
     const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const px = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(ann.x, layout.xDomain, sub);
     const py = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
     const isSelected = isItemSelected(overlay, 'annotation', ann.id);
 
@@ -298,7 +298,7 @@ export function drawMarkersAndAnnotations(
         ctx.fillText(ln, textX, startY + (idx + 0.5) * lineH);
       });
     } else {
-      const px2 = mapValueToPx(ann.x2 ?? ann.x, layout.xDomain, sub.x, sub.width);
+      const px2 = figureXToPx(ann.x2 ?? ann.x, layout.xDomain, sub);
       const py2 = mapValueToPx(ann.y2 ?? ann.y, yDom, sub.y, sub.height, true);
       const col = ann.color || theme.fg;
       const fontSize = ann.fontSize ?? 11;
@@ -382,8 +382,8 @@ export function drawDynamicAndSelectedSpans(
     ctx.clip();
 
     if (span.orientation === 'v') {
-      const px0 = mapValueToPx(min, layout.xDomain, sub.x, sub.width);
-      const px1 = mapValueToPx(max, layout.xDomain, sub.x, sub.width);
+      const px0 = figureXToPx(min, layout.xDomain, sub);
+      const px1 = figureXToPx(max, layout.xDomain, sub);
       const left = Math.min(px0, px1);
       const rw = Math.abs(px1 - px0);
 
@@ -478,7 +478,7 @@ export function drawCursorSnapDots(
       layout.subplots[0];
     if (!sub || sub.kind !== 'analog') return;
     const yDom = trace.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const px = mapValueToPx(xVal, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(xVal, layout.xDomain, sub);
     const py = mapValueToPx(y, yDom, sub.y, sub.height, true);
     if (py < sub.y || py > sub.y + sub.height) return;
 
@@ -531,9 +531,9 @@ export function drawTransientOverlays(
     const sub = layout.subplots.find((s) => s.index === d.subplot) ?? layout.subplots[0];
     if (sub && sub.kind === 'analog') {
       const yDom = d.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-      const x1 = mapValueToPx(d.x, layout.xDomain, sub.x, sub.width);
+      const x1 = figureXToPx(d.x, layout.xDomain, sub);
       const y1 = mapValueToPx(d.y, yDom, sub.y, sub.height, true);
-      const x2 = mapValueToPx(d.x2, layout.xDomain, sub.x, sub.width);
+      const x2 = figureXToPx(d.x2, layout.xDomain, sub);
       const y2 = mapValueToPx(d.y2, yDom, sub.y, sub.height, true);
       ctx.save();
       ctx.strokeStyle = theme.select;
@@ -640,8 +640,8 @@ export function drawTransientOverlays(
     const sd = overlay.spanDraft;
     const sub = layout.subplots.find((s) => s.index === sd.subplot && s.kind === 'analog') ?? layout.subplots[0];
     if (sub) {
-      const px0 = mapValueToPx(sd.x0, layout.xDomain, sub.x, sub.width);
-      const px1 = mapValueToPx(sd.x1, layout.xDomain, sub.x, sub.width);
+      const px0 = figureXToPx(sd.x0, layout.xDomain, sub);
+      const px1 = figureXToPx(sd.x1, layout.xDomain, sub);
       const left = Math.min(px0, px1);
       const rw = Math.abs(px1 - px0);
       ctx.save();

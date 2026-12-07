@@ -173,7 +173,7 @@ Module map: [modules-page-spec.md](modules-page-spec.md).
 - usePlotHost.ts is at 40.9 kB (budget 40 kB = 40 960 B): N7b added only `shownLayout` and the `specPending` change
   in `present`; the spec wait lives in hostEyePrep.ts. core.ts: one call in `answerHover`.
 - `figure.yLeftScale` is the figure's: a log frequency axis stays log after going back to Line mode (the Y axis's own
-  switch turns it back).
+  switch turns it back). Fixed in F1 (notes-F1.md: `spectrogram.freqScale`).
 
 ### Checks
 

@@ -47,3 +47,8 @@ split from [modules-page.md](modules-page.md) to keep it under 40 kB. Engine: `l
 - Words `plotter.spec.*`, `plotter.harm.*` in `lib/ui/i18n/plotterSpec.ts` (EN and NB, registered by
   `lib/ui/i18nRegister/plotterSpec.ts`, out of the first load: ui-lazy.mjs); the waits `specMake`, `spectrogram`,
   `harmonics` in plotterWaits.ts / plotterWaitsNb.ts; styles `styles/PlotterSpec.module.css`.
+- F1: the frequency axis's scale is `spectrogram.freqScale` ([specScale.ts](../../lib/plotter/specScale.ts): `specFreqLog`,
+  `yLeftLogShown`, `yLeftScalePatch`; layout.ts reads it in Spectrogram mode), so `yLeftScale` stays the time plot's; the
+  dock's Frequency axis, the toolbar's and phone menu's Log Y and the axis popover set the axis shown. session.ts
+  `applyChange`: entering or leaving the mode drops the left Y zoom (`crossesSpectrogram`). validateFigure.ts opens a
+  pre-F1 spectrogram with `yLeftScale: 'log'` as `freqScale: 'log'` and a linear time plot. notes-F1.md.

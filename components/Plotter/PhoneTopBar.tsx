@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import type { CursorSnapMode, PlotMode } from '../../lib/plotter/types';
+import { yLeftLogShown, yLeftScalePatch } from '../../lib/plotter/specScale';
 import s from '../../styles/PlotterToolbar.module.css';
 import {
   IconActivity,
@@ -211,7 +212,7 @@ export default function PhoneTopBar({ c }: { c: PlotterController }) {
           </Section>
           <Section title={t('plotter.tb.scale')}>
             <Item label={t('plotter.action.logX')} icon={<IconLogScale />} testId="plotter-log-x" pressed={figure.xScale === 'log'} stay onClick={() => sess.updateFigure({ xScale: figure.xScale === 'log' ? 'linear' : 'log' })} />
-            <Item label={t('plotter.action.logY')} icon={<IconLogScale />} testId="plotter-log-y" pressed={figure.yLeftScale === 'log'} stay onClick={() => sess.updateFigure({ yLeftScale: figure.yLeftScale === 'log' ? 'linear' : 'log' })} />
+            <Item label={t('plotter.action.logY')} icon={<IconLogScale />} testId="plotter-log-y" pressed={yLeftLogShown(figure)} stay onClick={() => sess.updateFigure(yLeftScalePatch(figure, yLeftLogShown(figure) ? 'linear' : 'log'))} />
           </Section>
           <Section title={t('plotter.tb.moreEnd')}>
             <Item label={history.undoTitle} icon={<IconUndo />} testId="plotter-undo" disabled={!history.canUndo} stay onClick={history.onUndo} />

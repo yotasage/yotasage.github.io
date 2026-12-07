@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { pickModeTrace } from '../../lib/plotter/layoutMap';
 import type { SpectrogramSummary } from '../../lib/plotter/render/snapshot';
 import { SPEC_MAX_SEGMENT, SPEC_MIN_SEGMENT, SPEC_WINDOWS, SPECTROGRAM_CONFIG_DEFAULTS, SPECTROGRAM_PALETTES } from '../../lib/plotter/specConfig';
+import { specFreqLog, yLeftScalePatch } from '../../lib/plotter/specScale';
 import { specUnitLabel } from '../../lib/plotter/specLookup';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
@@ -50,7 +51,7 @@ export default function SpecControls({ plotHost, traces, figure, onUpdateFigure:
   const used = pickModeTrace(traces, figure);
   const unit = used?.config.unit ?? '';
   const levelUnit = specUnitLabel(cfg.scale, unit);
-  const log = figure.yLeftScale === 'log';
+  const log = specFreqLog(figure);
   const asked = Math.max(1, Math.round(cfg.segment * (1 - cfg.overlap)));
   const raised = summary && summary.hopUsed > asked ? summary.hopUsed : null;
   const range = cfg.range;
@@ -109,7 +110,7 @@ export default function SpecControls({ plotHost, traces, figure, onUpdateFigure:
           testId={`${id}-freq`}
           ariaLabel={t('plotter.spec.freqAxis')}
           value={log ? 'log' : 'linear'}
-          onChange={(v) => up({ yLeftScale: v, yLeftLim: null })}
+          onChange={(v) => up(yLeftScalePatch(figure, v))}
           options={[['linear', t('plotter.spec.linear')], ['log', t('plotter.spec.log')]] as const}
         />
       </Field>

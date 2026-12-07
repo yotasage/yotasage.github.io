@@ -26,6 +26,7 @@ import {
   zoomBack,
   zoomForward,
 } from './history';
+import { withSpectrogramMode } from './specScale';
 import { FigureView, documentFigure, emptyView, sameView, splitFigurePatch, viewOfFigure, withView } from './figureView';
 import type { CursorState, FigureConfig, TraceConfig } from './types';
 
@@ -167,6 +168,8 @@ function applyChange(fig: FigureState, change: DocChange): { doc: PlotDocument; 
     const figure = documentFigure(next.figure);
     return { doc: figure === next.figure ? next : { ...next, figure }, view: null };
   }
+  // F1: entering or leaving Spectrogram mode turns the left Y axis from values into frequency (or back).
+  change = withSpectrogramMode(doc.figure, change);
   const split = splitFigurePatch(change, withView(doc.figure, fig.view));
   const keys = Object.keys(split.doc);
   if (keys.length === 0) return { doc, view: split.view };

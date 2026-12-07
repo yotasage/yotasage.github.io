@@ -96,6 +96,7 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
       if (s.fftXDomain !== undefined) out.fftXDomain = s.fftXDomain ? domainCopy(s.fftXDomain) : null;
       // N5: an eye lane's own X axis.
       if (s.xDomain) out.xDomain = domainCopy(s.xDomain);
+      if (s.xPer !== undefined) out.xPer = s.xPer;
       if (s.xLabel !== undefined) out.xLabel = s.xLabel;
       if (s.xLabelRaw !== undefined) out.xLabelRaw = s.xLabelRaw;
       return out;

@@ -93,7 +93,7 @@ diagrams of several traces in lanes of their own. Module map: [modules-page-eye.
   plot drew `b`; earlier than N5). Ticking or choosing a trace sets `traceId` and ends it; the harness chooses the first
   trace explicitly. Backlog candidate.
 - Pointer readouts, cursors and the Y zoom of the eye's lanes after the first use the first lane's X axis and Y limits
-  (the eye has no cursors of its own; a zoom is the same share of every lane's X range).
-- The legend is one for the figure (in the first lane), not one per lane.
+  (the eye has no cursors of its own; a zoom is the same share of every lane's X range). Fixed in F1 (notes-F1.md).
+- The legend is one for the figure (in the first lane), not one per lane. F1: a legend per lane.
 - The opening finder (O2a) gave `atEdge` for NRZ data with 13 or fewer samples per bit and 1-sample edges in the unit
   test (20 samples per bit found the opening); not changed here.

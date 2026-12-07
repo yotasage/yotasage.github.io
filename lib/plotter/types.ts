@@ -24,7 +24,7 @@ export type PlotMode =
 /**
  * N7a: the spectrogram mode (spectrogram.ts): the STFT's window, segment and overlap, the scale, how the segments of a
  * column are reduced, the colour map and the colour range in dB (null: auto from the raster's percentiles). The
- * frequency span is the left Y axis (its limits; log with `yLeftScale`).
+ * frequency span is the left Y axis (its limits; log with `freqScale`, F1: the time plot keeps its own `yLeftScale`).
  */
 export interface SpectrogramConfig {
   window: ResolvedWindowKind;
@@ -37,6 +37,8 @@ export interface SpectrogramConfig {
   range: [number, number] | null;
   /** N7b: the trace shown (null or absent: the first visible one, as Histogram and Eye). */
   traceId?: string | null;
+  /** F1: the frequency axis's scale (absent: linear), apart from the time plot's `yLeftScale` (specScale.ts). */
+  freqScale?: 'linear' | 'log';
 }
 
 export type PlotThemeId =

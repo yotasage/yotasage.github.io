@@ -7,7 +7,7 @@
 
 import { formatDigitalValue } from '../../waveforms/vcd';
 import type { PlotLayout, SubplotRect } from '../layout';
-import { mapPxToValue, mapValueToPx } from '../layoutMap';
+import { mapPxToValue, mapValueToPx, pxToFigureX, figureXToPx } from '../layoutMap';
 import { traceLength, traceNearestIndex, traceSampleAt, traceTimeAt, traceValueAt } from '../traceData';
 import type { CursorSnapMode, ResolvedTrace, TraceInfo } from '../types';
 
@@ -56,7 +56,7 @@ function closestSampleOnTrace(
   const n = traceLength(tr);
   if (n === 0) return null;
   const yDom = tr.config.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-  const targetX = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+  const targetX = pxToFigureX(px, layout.xDomain, sub);
 
   // Search a local window around the nearest X index for accuracy & speed on large arrays
   const centerIdx = traceNearestIndex(tr, targetX);
@@ -73,7 +73,7 @@ function closestSampleOnTrace(
     const xv = traceTimeAt(tr, i);
     const yv = traceValueAt(tr, i);
     if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
-    const spx = mapValueToPx(xv, layout.xDomain, sub.x, sub.width);
+    const spx = figureXToPx(xv, layout.xDomain, sub);
     const spy = mapValueToPx(yv, yDom, sub.y, sub.height, true);
     const d = Math.hypot(spx - px, spy - py);
     if (d < bestDist) {
@@ -119,7 +119,7 @@ export function snapPointToTrace(
   const clampedPx = Math.max(clampedSub.x, Math.min(clampedSub.x + clampedSub.width, px));
   const clampedPy = Math.max(clampedSub.y, Math.min(clampedSub.y + clampedSub.height, py));
 
-  const freeX = mapPxToValue(clampedPx, layout.xDomain, clampedSub.x, clampedSub.width);
+  const freeX = pxToFigureX(clampedPx, layout.xDomain, clampedSub);
   const freeY = mapPxToValue(clampedPy, clampedSub.yLeft, clampedSub.y, clampedSub.height, true);
 
   if (snapMode === 'free' || clampedSub.kind === 'digital' || layout.isHistogram || layout.isXY) {
@@ -170,7 +170,7 @@ export function snapPointToTrace(
         return {
           x: sx,
           y: sy,
-          px: mapValueToPx(sx, layout.xDomain, targetSub.x, targetSub.width),
+          px: figureXToPx(sx, layout.xDomain, targetSub),
           py: mapValueToPx(sy, yDom, targetSub.y, targetSub.height, true),
           traceId: targetTrace.config.id,
           traceLabel: targetTrace.config.label,
@@ -277,7 +277,7 @@ export function hitTestTrace(
     return first ? { trace: first, subplot: sub, distPx: 0 } : null;
   }
 
-  const targetX = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+  const targetX = pxToFigureX(px, layout.xDomain, sub);
   let best: TraceHitResult | null = null;
 
   for (const tr of sub.traces) {
@@ -291,9 +291,9 @@ export function hitTestTrace(
 
     let minDist = Infinity;
     for (let i = start; i <= end; i++) {
-      const x0 = mapValueToPx(traceTimeAt(tr, i - 1), layout.xDomain, sub.x, sub.width);
+      const x0 = figureXToPx(traceTimeAt(tr, i - 1), layout.xDomain, sub);
       const y0 = mapValueToPx(traceValueAt(tr, i - 1), yDom, sub.y, sub.height, true);
-      const x1 = mapValueToPx(traceTimeAt(tr, i), layout.xDomain, sub.x, sub.width);
+      const x1 = figureXToPx(traceTimeAt(tr, i), layout.xDomain, sub);
       const y1 = mapValueToPx(traceValueAt(tr, i), yDom, sub.y, sub.height, true);
       const d = pointToSegmentDist(px, py, x0, y0, x1, y1);
       if (d < minDist) minDist = d;

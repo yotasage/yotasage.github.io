@@ -7,7 +7,7 @@
  */
 
 import type { PlotLayout, SubplotRect } from './layout';
-import { mapValueToPx } from './layoutMap';
+import { mapValueToPx, figureXToPx } from './layoutMap';
 import { pointToSegmentDist } from './worker/queries';
 import {
   CursorState,
@@ -82,8 +82,8 @@ export function hitTestCursor(
   const first = layout.subplots[0];
   const last = layout.subplots[layout.subplots.length - 1];
   if (py < first.y - 6 || py > last.y + last.height + 6) return null;
-  const axPx = mapValueToPx(cursors.a, layout.xDomain, first.x, first.width);
-  const bxPx = mapValueToPx(cursors.b, layout.xDomain, first.x, first.width);
+  const axPx = figureXToPx(cursors.a, layout.xDomain, first);
+  const bxPx = figureXToPx(cursors.b, layout.xDomain, first);
   const distA = Math.abs(px - axPx);
   const distB = Math.abs(px - bxPx);
   if (distA <= tolerancePx || distB <= tolerancePx) {
@@ -110,8 +110,8 @@ export function hitTestSpan(
 
     if (sp.orientation === 'v') {
       if (py < sub.y || py > sub.y + sub.height) continue;
-      const pMin = mapValueToPx(min, layout.xDomain, sub.x, sub.width);
-      const pMax = mapValueToPx(max, layout.xDomain, sub.x, sub.width);
+      const pMin = figureXToPx(min, layout.xDomain, sub);
+      const pMax = figureXToPx(max, layout.xDomain, sub);
       const left = Math.min(pMin, pMax);
       const right = Math.max(pMin, pMax);
       if (!sp.followCursors) {
@@ -265,7 +265,7 @@ export function hitTestMarker(
       layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
     if (!sub || sub.kind !== 'analog') continue;
     const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const mx = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const mx = figureXToPx(m.x, layout.xDomain, sub);
     const my = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     if (Math.hypot(px - mx, py - my) <= radiusPx) {
       return { marker: m, handle: 'pin' };
@@ -296,7 +296,7 @@ export function hitTestAnnotation(
       layout.subplots.find((s) => s.index === ann.subplot) ?? layout.subplots[0];
     if (!sub || sub.kind !== 'analog') continue;
     const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const ax = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const ax = figureXToPx(ann.x, layout.xDomain, sub);
     const ay = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
 
     if (ann.kind === 'textbox') {
@@ -311,7 +311,7 @@ export function hitTestAnnotation(
         return { annotation: ann, handle: 'body' };
       }
     } else {
-      const bx = mapValueToPx(ann.x2 ?? ann.x, layout.xDomain, sub.x, sub.width);
+      const bx = figureXToPx(ann.x2 ?? ann.x, layout.xDomain, sub);
       const by = mapValueToPx(ann.y2 ?? ann.y, yDom, sub.y, sub.height, true);
       if (Math.hypot(px - ax, py - ay) <= radiusPx) {
         return { annotation: ann, handle: 'tip' };
@@ -344,15 +344,30 @@ export interface LegendBoxRect {
   outsideTop: boolean;
 }
 
-/** Compute deterministic pixel bounding box of the figure legend (shared by canvas, SVG, PDF & drag hit-test). */
+/**
+ * F1: the eye's lanes when there are several (each has a legend of its own, in its own box, naming its trace; the
+ * figure's legend position and offset apply to each); null otherwise.
+ */
+export function eyeLegendLanes<T extends TraceInfo>(layout: PlotLayout<T>): SubplotRect<T>[] | null {
+  if (!layout.isEye) return null;
+  const lanes = layout.subplots.filter((s) => s.kind === 'analog' && s.xPer !== undefined);
+  return lanes.length > 1 ? lanes : null;
+}
+
+/**
+ * Compute deterministic pixel bounding box of the figure legend (shared by canvas, SVG, PDF & drag hit-test). With
+ * several eye lanes, the first lane's legend, or `only`'s (F1: `eyeLegendLanes`).
+ */
 export function computeLegendBox(
   layout: PlotLayout<TraceInfo>,
   figure: FigureConfig,
-  measureText?: (text: string) => number
+  measureText?: (text: string) => number,
+  only?: SubplotRect<TraceInfo>
 ): LegendBoxRect | null {
   if (!figure.showLegend || figure.legendPos === 'none') return null;
   // One legend over all lanes, grouped by lane (F14): the visible traces of every analog subplot, in lane order.
-  const lanes = layout.subplots.filter((s) => s.kind === 'analog');
+  const eyeLanes = only ? null : eyeLegendLanes(layout);
+  const lanes = only ? [only] : eyeLanes ? [eyeLanes[0]] : layout.subplots.filter((s) => s.kind === 'analog');
   if (lanes.length === 0 && layout.subplots[0]) lanes.push(layout.subplots[0]);
   const groups: { sub: SubplotRect<TraceInfo>; items: TraceInfo[] }[] = [];
   for (const lane of lanes) {

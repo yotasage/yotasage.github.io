@@ -140,7 +140,9 @@ export function layoutBadges(
   const h = input.hover;
   const hit = h ? layout.subplots.find((s) => h.px >= s.x && h.px <= s.x + s.width && h.py >= s.y && h.py <= s.y + s.height) : undefined;
   if (h && hit && hit.kind !== 'fft') {
-    wants.push({ axis: 'x', sub: -1, of: 'hover', text: xText(mapPxToValue(h.px, xDom, hit.x, hit.width)), bg: theme.fg, c: h.px });
+    // F1: an eye lane's own X (its own time, under its own axis); else the figure's X under the lowest lane.
+    const own = hit.xPer !== undefined && hit.xDomain ? hit.xDomain : null;
+    wants.push({ axis: 'x', sub: own ? hit.index : -1, of: 'hover', text: xText(mapPxToValue(h.px, own ?? xDom, hit.x, hit.width)), bg: theme.fg, c: h.px });
     // Histogram, X-Y and eye: the pointer's own Y; time plots: each trace's sample once the core answered.
     if (special) {
       // N7b: Spectrogram mode: the frequency on the left and the level under the pointer on the right (the core's lookup).
@@ -169,9 +171,11 @@ export function layoutBadges(
     const ws = g.map((w) => Math.ceil(measure(w.text)) + 2 * BADGE_PAD);
     const axis = g[0].axis;
     if (axis === 'x') {
-      const pos = spreadAlong(g.map((w) => w.c), ws, first.x - 24, first.x + first.width + 24, BADGE_GAP);
-      const y = last.y + last.height + 2;
-      g.forEach((w, i) => out.push({ axis, sub: -1, of: w.of, text: w.text, bg: w.bg, fg: inkOn(w.bg), x: pos[i] - ws[i] / 2, y, w: ws[i], h: BADGE_H }));
+      const lane = g[0].sub >= 0 ? (layout.subplots.find((s) => s.index === g[0].sub) ?? null) : null;
+      const at = lane ?? first;
+      const pos = spreadAlong(g.map((w) => w.c), ws, at.x - 24, at.x + at.width + 24, BADGE_GAP);
+      const y = lane ? lane.y + lane.height + 2 : last.y + last.height + 2;
+      g.forEach((w, i) => out.push({ axis, sub: lane ? lane.index : -1, of: w.of, text: w.text, bg: w.bg, fg: inkOn(w.bg), x: pos[i] - ws[i] / 2, y, w: ws[i], h: BADGE_H }));
     } else {
       const sub = layout.subplots.find((s) => s.index === g[0].sub);
       if (!sub) continue;

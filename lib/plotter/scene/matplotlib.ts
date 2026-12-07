@@ -645,8 +645,8 @@ function annotations(S: Script): void {
 function legendAndTitle(S: Script): void {
   const f = S.fig;
   const th = f.theme;
-  const lg = f.legend;
-  if (lg && lg.entries.length > 0) {
+  for (const lg of [f.legend, ...(f.laneLegends ?? [])]) {
+    if (!lg || lg.entries.length === 0) continue;
     const handles = lg.entries.map((e) =>
       lg.scatter
         ? `Line2D([], [], ls="none", marker=${mk(e.marker)}, ms=${pt(7)}, color=${pyColour(e.color, '#2563eb')})`

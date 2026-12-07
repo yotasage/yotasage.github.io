@@ -14,7 +14,6 @@ import type { CsvMappingConfig } from '../../lib/plotter/csvMapper';
 import type { PlotDataset } from '../../lib/plotter/data/dataset';
 import { shellOf, withArrays, type DatasetShell } from '../../lib/plotter/data/shell';
 import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
-import type { RawSampleOptions } from '../../lib/waveforms/stream';
 import type { PrecisionSetting } from '../../lib/plotter/data/precision';
 import { splitFigureView, type FigureView } from '../../lib/plotter/figureView';
 import { movedFrames, sameViewLimits } from '../../lib/plotter/render/present';
@@ -32,62 +31,16 @@ import { finiteCursors, finiteView, sameDocFigure } from './hostFinite';
 import { analysisWhat, withWait } from './hostWaits';
 import { waits, type WaitHandle, type WaitWhat } from '../../lib/plotter/waits';
 
-/** What the stage asks a frame for; the view and the document come from the page's latest inputs. */
-export interface FrameAsk {
-  size: { w: number; h: number }; // CSS pixels
-  dpr: number;
-  hoveredTraceId: string | null;
-  cursors?: CursorState;
-}
+import type { DocInputs, FrameAsk, FrameImage, LoadedFile, LoadWatch, Presenter, SkippedNote, StreamLoadOptions } from './hostTypes';
+import { exposeHarness } from './hostHarness';
 
-export type FrameImage = CanvasImageSource & { width: number; height: number };
-
-/**
- * Draws a frame on the base canvas. With `moved`, the frame was drawn for the view `from`: the presenter moves it
- * (`movedFrames`, X and Y, linear or log: U4a) to show `to` until the frame of that view arrives (P3c2, notes-P3a.md §4).
- */
-export type Presenter = (image: FrameImage, layout: LayoutSnapshot, moved?: { from: FigureView; to: FigureView }) => void;
-
-interface DocInputs {
-  figure: FigureConfig;
-  traces: TraceConfig[];
-  waterfallOffset: number | undefined;
-  isSiteDark: SiteShade;
-  lang: 'en' | 'nb'; // O4b: the day marks' weekdays
-}
+export type { DocInputs, FrameAsk, FrameImage, LoadedFile, LoadWatch, Presenter, SkippedNote, StreamLoadOptions } from './hostTypes';
 
 /** No reply to a frame in this long (a refused or lost reply) frees the slot for the next request. */
 const FRAME_LOST_MS = 3000;
 /** Rounds of `whenIdle` (core idle, then the newest frame presented) before it gives up. */
 const IDLE_ROUNDS = 40;
 
-/** Reader options of a streaming load: the precision, an import error's fixes (D29), the dataset a re-read replaces. */
-export interface StreamLoadOptions {
-  precision: PrecisionSetting;
-  decimalComma?: boolean;
-  delimiter?: ',' | ';' | '	';
-  badLines?: 'skip' | 'error';
-  replaceId?: string;
-  /** N1r-b: the data file of an RTB2000 header (or the header of a data file), read with it as one dataset. */
-  companion?: { name: string; data: Blob };
-  /** N1b-1: the import error card's "Read as raw samples" settings. */
-  raw?: RawSampleOptions;
-}
-/** Lines a text file skipped: bad lines, empty lines, the first bad line (1-based; 0 when none). */
-export interface SkippedNote {
-  malformed: number;
-  empty: number;
-  firstLine: number;
-}
-export interface LoadedFile {
-  dataset: DatasetShell;
-  skipped?: SkippedNote;
-}
-export interface LoadWatch {
-  onJob?(job: number): void;
-  onProgress?(p: Extract<Reply, { type: 'loadProgress' }>): void;
-  onPreview?(p: Extract<Reply, { type: 'loadPreview' }>): void;
-}
 
 export class PlotHostLink {
   host: DataHost | null = null;
@@ -691,7 +644,7 @@ export class PlotHostLink {
   }
 
   /** The last presented frame's limits (the harness's `window.__plotter.domains`). */
-  shownDomains(): { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null {
+  shownDomains(): { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]>; xs: Array<[number, number] | null> } | null {
     const l = this.last?.layout;
     return l
       ? {
@@ -699,6 +652,8 @@ export class PlotHostLink {
           y: l.subplots.map((sp) => (sp.kind === 'analog' ? [sp.yLeft.min, sp.yLeft.max] : null)),
           yRight: l.subplots.map((sp) => (sp.kind === 'analog' && sp.yRight ? [sp.yRight.min, sp.yRight.max] : null)),
           boxes: l.subplots.map((sp) => [sp.x, sp.y, sp.width, sp.height]),
+          // F1: an eye lane's own X range (null: the figure's, `x`).
+          xs: l.subplots.map((sp) => (sp.xDomain ? [sp.xDomain.min, sp.xDomain.max] : null)),
         }
       : null;
   }
@@ -819,34 +774,6 @@ export class PlotHostLink {
   }
 }
 
-declare global {
-  interface Window {
-    /** The harness's hook (P3c1): the host's kind and `whenIdle` (scripts/harness/plotter/ui-lib.mjs `frames`). */
-    /** The harness's delay of the autosave restore in ms (ui-onehome.mjs, the reload race F53); unset on the site. */
-    __plotterRestoreDelay?: number;
-    __plotter?: {
-      kind: 'worker' | 'local';
-      whenIdle: () => Promise<void>;
-      frameTimes: () => number[];
-      lowerCap: (bytes: number | undefined) => void;
-      /** The core's hover answer at a canvas point (ui-readouts.mjs compares the axis badges with it, U4b). */
-      hover: (px: number, py: number) => Promise<unknown>;
-      /** The last view animation's ticks, length and whether a gesture ended it (U4b). */
-      anim: () => { started: number; ticks: number; ms: number; cancelled: boolean; skipped: string };
-      /** The shown frame's X limits, each lane's left Y limits (ui-touch.mjs, U5b) and plot boxes in canvas px (X3a). */
-      domains: () => { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null;
-      /** O2d: the document revision last posted and the shown frame's (ui-eye.mjs); O2e: its eye complete. */
-      revs: () => { posted: number; shown: number; eyeComplete: boolean };
-      /** O2e: the data core's longest drain (ms) since the last call. */
-      coreLongest: () => number;
-      /** O3b: a slow machine for the waits' checks (every core job step and read pause takes `ms` more). */
-      slow: (ms: number) => void;
-      /** N4b: a formula's values over a dataset's times, kept nowhere (ui-align.mjs). */
-      formula: (expression: string, datasetId: string, ids: string[]) => Promise<unknown>;
-    };
-  }
-}
-
 /** Opens the host once per page; the page hands it its datasets and document with `setInputs` on every render. */
 export function usePlotHost(): PlotHostLink {
   const link = useMemo(() => new PlotHostLink(), []);
@@ -856,19 +783,7 @@ export function usePlotHost(): PlotHostLink {
     void openDataHost({ forceLocal }).then((host) => {
       if (!live) return host.dispose();
       link.attach(host);
-      window.__plotter = {
-        kind: host.kind,
-        whenIdle: () => link.whenIdle(),
-        frameTimes: () => link.frameMs.splice(0),
-        lowerCap: (b) => { link.testCap = b; },
-        hover: (px, py) => link.hover.ask('click', { px, py, snapMode: 'free', selectedTraceId: null, want: { samples: true, snap: false, hit: false } }, false),
-        anim: () => ({ ...link.animStats }),
-        domains: () => link.shownDomains(),
-        revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown, eyeComplete: link.eyeShownComplete }),
-        coreLongest: () => link.eyePrep.takeLongest(),
-        slow: (ms) => link.host?.post({ v: PROTOCOL_VERSION, type: 'slow', ms }),
-        formula: async (expression, datasetId, datasetIds) => (await link.job({ type: 'formula', expression, datasetId, datasetIds }, 'result')).value,
-      };
+      exposeHarness(link, host);
     });
     return () => {
       live = false;

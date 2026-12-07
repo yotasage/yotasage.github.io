@@ -7,7 +7,7 @@
  */
 import { findSubplotAtPx, hitTestAxisStrip, type SnappedPoint } from '../../lib/plotter/interaction';
 import type { PlotLayout } from '../../lib/plotter/layout';
-import { mapPxToValue } from '../../lib/plotter/layoutMap';
+import { mapPxToValue, pxToFigureX } from '../../lib/plotter/layoutMap';
 import { type CursorSnapMode, type FigureConfig, type PlotMarker } from '../../lib/plotter/types';
 import type { Reply, SnapAnswer } from '../../lib/plotter/worker/protocol';
 import type { PlotHostLink } from './usePlotHost';
@@ -166,7 +166,7 @@ export function contextMenuAt(
   snapped: SnappedPoint | null,
   hitMarkerId: string | undefined
 ): CanvasMenuState {
-  const dataX = snapped ? snapped.x : mapPxToValue(rc.px, layout.xDomain, sub.x, sub.width);
+  const dataX = snapped ? snapped.x : pxToFigureX(rc.px, layout.xDomain, sub);
   const dataY = snapped ? snapped.y : mapPxToValue(rc.py, sub.yLeft, sub.y, sub.height, true);
   const matchTrace = (snapped?.traceId ? g.traces.find((t) => t.config.id === snapped.traceId) : null) ?? g.activeTrace;
   return {

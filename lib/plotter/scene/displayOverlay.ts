@@ -10,7 +10,7 @@ import type { PlotMarker } from '../types';
 import { formatEng } from '../types';
 import { computeMarkerLabelRect } from '../interaction';
 import type { AxisDomain, SubplotRect } from '../layout';
-import { mapValueToPx } from '../layoutMap';
+import { figureXToPx, mapValueToPx } from '../layoutMap';
 import { BADGE_FONT, layoutBadges } from '../render/badges';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { shownColor } from '../traceStyle';
@@ -52,8 +52,8 @@ function cursorSpanItems(fig: SceneFigure, out: DisplayItem[]): void {
   for (const sp of fig.cursorSpans) {
     const s = L.subplots.find((x) => x.index === sp.subplot);
     if (!s || s.kind !== 'analog') continue;
-    const px0 = mapValueToPx(sp.min, L.xDomain, s.x, s.width);
-    const px1 = mapValueToPx(sp.max, L.xDomain, s.x, s.width);
+    const px0 = figureXToPx(sp.min, L.xDomain, s);
+    const px1 = figureXToPx(sp.max, L.xDomain, s);
     const left = Math.min(px0, px1);
     const rw = Math.abs(px1 - px0);
     const fill = sp.color || fig.theme.cursorB;
@@ -73,16 +73,18 @@ function vCursorItems(fig: SceneFigure, showAB: boolean, out: DisplayItem[]): vo
   if (!(showAB || extras.length > 0) || L.isHistogram || L.isXY || time.length === 0) return;
   const first = time[0];
   const last = time[time.length - 1];
-  const topY = first.y;
-  const botY = last.y + last.height;
+  // F1: eye lanes each show a cursor in their own range (as the canvas, engine.ts); else one line over every lane.
+  const columns = first.xPer !== undefined ? time.map((s) => ({ sub: s, topY: s.y, botY: s.y + s.height })) : [{ sub: first, topY: first.y, botY: last.y + last.height }];
   const draw = (c: SceneCursor, color: string) => {
     if (c.value < L.xDomain.min || c.value > L.xDomain.max) return;
     const tag = c.label || c.id.toUpperCase();
-    const px = crisp(mapValueToPx(c.value, L.xDomain, first.x, first.width));
-    out.push(line(px, topY, px, botY, { color, width: 1.5, dash: DASH }));
-    const pillW = Math.max(18, Math.ceil(fig.measure(tag, fontOf(PILL_V))) + 10);
-    out.push({ k: 'rrect', x: px - pillW / 2, y: topY - 1, w: pillW, h: 16, r: 4, fill: color });
-    out.push(text(tag, px, topY + 7, PILL_V, '#ffffff', 'center'));
+    for (const { sub, topY, botY } of columns) {
+      const px = crisp(figureXToPx(c.value, L.xDomain, sub));
+      out.push(line(px, topY, px, botY, { color, width: 1.5, dash: DASH }));
+      const pillW = Math.max(18, Math.ceil(fig.measure(tag, fontOf(PILL_V))) + 10);
+      out.push({ k: 'rrect', x: px - pillW / 2, y: topY - 1, w: pillW, h: 16, r: 4, fill: color });
+      out.push(text(tag, px, topY + 7, PILL_V, '#ffffff', 'center'));
+    }
   };
   if (showAB) {
     const ab = fig.cursors.filter((c) => c.id === 'A' || c.id === 'B');
@@ -102,7 +104,7 @@ function snapDot(fig: SceneFigure, c: SceneCursor, out: DisplayItem[]): void {
   const tr = s.traces.find((t) => t.config.id === smp.traceId);
   if (!tr) return;
   const yDom = smp.axis === 'right' && s.yRight ? s.yRight : s.yLeft;
-  const px = mapValueToPx(c.value, L.xDomain, s.x, s.width);
+  const px = figureXToPx(c.value, L.xDomain, s);
   const py = mapValueToPx(smp.y, yDom, s.y, s.height, true);
   if (py < s.y || py > s.y + s.height) return;
   out.push({ k: 'path', xy: circle(px, py, 5.5), close: true, fill: fig.theme.bg, stroke: { color: smp.color, width: 2.4 } });
@@ -153,7 +155,7 @@ function markerItems(fig: SceneFigure, out: DisplayItem[]): void {
     const s = L.subplots.find((x) => x.index === m.subplot) ?? L.subplots[0];
     if (!s || s.kind !== 'analog') continue;
     const yDom = m.axis === 'right' && s.yRight ? s.yRight : s.yLeft;
-    const px = mapValueToPx(m.x, L.xDomain, s.x, s.width);
+    const px = figureXToPx(m.x, L.xDomain, s);
     const py = mapValueToPx(m.y, yDom, s.y, s.height, true);
     if (px < s.x - 4 || px > s.x + s.width + 4 || py < s.y - 4 || py > s.y + s.height + 4) continue;
     const pin = shownColor(th, m.color || th.cursorA);
@@ -188,7 +190,7 @@ function annotationItems(fig: SceneFigure, out: DisplayItem[]): void {
     const s = L.subplots.find((x) => x.index === ann.subplot) ?? L.subplots[0];
     if (!s || s.kind !== 'analog') continue;
     const yDom = ann.yAxis === 'right' && s.yRight ? s.yRight : s.yLeft;
-    const px = mapValueToPx(ann.x, L.xDomain, s.x, s.width);
+    const px = figureXToPx(ann.x, L.xDomain, s);
     const py = mapValueToPx(ann.y, yDom, s.y, s.height, true);
     const weight = ann.fontWeight === 'normal' ? '400' : '600';
     if (ann.kind === 'textbox') {
@@ -211,7 +213,7 @@ function annotationItems(fig: SceneFigure, out: DisplayItem[]): void {
       const y0 = by + (boxH - lines.length * lineH) / 2;
       lines.forEach((ln, i) => out.push(text(ln, tx, y0 + (i + 0.5) * lineH, font, ann.color || th.fg, align)));
     } else {
-      const px2 = mapValueToPx(ann.x2 ?? ann.x, L.xDomain, s.x, s.width);
+      const px2 = figureXToPx(ann.x2 ?? ann.x, L.xDomain, s);
       const py2 = mapValueToPx(ann.y2 ?? ann.y, yDom, s.y, s.height, true);
       const col = ann.color || th.fg;
       out.push(line(px2, py2, px, py, { color: col, width: 1.8 }));

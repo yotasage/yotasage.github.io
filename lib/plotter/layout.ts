@@ -15,6 +15,7 @@ import { CursorState, EyeConfig, EyeMetrics, FigureConfig, ResolvedTrace, TickFo
 import { cachedEyeFold, eyeFoldNow, type EyeFold, type EyeImageWant } from './worker/eyeFold';
 import { cachedSpectrogram as cachedSpectrogramOf, lastSpectrogram, sameViewSpectrogram, spectrogramNow, specWant, type SpecMade, type SpecWant } from './worker/specCache';
 import { SPEC_MAX_COLS, SPEC_MAX_ROWS, SPECTROGRAM_CONFIG_DEFAULTS } from './specConfig';
+import { specFreqLog } from './specScale';
 import { mapPxToValue, mapValueToPx, pickModeTrace } from './layoutMap';
 import { pickModeTraces } from './modeTraces';
 import { sharedHistograms, type HistTrace } from './histMulti';
@@ -55,6 +56,11 @@ export interface SubplotRect<T extends TraceInfo = ResolvedTrace> {
   fftXDomain?: AxisDomain | null;
   /** N5: a lane's own X axis (the eye's lanes, eyeLanes.ts); absent: the figure's `xDomain`. */
   xDomain?: AxisDomain;
+  /**
+   * F1: an eye lane's X per X of the figure (its range over the first lane's): the figure's X values (zoom, cursors) are
+   * the first lane's and each lane shows them at the same share of its own range (layoutMap.ts `laneValueX`).
+   */
+  xPer?: number;
   xLabel?: string;
   xLabelRaw?: string;
   /** N5: the eye lane's settings and fold (several eye lanes only; not in snapshots). */
@@ -626,7 +632,7 @@ export function computePlotLayout(
       // N7a: frequency from 0 (log: one bin) to half the sample rate.
       const fs = sampleRateOf(subTraces[0]);
       const seg = figure.spectrogram?.segment ?? SPECTROGRAM_CONFIG_DEFAULTS.segment;
-      const yLogSpec = (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log';
+      const yLogSpec = specFreqLog(figure);
       if (fs > 0) {
         yLMin = yLogSpec ? fs / seg : 0;
         yLMax = fs / 2;
@@ -691,7 +697,7 @@ export function computePlotLayout(
 
     const leftPad =
       explicitYL || isHistogram || isSpec || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : AUTO_Y_PAD;
-    const yLeftLog = (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log' && !isDig && !isHistogram;
+    const yLeftLog = isSpec ? specFreqLog(figure) : (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log' && !isDig && !isHistogram;
     const yRemap =
       sIdx === 0 &&
       !yLeftLog &&

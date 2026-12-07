@@ -147,7 +147,7 @@ export function figureFeatures(figure: FigureConfig, traces: readonly ParityTrac
     if (figure.legendPos !== 'outside-top') f.add('shadows');
   }
   if (figure.title.trim()) f.add('title');
-  if (figure.xScale === 'log' || figure.yLeftScale === 'log' || figure.yRightScale === 'log') f.add('logAxes');
+  if (figure.xScale === 'log' || (figure.mode === 'spectrogram' ? figure.spectrogram?.freqScale === 'log' : figure.yLeftScale === 'log') || figure.yRightScale === 'log') f.add('logAxes');
   if (figure.autoDualY) f.add('twinAxes');
   if (transparentBg) f.add('transparent');
   const texts = [figure.title, figure.xLabel, figure.yLeftLabel, figure.yRightLabel, ...visible.map((t) => t.config.label), ...figure.markers.map((m) => m.label), ...figure.annotations.map((a) => a.text)];

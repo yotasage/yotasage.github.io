@@ -11,7 +11,7 @@ import type { SpecMade } from '../worker/specCache';
 import type { ScientificFitResult } from '../curveFit';
 import type { DecodedFrame } from '../decoders';
 import type { EyeMaskResult } from '../eyePersistence';
-import { computeLegendBox, type LegendBoxRect, resolveSpanBounds } from '../interaction';
+import { computeLegendBox, eyeLegendLanes, type LegendBoxRect, resolveSpanBounds } from '../interaction';
 import { type AxisDomain, type PlotLayout, computePlotLayout } from '../layout';
 import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
 import { type DayMark, dayMarks } from '../dayMarks';
@@ -234,6 +234,8 @@ export interface SceneLegend {
   box: LegendBoxRect;
   /** Each entry also shows its marker (scatter, or a marker set). */
   scatter: boolean;
+  /** F1: the eye lane (subplot index) a lane's own legend is in (`SceneFigure.laneLegends`). */
+  subplot?: number;
 }
 
 export interface SceneCursor {
@@ -295,6 +297,8 @@ export interface SceneFigure {
   x: SceneAxis;
   subplots: SceneSubplot[];
   legend: SceneLegend | null;
+  /** F1: with several eye lanes, the legends of the lanes after the first (each in its lane, naming its trace). */
+  laneLegends?: SceneLegend[];
   /** The figure's own items; the page's overlay draws them on screen (with selection), E2's exports from here. */
   annotations: PlotAnnotation[];
   markers: SceneMarker[];
@@ -585,24 +589,34 @@ export function buildFigure(
     return s;
   });
 
-  let legend: SceneLegend | null = null;
   const legendFont: SceneFont = { weight: '500', size: baseFont, family: fam };
   const lf = fontCss(legendFont);
+  const legendOf = (box: LegendBoxRect | null, subplot?: number): SceneLegend | null =>
+    box
+      ? {
+          font: legendFont,
+          box,
+          scatter: figure.mode === 'scatter',
+          entries: box.items.map((it) => ({
+            id: it.config.id,
+            label: it.config.label,
+            color: it.config.color,
+            lineStyle: it.config.lineStyle,
+            marker: it.config.marker,
+          })),
+          ...(subplot !== undefined ? { subplot } : {}),
+        }
+      : null;
   const box = computeLegendBox(layout, figure, (t) => size.measure(t, lf));
-  if (box) {
-    legend = {
-      font: legendFont,
-      box,
-      scatter: figure.mode === 'scatter',
-      entries: box.items.map((it) => ({
-        id: it.config.id,
-        label: it.config.label,
-        color: it.config.color,
-        lineStyle: it.config.lineStyle,
-        marker: it.config.marker,
-      })),
-    };
+  const legend = legendOf(box);
+  // F1: several eye lanes: a legend in each lane naming its trace (the first is `legend`).
+  const eyeLanes = box ? eyeLegendLanes(layout) : null;
+  const laneLegends: SceneLegend[] = [];
+  for (const lane of eyeLanes?.slice(1) ?? []) {
+    const lg = legendOf(computeLegendBox(layout, figure, (t) => size.measure(t, lf), lane), lane.index);
+    if (lg) laneLegends.push(lg);
   }
+  const legendIn = (index: number): LegendBoxRect | null => laneLegends.find((l) => l.subplot === index)?.box ?? box;
 
   // O2c: the eye's mask badge, placed clear of the legend (one rule for the canvas and every export).
   for (const s of subplots) {
@@ -611,7 +625,7 @@ export function buildFigure(
     const text = eyeBadgeText(m);
     const font: SceneFont = { weight: '700', size: 10, family: MONO };
     const w = size.measure(text, fontCss(font)) + 14;
-    s.eye.badge = { text, font, box: placeEyeBadge({ x: s.x, y: s.y, width: s.width, height: s.height }, w, box) };
+    s.eye.badge = { text, font, box: placeEyeBadge({ x: s.x, y: s.y, width: s.width, height: s.height }, w, legendIn(s.index)) };
   }
 
   const hovered: SceneFigure['hovered'] = [];
@@ -649,6 +663,7 @@ export function buildFigure(
     },
     subplots,
     legend,
+    ...(laneLegends.length > 0 ? { laneLegends } : {}),
     annotations: figure.annotations,
     markers: figure.markers.map((m) => ({
       id: m.id,

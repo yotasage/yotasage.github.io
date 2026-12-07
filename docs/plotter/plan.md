@@ -147,6 +147,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | N13 | Canvas editing: draggable reference lines, marquee, group move, align (BL212, BL211) | Not started |
 | N14 | Layers panel (BL217) | Not started |
 | N15 | Multi-figure tabs (BL210) | Not started |
+| F1 | Fixes: N7b's log Y left on the time plot; N5's eye lanes read on the first lane's axes, one legend | **Done** (notes-F1.md: `spectrogram.freqScale`; each lane's own X/Y for hover, cursors, Y zoom; a legend per lane; usePlotHost.ts split) |
 | R1 | Release: page status note, `howto.md`, README, CLAUDE.md, final benchmark | Not started |
 | X2 | Installable app | Deferred (D23, Q10) |
 

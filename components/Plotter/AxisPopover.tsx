@@ -1,5 +1,6 @@
 import { IconX as X } from './PlotterIcons';
 import { FigureConfig } from '../../lib/plotter/types';
+import { yLeftLogShown, yLeftScalePatch } from '../../lib/plotter/specScale';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -44,7 +45,9 @@ export default function AxisPopover({
       ? figure.xScale === 'log'
       : popover.axis === 'yRight'
         ? figure.yRightScale === 'log'
-        : (subCfg?.yLeftScale ? subCfg.yLeftScale === 'log' : figure.yLeftScale === 'log');
+        : figure.mode === 'spectrogram'
+          ? yLeftLogShown(figure)
+          : (subCfg?.yLeftScale ? subCfg.yLeftScale === 'log' : figure.yLeftScale === 'log');
 
   // Typed limits are document edits (architecture §3): X and the first lane's left Y set the home limits (one undo
   // entry, and the view goes to them: one zoom history entry); other axes have no home limit and set the view.
@@ -84,6 +87,10 @@ export default function AxisPopover({
     }
     if (popover.axis === 'yRight') {
       onUpdateFigure({ yRightScale: scale });
+      return;
+    }
+    if (figure.mode === 'spectrogram') {
+      onUpdateFigure(yLeftScalePatch(figure, scale));
       return;
     }
     const nextSubs = {

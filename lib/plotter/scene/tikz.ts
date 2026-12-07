@@ -33,7 +33,7 @@ import {
 } from './code';
 import { specCellFreq, specStops } from './specCode';
 import type { ExportFigure } from './export';
-import type { SceneAxis, SceneFigure, SceneFont, SceneSubplot } from './figure';
+import type { SceneAxis, SceneFigure, SceneFont, SceneSubplot, SceneLegend } from './figure';
 
 /** Points per figure unit: the TikZ figure is laid out 600 units wide, so it is 450 pt (15.9 cm) wide. */
 export const TIKZ_UNITS = 600;
@@ -569,9 +569,8 @@ function overlay(D: Doc, s: SceneSubplot, right: boolean): void {
 }
 
 /** The legend's entries as legend images of the lane's axis, placed where the plot has the legend. */
-function legendOpts(D: Doc, s: SceneSubplot): string[] {
-  const lg = D.fig.legend;
-  if (!lg || lg.entries.length === 0) return [];
+function legendOpts(D: Doc, s: SceneSubplot, lg: SceneLegend): string[] {
+  if (lg.entries.length === 0) return [];
   const th = D.fig.theme;
   const ax = (lg.box.x - s.x) / s.width;
   const ay = 1 - (lg.box.y - s.y) / s.height;
@@ -581,9 +580,7 @@ function legendOpts(D: Doc, s: SceneSubplot): string[] {
   ];
 }
 
-function legendEntries(D: Doc): void {
-  const lg = D.fig.legend;
-  if (!lg) return;
+function legendEntries(D: Doc, lg: SceneLegend): void {
   for (const e of lg.entries) {
     const c = D.c(e.color, '#2563eb');
     const img = lg.scatter ? `only marks, mark=${MARK[e.marker] ?? '*'}, color=${c}` : `draw=${c}, line width=${L(2.2)}${DASH[e.lineStyle] ? `, ${DASH[e.lineStyle]}` : ''}${e.marker !== 'none' ? `, mark=${MARK[e.marker] ?? '*'}, mark options={solid}` : ''}`;
@@ -639,12 +636,14 @@ export function tikzDocument(ef: ExportFigure): string {
   const f = ef.scene;
   const D = new Doc(f);
   if (f.background !== null) D.push(`\\fill[${D.c(f.background, '#ffffff')}] (0pt,0pt) rectangle (${L(f.width)},${L(-f.height)});`);
-  const legendLane = f.legend ? (f.subplots.find((s) => s.kind === 'analog') ?? f.subplots[0]) : undefined;
   for (const s of f.subplots) lane(D, s);
-  if (legendLane && f.legend && f.legend.entries.length > 0) {
+  // F1: several eye lanes have a legend each, in their own lane.
+  for (const lg of [f.legend, ...(f.laneLegends ?? [])]) {
+    const legendLane = lg ? (lg.subplot !== undefined ? f.subplots.find((s) => s.index === lg.subplot) : (f.subplots.find((s) => s.kind === 'analog') ?? f.subplots[0])) : undefined;
+    if (!legendLane || !lg || lg.entries.length === 0) continue;
     D.push('', '% Legend, where the plot has it, above every lane');
-    hiddenAxis(D, legendLane, legendOpts(D, legendLane));
-    legendEntries(D);
+    hiddenAxis(D, legendLane, legendOpts(D, legendLane, lg));
+    legendEntries(D, lg);
     D.push('\\end{axis}');
   }
   if (f.title) {

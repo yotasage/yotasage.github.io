@@ -8,7 +8,7 @@
  */
 
 import type { PlotLayout, SubplotRect } from './layout';
-import { mapValueToPx } from './layoutMap';
+import { mapValueToPx, figureXToPx } from './layoutMap';
 import { CursorState, FigureConfig, PlotThemeTokens, TraceInfo, formatEng, resolvePlotTheme } from './types';
 import {
   CanvasOverlayState,
@@ -60,50 +60,52 @@ export function renderPlotOverlayCanvas(
   if ((showCursors || extraVCursors.length > 0) && !layout.isHistogram && !layout.isXY && timeSubplots.length > 0) {
     const first = timeSubplots[0];
     const last = timeSubplots[timeSubplots.length - 1];
-    const topY = first.y;
-    const botY = last.y + last.height;
+    // F1: eye lanes each show a cursor in their own range (the figure X is the first lane's); else one line over every lane.
+    const columns = first.xPer !== undefined ? timeSubplots.map((s) => ({ sub: s, topY: s.y, botY: s.y + s.height })) : [{ sub: first, topY: first.y, botY: last.y + last.height }];
 
     const drawCursorLine = (id: string, xVal: number, color: string, rawTag: string) => {
       if (xVal < layout.xDomain.min || xVal > layout.xDomain.max) return;
-      const isSelected = selectedCursorIds.has(id);
-      const tag = rawTag || id.toUpperCase();
-      const px = crisp(mapValueToPx(xVal, layout.xDomain, first.x, first.width));
-      ctx.save();
-      if (isSelected) {
+      for (const { sub, topY, botY } of columns) {
+        const isSelected = selectedCursorIds.has(id);
+        const tag = rawTag || id.toUpperCase();
+        const px = crisp(figureXToPx(xVal, layout.xDomain, sub));
+        ctx.save();
+        if (isSelected) {
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.25;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(px, topY);
+          ctx.lineTo(px, botY);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
         ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.25;
-        ctx.lineWidth = 6;
+        ctx.lineWidth = isSelected ? 2.1 : 1.5;
+        ctx.setLineDash(isSelected ? [6, 3] : [5, 3]);
         ctx.beginPath();
         ctx.moveTo(px, topY);
         ctx.lineTo(px, botY);
         ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.setLineDash([]);
+        // Dynamic rounded top handle pill
+        ctx.font = `700 10px ${MONO_FONT}`;
+        const pillW = Math.max(18, Math.ceil(ctx.measureText(tag).width) + 10);
+        ctx.fillStyle = color;
+        roundedRectPath(ctx, px - pillW / 2, topY - 1, pillW, 16, 4);
+        ctx.fill();
+        if (isSelected) {
+          ctx.strokeStyle = theme.fg;
+          ctx.lineWidth = 1.5;
+          roundedRectPath(ctx, px - pillW / 2 - 1, topY - 2, pillW + 2, 18, 5);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, px, topY + 7);
+        ctx.restore();
       }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = isSelected ? 2.1 : 1.5;
-      ctx.setLineDash(isSelected ? [6, 3] : [5, 3]);
-      ctx.beginPath();
-      ctx.moveTo(px, topY);
-      ctx.lineTo(px, botY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      // Dynamic rounded top handle pill
-      ctx.font = `700 10px ${MONO_FONT}`;
-      const pillW = Math.max(18, Math.ceil(ctx.measureText(tag).width) + 10);
-      ctx.fillStyle = color;
-      roundedRectPath(ctx, px - pillW / 2, topY - 1, pillW, 16, 4);
-      ctx.fill();
-      if (isSelected) {
-        ctx.strokeStyle = theme.fg;
-        ctx.lineWidth = 1.5;
-        roundedRectPath(ctx, px - pillW / 2 - 1, topY - 2, pillW + 2, 18, 5);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tag, px, topY + 7);
-      ctx.restore();
     };
 
     if (showCursors) {

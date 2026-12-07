@@ -27,7 +27,7 @@ import {
   resolveSpanBounds,
 } from '../../lib/plotter/interaction';
 import type { AxisDomain, PlotLayout } from '../../lib/plotter/layout';
-import { mapPxToValue } from '../../lib/plotter/layoutMap';
+import { mapPxToValue, pxToFigureX } from '../../lib/plotter/layoutMap';
 import {
   ArrowDraft,
   SelectedCanvasItem,
@@ -351,7 +351,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     }
 
     if (tool === 'textbox' && sub && sub.kind === 'analog') {
-      const xVal = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+      const xVal = pxToFigureX(px, layout.xDomain, sub);
       const yVal = mapPxToValue(py, sub.yLeft, sub.y, sub.height, true);
       const newAnnot: PlotAnnotation = {
         id: `an_${Date.now()}`,
@@ -376,7 +376,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     }
 
     if (tool === 'arrow' && sub && sub.kind === 'analog') {
-      const xVal = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+      const xVal = pxToFigureX(px, layout.xDomain, sub);
       const yVal = mapPxToValue(py, sub.yLeft, sub.y, sub.height, true);
       dragRef.current = {
         kind: 'arrowCreate',
@@ -395,7 +395,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     }
 
     if (tool === 'span' && sub && sub.kind === 'analog') {
-      const xVal = mapPxToValue(px, layout.xDomain, sub.x, sub.width);
+      const xVal = pxToFigureX(px, layout.xDomain, sub);
       dragRef.current = { kind: 'spanCreate', pointerId: e.pointerId, subplotIdx: sub.index, startXVal: xVal, curXVal: xVal };
       spanDraftRef.current = { subplot: sub.index, x0: xVal, x1: xVal };
       canvas?.setPointerCapture(e.pointerId);
@@ -567,9 +567,10 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
     const drag = dragRef.current;
     if (drag) {
       if (drag.kind === 'vCursor') {
-        const first = layout.subplots[0];
-        const clampedPx = Math.max(first.x, Math.min(first.x + first.width, px));
-        const xVal = mapPxToValue(clampedPx, layout.xDomain, first.x, first.width);
+        // F1: in eye lanes the lane nearest the pointer, read on its own X range.
+        const lane = (layout.subplots[0].xPer !== undefined ? findNearestAnalogSubplotAtY(py, layout, px) : null) ?? layout.subplots[0];
+        const clampedPx = Math.max(lane.x, Math.min(lane.x + lane.width, px));
+        const xVal = pxToFigureX(clampedPx, layout.xDomain, lane);
         if ((drag.cursorId === 'a' || drag.cursorId === 'b') && cursors.lockDeltaX) {
           const delta = cursors.b - cursors.a;
           if (drag.cursorId === 'a') onUpdateCursors({ a: xVal, b: xVal + delta });
@@ -586,7 +587,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       }
 
       if (drag.kind === 'hCursor') {
-        const sub = findNearestAnalogSubplotAtY(py, layout);
+        const sub = findNearestAnalogSubplotAtY(py, layout, px);
         if (sub) {
           const clampedPy = Math.max(sub.y, Math.min(sub.y + sub.height, py));
           const dom = drag.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
@@ -649,7 +650,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         const yDom = an.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
         const snap = computeAlignmentSnap(px, py, sub.index, drag.id, figure, layout);
         snapGuidesRef.current = snap.guides;
-        const xVal = mapPxToValue(snap.snappedPx, layout.xDomain, sub.x, sub.width);
+        const xVal = pxToFigureX(snap.snappedPx, layout.xDomain, sub);
         const yVal = mapPxToValue(snap.snappedPy, yDom, sub.y, sub.height, true);
 
         if (drag.kind === 'annotTip') {
@@ -657,7 +658,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         } else if (drag.kind === 'annotTail') {
           history.update({ annotations: figure.annotations.map((a) => (a.id === drag.id ? { ...a, x2: xVal, y2: yVal } : a)) });
         } else if (drag.kind === 'annotBody') {
-          const dx = xVal - mapPxToValue(drag.startPx, layout.xDomain, sub.x, sub.width);
+          const dx = xVal - pxToFigureX(drag.startPx, layout.xDomain, sub);
           const dy = yVal - mapPxToValue(drag.startPy, yDom, sub.y, sub.height, true);
           history.update(
             {
@@ -687,7 +688,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
             yAxis: drag.yAxis,
             x2: drag.startXVal,
             y2: drag.startYVal,
-            x: mapPxToValue(px, layout.xDomain, sub.x, sub.width),
+            x: pxToFigureX(px, layout.xDomain, sub),
             y: mapPxToValue(py, sub.yLeft, sub.y, sub.height, true),
           };
           scheduleOverlayRedraw();
@@ -698,7 +699,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       if (drag.kind === 'spanCreate') {
         const sub = layout.subplots.find((s) => s.index === drag.subplotIdx) ?? layout.subplots[0];
         if (sub) {
-          const curX = mapPxToValue(Math.max(sub.x, Math.min(sub.x + sub.width, px)), layout.xDomain, sub.x, sub.width);
+          const curX = pxToFigureX(Math.max(sub.x, Math.min(sub.x + sub.width, px)), layout.xDomain, sub);
           drag.curXVal = curX;
           spanDraftRef.current = { subplot: drag.subplotIdx, x0: drag.startXVal, x1: curX };
           scheduleOverlayRedraw();
@@ -732,7 +733,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         if (sub && sub.kind === 'analog') {
           const val =
             drag.orientation === 'v'
-              ? mapPxToValue(Math.max(sub.x, Math.min(sub.x + sub.width, px)), layout.xDomain, sub.x, sub.width)
+              ? pxToFigureX(Math.max(sub.x, Math.min(sub.x + sub.width, px)), layout.xDomain, sub)
               : mapPxToValue(Math.max(sub.y, Math.min(sub.y + sub.height, py)), sub.yLeft, sub.y, sub.height, true);
           history.update(
             { spans: figure.spans.map((s) => (s.id === drag.id ? (drag.edge === 'min' ? { ...s, min: val } : { ...s, max: val }) : s)) }
@@ -870,8 +871,8 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
       const sub = layout.subplots.find((s) => s.index === drag.subplotIdx) ?? layout.subplots[0];
       const leftPx = Math.max(sub.x, Math.min(sub.x + sub.width, Math.min(box.x0, box.x1)));
       const rightPx = Math.max(sub.x, Math.min(sub.x + sub.width, Math.max(box.x0, box.x1)));
-      const x0Val = mapPxToValue(leftPx, layout.xDomain, sub.x, sub.width);
-      const x1Val = mapPxToValue(rightPx, layout.xDomain, sub.x, sub.width);
+      const x0Val = pxToFigureX(leftPx, layout.xDomain, sub);
+      const x1Val = pxToFigureX(rightPx, layout.xDomain, sub);
       plotHost.animateNext(); // the zoom box's release animates (design.md §8)
       if (box.xOnly || sub.kind !== 'analog') {
         if (x1Val > x0Val) onUpdateFigure({ xLim: [x0Val, x1Val] });
@@ -894,7 +895,7 @@ export function usePlotCanvasPointer(args: UsePlotCanvasPointerArgs) {
         const newArrow: PlotAnnotation = {
           id: `an_${Date.now()}`,
           kind: 'arrow',
-          x: mapPxToValue(px, layout.xDomain, sub.x, sub.width),
+          x: pxToFigureX(px, layout.xDomain, sub),
           y: mapPxToValue(py, sub.yLeft, sub.y, sub.height, true),
           x2: drag.startXVal,
           y2: drag.startYVal,

@@ -13,7 +13,7 @@ import {
   hitTestSubplotDivider,
 } from '../../lib/plotter/interaction';
 import type { AxisDomain, PlotLayout } from '../../lib/plotter/layout';
-import { mapValueToPx } from '../../lib/plotter/layoutMap';
+import { mapValueToPx, figureXToPx } from '../../lib/plotter/layoutMap';
 import { SnapGuidesOverlay } from '../../lib/plotter/overlayRenderer';
 import {
   CursorState,
@@ -110,7 +110,7 @@ export function computeAlignmentSnap(
   for (const ann of figure.annotations) {
     if (ann.id === excludeId || ann.subplot !== subplotIdx) continue;
     const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const ax = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const ax = figureXToPx(ann.x, layout.xDomain, sub);
     const ay = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
     const dx = Math.abs(px - ax);
     const dy = Math.abs(py - ay);
@@ -127,7 +127,7 @@ export function computeAlignmentSnap(
   for (const mk of figure.markers) {
     if (mk.id === excludeId || mk.subplot !== subplotIdx) continue;
     const yDom = mk.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const mx = mapValueToPx(mk.x, layout.xDomain, sub.x, sub.width);
+    const mx = figureXToPx(mk.x, layout.xDomain, sub);
     const my = mapValueToPx(mk.y, yDom, sub.y, sub.height, true);
     const dx = Math.abs(px - mx);
     const dy = Math.abs(py - my);

@@ -15,7 +15,7 @@ import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMin
 import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
 import { withView } from '../figureView';
 import type { EyeNeeds, PlotLayout } from '../layout';
-import { mapPxToValue } from '../layoutMap';
+import { pxToFigureX } from '../layoutMap';
 import { PacketTable } from '../packets';
 import { canvasFigure, renderPlotBaseCanvas } from '../render/base';
 import { renderMinimap } from '../render/minimap';
@@ -788,8 +788,9 @@ export class DataCore {
     const layout = this.layout;
     const reply: Reply = { v: PROTOCOL_VERSION, type: 'hover', seq: q.seq, x: NaN, samples: null, snap: null, hit: null };
     if (layout && layout.subplots.length > 0) {
-      const sub = layout.subplots.find((s) => q.py >= s.y && q.py <= s.y + s.height) ?? layout.subplots[0];
-      reply.x = mapPxToValue(q.px, layout.xDomain, sub.x, sub.width);
+      // F1: the lane under the pointer (side by side eye lanes share their rows).
+      const sub = layout.subplots.find((s) => q.py >= s.y && q.py <= s.y + s.height && q.px >= s.x && q.px <= s.x + s.width) ?? layout.subplots.find((s) => q.py >= s.y && q.py <= s.y + s.height) ?? layout.subplots[0];
+      reply.x = pxToFigureX(q.px, layout.xDomain, sub);
       if (q.want.samples) {
         // N7b: in Spectrogram mode the level under the pointer (specLookup.ts).
         reply.samples = layout.isSpectrogram ? specHoverSamples(layout, sub, reply.x, q.py) : sampleAllVisibleAtX(this.traces(), reply.x).map((s) => (s.digitalValue === undefined ? { traceId: s.traceId, y: s.y } : { traceId: s.traceId, y: s.y, digitalValue: s.digitalValue }));

@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MutableRefObject } from 'react';
 import { computeMarkerLabelRect } from '../../lib/plotter/interaction';
 import type { PlotLayout } from '../../lib/plotter/layout';
-import { mapValueToPx } from '../../lib/plotter/layoutMap';
+import { mapValueToPx, figureXToPx } from '../../lib/plotter/layoutMap';
 import { MONO_FONT } from '../../lib/plotter/render/ctx';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { FigureConfig, PlotThemeTokens } from '../../lib/plotter/types';
@@ -60,7 +60,7 @@ function boxOf(edit: ItemEdit, figure: FigureConfig, layout: PlotLayout<PageTrac
     const sub = layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
     if (!sub) return null;
     const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(m.x, layout.xDomain, sub);
     const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     const font = `600 10.5px ${MONO_FONT}`;
     const boxW = Math.max(60, measure(font, m.label ?? '') + 12);
@@ -80,7 +80,7 @@ function boxOf(edit: ItemEdit, figure: FigureConfig, layout: PlotLayout<PageTrac
     const fontSize = a.fontSize ?? 11.5;
     const lineH = Math.round(fontSize * 1.35);
     const pad = a.padding ?? 8;
-    const px = mapValueToPx(a.x, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(a.x, layout.xDomain, sub);
     const py = mapValueToPx(a.y, yDom, sub.y, sub.height, true);
     const lines = Math.max(1, (a.text || 'Note').split('\n').length);
     return {
@@ -91,7 +91,7 @@ function boxOf(edit: ItemEdit, figure: FigureConfig, layout: PlotLayout<PageTrac
     };
   }
   const fontSize = a.fontSize ?? 11;
-  const px2 = mapValueToPx(a.x2 ?? a.x, layout.xDomain, sub.x, sub.width);
+  const px2 = figureXToPx(a.x2 ?? a.x, layout.xDomain, sub);
   const py2 = mapValueToPx(a.y2 ?? a.y, yDom, sub.y, sub.height, true);
   return {
     left: px2, top: py2 - 4, bottom: true, centred: true, font: `${weight} ${fontSize}px ${theme.fontFamily}`, fontSize,

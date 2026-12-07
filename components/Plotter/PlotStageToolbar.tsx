@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { keyHint, withKeys, type KeyActionId } from '../../lib/plotter/keys';
 import type { CursorSnapMode, InteractionTool, PlotMode } from '../../lib/plotter/types';
+import { yLeftLogShown, yLeftScalePatch } from '../../lib/plotter/specScale';
 import s from '../../styles/PlotterToolbar.module.css';
 import {
   IconActivity,
@@ -355,11 +356,11 @@ export default function PlotStageToolbar({ c }: { c: PlotterController }) {
       </Group>
 
       <Group label={t('plotter.tb.scale')} testId="plotter-tb-scale">
-        <ToolbarMenu label={t('plotter.tb.scale')} testId="plotter-tb-scale-menu" icon={<IconLogScale />} active={figure.xScale === 'log' || figure.yLeftScale === 'log'}>
+        <ToolbarMenu label={t('plotter.tb.scale')} testId="plotter-tb-scale-menu" icon={<IconLogScale />} active={figure.xScale === 'log' || yLeftLogShown(figure)}>
           <MenuItem role="menuitemcheckbox" checked={figure.xScale === 'log'} testId="plotter-log-x" onSelect={() => sess.updateFigure({ xScale: figure.xScale === 'log' ? 'linear' : 'log' })}>
             {t('plotter.action.logX')}
           </MenuItem>
-          <MenuItem role="menuitemcheckbox" checked={figure.yLeftScale === 'log'} testId="plotter-log-y" onSelect={() => sess.updateFigure({ yLeftScale: figure.yLeftScale === 'log' ? 'linear' : 'log' })}>
+          <MenuItem role="menuitemcheckbox" checked={yLeftLogShown(figure)} testId="plotter-log-y" onSelect={() => sess.updateFigure(yLeftScalePatch(figure, yLeftLogShown(figure) ? 'linear' : 'log'))}>
             {t('plotter.action.logY')}
           </MenuItem>
         </ToolbarMenu>

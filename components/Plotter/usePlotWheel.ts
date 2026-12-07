@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { findSubplotAtPx, hitTestAxisStrip } from '../../lib/plotter/interaction';
 import type { PlotLayout } from '../../lib/plotter/layout';
-import { mapPxToValue } from '../../lib/plotter/layoutMap';
+import { mapPxToValue, pxToFigureX } from '../../lib/plotter/layoutMap';
 import type { FigureConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { panBy, panFraction, wheelDelta, wheelRule, zoomAround, zoomFactor, type WheelOver } from '../../lib/plotter/wheel';
@@ -53,7 +53,8 @@ export function usePlotWheel(opts: {
       const lims = pending.lims;
       if (act.axis === 'x') {
         const d = layout.xDomain;
-        const anchor = mapPxToValue(Math.max(sub.x, Math.min(sub.x + sub.width, px)), d, sub.x, sub.width);
+        // F1: an eye lane after the first reads the pointer on its own X range, in the figure's X (the first lane's).
+        const anchor = pxToFigureX(Math.max(sub.x, Math.min(sub.x + sub.width, px)), d, sub);
         const [lo, hi] = lims.get('x') ?? [d.min, d.max];
         const lim = act.kind === 'zoom' ? zoomAround(lo, hi, anchor, zoomFactor(delta), d.log) : panBy(lo, hi, panFraction(delta), d.log);
         if (!lim) return;

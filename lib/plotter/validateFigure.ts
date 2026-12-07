@@ -414,6 +414,13 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
       range: rg ? [rg[0], rg[1]] : null,
     };
     putter(f.spectrogram)('traceId', c.optRef(`${q}.traceId`, own(sg, 'traceId')));
+    putter(f.spectrogram)('freqScale', c.optPick(`${q}.freqScale`, own(sg, 'freqScale'), SCALES));
+  }
+  // F1: a figure saved before the frequency axis had a scale of its own kept a log frequency axis in `yLeftScale`:
+  // it opens with the same spectrogram, and the time plot linear.
+  if (f.mode === 'spectrogram' && f.yLeftScale === 'log' && f.spectrogram?.freqScale === undefined) {
+    f.spectrogram = { ...(f.spectrogram ?? SPECTROGRAM_CONFIG_DEFAULTS), freqScale: 'log' };
+    f.yLeftScale = 'linear';
   }
   if (g('decoders') !== undefined) f.decoders = c.list(`${p}.decoders`, g('decoders'), L.maxDecoders, (x, q, i) => decoder(c, q, x, i));
   if (g('bookmarks') !== undefined) f.bookmarks = c.list(`${p}.bookmarks`, g('bookmarks'), L.maxBookmarks, (x, q, i) => bookmark(c, q, x, i));

@@ -46,3 +46,29 @@ export function pickModeTrace<T extends { config: { id: string; visible: boolean
   const visible = traces.filter((t) => t.config.visible);
   return (chosen ? visible.find((t) => t.config.id === chosen) : undefined) ?? visible[0] ?? null;
 }
+
+/** A lane's box and, for an eye lane (F1), its own X axis and its X per X of the figure. */
+interface LaneX {
+  x: number;
+  width: number;
+  xDomain?: AxisDomain;
+  xPer?: number;
+}
+
+/**
+ * F1: the pixel of a figure X value in a lane. The figure's X values (zoom, cursors, markers) are the first eye lane's;
+ * an eye lane after it shows them at the same share of its own range. Other lanes: `mapValueToPx` on `xDomain`.
+ */
+export function figureXToPx(v: number, xDomain: AxisDomain, sub: LaneX): number {
+  return sub.xPer !== undefined && sub.xDomain ? mapValueToPx(v * sub.xPer, sub.xDomain, sub.x, sub.width) : mapValueToPx(v, xDomain, sub.x, sub.width);
+}
+
+/** F1: the figure X value at a pixel of a lane (the inverse of `figureXToPx`). */
+export function pxToFigureX(px: number, xDomain: AxisDomain, sub: LaneX): number {
+  return sub.xPer !== undefined && sub.xDomain && sub.xPer > 0 ? mapPxToValue(px, sub.xDomain, sub.x, sub.width) / sub.xPer : mapPxToValue(px, xDomain, sub.x, sub.width);
+}
+
+/** F1: a figure X value in a lane's own units (an eye lane's own time, for its readouts). */
+export function laneValueX(v: number, sub: { xPer?: number }): number {
+  return sub.xPer !== undefined ? v * sub.xPer : v;
+}

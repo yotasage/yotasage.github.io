@@ -3,7 +3,7 @@ import { IconDuplicate as Copy, IconGripVertical as GripVertical, IconSliders, I
 import { resolveAnalogSubplot, resolveCursorDescriptor } from '../../lib/plotter/cursors';
 import { itemColours } from './inspector/types';
 import type { PlotLayout } from '../../lib/plotter/layout';
-import { mapValueToPx } from '../../lib/plotter/layoutMap';
+import { mapValueToPx, figureXToPx } from '../../lib/plotter/layoutMap';
 import { SelectedCanvasItem } from '../../lib/plotter/overlayRenderer';
 import { type SiteShade, CursorState, FigureConfig, resolvePlotTheme } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -88,7 +88,7 @@ export default function FloatingSelectionBar({
     const sub = layout.subplots.find((s) => s.index === m.subplot) ?? layout.subplots[0];
     if (!sub) return null;
     const yDom = m.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const px = mapValueToPx(m.x, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(m.x, layout.xDomain, sub);
     const py = mapValueToPx(m.y, yDom, sub.y, sub.height, true);
     // Keep clear of both the marker pin and its callout badge (default callout sits above the pin)
     const belowY = py + 34;
@@ -102,7 +102,7 @@ export default function FloatingSelectionBar({
     const sub = layout.subplots.find((s) => s.index === ann.subplot) ?? layout.subplots[0];
     if (!sub) return null;
     const yDom = ann.yAxis === 'right' && sub.yRight ? sub.yRight : sub.yLeft;
-    const px = mapValueToPx(ann.x, layout.xDomain, sub.x, sub.width);
+    const px = figureXToPx(ann.x, layout.xDomain, sub);
     const py = mapValueToPx(ann.y, yDom, sub.y, sub.height, true);
     defaultY = py + 36 + estBarH <= layout.height - 8 ? py + 36 : Math.max(8, py - 80);
     defaultX = px - estBarW / 2;
@@ -114,7 +114,7 @@ export default function FloatingSelectionBar({
     if (!sub) return null;
     const cx =
       sp.orientation === 'v'
-        ? mapValueToPx(0.5 * (sp.min + sp.max), layout.xDomain, sub.x, sub.width)
+        ? figureXToPx(0.5 * (sp.min + sp.max), layout.xDomain, sub)
         : sub.x + sub.width / 2;
     defaultX = cx - estBarW / 2;
     defaultY = Math.max(8, sub.y + sub.height - estBarH - 8);
@@ -127,7 +127,7 @@ export default function FloatingSelectionBar({
     if (cursorDesc.orientation === 'v') {
       const first = layout.subplots[0];
       if (!first) return null;
-      const px = mapValueToPx(cursorDesc.value, layout.xDomain, first.x, first.width);
+      const px = figureXToPx(cursorDesc.value, layout.xDomain, first);
       // Offset horizontally to the right (or left if near right edge) so the vertical cursor line stays clear
       defaultX = px + 22 + estBarW <= layout.width - 8 ? px + 22 : px - estBarW - 22;
       defaultY = first.y + 24;
