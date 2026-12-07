@@ -23,7 +23,7 @@ import { TIMING_CHUNK } from '../axisTiming';
 import type { AnalysisKey } from './protocol';
 import { delaySl, measurementsSl } from './slicedMeasure';
 import { edgesSl } from '../edges';
-import { alignEdgeSl } from '../alignEdge';
+import { alignEdgeSl, sameTimeAxis } from '../alignEdge';
 import { alignXcorrSl } from '../xcorr';
 import { scientificFitSl, statsSl } from './slicedStats';
 
@@ -284,7 +284,8 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const res = edge && ap
         ? yield* p.rest(alignEdgeSl({ x: xr, y: yr }, { x: xt, y: yt }, ap, lo, hi))
         : yield* p.rest(alignXcorrSl({ x: xr, y: yr }, { x: xt, y: yt }, { lo, hi, maxLag: key.params?.xcorr?.maxLag ?? null }));
-      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift };
+      // N4c: `sameAxis` when both come from one capture (the same stored time axis): the shift is the remaining skew.
+      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift, sameAxis: sameTimeAxis(ref.axis, tr.axis) };
     }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.
