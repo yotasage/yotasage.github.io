@@ -52,9 +52,11 @@ export interface RtbHeader {
  * - `missing-header`: a `.BIN`/`.FLT` opened without its header (`params.need` names it);
  * - `header`: the header is not the scope's XML or a field is missing or wrong (`params.detail`);
  * - `format`: a layout this reader does not take (`params.detail`: the `DataFormat` or the channel count);
- * - `size`: the data file's size is not `RecordLength` × the sample size (`params.expected`, `params.found`, bytes).
+ * - `size`: the data file's size is not `RecordLength` × the sample size (`params.expected`, `params.found`, bytes);
+ * - `siq-missing-data`, `siq-missing-header` (N1d-2): a Tektronix `.siqh` without its `.siqd`, or the other way round
+ *   (the same pairing and card as the RTB files; `params.need` names the other file).
  */
-export type RtbProblem = 'missing-data' | 'missing-header' | 'header' | 'format' | 'size';
+export type RtbProblem = 'missing-data' | 'missing-header' | 'header' | 'format' | 'size' | 'siq-missing-data' | 'siq-missing-header';
 
 export class RtbFileError extends Error {
   readonly code = 'rsRtb';
@@ -78,6 +80,8 @@ function rtbMessage(problem: RtbProblem, p: { file: string; need?: string; detai
     case 'header': return `${p.file} is not a Rohde & Schwarz waveform header that can be read: ${p.detail}.`;
     case 'format': return `${p.file} uses a layout that cannot be read here yet: ${p.detail}.`;
     case 'size': return `${p.file} has ${p.found} bytes, but its header describes ${p.expected} bytes of samples, so it was not read.`;
+    case 'siq-missing-data': return `${p.file} is the header of a Tektronix IQ recording; open it together with its data file ${p.need}.`;
+    case 'siq-missing-header': return `${p.file} holds the bare IQ samples of a Tektronix recording; open it together with its header file ${p.need}.`;
   }
 }
 

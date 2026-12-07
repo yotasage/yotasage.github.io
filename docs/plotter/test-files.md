@@ -81,6 +81,7 @@ The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (
 | `scipy/scipy` (7e70654) | BSD-3-Clause | `scipy/io/matlab/tests/data/`: testdouble_7.4_GLNX86 (v5 LE), testdouble_6.1_SOL2 (v5 BE), testdouble_4.2c_SOL2 (v4, `unknown`), testhdf5_7.4_GLNX86 (v7.3; its text says "MATLAB 7.0 MAT-file") |
 | `apache/parquet-testing` (c2530e4) | Apache-2.0 | `data/`: alltypes_plain, single_nan, encrypt_columns_plaintext_footer (PAR1), encrypt_columns_and_footer (PARE, refused) |
 | `h5py/h5py` (e19c4da) | BSD-3-Clause | `h5py/tests/data_files/`: vlen_string_dset.h5, compound-dtype-complex.h5 |
+| `xaratustrah/iqtools` (4a261a5) | CC0-1.0 for the data set (repository LICENSE.md; the code is GPL-3.0 and never copied) | `docs/files/p_400_MeV_u_332_uA_0.tiq` (31.3 MB, RSA5103A, Int32 LE, 3 906 250 IQ pairs; N1d-2, `check-tekiq.mjs`) |
 
 N1b-2: `npm run check` compares every Keysight/Rigol `.bin` of this set with RigolWFM 1.6.0 (I7, already installed in the user site on 2026-12-07, so no install was made; `check-keysight.mjs`, cache `fixtures/out/keysight-ref.json`). RigolWFM refuses MSO5074-A/B ("malformed concatenated RG01 export"), and so does the plotter. The synthetic `.bin` set (`fixtures/out/keysight/`, 10 files of 3 to 17 kB, written by `npm run fixtures`) covers what this set lacks.
 

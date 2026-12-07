@@ -7,11 +7,14 @@
 // .wfm (DS1054Z-A.wfm, or a synthetic one) opens with CH1–CH4 and every point, and its info dialog names the Rigol
 // DS1000Z series and the firmware. N1b-3b: a DS1000E (DS1000E-A.wfm: CH1, CH2, 8192 points) and a DHO800
 // (DHO824-ch1.wfm: CH1, 10 000 points) open the same way and their info dialogs name the family.
+// N1d-2: a synthetic Tektronix .tiq opens with I and Q and every point, and a .siqh + .siqd pair opened together as
+// one dataset; their info dialogs name the instrument and show the centre frequency.
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { keysightBinFile, keysightBinSet, rigolOldBytes, rigolWfmBytes } from './fixtures/formats.mjs';
+import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, waitFor } from './ui-lib.mjs';
@@ -87,6 +90,38 @@ async function rigolRead(page) {
     /Rigol DS1000Z/.test(ins) && ins.includes(k.firmware) ? '' : `instrument "${ins}"`,
   ], `${k.source}: ${ins}`);
   await page.keyboard.press('Escape');
+}
+
+/** N1d-2: a synthetic .tiq (12 345 IQ pairs) and a .siqh + .siqd pair (6 000 pairs), opened by content. */
+async function tekIqRead(page) {
+  const oct = 'application/octet-stream';
+  const tiq = { name: 'capture.tiq', mimeType: oct, buffer: Buffer.from(tiqBytes({ n: 12345, type: 'int16', scale: 3.0517578125e-5, rate: 56e6, centre: 2.4e9, model: 'RSA306B', serial: 'B012345', firmware: '3.11.0047' })) };
+  const pair = siqPairBytes({ n: 6000, type: 'int16', scale: 6.103515625e-5, rate: 14e6, centre: 1.5e9, hardware: 'RSA306B-B054321' });
+  const files = [[tiq], [{ name: 'rec.siqh', mimeType: oct, buffer: Buffer.from(pair.h) }, { name: 'rec.siqd', mimeType: oct, buffer: Buffer.from(pair.d) }]];
+  const want = [
+    { base: 'capture', n: 12345, ins: /^Tektronix RSA306B, serial B012345, firmware 3.11.0047$/, key: 'Frequency', centre: '2400000000', what: '.tiq' },
+    { base: 'rec', n: 6000, ins: /^Tektronix RSA306B, serial B054321, firmware /, key: 'CenterFrequency', centre: '1500000000', what: '.siqh + .siqd pair' },
+  ];
+  for (let k = 0; k < 2; k++) {
+    const w = want[k];
+    const r = await openFiles(page, files[k], 20000);
+    const c = await card(page);
+    const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === w.base && d.pts === w.n) ?? null, 15000, 150);
+    // The dataset's block lists each channel with its unit ("IVQV").
+    const block = ds ? await page.evaluate((id) => document.querySelector(`[data-testid=plotter-data-panel] [data-dataset-id="${id}"]`)?.textContent ?? '', ds.id) : '';
+    const info = ds ? await openInfo(page, ds.id) : null;
+    const ins = info?.rows?.instrument?.value ?? '';
+    const centre = info?.fields.find((f) => f[0] === w.key);
+    expect(`formats: a Tektronix ${w.what} opens with I and Q and every point; its info dialog names the instrument and the centre frequency (N1d-2)`, [
+      r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+      c ? `error card "${c.message}"` : '',
+      ds ? '' : `no dataset ${w.base} with ${w.n} points: ${JSON.stringify(await datasets(page))}`,
+      /Is*Vs*Qs*V/.test(block) ? '' : `I and Q (V) not in the dataset's block: "${block}"`,
+      w.ins.test(ins) ? '' : `instrument "${ins}"`,
+      centre?.[1] === w.centre && centre?.[2] === 'Hz' ? '' : `centre ${JSON.stringify(centre)}`,
+    ], `${ins}; ${centre?.join(' ')}`);
+    await page.keyboard.press('Escape');
+  }
 }
 
 /** 10 000 float32 LE samples of a sine (zero bytes in the first 4 KiB make it binary). */
@@ -196,6 +231,7 @@ export async function runFormats(browser, base) {
     ['formats:rigol-dho', (p) => rigolOldRead(p, rigolOld('DHO824-ch1.wfm', 'dho', 10000, false), ['CH1'], /Rigol DHO800/, 'formats: a Rigol DHO800 .wfm opens with CH1 and every point; its info dialog names the DHO800 series (N1b-3b)')],
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
+    ['formats:tekiq', tekIqRead],
   ]) {
     const { context, page } = await openArea(browser, base, name);
     try {

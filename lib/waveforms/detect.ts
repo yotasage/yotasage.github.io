@@ -23,6 +23,8 @@ export type FormatId =
   | 'tek-isf'
   | 'rigol-wfm'
   | 'rs-rtb'
+  | 'tek-tiq'
+  | 'tek-siq'
   | 'wav'
   | 'npy'
   | 'npz'
@@ -55,7 +57,7 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rigol-wfm', 'rs-rtb', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rigol-wfm', 'rs-rtb', 'tek-tiq', 'tek-siq','wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 /** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
 export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000', 'ds1000e', 'ds1000c', 'ds1000b', 'ds4000', 'ds6000', 'dho']) };
@@ -83,6 +85,8 @@ export const FORMAT_NAMES: Readonly<Record<FormatId, string>> = {
   'tek-isf': 'Tektronix .isf',
   'rigol-wfm': 'Rigol .wfm',
   'rs-rtb': 'Rohde & Schwarz RTB2000',
+  'tek-tiq': 'Tektronix .tiq',
+  'tek-siq': 'Tektronix .siq',
   wav: 'WAV',
   npy: 'NumPy .npy',
   npz: 'NumPy .npz',
@@ -261,6 +265,27 @@ function testRigolWfm(b: Uint8Array, size: number): FormatMatch | null {
   return null;
 }
 
+/**
+ * Tektronix IQ files (notes-N1d §2, T2 and T3). TIQ: `<DataFile offset="` and nine digits at 18, `<DataSetsCollection`
+ * in the first 4 KiB (the reader checks the offset). SIQ: `RSASIQHT:<size>,<version>` and a line end; a file no longer
+ * than its header is a `.siqh` (family `siqh`, read with its `.siqd`) unless it is named `.siq` (the reader then finds
+ * that it holds no samples).
+ */
+function testTekIq(b: Uint8Array, text: string, size: number, name: string): FormatMatch | null {
+  if (text.startsWith('<DataFile offset="')) {
+    const m = /^<DataFile offset="(\d{9})"/.exec(text);
+    // An offset past the end is still claimed, so the reader refuses it as damaged rather than the text path reading XML.
+    if (m && ascii(b, 0, b.length).includes('<DataSetsCollection')) return { kind: 'format', format: 'tek-tiq', byteOrder: 'le', reason: `<DataFile offset="${m[1]}"> with <DataSetsCollection>` };
+    return null;
+  }
+  const m = /^RSASIQHT:(\d{1,9}),(\d{1,9})\r?\n/.exec(text);
+  if (!m) return null;
+  const h = Number(m[1]);
+  if (h < m[0].length) return null;
+  if (size > h || /\.siq$/i.test(name)) return { kind: 'format', format: 'tek-siq', family: 'siq', byteOrder: 'le', reason: `RSASIQHT:${h}, ${size > h ? 'samples after the header' : 'no samples after the header'}` };
+  return { kind: 'format', format: 'tek-siq', family: 'siqh', byteOrder: 'le', reason: `RSASIQHT:${h}, a header file` };
+}
+
 /** Formats a file name says (for weak magics only: a name of another family makes the file ambiguous). */
 const NAME_FORMATS: readonly [RegExp, FormatId][] = [
   [/\.(h5|hdf5|he5|hdf)$/i, 'hdf5'],
@@ -340,6 +365,9 @@ export function detectFormat(head: Uint8Array, tail: Uint8Array | null, size: nu
   const text = ascii(b, 0, Math.min(b.length, 512));
   // A SPICE file's text header may be followed by its binary values within the first 4 KiB.
   if (/^\s*Title:/.test(text)) return { kind: 'format', format: 'spice-raw', reason: 'Title:' };
+  // N1d-2: a TIQ's XML header passes as text and a SIQ's text header is followed by binary: both before looksText.
+  const iq = testTekIq(b, text, size, name);
+  if (iq) return iq;
   if (!looksText(b)) return { kind: 'unknown', binary: true, reason: 'binary content that no reader claims' };
   if (isRtbHeader(b)) return { kind: 'format', format: 'rs-rtb', reason: 'R&S <Database SaveItemType="Data">' };
   if (/^\s*\$(date|version|timescale|scope|var|comment|enddefinitions)\b/.test(text)) return { kind: 'format', format: 'vcd', reason: 'VCD keywords' };
@@ -368,6 +396,8 @@ export function rawGuess(d: Detection, size: number): { sampleType: RawSampleTyp
   switch (m?.format) {
     case 'keysight-bin': return { sampleType: 'float32', byteOrder };
     case 'rigol-wfm': return { sampleType: 'uint8', byteOrder };
+    case 'tek-tiq': return { sampleType: 'int32', byteOrder };
+    case 'tek-siq': return { sampleType: 'int16', byteOrder };
     case 'tek-wfm':
     case 'tek-isf':
     case 'lecroy-trc': return { sampleType: 'int16', byteOrder };

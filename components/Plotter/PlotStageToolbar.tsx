@@ -180,7 +180,7 @@ export function pasteData(c: PlotterController) {
 }
 
 /** The file types the Open button takes. */
-export const OPEN_ACCEPT = '.csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p';
+export const OPEN_ACCEPT = '.csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.tiq,.siq,.siqh,.siqd,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p';
 
 /**
  * The plotter's one toolbar row (U3a, design.md §4): File | View | Tools | Cursors and grid | Scale … Undo, Redo,

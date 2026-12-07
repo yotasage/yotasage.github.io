@@ -26,7 +26,8 @@ import type { LoadedFile, PlotHostLink, StreamLoadOptions } from './usePlotHost'
 import type * as RtbFiles from './rtbFiles';
 
 /** Names of RTB2000 header and data files (headers are also found by content, once one of these is among the files). */
-const RTB_NAME = /\.(bxm|bin|fxm|flt)$/i;
+// N1d-2: Tektronix `.siqh`/`.siqd` pairs go through the same pairing and card.
+const RTB_NAME = /\.(bxm|bin|fxm|flt|siqh|siqd)$/i;
 let rtbFiles: Promise<typeof RtbFiles> | null = null;
 /** The RTB pairing and its words (`plotter.rsRtb.*`), loaded on first use. */
 function loadRtb(): Promise<typeof RtbFiles> {

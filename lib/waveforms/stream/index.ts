@@ -11,6 +11,8 @@
  * card's "Read as raw samples") the file is read as raw samples instead (stream/raw.ts).
  * N1b-2: Keysight/Agilent and Rigol `.bin` files are read by stream/keysightBin.ts, before any RTB data name.
  * N1b-3: every Rigol `.wfm` family by stream/rigolWfm.ts (with rigolWfmOld.ts and rigolDho.ts).
+ * N1d-2: Tektronix `.tiq`, `.siq` and `.siqh` + `.siqd` by stream/tekIq.ts; the SIQ pair comes as a `companion` like
+ * the RTB pairs, and either file alone is refused naming the other (`RtbFileError` `siq-missing-*`).
  */
 
 import { detectSource, formatError, refusesRead } from '../detect';
@@ -26,10 +28,13 @@ import { type RawSampleOptions, streamRawSamples } from './raw';
 import { streamKeysightBin } from './keysightBin';
 import { streamRigolWfm } from './rigolWfm';
 import { streamRtbPair } from './rsRtb';
+import { isSiqHeaderOnly, SIQ_SNIFF_BYTES, streamSiq, streamSiqPair, streamTiq } from './tekIq';
+import { SIQ_DATA_NAME, siqPartner } from '../tekIqNames';
 import { type ByteSource, eachChunk, LineSplitter, LoadCancelledError, type StreamControl, Ticker } from './source';
 
 export { byteSource, LoadCancelledError, type ByteSource, type ColumnsView, type StreamControl, type StreamProgress } from './source';
 export { streamRtbPair } from './rsRtb';
+export { readSiqLayout, readSiqPairLayout, readTiqLayout, streamSiq, streamSiqPair, streamTiq } from './tekIq';
 export { readBinLayout, streamKeysightBin } from './keysightBin';
 export { readRigolWfmLayout, streamRigolWfm } from './rigolWfm';
 export { rawFrames, rawOptionsProblem, RAW_SAMPLE_BYTES, streamRawSamples, type RawSampleOptions } from './raw';
@@ -70,6 +75,20 @@ async function rtbRead(source: ByteSource, filename: string, options: StreamOpti
   throw new RtbFileError('missing-header', { file: filename, need: rtbHeaderName(filename) });
 }
 
+async function sniffSiqHeader(source: ByteSource): Promise<boolean> {
+  return isSiqHeaderOnly(await source.read(0, Math.min(source.size, SIQ_SNIFF_BYTES)), source.size);
+}
+
+/** N1d-2: a `.siqh` header with its `.siqd` (either may be the main file); `null` when neither is a SIQ header file. */
+async function siqPair(source: ByteSource, filename: string, options: StreamOptions, control: StreamControl): Promise<StreamedRead | null> {
+  const c = options.companion;
+  if (!c) return null;
+  const opts = { precision: options.precision ?? 'f64', runLabel: options.runLabel };
+  if (await sniffSiqHeader(source)) return streamSiqPair(source, filename, c.source, c.name, opts, control);
+  if (await sniffSiqHeader(c.source)) return streamSiqPair(c.source, c.name, source, filename, opts, control);
+  return null;
+}
+
 function whole(ds: WaveformDataset): StreamedRead {
   return { ds, skipped: { malformed: 0, empty: 0, first: null } };
 }
@@ -105,13 +124,20 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   const precision = options.precision ?? 'f64';
   if (options.raw) return streamRawSamples(source, filename, options.raw, { runLabel: options.runLabel, precision }, control);
   // A data file paired with its RTB header has no header of its own: the pair is read before any content test.
-  const paired = options.companion ? await rtbRead(source, filename, options, control) : null;
+  const paired = options.companion ? ((await siqPair(source, filename, options, control)) ?? (await rtbRead(source, filename, options, control))) : null;
   if (paired) return paired;
+  // A `.siqd` holds bare samples: read only with its header.
+  if (SIQ_DATA_NAME.test(filename) && !options.companion) throw new RtbFileError('siq-missing-header', { file: filename, need: siqPartner(filename) });
   const det = await detectSource(source, filename);
   if (refusesRead(det) || (det.kind === 'unknown' && !isRtbDataName(filename) && !BINARY_NAME.test(lower))) throw formatError(det, filename, source.size);
   // N1b-2: a Keysight/Rigol .bin is read by its content before an RTB data name (also .bin) is looked at.
   if (det.kind === 'format' && det.format === 'keysight-bin') return streamKeysightBin(source, filename, { runLabel: options.runLabel, precision }, control);
   if (det.kind === 'format' && det.format === 'rigol-wfm') return streamRigolWfm(source, filename, { runLabel: options.runLabel, precision }, control);
+  if (det.kind === 'format' && det.format === 'tek-tiq') return streamTiq(source, filename, { runLabel: options.runLabel, precision }, control);
+  if (det.kind === 'format' && det.format === 'tek-siq') {
+    if (det.family === 'siqh') throw new RtbFileError('siq-missing-data', { file: filename, need: siqPartner(filename) });
+    return streamSiq(source, filename, { runLabel: options.runLabel, precision }, control);
+  }
   const rtb = options.companion ? null : await rtbRead(source, filename, options, control);
   if (rtb) return rtb;
   if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control);

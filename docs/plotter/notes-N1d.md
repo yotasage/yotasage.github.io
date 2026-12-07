@@ -189,3 +189,30 @@ Not worth a reader: state/setup/limit files (`.STA`, `.SET`, `.LIM`, `.TPF`, `.T
 - PicoVNA: CSV export, raw a/b and Save-on-trigger layouts; whether PicoVNA 3 writes `# MHZ S RI R 50` or another format by default.
 - SMB100A and AimTTI EX752M/EL302RT save no data: from datasheets and general knowledge, manuals not read.
 - HMF2525: whether it can write an arb waveform back to the USB stick.
+
+## N1d-2: Tektronix IQ, `.tiq`, `.siq`, `.siqh` + `.siqd` (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1d2` (branch `wt-n1d2`).
+
+**Done.** `lib/waveforms/stream/tekIq.ts` reads TIQ (Int32/Int16, either `Endian`) and SIQ (IQ-Int16/Int32/Single,
+either `DataEndian`), single file or `.siqh` + `.siqd`; `detect.ts` tests T2 and T3 after SPICE, before `looksText`
+(a TIQ is claimed even with an offset past the end, so the reader refuses it rather than the text path). Decisions:
+
+- IQ is two analog channels `I` and `Q` (V; no unit when the header has no scale) on `X = i / rate` from 0; the
+  plotter has no complex trace type, and |IQ| is a math trace `sqrt(I^2+Q^2)`. Trigger position/index stay in the
+  source record. Dataset format `tek-iq`.
+- Source record (`tekIq`): TIQ `ProductSpecific name` as model, `SerialNumber`, `FirmwareVersion`; every leaf of
+  `DataDescription`, `DataSet`, `ProductSpecific` with its `units` (`OptionKey`, a licence key, left out); SIQ
+  `Hardware` split at its last `-` into model and serial, `Software/Firmware`, every `key:value` line.
+- The pair goes through N1r's pairing and card (`rtbFiles.ts`, `RtbFileError` `siq-missing-data`/`siq-missing-header`,
+  words EN/NB); names in `lib/waveforms/tekIqNames.ts` so the page does not load the reader.
+- IQ-Single samples are multiplied by `DataScale` like the integer types (**not confirmed**: no real `IQ-Single` file).
+
+**Reference.** The iqtools TIQ (RSA5103A, 31.3 MB, 3 906 250 pairs, 390 625 S/s, centre 244.7789 MHz): every sample
+equal to a plain DataView decode in `check-tekiq.mjs` and 1 000 samples equal to `ref-tekiq.py` (numpy, already
+installed), ΣI² and ΣQ² within 1e-13; read in about 60 ms in Node. The `iqtools` package is not importable and was not
+installed. 10 synthetic files (22 131 pairs) round-trip exactly; 19 hostile cases refused.
+
+**For the FFT tool.** It would need the IQ as complex input: take `I + jQ` from the two channels, `sampleRateHz`, and
+the centre frequency from the `Frequency`/`CenterFrequency` field to label the axis `centre ± fs/2` (a two-sided
+spectrum); its whole-file `parseWaveformFile` does not read these formats yet.
