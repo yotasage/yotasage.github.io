@@ -31,7 +31,7 @@ marked "A clock".
 | First and last reading | 2026-12-05 14:59:32 → 2026-12-07 06:10:17 | 2026-12-05 23:18:38 → 2026-12-07 14:13:11 |
 | Interval | 999–1000 ms, no gap over 1.5 s | same |
 | Flags | `Overrange` 704 (one block, readings #306–#1009, 15:04:38–15:16:21: a whole 694-reading visit at −2.9946 V and 10 readings at −3.0135 V, values plausible); `Clipped` 2: #291 at 15:04:23 (−0.4844 V inside a mixed 39-reading stretch) and #68927 at 2026-12-06 10:08:19 (the first reading of a visit, 0.6 mV from its level) | `Overrange` 38 (readings #0–#37, 23:18:38–23:19:15, the first two short visits); `Clipped` 1: #86852 at 2026-12-06 23:26:10, the first reading after the reset from 0 V to −6.06 V (value −4.9965 V, a reading taken during the edge) |
-| Edges found (median-window detector, 10 mV floor) | 147 | 145 |
+| Edges found (median-window detector, 10 mV floor) | 147 (L2's detector: 150, see "Steps (L2)") | 145 (L2: 149) |
 | Levels | **64** (not 63): gaps between levels ≥ 74.9 mV; spread inside a level ≤ 0.92 mV | **64**: gaps ≥ 76.1 mV; spread ≤ 1.35 mV |
 | Direction | falling: level 63 (0 V) → level 0 (−6.06 V), then a reset to 0 V | rising: level 0 (−6.06 V) → level 63 (0 V), then a reset to −6.06 V |
 | Dwell | 1349–1350 readings (1350 s); a full run is 64 × 1350 s = 24 h 00 min | same |
@@ -163,6 +163,37 @@ A levels 32–63) and the other side stayed within 0.1 mV.
 reading of an edge; B: 17 of 39 far from edges (its first visit), 6 within one reading. Inside the long runs each log
 has a single flagged reading, at an edge (`Clipped`). So a flag is a reliable sign of a transitional reading where it
 appears, but almost all edges carry none.
+
+### Steps (L2)
+
+Measured on 2026-12-07 with `lib/inl/steps.ts` (`npm run check` in `scripts/harness/inl/`), every setting automatic:
+
+| | A0, every reading | A0, flagged left out | B0, every reading | B0, flagged left out |
+|---|---|---|---|---|
+| w, Δ_min | 3, 19.4 mV | 3, 19.4 mV | 3, 19.5 mV | 3, 19.5 mV |
+| Edges | 150 | 149 | 149 | 147 |
+| Long visits | 104 × 1349–1350 readings | same | 104 × 1349–1350 | same |
+| Schedule | steps every 1349.81 s (the meter's 1 s is 999.86 ms), 104 edges on it, none off or missing | same | same | same |
+| Trims (z rule) | 1 at the start, 1 at the end; no exponential (settled within the first reading) | same | same | same |
+| σ of the long visits | 1.0–500 µV | same | 0.6–520 µV | same |
+| Time (Node 26) | 25–35 ms per log | | | |
+
+**Correction of the edge counts above (147 and 145).** The L0 scratch detector counted three stretches as one segment
+each; the readings show they are not:
+
+- A's "29-reading mixed stretch" (15:16:22–15:16:50) is a ramp of 2-reading steps from 0 V down to −0.87 V (too
+  short for w = 3: found as three short visits of 6, 3 and 10 readings, whose σ of about 0.1 V marks them noisy) and
+  10 readings at 0 V, the fast run's first code (63). B's (23:19:15–23:19:43) is likewise a flagged reading at −4.9965 V, one at
+  −6.059 V, a 2-reading ramp up to −5.19 V (again visits of 6, 3 and 10 readings) and 10 readings at −6.059 V
+  (code 0) before the fast run's code 1.
+- The "18-reading stretch" after each fast run is two codes: 10 readings at the next code and 8 at the one after,
+  where the run was stopped.
+- A's all-`Overrange` 694-reading visit at −2.9946 V and the 10 `Overrange` readings at −3.0135 V that follow differ
+  by 18.9 mV, just under Δ_min = 0.2 × the median step = 19.4 mV (D7), so the detector joins them into one visit of
+  704 readings. With flagged readings left out (the default, D11) neither is in the selection.
+
+So the fast runs hold 39 visits of 10 readings (A: codes 62 → 24, B: 1 → 39) plus the 8-reading one. The settling
+measurement above (1 reading trimmed at each end) and the dwell and schedule agree with L0.
 
 ### Timing
 

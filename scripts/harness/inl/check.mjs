@@ -3,10 +3,12 @@
 //   1. synth: the owner-like pair (64 codes, 1350-reading dwell, 3 long runs, two files per log) written as HMC8012 text
 //      into out/ (git-ignored), read back through lib/waveforms, grouped into logs A and B and joined back sample for
 //      sample; A's log split into three files joins back too; the nonmono and flags fixtures read back.
+//   3. step L2: the steps stage on the synth fixtures against their truth and on the owner's logs (check-steps.mjs);
+//      `--perf` also times it on the 1 M and 10 M fixtures.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
 //      the first missing number; skipped with a note when absent. With A0 and B0 alone, the counts and times of
 //      docs/inl-dnl/test-files.md are checked.
-// Usage: npm run check [-- --dir <folder of the owner's logs>]
+// Usage: npm run check [-- --dir <folder of the owner's logs>] [-- --perf]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -35,7 +37,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts'].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -140,6 +142,7 @@ for (const name of ['nonmono', 'flags']) {
 // ── 2. The owner's logs ──────────────────────────────────────────────────────────────────────────────────────────
 console.log(`\nowner's logs in ${ownerDir} (by exact name)`);
 const found = [];
+const ownerViews = [];
 for (const stem of ['A', 'B']) {
   for (let k = 0; ; k++) {
     const path = join(ownerDir, `${stem}${k}.CSV`);
@@ -155,6 +158,7 @@ else {
   const logs = L.groupParts(parts);
   const rows = summaryRows(logs, parts);
   table(rows);
+  for (const r of rows) ownerViews.push({ name: r.log, view: r.view });
   console.log(`  read ${found.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
   for (const p of parts) for (const w of p.source.warnings) if (!/flagged/.test(w)) console.log(`  note ${p.fileName}: ${w}`);
   if (found.length === 2) {
@@ -171,6 +175,10 @@ else {
     if (rows.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
   } else console.log('  more files than A0 and B0: the numbers of test-files.md are not checked');
 }
+
+// ── 3. Steps (L2) ────────────────────────────────────────────────────────────────────────────────────────────────
+const { checkSteps } = await import('./check-steps.mjs');
+await checkSteps({ build, ok, ownerViews, perf: process.argv.includes('--perf') });
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
 process.exit(failures ? 1 : 0);

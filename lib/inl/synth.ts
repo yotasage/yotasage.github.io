@@ -14,7 +14,7 @@
  * correction (D19) and the INL and DNL of its levels.
  */
 
-import { type LogClock } from './types';
+import { type LogClock, type LogView } from './types';
 
 /** sfc32 seeded through splitmix32: uniform numbers in [0, 1). */
 export function rng(seed: number): () => number {
@@ -624,5 +624,20 @@ export function fixtureSpec(name: FixtureName, seed = 1): SynthLogSpec {
     name: 'X', seed, startMs, intervalMs: 10, noise, drift: { tempcoPpm: 3, tempAmpK: 1, tempPeriodH: 24 }, settleTauS: 0.005, transitional: 0.05, noText: true,
     dac: { codes, zeroV: 0, lsbV: 0.001, bitErrorsV: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0002, -0.0005], randomLsb: 0.1, seed: seed + 1 },
     steps: [{ kind: 'run', dir: 1, dwell: 1230 }, { kind: 'run', dir: -1, dwell: 1230 }],
+  };
+}
+
+/**
+ * A synthetic log as the log view its files would join into (readings [loggedFrom, n), the meter's stamps, its flags,
+ * one part), without writing and reading the text: index i is truth reading i + loggedFrom.
+ */
+export function synthView(truth: SynthLogTruth): LogView {
+  const from = truth.loggedFrom;
+  const tMs = truth.tMeterMs.slice(from);
+  let iv = truth.intervalMs;
+  if (tMs.length > 1) iv = (tMs[tMs.length - 1] - tMs[0]) / (tMs.length - 1);
+  return {
+    log: `log:${truth.name}`, n: truth.n - from, values: truth.values.slice(from), tMs, timed: true, flags: truth.flags.slice(from), flagNames: truth.flagNames.slice(),
+    partStarts: Int32Array.of(0), partIds: [`${truth.name}:synth`], intervalMs: iv,
   };
 }

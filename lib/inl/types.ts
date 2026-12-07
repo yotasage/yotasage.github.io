@@ -150,3 +150,181 @@ export interface SampleMask {
   /** Why the others were left out (a sample counts once, in this order: not a number, range, exclusion, flag). */
   dropped: { nan: number; range: number; excluded: number; flagged: number };
 }
+
+// ── Steps (L2: lib/inl/steps.ts, settling.ts; D7, D11, D20, D21) ─────────────────────────────────────────────────────
+
+/** Settling (D7): automatic trims from the edge-aligned readings, or fixed seconds at each end of a visit. */
+export type SettlingSetting = { mode: 'auto'; tolLsb: number } | { mode: 'fixed'; leadS: number; trailS: number };
+
+/** The steps stage's settings (part of its cache key). */
+export interface StepSettings {
+  /** Median window in readings, 2…32; `auto`: 5, then clamp(⌊d_min/3⌋, 2, 32) with d_min the 5th percentile of the visit lengths. */
+  w: number | 'auto';
+  /** Threshold in standard deviations of the score (8). */
+  k: number;
+  /** Minimum step in the log's unit; `auto`: 0.2 × the median step of the candidates. */
+  minStep: number | 'auto';
+  settling: SettlingSetting;
+  /** Readings beyond this many robust σ of a visit's median are left out of its mean (5). */
+  clipSigma: number;
+  /** A time step over this many median intervals ends a segment (5). */
+  gapFactor: number;
+  /** D21: add the edges the schedule expects but the detector did not find (a visible choice, off by default). */
+  placeOnSchedule: boolean;
+}
+
+/** A detected (or, with `placeOnSchedule`, placed) step between two readings. */
+export interface Edge {
+  /** The first reading of the new level. */
+  at: number;
+  tMs: number;
+  /** Signed step: median of w readings after − median of w before. */
+  stepV: number;
+  /** |score| ÷ its noise threshold. */
+  strength: number;
+  /** A flagged reading lies within ±w (a hint that confirms the edge, D11). */
+  flagged: boolean;
+  placed: boolean;
+  /** D21: on the fitted schedule, off it, or no schedule covers it. */
+  schedule: 'on' | 'off' | 'none';
+}
+
+/** Why the samples between two detection domains end a segment. */
+export type BoundaryKind = 'part' | 'gap' | 'excluded' | 'flagged';
+
+/** A stretch between edges or boundaries. `transitional`: shorter than max(2, w); `flagged`: no settled reading the selection keeps. */
+export interface Segment {
+  start: number;
+  end: number;
+  kind: 'visit' | 'transitional' | 'flagged';
+  /** Index into `StepsResult.visits`, −1 for the others. */
+  visit: number;
+}
+
+/** Quality bits of a visit (shown as chips, never silent). */
+export const VISIT_DRIFTING = 1;
+export const VISIT_NOISY = 2;
+export const VISIT_OUTLIERS = 4;
+export const VISIT_FLAGGED = 8;
+export const VISIT_FEW = 16;
+export const VISIT_OFF_SCHEDULE = 32;
+/** Starts or ends at a boundary (part, gap, exclusion, the log's ends) rather than at an edge: possibly a cut visit. */
+export const VISIT_CUT = 64;
+
+/** One stay at a level, with the statistics of its settled readings (research-steps.md §5). */
+export interface Visit {
+  start: number;
+  end: number;
+  startMs: number;
+  endMs: number;
+  /** The settled range after the lead and trail trims (and flagged readings next to the edges). */
+  settledStart: number;
+  settledEnd: number;
+  /** Settled readings kept by the selection and the clipping; `clipped` beyond clipSigma, `flaggedOut` left out by the flag filter. */
+  n: number;
+  clipped: number;
+  flaggedOut: number;
+  mean: number;
+  median: number;
+  sigma: number;
+  /** Standard error of the mean by batch means (b = ⌈√n⌉), σ/√n when there are fewer than two batches. */
+  se: number;
+  nEff: number;
+  rho1: number;
+  tauInt: number;
+  /** Drift inside the visit, unit/s, and σ about that line. */
+  slope: number;
+  sigmaSlope: number;
+  /** Signed step into the visit (NaN when it starts at a boundary). */
+  stepIn: number;
+  quality: number;
+  /** Index into `StepsResult.classes`. */
+  dwellClass: number;
+}
+
+/** D20: visits grouped by length (a factor of 3 apart is another class); `dominant` holds the most readings. */
+export interface DwellClass {
+  minLen: number;
+  maxLen: number;
+  medianLen: number;
+  visits: number;
+  readings: number;
+  dominant: boolean;
+}
+
+/** D21: steps every `periodMs`, edge k at `phaseMs + k · periodMs` (on the log's own clock). */
+export interface StepSchedule {
+  dwellClass: number;
+  /** The common visit length (± 1 reading) and the share of the class's visits that have it. */
+  lengthReadings: number;
+  share: number;
+  periodMs: number;
+  phaseMs: number;
+  firstK: number;
+  lastK: number;
+  /** RMS of the on-schedule edges' times about the line, ms. */
+  residualMs: number;
+  onSchedule: number;
+  /** Indices into `edges` of the edges within the schedule's span that are off it. */
+  off: number[];
+  /** Times the schedule expects an edge where none was found. */
+  missingMs: number[];
+  placed: number;
+}
+
+/** The average edge-aligned response on one side of the visits (research-steps.md §4). */
+export interface AlignedResponse {
+  /** Per offset j = 0 … J: median and 10–90 % band of (x − level)/(other level − level), the remaining fraction of the step. */
+  median: Float64Array;
+  p10: Float64Array;
+  p90: Float64Array;
+  /** Per offset: share of visits with |z| > 3 and the median z signed toward the other level. */
+  outside: Float64Array;
+  zMedian: Float64Array;
+  visits: number;
+}
+
+export interface SettlingProfile {
+  /** Offsets 0 … J. */
+  J: number;
+  lead: AlignedResponse;
+  trail: AlignedResponse;
+  /** The z-score rule: the first offset from which three in a row are settled. */
+  leadRule: number;
+  trailRule: number;
+  /** Exponential fit A·e^(−j/τ) of the median lead response (readings), null when it settles within a reading. */
+  tauReadings: number | null;
+  amplitude: number | null;
+  /** Readings after the first reading of the new level until within `tolLsb` (fit), and the time from the edge (+½ reading). */
+  settleReadings: number | null;
+  settleS: number | null;
+  tolLsb: number;
+  /** Suggested trims in readings: max(rule, fit) at the start, the rule at the end. */
+  leadTrim: number;
+  trailTrim: number;
+}
+
+/** What the slices of the steps job report while they run. */
+export interface StepsProgress {
+  stage: 'noise' | 'scan' | 'segments' | 'settling' | 'visits';
+  pass: number;
+  done: number;
+  total: number;
+}
+
+export interface StepsResult {
+  /** Settings with every `auto` resolved. */
+  resolved: { w: number; k: number; minStep: number; leadTrim: number; trailTrim: number; passes: number; settling: 'auto' | 'fixed' };
+  /** Noise scale σ_d per block of `blockSize` readings (MAD of first differences). */
+  noise: { blockSize: number; sigma: Float64Array; min: number; median: number; max: number };
+  /** Detection domains (kept stretches, joined over short flagged gaps) and why each one after the first starts. */
+  domains: Array<{ start: number; end: number; after: BoundaryKind | null }>;
+  edges: Edge[];
+  segments: Segment[];
+  visits: Visit[];
+  classes: DwellClass[];
+  schedule: StepSchedule | null;
+  settling: SettlingProfile;
+  /** Milliseconds per stage. */
+  timings: Record<string, number>;
+}
