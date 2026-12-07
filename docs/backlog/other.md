@@ -1,9 +1,10 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (14 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (15 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL238 | INL & DNL analyser | Open in Plotter directly: the analyser sends its overview, a code's level over time or the INL/DNL curves to the plotter in memory (as Send to FFT does the other way), which needs the plotter to receive data from another tool | 2026-12-07, step L0: the plotter cannot receive data yet and has a feature freeze until its U6; until then L9 exports a CSV the plotter opens |
 | BL209 | Site | Per-tool OG social preview cards for the remaining 17 tools (currently 11 exist in `public/og/`) and consolidate duplicated inline SVG UI icons across `ToolHeader`, `SiteFooter`, `SettingsModal`, and `ShareModal` into `components/icons/ui.tsx`. | 2026-11-27: noted in site review. Improves social link previews and reduces icon markup drift across chrome components. Trigger: next design/marketing polish pass. |
 | BL208 | Site | Audit and rationalize the `ExperienceMode` (`Quick` / `Standard` / `Teaching`) header toggle on simple single-purpose utilities (e.g. Chmod, Text Case, Lorem Ipsum, Base64 Image) where mode differences are minimal, moving it into Settings or omitting it from simple tool headers. | 2026-11-27: noted in site review. Reduces header visual clutter on utilities where Quick/Standard/Teaching do not materially alter the workspace. Trigger: next per-tool UX polish pass. |
 | BL207 | Site | Cross-tool handoffs via URL hash/query or `sessionStorage` handoff payloads: e.g. FFT & coherent sampling → FFT & spectrum analyzer (`Open in FFT analyzer`), Resistor lookup / EM simulation → Smith chart (`Plot on Smith chart`), QR code reader → QR code generator (`Edit in QR generator`), Base64 image → Image editor. | 2026-11-27: noted in site review. Turns 27 standalone utilities into a connected engineering workbench while staying 100% client-side. Trigger: when designing workflow integrations between adjacent tools. |
