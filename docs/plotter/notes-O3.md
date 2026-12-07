@@ -176,3 +176,45 @@ runs, median 10.52 against 10.5 (O3a 10.49; 06fa9d4 had 10.49–10.52): nothing 
 noise, to watch. The harness's `slow` request
 (protocol.ts, checkRequest.ts; `JobQueue.testStepMs`, a busy wait after each step, and the read's pauses) is never sent
 by the site.
+
+## O3d: the B-PHONE and B-MEM OVERs after the O3b merge (2026-12-07)
+
+`npm run perf` on af6af55 gave B-PHONE OVER (p95 16.5 / 17.7 / 18.0 ms) and B-MEM OVER (10.5 / 10.5 / 14.5 MB per
+M samples; the 14.5 run with the worker +579 MB). O3a's run at 199fe7c had B-PHONE 12.7–13.3 ms and B-MEM 10.49.
+
+### A/B, interleaved (agent-workflow.md "Timing a step against the commit before it")
+
+Production builds of both commits (`next build`, `next start`: af6af55 on 3046, 199fe7c in `.ab-head` on 3047), the
+same `perf.mjs` of af6af55 run against each in turn with `--only … --runs 1`, alternating, the order swapped between sets.
+
+| Row | 199fe7c (before N1d-6, the FFT commits and O3b) | af6af55 (the O3b merge) |
+|---|---|---|
+| B-MEM, MB per M samples, 16 runs each | 10.49–10.52, median 10.495 | 10.49–10.52 and one 14.50, median 10.50 |
+| B-PHONE p95, ms, 16 runs each | 14.1–30.4, median 16.1 | 13.9–19.4, median 16.4 |
+| B-PHONE p50, ms, last 8 runs each | 11.3–14.2, median 12.5 | 11.2–13.1, median 12.5 |
+
+Paired by round, B-PHONE's p95 differs by −15.6 to +3.6 ms (median +0.4 ms over the 16 pairs); the p50 are the same. The
+older commit is as far over 16 ms as the new one on this machine today, against 12.7–13.3 ms in O3a's own run: the
+baseline drifted (notes-M4.3a.md), the code did not move it. B-MEM's 10.52 runs are +1.1 MB of worker jitter seen on
+both commits (the budget sits between 10.49 and 10.52). The single 14.50 run (+160 MB in the worker, the size of
+gen-10M-4ch.wav; seen once in 16 af6af55 runs here and once in the owner's three) did not come back in 8 more B-MEM
+runs per commit nor in a probe that measured the worker every 0.7 s for 6 s after the autosave (418–419 MB on both
+commits each time): transient garbage of the streamed read (the read's buffers are freed, not kept) that the worker
+had not collected when the row measured. The forced GC of `memoryNow` (perf-lib.mjs, `HeapProfiler.collectGarbage`
+through the page's CDP session) reaches the page's heap, not the worker's. Nothing O3b, N1d-6 or the FFT commits
+changed reads files, keeps samples or runs per frame (the waits change only on a job's share, none of which runs
+while panning).
+
+### Outcome
+
+No code change: the A/B shows the machine, not the code. Final `npm run perf` against the af6af55 build: 14 PASS,
+1 OVER, 1 NOTE: B-MEM 10.50 / 10.50 / 10.50 (PASS), B-PHONE p95 23.6 / 19.0 / 15.7 ms (OVER; the row last after
+every other row; alone right after: 17.3 / 18.2 / 15.1). If the spurious B-MEM outlier recurs, a later step could
+force a GC in the worker too (a CDP session attached to the worker target), which measures the row as its budget
+says ("after GC") without loosening it.
+
+### Checks
+
+`npm run typecheck` clean, `npm test` 653 pass, `npm run check:repo` 9 checks pass; `PLOTTER_PORT=3046
+UI_ONLY=progress,progressnb,waits2,waits2nb,phone,touch npm run ui` 54 PASS 0 FAIL. No page code changed, so the
+full `npm run ui` was not run again.
