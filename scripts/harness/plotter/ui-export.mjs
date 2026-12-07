@@ -18,6 +18,8 @@ const FORMATS = {
   tikz: (b) => { const t = b.toString('utf8'); return [/\\begin\{tikzpicture\}/.test(t) && /\\end\{tikzpicture\}/.test(t) ? '' : 'no tikzpicture environment']; },
   python: (b) => { const t = b.toString('utf8'); return [/import matplotlib/.test(t) ? '' : 'no matplotlib import', /\.plot\(|\.step\(|\.scatter\(/.test(t) ? '' : 'no plot call']; },
   zip: (b) => [b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) ? '' : 'no ZIP signature'],
+  // E3b: the publication bundle (its files are checked by the presets area).
+  bundle: (b) => [b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) ? '' : 'no ZIP signature', b.includes(Buffer.from('.pdf')) && b.includes(Buffer.from('.svg')) && b.includes(Buffer.from('dpi.png')) ? '' : 'no PDF, SVG or PNG entry'],
   csv: (b) => { const l = b.toString('utf8').split(/\r?\n/); return [l[0].split(',').length >= 2 ? '' : `header ${JSON.stringify(l[0].slice(0, 60))}`, l.length > 10 ? '' : `${l.length} lines`]; },
   tsv: (b) => { const l = b.toString('utf8').split(/\r?\n/); return [l[0].split('\t').length >= 2 ? '' : `header ${JSON.stringify(l[0].slice(0, 60))}`, l.length > 10 ? '' : `${l.length} lines`]; },
   workspace: (b) => { try { const w = JSON.parse(b.toString('utf8')); return [w.schema === 'ysplot-v2' ? '' : `schema ${w.schema} (ysplot-v2 since B2)`, w.datasets?.length ? '' : 'no datasets']; } catch (e) { return [`not JSON: ${e.message}`]; } },

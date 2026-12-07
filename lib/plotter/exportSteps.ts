@@ -184,8 +184,17 @@ function* pushAll(f: ZipDeflate, bytes: Uint8Array): Steps<void> {
 /** The ZIP bundle's base name: letters, digits, `_` and `-`. */
 export const bundleName = (base: string): string => base.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
 
-/** The matplotlib ZIP bundle (`<name>.py`, `<name>_data.csv`, `<name>.svg`) streamed through fflate in steps. */
-export function* zipBundleSteps(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, baseFilename = 'plotter'): Steps<Uint8Array> {
+/** A file the publication bundle (E3b) adds to the archive instead of the matplotlib bundle's own SVG. */
+export interface BundleFile {
+  name: string;
+  bytes: Uint8Array;
+  /** Stored without compression (PNG and PDF are compressed already). */
+  stored?: boolean;
+}
+
+/** The matplotlib ZIP bundle (`<name>.py`, `<name>_data.csv`, `<name>.svg`) streamed through fflate in steps; with
+ *  `files` (E3b's publication bundle: PDF, SVG, PNG, TikZ of the preset) those are written instead of its SVG. */
+export function* zipBundleSteps(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, baseFilename = 'plotter', files?: readonly BundleFile[]): Steps<Uint8Array> {
   const safe = bundleName(baseFilename);
   const out: Uint8Array[] = [];
   let size = 0;
@@ -197,7 +206,7 @@ export function* zipBundleSteps(traces: ResolvedTrace[], figure: FigureConfig, c
       size += chunk.length;
     }
   });
-  const file = (name: string, level: 1 | 6 = 6): ZipDeflate => {
+  const file = (name: string, level: 0 | 1 | 6 = 6): ZipDeflate => {
     const f = new ZipDeflate(name, { level });
     zip.add(f);
     return f;
@@ -222,9 +231,13 @@ export function* zipBundleSteps(traces: ResolvedTrace[], figure: FigureConfig, c
   );
   csv.push(new Uint8Array(0), true);
   yield;
-  const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, 960, false, false);
-  yield;
-  yield* pushAll(file(`${safe}.svg`), strToU8(yield* itemsCounted(displayListSvgSteps(list, { measure }), countItems(list.items), 0.9, 0.98)));
+  if (files) {
+    for (const f of files) yield* pushAll(file(f.name, f.stored ? 0 : 6), f.bytes);
+  } else {
+    const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, 960, false, false);
+    yield;
+    yield* pushAll(file(`${safe}.svg`), strToU8(yield* itemsCounted(displayListSvgSteps(list, { measure }), countItems(list.items), 0.9, 0.98)));
+  }
   zip.end();
   if (failure) throw failure;
   // The archive is tens of MB for millions of rows: copied into one array 4 MB per step.
@@ -243,5 +256,5 @@ export function* zipBundleSteps(traces: ResolvedTrace[], figure: FigureConfig, c
 }
 
 /** `zipBundleSteps` at once. */
-export const zipBundle = (traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, baseFilename = 'plotter'): Uint8Array =>
-  runSteps(zipBundleSteps(traces, figure, cursors, baseFilename));
+export const zipBundle = (traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, baseFilename = 'plotter', files?: readonly BundleFile[]): Uint8Array =>
+  runSteps(zipBundleSteps(traces, figure, cursors, baseFilename, files));

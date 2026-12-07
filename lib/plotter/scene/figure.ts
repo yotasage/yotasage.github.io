@@ -68,6 +68,9 @@ export interface FigureSize {
   measure: (text: string, font: string) => number;
   /** False where the surface cannot draw raster images (the eye then falls back to its traces). Default true. */
   images?: boolean;
+  /** E3b: a publication preset's text: tick labels, axis labels and legend all `size` units (the title 1.125 times),
+   *  ticks in `tickFamily` (the publication font) instead of the mono face when given. */
+  text?: { size?: number; tickFamily?: string };
 }
 
 /** A font in figure units. */
@@ -408,11 +411,12 @@ export function buildFigure(
   const figure = doc.figure;
   const { width, height } = size;
   const layout = view.layout ?? computePlotLayout(data, figure, width, height, doc.cursors, { eyeAsync: view.eyeAsync });
-  const baseFont = Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
+  const tx = size.text?.size;
+  const baseFont = tx ?? Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
   const fam = theme.fontFamily;
-  const tick: SceneFont = { weight: '500', size: Math.max(9, baseFont - 0.5), family: MONO };
-  const label: SceneFont = { weight: '600', size: Math.min(17, baseFont + 0.5), family: fam };
-  const titleFont: SceneFont = { weight: '700', size: Math.min(20, baseFont + 3), family: fam };
+  const tick: SceneFont = { weight: '500', size: tx ?? Math.max(9, baseFont - 0.5), family: size.text?.tickFamily ?? MONO };
+  const label: SceneFont = { weight: '600', size: tx ?? Math.min(17, baseFont + 0.5), family: fam };
+  const titleFont: SceneFont = { weight: '700', size: tx !== undefined ? tx * 1.125 : Math.min(20, baseFont + 3), family: fam };
   const showXLabel = figure.showXLabel !== false;
   const xUnit = view.xUnit ?? figure.xLabel.match(/\[([^\]]+)\]/)?.[1] ?? '';
   const showYLabel = figure.showYLabel !== false;

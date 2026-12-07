@@ -22,6 +22,8 @@ export interface SvgOptions {
   idPrefix?: string;
   /** E3a: the publication font, embedded as `@font-face` rules of the glyphs used, its family names written as its own. */
   fonts?: SvgPubFonts;
+  /** E3b: the printed size, as `width`/`height` attributes in points (the viewBox stays in figure units). */
+  sizePt?: { w: number; h: number };
 }
 
 /** A coordinate: rounded to 0.01, finite, never in exponent form. */
@@ -269,7 +271,9 @@ class SvgWriter {
     this.closeText();
     const w = n(list.width);
     const h = n(list.height);
-    const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" stroke-miterlimit="10" xml:space="preserve">`;
+    const pt = this.o.sizePt;
+    const size = pt && pt.w > 0 && pt.h > 0 ? `width="${n(pt.w)}pt" height="${n(pt.h)}pt"` : `width="${w}" height="${h}"`;
+    const head = `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="0 0 ${w} ${h}" stroke-miterlimit="10" xml:space="preserve">`;
     if (this.o.fonts) {
       const style = yield* this.o.fonts.style();
       if (style) this.defs.unshift(`<style>${style}</style>`);

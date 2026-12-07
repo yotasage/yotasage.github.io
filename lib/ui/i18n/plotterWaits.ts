@@ -56,6 +56,7 @@ export const en = {
   'plotter.wait.export.tikz': 'Writing the TikZ code',
   'plotter.wait.export.python': 'Writing the matplotlib code',
   'plotter.wait.export.zip': 'Packing the matplotlib bundle',
+  'plotter.wait.export.bundle': 'Packing the publication bundle',
   'plotter.wait.export.csv': 'Writing CSV',
   'plotter.wait.export.tsv': 'Writing TSV',
   'plotter.wait.exportCancelled': 'Export cancelled; nothing was saved.',
