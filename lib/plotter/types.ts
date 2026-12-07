@@ -433,6 +433,8 @@ export interface CursorState {
   extraCursors?: PlotCursorItem[];
   /** N6: the Bode margins are shown (readouts, chips and the `bode-gm` / `bode-pm` cursors among `extraCursors`). */
   bodeMargins?: boolean;
+  /** N3: with two or more analog lanes, each lane shows its values at A and B (default on; false hides them). */
+  laneValues?: boolean;
 }
 
 export interface StatsResult {

@@ -29,6 +29,13 @@ export function usePlotterCommands(c: PlotterController): void {
     }
     items.push(
       { id: 'yCursors', title: tt('plotter.studio.yCursors'), run: () => sess.updateCursors({ yEnabled: !sess.cursors.yEnabled }) },
+      // N3: the linked lanes' value tags at A and B (on by default; a cursor setting, as Y cursors above: no undo entry).
+      {
+        id: 'laneValues',
+        title: tt(sess.cursors.laneValues === false ? 'plotter.linked.cmdShow' : 'plotter.linked.cmdHide'),
+        keywords: 'cursor lanes linked values',
+        run: () => sess.updateCursors({ laneValues: sess.cursors.laneValues === false }),
+      },
       { id: 'dataTable', title: tt('plotter.tb.dataTable'), run: () => ui.setDataTableOpen(true) },
       {
         id: 'miniFft',

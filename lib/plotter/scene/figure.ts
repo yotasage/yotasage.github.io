@@ -35,6 +35,7 @@ import type {
   ShadedSpanItem,
 } from '../types';
 import { formatEng } from '../types';
+import { cursorRowsOf, linkedLanes, type CursorValues } from '../linkedCursors';
 import { cachedScientificFit, runDecoder } from './features';
 import { MONO_FONT } from '../render/ctx';
 import { drain } from '../worker/sliced';
@@ -305,6 +306,8 @@ export interface SceneFigure {
   cursors: SceneCursor[];
   /** Spans that follow the cursors (active ones only). */
   cursorSpans: SceneCursorSpan[];
+  /** N3: every visible analog trace's values at A and B when the layout has linked lanes (`linkedCursors.ts`), else none. */
+  cursorRows: CursorValues[];
   /** Whether exports show the A and B cursors (`exportShowCursors`). */
   exportCursors: boolean;
   /** The X unit of value readouts. */
@@ -681,6 +684,7 @@ export function buildFigure(
     })),
     cursors: cursorsOf(doc.cursors, theme, layout, data),
     cursorSpans: cursorSpansOf(figure, doc.cursors, xUnit),
+    cursorRows: doc.cursors?.enabled && doc.cursors.laneValues !== false && linkedLanes(layout).length > 0 ? cursorRowsOf(data, doc.cursors.a, doc.cursors.b) : [],
     exportCursors: Boolean(figure.exportShowCursors),
     xUnit,
     hovered,

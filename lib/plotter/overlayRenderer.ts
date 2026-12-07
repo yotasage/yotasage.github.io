@@ -7,6 +7,7 @@
  *   - Drag-and-drop subplot lane highlight zones
  */
 
+import type { LaneTag } from './linkedCursors';
 import {
   SnappedPoint,
   SubplotDropTarget,
@@ -73,6 +74,8 @@ export interface CursorSampleAnswer {
 export interface CanvasOverlayState {
   /** The A and B cursors' samples from the core (P3c2); without it the dots are resolved over the traces' samples. */
   cursorSamples?: { a: CursorSampleAnswer; b: CursorSampleAnswer } | null;
+  /** N3: each linked lane's values at A and B (linkedCursors.ts `layoutLaneTags`), drawn beside the cursor lines. */
+  laneTags?: ReadonlyArray<LaneTag> | null;
   hoverPx?: { x: number; y: number } | null;
   /** The core's samples of the visible traces at the pointer's X (`hover` reply), for the axis badges (U4b). */
   hoverSamples?: ReadonlyArray<{ traceId: string; y: number; digitalValue?: string }> | null;

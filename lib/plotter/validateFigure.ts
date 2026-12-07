@@ -459,7 +459,7 @@ export function checkCursors(c: Checker, p: string, v: unknown): CursorState {
   for (const k of ['aLabel', 'bLabel', 'y1Label', 'y2Label'] as const) put(k, c.optStr(`${p}.${k}`, g(k)));
   for (const k of ['aColor', 'bColor', 'y1Color', 'y2Color'] as const) put(k, c.optColour(`${p}.${k}`, g(k)));
   for (const k of ['aTraceId', 'bTraceId'] as const) put(k, c.optRef(`${p}.${k}`, g(k)));
-  for (const k of ['lockDeltaX', 'yEnabled', 'bodeMargins'] as const) put(k, c.optBool(`${p}.${k}`, g(k)));
+  for (const k of ['lockDeltaX', 'yEnabled', 'bodeMargins', 'laneValues'] as const) put(k, c.optBool(`${p}.${k}`, g(k)));
   for (const k of ['y1', 'y2'] as const) put(k, c.optNum(`${p}.${k}`, g(k)));
   for (const k of ['ySubplot', 'y1Subplot', 'y2Subplot'] as const) put(k, c.optInt(`${p}.${k}`, g(k), 0, L.maxSubplot));
   for (const k of ['y1Axis', 'y2Axis'] as const) put(k, c.optPick(`${p}.${k}`, g(k), AXES));

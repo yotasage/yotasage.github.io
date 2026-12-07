@@ -27,6 +27,7 @@ import studio from '../../styles/PlotterStudio.module.css';
 import { rateTileList, useTraceRate } from './TraceRate';
 import BodeMarginsBlock from './BodeMargins';
 import SweepTable from './SweepTable';
+import CursorTable from './CursorTable';
 import type { SweepState } from './useSweep';
 import EdgeCounter from './EdgeCounter';
 import EdgeEstimates from './EdgeEstimates';
@@ -464,48 +465,8 @@ export default function AnalysisPanel({
           {/* O2b: edges, period and frequency between A and B with automatic levels. */}
           {cursors.enabled && <EdgeEstimates plotHost={plotHost} trace={activeTrace} variant="ab" figure={figure} cursors={cursors} xUnit={xUnit} />}
 
-          {/* All-Traces Cursor Comparison Table */}
-          {cursorTableRows.length > 1 && (
-            <div className={styles.previewTableWrap} style={{ marginTop: '0.7rem' }}>
-              <table className={styles.dataTable}>
-                <thead>
-                  <tr>
-                    <th>{t('plotter.table.trace')}</th>
-                    <th>Y(A)</th>
-                    <th>Y(B)</th>
-                    <th>ΔY</th>
-                    <th>ΔY/ΔX</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cursorTableRows.map(({ tr, ya, yb, dy, slope }) => {
-                    const u = tr.config.unit ?? '';
-                    const su = u && xUnit ? `${u}/${xUnit}` : '';
-                    const isActive = tr.config.id === activeTrace?.config.id;
-                    return (
-                      <tr
-                        key={tr.config.id}
-                        className={isActive ? styles.dataTableRowActive : undefined}
-                        onClick={() => onSelectActiveTrace(tr.config.id)}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <td>
-                          <span className={styles.tableTraceCell}>
-                            <span className={styles.traceSwatch} style={{ background: tr.config.color }} />
-                            {tr.config.label}
-                          </span>
-                        </td>
-                        <td>{fmtOrNa(ya, u)}</td>
-                        <td>{fmtOrNa(yb, u)}</td>
-                        <td>{fmtOrNa(dy, u)}</td>
-                        <td>{fmtOrNa(slope, su)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {/* The cursor table: every trace's values at A and B; with linked lanes grouped by lane (N3). */}
+          <CursorTable rows={cursorTableRows} traces={traces} figure={figure} cursors={cursors} activeTraceId={activeTrace?.config.id ?? null} xUnit={xUnit} onSelectActiveTrace={onSelectActiveTrace} onUpdateCursors={onUpdateCursors} />
         </div>
       )}
 

@@ -1,6 +1,6 @@
 # Backlog — Plotter & waveform viewer
 
-Open backlog items for the plotter (`/plotter/main`, plan in [../plotter/plan.md](../plotter/plan.md)) (8 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for the plotter (`/plotter/main`, plan in [../plotter/plan.md](../plotter/plan.md)) (9 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 BL210–BL222 were scheduled on 2026-12-04, when the owner asked for all of them (plan.md Q7): they are steps N2 and N4–N15 of [../plotter/milestones-2.md](../plotter/milestones-2.md); the move is recorded in [done.md](done.md), as are BL224 (done in B2c) BL216 (the protocol packet table, done in N10), BL227 (the FFT tool's "Coherent setup…" panel) and BL222 (Bode gain and phase margins, done in N6). Work left out of a plotter step is added here with the next free ID.
 
@@ -16,3 +16,4 @@ BL210–BL222 were scheduled on 2026-12-04, when the owner asked for all of them
 | BL233 | plotter | An X axis per lane (or per subplot), so a frequency-domain result (`tfmag`, `tfphase`, `tfcoh`, `xcorr` with lag X, a mini FFT) can sit in its own lane under the time traces, with its own log or linear scale and units, instead of hiding the time traces and switching the one X axis to log | N4b (2026-12-07): the figure has one X axis, so a `tf…` result hides the time traces and turns X to log, with a note and "Show the time traces" as the way out (ux.md §1.5); a lane of its own is what a visitor expects |
 | BL234 | plotter | Families of runs (N2b): hover, snap and the cursors read the nearest sample of the whole record, not of the run under the pointer; read the run whose line is nearest (each run on its own, as drawn) | N2b (2026-12-07): notes-N2b.md |
 | BL235 | plotter | Families of runs (N2b) in the Python and TikZ exports: today the code exports take the record as one series, so a run's end joins the next run's start; write one series per shown run in its ramp colour, the envelope band and the colour scale | N2b (2026-12-07): notes-N2b.md; the PNG, SVG and PDF exports already draw runs apart |
+| BL236 | plotter | Linked cursors (N3) in the Python and TikZ exports: the code exports draw A and B but not each lane's value tags; add them as text nodes at the same places. | When a code export of a stacked figure with cursors is wanted as the canvas shows it. |

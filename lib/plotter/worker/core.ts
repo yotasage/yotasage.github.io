@@ -21,7 +21,7 @@ import { canvasFigure, renderPlotBaseCanvas } from '../render/base';
 import { renderMinimap } from '../render/minimap';
 import type { Ctx2D } from '../render/ctx';
 import { snapshotOf } from '../render/snapshot';
-import { traceSampleAt } from '../traceData';
+import { cursorRowsOf } from '../linkedCursors';
 import { TraceResolver } from '../traceResolve';
 import { styleTraceConfigs } from '../traceStyle';
 import { resolvePlotTheme, type ResolvedTrace } from '../types';
@@ -826,18 +826,7 @@ export class DataCore {
     const active = traces.find((t) => t.config.id === q.activeTraceId && t.kind === 'analog') ?? null;
     const sA = resolveCursorSample(q.a, q.aTraceId, q.snapMode, active, traces);
     const sB = resolveCursorSample(q.b, q.bTraceId, q.snapMode, active, traces);
-    const dx = q.b - q.a;
-    const rows = q.rows
-      ? traces
-          .filter((tr) => tr.kind === 'analog' && tr.config.visible)
-          .map((tr) => {
-            const ya = traceSampleAt(tr, q.a);
-            const yb = traceSampleAt(tr, q.b);
-            const dy = Number.isFinite(ya) && Number.isFinite(yb) ? yb - ya : Number.NaN;
-            const slope = Number.isFinite(dy) && Math.abs(dx) > 1e-18 ? dy / dx : Number.NaN;
-            return { traceId: tr.config.id, ya, yb, dy, slope };
-          })
-      : [];
+    const rows = q.rows ? cursorRowsOf(traces, q.a, q.b) : [];
     this.post({
       v: PROTOCOL_VERSION,
       type: 'cursorSamples',

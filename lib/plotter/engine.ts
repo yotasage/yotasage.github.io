@@ -19,10 +19,37 @@ import {
   roundedRectPath,
 } from './overlayRenderer';
 import { MONO_FONT, crisp } from './render/ctx';
-import { type Badge, drawBadges, layoutBadges } from './render/badges';
+import { type Badge, BADGE_FONT, drawBadges, layoutBadges } from './render/badges';
+import type { LaneTag } from './linkedCursors';
 import { shownColor } from './traceStyle';
 
 export type RenderInteractionOverlay = CanvasOverlayState;
+
+/** N3: each linked lane's value tags at A and B with the dots where the cursor lines cross the traces. */
+export function drawLaneTags(ctx: CanvasRenderingContext2D, tags: ReadonlyArray<LaneTag>, ring: string): void {
+  ctx.save();
+  for (const t of tags) {
+    if (!t.dot) continue;
+    ctx.beginPath();
+    ctx.arc(t.dot.x, t.dot.y, 3.5, 0, 2 * Math.PI);
+    ctx.fillStyle = t.bg;
+    ctx.fill();
+    ctx.strokeStyle = ring;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.font = BADGE_FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const t of tags) {
+    ctx.fillStyle = t.bg;
+    roundedRectPath(ctx, t.x, t.y, t.w, t.h, 3);
+    ctx.fill();
+    ctx.fillStyle = t.fg;
+    ctx.fillText(t.text, t.x + t.w / 2, t.y + t.h / 2 + 0.5);
+  }
+  ctx.restore();
+}
 
 /**
  * Layer 2 (Interactive Overlay Canvas): Renders lightweight hover highlight,
@@ -112,6 +139,7 @@ export function renderPlotOverlayCanvas(
       drawCursorLine('a', cursors.a, shownColor(theme, cursors.aColor || theme.cursorA), cursors.aLabel ?? 'A');
       drawCursorLine('b', cursors.b, shownColor(theme, cursors.bColor || theme.cursorB), cursors.bLabel ?? 'B');
       drawCursorSnapDots(ctx, layout, traces, cursors, theme, overlay.selectedTraceId ?? null, overlay.cursorSamples);
+      if (overlay.laneTags && overlay.laneTags.length > 0) drawLaneTags(ctx, overlay.laneTags, theme.bg);
     }
     for (const vc of extraVCursors) {
       drawCursorLine(vc.id, vc.value, vc.color, vc.label);

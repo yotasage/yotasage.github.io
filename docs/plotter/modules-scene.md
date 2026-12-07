@@ -54,7 +54,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
 - [displayOverlay.ts](../../lib/plotter/scene/displayOverlay.ts) (E2a): `overlayItems(figure, out)`: the page overlay's
   items as an export shows them (no selection, handles, drafts or crosshair), every size, colour and font the
   overlay's: spans that follow the cursors, vertical cursors (A and B only with `exportCursors`, extra ones always; dashed
-  line, pill, snap dot rings), horizontal cursors (Y1, Y2 with the ΔY readout, extra ones), markers (pin shapes with the
+  line, pill, snap dot rings; N3: each linked lane's value tags from `SceneFigure.cursorRows`), horizontal cursors (Y1, Y2 with the ΔY readout, extra ones), markers (pin shapes with the
   halo, callout with leader line and coordinates), text boxes (fill with its opacity, border, padding, alignment, lines)
   and arrows (line, filled head, label box), and the A and B badges of `layoutBadges`. Circles are 32-gons.
 - [export.ts](../../lib/plotter/scene/export.ts) (E2a): `exportDisplayList(traces, figure, cursors, width, transparentBg,

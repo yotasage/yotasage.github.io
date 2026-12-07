@@ -2,6 +2,7 @@
 // With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md).
 import { registerI18n, registerI18nModules, registerI18nNbLoader } from '../i18nCore';
 import * as plotterSweep from '../i18n/plotterSweep';
+import * as plotterLinked from '../i18n/plotterLinked';
 import { en as plotterEn } from '../i18n/plotter';
 import { en as plotterShellEn } from '../i18n/plotterShell';
 import { en as plotterStudioEn } from '../i18n/plotterStudio';
@@ -26,8 +27,9 @@ registerI18n(plotterToolbarEn, {});
 // the note, the day marks, the layout chip). Their Norwegian loads with the rest (O4c).
 registerI18n(plotterWaitsEn, {});
 registerI18n(plotterClockEn, {});
-// N2b: families of runs (the palette and the undo history name them), English and Norwegian in one small file.
-registerI18nModules([plotterSweep]);
+// N2b: families of runs (the palette and the undo history name them), English and Norwegian in one small file; N3:
+// linked cursors across lanes (the palette names the lane values' switch).
+registerI18nModules([plotterSweep, plotterLinked]);
 // Fit Y and the sampling rate (plotterFit), Send to FFT (plotterSend), the Export dialog's parity notes (plotterExport)
 // and the Bode margins (plotterBode) are registered by the chunks that show them or asked for right after the first
 // render (lib/ui/i18nRegister/plotterFit.ts, plotterSend.ts, plotterExport.ts, plotterBode.ts; P5c).

@@ -14,6 +14,7 @@ import { figureXToPx, mapValueToPx } from '../layoutMap';
 import { BADGE_FONT, layoutBadges } from '../render/badges';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { shownColor } from '../traceStyle';
+import { layoutLaneTags } from '../linkedCursors';
 import type { SceneCursor, SceneFigure, SceneFont } from './figure';
 import type { DLPath, DLStroke, DLText, DisplayItem } from './list';
 
@@ -90,6 +91,9 @@ function vCursorItems(fig: SceneFigure, showAB: boolean, out: DisplayItem[]): vo
     const ab = fig.cursors.filter((c) => c.id === 'A' || c.id === 'B');
     for (const c of ab) draw(c, shownColor(fig.theme, c.color));
     for (const c of ab) if (c.sample) snapDot(fig, c, out);
+    const a = ab.find((c) => c.id === 'A');
+    const b = ab.find((c) => c.id === 'B');
+    if (a && b && fig.cursorRows.length > 0) laneTagItems(fig, a.value, b.value, out);
   }
   for (const c of extras) draw(c, c.color);
 }
@@ -109,6 +113,16 @@ function snapDot(fig: SceneFigure, c: SceneCursor, out: DisplayItem[]): void {
   if (py < s.y || py > s.y + s.height) return;
   out.push({ k: 'path', xy: circle(px, py, 5.5), close: true, fill: fig.theme.bg, stroke: { color: smp.color, width: 2.4 } });
   out.push({ k: 'path', xy: circle(px, py, 2.5), close: true, fill: shownColor(fig.theme, tr.config.color) });
+}
+
+/** N3: each linked lane's value tags at A and B and their dots (`layoutLaneTags`, as the overlay's `drawLaneTags`). */
+function laneTagItems(fig: SceneFigure, a: number, b: number, out: DisplayItem[]): void {
+  const tags = layoutLaneTags(fig.layout, fig.cursorRows, { a, b }, fig.theme, (t) => fig.measure(t, BADGE_FONT));
+  for (const t of tags) if (t.dot) out.push({ k: 'path', xy: circle(t.dot.x, t.dot.y, 3.5), close: true, fill: t.bg, stroke: { color: fig.theme.bg, width: 1.5 } });
+  for (const t of tags) {
+    out.push({ k: 'rrect', x: t.x, y: t.y, w: t.w, h: t.h, r: 3, fill: t.bg });
+    out.push(text(t.text, t.x + t.w / 2, t.y + t.h / 2 + 0.5, BADGE, t.fg, 'center'));
+  }
 }
 
 function hCursorItems(fig: SceneFigure, out: DisplayItem[]): void {

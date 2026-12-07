@@ -4,6 +4,8 @@ import type { SendFft } from './useSendFft';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotOverlayCanvas } from '../../lib/plotter/engine';
+import { laneTagsText, layoutLaneTags, linkedLanesOf, type CursorValues } from '../../lib/plotter/linkedCursors';
+import { BADGE_FONT } from '../../lib/plotter/render/badges';
 import { layoutOfSnapshot } from '../../lib/plotter/render/snapshot';
 import { loadPlotFontsInDocument } from '../../lib/plotter/render/fonts';
 import {
@@ -220,6 +222,8 @@ export default function PlotCanvasStage({
   }, []);
   const markerPreviewRef = useRef<SnappedPoint | null>(null);
   const cursorSamplesRef = useRef<CanvasOverlayState['cursorSamples']>(null);
+  // N3: every visible analog trace's values at A and B (the core's cursor rows), for the linked lanes' tags.
+  const cursorRowsRef = useRef<CursorValues[] | null>(null);
   const scheduleOverlayRedrawRef = useRef(() => {});
   const hoveredDividerYRef = useRef<number | null>(null);
   const zoomBoxRef = useRef<{ x0: number; y0: number; x1: number; y1: number; xOnly?: boolean } | null>(null);
@@ -294,6 +298,12 @@ export default function PlotCanvasStage({
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const hoverPx = hoverPxRef.current;
+    // N3: each linked lane's values at A and B (linkedCursors.ts), placed with the badges' font.
+    ctx.font = BADGE_FONT;
+    const rows = cursorRowsRef.current;
+    const laneTags = cursors.enabled && cursors.laneValues !== false && rows ? layoutLaneTags(layout, rows, cursors, resolvePlotTheme(figure.theme, isSiteDark), (s) => ctx.measureText(s).width) : [];
+    const lt = laneTagsText(laneTags);
+    if (overlayCanvas.dataset.lanetags !== lt) overlayCanvas.dataset.lanetags = lt;
     const badges = renderPlotOverlayCanvas(ctx, layout, traces, figure, cursors, {
       hoverPx,
       hoverSamples: hoverPx ? hoverSamplesRef.current : null,
@@ -303,6 +313,7 @@ export default function PlotCanvasStage({
       selectedItems: history.flash.length > 0 ? [...selectedItems, ...history.flash] : selectedItems,
       markerPreview: tool === 'marker' ? markerPreviewRef.current : null,
       cursorSamples: cursorSamplesRef.current,
+      laneTags,
       arrowDraft: arrowDraftRef.current,
       spanDraft: spanDraftRef.current,
       snapGuides: snapGuidesRef.current,
@@ -323,16 +334,19 @@ export default function PlotCanvasStage({
   }, [traces, figure, cursors, selectedTraceId, selectedItem, selectedItems, history.flash, tool, xUnit, isSiteDark]);
 
   // The snap dots' samples from the core's `cursors` query (P3c2), asked when the cursors or the traces change.
+  // N3: with linked lanes (two or more analog lanes) it also asks every visible analog trace's values (the rows).
+  const linked = linkedLanesOf(traces, figure).length > 0;
   useEffect(() => {
     const snap = cursors.snapMode ?? 'free';
     if (!cursors.enabled) return;
-    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: selectedTraceId, rows: false };
+    const msg = { a: cursors.a, b: cursors.b, aTraceId: cursors.aTraceId ?? null, bTraceId: cursors.bTraceId ?? null, snapMode: snap, activeTraceId: selectedTraceId, rows: linked };
     void plotHost.cursorQuery.ask('overlay', msg).then((r) => {
       if (!r) return;
       cursorSamplesRef.current = { a: r.a, b: r.b };
+      cursorRowsRef.current = linked ? r.rows : null;
       scheduleOverlayRedrawRef.current();
     });
-  }, [plotHost, cursors, traces, selectedTraceId]);
+  }, [plotHost, cursors, traces, selectedTraceId, linked]);
 
   // Ref holds latest drawOverlayNow so Layer 1 (base canvas) NEVER re-renders on overlay-only changes
   const drawOverlayNowRef = useRef(drawOverlayNow);

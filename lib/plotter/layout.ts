@@ -20,6 +20,7 @@ import { mapPxToValue, mapValueToPx, pickModeTrace } from './layoutMap';
 import { pickModeTraces } from './modeTraces';
 import { sharedHistograms, type HistTrace } from './histMulti';
 import { eyeLanesLayout, type EyeLane } from './eyeLanes';
+import { laneGroups } from './laneGroups';
 
 export { formatTickValue, type TickMark } from './ticks';
 // O4c: the pixel mapping and the mode's trace live in layoutMap.ts, so the page (which needs only these) does not load
@@ -371,32 +372,7 @@ export function computePlotLayout(
   }
 
   // Determine subplot groupings
-  const groups = new Map<number, ResolvedTrace[]>();
-  if (figure.mode === 'digital') {
-    const digitalTraces = visible.filter((t) => t.kind === 'digital');
-    const analogTraces = visible.filter((t) => t.kind === 'analog');
-    if (digitalTraces.length > 0) groups.set(0, digitalTraces);
-    if (analogTraces.length > 0) groups.set(digitalTraces.length > 0 ? 1 : 0, analogTraces);
-  } else if (figure.subplotMode === 'stacked' && !isHistogram && !isEye && !isXY && !isSpec) {
-    for (const tr of visible) {
-      const idx = tr.config.subplot;
-      const list = groups.get(idx) ?? [];
-      list.push(tr);
-      groups.set(idx, list);
-    }
-    // If all traces ended up in subplot 0 in stacked mode, split each trace into its own subplot (up to 4)
-    if (groups.size <= 1 && visible.length > 1) {
-      groups.clear();
-      visible.forEach((tr, i) => {
-        const slot = Math.min(3, i);
-        const list = groups.get(slot) ?? [];
-        list.push(tr);
-        groups.set(slot, list);
-      });
-    }
-  } else {
-    groups.set(0, visible);
-  }
+  const groups = laneGroups(visible, figure);
 
   const orderedKeys = Array.from(groups.keys()).sort((a, b) => a - b);
   if (orderedKeys.length === 0) orderedKeys.push(0);
