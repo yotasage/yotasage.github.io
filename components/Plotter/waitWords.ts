@@ -7,7 +7,7 @@ import { estimateTimeLeft, type TimeLeft } from '../../lib/plotter/timeLeft';
 import type { WaitCount, WaitProgress, WaitWhat } from '../../lib/plotter/waits';
 
 const KINDS = new Set([
-  'measurements', 'delay', 'eye', 'stats', 'fit', 'matrixRow', 'rangeY', 'yFit', 'yFitLog', 'timing', 'bodeMargins', 'sendPlan',
+  'measurements', 'delay', 'eye', 'stats', 'fit', 'matrixRow', 'rangeY', 'yFit', 'yFitLog', 'timing', 'bodeMargins', 'sendPlan', 'sweepEnvelope', 'sweepTable', 'join',
   'edge', 'extremum', 'peaks', 'edges', 'alignEdge', 'alignXcorr', 'riseNote', 'formula', 'slice', 'eyeFold', 'specMake', 'spectrogram', 'harmonics', 'parse', 'preview', 'workspaceSave', 'workspaceOpen',
   'sendFftOpen', 'sendFftTab',
 ]);

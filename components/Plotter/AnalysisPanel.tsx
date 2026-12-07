@@ -26,6 +26,8 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import { rateTileList, useTraceRate } from './TraceRate';
 import BodeMarginsBlock from './BodeMargins';
+import SweepTable from './SweepTable';
+import type { SweepState } from './useSweep';
 import EdgeCounter from './EdgeCounter';
 import EdgeEstimates from './EdgeEstimates';
 import EyeResults from './EyeResults';
@@ -36,6 +38,8 @@ import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
 interface AnalysisPanelProps {
+  /** N2b: families of runs (the run table of the active one). */
+  sweep?: SweepState;
   plotHost: PlotHostLink;
   traces: PageTrace[];
   activeTrace: PageTrace | null;
@@ -66,6 +70,7 @@ interface AnalysisPanelProps {
 }
 
 export default function AnalysisPanel({
+  sweep,
   plotHost,
   traces,
   activeTrace,
@@ -374,6 +379,7 @@ export default function AnalysisPanel({
           {figure.mode === 'histogram' && <HistStatsTable plotHost={plotHost} traces={traces} figure={figure} />}
 
           <BodeMarginsBlock plotHost={plotHost} traces={traces} activeTrace={activeTrace} figure={figure} cursors={cursors} xUnit={xUnit} onUpdateCursors={onUpdateCursors} />
+          {sweep?.family && <SweepTable plotHost={plotHost} trace={sweep.family} xUnit={xUnit} />}
 
           {/* O3: the measurements, delay and eye jobs running (or cancelled), in place of their tiles. */}
           <div aria-busy={jobs.measurements.state === 'busy' || jobs.delay.state === 'busy' || (figure.mode === 'eye' && jobs.eye.state === 'busy')} data-testid="plotter-meas-jobs">

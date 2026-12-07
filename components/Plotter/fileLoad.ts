@@ -33,6 +33,8 @@ import { waits, type WaitProgress } from '../../lib/plotter/waits';
 /** Names of RTB2000 header and data files (headers are also found by content, once one of these is among the files). */
 // N1d-2, N1d-3: Tektronix `.siqh`/`.siqd` and `.r3h`/`.r3a` pairs go through the same pairing and card.
 const RTB_NAME = /\.(bxm|bin|fxm|flt|siqh|siqd|r3h|r3a)$/i;
+/** N2b: an LTspice `.log` (a stepped `.raw`'s parameter values), paired with its `.raw` by `rtbFiles.ts`. */
+const RAW_LOG = /\.log$/i;
 let rtbFiles: Promise<typeof RtbFiles> | null = null;
 /** The RTB pairing and its words (`plotter.rsRtb.*`), loaded on first use. */
 function loadRtb(): Promise<typeof RtbFiles> {
@@ -152,7 +154,7 @@ export class FileLoader {
     this.set({ failure: null, note: null });
     const shells: DatasetShell[] = [];
     const notes: string[] = [];
-    const units: RtbFiles.OpenUnit[] = files.some((f) => RTB_NAME.test(f.name)) ? await (await loadRtb()).pairFiles(files) : files.map((file) => ({ file }));
+    const units: RtbFiles.OpenUnit[] = files.some((f) => RTB_NAME.test(f.name) || RAW_LOG.test(f.name)) ? await (await loadRtb()).pairFiles(files) : files.map((file) => ({ file }));
     try {
       for (let i = 0; i < units.length; i++) {
         const { file, companion } = units[i];

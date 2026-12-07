@@ -14,6 +14,7 @@ import type { MarkerShape } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
 import { spectrogramItems } from './displaySpec';
+import { drawnAsRuns, sweepHoverPath, sweepScaleItems, sweepSeriesItems } from './displaySweep';
 import { type SceneFigure, type SceneFont, type SceneLegend, type SceneSeries, type SceneSubplot, fontCss } from './figure';
 
 /** Shared by every X-Y lane (its visited map is reused). */
@@ -352,6 +353,8 @@ function seriesItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): voi
   const barCount = Math.max(1, s.series.filter((t) => t.kind === 'analog').length);
   s.series.forEach((se, traceIdx) => {
     const yd = yDomOf(s, se);
+    // N2b: a family of runs, each run its own line (displaySweep.ts).
+    if (drawnAsRuns(se) && mode !== 'bar' && mode !== 'stem') return sweepSeriesItems(fig, s, se, yd, out);
     const { xs, ys } = traceSeries(se.trace, xd.min, xd.max, columns);
     if (xs.length === 0) return;
     const st = se.style;
@@ -574,6 +577,7 @@ function insetItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void
 export function legendItems(fig: SceneFigure, out: DisplayItem[]): void {
   // F1: several eye lanes have a legend each.
   for (const lg of [fig.legend, ...(fig.laneLegends ?? [])]) if (lg) legendBoxItems(fig, lg, out);
+  sweepScaleItems(fig, out);
 }
 
 function legendBoxItems(fig: SceneFigure, lg: SceneLegend, out: DisplayItem[]): void {
@@ -629,6 +633,11 @@ export function hoveredItems(fig: SceneFigure, out: DisplayItem[]): void {
     if (!s) continue;
     const se: SceneSeries = h.series;
     const xd = fig.x.domain;
+    if (drawnAsRuns(se)) {
+      const runs = sweepHoverPath(fig, s, se, yDomOf(s, se));
+      if (runs) out.push({ k: 'clip', x: s.x, y: s.y, w: s.width, h: s.height, items: [{ k: 'path', xy: runs.xy, starts: runs.starts, stroke: { color: se.style.color, width: se.style.lineWidth + 1.4 }, alpha: 0.42 }] });
+      continue;
+    }
     const { xs, ys } = traceSeries(se.trace, xd.min, xd.max, s.width * fig.dpr, 3);
     if (xs.length < 2) continue;
     const xy = seriesPoints(xs, ys, xd, yDomOf(s, se), s, fig.mode === 'step');

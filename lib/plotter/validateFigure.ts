@@ -11,6 +11,7 @@ import { DEFAULT_LEGEND_POSITION, normalizeLegendPosition } from './legend';
 import { createBaseFigure } from './presets';
 import { X_TIME_AXES } from './clock';
 import { MAX_MODE_TRACES } from './modeTraces';
+import { sweepViewOf } from './sweepView';
 import type {
   CurveFitModel,
   CursorSnapMode,
@@ -108,6 +109,7 @@ export function checkTrace(c: Checker, p: string, v: unknown): TraceConfig | nul
   put('yGain', c.optNum(`${p}.yGain`, own(o, 'yGain')));
   put('yOffset', c.optNum(`${p}.yOffset`, own(o, 'yOffset')));
   put('fillBetweenTraceId', c.optRef(`${p}.fillBetweenTraceId`, own(o, 'fillBetweenTraceId')));
+  put('sweepView', sweepViewOf(own(o, 'sweepView')));
   return t;
 }
 

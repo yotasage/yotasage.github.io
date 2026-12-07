@@ -4,7 +4,8 @@
  * digital slice and the marker's extremum jump. The page only names things; these read the samples.
  */
 
-import type { PlotDataset } from '../data/dataset';
+import { fromWaveformDataset, toWaveformDataset, type PlotDataset } from '../data/dataset';
+import { joinRuns } from '../../waveforms/spiceSweep';
 import { isStrictlyAscending } from '../data/timeAxis';
 import { sliceAnalogToDigital } from '../decoders';
 import { type ExtremumDirection, type ExtremumKind, findDirectionalExtremum } from '../extrema';
@@ -181,4 +182,14 @@ export function computeJumpedMarker(marker: PlotMarker, trace: ResolvedTrace | u
   const hit = findDirectionalExtremum(trace.x, trace.y, marker.x, kind, direction);
   if (!hit) return null;
   return { ...marker, x: hit.x, y: hit.y };
+}
+
+/** N2b: open datasets of one circuit joined as one family of runs (spiceSweep.ts `joinRuns`) as `datasetId`; a missing dataset or a refusal as words. */
+export function joinedDataset(list: readonly (PlotDataset | undefined)[], datasetId: string, name: string): PlotDataset | string {
+  const ok = list.filter((d): d is PlotDataset => !!d);
+  if (ok.length !== list.length) return 'a dataset is no longer open';
+  const r = joinRuns(ok.map(toWaveformDataset), name || 'family');
+  if (!r.ds) return r.problem ?? 'the datasets cannot be joined';
+  r.ds.id = datasetId;
+  return fromWaveformDataset(r.ds, { precision: ok[0].precisionSetting });
 }

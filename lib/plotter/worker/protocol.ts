@@ -191,6 +191,8 @@ export type Request =
     }
   /** The 1-bit digital dataset sliced from an analog trace, added as `datasetId` (P3c3a); replies `result { datasetId }`. */
   | { v: number; type: 'sliceDigital'; job: number; traceId: string; datasetId: string; channelId: string }
+  /** N2b: several datasets of one circuit joined as one family (`joinRuns`), added as `datasetId`; replies `result { datasetId }`. */
+  | { v: number; type: 'joinRuns'; job: number; datasetIds: string[]; datasetId: string; name: string }
   /** A small picture of every visible analog trace over the whole X range (the overview minimap, P3c3a). */
   | { v: number; type: 'minimap'; seq: number; size: { w: number; h: number }; dpr: number }
   | { v: number; type: 'dataset'; dataset: PlotDataset }

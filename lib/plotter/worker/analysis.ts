@@ -28,6 +28,7 @@ import { alignXcorrSl } from '../xcorr';
 import { spectrogramSl } from '../spectrogram';
 import { harmonicsSl } from '../harmonics';
 import { envelopeSl, sweepTableSl } from '../sweep';
+import { rememberEnvelope } from '../sweepCache';
 import { scientificFitSl, statsSl } from './slicedStats';
 
 export { COPY_CHUNK };
@@ -313,7 +314,11 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const xt = yield* p.copy(timesOf(tr), ct);
       const ys = yield* p.copy(samplesOf(tr), cs);
       const runs = key.params?.sweep?.runs ?? null;
-      return key.kind === 'sweepEnvelope' ? yield* p.rest(envelopeSl(xt, ys, tr.sweep.runs, runs, lo, hi)) : yield* p.rest(sweepTableSl(xt, ys, tr.sweep.runs, runs, lo, hi));
+      if (key.kind === 'sweepTable') return yield* p.rest(sweepTableSl(xt, ys, tr.sweep.runs, runs, lo, hi));
+      const env = yield* p.rest(envelopeSl(xt, ys, tr.sweep.runs, runs, lo, hi));
+      // N2b: an envelope over the whole record is kept for the scene's band (sweepCache.ts).
+      if (!key.range) rememberEnvelope(tr, runs, env);
+      return env;
     }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.
