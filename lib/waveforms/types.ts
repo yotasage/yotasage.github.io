@@ -4,6 +4,7 @@
  */
 
 import type { SourceInfo } from './sourceInfo';
+import type { SweepInfo } from './spiceSweep';
 
 export type WaveformFormat =
   | 'csv'
@@ -77,6 +78,8 @@ export interface WaveformDataset {
   /** Estimated uniform sample rate in Hz, if uniform time-domain. */
   sampleRateHz?: number;
   channels: WaveformChannel[];
+  /** N2a: the runs of a stepped record (X and channels hold every run end to end); absent for one plain run. */
+  sweep?: SweepInfo;
   /** Human-readable parse notes / warnings (never raw stack traces). */
   warnings: string[];
 }

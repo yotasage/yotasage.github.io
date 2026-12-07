@@ -4,6 +4,7 @@
  */
 
 import { DigitalTrack } from '../waveforms/types';
+import type { SweepInfo } from '../waveforms/spiceSweep';
 import type { TimeAxis, Values } from './data/timeAxis';
 import type { Transform } from './data/draw';
 import type { ResolvedWindowKind } from '../fft/types';
@@ -109,6 +110,8 @@ export interface TraceInfo {
   kind: 'analog' | 'digital';
   digital?: DigitalTrack;
   runLabel: string;
+  /** N2a: the runs of the trace's stepped dataset (its `sweep`); absent for one plain run. */
+  sweep?: SweepInfo;
 }
 
 /** A trace with its samples (the data core, exports, tests). */

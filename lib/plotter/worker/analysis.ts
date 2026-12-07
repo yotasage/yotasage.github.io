@@ -27,6 +27,7 @@ import { alignEdgeSl, sameTimeAxis } from '../alignEdge';
 import { alignXcorrSl } from '../xcorr';
 import { spectrogramSl } from '../spectrogram';
 import { harmonicsSl } from '../harmonics';
+import { envelopeSl, sweepTableSl } from '../sweep';
 import { scientificFitSl, statsSl } from './slicedStats';
 
 export { COPY_CHUNK };
@@ -301,6 +302,18 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       return key.kind === 'spectrogram'
         ? yield* p.rest(spectrogramSl(xt, ys, lo, hi, key.params?.spectrogram ?? {}))
         : yield* p.rest(harmonicsSl(xt, ys, lo, hi, key.params?.harmonics ?? {}));
+    }
+    case 'sweepEnvelope':
+    case 'sweepTable': {
+      // N2a: the runs of a stepped trace (sweep.ts), on the trace's display X and Y.
+      if (tr.kind !== 'analog' || !tr.sweep) return null;
+      const ct = copiesToMake(tr, 'times');
+      const cs = copiesToMake(tr, 'samples');
+      const p = parts(ct + cs, key.kind === 'sweepTable' ? MEASURE_PASSES : 3);
+      const xt = yield* p.copy(timesOf(tr), ct);
+      const ys = yield* p.copy(samplesOf(tr), cs);
+      const runs = key.params?.sweep?.runs ?? null;
+      return key.kind === 'sweepEnvelope' ? yield* p.rest(envelopeSl(xt, ys, tr.sweep.runs, runs, lo, hi)) : yield* p.rest(sweepTableSl(xt, ys, tr.sweep.runs, runs, lo, hi));
     }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.

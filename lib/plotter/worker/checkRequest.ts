@@ -19,6 +19,7 @@ import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFig
 import { RECENT_LIMITS } from '../storage/recent';
 import { RAW_SAMPLE_TYPES, type BadLinePolicy, type ByteOrder, type Delimiter, type RawSampleOptions } from '../../waveforms/stream';
 import { MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES } from '../../waveforms/handoff';
+import { SWEEP_LIMITS } from '../../waveforms/spiceSweep';
 import { MIN_REDUCE_TO } from '../../waveforms/decimate';
 import {
   ANALYSIS_KINDS,
@@ -169,6 +170,15 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
         const hp = checkHarmonicParams(harm);
         if (!hp) o.c.fix('params', 'harmonics: not { window, maxPoints, harmonics, f0, fullScale }');
         else key.params.harmonics = hp;
+      }
+      const sw = own(params, 'sweep');
+      if (sw !== undefined) {
+        // N2a: the runs of a stepped trace an envelope or run table reads (indices; absent: every run).
+        const so = isPlainObject(sw) ? (sw as Obj) : null;
+        const runs = so ? own(so, 'runs') : undefined;
+        const ok = !!so && (runs === undefined || (Array.isArray(runs) && runs.length <= SWEEP_LIMITS.maxRuns && runs.every((i) => Number.isSafeInteger(i) && (i as number) >= 0)));
+        if (!ok) o.c.fix('params', 'sweep: not { runs?: run indices }');
+        else key.params.sweep = runs === undefined ? {} : { runs: (runs as number[]).slice() };
       }
       const at = own(params, 'at');
       if (at !== undefined) {

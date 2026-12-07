@@ -1,0 +1,9 @@
+* LTspice rc stepped AC (plotter harness, N2a): R1 = 1k, 2k, 4.7k, 10k and C1 = 100n, 220n (8 runs, two parameters); step values only in the .log
+V1 in 0 AC 1
+R1 in out {R}
+C1 out 0 {C}
+.param R=1k C=100n
+.step param R list 1k 2k 4.7k 10k
+.step param C list 100n 220n
+.ac dec 10 10 1Meg
+.end

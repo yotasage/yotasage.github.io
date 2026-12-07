@@ -297,7 +297,7 @@ export async function runLoaderChecks() {
       const ds = await open('ltspice_step.raw');
       let back = 0;
       for (let n = 1; n < ds.x.length; n++) if (ds.x[n] < ds.x[n - 1]) back++;
-      note('LTspice stepped (.step R 500, 1k, 2k)', `flags "${h.flags}", one block of ${h.points} points, ${steps} steps in the .log only; read as one run of ${ds.x.length} points, ${ds.channels.length} channels, time going back ${back} times (N2 splits the steps)`);
+      note('LTspice stepped (.step R 500, 1k, 2k)', `flags "${h.flags}", one block of ${h.points} points, ${steps} steps in the .log only; read alone as ${ds.x.length} points, ${ds.channels.length} channels, time going back ${back} times, ${ds.sweep?.runs.length ?? 1} runs (N2a; values from the .log in the sweeps section)`);
     } catch (e) {
       note('LTspice stepped (.step R 500, 1k, 2k)', `flags "${h.flags}"; reader throws: ${e.message}`);
     }
@@ -371,7 +371,7 @@ export async function runLoaderChecks() {
     const blocks = (text.match(/^Plotname:/gm) ?? []).length;
     try {
       const ds = await open('ngspice_loop_ascii.raw');
-      note('ngspice stepped loop (3 appended runs)', `file has ${blocks} blocks; read as one run of ${ds.x.length} points, ${ds.channels.length} channels (N2 reads every run)`);
+      note('ngspice stepped loop (3 appended runs)', `file has ${blocks} blocks; read as ${ds.sweep?.runs.length ?? 1} runs, ${ds.x.length} points, ${ds.channels.length} channels (N2a)`);
     } catch (e) {
       note('ngspice stepped loop (3 appended runs)', `file has ${blocks} blocks; reader throws: ${e.message}`);
     }

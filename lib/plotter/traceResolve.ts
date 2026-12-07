@@ -48,11 +48,12 @@ export class TraceResolver {
         sameTransform(prev.transform, t) &&
         prev.kind === ch.kind &&
         prev.digital === ch.digital &&
-        prev.runLabel === ds.runLabel
+        prev.runLabel === ds.runLabel &&
+        prev.sweep === ds.sweep
       ) {
         tr = prev;
       } else {
-        tr = makeTrace(cfg, ds.time, ch.values, t, ch.kind, ch.digital, ds.runLabel);
+        tr = makeTrace(cfg, ds.time, ch.values, t, ch.kind, ch.digital, ds.runLabel, ds.sweep);
         this.objects.set(cfg.id, tr);
       }
       out.push(tr);
@@ -95,11 +96,12 @@ export class PageTraceResolver {
       const length = Math.min(ds.time.n, ch.length);
       const prev = this.objects.get(cfg.id);
       let tr: PageTrace;
-      if (prev && prev.config === cfg && prev.length === length && sameTransform(prev.transform, t) && prev.kind === ch.kind && prev.digital === ch.digital && prev.runLabel === ds.runLabel) {
+      if (prev && prev.config === cfg && prev.length === length && sameTransform(prev.transform, t) && prev.kind === ch.kind && prev.digital === ch.digital && prev.runLabel === ds.runLabel && prev.sweep === ds.sweep) {
         tr = prev;
       } else {
         tr = { config: cfg, kind: ch.kind, digital: ch.digital, runLabel: ds.runLabel, transform: t, length };
         if (!ch.digital) delete tr.digital;
+        if (ds.sweep) tr.sweep = ds.sweep;
         this.objects.set(cfg.id, tr);
       }
       out.push(tr);

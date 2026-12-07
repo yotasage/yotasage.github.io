@@ -47,6 +47,10 @@ const listNew = (dir, ext) => readdirSync(dir).filter((f) => ext.some((e) => f.e
       ['lt_rlc_tran', 'ltspice_rlc_double', []],
       ['lt_rc_ac', 'ltspice_ac', []],
       ['lt_rc_step', 'ltspice_step', [], ['.log']],
+      // N2a: R = 1k, 2k, 4.7k, 10k (transient, binary and ASCII) and R × C (AC, 8 runs), each with its .log.
+      ['lt_rc_step4', 'ltspice_step4', [], ['.log']],
+      ['lt_rc_step4', 'ltspice_step4_ascii', ['-ascii'], ['.log']],
+      ['lt_rc_step4_ac', 'ltspice_step4_ac', [], ['.log']],
       ['lt_rc_long', 'ltspice_long', []],
     ];
     const files = [];

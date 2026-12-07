@@ -11,7 +11,8 @@
     "perf": "tsx perf.mjs",
     "shots": "tsx shots.mjs",
     "bench": "tsx bench.mjs",
-    "public": "node fixtures/public.mjs"
+    "public": "node fixtures/public.mjs",
+    "sweeps": "node fixtures/sweeps.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.10.0",

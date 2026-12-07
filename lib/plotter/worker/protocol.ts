@@ -51,9 +51,11 @@ export const PROTOCOL_LIMITS = Object.freeze({
  * N4a: `alignEdge` / `alignXcorr` the X shift that puts `traceId` on the reference `refTraceId` (alignEdge.ts, xcorr.ts).
  * N7a: `spectrogram` the STFT raster of the range (spectrogram.ts, `params.spectrogram`), `harmonics` the harmonic and peak
  * table of the range's spectrum (harmonics.ts, `params.harmonics`).
+ * N2a: `sweepEnvelope` the min and max across the runs of a stepped trace (sweep.ts `Envelope`), `sweepTable` each run's
+ * measurements against its parameter values (`SweepRow[]`); `params.sweep.runs` the runs chosen (absent: every run).
  */
-export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr' | 'spectrogram' | 'harmonics';
-export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr', 'spectrogram', 'harmonics'];
+export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr' | 'spectrogram' | 'harmonics' | 'sweepEnvelope' | 'sweepTable';
+export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr', 'spectrogram', 'harmonics', 'sweepEnvelope', 'sweepTable'];
 
 /**
  * Where a search starts (P3c3a): `edge` looks right of `x` for the next `edge` crossing of the range's mid level,
@@ -80,7 +82,7 @@ export interface AnalysisKey {
   /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns). */
   /** O2a `edges`: the counter's threshold mode and the most edge times of each direction returned (edges.ts). */
   /** N4a `align`: the edge alignment's rule (alignEdge.ts); `xcorr`: the largest lag searched (X units; null: half the range). */
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null }; spectrogram?: Partial<SpectrogramParams>; harmonics?: Partial<HarmonicParams> };
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null }; spectrogram?: Partial<SpectrogramParams>; harmonics?: Partial<HarmonicParams>; sweep?: { runs?: number[] } };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }

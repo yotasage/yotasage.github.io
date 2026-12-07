@@ -32,6 +32,7 @@ import { isHmcLog, streamHmcLog } from '../hmcLog';
 import type { WaveformDataset, WaveformFormat } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
+import { SWEEP_LIMITS } from '../spiceSweep';
 import { type DelimitedStreamOptions, streamDelimited, type StreamedRead } from './csv';
 import { type RawSampleOptions, streamRawSamples } from './raw';
 import { streamKeysightBin } from './keysightBin';
@@ -128,6 +129,11 @@ async function r3Pair(source: ByteSource, filename: string, options: StreamOptio
   return null;
 }
 
+/** N2a: the first `SWEEP_LIMITS.maxLogBytes` of an LTspice .log (its .step lines). */
+async function stepLog(source: ByteSource): Promise<Uint8Array> {
+  return source.read(0, Math.min(source.size, SWEEP_LIMITS.maxLogBytes));
+}
+
 function whole(ds: WaveformDataset): StreamedRead {
   return { ds, skipped: { malformed: 0, empty: 0, first: null } };
 }
@@ -165,6 +171,9 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   // A data file paired with its RTB header has no header of its own: the pair is read before any content test.
   const paired = options.companion ? ((await siqPair(source, filename, options, control)) ?? (await r3Pair(source, filename, options, control)) ?? (await rtbRead(source, filename, options, control))) : null;
   if (paired) return paired;
+  // N2a: an LTspice .raw with its .log (the .step values), either one the main file.
+  const lc = options.companion;
+  if (lc && /\.log$/i.test(filename) && /\.raw$/i.test(lc.name)) return streamSpiceRaw(lc.source, lc.name, options.runLabel, precision, control, await stepLog(source));
   // A `.siqd` or `.r3a` holds bare samples: read only with its header.
   if (SIQ_DATA_NAME.test(filename) && !options.companion) throw new RtbFileError('siq-missing-header', { file: filename, need: siqPartner(filename) });
   if (R3_DATA_NAME.test(filename) && !options.companion) throw new RtbFileError('r3-missing-header', { file: filename, need: tekPartner(filename) });
@@ -191,7 +200,7 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   }
   const rtb = options.companion ? null : await rtbRead(source, filename, options, control);
   if (rtb) return rtb;
-  if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control);
+  if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control, lc && /\.log$/i.test(lc.name) ? await stepLog(lc.source) : undefined);
   if (lower.endsWith('.npy')) return streamNpy(source, filename, { runLabel: options.runLabel, precision }, control);
   if (lower.endsWith('.wav')) return streamWav(source, filename, { runLabel: options.runLabel, precision }, control);
   if (lower.endsWith('.npz')) {

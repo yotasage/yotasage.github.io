@@ -4,6 +4,7 @@
  */
 
 import { WaveformDataset } from '../waveforms/types';
+import type { SweepInfo } from '../waveforms/spiceSweep';
 import { PlotDataset, datasetLength, storedSource, type PlotSource } from './data/dataset';
 import { axisTimes } from './data/timeAxis';
 import { CursorState, FigureConfig, TraceConfig } from './types';
@@ -48,6 +49,8 @@ interface SerializedDataset {
   xLogDefault?: boolean;
   timeOrigin?: number;
   sampleRateHz?: number;
+  /** N2a: the runs of a stepped record. */
+  sweep?: SweepInfo;
   channels: SerializedChannel[];
   warnings: string[];
 }
@@ -119,6 +122,7 @@ function serializeDatasets(datasets: PlotDataset[]): SerializedDataset[] {
       xLogDefault: ds.xLogDefault,
       timeOrigin: ds.timeOrigin,
       sampleRateHz: ds.sampleRateHz,
+      sweep: ds.sweep,
       warnings: ds.warnings,
       channels: ds.channels.map((ch) => ({
         id: ch.id,

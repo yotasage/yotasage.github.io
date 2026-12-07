@@ -6,6 +6,7 @@
  */
 
 import type { SourceInfo } from '../../waveforms/sourceInfo';
+import type { SweepInfo } from '../../waveforms/spiceSweep';
 import type { DigitalTrack, WaveformDataset, WaveformFormat } from '../../waveforms/types';
 import {
   DEFAULT_PRECISION,
@@ -64,6 +65,8 @@ export interface PlotDataset {
   /** Largest |stored − reconstructed| time when the axis is uniform; 0 otherwise. The panel shows it when not 0. */
   maxError: number;
   source: PlotSource;
+  /** N2a: the runs of a stepped record (`SweepInfo`: starts, counts, parameter values); absent for one plain run. */
+  sweep?: SweepInfo;
 }
 
 /** The source record as stored (autosave manifest, workspace file): everything but the format, which is stored apart. */
@@ -115,6 +118,7 @@ export function fromWaveformDataset(ds: WaveformDataset, options: ConvertOptions
   if (ds.xLogDefault !== undefined) out.xLogDefault = ds.xLogDefault;
   if (ds.timeOrigin !== undefined) out.timeOrigin = ds.timeOrigin;
   if (ds.sampleRateHz !== undefined) out.sampleRateHz = ds.sampleRateHz;
+  if (ds.sweep) out.sweep = ds.sweep;
   if (options.filename !== undefined) out.source.filename = options.filename;
   if (options.bytes !== undefined) out.source.bytes = options.bytes;
   return out;
@@ -144,6 +148,7 @@ export function toWaveformDataset(pd: PlotDataset): WaveformDataset {
   if (pd.xLogDefault !== undefined) ds.xLogDefault = pd.xLogDefault;
   if (pd.timeOrigin !== undefined) ds.timeOrigin = pd.timeOrigin;
   if (pd.sampleRateHz !== undefined) ds.sampleRateHz = pd.sampleRateHz;
+  if (pd.sweep) ds.sweep = pd.sweep;
   return ds;
 }
 

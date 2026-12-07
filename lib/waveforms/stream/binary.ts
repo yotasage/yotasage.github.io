@@ -9,7 +9,7 @@
 
 import { checkCount, waveformLimits, type StoragePrecision } from '../limits';
 import { npyLayout, parseNpyBuffer, parseWavBuffer } from '../loaders';
-import { parseSpiceRawBuffer, spiceRawLayout, unitForSpiceType } from '../spiceRaw';
+import { isRawHeaderStart, parseSpiceRawBuffer, rawSweep, spiceRawLayout, unitForSpiceType } from '../spiceRaw';
 import { basenameNoExt, estimateSampleRate, makeWaveformId, type ParseOptions, type WaveformChannel, type WaveformDataset } from '../types';
 import { sourceField, sourceInfo } from '../sourceInfo';
 import { ColumnSink } from './columns';
@@ -248,12 +248,17 @@ const GETTERS: Record<string, (v: DataView, o: number, le: boolean) => number> =
   u1: (v, o) => v.getUint8(o),
 };
 
-/** Reads a SPICE .raw file as it arrives (binary, real values); others are read whole. Equal to `parseSpiceRawBuffer`. */
-export async function streamSpiceRaw(source: ByteSource, filename: string, runLabelOverride: string | undefined, precision: StoragePrecision, control: StreamControl = {}): Promise<StreamedRead> {
+/**
+ * Reads a SPICE .raw file as it arrives (binary, real values); others are read whole, and so are files of several
+ * plots (N2a: ngspice's appended runs). Equal to `parseSpiceRawBuffer`. `logBytes`: the paired LTspice `.log` (N2a).
+ */
+export async function streamSpiceRaw(source: ByteSource, filename: string, runLabelOverride: string | undefined, precision: StoragePrecision, control: StreamControl = {}, logBytes?: Uint8Array): Promise<StreamedRead> {
   const ticker = new Ticker(control);
   const head = await source.read(0, Math.min(source.size, 512 * 1024));
   const L = spiceRawLayout(head, source.size);
-  if (L.mode !== 'binary' || L.isComplex) return wholeRead(parseSpiceRawBuffer(await readAll(source), filename, runLabelOverride));
+  const bodyEnd = L.dataOffset + L.points * L.stride;
+  const more = L.mode === 'binary' && bodyEnd < source.size && isRawHeaderStart(await source.read(bodyEnd, Math.min(source.size, bodyEnd + 64)));
+  if (L.mode !== 'binary' || L.isComplex || more) return wholeRead(parseSpiceRawBuffer(await readAll(source), filename, runLabelOverride, logBytes));
   const { nVars, meta, useMixedFloat32, isDouble, stride } = L;
   const points = L.points;
   // X is column 0 of the reader (float64); the variables after it are the channels.
@@ -289,6 +294,7 @@ export async function streamSpiceRaw(source: ByteSource, filename: string, runLa
   const xUnit = unitForSpiceType(xVar.varType, xVar.name);
   const isFreq = xUnit === 'Hz' || xVar.name.toLowerCase().includes('freq');
   const runLabel = runLabelOverride || basenameNoExt(filename);
+  const sweep = rawSweep(x, points, meta.flags, [], logBytes, L.warnings);
   const channels: WaveformChannel[] = [];
   for (let k = 1; k < nVars; k++) {
     const metaVar = meta.variables[k];
@@ -302,6 +308,7 @@ export async function streamSpiceRaw(source: ByteSource, filename: string, runLa
     });
   }
   return wholeRead({
+    ...(sweep ? { sweep } : {}),
     id: makeWaveformId('ds', `${filename}:${points}`),
     name: meta.title || filename,
     runLabel,

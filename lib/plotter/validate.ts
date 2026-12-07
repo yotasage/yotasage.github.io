@@ -10,9 +10,10 @@
 
 import type { WaveformFormat } from '../waveforms/types';
 import { BYTE_ORDERS, SOURCE_LIMITS, type InstrumentInfo, type SourceField } from '../waveforms/sourceInfo';
+import { SWEEP_LIMITS, SWEEP_SOURCES, sweepTiles, type SweepInfo, type SweepRun } from '../waveforms/spiceSweep';
 import type { PlotChannel, PlotDataset, PlotSource } from './data/dataset';
 import { PRECISION_SETTINGS, getPrecisionSetting } from './data/precision';
-import { detectTimeAxis, type TimeAxis, type Values } from './data/timeAxis';
+import { axisLength, detectTimeAxis, type TimeAxis, type Values } from './data/timeAxis';
 import { colourHex, parseColour } from './colour';
 
 export type Obj = Record<string, unknown>;
@@ -427,7 +428,35 @@ export function checkDataset(c: Checker, p: string, v: unknown): PlotDataset | n
   const rate = c.optNum(`${p}.sampleRateHz`, own(o, 'sampleRateHz'), Number.MIN_VALUE);
   if (rate !== undefined) ds.sampleRateHz = rate;
   checkSource(c, `${p}.source`, own(o, 'source'), ds.source);
+  const sweep = checkSweep(c, `${p}.sweep`, own(o, 'sweep'), axisLength(time));
+  if (sweep) ds.sweep = sweep;
   return ds;
+}
+
+/**
+ * N2a: a stored sweep record (security.md L2): names and labels cut, counts capped (`SWEEP_LIMITS`), values numbers
+ * (NaN for unknown is stored as null), and the runs must tile the dataset's samples in order; else it is dropped with a
+ * repair (the dataset opens as one run, as before N2a). Absent (files from before N2a): undefined.
+ */
+export function checkSweep(c: Checker, p: string, v: unknown, n: number): SweepInfo | undefined {
+  if (v === undefined) return undefined;
+  const o = c.obj(p, v);
+  if (!o) return undefined;
+  const S = SWEEP_LIMITS;
+  const params = c.list(`${p}.params`, own(o, 'params'), S.maxParams, (x, q) => c.str(q, x, '', S.maxName));
+  const runs = c.list(`${p}.runs`, own(o, 'runs'), S.maxRuns, (x, q): SweepRun | null => {
+    const r = c.obj(q, x);
+    if (!r) return null;
+    const vals = own(r, 'values');
+    const values = Array.isArray(vals) && vals.length <= S.maxParams ? vals.map((e) => (typeof e === 'number' && Number.isFinite(e) ? e : Number.NaN)) : [];
+    return { start: c.int(`${q}.start`, own(r, 'start'), -1, 0, Number.MAX_SAFE_INTEGER), count: c.int(`${q}.count`, own(r, 'count'), 0, 0, Number.MAX_SAFE_INTEGER), label: c.str(`${q}.label`, own(r, 'label'), '', S.maxLabel), values };
+  });
+  const s: SweepInfo = { params, runs, from: c.pick(`${p}.from`, own(o, 'from'), SWEEP_SOURCES, 'index') };
+  if (!sweepTiles(s, n)) {
+    c.fix(p, 'runs do not tile the samples: dropped');
+    return undefined;
+  }
+  return s;
 }
 
 /**

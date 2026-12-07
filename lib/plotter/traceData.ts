@@ -11,6 +11,7 @@ import { MinMax, Pyramid, getPyramid, minPositiveAll } from './data/pyramid';
 import { IDENTITY_TRANSFORM, SeriesBuffer, Transform, drawSeries, shiftedBound, transformedBounds, transformedXRange, windowMinMax } from './data/draw';
 import { TimeAxis, Values, axisLength, axisSorted, isNonDecreasing, timeAt } from './data/timeAxis';
 import type { DigitalTrack } from '../waveforms/types';
+import type { SweepInfo } from '../waveforms/spiceSweep';
 import type { Samples, Times } from './measurements';
 import type { ResolvedTrace, TraceConfig } from './types';
 
@@ -89,9 +90,11 @@ export function makeTrace(
   transform: Transform,
   kind: 'analog' | 'digital',
   digital: DigitalTrack | undefined,
-  runLabel: string
+  runLabel: string,
+  sweep?: SweepInfo
 ): ResolvedTrace {
   return {
+    ...(sweep ? { sweep } : {}),
     config,
     axis,
     values,
