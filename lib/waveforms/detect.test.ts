@@ -229,6 +229,10 @@ test('formatError: the card gets the problem, the format, and Read as raw sample
   assert.deepEqual(rawGuess({ kind: 'unknown', binary: true, reason: '' }, 1001), { sampleType: 'uint8', byteOrder: 'le' });
   assert.deepEqual(rawGuess({ kind: 'unknown', binary: true, reason: '' }, 1002), { sampleType: 'int16', byteOrder: 'le' });
   assert.ok(!refusesRead({ kind: 'format', format: 'text', reason: '' }));
+  // N1b-3a: Rigol .wfm is read for DS1000Z and DS2000 only; the other families stay recognised, not read.
+  for (const [family, refuses] of [['ds1000z', false], ['ds2000', false], ['ds4000', true], ['ds1000e', true], ['dho', true], [undefined, true]] as const) {
+    assert.equal(refusesRead({ kind: 'format', format: 'rigol-wfm', family, reason: '' }), refuses, String(family));
+  }
 });
 
 test('streamWaveform refuses recognised and unknown binary files before any reader, and reads WAV by content', async () => {

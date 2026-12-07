@@ -17,7 +17,8 @@ export type WaveformFormat =
   | 'preset'
   | 'rs-rtb'
   | 'raw-samples'
-  | 'keysight-bin';
+  | 'keysight-bin'
+  | 'rigol-wfm';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

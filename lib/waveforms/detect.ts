@@ -55,7 +55,17 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rs-rtb', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rigol-wfm', 'rs-rtb', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+
+/** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
+export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000']) };
+
+/** Whether a recognised format (and its family, where only some are read) has a reader. */
+export function isReadable(m: FormatMatch): boolean {
+  if (!READABLE_FORMATS.has(m.format)) return false;
+  const fam = READABLE_FAMILIES[m.format];
+  return !fam || (m.family !== undefined && fam.has(m.family));
+}
 
 export const DETECT_HEAD_BYTES = 4096;
 export const DETECT_TAIL_BYTES = 8;
@@ -345,7 +355,7 @@ export async function detectSource(source: { size: number; read(offset: number, 
 
 /** Whether a detection must be refused before any reader runs (a recognised format without a reader, and the rest). */
 export function refusesRead(d: Detection): boolean {
-  return d.kind === 'refused' || d.kind === 'ambiguous' || (d.kind === 'format' && !READABLE_FORMATS.has(d.format));
+  return d.kind === 'refused' || d.kind === 'ambiguous' || (d.kind === 'format' && !isReadable(d));
 }
 
 export const RAW_SAMPLE_TYPES = ['int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'float32', 'float64'] as const;

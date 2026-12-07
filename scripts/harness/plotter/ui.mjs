@@ -37,6 +37,7 @@ import { runPackets, runPacketsBig, runPacketsNb } from './ui-packets.mjs';
 import { runFity, runFityNb } from './ui-fity.mjs';
 import { runSendfft, runSendfftNb } from './ui-sendfft.mjs';
 import { runInfo, runInfoNb } from './ui-info.mjs';
+import { runBode, runBodeNb } from './ui-bode.mjs';
 
 const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb, runSendfft, runSendfftNb, runInfo, runInfoNb, runBode, runBodeNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.

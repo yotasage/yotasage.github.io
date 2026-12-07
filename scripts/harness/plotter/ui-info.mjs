@@ -28,7 +28,7 @@ async function drop(page, sel, files) {
 }
 
 /** The Data tab's datasets: name and point count. */
-async function datasets(page) {
+export async function datasets(page) {
   await page.click('[data-testid=sidebar-tab-data]');
   await page.waitForSelector('[data-testid=plotter-data-panel] [data-testid=dataset-precision]', { timeout: 8000 }).catch(() => {});
   return page.evaluate(() => [...document.querySelectorAll('[data-testid=plotter-data-panel] [data-dataset-id]')].map((b) => ({
@@ -42,7 +42,7 @@ async function datasets(page) {
 const datasetNamed = (page, name, pts, ms = 15000) => waitFor(page, async () => (await datasets(page)).find((d) => d.name === name && d.pts === pts) ?? null, ms, 150);
 
 /** Opens the dialog of the dataset (right-click on its block, or its info button) and reads it. */
-async function openInfo(page, id, how = 'right-click') {
+export async function openInfo(page, id, how = 'right-click') {
   const block = page.locator(`[data-testid=plotter-data-panel] [data-dataset-id="${id}"]`);
   if (how === 'right-click') await block.locator('[class*=runName]').click({ button: 'right' });
   else {

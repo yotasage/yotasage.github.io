@@ -344,3 +344,77 @@ export function keysightBinFile(e) {
   if (e.spec.patchHeaderSize) new DataView(b.buffer).setUint32(e.spec.version === '03' ? 16 : 12, e.spec.patchHeaderSize, true);
   return b;
 }
+
+/**
+ * N1b-3a: a Rigol `.wfm` from its header fields (layouts in lib/waveforms/stream/rigolWfm.ts). `ds1000z`: `channels`
+ * (1-based numbers), `depth`, `ghz`, `psOffset`, `heads` ([{ scale, shift, inverted, enabled }] per channel 1–4),
+ * `data` (the interleaved codes) placed after a horizontal block at 280 of `hSize` bytes. `ds2000`: `heads`
+ * ([{ on, vpd, offset }]), `blocks` (codes per channel, null for none), `interwoven`, `rate`, `storage`, `zpt`, `len`.
+ * `pad` adds bytes, `cut` drops the last bytes (hostile sizes).
+ */
+export function rigolWfmBytes(s) {
+  const put = (b, o, str) => { for (let i = 0; i < str.length; i++) b[o + i] = str.charCodeAt(i); };
+  if (s.family === 'ds1000z') {
+    const hSize = s.hSize ?? 16;
+    const data = s.data ?? new Uint8Array(0);
+    const b = new Uint8Array(280 + hSize + data.length + (s.pad ?? 0));
+    const v = new DataView(b.buffer);
+    b.set([0x01, 0xff, 0xff, 0xff]);
+    v.setUint16(6, 0x38, true);
+    put(b, 8, s.model ?? 'DS1054Z');
+    put(b, 28, s.firmware ?? '00.04.04.SP4');
+    b[48] = 1;
+    v.setUint32(64, 1e9, true);
+    v.setInt32(72, s.psOffset ?? 0, true);
+    v.setInt32(76, (s.psOffset ?? 0) < 0 ? -1 : 0, true);
+    v.setUint16(84, 0xd8, true);
+    b[88] = (s.channels ?? []).reduce((m, c) => m | (1 << (c - 1)), 0);
+    v.setUint32(116, s.depth ?? data.length, true);
+    v.setFloat32(120, s.ghz ?? 0.25, true);
+    for (let k = 0; k < 4; k++) {
+      const h = s.heads?.[k] ?? {};
+      const o = 124 + 28 * k;
+      b[o] = h.enabled ?? ((s.channels ?? []).includes(k + 1) ? 1 : 0);
+      b[o + 4] = 6;
+      v.setFloat32(o + 8, h.scale ?? 1, true);
+      v.setFloat32(o + 12, h.shift ?? 0, true);
+      b[o + 16] = h.inverted ? 1 : 0;
+      b[o + 17] = 2;
+    }
+    v.setUint32(256, hSize, true);
+    v.setUint32(260, 280, true);
+    b.set(data, 280 + hSize);
+    return s.cut ? b.subarray(0, b.length - s.cut) : b;
+  }
+  const blocks = s.blocks ?? [];
+  let at = 512;
+  const offs = blocks.map((x) => (x ? ((at += x.length), at - x.length) : 0));
+  const b = new Uint8Array(at + (s.pad ?? 0));
+  const v = new DataView(b.buffer);
+  b.set([0xa5, 0xa5, 0x38, 0x00]);
+  put(b, 4, s.serial ?? 'DS2A000000001');
+  put(b, 24, s.firmware ?? '00.03.05.03.03');
+  b[64] = (s.heads ?? []).reduce((m, h, k) => m | (h?.on ? 1 << k : 0), 0);
+  b[65] = s.interwoven ? 1 : 0;
+  offs.forEach((o, k) => v.setUint32(68 + 4 * k, o, true));
+  v.setFloat32(96, s.rate ?? 1e9, true);
+  v.setInt32(112, s.psOffset ?? 0, true);
+  v.setInt32(116, (s.psOffset ?? 0) < 0 ? -1 : 0, true);
+  (s.heads ?? []).forEach((h, k) => {
+    if (!h) return;
+    const o = 120 + 28 * k;
+    b[o] = h.on ? 8 : 0;
+    b[o + 4] = 6;
+    b[o + 7] = 1;
+    v.setFloat32(o + 8, h.vpd ?? 1, true);
+    v.setFloat32(o + 12, h.offset ?? 0, true);
+    b[o + 16] = 2;
+    b[o + 17] = h.inverted ? 1 : 0;
+  });
+  const len = s.len ?? (blocks.find(Boolean)?.length ?? 0) * (s.interwoven ? 2 : 1);
+  v.setUint32(244, s.storage ?? len, true);
+  v.setUint32(248, s.zpt ?? 0, true);
+  v.setUint32(252, len, true);
+  blocks.forEach((x, k) => x && b.set(x, offs[k]));
+  return s.cut ? b.subarray(0, b.length - s.cut) : b;
+}

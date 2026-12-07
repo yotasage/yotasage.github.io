@@ -10,6 +10,7 @@
  * reaches the CSV reader; WAV and .npy are read by content whatever their name. With `options.raw` (the import error
  * card's "Read as raw samples") the file is read as raw samples instead (stream/raw.ts).
  * N1b-2: Keysight/Agilent and Rigol `.bin` files are read by stream/keysightBin.ts, before any RTB data name.
+ * N1b-3a: Rigol DS1000Z and DS2000 `.wfm` files by stream/rigolWfm.ts (other Rigol families are refused by `refusesRead`).
  */
 
 import { detectSource, formatError, refusesRead } from '../detect';
@@ -23,12 +24,14 @@ import { streamNpy, streamSpiceRaw, streamWav } from './binary';
 import { type DelimitedStreamOptions, streamDelimited, type StreamedRead } from './csv';
 import { type RawSampleOptions, streamRawSamples } from './raw';
 import { streamKeysightBin } from './keysightBin';
+import { streamRigolWfm } from './rigolWfm';
 import { streamRtbPair } from './rsRtb';
 import { type ByteSource, eachChunk, LineSplitter, LoadCancelledError, type StreamControl, Ticker } from './source';
 
 export { byteSource, LoadCancelledError, type ByteSource, type ColumnsView, type StreamControl, type StreamProgress } from './source';
 export { streamRtbPair } from './rsRtb';
 export { readBinLayout, streamKeysightBin } from './keysightBin';
+export { readRigolWfmLayout, streamRigolWfm } from './rigolWfm';
 export { rawFrames, rawOptionsProblem, RAW_SAMPLE_BYTES, streamRawSamples, type RawSampleOptions } from './raw';
 export { FormatError, RAW_SAMPLE_TYPES, type ByteOrder, type RawSampleType } from '../detect';
 export { fixOptions, ImportLineError, type BadLinePolicy, type Delimiter, type DelimitedStreamOptions, type ImportFixId, type ImportIssue, type SkippedLines, type StreamedRead } from './csv';
@@ -108,6 +111,7 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   if (refusesRead(det) || (det.kind === 'unknown' && !isRtbDataName(filename) && !BINARY_NAME.test(lower))) throw formatError(det, filename, source.size);
   // N1b-2: a Keysight/Rigol .bin is read by its content before an RTB data name (also .bin) is looked at.
   if (det.kind === 'format' && det.format === 'keysight-bin') return streamKeysightBin(source, filename, { runLabel: options.runLabel, precision }, control);
+  if (det.kind === 'format' && det.format === 'rigol-wfm') return streamRigolWfm(source, filename, { runLabel: options.runLabel, precision }, control);
   const rtb = options.companion ? null : await rtbRead(source, filename, options, control);
   if (rtb) return rtb;
   if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control);

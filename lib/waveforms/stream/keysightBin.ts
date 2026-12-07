@@ -193,7 +193,7 @@ interface DigitalPlan { buf: BinBuffer; name: string; pod: boolean; base: number
  * Reads `[from, from + units·unit)` in chunks, handing whole units to `take` (a piece of at most 2^16 units, its
  * count and the index of its first unit); pauses between pieces when the slice is due.
  */
-async function eachRange(
+export async function eachRange(
   source: ByteSource,
   from: number,
   units: number,
@@ -272,7 +272,7 @@ function putDigital(c: Uint16Array, b: Uint8Array, count: number, first: number,
 }
 
 /** One bit of `codes` as a 0/1 channel with its transitions. */
-function bitChannel(codes: Uint16Array, bit: number, x: Float64Array): { values: Float64Array; track: DigitalTrack } {
+export function bitChannel(codes: Uint16Array, bit: number, x: Float64Array): { values: Float64Array; track: DigitalTrack } {
   const n = codes.length;
   const values = new Float64Array(n);
   const times: number[] = [];
