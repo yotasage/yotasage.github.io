@@ -195,11 +195,11 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   layouts with shareable `SmartCalcLayoutV1` JSON import/export, and editable variables with Excel TSV copy. React UI
   lives in `components/Calculator/` and styles in `styles/Calculator*.module.css` (EN/NB in `lib/ui/i18n/calculator.ts`).
   Checks in `scripts/harness/calc/` (`npm run check`, `npm run ui`).
-- Plotter & waveform viewer (`pages/plotter/main.tsx`; plan written and answered 2026-12-04, not started):
-  [docs/plotter/plan.md](docs/plotter/plan.md) (goal, decisions, owner answers, open questions, status, "Two runs side
-  by side": Claude Code on the workstation on branch `plotter`, started from the tag `plotter-plan`, never pulling
-  `main` into it, because a Gemini cloud session builds the same plan directly on `main`; the owner compares them and
-  may replace `main` with Claude's work), `findings.md` (every known problem with its label and the step that fixes
+- Plotter & waveform viewer (`pages/plotter/main.tsx`; plan written and answered 2026-12-04; built on branch
+  `plotter` through Checkpoint 3): [docs/plotter/plan.md](docs/plotter/plan.md) (goal, decisions, owner answers, open
+  questions, status). The "Two runs side by side" comparison is over: on 2026-12-07 the owner chose Claude's run, and
+  `main` was replaced with `plotter` (the Gemini run's commit was dropped from the history; a local tag `gemini-run`
+  may still exist on the workstation). Later steps work from `main` as usual. `findings.md` (every known problem with its label and the step that fixes
   it), `architecture.md`, `performance.md` (budgets, fixtures), `design.md` (the plotter's own design language; it need
   not match the site), `ux.md` (interaction rules; every wheel action needs a modifier), `security.md`,
   `milestones.md` / `milestones-2.md`, `research.md`. **Where code lives: the module map**, `modules.md` (`lib/plotter/`,
