@@ -13,7 +13,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 |---|---|---|---|
 | B-TYPE | Typing a value into a number field: no analysis until Enter or blur (D19) | any | 0 analyses during typing; no task over 16 ms |
 | B-SETTING | A committed setting to the new spectrum and results shown | `tone-coh-16`, N = 2^20, DFT | ≤ 250 ms; no main-thread task over 50 ms |
-| B-WELCH | Welch over a long record, setting to result | `noise-white` 10 M samples, K = 64 | ≤ 1.5 s, with share and time left from 150 ms on |
+| B-WELCH | Welch over a long record, setting to result | `noise-white` 10 M samples, K = 64 | ≤ 1.5 s; share shown from 150 ms, time left once the wait passes 1 s (the site's `ESTIMATE_AFTER_MS`, D32) |
 | B-CANCEL | A newer setting while an analysis runs: the old one stops | `noise-white` 10 M, Welch | old work stops within 50 ms; the new result follows its own budget |
 | B-LONG | Main-thread long tasks during a scripted session (open, change window, estimator, N, hover, pan, zoom, place cursors, switch views, export) | `noise-white` 10 M and `tone-coh-16` 2^20 | none over 50 ms |
 | B-PAN | Frame time while panning and zooming the spectrum | 2^20-point DFT (524 289 bins) | p95 ≤ 8 ms, p99 ≤ 16 ms |
@@ -25,7 +25,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 | B-START | Cold start to a shown, interactive example | — | ≤ 1.0 s; no task over 50 ms (P31 has 370 ms on dev today) |
 | B-JS | First-load JavaScript of `/fft/main` (compressed) | — | S1 baseline − 25 % after P2 |
 | B-PHONE | Pan frame time on the phone | 2^16-point DFT | p95 ≤ 16 ms |
-| B-EXPORT | SVG and PDF of a 2^20-point spectrum at 1600 px | — | ≤ 1 s, off the main thread, wait shown |
+| B-EXPORT | SVG and PDF of a 2^20-point spectrum (1600 px once U2/E1 add a size setting) | — | ≤ 1 s, no main-thread task over 50 ms, wait shown (D32) |
 | B-COMPARE | Four 1 M-sample datasets overlaid with the shared setup | `tone-*` | each analysis in the worker; no task over 50 ms |
 
 ## 2. Memory and work rules
