@@ -25,6 +25,7 @@ export type FormatId =
   | 'rs-rtb'
   | 'tek-tiq'
   | 'tek-siq'
+  | 'tek-r3f'
   | 'wav'
   | 'npy'
   | 'npz'
@@ -57,7 +58,7 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['hdf5', 'mat73', 'tdms', 'parquet', 'keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'rs-rtb', 'tek-tiq', 'tek-siq', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['hdf5', 'mat73', 'tdms', 'parquet', 'keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'rs-rtb', 'tek-tiq', 'tek-siq', 'tek-r3f', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 /** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
 export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000', 'ds1000e', 'ds1000c', 'ds1000b', 'ds4000', 'ds6000', 'dho']) };
@@ -87,6 +88,7 @@ export const FORMAT_NAMES: Readonly<Record<FormatId, string>> = {
   'rs-rtb': 'Rohde & Schwarz RTB2000',
   'tek-tiq': 'Tektronix .tiq',
   'tek-siq': 'Tektronix .siq',
+  'tek-r3f': 'Tektronix .r3f',
   wav: 'WAV',
   npy: 'NumPy .npy',
   npz: 'NumPy .npz',
@@ -294,6 +296,23 @@ function testTekIq(b: Uint8Array, text: string, size: number, name: string): For
   return { kind: 'format', format: 'tek-siq', family: 'siqh', byteOrder: 'le', reason: `RSASIQHT:${h}, a header file` };
 }
 
+/**
+ * Tektronix RSA306B IF streaming files (notes-N1d §2, T1): the ID `Tektronix RSA300 Data File` and a NUL. The endian
+ * check at 512, the file data type at 2048 and the frame descriptor at 2052 are checked by the reader (a file with a
+ * wrong one is refused as a damaged R3F rather than read as anything else). A file of exactly the 16384-byte
+ * header is a `.r3h` (family `r3h`, read with its `.r3a`; its frame descriptor is zero), else a `.r3f`.
+ */
+function testR3f(b: Uint8Array, size: number): FormatMatch | null {
+  const id = 'Tektronix RSA300 Data File';
+  if (b.length < id.length + 1 || ascii(b, 0, id.length) !== id || b[id.length] !== 0) return null;
+  const check = b.length >= 516 ? u32le(b, 512) : 0;
+  const first = b.length >= 2060 ? u32le(b, 2052) : 0;
+  const frame = b.length >= 2060 ? u32le(b, 2056) : 0;
+  const why = `${id}, endian check 0x${check.toString(16)}`;
+  if (size === 16384) return { kind: 'format', format: 'tek-r3f', family: 'r3h', byteOrder: 'le', reason: `${why}, a header file` };
+  return { kind: 'format', format: 'tek-r3f', family: 'r3f', byteOrder: 'le', reason: `${why}, frames of ${frame} bytes from ${first}` };
+}
+
 /** Formats a file name says (for weak magics only: a name of another family makes the file ambiguous). */
 const NAME_FORMATS: readonly [RegExp, FormatId][] = [
   [/\.(h5|hdf5|he5|hdf)$/i, 'hdf5'],
@@ -351,7 +370,7 @@ export function detectFormat(head: Uint8Array, tail: Uint8Array | null, size: nu
     return { kind: 'refused', format: 'tdms', key: 'tdms-index', need, reason: 'TDMS index file (TDSh)' };
   }
   const matches: FormatMatch[] = [];
-  for (const t of [testMat5(b), testBin(b, size), testTekWfm(b), testLecroy(b), testIsf(b, size), testRigolWfm(b, size)]) if (t) matches.push(t);
+  for (const t of [testMat5(b), testBin(b, size), testTekWfm(b), testLecroy(b), testIsf(b, size), testRigolWfm(b, size), testR3f(b, size)]) if (t) matches.push(t);
   if (matches.length > 0) {
     const first = matches[0];
     if (matches.length > 1 && first.weak) return { kind: 'ambiguous', candidates: matches, reason: matches.map((m) => m.reason).join('; ') };
@@ -406,7 +425,8 @@ export function rawGuess(d: Detection, size: number): { sampleType: RawSampleTyp
     case 'keysight-bin': return { sampleType: 'float32', byteOrder };
     case 'rigol-wfm': return { sampleType: 'uint8', byteOrder };
     case 'tek-tiq': return { sampleType: 'int32', byteOrder };
-    case 'tek-siq': return { sampleType: 'int16', byteOrder };
+    case 'tek-siq':
+    case 'tek-r3f': return { sampleType: 'int16', byteOrder };
     case 'tek-wfm':
     case 'tek-isf':
     case 'lecroy-trc': return { sampleType: 'int16', byteOrder };

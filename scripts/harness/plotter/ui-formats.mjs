@@ -30,6 +30,7 @@
 // figure's time origin is its wf_start_time (clock time on X), and its info dialog lists the file's, the group's and
 // the channels' properties (in both areas).
 // N1c-3: a Parquet file and the LZO card, and /licenses for hyparquet (ui-parquet.mjs, in both areas).
+// N1d-3: a Tektronix .r3f and a lone .r3a with its card and drop zone (ui-r3f.mjs, in both areas).
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -46,6 +47,7 @@ import { chr, matFile, num, struct } from './fixtures/mat5gen.mjs';
 import { HERE, REAL, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { parquetLicenses, parquetRead } from './ui-parquet.mjs';
+import { r3fRead } from './ui-r3f.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
 const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
@@ -491,6 +493,7 @@ export async function runFormats(browser, base) {
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /^run\.tdms_index is the index of a TDMS file; open run\.tdms instead\.$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
+    ['formats:r3f', (p) => r3fRead(p, 'formats')],
     ['formats:hmc', hmcRead],
   ]) {
     const { context, page } = await openArea(browser, base, name);
@@ -528,6 +531,7 @@ export async function runFormatsNb(browser, base) {
   try {
     await waitFor(third.page, () => third.page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
     await tdmsRead(third.page, 'formatsnb');
+    await r3fRead(third.page, 'formatsnb', 'nb');
   } finally {
     await closeArea('formatsnb', third.context, third.page);
   }

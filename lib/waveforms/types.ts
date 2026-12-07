@@ -20,6 +20,7 @@ export type WaveformFormat =
   | 'keysight-bin'
   | 'rigol-wfm'
   | 'tek-iq'
+  | 'tek-r3f'
   | 'tek-wfm'
   | 'tek-isf'
   | 'lecroy-trc'
