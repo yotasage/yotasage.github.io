@@ -246,6 +246,241 @@
           "expect": "mat73",
           "sha256": "66855b1a4dfcfcc0a9a59d0b46be8e134ec72fc641e2b1d780c8fd2f05018068",
           "size": 4168
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/test3dmatrix_7.4_GLNX86.mat",
+          "sha256": "4bf49ddecc68ac377cb59e42c43e7f27cbd76df724b0b5b3854418e5bf362fd8",
+          "size": 213
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testcell_7.4_GLNX86.mat",
+          "sha256": "3644c0f145bdf21210d2de611b1fe5786f8cccdae80de958c2ac7c30f9ceeb74",
+          "size": 283
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testcellnest_7.4_GLNX86.mat",
+          "sha256": "4de4e4e728e5e63fdb727988929cee607c461905cdbbeacaeb13ac378b7a957f",
+          "size": 228
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testcomplex_7.4_GLNX86.mat",
+          "sha256": "f2b5867f96ea63bff699c779c398136203245d578f94b2fca93ee587c900a67d",
+          "size": 247
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testcomplex_6.1_SOL2.mat",
+          "sha256": "1a900471c8b323c5af96b04f76f94a52feae29b64ea3f72350add65556f6968e",
+          "size": 352
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testemptycell_7.4_GLNX86.mat",
+          "sha256": "e4f3ef7cea0bfbf439a2eff69c8cc8ac781e68e6461571b1005758cc242ec044",
+          "size": 218
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testfunc_7.4_GLNX86.mat",
+          "sha256": "49c4ca7ed10d7bbf2299b31cd08e68b8194831c10499982ef0754a58030daf9f",
+          "size": 381
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testmatrix_7.4_GLNX86.mat",
+          "sha256": "97da6c0dce4ad5ba7135eb8597260861abacc0b9ce07a7535fafa3bde956d245",
+          "size": 193
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testmatrix_6.1_SOL2.mat",
+          "sha256": "65d8cd6dc204ef9579021b7911506f257dba69a6ef36a6d41f443d5419f1052e",
+          "size": 216
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testminus_7.4_GLNX86.mat",
+          "sha256": "7977284ccf2f2ae878b509e5f769707436aab2c181e86f5ba121e1dc53829278",
+          "size": 184
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testmulti_7.4_GLNX86.mat",
+          "sha256": "62be182823f6ef231694ae5438adc1004380c8cafe9b4c9819c8fcbf5b42c7e2",
+          "size": 276
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testobject_7.4_GLNX86.mat",
+          "sha256": "e4ec0b4cc802065c6c0df8845339558ea7126d5406f97e66230e497d6df04170",
+          "size": 306
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testonechar_7.4_GLNX86.mat",
+          "sha256": "b7d39b29938bcb7bee7e7111f1396f41c52477fc265db252750a06e1fdeb54a6",
+          "size": 184
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testscalarcell_7.4_GLNX86.mat",
+          "sha256": "e4b5fdb0b1fb63a87f37f6b55d13761ae320a7f3fb102a4fb171833b2a40260d",
+          "size": 194
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testsimplecell.mat",
+          "sha256": "0287a1d0f5f6ca22c34f0931304c99fc2357da624766fc9fb85265f35ee90357",
+          "size": 220
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testsparse_7.4_GLNX86.mat",
+          "sha256": "41b64e0aa22f9da2b45ce1f791a49705efa6ff5fd16f7de9b2af04f963120535",
+          "size": 229
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testsparsecomplex_7.4_GLNX86.mat",
+          "sha256": "ad809a58d2d72bb7ff8e331cebf52f673e990ee302b95466255e51c9e5e20e6f",
+          "size": 241
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testsparsefloat_7.4_GLNX86.mat",
+          "sha256": "867355e8665acc47aa4d7b80f6f70e528e316a6fd49ca4581981fd3d41932eff",
+          "size": 219
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/teststring_7.4_GLNX86.mat",
+          "sha256": "8a02ff0afb4070d11ad67c6e9c38d0658e704b4ac93a5cec5240620eb789b2c9",
+          "size": 224
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/teststringarray_7.4_GLNX86.mat",
+          "sha256": "946f9ced4fb9068f23f3164ba5dd0902c318c1ec13e9c030e1e242647e717fa1",
+          "size": 203
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/teststruct_7.4_GLNX86.mat",
+          "sha256": "e76a9a1781d10ad3e5d6313a9636e4125da6a1f65500fa66071ae6f89e4e4d32",
+          "size": 314
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/teststruct_6.1_SOL2.mat",
+          "sha256": "dc625b0383bb2cfe7b27a218ce626a4cf79226b11a88d4a4fab83b87400d475c",
+          "size": 608
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/teststructarr_7.4_GLNX86.mat",
+          "sha256": "7a3b72c5e797fd6d5adab36b1145221bdb713d6f3f52d4a0b7c21a0cec44da98",
+          "size": 246
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/teststructnest_7.4_GLNX86.mat",
+          "sha256": "08d5ced763bab5e744b8c1b48cd99ae2a7db4e00acc006c7c21e3d6b7b84dd89",
+          "size": 252
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testunicode_7.4_GLNX86.mat",
+          "sha256": "f7ef31cc009995e0643236676ebf2de0d72cf41ea66f3ace3436e53e7b5e04f5",
+          "size": 357
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testbool_8_WIN64.mat",
+          "sha256": "ff1070ff6a1903bbbd5ece86248b54a522045788d575f75cc3398b34558cea8c",
+          "size": 185
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/big_endian.mat",
+          "sha256": "dadb6989a1f607a9e61e7abe82c15e32f6766522ce969cedd08262a814dc73c3",
+          "size": 273
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/little_endian.mat",
+          "sha256": "1503ffd8c36877e14517e25e7cded9c68bd0e902c27474340cf2ffa8108fe386",
+          "size": 265
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/corrupted_zlib_checksum.mat",
+          "sha256": "5f876f13b2bd0e61841770fa23ee3c842f3a5b8d63079e07edb0fc2935e3b580",
+          "size": 276
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/corrupted_zlib_data.mat",
+          "sha256": "0df1356011fea58c3e74068478a03ac1973229ea3d1a511faf366daa5f9f3bfc",
+          "size": 3451
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/malformed1.mat",
+          "sha256": "0d3b93af5f88ce92cc05ff2ee433dbdc75e6c3dc49a356967dac80e52ff7cd42",
+          "size": 2208
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/logical_sparse.mat",
+          "sha256": "aae8d452961ec1a36c14a0301a9612d39cfb91d52ff534194c7579fe55a146bb",
+          "size": 208
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/one_by_zero_char.mat",
+          "sha256": "67741d6634e53a88e35294b471f04fe177cd408dc64e3a94d27fe99c0ce04215",
+          "size": 184
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/parabola.mat",
+          "sha256": "10d5ae597feec28e00bf5e9d2063b09db31178032b4a10e16a592af10508f118",
+          "size": 729
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/single_empty_string.mat",
+          "sha256": "e2e4e65f4a327538e6b67871aa2f52c8f5821b6236e208ffe4b6ab4bcd1b3e29",
+          "size": 171
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/some_functions.mat",
+          "sha256": "240ef7ea81b7b3c3cf74a85db182be06774b52c1ab24224021106c79220466d3",
+          "size": 1397
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/sqr.mat",
+          "sha256": "dc3b4697f578c0004a0834343f71dee6a7cece95130be98835d2bbdcc292ec03",
+          "size": 679
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/test_empty_struct.mat",
+          "sha256": "5a80bb83b4f25ea36bd93d1de71137214ab93d1cdab44d26c578eaa075f95de7",
+          "size": 173
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/test_skip_variable.mat",
+          "sha256": "a492d5a5dadd11bfbd48c671683bbebabc92865222f749792df5e1be9562a49d",
+          "size": 20225
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/bad_miuint32.mat",
+          "sha256": "0959181e9fd4e23c582914474ae6797d1128a78b498e765c434d8329f39b9110",
+          "size": 272
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/bad_miutf8_array_name.mat",
+          "sha256": "57e8df54c918cb2f2a44670e22c3467283b4182813c5c86bb105011819df5871",
+          "size": 208
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/broken_utf8.mat",
+          "sha256": "9e6f1aa2d465e8d23194cdc880f7a0291dc479ebd8668242ad8a55e126b54f92",
+          "size": 216
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/miuint32_for_miint32.mat",
+          "sha256": "ae89ab04ffc14b8e92976fa9296b149f160369ddb07a1ca3ab8c302da56aba6b",
+          "size": 272
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/miutf8_array_name.mat",
+          "sha256": "568f09a6d16bf8a8367f6704a0383c2ed10b4a354dc9c71d258ef858ffe4aad7",
+          "size": 208
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/nasty_duplicate_fieldnames.mat",
+          "sha256": "6ef7668facc30d422939f20ff09e0a968d74ed16020dde552b982d398c771ac5",
+          "size": 8168
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testdouble_7.1_GLNX86.mat",
+          "sha256": "37640e3885cfcb2d333d967fa98ef12036a874c1ab4eade85cd0441d912c730d",
+          "size": 232
+        },
+        {
+          "path": "scipy/io/matlab/tests/data/testmatrix_6.5.1_GLNX86.mat",
+          "sha256": "381f3642007a4b0b6cc53e2de39dce5528fe07befb5eb1c610638c80c0f55c67",
+          "size": 216
         }
       ]
     },

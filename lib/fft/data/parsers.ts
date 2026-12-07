@@ -634,8 +634,8 @@ export function parseSpiceRawDataset(buffer: ArrayBuffer, name: string, id: stri
 }
 
 /** Auto-detects format by file extension or magic bytes and parses the file safely. */
-/** Oscilloscope binaries the plotter's readers read (N1b): recognised by content, never by the name alone. */
-const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc']);
+/** Oscilloscope binaries and MATLAB v5 files the plotter's readers read (N1b): recognised by content, never by the name alone. */
+const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5']);
 
 /**
  * A scope binary through the plotter's own readers (loaded only when the first bytes say it is one), as columns:
@@ -665,7 +665,7 @@ async function parseScopeFile(file: File, id: string): Promise<ParsedDataset | n
     [ds.x, ...analog.slice(0, cols - 1).map((c) => (c.values instanceof Float64Array ? c.values : Float64Array.from(c.values)))],
     ds.sampleRateHz ?? null,
     undefined,
-    `${ds.sourceInfo?.instrument?.vendor ?? 'Oscilloscope'} file read by the plotter's reader`,
+    `${ds.sourceInfo?.instrument?.vendor ?? (ds.format === 'mat5' ? 'MATLAB' : 'Oscilloscope')} file read by the plotter's reader`,
   );
 }
 

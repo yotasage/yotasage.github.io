@@ -110,6 +110,7 @@ export type WaveformLimitCode =
   | 'zipName'
   | 'zipSize'
   | 'zipRatio'
+  | 'unpacked'
   | 'npyShape';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -126,6 +127,7 @@ const MESSAGES: Record<WaveformLimitCode, (p: Record<string, string>) => string>
   zipName: (p) => `This archive holds a file named "${p.name}", which points outside the archive, so it was not opened.`,
   zipSize: (p) => `This archive would unpack to more than ${p.limit}, so it was not opened.`,
   zipRatio: (p) => `A file in this archive claims to unpack to more than ${p.limit} times its packed size, so it was not opened.`,
+  unpacked: (p) => `This file would unpack to more than ${p.limit}, so it was not opened.`,
   npyShape: (p) => `The array ${p.name} claims more numbers than the file holds, so it was not read.`,
 };
 

@@ -70,6 +70,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.limit.zipEntries': 'Dette arkivet har mer enn {limit} filer, så det ble ikke åpnet.',
   'plotter.limit.zipName': 'Dette arkivet har en fil som heter «{name}», som peker ut av arkivet, så det ble ikke åpnet.',
   'plotter.limit.zipSize': 'Dette arkivet ville pakket seg ut til mer enn {limit}, så det ble ikke åpnet.',
+  'plotter.limit.unpacked': 'Denne filen ville pakket seg ut til mer enn {limit}, så den ble ikke åpnet.',
   'plotter.limit.zipRatio': 'En fil i dette arkivet sier at den pakker seg ut til mer enn {limit} ganger sin pakkede størrelse, så arkivet ble ikke åpnet.',
   'plotter.limit.npyShape': 'Tabellen {name} oppgir flere tall enn filen har, så den ble ikke lest.',
   'plotter.load.reading': 'Leser {name}',

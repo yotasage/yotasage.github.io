@@ -1,5 +1,5 @@
-// A minimal MATLAB v5 MAT-file reader for the harness only (the site has no .mat reader yet, N1): the top-level real
-// numeric arrays of a `-v6` (uncompressed) or `-v7` (zlib) file, as Float64Array by name. Structs, cells, chars,
+// A minimal MATLAB v5 MAT-file reader for the harness only, independent of the site's reader (lib/waveforms/mat5.ts,
+// N1b-6): the top-level real numeric arrays of a `-v6` (uncompressed) or `-v7` (zlib) file, as Float64Array by name. Structs, cells, chars,
 // complex and sparse arrays are skipped; `-v7.3` (HDF5) is not read. Used by check-data.mjs to run the uniform
 // detection on the time vector MATLAB itself wrote.
 

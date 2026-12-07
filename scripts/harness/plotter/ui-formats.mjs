@@ -1,5 +1,5 @@
-// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic MATLAB v5 .mat
-// header (N1b-5; a Tektronix .wfm, then a LeCroy .trc before, which are read now) gets the import
+// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic NI TDMS
+// header (N1b-6; a Tektronix .wfm, a LeCroy .trc, then a MATLAB v5 .mat before, which are read now) gets the import
 // error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing float64;
 // a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
@@ -20,6 +20,8 @@
 // points) open, and their info dialogs name Tektronix.
 // N1b-5: a LeCroy .trc (lecroy_2.trc: C2, 100 002 points, or a synthetic one) opens, and its info dialog names Teledyne
 // LeCroy and the WavePro model (in both areas).
+// N1b-6: a synthetic MATLAB v5 .mat (compressed, a struct of channels with a time field, scalars and a text) opens with
+// scope.ch1 and scope.ch2 and every point, and its info dialog lists the scalar and text variables (in both areas).
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -30,6 +32,7 @@ import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
 import { hmcLogSet } from './fixtures/hmclog.mjs';
 import { isfBytes, tekWfmBytes } from './fixtures/tek.mjs';
 import { lecroyBytes } from './fixtures/lecroy.mjs';
+import { chr, matFile, num, struct } from './fixtures/mat5gen.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
@@ -38,14 +41,40 @@ const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'fil
 const PUBLIC_BIN = join(PUBLIC, 'bin', 'agilent_3.bin');
 const N = 10000;
 
-/** N1b-5: a format recognised and not read yet (LeCroy .trc is read now; MATLAB v5 until N1b-6): a synthetic header. */
+/** N1b-6: a format recognised and not read yet (MATLAB v5 is read now; NI TDMS until N1c): a synthetic segment lead-in. */
 function unreadFile() {
   const b = Buffer.alloc(4000);
-  b.write('MATLAB 5.0 MAT-file, Platform: GLNXA64', 0, 'latin1');
-  b[124] = 0x00;
-  b[125] = 0x01;
-  b.write('IM', 126, 'latin1');
-  return { name: 'scope.mat', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic MATLAB v5 header' };
+  b.write('TDSm', 0, 'latin1');
+  b.writeUInt32LE(0x0e, 4);
+  b.writeUInt32LE(4713, 8);
+  return { name: 'run.tdms', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic TDMS lead-in' };
+}
+
+/** N1b-6: a MATLAB v5 .mat: a struct of two channels with a time field, a scalar and a text, compressed. */
+function matFileK() {
+  const n = 5000;
+  const t = Array.from({ length: n }, (_, i) => i * 1e-6);
+  const ch = (k) => Array.from({ length: n }, (_, i) => Math.sin((i * (k + 1)) / 50));
+  const buffer = matFile([struct('scope', [['time', num('', [n, 1], t)], ['ch1', num('', [n, 1], ch(0))], ['ch2', num('', [n, 1], ch(1), { cls: 'single' })], ['unit', chr('', 'V')]]), num('gain', [1, 1], [2.5]), chr('operator', 'bench 4')], { compress: true });
+  return { file: { name: 'bench.mat', mimeType: 'application/octet-stream', buffer }, n, source: 'synthetic -v7 .mat' };
+}
+
+async function matRead(page, label) {
+  const k = matFileK();
+  const r = await openFiles(page, [k.file], 20000);
+  const c = await card(page);
+  const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === 'bench' && d.pts === k.n) ?? null, 15000, 150);
+  const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+  const info = ds ? await openInfo(page, ds.id) : null;
+  const fields = Object.fromEntries((info?.fields ?? []).map((f) => [f[0], f[1]]));
+  expect(`${label}: a MATLAB v5 .mat opens with scope.ch1, scope.ch2 and every point; its info dialog lists the scalar gain and the text operator (N1b-6)`, [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    ds ? '' : `no dataset bench with ${k.n} points: ${JSON.stringify(await datasets(page))}`,
+    ['scope.ch1', 'scope.ch2'].every((n) => panel.includes(n)) ? '' : 'scope.ch1, scope.ch2 not in the Data tab',
+    /^2\.5/.test(fields.gain ?? '') && /bench 4/.test(fields.operator ?? '') ? '' : `fields ${JSON.stringify(info?.fields ?? null)}`,
+  ], `${k.source}: gain ${fields.gain}, operator ${fields.operator}`);
+  await page.keyboard.press('Escape');
 }
 
 /** N1b-5: a LeCroy .trc (the public lecroy_2.trc from a WavePro 254HD, 100 002 points, or a synthetic one). */
@@ -265,7 +294,7 @@ async function recognised(page, label, words) {
   const file = unreadFile();
   const r = await openFiles(page, [{ name: file.name, mimeType: file.mimeType, buffer: file.buffer }], 20000);
   const c = await card(page);
-  expect(`${label}: a MATLAB v5 .mat gets the card "recognised, not supported yet" with Read as raw samples (float64 guessed)`, [
+  expect(`${label}: an NI TDMS file gets the card "recognised, not supported yet" with Read as raw samples (float64 guessed)`, [
     r.done && !r.done.ok ? '' : 'the file was not refused',
     c ? '' : 'no error card',
     c?.problem === 'unsupported' ? '' : `problem ${c?.problem}`,
@@ -346,7 +375,8 @@ export async function runFormats(browser, base) {
     ['formats:znb-s4p', znbS4pRead],
     ['formats:znb-csv', znbCsvRead],
     ['formats:lecroy', (p) => lecroyRead(p, 'formats')],
-    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a MATLAB \(\.mat\) file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
+    ['formats:mat5', (p) => matRead(p, 'formats')],
+    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a NI TDMS file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
     ['formats:hmc', hmcRead],
@@ -366,7 +396,7 @@ export async function runFormatsNb(browser, base) {
   const { context, page } = await openArea(browser, base, 'formatsnb', { prepare });
   try {
     await waitFor(page, () => page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
-    await recognised(page, 'formatsnb', { message: /ser ut som en MATLAB \(\.mat\)-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
+    await recognised(page, 'formatsnb', { message: /ser ut som en NI TDMS-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
   } finally {
     await closeArea('formatsnb', context, page);
   }
@@ -375,6 +405,7 @@ export async function runFormatsNb(browser, base) {
   try {
     await waitFor(second.page, () => second.page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
     await lecroyRead(second.page, 'formatsnb');
+    await matRead(second.page, 'formatsnb');
   } finally {
     await closeArea('formatsnb', second.context, second.page);
   }
