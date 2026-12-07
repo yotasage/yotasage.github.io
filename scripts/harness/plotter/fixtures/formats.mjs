@@ -1,7 +1,7 @@
 // Byte-level writers for the fixture formats (NPY, ZIP/NPZ incl. ZIP64, WAV, SPICE .raw headers). Dependency-free;
 // shared by generate.mjs and check.mjs (which builds small hostile archives on the fly).
 
-import { crc32, deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 
 /** A NumPy .npy v1.0 file: header padded so the data starts on a 64-byte boundary. */
 export function npyHeader(descr, shape) {
@@ -416,5 +416,92 @@ export function rigolWfmBytes(s) {
   v.setUint32(248, s.zpt ?? 0, true);
   v.setUint32(252, len, true);
   blocks.forEach((x, k) => x && b.set(x, offs[k]));
+  return s.cut ? b.subarray(0, b.length - s.cut) : b;
+}
+
+/**
+ * N1b-3b: a synthetic Rigol `.wfm` of an older family (`s.old`: ds1000e, ds1000c, ds1000b, ds4000, ds6000, dho) with
+ * CH1 (and CH2 with `two`, DS1000E/C) enabled and `s.points` codes, for the hostile-header checks: `cut` bytes cut off the end, `header` bytes kept,
+ * `roll` (DS1000E roll stop), `setPoints` (DS1000B point count), `noEnd` (DHO without the end block), `total` (DHO
+ * sample count).
+ */
+export function rigolOldBytes(s) {
+  const n = s.points ?? 100;
+  const codes = Uint8Array.from({ length: n }, (_, i) => (i * 29) & 255);
+  const put = (b, o, str) => { for (let i = 0; i < str.length; i++) b[o + i] = str.charCodeAt(i); };
+  let b;
+  let v;
+  const make = (len) => { b = new Uint8Array(len); v = new DataView(b.buffer); };
+  if (s.old === 'ds1000e' || s.old === 'ds1000c') {
+    const e = s.old === 'ds1000e';
+    const at = e ? 276 : 256;
+    make(at + (s.two ? 2 : 1) * n);
+    b.set(e ? [0xa5, 0xa5, 0, 0] : [0xa1, 0xa5, 0, 0]);
+    if (e) v.setUint32(20, s.roll ?? 0, true);
+    v.setUint32(28, n, true);
+    b[49] = 1;
+    v.setFloat32(44, 1, true);
+    v.setInt32(52, 1_000_000, true);
+    v.setFloat32(100, 1e6, true);
+    b.set(codes, at);
+    if (s.two) {
+      b[73] = 1;
+      v.setFloat32(68, 1, true);
+      v.setInt32(76, 1_000_000, true);
+      b.set(codes, at + n);
+    }
+  } else if (s.old === 'ds1000b') {
+    make(420 + n);
+    b.set([0xa5, 0xa5, 0xa4, 0x01]);
+    put(b, 4, 'DS1204B');
+    v.setUint32(60, s.setPoints ?? n, true);
+    b[68 + 14] = 1;
+    v.setFloat32(68 + 8, 1, true);
+    v.setInt32(68 + 16, 1_000_000, true);
+    v.setFloat32(180, 1e6, true);
+    b.set(codes, 420);
+  } else if (s.old === 'ds4000' || s.old === 'ds6000') {
+    const four = s.old === 'ds4000';
+    const at = four ? 600 : 512;
+    make(at + n);
+    b.set([0xa5, 0xa5, 0x38, 0x00]);
+    put(b, 4, four ? 'DS4022' : 'DS6104');
+    put(b, 24, '00.01.02');
+    b[64] = 1;
+    v.setUint32(68, at, true);
+    v.setFloat32(four ? 100 : 96, 1e9, true);
+    if (four) v.setUint32(268, n, true);
+    else {
+      v.setUint32(244, n, true);
+      v.setUint32(252, n, true);
+    }
+    const o = four ? 124 : 120;
+    b[o] = 1;
+    b[o + 4] = 6;
+    v.setFloat32(o + 8, 1, true);
+    b.set(codes, at);
+  } else {
+    const params = new Uint8Array(48);
+    new DataView(params.buffer).setBigInt64(1, 50_000_000n, true);
+    const z = deflateSync(params);
+    const blockEnd = 24 + 12 + z.length;
+    const dataAt = blockEnd + (s.noEnd ? 0 : 12 + 20);
+    make(s.noEnd ? blockEnd : dataAt + 40 + 2 * n);
+    b.set([0x02, 0, 0, 0]);
+    v.setUint32(8, 16, true);
+    v.setUint16(24, 1, true);
+    v.setUint16(26, 5, true);
+    v.setUint16(28, params.length, true);
+    v.setUint16(30, z.length, true);
+    v.setUint16(32, z.length, true);
+    b.set(z, 36);
+    if (!s.noEnd) {
+      v.setBigUint64(dataAt, BigInt(s.total ?? n), true);
+      v.setUint32(dataAt + 16, 500, true);
+      v.setUint32(dataAt + 24, n, true);
+      for (let i = 0; i < n; i++) v.setUint16(dataAt + 40 + 2 * i, 30000 + i, true);
+    }
+  }
+  if (s.header) return b.subarray(0, s.header);
   return s.cut ? b.subarray(0, b.length - s.cut) : b;
 }

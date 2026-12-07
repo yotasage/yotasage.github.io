@@ -58,7 +58,7 @@ export type Detection =
 export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rigol-wfm', 'rs-rtb', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 /** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
-export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000']) };
+export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000', 'ds1000e', 'ds1000c', 'ds1000b', 'ds4000', 'ds6000', 'dho']) };
 
 /** Whether a recognised format (and its family, where only some are read) has a reader. */
 export function isReadable(m: FormatMatch): boolean {

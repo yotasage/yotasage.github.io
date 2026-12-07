@@ -10,7 +10,7 @@
  * reaches the CSV reader; WAV and .npy are read by content whatever their name. With `options.raw` (the import error
  * card's "Read as raw samples") the file is read as raw samples instead (stream/raw.ts).
  * N1b-2: Keysight/Agilent and Rigol `.bin` files are read by stream/keysightBin.ts, before any RTB data name.
- * N1b-3a: Rigol DS1000Z and DS2000 `.wfm` files by stream/rigolWfm.ts (other Rigol families are refused by `refusesRead`).
+ * N1b-3: every Rigol `.wfm` family by stream/rigolWfm.ts (with rigolWfmOld.ts and rigolDho.ts).
  */
 
 import { detectSource, formatError, refusesRead } from '../detect';

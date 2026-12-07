@@ -117,3 +117,35 @@ DS1054Z-A.wfm (CH1–CH4, 278 points) and its info dialog shows "Rigol DS1000Z s
 DS1000C, DS4000 (own header, `volt_signed/25` or `/32` by model), DS6000 (offset + zpt·dt as DS2000), DHO (zlib
 blocks). Public files: DS1000E-A, DS1052E, DS1102D-A, DS1042C-A, DS1202CA-A, DS1204B-A, DS4022-A, DHO1074, DHO824-ch1.
 Add the family to `READABLE_FAMILIES`; `check-rigolwfm.mjs`'s `READ` set then compares it.
+
+## N1b-3b: the other Rigol `.wfm` families (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1b3b` (branch `wt-n1b3b`).
+
+**Done.** Every Rigol `.wfm` family is read (`READABLE_FAMILIES` lists them all): `rigolWfmOld.ts` walks the DS1000E/D,
+DS1000C, DS1000B, DS4000 and DS6000 headers into the `WfmLayout` that `streamRigolWfm` reads (one uint8 block per
+channel), `rigolDho.ts` reads DHO800/DHO1000, `rigolWfmCommon.ts` holds what they share. Formulas are RigolWFM 1.6.0's
+(auto detection), **confirmed on 12 public files**:
+
+- DS1000E/D (data at 276): scale = (1e-6·scale_measured·probe)/25, never signed; offset = shift·scale; midpoint 125;
+  time = offset − depth·dt/2 + i·dt; roll stop: depth − (roll + 2) codes and as many pad bytes after each block. RigolWFM
+  reads D files as E (its `ds1000d` with the probe divided out is never reached in auto mode). Alternate trigger:
+  CH2 with another offset or depth is left out with a warning (one axis per dataset). DS1000D logic: `depth` 16-bit words
+  after the blocks, the bits of the header's mask as D0–D15; RigolWFM does not read them, **no public file has them**
+  (marked not confirmed).
+- DS1000C (`A1`, or `A5` with size 256/272 + channels·points: DS1042C-A is one): ±scale/25 signed, midpoint 125, data
+  at 256 (+16 when the first byte is A5). DS1000B: four fixed slots at 420 + k·points, offset + 1.12·v/div,
+  midpoint 127. Both on RigolWFM's `linspace(−h, h, n) + offset` axis, so the step is n·dt/(n − 1), not dt.
+- DS4000: header to 584 bytes (the reader reads 600): −(±v/32) (v/25 only for a third model character 2), the
+  channel's head and mask bit both needed; time from the actual offset at 568. DS6000: DS2000's header, present when the
+  mask bit is set and the offset is not 0, −(±v/25), offset + zero point·dt − storage·dt/2. **No public DS6000 file**
+  (RigolWFM has none): read by RigolWFM's layout, unit tests only.
+- DHO: blocks (12-byte head, zlib content or raw when it does not inflate, fflate `unzlibSync`) to an empty block, zeros,
+  a 40-byte data head; channels = round-half-even(total / points); volts = float32(scale·code + offset); channels named
+  CH1… by position (RigolWFM's choice; a capture of CH1 and CH3 shows CH1, CH2); a warning says so.
+
+**Reference comparison.** `check-rigolwfm.mjs` now covers all 18 public `.wfm` (the manifest gained DS1102E-E,
+DS4024-A, DHO824-ch1234): 44 channels, 4 744 824 points, volts 0 ulp, start, step and last point exact (N1b-3b's
+share: 12 files, 29 channels, 3 168 688 points); 17 hostile headers refused. Unit tests `rigolWfmOld.test.ts` 5
+(`npm test` 542). UI: area `formats` opens DS1000E-A.wfm (CH1, CH2, 8192 points, "Rigol DS1000E/D series") and
+DHO824-ch1.wfm (CH1, 10 000 points, "Rigol DHO800 series").
