@@ -241,10 +241,10 @@ test('streamWaveform refuses recognised and unknown binary files before any read
   const keysight = file(8164, (b, v) => (b.set(enc('AG10'), 0), v.setUint32(4, 8164, true), v.setUint32(8, 1, true), v.setUint32(12, 140, true)));
   // A Keysight .bin is no longer taken for a lone Rohde & Schwarz data file: N1b-2 reads it (this one has no buffer).
   await assert.rejects(streamWaveform(byteSource(keysight), 'scope.bin'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');
-  // A format recognised and not read yet is refused before any reader.
-  // (N1c-2 reads NI TDMS, so a Parquet file stands for the formats recognised and not read yet, until N1c-3.)
-  const parquet = file(4000, (b, v) => (b.set(enc('PAR1'), 0), v.setUint32(3992, 100, true), b.set(enc('PAR1'), 3996)));
-  await assert.rejects(streamWaveform(byteSource(parquet), 'run.parquet'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // A recognised file refused before any reader: every recognised format is read since N1c-2 and N1c-3, so a TDMS
+  // index file (TDSh) stands for them; its card names the .tdms it belongs to.
+  const index = file(4000, (b, v) => (b.set(enc('TDSh'), 0), v.setUint32(4, 0x0e, true), v.setUint32(8, 4713, true)));
+  await assert.rejects(streamWaveform(byteSource(index), 'run.tdms_index'), (e: FormatError) => e.code === 'format' && e.params.problem === 'tdms-index' && e.params.need === 'run.tdms');
   // A TDMS lead-in with nothing behind it reaches the TDMS reader, which refuses it as damaged.
   const tdms = file(20, (b, v) => (b.set(enc('TDSm'), 0), v.setUint32(4, 0x0e, true), v.setUint32(8, 4713, true)));
   await assert.rejects(streamWaveform(byteSource(tdms), 'run.tdms'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged' && /NI TDMS/.test(e.message));

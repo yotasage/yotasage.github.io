@@ -11,15 +11,17 @@
 //   within 0.1 dB of the exact response; "Show the time traces" brings them back; the own-X chips with their help;
 // - the busy note with Cancel and Run again on two 10 M-sample WAVs (cross-correlation of the whole traces);
 // - the dialog at 390 px fits the width;
-// - the owner's WFMSS16 (C3) and WFMSS17 (C4) by exact path: C4 aligned to C3 on an edge moves by −10.008 µs ± 10 ns
-//   (SKIP where missing).
+// - the owner's WFMSS16 (C3) and WFMSS17 (C4) by exact path (one capture, a differential pair; N4c): the opposite
+//   slope is pre-selected and the one-capture note shown; every edge pair gives a remaining skew under 0.2 % of the
+//   period over about 399 pairs; the first edge alone lies within 0.05 µs of it; the same slope moves C4 by
+//   −10.008 µs ± 10 ns with the half-period warning (SKIP where missing).
 // "alignnb": the pair's flow with the Norwegian words.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEAS } from './fixtures/make-rtb-excerpts.mjs';
 import { expect, guard, note, rng, section, skip } from './lib.mjs';
 import { squareWav } from './ui-edges.mjs';
-import { BROWSER, closeArea, openArea, openFiles, readState, settle, waitFor, whenIdle } from './ui-lib.mjs';
+import { BROWSER, choose, closeArea, openArea, openFiles, readState, settle, waitFor, whenIdle } from './ui-lib.mjs';
 
 const DT = 1e-9;
 const DELAY = 41.77;
@@ -328,10 +330,15 @@ async function phoneFlow(browser, base) {
   }
 }
 
-/** The owner's WFMSS16 (C3) and WFMSS17 (C4): C4 aligned to C3 on an edge moves by −10.008 µs (notes-O2.md). */
+/**
+ * The owner's WFMSS16 (C3) and WFMSS17 (C4): channels 3 and 4 of one RTB2004 capture (one time axis), the differential
+ * output of a DAC, so C4 is C3 inverted. N4c: the dialog says they share one capture and pre-selects the opposite slope;
+ * every edge pair gives the remaining skew (C4 falling − C3 rising, C4 rising − C3 falling), which includes the source,
+ * the probes and the scope. The same slope moves C4 by about half a period (−10.008 µs, O2a's median) with a warning.
+ */
 async function ownerFlow(browser, base) {
   const files = ['WFMSS16.FXM', 'WFMSS16.FLT', 'WFMSS17.FXM', 'WFMSS17.FLT'].map((f) => join(MEAS, f));
-  const name = "align: the owner's WFMSS16 (C3) and WFMSS17 (C4): C4 aligned to C3 on an edge moves by −10.008 µs (the first edge ± 0.05 µs, its jitter; the median of edges 1–15 ± 0.01 µs)";
+  const name = "align: the owner's WFMSS16 (C3) and WFMSS17 (C4), one capture: the opposite slope is pre-selected, every edge pair gives a remaining skew under 0.2 % of the period with about 399 pairs; the first edge alone within 0.05 µs of it; the same slope moves C4 by −10.008 µs ± 0.01 µs with a half-period warning";
   if (BROWSER === 'webkit' || !files.every((f) => existsSync(f))) return skip(name, "the owner's capture folder is not on this machine (or WebKit)");
   const area = 'align';
   const { context, page } = await openArea(browser, base, area, { start: 'keep' });
@@ -343,23 +350,47 @@ async function ownerFlow(browser, base) {
     const i4 = st.traces.findIndex((t) => /C4/.test(t.label));
     await openAlign(page, i4);
     const ref = (await page.locator('[data-testid=plotter-align-ref]').textContent().catch(() => '')) ?? '';
-    const p = await preview(page, () => true, 90000);
-    // One edge carries the edges' jitter (each trace's period sd is about 15 ns): the n-th edges 1 … 15 as well, whose
-    // median is the delay O2a measured (10.0078 µs, the median over 399 edges).
-    const shifts = [p?.shift ?? NaN];
-    const nth = page.locator('[data-testid=plotter-align-nth]');
-    for (let k = 2; k <= 15; k++) {
-      const prev = shifts[shifts.length - 1];
-      await nth.fill(String(k));
-      const q = await preview(page, (v) => v.shift !== prev, 90000);
-      shifts.push(q?.shift ?? NaN);
-    }
-    const med = [...shifts].sort((a, b) => a - b)[7];
+    const detail = () => page.evaluate(() => {
+      const e = document.querySelector('[data-testid=plotter-align-preview]');
+      const num = (k) => (e?.dataset[k] ? Number(e.dataset[k]) : null);
+      return {
+        pairs: num('pairs'), spread: num('spread'), se: num('stderr'), period: num('period'), refDuty: num('refDuty'), duty: num('duty'),
+        pairing: e?.dataset.pairing, inverted: e?.dataset.inverted, sameAxis: e?.dataset.sameAxis, warn: e?.dataset.warn,
+        opposite: document.querySelector('[data-testid=plotter-align-pairing-opposite]')?.checked ?? null,
+        note: document.querySelector('[data-testid=plotter-align-same-axis]')?.textContent ?? '',
+      };
+    });
+    // Rising C3 edges with falling C4 edges (the default edge, opposite slope chosen by the engine).
+    const pr = await preview(page, (v) => v.state === 'failed' || Number.isFinite(v.shift), 90000);
+    const dr = await detail();
+    // Falling C3 edges with rising C4 edges.
+    await choose(page.locator('[data-testid=plotter-align-edge]'), 'falling');
+    const pf = await preview(page, (v) => v.shift !== pr?.shift, 90000);
+    const df = await detail();
+    await choose(page.locator('[data-testid=plotter-align-edge]'), 'rising');
+    await preview(page, (v) => v.shift === pr?.shift, 90000);
+    // The first edge alone.
+    await page.click('[data-testid=plotter-align-pick-nth]');
+    await page.locator('[data-testid=plotter-align-nth]').fill('1');
+    const p1 = await preview(page, (v) => v.shift !== pr?.shift, 90000);
+    // The same slope over every edge: half a period, with the warning.
+    await page.click('[data-testid=plotter-align-pick-all]');
+    await page.click('[data-testid=plotter-align-pairing-same]');
+    const ps = await preview(page, (v) => Number.isFinite(v.shift) && v.shift < -5e-6, 90000);
+    const ds = await detail();
+    const period = dr.period ?? 20e-6;
+    const ns = (v) => (v === null || v === undefined || !Number.isFinite(v) ? 'n/a' : (v * 1e9).toFixed(2) + ' ns');
+    // The skew is C4's edge − C3's edge = −shift.
     expect(name, [
       /C3/.test(ref) ? '' : `reference "${ref}"`,
-      p?.state === 'done' && Math.abs(p.shift - -10.008e-6) <= 0.05e-6 ? '' : `first edge ${JSON.stringify(p)}`,
-      Math.abs(med - -10.008e-6) <= 0.01e-6 ? '' : `median of 15 edges ${med}`,
-    ], `first edge ${p && (p.shift * 1e6).toFixed(5)} µs, edges 1–15 ${shifts.map((v) => (v * 1e6).toFixed(4)).join(' ')}, median ${(med * 1e6).toFixed(5)} µs`);
+      dr.opposite === true && dr.pairing === 'opposite' && dr.inverted === 'true' ? '' : `opposite slope not pre-selected ${JSON.stringify(dr)}`,
+      dr.sameAxis === 'true' && /C3/.test(dr.note) && /C4/.test(dr.note) ? '' : `one-capture note ${JSON.stringify(dr)}`,
+      pr?.state === 'done' && Math.abs(pr.shift) < 0.002 * period ? '' : `rising/falling skew ${JSON.stringify(pr)}`,
+      pf?.state === 'done' && Math.abs(pf.shift) < 0.002 * period ? '' : `falling/rising skew ${JSON.stringify(pf)}`,
+      dr.pairs >= 395 && dr.pairs <= 400 && df.pairs >= 395 && df.pairs <= 400 ? '' : `pairs ${dr.pairs} / ${df.pairs}`,
+      p1?.state === 'done' && Math.abs(p1.shift - pr.shift) <= 0.05e-6 ? '' : `first edge ${JSON.stringify(p1)}`,
+      ps?.state === 'done' && Math.abs(ps.shift - -10.008e-6) <= 0.01e-6 && ds.pairs >= 395 && ds.warn === 'halfPeriod' ? '' : `same slope ${JSON.stringify(ps)} ${JSON.stringify(ds)}`,
+    ], `C4 falling − C3 rising ${ns(-pr?.shift)} (spread ${ns(dr.spread)}, SE ${ns(dr.se)}, ${dr.pairs} pairs); C4 rising − C3 falling ${ns(-pf?.shift)} (spread ${ns(df.spread)}, SE ${ns(df.se)}, ${df.pairs} pairs); duty C3 ${dr.refDuty?.toFixed(3)} %, C4 ${dr.duty?.toFixed(3)} %; period ${ns(period)}; first edge alone ${ns(-p1?.shift)}; same slope ${((ps?.shift ?? NaN) * 1e6).toFixed(5)} µs over ${ds.pairs} pairs (warn ${ds.warn})`);
   } finally {
     await closeArea(area, context, page);
   }

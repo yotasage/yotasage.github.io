@@ -26,7 +26,8 @@ export type WaveformFormat =
   | 'mat5'
   | 'mat73'
   | 'hdf5'
-  | 'tdms';
+  | 'tdms'
+  | 'parquet';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

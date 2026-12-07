@@ -194,6 +194,17 @@ if (h5Dir) {
   });
 }
 
+// Code that hyparquet-compressors (the plotter's Parquet reader, N1c-3) carries adapted from other projects, as its
+// file headers and README name them: brotli.js and Google's Brotli decoder, and fflate's inflate.
+const hpcDir = resolvePackage('hyparquet-compressors', root);
+if (hpcDir) {
+  const hpc = JSON.parse(readFileSync(join(hpcDir, 'package.json'), 'utf8')).version;
+  const inHpc = `Adapted in hyparquet-compressors ${hpc} (src/brotli*.js, src/gzip*.js), loaded only when a compressed Parquet file is opened.`;
+  packages.set('brotli.js@hpc', { name: 'brotli.js (adapted in hyparquet-compressors)', license: 'MIT', url: 'https://github.com/foliojs/brotli.js', author: 'Devon Govett', text: `${inHpc}\n\nCopyright 2015 Devon Govett\n\n${MIT}` });
+  packages.set('brotli@hpc', { name: 'Brotli decoder (adapted in hyparquet-compressors)', license: 'Apache-2.0', url: 'https://github.com/google/brotli', author: 'Google Inc.', text: `${inHpc}\n\nCopyright 2013 Google Inc. All Rights Reserved.\n\n${APACHE}` });
+  packages.set('fflate@hpc', { name: 'fflate inflate (adapted in hyparquet-compressors)', license: 'MIT', url: 'https://github.com/101arrowz/fflate', author: 'Arjun Barrett', text: `${inHpc}\n\nCopyright (c) 2023 Arjun Barrett\n\n${MIT}` });
+}
+
 const list = [...packages.values()].sort((a, b) => a.name.localeCompare(b.name));
 // Packages without a licence file: use the licence of a package from the same repository (such as @next/env and
 // next), or the standard MIT text, which is what such packages are released under.

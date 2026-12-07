@@ -184,7 +184,8 @@ formula cannot become one with its own X in place, and back).
 
 ### The owner's captures
 
-WFMSS16 (C3) and WFMSS17 (C4), C4 aligned to C3 on the first rising edge in the view: −9.9775 µs. O2a's 10.0078 µs is
+(Corrected in N4c below: C4 is C3 inverted, so this half period is not a skew.) WFMSS16 (C3) and WFMSS17 (C4), C4
+aligned to C3 on the first rising edge in the view: −9.9775 µs. O2a's 10.0078 µs is
 the median over 399 edge pairs; one edge carries the edges' jitter (each trace's period sd is about 15 ns): edges 1–15
 give −9.977 … −10.044 µs, median −10.0063 µs. The check is the first edge within 0.05 µs and the median of edges 1–15
 within 0.01 µs of −10.008 µs. (The cross-correlation of these periodic captures has a peak every 20 µs, so it suits a
@@ -214,3 +215,68 @@ window and a largest shift below half a period, or non-periodic signals.)
   scenes and the exports; until then an own-X result hides the time traces (with the way back above).
 - The right-click menu's items are not driven by the harness (the Inspector and the palette are); `xcorr(…)` as a
   formula on the page is covered by the engine checks only (check-align.mjs).
+
+## N4c: every edge pair, the slope pairing and one capture (2026-12-07)
+
+Engine (`alignEdge.ts`) and a little page (AlignDialog.tsx); module maps: modules-engine.md (N4a line),
+modules-page-dialogs.md (N4b line), modules-harness.md (`ui-align.mjs`).
+
+- **Every edge in the range** (`all`, the dialog's default for the edge method; "The n-th edge" and "The first edge
+  after cursor A" stay as choices). The first edges of the range (the n-th rule with n = 0, or `match: 'nearest'`)
+  give a first shift s0; each edge of the moved trace, moved by s0, is paired with the nearest reference edge when
+  they are within half the reference's median period (the moved trace's when the reference has one edge) and each is
+  the other's nearest, so a missing edge on either side drops its pair only. The shift is the **median** of the pair
+  differences (the mean of the two middle ones for an even count); `spread` = 1.4826 · MAD, `stdErr` = 1.2533 · spread
+  / √n. A first shift beyond 0.55 of the period is refused (`reason: 'ambiguous'`, "Choose the n-th edge to say which"):
+  an edge one period away would fit as well. Preview: "Moves C4 by … (median of 399 edge pairs, spread 13 ns)", then
+  the median's standard error and both duty cycles. Sliced (pairing, the period and the two medians by
+  `orderStatisticsSl`), bit for bit at steps 1, 7, 1000; progress 0.45 / 0.9 / 1 for the two scans and the rest.
+- **Slope pairing** (`pairing`: same, opposite, auto). Opposite pairs the reference's rising edges with the moved
+  trace's falling ones (or the reverse with Falling): inverted and differential signals. **The test** (`inverted`):
+  for each listed reference edge, is the moved trace's nearest edge of the other direction? Inverted when it is for at
+  least 75 % of them (at least 64 edges of each direction are listed for it even when the rule needs one). Edge times
+  only, no resampling; a same-polarity copy delayed by about half a period of a 50 % square wave is the same picture
+  and reads as inverted, rightly so. The dialog sends `auto` until the visitor picks a pairing for that trace pair; the
+  radio shows the one used, with "chosen: the traces look inverted". Same-slope pairing on inverted traces gives the
+  warning `halfPeriod` ("… moves it by about half a period. Choose the opposite slope.") and Apply anyway.
+- **One capture** (`sameTimeAxis`, the job's `sameAxis`): the same stored axis (start and step within 10⁻⁶ and 10⁻⁹ of
+  a step, the same length; or the same stored times) before any X offset. The dialog then says "C3 and C4 share one
+  time axis (one capture): the scope aligned them, and the shift below is the remaining skew, which includes the
+  source, the probes and the scope."
+
+### The owner's captures, again
+
+WFMSS16 (C3) and WFMSS17 (C4) are channels 3 and 4 of one RTB2004 acquisition (the same axis: 10 M samples at
+1.25 GSa/s), the differential output of a DAC the owner designed, so **C4 is C3 inverted**: its rising edges fall about
+half a period after C3's rising edges because of the inversion, not because of a 10 µs skew. N4b's −10.008 µs (and
+O2a's "C4 lags by 10.0078 µs") is the same-slope pairing of an inverted pair and would move C4 by half a period; it is
+kept in the harness only as the warned case. The dialog now pre-selects the opposite slope and says it is one capture.
+The **remaining skew** over the view (the whole 8 ms capture), skew = C4's edge − C3's edge = −shift:
+
+| Pairing | Pairs | Median skew | Spread (1.4826 · MAD) | Standard error of the median |
+|---|---|---|---|---|
+| C4 falling − C3 rising | 400 | +17.17 ns | 13.47 ns | 0.84 ns |
+| C4 rising − C3 falling | 399 | +6.26 ns | 13.20 ns | 0.83 ns |
+
+Duty cycle C3 49.998 %, C4 50.049 %, period 20.00003 µs. The two skews differ by 10.9 ns; the duty cycles account for
+about 9.4 ns of it (C4's high time is 0.047 % of a period longer than C3's low time), so the edges' mid-points are about
+11.7 ns apart (C4 later), under 0.1 % of the period. The first edge pair alone says −4.06 ns (each edge jitters by
+about 13 ns). This skew is the sum of the DAC's own output skew, the probes and cables, and the scope's
+channel-to-channel skew; the data cannot separate them (no claim about the scope's specified skew is made here).
+
+### Checks
+
+- `npm test`: alignAll.test.ts (6 tests): square waves from explicit edge times with jitter sd 0.7 sample and 1 000
+  periods of 200 samples: same slope delayed 37.3 samples, the median −37.317 (built pairs' median −37.334, so within
+  0.02 of the built pairs and 0.1 of the true delay), spread 0.92, standard error 0.036, while single edges miss by up
+  to 2.6 samples; a missing pulse on either trace gives 999 pairs and the same shift; a delay of 0.7 period is
+  `ambiguous` and the n-th edge answers −140; an inverted copy skewed 3.2 samples pairs opposite on auto (−3.149 rising,
+  −3.229 falling, within 0.1; the n-th edge rule on auto too), the same slope gives −103.2 (half a period + the skew);
+  a plain copy stays same; one capture through the job (`sameAxis`, false for another start or step); the request
+  check keeps `all` and `pairing`; sliced = one step bit for bit. 703 pass; `npm run typecheck`, `npm run check:repo`
+  pass; harness `npm run check` 261 PASS (8 SKIP).
+- `ui-align.mjs` (`UI_ONLY=align,alignnb`, port 3046): 17 PASS, 0 FAIL. The owner's check now asserts the opposite
+  slope pre-selected, the one-capture note, both skews under 0.2 % of the period with 395–400 pairs, the first edge
+  alone within 0.05 µs of the median, and the same slope at −10.008 µs ± 0.01 µs (−10.00780 µs, 399 pairs) with the
+  `halfPeriod` warning. The pair fixture's edge preview is now the median over all its pairs (−0.025 sample, was
+  −0.188 for one edge).

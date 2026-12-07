@@ -1,6 +1,6 @@
-// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic Parquet file
-// (N1c-2; a Tektronix .wfm, a LeCroy .trc, a MATLAB v5 .mat, then an NI TDMS header before, which are read now) gets the import
-// error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing float64;
+// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A TDMS index file (TDSh)
+// gets the card naming the .tdms it needs (every recognised format is read since N1c-2 and N1c-3; a Tektronix .wfm, a
+// LeCroy .trc, a MATLAB v5 .mat, an NI TDMS header and a Parquet file stood for "recognised, not read" before);
 // a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
 // with float32, little-endian, 1 channel and 1 µs reads it as one dataset of 10 000 points. N1b-3a: a Rigol DS1054Z
@@ -29,6 +29,7 @@
 // N1c-2: a synthetic NI TDMS file (clock.tdms of fixtures/tdms.mjs) opens with Ch1 and Ch2 in V and every point, the
 // figure's time origin is its wf_start_time (clock time on X), and its info dialog lists the file's, the group's and
 // the channels' properties (in both areas).
+// N1c-3: a Parquet file and the LZO card, and /licenses for hyparquet (ui-parquet.mjs, in both areas).
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -44,19 +45,23 @@ import { clockFile } from './fixtures/tdms.mjs';
 import { chr, matFile, num, struct } from './fixtures/mat5gen.mjs';
 import { HERE, REAL, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
+import { parquetLicenses, parquetRead } from './ui-parquet.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
 const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
 const PUBLIC_BIN = join(PUBLIC, 'bin', 'agilent_3.bin');
 const N = 10000;
 
-/** A format recognised and not read yet (NI TDMS is read since N1c-2; Parquet until N1c-3): PAR1 at both ends. */
+/**
+ * A file recognised and refused with a card of its own: since N1c-2 and N1c-3 every recognised format is read, so the
+ * card check uses a TDMS index file (`TDSh`), which is refused naming the `.tdms` it belongs to.
+ */
 function unreadFile() {
   const b = Buffer.alloc(4000);
-  b.write('PAR1', 0, 'latin1');
-  b.writeUInt32LE(100, 3992);
-  b.write('PAR1', 3996, 'latin1');
-  return { name: 'run.parquet', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic Parquet file' };
+  b.write('TDSh', 0, 'latin1');
+  b.writeUInt32LE(0x0e, 4);
+  b.writeUInt32LE(4713, 8);
+  return { name: 'run.tdms_index', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic TDMS index file' };
 }
 
 /** N1c-2: an NI TDMS file with a start time: its channels, the clock time on X and its properties in the info dialog. */
@@ -399,16 +404,13 @@ async function recognised(page, label, words) {
   const file = unreadFile();
   const r = await openFiles(page, [{ name: file.name, mimeType: file.mimeType, buffer: file.buffer }], 20000);
   const c = await card(page);
-  expect(`${label}: a Parquet file gets the card "recognised, not supported yet" with Read as raw samples (float64 guessed)`, [
+  expect(`${label}: a TDMS index file (TDSh) gets the card naming the .tdms it needs, without the raw-samples form`, [
     r.done && !r.done.ok ? '' : 'the file was not refused',
     c ? '' : 'no error card',
-    c?.problem === 'unsupported' ? '' : `problem ${c?.problem}`,
+    c?.problem === 'tdms-index' ? '' : `problem ${c?.problem}`,
     words.message.test(c?.message ?? '') ? '' : `message "${c?.message}"`,
-    c?.form ? '' : 'no raw-samples form',
-    words.title.test(c?.title ?? '') ? '' : `title "${c?.title}"`,
-    words.read.test(c?.read ?? '') ? '' : `button "${c?.read}"`,
-    c?.type === 'float64' && c?.order === 'le' ? '' : `guess ${c?.type} ${c?.order}`,
-  ], `${file.source}: ${c?.message} [${c?.title}; ${c?.frames}]`);
+    c?.form ? 'a raw-samples form' : '',
+  ], `${file.source}: ${c?.message}`);
 }
 
 async function rawRead(page) {
@@ -484,7 +486,9 @@ export async function runFormats(browser, base) {
     ['formats:hdf5', (p) => hdf5Read(p, 'formats', base)],
     ['formats:licenses', (p) => licensesRead(p, base)],
     ['formats:tdms', (p) => tdmsRead(p, 'formats')],
-    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Parquet file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
+    ['formats:parquet', (p) => parquetRead(p, 'formats', base)],
+    ['formats:parquet-licenses', (p) => parquetLicenses(p, base)],
+    ['formats:recognised', (p) => recognised(p, 'formats', { message: /^run\.tdms_index is the index of a TDMS file; open run\.tdms instead\.$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
     ['formats:hmc', hmcRead],
@@ -504,7 +508,7 @@ export async function runFormatsNb(browser, base) {
   const { context, page } = await openArea(browser, base, 'formatsnb', { prepare });
   try {
     await waitFor(page, () => page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
-    await recognised(page, 'formatsnb', { message: /ser ut som en Parquet-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
+    await recognised(page, 'formatsnb', { message: /^run\.tdms_index er indeksen til en TDMS-fil; åpne run\.tdms i stedet\.$/ });
   } finally {
     await closeArea('formatsnb', context, page);
   }
@@ -515,8 +519,16 @@ export async function runFormatsNb(browser, base) {
     await lecroyRead(second.page, 'formatsnb');
     await matRead(second.page, 'formatsnb');
     await hdf5Read(second.page, 'formatsnb', base);
-    await tdmsRead(second.page, 'formatsnb');
+    await parquetRead(second.page, 'formatsnb', base, 'nb');
   } finally {
     await closeArea('formatsnb', second.context, second.page);
+  }
+  // A fresh page again: a figure keeps the clock origin of the first dated file (the Parquet file's above).
+  const third = await openArea(browser, base, 'formatsnb', { prepare });
+  try {
+    await waitFor(third.page, () => third.page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
+    await tdmsRead(third.page, 'formatsnb');
+  } finally {
+    await closeArea('formatsnb', third.context, third.page);
   }
 }

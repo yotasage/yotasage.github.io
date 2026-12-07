@@ -50,7 +50,7 @@ counts and period means (equal to the printed digits; within 0.1 ns is the check
 | C4 | 399 / 400 | 20.000033 µs | 15.17 ns | 50.05 % | −3.3262 / −3.0342 / −2.7422 |
 | C3 − C4 | 400 / 399 | 19.999947 µs | 10.10 ns | 50.02 % | −0.5796 / 0.0049 / 0.5894 |
 
-C4 lags C3 by 10.0078 µs (median, each C3 rising edge to the next C4 rising edge, 399 edges). C4's sd is 15.2 ns
+C4 lags C3 by 10.0078 µs (median, each C3 rising edge to the next C4 rising edge, 399 edges; N4c: C4 is C3 inverted, a differential pair from one capture, so this is half a period, not a skew; the remaining skew is in notes-N4.md). C4's sd is 15.2 ns
 against the coordinator's "about 14.6" (the check allows 10 %); its counts and mean agree exactly.
 
 ### Timing on 10M samples

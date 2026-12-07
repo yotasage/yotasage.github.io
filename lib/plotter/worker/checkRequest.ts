@@ -66,6 +66,10 @@ function alignOf(v: unknown): AlignEdgeParams | null {
   const nth = own(a, 'nth');
   const after = own(a, 'after');
   const match = own(a, 'match');
+  const all = own(a, 'all');
+  const pairing = own(a, 'pairing');
+  if (all !== undefined && typeof all !== 'boolean') return null;
+  if (pairing !== undefined && pairing !== 'same' && pairing !== 'opposite' && pairing !== 'auto') return null;
   if ((edge !== 'rising' && edge !== 'falling') || !threshold || thresholdOther === null) return null;
   if (nth !== undefined && !(Number.isSafeInteger(nth) && (nth as number) >= 0 && (nth as number) < EDGE_TIMES_CAP)) return null;
   if (after !== undefined && !(typeof after === 'number' && Number.isFinite(after))) return null;
@@ -75,6 +79,8 @@ function alignOf(v: unknown): AlignEdgeParams | null {
   if (nth !== undefined) out.nth = nth as number;
   if (after !== undefined) out.after = after as number;
   if (match !== undefined) out.match = match as 'same' | 'nearest';
+  if (all !== undefined) out.all = all as boolean;
+  if (pairing !== undefined) out.pairing = pairing as 'same' | 'opposite' | 'auto';
   return out;
 }
 
