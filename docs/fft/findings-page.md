@@ -1,4 +1,4 @@
-# FFT tool: findings register, page (P1–P51)
+# FFT tool: findings register, page (P1–P58)
 
 Every problem found on the page (`pages/fft/main.tsx`, `components/Fft/`, `styles/Fft*.module.css`, the words) by the
 page review of 2026-12-07 ([research.md](research.md) §3). The engine's findings are in [findings.md](findings.md).
@@ -105,6 +105,20 @@ folder only; S2 makes the matrix in the repo's harness.
 | P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified | `wc -c` | U1b, U2b, U6 |
 | P50 | Inline styles and one-off sizes, native `<select>`s instead of shared controls | Verified | `SetupPanel.tsx:89, 130`; `PlotStage.tsx:289-320`; `CompareWorkspace.tsx:98` | U4 |
 | P51 | `TheoryWorkspace` builds a new `Bibliography` on every render; `CompareWorkspace` lays the plot out again on every render; the hash is written by `replaceState` but read only on mount | Verified | `TheoryWorkspace.tsx:14`; `CompareWorkspace.tsx:69-81`; `FftTool.tsx:413` | U1a, X2 |
+
+## 10. Seen in the screenshot matrix (S2a)
+
+Pictures in `scripts/harness/fft/out/shots/S2/` (`npm run shots`, production build, Edge 158); the name is the picture's.
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P52 | A harmonic with next to no power is printed as a number: HD2 / HD3 "−2996.5 / −141.7 dBc" on the coherent 16-bit tone, and the ENOB deficit as "−0.00 bits"; no "below the floor" | Measured | `coherent-16-1440-light.png` | A2b, U4 |
+| P53 | A record without a tone still gets tone metrics: white noise (Welch, 2^20) shows a fundamental at a noise peak (338 kHz, "f0" marker), SNDR −34.5 dB, THD 262 %, SFDR −0.63 dBc, with no "no tone found" state | Measured | `welch-1M-1440-light.png` | A2b |
+| P54 | Check C10 on the non-coherent tone with Auto (Blackman-Harris) says to "use a deeper window (Blackman-Harris, Kaiser, Chebyshev)", naming the window already in use | Measured | `noncoherent-auto-1024-hc.png` | A2b, U4 |
+| P55 | At 1024 px the site header cuts the title ("FFT & Spectr…") and the Theory workspace tab falls off the end of the pill row | Measured | `noncoherent-auto-1024-hc.png` | U1b |
+| P56 | At 1024×768 the page is one column (under 1040 px), so the plot starts about 1300 px down, below the first screen; P34 is the same at 390 | Measured | `*-1024-*.png` (page 3010 px tall on arrival) | U1b |
+| P57 | Compare draws datasets of 100 MS/s, 48 kS/s and the SPICE preset's rate on one linear 0–50 MHz axis: the 48 kHz audio spectrum is squeezed into the first pixel and cannot be seen, the SPICE one into the first 5 % | Measured | `compare-3-1440-dark.png` | N2 |
+| P58 | The Window tab's Response at 390 px: the title wraps over two lines and the "−3 dB" label at the top runs into the legend | Measured | `window-response-390-light.png` | U2a |
 
 ## Facts the steps need (page)
 

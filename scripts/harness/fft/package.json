@@ -9,7 +9,7 @@
     "refs": "node refs.mjs",
     "ui": "node ui.mjs",
     "perf": "node perf.mjs",
-    "shots": "node -e \"console.log('npm run shots comes in S2')\"",
+    "shots": "node shots.mjs",
     "bench": "node -e \"console.log('npm run bench comes in S2')\"",
     "recheck": "node -e \"console.log('npm run recheck comes in S2')\""
   },
