@@ -57,7 +57,7 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['hdf5', 'mat73', 'keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'rs-rtb', 'tek-tiq', 'tek-siq', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['hdf5', 'mat73', 'parquet', 'keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'rs-rtb', 'tek-tiq', 'tek-siq', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 /** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
 export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000', 'ds1000e', 'ds1000c', 'ds1000b', 'ds4000', 'ds6000', 'dho']) };
@@ -418,7 +418,7 @@ export function rawGuess(d: Detection, size: number): { sampleType: RawSampleTyp
   }
 }
 
-export type FormatProblem = 'unsupported' | 'unknown' | 'ambiguous' | RefusedKey | 'raw-options' | 'raw-empty' | 'damaged' | 'not-read';
+export type FormatProblem = 'unsupported' | 'unknown' | 'ambiguous' | RefusedKey | 'raw-options' | 'raw-empty' | 'damaged' | 'not-read' | 'parquet-codec';
 
 /**
  * A file refused by its content. `code` and `params` travel from the data core to the page as a limit error's do;

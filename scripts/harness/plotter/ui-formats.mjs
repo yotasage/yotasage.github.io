@@ -26,6 +26,7 @@
 // and a MATLAB v7.3 .mat (the real matlab_v73.mat) with t as X and s.v, v, vs; the HDF5 library is fetched from
 // /h5wasm/ only then (and nothing from another origin), and the data worker mounted the File instead of copying it.
 // /licenses lists h5wasm with NIST's notice and the HDF5 library with its LBNL and LLNL notices.
+// N1c-3: a Parquet file and the LZO card, and /licenses for hyparquet (ui-parquet.mjs, in both areas).
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -40,6 +41,7 @@ import { lecroyBytes } from './fixtures/lecroy.mjs';
 import { chr, matFile, num, struct } from './fixtures/mat5gen.mjs';
 import { HERE, REAL, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
+import { parquetLicenses, parquetRead } from './ui-parquet.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
 const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
@@ -451,6 +453,8 @@ export async function runFormats(browser, base) {
     ['formats:mat5', (p) => matRead(p, 'formats')],
     ['formats:hdf5', (p) => hdf5Read(p, 'formats', base)],
     ['formats:licenses', (p) => licensesRead(p, base)],
+    ['formats:parquet', (p) => parquetRead(p, 'formats', base)],
+    ['formats:parquet-licenses', (p) => parquetLicenses(p, base)],
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a NI TDMS file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
@@ -482,6 +486,7 @@ export async function runFormatsNb(browser, base) {
     await lecroyRead(second.page, 'formatsnb');
     await matRead(second.page, 'formatsnb');
     await hdf5Read(second.page, 'formatsnb', base);
+    await parquetRead(second.page, 'formatsnb', base, 'nb');
   } finally {
     await closeArea('formatsnb', second.context, second.page);
   }

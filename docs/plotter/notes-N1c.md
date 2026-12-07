@@ -1,6 +1,6 @@
-# N1c notes: HDF5, MATLAB v7.3 (N1c-1); TDMS and Parquet (N1c-2, next)
+# N1c notes: HDF5, MATLAB v7.3 (N1c-1); TDMS (N1c-2); Parquet (N1c-3)
 
-Contents: N1c-1 loading, mapping, caps and refusals, decisions, checks and results, the flaky unit test.
+Contents: N1c-1 loading, mapping, caps and refusals, decisions, checks and results, the flaky unit test; N1c-3 Parquet.
 
 ## N1c-1: HDF5 and MATLAB v7.3 through h5wasm (2026-12-07)
 
@@ -116,3 +116,89 @@ count, not a case number. That test then ran on the wall clock (performance.now)
 deterministic now. Nothing to change: the 1000-case tests (`sliced.test.ts`, whose case 962 is also a Gaussian
 fit, and `worker.test.ts`) use fixed seeds and no clock; `sliced.test.ts` passed 6 runs in a row and V8 gave the
 same `Math.exp`/`**`/`Math.pow` results with and without the JIT on 3 M inputs.
+
+## N1c-3: Parquet through hyparquet (2026-12-07)
+
+### Loading
+
+- `hyparquet` 1.34.3 (MIT) decodes the footer and the pages; `hyparquet-compressors` 1.1.4 (MIT; approved by the
+  owner 2026-12-07 during the step, with `fzstd` 0.1.1 and `hysnappy` 1.1.1, both MIT) adds gzip, Brotli, zstd, LZ4
+  (Hadoop and raw) and Snappy (hysnappy's 4 KB wasm, instantiated synchronously, fine on the page too). Both are ESM
+  packages loaded by `await import` in `stream/parquet.ts`: hyparquet when a Parquet file is read, the compressors only
+  when a column chunk is compressed. Neither is in a page's first load (see Checks).
+- The file is never read whole: the footer is read from the end (its length checked against the file, at most 64 MiB),
+  parsed with `parquetMetadata` (geoparquet off); then each row group's columns are read one at a time with
+  `parquetRead({ columns: [name], rowStart, rowEnd, onChunk })` over an `AsyncBuffer` whose `slice` reads the range
+  from the `ByteSource` (a `File` in the worker). Only one column chunk is in memory besides the arrays kept. A slice
+  of the load is one column chunk (hyparquet decodes a chunk in one go): a 1 Mi-row chunk of doubles is a few ms.
+  Progress after every chunk (bytes = footer + compressed chunk sizes), `onRows` after every row group, cancel
+  between chunks.
+- `parquetReadColumn` is not exported from hyparquet's entry, hence `parquetRead` with `onChunk`; the pieces are
+  joined by row position and a row group that does not come back whole is `damaged`.
+- A Node `Buffer`'s `slice` is a view of its pool: the `AsyncBuffer` copies with `ArrayBuffer.slice` (found by the
+  harness: hyparquet got the pool's bytes and failed with "unsupported page type").
+
+### Mapping
+
+- Flat top-level columns only. INT32/INT64/FLOAT/DOUBLE (any INTEGER logical type, signed or not), DECIMAL (to double
+  by hyparquet: the unscaled integer ÷ 10^scale) and FLOAT16 are analog channels; int64/uint64 through
+  `Number(bigint)` (nearest double past 2^53); TIME/TIME_MILLIS/TIME_MICROS (time of day) analog in s; BOOLEAN
+  digital (null → NaN and `x` in the track).
+- X: the first timestamp or date column, else a numeric column named `t`/`time`/`timestamp` (any case; X in s, its
+  name kept), else the row number (`Row`). Timestamps are read as the stored integers (custom `parsers` returning them
+  unconverted; INT96 as hyparquet's nanoseconds): X = (v − v₀) ÷ units per second, exact for spans under 2^53 units
+  (104 days in ns; a warning past it); dates × 86 400. `timeOrigin`: zoned timestamps (`isAdjustedToUTC`, the old
+  TIMESTAMP_MILLIS/MICROS, and INT96 by Spark's convention) as UTC; timestamps without a zone and dates as local
+  wall-clock time (as `timestamp.ts` reads a text time without a zone). Rows whose X is null are left out with a
+  warning; other nulls are NaN gaps. Further timestamp columns are listed as "a second time column".
+- Not read (the `Not read` field and a warning): lists, maps, structs, variants, repeated primitives, intervals, all-null
+  columns, text (STRING/UTF8/ENUM/JSON) and binary columns, encrypted columns (any `crypto_metadata`: the plaintext-
+  footer mode keeps a copy of the metadata but the pages are encrypted), and columns compressed with LZO (or an unknown
+  codec): "compressed with LZO, which this site does not read yet". When no channel is left: an LZO (codec) cause is the
+  card `parquet-codec` ("{file} is a Parquet file compressed with {codec}, which this site does not read yet." and
+  Norwegian); otherwise `not-read` naming the first columns. The per-column words are English like every reader's
+  warnings and fields.
+- Fields: Saved as, Created by, Format version, Rows, Row groups, Compression (codecs read), Columns (name and type),
+  Time column (with UTC or local time), Time origin, the key-value metadata (`pandas` summarised as its version and
+  index kind; `ARROW:schema` left out), Not read.
+
+### Caps
+
+Channels (`maxChannels`) on the top-level columns; rows and bytes through `ColumnSink` (exact, lazy, sliced
+allocation; digital columns counted); per column chunk before reading: its byte range inside the data, compressed
+size ≤ 1 GiB, declared unpacked size ≤ min(`maxZipBytes`, max(1 MiB, file × `maxZipRatio`)); per page, the codec
+wrapper refuses an unpacked size past its chunk's declared size (+64 KiB) and checks the output length. The row groups'
+row counts must add up to the footer's. Garbage, deep nesting and truncation in the footer are `damaged` (hyparquet's
+Thrift reader throws; a 200 000-level nesting hits the stack limit and is caught).
+
+### Checks and results
+
+- Unit: `parquet.test.ts` (4 tests; two small pyarrow files embedded as base64, changed in place for LZO, a footer
+  past the file, garbage, the row cap and a cancel). `npm test` 711 pass.
+- Harness `check-parquet.mjs` + `ref-parquet.py` (pyarrow 26.0.1, `-E -P`, files into the OS temp folder
+  `plotter-harness-parquet`), 37 checks, all PASS: 18 synthetic files equal to pyarrow, every channel and X exact in
+  float64 and the origin within 1 µs (every numeric type with nulls in 4 row groups; uncompressed, Snappy, gzip,
+  zstd, Brotli and LZ4, with dictionary encoding and data page v2; ms/µs/ns zoned and local, INT96, date32; X from
+  `t` and from the row number; 4 null times left out), the text-only file and the all-LZO file refused, the LZO column
+  listed; `py_data.parquet`, `alltypes_plain.parquet` (INT96 X, strings not read) and `single_nan.parquet` equal to
+  pyarrow; the plaintext-footer encrypted file reads its two plain columns and lists the encrypted ones, the PARE file
+  is refused; hostile: footer past the file, random and deeply nested footers, overwritten pages, 300 single-bit footer
+  flips (88 refused, 212 read, none crashed) and 40 cuts all stop with a reason or read; 4 M rows in 15 kB refused
+  under a 1 M row cap and a 16 MiB byte cap before allocating, and read in about 80 ms without them; cancel; the FFT
+  tool opens a zstd `.parquet`.
+- ui `formats`/`formatsnb` (`ui-parquet.mjs`): `codec-zstd.parquet` opens with v and n, 1000 rows and the figure's
+  `xTimeOrigin` equal to pyarrow's; the info dialog names zstd and the time column; `lzo-all.parquet` gets the card in
+  English and Norwegian; nothing from another origin; `/licenses` lists hyparquet, hyparquet-compressors, fzstd and
+  hysnappy, and (added to `collect-licenses.mjs`) the code hyparquet-compressors adapts: brotli.js (MIT), Google's
+  Brotli decoder (Apache-2.0) and fflate's inflate (MIT).
+- Totals: harness `npm run check` 305 PASS, 0 FAIL; `npm run ui` (all areas, port 3046) 573 PASS, 0 FAIL.
+- Build: none of the chunks holding hyparquet's, the compressors' or the reader's strings (`thrift unhandled type`,
+  fzstd's and hysnappy's errors, `parquet-codec`) is in `/plotter/main`'s or `/fft/main`'s first-load list.
+- No recognised-but-unread check used Parquet (the card checks use an NI TDMS lead-in); `check-loaders`' and
+  `check-data`'s skip lists no longer name `py_data.parquet`.
+
+### For later
+
+- A column picker (which column is X, which are channels) belongs to the mapping dialog of N2.
+- Nested columns (lists of samples per row, structs of channels) are not read; a list column of equal-length rows
+  could become a 2-D series like an HDF5 matrix.
