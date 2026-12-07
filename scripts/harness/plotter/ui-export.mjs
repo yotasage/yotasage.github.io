@@ -42,6 +42,15 @@ export async function runExport(browser, base) {
         const said = (await page.locator('[data-testid=export-csv-note]').textContent({ timeout: 3000 }).catch(() => '')) ?? '';
         expect(`${id}: the dialog says in one line that formula-like names get a leading ' (X5)`, [/=/.test(said) && /'/.test(said) ? '' : `note ${JSON.stringify(said)}`], said);
       }
+      // E2d: the parity note lists what the chosen format draws differently for this figure (none for PNG).
+      if (id === 'png' || id === 'tikz' || id === 'pdf') {
+        const cells = await page.locator('[data-testid=export-parity-note] li').evaluateAll((els) => els.map((e) => e.dataset.parity));
+        const want = id === 'png' ? [] : ['fonts:approx'];
+        const miss = want.filter((c) => !cells.includes(c));
+        if (id === 'png' && cells.length) miss.push(`PNG lists ${cells.join(', ')}`);
+        if (id === 'tikz' && !cells.some((c) => /^(line|step|scatter|bar|stem|area|digital|bus|eye|eyeUniform|xy):approx$/.test(c))) miss.push('no series cell');
+        expect(`${id}: the dialog's parity note lists the format's approximate and missing cells for this figure (E2d)`, miss, cells.join(', ') || 'none');
+      }
       const [dl] = await Promise.all([
         page.waitForEvent('download', { timeout: 20000 }),
         page.click('[data-testid=export-download-btn]'),

@@ -7,6 +7,7 @@ import { drawRichTextCanvas } from '../richText';
 import { type Ctx2D, type ScratchCanvas, drawMarker, makeScratchCanvas, roundedRectPath } from '../render/ctx';
 import { fontCss } from './figure';
 import type { DLPath, DLStroke, DisplayItem, DisplayList } from './list';
+import type { Steps } from './steps';
 
 type StateKey = 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'globalAlpha' | 'font' | 'textAlign' | 'textBaseline' | 'dash';
 
@@ -187,6 +188,32 @@ class Painter {
       }
     }
   }
+}
+
+/** `drawDisplayList` as steps (E2d, the PNG export in the data worker): one item per step, clip groups kept open
+ *  across steps (nothing else draws on an export's canvas meanwhile). */
+export function* drawDisplayListSteps(ctx: Ctx2D, list: DisplayList): Steps<void> {
+  const p = new Painter(ctx);
+  const one: DisplayItem[] = [];
+  function* walk(items: readonly DisplayItem[]): Steps<void> {
+    for (const it of items) {
+      if (it.k === 'clip') {
+        p.save();
+        ctx.beginPath();
+        ctx.rect(it.x, it.y, it.w, it.h);
+        ctx.clip();
+        yield* walk(it.items);
+        p.restore();
+      } else {
+        one[0] = it;
+        p.items(one);
+        yield;
+      }
+    }
+  }
+  p.save();
+  yield* walk(list.items);
+  p.restore();
 }
 
 /** Draw a display list on `ctx` (in figure units; the caller's transform maps them to device pixels). */

@@ -11,6 +11,7 @@ import studio from '../../styles/PlotterStudio.module.css';
 import { IconCheck, IconCopy, IconDownload, IconX } from './PlotterIcons';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
+import { type ParityFormat, featureKey, figureFeatures, parityNotes, reasonKey } from '../../lib/plotter/scene/parity';
 
 /** Characters of a code format the preview shows. */
 const PREVIEW_CHARS = 6000;
@@ -211,6 +212,13 @@ export default function ExportModal({
 
   const isVisualFormat = format === 'png' || format === 'svg' || format === 'pdf';
 
+  // E2d: what the chosen format draws approximately or leaves out, for the features this figure uses (parity.ts).
+  const parityFormat: ParityFormat | null = format === 'zip' ? 'python' : format === 'png' || format === 'svg' || format === 'pdf' || format === 'tikz' || format === 'python' ? format : null;
+  const parity = useMemo(
+    () => (parityFormat ? parityNotes(parityFormat, figureFeatures(exportFigure, traces, cursors, transparentBg)) : []),
+    [parityFormat, exportFigure, traces, cursors, transparentBg]
+  );
+
   return (
     <div
       className={styles.modalBackdrop}
@@ -338,6 +346,18 @@ export default function ExportModal({
               <p className={styles.infoNote} data-testid="export-csv-note">
                 {t('plotter.export.csvFormulaNote')}
               </p>
+            )}
+            {parity.length > 0 && (
+              <div className={styles.infoNote} data-testid="export-parity-note">
+                {t('plotter.export.parity', { format: formats.find((f) => f.id === format)?.label ?? format })}
+                <ul className={styles.parityList}>
+                  {parity.map((n) => (
+                    <li key={n.feature} data-parity={`${n.feature}:${n.level}`}>
+                      {t(featureKey(n.feature))} ({t(n.level === 'none' ? 'plotter.export.parityNone' : 'plotter.export.parityApprox')}): {t(reasonKey(parityFormat as ParityFormat, n.feature))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {statusMsg && <div className={styles.runMeta}>{statusMsg}</div>}
           </div>

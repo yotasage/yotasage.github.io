@@ -523,7 +523,14 @@ test('the progressive pyramid is completed in place by a query, and zoomed log a
 });
 
 test('exports in the core equal the exporters over the same traces, and a dataset shell has no arrays (P3c3b)', async () => {
-  const { core, of, built } = presetCore();
+  const { core, of, built, pump } = presetCore();
+  // An export is a sliced job (E2d): run the drains, and wait where a step waits for a promise.
+  const settle = async (job: number) => {
+    for (let k = 0; k < 1000 && !of('exported').some((r) => r.job === job) && !of('error').some((r) => r.job === job); k++) {
+      pump();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  };
   const { figure, view } = splitFigureView(built.figure);
   const traces = new TraceResolver().resolve(built.datasets, built.traces, built.figure.waterfallOffset);
   const opts = { isSiteDark: true, transparentBg: false };
@@ -539,13 +546,13 @@ test('exports in the core equal the exporters over the same traces, and a datase
     const msg = { v, type: 'export', job: ++job, format, figure, view, cursors: built.cursors, opts: format === 'svg' ? { ...opts, widthPx: 960 } : opts };
     assert.ok(checkRequest(msg).msg, `${format}: the request passes the check`);
     core.handle(msg);
-    await new Promise((r) => setTimeout(r, 0));
+    await settle(job);
     const got = of('exported').find((r) => r.job === job);
     assert.equal(got?.text, want[format], format);
     assert.equal(got?.length, want[format].length);
   }
   core.handle({ v, type: 'export', job: ++job, format: 'python', figure, view, cursors: built.cursors, opts: { ...opts, limit: 100 } });
-  await new Promise((r) => setTimeout(r, 0));
+  await settle(job);
   const cut = of('exported').find((r) => r.job === job);
   assert.equal(cut?.text, want.python.slice(0, 100));
   assert.equal(cut?.length, want.python.length);

@@ -16,6 +16,7 @@ import { parseColour, pdfText } from '../escape';
 import { parseScientificRichText } from '../richText';
 import type { SceneFont } from './figure';
 import type { DLImage, DLMarkers, DLPath, DLRoundRect, DLStroke, DLText, DisplayItem, DisplayList } from './list';
+import { PIXEL_CHUNK, type Steps, runSteps, zlibSteps } from './steps';
 
 export type PdfLib = typeof import('@cantoo/pdf-lib');
 
@@ -477,7 +478,8 @@ class PdfWriter {
     if (out.length > start) out.push(op);
   }
 
-  image(it: DLImage): void {
+  /** The image as an RGB XObject with an SMask: planes split and deflated in steps (E2d; `flateStream` did it in one). */
+  *image(it: DLImage): Steps<void> {
     const a = alphaOf(it.alpha);
     const n = it.width * it.height;
     if (a <= 0 || it.width <= 0 || it.height <= 0 || it.pixels.length < n * 4) return;
@@ -485,20 +487,25 @@ class PdfWriter {
     const rgb = new Uint8Array(n * 3);
     const alpha = new Uint8Array(n);
     let opaque = true;
-    for (let i = 0, j = 0; i < n; i++, j += 3) {
-      const p = i * 4;
-      rgb[j] = px[p];
-      rgb[j + 1] = px[p + 1];
-      rgb[j + 2] = px[p + 2];
-      alpha[i] = px[p + 3];
-      if (px[p + 3] !== 255) opaque = false;
+    for (let s = 0; s < n; s += PIXEL_CHUNK) {
+      const e = Math.min(n, s + PIXEL_CHUNK);
+      for (let i = s, j = s * 3; i < e; i++, j += 3) {
+        const p = i * 4;
+        rgb[j] = px[p];
+        rgb[j + 1] = px[p + 1];
+        rgb[j + 2] = px[p + 2];
+        alpha[i] = px[p + 3];
+        if (px[p + 3] !== 255) opaque = false;
+      }
+      if (e < n) yield;
     }
     const ctx = this.doc.context;
-    const dict: Record<string, unknown> = { Type: 'XObject', Subtype: 'Image', Width: it.width, Height: it.height, ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Interpolate: true };
+    const dict: Record<string, unknown> = { Type: 'XObject', Subtype: 'Image', Width: it.width, Height: it.height, ColorSpace: 'DeviceRGB', BitsPerComponent: 8, Interpolate: true, Filter: 'FlateDecode' };
     if (!opaque) {
-      dict.SMask = ctx.register(ctx.flateStream(alpha, { Type: 'XObject', Subtype: 'Image', Width: it.width, Height: it.height, ColorSpace: 'DeviceGray', BitsPerComponent: 8, Interpolate: true }));
+      const mask = yield* zlibSteps(alpha);
+      dict.SMask = ctx.register(ctx.stream(mask, { Type: 'XObject', Subtype: 'Image', Width: it.width, Height: it.height, ColorSpace: 'DeviceGray', BitsPerComponent: 8, Interpolate: true, Filter: 'FlateDecode' }));
     }
-    const ref = ctx.register(ctx.flateStream(rgb, dict as never));
+    const ref = ctx.register(ctx.stream(yield* zlibSteps(rgb), dict as never));
     const name = this.page.node.newXObject('Im', ref).toString();
     this.alpha(a, undefined);
     const x = it.w < 0 ? it.x + it.w : it.x;
@@ -508,7 +515,8 @@ class PdfWriter {
     this.out.push(`q ${num(Math.abs(it.w))} 0 0 ${num(-h)} ${num(x)} ${num(y + h)} cm ${name} Do Q`);
   }
 
-  items(list: readonly DisplayItem[]): void {
+  /** The items in paint order, one step each (E2d: the job yields between them). */
+  *items(list: readonly DisplayItem[]): Steps<void> {
     for (const it of list) {
       switch (it.k) {
         case 'rect': {
@@ -533,16 +541,17 @@ class PdfWriter {
           this.markers(it);
           break;
         case 'image':
-          this.image(it);
+          yield* this.image(it);
           break;
         case 'clip':
           if (it.items.length === 0) break;
           this.save();
           this.out.push(`${this.rect(it.x, it.y, it.w, it.h)} W n`);
-          this.items(it.items);
+          yield* this.items(it.items);
           this.restore();
           break;
       }
+      yield;
     }
   }
 }
@@ -552,15 +561,41 @@ class PdfWriter {
  * laid out with). Returns the page and its content stream as written (before compression).
  */
 export function writeDisplayListPdf(doc: PDFDocument, list: DisplayList, fonts: PdfFonts, ptPerUnit = 0.75): { page: PDFPage; content: string } {
+  return runSteps(writeDisplayListPdfSteps(doc, list, fonts, ptPerUnit));
+}
+
+/** `writeDisplayListPdf` as steps (E2d): one item per step, the image planes and the content stream deflated in chunks. */
+export function* writeDisplayListPdfSteps(doc: PDFDocument, list: DisplayList, fonts: PdfFonts, ptPerUnit = 0.75): Steps<{ page: PDFPage; content: string }> {
   const k = Number.isFinite(ptPerUnit) && ptPerUnit > 0 ? ptPerUnit : 0.75;
   const wPt = Math.max(1, list.width * k);
   const hPt = Math.max(1, list.height * k);
   const page = doc.addPage([wPt, hPt]);
   const w = new PdfWriter(doc, page, fonts);
   w.out.push(`q ${num4(k)} 0 0 ${num4(-k)} 0 ${num(hPt)} cm`);
-  w.items(list.items);
+  yield* w.items(list.items);
   w.out.push('Q');
-  const content = w.out.join('\n');
-  page.node.addContentStream(doc.context.register(doc.context.flateStream(content)));
-  return { page, content };
+  // The pieces joined by newlines straight into bytes, in steps (a join flattens every piece at once). ASCII only
+  // (text is hex strings, X4): one byte per character, as `flateStream` makes them.
+  const out = w.out;
+  let size = out.length - 1;
+  for (const piece of out) size += piece.length;
+  const bytes = new Uint8Array(size);
+  let o = 0;
+  let mark = 0;
+  for (let p = 0; p < out.length; p++) {
+    if (p > 0) bytes[o++] = 10;
+    const piece = out[p];
+    for (let i = 0; i < piece.length; i++) bytes[o++] = piece.charCodeAt(i);
+    if (o - mark > 1 << 14) {
+      mark = o;
+      yield;
+    }
+  }
+  page.node.addContentStream(doc.context.register(doc.context.stream(yield* zlibSteps(bytes), { Filter: 'FlateDecode' })));
+  return {
+    page,
+    get content(): string {
+      return out.join('\n');
+    },
+  };
 }

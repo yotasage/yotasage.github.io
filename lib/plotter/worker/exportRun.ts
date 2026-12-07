@@ -1,11 +1,20 @@
 /**
- * Exports in the data core (P3c3b): the exporters of `lib/plotter/` run unchanged over the core's traces, so the
- * page holds no samples and, with the worker, an export no longer blocks the page (B-EXPORT). One step each: an
- * export of a 10M-sample file keeps the worker busy for its length (hover and frames wait; notes-P3c.md P3c3b).
+ * Exports in the data core (P3c3b): the exporters of `lib/plotter/` run over the core's traces, so the page holds no
+ * samples and, with the worker, an export never blocks the page (B-EXPORT). Since E2d each export is a sliced job
+ * (`JobQueue`, as the analyses of P3b4): the figure and its display list are built in one step, then the writer
+ * yields after every item, deflate and row copies yield every chunk, CSV every 2048 rows, and the waits (pdf-lib's
+ * load and `save`, the canvas's PNG encoding) park the job, so frames and hover are served between the steps.
  */
 
-import { exportDisplayList } from '../scene/export';
-import { drawExportList, exportCanvas, exportMatplotlibZipBundleAsync, exportPlotPdf, exportPlotPng, exportPlotSvg, exportPlotTikz, exportTracesDelimited, generateMatplotlibCode } from '../exporters';
+import { exportCanvas, plotPngSteps } from '../exporters';
+import { exportPlotTikz, generateMatplotlibCode } from '../exportCode';
+import { plotPdfSteps } from '../exportPdf';
+import { delimitedCutSteps, zipBundleSteps } from '../exportSteps';
+import { drawDisplayListSteps } from '../scene/canvas';
+import { exportDisplayListSteps } from '../scene/export';
+import type { Ctx2D } from '../render/ctx';
+import type { Steps } from '../scene/steps';
+import { displayListSvgSteps } from '../scene/svg';
 import type { CursorState, FigureConfig, ResolvedTrace } from '../types';
 import type { ExportFormat, ExportOpts } from './protocol';
 
@@ -20,34 +29,41 @@ export interface ExportOut {
 const cut = (text: string, limit: number | undefined): ExportOut =>
   limit !== undefined && text.length > limit ? { text: text.slice(0, limit), length: text.length } : { text, length: text.length };
 
-export async function runExport(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, format: ExportFormat, o: ExportOpts): Promise<ExportOut> {
+/** One export as a job for `JobQueue`. */
+export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, format: ExportFormat, o: ExportOpts): Steps<ExportOut> {
   switch (format) {
     case 'png': {
       const dpi = o.dpi === 150 || o.dpi === 600 ? o.dpi : 300;
-      return { blob: await exportPlotPng(traces, figure, cursors, dpi, o.transparentBg, { baseWidth: o.widthPx, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
+      return { blob: yield* plotPngSteps(traces, figure, cursors, dpi, o.transparentBg, { baseWidth: o.widthPx, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
     }
-    case 'svg':
-      return cut(exportPlotSvg(traces, figure, cursors, o.widthPx, o.transparentBg, o.isSiteDark), o.limit);
+    case 'svg': {
+      const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, o.widthPx ?? 960, o.transparentBg, o.isSiteDark);
+      yield;
+      return cut(yield* displayListSvgSteps(list, { measure }), o.limit);
+    }
     case 'pdf':
-      return { bytes: await exportPlotPdf(traces, figure, cursors, { widthPt: o.widthPt, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
+      return { bytes: yield* plotPdfSteps(traces, figure, cursors, { widthPt: o.widthPt, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
     case 'tikz':
+      // The figure and the writer in one step: a few ms on 10M samples (series are the lane's columns, the rest capped).
       return cut(exportPlotTikz(traces, figure, cursors), o.limit);
     case 'python':
       return cut(generateMatplotlibCode(traces, figure, cursors), o.limit);
     case 'zip':
-      return { bytes: await exportMatplotlibZipBundleAsync(traces, figure, cursors, o.name) };
+      return { bytes: yield* zipBundleSteps(traces, figure, cursors, o.name) };
     case 'csv':
-      return cut(exportTracesDelimited(traces, ',', false), o.limit);
+      return yield* delimitedCutSteps(traces, ',', o.limit);
     case 'tsv':
-      return cut(exportTracesDelimited(traces, '\t', false), o.limit);
+      return yield* delimitedCutSteps(traces, '\t', o.limit);
     case 'preview': {
       const { w, h } = o.size ?? { w: 540, h: 300 };
       const dpr = o.dpr ?? 1;
       const canvas = exportCanvas(Math.round(w * dpr), Math.round(h * dpr));
-      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+      const ctx = canvas.getContext('2d') as Ctx2D | null;
       if (!ctx) throw new Error('Canvas 2D context unavailable for the preview.');
-      const { list } = exportDisplayList(traces, figure, cursors, w, o.transparentBg, o.isSiteDark ?? false, { dpr, xUnit: o.xUnit, height: h });
-      drawExportList(ctx, list, dpr);
+      const { list } = yield* exportDisplayListSteps(traces, figure, cursors, w, o.transparentBg, o.isSiteDark ?? false, { dpr, xUnit: o.xUnit, height: h });
+      yield;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      yield* drawDisplayListSteps(ctx, list);
       const image = 'transferToImageBitmap' in canvas ? canvas.transferToImageBitmap() : canvas;
       return { image };
     }

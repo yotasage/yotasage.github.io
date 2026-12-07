@@ -127,7 +127,7 @@ const ROWS = [
   },
   {
     id: 'B-CANCEL', what: 'Cancel a 100 MB CSV half read: memory back to the baseline (P4b)', fixture: 'gen-csv-100MB', budget: '≤ 16 MB above',
-    key: 'after', judge: (v) => v.after <= 16e6 && v.same,
+    key: 'after', unit: (x) => `${(x / 1e6).toFixed(1)} MB`, judge: (v) => v.after <= 16e6 && v.same,
     show: (v) => `${(v.after / 1e6).toFixed(1)} MB above the baseline after Cancel at ${v.at} % (${v.how}); datasets ${v.listed}`,
     measure: () => cancelRow(),
   },
@@ -364,7 +364,15 @@ async function cancelRow() {
     const page = p.page;
     const count = () => page.evaluate(() => document.querySelectorAll('[data-testid=dataset-precision]').length);
     await page.click('[data-testid=sidebar-tab-data]');
-    const n0 = await count();
+    // The example's datasets reach the Data panel a moment after the click: count them once the number holds for
+    // 0.6 s (E2d: an early count of 0 made the unchanged list read "0 → 3" and the row OVER at 1.4 MB).
+    let n0 = await count();
+    for (let same = 0, t = Date.now(); same < 3 && Date.now() - t < 10000; ) {
+      await page.waitForTimeout(200);
+      const n = await count();
+      same = n === n0 && n > 0 ? same + 1 : 0;
+      n0 = n;
+    }
     const m0 = await memoryNow(page);
     await page.locator('[data-testid=plotter-data-panel] input[type=file][multiple]').setInputFiles(F.csv);
     await page.waitForFunction(() => { const b = document.querySelector('[data-testid=plotter-load-progress] progress'); return b && b.value / b.max > 0.4; }, null, { timeout: 30000, polling: 10 });
@@ -428,9 +436,15 @@ for (const row of rows) {
   if (!ok.length) { measured = runs.map((x) => x[row.id]?.problem).find(Boolean) ?? 'not measured'; status = /^OVER/.test(measured) ? 'OVER' : 'NOTE'; }
   else {
     const v = {};
-    for (const k of Object.keys(ok[0].values)) v[k] = typeof ok[0].values[k] === 'number' ? median(ok.map((x) => x.values[k])) : ok[0].values[k];
+    // Numbers: the median of the runs; booleans: true only when every run says so; text: each run's distinct value.
+    for (const k of Object.keys(ok[0].values)) {
+      const xs = ok.map((x) => x.values[k]);
+      v[k] = typeof xs[0] === 'number' ? median(xs) : typeof xs[0] === 'boolean' ? xs.every(Boolean) : [...new Set(xs.map(String))].join(' / ');
+    }
     const ks = ok.map((x) => x.values[row.key]).filter(Number.isFinite);
-    const spread = ks.length > 1 && !row.once ? ` [${row.key} over ${ks.length} runs: ${ks.map((x) => (row.key === 'perM' ? x.toFixed(1) : row.key === 'gzip' ? (x / 1000).toFixed(1) : ms(x))).join(' / ')}]` : '';
+    // The spread in the row's own unit (B-CANCEL is bytes, shown as MB; it was printed as ms before E2d).
+    const unit = row.unit ?? (row.key === 'perM' ? (x) => x.toFixed(1) : row.key === 'gzip' ? (x) => (x / 1000).toFixed(1) : ms);
+    const spread = ks.length > 1 && !row.once ? ` [${row.key} over ${ks.length} runs: ${ks.map(unit).join(' / ')}]` : '';
     const failed = runs.length - ok.length;
     measured = row.show(v) + spread + (failed ? ` (${failed} run(s) failed: ${runs.map((x) => x[row.id]?.problem).find(Boolean)})` : '');
     const j = row.judge(v);

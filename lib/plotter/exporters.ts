@@ -5,20 +5,21 @@
  *   - Vector SVG (delegated to ./exportSvg)
  *   - Vector PDF (delegated to ./exportPdf; pdf-lib loaded on use)
  *   - TikZ/pgfplots & Matplotlib Python (delegated to ./exportCode)
- *   - Reproducible .zip bundle (sync for tests + async lazy-loaded fflate for UI)
- *   - Common-X aligned CSV / TSV export (linearly interpolates mismatched sample rates)
+ *   - Reproducible .zip bundle and common-X aligned CSV / TSV (linearly interpolates mismatched sample rates), both
+ *     as steps in exportSteps.ts (E2d)
+ * Every export is also a generator of steps (`plotPngSteps` here, `plotPdfSteps`, `displayListSvgSteps`,
+ * exportSteps.ts) that the data worker runs as a sliced job (worker/exportRun.ts).
  */
 
-import { strToU8, zipSync } from 'fflate';
 import type { Ctx2D } from './render/ctx';
-import { drawDisplayList } from './scene/canvas';
-import { exportDisplayList } from './scene/export';
+import { drawDisplayList, drawDisplayListSteps } from './scene/canvas';
+import { exportDisplayListSteps } from './scene/export';
 import type { DisplayList } from './scene/list';
+import { type Steps, awaitStep, runSteps, runStepsAsync } from './scene/steps';
 import { exportPlotTikz, generateMatplotlibCode } from './exportCode';
-import { csvCell } from './escape';
 import { exportPlotPdf } from './exportPdf';
+import { delimitedTextSteps, zipBundle } from './exportSteps';
 import { exportPlotSvg } from './exportSvg';
-import { alignChannelToX } from './math';
 import { CursorState, FigureConfig, ResolvedTrace } from './types';
 
 export { exportPlotPdf, exportPlotSvg, exportPlotTikz, generateMatplotlibCode };
@@ -33,7 +34,7 @@ export function drawExportList(ctx: Ctx2D, list: DisplayList, scale: number): vo
 }
 
 /** The figure as a PNG Blob: `baseWidth` figure units (960) at `dpi / 150` device pixels per unit. */
-export async function exportPlotPng(
+export function exportPlotPng(
   traces: ResolvedTrace[],
   figure: FigureConfig,
   cursors: CursorState,
@@ -41,12 +42,31 @@ export async function exportPlotPng(
   transparentBg = false,
   opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string } = {}
 ): Promise<Blob> {
+  return runStepsAsync(plotPngSteps(traces, figure, cursors, dpi, transparentBg, opts));
+}
+
+/** `exportPlotPng` as steps (E2d): the list, then one item drawn per step, then the browser's PNG encoding (waited for). */
+export function* plotPngSteps(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  dpi: 150 | 300 | 600 = 300,
+  transparentBg = false,
+  opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string } = {}
+): Steps<Blob> {
   const scale = dpi / 150;
-  const { list } = exportDisplayList(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit });
+  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit });
+  yield;
   const canvas = exportCanvas(Math.round(list.width * scale), Math.round(list.height * scale));
   const ctx = canvas.getContext('2d') as Ctx2D | null;
   if (!ctx) throw new Error('Canvas 2D context unavailable for PNG export.');
-  drawExportList(ctx, list, scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  yield* drawDisplayListSteps(ctx, list);
+  return yield* awaitStep(canvasPng(canvas));
+}
+
+/** A canvas's pixels as a PNG Blob (encoded by the browser, off this thread where it can). */
+function canvasPng(canvas: OffscreenCanvas | HTMLCanvasElement): Promise<Blob> {
   if (!('toBlob' in canvas)) return canvas.convertToBlob({ type: 'image/png' });
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -85,67 +105,22 @@ export async function copyPlotPngToClipboard(
 /**
  * Export visible traces as CSV or TSV, automatically aligning & linearly interpolating
  * traces onto the primary trace's X grid when traces come from datasets with different X axes. Header cells go
- * through `csvCell` (formula prefix, quoting); every other cell is a number.
+ * through `csvCell` (formula prefix, quoting); every other cell is a number. Steps: `delimitedTextSteps`.
  */
 export function exportTracesDelimited(
   traces: ResolvedTrace[],
   delimiter: ',' | '\t' = ',',
   useScriptHeaders = false
 ): string {
-  const visible = traces.filter((t) => t.config.visible);
-  if (visible.length === 0) return '';
-  const refX = visible[0].x;
-  const alignedYs = visible.map((tr) => alignChannelToX(tr.x, tr.y, refX));
-
-  const headers = [
-    useScriptHeaders ? 'x' : 'X',
-    ...visible.map((t, i) => (useScriptHeaders ? `y_${i + 1}` : csvCell(String(t.config.label ?? '').replace(/[\r\n]+/g, ' '), delimiter))),
-  ];
-  const rows: string[] = [headers.join(delimiter)];
-  for (let i = 0; i < refX.length; i++) {
-    const cols = [String(refX[i])];
-    for (let j = 0; j < alignedYs.length; j++) {
-      const yArr = alignedYs[j];
-      cols.push(i < yArr.length && Number.isFinite(yArr[i]) ? String(yArr[i]) : '');
-    }
-    rows.push(cols.join(delimiter));
-  }
-  return rows.join('\n');
+  return runSteps(delimitedTextSteps(traces, delimiter, useScriptHeaders));
 }
 
-/** Synchronous ZIP bundle builder (kept for unit tests & direct callers). */
+/** The matplotlib ZIP bundle (`<name>.py`, `<name>_data.csv`, `<name>.svg`); steps: `zipBundleSteps`. */
 export function exportMatplotlibZipBundle(
   traces: ResolvedTrace[],
   figure: FigureConfig,
   cursors: CursorState,
   baseFilename = 'plotter'
 ): Uint8Array {
-  const safe = baseFilename.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
-  const py = generateMatplotlibCode(traces, figure, cursors, { dataFile: `${safe}_data.csv` });
-  const csv = exportTracesDelimited(traces, ',', true);
-  const svg = exportPlotSvg(traces, figure, cursors);
-  return zipSync({
-    [`${safe}.py`]: strToU8(py),
-    [`${safe}_data.csv`]: strToU8(csv),
-    [`${safe}.svg`]: strToU8(svg),
-  });
-}
-
-/** Async ZIP bundle builder using dynamic fflate import for UI download buttons. */
-export async function exportMatplotlibZipBundleAsync(
-  traces: ResolvedTrace[],
-  figure: FigureConfig,
-  cursors: CursorState,
-  baseFilename = 'plotter'
-): Promise<Uint8Array> {
-  const { strToU8: toU8, zipSync: makeZip } = await import('fflate');
-  const safe = baseFilename.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'plotter';
-  const py = generateMatplotlibCode(traces, figure, cursors, { dataFile: `${safe}_data.csv` });
-  const csv = exportTracesDelimited(traces, ',', true);
-  const svg = exportPlotSvg(traces, figure, cursors);
-  return makeZip({
-    [`${safe}.py`]: toU8(py),
-    [`${safe}_data.csv`]: toU8(csv),
-    [`${safe}.svg`]: toU8(svg),
-  });
+  return zipBundle(traces, figure, cursors, baseFilename);
 }

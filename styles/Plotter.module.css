@@ -1007,6 +1007,16 @@
   font-size: 0.74rem;
 }
 
+/* The Export dialog's parity note (E2d): one line per feature the format draws differently. */
+.parityList {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.parityList li {
+  margin: 0.1rem 0;
+}
+
 .refLineList {
   display: flex;
   flex-wrap: wrap;

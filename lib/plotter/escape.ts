@@ -328,16 +328,19 @@ export function cleanForExport(
 ): { traces: ResolvedTrace[]; figure: FigureConfig } {
   const opt = (v: unknown) => (v === undefined || v === null ? undefined : finiteOr(v, undefined));
   const col = (v: unknown) => (v ? safeColour(v, '') : v);
-  const cleanTraces = traces.map((t) => ({
-    ...t,
-    config: {
+  // The trace's own properties copied as they are: a spread would call a resolved trace's `x` and `y` getters and
+  // make a float64 copy of every sample (80 MB and tens of ms per 10M-sample trace; E2d).
+  const cleanTraces = traces.map((t) => {
+    const c = Object.defineProperties({}, Object.getOwnPropertyDescriptors(t)) as ResolvedTrace;
+    c.config = {
       ...t.config,
       color: safeColour(t.config.color, FALLBACK_COLOUR),
       lineWidth: finiteOr(t.config.lineWidth, 1.5),
       opacity: finiteOr(t.config.opacity, 1),
       markerSize: finiteOr(t.config.markerSize, 3),
-    },
-  }));
+    };
+    return c;
+  });
   const cleanFigure: FigureConfig = {
     ...figure,
     markers: (figure.markers ?? []).map((m) => ({

@@ -33,7 +33,7 @@ import { loadDataset } from './load';
 import { LoadPreviewer, takePlaceOf } from './loadPreview';
 import { waveformLimits, withWaveformLimits } from '../../waveforms/limits';
 import { LoadCancelledError } from '../../waveforms/stream';
-import { runExport } from './exportRun';
+import { exportJob, type ExportOut } from './exportRun';
 import { shellOf } from '../data/shell';
 import { evaluateCatalogFormula, slicedDigitalDataset } from './studioJobs';
 import { checkRequest } from './checkRequest';
@@ -113,6 +113,7 @@ export class DataCore {
   constructor(private readonly env: CoreEnv) {
     this.now = env.now ?? (() => performance.now());
     this.jobs = new JobQueue(this.now);
+    this.jobs.wake = () => this.kick();
   }
 
   private post(msg: Reply, transfer: Transferable[] = []): void {
@@ -492,7 +493,7 @@ export class DataCore {
     );
   }
 
-  /** An export over the core's traces (P3c3b), in one step between slices of other jobs. */
+  /** An export over the core's traces (P3c3b), as a sliced job (E2d, exportRun.ts). */
   private runExport(m: Msg<'export'>): void {
     const figure = withView(m.figure, m.view);
     // An export keeps the figure's own theme (never High Contrast), so its traces are styled for that canvas.
@@ -501,12 +502,15 @@ export class DataCore {
     const docTraces = this.doc?.traces ?? [];
     const traces = this.exportResolver.resolve(list, styleTraceConfigs(docTraces, resolvePlotTheme(figure.theme, m.opts.isSiteDark)), this.doc?.waterfallOffset);
     const fail = (err: unknown) => this.error(m.job, 'export', err instanceof Error ? err.message : String(err));
-    void runExport(traces, figure, m.cursors, m.format, m.opts).then((out) => {
+    const done = (value: unknown) => {
+      const out = value as ExportOut;
       const transfer: Transferable[] = [];
       if (out.bytes) transfer.push(out.bytes.buffer as ArrayBuffer);
       if (isBitmap(out.image)) transfer.push(out.image);
       this.post({ v: PROTOCOL_VERSION, type: 'exported', job: m.job, ...out }, transfer);
-    }, fail);
+    };
+    this.jobs.start(m.job, null, exportJob(traces, figure, m.cursors, m.format, m.opts), done, fail);
+    this.kick();
   }
 
   // ---- Storage --------------------------------------------------------------------------------------------------
@@ -711,9 +715,14 @@ export class DataCore {
     this.env.schedule(() => this.drain());
   }
 
-  /** True when frames, queries and jobs are all done. */
+  /** True when frames, queries and jobs are all done (a job waiting for a promise counts as work). */
   get idle(): boolean {
-    return !this.pendingFrame && !this.pendingHover && !this.pendingCursors && !this.pendingMinimap && !this.jobs.busy;
+    return !this.runnable && !this.jobs.pending;
+  }
+
+  /** Something the drain can do now (a parked job is not: `jobs.wake` kicks the drain when it can run again). */
+  private get runnable(): boolean {
+    return !!this.pendingFrame || !!this.pendingHover || !!this.pendingCursors || !!this.pendingMinimap || this.jobs.busy;
   }
 
   drain(): void {
@@ -736,8 +745,8 @@ export class DataCore {
     } catch (err) {
       this.error(undefined, 'internal', err instanceof Error ? err.message : String(err));
     }
-    if (!this.idle) this.kick();
-    else if (this.idles.length > 0) {
+    if (this.runnable) this.kick();
+    else if (this.idle && this.idles.length > 0) {
       for (const seq of this.idles.splice(0)) this.post({ v: PROTOCOL_VERSION, type: 'idle', seq });
     }
   }

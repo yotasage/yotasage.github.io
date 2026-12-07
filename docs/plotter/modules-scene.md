@@ -2,7 +2,7 @@
 
 Part of the module map ([modules.md](modules.md); the data core and renderer in [modules-engine.md](modules-engine.md)).
 The figure description of [architecture.md §10](architecture.md): two levels, built per frame where the samples are (the
-data worker, the page's fallback) and per export (the SVG since E2a, the PDF and PNG since E2b, TikZ and matplotlib since E2c). Notes: [notes-E1.md](notes-E1.md),
+data worker, the page's fallback) and per export (the SVG since E2a, the PDF and PNG since E2b, TikZ and matplotlib since E2c; sliced jobs and the parity matrix since E2d). Notes: [notes-E1.md](notes-E1.md),
 [notes-E2.md](notes-E2.md).
 
 - [figure.ts](../../lib/plotter/scene/figure.ts): the **semantic figure**. `buildFigure(doc, view, data, size, theme)` →
@@ -49,7 +49,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   row), `hoveredItems`. Stems after the first are 1.4 wide, as the engine's markers left them (kept for no visible change).
 - [canvas.ts](../../lib/plotter/scene/canvas.ts): `drawDisplayList(ctx, list)` (assigns state only when it changes,
   the known state saved and restored with the context, so a font is parsed once per run of labels), `canvasHasImages(ctx)`
-  (the one scratch canvas of the eye's raster).
+  (the one scratch canvas of the eye's raster), `drawDisplayListSteps(ctx, list)` (E2d: one item per step, clip groups kept open across steps; the PNG export and preview in the worker).
 - [displayOverlay.ts](../../lib/plotter/scene/displayOverlay.ts) (E2a): `overlayItems(figure, out)`: the page overlay's
   items as an export shows them (no selection, handles, drafts or crosshair), every size, colour and font the
   overlay's: spans that follow the cursors, vertical cursors (A and B only with `exportCursors`, extra ones always; dashed
@@ -60,7 +60,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   isSiteDark, { measure?, dpr?, xUnit?, height? })` → `{ list, measure }` (every export's list: `cleanForExport`, `buildFigure` with `dpr` (1;
   E2b: the PNG's and preview's pixels per unit), images, height from the aspect ratio or `height`, overlay on; the PDF
   passes its fonts' `measure`); `exportMeasure()` (an `OffscreenCanvas` 2D context where there is one, else
-  per-character em widths of a sans face and 0.6 em for mono; cached per export).
+  per-character em widths of a sans face and 0.6 em for mono; cached per export); `exportDisplayListSteps` (E2d: the figure, then its list, as two steps).
 - `exportFigure(traces, figure, cursors, width, transparentBg, isSiteDark, opts, images = true)` (export.ts, E2c) → `{ scene, traces, figure, measure }`: the semantic figure `exportDisplayList` lays out, also what the code exports read (with `images` false).
 - [code.ts](../../lib/plotter/scene/code.ts) (E2c): what the code exports share: `dataColumns` (`y_1`… of the visible traces, as `exportTracesDelimited` writes them), `CODE_CAPS` (digital transitions 4000 per lane, decoder frames 2000 per row and 400 labels, TikZ eye 120 segments × 160 points, TikZ X-Y 3000 points), `sig7`, `valueAt`, `analogLane`, `timeLanes`, `shownVCursors` (A/B with `exportCursors`, extra ones always), `cursorBadges`, `hCursors`, `deltaYReadout`, `markerCaption` (label apart from the coordinates), `digitalRuns`, `frameColour`, `eyeStops` (nine stops of the eye palette), `seriesColumns` (`traceSeries`, copied), `fillPolygon`, `strideFor`, `fitFormula` (the fit's closed form as text).
 - [matplotlib.ts](../../lib/plotter/scene/matplotlib.ts) (E2c): `matplotlibScript(exportFigure, dataFile)`: 960 units at 100 per inch (fonts at 0.72 pt per unit), each lane an axes at its rectangle (`place`), the scene's ticks with an SI formatter (`si(exp)`) and the prefixed label, grids, despine, twin right axis; series of every mode from the CSV columns (bar and stem thinned to the lane's columns by `thin`), fills as embedded polygons, the fit as `fit_model` from `FitForm` with residual `vlines`, histogram with the scene's edges and Gaussian, eye folded from the data (persistence: the line densified `k` points per step into `histogram2d`, `imshow` in the palette; uniform: `LineCollection`), X-Y, digital lanes (embedded steps, bus `PolyCollection` with values), the mini FFT lane (embedded spectrum, badge), decoder `broken_barh` rows, spans, reference lines, cursors with pills, snap dots and badges, Y1/Y2 and ΔY, markers with callouts, text boxes (`bbox` with fill opacity, border, padding, alignment), arrows (`-|>`), the legend at the scene's box (`ncol` for outside-top), the title; `savefig("figure.png", dpi=300)`.
@@ -73,7 +73,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   `text-before-edge`/`central`/`text-after-edge`; `rotate(deg x y)`; rich runs as `<tspan dy font-size>`; `textLength`
   with `spacingAndGlyphs` only when wider than `maxWidth`; runs of one font and colour in one `<g>`), markers (one path
   per item, `drawMarker`'s shapes), images (PNG data URIs through `lib/emsim/figure/png.ts`), clip groups (`<clipPath>`,
-  ids `<prefix>c<n>`). Colours through `parseColour` (else `#808080`); root `xml:space="preserve"`, miter limit 10.
+  ids `<prefix>c<n>`). Colours through `parseColour` (else `#808080`); root `xml:space="preserve"`, miter limit 10. `displayListSvgSteps` (E2d): the same writer as steps, one item per step, the eye's PNG (`encodePngSteps`) and its base64 in chunks.
 - [pdf.ts](../../lib/plotter/scene/pdf.ts) (E2b): `writeDisplayListPdf(doc, list, fonts, ptPerUnit = 0.75)` → `{ page, content }`
   and `PdfFonts(doc, lib)` (standard fonts embedded on use: Helvetica, Times or Courier by the family's first name, bold
   and italic, Symbol for Greek and maths signs; `measure(text, css)` for the layout; `pieces` splits text by font, any
@@ -81,7 +81,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   skipped), rounded rect (cubic corners; shadow as three translucent offset copies), clip `q re W n … Q`, alpha by one
   ExtGState per (fill, stroke) alpha (colour alpha × item alpha), markers (circle as four cubics), images (RGB XObject +
   SMask, `Interpolate`), text (`encodeText` hex only, X4; `Tm` with the rotation, baseline from ascender/descender, rich
-  runs with `Ts`, `maxWidth` by `Tz`); state set only when it changes, saved with `q`/`Q`.
+  runs with `Ts`, `maxWidth` by `Tz`); state set only when it changes, saved with `q`/`Q`. `writeDisplayListPdfSteps` (E2d): one item per step, the image planes split and deflated (`zlibSteps`, a `FlateDecode` stream), the content stream encoded and deflated in chunks without a join (`content` is a getter).
 - [pdf.test.ts](../../lib/plotter/scene/pdf.test.ts) (E2b, 4 tests): every item kind's operators, hostile text, every
   render fixture balanced and readable by pdf-lib, page size per preset and the fonts' measure.
 - [svg.test.ts](../../lib/plotter/scene/svg.test.ts) (E2a, 6 tests): every item kind, numbers and colours, every render
@@ -91,3 +91,17 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   reference lines, annotations, markers, cursors, hover), the display lists of the line, step, bar, digital, eye and
   transparent figures (counts and coordinates), and the canvas replay. The renderer's `render.test.ts` golden covers
   every mode's recorded operations.
+- [steps.ts](../../lib/plotter/scene/steps.ts) (E2d): `Steps<T>` (a generator that yields between pieces of work, or
+  yields a promise to wait: `JobQueue` parks the job), `runSteps` (at once; throws if a step waits), `runStepsAsync`,
+  `awaitStep(p)`, `zlibSteps` (fflate's streaming `Zlib`, 64 kB per step), `encodePngSteps` (encodePng's RGBA PNG in
+  chunks of rows), `base64Steps`, `PIXEL_CHUNK`.
+- [parity.ts](../../lib/plotter/scene/parity.ts) (E2d): the parity matrix: `PARITY_FEATURES` (39) × `PARITY_FORMATS`
+  (png, svg, pdf, tikz, python), `parityLevel` (`full` unless listed `approx` or `none`), `featureKey`/`reasonKey`
+  (`plotter.export.feat.*`, `plotter.export.why.<format>.<feature>` in lib/ui/i18n/plotterExport.ts), `parityCounts`,
+  `figureFeatures(figure, traces, cursors, transparentBg)` (the features a figure uses; page-side, types only) and
+  `parityNotes(format, features)` (the dialog's lines).
+- [parity.test.ts](../../lib/plotter/scene/parity.test.ts) (E2d, 2 tests): every cell asserted on a figure with the
+  feature and one without: PNG by the export list's drawn items, SVG by its elements, PDF by its painting operators
+  and text, TikZ and matplotlib by their drawing commands and the feature's own construct (own checks for features
+  that change rather than add: log axes, SI labels, title, transparency, shadow, fonts, characters); every `approx`
+  and `none` cell has its reason in EN and NB, no reason without a cell; counts and the dialog's notes.

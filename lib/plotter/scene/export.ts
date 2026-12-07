@@ -12,6 +12,7 @@ import { cleanForExport } from '../escape';
 import { type CursorState, type FigureConfig, type ResolvedTrace, type SiteShade, resolvePlotTheme } from '../types';
 import { type DisplayList, toDisplayList } from './display';
 import { type SceneFigure, buildFigure } from './figure';
+import type { Steps } from './steps';
 
 type Measure = (text: string, font: string) => number;
 
@@ -95,6 +96,21 @@ export function exportDisplayList(
   opts: ExportListOptions = {}
 ): { list: DisplayList; measure: Measure } {
   const { scene, measure } = exportFigure(traces, figure, cursors, width, transparentBg, isSiteDark, opts);
+  return { list: toDisplayList(scene, { overlay: true }), measure };
+}
+
+/** `exportDisplayList` as two steps (E2d): the semantic figure, then its list. */
+export function* exportDisplayListSteps(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  width = 960,
+  transparentBg = false,
+  isSiteDark: SiteShade = false,
+  opts: ExportListOptions = {}
+): Steps<{ list: DisplayList; measure: Measure }> {
+  const { scene, measure } = exportFigure(traces, figure, cursors, width, transparentBg, isSiteDark, opts);
+  yield;
   return { list: toDisplayList(scene, { overlay: true }), measure };
 }
 

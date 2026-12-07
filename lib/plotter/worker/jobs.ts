@@ -7,15 +7,20 @@
  * first touches a new copy), and judging by the last step alone let such a slice run to 10–11 ms. The judge is never
  * below `reserveMs` (3 ms): the first step over a new array costs up to about 3 ms however cheap the ones before it
  * were, so a slice stops once less than that is left. `cancel` drops a job at once: it runs no further step. Results are kept in a
- * small cache by key (the key holds the dataset revision, which makes a hit exact).
+ * small cache by key (the key holds the dataset revision, which makes a hit exact). A step may yield a promise (E2d:
+ * an export waiting for pdf-lib or a canvas's PNG encoding): the job is parked, off the queue, until it settles, then
+ * queued again and `wake` is called so the owner schedules its drain.
  */
 
+import type { Steps } from '../scene/steps';
+
+/** An analysis job (never waits). */
 export type JobGen = Generator<void, unknown, void>;
 
 interface Running {
   job: number;
   key: string | null;
-  gen: JobGen;
+  gen: Steps<unknown>;
   done: (value: unknown) => void;
   fail: (err: unknown) => void;
   lastStepMs: number;
@@ -26,6 +31,10 @@ interface Running {
 export class JobQueue {
   private readonly cache = new Map<string, unknown>();
   private queue: Running[] = [];
+  /** Jobs waiting for a promise they yielded. */
+  private parked = new Set<Running>();
+  /** Called when a parked job can run again. */
+  wake: () => void = () => {};
   /** Slices run, their longest and the steps run, for the checks. */
   slices = 0;
   maxSliceMs = 0;
@@ -38,12 +47,20 @@ export class JobQueue {
     readonly reserveMs = 3
   ) {}
 
+  /** A job can run now. */
   get busy(): boolean {
     return this.queue.length > 0;
   }
 
+  /** A job is queued or parked. */
+  get pending(): boolean {
+    return this.queue.length > 0 || this.parked.size > 0;
+  }
+
   has(job: number): boolean {
-    return this.queue.some((r) => r.job === job);
+    if (this.queue.some((r) => r.job === job)) return true;
+    for (const r of this.parked) if (r.job === job) return true;
+    return false;
   }
 
   /** The cached value for `key` (refreshed as most recent), or `undefined`. */
@@ -65,15 +82,20 @@ export class JobQueue {
     this.cache.clear();
   }
 
-  start(job: number, key: string | null, gen: JobGen, done: (value: unknown) => void, fail: (err: unknown) => void): void {
+  start(job: number, key: string | null, gen: Steps<unknown>, done: (value: unknown) => void, fail: (err: unknown) => void): void {
     this.queue.push({ job, key, gen, done, fail, lastStepMs: 0, predictMs: 0 });
   }
 
   /** Drops the job; true when it was running. */
   cancel(job: number): boolean {
     const i = this.queue.findIndex((r) => r.job === job);
-    if (i < 0) return false;
-    const [r] = this.queue.splice(i, 1);
+    let r: Running | undefined;
+    if (i >= 0) [r] = this.queue.splice(i, 1);
+    else {
+      for (const p of this.parked) if (p.job === job) r = p;
+      if (!r) return false;
+      this.parked.delete(r);
+    }
     try {
       r.gen.return(undefined);
     } catch {
@@ -88,6 +110,7 @@ export class JobQueue {
     if (!r) return;
     const t0 = this.now();
     let finished = false;
+    let parked = false;
     try {
       for (;;) {
         const s0 = this.now();
@@ -102,6 +125,17 @@ export class JobQueue {
           r.done(step.value);
           break;
         }
+        if (step.value) {
+          parked = true;
+          this.parked.add(r);
+          const resume = () => {
+            if (!this.parked.delete(r)) return; // cancelled meanwhile
+            this.queue.push(r);
+            this.wake();
+          };
+          (step.value as PromiseLike<unknown>).then(resume, resume);
+          break;
+        }
         if (s1 - t0 + Math.max(r.predictMs, this.reserveMs) > this.budgetMs) break;
       }
     } catch (err) {
@@ -111,6 +145,6 @@ export class JobQueue {
     const ms = this.now() - t0;
     this.slices++;
     if (ms > this.maxSliceMs) this.maxSliceMs = ms;
-    if (!finished) this.queue.push(r);
+    if (!finished && !parked) this.queue.push(r);
   }
 }

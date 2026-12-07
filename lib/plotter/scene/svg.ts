@@ -8,11 +8,11 @@
  * `<clipPath>`s with ids unique in the file. Colours pass `parseColour` (X3, F33); numbers are rounded to 0.01 and
  * never `NaN` or infinite. Runs of text with the same font and colour share one `<g>`.
  */
-import { encodePng, pngDataUri } from '../../emsim/figure/png';
 import { parseColour, xmlAttr, xmlText } from '../escape';
 import { parseScientificRichText } from '../richText';
 import { fontCss } from './figure';
 import type { DLImage, DLMarkers, DLPath, DLRoundRect, DLStroke, DLText, DisplayItem, DisplayList } from './list';
+import { type Steps, base64Steps, encodePngSteps, runSteps } from './steps';
 
 export interface SvgOptions {
   /** Width of `text` in a CSS `font`, the measure the figure was laid out with (for `maxWidth`). */
@@ -201,16 +201,17 @@ class SvgWriter {
     this.body.push(`<path d="${d}"${paint}/>`);
   }
 
-  image(it: DLImage): void {
+  *image(it: DLImage): Steps<void> {
     const a = alphaOf(it.alpha);
     if (a <= 0 || it.width <= 0 || it.height <= 0 || it.pixels.length < it.width * it.height * 4) return;
-    const uri = pngDataUri(encodePng(it.pixels, it.width, it.height));
+    const uri = `data:image/png;base64,${yield* base64Steps(yield* encodePngSteps(it.pixels, it.width, it.height))}`;
     this.body.push(
       `<image x="${n(it.x)}" y="${n(it.y)}" width="${n(it.w)}" height="${n(it.h)}" preserveAspectRatio="none"${a < 1 ? ` opacity="${n(a)}"` : ''} href="${uri}"/>`
     );
   }
 
-  items(list: readonly DisplayItem[]): void {
+  /** The items in paint order, one step each (E2d: the job yields between them). */
+  *items(list: readonly DisplayItem[]): Steps<void> {
     for (const it of list) {
       if (it.k !== 'text') this.closeText();
       switch (it.k) {
@@ -240,7 +241,7 @@ class SvgWriter {
           this.markers(it);
           break;
         case 'image':
-          this.image(it);
+          yield* this.image(it);
           break;
         case 'clip': {
           if (it.items.length === 0) break;
@@ -249,17 +250,18 @@ class SvgWriter {
           const y = it.h < 0 ? it.y + it.h : it.y;
           this.defs.push(`<clipPath id="${id}"><rect x="${n(x)}" y="${n(y)}" width="${n(Math.abs(it.w))}" height="${n(Math.abs(it.h))}"/></clipPath>`);
           this.body.push(`<g clip-path="url(#${id})">`);
-          this.items(it.items);
+          yield* this.items(it.items);
           this.closeText();
           this.body.push('</g>');
           break;
         }
       }
+      yield;
     }
   }
 
-  finish(list: DisplayList): string {
-    this.items(list.items);
+  *finish(list: DisplayList): Steps<string> {
+    yield* this.items(list.items);
     this.closeText();
     const w = n(list.width);
     const h = n(list.height);
@@ -269,7 +271,12 @@ class SvgWriter {
   }
 }
 
+/** The SVG document of a display list, as steps (E2d). */
+export function displayListSvgSteps(list: DisplayList, opts: SvgOptions): Steps<string> {
+  return new SvgWriter(opts, (opts.idPrefix ?? 'p').replace(/[^\w-]/g, '') || 'p').finish(list);
+}
+
 /** The SVG document of a display list. */
 export function displayListSvg(list: DisplayList, opts: SvgOptions): string {
-  return new SvgWriter(opts, (opts.idPrefix ?? 'p').replace(/[^\w-]/g, '') || 'p').finish(list);
+  return runSteps(displayListSvgSteps(list, opts));
 }
