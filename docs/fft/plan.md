@@ -105,7 +105,7 @@ Details and each step's "Done when" are in [milestones.md](milestones.md).
 | Step | What | Status |
 |---|---|---|
 | S0 | Survey: settle every Suspected row, the module map moved to `docs/fft/modules.md`, reference tools on the workstation, baseline on a production build (research) | Done ([notes-S0.md](notes-S0.md)): E37 and P32 confirmed, P11 measured in HC, P14 wrong (1.2 ms per hover, 5.9 ms at 4× CPU); D15 needs a small seam; MATLAB has the Signal Processing Toolbox; WFMSS12–23 are the DAC sines for spectra |
-| S1 | Harness `scripts/harness/fft/`, generated fixtures with known answers, Python/MATLAB references, the accuracy and performance tables with today's failures as expected failures | Not started |
+| S1 | Harness `scripts/harness/fft/`, generated fixtures with known answers, Python/MATLAB references, the accuracy and performance tables with today's failures as expected failures | **S1a done; S1b next** ([notes-S1a.md](notes-S1a.md)): `npm run check` prints the A-table, 307 rows in about 9 s, every budget with a row, PASS 181, XFAIL 95 (each naming its finding or step), FAIL 0; E10 reproduced to 0.05 dB, E11 within about 1 dB; new findings E46 (Kaiser figures) and E47 (Markdown names). S1b: `npm run ui` with the moved FFT scripts and `npm run perf` |
 | S2 | Screenshot matrix and benchmark baseline | Not started |
 | A1 | Shared DSP core `lib/dsp/`: FFT for every length, windows equal to scipy, one window-facts module, one limits module; the plotter calls it (engine) | Not started |
 | A2a | Metric definitions and reference behaviour: IEEE 1241, MATLAB, the auto window and exclusion rules (research) | Not started |
@@ -178,4 +178,5 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [research.md](research.md): the request, what was read, the two reviews, options considered, alternatives and the
   benchmark tasks.
 - [modules.md](modules.md): the module map (S0). [notes-S0.md](notes-S0.md): the survey.
-- `test-files.md` (S1): every fixture and reference, how it is made, and where the owner's captures are.
+- [test-files.md](test-files.md) (S1a): every fixture and reference, how it is made, and where the owner's captures are.
+  [modules-harness.md](modules-harness.md): the harness's files. [notes-S1a.md](notes-S1a.md): the harness step.

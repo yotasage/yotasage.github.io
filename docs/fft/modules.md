@@ -204,6 +204,9 @@ decimate.ts, fftSender wiring) is in [../plotter/modules-handoff.md](../plotter/
 
 ## Checks today (in the plotter's harness, `scripts/harness/plotter/`)
 
+The FFT tool's own harness, `scripts/harness/fft/` (S1a: `npm run check`, the A-table), is mapped in
+[modules-harness.md](modules-harness.md). The browser scripts below move or are mirrored there in S1b.
+
 S0's decision for each (notes-S0.md §8): **move** = S1 makes it an area of `scripts/harness/fft/` and removes it
 here; **stay** = the plotter's side of Send to FFT; **mirror** = stays, and the FFT harness gets its own area for the
 FFT side.

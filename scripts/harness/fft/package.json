@@ -1,0 +1,21 @@
+{
+  "name": "fft-harness",
+  "private": true,
+  "description": "Checks of the FFT & Spectrum Analyzer (lib/fft, lib/dsp) against generated signals with known answers and numpy, scipy and MATLAB references. Not part of the site.",
+  "type": "module",
+  "scripts": {
+    "check": "tsx check.mjs",
+    "fixtures": "node fixtures/generate.mjs",
+    "refs": "node refs.mjs",
+    "ui": "node -e \"console.log('npm run ui comes in S1b')\"",
+    "perf": "node -e \"console.log('npm run perf comes in S1b')\"",
+    "shots": "node -e \"console.log('npm run shots comes in S2')\"",
+    "bench": "node -e \"console.log('npm run bench comes in S2')\"",
+    "recheck": "node -e \"console.log('npm run recheck comes in S2')\""
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "playwright-core": "1.65.0",
+    "tsx": "^4.19.0"
+  }
+}
