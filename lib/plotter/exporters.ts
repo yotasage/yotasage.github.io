@@ -18,6 +18,8 @@ import type { DisplayList } from './scene/list';
 import { type Steps, awaitStep, runSteps, runStepsAsync } from './scene/steps';
 import { countItems, itemsCounted } from './scene/stepsProgress';
 import { reportProgress } from './worker/sliced';
+import { exportFontSteps } from './fonts/load';
+import { exportMeasure } from './scene/export';
 import { exportPlotTikz, generateMatplotlibCode } from './exportCode';
 import { exportPlotPdf } from './exportPdf';
 import { delimitedTextSteps, zipBundle } from './exportSteps';
@@ -54,10 +56,12 @@ export function* plotPngSteps(
   cursors: CursorState,
   dpi: 150 | 300 | 600 = 300,
   transparentBg = false,
-  opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string } = {}
+  opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string; pubFont?: string } = {}
 ): Steps<Blob> {
   const scale = dpi / 150;
-  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit });
+  // E3a: a publication font is loaded into this thread's canvas fonts and lays the figure out by its own widths.
+  const pub = yield* exportFontSteps(opts.pubFont, exportMeasure, true);
+  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit, measure: pub.measure, fontFamily: pub.fontFamily });
   // O3b: the figure, its items drawn, then the browser's encoding (the rest of the share).
   reportProgress(0.15);
   yield;

@@ -2,6 +2,7 @@
 
 The unit tests of `lib/plotter/` and `lib/waveforms/`, split from [modules.md](modules.md) (F1) for the 40 kB budget.
 
+- [fonts/fonts.test.ts](../../lib/plotter/fonts/fonts.test.ts) (E3a, 7 tests): publication fonts: registry, coverage, measure, composite superscripts, subsets, PDF and SVG embedding ([notes-E3a.md](notes-E3a.md)).
 - [plotter.test.ts](../../lib/plotter/plotter.test.ts) (20.2 kB, 10 tests): CSV/TSV, SPICE `.raw` (ASCII and binary, real and complex), VCD, JSON, Touchstone, NPY, WAV readers; formula evaluator; statistics and regression; measurements; layouts, decimation and exports for every preset; cursor snapping; tick formats.
 - [studio.test.ts](../../lib/plotter/studio.test.ts) (18.1 kB, 13 tests): extrema and threshold search, pyramid peaks, eye heatmap and mask, propagation delay, decoders, formula extras, the five curve fits, mini FFT, rich text, multi-port Touchstone, studio helpers, multi-cursor engine.
 - [upgrades.test.ts](../../lib/plotter/upgrades.test.ts) (22.6 kB, 14 tests): SI number parsing, theme resolution, `decimateSeries`, DSP filters, history and zoom history, CSV mapper, workspace round trip, span export in all four exporters, span and cursor hit tests, marker labels, cross-subplot box zoom, view reset.

@@ -12,6 +12,8 @@ import { type PdfLib, PdfFonts, writeDisplayListPdfSteps } from './scene/pdf';
 import { type Steps, awaitStep, runStepsAsync } from './scene/steps';
 import { countItems, itemsCounted } from './scene/stepsProgress';
 import { reportProgress } from './worker/sliced';
+import { loadPubFontSteps } from './fonts/load';
+import type { PubFontId } from './fonts/registry';
 
 /** Points per figure unit (a CSS pixel). */
 export const PDF_PT_PER_UNIT = 0.75;
@@ -22,6 +24,8 @@ export interface PdfExportOptions {
   isSiteDark?: SiteShade;
   /** The X unit of readouts (default the X label's `[unit]`). */
   xUnit?: string;
+  /** E3a: the publication font the text is set in and embedded (fonts/registry.ts); the theme's standard font when left out. */
+  pubFont?: PubFontId;
   /** pdf-lib itself (tests, the harness); loaded on demand when left out. */
   pdfLib?: PdfLib;
 }
@@ -67,11 +71,13 @@ export function* plotPdfSteps(traces: ResolvedTrace[], figure: FigureConfig, cur
   const widthPt = opts.widthPt !== undefined && Number.isFinite(opts.widthPt) && opts.widthPt > 0 ? opts.widthPt : 792;
   const doc = yield* awaitStep(lib.PDFDocument.create());
   yield* warmFonts(lib, resolvePlotTheme(figure.theme, opts.isSiteDark ?? false).fontFamily);
+  const pub = opts.pubFont ? yield* loadPubFontSteps(opts.pubFont) : undefined;
   reportProgress(PDF_SHARE[0]);
-  const fonts = new PdfFonts(doc, lib);
-  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, widthPt / PDF_PT_PER_UNIT, false, opts.isSiteDark ?? false, { measure: fonts.measure, xUnit: opts.xUnit });
+  const fonts = new PdfFonts(doc, lib, pub);
+  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, widthPt / PDF_PT_PER_UNIT, false, opts.isSiteDark ?? false, { measure: fonts.measure, xUnit: opts.xUnit, fontFamily: pub?.css });
   reportProgress(PDF_SHARE[1]);
   yield;
   yield* itemsCounted(writeDisplayListPdfSteps(doc, list, fonts, PDF_PT_PER_UNIT), countItems(list.items), PDF_SHARE[1], PDF_SHARE[2]);
+  fonts.finish();
   return yield* awaitStep(doc.save({ objectsPerTick: 20 }));
 }

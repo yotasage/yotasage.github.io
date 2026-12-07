@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exportBasics';
 import type { ExportOpts } from '../../lib/plotter/worker/protocol';
+import { type PubFontId, isPubFontId } from '../../lib/plotter/fonts/registry';
 import { copyPngFromCore, exportText, useLatest } from './useHostExport';
 import { WaitBusy } from './JobBusy';
 import type { PlotHostLink } from './usePlotHost';
@@ -52,6 +53,8 @@ export default function ExportModal({
   const [dpi, setDpi] = useState<150 | 300 | 600>(300);
   const [sizePresetId, setSizePresetId] = useState<PhysicalSizePresetId>('auto');
   const [transparentBg, setTransparentBg] = useState(false);
+  // E3a: the publication font of PNG, SVG, PDF and the preview ('' the theme's own font).
+  const [pubFont, setPubFont] = useState<PubFontId | ''>('');
   const [baseFilename, setBaseFilename] = useState('waveform_figure');
   const [busy, setBusy] = useState(false);
   const runningRef = useRef(false);
@@ -89,7 +92,7 @@ export default function ExportModal({
     format === 'python' || format === 'tikz' || format === 'csv' || format === 'tsv' || format === 'workspace';
 
   // Everything below is made by the data core over its own traces (P3c3b): the page holds no samples.
-  const opts = (extra: Partial<ExportOpts> = {}): ExportOpts => ({ isSiteDark, transparentBg, ...extra });
+  const opts = (extra: Partial<ExportOpts> = {}): ExportOpts => ({ isSiteDark, transparentBg, ...(pubFont ? { pubFont } : {}), ...extra });
   const textOf = async (fmt: 'tikz' | 'python' | 'csv' | 'tsv' | 'svg', limit?: number) =>
     exportText(plotHost, fmt, exportFigure, cursors, opts(fmt === 'svg' ? { widthPx: sizePreset.svgWidthPx, limit } : { limit }));
 
@@ -115,7 +118,7 @@ export default function ExportModal({
           return r.image ? { image: r.image as CanvasImageSource & { width: number; height: number }, w: prevW, h: prevH } : null;
         }
       : null,
-    [open, traces, exportFigure, cursors, prevH, transparentBg, isSiteDark, workspace.datasets, plotHost]
+    [open, traces, exportFigure, cursors, prevH, transparentBg, isSiteDark, workspace.datasets, plotHost, pubFont]
   );
   useEffect(() => {
     const canvas = previewCanvasRef.current;
@@ -307,6 +310,23 @@ export default function ExportModal({
                         {p.label}
                       </option>
                     ))}
+                  </select>
+                </div>
+
+                <div className={styles.field}>
+                  <label className={styles.fieldLabel} htmlFor="export-pub-font">
+                    {t('plotter.export.font')}
+                  </label>
+                  <select
+                    id="export-pub-font"
+                    className={styles.select}
+                    value={pubFont}
+                    title={t('plotter.export.fontNote')}
+                    onChange={(e) => setPubFont(isPubFontId(e.target.value) ? e.target.value : '')}
+                  >
+                    <option value="">{t('plotter.export.fontTheme')}</option>
+                    <option value="stix">{t('plotter.export.fontStix')}</option>
+                    <option value="cmu">{t('plotter.export.fontCmu')}</option>
                   </select>
                 </div>
 

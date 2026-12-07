@@ -17,6 +17,7 @@ import type { CursorSnapMode, ProtocolKind, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj } from '../validate';
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
 import { RECENT_LIMITS } from '../storage/recent';
+import { PUB_FONT_IDS } from '../fonts/registry';
 import { RAW_SAMPLE_TYPES, type BadLinePolicy, type ByteOrder, type Delimiter, type RawSampleOptions } from '../../waveforms/stream';
 import { MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES } from '../../waveforms/handoff';
 import { MIN_REDUCE_TO } from '../../waveforms/decimate';
@@ -267,6 +268,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
       optNum('dpr', L.minDpr, L.maxDpr);
       if (own(oo.o, 'name') !== undefined) opts.name = oo.str('name', WORKSPACE_LIMITS.maxLabel);
       if (own(oo.o, 'xUnit') !== undefined) opts.xUnit = oo.str('xUnit', WORKSPACE_LIMITS.maxLabel);
+      // E3a: a publication font's id, else refused.
+      if (own(oo.o, 'pubFont') !== undefined) opts.pubFont = oo.pick('pubFont', PUB_FONT_IDS);
       const size = own(oo.o, 'size') !== undefined ? oo.sub('size') : null;
       if (size) opts.size = { w: size.num('w', 1, L.maxSide), h: size.num('h', 1, L.maxSide) };
       oo.join(size, 'size');

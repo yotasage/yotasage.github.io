@@ -315,6 +315,9 @@ if (tessCoreDir) {
 const SITE_FONTS = [
   ['@fontsource-variable/inter', 'Inter (@fontsource-variable/inter)', 'https://rsms.me/inter/'],
   ['@fontsource-variable/jetbrains-mono', 'JetBrains Mono (@fontsource-variable/jetbrains-mono)', 'https://www.jetbrains.com/lp/mono/'],
+  // E3a: the plotter's publication fonts (D40); each package's LICENSE holds the copyright lines and the full OFL 1.1.
+  ['@fontsource/stix-two-text', 'STIX Two Text (@fontsource/stix-two-text), plotter publication font', 'https://github.com/stipub/stixfonts'],
+  ['@fontsource/cmu-serif', 'CMU Serif, Computer Modern Unicode (@fontsource/cmu-serif), plotter publication font', 'https://cm-unicode.sourceforge.io/'],
 ];
 const fonts = [];
 for (const [pkgName, displayName, url] of SITE_FONTS) {
