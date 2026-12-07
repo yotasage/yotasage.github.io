@@ -129,7 +129,8 @@ export function useAnalysisResults(opts: {
     ? (analogTraces.find((tr) => tr.config.id === delayRefId) ?? analogTraces.find((tr) => tr.config.id !== activeId) ?? null)
     : null;
   // The eye tiles measure the trace the Eye mode draws (F15), not the Analysis card's active trace.
-  const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, figure) : null;
+  // O2c: a missing `traceId` (none chosen yet) is the first visible trace, as the eye draws it.
+  const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, { ...figure, eye: { ...figure.eye, traceId: figure.eye.traceId ?? null } }) : null;
   const eyeAnalog = eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace : null;
   const [measurements, delayMeas, eyeResult, stats, regression] = useHostJobs<unknown>(plotHost, [
     onMeasure ? jobSpec(plotHost, 'measurements', analogActive, range) : null,

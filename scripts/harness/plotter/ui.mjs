@@ -39,8 +39,9 @@ import { runSendfft, runSendfftNb } from './ui-sendfft.mjs';
 import { runInfo, runInfoNb } from './ui-info.mjs';
 import { runBode, runBodeNb } from './ui-bode.mjs';
 import { runEdges, runEdgesNb } from './ui-edges.mjs';
+import { runEyeui, runEyeuiNb } from './ui-eye.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb, runSendfft, runSendfftNb, runInfo, runInfoNb, runBode, runBodeNb, runEdges, runEdgesNb];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb, runSendfft, runSendfftNb, runInfo, runInfoNb, runBode, runBodeNb, runEdges, runEdgesNb, runEyeui, runEyeuiNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

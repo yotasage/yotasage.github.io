@@ -62,10 +62,71 @@ export interface JobProgress {
  * while it is being computed. With `withProgress`, also each running job's `JobProgress` (null when not running); the
  * page re-renders on every report (at most one per 1 % of the job, jobs.ts `PROGRESS_STEP`).
  */
+/**
+ * O2c: a job in flight, shared by every hook that wants its key (the eye's stage, dock and Inspector ask the same
+ * edge count): started by the first, cancelled when the last stops wanting it, its progress and end told to each.
+ */
+interface SharedJob {
+  users: number;
+  progress: JobProgress;
+  listeners: Set<(end: 'progress' | 'done' | 'failed' | 'cancelled') => void>;
+  cancel: () => void;
+}
+const inFlight = new Map<string, SharedJob>();
+
+function joinJob(link: PlotHostLink, spec: JobSpec, listener: SharedJob['listeners'] extends Set<infer L> ? L : never): { leave: () => void; job: SharedJob } {
+  const k = spec.cacheKey;
+  let job = inFlight.get(k);
+  if (!job) {
+    const j: SharedJob = { users: 0, progress: { done: null, startedAt: performance.now() }, listeners: new Set(), cancel: () => undefined };
+    const tell = (end: 'progress' | 'done' | 'failed' | 'cancelled') => { for (const l of [...j.listeners]) l(end); };
+    const run = link.analyse(spec.key, spec.datasetId, (done) => {
+      if (inFlight.get(k) !== j) return;
+      j.progress = { done, startedAt: j.progress.startedAt };
+      tell('progress');
+    });
+    j.cancel = run.cancel;
+    run.result.then(
+      (v) => {
+        remember(k, v);
+        if (inFlight.get(k) === j) inFlight.delete(k);
+        tell('done');
+      },
+      (err: { code?: string }) => {
+        if (inFlight.get(k) === j) inFlight.delete(k);
+        tell(err?.code === 'cancelled' ? 'cancelled' : 'failed');
+      }
+    );
+    inFlight.set(k, j);
+    job = j;
+  }
+  const joined = job;
+  joined.users++;
+  joined.listeners.add(listener);
+  let left = false;
+  return {
+    job: joined,
+    leave: () => {
+      if (left) return;
+      left = true;
+      joined.listeners.delete(listener);
+      if (--joined.users === 0 && inFlight.get(k) === joined) {
+        inFlight.delete(k);
+        joined.cancel();
+      }
+    },
+  };
+}
+
+/**
+ * The results of `specs` in order: the value, `null` when there is none (no spec, or the job failed) and `undefined`
+ * while it is being computed. With `withProgress`, also each running job's `JobProgress` (null when not running); the
+ * page re-renders on every report (at most one per 1 % of the job, jobs.ts `PROGRESS_STEP`). Hooks that want the same
+ * key share one job (O2c).
+ */
 function useJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>, withProgress: boolean): { values: Array<V | null | undefined>; progress: Array<JobProgress | null> } {
   const [, setTick] = useState(0);
-  const running = useRef(new Map<string, () => void>());
-  const progress = useRef(new Map<string, JobProgress>());
+  const running = useRef(new Map<string, { leave: () => void; job: SharedJob }>());
   const failed = useRef(new Set<string>());
   const ids = specs.map((s) => s?.cacheKey ?? '').join('\u0001');
   const specsRef = useRef(specs);
@@ -78,43 +139,30 @@ function useJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>, withProgre
       wanted.add(spec.cacheKey);
       if (running.current.has(spec.cacheKey)) continue;
       const k = spec.cacheKey;
-      const p: JobProgress = { done: null, startedAt: performance.now() };
-      progress.current.set(k, p);
-      const onProgress = withProgress
-        ? (done: number) => {
-            if (!running.current.has(k)) return;
-            progress.current.set(k, { done, startedAt: p.startedAt });
-            setTick((t) => t + 1);
-          }
-        : undefined;
-      const run = link.analyse(spec.key, spec.datasetId, onProgress);
-      running.current.set(k, run.cancel);
-      run.result.then(
-        (v) => {
-          remember(k, v);
-          progress.current.delete(k);
-          if (running.current.delete(k)) setTick((t) => t + 1);
-        },
-        (err: { code?: string }) => {
-          if (err?.code !== 'cancelled') failed.current.add(k);
-          progress.current.delete(k);
-          if (running.current.delete(k)) setTick((t) => t + 1);
+      const sub = joinJob(link, spec, (end) => {
+        if (end === 'progress') {
+          if (withProgress && running.current.has(k)) setTick((t) => t + 1);
+          return;
         }
-      );
+        if (end === 'failed') failed.current.add(k);
+        if (running.current.get(k) === sub) {
+          running.current.delete(k);
+          setTick((t) => t + 1);
+        }
+      });
+      running.current.set(k, sub);
     }
-    for (const [k, cancel] of [...running.current]) {
+    for (const [k, sub] of [...running.current]) {
       if (wanted.has(k)) continue;
       running.current.delete(k);
-      progress.current.delete(k);
-      cancel();
+      sub.leave();
     }
   }, [link, ids, withProgress]);
 
   useEffect(
     () => () => {
-      for (const cancel of running.current.values()) cancel();
+      for (const sub of running.current.values()) sub.leave();
       running.current.clear();
-      progress.current.clear();
     },
     []
   );
@@ -124,7 +172,7 @@ function useJobs<V>(link: PlotHostLink, specs: Array<JobSpec | null>, withProgre
     if (cache.has(s.cacheKey)) return cache.get(s.cacheKey) as V;
     return failed.current.has(s.cacheKey) ? null : undefined;
   });
-  const prog = specs.map((s, i) => (s && values[i] === undefined ? (progress.current.get(s.cacheKey) ?? { done: null, startedAt: performance.now() }) : null));
+  const prog = specs.map((s, i) => (s && values[i] === undefined ? (running.current.get(s.cacheKey)?.job.progress ?? inFlight.get(s.cacheKey)?.progress ?? { done: null, startedAt: performance.now() }) : null));
   return { values, progress: prog };
 }
 

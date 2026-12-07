@@ -26,6 +26,8 @@ import TraceRate from './TraceRate';
 import BodeMarginsBlock from './BodeMargins';
 import EdgeCounter from './EdgeCounter';
 import EdgeEstimates from './EdgeEstimates';
+import EyeResults from './EyeResults';
+import type { HistoryLabel } from '../../lib/plotter/history';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
@@ -40,7 +42,7 @@ interface AnalysisPanelProps {
   calcError: string | null;
   onSelectActiveTrace: (id: string) => void;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>) => void;
+  onUpdateFigure: (patch: Partial<FigureConfig>, label?: HistoryLabel) => void;
   onAddDerivedTrace: (expression: string, label: string, unit: string) => void;
   onReevaluateDerivedTrace: (traceId: string, expression: string) => void;
   onPinPeaks: () => void;
@@ -368,6 +370,8 @@ export default function AnalysisPanel({
             </div>
           </div>
 
+          {figure.mode === 'eye' && <EyeResults plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} mask={eyeMaskRes} onUpdateFigure={onUpdateFigure} />}
+
           <BodeMarginsBlock plotHost={plotHost} traces={traces} activeTrace={activeTrace} figure={figure} cursors={cursors} xUnit={xUnit} onUpdateCursors={onUpdateCursors} />
 
           <div className={styles.metricsGrid}>
@@ -388,7 +392,7 @@ export default function AnalysisPanel({
 
             {eyeMetrics ? (
               <>
-                {eyeMaskRes && (
+                {eyeMaskRes && eyeMaskRes.polygon.length >= 3 && (
                   <div className={styles.metricTile} data-testid="plotter-eye-mask-badge">
                     <div className={styles.metricLabel}>{t('plotter.studio.eyeMask')}</div>
                     <div className={styles.metricValue}>

@@ -178,13 +178,12 @@ function eyeItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
       fill: mask.passed ? 'rgba(16, 185, 129, 0.16)' : 'rgba(220, 38, 38, 0.20)',
       stroke: { color: mask.passed ? '#10b981' : '#dc2626', width: 1.6 },
     });
-    const badge = mask.passed ? 'MASK PASS' : `MASK FAIL (${mask.violationCount})`;
-    const font = mono('700', 10);
-    const bw = fig.measure(badge, fontCss(font)) + 14;
-    const bx = s.x + 10;
-    const by = s.y + 10;
-    out.push({ k: 'rrect', x: bx, y: by, w: bw, h: 20, r: 4, fill: mask.passed ? '#059669' : '#dc2626' });
-    out.push({ k: 'text', text: badge, x: bx + 7, y: by + 10, font, color: '#ffffff', align: 'left', baseline: 'middle' });
+    // O2c: the badge's box is placed clear of the legend by the scene (eyeBadge.ts).
+    const b = e.badge;
+    if (b) {
+      out.push({ k: 'rrect', x: b.box.x, y: b.box.y, w: b.box.width, h: b.box.height, r: 4, fill: mask.passed ? '#059669' : '#dc2626' });
+      out.push({ k: 'text', text: b.text, x: b.box.x + 7, y: b.box.y + b.box.height / 2, font: b.font, color: '#ffffff', align: 'left', baseline: 'middle' });
+    }
   } else if (e.metrics && e.threshold !== null) {
     const py = crisp(mapValueToPx(e.threshold, yd, s.y, s.height, true));
     out.push({ k: 'path', xy: Float64Array.of(s.x, py, s.x + s.width, py), stroke: { color: fig.theme.muted, width: 1, dash: [4, 4] }, alpha: 0.7 });

@@ -21,6 +21,7 @@ import {
   pushEdit,
   pushZoomView,
   redoEdit,
+  sameData,
   undoEdit,
   zoomBack,
   zoomForward,
@@ -73,6 +74,12 @@ export type SessionAction = { figureId?: string } & (
    * slider release) and `gestureCancel` (Escape) restores the value from before editing.
    */
   | { type: 'liveEdit'; label: HistoryLabel; change: DocChange }
+  /**
+   * O2c: a change the page makes on its own that belongs to the edit before it (the eye's measured unit interval,
+   * set when the eye opens or its trace changes): the present changes with no entry of its own, so Undo takes it back
+   * with that edit, and Redo brings both back.
+   */
+  | { type: 'amend'; change: DocChange }
   /** Pointer-down on an editable item. */
   | { type: 'gestureBegin'; label: HistoryLabel }
   /** A move: changes the present without an entry; ignored when no gesture runs. */
@@ -190,6 +197,13 @@ export function reduceFigure(
       const history = pushEdit(fig.history, doc, action.label);
       let next = history === fig.history ? fig : { ...fig, history };
       if (view) next = setViewAndZoom(next, view);
+      return { fig: next, feedback: null };
+    }
+    case 'amend': {
+      const { doc, view } = applyChange(fig, action.change);
+      if (sameData(doc, fig.history.present)) return { fig, feedback: null };
+      let next: FigureState = { ...fig, history: { ...fig.history, present: doc } };
+      if (view && !sameView(view, fig.view)) next = { ...next, view };
       return { fig: next, feedback: null };
     }
     case 'gestureBegin':

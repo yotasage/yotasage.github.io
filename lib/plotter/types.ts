@@ -187,7 +187,18 @@ export interface EyeConfig {
   mask?: EyeMaskConfig;
   /** The trace folded into the eye; missing or not visible: the first visible trace (F15). */
   traceId?: string | null;
+  /**
+   * O2c: where `uiPeriod` (and the trigger offset and span with it) came from. Absent: never set, so the page measures
+   * it when the eye opens on a trace; `period` / `half`: measured on `uiTraceId` (its median rising-edge period, or
+   * half of it for a clock), measured again when the eye's trace changes; `visitor`: typed, never overwritten. A
+   * saved figure without it whose UI is not the default counts as `visitor` (validateFigure.ts).
+   */
+  uiFrom?: EyeUiFrom;
+  /** O2c: the trace a measured UI (`uiFrom` period or half) was measured on. */
+  uiTraceId?: string | null;
 }
+
+export type EyeUiFrom = 'period' | 'half' | 'visitor';
 
 export interface HistogramConfig {
   bins: number;

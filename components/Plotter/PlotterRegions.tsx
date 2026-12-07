@@ -110,6 +110,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         sendFft={c.sendFft}
         rangeScope={ui.rangeScope}
         onOpenMeasure={onOpenMeasure}
+        onAmendFigure={sess.amendFigure}
         onPacketHit={onPacketHit}
       />
     </>
@@ -178,6 +179,7 @@ export function PlotterRightRegion({ c }: RegionProps) {
       onSelectSpan={(id) => ui.handleSelectCanvasItem({ kind: 'span', id })}
       onResetZoom={sess.resetView}
       onClearHomeLimits={sess.clearHomeLimits}
+      plotHost={c.plotHost}
     />
   );
 }

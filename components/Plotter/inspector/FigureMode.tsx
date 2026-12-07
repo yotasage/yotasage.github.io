@@ -24,7 +24,9 @@ import {
 } from '../../../lib/plotter/types';
 import styles from '../../../styles/Plotter.module.css';
 import ins from '../../../styles/PlotterInspector.module.css';
+import EyeUiControls from '../EyeUiControls';
 import { Field, Hint, Row } from './Field';
+import '../../../lib/ui/i18nRegister/plotterEye';
 import type { InspectorProps } from './types';
 
 const PALETTES: readonly (readonly [EyePaletteId, string])[] = [['phosphor', 'Phosphor'], ['viridis', 'Viridis'], ['thermal', 'Thermal'], ['ice', 'Ice']];
@@ -71,15 +73,7 @@ export function FigureMode({ p }: { p: InspectorProps }) {
       {groups.includes('eye') && (
         <>
           {modeTrace()}
-          <Field label={t('plotter.style.eyeUi')}>
-            <SiNumberInput value={eye.uiPeriod} unit={xUnit} testId="plotter-eye-ui" onCommit={(v) => { if (v !== null && v > 0) up({ eye: { ...eye, uiPeriod: v } }); }} />
-          </Field>
-          <Field label={t('plotter.style.eyeOffset')}>
-            <SiNumberInput value={eye.triggerOffset} unit={xUnit} testId="plotter-eye-offset" onCommit={(v) => { if (v !== null) up({ eye: { ...eye, triggerOffset: v } }); }} />
-          </Field>
-          <Field label={t('plotter.style.eyeSpan')}>
-            <PlSelect testId="plotter-eye-span" ariaLabel={t('plotter.style.eyeSpan')} value={eye.uiSpan} onChange={(v) => up({ eye: { ...eye, uiSpan: v } })} options={[[1, '1 UI'], [2, '2 UI']] as const} />
-          </Field>
+          <EyeUiControls plotHost={p.plotHost} traces={traces} figure={figure} xUnit={xUnit} onUpdateFigure={up} idPrefix="plotter-eye" />
           <Field label={t('plotter.studio.eyeStyle')}>
             <PlSelect
               testId="plotter-eye-render-style"
@@ -95,10 +89,20 @@ export function FigureMode({ p }: { p: InspectorProps }) {
             </Field>
           )}
           <Field label={t('plotter.studio.eyeMask')}>
-            <input type="checkbox" data-testid="plotter-eye-mask-toggle" checked={mask.enabled} onChange={(e) => up({ eye: { ...eye, mask: { ...mask, enabled: e.target.checked } } })} />
+            {/* O2c: a mask turned on goes in the measured opening unless a position was chosen. */}
+            <input type="checkbox" data-testid="plotter-eye-mask-toggle" checked={mask.enabled} onChange={(e) => up({ eye: { ...eye, mask: { ...mask, enabled: e.target.checked, place: mask.place ?? 'opening' } } })} />
           </Field>
           {mask.enabled && (
             <>
+              <Field label={t('plotter.eye.maskPlace')}>
+                <PlSelect
+                  testId="plotter-eye-mask-place"
+                  ariaLabel={t('plotter.eye.maskPlace')}
+                  value={mask.place ?? 'centre'}
+                  onChange={(v) => up({ eye: { ...eye, mask: { ...mask, place: v } } })}
+                  options={[['opening', t('plotter.eye.maskOpening')], ['centre', t('plotter.eye.maskCentre')]] as const}
+                />
+              </Field>
               <Field label={t('plotter.studio.eyeMaskWidth')}>
                 <SiNumberInput value={mask.marginX} min={0.05} max={0.48} step={0.02} onCommit={(v) => v !== null && up({ eye: { ...eye, mask: { ...mask, marginX: v } } })} />
               </Field>

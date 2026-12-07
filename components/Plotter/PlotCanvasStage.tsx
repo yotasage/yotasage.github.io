@@ -36,7 +36,7 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
-import { AxisPopover, CanvasContextMenu, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
+import { AxisPopover, CanvasContextMenu, EyeUiStage, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
 import type { RangeScope } from './useAnalysisResults';
 import OverviewMinimap from './OverviewMinimap';
@@ -110,6 +110,8 @@ interface PlotCanvasStageProps {
   rangeScope: RangeScope;
   /** Opens a measurement chip's measurement in the dock's Measurements tab. */
   onOpenMeasure: (meas: string) => void;
+  /** O2c: a change the page makes on its own (the eye's measured UI), part of the edit before it. */
+  onAmendFigure: (patch: Partial<FigureConfig>) => void;
   /** N10: a click on a decoder's ribbon. */
   onPacketHit?: (hit: { decoderId: string; t: number; tol: number }) => void;
 }
@@ -162,6 +164,7 @@ export default function PlotCanvasStage({
   sendFft,
   rangeScope,
   onOpenMeasure,
+  onAmendFigure,
   onPacketHit,
 }: PlotCanvasStageProps) {
   const { t } = useI18n();
@@ -691,6 +694,11 @@ export default function PlotCanvasStage({
               onOpen={onOpenMeasure}
               onUpdateCursors={onUpdateCursors}
             />
+
+            {/* O2c: the eye's measured unit interval, its busy note and its chips (Eye mode only) */}
+            {figure.mode === 'eye' && (
+              <EyeUiStage plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} box={chipBox} onAmendFigure={onAmendFigure} onUpdateFigure={onUpdateFigure} onOpen={onOpenMeasure} />
+            )}
 
             {/* Quick Axis Popover */}
             {axisPopover && (

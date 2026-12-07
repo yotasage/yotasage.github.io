@@ -18,6 +18,8 @@ import {
 } from '../../../lib/plotter/types';
 import type { DatasetShell } from '../../../lib/plotter/data/shell';
 import type { PageTrace } from '../../../lib/plotter/traceResolve';
+import type { HistoryLabel } from '../../../lib/plotter/history';
+import type { PlotHostLink } from '../usePlotHost';
 
 export interface InspectorProps {
   collapsed: boolean;
@@ -36,7 +38,9 @@ export interface InspectorProps {
   onRemoveTrace: (id: string) => void;
   onReevaluateDerivedTrace: (traceId: string, expr: string) => void;
   onSliceAnalogToDigital: (traceId: string) => void;
-  onUpdateFigure: (patch: Partial<FigureConfig>) => void;
+  onUpdateFigure: (patch: Partial<FigureConfig>, label?: HistoryLabel) => void;
+  /** O2c: the data host (the eye's measured unit interval asks it for the trace's edges). */
+  plotHost: PlotHostLink;
   onUpdateCursors: (patch: Partial<CursorState>) => void;
   onRemoveCursor: (id: string) => void;
   onJumpMarkerExtremum: (markerId: string, direction: ExtremumDirection, kind: ExtremumKind) => void;

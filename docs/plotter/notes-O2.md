@@ -2,7 +2,7 @@
 
 Step O2 (milestones-2.md "O2: Edge and period counter; the eye's unit interval") is built in three parts: **O2a** the
 framework-free engine (this note), **O2b** the counter's page (Calculator tab, Statistics tab, cursors A–B, EN/NB),
-**O2c** the eye page (measured UI, Align to an edge, half-period UI, mask in the opening, the MASK FAIL badge).
+**O2c** the eye page (measured UI, Align to an edge, half-period UI, mask in the opening, the MASK FAIL badge; done, "O2c" below).
 
 ## O2a: the engine (2026-12-07)
 
@@ -184,3 +184,73 @@ wide in the window. Owner's WFMSS16 (C3) by exact path: 400/399/399. Full `npm r
 
 - The eye's measured UI: ask `edgesSpec(link, trace, null, { kind: 'auto' })` (EdgeEstimates.tsx) with
   `useHostJobsProgress`, show `JobBusy` while it runs, then `eyeUiFromEdges` / `eyeUiFit` as "API for O2c" above says.
+
+## O2c: the eye's unit interval (2026-12-07)
+
+Built: `lib/plotter/eyeUi.ts` (the measured UI, the half fold, the fit, the automatic UI), `lib/plotter/scene/eyeBadge.ts`
+(the badge clear of the legend), session.ts `amend`, `components/Plotter/useEyeUi.ts`, `EyeUiStage.tsx` (lazy),
+`EyeUiControls.tsx`, `EyeResults.tsx`, words `lib/ui/i18n/plotterEye.ts` (EN/NB, lazy), `styles/PlotterEye.module.css`;
+tests `eyeUi.test.ts` (4) and `scene/eyeBadge.test.ts` (3); harness areas `eyeui` and `eyeuinb` (`ui-eye.mjs`).
+Module map: [modules-page-eye.md](modules-page-eye.md).
+
+### What the eye does now
+
+- **Opening the eye** (or choosing another eye trace) runs the `edges` job with auto levels over the trace's whole
+  record and sets UI = the median rising-edge period, span kept (2 by default), trigger offset with the first rising
+  edge at 0.5 UI (`eyeUiFromEdges`). While it runs the plot shows `JobBusy` at its top ("Measuring the period of C3…",
+  percentage, time left). The change has **no undo entry of its own** (`sess.amendFigure`, session.ts `amend`): it
+  belongs to the edit that opened the eye or changed its trace, so Undo takes both back and the measurement is not
+  run again in a loop (after Undo to an eye without a UI the cached job answers at once).
+- **"Set by the visitor"** is `figure.eye.uiFrom`: absent (never set: measured when opened), `period` / `half`
+  (measured on `uiTraceId`; measured again when the eye's trace differs), `visitor` (typed in the UI field: never
+  replaced). Saved in workspaces and the autosave like every figure field; `checkFigure` keeps a known value, drops
+  an unknown one (a repair), and **upgrades older saves**: no `uiFrom` and a UI other than the default 100 ps counts
+  as `visitor` (a preset's or typed UI is kept); the default UI stays absent (measured). The SerDes example sets
+  `uiFrom: 'visitor'` (its 10 Gbps NRZ UI is known; the rising-edge period of PRBS data is not its bit time).
+- **Controls** in the dock's Measurements tab ("Unit interval" box above the eye tiles, `data-meas="eyeUi"`), in the
+  Inspector's Figure › Mode (hidden in Quick mode, hence the dock) and as a UI chip on the plot (where the measurement
+  chips are in the time modes; a click opens the dock box): the UI field with its source ("Measured: the period of
+  C3", "Set by you"), offset, span, **Use measured period** and **Align to an edge** (one labelled undo entry each),
+  **Whole / Half period** shown when the half fold fits (`halfFits`: rising and falling edges within 5 % RMS of one
+  phase of a half-period fold, i.e. duty near 50 %) or is on; Half = UI P/2, span 1, a rising edge at the fold's start
+  (O2a's odd span), the opening between the crossings.
+- **The note** when the UI does not fit (`eyeUiFit` not matching; a UI of k whole periods is tested at UI/k, one under
+  3/4 of the period against both edge lists as a half fold): "The unit interval does not match the signal's period
+  (20 µs measured); edges are smeared across the eye." with Use measured period (the half fold kept when it was on),
+  in the dock, the Inspector and on the plot.
+- **Mask placement**: turning the mask on writes `place: 'opening'` (a Mask position list offers In the opening /
+  Centred on the UI; saved masks without `place` keep the centre placement, so no older figure moves and the worker's
+  `checkFigure` of job params is unchanged). With no opening: no polygon, no PASS/FAIL tile, no badge on the plot or in
+  exports, and the dock's note per reason (`plotter-eye-mask-note`, noData / oneLevel ("…choose Half period") /
+  closed / atEdge ("…use Align to an edge")).
+- **The badge** (canvas, SVG, PNG, PDF from the display list; TikZ and matplotlib at the same box) goes to the first
+  corner of the eye's lane, 10 px in, in the order upper left, upper right, lower left, lower right, whose box grown
+  by 4 px does not meet the legend's box; else just below the legend, else above it, inside the lane
+  (`placeEyeBadge`). Checked at every `LegendPosition`, two sizes and a dragged legend (unit test), and in the SVG
+  export at upper left and upper right (harness).
+
+### Fixed on the way
+
+- `pickModeTrace` returns null when `figure.eye.traceId` is absent (no trace chosen yet), so the dock's eye tiles
+  (`useAnalysisResults`) asked no eye job until a trace was picked; both the tiles and `useEyeUi` now read a missing
+  id as "none chosen" (the first visible trace, as the eye draws it).
+- `eyeOpeningSl` (O2a) cut a sparse eye's opening into pieces: with a few samples per UI at phases locked to it (the
+  SerDes example, ~24 per UI at 64 bins per UI) empty bins broke every run, giving `closed`. Bins no sample falls in
+  are now skipped (a run's width is from its first to its last open bin; the rails are read in its open bin nearest the
+  middle; `oneLevel` counts against the bins that hold samples). Dense records are unchanged (`eyeOpening.test.ts`,
+  `sliced.test.ts` bit for bit).
+- Hooks asking the same job key ran it once each; `useHostJob.ts` now shares a job in flight between hooks
+  (`joinJob`: started by the first, cancelled when the last stops wanting it), so the stage, dock and Inspector run
+  one edge count.
+
+### Harness (ui-eye.mjs, 2026-12-07)
+
+50 kHz sine and square (CSV, 20 MS/s, 200 periods): UI 20.0007 µs (sine, spread 0.23 % of the UI) and 20.0005 µs
+(square, 0.16 %), busy note seen; Half period 10.0002 µs span 1, mask in the opening, PASS; SVG badge clear of the
+legend at upper left (badge moved to the upper right) and upper right; 15 µs typed: the note on dock and plot, fixed
+to 20 µs, Undo back to 15 µs; Align: 3 µs → 13.31 µs (rising edge mid-UI), Undo; whole period with the mask: reason
+oneLevel, no badge tile, no MASK in the SVG. 10 M-sample WAV: busy note with ~50 percentages, UI 19.99999 µs (the
+mode switch, the 10 M fold and the autosave together about 11 s). Owner's WFMSS16 (C3) by exact path: default eye UI
+20.0000333 µs, spread 0.059 % of the UI, one clean period per UI (two shown, span 2); Half period with the mask: in
+the opening, MASK PASS, badge upper left with the legend upper right. EN and NB.
+Full `npm run ui`: 486 PASS, 0 FAIL (498 checks, 839 s; no earlier expectation changed); `npm run check` 230 PASS; `npm run verify` passes.

@@ -41,7 +41,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   pixels with `deviceWidth`/`snapLine` (U4a).
 - [displayPlot.ts](../../lib/plotter/scene/displayPlot.ts): the lanes' contents (from render/analog.ts, digital.ts,
   extras.ts, legend.ts): `subplotContent` (an analog lane is one clip group: spans, reference lines with their label
-  boxes, then histogram with the Gaussian, eye (image or uniform traces, mask and badge or threshold), X-Y through one
+  boxes, then histogram with the Gaussian, eye (image or uniform traces, mask and badge at `SceneEye.badge` or threshold), X-Y through one
   `XYReducer` (one point per newly occupied device pixel, F13), or fills, the series of every mode at one column per
   device pixel and the fit with residuals; then the decoder pills in their own clip), digital lanes (tint, divider,
   name, one clip per lane with the bit line or the bus hexagons and values), the mini FFT inset (grid, spectrum line and
@@ -105,3 +105,9 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   and text, TikZ and matplotlib by their drawing commands and the feature's own construct (own checks for features
   that change rather than add: log axes, SI labels, title, transparency, shadow, fonts, characters); every `approx`
   and `none` cell has its reason in EN and NB, no reason without a cell; counts and the dialog's notes.
+- [eyeBadge.ts](../../lib/plotter/scene/eyeBadge.ts) (O2c): where the eye's mask badge goes, one rule for the canvas and
+  every export (`placeEyeBadge`): the first corner of the eye's lane (10 px in; upper left, upper right, lower left,
+  lower right) whose box, grown by 4 px, does not meet the legend's box, else just below the legend, else above it,
+  inside the lane; figure.ts sets `SceneEye.badge` (`text`, `font`, `box`) after the legend box, displayPlot.ts draws
+  it, matplotlib.ts and tikz.ts place their badge at the same box. No badge without a drawn mask (an opening mask with
+  no opening). Tests eyeBadge.test.ts (every legend position, two sizes, a dragged legend, no opening).

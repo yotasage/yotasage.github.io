@@ -105,14 +105,28 @@ export function* eyeOpeningSl(px: ArrayLike<number>, py: ArrayLike<number>, tota
 
   // Runs of open bins; the interior one with the largest summed gap.
   const minGap = OPENING_MIN_GAP * amplitude;
+  // O2c: a bin no sample falls in (a record sampled a few times per UI at phases locked to it) neither opens nor
+  // closes a run: it is skipped, so such an eye's opening is not cut into pieces narrower than a mask. A run's width
+  // counts the bins from its first open bin to its last; the rails are read in its open bin nearest the middle.
   let both = 0;
+  let filled = 0;
+  let firstFilled = -1;
+  let lastFilled = -1;
+  for (let b = 0; b < nb; b++) {
+    if (up[b] === Infinity && lo[b] === -Infinity) continue;
+    filled++;
+    if (firstFilled < 0) firstFilled = b;
+    lastFilled = b;
+  }
   let best = -1;
   let bestEnd = -1;
   let bestArea = -Infinity;
   let edgeRun = false;
   let runStart = -1;
+  let runEnd = -1;
   let area = 0;
   for (let b = 0; b <= nb; b++) {
+    if (b < nb && up[b] === Infinity && lo[b] === -Infinity) continue;
     const has = b < nb && up[b] !== Infinity && lo[b] !== -Infinity;
     if (has) both++;
     const open = has && up[b] - lo[b] >= minGap;
@@ -121,12 +135,13 @@ export function* eyeOpeningSl(px: ArrayLike<number>, py: ArrayLike<number>, tota
         runStart = b;
         area = 0;
       }
+      runEnd = b;
       area += up[b] - lo[b];
     } else if (runStart >= 0) {
-      const end = b - 1;
+      const end = runEnd;
       if (end - runStart + 1 < OPENING_MIN_BINS) {
         // Too narrow to hold a mask (and what a few samples per bin of noise can leave by chance).
-      } else if (runStart === 0 || end === nb - 1) edgeRun = true;
+      } else if (runStart === firstFilled || end === lastFilled) edgeRun = true;
       else if (area > bestArea) {
         bestArea = area;
         best = runStart;
@@ -135,8 +150,13 @@ export function* eyeOpeningSl(px: ArrayLike<number>, py: ArrayLike<number>, tota
       runStart = -1;
     }
   }
-  if (best < 0) return none(edgeRun ? 'atEdge' : both * 4 <= nb ? 'oneLevel' : 'closed');
-  const bc = (best + bestEnd) >> 1;
+  // `oneLevel`: a quarter of the bins that hold samples or fewer hold both levels (all of them for a dense record).
+  if (best < 0) return none(edgeRun ? 'atEdge' : both * 4 <= filled ? 'oneLevel' : 'closed');
+  const mid = (best + bestEnd) / 2;
+  let bc = best;
+  for (let b = best; b <= bestEnd; b++) {
+    if (up[b] !== Infinity && lo[b] !== -Infinity && up[b] - lo[b] >= minGap && Math.abs(b - mid) < Math.abs(bc - mid)) bc = b;
+  }
   const x0 = best / scale;
   const x1 = (bestEnd + 1) / scale;
   const top = up[bc];

@@ -1,0 +1,37 @@
+# Plotter: module map (the eye's unit interval, O2c)
+
+The page's parts of the eye's measured unit interval (step O2c, [notes-O2.md](notes-O2.md) "O2c"), split from
+[modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `lib/plotter/eyeUi.ts`, `lib/plotter/scene/eyeBadge.ts`
+([modules.md](modules.md), [modules-scene.md](modules-scene.md)).
+
+- [useEyeUi.ts](../../components/Plotter/useEyeUi.ts): `useEyeUi(plotHost, traces, figure)` → `{ trace, edges, progress,
+  busy, st }`: in Eye mode the `edges` job with automatic levels over the eye trace's whole record (`edgesSpec`, the
+  same key as the counter's and the estimates' whole-trace auto count) and `eyeUiState` of it (measured period, the
+  whole- and half-period proposals, `halfFits`, the fit of the figure's UI).
+- [EyeUiStage.tsx](../../components/Plotter/EyeUiStage.tsx) (lazy, `lazy.tsx` `EyeUiStage`; mounted by
+  PlotCanvasStage.tsx in Eye mode only): sets the measured UI when the eye opens or its trace changes (`eyeAutoUi`,
+  through `sess.amendFigure`: no undo entry of its own); the busy note at the top of the plot while the period is
+  measured (`plotter-eye-stage-busy`, JobBusy: "Measuring the period of C3…", percentage, time left); along the
+  bottom of the plot (the chips' row, `chipBox`; the measurement chips are off in Eye mode) the UI chip
+  (`plotter-eye-chip-ui`, `data-from`, `data-ui`; a click opens the dock at `data-meas="eyeUi"`) and, when the UI does
+  not match, `plotter-eye-stage-mismatch` with `plotter-eye-stage-fix` (Use measured period).
+- [EyeUiControls.tsx](../../components/Plotter/EyeUiControls.tsx): the UI settings, in the Inspector's Figure › Mode
+  (`idPrefix` `plotter-eye`, replacing its UI, offset and span fields) and in the dock (`plotter-eye-dock`): the UI
+  field (`-ui`; a typed value sets `uiFrom: 'visitor'`, label `plotter.eye.edit.ui`), where it came from (`-ui-from`),
+  offset (`-offset`), span (`-span`), Whole / Half period (`-fold-period`, `-fold-half`, shown when the half fold fits
+  or is on), Use measured period (`-use-measured`) and Align to an edge (`-align`), each one undo entry with its own
+  label (`plotter.eye.edit.*`); the busy note (`-busy`), "no period" (`-no-period`), the mismatch note (`-mismatch`,
+  `-mismatch-fix`). The wrapper `-controls` carries `data-from`, `data-fit` (match/mismatch), `data-period`,
+  `data-spread` (the edges' circular RMS spread over the UI) and `data-half-fits` for the harness.
+- [EyeResults.tsx](../../components/Plotter/EyeResults.tsx): the dock's Measurements tab in Eye mode, above the tiles:
+  the "Unit interval" box (`plotter-eye-dock`, `data-meas="eyeUi"`) with EyeUiControls, and with the mask on and no
+  opening the reason note (`plotter-eye-mask-note`, `data-reason` noData/oneLevel/closed/atEdge). AnalysisPanel.tsx
+  shows the PASS/FAIL tile (`plotter-eye-mask-badge`) only for a drawn mask (a polygon).
+- Inspector › Figure › Mode (FigureMode.tsx): the mask toggle turns the mask on in the measured opening
+  (`place: 'opening'` unless a position was chosen) and `plotter-eye-mask-place` chooses In the opening / Centred on
+  the UI. `InspectorProps` gained `plotHost` and a label for `onUpdateFigure`.
+- usePlotterSession.ts: `amendFigure(patch)` dispatches session.ts `amend` (the present changes, no entry).
+  useHostJob.ts: hooks that want the same key share one job in flight (`joinJob`: started by the first, cancelled
+  when the last leaves), so the stage, dock and Inspector run one edge count.
+- Words `plotter.eye.*` in `lib/ui/i18n/plotterEye.ts` (EN and NB, registered by `lib/ui/i18nRegister/plotterEye.ts`,
+  out of the first load); styles `styles/PlotterEye.module.css`.

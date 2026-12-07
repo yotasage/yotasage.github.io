@@ -12,6 +12,7 @@ import { evaluateEyeMask, type EyeMaskResult } from '../eyePersistence';
 import { computeLegendBox, type LegendBoxRect, resolveSpanBounds } from '../interaction';
 import { type AxisDomain, type PlotLayout, computePlotLayout } from '../layout';
 import { computeEyeDiagram, type FoldedEyeSegment } from '../measurements';
+import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
 import { traceLength, traceSampleAt, traceXf } from '../traceData';
@@ -139,6 +140,8 @@ export interface SceneEye {
   palette: NonNullable<FigureConfig['eye']['palette']>;
   mask: EyeMaskResult | null;
   threshold: number | null;
+  /** O2c: the mask badge's words, font and box (eyeBadge.ts: clear of the legend); null without a drawn mask. */
+  badge: { text: string; font: SceneFont; box: Box } | null;
 }
 
 /** The mini FFT lane: an inset spectrum of the first trace. */
@@ -437,6 +440,7 @@ export function buildFigure(
         palette: figure.eye.palette ?? 'phosphor',
         mask: evaluateEyeMask(segments, figure.eye, metrics),
         threshold: figure.eye.threshold,
+        badge: null,
       };
     } else if (layout.isXY && series.length >= 2) {
       s.content = 'xy';
@@ -493,6 +497,16 @@ export function buildFigure(
         marker: it.config.marker,
       })),
     };
+  }
+
+  // O2c: the eye's mask badge, placed clear of the legend (one rule for the canvas and every export).
+  for (const s of subplots) {
+    const m = s.eye?.mask;
+    if (!s.eye || !m || m.polygon.length < 3) continue;
+    const text = eyeBadgeText(m);
+    const font: SceneFont = { weight: '700', size: 10, family: MONO };
+    const w = size.measure(text, fontCss(font)) + 14;
+    s.eye.badge = { text, font, box: placeEyeBadge({ x: s.x, y: s.y, width: s.width, height: s.height }, w, box) };
   }
 
   const hovered: SceneFigure['hovered'] = [];

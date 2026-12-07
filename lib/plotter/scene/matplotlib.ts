@@ -333,7 +333,8 @@ function eye(S: Script, s: SceneSubplot): void {
     const pass = mask.passed;
     S.push(
       `${ax}.fill(${arr(mask.polygon.map((p) => p[0]))}, ${arr(mask.polygon.map((p) => p[1]))}, facecolor=${pass ? 'to_rgba("#10b981", 0.16)' : 'to_rgba("#dc2626", 0.2)'}, edgecolor=${pass ? '"#10b981"' : '"#dc2626"'}, lw=${pt(1.6)})`,
-      `${ax}.text(${num(10 / s.width)}, ${num(1 - 20 / s.height)}, ${str(pass ? 'MASK PASS' : `MASK FAIL (${mask.violationCount})`)}, transform=${ax}.transAxes, ha="left", va="center", color="#ffffff", fontsize=${pt(10)}, fontweight="bold", family="monospace", bbox=dict(boxstyle="round,pad=0.35", fc=${pass ? '"#059669"' : '"#dc2626"'}, ec="none"))`
+      // O2c: at the scene's badge box (eyeBadge.ts, clear of the legend), its left middle in axes fractions.
+      `${ax}.text(${num(((e.badge?.box.x ?? s.x + 10) - s.x + 7) / s.width)}, ${num(1 - ((e.badge?.box.y ?? s.y + 10) - s.y + 10) / s.height)}, ${str(pass ? 'MASK PASS' : `MASK FAIL (${mask.violationCount})`)}, transform=${ax}.transAxes, ha="left", va="center", color="#ffffff", fontsize=${pt(10)}, fontweight="bold", family="monospace", bbox=dict(boxstyle="round,pad=0.35", fc=${pass ? '"#059669"' : '"#dc2626"'}, ec="none"))`
     );
   } else if (e.metrics && e.threshold !== null) {
     S.push(`${ax}.axhline(${num(e.threshold)}, color=${pyColour(f.theme.muted, '#64748b')}, lw=${pt(1)}, ls=(0, (4, 4)), alpha=0.7)`);

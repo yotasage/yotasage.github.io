@@ -168,6 +168,8 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   const updateFigure = useCallback((patch: Partial<FigureConfig>, label?: HistoryLabel) => {
     edit(label ?? figurePatchLabel(figureRef.current, patch), patch);
   }, [edit]);
+  /** O2c: a change the page makes on its own, part of the edit before it (no undo entry; session.ts `amend`). */
+  const amendFigure = useCallback((patch: Partial<FigureConfig>) => dispatch({ type: 'amend', change: patch }), []);
   const updateCursors = useCallback((patch: Partial<CursorState>) => dispatch({ type: 'cursors', patch }), []);
   const selectTrace = useCallback((id: string | null) => dispatch({ type: 'selectTrace', id }), []);
   const traceName = useCallback((id: string) => docRef.current.traces.find((tr) => tr.id === id)?.label ?? '', []);
@@ -391,6 +393,7 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     edit,
     editDoc,
     updateFigure,
+    amendFigure,
     updateCursors,
     selectTrace,
     traceName,

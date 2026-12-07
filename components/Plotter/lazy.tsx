@@ -27,6 +27,7 @@ import type DataSidebarPanelComponent from './DataSidebarPanel';
 import type FloatingSelectionBarComponent from './FloatingSelectionBar';
 import type PhoneTopBarComponent from './PhoneTopBar';
 import type MeasureChipsComponent from './MeasureChips';
+import type EyeUiStageComponent from './EyeUiStage';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
@@ -122,6 +123,13 @@ export const FloatingSelectionBar = dynamic(
 export const MeasureChips = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./MeasureChips') as Promise<{ default: typeof MeasureChipsComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** O2c: the eye's measured unit interval on the plot (Eye mode only): its chunk carries the eye's words. */
+export const EyeUiStage = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./EyeUiStage') as Promise<{ default: typeof EyeUiStageComponent }>,
   { ssr: false, loading: () => null },
 );
 

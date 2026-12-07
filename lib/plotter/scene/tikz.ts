@@ -278,7 +278,7 @@ function eyePlots(D: Doc, s: SceneSubplot): void {
     const pass = mask.passed;
     D.push(
       `\\fill[fill=${D.c(pass ? '#10b981' : '#dc2626', '#10b981')}, fill opacity=${pass ? '0.16' : '0.2'}, draw=${D.c(pass ? '#10b981' : '#dc2626', '#10b981')}, line width=${L(1.6)}] ${mask.polygon.map(([mx, my]) => `(axis cs:${tn(mx)},${tn(my)})`).join(' -- ')} -- cycle;`,
-      `\\node[anchor=north west, fill=${D.c(pass ? '#059669' : '#dc2626', '#059669')}, text=white, rounded corners=${L(4)}, ${font(10, true)}\\ttfamily] at (rel axis cs:0,1) [xshift=${L(10)}, yshift=${L(-10)}] {${texText(pass ? 'MASK PASS' : `MASK FAIL (${mask.violationCount})`)}};`
+      `\\node[anchor=north west, fill=${D.c(pass ? '#059669' : '#dc2626', '#059669')}, text=white, rounded corners=${L(4)}, ${font(10, true)}\\ttfamily] at (rel axis cs:0,1) [xshift=${L((e.badge?.box.x ?? s.x + 10) - s.x)}, yshift=${L(-((e.badge?.box.y ?? s.y + 10) - s.y))}] {${texText(pass ? 'MASK PASS' : `MASK FAIL (${mask.violationCount})`)}};`
     );
   } else if (e.metrics && e.threshold !== null && inDom(yd, e.threshold)) {
     D.push(`\\draw[${D.c(f.theme.muted, '#64748b')}, line width=${L(1)}, dash pattern=on ${L(4)} off ${L(4)}, draw opacity=0.7] (axis cs:${tn(xd.min)},${tn(e.threshold)}) -- (axis cs:${tn(xd.max)},${tn(e.threshold)});`);

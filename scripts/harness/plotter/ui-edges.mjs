@@ -26,7 +26,7 @@ const N = Math.round(PERIODS * P * FS);
 const NOISE = 0.03;
 
 /** A deterministic uniform generator in [0, 1). */
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -37,7 +37,7 @@ function rng(seed) {
 }
 
 /** A 0..1 trapezoid: rising mid crossing at `off + kP`, falling at `off + kP + P/2`, ramps of `rise`. */
-function trapezoid(t, period, rise, off) {
+export function trapezoid(t, period, rise, off) {
   const u = (((t - off) % period) + period) % period;
   const f = period / 2;
   if (u < rise / 2) return 0.5 + u / rise;
@@ -58,7 +58,7 @@ function squareCsv() {
 }
 
 /** A 16-bit mono WAV of `n` samples at `fs`: a ±10 000 square wave of period 200 samples, ramps of 20, noise ±300. */
-function squareWav(n, fs) {
+export function squareWav(n, fs) {
   const b = Buffer.alloc(44 + 2 * n);
   b.write('RIFF', 0); b.writeUInt32LE(36 + 2 * n, 4); b.write('WAVE', 8); b.write('fmt ', 12);
   b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(fs, 24); b.writeUInt32LE(2 * fs, 28);

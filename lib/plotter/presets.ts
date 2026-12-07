@@ -273,7 +273,7 @@ function buildSerdesEye(): RawPreset {
       yLeftLabel: 'Differential Voltage [V]',
       mode: 'eye',
       theme: 'dark-scope',
-      eye: { uiPeriod: ui, triggerOffset: 0.17 * ui, uiSpan: 2, threshold: 0 },
+      eye: { uiPeriod: ui, triggerOffset: 0.17 * ui, uiSpan: 2, threshold: 0, uiFrom: 'visitor' },
     }),
     cursors: { enabled: false, a: 0.5 * ui, b: 1.5 * ui },
   };
