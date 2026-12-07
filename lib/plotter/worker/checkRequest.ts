@@ -5,6 +5,7 @@
  */
 
 import { PACKET_LIMITS, PACKET_PROTOCOLS } from '../packetView';
+import { EDGE_TIMES_CAP, type EdgeThreshold } from '../edges';
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
 import { PRECISION_SETTINGS } from '../data/precision';
@@ -88,6 +89,28 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
           (rate === null || (typeof rate === 'number' && rate > 0 && Number.isFinite(rate)));
         if (!ok) o.c.fix('params', 'send: not { reduceTo, rate, others }');
         else key.params.send = others === undefined ? { reduceTo: rt as number | null, rate: rate as number | null } : { reduceTo: rt as number | null, rate: rate as number | null, others: (others as string[]).slice() };
+      }
+      const edges = own(params, 'edges');
+      if (edges !== undefined) {
+        // O2a: the edge counter's threshold mode ({ kind: 'auto' | 'single' | 'schmitt', levels }) and cap.
+        const ev = isPlainObject(edges) ? (edges as Obj) : null;
+        const th = ev ? own(ev, 'threshold') : undefined;
+        const tv = isPlainObject(th) ? (th as Obj) : null;
+        const cap = ev ? own(ev, 'cap') : undefined;
+        const fin = (k: string) => (tv ? own(tv, k) : undefined);
+        const isNum = (q: unknown) => typeof q === 'number' && Number.isFinite(q);
+        const kind = tv ? own(tv, 'kind') : undefined;
+        const thOk =
+          kind === 'auto' ||
+          (kind === 'single' && isNum(fin('level')) && isNum(fin('margin')) && (fin('margin') as number) >= 0) ||
+          (kind === 'schmitt' && isNum(fin('high')) && isNum(fin('low')));
+        const capOk = cap === undefined || (Number.isSafeInteger(cap) && (cap as number) >= 0 && (cap as number) <= EDGE_TIMES_CAP);
+        if (!ev || !thOk || !capOk) o.c.fix('params', 'edges: not { threshold: auto | single { level, margin } | schmitt { high, low }, cap? }');
+        else {
+          const threshold: EdgeThreshold =
+            kind === 'auto' ? { kind } : kind === 'single' ? { kind, level: fin('level') as number, margin: fin('margin') as number } : { kind: 'schmitt', high: fin('high') as number, low: fin('low') as number };
+          key.params.edges = cap === undefined ? { threshold } : { threshold, cap: cap as number };
+        }
       }
       const at = own(params, 'at');
       if (at !== undefined) {

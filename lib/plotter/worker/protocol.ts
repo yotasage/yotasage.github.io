@@ -9,6 +9,7 @@
  */
 
 import type { PacketQuery } from '../packetView';
+import type { EdgeThreshold } from '../edges';
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
 import type { DatasetShell } from '../data/shell';
@@ -42,8 +43,8 @@ export const PROTOCOL_LIMITS = Object.freeze({
 });
 
 /** O1a: `yFit` / `yFitLog` the Y bounds a Fit Y reads (log: smallest positive), `timing` how the trace's times are spaced; O1b: `sendPlan` what Send to FFT sends over the range. */
-export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins';
-export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins'];
+export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges';
+export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges'];
 
 /**
  * Where a search starts (P3c3a): `edge` looks right of `x` for the next `edge` crossing of the range's mid level,
@@ -68,7 +69,8 @@ export interface AnalysisKey {
   refTraceId?: string;
   dataRev: number;
   /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns). */
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] } };
+  /** O2a `edges`: the counter's threshold mode and the most edge times of each direction returned (edges.ts). */
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number } };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }

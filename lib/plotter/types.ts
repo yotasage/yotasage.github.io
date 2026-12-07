@@ -169,6 +169,12 @@ export interface EyeMaskConfig {
   enabled: boolean;
   marginX: number;
   marginY: number;
+  /**
+   * O2a: where the mask goes. Absent or `centre`: on `eyeCenterPhase` (else mid-UI), midway between the high and low
+   * means, `marginX` of the UI and `marginY` of the amplitude. `opening`: in the measured opening (eyeOpening.ts),
+   * `marginX` of its width and `marginY` of its height, or no mask (a `reason`) when there is none.
+   */
+  place?: 'centre' | 'opening';
 }
 
 export interface EyeConfig {

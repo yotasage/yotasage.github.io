@@ -165,3 +165,11 @@ export function* medianUpperSl(values: ArrayLike<number>, n = values.length): Sl
   const a = yield* typedCopy(values, n);
   return yield* selectKthSl(a, n >> 1);
 }
+
+/** Runs a resumable computation to its end in one call (the one-step form of an `Sl`). */
+export function drain<T>(g: Sl<T>): T {
+  for (;;) {
+    const s = g.next();
+    if (s.done) return s.value;
+  }
+}

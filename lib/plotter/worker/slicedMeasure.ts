@@ -6,6 +6,7 @@
  */
 
 import { buildEyeMaskPolygon, pointInPolygon, type EyeMaskResult } from '../eyePersistence';
+import { eyeMaskInOpening, eyeOpeningSl, type EyeOpeningResult } from '../eyeOpening';
 import type { FoldedEyeSegment, Samples, Times } from '../measurements';
 import type { EyeConfig, EyeMetrics, WaveformMeasurements } from '../types';
 import { medianUpperSl, orderStatisticsSl, sliceStep, type Sl } from './sliced';
@@ -539,10 +540,28 @@ export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig):
   };
 }
 
-/** `evaluateEyeMask` (eyePersistence.ts) over the folded eye, as a resumable computation. */
-export function* eyeMaskSl(f: FoldedEye, eye: EyeConfig, metrics: EyeMetrics | null): Sl<EyeMaskResult | null> {
-  if (!eye.mask?.enabled || !metrics) return null;
-  const polygon = buildEyeMaskPolygon(eye, metrics);
+/** The measured opening of the folded eye (eyeOpening.ts; O2a). */
+export function eyeOpeningOf(f: FoldedEye, eye: EyeConfig, metrics: EyeMetrics | null): Sl<EyeOpeningResult> {
+  return eyeOpeningSl(f.px, f.py, f.starts[f.count], f.count, eye, metrics);
+}
+
+/**
+ * `evaluateEyeMask` (eyePersistence.ts) over the folded eye, as a resumable computation. With `mask.place:
+ * 'opening'` the mask goes in the measured opening (`opening`, else measured here).
+ */
+export function* eyeMaskSl(f: FoldedEye, eye: EyeConfig, metrics: EyeMetrics | null, opening?: EyeOpeningResult): Sl<EyeMaskResult | null> {
+  if (!eye.mask?.enabled) return null;
+  let polygon: Array<[number, number]>;
+  let placed: Pick<EyeMaskResult, 'opening' | 'reason'> | null = null;
+  if (eye.mask.place === 'opening') {
+    const o = opening ?? (yield* eyeOpeningOf(f, eye, metrics));
+    if (!o.opening) return { polygon: [], violationCount: 0, totalSamples: f.starts[f.count], passed: false, opening: null, reason: o.reason };
+    polygon = eyeMaskInOpening(eye, o.opening);
+    placed = { opening: o.opening, reason: null };
+  } else {
+    if (!metrics) return null;
+    polygon = buildEyeMaskPolygon(eye, metrics);
+  }
   let violations = 0;
   let minX = Infinity;
   let maxX = -Infinity;
@@ -567,5 +586,6 @@ export function* eyeMaskSl(f: FoldedEye, eye: EyeConfig, metrics: EyeMetrics | n
     }
     if (e < total) yield;
   }
-  return { polygon, violationCount: violations, totalSamples: total, passed: violations === 0 };
+  const result: EyeMaskResult = { polygon, violationCount: violations, totalSamples: total, passed: violations === 0 };
+  return placed ? { ...result, ...placed } : result;
 }

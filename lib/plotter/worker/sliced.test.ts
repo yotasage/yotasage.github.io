@@ -19,6 +19,7 @@ import { computeStats } from '../stats';
 import type { CurveFitModel, EyeConfig, TraceConfig } from '../types';
 import { DataCore } from './core';
 import { PROTOCOL_VERSION as v, type AnalysisKey, type Reply } from './protocol';
+import { countEdges, edgesSl, type EdgeOptions } from '../edges';
 import { quantilesSl, selectKthSl, setSliceStep, type Sl } from './sliced';
 import { delaySl, eyeDiagramSl, eyeMaskSl, measurementsSl, segmentsOf } from './slicedMeasure';
 import { scientificFitSl, statsSl } from './slicedStats';
@@ -82,6 +83,8 @@ const MODELS: CurveFitModel[] = ['poly', 'exp', 'gaussian', 'power', 'damped-sin
 
 test('every sliced computation equals its one-step function on 1000 random cases at random step sizes', () => {
   const r = rng(20261205);
+  // O2a: draws for the edge counter and the eye mask's placement, apart so the earlier cases keep their numbers.
+  const r2 = rng(20261207);
   const was = setSliceStep(1 << 15);
   let steps = 0;
   try {
@@ -109,10 +112,23 @@ test('every sliced computation equals its one-step function on 1000 random cases
       const ref = signal(r, n, SHAPES[Math.floor(r() * SHAPES.length)], r() < 0.5);
       same('delay', run(delaySl(xs, ref, x, ys)), computePropagationDelay(xs, ref, x, ys));
       const eye: EyeConfig = { uiPeriod: span / (2 + r() * 30), triggerOffset: r() * 0.1 * span, uiSpan: r() < 0.5 ? 1 : 2, threshold: r() < 0.5 ? null : 0.3, mask: { enabled: r() < 0.8, marginX: 0.2, marginY: 0.2 } } as EyeConfig;
+      if (eye.mask && r2() < 0.5) eye.mask.place = 'opening';
       const want = computeEyeDiagram(x, y64, eye);
       const got = run(eyeDiagramSl(x, y64, eye));
       same('eye', { value: { segments: segmentsOf(got.value.folded), metrics: got.value.metrics }, steps: got.steps }, want);
       same('eye mask', run(eyeMaskSl(got.value.folded, eye, got.value.metrics)), evaluateEyeMask(want.segments, eye, want.metrics));
+      // O2a: the edge counter at this step equals it in one step (the reference drained with a step past n).
+      const ek = r2();
+      const eopts: EdgeOptions = {
+        threshold: ek < 0.4 ? { kind: 'auto' } : ek < 0.7 ? { kind: 'single', level: 0.5 * r2(), margin: r2() < 0.3 ? 0 : 0.3 * r2() } : { kind: 'schmitt', high: 0.2 + 0.6 * r2(), low: 0.6 * r2() },
+        xMin: lo,
+        xMax: hi,
+        cap: r2() < 0.3 ? Math.floor(r2() * 5) : undefined,
+      };
+      const stepNow = setSliceStep(1 << 30);
+      const wantEdges = countEdges(xs, ys, eopts);
+      setSliceStep(stepNow);
+      same('edges', run(edgesSl(xs, ys, eopts)), wantEdges);
       const model = MODELS[i % MODELS.length];
       const degree = (1 + (i % 3)) as 1 | 2 | 3;
       const fw = computeScientificFit(x, y64, model, degree, lo, hi);
@@ -203,13 +219,16 @@ test('every analysis job on 10M samples yields within 10 ms, and a hover sent me
     ['fit', { regression: { enabled: true, traceId: null, degree: 2, model: 'poly' } }],
     ['fit', { regression: { enabled: true, traceId: null, degree: 1, model: 'exp' } }],
     ['eye', { eye: eye as EyeConfig }],
+    ['eye', { eye: { ...eye, mask: { ...eye.mask, place: 'opening' } } as EyeConfig }],
     ['matrixRow'],
+    ['edges', { edges: { threshold: { kind: 'auto' } } }],
+    ['edges', { edges: { threshold: { kind: 'single', level: 0.5, margin: 0 } } }],
   ];
   let job = 10;
   let hoverSeq = 0;
   const lines: string[] = [];
   for (const [kind, params] of kinds) {
-    const label = `${kind}${params?.regression ? ` ${params.regression.model}` : ''}`;
+    const label = `${kind}${params?.regression ? ` ${params.regression.model}` : ''}${params?.edges ? ` ${params.edges.threshold.kind}` : ''}${params?.eye?.mask?.place ? ` ${params.eye.mask.place}` : ''}`;
     // Each run gets a new transform, so the copies are made again, in slices (F55: up to three runs, timingTest.ts).
     const r = await timedRetry(
       () => {

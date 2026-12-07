@@ -320,6 +320,7 @@ export function checkFigure(c: Checker, p: string, v: unknown): FigureConfig {
       marginX: c.num(`${p}.eye.mask.marginX`, own(mask, 'marginX'), 0.2, 0, 1),
       marginY: c.num(`${p}.eye.mask.marginY`, own(mask, 'marginY'), 0.2, 0, 1),
     };
+    putter(f.eye.mask)('place', c.optPick(`${p}.eye.mask.place`, own(mask, 'place'), ['centre', 'opening'] as const));
   }
   putter(f.histogram)('traceId', c.optRef(`${p}.histogram.traceId`, own(hist, 'traceId')));
   const putReg = putter(f.regression);

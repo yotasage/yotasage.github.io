@@ -13,7 +13,7 @@ import type { PlotDataset } from '../data/dataset';
 import { getPyramid, progressiveBuilder } from '../data/pyramid';
 import { windowMinMax } from '../data/draw';
 import { axisLength, detectTimeAxis, lowerBound, nearestIndex, timeAt, uniformAxis, upperBound, type TimeAxis, type Values } from '../data/timeAxis';
-import { evaluateEyeMask } from '../eyePersistence';
+import { evaluateEyeMask, eyeOpeningOfSegments } from '../eyePersistence';
 import { splitFigureView, viewOfFigure, withView } from '../figureView';
 import { exportPlotSvg, exportPlotTikz, exportTracesDelimited, generateMatplotlibCode } from '../exporters';
 import { shellOf, withArrays } from '../data/shell';
@@ -250,7 +250,7 @@ test('analysis results equal the direct functions on 1000 random cases', () => {
       const checked = checkRequest({ v, type: 'analyse', job: 0, key }).msg as { key: AnalysisKey };
       const eye = checked.key.params!.eye!;
       const data = computeEyeDiagram(xs, ys, eye);
-      want = data ? { metrics: data.metrics, mask: evaluateEyeMask(data.segments, eye, data.metrics) } : null;
+      want = data ? { metrics: data.metrics, mask: evaluateEyeMask(data.segments, eye, data.metrics), opening: eyeOpeningOfSegments(data.segments, eye, data.metrics) } : null;
     }
     const j = job++;
     core.handle({ v, type: 'analyse', job: j, key });

@@ -4,6 +4,8 @@
  */
 
 import { EyeConfig, EyeMetrics, EyePaletteId } from './types';
+import { eyeMaskInOpening, eyeOpeningSl, type EyeOpening, type EyeOpeningReason, type EyeOpeningResult } from './eyeOpening';
+import { drain } from './worker/sliced';
 
 export interface EyeSegment {
   x: number[];
@@ -15,6 +17,10 @@ export interface EyeMaskResult {
   violationCount: number;
   totalSamples: number;
   passed: boolean;
+  /** O2a, `mask.place: 'opening'` only: the opening the mask sits in (`null`: none, then `polygon` is empty and `passed` false). */
+  opening?: EyeOpening | null;
+  /** O2a, `mask.place: 'opening'` only: why there is no mask (eyeOpening.ts), `null` when there is one. */
+  reason?: EyeOpeningReason | null;
 }
 
 export function buildEyePaletteLut(palette: EyePaletteId): Uint8ClampedArray {
@@ -183,13 +189,44 @@ export function buildEyeMaskPolygon(
   ];
 }
 
+/** O2a: the measured opening (eyeOpening.ts) over the segments, the same points in the same order as the worker's flat fold. */
+export function eyeOpeningOfSegments(segments: EyeSegment[], eye: EyeConfig, metrics: EyeMetrics | null): EyeOpeningResult {
+  let count = 0;
+  for (const seg of segments) count += Math.min(seg.x.length, seg.y.length);
+  const px = new Float64Array(count);
+  const py = new Float64Array(count);
+  let w = 0;
+  for (const seg of segments) {
+    const m = Math.min(seg.x.length, seg.y.length);
+    for (let i = 0; i < m; i++) {
+      px[w] = seg.x[i];
+      py[w++] = seg.y[i];
+    }
+  }
+  return drain(eyeOpeningSl(px, py, count, segments.length, eye, metrics));
+}
+
 export function evaluateEyeMask(
   segments: EyeSegment[],
   eye: EyeConfig,
   metrics: EyeMetrics | null
 ): EyeMaskResult | null {
-  if (!eye.mask?.enabled || !metrics) return null;
-  const polygon = buildEyeMaskPolygon(eye, metrics);
+  if (!eye.mask?.enabled) return null;
+  let polygon: Array<[number, number]>;
+  let placed: Pick<EyeMaskResult, 'opening' | 'reason'> | null = null;
+  if (eye.mask.place === 'opening') {
+    const o = eyeOpeningOfSegments(segments, eye, metrics);
+    if (!o.opening) {
+      let count = 0;
+      for (const seg of segments) count += Math.min(seg.x.length, seg.y.length);
+      return { polygon: [], violationCount: 0, totalSamples: count, passed: false, opening: null, reason: o.reason };
+    }
+    polygon = eyeMaskInOpening(eye, o.opening);
+    placed = { opening: o.opening, reason: null };
+  } else {
+    if (!metrics) return null;
+    polygon = buildEyeMaskPolygon(eye, metrics);
+  }
   let violations = 0;
   let total = 0;
   let minX = Infinity;
@@ -215,10 +252,11 @@ export function evaluateEyeMask(
     }
   }
 
-  return {
+  const result: EyeMaskResult = {
     polygon,
     violationCount: violations,
     totalSamples: total,
     passed: violations === 0,
   };
+  return placed ? { ...result, ...placed } : result;
 }

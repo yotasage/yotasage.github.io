@@ -19,7 +19,8 @@ import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
 import type { JobGen } from './jobs';
 import type { AnalysisKey } from './protocol';
-import { delaySl, eyeDiagramSl, eyeMaskSl, measurementsSl } from './slicedMeasure';
+import { delaySl, eyeDiagramSl, eyeMaskSl, eyeOpeningOf, measurementsSl } from './slicedMeasure';
+import { edgesSl } from '../edges';
 import { scientificFitSl, statsSl } from './slicedStats';
 
 /** Samples per step of a copy or a scan (up to about 1.5 ms: a new copy's first touch of its pages costs the most; 2^19 until P3b4). */
@@ -210,7 +211,9 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): Jo
       const { x, y } = yield* copiesOf(tr);
       const data = yield* eyeDiagramSl(x, y, eye);
       if (!data) return null;
-      return { metrics: data.metrics, mask: yield* eyeMaskSl(data.folded, eye, data.metrics) };
+      // O2a: the measured opening (eyeOpening.ts) always; the mask uses it with `mask.place: 'opening'` (O2c turns it on).
+      const opening = yield* eyeOpeningOf(data.folded, eye, data.metrics);
+      return { metrics: data.metrics, mask: yield* eyeMaskSl(data.folded, eye, data.metrics, opening), opening };
     }
     case 'stats': {
       const { x, y } = yield* copiesOf(tr);
@@ -246,6 +249,13 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): Jo
     }
     case 'peaks':
       return yield* peaksSliced(tr, lo ?? -Infinity, hi ?? Infinity);
+    case 'edges': {
+      // O2a: the edge and period counter over the key's range (edges.ts), on the trace's own times and samples.
+      const ep = key.params?.edges;
+      if (!ep) throw new Error('edges needs params.edges');
+      if (tr.kind !== 'analog') return null;
+      return yield* edgesSl(yield* timesOf(tr), yield* samplesOf(tr), { threshold: ep.threshold, xMin: lo, xMax: hi, cap: ep.cap });
+    }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.
       if (tr.kind !== 'analog') return null;

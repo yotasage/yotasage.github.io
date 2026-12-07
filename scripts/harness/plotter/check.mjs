@@ -8,6 +8,7 @@ import { runBodeChecks } from './check-bode.mjs';
 import { runDataChecks } from './check-data.mjs';
 import { runDefaultsChecks } from './check-defaults.mjs';
 import { runDrawChecks } from './check-draw.mjs';
+import { runEdgeChecks } from './check-edges.mjs';
 import { runEngineChecks } from './check-engine.mjs';
 import { runFormatChecks } from './check-formats.mjs';
 import { runKeysightChecks } from './check-keysight.mjs';
@@ -43,6 +44,7 @@ await runTekIqChecks();
 await runHmcLogChecks();
 await runDefaultsChecks();
 await runBodeChecks();
+await runEdgeChecks();
 section('Tokens');
 expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
 
