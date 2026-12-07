@@ -73,6 +73,33 @@ The Stats tab's first tiles are the sample rate and step (TraceRate.tsx `useTrac
 ("Sample step" 800 ps); an uneven axis "Average rate" and "Step" (min – max) with `plotter-stats-uneven` under the
 grid (owner, 2026-12-07).
 
+## O3b: loads, the restore, the workspace file and exports
+
+- Lib: `WaitWhat` gains `bytes`, `files`, `format`, `index`, `count`; `WaitCount { n, of, unit: bytes | rows | items |
+  datasets, sets? }` rides on `WaitProgress.count` (`handle.progress(done, count)`); the core's `ProgressCount`
+  (worker/sliced.ts: `reportProgress(f, count?)`, `ProgressSink`) through `JobQueue` (`count`, also `finishedProgress`
+  and the harness's `testStepMs`) and `jobProgress.count` (protocol.ts, checked). Exports count in
+  [scene/stepsProgress.ts](../../lib/plotter/scene/stepsProgress.ts) (`countItems`, `itemsCounted`), exportPdf.ts,
+  exporters.ts (PNG), exportSteps.ts (rows, the ZIP) and worker/exportRun.ts (SVG, preview); the restore in
+  storage/workspace.ts (`restore(legacy, onProgress)`) and datasets.ts (`storedBytes`, `read(…, onBytes)`).
+- [waitWords.ts](../../components/Plotter/waitWords.ts): `bytesText` (moved from LoadPanel.tsx, re-exported there),
+  `countText` ("1 200", "2.10 M"), `countWords(t, count)`, `waitWhatText(t, what, count?)` with the kinds `load`
+  (`loadOf`, `loadPair`, `loadPairOf`), `parse`, `restore` (`restoreOne`, `restoreOf` from the count), `workspaceSave`,
+  `workspaceOpen`, `preview` and `export` (`plotter.wait.export.<format>`).
+- [hostWaits.ts](../../components/Plotter/hostWaits.ts) `withWait(() => host, what, run, cancel?)`: listens on the host
+  that posted the job (a restore asked before the host is open counts), passes the count, and `cancel(job)` makes the
+  wait cancellable. usePlotHost.ts: `exportRun` (kind `export` with its format, cancellable; `preview` not) and
+  `restore` (kind `restore`) through it; `window.__plotter.slow(ms)` posts the harness's `slow`.
+- [fileLoad.ts](../../components/Plotter/fileLoad.ts) `read`: one wait per file (kind `load`, cancel = the card's),
+  `LoadingState.progress`; [LoadPanel.tsx](../../components/Plotter/LoadPanel.tsx): the card `data-shown` (hidden for
+  150 ms, `.card[data-shown='false']`), `data-left`, `plotter-load-left`. recentFiles.ts `open`, usePlotterData.ts
+  (`handleLoadWorkspaceFile`: `workspaceOpen`; `handleImportMappedCsv`: `parse`), usePlotterSession.ts `workspaceJson`
+  (`workspaceSave`, by datasets).
+- Places: the Data tab `WaitBusy kind="load restore workspaceOpen"` (`plotter-data-loading`); the Export dialog
+  `WaitBusy kind="export workspaceSave" cancel` (`plotter-export-busy`, `-cancel`; `.busyRow`), `plotter-export-
+  preview-busy`, `plotter-export-status`; `WaitBusy` takes kinds separated by spaces and `cancel`; JobBusy and the
+  status item show the count (`data-count-text`, `plotter-status-wait-count`).
+
 ## Harness
 
 `ui-progress.mjs` (areas `progress`, `progressnb`): [modules-harness-ui.md](modules-harness-ui.md) points here.
@@ -83,3 +110,10 @@ with its time left on the status line within a factor of two of the time it took
 "Cancelled: …" with Run again, the core idle, Run again, Escape on the status item; the Measurements tab over the
 zoomed view (window Visible); the Matrix; the edge counter and a formula trace; the Eye. Short jobs on the
 80 000-sample CSV: nothing shown. `progressnb`: the same up to the cancel, in Norwegian.
+
+`ui-waits2.mjs` (areas `waits2`, `waits2nb`, O3b): a recorder from the page's start (an init script, so a reload's
+restore is seen) of the status item, the load card, the Data tab's read and the Export dialog's note and button. The
+100 MB CSV with the core slowed (`__plotter.slow(15)`): words, MB of MB rising, the card's time left, the Data tab, the
+first time left within a factor of two; two RTB pairs ("File 2 of 2"); a small CSV shows nothing; a reload's restore;
+a 10 M-sample WAV's PDF (40 ms per step) and CSV export with rising shares and the busy button, and a CSV export
+cancelled in the dialog (no download, the core idle).

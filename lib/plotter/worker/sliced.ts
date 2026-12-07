@@ -31,14 +31,27 @@ export function setSliceStep(n: number): number {
  * posts `jobProgress` to the page. Without a sink (one-call drains, tests) it does nothing. Any job can report: O3's
  * site-wide indicator reads the same messages.
  */
-let progressSink: ((f: number) => void) | null = null;
+/**
+ * O3b: what a job has counted with its share, for the page's words ("rows 2.1 M of 10 M", "page items 1 200 of 4 800",
+ * "12 of 40 MB"): `n` of `of` in `unit`; `sets` the datasets of an autosave restore.
+ */
+export interface ProgressCount {
+  n: number;
+  of: number;
+  unit: 'bytes' | 'rows' | 'items';
+  sets?: number;
+}
 
-export function reportProgress(f: number): void {
-  if (progressSink) progressSink(f < 0 ? 0 : f > 1 ? 1 : f);
+export type ProgressSink = (f: number, count?: ProgressCount) => void;
+
+let progressSink: ProgressSink | null = null;
+
+export function reportProgress(f: number, count?: ProgressCount): void {
+  if (progressSink) progressSink(f < 0 ? 0 : f > 1 ? 1 : f, count);
 }
 
 /** Sets where `reportProgress` goes (null: nowhere); returns the previous sink. */
-export function setProgressSink(fn: ((f: number) => void) | null): ((f: number) => void) | null {
+export function setProgressSink(fn: ProgressSink | null): ProgressSink | null {
   const was = progressSink;
   progressSink = fn;
   return was;
@@ -53,7 +66,7 @@ export function* scaledProgress<T, Y>(g: Generator<Y, T, void>, from: number, to
   const span = to - from;
   for (;;) {
     const outer = progressSink;
-    const was = setProgressSink(outer ? (f) => outer(from + span * f) : null);
+    const was = setProgressSink(outer ? (f, c) => outer(from + span * f, c) : null);
     let s: IteratorResult<Y, T>;
     try {
       s = g.next();

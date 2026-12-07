@@ -3,7 +3,8 @@
  * samples and, with the worker, an export never blocks the page (B-EXPORT). Since E2d each export is a sliced job
  * (`JobQueue`, as the analyses of P3b4): the figure and its display list are built in one step, then the writer
  * yields after every item, deflate and row copies yield every chunk, CSV every 2048 rows, and the waits (pdf-lib's
- * load and `save`, the canvas's PNG encoding) park the job, so frames and hover are served between the steps.
+ * load and `save`, the canvas's PNG encoding) park the job, so frames and hover are served between the steps. O3b:
+ * each reports its share and what it counted (items written, rows) for the page's wait (scene/stepsProgress.ts).
  */
 
 import { exportCanvas, plotPngSteps } from '../exporters';
@@ -14,6 +15,8 @@ import { drawDisplayListSteps } from '../scene/canvas';
 import { exportDisplayListSteps } from '../scene/export';
 import type { Ctx2D } from '../render/ctx';
 import type { Steps } from '../scene/steps';
+import { countItems, itemsCounted } from '../scene/stepsProgress';
+import { reportProgress } from './sliced';
 import { displayListSvgSteps } from '../scene/svg';
 import type { CursorState, FigureConfig, ResolvedTrace } from '../types';
 import type { ExportFormat, ExportOpts } from './protocol';
@@ -38,8 +41,9 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
     }
     case 'svg': {
       const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, o.widthPx ?? 960, o.transparentBg, o.isSiteDark);
+      reportProgress(0.2);
       yield;
-      return cut(yield* displayListSvgSteps(list, { measure }), o.limit);
+      return cut(yield* itemsCounted(displayListSvgSteps(list, { measure }), countItems(list.items), 0.2, 1), o.limit);
     }
     case 'pdf':
       return { bytes: yield* plotPdfSteps(traces, figure, cursors, { widthPt: o.widthPt, isSiteDark: o.isSiteDark, xUnit: o.xUnit }) };
@@ -61,9 +65,10 @@ export function* exportJob(traces: ResolvedTrace[], figure: FigureConfig, cursor
       const ctx = canvas.getContext('2d') as Ctx2D | null;
       if (!ctx) throw new Error('Canvas 2D context unavailable for the preview.');
       const { list } = yield* exportDisplayListSteps(traces, figure, cursors, w, o.transparentBg, o.isSiteDark ?? false, { dpr, xUnit: o.xUnit, height: h });
+      reportProgress(0.3);
       yield;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      yield* drawDisplayListSteps(ctx, list);
+      yield* itemsCounted(drawDisplayListSteps(ctx, list), countItems(list.items), 0.3, 1);
       const image = 'transferToImageBitmap' in canvas ? canvas.transferToImageBitmap() : canvas;
       return { image };
     }

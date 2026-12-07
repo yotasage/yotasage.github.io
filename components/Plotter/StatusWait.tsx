@@ -13,7 +13,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import shell from '../../styles/PlotterShell.module.css';
 import { IconX } from './PlotterIcons';
 import { useWaits } from './useWaits';
-import { timeLeftWords, waitWhatText } from './waitWords';
+import { countWords, timeLeftWords, waitWhatText } from './waitWords';
 
 export default function StatusWait({ t, phone = false }: { t: TFunc; phone?: boolean }) {
   const list = useWaits();
@@ -30,7 +30,9 @@ export default function StatusWait({ t, phone = false }: { t: TFunc; phone?: boo
   const shown = shownWaits(list, at);
   const top = shown[0];
   if (!top) return null;
-  const what = waitWhatText(t, top.what);
+  const what = waitWhatText(t, top.what, top.progress.count);
+  // O3b: what it counted ("12.0 MB of 40.0 MB", "2.10 M of 10.0 M rows").
+  const counted = countWords(t, top.progress.count);
   const done = top.progress.done;
   const pct = done === null ? null : Math.floor(done * 100);
   const left = estimateTimeLeft(top.progress, at);
@@ -57,14 +59,16 @@ export default function StatusWait({ t, phone = false }: { t: TFunc; phone?: boo
       data-left={leftText ?? ''}
       data-count={shown.length}
       data-kinds={shown.map((w) => w.what.kind).join(' ')}
-      title={[what, pct !== null ? t('plotter.job.percent', { pct }) : '', leftText ?? ''].filter(Boolean).join(' · ')}
+      data-count-text={counted ?? ''}
+      title={[what, counted ?? '', pct !== null ? t('plotter.job.percent', { pct }) : '', leftText ?? ''].filter(Boolean).join(' · ')}
     >
       {done === null ? <progress className={shell.statusWaitBar} aria-hidden="true" /> : <progress className={shell.statusWaitBar} aria-hidden="true" max={1} value={done} />}
       <span className={shell.statusWaitWhat} role="status" data-testid="plotter-status-wait-what">{what}…</span>
+      {counted && !phone && <span className={shell.statusWaitNum} data-testid="plotter-status-wait-count">{counted}</span>}
       {pct !== null && <span className={shell.statusWaitNum} data-testid="plotter-status-wait-pct">{t('plotter.job.percent', { pct })}</span>}
       {leftText && !phone && <span className={shell.statusWaitNum} data-testid="plotter-status-wait-left">{leftText}</span>}
       {others.length > 0 && (
-        <span className={shell.statusWaitNum} data-testid="plotter-status-wait-more" title={t('plotter.wait.moreTip', { list: others.map((w) => waitWhatText(t, w.what)).join('; ') })}>
+        <span className={shell.statusWaitNum} data-testid="plotter-status-wait-more" title={t('plotter.wait.moreTip', { list: others.map((w) => waitWhatText(t, w.what, w.progress.count)).join('; ') })}>
           {t('plotter.wait.more', { n: others.length })}
         </span>
       )}

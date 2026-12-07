@@ -75,6 +75,22 @@
   min-width: 0;
 }
 
+/* O3b: a busy note with its own Cancel beside it (the Export dialog). */
+.busyRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.busyRow > .busy {
+  flex: 1 1 auto;
+}
+
+.busyRow:has(> .busy[data-shown='false']) {
+  visibility: hidden;
+}
+
 .busyText {
   display: flex;
   flex-wrap: wrap;

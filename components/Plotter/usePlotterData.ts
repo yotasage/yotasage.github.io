@@ -11,6 +11,7 @@ import { getPrecisionSetting } from '../../lib/plotter/data/precision';
 import type { ChannelShell, DatasetShell } from '../../lib/plotter/data/shell';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { FileLoader } from './fileLoad';
+import { waits } from '../../lib/plotter/waits';
 import { loadErrorText } from './loadErrors';
 import { useRecentFiles } from './recentFiles';
 import type { PlotHostLink } from './usePlotHost';
@@ -118,6 +119,8 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
     async (file: File) => {
       setParseError(null);
       setIsBusy(true);
+      // O3b: a wait without a share (the file's text, then one parse on the page).
+      const wait = waits.begin({ kind: 'workspaceOpen', name: file.name, bytes: file.size });
       try {
         const { repairs } = await sess.loadWorkspaceText(await file.text());
         setStartAsked(false);
@@ -126,6 +129,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       } catch (err) {
         setParseError(loadErrorText(err, t, 'Invalid workspace file.'));
       } finally {
+        wait.end();
         setIsBusy(false);
       }
     },
@@ -210,6 +214,8 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
     async (text: string, filename: string, mapping: CsvMappingConfig) => {
       setParseError(null);
       setIsBusy(true);
+      // O3b: the mapped file is read whole in one call of the core: a wait without a share.
+      const wait = waits.begin({ kind: 'parse', name: filename, bytes: text.length });
       try {
         const shell = await plotHost.load(filename, text, { precision: getPrecisionSetting(), csvMapping: mapping });
         void recent.add(shell, filename, text.length);
@@ -219,6 +225,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       } catch (err) {
         setParseError(loadErrorText(err, t, 'CSV mapping failed.'));
       } finally {
+        wait.end();
         setIsBusy(false);
       }
     },

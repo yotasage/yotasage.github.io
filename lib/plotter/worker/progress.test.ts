@@ -1,6 +1,7 @@
 // O3: every analysis job of the data core reports its share done through JobQueue.onProgress (jobProgress replies):
-// never going back, many times over a long job, to 85 % or more before its result (the last slice may hold the
-// rest), and rising with the time taken (between 15 % and 85 % at half the job's time, so the page's time-left
+// never going back, many times over a long job, counted to 85 % or more by the time it finishes (the share the job
+// itself reported, not the last throttled report: on a fast machine the last 2 ms slice may hold a fifth of a short
+// job, O3b), and rising with the time taken (between 15 % and 85 % at half the job's time, so the page's time-left
 // estimate is not far off). Also the formula's share by its tokens.
 
 import assert from 'node:assert/strict';
@@ -38,7 +39,7 @@ function trace(id: string, values: Float32Array, unit = 'V'): ResolvedTrace {
 const EYE = { uiPeriod: 100e-6, uiSpan: 2, triggerOffset: 0, threshold: null, mask: { enabled: true, marginX: 0.2, marginY: 0.2, place: 'opening' } } as unknown as EyeConfig;
 
 /** Runs the job on a queue with the real clock and 2 ms slices; the reports with their times and the time taken. */
-function run(key: Omit<AnalysisKey, 'dataRev'>, tr: ResolvedTrace, ref?: ResolvedTrace): { seen: Array<{ done: number; at: number }>; ms: number; value: unknown } {
+function run(key: Omit<AnalysisKey, 'dataRev'>, tr: ResolvedTrace, ref?: ResolvedTrace): { seen: Array<{ done: number; at: number }>; ms: number; value: unknown; final: number } {
   const q = new JobQueue(() => performance.now(), 2, 4, 0.5);
   const seen: Array<{ done: number; at: number }> = [];
   const t0 = performance.now();
@@ -51,7 +52,7 @@ function run(key: Omit<AnalysisKey, 'dataRev'>, tr: ResolvedTrace, ref?: Resolve
   q.start(9, null, analysisJob({ key: { ...key, dataRev: 0 }, trace: tr, ref }), (v) => ((finished = true), (value = v)), (e) => assert.fail(String(e)));
   for (let i = 0; i < 2_000_000 && !finished; i++) q.slice();
   assert.ok(finished, `${key.kind}: finished`);
-  return { seen, ms: performance.now() - t0, value };
+  return { seen, ms: performance.now() - t0, value, final: q.finishedProgress };
 }
 
 // rangeY and peaks scan in steps of COPY_CHUNK (2^17) samples, so on these 400 000 samples they report only a few
@@ -86,26 +87,28 @@ test('O3: every analysis kind reports a share done that never goes back, rises w
       let tr = trace('a', square(N));
       let ref: ResolvedTrace | undefined = k.ref ? trace('b', square(N)) : undefined;
       if (k.key.kind === 'bodeMargins') {
-        const g = new Float32Array(N);
-        const p = new Float32Array(N);
-        for (let i = 0; i < N; i++) {
-          g[i] = 20 - (40 * i) / N;
-          p[i] = -90 - (150 * i) / N;
+        // Five times the samples: its scans are so quick that 400 000 samples took 7 ms, three 2 ms slices (O3b).
+        const n = 5 * N;
+        const g = new Float32Array(n);
+        const p = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          g[i] = 20 - (40 * i) / n;
+          p[i] = -90 - (150 * i) / n;
         }
         tr = trace('g', g, 'dB');
         ref = trace('p', p, 'deg');
       }
-      const { seen, ms } = run(k.key, tr, ref);
+      const { seen, ms, final } = run(k.key, tr, ref);
       for (let i = 1; i < seen.length; i++) if (!(seen[i].done > seen[i - 1].done)) problems.push(`${k.name}: went back at ${i}`);
       const last = seen[seen.length - 1]?.done ?? 0;
       const mid = seen.filter((s) => s.at <= ms / 2).pop()?.done ?? 0;
-      t.diagnostic(`${k.name}: ${seen.length} reports over ${ms.toFixed(0)} ms, ${mid.toFixed(2)} at half the time, last ${last.toFixed(3)}`);
+      t.diagnostic(`${k.name}: ${seen.length} reports over ${ms.toFixed(0)} ms, ${mid.toFixed(2)} at half the time, last ${last.toFixed(3)}, final ${final.toFixed(3)}`);
       if (k.coarse) {
         if (seen.length < 1) problems.push(`${k.name}: no report`);
         continue;
       }
       if (seen.length < 5) problems.push(`${k.name}: ${seen.length} reports over ${ms.toFixed(0)} ms`);
-      if (!(last >= 0.85 && last <= 1)) problems.push(`${k.name}: last ${last}`);
+      if (!(final >= 0.85 && final <= 1 && last <= final)) problems.push(`${k.name}: final ${final}, last report ${last}`);
       // Rising with the time taken: the share at half the job's time is not far from a half.
       if (!(mid >= 0.15 && mid <= 0.85)) problems.push(`${k.name}: ${mid.toFixed(2)} at half the time (${ms.toFixed(0)} ms)`);
     }

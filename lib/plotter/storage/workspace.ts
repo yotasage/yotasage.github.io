@@ -15,6 +15,7 @@ import type { PlotDataset } from '../data/dataset';
 import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject } from '../validate';
 import { DatasetStore, type Pause } from './datasets';
 import { SESSIONS, type KvStore } from './kv';
+import type { ProgressCount } from '../worker/sliced';
 import { LEGACY_IDB_KEY, legacyWorkspace, type StoredWorkspace } from './migrate';
 
 export const WORKSPACE_KEY = 'workspace';
@@ -168,7 +169,7 @@ export class WorkspaceStore {
    * when the native form is damaged (a manifest or chunk missing, a chunk of the wrong size, over the number cap),
    * so the page starts fresh.
    */
-  async restore(legacyTexts: readonly string[] = []): Promise<StoredWorkspace | null> {
+  async restore(legacyTexts: readonly string[] = [], onProgress?: (count: ProgressCount) => void): Promise<StoredWorkspace | null> {
     const kv = await this.store();
     if (kv) {
       const [json, legacy] = await Promise.all([kv.get(SESSIONS, WORKSPACE_KEY), kv.get(SESSIONS, LEGACY_IDB_KEY)]);
@@ -180,7 +181,18 @@ export class WorkspaceStore {
         );
         const budget = { left: WORKSPACE_LIMITS.maxNumbers };
         const datasets: unknown[] = [];
-        for (const k of keys) datasets.push(await this.datasets.read(kv, k, budget));
+        // O3b: the bytes to read (from the manifests) first, then the bytes read as each batch of chunks arrives.
+        let of = 0;
+        if (onProgress) for (const k of keys) of += await this.datasets.storedBytes(kv, k);
+        const count: ProgressCount = { n: 0, of, unit: 'bytes', sets: keys.length };
+        const onBytes = onProgress
+          ? (b: number) => {
+              count.n = Math.min(of, count.n + b);
+              onProgress({ ...count });
+            }
+          : undefined;
+        if (onProgress) onProgress({ ...count });
+        for (const k of keys) datasets.push(await this.datasets.read(kv, k, budget, onBytes));
         this.lastSetKey = keys.join('\n');
         this.lastKeys = keys;
         return { form: 'native', value: { ...value, datasets: [] }, datasets, keys };

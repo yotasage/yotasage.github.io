@@ -27,6 +27,24 @@ export interface WaitWhat {
   model?: string;
   /** A name: the formula trace's label, a file's name. */
   name?: string;
+  /** O3b: a file's bytes (with its pair's data file), the files read as one (an RTB pair: 2), the format of an export. */
+  bytes?: number;
+  files?: number;
+  format?: string;
+  /** O3b: the file's place among the files opened together, and their count. */
+  index?: number;
+  count?: number;
+}
+
+/**
+ * O3b: what a wait has counted with its share ("rows 2.1 M of 10 M", "page items 1 200 of 4 800", "12 of 40 MB"): `n`
+ * of `of` in `unit`; `sets` the datasets of an autosave restore (the core's `ProgressCount`).
+ */
+export interface WaitCount {
+  n: number;
+  of: number;
+  unit: 'bytes' | 'rows' | 'items' | 'datasets';
+  sets?: number;
 }
 
 /**
@@ -40,6 +58,8 @@ export interface WaitProgress {
   at?: number;
   firstAt?: number;
   firstDone?: number;
+  /** O3b: what was counted with the last share. */
+  count?: WaitCount;
 }
 
 /** A wait as the registry lists it (a snapshot: a new object on each change). */
@@ -53,8 +73,8 @@ export interface Wait {
 
 export interface WaitHandle {
   readonly id: number;
-  /** The share done (0–1), or null while not countable; ignored after `end`. */
-  progress(done: number | null): void;
+  /** The share done (0–1), or null while not countable, with what was counted (O3b); ignored after `end`. */
+  progress(done: number | null, count?: WaitCount): void;
   /** Removes the wait (finished, failed or cancelled); safe to call twice. */
   end(): void;
   /** The progress as last reported (for a result place that shows the same wait). */
@@ -67,11 +87,12 @@ export interface WaitHandle {
 export const SHOW_AFTER_MS = 150;
 
 /** The progress after a report of `done` at `now`. */
-export function advance(p: WaitProgress, done: number | null, now: number): WaitProgress {
-  if (done === null) return { done: null, startedAt: p.startedAt };
+export function advance(p: WaitProgress, done: number | null, now: number, count?: WaitCount): WaitProgress {
+  const c = count ? { count } : {};
+  if (done === null) return { done: null, startedAt: p.startedAt, ...c };
   const d = Math.min(1, Math.max(0, done));
-  if (p.firstAt === undefined || p.firstDone === undefined || p.done === null) return { done: d, startedAt: p.startedAt, at: now, firstAt: now, firstDone: d };
-  return { done: Math.max(p.done, d), startedAt: p.startedAt, at: now, firstAt: p.firstAt, firstDone: p.firstDone };
+  if (p.firstAt === undefined || p.firstDone === undefined || p.done === null) return { done: d, startedAt: p.startedAt, at: now, firstAt: now, firstDone: d, ...c };
+  return { done: Math.max(p.done, d), startedAt: p.startedAt, at: now, firstAt: p.firstAt, firstDone: p.firstDone, ...c };
 }
 
 interface Entry {
@@ -102,9 +123,9 @@ export class WaitRegistry {
     let last = entry.wait.progress;
     return {
       id,
-      progress: (done) => {
+      progress: (done, count) => {
         if (ended) return;
-        last = advance(last, done, this.now());
+        last = advance(last, done, this.now(), count);
         entry.wait = { ...entry.wait, progress: last };
         this.changed();
       },

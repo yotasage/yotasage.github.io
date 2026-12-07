@@ -12,13 +12,10 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/PlotterLoad.module.css';
 import type { FileLoader, LoadFailure, LoadPreview, LoaderState, RereadOffer } from './fileLoad';
 import { RawSamplesForm } from './RawSamplesForm';
+import { bytesText, timeLeftText } from './waitWords';
+import { useWaitClock } from './JobBusy';
 
-/** Bytes as kB, MB or GB with three figures. */
-export function bytesText(n: number): string {
-  if (n < 1e3) return `${n} B`;
-  const [v, u] = n < 1e6 ? [n / 1e3, 'kB'] : n < 1e9 ? [n / 1e6, 'MB'] : [n / 1e9, 'GB'];
-  return `${v.toFixed(v < 10 ? 1 : 0)} ${u}`;
-}
+export { bytesText };
 
 function drawPreview(canvas: HTMLCanvasElement, p: LoadPreview, colors: string[]): void {
   const dpr = window.devicePixelRatio || 1;
@@ -62,8 +59,11 @@ function Progress({ loader, s, colors, t }: { loader: FileLoader; s: NonNullable
   useEffect(() => {
     if (ref.current && s.preview) drawPreview(ref.current, s.preview, colors);
   }, [s.preview, colors]);
+  // O3b: laid out at once but shown after the wait's first 150 ms (a short read shows nothing), with the time left.
+  const { shown, now } = useWaitClock(s.progress.startedAt);
+  const left = timeLeftText(t, s.progress, now);
   return (
-    <section className={styles.card} data-testid="plotter-load-progress" aria-label={t('plotter.load.reading', { name: s.name })}>
+    <section className={styles.card} data-testid="plotter-load-progress" data-shown={shown ? 'true' : 'false'} data-left={left ?? ''} aria-label={t('plotter.load.reading', { name: s.name })}>
       <div className={styles.head}>
         <span className={styles.name} title={s.name}>
           {t('plotter.load.reading', { name: s.name })}
@@ -75,6 +75,7 @@ function Progress({ loader, s, colors, t }: { loader: FileLoader; s: NonNullable
       <div className={styles.row}>
         <span className={styles.meta} data-testid="plotter-load-bytes" aria-live="polite">
           {t('plotter.load.bytes', { read: bytesText(s.bytes), total: bytesText(s.total) })} · {t('plotter.load.rows', { rows: s.rows.toLocaleString() })}
+          {left && <span data-testid="plotter-load-left"> · {left}</span>}
         </span>
         <button type="button" className={styles.btn} data-testid="plotter-load-cancel" onClick={() => loader.cancel()}>
           {t('plotter.load.cancel')}

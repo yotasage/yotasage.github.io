@@ -27,6 +27,11 @@
   gap: 0.45rem;
 }
 
+/* O3b: a read's card is laid out at once but shown after 150 ms, so a short read shows nothing. */
+.card[data-shown='false'] {
+  visibility: hidden;
+}
+
 .error {
   border-color: var(--pl-bad);
 }

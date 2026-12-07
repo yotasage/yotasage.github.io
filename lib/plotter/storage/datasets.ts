@@ -139,7 +139,7 @@ export class DatasetStore {
     return bytes;
   }
 
-  private async readArray(kv: KvStore, r: ArrayRef, budget: { left: number }): Promise<Values> {
+  private async readArray(kv: KvStore, r: ArrayRef, budget: { left: number }, onBytes?: (bytes: number) => void): Promise<Values> {
     budget.left -= r.n;
     if (budget.left < 0) throw new Error('autosave larger than a workspace may be');
     const out = arrayFor(r);
@@ -149,6 +149,7 @@ export class DatasetStore {
       const got = await kv.getChunks(r.$a, c0, c1);
       if (got.length !== c1 - c0 + 1) throw new Error('autosave chunk missing');
       for (let i = 0; i < got.length; i++) putChunk(out, r, c0 + i, got[i]);
+      onBytes?.((Math.min(r.n, (c1 + 1) * CHUNK) - c0 * CHUNK) * (r.t === 'f32' ? 4 : 8));
     }
     this.arrayKeys.set(out, r.$a);
     return out;
@@ -159,7 +160,7 @@ export class DatasetStore {
    * `checkDataset`). Throws when the manifest or a chunk is missing or a chunk has the wrong size, or when the arrays
    * pass `budget.left` numbers.
    */
-  async read(kv: KvStore, key: string, budget: { left: number }): Promise<Record<string, unknown>> {
+  async read(kv: KvStore, key: string, budget: { left: number }, onBytes?: (bytes: number) => void): Promise<Record<string, unknown>> {
     const m = await kv.get(DATASETS, key);
     if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error('autosave dataset missing');
     const o = m as Record<string, unknown>;
@@ -167,7 +168,7 @@ export class DatasetStore {
     const fill = async (holder: Record<string, unknown>, field: string) => {
       const r = Object.prototype.hasOwnProperty.call(holder, field) ? holder[field] : undefined;
       if (!isRef(r)) return;
-      holder[field] = await this.readArray(kv, r, budget);
+      holder[field] = await this.readArray(kv, r, budget, onBytes);
       used.push(r.$a);
     };
     await fill(o, 'x');
@@ -182,6 +183,19 @@ export class DatasetStore {
     this.stored.set(key, used);
     for (const a of used) this.storedArrays.add(a);
     return o;
+  }
+
+  /** O3b: the bytes of the arrays the manifest under `key` references (0 when it is missing), for a restore's progress. */
+  async storedBytes(kv: KvStore, key: string): Promise<number> {
+    const m = await kv.get(DATASETS, key);
+    if (!m || typeof m !== 'object') return 0;
+    const o = m as Record<string, unknown>;
+    const size = (r: unknown) => (isRef(r) ? r.n * (r.t === 'f32' ? 4 : 8) : 0);
+    let bytes = size(o.x);
+    for (const ch of Array.isArray(o.channels) ? (o.channels as Array<Record<string, unknown> | null>) : []) {
+      bytes += size(ch?.values) + size((ch?.digital as Record<string, unknown> | undefined)?.times);
+    }
+    return bytes;
   }
 
   /**

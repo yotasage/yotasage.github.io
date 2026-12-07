@@ -18,15 +18,22 @@ export function analysisWhat(traces: readonly TraceConfig[] | undefined, key: { 
   return what;
 }
 
-/** Runs `run` (a core job; it passes its job number to `onJob`) as wait `what`, its share from `jobProgress`. */
-export async function withWait<T>(host: DataHost | null, what: WaitWhat, run: (onJob: (job: number) => void) => Promise<T>): Promise<T> {
-  const w = waits.begin(what);
-  let jobNo = 0;
-  const off = host?.on('jobProgress', (m) => {
-    if (m.job === jobNo) w.progress(m.done);
-  });
+/**
+ * Runs `run` (a core job; it passes its job number to `onJob`) as wait `what`, its share and count from `jobProgress`
+ * (O3b: heard from the host that posts the job, so a job asked before the host is open, the autosave's restore, counts
+ * too). With `cancel` (O3b: exports) the status line can cancel it; the job then rejects with `code` 'cancelled'.
+ */
+export async function withWait<T>(host: () => DataHost | null, what: WaitWhat, run: (onJob: (job: number) => void) => Promise<T>, cancel?: (job: number) => void): Promise<T> {
+  let jobNo = -1;
+  const w = waits.begin(what, cancel ? { cancel: () => cancel(jobNo) } : {});
+  let off: (() => void) | undefined;
   try {
-    return await run((j) => (jobNo = j));
+    return await run((j) => {
+      jobNo = j;
+      off ??= host()?.on('jobProgress', (m) => {
+        if (m.job === jobNo) w.progress(m.done, m.count);
+      });
+    });
   } finally {
     off?.();
     w.end();

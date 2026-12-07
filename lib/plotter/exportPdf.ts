@@ -10,6 +10,8 @@ import { type CursorState, type FigureConfig, type ResolvedTrace, type SiteShade
 import { exportDisplayListSteps } from './scene/export';
 import { type PdfLib, PdfFonts, writeDisplayListPdfSteps } from './scene/pdf';
 import { type Steps, awaitStep, runStepsAsync } from './scene/steps';
+import { countItems, itemsCounted } from './scene/stepsProgress';
+import { reportProgress } from './worker/sliced';
 
 /** Points per figure unit (a CSS pixel). */
 export const PDF_PT_PER_UNIT = 0.75;
@@ -54,16 +56,22 @@ function* warmFonts(lib: PdfLib, family: string): Steps<void> {
   }
 }
 
+/** O3b: the PDF job's share after pdf-lib and the fonts, after the figure, and after its items (the save is the rest). */
+const PDF_SHARE = [0.05, 0.15, 0.85] as const;
+
 /** `exportPlotPdf` as steps (E2d): pdf-lib and the document waited for, the list, one item per step, then `save` in
  *  ticks of 20 objects (pdf-lib's own `objectsPerTick`). */
 export function* plotPdfSteps(traces: ResolvedTrace[], figure: FigureConfig, cursors: CursorState, opts: PdfExportOptions = {}): Steps<Uint8Array> {
+  // O3b: the job's share by its parts (stepsProgress.ts): pdf-lib and the fonts, the figure, its items, the save.
   const lib = opts.pdfLib ?? (yield* awaitStep(import('@cantoo/pdf-lib')));
   const widthPt = opts.widthPt !== undefined && Number.isFinite(opts.widthPt) && opts.widthPt > 0 ? opts.widthPt : 792;
   const doc = yield* awaitStep(lib.PDFDocument.create());
   yield* warmFonts(lib, resolvePlotTheme(figure.theme, opts.isSiteDark ?? false).fontFamily);
+  reportProgress(PDF_SHARE[0]);
   const fonts = new PdfFonts(doc, lib);
   const { list } = yield* exportDisplayListSteps(traces, figure, cursors, widthPt / PDF_PT_PER_UNIT, false, opts.isSiteDark ?? false, { measure: fonts.measure, xUnit: opts.xUnit });
+  reportProgress(PDF_SHARE[1]);
   yield;
-  yield* writeDisplayListPdfSteps(doc, list, fonts, PDF_PT_PER_UNIT);
+  yield* itemsCounted(writeDisplayListPdfSteps(doc, list, fonts, PDF_PT_PER_UNIT), countItems(list.items), PDF_SHARE[1], PDF_SHARE[2]);
   return yield* awaitStep(doc.save({ objectsPerTick: 20 }));
 }

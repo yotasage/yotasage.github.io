@@ -456,13 +456,13 @@ export class PlotHostLink {
    * Throws the evaluator's error (its message is shown).
    */
   async formula(expression: string, datasetId: string, datasetIds: string[], store: { channelId: string; name: string; unit: string }): Promise<DatasetShell> {
-    await withWait(this.host, { kind: 'formula', name: store.name }, (on) => this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result', on));
+    await withWait(() => this.host, { kind: 'formula', name: store.name }, (on) => this.job({ type: 'formula', expression, datasetId, datasetIds, store }, 'result', on));
     return this.shell(datasetId);
   }
 
   /** Adds the digital dataset sliced from analog trace `traceId` in the core (P3c3a); resolves with the page's copy. */
   async sliceDigital(traceId: string, datasetId: string, channelId: string): Promise<DatasetShell> {
-    await withWait(this.host, analysisWhat(this.doc?.traces, { kind: 'slice', traceId }), (on) => this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result', on));
+    await withWait(() => this.host, analysisWhat(this.doc?.traces, { kind: 'slice', traceId }), (on) => this.job({ type: 'sliceDigital', traceId, datasetId, channelId }, 'result', on));
     return this.shell(datasetId);
   }
 
@@ -500,7 +500,9 @@ export class PlotHostLink {
   /** An export run by the core over its traces (`export`): the figure with its view, as the page shows it. */
   async exportRun(format: ExportFormat, figure: FigureConfig, cursors: CursorState, opts: ExportOpts): Promise<Extract<Reply, { type: 'exported' }>> {
     const split = splitFigureView(figure);
-    return this.job({ type: 'export', format, figure: split.figure, view: finiteView(split.view), cursors, opts }, 'exported');
+    // O3b: a wait with its share and count; an export to a file can be cancelled (the preview is asked again instead).
+    const msg = { type: 'export', format, figure: split.figure, view: finiteView(split.view), cursors, opts };
+    return withWait(() => this.host, { kind: format === 'preview' ? 'preview' : 'export', format }, (on) => this.job(msg, 'exported', on), format === 'preview' ? undefined : (j) => this.cancelJob(j));
   }
 
   /** The FFT tool's payload of a trace over `range` (`fftHandoff`: every sample, or decimated to `reduceTo`; an uneven axis at `resampleRate` per X unit; O1e: `others` as further columns, `pair`: P and N), for `FftSender`. */
@@ -564,7 +566,7 @@ export class PlotHostLink {
         // Storage refused: nothing to post.
       }
     }
-    const r = await this.job({ type: 'store.restore', legacy: legacy.slice(0, 2) }, 'restored');
+    const r = await withWait(() => this.host, { kind: 'restore' }, (on) => this.job({ type: 'store.restore', legacy: legacy.slice(0, 2) }, 'restored', on));
     if (r.json === null) return null;
     const datasets: DatasetShell[] = [];
     for (const id of r.datasetIds) datasets.push(await this.shell(id));
@@ -832,6 +834,8 @@ declare global {
       revs: () => { posted: number; shown: number; eyeComplete: boolean };
       /** O2e: the data core's longest drain (ms) since the last call. */
       coreLongest: () => number;
+      /** O3b: a slow machine for the waits' checks (every core job step and read pause takes `ms` more). */
+      slow: (ms: number) => void;
     };
   }
 }
@@ -855,6 +859,7 @@ export function usePlotHost(): PlotHostLink {
         domains: () => link.shownDomains(),
         revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown, eyeComplete: link.eyeShownComplete }),
         coreLongest: () => link.eyePrep.takeLongest(),
+        slow: (ms) => link.host?.post({ v: PROTOCOL_VERSION, type: 'slow', ms }),
       };
     });
     return () => {
