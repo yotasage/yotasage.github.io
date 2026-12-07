@@ -88,6 +88,16 @@ Asked by the owner after trying the plotter (2026-12-07); no rush: run it where 
 
 **Done when:** each item has a ui check (EN and NB), item 1 over view and full range for one and all traces (Y limits match the data's min/max with the usual margin), item 3 on the owner's committed RTB excerpts; `npm run verify` passes.
 
+### O2: Edge and period counter; the eye's unit interval (owner, 2026-12-07; engine + page)
+
+Asked while measuring the owner's RTB captures WFMSS16 (C3), WFMSS17 (C4) and C3 − C4 (50 kHz, 400 periods in 8 ms):
+
+1. **Edge counter calculator**: count rising and/or falling edges of any trace (formula traces such as C3 − C4 included) over the view, the whole trace or A–B, with either one threshold plus a margin (hysteresis band) or a high and a low threshold (Schmitt); results: rising and falling edges, complete periods, mean/median/min/max period and its spread, frequency, duty cycle, and the edge times as a list to copy; in the dock's Calculator (or a tab beside it), sliced in the data core for 10 M samples; EN and NB.
+2. **Estimates without settings**: the same counts with automatic thresholds (the 5 %/95 % levels, midpoint, 10 % hysteresis) in the Statistics tab, and between cursors A and B in the cursor/scope measurements.
+3. **The eye's unit interval**: the eye shows nothing useful unless its UI equals the signal's period, and the owner could not find the setting (2026-12-07). The eye defaults its UI to the trace's measured period (from item 1's median rising-edge period) when it opens, offers "Use measured period" and "Align to an edge" (trigger offset at a rising edge), and says when the UI does not match (edges smeared across the eye).
+
+**Done when:** on the owner's WFMSS16, WFMSS17 and their difference (read by exact path in the harness, skipped where missing) the counts equal an independent count (rising 400, 399 and 400 with the auto thresholds, 2026-12-07); a generated square wave with known edges and noise counts exactly with hysteresis and over-counts without; the eye of WFMSS16 opened with defaults shows one clean period; `npm run verify` passes.
+
 ### E2: Exporters on the description; parity (engine)
 
 SVG, PDF, PNG from the display list; TikZ and matplotlib from the semantic figure; scientific fits and residuals, insets, fills, decoders, all cursors, eye heatmaps, outside legends, arrowheads, text box styling (F19). The parity matrix test: every feature × every format. From P3c3b: exports run in the data worker but in one go (up to ~234 ms on `gen-10M-4ch`), so hover and frames wait; run them as sliced jobs like the analyses (P3b4).
