@@ -15,7 +15,7 @@ export interface AnimLimits {
   yLeftLim: Lim | null;
   yRightLim: Lim | null;
   subplotYLimits: Record<number, Lim>;
-  subplotYRightLimits: null;
+  subplotYRightLimits: Record<number, Lim>;
 }
 
 export interface FrameDomains {
@@ -73,20 +73,22 @@ export function lerpDomains(a: FrameDomains, b: FrameDomains, t: number): FrameD
   };
 }
 
-/** Limits naming every analog lane's axes (lane 0 by the figure's limits, every lane by the subplot limits). */
+/** Limits naming every analog lane's axes (lane 0 by the figure's limits, every lane by the subplot limits, left and right). */
 export function limitsOf(d: FrameDomains): AnimLimits {
   const sub: Record<number, Lim> = {};
+  const subR: Record<number, Lim> = {};
   let yLeftLim: Lim | null = null;
   let yRightLim: Lim | null = null;
   for (const s of d.ys) {
     if (s.kind !== 'analog') continue;
     sub[s.index] = [s.left.min, s.left.max];
+    if (s.right) subR[s.index] = [s.right.min, s.right.max];
     if (s.index === 0) {
       yLeftLim = [s.left.min, s.left.max];
       if (s.right) yRightLim = [s.right.min, s.right.max];
     }
   }
-  return { xLim: [d.x.min, d.x.max], yLeftLim, yRightLim, subplotYLimits: sub, subplotYRightLimits: null };
+  return { xLim: [d.x.min, d.x.max], yLeftLim, yRightLim, subplotYLimits: sub, subplotYRightLimits: subR };
 }
 
 /** Width of an axis in its own space (log10 on log axes). */

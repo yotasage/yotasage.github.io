@@ -71,6 +71,21 @@ Each was run once and its output inspected (by S0b; LTspice and sigrok-cli on 20
 
 The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (binary = ASCII to 3e-8); the reader opens the 50 MB file in about 60 ms in Node. The stepped file is read as one run whose time goes back twice (NOTE, N2). No reader takes `.mat`, HDF5, Parquet or TDMS yet (N1): the checks list them as SKIP with what the page does today (it refuses them as text).
 
+## Public test files (N1b-1)
+
+`npm run public` (`fixtures/public.mjs`) downloads the files listed in the committed `fixtures/public-manifest.json` into the git-ignored `fixtures/out/public/<source>/<path>`, each pinned to a commit and checked against its SHA-256 (a mismatch is deleted; a failed download is a SKIP with its URL). They are never committed or served. `npm run check` ("Formats (N1b-1)") detects each by content and expects the format its folder names. The set (46 files, 3.7 MB, 2026-12-07):
+
+| Source (commit) | Licence | Files |
+|---|---|---|
+| `scottprahl/RigolWFM` (18abaf0) | BSD-3-Clause (repository; per-file origin not confirmed) | `tests/files/bin/`: agilent_1–4 (AG10), MSO5000-A, MSO5074-A/B (RG01; the file size field differs from the file's), DHO824-ch1 (RG03), SDS814X-3v0-probe1x (Siglent, `unknown`); `wfm-tek/`: all 6 (`:WFM#003`); `wfm/`: 15 Rigol files (DS1000Z, DS1000E/D, DS1042C, DS1202CA, DS1204B, DS2000, DS2072A, DS4022, DHO824, DHO1074); `trc/`: lecroy_1–4 (`#9` prefix), trace1.000; `rs/rs_rtp_01.Wfm.bin` (R&S RTP data, `unknown`) |
+| `scipy/scipy` (7e70654) | BSD-3-Clause | `scipy/io/matlab/tests/data/`: testdouble_7.4_GLNX86 (v5 LE), testdouble_6.1_SOL2 (v5 BE), testdouble_4.2c_SOL2 (v4, `unknown`), testhdf5_7.4_GLNX86 (v7.3; its text says "MATLAB 7.0 MAT-file") |
+| `apache/parquet-testing` (c2530e4) | Apache-2.0 | `data/`: alltypes_plain, single_nan, encrypt_columns_plaintext_footer (PAR1), encrypt_columns_and_footer (PARE, refused) |
+| `h5py/h5py` (e19c4da) | BSD-3-Clause | `h5py/tests/data_files/`: vlen_string_dset.h5, compound-dtype-complex.h5 |
+
+N1b-2: `npm run check` compares every Keysight/Rigol `.bin` of this set with RigolWFM 1.6.0 (I7, already installed in the user site on 2026-12-07, so no install was made; `check-keysight.mjs`, cache `fixtures/out/keysight-ref.json`). RigolWFM refuses MSO5074-A/B ("malformed concatenated RG01 export"), and so does the plotter. The synthetic `.bin` set (`fixtures/out/keysight/`, 10 files of 3 to 17 kB, written by `npm run fixtures`) covers what this set lacks.
+
+To add a file: list it in the manifest without `sha256`, run `npm run public -- --update` (writes its hash and size) and commit the manifest.
+
 ## Owner's oscilloscope captures (R&S RTB2004)
 
 The owner's own measurements from a Rohde & Schwarz RTB2004 (firmware 02.202), saved on 2026-12-05 in `E:\OneDrive - NTNU\MEAS\` (owner, 2026-12-06). Read them where they are, by exact path, and never copy them into the repo or upload them; never search that folder (CLAUDE.md: OneDrive). The folder's `notes.txt` says what each capture is (channel, connector, test settings).

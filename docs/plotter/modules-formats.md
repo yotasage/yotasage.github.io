@@ -1,0 +1,58 @@
+# Plotter: module map (file formats, N1b–N1c)
+
+Recognition by content and the readers of the scope and data formats of N1 (plan in [milestones-2.md](milestones-2.md),
+research in [notes-N1a.md](notes-N1a.md), steps in [notes-N1b.md](notes-N1b.md)). Linked from [modules.md](modules.md).
+
+## lib/waveforms/
+
+- [detect.ts](../../lib/waveforms/detect.ts) (20.0 kB, N1b-1): `detectFormat(head, tail, size, name)` (the table of
+  notes-N1a §1 in order: HDF5 at 0/512/1024/2048 and MATLAB v7.3 (`MATLAB … MAT-file` text with HDF5 after it),
+  Parquet (`PAR1` at both ends, footer length inside the file; a `PARE` footer refused), TDMS (`TDSm`, version 4712/4713,
+  byte order from the ToC; `TDSh` refused naming the `.tdms`), MATLAB v5 (version and `IM`/`MI`), `AGnn`/`RGnn` `.bin`
+  (waveform count and header size; Keysight's file size must equal the file's, Rigol's is not kept; `03` = 64-bit sizes,
+  family `rigol-dho`), Tektronix `.wfm` (`0F0F`/`F0F0` + `:WFM#00n`), LeCroy (`WAVEDESC` at 0 or after `#9nnnnnnnnn`,
+  `LECROY_n_n`, COMM_ORDER), Tektronix `.isf` (fields up to a `#` block whose count matches the size, `BYT_OR`), Rigol
+  `.wfm` (DS1000Z structure size and model, DS2000/4000/6000 and DS1000B model strings, DS1000E/C blank block and point
+  count, DHO block length and zlib at 36; the last two weak), then WAV, NPY, NPZ (zip named `.npz`), SPICE raw (`Title:`
+  in ASCII or UTF-16), binary (NUL or over 5 % control bytes in the first 4 KiB) → `unknown`, the R&S header, VCD, text).
+  Returns `FormatMatch` (`format`, `family`, `byteOrder`, `offset`, `weak`, `reason`), `unknown`, `ambiguous` (two
+  claims, or a weak magic in a file whose name says another format) or `refused` (`parquet-encrypted`, `tdms-index`).
+  `detectSource` (reads 4 KiB + the last 8 bytes), `READABLE_FORMATS`, `refusesRead`, `FORMAT_NAMES`, `rawGuess`,
+  `RAW_SAMPLE_TYPES`, `FormatError` (`code: 'format'`, `params.problem`: `unsupported`, `unknown`, `ambiguous`,
+  `parquet-encrypted`, `tdms-index`, `raw-options`, `raw-empty`, `damaged` (N1b-2, words `plotter.formats.damaged`); `fixes: 'raw-samples'`, `rawType`, `rawOrder`),
+  `formatError`.
+- [stream/raw.ts](../../lib/waveforms/stream/raw.ts) (6.9 kB, N1b-1): `streamRawSamples` ("Read as raw samples":
+  int8…float64, either byte order, bytes skipped, interleaved channels, interval, `raw · scale + offsetValue`; options
+  checked by `rawOptionsProblem`, channels/rows/bytes caps before allocating, `ColumnSink` exact and lazy, one tight
+  DataView loop per type, a partial last frame left out with a warning; format `raw-samples`), `rawFrames`,
+  `RAW_SAMPLE_BYTES`, `RawSampleOptions`.
+- [stream/keysightBin.ts](../../lib/waveforms/stream/keysightBin.ts) (N1b-2): `readBinLayout` walks the file header, every waveform header (140 or 144 bytes, up to 4096) and data header (12, or 16 with 64-bit sizes) reading only headers, each size checked against the file (`FormatError` `damaged` with `detail`, and the raw-samples offer); RG01 file size ignored; the MSO5074's joined files (144-byte header, samples not ending the file) refused as RigolWFM refuses them. `streamKeysightBin`: the first waveform sets the axis (`t0 + i·dx`, Keysight `t0 = x_origin`, Rigol `−x_origin`), others on another axis or histograms left out with a warning; float32/float64/int16/uint8 buffers into `ColumnSink` (typed-array copies when aligned), peak detect as "max"/"min" traces, digital buffers (uint8, uint16, Rigol float32 logic) as one digital channel per bit (pods D(base+k), not confirmed; EXT only the bits used), segments named "seg n"; format `keysight-bin`.
+- [stream/index.ts](../../lib/waveforms/stream/index.ts): `streamWaveform` runs `options.raw` first, a companion RTB
+  pair next, then `detectSource`: refused, ambiguous, recognised-without-reader and unknown binary files (except RTB
+  data names and `.raw/.npy/.npz/.wav`) throw `formatError`; WAV and NPY are read by content under any name.
+  `ImportFixId` (stream/csv.ts) has `raw-samples`.
+- The data core: `LoadInput.raw` (worker/load.ts), the `load` request's `raw` (protocol.ts), checked in
+  `checkRequest.ts` (type, byte order, offset, channels 1–4096, interval > 0, finite scale and offset).
+
+## The page
+
+- [RawSamplesForm.tsx](../../components/Plotter/RawSamplesForm.tsx) (4.8 kB, N1b-1): the form in the import error card
+  (`plotter-raw-form`; `plotter-raw-type`, `-order`, `-offset`, `-channels`, `-interval`, `-scale`, the frame count
+  `plotter-raw-frames`, `plotter-raw-read`), first values from `params.rawType`/`rawOrder`; `FileLoader.readRaw`
+  (fileLoad.ts) reads the file again with `raw` (kept for a re-read at another precision). `LoadPanel.tsx` shows
+  `plotter.formats.<problem>` for a `format` failure (`data-problem` on `plotter-load-message`) and the form when
+  `fixes` has `raw-samples`. Styles `.raw*` in `styles/PlotterLoad.module.css` (tokens only; the site's
+  `components/UI/Fields.tsx` was not used: its CSS module is the site's card style, not the plotter's tokens).
+- Words: [lib/ui/i18n/plotterFormats.ts](../../lib/ui/i18n/plotterFormats.ts) (`plotter.formats.*`, EN and NB),
+  registered by `lib/ui/i18nRegister/plotterFormats.ts` when the form's module loads (the load panel's chunk).
+
+## Tests and harness
+
+- [detect.test.ts](../../lib/waveforms/detect.test.ts) (7 tests): every row on synthetic headers with the endianness
+  variants and the rejected near-misses, the formats read before, `formatError`, and `streamWaveform` refusing binary.
+- [stream/keysightBin.test.ts](../../lib/waveforms/stream/keysightBin.test.ts) (3 tests): AG01/AG03/AG10/RG01/RG03 at random chunks and every precision; peak, pods, EXT, segments, codes, another axis and `loadDataset`; hostile sizes refused after reading only headers.
+- [stream/raw.test.ts](../../lib/waveforms/stream/raw.test.ts) (4 tests): 8 types × 2 orders × (1 ch, 3 ch with a
+  header) × f64/f32 with random chunks; partial frame; bad settings; caps on a 1 TiB source before any read; the
+  request check.
+- Harness: `fixtures/public-manifest.json`, `fixtures/public.mjs` (`npm run public`), `check-formats.mjs` (in
+  `npm run check`), `ui-formats.mjs` (areas `formats`, `formatsnb`); see modules-harness.md and modules-harness-ui.md.

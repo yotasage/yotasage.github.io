@@ -19,7 +19,7 @@ import type { SiteShade, CursorSnapMode, CursorState, FigureConfig, TraceConfig 
 import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../validate';
 import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoff';
 import { RECENT_LIMITS, checkRecentInfos, type RecentInfo } from '../storage/recent';
-import type { BadLinePolicy, Delimiter } from '../../waveforms/stream';
+import type { BadLinePolicy, Delimiter, RawSampleOptions } from '../../waveforms/stream';
 
 
 export const PROTOCOL_VERSION = 1;
@@ -41,8 +41,9 @@ export const PROTOCOL_LIMITS = Object.freeze({
   maxSeriesTraces: 64,
 });
 
-export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote';
-export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote'];
+/** O1a: `yFit` / `yFitLog` the Y bounds a Fit Y reads (log: smallest positive), `timing` how the trace's times are spaced; O1b: `sendPlan` what Send to FFT sends over the range. */
+export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan';
+export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan'];
 
 /**
  * Where a search starts (P3c3a): `edge` looks right of `x` for the next `edge` crossing of the range's mid level,
@@ -148,6 +149,8 @@ export type Request =
       maxArrayBytes?: number;
       /** N1r: the other file of an R&S RTB2000 header and data pair (`pairRtbFiles`), bytes or a file. */
       companion?: { name: string; data: ArrayBuffer | Blob };
+      /** N1b-1: read as raw samples with the import error card's settings. */
+      raw?: RawSampleOptions;
     }
   | {
       v: number;

@@ -45,6 +45,7 @@ import { useCanvasKeyboard } from './useCanvasKeyboard';
 import { useItemTextEdit } from './useItemTextEdit';
 import { useRegisterActions, type PlotActionsRef } from './usePlotKeys';
 import { usePlotWheel } from './usePlotWheel';
+import { useFitY } from './useFitY';
 import type { PlotHostLink } from './usePlotHost';
 import { hoverAt, markerAt, presentMoved, snapPointOf } from './pointerHover';
 import type { StageHistory } from './usePlotterSession';
@@ -94,6 +95,8 @@ interface PlotCanvasStageProps {
   actions: PlotActionsRef;
   /** A plain wheel over the plot (D38): the status line shows how to zoom and pan. */
   onWheelHint: () => void;
+  /** A short status line note by its i18n key (O1a: nothing to fit). */
+  onNotice?: (key: string) => void;
   onDropFiles: (files: FileList | File[]) => void;
   onPinPeaks: () => void;
   onShadeAB: () => void;
@@ -148,6 +151,7 @@ export default function PlotCanvasStage({
   onOpenShortcuts,
   actions,
   onWheelHint,
+  onNotice,
   onDropFiles,
   onPinPeaks,
   onShadeAB,
@@ -499,7 +503,9 @@ export default function PlotCanvasStage({
     onJumpMarkerExtremum(selectedItem.id, dir, kind);
   };
   const spaceFrom = useRef<InteractionTool | null>(null);
+  const fitY = useFitY({ plotHost, traces, activeTrace, figure, layoutRef, onSetView: history.onSetView, onNotice });
   useRegisterActions(actions, {
+    ...fitY,
     'tool.cursors': () => setTool('cursors'),
     'tool.zoom': () => setTool('zoom'),
     'tool.pan': () => setTool('pan'),

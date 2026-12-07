@@ -86,6 +86,8 @@ export interface StageHistory {
   onRedo: () => void;
   onZoomBack: () => void;
   onZoomForward: () => void;
+  /** A view jump (animated, one zoom history entry): O1a's Fit Y. */
+  onSetView: (view: Partial<FigureView>) => void;
   /** "Undone: …" / "Redone: …" for 2 s after Undo or Redo (D37). */
   status: string | null;
   /** Items to outline for 150 ms after Undo or Redo (empty with reduced motion). */
@@ -266,6 +268,7 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     onRedo: redo,
     onZoomBack: zoomBack,
     onZoomForward: zoomForward,
+    onSetView: setView,
     status: feedback?.status ?? null,
     flash,
     flashed: feedback?.flashed ?? '',

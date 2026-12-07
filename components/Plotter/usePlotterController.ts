@@ -6,6 +6,7 @@ import { useResolvedTraces } from './useResolvedTraces';
 import { usePlotterUi } from './usePlotterUi';
 import { usePlotterData } from './usePlotterData';
 import { usePlotterEdits } from './usePlotterEdits';
+import { useSendFft } from './useSendFft';
 import { useOpenedOnce } from './lazy';
 import { usePlotActionsRef, usePlotKeys, useRegisterActions } from './usePlotKeys';
 import { usePlotterCommands } from './usePlotterCommands';
@@ -32,6 +33,8 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
 
   const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });
   const edits = usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById: data.loadPresetById });
+  // O1b: Send to FFT (says what it sends; a tab already open gets it, else a new tab).
+  const sendFft = useSendFft({ plotHost, figure: sess.figure, resolvedTraces, activeTrace, xUnit: primaryXUnit, pushToast: ui.pushToast, setParseError: ui.setParseError });
 
   // Dialogs are loaded and mounted from their first opening on (P5, lazy.tsx), then stay mounted.
   const mounted = {
@@ -55,7 +58,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     'file.export': () => ui.setExportOpen(true),
   });
   usePlotKeys(actions);
-  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions };
+  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions };
   usePlotterCommands(c);
   return c;
 }

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ltspiceRawHeader, ngspiceRawHeader, npyBytes, npyHeader, rtbDataBytes, rtbHeaderXml, wavFloat32Header, zipBytes } from './formats.mjs';
+import { keysightBinFile, keysightBinSet, ltspiceRawHeader, ngspiceRawHeader, npyBytes, npyHeader, rtbDataBytes, rtbHeaderXml, wavFloat32Header, zipBytes } from './formats.mjs';
 import { hostileWorkspaces, traversalNpz } from './hostile.mjs';
 import { GEN_VERSION, S10M, S10M_NAMES, S1M, SBOMB, SCSV, SMESSY, SNU, SRAW, SRTB, SVCD, SXY, vcdEvents, vcdInitial } from './signals.mjs';
 
@@ -273,12 +273,16 @@ function main() {
   mkdirSync(hdir, { recursive: true });
   for (const c of hostileWorkspaces()) writeFileSync(join(hdir, `${c.name}.ysplot.json`), c.json);
   writeFileSync(join(hdir, 'traversal.npz'), traversalNpz());
+  // N1b-2: the synthetic Keysight/Rigol .bin set (in a folder of its own: .bin in out/ is an RTB data file).
+  const kdir = join(OUT, 'keysight');
+  mkdirSync(kdir, { recursive: true });
+  for (const e of keysightBinSet()) writeFileSync(join(kdir, e.name), keysightBinFile(e));
   writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
 
   const w = [22, 13, 8];
   console.log(`${'fixture'.padEnd(w[0])}${'bytes'.padStart(w[1])}  ${'action'.padEnd(w[2])} time`);
   for (const [n, b, a, t] of rows) console.log(`${n.padEnd(w[0])}${String(b).padStart(w[1])}  ${a.padEnd(w[2])} ${t}`);
-  console.log(`hostile/: ${hostileWorkspaces().length} workspaces and traversal.npz`);
+  console.log(`hostile/: ${hostileWorkspaces().length} workspaces and traversal.npz; keysight/: ${keysightBinSet().length} .bin files`);
   console.log(`total ${((performance.now() - t00) / 1000).toFixed(1)} s, into ${OUT}`);
 }
 

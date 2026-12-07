@@ -13,7 +13,9 @@ export type WaveformFormat =
   | 'json'
   | 'touchstone'
   | 'preset'
-  | 'rs-rtb';
+  | 'rs-rtb'
+  | 'raw-samples'
+  | 'keysight-bin';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

@@ -45,6 +45,8 @@ Rule (D28): **a key does the same thing wherever the pointer is.** Keys that pla
 | `Shift+M` | Place a marker at the pointer |
 | `C` / `G` / `S` | Cursors on or off / grid / cycle snap |
 | `R` | Fit the view to the data |
+| `Y` / `Shift+Y` | Fit Y to the selected trace / to all traces over the X range in view (O1a; a view change in the zoom history) |
+| `Alt+Y` / `Shift+Alt+Y` | The same over the whole X axis |
 | `B` / `Shift+B` | Zoom back / forward (not Alt+arrows, which the browser uses; not brackets, which need AltGr on Norwegian keyboards) |
 | `+` / `-` | Zoom in / out around the centre |
 | Arrow keys | Move the selection 1 px (Shift: 10 px); with nothing selected, pan by 10 % |

@@ -22,6 +22,7 @@ import { runLoad, runLoadNb } from './ui-load.mjs';
 import { runImport, runImportNb } from './ui-import.mjs';
 import { runLazy } from './ui-lazy.mjs';
 import { runRtb, runRtbNb } from './ui-rtb.mjs';
+import { runFormats, runFormatsNb } from './ui-formats.mjs';
 import { runShell, runShellNb } from './ui-shell.mjs';
 import { runInspector, runInspectorNb } from './ui-inspector.mjs';
 import { runOneHome, runRace } from './ui-onehome.mjs';
@@ -33,8 +34,10 @@ import { runTouch } from './ui-touch.mjs';
 import { runA11y, runAxe } from './ui-a11y.mjs';
 import { runStart, runStartNb } from './ui-start.mjs';
 import { runPackets, runPacketsBig, runPacketsNb } from './ui-packets.mjs';
+import { runFity, runFityNb } from './ui-fity.mjs';
+import { runSendfft, runSendfftNb } from './ui-sendfft.mjs';
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb, runSendfft, runSendfftNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;
@@ -44,10 +47,10 @@ const CONSOLE_ALLOW = [];
 // Storage the plotter may leave (security.md L3), found in the code: localStorage `ys.plotter.autosave.v1` (only
 // without IndexedDB), `ys.plotter.stylePresets.v1` (lib/plotter/workspace.ts) and the legacy `ys_plotter_autosave_v1`
 // (read, then removed); IndexedDB `yotasage_plotter_studio_v1` (lib/plotter/idbAutosave.ts); sessionStorage
-// `yotasage:fft-handoff:v1` (lib/waveforms/handoff.ts). The site's own keys start `site.` (theme, language, mode,
+// `yotasage:fft-handoff:v1` (lib/waveforms/handoff.ts) and `ys.plotter.sendFft.v1` (O1b: Send to FFT's range). The site's own keys start `site.` (theme, language, mode,
 // recent and pinned tools) or `ds.` (wide view, math scale).
 const LOCAL_OK = /^(ys\.plotter\.|ys_plotter_|site\.|ds\.)/;
-const SESSION_OK = /^yotasage:fft-handoff:/;
+const SESSION_OK = /^(yotasage:fft-handoff:|ys\.plotter\.)/;
 const IDB_OK = /^yotasage_plotter_studio_v1$/;
 
 const t0 = performance.now();

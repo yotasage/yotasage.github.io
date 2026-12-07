@@ -13,7 +13,8 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { parseTextDataset, parseUploadedFile } from '../../lib/fft/data/parsers';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
-import { consumeFftHandoff } from '../../lib/waveforms/handoff';
+import { consumeCheckedHandoff, listenFftHandoff, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
+import { datasetFromHandoff, handoffNote, sessionStore, type HandoffNote } from '../../lib/fft/data/handoff';
 import { runAnalysisAsync } from '../../lib/fft/worker/client';
 import {
   decodeSettingsHash,
@@ -94,6 +95,19 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     analyzeDataset(initialDs, defaultSignalFor(initialDs), defaultSetupFor(initialDs)),
   );
 
+  // The trace the plotter sent last, shown above the workbench with where it came from (O1b).
+  const [received, setReceived] = useState<HandoffNote | null>(null);
+  const receiveHandoff = useCallback((p: CheckedHandoff) => {
+    const ds = datasetFromHandoff(p);
+    setDatasets((prev) => [ds, ...prev.filter((d) => !d.id.startsWith('handoff-'))]);
+    setCompareIds((prev) => [ds.id, ...prev.filter((id) => !id.startsWith('handoff-'))]);
+    setActiveId(ds.id);
+    setActivePresetId(null);
+    setSignal(defaultSignalFor(ds));
+    setSetup(defaultSetupFor(ds));
+    setReceived(handoffNote(p));
+  }, []);
+
   // Hydrate #s= hash, ?fs=&f0=&n= query bridge, and saved presets on mount
   useEffect(() => {
     setSavedPresets(loadSavedPresets());
@@ -113,66 +127,13 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         n: q.n ? Math.min(prev.n, Math.max(16, Math.round(q.n))) : prev.n,
       }));
     }
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('handoff') === '1') {
-      const payload = consumeFftHandoff(true);
-      if (payload && payload.samples.length >= 8) {
-        const n = payload.samples.length;
-        const timeArr = new Float64Array(n);
-        const valArr = Float64Array.from(payload.samples);
-        let minV = Infinity;
-        let maxV = -Infinity;
-        for (let i = 0; i < n; i++) {
-          timeArr[i] = i / payload.sampleRateHz;
-          if (valArr[i] < minV) minV = valArr[i];
-          if (valArr[i] > maxV) maxV = valArr[i];
-        }
-        const ds: ParsedDataset = {
-          id: `handoff-${payload.createdAt}`,
-          name: `${payload.sourceLabel} (from Plotter)`,
-          format: 'csv',
-          rows: n,
-          columns: [
-            {
-              index: 0,
-              name: 'Time',
-              unit: 's',
-              kind: 'float',
-              min: 0,
-              max: timeArr[n - 1] ?? 0,
-              nonFiniteCount: 0,
-              isMonotonic: true,
-            },
-            {
-              index: 1,
-              name: payload.sourceLabel,
-              unit: payload.unit || 'V',
-              kind: 'float',
-              min: minV,
-              max: maxV,
-              nonFiniteCount: 0,
-              isMonotonic: false,
-            },
-          ],
-          data: [timeArr, valArr],
-          defaultTimeCol: 0,
-          defaultSigACol: 1,
-          defaultSigBCol: null,
-          defaultKind: 'single',
-          defaultFs: payload.sampleRateHz,
-          defaultFullScale: Math.max(Math.abs(minV), Math.abs(maxV)) || 1,
-          defaultBits: null,
-          defaultBand: null,
-          notes: 'Imported directly from Plotter & Waveform Viewer',
-        };
-        setDatasets((prev) => [ds, ...prev]);
-        setCompareIds((prev) => [ds.id, ...prev]);
-        setActiveId(ds.id);
-        setActivePresetId(null);
-        setSignal(defaultSignalFor(ds));
-        setSetup(defaultSetupFor(ds));
-      }
-    }
+    // A trace from the plotter (O1b): this tab's storage copy when the plotter opened it, then the channel, on which an
+    // FFT tab already open receives every later send (lib/waveforms/fftChannel.ts). Each replaces the last one received.
+    const handoff = new URLSearchParams(window.location.search).get('handoff') === '1';
+    const first = handoff ? consumeCheckedHandoff(sessionStore()) : null;
+    if (first) receiveHandoff(first);
+    return listenFftHandoff(receiveHandoff, { hello: handoff, seen: first?.sendId ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const activeDs = useMemo(
@@ -370,6 +331,12 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   return (
     <div className={`${styles.shell} ${wideView ? styles.shellWide : ''}`}>
+      {received && workspace === 'analyzer' && (
+        <div className={styles.receivedBanner} role="status" data-testid="fft-received">
+          {t('fft.received', { ...received.params, range: t(received.range === 'view' ? 'fft.received.view' : 'fft.received.all') })}
+          {received.resampledFrom && ` (${t('fft.received.resampled', { n: received.resampledFrom })})`}
+        </div>
+      )}
       {workspace === 'analyzer' && (
         <div className={styles.workbenchGrid}>
           <aside className={styles.sidebar}>

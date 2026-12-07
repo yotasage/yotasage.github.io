@@ -1,8 +1,8 @@
 // npm run ui, area "precision" (P2c): the sample precision setting and the FFT handoff (F39) from a 32-bit dataset.
 // The setting is left at "Always 32-bit" in localStorage as the Data panel's select stores it; gen-1M-2ch opened
 // then must be listed as 32-bit with the select showing the setting, any time note of a uniform axis must name a
-// number (its maxError, rounding-sized for evenly sampled files), and "Send to FFT Analyzer" must open the FFT tool
-// with the active trace.
+// number (its maxError, rounding-sized for evenly sampled files), and "Send to FFT Analyzer" (its popover, O1b) must
+// open the FFT tool in a new page with the trace.
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,9 +39,20 @@ export async function runPrecision(browser, base) {
     await page.click('[data-testid=plotter-tb-file-more]');
     const send = page.locator('[data-testid=plotter-send-fft]');
     await send.waitFor({ state: 'visible', timeout: 5000 });
+    // O1b: two traces shown, so the item opens the popover; Send opens the FFT tool in a new page, the plotter stays.
     await send.click();
-    const arrived = await waitFor(page, async () => page.evaluate(() => location.pathname.startsWith('/fft/') && /from Plotter/.test(document.body.innerText)), 15000, 100);
-    expect('Send to FFT Analyzer opens the FFT tool with the 32-bit trace', arrived ? [] : [`at ${page.url()}, no "(from Plotter)" dataset`], page.url().replace(base, ''));
+    await page.locator('[data-testid=plotter-send-pop]').waitFor({ state: 'visible', timeout: 5000 });
+    const opened = context.waitForEvent('page', { timeout: 15000 }).catch(() => null);
+    await page.click('[data-testid=plotter-send-go]');
+    const fft = await opened;
+    await fft?.waitForLoadState('load').catch(() => {});
+    const arrived = fft ? await waitFor(fft, async () => fft.evaluate(() => location.pathname.startsWith('/fft/') && /from Plotter/.test(document.body?.innerText ?? '')), 15000, 100) : false;
+    expect(
+      'Send to FFT Analyzer opens the FFT tool in a new page with the 32-bit trace; the plotter stays',
+      [arrived ? '' : `at ${fft?.url() ?? 'no new page'}, no "(from Plotter)" dataset`, new URL(page.url()).pathname.startsWith('/plotter/') ? '' : `plotter page at ${page.url()}`],
+      fft?.url().replace(base, '') ?? ''
+    );
+    await fft?.close();
   } finally {
     await closeArea('precision', context, page);
   }

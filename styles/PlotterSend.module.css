@@ -1,0 +1,64 @@
+/* Send to FFT's popover (O1b): under the toolbar, centred; full width less a margin on a phone. */
+.pop {
+  position: fixed;
+  z-index: 60;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 16px));
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  border: 1px solid var(--pl-line-strong);
+  box-shadow: var(--pl-shadow-pop);
+  color: var(--pl-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.78rem;
+}
+
+.title {
+  font-weight: 650;
+  font-size: 0.82rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.label {
+  color: var(--pl-ink-2);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.radio input {
+  accent-color: var(--pl-accent);
+  margin: 0;
+}
+
+.summary {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.note {
+  color: var(--pl-ink-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}

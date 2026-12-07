@@ -1,7 +1,7 @@
 /**
  * The data worker's copy jobs (P3b3; notes-P3a.md §2): `slice` (a dataset's times or a channel's samples, for the
  * data table, CSV export and the workspace file), `series` (each trace's drawn points over a window, for the SVG,
- * PDF and code exports) and `fftHandoff` (the FFT tool's payload, F39). Each copies in steps of `COPY` samples, so a
+ * PDF and code exports) and `fftHandoff` (the FFT tool's payload, F39; `sendSpan`/`sendPlanOf` say what it sends, O1b). Each copies in steps of `COPY` samples, so a
  * frame or hover reply waits at most one step.
  */
 
@@ -12,6 +12,7 @@ import type { ResolvedTrace } from '../types';
 import { buildFftHandoff, type FftHandoffBuild } from '../../waveforms/handoff';
 import type { JobGen } from './jobs';
 import type { SeriesPart } from './protocol';
+import { planFromSpan, type SendPlan } from '../sendFft';
 
 /** Samples copied per step (about 1–2 ms). */
 export const COPY = 1 << 19;
@@ -56,14 +57,18 @@ export function* seriesJob(traces: ResolvedTrace[], xMin: number, xMax: number, 
   return out;
 }
 
-/**
- * The FFT payload of a trace as the page's `saveFftHandoff({ x: tr.x, y: tr.y, ... })` builds it, without copying the
- * whole trace: on a sorted axis only the samples inside the range are made (the same values `tr.x` and `tr.y` hold).
- */
-export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string): JobGen {
+/** The samples of a trace inside `range` (O1b): `i0..i1` on a sorted axis (binary search), else every sample. */
+export interface SendSpan {
+  i0: number;
+  i1: number;
+  xAt: (i: number) => number;
+  uniform: boolean;
+}
+
+export function sendSpan(tr: ResolvedTrace, range: [number | null, number | null] | null): SendSpan {
   const axis = traceAxis(tr);
   const values = traceValues(tr);
-  const { xOffset, gain, offset } = traceXf(tr);
+  const { xOffset } = traceXf(tr);
   const n = Math.min(axisLength(axis), values.length);
   let xAt: (i: number) => number;
   if (axis.kind === 'uniform') {
@@ -73,8 +78,8 @@ export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number 
     const t = axis.values;
     xAt = xOffset === 0 ? (i) => t[i] : (i) => t[i] + xOffset;
   }
-  const rangeMin = range[0] ?? undefined;
-  const rangeMax = range[1] ?? undefined;
+  const rangeMin = range?.[0] ?? undefined;
+  const rangeMax = range?.[1] ?? undefined;
   let i0 = 0;
   let i1 = n;
   if (axisSorted(axis)) {
@@ -92,6 +97,34 @@ export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number 
     if (rangeMin !== undefined) i0 = first((x) => x >= rangeMin);
     if (rangeMax !== undefined) i1 = Math.max(i0, first((x) => x > rangeMax));
   }
+  return { i0, i1, xAt, uniform: axis.kind === 'uniform' };
+}
+
+/**
+ * What Send to FFT would send of a trace over `range` (the core's `sendPlan` analysis, O1b): the range's sample count
+ * and ends from `sendSpan` (no copy), made into the plan `buildFftHandoff` follows. A sampled axis that is not sorted
+ * counts every sample over the record's ends.
+ */
+export function sendPlanOf(tr: ResolvedTrace, range: [number | null, number | null] | null): SendPlan | null {
+  const { i0, i1, xAt, uniform } = sendSpan(tr, range);
+  if (i1 <= i0) return null;
+  let a = i0;
+  let b = i1 - 1;
+  while (a < b && !Number.isFinite(xAt(a))) a++;
+  while (b > a && !Number.isFinite(xAt(b))) b--;
+  return planFromSpan(i1 - i0, xAt(a), xAt(b), uniform);
+}
+
+/**
+ * The FFT payload of a trace as the page's `saveFftHandoff({ x: tr.x, y: tr.y, ... })` builds it, without copying the
+ * whole trace: on a sorted axis only the samples inside the range are made (the same values `tr.x` and `tr.y` hold).
+ */
+export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string): JobGen {
+  const values = traceValues(tr);
+  const { gain, offset } = traceXf(tr);
+  const { i0, i1, xAt } = sendSpan(tr, range);
+  const rangeMin = range[0] ?? undefined;
+  const rangeMax = range[1] ?? undefined;
   const x = new Float64Array(i1 - i0);
   const y = new Float64Array(i1 - i0);
   const plain = gain === 1 && offset === 0;

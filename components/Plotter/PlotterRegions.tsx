@@ -6,6 +6,7 @@ import Inspector, { focusInspector, openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
 import { AnalysisPanel, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
+import SendFftPopover from './SendFftPopover';
 
 /*
  * The plotter's regions (U1a): each takes the controller (usePlotterController) and wires one region's panels to it, so
@@ -99,13 +100,14 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         onOpenShortcuts={() => ui.setShortcutsOpen(true)}
         actions={c.actions}
         onWheelHint={() => ui.showNotice(c.t('plotter.status.wheelHint'))}
+        onNotice={(key) => ui.showNotice(c.t(key as Parameters<typeof c.t>[0]))}
         onDropFiles={data.handleUploadFiles}
         onPinPeaks={edits.handlePinPeaks}
         onShadeAB={edits.handleShadeAB}
         hasFollowShade={edits.hasFollowShade}
         onToggleFollowShade={edits.handleToggleFollowShade}
         onAnnotateRiseTime={edits.handleAnnotateRiseTime}
-        onSendToFft={edits.handleSendToFft}
+        onSendToFft={c.sendFft.request}
         rangeScope={ui.rangeScope}
         onOpenMeasure={onOpenMeasure}
         onPacketHit={onPacketHit}
@@ -212,6 +214,7 @@ export function PlotterOverlays({ c }: RegionProps) {
         onImport={data.handleImportMappedCsv}
         onClose={() => ui.setCsvModal((prev) => ({ ...prev, open: false }))}
       />}
+      <SendFftPopover send={c.sendFft} />
 
       {ui.toasts.length > 0 && (
         <div className={studio.toastStack} role="status" aria-live="polite">

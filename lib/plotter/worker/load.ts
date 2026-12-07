@@ -10,7 +10,7 @@
 import { setReaderPrecision } from '../../waveforms/limits';
 import { parseNpzBufferAsync, parseNpyBuffer, parseWavBuffer, parseWaveformText } from '../../waveforms/loaders';
 import { parseSpiceRawBuffer } from '../../waveforms/spiceRaw';
-import { byteSource, LoadCancelledError, type BadLinePolicy, type ColumnsView, type Delimiter, type SkippedLines, type StreamControl, streamWaveform } from '../../waveforms/stream';
+import { byteSource, LoadCancelledError, type RawSampleOptions, type BadLinePolicy, type ColumnsView, type Delimiter, type SkippedLines, type StreamControl, streamWaveform } from '../../waveforms/stream';
 import type { WaveformDataset } from '../../waveforms/types';
 import { parseVcdText } from '../../waveforms/vcd';
 import { type CsvMappingConfig, parseDelimitedWithMapping } from '../csvMapper';
@@ -34,6 +34,8 @@ export interface LoadInput {
    * name (`pairRtbFiles`); either file may be `data`. Read through the streaming path only.
    */
   companion?: { name: string; data: ArrayBuffer | Blob };
+  /** N1b-1: the import error card's "Read as raw samples" settings (the file is then read only that way). */
+  raw?: RawSampleOptions;
 }
 
 /** A streaming load's progress: bytes read of `total`, rows so far, and the share of their pyramid built (0–1). */
@@ -128,6 +130,7 @@ export async function loadDataset(input: LoadInput, hooks: LoadHooks = {}): Prom
         delimiter: input.delimiter,
         badLines: input.badLines,
         companion: input.companion ? { name: input.companion.name, source: byteSource(input.companion.data) } : undefined,
+        raw: input.raw,
       },
       {
         signal: hooks.signal,
