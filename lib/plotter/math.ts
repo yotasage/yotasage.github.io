@@ -11,7 +11,15 @@
  *     db20, db10, sign, pow, min, max, clip, unwrap
  *   - Signal / calculus operators: diff(y), integ(y), movavg(y, k),
  *     detrend(y), norm(y)
+ *   - N4a, functions whose result has its own X (only as the whole formula; `evaluateFormula` returns that X):
+ *     xcorr(a, b[, maxLag]) the normalized cross-correlation against the lag (xcorr.ts), tfmag(x, y[, nseg]),
+ *     tfphase(x, y[, nseg]) and tfcoh(x, y[, nseg]) the transfer function from input x to output y by Welch
+ *     averaging against frequency: magnitude in dB, phase in degrees, coherence (transfer.ts)
  */
+
+import { commonGridSl, xcorrTraceSl, type OwnAxis } from './xcorr';
+import { transferSl } from './transfer';
+import { drain } from './worker/sliced';
 
 export interface EvalContext {
   x: Float64Array;
@@ -39,7 +47,11 @@ const KNOWN_FUNCTIONS = new Set([
   'clip', 'clamp', 'unwrap', 'diff', 'integ', 'movavg', 'smooth',
   'detrend', 'norm', 'ch', 'rms', 'envelope', 'if',
   'savgol', 'lowpass', 'highpass', 'bandpass', 'delay',
+  'xcorr', 'tfmag', 'tfphase', 'tfcoh',
 ]);
+
+/** N4a: functions whose result has its own X (a lag or a frequency axis): allowed only as the whole formula. */
+const OWN_AXIS_FUNCTIONS = new Set(['xcorr', 'tfmag', 'tfphase', 'tfcoh']);
 
 const SI_MULT: Record<string, number> = {
   f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6,
@@ -449,10 +461,19 @@ function computeEnvelope(x: Float64Array, y: Float64Array): Float64Array {
   return env;
 }
 
-export function evaluateWaveformExpression(
-  expression: string,
-  ctx: EvalContext
-): Float64Array {
+/**
+ * The formula's values on `ctx.x`, as before N4a. A formula whose result has its own X (`xcorr`, `tfmag`, `tfphase`,
+ * `tfcoh`) is refused here: `evaluateFormula` returns it with that X.
+ */
+export function evaluateWaveformExpression(expression: string, ctx: EvalContext): Float64Array {
+  const r = evaluateFormula(expression, ctx);
+  if (r.x) throw new Error('This formula gives values over its own X (lag or frequency); it is kept as a dataset of its own.');
+  return r.y;
+}
+
+/** N4a: the formula's values, with `x` the result's own X when it has one (else null: the values are on `ctx.x`). */
+export function evaluateFormula(expression: string, ctx: EvalContext): { x: Float64Array | null; y: Float64Array } {
+  let own: OwnAxis | null = null;
   const trimmed = expression.trim();
   if (!trimmed) throw new Error('Expression cannot be empty.');
   const tokens = tokenize(trimmed);
@@ -567,6 +588,7 @@ export function evaluateWaveformExpression(
     }
 
     if (tok.kind === 'id') {
+      const at = cursor;
       consume();
       const lower = tok.value.toLowerCase();
 
@@ -594,6 +616,11 @@ export function evaluateWaveformExpression(
         }
         if (peek().kind !== 'rparen') throw new Error(`Missing ")" in ${tok.value}(...)`);
         consume();
+        if (OWN_AXIS_FUNCTIONS.has(lower)) {
+          if (at !== 0 || peek().kind !== 'eof') throw new Error(`${lower}() gives values over its own X (lag or frequency), so it must be the whole formula.`);
+          own = evalOwnAxis(lower, args);
+          return own.y;
+        }
         return evalFunction(lower, args);
       }
 
@@ -603,6 +630,16 @@ export function evaluateWaveformExpression(
     }
 
     throw new Error(`Unexpected token "${tok.value || 'end of expression'}"`);
+  }
+
+  function evalOwnAxis(name: string, args: EvalVal[]): OwnAxis {
+    if (args.length < 2 || typeof args[0] === 'number' || typeof args[1] === 'number') throw new Error(`${name}(a, b) needs two signals.`);
+    const extra = args[2];
+    const opt = extra === undefined ? null : typeof extra === 'number' ? extra : extra[0];
+    if (name === 'xcorr') return drain(xcorrTraceSl(ctx.x, args[0], args[1], opt));
+    const g = drain(commonGridSl(ctx.x, args[0], args[1], Infinity, () => undefined));
+    const t = drain(transferSl(g.a, g.b, g.dt, opt));
+    return { x: t.f, y: name === 'tfmag' ? t.magDb : name === 'tfphase' ? t.phaseDeg : t.coherence };
   }
 
   function evalFunction(name: string, args: EvalVal[]): EvalVal {
@@ -705,9 +742,34 @@ export function evaluateWaveformExpression(
   if (peek().kind !== 'eof') {
     throw new Error(`Unexpected trailing token "${peek().value}"`);
   }
-  const out = toArray(result, len);
+  const out = own ? (own as OwnAxis).y : toArray(result, len);
   ctx.onProgress?.(1);
-  return out;
+  return { x: own ? (own as OwnAxis).x : null, y: out };
+}
+
+/**
+ * N4a: the signal names a formula reads (bare names, quoted names and `ch(...)` arguments; not functions, `pi`, `e`
+ * or the X names `x`, `time`, `t`), so a formula trace can be evaluated again when one of them changes (an X offset).
+ */
+export function formulaNames(expression: string): string[] {
+  const out = new Set<string>();
+  let tokens: Token[];
+  try {
+    tokens = tokenize(expression.trim());
+  } catch {
+    return [];
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.kind === 'str') out.add(t.value);
+    else if (t.kind === 'id') {
+      const lower = t.value.toLowerCase();
+      if (tokens[i + 1]?.kind === 'lparen' && KNOWN_FUNCTIONS.has(lower)) continue;
+      if (lower === 'pi' || lower === 'e' || lower === 'x' || lower === 'time' || lower === 't') continue;
+      out.add(t.value);
+    }
+  }
+  return [...out];
 }
 
 /** Resample a channel onto targetX using linear interpolation so cross-run math works cleanly. */

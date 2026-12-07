@@ -10,6 +10,7 @@
 
 import type { PacketQuery } from '../packetView';
 import type { EdgeThreshold } from '../edges';
+import type { AlignEdgeParams } from '../alignEdge';
 import type { CsvMappingConfig } from '../csvMapper';
 import type { PlotDataset } from '../data/dataset';
 import type { DatasetShell } from '../data/shell';
@@ -43,9 +44,12 @@ export const PROTOCOL_LIMITS = Object.freeze({
   maxSeriesTraces: 64,
 });
 
-/** O1a: `yFit` / `yFitLog` the Y bounds a Fit Y reads (log: smallest positive), `timing` how the trace's times are spaced; O1b: `sendPlan` what Send to FFT sends over the range. */
-export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges';
-export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges'];
+/**
+ * O1a: `yFit` / `yFitLog` the Y bounds a Fit Y reads (log: smallest positive), `timing` how the trace's times are spaced; O1b: `sendPlan` what Send to FFT sends over the range.
+ * N4a: `alignEdge` / `alignXcorr` the X shift that puts `traceId` on the reference `refTraceId` (alignEdge.ts, xcorr.ts).
+ */
+export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr';
+export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr'];
 
 /**
  * Where a search starts (P3c3a): `edge` looks right of `x` for the next `edge` crossing of the range's mid level,
@@ -71,7 +75,8 @@ export interface AnalysisKey {
   dataRev: number;
   /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns). */
   /** O2a `edges`: the counter's threshold mode and the most edge times of each direction returned (edges.ts). */
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number } };
+  /** N4a `align`: the edge alignment's rule (alignEdge.ts); `xcorr`: the largest lag searched (X units; null: half the range). */
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null } };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }
@@ -169,8 +174,14 @@ export type Request =
       datasetId: string;
       /** The page's datasets in its order: the catalog's `c<n>` names and name clashes follow it (P3c3a). */
       datasetIds: string[];
-      /** Keep the result as this channel of the dataset (replaced in place when it exists; raises its `rev`). */
-      store?: { channelId: string; name: string; unit: string };
+      /**
+       * Keep the result as this channel of the dataset (replaced in place when it exists; raises its `rev`). N4a: a
+       * result with its own X (`xcorr`, `tfmag`, `tfphase`, `tfcoh`: lag or frequency) is kept as this channel of the
+       * dataset `axisDatasetId` instead (made or replaced, its time axis the result's X); without one it is refused.
+       */
+      store?: { channelId: string; name: string; unit: string; axisDatasetId?: string };
+      /** N4a: the target's times shifted by this (the formula trace's own X offset), so the result sits on the samples it is drawn at. */
+      gridOffset?: number;
     }
   /** The 1-bit digital dataset sliced from an analog trace, added as `datasetId` (P3c3a); replies `result { datasetId }`. */
   | { v: number; type: 'sliceDigital'; job: number; traceId: string; datasetId: string; channelId: string }

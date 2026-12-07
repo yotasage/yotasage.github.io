@@ -3,6 +3,7 @@
 // (docs/plotter/milestones.md "Harness", security.md §7). Prints one line per check, then a summary table.
 // Exit 1 on any FAIL or XPASS (an expected failure that now passes: the step that fixed it flips the check).
 
+import { runAlignChecks } from './check-align.mjs';
 import { runAutosaveChecks } from './check-autosave.mjs';
 import { runBodeChecks } from './check-bode.mjs';
 import { runDataChecks } from './check-data.mjs';
@@ -49,6 +50,7 @@ await runHmcLogChecks();
 await runDefaultsChecks();
 await runBodeChecks();
 await runEdgeChecks();
+await runAlignChecks();
 section('Tokens');
 expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
 

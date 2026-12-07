@@ -23,6 +23,8 @@ import { TIMING_CHUNK } from '../axisTiming';
 import type { AnalysisKey } from './protocol';
 import { delaySl, measurementsSl } from './slicedMeasure';
 import { edgesSl } from '../edges';
+import { alignEdgeSl } from '../alignEdge';
+import { alignXcorrSl } from '../xcorr';
 import { scientificFitSl, statsSl } from './slicedStats';
 
 export { COPY_CHUNK };
@@ -263,6 +265,26 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): St
       const xt = yield* p.copy(timesOf(tr), ct);
       const ys = yield* p.copy(samplesOf(tr), cs);
       return yield* p.rest(edgesSl(xt, ys, { threshold: ep.threshold, xMin: lo, xMax: hi, cap: ep.cap }));
+    }
+    case 'alignEdge':
+    case 'alignXcorr': {
+      // N4a: the shift that puts this trace on the reference `ref` (alignEdge.ts, xcorr.ts), on both traces' display
+      // times (offsets included), so `xOffset` is this trace's X offset after the alignment (its current one + shift).
+      if (!ref) throw new Error(`${key.kind} needs refTraceId`);
+      if (tr.kind !== 'analog' || ref.kind !== 'analog') return null;
+      const edge = key.kind === 'alignEdge';
+      const ap = key.params?.align;
+      if (edge && !ap) throw new Error('alignEdge needs params.align');
+      const c = [copiesToMake(ref, 'times'), copiesToMake(ref, 'samples'), copiesToMake(tr, 'times'), copiesToMake(tr, 'samples')];
+      const p = parts(c[0] + c[1] + c[2] + c[3], edge ? 4 : 12);
+      const xr = yield* p.copy(timesOf(ref), c[0]);
+      const yr = yield* p.copy(samplesOf(ref), c[1]);
+      const xt = yield* p.copy(timesOf(tr), c[2]);
+      const yt = yield* p.copy(samplesOf(tr), c[3]);
+      const res = edge && ap
+        ? yield* p.rest(alignEdgeSl({ x: xr, y: yr }, { x: xt, y: yt }, ap, lo, hi))
+        : yield* p.rest(alignXcorrSl({ x: xr, y: yr }, { x: xt, y: yt }, { lo, hi, maxLag: key.params?.xcorr?.maxLag ?? null }));
+      return { ...res, xOffset: res.shift === null ? null : (tr.transform?.xOffset ?? 0) + res.shift };
     }
     case 'riseNote': {
       // The rise-time note: the measurements, and the record's ends and middle sample for its place.

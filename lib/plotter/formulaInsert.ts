@@ -9,6 +9,7 @@ const RESERVED = new Set([
   'abs', 'sqrt', 'log', 'ln', 'log10', 'exp', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2',
   'db20', 'db10', 'sign', 'pow', 'min', 'max', 'clip', 'clamp', 'unwrap', 'diff', 'integ', 'movavg', 'smooth',
   'detrend', 'norm', 'ch', 'rms', 'envelope', 'if', 'savgol', 'lowpass', 'highpass', 'bandpass', 'delay',
+  'xcorr', 'tfmag', 'tfphase', 'tfcoh',
 ]);
 
 /**

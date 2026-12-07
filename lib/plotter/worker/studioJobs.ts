@@ -8,7 +8,7 @@ import type { PlotDataset } from '../data/dataset';
 import { isStrictlyAscending } from '../data/timeAxis';
 import { sliceAnalogToDigital } from '../decoders';
 import { type ExtremumDirection, type ExtremumKind, findDirectionalExtremum } from '../extrema';
-import { alignChannelToX, evaluateWaveformExpression } from '../math';
+import { alignChannelToX, evaluateFormula } from '../math';
 import { materialX, materialY } from '../traceData';
 import type { PlotMarker, ResolvedTrace } from '../types';
 
@@ -63,17 +63,85 @@ class AlignedCatalog extends Map<string, Float64Array> {
 
 /**
  * Evaluates `expression` over the times of `target` with every catalog signal aligned to them: the same values as
- * the page's former `alignCatalogToX` + `evaluateWaveformExpression` (which aligned every name first).
+ * the page's former `alignCatalogToX` + `evaluateWaveformExpression` (which aligned every name first). N4a:
+ * `gridOffset` shifts the target's times (a formula trace's own X offset: the result then lies on the samples it is
+ * drawn at, so `A − B` on the reference's grid reads A as it is); a formula with its own X (`xcorr`, `tf…`) returns it
+ * as `x` (else `x` is null).
  */
-export function evaluateCatalogFormula(
+export function evaluateCatalogFormulaXY(
   expression: string,
   datasets: PlotDataset[],
   traces: ResolvedTrace[],
   target: PlotDataset,
-  onProgress?: (done: number) => void
-): Float64Array {
-  const x = materialX(target.time, 0);
-  return evaluateWaveformExpression(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x), onProgress });
+  onProgress?: (done: number) => void,
+  gridOffset = 0
+): { x: Float64Array | null; y: Float64Array } {
+  const x = materialX(target.time, gridOffset);
+  return evaluateFormula(expression, { x, channels: new AlignedCatalog(buildSignalCatalog(datasets, traces), x), onProgress });
+}
+
+/** `evaluateCatalogFormulaXY` for a formula on the target's times (one with its own X is refused). */
+export function evaluateCatalogFormula(expression: string, datasets: PlotDataset[], traces: ResolvedTrace[], target: PlotDataset, onProgress?: (done: number) => void): Float64Array {
+  const r = evaluateCatalogFormulaXY(expression, datasets, traces, target, onProgress);
+  if (r.x) throw new Error('This formula gives values over its own X (lag or frequency); it is kept as a dataset of its own.');
+  return r.y;
+}
+
+/** N4a: the dataset that keeps a formula result with its own X (lag or frequency) as channel `store.channelId`. */
+export function ownAxisDataset(target: PlotDataset, r: { x: Float64Array; y: Float64Array }, expression: string, store: { channelId: string; name: string; unit: string; axisDatasetId: string }): PlotDataset {
+  const lag = /^\s*xcorr\s*\(/i.test(expression);
+  const xUnit = lag ? target.xUnit : target.xUnit === 's' ? 'Hz' : target.xUnit ? `1/${target.xUnit}` : '';
+  return {
+    id: store.axisDatasetId,
+    name: store.name,
+    runLabel: lag ? 'Correlation' : 'Transfer function',
+    time: { kind: 'samples', values: r.x, ascending: isStrictlyAscending(r.x) },
+    xName: lag ? 'Lag' : 'Frequency',
+    xUnit,
+    channels: [{ id: store.channelId, name: store.name, unit: store.unit, kind: 'analog', values: r.y, precision: 'f64', group: 'Calculator' }],
+    warnings: [],
+    precisionSetting: 'f64',
+    precision: 'f64',
+    maxError: 0,
+    source: { format: target.source.format },
+  };
+}
+
+/** What the core does with a formula's result: a dataset to add (or replace) and the reply's value. */
+export interface FormulaOutcome {
+  dataset: PlotDataset | null;
+  value: unknown;
+  transfer: ArrayBuffer[];
+}
+
+/**
+ * The core's `formula` request (P3c3a, N4a): evaluated over `target`'s times (shifted by `gridOffset`); with `store`
+ * kept as that channel of the target (replaced in place when it exists), or for a result with its own X as the dataset
+ * `store.axisDatasetId` (refused without one); without `store` the values (or `{ x, y }`) are the reply. Throws the
+ * evaluator's error.
+ */
+export function formulaOutcome(
+  m: { expression: string; datasetId: string; store?: { channelId: string; name: string; unit: string; axisDatasetId?: string }; gridOffset?: number },
+  target: PlotDataset,
+  datasets: PlotDataset[],
+  traces: ResolvedTrace[],
+  onProgress: (done: number) => void
+): FormulaOutcome {
+  const r = evaluateCatalogFormulaXY(m.expression, datasets, traces, target, onProgress, m.gridOffset ?? 0);
+  const st = m.store;
+  if (r.x) {
+    if (!st) return { dataset: null, value: { x: r.x, y: r.y }, transfer: [r.x.buffer as ArrayBuffer, r.y.buffer as ArrayBuffer] };
+    const axisDatasetId = st.axisDatasetId;
+    if (!axisDatasetId) throw new Error('This formula gives values over its own X (lag or frequency); it needs a dataset of its own.');
+    return { dataset: ownAxisDataset(target, { x: r.x, y: r.y }, m.expression, { ...st, axisDatasetId }), value: { datasetId: axisDatasetId }, transfer: [] };
+  }
+  if (!st) return { dataset: null, value: r.y, transfer: [r.y.buffer as ArrayBuffer] };
+  const values = r.y;
+  const has = target.channels.some((c) => c.id === st.channelId);
+  const channels = has
+    ? target.channels.map((c) => (c.id === st.channelId ? { ...c, values } : c))
+    : [...target.channels, { id: st.channelId, name: st.name, unit: st.unit, kind: 'analog' as const, values, precision: 'f64' as const, group: 'Calculator' }];
+  return { dataset: { ...target, channels }, value: { datasetId: m.datasetId }, transfer: [] };
 }
 
 /** The 1-bit digital dataset sliced from an analog trace (the page chooses the ids). */
