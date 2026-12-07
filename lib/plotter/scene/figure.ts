@@ -69,7 +69,9 @@ export interface FigureSize {
   /** False where the surface cannot draw raster images (the eye then falls back to its traces). Default true. */
   images?: boolean;
   /** E3b: a publication preset's text: tick labels, axis labels and legend all `size` units (the title 1.125 times),
-   *  ticks in `tickFamily` (the publication font) instead of the mono face when given. */
+   *  ticks in `tickFamily` (the publication font) instead of the mono face when given. `size` is also the smallest
+   *  text of the figure (CP3): the plot's own smaller labels (reference lines, spans, digital values, cursor and
+   *  marker readouts, badges) are drawn and measured at `size`, so no text of a preset prints below its points. */
   text?: { size?: number; tickFamily?: string };
 }
 
@@ -81,6 +83,15 @@ export interface SceneFont {
 }
 
 export const fontCss = (f: SceneFont): string => `${f.weight} ${f.size}px ${f.family}`;
+
+/** `f` at no less than `floor` units (CP3: a preset's text size; undefined leaves `f` as it is). */
+export const atLeastFont = (f: SceneFont, floor: number | undefined): SceneFont =>
+  floor !== undefined && f.size < floor ? { ...f, size: floor } : f;
+
+/** `measure` that measures a CSS font smaller than `floor` units at `floor` (CP3), so boxes fit the raised text. */
+export function flooredMeasure(measure: FigureSize['measure'], floor: number): FigureSize['measure'] {
+  return (text, font) => measure(text, font.replace(/(\d+(?:\.\d+)?)px/, (m, n: string) => (Number(n) < floor ? `${floor}px` : m)));
+}
 
 export interface SceneAxis {
   side: 'bottom' | 'left' | 'right';
@@ -292,6 +303,9 @@ export interface SceneFigure {
   mode: PlotMode;
   title: { text: string; font: SceneFont } | null;
   fonts: { tick: SceneFont; label: SceneFont; title: SceneFont };
+  /** CP3: a preset's text size: no text item is smaller (`toDisplayList` raises it; `measure` measures it so).
+   *  Undefined: the plot's own sizes. */
+  textFloor?: number;
   tickDirection: 'in' | 'out';
   despine: boolean;
   showGrid: boolean;
@@ -412,6 +426,7 @@ export function buildFigure(
   const { width, height } = size;
   const layout = view.layout ?? computePlotLayout(data, figure, width, height, doc.cursors, { eyeAsync: view.eyeAsync });
   const tx = size.text?.size;
+  if (tx !== undefined) size = { ...size, measure: flooredMeasure(size.measure, tx) };
   const baseFont = tx ?? Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
   const fam = theme.fontFamily;
   const tick: SceneFont = { weight: '500', size: tx ?? Math.max(9, baseFont - 0.5), family: size.text?.tickFamily ?? MONO };
@@ -630,7 +645,7 @@ export function buildFigure(
     const m = s.eye?.mask;
     if (!s.eye || !m || m.polygon.length < 3) continue;
     const text = eyeBadgeText(m);
-    const font: SceneFont = { weight: '700', size: 10, family: MONO };
+    const font = atLeastFont({ weight: '700', size: 10, family: MONO }, tx);
     const w = size.measure(text, fontCss(font)) + 14;
     s.eye.badge = { text, font, box: placeEyeBadge({ x: s.x, y: s.y, width: s.width, height: s.height }, w, legendIn(s.index)) };
   }
@@ -654,6 +669,7 @@ export function buildFigure(
     mode: figure.mode,
     title: figure.title ? { text: figure.title, font: titleFont } : null,
     fonts: { tick, label, title: titleFont },
+    ...(tx !== undefined ? { textFloor: tx } : {}),
     tickDirection: figure.tickDirection === 'in' ? 'in' : 'out',
     despine: Boolean(figure.despine),
     showGrid: Boolean(figure.showGrid),

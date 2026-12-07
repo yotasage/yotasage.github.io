@@ -1,12 +1,13 @@
 // The steps a person takes in Excel and in LTspice's waveform viewer (research.md §6, D36): written down, counted,
 // never timed and never automated. Excel 16 (Microsoft 365) is installed but was not opened: the steps use its ribbon's
-// menu names. LTspice is not installed: its steps come from its documentation's menu names ("from documentation").
+// menu names. LTspice (26, %LOCALAPPDATA%/Programs/ADI/LTspice/LTspice.exe) is installed but was not opened either:
+// its steps come from its documentation's menu names ("from documentation"), counted, not timed.
 // Each step is [actions, what]: a click, key or chord, drag, typed entry (one field's text, Enter included) or a
 // double-click on a file counts as one action, as for the plotter (session.mjs).
 
 export const MANUAL = {
   'T1/LTspice': {
-    source: 'from documentation (LTspice Help: File menu, Waveform Viewer, Cursors); LTspice is not installed',
+    source: 'from documentation (LTspice Help: File menu, Waveform Viewer, Cursors); LTspice 26 is installed but was not opened',
     steps: [
       [1, 'Ctrl+O (File > Open)'],
       [1, 'double-click gen-raw-50MB.raw (the viewer opens with no trace drawn)'],

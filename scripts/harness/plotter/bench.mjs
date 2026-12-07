@@ -104,6 +104,9 @@ const hasMatlab = spawnSync('where', ['matlab'], { encoding: 'utf8', shell: true
 const excelExe = 'C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE';
 const excelVer = existsSync(excelExe)
   ? toolVersion('powershell', ['-NoProfile', '-Command', `"(Get-Item '${excelExe}').VersionInfo.ProductVersion"`]) : null;
+const ltspiceExe = join(os.homedir(), 'AppData', 'Local', 'Programs', 'ADI', 'LTspice', 'LTspice.exe');
+const ltspiceVer = existsSync(ltspiceExe)
+  ? toolVersion('powershell', ['-NoProfile', '-Command', `"(Get-Item '${ltspiceExe}').VersionInfo.ProductVersion"`]) : null;
 const machine = {
   date: new Date().toISOString().slice(0, 10),
   cpu: `${os.cpus()[0].model.trim()} (${os.cpus().length} threads)`,
@@ -113,7 +116,7 @@ const machine = {
   python: pyVer ?? 'absent',
   matlab: hasMatlab ? '(from the T1 run)' : 'absent',
   excel: excelVer ? `${excelVer} (not opened)` : 'absent',
-  ltspice: 'absent (steps from documentation)',
+  ltspice: ltspiceVer ? `${ltspiceVer} (not opened; steps from documentation)` : 'absent (steps from documentation)',
 };
 
 // --- inputs ------------------------------------------------------------------------------------------------------------

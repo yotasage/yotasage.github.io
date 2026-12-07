@@ -34,7 +34,8 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   (`MarkerShape` at each point, radius, dash of the cross), `DLImage` (RGBA pixels stretched over a rectangle: the eye's
   persistence), `DLClip` (a rectangle and its items); `DisplayList { width, height, items }`, `dashOf(lineStyle)`,
   `textItem` (sets `rich`), `PointList` (a growing `Float64Array`), `walkItems` (paint order, clips opened).
-- [display.ts](../../lib/plotter/scene/display.ts): `toDisplayList(figure, { overlay? })` (re-exports list.ts): background, title,
+- [display.ts](../../lib/plotter/scene/display.ts): `toDisplayList(figure, { overlay? })` (re-exports list.ts; CP3: `raiseText` lifts every text item below
+  `SceneFigure.textFloor`, a preset's text size, which figure.ts also measures at with `flooredMeasure`): background, title,
   per lane the axes background, minor and major grid, the day marks (O4b: `SceneFigure.dayMarks`, dashed lines in every time
   lane, the weekday and date on the first), the lane's content, spines (despine), Y ticks, tick labels and
   rotated axis labels (left and right), X ticks and label on the lane that carries them, then the legend and the

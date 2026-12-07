@@ -128,19 +128,30 @@ test('IEEE one column: the PDF is 3.5 in (252 pt) wide and its text 8 pt, in STI
   const s = presetSetup('ieee-single');
   const L = setupLayout(s, FX.figure.aspectRatio);
   const o: ExportOpts = { isSiteDark: false, transparentBg: false, pubFont: s.pubFont, widthPx: L.widthU, heightPx: L.heightU, ptPerUnit: L.ptPerUnit, textSize: L.textSize, lineWidth: L.lineWidth };
-  const out = await runStepsAsync(exportJob(FX.traces, { ...FX.figure, title: '' }, { ...FX.cursors, enabled: false }, 'pdf', o));
+  // CP3: the plot's own small labels too (a reference line, a span, a marker caption, the cursors' pills and badges).
+  const fig = {
+    ...FX.figure,
+    title: 'Ringing step',
+    exportShowCursors: true,
+    spans: [{ id: 's1', orientation: 'v' as const, min: 0, max: 1, label: 'gate', color: '#10b981', subplot: 0 }],
+    refLines: [{ id: 'r1', orientation: 'h' as const, value: 0.5, label: 'VDD = 3.3 V', color: '', subplot: 0, yAxis: 'left' as const }],
+    markers: [{ id: 'm1', x: 1, y: 0.5, traceId: null, label: 'peak', color: '#f00', subplot: 0, yAxis: 'left' as const }],
+  };
+  const out = await runStepsAsync(exportJob(FX.traces, fig, { ...FX.cursors, enabled: true }, 'pdf', o));
   const { box, sizes, fonts, shown } = pdfSizes(out.bytes!);
   assert.ok(Math.abs(box[2] - box[0] - 252) < 0.01, `MediaBox ${box.join(' ')}`);
   assert.ok(Math.abs(box[3] - box[1] - 180) < 0.01, `MediaBox ${box.join(' ')}`);
   assert.ok(sizes.length >= 1 && shown >= 8, `${sizes.length} Tf, ${shown} Tj`);
-  // Ticks, axis labels and legend are 8 pt; the plot's small labels (reference lines 10.5 units, spans 10) keep
-  // their proportion to them (7.6 and 7.3 pt).
+  // CP3: ticks, axis labels, legend and the plot's own small labels (reference lines, spans, markers, cursors) are
+  // all 8 pt, never below: IEEE asks for 8 pt at least. Only the title is larger (12 units in a narrow figure: 8.73 pt).
   const shownSizes = [...new Set(sizes.map((v) => v.toFixed(3)))];
   assert.ok(sizes.some((v) => Math.abs(v - 8) < 0.005), `no 8 pt text: ${shownSizes.join(', ')}`);
-  assert.deepEqual(sizes.filter((v) => Math.abs(v - 8) > 0.005 && Math.abs(v - (8 * 10.5) / 11) > 0.005 && Math.abs(v - (8 * 10) / 11) > 0.005), [], `text sizes ${shownSizes.join(', ')}`);
+  assert.deepEqual(sizes.filter((v) => Math.abs(v - 8) > 0.005 && Math.abs(v - (8 * 12) / 11) > 0.005), [], `text sizes ${shownSizes.join(', ')}`);
   // The content's font resources (pdf-lib names them after the font; fonts.test.ts checks the embedded programs).
   assert.ok(fonts.some((f) => /^STIXTwoText-Regular/.test(f)), fonts.join(', '));
-  assert.ok(!fonts.some((f) => /^Courier/.test(f)), `ticks in the publication font, not Courier: ${fonts.join(', ')}`);
+  assert.ok(fonts.some((f) => /^Courier/.test(f)), `the cursor readouts keep the mono face: ${fonts.join(', ')}`);
+  const plain = pdfSizes((await runStepsAsync(exportJob(FX.traces, { ...FX.figure, title: '' }, { ...FX.cursors, enabled: false }, 'pdf', o))).bytes!);
+  assert.ok(!plain.fonts.some((f) => /^Courier/.test(f)), `ticks in the publication font, not Courier: ${plain.fonts.join(', ')}`);
 
   const svg = await runStepsAsync(exportJob(FX.traces, FX.figure, FX.cursors, 'svg', o));
   assert.match(svg.text!, /<svg [^>]*width="252pt" height="180pt"/);

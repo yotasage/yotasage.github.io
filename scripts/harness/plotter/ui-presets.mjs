@@ -136,11 +136,11 @@ export async function runPresets(browser, base) {
     const eight = r.sizes.filter((s) => Math.abs(s - 8) < 0.01).length;
     const hist = {};
     for (const s of r.sizes) hist[s.toFixed(2)] = (hist[s.toFixed(2)] ?? 0) + 1;
-    expect('IEEE PDF read by pdf.js: 252 × 180 pt, its text 8 pt (other labels in proportion, 7.2–9 pt), set in embedded STIX Two Text', [
+    expect('IEEE PDF read by pdf.js: 252 × 180 pt, every text 8 pt (reference lines and small labels too; only the title larger, ≤ 9 pt), set in embedded STIX Two Text', [
       Math.abs(r.w - 252) < 0.01 && Math.abs(r.h - 180) < 0.01 ? '' : `page ${r.w} × ${r.h}`,
       eight >= 8 && eight >= r.sizes.length * 0.75 ? '' : `sizes ${JSON.stringify(hist)}`,
-      // The plot's smaller and larger labels (reference lines, the title) keep their proportion to the 8 pt text.
-      r.sizes.every((s) => s > 7.2 && s < 9.01) ? '' : `sizes ${JSON.stringify(hist)}`,
+      // CP3: no text below the preset's 8 pt (IEEE's minimum); only the title is larger.
+      r.sizes.every((s) => s > 7.995 && s < 9.01) && r.sizes.filter((s) => Math.abs(s - 8) >= 0.01).length <= 1 ? '' : `sizes ${JSON.stringify(hist)}`,
       r.fonts.some((f) => /^[A-Z]{6}\+STIXTwoText-Regular$/.test(f.name)) ? '' : `fonts ${r.fonts.map((f) => f.name).join(', ')}`,
       r.fonts.some((f) => f.missing) ? 'a font without its file' : '',
     ], `${r.w} × ${r.h} pt; text sizes (pt: count) ${JSON.stringify(hist)}; ${r.fonts.map((f) => f.name).join(', ')}`);

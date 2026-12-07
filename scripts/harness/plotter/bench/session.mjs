@@ -45,8 +45,24 @@ export async function openThroughDialog(s, files, label) {
   return s.timed(label, () => fc.setFiles(files), (w) => [...document.querySelectorAll('[role=status]')].some((e) => e.innerText.includes(w)), want);
 }
 
-/** The Analysis card (the section holding the "Cursors & scope" tab). */
-export const card = (page) => page.locator('section', { has: page.getByRole('tab', { name: 'Cursors & scope' }) });
+/** Clicks `loc` and counts the click, plus a scroll first when the element is not wholly in the viewport (a person
+ *  scrolls it into view; Playwright would do it silently). */
+export async function clickCounted(s, loc, what) {
+  await loc.waitFor({ state: 'visible', timeout: 15000 });
+  const inView = await loc.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+  });
+  if (!inView) {
+    await loc.scrollIntoViewIfNeeded();
+    s.act('scroll', `to ${what}`);
+  }
+  s.act('click', what);
+  await loc.click();
+}
+
+/** The Analysis dock (the section holding the Measurements tab). */
+export const card = (page) => page.locator('section', { has: page.locator('[data-testid=plotter-tab-measurements]') });
 
 /** Text of a metric tile by its label, read in the page (e.g. "Rise (10–90%)" → "28.48 µs"), or null. */
 export const tileText = (page, label) => page.evaluate((l) => {

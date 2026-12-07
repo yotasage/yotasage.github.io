@@ -26,8 +26,9 @@ Claude run's branch. With it **E3 is done**.
 - **Layout (decision):** a preset with a text size lays the figure out with its text at 11 figure units and prints
   `textPt / 11` points per unit, so margins, tick gaps and the plot's smaller labels keep their proportion to the text
   at every size (the layout's margins are fixed in units; an 18 pt slide text at 0.75 pt per unit would not fit them).
-  The plot's small labels (reference lines 10.5 units, spans 10, the title 1.125 × text) therefore print at 7.6, 7.3
-  and 9 pt in the IEEE preset. With a publication font the **tick labels are set in it too** (they were the mono face
+  The plot's small labels (reference lines 10.5 units, spans 10, the title 1.125 × text) therefore printed at 7.6, 7.3
+  and 9 pt in the IEEE preset; **changed at Checkpoint 3** ([notes-CP3.md](notes-CP3.md)): no text of a preset is below
+  its size (7.6 pt broke IEEE's 8 pt minimum), only the title is larger. With a publication font the **tick labels are set in it too** (they were the mono face
   in E3a): a paper's numbers are in its text font. The cursor readouts keep the mono face.
 - **Preview = file:** the preview is the PNG's own drawing (`plotCanvasSteps`) at 96 DPI × the device pixel ratio,
   shown at its printed size on screen (96 CSS px per inch, narrower where the dialog is). At a ratio of 1 its pixels

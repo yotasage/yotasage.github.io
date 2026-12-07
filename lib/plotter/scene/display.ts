@@ -243,6 +243,15 @@ export function toDisplayList(fig: SceneFigure, opts: DisplayListOptions = {}): 
   legendItems(fig, out);
   hoveredItems(fig, out);
   if (opts.overlay) overlayItems(fig, out);
+  if (fig.textFloor !== undefined) raiseText(out, fig.textFloor);
   return { width, height, items: out };
+}
+
+/** CP3: every text item below `floor` units drawn at `floor` (a preset's text size; its boxes were measured so). */
+function raiseText(items: DisplayItem[], floor: number): void {
+  for (const it of items) {
+    if (it.k === 'text' && it.font.size < floor) it.font = { ...it.font, size: floor };
+    else if (it.k === 'clip') raiseText(it.items, floor);
+  }
 }
 

@@ -1,7 +1,8 @@
 // T2 on the plotter (research.md §6): from t2-two-channels.csv, a PDF for an IEEE single column (3.5 in, 8 pt text,
-// both axes labelled with units). Today: the reader takes the axis labels with units from the CSV header ("t [ms]",
-// "Voltage [V]"), the export dialog has an "IEEE Single-Col (3.5 in)" width, but no text size: the PDF's text is
-// drawn at fixed sizes (9–13 pt) and the title (the file name) stays. Returns the actions, the work and the PDF path.
+// both axes labelled with units). The reader takes the axis labels with units from the CSV header ("t [ms]",
+// "Voltage [V]"); the Export dialog's IEEE one-column preset (E3b) sets 3.5 × 2.5 in, 8 pt text in STIX Two Text and
+// 1 pt lines, and since CP3 no text of a preset is below its size (the title, here the file name, is larger).
+// Returns the actions, the work and the PDF path.
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,8 +20,8 @@ export async function plotterT2(browser, base, outDir, run = 1) {
     s.act('click', 'Export');
     await page.click('[data-testid=export-fmt-pdf]');
     s.act('click', 'Vector PDF');
-    s.act('click', 'Publication width list');
-    s.act('click', 'IEEE Single-Col (3.5 in)');
+    s.act('click', 'Preset list');
+    s.act('click', 'IEEE one column');
     await page.selectOption('#export-size-preset', 'ieee-single');
     let download;
     const got = page.waitForEvent('download', { timeout: 30000 }).then((d) => { download = d; });
