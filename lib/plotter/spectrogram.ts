@@ -22,8 +22,8 @@
  * cells; `spectrogram` drains it in one call and gives the same numbers bit for bit.
  */
 
-import { fftReal } from '../fft/dsp/fft';
-import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../fft/dsp/windows';
+import { fftReal } from '../dsp/fft';
+import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
 import type { ResolvedWindowKind } from '../fft/types';
 import type { Samples, Times } from './measurements';
 import { SPEC_MAX_COLS, SPEC_MAX_OVERLAP, SPEC_MAX_ROWS, SPEC_MAX_SEGMENT, SPEC_MIN_SEGMENT, SPEC_PER_COLUMN, SPEC_WINDOWS } from './specConfig';

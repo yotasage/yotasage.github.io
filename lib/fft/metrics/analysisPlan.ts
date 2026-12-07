@@ -5,8 +5,9 @@
  * sample. Inside a phase Welch counts its segments and the FFTs their stages (dsp/progress.ts), so the share rises
  * with the work and the time left (lib/waits/timeLeft.ts) holds once steady.
  */
-import { analysisPhase, countStages, realFftShape } from '../dsp/progress';
-import { welchLayout } from '../dsp/spectrum';
+import { cztShape, realFftShape } from '../../dsp/fft';
+import { welchLayout } from '../../dsp/welch';
+import { analysisPhase, countStages } from '../dsp/progress';
 
 export type AnalysisPhaseName = 'resample' | 'stats' | 'probe' | 'spectrum' | 'metrics' | 'czt' | 'timeplot';
 
@@ -39,24 +40,16 @@ const NS_SAMPLE_WINDOW = 3;
 const NS_BIN_METRICS = 220;
 const NS_SAMPLE_PLOT = 2;
 
-const pow2AtLeast = (x: number): number => {
-  let m = 1;
-  while (m < x) m <<= 1;
-  return m;
-};
-
 /** A real FFT of `n` samples: its stages, points and cost (complex points per stage × stages). */
 function realFft(n: number): { stages: number; points: number; cost: number } {
   const { stages, points } = realFftShape(n);
   return { stages, points, cost: NS_POINT_STAGE * points * stages };
 }
 
-/** The CZT's three FFTs of the next power of two ≥ n + points − 1 (fft.ts `zoomFftCzt`). */
+/** The CZT's three FFTs of one smooth length ≥ n + points − 1 (lib/dsp/fft.ts `czt`). */
 function cztFft(n: number, points: number): { stages: number; points: number; cost: number } {
-  const m = Math.max(2, Math.min(8192, Math.floor(points)));
-  const l = pow2AtLeast(n + m - 1);
-  const stages = 3 * Math.log2(l);
-  return { stages, points: l, cost: NS_POINT_STAGE * l * stages };
+  const c = cztShape(n, points);
+  return { ...c, cost: NS_POINT_STAGE * c.points * c.stages };
 }
 
 /** The phases in order with their shares (summing to 1) and the stages each counts. */

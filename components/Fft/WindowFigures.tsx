@@ -3,7 +3,7 @@
 // and its length and the source. Reads AnalysisResult.windowView (FW1).
 import type { BibEntry } from '../../lib/bibtex';
 import type { WindowView } from '../../lib/fft/types';
-import { WINDOW_CATALOGUE } from '../../lib/fft/dsp/windows';
+import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import { formatSi } from '../../lib/fft/metrics/report';
 import { useI18n } from '../../lib/ui/i18n';
 import { Reference } from '../Bibliography';

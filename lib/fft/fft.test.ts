@@ -3,8 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fftComplex, fftReal, goertzel, refDft, zoomFftCzt } from './dsp/fft';
-import { computeWindowMetrics } from './dsp/windows';
+import { computeWindowMetrics } from './dsp/windowMetrics';
 import { computeWelchSpectrum, computeWindowedSpectrum } from './dsp/spectrum';
 import { analyseTimeGrid, resampleSignal } from './data/timegrid';
 import { parseNpyDataset, parseTextDataset } from './data/parsers';
@@ -28,71 +27,6 @@ function approx(actual: number, expected: number, tol: number, label = ''): void
     `${label}: expected ${expected} ± ${tol}, got ${actual}`,
   );
 }
-
-describe('FFT core algorithms (radix-2, Bluestein, Goertzel, CZT)', () => {
-  for (const n of [16, 64, 127, 1000, 1009]) {
-    it(`matches O(N^2) reference DFT within 1e-11 for N=${n}`, () => {
-      const re = new Float64Array(n);
-      const im = new Float64Array(n);
-      for (let i = 0; i < n; i++) {
-        re[i] = Math.cos((2 * Math.PI * 7 * i) / n) + 0.3 * Math.sin((2 * Math.PI * 19 * i) / n);
-        im[i] = 0.2 * Math.sin((2 * Math.PI * 3 * i) / n);
-      }
-      const ref = refDft(re, im);
-      const fast = fftComplex(re, im);
-
-      let err2 = 0;
-      let ref2 = 0;
-      for (let k = 0; k < n; k++) {
-        const dr = fast.re[k] - ref.re[k];
-        const di = fast.im[k] - ref.im[k];
-        err2 += dr * dr + di * di;
-        ref2 += ref.re[k] * ref.re[k] + ref.im[k] * ref.im[k];
-      }
-      const relRms = Math.sqrt(err2 / ref2);
-      assert.ok(relRms < 1e-11, `relRms=${relRms} for N=${n}`);
-    });
-  }
-
-  it('fftReal matches complex FFT on real input', () => {
-    const n = 256;
-    const x = new Float64Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.sin((2 * Math.PI * 13 * i) / n) + 0.1 * Math.cos((2 * Math.PI * 41 * i) / n);
-    const r = fftReal(x);
-    const c = fftComplex(x, new Float64Array(n));
-    for (let k = 0; k <= n / 2; k++) {
-      approx(r.re[k], c.re[k], 1e-11, `re[${k}]`);
-      approx(r.im[k], c.im[k], 1e-11, `im[${k}]`);
-    }
-  });
-
-  it('Goertzel matches exact DFT at integer bin', () => {
-    const n = 200;
-    const x = new Float64Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.sin((2 * Math.PI * 17 * i) / n);
-    const g = goertzel(x, 17, n);
-    approx(Math.sqrt(g.magSq), n / 2, 1e-9, 'goertzel mag');
-  });
-
-  it('Zoom FFT (CZT) peaks sharply at an off-bin tone frequency', () => {
-    const n = 512;
-    const fs = 1000;
-    const f0 = 123.45;
-    const x = new Float64Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.sin((2 * Math.PI * f0 * i) / fs);
-    const z = zoomFftCzt(x, fs, 115, 132, 400);
-    let maxIdx = 0;
-    let maxMag = 0;
-    for (let i = 0; i < z.freqs.length; i++) {
-      const m = Math.hypot(z.re[i], z.im[i]);
-      if (m > maxMag) {
-        maxMag = m;
-        maxIdx = i;
-      }
-    }
-    approx(z.freqs[maxIdx], f0, 0.15, 'CZT peak freq');
-  });
-});
 
 describe('Window functions vs Harris (1978) & Parseval conservation', () => {
   const defaultParams = { kaiserBeta: 14, chebyshevDb: 100, gaussianSigma: 0.4, tukeyAlpha: 0.5 };

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createDefaultSetup, runAnalysis } from './analyze';
 import { buildSpanView } from './windowView';
 import { computeWelchSpectrum } from '../dsp/spectrum';
-import { generateWindow } from '../dsp/windows';
+import { generateWindow } from '../../dsp/windows';
 import { buildPlotSpec, type SpectrumPlotOptions } from '../plot/engine';
 import { exportPlotMatplotlibZip, exportPlotSvg, exportPlotTikz } from '../plot/exporters';
 import type { AnalysisResult, ResolvedWindowKind, Setup } from '../types';

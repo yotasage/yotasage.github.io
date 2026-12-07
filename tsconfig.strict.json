@@ -63,6 +63,7 @@
     "lib/stimulus/**/*",
     "components/Stimulus/**/*",
     "pages/stimulus/**/*",
+    "lib/dsp/**/*",
     "lib/fft/**/*",
     "components/Fft/**/*",
     "pages/fft/**/*",

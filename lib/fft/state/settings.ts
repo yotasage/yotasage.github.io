@@ -11,6 +11,17 @@ import type {
 } from '../types';
 import { createDefaultSetup } from '../metrics/analyze';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
+import {
+  CHEBYSHEV_DB,
+  CZT_POINTS,
+  FFT_N,
+  GAUSSIAN_SIGMA,
+  KAISER_BETA,
+  TUKEY_ALPHA,
+  WELCH_OVERLAP,
+  WELCH_SEGMENTS,
+  type Limit,
+} from '../../dsp/limits';
 
 export const PRESET_STORAGE_KEY = 'fft:presets';
 export const MAX_HASH_BYTES = 4096;
@@ -59,6 +70,11 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+/** Clamped to one of the limits the engine shares (lib/dsp/limits.ts, E39). */
+function within(v: number, lim: Limit): number {
+  return clamp(v, lim.min, lim.max);
+}
+
 function finiteOr(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
@@ -83,7 +99,7 @@ export function sanitizeSetup(raw: unknown, base: Setup = createDefaultSetup()):
   const fs = clamp(finiteOr(obj.fs, base.fs), 1e-6, 1e15);
   const start = Math.max(0, Math.floor(finiteOr(obj.start, base.start)));
   // Record length: Welch averages any length (the byte budget's rows, O1d-1); one FFT is cut to MAX_FFT_N in analyze.ts.
-  const n = clamp(Math.floor(finiteOr(obj.n, base.n)), 16, Math.floor(MAX_ARRAY_BYTES / 8));
+  const n = clamp(Math.floor(finiteOr(obj.n, base.n)), FFT_N.min, Math.floor(MAX_ARRAY_BYTES / 8));
   const window: WindowKind =
     typeof obj.window === 'string' && ALLOWED_WINDOWS.has(obj.window)
       ? (obj.window as WindowKind)
@@ -114,21 +130,21 @@ export function sanitizeSetup(raw: unknown, base: Setup = createDefaultSetup()):
     n,
     window,
     windowParams: {
-      kaiserBeta: clamp(finiteOr(wpRaw.kaiserBeta, base.windowParams.kaiserBeta), 0, 24),
-      chebyshevDb: clamp(finiteOr(wpRaw.chebyshevDb, base.windowParams.chebyshevDb), 40, 160),
-      gaussianSigma: clamp(finiteOr(wpRaw.gaussianSigma, base.windowParams.gaussianSigma), 0.1, 0.8),
-      tukeyAlpha: clamp(finiteOr(wpRaw.tukeyAlpha, base.windowParams.tukeyAlpha), 0, 1),
+      kaiserBeta: within(finiteOr(wpRaw.kaiserBeta, base.windowParams.kaiserBeta), KAISER_BETA),
+      chebyshevDb: within(finiteOr(wpRaw.chebyshevDb, base.windowParams.chebyshevDb), CHEBYSHEV_DB),
+      gaussianSigma: within(finiteOr(wpRaw.gaussianSigma, base.windowParams.gaussianSigma), GAUSSIAN_SIGMA),
+      tukeyAlpha: within(finiteOr(wpRaw.tukeyAlpha, base.windowParams.tukeyAlpha), TUKEY_ALPHA),
     },
     estimator,
-    welchSegments: clamp(Math.floor(finiteOr(obj.welchSegments, base.welchSegments)), 1, 128),
-    welchOverlap: clamp(finiteOr(obj.welchOverlap, base.welchOverlap), 0, 0.9),
+    welchSegments: within(Math.floor(finiteOr(obj.welchSegments, base.welchSegments)), WELCH_SEGMENTS),
+    welchOverlap: within(finiteOr(obj.welchOverlap, base.welchOverlap), WELCH_OVERLAP),
     welchDetrend:
       obj.welchDetrend === 'none' || obj.welchDetrend === 'mean' || obj.welchDetrend === 'linear'
         ? obj.welchDetrend
         : base.welchDetrend,
     cztF1: finiteOrNull(obj.cztF1),
     cztF2: finiteOrNull(obj.cztF2),
-    cztPoints: clamp(Math.floor(finiteOr(obj.cztPoints, base.cztPoints)), 64, 4096),
+    cztPoints: within(Math.floor(finiteOr(obj.cztPoints, base.cztPoints)), CZT_POINTS),
     fullScale:
       obj.fullScale === null
         ? null

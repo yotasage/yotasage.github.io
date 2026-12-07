@@ -1,29 +1,14 @@
 // Core types for the FFT / Spectrum Analyzer engine, plot specs, and exports.
 
-export type WindowKind =
-  | 'auto'
-  | 'rectangular'
-  | 'hann'
-  | 'hamming'
-  | 'blackman'
-  | 'blackman-harris'
-  | 'nuttall'
-  | 'flattop'
-  | 'kaiser'
-  | 'chebyshev'
-  | 'gaussian'
-  | 'tukey'
-  | 'bartlett'
-  | 'welch';
+import type { WindowKind as DspWindowKind, WindowParams } from '../dsp/windows';
+import type { WindowFacts } from '../dsp/windowFacts';
 
-export type ResolvedWindowKind = Exclude<WindowKind, 'auto'>;
+export type { WindowFacts, WindowParams };
 
-export interface WindowParams {
-  kaiserBeta: number;
-  chebyshevDb: number;
-  gaussianSigma: number;
-  tukeyAlpha: number;
-}
+/** The windows the engine makes (lib/dsp/windows.ts). */
+export type ResolvedWindowKind = DspWindowKind;
+/** A window choice: one of them, or Auto (the analysis picks one). */
+export type WindowKind = 'auto' | ResolvedWindowKind;
 
 export interface WindowMetrics {
   kind: ResolvedWindowKind;
@@ -37,43 +22,9 @@ export interface WindowMetrics {
   /** Time-domain window shape: sample index n (0..N-1) and the exact w[n], at most 1024 evenly spaced samples. */
   shapeX: number[];
   shapeY: number[];
-  /** Frequency response in dB over -16..+16 bins for the Window plot. */
-  freqBins: number[];
-  freqDb: number[];
 }
 
 export type EstimatorKind = 'dft' | 'welch' | 'czt';
-
-/**
- * Harris's (1978) figures for a window at the length used (N, or the Welch segment length L). Coherent gain, rms and
- * ENBW come from the real window; the frequency figures from it when the length is at most 4 096, else from a
- * 4 096-point window of the same kind and parameters (protoN). Widths in DFT bins of that length; NaN when not found.
- */
-export interface WindowFacts {
-  n: number;
-  protoN: number;
-  /** Mean of w: the share of a tone's amplitude kept (S1 / N). */
-  coherentGain: number;
-  coherentGainDb: number;
-  /** Root mean square of w, sqrt(S2 / N). */
-  rmsGain: number;
-  enbwBins: number;
-  /** Full width at -3.0 dB and -6.0 dB of the main lobe. */
-  bw3dBBins: number;
-  bw6dBBins: number;
-  /** Loss of a tone halfway between two bins, -20 log10 |W(0.5)| / |W(0)| (dB, positive). */
-  scallopLossDb: number;
-  /** 10 log10 ENBW + scalloping loss (dB). */
-  worstCaseLossDb: number;
-  highestSidelobeDb: number;
-  /** Where the highest sidelobe peaks (bins from the centre). */
-  highestSidelobeBins: number;
-  /** Main-lobe half width: distance to the first null (bins). */
-  firstNullBins: number;
-  /** Overlap correlation (Harris eq. 19) at 50 % and 75 % overlap, as fractions 0..1. */
-  overlap50: number;
-  overlap75: number;
-}
 
 /** Where the fundamental's DFT bins fall on the window's response. */
 export interface WindowToneView {

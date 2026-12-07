@@ -5,9 +5,9 @@
 // - Optional additive noise (white, pink 1/f, uniform via Vrms / SNR dB / V/sqrt(Hz))
 // - Optional timing jitter (random Gaussian RJ + sinusoidal periodic PJ)
 // - Optional quantization and rail clamping
-// - Live FFT spectrum preview using lib/fft/dsp/fft.ts.
+// - Live FFT spectrum preview using lib/dsp/fft.ts.
 
-import { fftReal } from '../fft/dsp/fft';
+import { fftReal } from '../dsp/fft';
 import { isPrime, nextPrime, prevPrime } from '../simsetup/primes';
 import { computeRequiredBitWidth } from './bitstream';
 import { generatePrbsBits, PRBS_SPECS } from './prbs';

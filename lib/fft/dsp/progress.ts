@@ -6,8 +6,10 @@
  *
  * `runAnalysis` (metrics/analyze.ts) divides the call into phases (`analysisPhase(from, to)`, shares of the whole that
  * follow its measured time on long records); inside a phase Welch reports its segments done of the total and one FFT
- * its radix-2 stages (`countStages`, `stageDone` from fft.ts).
+ * its passes (`countStages`; lib/dsp/fft.ts calls `stageDone` through its stage hook, set here).
  */
+
+import { setFftStageHook } from '../../dsp/fft';
 
 /** What a share counted: Welch segments, FFT stages or samples (a resampling, the time plot). */
 export interface AnalysisCount {
@@ -54,34 +56,18 @@ export function reportAnalysis(f: number, count?: AnalysisCount): void {
 }
 
 /**
- * The current phase is `of` radix-2 FFT stages of `points` complex points (fft.ts reports each with `stageDone`);
- * smaller FFTs in the phase (the window's 4096-point figures) are not counted.
+ * The current phase is `of` FFT passes of `points` points (lib/dsp/fft.ts `realFftShape`, `cztShape`; it reports each
+ * with `stageDone`); smaller FFTs in the phase are not counted.
  */
 export function countStages(of: number, points: number): void {
   stages = sink && of > 0 ? { done: 0, of, points } : null;
 }
 
-/** One radix-2 stage of an FFT of `points` complex points done (fft.ts; nothing unless `countStages` is on). */
+/** One pass of an FFT of `points` points done (lib/dsp/fft.ts; nothing unless `countStages` is on). */
 export function stageDone(points: number): void {
   if (!stages || points < stages.points) return;
   stages.done++;
   reportAnalysis(Math.min(1, stages.done / stages.of), { n: Math.min(stages.done, stages.of), of: stages.of, unit: 'stages' });
 }
 
-/**
- * The radix-2 FFT `fftReal` runs for `n` real samples (fft.ts): a power of two from 4 on packs them into n/2 complex
- * points (log2(n/2) stages), 2 is one stage of 2, any other length Bluestein's three FFTs of the next power of two
- * ≥ 2n − 1.
- */
-export function realFftShape(n: number): { stages: number; points: number } {
-  if (n < 2) return { stages: 0, points: 0 };
-  if ((n & (n - 1)) === 0) return n >= 4 ? { stages: Math.log2(n / 2), points: n / 2 } : { stages: 1, points: 2 };
-  let m = 1;
-  while (m < 2 * n - 1) m <<= 1;
-  return { stages: 3 * Math.log2(m), points: m };
-}
-
-/** The radix-2 stages of `realFftShape(n)`. */
-export function realFftStages(n: number): number {
-  return realFftShape(n).stages;
-}
+setFftStageHook(stageDone);

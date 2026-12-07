@@ -2,9 +2,39 @@
 // the same kind when the real one is longer): coherent gain, ENBW, -3 dB and -6 dB widths, scalloping loss,
 // worst-case processing loss, highest sidelobe, first null and overlap correlation. Framework-free.
 
-import type { ResolvedWindowKind, WindowFacts, WindowParams } from '../types';
-import { fftReal, nextPow2, zoomFftCzt } from './fft';
-import { generateWindow } from './windows';
+import { czt, fftReal, nextPow2 } from './fft';
+import { generateWindow, type WindowKind, type WindowParams } from './windows';
+
+/**
+ * Harris's (1978) figures for a window at the length used (N, or the Welch segment length L). Coherent gain, rms and
+ * ENBW come from the real window; the frequency figures from it when the length is at most 4 096, else from a
+ * 4 096-point window of the same kind and parameters (protoN). Widths in DFT bins of that length; NaN when not found.
+ */
+export interface WindowFacts {
+  n: number;
+  protoN: number;
+  /** Mean of w: the share of a tone's amplitude kept (S1 / N). */
+  coherentGain: number;
+  coherentGainDb: number;
+  /** Root mean square of w, sqrt(S2 / N). */
+  rmsGain: number;
+  enbwBins: number;
+  /** Full width at -3.0 dB and -6.0 dB of the main lobe. */
+  bw3dBBins: number;
+  bw6dBBins: number;
+  /** Loss of a tone halfway between two bins, -20 log10 |W(0.5)| / |W(0)| (dB, positive). */
+  scallopLossDb: number;
+  /** 10 log10 ENBW + scalloping loss (dB). */
+  worstCaseLossDb: number;
+  highestSidelobeDb: number;
+  /** Where the highest sidelobe peaks (bins from the centre). */
+  highestSidelobeBins: number;
+  /** Main-lobe half width: distance to the first null (bins). */
+  firstNullBins: number;
+  /** Overlap correlation (Harris eq. 19) at 50 % and 75 % overlap, as fractions 0..1. */
+  overlap50: number;
+  overlap75: number;
+}
 
 const TWO_PI = 2 * Math.PI;
 /** Longest window the frequency figures are evaluated on; a longer window is replaced by one of this length. */
@@ -68,7 +98,7 @@ export function responseGrid(w: Float64Array, delta: number): { u: Float64Array;
   const half = RESPONSE_SPAN_BINS * RESPONSE_STEPS_PER_BIN;
   const pts = 2 * half + 1;
   const m = w.length;
-  const czt = zoomFftCzt(w, m, -RESPONSE_SPAN_BINS - delta, RESPONSE_SPAN_BINS - delta, pts);
+  const zoom = czt(w, m, -RESPONSE_SPAN_BINS - delta, RESPONSE_SPAN_BINS - delta, pts);
   const norm = Math.abs(sumOf(w)) || 1;
   const u = new Float64Array(pts);
   const db = new Float64Array(pts);
@@ -77,7 +107,7 @@ export function responseGrid(w: Float64Array, delta: number): { u: Float64Array;
     if ((i - half) % RESPONSE_STEPS_PER_BIN === 0) {
       db[i] = toDb(dtftMag(w, u[i]) / norm);
     } else {
-      db[i] = toDb(Math.hypot(czt.re[i], czt.im[i]) / norm);
+      db[i] = toDb(Math.hypot(zoom.re[i], zoom.im[i]) / norm);
     }
   }
   return { u, db };
@@ -99,7 +129,7 @@ export function overlapCorrelation(w: ArrayLike<number>, overlap: number): numbe
 
 /** A window of the same kind for the frequency figures: the real one when short enough, else 4 096 points. */
 export function factsPrototype(
-  kind: ResolvedWindowKind,
+  kind: WindowKind,
   params: WindowParams,
   n: number,
   w?: Float64Array,
@@ -160,8 +190,10 @@ interface ShapeFigures {
 function shapeFigures(proto: Float64Array): ShapeFigures {
   const m = proto.length;
   const norm = Math.abs(sumOf(proto)) || 1;
-  // Grid of |W| / |W(0)| at <= 1/8 bin over u = 0..M/2 from one zero-padded real FFT.
-  const p = Math.max(64, nextPow2(8 * m));
+  // Grid of |W| / |W(0)| at <= 1/32 bin over u = 0..M/2 from one zero-padded real FFT. E46: 1/8 bin missed Kaiser's
+  // first null from beta ~ 14, where the nulls at sqrt(k^2 + (beta/pi)^2) crowd together (4.567 and 4.885 bins at
+  // beta 14, 9.601 and 9.756 at beta 30): the search landed on the second null and took the first sidelobe for main lobe.
+  const p = Math.max(64, nextPow2(32 * m));
   const padded = new Float64Array(p);
   padded.set(proto);
   const spec = fftReal(padded);
@@ -231,7 +263,7 @@ function shapeFigures(proto: Float64Array): ShapeFigures {
 }
 
 /** Key of a window made by generateWindow(kind, length, params): the same key always means the same samples. */
-export function windowKey(kind: ResolvedWindowKind, params: WindowParams, length: number): string {
+export function windowKey(kind: WindowKind, params: WindowParams, length: number): string {
   return `${kind}|${params.kaiserBeta}|${params.chebyshevDb}|${params.gaussianSigma}|${params.tukeyAlpha}|${length}`;
 }
 
@@ -245,7 +277,7 @@ const shapeCache = new Map<string, ShapeFigures>();
  * parameters and prototype length), so a new analysis with the same window does not evaluate them again.
  */
 export function computeWindowFacts(
-  kind: ResolvedWindowKind,
+  kind: WindowKind,
   params: WindowParams,
   n: number,
   w?: Float64Array,

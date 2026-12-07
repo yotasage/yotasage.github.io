@@ -13,20 +13,51 @@ plotter's harness (last section).
   (`loadReferences`, `references.bib`), the page renders `PageHead`, the workspace tabs and `FftTool` with
   `references` for the Theory workspace and the window strip.
 
+## lib/dsp/ — the shared DSP core (framework-free; A1a, D4)
+
+- [fft.ts](../../lib/dsp/fft.ts) (27.8): `isPowerOfTwo`, `nextPow2`, `isSmooth`, `nextSmooth`, `prevSmooth`,
+  `setFftStageHook`, `quietFft(fn)`, `FftPlan`, `RealFftPlan`, `fftPlan(n)` (kept per length: `smooth` 2^a 3^b 5^c,
+  Stockham passes of radix 4, 2, 3, 5; `split` S·R, S-point passes over R columns, a twiddle, one Bluestein row per
+  k1, only the rows up to S/2 for real input; `bluestein` on nextSmooth(2N − 1) with the chirp and its transform
+  kept), `realFftPlan(n)` (even from 4: packed into n/2), `fftInPlace(plan, re, im, inverse)`, `fftComplex`,
+  `realFft(plan, x, out)`, `fftReal`, `fftShape`, `realFftShape`, `cztShape` (passes and points the stage hook
+  hears), `czt(samples, fs, f1, f2, points)` (on a smooth length). Test `fft.test.ts` (direct DFT for every kind).
+- [windows.ts](../../lib/dsp/windows.ts) (8.1): `WindowKind`, `WindowParams`, `DEFAULT_WINDOW_PARAMS`,
+  `WINDOW_CATALOGUE`, `WINDOW_OPTIONS`, `besselI0` (power series, E9), `generateWindow(kind, n, params)` (scipy's
+  periodic windows, Chebyshev as `chebwin(N + 1)` without its last point, E1; the last 8 kept by kind, parameter and
+  length: never write into one). Test `windows.test.ts` (stored scipy values, limits, Welch layout).
+- [windowFacts.ts](../../lib/dsp/windowFacts.ts) (14.6, FW1, moved from lib/fft/dsp in A1a): `WindowFacts`,
+  `FACTS_PROTO_MAX`, `RESPONSE_SPAN_BINS`, `RESPONSE_STEPS_PER_BIN`, `RESPONSE_FLOOR_DB`, `dtftMag`,
+  `windowResponseDb`, `responseGrid`, `overlapCorrelation`, `factsPrototype`, `windowKey`, `computeWindowFacts`
+  (grid of 1/32 bin so Kaiser's first null is found to β 30, E46), `fitToneBin(power, k0, proto, firstNullBins)`.
+  Test `windowFacts.test.ts`.
+- [limits.ts](../../lib/dsp/limits.ts) (1.7): `Limit`, `KAISER_BETA` (0–30), `CHEBYSHEV_DB` (20–180),
+  `GAUSSIAN_SIGMA` (0.05–2), `TUKEY_ALPHA`, `CZT_POINTS` (64–8192), `WELCH_SEGMENTS` (1–128), `WELCH_OVERLAP`
+  (0–0.9), `WELCH_MIN_SEGMENT`, `FFT_N` (16–2^20), `clampTo`: what the settings (lib/fft/state/settings.ts) and the
+  engine both clamp with (E39).
+- [welch.ts](../../lib/dsp/welch.ts) (1.9): `WelchLayout`, `welchLayout(nTotal, segments, overlap)` (smooth segment
+  lengths, never Bluestein, E4; exactly the segments asked for, E5).
+
+Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`) and the signal generator
+(`lib/stimulus/generate.ts`, `fftReal`); the plotter's `harmonics.ts` and `spectrogram.ts` import windows and
+`fftReal` from it (A1a changed only those import lines); their own DSP and `fftSliced.ts` move onto it in A1b; tone metrics (`tone.ts`, `metrics.ts`) come in A2b.
+
 ## lib/fft/ — the engine (framework-free)
 
-- [types.ts](../../lib/fft/types.ts) (11.4): every shared type: `WindowKind` (13 windows + `auto`),
-  `ResolvedWindowKind`, `WindowParams`, `WindowMetrics`, `EstimatorKind` (`dft` | `welch` | `czt`), `WindowFacts`,
+- [types.ts](../../lib/fft/types.ts) (10.0): every shared type: `WindowKind` (13 windows + `auto`),
+  `ResolvedWindowKind` (= lib/dsp's `WindowKind`), `WindowParams` and `WindowFacts` (re-exported from lib/dsp),
+  `WindowMetrics` (without the dead `freqBins`/`freqDb`, E45), `EstimatorKind` (`dft` | `welch` | `czt`), `WindowFacts`,
   `WindowToneView`, `WindowSpanView`, `WelchSegmentsView`, `WindowView`, `SignalKind` (`single` | `diff` | `cm`),
   `SignalUnit`, `YAxisUnit` (`dBFS` | `dBV` | `dBm` | `asd` | `nsd`), `PlotTabId` (`spectrum`, `time`, `harmonics`,
   `window`, `intnoise`), `PlotThemeId` (`mpl-default`, `mpl-grid`, `mpl-dark`), `ColumnInfo`, `ParsedDataset`,
   `SignalDef`, `TimeGrid`, `ResampleReport`, `Conventions`, `Setup`, `ToneInfo`, `HarmonicInfo`, `SpurInfo`,
   `InterleaveSpur`, `ImToneInfo`, `BinSets`, `MetricGroup`, `MetricValue`, `CheckLevel`, `CheckResult`,
   `SpectrumView`, `SignalStats`, `AnalysisResult`. The plotter imports `ResolvedWindowKind` from here
-  (`lib/plotter/types.ts`, `specConfig.ts`, `harmonics.ts`, `spectrogram.ts`) until A1 moves it to `lib/dsp/`.
+  (`lib/plotter/types.ts`, `specConfig.ts`, `harmonics.ts`, `spectrogram.ts`) until A1b moves it to `lib/dsp/`.
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
-- [fft.test.ts](../../lib/fft/fft.test.ts) (14.7): node:test suite over the engine, the plot and result exporters,
+- [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to
+  `lib/dsp/fft.test.ts` in A1a), the plot and result exporters,
   the settings state and security boundaries (E40: it passes on wrong numbers; S1's harness is the reference).
 
 ### data/
@@ -51,19 +82,13 @@ plotter's harness (last section).
 
 ### dsp/
 
-- [dsp/fft.ts](../../lib/fft/dsp/fft.ts) (11.6): `isPowerOfTwo`, `nextPow2`, `fftRadix2InPlace` (exact twiddles,
-  reports stages to progress.ts), `fftBluestein`, `fftComplex`, `fftReal`, `goertzel`, `zoomFftCzt`, `refDft` (O(N²)
-  for tests). The plotter's `spectrogram.ts` imports `fftReal`. A1 replaces it with `lib/dsp/` (D4, E1–E5, E44).
-- [dsp/windows.ts](../../lib/fft/dsp/windows.ts) (11.7): `DEFAULT_WINDOW_PARAMS`, `NOMINAL_MAIN_LOBE_HALF_WIDTH`,
-  `WINDOW_CATALOGUE`, `besselI0`, `generateWindow(kind, n, params)` (periodic, as scipy's `fftbins=True`),
-  `computeWindowMetrics`, `WINDOW_OPTIONS`. Imported by the plotter's `harmonics.ts` and `spectrogram.ts`.
-- [dsp/windowFacts.ts](../../lib/fft/dsp/windowFacts.ts) (13.2, FW1): Harris's figures on the exact DTFT:
-  `FACTS_PROTO_MAX`, `RESPONSE_SPAN_BINS`, `RESPONSE_STEPS_PER_BIN`, `RESPONSE_FLOOR_DB`, `dtftMag`,
-  `windowResponseDb`, `responseGrid`, `overlapCorrelation`, `factsPrototype`, `windowKey`, `computeWindowFacts`,
-  `fitToneBin(power, k0, proto, firstNullBins)` (the exact window-prototype fit, D10's estimator).
-- [dsp/spectrum.ts](../../lib/fft/dsp/spectrum.ts) (12.0): `RawSpectrum`, `SPAN_MAX_POINTS` (1800, the time
-  overlay), `SpanExtremes`, `computeWindowedSpectrum`, `WELCH_POW2_ABOVE` (65 536), `welchLayout(nTotal, segments,
-  overlap)`, `computeWelchSpectrum`, `buildSpectrumView` (the five Y units as arrays, E33; plot scaling E6).
+- [dsp/windowMetrics.ts](../../lib/fft/dsp/windowMetrics.ts) (2.5, A1a): `NOMINAL_MAIN_LOBE_HALF_WIDTH`,
+  `computeWindowMetrics(kind, n, params, w)` → `WindowMetrics` (sums, CG, ENBW, the shape for the Window tab, and the
+  highest sidelobe, scalloping loss and main-lobe half width from `lib/dsp/windowFacts.ts`, E2; the half-width rule is
+  the tool's and stays until A2b). The plotter's `harmonics.ts` imports it (notes-A1a.md §5).
+- [dsp/spectrum.ts](../../lib/fft/dsp/spectrum.ts) (10.9): `RawSpectrum`, `SPAN_MAX_POINTS` (1800, the time
+  overlay), `SpanExtremes`, `computeWindowedSpectrum`, `computeWelchSpectrum` (segments from `lib/dsp/welch.ts`, one
+  real-FFT plan for all of them), `buildSpectrumView` (the five Y units as arrays, E33; plot scaling E6).
 - [dsp/coherent.ts](../../lib/fft/dsp/coherent.ts) (20.3, BL227): the tone fit and coherent setups: `ToneFitReason`,
   `ToneFit`, `ToneFitFailure`, `ToneFitOptions`, `fitToneFrequency` (every rising and falling crossing),
   `CoherentSetup`, `CoherentSetupOptions`, `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`, `isPrime`,
@@ -72,7 +97,8 @@ plotter's harness (last section).
   signal, setup)` (the fit over the record from Start; in the worker past 131 072 samples).
 - [dsp/progress.ts](../../lib/fft/dsp/progress.ts) (3.5, O3c): the analysis's share sink: `AnalysisCount`,
   `AnalysisSink`, `setAnalysisSink`, `analysisCounted`, `analysisPhase(from, to)`, `reportAnalysis`,
-  `countStages(of, points)`, `stageDone(points)`, `realFftShape`, `realFftStages`. Test `progress.test.ts`.
+  `countStages(of, points)`, `stageDone(points)` (set as lib/dsp/fft.ts' stage hook when loaded; the shapes are
+  `realFftShape` and `cztShape` there). Test `progress.test.ts`.
 
 ### metrics/
 

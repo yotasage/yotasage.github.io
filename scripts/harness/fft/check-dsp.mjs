@@ -1,13 +1,15 @@
 // A-WIN, A-FACTS and A-FFT: the tool's windows, window figures and FFTs against scipy, numpy and Harris (1978).
 
-import * as importedWindows from '../../../lib/fft/dsp/windows.ts';
-import * as importedFacts from '../../../lib/fft/dsp/windowFacts.ts';
-import * as importedFft from '../../../lib/fft/dsp/fft.ts';
+import * as importedWindows from '../../../lib/dsp/windows.ts';
+import * as importedFacts from '../../../lib/dsp/windowFacts.ts';
+import * as importedFft from '../../../lib/dsp/fft.ts';
+import * as importedMetrics from '../../../lib/fft/dsp/windowMetrics.ts';
 import { guard, ksum, loadRef, row, u01, unwrap } from './lib.mjs';
 
 const WIN = unwrap(importedWindows);
 const FACTS = unwrap(importedFacts);
 const FFT = unwrap(importedFft);
+const METRICS = unwrap(importedMetrics);
 
 const params = (p) => ({ ...WIN.DEFAULT_WINDOW_PARAMS, ...p });
 const sameParams = (a, b) => Object.keys({ ...a, ...b }).every((k) => Math.abs((a[k] ?? NaN) - (b[k] ?? NaN)) < 1e-9);
@@ -54,8 +56,7 @@ export async function runDspChecks() {
           }
           if (!(d <= worst.d)) worst = { d, n: e.n };
         }
-        const xfail = cfg.kind === 'chebyshev' ? 'E1' : cfg.kind === 'kaiser' ? 'E9' : '';
-        row({ budget: 'A-WIN', fixture: cfg.label, value: worst.d, truth: 'scipy', diff: worst.d, ok: worst.d <= 1e-12, xfail, detail: `max |Δ| at N = ${worst.n}${cfg.kind === 'welch' ? ' (numpy formula: scipy has no Welch window)' : ''}` });
+        row({ budget: 'A-WIN', fixture: cfg.label, value: worst.d, truth: 'scipy', diff: worst.d, ok: worst.d <= 1e-12, detail: `max |Δ| at N = ${worst.n}${cfg.kind === 'welch' ? ' (numpy formula: scipy has no Welch window)' : ''}` });
       });
     });
 
@@ -78,9 +79,8 @@ export async function runDspChecks() {
         const worst = cmp.reduce((m, [, a, b, tol]) => Math.max(m, Math.abs(a - b) / tol), 0);
         row({
           budget: 'A-FACTS', fixture: cfg.label, value: t.highestSidelobeDb, truth: f.hsl, diff: t.highestSidelobeDb - f.hsl,
-          // Kaiser: E9's I0 polynomial moves CG and ENBW by about 1e-9; from β ≈ 14 the nulls at √(k² + (β/π)²)
-          // crowd together and windowFacts.ts misses the first one (E46).
-          ok: bad.length === 0, xfail: cfg.kind === 'chebyshev' ? 'E1' : cfg.kind === 'kaiser' ? (bad.some(([k]) => k === 'sidelobe') ? 'E46' : 'E9') : '',
+          // Chebyshev (E1), Kaiser's I0 (E9) and its first null from β ≈ 14 (E46) were fixed in A1a.
+          ok: bad.length === 0,
           detail: bad.length ? bad.map(([k, a, b]) => `${k} ${a.toFixed(4)} vs ${b.toFixed(4)}`).join('; ') : `numpy DTFT, every figure within its printed digit (worst ${(worst * 100).toFixed(0)} % of the tolerance)`,
         });
         const h = HARRIS.find(([k, hp]) => k === cfg.kind && sameParams(params(hp), p));
@@ -91,25 +91,24 @@ export async function runDspChecks() {
           const off = vs.filter(([, a, b, u]) => !(Math.abs(a - b) <= u * 1.0001));
           row({
             budget: 'A-FACTS', fixture: `${cfg.label} (Harris)`, value: t.highestSidelobeDb, truth: hsl, diff: t.highestSidelobeDb - hsl,
-            ok: off.length === 0, status: off.length && !bad.length ? 'NOTE' : undefined, xfail: cfg.kind === 'chebyshev' ? 'E1' : '',
+            ok: off.length === 0, status: off.length && !bad.length ? 'NOTE' : undefined,
             detail: off.length ? `Harris prints ${off.map(([k, a, b]) => `${k} ${b} (here ${a.toFixed(3)})`).join(', ')}${bad.length ? '' : '; the tool equals numpy, so this is Harris\'s rounding or a misprint (A2a)'}` : 'to the printed digits',
           });
         }
       });
     }
-    // E2: the metrics read the figures from a second implementation (windows.ts computeWindowMetrics, a 256-point
-    // prototype), not from windowFacts.ts. One module for metrics and view is A1's.
+    // E2 (fixed in A1a): the metrics' figures (lib/fft/dsp/windowMetrics.ts) are windowFacts.ts' own, as the view's.
     guard('A-FACTS', 'one module (E2)', () => {
       const diffs = wref.configs.map((cfg) => {
         const p = params(cfg.params);
         const w = WIN.generateWindow(cfg.kind, 4096, p);
-        const m = WIN.computeWindowMetrics(cfg.kind, 4096, p, w);
+        const m = METRICS.computeWindowMetrics(cfg.kind, 4096, p, w);
         const t = FACTS.computeWindowFacts(cfg.kind, p, 4096, w);
         return { label: cfg.label, d: Math.max(Math.abs(m.scallopingLossDb - t.scallopLossDb), Math.abs(m.highestSidelobeDb - t.highestSidelobeDb) / 10) };
       });
       const worst = diffs.reduce((a, b) => (b.d > a.d ? b : a));
       const two = typeof WIN.computeWindowMetrics === 'function';
-      row({ budget: 'A-FACTS', fixture: 'metrics vs view', value: worst.d, truth: 0, diff: worst.d, ok: !two, xfail: 'E2', detail: `two implementations; worst disagreement ${worst.label} (scalloping dB, or sidelobe dB/10)` });
+      row({ budget: 'A-FACTS', fixture: 'metrics vs view', value: worst.d, truth: 0, diff: worst.d, ok: !two && worst.d === 0, detail: `one module (lib/dsp/windowFacts.ts); worst disagreement ${worst.label} ${worst.d} (scalloping dB, or sidelobe dB/10)` });
     });
   }
 

@@ -4,8 +4,8 @@
 
 import type { AnalysisResult, PlotThemeId, ResolvedWindowKind, WindowFacts, WindowParams } from '../types';
 import type { PlotHLine, PlotMarker, PlotSeries, PlotSpan, PlotSpec, PlotTheme } from './engine';
-import { generateWindow } from '../dsp/windows';
-import { RESPONSE_STEPS_PER_BIN, computeWindowFacts, factsPrototype, responseGrid } from '../dsp/windowFacts';
+import { generateWindow } from '../../dsp/windows';
+import { RESPONSE_STEPS_PER_BIN, computeWindowFacts, factsPrototype, responseGrid } from '../../dsp/windowFacts';
 
 export interface WindowCompare {
   kind: ResolvedWindowKind;
@@ -182,7 +182,7 @@ export function buildWindowResponseSpec(
   if (cmp && Number.isFinite(cmp.facts.highestSidelobeDb)) lowest = Math.min(lowest, cmp.facts.highestSidelobeDb);
   const floor = Math.max(-240, Math.min(-140, Math.floor((lowest - 30) / 20) * 20));
 
-  const resp = wv ? wv.response : { u: wm.freqBins, db: wm.freqDb };
+  const resp = wv ? wv.response : { u: new Float64Array(0), db: new Float64Array(0) };
   const series: PlotSeries[] = [
     {
       id: 'win-freq',

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, YAxisUnit } from '../../lib/fft/types';
 import type { BibEntry } from '../../lib/bibtex';
-import { WINDOW_CATALOGUE } from '../../lib/fft/dsp/windows';
+import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import {
   buildPlotSpec,
   layoutPlot,

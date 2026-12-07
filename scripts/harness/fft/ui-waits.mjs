@@ -163,7 +163,8 @@ async function flow(browser, base, area, w, nb) {
       between(rp).length >= 3 && rising(rp) ? '' : `percentages ${JSON.stringify(rp.slice(0, 12))}`,
     ], `${counts[0]} … ${counts.at(-1)}; ${reads.length} changes in ${(((reads.at(-1)?.t ?? t0) - t0) / 1000).toFixed(1)} s`);
 
-    // 3. A long Welch analysis: 75 % overlap gives 73 segments of 2^19 samples over the 10 M (about 2 s).
+    // 3. A long Welch analysis: 75 % overlap gives 64 segments of 590 490 samples over the 10 M (about 1 s since A1a's
+    // FFT, 2 s before).
     await take(page);
     const t1 = await nowMs(page);
     await page.locator('#fft-w-ov').selectOption('0.75');
@@ -184,7 +185,12 @@ async function flow(browser, base, area, w, nb) {
       segs.length >= 3 && segs.every((c) => w.seg.test(c)) ? '' : `counts ${JSON.stringify(segs.slice(0, 4))}`,
       between(ap).length >= 3 && rising(ap) ? '' : `percentages ${JSON.stringify(ap.slice(0, 12))}`,
     ], `${((tEnd - t1) / 1000).toFixed(1)} s; ${segs[0]} … ${segs.at(-1)}; ${ap.slice(0, 3).join(', ')} … ${ap.at(-1)} %`);
-    if (!nb) {
+    // A time left shows once a wait has run 1 s with at least 0.5 s left (lib/waits/timeLeft.ts): an analysis that
+    // ends sooner has none to judge (a NOTE; the estimate itself is checked by lib/waits' unit tests).
+    const tooShort = !firstLeft && tEnd - t1 < 1500 + 500;
+    if (!nb && tooShort) {
+      out.push({ note: true, name: "the analysis's first time left", detail: `none due: the analysis ended in ${((tEnd - t1) / 1000).toFixed(1)} s (a time left needs 1 s run and 0.5 s left)` });
+    } else if (!nb) {
       row("the analysis's first time left is within a factor of two of the time it then took", [
         firstLeft ? '' : `no time left shown (${ana.length} changes, ${((tEnd - t1) / 1000).toFixed(1)} s)`,
         ratio !== null && ratio >= 0.5 && ratio <= 2 ? '' : `said ${said} s, took ${took?.toFixed(1)} s`,

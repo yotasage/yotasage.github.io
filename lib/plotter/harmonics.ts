@@ -15,7 +15,8 @@
  * for a record that is not coherent) and transformed in steps.
  */
 
-import { computeWindowMetrics, DEFAULT_WINDOW_PARAMS, generateWindow } from '../fft/dsp/windows';
+import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
+import { computeWindowMetrics } from '../fft/dsp/windowMetrics';
 import type { ResolvedWindowKind } from '../fft/types';
 import type { Samples, Times } from './measurements';
 import { SPEC_WINDOWS } from './specConfig';

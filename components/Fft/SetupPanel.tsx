@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, EstimatorKind, Setup, WindowKind } from '../../lib/fft/types';
-import { WINDOW_CATALOGUE } from '../../lib/fft/dsp/windows';
+import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import { buildSimSetupHref } from '../../lib/fft/state/settings';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import styles from '../../styles/Fft.module.css';

@@ -2,10 +2,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_WINDOW_PARAMS, computeWindowMetrics, generateWindow } from './windows';
+import { DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind as ResolvedWindowKind } from './windows';
 import { computeWindowFacts, dtftMag, overlapCorrelation, windowResponseDb } from './windowFacts';
-import { toneViewAt } from '../metrics/windowView';
-import type { ResolvedWindowKind } from '../types';
+import { toneViewAt } from '../fft/metrics/windowView';
 
 function approx(actual: number, expected: number, tol: number, label: string): void {
   assert.ok(Number.isFinite(actual) && Math.abs(actual - expected) <= tol, `${label}: expected ${expected} ± ${tol}, got ${actual}`);
@@ -44,10 +43,24 @@ describe('Window facts vs Harris (1978) Table 1', () => {
     for (const [kind, nul] of want) approx(computeWindowFacts(kind, DEFAULT_WINDOW_PARAMS, 4096).firstNullBins, nul, 1e-4, `${kind} null`);
   });
 
+  it('E46: Kaiser first null at sqrt(1 + (beta/pi)^2) bins up to beta 30, the sidelobe beyond it', () => {
+    for (const beta of [6, 14, 24, 30]) {
+      const f = computeWindowFacts('kaiser', { ...DEFAULT_WINDOW_PARAMS, kaiserBeta: beta }, 4096);
+      approx(f.firstNullBins, Math.hypot(1, beta / Math.PI), 0.01, `beta ${beta} null`);
+      assert.ok(f.highestSidelobeBins > f.firstNullBins, `beta ${beta}: sidelobe at ${f.highestSidelobeBins} beyond the null`);
+    }
+  });
+
   it('coherent gain, rms and ENBW come from the real window sums when given', () => {
     const n = 100_000;
     const w = generateWindow('hann', n, DEFAULT_WINDOW_PARAMS);
-    const wm = computeWindowMetrics('hann', n, DEFAULT_WINDOW_PARAMS, w);
+    let s1 = 0;
+    let s2 = 0;
+    for (let i = 0; i < n; i++) {
+      s1 += w[i];
+      s2 += w[i] * w[i];
+    }
+    const wm = { s1, s2, coherentGain: s1 / n, enbwBins: (n * s2) / (s1 * s1) };
     const f = computeWindowFacts('hann', DEFAULT_WINDOW_PARAMS, n, w, { s1: wm.s1, s2: wm.s2 });
     approx(f.coherentGain, wm.coherentGain, 1e-15, 'CG');
     approx(f.enbwBins, wm.enbwBins, 1e-12, 'ENBW');

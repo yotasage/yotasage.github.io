@@ -2,9 +2,11 @@
 // and unit conversions (dBFS, dBV, dBm, ASD, NSD).
 
 import type { ResolvedWindowKind, SpectrumView, WindowMetrics, WindowParams } from '../types';
-import { fftReal } from './fft';
+import { fftReal, realFft, realFftPlan } from '../../dsp/fft';
+import { welchLayout } from '../../dsp/welch';
+import { generateWindow } from '../../dsp/windows';
 import { analysisCounted, reportAnalysis } from './progress';
-import { computeWindowMetrics, generateWindow } from './windows';
+import { computeWindowMetrics } from './windowMetrics';
 
 const EPS_POWER = 1e-300;
 
@@ -152,26 +154,6 @@ export function computeWindowedSpectrum(
  * Splits record into overlapping segments, optionally detrends each segment,
  * computes per-bin P[k] with identical D5 normalization, and averages power linearly.
  */
-/** Welch segments longer than this are rounded down to a power of two. */
-export const WELCH_POW2_ABOVE = 65536;
-
-/**
- * The segments Welch uses on `nTotal` samples (O3c: shared with the analysis plan, metrics/analysisPlan.ts): length,
- * hop and how many fit.
- */
-export function welchLayout(nTotal: number, numSegments: number, overlapFraction: number): { segLen: number; hop: number; count: number } {
-  const segCount = Math.max(1, Math.min(64, Math.floor(numSegments)));
-  const overlap = Math.max(0, Math.min(0.85, overlapFraction));
-  // Solve for segment length L such that segCount segments with overlap cover nTotal:
-  // L + (segCount - 1) * L * (1 - overlap) <= nTotal
-  const rawSegLen = Math.floor(nTotal / (1 + (segCount - 1) * (1 - overlap)));
-  // Long segments (records of millions of samples, O1d-1) are rounded down to a power of two: a radix-2 FFT instead of
-  // Bluestein's three of twice the length; the loop below still covers the record with the extra segments.
-  const segLen = rawSegLen > WELCH_POW2_ABOVE ? 2 ** Math.floor(Math.log2(rawSegLen)) : Math.max(16, Math.min(nTotal, rawSegLen));
-  const hop = Math.max(1, Math.round(segLen * (1 - overlap)));
-  return { segLen, hop, count: nTotal >= segLen ? Math.floor((nTotal - segLen) / hop) + 1 : 0 };
-}
-
 export function computeWelchSpectrum(
   samples: Float64Array,
   fs: number,
@@ -192,13 +174,15 @@ export function computeWelchSpectrum(
   const segBuf = new Float64Array(segLen);
   const denom = segLen * (windowMetrics.s2 || 1);
   const isEven = segLen % 2 === 0;
+  const plan = realFftPlan(segLen);
+  const spec = { re: new Float64Array(bins), im: new Float64Array(bins) };
 
   let actualSegments = 0;
   let expectedSumAvg = 0;
   // O3c: segments done of the total, for a counted analysis (progress.ts).
   const counted = analysisCounted();
 
-  for (let start = 0; start + segLen <= nTotal; start += hop) {
+  for (let seg = 0, start = 0; seg < totalSegments; seg++, start += hop) {
     if (detrend === 'mean') {
       let mean = 0;
       for (let i = 0; i < segLen; i++) mean += samples[start + i];
@@ -230,7 +214,7 @@ export function computeWelchSpectrum(
     for (let i = 0; i < segLen; i++) wSq += segBuf[i] * segBuf[i];
     expectedSumAvg += windowMetrics.s2 > 0 ? wSq / windowMetrics.s2 : 0;
 
-    const { re, im } = fftReal(segBuf);
+    const { re, im } = realFft(plan, segBuf, spec);
     for (let k = 0; k < bins; k++) {
       const magSq = re[k] * re[k] + im[k] * im[k];
       const factor = k === 0 || (isEven && k === bins - 1) ? 1 : 2;

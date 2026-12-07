@@ -3,14 +3,15 @@
 // ENOB, noise floor/NSD/ASD, integrated noise, in-band/OSR, IMD2/IMD3/OIP3/IIP3,
 // interleaving spurs, jitter upper bound, Walden/Schreier FoMs, and diagnostics C1–C12.
 
-import { zoomFftCzt } from '../dsp/fft';
+import { czt } from '../../dsp/fft';
+import { CZT_POINTS, FFT_N, clampTo } from '../../dsp/limits';
 import {
   buildSpectrumView,
   computeWelchSpectrum,
   computeWindowedSpectrum,
   type RawSpectrum,
 } from '../dsp/spectrum';
-import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
+import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../../dsp/windows';
 import { buildWindowView } from './windowView';
 import { analysisPlan, enterPhase } from './analysisPlan';
 import { analysisCounted } from '../dsp/progress';
@@ -41,7 +42,7 @@ const EPS_POWER = 1e-300;
 const TWO_PI = 2 * Math.PI;
 
 /** The longest single FFT (DFT, CZT); Welch averages segments over longer records (O1d-1). */
-export const MAX_FFT_N = 1 << 20;
+export const MAX_FFT_N = FFT_N.max;
 
 export const DEFAULT_CONVENTIONS: Conventions = {
   harmonicsCount: 10,
@@ -868,15 +869,15 @@ export function runAnalysis(input: {
     const w = raw.window ?? generateWindow(resolvedWindow, n, setup.windowParams);
     const windowed = new Float64Array(n);
     for (let i = 0; i < n; i++) windowed[i] = cleanRecord[i] * w[i];
-    const czt = zoomFftCzt(windowed, fs, f1, f2, setup.cztPoints);
+    const zoom = czt(windowed, fs, f1, f2, clampTo(setup.cztPoints, CZT_POINTS));
     const denom = n * (raw.windowMetrics.s2 || 1);
-    const db = new Float64Array(czt.freqs.length);
-    for (let i = 0; i < czt.freqs.length; i++) {
-      const magSq = czt.re[i] * czt.re[i] + czt.im[i] * czt.im[i];
+    const db = new Float64Array(zoom.freqs.length);
+    for (let i = 0; i < zoom.freqs.length; i++) {
+      const magSq = zoom.re[i] * zoom.re[i] + zoom.im[i] * zoom.im[i];
       const pk = Math.max(EPS_POWER, (2 * magSq) / denom);
       db[i] = pfs !== null ? 10 * Math.log10(pk / pfs) : 10 * Math.log10(pk);
     }
-    cztView = { freqs: czt.freqs, db };
+    cztView = { freqs: zoom.freqs, db };
   }
 
   const stats: SignalStats = {

@@ -3,8 +3,8 @@
 // check the numpy reference itself against the truth.
 
 import * as importedAnalyze from '../../../lib/fft/metrics/analyze.ts';
-import * as importedWindows from '../../../lib/fft/dsp/windows.ts';
-import * as importedFacts from '../../../lib/fft/dsp/windowFacts.ts';
+import * as importedWindows from '../../../lib/dsp/windows.ts';
+import * as importedFacts from '../../../lib/dsp/windowFacts.ts';
 import * as importedHarmonics from '../../../lib/plotter/harmonics.ts';
 import * as importedSliced from '../../../lib/plotter/worker/sliced.ts';
 import { FIXTURES, fixture, stamp, FS_PP } from './fixtures/families.mjs';
