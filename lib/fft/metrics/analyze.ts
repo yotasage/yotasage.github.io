@@ -11,6 +11,7 @@ import {
   type RawSpectrum,
 } from '../dsp/spectrum';
 import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../dsp/windows';
+import { buildWindowView } from './windowView';
 import { analyseTimeGrid, resampleSignal } from '../data/timegrid';
 import { buildSignalSamples } from '../data/parsers';
 import { buildDiagnosticsChecks, buildMetricsList, formatSi } from './report';
@@ -368,7 +369,7 @@ export function runAnalysis(input: {
       setup.welchDetrend,
     );
   } else {
-    raw = computeWindowedSpectrum(cleanRecord, fs, resolvedWindow, setup.windowParams);
+    raw = computeWindowedSpectrum(cleanRecord, fs, resolvedWindow, setup.windowParams, true);
   }
 
   const binsLen = raw.power.length;
@@ -842,7 +843,7 @@ export function runAnalysis(input: {
       setup.cztF2 !== null && setup.cztF2 > f1
         ? Math.min(fs / 2, setup.cztF2)
         : Math.min(fs / 2, tone.refinedFreqHz + 25 * raw.df);
-    const w = generateWindow(resolvedWindow, n, setup.windowParams);
+    const w = raw.window ?? generateWindow(resolvedWindow, n, setup.windowParams);
     const windowed = new Float64Array(n);
     for (let i = 0; i < n; i++) windowed[i] = cleanRecord[i] * w[i];
     const czt = zoomFftCzt(windowed, fs, f1, f2, setup.cztPoints);
@@ -882,6 +883,19 @@ export function runAnalysis(input: {
   };
 
   const timePlot = buildTimePlotData(activeTimeFull, fs, activeSamplesFull, activeCmFull, start, n);
+  const windowView = buildWindowView({
+    estimator: setup.estimator,
+    kind: resolvedWindow,
+    params: setup.windowParams,
+    fs,
+    raw,
+    record: cleanRecord,
+    start,
+    time: activeTimeFull,
+    peakAbs: Math.max(Math.abs(min), Math.abs(max)),
+    tone,
+    detrend: setup.welchDetrend,
+  });
   const tEndMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   return {
@@ -907,6 +921,7 @@ export function runAnalysis(input: {
     checks,
     spectrum,
     timePlot,
+    windowView,
     cztView,
     computeMs: Math.max(0.1, tEndMs - tStartMs),
   };

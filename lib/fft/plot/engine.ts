@@ -4,6 +4,13 @@
 
 import type { AnalysisResult, PlotTabId, PlotThemeId, YAxisUnit } from '../types';
 import { formatSi } from '../metrics/analyze';
+import {
+  buildWindowResponseSpec,
+  buildWindowShapeSpec,
+  buildWindowedTimeSpec,
+  windowAtF0Series,
+  type WindowCompare,
+} from './windowSpecs';
 
 export interface PlotTheme {
   id: PlotThemeId;
@@ -107,6 +114,8 @@ export interface PlotSeries {
   dash?: number[];
   kind?: 'line' | 'bar';
   barWidth?: number;
+  /** false: left out of the legend (e.g. the second half of an envelope, all but one Welch segment). */
+  legend?: boolean;
 }
 
 export interface PlotMarker {
@@ -198,6 +207,13 @@ export interface SpectrumPlotOptions {
   showIdealFloor: boolean;
   showNoiseFloor: boolean;
   compareResults?: AnalysisResult[];
+  /** Window tab view (default 'shape') and a second window drawn dashed for comparison. */
+  windowView?: 'shape' | 'response';
+  windowCompare?: WindowCompare | null;
+  /** Time tab: x[n]·w[n] over the FFT span (DFT, CZT) or the Welch segment windows. */
+  windowed?: boolean;
+  /** Spectrum tab: |W(f − f0)| placed on the fundamental's peak bin (DFT, Welch). */
+  windowAtF0?: boolean;
 }
 
 /** Matplotlib-like MaxNLocator choosing nice 1, 2, 2.5, 5, 10 steps. */
@@ -455,6 +471,11 @@ export function buildPlotSpec(
       });
     }
 
+    if (opts.windowAtF0 && !useCzt) {
+      const overlay = windowAtF0Series(result, yData, theme, botLim);
+      if (overlay) series.push(overlay);
+    }
+
     const markers: PlotMarker[] = [];
     if (opts.showMarkers && !useCzt && opts.yUnit !== 'asd' && opts.yUnit !== 'nsd') {
       const pickY = (bin: number) => yData[Math.min(yData.length - 1, Math.max(0, bin))];
@@ -550,6 +571,8 @@ export function buildPlotSpec(
   }
 
   if (tab === 'time') {
+    const windowed = opts.windowed ? buildWindowedTimeSpec(result, theme, opts.themeId) : null;
+    if (windowed) return windowed;
     const tp = result.timePlot;
     let yMin = Infinity;
     let yMax = -Infinity;
@@ -651,43 +674,9 @@ export function buildPlotSpec(
   }
 
   if (tab === 'window') {
-    const wm = result.windowMetrics;
-    return {
-      kind: 'window',
-      title: `Window frequency response — ${wm.kind} (ENBW = ${wm.enbwBins.toFixed(3)} bins, sidelobe ${wm.highestSidelobeDb.toFixed(1)} dB)`,
-      xLabel: 'Offset from carrier (bins)',
-      yLabel: 'Normalized response (dB)',
-      xUnit: 'bins',
-      yUnit: 'dB',
-      xScale: 'linear',
-      yScale: 'linear',
-      xLim: [-16, 16],
-      yLim: [-140, 5],
-      themeId: opts.themeId,
-      series: [
-        {
-          id: 'win-freq',
-          label: `${wm.kind} |W(f)|`,
-          x: wm.freqBins,
-          y: wm.freqDb,
-          color: theme.palette[0],
-          lineWidth: 1.5,
-        },
-      ],
-      markers: [],
-      hLines: [
-        {
-          y: wm.highestSidelobeDb,
-          label: `Highest sidelobe (${wm.highestSidelobeDb.toFixed(1)} dB)`,
-          color: theme.accentHarmonic,
-          dash: [5, 4],
-        },
-      ],
-      vSpans: [],
-      xTickFormatter: 'number',
-      yTickFormatter: 'number',
-      showLegend: true,
-    };
+    return opts.windowView === 'response'
+      ? buildWindowResponseSpec(result, theme, opts.themeId, opts.windowCompare)
+      : buildWindowShapeSpec(result, theme, opts.themeId, opts.windowCompare);
   }
 
   // Integrated noise curve (tab === 'intnoise')
@@ -1083,7 +1072,7 @@ export function renderPlotToCanvas(
   // Legend (top-right inside axes, matplotlib frame style)
   if (spec.showLegend) {
     const items: { label: string; color: string; dash: number[] }[] = [
-      ...spec.series.map((s) => ({ label: s.label, color: s.color, dash: s.dash ?? [] })),
+      ...spec.series.filter((s) => s.legend !== false).map((s) => ({ label: s.label, color: s.color, dash: s.dash ?? [] })),
       ...spec.hLines.map((h) => ({ label: h.label, color: h.color, dash: h.dash ?? [5, 4] })),
     ];
     if (items.length > 0) {

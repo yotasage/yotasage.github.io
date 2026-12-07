@@ -343,8 +343,8 @@ export function computeWindowMetrics(
     mainLobeHalfWidth = Math.max(1, Math.min(10, Math.ceil(nullInBins)));
   }
 
-  // Build frequency-response curve over -12..+12 DFT bins
-  const spanBins = 12;
+  // Build frequency-response curve over -16..+16 DFT bins (the Window plot's axis)
+  const spanBins = 16;
   const halfSamples = Math.min(maxCheck - 1, Math.round(spanBins * binsPerDftBin));
   const step = Math.max(1, Math.floor(halfSamples / 160));
   const freqBins: number[] = [];
@@ -356,14 +356,14 @@ export function computeWindowMetrics(
     freqDb.push(Math.max(-160, db));
   }
 
-  // Downsampled time-domain window shape (<= 256 points)
-  const shapePts = Math.min(protoN, 200);
+  // Time-domain shape: exact values of the real window at <= 1024 evenly spaced sample indices (all when n <= 1024)
+  const shapePts = Math.min(n, 1024);
   const shapeX: number[] = [];
   const shapeY: number[] = [];
   for (let i = 0; i < shapePts; i++) {
-    const idx = Math.min(protoN - 1, Math.round((i / Math.max(1, shapePts - 1)) * (protoN - 1)));
-    shapeX.push(i / Math.max(1, shapePts - 1));
-    shapeY.push(protoW[idx]);
+    const idx = n <= 1024 ? i : Math.round((i * (n - 1)) / (shapePts - 1));
+    shapeX.push(idx);
+    shapeY.push(w[idx]);
   }
   void zp;
 

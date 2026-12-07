@@ -29,7 +29,17 @@ export function escapeLatex(text: string): string {
     .replaceAll('#', '\\#')
     .replaceAll('_', '\\_')
     .replaceAll('^', '\\textasciicircum{}')
-    .replaceAll('~', '\\textasciitilde{}');
+    .replaceAll('~', '\\textasciitilde{}')
+    // Symbols the plot texts use that pdflatex has no Unicode mapping for
+    .replaceAll('−', '-')
+    .replaceAll('δ', '$\\delta$')
+    .replaceAll('±', '$\\pm$')
+    .replaceAll('·', '$\\cdot$')
+    .replaceAll('Ω', '$\\Omega$')
+    .replaceAll('√', '$\\surd$')
+    .replaceAll('µ', '$\\mu$')
+    .replaceAll('μ', '$\\mu$')
+    .replaceAll('₀', '$_0$');
 }
 
 /** Guard CSV text cells against spreadsheet formula injection (=, +, -, @, tab, CR). */
@@ -189,7 +199,7 @@ export function exportPlotSvg(
   // Legend
   if (spec.showLegend) {
     const items = [
-      ...spec.series.map((s) => ({ label: s.label, color: s.color, dash: s.dash ?? [] })),
+      ...spec.series.filter((s) => s.legend !== false).map((s) => ({ label: s.label, color: s.color, dash: s.dash ?? [] })),
       ...spec.hLines.map((h) => ({ label: h.label, color: h.color, dash: h.dash ?? [5, 4] })),
     ];
     if (items.length > 0) {
@@ -254,6 +264,22 @@ function hexToRgb01(hex: string): [number, number, number] {
   return [0.12, 0.47, 0.71];
 }
 
+/** A plot colour (#rrggbb or rgba(r, g, b, a)) as 0..1 channels and an opacity. */
+export function parsePlotColor(color: string): { rgb: [number, number, number]; alpha: number } {
+  const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(color.trim());
+  if (m) {
+    return {
+      rgb: [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255],
+      alpha: m[4] !== undefined ? Number(m[4]) : 1,
+    };
+  }
+  return { rgb: hexToRgb01(color), alpha: 1 };
+}
+
+function hexOf(rgb: [number, number, number]): string {
+  return rgb.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
 function asciiSafe(s: string): string {
   // Standard PDF WinAnsi fonts (Helvetica) don't encode Greek/math symbols cleanly
   return s
@@ -292,6 +318,21 @@ export async function exportPlotPdf(spec: PlotSpec): Promise<Uint8Array> {
     height: heightPt,
     color: rgb(bgR, bgG, bgB),
   });
+
+  for (const span of spec.vSpans) {
+    const sx0 = Math.max(axes.x, layout.xToPx(span.x0));
+    const sx1 = Math.min(axes.x + axes.w, layout.xToPx(span.x1));
+    if (sx1 <= sx0) continue;
+    const c = parsePlotColor(span.color);
+    page.drawRectangle({
+      x: sx0,
+      y: pdfY(axes.y + axes.h),
+      width: sx1 - sx0,
+      height: axes.h,
+      color: rgb(c.rgb[0], c.rgb[1], c.rgb[2]),
+      opacity: c.alpha,
+    });
+  }
 
   if (theme.showGrid) {
     for (const t of xTicks) {
@@ -352,8 +393,28 @@ export async function exportPlotPdf(spec: PlotSpec): Promise<Uint8Array> {
           end: { x: cx1, y: pdfY(cy1) },
           thickness: s.lineWidth * 0.8,
           color: rgb(r, g, b),
+          ...(s.dash.length ? { dashArray: s.dash.map((d) => d * 0.8) } : {}),
         });
       }
+    }
+  }
+
+  for (const m of spec.markers) {
+    if (spec.xScale === 'log' && m.x <= 0) continue;
+    const px = layout.xToPx(m.x);
+    const py = layout.yToPx(m.y);
+    if (px < axes.x || px > axes.x + axes.w || py < axes.y - 2 || py > axes.y + axes.h + 2) continue;
+    const [r, g, b] = hexToRgb01(m.color);
+    if (m.shape === 'circle') {
+      page.drawCircle({ x: px, y: pdfY(py), size: 2.6, color: rgb(r, g, b) });
+    } else {
+      const d = m.shape === 'triangle' ? 'M 0 -3.6 L 3.2 2.8 L -3.2 2.8 Z' : 'M 0 -3.6 L 3.4 0 L 0 3.6 L -3.4 0 Z';
+      page.drawSvgPath(d, { x: px, y: pdfY(py), color: rgb(r, g, b) });
+    }
+    if (m.label) {
+      const lbl = asciiSafe(m.label);
+      const tw = font.widthOfTextAtSize(lbl, 7);
+      page.drawText(lbl, { x: px - tw / 2, y: pdfY(Math.max(axes.y + 9, py - 6)), size: 7, font, color: rgb(r, g, b) });
     }
   }
 
@@ -486,21 +547,61 @@ export function exportPlotTikz(spec: PlotSpec): string {
     ']',
   ];
 
-  const pgfColors = ['blue', 'orange', 'green!60!black', 'red', 'violet'];
-  spec.series.forEach((s, idx) => {
+  // Colours as the plot draws them, defined once each (pgfplots takes HTML hex).
+  const colorNames = new Map<string, string>();
+  const defs: string[] = [];
+  const colorName = (color: string): { name: string; alpha: number } => {
+    const c = parsePlotColor(color);
+    const hex = hexOf(c.rgb);
+    let name = colorNames.get(hex);
+    if (!name) {
+      name = `plotc${colorNames.size + 1}`;
+      colorNames.set(hex, name);
+      defs.push(`\\definecolor{${name}}{HTML}{${hex}}`);
+    }
+    return { name, alpha: c.alpha };
+  };
+  const num = (v: number) => (Number.isFinite(v) ? v.toPrecision(7) : '0');
+  const [xmin, xmax] = spec.xLim;
+  const [ymin, ymax] = spec.yLim;
+
+  for (const span of spec.vSpans) {
+    const c = colorName(span.color);
+    lines.push(`\\fill[${c.name}, fill opacity=${c.alpha.toFixed(3)}] (axis cs:${num(span.x0)},${num(ymin)}) rectangle (axis cs:${num(span.x1)},${num(ymax)});`);
+  }
+  for (const hl of spec.hLines) {
+    const c = colorName(hl.color);
+    lines.push(`\\addplot[${c.name}, dashed, line width=0.7pt] coordinates {(${num(xmin)},${num(hl.y)}) (${num(xmax)},${num(hl.y)})};`);
+    if (spec.showLegend) lines.push(`\\addlegendentry{${escapeLatex(hl.label)}}`);
+  }
+  spec.series.forEach((s) => {
     const pts = downsampleDataCoords(s.x, s.y, 1200);
-    const color = pgfColors[idx % pgfColors.length];
-    const plotOpts = s.kind === 'bar' ? `ybar, fill=${color}` : `color=${color}, line width=0.8pt`;
-    lines.push(`\\addplot[${plotOpts}] coordinates {`);
+    const c = colorName(s.color);
+    const inLegend = spec.showLegend && s.legend !== false;
+    const opts =
+      s.kind === 'bar'
+        ? [`ybar`, `fill=${c.name}`]
+        : [`color=${c.name}`, `line width=${(0.6 * (s.lineWidth ?? 1.25)).toFixed(2)}pt`];
+    if (s.dash && s.dash.length > 1) opts.push(`dash pattern=on ${s.dash[0]}pt off ${s.dash[1]}pt`);
+    if (!inLegend) opts.push('forget plot');
+    lines.push(`\\addplot[${opts.join(', ')}] coordinates {`);
     for (const [xv, yv] of pts) {
       if (spec.xScale === 'log' && xv <= 0) continue;
       lines.push(`  (${xv.toPrecision(7)},${yv.toPrecision(6)})`);
     }
     lines.push('};');
-    if (spec.showLegend) {
-      lines.push(`\\addlegendentry{${escapeLatex(s.label)}}`);
-    }
+    if (inLegend) lines.push(`\\addlegendentry{${escapeLatex(s.label)}}`);
   });
+  const markMap = { circle: '*', triangle: 'triangle*', diamond: 'diamond*' } as const;
+  for (const m of spec.markers) {
+    if (spec.xScale === 'log' && m.x <= 0) continue;
+    if (m.x < xmin || m.x > xmax || m.y < ymin || m.y > ymax) continue;
+    const c = colorName(m.color);
+    lines.push(`\\addplot[only marks, mark=${markMap[m.shape]}, mark size=1.6pt, color=${c.name}, forget plot] coordinates {(${num(m.x)},${num(m.y)})};`);
+    if (m.label) lines.push(`\\node[above, font=\\tiny, text=${c.name}] at (axis cs:${num(m.x)},${num(m.y)}) {${escapeLatex(m.label)}};`);
+  }
+  const axisAt = lines.findIndex((l) => l.startsWith(`\\begin{${axisType}}`));
+  lines.splice(axisAt - 1, 0, ...defs);
 
   lines.push(`\\end{${axisType}}`);
   lines.push('\\end{tikzpicture}');
@@ -511,7 +612,7 @@ export function exportPlotTikz(spec: PlotSpec): string {
 /** Export a reproducible Matplotlib bundle (`plot_spectrum.py` + CSV data) as a ZIP archive. */
 export function exportPlotMatplotlibZip(spec: PlotSpec): Uint8Array {
   const files: Record<string, Uint8Array> = {};
-  const seriesFiles: { filename: string; label: string; color: string; kind: 'line' | 'bar' }[] = [];
+  const seriesFiles: { filename: string; label: string; color: string; kind: 'line' | 'bar'; dash: number[]; lineWidth: number }[] = [];
 
   spec.series.forEach((s, idx) => {
     const filename = `series_${idx + 1}.csv`;
@@ -525,9 +626,11 @@ export function exportPlotMatplotlibZip(spec: PlotSpec): Uint8Array {
     files[filename] = strToU8(rows.join('\n') + '\n');
     seriesFiles.push({
       filename,
-      label: s.label,
+      label: s.legend === false ? '_nolegend_' : s.label,
       color: s.color,
       kind: s.kind ?? 'line',
+      dash: s.dash ?? [],
+      lineWidth: s.lineWidth ?? 1.25,
     });
   });
 
@@ -551,6 +654,13 @@ export function exportPlotMatplotlibZip(spec: PlotSpec): Uint8Array {
     'fig, ax = plt.subplots(figsize=(6.4, 4.8), dpi=150)',
   ];
 
+  for (const span of spec.vSpans) {
+    const c = parsePlotColor(span.color);
+    pyLines.push(
+      `ax.axvspan(${span.x0}, ${span.x1}, color=${pyStringLiteral(`#${hexOf(c.rgb)}`)}, alpha=${c.alpha.toFixed(3)}, linewidth=0)`,
+    );
+  }
+
   for (const sf of seriesFiles) {
     pyLines.push(`x, y = load_csv(${pyStringLiteral(sf.filename)})`);
     if (sf.kind === 'bar') {
@@ -558,8 +668,21 @@ export function exportPlotMatplotlibZip(spec: PlotSpec): Uint8Array {
         `ax.bar(x, y, width=0.6, color=${pyStringLiteral(sf.color)}, label=${pyStringLiteral(sf.label)})`,
       );
     } else {
+      const dashes = sf.dash.length > 1 ? `, dashes=[${sf.dash.join(', ')}]` : '';
       pyLines.push(
-        `ax.plot(x, y, linewidth=1.2, color=${pyStringLiteral(sf.color)}, label=${pyStringLiteral(sf.label)})`,
+        `ax.plot(x, y, linewidth=${(0.96 * sf.lineWidth).toFixed(2)}, color=${pyStringLiteral(sf.color)}, label=${pyStringLiteral(sf.label)}${dashes})`,
+      );
+    }
+  }
+
+  const pyMark = { circle: 'o', triangle: '^', diamond: 'D' } as const;
+  for (const m of spec.markers) {
+    pyLines.push(
+      `ax.plot([${m.x}], [${m.y}], linestyle="none", marker=${pyStringLiteral(pyMark[m.shape])}, markersize=4, color=${pyStringLiteral(m.color)}, label="_nolegend_")`,
+    );
+    if (m.label) {
+      pyLines.push(
+        `ax.annotate(${pyStringLiteral(m.label)}, (${m.x}, ${m.y}), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=7, color=${pyStringLiteral(m.color)})`,
       );
     }
   }

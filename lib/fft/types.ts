@@ -34,7 +34,7 @@ export interface WindowMetrics {
   highestSidelobeDb: number;
   scallopingLossDb: number;
   mainLobeHalfWidth: number;
-  /** Downsampled time-domain window shape for plotting (0..1 normalized x). */
+  /** Time-domain window shape: sample index n (0..N-1) and the exact w[n], at most 1024 evenly spaced samples. */
   shapeX: number[];
   shapeY: number[];
   /** Frequency response in dB over -16..+16 bins for the Window plot. */
@@ -43,6 +43,113 @@ export interface WindowMetrics {
 }
 
 export type EstimatorKind = 'dft' | 'welch' | 'czt';
+
+/**
+ * Harris's (1978) figures for a window at the length used (N, or the Welch segment length L). Coherent gain, rms and
+ * ENBW come from the real window; the frequency figures from it when the length is at most 4 096, else from a
+ * 4 096-point window of the same kind and parameters (protoN). Widths in DFT bins of that length; NaN when not found.
+ */
+export interface WindowFacts {
+  n: number;
+  protoN: number;
+  /** Mean of w: the share of a tone's amplitude kept (S1 / N). */
+  coherentGain: number;
+  coherentGainDb: number;
+  /** Root mean square of w, sqrt(S2 / N). */
+  rmsGain: number;
+  enbwBins: number;
+  /** Full width at -3.0 dB and -6.0 dB of the main lobe. */
+  bw3dBBins: number;
+  bw6dBBins: number;
+  /** Loss of a tone halfway between two bins, -20 log10 |W(0.5)| / |W(0)| (dB, positive). */
+  scallopLossDb: number;
+  /** 10 log10 ENBW + scalloping loss (dB). */
+  worstCaseLossDb: number;
+  highestSidelobeDb: number;
+  /** Where the highest sidelobe peaks (bins from the centre). */
+  highestSidelobeBins: number;
+  /** Main-lobe half width: distance to the first null (bins). */
+  firstNullBins: number;
+  /** Overlap correlation (Harris eq. 19) at 50 % and 75 % overlap, as fractions 0..1. */
+  overlap50: number;
+  overlap75: number;
+}
+
+/** Where the fundamental's DFT bins fall on the window's response. */
+export interface WindowToneView {
+  /** The tone's position in bins of the window length (fractional). */
+  binPos: number;
+  /** Nearest integer bin, round(binPos), and delta = binPos - nearestBin (-0.5..0.5). */
+  nearestBin: number;
+  delta: number;
+  /** The spectrum's peak bin (AnalysisResult.tone.bin), whose level the "Window at f0" curve is placed on. */
+  peakBin: number;
+  /** True when binPos was fitted to the peak bin and its larger neighbour with the exact response; else tone.refinedFreqHz. */
+  fitted: boolean;
+  /** Markers: k = -16..16 (index k + 16), offset u = k - delta from the tone, exact |W(u)| in dB (0 dB at u = 0). */
+  markerU: Float64Array;
+  markerDb: Float64Array;
+  /** Dense curve around the tone: u = m/16 - delta for m = -256..256, so every 16th point is a marker. */
+  overlayU: Float64Array;
+  overlayDb: Float64Array;
+}
+
+/** DFT and CZT: the FFT span as the transform sees it. */
+export interface WindowSpanView {
+  startIdx: number;
+  n: number;
+  startT: number;
+  endT: number;
+  /** The record as analysed (non-finite samples as 0), min-max decimated to <= 1 800 points. */
+  rawT: Float64Array;
+  rawY: Float64Array;
+  /** x[n] w[n], min-max decimated to <= 1 800 points, with w at the same samples. */
+  t: Float64Array;
+  xw: Float64Array;
+  w: Float64Array;
+  /** max |x| over the span (scales the +-w envelope). */
+  peakAbs: number;
+  decimated: boolean;
+}
+
+/** Welch: where each segment lies and the window drawn over it. */
+export interface WelchSegmentsView {
+  segLen: number;
+  hop: number;
+  /** Overlap in use, 1 - hop / segLen. */
+  overlap: number;
+  count: number;
+  /** Per segment: first sample (index into the full signal) and the times of its first and last sample. */
+  startIdx: Float64Array;
+  startT: Float64Array;
+  endT: Float64Array;
+  /** The segment window at <= 256 evenly spaced samples: position 0..1 along the segment and w. */
+  shapeU: Float64Array;
+  shapeW: Float64Array;
+  /** max |x| over the record. */
+  peakAbs: number;
+  detrend: 'none' | 'mean' | 'linear';
+}
+
+export interface WindowView {
+  kind: ResolvedWindowKind;
+  params: WindowParams;
+  estimator: EstimatorKind;
+  /** Window length: N (DFT, CZT) or the Welch segment length L. */
+  length: number;
+  fs: number;
+  /** fs / length. */
+  binHz: number;
+  facts: WindowFacts;
+  enbwHz: number;
+  /** Overlap correlation at the Welch overlap in use (fraction), null for DFT and CZT. */
+  overlapInUse: number | null;
+  /** Exact |W(u)| in dB over u = -16..16 bins in steps of 1/16, 0 dB at u = 0. */
+  response: { u: Float64Array; db: Float64Array };
+  tone: WindowToneView | null;
+  span: WindowSpanView | null;
+  welch: WelchSegmentsView | null;
+}
 
 export type SignalKind = 'single' | 'diff' | 'cm';
 
@@ -309,6 +416,8 @@ export interface AnalysisResult {
     activeEndT: number;
     fullCount: number;
   };
+  /** The window in use: figures, exact response, tone-bin offsets and time overlays (FW1). */
+  windowView?: WindowView;
   /** Zoom FFT / CZT spectrum when estimator === 'czt'. */
   cztView?: {
     freqs: Float64Array;

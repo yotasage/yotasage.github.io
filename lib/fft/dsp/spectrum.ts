@@ -16,6 +16,26 @@ export interface RawSpectrum {
   parsevalRelError: number;
   windowMetrics: WindowMetrics;
   segmentsUsed: number;
+  /** The window the transform used (length N, or the Welch segment length): kept so nothing makes it twice. */
+  window?: Float64Array;
+  /** Welch only: segment length and hop; segments start at 0, hop, 2 hop, ... while they fit in the record. */
+  welch?: { segLen: number; hop: number };
+  /** DFT records over SPAN_MAX_POINTS: per bucket the sample indices of the min and max of x and of x·w. */
+  spanExtremes?: SpanExtremes;
+}
+
+/** Points of the decimated time overlays of the window (as AnalysisResult.timePlot). */
+export const SPAN_MAX_POINTS = 1800;
+
+/**
+ * Min-max decimation found in the windowing loop, so the time overlay needs no second pass over the record: the
+ * record is cut into `buckets` equal runs ([floor(b n / B), floor((b + 1) n / B))), and for each run x and xw hold
+ * the two sample indices of its minimum and maximum, in time order.
+ */
+export interface SpanExtremes {
+  buckets: number;
+  x: Int32Array;
+  xw: Int32Array;
 }
 
 /**
@@ -30,6 +50,8 @@ export function computeWindowedSpectrum(
   fs: number,
   windowKind: ResolvedWindowKind,
   windowParams: WindowParams,
+  /** Also find the time overlay's min-max indices (spanExtremes) in the windowing loop. */
+  trackExtremes = false,
 ): RawSpectrum {
   const n = samples.length;
   const w = generateWindow(windowKind, n, windowParams);
@@ -37,10 +59,54 @@ export function computeWindowedSpectrum(
 
   const windowed = new Float64Array(n);
   let weightedSumSq = 0;
-  for (let i = 0; i < n; i++) {
-    const v = samples[i] * w[i];
-    windowed[i] = v;
-    weightedSumSq += v * v;
+  let spanExtremes: SpanExtremes | undefined;
+  if (trackExtremes && n > SPAN_MAX_POINTS) {
+    const buckets = SPAN_MAX_POINTS >> 1;
+    const xIdx = new Int32Array(2 * buckets);
+    const pIdx = new Int32Array(2 * buckets);
+    for (let b = 0; b < buckets; b++) {
+      const lo = Math.floor((b * n) / buckets);
+      const hi = Math.floor(((b + 1) * n) / buckets);
+      let xMinI = lo;
+      let xMaxI = lo;
+      let pMinI = lo;
+      let pMaxI = lo;
+      let xMin = samples[lo];
+      let xMax = xMin;
+      let pMin = xMin * w[lo];
+      let pMax = pMin;
+      for (let i = lo; i < hi; i++) {
+        const x = samples[i];
+        const v = x * w[i];
+        windowed[i] = v;
+        weightedSumSq += v * v;
+        if (x < xMin) {
+          xMin = x;
+          xMinI = i;
+        } else if (x > xMax) {
+          xMax = x;
+          xMaxI = i;
+        }
+        if (v < pMin) {
+          pMin = v;
+          pMinI = i;
+        } else if (v > pMax) {
+          pMax = v;
+          pMaxI = i;
+        }
+      }
+      xIdx[2 * b] = Math.min(xMinI, xMaxI);
+      xIdx[2 * b + 1] = Math.max(xMinI, xMaxI);
+      pIdx[2 * b] = Math.min(pMinI, pMaxI);
+      pIdx[2 * b + 1] = Math.max(pMinI, pMaxI);
+    }
+    spanExtremes = { buckets, x: xIdx, xw: pIdx };
+  } else {
+    for (let i = 0; i < n; i++) {
+      const v = samples[i] * w[i];
+      windowed[i] = v;
+      weightedSumSq += v * v;
+    }
   }
 
   const { re, im } = fftReal(windowed);
@@ -75,6 +141,8 @@ export function computeWindowedSpectrum(
     parsevalRelError,
     windowMetrics,
     segmentsUsed: 1,
+    window: w,
+    spanExtremes,
   };
 }
 
@@ -185,6 +253,8 @@ export function computeWelchSpectrum(
     parsevalRelError,
     windowMetrics,
     segmentsUsed: actualSegments,
+    window: w,
+    welch: { segLen, hop },
   };
 }
 
