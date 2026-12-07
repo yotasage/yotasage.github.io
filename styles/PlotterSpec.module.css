@@ -1,0 +1,193 @@
+/* N7b: Spectrogram mode's settings (SpecControls.tsx, in the Inspector and the dock), the dock's block (SpecDock.tsx),
+   the harmonic table (HarmonicTable.tsx) and what the stage shows (SpecStage.tsx: the busy note, the chips along the
+   bottom of the plot, the harmonic marks on the FFT inset). Tokens only. */
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--pl-ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* The dock: the spectrogram's settings and the harmonic table, side by side where there is room. */
+.dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.2rem 0 0.75rem;
+  min-width: 0;
+}
+
+.box {
+  flex: 1 1 18rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  max-width: 30rem;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--pl-ink);
+}
+
+.sub {
+  font-size: 0.7rem;
+  color: var(--pl-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.15rem 0.4rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--pl-line);
+  color: var(--pl-ink);
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table thead th {
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.dim {
+  color: var(--pl-ink-2);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.25rem 0.75rem;
+  margin: 0.35rem 0 0.25rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.figures dt {
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.figures dd {
+  margin: 0;
+  color: var(--pl-ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* The stage in Spectrogram mode: the busy note at the top centre, the chips along the bottom of the plot. */
+.stageBusy {
+  position: absolute;
+  z-index: 15;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(22rem, calc(100% - 2rem));
+  box-shadow: var(--pl-shadow-float);
+}
+
+.stageChips {
+  position: absolute;
+  z-index: 14;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1, 4px);
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+.stageChips > * {
+  pointer-events: auto;
+}
+
+/* The harmonic marks on the FFT inset: a thin line and its name at the top of the inset. */
+.insetMarks {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  pointer-events: none;
+}
+
+.mark,
+.markF {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--pl-warn);
+  opacity: 0.85;
+}
+
+.markF {
+  border-left: 1px solid var(--pl-accent);
+}
+
+.markLabel {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--pl-panel-raised) 85%, transparent);
+  color: var(--pl-ink);
+  font-size: 0.62rem;
+  line-height: 1.2;
+}

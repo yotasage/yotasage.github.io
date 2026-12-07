@@ -38,10 +38,10 @@ export function mapPxToValue(px: number, domain: AxisDomain, startPx: number, si
  */
 export function pickModeTrace<T extends { config: { id: string; visible: boolean } }>(
   traces: readonly T[],
-  figure: Pick<FigureConfig, 'mode' | 'histogram' | 'eye'>
+  figure: Pick<FigureConfig, 'mode' | 'histogram' | 'eye'> & Partial<Pick<FigureConfig, 'spectrogram'>>
 ): T | null {
   const chosen =
-    figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : undefined;
+    figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : figure.mode === 'spectrogram' ? (figure.spectrogram?.traceId ?? null) : undefined;
   if (chosen === undefined) return null;
   const visible = traces.filter((t) => t.config.visible);
   return (chosen ? visible.find((t) => t.config.id === chosen) : undefined) ?? visible[0] ?? null;

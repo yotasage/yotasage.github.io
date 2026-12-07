@@ -70,6 +70,7 @@ import { en as plotterClockEn } from './i18n/plotterClock';
 import { nb as plotterClockNb } from './i18n/plotterClockNb';
 import { en as plotterEyeEn, nb as plotterEyeNb } from './i18n/plotterEye';
 import { en as plotterMultiEn, nb as plotterMultiNb } from './i18n/plotterMulti';
+import { en as plotterSpecEn, nb as plotterSpecNb } from './i18n/plotterSpec';
 import { en as plotterShellEn } from './i18n/plotterShell';
 import { nb as plotterShellNb } from './i18n/plotterShellNb';
 import { en as plotterStudioEn } from './i18n/plotterStudio';
@@ -150,6 +151,7 @@ export const en = {
   ...plotterClockEn,
   ...plotterEyeEn,
   ...plotterMultiEn,
+  ...plotterSpecEn,
   ...plotterFormatsEn,
   ...plotterShellEn,
   ...plotterStudioEn,
@@ -262,6 +264,7 @@ export const nb: Record<TranslationKey, string> = {
   ...plotterClockNb,
   ...plotterEyeNb,
   ...plotterMultiNb,
+  ...plotterSpecNb,
   ...plotterFormatsNb,
   ...plotterShellNb,
   ...plotterStudioNb,

@@ -35,6 +35,8 @@ export interface SpectrogramConfig {
   reduce: 'max' | 'mean';
   palette: 'viridis' | 'magma' | 'inferno' | 'gray';
   range: [number, number] | null;
+  /** N7b: the trace shown (null or absent: the first visible one, as Histogram and Eye). */
+  traceId?: string | null;
 }
 
 export type PlotThemeId =

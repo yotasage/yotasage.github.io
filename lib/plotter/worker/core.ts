@@ -30,6 +30,7 @@ import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
 import { eyeFoldKey, eyeFoldSl, eyeImageFor, eyeMaskFor } from './eyeFold';
 import { SpecPrep } from './specPrep';
+import { specHoverSamples } from '../specLookup';
 import { scaledProgress } from './sliced';
 import type { Steps } from '../scene/steps';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
@@ -790,13 +791,14 @@ export class DataCore {
       const sub = layout.subplots.find((s) => q.py >= s.y && q.py <= s.y + s.height) ?? layout.subplots[0];
       reply.x = mapPxToValue(q.px, layout.xDomain, sub.x, sub.width);
       if (q.want.samples) {
-        reply.samples = sampleAllVisibleAtX(this.traces(), reply.x).map((s) => (s.digitalValue === undefined ? { traceId: s.traceId, y: s.y } : { traceId: s.traceId, y: s.y, digitalValue: s.digitalValue }));
+        // N7b: in Spectrogram mode the level under the pointer (specLookup.ts).
+        reply.samples = layout.isSpectrogram ? specHoverSamples(layout, sub, reply.x, q.py) : sampleAllVisibleAtX(this.traces(), reply.x).map((s) => (s.digitalValue === undefined ? { traceId: s.traceId, y: s.y } : { traceId: s.traceId, y: s.y, digitalValue: s.digitalValue }));
       }
       if (q.want.snap) {
         const p = snapPointToTrace(q.px, q.py, layout, q.snapMode, q.selectedTraceId);
         if (p) reply.snap = { x: p.x, y: p.y, px: p.px, py: p.py, traceId: p.traceId, subplot: p.subplot, yAxis: p.yAxis };
       }
-      if (q.want.hit) {
+      if (q.want.hit && !layout.isSpectrogram) {
         const hit = hitTestTrace(q.px, q.py, layout);
         if (hit) reply.hit = { traceId: hit.trace.config.id, dist: hit.distPx };
       }

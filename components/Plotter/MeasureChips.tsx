@@ -59,7 +59,7 @@ export default function MeasureChips({ plotHost, traces, activeTrace, figure, cu
     const patch = bodeCursorPatch(cursors.extraCursors, bode.result, { gm: gmLabel, pm: pmLabel });
     if (patch) onUpdateCursors(patch);
   }, [bode.result, cursors.extraCursors, gmLabel, pmLabel, onUpdateCursors]);
-  const timeMode = figure.mode !== 'histogram' && figure.mode !== 'xy' && figure.mode !== 'eye';
+  const timeMode = figure.mode !== 'histogram' && figure.mode !== 'xy' && figure.mode !== 'eye' && figure.mode !== 'spectrogram';
   const analog = timeMode && activeTrace && activeTrace.kind === 'analog' && activeTrace.config.visible ? activeTrace : null;
   const range = useAnalysisRange(figure, cursors, rangeScope);
   const specs = [jobSpec(plotHost, 'measurements', bodeOn ? null : analog, range)];

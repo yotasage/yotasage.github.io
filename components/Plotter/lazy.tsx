@@ -33,6 +33,9 @@ import type EyeUiStageComponent from './EyeUiStage';
 import type EyeLanesStageComponent from './EyeLanesStage';
 import type EyeLanesDockComponent from './EyeLanesDock';
 import type HistStatsTableComponent from './HistStatsTable';
+import type SpecStageComponent from './SpecStage';
+import type SpecDockComponent from './SpecDock';
+import type SpecControlsComponent from './SpecControls';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
@@ -172,6 +175,27 @@ export const EyeLanesDock = dynamic(
 export const HistStatsTable = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./HistStatsTable') as Promise<{ default: typeof HistStatsTableComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N7b: Spectrogram mode on the plot and the harmonic marks on the FFT inset; its chunk carries their words. */
+export const SpecStage = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SpecStage') as Promise<{ default: typeof SpecStageComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N7b: the dock's spectrogram settings and harmonic table (Spectrogram mode, or the FFT inset on). */
+export const SpecDock = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SpecDock') as Promise<{ default: typeof SpecDockComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N7b: the spectrogram's settings in the Inspector's Figure › Mode. */
+export const SpecControls = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SpecControls') as Promise<{ default: typeof SpecControlsComponent }>,
   { ssr: false, loading: () => null },
 );
 

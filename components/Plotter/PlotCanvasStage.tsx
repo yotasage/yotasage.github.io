@@ -37,8 +37,9 @@ import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
 import type { LaneBox } from './EyeLanesStage';
-import { AxisPopover, CanvasContextMenu, ClockChip, EyeLanesStage, EyeUiStage, LayoutChip, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
+import { AxisPopover, CanvasContextMenu, ClockChip, EyeLanesStage, EyeUiStage, SpecStage, LayoutChip, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
+import type { InsetBox } from './SpecStage';
 import type { ClockControls } from './useClockTime';
 import type { AlignControls } from './useAlign';
 import type { LayoutControls } from './useLayoutChoice';
@@ -195,6 +196,8 @@ export default function PlotCanvasStage({
   const [chipBox, setChipBox] = useState<ChipBox | null>(null);
   // N5: the eye's lanes when there are several (each lane's chips and busy note sit in its own box).
   const [eyeLaneBoxes, setEyeLaneBoxes] = useState<LaneBox[] | null>(null);
+  // N7b: the FFT inset's box and frequency axis (the harmonic marks, SpecStage.tsx).
+  const [insetBox, setInsetBox] = useState<InsetBox | null>(null);
   const hoverSamplesRef = useRef<ReadonlyArray<{ traceId: string; y: number; digitalValue?: string }> | null>(null);
   const layoutRef = useRef<PlotLayout<PageTrace> | null>(null);
   const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
@@ -406,6 +409,9 @@ export default function PlotCanvasStage({
       setChipBox((prev) => (prev && box && prev.left === box.left && prev.bottom === box.bottom && prev.width === box.width) || prev === box ? prev : box);
       const eb = layout.isEye && lanes.length > 1 ? lanes.map((sp) => ({ left: sp.x, top: sp.y, bottom: sp.y + sp.height, width: sp.width, traceId: sp.traces[0]?.config.id ?? null })) : null;
       setEyeLaneBoxes((prev) => (JSON.stringify(prev) === JSON.stringify(eb) ? prev : eb));
+      const fft = layout.subplots.find((sp) => sp.kind === 'fft');
+      const ib = fft?.fftXDomain ? { x: fft.x, y: fft.y, width: fft.width, height: fft.height, f: fft.fftXDomain } : null;
+      setInsetBox((p) => (p && ib && p.x === ib.x && p.y === ib.y && p.width === ib.width && p.height === ib.height && p.f.min === ib.f.min && p.f.max === ib.f.max) || p === ib ? p : ib);
     });
     return () => plotHost.setPresenter(null);
   }, [plotHost]);
@@ -737,6 +743,11 @@ export default function PlotCanvasStage({
             {/* N5: the eye's other lanes (their measured UI, busy notes and chips) */}
             {figure.mode === 'eye' && (figure.eye.lanes?.length ?? 0) > 0 && (
               <EyeLanesStage plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} boxes={eyeLaneBoxes ?? []} onAmendFigure={onAmendFigure} onOpen={onOpenMeasure} />
+            )}
+
+            {/* N7b: Spectrogram mode's busy note and chips; the harmonic marks on the FFT inset */}
+            {(figure.mode === 'spectrogram' || (figure.miniFft?.enabled && insetBox)) && (
+              <SpecStage plotHost={plotHost} traces={traces} figure={figure} cursors={cursors} box={chipBox} inset={insetBox} onUpdateFigure={onUpdateFigure} onOpen={onOpenMeasure} />
             )}
 
             {/* Quick Axis Popover */}

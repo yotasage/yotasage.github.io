@@ -50,7 +50,7 @@ import { useRegisterActions } from './usePlotKeys';
 import type { PlotterController } from './usePlotterController';
 
 /** Every plot type, in the order the mode menu lists them; the first four are also the segmented control's. */
-export const PLOT_MODES: PlotMode[] = ['line', 'scatter', 'xy', 'eye', 'histogram', 'step', 'stem', 'bar', 'area', 'digital'];
+export const PLOT_MODES: PlotMode[] = ['line', 'scatter', 'xy', 'eye', 'histogram', 'spectrogram', 'step', 'stem', 'bar', 'area', 'digital'];
 const SEGMENTED = 4;
 
 export const TOOLS: { id: InteractionTool; label: string; icon: ReactNode }[] = [

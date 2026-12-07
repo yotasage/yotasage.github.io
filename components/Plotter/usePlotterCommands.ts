@@ -6,7 +6,7 @@ import { usePageCommands, type PageCommand } from '../../lib/ui/commandPalette';
 import type { PlotterController } from './usePlotterController';
 import type { PlotAction } from './usePlotKeys';
 
-const MODES: readonly PlotMode[] = ['line', 'scatter', 'step', 'stem', 'bar', 'area', 'histogram', 'xy', 'eye'];
+const MODES: readonly PlotMode[] = ['line', 'scatter', 'step', 'stem', 'bar', 'area', 'histogram', 'xy', 'eye', 'spectrogram'];
 
 /** Keys the palette leaves out: Ctrl+K opens it, Space is held, the marker keys need a selected marker. */
 const NOT_LISTED = new Set(['help.palette', 'tool.spacePan']);

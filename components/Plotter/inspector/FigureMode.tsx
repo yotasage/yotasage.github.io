@@ -27,6 +27,7 @@ import {
 import styles from '../../../styles/Plotter.module.css';
 import ins from '../../../styles/PlotterInspector.module.css';
 import EyeUiControls from '../EyeUiControls';
+import { SpecControls } from '../lazy';
 import { Field, Hint, Row } from './Field';
 import '../../../lib/ui/i18nRegister/plotterEye';
 import '../../../lib/ui/i18nRegister/plotterMulti';
@@ -153,6 +154,8 @@ export function FigureMode({ p }: { p: InspectorProps }) {
           )}
         </>
       )}
+
+      {groups.includes('spectrogram') && <SpecControls plotHost={p.plotHost} traces={traces} figure={figure} onUpdateFigure={up} idPrefix="plotter-spec" />}
 
       {groups.includes('histogram') && (
         <>
