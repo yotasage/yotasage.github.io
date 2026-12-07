@@ -211,3 +211,136 @@ export function rtbCsv(t, v, source = 'C1') {
   for (let i = 0; i < t.length; i++) lines.push(`${rtbNumber(t[i], 3)},${rtbNumber(v[i], 5)}`);
   return `${lines.join('\r\n')}\r\n`;
 }
+
+/**
+ * N1b-2: a Keysight/Agilent (`AG`) or Rigol (`RG`) `.bin` from a description (layout in docs/plotter/notes-N1a.md
+ * §2.1). `waveforms[]`: `type` (1 normal, 2 peak detect, 6 logic), `label`, `xIncrement`, `xOrigin`, `points` (the
+ * header's count; the buffer's own by default), `segment`, `headerSize` (140), `buffers[]` of `{ type, bpp, bytes }`
+ * (`bytes` the samples; `size` overrides the declared size, for hostile files). `fileSize` overrides the header's.
+ */
+export function keysightBinBytes({ cookie = 'AG', version = '10', fileSize, waveforms, trailing = null }) {
+  const wide = version === '03';
+  const parts = [];
+  const fh = new Uint8Array(wide ? 16 : 12);
+  const fv = new DataView(fh.buffer);
+  fh.set([cookie.charCodeAt(0), cookie.charCodeAt(1), version.charCodeAt(0), version.charCodeAt(1)]);
+  fv.setUint32(wide ? 12 : 8, waveforms.length, true);
+  parts.push(fh);
+  const text = (b, at, n, s) => { for (let i = 0; i < Math.min(n - 1, s.length); i++) b[at + i] = s.charCodeAt(i); };
+  for (const w of waveforms) {
+    const hs = w.headerSize ?? 140;
+    const h = new Uint8Array(hs);
+    const v = new DataView(h.buffer);
+    const first = w.buffers[0];
+    v.setUint32(0, hs, true);
+    v.setUint32(4, w.type ?? 1, true);
+    v.setUint32(8, w.buffers.length, true);
+    v.setUint32(12, w.points ?? (first ? first.bytes.length / first.bpp : 0), true);
+    v.setUint32(16, 1, true);
+    v.setFloat32(20, (w.xIncrement ?? 1e-6) * 1000, true);
+    v.setFloat64(24, w.xOrigin ?? 0, true);
+    v.setFloat64(32, w.xIncrement ?? 1e-6, true);
+    v.setFloat64(40, w.xOrigin ?? 0, true);
+    v.setUint32(48, w.xUnits ?? 2, true);
+    v.setUint32(52, w.yUnits ?? 1, true);
+    text(h, 56, 16, '7 DEC 2026');
+    text(h, 72, 16, '12:00:00');
+    text(h, 88, 24, w.frame ?? 'DSOX1204G:SYNTH0001');
+    text(h, 112, 16, w.label ?? '');
+    v.setUint32(136, w.segment ?? 0, true);
+    parts.push(h);
+    for (const b of w.buffers) {
+      const dh = new Uint8Array(wide ? 16 : 12);
+      const dv = new DataView(dh.buffer);
+      dv.setUint32(0, dh.length, true);
+      dv.setUint16(4, b.type ?? 1, true);
+      dv.setUint16(6, b.bpp, true);
+      const size = b.size ?? b.bytes.length;
+      if (wide) { dv.setUint32(8, size % 2 ** 32, true); dv.setUint32(12, Math.floor(size / 2 ** 32), true); } else dv.setUint32(8, size, true);
+      parts.push(dh, b.bytes);
+    }
+  }
+  if (trailing) parts.push(trailing);
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  const size = fileSize ?? total;
+  const ov = new DataView(out.buffer);
+  if (wide) { ov.setUint32(4, size % 2 ** 32, true); ov.setUint32(8, Math.floor(size / 2 ** 32), true); } else ov.setUint32(4, size, true);
+  return out;
+}
+
+/** Float32 samples as little-endian bytes. */
+export function f32Bytes(values) {
+  return new Uint8Array(Float32Array.from(values).buffer);
+}
+
+/**
+ * The synthetic `.bin` set of N1b-2: what the public files lack (64-bit sizes, several waveforms and one on another
+ * time axis, peak detect, logic pods and an EXT buffer, segments, Rigol codes) and hostile headers. `expect` is what
+ * the reader must give: channel names and points, or `damaged`.
+ */
+export function keysightBinSet() {
+  const n = 1000;
+  const sine = (k, ph = 0) => Array.from({ length: n }, (_, i) => Math.fround(k * Math.sin(2 * Math.PI * i / 250 + ph)));
+  const byte = (f) => Uint8Array.from({ length: n }, (_, i) => f(i));
+  const fw = (label, values, extra = {}) => ({ label, xIncrement: 2e-9, xOrigin: -1e-6, buffers: [{ type: 1, bpp: 4, bytes: f32Bytes(values) }], ...extra });
+  return [
+    { name: 'ag03-two.bin', spec: { version: '03', waveforms: [fw('1', sine(1)), fw('2', sine(2, 1))] }, expect: { names: ['CH1', 'CH2'], n, t0: -1e-6, dt: 2e-9 } },
+    {
+      name: 'ag10-axes.bin',
+      spec: { waveforms: [fw('1', sine(1)), fw('2', sine(0.5)), fw('3', sine(3)), fw('4', sine(1), { xIncrement: 4e-9 })] },
+      expect: { names: ['CH1', 'CH2', 'CH3'], n, t0: -1e-6, dt: 2e-9, warn: /another time axis/ },
+    },
+    {
+      name: 'ag01-peak.bin',
+      spec: { version: '01', waveforms: [{ type: 2, label: '1', xIncrement: 1e-6, xOrigin: 0, buffers: [{ type: 2, bpp: 4, bytes: f32Bytes(sine(1).map((v) => v + 0.1)) }, { type: 3, bpp: 4, bytes: f32Bytes(sine(1).map((v) => v - 0.1)) }] }] },
+      expect: { names: ['CH1 max', 'CH1 min'], n, t0: 0, dt: 1e-6 },
+    },
+    {
+      name: 'ag10-logic.bin',
+      spec: {
+        waveforms: [
+          fw('1', sine(1)),
+          { type: 6, label: 'POD1', xIncrement: 2e-9, xOrigin: -1e-6, yUnits: 0, buffers: [{ type: 6, bpp: 1, bytes: byte((i) => i & 0xff) }] },
+          { type: 1, label: 'EXT', xIncrement: 2e-9, xOrigin: -1e-6, yUnits: 0, buffers: [{ type: 6, bpp: 1, bytes: byte((i) => (i >> 4) & 1) }] },
+        ],
+      },
+      expect: { names: ['CH1', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'EXT'], n, t0: -1e-6, dt: 2e-9, digital: { D0: (i) => i & 1, D7: (i) => (i >> 7) & 1, EXT: (i) => (i >> 4) & 1 } },
+    },
+    {
+      name: 'ag10-segments.bin',
+      spec: { waveforms: [fw('1', sine(1), { segment: 1 }), fw('1', sine(-1), { segment: 2 })] },
+      expect: { names: ['CH1 seg 1', 'CH1 seg 2'], n, t0: -1e-6, dt: 2e-9 },
+    },
+    {
+      name: 'rg01-codes.bin',
+      spec: {
+        cookie: 'RG',
+        version: '01',
+        fileSize: 4168,
+        waveforms: [
+          { label: '', headerSize: 144, xIncrement: 1e-6, xOrigin: 5e-4, buffers: [{ type: 1, bpp: 1, bytes: byte((i) => (i * 7) & 0xff) }] },
+          { label: '', headerSize: 144, xIncrement: 1e-6, xOrigin: 5e-4, buffers: [{ type: 1, bpp: 2, bytes: new Uint8Array(Int16Array.from({ length: n }, (_, i) => i * 31 - 15000).buffer) }] },
+        ],
+      },
+      expect: { names: ['CH1', 'CH2'], n, t0: -5e-4, dt: 1e-6, codes: { CH1: (i) => (i * 7) & 0xff, CH2: (i) => i * 31 - 15000 } },
+    },
+    { name: 'hostile-past-end.bin', spec: { waveforms: [{ label: '1', buffers: [{ type: 1, bpp: 4, bytes: f32Bytes(sine(1)), size: 1 << 30 }] }] }, expect: { damaged: /needs 1073741824 bytes/ } },
+    { name: 'hostile-wide.bin', spec: { version: '03', waveforms: [{ label: '1', buffers: [{ type: 1, bpp: 4, bytes: f32Bytes(sine(1)), size: 2 ** 40 }] }] }, expect: { damaged: /needs 1099511627776 bytes/ } },
+    { name: 'hostile-header.bin', spec: { waveforms: [{ label: '1', headerSize: 140, buffers: [{ type: 1, bpp: 4, bytes: f32Bytes(sine(1)) }] }], trailing: null, patchHeaderSize: 100000 }, expect: { damaged: /has the size 100000/ } },
+    {
+      name: 'hostile-joined.bin',
+      spec: { cookie: 'RG', version: '01', waveforms: [{ label: '', headerSize: 144, buffers: [{ type: 1, bpp: 4, bytes: f32Bytes(sine(1)) }] }], trailing: new Uint8Array([0x52, 0x47, 0x30, 0x31, 0, 0, 0, 0]) },
+      expect: { damaged: /several \.bin files/ },
+    },
+  ];
+}
+
+/** The bytes of one entry of `keysightBinSet` (with its header patches). */
+export function keysightBinFile(e) {
+  const b = keysightBinBytes(e.spec);
+  if (e.spec.patchHeaderSize) new DataView(b.buffer).setUint32(e.spec.version === '03' ? 16 : 12, e.spec.patchHeaderSize, true);
+  return b;
+}

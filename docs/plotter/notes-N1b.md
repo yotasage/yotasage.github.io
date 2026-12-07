@@ -55,3 +55,31 @@ RigolWFM (bin 9, wfm-tek 6, wfm 15, trc 5, rs 1), scipy (4 `.mat`), apache/parqu
   public sample: the detection's ISF test already builds one from the documented layout.
 - N1b-5 (LeCroy): the RigolWFM files are truncated captures behind `#9`; read only what WAVEDESC says fits.
 - The FFT tool's whole-file `parseWaveformFile` (loaders.ts) does not detect yet; the readers should be shared there.
+
+## N1b-2: Keysight/Agilent and Rigol `.bin` (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1b2` (branch `wt-n1b2`).
+
+**Done.** `lib/waveforms/stream/keysightBin.ts` reads `AG01`, `AG03`, `AG10`, `RG01` and `RG03` (the DHO `.bin` has the
+same layout as `AG03`, against notes-N1a; DHO824-ch1 equals RigolWFM). Headers are walked first, reading only them,
+and every size is checked against the file before allocating; Rigol's file size is ignored. Decisions, as the dataset
+model has one X axis and no envelope type:
+
+- The first waveform sets the axis; a waveform on another axis, histograms (types 4, 5) and time buffers (type 4) are
+  left out with a warning. Rigol's time is `−x_origin + i·dx` (as RigolWFM; with the trigger centred this is what the
+  screen shows), Keysight's `x_origin + i·dx`.
+- Peak detect: two traces "CH1 max" and "CH1 min". Segments: "CH1 seg n".
+- Digital: a logic waveform or `POD`/`LA`/`D` label gives 8 (16) digital channels D(base + k), bit k = LSB-first as
+  RigolWFM's MSO5000 reader, marked not confirmed in a warning; another digital buffer (Keysight's `EXT` in agilent_2,
+  bytes 0/1) gives only the bits it uses, one channel named by its label. Rigol's float32 logic (type 5) is clipped to
+  0–255 as RigolWFM does.
+- MSO5074 "joined" files (144-byte header, samples not ending the file; RigolWFM refuses them too) and buffers past the
+  end are `FormatError` `damaged` (new words `plotter.formats.damaged`, EN and NB), with the raw-samples offer.
+
+**Numbers.** Unit tests `keysightBin.test.ts` 3 (`npm test` 509). Harness "Keysight/Rigol .bin (N1b-2)": 10/10
+synthetic files; public: 8 files, 10 analog channels and 45 953 points equal to RigolWFM 1.6.0 (values within one
+float32 ulp, in fact exact; start and step within 1e-12), MSO5074-A/B refused by both. RigolWFM was already installed
+(user site; `-I` leaves it out, so `ref-keysight-bin.py` adds `site.getusersitepackages()` itself). UI: area `formats` has 4 checks (agilent_3.bin opens with CH1, CH2 and 4 000 points; the "not read yet" card now uses a Tektronix `.wfm`), `formatsnb` 1. Harness `npm run check`: 225 checks, no FAIL.
+
+**For N1b-3 onward.** RigolWFM drops Keysight digital buffers, so the pod bit order is still unconfirmed: a real
+Keysight MSO capture with a pod (and its CSV) would settle it. `readBinLayout` is exported for the FFT tool's loader.

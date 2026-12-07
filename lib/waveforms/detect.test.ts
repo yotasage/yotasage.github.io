@@ -233,8 +233,11 @@ test('formatError: the card gets the problem, the format, and Read as raw sample
 
 test('streamWaveform refuses recognised and unknown binary files before any reader, and reads WAV by content', async () => {
   const keysight = file(8164, (b, v) => (b.set(enc('AG10'), 0), v.setUint32(4, 8164, true), v.setUint32(8, 1, true), v.setUint32(12, 140, true)));
-  // A Keysight .bin is no longer taken for a lone Rohde & Schwarz data file.
-  await assert.rejects(streamWaveform(byteSource(keysight), 'scope.bin'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // A Keysight .bin is no longer taken for a lone Rohde & Schwarz data file: N1b-2 reads it (this one has no buffer).
+  await assert.rejects(streamWaveform(byteSource(keysight), 'scope.bin'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');
+  // A format recognised and not read yet is refused before any reader.
+  const tek = file(4000, (b) => (b.set([0x0f, 0x0f], 0), b.set(enc(':WFM#003'), 2)));
+  await assert.rejects(streamWaveform(byteSource(tek), 'scope.wfm'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
   const binary = file(5000, (b) => { for (let i = 0; i < b.length; i++) b[i] = (i * 131) & 0xff; });
   await assert.rejects(streamWaveform(byteSource(binary), 'looks.csv'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unknown');
   // A lone RTB data file still asks for its header.
