@@ -4,7 +4,7 @@
  */
 
 import type { DataHost } from '../../lib/plotter/worker/host';
-import { PROTOCOL_VERSION } from '../../lib/plotter/worker/protocol';
+import { PROTOCOL_VERSION, type AnalysisKey } from '../../lib/plotter/worker/protocol';
 import type { PlotHostLink } from './usePlotHost';
 
 declare global {
@@ -31,6 +31,8 @@ declare global {
       slow: (ms: number) => void;
       /** N4b: a formula's values over a dataset's times, kept nowhere (ui-align.mjs). */
       formula: (expression: string, datasetId: string, ids: string[]) => Promise<unknown>;
+      /** N2b: an analysis job's answer (ui-sweep.mjs reads the envelope and the run table the page shows). */
+      analyse: (key: Omit<AnalysisKey, 'dataRev'>, datasetId: string) => Promise<unknown>;
     };
   }
 }
@@ -48,6 +50,7 @@ export function exposeHarness(link: PlotHostLink, host: DataHost): void {
     revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown, eyeComplete: link.eyeShownComplete }),
     coreLongest: () => link.eyePrep.takeLongest(),
     slow: (ms) => link.host?.post({ v: PROTOCOL_VERSION, type: 'slow', ms }),
+    analyse: (key, datasetId) => link.analyse(key, datasetId).result,
     formula: async (expression, datasetId, datasetIds) => (await link.job({ type: 'formula', expression, datasetId, datasetIds }, 'result')).value,
   };
 }

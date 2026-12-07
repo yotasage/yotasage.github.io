@@ -63,6 +63,8 @@ export interface TracesPanelProps {
   onSaveWorkspace: () => void;
   onLoadWorkspaceFile: (file: File) => void;
   onOpenDataTable?: () => void;
+  /** N2b: Join as family (the Data tab's button). */
+  join?: { n: number; run: () => void };
 }
 
 export default function TracesPanel(props: TracesPanelProps) {
@@ -96,6 +98,7 @@ export default function TracesPanel(props: TracesPanelProps) {
     onSaveWorkspace,
     onLoadWorkspaceFile,
     onOpenDataTable,
+    join,
   } = props;
   const { t } = useI18n();
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -210,6 +213,7 @@ export default function TracesPanel(props: TracesPanelProps) {
           onSaveWorkspace={onSaveWorkspace}
           onLoadWorkspaceFile={onLoadWorkspaceFile}
           onOpenDataTable={onOpenDataTable}
+          join={join}
         />
       )}
 

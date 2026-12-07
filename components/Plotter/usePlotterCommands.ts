@@ -5,6 +5,7 @@ import { PLOT_THEMES, type PlotMode, type PlotThemeChoice } from '../../lib/plot
 import { usePageCommands, type PageCommand } from '../../lib/ui/commandPalette';
 import type { PlotterController } from './usePlotterController';
 import type { PlotAction } from './usePlotKeys';
+import { sweepCommands } from './useSweep';
 
 const MODES: readonly PlotMode[] = ['line', 'scatter', 'step', 'stem', 'bar', 'area', 'histogram', 'xy', 'eye', 'spectrogram'];
 
@@ -77,6 +78,7 @@ export function usePlotterCommands(c: PlotterController): void {
       const log = sess.figure.xScale === 'log';
       items.push({ id: 'xscale', title: tt(log ? 'plotter.cmd.xLinear' : 'plotter.cmd.xLog'), keywords: 'x axis log linear scale frequency', run: () => sess.updateFigure({ xScale: log ? 'linear' : 'log' }) });
     }
+    items.push(...sweepCommands(c.sweep, tt));
     for (const m of MODES) {
       items.push({ id: `mode-${m}`, title: tt('plotter.cmd.mode', { name: tt(`plotter.mode.${m}`) }), keywords: 'mode', run: () => sess.updateFigure({ mode: m }) });
     }

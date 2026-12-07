@@ -50,6 +50,7 @@ export function PlotterLeftRegion({ c, phone }: RegionProps & { phone: boolean }
       onSaveWorkspace={data.handleSaveWorkspace}
       onLoadWorkspaceFile={data.handleLoadWorkspaceFile}
       onOpenDataTable={() => ui.setDataTableOpen(true)}
+      join={c.sweep.joinable.length >= 2 ? { n: c.sweep.joinable.length, run: () => void c.sweep.joinFamily() } : undefined}
       onShowDatasetInfo={ui.setInfoDatasetId}
     />
   );
@@ -125,6 +126,7 @@ export function PlotterDockRegion({ c }: RegionProps) {
   const { sess, ui, data, edits } = c;
   return (
     <AnalysisPanel
+      sweep={c.sweep}
       plotHost={c.plotHost}
       traces={c.resolvedTraces}
       activeTrace={c.activeTrace}
@@ -185,6 +187,7 @@ export function PlotterRightRegion({ c }: RegionProps) {
       plotHost={c.plotHost}
       clock={c.clock}
       align={c.align}
+      sweep={c.sweep}
     />
   );
 }

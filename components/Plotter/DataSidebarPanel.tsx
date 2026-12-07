@@ -40,6 +40,8 @@ interface DataSidebarPanelProps {
   onOpenDataTable?: () => void;
   /** O1c: opens the dataset info dialog (the row's info button, or a right-click on the dataset). */
   onShowDatasetInfo?: (datasetId: string) => void;
+  /** N2b: Join as family, when two or more open files share their channels (useSweep.ts). */
+  join?: { n: number; run: () => void };
 }
 
 /** An "i" in a circle (kept here, in the Data tab's own chunk, rather than in the first load's icon set). */
@@ -68,6 +70,7 @@ export default function DataSidebarPanel({
   onLoadWorkspaceFile,
   onOpenDataTable,
   onShowDatasetInfo,
+  join,
 }: DataSidebarPanelProps) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -139,7 +142,7 @@ export default function DataSidebarPanel({
           ref={fileRef}
           type="file"
           multiple
-          accept=".csv,.tsv,.txt,.raw,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.tiq,.siq,.siqh,.siqd,.r3f,.r3h,.r3a,.wfm,.isf,.trc,.mat,.h5,.hdf5,.tdms,.parquet,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p,.s9p,.s10p,.s12p,.s16p,.s24p,.s32p,.ts"
+          accept=".csv,.tsv,.txt,.raw,.log,.vcd,.npy,.npz,.wav,.bxm,.bin,.fxm,.flt,.tiq,.siq,.siqh,.siqd,.r3f,.r3h,.r3a,.wfm,.isf,.trc,.mat,.h5,.hdf5,.tdms,.parquet,.json,.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p,.s9p,.s10p,.s12p,.s16p,.s24p,.s32p,.ts"
           style={{ display: 'none' }}
           onChange={(e) => {
             if (e.target.files?.length) onUploadFiles(e.target.files);
@@ -221,6 +224,11 @@ export default function DataSidebarPanel({
         >
           <IconFolderOpen size={14} />
         </button>
+        {join && join.n >= 2 && (
+          <button type="button" className={styles.toolBtn} data-testid="plotter-sweep-join" title={t('plotter.sweep.joinTip', { n: join.n })} onClick={join.run}>
+            {t('plotter.sweep.join')}
+          </button>
+        )}
         {onOpenDataTable && (
           <button
             type="button"

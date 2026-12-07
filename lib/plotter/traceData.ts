@@ -278,6 +278,65 @@ export function traceSeries(
   return { xs: buf.xs.subarray(0, buf.length), ys: buf.ys.subarray(0, buf.length), mode };
 }
 
+interface RunView {
+  sweep: SweepInfo;
+  axis: TimeAxis;
+  values: Values;
+}
+const RUN_VIEWS = new WeakMap<object, Map<number, RunView>>();
+
+/**
+ * N2b: run `k` of a stepped trace as an axis and values of its own (views into the record, kept per channel array and
+ * run, so each run has its own pyramid): the run's X is ascending within it even though the record's goes back at
+ * every run start. Null without such a run.
+ */
+export function traceRunView(tr: ResolvedTrace, k: number): { axis: TimeAxis; values: Values } | null {
+  const sw = tr.sweep;
+  const r = sw?.runs[k];
+  if (!sw || !r) return null;
+  const values = traceValues(tr);
+  const axis = traceAxis(tr);
+  let m = RUN_VIEWS.get(values);
+  if (!m) RUN_VIEWS.set(values, (m = new Map()));
+  const hit = m.get(k);
+  if (hit && hit.sweep === sw) return hit;
+  const n = Math.min(values.length, axisLength(axis));
+  const s = Math.max(0, Math.min(n, r.start));
+  const e = Math.max(s, Math.min(n, r.start + r.count));
+  let sub: TimeAxis;
+  if (axis.kind === 'uniform') sub = { kind: 'uniform', t0: axis.t0 + s * axis.dt, dt: axis.dt, n: e - s, maxError: axis.maxError };
+  else {
+    const xv = axis.values.subarray(s, e);
+    let finite = true;
+    for (let i = 0; i < xv.length && finite; i++) finite = xv[i] - xv[i] === 0;
+    sub = { kind: 'samples', values: xv, ascending: finite && isNonDecreasing(xv) };
+  }
+  const v: RunView = { sweep: sw, axis: sub, values: values.subarray(s, e) };
+  m.set(k, v);
+  return v;
+}
+
+/** N2b: `traceSeries` of run `k` of a stepped trace alone (never joined to the next run); empty without the run. */
+export function traceRunSeries(
+  tr: ResolvedTrace,
+  k: number,
+  xMin: number,
+  xMax: number,
+  columns: number,
+  slot = 0
+): { xs: Float64Array; ys: Float64Array; mode: 'raw' | 'columns' } {
+  const v = traceRunView(tr, k);
+  let bufs = BUFFERS.get(tr);
+  if (!bufs) BUFFERS.set(tr, (bufs = []));
+  const buf = bufs[slot] ?? (bufs[slot] = new SeriesBuffer());
+  if (!v) {
+    buf.length = 0;
+    return { xs: buf.xs.subarray(0, 0), ys: buf.ys.subarray(0, 0), mode: 'raw' };
+  }
+  const mode = drawSeries(getPyramid(v.values), v.values, v.axis, traceXf(tr), { xMin, xMax, columns: Math.max(1, Math.round(columns)) }, buf);
+  return { xs: buf.xs.subarray(0, buf.length), ys: buf.ys.subarray(0, buf.length), mode };
+}
+
 /** `traceSeries` for bare arrays (identity transform), copied out: derived data such as the FFT view. */
 export function arraySeries(x: Float64Array, y: Float64Array, xMin: number, xMax: number, columns: number): { xs: Float64Array; ys: Float64Array } {
   const buf = new SeriesBuffer();

@@ -16,6 +16,8 @@ import { Field, Row } from './Field';
 import type { InspectorProps } from './types';
 import type { Parts } from './InspectorBody';
 import '../../../lib/ui/i18nRegister/plotterAlign';
+import { isFamily } from '../../../lib/plotter/sweepView';
+import { SweepRuns } from './SweepParts';
 
 type T = (key: string) => string;
 
@@ -62,6 +64,7 @@ export function traceParts(p: InspectorProps, tr: PageTrace, t: T): Parts {
 
   const appearance = (
     <>
+      {analog && isFamily(tr.sweep) && <SweepRuns p={p} tr={tr} t={t as (key: string, params?: Record<string, string | number>) => string} />}
       <Field label={t('plotter.inspector.label')}>
         <input type="text" className={styles.input} data-testid="plotter-inspector-label" value={c.label} onChange={(e) => up({ label: e.target.value })} />
       </Field>

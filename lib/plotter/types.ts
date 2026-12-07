@@ -5,6 +5,7 @@
 
 import { DigitalTrack } from '../waveforms/types';
 import type { SweepInfo } from '../waveforms/spiceSweep';
+import type { SweepView } from './sweepView';
 import type { TimeAxis, Values } from './data/timeAxis';
 import type { Transform } from './data/draw';
 import type { ResolvedWindowKind } from '../fft/types';
@@ -102,6 +103,8 @@ export interface TraceConfig {
   yOffset?: number;
   /** Optional companion trace ID for Fill-Between / PVT confidence envelope shading. */
   fillBetweenTraceId?: string | null;
+  /** N2b: a stepped trace's runs as shown (lib/plotter/sweepView.ts); absent: every run, coloured by the first parameter. */
+  sweepView?: SweepView;
 }
 
 /** What every holder of a trace knows: its config, kind and run label (the page's traces have no samples, P3c3b). */

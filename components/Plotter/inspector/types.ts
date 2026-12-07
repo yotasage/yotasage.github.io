@@ -23,6 +23,7 @@ import type { PageTrace } from '../../../lib/plotter/traceResolve';
 import { currentTrace } from '../../../lib/plotter/currentTrace';
 import type { HistoryLabel } from '../../../lib/plotter/history';
 import type { PlotHostLink } from '../usePlotHost';
+import type { SweepState } from '../useSweep';
 
 export interface InspectorProps {
   collapsed: boolean;
@@ -56,6 +57,8 @@ export interface InspectorProps {
   clock?: ClockControls;
   /** N4b: the trace's Align to… and Reset alignment (Data / Transform); absent in tests. */
   align?: AlignControls;
+  /** N2b: families of runs (the Runs part of a stepped trace); absent in tests. */
+  sweep?: SweepState;
 }
 
 export type InspectorTarget =

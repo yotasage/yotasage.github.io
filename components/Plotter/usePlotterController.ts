@@ -16,6 +16,8 @@ import { useOpenedOnce } from './lazy';
 import { usePlotActionsRef, usePlotKeys, useRegisterActions } from './usePlotKeys';
 import { usePlotterCommands } from './usePlotterCommands';
 import { useClockTime } from './useClockTime';
+import { useSweep } from './useSweep';
+import { resolvePlotTheme } from '../../lib/plotter/types';
 import type { XTimeAxis } from '../../lib/plotter/clock';
 import type { SiteShade } from '../../lib/plotter/types';
 import { eyeFoldHeld, eyeLanesHeld, eyeTraceOf, withLanesHeld } from '../../lib/plotter/eyeHold';
@@ -66,6 +68,10 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   // N4b: Align to… (the dialog), Reset alignment and the difference A − B (ux.md §8).
   const align = useAlign({ sess, data, resolvedTraces, activeTrace, pushToast: ui.pushToast, t });
 
+  // N2b: families of runs (the Inspector's Runs part, the run table, envelope jobs, Join as family, the palette).
+  const sweepColor = useCallback((i: number) => { const p = resolvePlotTheme(sess.figure.theme, isSiteDark).palette; return p[i % p.length]; }, [sess.figure.theme, isSiteDark]);
+  const sweep = useSweep({ plotHost, sess, resolvedTraces, activeTrace, pushToast: ui.pushToast, nextColor: sweepColor, t: t as (key: string, params?: Record<string, string | number>) => string });
+
   // Dialogs are loaded and mounted from their first opening on (P5, lazy.tsx), then stay mounted.
   const mounted = {
     export: useOpenedOnce(ui.exportOpen),
@@ -93,7 +99,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     'send.advanced': () => sendFft.openAdvanced(),
   });
   usePlotKeys(actions);
-  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock, layoutChoice, align };
+  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock, layoutChoice, align, sweep };
   usePlotterCommands(c);
   return c;
 }

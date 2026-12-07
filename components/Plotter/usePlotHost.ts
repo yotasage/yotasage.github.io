@@ -423,6 +423,17 @@ export class PlotHostLink {
     return this.shell(datasetId);
   }
 
+  /** N2b: datasets `datasetIds` joined as one family of runs in the core, added as `datasetId`; resolves with the page's copy. */
+  async joinRuns(datasetIds: string[], datasetId: string, name: string): Promise<DatasetShell> {
+    await withWait(() => this.host, { kind: 'join', name }, (on) => this.job({ type: 'joinRuns', datasetIds, datasetId, name }, 'result', on));
+    return this.shell(datasetId);
+  }
+
+  /** N2b: the last frame drawn again (an envelope the scene draws from the core's cache is ready). */
+  redraw(): void {
+    if (!this.ask && this.lastAsk) this.requestFrame(this.lastAsk);
+  }
+
   /** N10: a page of the packet table of the document's decoders (lib/plotter/packets.ts), decoded in the core. */
   async packets(q: PacketQuery): Promise<PacketPage> {
     return (await this.job({ type: 'packets', ...q }, 'result')).value as PacketPage;
