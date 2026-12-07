@@ -9,7 +9,8 @@
 import type { PlotMarker } from '../types';
 import { formatEng } from '../types';
 import { computeMarkerLabelRect } from '../interaction';
-import { type AxisDomain, type SubplotRect, mapValueToPx } from '../layout';
+import type { AxisDomain, SubplotRect } from '../layout';
+import { mapValueToPx } from '../layoutMap';
 import { BADGE_FONT, layoutBadges } from '../render/badges';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { shownColor } from '../traceStyle';

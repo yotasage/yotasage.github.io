@@ -5,7 +5,8 @@
  * spread apart along the axis (`spreadAlong`) and kept inside the plot's extent. Pure layout (`layoutBadges`, with a
  * text measure) and a drawing step (`drawBadges`), so the overlay and the unit tests share the rules.
  */
-import { type PlotLayout, mapPxToValue, mapValueToPx } from '../layout';
+import type { PlotLayout } from '../layout';
+import { mapPxToValue, mapValueToPx } from '../layoutMap';
 import { type PlotThemeTokens, type TraceInfo, formatEng } from '../types';
 import { MONO_FONT, roundedRectPath } from './ctx';
 import { shownColor } from '../traceStyle';

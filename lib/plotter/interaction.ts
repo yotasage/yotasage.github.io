@@ -6,7 +6,8 @@
  *   - Subplot drag-and-drop target resolution (existing lane or "+ New subplot lane")
  */
 
-import { PlotLayout, SubplotRect, mapValueToPx } from './layout';
+import type { PlotLayout, SubplotRect } from './layout';
+import { mapValueToPx } from './layoutMap';
 import { pointToSegmentDist } from './worker/queries';
 import {
   CursorState,

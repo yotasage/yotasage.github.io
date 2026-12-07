@@ -12,7 +12,8 @@ import {
   hitTestSpan,
   hitTestSubplotDivider,
 } from '../../lib/plotter/interaction';
-import { AxisDomain, PlotLayout, mapValueToPx } from '../../lib/plotter/layout';
+import type { AxisDomain, PlotLayout } from '../../lib/plotter/layout';
+import { mapValueToPx } from '../../lib/plotter/layoutMap';
 import { SnapGuidesOverlay } from '../../lib/plotter/overlayRenderer';
 import {
   CursorState,

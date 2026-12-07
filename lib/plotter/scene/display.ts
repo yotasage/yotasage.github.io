@@ -4,7 +4,7 @@
  * axis labels); displayPlot.ts the lanes' contents, the legend and the hovered trace. Positions already carry the
  * canvas's device-pixel snapping (grid, spines, ticks), which is why the figure knows its `dpr`.
  */
-import { mapValueToPx } from '../layout';
+import { mapValueToPx } from '../layoutMap';
 import { deviceWidth, snapLine } from '../render/ctx';
 import type { SceneAxis, SceneFigure, SceneSubplot } from './figure';
 import { hoveredItems, legendItems, subplotContent } from './displayPlot';

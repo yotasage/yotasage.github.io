@@ -34,7 +34,7 @@ import { formatEng } from '../types';
 import { cachedScientificFit, runDecoder } from './features';
 import { MONO_FONT } from '../render/ctx';
 import { drain } from '../worker/sliced';
-import type { FoldedEye } from '../worker/slicedMeasure';
+import type { FoldedEye } from '../worker/slicedEye';
 import { cachedEyeImage, cachedEyeMask, eyeImageFor, eyeMaskFor, lastEyeImage, type EyeImageMade, type EyeImageWant } from '../worker/eyeFold';
 
 /** What is drawn: the figure's settings and the cursors (the document's part a frame needs). */

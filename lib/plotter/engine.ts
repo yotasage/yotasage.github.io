@@ -7,7 +7,8 @@
  *   and hover crosshair.
  */
 
-import { PlotLayout, SubplotRect, mapValueToPx } from './layout';
+import type { PlotLayout, SubplotRect } from './layout';
+import { mapValueToPx } from './layoutMap';
 import { CursorState, FigureConfig, PlotThemeTokens, TraceInfo, formatEng, resolvePlotTheme } from './types';
 import {
   CanvasOverlayState,

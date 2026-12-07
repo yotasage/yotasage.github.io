@@ -26,7 +26,8 @@ import {
   resolveDropSubplot,
   resolveSpanBounds,
 } from '../../lib/plotter/interaction';
-import { AxisDomain, PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
+import type { AxisDomain, PlotLayout } from '../../lib/plotter/layout';
+import { mapPxToValue } from '../../lib/plotter/layoutMap';
 import {
   ArrowDraft,
   SelectedCanvasItem,

@@ -18,7 +18,7 @@ import { DataCore, type Surface } from './core';
 import { clearEyeFolds, eyeFoldNow, eyeFoldSl, eyeFoldsBegun, eyeFoldsKept, eyeImageFor, eyeMaskFor } from './eyeFold';
 import { PROTOCOL_VERSION as v, type Reply } from './protocol';
 import { drain, setProgressSink, setSliceStep } from './sliced';
-import { segmentsOf } from './slicedMeasure';
+import { segmentsOf } from './slicedEye';
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};
 

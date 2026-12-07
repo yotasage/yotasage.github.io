@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { findSubplotAtPx, hitTestAxisStrip } from '../../lib/plotter/interaction';
-import { PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
+import type { PlotLayout } from '../../lib/plotter/layout';
+import { mapPxToValue } from '../../lib/plotter/layoutMap';
 import type { FigureConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { panBy, panFraction, wheelDelta, wheelRule, zoomAround, zoomFactor, type WheelOver } from '../../lib/plotter/wheel';

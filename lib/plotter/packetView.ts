@@ -4,7 +4,8 @@
  * analog subplot (the geometry of `drawProtocolDecodersOverlay` in render/extras.ts) and a row's zoom range.
  */
 
-import { mapPxToValue, type AxisDomain } from './layout';
+import type { AxisDomain } from './layout';
+import { mapPxToValue } from './layoutMap';
 import type { DecodedFrame } from './decoders';
 import type { ProtocolDecoderConfig, ProtocolKind } from './types';
 

@@ -3,7 +3,8 @@
  * for both built-in (A, B, Y1, Y2) and user-spawned (V1.., H1..) cursors.
  */
 
-import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from './layout';
+import type { PlotLayout, SubplotRect } from './layout';
+import { mapPxToValue, mapValueToPx } from './layoutMap';
 import { CursorState, PlotCursorItem, PlotThemeTokens, TraceInfo } from './types';
 
 export const DEFAULT_Y1_COLOR = '#d97706';

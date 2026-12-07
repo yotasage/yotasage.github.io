@@ -10,7 +10,7 @@ import { evaluateEyeMask } from './eyePersistence';
 import { computeEyeDiagram } from './measurements';
 import type { EyeConfig } from './types';
 import { drain } from './worker/sliced';
-import { eyeDiagramSl, eyeMaskSl, eyeOpeningOf } from './worker/slicedMeasure';
+import { eyeDiagramSl, eyeMaskSl, eyeOpeningOf } from './worker/slicedEye';
 
 function rng(seed: number) {
   let a = seed >>> 0;

@@ -12,8 +12,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MutableRefObject } from 'react';
 import { computeMarkerLabelRect } from '../../lib/plotter/interaction';
-import { mapValueToPx } from '../../lib/plotter/layout';
 import type { PlotLayout } from '../../lib/plotter/layout';
+import { mapValueToPx } from '../../lib/plotter/layoutMap';
 import { MONO_FONT } from '../../lib/plotter/render/ctx';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { FigureConfig, PlotThemeTokens } from '../../lib/plotter/types';

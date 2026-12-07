@@ -4,8 +4,8 @@
  * alternative and live readouts. Framework-free; `components/Plotter/useCanvasKeyboard.ts` drives it.
  */
 import { listVisibleCursors, resolveAnalogSubplot, updateCursorById } from './cursors';
-import { mapPxToValue, mapValueToPx } from './layout';
 import type { AxisDomain, PlotLayout, SubplotRect } from './layout';
+import { mapPxToValue, mapValueToPx } from './layoutMap';
 import type { SelectedCanvasItem } from './overlayRenderer';
 import { formatEng } from './types';
 import type { CursorState, FigureConfig, TraceInfo } from './types';

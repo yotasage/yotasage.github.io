@@ -1,9 +1,10 @@
 // O3: every analysis job of the data core reports its share done through JobQueue.onProgress (jobProgress replies):
 // never going back, many times over a long job, counted to 85 % or more by the time it finishes (the share the job
-// itself reported, not the last throttled report: on a fast machine the last 2 ms slice may hold a fifth of a short
-// job, O3b), and rising with the time taken (between 15 % and 85 % at half the job's time, so the page's time-left
-// estimate is not far off). Also the formula's share by its tokens.
-
+// itself reported, `finishedProgress`, not the last throttled report, O3b), and rising with the work done (between 15 %
+// and 85 % at half the job's steps, so the page's time-left estimate is not far off). Also the formula's share by its
+// tokens. O4c: the queue runs on a clock that counts its own reads, not on performance.now(): every slice runs three
+// steps and the work is measured in steps (each a bounded piece of `setSliceStep` samples), so nothing here depends on
+// the machine's speed or load (the wall-clock version failed under load in O4b's run).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { uniformAxis } from '../data/timeAxis';
@@ -38,21 +39,25 @@ function trace(id: string, values: Float32Array, unit = 'V'): ResolvedTrace {
 
 const EYE = { uiPeriod: 100e-6, uiSpan: 2, triggerOffset: 0, threshold: null, mask: { enabled: true, marginX: 0.2, marginY: 0.2, place: 'opening' } } as unknown as EyeConfig;
 
-/** Runs the job on a queue with the real clock and 2 ms slices; the reports with their times and the time taken. */
-function run(key: Omit<AnalysisKey, 'dataRev'>, tr: ResolvedTrace, ref?: ResolvedTrace): { seen: Array<{ done: number; at: number }>; ms: number; value: unknown; final: number } {
-  const q = new JobQueue(() => performance.now(), 2, 4, 0.5);
-  const seen: Array<{ done: number; at: number }> = [];
-  const t0 = performance.now();
+/**
+ * Runs the job on a queue whose clock moves by 1 at every read: a step is read twice (1 apart), so with a budget of 6
+ * and a reserve of 0.5 each slice runs three steps, whatever the machine's speed. The reports with the queue's step
+ * count at each, the steps taken, the result and the share the job had reported when it finished.
+ */
+function run(key: Omit<AnalysisKey, 'dataRev'>, tr: ResolvedTrace, ref?: ResolvedTrace): { seen: Array<{ done: number; step: number }>; steps: number; value: unknown; final: number } {
+  let tick = 0;
+  const q = new JobQueue(() => tick++, 6, 4, 0.5);
+  const seen: Array<{ done: number; step: number }> = [];
   q.onProgress = (job, done) => {
     assert.equal(job, 9);
-    seen.push({ done, at: performance.now() - t0 });
+    seen.push({ done, step: q.steps });
   };
   let finished = false;
   let value: unknown;
   q.start(9, null, analysisJob({ key: { ...key, dataRev: 0 }, trace: tr, ref }), (v) => ((finished = true), (value = v)), (e) => assert.fail(String(e)));
   for (let i = 0; i < 2_000_000 && !finished; i++) q.slice();
   assert.ok(finished, `${key.kind}: finished`);
-  return { seen, ms: performance.now() - t0, value, final: q.finishedProgress };
+  return { seen, steps: q.steps, value, final: q.finishedProgress };
 }
 
 // rangeY and peaks scan in steps of COPY_CHUNK (2^17) samples, so on these 400 000 samples they report only a few
@@ -77,7 +82,7 @@ const KINDS: Array<{ name: string; key: Omit<AnalysisKey, 'dataRev'>; ref?: bool
   { name: 'riseNote', key: { kind: 'riseNote', traceId: 'a', range: null } },
 ] as never;
 
-test('O3: every analysis kind reports a share done that never goes back, rises with the time taken and reaches 85 % or more', (t) => {
+test('O3: every analysis kind reports a share done that never goes back, rises with the work done and reaches 85 % or more', (t) => {
   const was = setSliceStep(1024);
   const problems: string[] = [];
   try {
@@ -87,7 +92,7 @@ test('O3: every analysis kind reports a share done that never goes back, rises w
       let tr = trace('a', square(N));
       let ref: ResolvedTrace | undefined = k.ref ? trace('b', square(N)) : undefined;
       if (k.key.kind === 'bodeMargins') {
-        // Five times the samples: its scans are so quick that 400 000 samples took 7 ms, three 2 ms slices (O3b).
+        // Five times the samples (O3b: its scans are quick, so 400 000 samples made few reports).
         const n = 5 * N;
         const g = new Float32Array(n);
         const p = new Float32Array(n);
@@ -98,19 +103,19 @@ test('O3: every analysis kind reports a share done that never goes back, rises w
         tr = trace('g', g, 'dB');
         ref = trace('p', p, 'deg');
       }
-      const { seen, ms, final } = run(k.key, tr, ref);
+      const { seen, steps, final } = run(k.key, tr, ref);
       for (let i = 1; i < seen.length; i++) if (!(seen[i].done > seen[i - 1].done)) problems.push(`${k.name}: went back at ${i}`);
       const last = seen[seen.length - 1]?.done ?? 0;
-      const mid = seen.filter((s) => s.at <= ms / 2).pop()?.done ?? 0;
-      t.diagnostic(`${k.name}: ${seen.length} reports over ${ms.toFixed(0)} ms, ${mid.toFixed(2)} at half the time, last ${last.toFixed(3)}, final ${final.toFixed(3)}`);
+      const mid = seen.filter((s) => s.step <= steps / 2).pop()?.done ?? 0;
+      t.diagnostic(`${k.name}: ${seen.length} reports over ${steps} steps, ${mid.toFixed(2)} at half the steps, last ${last.toFixed(3)}, final ${final.toFixed(3)}`);
       if (k.coarse) {
         if (seen.length < 1) problems.push(`${k.name}: no report`);
         continue;
       }
-      if (seen.length < 5) problems.push(`${k.name}: ${seen.length} reports over ${ms.toFixed(0)} ms`);
+      if (seen.length < 5) problems.push(`${k.name}: ${seen.length} reports over ${steps} steps`);
       if (!(final >= 0.85 && final <= 1 && last <= final)) problems.push(`${k.name}: final ${final}, last report ${last}`);
-      // Rising with the time taken: the share at half the job's time is not far from a half.
-      if (!(mid >= 0.15 && mid <= 0.85)) problems.push(`${k.name}: ${mid.toFixed(2)} at half the time (${ms.toFixed(0)} ms)`);
+      // Rising with the work done: the share at half the job's steps is not far from a half.
+      if (!(mid >= 0.15 && mid <= 0.85)) problems.push(`${k.name}: ${mid.toFixed(2)} at half the steps (${steps})`);
     }
   } finally {
     setSliceStep(was);

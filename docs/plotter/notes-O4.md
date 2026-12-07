@@ -178,3 +178,56 @@ Enter could run the wrong one ("Layout: Stacked" ran "Layout: Digital lanes"); i
 
 BL232 (the X label replaced when data is added). The TikZ and matplotlib exports have no day marks (they keep
 seconds). The clock chip's note still shows again for a new origin after it was closed (O4a).
+
+## O4c: housekeeping after O4 (2026-12-07)
+
+Run: Claude (Claude Code, Opus), on the workstation (Windows 11), branch `wt-o4` from `1fd1e27` (O3, O4, N1b-4).
+
+### The O3 share test no longer depends on the clock
+
+`lib/plotter/worker/progress.test.ts` failed under load in O4b's run: its "at least 5 reports" and "between 15 % and
+85 % at half the time" were measured with `performance.now()`, so a busy machine changed how many steps a 2 ms slice
+held and where half the time fell. The queue now runs on a clock that moves by 1 at every read (`() => tick++`, a
+budget of 6 and a reserve of 0.5): every slice runs exactly three steps on any machine, and the work is measured in
+the queue's step count (`JobQueue.steps`, each step `setSliceStep(1024)` samples). What it checks is the same: the
+shares never go back, at least 5 reports, the share at half the job's *steps* between 15 % and 85 %, and the share
+the job reported when it finished (`finishedProgress`) 85 % or more with the last report not past it. Every run gives
+the same numbers (e.g. fit gaussian 93 reports over 44 189 steps, 0.52 at half; stats 0.76, the highest). Proof: 10
+runs in a row with 32 CPU-busy node processes (one per thread, each stopping itself after 150 s) slowing the file
+from 1.8 s to 5–6.5 s: 10 PASS, and all 17 diagnostic lines identical in every run.
+
+### First-load JavaScript (B-JS)
+
+Found as in P5c: builds with `productionBrowserSourceMaps` (the local `next.config.js`, put back after), each source's
+bytes in the first-load scripts (those the prerendered `plotter/main.html` names) from the source maps, scaled to the
+script's gzip-9 size. Total by that count **279.6 → 262.4 kB** (B-JS from `npm run perf`: see Checks).
+
+| Module (first load) | Before kB | After kB | What moved |
+|---|---|---|---|
+| `plotterWaits.ts` words (O3a–b) | 2.05 | 1.04 | Norwegian to `plotterWaitsNb.ts`, loaded with the plotter's other Norwegian (`registerI18nNbLoader`) |
+| `plotterClock.ts` words (O4a–b) | 1.56 | 0.77 | Norwegian to `plotterClockNb.ts`, the same way |
+| `layout.ts` | 3.85 | 0 | the page needs only `mapValueToPx`, `mapPxToValue` and `pickModeTrace`: they moved to `layoutMap.ts` (0.21 kB; `layout.ts` re-exports them) and the page's modules import them there, types with `import type` |
+| `ticks.ts` | 2.85 | 0 | only `layout.ts` pulled it in |
+| `worker/slicedMeasure.ts` (grew in O3a) | 3.30 | 0 | the eye part split off as `worker/slicedEye.ts`; through `layout.ts` → `eyeFold.ts` neither is in the first load now |
+| `worker/eyeFold.ts`, `sliced.ts`, `copies.ts` | 2.46 | 0 | through `layout.ts` |
+| `eyePersistence.ts`, `eyeOpening.ts` | 1.70 | 0 | through `eyeFold.ts` |
+| `stats.ts`, `miniFft.ts` | 1.59 | 0 | through `layout.ts` (histogram, mini FFT) |
+| everything else | 255.3 | 255.4 | a few tenths move with the scripts' compression ratio (`types.ts` −0.2, `pyramid.ts` −0.1, the toolbar +0.1) |
+
+No behaviour changes: nothing is loaded later than before; the page never called `computePlotLayout` (the frames and
+exports are laid out in the data core), it only imported the module for the two mapping functions. What stays from
+O3–O4 and why: the English wait and clock words, `StatusWait`, `waitWords.ts`, `waits.ts`, `timeLeft.ts` (the status
+line shows a wait at once, also during the first file read), `clock.ts`, `dayMarks.ts`, `laneLayout.ts`,
+`useClockTime`, `useLayoutChoice` (the canvas, the readouts and the palette use them on the first frame of a clock or
+digital file), together about 5.5 kB. The chips were lazy already.
+
+### Checks
+
+- `npm run typecheck`, `npm test` (671 pass, 0 fail), `npm run check:repo` (9 checks) pass.
+- Harness `npm run check`: 244 PASS, 0 FAIL (270 checks). Full `PLOTTER_PORT=3046 npm run ui`: 550 PASS, 0 FAIL
+  (14 notes), lazy included (none of its first-use modules crept in).
+- `npm run perf` (ports 3046/3047): 14 PASS, 1 OVER, 1 NOTE. **B-JS 262.0 kB** (279.2 after O4b; 840.8 kB raw, 14
+  scripts instead of 15); B-START 730 ms; B-PHONE p95 15.1 ms (PASS). B-MEM 10.50 MB per M samples is OVER by its
+  rounding (10.49 after O4b; all of it in the worker, which this step did not change: the machine's drift of O3d). One
+  of B-OPEN-CSV's three runs timed out waiting for the page (another agent shared the machine); the two others 739 and
+  905 ms.

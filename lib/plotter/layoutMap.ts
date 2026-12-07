@@ -1,0 +1,48 @@
+/**
+ * What the page needs of a plot layout (O4c, split from layout.ts): value ↔ pixel mapping on an axis domain and the
+ * trace the Histogram or Eye mode draws. layout.ts re-exports both; the page imports them from here so that the
+ * layout's computation and its imports (the eye fold, the histogram, the mini FFT) stay out of its first load.
+ */
+
+import type { AxisDomain } from './layout';
+import type { FigureConfig } from './types';
+
+export function mapValueToPx(val: number, domain: AxisDomain, startPx: number, sizePx: number, invert = false): number {
+  let frac: number;
+  if (domain.log) {
+    const lo = Math.log10(Math.max(domain.min, 1e-18));
+    const hi = Math.log10(Math.max(domain.max, domain.min * 1.01, 1e-17));
+    const v = Math.log10(Math.max(val, 1e-18));
+    frac = hi > lo ? (v - lo) / (hi - lo) : 0.5;
+  } else {
+    const span = domain.max - domain.min;
+    frac = span > 0 ? (val - domain.min) / span : 0.5;
+  }
+  return invert ? startPx + (1 - frac) * sizePx : startPx + frac * sizePx;
+}
+
+export function mapPxToValue(px: number, domain: AxisDomain, startPx: number, sizePx: number, invert = false): number {
+  const rawFrac = sizePx > 0 ? (px - startPx) / sizePx : 0;
+  const frac = invert ? 1 - rawFrac : rawFrac;
+  if (domain.log) {
+    const lo = Math.log10(Math.max(domain.min, 1e-18));
+    const hi = Math.log10(Math.max(domain.max, domain.min * 1.01, 1e-17));
+    return Math.pow(10, lo + frac * (hi - lo));
+  }
+  return domain.min + frac * (domain.max - domain.min);
+}
+
+/**
+ * The trace Histogram or Eye mode draws (F15): the figure's chosen trace when it is visible, else the first visible
+ * one. `null` in other modes or when nothing is visible.
+ */
+export function pickModeTrace<T extends { config: { id: string; visible: boolean } }>(
+  traces: readonly T[],
+  figure: Pick<FigureConfig, 'mode' | 'histogram' | 'eye'>
+): T | null {
+  const chosen =
+    figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : undefined;
+  if (chosen === undefined) return null;
+  const visible = traces.filter((t) => t.config.visible);
+  return (chosen ? visible.find((t) => t.config.id === chosen) : undefined) ?? visible[0] ?? null;
+}
