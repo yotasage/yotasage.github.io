@@ -72,6 +72,19 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
       key.params = {};
       if (own(params, 'eye') !== undefined) key.params.eye = f.eye;
       if (own(params, 'regression') !== undefined) key.params.regression = f.regression;
+      const send = own(params, 'send');
+      if (send !== undefined) {
+        // O1d-2: the Send to FFT options of a `sendPlan` (as the `fftHandoff` request checks them).
+        const sv = isPlainObject(send) ? (send as Obj) : null;
+        const rt = sv ? own(sv, 'reduceTo') : undefined;
+        const rate = sv ? own(sv, 'rate') : undefined;
+        const ok =
+          !!sv &&
+          (rt === null || (typeof rt === 'number' && rt >= MIN_REDUCE_TO && rt <= MAX_HANDOFF_SAMPLES)) &&
+          (rate === null || (typeof rate === 'number' && rate > 0 && Number.isFinite(rate)));
+        if (!ok) o.c.fix('params', 'send: not { reduceTo, rate }');
+        else key.params.send = { reduceTo: rt as number | null, rate: rate as number | null };
+      }
       const at = own(params, 'at');
       if (at !== undefined) {
         const a = isPlainObject(at) ? (at as Obj) : null;
@@ -394,6 +407,7 @@ export function checkRequest(raw: unknown): Checked<Request> {
         range: ok ? [range[0] as number | null, range[1] as number | null] : [null, null],
         xUnit: s.str('xUnit', WORKSPACE_LIMITS.maxLabel),
         reduceTo: own(o, 'reduceTo') === null || own(o, 'reduceTo') === undefined ? null : s.num('reduceTo', MIN_REDUCE_TO, MAX_HANDOFF_SAMPLES),
+        resampleRate: own(o, 'resampleRate') === null || own(o, 'resampleRate') === undefined ? null : s.num('resampleRate', Number.MIN_VALUE, Number.MAX_VALUE),
       };
       return done(s, msg);
     }

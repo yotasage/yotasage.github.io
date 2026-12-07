@@ -146,3 +146,32 @@ popover's "Resampled to a uniform grid" note and the toast's "all N" already fol
 
 **Checks:** `decimate.test.ts` (4), `fftChannel.test.ts` (6, with the relay), `sendFft.test.ts` (3); check-engine's
 handoff round trip (1 M whole and reduced without alias); `ui-sendfft.mjs` adds the 10 M sends (area `sendfft`).
+
+## O1d-2: Quick and Advanced Send to FFT (item 8)
+
+Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1d2`, Edge headless.
+
+**Done:** two commands replace O1b's item and popover (SendFftPopover.tsx deleted). **Quick** sends at once: the
+active visible analog trace (in the right-click menu the trace under the pointer), the session's range (default the
+X range in view, else the whole trace; a kept A–B or typed range that cannot be used falls back to the view), every
+sample at the average rate; its label names the trace and its tooltip what is sent (O1b's words, now also for A–B and
+typed ranges). **Advanced…** opens SendFftDialog.tsx (lazy, the plotter's modal frame, `useDialogFocus`, Esc, Enter
+sends): trace; range in view, whole, between cursors A and B (disabled until both are on), or typed from/to (SI
+prefixes, either order); every sample or reduce to N (16 … 201 326 592) by O1d-1's decimation with the factor and the
+count it starts from; for an uneven axis the grid's rate (empty: the average, shown; below it a warning that
+interpolation alone aliases); a live summary from the core's `sendPlan` (samples, rate, ends, duration, size).
+Send keeps the choices in `ys.plotter.sendFft.v1` (now JSON, each field checked on read; O1b's bare range still read).
+The `sendPlan` key takes `params.send` = `{ reduceTo, rate }`; `fftHandoff` takes `resampleRate`, and an uneven axis
+goes onto `resampledCount` points (round(span × rate) + 1, 8 … the budget). The FFT note and the toast name the A–B
+and typed ranges (`fft.received.ab`/`typed`).
+
+**Where:** the toolbar's File group has two icon buttons (Quick, Advanced) where the row has room (container ≥ 1120 px:
+at 1024 px they made the row scroll by 53 px, so there they are only in File › More, which always has both); the
+canvas menu, the phone bar's menu, the keys `Q` / `Shift+Q` (free in the key table, file group) and so the shortcut
+sheet and the site palette.
+
+**Numbers (harness):** a 1 M-sample WAV with cursors at 200 and 700 ms: A–B 500 000 samples, reduce to 65 536 gives
+×8 → 62 500 samples at 125 kS/s, 500 kB; Quick afterwards sends all 500 000 at 1 MS/s between A and B.
+
+**Checks:** `sendFft.test.ts` (5), `keys.test.ts` (Q, Shift+Q); `ui-sendfft.mjs` rewritten (both areas), `ui-fft.mjs`
+(precision) sends with Quick, `bigFlow` through the dialog.

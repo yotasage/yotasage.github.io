@@ -2,7 +2,7 @@
  * The payload Send to FFT hands from the Plotter (/plotter/main) to the FFT / Spectrum Analyzer (/fft/main), and its
  * sliced build in the plotter's data core (O1d-1, milestones-2.md O1 item 7). Every evenly spaced sample in the range
  * is sent as it is stored (a Float32Array or Float64Array, never a JSON list); samples that are not evenly spaced are
- * resampled to a uniform grid of as many points (linear interpolation); `reduceTo` reduces the result by decimation
+ * resampled to a uniform grid of as many points or at `resampleRate` (linear interpolation, O1d-2); `reduceTo` reduces the result by decimation
  * with an anti-alias filter (lib/waveforms/decimate.ts). The samples never leave the device: they travel by
  * `BroadcastChannel` or IndexedDB (lib/waveforms/fftChannel.ts, handoffStore.ts).
  */
@@ -84,8 +84,24 @@ export interface HandoffSource {
   unit: string;
   /** Reduce to at most this many samples by decimation (null or undefined: every sample). */
   reduceTo?: number | null;
+  /**
+   * An uneven axis only: the rate of the uniform grid in samples per X unit (null or undefined: the range's average
+   * rate, as many points as samples); see `resampledCount`.
+   */
+  resampleRate?: number | null;
   /** Clock for `createdAt` (tests). */
   now?: () => number;
+}
+
+/**
+ * The points of the uniform grid an uneven axis is resampled to (O1d-2): `n` (the range's samples, its average rate)
+ * without a rate, else the grid of `rate` samples per X unit over `span`, at least `MIN_HANDOFF_SAMPLES` and at most
+ * `MAX_HANDOFF_SAMPLES`. The data core's plan (`planFromSpan`) and the payload use the same count.
+ */
+export function resampledCount(n: number, span: number, rate: number | null | undefined): number {
+  if (!rate || !(rate > 0) || !Number.isFinite(rate) || !(span > 0) || !Number.isFinite(span)) return n;
+  const m = Math.round(span * rate) + 1;
+  return m >= MAX_HANDOFF_SAMPLES ? MAX_HANDOFF_SAMPLES : m <= MIN_HANDOFF_SAMPLES ? MIN_HANDOFF_SAMPLES : m;
 }
 
 /** Samples copied (and checked finite) per slice (≈ 1–3 ms). */
@@ -112,11 +128,13 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
   const x0 = xAt(a);
   const span = xAt(b) - x0;
   if (!(span > 0)) return fail('The range has no extent in X.');
-  const plan = decimationPlan(n, src.reduceTo);
-  if (plan.out > MAX_HANDOFF_SAMPLES) return fail(`The range holds ${n} samples, more than the FFT Analyzer takes (${MAX_HANDOFF_SAMPLES}); reduce them first.`);
+  // An uneven axis goes onto a uniform grid of `m` points (the average rate: m = n, or the rate asked for).
+  const m = uniform ? n : resampledCount(n, span, src.resampleRate);
+  const plan = decimationPlan(m, src.reduceTo);
+  if (plan.out > MAX_HANDOFF_SAMPLES) return fail(`The range holds ${m} samples, more than the FFT Analyzer takes (${MAX_HANDOFF_SAMPLES}); reduce them first.`);
   const plain = gain === 1 && offset === 0;
   const Out = values instanceof Float32Array ? Float32Array : Float64Array;
-  const out: HandoffSamples = new Out(n);
+  const out: HandoffSamples = new Out(m);
   let filled = 0;
   let held = 0;
   let first = -1;
@@ -139,12 +157,12 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
       yield;
     }
   } else {
-    // Linear interpolation onto n evenly spaced points over the same span (the axis is sorted; an unsorted one is
+    // Linear interpolation onto m evenly spaced points over the same span (the axis is sorted; an unsorted one is
     // walked as it is, as before O1d).
     let j = i0;
-    const step = span / (n - 1);
-    for (let s = 0; s < n; s += COPY) {
-      const e = Math.min(n, s + COPY);
+    const step = span / (m - 1);
+    for (let s = 0; s < m; s += COPY) {
+      const e = Math.min(m, s + COPY);
       for (let k = s; k < e; k++) {
         const t = x0 + k * step;
         while (j + 1 < i1 - 1 && xAt(j + 1) < t) j++;
@@ -171,7 +189,7 @@ export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoff
   if (first > 0) out.fill(out[first], 0, first);
   const samples = plan.factor === 1 ? out : yield* decimateSteps(out, plan);
   const sec = secondsPerXUnit(src.xUnit) ?? 1;
-  const rate = ((n - 1) / span / plan.factor) / sec;
+  const rate = ((m - 1) / span / plan.factor) / sec;
   if (!Number.isFinite(rate) || rate <= 0) return fail('The range gives no finite sample rate.');
   const reduction: HandoffReduction = !uniform ? { kind: 'resampled', factor: plan.factor } : plan.factor > 1 ? { kind: 'decimated', factor: plan.factor } : { kind: 'none' };
   const payload: FftHandoffPayload = {

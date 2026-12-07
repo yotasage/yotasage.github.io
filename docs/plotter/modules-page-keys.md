@@ -8,7 +8,7 @@ Part of the page's module map ([modules-page.md](modules-page.md)), as of X3a (2
 - [lib/plotter/keys.ts](../../lib/plotter/keys.ts) (11.8 kB, U3a, X3a): `KEY_TABLE`, ux.md §3's map (D28): `V H Z M T A X`
   and `1`–`7` pick tools; `Space` (held, `match: false`) pans; `Shift+V`/`Shift+H`/`Shift+M` place a cursor or marker;
   `C G S R B Shift+B + - F`; O1a's Fit Y `Y`, `Shift+Y`, `Alt+Y`, `Shift+Alt+Y` (selected / all traces, in view / whole X; Alt+letter is read by `e.code` when Alt types another character, macOS); `Delete`/`Backspace`, `Esc`; `Ctrl+Z`, `Ctrl+Shift+Z`/`Ctrl+Y`, `Ctrl+O`, `Ctrl+S`,
-  `Ctrl+E`, `Ctrl+V` (the paste event, `match: false`), `Ctrl+Shift+C`, `Ctrl+K` (the site's, `match: false`), `?`;
+  `Ctrl+E`, `Ctrl+V` (the paste event, `match: false`), `Ctrl+Shift+C`, O1d-2's `Q`/`Shift+Q` (Quick and Advanced Send to FFT), `Ctrl+K` (the site's, `match: false`), `?`;
   the marker brackets (read by `e.code`, so AltGr layouts work); the focused plot's keys and the mouse gestures as
   `match: false` rows. `keyAction(e)` maps a key event to its action id (`=` counts as `+`, `−` as `-`);
   `PALETTE_GROUPS` are the groups the site palette lists.

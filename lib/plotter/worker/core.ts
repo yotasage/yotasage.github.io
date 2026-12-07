@@ -486,7 +486,7 @@ export class DataCore {
     this.jobs.start(
       m.job,
       null,
-      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo),
+      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo, m.resampleRate),
       (value) => {
         // The samples move to the page (no copy of 10 M samples).
         const b = value as FftHandoffBuild;
@@ -754,5 +754,5 @@ const traceKey = (tr: ResolvedTrace): string => {
 
 /** The cache key of an analysis: its JSON with the members in a fixed order. */
 export function keyString(k: AnalysisKey): string {
-  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null]);
+  return JSON.stringify([k.kind, k.traceId, k.refTraceId ?? null, k.dataRev, k.range, k.params?.eye ?? null, k.params?.regression ?? null, k.params?.at ?? null, k.params?.send ?? null]);
 }

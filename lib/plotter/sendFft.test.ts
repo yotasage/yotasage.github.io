@@ -1,5 +1,6 @@
 // O1b: what Send to FFT sends (the data core's `sendPlan` against the payload `fftHandoffJob` builds; O1d-1: every
-// sample, or decimated to `reduceTo`), its words, the popover rule and the session's range choice.
+// sample, or decimated to `reduceTo`), its words; O1d-2: `sendPlan` with the dialog's options through the analysis key,
+// the Advanced dialog's checks (typed ranges, A–B, reduce bounds, the rate) and its choices from a hostile sessionStorage.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { arrayAxis, makeTrace } from './traceData';
@@ -7,7 +8,9 @@ import { uniformAxis, type TimeAxis } from './data/timeAxis';
 import { formatEng, type ResolvedTrace, type TraceConfig } from './types';
 import { analysisJob } from './worker/analysis';
 import { fftHandoffJob, sendPlanOf } from './worker/exportJobs';
-import { countText, loadSendRange, needsSendChoice, planFromSpan, rateText, saveSendRange, secondsPerUnit, sendSummaryParams, SEND_RANGE_KEY, type SendPlan } from './sendFft';
+import { checkSendChoice, countText, DEFAULT_SEND_CHOICE, loadSendChoice, parseCount, parseRate, planFromSpan, rateText, saveSendChoice, secondsPerUnit, sendSummaryParams, SEND_CHOICE_KEY, type SendChoice, type SendPlan } from './sendFft';
+import { checkRequest } from './worker/checkRequest';
+import { PROTOCOL_VERSION } from './worker/protocol';
 import type { FftHandoffBuild } from '../waveforms/handoff';
 import { en, nb } from '../ui/i18n/plotterSend';
 import { handoffNote, siText } from '../fft/data/handoff';
@@ -118,20 +121,139 @@ test('send words: rate in S/s on a time axis, S/<unit> otherwise, grouped counts
   }
 });
 
-test('popover rule and the session range choice', () => {
-  assert.equal(needsSendChoice(1, false), false);
-  assert.equal(needsSendChoice(2, false), true);
-  assert.equal(needsSendChoice(1, true), true);
+test('sendPlan with the dialog options: the analysis key carries reduceTo and the rate, equal to the payload', () => {
+  const planWith = (tr: ResolvedTrace, range: [number, number] | null, reduceTo: number | null, rate: number | null) =>
+    run(analysisJob({ key: { kind: 'sendPlan', traceId: 't', dataRev: 0, range, params: { send: { reduceTo, rate } } }, trace: tr })) as SendPlan | null;
+  const n = 200_000;
+  const big = trace(uniformAxis(0, 1e-6, n), new Float64Array(n).map((_, i) => Math.sin(i / 3)));
+  const p = planWith(big, null, 65_536, null)!;
+  const b = build(big, [null, null], 's', 65_536);
+  assert.equal(p.sent, b.count);
+  assert.equal(p.sent, 50_000);
+  assert.deepEqual(p.reduction, { kind: 'decimated', factor: 4 });
+  assert.ok(Math.abs(p.rate - b.sampleRateHz) / b.sampleRateHz < 1e-9);
+  assert.equal(p.bytes, 50_000 * 8);
+  assert.ok(Math.abs(p.avgRate - 1e6) < 1e-3);
+  // Float32 samples sent whole stay 4 bytes each.
+  const f32 = trace(uniformAxis(0, 1e-6, 1000), new Float32Array(1000) as unknown as Float64Array);
+  assert.equal(planWith(f32, null, null, null)!.bytes, 4000);
+  // An uneven axis resampled to the rate asked for (per X unit): count and rate as the payload.
+  const t = new Float64Array(5000).map((_, i) => i * 1e-3 + (i % 3) * 2e-4);
+  const s = trace(arrayAxis(t), new Float64Array(5000).map((_, i) => Math.sin(i / 9)));
+  const ps = planWith(s, [0.5, 2.5], null, 4000)!;
+  const bs = run(fftHandoffJob(s, [0.5, 2.5], 's', null, 4000)) as FftHandoffBuild;
+  assert.ok(bs.ok);
+  assert.equal(ps.sent, bs.count);
+  assert.ok(Math.abs(ps.sent - (Math.round((ps.to - ps.from) * 4000) + 1)) === 0, `${ps.sent}`);
+  assert.ok(Math.abs(ps.rate - bs.sampleRateHz) / bs.sampleRateHz < 1e-9 && Math.abs(ps.rate - 4000) / 4000 < 1e-3);
+  assert.ok(Math.abs(ps.avgRate - 1000) / 1000 < 1e-2);
+  // Resampled at 4 kS/s, then reduced to 1000 by decimation.
+  const pr = planWith(s, [0.5, 2.5], 1000, 4000)!;
+  const br = run(fftHandoffJob(s, [0.5, 2.5], 's', 1000, 4000)) as FftHandoffBuild;
+  assert.equal(pr.sent, br.count);
+  assert.deepEqual(pr.reduction, br.payload!.reduction);
+  assert.equal(pr.reduction.kind, 'resampled');
+  // The core's check passes the options and refuses bad ones (as the fftHandoff request's).
+  const key = (send: unknown) => ({ v: PROTOCOL_VERSION, type: 'analyse', job: 1, key: { kind: 'sendPlan', traceId: 't', dataRev: 0, range: null, params: { send } } });
+  const okMsg = checkRequest(key({ reduceTo: 65_536, rate: null }));
+  assert.ok(okMsg.ok, okMsg.why);
+  for (const bad of [{ reduceTo: 3, rate: null }, { reduceTo: null, rate: -1 }, { reduceTo: null, rate: Number.NaN }, { reduceTo: '65536', rate: null }, 'x', null]) {
+    assert.equal(checkRequest(key(bad)).ok, false, JSON.stringify(bad));
+  }
+  const req = checkRequest({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: 2, traceId: 't', range: [null, null], xUnit: 's', reduceTo: null, resampleRate: 4000 });
+  assert.ok(req.ok, req.why);
+  assert.equal((req.msg as { resampleRate: number }).resampleRate, 4000);
+  assert.equal(checkRequest({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: 2, traceId: 't', range: [null, null], xUnit: 's', reduceTo: null, resampleRate: -5 }).ok, false);
+});
+
+test('the Advanced dialog: typed ranges, cursors A and B, reduce bounds and the rate', () => {
+  const ctx = { view: [1e-3, 3e-3] as const, cursors: [2e-3, 5e-4] as const, xUnit: 's' };
+  const c = (patch: Partial<SendChoice>): SendChoice => ({ ...DEFAULT_SEND_CHOICE, ...patch });
+  // The range: in view, the whole trace, A–B in order, typed with SI prefixes in either order.
+  assert.deepEqual(checkSendChoice(c({}), ctx).span, [1e-3, 3e-3]);
+  assert.equal(checkSendChoice(c({}), { ...ctx, view: null }).range, 'all');
+  assert.deepEqual(checkSendChoice(c({ range: 'all' }), ctx).span, [null, null]);
+  const ab = checkSendChoice(c({ range: 'ab' }), ctx);
+  assert.ok(ab.ok);
+  assert.equal(ab.range, 'ab');
+  assert.deepEqual(ab.span, [5e-4, 2e-3]);
+  const noAb = checkSendChoice(c({ range: 'ab' }), { ...ctx, cursors: null });
+  assert.equal(noAb.ok, false);
+  assert.equal(noAb.errors.range, 'plotter.send.errAb');
+  const typed = checkSendChoice(c({ range: 'typed', from: '2.5 ms', to: '1m' }), ctx);
+  assert.ok(typed.ok);
+  assert.equal(typed.range, 'typed');
+  assert.ok(Math.abs(typed.span[0]! - 1e-3) < 1e-15 && Math.abs(typed.span[1]! - 2.5e-3) < 1e-15);
+  const sp = checkSendChoice(c({ range: 'typed', from: '20µ', to: '-1e-6' }), ctx).span;
+  assert.ok(sp[0] === -1e-6 && Math.abs(sp[1]! - 2e-5) < 1e-18, `${sp}`);
+  for (const [from, to] of [['', '1'], ['1', '1'], ['abc', '2'], ['1', 'Infinity'], ['1e999', '2']]) {
+    const r = checkSendChoice(c({ range: 'typed', from, to }), ctx);
+    assert.equal(r.ok, false, `${from}..${to}`);
+    assert.equal(r.errors.range, 'plotter.send.errTyped');
+  }
+  // Quick takes the range only, and falls back to the view when it cannot use it.
+  const q = checkSendChoice(c({ range: 'typed', from: 'x', to: '', reduce: true, reduceTo: '1', rate: 'bad' }), ctx, true);
+  assert.ok(q.ok);
+  assert.equal(q.range, 'view');
+  assert.equal(q.reduceTo, null);
+  assert.equal(q.resampleRate, null);
+  // Reduce to N: a whole number from 16 to the byte budget's count; "64k" and grouped digits are read.
+  assert.equal(checkSendChoice(c({ reduce: true, reduceTo: '65 536' }), ctx).reduceTo, 65_536);
+  assert.equal(checkSendChoice(c({ reduce: true, reduceTo: '64k' }), ctx).reduceTo, 64_000);
+  assert.equal(checkSendChoice(c({ reduce: true, reduceTo: '16' }), ctx).reduceTo, 16);
+  assert.equal(checkSendChoice(c({ reduce: false, reduceTo: 'nonsense' }), ctx).ok, true);
+  for (const bad of ['15', '0', '-100', '1.5', '201326593', '1e12', '', 'NaN']) {
+    const r = checkSendChoice(c({ reduce: true, reduceTo: bad }), ctx);
+    assert.equal(r.ok, false, bad);
+    assert.equal(r.errors.reduce, 'plotter.send.errReduce');
+  }
+  assert.equal(checkSendChoice(c({ reduce: true, reduceTo: '201326592' }), ctx).ok, true);
+  assert.equal(parseCount('65 536'), 65_536);
+  assert.ok(Number.isNaN(parseCount('2.5')));
+  // The rate: S/s on a time axis, converted per X unit; empty is the average.
+  assert.equal(parseRate('', 's'), null);
+  assert.equal(parseRate('1 MS/s', 's'), 1e6);
+  assert.equal(parseRate('250k', 'ms'), 250);
+  assert.equal(parseRate('2', 'V'), 2);
+  for (const bad of ['0', '-1', 'abc', '1e999']) assert.ok(Number.isNaN(parseRate(bad, 's')), bad);
+  assert.equal(checkSendChoice(c({ rate: '10k' }), ctx).resampleRate, 1e4);
+  assert.equal(checkSendChoice(c({ rate: '-3' }), ctx).errors.rate, 'plotter.send.errRate');
+});
+
+test('the session choices: saved, read back, and anything hostile gives the defaults', () => {
   const m = new Map<string, string>();
   const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-  assert.equal(loadSendRange(store), 'view');
-  saveSendRange(store, 'all');
-  assert.equal(m.get(SEND_RANGE_KEY), 'all');
-  assert.equal(loadSendRange(store), 'all');
-  m.set(SEND_RANGE_KEY, '<script>');
-  assert.equal(loadSendRange(store), 'view');
-  assert.equal(loadSendRange(null), 'view');
+  assert.deepEqual(loadSendChoice(store), DEFAULT_SEND_CHOICE);
+  const mine: SendChoice = { range: 'typed', from: '1 ms', to: '3 ms', reduce: true, reduceTo: '65536', rate: '2M' };
+  saveSendChoice(store, mine);
+  assert.deepEqual(loadSendChoice(store), mine);
+  // O1b's form (the range alone) still reads.
+  m.set(SEND_CHOICE_KEY, 'all');
+  assert.equal(loadSendChoice(store).range, 'all');
+  for (const raw of [
+    '<script>',
+    '{"range":"everything"}',
+    '[1,2]',
+    'null',
+    '42',
+    '{"__proto__":{"range":"ab"},"constructor":{"prototype":{"x":1}}}',
+    JSON.stringify({ range: 'ab', from: 'x'.repeat(5000) }),
+    'x'.repeat(10_000),
+    JSON.stringify({ reduce: 'yes', reduceTo: 7, rate: { toString: 1 }, from: ['1'], to: null }),
+  ]) {
+    m.set(SEND_CHOICE_KEY, raw);
+    const got = loadSendChoice(store);
+    assert.ok((['view', 'all', 'ab', 'typed'] as const).includes(got.range), raw.slice(0, 40));
+    assert.equal(typeof got.reduce, 'boolean');
+    for (const k of ['from', 'to', 'reduceTo', 'rate'] as const) assert.ok(typeof got[k] === 'string' && got[k].length <= 40, `${k} of ${raw.slice(0, 40)}`);
+    assert.equal(Object.getPrototypeOf(got), Object.prototype);
+  }
+  m.set(SEND_CHOICE_KEY, '{"__proto__":{"range":"ab"}}');
+  assert.equal(loadSendChoice(store).range, 'view');
+  m.set(SEND_CHOICE_KEY, JSON.stringify({ range: 'ab', from: 'x'.repeat(500), reduce: 'yes' }));
+  assert.deepEqual(loadSendChoice(store), { ...DEFAULT_SEND_CHOICE, range: 'ab' });
+  assert.deepEqual(loadSendChoice(null), DEFAULT_SEND_CHOICE);
   const throwing = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
-  assert.equal(loadSendRange(throwing), 'view');
-  assert.doesNotThrow(() => saveSendRange(throwing, 'view'));
+  assert.deepEqual(loadSendChoice(throwing), DEFAULT_SEND_CHOICE);
+  assert.doesNotThrow(() => saveSendChoice(throwing, mine));
 });

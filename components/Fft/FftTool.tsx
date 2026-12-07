@@ -380,7 +380,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         <div className={styles.receivedBanner} role="status" data-testid="fft-received">
           {t('fft.received', {
             ...received.params,
-            range: t(received.range === 'view' ? 'fft.received.view' : 'fft.received.all'),
+            range: t(`fft.received.${received.range}` as const),
             what: t(`fft.received.${received.kind}`, received.params),
           })}
           {received.filled && ` (${t('fft.received.filled', { n: received.filled })})`}

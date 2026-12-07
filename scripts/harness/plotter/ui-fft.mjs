@@ -39,11 +39,9 @@ export async function runPrecision(browser, base) {
     await page.click('[data-testid=plotter-tb-file-more]');
     const send = page.locator('[data-testid=plotter-send-fft]');
     await send.waitFor({ state: 'visible', timeout: 5000 });
-    // O1b: two traces shown, so the item opens the popover; Send opens the FFT tool in a new page, the plotter stays.
-    await send.click();
-    await page.locator('[data-testid=plotter-send-pop]').waitFor({ state: 'visible', timeout: 5000 });
+    // O1d-2: Quick sends the active trace at once (no dialog); the FFT tool opens in a new page, the plotter stays.
     const opened = context.waitForEvent('page', { timeout: 15000 }).catch(() => null);
-    await page.click('[data-testid=plotter-send-go]');
+    await send.click();
     const fft = await opened;
     await fft?.waitForLoadState('load').catch(() => {});
     const arrived = fft ? await waitFor(fft, async () => fft.evaluate(() => location.pathname.startsWith('/fft/') && /from Plotter/.test(document.body?.innerText ?? '')), 15000, 100) : false;

@@ -1,5 +1,6 @@
 import { IconUploadCloud as UploadCloud } from './PlotterIcons';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import type { SendFft } from './useSendFft';
 import { createCursorAtPointer } from '../../lib/plotter/cursors';
 import { ExtremumDirection, ExtremumKind } from '../../lib/plotter/extrema';
 import { renderPlotOverlayCanvas } from '../../lib/plotter/engine';
@@ -103,7 +104,8 @@ interface PlotCanvasStageProps {
   hasFollowShade: boolean;
   onToggleFollowShade: () => void;
   onAnnotateRiseTime: () => void;
-  onSendToFft: () => void;
+  /** Send to FFT (O1d-2): the context menu's Quick and Advanced items. */
+  sendFft: SendFft;
   /** The measurement range of the dock, which the chips on the plot share (U4b). */
   rangeScope: RangeScope;
   /** Opens a measurement chip's measurement in the dock's Measurements tab. */
@@ -157,7 +159,7 @@ export default function PlotCanvasStage({
   onShadeAB,
   hasFollowShade,
   onToggleFollowShade,
-  onSendToFft,
+  sendFft,
   rangeScope,
   onOpenMeasure,
   onPacketHit,
@@ -795,7 +797,7 @@ export default function PlotCanvasStage({
         hasFollowShade={hasFollowShade}
         onToggleFollowShade={onToggleFollowShade}
         onResetZoom={onResetZoom}
-        onSendToFft={onSendToFft}
+        sendFft={sendFft}
         onHideTrace={onHideTrace}
         onJumpMarkerExtremum={onJumpMarkerExtremum}
       />}

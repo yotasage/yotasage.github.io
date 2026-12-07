@@ -5,7 +5,7 @@
  */
 
 import type { ParsedDataset } from '../types';
-import type { CheckedHandoff } from '../../waveforms/fftChannel';
+import type { CheckedHandoff, HandoffRange } from '../../waveforms/fftChannel';
 import { secondsPerXUnit } from '../../waveforms/handoff';
 import { countText } from '../../plotter/sendFft';
 
@@ -50,7 +50,7 @@ export type ReceivedKind = 'none' | 'decimated' | 'resampled' | 'resampledDecima
 
 /** What the note shows: `fft.received` with its parameters, the reduction's sentence and the filled gaps. */
 export interface HandoffNote {
-  range: 'view' | 'all';
+  range: HandoffRange;
   kind: ReceivedKind;
   params: { trace: string; from: string; to: string; samples: string; rate: string; factor: string; n: string };
   filled: string | null;
