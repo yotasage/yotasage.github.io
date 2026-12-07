@@ -21,6 +21,7 @@ import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../vali
 import { MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoffBase';
 import { RECENT_LIMITS, checkRecentInfos, type RecentInfo } from '../storage/recent';
 import type { BadLinePolicy, Delimiter, RawSampleOptions } from '../../waveforms/stream';
+import type { ProgressCount } from './sliced';
 
 
 export const PROTOCOL_VERSION = 1;
@@ -130,6 +131,8 @@ export type Request =
     }
   | { v: number; type: 'analyse'; job: number; key: AnalysisKey }
   | { v: number; type: 'cancel'; job: number }
+  /** O3b: the harness's slow machine (`window.__plotter.slow`): each job step and each pause of a read takes `ms` more (0 to 50). */
+  | { v: number; type: 'slow'; ms: number }
   | { v: number; type: 'slice'; job: number; datasetId: string; channelId: string | null; i0: number; i1: number }
   | {
       v: number;
@@ -306,7 +309,7 @@ export type Reply =
   | { v: number; type: 'cancelled'; job: number }
   | { v: number; type: 'progress'; job: number; datasetId: string; built: number; n: number }
   /** O2b: a running job's share done (0–1), posted when it moved by at least `PROGRESS_STEP` (jobs.ts) since the last. */
-  | { v: number; type: 'jobProgress'; job: number; done: number }
+  | { v: number; type: 'jobProgress'; job: number; done: number; count?: ProgressCount }
   /**
    * O2e: the frame's eye is being made in steps (its fold, mask or persistence picture; core.ts `eyePrep`): its share
    * done, and `ready` once it is all there, when the page asks for the frame again.
@@ -536,10 +539,20 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       s.id('datasetId');
       s.num('built', 0, 1);
       break;
-    case 'jobProgress':
+    case 'jobProgress': {
       s.count('job');
       s.num('done', 0, 1);
+      // O3b: what the job counted (rows, items, bytes; an autosave restore's datasets).
+      const c = own(o, 'count') === undefined ? null : s.sub('count');
+      if (c) {
+        c.count('n');
+        c.count('of');
+        c.pick('unit', ['bytes', 'rows', 'items']);
+        if (own(c.o, 'sets') !== undefined) c.count('sets');
+        s.join(c, 'count');
+      }
       break;
+    }
     case 'eyePrep':
       s.num('done', 0, 1);
       s.bool('ready');

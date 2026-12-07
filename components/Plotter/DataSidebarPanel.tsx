@@ -19,6 +19,7 @@ import { PRECISION_SETTINGS, getPrecisionSetting, setPrecisionSetting, type Prec
 import styles from '../../styles/Plotter.module.css';
 import type { FileLoader } from './fileLoad';
 import { RereadOfferNote } from './LoadPanel';
+import { WaitBusy } from './JobBusy';
 import { shellLength, type ChannelShell, type DatasetShell } from '../../lib/plotter/data/shell';
 
 interface DataSidebarPanelProps {
@@ -281,6 +282,8 @@ export default function DataSidebarPanel({
 
       {/* Loaded Runs & Channels */}
       <div className={styles.runList} style={{ maxHeight: 'none', flex: '1 1 auto' }}>
+        {/* O3b: the dataset being read (a file, the last session, a workspace file) at the top of the list. */}
+        <WaitBusy kind="load restore workspaceOpen" testId="plotter-data-loading" />
         {filteredDatasets.map((entry) => {
           const ds = 'ds' in entry ? entry.ds : entry;
           const channels = 'channels' in entry ? entry.channels : ds.channels;

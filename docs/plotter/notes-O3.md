@@ -98,5 +98,81 @@ task); `npm run verify` passes.
 
 - The formula and the digital slice are single calls in the core: not cancellable, the formula's share by tokens.
   Making the evaluator resumable (BL candidate) would give both a true share and cancel.
-- O3b/O3c: file loads (the load panel's progress gains the file name, MB of MB and the time left through the
-  registry), workspace and autosave restore, exports and their preview, Send to FFT and the FFT tool.
+- O3b (below) and O3c: Send to FFT and the FFT tool.
+
+## O3b: file loads, the restore, the workspace file and exports (2026-12-07)
+
+### Two fixes first (on 536f493, after merging O3a and N1d-6)
+
+- **ui-info's `runInfo` threw** `Cannot read properties of undefined (reading 'time')`: the harness's `readAutosave`
+  (ui-lib.mjs) reads the workspace, then each dataset it names, each in its own transaction; a save running between
+  them (the dropped pair replaces the example: a new key set, then `collect` deletes the old manifests) left a named
+  manifest missing. The page is right (datasets are written before the workspace that names them, old ones deleted
+  after; a probe saw one key-set change after the drop and none after). The check now reads again when a named
+  manifest is gone (up to 20 times, 100 ms apart).
+- **progress.test.ts's `bodeMargins: last 0.78`**: the last *throttled* report depends on the clock (the job took 7 ms,
+  three 2 ms slices, so the finishing slice held a fifth of it). `JobQueue.finishedProgress` (the share the job itself
+  had reported when it finished) is now what must reach 85 %, and the last report may not pass it; the Bode case runs on
+  five times the samples (16–18 reports over 27 ms) so its "at least 5 reports" holds too.
+
+### What each wait shows (words in plotterWaits.ts, EN and NB, in the first load)
+
+- **A file read** (fileLoad.ts `read`, every format, streamed): "Reading gen-csv-100MB.csv (100 MB)", a pair "Reading
+  WFMSS16 (2 files, 80 MB)", several files "File 2 of 3: reading …"; the share is the bytes read (`loadProgress`), the
+  count "12 MB of 40 MB". On the status line (with × = the card's Cancel), on the load card (now laid out at once but
+  shown after 150 ms, `data-shown`; the time left after the rows, `plotter-load-left`) and in the Data tab's list
+  (`plotter-data-loading`, a busy note at the top). A recent file's open (`recentFiles.ts`) is a read without a share.
+- **The autosave's restore** (`PlotHostLink.restore` through `withWait`): "Restoring the last session (4 datasets,
+  300 MB)", the share by bytes read: `WorkspaceStore.restore(legacy, onProgress)` sums the manifests' array bytes
+  first (`DatasetStore.storedBytes`), then counts each batch of chunks; the core posts them as `jobProgress` with
+  `count { n, of, unit: 'bytes', sets }`. Also in the Data tab.
+- **The workspace file**: saving (`workspaceJson`, also the Export dialog's workspace format) counts the datasets
+  copied from the core ("dataset 2 of 3"); opening a `.ysplot.json` and a mapped CSV import (one call in the core) are
+  waits without a share (a moving bar). Their final text step (JSON parse or serialize) runs on the page in one call:
+  the page cannot paint during it.
+- **Exports** (`PlotHostLink.exportRun` through `withWait`, cancellable): "Building the PDF", "Drawing the PNG",
+  "Writing the SVG", "Writing CSV" (TSV, TikZ, matplotlib, "Packing the matplotlib bundle"), and "Drawing the preview"
+  (not cancellable: it is asked again). In the Export dialog `plotter-export-busy` with its own Cancel
+  (`plotter-export-busy-cancel`), the preview's `plotter-export-preview-busy` under it, "Export cancelled; nothing was
+  saved." (`plotter-export-status`), and on the status line with the count (`plotter-status-wait-count`, hidden at
+  phone width). The Export button was already disabled ("Exporting…"); a ref now also stops a second click before the
+  re-render.
+
+### How an export counts (scene/stepsProgress.ts; sliced.ts `ProgressCount`)
+
+`reportProgress(f, count?)` carries what was counted; `JobQueue` keeps it with the share and `jobProgress` sends it.
+A display-list writer yields once per item (a clip group once after its items): `itemsCounted(writer, countItems(list),
+from, to)` reports items against the list's items ("page items 12 of 32"). Shares: PDF 5 % after pdf-lib and the fonts,
+15 % after the figure, items to 85 %, the save the rest; PNG figure 15 %, items to 70 %, the browser's encoding the
+rest; SVG figure 20 %, items to 100 %; the preview figure 30 %, items to 100 %; CSV/TSV by rows (2048 per step); the
+ZIP bundle rows 2–90 %, its SVG's items to 98 %, the copy the rest. TikZ and matplotlib are one step (a few ms).
+
+### Timings (production build, Edge 158; the checks' machine)
+
+- gen-csv-100MB.csv reads in 0.9 s, under the 1 s before an estimate: the check slows the core (`__plotter.slow(15)`,
+  15 ms between the read's slices, as a slow machine), then 3.2 s, "about 2 s left" at 1.1 s (32 %) with 2.1 s left in
+  fact (ratio 0.97). Two RTB pairs of 40 MB: 0.7 s. A small CSV: nothing shown.
+- Restore of 4 datasets (300 MB) after a reload: 0.4 s shown, 10–12 rising shares.
+- A 10 M-sample WAV: the PDF is 32 page items, about 0.1 s (nothing shown); written with 40 ms per step 1.9 s with a
+  rising share. CSV 10 M rows 2.2–2.4 s ("9.98 M of 10.0 M rows"); cancelled in the dialog: the core idle at once.
+
+### Found besides (the owner's rule, "anything else over about 150 ms")
+
+- **Fixed**: the Export dialog's code preview (CSV/TSV write every row: 2.3 s on 10 M samples) ran again on every
+  render of the page, because the page hands `workspace={{ … }}` as a new object; its dependency is now the workspace
+  writer only for the workspace format.
+- Covered: recent-file opens (above); Fit Y, Pin peaks and the jumps were O3a's (status line only).
+- Not covered: the minimap's first build and a dataset's pyramids after a restore (the core's `progress` replies,
+  quick here), and copying the data table dialog's rows (one call on the page). The built-in examples are small.
+
+### Checks
+
+`npm test` 653 pass (waitsLoad.test.ts new: words EN/NB, two files' waits and their shares, cancel from the registry,
+CSV rows, writer items, restore bytes); `npm run check` 233 PASS; full `npm run ui` 523 PASS 1 FAIL: eyeuinb read
+the eye's busy note with `innerText`, empty while a short job's note is hidden (O3a's 150 ms), so ui-eye.mjs now
+reads `textContent` as ui-edges.mjs does; then `UI_ONLY=eyeui,eyeuinb,waits2,waits2nb,info,infonb` 45 PASS.
+`npm run perf` 14 PASS, 1 OVER, 1 NOTE: B-JS 275.1 of 282 kB (the words, +1.6 kB); B-MEM 10.50–10.52 MB over three
+runs, median 10.52 against 10.5 (O3a 10.49; 06fa9d4 had 10.49–10.52): nothing new is kept per sample, so read as
+noise, to watch. The harness's `slow` request
+(protocol.ts, checkRequest.ts; `JobQueue.testStepMs`, a busy wait after each step, and the read's pauses) is never sent
+by the site.

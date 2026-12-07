@@ -127,8 +127,8 @@ export class DataCore {
     this.jobs = new JobQueue(this.now);
     this.jobs.wake = () => this.kick();
     // O2b: a page job's share done (internal jobs have negative numbers and no listener).
-    this.jobs.onProgress = (job, done) => {
-      if (job > 0) this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job, done });
+    this.jobs.onProgress = (job, done, count) => {
+      if (job > 0) this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job, done, count });
       else if (job === this.eyePrep?.job) this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done, ready: false });
     };
   }
@@ -195,6 +195,9 @@ export class DataCore {
       case 'analyse':
         this.analyse(m);
         break;
+      case 'slow':
+        this.jobs.testStepMs = m.ms;
+        return;
       case 'cancel': {
         // A streaming load stops at its next slice and answers `cancelled` itself, having dropped what it read.
         const loading = this.loads.get(m.job);
@@ -366,7 +369,7 @@ export class DataCore {
     const read = () =>
       loadDataset(m, {
         signal: ctl,
-        pause: () => new Promise<void>((resolve) => this.env.schedule(resolve)),
+        pause: () => new Promise<void>((resolve) => (this.jobs.testStepMs ? setTimeout(resolve, this.jobs.testStepMs) : this.env.schedule(resolve))),
         now: this.now,
         // 5 ms of reading per slice leaves room for the pyramid step and a hover in the 10 ms budget.
         budgetMs: 5,
@@ -598,7 +601,8 @@ export class DataCore {
     let repairs: number;
     let stored;
     try {
-      stored = await store.restore(m.legacy);
+      // O3b: the share read by bytes, with the datasets' count and size.
+      stored = await store.restore(m.legacy, (count) => this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job: m.job, done: count.n / Math.max(1, count.of), count }));
       if (!stored) {
         this.post({ v: PROTOCOL_VERSION, type: 'restored', job: m.job, form: 'none', json: null, datasetIds: [], metas: [], repairs: 0 });
         return;

@@ -16,6 +16,8 @@ import { drawDisplayList, drawDisplayListSteps } from './scene/canvas';
 import { exportDisplayListSteps } from './scene/export';
 import type { DisplayList } from './scene/list';
 import { type Steps, awaitStep, runSteps, runStepsAsync } from './scene/steps';
+import { countItems, itemsCounted } from './scene/stepsProgress';
+import { reportProgress } from './worker/sliced';
 import { exportPlotTikz, generateMatplotlibCode } from './exportCode';
 import { exportPlotPdf } from './exportPdf';
 import { delimitedTextSteps, zipBundle } from './exportSteps';
@@ -56,12 +58,14 @@ export function* plotPngSteps(
 ): Steps<Blob> {
   const scale = dpi / 150;
   const { list } = yield* exportDisplayListSteps(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit });
+  // O3b: the figure, its items drawn, then the browser's encoding (the rest of the share).
+  reportProgress(0.15);
   yield;
   const canvas = exportCanvas(Math.round(list.width * scale), Math.round(list.height * scale));
   const ctx = canvas.getContext('2d') as Ctx2D | null;
   if (!ctx) throw new Error('Canvas 2D context unavailable for PNG export.');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  yield* drawDisplayListSteps(ctx, list);
+  yield* itemsCounted(drawDisplayListSteps(ctx, list), countItems(list.items), 0.15, 0.7);
   return yield* awaitStep(canvasPng(canvas));
 }
 

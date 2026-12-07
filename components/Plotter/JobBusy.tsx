@@ -9,10 +9,10 @@
  */
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { SHOW_AFTER_MS, type WaitProgress } from '../../lib/plotter/waits';
+import { SHOW_AFTER_MS, waits, type WaitProgress } from '../../lib/plotter/waits';
 import css from '../../styles/PlotterEdges.module.css';
 import type { PlaceJob } from './useHostJob';
-import { timeLeftText, waitWhatText } from './waitWords';
+import { countWords, timeLeftText, waitWhatText } from './waitWords';
 import { useWaits } from './useWaits';
 
 export { timeLeftText };
@@ -47,6 +47,7 @@ export default function JobBusy({ what, progress, testId }: { what: string; prog
   const done = progress?.done ?? null;
   const pct = done === null ? null : Math.floor(done * 100);
   const left = progress ? timeLeftText(t, progress, now) : null;
+  const counted = countWords(t, progress?.count);
   return (
     <div
       className={css.busy}
@@ -58,9 +59,11 @@ export default function JobBusy({ what, progress, testId }: { what: string; prog
       data-shown={shown ? 'true' : 'false'}
       data-progress={pct ?? ''}
       data-left={left ?? ''}
+      data-count-text={counted ?? ''}
     >
       <span className={css.busyText}>
         <span className={css.busyWhat}>{what}…</span>
+        {counted && <span className={css.busyLeft}>{counted}</span>}
         {pct !== null && <span className={css.busyPct}>{t('plotter.job.percent', { pct })}</span>}
         {left && <span className={css.busyLeft}>{left}</span>}
       </span>
@@ -93,11 +96,27 @@ export function JobStatus({ job, testId }: { job: PlaceJob; testId: string }) {
   return null;
 }
 
-/** O3: the busy note of the newest wait of `kind` in the page's registry (the formula of the Calculator tab), else nothing. */
-export function WaitBusy({ kind, testId }: { kind: string; testId: string }) {
+/**
+ * O3: the busy note of the newest wait of `kind` in the page's registry (the formula of the Calculator tab; O3b: a file
+ * load in the Data tab, an export and the preview in the Export dialog, kinds separated by spaces), else nothing.
+ */
+export function WaitBusy({ kind, testId, cancel = false }: { kind: string; testId: string; cancel?: boolean }) {
   const { t } = useI18n();
   const list = useWaits();
+  const kinds = kind.split(' ');
   let w = null;
-  for (let i = list.length - 1; i >= 0 && !w; i--) if (list[i].what.kind === kind) w = list[i];
-  return w ? <JobBusy what={waitWhatText(t, w.what)} progress={w.progress} testId={testId} /> : null;
+  for (let i = list.length - 1; i >= 0 && !w; i--) if (kinds.includes(list[i].what.kind)) w = list[i];
+  if (!w) return null;
+  const busy = <JobBusy what={waitWhatText(t, w.what, w.progress.count)} progress={w.progress} testId={testId} />;
+  if (!cancel || !w.cancellable) return busy;
+  // O3b: the Export dialog's own Cancel beside its busy note (the status line's × does the same).
+  const id = w.id;
+  return (
+    <div className={css.busyRow}>
+      {busy}
+      <button type="button" className={css.cancelledBtn} data-testid={`${testId}-cancel`} onClick={() => waits.cancel(id)}>
+        {t('plotter.wait.cancel')}
+      </button>
+    </div>
+  );
 }

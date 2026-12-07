@@ -3,6 +3,7 @@ import { useDialogFocus } from './useDialogFocus';
 import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exportBasics';
 import type { ExportOpts } from '../../lib/plotter/worker/protocol';
 import { copyPngFromCore, exportText, useLatest } from './useHostExport';
+import { WaitBusy } from './JobBusy';
 import type { PlotHostLink } from './usePlotHost';
 import { CursorState, FigureConfig } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -53,6 +54,7 @@ export default function ExportModal({
   const [transparentBg, setTransparentBg] = useState(false);
   const [baseFilename, setBaseFilename] = useState('waveform_figure');
   const [busy, setBusy] = useState(false);
+  const runningRef = useRef(false);
   const [copiedAction, setCopiedAction] = useState<'png' | 'svg' | 'code' | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -98,7 +100,8 @@ export default function ExportModal({
           return r.length > PREVIEW_CHARS ? `${r.text.slice(0, PREVIEW_CHARS)}\n… (${r.length.toLocaleString()} chars total)` : r.text;
         }
       : null,
-    [open, isCodeFormat, format, traces, exportFigure, cursors, workspace, plotHost]
+    // O3b: the workspace's writer only for its own preview (the page hands a new `workspace` object on each render).
+    [open, isCodeFormat, format, traces, exportFigure, cursors, format === 'workspace' ? workspace.json : null, plotHost]
   );
 
   // The live preview thumbnail: the core's picture of the export, drawn on the modal's canvas.
@@ -142,6 +145,9 @@ export default function ExportModal({
   };
 
   const handleDownload = async () => {
+    // O3b: one export at a time (a second click before the button is disabled does nothing).
+    if (runningRef.current) return;
+    runningRef.current = true;
     setBusy(true);
     setStatusMsg(null);
     try {
@@ -171,8 +177,9 @@ export default function ExportModal({
       }
       setStatusMsg(t('plotter.export.downloaded'));
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Export failed.');
+      setStatusMsg((err as { code?: string }).code === 'cancelled' ? t('plotter.wait.exportCancelled') : err instanceof Error ? err.message : 'Export failed.');
     } finally {
+      runningRef.current = false;
       setBusy(false);
     }
   };
@@ -361,13 +368,16 @@ export default function ExportModal({
                 </ul>
               </div>
             )}
-            {statusMsg && <div className={styles.runMeta}>{statusMsg}</div>}
+            {/* O3b: the running export with its share, time left and Cancel; the preview's drawing over the preview. */}
+            <WaitBusy kind="export workspaceSave" testId="plotter-export-busy" cancel />
+            {statusMsg && <div className={styles.runMeta} data-testid="plotter-export-status">{statusMsg}</div>}
           </div>
 
           <div className={styles.exportPreviewCol}>
             <div className={`${styles.exportPreviewFrame} ${transparentBg ? styles.checkerBg : ''}`}>
               <canvas ref={previewCanvasRef} className={styles.exportPreviewCanvas} />
             </div>
+            <WaitBusy kind="preview" testId="plotter-export-preview-busy" />
             <div className={styles.exportDimRow}>
               <span>
                 {widthIn.toFixed(2)} &times; {heightIn.toFixed(2)} in

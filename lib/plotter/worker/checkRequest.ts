@@ -37,7 +37,7 @@ const BAD_LINES: readonly BadLinePolicy[] = ['skip', 'error'];
 const BYTE_ORDERS: readonly ByteOrder[] = ['le', 'be'];
 const SNAP_MODES: readonly CursorSnapMode[] = ['free', 'selected', 'closest'];
 const REQUEST_TYPES: readonly RequestType[] = [
-  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export', 'packets',
+  'hello', 'doc', 'frame', 'hover', 'cursors', 'analyse', 'cancel', 'slice', 'load', 'formula', 'dataset', 'remove', 'idle', 'series', 'fftHandoff', 'store.save', 'store.restore', 'recent.list', 'recent.add', 'recent.open', 'recent.remove', 'datasetShell', 'sliceDigital', 'minimap', 'export', 'packets', 'slow',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -290,6 +290,8 @@ export function checkRequest(raw: unknown): Checked<Request> {
     }
     case 'cancel':
       return done(s, { v, type, job: s.count('job') });
+    case 'slow':
+      return done(s, { v, type, ms: s.num('ms', 0, 50) });
     case 'slice': {
       const msg: Request = {
         v,

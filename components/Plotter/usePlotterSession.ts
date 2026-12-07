@@ -32,6 +32,7 @@ import type * as WorkspaceModule from '../../lib/plotter/workspace';
 import { useFieldCommits } from './useFieldCommits';
 import { keyHint } from '../../lib/plotter/keys';
 import type { PlotHostLink } from './usePlotHost';
+import { waits } from '../../lib/plotter/waits';
 
 /** `localStorage` hint of whether the last visit left a saved session ('1'), none ('0'), or unknown (null). */
 const SESSION_HINT_KEY = 'ys.plotter.session';
@@ -304,8 +305,18 @@ export function usePlotterSession(plotHost: PlotHostLink) {
   const workspaceJson = useCallback(async () => {
     const ws = loadWorkspaceModule();
     const full: PlotDataset[] = [];
-    for (const d of datasets) full.push(await plotHost.fullDataset(d));
-    return (await ws).serializeSession(full, session);
+    // O3b: a wait counted by the datasets copied from the core (the text is then written in one call on the page).
+    const wait = waits.begin({ kind: 'workspaceSave' });
+    try {
+      for (let i = 0; i < datasets.length; i++) {
+        wait.progress(i / (datasets.length + 1), { n: i, of: datasets.length, unit: 'datasets' });
+        full.push(await plotHost.fullDataset(datasets[i]));
+      }
+      wait.progress(datasets.length / (datasets.length + 1), { n: datasets.length, of: datasets.length, unit: 'datasets' });
+      return (await ws).serializeSession(full, session);
+    } finally {
+      wait.end();
+    }
   }, [datasets, session, plotHost]);
 
   // --- autosave (F4, P1b; through the data host since P3c1): restored once, then saved 800 ms after any change. The

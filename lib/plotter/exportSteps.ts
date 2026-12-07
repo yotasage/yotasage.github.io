@@ -10,6 +10,8 @@ import { csvCell } from './escape';
 import { generateMatplotlibCode } from './exportCode';
 import { exportDisplayListSteps } from './scene/export';
 import { type Steps, runSteps } from './scene/steps';
+import { countItems, itemsCounted } from './scene/stepsProgress';
+import { reportProgress, scaledProgress } from './worker/sliced';
 import { displayListSvgSteps } from './scene/svg';
 import type { CursorState, FigureConfig, ResolvedTrace } from './types';
 
@@ -133,6 +135,8 @@ export function* delimitedSteps(traces: ResolvedTrace[], delimiter: ',' | '\t', 
       rows.push(row);
     }
     yield* sink(`\n${rows.join('\n')}`);
+    // O3b: the share by the rows written ("rows 2.1 M of 10 M").
+    reportProgress(e / n, { n: e, of: n, unit: 'rows' });
     if (e < n) yield;
   }
 }
@@ -204,18 +208,23 @@ export function* zipBundleSteps(traces: ResolvedTrace[], figure: FigureConfig, c
   // The samples at level 1: about 4 times as fast as 6 (a 10M-row file in seconds, not a minute), a little larger.
   const csv = file(`${safe}_data.csv`, 1);
   // Deflate is the slow part: fflate compresses 64 kB at a time, so at most 32 kB are pushed per step.
-  yield* delimitedSteps(traces, ',', true, function* (p) {
-    const b = strToU8(p);
-    for (let s = 0; s < b.length; s += ZIP_PIECE) {
-      csv.push(b.subarray(s, Math.min(b.length, s + ZIP_PIECE)));
-      yield;
-    }
-  });
+  // O3b: the samples are most of the bundle's time (their rows counted), then its drawing by items, then the copy.
+  yield* scaledProgress(
+    delimitedSteps(traces, ',', true, function* (p) {
+      const b = strToU8(p);
+      for (let s = 0; s < b.length; s += ZIP_PIECE) {
+        csv.push(b.subarray(s, Math.min(b.length, s + ZIP_PIECE)));
+        yield;
+      }
+    }),
+    0.02,
+    0.9
+  );
   csv.push(new Uint8Array(0), true);
   yield;
   const { list, measure } = yield* exportDisplayListSteps(traces, figure, cursors, 960, false, false);
   yield;
-  yield* pushAll(file(`${safe}.svg`), strToU8(yield* displayListSvgSteps(list, { measure })));
+  yield* pushAll(file(`${safe}.svg`), strToU8(yield* itemsCounted(displayListSvgSteps(list, { measure }), countItems(list.items), 0.9, 0.98)));
   zip.end();
   if (failure) throw failure;
   // The archive is tens of MB for millions of rows: copied into one array 4 MB per step.

@@ -14,6 +14,10 @@
  * `rtbFiles.ts` is loaded and pairs each header with its data file, which then load as one dataset (the data file as
  * the load request's `companion`). A header or data file alone is refused by the core with the name of the file it
  * needs; the error card offers to pick that file (`pickNeeded`), which reads the pair.
+ *
+ * O3b: each read is a wait of the page's registry (lib/plotter/waits.ts): "Reading WFMSS16.FLT (40 MB)", a pair
+ * "Reading WFMSS16 (2 files, 80 MB)", several files "File 2 of 3: reading …", its share by the bytes read (what the
+ * status line, the card and the Data tab show, with the time left), cancelled from the status line as by the card.
  */
 
 import type { TFunc } from '../../lib/ui/i18n';
@@ -24,6 +28,7 @@ import { loadErrorText } from './loadErrors';
 import type { RawSampleOptions } from '../../lib/waveforms/stream';
 import type { LoadedFile, PlotHostLink, StreamLoadOptions } from './usePlotHost';
 import type * as RtbFiles from './rtbFiles';
+import { waits, type WaitProgress } from '../../lib/plotter/waits';
 
 /** Names of RTB2000 header and data files (headers are also found by content, once one of these is among the files). */
 // N1d-2: Tektronix `.siqh`/`.siqd` pairs go through the same pairing and card.
@@ -51,6 +56,8 @@ export interface LoadingState {
   total: number;
   rows: number;
   preview: LoadPreview | null;
+  /** O3b: the read's wait (share by bytes; the card's time left). */
+  progress: WaitProgress;
 }
 
 export interface LoadFailure {
@@ -257,13 +264,20 @@ export class FileLoader {
   /** One file through the core with progress; null when it was refused (the failure is set) or cancelled. */
   private async read(file: File, opts: StreamLoadOptions, index: number, count: number, rest: File[]): Promise<LoadedFile | null> {
     const { t, host } = this.deps;
-    const loading: LoadingState = { name: file.name, index, count, bytes: 0, total: file.size + (opts.companion?.data.size ?? 0), rows: 0, preview: null };
+    const total = file.size + (opts.companion?.data.size ?? 0);
+    // A pair is named without its extension (both files have the same name).
+    const name = opts.companion ? file.name.replace(/\.[^.]*$/, '') : file.name;
+    const wait = waits.begin({ kind: 'load', name, bytes: total, files: opts.companion ? 2 : 1, index, count }, { cancel: () => this.cancel() });
+    const loading: LoadingState = { name: file.name, index, count, bytes: 0, total, rows: 0, preview: null, progress: wait.current };
     this.set({ loading });
     this.deps.setBusy(true);
     try {
       const r = await host.loadFile(file, file.name, opts, {
         onJob: (j) => (this.job = j),
-        onProgress: (p) => this.set({ loading: { ...(this.state.loading ?? loading), bytes: p.bytes, total: p.total, rows: p.rows } }),
+        onProgress: (p) => {
+          wait.progress(p.total > 0 ? p.bytes / p.total : null, { n: p.bytes, of: p.total, unit: 'bytes' });
+          this.set({ loading: { ...(this.state.loading ?? loading), bytes: p.bytes, total: p.total, rows: p.rows, progress: wait.current } });
+        },
         onPreview: (p) => this.set({ loading: { ...(this.state.loading ?? loading), preview: { rows: p.rows, estRows: p.estRows, width: p.width, lanes: p.lanes } } }),
       });
       this.files.set(r.dataset.id, { file, companion: opts.companion, raw: opts.raw });
@@ -290,6 +304,7 @@ export class FileLoader {
       this.set({ failure });
       return null;
     } finally {
+      wait.end();
       this.job = -1;
       this.set({ loading: null });
       this.deps.setBusy(false);

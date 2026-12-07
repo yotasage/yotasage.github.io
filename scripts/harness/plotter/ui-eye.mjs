@@ -70,7 +70,8 @@ async function watchBusy(page, sel) {
       const b = document.querySelector(s);
       if (!b) return;
       w.seen = true;
-      w.text = b.innerText.replace(/\s+/g, ' ').trim();
+      // textContent: a short job's note is laid out but hidden for its first 150 ms (O3a), and innerText is then empty.
+      w.text = (b.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (b.dataset.progress !== '') w.pcts.push(Number(b.dataset.progress));
     };
     window.__eyeObs?.disconnect();

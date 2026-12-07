@@ -181,7 +181,20 @@ export function autosaveAsV1(w) {
  * writes them; 32-bit arrays (`t: 'f32'`) widened, a uniform time axis stored as `time` (P2c) written out as `x`). `null` when there is none. The connection is closed at once, so the page can upgrade the database.
  */
 export async function readAutosave(page, data = false) {
-  return page.evaluate(async (data) => {
+  // A save that runs meanwhile may replace the workspace and delete the datasets it no longer names between the reads
+  // (each read is its own transaction): such a read is tried again (O3b; the info area met it after the O3a merge).
+  for (let attempt = 0; ; attempt++) {
+    const r = await readAutosaveOnce(page, data);
+    if (r !== RACED) return r;
+    if (attempt >= 20) throw new Error('readAutosave: the autosave kept changing while it was read');
+    await new Promise((res) => setTimeout(res, 100));
+  }
+}
+
+const RACED = '<raced>';
+
+async function readAutosaveOnce(page, data) {
+  return page.evaluate(async ({ data, RACED }) => {
     const db = await new Promise((res) => {
       const r = indexedDB.open('yotasage_plotter_studio_v1');
       r.onsuccess = () => res(r.result);
@@ -208,6 +221,7 @@ export async function readAutosave(page, data = false) {
       w.datasets = [];
       for (const k of w.datasetKeys ?? []) {
         const m = await get('datasets', k);
+        if (!m) return RACED;
         if (m.time && !m.x) m.x = Array.from({ length: m.time.n }, (_, i) => m.time.t0 + i * m.time.dt);
         else m.x = await arr(m.x);
         for (const ch of m.channels) {
@@ -220,7 +234,7 @@ export async function readAutosave(page, data = false) {
     } finally {
       db.close();
     }
-  }, data);
+  }, { data, RACED });
 }
 
 /** The page's autosave as v1 workspace text, datasets included. */
