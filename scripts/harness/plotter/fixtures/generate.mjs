@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keysightBinFile, keysightBinSet, ltspiceRawHeader, ngspiceRawHeader, npyBytes, npyHeader, rtbDataBytes, rtbHeaderXml, wavFloat32Header, zipBytes } from './formats.mjs';
 import { hostileWorkspaces, traversalNpz } from './hostile.mjs';
+import { BODE_LOOPS, bodeRawText } from './bode.mjs';
 import { GEN_VERSION, S10M, S10M_NAMES, S1M, SBOMB, SCSV, SMESSY, SNU, SRAW, SRTB, SVCD, SXY, vcdEvents, vcdInitial } from './signals.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -201,6 +202,16 @@ const FIXTURES = [
       },
     };
   }),
+  // N6: Bode data of a second- and a third-order loop with known margins (ngspice ASCII, complex AC).
+  ...Object.entries(BODE_LOOPS).map(([name, L]) => ({
+    name,
+    file: `${name}.raw`,
+    format: `ngspice-style ASCII .raw, complex AC sweep 1 Hz to 1 MHz, 50 points a decade, v(out) = L(jw), ${L.text} (N6)`,
+    write(s) {
+      s.text(bodeRawText(name));
+      return { samples: 301, channels: 1 };
+    },
+  })),
   {
     name: 'gen-vcd-large',
     file: 'gen-vcd-large.vcd',

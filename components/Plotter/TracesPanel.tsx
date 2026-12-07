@@ -56,6 +56,8 @@ export interface TracesPanelProps {
   onToggleSignal: (ds: DatasetShell, ch: ChannelShell) => void;
   onAddAllFromDataset: (ds: DatasetShell) => void;
   onRemoveDataset: (datasetId: string) => void;
+  /** O1c: opens the dataset info dialog. */
+  onShowDatasetInfo?: (datasetId: string) => void;
   onLoadPreset: (presetId: string) => void;
   onSaveWorkspace: () => void;
   onLoadWorkspaceFile: (file: File) => void;
@@ -88,6 +90,7 @@ export default function TracesPanel(props: TracesPanelProps) {
     onToggleSignal,
     onAddAllFromDataset,
     onRemoveDataset,
+    onShowDatasetInfo,
     onLoadPreset,
     onSaveWorkspace,
     onLoadWorkspaceFile,
@@ -200,6 +203,7 @@ export default function TracesPanel(props: TracesPanelProps) {
           onToggleSignal={onToggleSignal}
           onAddAllFromDataset={onAddAllFromDataset}
           onRemoveDataset={onRemoveDataset}
+          onShowDatasetInfo={onShowDatasetInfo}
           onLoadPreset={onLoadPreset}
           onSaveWorkspace={onSaveWorkspace}
           onLoadWorkspaceFile={onLoadWorkspaceFile}

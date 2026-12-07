@@ -37,6 +37,9 @@ export { formatSi };
 const EPS_POWER = 1e-300;
 const TWO_PI = 2 * Math.PI;
 
+/** The longest single FFT (DFT, CZT); Welch averages segments over longer records (O1d-1). */
+export const MAX_FFT_N = 1 << 20;
+
 export const DEFAULT_CONVENTIONS: Conventions = {
   harmonicsCount: 10,
   snrExcludesHarmonics: true,
@@ -155,20 +158,28 @@ function sumPowerRange(power: Float64Array, start: number, end: number): number 
  * Decimates a time-domain signal to at most ~2000 points for responsive plotting.
  */
 function buildTimePlotData(
-  fullT: Float64Array,
+  fullTIn: Float64Array | null,
+  fs: number,
   fullY: Float64Array,
   fullCm: Float64Array | null,
   startIdx: number,
   n: number,
 ) {
   const len = fullY.length;
-  const activeStartT = fullT[Math.min(len - 1, Math.max(0, startIdx))] ?? 0;
-  const activeEndT = fullT[Math.min(len - 1, Math.max(0, startIdx + n - 1))] ?? 0;
+  // Without a time column the times are i / fs (O1d-1: no array of 10 M times).
+  const at = fullTIn ? (i: number) => fullTIn[i] : (i: number) => i / fs;
+  const activeStartT = len > 0 ? at(Math.min(len - 1, Math.max(0, startIdx))) : 0;
+  const activeEndT = len > 0 ? at(Math.min(len - 1, Math.max(0, startIdx + n - 1))) : 0;
 
   const maxPts = 1800;
   if (len <= maxPts) {
+    let t = fullTIn;
+    if (!t) {
+      t = new Float64Array(len);
+      for (let i = 0; i < len; i++) t[i] = i / fs;
+    }
     return {
-      t: fullT,
+      t,
       y: fullY,
       cm: fullCm,
       activeStartT,
@@ -187,15 +198,24 @@ function buildTimePlotData(
     const hi = Math.max(lo + 1, Math.floor(((b + 1) * len) / buckets));
     let minIdx = lo;
     let maxIdx = lo;
+    let minV = fullY[lo];
+    let maxV = minV;
     for (let i = lo + 1; i < hi; i++) {
-      if (fullY[i] < fullY[minIdx]) minIdx = i;
-      if (fullY[i] > fullY[maxIdx]) maxIdx = i;
+      const v = fullY[i];
+      if (v < minV) {
+        minV = v;
+        minIdx = i;
+      }
+      if (v > maxV) {
+        maxV = v;
+        maxIdx = i;
+      }
     }
     const first = Math.min(minIdx, maxIdx);
     const second = Math.max(minIdx, maxIdx);
-    outT[2 * b] = fullT[first];
+    outT[2 * b] = at(first);
     outY[2 * b] = fullY[first];
-    outT[2 * b + 1] = fullT[second];
+    outT[2 * b + 1] = at(second);
     outY[2 * b + 1] = fullY[second];
     if (outCm && fullCm) {
       outCm[2 * b] = fullCm[first];
@@ -247,16 +267,15 @@ export function runAnalysis(input: {
         targetFs,
       ).yUniform;
     }
-  } else if (!activeTimeFull) {
-    const synthT = new Float64Array(activeSamplesFull.length);
-    for (let i = 0; i < synthT.length; i++) synthT[i] = i / fs;
-    activeTimeFull = synthT;
   }
+  // Without a time column the times are i / fs, made only where the time plot needs them (no 80 MB array for 10 M samples).
 
   // 2. Slice record [start, start + n)
   const totalAvailable = activeSamplesFull.length;
   const start = Math.max(0, Math.min(Math.max(0, totalAvailable - 2), Math.floor(setup.start)));
-  const n = Math.max(4, Math.min(totalAvailable - start, Math.floor(setup.n)));
+  // One FFT (DFT, CZT) is at most MAX_FFT_N points; Welch averages segments over any record length (O1d-1).
+  const nCap = setup.estimator === 'welch' ? totalAvailable : MAX_FFT_N;
+  const n = Math.max(4, Math.min(totalAvailable - start, nCap, Math.floor(setup.n)));
   const record = activeSamplesFull.subarray(start, start + n);
 
   // 3. Time-domain statistics & NaN/Inf scan (C12)
@@ -311,7 +330,10 @@ export function runAnalysis(input: {
   // Also retain Hann probe when resolvedWindow is rectangular so sub-bin refinement is immune to noise-floor asymmetry.
   let resolvedWindow: ResolvedWindowKind;
   let hannProbe: RawSpectrum | null = null;
-  if (setup.window === 'auto') {
+  // The probe only decides between rectangular and Blackman-Harris, and only the DFT can use rectangular.
+  if (setup.window === 'auto' && setup.estimator !== 'dft') {
+    resolvedWindow = 'blackman-harris';
+  } else if (setup.window === 'auto') {
     hannProbe = computeWindowedSpectrum(cleanRecord, fs, 'hann', setup.windowParams);
     let probePeakBin = 3;
     let probePeakVal = -1;
@@ -859,7 +881,7 @@ export function runAnalysis(input: {
     totalBandBins,
   };
 
-  const timePlot = buildTimePlotData(activeTimeFull, activeSamplesFull, activeCmFull, start, n);
+  const timePlot = buildTimePlotData(activeTimeFull, fs, activeSamplesFull, activeCmFull, start, n);
   const tEndMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   return {

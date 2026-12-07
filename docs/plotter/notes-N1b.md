@@ -83,3 +83,37 @@ float32 ulp, in fact exact; start and step within 1e-12), MSO5074-A/B refused by
 
 **For N1b-3 onward.** RigolWFM drops Keysight digital buffers, so the pod bit order is still unconfirmed: a real
 Keysight MSO capture with a pod (and its CSV) would settle it. `readBinLayout` is exported for the FFT tool's loader.
+
+## N1b-3a: Rigol `.wfm` DS1000Z/MSO1000Z and DS2000/MSO2000 (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1b3` (branch `wt-n1b3`).
+
+**Done.** `lib/waveforms/stream/rigolWfm.ts` reads DS1000Z (`01 FF FF FF`) and DS2000 (`A5 A5 38 00`, not DS4/DS6)
+`.wfm`; `detect.ts` has `READABLE_FAMILIES` (`rigol-wfm`: `ds1000z`, `ds2000`) and `isReadable`, so DS1000E/D, DS1000B/C,
+DS4000 (its layout differs: `rigol_4000_wfm.py`), DS6000 and DHO stay "recognised, not read". Formulas of notes-N1a §2.4,
+**confirmed against RigolWFM 1.6.0** (`channel.py`, `rigol_1000z_wfm.py`, `rigol_2000_wfm.py`):
+
+- DS1000Z: codes interleaved, stride = enabled count (3 → 4), lanes CH4 CH3 CH2 CH1 at stride 4, at stride 2 the first
+  enabled channel (by the channel heads' own flag) on the odd bytes; points = depth / stride.
+  volts = (−v/20)·(127 − code) − (shift − v), v = ±scale (− inverted); firmware 00.04.04.SP3 with two channels uses
+  shift − (shift < 0 ? v/5 : 0). Time = ps_offset·1e-12 − points·dt/2 + i·dt, dt = 1/(GHz·1e9).
+- DS2000: the string at 4 is the serial (`DS2A152801714`), not the model; the family is shown as "DS2000/MSO2000".
+  One block per channel at offset + zero point (`wfm_len` codes); interwoven: CH1's and CH2's blocks of `wfm_len/2`
+  are the even and odd samples of every enabled channel. Channel heads with first byte 1 (older files) swap the
+  inverted and unit bytes. volts = −(v/25)·(127 − code) − offset; time = (1e-12·ps_offset, but 0 for DS2A firmware
+  00.03.00.01.03) + zpt·dt − storage_depth·dt/2 + i·dt, dt = 1/rate (float32).
+- MSO1000Z logic: RigolWFM's heuristic only (at most one analog channel and the other byte lanes holding 0 and single
+  bits, ≤ 8 values): D7–D0 and D15–D8 lanes, one lane when they mirror, analog on lane 1 of 4. **No public file has
+  logic**; a warning says it is not confirmed. Unit tests cover it on synthetic data.
+
+**Reference comparison.** `check-rigolwfm.mjs`: 6 public files (DS1054Z-A, DS1054Z-ch1SquareCH2Uart, DZ1104Z-A,
+DS2000-A, DS2072A-5, DS2072A-8), 15 channels, 1 576 136 points: volts exact (0 ulp), start and step exact; the 9 other
+Rigol `.wfm` stay `unsupported`; 6 hostile headers refused as `damaged`. RigolWFM is run by `ref-keysight-bin.py`
+(it dumps any file) with `-E -P`. Unit tests `rigolWfm.test.ts` 4 (`npm test` 537). UI: area `formats` opens
+DS1054Z-A.wfm (CH1–CH4, 278 points) and its info dialog shows "Rigol DS1000Z series DS1054Z, firmware 00.04.04.SP4".
+`ui.mjs` lacked the import of `ui-bode.mjs` after the O1c merge (every `npm run ui` stopped); added.
+
+**For N1b-3b.** DS1000E/D (`rigol_1000e_wfm.py`, midpoint 125 for C/D, probe divided out), DS1000B (offset + 1.12·v/div),
+DS1000C, DS4000 (own header, `volt_signed/25` or `/32` by model), DS6000 (offset + zpt·dt as DS2000), DHO (zlib
+blocks). Public files: DS1000E-A, DS1052E, DS1102D-A, DS1042C-A, DS1202CA-A, DS1204B-A, DS4022-A, DHO1074, DHO824-ch1.
+Add the family to `READABLE_FAMILIES`; `check-rigolwfm.mjs`'s `READ` set then compares it.

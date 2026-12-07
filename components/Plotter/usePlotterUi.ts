@@ -47,6 +47,8 @@ export function usePlotterUi() {
 
   const [exportOpen, setExportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  /** O1c: the dataset whose info dialog is open (null: closed). */
+  const [infoDatasetId, setInfoDatasetId] = useState<string | null>(null);
   // A short note in the status line (X3a: the plain wheel's hint, D38), gone after 2 s.
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef(0);
@@ -86,7 +88,7 @@ export function usePlotterUi() {
     isBusy, setIsBusy, parseError, setParseError, calcError, setCalcError, dockTab, setDockTab, rangeScope, setRangeScope, copiedPng, setCopiedPng,
     packetFocus, setPacketFocus,
     toasts, pushToast,
-    exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, notice, showNotice, dataTableOpen, setDataTableOpen,
+    exportOpen, setExportOpen, shortcutsOpen, setShortcutsOpen, infoDatasetId, setInfoDatasetId, notice, showNotice, dataTableOpen, setDataTableOpen,
     csvModal, setCsvModal,
   };
 }

@@ -10,24 +10,28 @@
  * reaches the CSV reader; WAV and .npy are read by content whatever their name. With `options.raw` (the import error
  * card's "Read as raw samples") the file is read as raw samples instead (stream/raw.ts).
  * N1b-2: Keysight/Agilent and Rigol `.bin` files are read by stream/keysightBin.ts, before any RTB data name.
+ * N1b-3a: Rigol DS1000Z and DS2000 `.wfm` files by stream/rigolWfm.ts (other Rigol families are refused by `refusesRead`).
  */
 
 import { detectSource, formatError, refusesRead } from '../detect';
 import { checkHeader, waveformLimits, type StoragePrecision } from '../limits';
 import { parseNpzBufferAsync, parseWaveformText } from '../loaders';
 import { isRtbDataName, isRtbHeader, RTB_MAX_HEADER_BYTES, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from '../rsRtb';
-import type { WaveformDataset } from '../types';
+import { sourceField, sourceInfo } from '../sourceInfo';
+import type { WaveformDataset, WaveformFormat } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
 import { type DelimitedStreamOptions, streamDelimited, type StreamedRead } from './csv';
 import { type RawSampleOptions, streamRawSamples } from './raw';
 import { streamKeysightBin } from './keysightBin';
+import { streamRigolWfm } from './rigolWfm';
 import { streamRtbPair } from './rsRtb';
 import { type ByteSource, eachChunk, LineSplitter, LoadCancelledError, type StreamControl, Ticker } from './source';
 
 export { byteSource, LoadCancelledError, type ByteSource, type ColumnsView, type StreamControl, type StreamProgress } from './source';
 export { streamRtbPair } from './rsRtb';
 export { readBinLayout, streamKeysightBin } from './keysightBin';
+export { readRigolWfmLayout, streamRigolWfm } from './rigolWfm';
 export { rawFrames, rawOptionsProblem, RAW_SAMPLE_BYTES, streamRawSamples, type RawSampleOptions } from './raw';
 export { FormatError, RAW_SAMPLE_TYPES, type ByteOrder, type RawSampleType } from '../detect';
 export { fixOptions, ImportLineError, type BadLinePolicy, type Delimiter, type DelimitedStreamOptions, type ImportFixId, type ImportIssue, type SkippedLines, type StreamedRead } from './csv';
@@ -70,8 +74,33 @@ function whole(ds: WaveformDataset): StreamedRead {
   return { ds, skipped: { malformed: 0, empty: 0, first: null } };
 }
 
-/** Reads `source` (named `filename`) into a dataset, streaming where the format allows. */
+/** The reader of each format whose reader keeps no header (O1c: every dataset says which reader read it). */
+const READER_OF: Partial<Record<WaveformFormat, string>> = { csv: 'text', tsv: 'text', vcd: 'vcd', npy: 'npz', json: 'json', touchstone: 'touchstone', 'spice-raw': 'spiceRaw' };
+
+/**
+ * Reads `source` (named `filename`) into a dataset, streaming where the format allows. The dataset's `sourceInfo`
+ * names the reader and what it knows of the file's header (O1c); readers without one give the reader alone.
+ */
 export async function streamWaveform(source: ByteSource, filename: string, options: StreamOptions = {}, control: StreamControl = {}): Promise<StreamedRead> {
+  const r = await readAny(source, filename, options, control);
+  const ds = r.ds;
+  if (!ds.sourceInfo) {
+    const raw = options.raw;
+    ds.sourceInfo = raw
+      ? sourceInfo('rawSamples', [
+          sourceField('Sample type', raw.sampleType),
+          sourceField('Offset', raw.offset, 'B'),
+          sourceField('Channels', raw.channels),
+          sourceField('Interval', raw.interval, 's'),
+          sourceField('Scale', raw.scale),
+          sourceField('Value offset', raw.offsetValue ?? 0),
+        ], { byteOrder: raw.byteOrder === 'be' ? 'big' : 'little', dataFormat: raw.sampleType })
+      : sourceInfo(READER_OF[ds.format] ?? ds.format, []);
+  }
+  return r;
+}
+
+async function readAny(source: ByteSource, filename: string, options: StreamOptions, control: StreamControl): Promise<StreamedRead> {
   const lower = filename.toLowerCase();
   const precision = options.precision ?? 'f64';
   if (options.raw) return streamRawSamples(source, filename, options.raw, { runLabel: options.runLabel, precision }, control);
@@ -82,6 +111,7 @@ export async function streamWaveform(source: ByteSource, filename: string, optio
   if (refusesRead(det) || (det.kind === 'unknown' && !isRtbDataName(filename) && !BINARY_NAME.test(lower))) throw formatError(det, filename, source.size);
   // N1b-2: a Keysight/Rigol .bin is read by its content before an RTB data name (also .bin) is looked at.
   if (det.kind === 'format' && det.format === 'keysight-bin') return streamKeysightBin(source, filename, { runLabel: options.runLabel, precision }, control);
+  if (det.kind === 'format' && det.format === 'rigol-wfm') return streamRigolWfm(source, filename, { runLabel: options.runLabel, precision }, control);
   const rtb = options.companion ? null : await rtbRead(source, filename, options, control);
   if (rtb) return rtb;
   if (lower.endsWith('.raw')) return streamSpiceRaw(source, filename, options.runLabel, precision, control);

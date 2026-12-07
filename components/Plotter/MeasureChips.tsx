@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { bodeCursorPatch } from '../../lib/plotter/bodeMargins';
 import { formatEng, type CursorState, type FigureConfig, type WaveformMeasurements } from '../../lib/plotter/types';
 import { useI18n } from '../../lib/ui/i18n';
 import studio from '../../styles/PlotterStudio.module.css';
@@ -5,6 +7,8 @@ import { useAnalysisRange, type RangeScope } from './useAnalysisResults';
 import { jobSpec, useHostJobs } from './useHostJob';
 import type { PlotHostLink } from './usePlotHost';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
+import { marginLine } from './BodeMargins';
+import { useBodeMargins } from './useBodeMargins';
 
 /** The plot area the chips sit in (CSS px of the canvas viewport). */
 export interface ChipBox {
@@ -15,6 +19,8 @@ export interface ChipBox {
 
 interface MeasureChipsProps {
   plotHost: PlotHostLink;
+  /** Every trace (N6: the Bode margins' gain and phase pair is looked for among them). */
+  traces: PageTrace[];
   activeTrace: PageTrace | null;
   figure: FigureConfig;
   cursors: CursorState;
@@ -23,6 +29,8 @@ interface MeasureChipsProps {
   box: ChipBox | null;
   /** Opens the measurement (`amp`, `freq`, `rise`, `fall`, `duty`) in the dock's Measurements tab. */
   onOpen: (meas: string) => void;
+  /** N6: keeps the Bode margins' GM and PM cursors at the crossovers. */
+  onUpdateCursors: (patch: Partial<CursorState>) => void;
 }
 
 const SCOPE_KEY: Record<RangeScope, string> = { full: 'plotter.scope.rangeFull', cursors: 'plotter.scope.rangeCursors', visible: 'plotter.scope.rangeVisible' };
@@ -33,13 +41,50 @@ const SCOPE_KEY: Record<RangeScope, string> = { full: 'plotter.scope.rangeFull',
  * Measurements tab (same range, same cache entry, so the numbers agree and nothing is computed on the page). The range
  * settles 120 ms after the view or the cursors rest, so the chips change when the view settles, not every frame.
  * Clicking a chip opens that measurement in the dock. Loaded after the first frame (lazy.tsx).
+ *
+ * N6: with the Bode margins on (dock › Measurements › Margins) the chips are the gain and phase margins of the
+ * Bode pair instead (`gm`, `pm`), and this component, always mounted on the plot, keeps the GM and PM cursors at the
+ * crossovers of the core's answer (`bodeCursorPatch`, which says when nothing changes).
  */
-export default function MeasureChips({ plotHost, activeTrace, figure, cursors, xUnit, rangeScope, box, onOpen }: MeasureChipsProps) {
+export default function MeasureChips({ plotHost, traces, activeTrace, figure, cursors, xUnit, rangeScope, box, onOpen, onUpdateCursors }: MeasureChipsProps) {
   const { t } = useI18n();
+  const bode = useBodeMargins(plotHost, traces, activeTrace?.config.id ?? null, figure, cursors);
+  const bodeOn = cursors.bodeMargins === true && bode.pair !== null;
+  const gmLabel = t('plotter.bode.gmShort');
+  const pmLabel = t('plotter.bode.pmShort');
+  useEffect(() => {
+    if (bode.result === undefined) return;
+    const patch = bodeCursorPatch(cursors.extraCursors, bode.result, { gm: gmLabel, pm: pmLabel });
+    if (patch) onUpdateCursors(patch);
+  }, [bode.result, cursors.extraCursors, gmLabel, pmLabel, onUpdateCursors]);
   const timeMode = figure.mode !== 'histogram' && figure.mode !== 'xy' && figure.mode !== 'eye';
   const analog = timeMode && activeTrace && activeTrace.kind === 'analog' && activeTrace.config.visible ? activeTrace : null;
   const range = useAnalysisRange(figure, cursors, rangeScope);
-  const [m] = useHostJobs<WaveformMeasurements>(plotHost, [jobSpec(plotHost, 'measurements', analog, range)]);
+  const [m] = useHostJobs<WaveformMeasurements>(plotHost, [jobSpec(plotHost, 'measurements', bodeOn ? null : analog, range)]);
+  if (bodeOn && bode.pair && box) {
+    const r = bode.result;
+    const names = { gain: bode.pair.gain.config.label, phase: bode.pair.phase.config.label };
+    const tip = t('plotter.bode.chipTip', names);
+    return (
+      <div
+        className={studio.measChips}
+        style={{ left: box.left + 6, top: box.bottom - 6, maxWidth: Math.max(0, box.width - 12) }}
+        role="group"
+        aria-label={`${t('plotter.chips.label')} · ${t('plotter.bode.title')}`}
+        data-testid="plotter-meas-chips"
+        data-trace={bode.pair.gain.config.id}
+        data-bode="true"
+      >
+        {(['gm', 'pm'] as const).map((k) => (
+          <button key={k} type="button" className={studio.measChip} data-testid={`plotter-chip-${k}`} data-meas={k} title={tip} onClick={() => onOpen(k)}>
+            <span className={studio.measChipDot} style={{ background: k === 'gm' ? bode.pair?.phase.config.color : bode.pair?.gain.config.color }} aria-hidden="true" />
+            <span className={studio.measChipLabel}>{t(k === 'gm' ? 'plotter.bode.gm' : 'plotter.bode.pm')}</span>
+            <span className={studio.measChipValue}>{r === undefined ? '…' : r && r[k] ? marginLine(t, r[k], k, xUnit) : t('plotter.bode.noneShort')}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
   if (!analog || !m || !box) return null;
   const unit = analog.config.unit ?? '';
   const freqUnit = xUnit === 's' ? 'Hz' : xUnit ? `1/${xUnit}` : '';

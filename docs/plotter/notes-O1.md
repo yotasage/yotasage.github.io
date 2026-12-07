@@ -1,6 +1,6 @@
 # O1: the owner's requests of 2026-12-07 (notes)
 
-Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1a` (from `plotter`), Edge 158 headless. Items 3–4 (dataset info dialog, drop zone) are not started; O1b did items 5–6.
+Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1a` (from `plotter`), Edge 158 headless. O1b did items 5–6, O1c items 3–4.
 
 ## O1a: Fit Y and the sampling rate (items 1–2)
 
@@ -77,3 +77,72 @@ exception is in architecture.md §11 rule 4 and security.md M3.
 **Checks:** `sendFft.test.ts` (3), `fftChannel.test.ts` (5, hostile payloads and the tab protocol on a fake bus).
 `ui-sendfft.mjs`: areas `sendfft`, `sendfftnb`; `ui-fft.mjs` area `precision` now goes through the popover and a new
 page.
+
+## O1c: the dataset info dialog and the drop zone (items 3–4)
+
+**The source record** (`lib/waveforms/sourceInfo.ts`): `SourceInfo { reader, instrument?: { vendor, family?, model?,
+serial?, firmware? }, fields: { key, value, unit? }[], byteOrder?, dataFormat? }`, cut when a reader makes it (64
+fields; key 64, value 256, unit 32, other text 128 characters; control characters become spaces). `PlotSource` extends
+it (all optional), so `fromWaveformDataset` copies `WaveformDataset.sourceInfo`. Readers: `rsRtb` (FWVersion and every
+`<Prop>` in the file's order with its unit; Rohde & Schwarz RTB2000, firmware from `FWVersion`; `DataFormat`; byte
+order from `MSBFirst`), `keysightBin` (file version, waveform count, per waveform label, frame, type, points, X
+increment and origin with units, buffers, segment; model and serial from the first frame string `MODEL:SERIAL`, vendor
+Keysight (Agilent) or Rigol; no firmware in the format), `delimited` (delimiter, decimal comma, header line, columns,
+column names, time column, time origin), `wav`, `npy` (dtype, shape, order), `spiceRaw` (binary: title, plotname,
+flags, variables, points), `rawSamples` (the form's options); any other read names its reader only
+(`streamWaveform`). Whole-file readers keep none (stream.test.ts compares format, name and size only).
+
+**Stored and checked:** the manifest and the workspace file carry `source` (everything but the format, which stays
+apart; file name and size are stored now too). `checkSource` in validate.ts reads it field by field (security.md L2):
+typed, cut, capped, own keys only, unknown keys dropped, each fix counted; a record missing (autosaves and files from
+before O1c) leaves the format alone. The page's `dataset` request goes through the same check.
+
+**The dialog** (`DatasetInfoModal.tsx`, lazy, mounted from its first opening): right-click a dataset's block in the
+Data tab or its "i" button (keyboard, touch). Name, file, size, format, reader, rows, channels, X axis, start, end,
+sampling (O1a's `rateLine`: a uniform axis from its step; a sampled one from the core's `timing` on one of its analog
+traces, else the average from the core's meta), spacing, precision, time origin, the likely instrument, byte order,
+data format, then the header fields as a table; Copy as text. Words in `lib/ui/i18n/plotterInfo.ts`, registered by
+`i18nRegister/plotterInfo.ts` from the Data tab's chunk and the dialog (not in the first load).
+
+**Drop zone:** the RTB error card shows "Or drop WFMSS02.BXM here" under its message (`plotter-load-drop`); a dropped
+file with the needed extension (`.bin` or `.flt` for a header whose name gave no hint) is read with the refused file
+as the pair (`pickNeeded`), anything else is refused naming the file (`plotter-load-drop-wrong`); the drop stops there.
+A pair dropped together on the plot was already one dataset (N1r-b); `ui-info.mjs` checks it with BIN and BXM.
+
+**Checks:** `lib/plotter/sourceInfo.test.ts` (4 tests: both RTB pairs, a synthetic AG10 with a frame string, a CSV,
+a VCD; autosave and workspace round trips; a manifest without `source`; a hostile record with 1000 fields, 10 000
+character values, prototype and unknown keys). `ui-info.mjs`: `info` (8 checks: drop of the pair, the dialog by
+right-click, Copy as text, the info button by keyboard, the dialog after a reload, the card's drop zone refusing a
+.CSV and loading the pair from the .BXM) and `infonb` (4). With `rtb`, `rtbnb` and `autosave`: 27 PASS, 0 FAIL.
+
+## O1d-1: Send to FFT sends every sample (item 7)
+
+Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1d`, Edge headless. Item 8 (quick and advanced
+commands, the dialog, the context menu) is O1d-2.
+
+**Done:** the 65 536 cap and its unfiltered interpolation are gone. The data core's `fftHandoff` job
+(`fftHandoffSteps`, lib/waveforms/handoff.ts) copies every sample of the range at its stored precision (Float32 or
+Float64, gaps held and counted), resamples an uneven axis to as many evenly spaced points, and with `reduceTo` (in the
+request; no UI until O1d-2) decimates by the smallest 7-smooth factor with Kaiser windowed-sinc stages
+(lib/waveforms/decimate.ts). The buffer is transferred to the page and on to a relay worker (handoffRelay.ts), which
+posts it on the channel or stores it in IndexedDB `ys_fft_handoff_v1` under a random id for `/fft/main?handoff=<id>`
+(read once, 60 s); sessionStorage is no longer used. The FFT tool checks the payload (version 2, typed arrays, up to
+the 1.5 GiB budget ÷ 8 = 201 326 592 samples), scans it in 2^20 slices, keeps no time column, posts each dataset once to
+its worker (key, last 3 held), averages records over 65 536 samples by Welch over all of them (segments over 65 536
+rounded to a power of two, no Hann probe outside the DFT, one FFT capped at 2^20), and its file caps follow the budget.
+The note says "all 10 000 000 samples at 100 MS/s", or decimated ×k / resampled from N.
+
+**Numbers:** gen-10M-4ch (10 M samples, f64) sent whole: new tab opened 464 ms after the click, the note 721 ms, the
+analysis (Welch, 75 segments of 262 144) 1 779 ms (worker 938 ms); to the tab already open: note 1 000 ms. Longest
+task during the send: 0 ms over 50 on both pages (110 ms on the plotter before the relay: the 80 MB clone). Peak
+1 000 000.63 Hz, −4.9485 dBV, identical to the WAV opened in the FFT tool. Core job (Node): every sample 32 ms in 40
+slices ≤ 2.4 ms; reduced to 65 536 (×160 = 5·2⁵, 62 500 samples) 81 ms, slices ≤ 2.8 ms; to 1 M (×10) 153 ms, one GC
+slice of 7.5 ms. Memory for 10 M f64: the plotter's 80 MB payload lives until delivered; the FFT tab keeps 80 MB plus
+80 MB in its worker (and 160 MB of temporaries during an analysis). Decimation response at ×160: −0.012 dB at
+0.8 × the new Nyquist, −74 dB from it on; unit tests: passband ≤ 0.1 dB, aliases ≤ −60 dB at ×10, ×64, ×200.
+
+**For O1d-2:** the `sendPlan` analysis key has no `reduceTo` yet (`sendPlanOf` and `planFromSpan` take it); the
+popover's "Resampled to a uniform grid" note and the toast's "all N" already follow the payload.
+
+**Checks:** `decimate.test.ts` (4), `fftChannel.test.ts` (6, with the relay), `sendFft.test.ts` (3); check-engine's
+handoff round trip (1 M whole and reduced without alias); `ui-sendfft.mjs` adds the 10 M sends (area `sendfft`).

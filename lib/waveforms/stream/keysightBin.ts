@@ -17,6 +17,7 @@
 import { FormatError, FORMAT_NAMES } from '../detect';
 import { checkCount, waveformLimits, type StoragePrecision } from '../limits';
 import { basenameNoExt, makeWaveformId, type DigitalTrack, type ParseOptions, type WaveformChannel } from '../types';
+import { sourceField, sourceInfo, type SourceField, type SourceInfo } from '../sourceInfo';
 import { ColumnSink, type ColumnArray } from './columns';
 import type { StreamedRead } from './csv';
 import { type ByteSource, type StreamControl, Ticker } from './source';
@@ -149,6 +150,39 @@ export async function readBinLayout(source: ByteSource, file: string): Promise<B
   return { cookie, version, wide, rigol: cookie === 'RG', waveforms, end: at };
 }
 
+const WAVE_TYPES = ['unknown', 'normal', 'peak detect', 'average', 'horizontal histogram', 'vertical histogram', 'logic'];
+const BUFFER_TYPES = ['unknown', 'normal', 'maximum', 'minimum', 'time', 'counts', 'logic'];
+const SAMPLE_TYPES: Record<number, string> = { 1: 'uint8', 2: 'int16', 4: 'float32', 8: 'float64' };
+const bufferText = (x: BinBuffer) => `${BUFFER_TYPES[x.type] ?? `type ${x.type}`} ${SAMPLE_TYPES[x.bytesPerPoint] ?? `${x.bytesPerPoint}-byte`}`;
+
+/** The headers as the dataset's source record (O1c): the instrument from the first frame string ("MODEL:SERIAL"). */
+export function binSourceInfo(layout: BinLayout): SourceInfo {
+  const fields: SourceField[] = [sourceField('File', `${layout.cookie}${layout.version}`), sourceField('Waveforms', layout.waveforms.length)];
+  layout.waveforms.forEach((wf, w) => {
+    const p = `W${w + 1} `;
+    fields.push(
+      sourceField(`${p}Label`, wf.label),
+      sourceField(`${p}Frame`, wf.frame),
+      sourceField(`${p}Type`, WAVE_TYPES[wf.type] ?? String(wf.type)),
+      sourceField(`${p}Points`, wf.points),
+      sourceField(`${p}X increment`, wf.xIncrement, UNITS[wf.xUnits]),
+      sourceField(`${p}X origin`, wf.xOrigin, UNITS[wf.xUnits]),
+      sourceField(`${p}Buffers`, wf.buffers.map(bufferText).join(', ') || '0'),
+    );
+    if (wf.segment) fields.push(sourceField(`${p}Segment`, wf.segment));
+  });
+  const frame = layout.waveforms.find((wf) => wf.frame)?.frame ?? '';
+  const colon = frame.indexOf(':');
+  const model = colon >= 0 ? frame.slice(0, colon) : frame;
+  const serial = colon >= 0 ? frame.slice(colon + 1) : '';
+  const b0 = layout.waveforms[0]?.buffers[0];
+  return sourceInfo('keysightBin', fields, {
+    instrument: { vendor: layout.rigol ? 'Rigol' : 'Keysight (Agilent)', model, serial },
+    byteOrder: 'little',
+    dataFormat: b0 ? bufferText(b0) : undefined,
+  });
+}
+
 /** Bytes per point an analog buffer may have (uint8 and int16 codes, float32, float64). */
 const ANALOG_BPP = new Set([1, 2, 4, 8]);
 
@@ -159,7 +193,7 @@ interface DigitalPlan { buf: BinBuffer; name: string; pod: boolean; base: number
  * Reads `[from, from + units·unit)` in chunks, handing whole units to `take` (a piece of at most 2^16 units, its
  * count and the index of its first unit); pauses between pieces when the slice is due.
  */
-async function eachRange(
+export async function eachRange(
   source: ByteSource,
   from: number,
   units: number,
@@ -238,7 +272,7 @@ function putDigital(c: Uint16Array, b: Uint8Array, count: number, first: number,
 }
 
 /** One bit of `codes` as a 0/1 channel with its transitions. */
-function bitChannel(codes: Uint16Array, bit: number, x: Float64Array): { values: Float64Array; track: DigitalTrack } {
+export function bitChannel(codes: Uint16Array, bit: number, x: Float64Array): { values: Float64Array; track: DigitalTrack } {
   const n = codes.length;
   const values = new Float64Array(n);
   const times: number[] = [];
@@ -437,6 +471,7 @@ export async function streamKeysightBin(
       ...(time[1] === 's' ? { sampleRateHz: 1 / dx } : {}),
       channels,
       warnings,
+      sourceInfo: binSourceInfo(layout),
     },
     skipped: { malformed: 0, empty: 0, first: null },
   };

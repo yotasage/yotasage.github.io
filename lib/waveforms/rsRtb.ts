@@ -16,6 +16,7 @@
 
 import { checkCount, checkHeader, checkValues, waveformLimits } from './limits';
 import { basenameNoExt, makeWaveformId, type ParseOptions, type WaveformDataset } from './types';
+import { sourceField, sourceInfo, type SourceInfo } from './sourceInfo';
 
 /** The longest header read (the scope's are about 690 bytes). */
 export const RTB_MAX_HEADER_BYTES = 1 << 16;
@@ -40,6 +41,8 @@ export interface RtbHeader {
   dataFormat: RtbDataFormat;
   littleEndian: boolean;
   bytesPerSample: 2 | 4;
+  /** Every `<Prop>` in the file's order (O1c: shown in the dataset info dialog). */
+  props: { key: string; value: string; unit: string }[];
 }
 
 /**
@@ -291,6 +294,7 @@ export function parseRtbHeader(bytes: Uint8Array, filename: string): RtbHeader {
     dataFormat: fmt,
     littleEndian: msb === 0,
     bytesPerSample: fmt === 'UINT16' ? 2 : 4,
+    props: [...props].map(([key, p]) => ({ key, value: p.value, unit: p.unit })),
   };
 }
 
@@ -306,6 +310,16 @@ export function checkRtbData(h: RtbHeader, dataSize: number, dataName: string): 
 export function rtbScale(h: RtbHeader): { dt: number; offset: number; scale: number } {
   const dt = (h.xStop - h.xStart) / (h.recordLength - 1);
   return h.dataFormat === 'UINT16' ? { dt, offset: h.yStart, scale: (h.yStop - h.yStart) / 65535 } : { dt, offset: 0, scale: 1 };
+}
+
+/** The header as the dataset's source record: FWVersion, every `<Prop>` with its unit, the instrument (O1c). */
+export function rtbSourceInfo(h: RtbHeader): SourceInfo {
+  const fields = [sourceField('FWVersion', h.fwVersion), ...h.props.map((p) => sourceField(p.key, p.value, p.unit))];
+  return sourceInfo('rsRtb', fields, {
+    instrument: { vendor: 'Rohde & Schwarz', family: 'RTB2000', firmware: h.fwVersion },
+    byteOrder: h.littleEndian ? 'little' : 'big',
+    dataFormat: h.dataFormat,
+  });
 }
 
 /** The dataset of a pair, given its X and channel arrays (shared by the whole-file and streaming readers). */
@@ -333,6 +347,7 @@ export function rtbDataset(h: RtbHeader, headerName: string, x: Float64Array, va
       },
     ],
     warnings: [],
+    sourceInfo: rtbSourceInfo(h),
   };
 }
 

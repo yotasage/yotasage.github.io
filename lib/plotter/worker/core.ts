@@ -487,8 +487,12 @@ export class DataCore {
     this.jobs.start(
       m.job,
       null,
-      fftHandoffJob(tr, m.range, m.xUnit),
-      (value) => this.post({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: m.job, value: value as FftHandoffBuild }),
+      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo),
+      (value) => {
+        // The samples move to the page (no copy of 10 M samples).
+        const b = value as FftHandoffBuild;
+        this.post({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: m.job, value: b }, b.payload ? [b.payload.samples.buffer as ArrayBuffer] : []);
+      },
       (err) => this.error(m.job, 'fftHandoff', String(err))
     );
   }

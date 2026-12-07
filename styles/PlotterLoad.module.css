@@ -268,3 +268,30 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* O1c: the drop zone for the file a lone RTB header or data file needs. */
+.drop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 3.2rem;
+  padding: 0.55rem 0.75rem;
+  border: 1.5px dashed var(--pl-line-strong);
+  border-radius: 8px;
+  color: var(--pl-ink-2);
+  font-size: 0.78rem;
+}
+
+.dropOver {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+}
+
+.dropWrong {
+  color: var(--pl-bad);
+  font-size: 0.74rem;
+}

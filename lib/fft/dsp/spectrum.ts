@@ -83,6 +83,9 @@ export function computeWindowedSpectrum(
  * Splits record into overlapping segments, optionally detrends each segment,
  * computes per-bin P[k] with identical D5 normalization, and averages power linearly.
  */
+/** Welch segments longer than this are rounded down to a power of two. */
+export const WELCH_POW2_ABOVE = 65536;
+
 export function computeWelchSpectrum(
   samples: Float64Array,
   fs: number,
@@ -98,7 +101,9 @@ export function computeWelchSpectrum(
   // Solve for segment length L such that segCount segments with overlap cover nTotal:
   // L + (segCount - 1) * L * (1 - overlap) <= nTotal
   const rawSegLen = Math.floor(nTotal / (1 + (segCount - 1) * (1 - overlap)));
-  const segLen = Math.max(16, Math.min(nTotal, rawSegLen));
+  // Long segments (records of millions of samples, O1d-1) are rounded down to a power of two: a radix-2 FFT instead of
+  // Bluestein's three of twice the length; the loop below still covers the record with the extra segments.
+  const segLen = rawSegLen > WELCH_POW2_ABOVE ? 2 ** Math.floor(Math.log2(rawSegLen)) : Math.max(16, Math.min(nTotal, rawSegLen));
   const hop = Math.max(1, Math.round(segLen * (1 - overlap)));
 
   const w = generateWindow(windowKind, segLen, windowParams);

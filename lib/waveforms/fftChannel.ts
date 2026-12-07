@@ -1,31 +1,37 @@
 /**
- * Send to FFT across tabs (O1 item 6): the plotter stays open and the FFT tool gets the trace in its own tab. The
- * owner's exception to the plotter's install rule "window.open only for downloads" (architecture.md §11 rule 4).
+ * Send to FFT across tabs (O1 item 6; O1d-1 item 7): the plotter stays open and the FFT tool gets the trace in its own
+ * tab. The owner's exception to the plotter's install rule "window.open only for downloads" (architecture.md §11
+ * rule 4).
  *
  * - The FFT tool listens on the `BroadcastChannel` `ys-fft-handoff` (same origin, this device only) and answers a
  *   `ping` with a `pong` naming its tab. The plotter pings when the visitor asks to send; a tab that answers within
- *   `PING_MS` gets the samples in a `data` message (a structured clone of a Float64Array) and answers `ack`: no new tab.
- * - Else the plotter writes the payload to `sessionStorage` (the old path, copied into a tab `window.open` makes) and
- *   opens `/fft/main?handoff=1` in the named target `ys-fft`, so a second send reuses that tab. The opened FFT tool
- *   reads the storage copy and also says `hello`; a plotter with a send under `PENDING_MS` old answers it with the
- *   data, which covers a browser that does not copy the storage and a named tab that was navigated.
- * - Without `BroadcastChannel` only the storage path is left. Nothing goes in the URL.
+ *   `PING_MS` gets the samples in a `data` message (a structured clone of the typed array, every sample) and answers
+ *   `ack` as soon as the message passes the structural check: no new tab.
+ * - Else the plotter stores the payload in IndexedDB under a random id (handoffStore.ts, 60 s) and opens
+ *   `/fft/main?handoff=<id>` in the named target `ys-fft`, so a second send reuses that tab; the opened FFT tool takes
+ *   the record. Without IndexedDB the plotter keeps the send `PENDING_MS` for the new tab's `hello` and answers it
+ *   with the data. Nothing but the opaque id goes in the URL; nothing goes to sessionStorage.
  *
- * The receiver checks every message like a file import (`checkHandoffPayload`): kinds, ids, string lengths, 8 to
- * 65 536 finite samples, a finite positive rate. Framework-free; the plotter's half is `FftSender`, the FFT tool's
- * `listenFftHandoff`.
+ * The receiver checks every message like a file import: kinds, ids, string lengths, the samples' type (Float32Array
+ * or Float64Array) and count (8 to `MAX_HANDOFF_SAMPLES`, the plotter's byte budget at 8 bytes each), a finite
+ * positive rate (`checkHandoffPayload`, cheap); then every sample finite, in slices (`scanHandoffSteps`).
+ * Framework-free; the plotter's half is `FftSender`, the FFT tool's `listenFftHandoff`.
  */
 
-import { FFT_HANDOFF_STORAGE_KEY, MAX_HANDOFF_SAMPLES, type FftHandoffPayload } from './handoff';
+import { HANDOFF_VERSION, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, type FftHandoffPayload, type HandoffReduction, type HandoffSamples } from './handoff';
 
 export const FFT_CHANNEL = 'ys-fft-handoff';
 /** The named target of `window.open`, so every send reuses one FFT tab. */
 export const FFT_TARGET = 'ys-fft';
-export const FFT_URL = '/fft/main?handoff=1';
+/** The FFT tool's address for a send stored under `id` (an opaque token), or with no id (`hello` only). */
+export function fftUrl(id: string | null): string {
+  return `/fft/main?handoff=${id ?? '1'}`;
+}
 /** How long the plotter waits for an open FFT tab to answer. */
 export const PING_MS = 150;
-/** How long it waits for that tab to take the data before it opens one instead. */
+/** How long it waits for that tab to take the data before it opens one instead, plus `ACK_BYTES_PER_MS` of samples. */
 export const ACK_MS = 1500;
+export const ACK_BYTES_PER_MS = 50_000;
 /** How long a send opened in a new tab is kept for that tab's `hello`. */
 export const PENDING_MS = 60_000;
 
@@ -44,9 +50,8 @@ export interface HandoffInfo {
   inRange: number;
 }
 
-/** A payload as it travels: the stored form, or with its samples as a Float64Array over the channel. */
-export interface WirePayload extends Omit<FftHandoffPayload, 'samples'> {
-  samples: number[] | Float64Array;
+/** A payload as it travels (over the channel or in IndexedDB). */
+export interface WirePayload extends FftHandoffPayload {
   sendId?: string;
   info?: HandoffInfo;
 }
@@ -58,7 +63,10 @@ export interface CheckedHandoff {
   sourceLabel: string;
   unit: string;
   sampleRateHz: number;
-  samples: Float64Array;
+  /** As received (not yet scanned for non-finite values: `scanHandoffSteps`). */
+  samples: HandoffSamples;
+  reduction: HandoffReduction;
+  filled: number;
   info: HandoffInfo | null;
 }
 
@@ -88,38 +96,78 @@ function checkInfo(v: unknown): HandoffInfo | null {
   return { trace, range: v.range, from: v.from, to: v.to, xUnit, inRange: Math.round(v.inRange) };
 }
 
+function checkReduction(v: unknown): HandoffReduction | null {
+  if (!isObj(v)) return null;
+  if (v.kind === 'none') return { kind: 'none' };
+  if ((v.kind === 'decimated' || v.kind === 'resampled') && fin(v.factor) && Number.isInteger(v.factor) && v.factor >= 1 && v.factor <= MAX_HANDOFF_SAMPLES) {
+    if (v.kind === 'decimated' && v.factor < 2) return null;
+    return { kind: v.kind, factor: v.factor };
+  }
+  return null;
+}
+
 /**
- * A payload from storage or the channel, checked like a file import: version 1, 8 to 65 536 samples (an array of
- * numbers or a Float64Array, every one finite), a finite rate in (0, 1e15] Hz, texts cut to their length; `null`
- * when anything is off. The samples are always copied into a new Float64Array.
+ * A payload from IndexedDB or the channel, checked like a file import (the cheap part): version 2, the samples a
+ * Float32Array or Float64Array of 8 to `MAX_HANDOFF_SAMPLES` whose buffer holds nothing else of size, a finite rate in
+ * (0, 1e15], the reduction, texts cut to their length; `null` when anything is off. The samples are not copied (a
+ * structured clone is the receiver's own); `scanHandoffSteps` checks they are finite.
  */
 export function checkHandoffPayload(raw: unknown): CheckedHandoff | null {
-  if (!isObj(raw) || raw.version !== 1) return null;
+  if (!isObj(raw) || raw.version !== HANDOFF_VERSION) return null;
   const s = raw.samples;
-  let samples: Float64Array;
-  if (s instanceof Float64Array) {
-    if (s.length < 8 || s.length > MAX_HANDOFF_SAMPLES) return null;
-    samples = new Float64Array(s);
-  } else if (Array.isArray(s)) {
-    if (s.length < 8 || s.length > MAX_HANDOFF_SAMPLES) return null;
-    samples = new Float64Array(s.length);
-    for (let i = 0; i < s.length; i++) {
-      const x = s[i];
-      if (typeof x !== 'number') return null;
-      samples[i] = x;
-    }
-  } else return null;
-  for (let i = 0; i < samples.length; i++) if (samples[i] - samples[i] !== 0) return null;
+  if (!(s instanceof Float64Array || s instanceof Float32Array)) return null;
+  if (s.length < MIN_HANDOFF_SAMPLES || s.length > MAX_HANDOFF_SAMPLES || s.buffer.byteLength > s.byteLength + 64) return null;
   const rate = raw.sampleRateHz;
   if (!fin(rate) || rate <= 0 || rate > 1e15) return null;
   const sourceLabel = text(raw.sourceLabel, MAX_LABEL);
   const unit = raw.unit === undefined ? 'V' : text(raw.unit, MAX_UNIT);
   if (sourceLabel === null || unit === null) return null;
+  const reduction = checkReduction(raw.reduction);
+  if (!reduction) return null;
+  const filled = raw.filled === undefined ? 0 : raw.filled;
+  if (!fin(filled) || filled < 0 || filled > s.length) return null;
   const createdAt = fin(raw.createdAt) ? raw.createdAt : 0;
   if (raw.sendId !== undefined && !isId(raw.sendId)) return null;
   const info = raw.info === undefined ? null : checkInfo(raw.info);
   if (raw.info !== undefined && !info) return null;
-  return { sendId: (raw.sendId as string | undefined) ?? null, createdAt, sourceLabel, unit: unit || 'V', sampleRateHz: rate, samples, info };
+  return { sendId: (raw.sendId as string | undefined) ?? null, createdAt, sourceLabel, unit: unit || 'V', sampleRateHz: rate, samples: s, reduction, filled: Math.round(filled), info };
+}
+
+/** Samples scanned per slice of `scanHandoffSteps` (≈ 1–2 ms). */
+export const SCAN_SLICE = 1 << 20;
+
+/**
+ * Every sample of a checked payload finite, in slices: the samples as a Float64Array (a Float32Array converted, a
+ * Float64Array kept) with their min and max, or null at the first non-finite value.
+ */
+export function* scanHandoffSteps(samples: HandoffSamples): Generator<void, { values: Float64Array; min: number; max: number } | null> {
+  const n = samples.length;
+  const values = samples instanceof Float64Array ? samples : new Float64Array(n);
+  let min = Infinity;
+  let max = -Infinity;
+  for (let s = 0; s < n; s += SCAN_SLICE) {
+    const e = Math.min(n, s + SCAN_SLICE);
+    for (let i = s; i < e; i++) {
+      const v = samples[i];
+      if (v - v !== 0) return null;
+      values[i] = v;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    if (e < n) yield;
+  }
+  return { values, min, max };
+}
+
+/** `checkHandoffPayload` and `scanHandoffSteps` at once (tests). */
+export function checkHandoffFull(raw: unknown): (CheckedHandoff & { values: Float64Array }) | null {
+  const p = checkHandoffPayload(raw);
+  if (!p) return null;
+  const g = scanHandoffSteps(p.samples);
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value ? { ...p, values: r.value.values } : null;
+  }
 }
 
 /** A channel message checked by its kind; `null` for anything else (unknown kinds are ignored, never answered). */
@@ -164,10 +212,26 @@ function defaultChannel(): ChannelCtor | null {
 /** How a send went: into an open FFT tab, a tab opened (or reused by name), or the browser blocked the new tab. */
 export type SendOutcome = 'tab' | 'opened' | 'blocked';
 
+/**
+ * What moves a send's payload (O1d-1): held under its send id, posted to a tab, stored for a new tab, kept for a
+ * `hello` until a time, dropped. The plotter page's is the relay worker (handoffRelay.ts `relayCarrier`, so the clone
+ * of 10 M samples never runs on the page); without one `FftSender` uses its own channel and `store`.
+ */
+export interface Carrier {
+  hold(id: string, wire: WirePayload): void;
+  post(id: string, to: string): void;
+  store(id: string): Promise<boolean>;
+  pend(id: string, until: number): void;
+  drop(id: string): void;
+}
+
 export interface SenderEnv {
+  /** Moves the payloads (default: this sender's channel, `store` and its own `hello` answers). */
+  carrier?: Carrier | null;
   Channel?: ChannelCtor | null;
   open: (url: string, target: string) => { closed?: boolean; focus?: () => void } | null;
-  storage?: Pick<Storage, 'setItem'> | null;
+  /** Stores a send for the tab about to open (IndexedDB, handoffStore.ts `putHandoff`); false when it cannot. */
+  store?: ((id: string, payload: WirePayload) => Promise<boolean>) | null;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
@@ -181,18 +245,39 @@ export interface SenderEnv {
 export class FftSender {
   private ch: ChannelLike | null = null;
   private pending: { payload: WirePayload; until: number } | null = null;
+  private held = new Map<string, WirePayload>();
+  private readonly carrier: Carrier;
   private win: { closed?: boolean; focus?: () => void } | null = null;
   private waiters = new Map<string, (tab: string) => void>();
-  private readonly env: Required<Omit<SenderEnv, 'Channel' | 'storage'>> & { Channel: ChannelCtor | null; storage: Pick<Storage, 'setItem'> | null };
+  private readonly env: Required<Omit<SenderEnv, 'Channel' | 'store' | 'carrier'>> & { Channel: ChannelCtor | null; store: ((id: string, payload: WirePayload) => Promise<boolean>) | null };
 
   constructor(env: SenderEnv) {
     this.env = {
       Channel: env.Channel === undefined ? defaultChannel() : env.Channel,
       open: env.open,
-      storage: env.storage ?? null,
+      store: env.store ?? null,
       now: env.now ?? Date.now,
       setTimer: env.setTimer ?? ((fn, ms) => setTimeout(fn, ms)),
       clearTimer: env.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>)),
+    };
+    this.carrier = env.carrier ?? {
+      hold: (id, wire) => void this.held.set(id, wire),
+      post: (id, to) => {
+        const w = this.held.get(id);
+        if (w) this.ch?.postMessage({ v: 1, kind: 'data', to, payload: w });
+      },
+      store: async (id) => {
+        const w = this.held.get(id);
+        const ok = !!w && !!this.env.store && (await this.env.store(id, w));
+        if (ok) this.held.delete(id);
+        return ok;
+      },
+      pend: (id, until) => {
+        const w = this.held.get(id);
+        this.held.delete(id);
+        if (w) this.pending = { payload: w, until };
+      },
+      drop: (id) => void this.held.delete(id),
     };
   }
 
@@ -248,18 +333,21 @@ export class FftSender {
   }
 
   /**
-   * Sends `payload` (its samples as stored, number[]) to the tab `probe` found, else opens the FFT tool in the named
-   * tab with the payload in `sessionStorage` and kept for its `hello`.
+   * Sends `payload` (every sample, as the data core built it; not copied) to the tab `probe` found, else stores it for
+   * a new FFT tab (IndexedDB) and opens that tab in the named target; without IndexedDB the send is kept for its
+   * `hello`.
    */
   async send(payload: FftHandoffPayload & { info?: HandoffInfo }, probe: Promise<string | null>): Promise<SendOutcome> {
     const sendId = newId();
-    const wire: WirePayload = { ...payload, samples: Float64Array.from(payload.samples), sendId };
+    const bytes = payload.samples.byteLength;
+    // From here the carrier owns the samples (the relay worker takes their buffer).
+    this.carrier.hold(sendId, { ...payload, sendId });
     const tab = await probe;
-    const ch = this.ch;
-    if (tab && ch) {
-      const acked = this.wait(sendId, ACK_MS);
-      ch.postMessage({ v: 1, kind: 'data', to: tab, payload: wire });
+    if (tab && this.ch) {
+      const acked = this.wait(sendId, ACK_MS + Math.ceil(bytes / ACK_BYTES_PER_MS));
+      this.carrier.post(sendId, tab);
       if (await acked) {
+        this.carrier.drop(sendId);
         // Focus only a tab this page opened and still holds (a named open with no URL could open a blank one).
         if (this.win && !this.win.closed) {
           try {
@@ -271,13 +359,15 @@ export class FftSender {
         return 'tab';
       }
     }
+    let stored = false;
     try {
-      this.env.storage?.setItem(FFT_HANDOFF_STORAGE_KEY, JSON.stringify({ ...payload, sendId }));
+      stored = await this.carrier.store(sendId);
     } catch {
-      /* quota: the hello answer still carries it */
+      stored = false;
     }
-    if (this.channel()) this.pending = { payload: wire, until: this.env.now() + PENDING_MS };
-    const w = this.env.open(FFT_URL, FFT_TARGET);
+    if (!stored && this.channel()) this.carrier.pend(sendId, this.env.now() + PENDING_MS);
+    else if (!stored) this.carrier.drop(sendId);
+    const w = this.env.open(fftUrl(stored ? sendId : null), FFT_TARGET);
     if (!w) return 'blocked';
     this.win = w;
     return 'opened';
@@ -287,6 +377,7 @@ export class FftSender {
     this.ch?.close();
     this.ch = null;
     this.pending = null;
+    this.held.clear();
   }
 }
 
@@ -317,6 +408,7 @@ export function listenFftHandoff(onPayload: (p: CheckedHandoff) => void, opts: {
     else if (m.kind === 'data' && m.to === tab) {
       const p = checkHandoffPayload(m.payload);
       if (!p) return;
+      // Taken: the plotter need not open a tab. The samples are scanned by the page (`scanHandoffSteps`).
       if (p.sendId) ch.postMessage({ v: 1, kind: 'ack', id: p.sendId, tab });
       if (p.sendId && seen.has(p.sendId)) return;
       if (p.sendId) seen.add(p.sendId);
@@ -325,19 +417,4 @@ export function listenFftHandoff(onPayload: (p: CheckedHandoff) => void, opts: {
   };
   if (opts.hello) ch.postMessage({ v: 1, kind: 'hello', tab });
   return () => ch.close();
-}
-
-/** The payload the plotter left in this tab's `sessionStorage` (removed once read), checked; null when none or bad. */
-export function consumeCheckedHandoff(storage: Pick<Storage, 'getItem' | 'removeItem'> | null): CheckedHandoff | null {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(FFT_HANDOFF_STORAGE_KEY);
-    if (!raw) return null;
-    storage.removeItem(FFT_HANDOFF_STORAGE_KEY);
-    // 65 536 samples as JSON are under 2 MB; anything far larger is not ours.
-    if (raw.length > 8 << 20) return null;
-    return checkHandoffPayload(JSON.parse(raw));
-  } catch {
-    return null;
-  }
 }

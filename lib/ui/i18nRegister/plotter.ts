@@ -9,6 +9,7 @@ import { en as plotterToolbarEn } from '../i18n/plotterToolbar';
 import * as plotterFit from '../i18n/plotterFit';
 import * as plotterSend from '../i18n/plotterSend';
 import * as plotterExport from '../i18n/plotterExport';
+import * as plotterBode from '../i18n/plotterBode';
 import type * as PlotterNb from '../i18n/plotterNb';
 import type * as PlotterShellNb from '../i18n/plotterShellNb';
 import type * as PlotterStudioNb from '../i18n/plotterStudioNb';
@@ -26,6 +27,8 @@ registerI18nModules([plotterFit]);
 registerI18nModules([plotterSend]);
 // E2d: the Export dialog's parity notes, English and Norwegian in one small file.
 registerI18nModules([plotterExport]);
+// N6: the Bode margins, English and Norwegian in one small file.
+registerI18nModules([plotterBode]);
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.

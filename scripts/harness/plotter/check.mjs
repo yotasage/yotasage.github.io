@@ -4,12 +4,14 @@
 // Exit 1 on any FAIL or XPASS (an expected failure that now passes: the step that fixed it flips the check).
 
 import { runAutosaveChecks } from './check-autosave.mjs';
+import { runBodeChecks } from './check-bode.mjs';
 import { runDataChecks } from './check-data.mjs';
 import { runDefaultsChecks } from './check-defaults.mjs';
 import { runDrawChecks } from './check-draw.mjs';
 import { runEngineChecks } from './check-engine.mjs';
 import { runFormatChecks } from './check-formats.mjs';
 import { runKeysightChecks } from './check-keysight.mjs';
+import { runRigolWfmChecks } from './check-rigolwfm.mjs';
 import { runLimitChecks } from './check-limits.mjs';
 import { runLoaderChecks } from './check-loaders.mjs';
 import { runSecurityChecks } from './check-security.mjs';
@@ -32,7 +34,9 @@ await runStreamChecks();
 await runRtbChecks();
 await runFormatChecks();
 await runKeysightChecks();
+await runRigolWfmChecks();
 await runDefaultsChecks();
+await runBodeChecks();
 section('Tokens');
 expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
 

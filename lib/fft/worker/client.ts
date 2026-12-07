@@ -12,6 +12,25 @@ let workerInstance: Worker | null = null;
 let workerFailed = false;
 let reqSeq = 0;
 
+/**
+ * Datasets the worker holds (O1d-1): each is posted (cloned) once and later requests name it by key, so a 10 M-sample
+ * record is not copied again for every change of the setup. The worker keeps the same `WORKER_DATASETS` most recent
+ * keys in the same order (messages arrive in order), so this list says what it has.
+ */
+export const WORKER_DATASETS = 3;
+const datasetKeys = new WeakMap<ParsedDataset, number>();
+let keySeq = 0;
+let held: number[] = [];
+
+/** Marks `key` used; true when the worker already holds it. Mirrors `holdDataset` in dspWorker.ts. */
+function useKey(key: number): boolean {
+  const i = held.indexOf(key);
+  if (i >= 0) held.splice(i, 1);
+  held.push(key);
+  if (held.length > WORKER_DATASETS) held = held.slice(held.length - WORKER_DATASETS);
+  return i >= 0;
+}
+
 const pending = new Map<
   number,
   { resolve: (res: AnalysisResult) => void; reject: (err: Error) => void }
@@ -43,6 +62,7 @@ function getWorker(): Worker | null {
       }
       pending.clear();
       workerInstance = null;
+      held = [];
     };
     workerInstance = w;
     return w;
@@ -69,11 +89,19 @@ export async function runAnalysisAsync(
   const id = ++reqSeq;
   return new Promise<AnalysisResult>((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    const req: WorkerAnalyzeRequest = { id, kind: 'analyze', dataset, signal, setup };
+    let key = datasetKeys.get(dataset);
+    if (key === undefined) {
+      key = ++keySeq;
+      datasetKeys.set(dataset, key);
+    }
+    const has = useKey(key);
+    const req: WorkerAnalyzeRequest = { id, kind: 'analyze', key, dataset: has ? null : dataset, signal, setup };
     try {
       w.postMessage(req);
     } catch {
       pending.delete(id);
+      const k = key;
+      held = held.filter((h) => h !== k);
       try {
         resolve(analyzeDataset(dataset, signal, setup));
       } catch (err) {
@@ -88,5 +116,6 @@ export function terminateFftWorker(): void {
     workerInstance.terminate();
     workerInstance = null;
   }
+  held = [];
   pending.clear();
 }

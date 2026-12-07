@@ -8,6 +8,8 @@ export const en = {
   'plotter.rsRtb.format': '{file} uses a layout that cannot be read here yet: {detail}.',
   'plotter.rsRtb.size': '{file} has {found} bytes, but its header describes {expected} bytes of samples, so it was not read.',
   'plotter.rsRtb.pick': 'Choose {name}…',
+  'plotter.rsRtb.drop': 'Or drop {name} here',
+  'plotter.rsRtb.dropWrong': '{got} is not the file this needs: drop {name} (a {ext} file).',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -17,4 +19,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.rsRtb.format': '{file} har en oppbygning som ikke kan leses her ennå: {detail}.',
   'plotter.rsRtb.size': '{file} har {found} byte, men hodet beskriver {expected} byte med målepunkter, så den ble ikke lest.',
   'plotter.rsRtb.pick': 'Velg {name}…',
+  'plotter.rsRtb.drop': 'Eller slipp {name} her',
+  'plotter.rsRtb.dropWrong': '{got} er ikke filen som trengs: slipp {name} (en {ext}-fil).',
 };

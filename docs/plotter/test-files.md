@@ -84,6 +84,8 @@ The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (
 
 N1b-2: `npm run check` compares every Keysight/Rigol `.bin` of this set with RigolWFM 1.6.0 (I7, already installed in the user site on 2026-12-07, so no install was made; `check-keysight.mjs`, cache `fixtures/out/keysight-ref.json`). RigolWFM refuses MSO5074-A/B ("malformed concatenated RG01 export"), and so does the plotter. The synthetic `.bin` set (`fixtures/out/keysight/`, 10 files of 3 to 17 kB, written by `npm run fixtures`) covers what this set lacks.
 
+N1b-3a: `check-rigolwfm.mjs` compares the six DS1000Z/DS2000 `.wfm` files of this set (DS1054Z-A, DS1054Z-ch1SquareCH2Uart, DZ1104Z-A, DS2000-A, DS2072A-5, DS2072A-8) with RigolWFM 1.6.0 (cache `fixtures/out/rigolwfm-ref.json`); the other nine Rigol `.wfm` files must stay recognised, not read, until N1b-3b. None has MSO1000Z logic.
+
 To add a file: list it in the manifest without `sha256`, run `npm run public -- --update` (writes its hash and size) and commit the manifest.
 
 ## Owner's oscilloscope captures (R&S RTB2004)

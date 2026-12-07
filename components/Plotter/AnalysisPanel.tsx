@@ -23,6 +23,7 @@ import {
 import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import TraceRate from './TraceRate';
+import BodeMarginsBlock from './BodeMargins';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 
 
@@ -362,6 +363,8 @@ export default function AnalysisPanel({
               </button>
             </div>
           </div>
+
+          <BodeMarginsBlock plotHost={plotHost} traces={traces} activeTrace={activeTrace} figure={figure} cursors={cursors} xUnit={xUnit} onUpdateCursors={onUpdateCursors} />
 
           <div className={styles.metricsGrid}>
             {cursors.enabled && cursorReadout && (

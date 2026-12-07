@@ -4,7 +4,7 @@
  */
 
 import { WaveformDataset } from '../waveforms/types';
-import { PlotDataset, datasetLength } from './data/dataset';
+import { PlotDataset, datasetLength, storedSource, type PlotSource } from './data/dataset';
 import { axisTimes } from './data/timeAxis';
 import { CursorState, FigureConfig, TraceConfig } from './types';
 import { FigureView, documentFigure, viewOfFigure, withView } from './figureView';
@@ -41,6 +41,7 @@ interface SerializedDataset {
   name: string;
   runLabel: string;
   format: WaveformDataset['format'];
+  source?: Omit<PlotSource, 'format'>;
   x: number[];
   xName: string;
   xUnit: string;
@@ -110,6 +111,7 @@ function serializeDatasets(datasets: PlotDataset[]): SerializedDataset[] {
       name: ds.name,
       runLabel: ds.runLabel,
       format: ds.source.format,
+      source: storedSource(ds.source),
       // Workspaces keep every time: reconstructed for a uniform axis (architecture §5).
       x: Array.from(axisTimes(ds.time)),
       xName: ds.xName,

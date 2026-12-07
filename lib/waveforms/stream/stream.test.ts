@@ -48,10 +48,15 @@ async function whole(name: string, bytes: Uint8Array, precision: PrecisionSettin
   }
 }
 
-/** Ids end in four random characters (`makeWaveformId`): compare without them. */
+/**
+ * Ids end in four random characters (`makeWaveformId`): compare without them. The source record (O1c: reader and
+ * header fields) is the streaming readers' own; the whole-file readers keep none, so only format, name and size count.
+ */
 function norm(pd: PlotDataset): PlotDataset {
   const strip = (id: string) => id.replace(/_[0-9a-z]{0,4}$/, '');
-  return { ...pd, id: strip(pd.id), channels: pd.channels.map((c) => ({ ...c, id: strip(c.id) })) };
+  const { format, filename, bytes } = pd.source;
+  const source = { format, ...(filename !== undefined ? { filename } : {}), ...(bytes !== undefined ? { bytes } : {}) };
+  return { ...pd, id: strip(pd.id), source, channels: pd.channels.map((c) => ({ ...c, id: strip(c.id) })) };
 }
 
 async function outcome<T>(f: () => Promise<T>): Promise<{ ok: T } | { err: string }> {

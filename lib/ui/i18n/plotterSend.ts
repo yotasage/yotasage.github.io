@@ -1,10 +1,10 @@
-// The plotter's words for Send to FFT (O1b: what it sends, the popover, the confirmation), English and Norwegian
+// The plotter's words for Send to FFT (O1b: what it sends, the popover, the confirmation; O1d-1: every sample), English and Norwegian
 // together. Registered with the plotter's other words in lib/ui/i18nRegister/plotter.ts, as plotterFit.ts.
 export const en = {
   'plotter.send.item': 'Send {trace} to FFT Analyzer',
   'plotter.send.itemChoose': 'Send to FFT Analyzer…',
-  'plotter.send.tipView': 'Sends {trace} over the X range in view ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
-  'plotter.send.tipAll': 'Sends the whole of {trace} ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
+  'plotter.send.tipView': 'Sends every sample of {trace} in the X range in view ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
+  'plotter.send.tipAll': 'Sends every sample of the whole of {trace} ({from} to {to}): {samples} samples at {rate}. The FFT Analyzer opens in a new tab, or the one already open gets it.',
   'plotter.send.tipChoose': 'Pick the trace and the X range, then send them to the FFT Analyzer in a new tab, or the one already open.',
   'plotter.send.noTrace': 'Show an analog trace to send it to the FFT Analyzer',
   'plotter.send.title': 'Send to FFT Analyzer',
@@ -13,7 +13,8 @@ export const en = {
   'plotter.send.rangeView': 'X range in view',
   'plotter.send.rangeAll': 'Whole trace',
   'plotter.send.summary': '{samples} samples at {rate}, {from} to {to}',
-  'plotter.send.resampled': 'Evenly resampled from {n} samples.',
+  'plotter.send.resampled': 'Resampled to a uniform grid from {n} unevenly spaced samples.',
+  'plotter.send.every': 'all {n}',
   'plotter.send.counting': 'Counting the samples…',
   'plotter.send.send': 'Send',
   'plotter.send.cancel': 'Cancel',
@@ -28,8 +29,8 @@ export const en = {
 export const nb: Record<keyof typeof en, string> = {
   'plotter.send.item': 'Send {trace} til FFT-analysator',
   'plotter.send.itemChoose': 'Send til FFT-analysator…',
-  'plotter.send.tipView': 'Sender {trace} over X-området som vises ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
-  'plotter.send.tipAll': 'Sender hele {trace} ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
+  'plotter.send.tipView': 'Sender alle punktene i {trace} over X-området som vises ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
+  'plotter.send.tipAll': 'Sender alle punktene i hele {trace} ({from} til {to}): {samples} punkter ved {rate}. FFT-analysatoren åpnes i en ny fane, eller den som alt er åpen får dem.',
   'plotter.send.tipChoose': 'Velg kurve og X-område, og send dem til FFT-analysatoren i en ny fane, eller den som alt er åpen.',
   'plotter.send.noTrace': 'Vis en analog kurve for å sende den til FFT-analysatoren',
   'plotter.send.title': 'Send til FFT-analysator',
@@ -38,7 +39,8 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.send.rangeView': 'X-området som vises',
   'plotter.send.rangeAll': 'Hele kurven',
   'plotter.send.summary': '{samples} punkter ved {rate}, {from} til {to}',
-  'plotter.send.resampled': 'Jevnt omsamplet fra {n} punkter.',
+  'plotter.send.resampled': 'Omsamplet til et jevnt rutenett fra {n} ujevnt fordelte punkter.',
+  'plotter.send.every': 'alle {n}',
   'plotter.send.counting': 'Teller punktene…',
   'plotter.send.send': 'Send',
   'plotter.send.cancel': 'Avbryt',

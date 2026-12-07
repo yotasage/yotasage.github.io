@@ -13,6 +13,7 @@ import type { Samples, Times } from '../measurements';
 import { axisLength, type TimeAxis, type Values } from '../data/timeAxis';
 import { cachedMaterialX, cachedMaterialY, keepMaterialX, keepMaterialY, traceAxis, traceSamples, traceTimes, traceWindowY, traceYRange } from '../traceData';
 import { axisTimingSl } from '../axisTiming';
+import { bodeMarginsSl } from '../bodeMargins';
 import { sendPlanOf } from './exportJobs';
 import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
@@ -188,6 +189,15 @@ export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
     }
     case 'timing':
       return yield* axisTimingSl(traceAxis(tr));
+    case 'bodeMargins': {
+      // N6: gain and phase margins of the gain trace (dB, else linear) and the phase trace `ref` (deg, else rad), over
+      // the whole sweep (the copies in steps, the two scans in steps of sliceStep()).
+      if (!ref) throw new Error('bodeMargins needs refTraceId');
+      if (tr.kind !== 'analog' || ref.kind !== 'analog') return null;
+      const g = yield* copiesOf(tr);
+      const p = yield* copiesOf(ref);
+      return yield* bodeMarginsSl(g.x, g.y, p.x, p.y, { gainDb: tr.config.unit === 'dB', phaseRad: ref.config.unit === 'rad' });
+    }
     case 'sendPlan':
       // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches).
       return tr.kind === 'analog' ? sendPlanOf(tr, key.range) : null;

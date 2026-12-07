@@ -5,6 +5,7 @@
  * so a worker can own it and hand it over with `datasetTransferables` (P3b).
  */
 
+import type { SourceInfo } from '../../waveforms/sourceInfo';
 import type { DigitalTrack, WaveformDataset, WaveformFormat } from '../../waveforms/types';
 import {
   DEFAULT_PRECISION,
@@ -31,8 +32,12 @@ export interface PlotChannel {
   group?: string;
 }
 
-/** Where a dataset came from, for the panel and for re-reading it at another precision. */
-export interface PlotSource {
+/**
+ * Where a dataset came from, for the panel, the dataset info dialog and re-reading it at another precision. Since O1c
+ * also what the reader knew of the file's header (`SourceInfo` but every part optional: datasets made on the page and
+ * autosaves from before O1c have none); stored with the autosave and the workspace file, checked when read back.
+ */
+export interface PlotSource extends Partial<SourceInfo> {
   format: WaveformFormat;
   /** The file's name, when it was a file. */
   filename?: string;
@@ -59,6 +64,12 @@ export interface PlotDataset {
   /** Largest |stored − reconstructed| time when the axis is uniform; 0 otherwise. The panel shows it when not 0. */
   maxError: number;
   source: PlotSource;
+}
+
+/** The source record as stored (autosave manifest, workspace file): everything but the format, which is stored apart. */
+export function storedSource(src: PlotSource): Omit<PlotSource, 'format'> | undefined {
+  const { format: _f, ...rest } = src;
+  return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
 export interface ConvertOptions {
@@ -99,7 +110,7 @@ export function fromWaveformDataset(ds: WaveformDataset, options: ConvertOptions
     precisionSetting: setting,
     precision,
     maxError: time.kind === 'uniform' ? time.maxError : 0,
-    source: { format: ds.format },
+    source: ds.sourceInfo ? { format: ds.format, ...ds.sourceInfo } : { format: ds.format },
   };
   if (ds.xLogDefault !== undefined) out.xLogDefault = ds.xLogDefault;
   if (ds.timeOrigin !== undefined) out.timeOrigin = ds.timeOrigin;

@@ -3,13 +3,16 @@
 // error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing int16;
 // a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
-// with float32, little-endian, 1 channel and 1 µs reads it as one dataset of 10 000 points.
+// with float32, little-endian, 1 channel and 1 µs reads it as one dataset of 10 000 points. N1b-3a: a Rigol DS1054Z
+// .wfm (DS1054Z-A.wfm, or a synthetic one) opens with CH1–CH4 and every point, and its info dialog names the Rigol
+// DS1000Z series and the firmware.
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { keysightBinFile, keysightBinSet } from './fixtures/formats.mjs';
+import { keysightBinFile, keysightBinSet, rigolWfmBytes } from './fixtures/formats.mjs';
 import { HERE, expect, section } from './lib.mjs';
+import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, waitFor } from './ui-lib.mjs';
 
 const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
@@ -31,6 +34,33 @@ function keysightBin() {
   if (existsSync(PUBLIC_BIN)) return { file: { name: 'agilent_3.bin', mimeType: 'application/octet-stream', buffer: readFileSync(PUBLIC_BIN) }, n: 4000, source: 'RigolWFM agilent_3.bin' };
   const e = keysightBinSet().find((x) => x.name === 'ag03-two.bin');
   return { file: { name: e.name, mimeType: 'application/octet-stream', buffer: Buffer.from(keysightBinFile(e)) }, n: e.expect.n, source: 'synthetic ag03-two.bin' };
+}
+
+/** A DS1054Z .wfm: the downloaded DS1054Z-A.wfm (4 channels, 278 points), else a synthetic one. */
+function rigolWfm() {
+  const p = join(PUBLIC, 'wfm', 'DS1054Z-A.wfm');
+  if (existsSync(p)) return { file: { name: 'DS1054Z-A.wfm', mimeType: 'application/octet-stream', buffer: readFileSync(p) }, n: 278, firmware: '00.04.04.SP4', source: 'RigolWFM DS1054Z-A.wfm' };
+  const data = Uint8Array.from({ length: 4 * 278 }, (_, i) => (i * 7) & 255);
+  const b = rigolWfmBytes({ family: 'ds1000z', channels: [1, 2, 3, 4], data });
+  return { file: { name: 'DS1054Z-A.wfm', mimeType: 'application/octet-stream', buffer: Buffer.from(b) }, n: 278, firmware: '00.04.04.SP4', source: 'synthetic DS1054Z .wfm' };
+}
+
+async function rigolRead(page) {
+  const k = rigolWfm();
+  const r = await openFiles(page, [k.file], 20000);
+  const c = await card(page);
+  const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === 'DS1054Z-A' && d.pts === k.n) ?? null, 15000, 150);
+  const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
+  const info = ds ? await openInfo(page, ds.id) : null;
+  const ins = info?.rows?.instrument?.value ?? '';
+  expect('formats: a Rigol DS1054Z .wfm opens with CH1–CH4 and every point; its info dialog names the Rigol DS1000Z series and the firmware (N1b-3a)', [
+    r.done && r.done.ok === false ? `refused: ${c?.message}` : '',
+    c ? `error card "${c.message}"` : '',
+    ds ? '' : `no dataset DS1054Z-A with ${k.n} points: ${JSON.stringify(await datasets(page))}`,
+    ['CH1', 'CH2', 'CH3', 'CH4'].every((n) => panel.includes(n)) ? '' : 'CH1–CH4 not in the Data tab',
+    /Rigol DS1000Z/.test(ins) && ins.includes(k.firmware) ? '' : `instrument "${ins}"`,
+  ], `${k.source}: ${ins}`);
+  await page.keyboard.press('Escape');
 }
 
 /** 10 000 float32 LE samples of a sine (zero bytes in the first 4 KiB make it binary). */
@@ -135,6 +165,7 @@ export async function runFormats(browser, base) {
   section('formats: files recognised by content, Read as raw samples (N1b-1)');
   for (const [name, fn] of [
     ['formats:keysight', keysightRead],
+    ['formats:rigol', rigolRead],
     ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
   ]) {
