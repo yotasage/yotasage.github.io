@@ -1,11 +1,12 @@
 /**
- * What Send to FFT sends (O1 item 5), framework-free: the plan of a send (how many samples reach the FFT tool and at
- * what rate, as `buildFftHandoff` makes them), the words that say it, whether the visitor is asked first, and the
+ * What Send to FFT sends (O1 item 5; O1d-1 item 7: every sample unless reduced), framework-free: the plan of a send
+ * (how many samples reach the FFT tool and at what rate, as `fftHandoffSteps` makes them), the words that say it, whether the visitor is asked first, and the
  * range choice kept for the session. The data core's `sendPlan` analysis finds the range's samples (`sendSpan` in
  * worker/exportJobs.ts, a binary search on a sorted axis) and calls `planFromSpan`.
  */
 
-import { MAX_HANDOFF_SAMPLES } from '../waveforms/handoff';
+import { secondsPerXUnit, type HandoffReduction } from '../waveforms/handoff';
+import { decimationPlan } from '../waveforms/decimate';
 
 /** The X range sent: the one in view, or the whole trace. */
 export type SendRange = 'view' | 'all';
@@ -14,41 +15,34 @@ export type SendRange = 'view' | 'all';
 export interface SendPlan {
   /** Samples in the range (before any resampling). */
   inRange: number;
-  /** Samples the FFT tool gets (≤ `MAX_HANDOFF_SAMPLES`). */
+  /** Samples the FFT tool gets: every one in the range, unless reduced. */
   sent: number;
   /** Samples per X unit of what is sent; NaN without a span. */
   rate: number;
   /** First and last X of the range's samples. */
   from: number;
   to: number;
-  /** The FFT tool gets evenly spaced samples made by linear interpolation. */
+  /** The FFT tool gets evenly spaced samples made by linear interpolation (the axis is not stored as start and step). */
   resampled: boolean;
+  /** How the samples are reduced (as the payload says it). */
+  reduction: HandoffReduction;
 }
 
 /**
- * The plan of `count` samples from `x0` to `x1` (`uniform`: the axis is stored as start and step). `buildFftHandoff`
- * keeps up to 65 536 evenly spaced samples as they are and otherwise resamples to min(count, 65 536) points over the
- * same span, so the rate is (sent − 1) / span in both cases.
+ * The plan of `count` samples from `x0` to `x1` (`uniform`: the axis is stored as start and step), as
+ * `fftHandoffSteps` makes it: every sample (resampled to as many evenly spaced points when not uniform), or with
+ * `reduceTo` decimated by the factor of `decimationPlan`; the rate is (count − 1) / span / factor.
  */
-export function planFromSpan(count: number, x0: number, x1: number, uniform: boolean): SendPlan | null {
+export function planFromSpan(count: number, x0: number, x1: number, uniform: boolean, reduceTo: number | null = null): SendPlan | null {
   if (!(count >= 1) || !Number.isFinite(x0) || !Number.isFinite(x1)) return null;
-  const sent = Math.min(count, MAX_HANDOFF_SAMPLES);
+  const d = decimationPlan(count, reduceTo);
   const span = x1 - x0;
-  return { inRange: count, sent, rate: span > 0 && sent > 1 ? (sent - 1) / span : Number.NaN, from: x0, to: x1, resampled: count > MAX_HANDOFF_SAMPLES || !uniform };
+  const reduction: HandoffReduction = !uniform ? { kind: 'resampled', factor: d.factor } : d.factor > 1 ? { kind: 'decimated', factor: d.factor } : { kind: 'none' };
+  return { inRange: count, sent: d.out, rate: span > 0 && count > 1 ? (count - 1) / span / d.factor : Number.NaN, from: x0, to: x1, resampled: !uniform, reduction };
 }
 
-/** Seconds per X unit for the time units `buildFftHandoff` converts (it sends Hz); null for any other unit. */
-export function secondsPerUnit(xUnit: string): number | null {
-  switch (xUnit.toLowerCase()) {
-    case 's': return 1;
-    case 'ms': return 1e-3;
-    case 'us':
-    case 'µs': return 1e-6;
-    case 'ns': return 1e-9;
-    case 'ps': return 1e-12;
-    default: return null;
-  }
-}
+/** Seconds per X unit for the time units the payload converts (it sends Hz); null for any other unit. */
+export const secondsPerUnit = secondsPerXUnit;
 
 /** A rate in samples per X unit as text: S/s on a time axis (as the FFT tool reads it), else S/<unit>. */
 export function rateText(ratePerUnit: number, xUnit: string, fmt: (v: number, unit: string) => string): string {

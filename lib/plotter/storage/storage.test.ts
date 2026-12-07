@@ -10,7 +10,7 @@ import { axisLength, timeAt } from '../data/timeAxis';
 import { PLOTTER_PRESETS } from '../presets';
 import { createRecordingCanvas } from '../render/recording';
 import { createFigureState, createSession } from '../session';
-import { traceSeries } from '../traceData';
+import { traceAxis, traceSeries } from '../traceData';
 import { TraceResolver } from '../traceResolve';
 import type { TraceConfig } from '../types';
 import { deserializeSession, serializeSession, serializeSessionMeta } from '../workspace';
@@ -340,12 +340,17 @@ test('slice, series and fftHandoff jobs equal the direct functions', async () =>
       });
       for (const tr of analog) {
         const range: [number | null, number | null] = Number.isFinite(lo) ? [xMin, xMax] : [null, null];
-        h.core.handle({ v, type: 'fftHandoff', job: ++job, traceId: tr.config.id, range, xUnit: 's' });
+        h.core.handle({ v, type: 'fftHandoff', job: ++job, traceId: tr.config.id, range, xUnit: 's', reduceTo: null });
         h.pump();
         const got2 = h.of('fftHandoff').find((s) => s.job === job);
         assert.ok(got2 && checkReply(got2).ok, `${preset.id} fft`);
-        const want = buildFftHandoff({ x: tr.x, y: tr.y, xUnit: 's', sourceLabel: tr.config.label, unit: tr.config.unit || 'V', rangeMin: range[0] ?? undefined, rangeMax: range[1] ?? undefined });
-        const strip = (b: typeof want) => ({ ...b, payload: b.payload && { ...b.payload, createdAt: 0 } });
+        // The reference: the samples of the page's tr.x / tr.y inside the range (a sorted axis), every one (O1d-1).
+        let i0 = 0;
+        let i1 = tr.x.length;
+        if (range[0] !== null) while (i0 < i1 && !(tr.x[i0] >= range[0])) i0++;
+        if (range[1] !== null) while (i1 > i0 && !(tr.x[i1 - 1] <= range[1])) i1--;
+        const want = buildFftHandoff({ values: tr.y, i0, i1, xAt: (i) => tr.x[i], uniform: traceAxis(tr).kind === 'uniform', gain: 1, offset: 0, xUnit: 's', sourceLabel: tr.config.label, unit: tr.config.unit || 'V' });
+        const strip = (b: typeof want) => ({ ...b, payload: b.payload && { ...b.payload, createdAt: 0, samples: Array.from(b.payload.samples) } });
         assert.deepEqual(strip(got2.value), strip(want), `${preset.id} ${tr.config.id} fft ${range}`);
         compared++;
       }

@@ -513,9 +513,9 @@ export class PlotHostLink {
     return this.job({ type: 'export', format, figure: split.figure, view: finiteView(split.view), cursors, opts }, 'exported');
   }
 
-  /** The FFT tool's payload of a trace over `range` (`fftHandoff`), for `writeFftHandoff`. */
-  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string): Promise<FftHandoffBuild> {
-    return (await this.job({ type: 'fftHandoff', traceId, range, xUnit }, 'fftHandoff')).value;
+  /** The FFT tool's payload of a trace over `range` (`fftHandoff`: every sample, or decimated to `reduceTo`), for `FftSender`. */
+  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null): Promise<FftHandoffBuild> {
+    return (await this.job({ type: 'fftHandoff', traceId, range, xUnit, reduceTo }, 'fftHandoff')).value;
   }
 
   /** Reads a file or pasted text in the core (`load`); throws the reader's error (a limit as `WaveformLimitError`). */

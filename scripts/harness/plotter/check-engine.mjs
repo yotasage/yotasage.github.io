@@ -1,8 +1,9 @@
 // Engine checks: the undo stack and the drag gesture as the page drives it (F2, F3), draw-time trace transforms
-// (P2c) against a materialised copy, zoomed auto-Y against brute force, and the FFT handoff (F39) as FftTool reads it.
+// (P2c) against a materialised copy, zoomed auto-Y against brute force, and the FFT handoff (F39, O1d-1) as FftTool reads it.
 // The pyramid itself is checked by check-draw.mjs.
 
 import * as importedHandoff from '../../../lib/waveforms/handoff.ts';
+import * as importedChannel from '../../../lib/waveforms/fftChannel.ts';
 import * as importedHistory from '../../../lib/plotter/history.ts';
 import * as importedLayout from '../../../lib/plotter/layout.ts';
 import * as importedPresets from '../../../lib/plotter/presets.ts';
@@ -19,6 +20,7 @@ const layout = importedLayout.default ?? importedLayout;
 const TD = importedTraceData.default ?? importedTraceData;
 const TA = importedTimeAxis.default ?? importedTimeAxis;
 const handoff = importedHandoff.default ?? importedHandoff;
+const channel = importedChannel.default ?? importedChannel;
 const presets = importedPresets.default ?? importedPresets;
 const S = importedSession.default ?? importedSession;
 const UL = importedUndoLabels.default ?? importedUndoLabels;
@@ -262,14 +264,20 @@ export async function runEngineChecks() {
     expect('quickselect gives the order statistics of the typed sort', p.slice(0, 5), `${cases} arrays, ${ps.length} quantiles each, and the partition around the median`);
   });
 
-  section('FFT handoff (F39)');
+  section('FFT handoff (F39, O1d-1)');
   await guard('handoff', () => {
-    const store = new Map();
-    globalThis.window = { sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
-    // FftTool.tsx (lines 117-150) rebuilds time as i / sampleRateHz from the payload's samples.
-    const consumeAsFft = () => {
-      const pl = handoff.consumeFftHandoff(true);
-      return pl && { fs: pl.sampleRateHz, values: Float64Array.from(pl.samples), label: pl.sourceLabel, unit: pl.unit };
+    // The payload as the data core builds it (fftHandoffSteps), through the FFT tool's checks (checkHandoffPayload and
+    // the sliced scan) as a structured clone, the way it travels between tabs.
+    const send = (x, y, xUnit, opts = {}) => {
+      let i0 = 0;
+      let i1 = x.length;
+      if (opts.lo !== undefined) while (i0 < i1 && x[i0] < opts.lo) i0++;
+      if (opts.hi !== undefined) while (i1 > i0 && x[i1 - 1] > opts.hi) i1--;
+      return handoff.buildFftHandoff({ values: y, i0, i1, xAt: (i) => x[i], uniform: opts.uniform ?? true, gain: 1, offset: 0, xUnit, sourceLabel: opts.label ?? 'V(out)', unit: opts.unit ?? 'V', reduceTo: opts.reduceTo ?? null });
+    };
+    const consumeAsFft = (res) => {
+      const pl = res.ok ? channel.checkHandoffFull(structuredClone(res.payload)) : null;
+      return pl && { fs: pl.sampleRateHz, values: pl.values, label: pl.sourceLabel, unit: pl.unit, reduction: pl.reduction };
     };
     const p = [];
     const sig = (t) => Math.sin(2 * Math.PI * 1e3 * t) + 0.3 * Math.sin(2 * Math.PI * 7e3 * t);
@@ -277,22 +285,19 @@ export async function runEngineChecks() {
       const n = 4096, dt = 1e-5;
       const x = Float64Array.from({ length: n }, (_, i) => i * dt);
       const y = x.map(sig);
-      const res = handoff.saveFftHandoff({ x, y, xUnit: 's', sourceLabel: 'V(out)', unit: 'V' });
-      const got = consumeAsFft();
-      if (!res.ok || !got) p.push('uniform: not stored');
+      const got = consumeAsFft(send(x, y, 's'));
+      if (!got) p.push('uniform: not received');
       else {
         if (rel(got.fs, 1 / dt) > 1e-9) p.push(`uniform: fs ${got.fs}, wanted ${1 / dt}`);
         if (got.values.length !== n || got.values.some((v, i) => v !== y[i])) p.push('uniform: samples changed');
-        if (got.label !== 'V(out)' || got.unit !== 'V') p.push('uniform: label or unit lost');
-        if (consumeAsFft() !== null) p.push('payload not cleared after reading');
+        if (got.label !== 'V(out)' || got.unit !== 'V' || got.reduction.kind !== 'none') p.push('uniform: label, unit or reduction lost');
       }
     }
     {
       const n = 2000, dtUs = 0.5;
       const x = Float64Array.from({ length: n }, (_, i) => i * dtUs);
       const y = x.map((t) => sig(t * 1e-6));
-      handoff.saveFftHandoff({ x, y, xUnit: 'us', sourceLabel: 'a', unit: 'A', rangeMin: 100, rangeMax: 600 });
-      const got = consumeAsFft();
+      const got = consumeAsFft(send(x, y, 'us', { lo: 100, hi: 600, label: 'a', unit: 'A' }));
       const want = Math.round((600 - 100) / dtUs) + 1;
       if (!got || rel(got.fs, 1e6 / dtUs) > 1e-9 || got.values.length !== want) p.push(`µs range: fs ${got?.fs}, ${got?.values.length} samples, wanted ${1e6 / dtUs} and ${want}`);
     }
@@ -302,27 +307,29 @@ export async function runEngineChecks() {
       const x = new Float64Array(n);
       for (let i = 1; i < n; i++) x[i] = x[i - 1] + 1e-6 * (0.5 + r());
       const y = x.map(sig);
-      handoff.saveFftHandoff({ x, y, xUnit: 's', sourceLabel: 'nu', unit: 'V' });
-      const got = consumeAsFft();
+      const got = consumeAsFft(send(x, y, 's', { uniform: false, label: 'nu' }));
       let worst = 0;
       if (got) for (let i = 0; i < got.values.length; i++) worst = Math.max(worst, Math.abs(got.values[i] - sig(i / got.fs)));
-      if (!got || worst > 2e-3) p.push(`non-uniform: resampled values off by ${worst} from the signal`);
+      if (!got || got.values.length !== n || got.reduction.kind !== 'resampled' || worst > 2e-3) p.push(`non-uniform: ${got?.values.length} samples (${got?.reduction.kind}), resampled values off by ${worst} from the signal`);
     }
     {
+      // 1 M samples (over the old 65 536 cap) arrive every one; reduced to 65 536, the 1 kHz and 7 kHz tones keep their
+      // values (the anti-alias filter passes them) and a 4.9 MHz tone (above the new Nyquist, 312.5 kHz) leaves nothing.
       const n = 1_000_000, dt = 1e-7;
       const x = Float64Array.from({ length: n }, (_, i) => i * dt);
       const y = x.map(sig);
-      handoff.saveFftHandoff({ x, y, xUnit: 's', sourceLabel: 'big', unit: 'V' });
-      const got = consumeAsFft();
+      const whole = consumeAsFft(send(x, y, 's', { label: 'big' }));
+      if (!whole || whole.values.length !== n || whole.values.some((v, i) => v !== y[i])) p.push(`1M samples: ${whole?.values.length} arrived (wanted every one unchanged)`);
+      const yh = x.map((t) => sig(t) + 0.5 * Math.sin(2 * Math.PI * 4.9e6 * t));
+      const red = consumeAsFft(send(x, yh, 's', { label: 'big', reduceTo: 65_536 }));
       let worst = 0;
-      if (got) for (let i = 0; i < got.values.length; i += 97) worst = Math.max(worst, Math.abs(got.values[i] - sig(i / got.fs)));
-      if (!got || got.values.length !== 65536 || worst > 1e-6) p.push(`1M samples: ${got?.values.length} samples (wanted 65536), off by ${worst}`);
+      if (red) for (let i = Math.floor(red.values.length * 0.05); i < red.values.length * 0.95; i += 7) worst = Math.max(worst, Math.abs(red.values[i] - sig(i / red.fs)));
+      if (!red || red.values.length > 65_536 || red.reduction.kind !== 'decimated' || worst > 2e-3) p.push(`1M reduced: ${red?.values.length} samples (${red?.reduction.kind} ×${red?.reduction.factor}), off by ${worst} from the in-band signal`);
     }
     {
-      const res = handoff.saveFftHandoff({ x: new Float64Array(5), y: new Float64Array(5), xUnit: 's', sourceLabel: 's', unit: 'V' });
+      const res = send(new Float64Array(5).map((_, i) => i), new Float64Array(5), 's');
       if (res.ok) p.push('5 samples accepted');
     }
-    delete globalThis.window;
-    expect('plotter → FFT handoff round trip as FftTool reads it (uniform, µs range, non-uniform, 1M capped, too short)', p);
+    expect('plotter → FFT handoff round trip as FftTool reads it (uniform, µs range, non-uniform, 1M whole and reduced without alias, too short)', p);
   });
 }

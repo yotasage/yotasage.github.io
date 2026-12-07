@@ -114,3 +114,35 @@ a VCD; autosave and workspace round trips; a manifest without `source`; a hostil
 character values, prototype and unknown keys). `ui-info.mjs`: `info` (8 checks: drop of the pair, the dialog by
 right-click, Copy as text, the info button by keyboard, the dialog after a reload, the card's drop zone refusing a
 .CSV and loading the pair from the .BXM) and `infonb` (4). With `rtb`, `rtbnb` and `autosave`: 27 PASS, 0 FAIL.
+
+## O1d-1: Send to FFT sends every sample (item 7)
+
+Run: Claude Code (Opus 5.5), workstation, 2026-12-07, worktree `wt-o1d`, Edge headless. Item 8 (quick and advanced
+commands, the dialog, the context menu) is O1d-2.
+
+**Done:** the 65 536 cap and its unfiltered interpolation are gone. The data core's `fftHandoff` job
+(`fftHandoffSteps`, lib/waveforms/handoff.ts) copies every sample of the range at its stored precision (Float32 or
+Float64, gaps held and counted), resamples an uneven axis to as many evenly spaced points, and with `reduceTo` (in the
+request; no UI until O1d-2) decimates by the smallest 7-smooth factor with Kaiser windowed-sinc stages
+(lib/waveforms/decimate.ts). The buffer is transferred to the page and on to a relay worker (handoffRelay.ts), which
+posts it on the channel or stores it in IndexedDB `ys_fft_handoff_v1` under a random id for `/fft/main?handoff=<id>`
+(read once, 60 s); sessionStorage is no longer used. The FFT tool checks the payload (version 2, typed arrays, up to
+the 1.5 GiB budget ÷ 8 = 201 326 592 samples), scans it in 2^20 slices, keeps no time column, posts each dataset once to
+its worker (key, last 3 held), averages records over 65 536 samples by Welch over all of them (segments over 65 536
+rounded to a power of two, no Hann probe outside the DFT, one FFT capped at 2^20), and its file caps follow the budget.
+The note says "all 10 000 000 samples at 100 MS/s", or decimated ×k / resampled from N.
+
+**Numbers:** gen-10M-4ch (10 M samples, f64) sent whole: new tab opened 464 ms after the click, the note 721 ms, the
+analysis (Welch, 75 segments of 262 144) 1 779 ms (worker 938 ms); to the tab already open: note 1 000 ms. Longest
+task during the send: 0 ms over 50 on both pages (110 ms on the plotter before the relay: the 80 MB clone). Peak
+1 000 000.63 Hz, −4.9485 dBV, identical to the WAV opened in the FFT tool. Core job (Node): every sample 32 ms in 40
+slices ≤ 2.4 ms; reduced to 65 536 (×160 = 5·2⁵, 62 500 samples) 81 ms, slices ≤ 2.8 ms; to 1 M (×10) 153 ms, one GC
+slice of 7.5 ms. Memory for 10 M f64: the plotter's 80 MB payload lives until delivered; the FFT tab keeps 80 MB plus
+80 MB in its worker (and 160 MB of temporaries during an analysis). Decimation response at ×160: −0.012 dB at
+0.8 × the new Nyquist, −74 dB from it on; unit tests: passband ≤ 0.1 dB, aliases ≤ −60 dB at ×10, ×64, ×200.
+
+**For O1d-2:** the `sendPlan` analysis key has no `reduceTo` yet (`sendPlanOf` and `planFromSpan` take it); the
+popover's "Resampled to a uniform grid" note and the toast's "all N" already follow the payload.
+
+**Checks:** `decimate.test.ts` (4), `fftChannel.test.ts` (6, with the relay), `sendFft.test.ts` (3); check-engine's
+handoff round trip (1 M whole and reduced without alias); `ui-sendfft.mjs` adds the 10 M sends (area `sendfft`).

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { FftSender, type HandoffInfo } from '../../lib/waveforms/fftChannel';
+import { putHandoff } from '../../lib/waveforms/handoffStore';
+import { spawnRelay } from '../../lib/waveforms/relaySpawn';
 import type { FftHandoffBuild } from '../../lib/waveforms/handoff';
 import {
   countText,
@@ -33,7 +35,7 @@ const session = () => (typeof window === 'undefined' ? null : (() => { try { ret
 /**
  * Send to FFT (O1 items 5 and 6): which trace (the active one, or the popover's pick), which X range (in view or the
  * whole trace, the popover's last pick kept for the session) and what reaches the FFT tool (the core's `sendPlan`:
- * samples and rate, as `buildFftHandoff` makes them), in the menu item, its tooltip and the toast; the send itself
+ * samples and rate, as `fftHandoffSteps` makes them: every sample, O1d-1), in the menu item, its tooltip and the toast; the send itself
  * goes to an FFT tab already open or opens one (`FftSender`, lib/waveforms/fftChannel.ts). The plotter stays open.
  */
 export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUnit, pushToast, setParseError }: SendDeps) {
@@ -85,13 +87,24 @@ export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUni
   const title = !trace ? t('plotter.send.noTrace') : choose ? `${tip(range)} ${t('plotter.send.tipChoose')}` : tip(range);
 
   const senderRef = useRef<FftSender | null>(null);
-  useEffect(() => () => senderRef.current?.close(), []);
+  const relayRef = useRef<ReturnType<typeof spawnRelay>>(null);
+  useEffect(
+    () => () => {
+      senderRef.current?.close();
+      relayRef.current?.close();
+    },
+    []
+  );
 
   const send = useCallback(
     async (id: string, r: SendRange) => {
       const tr = candidates.find((c) => c.config.id === id);
       if (!tr) return;
-      senderRef.current ??= new FftSender({ open: (url, target) => window.open(url, target), storage: session() });
+      // The relay worker clones the samples for the channel and IndexedDB, off this page's main thread (O1d-1).
+      if (!senderRef.current) {
+        relayRef.current = spawnRelay();
+        senderRef.current = new FftSender({ open: (url, target) => window.open(url, target), store: putHandoff, carrier: relayRef.current });
+      }
       const sender = senderRef.current;
       // Ask for an open FFT tab at once, beside the core's copy, so a new tab still opens inside the click's activation.
       const probe = sender.probe();
@@ -121,7 +134,8 @@ export function useSendFft({ plotHost, figure, resolvedTraces, activeTrace, xUni
       const p = {
         trace: tr.config.label,
         range: t(rr === 'view' ? 'plotter.send.viewShort' : 'plotter.send.allShort'),
-        samples: countText(build.count),
+        // Every sample (O1d-1) unless the payload says it was reduced.
+        samples: build.payload.reduction.kind === 'none' ? t('plotter.send.every', { n: countText(build.count) }) : countText(build.count),
         // The payload's rate is in Hz on a time axis (buildFftHandoff converts), else per X unit.
         rate: rateText(build.sampleRateHz * (secondsPerUnit(xUnit) ?? 1), xUnit, fmt),
       };

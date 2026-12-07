@@ -3,8 +3,18 @@
 
 import type { ColumnInfo, ParsedDataset, SignalDef, SignalKind } from '../types';
 import { analyseTimeGrid } from './timegrid';
+import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
 
-export const MAX_ROWS = 1 << 21; // 2,097,152 rows safety cap for smooth browser memory
+/**
+ * Rows of one column the FFT tool keeps: the plotter's byte budget (1.5 GiB) at 8 bytes a value (O1d-1; it was
+ * 2 097 152 before). A file with more columns may keep `maxRowsFor(columns)` rows.
+ */
+export const MAX_ROWS = Math.floor(MAX_ARRAY_BYTES / 8);
+
+/** The rows a file of `columns` Float64 columns may keep within the byte budget. */
+export function maxRowsFor(columns: number): number {
+  return Math.floor(MAX_ARRAY_BYTES / (8 * Math.max(1, columns)));
+}
 export const MAX_COLS = 512;
 export const MAX_CELL_LEN = 256;
 
@@ -399,7 +409,7 @@ export function parseNpyDataset(buffer: ArrayBuffer, name: string, id: string): 
 
   const rows = dims[0];
   const colsCount = dims.length === 2 ? dims[1] : 1;
-  if (rows > MAX_ROWS || colsCount > MAX_COLS) {
+  if (rows > maxRowsFor(colsCount) || colsCount > MAX_COLS) {
     throw new Error(`Array shape (${rows} × ${colsCount}) exceeds safety limits.`);
   }
 
@@ -501,7 +511,7 @@ export function parseWavDataset(buffer: ArrayBuffer, name: string, id: string): 
 
   const bytesPerSample = bitsPerSample / 8;
   const frameBytes = bytesPerSample * numChannels;
-  const totalFrames = Math.min(MAX_ROWS, Math.floor(dataSize / frameBytes));
+  const totalFrames = Math.min(maxRowsFor(numChannels), Math.floor(dataSize / frameBytes));
   if (totalFrames < 2) throw new Error('WAV file contains fewer than 2 samples.');
 
   const cols = Array.from({ length: numChannels }, () => new Float64Array(totalFrames));
@@ -588,7 +598,7 @@ export function parseSpiceRawDataset(buffer: ArrayBuffer, name: string, id: stri
   }
 
   const nVars = Math.min(MAX_COLS, Number(nVarsMatch[1]));
-  const nPts = Math.min(MAX_ROWS, Number(nPtsMatch[1]));
+  const nPts = Math.min(maxRowsFor(nVars), Number(nPtsMatch[1]));
   if (nVars < 1 || nPts < 2) throw new Error('SPICE .raw file has insufficient variables or points.');
 
   const varNames: string[] = [];

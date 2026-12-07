@@ -1,14 +1,14 @@
-// O1b: what Send to FFT sends (the data core's `sendPlan` against the payload `fftHandoffJob` builds), its words, the
-// popover rule and the session's range choice.
+// O1b: what Send to FFT sends (the data core's `sendPlan` against the payload `fftHandoffJob` builds; O1d-1: every
+// sample, or decimated to `reduceTo`), its words, the popover rule and the session's range choice.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { arrayAxis, makeTrace } from './traceData';
 import { uniformAxis, type TimeAxis } from './data/timeAxis';
 import { formatEng, type ResolvedTrace, type TraceConfig } from './types';
 import { analysisJob } from './worker/analysis';
-import { fftHandoffJob } from './worker/exportJobs';
+import { fftHandoffJob, sendPlanOf } from './worker/exportJobs';
 import { countText, loadSendRange, needsSendChoice, planFromSpan, rateText, saveSendRange, secondsPerUnit, sendSummaryParams, SEND_RANGE_KEY, type SendPlan } from './sendFft';
-import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../waveforms/handoff';
+import type { FftHandoffBuild } from '../waveforms/handoff';
 import { en, nb } from '../ui/i18n/plotterSend';
 import { handoffNote, siText } from '../fft/data/handoff';
 
@@ -26,7 +26,7 @@ function trace(axis: TimeAxis, values: Float64Array, xOffset = 0): ResolvedTrace
 
 const plan = (tr: ResolvedTrace, range: [number, number] | null) =>
   run(analysisJob({ key: { kind: 'sendPlan', traceId: 't', dataRev: 0, range }, trace: tr })) as SendPlan | null;
-const build = (tr: ResolvedTrace, range: [number | null, number | null], unit = 's') => run(fftHandoffJob(tr, range, unit)) as FftHandoffBuild;
+const build = (tr: ResolvedTrace, range: [number | null, number | null], unit = 's', reduceTo: number | null = null) => run(fftHandoffJob(tr, range, unit, reduceTo)) as FftHandoffBuild;
 
 test('sendPlan: count, ends and rate equal the payload fftHandoffJob builds (uniform, sampled, offset, capped)', () => {
   // A uniform 1 MS/s axis of 10 000 samples, sent in view and whole.
@@ -53,14 +53,29 @@ test('sendPlan: count, ends and rate equal the payload fftHandoffJob builds (uni
   assert.equal(ps.sent, bs.count);
   assert.ok(Math.abs(ps.rate - bs.sampleRateHz) / bs.sampleRateHz < 1e-9);
   assert.equal(ps.resampled, true);
-  // More than 65 536 samples: capped and resampled, the rate over the same span.
-  const big = trace(uniformAxis(0, 1e-6, 200_000), new Float64Array(200_000));
+  // More than 65 536 samples (O1d-1): every one is sent as it is stored, Float32 kept as Float32.
+  const bigV = new Float32Array(200_000).map((_, i) => Math.sin(i / 3));
+  const big = trace(uniformAxis(0, 1e-6, 200_000), bigV as unknown as Float64Array);
   const pb = plan(big, null)!;
   const bb = build(big, [null, null]);
-  assert.equal(pb.sent, MAX_HANDOFF_SAMPLES);
-  assert.equal(bb.count, MAX_HANDOFF_SAMPLES);
-  assert.equal(pb.inRange, 200_000);
-  assert.ok(pb.resampled && Math.abs(pb.rate - bb.sampleRateHz) / bb.sampleRateHz < 1e-9);
+  assert.equal(pb.sent, 200_000);
+  assert.equal(bb.count, 200_000);
+  assert.ok(bb.payload!.samples instanceof Float32Array && bb.payload!.samples.every((v, i) => v === bigV[i]));
+  assert.deepEqual(bb.payload!.reduction, { kind: 'none' });
+  assert.ok(!pb.resampled && Math.abs(pb.rate - bb.sampleRateHz) / bb.sampleRateHz < 1e-9);
+  // Reduced to at most 65 536 by decimation: the plan's count, factor and rate equal the payload's.
+  const pr = sendPlanOf(big, null, 65_536)!;
+  const br = build(big, [null, null], 's', 65_536);
+  assert.equal(pr.sent, br.count);
+  assert.equal(br.count, 50_000); // ×4: 200 000 / 65 536 = 3.05, and ×3 would leave 66 667
+  assert.deepEqual(pr.reduction, br.payload!.reduction);
+  assert.equal(br.payload!.reduction.kind, 'decimated');
+  assert.ok(Math.abs(pr.rate - br.sampleRateHz) / br.sampleRateHz < 1e-9);
+  // A gap (NaN) is held at the last finite value and counted.
+  const gap = new Float64Array(100).map((_, i) => (i === 40 ? Number.NaN : i));
+  const bg = build(trace(uniformAxis(0, 1, 100), gap), [null, null]);
+  assert.equal(bg.payload!.filled, 1);
+  assert.equal(bg.payload!.samples[40], 39);
   // A range with no samples.
   assert.equal(plan(u, [5, 6]), null);
   assert.equal(planFromSpan(0, 0, 1, true), null);
@@ -85,8 +100,17 @@ test('send words: rate in S/s on a time axis, S/<unit> otherwise, grouped counts
   assert.equal(siText(999_999.9, 'S/s'), '1 MS/s');
   assert.equal(siText(0.019999, 's'), '20 ms');
   assert.equal(siText(3.6e-3, 's'), '3.6 ms');
-  const note = handoffNote({ sendId: 'x', createdAt: 0, sourceLabel: 'b', unit: 'V', sampleRateHz: 999_999.9, samples: new Float64Array(12_800), info: { trace: 'b', range: 'view', from: 3.6e-3, to: 0.016399, xUnit: 's', inRange: 12_800 } });
-  assert.deepEqual(note, { range: 'view', params: { trace: 'b', from: '3.6 ms', to: '16.4 ms', samples: '12 800', rate: '1 MS/s' }, resampledFrom: null });
+  const base = { sendId: 'x', createdAt: 0, sourceLabel: 'b', unit: 'V', sampleRateHz: 999_999.9, samples: new Float64Array(12_800), filled: 0, info: { trace: 'b', range: 'view' as const, from: 3.6e-3, to: 0.016399, xUnit: 's', inRange: 12_800 } };
+  const note = handoffNote({ ...base, reduction: { kind: 'none' } });
+  assert.deepEqual(note, { range: 'view', kind: 'none', params: { trace: 'b', from: '3.6 ms', to: '16.4 ms', samples: '12 800', rate: '1 MS/s', factor: '1', n: '12 800' }, filled: null });
+  assert.equal(handoffNote({ ...base, reduction: { kind: 'decimated', factor: 160 }, filled: 3 }).kind, 'decimated');
+  assert.equal(handoffNote({ ...base, reduction: { kind: 'decimated', factor: 160 }, filled: 3 }).filled, '3');
+  assert.equal(handoffNote({ ...base, reduction: { kind: 'resampled', factor: 1 } }).kind, 'resampled');
+  assert.equal(handoffNote({ ...base, reduction: { kind: 'resampled', factor: 4 } }).kind, 'resampledDecimated');
+  // The words say "every sample" by default (EN and NB).
+  assert.match(en['plotter.send.tipAll'], /every sample/);
+  assert.match(nb['plotter.send.tipAll'], /alle punktene/);
+  assert.equal(en['plotter.send.every'].replace('{n}', '20 000'), 'all 20 000');
   assert.deepEqual(Object.keys(nb).sort(), Object.keys(en).sort());
   for (const k of Object.keys(en) as (keyof typeof en)[]) {
     const vars = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();

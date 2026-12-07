@@ -14,6 +14,8 @@ import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj }
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
 import { RECENT_LIMITS } from '../storage/recent';
 import { RAW_SAMPLE_TYPES, type BadLinePolicy, type ByteOrder, type Delimiter, type RawSampleOptions } from '../../waveforms/stream';
+import { MAX_HANDOFF_SAMPLES } from '../../waveforms/handoff';
+import { MIN_REDUCE_TO } from '../../waveforms/decimate';
 import {
   ANALYSIS_KINDS,
   EXPORT_FORMATS,
@@ -391,6 +393,7 @@ export function checkRequest(raw: unknown): Checked<Request> {
         traceId: s.id('traceId') ?? '',
         range: ok ? [range[0] as number | null, range[1] as number | null] : [null, null],
         xUnit: s.str('xUnit', WORKSPACE_LIMITS.maxLabel),
+        reduceTo: own(o, 'reduceTo') === null || own(o, 'reduceTo') === undefined ? null : s.num('reduceTo', MIN_REDUCE_TO, MAX_HANDOFF_SAMPLES),
       };
       return done(s, msg);
     }
