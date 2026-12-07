@@ -1,0 +1,32 @@
+# FFT tool: security
+
+The plotter's [security.md](../plotter/security.md) covers the readers (`lib/waveforms/`, its I1–I6), the export
+escaping (X1–X5) and the Send to FFT channel and store (M3); once A3 and E1 are done this tool uses that code, so those
+rows apply here unchanged. This file lists what is the FFT tool's own.
+
+## 1. Trust boundaries
+
+| Input | Today | Rule |
+|---|---|---|
+| Files and pasted text | own parsers for text, NPY, WAV, SPICE (E20–E24) | only `lib/waveforms/` readers (D12): byte budgets, caps, streamed, errors with line and column |
+| Settings link `#s=` | 4 KiB, base64url, prototype keys stripped, allow-lists (solid) | kept; everything new in the link passes the same `sanitizeSetup`-style checks |
+| `?fs=&f0=&n=` from `/simsetup/main` | read on mount | numbers checked against the limits module (E39) |
+| Saved presets in `localStorage` (`fft:presets`) | only id and name checked; the setup is spread into the analysis (**E38**) | every stored setup through the same sanitiser as the link; unknown or out-of-range fields dropped with a note; read once into `ys.fft.*` |
+| Autosave (IndexedDB, new in U1a) | — | the plotter's L1–L4: versioned records, checked on read, a bad record skipped and reported, never trusted as code |
+| Plotter sends (`?handoff=`, channel, IndexedDB) | checked like a file import (`fftChannel.ts`, `checkHandoffFull`) | kept |
+| Worker messages | posted by the page only | checked by a `checkRequest`-style validator (types, sizes, ids), as the plotter's M1–M2 |
+
+## 2. Outputs
+
+- Exports through the plotter's scene exporters and their escaping (SVG text, TikZ and LaTeX special characters,
+  Python string literals in the matplotlib script, CSV formula injection guarded by a leading apostrophe).
+- Results exports (CSV, JSON, LaTeX, Markdown, the report) escape dataset names, column names and notes the same way;
+  the current `lib/fft/export/results.ts` is checked against the plotter's escape tests in S1 and moved onto
+  `lib/plotter/escape.ts` in E2.
+- Nothing leaves the device: no request outside the site (the harness checks every page load and export).
+
+## 3. Checks (S1, then every step)
+
+`npm run check` adds: hostile presets (unknown window, N = 1e12, strings, prototype keys), hostile links, hostile
+autosave records, hostile worker messages, and the escape tests on names with `<`, `&`, `\`, `%`, `"`, `=`, newlines.
+`npm run ui` checks that no request leaves the origin during the scripted session and every export.

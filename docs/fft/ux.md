@@ -1,0 +1,88 @@
+# FFT tool: interaction rules
+
+The plotter's [ux.md](../plotter/ux.md) applies (D17): §1 principles, §2 tools, §3 keys, §4 undo, §5 opening data,
+§6 start screen, §10 touch, §11 accessibility. This file adds what a spectrum needs and where this tool differs.
+
+## 1. Principles
+
+1. **No forced modes** (R7): Auto window, Welch for long records, fs from the file, N fitted to the record and the
+   unit chosen by the data are defaults shown as chips with the reason and a one-click way back, remembered once the
+   visitor chooses; each is an undo entry.
+2. **The visitor's settings survive** opening files, switching datasets, reloads (D18, D21).
+3. **A wheel never pans or zooms without a modifier** (R8): plain wheel scrolls the panels, or shows the hint over
+   the plot as the plotter does.
+4. **Nothing is computed while typing** (D19).
+
+## 2. Fields
+
+- Number fields keep a draft; Enter, Tab, blur or a step button commit; Escape restores the last value.
+- They take SI prefixes and exponents: `50M`, `50e6`, `1.25 GS/s`, `12.5k`, `-3 dBFS` where the unit allows.
+- A value out of range shows an inline message with the limit and keeps the last good value; a value the engine cuts
+  (segments, overlap, CZT points) says so beside the field (E39).
+- Every commit is one undo entry with a label ("fs: 50 MHz → 125 MHz").
+
+## 3. Undo
+
+The plotter's §4 with these entries: setup, signal, plot choices, markers, cursors placed or moved (a drag is one
+entry), datasets added or removed (their samples kept until no entry refers to them). The view (zoom, pan, Fit, Zoom
+to tone) is in the zoom history (Back, Forward). Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, the toolbar's buttons with the label
+in the tooltip, no toasts.
+
+## 4. The plot
+
+- **Tools** (the plotter's §2): Pointer (hover, click a marker), Zoom box, Pan (also Space-drag), Cursor.
+- **Wheel:** Ctrl+wheel zooms X about the pointer, Shift+wheel pans X, Alt+wheel zooms Y; two fingers pan and pinch
+  on touch (§7).
+- **Hover** snaps to the highest bin in the pointer's pixel column (E28), shows the frequency and level as badges on
+  the axes, and names the nearest marked component ("H3 at 37.5 kHz, −94.1 dBc").
+- **Fit** (R key) shows the whole span; **Zoom to tone** (T) ±32 bins around f₀; **Zoom to band** fits the analysis
+  band.
+- Double click on the plot is Fit; a double click on an axis types its limits.
+
+## 5. Cursors and markers (U3)
+
+- **Cursors A and B** (C places A, Shift+C places B, at the pointer; drag to move; arrows step one bin, Shift ten).
+  The dock's Cursors tab and the status line show f, level, Δf, ΔdB, and between them: band power, integrated noise
+  (V rms), mean density, and the SNR over that band.
+- **Peak search:** P jumps the active cursor to the highest peak in view, N to the next lower peak, Shift+N to the
+  next higher; harmonics and spurs are reachable with the same keys in their table order.
+- **Markers:** f₀, harmonics and the largest spur are automatic; any peak can be pinned (click a hover badge or press
+  M), named, and removed; pinned markers are saved with the session and exported.
+- **Measurement chips** along the plot's bottom for the shown metrics and the cursors' band; a chip opens its row in
+  the results or the dock (the plotter's U4b).
+
+## 6. Opening data (X1)
+
+The plotter's §5–§6: drop anywhere on the page, Ctrl+O, Ctrl+V (pasted text or a file), the start screen with Continue,
+recent files with spectrum thumbnails, the examples; RTB pairs by dropping both files or picking the missing one from
+the error card. Errors name the file, line and column and offer the fixes the plotter's readers offer.
+
+## 7. Touch (U5)
+
+The plotter's §10: two fingers pan and pinch (axis-locked within 20°), one finger the active tool, long press places
+cursor A, double tap Fit; the readout as badges on the axes as with a mouse.
+
+## 8. Keys (X2)
+
+One key table (`lib/fft/keys.ts`, the plotter's `keys.ts` shape) that the tooltips, the shortcut sheet (?), the site
+palette and the handlers read:
+
+| Key | Action |
+|---|---|
+| Ctrl+O, Ctrl+V | open, paste |
+| Ctrl+Z, Ctrl+Shift+Z | undo, redo |
+| R / T / B | Fit / Zoom to tone / zoom Back (Shift+B Forward) |
+| 1–5 | Spectrum, Time, Harmonics, Window, Integrated noise |
+| C, Shift+C | cursor A, cursor B |
+| P, N, Shift+N | highest peak, next lower, next higher |
+| M | pin a marker at the active cursor or the hovered peak |
+| E | Export dialog |
+| Ctrl+K | the site palette with this tool's commands |
+| ? | shortcut sheet |
+
+## 9. Accessibility (U6)
+
+The plotter's §11: visible focus on every stop, the tab order toolbar → Data & Setup → plot → Results → dock → status
+line; the plot is a tab stop whose arrows move the active cursor; a text alternative listing the tone, the metrics and
+the harmonics; a polite live region for the cursor readout at most once a second; dialogs take and give back focus and
+close on Escape (P39); axe-core with no serious or critical issue in every state of the screenshot matrix.

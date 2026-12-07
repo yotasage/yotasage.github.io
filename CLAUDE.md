@@ -206,6 +206,14 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `lib/waveforms/`), `modules-engine.md` (data, render, worker, storage) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
   `lib/waveforms/` is shared with the FFT tool. Feature freeze until the plan's U6. Checks will live in
   `scripts/harness/plotter/` (S1).
+- FFT & Spectrum Analyzer (`pages/fft/main.tsx`; plan written and answered 2026-12-07): [docs/fft/plan.md](docs/fft/plan.md)
+  (goal: the numbers are right first, then speed, the plotter's studio design and interaction rules, first minute,
+  exports; decisions, owner answers, status), `findings.md` / `findings-page.md`, `accuracy.md` (accuracy budgets
+  against numpy/scipy and MATLAB), `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`,
+  `milestones.md`, `research.md`. It runs **in parallel with the INL & DNL analyser** (owner, 2026-12-07): its work is
+  on the branch `fft` in the separate git worktree `E:\repos\yotasage-fft` (dev port 3030, harness 3029), never in
+  the main folder. Shared DSP goes to `lib/dsp/` (used by the FFT tool, the plotter and the INL & DNL analyser).
+  The owner's DAC signals in `E:\OneDrive - NTNU\MEAS` are test files, read by exact path only.
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -291,6 +299,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/em-sim/](docs/em-sim/plan.md): EM simulation plan (phase 1 done; branch `em-sim`): `plan.md`, `howto.md` (for visitors), `milestones.md`, `engine.md`,
   `later.md`, and the `notes-<step>.md` each step leaves.
 - [docs/smart-calculator/plan.md](docs/smart-calculator/plan.md): Smart Calculator plan (`/calculator/main`), module map, `SmartCalcLayoutV1` JSON schema, and step status (C0–C6).
+- [docs/fft/](docs/fft/plan.md): FFT & Spectrum Analyzer improvement plan (the plotter's treatment), in parts:
+  `plan.md` (index), findings, `accuracy.md`, `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`,
+  `milestones.md`, `research.md`.
 - [docs/plotter/](docs/plotter/plan.md): Plotter & waveform viewer improvement plan (performance, studio UI, UX,
   export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
   `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.

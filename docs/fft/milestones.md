@@ -1,0 +1,286 @@
+# FFT tool: steps
+
+Status lives in [plan.md](plan.md). Size every step by context: one agent stays under about 200k tokens; engine steps
+(framework-free, checked by tests and `npm run check`, no browser) are separate from page steps (build, browser,
+screenshots). Research steps write `docs/fft/notes-<step>.md` (under 10k tokens) and change no product code. Every
+step ends with `npm run verify` and the FFT harness passing (expected failures only where a later step owns them),
+the module map and the findings files updated, and one commit on `fft`. A step that changes `lib/plotter/` or
+`lib/waveforms/` also runs the plotter's `npm run check` and the `npm run ui` areas its module map names.
+
+## Harness
+
+`scripts/harness/fft/` with its own `package.json` (`playwright-core`, `tsx`, `axe-core`; Q2), like the plotter's:
+
+| Command | Runs |
+|---|---|
+| `npm run check` | the accuracy table of [accuracy.md](accuracy.md) §4 against the fixtures and references, the reader equality, security checks, the worker protocol in Node |
+| `npm run ui [base URL]` | `next build`, then browser scripts against `next start` on **3029**: open each fixture, fields, undo, cursors, keys, waits, exports, Send to FFT from the plotter, network and storage checks |
+| `npm run perf` | the budgets of [performance.md](performance.md) §1 as one table |
+| `npm run shots` | the screenshot matrix of [design.md](design.md) §7 |
+| `npm run bench` | the benchmark of [research.md](research.md) §6 |
+| `npm run recheck` | all of the above as one table of every step's "Done when" |
+
+## Phase 0: foundation
+
+### S0: Survey (research; the first step on `fft`)
+
+Read: `CLAUDE.md`, `docs/agent-workflow.md`, this set, `docs/plotter/modules-handoff.md` (the FFT lines),
+`docs/plotter/modules-scene.md`, `modules-engine.md` (render and data core parts), `modules-export.md`, and the files
+the Suspected rows name.
+
+- Settle every **Suspected** row (E37, P11 for High Contrast, P14 on a phone emulation, P32 with two long records).
+- Repeat the page review's measurements on a production build (`next start`): arrival long tasks, plot share, page
+  heights, the 1 M record, hover frame time.
+- **Module map:** write `docs/fft/modules.md` (one line per file with its main exports), starting from the FFT lines
+  of `docs/plotter/modules-handoff.md`, which then point to it. Make `docs/backlog/fft.md`, move BL225, BL228, BL229
+  and BL230 into this plan (recorded in `docs/backlog/done.md`), and update `docs/BACKLOG.md`.
+- **The renderer seam (D15):** how `lib/plotter/scene/` and `lib/plotter/render/` are bound to the plotter's figure
+  types and data core; what an FFT figure builder needs; whether exports and presets work from a scene alone. Write
+  the seam's shape for U2a.
+- **References on the workstation:** Python, numpy and scipy versions; MATLAB and whether the Signal Processing
+  Toolbox is licensed (`matlab -batch "ver"`), by `command -v` and known install paths only (CLAUDE.md: never search
+  the home or OneDrive folders). Port 3029 free.
+- **The owner's DAC signals (Q5, D31):** read `E:\OneDrive - NTNU\MEAS\notes.txt` by its exact path (never list or
+  search the folder) together with `docs/plotter/test-files.md` and `docs/inl-dnl/test-files.md`, and record in
+  `notes-S0.md` which files are DAC signals, their format, length and rate, and which suit a spectrum (an RTB2004
+  capture of a DAC output) or not (a slow multimeter staircase log).
+- List the FFT scripts in `scripts/harness/plotter/` (`ui-fft.mjs`, `ui-fftwindow.mjs`, `ui-fftcoherent.mjs`, the
+  `sendfft` and `waits3` areas) and decide which move to the FFT harness and which stay as the plotter's side.
+
+**Done when:** `notes-S0.md` answers every item; no Suspected row is left; `modules.md` exists and the backlog moves
+are recorded.
+
+### S1: Harness, fixtures and references
+
+Create the harness, `fixtures/generate.mjs` (accuracy.md §3, with truth sidecars), `ref-*.py` (numpy, scipy, the IEEE
+1057 fit) and `ref-matlab.m` (skipped with a note without the toolbox), `docs/fft/test-files.md`, and
+`docs/fft/modules-harness.md`. `npm run check` prints the A-table with today's failures as XFAIL naming their finding
+(E1, E10–E17 at least); `npm run ui` covers today's page with the moved FFT scripts, failing checks marked XFAIL with
+their finding (P8, P22, P25, P29, P30…). Run `npm run perf` once and write the baseline into `notes-S1.md` next to the
+budgets.
+
+**Done when:** all commands run from a clean clone (MATLAB rows skipped with a note where missing); every accuracy
+budget has at least one fixture; the baseline table is in `notes-S1.md`.
+
+### S2: Screenshot matrix and benchmark baseline
+
+`npm run shots` for design.md §7; `notes-S2.md` with the set's path and what looks wrong. The coordinator runs the
+benchmark of research.md §6: the tool's side as scripted sessions, numpy/scipy and MATLAB as scripts, the RTB2004's
+FFT and the vendor tools as counted steps from their manuals.
+
+**Done when:** the shot set exists and the benchmark table in `notes-S2.md` has every task for the tool and each
+alternative, each number labelled timed, counted or checked.
+
+## Phase 1: the numbers are right
+
+### A1: Shared DSP core (engine)
+
+Create `lib/dsp/` (architecture.md §3): FFT plans for every length (smooth lengths mixed-radix, Bluestein cached per
+length for the rest, real input packed, cached twiddles; E3, E4), windows equal to scipy (Chebyshev periodic, E1; I0
+by series, E9), one window-facts module used by metrics and view (E2): `lib/fft/dsp/windowFacts.ts` and its tests (FW1, checked against Harris 1978) **move** to `lib/dsp/` and replace the coarse 256-point figures of `windows.ts`; nothing is rewritten, one limits module (E39, E5), the sliced
+generators. Move the FFT tool and the plotter (`harmonics.ts`, `spectrogram.ts`, `fftSliced.ts`) onto it (E44);
+remove dead code (E45). Welch segment lengths become smooth (E4).
+
+**Done when:** A-WIN, A-FACTS and A-FFT pass; the plotter's `npm run check` and its spectrogram and harmonic areas
+pass; a 2^20 − 1 FFT uses ≤ 3× the memory of a 2^20 one; `npm run verify` passes.
+
+### A2a: Metric definitions and reference behaviour (research)
+
+Read IEEE 1241 and 1057's definitions (from the sources the theory already cites, or general knowledge marked so),
+MATLAB's documentation for `snr`, `sinad`, `thd`, `sfdr`, `toi`, and run `ref-matlab.m` on the fixtures where MATLAB is
+present. Write accuracy.md §2 for real, the auto window rule of D8 (the floor estimate, the needed sidelobe level, β
+from it), the bins rule, the spur rule's margin (D11), and the sine fit's method and limits (record length in the
+worker's budget). Decide the default harmonic count (keep 10, say MATLAB's 6) and how aliased harmonics are labelled.
+
+**Done when:** `notes-A2a.md` gives A2b every rule with its formula and the fixture that checks it.
+
+### A2b: Tone metrics right (engine)
+
+Split `analyze.ts` by stage (architecture.md §8, E43); implement D6–D11 in `lib/dsp/metrics.ts` and `tone.ts`:
+coherence by leakage (E10), the tone's bins from the response and the Auto window (E11), the f0 hint only as the start
+(E12), the spur rule (E13), the noise fill on by default (E14), overlapped harmonics (E15), one tone estimator (E16),
+the sine fit (E17, E19), the Coherent setup search's target leakage (E18), amplitude-correct scaling with the switch
+(E6), dBFS without a full scale labelled right (E7), CZT in every unit with its limits said (E8). New checks: a
+leakage-limited check naming the limit; the conditions of a result as data for the page.
+
+**Done when:** A-SNR-C, A-SNR-NC, A-SNR-W, A-HARM, A-NOSPUR, A-F0, A-SINE, A-DENS, A-LEVEL, A-IMD pass; A-MATLAB passes
+or every difference is in accuracy.md §2; A-PLOTTER passes; `runAnalysis` has no function over 150 lines; no file over
+40 kB.
+
+### A3: Every file through `lib/waveforms/` (engine, then a small page part)
+
+Open files by `streamWaveform` and paste by `loaders.ts` (D12): LTspice and ngspice `.raw` with names (E20, E21),
+decimal commas in whitespace text (E22), errors with line and column (E23, P23), streaming large text (E24), every
+format the plotter reads, RTB pairs from the picker and drop (BL225, R3; the plotter's `pairRtbFiles`) (E25 formats).
+Resample once per dataset and rate with an anti-alias filter (`lib/waveforms/decimate.ts`) and a visible cap (E26).
+Remove `lib/fft/data/parsers.ts`. Page part: the file input takes several files; the error card with line, column and
+fixes (the plotter's).
+
+**Done when:** A-READ and A-RESAMPLE pass; a 100 MB CSV opens without "Invalid string length"; an LTspice `.raw`
+made on the workstation (or the plotter's generated one) opens with its names; an RTB pair opens; `npm run verify`.
+
+### A4: Page bugs (page)
+
+Number fields with a draft and commit, SI and exponents (D19; P29, P30); settings kept across datasets with fs and N
+as chips (D18; P22); presets sanitised (E38); limits said beside fields (E39); the info dialog's focus and Escape
+(P39); the compare overlay's unit (E27); the f₀ sub-line's full text (P16); the Coherent setup button's place (P42);
+the results table on the phone (P35).
+
+**Done when:** typing "50e6" gives 50 MHz with one analysis; retyping N works; opening a file keeps the window and
+band; a hostile preset loads as a sanitised one with a note; the expected failures for these findings pass.
+
+**Checkpoint 1.** The accuracy table is green. The coordinator writes a short note for the owner of what changed in
+the numbers (with before and after on the fixtures). The work does not wait.
+
+## Phase 2: never stutters
+
+### P1: Analysis in the worker (engine P1a, page P1b)
+
+P1a: the worker's dataset store (records once, 32/64-bit), the protocol (architecture.md §4) with request checks,
+results with one transferred power array and units on request (E33), sliced jobs with cancel (E34), the thread by
+work (E35), one pass for stats, clip and the time plot, a copy only with non-finite samples (E36), the crash
+fallback (E37). P1b: the page on the new client; the first analysis in the worker only (P31); Compare's analyses in the
+worker with the shared setup (P32); every wait through the FFT registry.
+
+**Done when:** B-SETTING, B-WELCH, B-CANCEL, B-LONG, B-MEM, B-START and B-COMPARE pass; A-table still green.
+
+### P2: First-load trim
+
+Exporters, the Theory, the Coherent setup panel, the window view, the Norwegian words and the start screen's
+thumbnails load on first use (the plotter's P5 and the site's P5b).
+
+**Done when:** B-JS passes; `scripts/harness/site/` shows no other route grew.
+
+## Phase 3: consistent
+
+### U1a: Store, undo and autosave (engine)
+
+The store of architecture.md §5 with labelled undo (D20) and gestures, the autosave (D21) with the plotter's storage
+pattern, old presets read once (E38), the link carrying everything but the samples (groundwork for X2). Unit tests as
+the plotter's B2: any sequence of commits then as many undos returns the first state.
+
+**Done when:** the property tests pass; a reload restores the session (`ui` check); `npm run verify`.
+
+### U1b: Studio shell (page)
+
+The shell of design.md §3 with the shared tokens (moved from the plotter, its checks green), Data & Setup and Results
+panels with splitters, the dock, the status line, breakpoints; `FftTool.tsx` split into the store's consumers (P48);
+the four workspaces merged (D22); Compare's empty half gone (P45).
+
+**Done when:** the plot takes ≥ 60 % of 1440×900 with both panels open and ≥ 75 % closed; every setting reachable
+(an inventory as the plotter's U2a, `ui-onehome.mjs`-style check); the shots look right in all themes.
+
+### U2a: The spectrum on the plotter's renderer (engine)
+
+The seam S0 described (D15), the FFT figure builder (architecture.md §6): series reduced per pixel column with peaks
+kept in log and linear X, markers placed without overlap, floor lines, the window views of FW1/FW2 ported, words
+through the translator (D25), themes from the site theme (P11), ticks (P12). Remove `lib/fft/plot/engine.ts` and
+`windowSpecs.ts` once every view is drawn.
+
+**Done when:** every view of today draws through the scene (a check per view compares series and markers with the
+old engine's specs before removal); the plotter's golden render tests still pass.
+
+### U2b: Zoom, pan and hover (page)
+
+The plotter's view model and gestures (D17; P8), Ctrl/Shift/Alt wheels, Fit, Zoom to tone and to band (R5), the zoom
+history, hover with peak snap and badges outside React (P14, E28), legend drag and hide (P15), touch pan and pinch
+(P13); `PlotStage.tsx` split (P49).
+
+**Done when:** B-PAN and B-HOVER pass; hover on a 2^20 spectrum reads the tone's peak bin; the wheel without a
+modifier never zooms.
+
+### U3: Cursors and markers (page, with a small engine part)
+
+ux.md §5: cursors A and B with Δ, band power, integrated noise, mean density and SNR over a band (the worker's
+`bandPower`), peak search keys, pinned markers saved and exported, measurement chips (P9).
+
+**Done when:** each cursor number equals the engine's value on the fixtures (band power of `noise-white` within 0.05
+dB of truth); cursors and markers survive reload and undo.
+
+### U4: One home per control (page)
+
+The results rail and chips (D23; P1, P17), conventions in words (P6), one coherence home (P2), one presets home (P3),
+checks with a fix button (P18), one SI formatter with significant-figure rules (P19), one vocabulary (P7), shared
+fields (P50).
+
+**Done when:** the inventory check finds each setting and each metric in one place; no developer code shown on the
+page.
+
+### U5: Phone layout and touch (page)
+
+design.md §5 and ux.md §7 (P13, P34–P36); the Shape legend at phone width (R5).
+
+**Done when:** the plot takes ≥ 60 % of 390×844 on arrival; all targets ≥ 40 px; B-PHONE passes.
+
+### U6: Accessibility, High Contrast, EN and NB (page)
+
+ux.md §9 (P37, P38, P40), every visible word and canvas word translated (P41, D25), `fft.ts` split by area (P49),
+the Theory prose in the words files, High Contrast checked by contrast ratios as the plotter's U6b.
+
+**Done when:** axe-core finds no serious or critical issue in any state of the matrix; `check:repo` parity passes with
+no English-only string left (a check for JSX text added to the harness); the matrix in NB looks right.
+
+**Checkpoint 2.** The benchmark runs again; the work does not wait.
+
+## Phase 4: the first minute
+
+### X1: Start screen and opening files (page)
+
+ux.md §6: the start screen (Continue, drop zone, Open, Paste, recent files with thumbnails, examples with thumbnails,
+formats in one line, "Files stay on this device"), drop anywhere, Ctrl+O and Ctrl+V (P20, P21, P46); error cards
+(P23).
+
+**Done when:** a scripted first visit opens a file in two actions; the examples and recent files open in one.
+
+### X2: Keys, link and automatic choices (page)
+
+The key table (ux.md §8; P43), the commands in the site palette, the shortcut sheet; the settings link reproducing
+the analysis (P27); automatic choices as chips remembered once chosen (P28, R7).
+
+**Done when:** every key in the table works from anywhere on the page; a link opened in a new tab with the same file
+shows the same numbers.
+
+## Phase 5: export
+
+### E1: Figures through the plotter's exporters
+
+SVG, PDF with embedded fonts, PNG, TikZ and matplotlib from the scene (E29–E32), the publication presets with the 8 pt
+rule, one Export dialog with a live preview (P4), the conditions caption (P17, D24); `lib/fft/plot/exporters.ts`
+removed; a parity matrix as the plotter's E2d.
+
+**Done when:** the parity matrix has no "none" row for a view this tool draws; B-EXPORT passes; an IEEE one-column PDF
+has no text under 8 pt and every Greek letter and unit right.
+
+### E2: Results and the report
+
+Results exports and a one-page measurement report (figure, metrics with conditions, checks, harmonics, spurs) from one
+model; escaping through the plotter's (security.md §2).
+
+**Done when:** A-EXPORT passes; the report opens as PDF and HTML.
+
+**Checkpoint 3.** Benchmark; the owner uses the tool. The work does not wait.
+
+## Phase 6: new features (Q4: all approved, in this order)
+
+| Step | What | Why |
+|---|---|---|
+| N1 | Integer decimation with an anti-alias filter in the setup and the Coherent setup panel, coherent setups counted at fs/D, the filter's passband ripple and stopband said (BL228, R4) | at 1.25 GS/s a 50 kHz tone has 25 000 samples a period |
+| N2 | Compare as overlays in the same plot with one shared setup (or per-row setups said plainly), a difference trace, a remove button, the compare table in the dock (P44) | today's rows are not comparable |
+| N3 | Complex input (I/Q from two columns, Tek IQ, `.npz` complex) and a two-sided spectrum (E25) | SDR and RF captures |
+| N4 | Averaging modes over Welch segments and captures: RMS, peak hold, min hold, exponential; spur table over averages | noise and intermittent spurs |
+| N5 | ADC sweeps across files: the same setup over many captures, SNR/SINAD/SFDR against input level or frequency as a table and a plot | ADC characterisation |
+| N6 | Phase noise from a tone (dBc/Hz against offset, log-spaced) and integrated jitter over a band | clocks and ADC aperture |
+| N7 | Multitone and two-tone details: NPR, IMD across tone pairs, OIP3 against level | RF linearity |
+| N8 | Spur hunting: a spur table with harmonic relations named (k·f0 ± m·fs, interleaving, clock mixing) | finding where a spur comes from |
+| N9 | Theory linked from each number's "i", a teaching mode (the plotter's TeachingCallout), Theory sections per metric (P47) | learning |
+| N10 | Links between tools: Open in Plotter (the time record), a sine capture to the INL & DNL analyser's histogram test (its L11), the Simulation setup calculator's coherent setup as the same core | one workbench (BL207) |
+
+## Release
+
+### R1: Release
+
+The page's status note (what works, what is checked and how; CLAUDE.md's friendly words), `docs/fft/howto.md` for
+visitors, the README entry, a CLAUDE.md section like the plotter's (where code lives: the module map), the Open Graph
+image remade, the final benchmark.
+
+**Done when:** `npm run recheck` is green; the benchmark meets research.md §6's bar.

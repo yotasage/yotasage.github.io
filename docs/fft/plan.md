@@ -1,0 +1,181 @@
+# FFT & Spectrum Analyzer: plan
+
+| | |
+|---|---|
+| Page | `/fft/main` (`pages/fft/main.tsx`), live since 2026-11-27 (`f32c8c9`) |
+| Branch | `fft`, made from `main` at `b2d0858`, checked out in its own folder `E:\repos\yotasage-fft` (a git worktree), so it runs beside the INL & DNL analyser's session in `E:\repos\yotasage.github.io` without sharing a working tree (Q1). The docs and the work are on `fft`; one commit per step, explicit paths, no push |
+| Written | 2026-12-07 by the coordinator (Claude Code, Opus 5.5) from the owner's request "the FFT tool gets the same kind of treatment as the plotter did" (backlog BL229), two independent reviews of the code made for this plan (engine and page, [research.md](research.md) §3), and the plotter's plan as the model (`docs/plotter/`) |
+| Status | Plan written and answered (Q1–Q5, 2026-12-07, "Owner answers"). Each step's state is in "Phases and status" |
+
+**How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
+said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
+it) or **Proposed** (waits for the owner or for a step's research); all are in [decisions.md](decisions.md). Facts carry
+a label: **Verified** (read in the code on 2026-12-07 at `b2d0858`, with `file:line`), **Measured** (run in Node, Python
+or Edge on 2026-12-07 by a reviewer, with the numbers), **Suspected** (seen but not confirmed; S0 settles it),
+**General knowledge** (confirm in the named step before relying on it). Every finding is in [findings.md](findings.md)
+(engine, E1–E45) and [findings-page.md](findings-page.md) (page, P1–P51) with the step that fixes it.
+
+## Goal
+
+An FFT and spectrum analyser that an engineer chooses over a numpy/scipy script, MATLAB's `snr`/`sinad`/`pwelch`, an
+oscilloscope's FFT or a vendor's ADC evaluation software, because it gives **the right number faster** and shows why.
+In this order:
+
+1. **The numbers are right.** Every figure of merit (SNR, SINAD, ENOB, SFDR, THD, noise density, IMD) agrees with an
+   independent computation on signals whose answer is known, for every window and for coherent and non-coherent
+   records, or the page says plainly why it cannot. Measured by the budgets in [accuracy.md](accuracy.md). Today it
+   does not: a 96 dB tone reads 74.8 dB when it is 1e-4 cycles off coherent, and 35 dB with a Hann window (E10, E11).
+2. **It never stutters.** Typing, changing a setting, panning and hovering stay smooth on 10 M-sample records, and a
+   newer setting cancels a running analysis. Measured by [performance.md](performance.md).
+3. **It is consistent.** Every control has one home, one look and one behaviour, in the plotter's studio design
+   language and interaction rules, so moving between the two tools (Send to FFT) feels like one program.
+   [design.md](design.md), [ux.md](ux.md).
+4. **The first minute is good.** Opening a file is effortless, the first spectrum already looks finished and can be
+   measured with cursors, and exporting gives a publication-ready figure and a report.
+
+The tool has a broad feature set (13 windows, three estimators, five Y units, IMD, interleaving spurs, jitter bound,
+FoMs, a coherent-setup search, a window view, a plotter handoff). It grew in about 25 commits without a plan, a harness
+of its own or independent reference numbers, and that shows as wrong numbers that pass its tests (E40), a plot with no
+zoom or cursors (P8, P9), number fields that cannot be typed into (P29, P30), settings lost on every file (P22) and
+on every reload (P25), and code duplicated with the plotter (E44).
+
+## Owner requirements
+
+| ID | Requirement | Planned in |
+|---|---|---|
+| R1 | The same kind of treatment as the plotter: research, findings, decisions, budgets, design, UX, security, module maps, harness, benchmark, steps (owner, 2026-12-07) | this set |
+| R2 | Carry over what the plotter built and taught: its plot engine and interaction rules, waits, exports, file readers, design language (BL229, owner, 2026-12-07) | D12, D15–D17, A3, U1–U3, E1 |
+| R3 | RTB2000 header and data pairs open in the FFT tool (BL225) | A3 |
+| R4 | Integer decimation with an anti-alias filter in the setup and the Coherent setup panel, so one FFT covers more whole periods (BL228) | N1 |
+| R5 | The window view's leftovers: zoom around the tone, the Shape legend at phone width, the crowded −3 dB label (BL230) | U2, U5 |
+| R6 | Every wait shown with what runs, progress and time left (CLAUDE.md, owner 2026-12-07) | P1, every page step |
+| R7 | No forced modes: anything chosen automatically (window, estimator, Welch, units) is a default with a visible way back and undo (CLAUDE.md) | D8, D17, D18, U1, U4, X2 |
+| R8 | No accidental panning or zooming: every wheel action needs a modifier (the plotter's R7, carried over) | D17, U2 |
+| R9 | Site rules: static export, files never leave the device, phone width, EN and NB, Light/Dark/High Contrast | every step |
+| R10 | Act on both reviews of 2026-12-07 | findings.md, findings-page.md |
+
+## Ground rules (CLAUDE.md applied to this tool)
+
+- **Static export, no server.** Everything runs in the browser, heavy work in a Web Worker.
+- **Files never leave the device.** No uploads, analytics or third-party requests; the harness checks that the page
+  makes no request outside the site.
+- **Self-hosted assets only**; a **licence check** for every new dependency; every new library goes on `/licenses`.
+  The plan expects no new site dependency: the readers, the renderer, the PDF writer and the fonts are the plotter's.
+- **Site rules:** `components/PageHead.tsx`, the home link, the site footer, the home card, the Open Graph image
+  `public/og/fft.png` (remade in R1), EN/NB text with parity (`check:repo`), Light/Dark/High Contrast, phone width.
+- **Text in EN and NB** in `lib/ui/i18n/fft*.ts`. `fft.ts` is 30.8 kB: new words go into new part files
+  (`fftStudio.ts`, `fftMetrics.ts`, `fftTheory.ts`, …) and `fft.ts` is split in U6 before it reaches 40 kB.
+- **Size.** No file over 40 kB, docs included. `engine.ts` (34.3 kB) and `analyze.ts` (32.9 kB) take no growth: a step
+  that touches them splits them first (E43).
+- **Where things go.** Shared DSP in `lib/dsp/` (D4; used by this tool, the plotter and the INL & DNL analyser),
+  the tool's engine in `lib/fft/`, the page in `components/Fft/`, styles in `styles/Fft*.module.css`, the harness in
+  `scripts/harness/fft/` (own `package.json`, `node_modules` ignored), docs in `docs/fft/`. Readers stay in
+  `lib/waveforms/`; a change there runs the plotter's checks too. A change to `lib/plotter/` (shared renderer, scene,
+  exports) runs the plotter's `npm run check` and the areas of its `npm run ui` that the module map names.
+- **Verify** with `npm run verify` and the FFT harness (`npm run check`, `npm run ui`, `npm run perf`) before a step
+  is done. The FFT scripts now in `scripts/harness/plotter/` (`ui-fft*.mjs`, the `sendfft` and `waits3` areas) move
+  or are mirrored in S1; the plotter's harness keeps its own side of Send to FFT.
+- **Test files are made, not collected.** Signals with a known answer are generated (accuracy.md §3); references come
+  from numpy/scipy and, where present, MATLAB. The owner's RTB2004 captures in `E:\OneDrive - NTNU\MEAS\` are read in
+  place by exact path, as `docs/plotter/test-files.md` says, never copied or searched; so are the owner's DAC signals in
+  the same folder (Q5).
+- **Ports.** Dev `3000` is the main folder's; the `fft` worktree's dev server uses **3030**. The harness's `next start` uses **3029** (3021–3026 are the other harnesses', 3028 is the INL
+  & DNL analyser's; S0 confirms 3029 is free).
+- **Commits.** One per step on `fft`, explicit paths, no push, one paragraph of tagged sentences (`ADDED:`,
+  `CHANGED:`, `FIXED:`, `REMOVED:`, `UPDATED:`), ending with the Co-Authored-By line.
+- **The owner does not review code or run checks.** Quality comes from the accuracy budgets against independent
+  computations, the performance budgets and the screenshot matrix.
+- **Do not stop at checkpoints or for small questions** (owner, 2026-12-04, plotter Q13): small questions are decided
+  with the recommended option, recorded in decisions.md and named in the progress message.
+
+## Owner answers (2026-12-07)
+
+| Q | Question | Answer |
+|---|---|---|
+| Q1 | Order against the plotter's last steps and the INL & DNL analyser | **In parallel with the INL & DNL analyser, in a folder of its own on a branch of its own**: the git worktree `E:\repos\yotasage-fft` on `fft` (D30). This plan still runs one step agent at a time itself |
+| Q2 | Harness packages `playwright-core`, `tsx`, `axe-core` in `scripts/harness/fft/` | **Yes** (D27) |
+| Q3 | Studio design or Design System v2 | **The plotter's studio design** (D16); the owner wants the INL & DNL analyser to use it too, and its session was told on 2026-12-07 |
+| Q4 | New features N1–N10 | **All**, in the order of milestones.md phase 6 |
+| Q5 | Real captures to test with | No ADC captures; **the owner's DAC signals are in `E:\OneDrive - NTNU\MEAS`** (D31): read by exact path only, never searched or copied; S0 learns their names from that folder's `notes.txt` (read by its exact path), `docs/plotter/test-files.md` and `docs/inl-dnl/test-files.md` |
+
+## Phases and status
+
+Details and each step's "Done when" are in [milestones.md](milestones.md).
+
+| Step | What | Status |
+|---|---|---|
+| S0 | Survey: settle every Suspected row, the module map moved to `docs/fft/modules.md`, reference tools on the workstation, baseline on a production build (research) | Not started |
+| S1 | Harness `scripts/harness/fft/`, generated fixtures with known answers, Python/MATLAB references, the accuracy and performance tables with today's failures as expected failures | Not started |
+| S2 | Screenshot matrix and benchmark baseline | Not started |
+| A1 | Shared DSP core `lib/dsp/`: FFT for every length, windows equal to scipy, one window-facts module, one limits module; the plotter calls it (engine) | Not started |
+| A2a | Metric definitions and reference behaviour: IEEE 1241, MATLAB, the auto window and exclusion rules (research) | Not started |
+| A2b | Tone metrics right: coherence by leakage, exclusion from the window's response, auto window, noise compensation, one tone estimator, sine fit, SFDR and THD rules, amplitude scaling (engine) | Not started |
+| A3 | Every file through `lib/waveforms/`: LTspice, decimal commas, errors with line and column, streaming, RTB pairs (BL225), resampling once with a filter (engine + small page part) | Not started |
+| A4 | Page bugs: number fields that commit, settings kept across files, presets checked, dialog focus, units on compare overlays | Not started |
+| | **Checkpoint 1: the numbers are right** (accuracy table green; the owner may try it; the work does not wait) | |
+| P1 | Analysis in the worker: arrays held once, results transferred, sliced and cancellable, newest setting wins, Compare in the worker, no double first analysis (engine, then page) | Not started |
+| P2 | First-load trim: exporters, theory, dialogs and NB words on first use | Not started |
+| U1a | State store with labelled undo and redo, autosave of the session (engine) | Not started |
+| U1b | Studio shell: full height, plot fills the window, Inspector, status line, tokens shared with the plotter (page) | Not started |
+| U2a | The spectrum on the plotter's renderer: an FFT figure builder for the scene, ticks, themes, peak-preserving reduction (engine) | Not started |
+| U2b | Zoom, pan, fit, zoom history, modifier wheel, hover outside React, zoom around the tone (page) | Not started |
+| U3 | Cursors and markers: A/B with Δf and ΔdB, band power and integrated noise between cursors, density at a cursor, peak search, pinned harmonic and spur markers, measurement chips | Not started |
+| U4 | One home per control: results rail, conventions in plain words, one coherence home, one presets home, checks with a fix button, one number formatter | Not started |
+| U5 | Phone layout and touch | Not started |
+| U6 | Accessibility, High Contrast, EN/NB complete (canvas words included), `fft.ts` split | Not started |
+| | **Checkpoint 2: consistent and smooth** (benchmark again) | |
+| X1 | Start screen, drop anywhere, Ctrl+O and Ctrl+V, recent files, examples with thumbnails, errors with a fix | Not started |
+| X2 | Keys and palette from one table, a settings link that reproduces the analysis, automatic choices as chips | Not started |
+| E1 | Exports through the plotter's scene: SVG, PDF with embedded fonts, PNG, TikZ, matplotlib, parity matrix; one Export dialog with preview and publication presets; the conditions caption | Not started |
+| E2 | Results exports and a one-page measurement report | Not started |
+| | **Checkpoint 3: benchmark; the owner uses it** | |
+| N1–N10 | New features (all approved, Q4): decimation (BL228), Compare as overlays with a shared setup, complex and I/Q input, averaging and hold modes, ADC sweep across files, phase noise and jitter, two-tone and multitone, spur hunting, theory linked from each number, links to the other tools | Not started |
+| R1 | Release: status note, `howto.md`, README, CLAUDE.md section, Open Graph image, final benchmark | Not started |
+
+## How a step is run
+
+Follow [docs/agent-workflow.md](../agent-workflow.md):
+
+- The main session is the coordinator. One step agent at a time **within this plan**, with the watchdog the workflow
+  describes; the INL & DNL analyser's session runs its own steps beside it (Q1). Every command runs in
+  `E:\repos\yotasage-fft` (absolute paths, or `git -C`), never in the main folder.
+- Shared code (`lib/waveforms/`, `lib/plotter/`, `lib/dsp/`, the studio tokens, `CLAUDE.md`, `docs/BACKLOG.md`) may
+  also change on `inl-dnl`: a step that changes it says so in its commit and its notes, and the coordinator tells the
+  other session (SendMessage) what moved, so the merge into `main` is planned rather than found.
+- Heavy steps split into research (`notes-<step>.md`, under 10k tokens), code (a fresh agent from the brief and the
+  notes) and check. Engine steps (framework-free, checked by tests, no browser) are separate from page steps; give page
+  steps less than seems to fit.
+- A brief names the files to read **from the module map** (`docs/fft/modules.md`, written in S0), never "read
+  everything". Files over 40 kB are read in parts.
+- Every step updates the module map for the files it adds, splits or removes, and the findings it closes.
+- Work left out of a step goes to `docs/backlog/fft.md` (made in S0) with the next free `BL<n>` from
+  [docs/BACKLOG.md](../BACKLOG.md).
+- Budgets are judged with the interleaved A/B timing of agent-workflow.md ("Timing a step against the commit before
+  it"); accuracy budgets are exact checks and need no A/B.
+
+## Start here (prompt for a new session)
+
+> Read `CLAUDE.md` and `docs/agent-workflow.md`, then `docs/fft/plan.md`, `decisions.md`, `milestones.md` and the
+> parts of `findings.md`, `findings-page.md`, `accuracy.md`, `performance.md`, `architecture.md`, `design.md`, `ux.md`
+> and `security.md` that the next step names. You are the coordinator, on the branch `fft` in the worktree
+> `E:\repos\yotasage-fft` (`git worktree add -b fft E:/repos/yotasage-fft main` if missing; never work in the main
+> folder, where the INL & DNL analyser's session works). Set up the watchdog, then run the first step in the status table that is not done, as milestones.md
+> describes, one agent at a time. Do not stop at checkpoints or for small questions: decide, record, continue.
+
+## Files of this plan
+
+- [decisions.md](decisions.md): every decision with its status and reason (D1 and on).
+- [findings.md](findings.md): the engine's findings (E1–E45), labelled, with the step that fixes each.
+- [findings-page.md](findings-page.md): the page's findings (P1–P51), labelled, with the step that fixes each.
+- [accuracy.md](accuracy.md): what "right" means for every number, the references, the signals with known answers and
+  the accuracy budgets (A-…).
+- [performance.md](performance.md): budgets (B-…), fixtures, how they are measured.
+- [architecture.md](architecture.md): the code as it is and the target (shared DSP core, worker, state, renderer).
+- [design.md](design.md): the studio layout for this tool, what it takes from the plotter, the screenshot matrix.
+- [ux.md](ux.md): interaction rules: fields, undo, the plot, cursors, files, keys, touch, accessibility.
+- [security.md](security.md): trust boundaries and checks.
+- [milestones.md](milestones.md): every step with its scope and "Done when".
+- [research.md](research.md): the request, what was read, the two reviews, options considered, alternatives and the
+  benchmark tasks.
+- `modules.md` (S0): the module map, starting from the FFT lines of `docs/plotter/modules-handoff.md`.
+- `test-files.md` (S1): every fixture and reference, how it is made, and where the owner's captures are.

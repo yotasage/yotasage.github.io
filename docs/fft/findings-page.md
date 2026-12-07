@@ -1,0 +1,126 @@
+# FFT tool: findings register, page (P1–P51)
+
+Every problem found on the page (`pages/fft/main.tsx`, `components/Fft/`, `styles/Fft*.module.css`, the words) by the
+page review of 2026-12-07 ([research.md](research.md) §3). The engine's findings are in [findings.md](findings.md).
+The yardstick was the plotter's [design.md](../plotter/design.md) and [ux.md](../plotter/ux.md) and the site rules of
+CLAUDE.md. A step that fixes a finding sets its status to **Fixed (step, commit)**.
+
+**Label:** **Verified** = read in the code; **Measured** = seen or timed in headless Edge against `next dev` at 1440×900
+and 390×844 (touch), with a generated 1 048 576-sample 16-bit WAV for long records (dev-server times are pessimistic;
+S0 repeats them on a production build); **Suspected** = not confirmed. Screenshots were kept in the session's scratch
+folder only; S2 makes the matrix in the repo's harness.
+
+## 1. Information architecture
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P1 | The six headline numbers are shown twice: the KPI strip above the plot and the Figures of Merit table below it, with different sub-lines | Verified | `PlotStage.tsx:205-262`; `ResultsAndChecks.tsx:126-160` | U4 |
+| P2 | Coherence has four entry points that look different: the f₀ KPI badge, "Coherent setup…" by N, "Snap to integer cycles" (changes N silently) and the link to the Simulation setup calculator (`/simsetup/main`) | Verified | `PlotStage.tsx:248-258`; `SetupPanel.tsx:82-92, 127-134, 575-577` | U4 |
+| P3 | The same six presets live in three places with three looks: Starter waveforms in the Data panel, the Examples workspace, "+ preset" chips in Compare | Verified | `DataPanel.tsx:148-162`; `FftTool.tsx:603-622`; `CompareWorkspace.tsx:130-142` | X1, U4 |
+| P4 | Export is split over three rows in three cards (figure, results, compare), with no preview, size, font or preset; "Copy settings link" and "Save setup" sit in the Results card, far from the Setup they save | Verified | `PlotStage.tsx:448-500`; `ResultsAndChecks.tsx:104-245`; `CompareWorkspace.tsx:104-126` | E1, X2 |
+| P5 | Plot settings are spread: Y unit and X scale only on Spectrum, the plot theme (MPL Default/Grid/Dark) apart from the site theme, the Window tab's own controls in the same row; the visible controls change between tabs (54 → 49/46/48) | Measured | `PlotStage.tsx:286-399` | U1b, U4 |
+| P6 | "Conventions & bin rules" (harmonic count, interleave, gain, power, Z ref, five switches) is hidden in a closed `<details>` at the bottom of Setup, yet changes every headline number; the codes shown instead (`snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`) are developer tokens | Verified | `SetupPanel.tsx:432-571` | U4 |
+| P7 | Words drift: the legend says "Mean bin floor", the switch "Mean floor"; "Auto (rectangular)" vs "rectangular"; a Welch analysis is titled "blackman-harris (N = 1,048,576)" with no word Welch or segment length | Measured | screenshots of the first view and the 1 M record | U4 |
+
+## 2. The plot
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P8 | The plot cannot be zoomed or panned: the wheel scrolls the page, drag and double click do nothing, no keys. On a 1 M-sample record the 12.3 kHz tone and its harmonics sit in the left 5 % of a 0–500 kHz axis | Measured | `PlotStage.tsx:411-421` (only mousemove and leave) | U2b |
+| P9 | No cursors or markers of the visitor's own: no Δf/ΔdB, no marker on a chosen spur, no peak search, no band power or integrated noise between two frequencies, no noise density at a frequency; only a hover line under the plot | Verified | `PlotStage.tsx:425-438` | U3 |
+| P10 | The plot takes 39 % of a 1440×900 window (canvas 938×540), capped at 540 px tall whatever the window; the matplotlib-style figure adds its own white frame and margins | Measured | `PlotStage.tsx:120` (`canvasH = max(320, min(540, w·0.62))`) | U1b |
+| P11 | The Dark site theme still draws a white plot (the plot has its own theme select); High Contrast takes the same path | Measured (Dark), Suspected (HC) | `FftTool.tsx:100` | S0, U2a |
+| P12 | Axes: the unit "(Hz)" in the label while every tick repeats "10.00 MHz"; marker labels clip at the right edge and overlap the noise; the hover readout is a text line with no badges on the axes | Measured | first view; `hoverReadout` | U2a, U3 |
+| P13 | Hover works only with a mouse (`onMouseMove`): on a phone there is no readout, tap or pinch | Verified | `PlotStage.tsx:414-420` | U2b, U5 |
+| P14 | Every mouse move sets React state, re-rendering the whole `PlotStage` and redrawing the canvas: 16.5 ms a frame on the 1 M Welch spectrum on the workstation, no long tasks; likely to stutter on a phone | Measured, Suspected (slow devices) | `PlotStage.tsx:106, 146-157, 414-419` | U2b |
+| P15 | No legend control (fixed top right, can cover peaks), no way to hide a series, no grid switch but the theme, no typed Y limits | Verified | `PlotStage.tsx` toolbar | U2b, U4 |
+
+## 3. Results
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P16 | The f₀ KPI sub-line is cut ("Non-coherent · 889…") with no tooltip of the full text | Measured | the 1 M record's screenshot | A4 |
+| P17 | The results do not say in one place which settings produced them (estimator, segments, overlap, band and conventions are missing from the subtitle); an exported figure has no such caption | Verified | `ResultsAndChecks.tsx:108-111` | U4, E1 |
+| P18 | The checks' header is "OK" / "N item(s)" in English only; checks show ids like `C-LEAK` as codes; nothing links a check to the setting that fixes it | Verified | `ResultsAndChecks.tsx:67-99` | U4 |
+| P19 | Precision is fixed per metric (`940.0 mVpk`, `0.0122 %`, `1753.0000 coherent`, DC `-596.0 nV`); the harmonic and spur tables have English headers | Measured | `ResultsAndChecks.tsx:259-295` | U4, U6 |
+
+## 4. First minute
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P20 | No start state: a 12-bit ADC example is analysed at once (good), but a visitor with a file sees someone else's data and must find the small drop zone in the sidebar; it names 5 formats while the picker takes 17 extensions | Measured | `FftTool.tsx:88-92`; `DataPanel.tsx:96-101` | X1 |
+| P21 | Files open only through the sidebar's drop zone or picker: no drop anywhere on the page, no Ctrl+V or Ctrl+O; "Paste data" opens a text area | Verified | `DataPanel.tsx:78-110` | X1 |
+| P22 | **Opening a file, choosing a dataset or loading a preset resets the whole setup** (window, band, conventions) to the dataset's defaults, with no notice and no undo; settings from a shared link are lost the moment the visitor opens a file | Verified | `FftTool.tsx:178-186, 276-282` (`activateDataset` → `setSetup(defaultSetupFor(ds))`) | A4 (D18) |
+| P23 | Read errors show the raw `err.message` (English, no line or column, no fix); the paste fallback is a hard-coded English string | Verified | `FftTool.tsx:316-318, 341-343` | A3, X1 |
+| P24 | Strength: the plotter handoff says what arrived, its range and any dropped datasets, and the receive wait shows name, size and progress | Verified | `FftTool.tsx:137-238, 534-546` | keep (moves to the status line in U1b) |
+
+## 5. State, undo, forced modes
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P25 | Nothing survives a reload: window, plot tab, N and the opened files return to their defaults; the hash is written only by "Copy settings link" | Measured | `FftTool.tsx:404-421` | U1a, X1 |
+| P26 | No undo or redo anywhere; "Snap to integer cycles", typing, a preset or a file change the analysis for good; only the Coherent setup panel has Cancel | Verified | no "undo" in `components/Fft/` | U1a |
+| P27 | The settings link carries the setup, Y unit, X scale and theme but not the dataset or preset, signal mode, columns, gain, offset or plot tab, so a shared link reproduces another analysis | Verified | `FftTool.tsx:404-411`; `settings.ts:43-50` | X2 |
+| P28 | Long records switch to Welch on their own (with the estimator select as the way back), but the choice is undone on every dataset switch; Window "Auto" resolves silently, its result only in the option's text | Verified | `FftTool.tsx:67-84`; `SetupPanel.tsx:163-165` | X2 (D17) |
+
+## 6. Waits and responsiveness
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P29 | **Every keystroke in a number field starts an analysis**, and exponent notation cannot be typed: "50e6" into fs leaves **506 Hz** (the "e" keystroke is not a number and is undone) | Measured | `SetupPanel.tsx:64-75` | A4 (D19) |
+| P30 | **N cannot be retyped:** select all, type "1024", and it stays 8192, since "1", "10", "102" are below 16 and the field snaps back; Start, band and bits behave the same | Measured | `SetupPanel.tsx:94-105` | A4 (D19) |
+| P31 | The first paint runs the analysis on the page in a `useState` initialiser, then the mount effect runs it again in the worker: one 370 ms long task on arrival (dev server) | Measured | `FftTool.tsx:113-115, 249-274` | P1 |
+| P32 | Compare analyses every other dataset on the page in a `useMemo`, with that dataset's defaults instead of the visitor's setup; with long records this blocks the page with no wait shown | Verified, Suspected (blocking) | `FftTool.tsx:444-451` | P1, N2 |
+| P33 | Strength: a 1 M-sample record opens in 0.5 s, analyses in the worker in about 150 ms, and changing the window gives no long task; the wait is shown | Measured | — | keep |
+
+## 7. Phone, keyboard, screen readers, High Contrast, EN/NB
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P34 | At 390×844 the plot starts 2065 px down a 3867 px page, after the whole sidebar: none of the first screen is plot | Measured | — | U5 |
+| P35 | The Figures of Merit table is cut off on the phone (the Value column) | Measured | — | A4 |
+| P36 | 95 of 96 visible controls on the phone are under 32 px in one dimension; the plotter's rule is 40 px | Measured | — | U5 |
+| P37 | The canvas has no role, label or text alternative and cannot take focus; the readout is not a live region | Measured | `PlotStage.tsx:411` | U6 |
+| P38 | The plot tabs use `role=tab` without `tabpanel`, `aria-controls` or arrow keys | Measured | `PlotStage.tsx:269-283` | U6 |
+| P39 | The metric info dialog neither takes the focus nor closes on Escape, and gives no focus back; the Coherent setup panel does all three | Measured | `ResultsAndChecks.tsx:314-350` vs `CoherentSetup.tsx:263-292` | A4 |
+| P40 | The per-dataset compare checkbox has no accessible name | Verified | `DataPanel.tsx:186-192` | U6 |
+| P41 | Much text is English only: KPI and table headers, metric names, "Band f1/f2 (Hz)", "est. bound", grid notes, "Full Nyquist", preset names, canvas legend and axis words, aria-labels, and most of the Theory prose (11 `t()` calls in the file) | Measured | `PlotStage.tsx:205, 248, 267`; `SetupPanel.tsx:52-56, 368, 392`; `ResultsAndChecks.tsx:68, 142, 240, 259-295`; `CompareWorkspace.tsx:152-160`; `TheoryWorkspace.tsx:33-64` | U6 |
+| P42 | In Norwegian the "Koherent oppsett…" button runs out of the Setup card; in English it squeezes "Record length N" onto three lines | Measured | `SetupPanel.tsx:79-92` | A4 |
+| P43 | No keys of the page's own (Ctrl+K is the site palette); the canvas cannot be focused | Measured | no keydown handler in `components/Fft/` | X2 |
+
+## 8. Compare, Examples, Theory
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P44 | Compare overlays spectra with no hover, zoom, own Y unit or legend control, cannot remove a dataset inside the workspace, and analyses every other dataset with its own defaults, so the rows are not comparable | Verified | `CompareWorkspace.tsx:31-197`; `FftTool.tsx:444-451` | N2 |
+| P45 | Compare at 1440 px leaves half the window empty under a 480 px plot | Measured | — | U1b |
+| P46 | Examples is a gallery of the same six presets (P3) with text only, no picture of the spectrum | Measured | `FftTool.tsx:603-622` | X1 |
+| P47 | Theory is one long card of formulas and prose with citations, not linked from the numbers (the "i" buttons open a separate dialog) and mostly English | Verified | `TheoryWorkspace.tsx` | U6 (words), N9 (links) |
+
+## 9. Code health of the page
+
+| ID | Finding | Label | Evidence | Fix in |
+|---|---|---|---|---|
+| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified | `FftTool.tsx:89-118, 560-588` | U1a |
+| P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified | `wc -c` | U1b, U2b, U6 |
+| P50 | Inline styles and one-off sizes, native `<select>`s instead of shared controls | Verified | `SetupPanel.tsx:89, 130`; `PlotStage.tsx:289-320`; `CompareWorkspace.tsx:98` | U4 |
+| P51 | `TheoryWorkspace` builds a new `Bibliography` on every render; `CompareWorkspace` lays the plot out again on every render; the hash is written by `replaceState` but read only on mount | Verified | `TheoryWorkspace.tsx:14`; `CompareWorkspace.tsx:69-81`; `FftTool.tsx:413` | U1a, X2 |
+
+## Facts the steps need (page)
+
+- **Workspaces:** Analyzer, Compare, Examples, Theory (`pages/fft/main.tsx:23-28`) in the site's `ToolHeader` (wide
+  view, theme, EN/NB, Ctrl+K). **Analyzer:** a 330 px sidebar (Data & Signal, Analysis Setup) and a main column (KPI
+  strip of 6, plot card, Diagnostics & Warnings, Figures of Merit); one column under 1040 px.
+- **Plot tabs:** Spectrum, Time domain, Harmonics, Window (Shape / Response, Compare with), Integrated noise.
+- **Controls:** 102 visible at 1440 px (54 in the first view), 97 at 390 px (23 in the first view). Data & Signal 14
+  plus 3 per dataset; Setup 13 plus up to 5 by estimator and window, Conventions 5 fields and 5 switches; plot toolbar
+  5 tabs and up to 7; export row 5; results 15 "i" buttons, 4 exports, setup name and Save, saved presets.
+- **Plot share:** 39.1 % of 1440×900; 0 % of 390×844 on arrival. **Page height:** 1912 px (Analyzer), 949 (Compare,
+  Examples), 1730 (Theory) at 1440; 3867 px at 390.
+- **Interaction:** hover readout (mouse only); automatic markers on f₀, H2–H10 and the worst spur; no zoom, pan,
+  cursors, own markers or legend control; no keys of its own; no undo.
+- **What persists:** saved setups in `localStorage` `fft:presets`; `#s=` only after Copy settings link (read once on
+  mount, applied to the default example); `?fs=&f0=&n=` from `/simsetup/main`; `?handoff=<id>`, IndexedDB and the
+  BroadcastChannel from the plotter. Files, the active dataset, the plot tab and the toggles are lost on reload.
+- **Measured on the dev server:** long tasks on arrival 61, 370, 92, 65 ms; 1 M-sample WAV opened in 0.51 s, Welch
+  by default, about 150 ms in the worker, no long task on a window change; hover redraw 16.5 ms a frame.
