@@ -1,34 +1,47 @@
 /**
- * In-browser waveform hand-off bridge between the Plotter (/plotter/main)
- * and the FFT / Spectrum Analyzer (/fft/main).
- * Uses sessionStorage so waveform samples never leave the user's device.
+ * The payload Send to FFT hands from the Plotter (/plotter/main) to the FFT / Spectrum Analyzer (/fft/main), and its
+ * sliced build in the plotter's data core (O1d-1, milestones-2.md O1 item 7). Every evenly spaced sample in the range
+ * is sent as it is stored (a Float32Array or Float64Array, never a JSON list); samples that are not evenly spaced are
+ * resampled to a uniform grid of as many points (linear interpolation); `reduceTo` reduces the result by decimation
+ * with an anti-alias filter (lib/waveforms/decimate.ts). The samples never leave the device: they travel by
+ * `BroadcastChannel` or IndexedDB (lib/waveforms/fftChannel.ts, handoffStore.ts).
  */
 
-export const FFT_HANDOFF_STORAGE_KEY = 'yotasage:fft-handoff:v1';
+import { MAX_ARRAY_BYTES } from './limits';
+import { decimateSteps, decimationPlan } from './decimate';
+
+export const HANDOFF_VERSION = 2;
+
+/**
+ * The most samples a payload may carry: the plotter's byte budget (1.5 GiB) at 8 bytes, as the FFT tool keeps its
+ * signal in a Float64Array.
+ */
+export const MAX_HANDOFF_SAMPLES = Math.floor(MAX_ARRAY_BYTES / 8);
+/** The fewest samples the FFT tool analyses. */
+export const MIN_HANDOFF_SAMPLES = 8;
+
+export type HandoffSamples = Float32Array | Float64Array;
+
+/**
+ * How the samples were reduced: not at all (every sample in the range), decimated by `factor` with an anti-alias
+ * filter, or resampled to a uniform grid of `from` points (the range's count) and then decimated by `factor` (1: not).
+ */
+export type HandoffReduction =
+  | { kind: 'none' }
+  | { kind: 'decimated'; factor: number }
+  | { kind: 'resampled'; factor: number };
 
 export interface FftHandoffPayload {
-  version: 1;
+  version: 2;
   createdAt: number;
   sourceLabel: string;
   unit: string;
-  /** Sample rate in Hz (estimated or uniform). */
+  /** The rate of `samples` in Hz on a time axis (the X unit converted), else in samples per X unit. */
   sampleRateHz: number;
-  /** Uniformly resampled or original samples (capped safely for sessionStorage). */
-  samples: number[];
-  /** Optional original time vector in seconds when non-uniform. */
-  timeSec?: number[];
-}
-
-export const MAX_HANDOFF_SAMPLES = 65536;
-
-export interface FftHandoffParams {
-  x: Float64Array;
-  y: Float64Array;
-  xUnit: string;
-  sourceLabel: string;
-  unit: string;
-  rangeMin?: number;
-  rangeMax?: number;
+  samples: HandoffSamples;
+  reduction: HandoffReduction;
+  /** Samples that were not finite (gaps) and were held at the last finite value. */
+  filled: number;
 }
 
 export interface FftHandoffResult {
@@ -38,134 +51,147 @@ export interface FftHandoffResult {
   error?: string;
 }
 
-/** What `buildFftHandoff` gives: the result and, when it is `ok`, the payload to store. */
+/** What the build gives: the result and, when it is `ok`, the payload. */
 export interface FftHandoffBuild extends FftHandoffResult {
   payload?: FftHandoffPayload;
 }
 
+/** Seconds per X unit for the time units the payload's rate is converted from (it is in Hz); null for any other. */
+export function secondsPerXUnit(xUnit: string): number | null {
+  switch (xUnit.toLowerCase()) {
+    case 's': return 1;
+    case 'ms': return 1e-3;
+    case 'us':
+    case 'µs': return 1e-6;
+    case 'ns': return 1e-9;
+    case 'ps': return 1e-12;
+    default: return null;
+  }
+}
+
+/** The samples of one trace to send: `values[i0..i1)` at `xAt(i)`, shown as `values · gain + offset`. */
+export interface HandoffSource {
+  values: HandoffSamples;
+  i0: number;
+  i1: number;
+  xAt: (i: number) => number;
+  /** The axis is stored as start and step (else the samples are resampled to a uniform grid). */
+  uniform: boolean;
+  gain: number;
+  offset: number;
+  xUnit: string;
+  sourceLabel: string;
+  unit: string;
+  /** Reduce to at most this many samples by decimation (null or undefined: every sample). */
+  reduceTo?: number | null;
+  /** Clock for `createdAt` (tests). */
+  now?: () => number;
+}
+
+/** Samples copied (and checked finite) per slice (≈ 1–3 ms). */
+const COPY = 1 << 18;
+
+const fail = (error: string): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error });
+
 /**
- * The payload for the FFT tool (pure, so the plotter's data worker runs it, F39): the samples in
- * [rangeMin, rangeMax], resampled uniformly (linear interpolation) when they are not uniform or more than 65 536.
+ * The payload of `src`, sliced (a yield every `COPY` samples or `MACS_PER_SLICE` multiply-adds, so the data core
+ * answers frames between slices). Evenly spaced samples keep their array type; non-finite ones are held at the last
+ * finite value (counted in `filled`).
  */
-export function buildFftHandoff(params: FftHandoffParams): FftHandoffBuild {
-  const { x, y, xUnit, sourceLabel, unit, rangeMin, rangeMax } = params;
-  const n = Math.min(x.length, y.length);
-  if (n < 8) {
-    return { ok: false, count: 0, sampleRateHz: 1, error: 'Need at least 8 samples for FFT analysis.' };
-  }
-
-  let scale = 1;
-  const u = xUnit.toLowerCase();
-  if (u === 'ms') scale = 1e-3;
-  else if (u === 'us' || u === 'µs') scale = 1e-6;
-  else if (u === 'ns') scale = 1e-9;
-  else if (u === 'ps') scale = 1e-12;
-
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const xv = x[i];
-    const yv = y[i];
-    if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
-    if (rangeMin !== undefined && xv < rangeMin) continue;
-    if (rangeMax !== undefined && xv > rangeMax) continue;
-    xs.push(xv * scale);
-    ys.push(yv);
-  }
-
-  if (xs.length < 8) {
-    return { ok: false, count: 0, sampleRateHz: 1, error: 'Selected range has fewer than 8 valid samples.' };
-  }
-
-  const span = xs[xs.length - 1] - xs[0];
-  let outSamples: number[] = ys;
-  let sampleRateHz = 1000;
-
-  if (span > 0) {
-    // Check uniformity; resample uniformly if non-uniform or over storage cap
-    let minDt = Infinity;
-    let maxDt = -Infinity;
-    for (let i = 1; i < xs.length; i++) {
-      const dt = xs[i] - xs[i - 1];
-      if (dt > 0) {
-        if (dt < minDt) minDt = dt;
-        if (dt > maxDt) maxDt = dt;
+export function* fftHandoffSteps(src: HandoffSource): Generator<void, FftHandoffBuild> {
+  const { values, xAt, uniform, gain, offset } = src;
+  const i0 = Math.max(0, src.i0);
+  const i1 = Math.min(values.length, src.i1);
+  const n = i1 - i0;
+  if (n < MIN_HANDOFF_SAMPLES) return fail(n <= 0 ? 'The range holds no samples.' : `The range holds ${n} samples; the FFT needs at least ${MIN_HANDOFF_SAMPLES}.`);
+  // The X ends: the first and last finite X of the range.
+  let a = i0;
+  let b = i1 - 1;
+  while (a < b && !Number.isFinite(xAt(a))) a++;
+  while (b > a && !Number.isFinite(xAt(b))) b--;
+  const x0 = xAt(a);
+  const span = xAt(b) - x0;
+  if (!(span > 0)) return fail('The range has no extent in X.');
+  const plan = decimationPlan(n, src.reduceTo);
+  if (plan.out > MAX_HANDOFF_SAMPLES) return fail(`The range holds ${n} samples, more than the FFT Analyzer takes (${MAX_HANDOFF_SAMPLES}); reduce them first.`);
+  const plain = gain === 1 && offset === 0;
+  const Out = values instanceof Float32Array ? Float32Array : Float64Array;
+  const out: HandoffSamples = new Out(n);
+  let filled = 0;
+  let held = 0;
+  let first = -1;
+  if (uniform) {
+    for (let s = i0; s < i1; s += COPY) {
+      const e = Math.min(i1, s + COPY);
+      const o = s - i0;
+      if (plain) out.set(values.subarray(s, e), o);
+      else for (let i = s; i < e; i++) out[i - i0] = values[i] * gain + offset;
+      for (let k = o, end = e - i0; k < end; k++) {
+        const v = out[k];
+        if (v - v === 0) {
+          held = v;
+          if (first < 0) first = k;
+        } else {
+          out[k] = held;
+          filled++;
+        }
       }
-    }
-    const isUniform = minDt > 0 && maxDt / minDt < 1.05;
-    const targetN = Math.min(MAX_HANDOFF_SAMPLES, xs.length);
-
-    if (isUniform && xs.length <= MAX_HANDOFF_SAMPLES) {
-      sampleRateHz = (xs.length - 1) / span;
-      outSamples = ys;
-    } else {
-      sampleRateHz = (targetN - 1) / span;
-      outSamples = new Array<number>(targetN);
-      let j = 0;
-      for (let i = 0; i < targetN; i++) {
-        const t = xs[0] + (i / (targetN - 1)) * span;
-        while (j + 1 < xs.length - 1 && xs[j + 1] < t) j++;
-        const t0 = xs[j];
-        const t1 = xs[j + 1];
-        const alpha = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
-        outSamples[i] = ys[j] + (ys[j + 1] - ys[j]) * Math.max(0, Math.min(1, alpha));
-      }
+      yield;
     }
   } else {
-    outSamples = ys.slice(0, MAX_HANDOFF_SAMPLES);
+    // Linear interpolation onto n evenly spaced points over the same span (the axis is sorted; an unsorted one is
+    // walked as it is, as before O1d).
+    let j = i0;
+    const step = span / (n - 1);
+    for (let s = 0; s < n; s += COPY) {
+      const e = Math.min(n, s + COPY);
+      for (let k = s; k < e; k++) {
+        const t = x0 + k * step;
+        while (j + 1 < i1 - 1 && xAt(j + 1) < t) j++;
+        const t0 = xAt(j);
+        const t1 = xAt(j + 1);
+        const y0 = values[j] * gain + offset;
+        const y1 = values[j + 1] * gain + offset;
+        const al = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+        let v = y0 + (y1 - y0) * (al < 0 ? 0 : al > 1 ? 1 : al);
+        if (v - v === 0) {
+          held = v;
+          if (first < 0) first = k;
+        } else {
+          v = held;
+          filled++;
+        }
+        out[k] = v;
+      }
+      yield;
+    }
   }
-
+  if (first < 0) return fail('The range holds no finite samples.');
+  // Gaps before the first finite value take that value.
+  if (first > 0) out.fill(out[first], 0, first);
+  const samples = plan.factor === 1 ? out : yield* decimateSteps(out, plan);
+  const sec = secondsPerXUnit(src.xUnit) ?? 1;
+  const rate = ((n - 1) / span / plan.factor) / sec;
+  if (!Number.isFinite(rate) || rate <= 0) return fail('The range gives no finite sample rate.');
+  const reduction: HandoffReduction = !uniform ? { kind: 'resampled', factor: plan.factor } : plan.factor > 1 ? { kind: 'decimated', factor: plan.factor } : { kind: 'none' };
   const payload: FftHandoffPayload = {
-    version: 1,
-    createdAt: Date.now(),
-    sourceLabel,
-    unit: unit || 'V',
-    sampleRateHz: Number.isFinite(sampleRateHz) && sampleRateHz > 0 ? sampleRateHz : 1000,
-    samples: outSamples,
+    version: HANDOFF_VERSION,
+    createdAt: (src.now ?? Date.now)(),
+    sourceLabel: src.sourceLabel,
+    unit: src.unit || 'V',
+    sampleRateHz: rate,
+    samples,
+    reduction,
+    filled,
   };
-
-  return { ok: true, count: outSamples.length, sampleRateHz: payload.sampleRateHz, payload };
+  return { ok: true, count: samples.length, sampleRateHz: rate, payload };
 }
 
-/** Stores a built payload in `sessionStorage` (the page's part: workers have none). */
-export function writeFftHandoff(build: FftHandoffBuild): FftHandoffResult {
-  if (!build.ok || !build.payload) return { ok: false, count: 0, sampleRateHz: 1, error: build.error };
-  try {
-    if (typeof window !== 'undefined' && window.sessionStorage) {
-      window.sessionStorage.setItem(FFT_HANDOFF_STORAGE_KEY, JSON.stringify(build.payload));
-    }
-    return { ok: true, count: build.count, sampleRateHz: build.sampleRateHz };
-  } catch {
-    return { ok: false, count: 0, sampleRateHz: 1, error: 'Browser session storage quota exceeded.' };
-  }
-}
-
-/**
- * Uniformly resample (linear interpolation) if needed and store in sessionStorage.
- * Returns true if stored successfully.
- */
-export function saveFftHandoff(params: FftHandoffParams): FftHandoffResult {
-  return writeFftHandoff(buildFftHandoff(params));
-}
-
-/** Read and optionally clear a pending FFT hand-off payload. */
-export function consumeFftHandoff(clearAfterRead = true): FftHandoffPayload | null {
-  if (typeof window === 'undefined' || !window.sessionStorage) return null;
-  try {
-    const raw = window.sessionStorage.getItem(FFT_HANDOFF_STORAGE_KEY);
-    if (!raw) return null;
-    if (clearAfterRead) window.sessionStorage.removeItem(FFT_HANDOFF_STORAGE_KEY);
-    const parsed = JSON.parse(raw) as Partial<FftHandoffPayload>;
-    if (
-      parsed.version !== 1 ||
-      !Array.isArray(parsed.samples) ||
-      parsed.samples.length < 8 ||
-      typeof parsed.sampleRateHz !== 'number'
-    ) {
-      return null;
-    }
-    return parsed as FftHandoffPayload;
-  } catch {
-    return null;
+/** `fftHandoffSteps` run to the end (tests and the harness). */
+export function buildFftHandoff(src: HandoffSource): FftHandoffBuild {
+  const g = fftHandoffSteps(src);
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
   }
 }

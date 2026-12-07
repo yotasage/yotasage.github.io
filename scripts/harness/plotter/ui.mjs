@@ -46,12 +46,13 @@ const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').
 const CONSOLE_ALLOW = [];
 // Storage the plotter may leave (security.md L3), found in the code: localStorage `ys.plotter.autosave.v1` (only
 // without IndexedDB), `ys.plotter.stylePresets.v1` (lib/plotter/workspace.ts) and the legacy `ys_plotter_autosave_v1`
-// (read, then removed); IndexedDB `yotasage_plotter_studio_v1` (lib/plotter/idbAutosave.ts); sessionStorage
-// `yotasage:fft-handoff:v1` (lib/waveforms/handoff.ts) and `ys.plotter.sendFft.v1` (O1b: Send to FFT's range). The site's own keys start `site.` (theme, language, mode,
+// (read, then removed); IndexedDB `yotasage_plotter_studio_v1` (lib/plotter/idbAutosave.ts) and `ys_fft_handoff_v1`
+// (O1d-1: Send to FFT's samples for a new tab, lib/waveforms/handoffStore.ts); sessionStorage `ys.plotter.sendFft.v1`
+// (O1b: Send to FFT's range). The site's own keys start `site.` (theme, language, mode,
 // recent and pinned tools) or `ds.` (wide view, math scale).
 const LOCAL_OK = /^(ys\.plotter\.|ys_plotter_|site\.|ds\.)/;
-const SESSION_OK = /^(yotasage:fft-handoff:|ys\.plotter\.)/;
-const IDB_OK = /^yotasage_plotter_studio_v1$/;
+const SESSION_OK = /^ys\.plotter\./;
+const IDB_OK = /^(yotasage_plotter_studio_v1|ys_fft_handoff_v1)$/;
 
 const t0 = performance.now();
 const site = await startSite(process.argv[2]);

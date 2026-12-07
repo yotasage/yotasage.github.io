@@ -13,8 +13,10 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { parseTextDataset, parseUploadedFile } from '../../lib/fft/data/parsers';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
-import { consumeCheckedHandoff, listenFftHandoff, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
-import { datasetFromHandoff, handoffNote, sessionStore, type HandoffNote } from '../../lib/fft/data/handoff';
+import { checkHandoffPayload, listenFftHandoff, scanHandoffSteps, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
+import { takeHandoff } from '../../lib/waveforms/handoffStore';
+import { countText } from '../../lib/plotter/sendFft';
+import { datasetFromHandoff, handoffNote, pause, type HandoffNote } from '../../lib/fft/data/handoff';
 import { runAnalysisAsync } from '../../lib/fft/worker/client';
 import {
   decodeSettingsHash,
@@ -56,11 +58,18 @@ function defaultSignalFor(ds: ParsedDataset): SignalDef {
   };
 }
 
+/** Records longer than this are averaged (Welch) over every sample by default instead of one FFT of the first ones. */
+const LONG_RECORD = 65536;
+
 function defaultSetupFor(ds: ParsedDataset): Setup {
+  // A long record (O1d-1: a trace the plotter sent whole, or a long file): Welch over all of it, with segments of about
+  // LONG_RECORD samples at 50 % overlap (2 to 64 of them; spectrum.ts keeps long segments a power of two).
+  const long = ds.rows > LONG_RECORD;
   return createDefaultSetup({
     fs: ds.defaultFs ?? 1e6,
     start: 0,
-    n: Math.min(ds.rows, 65536),
+    n: ds.rows,
+    ...(long ? { estimator: 'welch' as const, welchSegments: Math.max(2, Math.min(64, Math.round((2 * ds.rows) / LONG_RECORD - 1))) } : {}),
     fullScale: ds.defaultFullScale,
     bits: ds.defaultBits,
     band: ds.defaultBand,
@@ -97,8 +106,26 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   // The trace the plotter sent last, shown above the workbench with where it came from (O1b).
   const [received, setReceived] = useState<HandoffNote | null>(null);
-  const receiveHandoff = useCallback((p: CheckedHandoff) => {
-    const ds = datasetFromHandoff(p);
+  const [reading, setReading] = useState<string | null>(null);
+  const recvRef = useRef(0);
+  // Every sample is scanned (finite, min and max) in slices, so 10 M samples never hold the page (O1d-1).
+  const receiveHandoff = useCallback(async (p: CheckedHandoff) => {
+    const token = ++recvRef.current;
+    performance.mark?.('fft-handoff-receive');
+    setReading(countText(p.samples.length));
+    const g = scanHandoffSteps(p.samples);
+    let r = g.next();
+    while (!r.done) {
+      await pause();
+      if (token !== recvRef.current) return;
+      r = g.next();
+    }
+    setReading(null);
+    if (!r.value) {
+      setParseError(t('fft.received.bad'));
+      return;
+    }
+    const ds = datasetFromHandoff(p, r.value);
     setDatasets((prev) => [ds, ...prev.filter((d) => !d.id.startsWith('handoff-'))]);
     setCompareIds((prev) => [ds.id, ...prev.filter((id) => !id.startsWith('handoff-'))]);
     setActiveId(ds.id);
@@ -106,6 +133,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setSignal(defaultSignalFor(ds));
     setSetup(defaultSetupFor(ds));
     setReceived(handoffNote(p));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Hydrate #s= hash, ?fs=&f0=&n= query bridge, and saved presets on mount
@@ -127,12 +155,19 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         n: q.n ? Math.min(prev.n, Math.max(16, Math.round(q.n))) : prev.n,
       }));
     }
-    // A trace from the plotter (O1b): this tab's storage copy when the plotter opened it, then the channel, on which an
-    // FFT tab already open receives every later send (lib/waveforms/fftChannel.ts). Each replaces the last one received.
-    const handoff = new URLSearchParams(window.location.search).get('handoff') === '1';
-    const first = handoff ? consumeCheckedHandoff(sessionStore()) : null;
-    if (first) receiveHandoff(first);
-    return listenFftHandoff(receiveHandoff, { hello: handoff, seen: first?.sendId ?? null });
+    // A trace from the plotter (O1b, O1d-1): the send stored in IndexedDB under the URL's id when the plotter opened
+    // this tab, then the channel, on which an FFT tab already open receives every later send
+    // (lib/waveforms/fftChannel.ts). Each replaces the last one received.
+    const token = new URLSearchParams(window.location.search).get('handoff');
+    const id = token && /^[A-Za-z0-9_-]{1,64}$/.test(token) && token !== '1' ? token : null;
+    if (id) {
+      performance.mark?.('fft-handoff-receive');
+      void takeHandoff(id).then((raw) => {
+        const p = raw ? checkHandoffPayload(raw) : null;
+        if (p) void receiveHandoff(p);
+      });
+    }
+    return listenFftHandoff((p) => void receiveHandoff(p), { hello: !!token, seen: id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -329,12 +364,31 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     [datasets],
   );
 
+  // data-* on the shell: the analysis shown, for the harness (O1d-1: a received record against the same file opened here).
   return (
-    <div className={`${styles.shell} ${wideView ? styles.shellWide : ''}`}>
+    <div
+      className={`${styles.shell} ${wideView ? styles.shellWide : ''}`}
+      data-testid="fft-shell"
+      data-result={result.datasetName}
+      data-full={result.timePlot.fullCount}
+      data-tone-hz={result.tone.refinedFreqHz}
+      data-tone-dbv={result.tone.dbv}
+      data-df={result.spectrum.df}
+      data-ms={Math.round(result.computeMs)}
+    >
       {received && workspace === 'analyzer' && (
         <div className={styles.receivedBanner} role="status" data-testid="fft-received">
-          {t('fft.received', { ...received.params, range: t(received.range === 'view' ? 'fft.received.view' : 'fft.received.all') })}
-          {received.resampledFrom && ` (${t('fft.received.resampled', { n: received.resampledFrom })})`}
+          {t('fft.received', {
+            ...received.params,
+            range: t(received.range === 'view' ? 'fft.received.view' : 'fft.received.all'),
+            what: t(`fft.received.${received.kind}`, received.params),
+          })}
+          {received.filled && ` (${t('fft.received.filled', { n: received.filled })})`}
+        </div>
+      )}
+      {reading && workspace === 'analyzer' && (
+        <div className={styles.receivedBanner} role="status" data-testid="fft-reading">
+          {t('fft.received.reading', { samples: reading })}
         </div>
       )}
       {workspace === 'analyzer' && (

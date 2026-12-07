@@ -10,6 +10,7 @@ import type {
   YAxisUnit,
 } from '../types';
 import { createDefaultSetup } from '../metrics/analyze';
+import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
 
 export const PRESET_STORAGE_KEY = 'fft:presets';
 export const MAX_HASH_BYTES = 4096;
@@ -81,7 +82,8 @@ export function sanitizeSetup(raw: unknown, base: Setup = createDefaultSetup()):
 
   const fs = clamp(finiteOr(obj.fs, base.fs), 1e-6, 1e15);
   const start = Math.max(0, Math.floor(finiteOr(obj.start, base.start)));
-  const n = clamp(Math.floor(finiteOr(obj.n, base.n)), 16, 1 << 20);
+  // Record length: Welch averages any length (the byte budget's rows, O1d-1); one FFT is cut to MAX_FFT_N in analyze.ts.
+  const n = clamp(Math.floor(finiteOr(obj.n, base.n)), 16, Math.floor(MAX_ARRAY_BYTES / 8));
   const window: WindowKind =
     typeof obj.window === 'string' && ALLOWED_WINDOWS.has(obj.window)
       ? (obj.window as WindowKind)

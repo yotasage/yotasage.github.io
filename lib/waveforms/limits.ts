@@ -47,12 +47,15 @@ export interface WaveformLimits {
   maxZipRatio: number;
 }
 
+/** The bytes of arrays a file may keep after reading (performance.md §2): 1.5 GiB. Also the FFT tool's cap (O1d-1). */
+export const MAX_ARRAY_BYTES = 1_610_612_736;
+
 const DEFAULT_LIMITS: Readonly<WaveformLimits> = Object.freeze({
   maxRows: 268_435_456,
   maxChannels: 4096,
   maxSignals: 4096,
   maxTransitions: 50_000_000,
-  maxArrayBytes: 1_610_612_736,
+  maxArrayBytes: MAX_ARRAY_BYTES,
   precision: 'f64',
   maxTextHeaderBytes: 1_048_576,
   maxNpyHeaderBytes: 65_536,

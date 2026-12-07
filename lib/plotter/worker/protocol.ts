@@ -173,8 +173,8 @@ export type Request =
   | { v: number; type: 'idle'; seq: number }
   /** The points to draw of each trace over `[xMin, xMax]` in `columns` columns (`traceSeries`): SVG, PDF, code export. */
   | { v: number; type: 'series'; job: number; traceIds: string[]; xMin: number; xMax: number; columns: number }
-  /** The FFT tool's payload of a trace over `range` (`buildFftHandoff`); the page writes it to `sessionStorage`. */
-  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string }
+  /** The FFT tool's payload of a trace over `range` (`fftHandoffSteps`: every sample, or decimated to `reduceTo`). */
+  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null }
   /** Saves the workspace JSON (without sample arrays) and the datasets it names, in this order. */
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
@@ -563,7 +563,7 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       const value = own(o, 'value');
       const pl = isPlainObject(value) ? own(value, 'payload') : undefined;
       if (!isPlainObject(value) || typeof value.ok !== 'boolean') s.c.fix('value', 'not a handoff result');
-      else if (pl !== undefined && !(isPlainObject(pl) && Array.isArray(pl.samples) && pl.samples.length <= MAX_HANDOFF_SAMPLES && typeof pl.sampleRateHz === 'number')) s.c.fix('value', 'payload too large or malformed');
+      else if (pl !== undefined && !(isPlainObject(pl) && (pl.samples instanceof Float64Array || pl.samples instanceof Float32Array) && pl.samples.length <= MAX_HANDOFF_SAMPLES && typeof pl.sampleRateHz === 'number')) s.c.fix('value', 'payload too large or malformed');
       break;
     }
     case 'stored':

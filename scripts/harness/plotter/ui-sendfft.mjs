@@ -6,7 +6,13 @@
 // range in view (its summary counts the samples in view, computed here from the same times); Send goes to the FFT
 // page already open (no third page), which shows b and the new count; the toast names trace, range, samples and rate.
 // With the FFT page closed, a send (the popover's whole-trace choice, kept for the session) opens a new page again.
-import { expect, section } from './lib.mjs';
+// O1d-1 (item 7, area "sendfft" only): gen-10M-4ch (10 M samples a channel) is sent whole to a new FFT page and then
+// to the one already open; each says "all 10 000 000 samples", its main peak (frequency and level) equals that of the
+// same WAV opened in the FFT tool (within one bin and 0.1 dB), and no task on either page during the send is longer
+// than 50 ms (PerformanceObserver "longtask").
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { OUT, expect, note, section, skip } from './lib.mjs';
 import { choose, closeArea, openArea, openFiles, readState, session, waitFor, whenIdle } from './ui-lib.mjs';
 
 const N = 20_000;
@@ -86,7 +92,7 @@ async function flow(browser, base, lang) {
       [
         fft ? '' : 'no new page opened',
         fft && new URL(fft.url()).pathname.startsWith('/fft/') ? '' : `new page at ${fft?.url()}`,
-        got1 && /\ba\b/.test(got1) && got1.includes('20 000') && got1.includes('1 MS/s') ? '' : `FFT note "${got1}"`,
+        got1 && /\ba\b/.test(got1) && got1.includes('20 000') && got1.includes('1 MS/s') && new RegExp(nb ? 'alle 20.000 punkter' : 'all 20.000 samples').test(got1) ? '' : `FFT note "${got1}"`,
         new URL(page.url()).pathname.startsWith('/plotter/') ? '' : `plotter page now at ${page.url()}`,
         W.newTab.test(toast) && toast.includes('20 000') && toast.includes('1 MS/s') ? '' : `toast "${toast}"`,
       ],
@@ -139,7 +145,7 @@ async function flow(browser, base, lang) {
       `${area}: the second send goes to the FFT page already open (no new page), which shows trace b and its count`,
       [
         context.pages().length === pagesBefore ? '' : `${context.pages().length - pagesBefore} new page(s) opened`,
-        got2 && Math.abs(digits(/, ([\d\s ]+) (samples|punkter)/.exec(got2)?.[1] ?? '') - want) <= 1 && got2.includes(W.view) ? '' : `FFT note "${got2}"`,
+        got2 && Math.abs(digits(/, (?:all |alle )?([\d\s ]+) (samples|punkter)/.exec(got2)?.[1] ?? '') - want) <= 1 && got2.includes(W.view) ? '' : `FFT note "${got2}"`,
         W.oldTab.test(toast) && /\bb\b/.test(toast) && toast.includes(W.view) && toast.includes('1 MS/s') ? '' : `toast "${toast}"`,
         new URL(page.url()).pathname.startsWith('/plotter/') ? '' : `plotter page now at ${page.url()}`,
       ],
@@ -173,9 +179,84 @@ async function flow(browser, base, lang) {
   }
 }
 
+/** Long tasks (> 50 ms) of every page of the context, kept from the page's start in `window.__longTasks`. */
+const LONG_TASKS = () => {
+  window.__longTasks = [];
+  try {
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__longTasks.push({ t: e.startTime, d: e.duration }); }).observe({ type: 'longtask', buffered: true });
+  } catch { /* no longtask timing */ }
+};
+const longTasks = (p, since = 0) => p.evaluate((s) => (window.__longTasks ?? []).filter((e) => e.t + e.d >= s).map((e) => Math.round(e.d)), since);
+const shell = (p) => p.evaluate(() => { const e = document.querySelector('[data-testid=fft-shell]'); return e ? { ...e.dataset } : null; });
+
+async function bigFlow(browser, base) {
+  const file = join(OUT, 'gen-10M-4ch.wav');
+  if (!existsSync(file)) { skip('sendfft: 10 M samples sent whole', 'fixture missing: run npm run fixtures'); return; }
+  const N = 10_000_000;
+  const { context, page } = await openArea(browser, base, 'sendfft10m', { start: 'keep', prepare: async (p) => { await p.context().addInitScript(LONG_TASKS); } });
+  const pages = [];
+  try {
+    const r = await openFiles(page, [file], 120000);
+    if (!r.done?.ok) throw new Error(`gen-10M-4ch did not open: ${JSON.stringify(r.done)}`);
+    await whenIdle(page);
+    await page.waitForTimeout(1500);
+    const st = await readState(page);
+    const first = st?.traces?.find((t) => t.visible !== false)?.id;
+    const sendOnce = async (expectNew) => {
+      const m = await openFileMenu(page);
+      await m.item.click();
+      const pop = page.locator('[data-testid=plotter-send-pop]');
+      if (await pop.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
+        if (first) await choose(page.locator('[data-testid=plotter-send-trace]'), first);
+        await page.locator('[data-testid=plotter-send-range-all]').check().catch(() => {});
+      }
+      const t0 = await page.evaluate(() => performance.now());
+      const w0 = Date.now();
+      const go = () => (pop.isVisible().then((v) => (v ? page.click('[data-testid=plotter-send-go]') : null)));
+      const fft = expectNew ? await newPageFrom(context, go, 60000) : (await go(), pages[0]);
+      const opened = Date.now() - w0;
+      if (fft && !pages.includes(fft)) pages.push(fft);
+      const note1 = fft ? await waitFor(fft, async () => { const s = await received(fft); return /10.000.000/.test(s) ? s : null; }, 90000, 200) : null;
+      const arrived = Date.now() - w0;
+      // The analysis of the received record (Welch over every sample) in the FFT tool's worker.
+      const res = fft ? await waitFor(fft, async () => { const d = await shell(fft); return d && Number(d.full) === N && /from Plotter/.test(d.result) ? d : null; }, 120000, 200) : null;
+      const analysed = Date.now() - w0;
+      await page.waitForTimeout(500);
+      const ltPlot = await longTasks(page, t0);
+      const ltFft = fft ? await longTasks(fft, await fft.evaluate(() => performance.getEntriesByName('fft-handoff-receive').at(-1)?.startTime ?? 0)) : [];
+      return { fft, note: note1, res, ltPlot, ltFft, opened, arrived, analysed };
+    };
+    const a = await sendOnce(true);
+    const b = a.fft ? await sendOnce(false) : null;
+    // The same WAV opened in the FFT tool directly.
+    const direct = await context.newPage();
+    pages.push(direct);
+    await direct.goto(`${base}/fft/main`);
+    await direct.locator('input[type=file]').first().setInputFiles(file);
+    const ref = await waitFor(direct, async () => { const d = await shell(direct); return d && Number(d.full) === N ? d : null; }, 180000, 300);
+    const cmp = (x) => {
+      if (!x?.res || !ref) return [`no result (${x?.res ? '' : 'sent'}${ref ? '' : ' direct'})`];
+      const df = Number(ref.df);
+      return [
+        Math.abs(Number(x.res.toneHz) - Number(ref.toneHz)) <= df ? '' : `peak ${x.res.toneHz} Hz vs ${ref.toneHz} Hz (bin ${df} Hz)`,
+        Math.abs(Number(x.res.toneDbv) - Number(ref.toneDbv)) <= 0.1 ? '' : `level ${x.res.toneDbv} dBV vs ${ref.toneDbv} dBV`,
+      ];
+    };
+    const lt = (x) => [x.ltPlot.some((d) => d > 50) ? `plotter long tasks ${x.ltPlot.join(', ')} ms` : '', x.ltFft.some((d) => d > 50) ? `FFT long tasks ${x.ltFft.join(', ')} ms` : ''];
+    const words = (x) => (x.note && /all 10.000.000 samples at 100 MS\/s/.test(x.note) ? '' : `FFT note "${x.note}"`);
+    expect('sendfft: 10 M samples sent whole to a new FFT page: "all 10 000 000 samples", the peak equals the WAV opened there, no long tasks', [a.fft ? '' : 'no new page', words(a), ...cmp(a), ...lt(a)], `${a.note}; peak ${a.res?.toneHz} Hz ${a.res?.toneDbv} dBV (direct ${ref?.toneHz} Hz ${ref?.toneDbv} dBV, bin ${ref?.df} Hz)`);
+    if (b) expect('sendfft: 10 M samples sent whole to the FFT page already open, the same peak, no long tasks', [context.pages().length === 2 + 1 ? '' : `${context.pages().length} pages`, words(b), ...cmp(b), ...lt(b)], `${b.note}`);
+    note('sendfft: 10 M samples, times from the click (new page / page open)', `tab opened ${a.opened} ms; note shown ${a.arrived} / ${b?.arrived} ms; analysed ${a.analysed} / ${b?.analysed} ms (worker ${a.res?.ms} / ${b?.res?.ms} ms); longest task plotter ${Math.max(0, ...a.ltPlot, ...(b?.ltPlot ?? []))} ms, FFT ${Math.max(0, ...a.ltFft, ...(b?.ltFft ?? []))} ms`);
+  } finally {
+    for (const p of context.pages()) if (p !== page) await p.close().catch(() => {});
+    await closeArea('sendfft10m', context, page);
+  }
+}
+
 export async function runSendfft(browser, base) {
   section('sendfft');
   await flow(browser, base, 'en');
+  await bigFlow(browser, base);
 }
 
 export async function runSendfftNb(browser, base) {
