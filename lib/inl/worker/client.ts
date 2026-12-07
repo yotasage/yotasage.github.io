@@ -16,8 +16,8 @@
 
 import type { WaitCount, WaitHandle, WaitRegistry } from '../../waits/registry';
 import {
-  checkReply, PROTOCOL_VERSION, type AnalysePayload, type FileInput, type GroupEdit, type InlSettingsV1, type Keyed, type LogsPayload, type ProgressReply,
-  type Reply, type Request,
+  checkReply, PROTOCOL_VERSION, type AnalysePayload, type FileInput, type FixtureRequestName, type GroupEdit, type InlSettingsV1, type Keyed, type LogsPayload,
+  type OverviewLaneSpec, type OverviewPayload, type ProgressReply, type Reply, type Request,
 } from './protocol';
 
 /** Where requests go: the worker or the page's own core. */
@@ -138,6 +138,16 @@ export class InlClient {
     return this.request<AnalysePayload>({ v: 1, id: 0, type: 'analyse', settings }, o);
   }
 
+  /** L6b: min/max per column of logs over a span on the reference clock (answered at once, no wait shown). */
+  overview(fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): InlJob<OverviewPayload> {
+    return this.request<OverviewPayload>({ v: 1, id: 0, type: 'overview', fromMs, toMs, width, lanes }, {});
+  }
+
+  /** L6b: a synthetic fixture log (the harness's 10M log for B-PAN). */
+  fixture(name: FixtureRequestName): InlJob<LogsPayload> {
+    return this.request<LogsPayload>({ v: 1, id: 0, type: 'fixture', name }, {});
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -208,7 +218,8 @@ export class InlClient {
         this.finish(r.id, p, new InlRequestError(r.code, r.detail));
         return;
       case 'result':
-        if (r.stage === 'analyse') {
+        if (r.stage === 'overview') this.finish(r.id, p, null, r.payload);
+        else if (r.stage === 'analyse') {
           const filled = this.fill(r.payload);
           if (typeof filled === 'string') this.finish(r.id, p, new InlRequestError('malformed', filled));
           else this.finish(r.id, p, null, filled);

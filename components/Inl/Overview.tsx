@@ -1,0 +1,457 @@
+/**
+ * L6b: the overview (D12): every log as a lane on one time axis (the reference clock, D19), drawn on a canvas from the
+ * chart module's display list (lib/inl/chart/overview.ts) by the plotter's canvas writer. The worker sends the
+ * readings as min/max per pixel column (lib/inl/overview.ts): once for the whole span, then for each new view, one
+ * request at a time (the latest view wins), while the page draws at once from what it holds, so pan and zoom never
+ * wait for a reply. A drag chooses the range (or, with Shift or the Leave out mode, a stretch to leave out); Ctrl+wheel
+ * zooms and Shift+wheel pans (ux.md: every wheel action needs a modifier); every choice is an undoable edit of the
+ * selection settings, which rerun the pipeline from the selection stage.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import { drawDisplayList } from '../../lib/plotter/scene/canvas';
+import { laneAt, overviewLayout, overviewList, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import { lowerBound, ownTime, type OverviewLane } from '../../lib/inl/overview';
+import s from '../../styles/InlOverview.module.css';
+import { clockText, countText, voltText } from './format';
+import OverviewBar from './OverviewBar';
+import { chartTheme, laneMetas, laneSelection, lanesKey, laneSteps, type LaneMeta, type LaneSteps } from './overviewLanes';
+import { EMPTY_SELECTION, type InlSession } from './useInlSession';
+
+/** Columns of the whole-span envelope (drawn while a view's own is on its way, and outside it). */
+const FULL_COLUMNS = 2048;
+const FRAME_LOG = 600;
+
+export type DragMode = 'range' | 'exclude' | 'pan';
+
+interface Held {
+  key: string;
+  span: [number, number] | null;
+  full: Map<string, OverviewLane>;
+  view: Map<string, OverviewLane>;
+}
+
+declare global {
+  interface Window {
+    __inlFrames?: number[];
+    __inlReplies?: number[];
+  }
+}
+
+export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSession; fullscreen: boolean; onFullscreen(on: boolean): void }) {
+  const { t } = useI18n();
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const [mode, setMode] = useState<DragMode>('range');
+  const [colourBy, setColourBy] = useState<'code' | 'run'>('code');
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [loaded, setLoaded] = useState(false);
+  const metas = useMemo(() => laneMetas(x), [x]);
+  const key = lanesKey(x, metas);
+  const runWord = useCallback((n: number) => t('inl.ov.run', { n }), [t]);
+  const steps = useMemo(() => metas.map((m) => laneSteps(x, m, colourBy, runWord)), [metas, x, colourBy, runWord]);
+
+  // Everything a frame reads, kept in refs so pan, zoom and hover draw without a React render.
+  const held = useRef<Held>({ key: '', span: null, full: new Map(), view: new Map() });
+  const viewRef = useRef<[number, number] | null>(null);
+  const hoverRef = useRef<number | null>(null);
+  const dragRef = useRef<{ kind: DragMode; x0: number; t0: number; lane: number; from: number; to: number; view: [number, number]; moved: boolean } | null>(null);
+  const layoutRef = useRef<OverviewLayout | null>(null);
+  const themeRef = useRef<ChartTheme | null>(null);
+  const frameRef = useRef(0);
+  const live = useRef({ x, metas, steps, size, mode });
+  live.current = { x, metas, steps, size, mode };
+  const idsRef = useRef('');
+  const inflight = useRef<{ busy: boolean; again: boolean }>({ busy: false, again: false });
+
+  const lanesFor = useCallback((): LaneInput[] => {
+    const { x: xs, metas: ms, steps: st } = live.current;
+    const h = held.current;
+    return ms.map((m, k) => {
+      const full = h.full.get(m.id);
+      const view = h.view.get(m.id);
+      const sel = laneSelection(xs, m);
+      const mask = xs.result?.logs.find((l) => l.log === m.id)?.mask.value;
+      return {
+        name: m.name, unit: m.unit, colour: m.colour, sources: [view, full].filter((q): q is OverviewLane => !!q),
+        lo: full?.lo ?? NaN, hi: full?.hi ?? NaN, startMs: full?.startMs ?? NaN, endMs: full?.endMs ?? NaN,
+        bands: st[k]?.bands ?? null, runs: st[k]?.runs ?? [], gaps: full?.gaps ?? new Float64Array(0), parts: full?.parts ?? new Float64Array(0),
+        range: sel.range, exclusions: sel.exclusions, note: mask ? t('inl.ov.usedShort', { kept: countText(mask.kept), n: countText(mask.n) }) : undefined,
+      };
+    });
+  }, [t]);
+
+  const draw = useCallback(() => {
+    frameRef.current = 0;
+    const canvas = canvasRef.current;
+    const v = viewRef.current;
+    const { w, h } = live.current.size;
+    if (!canvas || !v || w < 10 || h < 10) return;
+    const t0 = performance.now();
+    if (!themeRef.current && wrapRef.current) themeRef.current = chartTheme(wrapRef.current);
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const lanes = lanesFor();
+    const L = overviewLayout(w, h, lanes.length);
+    layoutRef.current = L;
+    const d = dragRef.current;
+    const timed = live.current.metas.every((m) => m.timed);
+    const list = overviewList({
+      width: w, height: h, fromMs: v[0], toMs: v[1], timed, lanes, theme: themeRef.current!, hoverX: d ? null : hoverRef.current,
+      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null,
+    }, L);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawDisplayList(ctx, list);
+    const frames = (window.__inlFrames ??= []);
+    frames.push(performance.now() - t0);
+    if (frames.length > FRAME_LOG) frames.splice(0, frames.length - FRAME_LOG);
+    const wrap = wrapRef.current;
+    if (wrap) {
+      wrap.dataset.from = String(v[0]);
+      wrap.dataset.to = String(v[1]);
+      wrap.dataset.plotX = String(L.plotX);
+      wrap.dataset.plotW = String(L.plotW);
+      wrap.dataset.lanes = String(lanes.length);
+      wrap.dataset.bands = lanes.map((l) => l.bands?.startMs.length ?? 0).join(',');
+      wrap.dataset.runs = lanes.map((l) => l.runs.length).join(',');
+      wrap.dataset.kind = lanes.map((l) => l.sources[0]?.kind ?? '').join(',');
+    }
+  }, [lanesFor]);
+
+  const schedule = useCallback(() => {
+    if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
+  }, [draw]);
+
+  /** Asks the worker for the current view's columns (one request at a time; the latest view wins). */
+  const fetchView = useCallback(() => {
+    const f = inflight.current;
+    if (f.busy) {
+      f.again = true;
+      return;
+    }
+    const v = viewRef.current;
+    const L = layoutRef.current ?? overviewLayout(live.current.size.w, live.current.size.h, live.current.metas.length);
+    const ms = live.current.metas;
+    if (!v || !ms.length || live.current.size.w < 10) return;
+    f.busy = true;
+    const k = held.current.key;
+    const asked = performance.now();
+    void live.current.x.overview(v[0], v[1], Math.max(1, Math.min(8192, Math.round(L.plotW))), ms.map((m) => ({ log: m.id, clock: m.clock }))).then((r) => {
+      f.busy = false;
+      const replies = (window.__inlReplies ??= []);
+      replies.push(performance.now() - asked);
+      if (replies.length > FRAME_LOG) replies.splice(0, replies.length - FRAME_LOG);
+      if (r && held.current.key === k) {
+        held.current.view = new Map(r.lanes.map((l) => [l.log, l]));
+        schedule();
+      }
+      if (f.again) {
+        f.again = false;
+        fetchView();
+      }
+    });
+  }, [schedule]);
+
+  const setView = useCallback((v: [number, number]) => {
+    const span = held.current.span;
+    let [a, b] = v;
+    const min = 20;
+    if (b - a < min) {
+      const c = (a + b) / 2;
+      a = c - min / 2;
+      b = c + min / 2;
+    }
+    if (span) {
+      const w = span[1] - span[0];
+      if (b - a > w * 4) [a, b] = [span[0] - w * 1.5, span[1] + w * 1.5];
+    }
+    viewRef.current = [a, b];
+    schedule();
+    fetchView();
+  }, [schedule, fetchView]);
+
+  // The whole span, read again when the logs, their parts or the shown clock change; the view kept when only the clock moved.
+  useEffect(() => {
+    const ms = live.current.metas;
+    held.current = { key, span: held.current.span, full: new Map(), view: new Map() };
+    if (!ms.length) return;
+    let gone = false;
+    void (async () => {
+      const specs = ms.map((m) => ({ log: m.id, clock: m.clock }));
+      let from = Infinity;
+      let to = -Infinity;
+      if (ms.every((m) => m.startMs !== null && m.endMs !== null)) {
+        for (const m of ms) {
+          const off = m.clock ? m.clock.offsetMs : 0;
+          from = Math.min(from, m.startMs! + off);
+          to = Math.max(to, m.endMs! + off);
+        }
+      } else {
+        const probe = await live.current.x.overview(-8.64e15, 8.64e15, 1, specs);
+        if (gone || !probe) return;
+        for (const l of probe.lanes) {
+          from = Math.min(from, l.startMs);
+          to = Math.max(to, l.endMs);
+        }
+      }
+      if (!(to >= from)) return;
+      const pad = Math.max(1000, (to - from) * 0.01);
+      const span: [number, number] = [from - pad, to + pad];
+      const full = await live.current.x.overview(span[0], span[1], FULL_COLUMNS, specs);
+      if (gone || !full || held.current.key !== key) return;
+      const ids = ms.map((m) => m.id).join('\u0000');
+      // The view stays when only the clock moved and the visitor had zoomed or panned; a view showing the whole span follows it.
+      const prev = held.current.span;
+      const v = viewRef.current;
+      const wasWhole = !prev || !v || (Math.abs(v[0] - prev[0]) < 1 && Math.abs(v[1] - prev[1]) < 1);
+      const sameLogs = !wasWhole && ids === idsRef.current;
+      held.current.full = new Map(full.lanes.map((l) => [l.log, l]));
+      held.current.span = span;
+      idsRef.current = ids;
+      setLoaded(true);
+      if (sameLogs) {
+        schedule();
+        fetchView();
+      } else setView(span);
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [key, schedule, fetchView, setView]);
+
+  useEffect(schedule, [schedule, x.edit, x.result, steps]);
+
+  // Size and colours.
+  useEffect(() => {
+    const el = canvasRef.current?.parentElement;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      setSize({ w: Math.floor(r.width), h: Math.floor(r.height) });
+    });
+    ro.observe(el);
+    const mo = new MutationObserver(() => {
+      themeRef.current = null;
+      schedule();
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [schedule]);
+  useEffect(() => {
+    schedule();
+    fetchView();
+  }, [size, schedule, fetchView]);
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  // ── Pointer, wheel and hover ──
+  const posOf = (e: { clientX: number; clientY: number }) => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return { px: e.clientX - r.left, py: e.clientY - r.top };
+  };
+
+  const commitRange = useCallback((a: number, b: number) => {
+    const { x: xs, metas: ms } = live.current;
+    const timed = ms.every((m) => m.timed);
+    const selections = { ...xs.edit.selections };
+    for (const m of ms) {
+      const cur = selections[m.id] ?? EMPTY_SELECTION;
+      selections[m.id] = { ...cur, fromMs: ownTime(a, m.clock, m.first), toMs: ownTime(b, m.clock, m.first) };
+    }
+    const multi = new Date(a).toDateString() !== new Date(b).toDateString();
+    xs.commit(t('inl.undo.range', { from: clockText(a, timed, multi), to: clockText(b, timed, multi) }), { ...xs.edit, selections });
+  }, [t]);
+
+  const commitExclusion = useCallback((a: number, b: number, lane: number) => {
+    const { x: xs, metas: ms } = live.current;
+    const timed = ms.every((m) => m.timed);
+    const selections = { ...xs.edit.selections };
+    const which = lane >= 0 && ms[lane] ? [ms[lane]] : ms;
+    for (const m of which) {
+      const cur = selections[m.id] ?? EMPTY_SELECTION;
+      selections[m.id] = { ...cur, exclusions: [...cur.exclusions, [ownTime(a, m.clock, m.first), ownTime(b, m.clock, m.first)]] };
+    }
+    const what = `${which.map((m) => m.name).join(', ')} ${clockText(a, timed, false)} – ${clockText(b, timed, false)}`;
+    xs.commit(t('inl.undo.exclude', { what }), { ...xs.edit, selections });
+  }, [t]);
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const v = viewRef.current;
+    const L = layoutRef.current;
+    if (!v || !L || e.button !== 0) return;
+    const { px, py } = posOf(e);
+    const kind: DragMode = e.shiftKey ? 'exclude' : live.current.mode;
+    const t0 = timeOfX(L, v[0], v[1], px);
+    dragRef.current = { kind, x0: px, t0, lane: laneAt(L, py), from: t0, to: t0, view: [v[0], v[1]], moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    hideTip();
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const { px, py } = posOf(e);
+    const d = dragRef.current;
+    const L = layoutRef.current;
+    if (d && L) {
+      if (Math.abs(px - d.x0) >= 4) d.moved = true;
+      if (d.kind === 'pan') {
+        const dt = ((px - d.x0) / L.plotW) * (d.view[1] - d.view[0]);
+        setView([d.view[0] - dt, d.view[1] - dt]);
+      } else {
+        d.to = timeOfX(L, d.view[0], d.view[1], Math.max(L.plotX, Math.min(L.plotX + L.plotW, px)));
+        schedule();
+      }
+      return;
+    }
+    hoverRef.current = px;
+    showTip(px, py);
+    schedule();
+  };
+
+  const onPointerUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d) return;
+    if (d.kind !== 'pan' && d.moved) {
+      const a = Math.min(d.from, d.to);
+      const b = Math.max(d.from, d.to);
+      if (d.kind === 'range') commitRange(a, b);
+      else commitExclusion(a, b, d.lane);
+    }
+    schedule();
+  };
+
+  const onLeave = () => {
+    hoverRef.current = null;
+    hideTip();
+    schedule();
+  };
+
+  // Wheel: Ctrl (or ⌘) zooms about the pointer, Shift pans; a plain wheel scrolls the page (ux.md).
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const wheel = (e: WheelEvent) => {
+      const v = viewRef.current;
+      const L = layoutRef.current;
+      if (!v || !L || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      const span = v[1] - v[0];
+      const delta = (e.deltaMode === 1 ? 16 : 1) * (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX);
+      if (e.ctrlKey || e.metaKey) {
+        const at = timeOfX(L, v[0], v[1], e.clientX - r.left);
+        const k = Math.exp(Math.max(-1, Math.min(1, delta * 0.0015)));
+        setView([at - (at - v[0]) * k, at + (v[1] - at) * k]);
+      } else {
+        const dt = (delta / L.plotW) * span;
+        setView([v[0] + dt, v[1] + dt]);
+      }
+    };
+    c.addEventListener('wheel', wheel, { passive: false });
+    return () => c.removeEventListener('wheel', wheel);
+  }, [setView]);
+
+  function hideTip() {
+    if (tipRef.current) tipRef.current.hidden = true;
+  }
+
+  function showTip(px: number, py: number) {
+    const tip = tipRef.current;
+    const v = viewRef.current;
+    const L = layoutRef.current;
+    if (!tip || !v || !L) return;
+    const k = laneAt(L, py);
+    const ms = live.current.metas;
+    if (k < 0 || !ms[k] || px < L.plotX || px > L.plotX + L.plotW) {
+      tip.hidden = true;
+      return;
+    }
+    const m = ms[k];
+    const tm = timeOfX(L, v[0], v[1], px);
+    const lines = [`${m.name} · ${clockText(tm, m.timed, false)}`];
+    const src = [held.current.view.get(m.id), held.current.full.get(m.id)].find((q) => q && q.fromMs <= tm && q.toMs > tm);
+    if (src) {
+      if (src.kind === 'points') {
+        const i = Math.min(src.t.length - 1, lowerBound(src.t, src.t.length, tm));
+        const j = i > 0 && Math.abs(src.t[i - 1] - tm) < Math.abs(src.t[i] - tm) ? i - 1 : i;
+        if (j >= 0 && src.v[j] === src.v[j]) lines.push(`${voltText(src.v[j])}${src.flagged[j] ? ` · ${t('inl.ov.hoverFlagged', { n: 1 })}` : ''}`);
+      } else {
+        const c = Math.floor(((tm - src.fromMs) / (src.toMs - src.fromMs)) * src.width);
+        const a = src.min[c];
+        const b = src.max[c];
+        if (a === a) lines.push(`${a === b ? voltText(a) : `${voltText(a)} … ${voltText(b)}`}${src.flagged[c] ? ` · ${t('inl.ov.hoverFlagged', { n: src.flagged[c] })}` : ''}`);
+      }
+    }
+    const st: LaneSteps | null = live.current.steps[k];
+    if (st) {
+      const b = st.bands;
+      const i = lowerBound(b.endMs, b.endMs.length, tm);
+      if (i < b.startMs.length && b.startMs[i] <= tm) {
+        const a = st.levels.visits[i];
+        const code = a && a.level >= 0 ? st.levels.levels[a.level]?.code : undefined;
+        const vis = st.steps.visits[i];
+        lines.push(`${t('inl.ov.hoverVisit', { n: i + 1 })}${code !== undefined ? ` · ${t('inl.ov.hoverCode', { code })}` : ''} · ${voltText(vis.mean)}`);
+      } else lines.push(t('inl.ov.hoverNoVisit'));
+    }
+    tip.textContent = lines.join('\n');
+    tip.hidden = false;
+    const left = px + 14 + 220 > L.plotX + L.plotW ? Math.max(0, px - 14 - 220) : px + 14;
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(0, py - 10))}px)`;
+  }
+
+  const zoom = (k: number) => {
+    const v = viewRef.current;
+    if (!v) return;
+    const c = (v[0] + v[1]) / 2;
+    setView([c - ((v[1] - v[0]) / 2) * k, c + ((v[1] - v[0]) / 2) * k]);
+  };
+
+  return (
+    <section className={s.overview} ref={wrapRef} data-testid="inl-overview" data-fullscreen={fullscreen ? '' : undefined} aria-label={t('inl.ov.title')}>
+      <OverviewBar
+        x={x}
+        metas={metas}
+        mode={mode}
+        onMode={setMode}
+        colourBy={colourBy}
+        onColourBy={setColourBy}
+        onZoom={zoom}
+        onFit={() => held.current.span && setView(held.current.span)}
+        fullscreen={fullscreen}
+        onFullscreen={onFullscreen}
+      />
+      <div className={s.canvasBox} data-busy={x.busy ? '' : undefined}>
+        <canvas
+          ref={canvasRef}
+          className={s.canvas}
+          data-testid="inl-overview-canvas"
+          data-mode={mode}
+          role="img"
+          aria-label={t('inl.ov.chart')}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onPointerLeave={onLeave}
+        />
+        <div ref={tipRef} className={s.tip} hidden data-testid="inl-overview-tip" />
+        {!loaded && <div className={s.loading}>{t('inl.ov.loading')}</div>}
+        {x.busy && loaded && <div className={s.busy}>{t('inl.ov.busy')}</div>}
+      </div>
+    </section>
+  );
+}
+
+export type { LaneMeta };

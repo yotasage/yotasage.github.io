@@ -8,7 +8,8 @@
 //          note when absent) show logs A and B, the clock chip and the summary within B-OWNER (1.5 s); a synth A1.CSV
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
-// Usage: npm run ui [-- <base URL>] [-- --area shell] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Area overview (L6b) is in ui-overview.mjs.
+// Usage: npm run ui [-- <base URL>] [-- --area shell|overview] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
@@ -16,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { areaOverview, waitOverview } from './ui-overview.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -117,7 +119,7 @@ async function launch() {
 }
 
 /** A fresh context and page with recorders: requests outside the site, page errors, console errors. */
-async function openPage(browser, base, ctxOpts = {}) {
+async function openPage(browser, base, ctxOpts = {}, query = '') {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...ctxOpts });
   const page = await context.newPage();
   const rec = { outside: [], errors: [], console: [] };
@@ -129,7 +131,7 @@ async function openPage(browser, base, ctxOpts = {}) {
   page.on('console', (m) => {
     if (m.type() === 'error') rec.console.push(m.text().slice(0, 200));
   });
-  await page.goto(base + ROUTE, { waitUntil: 'load' });
+  await page.goto(base + ROUTE + query, { waitUntil: 'load' });
   await page.locator('[data-testid=inl-shell]').waitFor({ timeout: 20000 });
   return { context, page, rec };
 }
@@ -336,6 +338,12 @@ async function og(browser, base) {
   await waitSummary(page, { logs: 2 });
   await page.click('[data-testid=inl-pair-accept]');
   await waitSummary(page, { pair: true });
+  // L6b: the overview of both logs with their bands, the status note closed so it has the room.
+  await waitOverview(page, 2);
+  await page.click('[data-testid=inl-status-note] button');
+  // Off the canvas in steps, so it sees the pointer leave and draws no hover line.
+  await page.mouse.move(100, 560, { steps: 8 });
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
   await page.screenshot({ path: join(ROOT, 'public', 'og', 'inl-dnl.png') });
   console.log('wrote public/og/inl-dnl.png');
   await context.close();
@@ -350,6 +358,7 @@ try {
   console.log(`browser: ${b.name} ${browser.version()}, site ${site.base}`);
   const flags = { shots: args.includes('--shots') };
   if (!onlyArea || onlyArea === 'shell') await areaShell(browser, site.base, flags);
+  if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);
 } catch (e) {
   failures++;

@@ -1,9 +1,13 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (28 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (32 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL255 | INL & DNL analyser | A range of its own per log: L6b's drag and typed range set the same clock-time range on every log (exclusions are per lane); a per-lane range (a modifier or a lane menu) for logs that should not share one | 2026-12-08, step L6b: one shared range is what the owner's pair needs; separate ranges were left out |
+| BL254 | INL & DNL analyser | The overview's value axis fitted to the shown span (with a visible toggle back to the whole log's range), so a zoomed-in stretch fills the lane | 2026-12-08, step L6b: the lanes keep the whole log's range, steady while panning |
+| BL253 | INL & DNL analyser | Pinch to zoom and two-finger pan on the overview on touch screens, beside the +/− buttons and the Pan mode L6b has | 2026-12-08, step L6b: phone zoom is by buttons only |
+| BL252 | INL & DNL analyser | A click on a visit in the overview selects its code everywhere (ux.md "Selection links every view"), with arrow keys stepping through codes and Enter opening its visits in the dock | 2026-12-08, step L6b: needs L7's code panel and L8's tables to link to |
 | BL251 | INL & DNL analyser | More than one P/N pair at a time on the page: the core takes a list of pairs, but the page (L6a `settingsFor`) sends the first accepted pair (or the suggestion) only, so a session with four logs (two DACs) shows one differential | 2026-12-08, step L6a: one pair covers the owner's logs; with BL242's clock groups |
 | BL250 | INL & DNL analyser | Move a file between logs by dragging its row in the Logs panel (and by keys: a row picked with Space, moved with the arrows), beside L6a's menus | 2026-12-08, step L6a: the menus (move to, own log, split, join) do every edit; a drag is quicker with many files |
 | BL249 | INL & DNL analyser | Time reading a 10M-sample log file through the core (about 250 MB of HMC8012 text, in the worker and on the page), against B-10M | 2026-12-08, step L5: the 10M fixture has no text, so the harness adds it as a part; 1M is read through the core (23 MB in 0.23 s) |

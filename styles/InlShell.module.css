@@ -564,6 +564,19 @@
   display: none;
 }
 
+/* ---- Fullscreen (L6b): the toolbar, the overview and the status line only ---- */
+.shell[data-fullscreen]:not([data-mode='phone']) .mainRow {
+  grid-template-columns: 0 0 minmax(0, 1fr) 0 0;
+}
+
+.shell[data-fullscreen] .left,
+.shell[data-fullscreen] .right,
+.shell[data-fullscreen] .splitter,
+.shell[data-fullscreen] .dock,
+.shell[data-fullscreen] .phoneNav {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .segBtn,
   .titleBtn,

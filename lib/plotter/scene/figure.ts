@@ -38,6 +38,7 @@ import { formatEng } from '../types';
 import { cursorRowsOf, linkedLanes, type CursorValues } from '../linkedCursors';
 import { cachedScientificFit, runDecoder } from './features';
 import { MONO_FONT } from '../render/ctx';
+import { fontCss, type SceneFont } from './font';
 import { drain } from '../worker/sliced';
 import type { FoldedEye } from '../worker/slicedEye';
 import { cachedEyeImage, cachedEyeMask, eyeImageFor, eyeMaskFor, lastEyeImage, type EyeImageMade, type EyeImageWant } from '../worker/eyeFold';
@@ -75,14 +76,8 @@ export interface FigureSize {
   text?: { size?: number; tickFamily?: string };
 }
 
-/** A font in figure units. */
-export interface SceneFont {
-  weight: string;
-  size: number;
-  family: string;
-}
-
-export const fontCss = (f: SceneFont): string => `${f.weight} ${f.size}px ${f.family}`;
+// The font type and its CSS form live in font.ts (no plotter imports), re-exported here for every existing import.
+export { fontCss, type SceneFont } from './font';
 
 /** `f` at no less than `floor` units (CP3: a preset's text size; undefined leaves `f` as it is). */
 export const atLeastFont = (f: SceneFont, floor: number | undefined): SceneFont =>

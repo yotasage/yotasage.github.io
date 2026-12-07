@@ -26,11 +26,13 @@ import { groupParts, joinLog, joinLogs, movePart, readPart, splitLog } from '../
 import type { PairResult, PairSettings } from '../pairTypes';
 import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
+import { overviewLane } from '../overview';
 import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
-import type { Log, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult } from '../types';
+import type * as SynthModule from '../synth';
+import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult } from '../types';
 import { LoadCancelledError, type StreamControl } from '../../waveforms/stream/index';
 import {
-  STAGES, type AnalysePayload, type ErrorCode, type FileInput, type GroupEdit, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
+  STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
   type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
 } from './protocol';
 
@@ -308,6 +310,36 @@ export class InlCore {
   /** The logs as they are grouped now. */
   currentLogs(): readonly Log[] {
     return this.logs;
+  }
+
+  /**
+   * L6b: the overview of each requested log over [fromMs, toMs) on the reference clock in `width` columns. The log's
+   * joined view is the group stage's (kept under the same key, so a later analysis finds it); the pyramid is built
+   * on the first request and kept with the view's values.
+   */
+  overview(req: { fromMs: number; toMs: number; width: number; lanes: ReadonlyArray<{ log: string; clock: LogClock | null }> }): OverviewPayload {
+    const byId = new Map(this.logs.map((l) => [l.id, l]));
+    const lanes = req.lanes.map((spec) => {
+      const log = byId.get(spec.log);
+      if (!log) throw new InlError('unknown-log', `No log ${spec.log.slice(0, 80)} is open.`);
+      const key = stageKey('group', log.parts, null);
+      const slot = `group:${log.id}`;
+      let kept = this.cache.get(slot);
+      if (!kept || kept.key !== key) {
+        kept = { key, value: joinLog(log, this.parts) };
+        this.cache.set(slot, kept);
+      }
+      return overviewLane(kept.value as LogView, spec.clock, req.fromMs, req.toMs, req.width);
+    });
+    return { lanes };
+  }
+
+  /** L6b: a synthetic fixture log added as a part (the harness's 10M log for B-PAN; synth.ts loaded on first use). */
+  async fixture(name: FixtureRequestName): Promise<LogsPayload> {
+    // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+    const S = (await import('../synth')) as typeof SynthModule;
+    const { truth } = S.synthLog(S.fixtureSpec(name));
+    return this.addParts([S.synthPart(truth)]);
   }
 
   private regroup(stats: JobStats, lenient: boolean): void {

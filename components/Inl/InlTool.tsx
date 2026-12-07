@@ -17,6 +17,7 @@ import InlInspector from './InlInspector';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
+import Overview from './Overview';
 import ResultReadout from './ResultReadout';
 import StartArea from './StartArea';
 import { aheadWords } from './ClockChip';
@@ -83,6 +84,7 @@ export default function InlTool() {
   const [selected, setSelected] = useState<string | null>(null);
   const [noteOpen, setNoteOpen] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const phone = L.mode === 'phone';
   const xRef = useRef(x);
   xRef.current = x;
@@ -118,6 +120,7 @@ export default function InlTool() {
       e.preventDefault();
     };
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !inField(e.target)) setFullscreen(false);
       if (!(e.ctrlKey || e.metaKey) || e.altKey || inField(e.target)) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) xRef.current.undo();
@@ -165,9 +168,10 @@ export default function InlTool() {
       data-dock-open={L.dockShown ? '' : undefined}
       data-sheet-size={phone && L.sheet ? L.sheetSize : undefined}
       data-drop={dragging ? '' : undefined}
+      data-fullscreen={fullscreen && !empty ? '' : undefined}
     >
       <InlTitleBar sessionName={sessionName(x)} />
-      {noteOpen && (
+      {noteOpen && !(fullscreen && !empty) && (
         <div className={s.note} data-testid="inl-status-note" role="note">
           <p>{t('inl.note.text')}</p>
           <button type="button" className={s.titleBtn} onClick={() => setNoteOpen(false)} aria-label={t('inl.note.close')} title={t('inl.note.close')}>
@@ -213,7 +217,10 @@ export default function InlTool() {
             {empty ? (
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} />
             ) : (
-              <ResultReadout x={x} />
+              <>
+                <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} />
+                {!fullscreen && <ResultReadout x={x} />}
+              </>
             )}
           </div>
           <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />

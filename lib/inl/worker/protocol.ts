@@ -6,14 +6,18 @@
  * side ever acts on a message it did not expect.
  *
  * Requests: `open` (files to read: `File`/`Blob` objects, cloned cheaply and read in the worker, or bytes, transferred),
- * `group` (grouping edits), `close` (parts to drop), `analyse` (`InlSettingsV1`), `cancel` (a running or queued request).
- * Replies: `ready`, `progress` (throttled), `result` (`open`/`group`/`close` → `LogsPayload`, `analyse` →
- * `AnalysePayload`), `error`, `cancelled`.
+ * `group` (grouping edits), `close` (parts to drop), `analyse` (`InlSettingsV1`), `cancel` (a running or queued request),
+ * `overview` (L6b: min/max per pixel of logs over a span, answered at once, also while an analysis runs) and `fixture`
+ * (L6b: a synthetic 1M or 10M log added as a part, for the harness's timings; the page sends it only with `?inlFixture=`).
+ * Replies: `ready`, `progress` (throttled), `result` (`open`/`group`/`close`/`fixture` → `LogsPayload` under the stage
+ * `open` for a fixture, `analyse` → `AnalysePayload`, `overview` → `OverviewPayload` with its arrays transferred),
+ * `error`, `cancelled`.
  */
 
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../linearityTypes';
+import type { OverviewLane } from '../overview';
 import type { PairResult, PairSettings } from '../pairTypes';
 import type { GroupReason, LogClock, PartSource, SampleMask, Selection, StepSettings, StepsResult } from '../types';
 
@@ -30,6 +34,10 @@ export const PROTOCOL_LIMITS = Object.freeze({
   list: 1 << 20,
   /** Request ids. */
   id: 2 ** 31,
+  /** Columns of an overview (pixels across, device pixels included). */
+  columns: 8192,
+  /** Gaps listed per log in an overview (overview.ts `MAX_GAPS`). */
+  gaps: 4096,
 });
 
 // ── Settings ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -80,7 +88,22 @@ export type Request =
   | { v: 1; id: number; type: 'group'; edits: GroupEdit[] }
   | { v: 1; id: number; type: 'close'; parts: string[] | null }
   | { v: 1; id: number; type: 'analyse'; settings: InlSettingsV1 }
-  | { v: 1; id: number; type: 'cancel'; target: number };
+  | { v: 1; id: number; type: 'cancel'; target: number }
+  | { v: 1; id: number; type: 'overview'; fromMs: number; toMs: number; width: number; lanes: OverviewLaneSpec[] }
+  | { v: 1; id: number; type: 'fixture'; name: FixtureRequestName };
+
+/** A log in an overview request and the clock that moves its times onto the reference clock (null: its own). */
+export interface OverviewLaneSpec {
+  log: string;
+  clock: LogClock | null;
+}
+
+export type FixtureRequestName = '1M' | '10M';
+
+/** The overview of each requested log (lib/inl/overview.ts). */
+export interface OverviewPayload {
+  lanes: OverviewLane[];
+}
 
 export type RequestType = Request['type'];
 
@@ -207,6 +230,7 @@ export type Reply =
   | ProgressReply
   | { v: 1; type: 'result'; id: number; stage: 'open' | 'group' | 'close'; payload: LogsPayload }
   | { v: 1; type: 'result'; id: number; stage: 'analyse'; payload: AnalysePayload }
+  | { v: 1; type: 'result'; id: number; stage: 'overview'; payload: OverviewPayload }
   | { v: 1; type: 'error'; id: number; code: ErrorCode; detail: string }
   | { v: 1; type: 'cancelled'; id: number };
 
@@ -325,6 +349,11 @@ const REQUESTS: Record<RequestType, Check> = {
   close: obj({ v: lit(1), id: reqId, type: lit('close'), parts: nullable(arr(str(), PROTOCOL_LIMITS.files)) }),
   analyse: obj({ v: lit(1), id: reqId, type: lit('analyse'), settings: settingsV1 }),
   cancel: obj({ v: lit(1), id: reqId, type: lit('cancel'), target: reqId }),
+  overview: obj({
+    v: lit(1), id: reqId, type: lit('overview'), fromMs: finite, toMs: finite, width: int(1, PROTOCOL_LIMITS.columns),
+    lanes: arr(obj({ log: str(), clock: nullable(logClock) }), PROTOCOL_LIMITS.logs),
+  }),
+  fixture: obj({ v: lit(1), id: reqId, type: lit('fixture'), name: lit('1M', '10M') }),
 };
 
 export type Checked<T> = { ok: true; msg: T } | { ok: false; why: string; id: number | null };
@@ -375,15 +404,24 @@ const analysePayload = obj({
   stats: jobStats,
 });
 const share = num(0, 1);
+const typed = (C: new (length: number) => ArrayLike<number>, max: number): Check => (v, p) => (v instanceof C && (v as ArrayLike<number>).length <= max ? null : `${p}: a ${C.name} of at most ${max} items expected`);
+const COLS = PROTOCOL_LIMITS.columns;
+const overviewLane = obj({
+  log: str(), fromMs: finite, toMs: finite, width: int(1, COLS), kind: lit('envelope', 'points'), min: typed(Float32Array, COLS), max: typed(Float32Array, COLS),
+  flagged: typed(Uint32Array, 4 * COLS), t: typed(Float64Array, 4 * COLS), v: typed(Float64Array, 4 * COLS), startMs: num(-Infinity, Infinity, false),
+  endMs: num(-Infinity, Infinity, false), lo: num(-Infinity, Infinity, false), hi: num(-Infinity, Infinity, false), gaps: typed(Float64Array, 2 * PROTOCOL_LIMITS.gaps),
+  parts: typed(Float64Array, PROTOCOL_LIMITS.list), readings: int(0, 2 ** 52),
+});
+const overviewPayload = obj({ lanes: arr(overviewLane, PROTOCOL_LIMITS.logs) });
 
 const REPLIES: Record<Reply['type'], Check> = {
   ready: obj({ v: lit(1), type: lit('ready') }),
   progress: obj({ v: lit(1), type: lit('progress'), id: reqId, stage: stageName, log: nullable(str()), done: num(0), of: num(0), unit: lit(...PROGRESS_UNITS), share }),
   result: (v, p) => {
     const stage = isObj(v) ? v.stage : undefined;
-    const payload = stage === 'analyse' ? analysePayload : stage === 'open' || stage === 'group' || stage === 'close' ? logsPayload : null;
-    if (!payload) return `${p}.stage: open, group, close or analyse expected`;
-    return obj({ v: lit(1), type: lit('result'), id: reqId, stage: lit('open', 'group', 'close', 'analyse'), payload })(v, p);
+    const payload = stage === 'analyse' ? analysePayload : stage === 'overview' ? overviewPayload : stage === 'open' || stage === 'group' || stage === 'close' ? logsPayload : null;
+    if (!payload) return `${p}.stage: open, group, close, analyse or overview expected`;
+    return obj({ v: lit(1), type: lit('result'), id: reqId, stage: lit('open', 'group', 'close', 'analyse', 'overview'), payload })(v, p);
   },
   error: obj({ v: lit(1), type: lit('error'), id: int(-1, PROTOCOL_LIMITS.id), code: lit(...ERROR_CODES), detail: str(4096) }),
   cancelled: obj({ v: lit(1), type: lit('cancelled'), id: reqId }),

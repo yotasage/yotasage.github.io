@@ -88,3 +88,40 @@ export function offsetFieldText(ms: number): string {
 
 /** The Okabe–Ito palette in the plotter's order: data colours (drawn inline, not page styles). */
 export const LOG_COLOURS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#F0E442', '#7F7F7F'] as const;
+
+/** L6b: a time on the overview's axis: "HH:MM:SS" (with the date when `withDate`), or seconds for logs without times. */
+export function clockText(ms: number, timed: boolean, withDate: boolean): string {
+  if (!Number.isFinite(ms)) return '';
+  if (!timed) return `${Number((ms / 1000).toFixed(3))} s`;
+  const full = stampText(ms);
+  const frac = ms % 1000;
+  const sub = frac ? `.${String(Math.round(frac)).padStart(3, '0').replace(/0+$/, '')}` : '';
+  return (withDate ? full : full.slice(11)) + sub;
+}
+
+/**
+ * L6b: a typed time on the overview's clock: "14:05:30", "14:05", "14:05:30.25" on the day of `startMs` (the next day
+ * when that is more than 6 h before the start), "2026-12-01 14:05:30", or seconds for logs without times; null when
+ * it cannot be read.
+ */
+export function parseClock(text: string, startMs: number, timed: boolean): number | null {
+  const s = text.trim();
+  if (!timed) {
+    const v = Number(s.replace(/\s*s$/, '').replace(',', '.'));
+    return s && Number.isFinite(v) ? v * 1000 : null;
+  }
+  const full = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}(?:[.,]\d+)?))?$/.exec(s);
+  if (full) {
+    const sec = Number((full[6] ?? '0').replace(',', '.'));
+    const d = new Date(+full[1], +full[2] - 1, +full[3], +full[4], +full[5], Math.floor(sec), Math.round((sec % 1) * 1000));
+    return Number.isNaN(d.getTime()) ? null : d.getTime();
+  }
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:[.,]\d+)?))?$/.exec(s);
+  if (!m || !Number.isFinite(startMs)) return null;
+  const sec = Number((m[3] ?? '0').replace(',', '.'));
+  if (+m[1] > 23 || +m[2] > 59 || sec >= 60) return null;
+  const day = new Date(startMs);
+  let t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), +m[1], +m[2], Math.floor(sec), Math.round((sec % 1) * 1000)).getTime();
+  if (t < startMs - 6 * 3600e3) t = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, +m[1], +m[2], Math.floor(sec), Math.round((sec % 1) * 1000)).getTime();
+  return t;
+}

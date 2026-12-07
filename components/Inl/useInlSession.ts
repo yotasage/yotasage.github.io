@@ -9,8 +9,8 @@
  * it (D18); its clock is N's fitted onto P's unless typed (D19).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LogClock } from '../../lib/inl/types';
-import type { AnalysePayload, FileInput, GroupEdit, InlSettingsV1, LogInfo, LogsPayload, PairSpec } from '../../lib/inl/worker/protocol';
+import type { LogClock, Selection } from '../../lib/inl/types';
+import type { AnalysePayload, FileInput, FixtureRequestName, GroupEdit, InlSettingsV1, LogInfo, LogsPayload, OverviewLaneSpec, OverviewPayload, PairSpec } from '../../lib/inl/worker/protocol';
 import type { InlClient, InlJob } from '../../lib/inl/worker/client';
 import type { openInlClient as OpenInlClientFn } from '../../lib/inl/worker/spawn';
 import type * as SynthModule from '../../lib/inl/synth';
@@ -28,9 +28,21 @@ export interface InlEditState {
   clocks: Record<string, LogClock>;
   /** Pair keys the visitor said are not pairs. */
   dismissed: string[];
+  /** L6b: the chosen range and excluded ranges by log id, on the log's own clock (D11; null: from the start, to the end). */
+  selections: Record<string, LogSelectionEdit>;
+  /** L6b, D11: flagged readings let in (left out by default). */
+  flagsIn: boolean;
 }
 
-export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [] };
+export interface LogSelectionEdit {
+  fromMs: number | null;
+  toMs: number | null;
+  exclusions: Array<[number, number]>;
+}
+
+export const EMPTY_SELECTION: LogSelectionEdit = { fromMs: null, toMs: null, exclusions: [] };
+
+export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false };
 const UNDO_MAX = 100;
 
 export interface UndoEntry {
@@ -61,6 +73,8 @@ export interface InlSession {
   openExample(): void;
   closeAll(): void;
   commit(label: string, next: InlEditState): void;
+  /** L6b: min/max per column over a span (null when no core runs yet or the logs changed meanwhile). */
+  overview(fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): Promise<OverviewPayload | null>;
   undo(): void;
   redo(): void;
 }
@@ -85,6 +99,16 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { set
   }
   const settings: InlSettingsV1 = { v: 1 };
   if (pairs.length) settings.pairs = pairs.slice(0, 1);
+  // L6b: the range, exclusions and the flags filter go to the selection stage (D11).
+  for (const [id, sel] of Object.entries(edit.selections)) {
+    if (!ids.has(id)) continue;
+    const s: Partial<Selection> = {};
+    if (sel.fromMs !== null) s.fromMs = sel.fromMs;
+    if (sel.toMs !== null) s.toMs = sel.toMs;
+    if (sel.exclusions.length) s.exclusions = sel.exclusions.map(([a, b]): [number, number] => [a, b]);
+    if (Object.keys(s).length) (settings.logs ??= {})[id] = { selection: s };
+  }
+  if (edit.flagsIn) settings.defaults = { selection: { flagMask: 0 } };
   return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
 }
 
@@ -211,6 +235,32 @@ export function useInlSession(): InlSession {
     });
   }, [openFiles]);
 
+  const overview = useCallback(async (fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): Promise<OverviewPayload | null> => {
+    if (!clientRef.current || !lanes.length) return null;
+    try {
+      const c = await clientRef.current;
+      return await c.overview(fromMs, toMs, width, lanes).result;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN.
+  useEffect(() => {
+    const name = new URLSearchParams(window.location.search).get('inlFixture');
+    if (name !== '1M' && name !== '10M') return;
+    setPhase('opening');
+    void (async () => {
+      try {
+        const c = await client();
+        took(await c.fixture(name as FixtureRequestName).result);
+      } catch (e) {
+        setError(text(e));
+        setPhase('empty');
+      }
+    })();
+  }, [client, took]);
+
   const closeAll = useCallback(() => {
     genRef.current++;
     jobRef.current?.cancel();
@@ -276,6 +326,6 @@ export function useInlSession(): InlSession {
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,
-    openFiles, openText, openExample, closeAll, commit, undo, redo,
+    openFiles, openText, openExample, closeAll, commit, overview, undo, redo,
   };
 }

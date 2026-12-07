@@ -5,7 +5,7 @@
  */
 import { drawRichTextCanvas } from '../richText';
 import { type Ctx2D, type ScratchCanvas, drawMarker, makeScratchCanvas, roundedRectPath } from '../render/ctx';
-import { fontCss } from './figure';
+import { fontCss } from './font';
 import type { DLPath, DLStroke, DisplayItem, DisplayList } from './list';
 import type { Steps } from './steps';
 

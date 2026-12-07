@@ -7,7 +7,7 @@
  */
 import { hasRichFormatting } from '../richText';
 import type { LineStyle, MarkerShape } from '../types';
-import type { SceneFont } from './figure';
+import type { SceneFont } from './font';
 
 export interface DLStroke {
   color: string;

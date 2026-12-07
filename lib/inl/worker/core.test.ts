@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixtureSpec, ownerPairSpec, synthLog, synthPair, synthPart } from '../synth';
 import { InlCancelled, InlCore, InlError, stageKey, stableJson } from './core';
-import type { AnalysePayload, InlSettingsV1, LogsPayload, StageName } from './protocol';
+import { checkReply, checkRequest, type AnalysePayload, type InlSettingsV1, type LogsPayload, type StageName } from './protocol';
+import { serveCore } from './serve';
 
 /** The owner-like pair as files (bytes), small enough for a test. */
 function pairFiles() {
@@ -116,4 +117,39 @@ test('logs: synthetic parts, one log alone, grouping edits and closing', async (
   const closed = core.close(null);
   assert.equal(closed.logs.length, 0);
   await assert.rejects(core.analyse({ v: 1 }), (e: unknown) => e instanceof InlError && e.code === 'no-data');
+});
+
+test('overview (L6b): the view of the group stage, kept for the analysis; checked requests and replies; served during an analysis', async () => {
+  const core = new InlCore({ budgetMs: Infinity });
+  const { truth } = synthLog({ ...fixtureSpec('nonmono'), noText: true });
+  const id = core.addParts([synthPart(truth)]).logs[0].id;
+  const from = truth.tMeterMs[truth.loggedFrom];
+  const to = truth.tMeterMs[truth.n - 1] + 1;
+  const o = core.overview({ fromMs: from, toMs: to, width: 500, lanes: [{ log: id, clock: null }] });
+  assert.equal(o.lanes[0].kind, 'envelope');
+  assert.equal(o.lanes[0].readings, truth.n - truth.loggedFrom);
+  const r = await core.analyse({ v: 1, only: [id] });
+  assert.equal(r.stats.stages.group.hits, 1, 'the analysis found the view the overview joined');
+  assert.throws(() => core.overview({ fromMs: 0, toMs: 1, width: 10, lanes: [{ log: 'log:nope', clock: null }] }), (e: unknown) => e instanceof InlError && e.code === 'unknown-log');
+  const req = { v: 1, id: 3, type: 'overview', fromMs: from, toMs: to, width: 500, lanes: [{ log: id, clock: null }] };
+  assert.equal(checkRequest(req).ok, true);
+  assert.equal(checkRequest({ ...req, width: 0 }).ok, false);
+  assert.equal(checkRequest({ ...req, lanes: [{ log: id }] }).ok, false);
+  assert.equal(checkRequest({ v: 1, id: 4, type: 'fixture', name: '5M' }).ok, false);
+  assert.equal(checkReply({ v: 1, type: 'result', id: 3, stage: 'overview', payload: o }).ok, true);
+  assert.equal(checkReply({ v: 1, type: 'result', id: 3, stage: 'overview', payload: { lanes: [{ ...o.lanes[0], min: Array.from(o.lanes[0].min) }] } }).ok, false);
+  // Through serve.ts: an overview asked while an analysis runs is answered before the analysis ends.
+  const order: string[] = [];
+  const port = { onmessage: null as ((ev: { data: unknown }) => void) | null, postMessage: (m: unknown) => {
+    const x = m as { type: string; stage?: string };
+    if (x.type === 'result') order.push(x.stage!);
+  } };
+  const served = serveCore(port, { budgetMs: 1 });
+  served.addParts([synthPart(synthLog(fixtureSpec('1M')).truth)]);
+  const big = served.currentLogs()[0].id;
+  port.onmessage!({ data: { v: 1, id: 1, type: 'analyse', settings: { v: 1 } } });
+  await new Promise((res) => setTimeout(res, 5));
+  port.onmessage!({ data: { v: 1, id: 2, type: 'overview', fromMs: 0, toMs: 1e13, width: 300, lanes: [{ log: big, clock: null }] } });
+  assert.deepEqual(order, ['overview'], 'answered at once');
+  port.onmessage!({ data: { v: 1, id: 5, type: 'cancel', target: 1 } });
 });

@@ -3,7 +3,8 @@
  * an `InlCore` with this, so the page sees the same messages either way. Every request is checked (`checkRequest`,
  * security.md S4); a malformed one is answered with `error { malformed }` and never reaches the core. Requests run one
  * at a time in the order they came; `cancel` stops the running one at its next pause (within one slice) or drops a
- * queued one. Results that this port has already posted under the same key go out as `{ key, value: null }`
+ * queued one; `overview` (L6b) is answered at once, also between the slices of a running request. Results that
+ * this port has already posted under the same key go out as `{ key, value: null }`
  * (protocol.ts `Keyed`), which the client fills in from what it holds.
  */
 
@@ -56,6 +57,9 @@ export function serveCore(port: Port, env: CoreEnv = {}): InlCore {
       case 'close':
         post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'close', payload: core.close(m.parts) });
         return;
+      case 'fixture':
+        post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'open', payload: await core.fixture(m.name) });
+        return;
       case 'analyse': {
         const payload = await core.analyse(m.settings, ctl);
         post({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'analyse', payload: dedupe(payload, sent) });
@@ -98,6 +102,18 @@ export function serveCore(port: Port, env: CoreEnv = {}): InlCore {
           queue.splice(i, 1);
           post({ v: PROTOCOL_VERSION, type: 'cancelled', id: m.target });
         }
+      }
+      return;
+    }
+    if (m.type === 'overview') {
+      // Answered at once, between the slices of a running analysis (pan and zoom never wait for one), arrays transferred.
+      try {
+        const payload = core.overview(m);
+        const transfer: Transferable[] = [];
+        for (const l of payload.lanes) for (const a of [l.min, l.max, l.flagged, l.t, l.v, l.gaps, l.parts]) if (a.byteLength) transfer.push(a.buffer as ArrayBuffer);
+        port.postMessage({ v: PROTOCOL_VERSION, type: 'result', id: m.id, stage: 'overview', payload } satisfies Reply, transfer);
+      } catch (e) {
+        post({ v: PROTOCOL_VERSION, type: 'error', id: m.id, code: e instanceof InlError ? e.code : 'failed', detail: (e instanceof Error ? e.message : String(e)).slice(0, 4000) });
       }
       return;
     }

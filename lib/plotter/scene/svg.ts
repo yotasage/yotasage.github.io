@@ -10,7 +10,7 @@
  */
 import { parseColour, xmlAttr, xmlText } from '../escape';
 import { parseScientificRichText } from '../richText';
-import { fontCss } from './figure';
+import { fontCss } from './font';
 import type { DLImage, DLMarkers, DLPath, DLRoundRect, DLStroke, DLText, DisplayItem, DisplayList } from './list';
 import { type Steps, base64Steps, encodePngSteps, runSteps } from './steps';
 import type { SvgPubFonts } from '../fonts/svg';
