@@ -38,6 +38,9 @@ The data model, renderer, data worker and storage (`lib/plotter/data/`, `render/
 - [richText.ts](../../lib/plotter/richText.ts) (4.5 kB): `V_{out}`-style rich text: `parseScientificRichText`, `expandScientificSymbols`, `measureRichTextCanvas`, `drawRichTextCanvas` (the SVG writes the parsed runs itself since E2a, `scene/svg.ts`).
 - [eyePersistence.ts](../../lib/plotter/eyePersistence.ts) (8.6 kB): eye heatmap image, palettes, mask polygon and test; O2a: `mask.place: 'opening'` puts it in the measured opening (`eyeOpeningOfSegments`), else `reason`. O2e: `eyePersistenceSl` (the picture of a flat fold in steps; `buildEyePersistenceImage` drains it).
 
+- N5 (several traces in Histogram and Eye): `modeTraces.ts`, `histMulti.ts`, `eyeLanes.ts`, in
+  [modules-page-eye.md](modules-page-eye.md) "N5".
+
 ## lib/plotter/ — interaction and analysis
 
 - [interaction.ts](../../lib/plotter/interaction.ts) (22.3 kB since P3b2: the data-reading queries moved to `worker/queries.ts` and are re-exported here; P2c: samples read through `traceNearestIndex`, `traceTimeAt`, `traceValueAt`, `traceSampleAt`, no copies): hit tests (cursor, span, marker, annotation, trace, axis strip), `snapPointToTrace`, `findSubplotAtPx`, box zoom, `computeLegendBox` (every analog lane's traces, lane by lane with `itemY` rows and `separators`, B1), `hitTestLegendItem`.

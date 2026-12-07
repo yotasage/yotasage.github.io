@@ -227,6 +227,24 @@ export interface EyeConfig {
    * the core's document): the UI is being measured, so the eye is drawn without folding the trace (eyeHold.ts).
    */
   hold?: boolean;
+  /**
+   * N5: more traces, each folded in a lane of its own beside the first (`traceId`), with its own UI, trigger offset and
+   * span (measured per trace as the first's, O2c) and the figure's mask settings in its own opening. Absent or empty:
+   * one eye (lib/plotter/modeTraces.ts).
+   */
+  lanes?: EyeLaneConfig[];
+}
+
+/** N5: an eye lane after the first: its trace and its own unit interval (the fields of `EyeConfig` it overrides). */
+export interface EyeLaneConfig {
+  traceId: string;
+  uiPeriod: number;
+  triggerOffset: number;
+  uiSpan: number;
+  uiFrom?: EyeUiFrom;
+  uiTraceId?: string | null;
+  /** Transient, the core's document only (as `EyeConfig.hold`): this lane's UI is being measured. */
+  hold?: boolean;
 }
 
 export type EyeUiFrom = 'period' | 'half' | 'bit' | 'visitor';
@@ -237,6 +255,11 @@ export interface HistogramConfig {
   showGaussianFit: boolean;
   /** The trace whose values are counted; missing or not visible: the first visible trace (F15). */
   traceId?: string | null;
+  /**
+   * N5: more traces counted on the same bins (the union of every chosen trace's range), drawn translucent over the
+   * first with their mean and ±σ; absent or empty: one trace (lib/plotter/modeTraces.ts).
+   */
+  moreTraceIds?: string[];
 }
 
 export interface RegressionOverlayConfig {

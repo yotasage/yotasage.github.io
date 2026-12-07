@@ -25,6 +25,8 @@ export const PARITY_FEATURES = [
   'histogram',
   'eye',
   'eyeUniform',
+  'histogramMulti',
+  'eyeMulti',
   'spectrogram',
   'miniFft',
   'fills',
@@ -71,6 +73,7 @@ const CELLS: Partial<Record<ParityFeature, Partial<Record<ParityFormat, Exclude<
   xy: { tikz: 'approx' },
   eye: { tikz: 'approx', python: 'approx' },
   eyeUniform: { tikz: 'approx' },
+  eyeMulti: { tikz: 'approx', python: 'approx' },
   spectrogram: { tikz: 'approx', python: 'approx' },
   decoders: { tikz: 'approx', python: 'approx' },
   transparent: { pdf: 'none', tikz: 'none', python: 'none' },
@@ -114,6 +117,10 @@ export function figureFeatures(figure: FigureConfig, traces: readonly ParityTrac
   const mode = figure.mode;
   if (analog.length > 0 && (mode === 'line' || mode === 'step' || mode === 'bar' || mode === 'scatter' || mode === 'stem' || mode === 'area' || mode === 'xy' || mode === 'histogram')) f.add(mode);
   if (mode === 'eye') f.add(figure.eye?.renderStyle === 'uniform' ? 'eyeUniform' : 'eye');
+  // N5: several traces (two or more of them visible).
+  const shownMore = (ids: readonly string[] | undefined) => (ids ?? []).filter((id) => visible.some((t) => t.config.id === id)).length > 0;
+  if (mode === 'histogram' && analog.length > 1 && shownMore(figure.histogram?.moreTraceIds)) f.add('histogramMulti');
+  if (mode === 'eye' && visible.length > 1 && shownMore(figure.eye?.lanes?.map((l) => l.traceId))) f.add('eyeMulti');
   if (mode === 'spectrogram' && analog.length > 0) f.add('spectrogram');
   for (const t of visible) {
     if (t.kind === 'digital') f.add((t.digital?.width ?? 1) > 1 ? 'bus' : 'digital');

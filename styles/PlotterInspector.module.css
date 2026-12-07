@@ -178,3 +178,28 @@
   font-size: var(--pl-text-s);
   color: var(--pl-ink-3);
 }
+
+/* N5: the other traces of Histogram and Eye, ticked under the first. */
+.multiList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.multiItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.75rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.multiSwatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  flex: none;
+}

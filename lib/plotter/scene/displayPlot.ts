@@ -9,6 +9,7 @@ import { XYReducer } from '../data/xy';
 import { type AxisDomain, decimateSeries, mapValueToPx } from '../layout';
 import { traceSeries, traceValues, traceXf } from '../traceData';
 import { shownColor } from '../traceStyle';
+import type { HistogramData } from '../stats';
 import type { MarkerShape } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
@@ -107,6 +108,7 @@ function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): vo
 function histogramItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
   const h = s.histogram;
   if (!h) return;
+  if (h.multi) return histogramMultiItems(fig, s, h, out);
   const xd = fig.x.domain;
   const yd = s.yLeft!.domain;
   const hist = h.data;
@@ -135,10 +137,61 @@ function histogramItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): 
   }
 }
 
+/** The Gaussian of a histogram's mean and σ over the X domain, in its own scale (density or counts). */
+function gaussianXY(hist: HistogramData, density: boolean, xd: AxisDomain, yd: AxisDomain, s: SceneSubplot): Float64Array {
+  const steps = 120;
+  const scale = density ? 1 : hist.totalCount * hist.binWidth;
+  const xy = new Float64Array((steps + 1) * 2);
+  for (let i = 0; i <= steps; i++) {
+    const xv = xd.min + (i / steps) * (xd.max - xd.min);
+    const z = (xv - hist.mean) / hist.std;
+    xy[2 * i] = mapValueToPx(xv, xd, s.x, s.width);
+    xy[2 * i + 1] = mapValueToPx((scale / (hist.std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * z * z), yd, s.y, s.height, true);
+  }
+  return xy;
+}
+
+/**
+ * N5: several traces on shared bins: each translucent in its colour with its outline on top, then per trace its mean
+ * (solid) and mean ± σ (dashed) across the lane, and its Gaussian when asked for.
+ */
+function histogramMultiItems(fig: SceneFigure, s: SceneSubplot, h: NonNullable<SceneSubplot['histogram']>, out: DisplayItem[]): void {
+  const xd = fig.x.domain;
+  const yd = s.yLeft!.domain;
+  const zeroY = mapValueToPx(0, yd, s.y, s.height, true);
+  for (const m of h.multi ?? []) {
+    const hist = m.data;
+    const st = m.series.style;
+    const line = new PointList(hist.heights.length * 2 + 2);
+    line.push(mapValueToPx(hist.edges[0], xd, s.x, s.width), zeroY);
+    for (let i = 0; i < hist.heights.length; i++) {
+      const px0 = mapValueToPx(hist.edges[i], xd, s.x, s.width);
+      const px1 = mapValueToPx(hist.edges[i + 1], xd, s.x, s.width);
+      const py = mapValueToPx(hist.heights[i], yd, s.y, s.height, true);
+      if (hist.heights[i] > 0) out.push({ k: 'rect', x: px0, y: py, w: Math.max(0.5, px1 - px0), h: Math.max(0, zeroY - py), fill: st.color, alpha: 0.36 * st.opacity });
+      line.push(px0, py);
+      line.push(px1, py);
+    }
+    line.push(mapValueToPx(hist.edges[hist.edges.length - 1], xd, s.x, s.width), zeroY);
+    out.push({ k: 'path', xy: line.array(), stroke: { color: st.color, width: 1.4 }, alpha: Math.min(1, 0.95 * st.opacity + 0.05) });
+  }
+  for (const m of h.multi ?? []) {
+    const { mean, std } = m.stats;
+    const color = m.series.style.color;
+    const vx = (v: number) => crisp(mapValueToPx(v, xd, s.x, s.width));
+    out.push({ k: 'path', xy: Float64Array.of(vx(mean), s.y, vx(mean), s.y + s.height), stroke: { color, width: 1.8 } });
+    if (std > 0) {
+      const xy = Float64Array.of(vx(mean - std), s.y, vx(mean - std), s.y + s.height, vx(mean + std), s.y, vx(mean + std), s.y + s.height);
+      out.push({ k: 'path', xy, starts: [0, 2], stroke: { color, width: 1.2, dash: [5, 4] } });
+    }
+    if (h.gaussian && m.data.std > 1e-12) out.push({ k: 'path', xy: gaussianXY(m.data, h.density, xd, yd, s), stroke: { color, width: 2.1, dash: [2, 2] } });
+  }
+}
+
 function eyeItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
   const e = s.eye;
   if (!e) return;
-  const xd = fig.x.domain;
+  const xd = (s.xOwn ?? fig.x).domain;
   const yd = s.yLeft!.domain;
   const st = e.series.style;
   const f = e.folded;

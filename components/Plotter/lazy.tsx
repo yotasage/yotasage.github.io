@@ -30,6 +30,9 @@ import type MeasureChipsComponent from './MeasureChips';
 import type ClockChipComponent from './ClockChip';
 import type LayoutChipComponent from './LayoutChip';
 import type EyeUiStageComponent from './EyeUiStage';
+import type EyeLanesStageComponent from './EyeLanesStage';
+import type EyeLanesDockComponent from './EyeLanesDock';
+import type HistStatsTableComponent from './HistStatsTable';
 import type SpecStageComponent from './SpecStage';
 import type SpecDockComponent from './SpecDock';
 import type SpecControlsComponent from './SpecControls';
@@ -151,6 +154,27 @@ export const LayoutChip = dynamic(
 export const EyeUiStage = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./EyeUiStage') as Promise<{ default: typeof EyeUiStageComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N5: the eye's lanes after the first on the plot (their measured UI, busy notes and chips). */
+export const EyeLanesStage = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./EyeLanesStage') as Promise<{ default: typeof EyeLanesStageComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N5: the dock's boxes of the eye's lanes after the first. */
+export const EyeLanesDock = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./EyeLanesDock') as Promise<{ default: typeof EyeLanesDockComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N5: the dock's per-trace statistics in Histogram mode. */
+export const HistStatsTable = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./HistStatsTable') as Promise<{ default: typeof HistStatsTableComponent }>,
   { ssr: false, loading: () => null },
 );
 

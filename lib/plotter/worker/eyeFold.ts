@@ -100,13 +100,21 @@ function touch(e: Entry): void {
   entries = [e, ...entries.filter((o) => o !== e)];
 }
 
+/** N5: how many of the newest folds are always kept (the eye's lanes of the last layout, eyeLanes.ts). */
+let inUse = 1;
+
+/** N5: the layout draws `n` folds at once (one per eye lane): the `n` newest are kept whatever their size. */
+export function eyeFoldsInUse(n: number): void {
+  inUse = Math.max(1, Math.floor(n));
+}
+
 function evict(): void {
   let points = 0;
   entries = entries.filter((e, i) => {
     if (e.pending) return true;
     if (!e.fold) return false;
     points += e.fold.folded.starts[e.fold.folded.count];
-    return i === 0 || points <= MAX_FOLD_POINTS;
+    return i < inUse || points <= MAX_FOLD_POINTS;
   });
 }
 

@@ -133,7 +133,7 @@ function laneAxes(S: Script, s: SceneSubplot): void {
     axisSetup(S, ax, 'y', s.yLeft, true, grid);
     S.push(`${ax}.set_ylabel(${str(s.inset.yLabel)}, fontsize=${pt(Math.max(9.5, f.fonts.label.size - 1))}, fontweight="semibold")`);
   } else {
-    axisSetup(S, ax, 'x', f.x, s.xAxis, grid);
+    axisSetup(S, ax, 'x', s.xOwn ?? f.x, s.xAxis, grid);
     axisSetup(S, ax, 'y', s.yLeft, true, grid);
   }
   if (s.yRight) {
@@ -269,6 +269,7 @@ function fitLines(S: Script, s: SceneSubplot): void {
 function histogram(S: Script, s: SceneSubplot): void {
   const h = s.histogram;
   if (!h) return;
+  if (h.multi) return histogramMulti(S, s, h);
   const y = S.col(h.series);
   const ax = S.axOf(s);
   const st = h.series.style;
@@ -287,14 +288,48 @@ function histogram(S: Script, s: SceneSubplot): void {
   }
 }
 
+/**
+ * N5: several traces on the shared bins (the plot's edges), each translucent in its colour with its mean and
+ * mean ± σ (σ with n − 1, as the plotter's statistics), and its Gaussian when asked for.
+ */
+function histogramMulti(S: Script, s: SceneSubplot, h: NonNullable<SceneSubplot['histogram']>): void {
+  const ax = S.axOf(s);
+  const multi = h.multi ?? [];
+  S.push(`# Histograms of ${multi.length} traces on shared bins (the union of their ranges), each with its mean and mean +/- sigma`, `edges = ${arr(h.data.edges)}`);
+  for (const m of multi) {
+    const y = S.col(m.series);
+    const col = pyColour(m.series.style.color, '#2563eb');
+    if (y) {
+      S.push(
+        `vals = ${y}[np.isfinite(x) & np.isfinite(${y})]`,
+        `${ax}.hist(vals, bins=edges, density=${h.density ? 'True' : 'False'}, color=${col}, alpha=${num(0.36 * m.series.style.opacity)}, label=${str(m.series.label)})`,
+        `${ax}.hist(vals, bins=edges, density=${h.density ? 'True' : 'False'}, histtype="step", color=${col}, lw=${pt(1.4)})`,
+        `mu, sigma = vals.mean(), vals.std(ddof=1)`,
+        `${ax}.axvline(mu, color=${col}, lw=${pt(1.8)})`,
+        `${ax}.axvline(mu - sigma, color=${col}, lw=${pt(1.2)}, ls=(0, (5, 4)))`,
+        `${ax}.axvline(mu + sigma, color=${col}, lw=${pt(1.2)}, ls=(0, (5, 4)))`
+      );
+    }
+    if (h.gaussian && m.data.std > 1e-12) {
+      const scale = h.density ? 1 : m.data.totalCount * m.data.binWidth;
+      S.push(
+        `xg = np.linspace(X0, X1, 121)`,
+        `${ax}.plot(xg, ${num(scale / (m.data.std * Math.sqrt(2 * Math.PI)))} * np.exp(-0.5 * ((xg - ${num(m.data.mean)}) / ${num(m.data.std, 1)}) ** 2), color=${col}, lw=${pt(2.1)}, ls=(0, (2, 2)))`
+      );
+    }
+  }
+}
+
 function eye(S: Script, s: SceneSubplot): void {
   const e = s.eye;
   if (!e) return;
   const f = S.fig;
   const ax = S.axOf(s);
   const y = S.col(e.series);
-  const cfg = S.ef.figure.eye;
+  // N5: an eye lane has its own UI, offset, span and X range.
+  const cfg = e.config;
   const st = e.series.style;
+  if (s.xOwn) S.push(`X0, X1 = ${num(s.xOwn.domain.min)}, ${num(s.xOwn.domain.max, 1)}  # this lane's own X range`);
   if (y) {
     S.push(
       `# Eye: the samples folded every ${num(Math.max(1, cfg.uiSpan))} UI of ${num(cfg.uiPeriod)}, from the first sample plus the trigger offset`,
@@ -341,6 +376,7 @@ function eye(S: Script, s: SceneSubplot): void {
   } else if (e.metrics && e.threshold !== null) {
     S.push(`${ax}.axhline(${num(e.threshold)}, color=${pyColour(f.theme.muted, '#64748b')}, lw=${pt(1)}, ls=(0, (4, 4)), alpha=0.7)`);
   }
+  if (s.xOwn) S.push(`X0, X1 = ${num(f.x.domain.min)}, ${num(f.x.domain.max, 1)}`);
 }
 
 /** N7a: the spectrogram from the samples (specCode.ts). */
@@ -709,7 +745,7 @@ export function matplotlibScript(ef: ExportFigure, dataFile = 'plotter_data.csv'
     refLines(S, s);
     decoders(S, s);
     const ax = S.axOf(s);
-    if (s.kind !== 'fft') limits(S, ax, 'x', f.x);
+    if (s.kind !== 'fft') limits(S, ax, 'x', s.xOwn ?? f.x);
     if (s.kind !== 'digital') limits(S, ax, 'y', s.yLeft);
     if (s.yRight) limits(S, `${ax}r`, 'y', s.yRight);
   }

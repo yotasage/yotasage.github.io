@@ -10,9 +10,12 @@ import type { FigureConfig } from '../../lib/plotter/types';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import { useI18n } from '../../lib/ui/i18n';
 import css from '../../styles/PlotterEye.module.css';
+import { pickModeTraces } from '../../lib/plotter/modeTraces';
 import EyeUiControls from './EyeUiControls';
+import { EyeLanesDock } from './lazy';
 import type { PlotHostLink } from './usePlotHost';
 import '../../lib/ui/i18nRegister/plotterEye';
+import '../../lib/ui/i18nRegister/plotterMulti';
 
 interface EyeResultsProps {
   plotHost: PlotHostLink;
@@ -33,10 +36,12 @@ const REASON_KEY = {
 export default function EyeResults({ plotHost, traces, figure, xUnit, mask, onUpdateFigure }: EyeResultsProps) {
   const { t } = useI18n();
   const reason = figure.eye.mask?.enabled && mask && mask.polygon.length < 3 ? mask.reason ?? null : null;
+  // N5: with several traces each lane has its box; the first's names its trace.
+  const shown = pickModeTraces(traces, figure);
   return (
     <div className={css.results} data-testid="plotter-eye-results">
       <div className={css.uiBox} data-meas="eyeUi" data-testid="plotter-eye-dock">
-        <div className={css.uiTitle}>{t('plotter.eye.uiTitle')}</div>
+        <div className={css.uiTitle}>{shown.length > 1 ? t('plotter.multi.laneTitle', { trace: shown[0].config.label }) : t('plotter.eye.uiTitle')}</div>
         <EyeUiControls plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} onUpdateFigure={onUpdateFigure} idPrefix="plotter-eye-dock" />
       </div>
       {reason && (
@@ -44,6 +49,7 @@ export default function EyeResults({ plotHost, traces, figure, xUnit, mask, onUp
           {t(REASON_KEY[reason])}
         </p>
       )}
+      {shown.length > 1 && <EyeLanesDock plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} onUpdateFigure={onUpdateFigure} />}
     </div>
   );
 }
