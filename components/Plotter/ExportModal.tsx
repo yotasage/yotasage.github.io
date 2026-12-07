@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogFocus } from './useDialogFocus';
-import { PHYSICAL_SIZE_PRESETS, PhysicalSizePresetId, triggerDownload } from '../../lib/plotter/exportBasics';
+import { triggerDownload } from '../../lib/plotter/exportBasics';
 import type { ExportOpts } from '../../lib/plotter/worker/protocol';
-import { type PubFontId, isPubFontId } from '../../lib/plotter/fonts/registry';
+import { type ExportSetup, formatSize, loadSetup, saveSetup, setupLayout } from '../../lib/plotter/exportPresets';
+import ExportSetupFields from './ExportSetupFields';
 import { copyPngFromCore, exportText, useLatest } from './useHostExport';
 import { WaitBusy } from './JobBusy';
 import type { PlotHostLink } from './usePlotHost';
@@ -19,7 +20,10 @@ import '../../lib/ui/i18nRegister/plotterExport';
 /** Characters of a code format the preview shows. */
 const PREVIEW_CHARS = 6000;
 
-export type ExportFormatId = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'workspace';
+export type ExportFormatId = 'png' | 'svg' | 'pdf' | 'bundle' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'workspace';
+
+/** The preview's longest side in device pixels (a large custom size is previewed at a lower scale). */
+const PREVIEW_MAX_SIDE = 2400;
 
 interface ExportModalProps {
   open: boolean;
@@ -50,11 +54,10 @@ export default function ExportModal({
   useDialogFocus(open, dialogRef);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [format, setFormat] = useState<ExportFormatId>('png');
-  const [dpi, setDpi] = useState<150 | 300 | 600>(300);
-  const [sizePresetId, setSizePresetId] = useState<PhysicalSizePresetId>('auto');
+  // E3b: the publication setup (preset, size, text, lines, font, DPI), remembered in localStorage (exportPresets.ts).
+  const [setup, setSetup] = useState<ExportSetup>(loadSetup);
+  useEffect(() => saveSetup(setup), [setup]);
   const [transparentBg, setTransparentBg] = useState(false);
-  // E3a: the publication font of PNG, SVG, PDF and the preview ('' the theme's own font).
-  const [pubFont, setPubFont] = useState<PubFontId | ''>('');
   const [baseFilename, setBaseFilename] = useState('waveform_figure');
   const [busy, setBusy] = useState(false);
   const runningRef = useRef(false);
@@ -70,31 +73,34 @@ export default function ExportModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const sizePreset = useMemo(
-    () => PHYSICAL_SIZE_PRESETS.find((p) => p.id === sizePresetId) ?? PHYSICAL_SIZE_PRESETS[0],
-    [sizePresetId]
-  );
-
-  const effectiveAspect = sizePreset.aspectRatio > 0 ? sizePreset.aspectRatio : figure.aspectRatio;
+  const layout = useMemo(() => setupLayout(setup, figure.aspectRatio), [setup, figure.aspectRatio]);
   const exportFigure = useMemo<FigureConfig>(
-    () => ({ ...figure, aspectRatio: effectiveAspect }),
-    [figure, effectiveAspect]
+    () => ({ ...figure, aspectRatio: layout.widthU / layout.heightU }),
+    [figure, layout.widthU, layout.heightU]
   );
-
-  const widthIn = sizePreset.widthIn;
-  const heightIn = widthIn / Math.max(0.5, effectiveAspect);
-  const scale = dpi / 150;
-  const pxW = Math.round(sizePreset.svgWidthPx * scale);
-  const pxH = Math.round((sizePreset.svgWidthPx / Math.max(0.5, effectiveAspect)) * scale);
+  const pubFont = setup.pubFont;
+  const dpi = layout.dpi;
+  const xUnit = workspace.datasets[0]?.xUnit ?? '';
   const safeName = baseFilename.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || 'waveform_figure';
 
   const isCodeFormat =
     format === 'python' || format === 'tikz' || format === 'csv' || format === 'tsv' || format === 'workspace';
 
   // Everything below is made by the data core over its own traces (P3c3b): the page holds no samples.
-  const opts = (extra: Partial<ExportOpts> = {}): ExportOpts => ({ isSiteDark, transparentBg, ...(pubFont ? { pubFont } : {}), ...extra });
-  const textOf = async (fmt: 'tikz' | 'python' | 'csv' | 'tsv' | 'svg', limit?: number) =>
-    exportText(plotHost, fmt, exportFigure, cursors, opts(fmt === 'svg' ? { widthPx: sizePreset.svgWidthPx, limit } : { limit }));
+  // E3b: PNG, SVG, PDF, the bundle and the preview are drawn with the same layout (exportPresets.ts `setupLayout`).
+  const opts = (extra: Partial<ExportOpts> = {}): ExportOpts => ({
+    isSiteDark,
+    transparentBg,
+    ...(pubFont ? { pubFont } : {}),
+    widthPx: layout.widthU,
+    heightPx: layout.heightU,
+    ptPerUnit: layout.ptPerUnit,
+    ...(layout.textSize !== undefined ? { textSize: layout.textSize } : {}),
+    ...(layout.lineWidth !== undefined ? { lineWidth: layout.lineWidth } : {}),
+    xUnit,
+    ...extra,
+  });
+  const textOf = async (fmt: 'tikz' | 'python' | 'csv' | 'tsv' | 'svg', limit?: number) => exportText(plotHost, fmt, exportFigure, cursors, opts({ limit }));
 
   const codePreview = useLatest<string>(
     open && isCodeFormat
@@ -107,38 +113,43 @@ export default function ExportModal({
     [open, isCodeFormat, format, traces, exportFigure, cursors, format === 'workspace' ? workspace.json : null, plotHost]
   );
 
-  // The live preview thumbnail: the core's picture of the export, drawn on the modal's canvas.
-  const prevW = 540;
-  const prevH = Math.max(190, Math.min(340, Math.round(prevW / Math.max(0.7, effectiveAspect))));
+  // E3b: the live preview is the PNG's own drawing (exporters.ts `plotCanvasSteps`) at 96 DPI per device pixel ratio:
+  // shown at its printed size (96 CSS px per inch, narrower where the dialog is), and at a ratio of 1 its pixels are
+  // the PNG's at 96 DPI.
+  const previewCssW = (layout.widthPt * 96) / 72;
   const preview = useLatest(
     open
       ? async () => {
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const r = await plotHost.exportRun('preview', exportFigure, cursors, opts({ size: { w: prevW, h: prevH }, dpr, xUnit: workspace.datasets[0]?.xUnit ?? '' }));
-          return r.image ? { image: r.image as CanvasImageSource & { width: number; height: number }, w: prevW, h: prevH } : null;
+          const dpr = Math.min(window.devicePixelRatio || 1, 3);
+          const scale = Math.min((96 * dpr * layout.ptPerUnit) / 72, PREVIEW_MAX_SIDE / Math.max(layout.widthU, layout.heightU));
+          const r = await plotHost.exportRun('preview', exportFigure, cursors, opts({ dpr: scale }));
+          return r.image ? { image: r.image as CanvasImageSource & { width: number; height: number } } : null;
         }
       : null,
-    [open, traces, exportFigure, cursors, prevH, transparentBg, isSiteDark, workspace.datasets, plotHost, pubFont]
+    [open, traces, exportFigure, cursors, transparentBg, isSiteDark, xUnit, plotHost, pubFont, layout]
   );
   useEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!open || !canvas || !preview) return;
     canvas.width = preview.image.width;
     canvas.height = preview.image.height;
-    canvas.style.width = '100%';
+    canvas.style.width = `${previewCssW}px`;
     canvas.style.height = 'auto';
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(preview.image, 0, 0);
-  }, [open, preview]);
+  }, [open, preview, previewCssW]);
 
   // E2d: what the chosen format draws approximately or leaves out, for the features this figure uses (parity.ts).
   // Before the early return below, so the hooks are the same with the dialog closed (P5c: closing it threw React #300).
-  const parityFormat: ParityFormat | null = format === 'zip' ? 'python' : format === 'png' || format === 'svg' || format === 'pdf' || format === 'tikz' || format === 'python' ? format : null;
-  const parity = useMemo(
-    () => (open && parityFormat ? parityNotes(parityFormat, figureFeatures(exportFigure, traces, cursors, transparentBg)) : []),
-    [open, parityFormat, exportFigure, traces, cursors, transparentBg]
-  );
+  const parityFormat: ParityFormat | null = format === 'zip' ? 'python' : format === 'bundle' ? 'pdf' : format === 'png' || format === 'svg' || format === 'pdf' || format === 'tikz' || format === 'python' ? format : null;
+  const parity = useMemo(() => {
+    if (!open || !parityFormat) return [];
+    const features = figureFeatures(exportFigure, traces, cursors, transparentBg);
+    // E3b: a publication font is embedded in SVG and PDF and sets their text by its own widths: not approximate.
+    if (pubFont && (parityFormat === 'svg' || parityFormat === 'pdf')) features.delete('fonts');
+    return parityNotes(parityFormat, features);
+  }, [open, parityFormat, exportFigure, traces, cursors, transparentBg, pubFont]);
 
   if (!open) return null;
 
@@ -155,14 +166,17 @@ export default function ExportModal({
     setStatusMsg(null);
     try {
       if (format === 'png') {
-        const r = await plotHost.exportRun('png', exportFigure, cursors, opts({ dpi, widthPx: sizePreset.svgWidthPx }));
+        const r = await plotHost.exportRun('png', exportFigure, cursors, opts({ dpi }));
         if (!r.blob) throw new Error('Failed to encode PNG image.');
         triggerDownload(r.blob, `${safeName}_${dpi}dpi.png`, 'image/png');
       } else if (format === 'svg') {
         triggerDownload((await textOf('svg')).text, `${safeName}.svg`, 'image/svg+xml;charset=utf-8');
       } else if (format === 'pdf') {
-        const r = await plotHost.exportRun('pdf', exportFigure, cursors, opts({ widthPt: sizePreset.pdfWidthPt }));
+        const r = await plotHost.exportRun('pdf', exportFigure, cursors, opts());
         triggerDownload(r.bytes ?? new Uint8Array(0), `${safeName}.pdf`, 'application/pdf');
+      } else if (format === 'bundle') {
+        const r = await plotHost.exportRun('bundle', exportFigure, cursors, opts({ dpi, name: safeName }));
+        triggerDownload(r.bytes ?? new Uint8Array(0), `${safeName}_publication.zip`, 'application/zip');
       } else if (format === 'tikz') {
         triggerDownload((await textOf('tikz')).text, `${safeName}.tex`, 'text/plain;charset=utf-8');
       } else if (format === 'python') {
@@ -221,6 +235,7 @@ export default function ExportModal({
     { id: 'png', label: 'PNG Image', group: 'Raster' },
     { id: 'svg', label: 'Vector SVG', group: 'Vector' },
     { id: 'pdf', label: 'Vector PDF', group: 'Vector' },
+    { id: 'bundle', label: t('plotter.export.fmtBundle'), group: t('plotter.export.fmtBundleMeta') },
     { id: 'tikz', label: 'LaTeX TikZ (.tex)', group: 'Code' },
     { id: 'python', label: 'Matplotlib (.py)', group: 'Code' },
     { id: 'zip', label: 'Reproducible ZIP', group: 'Bundle' },
@@ -229,7 +244,7 @@ export default function ExportModal({
     { id: 'workspace', label: 'Session (.ysplot.json)', group: 'Session' },
   ];
 
-  const isVisualFormat = format === 'png' || format === 'svg' || format === 'pdf';
+  const isVisualFormat = format === 'png' || format === 'svg' || format === 'pdf' || format === 'bundle';
 
   return (
     <div
@@ -295,61 +310,10 @@ export default function ExportModal({
 
             {isVisualFormat && (
               <>
-                <div className={styles.field}>
-                  <label className={styles.fieldLabel} htmlFor="export-size-preset">
-                    {t('plotter.export.physicalSize')}
-                  </label>
-                  <select
-                    id="export-size-preset"
-                    className={styles.select}
-                    value={sizePresetId}
-                    onChange={(e) => setSizePresetId(e.target.value as PhysicalSizePresetId)}
-                  >
-                    {PHYSICAL_SIZE_PRESETS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className={styles.field}>
-                  <label className={styles.fieldLabel} htmlFor="export-pub-font">
-                    {t('plotter.export.font')}
-                  </label>
-                  <select
-                    id="export-pub-font"
-                    className={styles.select}
-                    value={pubFont}
-                    title={t('plotter.export.fontNote')}
-                    onChange={(e) => setPubFont(isPubFontId(e.target.value) ? e.target.value : '')}
-                  >
-                    <option value="">{t('plotter.export.fontTheme')}</option>
-                    <option value="stix">{t('plotter.export.fontStix')}</option>
-                    <option value="cmu">{t('plotter.export.fontCmu')}</option>
-                  </select>
-                </div>
-
-                {format === 'png' && (
-                  <div className={styles.field}>
-                    <span className={styles.fieldLabel}>{t('plotter.export.resolution')}</span>
-                    <div className={styles.segmented}>
-                      {([150, 300, 600] as const).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          className={`${styles.segBtn} ${dpi === d ? styles.segBtnActive : ''}`}
-                          onClick={() => setDpi(d)}
-                        >
-                          {d} DPI
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <ExportSetupFields setup={setup} layout={layout} showDpi={format === 'png' || format === 'bundle'} onChange={setSetup} />
 
                 <div className={styles.checkColumn}>
-                  {(format === 'png' || format === 'svg') && (
+                  {(format === 'png' || format === 'svg' || format === 'bundle') && (
                     <label className={styles.checkLabel}>
                       <input
                         type="checkbox"
@@ -398,23 +362,24 @@ export default function ExportModal({
               <canvas ref={previewCanvasRef} className={styles.exportPreviewCanvas} />
             </div>
             <WaitBusy kind="preview" testId="plotter-export-preview-busy" />
-            <div className={styles.exportDimRow}>
+            <div className={styles.exportDimRow} data-testid="export-dims">
               <span>
-                {widthIn.toFixed(2)} &times; {heightIn.toFixed(2)} in
+                {formatSize(layout.widthPt, setup.unit)} &times; {formatSize(layout.heightPt, setup.unit)} {setup.unit}
+                {setup.unit !== 'pt' && ` (${formatSize(layout.widthPt, 'pt')} \u00d7 ${formatSize(layout.heightPt, 'pt')} pt)`}
               </span>
-              {format === 'png' ? (
+              {setup.textPt !== null && <span>{t('plotter.export.textAt', { pt: setup.textPt })}</span>}
+              {(format === 'png' || format === 'bundle') && (
                 <span>
-                  {pxW} &times; {pxH} px @ {dpi} DPI
+                  {layout.pngW} &times; {layout.pngH} px @ {dpi} DPI
                 </span>
-              ) : format === 'pdf' ? (
-                <span>
-                  {Math.round(sizePreset.pdfWidthPt)} &times;{' '}
-                  {Math.round(sizePreset.pdfWidthPt / Math.max(0.5, effectiveAspect))} pt (vector)
-                </span>
-              ) : (
-                <span>{traces.filter((tr) => tr.config.visible).length} visible traces</span>
               )}
+              {!isVisualFormat && <span>{traces.filter((tr) => tr.config.visible).length} visible traces</span>}
             </div>
+            {layout.dpi < setup.dpi && (format === 'png' || format === 'bundle') && (
+              <p className={styles.infoNote} data-testid="export-dpi-capped">
+                {t('plotter.export.dpiCapped', { dpi: layout.dpi })}
+              </p>
+            )}
 
             {isCodeFormat && codePreview && (
               <pre className={studio.codePreviewBox} data-testid="export-code-preview">

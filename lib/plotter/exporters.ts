@@ -28,7 +28,7 @@ import { CursorState, FigureConfig, ResolvedTrace } from './types';
 
 export { exportPlotPdf, exportPlotSvg, exportPlotTikz, generateMatplotlibCode };
 
-export { PHYSICAL_SIZE_PRESETS, triggerDownload, type PhysicalSizePreset, type PhysicalSizePresetId } from './exportBasics';
+export { triggerDownload } from './exportBasics';
 
 /** The PNG export's drawing: the export display list (overlay included, as the SVG and PDF have it) on `ctx` at
  *  `scale` device pixels per figure unit, grid lines snapped to those pixels. */
@@ -42,34 +42,77 @@ export function exportPlotPng(
   traces: ResolvedTrace[],
   figure: FigureConfig,
   cursors: CursorState,
-  dpi: 150 | 300 | 600 = 300,
+  dpi = 300,
   transparentBg = false,
-  opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string } = {}
+  opts: RasterOptions = {}
 ): Promise<Blob> {
   return runStepsAsync(plotPngSteps(traces, figure, cursors, dpi, transparentBg, opts));
 }
 
-/** `exportPlotPng` as steps (E2d): the list, then one item drawn per step, then the browser's PNG encoding (waited for). */
+/** What the PNG and the preview draw with besides the figure (E3b: a publication preset's layout). */
+export interface RasterOptions {
+  /** Width in figure units (960 when left out) and height (from the aspect ratio when left out). */
+  baseWidth?: number;
+  height?: number;
+  isSiteDark?: boolean;
+  xUnit?: string;
+  pubFont?: string;
+  /** E3b: points per figure unit (the PNG's pixels are `dpi * ptPerUnit / 72` per unit; `dpi / 150` without it). */
+  ptPerUnit?: number;
+  /** E3b: the preset's text size and widest line width in figure units (scene/export.ts). */
+  textSize?: number;
+  lineWidth?: number;
+}
+
+/** Device pixels per figure unit of a PNG at `dpi`. */
+export const pngScale = (dpi: number, ptPerUnit?: number): number =>
+  ptPerUnit !== undefined && Number.isFinite(ptPerUnit) && ptPerUnit > 0 ? (dpi * ptPerUnit) / 72 : dpi / 150;
+
+/**
+ * The figure drawn on a new canvas at `scale` device pixels per figure unit, as steps: the list, then one item per
+ * step. E3b: the one drawing of the PNG export and the Export dialog's preview, so at the same scale their pixels are
+ * the same. `share` is the job's share (O3b) after the list and after the items.
+ */
+export function* plotCanvasSteps(
+  traces: ResolvedTrace[],
+  figure: FigureConfig,
+  cursors: CursorState,
+  scale: number,
+  transparentBg = false,
+  opts: RasterOptions = {},
+  share: readonly [number, number] = [0.15, 0.7]
+): Steps<OffscreenCanvas | HTMLCanvasElement> {
+  // E3a: a publication font is loaded into this thread's canvas fonts and lays the figure out by its own widths.
+  const pub = yield* exportFontSteps(opts.pubFont, exportMeasure, true);
+  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, {
+    dpr: scale,
+    xUnit: opts.xUnit,
+    height: opts.height,
+    measure: pub.measure,
+    fontFamily: pub.fontFamily,
+    textSize: opts.textSize,
+    lineWidth: opts.lineWidth,
+  });
+  reportProgress(share[0]);
+  yield;
+  const canvas = exportCanvas(Math.max(1, Math.round(list.width * scale)), Math.max(1, Math.round(list.height * scale)));
+  const ctx = canvas.getContext('2d') as Ctx2D | null;
+  if (!ctx) throw new Error('Canvas 2D context unavailable for PNG export.');
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  yield* itemsCounted(drawDisplayListSteps(ctx, list), countItems(list.items), share[0], share[1]);
+  return canvas;
+}
+
+/** `exportPlotPng` as steps (E2d): the canvas (`plotCanvasSteps`), then the browser's PNG encoding (waited for). */
 export function* plotPngSteps(
   traces: ResolvedTrace[],
   figure: FigureConfig,
   cursors: CursorState,
-  dpi: 150 | 300 | 600 = 300,
+  dpi = 300,
   transparentBg = false,
-  opts: { baseWidth?: number; isSiteDark?: boolean; xUnit?: string; pubFont?: string } = {}
+  opts: RasterOptions = {}
 ): Steps<Blob> {
-  const scale = dpi / 150;
-  // E3a: a publication font is loaded into this thread's canvas fonts and lays the figure out by its own widths.
-  const pub = yield* exportFontSteps(opts.pubFont, exportMeasure, true);
-  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, opts.baseWidth ?? 960, transparentBg, opts.isSiteDark ?? false, { dpr: scale, xUnit: opts.xUnit, measure: pub.measure, fontFamily: pub.fontFamily });
-  // O3b: the figure, its items drawn, then the browser's encoding (the rest of the share).
-  reportProgress(0.15);
-  yield;
-  const canvas = exportCanvas(Math.round(list.width * scale), Math.round(list.height * scale));
-  const ctx = canvas.getContext('2d') as Ctx2D | null;
-  if (!ctx) throw new Error('Canvas 2D context unavailable for PNG export.');
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  yield* itemsCounted(drawDisplayListSteps(ctx, list), countItems(list.items), 0.15, 0.7);
+  const canvas = yield* plotCanvasSteps(traces, figure, cursors, pngScale(dpi, opts.ptPerUnit), transparentBg, opts);
   return yield* awaitStep(canvasPng(canvas));
 }
 

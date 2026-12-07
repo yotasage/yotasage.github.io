@@ -268,11 +268,15 @@ export function checkRequest(raw: unknown): Checked<Request> {
       const cursors = checkCursors(c, 'cursors', own(o, 'cursors'));
       if (!view || c.count > 0) s.c.fix('figure', 'not a figure, view and cursors');
       const opts: ExportOpts = { isSiteDark: oo.bool('isSiteDark'), transparentBg: oo.bool('transparentBg') };
-      const optNum = (k: 'dpi' | 'widthPx' | 'widthPt' | 'limit' | 'dpr', min: number, max: number) => {
+      const optNum = (k: 'dpi' | 'widthPx' | 'widthPt' | 'limit' | 'dpr' | 'heightPx' | 'ptPerUnit' | 'textSize' | 'lineWidth', min: number, max: number) => {
         if (own(oo.o, k) !== undefined) opts[k] = oo.num(k, min, max);
       };
-      optNum('dpi', 72, 600);
+      optNum('dpi', 72, 1200);
       optNum('widthPx', 1, L.maxSide);
+      optNum('heightPx', 1, L.maxSide);
+      optNum('ptPerUnit', 0.05, 20);
+      optNum('textSize', 1, 200);
+      optNum('lineWidth', 0.01, 100);
       optNum('widthPt', 1, 14400);
       optNum('limit', 0, WORKSPACE_LIMITS.maxText);
       optNum('dpr', L.minDpr, L.maxDpr);
@@ -280,9 +284,6 @@ export function checkRequest(raw: unknown): Checked<Request> {
       if (own(oo.o, 'xUnit') !== undefined) opts.xUnit = oo.str('xUnit', WORKSPACE_LIMITS.maxLabel);
       // E3a: a publication font's id, else refused.
       if (own(oo.o, 'pubFont') !== undefined) opts.pubFont = oo.pick('pubFont', PUB_FONT_IDS);
-      const size = own(oo.o, 'size') !== undefined ? oo.sub('size') : null;
-      if (size) opts.size = { w: size.num('w', 1, L.maxSide), h: size.num('h', 1, L.maxSide) };
-      oo.join(size, 'size');
       s.join(oo, 'opts');
       return done(s, { v, type, job, format, figure, view: view as FigureView, cursors, opts });
     }

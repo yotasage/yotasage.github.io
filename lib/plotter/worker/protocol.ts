@@ -222,24 +222,29 @@ export type Request =
    */
   | ({ v: number; type: 'packets'; job: number } & PacketQuery);
 
-export type ExportFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'preview';
-export const EXPORT_FORMATS: readonly ExportFormat[] = ['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'csv', 'tsv', 'preview'];
+export type ExportFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'python' | 'zip' | 'csv' | 'tsv' | 'preview' | 'bundle';
+export const EXPORT_FORMATS: readonly ExportFormat[] = ['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'csv', 'tsv', 'preview', 'bundle'];
 
 /** Options of an export; each format reads its own (exporters.ts, ExportModal.tsx). */
 export interface ExportOpts {
   isSiteDark: boolean;
   transparentBg: boolean;
-  /** PNG: dots per inch (150, 300 or 600); `widthPx`: its base width (960 when left out). */
+  /** PNG: dots per inch; `widthPx`: the figure's width in figure units (960 when left out), for every drawn format. */
   dpi?: number;
   widthPx?: number;
+  /** E3b (a publication preset, exportPresets.ts): the height in figure units, the points per figure unit (the PDF's
+   *  and SVG's printed size, the PNG's pixels per unit with `dpi`), the text size and widest line in figure units. */
+  heightPx?: number;
+  ptPerUnit?: number;
+  textSize?: number;
+  lineWidth?: number;
   /** PDF: the page width in points. */
   widthPt?: number;
   /** ZIP: the files' base name. */
   name?: string;
   /** Text formats: at most this many characters are sent (`length` gives the whole length). */
   limit?: number;
-  /** `preview`: the picture's CSS size and device pixel ratio, and the X unit it labels. */
-  size?: { w: number; h: number };
+  /** `preview`: device pixels per figure unit (the PNG's drawing at that scale); `xUnit`: the X unit readouts label. */
   dpr?: number;
   xUnit?: string;
   /** E3a: PNG, SVG, PDF and the preview set their text in this publication font (fonts/registry.ts `PubFontId`). */

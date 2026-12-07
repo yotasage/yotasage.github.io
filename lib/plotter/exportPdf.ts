@@ -26,6 +26,12 @@ export interface PdfExportOptions {
   xUnit?: string;
   /** E3a: the publication font the text is set in and embedded (fonts/registry.ts); the theme's standard font when left out. */
   pubFont?: PubFontId;
+  /** E3b: points per figure unit (0.75 when left out: a CSS pixel), the page height in points (from the aspect ratio
+   *  when left out), and a preset's text size and widest line width in figure units (scene/export.ts). */
+  ptPerUnit?: number;
+  heightPt?: number;
+  textSize?: number;
+  lineWidth?: number;
   /** pdf-lib itself (tests, the harness); loaded on demand when left out. */
   pdfLib?: PdfLib;
 }
@@ -74,10 +80,19 @@ export function* plotPdfSteps(traces: ResolvedTrace[], figure: FigureConfig, cur
   const pub = opts.pubFont ? yield* loadPubFontSteps(opts.pubFont) : undefined;
   reportProgress(PDF_SHARE[0]);
   const fonts = new PdfFonts(doc, lib, pub);
-  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, widthPt / PDF_PT_PER_UNIT, false, opts.isSiteDark ?? false, { measure: fonts.measure, xUnit: opts.xUnit, fontFamily: pub?.css });
+  const k = opts.ptPerUnit !== undefined && Number.isFinite(opts.ptPerUnit) && opts.ptPerUnit > 0 ? opts.ptPerUnit : PDF_PT_PER_UNIT;
+  const height = opts.heightPt !== undefined && Number.isFinite(opts.heightPt) && opts.heightPt > 0 ? opts.heightPt / k : undefined;
+  const { list } = yield* exportDisplayListSteps(traces, figure, cursors, widthPt / k, false, opts.isSiteDark ?? false, {
+    measure: fonts.measure,
+    xUnit: opts.xUnit,
+    fontFamily: pub?.css,
+    height,
+    textSize: opts.textSize,
+    lineWidth: opts.lineWidth,
+  });
   reportProgress(PDF_SHARE[1]);
   yield;
-  yield* itemsCounted(writeDisplayListPdfSteps(doc, list, fonts, PDF_PT_PER_UNIT), countItems(list.items), PDF_SHARE[1], PDF_SHARE[2]);
+  yield* itemsCounted(writeDisplayListPdfSteps(doc, list, fonts, k), countItems(list.items), PDF_SHARE[1], PDF_SHARE[2]);
   fonts.finish();
   return yield* awaitStep(doc.save({ objectsPerTick: 20 }));
 }

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as pdfLib from '@cantoo/pdf-lib';
-import { PHYSICAL_SIZE_PRESETS } from '../exportBasics';
+import { EXPORT_PRESETS, presetSetup, setupLayout } from '../exportPresets';
 import { exportPlotPdf } from '../exportPdf';
 import { renderFixtures } from '../render/renderFixtures';
 import type { DisplayList } from './display';
@@ -124,14 +124,14 @@ test('every render fixture: balanced, finite, every drawn item written, readable
   }
 });
 
-test('the page is as wide as the physical size preset; text is measured in the fonts the file shows', async () => {
+test('the page is as large as the publication preset (E3b), its text the preset points; text is measured in the fonts the file shows', async () => {
   const fx = FIXTURES.find((f) => f.name === 'line')!;
-  for (const p of PHYSICAL_SIZE_PRESETS) {
-    const figure = { ...fx.figure, aspectRatio: p.aspectRatio || fx.figure.aspectRatio };
-    const bytes = await exportPlotPdf(fx.traces, figure, fx.cursors, { widthPt: p.pdfWidthPt, pdfLib });
+  for (const p of EXPORT_PRESETS) {
+    const L = setupLayout(presetSetup(p.id), fx.figure.aspectRatio);
+    const bytes = await exportPlotPdf(fx.traces, fx.figure, fx.cursors, { widthPt: L.widthPt, heightPt: L.heightPt, ptPerUnit: L.ptPerUnit, textSize: L.textSize, lineWidth: L.lineWidth, pdfLib });
     const { width, height } = (await pdfLib.PDFDocument.load(bytes)).getPage(0).getSize();
-    assert.ok(Math.abs(width - p.pdfWidthPt) < 0.01, `${p.id}: width ${width}`);
-    assert.ok(Math.abs(height - p.pdfWidthPt / Math.max(0.6, figure.aspectRatio)) <= 0.75, `${p.id}: height ${height}`);
+    assert.ok(Math.abs(width - L.widthPt) < 0.01, `${p.id}: width ${width}`);
+    assert.ok(Math.abs(height - L.heightPt) <= L.ptPerUnit, `${p.id}: height ${height} for ${L.heightPt}`);
   }
   const doc = await pdfLib.PDFDocument.create();
   const fonts = new PdfFonts(doc, pdfLib);

@@ -756,3 +756,21 @@
   color: var(--pl-ink-3);
   margin: -0.4rem 0 0.75rem;
 }
+
+/* E3b: the Export dialog's publication setup (ExportSetupFields.tsx). */
+.setupBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.setupRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  align-items: end;
+}
+
+.setupReset {
+  align-self: flex-start;
+}

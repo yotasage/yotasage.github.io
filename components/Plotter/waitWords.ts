@@ -12,7 +12,7 @@ const KINDS = new Set([
   'sendFftOpen', 'sendFftTab',
 ]);
 /** O3b: the export formats with words of their own ("Building the PDF"). */
-const FORMATS = new Set(['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'csv', 'tsv']);
+const FORMATS = new Set(['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'bundle', 'csv', 'tsv']);
 
 /** Bytes as kB, MB or GB with three figures (the load card's and the waits' sizes). */
 export function bytesText(n: number): string {

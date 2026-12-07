@@ -50,6 +50,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.wait.export.tikz': 'Skriver TikZ-koden',
   'plotter.wait.export.python': 'Skriver matplotlib-koden',
   'plotter.wait.export.zip': 'Pakker matplotlib-pakken',
+  'plotter.wait.export.bundle': 'Pakker publiseringspakken',
   'plotter.wait.export.csv': 'Skriver CSV',
   'plotter.wait.export.tsv': 'Skriver TSV',
   'plotter.wait.exportCancelled': 'Eksporten ble avbrutt; ingenting ble lagret.',
