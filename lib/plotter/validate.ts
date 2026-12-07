@@ -83,7 +83,7 @@ export function members<T extends string>(record: Record<T, 1>): readonly T[] {
   return Object.freeze(Object.keys(record) as T[]);
 }
 
-const FORMATS = /* @__PURE__ */ members<WaveformFormat>({ csv: 1, tsv: 1, 'spice-raw': 1, vcd: 1, npy: 1, wav: 1, json: 1, touchstone: 1, preset: 1, 'rs-rtb': 1, 'raw-samples': 1, 'keysight-bin': 1, 'rigol-wfm': 1, 'tek-iq': 1, 'tek-wfm': 1, 'tek-isf': 1, 'lecroy-trc': 1 });
+const FORMATS = /* @__PURE__ */ members<WaveformFormat>({ csv: 1, tsv: 1, 'spice-raw': 1, vcd: 1, npy: 1, wav: 1, json: 1, touchstone: 1, preset: 1, 'rs-rtb': 1, 'raw-samples': 1, 'keysight-bin': 1, 'rigol-wfm': 1, mat5: 1, 'tek-iq': 1, 'tek-wfm': 1, 'tek-isf': 1, 'lecroy-trc': 1 });
 const RADIXES = /* @__PURE__ */ members<'hex' | 'dec' | 'bin'>({ hex: 1, dec: 1, bin: 1 });
 
 /** Reads values with their checks and counts what it had to change. */

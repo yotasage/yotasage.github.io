@@ -271,3 +271,63 @@ must move it again, e.g. to an HDF5 or TDMS header until N1c). Full `npm run ui`
 
 **For N1b-6.** `detect.test.ts`'s and `ui-formats.mjs`'s "recognised, not read" cases use a MATLAB v5 header: move
 them to a format N1c reads later (HDF5, TDMS or Parquet).
+
+## N1b-6: MATLAB v5 `.mat` (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1b6` (branch `wt-n1b6`).
+
+**Sources.** MathWorks' "MAT-File Format" PDF was not fetched (N1a had a 403); the layout is notes-N1a.md §3.1, checked
+by reading 75 files exactly as scipy 1.17.1's `loadmat` (BSD-3, installed, harness only) does, two of them made by
+MATLAB R2023a (`matlab_v6.mat`, `matlab_v7.mat`).
+
+**Layout facts.** Header: 116 bytes of text, 8 of subsystem offset, u16 version `0x0100` and `IM`/`MI` (both in the
+file's order). Elements: tag u32 type + u32 bytes, data padded to 8; a "small element" has the byte count (1–4) in
+the upper 16 bits of the first word and the data in the second. `miCOMPRESSED` (15) is a zlib stream (2-byte header,
+deflate, big-endian Adler-32) holding one element and is **not** padded. `miMATRIX`: flags (class in the low byte,
+0x800 complex, 0x200 logical), dims (int32; MATLAB and scipy also accept uint32), name (int8 or UTF-8), then per
+class: numeric real and imaginary parts in any stored type (a double array of small integers is often uint8); char as
+UTF-16 code units (or UTF-8, bytes); struct: field-name length (int32 small element), names (padded to that length,
+NUL-filled), then one miMATRIX per field per element, column-major; cell: one miMATRIX per element, empty cells are
+zero-byte miMATRIX elements. Sparse (5) adds `ir`/`jc` parts and nzmax in the flags' second word. A top-level array
+with an empty name is subsystem data (function workspaces, MCOS objects): not a variable.
+
+**Variables to channels** (also in the header comment of `stream/mat5.ts`):
+- A vector is one series named by its path: `v`, `s.ch1`, `s(2).ch1` (struct arrays), `c{3}` (cells, 1-based linear).
+  An R×C matrix gives its columns `M(:,k)` when R ≥ C, else its rows `M(k,:)` (samples run along the longer side).
+  More than two non-singleton dimensions: not read. Containers are entered two levels deep (`sim.signals.values`, the
+  Simulink "structure with time"); deeper ones are listed as not read.
+- *Complex:* `real(z)` and `imag(z)`, not magnitude and phase: they keep the stored values exactly (integers too),
+  both are linear so averaging and FFT behave, the names are MATLAB's own functions, and the plotter's formulas give
+  `abs`/`angle` when wanted; magnitude/phase would lose the sign of a real part and wrap phase.
+- *Logical:* a digital channel (transitions over X).
+- *X:* a real vector named `t`/`time` (any case, also a struct field), else `x`, finite and never decreasing (a `t`
+  that is not becomes a channel with a warning); else column 1 of a two-column `[t y]` matrix when it rises strictly;
+  else the index, in seconds when a scalar `fs`/`Fs`/`sampleRate`/`srate` or `dt`/`Ts` exists (`t0` as the start).
+  Channels are the series as long as X; without a time vector the length with the most samples in all (length ×
+  series) wins. Other lengths are left out with a warning naming them (the dataset has one X).
+- *Units:* a text `<name>_unit(s)`/`<name>Unit(s)`; a struct's text field `unit`/`units` for its other fields; a struct
+  `Units` of texts beside the data (`Summary.Units.Depth` for `Summary.Depth`, as in scipy's nasty_duplicate_fieldnames.mat).
+- *Fields of the info dialog:* the header text, "Saved as" (-v6 or -v7), every scalar (complex as `a + bi`) and text by
+  path, and "Not read" with each part and why. Repeated field names get scipy's prefix (`_1_Station_Q`).
+
+**Decisions.**
+- Uncompressed values stay in the file and are read in 64 KiB pieces when a channel is filled; a compressed element
+  is inflated once. Inflation is bounded twice: by the inner tag's declared size (output past it is `damaged`) and by
+  `maxZipBytes` (2 GiB) for the file (new limit code `unpacked`, EN/NB); the inflater is fed 16 KiB at a time, so one
+  push makes at most about 17 MB. The Adler-32 is checked (fflate's stream does not; scipy does by default).
+- int64/uint64 become `hi·2³² + lo` in float64 (one rounding, equal to scipy's `astype(float64)`).
+- A file with nothing to plot (only scalars and text, or only sparse/objects/function handles/3-D) is `not-read`
+  naming what it holds; v7.3 (HDF5) gets the card "saved with -v7.3 … read when HDF5 support arrives" (`mat73`, N1c).
+- The "recognised, not read" checks (`detect.test.ts`, `ui-formats.mjs`) now use an NI TDMS lead-in, until N1c.
+- The FFT tool opens `.mat` through `parseScopeFile` (its picker lists `.mat`), as do the plotter's pickers.
+
+**Comparison.** scipy 1.17.1 on 75 files: 24 synthetic (6 sets × both orders × compressed or not), 49 of scipy's own
+test files (47 added to the public manifest, pinned at 7e70654) and MATLAB's two: 44 read alike (every channel's
+values exact in float64, every series of X's length present), 26 hold nothing to plot for both, 5 refused by both
+(corrupt zlib data and checksum, malformed1, bad_miuint32's negative dimension; bad_miutf8_array_name, whose
+non-ASCII name scipy refuses and ours reads, holds only a scalar, so ours refuses it as `not-read`). Generator expectations exact in all
+24 synthetic files and at float32. Reading speed in Node: 10 M doubles (80 MB, not compressed) in about 45 ms.
+
+**Numbers.** Unit tests `mat5.test.ts` 5 (`npm test` 680). Harness `npm run check`: 259 PASS (section "MATLAB .mat v5
+(N1b-6)" 7). UI: areas `formats` and `formatsnb` open bench.mat (scope.ch1, scope.ch2, 5000 points; gain and operator
+in the info dialog). Full `npm run ui`: 554 PASS, 0 FAIL.

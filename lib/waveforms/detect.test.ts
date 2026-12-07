@@ -240,9 +240,14 @@ test('streamWaveform refuses recognised and unknown binary files before any read
   // A Keysight .bin is no longer taken for a lone Rohde & Schwarz data file: N1b-2 reads it (this one has no buffer).
   await assert.rejects(streamWaveform(byteSource(keysight), 'scope.bin'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');
   // A format recognised and not read yet is refused before any reader.
-  // (N1b-5 reads LeCroy .trc, so a MATLAB v5 .mat stands for the formats recognised and not read yet, until N1b-6.)
-  const mat = file(4000, (b) => (b.set(enc('MATLAB 5.0 MAT-file, Platform: x'), 0), b.set([0x00, 0x01], 124), b.set(enc('IM'), 126)));
-  await assert.rejects(streamWaveform(byteSource(mat), 'scope.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // (N1b-6 reads MATLAB v5 .mat, so an NI TDMS segment stands for the formats recognised and not read yet, until N1c.)
+  const tdms = file(4000, (b, v) => (b.set(enc('TDSm'), 0), v.setUint32(4, 0x0e, true), v.setUint32(8, 4713, true)));
+  await assert.rejects(streamWaveform(byteSource(tdms), 'run.tdms'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // MATLAB v7.3 (HDF5 inside) is refused naming -v7.3 (N1c reads it); a MATLAB v5 header with no variables is not read.
+  const v73 = file(4000, (b) => (b.set(enc('MATLAB 7.3 MAT-file, Platform: GLNXA64'), 0), b.set([0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a], 512)));
+  await assert.rejects(streamWaveform(byteSource(v73), 'run.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'mat73' && /-v7\.3/.test(e.message));
+  const mat = file(128, (b) => (b.set(enc('MATLAB 5.0 MAT-file, Platform: x'), 0), b.set([0x00, 0x01], 124), b.set(enc('IM'), 126)));
+  await assert.rejects(streamWaveform(byteSource(mat), 'scope.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'not-read');
   // A LeCroy WAVEDESC with nothing behind it now reaches its reader, which refuses it as damaged.
   const trc = file(4000, (b) => (b.set(enc('WAVEDESC'), 0), b.set(enc('LECROY_2_3'), 16), (b[34] = 1)));
   await assert.rejects(streamWaveform(byteSource(trc), 'scope.trc'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');

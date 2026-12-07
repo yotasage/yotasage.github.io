@@ -22,7 +22,8 @@ export type WaveformFormat =
   | 'tek-iq'
   | 'tek-wfm'
   | 'tek-isf'
-  | 'lecroy-trc';
+  | 'lecroy-trc'
+  | 'mat5';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

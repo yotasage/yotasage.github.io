@@ -71,6 +71,7 @@ export const en = {
   'plotter.limit.zipEntries': 'This archive holds more than {limit} files, so it was not opened.',
   'plotter.limit.zipName': 'This archive holds a file named "{name}", which points outside the archive, so it was not opened.',
   'plotter.limit.zipSize': 'This archive would unpack to more than {limit}, so it was not opened.',
+  'plotter.limit.unpacked': 'This file would unpack to more than {limit}, so it was not opened.',
   'plotter.limit.zipRatio': 'A file in this archive claims to unpack to more than {limit} times its packed size, so it was not opened.',
   'plotter.limit.npyShape': 'The array {name} claims more numbers than the file holds, so it was not read.',
   'plotter.load.reading': 'Reading {name}',

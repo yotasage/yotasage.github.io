@@ -98,7 +98,7 @@ export default function DataPanel({
           ref={fileInputRef}
           type="file"
           multiple
-          accept=".csv,.tsv,.txt,.dat,.npy,.wav,.raw,.bin,.wfm,.isf,.trc"
+          accept=".csv,.tsv,.txt,.dat,.npy,.wav,.raw,.bin,.wfm,.isf,.trc,.mat"
           style={{ display: 'none' }}
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
