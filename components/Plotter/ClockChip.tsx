@@ -8,7 +8,7 @@ import type { ClockControls } from './useClockTime';
 /**
  * Clock time on X where it shows (O4a, ux.md §1 "No forced modes"): a chip at the lower right of the lowest lane's plot
  * area naming the X axis (Clock time or Seconds); a click opens its menu: the axis switch and, with two or more dated
- * files, "Align by clock time". When some shown data has no clock time and the axis is in seconds, a note above it
+ * files, "Align by clock time", and with Clock time "Day marks" (O4b). When some shown data has no clock time and the axis is in seconds, a note above it
  * offers "Show clock time" (closed for this origin with ×). Every change is one undo entry (`useClockTime.ts`).
  */
 export default function ClockChip({ clock, box }: { clock: ClockControls; box: ChipBox | null }) {
@@ -97,6 +97,23 @@ export default function ClockChip({ clock, box }: { clock: ClockControls; box: C
             >
               <span className={styles.mark} aria-hidden="true">{clock.aligned ? '☑' : '☐'}</span>
               {t('plotter.clock.align')}
+            </button>
+          )}
+          {clock.axis === 'clock' && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={clock.dayMarks}
+              className={styles.menuItem}
+              data-testid="plotter-clock-daymarks"
+              title={t('plotter.clock.dayMarksTip')}
+              onClick={() => {
+                clock.setDayMarks(!clock.dayMarks);
+                setOpen(false);
+              }}
+            >
+              <span className={styles.mark} aria-hidden="true">{clock.dayMarks ? '☑' : '☐'}</span>
+              {t('plotter.clock.dayMarks')}
             </button>
           )}
         </div>

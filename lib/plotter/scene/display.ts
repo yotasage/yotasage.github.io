@@ -86,6 +86,42 @@ function gridItems(fig: SceneFigure, s: SceneSubplot, sn: Snaps, out: DisplayIte
   }
 }
 
+/**
+ * O4b: the day marks of a lane: a thin dashed line at each local midnight in view (under the lane's content), and on
+ * the first time lane the weekday and date at its top, right of the line (left of it at the right edge), left out
+ * where the marks are closer than the label is wide.
+ */
+function dayMarkItems(fig: SceneFigure, s: SceneSubplot, labels: boolean, sn: Snaps, out: DisplayItem[]): void {
+  const xd = fig.x.domain;
+  const p = new PointList(16);
+  const px: number[] = [];
+  for (const m of fig.dayMarks) {
+    const x = mapValueToPx(m.value, xd, s.x, s.width);
+    if (x < s.x - 0.5 || x > s.x + s.width + 0.5) {
+      px.push(NaN);
+      continue;
+    }
+    const sx = sn.tick(x);
+    px.push(sx);
+    p.push(sx, s.y);
+    p.push(sx, s.y + s.height);
+  }
+  segmentsItem(p, { color: fig.theme.muted, width: sn.tickW, dash: [3, 3] }, out);
+  if (!labels) return;
+  const font = fig.fonts.tick;
+  const css = `${font.weight} ${font.size}px ${font.family}`;
+  fig.dayMarks.forEach((m, i) => {
+    const x = px[i];
+    if (!Number.isFinite(x)) return;
+    const w = fig.measure(m.label, css);
+    const next = px[i + 1];
+    if (Number.isFinite(next) && next - x < w + 12) return;
+    const right = x + 4 + w <= s.x + s.width - 2;
+    if (!right && x - 4 - w < s.x + 2) return;
+    out.push({ k: 'text', text: m.label, x: right ? x + 4 : x - 4, y: s.y + 4, font, color: fig.theme.muted, align: right ? 'left' : 'right', baseline: 'top' });
+  });
+}
+
 /** A Y axis's tick marks, labels and title. */
 function yAxisItems(fig: SceneFigure, s: SceneSubplot, ax: SceneAxis, edge: number, sn: Snaps, out: DisplayItem[]): void {
   const right = ax.side === 'right';
@@ -189,9 +225,11 @@ export function toDisplayList(fig: SceneFigure, opts: DisplayListOptions = {}): 
   }
 
   const lastIdx = fig.subplots.length - 1;
+  const firstTime = fig.subplots.findIndex((s) => s.kind !== 'fft');
   fig.subplots.forEach((s, idx) => {
     out.push({ k: 'rect', x: s.x, y: s.y, w: s.width, h: s.height, fill: theme.axesBg });
     if (s.kind !== 'fft') gridItems(fig, s, sn, out);
+    if (s.kind !== 'fft' && fig.dayMarks.length > 0) dayMarkItems(fig, s, idx === firstTime, sn, out);
     subplotContent(fig, s, out);
     const [sx0, , sx1, sy1] = spineItem(fig, s, sn, out);
     if (s.kind === 'analog' && s.yLeft) yAxisItems(fig, s, s.yLeft, sx0, sn, out);

@@ -91,3 +91,90 @@ EN and NB in `lib/ui/i18n/plotterClock.ts` (registered at once with the plotter'
 Day marks (item 3); the audit of the other automatic choices (item 4: the digital layout the logs open in, Bode lanes,
 log axes, the eye's UI, presets). Noticed here: the Inspector's X min / X max and the remap fields stay in seconds from
 the origin with Clock time; the chip's note shows again for a new origin after it was closed.
+
+## O4b: day marks, X limits in clock time, ways out of every automatic choice (2026-12-07)
+
+Run: Claude (Opus 5.5) on the workstation, worktree `wt-o4` from `plotter` at `18e1908`. Scope: items 3 and 4 of
+milestones-2.md O4 and O4a's leftover (the Inspector's X min / X max in clock time).
+
+### Day marks (item 3; `lib/plotter/dayMarks.ts`)
+
+`localMidnights(lo, hi, origin)` walks local days with `Date` (so a 23 h or 25 h DST day still lands on 00:00; a day
+whose midnight does not exist is marked where it starts) and gives none when the view spans more than
+`DAY_MARKS_MAX_DAYS` = 60 days (the ticks are dates then) or there is no clock (`xDomain.timeOrigin` is set only while
+`clockOrigin(figure)` holds: Clock time on a linear time axis; Seconds from start, log X, X-Y, histogram, eye and a
+remapped X have none). `dayMarks(...)` labels them "Sat 2026-12-06" / "lør. 2026-12-06".
+
+- **Where drawn:** `buildFigure` puts `SceneFigure.dayMarks` (empty with `figure.xDayMarks === false`), and
+  `toDisplayList` draws them per time lane right after the grid, under the content: a dashed line (`theme.muted`, the
+  tick width snapped to device pixels, dash 3/3) in every time lane (the digital lanes too, under their tint), and the
+  label on the first time lane at its top, right of the line (left of it near the right edge), left out where marks are
+  closer than the label is wide. The canvas and the SVG, PDF and PNG exports read the display list, so they match;
+  TikZ and matplotlib keep seconds as O4a's code exports do (no mark).
+- **Language:** the scene has no language, so the weekday comes from a module setting, `setDayMarkLang`: the
+  controller sets it on the page each render and posts `lang` with the document (`protocol.ts` `doc.lang`, checked in
+  `checkRequest.ts`, `usePlotHost` resends the doc when it changes); the worker's core sets it on each doc, so frames
+  and exports in the worker use the page's language.
+- **The option:** `FigureConfig.xDayMarks` (absent: shown; validated, kept in saves and the autosave) with
+  `c.clock.dayMarks` / `setDayMarks` (one undo entry, "Show day marks" / "Hide day marks") in Inspector › Axes
+  (`plotter-figure-daymarks`, with Clock time), the clock chip's menu (`plotter-clock-daymarks`) and the palette.
+- **For the harness:** the overlay canvas carries `data-daymarks` (the labels by the same rule as the scene).
+
+### X min / X max in clock time (O4a's leftover)
+
+With Clock time the Inspector's X min and X max are `ClockLimitInput` (ClockTimeInput.tsx): they show the home limit
+as "2026-12-06 00:00:00.000" (empty: automatic) and take, by `parseClockLimit` (clockParse.ts), a date and time, a bare
+time of day ("00:00", "23:30:15.5") on the first day in view (the view's X min, else the home limit's, else the
+origin's day), or a signed number of seconds from the origin ("+3600", "-60 s"). A text it cannot read stays in the
+field, marked invalid, with "Could not read “…”. Type a date and time such as 2026-12-06 00:00:00, a time such as 00:00,
+or seconds such as +3600." (`plotter-figure-xmin-error`), and changes nothing. With Seconds from start, log X or a
+remapped X they are the SI fields as before. The remap fields stay in seconds (they remap the axis).
+
+### Ways out of every automatic choice (item 4, ux.md §1.5)
+
+| Choice the plotter makes | Way back where it shows | Menus and palette | Undo | Switched back on its own? | O4b |
+|---|---|---|---|---|---|
+| Digital lanes for digital channels (the HMC logs' flags, VCD) | **Layout chip** (new, lower right left of the clock chip): Digital lanes / Stacked lanes / One plot, "Show the digital channels" | toolbar plot type; palette "Layout: …", "Hide/Show the digital channels" (new) | one entry each | **was:** adding a file with digital channels put a plot the visitor took out of the lanes back in; now kept (`leftDigital` in defaults.ts) | added |
+| Bode lanes (dB + phase), lanes by unit (3+ units), one lane per trace when a stacked plot has one lane (layout.ts) | Layout chip (shown on every stacked time plot): One plot | toolbar Stacked/Overlay; palette "Layout: …" (new) | one | no (adding keeps the layout) | added |
+| Log X for frequency data | the X axis's popover (Linear/Log) | palette "X axis: Linear" / "Logarithmic" (new) | one | **was:** adding frequency data turned log X on again; now only on opening or into a plot that shows nothing | added |
+| Clock time on X, align by clock time | the clock chip (O4a) | Inspector, X axis right-click, palette | one | no | O4a |
+| Day marks | the clock chip's "Day marks" | Inspector › Axes, palette | one | no | added |
+| Left and right Y axis for two units | Inspector › Trace › Y axis | — | one | no (new traces only) | was there |
+| The eye's measured unit interval (O2c) | the UI chip (opens its field) and the mismatch note's "Use measured period" | Inspector and dock fields | one | no (a typed UI is the visitor's, `uiFrom`) | was there |
+| Line width by point density, names by file (F49), 8 traces shown per file | Inspector › Trace; Data panel | — | one | no (new traces only; typed names kept) | was there |
+| Plot theme Auto, SI tick labels | toolbar and Inspector | palette "Theme: …" | one | no | was there |
+| Title and X label from the file | Inspector, double-click | — | one | the X label is replaced when data is added (BL232) | backlog |
+| Example presets | only on a click | palette | — | not automatic | — |
+
+The layout chip (`plotter-layout` with `data-layout`, `data-digital`; `plotter-layout-chip`, `plotter-layout-menu`,
+`plotter-layout-digital|stacked|single`, `plotter-layout-digital-shown`) shows on time plots with digital channels or
+stacked lanes; `withLaneLayout` leaves the digital lanes for a line plot and keeps any other plot type, the undo
+labels say "Layout: One plot" and "Hide the digital channels". Logic in `lib/plotter/laneLayout.ts`, the page's
+controls in `useLayoutChoice.ts`, the chip lazy in LayoutChip.tsx (styles shared with the clock chip). Words EN and NB
+in `lib/ui/i18n/plotterClock.ts`.
+
+Also fixed on the way: the site's command palette split a typed query on the letter "s" instead of on spaces
+(`q.split(/s+/)` in components/UI/CommandPalette.tsx), so a query with an "s" matched commands it should not have and
+Enter could run the wrong one ("Layout: Stacked" ran "Layout: Digital lanes"); it now splits on white space.
+
+### Checks
+
+- `lib/plotter/dayMarks.test.ts` (7 tests, Europe/Oslo): two midnights in A0's view with EN and NB labels, a midnight
+  at the view's start, none inside one day or without an origin; the 23 h and 25 h DST days at local 00:00; 60 days
+  marked, 61 days none; the clock X limits (dates, "00:00" on the first day in view, "23:30:15.5", "+3600", "-60 s",
+  unreadable texts); `xDayMarks` validated; the lane layout's ways out and B0 added after One plot staying a line plot;
+  log X kept on a linear plot that gets frequency data.
+- `scripts/harness/plotter/ui-daymarks.mjs`, areas `daymarks` and `daymarksnb` (10 checks, the owner's A0/B0 included:
+  marks at "Sun 2026-12-06" and "Mon 2026-12-07"). The palette is typed with `insertText` after Ctrl+A (it keeps its
+  last query, and typed keys could reach the plot's tool keys) and Enter waits until the first entry is the one asked for.
+- `npm run typecheck`, `npm test` (667 tests; the O3 share test failed once under load and passes alone),
+  `npm run check:repo` pass (usePlotHost.ts trimmed back under 40 kB).
+- Harness `npm run check` 233 PASS; `UI_ONLY=daymarks,daymarksnb,clock,clocknb`: clock and clocknb 14 PASS as in O4a; the full `npm run ui` 546 PASS
+  with 2 FAIL, both the new palette checks (fixed above, then 14 PASS 0 FAIL on the two areas). The scene changed, so
+  `npm run perf` ran once: 15 PASS, 0 OVER (B-JS 279.2 of 282 kB, +1.9 kB: the words, dayMarks.ts, laneLayout.ts;
+  the chip lazy; B-PHONE p95 14.3 ms; B-MEM 10.49 MB per M samples).
+
+### Left
+
+BL232 (the X label replaced when data is added). The TikZ and matplotlib exports have no day marks (they keep
+seconds). The clock chip's note still shows again for a new origin after it was closed (O4a).

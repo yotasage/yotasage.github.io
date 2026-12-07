@@ -92,6 +92,8 @@ export type Request =
       traces: TraceConfig[];
       waterfallOffset?: number;
       isSiteDark: SiteShade;
+      /** O4b: the page's language (the day marks' weekdays); absent: English. */
+      lang?: 'en' | 'nb';
     }
   | {
       v: number;

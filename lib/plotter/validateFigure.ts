@@ -362,6 +362,7 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
   put('xTimeAxis', c.optPick(`${p}.xTimeAxis`, g('xTimeAxis'), X_TIME_AXES));
   // O4a: a wrong value reads as aligned (the saved offsets were made aligned unless the visitor turned it off).
   if (g('xClockAlign') != null) f.xClockAlign = c.bool(`${p}.xClockAlign`, g('xClockAlign'), true);
+  if (g('xDayMarks') != null) f.xDayMarks = c.bool(`${p}.xDayMarks`, g('xDayMarks'), true);
   const fft = c.obj(`${p}.miniFft`, g('miniFft'));
   if (fft) {
     f.miniFft = {

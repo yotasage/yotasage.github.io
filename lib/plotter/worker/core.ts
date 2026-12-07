@@ -44,6 +44,7 @@ import { runRecent, type RecentCore } from './recentJobs';
 import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type Reply, type Request, type SeriesPart } from './protocol';
 import type { FftHandoffBuild } from '../../waveforms/handoff';
 import { hitTestTrace, resolveCursorSample, sampleAllVisibleAtX, snapPointToTrace } from './queries';
+import { setDayMarkLang } from '../dayMarks';
 
 /** A drawing surface of a frame's device size. `frame()` is what the reply carries (an `ImageBitmap`, a canvas). */
 export interface Surface {
@@ -168,6 +169,7 @@ export class DataCore {
         return;
       case 'doc':
         this.doc = m;
+        setDayMarkLang(m.lang ?? 'en');
         if (this.waitingFrame && this.waitingFrame.docRev === m.rev) {
           this.pendingFrame = this.waitingFrame;
           this.waitingFrame = null;

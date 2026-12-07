@@ -233,6 +233,7 @@ export function checkRequest(raw: unknown): Checked<Request> {
       const shade = own(o, 'isSiteDark');
       const msg: Request = { v, type, rev, figure, traces, isSiteDark: shade === 'hc' ? 'hc' : shade === true };
       if (wf !== undefined) msg.waterfallOffset = s.num('waterfallOffset', -Number.MAX_VALUE, Number.MAX_VALUE);
+      if (own(o, 'lang') === 'nb') msg.lang = 'nb';
       return done(s, msg);
     }
     case 'frame': {

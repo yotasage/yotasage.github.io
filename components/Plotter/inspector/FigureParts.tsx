@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { IconResetView as ResetViewIcon, IconSave as SaveIcon, IconX as X } from '../PlotterIcons';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
+import { ClockLimitInput } from '../ClockTimeInput';
 import { useI18n } from '../../../lib/ui/i18n';
 import { hasSubplotYLimits } from '../../../lib/plotter/history';
 import { LEGEND_POSITION_OPTIONS, legendPositionPatch, legendPositionShown } from '../../../lib/plotter/legend';
@@ -179,6 +180,13 @@ export default function FigureParts({ p, render }: { p: InspectorProps; render: 
   const unitY = p.traces.find((tr) => tr.config.visible && tr.config.yAxis === 'left')?.config.unit ?? '';
 
   const clock = p.clock?.shown ? p.clock : null;
+  // O4b: with Clock time the X limits are typed and shown as clock time (a bare time of day: on the first day in view).
+  const clockLim = clock && clock.axis === 'clock' && clock.origin !== null && !figure.xDisplayRange && figure.xScale !== 'log' ? { origin: clock.origin, near: figure.xLim?.[0] ?? figure.homeXLim?.[0] ?? 0 } : null;
+  const clockLimField = (label: string, testId: string, idx: 0 | 1, c: { origin: number; near: number }) => (
+    <Field label={label}>
+      <ClockLimitInput value={figure.homeXLim?.[idx] ?? null} origin={c.origin} near={c.near} testId={testId} ariaLabel={label} onCommit={(v) => homeLim('homeXLim', idx, v)} />
+    </Field>
+  );
   const axes = (
     <div className={ins.figurePart}>
       {clock && (
@@ -193,10 +201,15 @@ export default function FigureParts({ p, render }: { p: InspectorProps; render: 
             />
           </Field>
           {clock.dated > 1 && check(t('plotter.clock.align'), 'plotter-figure-xalign', clock.aligned, (v) => clock.setAlign(v))}
+          {clock.axis === 'clock' && check(t('plotter.clock.dayMarks'), 'plotter-figure-daymarks', clock.dayMarks, (v) => clock.setDayMarks(v))}
         </>
       )}
-      {lim(t('plotter.style.xMin'), 'plotter-figure-xmin', figure.homeXLim?.[0] ?? null, xUnit, (v) => homeLim('homeXLim', 0, v))}
-      {lim(t('plotter.style.xMax'), 'plotter-figure-xmax', figure.homeXLim?.[1] ?? null, xUnit, (v) => homeLim('homeXLim', 1, v))}
+      {clockLim
+        ? clockLimField(t('plotter.style.xMin'), 'plotter-figure-xmin', 0, clockLim)
+        : lim(t('plotter.style.xMin'), 'plotter-figure-xmin', figure.homeXLim?.[0] ?? null, xUnit, (v) => homeLim('homeXLim', 0, v))}
+      {clockLim
+        ? clockLimField(t('plotter.style.xMax'), 'plotter-figure-xmax', 1, clockLim)
+        : lim(t('plotter.style.xMax'), 'plotter-figure-xmax', figure.homeXLim?.[1] ?? null, xUnit, (v) => homeLim('homeXLim', 1, v))}
       {lim(t('plotter.style.yMin'), 'plotter-figure-ymin', figure.homeYLeftLim?.[0] ?? null, unitY, (v) => homeLim('homeYLeftLim', 0, v))}
       {lim(t('plotter.style.yMax'), 'plotter-figure-ymax', figure.homeYLeftLim?.[1] ?? null, unitY, (v) => homeLim('homeYLeftLim', 1, v))}
       <Row>

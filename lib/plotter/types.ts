@@ -324,6 +324,8 @@ export interface FigureConfig {
   xTimeAxis?: 'clock' | 'seconds';
   /** O4a: the dated datasets placed by their clock time (their origin − the figure's as X offset; absent: on). */
   xClockAlign?: boolean;
+  /** O4b: the day marks (a dated line at every local midnight) on a clock axis (absent: shown; false: hidden). */
+  xDayMarks?: boolean;
   /** Optional uniform vertical offset separating overlaid traces (waterfall mode). */
   waterfallOffset?: number;
   /** Optional live docked mini-FFT spectrum subplot. */

@@ -11,6 +11,9 @@ export interface ClockControls extends ClockState {
   setAlign: (on: boolean) => void;
   /** "Show clock time": the clock axis with the dated datasets placed by their clock time. */
   showClock: () => void;
+  /** O4b: the day marks shown (the figure's `xDayMarks`, absent: shown) and their switch. */
+  dayMarks: boolean;
+  setDayMarks: (on: boolean) => void;
 }
 
 /**
@@ -22,6 +25,7 @@ export interface ClockControls extends ClockState {
 export function useClockTime(sess: Pick<PlotterSession, 'datasets' | 'traces' | 'figure' | 'editDoc'>, nameOf: (axis: XTimeAxis) => string): ClockControls {
   const { datasets, traces, figure, editDoc } = sess;
   const state = useMemo(() => clockState(figure, datasets, traces), [figure, datasets, traces]);
+  const dayMarks = figure.xDayMarks !== false;
   return useMemo(() => {
     const ds: DatasetShell[] = datasets;
     return {
@@ -35,6 +39,14 @@ export function useClockTime(sess: Pick<PlotterSession, 'datasets' | 'traces' | 
         editDoc(on ? 'plotter.edit.clockAlignOn' : 'plotter.edit.clockAlignOff', undefined, (prev) => ({ ...prev, ...withClockAlign(prev.traces, ds, prev.figure, on) }));
       },
       showClock: () => editDoc('plotter.edit.showClock', undefined, (prev) => ({ ...prev, ...withClockShown(prev.traces, ds, prev.figure) })),
+      dayMarks,
+      setDayMarks: (on) => {
+        if (dayMarks === on) return;
+        editDoc(on ? 'plotter.edit.dayMarksOn' : 'plotter.edit.dayMarksOff', undefined, (prev) => {
+          const { xDayMarks: _d, ...rest } = prev.figure;
+          return { ...prev, figure: on ? rest : { ...rest, xDayMarks: false } };
+        });
+      },
     };
-  }, [state, datasets, editDoc, nameOf]);
+  }, [state, dayMarks, datasets, editDoc, nameOf]);
 }

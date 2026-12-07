@@ -28,6 +28,7 @@ import type FloatingSelectionBarComponent from './FloatingSelectionBar';
 import type PhoneTopBarComponent from './PhoneTopBar';
 import type MeasureChipsComponent from './MeasureChips';
 import type ClockChipComponent from './ClockChip';
+import type LayoutChipComponent from './LayoutChip';
 import type EyeUiStageComponent from './EyeUiStage';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
@@ -131,6 +132,13 @@ export const MeasureChips = dynamic(
 export const ClockChip = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./ClockChip') as Promise<{ default: typeof ClockChipComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** O4b: the lane layout chip and its menu; mounted only while a time plot has digital channels or lanes. */
+export const LayoutChip = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./LayoutChip') as Promise<{ default: typeof LayoutChipComponent }>,
   { ssr: false, loading: () => null },
 );
 
