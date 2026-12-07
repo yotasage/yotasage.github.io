@@ -27,6 +27,7 @@ import { runLimitChecks } from './check-limits.mjs';
 import { runLoaderChecks } from './check-loaders.mjs';
 import { runSecurityChecks } from './check-security.mjs';
 import { runRtbChecks } from './check-rtb.mjs';
+import { runSpectrogramChecks } from './check-spectrogram.mjs';
 import { runStreamChecks } from './check-stream.mjs';
 import { runTouchstoneChecks } from './check-touchstone.mjs';
 import { runWorkerChecks } from './check-worker.mjs';
@@ -61,6 +62,7 @@ await runDefaultsChecks();
 await runBodeChecks();
 await runEdgeChecks();
 await runAlignChecks();
+await runSpectrogramChecks();
 section('Tokens');
 expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
 

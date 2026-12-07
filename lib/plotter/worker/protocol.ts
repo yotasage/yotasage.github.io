@@ -8,6 +8,8 @@
  * `checkFigure` and `checkTrace` apply when a file is opened). Unknown types are ignored, never answered.
  */
 
+import type { SpectrogramParams } from '../spectrogram';
+import type { HarmonicParams } from '../harmonics';
 import type { PacketQuery } from '../packetView';
 import type { EdgeThreshold } from '../edges';
 import type { AlignEdgeParams } from '../alignEdge';
@@ -47,9 +49,11 @@ export const PROTOCOL_LIMITS = Object.freeze({
 /**
  * O1a: `yFit` / `yFitLog` the Y bounds a Fit Y reads (log: smallest positive), `timing` how the trace's times are spaced; O1b: `sendPlan` what Send to FFT sends over the range.
  * N4a: `alignEdge` / `alignXcorr` the X shift that puts `traceId` on the reference `refTraceId` (alignEdge.ts, xcorr.ts).
+ * N7a: `spectrogram` the STFT raster of the range (spectrogram.ts, `params.spectrogram`), `harmonics` the harmonic and peak
+ * table of the range's spectrum (harmonics.ts, `params.harmonics`).
  */
-export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr';
-export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr'];
+export type AnalysisKind = 'measurements' | 'delay' | 'eye' | 'stats' | 'fit' | 'rangeY' | 'matrixRow' | 'edge' | 'extremum' | 'peaks' | 'riseNote' | 'yFit' | 'yFitLog' | 'timing' | 'sendPlan' | 'bodeMargins' | 'edges' | 'alignEdge' | 'alignXcorr' | 'spectrogram' | 'harmonics';
+export const ANALYSIS_KINDS: readonly AnalysisKind[] = ['measurements', 'delay', 'eye', 'stats', 'fit', 'rangeY', 'matrixRow', 'edge', 'extremum', 'peaks', 'riseNote', 'yFit', 'yFitLog', 'timing', 'sendPlan', 'bodeMargins', 'edges', 'alignEdge', 'alignXcorr', 'spectrogram', 'harmonics'];
 
 /**
  * Where a search starts (P3c3a): `edge` looks right of `x` for the next `edge` crossing of the range's mid level,
@@ -76,7 +80,7 @@ export interface AnalysisKey {
   /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns). */
   /** O2a `edges`: the counter's threshold mode and the most edge times of each direction returned (edges.ts). */
   /** N4a `align`: the edge alignment's rule (alignEdge.ts); `xcorr`: the largest lag searched (X units; null: half the range). */
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null } };
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] }; edges?: { threshold: EdgeThreshold; cap?: number }; align?: AlignEdgeParams; xcorr?: { maxLag: number | null }; spectrogram?: Partial<SpectrogramParams>; harmonics?: Partial<HarmonicParams> };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }
@@ -328,6 +332,11 @@ export type Reply =
    * done, and `ready` once it is all there, when the page asks for the frame again.
    */
   | { v: number; type: 'eyePrep'; done: number; ready: boolean }
+  /**
+   * N7a: the frame's spectrogram is being made in steps (core.ts `specPrep`, worker/specCache.ts): its share done and,
+   * once kept, `ready` (the page asks for the frame again; the frame meanwhile shows the last one stretched).
+   */
+  | { v: number; type: 'specPrep'; done: number; ready: boolean }
   /** P4a: a streaming load's bytes read of `total`, data rows so far and the share of their pyramids built. */
   | { v: number; type: 'loadProgress'; job: number; bytes: number; total: number; rows: number; built: number }
   /**
@@ -384,7 +393,7 @@ export interface Checked<T> {
 export const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'jobProgress', 'eyePrep', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'jobProgress', 'eyePrep', 'specPrep', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -567,6 +576,7 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       break;
     }
     case 'eyePrep':
+    case 'specPrep':
       s.num('done', 0, 1);
       s.bool('ready');
       break;

@@ -25,6 +25,7 @@ export const PARITY_FEATURES = [
   'histogram',
   'eye',
   'eyeUniform',
+  'spectrogram',
   'miniFft',
   'fills',
   'fitPoly',
@@ -70,6 +71,7 @@ const CELLS: Partial<Record<ParityFeature, Partial<Record<ParityFormat, Exclude<
   xy: { tikz: 'approx' },
   eye: { tikz: 'approx', python: 'approx' },
   eyeUniform: { tikz: 'approx' },
+  spectrogram: { tikz: 'approx', python: 'approx' },
   decoders: { tikz: 'approx', python: 'approx' },
   transparent: { pdf: 'none', tikz: 'none', python: 'none' },
   shadows: { pdf: 'approx', tikz: 'none', python: 'none' },
@@ -112,6 +114,7 @@ export function figureFeatures(figure: FigureConfig, traces: readonly ParityTrac
   const mode = figure.mode;
   if (analog.length > 0 && (mode === 'line' || mode === 'step' || mode === 'bar' || mode === 'scatter' || mode === 'stem' || mode === 'area' || mode === 'xy' || mode === 'histogram')) f.add(mode);
   if (mode === 'eye') f.add(figure.eye?.renderStyle === 'uniform' ? 'eyeUniform' : 'eye');
+  if (mode === 'spectrogram' && analog.length > 0) f.add('spectrogram');
   for (const t of visible) {
     if (t.kind === 'digital') f.add((t.digital?.width ?? 1) > 1 ? 'bus' : 'digital');
     if (t.config.fillBetweenTraceId) f.add('fills');

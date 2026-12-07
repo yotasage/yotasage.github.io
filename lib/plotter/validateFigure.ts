@@ -35,9 +35,10 @@ import type {
   TraceConfig,
   ViewBookmark,
 } from './types';
+import { SPEC_MAX_OVERLAP, SPEC_MAX_SEGMENT, SPEC_MIN_SEGMENT, SPEC_WINDOWS, SPECTROGRAM_CONFIG_DEFAULTS, SPECTROGRAM_PALETTES } from './specConfig';
 import { Checker, Obj, Repairs, WORKSPACE_LIMITS as L, WorkspaceError, checkDataset, members, own, safeKey } from './validate';
 
-export const PLOT_MODES = /* @__PURE__ */ members<PlotMode>({ line: 1, scatter: 1, step: 1, stem: 1, bar: 1, area: 1, histogram: 1, xy: 1, eye: 1, digital: 1 });
+export const PLOT_MODES = /* @__PURE__ */ members<PlotMode>({ line: 1, scatter: 1, step: 1, stem: 1, bar: 1, area: 1, histogram: 1, xy: 1, eye: 1, digital: 1, spectrogram: 1 });
 export const THEME_CHOICES = /* @__PURE__ */ members<PlotThemeChoice>({ auto: 1, 'mpl-default': 1, 'mpl-grid': 1, 'ieee-paper': 1, 'dark-scope': 1, 'seaborn-clean': 1 });
 export const LINE_STYLES = /* @__PURE__ */ members<LineStyle>({ solid: 1, dashed: 1, dotted: 1, dashdot: 1 });
 export const MARKER_SHAPES = /* @__PURE__ */ members<MarkerShape>({ none: 1, circle: 1, square: 1, triangle: 1, diamond: 1, cross: 1 });
@@ -371,6 +372,23 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
       window: c.pick(`${p}.miniFft.window`, own(fft, 'window'), ['full', 'cursors'] as const, 'full'),
     };
     putter(f.miniFft)('traceId', c.optRef(`${p}.miniFft.traceId`, own(fft, 'traceId')));
+  }
+  const sg = c.obj(`${p}.spectrogram`, g('spectrogram'));
+  if (sg) {
+    const q = `${p}.spectrogram`;
+    const d = SPECTROGRAM_CONFIG_DEFAULTS;
+    const fsc = c.optNum(`${q}.fullScale`, own(sg, 'fullScale'), 1e-300, 1e300);
+    const rg = c.pair(`${q}.range`, own(sg, 'range'));
+    f.spectrogram = {
+      window: c.pick(`${q}.window`, own(sg, 'window'), SPEC_WINDOWS, d.window),
+      segment: c.int(`${q}.segment`, own(sg, 'segment'), d.segment, SPEC_MIN_SEGMENT, SPEC_MAX_SEGMENT),
+      overlap: c.num(`${q}.overlap`, own(sg, 'overlap'), d.overlap, 0, SPEC_MAX_OVERLAP),
+      scale: c.pick(`${q}.scale`, own(sg, 'scale'), ['dB', 'dBFS', 'psd'] as const, d.scale),
+      fullScale: fsc ?? null,
+      reduce: c.pick(`${q}.reduce`, own(sg, 'reduce'), ['max', 'mean'] as const, d.reduce),
+      palette: c.pick(`${q}.palette`, own(sg, 'palette'), SPECTROGRAM_PALETTES, d.palette),
+      range: rg ? [rg[0], rg[1]] : null,
+    };
   }
   if (g('decoders') !== undefined) f.decoders = c.list(`${p}.decoders`, g('decoders'), L.maxDecoders, (x, q, i) => decoder(c, q, x, i));
   if (g('bookmarks') !== undefined) f.bookmarks = c.list(`${p}.bookmarks`, g('bookmarks'), L.maxBookmarks, (x, q, i) => bookmark(c, q, x, i));

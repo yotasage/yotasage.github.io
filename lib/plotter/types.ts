@@ -6,6 +6,7 @@
 import { DigitalTrack } from '../waveforms/types';
 import type { TimeAxis, Values } from './data/timeAxis';
 import type { Transform } from './data/draw';
+import type { ResolvedWindowKind } from '../fft/types';
 
 export type PlotMode =
   | 'line'
@@ -17,7 +18,24 @@ export type PlotMode =
   | 'histogram'
   | 'xy'
   | 'eye'
-  | 'digital';
+  | 'digital'
+  | 'spectrogram';
+
+/**
+ * N7a: the spectrogram mode (spectrogram.ts): the STFT's window, segment and overlap, the scale, how the segments of a
+ * column are reduced, the colour map and the colour range in dB (null: auto from the raster's percentiles). The
+ * frequency span is the left Y axis (its limits; log with `yLeftScale`).
+ */
+export interface SpectrogramConfig {
+  window: ResolvedWindowKind;
+  segment: number;
+  overlap: number;
+  scale: 'dB' | 'dBFS' | 'psd';
+  fullScale: number | null;
+  reduce: 'max' | 'mean';
+  palette: 'viridis' | 'magma' | 'inferno' | 'gray';
+  range: [number, number] | null;
+}
 
 export type PlotThemeId =
   | 'mpl-default'
@@ -332,6 +350,8 @@ export interface FigureConfig {
   waterfallOffset?: number;
   /** Optional live docked mini-FFT spectrum subplot. */
   miniFft?: MiniFftConfig;
+  /** N7a: the spectrogram mode's settings (absent: `SPECTROGRAM_CONFIG_DEFAULTS`, spectrogram.ts). */
+  spectrogram?: SpectrogramConfig;
   /** Optional digital protocol decoders (SPI, I2C, UART, CAN). */
   decoders?: ProtocolDecoderConfig[];
   /** Saved viewport bookmarks for rapid inspection. */

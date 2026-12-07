@@ -17,13 +17,42 @@ export interface SubplotSnapshot extends Omit<SubplotRect, 'traces'> {
 }
 
 export interface LayoutSnapshot
-  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedEye' | 'cachedMiniFft' | 'eyeNeeds'> {
+  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedEye' | 'cachedMiniFft' | 'eyeNeeds' | 'cachedSpectrogram' | 'specNeeds' | 'specStale'> {
   v: typeof LAYOUT_SNAPSHOT_VERSION;
   subplots: SubplotSnapshot[];
   histogram: HistogramData | null;
   eyeMetrics: EyeMetrics | null;
   /** O2e: true when the frame's eye is not complete yet (its fold, mask or picture is being made: `eyeNeeds`). */
   eyePending?: boolean;
+  /**
+   * N7a: the drawn spectrogram's axes, colour range and method (the page's colour bar and readouts), and
+   * `specPending` while the view's own is being made (the frame shows the last one stretched, or nothing).
+   */
+  spectrogram?: SpectrogramSummary | null;
+  specPending?: boolean;
+}
+
+export interface SpectrogramSummary {
+  tStart: number;
+  tEnd: number;
+  fMin: number;
+  fMax: number;
+  yLog: boolean;
+  lo: number;
+  hi: number;
+  auto: { lo: number; hi: number };
+  peak: number;
+  palette: string;
+  scale: string;
+  reduce: string;
+  window: string;
+  fs: number;
+  df: number;
+  segment: number;
+  hopUsed: number;
+  perColumn: number;
+  cols: number;
+  rows: number;
 }
 
 const domainCopy = (d: AxisDomain): AxisDomain => ({
@@ -85,6 +114,35 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
       : null,
     eyeMetrics: layout.cachedEye?.metrics ? { ...layout.cachedEye.metrics } : null,
     ...(layout.eyeNeeds ? { eyePending: true } : {}),
+    ...(layout.isSpectrogram ? { isSpectrogram: true, spectrogram: specSummary(layout), ...(layout.specNeeds ? { specPending: true } : {}) } : {}),
+  };
+}
+
+function specSummary(layout: PlotLayout): SpectrogramSummary | null {
+  const m = layout.cachedSpectrogram;
+  if (!m) return null;
+  const r = m.result;
+  return {
+    tStart: r.tStart,
+    tEnd: r.tEnd,
+    fMin: r.fMin,
+    fMax: r.fMax,
+    yLog: r.yLog,
+    lo: m.lo,
+    hi: m.hi,
+    auto: { lo: r.auto.lo, hi: r.auto.hi },
+    peak: r.peak,
+    palette: m.palette,
+    scale: r.scale,
+    reduce: r.reduce,
+    window: r.window,
+    fs: r.fs,
+    df: r.df,
+    segment: r.segment,
+    hopUsed: r.hopUsed,
+    perColumn: r.perColumn,
+    cols: r.cols,
+    rows: r.rows,
   };
 }
 
@@ -93,7 +151,7 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
  * histogram and eye metrics (no folded segments, no mini FFT).
  */
 export function layoutOfSnapshot<T extends TraceInfo>(snap: LayoutSnapshot, traces: ReadonlyMap<string, T>): PlotLayout<T> {
-  const { v: _v, subplots, histogram, eyeMetrics, eyePending: _p, ...rest } = snap;
+  const { v: _v, subplots, histogram, eyeMetrics, eyePending: _p, spectrogram: _s, specPending: _sp, ...rest } = snap;
   return {
     ...rest,
     subplots: subplots.map(({ traceIds, ...s }) => ({

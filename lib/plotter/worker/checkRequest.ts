@@ -4,6 +4,8 @@
  * page, which only runs `checkReply`, does not load them.
  */
 
+import { checkSpecParams } from '../spectrogram';
+import { checkHarmonicParams } from '../harmonics';
 import { PACKET_LIMITS, PACKET_PROTOCOLS } from '../packetView';
 import { EDGE_TIMES_CAP, type EdgeThreshold } from '../edges';
 import type { AlignEdgeParams } from '../alignEdge';
@@ -155,6 +157,18 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
         const ml = xv ? own(xv, 'maxLag') : undefined;
         if (!xv || !(ml === null || ml === undefined || (typeof ml === 'number' && Number.isFinite(ml) && ml > 0))) o.c.fix('params', 'xcorr: not { maxLag: positive number | null }');
         else key.params.xcorr = { maxLag: (ml as number | null | undefined) ?? null };
+      }
+      const spec = own(params, 'spectrogram');
+      if (spec !== undefined) {
+        const sp = checkSpecParams(spec);
+        if (!sp) o.c.fix('params', 'spectrogram: not { window, segment, overlap, scale, fullScale, reduce, detrend, yLog, fMin, fMax, cols, rows, perColumn }');
+        else key.params.spectrogram = sp;
+      }
+      const harm = own(params, 'harmonics');
+      if (harm !== undefined) {
+        const hp = checkHarmonicParams(harm);
+        if (!hp) o.c.fix('params', 'harmonics: not { window, maxPoints, harmonics, f0, fullScale }');
+        else key.params.harmonics = hp;
       }
       const at = own(params, 'at');
       if (at !== undefined) {
