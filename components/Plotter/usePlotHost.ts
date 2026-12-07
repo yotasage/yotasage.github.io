@@ -188,6 +188,11 @@ export class PlotHostLink {
   private metaMap: ReadonlyMap<string, DatasetMeta> = new Map();
   private readonly metaListeners = new Set<() => void>();
   private readonly progressListeners = new Set<() => void>();
+  /** O2d: called when a frame is presented (`onPresent`); the document revision the in-flight, waiting and last presented frames were drawn from. */
+  private readonly presentListeners = new Set<() => void>();
+  private inFlightDocRev = 0;
+  private waitingDocRev = 0;
+  private shownDocRev = 0;
 
   /** The `hover` queries (HUD samples, snap, hit tests), one in flight (hostQuery.ts). */
   get hover(): QueryLane<'hover'> {
@@ -215,6 +220,22 @@ export class PlotHostLink {
     this.progressListeners.add(fn);
     return () => this.progressListeners.delete(fn);
   }
+
+  /**
+   * O2d: the revision of the document last posted to the core, and of the one the presented frame was drawn from, so
+   * a part of the page can say a slow frame is coming (EyeUiStage.tsx: the eye being folded) until it is shown.
+   */
+  get docRevPosted(): number {
+    return this.docRev;
+  }
+  get docRevShown(): number {
+    return this.shownDocRev;
+  }
+  /** Calls `fn` whenever a frame is presented; returns the unsubscribe function. */
+  onPresent = (fn: () => void): (() => void) => {
+    this.presentListeners.add(fn);
+    return () => this.presentListeners.delete(fn);
+  };
 
   /** Posts the page's datasets and document now (before a query that reads them). */
   sync(): void {
@@ -387,6 +408,7 @@ export class PlotHostLink {
       this.ask = null;
       this.inFlight = ++this.seq;
       this.inFlightView = this.view;
+      this.inFlightDocRev = this.docRev;
       host.post({ v: PROTOCOL_VERSION, type: 'frame', seq: this.inFlight, docRev: this.docRev, view: this.view, size: a.size, dpr: a.dpr, hoveredTraceId: a.hoveredTraceId, cursors: finiteCursors(a.cursors) });
       this.lostTimer = setTimeout(() => this.release(), FRAME_LOST_MS);
     }
@@ -728,32 +750,37 @@ export class PlotHostLink {
     }
     if (this.host?.kind === 'local') {
       // The core's canvas, drawn over by the next frame: present it now.
-      this.present(image, m.layout, this.inFlightView);
+      this.present(image, m.layout, this.inFlightView, this.inFlightDocRev);
       return;
     }
-    this.presentSoon(image, m.layout, this.inFlightView);
+    this.presentSoon(image, m.layout, this.inFlightView, this.inFlightDocRev);
   }
 
   /** Presents a frame from the next animation frame (the newest one waiting wins). */
-  private presentSoon(image: FrameImage, layout: LayoutSnapshot, view: FigureView | null): void {
+  private presentSoon(image: FrameImage, layout: LayoutSnapshot, view: FigureView | null, docRev = 0): void {
     if (this.waiting) (this.waiting.image as ImageBitmap).close();
     this.waiting = { image, layout };
     this.waitingView = view;
+    this.waitingDocRev = docRev;
     if (!this.raf) {
       this.raf = requestAnimationFrame(() => {
         this.raf = 0;
         const w = this.waiting;
         this.waiting = null;
-        if (w) this.present(w.image, w.layout, this.waitingView);
+        if (w) this.present(w.image, w.layout, this.waitingView, this.waitingDocRev);
       });
     }
   }
 
-  private present(image: FrameImage, layout: LayoutSnapshot, fromView: FigureView | null): void {
+  private present(image: FrameImage, layout: LayoutSnapshot, fromView: FigureView | null, docRev = 0): void {
     const prev = this.last;
     if (prev && prev.image !== image && this.host?.kind !== 'local') (prev.image as ImageBitmap).close?.();
     this.last = { image, layout, fromView };
     this.presenter?.(image, layout);
+    if (docRev > this.shownDocRev) {
+      this.shownDocRev = docRev;
+      for (const fn of [...this.presentListeners]) fn();
+    }
     const waits = this.presentWaits;
     this.presentWaits = [];
     for (const done of waits) done();
@@ -830,6 +857,8 @@ declare global {
       anim: () => { started: number; ticks: number; ms: number; cancelled: boolean; skipped: string };
       /** The shown frame's X limits, each lane's left Y limits (ui-touch.mjs, U5b) and plot boxes in canvas px (X3a). */
       domains: () => { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null;
+      /** O2d: the document revision last posted and the one the shown frame was drawn from (ui-eye.mjs times the eye). */
+      revs: () => { posted: number; shown: number };
     };
   }
 }
@@ -851,6 +880,7 @@ export function usePlotHost(): PlotHostLink {
         hover: (px, py) => link.hover.ask('click', { px, py, snapMode: 'free', selectedTraceId: null, want: { samples: true, snap: false, hit: false } }, false),
         anim: () => ({ ...link.animStats }),
         domains: () => link.shownDomains(),
+        revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown }),
       };
     });
     return () => {

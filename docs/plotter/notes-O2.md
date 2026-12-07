@@ -254,3 +254,90 @@ mode switch, the 10 M fold and the autosave together about 11 s). Owner's WFMSS1
 20.0000333 µs, spread 0.059 % of the UI, one clean period per UI (two shown, span 2); Half period with the mask: in
 the opening, MASK PASS, badge upper left with the legend upper right. EN and NB.
 Full `npm run ui`: 486 PASS, 0 FAIL (498 checks, 839 s; no earlier expectation changed); `npm run check` 230 PASS; `npm run verify` passes.
+
+## O2d: the bit time of data, and the eye folded once (2026-12-07)
+
+A fix step after O2c. Built: `lib/plotter/bitTime.ts` (clock, data or irregular; the bit time), `lib/plotter/eyeHold.ts`
+(the fold held while the UI is measured), eyeUi.ts on both, `figure.eye.uiFrom: 'bit'` and the core-only `eye.hold`
+(types.ts, validateFigure.ts, checkRequest.ts), layout.ts, usePlotterController.ts, useAnalysisResults.ts,
+usePlotHost.ts (document revisions shown), EyeUiStage.tsx (the folding note), EyeUiControls.tsx, words in
+`plotterEye.ts`; tests `bitTime.test.ts` (7) and eyeUi.test.ts; harness ui-eye.mjs. Module map:
+[modules-page-eye.md](modules-page-eye.md) "O2d".
+
+### The bit time (bitTime.ts)
+
+O2c's UI was the median rising-to-rising period: right for a clock, wrong for NRZ data, whose rising-to-rising spans
+are 2, 3, 4… bit times. Now, from the `edges` result's edge times:
+- **Clock** when at least 90 % of the rising-to-rising periods are within 5 % of their median (any duty cycle; a glitch
+  or two do not change it): UI = the median period, as before (Whole / Half period unchanged; a 50 % clock's half
+  period is its bit time).
+- **Data** otherwise: the intervals between consecutive edges (rising and falling merged in time order) are whole
+  numbers of one bit time T. First guess: the shortest cluster holding at least 5 % of a sample of 4096 intervals within
+  +25 % of its lowest member (not below 5 % of the median interval), centred by two medians. Refinement: k = round(d / T)
+  ≥ 1, intervals within 0.2 T of k·T, over runs of at most 1, 2, 4 … 32 bits and then all (so a first guess a few % off
+  does not miscount long runs), T = Σd / Σk (the inner edges' jitter cancels). Accepted when at least 80 % of the
+  intervals fit with an RMS residual of at most 0.1 T. UI = T, the trigger offset = the edges' circular mean phase, so
+  the crossings sit at the UI's edges and the opening is in the middle (span kept, 2 by default); Align puts a rising
+  edge at 0 UI; the fit of a data UI is tested at UI / round(UI / T) against both lists and matches up to 15 % of the UI
+  (jittery data crossings spread wider than a clock's; a UI 1 % off still smears them).
+- **Irregular** (no clock, no bit time): the UI stays the period, and the dock says so (`-irregular`, its reason).
+- Cost: a merge, a sort of 4096 values and eight passes over at most 200 000 intervals, a few ms on the page, once per
+  edge result (cached in a WeakMap). The UI box says "Measured: the bit time of C3" / "Målt: bittiden til C3" and
+  "Use measured bit time" (`uiFrom: 'bit'`, one undo entry, `plotter.eye.edit.bit`).
+- Limits: a code without single-bit runs gives its shortest run as the UI; duty-cycle distortion over 0.2 T counts as
+  irregular; with more than 100 000 edges of a direction only the record's start is judged (both lists up to where both
+  are complete; `capped`); intervals across a gap do not fit and are left out.
+
+Unit tests (bitTime.test.ts, off by): PRBS-7 at 1 Gbps, 20 samples per bit, 0.04 UI RMS edge jitter and noise 0.03:
+0.0088 % (1509 edges, 99.9 % fit, RMS 0.061 UI), crossings at the UI's edges within 1 % of the UI, the fit matching and
+a UI 1 % off not; runs of 1–10 bits: 0.0008 %; PRBS-7 at 5 samples per bit: 0.0012 %; PRBS-7 with one glitch:
+0.0047 % (99.8 % fit); the SerDes example (128 bits, jitter in whole samples): 99.987 ps, 0.013 % (65 edges, RMS
+0.039 UI); a 50 % clock and a 30 % pulse train: clocks, UI = period; random run lengths: irregular, UI = period.
+
+### The switch to the Eye on 10 M samples (about 11 s, now 1.6 s)
+
+Measured first (production builds, the 10 M-sample square WAV of ui-edges.mjs, the switch from the mode menu to the
+core idle; the core timed by temporary logs in `drain`, removed):
+
+| | 8fcf6a0 (before O2c) | d961122 (O2c) | O2d |
+|---|---|---|---|
+| frames of the eye at the default 100 ps UI | 2 (≈ 3 M two-point segments) | 5.06 s, 4.66 s | 2 × 1 ms (held: nothing folded) |
+| `edges` job (0.29 s of work), wall | — | 10.2 s (starved: frames go before job slices) | 0.29 s |
+| UI set (chip) | — (stays 100 ps) | 10.4–10.9 s | 0.43–0.47 s |
+| frame folding at the measured UI | — | 1.35 s | 1.18 s |
+| eye on the screen | — | ≈ 11.8 s | 1.6 s (ui-eye.mjs: 1597–1618 ms) |
+| core idle (the dock's eye job, 1.7 s, beside the frame) | 10.8 s, 9.9 s | ≈ 12 s | 2.1–2.4 s |
+| main-thread long tasks | none | one, 70 ms | one, 58–88 ms (the UI set) |
+
+So the time was there before O2c: the eye was folded at the default 100 ps, a UI far below the 100 ns sample spacing,
+which makes about 3 M segments of two points (5 s per frame for `computeEyeDiagram`, the persistence image and the
+mask); O2c added only the measurement, which waited behind those frames. Fixed by holding the fold: while the eye's UI
+is to be measured (`eyeFoldHeld`: Eye mode, an analog trace, `uiFrom` not the visitor's and `uiTraceId` not this
+trace) the page sends the core `eye.hold`, the core draws the axes without folding, and the dock asks no eye job; the
+measured UI (or, with none found, `uiTraceId` alone) ends the hold, so the eye is folded once. The plot says
+"Measuring the period of C3…" with its percentage, then "Folding C3 into the eye…" (from 150 ms on) until the core's
+frame of that document is shown; the longest stretch without a note was 267–283 ms (the 150 ms wait plus the frame
+that sets the UI). The visitor's own UI (the examples, a typed UI) is never held.
+
+### Harness (ui-eye.mjs)
+
+The 10 M switch timed in the page (`timeSwitch`: every animation frame, the notes, the chip and `__plotter.revs()`):
+the eye on the screen in under 3 s (1.6 s measured). The SerDes example (EN and NB): data, measured 99.987 ps (0.013 %
+off 100 ps; its rising-edge period 352 ps), "Use measured bit time" sets it with the crossings at the UI's edges, fit
+matches (spread 2.9 % of the UI). The owner's WFMSS16 (C3): a clock, UI 20.0000333 µs, "Measured: the period of C3".
+The 80 000-sample sine no longer shows the measuring note (the count is done before a note would show; it is checked on
+10 M samples). `UI_ONLY=eyeui,eyeuinb`: 18 PASS, 0 FAIL. Full `npm run ui`: 489 PASS, 0 FAIL (501 checks, 813 s; in
+that run the eye was shown at 1732 ms). `npm run check`: 230 PASS. `npm run perf`: 14 PASS, 1 OVER, 1 NOTE: B-MEM at
+10.5 MB per M samples (+421 MB, worker 420) is OVER by rounding; d961122 built and measured the same way gives the
+same +421 MB (an A/B on this machine, Edge 158), so it is not from O2d (P3c measured worker 419 MB); B-PHONE p95
+14.8 ms, B-LONG no long task.
+
+### Left (backlog candidates)
+
+- The fold of the frame itself is one unsliced 1.2 s step in the core on 10 M samples (`computeEyeDiagram` with
+  `number[]` segments, the persistence image, the mask), and the dock's eye job folds the same trace again
+  (`eyeDiagramSl`, 1.7 s sliced): one sliced fold in flat arrays shared by the frame and the job would make the eye
+  appear in about the time of the job and keep hover answers coming meanwhile.
+- The busy note says "Measuring the period of C3…" also for data (the kind is known only after the count).
+- The SerDes example keeps its own UI (`uiFrom: 'visitor'`, 100 ps with an offset chosen for it); it could now be
+  measured when opened.

@@ -5,6 +5,8 @@
  * and "Align to an edge" (one undo entry each), Whole / Half period for clock-like signals (offered when the
  * half-period fold fits: duty near 50 %), the note when the UI does not match the signal's period with its fix, and
  * the busy note while the period is measured. Typing a UI marks it the visitor's (never replaced by a measured one).
+ * O2d: for data the measured UI is the bit time ("Use measured bit time", "Measured: the bit time of …"), and a
+ * signal whose edges fit neither a clock nor one bit time says so (its UI is the period).
  */
 import { eyeAlignOffset, eyeWithMeasured } from '../../lib/plotter/eyeUi';
 import type { HistoryLabel } from '../../lib/plotter/history';
@@ -38,29 +40,31 @@ export default function EyeUiControls({ plotHost, traces, figure, xUnit, onUpdat
   const eye = figure.eye;
   const name = trace?.config.label ?? '';
   const period = st.period;
-  const periodText = period !== null ? formatEng(period, xUnit) : '—';
+  const data = st.kind === 'data';
+  const periodText = st.measured !== null ? formatEng(st.measured, xUnit) : '—';
   const half = eye.uiFrom === 'half' || (eye.uiFrom !== 'period' && st.halfLike);
+  const fromKey = eye.uiFrom === 'half' ? 'plotter.eye.fromHalf' : eye.uiFrom === 'bit' ? 'plotter.eye.fromBit' : 'plotter.eye.fromPeriod';
   const from =
     eye.uiFrom === 'visitor'
       ? t('plotter.eye.fromVisitor')
-      : eye.uiFrom === 'period' || eye.uiFrom === 'half'
-        ? t(eye.uiFrom === 'half' ? 'plotter.eye.fromHalf' : 'plotter.eye.fromPeriod', { trace: traces.find((tr) => tr.config.id === eye.uiTraceId)?.config.label ?? name })
+      : eye.uiFrom === 'period' || eye.uiFrom === 'half' || eye.uiFrom === 'bit'
+        ? t(fromKey, { trace: traces.find((tr) => tr.config.id === eye.uiTraceId)?.config.label ?? name })
         : t('plotter.eye.fromNone');
   const useMeasured = (h: boolean) => {
     if (!trace) return;
     const next = eyeWithMeasured(eye, st, h, trace.config.id);
-    if (next) up({ eye: next }, editLabel(h ? 'plotter.eye.edit.half' : h === half ? 'plotter.eye.edit.measured' : 'plotter.eye.edit.period'));
+    if (next) up({ eye: next }, editLabel(data ? 'plotter.eye.edit.bit' : h ? 'plotter.eye.edit.half' : h === half ? 'plotter.eye.edit.measured' : 'plotter.eye.edit.period'));
   };
   const align = () => {
     if (!edges) return;
-    const off = eyeAlignOffset(edges, eye.uiPeriod, eye.uiSpan, half ? 0 : 0.5);
+    const off = eyeAlignOffset(edges, eye.uiPeriod, eye.uiSpan, half ? 0 : st.alignPhase);
     if (off !== null) up({ eye: { ...eye, triggerOffset: off } }, editLabel('plotter.eye.edit.align'));
   };
   const mismatch = st.fit !== null && !st.fit.matches;
   const canMeasure = !!trace && st.full !== null;
   const offerHalf = st.halfFits || eye.uiFrom === 'half';
   return (
-    <div className={css.controls} data-testid={`${id}-controls`} data-from={eye.uiFrom ?? ''} data-fit={st.fit ? (st.fit.matches ? 'match' : 'mismatch') : ''} data-period={period ?? ''} data-spread={st.fit ? st.fit.spreadRms / Math.max(1e-300, st.halfLike ? eye.uiPeriod : period ?? eye.uiPeriod) : ''} data-half-fits={st.halfFits ? 'true' : 'false'}>
+    <div className={css.controls} data-testid={`${id}-controls`} data-from={eye.uiFrom ?? ''} data-fit={st.fit ? (st.fit.matches ? 'match' : 'mismatch') : ''} data-period={period ?? ''} data-kind={st.kind ?? ''} data-measured={st.measured ?? ''} data-spread={st.fit && st.fitUi ? st.fit.spreadRms / st.fitUi : ''} data-half-fits={st.halfFits ? 'true' : 'false'}>
       <Field label={t('plotter.style.eyeUi')}>
         <SiNumberInput
           value={eye.uiPeriod}
@@ -99,8 +103,8 @@ export default function EyeUiControls({ plotHost, traces, figure, xUnit, onUpdat
         </Field>
       )}
       <div className={css.actions}>
-        <button type="button" className={styles.toolBtn} data-testid={`${id}-use-measured`} disabled={!canMeasure} title={t('plotter.eye.useMeasuredTip', { trace: name, period: periodText })} onClick={() => useMeasured(false)}>
-          {t('plotter.eye.useMeasured')}
+        <button type="button" className={styles.toolBtn} data-testid={`${id}-use-measured`} disabled={!canMeasure} title={t(data ? 'plotter.eye.useMeasuredBitTip' : 'plotter.eye.useMeasuredTip', { trace: name, period: periodText })} onClick={() => useMeasured(false)}>
+          {t(data ? 'plotter.eye.useMeasuredBit' : 'plotter.eye.useMeasured')}
         </button>
         <button type="button" className={styles.toolBtn} data-testid={`${id}-align`} disabled={!edges || edges.risingTimes.length === 0} title={t('plotter.eye.alignTip')} onClick={align}>
           {t('plotter.eye.align')}
@@ -108,11 +112,12 @@ export default function EyeUiControls({ plotHost, traces, figure, xUnit, onUpdat
       </div>
       {busy && <JobBusy what={t('plotter.eye.measuring', { trace: name })} progress={progress} testId={`${id}-busy`} />}
       {!busy && trace && edges && period === null && <p className={css.note} data-testid={`${id}-no-period`}>{t('plotter.eye.noPeriod', { trace: name })}</p>}
+      {!busy && trace && st.kind === 'irregular' && <p className={css.note} data-testid={`${id}-irregular`} data-reason={st.timing?.reason ?? ''}>{t('plotter.eye.irregular', { trace: name })}</p>}
       {!busy && mismatch && (
         <div className={css.warn} role="note" data-testid={`${id}-mismatch`}>
-          <span>{t('plotter.eye.mismatch', { period: periodText })}</span>
+          <span>{t(data ? 'plotter.eye.mismatchBit' : 'plotter.eye.mismatch', { period: periodText })}</span>
           <button type="button" className={styles.toolBtn} data-testid={`${id}-mismatch-fix`} disabled={!canMeasure} onClick={() => useMeasured(eye.uiFrom === 'half' && st.halfFits)}>
-            {t('plotter.eye.useMeasured')}
+            {t(data ? 'plotter.eye.useMeasuredBit' : 'plotter.eye.useMeasured')}
           </button>
         </div>
       )}

@@ -45,7 +45,7 @@ const TICK_FORMATS = /* @__PURE__ */ members<TickFormatMode>({ si: 1, 'si-ascii'
 const TICK_DIRECTIONS = /* @__PURE__ */ members<TickDirection>({ out: 1, in: 1 });
 const EYE_STYLES = /* @__PURE__ */ members<EyeRenderStyle>({ persistence: 1, uniform: 1 });
 const EYE_PALETTES = /* @__PURE__ */ members<EyePaletteId>({ phosphor: 1, viridis: 1, thermal: 1, ice: 1 });
-const EYE_UI_FROM = /* @__PURE__ */ members<EyeUiFrom>({ period: 1, half: 1, visitor: 1 });
+const EYE_UI_FROM = /* @__PURE__ */ members<EyeUiFrom>({ period: 1, half: 1, bit: 1, visitor: 1 });
 const FIT_MODELS = /* @__PURE__ */ members<CurveFitModel>({ poly: 1, exp: 1, gaussian: 1, 'damped-sine': 1, power: 1 });
 const PROTOCOLS = /* @__PURE__ */ members<ProtocolKind>({ spi: 1, i2c: 1, uart: 1, can: 1 });
 const AXES = ['left', 'right'] as const;
@@ -256,7 +256,7 @@ function subplotConfigs(c: Checker, p: string, v: unknown): Record<number, Subpl
 // ---------------------------------------------------------------------------------------------- figure
 
 /** A figure with every field checked; a missing or broken figure is the default figure (F45). */
-export function checkFigure(c: Checker, p: string, v: unknown): FigureConfig {
+export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: boolean } = {}): FigureConfig {
   const d = createBaseFigure();
   const o = c.obj(p, v) ?? {};
   const g = (k: string) => own(o, k);
@@ -315,11 +315,15 @@ export function checkFigure(c: Checker, p: string, v: unknown): FigureConfig {
   putEye('renderStyle', c.optPick(`${p}.eye.renderStyle`, own(eye, 'renderStyle'), EYE_STYLES));
   putEye('palette', c.optPick(`${p}.eye.palette`, own(eye, 'palette'), EYE_PALETTES));
   putEye('traceId', c.optRef(`${p}.eye.traceId`, own(eye, 'traceId')));
-  // O2c: who set the UI. A figure saved before O2c has no `uiFrom`: a UI other than the default was set on purpose
-  // (typed, or a preset's), so it counts as the visitor's and is never replaced by a measured one.
+  // O2c: who set the UI. A figure saved before O2c has no `uiFrom` nor `uiTraceId`: a UI other than the default was
+  // set on purpose (typed, or a preset's), so it counts as the visitor's and is never replaced by a measured one. O2d:
+  // `uiTraceId` without `uiFrom` is a measurement that found no UI (the UI is kept as it is).
   const uiFrom = c.optPick(`${p}.eye.uiFrom`, own(eye, 'uiFrom'), EYE_UI_FROM);
-  putEye('uiFrom', uiFrom ?? (own(eye, 'uiFrom') === undefined && f.eye.uiPeriod !== d.eye.uiPeriod ? 'visitor' : undefined));
-  putEye('uiTraceId', c.optRef(`${p}.eye.uiTraceId`, own(eye, 'uiTraceId')));
+  const uiTraceId = c.optRef(`${p}.eye.uiTraceId`, own(eye, 'uiTraceId'));
+  putEye('uiFrom', uiFrom ?? (own(eye, 'uiFrom') === undefined && uiTraceId === undefined && f.eye.uiPeriod !== d.eye.uiPeriod ? 'visitor' : undefined));
+  putEye('uiTraceId', uiTraceId);
+  // O2d: the core's document only (checkRequest.ts 'doc'): the fold waits for the measured UI (eyeHold.ts).
+  if (opts.hold && own(eye, 'hold') === true) f.eye.hold = true;
   const mask = c.obj(`${p}.eye.mask`, own(eye, 'mask'));
   if (mask) {
     f.eye.mask = {

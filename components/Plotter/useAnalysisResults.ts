@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ScientificFitResult } from '../../lib/plotter/curveFit';
 import type { evaluateEyeMask } from '../../lib/plotter/eyePersistence';
-import { pickModeTrace } from '../../lib/plotter/layout';
+import { eyeFoldHeld, eyeTraceOf } from '../../lib/plotter/eyeHold';
 import type { computeEyeDiagram, computePropagationDelay, computeWaveformMeasurements } from '../../lib/plotter/measurements';
 import type { computeStats } from '../../lib/plotter/stats';
 import type { CursorRow } from '../../lib/plotter/worker/protocol';
@@ -130,12 +130,13 @@ export function useAnalysisResults(opts: {
     : null;
   // The eye tiles measure the trace the Eye mode draws (F15), not the Analysis card's active trace.
   // O2c: a missing `traceId` (none chosen yet) is the first visible trace, as the eye draws it.
-  const eyeTrace = figure.mode === 'eye' ? pickModeTrace(traces, { ...figure, eye: { ...figure.eye, traceId: figure.eye.traceId ?? null } }) : null;
-  const eyeAnalog = eyeTrace && eyeTrace.kind === 'analog' ? eyeTrace : null;
+  // O2d: no eye job while the UI is measured (eyeHold.ts): it would fold at a UI about to be replaced.
+  const eyeAnalog = eyeTraceOf(traces, figure);
+  const eyeHeld = eyeFoldHeld(figure, eyeAnalog?.config.id ?? null);
   const [measurements, delayMeas, eyeResult, stats, regression] = useHostJobs<unknown>(plotHost, [
     onMeasure ? jobSpec(plotHost, 'measurements', analogActive, range) : null,
     onMeasure && refTrace ? jobSpec(plotHost, 'delay', analogActive, null, { ref: refTrace }) : null,
-    onMeasure ? jobSpec(plotHost, 'eye', eyeAnalog, null, { params: { eye: figure.eye } }) : null,
+    onMeasure && !eyeHeld ? jobSpec(plotHost, 'eye', eyeAnalog, null, { params: { eye: figure.eye } }) : null,
     onStats ? jobSpec(plotHost, 'stats', analogActive, range) : null,
     onStats ? jobSpec(plotHost, 'fit', analogActive, range, { params: { regression: figure.regression } }) : null,
   ]) as unknown as [Measurements | null | undefined, Delay | null | undefined, EyeResult | null | undefined, Stats | null | undefined, Fit | null | undefined];

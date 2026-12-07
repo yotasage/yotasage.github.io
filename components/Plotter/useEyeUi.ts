@@ -7,8 +7,8 @@
  */
 import { useMemo } from 'react';
 import type { EdgeResult, EdgeThreshold } from '../../lib/plotter/edges';
+import { eyeTraceOf } from '../../lib/plotter/eyeHold';
 import { eyeUiState, type EyeUiState } from '../../lib/plotter/eyeUi';
-import { pickModeTrace } from '../../lib/plotter/layout';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
 import type { FigureConfig } from '../../lib/plotter/types';
 import { edgesSpec } from './EdgeEstimates';
@@ -30,8 +30,7 @@ export interface EyeUiInfo {
 export function useEyeUi(plotHost: PlotHostLink, traces: PageTrace[], figure: FigureConfig): EyeUiInfo {
   // The trace the eye folds: the chosen one, else the first visible (as layout.ts draws it; a missing `traceId` is
   // read as none chosen).
-  const used = figure.mode === 'eye' ? pickModeTrace(traces, { mode: 'eye', histogram: figure.histogram, eye: { ...figure.eye, traceId: figure.eye.traceId ?? null } }) : null;
-  const trace = used && used.kind === 'analog' ? used : null;
+  const trace = eyeTraceOf(traces, figure);
   const { values, progress } = useHostJobsProgress<EdgeResult>(plotHost, [edgesSpec(plotHost, trace, null, AUTO)]);
   const edges = values[0];
   const st = useMemo(() => eyeUiState(edges, figure.eye), [edges, figure.eye]);

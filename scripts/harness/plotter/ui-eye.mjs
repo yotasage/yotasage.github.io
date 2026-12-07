@@ -10,14 +10,16 @@
 //   brings 15 µs back; Align to an edge after an offset typed puts a rising edge in the middle (one undo entry);
 // - at the whole period the square has no opening: no badge, the reason note (oneLevel), no "MASK" in the SVG;
 // - the busy note "Measuring the period of …" with a percentage on a 10 M-sample WAV;
-// - the owner's WFMSS16 pair by exact path: UI 20.000 µs ± 0.01 µs, the fit matches, and one downscaled screenshot of
-//   the default eye and one of the half-period eye with the mask (SKIP where missing).
+// - the owner's WFMSS16 pair by exact path: UI 20.000 µs ± 0.01 µs (a clock: "the period of"), the fit matches, and one
+//   downscaled screenshot of the default eye and one of the half-period eye with the mask (SKIP where missing);
+// - O2d: the switch to the Eye on the 10 M-sample WAV timed to the folded eye on the screen (under 3 s, notes while it
+//   waits); the SerDes example (PRBS-7 NRZ) is data, its bit time within 0.5 % of 100 ps, "Use measured bit time".
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEAS } from './fixtures/make-rtb-excerpts.mjs';
 import { expect, guard, note, section, skip } from './lib.mjs';
 import { rng, squareWav, trapezoid } from './ui-edges.mjs';
-import { BROWSER, STAGE, choose, closeArea, frames, openArea, openFiles, optionsOf, readState, settle, showFigure, waitFor, whenIdle } from './ui-lib.mjs';
+import { BROWSER, STAGE, choose, closeArea, frames, openArea, openFiles, optionsOf, readState, settle, showFigure, startExample, waitFor, whenIdle } from './ui-lib.mjs';
 
 const FS = 20e6;
 const P = 20e-6;
@@ -129,7 +131,8 @@ async function mainFlow(browser, base, lang) {
     const square = s0.traces.find((t) => /square/.test(t.label));
     if (!sine || !square) throw new Error(`traces ${s0.traces.map((t) => t.label).join(', ')}`);
 
-    // 1. The sine: Eye mode with defaults measures the UI (the busy note seen on the way).
+    // 1. The sine: Eye mode with defaults measures the UI (the busy note, if any, in the page's words: since O2d the eye
+    // is not folded while the edges are counted, so on 80 000 samples the count is done before a note shows).
     await watchBusy(page, '[data-testid=plotter-eye-stage-busy]');
     const e1 = await openEye(page, (e) => e.uiFrom === 'period' && e.uiTraceId === sine.id);
     const b1 = await busySeen(page);
@@ -139,10 +142,10 @@ async function mainFlow(browser, base, lang) {
       e1.ok ? '' : `eye ${JSON.stringify(e1.state?.figure.eye)}`,
       near(e1.state?.figure.eye.uiPeriod, P, 1e-3) ? '' : `UI ${e1.state?.figure.eye.uiPeriod}`,
       d1?.fit === 'match' && Number(d1.spread) < 0.05 ? '' : `fit ${d1?.fit}, spread ${d1?.spread}`,
-      b1?.seen && b1.text.startsWith(`${w.busy} sine`) ? '' : `busy note ${JSON.stringify(b1)}`,
+      !b1?.seen || b1.text.startsWith(`${w.busy} sine`) ? '' : `busy note ${JSON.stringify(b1)}`,
       (await readSel(page, '[data-testid=plotter-eye-dock]'))?.text.includes(w.title) ? '' : 'no "Unit interval" block in the dock',
       (await readSel(page, '[data-testid=plotter-eye-dock-ui-from]'))?.text.startsWith(w.period) ? '' : 'source not "measured"',
-    ], `UI ${e1.state?.figure.eye.uiPeriod}, spread ${(Number(d1?.spread) * 100).toFixed(2)} % of the UI; busy "${b1?.text}"`);
+    ], `UI ${e1.state?.figure.eye.uiPeriod}, spread ${(Number(d1?.spread) * 100).toFixed(2)} % of the UI; busy ${b1?.seen ? `"${b1.text}"` : 'not shown'}`);
     if (nb) {
       // NB: the wrong UI's note and the whole-period mask's reason in Norwegian.
       await setField(page, 'plotter-eye-dock-ui', '15u');
@@ -264,7 +267,35 @@ async function mainFlow(browser, base, lang) {
   }
 }
 
-/** The busy note on a 10 M-sample trace while the period is measured. */
+/**
+ * Times the switch to Eye mode from the page, every animation frame: when the measuring and folding notes are up,
+ * when the UI chip shows a measured UI (`data-from` set) and when the core's shown frame is of the newest document
+ * after it (`__plotter.revs()`, O2d), so the eye is on the screen. `window.__eyeT` holds the times (ms from the start).
+ */
+async function timeSwitch(page) {
+  await page.evaluate(() => {
+    const w = { t0: performance.now(), busy: [], fold: [], ui: null, uiValue: null, shown: null, done: false, gap: 0, last: null };
+    window.__eyeT = w;
+    const tick = () => {
+      const now = performance.now() - w.t0;
+      const b = !!document.querySelector('[data-testid=plotter-eye-stage-busy]');
+      const f = !!document.querySelector('[data-testid=plotter-eye-stage-folding]');
+      if (b) w.busy.push(Math.round(now));
+      if (f) w.fold.push(Math.round(now));
+      const c = document.querySelector('[data-testid=plotter-eye-chip-ui]');
+      if (w.ui === null && c?.dataset.from) { w.ui = Math.round(now); w.uiValue = Number(c.dataset.ui); }
+      const r = window.__plotter?.revs();
+      if (w.ui !== null && r && r.shown >= r.posted && !b && !f) { w.shown = Math.round(now); w.done = true; return; }
+      // The longest stretch with no note while the eye is not on the screen yet.
+      if (b || f) w.last = now;
+      else if (w.last !== null && now - w.last > w.gap) w.gap = Math.round(now - w.last);
+      if (now < 60000) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/** The busy note on a 10 M-sample trace while the period is measured; the switch timed (O2d: the fold is held until the UI is measured). */
 async function busyFlow(browser, base) {
   const area = 'eyeui';
   const { context, page } = await openArea(browser, base, area, { start: 'keep' });
@@ -273,6 +304,7 @@ async function busyFlow(browser, base) {
     if (!r0.done?.ok) throw new Error(`the 10 M WAV did not open: ${JSON.stringify(r0.done)}`);
     await whenIdle(page, 60000);
     await watchBusy(page, '[data-testid=plotter-eye-stage-busy]');
+    await timeSwitch(page);
     const t0 = Date.now();
     const e = await openEye(page, (eye) => eye.uiFrom === 'period', 60000);
     const ms = Date.now() - t0;
@@ -284,7 +316,19 @@ async function busyFlow(browser, base) {
       mid.length > 0 ? '' : `no percentage between 0 and 100 (${JSON.stringify(b?.pcts?.slice(0, 8))})`,
       e.ok && near(e.state.figure.eye.uiPeriod, P, 1e-3) ? '' : `eye ${JSON.stringify(e.state?.figure.eye)}`,
       gone ? '' : 'the busy note stayed',
-    ], `"${b?.text}", ${mid.length} percentages, UI ${e.state?.figure.eye.uiPeriod} after ${ms} ms`);
+    ], `"${b?.text}", ${mid.length} percentages, UI ${e.state?.figure.eye.uiPeriod} after ${ms} ms (with the autosave)`);
+    // O2d: the whole switch, from the mode menu to the folded eye on the screen (about 10.4 s before O2d, 1.7 s after).
+    const tw = await waitFor(page, () => page.evaluate(() => (window.__eyeT?.done ? window.__eyeT : null)), 30000, 100);
+    const t0i = Date.now();
+    await whenIdle(page, 30000);
+    const idle = Date.now() - t0i;
+    const span = (l) => (l?.length ? `${l[0]}–${l[l.length - 1]} ms` : 'not shown');
+    expect('eyeui: switching to the Eye on the 10 M-sample trace shows the folded eye within 3 s, with a note while it waits', [
+      tw ? '' : 'the eye was not shown within 30 s',
+      tw && tw.shown < 3000 ? '' : `shown after ${tw?.shown} ms`,
+      tw && near(tw.uiValue, P, 1e-3) ? '' : `UI ${tw?.uiValue}`,
+      tw && tw.busy.length > 0 ? '' : 'no measuring note',
+    ], tw ? `UI set at ${tw.ui} ms, eye shown at ${tw.shown} ms; measuring note ${span(tw.busy)}, folding note ${span(tw.fold)}, longest stretch without a note ${tw.gap} ms; the dock's eye job idle ${idle} ms later` : '');
   } finally {
     await closeArea(area, context, page);
   }
@@ -303,6 +347,7 @@ async function ownerFlow(browser, base) {
     const e = await openEye(page, (eye) => eye.uiFrom === 'period', 60000);
     await openTab(page, 'measurements');
     const d = await waitFor(page, async () => { const r = await readSel(page, DOCK); return r?.fit ? r : null; }, 30000, 100);
+    const from = await readSel(page, '[data-testid=plotter-eye-dock-ui-from]');
     await whenIdle(page, 30000);
     await frames(page);
     mkdirSync(SHOTS, { recursive: true });
@@ -324,10 +369,50 @@ async function ownerFlow(browser, base) {
       await page.locator(STAGE).screenshot({ path: shot2 });
     }
     const ui = e.state?.figure.eye.uiPeriod;
-    expect("eyeui: the owner's WFMSS16 eye opened with defaults has UI 20.000 µs ± 0.01 µs and the fit matches", [
+    expect("eyeui: the owner's WFMSS16 eye opened with defaults has UI 20.000 µs ± 0.01 µs, a clock's period (O2d), and the fit matches", [
       e.ok && Math.abs(ui - 20e-6) <= 0.01e-6 ? '' : `UI ${ui}`,
       d?.fit === 'match' ? '' : `fit ${d?.fit}`,
-    ], `UI ${ui}, spread ${(Number(d?.spread) * 100).toFixed(3)} % of the UI; shots ${shot1}${shot2 ? `, ${shot2}` : ''}`);
+      d?.kind === 'clock' && e.state?.figure.eye.uiFrom === 'period' && from?.text?.startsWith(W.en.period) ? '' : `kind ${d?.kind}, from "${from?.text}"`,
+    ], `UI ${ui}, ${d?.kind}, "${from?.text}", spread ${(Number(d?.spread) * 100).toFixed(3)} % of the UI; shots ${shot1}${shot2 ? `, ${shot2}` : ''}`);
+  } finally {
+    await closeArea(area, context, page);
+  }
+}
+
+/**
+ * O2d: the SerDes example (10 Gbps PRBS-7 NRZ, UI 100 ps set by the example): the dock says data and measures the bit
+ * time within 0.5 % of the generator's 100 ps (its rising-edge period is several bit times); "Use measured bit time"
+ * sets it, from "bit", with the crossings at the UI's edges and the fit matching.
+ */
+async function serdesFlow(browser, base, lang) {
+  const nb = lang === 'nb';
+  const area = nb ? 'eyeuinb' : 'eyeui';
+  const w = W[lang];
+  const { context, page } = await openArea(browser, base, area, { start: 'keep', prepare: nb ? async (p) => p.evaluate(() => localStorage.setItem('site.lang', 'nb')) : null });
+  try {
+    await startExample(page, 1);
+    const s0 = await readState(page);
+    if (s0?.figure.mode !== 'eye' || !/10 Gbps/.test(s0?.traces?.[0]?.label ?? '')) throw new Error(`not the SerDes example: ${s0?.figure.mode}, ${s0?.traces?.[0]?.label}`);
+    await openTab(page, 'measurements');
+    const d = await waitFor(page, async () => { const r = await readSel(page, DOCK); return r?.kind ? r : null; }, 20000, 100);
+    const btn = page.locator('[data-testid=plotter-eye-dock-use-measured]');
+    const label = (await btn.innerText().catch(() => '')).trim();
+    const b = await readState(page);
+    await btn.click();
+    const e = await settle(page, b, (st) => st.figure.eye.uiFrom === 'bit', 5000);
+    await whenIdle(page, 20000);
+    const d2 = await waitFor(page, async () => { const r = await readSel(page, DOCK); return r?.fit ? r : null; }, 10000, 100);
+    const from = await readSel(page, '[data-testid=plotter-eye-dock-ui-from]');
+    const ui = e.state?.figure.eye.uiPeriod;
+    expect(`${area}: the SerDes example is data: its bit time measured within 0.5 % of 100 ps, set by "${label}" with the crossings at the UI's edges`, [
+      d?.kind === 'data' ? '' : `kind ${d?.kind}`,
+      near(Number(d?.measured), 100e-12, 5e-3) ? '' : `measured ${d?.measured}`,
+      Number(d?.period) > 2 * 100e-12 ? '' : `rising-edge period ${d?.period}`,
+      e.ok && near(ui, 100e-12, 5e-3) ? '' : `eye ${JSON.stringify(e.state?.figure.eye)}`,
+      from?.text?.startsWith(nb ? 'Målt: bittiden til' : 'Measured: the bit time of') ? '' : `from "${from?.text}"`,
+      label === (nb ? 'Bruk målt bittid' : 'Use measured bit time') ? '' : `button "${label}"`,
+      d2?.fit === 'match' ? '' : `fit ${d2?.fit} (spread ${d2?.spread})`,
+    ], `measured ${d?.measured} s, rising-edge period ${d?.period} s, UI ${ui} s, offset ${e.state?.figure.eye.triggerOffset} s, spread ${(Number(d2?.spread) * 100).toFixed(2)} % of the UI, "${from?.text}" (${w.title})`);
   } finally {
     await closeArea(area, context, page);
   }
@@ -336,6 +421,7 @@ async function ownerFlow(browser, base) {
 export async function runEyeui(browser, base) {
   section('eyeui');
   await guard('eyeui: the sine and the square', () => mainFlow(browser, base, 'en'));
+  await guard('eyeui: the SerDes example', () => serdesFlow(browser, base, 'en'));
   await guard('eyeui: the busy note on 10 M samples', () => busyFlow(browser, base));
   await guard("eyeui: the owner's WFMSS16", () => ownerFlow(browser, base));
   note('eyeui: the signals', `${N} samples at 20 MS/s, 200 periods of 20 µs; screenshots in ${SHOTS}`);
@@ -344,4 +430,5 @@ export async function runEyeui(browser, base) {
 export async function runEyeuiNb(browser, base) {
   section('eyeui nb');
   await guard('eyeuinb: the sine', () => mainFlow(browser, base, 'nb'));
+  await guard('eyeuinb: the SerDes example', () => serdesFlow(browser, base, 'nb'));
 }

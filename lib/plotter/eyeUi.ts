@@ -1,29 +1,48 @@
 /**
  * O2c: the eye's unit interval from the measured edges, framework-free (the page's useEyeUi.ts calls it; notes-O2.md
- * "O2c"). From the `edges` job with automatic levels over the eye trace's whole record (edges.ts):
- * - `full`: UI = the median rising-edge period, a rising edge at 0.5 UI (the span kept, 2 after a half-period fold);
- * - `half`: UI = half of it, span 1, a rising edge at the fold's start, so rising and falling halves overlay with the
- *   opening between them; offered (`halfFits`) when the falling edges land at the rising edges' phase of that fold
- *   (`eyeUiFit` matches with both lists: duty cycle near 50 %);
- * - `fit`: whether the figure's own UI fits the edges (a UI of k whole periods is checked at UI / k; one under 3/4 of
- *   the period against both edge lists, as a half-period fold);
+ * "O2c", "O2d"). From the `edges` job with automatic levels over the eye trace's whole record (edges.ts) and its
+ * timing (bitTime.ts, O2d: clock, data or irregular):
+ * - `full`: a clock's (or an irregular signal's) UI = the median rising-edge period, a rising edge at 0.5 UI (the span
+ *   kept, 2 after a half-period fold); data's UI = the bit time, the crossings at the UI's edges (their circular mean
+ *   phase at the fold's start, so the opening is in the middle of each UI);
+ * - `half` (clocks only): UI = half the period, span 1, a rising edge at the fold's start, so rising and falling halves
+ *   overlay with the opening between them; offered (`halfFits`) when the falling edges land at the rising edges' phase
+ *   of that fold (`eyeUiFit` matches with both lists: duty cycle near 50 %);
+ * - `fit`: whether the figure's own UI fits the edges. A clock: a UI of k whole periods is checked at UI / k; one under
+ *   3/4 of the period against both edge lists, as a half-period fold. Data: a UI of k bit times at UI / k against both
+ *   lists, matching up to `DATA_FIT_RMS` (jittery data spreads its crossings wider than a clock's);
  * - `auto`: the patch that sets a measured UI when the eye opens or its trace changes, `null` when the visitor set it.
  */
 
+import { signalTiming, type SignalKind, type SignalTiming } from './bitTime';
 import { eyeUiFit, eyeUiFromEdges, type EdgeResult, type EyeUi, type EyeUiFit } from './edges';
+import { eyeUiNeedsMeasure } from './eyeHold';
 import type { EyeConfig } from './types';
+
+export { eyeUiNeedsMeasure };
+
+/** The largest circular spread of a data signal's crossings (fraction of the UI) for which a UI still matches. */
+export const DATA_FIT_RMS = 0.15;
 
 export interface EyeUiState {
   /** The median rising-edge period, `null` without a complete period. */
   period: number | null;
+  /** O2d: clock, data or irregular (bitTime.ts), `null` without a complete period. */
+  kind: SignalKind | null;
+  timing: SignalTiming | null;
+  /** The measured UI shown and proposed: the bit time for data, else the period. */
+  measured: number | null;
   full: EyeUi | null;
   half: EyeUi | null;
   /** Whether the half-period fold fits (clock-like: duty near 50 %). */
   halfFits: boolean;
-  /** How the figure's UI fits the edges (`null` without edges or UI). */
+  /** How the figure's UI fits the edges (`null` without edges or UI), and the UI it was tested at. */
   fit: EyeUiFit | null;
-  /** The figure's UI is under 3/4 of the period (a half-period fold): Align puts a rising edge at the fold's start. */
+  fitUi: number | null;
+  /** The figure's UI is under 3/4 of a clock's period (a half-period fold): Align puts a rising edge at the fold's start. */
   halfLike: boolean;
+  /** Where Align to an edge puts a rising edge, in UI: 0 for data and half-period folds (crossings at the UI's edges), else 0.5. */
+  alignPhase: number;
 }
 
 /** The trigger offset that puts the first counted rising edge at `phase` UI of a fold of `span` UI of `ui`. */
@@ -35,43 +54,67 @@ export function eyeAlignOffset(edges: EdgeResult, ui: number, span: number, phas
 }
 
 export function eyeUiState(edges: EdgeResult | null | undefined, eye: EyeConfig): EyeUiState {
-  const none: EyeUiState = { period: null, full: null, half: null, halfFits: false, fit: null, halfLike: false };
+  const none: EyeUiState = { period: null, kind: null, timing: null, measured: null, full: null, half: null, halfFits: false, fit: null, fitUi: null, halfLike: false, alignPhase: 0.5 };
   if (!edges) return none;
   const period = edges.period?.median ?? null;
+  const timing = signalTiming(edges);
+  const kind = timing?.kind ?? null;
   const fullSpan = eye.uiFrom === 'half' || !(eye.uiSpan >= 1) ? 2 : Math.round(eye.uiSpan);
+  const first = edges.firstTime ?? NaN;
+  const both = [edges.risingTimes, edges.fallingTimes];
+  const ui = eye.uiPeriod;
+  if (timing && timing.kind === 'data' && timing.bit !== null && Number.isFinite(first)) {
+    // Data: the bit time, the crossings' circular mean phase at the fold's start.
+    const T = timing.bit;
+    const at = eyeUiFit(both, T, 0, first);
+    const full: EyeUi | null = at ? { uiPeriod: T, triggerOffset: at.meanPhase, uiSpan: fullSpan } : null;
+    let fit: EyeUiFit | null = null;
+    let fitUi: number | null = null;
+    if (ui > 0) {
+      fitUi = ui / Math.max(1, Math.round(ui / T));
+      const f = eyeUiFit(both, fitUi, eye.triggerOffset, first);
+      fit = f ? { ...f, matches: f.spreadRms <= DATA_FIT_RMS * fitUi } : null;
+    }
+    return { period, kind, timing, measured: T, full, half: null, halfFits: false, fit, fitUi, halfLike: false, alignPhase: 0 };
+  }
   const full = eyeUiFromEdges(edges, { uiSpan: fullSpan });
   const half = eyeUiFromEdges(edges, { half: true });
-  const first = edges.firstTime ?? NaN;
-  const halfFit = half ? eyeUiFit([edges.risingTimes, edges.fallingTimes], half.uiPeriod, half.triggerOffset, first) : null;
+  const halfFit = half ? eyeUiFit(both, half.uiPeriod, half.triggerOffset, first) : null;
   let fit: EyeUiFit | null = null;
+  let fitUi: number | null = null;
   let halfLike = false;
-  const ui = eye.uiPeriod;
   if (period !== null && period > 0 && ui > 0) {
     const ratio = ui / period;
-    if (ratio >= 0.75) fit = eyeUiFit([edges.risingTimes], ui / Math.max(1, Math.round(ratio)), eye.triggerOffset, first);
-    else {
+    if (ratio >= 0.75) {
+      fitUi = ui / Math.max(1, Math.round(ratio));
+      fit = eyeUiFit([edges.risingTimes], fitUi, eye.triggerOffset, first);
+    } else {
       halfLike = true;
-      fit = eyeUiFit([edges.risingTimes, edges.fallingTimes], ui, eye.triggerOffset, first);
+      fitUi = ui;
+      fit = eyeUiFit(both, ui, eye.triggerOffset, first);
     }
   }
-  return { period, full, half, halfFits: halfFit?.matches === true, fit, halfLike };
+  const halfFits = kind === 'clock' && halfFit?.matches === true;
+  return { period, kind, timing, measured: period, full, half, halfFits, fit, fitUi, halfLike, alignPhase: halfLike || eye.uiFrom === 'half' ? 0 : 0.5 };
 }
 
-/** Whether the eye's UI should be measured (again) for the trace `traceId`: never set, or measured on another trace. */
-export function eyeUiNeedsMeasure(eye: EyeConfig, traceId: string | null): boolean {
-  if (!traceId || eye.uiFrom === 'visitor') return false;
-  return eye.uiFrom === undefined || eye.uiTraceId !== traceId;
-}
-
-/** The eye config with a measured UI (`half` or the whole period) for `traceId`, or `null` without one. */
+/** The eye config with a measured UI (`half`: a clock's half period, when there is one) for `traceId`, or `null` without one. */
 export function eyeWithMeasured(eye: EyeConfig, st: EyeUiState, half: boolean, traceId: string): EyeConfig | null {
-  const u = half ? st.half : st.full;
+  const h = half && st.half !== null && st.kind !== 'data';
+  const u = h ? st.half : st.full;
   if (!u) return null;
-  return { ...eye, uiPeriod: u.uiPeriod, triggerOffset: u.triggerOffset, uiSpan: u.uiSpan, uiFrom: half ? 'half' : 'period', uiTraceId: traceId };
+  return { ...eye, uiPeriod: u.uiPeriod, triggerOffset: u.triggerOffset, uiSpan: u.uiSpan, uiFrom: h ? 'half' : st.kind === 'data' ? 'bit' : 'period', uiTraceId: traceId };
 }
 
-/** The automatic patch when the eye opens or its trace changes: `null` when nothing is to be measured or no period. */
+/**
+ * The automatic patch when the eye opens or its trace changes: the measured UI, or (O2d) with no UI found the trace
+ * marked as measured (`uiTraceId`, no `uiFrom`), which ends the fold's hold (eyeHold.ts); `null` when nothing is to be
+ * measured or the edges are not in yet.
+ */
 export function eyeAutoUi(eye: EyeConfig, edges: EdgeResult | null | undefined, traceId: string | null): EyeConfig | null {
-  if (!traceId || !edges || !eyeUiNeedsMeasure(eye, traceId)) return null;
-  return eyeWithMeasured(eye, eyeUiState(edges, eye), eye.uiFrom === 'half', traceId);
+  if (!traceId || edges === undefined || !eyeUiNeedsMeasure(eye, traceId)) return null;
+  const measured = edges ? eyeWithMeasured(eye, eyeUiState(edges, eye), eye.uiFrom === 'half', traceId) : null;
+  if (measured) return measured;
+  const { uiFrom: _, ...rest } = eye;
+  return { ...rest, uiTraceId: traceId };
 }

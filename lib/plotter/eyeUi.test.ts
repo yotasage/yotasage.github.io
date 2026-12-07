@@ -85,7 +85,9 @@ test('the automatic UI: set when never set, again for another trace, never over 
   assert.equal(eyeAutoUi({ ...first, uiFrom: 'visitor' }, edges, 'b'), null, 'a visitor’s UI is never replaced');
   assert.equal(eyeAutoUi(base(), undefined, 'a'), null, 'nothing while the job runs');
   const flat = countEdges(Float64Array.from({ length: 100 }, (_, i) => i), new Float64Array(100), { threshold: { kind: 'auto' } });
-  assert.equal(eyeAutoUi(base(), flat, 'a'), null, 'no period: no UI');
+  // O2d: no period: the trace is marked measured without a UI (bitTime.test.ts has the rest).
+  const none = eyeAutoUi(base(), flat, 'a');
+  assert.ok(none && none.uiFrom === undefined && none.uiTraceId === 'a' && none.uiPeriod === base().uiPeriod, 'no period: no UI');
 });
 
 test('figure.eye.uiFrom: kept, refused when not known, and older saves upgraded', () => {

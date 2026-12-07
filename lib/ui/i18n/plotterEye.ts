@@ -1,15 +1,21 @@
 // The plotter's words for the eye's unit interval (O2c: the measured UI, Use measured period, Align to an edge, the
-// half-period fold, the note when the UI does not match, the mask's position and why there is no mask), English and
-// Norwegian together. Registered by lib/ui/i18nRegister/plotterEye.ts, imported only by the eye's lazily loaded parts.
+// half-period fold, the note when the UI does not match, the mask's position and why there is no mask; O2d: a data
+// signal's bit time), English and Norwegian together.
+// Registered by lib/ui/i18nRegister/plotterEye.ts, imported only by the eye's lazily loaded parts.
 export const en = {
   'plotter.eye.measuring': 'Measuring the period of {trace}',
+  'plotter.eye.folding': 'Folding {trace} into the eye',
   'plotter.eye.uiTitle': 'Unit interval',
   'plotter.eye.fromPeriod': 'Measured: the period of {trace}',
   'plotter.eye.fromHalf': 'Measured: half the period of {trace}',
+  'plotter.eye.fromBit': 'Measured: the bit time of {trace}',
   'plotter.eye.fromVisitor': 'Set by you',
   'plotter.eye.fromNone': 'Not measured yet',
   'plotter.eye.useMeasured': 'Use measured period',
   'plotter.eye.useMeasuredTip': 'Set the unit interval to the median time between rising edges of {trace} ({period}), with a rising edge in the middle.',
+  'plotter.eye.useMeasuredBit': 'Use measured bit time',
+  'plotter.eye.useMeasuredBitTip': 'Set the unit interval to the bit time fitted to the edges of {trace} ({period}), with the crossings at its edges and the opening in the middle.',
+  'plotter.eye.irregular': 'The edges of {trace} do not fall on one bit time, so the unit interval is the period between its rising edges.',
   'plotter.eye.align': 'Align to an edge',
   'plotter.eye.alignTip': 'Move the trigger offset so that a rising edge sits in the middle of the unit interval (at its start in a half-period eye).',
   'plotter.eye.fold': 'Fold',
@@ -17,6 +23,7 @@ export const en = {
   'plotter.eye.foldHalf': 'Half period',
   'plotter.eye.foldHalfTip': 'For a clock: the rising and falling halves laid over each other, with the opening between them.',
   'plotter.eye.mismatch': 'The unit interval does not match the signal’s period ({period} measured); edges are smeared across the eye.',
+  'plotter.eye.mismatchBit': 'The unit interval does not match the signal’s bit time ({period} measured); edges are smeared across the eye.',
   'plotter.eye.noPeriod': 'No complete period found on {trace}: set the unit interval yourself.',
   'plotter.eye.chipUi': 'UI',
   'plotter.eye.chipTip': 'The eye’s unit interval; its settings are in the Measurements tab.',
@@ -29,6 +36,7 @@ export const en = {
   'plotter.eye.noMask.closed': 'No mask: the eye is closed (no gap of 10 % of the swing between the levels).',
   'plotter.eye.noMask.atEdge': 'No mask: the opening is cut by the edge of the eye. Use Align to an edge.',
   'plotter.eye.edit.measured': 'Use measured period',
+  'plotter.eye.edit.bit': 'Use measured bit time',
   'plotter.eye.edit.align': 'Align the eye to an edge',
   'plotter.eye.edit.half': 'Half-period eye',
   'plotter.eye.edit.period': 'Whole-period eye',
@@ -37,13 +45,18 @@ export const en = {
 
 export const nb: Record<keyof typeof en, string> = {
   'plotter.eye.measuring': 'Måler perioden til {trace}',
+  'plotter.eye.folding': 'Bretter {trace} inn i øyet',
   'plotter.eye.uiTitle': 'Enhetsintervall',
   'plotter.eye.fromPeriod': 'Målt: perioden til {trace}',
   'plotter.eye.fromHalf': 'Målt: halve perioden til {trace}',
+  'plotter.eye.fromBit': 'Målt: bittiden til {trace}',
   'plotter.eye.fromVisitor': 'Satt av deg',
   'plotter.eye.fromNone': 'Ikke målt ennå',
   'plotter.eye.useMeasured': 'Bruk målt periode',
   'plotter.eye.useMeasuredTip': 'Sett enhetsintervallet til mediantiden mellom stigende flanker på {trace} ({period}), med en stigende flanke i midten.',
+  'plotter.eye.useMeasuredBit': 'Bruk målt bittid',
+  'plotter.eye.useMeasuredBitTip': 'Sett enhetsintervallet til bittiden tilpasset flankene på {trace} ({period}), med kryssingene i kantene og åpningen i midten.',
+  'plotter.eye.irregular': 'Flankene på {trace} følger ikke én bittid, så enhetsintervallet er perioden mellom de stigende flankene.',
   'plotter.eye.align': 'Juster til en flanke',
   'plotter.eye.alignTip': 'Flytt triggerforskyvningen slik at en stigende flanke ligger midt i enhetsintervallet (i starten av et halvperiode-øye).',
   'plotter.eye.fold': 'Bretting',
@@ -51,6 +64,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.eye.foldHalf': 'Halv periode',
   'plotter.eye.foldHalfTip': 'For en klokke: stigende og fallende halvdel lagt over hverandre, med åpningen mellom dem.',
   'plotter.eye.mismatch': 'Enhetsintervallet passer ikke med signalets periode ({period} målt); flankene er smurt utover øyet.',
+  'plotter.eye.mismatchBit': 'Enhetsintervallet passer ikke med signalets bittid ({period} målt); flankene er smurt utover øyet.',
   'plotter.eye.noPeriod': 'Fant ingen hel periode på {trace}: sett enhetsintervallet selv.',
   'plotter.eye.chipUi': 'UI',
   'plotter.eye.chipTip': 'Øyets enhetsintervall; innstillingene er i Målinger-fanen.',
@@ -63,6 +77,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.eye.noMask.closed': 'Ingen maske: øyet er lukket (ingen åpning på 10 % av svinget mellom nivåene).',
   'plotter.eye.noMask.atEdge': 'Ingen maske: åpningen er delt av kanten på øyet. Bruk Juster til en flanke.',
   'plotter.eye.edit.measured': 'Bruk målt periode',
+  'plotter.eye.edit.bit': 'Bruk målt bittid',
   'plotter.eye.edit.align': 'Juster øyet til en flanke',
   'plotter.eye.edit.half': 'Halvperiode-øye',
   'plotter.eye.edit.period': 'Helperiode-øye',

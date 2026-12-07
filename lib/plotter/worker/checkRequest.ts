@@ -222,7 +222,7 @@ export function checkRequest(raw: unknown): Checked<Request> {
       if (!isPlainObject(own(o, 'figure'))) s.c.fix('figure', 'not an object');
       if (s.bad) return done(s, null as never);
       const c = new Checker();
-      const figure = checkFigure(c, 'figure', own(o, 'figure'));
+      const figure = checkFigure(c, 'figure', own(o, 'figure'), { hold: true });
       const traces: TraceConfig[] = [];
       (tracesRaw as unknown[]).forEach((t, i) => {
         const tr = checkTrace(c, `traces[${i}]`, t);

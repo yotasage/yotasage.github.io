@@ -1,8 +1,8 @@
-# Plotter: module map (the eye's unit interval, O2c)
+# Plotter: module map (the eye's unit interval, O2c, O2d)
 
-The page's parts of the eye's measured unit interval (step O2c, [notes-O2.md](notes-O2.md) "O2c"), split from
-[modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `lib/plotter/eyeUi.ts`, `lib/plotter/scene/eyeBadge.ts`
-([modules.md](modules.md), [modules-scene.md](modules-scene.md)).
+The page's parts of the eye's measured unit interval (steps O2c and O2d, [notes-O2.md](notes-O2.md) "O2c", "O2d"),
+split from [modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `lib/plotter/eyeUi.ts`, `bitTime.ts`,
+`eyeHold.ts`, `lib/plotter/scene/eyeBadge.ts` ([modules.md](modules.md), [modules-scene.md](modules-scene.md)).
 
 - [useEyeUi.ts](../../components/Plotter/useEyeUi.ts): `useEyeUi(plotHost, traces, figure)` → `{ trace, edges, progress,
   busy, st }`: in Eye mode the `edges` job with automatic levels over the eye trace's whole record (`edgesSpec`, the
@@ -35,3 +35,20 @@ The page's parts of the eye's measured unit interval (step O2c, [notes-O2.md](no
   when the last leaves), so the stage, dock and Inspector run one edge count.
 - Words `plotter.eye.*` in `lib/ui/i18n/plotterEye.ts` (EN and NB, registered by `lib/ui/i18nRegister/plotterEye.ts`,
   out of the first load); styles `styles/PlotterEye.module.css`.
+
+## O2d: the bit time and the held fold
+
+- The measured UI is the period for a clock and the bit time for data (`signalTiming`, bitTime.ts; `EyeUiState.kind`,
+  `measured`, `fitUi`, `alignPhase`): EyeUiControls.tsx says "Use measured bit time" / "Measured: the bit time of C3"
+  (`uiFrom: 'bit'`), the bit-time mismatch note, and for an irregular signal `-irregular` (`data-reason`); the wrapper
+  adds `data-kind` and `data-measured`. EyeUiStage.tsx: the same words on the chip's title and the plot's note.
+- The held fold: usePlotterController.ts sends the core `figure.eye.hold` while `eyeFoldHeld` (Eye mode, UI to be
+  measured on the eye's analog trace, `eyeTraceOf`), one object per change so the document is not posted again;
+  checkRequest.ts keeps `hold` for the core's document only (`checkFigure(…, { hold: true })`); layout.ts folds
+  nothing then. useAnalysisResults.ts asks no eye job while held. `eyeAutoUi` with no UI found (no period, or the job
+  failed) sets `uiTraceId` without `uiFrom`, which ends the hold.
+- The folding note: usePlotHost.ts keeps the document revision of the frame in flight, waiting and shown
+  (`docRevPosted`, `docRevShown`, `onPresent`; `window.__plotter.revs()`); EyeUiStage.tsx shows
+  `plotter-eye-stage-folding` ("Folding C3 into the eye…", JobBusy without progress) from 150 ms after the fold changed
+  until a frame of that document is shown. Words `plotter.eye.folding`, `fromBit`, `useMeasuredBit`,
+  `useMeasuredBitTip`, `mismatchBit`, `irregular`, `edit.bit` (EN, NB).

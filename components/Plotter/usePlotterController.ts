@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTheme } from '../../lib/ui/theme';
 import { useI18n } from '../../lib/ui/i18n';
 import { usePlotHost } from './usePlotHost';
@@ -11,6 +12,7 @@ import { useOpenedOnce } from './lazy';
 import { usePlotActionsRef, usePlotKeys, useRegisterActions } from './usePlotKeys';
 import { usePlotterCommands } from './usePlotterCommands';
 import type { SiteShade } from '../../lib/plotter/types';
+import { eyeFoldHeld, eyeTraceOf } from '../../lib/plotter/eyeHold';
 
 /**
  * Everything the plotter's regions wire to (U1a): the data host, the session (document, view, undo), the page's UI
@@ -28,7 +30,11 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   const ui = usePlotterUi();
 
   const { resolvedTraces, activeTrace } = useResolvedTraces(sess.datasets, sess.traces, sess.figure.waterfallOffset, sess.selectedTraceId);
-  plotHost.setInputs(sess.datasets, sess.traces, sess.figure, isSiteDark);
+  // O2d: while the eye's UI is measured the core draws the eye without folding the trace (eyeHold.ts); the same
+  // object while nothing changes, so the document is not posted again.
+  const held = eyeFoldHeld(sess.figure, eyeTraceOf(resolvedTraces, sess.figure)?.config.id ?? null);
+  const hostFigure = useMemo(() => (held ? { ...sess.figure, eye: { ...sess.figure.eye, hold: true } } : sess.figure), [held, sess.figure]);
+  plotHost.setInputs(sess.datasets, sess.traces, hostFigure, isSiteDark);
   const primaryXUnit = sess.datasets[0]?.xUnit ?? '';
 
   const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });

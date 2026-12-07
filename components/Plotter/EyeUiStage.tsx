@@ -5,9 +5,13 @@
  * while the period is measured, a busy note at the top of the plot says so ("Measuring the period of C3…", its share
  * done and the time left). Along the bottom of the plot, where the measurement chips are in the time modes: the UI
  * chip (its value and where it came from; a click opens the dock's eye settings) and, when the UI does not match the
- * signal's period, the note with "Use measured period".
+ * signal's period, the note with "Use measured period". O2d: for data the bit time ("Measured: the bit time of …");
+ * while the UI is measured the page holds the eye's fold (eyeHold.ts), and a measurement that finds no UI marks the
+ * trace measured, which ends the hold (`eyeAutoUi`); then, until the core's frame with the folded eye is shown (about
+ * 1 s on 10 M samples), a note says the trace is being folded ("Folding C3 into the eye…", after 150 ms only).
  */
-import { useEffect } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { eyeFoldHeld } from '../../lib/plotter/eyeHold';
 import { eyeAutoUi, eyeWithMeasured } from '../../lib/plotter/eyeUi';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import { editLabel } from '../../lib/plotter/session';
@@ -22,6 +26,9 @@ import type { ChipBox } from './MeasureChips';
 import { useEyeUi } from './useEyeUi';
 import type { PlotHostLink } from './usePlotHost';
 import '../../lib/ui/i18nRegister/plotterEye';
+
+/** The folding note waits this long (a quick fold shows nothing; owner, O3: no note for waits under about 150 ms). */
+const FOLD_NOTE_AFTER_MS = 150;
 
 export interface EyeUiStageProps {
   plotHost: PlotHostLink;
@@ -46,18 +53,56 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
     if (next) onAmendFigure({ eye: next });
   }, [eye, edges, traceId, onAmendFigure]);
 
+  // O2d: the fold changed (trace, UI, offset, span): note the document revision that carries it (posted in a
+  // microtask after the render, so read in one queued after it) and say "Folding…" until a frame of it is shown.
+  const held = eyeFoldHeld(figure, traceId);
+  const foldKey = traceId && !held ? `${traceId}|${eye.uiPeriod}|${eye.triggerOffset}|${eye.uiSpan}|${eye.threshold}` : '';
+  const [foldAfter, setFoldAfter] = useState(0);
+  useEffect(() => {
+    if (!foldKey) return;
+    let live = true;
+    queueMicrotask(() => {
+      if (live) setFoldAfter(plotHost.docRevPosted);
+    });
+    return () => {
+      live = false;
+    };
+  }, [foldKey, plotHost]);
+  const shown = useSyncExternalStore(plotHost.onPresent, () => plotHost.docRevShown, () => 0);
+  const folding = foldKey !== '' && foldAfter > shown;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!folding) return setLate(false);
+    const id = setTimeout(() => setLate(true), FOLD_NOTE_AFTER_MS);
+    return () => clearTimeout(id);
+  }, [folding]);
+
   if (!trace) return null;
   const name = trace.config.label;
   const measuring = busy;
   const mismatch = !busy && st.fit !== null && !st.fit.matches;
-  const period = st.period !== null ? formatEng(st.period, xUnit) : '—';
-  const from = eye.uiFrom === 'visitor' ? t('plotter.eye.fromVisitor') : eye.uiFrom === 'half' ? t('plotter.eye.fromHalf', { trace: name }) : eye.uiFrom === 'period' ? t('plotter.eye.fromPeriod', { trace: name }) : t('plotter.eye.fromNone');
+  const data = st.kind === 'data';
+  const period = st.measured !== null ? formatEng(st.measured, xUnit) : '—';
+  const from =
+    eye.uiFrom === 'visitor'
+      ? t('plotter.eye.fromVisitor')
+      : eye.uiFrom === 'half'
+        ? t('plotter.eye.fromHalf', { trace: name })
+        : eye.uiFrom === 'bit'
+          ? t('plotter.eye.fromBit', { trace: name })
+          : eye.uiFrom === 'period'
+            ? t('plotter.eye.fromPeriod', { trace: name })
+            : t('plotter.eye.fromNone');
   const half = eye.uiFrom === 'half';
   return (
     <>
-      {measuring && (
+      {(measuring || (folding && late)) && (
         <div className={css.stageBusy} data-testid="plotter-eye-stage-busy-wrap">
-          <JobBusy what={t('plotter.eye.measuring', { trace: name })} progress={progress} testId="plotter-eye-stage-busy" />
+          {measuring ? (
+            <JobBusy what={t('plotter.eye.measuring', { trace: name })} progress={progress} testId="plotter-eye-stage-busy" />
+          ) : (
+            <JobBusy what={t('plotter.eye.folding', { trace: name })} progress={null} testId="plotter-eye-stage-folding" />
+          )}
         </div>
       )}
       {box && (
@@ -75,7 +120,7 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
           </button>
           {mismatch && (
             <span className={css.stageWarn} role="note" data-testid="plotter-eye-stage-mismatch">
-              <span>{t('plotter.eye.mismatch', { period })}</span>
+              <span>{t(data ? 'plotter.eye.mismatchBit' : 'plotter.eye.mismatch', { period })}</span>
               <button
                 type="button"
                 className={styles.toolBtn}
@@ -83,10 +128,10 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
                 disabled={!st.full}
                 onClick={() => {
                   const next = eyeWithMeasured(eye, st, half && st.halfFits, trace.config.id);
-                  if (next) onUpdateFigure({ eye: next }, editLabel('plotter.eye.edit.measured'));
+                  if (next) onUpdateFigure({ eye: next }, editLabel(data ? 'plotter.eye.edit.bit' : 'plotter.eye.edit.measured'));
                 }}
               >
-                {t('plotter.eye.useMeasured')}
+                {t(data ? 'plotter.eye.useMeasuredBit' : 'plotter.eye.useMeasured')}
               </button>
             </span>
           )}

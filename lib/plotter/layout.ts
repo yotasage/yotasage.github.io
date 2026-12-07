@@ -408,7 +408,9 @@ export function computePlotLayout(
   } else if (isEye) {
     dataXMin = 0;
     dataXMax = Math.max(1e-15, figure.eye.uiPeriod * Math.max(1, figure.eye.uiSpan));
-    if (visible.length > 0) {
+    // O2d: while the page measures the UI (`eye.hold`, eyeHold.ts) the axes are drawn and nothing is folded.
+    if (figure.eye.hold) cachedEye = { segments: [], metrics: null };
+    else if (visible.length > 0) {
       const { x: ex, y: ey } = visible[0];
       cachedEye = memoOnData(ex, ey, `eye|${JSON.stringify(figure.eye)}`, () => computeEyeDiagram(ex, ey, figure.eye));
     }

@@ -189,16 +189,25 @@ export interface EyeConfig {
   traceId?: string | null;
   /**
    * O2c: where `uiPeriod` (and the trigger offset and span with it) came from. Absent: never set, so the page measures
-   * it when the eye opens on a trace; `period` / `half`: measured on `uiTraceId` (its median rising-edge period, or
-   * half of it for a clock), measured again when the eye's trace changes; `visitor`: typed, never overwritten. A
-   * saved figure without it whose UI is not the default counts as `visitor` (validateFigure.ts).
+   * it when the eye opens on a trace; `period` / `half` / `bit`: measured on `uiTraceId` (a clock's median rising-edge
+   * period or half of it; O2d: a data signal's bit time, bitTime.ts), measured again when the eye's trace changes;
+   * `visitor`: typed, never overwritten. A saved figure without it or `uiTraceId` whose UI is not the default counts
+   * as `visitor` (validateFigure.ts).
    */
   uiFrom?: EyeUiFrom;
-  /** O2c: the trace a measured UI (`uiFrom` period or half) was measured on. */
+  /**
+   * O2c: the trace the UI was measured on. O2d: set without `uiFrom` when the measurement found no UI on that trace
+   * (so it is not measured again and the fold is not held, eyeHold.ts).
+   */
   uiTraceId?: string | null;
+  /**
+   * O2d: transient, only in the document the page hands the data core (never saved; `checkFigure` keeps it only for
+   * the core's document): the UI is being measured, so the eye is drawn without folding the trace (eyeHold.ts).
+   */
+  hold?: boolean;
 }
 
-export type EyeUiFrom = 'period' | 'half' | 'visitor';
+export type EyeUiFrom = 'period' | 'half' | 'bit' | 'visitor';
 
 export interface HistogramConfig {
   bins: number;
