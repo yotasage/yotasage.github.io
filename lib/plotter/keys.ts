@@ -20,7 +20,7 @@ export type KeyActionId =
   | 'cursors.toggle' | 'grid.toggle' | 'snap.cycle'
   | 'view.fit' | 'view.fitYSel' | 'view.fitYAll' | 'view.fitYSelFull' | 'view.fitYAllFull' | 'view.back' | 'view.forward' | 'view.zoomIn' | 'view.zoomOut' | 'view.fullscreen'
   | 'edit.undo' | 'edit.redo' | 'edit.delete' | 'edit.escape'
-  | 'file.open' | 'file.save' | 'file.export' | 'file.paste' | 'file.copyPng'
+  | 'file.open' | 'file.save' | 'file.export' | 'file.paste' | 'file.copyPng' | 'send.quick' | 'send.advanced'
   | 'help.palette' | 'help.shortcuts'
   | 'marker.peak' | 'marker.pit'
   | 'canvas.items' | 'canvas.inspect' | 'canvas.nudge' | 'canvas.pan'
@@ -76,6 +76,9 @@ export const KEY_TABLE: readonly KeyEntry[] = [
   { id: 'file.export', keys: ['Ctrl+E'], label: 'plotter.keys.export', group: 'file' },
   { id: 'file.paste', keys: ['Ctrl+V'], label: 'plotter.keys.paste', group: 'file', match: false },
   { id: 'file.copyPng', keys: ['Ctrl+Shift+C'], label: 'plotter.keys.copyPng', group: 'file' },
+  // O1d-2: Send to FFT, Quick (no questions) and Advanced (the dialog).
+  { id: 'send.quick', keys: ['Q'], label: 'plotter.send.keyQuick', group: 'file' },
+  { id: 'send.advanced', keys: ['Shift+Q'], label: 'plotter.send.keyAdvanced', group: 'file' },
   { id: 'help.palette', keys: ['Ctrl+K'], label: 'plotter.keys.palette', group: 'file', match: false },
   { id: 'help.shortcuts', keys: ['?'], label: 'plotter.keys.shortcuts', group: 'file' },
   { id: 'marker.peak', keys: ['[', ']'], label: 'plotter.keys.markerPeak', group: 'marker' },

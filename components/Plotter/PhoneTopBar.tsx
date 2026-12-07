@@ -163,7 +163,8 @@ export default function PhoneTopBar({ c }: { c: PlotterController }) {
             <Item label={t('plotter.tb.paste')} icon={<IconPaste />} testId="plotter-tb-paste" onClick={() => pasteData(c)} />
             <Item label={t('plotter.tb.openWorkspace')} icon={<IconFolderOpen />} testId="plotter-tb-open-workspace" onClick={() => wsRef.current?.click()} />
             <Item label={t('plotter.tb.dataTable')} icon={<IconTable />} testId="plotter-tb-data-table" onClick={() => ui.setDataTableOpen(true)} />
-            <Item label={c.sendFft.label} icon={<IconActivity />} testId="plotter-send-fft" disabled={!c.sendFft.canSend} onClick={c.sendFft.request} />
+            <Item label={c.sendFft.quickLabel} icon={<IconActivity />} testId="plotter-send-fft" disabled={!c.sendFft.canSend} onClick={() => c.sendFft.quick()} />
+            <Item label={t('plotter.send.advanced')} icon={<IconActivity />} testId="plotter-send-fft-advanced" disabled={!c.sendFft.canSend} onClick={() => c.sendFft.openAdvanced()} />
           </Section>
           <Section title={t('plotter.tb.view')}>
             <Item

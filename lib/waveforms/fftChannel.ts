@@ -40,9 +40,12 @@ const MAX_UNIT = 32;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** What was sent, as the FFT tool shows it (the plotter's words, its X unit). */
+export type HandoffRange = 'view' | 'all' | 'ab' | 'typed';
+
 export interface HandoffInfo {
   trace: string;
-  range: 'view' | 'all';
+  /** In view, the whole trace, between cursors A and B, or typed in the plotter's Send dialog (O1d-2). */
+  range: HandoffRange;
   from: number;
   to: number;
   xUnit: string;
@@ -91,7 +94,7 @@ function checkInfo(v: unknown): HandoffInfo | null {
   if (!isObj(v)) return null;
   const trace = text(v.trace, MAX_LABEL);
   const xUnit = text(v.xUnit, MAX_UNIT);
-  if (trace === null || xUnit === null || (v.range !== 'view' && v.range !== 'all')) return null;
+  if (trace === null || xUnit === null || (v.range !== 'view' && v.range !== 'all' && v.range !== 'ab' && v.range !== 'typed')) return null;
   if (!fin(v.from) || !fin(v.to) || !fin(v.inRange) || v.inRange < 0 || v.inRange > Number.MAX_SAFE_INTEGER) return null;
   return { trace, range: v.range, from: v.from, to: v.to, xUnit, inRange: Math.round(v.inRange) };
 }

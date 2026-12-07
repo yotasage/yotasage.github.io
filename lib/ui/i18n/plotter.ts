@@ -64,7 +64,6 @@ export const en = {
   'plotter.action.minorGrid': 'Minor grid',
   'plotter.action.stacked': 'Stacked',
   'plotter.action.single': 'Overlay',
-  'plotter.action.sendFft': 'Send to FFT Analyzer',
   'plotter.action.fftSent': 'Opening FFT Analyzer…',
   'plotter.action.paperPreview': 'Paper preview (Publication Light)',
   'plotter.ctx.addMarker': 'Drop marker pin here',

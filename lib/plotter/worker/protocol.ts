@@ -67,7 +67,8 @@ export interface AnalysisKey {
   /** The delay's reference trace; the phase trace of `bodeMargins` (N6). */
   refTraceId?: string;
   dataRev: number;
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt };
+  /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis). */
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null } };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }
@@ -173,8 +174,8 @@ export type Request =
   | { v: number; type: 'idle'; seq: number }
   /** The points to draw of each trace over `[xMin, xMax]` in `columns` columns (`traceSeries`): SVG, PDF, code export. */
   | { v: number; type: 'series'; job: number; traceIds: string[]; xMin: number; xMax: number; columns: number }
-  /** The FFT tool's payload of a trace over `range` (`fftHandoffSteps`: every sample, or decimated to `reduceTo`). */
-  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null }
+  /** The FFT tool's payload of a trace over `range` (`fftHandoffSteps`: every sample, or decimated to `reduceTo`; an uneven axis on a grid of `resampleRate` per X unit, null: its average). */
+  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null; resampleRate: number | null }
   /** Saves the workspace JSON (without sample arrays) and the datasets it names, in this order. */
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */

@@ -57,6 +57,7 @@ Rule (D28): **a key does the same thing wherever the pointer is.** Keys that pla
 | `Ctrl+O` / `Ctrl+S` / `Ctrl+E` | Open / save workspace / export |
 | `Ctrl+V` | Paste data (tab- or comma-separated text); anything else gets a plain message |
 | `Ctrl+Shift+C` | Copy the figure as PNG (as now) |
+| `Q` / `Shift+Q` | Quick send to FFT (the active trace, the last range, every sample) / Advanced send to FFT (the dialog) (O1d-2) |
 | `Ctrl+K` | The site's command palette, with the plotter's commands while on `/plotter/main` (D27, F21) |
 | `?` | Shortcut sheet |
 

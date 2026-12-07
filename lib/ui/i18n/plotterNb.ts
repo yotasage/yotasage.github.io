@@ -66,7 +66,6 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.action.minorGrid': 'Finnett',
   'plotter.action.stacked': 'Stablet',
   'plotter.action.single': 'Overlegg',
-  'plotter.action.sendFft': 'Send til FFT-analysator',
   'plotter.action.fftSent': 'Åpner FFT-analysator…',
   'plotter.action.paperPreview': 'Papirvisning (Lys publikasjon)',
   'plotter.ctx.addMarker': 'Plasser punktpinne her',

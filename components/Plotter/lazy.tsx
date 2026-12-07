@@ -31,6 +31,7 @@ import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
 import type DatasetInfoModalComponent from './DatasetInfoModal';
+import type SendFftDialogComponent from './SendFftDialog';
 import type CsvImportModalComponent from './CsvImportModal';
 import type DataTableDrawerComponent from './DataTableDrawer';
 import type ExportModalComponent from './ExportModal';
@@ -176,6 +177,12 @@ export const CsvImportModal = dynamic(
 export const DatasetInfoModal = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./DatasetInfoModal') as Promise<{ default: typeof DatasetInfoModalComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+export const SendFftDialog = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SendFftDialog') as Promise<{ default: typeof SendFftDialogComponent }>,
   { ssr: false, loading: () => <Loading float /> },
 );
 
