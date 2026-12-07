@@ -149,3 +149,64 @@ DS4024-A, DHO824-ch1234): 44 channels, 4 744 824 points, volts 0 ulp, start, ste
 share: 12 files, 29 channels, 3 168 688 points); 17 hostile headers refused. Unit tests `rigolWfmOld.test.ts` 5
 (`npm test` 542). UI: area `formats` opens DS1000E-A.wfm (CH1, CH2, 8192 points, "Rigol DS1000E/D series") and
 DHO824-ch1.wfm (CH1, 10 000 points, "Rigol DHO800 series").
+
+## N1b-4: Tektronix `.wfm` and `.isf` (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1b4` (branch `wt-n1b4`).
+
+**Sources.** The layout of `.wfm` from RigolWFM 1.6.0's Kaitai files (`tektronix_wfm_00{1,2}_{le,be}_wfm.py`, made from
+Tektronix's "Reference Waveform File Format" manual, BSD-3) and `tek.py`, read where pip installed it; the WFM#003
+format codes from libtekwfm3's `wfm.h` (`https://github.com/nosoxon/libtekwfm3`, WTFPL, a transcription of the
+manual; harness knowledge only). The manual PDF itself was not fetched. `.isf`: RigolWFM's `isf.py` and
+`tektronix_internal_isf.ksy` (the programmer manuals' `WFMOutpre`/`CURVe`).
+
+**Layout facts (answers notes-N1a §7's open question).** Static file information 78 bytes (byte order, `:WFM#00n`,
+digits, bytes to EOF at 11, bytes per point at 15, curve offset at 16, label at 40, FastFrames − 1 at 72, header size
+at 76); the waveform header at 78: reference data 88 bytes (WFM#001) or 90 (a summary-frame u16 from #002), two
+explicit dimensions of 156 (160 in #003: the point density is f64), two implicit of 132 (136), two time bases (12),
+the update spec (24) and the curve object (30: offsets at 10–29), so the header ends at 820, 822 or 838. FastFrame:
+N−1 update specs then N−1 curve objects, ending at the curve offset; frames back to back, `end_of_curve_buffer`
+bytes each (libtekwfm3 says `postcharge_stop`; equal in every file). Format codes 0–5 int16, int32, uint32, uint64,
+float32, float64; WFM#003 adds 6 uint8 and 7 int8 (RigolWFM's Kaitai enum names them the other way, its `tek.py`
+and the FastFrame sample agree with libtekwfm3); data type 6 = digital (#003). After the curve buffer an 8-byte
+checksum, **the sum of every byte from offset 0** (not from the waveform header as libtekwfm3's comment says; all six
+public files), and "bytes to EOF" counts to its end; newer scopes then write a `tekmeta!` block (count, key, tagged
+value: 1 text, 2 i32, 3 f64, 4 u32) holding the digital line names (`d0`…) and IQ settings (`IQ_span`, …).
+
+**Decisions.** FastFrame: one channel per frame (`CH1 frame k`) on the shared axis (each frame's time is from its own
+trigger, as RigolWFM reads them; the trigger time and the last frame's offset go into the info dialog), because the
+dataset has one X axis and frames overlaid is how a scope shows them; frames with another sample count are left out
+with a warning; past 4096 frames the channel limit stops the file. Digital: one 0/1 channel per bit, named by
+`tekmeta!` `dN` (`D0`… when empty), only the lines it lists. IQ (any `IQ_*` key): even samples I, odd Q, **the step is
+two steps of the implicit dimension** (iq_waveform.wfm: 4e-7 s per value, `IQ_span` 1 MHz, so 1.25 MHz per pair and
+the record centred on the trigger), where RigolWFM keeps one step per pair: values agree, the step is twice
+RigolWFM's (a warning says so). Min/max storage (not IQ): two channels "min" and "max", first of each pair the
+minimum (no sample file; a warning). `.isf`: `ENV` as min/max channels on two `XINCR`, RP unsigned and FP float
+(RigolWFM reads both as signed integers), channel from `WFID` ("Ch2, …" → CH2). Refused with the new card
+`not-read` ("… holds X, which the plotter cannot read yet", EN and NB): pixel maps, waveform databases, scalars,
+histograms, row/column storage, several curves, XY (two explicit dimensions), other set types, `.isf` sizes other
+than BYT_NR 1/2/4 (RI/RP) and 4/8 (FP), PT_FMT other than Y/ENV; `damaged` for every size, offset or count that does
+not fit the file (I3). The FFT tool's `parseUploadedFile` now reads `.wfm`, `.isf` and the N1b-2/3 `.bin`/`.wfm` by
+content through `streamWaveform` (loaded by `await import` only for such a file; time and analog columns), and its
+file picker lists `.bin,.wfm,.isf`.
+
+**Comparison.** RigolWFM 1.6.0 (already installed; `tm_data_types` is not installed, not used): the six public
+`wfm-tek` files equal it (FF5MhzX100From5Series 100 frames × 2500, analog_waveform 50 000, data_test_waveform 1000,
+golden_analog 6, iq_waveform I/Q × 3625, digital_waveform 8 lines × 2500): volts equal its float32 values after
+rounding ours, digital lines exact, start and step within 1e-12 (IQ step × 2); decoded again in the harness from the
+field order with a plain DataView, every value is exact in float64 and every checksum matches. The 44 synthetic
+`.wfm` (WFM#001–#003 × both orders × every format, three FastFrame files) equal RigolWFM too (its #001 reader sees
+frame 1 only), so the generator's layout and the Kaitai one agree; the 24 synthetic `.isf` are exact against the
+manual's formula, and the 8 RI ones equal RigolWFM (not `isf-hash.isf`: RigolWFM ends the preamble at a quoted `#`).
+Reading speed in Node: 20 M int16 samples (40 MB) in about 0.14 s for either format (B-OPEN-RAW: 2 s for 50 MB).
+
+**Numbers.** Unit tests `tekWfm.test.ts` 4 (`npm test` 657). Harness `npm run check`: 244 PASS (section "Tektronix
+.wfm and .isf (N1b-4)" 11). UI: area `formats` opens analog_waveform.wfm (CH1, 50 000 points) and a synthetic
+`scope_ch2.isf` (CH2, 2500 points), both info dialogs naming Tektronix (full `npm run ui`: 526 PASS, 0 FAIL); the
+"recognised, not read" card now uses a
+synthetic LeCroy `.trc` (N1b-5 must move it again).
+
+**For N1b-5.** `tekCommon.ts`'s `decodeSamples`/`ScaledPut` suit LeCroy's int8/int16 samples. When `.trc` is read,
+the `formats:recognised` ui check and `detect.test.ts`'s "recognised, not read" case need another unread format
+(MATLAB v5 until N1b-6). No public `.isf` or WFM#001/#002 or big-endian `.wfm` exists: those are covered by the
+synthetic files only.
