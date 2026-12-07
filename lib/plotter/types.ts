@@ -344,6 +344,8 @@ export interface CursorState {
   y2Axis?: 'left' | 'right';
   /** User-added vertical (V) and horizontal (H) cursors placed with V/H hotkeys. */
   extraCursors?: PlotCursorItem[];
+  /** N6: the Bode margins are shown (readouts, chips and the `bode-gm` / `bode-pm` cursors among `extraCursors`). */
+  bodeMargins?: boolean;
 }
 
 export interface StatsResult {

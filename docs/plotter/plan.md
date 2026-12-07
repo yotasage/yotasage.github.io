@@ -133,7 +133,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | N3 | Linked cursors across lanes | Not started |
 | N4 | Compare and align captures; cross-correlation and H(f) (BL215) | Not started |
 | N5 | Several traces in Histogram and Eye (BL219) | Not started |
-| N6 | Bode gain and phase margins (BL222) | Not started |
+| N6 | Bode gain and phase margins (BL222) | **Done** (notes-N6.md: Measurements › Margins on Bode data: GM/PM tiles, chips and cursors at the crossovers; analytic loops within 0.003 dB and 0.002°) |
 | N7 | Spectrogram and harmonic table (BL213) | Not started |
 | N8 | Error bars and ±σ bands (BL214) | Not started |
 | N9a–b | Density view and GPU eye persistence | Not started |
