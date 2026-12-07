@@ -207,6 +207,23 @@ function histogramPlots(D: Doc, s: SceneSubplot): void {
   const f = D.fig;
   const xd = f.x.domain;
   const yd = yDom(s, false);
+  if (h.multi) {
+    // N5: every trace on the shared bins, translucent, with its mean (solid) and mean ± σ (dashed; σ with n − 1).
+    D.push(`% Histograms of ${h.multi.length} traces on shared bins, each with its mean and mean +/- sigma`);
+    for (const m of h.multi) {
+      const st = m.series.style;
+      const col = D.c(st.color, '#2563eb');
+      const hs = [...m.data.heights, m.data.heights[m.data.heights.length - 1] ?? 0];
+      D.push(plot(['ybar interval', `fill=${col}`, `fill opacity=${tn(0.36 * st.opacity)}`, `draw=${col}`, `line width=${L(1.4)}`], coords(m.data.edges, hs, xd, yd)));
+    }
+    for (const m of h.multi) {
+      const col = D.c(m.series.style.color, '#2563eb');
+      const { mean, std } = m.stats;
+      D.push(`\\draw[${col}, line width=${L(1.8)}] (axis cs:${tn(mean)},${tn(yd.min)}) -- (axis cs:${tn(mean)},${tn(yd.max)});`);
+      if (std > 0) for (const v of [mean - std, mean + std]) D.push(`\\draw[${col}, line width=${L(1.2)}, dashed] (axis cs:${tn(v)},${tn(yd.min)}) -- (axis cs:${tn(v)},${tn(yd.max)});`);
+    }
+    return;
+  }
   const st = h.series.style;
   const e = h.data.edges;
   const hs = [...h.data.heights, h.data.heights[h.data.heights.length - 1] ?? 0];
@@ -229,7 +246,7 @@ function eyePlots(D: Doc, s: SceneSubplot): void {
   const e = s.eye;
   if (!e) return;
   const f = D.fig;
-  const xd = f.x.domain;
+  const xd = (s.xOwn ?? f.x).domain;
   const yd = yDom(s, false);
   const st = e.series.style;
   const fe = e.folded;
@@ -555,7 +572,7 @@ function lane(D: Doc, s: SceneSubplot): void {
   } else if (s.kind === 'fft' && s.inset) {
     extra.push(...axisOpts(D, 'x', { ...f.x, domain: s.inset.xDomain, label: '', showLabel: false }, true), ...axisOpts(D, 'y', s.yLeft!, true), `ylabel={${texText(s.inset.yLabel)}}`);
   } else {
-    extra.push(...axisOpts(D, 'x', f.x, s.xAxis), ...axisOpts(D, 'y', s.yLeft!, true));
+    extra.push(...axisOpts(D, 'x', s.xOwn ?? f.x, s.xAxis), ...axisOpts(D, 'y', s.yLeft!, true));
   }
   openAxis(D, s, extra);
   if (s.content !== 'digital' && s.content !== 'inset') spansAndLines(D, s);

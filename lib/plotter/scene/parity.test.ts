@@ -132,6 +132,15 @@ const textOf = (o: Out) => texts(o.list).join('\n');
 const svgTexts = (svg: string) => (svg.match(/>[^<>]+</g) ?? []).join('|');
 const pdfTexts = (pdf: string) => (pdf.match(/<[0-9A-F]+> Tj/g) ?? []).join('|');
 
+/** The RLC traces in Eye mode, folded every quarter of their record; `two`: V(out) FF in a second lane. */
+function eyeLanes(two: boolean): Fx {
+  const f = fx('histogram-counts');
+  const tr = f.traces.find((t) => t.config.id === 'tr_tt')!;
+  const ui = (tr.x[tr.x.length - 1] - tr.x[0]) / 4;
+  const eye = { ...f.figure.eye, traceId: 'tr_tt', uiPeriod: ui, uiSpan: 1, triggerOffset: 0, uiFrom: 'visitor' as const, renderStyle: 'persistence' as const };
+  return fig(f, { mode: 'eye', eye: two ? { ...eye, lanes: [{ traceId: 'tr_ff', uiPeriod: ui / 2, uiSpan: 1, triggerOffset: 0, uiFrom: 'visitor' as const }] } : eye });
+}
+
 const ROWS: Record<ParityFeature, Row> = {
   line: series('line', '\\addplot', '.plot('),
   step: series('step', 'const plot', 'drawstyle="steps-post"'),
@@ -153,6 +162,27 @@ const ROWS: Record<ParityFeature, Row> = {
     marks: { tikz: tex('colormap={eye}'), python: (w, b) => py('np.histogram2d(')(w, b) && w.py.includes('MASK ') },
   },
   eyeUniform: { with: () => fx('eye-uniform'), base: () => hideAll(fx('eye-uniform')), marks: { tikz: tex('\\addplot'), python: py('LineCollection(segs') } },
+  // N5: two more traces on the shared bins (each its translucent bars, outline, mean and ±σ) against one.
+  histogramMulti: {
+    with: () => {
+      const f = fx('histogram-counts');
+      return fig(f, { histogram: { ...f.figure.histogram, traceId: 'tr_tt', moreTraceIds: ['tr_ff', 'tr_ss'] } });
+    },
+    base: () => {
+      const f = fx('histogram-counts');
+      return fig(f, { histogram: { ...f.figure.histogram, traceId: 'tr_tt' } });
+    },
+    marks: { tikz: tex('% Histograms of 3 traces on shared bins'), python: (w, b) => py('histtype="step"')(w, b) && w.py.includes('vals.std(ddof=1)') },
+  },
+  // N5: a second eye lane (its own axes, fold, UI) against one.
+  eyeMulti: {
+    with: () => eyeLanes(true),
+    base: () => eyeLanes(false),
+    // The legend lists the lanes' traces only (fewer entries than one lane of every trace), so TikZ is checked by its
+    // persistence plots: one per lane.
+    own: { tikz: (w, b) => tex('colormap={eye}')(w, b) && tex('\\begin{axis}')(w, b) },
+    marks: { python: (w, b) => py('fig.add_axes(')(w, b) && w.py.includes("# this lane's own X range") },
+  },
   miniFft: { with: () => fx('mini-fft'), base: () => fig(fx('mini-fft'), { miniFft: { enabled: false, window: 'full' } }), marks: { tikz: tex('FFT Peak'), python: py('fx, fy = np.array(') } },
   fills: {
     with: () => fx('fill-between'),

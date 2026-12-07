@@ -48,7 +48,7 @@ function snapsOf(dpr: number): Snaps {
 
 /** Grid lines of a lane (the mini FFT lane draws its own). */
 function gridItems(fig: SceneFigure, s: SceneSubplot, sn: Snaps, out: DisplayItem[]): void {
-  const xd = fig.x.domain;
+  const xd = (s.xOwn ?? fig.x).domain;
   const yd = s.kind === 'analog' && s.yLeft ? s.yLeft.domain : null;
   if (fig.showMinorGrid) {
     const p = new PointList(64);
@@ -149,13 +149,14 @@ function yAxisItems(fig: SceneFigure, s: SceneSubplot, ax: SceneAxis, edge: numb
     for (const l of labels) out.push(l);
   }
   if (ax.showLabel && ax.label) {
-    const cx = right ? fig.width - 16 : 18;
+    // N5: lanes side by side (the eye's) have their label left of their own box.
+    const cx = right ? fig.width - 16 : s.x - fig.layout.marginLeft + 18;
     out.push(textItem(ax.label, cx, s.y + s.height / 2, fig.fonts.label, ax.color ?? fig.theme.fg, 'center', 'middle', { rotate: right ? Math.PI / 2 : -Math.PI / 2 }));
   }
 }
 
 function xAxisItems(fig: SceneFigure, s: SceneSubplot, last: boolean, sy1: number, sn: Snaps, out: DisplayItem[]): void {
-  const ax = fig.x;
+  const ax = s.xOwn ?? fig.x;
   const d = ax.domain;
   const dir = fig.tickDirection === 'in' ? 1 : -1;
   if (ax.showTicks) {
@@ -178,7 +179,7 @@ function xAxisItems(fig: SceneFigure, s: SceneSubplot, last: boolean, sy1: numbe
     for (const l of labels) out.push(l);
   }
   if (ax.showLabel && ax.label) {
-    const labelY = last ? fig.height - 8 : s.y + s.height + 32;
+    const labelY = last || (s.xOwn && s.y + s.height + fig.layout.marginBottom >= fig.height - 1) ? fig.height - 8 : s.y + s.height + 32;
     const f = fig.fonts.label;
     const item = textItem(ax.label, s.x + s.width / 2, labelY, f, fig.theme.fg, 'center', 'bottom');
     // Rich runs are placed by their middle (the canvas renderer's rule since the engine).

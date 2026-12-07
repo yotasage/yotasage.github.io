@@ -66,3 +66,32 @@ split from [modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `li
   (`plotter.eye.measuring`, also in EyeUiControls.tsx) while the UI is measured, for clocks and data alike.
 - EdgeEstimates.tsx: the Statistics and A–B estimates ask `edges` with `cap: 0` (no edge times; B-MEM), the counter
   and the eye's UI with the default cap (`edgesSpec(…, cap?)`).
+
+## N5: several traces in Histogram and Eye
+
+[notes-N5.md](notes-N5.md). Logic: [modeTraces.ts](../../lib/plotter/modeTraces.ts) (`pickModeTraces`, `laneEye`,
+`laneFigure`, `withLaneEye`, `modeTracesPatch`, `MAX_MODE_TRACES`), [histMulti.ts](../../lib/plotter/histMulti.ts)
+(`histStats` = computeStats's mean/σ/min/max/count, `sharedHistograms`, `histBinCount`),
+[eyeLanes.ts](../../lib/plotter/eyeLanes.ts) (`eyeLanesLayout`, `eyeLaneBoxes`, `MIN_LANE_W`; layout.ts calls it for
+two or more eye traces), eyeHold.ts `eyeLanesHeld` / `withLanesHeld`, eyeFold.ts `eyeFoldsInUse`; scene: `SceneSubplot.xOwn`,
+`SceneEye.config`, `SceneHistogram.multi` (displayPlot.ts `histogramMultiItems`), TikZ and matplotlib per lane and per
+trace; parity rows `histogramMulti`, `eyeMulti`; validateFigure.ts `histogram.moreTraceIds`, `eye.lanes`.
+
+- inspector/FigureMode.tsx: under the first trace "Also show" (`plotter-mode-traces`, `data-shown`; checkboxes
+  `plotter-mode-trace-<id>`) and "One trace" (`plotter-mode-one-trace`), one undo entry each
+  (`plotter.multi.edit.traces` / `.one`). Styles `multiList`, `multiItem`, `multiSwatch` (PlotterInspector.module.css).
+- [HistStatsTable.tsx](../../components/Plotter/HistStatsTable.tsx) (lazy, lazy.tsx `HistStatsTable`; AnalysisPanel.tsx
+  in Histogram mode): "Per trace" (`plotter-hist-stats`), a row per trace (`plotter-hist-stats-<id>` with `data-mean`,
+  `-std`, `-min`, `-max`, `-count`) from the `stats` job, its busy note per row.
+- [EyeLanesDock.tsx](../../components/Plotter/EyeLanesDock.tsx) (lazy; EyeResults.tsx with two or more traces, whose
+  first box then names its trace): per lane `plotter-eye-lane-<id>` (`data-meas="eyeUi-<id>"`) with EyeUiControls on
+  the lane's settings (`idPrefix` `plotter-eye-lane-<id>`) and `-metrics` (`data-height`, `data-width`, `data-mask`) from
+  the lane's `eye` job, `-busy` while it runs.
+- [EyeLanesStage.tsx](../../components/Plotter/EyeLanesStage.tsx) (lazy; PlotCanvasStage.tsx with `eye.lanes`, given
+  the lanes' boxes `eyeLaneBoxes`; the first lane's EyeUiStage gets the first box): per lane the measured UI (one amend
+  for all lanes), the busy note `plotter-eye-lane-stage-busy-<id>` at the lane's top and the chip
+  `plotter-eye-lane-chip-ui-<id>` (`data-ui`, `data-from`) in `plotter-eye-lane-chips-<id>`.
+- usePlotterController.ts: the core's figure holds each lane still to be measured (`lane.hold`).
+- Words `plotter.multi.*` in `lib/ui/i18n/plotterMulti.ts` (EN, NB; `lib/ui/i18nRegister/plotterMulti.ts`); styles
+  `styles/PlotterMulti.module.css`. Tests `lib/plotter/multiTrace.test.ts`; harness `ui-multi.mjs` (areas `multi`,
+  `multinb`).

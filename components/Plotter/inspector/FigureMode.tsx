@@ -13,6 +13,8 @@ import SiNumberInput from '../SiNumberInput';
 import { useI18n } from '../../../lib/ui/i18n';
 import { modeSettingGroups } from '../../../lib/plotter/inspectorState';
 import { pickModeTrace } from '../../../lib/plotter/layoutMap';
+import { MAX_MODE_TRACES, modeTracesPatch, pickModeTraces } from '../../../lib/plotter/modeTraces';
+import { editLabel } from '../../../lib/plotter/session';
 import {
   formatEng,
   parseEngNumber,
@@ -27,6 +29,7 @@ import ins from '../../../styles/PlotterInspector.module.css';
 import EyeUiControls from '../EyeUiControls';
 import { Field, Hint, Row } from './Field';
 import '../../../lib/ui/i18nRegister/plotterEye';
+import '../../../lib/ui/i18nRegister/plotterMulti';
 import type { InspectorProps } from './types';
 
 const PALETTES: readonly (readonly [EyePaletteId, string])[] = [['phosphor', 'Phosphor'], ['viridis', 'Viridis'], ['thermal', 'Thermal'], ['ice', 'Ice']];
@@ -46,25 +49,62 @@ export function FigureMode({ p }: { p: InspectorProps }) {
   const setDecoder = (id: string, patch: Partial<ProtocolDecoderConfig>) =>
     up({ decoders: decoders.map((d) => (d.id === id ? { ...d, ...patch } : d)) });
 
-  // The trace Histogram or Eye mode uses (F15); one for now, several with N5.
+  // The traces Histogram or Eye mode uses (F15): the first in the list, N5: others ticked below it (one undo step each).
   const modeTrace = () => {
     const visible = traces.filter((tr) => tr.config.visible);
     // No trace chosen yet: the mode draws the first visible one (layout.ts), so the list shows it.
     const used = pickModeTrace(traces, figure) ?? visible[0] ?? null;
     const isEye = figure.mode === 'eye';
     const label = t(isEye ? 'plotter.mode.eyeTrace' : 'plotter.mode.histTrace');
+    const shown = pickModeTraces(traces, figure).map((tr) => tr.config.id);
+    const firstId = used?.config.id ?? null;
+    const set = (ids: string[], key: 'plotter.multi.edit.traces' | 'plotter.multi.edit.one' = 'plotter.multi.edit.traces') => up(modeTracesPatch(figure, ids, firstId), editLabel(key));
     return (
-      <Field label={label}>
-        <PlSelect
-          testId="plotter-mode-trace"
-          ariaLabel={label}
-          value={used?.config.id ?? ''}
-          disabled={visible.length === 0}
-          placeholder={t('plotter.mode.noTrace')}
-          onChange={(v) => up(isEye ? { eye: { ...eye, traceId: v } } : { histogram: { ...figure.histogram, traceId: v } })}
-          options={visible.map((tr) => [tr.config.id, tr.config.label] as const)}
-        />
-      </Field>
+      <>
+        <Field label={label}>
+          <PlSelect
+            testId="plotter-mode-trace"
+            ariaLabel={label}
+            value={firstId ?? ''}
+            disabled={visible.length === 0}
+            placeholder={t('plotter.mode.noTrace')}
+            onChange={(v) =>
+              // One trace: only the trace changes (its settings stay, as before N5); several: v leads, the rest stay.
+              shown.length <= 1
+                ? up(isEye ? { eye: { ...eye, traceId: v } } : { histogram: { ...figure.histogram, traceId: v } })
+                : set([v, ...shown.filter((id) => id !== v)])
+            }
+            options={visible.map((tr) => [tr.config.id, tr.config.label] as const)}
+          />
+        </Field>
+        {visible.length > 1 && (
+          <Field label={t('plotter.multi.also')}>
+            <div className={ins.multiList} role="group" aria-label={t('plotter.multi.also')} data-testid="plotter-mode-traces" data-shown={shown.join(',')} title={t('plotter.multi.alsoHint', { n: MAX_MODE_TRACES })}>
+              {visible.filter((tr) => tr.config.id !== firstId).map((tr) => {
+                const on = shown.includes(tr.config.id);
+                return (
+                  <label key={tr.config.id} className={ins.multiItem}>
+                    <input
+                      type="checkbox"
+                      data-testid={`plotter-mode-trace-${tr.config.id}`}
+                      checked={on}
+                      disabled={!on && shown.length >= MAX_MODE_TRACES}
+                      onChange={(e) => set(e.target.checked ? [...shown, tr.config.id] : shown.filter((id) => id !== tr.config.id))}
+                    />
+                    <span className={ins.multiSwatch} style={{ background: tr.config.color }} aria-hidden="true" />
+                    {tr.config.label}
+                  </label>
+                );
+              })}
+              {shown.length > 1 && used && (
+                <button type="button" className={styles.toolBtn} data-testid="plotter-mode-one-trace" title={t('plotter.multi.oneTip', { trace: used.config.label })} onClick={() => set([used.config.id], 'plotter.multi.edit.one')}>
+                  {t('plotter.multi.one')}
+                </button>
+              )}
+            </div>
+          </Field>
+        )}
+      </>
     );
   };
 

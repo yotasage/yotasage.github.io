@@ -31,3 +31,24 @@ export function eyeTraceOf<T extends { kind: string; config: { id: string; visib
 export function eyeFoldHeld(figure: Pick<FigureConfig, 'mode' | 'eye'>, traceId: string | null): boolean {
   return figure.mode === 'eye' && eyeUiNeedsMeasure(figure.eye, traceId);
 }
+
+/**
+ * N5: the eye lanes after the first (modeTraces.ts) whose UI is still to be measured on their own analog trace, as a
+ * key ('' when none): the core gets those lanes held (`lane.hold`), as the first lane's `eye.hold`.
+ */
+export function eyeLanesHeld<T extends { kind: string; config: { id: string; visible: boolean } }>(traces: readonly T[], figure: Pick<FigureConfig, 'mode' | 'eye'>): string {
+  if (figure.mode !== 'eye' || !figure.eye.lanes?.length) return '';
+  const out: string[] = [];
+  for (const lane of figure.eye.lanes) {
+    const tr = traces.find((t) => t.config.id === lane.traceId && t.config.visible);
+    if (tr && tr.kind === 'analog' && lane.uiFrom !== 'visitor' && lane.uiTraceId !== lane.traceId) out.push(lane.traceId);
+  }
+  return out.join(',');
+}
+
+/** N5: the eye with the lanes named in `held` (eyeLanesHeld) held. */
+export function withLanesHeld(eye: EyeConfig, held: string): EyeConfig {
+  if (!held || !eye.lanes) return eye;
+  const ids = new Set(held.split(','));
+  return { ...eye, lanes: eye.lanes.map((l) => (ids.has(l.traceId) ? { ...l, hold: true } : l)) };
+}

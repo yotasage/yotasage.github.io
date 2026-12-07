@@ -18,7 +18,7 @@ import { usePlotterCommands } from './usePlotterCommands';
 import { useClockTime } from './useClockTime';
 import type { XTimeAxis } from '../../lib/plotter/clock';
 import type { SiteShade } from '../../lib/plotter/types';
-import { eyeFoldHeld, eyeTraceOf } from '../../lib/plotter/eyeHold';
+import { eyeFoldHeld, eyeLanesHeld, eyeTraceOf, withLanesHeld } from '../../lib/plotter/eyeHold';
 
 /**
  * Everything the plotter's regions wire to (U1a): the data host, the session (document, view, undo), the page's UI
@@ -39,7 +39,13 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   // O2d: while the eye's UI is measured the core draws the eye without folding the trace (eyeHold.ts); the same
   // object while nothing changes, so the document is not posted again.
   const held = eyeFoldHeld(sess.figure, eyeTraceOf(resolvedTraces, sess.figure)?.config.id ?? null);
-  const hostFigure = useMemo(() => (held ? { ...sess.figure, eye: { ...sess.figure.eye, hold: true } } : sess.figure), [held, sess.figure]);
+  // N5: each eye lane after the first is held the same way while its own UI is measured.
+  const lanesHeld = eyeLanesHeld(resolvedTraces, sess.figure);
+  const hostFigure = useMemo(() => {
+    if (!held && !lanesHeld) return sess.figure;
+    const eye = withLanesHeld(sess.figure.eye, lanesHeld);
+    return { ...sess.figure, eye: held ? { ...eye, hold: true } : eye };
+  }, [held, lanesHeld, sess.figure]);
   // O4b: the day marks' weekdays in the page's language (here for the page's own scenes, in the worker by the doc).
   const lang = locale === 'nb' ? 'nb' : 'en';
   setDayMarkLang(lang);

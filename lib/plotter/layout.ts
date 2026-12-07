@@ -14,6 +14,9 @@ import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLab
 import { CursorState, EyeConfig, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
 import { cachedEyeFold, eyeFoldNow, type EyeFold, type EyeImageWant } from './worker/eyeFold';
 import { mapPxToValue, mapValueToPx, pickModeTrace } from './layoutMap';
+import { pickModeTraces } from './modeTraces';
+import { sharedHistograms, type HistTrace } from './histMulti';
+import { eyeLanesLayout, type EyeLane } from './eyeLanes';
 
 export { formatTickValue, type TickMark } from './ticks';
 // O4c: the pixel mapping and the mode's trace live in layoutMap.ts, so the page (which needs only these) does not load
@@ -48,6 +51,12 @@ export interface SubplotRect<T extends TraceInfo = ResolvedTrace> {
   yLeftLabelRaw?: string;
   yRightLabelRaw?: string;
   fftXDomain?: AxisDomain | null;
+  /** N5: a lane's own X axis (the eye's lanes, eyeLanes.ts); absent: the figure's `xDomain`. */
+  xDomain?: AxisDomain;
+  xLabel?: string;
+  xLabelRaw?: string;
+  /** N5: the eye lane's settings and fold (several eye lanes only; not in snapshots). */
+  eyeLane?: EyeLane;
 }
 
 /** A layout; the page's (P3c3b) holds `PageTrace`s, which have no samples. */
@@ -67,6 +76,8 @@ export interface PlotLayout<T extends TraceInfo = ResolvedTrace> {
   /** `xLabel` before the SI prefix of the ticks went in (U4a); absent when equal. */
   xLabelRaw?: string;
   cachedHistogram?: HistogramData | null;
+  /** N5: several traces' histograms on shared bins with their statistics (two or more traces chosen), else absent. */
+  cachedHistograms?: HistTrace[] | null;
   /** The eye's fold (eyeFold.ts; null while it is held, being made, or in a snapshot, which keeps the metrics only). */
   cachedEye?: { fold: EyeFold | null; metrics: EyeMetrics | null } | null;
   cachedMiniFft?: MiniFftResult | null;
@@ -98,6 +109,19 @@ export interface EyeLayoutOptions {
  * Results computed from a trace's arrays (histogram, eye, mini FFT) per (x, y, settings), so a layout per pan
  * frame reads them instead of recomputing; the entries go with the arrays.
  */
+/** N5: the last shared histogram (by the traces' arrays and the settings). */
+let histMemo: { ys: Float64Array[]; key: string; value: HistTrace[] | null } | null = null;
+
+function sharedHistMemo(traces: ResolvedTrace[], bins: number, density: boolean): HistTrace[] | null {
+  const ys = traces.map((t) => t.y);
+  const key = `${traces.map((t) => t.config.id).join('|')}|${bins}|${density}`;
+  if (histMemo && histMemo.key === key && histMemo.ys.length === ys.length && histMemo.ys.every((y, i) => y === ys[i])) return histMemo.value;
+  // A channel's times are finite, so only bare arrays have their X read (histMulti.ts `histStats`).
+  const value = sharedHistograms(traces.map((t) => ({ id: t.config.id, x: t.axis ? null : t.x, y: t.y })), bins, density);
+  histMemo = { ys, key, value };
+  return value;
+}
+
 const DATA_MEMO = new WeakMap<Float64Array, Map<string, { x: Float64Array; value: unknown }>>();
 
 function memoOnData<T>(x: Float64Array, y: Float64Array, key: string, run: () => T): T {
@@ -382,10 +406,56 @@ export function computePlotLayout(
   const xLog = figure.xScale === 'log' && !isHistogram && !isEye && !isXY;
   let xLabel = figure.xLabel;
   let cachedHistogram: HistogramData | null = null;
+  let cachedHistograms: HistTrace[] | null = null;
   let cachedEye: { fold: EyeFold | null; metrics: EyeMetrics | null } | null = null;
   let eyeNeeds: EyeNeeds | null = null;
 
-  if (isHistogram && visible.length > 0) {
+  const modeTraces = isHistogram || isEye ? pickModeTraces(visible, figure) : [];
+  if (isEye && modeTraces.length > 1) {
+    // N5: one lane per trace, each with its own X axis (eyeLanes.ts).
+    const lanes = eyeLanesLayout({
+      lanes: modeTraces,
+      figure,
+      width,
+      height,
+      margins: { left: marginLeft, right: marginRight, top: marginTop, bottom: marginBottom },
+      tickFont: tickFontPx(figure.fontSize),
+      async: !!opts.eyeAsync,
+      domain: buildDomain,
+    });
+    return {
+      width,
+      height,
+      marginLeft,
+      marginRight,
+      marginTop,
+      marginBottom,
+      xDomain: lanes.xDomain,
+      subplots: lanes.subplots,
+      isHistogram,
+      isEye,
+      isXY,
+      xLabel: lanes.xLabel,
+      ...(lanes.xLabelRaw !== undefined ? { xLabelRaw: lanes.xLabelRaw } : {}),
+      cachedHistogram: null,
+      cachedEye: lanes.cachedEye,
+      cachedMiniFft: null,
+      ...(lanes.eyeNeeds ? { eyeNeeds: lanes.eyeNeeds } : {}),
+    };
+  }
+  if (isHistogram && modeTraces.length > 1) {
+    // N5: every chosen trace on the same bins over the union of their ranges (histMulti.ts).
+    cachedHistograms = sharedHistMemo(modeTraces, figure.histogram.bins, figure.histogram.density);
+    cachedHistogram = cachedHistograms?.[0]?.data ?? null;
+    if (cachedHistogram) {
+      dataXMin = cachedHistogram.edges[0];
+      dataXMax = cachedHistogram.edges[cachedHistogram.edges.length - 1];
+    }
+    const units = new Set(modeTraces.map((t) => t.config.unit ?? ''));
+    const names = modeTraces.map((t) => t.config.label).join(', ');
+    const unit = units.size === 1 ? [...units][0] : '';
+    xLabel = unit ? `${names} [${unit}]` : names;
+  } else if (isHistogram && visible.length > 0) {
     const hy = visible[0].y;
     cachedHistogram = memoOnData(hy, hy, `hist|${figure.histogram.bins}|${figure.histogram.density}`, () =>
       computeHistogram(hy, figure.histogram.bins, figure.histogram.density)
@@ -519,7 +589,9 @@ export function computePlotLayout(
     if (isHistogram && subTraces.length > 0) {
       const hist = cachedHistogram ?? computeHistogram(subTraces[0].y, figure.histogram.bins, figure.histogram.density);
       yLMin = 0;
-      yLMax = hist ? Math.max(...hist.heights, 1e-6) * 1.12 : 1;
+      let top = hist ? Math.max(...hist.heights, 1e-6) : 1e-6;
+      for (const h of cachedHistograms ?? []) top = Math.max(top, ...h.data.heights);
+      yLMax = hist ? top * 1.12 : 1;
     } else if (isEye && subTraces.length > 0) {
       // The folded values' range (kept with the fold); none while it is held or being made.
       const fold = cachedEye?.fold;
@@ -719,6 +791,7 @@ export function computePlotLayout(
     xLabel,
     ...(xLabel !== xLabelRaw ? { xLabelRaw } : {}),
     cachedHistogram,
+    ...(cachedHistograms ? { cachedHistograms } : {}),
     cachedEye,
     cachedMiniFft,
     ...(eyeNeeds ? { eyeNeeds } : {}),

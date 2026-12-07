@@ -1,0 +1,98 @@
+/* N5: several traces in Histogram and Eye: the dock's per-trace table and the eye lanes' boxes and notes. */
+
+.box {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  margin: 0.2rem 0 0.75rem;
+  min-width: 0;
+}
+
+.title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--pl-ink);
+  margin: 0 0 0.35rem;
+}
+
+.scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 100%;
+}
+
+.table th,
+.table td {
+  padding: 0.2rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.table thead th {
+  font-weight: 600;
+  color: var(--pl-muted);
+}
+
+.table tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.table tbody td[colspan] {
+  text-align: left;
+  white-space: normal;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+}
+
+.note {
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
+  color: var(--pl-muted);
+  line-height: 1.4;
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pass,
+.fail {
+  font-weight: 700;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  color: var(--pl-on-accent);
+}
+
+.pass {
+  background: var(--pl-good);
+}
+
+.fail {
+  background: var(--pl-bad);
+}
+
+/* A lane's busy note: centred on its lane (the inline left and top), narrower than the plot's. */
+.laneBusy {
+  width: min(18rem, 46vw);
+}

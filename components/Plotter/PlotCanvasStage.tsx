@@ -36,7 +36,8 @@ import styles from '../../styles/Plotter.module.css';
 import studio from '../../styles/PlotterStudio.module.css';
 import type { AxisPopoverState } from './AxisPopover';
 import type { CanvasMenuState } from './CanvasContextMenu';
-import { AxisPopover, CanvasContextMenu, ClockChip, EyeUiStage, LayoutChip, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
+import type { LaneBox } from './EyeLanesStage';
+import { AxisPopover, CanvasContextMenu, ClockChip, EyeLanesStage, EyeUiStage, LayoutChip, FloatingSelectionBar, ItemTextEditor, MeasureChips, preloadItemTextEditor } from './lazy';
 import type { ChipBox } from './MeasureChips';
 import type { ClockControls } from './useClockTime';
 import type { AlignControls } from './useAlign';
@@ -192,6 +193,8 @@ export default function PlotCanvasStage({
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [chipBox, setChipBox] = useState<ChipBox | null>(null);
+  // N5: the eye's lanes when there are several (each lane's chips and busy note sit in its own box).
+  const [eyeLaneBoxes, setEyeLaneBoxes] = useState<LaneBox[] | null>(null);
   const hoverSamplesRef = useRef<ReadonlyArray<{ traceId: string; y: number; digitalValue?: string }> | null>(null);
   const layoutRef = useRef<PlotLayout<PageTrace> | null>(null);
   const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
@@ -401,6 +404,8 @@ export default function PlotCanvasStage({
       const lane = lanes[lanes.length - 1];
       const box = lane ? { left: lane.x, bottom: lane.y + lane.height, width: lane.width } : null;
       setChipBox((prev) => (prev && box && prev.left === box.left && prev.bottom === box.bottom && prev.width === box.width) || prev === box ? prev : box);
+      const eb = layout.isEye && lanes.length > 1 ? lanes.map((sp) => ({ left: sp.x, top: sp.y, bottom: sp.y + sp.height, width: sp.width, traceId: sp.traces[0]?.config.id ?? null })) : null;
+      setEyeLaneBoxes((prev) => (JSON.stringify(prev) === JSON.stringify(eb) ? prev : eb));
     });
     return () => plotHost.setPresenter(null);
   }, [plotHost]);
@@ -727,7 +732,11 @@ export default function PlotCanvasStage({
 
             {/* O2c: the eye's measured unit interval, its busy note and its chips (Eye mode only) */}
             {figure.mode === 'eye' && (
-              <EyeUiStage plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} box={chipBox} onAmendFigure={onAmendFigure} onUpdateFigure={onUpdateFigure} onOpen={onOpenMeasure} />
+              <EyeUiStage plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} box={eyeLaneBoxes?.[0] ?? chipBox} onAmendFigure={onAmendFigure} onUpdateFigure={onUpdateFigure} onOpen={onOpenMeasure} />
+            )}
+            {/* N5: the eye's other lanes (their measured UI, busy notes and chips) */}
+            {figure.mode === 'eye' && (figure.eye.lanes?.length ?? 0) > 0 && (
+              <EyeLanesStage plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} boxes={eyeLaneBoxes ?? []} onAmendFigure={onAmendFigure} onOpen={onOpenMeasure} />
             )}
 
             {/* Quick Axis Popover */}

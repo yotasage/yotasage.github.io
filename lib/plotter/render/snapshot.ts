@@ -12,12 +12,12 @@ import type { EyeMetrics, TraceInfo } from '../types';
 
 export const LAYOUT_SNAPSHOT_VERSION = 1;
 
-export interface SubplotSnapshot extends Omit<SubplotRect, 'traces'> {
+export interface SubplotSnapshot extends Omit<SubplotRect, 'traces' | 'eyeLane'> {
   traceIds: string[];
 }
 
 export interface LayoutSnapshot
-  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedEye' | 'cachedMiniFft' | 'eyeNeeds'> {
+  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedHistograms' | 'cachedEye' | 'cachedMiniFft' | 'eyeNeeds'> {
   v: typeof LAYOUT_SNAPSHOT_VERSION;
   subplots: SubplotSnapshot[];
   histogram: HistogramData | null;
@@ -65,6 +65,10 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
       if (s.yLeftLabelRaw !== undefined) out.yLeftLabelRaw = s.yLeftLabelRaw;
       if (s.yRightLabelRaw !== undefined) out.yRightLabelRaw = s.yRightLabelRaw;
       if (s.fftXDomain !== undefined) out.fftXDomain = s.fftXDomain ? domainCopy(s.fftXDomain) : null;
+      // N5: an eye lane's own X axis.
+      if (s.xDomain) out.xDomain = domainCopy(s.xDomain);
+      if (s.xLabel !== undefined) out.xLabel = s.xLabel;
+      if (s.xLabelRaw !== undefined) out.xLabelRaw = s.xLabelRaw;
       return out;
     }),
     isHistogram: layout.isHistogram,

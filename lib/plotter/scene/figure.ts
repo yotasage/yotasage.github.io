@@ -16,8 +16,10 @@ import { type DayMark, dayMarks } from '../dayMarks';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
 import { traceLength, traceSampleAt, traceXf } from '../traceData';
+import type { HistStats } from '../histMulti';
 import type {
   CursorState,
+  EyeConfig,
   EyeMetrics,
   FigureConfig,
   LineStyle,
@@ -135,6 +137,11 @@ export interface SceneHistogram {
   density: boolean;
   gaussian: boolean;
   gaussianColor: string;
+  /**
+   * N5: several traces (two or more chosen): each on the shared bins, drawn translucent in its colour with its mean
+   * and ±σ (σ and mean as `computeStats`, histMulti.ts); `series` and `data` are then the first's.
+   */
+  multi?: { series: SceneSeries; data: HistogramData; stats: HistStats }[];
 }
 
 export interface SceneEye {
@@ -152,6 +159,8 @@ export interface SceneEye {
   palette: NonNullable<FigureConfig['eye']['palette']>;
   mask: EyeMaskResult | null;
   threshold: number | null;
+  /** N5: the lane's eye settings (its own UI, offset and span with several lanes; the figure's otherwise). */
+  config: EyeConfig;
   /** O2c: the mask badge's words, font and box (eyeBadge.ts: clear of the legend); null without a drawn mask. */
   badge: { text: string; font: SceneFont; box: Box } | null;
 }
@@ -177,6 +186,8 @@ export interface SceneSubplot {
   yRight: SceneAxis | null;
   /** The lowest time lane carries the X ticks and label. */
   xAxis: boolean;
+  /** N5: the lane's own X axis (each eye lane); absent: the figure's `x`. */
+  xOwn?: SceneAxis;
   series: SceneSeries[];
   /** What the lane shows: the series in the figure's mode, or the histogram, eye or X-Y view of them. */
   content: 'series' | 'histogram' | 'eye' | 'xy' | 'digital' | 'inset';
@@ -409,7 +420,10 @@ export function buildFigure(
       yRight: sub.yRight
         ? { side: 'right', domain: sub.yRight, label: sub.yRightLabel, labelRaw: sub.yRightLabelRaw ?? sub.yRightLabel, showTicks: showYTicks, showLabel: showYLabel, color: rightColor }
         : null,
-      xAxis: idx === lastTime && sub.kind !== 'fft',
+      xAxis: (idx === lastTime || !!sub.xDomain) && sub.kind !== 'fft',
+      ...(sub.xDomain
+        ? { xOwn: { side: 'bottom' as const, domain: sub.xDomain, label: sub.xLabel ?? layout.xLabel, labelRaw: sub.xLabelRaw ?? sub.xLabel ?? layout.xLabel, showTicks: showXTicks, showLabel: showXLabel, color: null } }
+        : {}),
       series,
       content: sub.kind === 'digital' ? 'digital' : sub.kind === 'fft' ? 'inset' : 'series',
       spans: analog ? figure.spans.filter((sp) => sp.subplot === sub.index && !sp.followCursors) : [],
@@ -444,12 +458,22 @@ export function buildFigure(
       const hist = layout.cachedHistogram ?? computeHistogram(tr.trace.y, figure.histogram.bins, figure.histogram.density);
       if (hist) {
         s.histogram = { series: tr, data: hist, density: figure.histogram.density, gaussian: Boolean(figure.histogram.showGaussianFit), gaussianColor: theme.cursorA };
+        const multi = layout.cachedHistograms;
+        if (multi && multi.length > 1) {
+          s.histogram.multi = multi.flatMap((h) => {
+            const se = series.find((x) => x.id === h.id);
+            return se ? [{ series: se, data: h.data, stats: h.stats }] : [];
+          });
+        }
       }
     } else if (layout.isEye && series.length > 0) {
       s.content = 'eye';
       const tr = series[0];
-      const eye = figure.eye;
-      const fold = layout.cachedEye?.fold ?? null;
+      // N5: an eye lane has its own settings and fold (eyeLanes.ts); one eye has the figure's.
+      const lane = sub.eyeLane;
+      const eye = lane?.eye ?? figure.eye;
+      const fold = lane ? lane.fold : (layout.cachedEye?.fold ?? null);
+      const xd = sub.xDomain ?? layout.xDomain;
       const persistence = (eye.renderStyle ?? 'persistence') === 'persistence';
       const palette = eye.palette ?? 'phosphor';
       let mask: EyeMaskResult | null = null;
@@ -459,8 +483,8 @@ export function buildFigure(
         const want: EyeImageWant | null =
           persistence && size.images !== false && fold.folded.count > 0 && sub.yLeft
             ? {
-                xMin: layout.xDomain.min,
-                xMax: layout.xDomain.max,
+                xMin: xd.min,
+                xMax: xd.max,
                 yMin: sub.yLeft.min,
                 yMax: sub.yLeft.max,
                 width: Math.max(64, Math.min(900, Math.round(sub.width))),
@@ -474,7 +498,7 @@ export function buildFigure(
           mask = m ?? null;
           const exact = want ? cachedEyeImage(fold, want) : null;
           image = exact ?? (want ? lastEyeImage(fold, palette) : null);
-          if (m === undefined || (want && !exact)) {
+          if (!layout.eyeNeeds && (m === undefined || (want && !exact))) {
             layout.eyeNeeds = { trace: tr.trace, eye, fold: false, mask: m === undefined, image: want && !exact ? want : null };
           }
         } else {
@@ -491,6 +515,7 @@ export function buildFigure(
         palette,
         mask,
         threshold: eye.threshold,
+        config: eye,
         badge: null,
       };
     } else if (layout.isXY && series.length >= 2) {

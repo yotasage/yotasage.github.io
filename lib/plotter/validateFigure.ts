@@ -10,10 +10,12 @@ import { FALLBACK_COLOUR } from './colour';
 import { DEFAULT_LEGEND_POSITION, normalizeLegendPosition } from './legend';
 import { createBaseFigure } from './presets';
 import { X_TIME_AXES } from './clock';
+import { MAX_MODE_TRACES } from './modeTraces';
 import type {
   CurveFitModel,
   CursorSnapMode,
   CursorState,
+  EyeLaneConfig,
   EyePaletteId,
   EyeUiFrom,
   EyeRenderStyle,
@@ -336,6 +338,28 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
     putter(f.eye.mask)('place', c.optPick(`${p}.eye.mask.place`, own(mask, 'place'), ['centre', 'opening'] as const));
   }
   putter(f.histogram)('traceId', c.optRef(`${p}.histogram.traceId`, own(hist, 'traceId')));
+  // N5: more traces in the histogram and eye lanes (a figure saved before N5 has neither: one trace, as before).
+  const more = [...new Set(c.list(`${p}.histogram.moreTraceIds`, own(hist, 'moreTraceIds'), MAX_MODE_TRACES - 1, (x, q) => c.id(q, x)))].filter((id) => id !== f.histogram.traceId);
+  if (more.length > 0) f.histogram.moreTraceIds = more;
+  const seen = new Set<string>(f.eye.traceId ? [f.eye.traceId] : []);
+  const lanes = c.list(`${p}.eye.lanes`, own(eye, 'lanes'), MAX_MODE_TRACES - 1, (x, q) => {
+    const lo = c.obj(q, x);
+    const id = lo ? c.id(`${q}.traceId`, own(lo, 'traceId')) : null;
+    if (!lo || !id || seen.has(id)) return null;
+    seen.add(id);
+    const lane: EyeLaneConfig = {
+      traceId: id,
+      uiPeriod: c.num(`${q}.uiPeriod`, own(lo, 'uiPeriod'), f.eye.uiPeriod, Number.MIN_VALUE),
+      triggerOffset: c.num(`${q}.triggerOffset`, own(lo, 'triggerOffset'), 0),
+      uiSpan: c.num(`${q}.uiSpan`, own(lo, 'uiSpan'), f.eye.uiSpan, 0.01, 64),
+    };
+    const putLane = putter(lane);
+    putLane('uiFrom', c.optPick(`${q}.uiFrom`, own(lo, 'uiFrom'), EYE_UI_FROM));
+    putLane('uiTraceId', c.optRef(`${q}.uiTraceId`, own(lo, 'uiTraceId')));
+    if (opts.hold && own(lo, 'hold') === true) lane.hold = true;
+    return lane;
+  });
+  if (lanes.length > 0) f.eye.lanes = lanes;
   const putReg = putter(f.regression);
   putReg('model', c.optPick(`${p}.regression.model`, own(reg, 'model'), FIT_MODELS));
   putReg('showResiduals', c.optBool(`${p}.regression.showResiduals`, own(reg, 'showResiduals')));
