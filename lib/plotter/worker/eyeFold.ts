@@ -21,7 +21,7 @@ import type { Steps } from '../scene/steps';
 import type { EyeConfig, EyeMetrics, EyePaletteId, ResolvedTrace } from '../types';
 import { copiesToMake, samplesOf, timesOf } from './copies';
 import { drain, reportProgress, scaledProgress, setProgressSink, sliceStep, type Sl } from './sliced';
-import { eyeDiagramSl, eyeMaskSl, eyeOpeningOf, type FoldedEye } from './slicedMeasure';
+import { eyeDiagramSl, eyeMaskSl, eyeOpeningOf, type FoldedEye } from './slicedEye';
 
 /** A folded eye with its metrics and the range of its values. */
 export interface EyeFold {

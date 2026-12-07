@@ -6,7 +6,8 @@
  */
 
 import { formatDigitalValue } from '../../waveforms/vcd';
-import { PlotLayout, SubplotRect, mapPxToValue, mapValueToPx } from '../layout';
+import type { PlotLayout, SubplotRect } from '../layout';
+import { mapPxToValue, mapValueToPx } from '../layoutMap';
 import { traceLength, traceNearestIndex, traceSampleAt, traceTimeAt, traceValueAt } from '../traceData';
 import type { CursorSnapMode, ResolvedTrace, TraceInfo } from '../types';
 

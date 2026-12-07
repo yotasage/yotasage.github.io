@@ -13,8 +13,12 @@ import { clockOrigin, hasClock } from './clock';
 import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
 import { CursorState, EyeConfig, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
 import { cachedEyeFold, eyeFoldNow, type EyeFold, type EyeImageWant } from './worker/eyeFold';
+import { mapPxToValue, mapValueToPx, pickModeTrace } from './layoutMap';
 
 export { formatTickValue, type TickMark } from './ticks';
+// O4c: the pixel mapping and the mode's trace live in layoutMap.ts, so the page (which needs only these) does not load
+// the layout and what it computes with (the eye fold, the histogram, the mini FFT).
+export { mapPxToValue, mapValueToPx, pickModeTrace };
 
 export interface AxisDomain {
   min: number;
@@ -223,31 +227,6 @@ export function buildRemappedTicks(
   };
 }
 
-export function mapValueToPx(val: number, domain: AxisDomain, startPx: number, sizePx: number, invert = false): number {
-  let frac: number;
-  if (domain.log) {
-    const lo = Math.log10(Math.max(domain.min, 1e-18));
-    const hi = Math.log10(Math.max(domain.max, domain.min * 1.01, 1e-17));
-    const v = Math.log10(Math.max(val, 1e-18));
-    frac = hi > lo ? (v - lo) / (hi - lo) : 0.5;
-  } else {
-    const span = domain.max - domain.min;
-    frac = span > 0 ? (val - domain.min) / span : 0.5;
-  }
-  return invert ? startPx + (1 - frac) * sizePx : startPx + frac * sizePx;
-}
-
-export function mapPxToValue(px: number, domain: AxisDomain, startPx: number, sizePx: number, invert = false): number {
-  const rawFrac = sizePx > 0 ? (px - startPx) / sizePx : 0;
-  const frac = invert ? 1 - rawFrac : rawFrac;
-  if (domain.log) {
-    const lo = Math.log10(Math.max(domain.min, 1e-18));
-    const hi = Math.log10(Math.max(domain.max, domain.min * 1.01, 1e-17));
-    return Math.pow(10, lo + frac * (hi - lo));
-  }
-  return domain.min + frac * (domain.max - domain.min);
-}
-
 /**
  * Envelope min/max decimation of bare arrays (exports of derived data, tests): `drawSeries` over a sampled axis,
  * exact at every column edge. Page traces use `traceSeries` (`traceData.ts`), which needs no copies.
@@ -319,21 +298,6 @@ export function applyPartialLimits(
   const hi = pMax !== null && Number.isFinite(pMax) ? pMax : autoMax;
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return null;
   return [lo, hi];
-}
-
-/**
- * The trace Histogram or Eye mode draws (F15): the figure's chosen trace when it is visible, else the first visible
- * one. `null` in other modes or when nothing is visible.
- */
-export function pickModeTrace<T extends { config: { id: string; visible: boolean } }>(
-  traces: readonly T[],
-  figure: Pick<FigureConfig, 'mode' | 'histogram' | 'eye'>
-): T | null {
-  const chosen =
-    figure.mode === 'histogram' ? figure.histogram.traceId : figure.mode === 'eye' ? figure.eye.traceId : undefined;
-  if (chosen === undefined) return null;
-  const visible = traces.filter((t) => t.config.visible);
-  return (chosen ? visible.find((t) => t.config.id === chosen) : undefined) ?? visible[0] ?? null;
 }
 
 /** Compute complete multi-subplot layout with exact domains and pixel boxes. */

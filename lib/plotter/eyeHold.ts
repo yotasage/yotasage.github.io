@@ -8,7 +8,7 @@
  * Small and framework-free, so the page's first load can use it (eyeUi.ts and edges.ts load with the eye).
  */
 
-import { pickModeTrace } from './layout';
+import { pickModeTrace } from './layoutMap';
 import type { EyeConfig, FigureConfig } from './types';
 
 /**

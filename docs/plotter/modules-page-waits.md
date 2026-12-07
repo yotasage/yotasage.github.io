@@ -16,10 +16,11 @@ How each job counts its progress, the registry's API for O3b/O3c and the timings
   (the rate since the first report, else since the start; counted down from the last report; null before
   `ESTIMATE_AFTER_MS` = 1 s, without a count, or before 400 ms and 2 % since the first report), `roundTimeLeft`
   (whole seconds under 10 s, 5 s steps under 45 s, "under a minute", whole minutes), `estimateTimeLeft`.
-- [lib/ui/i18n/plotterWaits.ts](../../lib/ui/i18n/plotterWaits.ts) (O3a): EN and NB together, registered at once by
+- [lib/ui/i18n/plotterWaits.ts](../../lib/ui/i18n/plotterWaits.ts) (O3a): English, registered at once by
   `lib/ui/i18nRegister/plotter.ts`: `plotter.wait.kind.<kind>` (every analysis kind, `formula`, `slice`, `eyeFold`,
   `other`), `plotter.wait.model.<model>`, the status item's words, "Cancelled: …" / "Run again", and `plotter.job.*`
-  (moved from plotterEdges.ts).
+  (moved from plotterEdges.ts). Norwegian in `plotterWaitsNb.ts`, and the clock words' (`plotterClock.ts`, O4a) in
+  `plotterClockNb.ts`, loaded with the plotter's other Norwegian only when Norwegian is chosen (O4c).
 
 ## Page
 

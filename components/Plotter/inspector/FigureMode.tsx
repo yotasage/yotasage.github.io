@@ -12,7 +12,7 @@ import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import { useI18n } from '../../../lib/ui/i18n';
 import { modeSettingGroups } from '../../../lib/plotter/inspectorState';
-import { pickModeTrace } from '../../../lib/plotter/layout';
+import { pickModeTrace } from '../../../lib/plotter/layoutMap';
 import {
   formatEng,
   parseEngNumber,

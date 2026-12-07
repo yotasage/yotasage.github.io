@@ -11,7 +11,7 @@ import {
   SnappedPoint,
   findSubplotAtPx,
 } from '../../lib/plotter/interaction';
-import { PlotLayout } from '../../lib/plotter/layout';
+import type { PlotLayout } from '../../lib/plotter/layout';
 import {
   ArrowDraft,
   CanvasOverlayState,

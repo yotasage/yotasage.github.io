@@ -14,7 +14,8 @@ import {
   resolveCursorSample,
   resolveSpanBounds,
 } from './interaction';
-import { PlotLayout, mapValueToPx } from './layout';
+import type { PlotLayout } from './layout';
+import { mapValueToPx } from './layoutMap';
 import { MONO_FONT, roundedRectPath } from './render/ctx';
 import {
   type SiteShade,

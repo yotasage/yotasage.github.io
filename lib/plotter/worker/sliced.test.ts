@@ -21,7 +21,8 @@ import { DataCore } from './core';
 import { PROTOCOL_VERSION as v, type AnalysisKey, type Reply } from './protocol';
 import { countEdges, edgesSl, type EdgeOptions } from '../edges';
 import { quantilesSl, selectKthSl, setSliceStep, type Sl } from './sliced';
-import { delaySl, eyeDiagramSl, eyeMaskSl, measurementsSl, segmentsOf } from './slicedMeasure';
+import { eyeDiagramSl, eyeMaskSl, segmentsOf } from './slicedEye';
+import { delaySl, measurementsSl } from './slicedMeasure';
 import { scientificFitSl, statsSl } from './slicedStats';
 import { timedMessage, timedRetry } from './timingTest';
 

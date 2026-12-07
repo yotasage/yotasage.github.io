@@ -6,7 +6,8 @@
  * position and otherwise asks and waits.
  */
 import { findSubplotAtPx, hitTestAxisStrip, type SnappedPoint } from '../../lib/plotter/interaction';
-import { type PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
+import type { PlotLayout } from '../../lib/plotter/layout';
+import { mapPxToValue } from '../../lib/plotter/layoutMap';
 import { type CursorSnapMode, type FigureConfig, type PlotMarker } from '../../lib/plotter/types';
 import type { Reply, SnapAnswer } from '../../lib/plotter/worker/protocol';
 import type { PlotHostLink } from './usePlotHost';

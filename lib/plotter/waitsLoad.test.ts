@@ -9,7 +9,8 @@ import { bytesText, countText, countWords, waitWhatText } from '../../components
 import { FileLoader } from '../../components/Plotter/fileLoad';
 import type { TFunc } from '../ui/i18n';
 import { en as shellEn } from '../ui/i18n/plotterShell';
-import { en as waitsEn, nb as waitsNb } from '../ui/i18n/plotterWaits';
+import { en as waitsEn } from '../ui/i18n/plotterWaits';
+import { nb as waitsNb } from '../ui/i18n/plotterWaitsNb';
 import { fromWaveformDataset } from './data/dataset';
 import { delimitedCutSteps } from './exportSteps';
 import { countItems, itemsCounted } from './scene/stepsProgress';
