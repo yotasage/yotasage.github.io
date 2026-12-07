@@ -55,7 +55,8 @@ faster to a right answer and shows more:
   the site already has, `^2.11.1` in package.json: confirmed by L0).
 - **Site rules:** `components/PageHead.tsx`, the home link, the site footer, a home card (`lib/ui/toolCatalog.ts`) with
   an icon (`components/Home/ToolIcon.tsx`), an Open Graph image in `public/og/`, EN/NB text with parity
-  (`check:repo`), the site's themes (Light, Dark, High Contrast), phone width.
+  (`check:repo`), the site's themes (Light, Dark, High Contrast), phone width. The look is the plotter's studio
+  design language, not Design System v2 (D14, owner, 2026-12-07).
 - **Text in EN and NB** in `lib/ui/i18n/inl*.ts`, split into parts before any reaches 40 kB.
 - **Size.** No file over 40 kB, docs included.
 - **Where things go.** `lib/inl/` (framework-free engine), `lib/inl/worker/` (worker and protocol),
@@ -67,7 +68,8 @@ faster to a right answer and shows more:
   searched for (no listing of OneDrive folders: read `A0.CSV`, `B0.CSV` and, when they exist, `A1.CSV`, `B1.CSV`, …
   by name). Generated fixtures (`lib/inl/synth.ts`) are the required set; the owner's files are an extra that the
   harness skips with a note where they are missing.
-- **Ports.** Dev `3000` (CLAUDE.md); the harness's `next start` uses `3028` (3020–3027 are taken).
+- **Ports.** Dev `3000` (CLAUDE.md); the harness's `next start` uses `3028` (3020–3027 are taken; the FFT plan's
+  harness uses 3029 and its dev server 3030).
 - **Commits.** One per step on `inl-dnl`, explicit paths, no push, one paragraph of tagged sentences (`ADDED:`,
   `CHANGED:`, `FIXED:`, `REMOVED:`, `UPDATED:`), ending with the Co-Authored-By line.
 - **The owner does not review code or run checks.** Quality comes from tests against known answers (synthetic logs
@@ -83,6 +85,9 @@ faster to a right answer and shows more:
 | Q2 | Does the test script write a code log? | **No** | D6: code inference by level order is the main path; a time → code file moves to L12 |
 | Q3 | Is the DMM on a fixed range? | **Auto range**; `Overrange` marks readings taken while the signal changed too fast | D11 stays (flagged readings left out by default); flags are edge hints (D7) |
 | — | (owner's own finding) B's meter clock runs about 8 h 03 min ahead of A's | Confirmed by L0: 8 h 02 min 53 s, +1.8 ppm (test-files.md) | D19 (clock offset per log, automatic, shown, editable), R12; L3, L6 |
+| — | (owner, later the same day) "A and B was logging at the exact same time, so we would have to try to compensate for the time difference somehow" | L0: from 15:15:45 (A clock) they did; B started 973 readings after A, clocks 8 h 02 min 53 s apart, no rate difference that matters (+1.8 ± 0.7 ppm), no missed readings | D19 (offset, rate when the fit shows one, residual shown; header clocks with a typed offset as the fallback) |
+| — | (owner) The analyser uses the plotter's studio design language, not Design System v2 | Recorded | D14 Approved; design.md, ux.md, architecture.md §1, L6 |
+| — | (owner) Shared DSP: the FFT plan's `lib/dsp/` (sine fit, tone metrics) | Recorded | L11 uses it once on main |
 
 ## Phases and status
 

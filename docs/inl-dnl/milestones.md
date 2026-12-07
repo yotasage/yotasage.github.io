@@ -117,7 +117,8 @@ the differential, the clock offset, the common mode, drift between runs) and any
 ## L6 Page shell and data
 
 Route, `PageHead`, home link, home card and icon, OG image (`public/og/inl-dnl.png`), status note at the top (honest,
-kind, brief), EN/NB words, everything architecture.md §6 lists for check:repo. Moves `fontCss`/`SceneFont` from
+kind, brief), EN/NB words, the plotter's studio shell and tokens (D14, design.md: `styles/PlotterTokens.module.css`
+imported as it is, the reused and copied shell parts of architecture.md §1, the token check extended to `Inl*`), everything architecture.md §6 lists for check:repo. Moves `fontCss`/`SceneFont` from
 `lib/plotter/scene/figure.ts` to `scene/font.ts` (D12; the plotter's unit tests run). Open (picker, drop, paste), the example (D15), the logs panel (parts in order, continuation
 reasons, move/split/join, rename, colour, the clock offset chip of D19, the P/N pair of D18), the overview chart (envelope of the whole log, steps as bands, runs
 marked, flagged readings marked), the range (drag on the overview, typed clock times, whole log), exclusion ranges,
@@ -159,7 +160,9 @@ clearing it.
 
 ## L11 ADC tests
 
-Codes as input: code density with ramp or sine input (IEEE 1241, sine's arcsine correction, overdrive check),
+Codes as input: code density with ramp or sine input (IEEE 1241, sine's arcsine correction, overdrive check; the
+sine's amplitude and offset from the IEEE 1057 sine fit and tone metrics of `lib/dsp/`, made by the FFT plan, once it
+is on `main`: no new copies),
 stepped input with an input column and a code column (transition levels by interpolation), missing codes, DNL/INL
 from transition levels; synth ADC fixtures; page mode switch (DAC staircase / ADC histogram / ADC stepped).
 

@@ -143,12 +143,21 @@ A's, Measured). Method, O(E_A·E_B) on edge lists of a few hundred to a few thou
    interval. The peak bin is the offset if it holds at least 50 % of the smaller edge count and twice the votes of the
    next bin (Measured: 120 votes against 94; more decisive when the vote also requires the step signs to agree or
    oppose consistently, which a pair's mirror steps do).
-2. Refine: match each edge to the nearest edge of the other log within 5 intervals; the offset is the median of the
-   matched differences, and a least-squares line through them gives a rate (ppm) when the logs span more than a day.
-   Measured: 145 matches, median 28 973.002 s, +1.8 ppm (within the 1 s reading step; residual 0.37 s).
-3. Show it as a chip on the log ("B's clock is 8 h 02 min 53 s ahead of A's", with the rate when above 5 ppm),
+2. Refine: match each edge to the nearest edge of the other log within 5 intervals and fit t_B = a + b·t_A by least
+   squares over all matched pairs. Keep the rate b only when it is significant (|b − 1| > 3 standard errors) and
+   moves the alignment by more than half a reading over the log; else the offset alone (the median of the matched
+   differences). Show the residual in readings (rms and max); a residual above 1 reading rms is a warning (the logs
+   may not be the same staircase, or a meter skipped readings). Measured: 145 matches, a = 28 973.08 s, b − 1 =
+   +1.8 ± 0.7 ppm, residuals 0.37 readings rms (0.91 max), offset only 0.38: offset only is kept.
+   **Fallback:** when edges cannot be matched (too few, no peak in the vote), use the header clocks (the logs' own
+   `timeOrigin`) with an offset the visitor types; the chip says "header clocks, typed offset".
+3. Show it as a chip on the log ("B's clock is 8 h 02 min 53 s ahead of A's", with the rate when kept and the
+   residual in readings),
    typed or dragged to change, undoable, with "no offset" as the way back (no forced modes). The offset is a property
    of the log (all its parts) and moves only its times for display and pairing, never its readings.
+
+A start delay between the meters needs nothing extra: it only changes which readings overlap. Measured: B started
+973 readings after A, which explains the 8 h 19 min 06 s between the header start times (test-files.md).
 
 Cross-correlating step patterns (the sign sequence of the steps) gives the same answer when the edges are regular,
 but the vote is simpler, needs no resampling and works for logs with different intervals.

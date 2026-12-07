@@ -121,10 +121,24 @@ half, so this half kept moving in the same direction from the start. These diffe
 in 1 s bins, have one clear peak: 120 votes at **B clock − A clock = 28 973 s = 8 h 02 min 53 s** (next best 94). With
 that offset, 145 of 145 B edges and 145 of 147 A edges coincide within 5 s; the 2 unmatched A edges (15:03:59 and
 15:04:38) are in A's warm-up before B's first reading. The matched edges differ by 28 973.000 … 28 974.002 s, median
-28 973.002 s; a linear fit gives +1.8 ppm (about +0.25 s over the 39 h, under the 1 s reading step; residual 0.37 s).
-On A's clock B's first reading is 2026-12-05 15:15:45 (16 min 13 s after A's first, 972 fewer readings) and its last
-2026-12-07 06:10:18 (A's last: 06:10:17). The owner's first look (8 h 02 min 53 s from the first edges, 8 h 02 min 54 s
-from the stop times) is confirmed. Both fast runs start at 15:16:51 on A's clock. 140 073 readings pair up within
+28 973.002 s.
+
+**Offset and rate from the data (fit t_B = a + b·t_A over all 145 edge pairs, 38.7 h apart):** a = 28 973.08 s,
+b − 1 = **+1.8 ± 0.7 ppm**; residuals 0.37 readings rms, 0.91 readings at most. The offset-only fit leaves 0.38
+readings rms: the rate changes the alignment by 0.25 s over the whole log, a quarter of a reading, so **no rate
+difference that matters is visible**; the edges, quantised to 1 s readings, cannot resolve it better. The reading
+numbers agree too: at every matched edge A's reading index minus B's is 973 (972 at a few edges late in the log).
+Both meters stamp exactly 1000 ms per reading on average (intervals 999–1000 ms, no gaps), so **no readings are
+missed** in either log.
+
+**The puzzle (header starts 8 h 19 min 06 s apart, edges 8 h 02 min 53 s apart, B has 972 fewer readings):** the
+difference, 8 h 19 min 06 s − 8 h 02 min 53 s = 973 s, is exactly the 973 readings A logged before B's first reading.
+So the data supports **a start delay**: B's logging started 16 min 13 s after A's (on A's clock B's first reading is
+2026-12-05 15:15:45, A's first 14:59:32), and both stopped together (B's last 06:10:18 on A's clock, A's last
+06:10:17; B has one reading after A's last, so 973 − 1 = 972 fewer). Not a rate difference (≤ 2 ppm), not missed
+readings. From 15:15:45 to the end the two meters did log at the same time, as the owner says, with clocks 8 h 02 min
+53 s apart. The owner's first look (8 h 02 min 53 s from the first edges, 8 h 02 min 54 s from the stop times) is
+confirmed. Both fast runs start at 15:16:51 on A's clock. 140 073 readings pair up within
 ±500 ms (median skew 0 ms).
 
 **Levels pair as k ↔ 63 − k**: whenever A is at level k (counted from the most negative), B is at level 63 − k, for
