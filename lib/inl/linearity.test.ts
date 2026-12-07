@@ -1,5 +1,5 @@
-// Step L4a of docs/inl-dnl/milestones.md: the linearity stage (D8, D9, D10, D18, D22) on hand-made tables and on
-// synthetic logs with a known INL and DNL.
+// Steps L4a and L4b of docs/inl-dnl/milestones.md: the linearity stage (D8, D9, D10, D18, D22, D23) on hand-made
+// tables and on synthetic logs with a known INL and DNL.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findLevels } from './levels';
@@ -41,24 +41,61 @@ function within3(t: LinearityTable, truth: LinearityTruth): { share: number; wor
 }
 
 const lvl = (code: number, value: number, u: number): PooledLevel => ({
-  code, value, u, uFrom: 'within', df: 10, seWithin: u, dfWithin: 10, seBetween: NaN, dfBetween: 0, runToRun: NaN, visits: 1, readings: 100, runs: 1,
+  code, value, u, uFrom: 'within', df: 10, k95: 2.228, uShape: u, shapeFrom: 'within', dfShape: 10, k95Shape: 2.228, seWithin: u, dfWithin: 10,
+  seBetween: NaN, dfBetween: 0, runToRun: NaN, visits: 1, readings: 100, runs: 1,
 });
 
-test('pooling (D8): weights, within and between, run to run with two visits', () => {
+test('pooling (D8, D23): weights, within-visit noise, the run-to-run term from two or more visits, t factors', () => {
   const one = poolLevel(3, [{ visit: 0, run: 0, n: 100, mean: 1, se: 1e-3 }], 'readings');
   assert.equal(one.value, 1);
   assert.equal(one.u, 1e-3);
-  assert.equal(one.uFrom, 'within');
+  assert.equal(one.uFrom, 'within', 'one visit and nothing to borrow: within-visit noise only');
+  assert.equal(one.df, 9, "the visit's batch-means df");
+  assert.ok(Math.abs(one.k95 - 2.262157162798205) < 1e-12, 't(0.975, 9)');
   assert.ok(Number.isNaN(one.seBetween) && Number.isNaN(one.runToRun));
   const two = poolLevel(3, [{ visit: 0, run: 0, n: 300, mean: 1, se: 1e-3 }, { visit: 1, run: 1, n: 100, mean: 1.1, se: 1e-3 }], 'readings');
   assert.ok(Math.abs(two.value - 1.025) < 1e-12);
   assert.ok(Math.abs(two.runToRun - 0.05) < 1e-12, 'half the difference');
-  assert.equal(two.uFrom, 'within', 'two visits: the bar stays within, run to run is shown apart');
-  assert.ok(Math.abs(two.seWithin - Math.sqrt(300 ** 2 + 100 ** 2) * 1e-3 / 400) < 1e-15);
+  assert.equal(two.uFrom, 'between', 'two visits: the run-to-run term is in the bar');
+  const seW = Math.sqrt(300 ** 2 + 100 ** 2) * 1e-3 / 400;
+  assert.ok(Math.abs(two.seWithin - seW) < 1e-15);
+  // τ² = sample variance − mean SE² = 0.005 − 1e-6, reaching the weighted mean with Σw²/(Σw)² = 0.625.
+  assert.ok(Math.abs(two.u - Math.sqrt(seW ** 2 + (0.005 - 1e-6) * 0.625)) < 1e-15);
+  assert.ok(two.df > 1 && two.df < 1.01 && two.k95 > 12.6, `df ${two.df}, k ${two.k95}`);
   const three = poolLevel(3, [1, 1.1, 1.2].map((mean, i) => ({ visit: i, run: i, n: 100, mean, se: 1e-3 })), 'visits');
   assert.equal(three.uFrom, 'between');
   assert.ok(Math.abs(three.u - 0.1 / Math.sqrt(3)) < 1e-12, 'SD of the visit means / √v');
-  assert.equal(three.df, 2);
+  assert.ok(Math.abs(three.df - 2) < 0.01);
+});
+
+const T0 = (t: LinearityTable) => t.terminal!;
+
+test('D23: codes measured once borrow the pooled run-to-run term; the step terms and the drift term', () => {
+  // A log whose second run moves the top half by 1 mV: codes held by one run only take the pooled estimate.
+  const spec = ownerPairSpec({ codes: 16, dwell: 120, runs: 2, filesPerLog: 1 });
+  spec.p.drift = undefined;
+  spec.p.runShifts = [undefined, undefined, { offsetV: -1e-3, bitsV: [0, 0, 0, 1e-3] }];
+  spec.n.runShifts = undefined;
+  const sp = side(synthPair(spec).p.truth);
+  const r = analyseLinearity(sp.steps, sp.levels);
+  const t = r.table;
+  assert.ok(t.runToRun.shapeDf > 0 && t.runToRun.codesWithinOnly === 0, JSON.stringify(t.runToRun));
+  assert.ok(t.levels.some((l) => l.visits === 1) && t.levels.some((l) => l.visits === 2));
+  assert.ok(T0(t).dnlDrift !== null && t.runToRun.driftTerm, 'pooled runs holding different codes carry the drift term');
+  for (const l of t.levels) {
+    assert.ok(l.uShape >= l.seWithin * (1 - 1e-12), `code ${l.code}: the bar is at least the within part`);
+    if (l.visits === 1) assert.equal(l.shapeFrom, 'pooled', `code ${l.code}: one visit borrows the pooled term`);
+  }
+  const T = t.terminal!;
+  T.dnlK.forEach((k) => assert.ok(k >= 1.959 && k <= 12.71, `k ${k}`));
+  T.inlK.forEach((k) => assert.ok(k >= 1.959 && k <= 12.71, `k ${k}`));
+  // Without drift and one run, there is no run-to-run information.
+  const solo = pairSpec();
+  solo.p.steps = solo.p.steps.filter((st) => st.kind !== 'run' || st.dwell !== 120).concat([{ kind: 'run', dir: -1, dwell: 120 }]);
+  const s1 = side(synthPair(solo).p.truth);
+  const one = analyseLinearity(s1.steps, s1.levels);
+  assert.equal(one.table.runToRun.codesWithinOnly, one.table.levels.length);
+  assert.ok(one.notes.some((n) => n.includes('within-visit noise only')), one.notes.join(' | '));
 });
 
 test('lines, DNL and INL on a hand-made table: terminal, best fit with its hat-matrix uncertainty, ideal, gaps', () => {

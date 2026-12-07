@@ -1,20 +1,25 @@
-"""Independent reference for the INL & DNL analyser's linearity stage (step L4a of docs/inl-dnl/milestones.md).
+"""Independent reference for the INL & DNL analyser's linearity stage and bit weights (steps L4a and L4b of
+docs/inl-dnl/milestones.md).
 
 Written from the definitions in docs/inl-dnl/research-methods.md §2 (lines, LSB, DNL, INL, RMS DNL, offset and gain
-error) and §4 with D8 and D9 of decisions.md (pooling and uncertainties), not from lib/inl/linearity.ts. It reads the
-per-visit table the harness writes (JSON) and writes its numbers (JSON) for check-linearity.mjs to compare.
+error), §4 and §6 (bit weights) with D8, D9 and D23 of decisions.md (pooling, combining runs, the run-to-run terms of
+the error bars), not from lib/inl/linearity.ts or bitweights.ts: full matrices where the engine uses O(L) sums, numpy's
+least squares for the bit weights, scipy's Student t for the coverage factors. It reads the per-visit table the harness
+writes (JSON) and writes its numbers (JSON) for check-linearity.mjs to compare.
 
     python ref.py <in.json> <out.json>
 
 Input: {"records": [{"code", "visit", "run", "n", "mean", "se"}], "runs": [{"dominant": bool}], "combine":
 "pooled"|"normalised", "weights": "readings"|"visits", "codeStep": int, "ideal": null | {"bits", "fullScaleV",
-"divisor": "codes"|"codes-1", "zeroV", "sign"}}. One table per file.
+"divisor": "codes"|"codes-1", "zeroV", "sign"}, "bitweights": null | {"bits": int|null, "thermometerMsbs": int}}.
+One table per file.
 """
 import json
 import math
 import sys
 
 import numpy as np
+from scipy.stats import t as student_t
 
 
 def visit_df(n):
@@ -23,23 +28,51 @@ def visit_df(n):
     return m - 1 if m >= 2 else max(1, n - 1)
 
 
-def pool(obs, weights):
-    """D8: weighted mean of the visit means; within SE from the visits' SEs; between SE from their spread."""
+def k95(df):
+    return 1.959963984540054 if not math.isfinite(df) or df >= 1e9 else float(student_t.ppf(0.975, max(1.0, df)))
+
+
+def ws(var, den):
+    """Welch–Satterthwaite: var² / Σ(var_i²/df_i)."""
+    return var * var / den if den > 0 else math.inf
+
+
+def moments(obs, weights):
+    """D8 and D23 for one code: weighted mean, within SE and its Welch–Satterthwaite df, Σw²/(Σw)², and the equal-weight
+    run-to-run variance per visit by the method of moments (sample variance of the visit means less their mean SE²)."""
     n = np.array([o["n"] for o in obs], dtype=float)
     x = np.array([o["mean"] for o in obs], dtype=float)
     se = np.array([o["se"] for o in obs], dtype=float)
     w = n if weights == "readings" else np.ones_like(n)
     W = w.sum()
-    xbar = (w * x).sum() / W
-    se_w = math.sqrt(((w * se) ** 2).sum()) / W
+    ci = (w * se) ** 2
+    dfs = np.array([visit_df(int(k)) for k in n], dtype=float)
     v = len(obs)
-    se_b = math.sqrt(v / (v - 1) * ((w * (x - xbar)) ** 2).sum()) / W if v >= 2 else float("nan")
-    u = se_b if (v >= 3 and se_b > se_w) else se_w
-    return xbar, u, se_w
+    return {
+        "value": (w * x).sum() / W, "seW": math.sqrt(ci.sum()) / W,
+        "dfW": ci.sum() ** 2 / (ci ** 2 / dfs).sum() if (ci ** 2).sum() > 0 else dfs.sum(),
+        "g": (w ** 2).sum() / W ** 2, "v": v, "own": x.var(ddof=1) - (se ** 2).mean() if v >= 2 else math.nan,
+    }
+
+
+def pooled(items):
+    """Run-to-run variance pooled over items with two or more observations: Σ(v−1)·own / Σ(v−1), at least 0."""
+    num = sum((s["v"] - 1) * s["own"] for s in items if s["v"] >= 2)
+    den = sum(s["v"] - 1 for s in items if s["v"] >= 2)
+    return (max(0.0, num / den), den) if den > 0 else (0.0, 0)
+
+
+def run_term(v, own, pool):
+    """The item's own estimate when it is at least the pooled one, else the pooled one, else none."""
+    if v >= 2 and not own < pool[0]:
+        return max(0.0, own), v - 1, "between"
+    if pool[1] > 0:
+        return pool[0], pool[1], "pooled"
+    return 0.0, math.inf, "within"
 
 
 def select(records, include, fits=None):
-    """Each (visit, code) once, taken from the first record whose run is included."""
+    """Each (visit, code) once, taken from the first record whose run is included; `fits` maps a run onto the pooled levels."""
     by_code, seen = {}, set()
     for r in records:
         if not include(r["run"]):
@@ -57,75 +90,233 @@ def select(records, include, fits=None):
     return by_code
 
 
-def levels_of(by_code, weights):
-    codes = sorted(by_code)
-    vals = [pool(by_code[c], weights) for c in codes]
-    return np.array(codes, dtype=float), np.array([v[0] for v in vals]), np.array([v[1] for v in vals]), np.array([v[2] for v in vals])
+def levels(by_x, by_z, weights):
+    """Levels with u (run-to-run on the combined values) and the shape parts (on the values after each run's line)."""
+    codes = sorted(by_x)
+    mx = [moments(by_x[c], weights) for c in codes]
+    mz = [moments(by_z[c], weights) for c in codes]
+    px, pz = pooled(mx), pooled(mz)
+    out = []
+    for c, x, z in zip(codes, mx, mz):
+        tx, dfx, fx = run_term(x["v"], x["own"], px)
+        tz, dfz, fz = run_term(z["v"], z["own"], pz)
+        rx, rz = tx * x["g"], tz * z["g"]
+        u2 = x["seW"] ** 2 + rx
+        den = x["seW"] ** 4 / x["dfW"] + (rx * rx / dfx if rx > 0 and math.isfinite(dfx) else 0)
+        out.append({
+            "code": c, "value": x["value"], "u": math.sqrt(u2), "df": ws(u2, den), "seW": x["seW"],
+            "w": z["seW"] ** 2, "wDf": z["dfW"], "o": rz if fz == "between" else 0.0, "oDf": dfz, "p": rz if fz == "pooled" else 0.0, "g": z["g"],
+        })
+    return out, pz[1]
 
 
-def line_numbers(c, V, u, q, a, inl_cov_rows, fs):
-    """DNL per step (spread over the codes a step spans), INL, their uncertainties, RMS DNL weighted per code."""
+def carry_order(code, step):
+    k = code / step
+    if k != int(k) or k <= 0:
+        return -1
+    k, j = int(k), 0
+    while k % 2 == 0 and j < 52:
+        k //= 2
+        j += 1
+    return j
+
+
+def step_terms(codes, run_levels, lv_by_code, code_step):
+    """Per step between neighbouring codes: the runs' own steps after their fits; the largest of its own estimate, the
+    carry order's pooled one (df: the most runs holding one of its steps, less one) and the second smallest of the
+    orders' estimates (df: Σ of the orders')."""
+    items = {}
+    for a, b in zip(codes[:-1], codes[1:]):
+        d, m = [], 0.0
+        for rl in run_levels:
+            if a in rl and b in rl:
+                d.append(rl[b][0] - rl[a][0])
+                m += rl[a][1] + rl[b][1]
+        v = len(d)
+        own = np.var(d, ddof=1) - m / v if v >= 2 else math.nan
+        items[(a, b)] = {"v": v, "own": own, "order": carry_order(max(abs(a), abs(b)), max(1, abs(code_step)))}
+    groups, gdf = {}, 0
+    for o in set(s["order"] for s in items.values()):
+        mine = [s for s in items.values() if s["order"] == o]
+        t2, df = pooled(mine)
+        df = max(s["v"] - 1 for s in mine) if df > 0 else 0
+        groups[o] = (t2, df)
+        gdf += df
+    overall = (pooled(list(items.values()))[0], gdf)
+    est = sorted(g[0] for g in groups.values() if g[1] > 0)
+    floor = (est[min(1, len(est) - 1)], gdf) if est else overall
+    out = {}
+    for (a, b), s in items.items():
+        if s["v"] < 1 or overall[1] == 0:
+            continue
+        grp = groups[s["order"]]
+        t2, df, _ = run_term(s["v"], s["own"], grp if grp[1] > 0 and grp[0] >= floor[0] else floor)
+        out[(a, b)] = (t2 * (lv_by_code[a]["g"] + lv_by_code[b]["g"]) / 2, df)
+    return out
+
+
+def line_numbers(c, V, q, a, rows, T, A, P, pool_df, dnl_var, dnl_den, fs, drift=None):
+    """DNL per step (spread over the codes a step spans), INL with INL[k] = (row_k · V)/Q, variance Σ row² · var and the
+    Welch–Satterthwaite df from Σ row⁴ · a and (Σ row² · p)² / df_pool, RMS DNL weighted per code."""
     span = np.diff(c)
     dnl = np.diff(V) / (span * q) - 1
-    dnl_u = np.sqrt(u[1:] ** 2 + u[:-1] ** 2) / (span * abs(q))
     inl = (V - (a + c * q)) / q
-    # INL[k] = (row_k · V) / Q with row_k = e_k − (the line's weights on the levels): variance Σ row² u².
-    inl_u = np.sqrt(np.maximum(0.0, (inl_cov_rows ** 2) @ (u ** 2))) / abs(q)
+    R2 = rows ** 2
+    var = R2 @ T
+    pp = R2 @ P
+    den = (R2 ** 2) @ A + (pp ** 2 / pool_df if pool_df and math.isfinite(pool_df) else 0)
+    inl_a = np.maximum(0.0, var) / q ** 2
+    dnl_a = dnl_var / (span * q) ** 2
+    di = drift[0] if drift else np.zeros_like(inl)
+    dd = drift[1] if drift else np.zeros_like(dnl)
+    inl_u = np.sqrt(inl_a + di ** 2)
+    dnl_u = np.sqrt(dnl_a + dd ** 2)
+    inl_k = [k95(ws(inl_a[i] + di[i] ** 2, den[i] / q ** 4)) for i in range(len(c))]
+    dnl_k = [k95(ws(dnl_a[i] + dd[i] ** 2, dnl_den[i] / (span[i] * q) ** 4)) for i in range(len(span))]
     rms = math.sqrt((span * dnl ** 2).sum() / span.sum())
-    return {"lsb": q, "offsetV": a, "dnl": dnl.tolist(), "dnlU": dnl_u.tolist(), "inl": inl.tolist(), "inlU": inl_u.tolist(),
-            "inlPctFs": (100 * inl * abs(q) / fs).tolist(), "rmsDnl": rms}
+    return {"lsb": q, "offsetV": a, "dnl": dnl.tolist(), "dnlU": dnl_u.tolist(), "dnlK": dnl_k, "inl": inl.tolist(), "inlU": inl_u.tolist(),
+            "inlK": inl_k, "inlPctFs": (100 * inl * abs(q) / fs).tolist(), "rmsDnl": rms}
 
 
-def table(c, V, u, ideal):
+def lines(lv, pool_df, steps, ideal, against=None):
+    c = np.array([l["code"] for l in lv], dtype=float)
+    V = np.array([l["value"] for l in lv])
     L = len(c)
     eye = np.eye(L)
     fs = abs(ideal["fullScaleV"]) if ideal else abs(V[-1] - V[0])
-    out = {"codes": c.tolist(), "value": V.tolist(), "u": u.tolist()}
-    # Terminal based: L_T[k] = V[0] + (c_k − c_0)·Q_T, the line's weights on V[0] and V[last].
+    T = np.array([l["w"] + l["o"] + l["p"] for l in lv])
+    A = np.array([l["w"] ** 2 / l["wDf"] + (l["o"] ** 2 / l["oDf"] if l["o"] > 0 else 0) for l in lv])
+    P = np.array([l["p"] for l in lv])
+    dv, dd = np.zeros(L - 1), np.zeros(L - 1)
+    for i in range(1, L):
+        a, b = lv[i - 1], lv[i]
+        st = steps.get((a["code"], b["code"])) if steps is not None else None
+        if st is not None:
+            dv[i - 1] = a["w"] + b["w"] + st[0]
+            dd[i - 1] = a["w"] ** 2 / a["wDf"] + b["w"] ** 2 / b["wDf"] + (st[0] ** 2 / st[1] if st[0] > 0 else 0)
+        else:
+            dv[i - 1] = T[i] + T[i - 1]
+            dd[i - 1] = A[i] + A[i - 1] + ((P[i] + P[i - 1]) ** 2 / pool_df if pool_df and P[i] + P[i - 1] > 0 else 0)
+    out = {"codes": c.tolist(), "value": V.tolist(), "u": [l["u"] for l in lv], "uK": [k95(l["df"]) for l in lv]}
     qT = (V[-1] - V[0]) / (c[-1] - c[0])
     f = (c - c[0]) / (c[-1] - c[0])
     rowsT = eye.copy()
     rowsT[:, 0] -= 1 - f
     rowsT[:, -1] -= f
-    out["terminal"] = line_numbers(c, V, u, qT, V[0] - c[0] * qT, rowsT, fs)
-    # Independently based: least squares; the line is H·V with the hat matrix H of the design [1, c].
     X = np.column_stack([np.ones(L), c])
     coef, *_ = np.linalg.lstsq(X, V, rcond=None)
     H = X @ np.linalg.inv(X.T @ X) @ X.T
-    out["best"] = line_numbers(c, V, u, coef[1], coef[0], eye - H, fs)
+    drift = {}
+    if against is not None:
+        for k in ("terminal", "best"):
+            ai = dict(zip(against["codes"], against[k]["inl"]))
+            ad = dict(zip(zip(against["codes"][:-1], against["codes"][1:]), against[k]["dnl"]))
+            drift[k] = (np.array([0.0] * L), np.array([0.0] * (L - 1)), ai, ad)
+    def dr(kind, numbers_inl, numbers_dnl):
+        if kind not in drift:
+            return None
+        _, _, ai, ad = drift[kind]
+        di = np.array([numbers_inl[i] - ai.get(c[i], numbers_inl[i]) for i in range(L)])
+        dd_ = np.array([numbers_dnl[i] - ad.get((c[i], c[i + 1]), numbers_dnl[i]) for i in range(L - 1)])
+        return di, dd_
+    for kind, q, a0, rows in (("terminal", qT, V[0] - c[0] * qT, rowsT), ("best", coef[1], coef[0], eye - H)):
+        base = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs)
+        if kind == "terminal":
+            base["inl"][0] = base["inl"][-1] = 0.0
+        d = dr(kind, base["inl"], base["dnl"])
+        out[kind] = line_numbers(c, V, q, a0, rows, T, A, P, pool_df, dv, dd, fs, d) if d else base
+        if kind == "terminal":
+            out[kind]["inl"][0] = out[kind]["inl"][-1] = 0.0
     if ideal:
         m = 2 ** ideal["bits"]
         sign = ideal["sign"] if ideal.get("sign") else (1 if qT >= 0 else -1)
         q0 = sign * abs(ideal["fullScaleV"]) / (m if ideal["divisor"] == "codes" else m - 1)
-        out["ideal"] = line_numbers(c, V, u, q0, ideal["zeroV"], eye, fs)
+        u2 = np.array([l["u"] ** 2 for l in lv])
+        a2 = np.array([l["u"] ** 4 / l["df"] if math.isfinite(l["df"]) else 0 for l in lv])
+        out["ideal"] = line_numbers(c, V, q0, ideal["zeroV"], eye, u2, a2, np.zeros(L), None, u2[1:] + u2[:-1], a2[1:] + a2[:-1], fs)
         off = V[0] - (ideal["zeroV"] + c[0] * q0)
         gain = sign * ((V[-1] - V[0]) - (c[-1] - c[0]) * q0)
         out["idealErrors"] = {"offsetV": off, "offsetLsb": off / abs(q0), "gainV": gain, "gainLsb": gain / abs(q0), "gainPctFs": 100 * gain / fs}
     return out
 
 
+def bit_weights(lv, q, line_off, bits, s):
+    """research-methods.md §6: V = V0 + Σ b_i(k)·w_i (+ Σ_j [k div 2^B ≥ j]·W_j) by numpy's least squares on the levels."""
+    codes = np.array([l["code"] for l in lv], dtype=int)
+    V = np.array([l["value"] for l in lv])
+    B = bits - s
+    cols = [np.ones(len(codes))] + [((codes >> i) & 1).astype(float) for i in range(B)] + [(codes // 2 ** B >= j).astype(float) for j in range(1, 2 ** s)]
+    X = np.column_stack(cols)
+    nominal = np.array([2.0 ** i for i in range(B)] + [2.0 ** B] * (2 ** s - 1))
+    # Least squares on the INL in volts (the levels less the line; the line is a combination of the columns, so this
+    # only moves nominal·Q into the weights) keeps the µV residuals of 6 V levels at full precision.
+    inl_v = V - (line_off + codes * q)
+    coef, *_ = np.linalg.lstsq(X, inl_v, rcond=None)
+    w = coef + np.concatenate([[line_off], nominal * q])
+    Ainv = np.linalg.inv(X.T @ X)
+    u2 = np.array([l["w"] + l["o"] + l["p"] for l in lv])
+    cov = Ainv @ X.T @ np.diag(u2) @ X @ Ainv
+    res = inl_v - X @ coef
+    inl = inl_v / q
+    rr = math.sqrt(((res / q) ** 2).mean())
+    ri = math.sqrt((inl ** 2).mean())
+    return {"weightV": w[1:].tolist(), "errorLsb": (w[1:] / q - nominal).tolist(), "uLevelsV": np.sqrt(np.diag(cov)[1:]).tolist(),
+            "residualLsb": (res / q).tolist(), "rmsResidualLsb": rr, "rmsInlLsb": ri, "explained": 1 - rr / ri}
+
+
 def main():
     data = json.load(open(sys.argv[1], encoding="utf-8"))
-    recs, runs = data["records"], data["runs"]
+    recs, runs, weights = data["records"], data["runs"], data["weights"]
     include = lambda r: r < 0 or runs[r]["dominant"]
-    c, V, u, _ = levels_of(select(recs, include), data["weights"])
-    if data["combine"] == "normalised":
-        pooled = dict(zip(c.tolist(), V.tolist()))
-        fits = {}
-        for run in range(len(runs)):
-            rc, rV, _, _ = levels_of(select(recs, lambda r, run=run: r == run), data["weights"])
-            common = [(pooled[k], v) for k, v in zip(rc.tolist(), rV.tolist()) if k in pooled]
-            if len(common) >= 3:
-                x = np.array([p[0] for p in common])
-                y = np.array([p[1] for p in common])
-                # Least squares y = a + b·x in centred form (np.polyfit rounds differently by ~1e-16, which the
-                # µV spread of normalised visit means about 6 V levels magnifies to ~1e-9).
-                dx = x - x.mean()
-                b = (dx * (y - y.mean())).sum() / (dx * dx).sum()
-                a = y.mean() - b * x.mean()
-                fits[run] = (a, b)
-        c, V, u, _ = levels_of(select(recs, include, fits), data["weights"])
-    json.dump(table(c, V, u, data.get("ideal")), open(sys.argv[2], "w", encoding="utf-8"))
+    by_x = select(recs, include)
+    pooled_at = {c: moments(o, weights)["value"] for c, o in by_x.items()}
+    # Every run on its own: levels, the fit onto the pooled levels (≥ 3 common codes), and its table for the bit weights.
+    fits, own_runs = {}, {}
+    for run in range(len(runs)):
+        mine = select(recs, lambda r, run=run: r == run)
+        if not mine:
+            continue
+        lvr, pdf = levels(mine, mine, weights)
+        own_runs[run] = (lvr, pdf)
+        common = [(pooled_at[l["code"]], l["value"]) for l in lvr if l["code"] in pooled_at]
+        if len(common) >= 3:
+            x = np.array([p[0] for p in common])
+            y = np.array([p[1] for p in common])
+            # Least squares y = a + b·x in centred form (np.polyfit rounds differently by ~1e-16, which the µV spread of
+            # normalised visit means about 6 V levels magnifies to ~1e-9).
+            dx = x - x.mean()
+            b = (dx * (y - y.mean())).sum() / (dx * dx).sum()
+            fits[run] = (y.mean() - b * x.mean(), b)
+    by_z = select(recs, include, fits)
+    lv, pool_df = levels(by_z if data["combine"] == "normalised" else by_x, by_z, weights)
+    in_runs = [r for r in own_runs if include(r) and r >= 0]
+    run_levels = []
+    for r in in_runs:
+        a, b = fits.get(r, (0.0, 1.0))
+        run_levels.append({l["code"]: ((l["value"] - a) / b, (l["seW"] / b) ** 2) for l in own_runs[r][0]})
+    codes = [l["code"] for l in lv]
+    steps = step_terms(codes, run_levels, {l["code"]: l for l in lv}, data["codeStep"])
+    sets = set(tuple(l["code"] for l in own_runs[r][0]) for r in in_runs)
+    against = None
+    if data["combine"] == "pooled" and len(in_runs) >= 2 and any(r in fits for r in in_runs) and len(sets) > 1:
+        lz, zdf = levels(by_z, by_z, weights)
+        against = lines(lz, zdf, None, None)
+    out = lines(lv, pool_df, steps, data.get("ideal"), against)
+    bw = data.get("bitweights")
+    if bw is not None:
+        q, off = out["terminal"]["lsb"], out["terminal"]["offsetV"]
+        bits = bw["bits"] or max(1, math.ceil(math.log2(max(codes) + 1)))
+        s = bw.get("thermometerMsbs", 0)
+        out["bitweights"] = bit_weights(lv, q, off, bits, s)
+        per_run = {r: bit_weights(own_runs[r][0], q, off, bits, s) for r in in_runs}
+        out["bitweights"]["runs"] = {str(r): v["errorLsb"] for r, v in per_run.items()}
+        if len(per_run) >= 2:
+            W = np.array([v["weightV"] for v in per_run.values()])
+            u_runs = W.std(axis=0, ddof=1) / math.sqrt(len(per_run))
+            out["bitweights"]["uV"] = np.maximum(out["bitweights"]["uLevelsV"], u_runs).tolist()
+        else:
+            out["bitweights"]["uV"] = out["bitweights"]["uLevelsV"]
+    json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 
 
 if __name__ == "__main__":

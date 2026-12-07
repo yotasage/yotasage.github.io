@@ -238,6 +238,22 @@ it. Pooled separately the differential agrees with the matched one within 3·10�
 63 at 0 V (an assumption), A's gain error would be −93.2 mV = −0.955 LSB = −1.49 % FS, as above. L0's numbers (L0 used
 its own trims) agree within 0.001 LSB; only A's max \|DNL\| reads −0.207 rather than −0.208.
 
+### Error bars and bit weights (L4b)
+
+As `check-linearity.mjs` finds it with D23's bars (±u, then the 95 % interval with Student t):
+
+| | A0 | B0 | A − B matched in time |
+|---|---|---|---|
+| Max \|DNL\| | −0.207 ± 0.0052 LSB (95 %: ±0.066, k 12.7) at 31→32 | −0.204 ± 0.0046 (±0.058) | −0.206 ± 0.0049 (±0.062) |
+| Max \|INL\| terminal | −0.106 ± 0.0027 LSB (95 %: ±0.0068) at 32 | −0.108 ± 0.0030 (±0.012) | +0.104 ± 0.0035 (±0.016) at 31 |
+| Run to run per visit: levels; after each run's line; steps | 267 µV; 195 µV; 116 µV | 630 µV; 167 µV; 111 µV | 707 µV; 353 µV; 220 µV |
+| Bit errors b0…b5 (terminal LSB) | +0.016, +0.023, +0.019, +0.030, +0.013, −0.105 | +0.016, +0.022, +0.018, +0.031, +0.015, −0.103 | +0.016, +0.023, +0.019, +0.030, +0.014, −0.104 |
+| Residual rms; INL rms; explained | 1.67·10⁻³; 0.0578; 97.1 % | 2.29·10⁻³; 0.0569; 96.0 % | 0.88·10⁻³; 0.0573; 98.5 % |
+| Run 2 − run 1, weights | bit 5 +0.958 mV, offset −0.973 mV | bit 5 +0.632 mV, offset −0.834 mV (and −0.17 mV on bit 4) | bit 5 +1.594 mV |
+
+The weights agree with L0's fit above within 0.001 LSB. The top bit's run change is 189× (A) and 106× (B) its
+within-run uncertainty: the drift between runs is the top bit's weight.
+
 ### Timing
 
 The scratch script (plain arrays, a median of 5 per sample, not optimised) read and analysed one log in about

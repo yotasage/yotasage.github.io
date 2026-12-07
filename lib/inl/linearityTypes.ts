@@ -40,25 +40,58 @@ export interface LinearityRecord {
   se: number;
 }
 
-/** A code's level pooled over its visits (D8). */
+/** Where a bar's run-to-run term comes from (D23): none (one visit per code in the whole table: within-visit noise only),
+ *  the code's own visits (two or more), or the run-to-run variance pooled over the table's codes with two or more visits. */
+export type RunToRunFrom = 'within' | 'between' | 'pooled';
+
+/** A code's level pooled over its visits (D8, D23). */
 export interface PooledLevel {
   code: number;
   value: number;
-  /** The standard uncertainty used for DNL and INL: between visits when there are 3 or more, else within. */
+  /** Standard uncertainty of the level as measured: within-visit noise and the run-to-run variation of the levels
+   *  themselves (D23); used for the level bar, the ideal line and the offset and gain errors. */
   u: number;
-  uFrom: 'between' | 'within';
+  uFrom: RunToRunFrom;
+  /** Welch–Satterthwaite degrees of freedom of `u` and its 95 % coverage factor (Student t). */
   df: number;
+  k95: number;
+  /** The same with the run-to-run term measured after each run's own line (each run fitted onto the pooled levels),
+   *  so offset and gain drift between runs leave it out; used for INL and DNL against the measured lines (D23). */
+  uShape: number;
+  shapeFrom: RunToRunFrom;
+  dfShape: number;
+  k95Shape: number;
   /** Within-visit standard error of the pooled mean and its Welch–Satterthwaite degrees of freedom. */
   seWithin: number;
   dfWithin: number;
   /** Standard error from the spread of the visit means (NaN with one visit; v − 1 degrees of freedom). */
   seBetween: number;
   dfBetween: number;
-  /** Two visits: half their difference, shown as "run to run" instead of a ±σ (D8); NaN otherwise. */
+  /** Two visits: half their difference ("run to run", D8); NaN otherwise. */
   runToRun: number;
   visits: number;
   readings: number;
   runs: number;
+}
+
+/** The run-to-run variation the table's bars carry (D23): standard deviations per visit pooled over the codes (or
+ *  steps) measured in two or more runs, with their degrees of freedom; NaN without such codes. */
+export interface RunToRunSummary {
+  levelSdV: number;
+  levelDf: number;
+  /** After each run's own line. */
+  shapeSdV: number;
+  shapeDf: number;
+  /** Of the steps between neighbouring codes, per run after its own line. */
+  stepSdV: number;
+  stepDf: number;
+  /** Codes whose INL bar takes the run-to-run term from their own visits, from the pooled estimate, or has none. */
+  codesOwn: number;
+  codesPooled: number;
+  codesWithinOnly: number;
+  /** Pooled combination of runs that hold different codes: the difference from the normalised combination (offset and
+   *  gain drift between runs moving some codes and not others) is in the INL and DNL bars. */
+  driftTerm: boolean;
 }
 
 /** Steps between neighbouring measured codes (DNL spread over the codes a step spans, D10). */
@@ -77,6 +110,8 @@ export interface Extreme {
   prevCode: number;
   value: number;
   u: number;
+  /** 95 % coverage factor of `u`. */
+  k: number;
 }
 
 /** INL and DNL against one line, in that line's LSB. */
@@ -92,6 +127,13 @@ export interface LineResult {
   inl: Float64Array;
   inlU: Float64Array;
   inlPctFs: Float64Array;
+  /** 95 % coverage factors of `dnlU` and `inlU` (Student t, Welch–Satterthwaite degrees of freedom; D23). */
+  dnlK: Float64Array;
+  inlK: Float64Array;
+  /** Pooled combination of runs holding different codes: DNL and INL minus those of the normalised combination, in
+   *  LSB, a term of `dnlU` and `inlU`; null when not used. */
+  dnlDrift: Float64Array | null;
+  inlDrift: Float64Array | null;
   maxDnl: Extreme | null;
   maxInl: Extreme | null;
   /** √(mean DNL² over the steps) (IEEE 1241 eq. 45, over every measured step of a DAC). */
@@ -130,6 +172,7 @@ export interface LinearityTable {
   monotonic: Monotonicity;
   /** Codes whose step goes against the line's direction (DNL ≤ −1). */
   nonMonotonicAt: number[];
+  runToRun: RunToRunSummary;
 }
 
 export interface RunLinearity {

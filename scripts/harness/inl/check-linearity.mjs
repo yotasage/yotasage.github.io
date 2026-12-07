@@ -33,11 +33,12 @@ function relDiff(a, b) {
 }
 
 /** Every number ref.py computes, compared with the TS table. */
-function compareTable(t, ref) {
+function compareTable(t, ref, bw) {
   const parts = [];
   parts.push(['codes', relDiff(t.levels.map((l) => l.code), ref.codes)]);
   parts.push(['levels', relDiff(t.levels.map((l) => l.value), ref.value)]);
   parts.push(['level u', relDiff(t.levels.map((l) => l.u), ref.u)]);
+  parts.push(['level k95', relDiff(t.levels.map((l) => l.k95), ref.uK)]);
   for (const k of ['terminal', 'best', 'ideal']) {
     if (!ref[k]) continue;
     const L = t[k];
@@ -45,10 +46,20 @@ function compareTable(t, ref) {
       parts.push([`${k} missing`, Infinity]);
       continue;
     }
-    for (const f of ['dnl', 'dnlU', 'inl', 'inlU', 'inlPctFs']) parts.push([`${k} ${f}`, relDiff(L[f], ref[k][f])]);
+    for (const f of ['dnl', 'dnlU', 'dnlK', 'inl', 'inlU', 'inlK', 'inlPctFs']) parts.push([`${k} ${f}`, relDiff(L[f], ref[k][f])]);
     for (const f of ['lsb', 'offsetV', 'rmsDnl']) parts.push([`${k} ${f}`, relDiff([L[f]], [ref[k][f]])]);
   }
   if (ref.idealErrors) for (const f of ['offsetV', 'offsetLsb', 'gainV', 'gainLsb', 'gainPctFs']) parts.push([`ideal ${f}`, relDiff([t.idealErrors[f]], [ref.idealErrors[f]])]);
+  if (ref.bitweights && bw) {
+    const c = bw.combined;
+    if (!c) parts.push(['bit weights missing', Infinity]);
+    else {
+      for (const f of ['weightV', 'errorLsb', 'uLevelsV', 'uV']) parts.push([`bit weights ${f}`, relDiff(c.weights.map((w) => w[f]), ref.bitweights[f])]);
+      parts.push(['bit weights residual', relDiff(c.residualLsb, ref.bitweights.residualLsb)]);
+      for (const f of ['rmsResidualLsb', 'rmsInlLsb', 'explained']) parts.push([`bit weights ${f}`, relDiff([c[f]], [ref.bitweights[f]])]);
+      for (const r of bw.runs) if (r.fit) parts.push([`run ${r.run} bit errors`, relDiff(r.fit.weights.map((w) => w.errorLsb), ref.bitweights.runs[String(r.run)] ?? [])]);
+    }
+  }
   let worst = ['', 0];
   for (const p of parts) if (!(p[1] <= worst[1])) worst = p;
   return worst;
@@ -59,14 +70,18 @@ function summary(name, t, res) {
   const T = t.terminal;
   const B = t.best;
   if (!T) return [`${name}: fewer than two codes`];
-  const ext = (e) => (e ? `${sgn(e.value)} ± ${e.u.toFixed(4)} LSB at ${e.prevCode !== e.code ? `${e.prevCode}→${e.code}` : `code ${e.code}`}` : '—');
+  const ext = (e) => (e ? `${sgn(e.value)} ± ${e.u.toFixed(4)} LSB (95 %: ± ${(e.k * e.u).toFixed(4)}, k ${e.k.toFixed(2)}) at ${e.prevCode !== e.code ? `${e.prevCode}→${e.code}` : `code ${e.code}`}` : '—');
   lines.push(`${name}: ${t.levels.length} codes ${t.levels[0].code}…${t.levels[t.levels.length - 1].code}, ${t.levels[0].value.toFixed(6)} … ${t.levels[t.levels.length - 1].value.toFixed(6)} V; ${t.monotonic}${t.nonMonotonicAt.length ? ` at ${t.nonMonotonicAt.join(', ')}` : ''}`);
   lines.push(`  LSB terminal ${mV(T.lsb)}, best fit ${mV(B.lsb)}; offset (line at code 0) terminal ${T.offsetV.toFixed(6)} V, best ${B.offsetV.toFixed(6)} V`);
   lines.push(`  max |DNL| ${ext(T.maxDnl)} (terminal), ${ext(B.maxDnl)} (best); RMS DNL ${T.rmsDnl.toFixed(4)} LSB`);
   lines.push(`  max |INL| terminal ${ext(T.maxInl)} (${(T.inlPctFs[t.levels.findIndex((l) => l.code === T.maxInl.code)]).toFixed(4)} % FS); best fit ${ext(B.maxInl)}`);
   const us = t.levels.map((l) => l.u).sort((a, b) => a - b);
   const r2r = t.levels.filter((l) => Number.isFinite(l.runToRun)).map((l) => l.runToRun);
-  lines.push(`  level u median ${(us[us.length >> 1] * 1e6).toFixed(2)} µV (${t.levels.filter((l) => l.uFrom === 'between').length} codes from the between-visit spread); ${r2r.length} codes with two visits, run to run up to ${(Math.max(0, ...r2r) * 1e6).toFixed(1)} µV`);
+  const ss = t.levels.map((l) => l.uShape).sort((a, b) => a - b);
+  const rr = t.runToRun;
+  const sdTxt = (x, df) => (Number.isFinite(x) ? `${(x * 1e6).toFixed(1)} µV (${df} df)` : '—');
+  lines.push(`  level u median ${(us[us.length >> 1] * 1e6).toFixed(2)} µV, after each run's line ${(ss[ss.length >> 1] * 1e6).toFixed(2)} µV; ${r2r.length} codes with two visits, run to run up to ${(Math.max(0, ...r2r) * 1e6).toFixed(1)} µV`);
+  lines.push(`  run to run per visit (D23): levels ${sdTxt(rr.levelSdV, rr.levelDf)}, after each run's line ${sdTxt(rr.shapeSdV, rr.shapeDf)}, steps ${sdTxt(rr.stepSdV, rr.stepDf)}; INL bars from the code's own visits ${rr.codesOwn}, pooled ${rr.codesPooled}, within only ${rr.codesWithinOnly}${rr.driftTerm ? '; with the pooled-minus-normalised term' : ''}`);
   if (t.idealErrors) {
     const e = t.idealErrors;
     lines.push(`  against the ideal line: offset ${sgn(e.offsetV * 1e3, 3)} mV = ${sgn(e.offsetLsb)} LSB at code ${e.atCode}, gain error ${sgn(e.gainV * 1e3, 3)} mV = ${sgn(e.gainLsb)} LSB = ${sgn(e.gainPctFs)} % FS; max |INL| ideal ${ext(t.ideal.maxInl)}`);
@@ -74,6 +89,19 @@ function summary(name, t, res) {
   if (res) {
     for (const d of res.differences) lines.push(`  run ${d.run} − run ${d.against}: ${d.codes} codes, median ${sgn(d.medianV * 1e6, 1)} µV, max |difference| ${(d.maxAbsV * 1e6).toFixed(1)} µV = ${d.maxAbsLsb.toFixed(4)} LSB at code ${d.maxAbsCode}`);
     lines.push(`  spread per code over the included runs: up to ${(res.maxSpreadV * 1e6).toFixed(1)} µV = ${res.maxSpreadLsb.toFixed(4)} LSB; ${res.ms.toFixed(1)} ms`);
+  }
+  return lines;
+}
+
+function bitLines(name, bw) {
+  const c = bw.combined;
+  if (!c) return [`${name}: no bit weights (${bw.reason})`];
+  const errs = (f) => f.weights.map((w) => sgn(w.errorLsb)).join(', ');
+  const lines = [`${name}: ${c.bits}-bit binary weights, errors b0…b${c.bits - 1} ${errs(c)} LSB (± ${c.weights.map((w) => (2 * w.errorU).toFixed(3)).join(', ')} at 2 u); residual rms ${c.rmsResidualLsb.toExponential(2)} LSB (max ${c.maxResidual.lsb.toExponential(2)} at ${c.maxResidual.code}) against an INL rms of ${c.rmsInlLsb.toFixed(4)}: explains ${(100 * c.explained).toFixed(1)} %`];
+  for (const r of bw.runs) lines.push(`  run ${r.run}: ${r.fit ? `${errs(r.fit)} LSB, explains ${(100 * r.fit.explained).toFixed(1)} % over ${r.fit.codes.length} codes` : r.reason}`);
+  for (const d of bw.changes) {
+    const top = d.largest;
+    lines.push(`  run ${d.run} − run ${d.against}: weights moved ${d.changes.map((x) => `${sgn(x.deltaV * 1e3, 3)}`).join(', ')} mV, offset ${sgn(d.offsetDeltaV * 1e3, 3)} mV; most: ${top.kind} ${top.index} ${sgn(top.deltaV * 1e3, 3)} mV (z ${top.z.toFixed(0)})`);
   }
   return lines;
 }
@@ -87,6 +115,7 @@ export async function checkLinearity({ build, ok, ownerViews }) {
   const Lv = require(join(build, 'lib', 'inl', 'levels.js'));
   const Pr = require(join(build, 'lib', 'inl', 'pairs.js'));
   const Li = require(join(build, 'lib', 'inl', 'linearity.js'));
+  const Bw = require(join(build, 'lib', 'inl', 'bitweights.js'));
   const side = (view) => {
     const mask = Sel.selectionMask(view, Sel.defaultSelection());
     const steps = St.detectSteps(view, mask);
@@ -97,20 +126,21 @@ export async function checkLinearity({ build, ok, ownerViews }) {
   const python = findPython();
   if (!python) console.log('\nlinearity (L4a): Python with numpy not found, the comparison with ref.py is skipped');
   mkdirSync(outDir, { recursive: true });
-  const reference = (name, records, runs, set, codeStep, table) => {
+  const reference = (name, records, runs, set, codeStep, table, bw = null) => {
     if (!python) return;
     const inPath = join(outDir, `${name}.in.json`);
     const outPath = join(outDir, `${name}.ref.json`);
-    writeFileSync(inPath, JSON.stringify({ records, runs, combine: set.combine ?? 'pooled', weights: set.weights ?? 'readings', codeStep, ideal: set.ideal ?? null }));
+    writeFileSync(inPath, JSON.stringify({ records, runs, combine: set.combine ?? 'pooled', weights: set.weights ?? 'readings', codeStep, ideal: set.ideal ?? null, bitweights: bw ? bw.settings : null }));
     const r = spawnSync(python.py, [join(here, 'ref.py'), inPath, outPath], { encoding: 'utf8' });
     if (!ok(r.status === 0 && existsSync(outPath), `ref.py failed on ${name}: ${r.stderr}`)) return;
-    const [what, worst] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')));
+    const [what, worst] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')), bw);
     console.log(`    numpy (ref.py) on ${name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}`);
     ok(worst <= 1e-9, `${name}: TS and numpy differ by ${worst.toExponential(2)} in ${what}`);
   };
   const logCase = (name, s, set = {}) => {
     const res = Li.analyseLinearity(s.steps, s.levels, set);
-    reference(name, Li.levelRecords(s.steps, s.levels), Li.runMeta(s.levels), set, s.levels.settings.codeStep, res.table);
+    res.bitWeights = Bw.analyseBitWeights(res);
+    reference(name, Li.levelRecords(s.steps, s.levels), Li.runMeta(s.levels), set, s.levels.settings.codeStep, res.table, res.bitWeights);
     return res;
   };
 
@@ -146,6 +176,13 @@ export async function checkLinearity({ build, ok, ownerViews }) {
   ok(ends === 0, `synth P: terminal INL at the end codes ${ends}`);
   logCase('synth-P-normalised', sp, { combine: 'normalised' });
   logCase('synth-P-ideal-visits', sp, { weights: 'visits', ideal: { bits: 6, fullScaleV: 6.25, divisor: 'codes', zeroV: -6.25, sign: null } });
+  // With drift and three long runs (own, pooled and carry-order step terms, the pooled-minus-normalised term, D23).
+  const dspec = S.ownerPairSpec({ runs: 3, filesPerLog: 1 });
+  dspec.p.drift = { tempcoPpm: 3, tempAmpK: 2, tempPeriodH: 31 };
+  const sd = side(S.synthView(S.synthPair(dspec).p.truth));
+  const rd = logCase('synth-P-drift', sd);
+  logCase('synth-P-drift-normalised', sd, { combine: 'normalised' });
+  for (const l of bitLines('synth P with drift', rd.bitWeights)) console.log(`    ${l}`);
 
   const pair = Pr.analysePair(sp, sn);
   const pl = Li.analysePairLinearity(sp, sn, pair);
@@ -174,13 +211,26 @@ export async function checkLinearity({ build, ok, ownerViews }) {
   logCase('owner-A-normalised', sa, { combine: 'normalised' });
   const po = Pr.analysePair(sa, sb);
   const ol = Li.analysePairLinearity(sa, sb, po);
-  reference('owner-diff-matched', Li.pairRecords(po, sa.levels, 'diff'), Li.runMeta(sa.levels), {}, 1, ol.matched.table);
+  ol.matched.bitWeights = Bw.analyseBitWeights(ol.matched);
+  reference('owner-diff-matched', Li.pairRecords(po, sa.levels, 'diff'), Li.runMeta(sa.levels), {}, 1, ol.matched.table, ol.matched.bitWeights);
   for (const l of summary('A', ra.table, ra)) console.log(`    ${l}`);
   console.log('    (the ideal line is an assumption for this print: 6 bits, full scale 6.25 V, code 63 at 0 V)');
   for (const l of summary('B', rb.table, rb)) console.log(`    ${l}`);
   console.log(`    N (B) on P's (A's) codes: ${ol.nOnP.monotonic}, terminal LSB ${mV(ol.nOnP.terminal.lsb)}`);
   for (const l of summary('differential A − B, matched in time', ol.matched.table, ol.matched)) console.log(`    ${l}`);
   for (const l of summary('differential A − B, pooled separately', ol.pooled, null)) console.log(`    ${l}`);
+  console.log("    bit weights (L4b; in the terminal line's LSB):");
+  for (const l of bitLines('A', ra.bitWeights)) console.log(`      ${l}`);
+  for (const l of bitLines('B', rb.bitWeights)) console.log(`      ${l}`);
+  for (const l of bitLines('A − B matched', ol.matched.bitWeights)) console.log(`      ${l}`);
+  // test-files.md "Levels, DNL and INL": L0's 6-bit fit (its own trims and pooling: within a few 0.001 LSB).
+  for (const [name, bw, errs, rms, inlRms] of [['A', ra.bitWeights, [0.016, 0.024, 0.020, 0.030, 0.013, -0.105], 1.7e-3, 0.058], ['B', rb.bitWeights, [0.016, 0.022, 0.018, 0.031, 0.015, -0.103], 2.3e-3, 0.057]]) {
+    const c = bw.combined;
+    if (!ok(!!c, `owner ${name}: no bit weights (${bw.reason})`)) continue;
+    const worst = Math.max(...c.weights.map((w, i) => Math.abs(w.errorLsb - errs[i])));
+    ok(c.bits === 6 && worst <= 0.004, `owner ${name}: bit errors ${c.weights.map((w) => w.errorLsb.toFixed(4)).join(', ')}, test-files.md says ${errs.join(', ')} (worst ${worst.toFixed(4)})`);
+    ok(Math.abs(c.rmsResidualLsb - rms) <= 1e-3 && Math.abs(c.rmsInlLsb - inlRms) <= 0.002 && c.explained >= 0.95 && c.explained <= 0.99, `owner ${name}: residual rms ${c.rmsResidualLsb}, INL rms ${c.rmsInlLsb}, explained ${c.explained}; test-files.md says ${rms}, ${inlRms}, about 97 %`);
+  }
   let worstMP = 0;
   const pooledAt = new Map(ol.pooled.levels.map((l, i) => [l.code, i]));
   ol.matched.table.levels.forEach((l, i) => {
