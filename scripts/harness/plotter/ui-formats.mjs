@@ -1,6 +1,6 @@
-// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic LeCroy .trc header (N1b-4:
-// a Tektronix .wfm before, which is read now) gets the import
-// error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing int16;
+// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic MATLAB v5 .mat
+// header (N1b-5; a Tektronix .wfm, then a LeCroy .trc before, which are read now) gets the import
+// error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing float64;
 // a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
 // with float32, little-endian, 1 channel and 1 µs reads it as one dataset of 10 000 points. N1b-3a: a Rigol DS1054Z
@@ -18,6 +18,8 @@
 // the logging interval.
 // N1b-4: a Tektronix .wfm (analog_waveform.wfm, CH1, 50 000 points) and a synthetic .isf (CH2 from its WFID, 2500
 // points) open, and their info dialogs name Tektronix.
+// N1b-5: a LeCroy .trc (lecroy_2.trc: C2, 100 002 points, or a synthetic one) opens, and its info dialog names Teledyne
+// LeCroy and the WavePro model (in both areas).
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -27,6 +29,7 @@ import { touchstoneCase, znbCsvSet } from './fixtures/touchstone.mjs';
 import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
 import { hmcLogSet } from './fixtures/hmclog.mjs';
 import { isfBytes, tekWfmBytes } from './fixtures/tek.mjs';
+import { lecroyBytes } from './fixtures/lecroy.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
@@ -35,14 +38,23 @@ const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'fil
 const PUBLIC_BIN = join(PUBLIC, 'bin', 'agilent_3.bin');
 const N = 10000;
 
-/** N1b-4: a format recognised and not read yet (Tektronix .wfm is read now): a synthetic LeCroy .trc header. */
+/** N1b-5: a format recognised and not read yet (LeCroy .trc is read now; MATLAB v5 until N1b-6): a synthetic header. */
 function unreadFile() {
   const b = Buffer.alloc(4000);
-  b.write('WAVEDESC', 0, 'latin1');
-  b.write('LECROY_2_3', 16, 'latin1');
-  b[34] = 1;
-  return { name: 'scope.trc', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic LeCroy WAVEDESC header' };
+  b.write('MATLAB 5.0 MAT-file, Platform: GLNXA64', 0, 'latin1');
+  b[124] = 0x00;
+  b[125] = 0x01;
+  b.write('IM', 126, 'latin1');
+  return { name: 'scope.mat', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic MATLAB v5 header' };
 }
+
+/** N1b-5: a LeCroy .trc (the public lecroy_2.trc from a WavePro 254HD, 100 002 points, or a synthetic one). */
+function lecroyFile() {
+  const p = join(PUBLIC, 'trc', 'lecroy_2.trc');
+  if (existsSync(p)) return { file: { name: 'lecroy_2.trc', mimeType: 'application/octet-stream', buffer: readFileSync(p) }, n: 100002, source: 'RigolWFM lecroy_2.trc' };
+  return { file: { name: 'lecroy_2.trc', mimeType: 'application/octet-stream', buffer: Buffer.from(lecroyBytes({ points: 100002, instrument: 'LECROYWP254HD-MS' }).bytes) }, n: 100002, source: 'synthetic LECROY_2_3' };
+}
+const lecroyRead = (p, label) => rigolOldRead(p, lecroyFile(), ['C2'], /Teledyne LeCroy.*WP254HD-MS/, `${label}: a LeCroy .trc opens with C2 and every point; its info dialog names Teledyne LeCroy and the model (N1b-5)`);
 
 /** N1b-4: a Tektronix .wfm (the public analog_waveform.wfm, 50 000 points, or a synthetic one) and a synthetic .isf. */
 function tekWfmFile() {
@@ -80,7 +92,7 @@ function rigolOld(name, old, n, two) {
 async function rigolOldRead(page, k, channels, want, title) {
   const r = await openFiles(page, [k.file], 20000);
   const c = await card(page);
-  const base = k.file.name.replace(/\.(wfm|isf)$/, '');
+  const base = k.file.name.replace(/\.(wfm|isf|trc)$/, '');
   const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === base && d.pts === k.n) ?? null, 15000, 150);
   const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
   const info = ds ? await openInfo(page, ds.id) : null;
@@ -253,7 +265,7 @@ async function recognised(page, label, words) {
   const file = unreadFile();
   const r = await openFiles(page, [{ name: file.name, mimeType: file.mimeType, buffer: file.buffer }], 20000);
   const c = await card(page);
-  expect(`${label}: a LeCroy .trc gets the card "recognised, not supported yet" with Read as raw samples (int16 guessed)`, [
+  expect(`${label}: a MATLAB v5 .mat gets the card "recognised, not supported yet" with Read as raw samples (float64 guessed)`, [
     r.done && !r.done.ok ? '' : 'the file was not refused',
     c ? '' : 'no error card',
     c?.problem === 'unsupported' ? '' : `problem ${c?.problem}`,
@@ -261,7 +273,7 @@ async function recognised(page, label, words) {
     c?.form ? '' : 'no raw-samples form',
     words.title.test(c?.title ?? '') ? '' : `title "${c?.title}"`,
     words.read.test(c?.read ?? '') ? '' : `button "${c?.read}"`,
-    c?.type === 'int16' && c?.order === 'le' ? '' : `guess ${c?.type} ${c?.order}`,
+    c?.type === 'float64' && c?.order === 'le' ? '' : `guess ${c?.type} ${c?.order}`,
   ], `${file.source}: ${c?.message} [${c?.title}; ${c?.frames}]`);
 }
 
@@ -333,7 +345,8 @@ export async function runFormats(browser, base) {
     ['formats:tek-isf', (p) => rigolOldRead(p, tekIsfFile(), ['CH2'], /^Tektronix/, 'formats: a Tektronix .isf opens with its WFID channel CH2 and every point; its info dialog names Tektronix (N1b-4)')],
     ['formats:znb-s4p', znbS4pRead],
     ['formats:znb-csv', znbCsvRead],
-    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a LeCroy \.trc file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
+    ['formats:lecroy', (p) => lecroyRead(p, 'formats')],
+    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a MATLAB \(\.mat\) file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
     ['formats:hmc', hmcRead],
@@ -353,8 +366,16 @@ export async function runFormatsNb(browser, base) {
   const { context, page } = await openArea(browser, base, 'formatsnb', { prepare });
   try {
     await waitFor(page, () => page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
-    await recognised(page, 'formatsnb', { message: /ser ut som en LeCroy \.trc-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
+    await recognised(page, 'formatsnb', { message: /ser ut som en MATLAB \(\.mat\)-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
   } finally {
     await closeArea('formatsnb', context, page);
+  }
+  // A fresh page, as the card above stays open.
+  const second = await openArea(browser, base, 'formatsnb', { prepare });
+  try {
+    await waitFor(second.page, () => second.page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
+    await lecroyRead(second.page, 'formatsnb');
+  } finally {
+    await closeArea('formatsnb', second.context, second.page);
   }
 }

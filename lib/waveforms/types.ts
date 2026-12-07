@@ -21,7 +21,8 @@ export type WaveformFormat =
   | 'rigol-wfm'
   | 'tek-iq'
   | 'tek-wfm'
-  | 'tek-isf';
+  | 'tek-isf'
+  | 'lecroy-trc';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

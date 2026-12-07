@@ -240,9 +240,12 @@ test('streamWaveform refuses recognised and unknown binary files before any read
   // A Keysight .bin is no longer taken for a lone Rohde & Schwarz data file: N1b-2 reads it (this one has no buffer).
   await assert.rejects(streamWaveform(byteSource(keysight), 'scope.bin'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');
   // A format recognised and not read yet is refused before any reader.
-  // (N1b-4 reads Tektronix .wfm, so a LeCroy .trc stands for the formats recognised and not read yet.)
+  // (N1b-5 reads LeCroy .trc, so a MATLAB v5 .mat stands for the formats recognised and not read yet, until N1b-6.)
+  const mat = file(4000, (b) => (b.set(enc('MATLAB 5.0 MAT-file, Platform: x'), 0), b.set([0x00, 0x01], 124), b.set(enc('IM'), 126)));
+  await assert.rejects(streamWaveform(byteSource(mat), 'scope.mat'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  // A LeCroy WAVEDESC with nothing behind it now reaches its reader, which refuses it as damaged.
   const trc = file(4000, (b) => (b.set(enc('WAVEDESC'), 0), b.set(enc('LECROY_2_3'), 16), (b[34] = 1)));
-  await assert.rejects(streamWaveform(byteSource(trc), 'scope.trc'), (e: FormatError) => e.code === 'format' && e.params.problem === 'unsupported');
+  await assert.rejects(streamWaveform(byteSource(trc), 'scope.trc'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');
   // A Tektronix .wfm header with nothing behind it now reaches its reader, which refuses it as damaged.
   const tek = file(4000, (b) => (b.set([0x0f, 0x0f], 0), b.set(enc(':WFM#003'), 2)));
   await assert.rejects(streamWaveform(byteSource(tek), 'scope.wfm'), (e: FormatError) => e.code === 'format' && e.params.problem === 'damaged');

@@ -210,3 +210,64 @@ synthetic LeCroy `.trc` (N1b-5 must move it again).
 the `formats:recognised` ui check and `detect.test.ts`'s "recognised, not read" case need another unread format
 (MATLAB v5 until N1b-6). No public `.isf` or WFM#001/#002 or big-endian `.wfm` exists: those are covered by the
 synthetic files only.
+
+## N1b-5: LeCroy `.trc` (2026-12-07)
+
+Run: Claude Code, Opus 5.5, worktree `.claude/worktrees/n1b5` (branch `wt-n1b5`).
+
+**Sources.** LECROY_2_3: RigolWFM 1.6.0's Kaitai files (`lecroy_2_3_{le,be}_trc.py`, BSD-3, read where pip installed
+it) and `lecroy.py`. LECROY_1_0: the template text LeCroy's 7200 sends (`template.txt` in jonathanschilling/LeCroy7200A,
+fetched once for these notes) and that repository's `LeCroyTrace.py`. LeCroy's remote-control manual was not fetched.
+
+**Layout facts.** `WAVEDESC` at 0, or at 11 after `#9` and nine digits (the digits count the bytes after the prefix:
+346 + the arrays in lecroy_2–4). Every header number in the order of `COMM_ORDER` (u16 at 34: 0 BE, 1 LE); `COMM_TYPE`
+(32) 0 int8, 1 int16. Blocks after the descriptor in this order: `USER_TEXT`, the trigger-time array (16 bytes per
+segment: f64 seconds from the first trigger, f64 offset from that trigger to the segment's first sample), the RIS
+time array (2_x only), `WAVE_ARRAY_1`, `WAVE_ARRAY_2`. 2_3 offsets: lengths 36–64, `INSTRUMENT_NAME` 76,
+`INSTRUMENT_NUMBER` 92, `TRACE_LABEL` 96, `WAVE_ARRAY_COUNT` 116, `SUBARRAY_COUNT` 144, gain/offset f32 156/160,
+`HORIZ_INTERVAL` f32 176, `HORIZ_OFFSET` f64 180, units 196/244, `TRIGGER_TIME` 296 (f64 seconds, u8 minutes, hours,
+day, month, i16 year), `RECORD_TYPE` 316, `ACQ_VERT_OFFSET` 340, `WAVE_SOURCE` 344 (0-based). 1_0 (320 bytes):
+lengths 36–52 (no RIS), name 56, count 92, gain 120, interval 134, offset f64 138, `TRIGGER_TIME` 250, record type
+270, `ACQ_VERT_OFFSET` 290, `WAVE_SOURCE` 296 (1-based). No firmware anywhere in the header.
+
+**Decisions.**
+- *Y offset of 1_0:* the template's comment says `VERTICAL_GAIN·data − VERTICAL_OFFSET`, but both public readers
+  (LeCroyTrace.py, written with a 7200A, and RigolWFM after it) subtract `ACQ_VERT_OFFSET`; ours follows them, with a
+  warning naming both values when they differ (trace1.000: 2.5 against 0.125). In every 2_3 file the two are equal.
+- *Sequence:* one channel per segment (`C2 segment k`) on the shared axis from `HORIZ_OFFSET`, as N1b-4's FastFrame:
+  the dataset has one X axis, segments overlaid are how the scope shows them, and placing them at their trigger times
+  would make one sparse axis of mostly gaps. The per-segment offsets differ by under a sample (lecroy_3: 20 segments);
+  the last segment's trigger time after the first and the offset range go into the info dialog. Past 4096 segments the
+  channel limit stops the file (before the trigger times are read).
+- *Clock origin:* `TRIGGER_TIME` is the scope's own clock (no zone), so it is read as local time as the HMC logs are.
+  It becomes `timeOrigin` (X = 0 is the trigger) only for a single record in seconds of at least 0.1 s, because O4a's
+  clock axis shows milliseconds: a µs capture on a clock axis would show one time on every tick, and the scope clock
+  cannot align two short captures anyway. Every file shows it in the info dialog as "Trigger time (scope clock)".
+  None of the public files is long enough (lecroy_2: 10 ms).
+- *Records:* single sweep, interleaved and centered RIS (read as uniform, the RIS array skipped), extrema
+  (`WAVE_ARRAY_1` as `max`, `_2` as `min`, from the template's "roof"/"floor"; no sample, a warning says so), peak
+  detect (array 1 only; its min/max pairs at another step are left out with a warning). Refused (`not-read`): complex
+  (real and imaginary arrays), histogram, graph/trend, filter coefficients, the obsolete sequence type, templates other
+  than LECROY_1_0 and LECROY_2_x. Another record with a second array of the same size reads as `array 1`/`array 2`.
+- *Names:* C1–C4 from `WAVE_SOURCE` (LeCroy's own names; RigolWFM says CH2), else the trace label (math traces),
+  else `Trace`. Instrument: vendor Teledyne LeCroy, model = `INSTRUMENT_NAME` without `LECROY`, family by prefix (WR
+  WaveRunner, WP WavePro, WS WaveSurfer, HDO, …), serial = `INSTRUMENT_NUMBER` when not 0.
+- *Truncated files* (lecroy_1.trc: a 357-byte header announcing 800 800 data bytes) are `damaged`, as RigolWFM refuses
+  them; `WAVE_ARRAY_COUNT` below what the array holds reads that many with a warning.
+- The plotter's file pickers also list `.wfm`, `.isf` (missed in N1b-4) and `.trc`; the FFT tool's lists `.trc`.
+
+**Comparison.** RigolWFM 1.6.0 on the 5 public files: lecroy_2 (WavePro 254HD-MS, 100 002 int16), lecroy_3 (WaveRunner
+64Xi-A, 20 segments × 502, against RigolWFM's one run of 10 040), lecroy_4 (502) and trace1.000 (LECROY_1_0, 7200,
+5002) equal its float32 volts after rounding ours, start and step within 1e-12; lecroy_1 refused by both. Decoded again
+in the harness from the template's offsets with a plain DataView: blocks add up to the file and the `#9` count, values
+and axes exact in float64. 13 synthetic files (both templates, orders and sample sizes, prefix, sequence, extrema, a
+math trace, a frequency axis) exact against the generator and equal to RigolWFM. Reading speed in Node: 20 M int16
+samples (40 MB) in about 80 ms.
+
+**Numbers.** Unit tests `lecroyTrc.test.ts` 4 (`npm test` 668). Harness `npm run check`: 252 PASS (section "LeCroy
+.trc (N1b-5)" 8). UI: areas `formats` and `formatsnb` open lecroy_2.trc (C2, 100 002 points, "Teledyne LeCroy WavePro
+series WP254HD-MS"); the "recognised, not read" card now uses a synthetic MATLAB v5 `.mat` (float64 guessed; N1b-6
+must move it again, e.g. to an HDF5 or TDMS header until N1c). Full `npm run ui`: 542 PASS, 0 FAIL.
+
+**For N1b-6.** `detect.test.ts`'s and `ui-formats.mjs`'s "recognised, not read" cases use a MATLAB v5 header: move
+them to a format N1c reads later (HDF5, TDMS or Parquet).
