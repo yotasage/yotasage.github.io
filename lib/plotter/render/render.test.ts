@@ -4,7 +4,7 @@
 // golden.json holds, per fixture of renderFixtures.ts, the number of recorded operations and the SHA-256 of their
 // JSON. It was recorded from the engine of 6da5f79 (base layer, then drawHoveredTraceOverlay for the hover
 // fixtures) before the split, with the same fixtures and recording context, and matched by the split renderer in
-// a4cae97; F51 (the self-hosted font names) then changed the `font` assignments only and golden.json was rewritten; U4a (the tick rules of ticks.ts, minor tick marks, grid and spines on device pixels) rewrote it again, and U6b (colours that reach 3:1 on the canvas: the dark spine, the examples' lime and orange, the figure themes' palettes; the same number of operations in every fixture) once more. E1 (the base layer drawn through the scene's display list) changed only the order and number of state assignments, saves and restores: every paint call of every fixture draws the same path or text with the same effective state (colour, width, dash, alpha, font, transform, clip, shadow), compared on GOLDEN_DUMP before and after (notes-E1.md), and golden.json was rewritten; O2e (the eye's phase as one remainder of a non-negative time, more exact) moved the uniform eye's points by at most 2.3e-13 px (eye-uniform rewritten, every other fixture the same). `UPDATE_GOLDEN=1 npm test` rewrites it
+// a4cae97; F51 (the self-hosted font names) then changed the `font` assignments only and golden.json was rewritten; U4a (the tick rules of ticks.ts, minor tick marks, grid and spines on device pixels) rewrote it again, and U6b (colours that reach 3:1 on the canvas: the dark spine, the examples' lime and orange, the figure themes' palettes; the same number of operations in every fixture) once more. E1 (the base layer drawn through the scene's display list) changed only the order and number of state assignments, saves and restores: every paint call of every fixture draws the same path or text with the same effective state (colour, width, dash, alpha, font, transform, clip, shadow), compared on GOLDEN_DUMP before and after (notes-E1.md), and golden.json was rewritten; O2e (the eye's phase as one remainder of a non-negative time, more exact) moved the uniform eye's points by at most 2.3e-13 px (eye-uniform rewritten, every other fixture the same). CP3 (CI on Node 22) hashes every number rounded to 1e-6, so last-bit differences of the maths between V8 versions do not count; golden.json was rewritten from the same drawing (the unrounded recording matched it on the workstation first). `UPDATE_GOLDEN=1 npm test` rewrites it
 // from the current renderer (only for an intended change in what is drawn); `GOLDEN_DUMP=<folder>` writes each
 // fixture's operations there for a diff.
 import assert from 'node:assert/strict';
@@ -48,7 +48,9 @@ test('the renderer records the same operations as the engine of 6da5f79, in ever
   assert.deepEqual(fixtures.map((f) => f.name).sort(), Object.keys(golden).sort(), 'the fixtures are the recorded ones');
   for (const fx of fixtures) {
     const { ops } = record(fx);
-    const json = JSON.stringify(ops);
+    // Numbers to a millionth (of a pixel, mostly): far below anything drawn, and above the last-bit differences of
+    // Math.log10/pow between V8 versions (CI's Node 22 against the workstation's newer Node gave another hash).
+    const json = JSON.stringify(ops, (_k, v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 + 0 : v));
     now[fx.name] = { ops: ops.length, sha256: createHash('sha256').update(json).digest('hex') };
     if (dump) writeFileSync(join(dump, `${fx.name}.json`), json.replace(/\],\[/g, '],\n['));
   }
