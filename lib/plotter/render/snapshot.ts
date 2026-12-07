@@ -33,6 +33,7 @@ const domainCopy = (d: AxisDomain): AxisDomain => ({
   ticks: d.ticks.map((t) => (t.minor === undefined ? { value: t.value, label: t.label } : { ...t })),
   minorTicks: d.minorTicks.slice(),
   ...(d.exp ? { exp: d.exp } : {}),
+  ...(d.timeOrigin !== undefined ? { timeOrigin: d.timeOrigin } : {}),
 });
 
 /** A plain-data copy of the layout without samples (traces as ids). */

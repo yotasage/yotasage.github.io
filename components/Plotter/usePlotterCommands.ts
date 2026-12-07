@@ -38,6 +38,16 @@ export function usePlotterCommands(c: PlotterController): void {
         },
       }
     );
+    // O4a: clock time on X, while some dataset has one: the axis switch and the alignment (one undo entry each).
+    const clock = c.clock;
+    if (clock.shown) {
+      for (const a of ['clock', 'seconds'] as const) {
+        items.push({ id: `xaxis-${a}`, title: tt('plotter.clock.cmdAxis', { name: tt(a === 'clock' ? 'plotter.clock.clock' : 'plotter.clock.seconds') }), keywords: 'x axis clock time date seconds timestamp', run: () => clock.setAxis(a) });
+      }
+      if (clock.dated > 1) {
+        items.push({ id: 'xalign', title: tt(clock.aligned ? 'plotter.clock.cmdAlignOff' : 'plotter.clock.cmdAlignOn'), keywords: 'align clock time offset files', run: () => clock.setAlign(!clock.aligned) });
+      }
+    }
     for (const m of MODES) {
       items.push({ id: `mode-${m}`, title: tt('plotter.cmd.mode', { name: tt(`plotter.mode.${m}`) }), keywords: 'mode', run: () => sess.updateFigure({ mode: m }) });
     }

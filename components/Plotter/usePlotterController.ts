@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTheme } from '../../lib/ui/theme';
 import { useI18n } from '../../lib/ui/i18n';
 import { usePlotHost } from './usePlotHost';
@@ -11,6 +11,8 @@ import { useSendFft } from './useSendFft';
 import { useOpenedOnce } from './lazy';
 import { usePlotActionsRef, usePlotKeys, useRegisterActions } from './usePlotKeys';
 import { usePlotterCommands } from './usePlotterCommands';
+import { useClockTime } from './useClockTime';
+import type { XTimeAxis } from '../../lib/plotter/clock';
 import type { SiteShade } from '../../lib/plotter/types';
 import { eyeFoldHeld, eyeTraceOf } from '../../lib/plotter/eyeHold';
 
@@ -37,6 +39,9 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   plotHost.setInputs(sess.datasets, sess.traces, hostFigure, isSiteDark);
   const primaryXUnit = sess.datasets[0]?.xUnit ?? '';
 
+  // O4a: clock time on X (the axis switch, the alignment, the note's action), one set for every place that shows them.
+  const clockName = useCallback((axis: XTimeAxis) => t(axis === 'clock' ? 'plotter.clock.clock' : 'plotter.clock.seconds'), [t]);
+  const clock = useClockTime(sess, clockName);
   const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });
   const edits = usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById: data.loadPresetById });
   // O1b, O1d-2: Send to FFT, Quick and Advanced (says what it sends; a tab already open gets it, else a new tab).
@@ -68,7 +73,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     'send.advanced': () => sendFft.openAdvanced(),
   });
   usePlotKeys(actions);
-  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions };
+  const c = { t, isSiteDark, plotHost, sess, ui, data, edits, sendFft, resolvedTraces, activeTrace, primaryXUnit, mounted, selectTraceOnly, actions, clock };
   usePlotterCommands(c);
   return c;
 }

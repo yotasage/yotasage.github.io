@@ -1,0 +1,48 @@
+// The plotter's words for clock time on X (O4a): the X axis switch, the alignment toggle, the note and the undo
+// labels, English and Norwegian together (small). Registered with the plotter's other words in
+// lib/ui/i18nRegister/plotter.ts, as plotterWaits.ts.
+export const en = {
+  'plotter.clock.group': 'Clock time on X',
+  'plotter.clock.axis': 'X axis',
+  'plotter.clock.clock': 'Clock time',
+  'plotter.clock.seconds': 'Seconds from start',
+  'plotter.clock.secondsShort': 'Seconds',
+  'plotter.clock.axisTip': 'The X axis as date and time, or as seconds from {time}.',
+  'plotter.clock.align': 'Align by clock time',
+  'plotter.clock.alignTip': 'Places each file by its clock time. Off: every file starts at 0.',
+  'plotter.clock.note': 'Some of this data has a clock time. Show clock time places the dated files by it; data without one stays in seconds from {time}.',
+  'plotter.clock.show': 'Show clock time',
+  'plotter.clock.dismiss': 'Close the note',
+  'plotter.clock.at': '{name} at',
+  'plotter.clock.inputTip': 'A date and time such as 2026-12-05 23:18:38.997, or a time of day',
+  'plotter.clock.cmdAxis': 'X axis: {name}',
+  'plotter.clock.cmdAlignOn': 'Align files by clock time',
+  'plotter.clock.cmdAlignOff': 'Place each file at its own start',
+  'plotter.edit.clockAxis': 'X axis: {name}',
+  'plotter.edit.clockAlignOn': 'Align by clock time',
+  'plotter.edit.clockAlignOff': 'Place files at their own start',
+  'plotter.edit.showClock': 'Show clock time',
+};
+
+export const nb: Record<keyof typeof en, string> = {
+  'plotter.clock.group': 'Klokkeslett på X',
+  'plotter.clock.axis': 'X-akse',
+  'plotter.clock.clock': 'Klokkeslett',
+  'plotter.clock.seconds': 'Sekunder fra start',
+  'plotter.clock.secondsShort': 'Sekunder',
+  'plotter.clock.axisTip': 'X-aksen som dato og klokkeslett, eller som sekunder fra {time}.',
+  'plotter.clock.align': 'Juster etter klokkeslett',
+  'plotter.clock.alignTip': 'Plasserer hver fil etter klokkeslettet sitt. Av: hver fil starter på 0.',
+  'plotter.clock.note': 'Noe av disse dataene har klokkeslett. Vis klokkeslett plasserer de daterte filene etter det; data uten klokkeslett blir stående i sekunder fra {time}.',
+  'plotter.clock.show': 'Vis klokkeslett',
+  'plotter.clock.dismiss': 'Lukk merknaden',
+  'plotter.clock.at': '{name} ved',
+  'plotter.clock.inputTip': 'En dato og et klokkeslett som 2026-12-05 23:18:38.997, eller et klokkeslett',
+  'plotter.clock.cmdAxis': 'X-akse: {name}',
+  'plotter.clock.cmdAlignOn': 'Juster filene etter klokkeslett',
+  'plotter.clock.cmdAlignOff': 'Plasser hver fil ved sin egen start',
+  'plotter.edit.clockAxis': 'X-akse: {name}',
+  'plotter.edit.clockAlignOn': 'Juster etter klokkeslett',
+  'plotter.edit.clockAlignOff': 'Plasser filene ved sin egen start',
+  'plotter.edit.showClock': 'Vis klokkeslett',
+};

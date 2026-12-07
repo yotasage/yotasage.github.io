@@ -7,6 +7,7 @@ import { en as plotterStudioEn } from '../i18n/plotterStudio';
 import { en as plotterInspectorEn } from '../i18n/plotterInspector';
 import { en as plotterToolbarEn } from '../i18n/plotterToolbar';
 import { en as plotterWaitsEn, nb as plotterWaitsNb } from '../i18n/plotterWaits';
+import { en as plotterClockEn, nb as plotterClockNb } from '../i18n/plotterClock';
 import type * as PlotterNb from '../i18n/plotterNb';
 import type * as PlotterShellNb from '../i18n/plotterShellNb';
 import type * as PlotterStudioNb from '../i18n/plotterStudioNb';
@@ -20,6 +21,8 @@ registerI18n(plotterInspectorEn, {});
 registerI18n(plotterToolbarEn, {});
 // O3: the words of waits (the status line and every result place), both languages at once (small).
 registerI18n(plotterWaitsEn, plotterWaitsNb);
+// O4a: clock time on X (the switch, the alignment, the note), both languages at once (small).
+registerI18n(plotterClockEn, plotterClockNb);
 // Fit Y and the sampling rate (plotterFit), Send to FFT (plotterSend), the Export dialog's parity notes (plotterExport)
 // and the Bode margins (plotterBode) are registered by the chunks that show them or asked for right after the first
 // render (lib/ui/i18nRegister/plotterFit.ts, plotterSend.ts, plotterExport.ts, plotterBode.ts; P5c).

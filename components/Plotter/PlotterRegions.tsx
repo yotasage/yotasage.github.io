@@ -112,6 +112,7 @@ export function PlotterStageRegion({ c, onOpenMeasure, onPacketHit, phone }: Reg
         onOpenMeasure={onOpenMeasure}
         onAmendFigure={sess.amendFigure}
         onPacketHit={onPacketHit}
+        clock={c.clock}
       />
     </>
   );
@@ -180,6 +181,7 @@ export function PlotterRightRegion({ c }: RegionProps) {
       onResetZoom={sess.resetView}
       onClearHomeLimits={sess.clearHomeLimits}
       plotHost={c.plotHost}
+      clock={c.clock}
     />
   );
 }
@@ -221,6 +223,7 @@ export function PlotterOverlays({ c }: RegionProps) {
         traces={sess.traces}
         plotHost={c.plotHost}
         onClose={() => ui.setInfoDatasetId(null)}
+        clock={c.clock.shown && c.clock.axis === 'clock'}
       />}
       {mounted.send && <SendFftDialog send={c.sendFft} />}
 

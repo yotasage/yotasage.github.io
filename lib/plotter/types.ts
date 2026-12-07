@@ -320,6 +320,10 @@ export interface FigureConfig {
   exportShowCursors: boolean;
   /** Epoch second of X = 0 when X is clock time (X4: a reader's timestamp column); the X ticks then show dates and times. */
   xTimeOrigin?: number | null;
+  /** O4a: the X axis in clock time or in seconds from the origin (absent: clock time; `lib/plotter/clock.ts`). */
+  xTimeAxis?: 'clock' | 'seconds';
+  /** O4a: the dated datasets placed by their clock time (their origin − the figure's as X offset; absent: on). */
+  xClockAlign?: boolean;
   /** Optional uniform vertical offset separating overlaid traces (waterfall mode). */
   waterfallOffset?: number;
   /** Optional live docked mini-FFT spectrum subplot. */

@@ -9,6 +9,7 @@ import { MiniFftResult, computeMiniFft } from './miniFft';
 import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { AUTO_Y_PAD } from './fitY';
 import { HistogramData, computeHistogram } from './stats';
+import { clockOrigin, hasClock } from './clock';
 import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
 import { CursorState, EyeConfig, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
 import { cachedEyeFold, eyeFoldNow, type EyeFold, type EyeImageWant } from './worker/eyeFold';
@@ -23,6 +24,8 @@ export interface AxisDomain {
   minorTicks: number[];
   /** The power of ten the tick labels are divided by, its SI prefix in the axis label (U4a); 0 or absent when none. */
   exp?: number;
+  /** O4a: the epoch second of the value 0 when the X ticks and readouts show clock time (`clock.ts`). */
+  timeOrigin?: number;
 }
 
 export interface SubplotRect<T extends TraceInfo = ResolvedTrace> {
@@ -481,11 +484,13 @@ export function computePlotLayout(
 
   const tickFont = tickFontPx(figure.fontSize);
   const xAxisLen = Math.max(120, width - marginLeft - marginRight);
-  // Clock time on X (X4): a reader's timestamp origin gives date and time ticks (ticks.ts `timeTicks`).
-  const timeOrigin =
-    !xLog && !xRemap && !isXY && !isHistogram && !isEye && typeof figure.xTimeOrigin === 'number' && Number.isFinite(figure.xTimeOrigin)
-      ? figure.xTimeOrigin
-      : null;
+  // Clock time on X (X4, O4a): a reader's timestamp origin gives date and time ticks (ticks.ts `timeTicks`) unless the
+  // visitor chose Seconds from start (`clock.ts` `clockOrigin`); with seconds the label carries its unit.
+  const timeOrigin = !xRemap ? clockOrigin(figure) : null;
+  if (hasClock(figure) && !isXY && !isHistogram && !isEye && xLabel) {
+    if (timeOrigin !== null) xLabel = xLabel.replace(/\s*\[s\]$/, '');
+    else if (!/[\])]\s*$/.test(xLabel)) xLabel = `${xLabel} [s]`;
+  }
   const xPrefixable = showXLabel && timeOrigin === null && canCarryPrefix(xLabel);
   const xDomain = buildDomain(xMin, xMax, xLog, 0, width < 520 ? 5 : 8, xFmt, xRemap, {
     lengthPx: xAxisLen,
@@ -493,6 +498,7 @@ export function computePlotLayout(
     prefixInLabel: xPrefixable,
     timeOrigin,
   });
+  if (timeOrigin !== null) xDomain.timeOrigin = timeOrigin;
   const xLabelRaw = xLabel;
   if (xPrefixable && xDomain.exp) xLabel = prefixedAxisLabel(xLabel, xDomain.exp, xFmt);
 

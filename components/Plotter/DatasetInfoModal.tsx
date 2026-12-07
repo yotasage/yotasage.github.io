@@ -6,6 +6,7 @@ import type { PlotHostLink } from './usePlotHost';
 import type { DatasetShell } from '../../lib/plotter/data/shell';
 import { rateLine, type AxisTiming } from '../../lib/plotter/rate';
 import { formatEng, type TraceConfig } from '../../lib/plotter/types';
+import { formatClockTime } from '../../lib/plotter/clock';
 import type { DatasetMeta } from '../../lib/plotter/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/plotterInfo';
@@ -21,6 +22,8 @@ interface Props {
   traces: TraceConfig[];
   plotHost: PlotHostLink;
   onClose: () => void;
+  /** O4a: the figure's X axis shows clock time, so the first and last sample are given as clock times. */
+  clock?: boolean;
 }
 
 interface Row {
@@ -45,7 +48,7 @@ function sizeText(n: number, t: TFunc): string {
 }
 
 /** The facts of the dialog, in order (also the copied text). */
-function infoRows(ds: DatasetShell, meta: DatasetMeta | undefined, timing: AxisTiming | null, t: TFunc): Row[] {
+function infoRows(ds: DatasetShell, meta: DatasetMeta | undefined, timing: AxisTiming | null, t: TFunc, clock: boolean): Row[] {
   const s = ds.source;
   const xu = ds.xUnit;
   const rows: Row[] = [{ id: 'name', label: t('plotter.info.name'), value: ds.runLabel === ds.name ? ds.name : `${ds.runLabel} (${ds.name})` }];
@@ -62,8 +65,8 @@ function infoRows(ds: DatasetShell, meta: DatasetMeta | undefined, timing: AxisT
   rows.push({ id: 'x', label: t('plotter.info.xAxis'), value: xu ? `${ds.xName} [${xu}]` : ds.xName });
   const first = ds.time.kind === 'uniform' ? ds.time.t0 : meta?.time.first;
   const last = ds.time.kind === 'uniform' ? ds.time.t0 + (ds.time.n - 1) * ds.time.dt : meta?.time.last;
-  if (first !== undefined && Number.isFinite(first)) rows.push({ id: 'start', label: t('plotter.info.start'), value: formatEng(first, xu) });
-  if (last !== undefined && Number.isFinite(last)) rows.push({ id: 'end', label: t('plotter.info.end'), value: formatEng(last, xu) });
+  if (first !== undefined && Number.isFinite(first)) rows.push({ id: 'start', label: t('plotter.info.start'), value: clock && ds.timeOrigin !== undefined ? formatClockTime(first, ds.timeOrigin) : formatEng(first, xu) });
+  if (last !== undefined && Number.isFinite(last)) rows.push({ id: 'end', label: t('plotter.info.end'), value: clock && ds.timeOrigin !== undefined ? formatClockTime(last, ds.timeOrigin) : formatEng(last, xu) });
   const line = rateLine(timing, xu, formatEng);
   if (line) rows.push({ id: 'rate', label: t('plotter.info.rate'), value: t(line.key as Key, line.params) });
   else if (ds.time.n > 1 && first !== undefined && last !== undefined && Number.isFinite(last - first) && last !== first) {
@@ -95,7 +98,7 @@ function infoRows(ds: DatasetShell, meta: DatasetMeta | undefined, timing: AxisT
  * button or a right-click). The sampling of a sampled axis is the core's `timing` analysis on one of the dataset's
  * analog traces (O1a's helpers); a uniform axis needs none.
  */
-export default function DatasetInfoModal({ dataset, traces, plotHost, onClose }: Props) {
+export default function DatasetInfoModal({ dataset, traces, plotHost, onClose, clock = false }: Props) {
   const { t } = useI18n();
   const open = dataset !== null;
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -135,7 +138,7 @@ export default function DatasetInfoModal({ dataset, traces, plotHost, onClose }:
     if (tm.kind === 'uniform') return { n: tm.n, uniform: true, step: tm.dt, minStep: tm.dt, maxStep: tm.dt };
     return asked && asked.id === traceId ? asked.v : null;
   }, [dataset, asked, traceId]);
-  const rows = useMemo(() => (dataset ? infoRows(dataset, meta, timing, t) : []), [dataset, meta, timing, t]);
+  const rows = useMemo(() => (dataset ? infoRows(dataset, meta, timing, t, clock) : []), [dataset, meta, timing, t, clock]);
 
   if (!dataset) return null;
   const fields = dataset.source.fields ?? [];

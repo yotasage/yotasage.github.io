@@ -27,6 +27,7 @@ import type DataSidebarPanelComponent from './DataSidebarPanel';
 import type FloatingSelectionBarComponent from './FloatingSelectionBar';
 import type PhoneTopBarComponent from './PhoneTopBar';
 import type MeasureChipsComponent from './MeasureChips';
+import type ClockChipComponent from './ClockChip';
 import type EyeUiStageComponent from './EyeUiStage';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
@@ -123,6 +124,13 @@ export const FloatingSelectionBar = dynamic(
 export const MeasureChips = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./MeasureChips') as Promise<{ default: typeof MeasureChipsComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** O4a: the clock-time chip, its menu and note; mounted only while a dataset has a clock time. */
+export const ClockChip = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./ClockChip') as Promise<{ default: typeof ClockChipComponent }>,
   { ssr: false, loading: () => null },
 );
 

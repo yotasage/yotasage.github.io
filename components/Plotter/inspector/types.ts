@@ -3,6 +3,7 @@
  * several canvas items, or nothing (the Figure). `resolveTarget` is shared by the header (eager) and the body (lazy).
  */
 
+import type { ClockControls } from '../useClockTime';
 import { resolveCursorDescriptor, type ResolvedCursorDescriptor } from '../../../lib/plotter/cursors';
 import type { ExtremumDirection, ExtremumKind } from '../../../lib/plotter/extrema';
 import type { SelectedCanvasItem } from '../../../lib/plotter/overlayRenderer';
@@ -49,6 +50,8 @@ export interface InspectorProps {
   onSelectSpan: (id: string) => void;
   onResetZoom: () => void;
   onClearHomeLimits: () => void;
+  /** O4a: clock time on X (the X axis switch and the alignment in Axes); absent in tests. */
+  clock?: ClockControls;
 }
 
 export type InspectorTarget =

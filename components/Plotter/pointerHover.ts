@@ -5,7 +5,7 @@
  * sent from an animation frame (the newest position waits); a click uses the latest reply when it was for the same
  * position and otherwise asks and waits.
  */
-import { findSubplotAtPx, type SnappedPoint } from '../../lib/plotter/interaction';
+import { findSubplotAtPx, hitTestAxisStrip, type SnappedPoint } from '../../lib/plotter/interaction';
 import { type PlotLayout, mapPxToValue } from '../../lib/plotter/layout';
 import { type CursorSnapMode, type FigureConfig, type PlotMarker } from '../../lib/plotter/types';
 import type { Reply, SnapAnswer } from '../../lib/plotter/worker/protocol';
@@ -180,6 +180,8 @@ export function contextMenuAt(
     traceColor: matchTrace?.config.color ?? '#dc2626',
     unit: matchTrace?.config.unit ?? '',
     markerId: hitMarkerId ?? (g.selectedItem?.kind === 'marker' ? g.selectedItem.id : null),
+    // O4a: a right-click on the X axis (below the lowest lane) puts the axis's clock items first.
+    xAxis: hitTestAxisStrip(rc.px, rc.py, layout)?.axis === 'x',
   };
 }
 

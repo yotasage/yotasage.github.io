@@ -11,11 +11,14 @@
  * - **Line width by point density:** ≤ 2 000 points 2 px, ≤ 100 000 points 1.5 px, more 1 px.
  * - **Names by file when they clash (F49):** a channel name opened from two or more files is labelled
  *   `name (file)` on every trace still carrying its automatic label.
- * - **Clock time (F44):** a dataset with a time origin gives the figure `xTimeOrigin`; datasets with another origin get
- *   the difference as their traces' X offset, so they line up in clock time.
+ * - **Clock time (F44, O4a):** the earliest origin of the dated datasets becomes the figure's `xTimeOrigin` (also when
+ *   they are added to a figure without one); they are placed by their clock time (their origin − the figure's as
+ *   their traces' X offset) on a clock axis, unless a shown dataset is in seconds only: then the axis stays in
+ *   seconds, nothing is shifted and the page offers "Show clock time" (`clock.ts` `clockAfterOpen`).
  */
 
 import { makeWaveformId } from '../waveforms/types';
+import { alignedTraces, clockAfterOpen, clockOffsetOf } from './clock';
 import type { DatasetShell } from './data/shell';
 import type { FigureConfig, SubplotConfig, TraceConfig } from './types';
 
@@ -145,17 +148,18 @@ export interface IngestResult {
 export function ingestWithDefaults(input: IngestInput): IngestResult {
   const { existingDatasets, existingTraces, incoming, figure: prev, replace, palette } = input;
   const keepDs = replace ? [] : existingDatasets;
-  const keepTr = replace ? [] : existingTraces;
+  const clock = clockAfterOpen(prev, replace, existingDatasets, existingTraces, incoming);
+  const clockFig = { ...prev, ...clock.fields };
+  const keepTr = replace ? [] : clock.alignExisting && clock.fields.xTimeOrigin != null ? alignedTraces(existingTraces, existingDatasets, clock.fields.xTimeOrigin) : existingTraces;
   const datasets = [...keepDs, ...incoming];
   const first = incoming[0];
 
   // New traces: colour, visibility, line width by density, X offset by clock time.
   const fresh: TraceConfig[] = [];
   let colorIdx = keepTr.length;
-  const origin = replace ? (incoming.find((d) => d.timeOrigin !== undefined)?.timeOrigin ?? null) : (prev.xTimeOrigin ?? null);
   for (const ds of incoming) {
     const width = LINE_WIDTHS[lineClass(ds.time.n)];
-    const xOffset = origin !== null && ds.timeOrigin !== undefined && ds.timeOrigin !== origin ? ds.timeOrigin - origin : 0;
+    const xOffset = clockOffsetOf(ds, clockFig);
     ds.channels.forEach((ch, i) => {
       fresh.push({
         id: makeWaveformId('tr', `${ds.id}:${ch.id}:${keepTr.length + fresh.length}`),
@@ -274,7 +278,7 @@ export function ingestWithDefaults(input: IngestInput): IngestResult {
     mode: anyDigital ? 'digital' : replace ? 'line' : prev.mode,
     subplotMode,
     subplotConfigs,
-    xTimeOrigin: origin,
+    ...clock.fields,
     xLim: null,
     yLeftLim: null,
     yRightLim: null,
@@ -282,6 +286,8 @@ export function ingestWithDefaults(input: IngestInput): IngestResult {
     homeYLeftLim: null,
   };
   if (!subplotConfigs) delete figure.subplotConfigs;
+  if (figure.xTimeAxis === undefined) delete figure.xTimeAxis;
+  if (figure.xClockAlign === undefined) delete figure.xClockAlign;
   return { datasets, traces, figure, firstNewTraceId: fresh[0]?.id ?? null, layout };
 }
 

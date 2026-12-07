@@ -1,0 +1,141 @@
+/* Clock time on X (O4a): the chip at the lower right of the lowest lane's plot area, its menu and the note
+   (components/Plotter/ClockChip.tsx). */
+
+.wrap {
+  position: absolute;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--pl-space-1, 4px);
+  width: max-content;
+  transform: translate(-100%, -100%);
+  pointer-events: none;
+}
+
+.chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: color-mix(in srgb, var(--pl-panel-raised) 88%, transparent);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease);
+}
+
+.chip:hover {
+  background: var(--pl-well-hover);
+}
+
+.chip:focus-visible,
+.menuItem:focus-visible,
+.noteBtn:focus-visible,
+.noteClose:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.aligned {
+  color: var(--pl-accent);
+  font-weight: 600;
+}
+
+.menu {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 0.3rem;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+}
+
+.menuHead {
+  padding: 2px 6px;
+  color: var(--pl-ink);
+  opacity: 0.7;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--pl-well-hover);
+}
+
+.mark {
+  width: 1em;
+  color: var(--pl-accent);
+}
+
+.note {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-card);
+  color: var(--pl-ink);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.noteActions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.noteBtn {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-accent);
+  color: var(--pl-on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.noteClose {
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}

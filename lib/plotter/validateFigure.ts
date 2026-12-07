@@ -9,6 +9,7 @@ import type { FigureView } from './figureView';
 import { FALLBACK_COLOUR } from './colour';
 import { DEFAULT_LEGEND_POSITION, normalizeLegendPosition } from './legend';
 import { createBaseFigure } from './presets';
+import { X_TIME_AXES } from './clock';
 import type {
   CurveFitModel,
   CursorSnapMode,
@@ -358,6 +359,9 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
   f.yDisplayRange = c.pair(`${p}.yDisplayRange`, g('yDisplayRange'));
   put('waterfallOffset', c.optNum(`${p}.waterfallOffset`, g('waterfallOffset')));
   put('xTimeOrigin', c.optNum(`${p}.xTimeOrigin`, g('xTimeOrigin'), -1e11, 1e11));
+  put('xTimeAxis', c.optPick(`${p}.xTimeAxis`, g('xTimeAxis'), X_TIME_AXES));
+  // O4a: a wrong value reads as aligned (the saved offsets were made aligned unless the visitor turned it off).
+  if (g('xClockAlign') != null) f.xClockAlign = c.bool(`${p}.xClockAlign`, g('xClockAlign'), true);
   const fft = c.obj(`${p}.miniFft`, g('miniFft'));
   if (fft) {
     f.miniFft = {

@@ -24,6 +24,7 @@ import {
   buildSlicedDigitalTrace,
 } from './usePlotterStudioHelpers';
 import { ingestWithDefaults, relabelClashes } from '../../lib/plotter/defaults';
+import { clockOffsetOf, withoutClockIfUndated } from '../../lib/plotter/clock';
 
 export type PlotterSession = ReturnType<typeof usePlotterSession>;
 
@@ -96,8 +97,10 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       const ds = incoming[0];
       // The first and last time from the core's description (P3c3a).
       const time = plotHost.metas.get(ds.id)?.time;
-      const x0 = time && time.n > 0 ? time.first : 0;
-      const x1 = time && time.n > 0 ? time.last : 1;
+      // O4a: on the figure's X, which carries the dataset's clock offset when the files are aligned by clock time.
+      const off = clockOffsetOf(ds, merged.figure);
+      const x0 = (time && time.n > 0 ? time.first : 0) + off;
+      const x1 = (time && time.n > 0 ? time.last : 1) + off;
       const nextCursors = { ...cursors, enabled: true, a: x0 + 0.2 * (x1 - x0), b: x0 + 0.7 * (x1 - x0) };
       const nextFigure = merged.figure;
       if (shouldReplace) {
@@ -246,19 +249,20 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
         channel: ch,
         color: nextColor(traces.length),
         yAxis,
+        xOffset: clockOffsetOf(ds, figure),
       });
       editDoc('plotter.edit.addTraces', undefined, (prev) => ({ ...prev, traces: relabelClashes([...prev.traces, newTrace], datasets) }));
       setSelectedTraceId(newTrace.id);
       setSelectedItems([]);
     },
-    [traces, datasets, figure.autoDualY, nextColor, editDoc, setSelectedTraceId]
+    [traces, datasets, figure, nextColor, editDoc, setSelectedTraceId]
   );
 
   const handleAddAllFromDataset = useCallback(
     (ds: DatasetShell) => {
       editDoc('plotter.edit.addTraces', undefined, (prev) => ({
         ...prev,
-        traces: relabelClashes([...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, nextColor)], datasets),
+        traces: relabelClashes([...prev.traces, ...buildMissingDatasetTraces(ds, prev.traces, nextColor, clockOffsetOf(ds, prev.figure))], datasets),
       }));
     },
     [datasets, nextColor, editDoc]
@@ -269,7 +273,9 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
       // The last dataset can go too (F43): the start screen shows then.
       setDatasets((prev) => prev.filter((d) => d.id !== datasetId));
       const name = datasets.find((d) => d.id === datasetId)?.name ?? '';
-      editDoc('plotter.edit.removeDataset', { name }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.datasetId !== datasetId) }));
+      // O4a: with the last dataset that has a clock time the figure's origin goes (X in seconds again).
+      const rest = datasets.filter((d) => d.id !== datasetId);
+      editDoc('plotter.edit.removeDataset', { name }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.datasetId !== datasetId), figure: withoutClockIfUndated(prev.figure, rest) }));
     },
     [datasets, setDatasets, editDoc]
   );
