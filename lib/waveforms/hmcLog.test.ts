@@ -1,8 +1,9 @@
 // Step N1d-4 of docs/plotter/plan.md: the R&S HMC8012 and HMC804x logging files (hmcLog.ts; layouts in
 // docs/plotter/notes-N1d.md §3.5, §3.6). The manuals' examples read with their units, header fields and instrument;
-// timestamps as clock time from the header's date, midnight passed, without a date; flagged rows as gaps; the streamed
-// and the whole-text reader agree at any chunk size; tolerant forms (tab, comma separator, quotes, extra columns, no
-// timestamp); refusals.
+// timestamps as clock time from the header's date, midnight passed, without a date; flagged rows keep their readings
+// and each flag text is a digital channel (N1d-6); the streamed and the whole-text reader agree at any chunk size;
+// tolerant forms (tab, comma separator, quotes, extra columns, no timestamp); the owner's HMC8012 form (quoted title,
+// `"Key:"; value`, padded `Actual Count`, the column line ending in `";`, two midnights); refusals.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hmcTimeMs, isHmcLog, parseHmcLog } from './hmcLog';
@@ -70,14 +71,18 @@ test('recognition: T4, T5 and near-misses', () => {
   assert.ok(Number.isNaN(hmcTimeMs('ab:cd:ef:ghi')));
 });
 
-test('HMC8012: the manual example with decimal comma, units, flag as a gap, clock time from the date', () => {
+test('HMC8012: the manual example with decimal comma, units, the flag as a digital channel, clock time from the date', () => {
   const ds = parseWaveformText(DMM, 'dmm.csv');
   assert.equal(ds.sourceInfo?.reader, 'rsHmcLog');
   assert.deepEqual(ds.sourceInfo?.instrument, { vendor: 'Rohde & Schwarz', model: 'HMC8012' });
-  assert.deepEqual(ds.channels.map((c) => [c.name, c.unit]), [['DCV', 'V'], ['ACV', 'V']]);
+  assert.deepEqual(ds.channels.map((c) => [c.name, c.unit, c.kind]), [['DCV', 'V', 'analog'], ['ACV', 'V', 'analog'], ['clipped', 'bit', 'digital']]);
   assert.deepEqual([...ds.x], [0, 1.001, 2.002]);
   assert.equal(ds.channels[0].values[0], 0.031153);
-  assert.ok(Number.isNaN(ds.channels[0].values[1]) && Number.isNaN(ds.channels[1].values[1]), 'clipped row is a gap');
+  assert.deepEqual([ds.channels[0].values[1], ds.channels[1].values[1]], [0.03116, 0.00452], 'a flagged row keeps its reading');
+  assert.deepEqual([...ds.channels[2].values], [0, 1, 0]);
+  assert.deepEqual([...(ds.channels[2].digital?.times ?? [])], [0, 1.001, 2.002]);
+  assert.deepEqual(ds.channels[2].digital?.values, ['0', '1', '0']);
+  assert.ok(ds.warnings.some((w) => w.startsWith('1 row(s) are flagged (clipped 1); their readings are kept')));
   assert.equal(ds.channels[1].values[2], 1.5e-3);
   assert.equal(ds.timeOrigin, new Date(2016, 1, 8, 0, 2, 53, 974).getTime() / 1000);
   assert.equal(field(ds, 'Decimal mark')?.value, 'comma');
@@ -85,7 +90,7 @@ test('HMC8012: the manual example with decimal comma, units, flag as a gap, cloc
   assert.equal(field(ds, 'Specified Logging Time')?.value, '-----');
   assert.equal(field(ds, 'ADC Rate')?.value, 'Fast');
   assert.equal(field(ds, 'Functions')?.value, 'DCV, ACV');
-  assert.match(field(ds, 'Flagged rows (gaps)')?.value ?? '', /^1 \(clipped\)$/);
+  assert.equal(field(ds, 'Flagged rows')?.value, '1 (clipped 1)');
   assert.deepEqual(ds.warnings.filter((w) => /logged/.test(w)), []);
 });
 
@@ -126,13 +131,62 @@ test('tolerant forms: tab, comma separator, typographic quotes, extra columns, t
   const comma = parseHmcLog(DMM.replace(/0,0/g, '0.0').replace(/1,5E/, '1.5E').replace(/-0,000012/, '-0.000012').replace(/;/g, ','), 'dmm.csv');
   assert.equal(comma.channels[0].values[2], -0.000012);
   const quoted = parseHmcLog(DMM.replace('"DCV[V];ACV[V];Flag;Timestamp"', '\u201cDCV[V];ACV[V];Flag;Timestamp\u201d'), 'dmm.csv');
-  assert.equal(quoted.channels.length, 2);
+  assert.deepEqual(quoted.channels.map((c) => c.name), ['DCV', 'ACV', 'clipped']);
   const extra = parseHmcLog(PSU.replace('U3[V];I3[A];Timestamp', 'U3[V];I3[A];P1[W];Timestamp;').replace(/(;\d\d:\d\d:\d\d:\d{3})/g, (m) => `;1.5${m};`).replace(/0\.0033;1\.5/, '0.0033;2.5'), 'psu.csv');
   assert.deepEqual(extra.channels.map((c) => c.name), ['U1', 'I1', 'U2', 'I2', 'U3', 'I3', 'P1']);
   assert.equal(extra.channels[6].unit, 'W');
   assert.deepEqual([...extra.channels[6].values], [1.5, 1.5, 1.5, 2.5]);
   const noTs = parseHmcLog(PSU.replace(';Timestamp', '').replace(/;\d\d:\d\d:\d\d:\d{3}/g, '').replace('[s];1.000', '[s];0.5'), 'psu.csv');
   assert.deepEqual([...noTs.x], [0, 0.5, 1, 1.5]);
+});
+
+// The owner's HMC8012 (N1d-6): everything quoted, `Key:` inside the quotes, LF and CRLF mixed, the padded count, the
+// column line ending in `";`, an empty flag field, `Overrange ` and `Clipped ` with numbers, two midnights.
+const OWNER = [
+  '"Rohde&Schwarz HMC8012 -Log-File"\n"Date:"; 2026-12-30\n"Start Time:"; 23:59:58\n"Stop Time:"; 00:00:01\n\n',
+  '"Measurement Settings:"\n#ADC Rate;Slow\r\n#AC Filter;------\r\n#Input Imp.;10M\r\n\n\n',
+  '"Logging Settings:"\n#Mode;Unlimited\r\n#Logging Interval[s];28800.000\r\n#Specified Logging Count;------\r\n',
+  '#Specified Logging Time[s];------\r\n\n"Actual Count:";6        ;\n\n\n"DCV[V];Flag;Timestamp";\n',
+  '-2.997893;Overrange ;23:59:58:997\n',
+  '-2.998968;;07:59:59:997\n',
+  '-4.996492;Clipped ;15:59:59:996\n',
+  '-2.313191;;23:59:59:996\n',
+  'OVL;Overrange ;00:00:00:995\n',
+  '-2.313444;;00:00:01:996\n',
+].join('');
+
+test("the owner's HMC8012 form: quoted header into the record, two midnights, flags as digital channels, streamed", async () => {
+  assert.ok(isHmcLog(OWNER));
+  const whole = parseHmcLog(OWNER, 'B0.CSV');
+  assert.deepEqual(whole.sourceInfo?.instrument, { vendor: 'Rohde & Schwarz', model: 'HMC8012' });
+  for (const [k, v] of [['Date', '2026-12-30'], ['Start Time', '23:59:58'], ['Stop Time', '00:00:01'], ['ADC Rate', 'Slow'], ['AC Filter', '------'], ['Input Imp.', '10M'], ['Mode', 'Unlimited'], ['Logging Interval', '28800.000'], ['Actual Count', '6'], ['Layout', 'R&S HMC8012 log'], ['Functions', 'DCV'], ['Column names', 'DCV[V], Flag, Timestamp'], ['Flagged rows', '3 (Overrange 2, Clipped 1)']]) assert.equal(field(whole, k)?.value, v, k);
+  assert.equal(field(whole, 'Measurement Settings'), undefined, 'a section line is no field');
+  assert.deepEqual(whole.channels.map((c) => `${c.name}:${c.kind}`), ['DCV:analog', 'Overrange:digital', 'Clipped:digital']);
+  // Two midnights: 23:59:58.997 on 30 Dec; 31 Dec 07:59:59.997, 15:59:59.996, 23:59:59.996; 1 Jan 00:00:00.995, 01.996.
+  assert.deepEqual([...whole.x], [0, 28801, 57600.999, 86400.999, 86401.998, 86402.999]);
+  assert.equal(whole.timeOrigin, new Date(2026, 11, 30, 23, 59, 58, 997).getTime() / 1000);
+  assert.deepEqual([...whole.channels[0].values].slice(0, 4), [-2.997893, -2.998968, -4.996492, -2.313191]);
+  assert.ok(Number.isNaN(whole.channels[0].values[4]), 'a value that is not a number is a gap; its row and flag stay');
+  assert.deepEqual([...whole.channels[1].values], [1, 0, 0, 0, 1, 0]);
+  assert.deepEqual([...whole.channels[2].values], [0, 0, 1, 0, 0, 0]);
+  assert.deepEqual(whole.warnings, ['3 row(s) are flagged (Overrange 2, Clipped 1); their readings are kept and each flag is a digital channel, 1 where flagged.', '1 value field(s) were not numbers and are shown as gaps.']);
+  const bytes = new TextEncoder().encode(OWNER);
+  for (const chunk of [1, 5, 97, 1 << 20]) {
+    const { ds, skipped } = await streamWaveform(byteSource(bytes), 'B0.CSV', { precision: 'f32' }, { chunkBytes: chunk });
+    assert.deepEqual(skipped, { malformed: 0, empty: 0, first: null });
+    assert.deepEqual([...ds.x], [...whole.x], `chunk ${chunk}`);
+    assert.deepEqual(ds.channels.map((c) => [c.name, [...c.values].map(String).join()]), whole.channels.map((c) => [c.name, [...(c.kind === 'digital' ? c.values : Float32Array.from(c.values))].map(String).join()]));
+    assert.equal(ds.sourceInfo?.instrument?.model, 'HMC8012');
+  }
+  // A mismatched count stays a warning; more than 7 flag texts share "Other flags".
+  const m = parseHmcLog(OWNER.replace('6        ;', '7        ;'), 'm.csv');
+  assert.ok(m.warnings.some((w) => /header says 7 value\(s\) were logged; 6 row\(s\) were read/.test(w)));
+  const texts = Array.from({ length: 9 }, (_, k) => `T${k}`);
+  const nine = OWNER.split('"DCV[V];Flag;Timestamp";\n')[0] + '"DCV[V];Flag;Timestamp";\n' + texts.map((t, k) => `1.${k};${t} ;00:00:0${k}:000\n`).join('');
+  const n9 = parseHmcLog(nine, 'n.csv');
+  assert.deepEqual(n9.channels.map((c) => c.name), ['DCV', 'T0', 'T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'Other flags']);
+  assert.deepEqual([...n9.channels[8].values], [0, 0, 0, 0, 0, 0, 0, 1, 1]);
+  assert.equal(field(n9, 'Flagged rows')?.value, '9 (T0 1, T1 1, T2 1, T3 1, T4 1, T5 1, T6 1, Other flags 2)');
 });
 
 test('ragged lines skipped and counted; header counts not trusted; refusals', async () => {

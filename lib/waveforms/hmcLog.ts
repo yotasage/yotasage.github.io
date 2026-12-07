@@ -5,7 +5,10 @@
  *
  * - HMC8012: first line `Rohde&Schwarz HMC8012 -Log-File`, then `Date: …`, `Start Time: …`, `#Key: value`,
  *   `#Key;value` and `#Key -----` lines, the column line `"DCV[V];ACV[V];Flag;Timestamp"` (quoted or not) and rows
- *   with a decimal comma or point; `Flag` is blank or `clipped` (over range: the row becomes a gap).
+ *   with a decimal comma or point; `Flag` is blank, `clipped` (the manual), `Overrange ` or `Clipped ` (the owner's
+ *   HMC8012, with a number in the value field: the reading is kept and each flag text becomes a digital channel of its
+ *   own, 1 where flagged). The owner's files (N1d-6) quote the title, the `"Key:"; value` lines and the column line,
+ *   which ends in `";`, and pad `"Actual Count:";140074        ;`.
  * - HMC804x: `#Device;R&S®HMC8043`, `#Format;LOG`, `#Date;2000-01-01`, … `#Key[unit];value` per channel, the column
  *   line `U1[V];I1[A];…;Timestamp`.
  *
@@ -20,12 +23,12 @@
  * (`HmcReader`), streamed in slices through `ColumnSink` (`streamHmcLog`) or from a whole text (`parseHmcLog`).
  */
 
-import { checkCount, checkHeader, waveformLimits, type StoragePrecision } from './limits';
+import { checkCount, checkHeader, checkValues, waveformLimits, type StoragePrecision } from './limits';
 import { type InstrumentInfo, type SourceField, sourceField, sourceInfo } from './sourceInfo';
 import { type ColumnArray, ColumnSink } from './stream/columns';
 import type { ImportIssue, SkippedLines, StreamedRead } from './stream/csv';
 import { type ByteSource, eachChunk, LineSplitter, type StreamControl, Ticker } from './stream/source';
-import { basenameNoExt, estimateSampleRate, makeWaveformId, type ParseOptions, type WaveformDataset } from './types';
+import { basenameNoExt, type DigitalTrack, estimateSampleRate, makeWaveformId, type ParseOptions, type WaveformChannel, type WaveformDataset } from './types';
 
 /** T4: the HMC8012's title line. */
 const T4 = /^Rohde\s*&\s*Schwarz\s+HMC\s*80\d\d\b[^\n]*Log/i;
@@ -37,15 +40,19 @@ const DAY_MS = 86_400_000;
 const HALF_DAY_MS = DAY_MS / 2;
 /** Fields kept from the header (the record's own fields come first; `sourceInfo` caps the total at 64). */
 const MAX_HEADER_FIELDS = 52;
-const MAX_FLAG_TEXTS = 4;
+/** Flag texts given a digital channel of their own; any further text shares one channel `Other flags` (bit 7). */
+const MAX_FLAG_TEXTS = 7;
+const OTHER_FLAG_BIT = 7;
 const TIME_RE = /^\s*(\d{1,2}):(\d{2}):(\d{2})(?:([:.,])(\d{1,9}))?\s*$/;
+const QUOTES = /^["'“”„«»]+|["'“”„«»]+$/g;
+const unquote = (s: string) => s.trim().replace(QUOTES, '').trim();
 
 /** Whether `head` (the start of a text) is an HMC8012 or HMC804x logging file (tests T4, T5). */
 export function isHmcLog(head: string): boolean {
   const s = head.charCodeAt(0) === 0xfeff ? head.slice(1) : head;
   const nl = s.indexOf('\n');
   const first = (nl < 0 ? s : s.slice(0, nl)).trim();
-  if (T4.test(first)) return true;
+  if (T4.test(unquote(first))) return true;
   return T5_DEVICE.test(first) && T5_FORMAT.test(s.slice(0, 8192));
 }
 
@@ -84,9 +91,6 @@ function parseDate(s: string): [number, number, number] | null {
   return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d ? [y, mo, d] : null;
 }
 
-const QUOTES = /^["'“”„«»]+|["'“”„«»]+$/g;
-const unquote = (s: string) => s.trim().replace(QUOTES, '').trim();
-
 /** `Logging Interval[s]` → name and unit; `Ohm` becomes `Ω`. */
 function nameUnit(raw: string): { name: string; unit: string } {
   const m = /^(.*?)\s*\[([^\]]*)\]\s*$/.exec(raw);
@@ -104,21 +108,25 @@ function headerField(line: string): SourceField | null {
   const semi = s.search(/[;\t]/);
   let m: RegExpExecArray | null;
   if (semi >= 0) {
-    key = s.slice(0, semi);
-    value = s.slice(semi + 1).replace(/[;\t]+$/, '').replace(/[;\t]+/g, ', ');
-  } else if ((m = /^([^:]+?):\s*(.*)$/.exec(s))) {
-    key = m[1];
-    value = m[2];
-  } else if ((m = /^([^,]+),(.*)$/.exec(s))) {
-    // A comma-separated log (the TXT form is not documented).
-    key = m[1];
-    value = m[2].replace(/,+$/, '');
-  } else if ((m = /^(.*\S)\s+(-{2,}|\S+)$/.exec(s))) {
-    key = m[1];
-    value = m[2];
-  } else return null;
-  value = value.trim();
-  if (!value) return null;
+    // `#Mode;Unlimited`, and the owner's HMC8012: `"Date:"; 2026-12-05`, `"Actual Count:";140074        ;`.
+    key = unquote(s.slice(0, semi)).replace(/\s*:$/, '');
+    value = s.slice(semi + 1).replace(/[;\t\s]+$/, '').replace(/\s*[;\t]+\s*/g, ', ');
+  } else {
+    const u = unquote(s);
+    if ((m = /^([^:]+?):\s*(.*)$/.exec(u))) {
+      key = m[1];
+      value = m[2];
+    } else if ((m = /^([^,]+),(.*)$/.exec(u))) {
+      // A comma-separated log (the TXT form is not documented).
+      key = m[1];
+      value = m[2].replace(/,+$/, '');
+    } else if ((m = /^(.*\S)\s+(-{2,}|\S+)$/.exec(u))) {
+      key = m[1];
+      value = m[2];
+    } else return null;
+  }
+  value = unquote(value);
+  if (!value || !key) return null;
   const nu = nameUnit(key);
   return sourceField(nu.name, value, nu.unit);
 }
@@ -146,9 +154,13 @@ export class HmcReader {
   private flagCols: number[] = [];
   private need = 0;
   sink: ColumnSink | null = null;
-  /** Rows a flag marked (over range), made gaps. */
-  clipped = 0;
+  /** Rows a flag marked (any flag column not blank); their readings are kept. */
+  flagged = 0;
+  /** The flag texts in the order first seen (trimmed), each with its rows; bit k of `flags[row]` is text k. */
   readonly flagTexts: string[] = [];
+  readonly flagCounts: number[] = [];
+  private otherFlags = 0;
+  private flags = new Uint8Array(0);
   /** Value fields that are not numbers (gaps). */
   unreadable = 0;
   /** Steps back in time of less than 12 h (kept as they are) and midnights passed. */
@@ -185,8 +197,8 @@ export class HmcReader {
     checkHeader(this.headerBytes, waveformLimits().maxTextHeaderBytes);
     const t = l.trim();
     if (!t) return;
-    if (lineNo === 1 && T4.test(t)) {
-      this.title = t;
+    if (lineNo === 1 && T4.test(unquote(t))) {
+      this.title = unquote(t);
       return;
     }
     if (t[0] !== '#') {
@@ -262,15 +274,16 @@ export class HmcReader {
       this.prevTod = tod;
       x = (this.dayMs + tod - this.tod0) / 1000;
     } else x = this.interval > 0 ? this.dataLine * this.interval : this.dataLine;
-    let gap = false;
-    for (let k = 0; k < this.flagCols.length; k++) {
-      const t = f[this.flagCols[k]].trim();
-      if (t !== '' && t !== '-') {
-        gap = true;
-        if (this.flagTexts.length < MAX_FLAG_TEXTS && this.flagTexts.indexOf(t) < 0) this.flagTexts.push(t.slice(0, 32));
-      }
-    }
     const r = s.rows;
+    let bits = 0;
+    for (let k = 0; k < this.flagCols.length; k++) {
+      const raw = f[this.flagCols[k]];
+      // Nearly every row's flag is empty or one space: skipped without trimming.
+      if (raw.length === 0 || (raw.length === 1 && raw.charCodeAt(0) === 32)) continue;
+      const t = raw.trim();
+      if (t === '' || t === '-') continue;
+      bits |= this.flagBit(t.length > 32 ? t.slice(0, 32) : t);
+    }
     if (r >= s.capacity) s.reserve(r + 1);
     const ch = s.channels;
     const vals = this.values;
@@ -287,16 +300,71 @@ export class HmcReader {
         v = Number.NaN;
         this.unreadable++;
       } else any = true;
-      ch[k][r] = gap ? Number.NaN : v;
+      ch[k][r] = v;
     }
-    if (!any && !gap) {
+    if (!any && bits === 0) {
       this.unreadable -= vals.length;
       return this.issue(l, lineNo, 'number', f.length);
     }
-    if (gap) this.clipped++;
+    if (bits !== 0) {
+      if (this.flags.length < s.capacity) {
+        const grown = new Uint8Array(s.capacity);
+        grown.set(this.flags);
+        this.flags = grown;
+      }
+      this.flags[r] = bits;
+      this.flagged++;
+      for (let b = 0; b < MAX_FLAG_TEXTS; b++) if (bits & (1 << b)) this.flagCounts[b]++;
+      if (bits & (1 << OTHER_FLAG_BIT)) this.otherFlags++;
+    }
     s.x[r] = x;
     s.rows = r + 1;
     this.dataLine++;
+  }
+
+  /** The bit of a flag text (a new text takes the next one; past `MAX_FLAG_TEXTS` they share `OTHER_FLAG_BIT`). */
+  private flagBit(t: string): number {
+    let i = this.flagTexts.indexOf(t);
+    if (i < 0) {
+      if (this.flagTexts.length >= MAX_FLAG_TEXTS) return 1 << OTHER_FLAG_BIT;
+      i = this.flagTexts.push(t) - 1;
+      this.flagCounts.push(0);
+    }
+    return 1 << i;
+  }
+
+  /** One digital channel per flag text (1 on the rows it marks), named after the text, beside the readings. */
+  private flagChannels(x: Float64Array, runLabel: string, taken: string[]): WaveformChannel[] {
+    const n = x.length;
+    const out: WaveformChannel[] = [];
+    const list = this.flagTexts.map((t, b) => ({ name: t, bit: b }));
+    if (this.otherFlags > 0) list.push({ name: 'Other flags', bit: OTHER_FLAG_BIT });
+    // The flag columns count against the byte cap with the readings (the sink counted only those).
+    checkValues(n, 1 + this.values.length + list.length);
+    for (const { name: text, bit } of list) {
+      const mask = 1 << bit;
+      const flags = this.flags;
+      const fl = flags.length;
+      const values = new Float64Array(n);
+      const times: number[] = [];
+      const vals: string[] = [];
+      let prev = -1;
+      for (let i = 0; i < n; i++) {
+        const v = i < fl && flags[i] & mask ? 1 : 0;
+        if (v !== prev) {
+          times.push(x[i]);
+          vals.push(v ? '1' : '0');
+          prev = v;
+        }
+        values[i] = v;
+      }
+      let name = text;
+      if (taken.includes(name)) name = `${text} flag`;
+      taken.push(name);
+      const digital: DigitalTrack = { times: Float64Array.from(times), values: vals, width: 1, scope: runLabel, radix: 'bin' };
+      out.push({ id: makeWaveformId('ch', `${runLabel}:flag:${name}`), name, unit: 'bit', kind: 'digital', values, digital, group: runLabel });
+    }
+    return out;
   }
 
   /** The dataset from the finished columns. */
@@ -341,18 +409,21 @@ export class HmcReader {
     if (this.tsCol < 0) fields.push(sourceField('Time column', this.interval > 0 ? 'none: X from the logging interval' : 'none: X is the row number'));
     else if (timeOrigin !== null) fields.push(sourceField('Time origin', new Date(timeOrigin * 1000).toISOString()));
     else fields.push(sourceField('Time column', 'time of day, no date in the header'));
-    if (this.clipped > 0) fields.push(sourceField('Flagged rows (gaps)', `${this.clipped} (${this.flagTexts.join(', ')})`));
+    const flagList = this.flagTexts.map((t, b) => `${t} ${this.flagCounts[b]}`);
+    if (this.otherFlags > 0) flagList.push(`Other flags ${this.otherFlags}`);
+    if (this.flagged > 0) fields.push(sourceField('Flagged rows', `${this.flagged} (${flagList.join(', ')})`));
     fields.push(...head);
 
     const warnings: string[] = [];
     if (this.skipped.malformed > 0) warnings.push(`Skipped ${this.skipped.malformed} line(s) with fewer than ${this.need} fields.`);
     if (this.skipped.empty > 0) warnings.push(`Skipped ${this.skipped.empty} line(s) without a readable timestamp or value.`);
-    if (this.clipped > 0) warnings.push(`${this.clipped} row(s) flagged ${this.flagTexts.join(', ')} are shown as gaps.`);
+    if (this.flagged > 0) warnings.push(`${this.flagged} row(s) are flagged (${flagList.join(', ')}); their readings are kept and each flag is a digital channel, 1 where flagged.`);
     if (this.unreadable > 0) warnings.push(`${this.unreadable} value field(s) were not numbers and are shown as gaps.`);
     if (this.backSteps > 0) warnings.push(`The time steps back ${this.backSteps} time(s) by less than 12 hours; those rows are kept where they are.`);
     if (Number.isFinite(actual) && actual !== n) warnings.push(`The header says ${actual} value(s) were logged; ${n} row(s) were read.`);
 
-    const channels = this.values.map((v, k) => ({
+    const x = arrays.x;
+    const channels: WaveformChannel[] = this.values.map((v, k) => ({
       id: makeWaveformId('ch', `${runLabel}:${v.name}:${v.index}`),
       name: v.name,
       unit: v.unit,
@@ -360,7 +431,7 @@ export class HmcReader {
       values: arrays.channels[k] as Float64Array,
       group: runLabel,
     }));
-    const x = arrays.x;
+    if (this.flagged > 0) channels.push(...this.flagChannels(x, runLabel, this.values.map((v) => v.name)));
     const xUnit = this.tsCol < 0 && !(this.interval > 0) ? '' : 's';
     return {
       id: options.id || makeWaveformId('ds', `${filename}:${n}`),
