@@ -212,12 +212,12 @@ here; **stay** = the plotter's side of Send to FFT; **mirror** = stays, and the 
 FFT side.
 
 - `ui-fft.mjs` (area `precision`): the plotter's precision setting and Send to FFT opening `/fft/main`. **Stay.**
-- `ui-fftwindow.mjs` (standalone, FW2): the window view on a generated `.npy`. **Move** (FFT area `window`).
-- `ui-fftcoherent.mjs` (standalone, BL227): the Coherent setup panel on a generated square wave. **Move** (FFT area
-  `coherent`).
+- `ui-fftwindow.mjs` (standalone, FW2): the window view on a generated `.npy`. **Moved** in S1b (`scripts/harness/fft/ui-window.mjs`, area `window`).
+- `ui-fftcoherent.mjs` (standalone, BL227): the Coherent setup panel on a generated square wave. **Moved** in S1b
+  (`scripts/harness/fft/ui-coherent.mjs`, area `coherent`).
 - `ui-sendfft.mjs`, `ui-sendfft-pair.mjs` (areas `sendfft`, `sendfftnb`): Quick and Advanced sends, pairs.
   **Stay; mirror** the receiving end (FFT area `receive`).
 - `ui-waits3.mjs` (areas `waits3`, `waits3nb`): the send's waits (stay) and the FFT tool's own read and Welch waits
-  (**move** that part to the FFT area `waits`).
+  (that part **moved** in S1b to `scripts/harness/fft/ui-waits.mjs`, area `waits`).
 - `ui-realfiles.mjs`: the owner's C3/C4 pair opened in the FFT tool (`fftPair`). **Stay; mirror** (FFT area
   `realfiles`, D31).

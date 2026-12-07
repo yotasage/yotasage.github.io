@@ -7,8 +7,8 @@
     "check": "tsx check.mjs",
     "fixtures": "node fixtures/generate.mjs",
     "refs": "node refs.mjs",
-    "ui": "node -e \"console.log('npm run ui comes in S1b')\"",
-    "perf": "node -e \"console.log('npm run perf comes in S1b')\"",
+    "ui": "node ui.mjs",
+    "perf": "node -e \"console.log('npm run perf comes in S1c')\"",
     "shots": "node -e \"console.log('npm run shots comes in S2')\"",
     "bench": "node -e \"console.log('npm run bench comes in S2')\"",
     "recheck": "node -e \"console.log('npm run recheck comes in S2')\""

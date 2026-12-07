@@ -1,0 +1,64 @@
+// The FFT tool's browser checks: `npm run ui [base URL] [-- --area=a,b] [--verbose]` (docs/fft/milestones.md
+// "Harness", step S1b). Without a base URL: `next build` in the worktree (retried once; next-env.d.ts and AGENTS.md
+// written back), then `next start` on 3029, stopped at the end; with one (e.g. a dev server on 3030) the build is
+// skipped. The areas run in Edge headless (else Chrome, else Playwright's Chromium), each flow in its own context;
+// then the session's requests, page errors and console errors are judged. Prints one table (area, check, PASS / FAIL
+// / XFAIL [finding] / XPASS / SKIP / NOTE); exit 1 only on FAIL.
+//
+// Areas: `window` and `coherent` (moved from the plotter harness), `waits` (the FFT tool's read and Welch waits, from
+// the plotter's ui-waits3.mjs), `today` (today's known failures as XFAIL with their finding, and the plotter's Send
+// to FFT). Later steps add areas: a `ui-<area>.mjs` exporting `run<Area>(browser, base)`, listed in AREAS.
+
+import { check, launchBrowser, note, printUiTable, ROUTE, session, startSite } from './ui-lib.mjs';
+import { runWindow } from './ui-window.mjs';
+import { runCoherent } from './ui-coherent.mjs';
+import { runWaits } from './ui-waits.mjs';
+import { runToday } from './ui-today.mjs';
+
+const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday };
+
+const args = process.argv.slice(2);
+const given = args.find((a) => !a.startsWith('--'));
+const only = args.find((a) => a.startsWith('--area='))?.slice(7).split(',').map((s) => s.trim().toLowerCase());
+const unknown = (only ?? []).filter((a) => !AREAS[a]);
+if (unknown.length) { console.log(`unknown area ${unknown.join(', ')}; areas: ${Object.keys(AREAS).join(', ')}`); process.exit(1); }
+const run = only ? only : Object.keys(AREAS);
+
+// Console errors that are not the page's fault, each with the reason it is allowed. None so far.
+const CONSOLE_ALLOW = [];
+
+const t0 = performance.now();
+const site = await startSite(given);
+const { browser, name, version } = await launchBrowser();
+console.log(`=== ${name} ${version} against ${site.base}${ROUTE}; areas ${run.join(', ')}`);
+try {
+  for (const area of run) {
+    const ta = performance.now();
+    console.log(`--- ${area}`);
+    try {
+      await AREAS[area](browser, site.base);
+    } catch (e) {
+      check(area, 'ran to the end', false, `threw ${String(e?.message ?? e).split('\n')[0]}`);
+    }
+    console.log(`    ${((performance.now() - ta) / 1000).toFixed(0)} s`);
+  }
+} finally {
+  await browser.close().catch(() => {});
+}
+
+// The session, over every area that ran.
+const origin = new URL(site.base).origin;
+// Edge opens its own downloads hub (edge://downloads-hub/…) in the context when a download starts: the browser's page, not
+// a request of the site's.
+const foreign = session.requests.filter((r) => !r.url.startsWith(origin + '/') && !/^(data|blob|edge|chrome|about):/.test(r.url));
+check('session', 'no request leaves the origin (security.md)', foreign.length === 0,
+  foreign.length ? foreign.slice(0, 5).map((r) => `${r.area}: ${r.url}`).join('; ') : `${session.requests.length} requests, all to ${origin} (or data:, blob:, the browser's own pages)`);
+check('session', 'no uncaught page error', session.pageErrors.length === 0, session.pageErrors.slice(0, 3).map((e) => `${e.area}: ${e.text}`).join('; '));
+const cons = session.consoleErrors.filter((e) => !CONSOLE_ALLOW.some((re) => re.test(e.text)));
+check('session', 'no console error', cons.length === 0, cons.slice(0, 3).map((e) => `${e.area}: ${e.text}`).join('; '));
+const keys = { local: new Set(), session: new Set(), idb: new Set() };
+for (const s of session.storage) { s.local.forEach((k) => keys.local.add(k)); s.session.forEach((k) => keys.session.add(k)); s.idb.forEach((k) => keys.idb.add(k)); }
+note('session', 'storage keys left', `localStorage ${[...keys.local].join(', ') || 'none'}; sessionStorage ${[...keys.session].join(', ') || 'none'}; IndexedDB ${[...keys.idb].join(', ') || 'none'}`);
+
+site.stop();
+process.exit(printUiTable(t0) ? 1 : 0);
