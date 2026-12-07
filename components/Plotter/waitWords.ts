@@ -9,6 +9,7 @@ import type { WaitCount, WaitProgress, WaitWhat } from '../../lib/plotter/waits'
 const KINDS = new Set([
   'measurements', 'delay', 'eye', 'stats', 'fit', 'matrixRow', 'rangeY', 'yFit', 'yFitLog', 'timing', 'bodeMargins', 'sendPlan',
   'edge', 'extremum', 'peaks', 'edges', 'alignEdge', 'alignXcorr', 'riseNote', 'formula', 'slice', 'eyeFold', 'parse', 'preview', 'workspaceSave', 'workspaceOpen',
+  'sendFftOpen', 'sendFftTab',
 ]);
 /** O3b: the export formats with words of their own ("Building the PDF"). */
 const FORMATS = new Set(['png', 'svg', 'pdf', 'tikz', 'python', 'zip', 'csv', 'tsv']);
@@ -44,6 +45,8 @@ const MODELS = new Set(['poly', 'exp', 'gaussian', 'damped-sine', 'power']);
 export function waitWhatText(t: TFunc, w: WaitWhat, count?: WaitCount): string {
   if (w.kind === 'load') return loadText(t, w);
   if (w.kind === 'export') return t(`plotter.wait.export.${FORMATS.has(w.format ?? '') ? w.format : 'png'}`);
+  // O3c: Send to FFT's preparing names the samples when the plan knew them ("Preparing C3 for the FFT tool (10.0 M samples)").
+  if (w.kind === 'sendFft') return t(w.samples ? 'plotter.wait.kind.sendFft' : 'plotter.wait.kind.sendFftPlain', { trace: w.trace ?? '', samples: countText(w.samples ?? 0) });
   if (w.kind === 'restore') {
     const sets = count?.sets ?? 0;
     return sets > 0 ? t(sets === 1 ? 'plotter.wait.kind.restoreOne' : 'plotter.wait.kind.restoreOf', { sets, size: bytesText(count?.of ?? 0) }) : t('plotter.wait.kind.restore');

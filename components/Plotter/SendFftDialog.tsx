@@ -7,6 +7,7 @@ import s from '../../styles/PlotterSend.module.css';
 import PlSelect from './PlSelect';
 import { IconX } from './PlotterIcons';
 import { useDialogFocus } from './useDialogFocus';
+import { WaitBusy } from './JobBusy';
 import type { SendFft, SendMulti } from './useSendFft';
 import { guessDiffPair } from '../../lib/waveforms/diffPair';
 import '../../lib/ui/i18nRegister/plotterSend';
@@ -253,9 +254,17 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
               <span className={s.note}> ({t('plotter.send.replaceHint')})</span>
             </label>
           </div>
+          {/* O3c: the send being prepared ("Preparing C3 for the FFT tool (10 M samples)", share, time left, Cancel), then
+              "Sending to the open FFT tab…"; a cancelled send says so here. */}
+          {send.sending && <WaitBusy kind="sendFft sendFftTab sendFftOpen" testId="plotter-send-busy" cancel />}
+          {send.sendCancelled && !send.sending && (
+            <div className={s.note} role="status" data-testid="plotter-send-cancelled">
+              {t('plotter.send.cancelled')}
+            </div>
+          )}
           <div className={styles.modalFooter}>
             <button type="button" className={styles.toolBtn} onClick={send.close} data-testid="plotter-send-cancel">{t('plotter.send.cancel')}</button>
-            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} disabled={!send.trace || !checked.ok || !send.multiOk} data-autofocus data-testid="plotter-send-go">{t('plotter.send.send')}</button>
+            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} disabled={!send.trace || !checked.ok || !send.multiOk || send.sending} data-autofocus data-testid="plotter-send-go">{t('plotter.send.send')}</button>
           </div>
         </form>
       </div>

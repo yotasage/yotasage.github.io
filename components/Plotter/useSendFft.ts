@@ -125,6 +125,9 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
 
   // The Advanced dialog's draft while it is open.
   const [open, setOpen] = useState(false);
+  // O3c: the dialog's send while it is prepared, and whether the last one was cancelled.
+  const [sending, setSending] = useState(false);
+  const [sendCancelled, setSendCancelled] = useState(false);
   const [draft, setDraft] = useState<SendChoice>(DEFAULT_SEND_CHOICE);
   const [draftTraceId, setDraftTraceId] = useState<string | null>(null);
   const [multi, setMulti] = useState<SendMulti>({ mode: 'one', ids: [], replace: false });
@@ -152,8 +155,9 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
     []
   );
 
+  /** O3c: how a send ended: sent (or a failure said in the error line), or cancelled by the visitor while it was prepared. */
   const send = useCallback(
-    async (tr: PageTrace, c: CheckedSend, more: readonly string[] = NONE, pair = false, replace = false) => {
+    async (tr: PageTrace, c: CheckedSend, more: readonly string[] = NONE, pair = false, replace = false, samples?: number): Promise<'done' | 'cancelled'> => {
       // The relay worker clones the samples for the channel and IndexedDB, off this page's main thread (O1d-1).
       // Its code arrives on the first send (P5c), beside the core's copy; a failed load is asked for again next time.
       const linkP = (senderRef.current ??= loadSender().then((m) => m.makeSender()));
@@ -164,19 +168,30 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
       const id = tr.config.id;
       const rg = c.span;
       const opts = more.length ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate, others: more.slice() } } : c.reduceTo !== null || c.resampleRate !== null ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate } } : undefined;
+      // O3c: the core's copy is the wait "Preparing C3 for the FFT tool (N samples)" (cancellable from the status line
+      // and the Advanced dialog); a cancelled send stops there and says so.
+      let cancelled = false;
       const [build, pl] = await Promise.all([
-        plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate, more.slice(), pair).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) })),
+        plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate, more.slice(), pair, samples).catch((err: unknown): FftHandoffBuild => {
+          if ((err as { code?: string }).code === 'cancelled') cancelled = true;
+          return { ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) };
+        }),
         plotHost.analyse({ kind: 'sendPlan', traceId: id, range: rg[0] === null && rg[1] === null ? null : rg, params: opts }, tr.config.datasetId).result.catch(() => null) as Promise<SendPlan | null>,
       ]);
+      if (cancelled) {
+        pushToast(t('plotter.send.cancelled'));
+        return 'cancelled';
+      }
       let link: SendLink;
       try {
         link = await linkP;
       } catch (err) {
         setParseError(t('plotter.send.failed', { error: err instanceof Error ? err.message : String(err) }));
-        return;
+        return 'done';
       }
       // The rest (the payload's info, the send, the toast) is in fftSender.ts, loaded with the sender (P5c).
       await (await loadSender()).deliver(link, { build, plan: pl, probe, trace: tr.config.label, range: c.range, span: rg, xUnit, t, fmt, pushToast, setParseError, replace });
+      return 'done';
     },
     [plotHost, xUnit, setParseError, pushToast, t, fmt]
   );
@@ -188,10 +203,11 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
     (traceId?: string | null): boolean => {
       const tr = pick(traceId);
       if (!tr) return false;
-      void send(tr, quickSend);
+      // The plan's count names the wait when it is the trace's own (the Quick item's plan).
+      void send(tr, quickSend, NONE, false, false, tr === defaultTrace ? quickPlan.plan?.sent : undefined);
       return true;
     },
-    [pick, send, quickSend]
+    [pick, send, quickSend, defaultTrace, quickPlan.plan]
   );
 
   /** Opens the Advanced dialog on the session's choices and the given (else the active) trace. */
@@ -201,20 +217,36 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
       if (!tr) return false;
       setDraftTraceId(tr.config.id);
       setDraft(choice);
+      setSendCancelled(false);
       setOpen(true);
       return true;
     },
     [pick, choice]
   );
 
-  /** The dialog's Send: keeps the choices for the session, then sends. */
+  /**
+   * The dialog's Send: keeps the choices for the session, then sends. O3c: the dialog stays open while the send is
+   * prepared, with its busy note and Cancel (a short one shows nothing), and closes once it is sent; cancelled, it
+   * stays open and says so.
+   */
   const confirm = useCallback(() => {
-    if (!draftTrace || !checked.ok) return;
-    setOpen(false);
+    if (!draftTrace || !checked.ok || sending) return;
     setChoice(draft);
     saveSendChoice(session(), draft);
-    void send(draftTrace, checked, others, multi.mode === 'pair', multi.replace);
-  }, [draftTrace, checked, draft, send, others, multi]);
+    setSending(true);
+    setSendCancelled(false);
+    void send(draftTrace, checked, others, multi.mode === 'pair', multi.replace, draftPlan.plan?.sent).then(
+      (r) => {
+        setSending(false);
+        if (r === 'cancelled') setSendCancelled(true);
+        else setOpen(false);
+      },
+      () => {
+        setSending(false);
+        setOpen(false);
+      }
+    );
+  }, [draftTrace, checked, draft, send, others, multi, sending, draftPlan.plan]);
 
   /** The Quick item's words for a trace (the context menu's trace under the pointer), else for the active one. */
   const quickLabelFor = useCallback(
@@ -235,6 +267,9 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
     openAdvanced,
     /** The dialog. */
     open,
+    /** O3c: the dialog's send is being prepared; the last one was cancelled. */
+    sending,
+    sendCancelled,
     close: useCallback(() => setOpen(false), []),
     confirm,
     candidates,

@@ -17,6 +17,7 @@ import type { RecordToneFit } from '../../lib/fft/dsp/coherentRecord';
 import { fitToneAsync } from '../../lib/fft/worker/client';
 import { formatSi, MAX_FFT_N } from '../../lib/fft/metrics/analyze';
 import fft from '../../styles/Fft.module.css';
+import { fftLeftText, useFftWaits, useWaitNow } from './FftWait';
 import styles from '../../styles/FftCoherent.module.css';
 
 export type CoherentLock = 'm' | 'n' | 'bin' | 'span';
@@ -251,6 +252,11 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysing, setup]);
   const leftMs = estimate.ms > 0 ? estimate.ms - (performance.now() - estimate.t0) : 0;
+  // O3c: the analysis's own share and time left from the worker (lib/fft/waits.ts), the N log N guess until it is steady.
+  const analysisWait = useFftWaits().find((w) => w.what.kind === 'analysis') ?? null;
+  const waitNow = useWaitNow(!!analysisWait);
+  const sharePct = analysisWait && analysisWait.progress.done !== null ? Math.floor(analysisWait.progress.done * 100) : null;
+  const waitLeft = analysisWait ? fftLeftText(t, analysisWait.progress, waitNow) : null;
 
   // --- focus ---------------------------------------------------------------------------------------------------------
   const panelRef = useRef<HTMLDivElement>(null);
@@ -531,9 +537,12 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
         <div className={styles.foot}>
           <div className={styles.status} role="status" aria-live="polite" data-testid="fft-coh-status">
             {showComputing &&
-              (leftMs > 1000
-                ? t('fft.coh.computingLeft', { time: formatSi(leftMs / 1000, 's', 1) })
-                : t('fft.coh.computing'))}
+              (waitLeft
+                ? `${t('fft.coh.computing')} ${waitLeft}`
+                : leftMs > 1000
+                  ? t('fft.coh.computingLeft', { time: formatSi(leftMs / 1000, 's', 1) })
+                  : t('fft.coh.computing'))}
+            {showComputing && sharePct !== null && <span data-testid="fft-coh-progress"> · {t('fft.wait.percent', { pct: sharePct })}</span>}
           </div>
           <div className={styles.footButtons}>
             <button type="button" className={fft.btn} onClick={onCancel} data-testid="fft-coh-cancel">

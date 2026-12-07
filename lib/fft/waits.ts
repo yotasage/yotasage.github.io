@@ -1,0 +1,10 @@
+/**
+ * O3c: the FFT tool's registry of waits (lib/waits/registry.ts, the plotter's own kind of registry without the
+ * plotter's code): what the visitor waits for in this tool, its share and its time left (lib/waits/timeLeft.ts), shown
+ * by components/Fft/FftWait.tsx once a wait has run `SHOW_AFTER_MS`. Kinds (`WaitWhat.kind`, words in
+ * lib/ui/i18n/fftWaits.ts): `receive` (a send from the plotter: `name`, `bytes`), `analysis` (`name`, `model` the
+ * estimator, `samples` the record), `read` (a file from the picker: `name`, `bytes`, `index` of `count`).
+ */
+import { WaitRegistry } from '../waits/registry';
+
+export const fftWaits = new WaitRegistry();

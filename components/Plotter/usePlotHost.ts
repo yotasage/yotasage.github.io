@@ -30,7 +30,7 @@ import { QueryLane } from './hostQuery';
 import { HostEyePrep } from './hostEyePrep';
 import { finiteCursors, finiteView, sameDocFigure } from './hostFinite';
 import { analysisWhat, withWait } from './hostWaits';
-import { waits, type WaitHandle } from '../../lib/plotter/waits';
+import { waits, type WaitHandle, type WaitWhat } from '../../lib/plotter/waits';
 
 /** What the stage asks a frame for; the view and the document come from the page's latest inputs. */
 export interface FrameAsk {
@@ -505,9 +505,10 @@ export class PlotHostLink {
     return withWait(() => this.host, { kind: format === 'preview' ? 'preview' : 'export', format }, (on) => this.job(msg, 'exported', on), format === 'preview' ? undefined : (j) => this.cancelJob(j));
   }
 
-  /** The FFT tool's payload of a trace over `range` (`fftHandoff`, for `FftSender`; O1e: `others`, `pair`). */
-  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: string[] = [], pair = false): Promise<FftHandoffBuild> {
-    return (await this.job({ type: 'fftHandoff', traceId, range, xUnit, reduceTo, resampleRate, others, pair }, 'fftHandoff')).value;
+  /** The FFT tool's payload (`fftHandoff`; O1e: `others`, `pair`); O3c: a cancellable wait naming the plan's `samples`. */
+  async fftHandoff(traceId: string, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: string[] = [], pair = false, samples?: number): Promise<FftHandoffBuild> {
+    const what: WaitWhat = { ...analysisWhat(this.doc?.traces, { kind: 'sendFft', traceId }), samples };
+    return (await withWait(() => this.host, what, (on) => this.job({ type: 'fftHandoff', traceId, range, xUnit, reduceTo, resampleRate, others, pair }, 'fftHandoff', on), (j) => this.cancelJob(j))).value;
   }
 
   /** Reads a file or pasted text in the core (`load`); throws the reader's error (a limit as `WaveformLimitError`). */

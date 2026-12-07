@@ -4,8 +4,8 @@ The owner (2026-12-07): "When the tool is performing any calculations, that shou
 possible, also show the progress." and "Let people know what they are waiting for and give them a sense of how long it
 might take." [milestones-2.md](milestones-2.md) O3. Split in three: **O3a** the data core's analysis jobs and the
 status line (this part), **O3b** file loads, workspace and autosave restore, exports and their preview, **O3c** Send
-to FFT and the FFT tool's side. Module map: [modules-page-waits.md](modules-page-waits.md) and
-[modules-engine.md](modules-engine.md).
+to FFT and the FFT tool's side. Module map: [modules-page-waits.md](modules-page-waits.md),
+[modules-engine.md](modules-engine.md) and, for O3c, [modules-handoff.md](modules-handoff.md).
 
 ## O3a: the analyses and the status line (2026-12-07)
 
@@ -176,6 +176,76 @@ runs, median 10.52 against 10.5 (O3a 10.49; 06fa9d4 had 10.49–10.52): nothing 
 noise, to watch. The harness's `slow` request
 (protocol.ts, checkRequest.ts; `JobQueue.testStepMs`, a busy wait after each step, and the read's pauses) is never sent
 by the site.
+
+## O3c: Send to FFT and the FFT tool (2026-12-07)
+
+### What each wait shows
+
+- **Preparing the send** (plotter, kind `sendFft`, the core's `fftHandoff` job through `withWait`, cancellable):
+  "Preparing Ch 1 for the FFT tool (10.0 M samples)" (the plan's count; without one "Preparing Ch 1 for the FFT tool")
+  with its share and time left on the status line, and in the Advanced dialog, which now stays open while the send is
+  prepared (`plotter-send-busy` with Cancel); a cancelled send leaves "Send to FFT cancelled; nothing was sent." in the
+  dialog (and as a toast for Quick), nothing reaches the FFT tab. A send under 150 ms shows nothing, as before.
+- **Delivering it** (page waits in fftSender.ts `deliver`, no share): "Sending Ch 1 to the open FFT tab" until that
+  tab acks, else "Opening the FFT tool with Ch 1" until the new tab has taken the send: the FFT tool now posts an `ack`
+  for the URL's send id once it has taken it from IndexedDB and checked it (`ackTaken`, in its worker or on the page),
+  heard by `FftSender.taken()` (30 s at most). The toast comes as the tab opens, as before.
+- **The FFT tool** (its own registry `fftWaits`, lib/fft/waits.ts; a floating pill at the bottom, `FftWaitBar`, so a
+  wait never moves the page; hidden for 150 ms; × where cancellable):
+  - "Receiving Ch 1 from the plotter (80 MB)" from the page's start when the URL names a send (first without the name:
+    "Receiving a trace from the plotter"), or from the worker's `reading`; its share while every sample is checked
+    (to 85 %), then the copy for the page. The old "Reading N samples from the Plotter…" banner is gone.
+  - "Computing the Welch spectrum of X" with "segment 12 of 73", "Computing the FFT of X (1.05 M points)" with "FFT
+    stage 10 of 19", "Computing the zoom FFT (CZT) of X", each with its share and time left; the "Coherent setup…"
+    panel's "Computing the spectrum…" adds the same share and time left (its N log N guess until the estimate is
+    steady). "Fitting the tone's frequency…" stays the panel's own note (about 70 ms per 10 M samples).
+  - "Reading waits3-40MB.wav (40 MB)" ("File 2 of 3: reading …") with "12 MB of 40 MB", cancellable; the scope
+    readers report their bytes and now pause between slices when watched, so the page paints.
+- The plotter's registry and estimate moved to `lib/waits/` (registry.ts, timeLeft.ts); lib/plotter/waits.ts and
+  timeLeft.ts re-export them, so the FFT tool imports no plotter code for its waits.
+
+### How the shares count
+
+- **Send** (handoff.ts `Tally`): the work in one unit: a copied sample 3 (`W_COPY`), a grid point of an uneven axis 6
+  (`W_INTERP`), a mapped column's copy, grid and taps, the decimation's folded multiply-adds (decimate.ts
+  `decimationWork`, ticked per slice by `decimateSteps`). Node, 4 M samples: the share at half the time 0.46 (copy),
+  0.41–0.42 (×10), 0.52–0.61 (×160), 0.44–0.48 (6 M uneven).
+- **Analysis** (dsp/progress.ts, metrics/analysisPlan.ts): `runAnalysis` enters phases whose shares come from a cost
+  model measured in Node: 10 M Welch 944 ms (statistics scan 122, 75 segments 742, metrics 37, time plot 20); 40 M
+  Welch 4.2 s; 2^20 DFT 354 ms (Hann probe 82, spectrum 90, metrics 120); 1 M DFT (Bluestein) 1.16 s; 2^20 CZT of 4 096
+  points 709 ms (CZT 499). So: 12 ns per sample scanned, 5 ns per complex point and radix-2 stage, 3 ns per windowed
+  sample, 220 ns per bin of metrics, 2 ns per time-plot sample. Inside, Welch reports its segments and one FFT its
+  stages (only stages of the main FFT's size: the window's 4 096-point figures are not counted). The worker posts the
+  share at most every 40 ms; without a sink every report is a no-op (the page's own short analyses, the tests).
+
+### Timings (production build, Edge 158; `ui-waits3.mjs`)
+
+- 10 M samples sent whole with the core slowed by 15 ms a step (as a slow machine; unslowed the copy takes about
+  0.1 s and shows nothing): 30 status changes, 23 % … 99 %, then "Opening the FFT tool with Ch 1". The new tab's
+  "Receiving Ch 1 from the plotter (80 MB)" ran 0.19–0.20 s (shown; one share, the scan is under 40 ms), then the Welch
+  analysis (worker 1.2 s).
+- The 40 MB WAV (reads slowed to 40 ms per MiB): 25–26 changes in 0.9 s, "131 kB of 40 MB" … "40 MB of 40 MB".
+- Welch over 10 M samples at 75 % overlap (73 segments of 2^19): 2.1–2.7 s; "about 2 s left" at 1.0 s (36 %), 1.7 s
+  left in fact (ratio 1.19); another run "about 1 s left" at 1.0 s with 1.1 s left (0.89).
+- A 20 000-sample file: 8 waits laid out, none shown.
+
+### Checks
+
+Unit tests: progress.test.ts (stages counted equal `realFftShape` for 2, 4, 1 000, 1 024, 4 097, 65 536; Welch's
+segments; the plan's shares; a counted 4 M Welch never goes back, ≥ 20 reports, ends ≥ 95 %, share at half time
+0.25–0.75, the same result as uncounted; a DFT's 2 × 17 stages), handoffProgress.test.ts (copy, ×10, ×160, uneven:
+the same payload, rising to 1, at half time 0.25–0.75), registry.test.ts, fftChannel.test.ts (`taken`, `ackTaken`, a
+hostile id, blocked, `close`). `npm test` 724 pass; typecheck; check:repo (usePlotHost.ts kept under 40 kB).
+`UI_ONLY=waits3,waits3nb,sendfft,sendfftnb,precision` 37 PASS (the first cancel check found the Cancel button gone
+between "visible" and the click: it now clicks in the page once the share is in); ui-fftcoherent.mjs and
+ui-fftwindow.mjs all pass; harness `npm run check` 305 PASS; the full `npm run ui` 585 PASS 0 FAIL.
+
+### Leftovers
+
+- An analysis is one call in the FFT tool's worker: no cancel (stopping it means ending the worker, which holds the
+  received datasets and the plotter's channel). The Compare workspace analyses its datasets on the page in one call,
+  and a file's parse after its read (CSV text, WAV) is one call too: neither can show a share.
+- The FFT tool's exports (spectrum bins) were not measured; the receive's share is coarse (the scan is quick).
 
 ## O3d: the B-PHONE and B-MEM OVERs after the O3b merge (2026-12-07)
 

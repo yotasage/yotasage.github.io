@@ -52,6 +52,8 @@ export const ACK_MS = 1500;
 export const ACK_BYTES_PER_MS = 50_000;
 /** How long a send opened in a new tab is kept for that tab's `hello`. */
 export const PENDING_MS = 60_000;
+/** O3c: how long the plotter's "Opening the FFT tool…" waits for the new tab to say it took the send. */
+export const TAKEN_MS = 30_000;
 
 const MAX_LABEL = 200;
 const MAX_UNIT = 32;
@@ -348,6 +350,8 @@ export class FftSender {
   private readonly carrier: Carrier;
   private win: { closed?: boolean; focus?: () => void } | null = null;
   private waiters = new Map<string, (tab: string) => void>();
+  private opened: Promise<string | null> | null = null;
+  private timers = new Map<unknown, () => void>();
   private readonly env: Required<Omit<SenderEnv, 'Channel' | 'store' | 'carrier'>> & { Channel: ChannelCtor | null; store: ((id: string, payload: WirePayload) => Promise<boolean>) | null };
 
   constructor(env: SenderEnv) {
@@ -412,10 +416,18 @@ export class FftSender {
     return new Promise((resolve) => {
       const h = this.env.setTimer(() => {
         this.waiters.delete(id);
+        this.timers.delete(h);
         resolve(null);
       }, ms);
+      // O3c: `close` ends the waits still open (null), so no timer outlives the sender.
+      this.timers.set(h, () => {
+        this.env.clearTimer(h);
+        this.waiters.delete(id);
+        resolve(null);
+      });
       this.waiters.set(id, (tab) => {
         this.env.clearTimer(h);
+        this.timers.delete(h);
         resolve(tab);
       });
     });
@@ -466,10 +478,24 @@ export class FftSender {
     }
     if (!stored && this.channel()) this.carrier.pend(sendId, this.env.now() + PENDING_MS);
     else if (!stored) this.carrier.drop(sendId);
+    // O3c: the new tab acks the send once it took it (from IndexedDB, `ackTaken`, or after its hello): `taken()`.
+    const taken = this.channel() ? this.wait(sendId, TAKEN_MS) : Promise.resolve(null);
     const w = this.env.open(fftUrl(stored ? sendId : null), FFT_TARGET);
-    if (!w) return 'blocked';
+    if (!w) {
+      this.opened = null;
+      return 'blocked';
+    }
+    this.opened = taken;
     this.win = w;
     return 'opened';
+  }
+
+  /**
+   * O3c: after a send that opened a tab, the tab's id once it has taken the send (checked it and begun to read it),
+   * or null after `TAKEN_MS` or without a channel; the plotter says "Opening the FFT tool…" until then.
+   */
+  taken(): Promise<string | null> {
+    return this.opened ?? Promise.resolve(null);
   }
 
   close(): void {
@@ -477,11 +503,30 @@ export class FftSender {
     this.ch = null;
     this.pending = null;
     this.held.clear();
+    for (const end of [...this.timers.values()]) end();
+    this.timers.clear();
+    this.opened = null;
   }
 }
 
 export interface ReceiverEnv {
   Channel?: ChannelCtor | null;
+}
+
+/**
+ * O3c: the FFT tool took the send `id` from IndexedDB (the URL's id) and it passed the structural check: the plotter
+ * that opened this tab hears it (`FftSender.taken`) and ends its wait "Opening the FFT tool…".
+ */
+export function ackTaken(id: string, env: ReceiverEnv = {}): void {
+  const Ctor = env.Channel === undefined ? defaultChannel() : env.Channel;
+  if (!Ctor || !isId(id)) return;
+  try {
+    const ch = new Ctor(FFT_CHANNEL);
+    ch.postMessage({ v: 1, kind: 'ack', id, tab: newId() });
+    ch.close();
+  } catch {
+    /* the plotter's wait ends after TAKEN_MS */
+  }
 }
 
 /**

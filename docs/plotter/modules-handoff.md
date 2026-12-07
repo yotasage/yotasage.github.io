@@ -1,4 +1,4 @@
-# Plotter: module map: Send to FFT (O1b, O1d-1, O1d-2, O1e)
+# Plotter: module map: Send to FFT (O1b, O1d-1, O1d-2, O1e, O3c)
 
 Part of the page module map ([modules-page.md](modules-page.md)); the lib side of Send to FFT (O1 items 5–7), kept
 here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](notes-O1.md) (O1d-1, O1d-2, O1e) and [notes-O1-abc.md](notes-O1-abc.md) (O1b).
@@ -86,6 +86,31 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
 - [components/Fft/FftTool.tsx](../../components/Fft/FftTool.tsx): `windowView`, `windowCompare`, `windowed`, `windowAtF0` kept with the other plot toggles (not in the settings link); passes `references` to `PlotStage`.
 - [components/Fft/WindowFigures.tsx](../../components/Fft/WindowFigures.tsx): the figure strip under the Window tab's plot (10 tiles, 11 with Welch's overlap in use, each with a `title` tooltip), the window-and-length line and the Harris (1978) reference rendered with `Reference` from `components/Bibliography.tsx`; styles in `styles/FftWindow.module.css` on top of the KPI tiles of `Fft.module.css`.
 - `lib/fft/plot/engine.ts` `drawCanvasTitle`: a title wider than a phone's canvas moves to the centre, shrinks to 11 or 10 px and wraps to two lines. Texts `fft.plot.win*`, `fft.plot.compare*`, `fft.plot.windowed*`, `fft.win.*` and `fft.theory.s3Tab` in [fft.ts](../../lib/ui/i18n/fft.ts); `TheoryWorkspace.tsx` section 3 points to the Window tab.
+- O3c, every wait of a send and of the FFT tool shown ([notes-O3.md](notes-O3.md) O3c): `fftHandoffSteps(src, report)`
+  (handoff.ts) ticks its work (`Tally`: `W_COPY` 3 per sample copied, `W_INTERP` 6 per grid point, a mapped column's
+  taps, the decimation's folded multiply-adds from decimate.ts `decimationWork` and `decimateSteps`' `tick`), which
+  exportJobs.ts passes to `reportProgress`; `PlotHostLink.fftHandoff(…, samples)` is the cancellable wait `sendFft`
+  (`withWait`); useSendFft.ts keeps the Advanced dialog open while it is prepared (`sending`, `sendCancelled`, the
+  toast `plotter.send.cancelled`); fftSender.ts `deliver` adds `sendFftTab` until the open tab's ack, else
+  `sendFftOpen` until `FftSender.taken()` (fftChannel.ts: the ack of the send id the new tab posts with `ackTaken`
+  after taking it from IndexedDB, in dspWorker.ts or on the page; `TAKEN_MS` 30 s; `close` ends open waits).
+- The FFT tool's waits (O3c): [lib/fft/waits.ts](../../lib/fft/waits.ts) `fftWaits` (its own `WaitRegistry` from
+  lib/waits/registry.ts; kinds `receive`, `analysis`, `read`), [components/Fft/FftWait.tsx](../../components/Fft/FftWait.tsx)
+  (`FftWaitBar`: the floating status pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`,
+  `data-count-text`, × `fft-wait-cancel`; `useFftWaits`, `useWaitNow`, `fftWaitText`, `fftCountText`, `fftLeftText`,
+  the estimate of lib/waits/timeLeft.ts), words `fft.wait.*` in [fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (EN and
+  NB, registered with fft.ts by lib/ui/i18nRegister/fft.ts), styles `.wait*` in `styles/Fft.module.css`.
+  [lib/fft/dsp/progress.ts](../../lib/fft/dsp/progress.ts): the analysis's share sink (`setAnalysisSink`,
+  `analysisPhase`, `reportAnalysis`, `countStages(of, points)`, `stageDone(points)` from fft.ts' radix-2 loop,
+  `realFftShape`); spectrum.ts `welchLayout` and Welch's segments counted; [lib/fft/metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts)
+  the phases' shares (resample, stats, probe, spectrum, metrics, czt, time plot) by a measured cost model, entered by
+  `runAnalysis`. dspWorker.ts posts `WorkerProgressMessage` (every 40 ms and each count's end) and the send's
+  `reading` (name, bytes) and `progress`; client.ts `runAnalysisAsync(…, onProgress)`, `HandoffReceiver.progress`;
+  FftTool.tsx begins the waits (receive from the URL's id or the `reading` message, the analysis per setup, each
+  picked file with `parseUploadedFile(file, id, { onBytes, signal })`: parsers.ts `readBytes` streams the bytes, the
+  scope readers report theirs and pause between slices); CoherentSetup.tsx's "Computing the spectrum…" adds the
+  analysis's share and time left. Tests `lib/fft/dsp/progress.test.ts`, `lib/waveforms/handoffProgress.test.ts`,
+  fftChannel.test.ts (`taken`), `lib/waits/registry.test.ts`; harness `ui-waits3.mjs` (areas `waits3`, `waits3nb`).
 - [lib/ui/i18n/plotterSend.ts](../../lib/ui/i18n/plotterSend.ts): `plotter.send.*`, EN and NB together, registered
   as plotterFit.ts; the FFT tool's `fft.received*` are in [fft.ts](../../lib/ui/i18n/fft.ts).
 - Tests (O1e): [handoffMulti.test.ts](../../lib/waveforms/handoffMulti.test.ts) (4: hostile multi-column payloads,
