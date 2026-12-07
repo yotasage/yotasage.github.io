@@ -1,5 +1,5 @@
 /**
- * What the Tektronix `.wfm` and `.isf` readers share (N1b-4): the sample types, a decoder of a run of samples into
+ * What the Tektronix `.wfm` and `.isf` readers share (N1b-4; the LeCroy `.trc` reader too, N1b-5): the sample types, a decoder of a run of samples into
  * float64 (one loop per type; a typed-array view where the bytes are little-endian and aligned on a little-endian
  * host), the scaled interleaved put of whole rows, and the errors of the import card.
  */
@@ -13,7 +13,7 @@ export const TEK_SAMPLE_BYTES: Readonly<Record<TekSampleType, number>> = { int8:
 
 const HOST_LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
-type TekFormat = 'tek-wfm' | 'tek-isf';
+type TekFormat = 'tek-wfm' | 'tek-isf' | 'lecroy-trc';
 
 /** The raw-samples form's first guess for a refused file: its own sample type where the form has it. */
 function rawParams(type: TekSampleType | undefined, order: ByteOrder): Record<string, string> {

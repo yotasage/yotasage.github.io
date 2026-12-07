@@ -635,7 +635,7 @@ export function parseSpiceRawDataset(buffer: ArrayBuffer, name: string, id: stri
 
 /** Auto-detects format by file extension or magic bytes and parses the file safely. */
 /** Oscilloscope binaries the plotter's readers read (N1b): recognised by content, never by the name alone. */
-const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf']);
+const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc']);
 
 /**
  * A scope binary through the plotter's own readers (loaded only when the first bytes say it is one), as columns:

@@ -33,6 +33,7 @@ import { streamKeysightBin } from './keysightBin';
 import { streamRigolWfm } from './rigolWfm';
 import { streamTekIsf } from './tekIsf';
 import { streamTekWfm } from './tekWfm';
+import { streamLecroyTrc } from './lecroyTrc';
 import { streamRtbPair } from './rsRtb';
 import { isSiqHeaderOnly, SIQ_SNIFF_BYTES, streamSiq, streamSiqPair, streamTiq } from './tekIq';
 import { SIQ_DATA_NAME, siqPartner } from '../tekIqNames';
@@ -45,6 +46,7 @@ export { readBinLayout, streamKeysightBin } from './keysightBin';
 export { readRigolWfmLayout, streamRigolWfm } from './rigolWfm';
 export { readTekWfmLayout, streamTekWfm } from './tekWfm';
 export { readIsfLayout, streamTekIsf } from './tekIsf';
+export { readLecroyLayout, streamLecroyTrc } from './lecroyTrc';
 export { rawFrames, rawOptionsProblem, RAW_SAMPLE_BYTES, streamRawSamples, type RawSampleOptions } from './raw';
 export { FormatError, RAW_SAMPLE_TYPES, type ByteOrder, type RawSampleType } from '../detect';
 export { fixOptions, ImportLineError, type BadLinePolicy, type Delimiter, type DelimitedStreamOptions, type ImportFixId, type ImportIssue, type SkippedLines, type StreamedRead } from './csv';
@@ -143,6 +145,7 @@ async function readAny(source: ByteSource, filename: string, options: StreamOpti
   if (det.kind === 'format' && det.format === 'rigol-wfm') return streamRigolWfm(source, filename, { runLabel: options.runLabel, precision }, control);
   if (det.kind === 'format' && det.format === 'tek-wfm') return streamTekWfm(source, filename, { runLabel: options.runLabel, precision }, control);
   if (det.kind === 'format' && det.format === 'tek-isf') return streamTekIsf(source, filename, { runLabel: options.runLabel, precision }, control);
+  if (det.kind === 'format' && det.format === 'lecroy-trc') return streamLecroyTrc(source, filename, { runLabel: options.runLabel, precision }, control);
   if (det.kind === 'format' && det.format === 'tek-tiq') return streamTiq(source, filename, { runLabel: options.runLabel, precision }, control);
   if (det.kind === 'format' && det.format === 'tek-siq') {
     if (det.family === 'siqh') throw new RtbFileError('siq-missing-data', { file: filename, need: siqPartner(filename) });
