@@ -195,6 +195,10 @@ export class PlotHostLink {
   get eyeShownComplete(): boolean {
     return !this.last?.layout.eyePending;
   }
+  /** N7b: the presented frame's layout. */
+  get shownLayout(): LayoutSnapshot | null {
+    return this.last?.layout ?? null;
+  }
 
   /** Calls `fn` whenever a frame is presented; returns the unsubscribe function. */
   onPresent = (fn: () => void): (() => void) => {
@@ -748,10 +752,10 @@ export class PlotHostLink {
   private present(image: FrameImage, layout: LayoutSnapshot, fromView: FigureView | null, docRev = 0): void {
     const prev = this.last;
     if (prev && prev.image !== image && this.host?.kind !== 'local') (prev.image as ImageBitmap).close?.();
-    const wasPending = !!prev?.layout.eyePending;
+    const was = prev?.layout;
     this.last = { image, layout, fromView };
     this.presenter?.(image, layout);
-    if (docRev > this.shownDocRev || wasPending !== !!layout.eyePending) {
+    if (docRev > this.shownDocRev || !was?.eyePending !== !layout.eyePending || !was?.specPending !== !layout.specPending) {
       if (docRev > this.shownDocRev) this.shownDocRev = docRev;
       for (const fn of [...this.presentListeners]) fn();
     }

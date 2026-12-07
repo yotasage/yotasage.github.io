@@ -6,6 +6,7 @@
  * `toDisplayList` (display.ts) turns it into primitives, and E2's code exports (TikZ, matplotlib) read it directly.
  * Text stays raw here; escaping is each format's job (security.md X1–X4).
  */
+import { specUnitLabel } from '../specLookup';
 import type { SpecMade } from '../worker/specCache';
 import type { ScientificFitResult } from '../curveFit';
 import type { DecodedFrame } from '../decoders';
@@ -519,7 +520,7 @@ export function buildFigure(
         series: series[0],
         made,
         stale: !!layout.specStale,
-        unitLabel: scale === 'psd' ? `dB(${unit ? `${unit}²` : 'unit²'}/Hz)` : scale === 'dBFS' ? 'dBFS' : unit === 'V' ? 'dBV' : unit ? `dB(${unit})` : 'dB',
+        unitLabel: specUnitLabel(scale, unit),
       };
     } else if (layout.isXY && series.length >= 2) {
       s.content = 'xy';

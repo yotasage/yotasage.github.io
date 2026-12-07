@@ -50,6 +50,7 @@ export const nb: Record<keyof typeof en, string> = {
   'plotter.mode.histogram': 'Histogram',
   'plotter.mode.xy': 'X–Y',
   'plotter.mode.eye': 'Øyediagram',
+  'plotter.mode.spectrogram': 'Spektrogram',
   'plotter.mode.digital': 'Digital / VCD',
   'plotter.snap.free': 'Frihånd',
   'plotter.snap.selected': 'Valgt kurve',

@@ -29,6 +29,7 @@ import BodeMarginsBlock from './BodeMargins';
 import EdgeCounter from './EdgeCounter';
 import EdgeEstimates from './EdgeEstimates';
 import EyeResults from './EyeResults';
+import { SpecDock } from './lazy';
 import { JobStatus, WaitBusy } from './JobBusy';
 import type { HistoryLabel } from '../../lib/plotter/history';
 import type { PageTrace } from '../../lib/plotter/traceResolve';
@@ -368,6 +369,7 @@ export default function AnalysisPanel({
             </div>
           </div>
 
+          {(figure.mode === 'spectrogram' || figure.miniFft?.enabled) && <SpecDock plotHost={plotHost} traces={traces} figure={figure} cursors={cursors} onUpdateFigure={onUpdateFigure} />}
           {figure.mode === 'eye' && <EyeResults plotHost={plotHost} traces={traces} figure={figure} xUnit={xUnit} mask={eyeMaskRes} onUpdateFigure={onUpdateFigure} />}
 
           <BodeMarginsBlock plotHost={plotHost} traces={traces} activeTrace={activeTrace} figure={figure} cursors={cursors} xUnit={xUnit} onUpdateCursors={onUpdateCursors} />

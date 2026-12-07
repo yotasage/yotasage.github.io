@@ -8,7 +8,7 @@ import type { WaitCount, WaitProgress, WaitWhat } from '../../lib/plotter/waits'
 
 const KINDS = new Set([
   'measurements', 'delay', 'eye', 'stats', 'fit', 'matrixRow', 'rangeY', 'yFit', 'yFitLog', 'timing', 'bodeMargins', 'sendPlan',
-  'edge', 'extremum', 'peaks', 'edges', 'alignEdge', 'alignXcorr', 'riseNote', 'formula', 'slice', 'eyeFold', 'parse', 'preview', 'workspaceSave', 'workspaceOpen',
+  'edge', 'extremum', 'peaks', 'edges', 'alignEdge', 'alignXcorr', 'riseNote', 'formula', 'slice', 'eyeFold', 'specMake', 'spectrogram', 'harmonics', 'parse', 'preview', 'workspaceSave', 'workspaceOpen',
   'sendFftOpen', 'sendFftTab',
 ]);
 /** O3b: the export formats with words of their own ("Building the PDF"). */
