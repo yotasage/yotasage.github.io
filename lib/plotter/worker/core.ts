@@ -14,9 +14,9 @@ import { datasetBytes, type PlotDataset } from '../data/dataset';
 import { cachedPyramid, getPyramid, minPositiveAll, progressiveBuilder, rangeMinMax, type PyramidBuilder } from '../data/pyramid';
 import { axisLength, axisRange, axisSorted, timeAt } from '../data/timeAxis';
 import { withView } from '../figureView';
-import { mapPxToValue, type PlotLayout } from '../layout';
+import { mapPxToValue, type EyeNeeds, type PlotLayout } from '../layout';
 import { PacketTable } from '../packets';
-import { renderPlotBaseCanvas } from '../render/base';
+import { canvasFigure, renderPlotBaseCanvas } from '../render/base';
 import { renderMinimap } from '../render/minimap';
 import type { Ctx2D } from '../render/ctx';
 import { snapshotOf } from '../render/snapshot';
@@ -27,6 +27,9 @@ import { resolvePlotTheme, type ResolvedTrace } from '../types';
 import type { KvStore } from '../storage/kv';
 import { WorkspaceStore, checkStored } from '../storage/workspace';
 import { analysisJob } from './analysis';
+import { eyeFoldKey, eyeFoldSl, eyeImageFor, eyeMaskFor } from './eyeFold';
+import { scaledProgress } from './sliced';
+import type { Steps } from '../scene/steps';
 import { fftHandoffJob, seriesJob, sliceJob } from './exportJobs';
 import { JobQueue, type JobGen } from './jobs';
 import { loadDataset } from './load';
@@ -102,6 +105,15 @@ export class DataCore {
   readonly counts = { frames: 0, hovers: 0, cursors: 0, minimaps: 0, ignored: 0, refused: 0 };
   private fonts = 0;
   private nextInternalJob = -1;
+  /**
+   * O2e: the job making what the frame's eye still needs (its fold, mask, picture), the newest needs it works for and
+   * the fold it makes; the frame drawn last (its request and surface), which it lays out again to learn the picture's
+   * size once the fold is there.
+   */
+  private eyePrep: { job: number; needs: EyeNeeds; foldKey: string } | null = null;
+  /** O2e: the longest drain since the last `idle` reply, ms (the harness checks a switch to the Eye with it). */
+  private longestDrain = 0;
+  private lastFrame: { f: Msg<'frame'>; ctx: Ctx2D } | null = null;
   /** Revisions are unique over every dataset, so a removed and re-added id never meets an old cached result. */
   private revs = 0;
   private store: WorkspaceStore | null = null;
@@ -117,6 +129,7 @@ export class DataCore {
     // O2b: a page job's share done (internal jobs have negative numbers and no listener).
     this.jobs.onProgress = (job, done) => {
       if (job > 0) this.post({ v: PROTOCOL_VERSION, type: 'jobProgress', job, done });
+      else if (job === this.eyePrep?.job) this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done, ready: false });
     };
   }
 
@@ -650,18 +663,99 @@ export class DataCore {
     const surface = this.env.surface(Math.round(w * f.dpr), Math.round(h * f.dpr));
     surface.ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
     const figure = withView(doc.figure, f.view);
+    // O2e: the eye only as kept (eyeFold.ts); what it still needs is made in steps by the `eyePrep` job.
     const layout = renderPlotBaseCanvas(surface.ctx, this.traces(), figure, w, h, {
       isSiteDark: doc.isSiteDark,
       cursors: f.cursors,
       hoveredTraceId: f.hoveredTraceId,
+      eyeAsync: true,
     });
     this.layout = layout;
+    this.lastFrame = { f, ctx: surface.ctx };
+    if (layout.eyeNeeds) this.prepareEye(layout.eyeNeeds);
+    else if (!layout.isEye && this.eyePrep) {
+      // Out of Eye mode: nothing to make any more (the page's note is cleared by `ready`).
+      this.jobs.cancel(this.eyePrep.job);
+      this.eyePrep = null;
+      this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 1, ready: true });
+    }
     this.counts.frames++;
     const bitmap = surface.frame();
     this.post(
       { v: PROTOCOL_VERSION, type: 'frame', seq: f.seq, docRev: f.docRev, bitmap, layout: snapshotOf(layout), ms: this.now() - t0, built: this.built() },
       isBitmap(bitmap) ? [bitmap] : []
     );
+  }
+
+  /**
+   * O2e: makes in steps what the frame's eye needs (eyeFold.ts: the fold, shared with the dock's `eye` job, then the
+   * mask and the persistence picture), posting its share done (`eyePrep`) and, once all is kept, `ready`, when the page
+   * asks for the frame again. It is urgent (jobs.ts: before the others, about 0.8 s on 10 M samples). A running job
+   * keeps going for newer needs of the same fold; one for another fold (another trace, UI, offset, span or threshold)
+   * is cancelled.
+   */
+  private prepareEye(needs: EyeNeeds): void {
+    const foldKey = `${needs.trace.config.id}|${eyeFoldKey(needs.trace, needs.eye)}`;
+    const running = this.eyePrep;
+    if (running && running.foldKey === foldKey) {
+      running.needs = needs;
+      return;
+    }
+    if (running) this.jobs.cancel(running.job);
+    // A new making starts at 0 (the page's time left counts from here).
+    this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 0, ready: false });
+    const job = this.nextInternalJob--;
+    const state = { job, needs, foldKey };
+    this.eyePrep = state;
+    const end = () => {
+      if (this.eyePrep === state) this.eyePrep = null;
+    };
+    this.jobs.start(
+      job,
+      null,
+      this.eyePrepJob(state),
+      () => {
+        end();
+        this.post({ v: PROTOCOL_VERSION, type: 'eyePrep', done: 1, ready: true });
+      },
+      (err) => {
+        end();
+        this.error(undefined, 'eye', err instanceof Error ? err.message : String(err));
+      },
+      // The plot waits for it: it goes before the other jobs (the dock's eye job waits for its fold anyway).
+      true
+    );
+    this.kick();
+  }
+
+  private *eyePrepJob(state: { needs: EyeNeeds }): Steps<void> {
+    for (let round = 0; round < 4; round++) {
+      const n = state.needs;
+      const fold = yield* scaledProgress(eyeFoldSl(n.trace, n.eye), 0, 0.8);
+      if (n.mask) yield* scaledProgress(eyeMaskFor(fold, n.eye), 0.8, 0.85);
+      // The picture's domain and size follow from the fold's range: lay the last frame out again (no drawing).
+      const now = n.image ? null : this.eyeNeedsNow();
+      const sameFold = !!now && now.trace.config.id === n.trace.config.id && eyeFoldKey(now.trace, now.eye) === eyeFoldKey(n.trace, n.eye);
+      const want = n.image ?? (sameFold ? now.image : null);
+      if (want) yield* scaledProgress(eyeImageFor(fold, want), 0.85, 1);
+      // Newer needs of the same fold (a frame drawn meanwhile) are made too.
+      if (state.needs === n) return;
+    }
+  }
+
+  /** O2e: what the eye of the last frame drawn would still need now (its layout and scene again, without drawing). */
+  private eyeNeedsNow(): EyeNeeds | null {
+    const last = this.lastFrame;
+    const doc = this.doc;
+    if (!last || !doc) return null;
+    const { f, ctx } = last;
+    const scene = canvasFigure(ctx, this.traces(), withView(doc.figure, f.view), f.size.w, f.size.h, {
+      isSiteDark: doc.isSiteDark,
+      cursors: f.cursors,
+      hoveredTraceId: f.hoveredTraceId,
+      eyeAsync: true,
+    });
+    return scene.layout.eyeNeeds ?? null;
   }
 
   /** The overview minimap over the whole X range (P3c3a), on a surface of its own when the env has one. */
@@ -751,6 +845,7 @@ export class DataCore {
 
   drain(): void {
     this.scheduled = false;
+    const t0 = this.now();
     try {
       const hover = this.pendingHover;
       this.pendingHover = null;
@@ -769,9 +864,13 @@ export class DataCore {
     } catch (err) {
       this.error(undefined, 'internal', err instanceof Error ? err.message : String(err));
     }
+    const ms = this.now() - t0;
+    if (ms > this.longestDrain) this.longestDrain = ms;
     if (this.runnable) this.kick();
     else if (this.idle && this.idles.length > 0) {
-      for (const seq of this.idles.splice(0)) this.post({ v: PROTOCOL_VERSION, type: 'idle', seq });
+      const longestMs = Math.round(this.longestDrain * 100) / 100;
+      this.longestDrain = 0;
+      for (const seq of this.idles.splice(0)) this.post({ v: PROTOCOL_VERSION, type: 'idle', seq, longestMs });
     }
   }
 }

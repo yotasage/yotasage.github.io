@@ -2,9 +2,9 @@
  * The layout snapshot (P3b1): what the main thread needs of a `PlotLayout` once the data worker computes layouts
  * (P3b2/P3c). The traces become their ids, the axis domains and ticks are copied as plain data, and of the caches
  * only what the overlay and the hit tests read is kept (the histogram's bins for the readout, the eye's metrics);
- * the folded eye segments and the mini FFT stay in the worker. A snapshot survives `structuredClone` and
- * `postMessage` unchanged; `layoutOfSnapshot` gives a `PlotLayout` back for the overlay code of today, given the
- * resolved traces by id.
+ * the folded eye and the mini FFT stay in the worker (O2e: `eyePending` says the frame's eye is still being made).
+ * A snapshot survives `structuredClone` and `postMessage` unchanged; `layoutOfSnapshot` gives a `PlotLayout` back
+ * for the overlay code of today, given the resolved traces by id.
  */
 import type { AxisDomain, PlotLayout, SubplotRect } from '../layout';
 import type { HistogramData } from '../stats';
@@ -17,11 +17,13 @@ export interface SubplotSnapshot extends Omit<SubplotRect, 'traces'> {
 }
 
 export interface LayoutSnapshot
-  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedEye' | 'cachedMiniFft'> {
+  extends Omit<PlotLayout, 'subplots' | 'cachedHistogram' | 'cachedEye' | 'cachedMiniFft' | 'eyeNeeds'> {
   v: typeof LAYOUT_SNAPSHOT_VERSION;
   subplots: SubplotSnapshot[];
   histogram: HistogramData | null;
   eyeMetrics: EyeMetrics | null;
+  /** O2e: true when the frame's eye is not complete yet (its fold, mask or picture is being made: `eyeNeeds`). */
+  eyePending?: boolean;
 }
 
 const domainCopy = (d: AxisDomain): AxisDomain => ({
@@ -81,6 +83,7 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
         }
       : null,
     eyeMetrics: layout.cachedEye?.metrics ? { ...layout.cachedEye.metrics } : null,
+    ...(layout.eyeNeeds ? { eyePending: true } : {}),
   };
 }
 
@@ -89,7 +92,7 @@ export function snapshotOf(layout: PlotLayout): LayoutSnapshot {
  * histogram and eye metrics (no folded segments, no mini FFT).
  */
 export function layoutOfSnapshot<T extends TraceInfo>(snap: LayoutSnapshot, traces: ReadonlyMap<string, T>): PlotLayout<T> {
-  const { v: _v, subplots, histogram, eyeMetrics, ...rest } = snap;
+  const { v: _v, subplots, histogram, eyeMetrics, eyePending: _p, ...rest } = snap;
   return {
     ...rest,
     subplots: subplots.map(({ traceIds, ...s }) => ({
@@ -97,6 +100,6 @@ export function layoutOfSnapshot<T extends TraceInfo>(snap: LayoutSnapshot, trac
       traces: traceIds.map((id) => traces.get(id)).filter((t): t is T => !!t),
     })),
     cachedHistogram: histogram,
-    cachedEye: eyeMetrics || snap.isEye ? { segments: [], metrics: eyeMetrics } : null,
+    cachedEye: eyeMetrics || snap.isEye ? { fold: null, metrics: eyeMetrics } : null,
   };
 }

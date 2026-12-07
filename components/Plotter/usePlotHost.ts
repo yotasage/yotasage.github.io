@@ -27,6 +27,7 @@ import { limitErrorFrom } from '../../lib/waveforms/limits';
 import { PROTOCOL_VERSION, type AnalysisKey, type DatasetMeta, type ExportFormat, type ExportOpts, type Reply, type ReplyType } from '../../lib/plotter/worker/protocol';
 import { openDataHost } from '../../lib/plotter/worker/spawn';
 import { QueryLane } from './hostQuery';
+import { HostEyePrep } from './hostEyePrep';
 
 /** What the stage asks a frame for; the view and the document come from the page's latest inputs. */
 export interface FrameAsk {
@@ -193,6 +194,11 @@ export class PlotHostLink {
   private inFlightDocRev = 0;
   private waitingDocRev = 0;
   private shownDocRev = 0;
+  /** The last frame asked for, asked again when the core's eye for it is ready (O2e, hostEyePrep.ts). */
+  private lastAsk: FrameAsk | null = null;
+  readonly eyePrep = new HostEyePrep(() => {
+    if (!this.ask && this.lastAsk) this.requestFrame(this.lastAsk);
+  });
 
   /** The `hover` queries (HUD samples, snap, hit tests), one in flight (hostQuery.ts). */
   get hover(): QueryLane<'hover'> {
@@ -231,6 +237,11 @@ export class PlotHostLink {
   get docRevShown(): number {
     return this.shownDocRev;
   }
+  /** O2e: whether the presented frame's eye is complete (false while the core still makes part of it). */
+  get eyeShownComplete(): boolean {
+    return !this.last?.layout.eyePending;
+  }
+
   /** Calls `fn` whenever a frame is presented; returns the unsubscribe function. */
   onPresent = (fn: () => void): (() => void) => {
     this.presentListeners.add(fn);
@@ -312,6 +323,7 @@ export class PlotHostLink {
       })
     );
     this.offs.push(host.on('progress', () => { for (const fn of [...this.progressListeners]) fn(); }));
+    this.offs.push(...this.eyePrep.attach(host));
     this.settleHost();
     this.schedule();
   }
@@ -319,6 +331,7 @@ export class PlotHostLink {
   /** Asks for a base frame of the current view; replaces a request not yet sent. */
   requestFrame(ask: FrameAsk): void {
     this.ask = ask;
+    this.lastAsk = ask;
     this.schedule();
   }
 
@@ -775,10 +788,11 @@ export class PlotHostLink {
   private present(image: FrameImage, layout: LayoutSnapshot, fromView: FigureView | null, docRev = 0): void {
     const prev = this.last;
     if (prev && prev.image !== image && this.host?.kind !== 'local') (prev.image as ImageBitmap).close?.();
+    const wasPending = !!prev?.layout.eyePending;
     this.last = { image, layout, fromView };
     this.presenter?.(image, layout);
-    if (docRev > this.shownDocRev) {
-      this.shownDocRev = docRev;
+    if (docRev > this.shownDocRev || wasPending !== !!layout.eyePending) {
+      if (docRev > this.shownDocRev) this.shownDocRev = docRev;
       for (const fn of [...this.presentListeners]) fn();
     }
     const waits = this.presentWaits;
@@ -857,8 +871,10 @@ declare global {
       anim: () => { started: number; ticks: number; ms: number; cancelled: boolean; skipped: string };
       /** The shown frame's X limits, each lane's left Y limits (ui-touch.mjs, U5b) and plot boxes in canvas px (X3a). */
       domains: () => { x: [number, number]; y: Array<[number, number] | null>; yRight: Array<[number, number] | null>; boxes: Array<[number, number, number, number]> } | null;
-      /** O2d: the document revision last posted and the one the shown frame was drawn from (ui-eye.mjs times the eye). */
-      revs: () => { posted: number; shown: number };
+      /** O2d: the document revision last posted and the shown frame's (ui-eye.mjs); O2e: its eye complete. */
+      revs: () => { posted: number; shown: number; eyeComplete: boolean };
+      /** O2e: the data core's longest drain (ms) since the last call. */
+      coreLongest: () => number;
     };
   }
 }
@@ -880,7 +896,8 @@ export function usePlotHost(): PlotHostLink {
         hover: (px, py) => link.hover.ask('click', { px, py, snapMode: 'free', selectedTraceId: null, want: { samples: true, snap: false, hit: false } }, false),
         anim: () => ({ ...link.animStats }),
         domains: () => link.shownDomains(),
-        revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown }),
+        revs: () => ({ posted: link.docRevPosted, shown: link.docRevShown, eyeComplete: link.eyeShownComplete }),
+        coreLongest: () => link.eyePrep.takeLongest(),
       };
     });
     return () => {

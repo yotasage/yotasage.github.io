@@ -79,8 +79,20 @@ test('frames equal the direct renderer on every preset and mode', () => {
       core.handle({ v, type: 'doc', rev: 1, figure, traces: built.traces, isSiteDark: false });
       core.handle({ v, type: 'frame', seq: 1, docRev: 1, view: viewOfFigure(figure), size: { w: 900, h: 560 }, dpr: 2, hoveredTraceId: null, cursors: built.cursors });
       pump();
-      const frames = of('frame');
+      let frames = of('frame');
       assert.equal(frames.length, 1, `${preset.id} ${mode}`);
+      if (frames[0].layout.eyePending) {
+        // O2e: the core's frame draws the eye only as kept; its `eyePrep` job makes the rest, then says `ready` and
+        // the page asks again (usePlotHost.ts): that frame is the direct renderer's.
+        assert.equal(mode, 'eye', `${preset.id} ${mode}: only the eye waits`);
+        const prep = of('eyePrep');
+        assert.ok(prep.length > 0 && prep[prep.length - 1].ready, `${preset.id}: eyePrep ready`);
+        core.handle({ v, type: 'frame', seq: 2, docRev: 1, view: viewOfFigure(figure), size: { w: 900, h: 560 }, dpr: 2, hoveredTraceId: null, cursors: built.cursors });
+        pump();
+        frames = of('frame').slice(1);
+        assert.equal(frames.length, 1, `${preset.id} ${mode} again`);
+        assert.ok(!frames[0].layout.eyePending, `${preset.id}: the eye is complete`);
+      }
       const got = frames[0].bitmap as Frame;
       const ops: RecordedOp[] = direct();
       if (JSON.stringify(got.ops) !== JSON.stringify(ops)) {

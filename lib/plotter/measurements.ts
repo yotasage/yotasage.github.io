@@ -394,7 +394,8 @@ export function computeEyeDiagram(
     if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
     const rel = xv - tStart;
     if (rel < 0) continue;
-    const phase = ((rel % span) + span) % span;
+    // rel ≥ 0, so its remainder is the phase (one `%`; O2e: also more exact than adding a span and taking it again).
+    const phase = rel % span;
     if (prevPhase >= 0 && phase < prevPhase) {
       if (curX.length >= 2) segments.push({ x: curX, y: curY });
       curX = [];
@@ -459,7 +460,7 @@ export function computeEyeDiagram(
 
   for (const seg of segments) {
     for (let i = 0; i < seg.x.length; i++) {
-      const m = ((seg.x[i] % ui) + ui) % ui;
+      const m = seg.x[i] % ui;
       let dist = Math.abs(m - eyeCenterPhase);
       if (dist > 0.5 * ui) dist = ui - dist;
       if (dist <= halfWin) {

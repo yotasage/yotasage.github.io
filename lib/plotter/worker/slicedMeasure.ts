@@ -9,7 +9,7 @@ import { buildEyeMaskPolygon, pointInPolygon, type EyeMaskResult } from '../eyeP
 import { eyeMaskInOpening, eyeOpeningSl, type EyeOpeningResult } from '../eyeOpening';
 import type { FoldedEyeSegment, Samples, Times } from '../measurements';
 import type { EyeConfig, EyeMetrics, WaveformMeasurements } from '../types';
-import { medianUpperSl, orderStatisticsSl, sliceStep, type Sl } from './sliced';
+import { medianUpperSl, orderStatisticsSl, reportProgress, sliceStep, type Sl } from './sliced';
 
 const tAt = (x: Times, i: number): number => (x instanceof Float64Array ? x[i] : x.t0 + i * x.dt + x.off);
 
@@ -358,8 +358,17 @@ export function segmentsOf(f: FoldedEye): FoldedEyeSegment[] {
   return out;
 }
 
-/** `computeEyeDiagram` (measurements.ts) as a resumable computation, with the folded eye in flat arrays. */
-export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig): Sl<{ folded: FoldedEye; metrics: EyeMetrics | null }> {
+/** Shares of `eyeDiagramSl`'s progress (O2e, `reportProgress`): the fold, the levels, the crossings; the rest is the metrics. */
+const EYE_FOLD_SHARE = 0.55;
+const EYE_LEVELS_SHARE = 0.75;
+const EYE_CROSS_SHARE = 0.85;
+
+/**
+ * `computeEyeDiagram` (measurements.ts) as a resumable computation, with the folded eye in flat arrays. O2e: on the
+ * trace's own times and samples (a uniform axis as `t0 + i·dt + off`, the same arithmetic as its float64 copy, so no
+ * copy is made), reporting its share done.
+ */
+export function* eyeDiagramSl(x: Times, y: Samples, cfg: EyeConfig): Sl<{ folded: FoldedEye; metrics: EyeMetrics | null }> {
   const n = Math.min(x.length, y.length);
   const ui = cfg.uiPeriod;
   const span = Math.max(1, cfg.uiSpan) * ui;
@@ -375,7 +384,11 @@ export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig):
   let w = 0;
   let segStart = 0;
   let prevPhase = -1;
-  const tStart = x[0] + cfg.triggerOffset;
+  const xa = x instanceof Float64Array ? x : null;
+  const t0 = xa ? 0 : (x as Exclude<Times, Float64Array>).t0;
+  const dt = xa ? 0 : (x as Exclude<Times, Float64Array>).dt;
+  const off = xa ? 0 : (x as Exclude<Times, Float64Array>).off;
+  const tStart = tAt(x, 0) + cfg.triggerOffset;
   const close = () => {
     if (w - segStart >= 2) {
       if (count + 2 > startList.length) {
@@ -390,19 +403,22 @@ export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig):
   for (let s = 0; s < n; s += st) {
     const e = Math.min(n, s + st);
     for (let i = s; i < e; i++) {
-      const xv = x[i];
+      const xv = xa ? xa[i] : t0 + i * dt + off;
       const yv = y[i];
       if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
       const rel = xv - tStart;
       if (rel < 0) continue;
-      const phase = ((rel % span) + span) % span;
+      const phase = rel % span;
       if (prevPhase >= 0 && phase < prevPhase) close();
       px[w] = phase;
       py[w] = yv;
       w++;
       prevPhase = phase;
     }
-    if (e < n) yield;
+    if (e < n) {
+      reportProgress((EYE_FOLD_SHARE * e) / n);
+      yield;
+    }
   }
   close();
   startList[count] = w;
@@ -410,8 +426,10 @@ export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig):
   const folded: FoldedEye = { px, py, starts, count };
   if (count < 2) return { folded, metrics: null };
 
+  reportProgress(EYE_FOLD_SHARE);
   const levels = yield* estimateLevelsSl(y);
   const threshold = cfg.threshold ?? 0.5 * (levels.low + levels.high);
+  reportProgress(EYE_LEVELS_SHARE);
 
   const crossingMods: number[] = [];
   for (let sg = 0; sg < count; sg++) {
@@ -430,6 +448,7 @@ export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig):
     }
   }
 
+  reportProgress(EYE_CROSS_SHARE);
   let crossingPhase = 0;
   let jitterPP = 0;
   if (crossingMods.length >= 2) {
@@ -472,7 +491,7 @@ export function* eyeDiagramSl(x: Float64Array, y: Float64Array, cfg: EyeConfig):
   for (let s = 0; s < w; s += st) {
     const e = Math.min(w, s + st);
     for (let i = s; i < e; i++) {
-      const m = ((px[i] % ui) + ui) % ui;
+      const m = px[i] % ui;
       let dist = Math.abs(m - eyeCenterPhase);
       if (dist > 0.5 * ui) dist = ui - dist;
       if (dist <= halfWin) {

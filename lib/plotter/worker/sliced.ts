@@ -45,6 +45,30 @@ export function setProgressSink(fn: ((f: number) => void) | null): ((f: number) 
 }
 
 /**
+ * O2e: runs `g` (a computation that reports its own share done, 0–1) as the part [from, to] of the caller's progress:
+ * around each of its steps `reportProgress` is pointed at the caller's sink, scaled. Its yields (a promise too) pass
+ * through.
+ */
+export function* scaledProgress<T, Y>(g: Generator<Y, T, void>, from: number, to: number): Generator<Y, T, void> {
+  const span = to - from;
+  for (;;) {
+    const outer = progressSink;
+    const was = setProgressSink(outer ? (f) => outer(from + span * f) : null);
+    let s: IteratorResult<Y, T>;
+    try {
+      s = g.next();
+    } finally {
+      setProgressSink(was);
+    }
+    if (s.done === true) {
+      reportProgress(to);
+      return s.value;
+    }
+    yield s.value as Y;
+  }
+}
+
+/**
  * Runs `g`, reporting progress from `from` to `to` by its steps against `expectedSteps` (an estimate: work whose length
  * is not known in advance, such as a selection, never reports past 98 % of its share).
  */

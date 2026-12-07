@@ -30,6 +30,8 @@ interface Running {
   /** O2b: the share done the job last reported (`reportProgress`), and the share last passed to `onProgress`. */
   progress: number;
   sentProgress: number;
+  /** O2e: runs before the others while it is queued (the frame's eye, core.ts `prepareEye`). */
+  urgent: boolean;
 }
 
 /** O2b: `onProgress` hears a job's share done when it moved by this much since the last call (not for a finished job: its result follows). */
@@ -91,8 +93,9 @@ export class JobQueue {
     this.cache.clear();
   }
 
-  start(job: number, key: string | null, gen: Steps<unknown>, done: (value: unknown) => void, fail: (err: unknown) => void): void {
-    this.queue.push({ job, key, gen, done, fail, lastStepMs: 0, predictMs: 0, progress: 0, sentProgress: 0 });
+  /** Queues a job; an `urgent` one gets every slice while it is queued (the others wait; a parked one does not hold them). */
+  start(job: number, key: string | null, gen: Steps<unknown>, done: (value: unknown) => void, fail: (err: unknown) => void, urgent = false): void {
+    this.queue.push({ job, key, gen, done, fail, lastStepMs: 0, predictMs: 0, progress: 0, sentProgress: 0, urgent });
   }
 
   /** Drops the job; true when it was running. */
@@ -113,9 +116,10 @@ export class JobQueue {
     return true;
   }
 
-  /** Runs one slice of the oldest job. */
+  /** Runs one slice of the oldest urgent job, else of the oldest job. */
   slice(): void {
-    const r = this.queue.shift();
+    const u = this.queue.findIndex((q) => q.urgent);
+    const r = u > 0 ? this.queue.splice(u, 1)[0] : this.queue.shift();
     if (!r) return;
     const t0 = this.now();
     let finished = false;

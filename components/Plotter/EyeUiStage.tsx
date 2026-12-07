@@ -2,13 +2,15 @@
  * O2c: the plot in Eye mode (mounted by the stage only then; loaded on first use, lazy.tsx). It sets the eye's unit
  * interval from the trace's measured period when the eye opens or its trace changes and the visitor has not set one
  * (`eyeAutoUi`, lib/plotter/eyeUi.ts), as part of the edit that opened the eye (no undo entry of its own: `amend`);
- * while the period is measured, a busy note at the top of the plot says so ("Measuring the period of C3…", its share
- * done and the time left). Along the bottom of the plot, where the measurement chips are in the time modes: the UI
+ * while the UI is measured, a busy note at the top of the plot says so ("Measuring the unit interval of C3…", O2e;
+ * its share done and the time left). Along the bottom of the plot, where the measurement chips are in the time modes: the UI
  * chip (its value and where it came from; a click opens the dock's eye settings) and, when the UI does not match the
  * signal's period, the note with "Use measured period". O2d: for data the bit time ("Measured: the bit time of …");
  * while the UI is measured the page holds the eye's fold (eyeHold.ts), and a measurement that finds no UI marks the
  * trace measured, which ends the hold (`eyeAutoUi`); then, until the core's frame with the folded eye is shown (about
- * 1 s on 10 M samples), a note says the trace is being folded ("Folding C3 into the eye…", after 150 ms only).
+ * 1 s on 10 M samples), a note says the trace is being folded ("Folding C3 into the eye…", after 150 ms only). O2e:
+ * the core folds in steps (eyeFold.ts, its `eyePrep` job), so the note shows its share done and the time left
+ * (`plotHost.eyePrep`, hostEyePrep.ts) and stays until a frame with the whole eye is shown (`eyeShownComplete`).
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { eyeFoldHeld } from '../../lib/plotter/eyeHold';
@@ -69,7 +71,9 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
     };
   }, [foldKey, plotHost]);
   const shown = useSyncExternalStore(plotHost.onPresent, () => plotHost.docRevShown, () => 0);
-  const folding = foldKey !== '' && foldAfter > shown;
+  const complete = useSyncExternalStore(plotHost.onPresent, () => plotHost.eyeShownComplete, () => true);
+  const prep = useSyncExternalStore(plotHost.eyePrep.onChange, () => plotHost.eyePrep.progress, () => null);
+  const folding = foldKey !== '' && (foldAfter > shown || !complete);
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (!folding) return setLate(false);
@@ -101,7 +105,7 @@ export default function EyeUiStage({ plotHost, traces, figure, xUnit, box, onAme
           {measuring ? (
             <JobBusy what={t('plotter.eye.measuring', { trace: name })} progress={progress} testId="plotter-eye-stage-busy" />
           ) : (
-            <JobBusy what={t('plotter.eye.folding', { trace: name })} progress={null} testId="plotter-eye-stage-folding" />
+            <JobBusy what={t('plotter.eye.folding', { trace: name })} progress={prep} testId="plotter-eye-stage-folding" />
           )}
         </div>
       )}

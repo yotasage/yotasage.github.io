@@ -15,8 +15,8 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   kind, axis, the trace, `SceneStyle`, draw-time `transform { gain, offset, xOffset }`), `content` (series, histogram,
   eye, xy, digital, inset), spans (without the cursor-following ones, which the overlay draws), reference lines,
   `fills` (`SceneFill`: series, peer trace), `fit` (`SceneFit`: the `ScientificFitResult`, residuals), `decoders`
-  (`SceneDecoderRow`: settings and `DecodedFrame`s), `histogram`, `eye` (segments, metrics, persistence or uniform,
-  palette, mask result, threshold), `xyX`, `inset` (`SceneInset`: the mini FFT result, its X domain, colour and badge)),
+  (`SceneDecoderRow`: settings and `DecodedFrame`s), `histogram`, `eye` (O2e: `folded`, the flat fold of eyeFold.ts, metrics, persistence
+  or uniform, palette, `image` (the kept picture with its domain, a stale one stretched), mask result, threshold), `xyX`, `inset` (`SceneInset`: the mini FFT result, its X domain, colour and badge)),
   `legend` (`SceneLegend`: font, entries, the `computeLegendBox` box), `annotations` (raw), `markers` (`SceneMarker`: with
   the trace's `unit` and the callout offset; shape default diamond as drawn),
   `cursors` (`SceneCursor`: A, B (with the snapped `sample` when a snap mode is on), Y1, Y2 (at the overlay's default
@@ -41,7 +41,7 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   pixels with `deviceWidth`/`snapLine` (U4a).
 - [displayPlot.ts](../../lib/plotter/scene/displayPlot.ts): the lanes' contents (from render/analog.ts, digital.ts,
   extras.ts, legend.ts): `subplotContent` (an analog lane is one clip group: spans, reference lines with their label
-  boxes, then histogram with the Gaussian, eye (image or uniform traces, mask and badge at `SceneEye.badge` or threshold), X-Y through one
+  boxes, then histogram with the Gaussian, eye (`SceneEye.image` over the domain it was made for, or uniform traces from the flat fold, mask and badge at `SceneEye.badge` or threshold), X-Y through one
   `XYReducer` (one point per newly occupied device pixel, F13), or fills, the series of every mode at one column per
   device pixel and the fit with residuals; then the decoder pills in their own clip), digital lanes (tint, divider,
   name, one clip per lane with the bit line or the bus hexagons and values), the mini FFT inset (grid, spectrum line and

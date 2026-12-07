@@ -16,7 +16,7 @@ import { analysisJob } from './worker/analysis';
 import type { AnalysisKey } from './worker/protocol';
 import { en, nb } from '../ui/i18n/plotterFit';
 
-function run(gen: Generator<void, unknown, void>): { value: unknown; steps: number } {
+function run(gen: Generator<unknown, unknown, void>): { value: unknown; steps: number } {
   let steps = 0;
   for (;;) {
     const r = gen.next();

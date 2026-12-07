@@ -6,7 +6,6 @@
 import { formatDigitalValue } from '../../waveforms/vcd';
 import { visibleTransitions } from '../data/digital';
 import { XYReducer } from '../data/xy';
-import { buildEyePersistenceImage } from '../eyePersistence';
 import { type AxisDomain, decimateSeries, mapValueToPx } from '../layout';
 import { traceSeries, traceValues, traceXf } from '../traceData';
 import { shownColor } from '../traceStyle';
@@ -140,28 +139,39 @@ function eyeItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
   const xd = fig.x.domain;
   const yd = s.yLeft!.domain;
   const st = e.series.style;
-  if (e.persistence && e.segments.length > 0 && fig.images) {
-    const img = buildEyePersistenceImage(
-      e.segments,
-      xd.min,
-      xd.max,
-      yd.min,
-      yd.max,
-      Math.max(64, Math.min(900, Math.round(s.width))),
-      Math.max(48, Math.min(540, Math.round(s.height))),
-      e.palette
-    );
-    out.push({ k: 'image', x: s.x, y: s.y, w: s.width, h: s.height, width: img.width, height: img.height, pixels: img.pixels, alpha: Math.max(0.25, Math.min(1, st.opacity)) });
+  const f = e.folded;
+  if (e.persistence && f.count > 0 && fig.images) {
+    // The picture covers the domain it was made for (O2e: one of another domain, drawn while the new one is made,
+    // is stretched to where that domain lies in this one; the lane's clip cuts what falls outside).
+    const m = e.image;
+    if (m) {
+      const x0 = mapValueToPx(m.xMin, xd, s.x, s.width);
+      const x1 = mapValueToPx(m.xMax, xd, s.x, s.width);
+      const y0 = mapValueToPx(m.yMax, yd, s.y, s.height, true);
+      const y1 = mapValueToPx(m.yMin, yd, s.y, s.height, true);
+      const same = m.xMin === xd.min && m.xMax === xd.max && m.yMin === yd.min && m.yMax === yd.max;
+      const img = m.image;
+      out.push({
+        k: 'image',
+        ...(same ? { x: s.x, y: s.y, w: s.width, h: s.height } : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }),
+        width: img.width,
+        height: img.height,
+        pixels: img.pixels,
+        alpha: Math.max(0.25, Math.min(1, st.opacity)),
+      });
+    }
   } else {
     const stroke = { color: st.color, width: Math.max(1, st.lineWidth) };
     const alpha = Math.max(0.16, Math.min(0.85, st.opacity));
-    for (const seg of e.segments) {
-      const xy = new Float64Array(seg.x.length * 2);
-      for (let i = 0; i < seg.x.length; i++) {
-        xy[2 * i] = mapValueToPx(seg.x[i], xd, s.x, s.width);
-        xy[2 * i + 1] = mapValueToPx(seg.y[i], yd, s.y, s.height, true);
+    for (let sg = 0; sg < f.count; sg++) {
+      const a = f.starts[sg];
+      const b = f.starts[sg + 1];
+      const xy = new Float64Array((b - a) * 2);
+      for (let i = a; i < b; i++) {
+        xy[2 * (i - a)] = mapValueToPx(f.px[i], xd, s.x, s.width);
+        xy[2 * (i - a) + 1] = mapValueToPx(f.py[i], yd, s.y, s.height, true);
       }
-      if (seg.x.length > 0) out.push({ k: 'path', xy, stroke, alpha });
+      if (b > a) out.push({ k: 'path', xy, stroke, alpha });
     }
   }
   const mask = e.mask;

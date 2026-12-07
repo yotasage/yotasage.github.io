@@ -3,7 +3,7 @@
 // signal's bit time), English and Norwegian together.
 // Registered by lib/ui/i18nRegister/plotterEye.ts, imported only by the eye's lazily loaded parts.
 export const en = {
-  'plotter.eye.measuring': 'Measuring the period of {trace}',
+  'plotter.eye.measuring': 'Measuring the unit interval of {trace}',
   'plotter.eye.folding': 'Folding {trace} into the eye',
   'plotter.eye.uiTitle': 'Unit interval',
   'plotter.eye.fromPeriod': 'Measured: the period of {trace}',
@@ -44,7 +44,7 @@ export const en = {
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
-  'plotter.eye.measuring': 'Måler perioden til {trace}',
+  'plotter.eye.measuring': 'Måler enhetsintervallet til {trace}',
   'plotter.eye.folding': 'Bretter {trace} inn i øyet',
   'plotter.eye.uiTitle': 'Enhetsintervall',
   'plotter.eye.fromPeriod': 'Målt: perioden til {trace}',

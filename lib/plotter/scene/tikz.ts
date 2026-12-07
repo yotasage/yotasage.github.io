@@ -232,19 +232,18 @@ function eyePlots(D: Doc, s: SceneSubplot): void {
   const xd = f.x.domain;
   const yd = yDom(s, false);
   const st = e.series.style;
-  if (e.persistence && e.segments.length > 0) {
+  const fe = e.folded;
+  if (e.persistence && fe.count > 0) {
     // The persistence as cells of a 90 × 54 grid coloured by log(1 + samples) in the eye palette.
     const NX = 90;
     const NY = 54;
     const counts = new Float64Array(NX * NY);
     const sx = NX / (xd.max - xd.min || 1);
     const sy = NY / (yd.max - yd.min || 1);
-    for (const seg of e.segments) {
-      for (let i = 0; i < seg.x.length; i++) {
-        const cx = Math.floor((seg.x[i] - xd.min) * sx);
-        const cy = Math.floor((seg.y[i] - yd.min) * sy);
-        if (cx >= 0 && cx < NX && cy >= 0 && cy < NY) counts[cy * NX + cx]++;
-      }
+    for (let i = 0, n = fe.starts[fe.count]; i < n; i++) {
+      const cx = Math.floor((fe.px[i] - xd.min) * sx);
+      const cy = Math.floor((fe.py[i] - yd.min) * sy);
+      if (cx >= 0 && cx < NX && cy >= 0 && cy < NY) counts[cy * NX + cx]++;
     }
     let max = 0;
     for (const v of counts) max = Math.max(max, Math.log1p(v));
@@ -260,15 +259,16 @@ function eyePlots(D: Doc, s: SceneSubplot): void {
       `\\addplot[scatter, only marks, mark=square*, mark size=${L(Math.max(s.width / NX, s.height / NY) / 2)}, point meta=explicit, point meta min=0, point meta max=1, colormap={eye}{${stops.join(' ')}}, scatter/use mapped color={draw=mapped color, fill=mapped color}, opacity=${tn(Math.max(0.25, Math.min(1, st.opacity)))}, forget plot] table[meta=c, row sep=\\\\] {\nx y c\\\\\n${rows.join('\n')}\n};`
     );
   } else {
-    const k = strideFor(e.segments.length, CODE_CAPS.eyeSegments);
-    for (let i = 0; i < e.segments.length; i += k) {
-      const seg = e.segments[i];
-      const step = strideFor(seg.x.length, CODE_CAPS.eyePoints);
+    const k = strideFor(fe.count, CODE_CAPS.eyeSegments);
+    for (let i = 0; i < fe.count; i += k) {
+      const a = fe.starts[i];
+      const len = fe.starts[i + 1] - a;
+      const step = strideFor(len, CODE_CAPS.eyePoints);
       const xs: number[] = [];
       const ys: number[] = [];
-      for (let j = 0; j < seg.x.length; j += step) {
-        xs.push(seg.x[j]);
-        ys.push(seg.y[j]);
+      for (let j = 0; j < len; j += step) {
+        xs.push(fe.px[a + j]);
+        ys.push(fe.py[a + j]);
       }
       D.push(plot([`draw=${D.c(st.color, '#2563eb')}`, `line width=${L(Math.max(1, st.lineWidth))}`, `draw opacity=${tn(Math.max(0.16, Math.min(0.85, st.opacity)))}`, 'mark=none'], coords(xs, ys, xd, yd)));
     }

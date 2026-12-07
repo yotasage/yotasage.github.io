@@ -1,6 +1,6 @@
-# Plotter: module map (the eye's unit interval, O2c, O2d)
+# Plotter: module map (the eye's unit interval, O2c, O2d, O2e)
 
-The page's parts of the eye's measured unit interval (steps O2c and O2d, [notes-O2.md](notes-O2.md) "O2c", "O2d"),
+The page's parts of the eye's measured unit interval (steps O2c–O2e, [notes-O2.md](notes-O2.md) "O2c", "O2d", "O2e"),
 split from [modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `lib/plotter/eyeUi.ts`, `bitTime.ts`,
 `eyeHold.ts`, `lib/plotter/scene/eyeBadge.ts` ([modules.md](modules.md), [modules-scene.md](modules-scene.md)).
 
@@ -11,7 +11,7 @@ split from [modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `li
 - [EyeUiStage.tsx](../../components/Plotter/EyeUiStage.tsx) (lazy, `lazy.tsx` `EyeUiStage`; mounted by
   PlotCanvasStage.tsx in Eye mode only): sets the measured UI when the eye opens or its trace changes (`eyeAutoUi`,
   through `sess.amendFigure`: no undo entry of its own); the busy note at the top of the plot while the period is
-  measured (`plotter-eye-stage-busy`, JobBusy: "Measuring the period of C3…", percentage, time left); along the
+  measured (`plotter-eye-stage-busy`, JobBusy: "Measuring the unit interval of C3…" (O2e), percentage, time left); along the
   bottom of the plot (the chips' row, `chipBox`; the measurement chips are off in Eye mode) the UI chip
   (`plotter-eye-chip-ui`, `data-from`, `data-ui`; a click opens the dock at `data-meas="eyeUi"`) and, when the UI does
   not match, `plotter-eye-stage-mismatch` with `plotter-eye-stage-fix` (Use measured period).
@@ -52,3 +52,17 @@ split from [modules-page.md](modules-page.md) to keep it under 40 kB. Logic: `li
   `plotter-eye-stage-folding` ("Folding C3 into the eye…", JobBusy without progress) from 150 ms after the fold changed
   until a frame of that document is shown. Words `plotter.eye.folding`, `fromBit`, `useMeasuredBit`,
   `useMeasuredBitTip`, `mismatchBit`, `irregular`, `edit.bit` (EN, NB).
+
+## O2e: the fold in steps
+
+- The data core folds the eye in steps (lib/plotter/worker/eyeFold.ts, core.ts `prepareEye`); its frames draw only
+  what is kept and say so (`LayoutSnapshot.eyePending`). [hostEyePrep.ts](../../components/Plotter/hostEyePrep.ts)
+  (`HostEyePrep`, the link's `eyePrep`): the core's `eyePrep` replies as a `JobProgress` (`progress`, `onChange`), on
+  `ready` the link asks its last frame again (`lastAsk`), and the `idle` replies' `longestMs` for
+  `window.__plotter.coreLongest()`. usePlotHost.ts: `eyeShownComplete` (`onPresent` also fires when it changes),
+  `revs()` adds `eyeComplete`.
+- EyeUiStage.tsx: "Folding C3 into the eye…" with the fold's percentage and time left (`plotHost.eyePrep`) from 150 ms
+  until a frame with the whole eye is shown; "Measuring the unit interval of C3…" / "Måler enhetsintervallet til C3…"
+  (`plotter.eye.measuring`, also in EyeUiControls.tsx) while the UI is measured, for clocks and data alike.
+- EdgeEstimates.tsx: the Statistics and A–B estimates ask `edges` with `cap: 0` (no edge times; B-MEM), the counter
+  and the eye's UI with the default cap (`edgesSpec(…, cap?)`).

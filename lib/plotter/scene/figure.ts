@@ -8,10 +8,9 @@
  */
 import type { ScientificFitResult } from '../curveFit';
 import type { DecodedFrame } from '../decoders';
-import { evaluateEyeMask, type EyeMaskResult } from '../eyePersistence';
+import type { EyeMaskResult } from '../eyePersistence';
 import { computeLegendBox, type LegendBoxRect, resolveSpanBounds } from '../interaction';
 import { type AxisDomain, type PlotLayout, computePlotLayout } from '../layout';
-import { computeEyeDiagram, type FoldedEyeSegment } from '../measurements';
 import { type Box, eyeBadgeText, placeEyeBadge } from './eyeBadge';
 import type { MiniFftResult } from '../miniFft';
 import { computeHistogram, type HistogramData } from '../stats';
@@ -33,6 +32,9 @@ import type {
 import { formatEng } from '../types';
 import { cachedScientificFit, runDecoder } from './features';
 import { MONO_FONT } from '../render/ctx';
+import { drain } from '../worker/sliced';
+import type { FoldedEye } from '../worker/slicedMeasure';
+import { cachedEyeImage, cachedEyeMask, eyeImageFor, eyeMaskFor, lastEyeImage, type EyeImageMade, type EyeImageWant } from '../worker/eyeFold';
 
 /** What is drawn: the figure's settings and the cursors (the document's part a frame needs). */
 export interface FigureDocument {
@@ -47,6 +49,8 @@ export interface FigureViewState {
   transparentBg?: boolean;
   /** The X unit of value readouts (cursor badges, marker captions); default: the `[unit]` of the X label. */
   xUnit?: string;
+  /** O2e: the eye's fold, mask and picture only as kept (layout.ts `EyeLayoutOptions`; the data core's frames). */
+  eyeAsync?: boolean;
 }
 
 /** The surface: CSS pixels (figure units), device pixels per unit, a text measurer, whether images can be drawn. */
@@ -134,8 +138,15 @@ export interface SceneHistogram {
 
 export interface SceneEye {
   series: SceneSeries;
-  segments: FoldedEyeSegment[];
+  /** The folded eye in flat arrays (worker/eyeFold.ts); empty while it is held or being made. */
+  folded: FoldedEye;
   metrics: EyeMetrics | null;
+  /**
+   * O2e: the persistence picture with the domain and size it was made for; one made for another domain is drawn
+   * stretched to this one while the new one is made (the data core's frames). Null in the uniform style, where the
+   * figure cannot draw images, or while there is none.
+   */
+  image: EyeImageMade | null;
   persistence: boolean;
   palette: NonNullable<FigureConfig['eye']['palette']>;
   mask: EyeMaskResult | null;
@@ -271,6 +282,9 @@ export interface SceneFigure {
 
 const MONO = MONO_FONT;
 
+/** No folded eye (held, being made, or too few samples). */
+const NO_FOLD: FoldedEye = { px: new Float64Array(0), py: new Float64Array(0), starts: new Int32Array(1), count: 0 };
+
 function seriesOf(tr: ResolvedTrace): SceneSeries {
   const c = tr.config;
   const xf = traceXf(tr);
@@ -355,7 +369,7 @@ export function buildFigure(
 ): SceneFigure {
   const figure = doc.figure;
   const { width, height } = size;
-  const layout = view.layout ?? computePlotLayout(data, figure, width, height, doc.cursors);
+  const layout = view.layout ?? computePlotLayout(data, figure, width, height, doc.cursors, { eyeAsync: view.eyeAsync });
   const baseFont = Math.max(9, Math.min(16, figure.fontSize ?? 11.5));
   const fam = theme.fontFamily;
   const tick: SceneFont = { weight: '500', size: Math.max(9, baseFont - 0.5), family: MONO };
@@ -431,15 +445,49 @@ export function buildFigure(
     } else if (layout.isEye && series.length > 0) {
       s.content = 'eye';
       const tr = series[0];
-      const { segments, metrics } = layout.cachedEye ?? computeEyeDiagram(tr.trace.x, tr.trace.y, figure.eye);
+      const eye = figure.eye;
+      const fold = layout.cachedEye?.fold ?? null;
+      const persistence = (eye.renderStyle ?? 'persistence') === 'persistence';
+      const palette = eye.palette ?? 'phosphor';
+      let mask: EyeMaskResult | null = null;
+      let image: EyeImageMade | null = null;
+      if (fold) {
+        // O2e: the picture of this lane's domain and size (displayPlot.ts draws it over the lane).
+        const want: EyeImageWant | null =
+          persistence && size.images !== false && fold.folded.count > 0 && sub.yLeft
+            ? {
+                xMin: layout.xDomain.min,
+                xMax: layout.xDomain.max,
+                yMin: sub.yLeft.min,
+                yMax: sub.yLeft.max,
+                width: Math.max(64, Math.min(900, Math.round(sub.width))),
+                height: Math.max(48, Math.min(540, Math.round(sub.height))),
+                palette,
+              }
+            : null;
+        if (view.eyeAsync) {
+          // The data core's frame: only what is kept; what is missing is made in steps by its `eyePrep` job.
+          const m = cachedEyeMask(fold, eye);
+          mask = m ?? null;
+          const exact = want ? cachedEyeImage(fold, want) : null;
+          image = exact ?? (want ? lastEyeImage(fold, palette) : null);
+          if (m === undefined || (want && !exact)) {
+            layout.eyeNeeds = { trace: tr.trace, eye, fold: false, mask: m === undefined, image: want && !exact ? want : null };
+          }
+        } else {
+          mask = drain(eyeMaskFor(fold, eye));
+          image = want ? drain(eyeImageFor(fold, want)) : null;
+        }
+      }
       s.eye = {
         series: tr,
-        segments,
-        metrics,
-        persistence: (figure.eye.renderStyle ?? 'persistence') === 'persistence',
-        palette: figure.eye.palette ?? 'phosphor',
-        mask: evaluateEyeMask(segments, figure.eye, metrics),
-        threshold: figure.eye.threshold,
+        folded: fold?.folded ?? NO_FOLD,
+        metrics: fold?.metrics ?? null,
+        image,
+        persistence,
+        palette,
+        mask,
+        threshold: eye.threshold,
         badge: null,
       };
     } else if (layout.isXY && series.length >= 2) {

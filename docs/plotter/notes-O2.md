@@ -341,3 +341,69 @@ same +421 MB (an A/B on this machine, Edge 158), so it is not from O2d (P3c meas
 - The busy note says "Measuring the period of C3…" also for data (the kind is known only after the count).
 - The SerDes example keeps its own UI (`uiFrom: 'visitor'`, 100 ps with an offset chosen for it); it could now be
   measured when opened.
+
+## O2e: B-MEM, the fold in steps, the measuring note (2026-12-07)
+
+A fix step after O2d. Built: `lib/plotter/worker/eyeFold.ts` (the shared fold), `worker/copies.ts` (the copy helpers out
+of analysis.ts), `eyePersistenceSl` (eyePersistence.ts), the core's `eyePrep` job and reply, `JobQueue` urgent jobs,
+`idle.longestMs`; tests `eyeFold.test.ts` (4). Module maps: [modules-engine.md](modules-engine.md),
+[modules-page-eye.md](modules-page-eye.md) "O2e".
+
+### B-MEM (the edge estimates' edge times)
+
+`npm run perf --only B-MEM` (2 runs per round, interleaved, `next start` builds on this machine, Edge 158; perf.mjs
+now shows two decimals): 06fa9d4 (before O2) 10.49, 10.49, 10.49, 10.52 MB per M samples (+419.5–420.7 MB: window
+0.5–0.7, worker 418.9–419.9); f3547c4 10.53, 10.56, 10.53, 10.53 (+421.3–422.4: window 1.5–1.6, worker 419.8–420.8);
+O2e 10.49, 10.49, 10.49, 10.52 (+419.6–420.8: window 0.7, worker 418.9–420.1). The cause: after the file opens the
+Measurements tab's A–B estimate (O2b) counts the edges of Ch 1 (a 1 MHz sine) over 20–70 ms, and its result held
+50 000 rising and 50 000 falling edge times (0.8 MB) in the core's job cache and again in the page's. The estimates
+show no times, so they now ask `cap: 0` (EdgeEstimates.tsx); the counter and the eye's UI keep the default cap. The
+budget is unchanged.
+
+### The eye's fold in steps, made once
+
+O2d left the frame's fold as one unsliced step (`computeEyeDiagram` with `number[]` segments, then the persistence
+picture and the mask per frame: 1.2 s on 10 M samples) and the dock's eye job folding the trace again. Now
+(eyeFold.ts):
+- `eyeFoldSl` folds on the trace's own times and samples (`eyeDiagramSl` takes `Times`/`Samples`: no 80 MB float64
+  copy of a uniform axis), reports its share done, and keeps the fold by the trace's values and axis and its settings
+  (transform, UI, span, trigger offset, threshold); folds are kept up to 12 M points (about 200 MB; before, `memoOnData`
+  kept up to nine folds per trace, one per eye setting, palette and mask included). A second asker parks on a promise
+  woken at every 1 % with the fold's share; a cancelled owner hands the fold to the one waiting.
+- The data core's frames take the eye only as kept (`eyeAsync`); what is missing (`layout.eyeNeeds`: fold, mask,
+  picture) is made by the internal `eyePrep` job (urgent: before other jobs), which lays the last frame out again to
+  learn the picture's size once the fold is there, posts `eyePrep { done }` and, at the end, `ready`; the page asks for
+  the frame again. Frames say `eyePending`; a picture made for another domain is drawn stretched to the new one while
+  the new one is made. The dock's `eye` job waits for the same fold and keeps the opening and the mask beside it.
+- Faster on the way: the fold's phase as one remainder (`rel % span` for `rel ≥ 0`, also in `computeEyeDiagram`; the
+  uniform eye's points moved by at most 2.3e-13 px, golden.json's `eye-uniform` rewritten), each point's pixel rounded
+  once, and the picture counting a line's pixels once and spreading them afterwards (the same integers as the three
+  writes per pixel before; checked against that algorithm in eyeFold.test.ts). In Node on 10 M samples (25 000
+  segments): fold 490 → 335–400 ms, picture 470 → 350 ms, the opening 56 ms; the longest step 4–6 ms.
+
+In the page (ui-eye.mjs, the 10 M-sample square WAV, production build, three runs): the UI set at 490 ms, the eye on
+the screen at 1432–1447 ms (O2d: 1597–1732 ms), the folding note from 648 ms until then with its percentage (41–97 %),
+the core's longest drain 5.4–8.1 ms over the whole switch (O2d: one 1.2 s step), 46–47 hover answers while folding,
+the slowest 4.6–5.6 ms; the dock's eye job idle 1 ms after the eye. A first run before the speed-ups and the urgent
+job showed the eye at 1911 ms (longest step 8.9 ms).
+
+Checks: `npm test` 603 pass; `UI_ONLY=eyeui,eyeuinb` 15 PASS; full `npm run ui` 490 PASS, 0 FAIL (502 checks, 822 s);
+`npm run check` 230 PASS; `npm run perf` 15 PASS, 1 NOTE (B-MEM 10.49 MB, B-MEM-32 5.28 MB, B-PHONE p95 12.5 ms, B-LONG
+no long task); `npm run verify` passes.
+
+### The measuring note
+
+"Measuring the period of C3…" said period also while the bit time of data is measured: it is now "Measuring the unit
+interval of C3…" / "Måler enhetsintervallet til C3…" (`plotter.eye.measuring`, the stage and the dock).
+
+### Harness and checks
+
+ui-eye.mjs times the switch until a frame with the whole eye is shown (`revs().eyeComplete`) and checks the core's
+longest step under 16 ms (`__plotter.coreLongest()`), hover answers during the fold and the folding note's percentage.
+
+### Left
+
+- O2d's first two leftovers are done here (the fold in steps, shared; the neutral note); the SerDes example still keeps
+  its own UI.
+- The uniform eye style (not the default) still builds a path per folded segment in each frame (10 M points on a
+  10 M-sample trace); exports build the picture of their own size in one step (as before).

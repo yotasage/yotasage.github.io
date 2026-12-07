@@ -9,11 +9,13 @@
 // - a wrong UI typed (15 µs) shows the note on the dock and on the plot; "Use measured period" sets 20 µs and Undo
 //   brings 15 µs back; Align to an edge after an offset typed puts a rising edge in the middle (one undo entry);
 // - at the whole period the square has no opening: no badge, the reason note (oneLevel), no "MASK" in the SVG;
-// - the busy note "Measuring the period of …" with a percentage on a 10 M-sample WAV;
+// - the busy note "Measuring the unit interval of …" with a percentage on a 10 M-sample WAV;
 // - the owner's WFMSS16 pair by exact path: UI 20.000 µs ± 0.01 µs (a clock: "the period of"), the fit matches, and one
 //   downscaled screenshot of the default eye and one of the half-period eye with the mask (SKIP where missing);
 // - O2d: the switch to the Eye on the 10 M-sample WAV timed to the folded eye on the screen (under 3 s, notes while it
-//   waits); the SerDes example (PRBS-7 NRZ) is data, its bit time within 0.5 % of 100 ps, "Use measured bit time".
+//   waits); the SerDes example (PRBS-7 NRZ) is data, its bit time within 0.5 % of 100 ps, "Use measured bit time";
+// - O2e: on that switch the data core's longest step stays under 16 ms (the fold in steps), hover is answered while the
+//   eye is folded, and the folding note shows its percentage.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEAS } from './fixtures/make-rtb-excerpts.mjs';
@@ -39,8 +41,8 @@ const sineCsv = () => csv('eye-sine.csv', 'sine', (t, r) => Math.sin(2 * Math.PI
 const squareCsv = () => csv('eye-square.csv', 'square', (t, r) => trapezoid(t, P, 2e-6, 3.3e-6) + 0.01 * (2 * r() - 1));
 
 const W = {
-  en: { title: 'Unit interval', period: 'Measured: the period of', mismatch: 'does not match the signal', oneLevel: 'No mask: the eye holds one level', busy: 'Measuring the period of', pass: 'MASK PASS' },
-  nb: { title: 'Enhetsintervall', period: 'Målt: perioden til', mismatch: 'passer ikke med signalets periode', oneLevel: 'Ingen maske: øyet har bare ett nivå', busy: 'Måler perioden til', pass: 'MASKE OK' },
+  en: { title: 'Unit interval', period: 'Measured: the period of', mismatch: 'does not match the signal', oneLevel: 'No mask: the eye holds one level', busy: 'Measuring the unit interval of', pass: 'MASK PASS' },
+  nb: { title: 'Enhetsintervall', period: 'Målt: perioden til', mismatch: 'passer ikke med signalets periode', oneLevel: 'Ingen maske: øyet har bare ett nivå', busy: 'Måler enhetsintervallet til', pass: 'MASKE OK' },
 };
 
 const readSel = (page, sel) => page.locator(sel).first().evaluate((e) => ({ ...e.dataset, text: e.innerText.replace(/\s+/g, ' ').trim() })).catch(() => null);
@@ -274,18 +276,32 @@ async function mainFlow(browser, base, lang) {
  */
 async function timeSwitch(page) {
   await page.evaluate(() => {
-    const w = { t0: performance.now(), busy: [], fold: [], ui: null, uiValue: null, shown: null, done: false, gap: 0, last: null };
+    const w = { t0: performance.now(), busy: [], fold: [], foldPcts: [], ui: null, uiValue: null, shown: null, done: false, gap: 0, last: null, hovers: [], hoverBusy: false };
     window.__eyeT = w;
     const tick = () => {
       const now = performance.now() - w.t0;
       const b = !!document.querySelector('[data-testid=plotter-eye-stage-busy]');
-      const f = !!document.querySelector('[data-testid=plotter-eye-stage-folding]');
+      const fe = document.querySelector('[data-testid=plotter-eye-stage-folding]');
+      const f = !!fe;
       if (b) w.busy.push(Math.round(now));
-      if (f) w.fold.push(Math.round(now));
+      if (f) {
+        w.fold.push(Math.round(now));
+        if (fe.dataset.progress !== '') w.foldPcts.push(Number(fe.dataset.progress));
+      }
       const c = document.querySelector('[data-testid=plotter-eye-chip-ui]');
       if (w.ui === null && c?.dataset.from) { w.ui = Math.round(now); w.uiValue = Number(c.dataset.ui); }
       const r = window.__plotter?.revs();
-      if (w.ui !== null && r && r.shown >= r.posted && !b && !f) { w.shown = Math.round(now); w.done = true; return; }
+      // O2e: the eye is on the screen once a frame of the newest document with the whole eye is shown.
+      if (w.ui !== null && r && r.shown >= r.posted && r.eyeComplete !== false && !b && !f) { w.shown = Math.round(now); w.done = true; return; }
+      // O2e: the core answers hover while the eye is folded (one query in flight; its time from ask to answer).
+      if (w.ui !== null && !w.hoverBusy && window.__plotter?.hover) {
+        w.hoverBusy = true;
+        const h0 = performance.now();
+        window.__plotter.hover(300, 200).then(() => {
+          w.hovers.push({ at: Math.round(h0 - w.t0), ms: Math.round((performance.now() - h0) * 10) / 10 });
+          w.hoverBusy = false;
+        });
+      }
       // The longest stretch with no note while the eye is not on the screen yet.
       if (b || f) w.last = now;
       else if (w.last !== null && now - w.last > w.gap) w.gap = Math.round(now - w.last);
@@ -304,6 +320,7 @@ async function busyFlow(browser, base) {
     if (!r0.done?.ok) throw new Error(`the 10 M WAV did not open: ${JSON.stringify(r0.done)}`);
     await whenIdle(page, 60000);
     await watchBusy(page, '[data-testid=plotter-eye-stage-busy]');
+    await page.evaluate(() => window.__plotter.coreLongest());
     await timeSwitch(page);
     const t0 = Date.now();
     const e = await openEye(page, (eye) => eye.uiFrom === 'period', 60000);
@@ -311,8 +328,8 @@ async function busyFlow(browser, base) {
     const b = await busySeen(page);
     const mid = (b?.pcts ?? []).filter((p) => p > 0 && p < 100);
     const gone = await waitFor(page, async () => (await page.locator('[data-testid=plotter-eye-stage-busy]').count()) === 0, 5000, 100);
-    expect('eyeui: on a 10 M-sample trace the plot says "Measuring the period of …" with a percentage, then the UI is set', [
-      b?.seen && /^Measuring the period of /.test(b.text) ? '' : `busy ${JSON.stringify(b)}`,
+    expect('eyeui: on a 10 M-sample trace the plot says "Measuring the unit interval of …" with a percentage, then the UI is set', [
+      b?.seen && /^Measuring the unit interval of /.test(b.text) ? '' : `busy ${JSON.stringify(b)}`,
       mid.length > 0 ? '' : `no percentage between 0 and 100 (${JSON.stringify(b?.pcts?.slice(0, 8))})`,
       e.ok && near(e.state.figure.eye.uiPeriod, P, 1e-3) ? '' : `eye ${JSON.stringify(e.state?.figure.eye)}`,
       gone ? '' : 'the busy note stayed',
@@ -322,6 +339,7 @@ async function busyFlow(browser, base) {
     const t0i = Date.now();
     await whenIdle(page, 30000);
     const idle = Date.now() - t0i;
+    const longest = await page.evaluate(() => window.__plotter.coreLongest());
     const span = (l) => (l?.length ? `${l[0]}–${l[l.length - 1]} ms` : 'not shown');
     expect('eyeui: switching to the Eye on the 10 M-sample trace shows the folded eye within 3 s, with a note while it waits', [
       tw ? '' : 'the eye was not shown within 30 s',
@@ -329,6 +347,17 @@ async function busyFlow(browser, base) {
       tw && near(tw.uiValue, P, 1e-3) ? '' : `UI ${tw?.uiValue}`,
       tw && tw.busy.length > 0 ? '' : 'no measuring note',
     ], tw ? `UI set at ${tw.ui} ms, eye shown at ${tw.shown} ms; measuring note ${span(tw.busy)}, folding note ${span(tw.fold)}, longest stretch without a note ${tw.gap} ms; the dock's eye job idle ${idle} ms later` : '');
+    // O2e: the fold in steps: the core's longest drain under 16 ms over the whole switch, hover answered while the eye
+    // is folded (the slowest answer under 50 ms), and the folding note with its share done.
+    const during = (tw?.hovers ?? []).filter((h) => h.at >= (tw.fold[0] ?? Infinity) && h.at <= tw.shown);
+    const slowest = Math.max(0, ...(tw?.hovers ?? []).map((h) => h.ms));
+    const pcts = (tw?.foldPcts ?? []).filter((p) => p > 0 && p < 100);
+    expect("eyeui: the eye is folded in steps: the core's longest step under 16 ms, hover answered during the fold, the folding note with its percentage", [
+      longest > 0 && longest < 16 ? '' : `longest core step ${longest} ms`,
+      during.length >= 3 ? '' : `${during.length} hover answers while folding (${JSON.stringify(tw?.hovers?.slice(0, 6))})`,
+      slowest < 50 ? '' : `slowest hover ${slowest} ms`,
+      pcts.length > 0 ? '' : `no percentage on the folding note (${JSON.stringify(tw?.foldPcts?.slice(0, 8))})`,
+    ], `longest core step ${longest} ms; ${during.length} hover answers while folding (of ${tw?.hovers?.length}), slowest ${slowest} ms; folding percentages ${pcts.length ? `${pcts[0]}–${pcts[pcts.length - 1]} %` : 'none'}`);
   } finally {
     await closeArea(area, context, page);
   }

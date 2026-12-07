@@ -9,81 +9,22 @@
  */
 
 import type { ScientificFitResult } from '../curveFit';
-import type { Samples, Times } from '../measurements';
-import { axisLength, type TimeAxis, type Values } from '../data/timeAxis';
-import { cachedMaterialX, cachedMaterialY, keepMaterialX, keepMaterialY, traceAxis, traceSamples, traceTimes, traceWindowY, traceYRange } from '../traceData';
+import { traceAxis, traceWindowY, traceYRange } from '../traceData';
+import { COPY_CHUNK, copiesOf, samplesOf, timesOf } from './copies';
 import { axisTimingSl } from '../axisTiming';
 import { bodeMarginsSl } from '../bodeMargins';
 import { sendPlanOf } from './exportJobs';
 import type { CurveFitModel, ResolvedTrace } from '../types';
 import { findDirectionalExtremum, findNextThresholdCrossing } from '../extrema';
-import type { JobGen } from './jobs';
+import type { Steps } from '../scene/steps';
+import { eyeFoldSl, eyeMaskFor, eyeOpeningFor } from './eyeFold';
+import { scaledProgress } from './sliced';
 import type { AnalysisKey } from './protocol';
-import { delaySl, eyeDiagramSl, eyeMaskSl, eyeOpeningOf, measurementsSl } from './slicedMeasure';
+import { delaySl, measurementsSl } from './slicedMeasure';
 import { edgesSl } from '../edges';
 import { scientificFitSl, statsSl } from './slicedStats';
 
-/** Samples per step of a copy or a scan (up to about 1.5 ms: a new copy's first touch of its pages costs the most; 2^19 until P3b4). */
-export const COPY_CHUNK = 1 << 17;
-
-function* materialXSliced(axis: TimeAxis, off: number): Generator<void, Float64Array, void> {
-  const hit = cachedMaterialX(axis, off);
-  if (hit) return hit;
-  const n = axisLength(axis);
-  const out = new Float64Array(n);
-  for (let s = 0; s < n; s += COPY_CHUNK) {
-    const e = Math.min(n, s + COPY_CHUNK);
-    if (axis.kind === 'uniform') {
-      const { t0, dt } = axis;
-      for (let i = s; i < e; i++) out[i] = t0 + i * dt + off;
-    } else {
-      const v = axis.values;
-      for (let i = s; i < e; i++) out[i] = v[i] + off;
-    }
-    if (e < n) yield;
-  }
-  keepMaterialX(axis, off, out);
-  return out;
-}
-
-function* materialYSliced(values: Values, gain: number, offset: number): Generator<void, Float64Array, void> {
-  const hit = cachedMaterialY(values, gain, offset);
-  if (hit) return hit;
-  const n = values.length;
-  const out = new Float64Array(n);
-  const plain = gain === 1 && offset === 0;
-  for (let s = 0; s < n; s += COPY_CHUNK) {
-    const e = Math.min(n, s + COPY_CHUNK);
-    if (plain) for (let i = s; i < e; i++) out[i] = values[i];
-    else for (let i = s; i < e; i++) out[i] = values[i] * gain + offset;
-    if (e < n) yield;
-  }
-  keepMaterialY(values, gain, offset, out);
-  return out;
-}
-
-/** `tr.x` and `tr.y`, made in steps when not cached yet. */
-export function* copiesOf(tr: ResolvedTrace): Generator<void, { x: Float64Array; y: Float64Array }, void> {
-  if (!tr.axis || !tr.values || !tr.transform) return { x: tr.x, y: tr.y };
-  const t = tr.transform;
-  const x = yield* materialXSliced(tr.axis, t.xOffset);
-  const y = yield* materialYSliced(tr.values, t.gain, t.offset);
-  return { x, y };
-}
-
-/** `traceTimes(tr)` with a sampled axis's shifted copy made in steps (a uniform or unshifted axis needs none). */
-function* timesOf(tr: ResolvedTrace): Generator<void, Times, void> {
-  const t = tr.transform;
-  if (!tr.axis || !t || tr.axis.kind === 'uniform' || t.xOffset === 0) return traceTimes(tr);
-  return yield* materialXSliced(tr.axis, t.xOffset);
-}
-
-/** `traceSamples(tr)` with the transformed copy made in steps (the stored values when the transform keeps Y). */
-function* samplesOf(tr: ResolvedTrace): Generator<void, Samples, void> {
-  const t = tr.transform;
-  if (!tr.values || !t || (t.gain === 1 && t.offset === 0)) return traceSamples(tr);
-  return yield* materialYSliced(tr.values, t.gain, t.offset);
-}
+export { COPY_CHUNK };
 
 /** Min and max of the finite samples in [lo, hi], as `computeStats` finds them, without copying or sorting. */
 export function rangeYMinMax(tr: ResolvedTrace | null, lo: number | undefined, hi: number | undefined): { min: number; max: number } | null {
@@ -171,7 +112,7 @@ export interface AnalysisInput {
 }
 
 /** The job for `key`. Throws (the job ends in `error`) when the key lacks what its kind needs. */
-export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): JobGen {
+export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): Steps<unknown> {
   const lo = key.range?.[0] ?? undefined;
   const hi = key.range?.[1] ?? undefined;
   switch (key.kind) {
@@ -208,12 +149,11 @@ export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): Jo
       const eye = key.params?.eye;
       if (!eye) throw new Error('eye needs params.eye');
       if (tr.kind !== 'analog') return null;
-      const { x, y } = yield* copiesOf(tr);
-      const data = yield* eyeDiagramSl(x, y, eye);
-      if (!data) return null;
-      // O2a: the measured opening (eyeOpening.ts) always; the mask uses it with `mask.place: 'opening'` (O2c turns it on).
-      const opening = yield* eyeOpeningOf(data.folded, eye, data.metrics);
-      return { metrics: data.metrics, mask: yield* eyeMaskSl(data.folded, eye, data.metrics, opening), opening };
+      // O2e: the fold shared with the frame (eyeFold.ts: made once, a fold already running waited for); O2a: the
+      // measured opening (eyeOpening.ts) always; the mask uses it with `mask.place: 'opening'` (O2c turns it on).
+      const fold = yield* scaledProgress(eyeFoldSl(tr, eye), 0, 0.85);
+      const opening = yield* scaledProgress(eyeOpeningFor(fold, eye), 0.85, 0.95);
+      return { metrics: fold.metrics, mask: yield* eyeMaskFor(fold, eye), opening };
     }
     case 'stats': {
       const { x, y } = yield* copiesOf(tr);

@@ -42,6 +42,8 @@ export interface BaseRenderOptions {
   cursors?: CursorState;
   /** The hovered trace, drawn emphasised over the plot (it was on the overlay before P3b1). */
   hoveredTraceId?: string | null;
+  /** O2e: the eye only as kept (the data core's frames; `PlotLayout.eyeNeeds` says what is missing). */
+  eyeAsync?: boolean;
 }
 
 /** The semantic figure a canvas of this size would draw (for tests and exports that want the figure itself). */
@@ -55,7 +57,7 @@ export function canvasFigure(
 ): SceneFigure {
   return buildFigure(
     { figure, cursors: opts.cursors },
-    { layout: opts.precomputedLayout, hoveredTraceId: opts.hoveredTraceId, transparentBg: opts.transparentBg },
+    { layout: opts.precomputedLayout, hoveredTraceId: opts.hoveredTraceId, transparentBg: opts.transparentBg, eyeAsync: opts.eyeAsync },
     traces,
     canvasFigureSize(ctx, width, height),
     resolvePlotTheme(figure.theme, opts.isSiteDark)

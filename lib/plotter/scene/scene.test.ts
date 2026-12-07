@@ -76,7 +76,7 @@ test('histogram, eye (with and without persistence) and the mini FFT inset', () 
   assert.ok(h.histogram && h.histogram.data.heights.length === 40 && h.histogram.gaussian && h.histogram.density);
   const eye = sceneOf('eye').subplots[0];
   assert.equal(eye.content, 'eye');
-  assert.ok(eye.eye!.segments.length > 0 && eye.eye!.persistence);
+  assert.ok(eye.eye!.folded.count > 0 && eye.eye!.persistence && eye.eye!.image);
   assert.equal(sceneOf('eye-uniform').subplots[0].eye!.persistence, false);
   const fft = sceneOf('mini-fft');
   const inset = fft.subplots.find((s) => s.kind === 'fft')!;

@@ -245,13 +245,13 @@ const ROWS = [
   {
     id: 'B-MEM', what: 'Memory per M samples per channel (whole page + worker, after GC)', fixture: 'gen-10M-4ch', budget: '≤ 10.5 MB (64-bit)',
     key: 'perM', judge: (v) => v.perM <= 10.5,
-    show: (v) => `${v.perM.toFixed(1)} MB (${v.how}; +${(v.delta / 1e6).toFixed(0)} MB: window ${(v.dWin / 1e6).toFixed(0)}, worker ${(v.dWorker / 1e6).toFixed(0)}; main heap +${(v.dHeap / 1e6).toFixed(0)} MB)`,
+    show: (v) => `${v.perM.toFixed(2)} MB (${v.how}; +${(v.delta / 1e6).toFixed(1)} MB: window ${(v.dWin / 1e6).toFixed(1)}, worker ${(v.dWorker / 1e6).toFixed(1)}; main heap +${(v.dHeap / 1e6).toFixed(0)} MB)`,
     measure: () => memRow(),
   },
   {
     id: 'B-MEM-32', what: 'B-MEM with the sample precision set to Always 32-bit (P2c)', fixture: 'gen-10M-4ch', budget: '≤ 5.5 MB (32-bit)',
     key: 'perM', judge: (v) => v.perM <= 5.5,
-    show: (v) => `${v.perM.toFixed(1)} MB (${v.how}; +${(v.delta / 1e6).toFixed(0)} MB: window ${(v.dWin / 1e6).toFixed(0)}, worker ${(v.dWorker / 1e6).toFixed(0)}; main heap +${(v.dHeap / 1e6).toFixed(0)} MB)`,
+    show: (v) => `${v.perM.toFixed(2)} MB (${v.how}; +${(v.delta / 1e6).toFixed(1)} MB: window ${(v.dWin / 1e6).toFixed(1)}, worker ${(v.dWorker / 1e6).toFixed(1)}; main heap +${(v.dHeap / 1e6).toFixed(0)} MB)`,
     measure: () => memRow('f32'),
   },
   {

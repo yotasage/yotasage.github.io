@@ -5,13 +5,13 @@
  * PDF exporter, and interactive cursor/zoom hit-testing.
  */
 
-import { FoldedEyeSegment, computeEyeDiagram } from './measurements';
 import { MiniFftResult, computeMiniFft } from './miniFft';
 import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { AUTO_Y_PAD } from './fitY';
 import { HistogramData, computeHistogram } from './stats';
 import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
-import { CursorState, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
+import { CursorState, EyeConfig, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
+import { cachedEyeFold, eyeFoldNow, type EyeFold, type EyeImageWant } from './worker/eyeFold';
 
 export { formatTickValue, type TickMark } from './ticks';
 
@@ -60,8 +60,31 @@ export interface PlotLayout<T extends TraceInfo = ResolvedTrace> {
   /** `xLabel` before the SI prefix of the ticks went in (U4a); absent when equal. */
   xLabelRaw?: string;
   cachedHistogram?: HistogramData | null;
-  cachedEye?: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null;
+  /** The eye's fold (eyeFold.ts; null while it is held, being made, or in a snapshot, which keeps the metrics only). */
+  cachedEye?: { fold: EyeFold | null; metrics: EyeMetrics | null } | null;
   cachedMiniFft?: MiniFftResult | null;
+  /**
+   * O2e, the data core's frames only (`eyeAsync`): what the eye still needs before it can be drawn (its fold, its
+   * mask, its persistence picture), made in steps by the core's `eyePrep` job; absent when it is all there.
+   */
+  eyeNeeds?: EyeNeeds | null;
+}
+
+/** O2e: what a frame's eye waits for (layout.ts and scene/figure.ts fill it; core.ts makes it in steps). */
+export interface EyeNeeds {
+  trace: ResolvedTrace;
+  eye: EyeConfig;
+  fold: boolean;
+  mask: boolean;
+  /** The persistence picture of the frame's domain and size (known once the fold is there). */
+  image: EyeImageWant | null;
+}
+
+/** O2e: how the layout and the scene get the eye's fold, mask and picture. */
+export interface EyeLayoutOptions {
+  /** Only what is kept (eyeFold.ts); what is missing goes to `PlotLayout.eyeNeeds` (the data core's frames). Default:
+   * made at once (exports, tests, the page's direct drawing). */
+  eyeAsync?: boolean;
 }
 
 /**
@@ -316,7 +339,8 @@ export function computePlotLayout(
   figure: FigureConfig,
   width: number,
   height: number,
-  cursors?: CursorState
+  cursors?: CursorState,
+  opts: EyeLayoutOptions = {}
 ): PlotLayout {
   let visible = traces.filter((t) => t.config.visible);
   const isHistogram = figure.mode === 'histogram';
@@ -391,7 +415,8 @@ export function computePlotLayout(
   const xLog = figure.xScale === 'log' && !isHistogram && !isEye && !isXY;
   let xLabel = figure.xLabel;
   let cachedHistogram: HistogramData | null = null;
-  let cachedEye: { segments: FoldedEyeSegment[]; metrics: EyeMetrics | null } | null = null;
+  let cachedEye: { fold: EyeFold | null; metrics: EyeMetrics | null } | null = null;
+  let eyeNeeds: EyeNeeds | null = null;
 
   if (isHistogram && visible.length > 0) {
     const hy = visible[0].y;
@@ -409,10 +434,12 @@ export function computePlotLayout(
     dataXMin = 0;
     dataXMax = Math.max(1e-15, figure.eye.uiPeriod * Math.max(1, figure.eye.uiSpan));
     // O2d: while the page measures the UI (`eye.hold`, eyeHold.ts) the axes are drawn and nothing is folded.
-    if (figure.eye.hold) cachedEye = { segments: [], metrics: null };
+    // O2e: the fold is shared (eyeFold.ts); in the data core's frames it is made in steps by its `eyePrep` job.
+    if (figure.eye.hold) cachedEye = { fold: null, metrics: null };
     else if (visible.length > 0) {
-      const { x: ex, y: ey } = visible[0];
-      cachedEye = memoOnData(ex, ey, `eye|${JSON.stringify(figure.eye)}`, () => computeEyeDiagram(ex, ey, figure.eye));
+      const fold = opts.eyeAsync ? cachedEyeFold(visible[0], figure.eye) : eyeFoldNow(visible[0], figure.eye);
+      cachedEye = { fold, metrics: fold?.metrics ?? null };
+      if (!fold) eyeNeeds = { trace: visible[0], eye: figure.eye, fold: true, mask: !!figure.eye.mask?.enabled, image: null };
     }
   } else if (isXY && visible.length >= 2) {
     const xSrc = visible.find((t) => t.config.id === figure.xyXTraceId) ?? visible[0];
@@ -524,12 +551,11 @@ export function computePlotLayout(
       yLMin = 0;
       yLMax = hist ? Math.max(...hist.heights, 1e-6) * 1.12 : 1;
     } else if (isEye && subTraces.length > 0) {
-      const eyeData = cachedEye ?? computeEyeDiagram(subTraces[0].x, subTraces[0].y, figure.eye);
-      for (const seg of eyeData.segments) {
-        for (const v of seg.y) {
-          if (v < yLMin) yLMin = v;
-          if (v > yLMax) yLMax = v;
-        }
+      // The folded values' range (kept with the fold); none while it is held or being made.
+      const fold = cachedEye?.fold;
+      if (fold && fold.folded.count > 0) {
+        yLMin = fold.yMin;
+        yLMax = fold.yMax;
       }
     } else if (!isDig) {
       const xyXId = isXY ? (figure.xyXTraceId ?? subTraces[0]?.config.id) : null;
@@ -725,5 +751,6 @@ export function computePlotLayout(
     cachedHistogram,
     cachedEye,
     cachedMiniFft,
+    ...(eyeNeeds ? { eyeNeeds } : {}),
   };
 }

@@ -307,6 +307,11 @@ export type Reply =
   | { v: number; type: 'progress'; job: number; datasetId: string; built: number; n: number }
   /** O2b: a running job's share done (0–1), posted when it moved by at least `PROGRESS_STEP` (jobs.ts) since the last. */
   | { v: number; type: 'jobProgress'; job: number; done: number }
+  /**
+   * O2e: the frame's eye is being made in steps (its fold, mask or persistence picture; core.ts `eyePrep`): its share
+   * done, and `ready` once it is all there, when the page asks for the frame again.
+   */
+  | { v: number; type: 'eyePrep'; done: number; ready: boolean }
   /** P4a: a streaming load's bytes read of `total`, data rows so far and the share of their pyramids built. */
   | { v: number; type: 'loadProgress'; job: number; bytes: number; total: number; rows: number; built: number }
   /**
@@ -317,7 +322,8 @@ export type Reply =
   | { v: number; type: 'meta'; job: number; meta: DatasetMeta }
   | { v: number; type: 'slice'; job: number; values: Float64Array | Float32Array }
   | { v: number; type: 'error'; job?: number; code: string; message: string; params?: Record<string, string> }
-  | { v: number; type: 'idle'; seq: number }
+  /** `longestMs` (O2e): the longest drain of the data core (one task: frames, queries, a job slice) since the last `idle`. */
+  | { v: number; type: 'idle'; seq: number; longestMs?: number }
   | { v: number; type: 'series'; job: number; series: SeriesPart[] }
   | { v: number; type: 'fftHandoff'; job: number; value: FftHandoffBuild }
   | { v: number; type: 'stored'; job: number; ms: number; bytes: number; written: number; clearedLegacy: boolean }
@@ -362,7 +368,7 @@ export interface Checked<T> {
 export const refuse = <T = never>(why: string, unknown = false): Checked<T> => ({ ok: false, msg: null as T | null, why, unknown });
 
 const REPLY_TYPES: readonly ReplyType[] = [
-  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'jobProgress', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
+  'ready', 'frame', 'hover', 'cursorSamples', 'result', 'cancelled', 'progress', 'jobProgress', 'eyePrep', 'loadProgress', 'loadPreview', 'meta', 'slice', 'error', 'idle', 'series', 'fftHandoff', 'stored', 'restored', 'datasetShell', 'minimap', 'exported', 'recent',
 ];
 const L = PROTOCOL_LIMITS;
 
@@ -500,6 +506,7 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
     case 'cursorSamples':
     case 'idle':
       s.count('seq');
+      if (own(o, 'longestMs') !== undefined) s.num('longestMs', 0, 1e9);
       break;
     case 'datasetShell': {
       s.count('job');
@@ -532,6 +539,10 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
     case 'jobProgress':
       s.count('job');
       s.num('done', 0, 1);
+      break;
+    case 'eyePrep':
+      s.num('done', 0, 1);
+      s.bool('ready');
       break;
     case 'loadProgress':
       s.count('job');

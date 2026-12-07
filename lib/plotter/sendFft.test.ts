@@ -23,7 +23,7 @@ const only = (d: Record<string, string>) => Object.fromEntries(Object.entries(d)
 const en: Record<string, string> = { ...sendWords.en, ...only(toolbarEn) };
 const nb: Record<string, string> = { ...sendWords.nb, ...only(toolbarNb) };
 
-function run(gen: Generator<void, unknown, void>): unknown {
+function run(gen: Generator<unknown, unknown, void>): unknown {
   for (;;) {
     const r = gen.next();
     if (r.done) return r.value;

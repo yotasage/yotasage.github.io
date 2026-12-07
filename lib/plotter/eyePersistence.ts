@@ -5,7 +5,7 @@
 
 import { EyeConfig, EyeMetrics, EyePaletteId } from './types';
 import { eyeMaskInOpening, eyeOpeningSl, type EyeOpening, type EyeOpeningReason, type EyeOpeningResult } from './eyeOpening';
-import { drain } from './worker/sliced';
+import { drain, reportProgress, sliceStep, type Sl } from './worker/sliced';
 
 export interface EyeSegment {
   x: number[];
@@ -78,6 +78,22 @@ export function buildEyePaletteLut(palette: EyePaletteId): Uint8ClampedArray {
   return lut;
 }
 
+/** O2e: a folded eye in flat arrays (worker/slicedMeasure.ts `FoldedEye`): segment `s` is `[starts[s], starts[s + 1])`. */
+export interface FlatEye {
+  px: ArrayLike<number>;
+  py: ArrayLike<number>;
+  starts: ArrayLike<number>;
+  count: number;
+}
+
+/** The persistence picture of an eye over [xMin, xMax] × [yMin, yMax] (the pixel (0, 0) at xMin, yMax). */
+export interface EyeImage {
+  pixels: Uint8ClampedArray;
+  width: number;
+  height: number;
+  maxHits: number;
+}
+
 export function buildEyePersistenceImage(
   segments: EyeSegment[],
   xMin: number,
@@ -87,67 +103,118 @@ export function buildEyePersistenceImage(
   width: number,
   height: number,
   palette: EyePaletteId = 'phosphor'
-): { pixels: Uint8ClampedArray; width: number; height: number; maxHits: number } {
+): EyeImage {
+  let total = 0;
+  for (const seg of segments) total += Math.min(seg.x.length, seg.y.length);
+  const px = new Float64Array(total);
+  const py = new Float64Array(total);
+  const starts = new Int32Array(segments.length + 1);
+  let w = 0;
+  segments.forEach((seg, s) => {
+    starts[s] = w;
+    const m = Math.min(seg.x.length, seg.y.length);
+    for (let i = 0; i < m; i++) {
+      px[w] = seg.x[i];
+      py[w++] = seg.y[i];
+    }
+  });
+  starts[segments.length] = w;
+  return drain(eyePersistenceSl({ px, py, starts, count: segments.length }, xMin, xMax, yMin, yMax, width, height, palette));
+}
+
+/**
+ * The persistence picture (log hit density in the palette) of a flat folded eye as a resumable computation (O2e: the
+ * data core builds it in steps of about `sliceStep()` pixels drawn, then colours it in steps).
+ */
+export function* eyePersistenceSl(
+  f: FlatEye,
+  xMin: number,
+  xMax: number,
+  yMin: number,
+  yMax: number,
+  width: number,
+  height: number,
+  palette: EyePaletteId = 'phosphor'
+): Sl<EyeImage> {
   const w = Math.max(16, Math.min(1200, Math.round(width)));
   const h = Math.max(16, Math.min(720, Math.round(height)));
-  const density = new Uint32Array(w * h);
+  // Each pixel a line passes adds 2 to itself and 1 to its right and lower neighbours (inside the picture). O2e: the
+  // lines only count their pixels (`hits`); the density is made from the counts afterwards, the same integers.
+  const hits = new Uint32Array(w * h);
   const xSpan = Math.max(1e-18, xMax - xMin);
   const ySpan = Math.max(1e-18, yMax - yMin);
   const sx = (w - 1) / xSpan;
   const sy = (h - 1) / ySpan;
+  const st = sliceStep();
+  const { px: ex, py: ey, starts } = f;
+  let work = 0;
 
-  const plotPixel = (px: number, py: number) => {
-    if (px < 0 || px >= w || py < 0 || py >= h) return;
-    const idx = py * w + px;
-    density[idx] += 2;
-    if (px + 1 < w) density[idx + 1] += 1;
-    if (py + 1 < h) density[idx + w] += 1;
-  };
-
-  for (let s = 0; s < segments.length; s++) {
-    const seg = segments[s];
-    const m = Math.min(seg.x.length, seg.y.length);
-    for (let i = 1; i < m; i++) {
-      let x0 = Math.round((seg.x[i - 1] - xMin) * sx);
-      let y0 = Math.round((yMax - seg.y[i - 1]) * sy);
-      const x1 = Math.round((seg.x[i] - xMin) * sx);
-      const y1 = Math.round((yMax - seg.y[i]) * sy);
+  for (let s = 0; s < f.count; s++) {
+    const b = starts[s + 1];
+    // Each point's pixel is rounded once: a line's end is the next line's start.
+    let px1 = Math.round((ex[starts[s]] - xMin) * sx);
+    let py1 = Math.round((yMax - ey[starts[s]]) * sy);
+    for (let i = starts[s] + 1; i < b; i++) {
+      let x0 = px1;
+      let y0 = py1;
+      const x1 = Math.round((ex[i] - xMin) * sx);
+      const y1 = Math.round((yMax - ey[i]) * sy);
+      px1 = x1;
+      py1 = y1;
       const dx = Math.abs(x1 - x0);
       const dy = Math.abs(y1 - y0);
       const stepX = x0 < x1 ? 1 : -1;
       const stepY = y0 < y1 ? 1 : -1;
       let err = dx - dy;
       let guard = dx + dy + 2;
+      work += guard;
       while (guard-- > 0) {
-        plotPixel(x0, y0);
+        if (x0 >= 0 && x0 < w && y0 >= 0 && y0 < h) hits[y0 * w + x0]++;
         if (x0 === x1 && y0 === y1) break;
         const e2 = 2 * err;
         if (e2 > -dy) { err -= dy; x0 += stepX; }
         if (e2 < dx) { err += dx; y0 += stepY; }
       }
+      if (work >= st) {
+        work = 0;
+        reportProgress((0.9 * s) / f.count);
+        yield;
+      }
     }
   }
 
+  const density = new Uint32Array(w * h);
   let maxHits = 0;
-  for (let i = 0; i < density.length; i++) {
-    if (density[i] > maxHits) maxHits = density[i];
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const i = row + x;
+      const d = 2 * hits[i] + (x > 0 ? hits[i - 1] : 0) + (y > 0 ? hits[i - w] : 0);
+      density[i] = d;
+      if (d > maxHits) maxHits = d;
+    }
   }
+  yield;
 
   const lut = buildEyePaletteLut(palette);
   const pixels = new Uint8ClampedArray(w * h * 4);
   if (maxHits === 0) return { pixels, width: w, height: h, maxHits: 0 };
 
   const logDenom = Math.log1p(maxHits);
-  for (let i = 0; i < density.length; i++) {
-    const hits = density[i];
-    if (hits === 0) continue;
-    const norm = Math.log1p(hits) / logDenom;
-    const cIdx = Math.max(1, Math.min(255, Math.round(norm * 255))) * 4;
-    const pIdx = i * 4;
-    pixels[pIdx] = lut[cIdx];
-    pixels[pIdx + 1] = lut[cIdx + 1];
-    pixels[pIdx + 2] = lut[cIdx + 2];
-    pixels[pIdx + 3] = lut[cIdx + 3];
+  for (let s = 0; s < density.length; s += st) {
+    const e = Math.min(density.length, s + st);
+    for (let i = s; i < e; i++) {
+      const d = density[i];
+      if (d === 0) continue;
+      const norm = Math.log1p(d) / logDenom;
+      const cIdx = Math.max(1, Math.min(255, Math.round(norm * 255))) * 4;
+      const pIdx = i * 4;
+      pixels[pIdx] = lut[cIdx];
+      pixels[pIdx + 1] = lut[cIdx + 1];
+      pixels[pIdx + 2] = lut[cIdx + 2];
+      pixels[pIdx + 3] = lut[cIdx + 3];
+    }
+    if (e < density.length) yield;
   }
 
   return { pixels, width: w, height: h, maxHits };

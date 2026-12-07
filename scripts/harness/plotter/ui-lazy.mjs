@@ -19,7 +19,7 @@ const FIRST_USE = [
   ['draws differently', 'lib/ui/i18n/plotterExport.ts (Export parity notes)'],
   ['gain and phase margins of', 'lib/ui/i18n/plotterBode.ts'],
   ['Counting edges of', 'lib/ui/i18n/plotterEdges.ts (the edge counter and the busy note)'],
-  ['Measuring the period of', 'lib/ui/i18n/plotterEye.ts (the eye unit interval, O2c)'],
+  ['Measuring the unit interval of', 'lib/ui/i18n/plotterEye.ts (the eye unit interval, O2c)'],
   ['Fit Y to the selected trace', 'lib/ui/i18n/plotterFit.ts'],
   ['ensuremath', 'lib/plotter/escape.ts (code and TeX escapes)'],
 ];

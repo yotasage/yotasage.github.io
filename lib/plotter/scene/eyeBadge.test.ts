@@ -61,7 +61,7 @@ test('the scene places the badge clear of the legend at every legend position', 
 test('a mask in the opening is drawn with its badge; with no opening neither is', () => {
   const open = scene((f) => ({ eye: withMask(f, 'opening') }));
   const e = open.subplots.find((x) => x.eye)!.eye!;
-  assert.ok(e.mask && e.mask.polygon.length === 6 && e.mask.opening, `the PRBS eye has an opening: ${JSON.stringify({ reason: e.mask?.reason, n: e.segments.length, ui: open.subplots.length })}`);
+  assert.ok(e.mask && e.mask.polygon.length === 6 && e.mask.opening, `the PRBS eye has an opening: ${JSON.stringify({ reason: e.mask?.reason, n: e.folded.count, ui: open.subplots.length })}`);
   assert.ok(e.badge && texts(open).some((t) => /^MASK (PASS|FAIL)/.test(t)));
   // A UI of a whole record per fold: no opening (fewer than two segments), so no mask and no badge.
   const closed = scene((f) => ({ eye: { ...withMask(f, 'opening'), uiPeriod: 1, uiSpan: 2 } }));

@@ -5,9 +5,10 @@
  *   duty cycle.
  * - `ab`: the Measurements tab under the cursor readout, over A–B (settled as the dock's range): edges, median period
  *   and frequency from it.
- * The counter (EdgeCounter.tsx) asks the same key for the same trace, range and mode, so a result of one is the
- * other's at once (the page's job cache). While the job runs the numbers are gone and the busy note says what runs
- * and how far it is.
+ * The estimates ask without edge times (`cap: 0`, O2e): they show none, and up to 100 000 times of each direction
+ * kept in the core's and the page's job caches were about 1 MB on each side for gen-10M-4ch's A–B (B-MEM over its
+ * budget). The counter (EdgeCounter.tsx), whose "Copy edge times" needs them, asks with the default cap. While the
+ * job runs the numbers are gone and the busy note says what runs and how far it is.
  */
 import type { EdgeResult, EdgeThreshold } from '../../lib/plotter/edges';
 import { formatEng, type CursorState, type FigureConfig } from '../../lib/plotter/types';
@@ -21,9 +22,10 @@ import { jobSpec, useHostJobsProgress, type JobSpec } from './useHostJob';
 import type { PlotHostLink } from './usePlotHost';
 import '../../lib/ui/i18nRegister/plotterEdges';
 
-/** The job spec of the edge counter on `tr` over `range` (shared by the counter and the estimates). */
-export function edgesSpec(link: PlotHostLink, tr: PageTrace | null, range: [number | null, number | null] | null, threshold: EdgeThreshold): JobSpec | null {
-  return tr && tr.kind === 'analog' ? jobSpec(link, 'edges', tr, range, { params: { edges: { threshold } } }) : null;
+/** The job spec of the edge counter on `tr` over `range` (shared by the counter, the estimates and the eye's UI);
+ * `cap` the most edge times of each direction returned (absent: `EDGE_TIMES_CAP`; 0: none). */
+export function edgesSpec(link: PlotHostLink, tr: PageTrace | null, range: [number | null, number | null] | null, threshold: EdgeThreshold, cap?: number): JobSpec | null {
+  return tr && tr.kind === 'analog' ? jobSpec(link, 'edges', tr, range, { params: { edges: cap === undefined ? { threshold } : { threshold, cap } } }) : null;
 }
 
 /** The frequency unit of an X unit (Hz for seconds). */
@@ -49,7 +51,7 @@ export default function EdgeEstimates({ plotHost, trace, variant, range = null, 
   const abRange = useAnalysisRange(figure, cursors, 'cursors');
   const analog = trace && trace.kind === 'analog' ? trace : null;
   const on = !!analog && (variant === 'stats' || cursors.enabled);
-  const { values, progress } = useHostJobsProgress<EdgeResult>(plotHost, [on ? edgesSpec(plotHost, analog, variant === 'ab' ? abRange : range, AUTO) : null]);
+  const { values, progress } = useHostJobsProgress<EdgeResult>(plotHost, [on ? edgesSpec(plotHost, analog, variant === 'ab' ? abRange : range, AUTO, 0) : null]);
   if (!on || !analog) return null;
   const r = values[0];
   const busy = r === undefined;
