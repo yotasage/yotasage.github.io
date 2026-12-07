@@ -22,6 +22,7 @@ const FIRST_USE = [
   ['a cursor at each crossover', 'lib/ui/i18n/plotterBode.ts'],
   ['Teller stigende og fallende kanter', 'lib/ui/i18n/plotterEdges.ts (the edge counter)'],
   ['Measuring the unit interval of', 'lib/ui/i18n/plotterEye.ts (the eye unit interval, O2c)'],
+  ['Largest (keeps transients)', 'lib/ui/i18n/plotterSpec.ts (Spectrogram mode and the harmonic table, N7b)'],
   ['Fit Y to the selected trace', 'lib/ui/i18n/plotterFit.ts'],
   ['ensuremath', 'lib/plotter/escape.ts (code and TeX escapes)'],
 ];

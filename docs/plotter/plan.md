@@ -5,7 +5,7 @@
 | Page | `/plotter/main` (`pages/plotter/main.tsx`), live since 2026-11-28 |
 | Branch | These docs go on `main` (tag `plotter-plan`). From S0 on, Claude Code works on `plotter` (workstation) and Gemini 4 Neon on `main` (cloud), one commit per step; see "Two runs side by side" |
 | Written | 2026-12-04, from a planning chat: two outside reviews (Gemini 4 Neon, then Claude Sonnet 5.5 checking it against the code), the coordinator's own reading of the code, and the owner's goal and answers. Modelled on `docs/python/` |
-| Status | Plan written and answered (Q1–Q7, 2026-12-04). Every step's state is in "Phases and status" below; each step's details are in its `notes-<step>.md`. As of 2026-12-07: S, B, P, U, X1, X3, X4, E1, E2, O1, O4, N1r, N1b-1…3, N6 and N10 done. |
+| Status | Plan written and answered (Q1–Q7, 2026-12-04). Every step's state is in "Phases and status" below; each step's details are in its `notes-<step>.md`. As of 2026-12-07: S, B, P, U, X1, X3, X4, E1, E2, O1, O4, N1r, N1b-1…3, N6, N7 and N10 done. |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R9). A decision marked **Approved** was recommended in the chat and agreed by the owner on 2026-12-04; **Proposed** waits for the owner; **Deferred** waits for the owner's go. Facts carry a label: **Verified** (read in the code on 2026-12-04, with `file:line`), **Reported** (claimed by a review, not checked by the coordinator), **General knowledge** (confirm in the named step before relying on it). [findings.md](findings.md) holds every finding with its label and the step that fixes it.
 
@@ -137,7 +137,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | N4 | Compare and align captures; cross-correlation and H(f) (BL215) | Done. N4a (notes-N4.md: jobs `alignEdge`, `alignXcorr`; formulas `xcorr`, `tfmag`, `tfphase`, `tfcoh`); N4b done (the Align dialog, Reset, the difference that follows, own-X results in a lane of their own; `ui-align.mjs`); N4c done (every edge pair's median, same or opposite slope, the one-capture note; the owner's C3/C4 skew) |
 | N5 | Several traces in Histogram and Eye (BL219) | Not started |
 | N6 | Bode gain and phase margins (BL222) | **Done** (notes-N6.md: Measurements › Margins on Bode data: GM/PM tiles, chips and cursors at the crossovers; analytic loops within 0.003 dB and 0.002°) |
-| N7 | Spectrogram and harmonic table (BL213) | N7a done (engine: STFT raster, mode, exports, harmonic table; notes-N7.md) |
+| N7 | Spectrogram and harmonic table (BL213) | Done. N7a done (engine: STFT raster, mode, exports, harmonic table); N7b done (page: the mode, its settings, busy note, hover level, the harmonic table and inset marks; B-PAN-SPEC; notes-N7.md) |
 | N8 | Error bars and ±σ bands (BL214) | Not started |
 | N9a–b | Density view and GPU eye persistence | Not started |
 | N10 | Protocol packet table (BL216) | **Done** (notes-N10.md: the dock's Packets tab lists every enabled decoder's frames with time, protocol, address/ID, data, ASCII and flags, from the data core in pages, virtualised (100 000 frames, scroll p95 5.7 ms a frame), search and protocol filters; a row click or Enter zooms to the frame, a click on a frame on the plot selects its row; CAN frames decoded whole with CRC; harness areas packets, packetsnb, packetsbig) |

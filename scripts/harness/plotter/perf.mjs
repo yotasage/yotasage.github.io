@@ -12,7 +12,7 @@ import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright-core';
 import { OUT } from './lib.mjs';
-import { CANVAS, ROUTE, START, launchBrowser, openFiles, showFigure, startExample, startSite } from './ui-lib.mjs';
+import { CANVAS, ROUTE, START, choose, launchBrowser, openFiles, showFigure, startExample, startSite } from './ui-lib.mjs';
 import { PERF_INIT, driveFrames, firstLoadJs, frameStats, longTasks, median, memoryNow, ms, now, startIsolatedProxy, waitSave, withLimit } from './perf-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -162,6 +162,25 @@ const ROWS = [
       await waitSave(p.page, t, 120000);
       const v = await input.inputValue();
       return { ...frameStats(await driveFrames(p.page, 'pan', 120, 40000)), offset: v };
+    },
+  },
+  {
+    // N7b: the spectrogram of the view is made in steps by the core (specPrep) while the frames show the last one stretched.
+    id: 'B-PAN-SPEC', what: 'Pan frame in Spectrogram mode (N7b; Shift+wheel per frame, main thread)', fixture: 'gen-10M-4ch', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms',
+    key: 'work95', judge: (v) => v.work95 <= 8 && v.work99 <= 16, show: (v) => `${FR(v)}; the whole spectrogram ${ms(v.ready)} after the switch`,
+    async measure() {
+      const p = await bigPage();
+      const pg = p.page;
+      const t0 = Date.now();
+      await choose(pg.locator('[data-testid=plotter-mode-select]'), 'spectrogram');
+      await pg.waitForFunction(() => { const e = document.querySelector('[data-testid=plotter-spec-stage]'); return e?.dataset.pending === 'false' && !!e.dataset.df; }, null, { timeout: 60000, polling: 50 });
+      const ready = Date.now() - t0;
+      try {
+        return { ...frameStats(await driveFrames(pg, 'pan', 120, 40000)), ready };
+      } finally {
+        await choose(pg.locator('[data-testid=plotter-mode-select]'), 'line');
+        await pg.evaluate(() => window.__plotter.whenIdle());
+      }
     },
   },
   {

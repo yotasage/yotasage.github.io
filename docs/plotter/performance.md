@@ -10,6 +10,7 @@ Reference machine: the owner's workstation in Edge (the cloud run of plan.md "Tw
 |---|---|---|---|
 | B-PAN | Base frame time while panning (worker render, or main thread in the fallback) | `gen-10M-4ch` | p95 ≤ 8 ms, p99 ≤ 16 ms |
 | B-PAN-W | Same with waterfall offset on (F6) | `gen-10M-4ch`, waterfall | p95 ≤ 8 ms |
+| B-PAN-SPEC | Same in Spectrogram mode (N7b: the core makes the view's spectrogram in steps while frames show the last one) | `gen-10M-4ch`, Spectrogram | p95 ≤ 8 ms, p99 ≤ 16 ms |
 | B-HOVER | Pointer move to crosshair and readout updated | `gen-10M-4ch` | p95 ≤ 4 ms main-thread work |
 | B-LONG | Main-thread long tasks during a scripted session (pan, zoom, hover, select, drag a marker, switch Analysis tabs, wait for autosave) | `gen-10M-4ch` | none over 50 ms |
 | B-SAVE | Main-thread time of one autosave | any | ≤ 2 ms |

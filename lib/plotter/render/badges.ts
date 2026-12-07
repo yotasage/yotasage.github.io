@@ -5,6 +5,7 @@
  * spread apart along the axis (`spreadAlong`) and kept inside the plot's extent. Pure layout (`layoutBadges`, with a
  * text measure) and a drawing step (`drawBadges`), so the overlay and the unit tests share the rules.
  */
+import { specUnitLabel } from '../specLookup';
 import type { PlotLayout } from '../layout';
 import { mapPxToValue, mapValueToPx } from '../layoutMap';
 import { type PlotThemeTokens, type TraceInfo, formatEng } from '../types';
@@ -29,6 +30,8 @@ export interface BadgeInput {
   /** The A and B cursors with their colours and the core's samples (`cursors` reply); null when they are off. */
   cursors: { a: number; b: number; aColor: string; bColor: string; aSample: BadgeSample | null; bSample: BadgeSample | null } | null;
   xUnit: string;
+  /** N7b: Spectrogram mode's scale (`dB`, `dBFS`, `psd`): the hover's sample is the level under the pointer. */
+  specScale?: string;
 }
 
 export interface Badge {
@@ -125,7 +128,7 @@ export function layoutBadges(
     wants.push({ axis: right ? 'yr' : 'yl', sub: sub.index, of, text: formatEng(s.y, tr.config.unit ?? ''), bg: shownColor(theme, bg ?? tr.config.color), c: py });
   };
 
-  const special = layout.isHistogram || layout.isXY || layout.isEye;
+  const special = layout.isHistogram || layout.isXY || layout.isEye || layout.isSpectrogram;
   const c = input.cursors;
   if (c && !special) {
     for (const [id, x, color, sample] of [['a', c.a, c.aColor, c.aSample], ['b', c.b, c.bColor, c.bSample]] as const) {
@@ -140,7 +143,14 @@ export function layoutBadges(
     wants.push({ axis: 'x', sub: -1, of: 'hover', text: xText(mapPxToValue(h.px, xDom, hit.x, hit.width)), bg: theme.fg, c: h.px });
     // Histogram, X-Y and eye: the pointer's own Y; time plots: each trace's sample once the core answered.
     if (special) {
-      if (hit.kind === 'analog') wants.push({ axis: 'yl', sub: hit.index, of: 'hover', text: formatEng(mapPxToValue(h.py, hit.yLeft, hit.y, hit.height, true)), bg: theme.fg, c: h.py });
+      // N7b: Spectrogram mode: the frequency on the left and the level under the pointer on the right (the core's lookup).
+      const spec = layout.isSpectrogram;
+      if (hit.kind === 'analog') wants.push({ axis: 'yl', sub: hit.index, of: 'hover', text: formatEng(mapPxToValue(h.py, hit.yLeft, hit.y, hit.height, true), spec ? 'Hz' : ''), bg: theme.fg, c: h.py });
+      const lv = spec && hit.kind === 'analog' ? h.samples?.[0] : undefined;
+      if (lv && Number.isFinite(lv.y)) {
+        const unit = specUnitLabel(input.specScale ?? 'dB', traceOf(lv.traceId)?.config.unit);
+        wants.push({ axis: 'yr', sub: hit.index, of: 'level', text: `${lv.y.toFixed(1)} ${unit}`, bg: theme.fg, c: h.py });
+      }
     } else if (h.samples) {
       for (const s of h.samples) ySample(s, s.traceId ?? '', null);
     }

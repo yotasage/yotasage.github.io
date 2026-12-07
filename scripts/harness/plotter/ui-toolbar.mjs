@@ -123,7 +123,7 @@ export async function runToolbar(browser, base) {
       const st2 = await settle(page, b, (s) => s.figure.mode === 'line');
       expect('View: a click on "Scatter" sets the plot type; the mode menu opens with ArrowDown and Home, Enter choose "Line"', [
         st.ok ? '' : `mode ${st.state.figure.mode}`,
-        mm?.items.length === 10 ? '' : `${mm?.items.length} plot types in the menu`,
+        mm?.items.length === 11 ? '' : `${mm?.items.length} plot types in the menu`,
         st2.ok ? '' : `mode ${st2.state.figure.mode} after the menu`,
       ], `${mm?.items.length} plot types listed`);
 

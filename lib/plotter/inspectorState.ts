@@ -52,7 +52,7 @@ export function sharedValue<T>(values: readonly T[]): T | undefined {
 }
 
 /** The groups of mode settings the Inspector's Mode section shows (U2b, design.md §5). */
-export type ModeSettingGroup = 'eye' | 'histogram' | 'xy' | 'miniFft' | 'waterfall' | 'decoders';
+export type ModeSettingGroup = 'eye' | 'histogram' | 'xy' | 'spectrogram' | 'miniFft' | 'waterfall' | 'decoders';
 
 /**
  * Mode settings appear only in their mode: eye, histogram and X-Y each in theirs; the mini-FFT, the waterfall offset
@@ -60,6 +60,6 @@ export type ModeSettingGroup = 'eye' | 'histogram' | 'xy' | 'miniFft' | 'waterfa
  * histogram, eye and X-Y; scene/displayPlot.ts draws the decoders).
  */
 export function modeSettingGroups(mode: string): ModeSettingGroup[] {
-  if (mode === 'eye' || mode === 'histogram' || mode === 'xy') return [mode];
+  if (mode === 'eye' || mode === 'histogram' || mode === 'xy' || mode === 'spectrogram') return [mode];
   return ['miniFft', 'waterfall', 'decoders'];
 }

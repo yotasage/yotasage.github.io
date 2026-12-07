@@ -492,7 +492,7 @@ export function computePlotLayout(
   // Optional docked Live Mini-FFT bottom subplot
   let cachedMiniFft: MiniFftResult | null = null;
   const fftTargetTrace =
-    figure.miniFft?.enabled && !isHistogram && !isEye && !isXY
+    figure.miniFft?.enabled && !isHistogram && !isEye && !isXY && !isSpec
       ? visible.find((t) => t.kind === 'analog' && t.config.id === figure.miniFft?.traceId) ??
         visible.find((t) => t.kind === 'analog') ??
         null

@@ -30,6 +30,9 @@ import type MeasureChipsComponent from './MeasureChips';
 import type ClockChipComponent from './ClockChip';
 import type LayoutChipComponent from './LayoutChip';
 import type EyeUiStageComponent from './EyeUiStage';
+import type SpecStageComponent from './SpecStage';
+import type SpecDockComponent from './SpecDock';
+import type SpecControlsComponent from './SpecControls';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
@@ -148,6 +151,27 @@ export const LayoutChip = dynamic(
 export const EyeUiStage = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./EyeUiStage') as Promise<{ default: typeof EyeUiStageComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N7b: Spectrogram mode on the plot and the harmonic marks on the FFT inset; its chunk carries their words. */
+export const SpecStage = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SpecStage') as Promise<{ default: typeof SpecStageComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N7b: the dock's spectrogram settings and harmonic table (Spectrogram mode, or the FFT inset on). */
+export const SpecDock = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SpecDock') as Promise<{ default: typeof SpecDockComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+/** N7b: the spectrogram's settings in the Inspector's Figure › Mode. */
+export const SpecControls = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./SpecControls') as Promise<{ default: typeof SpecControlsComponent }>,
   { ssr: false, loading: () => null },
 );
 

@@ -48,6 +48,7 @@ export const en = {
   'plotter.mode.histogram': 'Histogram',
   'plotter.mode.xy': 'X–Y',
   'plotter.mode.eye': 'Eye Diagram',
+  'plotter.mode.spectrogram': 'Spectrogram',
   'plotter.mode.digital': 'Digital / VCD',
   'plotter.snap.free': 'Freehand',
   'plotter.snap.selected': 'Selected trace',

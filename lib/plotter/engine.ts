@@ -157,6 +157,7 @@ export function renderPlotOverlayCanvas(
       hover,
       cursors: abOn ? { a: cursors.a, b: cursors.b, aColor: shownColor(theme, cursors.aColor || theme.cursorA), bColor: shownColor(theme, cursors.bColor || theme.cursorB), aSample: cs?.a ?? null, bSample: cs?.b ?? null } : null,
       xUnit: overlay.xUnit ?? '',
+      ...(layout.isSpectrogram ? { specScale: figure.spectrogram?.scale ?? 'dB' } : {}),
     }, (text) => ctx.measureText(text).width);
     drawBadges(ctx, badges);
   }

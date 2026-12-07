@@ -131,3 +131,63 @@ The page: the mode in the toolbar and phone bar, the settings (window, segment, 
 palette, colour range with auto), `specPrep`'s wait, hover readout (time, frequency, dB from the summary and the raster:
 a `query` may be needed), the table's place for the FFT inset and a trace, B-PAN in Spectrogram mode in the ui harness,
 and the Inspector's i18n words.
+
+## N7b: the page (2026-12-07)
+
+Module map: [modules-page-spec.md](modules-page-spec.md).
+
+### What shows where
+
+- **The mode**: "Spectrogram" / "Spektrogram" in the toolbar's mode menu (after Histogram; the phone bar's list too) and
+  the palette; no key of its own (none free that reads well). Choosing it is one undo entry. The way back is on the
+  plot: "Back to the time plot" beside the "Spectrogram" chip along the bottom of the plot (Line mode, one undo entry),
+  besides the toolbar's Line button. The measurement chips and the mini FFT are off in Spectrogram mode (the
+  spectrogram is the spectrum; its trace's harmonics are in the dock).
+- **The settings** (SpecControls.tsx) in Inspector › Figure › Mode and in the dock's Measurements tab ("Spectrogram"
+  box, which the chip opens): trace (`figure.spectrogram.traceId`, new, checked by validateFigure.ts), window (all
+  thirteen of the FFT tool's), segment length (any N from 8 to 32768), overlap (0, 25, 50, 75, 87.5, 90, 95 %), levels
+  (dB of the unit, dBFS with an optional full scale, PSD), the frequency axis (linear or logarithmic: the figure's left
+  Y scale; switching clears a frequency zoom), colour map (Viridis, Magma, Inferno, Grey), colour range (Automatic, or
+  highest and lowest level, seeded from the drawn automatic range), per pixel column (largest or mean); under them the
+  drawn raster's cells, bin width and hop, and a note when the hop was raised for a long view. Each change one undo
+  entry. The colour bar with its unit is the engine's (N7a).
+- **Hover**: the frequency badge on the left axis (Hz) and the level badge on the right (`-8.8 dBV`), the level read by
+  the data core from the kept raster (`specLookup.ts`; the page never holds it). No trace hit test in this mode.
+- **The wait**: the core's `specPrep` replies (hostEyePrep.ts, beside `eyePrep`) as `specProgress` and a status-line
+  wait "Computing the spectrogram" with its share and time left; on the plot "Computing the spectrogram of C3…" with
+  its percentage from 150 ms until a frame with the view's own spectrogram is shown (`specPending`, `onPresent`); on
+  `ready` the link asks its last frame again. Pan and zoom draw the last spectrogram stretched while the core makes the
+  new view's (B-PAN-SPEC).
+- **The harmonic table** (HarmonicTable.tsx) in the dock's Measurements tab, in Spectrogram mode (its trace over the
+  view) and in the time modes while the FFT inset is on (the inset's trace over the whole record, or A–B when the inset
+  follows the cursors): fundamental, H2…HN (2–50, default 10) with folded frequency (and "folded from" above Nyquist),
+  dBc, level in dB of the unit and dBFS with a full scale; THD dB and %, THD+N, SINAD, SNR, SFDR with its spur, ENOB;
+  Copy table (tab-separated). The `harmonics` job (2^16 points, Blackman-Harris) runs once for the dock and the marks
+  (useHostJob's shared key); JobBusy while it runs. The inset carries dashed marks `F`, `H2`… at each tone below its own
+  top frequency: the inset's 4096 points span the whole record, so on a long record it shows only the lowest
+  harmonics (the table counts them all at the trace's own rate).
+- Words in `lib/ui/i18n/plotterSpec.ts` (EN, NB), out of the first load (ui-lazy.mjs).
+
+### Kept small
+
+- usePlotHost.ts is at 40.9 kB (budget 40 kB = 40 960 B): N7b added only `shownLayout` and the `specPending` change
+  in `present`; the spec wait lives in hostEyePrep.ts. core.ts: one call in `answerHover`.
+- `figure.yLeftScale` is the figure's: a log frequency axis stays log after going back to Line mode (the Y axis's own
+  switch turns it back).
+
+### Checks
+
+- `npm run typecheck`, `npm test` (740 pass), `npm run check:repo` (9 checks); harness `npm run check` 318 PASS 0 FAIL.
+- `ui-spec.mjs`, areas `spec` and `specnb` (12 + 4 checks): the chirp's ridge read from the canvas at 40, 100 and
+  160 ms within 0.81, 0.13 and 0.72 bins (a bin 976.6 Hz, a pixel row 1.25 kHz); hover on the ridge 200.1 kHz,
+  −8.8 dB(FS), 20 dB off it −134.7; segment 256 gives bins of 3906.3 Hz, Ctrl+Z 976.6 Hz; the SVG has the picture and
+  the colour bar (2 images, the unit's label); Back to the time plot and Ctrl+Z; on a 10 M-sample WAV the busy note
+  with 52–58 percentages, the whole spectrogram 0.65 s after the switch; the harmonic table: H2–H4 −40.000, −50.000,
+  −60.000 dBc (errors < 10⁻⁴ dB), THD −39.5468 dB (wanted −39.5468), the inset marks F and H2 (its top 2.96 kHz),
+  Copy table; the Norwegian words. ui-lazy.mjs keeps plotterSpec.ts out of the first load; ui-toolbar.mjs expects
+  11 plot types in the mode menu.
+- Full `npm run ui` (Edge 158): 602 PASS, 1 FAIL (the toolbar's count of 10 plot types; changed to 11 and rerun with
+  toolbar, toolbarnb, lazy and spec: 39 PASS 0 FAIL), so 603 PASS.
+- `npm run perf` (3 runs, Ryzen 9 7950X): 16 PASS, 0 OVER. **B-PAN-SPEC** (new) work p95 6.4 ms, p99 9.4 ms (an earlier
+  run 5.3 / 6.1 ms), the whole spectrogram of gen-10M-4ch 0.7 s after the switch; B-PAN p95 3.7 ms, B-PAN-W 4.7 ms,
+  B-HOVER 1.6 ms, B-PHONE 14.8 ms, B-MEM 10.50 MB, B-JS 266.9 kB gzip, B-START 712 ms, B-EXPORT SVG 32 ms / PDF 96 ms.

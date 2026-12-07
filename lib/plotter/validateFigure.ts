@@ -389,6 +389,7 @@ export function checkFigure(c: Checker, p: string, v: unknown, opts: { hold?: bo
       palette: c.pick(`${q}.palette`, own(sg, 'palette'), SPECTROGRAM_PALETTES, d.palette),
       range: rg ? [rg[0], rg[1]] : null,
     };
+    putter(f.spectrogram)('traceId', c.optRef(`${q}.traceId`, own(sg, 'traceId')));
   }
   if (g('decoders') !== undefined) f.decoders = c.list(`${p}.decoders`, g('decoders'), L.maxDecoders, (x, q, i) => decoder(c, q, x, i));
   if (g('bookmarks') !== undefined) f.bookmarks = c.list(`${p}.bookmarks`, g('bookmarks'), L.maxBookmarks, (x, q, i) => bookmark(c, q, x, i));
