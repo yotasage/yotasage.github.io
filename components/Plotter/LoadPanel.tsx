@@ -7,7 +7,7 @@
  * (RawSamplesForm.tsx); after a read that skipped lines, how many. State comes from `FileLoader` (fileLoad.ts).
  */
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/PlotterLoad.module.css';
 import type { FileLoader, LoadFailure, LoadPreview, LoaderState, RereadOffer } from './fileLoad';
@@ -90,6 +90,66 @@ function problemText(f: LoadFailure, t: TFunc): string {
   return t(f.fixes.includes('decimal-comma') ? 'plotter.load.problem.decimalComma' : 'plotter.load.problem.number', { excerpt: p.excerpt });
 }
 
+/**
+ * The extensions a refused RTB file's partner may have: the needed name's, and for a header whose name gave no hint
+ * (neither `.bxm` nor `.fxm`) either data extension, as `rtbDataNames` pairs it.
+ */
+function neededExts(f: LoadFailure): string[] {
+  const ext = (n: string) => n.slice(n.lastIndexOf('.') + 1).toLowerCase();
+  const need = ext(f.need ?? '');
+  if (f.params.problem === 'missing-data' && !/^(bxm|fxm)$/.test(ext(f.name))) return ['bin', 'flt'];
+  return [need];
+}
+
+/**
+ * O1c: a drop zone in the card for the file a lone RTB header or data file needs. A dropped file with a needed
+ * extension is read as the pair (any other dropped files are left out); anything else is refused with the name of the
+ * file it needs. The drop stays in the card (the stage's own drop would read the files on their own).
+ */
+function DropNeeded({ loader, f, t }: { loader: FileLoader; f: LoadFailure; t: TFunc }) {
+  const [over, setOver] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const need = f.need as string;
+  const exts = neededExts(f);
+  return (
+    <div
+      className={`${styles.drop} ${over ? styles.dropOver : ''}`}
+      data-testid="plotter-load-drop"
+      onDragEnter={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(true);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        const files = [...(e.dataTransfer.files ?? [])];
+        const file = files.find((x) => exts.includes(x.name.slice(x.name.lastIndexOf('.') + 1).toLowerCase()));
+        if (file) {
+          setWrong(null);
+          void loader.pickNeeded(file);
+        } else if (files.length > 0) setWrong(t('plotter.rsRtb.dropWrong', { got: files.map((x) => x.name).join(', '), name: need, ext: exts.map((x) => `.${x.toUpperCase()}`).join(' / ') }));
+      }}
+    >
+      <span>{t('plotter.rsRtb.drop', { name: need })}</span>
+      {wrong && (
+        <span className={styles.dropWrong} role="alert" data-testid="plotter-load-drop-wrong">
+          {wrong}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Picks the RTB header or data file a refused file needs; the pair is then read (N1r-b). */
 function PickNeeded({ loader, need, t }: { loader: FileLoader; need: string; t: TFunc }) {
   const input = useRef<HTMLInputElement | null>(null);
@@ -138,6 +198,7 @@ function Failure({ loader, f, t }: { loader: FileLoader; f: LoadFailure; t: TFun
       )}
       {f.fixes.includes('raw-samples') && <RawSamplesForm loader={loader} f={f} t={t} />}
       {f.f32 && <div className={styles.hint}>{t('plotter.load.f32Hint')}</div>}
+      {f.need && <DropNeeded loader={loader} f={f} t={t} />}
       <div className={styles.actions}>
         {f.need && <PickNeeded loader={loader} need={f.need} t={t} />}
         {f.fixes.filter((fix) => fix !== 'raw-samples').map((fix, i) => (

@@ -12,6 +12,7 @@ import {
   IconUpload,
 } from './PlotterIcons';
 import { useI18n } from '../../lib/ui/i18n';
+import '../../lib/ui/i18nRegister/plotterInfo';
 import { PLOTTER_PRESETS } from '../../lib/plotter/presets';
 import { TraceConfig } from '../../lib/plotter/types';
 import { PRECISION_SETTINGS, getPrecisionSetting, setPrecisionSetting, type PrecisionSetting } from '../../lib/plotter/data/precision';
@@ -36,7 +37,18 @@ interface DataSidebarPanelProps {
   onSaveWorkspace: () => void;
   onLoadWorkspaceFile: (file: File) => void;
   onOpenDataTable?: () => void;
+  /** O1c: opens the dataset info dialog (the row's info button, or a right-click on the dataset). */
+  onShowDatasetInfo?: (datasetId: string) => void;
 }
+
+/** An "i" in a circle (kept here, in the Data tab's own chunk, rather than in the first load's icon set). */
+const InfoIcon = () => (
+  <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx={12} cy={12} r={10} />
+    <line x1={12} y1={16} x2={12} y2={11} />
+    <line x1={12} y1={8} x2={12.01} y2={8} />
+  </svg>
+);
 
 export default function DataSidebarPanel({
   datasets,
@@ -54,6 +66,7 @@ export default function DataSidebarPanel({
   onSaveWorkspace,
   onLoadWorkspaceFile,
   onOpenDataTable,
+  onShowDatasetInfo,
 }: DataSidebarPanelProps) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -272,7 +285,19 @@ export default function DataSidebarPanel({
           const ds = 'ds' in entry ? entry.ds : entry;
           const channels = 'channels' in entry ? entry.channels : ds.channels;
           return (
-            <div key={ds.id} className={styles.runBlock}>
+            <div
+              key={ds.id}
+              className={styles.runBlock}
+              data-dataset-id={ds.id}
+              onContextMenu={
+                onShowDatasetInfo
+                  ? (e) => {
+                      e.preventDefault();
+                      onShowDatasetInfo(ds.id);
+                    }
+                  : undefined
+              }
+            >
               <div className={styles.runHeader}>
                 <div style={{ minWidth: 0 }}>
                   <div className={styles.runName} title={ds.name}>
@@ -298,6 +323,18 @@ export default function DataSidebarPanel({
                       <IconAlertTriangle size={12} />
                       {ds.warnings.length}
                     </span>
+                  )}
+                  {onShowDatasetInfo && (
+                    <button
+                      type="button"
+                      className={styles.iconBtn}
+                      data-testid="dataset-info"
+                      title={t('plotter.info.openFor', { name: ds.runLabel })}
+                      aria-label={t('plotter.info.openFor', { name: ds.runLabel })}
+                      onClick={() => onShowDatasetInfo(ds.id)}
+                    >
+                      <InfoIcon />
+                    </button>
                   )}
                   <button
                     type="button"

@@ -3,6 +3,8 @@
  * Shared across the Plotter / Waveform Viewer and FFT hand-off.
  */
 
+import type { SourceInfo } from './sourceInfo';
+
 export type WaveformFormat =
   | 'csv'
   | 'tsv'
@@ -59,6 +61,8 @@ export interface WaveformDataset {
   xLogDefault?: boolean;
   /** Epoch second of X = 0 when X was read from date-time fields (X4); the axis then shows dates and clock times. */
   timeOrigin?: number;
+  /** What the reader knows about the file beyond its samples: reader, instrument, header fields (O1c). */
+  sourceInfo?: SourceInfo;
   /** Estimated uniform sample rate in Hz, if uniform time-domain. */
   sampleRateHz?: number;
   channels: WaveformChannel[];

@@ -30,6 +30,7 @@ import type MeasureChipsComponent from './MeasureChips';
 import type { FileLoader } from './fileLoad';
 import type InspectorBodyComponent from './inspector/InspectorBody';
 import type LoadPanelComponent from './LoadPanel';
+import type DatasetInfoModalComponent from './DatasetInfoModal';
 import type CsvImportModalComponent from './CsvImportModal';
 import type DataTableDrawerComponent from './DataTableDrawer';
 import type ExportModalComponent from './ExportModal';
@@ -169,6 +170,12 @@ export const DataTableDrawer = dynamic(
 export const CsvImportModal = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./CsvImportModal') as Promise<{ default: typeof CsvImportModalComponent }>,
+  { ssr: false, loading: () => <Loading float /> },
+);
+
+export const DatasetInfoModal = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./DatasetInfoModal') as Promise<{ default: typeof DatasetInfoModalComponent }>,
   { ssr: false, loading: () => <Loading float /> },
 );
 

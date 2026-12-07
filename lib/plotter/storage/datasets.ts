@@ -9,7 +9,7 @@
  * channel added, a rename) is not written again.
  */
 
-import type { PlotDataset } from '../data/dataset';
+import { storedSource, type PlotDataset } from '../data/dataset';
 import type { Values } from '../data/timeAxis';
 import { DATASETS, type KvStore } from './kv';
 
@@ -44,6 +44,7 @@ export function manifestOf(ds: PlotDataset, keyOf: (a: Values) => string): { man
     name: ds.name,
     runLabel: ds.runLabel,
     format: ds.source.format,
+    source: storedSource(ds.source),
     precisionSetting: ds.precisionSetting,
     ...(t.kind === 'uniform' ? { time: { t0: t.t0, dt: t.dt, n: t.n, maxError: t.maxError } } : { x: ref(t.values) }),
     xName: ds.xName,

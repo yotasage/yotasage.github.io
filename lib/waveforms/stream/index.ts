@@ -16,7 +16,8 @@ import { detectSource, formatError, refusesRead } from '../detect';
 import { checkHeader, waveformLimits, type StoragePrecision } from '../limits';
 import { parseNpzBufferAsync, parseWaveformText } from '../loaders';
 import { isRtbDataName, isRtbHeader, RTB_MAX_HEADER_BYTES, RTB_SNIFF_BYTES, RtbFileError, rtbDataNames, rtbHeaderName } from '../rsRtb';
-import type { WaveformDataset } from '../types';
+import { sourceField, sourceInfo } from '../sourceInfo';
+import type { WaveformDataset, WaveformFormat } from '../types';
 import { vcdReader } from '../vcd';
 import { streamNpy, streamSpiceRaw, streamWav } from './binary';
 import { type DelimitedStreamOptions, streamDelimited, type StreamedRead } from './csv';
@@ -70,8 +71,33 @@ function whole(ds: WaveformDataset): StreamedRead {
   return { ds, skipped: { malformed: 0, empty: 0, first: null } };
 }
 
-/** Reads `source` (named `filename`) into a dataset, streaming where the format allows. */
+/** The reader of each format whose reader keeps no header (O1c: every dataset says which reader read it). */
+const READER_OF: Partial<Record<WaveformFormat, string>> = { csv: 'text', tsv: 'text', vcd: 'vcd', npy: 'npz', json: 'json', touchstone: 'touchstone', 'spice-raw': 'spiceRaw' };
+
+/**
+ * Reads `source` (named `filename`) into a dataset, streaming where the format allows. The dataset's `sourceInfo`
+ * names the reader and what it knows of the file's header (O1c); readers without one give the reader alone.
+ */
 export async function streamWaveform(source: ByteSource, filename: string, options: StreamOptions = {}, control: StreamControl = {}): Promise<StreamedRead> {
+  const r = await readAny(source, filename, options, control);
+  const ds = r.ds;
+  if (!ds.sourceInfo) {
+    const raw = options.raw;
+    ds.sourceInfo = raw
+      ? sourceInfo('rawSamples', [
+          sourceField('Sample type', raw.sampleType),
+          sourceField('Offset', raw.offset, 'B'),
+          sourceField('Channels', raw.channels),
+          sourceField('Interval', raw.interval, 's'),
+          sourceField('Scale', raw.scale),
+          sourceField('Value offset', raw.offsetValue ?? 0),
+        ], { byteOrder: raw.byteOrder === 'be' ? 'big' : 'little', dataFormat: raw.sampleType })
+      : sourceInfo(READER_OF[ds.format] ?? ds.format, []);
+  }
+  return r;
+}
+
+async function readAny(source: ByteSource, filename: string, options: StreamOptions, control: StreamControl): Promise<StreamedRead> {
   const lower = filename.toLowerCase();
   const precision = options.precision ?? 'f64';
   if (options.raw) return streamRawSamples(source, filename, options.raw, { runLabel: options.runLabel, precision }, control);

@@ -4,7 +4,7 @@ import PlotCanvasStage from './PlotCanvasStage';
 import PlotStageToolbar from './PlotStageToolbar';
 import Inspector, { focusInspector, openInspectorColor } from './Inspector';
 import TracesPanel from './TracesPanel';
-import { AnalysisPanel, CsvImportModal, DataTableDrawer, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
+import { AnalysisPanel, CsvImportModal, DataTableDrawer, DatasetInfoModal, ExportModal, LoadPanel, PhoneTopBar, ShortcutsModal } from './lazy';
 import type { PlotterController } from './usePlotterController';
 import SendFftPopover from './SendFftPopover';
 
@@ -51,6 +51,7 @@ export function PlotterLeftRegion({ c, phone }: RegionProps & { phone: boolean }
       onSaveWorkspace={data.handleSaveWorkspace}
       onLoadWorkspaceFile={data.handleLoadWorkspaceFile}
       onOpenDataTable={() => ui.setDataTableOpen(true)}
+      onShowDatasetInfo={ui.setInfoDatasetId}
     />
   );
 }
@@ -213,6 +214,12 @@ export function PlotterOverlays({ c }: RegionProps) {
         filename={ui.csvModal.filename}
         onImport={data.handleImportMappedCsv}
         onClose={() => ui.setCsvModal((prev) => ({ ...prev, open: false }))}
+      />}
+      {mounted.info && <DatasetInfoModal
+        dataset={ui.infoDatasetId === null ? null : (sess.datasets.find((d) => d.id === ui.infoDatasetId) ?? null)}
+        traces={sess.traces}
+        plotHost={c.plotHost}
+        onClose={() => ui.setInfoDatasetId(null)}
       />}
       <SendFftPopover send={c.sendFft} />
 

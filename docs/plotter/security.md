@@ -39,6 +39,7 @@ One module, `lib/plotter/escape.ts` (B3), holds every escaping function; exporte
 
 - **L1 Namespaced storage.** IndexedDB `ys-plotter`, `localStorage` keys `ys.plotter.*`; every storage access is in `try/catch`; the plotter never reads another tool's storage. The migration (architecture §9) reads and then deletes the three old autosave places.
 - **L2 Validate what is read back.** Autosave and recent files pass the same checks as an imported workspace (I1): another tool on the origin, or a bug, could have written them.
+- **L2a Source records (O1c).** A dataset's `source` (file name and size, reader, instrument, header fields, byte order, data format) is stored with the autosave and the workspace file and read back by `checkSource` (validate.ts): typed, cut to `SOURCE_LIMITS` (64 fields; 64/256/32/128 characters), own keys only, unknown keys dropped; header text is shown as text only (I5).
 - **L3 No telemetry, no third-party requests.** The harness's network check fails on any request outside the site's origin.
 - **L4 Clear data.** A "Clear saved data" action in the File menu removes the plotter's databases and keys, and says what it removed.
 

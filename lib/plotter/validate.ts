@@ -9,7 +9,8 @@
  */
 
 import type { WaveformFormat } from '../waveforms/types';
-import type { PlotChannel, PlotDataset } from './data/dataset';
+import { BYTE_ORDERS, SOURCE_LIMITS, type InstrumentInfo, type SourceField } from '../waveforms/sourceInfo';
+import type { PlotChannel, PlotDataset, PlotSource } from './data/dataset';
 import { PRECISION_SETTINGS, getPrecisionSetting } from './data/precision';
 import { detectTimeAxis, type TimeAxis, type Values } from './data/timeAxis';
 import { colourHex, parseColour } from './escape';
@@ -425,5 +426,49 @@ export function checkDataset(c: Checker, p: string, v: unknown): PlotDataset | n
   if (origin !== undefined) ds.timeOrigin = origin;
   const rate = c.optNum(`${p}.sampleRateHz`, own(o, 'sampleRateHz'), Number.MIN_VALUE);
   if (rate !== undefined) ds.sampleRateHz = rate;
+  checkSource(c, `${p}.source`, own(o, 'source'), ds.source);
   return ds;
+}
+
+/**
+ * The stored source record (O1c; security.md L2): file name and size, reader, instrument, header fields, byte order
+ * and data format, each typed and cut to `SOURCE_LIMITS`, the fields capped in count; unknown keys are dropped and a
+ * missing record (autosaves and workspace files from before O1c) leaves the format alone. Written into `into`.
+ */
+export function checkSource(c: Checker, p: string, v: unknown, into: PlotSource): void {
+  const o = c.obj(p, v);
+  if (!o) return;
+  const S = SOURCE_LIMITS;
+  const filename = c.optStr(`${p}.filename`, own(o, 'filename'), WORKSPACE_LIMITS.maxLabel);
+  if (filename !== undefined) into.filename = filename;
+  const bytes = c.optInt(`${p}.bytes`, own(o, 'bytes'), 0, Number.MAX_SAFE_INTEGER);
+  if (bytes !== undefined) into.bytes = bytes;
+  const reader = c.optStr(`${p}.reader`, own(o, 'reader'), S.text);
+  const fieldsRaw = own(o, 'fields');
+  if (reader === undefined && fieldsRaw === undefined) return;
+  into.reader = reader ?? '';
+  into.fields = c.list(`${p}.fields`, fieldsRaw, S.fields, (f, q) => {
+    const fo = c.obj(q, f);
+    if (!fo) return null;
+    const field: SourceField = { key: c.str(`${q}.key`, own(fo, 'key'), '', S.key), value: c.str(`${q}.value`, own(fo, 'value'), '', S.value) };
+    const unit = c.optStr(`${q}.unit`, own(fo, 'unit'), S.unit);
+    if (unit) field.unit = unit;
+    return field.key ? field : null;
+  });
+  const io = c.obj(`${p}.instrument`, own(o, 'instrument'));
+  if (io) {
+    const vendor = c.str(`${p}.instrument.vendor`, own(io, 'vendor'), '', S.text);
+    if (vendor) {
+      const ins: InstrumentInfo = { vendor };
+      for (const k of ['family', 'model', 'serial', 'firmware'] as const) {
+        const s = c.optStr(`${p}.instrument.${k}`, own(io, k), S.text);
+        if (s) ins[k] = s;
+      }
+      into.instrument = ins;
+    }
+  }
+  const order = c.optPick(`${p}.byteOrder`, own(o, 'byteOrder'), BYTE_ORDERS);
+  if (order !== undefined) into.byteOrder = order;
+  const fmt = c.optStr(`${p}.dataFormat`, own(o, 'dataFormat'), S.text);
+  if (fmt) into.dataFormat = fmt;
 }

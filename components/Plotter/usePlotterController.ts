@@ -42,6 +42,7 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
     shortcuts: useOpenedOnce(ui.shortcutsOpen),
     dataTable: useOpenedOnce(ui.dataTableOpen),
     csv: useOpenedOnce(ui.csvModal.open),
+    info: useOpenedOnce(ui.infoDatasetId !== null),
   };
 
   /** Selecting a trace from a list or the legend clears the canvas selection. */

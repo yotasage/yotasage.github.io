@@ -1,0 +1,84 @@
+/* The plotter's dataset info dialog (O1c, components/Plotter/DatasetInfoModal.tsx); the frame is Plotter.module.css's modal. */
+.body {
+  padding: 0.9rem 1.1rem 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.9rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.facts dt {
+  color: var(--pl-ink-3);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--pl-ink);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--pl-ink-3);
+}
+
+.heading {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-family: var(--pl-mono);
+}
+
+.table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--pl-ink-3);
+  border-bottom: 1px solid var(--pl-line);
+  padding: 0.2rem 0.5rem 0.2rem 0;
+}
+
+.table td {
+  padding: 0.18rem 0.5rem 0.18rem 0;
+  border-bottom: 1px solid var(--pl-line);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.1rem;
+  border-top: 1px solid var(--pl-line);
+}
+
+.status {
+  font-size: 0.78rem;
+  color: var(--pl-ink-3);
+}
+
+@media (max-width: 480px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 0;
+  }
+
+  .facts dd {
+    margin-bottom: 0.4rem;
+  }
+}
