@@ -104,6 +104,17 @@ The owner (2026-12-07, during O2): "When the tool is performing any calculations
 
 **Done when:** a ui check per kind of job on a 10 M-sample trace (and a 40 MB file load) sees what is being done, the busy state, a rising percentage and a time-left estimate within a factor of two of the time actually taken, then the result with no busy state left; short jobs show nothing; the status line names the running job in EN and NB; cancel stops a long job and the page says so; B-PHONE and the slice budgets still pass; `npm run verify` passes.
 
+### O4: Clock time across datasets; day marks (owner, 2026-12-07; engine + page)
+
+The owner opened the HMC8012 logs A0.CSV (12-05 14:59:32 → 12-07 06:10:17) and B0.CSV (12-05 23:18:38 → 12-07 14:13:11) together and asked to align them by their timestamps or an edge, and for the X axis to show clock time ("2026-12-05 14:59:32", or "14:59:32" with a mark where a new day starts). Today each dataset's X is seconds after its own first row and the figure has one `xTimeOrigin` (X4), so two logs both start at 0 and only one origin labels the axis.
+
+1. **Align by clock time, automatically**: datasets that keep a `timeOrigin` (HMC logs, timestamped CSVs) are placed on one clock axis when opened together or added: each dataset's X offset is its origin minus the figure's (the earliest), applied as N4's X-offset transform (undoable, exported, kept in workspaces), so A0 and B0 overlap from 12-05 23:18:38 to 12-07 06:10:17; a toggle "Align by clock time" (on by default when every shown dataset has an origin) and a note when one has none (seconds only). Data without an origin is never shifted.
+2. **Clock-time axis everywhere it applies**: the X ticks show clock time (U4a's `timeTicks`) in every lane layout, the digital/mixed layout of the HMC logs included, the cursor readouts, the status line's A/B readout, the hover badge and the dataset info say clock time ("2026-12-05 23:18:38.997") with Δ in seconds; a choice "X as clock time / seconds from start" in the axis settings.
+3. **Day marks**: a thin vertical line with the date ("Sat 2026-12-06") at every local midnight inside the view, under the traces and in exports, besides the date on the first tick and at day changes; hidden when the view spans more than ~60 days (the ticks are dates then).
+4. **Align on an edge** is N4 (ux.md §8: a trigger edge with level and slope, or cross-correlation); O4 builds the shared X-offset transform N4 then uses, so N4 follows O4.
+
+**Done when:** A0 and B0 opened together share one clock axis (a sample at 2026-12-06 00:00:00.997 in each at the same X within 1 ms), the ticks read "2026-12-05 23:20" … with day marks at both midnights, in the digital layout too; toggling the alignment and undo work; the exports show the same ticks and marks; EN and NB; `npm run verify` passes.
+
 ### E2: Exporters on the description; parity (engine)
 
 SVG, PDF, PNG from the display list; TikZ and matplotlib from the semantic figure; scientific fits and residuals, insets, fills, decoders, all cursors, eye heatmaps, outside legends, arrowheads, text box styling (F19). The parity matrix test: every feature × every format. From P3c3b: exports run in the data worker but in one go (up to ~234 ms on `gen-10M-4ch`), so hover and frames wait; run them as sliced jobs like the analyses (P3b4).
