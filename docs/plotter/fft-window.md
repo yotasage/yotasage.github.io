@@ -60,4 +60,20 @@ FW2 go in `docs/plotter/notes-FW1.md`.
 | Step | Scope | State |
 | --- | --- | --- |
 | FW1 | engine, figures, specs, tests | done ([notes-FW1.md](notes-FW1.md)) |
-| FW2 | page, harness, docs | waiting |
+| FW2 | page, harness, docs | done (As built below) |
+
+## As built (FW2)
+
+The page has what the plan lists, with these differences: the plot titles and series labels stay in English, as every
+other plot title of the tool (`engine.ts`), and only the page's controls, the figure strip, its tooltips, the window
+line and the theory sentence are in English and Norwegian. The four new options live in `FftTool.tsx` with the other
+plot toggles, which are not persisted either (not in the settings link or `localStorage`). The strip cites Harris
+(1978) as the full IEEE reference line (`Reference` from `components/Bibliography.tsx`, from the `references` the page
+already loads in `getStaticProps`) rather than a numbered `bib.cite`, since the Window tab has no reference list of
+its own to number into. Its tile labels are not upper case (the KPI tiles' style otherwise), so "dB" reads right.
+One engine fix the page showed: a plot title wider than a phone's canvas (the Response title with δ) was cut off at
+both edges; `drawCanvasTitle` in `engine.ts` now centres it on the canvas, shrinks it and wraps it to two lines.
+The "Window at f₀" curve covers ±16 bins, so on a full-span linear spectrum of a long record it lies on the tone's
+line (±16 of 32 768 bins at N = 65 536); its skirt is plain to see on short records (a few thousand samples), and the
+spectrum plot has no zoom yet. Checked by
+`scripts/harness/plotter/ui-fftwindow.mjs` (all checks pass).

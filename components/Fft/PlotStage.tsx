@@ -1,7 +1,9 @@
 // Headline KPI strip + interactive Matplotlib-look plot stage + figure export bar.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import type { AnalysisResult, PlotTabId, PlotThemeId, YAxisUnit } from '../../lib/fft/types';
+import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, YAxisUnit } from '../../lib/fft/types';
+import type { BibEntry } from '../../lib/bibtex';
+import { WINDOW_CATALOGUE } from '../../lib/fft/dsp/windows';
 import {
   buildPlotSpec,
   layoutPlot,
@@ -19,6 +21,10 @@ import {
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import styles from '../../styles/Fft.module.css';
 import coh from '../../styles/FftCoherent.module.css';
+import win from '../../styles/FftWindow.module.css';
+import WindowFigures from './WindowFigures';
+
+export type WindowViewId = 'shape' | 'response';
 
 export interface PlotStageProps {
   result: AnalysisResult;
@@ -36,6 +42,18 @@ export interface PlotStageProps {
   onToggleMarkers: () => void;
   onToggleIdealFloor: () => void;
   onToggleNoiseFloor: () => void;
+  /** The Window tab's view, its compare window (null: none), the Time tab's windowed overlay and the Spectrum tab's
+   * "Window at f0" curve (plan docs/plotter/fft-window.md). */
+  windowView: WindowViewId;
+  windowCompare: ResolvedWindowKind | null;
+  windowed: boolean;
+  windowAtF0: boolean;
+  onChangeWindowView: (v: WindowViewId) => void;
+  onChangeWindowCompare: (k: ResolvedWindowKind | null) => void;
+  onToggleWindowed: () => void;
+  onToggleWindowAtF0: () => void;
+  /** references.bib entries, for the figure strip's source (Harris 1978). */
+  references: BibEntry[];
   /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
   onOpenCoherent?: () => void;
 }
@@ -67,6 +85,15 @@ export default function PlotStage({
   onToggleMarkers,
   onToggleIdealFloor,
   onToggleNoiseFloor,
+  windowView,
+  windowCompare,
+  windowed,
+  windowAtF0,
+  onChangeWindowView,
+  onChangeWindowCompare,
+  onToggleWindowed,
+  onToggleWindowAtF0,
+  references,
   onOpenCoherent,
 }: PlotStageProps) {
   const { t } = useI18n();
@@ -91,6 +118,11 @@ export default function PlotStage({
   }, []);
 
   const canvasH = Math.max(320, Math.min(540, Math.round(canvasW * 0.62)));
+  const isCzt = result.setup.estimator === 'czt';
+  const compareSpec = useMemo(
+    () => (windowCompare ? { kind: windowCompare, params: result.setup.windowParams } : null),
+    [windowCompare, result.setup.windowParams],
+  );
 
   const spec = useMemo(
     () =>
@@ -101,8 +133,12 @@ export default function PlotStage({
         showMarkers,
         showIdealFloor,
         showNoiseFloor,
+        windowView,
+        windowCompare: compareSpec,
+        windowed,
+        windowAtF0,
       }),
-    [result, plotTab, yUnit, xScale, plotTheme, showMarkers, showIdealFloor, showNoiseFloor],
+    [result, plotTab, yUnit, xScale, plotTheme, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0],
   );
 
   const layout = useMemo(() => layoutPlot(spec, canvasW, canvasH), [spec, canvasW, canvasH]);
@@ -303,12 +339,75 @@ export default function PlotStage({
                   <input type="checkbox" checked={showNoiseFloor} onChange={onToggleNoiseFloor} />
                   {t('fft.plot.noiseFloor')}
                 </label>
+                {!isCzt && (
+                  <label className={styles.checkLabel} title={t('fft.plot.winAtF0Tip')}>
+                    <input type="checkbox" checked={windowAtF0} onChange={onToggleWindowAtF0} data-testid="fft-win-at-f0" />
+                    {t('fft.plot.winAtF0')}
+                  </label>
+                )}
+              </>
+            )}
+
+            {plotTab === 'time' && (
+              <label className={styles.checkLabel} title={t('fft.plot.windowedTip')}>
+                <input type="checkbox" checked={windowed} onChange={onToggleWindowed} data-testid="fft-windowed" />
+                {t('fft.plot.windowed')}
+              </label>
+            )}
+
+            {plotTab === 'window' && (
+              <>
+                <div className={styles.plotTabs} role="group" aria-label={t('fft.plot.winViewLabel')}>
+                  {(['shape', 'response'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={windowView === v}
+                      className={`${styles.plotTab} ${windowView === v ? styles.plotTabActive : ''}`}
+                      title={t(v === 'shape' ? 'fft.plot.winShapeTip' : 'fft.plot.winResponseTip')}
+                      data-testid={`fft-win-${v}`}
+                      onClick={() => {
+                        setHover(null);
+                        onChangeWindowView(v);
+                      }}
+                    >
+                      {t(v === 'shape' ? 'fft.plot.winShape' : 'fft.plot.winResponse')}
+                    </button>
+                  ))}
+                </div>
+                <label className={win.compareSelect}>
+                  {t('fft.plot.compareWith')}
+                  <select
+                    className={styles.select}
+                    style={{ width: 'auto' }}
+                    value={windowCompare ?? ''}
+                    data-testid="fft-win-compare"
+                    onChange={(e) => onChangeWindowCompare((e.target.value || null) as ResolvedWindowKind | null)}
+                  >
+                    <option value="">{t('fft.plot.compareNone')}</option>
+                    {WINDOW_CATALOGUE.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </>
             )}
           </div>
         </div>
 
-        <div ref={wrapRef} className={styles.canvasWrap}>
+        <div
+          ref={wrapRef}
+          className={styles.canvasWrap}
+          data-testid="fft-plot"
+          data-tab={plotTab}
+          data-view={plotTab === 'window' ? windowView : ''}
+          data-series={spec.series.map((s) => s.id).join(' ')}
+          data-markers={spec.markers.length}
+          data-xlim={`${spec.xLim[0]},${spec.xLim[1]}`}
+          data-title={spec.title}
+        >
           <canvas
             ref={canvasRef}
             className={styles.plotCanvas}
@@ -322,8 +421,10 @@ export default function PlotStage({
           />
         </div>
 
+        {plotTab === 'window' && result.windowView && <WindowFigures view={result.windowView} references={references} />}
+
         <div className={styles.plotFooter}>
-          <div className={styles.cursorReadout}>
+          <div className={styles.cursorReadout} data-testid="fft-readout">
             {hover
               ? `x = ${
                   spec.xTickFormatter === 'si-hz'

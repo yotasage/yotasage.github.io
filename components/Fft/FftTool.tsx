@@ -6,6 +6,7 @@ import type {
   ParsedDataset,
   PlotTabId,
   PlotThemeId,
+  ResolvedWindowKind,
   Setup,
   SignalDef,
   YAxisUnit,
@@ -30,7 +31,7 @@ import {
 } from '../../lib/fft/state/settings';
 import DataPanel from './DataPanel';
 import SetupPanel from './SetupPanel';
-import PlotStage from './PlotStage';
+import PlotStage, { type WindowViewId } from './PlotStage';
 import ResultsAndChecks from './ResultsAndChecks';
 import { useI18n } from '../../lib/ui/i18n';
 import ExamplesGallery, { type ExampleCardItem } from '../UI/ExamplesGallery';
@@ -98,6 +99,11 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   const [showMarkers, setShowMarkers] = useState(true);
   const [showIdealFloor, setShowIdealFloor] = useState(true);
   const [showNoiseFloor, setShowNoiseFloor] = useState(true);
+  // Seeing the window (docs/plotter/fft-window.md): kept here with the other plot toggles, not in the settings link.
+  const [windowView, setWindowView] = useState<WindowViewId>('shape');
+  const [windowCompare, setWindowCompare] = useState<ResolvedWindowKind | null>(null);
+  const [windowed, setWindowed] = useState(false);
+  const [windowAtF0, setWindowAtF0] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [savedPresets, setSavedPresets] = useState<SavedUserPreset[]>([]);
 
@@ -515,6 +521,15 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               onToggleMarkers={() => setShowMarkers((v) => !v)}
               onToggleIdealFloor={() => setShowIdealFloor((v) => !v)}
               onToggleNoiseFloor={() => setShowNoiseFloor((v) => !v)}
+              windowView={windowView}
+              windowCompare={windowCompare}
+              windowed={windowed}
+              windowAtF0={windowAtF0}
+              onChangeWindowView={setWindowView}
+              onChangeWindowCompare={setWindowCompare}
+              onToggleWindowed={() => setWindowed((v) => !v)}
+              onToggleWindowAtF0={() => setWindowAtF0((v) => !v)}
+              references={references}
               onOpenCoherent={openCoherent}
             />
             <ResultsAndChecks

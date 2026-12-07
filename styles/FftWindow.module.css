@@ -1,0 +1,64 @@
+/* The Window tab's figure strip of the FFT tool (components/Fft/WindowFigures.tsx, plan docs/plotter/fft-window.md):
+   compact tiles in the look of the KPI strip (Fft.module.css .kpiCell/.kpiLabel/.kpiValue/.kpiSub), wrapping to
+   as many columns as fit, two on a phone. */
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cell {
+  padding: 6px 9px;
+  cursor: help;
+}
+
+/* Not upper case, so "dB" and "−3 dB" read right; long labels wrap rather than end in an ellipsis. */
+.label {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+.sub {
+  white-space: normal;
+}
+
+.value {
+  font-size: 0.92rem;
+}
+
+.note {
+  margin: 6px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--ds-ink-muted);
+}
+
+.note strong {
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+
+.source {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: var(--ds-ink-muted);
+}
+
+.compareSelect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--ds-ink);
+}
+
+@media (max-width: 600px) {
+  .strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

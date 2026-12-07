@@ -70,7 +70,7 @@ export default function TheoryWorkspace({ references }: TheoryWorkspaceProps) {
         <div className={styles.theorySection}>
           <h2>{t('fft.theory.s3Title')}</h2>
           <p>
-            {t('fft.theory.s3Body')} {bib.cite('Harris1978')} {bib.cite('AN9675')}
+            {t('fft.theory.s3Body')} {bib.cite('Harris1978')} {bib.cite('AN9675')} {t('fft.theory.s3Tab')}
           </p>
           <div className={styles.tableScroll}>
             <table className={styles.table}>

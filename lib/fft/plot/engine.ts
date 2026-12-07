@@ -857,6 +857,44 @@ export interface HoverReadout {
   snappedY: number;
 }
 
+/** The title over the axes; on a narrow canvas (a phone) it moves to the canvas centre, then shrinks to 11 or 10 px
+ * and wraps to two lines at word breaks, then ends in an ellipsis, so it is never cut off at the canvas edges. */
+function drawCanvasTitle(ctx: CanvasRenderingContext2D, title: string, width: number, axes: PlotRect): void {
+  const font = (px: number) => `600 ${px}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  const room = width - 12;
+  ctx.font = font(12.5);
+  const full = ctx.measureText(title).width;
+  if (full <= axes.w + 8 || full <= room) {
+    const cx = full <= axes.w + 8 ? axes.x + axes.w / 2 : width / 2;
+    ctx.fillText(title, Math.min(Math.max(cx, full / 2 + 6), width - full / 2 - 6), axes.y - 10);
+    return;
+  }
+  const words = title.split(' ');
+  let lines: string[] = [];
+  let px = 11;
+  for (px of [11, 10]) {
+    ctx.font = font(px);
+    lines = [];
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && ctx.measureText(next).width > room) {
+        lines.push(cur);
+        cur = w;
+      } else cur = next;
+    }
+    lines.push(cur);
+    if (lines.length <= 2) break;
+  }
+  if (lines.length > 2) {
+    let second = lines.slice(1).join(' ');
+    while (second.length > 1 && ctx.measureText(`${second}…`).width > room) second = second.slice(0, -1);
+    lines = [lines[0], `${second.trimEnd()}…`];
+  }
+  const lh = px + 2;
+  lines.forEach((ln, i) => ctx.fillText(ln, width / 2, axes.y - 6 - (lines.length - 1 - i) * lh));
+}
+
 /** Render a PlotLayout to a Canvas 2D context (HiDPI safe). */
 export function renderPlotToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -1051,8 +1089,7 @@ export function renderPlotToCanvas(
   // Title
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.font = '600 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(spec.title, axes.x + axes.w / 2, axes.y - 10);
+  drawCanvasTitle(ctx, spec.title, width, axes);
 
   // X label
   ctx.textAlign = 'center';
