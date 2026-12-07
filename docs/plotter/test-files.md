@@ -102,6 +102,7 @@ The owner's own measurements from a Rohde & Schwarz RTB2004 (firmware 02.202), s
 | `WFMSS01–04.BXM` + `.BIN` | 16-bit ADC codes, little-endian; 01, 03, 04 are 20 M samples (40 MB), 02 is 1258 samples and the same capture as `WFMSS02.CSV` |
 | `WFMSS01–27.FXM` + `.FLT` | 32-bit floats in volts, little-endian, 10 M samples (40 MB) each, at 1.25 GSa/s |
 | `WFMSS01_VIS.CSV` (owner, 2026-12-07) | Two channels in one CSV (the scope exports several channels only as CSV): header `in s,C3 in V,C4 in V`, 125 000 rows, −300 µs to +300 µs (4.8 ns step), the visible part of the screen; 5.1 MB |
+| `WFMSS16` (C3) + `WFMSS17` (C4) (owner, 2026-12-07) | Channel 3 and channel 4 of one acquisition, captured at the same time on the same time axis: the **differential output of a DAC the owner designed** (50 kHz, 400 periods in 8 ms), so C4 is C3 inverted and C3 − C4 is the differential signal. Never "align" C4 to C3 by half a period: the scope already aligned them; any remaining skew (C4 rising vs C3 falling) is the sum of the DAC's own output skew, the probes/cables and the scope's channel-to-channel skew, which the data cannot separate |
 
 The same folder holds the owner's **R&S HMC8012** multimeter logs (owner, 2026-12-07), read by exact path only and never copied into the repo:
 
