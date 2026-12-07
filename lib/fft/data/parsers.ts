@@ -634,8 +634,8 @@ export function parseSpiceRawDataset(buffer: ArrayBuffer, name: string, id: stri
 }
 
 /** Auto-detects format by file extension or magic bytes and parses the file safely. */
-/** Oscilloscope binaries, MATLAB and HDF5 files the plotter's readers read (N1b, N1c-1): recognised by content, never by the name alone. */
-const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'mat73', 'hdf5']);
+/** Oscilloscope binaries, MATLAB, HDF5 and Parquet files the plotter's readers read (N1b, N1c-1, N1c-3): recognised by content, never by the name alone. */
+const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'lecroy-trc', 'mat5', 'mat73', 'hdf5', 'parquet']);
 
 /**
  * A scope binary through the plotter's own readers (loaded only when the first bytes say it is one), as columns:
@@ -665,7 +665,7 @@ async function parseScopeFile(file: File, id: string): Promise<ParsedDataset | n
     [ds.x, ...analog.slice(0, cols - 1).map((c) => (c.values instanceof Float64Array ? c.values : Float64Array.from(c.values)))],
     ds.sampleRateHz ?? null,
     undefined,
-    `${ds.sourceInfo?.instrument?.vendor ?? (ds.format === 'mat5' || ds.format === 'mat73' ? 'MATLAB' : ds.format === 'hdf5' ? 'HDF5' : 'Oscilloscope')} file read by the plotter's reader`,
+    `${ds.sourceInfo?.instrument?.vendor ?? (ds.format === 'mat5' || ds.format === 'mat73' ? 'MATLAB' : ds.format === 'hdf5' ? 'HDF5' : ds.format === 'parquet' ? 'Parquet' : 'Oscilloscope')} file read by the plotter's reader`,
   );
 }
 
