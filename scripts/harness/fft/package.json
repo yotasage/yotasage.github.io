@@ -10,7 +10,7 @@
     "ui": "node ui.mjs",
     "perf": "node perf.mjs",
     "shots": "node shots.mjs",
-    "bench": "node -e \"console.log('npm run bench comes in S2')\"",
+    "bench": "node bench.mjs",
     "recheck": "node -e \"console.log('npm run recheck comes in S2')\""
   },
   "devDependencies": {
