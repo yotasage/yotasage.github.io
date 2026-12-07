@@ -5,6 +5,11 @@ import { pairByPolarity } from '../../waveforms/diffPair';
 import type { ColumnInfo, ParsedDataset, SignalDef, SignalKind } from '../types';
 import { analyseTimeGrid } from './timegrid';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
+import type * as DetectTypes from '../../waveforms/detect';
+import type * as StreamTypes from '../../waveforms/stream/index';
+
+type DetectModule = typeof DetectTypes;
+type StreamModule = typeof StreamTypes;
 
 /**
  * Rows of one column the FFT tool keeps: the plotter's byte budget (1.5 GiB) at 8 bytes a value (O1d-1; it was
@@ -629,7 +634,44 @@ export function parseSpiceRawDataset(buffer: ArrayBuffer, name: string, id: stri
 }
 
 /** Auto-detects format by file extension or magic bytes and parses the file safely. */
+/** Oscilloscope binaries the plotter's readers read (N1b): recognised by content, never by the name alone. */
+const SCOPE_FORMATS: ReadonlySet<string> = new Set(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf']);
+
+/**
+ * A scope binary through the plotter's own readers (loaded only when the first bytes say it is one), as columns:
+ * time, then each analog channel (digital lines are left out); null for any other file.
+ */
+async function parseScopeFile(file: File, id: string): Promise<ParsedDataset | null> {
+  if (file.size < 16) return null;
+  // @ts-expect-error TS2835: TypeScript wants an extension that the bundler does not resolve (see CLAUDE.md).
+  const detect = (await import('../../waveforms/detect')) as DetectModule;
+  const head = new Uint8Array(await file.slice(0, detect.DETECT_HEAD_BYTES).arrayBuffer());
+  const tail = new Uint8Array(await file.slice(Math.max(0, file.size - detect.DETECT_TAIL_BYTES)).arrayBuffer());
+  const det = detect.detectFormat(head, tail, file.size, file.name);
+  if (det.kind !== 'format' || !SCOPE_FORMATS.has(det.format) || !detect.isReadable(det)) return null;
+  // @ts-expect-error TS2835: TypeScript wants an extension that the bundler does not resolve (see CLAUDE.md).
+  const stream = (await import('../../waveforms/stream/index')) as StreamModule;
+  const { ds } = await stream.streamWaveform(stream.byteSource(file), file.name, { precision: 'f64' });
+  const analog = ds.channels.filter((c) => c.kind === 'analog');
+  if (analog.length === 0) throw new Error(`${file.name} holds only digital lines, which the FFT tool does not analyse.`);
+  const cols = Math.min(analog.length, MAX_COLS - 1) + 1;
+  if (ds.x.length > maxRowsFor(cols)) throw new Error(`${file.name} has more samples than the FFT tool keeps (${maxRowsFor(cols)} per column).`);
+  const unit = (u: string) => (u ? ` (${u})` : '');
+  return finalizeDataset(
+    id,
+    file.name,
+    'scope',
+    [`${ds.xName}${unit(ds.xUnit)}`, ...analog.slice(0, cols - 1).map((c) => `${c.name}${unit(c.unit)}`)],
+    [ds.x, ...analog.slice(0, cols - 1).map((c) => (c.values instanceof Float64Array ? c.values : Float64Array.from(c.values)))],
+    ds.sampleRateHz ?? null,
+    undefined,
+    `${ds.sourceInfo?.instrument?.vendor ?? 'Oscilloscope'} file read by the plotter's reader`,
+  );
+}
+
 export async function parseUploadedFile(file: File, id: string): Promise<ParsedDataset> {
+  const scope = await parseScopeFile(file, id);
+  if (scope) return scope;
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.npy')) {
     return parseNpyDataset(await file.arrayBuffer(), file.name, id);

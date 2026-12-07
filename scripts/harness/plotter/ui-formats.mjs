@@ -1,5 +1,5 @@
-// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A Tektronix .wfm (the
-// downloaded RigolWFM golden_analog.wfm, or a synthetic header when `npm run public` has not run) gets the import
+// npm run ui, areas "formats" and "formatsnb" (N1b-1): recognition by content on the page. A synthetic LeCroy .trc header (N1b-4:
+// a Tektronix .wfm before, which is read now) gets the import
 // error card saying the format is recognised but not read yet, with the "Read as raw samples" form guessing int16;
 // a Keysight .bin (N1b-2: agilent_3.bin, or the synthetic ag03-two.bin) opens as a dataset with its two channels;
 // a synthetic binary file of 10 000 float32 little-endian samples gets the card for an unknown format, and the form
@@ -16,6 +16,8 @@
 // N1d-4: a synthetic R&S HMC8043 log (3 channels, 600 rows) opens with U1–U3 in V and I1–I3 in A on a clock-time X
 // axis (the figure's time origin is the header's date and first time), and its info dialog names the HMC8043 and shows
 // the logging interval.
+// N1b-4: a Tektronix .wfm (analog_waveform.wfm, CH1, 50 000 points) and a synthetic .isf (CH2 from its WFID, 2500
+// points) open, and their info dialogs name Tektronix.
 // "formatsnb": the card and the form in Norwegian.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -24,22 +26,32 @@ import { keysightBinFile, keysightBinSet, rigolOldBytes, rigolWfmBytes } from '.
 import { touchstoneCase, znbCsvSet } from './fixtures/touchstone.mjs';
 import { siqPairBytes, tiqBytes } from './fixtures/tekiq.mjs';
 import { hmcLogSet } from './fixtures/hmclog.mjs';
+import { isfBytes, tekWfmBytes } from './fixtures/tek.mjs';
 import { HERE, expect, section } from './lib.mjs';
 import { datasets, openInfo } from './ui-info.mjs';
 import { closeArea, openArea, openFiles, readState, waitFor } from './ui-lib.mjs';
 
 const PUBLIC = join(HERE, 'fixtures', 'out', 'public', 'rigolwfm', 'tests', 'files');
-const PUBLIC_WFM = join(PUBLIC, 'wfm-tek', 'golden_analog.wfm');
 const PUBLIC_BIN = join(PUBLIC, 'bin', 'agilent_3.bin');
 const N = 10000;
 
-function tekWfm() {
-  if (existsSync(PUBLIC_WFM)) return { name: 'golden_analog.wfm', mimeType: 'application/octet-stream', buffer: readFileSync(PUBLIC_WFM), source: 'RigolWFM golden_analog.wfm' };
+/** N1b-4: a format recognised and not read yet (Tektronix .wfm is read now): a synthetic LeCroy .trc header. */
+function unreadFile() {
   const b = Buffer.alloc(4000);
-  b[0] = 0x0f;
-  b[1] = 0x0f;
-  b.write(':WFM#003', 2, 'latin1');
-  return { name: 'scope.wfm', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic Tektronix header (npm run public not run)' };
+  b.write('WAVEDESC', 0, 'latin1');
+  b.write('LECROY_2_3', 16, 'latin1');
+  b[34] = 1;
+  return { name: 'scope.trc', mimeType: 'application/octet-stream', buffer: b, source: 'synthetic LeCroy WAVEDESC header' };
+}
+
+/** N1b-4: a Tektronix .wfm (the public analog_waveform.wfm, 50 000 points, or a synthetic one) and a synthetic .isf. */
+function tekWfmFile() {
+  const p = join(PUBLIC, 'wfm-tek', 'analog_waveform.wfm');
+  if (existsSync(p)) return { file: { name: 'analog_waveform.wfm', mimeType: 'application/octet-stream', buffer: readFileSync(p) }, n: 50000, source: 'RigolWFM analog_waveform.wfm' };
+  return { file: { name: 'analog_waveform.wfm', mimeType: 'application/octet-stream', buffer: Buffer.from(tekWfmBytes({ points: 50000 }).bytes) }, n: 50000, source: 'synthetic WFM#003' };
+}
+function tekIsfFile() {
+  return { file: { name: 'scope_ch2.isf', mimeType: 'application/octet-stream', buffer: Buffer.from(isfBytes({ points: 2500, channel: 'Ch2' }).bytes) }, n: 2500, source: 'synthetic .isf' };
 }
 
 /** N1b-2: a Keysight .bin with two channels: the public agilent_3.bin (4000 points) or the synthetic ag03-two.bin. */
@@ -68,7 +80,7 @@ function rigolOld(name, old, n, two) {
 async function rigolOldRead(page, k, channels, want, title) {
   const r = await openFiles(page, [k.file], 20000);
   const c = await card(page);
-  const base = k.file.name.replace(/\.wfm$/, '');
+  const base = k.file.name.replace(/\.(wfm|isf)$/, '');
   const ds = await waitFor(page, async () => (await datasets(page)).find((d) => d.name === base && d.pts === k.n) ?? null, 15000, 150);
   const panel = await page.evaluate(() => document.querySelector('[data-testid=plotter-data-panel]')?.textContent ?? '');
   const info = ds ? await openInfo(page, ds.id) : null;
@@ -238,10 +250,10 @@ const card = (page) =>
   });
 
 async function recognised(page, label, words) {
-  const file = tekWfm();
+  const file = unreadFile();
   const r = await openFiles(page, [{ name: file.name, mimeType: file.mimeType, buffer: file.buffer }], 20000);
   const c = await card(page);
-  expect(`${label}: a Tektronix .wfm gets the card "recognised, not supported yet" with Read as raw samples (int16 guessed)`, [
+  expect(`${label}: a LeCroy .trc gets the card "recognised, not supported yet" with Read as raw samples (int16 guessed)`, [
     r.done && !r.done.ok ? '' : 'the file was not refused',
     c ? '' : 'no error card',
     c?.problem === 'unsupported' ? '' : `problem ${c?.problem}`,
@@ -317,9 +329,11 @@ export async function runFormats(browser, base) {
     ['formats:rigol', rigolRead],
     ['formats:rigol-e', (p) => rigolOldRead(p, rigolOld('DS1000E-A.wfm', 'ds1000e', 8192, true), ['CH1', 'CH2'], /Rigol DS1000E\/D/,'formats: a Rigol DS1000E .wfm opens with CH1, CH2 and every point; its info dialog names the DS1000E/D series (N1b-3b)')],
     ['formats:rigol-dho', (p) => rigolOldRead(p, rigolOld('DHO824-ch1.wfm', 'dho', 10000, false), ['CH1'], /Rigol DHO800/, 'formats: a Rigol DHO800 .wfm opens with CH1 and every point; its info dialog names the DHO800 series (N1b-3b)')],
+    ['formats:tek-wfm', (p) => rigolOldRead(p, tekWfmFile(), ['CH1'], /^Tektronix /, 'formats: a Tektronix .wfm opens with CH1 and every point; its info dialog names Tektronix (N1b-4)')],
+    ['formats:tek-isf', (p) => rigolOldRead(p, tekIsfFile(), ['CH2'], /^Tektronix/, 'formats: a Tektronix .isf opens with its WFID channel CH2 and every point; its info dialog names Tektronix (N1b-4)')],
     ['formats:znb-s4p', znbS4pRead],
     ['formats:znb-csv', znbCsvRead],
-    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a Tektronix \.wfm file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
+    ['formats:recognised', (p) => recognised(p, 'formats', { message: /looks like a LeCroy \.trc file\. The plotter recognises that format but cannot read it yet\./, title: /^Read as raw samples$/, read: /^Read$/ })],
     ['formats:raw', rawRead],
     ['formats:tekiq', tekIqRead],
     ['formats:hmc', hmcRead],
@@ -339,7 +353,7 @@ export async function runFormatsNb(browser, base) {
   const { context, page } = await openArea(browser, base, 'formatsnb', { prepare });
   try {
     await waitFor(page, () => page.evaluate(() => /Veiledning/.test(document.body.innerText)), 10000, 50);
-    await recognised(page, 'formatsnb', { message: /ser ut som en Tektronix \.wfm-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
+    await recognised(page, 'formatsnb', { message: /ser ut som en LeCroy \.trc-fil\. Plotteren kjenner igjen formatet, men kan ikke lese det ennå\./, title: /^Les som rå målepunkter$/, read: /^Les$/ });
   } finally {
     await closeArea('formatsnb', context, page);
   }

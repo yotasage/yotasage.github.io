@@ -175,7 +175,7 @@ export interface ColumnInfo {
 export interface ParsedDataset {
   id: string;
   name: string;
-  format: 'csv' | 'npy' | 'wav' | 'spice-raw' | 'preset';
+  format: 'csv' | 'npy' | 'wav' | 'spice-raw' | 'preset' | 'scope';
   rows: number;
   columns: ColumnInfo[];
   data: Float64Array[];

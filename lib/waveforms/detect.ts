@@ -57,7 +57,7 @@ export type Detection =
   | { kind: 'refused'; format: FormatId; key: RefusedKey; need?: string; reason: string };
 
 /** Formats with a reader on the site (the rest are recognised and refused until their step). */
-export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rigol-wfm', 'rs-rtb', 'tek-tiq', 'tek-siq','wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
+export const READABLE_FORMATS: ReadonlySet<FormatId> = new Set<FormatId>(['keysight-bin', 'rigol-wfm', 'tek-wfm', 'tek-isf', 'rs-rtb', 'tek-tiq', 'tek-siq', 'wav', 'npy', 'npz', 'spice-raw', 'vcd', 'text']);
 
 /** Formats with several layouts of which only some are read yet (the rest stay recognised, not read): by family. */
 export const READABLE_FAMILIES: Readonly<Partial<Record<FormatId, ReadonlySet<string>>>> = { 'rigol-wfm': new Set(['ds1000z', 'ds2000', 'ds1000e', 'ds1000c', 'ds1000b', 'ds4000', 'ds6000', 'dho']) };
@@ -197,7 +197,15 @@ function testLecroy(b: Uint8Array): FormatMatch | null {
  * `#<n><count>` whose count, with the header before it, is the file's size (a trailing line feed allowed).
  */
 function testIsf(b: Uint8Array, size: number): FormatMatch | null {
-  const hash = b.indexOf(0x23);
+  // The first `#` outside double quotes (a `WFID` text may hold one).
+  let hash = -1;
+  for (let i = 0, quoted = false; i < b.length; i++) {
+    if (b[i] === 0x22) quoted = !quoted;
+    else if (b[i] === 0x23 && !quoted) {
+      hash = i;
+      break;
+    }
+  }
   if (hash < 8) return null;
   for (let i = 0; i < hash; i++) {
     const c = b[i];
@@ -207,7 +215,7 @@ function testIsf(b: Uint8Array, size: number): FormatMatch | null {
   const fields = /(^|[;:])\s*(NR_PT?|BYT_NR?)\s+\S/gi;
   const names = new Set<string>();
   for (let m = fields.exec(text); m; m = fields.exec(text)) names.add(m[2].toUpperCase().startsWith('NR') ? 'NR' : 'BYT');
-  if (!/:WFMP(RE)?:/i.test(text) && names.size < 2) return null;
+  if (!/:WFM(P|PRE|O|OUTPRE):/i.test(text) && names.size < 2) return null;
   const d = b[hash + 1] - 0x30;
   if (!(d >= 1 && d <= 9) || hash + 2 + d > b.length) return null;
   const digits = ascii(b, hash + 2, d);
@@ -410,7 +418,7 @@ export function rawGuess(d: Detection, size: number): { sampleType: RawSampleTyp
   }
 }
 
-export type FormatProblem = 'unsupported' | 'unknown' | 'ambiguous' | RefusedKey | 'raw-options' | 'raw-empty' | 'damaged';
+export type FormatProblem = 'unsupported' | 'unknown' | 'ambiguous' | RefusedKey | 'raw-options' | 'raw-empty' | 'damaged' | 'not-read';
 
 /**
  * A file refused by its content. `code` and `params` travel from the data core to the page as a limit error's do;

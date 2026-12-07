@@ -19,7 +19,9 @@ export type WaveformFormat =
   | 'raw-samples'
   | 'keysight-bin'
   | 'rigol-wfm'
-  | 'tek-iq';
+  | 'tek-iq'
+  | 'tek-wfm'
+  | 'tek-isf';
 
 export interface DigitalTrack {
   /** Monotonic transition timestamps in seconds (or base X unit). */

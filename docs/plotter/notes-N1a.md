@@ -172,7 +172,7 @@ Dependency on the owner: for N1b-5, one real two-channel R&S capture (the owner 
 - RTB `.BXM`/`.FXM` fields beyond N1r's list, the 8-bit scaling, interleaved layout, and whether RTM3000/RTA4000/RTH share the pair (section 4).
 - Rigol `.wfm` volt and time formulas (`127`, `/25`, `t0`) are from reading RigolWFM; re-check in N1b against fixtures. Rigol's own spec documents were not found online.
 - Keysight digital-buffer bit assignment; the `AG03` 64-bit sizes are from the Kaitai file only.
-- Tektronix `.wfm` v3 byte offsets (read the manual PDF in N1b); no public `.isf` file.
+- Tektronix `.wfm` v3 byte offsets (answered by N1b-4 from RigolWFM's Kaitai files and libtekwfm3, checked on the public files: notes-N1b.md "N1b-4"); no public `.isf` file.
 - MathWorks MAT-file format PDF (403 to my fetch) and NI's scaling property names; LeCroy remote-control manual URL.
 - `h5wasm` on MATLAB's own v7.3 output and reading a mounted `File`; `hyparquet`'s bundle size; npm `tdms` features. (`h5wasm`'s licence: approved by the owner, 2026-12-07.)
 - Per-file provenance of RigolWFM's test files (the repository's licence is BSD-3-Clause).
