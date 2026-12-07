@@ -133,6 +133,15 @@ Run right after P5 (owner, 2026-12-06: the owner has captures to look at; the co
 
 **Done when:** as N1b's "Done when" for the RTB2000 formats; the page opens a pair dropped together, names the missing file when one is opened alone, and opens the scope's CSV with its channel name and unit (a ui area in English and Norwegian); B-JS stays ≤ 282 kB; `npm run verify` passes.
 
+### N1d: The owner's lab instruments (research, then engine; owner, 2026-12-07)
+
+The owner asked for files from the lab's instruments where they make any (2026-12-07): Keysight N9322C (spectrum analyser), R&S ZNB 8 and PicoVNA 108 (VNAs), Tektronix RSA306B with SignalVu-PC (real-time spectrum analyser: trace CSV, IQ `.tiq`, streaming `.r3f` / `.r3a`+`.r3h`, `.mat`), R&S HMC8012 (multimeter) and HMC8042 (power supply) logging to CSV on a USB stick, R&S HMF2525 (function generator: arbitrary-waveform files, marginal); R&S SMB100A and the AimTTI EX752M and EL302RT write no measured data from the instrument (coordinator's first reading, general knowledge, to be confirmed). Formats are recognised by content as N1a's table does (D29); frequency-domain data (traces, Touchstone, already read) open with a frequency X axis.
+
+1. **N1d-1 research** (one agent, notes-N1d.md, under ~10k tokens): per instrument, what it saves (from the maker's manuals and programmer guides), each format's signature and layout, public sample files with their licence (downloaded by the harness as N1b-1's set, pinned with SHA-256), reference readers (harness only), and which formats are worth a reader. Without the owner's files, a format is built only when its layout is documented and a public sample exists; the rest waits for the owner's example files (owner, 2026-12-07: "we can wait until I acquire some example files").
+2. **N1d-2…** readers as the research decides (likely: the RSA306B `.tiq` and `.r3f`/`.r3a`+`.r3h` as IQ or real samples, the spectrum analysers' trace CSVs with their header blocks into the dataset `source` record of O1c, the HMC logging CSVs with their timestamps).
+
+**Done when:** each format read matches a reference reader or the maker's documented example within its printed digits; the dataset info dialog names the instrument; `npm run verify` passes.
+
 ### N2: Sweeps and corners (engine + page; BL221)
 
 Stepped SPICE runs (LTspice `.step`, ngspice `.step`/`alter` runs, several `.raw` files of one circuit, and the existing corner examples) shown as a **family**: runs grouped under one trace, colour by the stepped parameter (a sequential ramp with a legend scale), show or hide runs, an envelope band (min and max across runs), and a table of each run's measurements against its parameter. *Interpretation by the coordinator of Sonnet's "sweep/corner features"; the owner may correct it.*
