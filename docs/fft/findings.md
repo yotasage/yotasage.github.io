@@ -74,7 +74,7 @@ noise of known power, N = 8192 unless stated), windows also against scipy's peri
 | E34 | No cancellation: an analysis runs to its end; a newer setting waits behind a 10 M-sample Welch; only `terminateFftWorker` stops it | Verified | `dspWorker.ts:133-176`; `client.ts:223-230` | P1 |
 | E35 | The thread is chosen by `setup.n < 8192`, not by the record: a short N on a 10 M-sample record runs on the page, including the time plot over every row, a whole-record resample (E26) and the clip scan | Verified | `client.ts:179`; `analyze.ts:272-288, 908` | P1 |
 | E36 | A long Welch copies the whole record (80 MB at 10 M samples) even when every sample is finite; stats, clip check, Welch and the time plot are four passes | Verified | `analyze.ts:306-345, 908` | P1 |
-| E37 | A worker crash rejects pending requests with "falling back to main thread" but does not run them on the page | Suspected | `client.ts:101-108` | S0, P1 |
+| E37 | A worker crash rejects pending requests with "falling back to main thread" but does not run them on the page. S0: the analysis is lost, since `FftTool.tsx:263-265` swallows the rejection (its comment "Fallback already handled inside runAnalysisAsync" is wrong): the wait ends and the plot keeps the previous result until the next setting, which runs on the page (`workerFailed`); the Coherent setup's fit shows "no signal" (`CoherentSetup.tsx:133`); a plotter send being received in the worker is neither ended (`receiver.bad()` is not called) nor listened for again on the page | Verified (S0) | `client.ts:101-108`; `FftTool.tsx:257-266` | P1 |
 
 ## 7. State, links and security
 

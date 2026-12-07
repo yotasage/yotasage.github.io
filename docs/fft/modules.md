@@ -1,0 +1,220 @@
+# FFT tool: module map
+
+One line per file with what it does and its main exports, as of `6825b02` (S0, 2026-12-07; sizes in kB of source).
+Read the part you need here rather than the code; open a file only at the ranges you need (CLAUDE.md: no file over
+40 kB is read whole). Every step updates this map for the files it adds, splits or removes. Findings are in
+[findings.md](findings.md) (E…) and [findings-page.md](findings-page.md) (P…); the target layout is in
+[architecture.md](architecture.md). Until S1 makes `scripts/harness/fft/`, the FFT's browser checks live in the
+plotter's harness (last section).
+
+## Page and route
+
+- [pages/fft/main.tsx](../../pages/fft/main.tsx) (1.9): the route `/fft/main`; `getStaticProps` loads the references
+  (`loadReferences`, `references.bib`), the page renders `PageHead`, the workspace tabs and `FftTool` with
+  `references` for the Theory workspace and the window strip.
+
+## lib/fft/ — the engine (framework-free)
+
+- [types.ts](../../lib/fft/types.ts) (11.4): every shared type: `WindowKind` (13 windows + `auto`),
+  `ResolvedWindowKind`, `WindowParams`, `WindowMetrics`, `EstimatorKind` (`dft` | `welch` | `czt`), `WindowFacts`,
+  `WindowToneView`, `WindowSpanView`, `WelchSegmentsView`, `WindowView`, `SignalKind` (`single` | `diff` | `cm`),
+  `SignalUnit`, `YAxisUnit` (`dBFS` | `dBV` | `dBm` | `asd` | `nsd`), `PlotTabId` (`spectrum`, `time`, `harmonics`,
+  `window`, `intnoise`), `PlotThemeId` (`mpl-default`, `mpl-grid`, `mpl-dark`), `ColumnInfo`, `ParsedDataset`,
+  `SignalDef`, `TimeGrid`, `ResampleReport`, `Conventions`, `Setup`, `ToneInfo`, `HarmonicInfo`, `SpurInfo`,
+  `InterleaveSpur`, `ImToneInfo`, `BinSets`, `MetricGroup`, `MetricValue`, `CheckLevel`, `CheckResult`,
+  `SpectrumView`, `SignalStats`, `AnalysisResult`. The plotter imports `ResolvedWindowKind` from here
+  (`lib/plotter/types.ts`, `specConfig.ts`, `harmonics.ts`, `spectrogram.ts`) until A1 moves it to `lib/dsp/`.
+- [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
+  `receive`, `analysis`, `read`).
+- [fft.test.ts](../../lib/fft/fft.test.ts) (14.7): node:test suite over the engine, the plot and result exporters,
+  the settings state and security boundaries (E40: it passes on wrong numbers; S1's harness is the reference).
+
+### data/
+
+- [data/parsers.ts](../../lib/fft/data/parsers.ts) (28.4): the tool's own readers, to be removed in A3 (D12):
+  `MAX_ROWS`, `maxRowsFor(columns)`, `MAX_COLS`, `MAX_CELL_LEN`, `parseNumberToken`, `detectDifferentialPair`,
+  `parseTextDataset`, `parseNpyDataset`, `parseWavDataset`, `parseSpiceRawDataset`, `ReadWatch`,
+  `parseUploadedFile(file, id, watch)` (streams bytes with `readBytes`, reports `onBytes`, honours `signal`),
+  `buildSignalSamples` (single, diff A − B, common mode with gain and offset). E20–E25.
+- [data/handoff.ts](../../lib/fft/data/handoff.ts) (6.3): the receiving end of Send to FFT: `datasetFromHandoff(p,
+  scans)` (one column per trace, named after the trace(s) and range; a pair opens as `diff` with A = P, B = N;
+  dataset `handoff-<sendId>`, "(from Plotter)", no time column), `datasetBytes`, `keepReceived(list, add, replace,
+  budget)` (adds, or replaces the newest received; the oldest go past the byte budget), `siText`, `ReceivedKind`
+  (`none` | `decimated` | `resampled` | `resampledDecimated`), `HandoffNote`, `handoffNote(p)` (the `fft.received`
+  note), `pause()`.
+- [data/presets.ts](../../lib/fft/data/presets.ts) (11.0): the six built-in signals, seeded (Mulberry32):
+  `BuiltinPresetId`, `BuiltinPresetMeta`, `BUILTIN_PRESETS` (coherent 12-bit ADC (diff), non-coherent audio, SPICE
+  variable step, second-order ΔΣ, two-tone IMD3, 4-channel interleaved), `generateBuiltinPreset(id)`.
+- [data/timegrid.ts](../../lib/fft/data/timegrid.ts) (7.5): `analyseTimeGrid(time)` (uniform, uniform with gaps,
+  non-uniform, none) and `resampleSignal` (linear or natural cubic spline with error bounds; E26: whole record, no
+  anti-alias filter).
+
+### dsp/
+
+- [dsp/fft.ts](../../lib/fft/dsp/fft.ts) (11.6): `isPowerOfTwo`, `nextPow2`, `fftRadix2InPlace` (exact twiddles,
+  reports stages to progress.ts), `fftBluestein`, `fftComplex`, `fftReal`, `goertzel`, `zoomFftCzt`, `refDft` (O(N²)
+  for tests). The plotter's `spectrogram.ts` imports `fftReal`. A1 replaces it with `lib/dsp/` (D4, E1–E5, E44).
+- [dsp/windows.ts](../../lib/fft/dsp/windows.ts) (11.7): `DEFAULT_WINDOW_PARAMS`, `NOMINAL_MAIN_LOBE_HALF_WIDTH`,
+  `WINDOW_CATALOGUE`, `besselI0`, `generateWindow(kind, n, params)` (periodic, as scipy's `fftbins=True`),
+  `computeWindowMetrics`, `WINDOW_OPTIONS`. Imported by the plotter's `harmonics.ts` and `spectrogram.ts`.
+- [dsp/windowFacts.ts](../../lib/fft/dsp/windowFacts.ts) (13.2, FW1): Harris's figures on the exact DTFT:
+  `FACTS_PROTO_MAX`, `RESPONSE_SPAN_BINS`, `RESPONSE_STEPS_PER_BIN`, `RESPONSE_FLOOR_DB`, `dtftMag`,
+  `windowResponseDb`, `responseGrid`, `overlapCorrelation`, `factsPrototype`, `windowKey`, `computeWindowFacts`,
+  `fitToneBin(power, k0, proto, firstNullBins)` (the exact window-prototype fit, D10's estimator).
+- [dsp/spectrum.ts](../../lib/fft/dsp/spectrum.ts) (12.0): `RawSpectrum`, `SPAN_MAX_POINTS` (1800, the time
+  overlay), `SpanExtremes`, `computeWindowedSpectrum`, `WELCH_POW2_ABOVE` (65 536), `welchLayout(nTotal, segments,
+  overlap)`, `computeWelchSpectrum`, `buildSpectrumView` (the five Y units as arrays, E33; plot scaling E6).
+- [dsp/coherent.ts](../../lib/fft/dsp/coherent.ts) (20.3, BL227): the tone fit and coherent setups: `ToneFitReason`,
+  `ToneFit`, `ToneFitFailure`, `ToneFitOptions`, `fitToneFrequency` (every rising and falling crossing),
+  `CoherentSetup`, `CoherentSetupOptions`, `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`, `isPrime`,
+  `coherentSetupFor`, `stepCoherent`, `nearestCoherent`, `coherentCandidates`. Test `coherent.test.ts`.
+- [dsp/coherentRecord.ts](../../lib/fft/dsp/coherentRecord.ts) (2.0): `RecordToneFit`, `fitRecordTone(dataset,
+  signal, setup)` (the fit over the record from Start; in the worker past 131 072 samples).
+- [dsp/progress.ts](../../lib/fft/dsp/progress.ts) (3.5, O3c): the analysis's share sink: `AnalysisCount`,
+  `AnalysisSink`, `setAnalysisSink`, `analysisCounted`, `analysisPhase(from, to)`, `reportAnalysis`,
+  `countStages(of, points)`, `stageDone(points)`, `realFftShape`, `realFftStages`. Test `progress.test.ts`.
+
+### metrics/
+
+- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (32.9, no growth: split first, E43): `formatSi`
+  (re-export), `MAX_FFT_N` (2^20), `DEFAULT_CONVENTIONS`, `createDefaultSetup`, `gcd`, `foldFrequency`,
+  `runAnalysis(input)` (resample, stats, probe, spectrum, tone, harmonics, spurs, bin sets, SNR/SINAD/THD/SFDR/ENOB,
+  noise density, integrated noise, IMD, interleaving spurs, jitter bound, FoMs, CZT, the time plot, the window view;
+  enters analysisPlan.ts' phases), `analyzeDataset(dataset, signal, setup)`. E6–E19, E26, E35, E36.
+- [metrics/report.ts](../../lib/fft/metrics/report.ts) (19.7): `formatSi(value, unit, digits)`, `ChecksInput`,
+  `buildDiagnosticsChecks` (C1–C12), `MetricsListInput`, `buildMetricsList` (the grouped figures of merit).
+- [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,
+  `AnalysisPlanInput`, `PlannedPhase`, `analysisPlan(p)` (each phase's share by a measured cost model),
+  `enterPhase(plan, name)`.
+- [metrics/windowView.ts](../../lib/fft/metrics/windowView.ts) (8.5, FW1): `WELCH_SHAPE_POINTS`, `WindowViewInput`,
+  `buildToneView`, `toneViewAt`, `buildSpanView`, `buildWelchView`, `buildWindowView` → `AnalysisResult.windowView`
+  (figures, ±16-bin response, tone-bin markers, the FFT span's x·w, Welch segments), called at the end of
+  `runAnalysis`. Test `windowView.test.ts`.
+
+### plot/ (replaced by the plotter's renderer in U2a and E1, D15)
+
+- [plot/engine.ts](../../lib/fft/plot/engine.ts) (34.3, no growth): the tool's own Matplotlib-look renderer:
+  `PlotTheme`, `TAB10`, `PLOT_THEMES` (three, independent of the site theme: P11), `PlotSeries`, `PlotMarker`,
+  `PlotHLine`, `PlotSpan`, `PlotSpec`, `AxisTick`, `PlotRect`, `PlotLayout`, `SpectrumPlotOptions`, `maxNTicks`,
+  `logTicks`, `formatTickLabel`, `decimateSeriesMinMax`, `buildPlotSpec(result, options)` (every tab's spec),
+  `layoutPlot`, `HoverReadout`, `renderPlotToCanvas` (with `drawCanvasTitle`: a title wider than a phone's canvas
+  moves to the centre, shrinks to 11 or 10 px and wraps), `snapHoverPoint`. E28, E31, P12.
+- [plot/windowSpecs.ts](../../lib/fft/plot/windowSpecs.ts) (14.9, FW1): `WindowCompare`, `WELCH_MAX_DRAWN`,
+  `SHAPE_DOTS_MAX_N`, `mixColor`, `compareWindowData`, `buildWindowShapeSpec`, `buildWindowResponseSpec`,
+  `buildWindowedTimeSpec`, `windowAtF0Series` (the options `windowView`, `windowCompare`, `windowed`, `windowAtF0` of
+  `buildPlotSpec`).
+- [plot/exporters.ts](../../lib/fft/plot/exporters.ts) (26.5): `escapeXml`, `escapeLatex`, `sanitizeCsvCell`,
+  `pyStringLiteral`, `exportPlotSvg`, `exportPlotPng` (HiDPI canvas), `parsePlotColor`, `exportPlotPdf(spec)`
+  (`@cantoo/pdf-lib` on use, standard fonts), `exportPlotTikz`, `exportPlotMatplotlibZip` (fflate). E29–E32.
+
+### export/, state/, worker/
+
+- [export/results.ts](../../lib/fft/export/results.ts) (7.4): `exportResultsCsv`, `exportResultsJson`,
+  `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
+  one carries the conventions and the fired checks.
+- [state/settings.ts](../../lib/fft/state/settings.ts) (12.7): `PRESET_STORAGE_KEY` (`fft:presets`),
+  `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, X scale, plot theme), `SavedUserPreset`,
+  `sanitizeSetup(raw, base)`, `encodeSettingsHash`, `decodeSettingsHash`, `parseSimSetupQuery`, `buildSimSetupHref`
+  (the `/simsetup/main` bridge), `loadSavedPresets`, `saveUserPreset`, `deleteUserPreset`. P25, P27.
+- [worker/client.ts](../../lib/fft/worker/client.ts) (8.3): the page's side of the worker: `AnalysisProgress`,
+  `WORKER_DATASETS` (3 held), `HandoffReceiver`, `runAnalysisAsync(dataset, signal, setup, onProgress)` (on the page
+  when `setup.n < 8192`, E35; each dataset posted once, then named by key, sent again on `NOT_HELD`),
+  `fitToneAsync`, `listenInWorker(r, hello, take)` (the worker receives plotter sends), `adoptDataset(ds, key)`,
+  `terminateFftWorker`. A crash loses the running analysis (E37, `onerror` at lines 101–108).
+- [worker/dspWorker.ts](../../lib/fft/worker/dspWorker.ts) (6.8): the module worker: `WorkerAnalyzeRequest`
+  (`analyze` | `fitTone`), `WorkerAnalyzeResponse`, `WorkerFitResponse`, `WorkerProgressMessage` (every 40 ms),
+  `WorkerErrorResponse`, `NOT_HELD`, `WorkerListenRequest`, `WorkerHandoffMessage` (`reading`, `progress`, `done`,
+  bad); results cloned, not transferred (E33), no cancellation (E34).
+
+## components/Fft/ — the page (React)
+
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (25.0): the tool's state and layout: `FftWorkspaceId`
+  (`analyzer` | `compare` | `examples` | `theory`), `FftToolProps`, default `FftTool({ workspace,
+  onWorkspaceChange, wideView, references })`. Holds datasets, active id, signal, setup, plot toggles (`plotTheme`,
+  Y unit, X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the first analysis in a
+  `useState` initialiser (P31), the analysis effect through `runAnalysisAsync` (lines 245–274), `activateDataset`
+  (resets the setup: P22), file reading with `fftWaits`, the plotter handoff (URL id from IndexedDB, then the
+  channel; `listenInWorker`, `adoptDataset`, the `received` banner), Compare's `useMemo` analyses on the page (lines
+  443–451, P32), presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
+  `data-df`, `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`,
+  `data-sends` for the harnesses (the plotter's sendfft and realfiles areas read them: keep or update together).
+- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (20.3): fs, N, Start, snap to integer cycles, "Coherent
+  setup…", estimator, window and its parameter, full scale, band, interleaving, two-tone, resampling, conventions, the
+  `/simsetup/main` link: `SetupPanelProps`, default `SetupPanel`. Number fields commit per keystroke (P29, P30).
+- [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (12.5): drop zone, file picker, paste, starter waveforms, the
+  loaded datasets, signal mode, columns, gain and offset: `DataPanelProps`, default `DataPanel`.
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (18.4): the KPI strip, the plot tabs, the toolbar (Y unit, X
+  scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
+  Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
+  `max(320, min(540, w·0.62))`: P10), the hover readout (React state per move: P14), the figure export row:
+  `WindowViewId`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
+  `data-markers`, `data-xlim`, `data-title`) and `fft-readout`.
+- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.1): diagnostics C1–C12, the grouped figures
+  of merit with KaTeX info popovers, harmonics and top spurs tables, result exports, settings link, saved presets:
+  `ResultsAndChecksProps`, default `ResultsAndChecks`.
+- [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (23.0, BL227): the "Coherent setup…" panel (opened
+  beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
+  preview, Cancel restores): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids
+  `fft-coherent`, `fft-coh-*`.
+- [CompareWorkspace.tsx](../../components/Fft/CompareWorkspace.tsx) (7.1): overlaid spectra, the side-by-side table,
+  batch export, "+ preset" chips: `CompareWorkspaceProps`, default `CompareWorkspace`.
+- [TheoryWorkspace.tsx](../../components/Fft/TheoryWorkspace.tsx) (6.5): the theory and references (KaTeX MathML,
+  IEEE `Bibliography`): `TheoryWorkspaceProps`, default `TheoryWorkspace`; section 3 points to the Window tab.
+- [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip under the Window tab (10
+  tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris (1978) reference:
+  `WindowFiguresProps`, `windowName(kind)`, default `WindowFigures`.
+- [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText`,
+  `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
+  pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).
+
+## Styles and words
+
+- [styles/Fft.module.css](../../styles/Fft.module.css) (13.5): the page, panels, KPI tiles, tabs, buttons, `.wait*`.
+- [styles/FftCoherent.module.css](../../styles/FftCoherent.module.css) (5.0): the Coherent setup panel.
+- [styles/FftWindow.module.css](../../styles/FftWindow.module.css) (1.2): the window strip, on the KPI tiles.
+- [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (30.8): `en` and `nb` (454 keys `fft.*`: page, workspaces, panels,
+  plot, results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
+- [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (2.4): `en`, `nb` with `fft.wait.*`.
+- [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (0.2): registers `fft` and `fftWaits` with
+  `registerI18nModules`. A new part file is added here.
+
+## lib/waveforms/ — the FFT side of Send to FFT (shared with the plotter)
+
+A change here runs the plotter's checks too. The plotter's side (sendFft.ts, exportJobs.ts, handoffRelay.ts,
+decimate.ts, fftSender wiring) is in [../plotter/modules-handoff.md](../plotter/modules-handoff.md).
+
+- [handoff.ts](../../lib/waveforms/handoff.ts) (18.1): the payload (version 3, `HANDOFF_VERSION`;
+  `MAX_HANDOFF_COLUMNS`, `MAX_HANDOFF_SAMPLES` = 201 326 592, `MIN_HANDOFF_SAMPLES`, `secondsPerXUnit`; types
+  `FftHandoffPayload`, `FftHandoffBuild`, `FftHandoffResult`, `HandoffReduction`, `HandoffSamples`),
+  `HandoffColumn`, `HandoffSource`, `resampledCount`, `ColumnLayout`, `HandoffLayout`, `handoffLayout`,
+  `fftHandoffSteps(src, report)` (sliced copy, resample, decimate), `buildFftHandoff`.
+- [fftChannel.ts](../../lib/waveforms/fftChannel.ts) (24.0): `FFT_CHANNEL` (`ys-fft-handoff`), `dataChannel`,
+  `postData`, `FFT_TARGET` (`ys-fft`), `fftUrl(id)`, `PING_MS`, `ACK_MS`, `ACK_BYTES_PER_MS`, `PENDING_MS`,
+  `TAKEN_MS`, `HandoffRange`, `HandoffInfo`, `WirePayload`, `CheckedHandoff`, `ChannelMsg`, `checkHandoffPayload`
+  (hostile payloads refused), `SCAN_SLICE`, `scanHandoffSteps`, `ColumnScan`, `scanColumnsSteps`,
+  `checkHandoffFull`, `checkChannelMsg`, `newId`, `ChannelLike`, `ChannelCtor`, `SendOutcome`, `Carrier`,
+  `SenderEnv`, `FftSender` (the plotter's half), `ReceiverEnv`, `ackTaken(id)`, `listenFftHandoff(onPayload, { hello,
+  seen })` (the FFT tool's half).
+- [handoffStore.ts](../../lib/waveforms/handoffStore.ts) (3.6): IndexedDB `ys_fft_handoff_v1` (store `sends`, index
+  `until`), `HANDOFF_TTL_MS` (60 s), `putHandoff`, `takeHandoff` (read and delete in one transaction).
+- [diffPair.ts](../../lib/waveforms/diffPair.ts) (2.4): `polarityOf(name)`, `pairByPolarity`, `guessDiffPair` (P/N
+  by name; the FFT tool's `detectDifferentialPair` and the send's pair guess).
+- Tests: `handoffMulti.test.ts` (hostile multi-column payloads, the common grid, the pair guess, the FFT dataset and
+  `keepReceived`), `fftChannel.test.ts`, `handoffProgress.test.ts`, `decimate.test.ts`.
+
+## Checks today (in the plotter's harness, `scripts/harness/plotter/`)
+
+S0's decision for each (notes-S0.md §8): **move** = S1 makes it an area of `scripts/harness/fft/` and removes it
+here; **stay** = the plotter's side of Send to FFT; **mirror** = stays, and the FFT harness gets its own area for the
+FFT side.
+
+- `ui-fft.mjs` (area `precision`): the plotter's precision setting and Send to FFT opening `/fft/main`. **Stay.**
+- `ui-fftwindow.mjs` (standalone, FW2): the window view on a generated `.npy`. **Move** (FFT area `window`).
+- `ui-fftcoherent.mjs` (standalone, BL227): the Coherent setup panel on a generated square wave. **Move** (FFT area
+  `coherent`).
+- `ui-sendfft.mjs`, `ui-sendfft-pair.mjs` (areas `sendfft`, `sendfftnb`): Quick and Advanced sends, pairs.
+  **Stay; mirror** the receiving end (FFT area `receive`).
+- `ui-waits3.mjs` (areas `waits3`, `waits3nb`): the send's waits (stay) and the FFT tool's own read and Welch waits
+  (**move** that part to the FFT area `waits`).
+- `ui-realfiles.mjs`: the owner's C3/C4 pair opened in the FFT tool (`fftPair`). **Stay; mirror** (FFT area
+  `realfiles`, D31).

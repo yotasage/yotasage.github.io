@@ -4,7 +4,7 @@ Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**
 scheduled it moves into the tool's plan (for the PCB viewer: [pcb-viewer/plan.md](pcb-viewer/plan.md); for the resistor
 lookup: [resistor/plan.md](resistor/plan.md); for the Smith chart: [smith-chart/plan.md](smith-chart/plan.md); for the
 EM simulation: [em-sim/plan.md](em-sim/plan.md); for the Python playground: [python/plan.md](python/plan.md); for the
-plotter: [plotter/plan.md](plotter/plan.md)) and the move is noted in [backlog/done.md](backlog/done.md); when it is
+plotter: [plotter/plan.md](plotter/plan.md); for the FFT tool: [fft/plan.md](fft/plan.md)) and the move is noted in [backlog/done.md](backlog/done.md); when it is
 done the row is removed and recorded there too.
 
 ## Rules
@@ -20,10 +20,11 @@ done the row is removed and recorded there too.
 | [backlog/em-sim.md](backlog/em-sim.md) | EM simulation (BL135–BL201) | 52 |
 | [backlog/em-sim-2.md](backlog/em-sim-2.md) | EM simulation (BL69–BL134, incl. phase 2) | 56 |
 | [backlog/pcb-viewer.md](backlog/pcb-viewer.md) | PCB viewer | 29 |
-| [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 20 |
+| [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 21 |
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, other tools | 14 |
 | [backlog/python.md](backlog/python.md) | Python playground | 2 |
-| [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL225, BL228–BL233; BL224 and BL227 done) | 8 |
+| [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL231–BL237; BL224 and BL227 done; BL225, BL228–BL230 moved to the FFT plan) | 8 |
+| [backlog/fft.md](backlog/fft.md) | FFT & Spectrum Analyzer (BL225, BL228–BL230 scheduled into its plan) | 0 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |
 
-Total open items: **180**.
+Total open items: **182**.

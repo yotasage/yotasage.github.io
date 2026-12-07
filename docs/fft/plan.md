@@ -104,7 +104,7 @@ Details and each step's "Done when" are in [milestones.md](milestones.md).
 
 | Step | What | Status |
 |---|---|---|
-| S0 | Survey: settle every Suspected row, the module map moved to `docs/fft/modules.md`, reference tools on the workstation, baseline on a production build (research) | Not started |
+| S0 | Survey: settle every Suspected row, the module map moved to `docs/fft/modules.md`, reference tools on the workstation, baseline on a production build (research) | Done ([notes-S0.md](notes-S0.md)): E37 and P32 confirmed, P11 measured in HC, P14 wrong (1.2 ms per hover, 5.9 ms at 4× CPU); D15 needs a small seam; MATLAB has the Signal Processing Toolbox; WFMSS12–23 are the DAC sines for spectra |
 | S1 | Harness `scripts/harness/fft/`, generated fixtures with known answers, Python/MATLAB references, the accuracy and performance tables with today's failures as expected failures | Not started |
 | S2 | Screenshot matrix and benchmark baseline | Not started |
 | A1 | Shared DSP core `lib/dsp/`: FFT for every length, windows equal to scipy, one window-facts module, one limits module; the plotter calls it (engine) | Not started |
@@ -177,5 +177,5 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [milestones.md](milestones.md): every step with its scope and "Done when".
 - [research.md](research.md): the request, what was read, the two reviews, options considered, alternatives and the
   benchmark tasks.
-- `modules.md` (S0): the module map, starting from the FFT lines of `docs/plotter/modules-handoff.md`.
+- [modules.md](modules.md): the module map (S0). [notes-S0.md](notes-S0.md): the survey.
 - `test-files.md` (S1): every fixture and reference, how it is made, and where the owner's captures are.
