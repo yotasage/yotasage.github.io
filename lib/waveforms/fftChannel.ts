@@ -18,9 +18,27 @@
  * Framework-free; the plotter's half is `FftSender`, the FFT tool's `listenFftHandoff`.
  */
 
-import { HANDOFF_VERSION, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, type FftHandoffPayload, type HandoffReduction, type HandoffSamples } from './handoff';
+import { MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, MIN_HANDOFF_SAMPLES, type FftHandoffPayload, type HandoffReduction, type HandoffSamples } from './handoffBase';
 
 export const FFT_CHANNEL = 'ys-fft-handoff';
+/**
+ * The channel a `data` message goes on (O1e): the receiving tab's own, so no other tab (and not the plotter page's
+ * sender) undoes the structured clone of its samples, which for 10 M samples is a 50–80 ms task on whichever thread
+ * reads the message.
+ */
+export const dataChannel = (tab: string): string => `${FFT_CHANNEL}:${tab}`;
+
+/** Posts `data` for `to` on that tab's own channel (opened, posted, closed: a message posted before close is delivered). */
+export function postData(Ctor: ChannelCtor | null, to: string, payload: WirePayload): void {
+  if (!Ctor) return;
+  try {
+    const ch = new Ctor(dataChannel(to));
+    ch.postMessage({ v: 1, kind: 'data', to, payload });
+    ch.close();
+  } catch {
+    /* the tab's hello or the store covers it */
+  }
+}
 /** The named target of `window.open`, so every send reuses one FFT tab. */
 export const FFT_TARGET = 'ys-fft';
 /** The FFT tool's address for a send stored under `id` (an opaque token), or with no id (`hello` only). */
@@ -66,8 +84,19 @@ export interface CheckedHandoff {
   sourceLabel: string;
   unit: string;
   sampleRateHz: number;
-  /** As received (not yet scanned for non-finite values: `scanHandoffSteps`). */
+  /** As received (not yet scanned for non-finite values: `scanHandoffSteps`); the first column. */
   samples: HandoffSamples;
+  /** Every column, `samples` first (O1e; one for a version 2 payload), all as long. */
+  columns: HandoffSamples[];
+  /** The columns' names (`sourceLabel` for a single column). */
+  names: string[];
+  /** The first two columns are a differential pair (P, N). */
+  pair: boolean;
+  /** Columns mapped onto the first trace's grid (not on its time base), and whether any was low-pass filtered first. */
+  mapped: number;
+  filtered: boolean;
+  /** Replace the dataset received last instead of adding one. */
+  replace: boolean;
   reduction: HandoffReduction;
   filled: number;
   info: HandoffInfo | null;
@@ -109,31 +138,80 @@ function checkReduction(v: unknown): HandoffReduction | null {
   return null;
 }
 
+/** A column as it may arrive: a Float32Array or Float64Array of `n` samples (any `n` of 8 … the budget when null) whose buffer holds nothing else of size. */
+function column(v: unknown, n: number | null): v is HandoffSamples {
+  if (!(v instanceof Float64Array || v instanceof Float32Array)) return false;
+  if (n === null ? v.length < MIN_HANDOFF_SAMPLES || v.length > MAX_HANDOFF_SAMPLES : v.length !== n) return false;
+  return v.buffer.byteLength <= v.byteLength + 64;
+}
+
 /**
- * A payload from IndexedDB or the channel, checked like a file import (the cheap part): version 2, the samples a
- * Float32Array or Float64Array of 8 to `MAX_HANDOFF_SAMPLES` whose buffer holds nothing else of size, a finite rate in
- * (0, 1e15], the reduction, texts cut to their length; `null` when anything is off. The samples are not copied (a
- * structured clone is the receiver's own); `scanHandoffSteps` checks they are finite.
+ * A payload from IndexedDB or the channel, checked like a file import (the cheap part): version 2 or 3, the samples a
+ * Float32Array or Float64Array of 8 to `MAX_HANDOFF_SAMPLES` whose buffer holds nothing else of size, version 3's
+ * further columns (fewer than `MAX_HANDOFF_COLUMNS`, each as long, on a buffer of its own, every column together within
+ * the budget) and their names, a finite rate in (0, 1e15], the reduction, texts cut to their length; `null` when
+ * anything is off. The samples are not copied (a structured clone is the receiver's own); `scanHandoffSteps` checks
+ * they are finite.
  */
 export function checkHandoffPayload(raw: unknown): CheckedHandoff | null {
-  if (!isObj(raw) || raw.version !== HANDOFF_VERSION) return null;
+  if (!isObj(raw) || (raw.version !== 2 && raw.version !== 3)) return null;
   const s = raw.samples;
-  if (!(s instanceof Float64Array || s instanceof Float32Array)) return null;
-  if (s.length < MIN_HANDOFF_SAMPLES || s.length > MAX_HANDOFF_SAMPLES || s.buffer.byteLength > s.byteLength + 64) return null;
+  if (!column(s, null)) return null;
+  const columns: HandoffSamples[] = [s];
+  if (raw.version === 3 && raw.more !== undefined) {
+    const more = raw.more;
+    if (!Array.isArray(more) || more.length >= MAX_HANDOFF_COLUMNS || s.length * (more.length + 1) > MAX_HANDOFF_SAMPLES) return null;
+    const bufs = new Set<ArrayBufferLike>([s.buffer]);
+    for (const c of more) {
+      if (!column(c, s.length) || bufs.has(c.buffer)) return null;
+      bufs.add(c.buffer);
+      columns.push(c);
+    }
+  }
   const rate = raw.sampleRateHz;
   if (!fin(rate) || rate <= 0 || rate > 1e15) return null;
   const sourceLabel = text(raw.sourceLabel, MAX_LABEL);
   const unit = raw.unit === undefined ? 'V' : text(raw.unit, MAX_UNIT);
   if (sourceLabel === null || unit === null) return null;
+  let names = [sourceLabel];
+  if (raw.version === 3 && raw.names !== undefined) {
+    if (!Array.isArray(raw.names) || raw.names.length !== columns.length) return null;
+    names = [];
+    for (const v of raw.names) {
+      const t = text(v, MAX_LABEL);
+      if (t === null) return null;
+      names.push(t);
+    }
+  } else if (columns.length > 1) names = columns.map((_, k) => (k === 0 ? sourceLabel : `Column ${k + 1}`));
+  const v3 = raw.version === 3;
+  const pair = v3 && raw.pair === true && columns.length >= 2;
+  const mapped = v3 && raw.mapped !== undefined ? raw.mapped : 0;
+  if (!fin(mapped) || mapped < 0 || mapped >= columns.length || !Number.isInteger(mapped)) return null;
   const reduction = checkReduction(raw.reduction);
   if (!reduction) return null;
   const filled = raw.filled === undefined ? 0 : raw.filled;
-  if (!fin(filled) || filled < 0 || filled > s.length) return null;
+  if (!fin(filled) || filled < 0 || filled > s.length * columns.length) return null;
   const createdAt = fin(raw.createdAt) ? raw.createdAt : 0;
   if (raw.sendId !== undefined && !isId(raw.sendId)) return null;
   const info = raw.info === undefined ? null : checkInfo(raw.info);
   if (raw.info !== undefined && !info) return null;
-  return { sendId: (raw.sendId as string | undefined) ?? null, createdAt, sourceLabel, unit: unit || 'V', sampleRateHz: rate, samples: s, reduction, filled: Math.round(filled), info };
+  return {
+    sendId: (raw.sendId as string | undefined) ?? null,
+    createdAt,
+    sourceLabel,
+    unit: unit || 'V',
+    sampleRateHz: rate,
+    samples: s,
+    columns,
+    names,
+    pair,
+    mapped,
+    filtered: v3 && raw.filtered === true && mapped > 0,
+    replace: v3 && raw.replace === true,
+    reduction,
+    filled: Math.round(filled),
+    info,
+  };
 }
 
 /** Samples scanned per slice of `scanHandoffSteps` (≈ 1–2 ms). */
@@ -143,7 +221,7 @@ export const SCAN_SLICE = 1 << 20;
  * Every sample of a checked payload finite, in slices: the samples as a Float64Array (a Float32Array converted, a
  * Float64Array kept) with their min and max, or null at the first non-finite value.
  */
-export function* scanHandoffSteps(samples: HandoffSamples): Generator<void, { values: Float64Array; min: number; max: number } | null> {
+export function* scanHandoffSteps(samples: HandoffSamples): Generator<void, ColumnScan | null> {
   const n = samples.length;
   const values = samples instanceof Float64Array ? samples : new Float64Array(n);
   let min = Infinity;
@@ -162,14 +240,32 @@ export function* scanHandoffSteps(samples: HandoffSamples): Generator<void, { va
   return { values, min, max };
 }
 
-/** `checkHandoffPayload` and `scanHandoffSteps` at once (tests). */
-export function checkHandoffFull(raw: unknown): (CheckedHandoff & { values: Float64Array }) | null {
+/** A column's scan: its samples as a Float64Array with their min and max. */
+export interface ColumnScan {
+  values: Float64Array;
+  min: number;
+  max: number;
+}
+
+/** Every column of a checked payload scanned (`scanHandoffSteps`), sliced; null at the first non-finite value. */
+export function* scanColumnsSteps(p: CheckedHandoff): Generator<void, ColumnScan[] | null> {
+  const out: ColumnScan[] = [];
+  for (const c of p.columns) {
+    const r = yield* scanHandoffSteps(c);
+    if (!r) return null;
+    out.push(r);
+  }
+  return out;
+}
+
+/** `checkHandoffPayload` and `scanColumnsSteps` at once (tests); `values` the first column's. */
+export function checkHandoffFull(raw: unknown): (CheckedHandoff & { values: Float64Array; scans: ColumnScan[] }) | null {
   const p = checkHandoffPayload(raw);
   if (!p) return null;
-  const g = scanHandoffSteps(p.samples);
+  const g = scanColumnsSteps(p);
   for (;;) {
     const r = g.next();
-    if (r.done) return r.value ? { ...p, values: r.value.values } : null;
+    if (r.done) return r.value ? { ...p, values: r.value[0].values, scans: r.value } : null;
   }
 }
 
@@ -267,7 +363,7 @@ export class FftSender {
       hold: (id, wire) => void this.held.set(id, wire),
       post: (id, to) => {
         const w = this.held.get(id);
-        if (w) this.ch?.postMessage({ v: 1, kind: 'data', to, payload: w });
+        if (w) postData(this.env.Channel, to, w);
       },
       store: async (id) => {
         const w = this.held.get(id);
@@ -307,7 +403,7 @@ export class FftSender {
       if (m.kind === 'ack' && this.pending?.payload.sendId === m.id) this.pending = null;
     } else if (m.kind === 'hello' && this.pending) {
       if (this.env.now() > this.pending.until) this.pending = null;
-      else this.ch?.postMessage({ v: 1, kind: 'data', to: m.tab, payload: this.pending.payload });
+      else postData(this.env.Channel, m.tab, this.pending.payload);
     }
   }
 
@@ -342,7 +438,7 @@ export class FftSender {
    */
   async send(payload: FftHandoffPayload & { info?: HandoffInfo }, probe: Promise<string | null>): Promise<SendOutcome> {
     const sendId = newId();
-    const bytes = payload.samples.byteLength;
+    const bytes = payload.samples.byteLength * (1 + (payload.more?.length ?? 0));
     // From here the carrier owns the samples (the relay worker takes their buffer).
     this.carrier.hold(sendId, { ...payload, sendId });
     const tab = await probe;
@@ -404,20 +500,34 @@ export function listenFftHandoff(onPayload: (p: CheckedHandoff) => void, opts: {
   const tab = newId();
   const seen = new Set<string>();
   if (opts.seen) seen.add(opts.seen);
+  const take = (raw: unknown) => {
+    const m = checkChannelMsg(raw);
+    if (!m || m.kind !== 'data' || m.to !== tab) return;
+    const p = checkHandoffPayload(m.payload);
+    if (!p) return;
+    // Taken: the plotter need not open a tab. The samples are scanned by the receiver (`scanColumnsSteps`).
+    if (p.sendId) ch.postMessage({ v: 1, kind: 'ack', id: p.sendId, tab });
+    if (p.sendId && seen.has(p.sendId)) return;
+    if (p.sendId) seen.add(p.sendId);
+    onPayload(p);
+  };
+  // O1e: data arrives on this tab's own channel; the shared one carries the small messages (and data from an older plotter).
+  let own: ChannelLike | null = null;
+  try {
+    own = new Ctor(dataChannel(tab));
+    own.onmessage = (ev) => take(ev.data);
+  } catch {
+    own = null;
+  }
   ch.onmessage = (ev) => {
     const m = checkChannelMsg(ev.data);
     if (!m) return;
     if (m.kind === 'ping') ch.postMessage({ v: 1, kind: 'pong', id: m.id, tab });
-    else if (m.kind === 'data' && m.to === tab) {
-      const p = checkHandoffPayload(m.payload);
-      if (!p) return;
-      // Taken: the plotter need not open a tab. The samples are scanned by the page (`scanHandoffSteps`).
-      if (p.sendId) ch.postMessage({ v: 1, kind: 'ack', id: p.sendId, tab });
-      if (p.sendId && seen.has(p.sendId)) return;
-      if (p.sendId) seen.add(p.sendId);
-      onPayload(p);
-    }
+    else if (m.kind === 'data') take(ev.data);
   };
   if (opts.hello) ch.postMessage({ v: 1, kind: 'hello', tab });
-  return () => ch.close();
+  return () => {
+    ch.close();
+    own?.close();
+  };
 }

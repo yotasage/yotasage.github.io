@@ -9,7 +9,7 @@ import type { PlotDataset } from '../data/dataset';
 import { axisLength, axisSorted, timeAt } from '../data/timeAxis';
 import { traceAxis, traceSeries, traceValues, traceXf } from '../traceData';
 import type { ResolvedTrace } from '../types';
-import { fftHandoffSteps } from '../../waveforms/handoff';
+import { fftHandoffSteps, handoffLayout, type HandoffSource } from '../../waveforms/handoff';
 import type { JobGen } from './jobs';
 import type { SeriesPart } from './protocol';
 import type { SendPlan } from '../sendFft';
@@ -64,6 +64,9 @@ export interface SendSpan {
   i1: number;
   xAt: (i: number) => number;
   uniform: boolean;
+  /** A uniform axis: the X of sample 0 and the step (O1e: equal time bases are copied exactly). */
+  start?: number;
+  step?: number;
 }
 
 export function sendSpan(tr: ResolvedTrace, range: [number | null, number | null] | null): SendSpan {
@@ -98,7 +101,7 @@ export function sendSpan(tr: ResolvedTrace, range: [number | null, number | null
     if (rangeMin !== undefined) i0 = first((x) => x >= rangeMin);
     if (rangeMax !== undefined) i1 = Math.max(i0, first((x) => x > rangeMax));
   }
-  return { i0, i1, xAt, uniform: axis.kind === 'uniform' };
+  return axis.kind === 'uniform' ? { i0, i1, xAt, uniform: true, start: axis.t0 + xOffset, step: axis.dt } : { i0, i1, xAt, uniform: false };
 }
 
 /**
@@ -106,9 +109,19 @@ export function sendSpan(tr: ResolvedTrace, range: [number | null, number | null
  * and ends from `sendSpan` (no copy), made into the plan `fftHandoffSteps` follows. A sampled axis that is not sorted
  * counts every sample over the record's ends.
  */
-export function sendPlanOf(tr: ResolvedTrace, range: [number | null, number | null] | null, reduceTo: number | null = null, resampleRate: number | null = null): SendPlan | null {
+export function sendPlanOf(tr: ResolvedTrace, range: [number | null, number | null] | null, reduceTo: number | null = null, resampleRate: number | null = null, others: readonly ResolvedTrace[] = []): SendPlan | null {
   const { i0, i1, xAt, uniform } = sendSpan(tr, range);
   if (i1 <= i0) return null;
+  if (others.length > 0) {
+    // O1e: several traces on the first one's grid over the range they all cover (handoffLayout, no copy).
+    const L = handoffLayout(handoffSource(tr, range ?? [null, null], '', reduceTo, resampleRate, others));
+    if (typeof L === 'string') return null;
+    const p = planFromSpan(L.i1 - L.i0, L.x0, L.x0 + L.span, uniform, reduceTo, resampleRate, traceValues(tr) instanceof Float32Array);
+    if (!p) return null;
+    const plain = p.reduction.kind === 'none';
+    const bytes = p.bytes + L.cols.reduce((sum, c) => sum + p.sent * (plain && c.exact && c.f32 ? 4 : 8), 0);
+    return { ...p, bytes, columns: 1 + others.length, mapped: L.cols.filter((c) => !c.exact).length, filtered: L.cols.some((c) => !!c.taps) };
+  }
   let a = i0;
   let b = i1 - 1;
   while (a < b && !Number.isFinite(xAt(a))) a++;
@@ -116,15 +129,38 @@ export function sendPlanOf(tr: ResolvedTrace, range: [number | null, number | nu
   return planFromSpan(i1 - i0, xAt(a), xAt(b), uniform, reduceTo, resampleRate, traceValues(tr) instanceof Float32Array);
 }
 
+/** A trace over `range` as `fftHandoffSteps` reads it (O1e: with further traces as columns, `pair`: P and N). */
+function handoffSource(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null, resampleRate: number | null, others: readonly ResolvedTrace[] = [], pair = false): HandoffSource {
+  const values = traceValues(tr);
+  const { gain, offset } = traceXf(tr);
+  const sp = sendSpan(tr, range);
+  return {
+    ...sp,
+    values,
+    gain,
+    offset,
+    xUnit,
+    sourceLabel: tr.config.label,
+    unit: tr.config.unit || 'V',
+    reduceTo,
+    resampleRate,
+    pair,
+    others: others.map((o) => ({ ...sendSpan(o, range), values: traceValues(o), ...gainOffset(o), label: o.config.label })),
+  };
+}
+
+/** A trace's Y transform (gain and offset only). */
+const gainOffset = (tr: ResolvedTrace) => {
+  const { gain, offset } = traceXf(tr);
+  return { gain, offset };
+};
+
 /**
  * The FFT payload of a trace over `range` (O1d-1): every sample of the range as it is stored (on a sorted axis only
  * the range's samples are read), evenly spaced ones copied, others resampled to a uniform grid, and with `reduceTo`
  * decimated with an anti-alias filter (`fftHandoffSteps`, sliced like the other copy jobs); `resampleRate` (per X unit) the
  * uniform grid of an uneven axis (O1d-2; null: its average rate).
  */
-export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null): JobGen {
-  const values = traceValues(tr);
-  const { gain, offset } = traceXf(tr);
-  const { i0, i1, xAt, uniform } = sendSpan(tr, range);
-  return yield* fftHandoffSteps({ values, i0, i1, xAt, uniform, gain, offset, xUnit, sourceLabel: tr.config.label, unit: tr.config.unit || 'V', reduceTo, resampleRate });
+export function* fftHandoffJob(tr: ResolvedTrace, range: [number | null, number | null], xUnit: string, reduceTo: number | null = null, resampleRate: number | null = null, others: readonly ResolvedTrace[] = [], pair = false): JobGen {
+  return yield* fftHandoffSteps(handoffSource(tr, range, xUnit, reduceTo, resampleRate, others, pair));
 }

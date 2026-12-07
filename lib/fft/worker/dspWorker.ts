@@ -1,6 +1,9 @@
 // Dedicated Web Worker for heavy FFT / Welch / Resampling computation.
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../types';
 import { analyzeDataset } from '../metrics/analyze';
+import { checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../waveforms/fftChannel';
+import { takeHandoff } from '../../waveforms/handoffStore';
+import { datasetFromHandoff } from '../data/handoff';
 
 export interface WorkerAnalyzeRequest {
   id: number;
@@ -24,6 +27,26 @@ export interface WorkerErrorResponse {
   error: string;
 }
 
+/** The error of a request naming a dataset the worker no longer holds (client.ts then sends it again). */
+export const NOT_HELD = 'Dataset not held by the worker';
+
+/**
+ * O1e: the plotter's sends are received here, not on the page: the structured clone of a 10 M-sample message (and of
+ * the IndexedDB record) is undone on the thread that takes it, which on the page was a 63–82 ms task. `listen` starts
+ * the tab's half of the protocol (lib/waveforms/fftChannel.ts) once, with the URL's stored send (`take`).
+ */
+export interface WorkerListenRequest {
+  kind: 'listen';
+  hello: boolean;
+  take: string | null;
+}
+
+/** What the worker tells the page about a send: reading (samples, every column), received (held under `key`, with the page's own copy), or refused. */
+export type WorkerHandoffMessage =
+  | { kind: 'handoff'; phase: 'reading'; samples: number }
+  | { kind: 'handoff'; phase: 'done'; key: number; p: CheckedHandoff; scans: ColumnScan[] }
+  | { kind: 'handoff'; phase: 'bad' };
+
 /** The datasets held, most recent last (the client's `WORKER_DATASETS`, 3). */
 const HELD = 3;
 const held = new Map<number, ParsedDataset>();
@@ -37,12 +60,48 @@ function holdDataset(key: number, ds: ParsedDataset | null): ParsedDataset | nul
   return have;
 }
 
-self.onmessage = (ev: MessageEvent<WorkerAnalyzeRequest>) => {
+/** Received datasets are held under negative keys, so they never meet the page's own (client.ts). */
+let recvKey = 0;
+let listening = false;
+
+function post(m: WorkerHandoffMessage, transfer: Transferable[] = []): void {
+  (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer);
+}
+
+/** A checked send: every column scanned, the dataset held, and a copy (made here) moved to the page. */
+function receive(p: CheckedHandoff): void {
+  post({ kind: 'handoff', phase: 'reading', samples: p.samples.length * p.columns.length });
+  const g = scanColumnsSteps(p);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  const scans = r.value;
+  if (!scans) return post({ kind: 'handoff', phase: 'bad' });
+  const key = --recvKey;
+  holdDataset(key, datasetFromHandoff(p, scans));
+  const copies = scans.map((c) => ({ values: c.values.slice(), min: c.min, max: c.max }));
+  const values = copies.map((c) => c.values);
+  post({ kind: 'handoff', phase: 'done', key, p: { ...p, samples: values[0], columns: values }, scans: copies }, values.map((v) => v.buffer));
+}
+
+self.onmessage = (ev: MessageEvent<WorkerAnalyzeRequest | WorkerListenRequest>) => {
   const msg = ev.data;
+  if (msg && msg.kind === 'listen') {
+    if (listening) return;
+    listening = true;
+    const take = typeof msg.take === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(msg.take) ? msg.take : null;
+    if (take) {
+      void takeHandoff(take).then((raw) => {
+        const p = raw ? checkHandoffPayload(raw) : null;
+        if (p) receive(p);
+      });
+    }
+    listenFftHandoff(receive, { hello: !!msg.hello, seen: take });
+    return;
+  }
   if (!msg || msg.kind !== 'analyze') return;
   try {
     const dataset = holdDataset(msg.key, msg.dataset);
-    if (!dataset) throw new Error('Dataset not held by the worker');
+    if (!dataset) throw new Error(NOT_HELD);
     const result = analyzeDataset(dataset, msg.signal, msg.setup);
     const resp: WorkerAnalyzeResponse = { id: msg.id, ok: true, result };
     self.postMessage(resp);

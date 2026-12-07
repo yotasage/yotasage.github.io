@@ -41,6 +41,8 @@ export interface Delivery {
   fmt: (v: number, unit: string) => string;
   pushToast: (text: string, warn?: boolean) => void;
   setParseError: (msg: string | null) => void;
+  /** O1e: the FFT tool replaces the dataset it received last (else it adds one). */
+  replace?: boolean;
 }
 
 const SHORT: Record<SendRange, 'plotter.send.viewShort' | 'plotter.send.allShort' | 'plotter.send.abShort' | 'plotter.send.typedShort'> = {
@@ -57,21 +59,23 @@ export async function deliver(link: SendLink, d: Delivery): Promise<void> {
     d.setParseError(t('plotter.send.failed', { error: build.error ?? '' }));
     return;
   }
+  // O1e: several traces are named as the payload names them ("CH1, CH2" or "CH1 − CH2").
+  const trace = build.payload.more?.length ? build.payload.sourceLabel : d.trace;
   const info: HandoffInfo = {
-    trace: d.trace,
+    trace,
     range: d.range,
     from: pl?.from ?? rg[0] ?? 0,
     to: pl?.to ?? rg[1] ?? 0,
     xUnit,
     inRange: pl?.inRange ?? build.count,
   };
-  const outcome = await link.sender.send({ ...build.payload, info }, d.probe);
+  const outcome = await link.sender.send({ ...build.payload, info, replace: !!d.replace }, d.probe);
   if (outcome === 'blocked') {
     d.pushToast(t('plotter.send.blocked'), true);
     return;
   }
   const p = {
-    trace: d.trace,
+    trace,
     range: t(SHORT[d.range]),
     // Every sample (O1d-1) unless the payload says it was reduced.
     samples: build.payload.reduction.kind === 'none' ? t('plotter.send.every', { n: countText(build.count) }) : countText(build.count),

@@ -482,16 +482,25 @@ export class DataCore {
   }
 
   private fftHandoff(m: Msg<'fftHandoff'>): void {
-    const tr = this.traces().find((t) => t.config.id === m.traceId);
+    const traces = this.traces();
+    const tr = traces.find((t) => t.config.id === m.traceId);
     if (!tr) return this.error(m.job, 'unknown', `no trace ${m.traceId}`);
+    // O1e: further traces as columns on the first one's grid.
+    const others: ResolvedTrace[] = [];
+    for (const id of m.others ?? []) {
+      const o = traces.find((t) => t.config.id === id);
+      if (!o || o.kind !== 'analog') return this.error(m.job, 'unknown', `no trace ${id}`);
+      others.push(o);
+    }
     this.jobs.start(
       m.job,
       null,
-      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo, m.resampleRate),
+      fftHandoffJob(tr, m.range, m.xUnit, m.reduceTo, m.resampleRate, others, !!m.pair),
       (value) => {
-        // The samples move to the page (no copy of 10 M samples).
+        // The samples move to the page (no copy of 10 M samples), every column's buffer.
         const b = value as FftHandoffBuild;
-        this.post({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: m.job, value: b }, b.payload ? [b.payload.samples.buffer as ArrayBuffer] : []);
+        const pl = b.payload;
+        this.post({ v: PROTOCOL_VERSION, type: 'fftHandoff', job: m.job, value: b }, pl ? [pl.samples.buffer as ArrayBuffer, ...(pl.more ?? []).map((c) => c.buffer as ArrayBuffer)] : []);
       },
       (err) => this.error(m.job, 'fftHandoff', String(err))
     );
@@ -606,8 +615,15 @@ export class DataCore {
     if (this.rev(tr.config.datasetId) !== key.dataRev) return this.error(job, 'stale', 'the data changed');
     const ref = find(key.refTraceId);
     if (key.refTraceId !== undefined && !ref) return this.error(job, 'unknown', `no trace ${key.refTraceId}`);
+    // O1e: a send's further traces (their data and transforms are part of the key).
+    const others: ResolvedTrace[] = [];
+    for (const id of key.params?.send?.others ?? []) {
+      const o = find(id);
+      if (!o) return this.error(job, 'unknown', `no trace ${id}`);
+      others.push(o);
+    }
     // The transforms are part of the key (they do not change the revision), and so is the channel a trace reads.
-    const keyStr = `${keyString(key)}|${traceKey(tr)}|${ref ? traceKey(ref) : ''}`;
+    const keyStr = `${keyString(key)}|${traceKey(tr)}|${ref ? traceKey(ref) : ''}${others.map((o) => `|${traceKey(o)}@${this.rev(o.config.datasetId)}`).join('')}`;
     const hit = this.jobs.cached(keyStr);
     if (hit !== undefined) {
       this.post({ v: PROTOCOL_VERSION, type: 'result', job, key, value: hit });
@@ -616,7 +632,7 @@ export class DataCore {
     this.jobs.start(
       job,
       keyStr,
-      analysisJob({ key, trace: tr, ref }),
+      analysisJob({ key, trace: tr, ref, others }),
       (value) => this.post({ v: PROTOCOL_VERSION, type: 'result', job, key, value }),
       (err) => this.error(job, 'analysis', err instanceof Error ? err.message : String(err))
     );

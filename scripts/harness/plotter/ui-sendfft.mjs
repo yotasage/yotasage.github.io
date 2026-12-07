@@ -10,6 +10,7 @@
 //    delivers that count and the FFT note says decimated from the A–B count. The choices are in sessionStorage.
 // 4. Quick afterwards (the key Q) sends the same A–B range, every sample; Shift+Q opens the dialog and Esc closes it;
 //    the site palette (Ctrl+K) lists both with their keys. With the FFT page closed, a send opens a new one.
+// O1e (item 9): differential pairs, several traces and adding sends: ui-sendfft-pair.mjs (both areas).
 // O1d-1 (item 7, area "sendfft" only): gen-10M-4ch (10 M samples a channel) is sent whole to a new FFT page and then
 // to the one already open; each says "all 10 000 000 samples", its main peak (frequency and level) equals that of the
 // same WAV opened in the FFT tool (within one bin and 0.1 dB), and no task on either page during the send is longer
@@ -17,6 +18,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, expect, note, section, skip } from './lib.mjs';
+import { pairFlow } from './ui-sendfft-pair.mjs';
 import { canvasBox, choose, closeArea, openArea, openFiles, readState, session, waitFor, whenIdle } from './ui-lib.mjs';
 
 const N = 20_000;
@@ -306,6 +308,8 @@ async function bigFlow(browser, base) {
         await page.locator('[data-testid=plotter-send-range-all]').check().catch(() => {});
         await page.locator('[data-testid=plotter-send-keep]').check().catch(() => {});
       }
+      // O1e: each send adds a dataset; wait for this one (the page's count of sends).
+      const before = pages[0] ? Number((await shell(pages[0]))?.sends ?? 0) : 0;
       const t0 = await page.evaluate(() => performance.now());
       const w0 = Date.now();
       const go = () => (pop.isVisible().then((v) => (v ? page.click('[data-testid=plotter-send-go]') : null)));
@@ -315,7 +319,7 @@ async function bigFlow(browser, base) {
       const note1 = fft ? await waitFor(fft, async () => { const s = await received(fft); return /10.000.000/.test(s) ? s : null; }, 90000, 200) : null;
       const arrived = Date.now() - w0;
       // The analysis of the received record (Welch over every sample) in the FFT tool's worker.
-      const res = fft ? await waitFor(fft, async () => { const d = await shell(fft); return d && Number(d.full) === N && /from Plotter/.test(d.result) ? d : null; }, 120000, 200) : null;
+      const res = fft ? await waitFor(fft, async () => { const d = await shell(fft); return d && Number(d.sends) > before && Number(d.full) === N && /from Plotter/.test(d.result) ? d : null; }, 120000, 200) : null;
       const analysed = Date.now() - w0;
       await page.waitForTimeout(500);
       const ltPlot = await longTasks(page, t0);
@@ -352,10 +356,12 @@ async function bigFlow(browser, base) {
 export async function runSendfft(browser, base) {
   section('sendfft');
   await flow(browser, base, 'en');
+  await pairFlow(browser, base, 'en');
   await bigFlow(browser, base);
 }
 
 export async function runSendfftNb(browser, base) {
   section('sendfft nb');
   await flow(browser, base, 'nb');
+  await pairFlow(browser, base, 'nb');
 }

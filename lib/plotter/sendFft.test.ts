@@ -111,9 +111,10 @@ test('send words: rate in S/s on a time axis, S/<unit> otherwise, grouped counts
   assert.equal(siText(999_999.9, 'S/s'), '1 MS/s');
   assert.equal(siText(0.019999, 's'), '20 ms');
   assert.equal(siText(3.6e-3, 's'), '3.6 ms');
-  const base = { sendId: 'x', createdAt: 0, sourceLabel: 'b', unit: 'V', sampleRateHz: 999_999.9, samples: new Float64Array(12_800), filled: 0, info: { trace: 'b', range: 'view' as const, from: 3.6e-3, to: 0.016399, xUnit: 's', inRange: 12_800 } };
+  const col = new Float64Array(12_800);
+  const base = { sendId: 'x', createdAt: 0, sourceLabel: 'b', unit: 'V', sampleRateHz: 999_999.9, samples: col, columns: [col], names: ['b'], pair: false, mapped: 0, filtered: false, replace: false, filled: 0, info: { trace: 'b', range: 'view' as const, from: 3.6e-3, to: 0.016399, xUnit: 's', inRange: 12_800 } };
   const note = handoffNote({ ...base, reduction: { kind: 'none' } });
-  assert.deepEqual(note, { range: 'view', kind: 'none', params: { trace: 'b', from: '3.6 ms', to: '16.4 ms', samples: '12 800', rate: '1 MS/s', factor: '1', n: '12 800' }, filled: null });
+  assert.deepEqual(note, { range: 'view', kind: 'none', params: { trace: 'b', from: '3.6 ms', to: '16.4 ms', samples: '12 800', rate: '1 MS/s', factor: '1', n: '12 800' }, filled: null, names: [], pair: null, mapped: null });
   assert.equal(handoffNote({ ...base, reduction: { kind: 'decimated', factor: 160 }, filled: 3 }).kind, 'decimated');
   assert.equal(handoffNote({ ...base, reduction: { kind: 'decimated', factor: 160 }, filled: 3 }).filled, '3');
   assert.equal(handoffNote({ ...base, reduction: { kind: 'resampled', factor: 1 } }).kind, 'resampled');

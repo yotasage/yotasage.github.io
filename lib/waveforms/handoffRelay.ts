@@ -7,7 +7,7 @@
  * handoffRelay.worker.ts its entry, `relayCarrier` the page's half.
  */
 
-import { checkChannelMsg, FFT_CHANNEL, type Carrier, type ChannelCtor, type ChannelLike, type WirePayload } from './fftChannel';
+import { checkChannelMsg, FFT_CHANNEL, postData, type Carrier, type ChannelCtor, type ChannelLike, type WirePayload } from './fftChannel';
 import { putHandoff } from './handoffStore';
 
 /** Page → relay. */
@@ -61,7 +61,7 @@ export class RelayCore {
         for (const [id, h] of this.held) {
           if (h.until === null) continue;
           if (t > h.until) this.held.delete(id);
-          else this.ch?.postMessage({ v: 1, kind: 'data', to: m.tab, payload: h.wire });
+          else postData(this.Channel, m.tab, h.wire);
         }
       }
     };
@@ -77,7 +77,7 @@ export class RelayCore {
         return null;
       case 'post': {
         const h = this.held.get(r.id);
-        if (h) this.channel()?.postMessage({ v: 1, kind: 'data', to: r.to, payload: h.wire });
+        if (h) postData(this.Channel, r.to, h.wire);
         return null;
       }
       case 'store': {
@@ -136,7 +136,7 @@ export function relayCarrier(port: RelayPort): Carrier & { close(): void } {
   };
   return {
     hold(id, wire) {
-      port.postMessage({ op: 'hold', id, wire }, [wire.samples.buffer as ArrayBuffer]);
+      port.postMessage({ op: 'hold', id, wire }, [wire.samples.buffer as ArrayBuffer, ...(wire.more ?? []).map((c) => c.buffer as ArrayBuffer)]);
     },
     post(id, to) {
       port.postMessage({ op: 'post', id, to });

@@ -34,6 +34,10 @@ export interface SendPlan {
   reduction: HandoffReduction;
   /** Bytes of the samples sent (32-bit samples stay 32-bit unless decimated, which gives 64-bit). */
   bytes: number;
+  /** O1e, several traces: the columns sent, how many are mapped onto the first trace's grid (not on its time base) and whether any is low-pass filtered first. */
+  columns?: number;
+  mapped?: number;
+  filtered?: boolean;
 }
 
 /** Seconds per X unit for the time units the payload converts (it sends Hz); null for any other unit. */

@@ -165,10 +165,12 @@ export interface AnalysisInput {
   key: AnalysisKey;
   trace: ResolvedTrace;
   ref?: ResolvedTrace | null;
+  /** O1e: a send's further traces (`params.send.others`). */
+  others?: ResolvedTrace[];
 }
 
 /** The job for `key`. Throws (the job ends in `error`) when the key lacks what its kind needs. */
-export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
+export function* analysisJob({ key, trace: tr, ref, others }: AnalysisInput): JobGen {
   const lo = key.range?.[0] ?? undefined;
   const hi = key.range?.[1] ?? undefined;
   switch (key.kind) {
@@ -200,7 +202,7 @@ export function* analysisJob({ key, trace: tr, ref }: AnalysisInput): JobGen {
     }
     case 'sendPlan':
       // O1b: what Send to FFT sends over the range (counts and ends only, two binary searches); O1d-2: reduced, or resampled at a rate.
-      return tr.kind === 'analog' ? sendPlanOf(tr, key.range, key.params?.send?.reduceTo ?? null, key.params?.send?.rate ?? null) : null;
+      return tr.kind === 'analog' ? sendPlanOf(tr, key.range, key.params?.send?.reduceTo ?? null, key.params?.send?.rate ?? null, others ?? []) : null;
     case 'eye': {
       const eye = key.params?.eye;
       if (!eye) throw new Error('eye needs params.eye');

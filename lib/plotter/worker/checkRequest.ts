@@ -14,7 +14,7 @@ import { Checker, WORKSPACE_LIMITS, checkDataset, isPlainObject, own, type Obj }
 import { checkCursors, checkFigure, checkTrace, checkView } from '../validateFigure';
 import { RECENT_LIMITS } from '../storage/recent';
 import { RAW_SAMPLE_TYPES, type BadLinePolicy, type ByteOrder, type Delimiter, type RawSampleOptions } from '../../waveforms/stream';
-import { MAX_HANDOFF_SAMPLES } from '../../waveforms/handoff';
+import { MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES } from '../../waveforms/handoff';
 import { MIN_REDUCE_TO } from '../../waveforms/decimate';
 import {
   ANALYSIS_KINDS,
@@ -78,12 +78,16 @@ function checkKey(s: Strict, k: string): AnalysisKey | null {
         const sv = isPlainObject(send) ? (send as Obj) : null;
         const rt = sv ? own(sv, 'reduceTo') : undefined;
         const rate = sv ? own(sv, 'rate') : undefined;
+        // O1e: further traces sent as columns (ids).
+        const others = sv ? own(sv, 'others') : undefined;
+        const othersOk = others === undefined || (Array.isArray(others) && others.length < MAX_HANDOFF_COLUMNS && others.every((x) => typeof x === 'string' && x.length > 0 && x.length <= L.maxId));
         const ok =
           !!sv &&
+          othersOk &&
           (rt === null || (typeof rt === 'number' && rt >= MIN_REDUCE_TO && rt <= MAX_HANDOFF_SAMPLES)) &&
           (rate === null || (typeof rate === 'number' && rate > 0 && Number.isFinite(rate)));
-        if (!ok) o.c.fix('params', 'send: not { reduceTo, rate }');
-        else key.params.send = { reduceTo: rt as number | null, rate: rate as number | null };
+        if (!ok) o.c.fix('params', 'send: not { reduceTo, rate, others }');
+        else key.params.send = others === undefined ? { reduceTo: rt as number | null, rate: rate as number | null } : { reduceTo: rt as number | null, rate: rate as number | null, others: (others as string[]).slice() };
       }
       const at = own(params, 'at');
       if (at !== undefined) {
@@ -408,6 +412,9 @@ export function checkRequest(raw: unknown): Checked<Request> {
         xUnit: s.str('xUnit', WORKSPACE_LIMITS.maxLabel),
         reduceTo: own(o, 'reduceTo') === null || own(o, 'reduceTo') === undefined ? null : s.num('reduceTo', MIN_REDUCE_TO, MAX_HANDOFF_SAMPLES),
         resampleRate: own(o, 'resampleRate') === null || own(o, 'resampleRate') === undefined ? null : s.num('resampleRate', Number.MIN_VALUE, Number.MAX_VALUE),
+        // O1e: further traces as columns, and whether the first two are a differential pair.
+        others: own(o, 'others') === undefined ? [] : s.ids('others', MAX_HANDOFF_COLUMNS - 1),
+        pair: own(o, 'pair') === true,
       };
       return done(s, msg);
     }

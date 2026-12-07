@@ -4,7 +4,10 @@
 
 import { MAX_ARRAY_BYTES } from './limits';
 
-export const HANDOFF_VERSION = 2;
+/** The payload's version: 3 carries several columns on one time base (O1e); the FFT tool still reads version 2. */
+export const HANDOFF_VERSION = 3;
+/** The most columns (traces) one send carries (O1e). */
+export const MAX_HANDOFF_COLUMNS = 8;
 
 /**
  * The most samples a payload may carry: the plotter's byte budget (1.5 GiB) at 8 bytes, as the FFT tool keeps its
@@ -28,7 +31,7 @@ export type HandoffReduction =
   | { kind: 'resampled'; factor: number };
 
 export interface FftHandoffPayload {
-  version: 2;
+  version: 2 | 3;
   createdAt: number;
   sourceLabel: string;
   unit: string;
@@ -38,6 +41,18 @@ export interface FftHandoffPayload {
   reduction: HandoffReduction;
   /** Samples that were not finite (gaps) and were held at the last finite value. */
   filled: number;
+  /**
+   * Version 3 (O1e): the other columns on the same time base as `samples` (each its own buffer, as long), the names
+   * of every column (`samples` first), whether the first two are a differential pair (P, N), how many columns were
+   * mapped onto the first trace's grid by linear interpolation (not exact) and whether any of them was low-pass filtered
+   * first (its rate was higher); `replace`: the FFT tool replaces the dataset it received last instead of adding one.
+   */
+  more?: HandoffSamples[];
+  names?: string[];
+  pair?: boolean;
+  mapped?: number;
+  filtered?: boolean;
+  replace?: boolean;
 }
 
 export interface FftHandoffResult {
