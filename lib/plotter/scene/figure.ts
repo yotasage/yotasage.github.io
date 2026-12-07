@@ -6,6 +6,7 @@
  * `toDisplayList` (display.ts) turns it into primitives, and E2's code exports (TikZ, matplotlib) read it directly.
  * Text stays raw here; escaping is each format's job (security.md X1–X4).
  */
+import type { SpecMade } from '../worker/specCache';
 import type { ScientificFitResult } from '../curveFit';
 import type { DecodedFrame } from '../decoders';
 import type { EyeMaskResult } from '../eyePersistence';
@@ -156,6 +157,19 @@ export interface SceneEye {
   badge: { text: string; font: SceneFont; box: Box } | null;
 }
 
+/**
+ * N7a: the spectrogram of a lane: the kept raster and picture (worker/specCache.ts) over [tStart, tEnd] × [fMin, fMax]
+ * of its own (`stale`: made for another view, drawn stretched while the view's is made), its colour range, map and the
+ * scale's unit for the colour bar; `made` null while there is none.
+ */
+export interface SceneSpectrogram {
+  series: SceneSeries;
+  made: SpecMade | null;
+  stale: boolean;
+  /** The colour bar's label (`dB`, `dBFS`, `dB(unit²/Hz)`). */
+  unitLabel: string;
+}
+
 /** The mini FFT lane: an inset spectrum of the first trace. */
 export interface SceneInset {
   kind: 'mini-fft';
@@ -179,7 +193,7 @@ export interface SceneSubplot {
   xAxis: boolean;
   series: SceneSeries[];
   /** What the lane shows: the series in the figure's mode, or the histogram, eye or X-Y view of them. */
-  content: 'series' | 'histogram' | 'eye' | 'xy' | 'digital' | 'inset';
+  content: 'series' | 'histogram' | 'eye' | 'xy' | 'digital' | 'inset' | 'spectrogram';
   spans: ShadedSpanItem[];
   refLines: RefLineItem[];
   fills: SceneFill[];
@@ -187,6 +201,8 @@ export interface SceneSubplot {
   decoders: SceneDecoderRow[];
   histogram: SceneHistogram | null;
   eye: SceneEye | null;
+  /** N7a: Spectrogram mode's picture (displayPlot.ts draws it over its own time and frequency span). */
+  spectrogram: SceneSpectrogram | null;
   /** X-Y: the trace on X; the others are plotted against it. */
   xyX: SceneSeries | null;
   inset: SceneInset | null;
@@ -419,6 +435,7 @@ export function buildFigure(
       decoders: [],
       histogram: null,
       eye: null,
+      spectrogram: null,
       xyX: null,
       inset: null,
     };
@@ -492,6 +509,17 @@ export function buildFigure(
         mask,
         threshold: eye.threshold,
         badge: null,
+      };
+    } else if (layout.isSpectrogram && series.length > 0) {
+      s.content = 'spectrogram';
+      const made = layout.cachedSpectrogram ?? null;
+      const scale = made?.result.scale ?? figure.spectrogram?.scale ?? 'dB';
+      const unit = series[0].trace.config.unit;
+      s.spectrogram = {
+        series: series[0],
+        made,
+        stale: !!layout.specStale,
+        unitLabel: scale === 'psd' ? `dB(${unit ? `${unit}²` : 'unit²'}/Hz)` : scale === 'dBFS' ? 'dBFS' : unit === 'V' ? 'dBV' : unit ? `dB(${unit})` : 'dB',
       };
     } else if (layout.isXY && series.length >= 2) {
       s.content = 'xy';

@@ -112,3 +112,5 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   inside the lane; figure.ts sets `SceneEye.badge` (`text`, `font`, `box`) after the legend box, displayPlot.ts draws
   it, matplotlib.ts and tikz.ts place their badge at the same box. No badge without a drawn mask (an opening mask with
   no opening). Tests eyeBadge.test.ts (every legend position, two sizes, a dragged legend, no opening).
+- [displaySpec.ts](../../lib/plotter/scene/displaySpec.ts) (N7a): `spectrogramItems` (the picture as an `image` over its own time and frequency span, mapped through the lane's axes; stale ones stretched) and `spectrogramBarItems` (the colour bar right of the lane: 1 × 256 image, frame, hi/lo values, unit), `SPEC_BAR_W`, `SPEC_BAR_GAP`. figure.ts: `SceneSpectrogram` (`content: 'spectrogram'`).
+- [specCode.ts](../../lib/plotter/scene/specCode.ts) (N7a): `specStops`, `specCellFreq` (TikZ: ≤ 120 × 72 cells, `colormap={spec}`), `spectrogramPy` (matplotlib: the STFT again from the CSV, `pcolormesh`, the colour bar at the plotter's place). parity.ts row `spectrogram` (TikZ and Python approx).

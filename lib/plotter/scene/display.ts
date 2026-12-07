@@ -8,6 +8,7 @@ import { mapValueToPx } from '../layoutMap';
 import { deviceWidth, snapLine } from '../render/ctx';
 import type { SceneAxis, SceneFigure, SceneSubplot } from './figure';
 import { hoveredItems, legendItems, subplotContent } from './displayPlot';
+import { spectrogramBarItems } from './displaySpec';
 import { overlayItems } from './displayOverlay';
 import { type DLStroke, type DisplayItem, type DisplayList, PointList, textItem } from './list';
 
@@ -231,6 +232,7 @@ export function toDisplayList(fig: SceneFigure, opts: DisplayListOptions = {}): 
     if (s.kind !== 'fft') gridItems(fig, s, sn, out);
     if (s.kind !== 'fft' && fig.dayMarks.length > 0) dayMarkItems(fig, s, idx === firstTime, sn, out);
     subplotContent(fig, s, out);
+    if (s.content === 'spectrogram') spectrogramBarItems(fig, s, out);
     const [sx0, , sx1, sy1] = spineItem(fig, s, sn, out);
     if (s.kind === 'analog' && s.yLeft) yAxisItems(fig, s, s.yLeft, sx0, sn, out);
     if (s.yRight) yAxisItems(fig, s, s.yRight, sx1, sn, out);

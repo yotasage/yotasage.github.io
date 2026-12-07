@@ -6,13 +6,15 @@
  */
 
 import { MiniFftResult, computeMiniFft } from './miniFft';
-import { arraySeries, traceWindowY, traceXRange, traceYRange } from './traceData';
+import { arraySeries, traceAxis, traceWindowY, traceXRange, traceYRange } from './traceData';
 import { AUTO_Y_PAD } from './fitY';
 import { HistogramData, computeHistogram } from './stats';
 import { clockOrigin, hasClock } from './clock';
 import { canCarryPrefix, formatTickValue, linearTicks, logTicks, prefixedAxisLabel, tickFontPx, toSuperscript, type TickMark, type TickOptions } from './ticks';
 import { CursorState, EyeConfig, EyeMetrics, FigureConfig, ResolvedTrace, TickFormatMode, TraceInfo } from './types';
 import { cachedEyeFold, eyeFoldNow, type EyeFold, type EyeImageWant } from './worker/eyeFold';
+import { cachedSpectrogram as cachedSpectrogramOf, lastSpectrogram, sameViewSpectrogram, spectrogramNow, specWant, type SpecMade, type SpecWant } from './worker/specCache';
+import { SPEC_MAX_COLS, SPEC_MAX_ROWS, SPECTROGRAM_CONFIG_DEFAULTS } from './specConfig';
 import { mapPxToValue, mapValueToPx, pickModeTrace } from './layoutMap';
 
 export { formatTickValue, type TickMark } from './ticks';
@@ -75,6 +77,15 @@ export interface PlotLayout<T extends TraceInfo = ResolvedTrace> {
    * mask, its persistence picture), made in steps by the core's `eyePrep` job; absent when it is all there.
    */
   eyeNeeds?: EyeNeeds | null;
+  /** N7a: Spectrogram mode (time on X, frequency on the left Y). */
+  isSpectrogram?: boolean;
+  /**
+   * N7a: the lane's spectrogram (worker/specCache.ts): the view's own, or with `specStale` the trace's last one, drawn
+   * stretched while `specNeeds` (the data core's frames, `eyeAsync`) is made by the core's `specPrep` job.
+   */
+  cachedSpectrogram?: SpecMade | null;
+  specStale?: boolean;
+  specNeeds?: SpecWant | null;
 }
 
 /** O2e: what a frame's eye waits for (layout.ts and scene/figure.ts fill it; core.ts makes it in steps). */
@@ -92,6 +103,15 @@ export interface EyeLayoutOptions {
   /** Only what is kept (eyeFold.ts); what is missing goes to `PlotLayout.eyeNeeds` (the data core's frames). Default:
    * made at once (exports, tests, the page's direct drawing). */
   eyeAsync?: boolean;
+}
+
+/** N7a: a trace's sample rate (1 / its mean step), 0 when it has fewer than two samples. */
+function sampleRateOf(tr: ResolvedTrace): number {
+  const a = traceAxis(tr);
+  if (a.kind === 'uniform') return a.dt > 0 ? 1 / a.dt : 0;
+  const x = a.values;
+  const n = x.length;
+  return n > 1 && x[n - 1] > x[0] ? (n - 1) / (x[n - 1] - x[0]) : 0;
 }
 
 /**
@@ -313,8 +333,9 @@ export function computePlotLayout(
   const isHistogram = figure.mode === 'histogram';
   const isEye = figure.mode === 'eye';
   const isXY = figure.mode === 'xy';
-  // Histogram and Eye draw the first trace of their subplot: put the chosen one first (F15).
-  if (isHistogram || isEye) {
+  const isSpec = figure.mode === 'spectrogram';
+  // Histogram, Eye and Spectrogram draw the first trace of their subplot: put the chosen one first (F15).
+  if (isHistogram || isEye || isSpec) {
     const pick = pickModeTrace(visible, figure);
     if (pick && pick !== visible[0]) visible = [pick, ...visible.filter((t) => t !== pick)];
   }
@@ -326,7 +347,7 @@ export function computePlotLayout(
     const analogTraces = visible.filter((t) => t.kind === 'analog');
     if (digitalTraces.length > 0) groups.set(0, digitalTraces);
     if (analogTraces.length > 0) groups.set(digitalTraces.length > 0 ? 1 : 0, analogTraces);
-  } else if (figure.subplotMode === 'stacked' && !isHistogram && !isEye && !isXY) {
+  } else if (figure.subplotMode === 'stacked' && !isHistogram && !isEye && !isXY && !isSpec) {
     for (const tr of visible) {
       const idx = tr.config.subplot;
       const list = groups.get(idx) ?? [];
@@ -354,6 +375,7 @@ export function computePlotLayout(
   const hasRightAxis =
     !isHistogram &&
     !isEye &&
+    !isSpec &&
     orderedKeys.some((k) =>
       (groups.get(k) ?? []).some((t) => t.kind === 'analog' && t.config.yAxis === 'right')
     );
@@ -372,7 +394,8 @@ export function computePlotLayout(
   const marginLeft = hasDigitalSubplot
     ? 108
     : (showYLabel ? 26 : 6) + (showYTicks ? 48 : 10);
-  const marginRight = hasRightAxis ? (showYLabel ? 26 : 6) + (showYTicks ? 48 : 10) : 24;
+  // N7a: Spectrogram mode keeps room for its colour bar (scene/displaySpec.ts).
+  const marginRight = hasRightAxis ? (showYLabel ? 26 : 6) + (showYTicks ? 48 : 10) : isSpec ? 64 : 24;
   const marginTop = figure.title ? 46 : figure.legendPos === 'outside-top' && figure.showLegend ? 38 : 20;
   const marginBottom = (showXLabel ? 24 : 6) + (showXTicks ? 28 : 10);
 
@@ -527,6 +550,15 @@ export function computePlotLayout(
         yLMin = fold.yMin;
         yLMax = fold.yMax;
       }
+    } else if (isSpec && subTraces.length > 0) {
+      // N7a: frequency from 0 (log: one bin) to half the sample rate.
+      const fs = sampleRateOf(subTraces[0]);
+      const seg = figure.spectrogram?.segment ?? SPECTROGRAM_CONFIG_DEFAULTS.segment;
+      const yLogSpec = (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log';
+      if (fs > 0) {
+        yLMin = yLogSpec ? fs / seg : 0;
+        yLMax = fs / 2;
+      }
     } else if (!isDig) {
       const xyXId = isXY ? (figure.xyXTraceId ?? subTraces[0]?.config.id) : null;
       const isFullXRange = !figure.xLim && !homeXResolved;
@@ -586,7 +618,7 @@ export function computePlotLayout(
     }
 
     const leftPad =
-      explicitYL || isHistogram || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : AUTO_Y_PAD;
+      explicitYL || isHistogram || isSpec || figure.mode === 'bar' || figure.mode === 'stem' ? 0 : AUTO_Y_PAD;
     const yLeftLog = (subCfg?.yLeftScale ?? figure.yLeftScale) === 'log' && !isDig && !isHistogram;
     const yRemap =
       sIdx === 0 &&
@@ -614,6 +646,8 @@ export function computePlotLayout(
       ? figure.histogram.density
         ? 'Probability Density'
         : 'Count'
+      : isSpec
+        ? 'Frequency [Hz]'
       : subCfg?.yLeftLabel
         ? subCfg.yLeftLabel
         : orderedKeys.length === 1 && figure.yLeftLabel
@@ -704,6 +738,24 @@ export function computePlotLayout(
     });
   }
 
+  // N7a: the spectrogram of the view at the lane's size (kept, made now, or the last one while the core makes it).
+  let cachedSpectrogram: SpecMade | null = null;
+  let specNeeds: SpecWant | null = null;
+  let specStale = false;
+  const specLane = isSpec ? subplots.find((sp) => sp.kind === 'analog' && sp.traces.length > 0) : undefined;
+  if (specLane && specLane.traces[0].kind === 'analog') {
+    const yl = specLane.yLeft;
+    const want = specWant(specLane.traces[0], figure.spectrogram, xDomain.min, xDomain.max, yl.min, yl.max, yl.log, Math.min(SPEC_MAX_COLS, specLane.width), Math.min(SPEC_MAX_ROWS, specLane.height));
+    cachedSpectrogram = cachedSpectrogramOf(want);
+    if (!cachedSpectrogram) {
+      if (opts.eyeAsync) {
+        specNeeds = want;
+        cachedSpectrogram = lastSpectrogram(specLane.traces[0].config.id);
+        specStale = !!cachedSpectrogram;
+      } else cachedSpectrogram = sameViewSpectrogram(want) ?? spectrogramNow(want);
+    }
+  }
+
   return {
     width,
     height,
@@ -722,5 +774,6 @@ export function computePlotLayout(
     cachedEye,
     cachedMiniFft,
     ...(eyeNeeds ? { eyeNeeds } : {}),
+    ...(isSpec ? { isSpectrogram: true, cachedSpectrogram, ...(specStale ? { specStale } : {}), ...(specNeeds ? { specNeeds } : {}) } : {}),
   };
 }

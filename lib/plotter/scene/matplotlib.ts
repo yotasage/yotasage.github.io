@@ -30,6 +30,8 @@ import {
   strideFor,
   timeLanes,
 } from './code';
+import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
+import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneAxis, SceneFigure, SceneSeries, SceneSubplot } from './figure';
 
@@ -339,6 +341,14 @@ function eye(S: Script, s: SceneSubplot): void {
   } else if (e.metrics && e.threshold !== null) {
     S.push(`${ax}.axhline(${num(e.threshold)}, color=${pyColour(f.theme.muted, '#64748b')}, lw=${pt(1)}, ls=(0, (4, 4)), alpha=0.7)`);
   }
+}
+
+/** N7a: the spectrogram from the samples (specCode.ts). */
+function spectrogram(S: Script, s: SceneSubplot): void {
+  const sg = s.spectrogram;
+  const y = sg ? S.col(sg.series) : null;
+  if (!sg?.made || !y) return;
+  S.push(...spectrogramPy(S.axOf(s), y, sg.made, sg.unitLabel, { x: s.x + s.width + SPEC_BAR_GAP, y: s.y, w: SPEC_BAR_W, h: s.height }));
 }
 
 function xy(S: Script, s: SceneSubplot): void {
@@ -692,6 +702,7 @@ export function matplotlibScript(ef: ExportFigure, dataFile = 'plotter_data.csv'
       fitLines(S, s);
     } else if (s.content === 'histogram') histogram(S, s);
     else if (s.content === 'eye') eye(S, s);
+    else if (s.content === 'spectrogram') spectrogram(S, s);
     else if (s.content === 'xy') xy(S, s);
     else if (s.content === 'digital') digital(S, s);
     else if (s.content === 'inset') inset(S, s);

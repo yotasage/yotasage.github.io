@@ -12,6 +12,7 @@ import { shownColor } from '../traceStyle';
 import type { MarkerShape } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
+import { spectrogramItems } from './displaySpec';
 import { type SceneFigure, type SceneFont, type SceneSeries, type SceneSubplot, fontCss } from './figure';
 
 /** Shared by every X-Y lane (its visited map is reused). */
@@ -32,6 +33,7 @@ export function subplotContent(fig: SceneFigure, s: SceneSubplot, out: DisplayIt
     refLineItems(fig, s, items);
     if (s.content === 'histogram') histogramItems(fig, s, items);
     else if (s.content === 'eye') eyeItems(fig, s, items);
+    else if (s.content === 'spectrogram') spectrogramItems(fig, s, items);
     else if (s.content === 'xy') xyItems(fig, s, items);
     else if (s.content === 'series') {
       fillItems(fig, s, items);

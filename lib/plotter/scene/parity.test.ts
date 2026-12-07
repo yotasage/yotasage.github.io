@@ -152,6 +152,7 @@ const ROWS: Record<ParityFeature, Row> = {
     own: { png: (w) => [...walkItems(w.list.items)].some((it) => it.k === 'image') && /MASK (PASS|FAIL)/.test(textOf(w)), svg: (w) => w.svg.includes('href="data:image/png;base64,') && /MASK (PASS|FAIL)/.test(w.svg), pdf: (w, b) => count(w.pdf, / Do /g) > count(b.pdf, / Do /g) },
     marks: { tikz: tex('colormap={eye}'), python: (w, b) => py('np.histogram2d(')(w, b) && w.py.includes('MASK ') },
   },
+  spectrogram: { with: () => fig(fx('line'), { mode: 'spectrogram', spectrogram: { window: 'hann', segment: 32, overlap: 0.5, scale: 'dB', fullScale: null, reduce: 'max', palette: 'magma', range: null } }), base: () => hideAll(fig(fx('line'), { mode: 'spectrogram' })), marks: { tikz: tex('colormap={spec}'), python: py('.pcolormesh(ts, fq[keep]') } },
   eyeUniform: { with: () => fx('eye-uniform'), base: () => hideAll(fx('eye-uniform')), marks: { tikz: tex('\\addplot'), python: py('LineCollection(segs') } },
   miniFft: { with: () => fx('mini-fft'), base: () => fig(fx('mini-fft'), { miniFft: { enabled: false, window: 'full' } }), marks: { tikz: tex('FFT Peak'), python: py('fx, fy = np.array(') } },
   fills: {

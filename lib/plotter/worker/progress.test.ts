@@ -83,6 +83,8 @@ const KINDS: Array<{ name: string; key: Omit<AnalysisKey, 'dataRev'>; ref?: bool
   { name: 'alignEdge', key: { kind: 'alignEdge', traceId: 'a', refTraceId: 'b', range: null, params: { align: { edge: 'rising', threshold: { kind: 'auto' } } } }, ref: true },
   { name: 'alignXcorr', key: { kind: 'alignXcorr', traceId: 'a', refTraceId: 'b', range: null }, ref: true },
   { name: 'alignXcorr in a window', key: { kind: 'alignXcorr', traceId: 'a', refTraceId: 'b', range: [0.05, 0.2] }, ref: true },
+  { name: 'spectrogram', key: { kind: 'spectrogram', traceId: 'a', range: null, params: { spectrogram: { segment: 1024, overlap: 0.5, cols: 800, rows: 400 } } } },
+  { name: 'harmonics', key: { kind: 'harmonics', traceId: 'a', range: null, params: { harmonics: {} } } },
 ] as never;
 
 test('O3: every analysis kind reports a share done that never goes back, rises with the work done and reaches 85 % or more', (t) => {

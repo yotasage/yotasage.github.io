@@ -137,7 +137,7 @@ Details are in [milestones.md](milestones.md) (S, B, P) and [milestones-2.md](mi
 | N4 | Compare and align captures; cross-correlation and H(f) (BL215) | Done. N4a (notes-N4.md: jobs `alignEdge`, `alignXcorr`; formulas `xcorr`, `tfmag`, `tfphase`, `tfcoh`); N4b done (the Align dialog, Reset, the difference that follows, own-X results in a lane of their own; `ui-align.mjs`); N4c done (every edge pair's median, same or opposite slope, the one-capture note; the owner's C3/C4 skew) |
 | N5 | Several traces in Histogram and Eye (BL219) | Not started |
 | N6 | Bode gain and phase margins (BL222) | **Done** (notes-N6.md: Measurements › Margins on Bode data: GM/PM tiles, chips and cursors at the crossovers; analytic loops within 0.003 dB and 0.002°) |
-| N7 | Spectrogram and harmonic table (BL213) | Not started |
+| N7 | Spectrogram and harmonic table (BL213) | N7a done (engine: STFT raster, mode, exports, harmonic table; notes-N7.md) |
 | N8 | Error bars and ±σ bands (BL214) | Not started |
 | N9a–b | Density view and GPU eye persistence | Not started |
 | N10 | Protocol packet table (BL216) | **Done** (notes-N10.md: the dock's Packets tab lists every enabled decoder's frames with time, protocol, address/ID, data, ASCII and flags, from the data core in pages, virtualised (100 000 frames, scroll p95 5.7 ms a frame), search and protocol filters; a row click or Enter zooms to the frame, a click on a frame on the plot selects its row; CAN frames decoded whole with CRC; harness areas packets, packetsnb, packetsbig) |
