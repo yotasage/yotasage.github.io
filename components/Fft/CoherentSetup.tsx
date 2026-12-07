@@ -79,6 +79,20 @@ function useDelayed(on: boolean, ms: number): boolean {
   return on && shown;
 }
 
+/** `value` once it has stayed the same for `ms` (at once when `ms` ≤ 0). */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    if (ms <= 0) {
+      setSettled(value);
+      return undefined;
+    }
+    const id = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(id);
+  }, [value, ms]);
+  return ms <= 0 ? value : settled;
+}
+
 function lockValue(s: Coherent, lock: CoherentLock): number {
   return lock === 'm' ? s.m : lock === 'n' ? s.n : lock === 'bin' ? s.binWidthHz : s.spanS;
 }
@@ -136,9 +150,15 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   const [maxNText, setMaxNText] = useState(String(defaultMaxN));
   const maxNParsed = parseSi(maxNText);
   const maxN = maxNParsed !== null && maxNParsed >= 16 ? Math.min(MAX_FFT_N, available, Math.floor(maxNParsed)) : defaultMaxN;
+  // Typed f0 and largest N count once typing pauses: each new setup starts an FFT of up to 2^20 points.
+  const f0Settled = useSettled(f0, f0Text === '' ? 0 : TYPE_PAUSE_MS);
+  const maxNSettled = useSettled(maxN, TYPE_PAUSE_MS);
   const opts = useMemo<CoherentOptions | null>(
-    () => (f0 && f0 > 0 && fs > 0 ? { fs, f0, primeOnly, maxN, tol: setup.conventions.coherenceTol } : null),
-    [fs, f0, primeOnly, maxN, setup.conventions.coherenceTol],
+    () =>
+      f0Settled && f0Settled > 0 && fs > 0
+        ? { fs, f0: f0Settled, primeOnly, maxN: maxNSettled, tol: setup.conventions.coherenceTol }
+        : null,
+    [fs, f0Settled, primeOnly, maxNSettled, setup.conventions.coherenceTol],
   );
 
   // --- the setup chosen ----------------------------------------------------------------------------------------------

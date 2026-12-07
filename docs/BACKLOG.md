@@ -1,6 +1,6 @@
 # Backlog
 
-Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL227**). When a row is
+Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL229**). When a row is
 scheduled it moves into the tool's plan (for the PCB viewer: [pcb-viewer/plan.md](pcb-viewer/plan.md); for the resistor
 lookup: [resistor/plan.md](resistor/plan.md); for the Smith chart: [smith-chart/plan.md](smith-chart/plan.md); for the
 EM simulation: [em-sim/plan.md](em-sim/plan.md); for the Python playground: [python/plan.md](python/plan.md); for the
@@ -23,7 +23,7 @@ done the row is removed and recorded there too.
 | [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 20 |
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, other tools | 14 |
 | [backlog/python.md](backlog/python.md) | Python playground | 2 |
-| [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL225; BL224 done) | 2 |
+| [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL225, BL228; BL224 and BL227 done) | 3 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |
 
-Total open items: **175**.
+Total open items: **176**.
