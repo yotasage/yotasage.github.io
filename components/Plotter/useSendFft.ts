@@ -40,6 +40,18 @@ interface SendDeps {
 }
 
 type Span = [number | null, number | null];
+
+/**
+ * O1e, the Advanced dialog's other choices: one trace, several (`ids` in order, the first the time base) or a
+ * differential pair (`ids` = [P, N]); `replace`: the FFT tool replaces its last received dataset (kept for the
+ * session by the dialog).
+ */
+export interface SendMulti {
+  mode: 'one' | 'several' | 'pair';
+  ids: string[];
+  replace: boolean;
+}
+const NONE: readonly string[] = [];
 const session = () => (typeof window === 'undefined' ? null : (() => { try { return window.sessionStorage; } catch { return null; } })());
 const TIP: Record<SendRange, 'plotter.send.tipView' | 'plotter.send.tipAll' | 'plotter.send.tipAb' | 'plotter.send.tipTyped'> = {
   view: 'plotter.send.tipView',
@@ -52,18 +64,19 @@ const TIP: Record<SendRange, 'plotter.send.tipView' | 'plotter.send.tipAll' | 'p
  * The core's plan of a send (`sendPlan`: samples, rate, ends, bytes), asked once the inputs have rested 120 ms (two
  * binary searches in the core, cached by the key); `ready` once the plan of the current inputs is in.
  */
-function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span, reduceTo: number | null, rate: number | null, on: boolean) {
+function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span, reduceTo: number | null, rate: number | null, on: boolean, others: readonly string[] = NONE) {
   const [plan, setPlan] = useState<{ key: string; v: SendPlan | null } | null>(null);
   const traceId = on ? trace?.config.id ?? null : null;
   const datasetId = trace?.config.datasetId ?? '';
   const [lo, hi] = span;
-  const key = traceId ? `${traceId}|${lo}|${hi}|${reduceTo}|${rate}|${trace?.length ?? 0}` : '';
+  const ot = others.join('');
+  const key = traceId ? `${traceId}|${lo}|${hi}|${reduceTo}|${rate}|${trace?.length ?? 0}|${ot}` : '';
   useEffect(() => {
     if (!traceId) return;
     let job: { cancel: () => void } | null = null;
     let live = true;
     const timer = window.setTimeout(() => {
-      const send = reduceTo !== null || rate !== null ? { reduceTo, rate } : undefined;
+      const send = ot ? { reduceTo, rate, others: ot.split('') } : reduceTo !== null || rate !== null ? { reduceTo, rate } : undefined;
       const j = plotHost.analyse({ kind: 'sendPlan', traceId, range: lo === null && hi === null ? null : [lo, hi], params: send ? { send } : undefined }, datasetId);
       job = j;
       j.result.then((v) => live && setPlan({ key, v: v as SendPlan | null }), () => live && setPlan({ key, v: null }));
@@ -73,7 +86,7 @@ function useSendPlan(plotHost: PlotHostLink, trace: PageTrace | null, span: Span
       window.clearTimeout(timer);
       job?.cancel();
     };
-  }, [plotHost, traceId, datasetId, lo, hi, reduceTo, rate, key]);
+  }, [plotHost, traceId, datasetId, lo, hi, reduceTo, rate, ot, key]);
   return { plan: plan?.key === key ? plan.v : null, ready: plan?.key === key };
 }
 
@@ -114,11 +127,15 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<SendChoice>(DEFAULT_SEND_CHOICE);
   const [draftTraceId, setDraftTraceId] = useState<string | null>(null);
-  const draftTrace = candidates.find((tr) => tr.config.id === draftTraceId) ?? defaultTrace;
+  const [multi, setMulti] = useState<SendMulti>({ mode: 'one', ids: [], replace: false });
+  // O1e: several traces or a pair: the first (P) is the time base, the others go as columns (only visible analog ones).
+  const multiIds = useMemo(() => (multi.mode === 'one' ? NONE : multi.ids.filter((id) => candidates.some((tr) => tr.config.id === id))), [multi, candidates]);
+  const draftTrace = candidates.find((tr) => tr.config.id === (multiIds[0] ?? draftTraceId)) ?? defaultTrace;
+  const others = multiIds.length > 1 ? multiIds.slice(1) : NONE;
   const checked = useMemo(() => checkSendChoice(draft, ctx), [draft, ctx]);
-  const draftPlan = useSendPlan(plotHost, draftTrace, checked.span, checked.reduceTo, checked.resampleRate, open);
+  const draftPlan = useSendPlan(plotHost, draftTrace, checked.span, checked.reduceTo, checked.resampleRate, open, others);
   // The draft's every-sample plan: the average rate the rate field offers and the count a reduction starts from.
-  const basePlan = useSendPlan(plotHost, draftTrace, checked.span, null, null, open);
+  const basePlan = useSendPlan(plotHost, draftTrace, checked.span, null, null, open, others);
 
   const name = defaultTrace?.config.label ?? '';
   const quickParams = sendSummaryParams(name, quickPlan.plan, xUnit, fmt);
@@ -136,7 +153,7 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
   );
 
   const send = useCallback(
-    async (tr: PageTrace, c: CheckedSend) => {
+    async (tr: PageTrace, c: CheckedSend, more: readonly string[] = NONE, pair = false, replace = false) => {
       // The relay worker clones the samples for the channel and IndexedDB, off this page's main thread (O1d-1).
       // Its code arrives on the first send (P5c), beside the core's copy; a failed load is asked for again next time.
       const linkP = (senderRef.current ??= loadSender().then((m) => m.makeSender()));
@@ -146,9 +163,9 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
       probe.catch(() => undefined);
       const id = tr.config.id;
       const rg = c.span;
-      const opts = c.reduceTo !== null || c.resampleRate !== null ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate } } : undefined;
+      const opts = more.length ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate, others: more.slice() } } : c.reduceTo !== null || c.resampleRate !== null ? { send: { reduceTo: c.reduceTo, rate: c.resampleRate } } : undefined;
       const [build, pl] = await Promise.all([
-        plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) })),
+        plotHost.fftHandoff(id, rg, xUnit, c.reduceTo, c.resampleRate, more.slice(), pair).catch((err: unknown): FftHandoffBuild => ({ ok: false, count: 0, sampleRateHz: 1, error: err instanceof Error ? err.message : String(err) })),
         plotHost.analyse({ kind: 'sendPlan', traceId: id, range: rg[0] === null && rg[1] === null ? null : rg, params: opts }, tr.config.datasetId).result.catch(() => null) as Promise<SendPlan | null>,
       ]);
       let link: SendLink;
@@ -159,7 +176,7 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
         return;
       }
       // The rest (the payload's info, the send, the toast) is in fftSender.ts, loaded with the sender (P5c).
-      await (await loadSender()).deliver(link, { build, plan: pl, probe, trace: tr.config.label, range: c.range, span: rg, xUnit, t, fmt, pushToast, setParseError });
+      await (await loadSender()).deliver(link, { build, plan: pl, probe, trace: tr.config.label, range: c.range, span: rg, xUnit, t, fmt, pushToast, setParseError, replace });
     },
     [plotHost, xUnit, setParseError, pushToast, t, fmt]
   );
@@ -196,8 +213,8 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
     setOpen(false);
     setChoice(draft);
     saveSendChoice(session(), draft);
-    void send(draftTrace, checked);
-  }, [draftTrace, checked, draft, send]);
+    void send(draftTrace, checked, others, multi.mode === 'pair', multi.replace);
+  }, [draftTrace, checked, draft, send, others, multi]);
 
   /** The Quick item's words for a trace (the context menu's trace under the pointer), else for the active one. */
   const quickLabelFor = useCallback(
@@ -223,6 +240,9 @@ export function useSendFft({ plotHost, figure, cursors, resolvedTraces, activeTr
     candidates,
     trace: draftTrace,
     setTraceId: setDraftTraceId,
+    multi,
+    setMulti,
+    multiOk: multi.mode === 'one' || (multiIds.length >= 2 && (multi.mode !== 'pair' || multiIds[0] !== multiIds[1])),
     draft,
     edit: useCallback((patch: Partial<SendChoice>) => setDraft((d) => ({ ...d, ...patch })), []),
     checked,

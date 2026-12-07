@@ -13,11 +13,12 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { parseTextDataset, parseUploadedFile } from '../../lib/fft/data/parsers';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
-import { checkHandoffPayload, listenFftHandoff, scanHandoffSteps, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
+import { checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../lib/waveforms/fftChannel';
 import { takeHandoff } from '../../lib/waveforms/handoffStore';
 import { countText } from '../../lib/plotter/sendFft';
-import { datasetFromHandoff, handoffNote, pause, type HandoffNote } from '../../lib/fft/data/handoff';
-import { runAnalysisAsync } from '../../lib/fft/worker/client';
+import { datasetFromHandoff, handoffNote, keepReceived, pause, type HandoffNote } from '../../lib/fft/data/handoff';
+import { adoptDataset, listenInWorker, runAnalysisAsync } from '../../lib/fft/worker/client';
+import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import {
   decodeSettingsHash,
   deleteUserPreset,
@@ -104,16 +105,38 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     analyzeDataset(initialDs, defaultSignalFor(initialDs), defaultSetupFor(initialDs)),
   );
 
-  // The trace the plotter sent last, shown above the workbench with where it came from (O1b).
-  const [received, setReceived] = useState<HandoffNote | null>(null);
+  // The trace(s) the plotter sent last, shown above the workbench with where they came from (O1b; O1e: several).
+  const [received, setReceived] = useState<(HandoffNote & { dropped: number }) | null>(null);
   const [reading, setReading] = useState<string | null>(null);
+  /** Sends received since the page opened (the harness's `data-sends`). */
+  const [sends, setSends] = useState(0);
   const recvRef = useRef(0);
-  // Every sample is scanned (finite, min and max) in slices, so 10 M samples never hold the page (O1d-1).
+  const datasetsRef = useRef(datasets);
+  datasetsRef.current = datasets;
+  // O1e: every send adds a dataset (named after its traces and range); `replace` replaces the one received last.
+  // Received datasets are kept within the byte budget, the oldest dropped first (the note says how many).
+  const addReceived = useCallback((p: CheckedHandoff, scans: ColumnScan[], key: number | null) => {
+    setReading(null);
+    const ds = datasetFromHandoff(p, scans);
+    if (key !== null) adoptDataset(ds, key);
+    const r = keepReceived(datasetsRef.current, ds, p.replace, MAX_ARRAY_BYTES);
+    const ids = new Set(r.next.map((d) => d.id));
+    datasetsRef.current = r.next;
+    setDatasets(r.next);
+    setCompareIds((prev) => [ds.id, ...prev.filter((id) => ids.has(id))]);
+    setActiveId(ds.id);
+    setActivePresetId(null);
+    setSignal(defaultSignalFor(ds));
+    setSetup(defaultSetupFor(ds));
+    setReceived({ ...handoffNote(p), dropped: r.dropped });
+    setSends((n) => n + 1);
+  }, []);
+  // Without a worker the page receives itself: every sample is scanned (finite, min and max) in slices (O1d-1).
   const receiveHandoff = useCallback(async (p: CheckedHandoff) => {
     const token = ++recvRef.current;
     performance.mark?.('fft-handoff-receive');
-    setReading(countText(p.samples.length));
-    const g = scanHandoffSteps(p.samples);
+    setReading(countText(p.samples.length * p.columns.length));
+    const g = scanColumnsSteps(p);
     let r = g.next();
     while (!r.done) {
       await pause();
@@ -125,14 +148,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       setParseError(t('fft.received.bad'));
       return;
     }
-    const ds = datasetFromHandoff(p, r.value);
-    setDatasets((prev) => [ds, ...prev.filter((d) => !d.id.startsWith('handoff-'))]);
-    setCompareIds((prev) => [ds.id, ...prev.filter((id) => !id.startsWith('handoff-'))]);
-    setActiveId(ds.id);
-    setActivePresetId(null);
-    setSignal(defaultSignalFor(ds));
-    setSetup(defaultSetupFor(ds));
-    setReceived(handoffNote(p));
+    addReceived(p, r.value, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -157,11 +173,29 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     }
     // A trace from the plotter (O1b, O1d-1): the send stored in IndexedDB under the URL's id when the plotter opened
     // this tab, then the channel, on which an FFT tab already open receives every later send
-    // (lib/waveforms/fftChannel.ts). Each replaces the last one received.
+    // (lib/waveforms/fftChannel.ts). O1e: both are taken by the analysis worker, so the clone of a large send is undone
+    // there and the page gets its own copy moved to it; without a worker the page takes them itself. Each send adds a
+    // dataset.
     const token = new URLSearchParams(window.location.search).get('handoff');
     const id = token && /^[A-Za-z0-9_-]{1,64}$/.test(token) && token !== '1' ? token : null;
+    if (id) performance.mark?.('fft-handoff-receive');
+    const inWorker = listenInWorker(
+      {
+        reading: (n) => {
+          performance.mark?.('fft-handoff-receive');
+          setReading(countText(n));
+        },
+        done: (p, scans, key) => addReceived(p, scans, key),
+        bad: () => {
+          setReading(null);
+          setParseError(t('fft.received.bad'));
+        },
+      },
+      !!token,
+      id,
+    );
+    if (inWorker) return undefined;
     if (id) {
-      performance.mark?.('fft-handoff-receive');
       void takeHandoff(id).then((raw) => {
         const p = raw ? checkHandoffPayload(raw) : null;
         if (p) void receiveHandoff(p);
@@ -375,6 +409,11 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       data-tone-dbv={result.tone.dbv}
       data-df={result.spectrum.df}
       data-ms={Math.round(result.computeMs)}
+      data-kind={signal.kind}
+      data-cm={result.timePlot.cm ? '1' : '0'}
+      data-received={datasets.filter((d) => d.id.startsWith('handoff-')).length}
+      data-sends={sends}
+      data-active={activeDs?.name ?? ''}
     >
       {received && workspace === 'analyzer' && (
         <div className={styles.receivedBanner} role="status" data-testid="fft-received">
@@ -384,6 +423,10 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
             what: t(`fft.received.${received.kind}`, received.params),
           })}
           {received.filled && ` (${t('fft.received.filled', { n: received.filled })})`}
+          {received.names.length > 0 && ` ${t('fft.received.columns', { names: received.names.join(', ') })}`}
+          {received.pair && ` ${t('fft.received.pair', received.pair)}`}
+          {received.mapped && ` ${t(received.mapped.filtered ? 'fft.received.mappedFiltered' : 'fft.received.mapped', { n: received.mapped.n, first: received.mapped.first })}`}
+          {received.dropped > 0 && ` ${t('fft.received.dropped', { n: String(received.dropped) })}`}
         </div>
       )}
       {reading && workspace === 'analyzer' && (

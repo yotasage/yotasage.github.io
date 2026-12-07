@@ -6,7 +6,13 @@ import type {
   WorkerAnalyzeRequest,
   WorkerAnalyzeResponse,
   WorkerErrorResponse,
+  WorkerHandoffMessage,
+  WorkerListenRequest,
 } from './dspWorker';
+import type { CheckedHandoff, ColumnScan } from '../../waveforms/fftChannel';
+
+/** dspWorker.ts's `NOT_HELD` (not imported, so the page does not load the worker's modules). */
+const NOT_HELD = 'Dataset not held by the worker';
 
 let workerInstance: Worker | null = null;
 let workerFailed = false;
@@ -33,8 +39,16 @@ function useKey(key: number): boolean {
 
 const pending = new Map<
   number,
-  { resolve: (res: AnalysisResult) => void; reject: (err: Error) => void }
+  { resolve: (res: AnalysisResult) => void; reject: (err: Error) => void; retry?: () => void }
 >();
+
+/** The page's half of the sends the worker receives (O1e, dspWorker.ts `listen`). */
+export interface HandoffReceiver {
+  reading(samples: number): void;
+  done(p: CheckedHandoff, scans: ColumnScan[], key: number): void;
+  bad(): void;
+}
+let receiver: HandoffReceiver | null = null;
 
 function getWorker(): Worker | null {
   if (typeof window === 'undefined' || typeof Worker === 'undefined' || workerFailed) {
@@ -44,10 +58,24 @@ function getWorker(): Worker | null {
   try {
     // @ts-expect-error -- tsconfig uses module: node16 which flags import.meta.url; Next.js bundles module workers
     const w = new Worker(new URL('./dspWorker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (ev: MessageEvent<WorkerAnalyzeResponse | WorkerErrorResponse>) => {
+    w.onmessage = (ev: MessageEvent<WorkerAnalyzeResponse | WorkerErrorResponse | WorkerHandoffMessage>) => {
       const msg = ev.data;
+      if ('kind' in msg) {
+        if (!receiver) return;
+        if (msg.phase === 'reading') receiver.reading(msg.samples);
+        else if (msg.phase === 'done') receiver.done(msg.p, msg.scans, msg.key);
+        else receiver.bad();
+        return;
+      }
       const entry = pending.get(msg.id);
       if (!entry) return;
+      if (msg.ok !== true && msg.error === NOT_HELD && entry.retry) {
+        // The worker dropped the dataset (its order of use differed from this mirror's): send it once more.
+        const retry = entry.retry;
+        entry.retry = undefined;
+        retry();
+        return;
+      }
       pending.delete(msg.id);
       if (msg.ok === true) {
         entry.resolve(msg.result);
@@ -88,7 +116,6 @@ export async function runAnalysisAsync(
   }
   const id = ++reqSeq;
   return new Promise<AnalysisResult>((resolve, reject) => {
-    pending.set(id, { resolve, reject });
     let key = datasetKeys.get(dataset);
     if (key === undefined) {
       key = ++keySeq;
@@ -96,6 +123,17 @@ export async function runAnalysisAsync(
     }
     const has = useKey(key);
     const req: WorkerAnalyzeRequest = { id, kind: 'analyze', key, dataset: has ? null : dataset, signal, setup };
+    const k0 = key;
+    pending.set(id, {
+      resolve,
+      reject,
+      retry: has
+        ? () => {
+            useKey(k0);
+            w.postMessage({ ...req, dataset });
+          }
+        : undefined,
+    });
     try {
       w.postMessage(req);
     } catch {
@@ -109,6 +147,30 @@ export async function runAnalysisAsync(
       }
     }
   });
+}
+
+/**
+ * Receives the plotter's sends in the worker (O1e): the structured clone of a large send is undone there, not on the
+ * page, and the worker keeps the dataset under its own key while the page gets a copy moved to it (`receiver.done`).
+ * `take`: the URL's stored send. False without a worker (the page then listens itself).
+ */
+export function listenInWorker(r: HandoffReceiver, hello: boolean, take: string | null): boolean {
+  const w = getWorker();
+  if (!w) return false;
+  receiver = r;
+  const req: WorkerListenRequest = { kind: 'listen', hello, take };
+  try {
+    w.postMessage(req);
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** A dataset the worker already holds under `key` (one it received): requests then name it only. */
+export function adoptDataset(ds: ParsedDataset, key: number): void {
+  datasetKeys.set(ds, key);
+  useKey(key);
 }
 
 export function terminateFftWorker(): void {

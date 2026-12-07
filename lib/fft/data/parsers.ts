@@ -1,6 +1,7 @@
 // Strict, zero-dependency file parsers for CSV/TSV text, NumPy .npy, WAV audio, and SPICE .raw.
 // Enforces security.md P3 caps (no object/pickle .npy, shape-vs-byte-length validation, typed errors).
 
+import { pairByPolarity } from '../../waveforms/diffPair';
 import type { ColumnInfo, ParsedDataset, SignalDef, SignalKind } from '../types';
 import { analyseTimeGrid } from './timegrid';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
@@ -80,33 +81,9 @@ export function detectDifferentialPair(
   const candidates = columns.filter((c) => c.index !== timeCol && c.kind !== 'text');
   if (candidates.length < 2) return null;
 
-  const normalizeKey = (name: string): { stem: string; polarity: 'p' | 'n' | null } => {
-    const s = name.trim().toLowerCase();
-    // Match V(outp) / V(out+) / out_p / outp / vop
-    const inner = /^v\((.+)\)$/.exec(s)?.[1] ?? s;
-    const plusMatch = /^(.+?)(?:[_\-.]?(?:p|pos|plus|\+))$/.exec(inner);
-    if (plusMatch) return { stem: plusMatch[1], polarity: 'p' };
-    const minusMatch = /^(.+?)(?:[_\-.]?(?:n|neg|minus|-))$/.exec(inner);
-    if (minusMatch) return { stem: minusMatch[1], polarity: 'n' };
-    return { stem: inner, polarity: null };
-  };
-
-  const posMap = new Map<string, number>();
-  const negMap = new Map<string, number>();
-  for (const col of candidates) {
-    const { stem, polarity } = normalizeKey(col.name);
-    if (!stem) continue;
-    if (polarity === 'p' && !posMap.has(stem)) posMap.set(stem, col.index);
-    if (polarity === 'n' && !negMap.has(stem)) negMap.set(stem, col.index);
-  }
-
-  for (const [stem, colA] of posMap.entries()) {
-    const colB = negMap.get(stem);
-    if (colB !== undefined && colB !== colA) {
-      return { colA, colB };
-    }
-  }
-  return null;
+  // The rule is shared with the plotter's Send to FFT dialog (lib/waveforms/diffPair.ts, O1e).
+  const pair = pairByPolarity(candidates.map((c) => c.name));
+  return pair ? { colA: candidates[pair.p].index, colB: candidates[pair.n].index } : null;
 }
 
 /** Builds column statistics and chooses smart defaults for time, signal A, signal B, and fs. */

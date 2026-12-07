@@ -1,7 +1,7 @@
-# Plotter: module map: Send to FFT (O1b, O1d-1, O1d-2)
+# Plotter: module map: Send to FFT (O1b, O1d-1, O1d-2, O1e)
 
 Part of the page module map ([modules-page.md](modules-page.md)); the lib side of Send to FFT (O1 items 5–7), kept
-here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](notes-O1.md) (O1b, O1d-1).
+here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](notes-O1.md) (O1d-1, O1d-2, O1e) and [notes-O1-abc.md](notes-O1-abc.md) (O1b).
 
 - [lib/waveforms/handoff.ts](../../lib/waveforms/handoff.ts) (shared with the FFT tool): the payload (version 2:
   `samples` a Float32Array or Float64Array, `sampleRateHz`, `reduction` none | decimated ×k | resampled (+ ×k),
@@ -9,7 +9,17 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
   `secondsPerXUnit`, `HandoffSource` and `fftHandoffSteps` (sliced: every sample of the range copied at its stored
   precision in steps of 2^18, an uneven axis resampled to as many evenly spaced points or to `resampleRate` per X unit
   (`resampledCount`, O1d-2), then `reduceTo` by decimation),
-  `buildFftHandoff` (the same run to the end, for tests and the harness).
+  `buildFftHandoff` (the same run to the end, for tests and the harness). O1e: version 3 (`HANDOFF_VERSION`, version 2
+  still read) adds `more` (further columns, each its own buffer), `names`, `pair`, `mapped`, `filtered`, `replace`;
+  `MAX_HANDOFF_COLUMNS` 8 (handoffBase.ts). `HandoffSource.others` (`HandoffColumn`: values, span, `start`/`step` of a
+  uniform axis, transform, label) and `pair`; `handoffLayout(src)` (no copy, also the core's plan): the X range every
+  trace covers, the first trace's samples in it and per further trace `ColumnLayout` (exact: same step within 1e-6 of
+  a sample over the grid and a whole-sample offset within 1e-4, copied from `q`; else mapped from `lo..hi` by linear
+  interpolation, with Kaiser `taps` at 0.8 × the grid's Nyquist when its rate is higher, evaluated only where read);
+  `reduceTo` decimates every column alike; the budget counts every column.
+- [lib/waveforms/diffPair.ts](../../lib/waveforms/diffPair.ts) (O1e): `polarityOf`, `pairByPolarity` (the FFT tool's
+  `detectDifferentialPair` rule), `guessDiffPair(names)` (by polarity, else consecutive channel numbers, else the
+  first two), for the Advanced dialog without the FFT tool's parsers.
 - [lib/waveforms/decimate.ts](../../lib/waveforms/decimate.ts): decimation with an anti-alias filter. `decimationPlan(n,
   reduceTo)` (the smallest 7-smooth factor k ≥ n / reduceTo, stages largest first and the smallest last),
   `kaiserLowpass` (windowed sinc, Kaiser, 66 dB, odd length, taps sum to 1), `stageFilter` (passband 0.8 × the new
@@ -28,13 +38,16 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
 - [lib/plotter/worker/exportJobs.ts](../../lib/plotter/worker/exportJobs.ts): `sendSpan(tr, range)` (the range's
   `i0..i1` by binary search on a sorted axis), `sendPlanOf(tr, range, reduceTo, resampleRate)` (no copy; the data core's
   analysis kind `sendPlan`, its key's `params.send` = `{ reduceTo, rate }` checked in checkRequest.ts and part of
-  `keyString`), `fftHandoffJob(tr, range, xUnit, reduceTo, resampleRate)`; the request `fftHandoff` carries `reduceTo`
+  `keyString`), `fftHandoffJob(tr, range, xUnit, reduceTo, resampleRate, others, pair)` (O1e: `handoffSource` builds the columns;
+  `params.send.others` and the request's `others`/`pair` are checked in checkRequest.ts, every buffer transferred); the request `fftHandoff` carries `reduceTo`
   (null, or 16 … `MAX_HANDOFF_SAMPLES`) and `resampleRate` (null or > 0) and the
   reply moves the samples' buffer to the page (transfer, no copy).
 - [lib/waveforms/fftChannel.ts](../../lib/waveforms/fftChannel.ts) (shared with the FFT tool): `FFT_CHANNEL` =
   `ys-fft-handoff`, `FFT_TARGET` = `ys-fft`, `fftUrl(id)` (`/fft/main?handoff=<id>`, or `=1`: hello only),
   `PING_MS` 150, `ACK_MS` 1500 + 1 ms per 50 kB of samples, `PENDING_MS` 60 s; messages
-  `ping`/`pong`/`hello`/`data`/`ack` (`checkChannelMsg`), `checkHandoffPayload` (security.md M3, structural, no copy)
+  `ping`/`pong`/`hello`/`data`/`ack` (`checkChannelMsg`; O1e: `data` goes on the receiving tab's own channel
+  `dataChannel(tab)` by `postData`, so no other thread undoes its clone), `checkHandoffPayload` (security.md M3,
+  structural, no copy; O1e: columns, names, shared buffers, `scanColumnsSteps`)
   → `CheckedHandoff`, `scanHandoffSteps` (every sample finite, Float32 → Float64, min and max, slices of 2^20),
   `checkHandoffFull`; `FftSender` (the plotter's half: `probe()`, `send(payload, probe)` → `tab` | `opened` |
   `blocked`: an open tab gets the payload over the channel and acks on receipt, else `store` (IndexedDB) and the
@@ -49,11 +62,15 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
 - [lib/waveforms/handoffStore.ts](../../lib/waveforms/handoffStore.ts): IndexedDB `ys_fft_handoff_v1`, store `sends`
   (key `id`, index `until`): `putHandoff(id, payload)`, `takeHandoff(id)` (read and delete in one transaction), both
   sweeping expired records by the index; `HANDOFF_TTL_MS` 60 s.
-- [lib/fft/data/handoff.ts](../../lib/fft/data/handoff.ts): `datasetFromHandoff(p, scan)` (the FFT tool's dataset
+- [lib/fft/data/handoff.ts](../../lib/fft/data/handoff.ts): `datasetFromHandoff(p, scans)` (O1e: one column per trace, named after the
+  trace(s) and range, a pair opens as `diff` with A = P, B = N; `keepReceived` adds, `replace` drops the newest
+  received, the oldest go beyond the byte budget) (the FFT tool's dataset
   `handoff-<sendId>`, "(from Plotter)", one column and no time column), `handoffNote` (the `fft.received` note: kind
   none | decimated | resampled | resampledDecimated, its parameters, the filled gaps), `siText`, `pause`.
 - The FFT tool's side of long records: [components/Fft/FftTool.tsx](../../components/Fft/FftTool.tsx) (takes the
-  URL's id from IndexedDB, then the channel; scans in slices with `fft-reading` meanwhile; `defaultSetupFor`: records
+  URL's id from IndexedDB, then the channel; O1e: `listenInWorker` has `dspWorker.ts` do both, scan, hold the dataset
+  under a negative key and move a copy to the page (`adoptDataset`), the page itself only without a worker; the shell's
+  `data-kind`, `data-cm`, `data-received`, `data-sends`; scans in slices with `fft-reading` meanwhile; `defaultSetupFor`: records
   over 65 536 samples are averaged (Welch, 50 % overlap, 2–64 segments of about 65 536) over every sample; the shell's
   `data-*` give the harness the analysis shown), [lib/fft/worker/client.ts](../../lib/fft/worker/client.ts) and
   `dspWorker.ts` (each dataset posted once and named by key after, the last 3 held), `lib/fft/metrics/analyze.ts`
@@ -62,6 +79,8 @@ here because [modules.md](modules.md) is close to 40 kB. Notes in [notes-O1.md](
   `lib/fft/data/parsers.ts` (`MAX_ROWS` = the byte budget ÷ 8, `maxRowsFor(columns)`), `lib/fft/state/settings.ts`.
 - [lib/ui/i18n/plotterSend.ts](../../lib/ui/i18n/plotterSend.ts): `plotter.send.*`, EN and NB together, registered
   as plotterFit.ts; the FFT tool's `fft.received*` are in [fft.ts](../../lib/ui/i18n/fft.ts).
+- Tests (O1e): [handoffMulti.test.ts](../../lib/waveforms/handoffMulti.test.ts) (4: hostile multi-column payloads,
+  the common grid exact and mapped with the filter, the pair guess, the FFT dataset and `keepReceived`).
 - Tests: [sendFft.test.ts](../../lib/plotter/sendFft.test.ts) (5: `sendPlan` equals the payload on uniform, sampled,
   offset, 200 000-sample Float32 and reduced traces, gaps; words, the FFT note, EN/NB parity; O1d-2: `sendPlan` with
   `params.send` (reduced, resampled at a rate, both) equal to the payload and the core's checks of both messages; the

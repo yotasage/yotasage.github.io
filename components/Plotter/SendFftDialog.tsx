@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, rateText, sendSummaryParams, type SendRange } from '../../lib/plotter/sendFft';
 import { formatEng } from '../../lib/plotter/types';
@@ -7,7 +7,8 @@ import s from '../../styles/PlotterSend.module.css';
 import PlSelect from './PlSelect';
 import { IconX } from './PlotterIcons';
 import { useDialogFocus } from './useDialogFocus';
-import type { SendFft } from './useSendFft';
+import type { SendFft, SendMulti } from './useSendFft';
+import { guessDiffPair } from '../../lib/waveforms/diffPair';
 import '../../lib/ui/i18nRegister/plotterSend';
 
 const RANGES: readonly SendRange[] = ['view', 'all', 'ab', 'typed'];
@@ -18,6 +19,17 @@ const RANGE_LABEL = {
   typed: 'plotter.send.rangeTyped',
 } as const;
 type Key = Parameters<ReturnType<typeof useI18n>['t']>[0];
+const MODES: readonly SendMulti['mode'][] = ['one', 'several', 'pair'];
+const MODE_LABEL = { one: 'plotter.send.modeOne', several: 'plotter.send.modeSeveral', pair: 'plotter.send.modePair' } as const;
+/** O1e: "Replace the previous" is kept for the session. */
+const REPLACE_KEY = 'ys.plotter.sendFft.replace.v1';
+const store = () => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Advanced Send to FFT (O1 item 8; it replaced O1b's popover): the trace (visible analog traces), the X range (in
@@ -30,6 +42,16 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   useDialogFocus(send.open, ref, send.close);
+  const { setMulti } = send;
+  useEffect(() => {
+    let v = false;
+    try {
+      v = store()?.getItem(REPLACE_KEY) === '1';
+    } catch {
+      v = false;
+    }
+    setMulti((m) => (m.replace === v ? m : { ...m, replace: v }));
+  }, [setMulti]);
   if (!send.open) return null;
   const { draft, checked, plan, basePlan, xUnit, edit } = send;
   const fmt = formatEng;
@@ -37,6 +59,22 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
   const factor = plan && plan.reduction.kind !== 'none' ? plan.reduction.factor : 1;
   const avg = basePlan ? rateText(basePlan.avgRate, xUnit, fmt) : '–';
   const low = !!(basePlan && plan && basePlan.resampled && plan.rate * factor < basePlan.avgRate * (1 - 1e-9));
+  const { multi } = send;
+  const ids = send.candidates.map((tr) => tr.config.id);
+  const label = (id: string) => send.candidates.find((tr) => tr.config.id === id)?.config.label ?? id;
+  // A mode's starting traces: several, the trace shown and the next one; a pair, P and N guessed from the names.
+  const setMode = (mode: SendMulti['mode']) => {
+    const cur = send.trace?.config.id ?? ids[0];
+    let next: string[] = [];
+    if (mode === 'pair') {
+      const g = guessDiffPair(send.candidates.map((tr) => tr.config.label));
+      next = g ? [ids[g.p], ids[g.n]] : [];
+    } else if (mode === 'several') next = ids.filter((id, k) => id === cur || ids[k - 1] === cur).slice(0, 2);
+    setMulti({ ...multi, mode, ids: next });
+  };
+  const toggle = (id: string) => setMulti({ ...multi, ids: multi.ids.includes(id) ? multi.ids.filter((x) => x !== id) : ids.filter((x) => x === id || multi.ids.includes(x)) });
+  const setPn = (k: 0 | 1, id: string) => setMulti({ ...multi, ids: k === 0 ? [id, multi.ids[1] ?? id] : [multi.ids[0] ?? id, id] });
+  const cols = plan?.columns ?? 1;
   const err = (k?: string) => (k ? <div className={s.error} role="alert">{t(k as Key)}</div> : null);
   return (
     <div
@@ -64,16 +102,57 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
           }}
         >
           <div className={s.body}>
-            <label className={s.field}>
-              <span className={s.label}>{t('plotter.send.trace')}</span>
-              <PlSelect
-                value={send.trace?.config.id ?? ''}
-                options={send.candidates.map((tr) => [tr.config.id, tr.config.label] as const)}
-                onChange={(v) => send.setTraceId(v)}
-                testId="plotter-send-trace"
-                ariaLabel={t('plotter.send.trace')}
-              />
-            </label>
+            {send.candidates.length > 1 && (
+              <fieldset className={s.field}>
+                <legend className={s.label}>{t('plotter.send.what')}</legend>
+                {MODES.map((m) => (
+                  <label key={m} className={s.radio}>
+                    <input type="radio" name="plotter-send-mode" value={m} checked={multi.mode === m} onChange={() => setMode(m)} data-testid={`plotter-send-mode-${m}`} />
+                    {t(MODE_LABEL[m])}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {multi.mode === 'one' && (
+              <label className={s.field}>
+                <span className={s.label}>{t('plotter.send.trace')}</span>
+                <PlSelect
+                  value={send.trace?.config.id ?? ''}
+                  options={send.candidates.map((tr) => [tr.config.id, tr.config.label] as const)}
+                  onChange={(v) => send.setTraceId(v)}
+                  testId="plotter-send-trace"
+                  ariaLabel={t('plotter.send.trace')}
+                />
+              </label>
+            )}
+            {multi.mode === 'several' && (
+              <fieldset className={s.field} data-testid="plotter-send-traces">
+                <legend className={s.label}>{t('plotter.send.traces')}</legend>
+                {ids.map((id) => (
+                  <label key={id} className={s.radio}>
+                    <input type="checkbox" checked={multi.ids.includes(id)} onChange={() => toggle(id)} data-testid={`plotter-send-col-${label(id)}`} />
+                    {label(id)}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {multi.mode === 'pair' && (
+              <div className={s.pair}>
+                {([0, 1] as const).map((k) => (
+                  <label key={k} className={s.inline}>
+                    <span>{t(k === 0 ? 'plotter.send.p' : 'plotter.send.n')}</span>
+                    <PlSelect
+                      value={multi.ids[k] ?? ''}
+                      options={send.candidates.map((tr) => [tr.config.id, tr.config.label] as const)}
+                      onChange={(v) => setPn(k, v)}
+                      testId={k === 0 ? 'plotter-send-p' : 'plotter-send-n'}
+                      ariaLabel={t(k === 0 ? 'plotter.send.p' : 'plotter.send.n')}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            {multi.mode === 'pair' && !send.multiOk && err('plotter.send.errPair')}
             <fieldset className={s.field}>
               <legend className={s.label}>{t('plotter.send.range')}</legend>
               {RANGES.map((r) => (
@@ -147,11 +226,36 @@ export default function SendFftDialog({ send }: { send: SendFft }) {
                   {plan.resampled && ` · ${t('plotter.send.resampled', { n: countText(plan.inRange) })}`}
                 </div>
               )}
+              {plan && cols > 1 && (
+                <div className={s.note} data-testid="plotter-send-columns" data-columns={cols} data-mapped={plan.mapped ?? 0}>
+                  {t('plotter.send.columns', { n: String(cols), first: send.trace?.config.label ?? '' })}
+                  {(plan.mapped ?? 0) > 0 && ` ${t(plan.filtered ? 'plotter.send.mappedFiltered' : 'plotter.send.mapped', { n: String(plan.mapped) })}`}
+                  {multi.mode === 'pair' && ` ${t('plotter.send.pairNote', { p: label(multi.ids[0] ?? ''), n: label(multi.ids[1] ?? '') })}`}
+                </div>
+              )}
             </div>
+            <label className={s.radio}>
+              <input
+                type="checkbox"
+                checked={multi.replace}
+                onChange={(e) => {
+                  const v = e.target.checked;
+                  setMulti({ ...multi, replace: v });
+                  try {
+                    store()?.setItem(REPLACE_KEY, v ? '1' : '0');
+                  } catch {
+                    /* kept for this dialog only */
+                  }
+                }}
+                data-testid="plotter-send-replace"
+              />
+              {t('plotter.send.replace')}
+              <span className={s.note}> ({t('plotter.send.replaceHint')})</span>
+            </label>
           </div>
           <div className={styles.modalFooter}>
             <button type="button" className={styles.toolBtn} onClick={send.close} data-testid="plotter-send-cancel">{t('plotter.send.cancel')}</button>
-            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} disabled={!send.trace || !checked.ok} data-autofocus data-testid="plotter-send-go">{t('plotter.send.send')}</button>
+            <button type="submit" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} disabled={!send.trace || !checked.ok || !send.multiOk} data-autofocus data-testid="plotter-send-go">{t('plotter.send.send')}</button>
           </div>
         </form>
       </div>

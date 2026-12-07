@@ -17,7 +17,7 @@ import type { FigureView } from '../figureView';
 import type { LayoutSnapshot } from '../render/snapshot';
 import type { SiteShade, CursorSnapMode, CursorState, FigureConfig, TraceConfig } from '../types';
 import { Checker, WORKSPACE_LIMITS, isPlainObject, own, type Obj } from '../validate';
-import { MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoffBase';
+import { MAX_HANDOFF_COLUMNS, MAX_HANDOFF_SAMPLES, type FftHandoffBuild } from '../../waveforms/handoffBase';
 import { RECENT_LIMITS, checkRecentInfos, type RecentInfo } from '../storage/recent';
 import type { BadLinePolicy, Delimiter, RawSampleOptions } from '../../waveforms/stream';
 
@@ -67,8 +67,8 @@ export interface AnalysisKey {
   /** The delay's reference trace; the phase trace of `bodeMargins` (N6). */
   refTraceId?: string;
   dataRev: number;
-  /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis). */
-  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null } };
+  /** `send`: the Send to FFT options a `sendPlan` counts with (O1d-2: `reduceTo` samples by decimation, the uniform grid's `rate` per X unit for an uneven axis; O1e: `others`, further traces sent as columns). */
+  params?: { eye?: FigureConfig['eye']; regression?: FigureConfig['regression']; at?: SearchAt; send?: { reduceTo: number | null; rate: number | null; others?: string[] } };
   /** The measured X range (`null` ends: open); `null`: the whole record. */
   range: [number | null, number | null] | null;
 }
@@ -175,7 +175,7 @@ export type Request =
   /** The points to draw of each trace over `[xMin, xMax]` in `columns` columns (`traceSeries`): SVG, PDF, code export. */
   | { v: number; type: 'series'; job: number; traceIds: string[]; xMin: number; xMax: number; columns: number }
   /** The FFT tool's payload of a trace over `range` (`fftHandoffSteps`: every sample, or decimated to `reduceTo`; an uneven axis on a grid of `resampleRate` per X unit, null: its average). */
-  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null; resampleRate: number | null }
+  | { v: number; type: 'fftHandoff'; job: number; traceId: string; range: [number | null, number | null]; xUnit: string; reduceTo: number | null; resampleRate: number | null; others?: string[]; pair?: boolean }
   /** Saves the workspace JSON (without sample arrays) and the datasets it names, in this order. */
   | { v: number; type: 'store.save'; job: number; json: string; datasetIds: string[] }
   /** Restores the autosave; `legacy`: the page's `localStorage` copies, newest first (a worker cannot read them). */
@@ -455,6 +455,13 @@ export interface ReplyExpect {
 const isTyped = (x: unknown): x is Float64Array | Float32Array => x instanceof Float64Array || x instanceof Float32Array;
 
 /** Checks a worker → page message: version, known type, ids and sequence numbers, frame bitmaps and slice arrays. */
+
+/** O1e: a payload's further columns: at most MAX_HANDOFF_COLUMNS − 1 typed arrays as long as the first, every column within the budget. */
+function moreOk(more: unknown, n: number): boolean {
+  if (more === undefined) return true;
+  return Array.isArray(more) && more.length < MAX_HANDOFF_COLUMNS && n * (more.length + 1) <= MAX_HANDOFF_SAMPLES && more.every((c) => (c instanceof Float64Array || c instanceof Float32Array) && c.length === n);
+}
+
 export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Reply> {
   const h = head(raw, REPLY_TYPES);
   if (!h.ok) return h as Checked<never>;
@@ -564,7 +571,7 @@ export function checkReply(raw: unknown, expect: ReplyExpect = {}): Checked<Repl
       const value = own(o, 'value');
       const pl = isPlainObject(value) ? own(value, 'payload') : undefined;
       if (!isPlainObject(value) || typeof value.ok !== 'boolean') s.c.fix('value', 'not a handoff result');
-      else if (pl !== undefined && !(isPlainObject(pl) && (pl.samples instanceof Float64Array || pl.samples instanceof Float32Array) && pl.samples.length <= MAX_HANDOFF_SAMPLES && typeof pl.sampleRateHz === 'number')) s.c.fix('value', 'payload too large or malformed');
+      else if (pl !== undefined && !(isPlainObject(pl) && (pl.samples instanceof Float64Array || pl.samples instanceof Float32Array) && pl.samples.length <= MAX_HANDOFF_SAMPLES && typeof pl.sampleRateHz === 'number' && moreOk(pl.more, pl.samples.length))) s.c.fix('value', 'payload too large or malformed');
       break;
     }
     case 'stored':
