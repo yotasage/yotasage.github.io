@@ -73,7 +73,7 @@ The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (
 
 ## Public test files (N1b-1)
 
-`npm run public` (`fixtures/public.mjs`) downloads the files listed in the committed `fixtures/public-manifest.json` into the git-ignored `fixtures/out/public/<source>/<path>`, each pinned to a commit and checked against its SHA-256 (a mismatch is deleted; a failed download is a SKIP with its URL). They are never committed or served. `npm run check` ("Formats (N1b-1)") detects each by content and expects the format its folder names. The set (49 files, 6.3 MB, 2026-12-07; N1b-3b added 3):
+`npm run public` (`fixtures/public.mjs`) downloads the files listed in the committed `fixtures/public-manifest.json` into the git-ignored `fixtures/out/public/<source>/<path>`, each pinned to a commit and checked against its SHA-256 (a mismatch is deleted; a failed download is a SKIP with its URL). They are never committed or served. `npm run check` ("Formats (N1b-1)") detects each by content and expects the format its folder names. The set (79 files, 8.6 MB, 2026-12-07; N1b-3b added 3, N1d-5 added 30):
 
 | Source (commit) | Licence | Files |
 |---|---|---|
@@ -81,10 +81,13 @@ The LTspice files match the RC, RLC and 1/(1 + jωRC) formulas at every sample (
 | `scipy/scipy` (7e70654) | BSD-3-Clause | `scipy/io/matlab/tests/data/`: testdouble_7.4_GLNX86 (v5 LE), testdouble_6.1_SOL2 (v5 BE), testdouble_4.2c_SOL2 (v4, `unknown`), testhdf5_7.4_GLNX86 (v7.3; its text says "MATLAB 7.0 MAT-file") |
 | `apache/parquet-testing` (c2530e4) | Apache-2.0 | `data/`: alltypes_plain, single_nan, encrypt_columns_plaintext_footer (PAR1), encrypt_columns_and_footer (PARE, refused) |
 | `h5py/h5py` (e19c4da) | BSD-3-Clause | `h5py/tests/data_files/`: vlen_string_dset.h5, compound-dtype-complex.h5 |
+| `scikit-rf/scikit-rf` (6905f71) | BSD-3-Clause | N1d-5 (30 files, 2.3 MB, `text`): `skrf/tests/`: RS_ZNB8.s4p (real ZNB8-4Port, FW 2.82, 1001 points), ntwk_noise.s2p, ntwk_noise_interp.s2p, thru.s2p (v1 noise blocks), RS_ZVR_1.20_beta_f.s2p (1 point, refused), Clarity_example.S2P, fet.s2p, hfss_19.2.s10p, cst_example_6ports_V2.ts (v2, 1001 points); `skrf/io/tests/ts/`: the Touchstone 2.0 specification examples ex_1–ex_18 (no ex_15) and ansys.ts; `skrf/io/tests/HFSS_2019R2/`: test_multiport.s9p, .s12p |
 
 N1b-2: `npm run check` compares every Keysight/Rigol `.bin` of this set with RigolWFM 1.6.0 (I7, already installed in the user site on 2026-12-07, so no install was made; `check-keysight.mjs`, cache `fixtures/out/keysight-ref.json`). RigolWFM refuses MSO5074-A/B ("malformed concatenated RG01 export"), and so does the plotter. The synthetic `.bin` set (`fixtures/out/keysight/`, 10 files of 3 to 17 kB, written by `npm run fixtures`) covers what this set lacks.
 
 N1b-3a: `check-rigolwfm.mjs` compares the six DS1000Z/DS2000 `.wfm` files of this set (DS1054Z-A, DS1054Z-ch1SquareCH2Uart, DZ1104Z-A, DS2000-A, DS2072A-5, DS2072A-8) with RigolWFM 1.6.0 (cache `fixtures/out/rigolwfm-ref.json`); N1b-3b compares the other twelve too (DS1000E-A, DS1052E, DS1102D-A, DS1102E-E, DS1042C-A, DS1202CA-A, DS1204B-A, DS4022-A, DS4024-A, DHO824-ch1, DHO824-ch1234, DHO1074). None has MSO1000Z or DS1000D logic; RigolWFM has no DS6000 file.
+
+N1d-5: `check-touchstone.mjs` compares the version 1 S-parameter files with `ref-touchstone.py` (standard library only, `python -I`; scikit-rf when installed, which it is not: SKIP) and the specification examples with each other (ex_5 = ex_6, ex_7 = ex_9 = ex_10, ex_17 = ex_18) and with hand values (ex_2, ex_13). One-point files (ex_1, ex_4, ex_8, ex_11, ex_12, ex_16, ansys, RS_ZVR) are refused (2 points needed). The synthetic Touchstone and ZNB CSV set is in `fixtures/touchstone.mjs` (`npm run fixtures` writes it to `fixtures/out/touchstone/`).
 
 To add a file: list it in the manifest without `sha256`, run `npm run public -- --update` (writes its hash and size) and commit the manifest.
 

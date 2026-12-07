@@ -2,7 +2,7 @@
  * Unified zero-dependency waveform & tabular file loaders.
  * Supports: CSV, TSV, semicolon/whitespace text, SPICE .raw, VCD (.vcd),
  * NumPy .npy (1D/2D float/int), WAV (PCM 8/16/24/32 & float32/64),
- * JSON (array-of-objects or columnar), and Touchstone (.s1p/.s2p).
+ * JSON (array-of-objects or columnar), Touchstone (touchstone.ts) and the R&S VNA ASCII export (znbCsv.ts).
  */
 
 import { WaveformLimitError, checkCount, checkHeader, checkValues, waveformLimits, zipEntryChecker } from './limits';
@@ -20,6 +20,10 @@ import {
   makeWaveformId,
 } from './types';
 import { parseVcdText } from './vcd';
+import { looksTouchstone, parseTouchstoneText } from './touchstone';
+import { isZnbCsv, parseZnbCsv } from './znbCsv';
+
+export { parseTouchstoneText };
 
 const SPICE_SUFFIX: Record<string, number> = {
   f: 1e-15,
@@ -338,131 +342,6 @@ export function parseJsonWaveform(
   }
 
   throw new Error('Unsupported JSON structure. Provide an array of objects or columnar arrays.');
-}
-
-/** Parse Touchstone RF S-parameter files (.s1p, .s2p, .s3p, .s4p). */
-export function parseTouchstoneText(
-  text: string,
-  filename: string,
-  options: ParseOptions = {}
-): WaveformDataset {
-  let freqScale = 1e9;
-  let fmt: 'db' | 'ma' | 'ri' = 'ma';
-  const extPortMatch = filename.toLowerCase().match(/\.s(\d+)p$/);
-  const extPorts = extPortMatch ? Math.max(1, Math.min(8, Number.parseInt(extPortMatch[1], 10))) : 0;
-
-  const rawLines: string[] = [];
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.replace(/!.*$/, '').trim();
-    if (!line) continue;
-    if (line.startsWith('#')) {
-      const toks = line.slice(1).trim().toLowerCase().split(/\s+/);
-      for (const tok of toks) {
-        if (tok === 'hz') freqScale = 1;
-        else if (tok === 'khz') freqScale = 1e3;
-        else if (tok === 'mhz') freqScale = 1e6;
-        else if (tok === 'ghz') freqScale = 1e9;
-        else if (tok === 'db' || tok === 'ma' || tok === 'ri') fmt = tok;
-      }
-      continue;
-    }
-    if (line.startsWith('[')) continue;
-    rawLines.push(line);
-  }
-
-  const allNums = rawLines.flatMap((line) => line.split(/\s+/).map(Number).filter(Number.isFinite));
-  const firstLineNums = rawLines[0] ? rawLines[0].split(/\s+/).map(Number).filter(Number.isFinite).length : 0;
-  const ports =
-    extPorts > 0
-      ? extPorts
-      : firstLineNums >= 33
-        ? 4
-        : firstLineNums >= 19
-          ? 3
-          : firstLineNums >= 9
-            ? 2
-            : 1;
-  const valuesPerPoint = 1 + 2 * ports * ports;
-  const n = Math.floor(allNums.length / valuesPerPoint);
-  if (n < 2) {
-    throw new Error('Touchstone file contains fewer than 2 frequency points.');
-  }
-  checkCount('rows', n, waveformLimits().maxRows);
-
-  const rows: number[][] = [];
-  for (let i = 0; i < n; i++) {
-    rows.push(allNums.slice(i * valuesPerPoint, (i + 1) * valuesPerPoint));
-  }
-
-  // Touchstone ordering: 2-port is S11, S21, S12, S22; N-port (N>=3) is row-major S11..S1N, S21..S2N, ...
-  const pairLabels: string[] = [];
-  if (ports === 1) {
-    pairLabels.push('S11');
-  } else if (ports === 2) {
-    pairLabels.push('S11', 'S21', 'S12', 'S22');
-  } else {
-    for (let r = 1; r <= ports; r++) {
-      for (let c = 1; c <= ports; c++) {
-        pairLabels.push(`S${r}${c}`);
-      }
-    }
-  }
-
-  const x = new Float64Array(n);
-  for (let i = 0; i < n; i++) x[i] = rows[i][0] * freqScale;
-
-  const runLabel = options.runLabel || basenameNoExt(filename);
-  const channels: WaveformChannel[] = [];
-
-  pairLabels.forEach((label, pairIdx) => {
-    const dbArr = new Float64Array(n);
-    const degArr = new Float64Array(n);
-    const c1 = 1 + pairIdx * 2;
-    const c2 = 2 + pairIdx * 2;
-    for (let i = 0; i < n; i++) {
-      const a = rows[i][c1] ?? 0;
-      const b = rows[i][c2] ?? 0;
-      if (fmt === 'db') {
-        dbArr[i] = a;
-        degArr[i] = b;
-      } else if (fmt === 'ma') {
-        dbArr[i] = 20 * Math.log10(Math.max(Math.abs(a), 1e-18));
-        degArr[i] = b;
-      } else {
-        dbArr[i] = 20 * Math.log10(Math.max(Math.hypot(a, b), 1e-18));
-        degArr[i] = (Math.atan2(b, a) * 180) / Math.PI;
-      }
-    }
-    channels.push({
-      id: makeWaveformId('ch', `${runLabel}:${label}:dB`),
-      name: `${label} [dB]`,
-      unit: 'dB',
-      kind: 'analog',
-      values: dbArr,
-      group: runLabel,
-    });
-    channels.push({
-      id: makeWaveformId('ch', `${runLabel}:${label}:deg`),
-      name: `${label} [deg]`,
-      unit: 'deg',
-      kind: 'analog',
-      values: degArr,
-      group: runLabel,
-    });
-  });
-
-  return {
-    id: options.id || makeWaveformId('ds', `${filename}:${n}`),
-    name: filename,
-    runLabel,
-    format: 'touchstone',
-    x,
-    xName: 'Frequency',
-    xUnit: 'Hz',
-    xLogDefault: true,
-    channels,
-    warnings: [],
-  };
 }
 
 const NPY_ITEM_SIZE: Record<string, number> = { f8: 8, f4: 4, i4: 4, u4: 4, i2: 2, u2: 2, i1: 1, u1: 1 };
@@ -812,16 +691,17 @@ export function parseWaveformText(
   if (lowerName.endsWith('.vcd') || trimmed.includes('$enddefinitions')) {
     return parseVcdText(text, filename, options.runLabel);
   }
+  // Before JSON: a Touchstone 2.0 file starts with `[Version]`.
+  const head = trimmed.slice(0, 1 << 16);
+  if (looksTouchstone(head, lowerName)) return parseTouchstoneText(text, filename, options);
   if (lowerName.endsWith('.json') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return parseJsonWaveform(text, filename, options);
-  }
-  if (/\.(s[1-8]p)$/i.test(lowerName) || /^#\s*(hz|khz|mhz|ghz)\s+s\s+/im.test(trimmed)) {
-    return parseTouchstoneText(text, filename, options);
   }
   if (lowerName.endsWith('.raw') || (/^Title:/m.test(trimmed) && /^Variables:/m.test(trimmed))) {
     const enc = new TextEncoder().encode(text);
     return parseSpiceRawBuffer(enc.buffer, filename, options.runLabel);
   }
+  if (isZnbCsv(head)) return parseZnbCsv(text, filename, options);
   return parseDelimitedText(text, filename, options);
 }
 
