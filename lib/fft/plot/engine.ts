@@ -2,8 +2,9 @@
 // Builds a declarative PlotSpec -> Layout -> DrawList rendered identically to
 // Canvas 2D, SVG, Vector PDF, TikZ/pgfplots, and Matplotlib Python scripts.
 
-import type { AnalysisResult, PlotTabId, PlotThemeId, YAxisUnit } from '../types';
+import type { AnalysisResult, PlotTabId, PlotThemeId, SpectrumScale, YAxisUnit } from '../types';
 import { formatSi } from '../metrics/analyze';
+import { spectrumY, type AxisWords } from './spectrumY';
 import {
   buildWindowResponseSpec,
   buildWindowShapeSpec,
@@ -201,6 +202,10 @@ export interface PlotLayout {
 
 export interface SpectrumPlotOptions {
   yUnit: YAxisUnit;
+  /** D6: dBFS, dBV and dBm on the amplitude scale (default 'tone') or as power per bin ('noise'). */
+  scale?: SpectrumScale;
+  /** The axis words (the page's translator); English without it. */
+  words?: AxisWords;
   xScale: 'linear' | 'log';
   themeId: PlotThemeId;
   showMarkers: boolean;
@@ -372,48 +377,11 @@ export function buildPlotSpec(
     const sp = result.spectrum;
     const useCzt = result.setup.estimator === 'czt' && result.cztView;
     const freqs = useCzt ? result.cztView!.freqs : sp.freqs;
-
-    let yData: Float64Array;
-    let yLabel = 'Magnitude (dBFS)';
-    let yUnitStr = 'dBFS';
-    if (useCzt) {
-      yData = result.cztView!.db;
-      yLabel = 'Zoom FFT magnitude (dBFS)';
-    } else {
-      switch (opts.yUnit) {
-        case 'dBFS':
-          yData = sp.dbfs;
-          yLabel = result.setup.fullScale ? 'Magnitude (dBFS)' : 'Magnitude (dB rel. peak)';
-          yUnitStr = result.setup.fullScale ? 'dBFS' : 'dB';
-          break;
-        case 'dBV':
-          yData = sp.dbv;
-          yLabel = result.unit === 'V' ? 'Magnitude (dBV)' : `Magnitude (dB${result.unit})`;
-          yUnitStr = result.unit === 'V' ? 'dBV' : 'dB';
-          break;
-        case 'dBm':
-          yData = sp.dbm;
-          yLabel = `Power (dBm, ${result.setup.conventions.refImpedanceOhm} Ω)`;
-          yUnitStr = 'dBm';
-          break;
-        case 'nsd':
-          yData = sp.nsdDbfsHz;
-          yLabel = 'NSD (dBFS/Hz)';
-          yUnitStr = 'dBFS/Hz';
-          break;
-        case 'asd': {
-          // Display ASD in dB or log? Standard dB(V/sqrt(Hz))
-          const out = new Float64Array(sp.asd.length);
-          for (let i = 0; i < sp.asd.length; i++) {
-            out[i] = 20 * Math.log10(Math.max(sp.asd[i], 1e-18));
-          }
-          yData = out;
-          yLabel = `ASD (dB ${result.unit}/√Hz)`;
-          yUnitStr = `dB ${result.unit}/√Hz`;
-          break;
-        }
-      }
-    }
+    const scale = opts.scale ?? 'tone';
+    const ys = spectrumY(result, opts.yUnit, scale, opts.words);
+    const yData = ys.y;
+    const yLabel = ys.label;
+    const yUnitStr = ys.unit;
 
     let yMax = -Infinity;
     let yMin = Infinity;
@@ -450,14 +418,8 @@ export function buildPlotSpec(
     let xMaxAll = xMax;
     if (opts.compareResults && opts.compareResults.length > 0 && !useCzt) {
       opts.compareResults.forEach((other, idx) => {
-        const yOther =
-          opts.yUnit === 'dBV'
-            ? other.spectrum.dbv
-            : opts.yUnit === 'dBm'
-              ? other.spectrum.dbm
-              : opts.yUnit === 'nsd'
-                ? other.spectrum.nsdDbfsHz
-                : other.spectrum.dbfs;
+        // Its DFT or Welch spectrum on the same scale (a CZT result's zoom is not on this axis).
+        const yOther = spectrumY({ ...other, cztView: undefined }, opts.yUnit, scale, opts.words).y;
         const otherMax = other.spectrum.freqs[other.spectrum.freqs.length - 1] ?? other.spectrum.nyquist;
         if (otherMax > xMaxAll) xMaxAll = otherMax;
         series.push({
@@ -518,17 +480,19 @@ export function buildPlotSpec(
     const hLines: PlotHLine[] = [];
     if (!useCzt && opts.yUnit === 'dBFS') {
       if (opts.showNoiseFloor && sp.meanNoiseBinDbfs !== null) {
+        const yFloor = sp.meanNoiseBinDbfs + ys.floorOffsetDb;
         hLines.push({
-          y: sp.meanNoiseBinDbfs,
-          label: `Mean bin floor (${sp.meanNoiseBinDbfs.toFixed(1)} dBFS)`,
+          y: yFloor,
+          label: `Mean bin floor (${yFloor.toFixed(1)} dBFS)`,
           color: theme.accentFloor,
           dash: [5, 4],
         });
       }
       if (opts.showIdealFloor && sp.idealFloorDbfs !== null && result.setup.bits) {
+        const yIdeal = sp.idealFloorDbfs + ys.floorOffsetDb;
         hLines.push({
-          y: sp.idealFloorDbfs,
-          label: `Ideal ${result.setup.bits}-bit floor (${sp.idealFloorDbfs.toFixed(1)} dBFS)`,
+          y: yIdeal,
+          label: `Ideal ${result.setup.bits}-bit floor (${yIdeal.toFixed(1)} dBFS)`,
           color: theme.accentIdeal,
           dash: [2, 3],
         });
@@ -1103,7 +1067,11 @@ export function renderPlotToCanvas(
   ctx.rotate(-Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(spec.yLabel, 0, 0);
+  // D6's axis words are long: on a short plot they shrink to 10 px, then are squeezed to stay on the canvas.
+  const yMid = axes.y + axes.h / 2;
+  const yRoom = Math.max(40, 2 * Math.min(yMid, height - yMid) - 8);
+  if (ctx.measureText(spec.yLabel).width > yRoom) ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  ctx.fillText(spec.yLabel, 0, 0, yRoom);
   ctx.restore();
 
   // Legend (top-right inside axes, matplotlib frame style)

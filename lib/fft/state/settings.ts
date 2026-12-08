@@ -6,6 +6,7 @@ import type {
   EstimatorKind,
   PlotThemeId,
   Setup,
+  SpectrumScale,
   WindowKind,
   YAxisUnit,
 } from '../types';
@@ -55,8 +56,18 @@ export interface ShareableSettings {
   v: 1;
   setup: Partial<Setup>;
   yUnit?: YAxisUnit;
+  /** D6: dBFS, dBV and dBm on the amplitude ('tone', the default) or the noise scale. */
+  scale?: SpectrumScale;
   xScale?: 'linear' | 'log';
   plotTheme?: PlotThemeId;
+}
+
+/** The spectrum plot's scale when nothing says otherwise: a tone's peak bin reads its level (D6). */
+export const DEFAULT_SPECTRUM_SCALE: SpectrumScale = 'tone';
+
+/** A scale read from a link, a preset or an input: 'tone' or 'noise', anything else the default. */
+export function sanitizeSpectrumScale(raw: unknown): SpectrumScale {
+  return raw === 'noise' || raw === 'tone' ? raw : DEFAULT_SPECTRUM_SCALE;
 }
 
 export interface SavedUserPreset {
@@ -257,6 +268,7 @@ export function encodeSettingsHash(settings: ShareableSettings): string {
     v: 1,
     setup: settings.setup,
     yUnit: settings.yUnit,
+    scale: settings.scale,
     xScale: settings.xScale,
     plotTheme: settings.plotTheme,
   });
@@ -295,7 +307,8 @@ export function decodeSettingsHash(hash: string): ShareableSettings | null {
       typeof parsed.plotTheme === 'string' && ALLOWED_THEMES.has(parsed.plotTheme)
         ? (parsed.plotTheme as PlotThemeId)
         : undefined;
-    return { v: 1, setup, yUnit, xScale, plotTheme };
+    const scale = parsed.scale === undefined ? undefined : sanitizeSpectrumScale(parsed.scale);
+    return { v: 1, setup, yUnit, scale, xScale, plotTheme };
   } catch {
     return null;
   }
@@ -339,7 +352,8 @@ export function loadSavedPresets(): SavedUserPreset[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && p.settings)
-      .slice(0, 20);
+      .slice(0, 20)
+      .map((p) => (p.settings.scale === undefined ? p : { ...p, settings: { ...p.settings, scale: sanitizeSpectrumScale(p.settings.scale) } }));
   } catch {
     return [];
   }

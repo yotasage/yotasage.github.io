@@ -73,8 +73,8 @@ Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`), the s
 (`lib/stimulus/generate.ts`, `fftReal`) and the plotter (A1b): `spectrogram.ts` and `harmonics.ts` (`realFft`,
 windows, `WindowKind`, tone.ts), `xcorr.ts` (`fftSmoothSl`, `nextPow2`), `transfer.ts` (`fftInPlace`, the Hann
 window); `fftSliced.ts` is gone. Since A2b-1 `harmonics.ts` measures with `estimate.ts` and `metrics.ts` (its peak
-refiners and table are gone; the table step is split in three: tone and sine fit, measurement, table). Left in
-lib/plotter: `miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectrum, notes-A1b.md), for A2b-2.
+refiners and table are gone; the table step is split in three: tone and sine fit, measurement, table). Since A2b-2
+`miniFft.ts` (the docked live spectrum) transforms with `realFft` on a kept plan; its symmetric Hann stays its own.
 
 ## lib/fft/ — the engine (framework-free)
 
@@ -122,11 +122,14 @@ lib/plotter: `miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectr
   the tool's and stays until A2b). The plotter's `harmonics.ts` imports it (notes-A1a.md §5).
 - [dsp/spectrum.ts](../../lib/fft/dsp/spectrum.ts) (10.9): `RawSpectrum`, `SPAN_MAX_POINTS` (1800, the time
   overlay), `SpanExtremes`, `computeWindowedSpectrum`, `computeWelchSpectrum` (segments from `lib/dsp/welch.ts`, one
-  real-FFT plan for all of them), `buildSpectrumView` (the five Y units as arrays, E33; plot scaling E6).
+  real-FFT plan for all of them), `UnitSeries`, `unitSeries(power, df, pfs, rRef, gainSq, toneDb)` (dBFS, dBV, dBm
+  on the amplitude scale P·ENBW, ASD and NSD noise-calibrated; also the CZT's, A2b-2), `buildSpectrumView` (those
+  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6).
 - [dsp/coherent.ts](../../lib/fft/dsp/coherent.ts) (20.3, BL227): the tone fit and coherent setups: `ToneFitReason`,
   `ToneFit`, `ToneFitFailure`, `ToneFitOptions`, `fitToneFrequency` (every rising and falling crossing),
-  `CoherentSetup`, `CoherentSetupOptions`, `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`, `isPrime`,
-  `coherentSetupFor`, `stepCoherent`, `nearestCoherent`, `coherentCandidates`. Test `coherent.test.ts`.
+  `CoherentSetup`, `CoherentSetupOptions` (`bits`: E18), `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`,
+  `coherentTargetDbc(bits)`, `coherentTolForBits(bits)` (notes-A2a §3), `isPrime`, `coherentSetupFor`, `stepCoherent`,
+  `nearestCoherent`, `coherentCandidates`. Test `coherent.test.ts`.
 - [dsp/coherentRecord.ts](../../lib/fft/dsp/coherentRecord.ts) (2.0): `RecordToneFit`, `fitRecordTone(dataset,
   signal, setup)` (the fit over the record from Start; in the worker past 131 072 samples).
 - [dsp/progress.ts](../../lib/fft/dsp/progress.ts) (3.5, O3c): the analysis's share sink: `AnalysisCount`,
@@ -171,12 +174,16 @@ lib/plotter: `miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectr
 
 ### plot/ (replaced by the plotter's renderer in U2a and E1, D15)
 
-- [plot/engine.ts](../../lib/fft/plot/engine.ts) (34.3, no growth): the tool's own Matplotlib-look renderer:
+- [plot/engine.ts](../../lib/fft/plot/engine.ts) (33.4, no growth; `SpectrumPlotOptions.scale` and `.words`, A2b-2): the tool's own Matplotlib-look renderer:
   `PlotTheme`, `TAB10`, `PLOT_THEMES` (three, independent of the site theme: P11), `PlotSeries`, `PlotMarker`,
   `PlotHLine`, `PlotSpan`, `PlotSpec`, `AxisTick`, `PlotRect`, `PlotLayout`, `SpectrumPlotOptions`, `maxNTicks`,
   `logTicks`, `formatTickLabel`, `decimateSeriesMinMax`, `buildPlotSpec(result, options)` (every tab's spec),
   `layoutPlot`, `HoverReadout`, `renderPlotToCanvas` (with `drawCanvasTitle`: a title wider than a phone's canvas
   moves to the centre, shrinks to 11 or 10 px and wraps), `snapHoverPoint`. E28, E31, P12.
+- [plot/spectrumY.ts](../../lib/fft/plot/spectrumY.ts) (3.8, A2b-2): `AxisWords`, `SpectrumY`, `windowName`,
+  `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
+  noise scale and its axis label from the `fft.plot.y*` keys (notes-A2a §6; English without a translator). Test
+  `spectrumY.test.ts` (scales, words, the scale's sanitising, CZT units, points and the fs/2 cut).
 - [plot/windowSpecs.ts](../../lib/fft/plot/windowSpecs.ts) (14.9, FW1): `WindowCompare`, `WELCH_MAX_DRAWN`,
   `SHAPE_DOTS_MAX_N`, `mixColor`, `compareWindowData`, `buildWindowShapeSpec`, `buildWindowResponseSpec`,
   `buildWindowedTimeSpec`, `windowAtF0Series` (the options `windowView`, `windowCompare`, `windowed`, `windowAtF0` of
@@ -191,7 +198,8 @@ lib/plotter: `miniFft.ts`' radix 2 with a symmetric Hann (the docked live spectr
   `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
   one carries the conventions and the fired checks.
 - [state/settings.ts](../../lib/fft/state/settings.ts) (12.7): `PRESET_STORAGE_KEY` (`fft:presets`),
-  `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, X scale, plot theme), `SavedUserPreset`,
+  `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, `scale`, X scale, plot theme), `SavedUserPreset`,
+  `DEFAULT_SPECTRUM_SCALE` ('tone'), `sanitizeSpectrumScale(raw)` (links and presets; A2b-2),
   `sanitizeSetup(raw, base)`, `encodeSettingsHash`, `decodeSettingsHash`, `parseSimSetupQuery`, `buildSimSetupHref`
   (the `/simsetup/main` bridge), `loadSavedPresets`, `saveUserPreset`, `deleteUserPreset`. P25, P27.
 - [worker/client.ts](../../lib/fft/worker/client.ts) (8.3): the page's side of the worker: `AnalysisProgress`,

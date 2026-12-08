@@ -365,8 +365,7 @@ export const XF = {
   'A-F0': {},
   'A-HARM': {},
   'A-NOSPUR': {},
-  // Power per bin (noise-correct): a tone's peak reads 10·log10(ENBW) low; only the rectangular window is right (E6).
-  // The amplitude scale of D6 is step A2b-2's.
-  'A-LEVEL': all(['hann', 'hamming', 'blackman', 'blackman-harris', 'nuttall', 'flattop', 'kaiser', 'chebyshev', 'gaussian', 'tukey', 'bartlett', 'welch'], 'A2b-2 (E6)'),
+  // The plotted dBFS is on D6's amplitude scale since A2b-2 (E6): every window's tone reads its level.
+  'A-LEVEL': {},
   'A-MATLAB': {},
 };

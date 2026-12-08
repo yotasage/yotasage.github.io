@@ -107,6 +107,9 @@ export type SignalKind = 'single' | 'diff' | 'cm';
 export type SignalUnit = 'V' | 'A' | 'code' | 'none';
 
 export type YAxisUnit = 'dBFS' | 'dBV' | 'dBm' | 'asd' | 'nsd';
+/** D6: dBFS, dBV and dBm on the amplitude scale (a tone's peak bin reads its level) or the noise scale (power per bin,
+ * ENBW corrected); ASD and NSD are always the noise scale. */
+export type SpectrumScale = 'tone' | 'noise';
 
 export type PlotTabId = 'spectrum' | 'time' | 'harmonics' | 'window' | 'intnoise';
 
@@ -422,6 +425,21 @@ export interface CheckResult {
   action?: CheckAction;
 }
 
+/** The zoom FFT's points in every Y unit (the DFT's normalisation, E8) and the range it used. */
+export interface CztView {
+  freqs: Float64Array;
+  dbfs: Float64Array;
+  dbv: Float64Array;
+  dbm: Float64Array;
+  asd: Float64Array;
+  nsdDbfsHz: Float64Array;
+  f1: number;
+  f2: number;
+  points: number;
+  /** The typed range reached past fs/2 and was cut there (check C13). */
+  cut: boolean;
+}
+
 export interface SpectrumView {
   freqs: Float64Array;
   power: Float64Array; // P[k] in unit^2 (rms)
@@ -434,6 +452,10 @@ export interface SpectrumView {
   df: number;
   nyquist: number;
   pfs: number | null;
+  /** The window's ENBW (bins) and 10·log10 of it: dbfs, dbv and dbm (amplitude scale) are that much above P[k]. */
+  enbwBins: number;
+  toneDb: number;
+  /** Noise scale, per bin (unit²): the ideal quantiser and mean floors. */
   idealFloorDbfs: number | null;
   meanNoiseBinDbfs: number | null;
   meanNoiseBinDbv: number;
@@ -494,9 +516,6 @@ export interface AnalysisResult {
   leakage: LeakageLimit;
   noise: NoiseAccount;
   /** Zoom FFT / CZT spectrum when estimator === 'czt'. */
-  cztView?: {
-    freqs: Float64Array;
-    db: Float64Array;
-  };
+  cztView?: CztView;
   computeMs: number;
 }

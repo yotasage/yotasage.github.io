@@ -282,6 +282,14 @@ export function runAnalysis(input: AnalysisInput): AnalysisResult {
   const ilv = interleaveStage(s.raw, m, setup, fs);
   const { spectrum, checks, metrics } = report(input, s, m, rec, two, ilv, fs);
   const cztView = setup.estimator === 'czt' ? cztStage(rec.clean, fs, setup, s, m.tone.refinedFreqHz, plan) : undefined;
+  if (cztView?.cut) {
+    checks.push({
+      id: 'C13',
+      level: 'warn',
+      params: { f1: formatSi(setup.cztF1 ?? cztView.f1, 'Hz'), f2: formatSi(setup.cztF2 ?? cztView.f2, 'Hz'), nyquist: formatSi(fs / 2, 'Hz') },
+      name: 'czt-range-cut',
+    });
+  }
   enterPhase(plan, 'timeplot');
   const timePlot = buildTimePlotData(rec.timeFull, fs, rec.samplesFull, rec.cmFull, start, n);
   const st = rec.stats;

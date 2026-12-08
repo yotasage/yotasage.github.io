@@ -242,11 +242,13 @@ async function densChecks() {
         let worst = 0;
         for (let k = 1; k < sp.power.length; k += 97) {
           const p = sp.power[k];
-          const want = [10 * Math.log10(p / pfs), 10 * Math.log10(p), 10 * Math.log10(p / 50) + 30, Math.sqrt(p / df), 10 * Math.log10(p / pfs) - 10 * Math.log10(df)];
+          // dBFS, dBV and dBm on the amplitude scale (D6): P·ENBW; ASD and NSD noise-calibrated.
+          const g = 10 * Math.log10(r.windowMetrics.enbwBins);
+          const want = [10 * Math.log10(p / pfs) + g, 10 * Math.log10(p) + g, 10 * Math.log10(p / 50) + 30 + g, Math.sqrt(p / df), 10 * Math.log10(p / pfs) - 10 * Math.log10(df)];
           const got = [sp.dbfs[k], sp.dbv[k], sp.dbm[k], sp.asd[k], sp.nsdDbfsHz[k]];
           got.forEach((g, j) => { worst = Math.max(worst, Math.abs(g - want[j]) / Math.max(1, Math.abs(want[j]))); });
         }
-        row({ budget: 'A-DENS', fixture: `${name} Y units`, value: worst, truth: 0, diff: worst, ok: worst <= 1e-12, detail: 'dBFS, dBV, dBm (50 Ω), ASD, NSD from P[k]: worst relative difference' });
+        row({ budget: 'A-DENS', fixture: `${name} Y units`, value: worst, truth: 0, diff: worst, ok: worst <= 1e-12, detail: 'dBFS, dBV, dBm (50 Ω; amplitude scale, P·ENBW), ASD, NSD from P[k]: worst relative difference' });
       }
       forget(name);
     });

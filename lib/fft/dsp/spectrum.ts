@@ -255,9 +255,49 @@ export function computeWelchSpectrum(
   };
 }
 
+/** The plotted Y units of a noise-calibrated per-bin power P[k] (DFT, Welch or CZT points; D6, notes-A2a §6). */
+export interface UnitSeries {
+  /** Amplitude (tone) scale, P·ENBW: a tone's peak bin reads its level at δ = 0 whatever the window. dB re the full
+   * scale's A²/2, or re 1 unit² without one (E7). */
+  dbfs: Float64Array;
+  dbv: Float64Array;
+  dbm: Float64Array;
+  /** Noise scale (ENBW corrected): unit/√Hz and dB(FS)/Hz. */
+  asd: Float64Array;
+  nsdDbfsHz: Float64Array;
+}
+
 /**
- * Converts per-bin power P[k] into all display scales (dBFS, dBV, dBm, ASD, NSD)
- * and computes the cumulative integrated noise curve (excluding DC/signal/harmonics).
+ * 10·log10 of `power` (P[k] = 2|X|²/(N·S2), unit²) in every Y unit. `pfs` the full scale's A²/2 (null: re 1 unit²),
+ * `toneDb` = 10·log10(ENBW bins), added for the amplitude scale; `df` the transform's bin width fs/N.
+ */
+export function unitSeries(power: ArrayLike<number>, df: number, pfs: number | null, rRef: number, gainSq: number, toneDb: number): UnitSeries {
+  const bins = power.length;
+  const dbfs = new Float64Array(bins);
+  const dbv = new Float64Array(bins);
+  const dbm = new Float64Array(bins);
+  const asd = new Float64Array(bins);
+  const nsdDbfsHz = new Float64Array(bins);
+  const pfsDb = pfs !== null ? 10 * Math.log10(pfs) : 0;
+  const dfDb = 10 * Math.log10(Math.max(1e-30, df));
+  const rDb = 10 * Math.log10(rRef) - 30;
+  const asdScale = 1 / Math.sqrt(Math.max(1e-30, df) * gainSq);
+  for (let k = 0; k < bins; k++) {
+    const p = Math.max(EPS_POWER, power[k]);
+    const pDb = 10 * Math.log10(p);
+    dbv[k] = pDb + toneDb;
+    dbfs[k] = pDb - pfsDb + toneDb;
+    // dBm: 10*log10((V_rms^2 / R) / 1mW) = 10*log10(P / R) + 30
+    dbm[k] = pDb - rDb + toneDb;
+    asd[k] = Math.sqrt(p) * asdScale;
+    nsdDbfsHz[k] = pDb - pfsDb - dfDb;
+  }
+  return { dbfs, dbv, dbm, asd, nsdDbfsHz };
+}
+
+/**
+ * Converts per-bin power P[k] into all display scales (dBFS, dBV, dBm on the amplitude scale; ASD, NSD on the noise
+ * scale; D6) and computes the cumulative integrated noise curve (excluding DC/signal/harmonics).
  */
 export function buildSpectrumView(
   raw: RawSpectrum,
@@ -272,12 +312,9 @@ export function buildSpectrumView(
   const pfs = fullScale !== null && fullScale > 0 ? (fullScale * fullScale) / 8 : null;
   const rRef = refImpedanceOhm > 0 ? refImpedanceOhm : 50;
   const gainSq = inputGain > 0 ? inputGain * inputGain : 1;
-
-  const dbfs = new Float64Array(bins);
-  const dbv = new Float64Array(bins);
-  const dbm = new Float64Array(bins);
-  const asd = new Float64Array(bins);
-  const nsdDbfsHz = new Float64Array(bins);
+  const enbwBins = raw.windowMetrics.enbwBins > 0 ? raw.windowMetrics.enbwBins : 1;
+  const toneDb = 10 * Math.log10(enbwBins);
+  const { dbfs, dbv, dbm, asd, nsdDbfsHz } = unitSeries(power, df, pfs, rRef, gainSq, toneDb);
   const cumulativeNoiseRms = new Float64Array(bins);
 
   let noisePowerSum = 0;
@@ -286,18 +323,9 @@ export function buildSpectrumView(
   let runningNoisePow = 0;
 
   for (let k = 0; k < bins; k++) {
-    const p = Math.max(EPS_POWER, power[k]);
-    const pDb = 10 * Math.log10(p);
-    dbv[k] = pDb;
-    dbfs[k] = pfs !== null ? 10 * Math.log10(p / pfs) : pDb;
-    // dBm: 10*log10((V_rms^2 / R) / 1mW) = 10*log10(P / R) + 30
-    dbm[k] = 10 * Math.log10(p / rRef) + 30;
-    asd[k] = Math.sqrt(p / Math.max(1e-30, df)) / Math.sqrt(gainSq);
-    nsdDbfsHz[k] = dbfs[k] - 10 * Math.log10(Math.max(1e-30, df));
-
     if (noiseMask[k] === 1) {
       noisePowerSum += power[k];
-      noiseLogSum += 10 * Math.log10(p);
+      noiseLogSum += dbv[k] - toneDb;
       noiseCount++;
       runningNoisePow += power[k] / gainSq;
     }
@@ -329,6 +357,8 @@ export function buildSpectrumView(
     df,
     nyquist,
     pfs,
+    enbwBins,
+    toneDb,
     idealFloorDbfs,
     meanNoiseBinDbfs,
     meanNoiseBinDbv,

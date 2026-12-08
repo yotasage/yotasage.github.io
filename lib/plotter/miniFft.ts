@@ -1,6 +1,9 @@
 /**
- * Pure client-side Radix-2 Cooley-Tukey Mini-FFT engine for the docked live spectrum subplot.
+ * The docked live spectrum subplot's mini FFT: a Hann-windowed power-of-two record resampled from the view, transformed
+ * by the shared lib/dsp/fft.ts (cached real-FFT plan; finding E44, A2b-2).
  */
+
+import { realFft, realFftPlan } from '../dsp/fft';
 
 export interface MiniFftResult {
   freqs: Float64Array;
@@ -9,45 +12,6 @@ export interface MiniFftResult {
   peakMagDb: number;
   sampleRateHz: number;
   nFft: number;
-}
-
-function radix2Fft(re: Float64Array, im: Float64Array): void {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >>> 1;
-    while (j & bit) {
-      j ^= bit;
-      bit >>>= 1;
-    }
-    j ^= bit;
-    if (i < j) {
-      const tr = re[i]; re[i] = re[j]; re[j] = tr;
-      const ti = im[i]; im[i] = im[j]; im[j] = ti;
-    }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = (-2 * Math.PI) / len;
-    const wLenRe = Math.cos(ang);
-    const wLenIm = Math.sin(ang);
-    const half = len >>> 1;
-    for (let i = 0; i < n; i += len) {
-      let wRe = 1;
-      let wIm = 0;
-      for (let j = 0; j < half; j++) {
-        const uRe = re[i + j];
-        const uIm = im[i + j];
-        const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
-        const vIm = re[i + j + half] * wIm + im[i + j + half] * wRe;
-        re[i + j] = uRe + vRe;
-        im[i + j] = uIm + vIm;
-        re[i + j + half] = uRe - vRe;
-        im[i + j + half] = uIm - vIm;
-        const nextRe = wRe * wLenRe - wIm * wLenIm;
-        wIm = wRe * wLenIm + wIm * wLenRe;
-        wRe = nextRe;
-      }
-    }
-  }
 }
 
 export function computeMiniFft(
@@ -78,7 +42,6 @@ export function computeMiniFft(
   const sampleRateHz = 1 / dt;
 
   const re = new Float64Array(nFft);
-  const im = new Float64Array(nFft);
   let mean = 0;
   let srcIdx = i0;
   for (let k = 0; k < nFft; k++) {
@@ -102,7 +65,7 @@ export function computeMiniFft(
     winSum += w;
   }
 
-  radix2Fft(re, im);
+  const { re: fre, im: fim } = realFft(realFftPlan(nFft), re);
 
   const bins = (nFft >>> 1) + 1;
   const freqs = new Float64Array(bins);
@@ -113,7 +76,7 @@ export function computeMiniFft(
 
   for (let k = 0; k < bins; k++) {
     const f = (k * sampleRateHz) / nFft;
-    const mag = Math.hypot(re[k], im[k]) * (k === 0 || k === bins - 1 ? norm * 0.5 : norm);
+    const mag = Math.hypot(fre[k], fim[k]) * (k === 0 || k === bins - 1 ? norm * 0.5 : norm);
     const db = 20 * Math.log10(Math.max(mag, 1e-12));
     freqs[k] = f;
     magDb[k] = db;
