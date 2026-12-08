@@ -110,14 +110,40 @@ function chebwinSymmetric(m: number, at: number): Float64Array {
   return w;
 }
 
+/**
+ * The coefficients a₀ … a_m of each made periodic cosine-sum window, w[i] = Σ (−1)^k a_k cos(2πki/N) (P1b): its DFT is
+ * N·a₀ at bin 0 and (−1)^k N·a_k/2 at bins ±k, which lib/dsp/metrics.ts takes instead of an FFT of the window.
+ */
+const cosineTerms = new WeakMap<Float64Array, readonly number[]>();
+
+/** The cosine-sum coefficients of a window this module made (hann, hamming, blackman, blackman-harris, nuttall, flattop), else null. */
+export function cosineSumTerms(w: Float64Array): readonly number[] | null {
+  return cosineTerms.get(w) ?? null;
+}
+
 function cosineSum(w: Float64Array, a: readonly number[]): void {
+  cosineTerms.set(w, a);
+  // P1b: one cosine a sample, its multiples by the Chebyshev recurrence cos kp = 2 cos p cos (k−1)p − cos (k−2)p
+  // (within a few ulp for k ≤ 4), and the periodic window's symmetry w[n − i] = w[i]: a 2^20 Blackman–Harris in
+  // 4 ms instead of 45.
   const n = w.length;
-  for (let i = 0; i < n; i++) {
-    const p = (TWO_PI * i) / n;
+  const m = a.length;
+  const half = n >> 1;
+  for (let i = 0; i <= half; i++) {
+    const c = Math.cos((TWO_PI * i) / n);
+    const c2 = 2 * c;
+    let prev = 1;
+    let cur = c;
     let v = a[0];
     let sign = -1;
-    for (let k = 1; k < a.length; k++, sign = -sign) v += sign * a[k] * Math.cos(k * p);
+    for (let k = 1; k < m; k++, sign = -sign) {
+      v += sign * a[k] * cur;
+      const next = c2 * cur - prev;
+      prev = cur;
+      cur = next;
+    }
     w[i] = v;
+    if (i > 0) w[n - i] = v;
   }
 }
 
@@ -134,15 +160,18 @@ function makeWindow(kind: WindowKind, n: number, params: WindowParams): Float64A
       return w;
     case 'hann':
       for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos((TWO_PI * i) / n);
+      cosineTerms.set(w, [0.5, 0.5]);
       return w;
     case 'hamming':
       for (let i = 0; i < n; i++) w[i] = 0.54 - 0.46 * Math.cos((TWO_PI * i) / n);
+      cosineTerms.set(w, [0.54, 0.46]);
       return w;
     case 'blackman':
       for (let i = 0; i < n; i++) {
         const p = (TWO_PI * i) / n;
         w[i] = 0.42 - 0.5 * Math.cos(p) + 0.08 * Math.cos(2 * p);
       }
+      cosineTerms.set(w, [0.42, 0.5, 0.08]);
       return w;
     case 'blackman-harris':
       // 4-term minimum Blackman–Harris (Harris 1978, −92 dB sidelobes)
@@ -210,7 +239,8 @@ function makeWindow(kind: WindowKind, n: number, params: WindowParams): Float64A
 }
 
 /** The one parameter a kind reads (as a key part). */
-function paramOf(kind: WindowKind, p: WindowParams): number | string {
+/** The one parameter that shapes a window of `kind` (clamped as it is made), or empty for the fixed windows. */
+export function paramOf(kind: WindowKind, p: WindowParams): number | string {
   if (kind === 'kaiser') return clampTo(p.kaiserBeta, KAISER_BETA);
   if (kind === 'chebyshev') return clampTo(p.chebyshevDb, CHEBYSHEV_DB);
   if (kind === 'gaussian') return clampTo(p.gaussianSigma, GAUSSIAN_SIGMA);

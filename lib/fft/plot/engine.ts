@@ -4,7 +4,9 @@
 
 import type { AnalysisResult, PlotTabId, PlotThemeId, SpectrumScale, YAxisUnit } from '../types';
 import { formatSi } from '../metrics/analyze';
-import { spectrumY, type AxisWords } from './spectrumY';
+import { spectrumY, spectrumYMeta, type AxisWords } from './spectrumY';
+import { plotLevel } from '../dsp/spectrum';
+import type { SeriesData } from '../worker/protocol';
 import {
   buildWindowResponseSpec,
   buildWindowShapeSpec,
@@ -160,6 +162,8 @@ export interface PlotSpec {
   xTickFormatter?: 'si-hz' | 'si-s' | 'number' | 'harmonic';
   yTickFormatter?: 'number' | 'si';
   showLegend: boolean;
+  /** P1b: the primary series' column peaks (a reduced spectrum), which the hover snaps to. */
+  hoverPeaks?: SeriesData;
 }
 
 export interface AxisTick {
@@ -219,6 +223,29 @@ export interface SpectrumPlotOptions {
   windowed?: boolean;
   /** Spectrum tab: |W(f − f0)| placed on the fundamental's peak bin (DFT, Welch). */
   windowAtF0?: boolean;
+  /**
+   * P1b: the spectrum tab draws these reduced series (the worker's, `seriesNow`) instead of the result's every bin:
+   * `main` for `result`, `compare[i]` for `compareResults[i]` (null: that one's every bin).
+   */
+  reduced?: { main: SeriesData; compare?: (SeriesData | null)[] } | null;
+}
+
+/** A reduced series as plot points: per column its lowest and highest level at the column's x (every bin when exact). */
+function reducedPoints(s: SeriesData): { x: Float64Array; y: Float64Array } {
+  if (s.exact) return { x: s.x, y: s.hi };
+  let n = 0;
+  for (let c = 0; c < s.x.length; c++) if (s.peak[c] >= 0) n += 2;
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  let j = 0;
+  for (let c = 0; c < s.x.length; c++) {
+    if (s.peak[c] < 0) continue;
+    x[j] = s.x[c];
+    y[j++] = s.lo[c];
+    x[j] = s.x[c];
+    y[j++] = s.hi[c];
+  }
+  return { x, y };
 }
 
 /** Matplotlib-like MaxNLocator choosing nice 1, 2, 2.5, 5, 10 steps. */
@@ -376,20 +403,33 @@ export function buildPlotSpec(
   if (tab === 'spectrum') {
     const sp = result.spectrum;
     const useCzt = result.setup.estimator === 'czt' && result.cztView;
-    const freqs = useCzt ? result.cztView!.freqs : sp.freqs;
     const scale = opts.scale ?? 'tone';
-    const ys = spectrumY(result, opts.yUnit, scale, opts.words);
-    const yData = ys.y;
+    const red = opts.reduced ?? null;
+    // P1b: with the worker's reduced series no array of every bin is made on the page; markers read their bins' power.
+    const full = red ? null : spectrumY(result, opts.yUnit, scale, opts.words);
+    const ys = full ?? spectrumYMeta(result, opts.yUnit, scale, opts.words);
+    const yData = full ? full.y : null;
+    const level = red && !useCzt ? plotLevel(sp, opts.yUnit, scale) : null;
+    const levelAt = (bin: number): number =>
+      yData ? yData[Math.min(yData.length - 1, Math.max(0, bin))] : level ? level(sp.power[Math.min(sp.power.length - 1, Math.max(0, bin))]) : NaN;
+    const freqs = red ? null : useCzt ? result.cztView!.freqs : sp.freqs;
+    const nBins = useCzt ? result.cztView!.freqs.length : sp.power.length;
+    const fAt = (k: number): number | undefined => (k < 0 || k >= nBins ? undefined : freqs ? freqs[k] : useCzt ? result.cztView!.freqs[k] : k * sp.df);
     const yLabel = ys.label;
     const yUnitStr = ys.unit;
 
     let yMax = -Infinity;
     let yMin = Infinity;
-    for (let i = 1; i < yData.length; i++) {
-      const v = yData[i];
-      if (!Number.isFinite(v)) continue;
-      if (v > yMax) yMax = v;
-      if (v < yMin) yMin = v;
+    if (red) {
+      yMax = red.main.vmax;
+      yMin = red.main.vmin;
+    } else if (yData) {
+      for (let i = 1; i < yData.length; i++) {
+        const v = yData[i];
+        if (!Number.isFinite(v)) continue;
+        if (v > yMax) yMax = v;
+        if (v < yMin) yMin = v;
+      }
     }
     if (!Number.isFinite(yMax)) {
       yMax = 0;
@@ -400,16 +440,17 @@ export function buildPlotSpec(
 
     const xMin =
       opts.xScale === 'log'
-        ? Math.max(freqs[1] ?? sp.df, sp.df)
-        : freqs[0] ?? 0;
-    const xMax = freqs[freqs.length - 1] ?? sp.nyquist;
+        ? Math.max(fAt(1) ?? sp.df, sp.df)
+        : fAt(0) ?? 0;
+    const xMax = fAt(nBins - 1) ?? sp.nyquist;
 
+    const mainPts = red ? reducedPoints(red.main) : { x: freqs as Float64Array, y: yData as Float64Array };
     const series: PlotSeries[] = [
       {
         id: 'primary',
         label: result.datasetName,
-        x: freqs,
-        y: yData,
+        x: mainPts.x,
+        y: mainPts.y,
         color: theme.palette[0],
         lineWidth: 1.25,
       },
@@ -419,14 +460,17 @@ export function buildPlotSpec(
     if (opts.compareResults && opts.compareResults.length > 0 && !useCzt) {
       opts.compareResults.forEach((other, idx) => {
         // Its DFT or Welch spectrum on the same scale (a CZT result's zoom is not on this axis).
-        const yOther = spectrumY({ ...other, cztView: undefined }, opts.yUnit, scale, opts.words).y;
-        const otherMax = other.spectrum.freqs[other.spectrum.freqs.length - 1] ?? other.spectrum.nyquist;
+        const ro = red?.compare?.[idx] ?? null;
+        const pts = ro
+          ? reducedPoints(ro)
+          : { x: other.spectrum.freqs, y: spectrumY({ ...other, cztView: undefined }, opts.yUnit, scale, opts.words).y };
+        const otherMax = other.spectrum.power.length > 0 ? (other.spectrum.power.length - 1) * other.spectrum.df : other.spectrum.nyquist;
         if (otherMax > xMaxAll) xMaxAll = otherMax;
         series.push({
           id: `cmp-${idx}`,
           label: other.datasetName,
-          x: other.spectrum.freqs,
-          y: yOther,
+          x: pts.x,
+          y: pts.y,
           color: theme.palette[(idx + 1) % theme.palette.length],
           lineWidth: 1.1,
         });
@@ -434,13 +478,13 @@ export function buildPlotSpec(
     }
 
     if (opts.windowAtF0 && !useCzt) {
-      const overlay = windowAtF0Series(result, yData, theme, botLim);
+      const overlay = windowAtF0Series(result, levelAt, theme, botLim);
       if (overlay) series.push(overlay);
     }
 
     const markers: PlotMarker[] = [];
     if (opts.showMarkers && !useCzt && opts.yUnit !== 'asd' && opts.yUnit !== 'nsd') {
-      const pickY = (bin: number) => yData[Math.min(yData.length - 1, Math.max(0, bin))];
+      const pickY = levelAt;
       markers.push({
         x: result.tone.freqHz,
         y: pickY(result.tone.bin),
@@ -531,6 +575,7 @@ export function buildPlotSpec(
       xTickFormatter: 'si-hz',
       yTickFormatter: 'number',
       showLegend: series.length > 1 || hLines.length > 0,
+      ...(red && !red.main.exact ? { hoverPeaks: red.main } : {}),
     };
   }
 
@@ -1132,6 +1177,33 @@ export function snapHoverPoint(layout: PlotLayout, px: number, py: number): Hove
   }
   const dataX = layout.pxToX(px);
   const dataY = layout.pxToY(py);
+  const pk = spec.hoverPeaks;
+  if (pk && pk.x.length > 0) {
+    // P1b: the highest bin among the reduced columns that fall in the pointer's pixel column (x is ascending).
+    const xa = layout.pxToX(px - 0.5);
+    const xb = layout.pxToX(px + 0.5);
+    let lo = 0;
+    let hi = pk.x.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (pk.x[mid] < xa) lo = mid + 1;
+      else hi = mid;
+    }
+    let best = -1;
+    for (let c = lo; c < pk.x.length && pk.x[c] <= xb; c++) if (pk.peak[c] >= 0 && (best < 0 || pk.hi[c] > pk.hi[best])) best = c;
+    if (best < 0) {
+      // No column centre inside the pixel: the nearest column with a bin.
+      for (let d = 0; d < pk.x.length && best < 0; d++) {
+        if (lo - d >= 0 && pk.peak[lo - d] >= 0) best = lo - d;
+        else if (lo + d < pk.x.length && pk.peak[lo + d] >= 0) best = lo + d;
+      }
+    }
+    if (best >= 0) {
+      const sx = pk.fpk[best];
+      const sy = pk.hi[best];
+      return { px: layout.xToPx(sx), py: layout.yToPx(sy), dataX, dataY, snappedX: sx, snappedY: sy };
+    }
+  }
   const primary = spec.series[0];
   if (!primary || primary.x.length === 0) {
     return { px, py, dataX, dataY, snappedX: dataX, snappedY: dataY };

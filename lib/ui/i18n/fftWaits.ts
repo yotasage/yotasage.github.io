@@ -21,6 +21,14 @@ export const en = {
   'fft.wait.moreTip': 'Also running: {list}',
   'fft.wait.cancel': 'Cancel',
   'fft.wait.cancelTip': 'Cancel {what}',
+  // P1b: before the first result, and when the analysis worker stops.
+  'fft.wait.first': 'Analysing the example…',
+  'fft.wait.lost': 'The analysis stopped unexpectedly, and {list} went with it: open the file again to analyse it.',
+  'fft.wait.lostMany': 'The analysis stopped unexpectedly, and {n} files went with it ({list}): open them again to analyse them.',
+  'fft.wait.lostSent': 'Traces sent from the plotter cannot be opened here: send them again.',
+  'fft.wait.lostRest': 'The other files are still here and are analysed on this page from now on.',
+  'fft.wait.openAgain': 'Open again…',
+  'fft.wait.dismiss': 'Dismiss',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -44,4 +52,11 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.wait.moreTip': 'Pågår også: {list}',
   'fft.wait.cancel': 'Avbryt',
   'fft.wait.cancelTip': 'Avbryt {what}',
+  'fft.wait.first': 'Analyserer eksempelet …',
+  'fft.wait.lost': 'Analysen stoppet uventet, og {list} forsvant med den: åpne filen igjen for å analysere den.',
+  'fft.wait.lostMany': 'Analysen stoppet uventet, og {n} filer forsvant med den ({list}): åpne dem igjen for å analysere dem.',
+  'fft.wait.lostSent': 'Kurver sendt fra plotteren kan ikke åpnes her: send dem på nytt.',
+  'fft.wait.lostRest': 'De andre filene er her fortsatt og analyseres på denne siden fra nå av.',
+  'fft.wait.openAgain': 'Åpne igjen …',
+  'fft.wait.dismiss': 'Lukk',
 };

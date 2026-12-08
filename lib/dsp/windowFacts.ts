@@ -3,7 +3,7 @@
 // worst-case processing loss, highest sidelobe, first null and overlap correlation. Framework-free.
 
 import { czt, fftReal, nextPow2 } from './fft';
-import { generateWindow, type WindowKind, type WindowParams } from './windows';
+import { generateWindow, paramOf, type WindowKind, type WindowParams } from './windows';
 
 /**
  * Harris's (1978) figures for a window at the length used (N, or the Welch segment length L). Coherent gain, rms and
@@ -264,7 +264,8 @@ function shapeFigures(proto: Float64Array): ShapeFigures {
 
 /** Key of a window made by generateWindow(kind, length, params): the same key always means the same samples. */
 export function windowKey(kind: WindowKind, params: WindowParams, length: number): string {
-  return `${kind}|${params.kaiserBeta}|${params.chebyshevDb}|${params.gaussianSigma}|${params.tukeyAlpha}|${length}`;
+  // P1b: only the parameter that shapes this kind, so a fixed window's figures are found whatever the others are.
+  return `${kind}|${paramOf(kind, params)}|${length}`;
 }
 
 const shapeCache = new Map<string, ShapeFigures>();
@@ -289,7 +290,8 @@ export function computeWindowFacts(
   let fig = shapeCache.get(key);
   if (!fig) {
     fig = shapeFigures(proto);
-    if (shapeCache.size >= 8) shapeCache.delete(shapeCache.keys().next().value as string);
+    // A few numbers each: room for every fixed window the analysis worker works out ahead (P1b) and the tunable ones.
+    if (shapeCache.size >= 24) shapeCache.delete(shapeCache.keys().next().value as string);
     shapeCache.set(key, fig);
   }
 

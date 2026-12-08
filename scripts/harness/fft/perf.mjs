@@ -362,7 +362,7 @@ const ROWS = [
   },
   {
     id: 'B-COMPARE', fixture: '4 × tone 2^20 (perf-cmp)', budget: 'each analysis in the worker; no task > 50 ms', key: 'task',
-    xfail: 'P32', judge: (v) => v.task <= 50,
+    judge: (v) => v.task <= 50,
     show: (v) => `max task ${ms(v.task)} (${v.count} long, ${ms(v.total)} in all) opening Compare with 4 + the example`,
     async measure() {
       const p = await newPage();

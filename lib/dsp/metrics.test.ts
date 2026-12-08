@@ -5,10 +5,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fftReal } from './fft';
-import { measureTone, windowResponse, type ToneMetricsInput } from './metrics';
+import { measureTone, responseAt, windowResponse, type ToneMetricsInput } from './metrics';
 import { chi2InverseSurvival, chi2SurvivalEven, medianFactor, medianInPlace, spurThreshold, welchDof } from './noise';
 import { computeWindowFacts } from './windowFacts';
-import { DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind } from './windows';
+import { cosineSumTerms, DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind } from './windows';
 
 function gaussian(seed: number): () => number {
   let s = seed | 0;
@@ -166,5 +166,43 @@ describe('lib/dsp/metrics: tone metrics', () => {
     const truth = db(r.ps / r.pn);
     const combined = -10 * Math.log10(10 ** (-truth / 10) + 10 ** (-t.leakage.limitDb / 10));
     assert.ok(Math.abs(t.snrDb - combined) < 0.2, `SNR ${t.snrDb}, limit ${t.leakage.limitDb}, combined ${combined}`);
+  });
+});
+
+describe('cosine-sum windows in closed form (P1b)', () => {
+  const kinds = [
+    ['hann', [0.5, 0.5]],
+    ['blackman', [0.42, 0.5, 0.08]],
+    ['blackman-harris', [0.35875, 0.48829, 0.14128, 0.01168]],
+    ['flattop', [0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368]],
+  ] as const;
+  it('the window by the recurrence and symmetry equals the direct sum, and its response the FFT', () => {
+    for (const [kind, a] of kinds) {
+      for (const n of [1024, 1000, 4097]) {
+        const w = generateWindow(kind, n);
+        let worst = 0;
+        for (let i = 0; i < n; i++) {
+          let v = a[0];
+          for (let k = 1; k < a.length; k++) v += (k & 1 ? -1 : 1) * a[k] * Math.cos((2 * Math.PI * k * i) / n);
+          worst = Math.max(worst, Math.abs(w[i] - v));
+        }
+        assert.ok(worst < 1e-14, `${kind} ${n}: ${worst}`);
+        assert.ok(cosineSumTerms(w), kind);
+        let s1 = 0;
+        let s2 = 0;
+        for (const v of w) {
+          s1 += v;
+          s2 += v * v;
+        }
+        const r = windowResponse(w, 0, s1, s2, false);
+        const f = fftReal(w);
+        for (let j = 0; j < f.re.length; j++) {
+          const fft = (f.re[j] * f.re[j] + f.im[j] * f.im[j]) / (n * s2);
+          assert.ok(Math.abs(responseAt(r, j) - fft) <= 1e-12 * responseAt(r, 0), `${kind} ${n} bin ${j}`);
+          assert.equal(responseAt(r, -j), responseAt(r, j));
+        }
+      }
+    }
+    assert.equal(cosineSumTerms(generateWindow('kaiser', 1024)), null);
   });
 });

@@ -38,28 +38,23 @@ function minus(a: Float64Array, d: number): Float64Array {
  * The plotted series of `result` in `yUnit` on `scale` (dBFS, dBV, dBm only; ASD and NSD are noise-calibrated), from
  * the zoom FFT's points when the estimator is CZT, with its axis label.
  */
-export function spectrumY(result: AnalysisResult, yUnit: YAxisUnit, scale: SpectrumScale = 'tone', words: AxisWords = englishWords): SpectrumY {
+/** The Y axis of the spectrum plot without its values (P1b: the page draws the worker's reduced series). */
+export function spectrumYMeta(result: AnalysisResult, yUnit: YAxisUnit, scale: SpectrumScale = 'tone', words: AxisWords = englishWords): Omit<SpectrumY, 'y'> {
   const sp = result.spectrum;
-  const src = result.setup.estimator === 'czt' && result.cztView ? result.cztView : sp;
+  const czt = result.setup.estimator === 'czt' && !!result.cztView;
   const u = result.unit === 'none' ? 'unit' : result.unit;
   const re1 = words('fft.plot.yRe1', { unit: u });
   const toneDb = sp.toneDb ?? 0;
   const noise = scale === 'noise';
-  let y: Float64Array;
   let unit: string;
   let label: string;
   if (yUnit === 'asd') {
-    y = new Float64Array(src.asd.length);
-    for (let i = 0; i < y.length; i++) y[i] = 20 * Math.log10(Math.max(src.asd[i], 1e-18));
     unit = `dB ${u}/√Hz`;
     label = words('fft.plot.yDensity', { unit });
   } else if (yUnit === 'nsd') {
-    y = src.nsdDbfsHz;
     unit = sp.pfs !== null ? 'dBFS/Hz' : `${re1}/Hz`;
     label = words('fft.plot.yDensity', { unit });
   } else {
-    const a = yUnit === 'dBV' ? src.dbv : yUnit === 'dBm' ? src.dbm : src.dbfs;
-    y = noise ? minus(a, toneDb) : a;
     unit =
       yUnit === 'dBm'
         ? `dBm, ${result.setup.conventions.refImpedanceOhm} Ω`
@@ -71,7 +66,24 @@ export function spectrumY(result: AnalysisResult, yUnit: YAxisUnit, scale: Spect
       : words('fft.plot.yTone', { unit, window: windowName(result) });
     if (yUnit === 'dBm') unit = 'dBm';
   }
-  if (src !== sp) label = words('fft.plot.yCzt', { label });
+  if (czt) label = words('fft.plot.yCzt', { label });
   const readUnit = unit.startsWith('dB re') ? (unit.endsWith('/Hz') ? 'dB/Hz' : 'dB') : unit;
-  return { y, label, unit: readUnit, floorOffsetDb: noise ? 0 : toneDb };
+  return { label, unit: readUnit, floorOffsetDb: noise ? 0 : toneDb };
+}
+
+export function spectrumY(result: AnalysisResult, yUnit: YAxisUnit, scale: SpectrumScale = 'tone', words: AxisWords = englishWords): SpectrumY {
+  const sp = result.spectrum;
+  const src = result.setup.estimator === 'czt' && result.cztView ? result.cztView : sp;
+  const toneDb = sp.toneDb ?? 0;
+  let y: Float64Array;
+  if (yUnit === 'asd') {
+    y = new Float64Array(src.asd.length);
+    for (let i = 0; i < y.length; i++) y[i] = 20 * Math.log10(Math.max(src.asd[i], 1e-18));
+  } else if (yUnit === 'nsd') {
+    y = src.nsdDbfsHz;
+  } else {
+    const a = yUnit === 'dBV' ? src.dbv : yUnit === 'dBm' ? src.dbm : src.dbfs;
+    y = scale === 'noise' ? minus(a, toneDb) : a;
+  }
+  return { y, ...spectrumYMeta(result, yUnit, scale, words) };
 }

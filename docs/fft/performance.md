@@ -66,6 +66,6 @@ A budget a step changes is judged with the interleaved A/B timing of `docs/agent
 | Result arrays cloned | about 34 MB per analysis at 2^20 | one transferred array | P1 |
 | No cancellation | a new setting waits behind a 10 M Welch | sliced, cancellable | P1 |
 | Analysis per keystroke | "50e6" runs 3 analyses and ends at 506 Hz | draft and commit | A4 |
-| First analysis twice | 370 ms on arrival (dev) | worker only, or the example's result built at build time | P1 |
-| Compare on the page | every other dataset analysed in a `useMemo` | in the worker | P1 |
+| First analysis twice | 370 ms on arrival (dev) | worker only, or the example's result built at build time | P1 (done P1b: worker only) |
+| Compare on the page | every other dataset analysed in a `useMemo` | in the worker | P1 (done P1a, P1b) |
 | Hover re-renders the stage | 16.5 ms a frame | overlay outside React | U2b |

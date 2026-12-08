@@ -13,14 +13,14 @@ import type {
   YAxisUnit,
 } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
-import { fixFor, openText, openUnit, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
-import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
+import { fixFor, OPEN_ACCEPT, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
+import { createDefaultSetup } from '../../lib/fft/metrics/analyze';
 import { ackTaken, checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
 import { takeHandoff } from '../../lib/waveforms/handoffStore';
 import { fftWaits } from '../../lib/fft/waits';
 import type { WaitHandle, WaitWhat } from '../../lib/waits/registry';
 import { datasetFromHandoff, handoffNote, keepReceived, pause, type HandoffNote } from '../../lib/fft/data/handoff';
-import { adoptDataset, dropDataset, listenInWorker, onWorkerLost, runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
+import { adoptDataset, dropDataset, heldOnlyByWorker, listenInWorker, onWorkerLost, readFileAsync, ReadFailed, runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import {
   DEFAULT_SPECTRUM_SCALE,
@@ -63,6 +63,11 @@ function defaultSignalFor(ds: ParsedDataset): SignalDef {
     offset: 0,
     unit: ds.columns[ds.defaultSigACol]?.unit === 'A' ? 'A' : 'V',
   };
+}
+
+/** The analysis client's panel of a dataset's Compare entry. */
+function comparePanel(ds: ParsedDataset): string {
+  return `compare:${ds.id}`.slice(0, 64).replace(/[^A-Za-z0-9:._-]/g, '_');
 }
 
 /** Records longer than this are averaged (Welch) over every sample by default instead of one FFT of the first ones. */
@@ -172,10 +177,14 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   const readUnitsRef = useRef<((units: OpenUnit[], fix?: ReadFix) => Promise<void>) | null>(null);
   const [savedPresets, setSavedPresets] = useState<SavedUserPreset[]>([]);
 
-  // Initial synchronous analysis for immediate first-paint rendering
-  const [result, setResult] = useState<AnalysisResult>(() =>
-    analyzeDataset(initialDs, defaultSignalFor(initialDs), defaultSetupFor(initialDs)),
-  );
+  // P31 (P1b): the example is analysed once, in the worker, after the page has started; until then the plot and the
+  // results hold their place ("Analysing the example…").
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  // P1b: the plot the result is shown in, so the worker posts its reduced series with the result (PlotStage keeps
+  // the width up to date).
+  const plotColsRef = useRef(760);
+  const plotRef = useRef({ yUnit: 'dBFS' as YAxisUnit, scale: DEFAULT_SPECTRUM_SCALE as SpectrumScale, log: false });
+  plotRef.current = { yUnit, scale, log: xScale === 'log' };
 
   // The trace(s) the plotter sent last, shown above the workbench with where they came from (O1b; O1e: several).
   const [received, setReceived] = useState<(HandoffNote & { dropped: number }) | null>(null);
@@ -325,7 +334,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     // O3c: "Computing the Welch spectrum of C3" with its segments (or the FFT's stages), share and time left; shown
     // only past 150 ms (lib/fft/waits.ts). A newer setup ends it (the worker then runs the new one after it).
     const wait = fftWaits.begin({ kind: 'analysis', name: activeDs.name, model: setup.estimator, samples: Math.min(setup.n, activeDs.rows) });
-    runAnalysisAsync(activeDs, signal, setup, (done, count) => wait.progress(done, count))
+    const pl = plotRef.current;
+    const hint = { unit: pl.yUnit, scale: pl.scale, log: pl.log, columns: Math.max(1, Math.min(16384, Math.round(plotColsRef.current))) };
+    runAnalysisAsync(activeDs, signal, setup, (done, count) => wait.progress(done, count), 'main', hint)
       .then((res) => {
         if (!cancelled && reqId === reqIdRef.current) {
           setResult(res);
@@ -333,7 +344,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       })
       .catch((err: unknown) => {
         // A newer setting replaced it (AnalysisCancelled), or the worker died with the only copy of the data (E37).
-        if (err instanceof WorkerLost && reqId === reqIdRef.current) setParseError(t('fft.worker.lost'));
+        // (The notice of the lost files says it, P1b.)
+        if (err instanceof WorkerLost && reqId === reqIdRef.current) setAnalysing(false);
       })
       .finally(() => {
         wait.end();
@@ -385,13 +397,14 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         );
         try {
           const uid = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-          const ds = await openUnit(unit, uid, {
+          // P1b: read in the analysis worker, which keeps the dataset (the page gets its columns only when small).
+          const ds = await readFileAsync(unit, uid, {
             onBytes: (read, total) => wait.progress(total > 0 ? read / total : null, { n: read, of: total, unit: 'bytes' }),
             signal: abort,
           }, fix);
           parsed.push(ds);
         } catch (err) {
-          const p = readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, f.name);
+          const p = !abort.aborted && err instanceof ReadFailed ? err.problem : readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, f.name);
           problems.push({ ...p, retry: p.fixes.length > 0 ? (id) => void readUnitsRef.current?.([unit], { ...fix, ...fixFor(id) }) : undefined });
         } finally {
           wait.end();
@@ -559,16 +572,24 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     const selected = datasets.filter((d) => compareIds.includes(d.id) && d.id !== activeId && !compareOthers.has(d) && !compareRunning.current.has(d));
     for (const ds of selected) {
       compareRunning.current.add(ds);
-      runAnalysisAsync(ds, defaultSignalFor(ds), defaultSetupFor(ds), undefined, `compare:${ds.id}`.slice(0, 64).replace(/[^A-Za-z0-9:._-]/g, '_'))
+      runAnalysisAsync(ds, defaultSignalFor(ds), defaultSetupFor(ds), undefined, comparePanel(ds))
         .then((r) => setCompareOthers((m) => new Map(m).set(ds, r)))
         .catch(() => undefined)
         .finally(() => compareRunning.current.delete(ds));
     }
   }, [workspace, datasets, compareIds, activeId, compareOthers]);
   const compareResults = useMemo(() => {
-    if (workspace !== 'compare') return [];
+    if (workspace !== 'compare') return { results: [] as AnalysisResult[], panels: [] as string[] };
     const selected = datasets.filter((d) => compareIds.includes(d.id));
-    return selected.flatMap((ds) => (ds.id === activeId ? [result] : compareOthers.has(ds) ? [compareOthers.get(ds) as AnalysisResult] : []));
+    const results: AnalysisResult[] = [];
+    const panels: string[] = [];
+    for (const ds of selected) {
+      const r = ds.id === activeId ? result : compareOthers.get(ds);
+      if (!r) continue;
+      results.push(r);
+      panels.push(ds.id === activeId ? 'main' : comparePanel(ds));
+    }
+    return { results, panels };
   }, [workspace, datasets, compareIds, activeId, result, compareOthers]);
 
   // P1a (D13): a dataset no longer listed is let go by the worker and the page core; E37: the page is told when the
@@ -579,9 +600,31 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     for (const ds of listedRef.current) if (!now.has(ds)) dropDataset(ds);
     listedRef.current = datasets;
   }, [datasets]);
+  // P1b (E37): when the worker stops, the datasets only it held are taken off the list and named in a notice with a
+  // way to open them again; the rest stay and run on the page.
+  const [lost, setLost] = useState<{ files: string[]; sent: number } | null>(null);
+  const reopenRef = useRef<HTMLInputElement>(null);
   useEffect(() => onWorkerLost((lostData) => {
-    if (lostData) setParseError(t('fft.worker.lost'));
-  }), [t]);
+    if (!lostData) return;
+    const gone = datasetsRef.current.filter((d) => heldOnlyByWorker(d));
+    if (gone.length === 0) return;
+    const goneSet = new Set(gone);
+    setLost({ files: gone.filter((d) => !d.id.startsWith('handoff-')).map((d) => d.name), sent: gone.filter((d) => d.id.startsWith('handoff-')).length });
+    setDatasets((prev) => {
+      const next = prev.filter((d) => !goneSet.has(d));
+      return next.length > 0 ? next : [generateBuiltinPreset('adc-12bit')];
+    });
+    setCompareIds((prev) => prev.filter((id) => !gone.some((d) => d.id === id)));
+    const active = datasetsRef.current.find((d) => d.id === activeIdRef.current);
+    if (active && goneSet.has(active)) {
+      const rest = datasetsRef.current.filter((d) => !goneSet.has(d));
+      if (rest.length > 0) activateRef.current?.(rest[0]);
+    }
+  }), []);
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
+  const activateRef = useRef<((ds: ParsedDataset) => void) | null>(null);
+  activateRef.current = activateDataset;
 
   const handleAddPresetToCompare = useCallback(
     (id: BuiltinPresetId) => {
@@ -602,23 +645,55 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     <div
       className={`${styles.shell} ${wideView ? styles.shellWide : ''}`}
       data-testid="fft-shell"
-      data-result={result.datasetName}
-      data-full={result.timePlot.fullCount}
-      data-tone-hz={result.tone.refinedFreqHz}
-      data-tone-dbv={result.tone.dbv}
-      data-df={result.spectrum.df}
-      data-ms={Math.round(result.computeMs)}
+      data-result={result?.datasetName ?? ''}
+      data-full={result?.timePlot.fullCount}
+      data-tone-hz={result?.tone.refinedFreqHz}
+      data-tone-dbv={result?.tone.dbv}
+      data-df={result?.spectrum.df}
+      data-ms={result ? Math.round(result.computeMs) : undefined}
       data-kind={signal.kind}
-      data-cm={result.timePlot.cm ? '1' : '0'}
+      data-cm={result?.timePlot.cm ? '1' : '0'}
       data-received={datasets.filter((d) => d.id.startsWith('handoff-')).length}
       data-sends={sends}
       data-active={activeDs?.name ?? ''}
-      data-n={result.setup.n}
-      data-estimator={result.setup.estimator}
-      data-window={result.setup.window}
+      data-n={result?.setup.n}
+      data-estimator={result?.setup.estimator}
+      data-window={result?.setup.window}
       data-analysing={analysing ? '1' : '0'}
     >
-      {coherentFrom && activeDs && workspace === 'analyzer' && (
+      {lost && (
+        <div className={styles.receivedBanner} role="alert" data-testid="fft-worker-lost">
+          {lost.files.length > 0 &&
+            (lost.files.length === 1
+              ? t('fft.wait.lost', { list: lost.files[0] })
+              : t('fft.wait.lostMany', { n: lost.files.length, list: lost.files.join(', ') }))}
+          {lost.sent > 0 && ` ${t('fft.wait.lostSent')}`} {t('fft.wait.lostRest')}{' '}
+          {lost.files.length > 0 && (
+            <button type="button" className={styles.btn} data-testid="fft-open-again" onClick={() => reopenRef.current?.click()}>
+              {t('fft.wait.openAgain')}
+            </button>
+          )}{' '}
+          <button type="button" className={styles.btn} onClick={() => setLost(null)}>
+            {t('fft.wait.dismiss')}
+          </button>
+          <input
+            ref={reopenRef}
+            type="file"
+            multiple
+            hidden
+            accept={OPEN_ACCEPT}
+            onChange={(e) => {
+              const files = e.currentTarget.files;
+              if (files && files.length > 0) {
+                setLost(null);
+                void handleUploadFiles(files);
+              }
+              e.currentTarget.value = '';
+            }}
+          />
+        </div>
+      )}
+      {coherentFrom && activeDs && result && workspace === 'analyzer' && (
         <CoherentSetup
           dataset={activeDs}
           signal={signal}
@@ -679,7 +754,10 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           </aside>
 
           <main className={styles.mainColumn}>
+            {result ? (
+              <>
             <PlotStage
+              columnsRef={plotColsRef}
               result={result}
               plotTab={plotTab}
               yUnit={yUnit}
@@ -716,13 +794,20 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               onLoadUserPreset={handleLoadUserPreset}
               onDeleteUserPreset={handleDeleteUserPreset}
             />
+              </>
+            ) : (
+              <div className={styles.card} style={{ minHeight: 480, display: 'grid', placeItems: 'center' }} aria-busy="true" data-testid="fft-first">
+                {t('fft.wait.first')}
+              </div>
+            )}
           </main>
         </div>
       )}
 
       {workspace === 'compare' && (
         <CompareWorkspace
-          results={compareResults}
+          results={compareResults.results}
+          panels={compareResults.panels}
           yUnit={yUnit}
           xScale={xScale}
           plotTheme={plotTheme}

@@ -13,6 +13,7 @@ import type { SpectrumWire } from '../dsp/spectrum';
 import type { CheckedHandoff } from '../../waveforms/fftChannel';
 import { sanitizeSetup } from '../state/settings';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
+import type { ReadFix, ReadProblem } from '../data/open';
 
 export const PROTOCOL_LIMITS = {
   /** Columns of a dataset (lib/fft/data/signal.ts MAX_COLS). */
@@ -32,12 +33,25 @@ export interface SeriesView {
   log: boolean;
 }
 
+/**
+ * P1b: the plot an analysis is shown in (its Y unit and scale, a log X axis, its pixel columns): the worker posts the
+ * whole spectrum's reduced series with the result, so the page draws it without a further request.
+ */
+export interface PlotHint {
+  unit: YAxisUnit;
+  scale: SpectrumScale;
+  log: boolean;
+  columns: number;
+}
+
 /** Page → worker. */
 export type Request =
   | { t: 'open'; key: number; ds: ParsedDataset }
+  | { t: 'read'; req: number; key: number; id: string; name: string; file: File; companion: File | null; fix: ReadFix }
+  | { t: 'cancelRead'; req: number }
   | { t: 'drop'; key: number }
   | { t: 'receive'; hello: boolean; take: string | null }
-  | { t: 'analyse'; job: number; panel: string; key: number; signal: SignalDef; setup: Setup }
+  | { t: 'analyse'; job: number; panel: string; key: number; signal: SignalDef; setup: Setup; plot?: PlotHint }
   | { t: 'fit'; job: number; key: number; signal: SignalDef; setup: Setup }
   | { t: 'cancel'; job: number }
   | { t: 'series'; req: number; panel: string; unit: YAxisUnit; scale: SpectrumScale; view: SeriesView; columns: number }
@@ -47,13 +61,19 @@ export type Request =
 /** A result as posted: its spectrum is the power (transferred), the noise mask and the scalars (E33). */
 export type AnalysisResultWire = Omit<AnalysisResult, 'spectrum'> & { spectrum: SpectrumWire };
 
-/** A reduced series: per pixel column the lowest and highest level and the bin of the highest (or every bin, `exact`). */
+/**
+ * A reduced series: per pixel column the lowest and highest level, the bin of the highest and its frequency (or every
+ * bin, `exact`), and the lowest and highest finite level from bin 1 on (P1b: the plot's Y range).
+ */
 export interface SeriesData {
   x: Float64Array;
   lo: Float64Array;
   hi: Float64Array;
   peak: Int32Array;
+  fpk: Float64Array;
   exact: boolean;
+  vmin: number;
+  vmax: number;
 }
 
 export interface QueryData {
@@ -84,20 +104,32 @@ export type HandoffReply =
 /** Worker → page. */
 export type Reply =
   | { t: 'progress'; job: number; done: number; count?: AnalysisCount }
-  | { t: 'result'; job: number; result: AnalysisResultWire }
+  | { t: 'result'; job: number; result: AnalysisResultWire; series?: SeriesData & { key: string } }
   | { t: 'fitted'; job: number; fit: RecordToneFit }
   | { t: 'cancelled'; job: number }
   | { t: 'error'; job?: number; req?: number; code: 'bad' | 'notHeld' | 'failed'; error: string }
   | ({ t: 'series'; req: number } & SeriesData)
   | ({ t: 'query'; req: number } & QueryData)
   | ({ t: 'bandPower'; req: number } & BandPowerData)
+  | ReadReply
   | HandoffReply;
+
+/**
+ * P1b: a file read in the worker (lib/fft/data/open.ts there): the bytes read, then the dataset held under the page's
+ * key (with its columns when under 4 MB, so the page keeps its own copy; else its metadata only, D13), or the problem.
+ */
+export type ReadReply =
+  | { t: 'read'; req: number; phase: 'progress'; bytes: number; total: number }
+  | { t: 'read'; req: number; phase: 'done'; ds: ParsedDataset; full: boolean }
+  | { t: 'read'; req: number; phase: 'failed'; problem: ReadProblem };
 
 const SIGNAL_KINDS = new Set(['single', 'diff', 'cm']);
 const SIGNAL_UNITS = new Set(['V', 'A', 'code', 'none']);
 const Y_UNITS = new Set(['dBFS', 'dBV', 'dBm', 'asd', 'nsd']);
 const COLUMN_KINDS = new Set(['float', 'int', 'text']);
 const PANEL = /^[A-Za-z0-9:._-]{1,64}$/;
+/** The readers' delimiters a fix may set (lib/waveforms/stream/csv.ts `Delimiter`). */
+const DELIMITERS = new Set([',', ';', '\t', 'ws']);
 const TAKE = /^[A-Za-z0-9_-]{1,64}$/;
 
 type Obj = Record<string, unknown>;
@@ -188,6 +220,29 @@ export function checkRequest(raw: unknown): Request | null {
     }
     case 'drop':
       return isInt(m.key) ? { t: 'drop', key: m.key } : null;
+    case 'read': {
+      const isFile = (f: unknown): f is File => typeof File !== 'undefined' && f instanceof File;
+      if (!intIn(m.req, 0, Number.MAX_SAFE_INTEGER) || !isInt(m.key) || !isText(m.id) || !isText(m.name) || !isFile(m.file)) return null;
+      if (m.companion !== null && !isFile(m.companion)) return null;
+      const f = m.fix;
+      if (!plain(f)) return null;
+      const fix: ReadFix = {};
+      if (f.decimalComma !== undefined) {
+        if (typeof f.decimalComma !== 'boolean') return null;
+        fix.decimalComma = f.decimalComma;
+      }
+      if (f.delimiter !== undefined) {
+        if (!DELIMITERS.has(f.delimiter as string)) return null;
+        fix.delimiter = f.delimiter as ReadFix['delimiter'];
+      }
+      if (f.badLines !== undefined) {
+        if (f.badLines !== 'skip' && f.badLines !== 'error') return null;
+        fix.badLines = f.badLines;
+      }
+      return { t: 'read', req: m.req, key: m.key, id: m.id, name: m.name, file: m.file, companion: m.companion as File | null, fix };
+    }
+    case 'cancelRead':
+      return intIn(m.req, 0, Number.MAX_SAFE_INTEGER) ? { t: 'cancelRead', req: m.req } : null;
     case 'receive':
       if (typeof m.hello !== 'boolean' || !(m.take === null || (typeof m.take === 'string' && TAKE.test(m.take)))) return null;
       return { t: 'receive', hello: m.hello, take: m.take as string | null };
@@ -199,7 +254,11 @@ export function checkRequest(raw: unknown): Request | null {
       const setup = sanitizeSetup(m.setup);
       if (m.t === 'fit') return { t: 'fit', job: m.job, key: m.key, signal, setup };
       if (typeof m.panel !== 'string' || !PANEL.test(m.panel)) return null;
-      return { t: 'analyse', job: m.job, panel: m.panel, key: m.key, signal, setup };
+      if (m.plot === undefined) return { t: 'analyse', job: m.job, panel: m.panel, key: m.key, signal, setup };
+      const h = m.plot;
+      if (!plain(h) || !Y_UNITS.has(h.unit as string) || (h.scale !== 'tone' && h.scale !== 'noise') || typeof h.log !== 'boolean' || !intIn(h.columns, 1, PROTOCOL_LIMITS.pixels)) return null;
+      const plot: PlotHint = { unit: h.unit as YAxisUnit, scale: h.scale as SpectrumScale, log: h.log, columns: h.columns };
+      return { t: 'analyse', job: m.job, panel: m.panel, key: m.key, signal, setup, plot };
     }
     case 'cancel':
       return intIn(m.job, 0, Number.MAX_SAFE_INTEGER) ? { t: 'cancel', job: m.job } : null;

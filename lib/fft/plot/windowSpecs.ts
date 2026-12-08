@@ -381,7 +381,7 @@ export function buildWindowedTimeSpec(result: AnalysisResult, theme: PlotTheme, 
  */
 export function windowAtF0Series(
   result: AnalysisResult,
-  yData: ArrayLike<number>,
+  levelAt: (bin: number) => number,
   theme: PlotTheme,
   yFloor: number,
 ): PlotSeries | null {
@@ -390,8 +390,8 @@ export function windowAtF0Series(
   if (!wv || !tone || wv.estimator === 'czt') return null;
   const half = (tone.overlayU.length - 1) / 2;
   const iPeak = half + RESPONSE_STEPS_PER_BIN * (tone.peakBin - tone.nearestBin);
-  if (iPeak < 0 || iPeak >= tone.overlayU.length || tone.peakBin >= yData.length) return null;
-  const offset = yData[tone.peakBin] - tone.overlayDb[iPeak];
+  if (iPeak < 0 || iPeak >= tone.overlayU.length || tone.peakBin >= result.spectrum.power.length) return null;
+  const offset = levelAt(tone.peakBin) - tone.overlayDb[iPeak];
   if (!Number.isFinite(offset)) return null;
   const nyq = wv.fs / 2;
   const x: number[] = [];

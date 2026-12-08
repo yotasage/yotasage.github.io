@@ -8,6 +8,7 @@
 
 import { fftInPlace, fftPlan, fftReal } from './fft';
 import { medianFactor, medianInPlace, spurThreshold, SPUR_WINDOW } from './noise';
+import { cosineSumTerms } from './windows';
 
 /** Floor clamp: the floor is never under P_s·1e−30 per bin (float64's reach, notes-A2a §2). */
 export const FLOOR_REL = 1e-30;
@@ -58,7 +59,13 @@ export function windowResponse(w: Float64Array, frac: number, s1: number, s2: nu
   if (!(rect && frac === 0)) {
     re = new Float64Array(n);
     im = new Float64Array(n);
-    if (frac === 0) {
+    const terms = frac === 0 ? cosineSumTerms(w) : null;
+    if (terms && 2 * terms.length < n) {
+      // P1b: a periodic cosine-sum window's DFT in closed form (N·a₀ at 0, (−1)^k N·a_k/2 at ±k), the exact values
+      // its FFT rounds to, without the FFT (25–30 ms at 2^20).
+      re[0] = n * terms[0];
+      for (let k = 1; k < terms.length; k++) re[k] = re[n - k] = ((k & 1 ? -1 : 1) * n * terms[k]) / 2;
+    } else if (frac === 0) {
       const f = fftReal(w);
       const half = f.re.length;
       re.set(f.re);
@@ -470,6 +477,34 @@ class LocalFloor {
     return Math.max(this.min, this.medianAt(pos) / this.cnu);
   }
 
+  /**
+   * `v > q · floor_loc(pos)`, decided without the median (P1b): q·max(min, w/c(ν)) is monotone in w, so it is below v
+   * at the window's median exactly when it is below v for more than half of the window: one counting pass instead of
+   * a selection. Equal to `v > q * this.at(pos)` bit for bit; even windows (fewer than 513 unclaimed bins) select.
+   */
+  exceeds(pos: number, v: number, q: number): boolean {
+    const win = this.win;
+    if (!(win & 1)) return v > q * this.at(pos);
+    const lo = Math.max(0, Math.min(this.count - win, pos - (win >> 1)));
+    const need = (win >> 1) + 1;
+    const p = this.p;
+    const idx = this.idx;
+    const min = this.min;
+    const cnu = this.cnu;
+    // Well clear of the threshold w·q/c(ν) = v a plain comparison decides; only near it the exact expression.
+    const t = (v * cnu) / q;
+    const tLo = t * (1 - 1e-9);
+    const tHi = t * (1 + 1e-9);
+    let below = 0;
+    for (let i = lo, e = lo + win; i < e; i++) {
+      const w = p[idx[i]];
+      if (w < tLo ? q * min < v : w <= tHi && q * Math.max(min, w / cnu) < v) {
+        if (++below >= need) return true;
+      }
+    }
+    return false;
+  }
+
   /** floor_loc at bin k (the nearest unclaimed position). */
   atBin(k: number): number {
     if (this.count === 0) return this.min;
@@ -511,7 +546,7 @@ function findSpurs(c: Ctx, lf: LocalFloor, q: number): BinRegion[] {
     const g = Math.floor(pos / step);
     const lower = Math.min(grid[Math.max(0, g - 1)], grid[g], grid[g + 1]);
     if (!(v > (0.5 * q * lower) / lf.factor) || !(v > q * lf.minimum)) continue;
-    if (v > q * lf.at(pos)) cand.push(lf.idx[pos]);
+    if (lf.exceeds(pos, v, q)) cand.push(lf.idx[pos]);
   }
   cand.sort((x, y) => p[y] - p[x]);
   const spurs: BinRegion[] = [];

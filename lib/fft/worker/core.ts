@@ -56,6 +56,109 @@ function impliedTime(t: Float64Array): ImpliedTime | null {
   return { t0, dt, grid: analyseTimeGrid(t) };
 }
 
+/** The source the plot draws: the zoom FFT's points for CZT, else the spectrum. */
+function sourceOf(r: AnalysisResult, unit: YAxisUnit, scale: SpectrumScale): { n: number; df: number; f: (k: number) => number; v: (k: number) => number; power: (k: number) => number } {
+  const sp = r.spectrum;
+  const czt = r.setup.estimator === 'czt' ? r.cztView : undefined;
+  if (czt) {
+    const arr = unit === 'asd' ? czt.asd : unit === 'nsd' ? czt.nsdDbfsHz : unit === 'dBV' ? czt.dbv : unit === 'dBm' ? czt.dbm : czt.dbfs;
+    const d = scale === 'noise' && unit !== 'asd' && unit !== 'nsd' ? sp.toneDb : 0;
+    const df = czt.freqs.length > 1 ? czt.freqs[1] - czt.freqs[0] : sp.df;
+    return {
+      n: czt.freqs.length,
+      df,
+      f: (k) => czt.freqs[k],
+      v: unit === 'asd' ? (k) => 20 * Math.log10(Math.max(arr[k], 1e-18)) : (k) => arr[k] - d,
+      power: (k) => 10 ** ((czt.dbv[k] - sp.toneDb) / 10),
+    };
+  }
+  const lvl = plotLevel(sp, unit, scale);
+  const p = sp.power;
+  return { n: p.length, df: sp.df, f: (k) => k * sp.df, v: (k) => lvl(p[k]), power: (k) => p[k] };
+}
+
+/** The cache key of a reduced series. */
+export function seriesKey(unit: YAxisUnit, scale: SpectrumScale, view: SeriesView, columns: number): string {
+  return `${unit}|${scale}|${view.f1}|${view.f2}|${view.log}|${columns}`;
+}
+
+/**
+ * The whole spectrum's view as the plot first shows it (P1b): from the first bin (the second on a log axis) to the
+ * last, CZT's zoom points for CZT; null when the spectrum has too few bins for one.
+ */
+export function seriesView(r: AnalysisResult, log: boolean): SeriesView | null {
+  const sp = r.spectrum;
+  const czt = r.setup.estimator === 'czt' && r.cztView ? r.cztView.freqs : null;
+  const n = czt ? czt.length : sp.power.length;
+  const f = (k: number) => (czt ? czt[k] : k * sp.df);
+  const f2 = n > 0 ? f(n - 1) : sp.nyquist;
+  const f1 = log ? Math.max(n > 1 ? f(1) : sp.df, sp.df) : n > 0 ? f(0) : 0;
+  return f2 > f1 && Number.isFinite(f2) && (!log || f1 > 0) ? { f1, f2, log } : null;
+}
+
+/**
+ * The spectrum of `r` reduced to `columns` pixel columns over `view` (peak-preserving: per column the lowest and
+ * highest level, the bin of the highest and its frequency), or every bin when there are fewer bins than columns; with
+ * the lowest and highest finite level of the bins from 1 on (the plot's Y range, which leaves DC out). The worker's
+ * and, for a result it holds itself, the page's.
+ */
+export function seriesOf(r: AnalysisResult, unit: YAxisUnit, scale: SpectrumScale, view: SeriesView, columns: number): SeriesData {
+  const s = sourceOf(r, unit, scale);
+  const u = view.log ? Math.log10 : (f: number) => f;
+  const u1 = u(view.f1);
+  const span = u(view.f2) - u1;
+  let k0 = 0;
+  while (k0 < s.n && (s.f(k0) < view.f1 || (view.log && !(s.f(k0) > 0)))) k0++;
+  let k1 = s.n - 1;
+  while (k1 >= k0 && s.f(k1) > view.f2) k1--;
+  const count = Math.max(0, k1 - k0 + 1);
+  let vmin = Infinity;
+  let vmax = -Infinity;
+  if (count <= columns) {
+    const x = new Float64Array(count);
+    const v = new Float64Array(count);
+    const peak = new Int32Array(count);
+    for (let i = 0; i < count; i++) {
+      const k = k0 + i;
+      const y = s.v(k);
+      x[i] = s.f(k);
+      v[i] = y;
+      peak[i] = k;
+      if (k >= 1 && Number.isFinite(y)) {
+        if (y < vmin) vmin = y;
+        if (y > vmax) vmax = y;
+      }
+    }
+    return { x, lo: v, hi: v.slice(), peak, fpk: x.slice(), exact: true, vmin, vmax };
+  }
+  const x = new Float64Array(columns);
+  const lo = new Float64Array(columns).fill(NaN);
+  const hi = new Float64Array(columns).fill(NaN);
+  const peak = new Int32Array(columns).fill(-1);
+  const fpk = new Float64Array(columns).fill(NaN);
+  for (let c = 0; c < columns; c++) {
+    const uc = u1 + ((c + 0.5) / columns) * span;
+    x[c] = view.log ? 10 ** uc : uc;
+  }
+  const scaleC = columns / span;
+  for (let k = k0; k <= k1; k++) {
+    const fk = s.f(k);
+    const c = Math.min(columns - 1, Math.max(0, Math.floor((u(fk) - u1) * scaleC)));
+    const v = s.v(k);
+    if (!(v >= lo[c])) lo[c] = v;
+    if (!(v <= hi[c])) {
+      hi[c] = v;
+      peak[c] = k;
+      fpk[c] = fk;
+    }
+    if (k >= 1 && Number.isFinite(v)) {
+      if (v < vmin) vmin = v;
+      if (v > vmax) vmax = v;
+    }
+  }
+  return { x, lo, hi, peak, fpk, exact: false, vmin, vmax };
+}
+
 export class FftCore {
   private readonly held = new Map<number, Held>();
   private readonly cache = new ByteLru(STAGE_CACHE_BYTES);
@@ -131,77 +234,16 @@ export class FftCore {
     return this.panels.get(panel) ?? null;
   }
 
-  /** The source the plot draws: the zoom FFT's points for CZT, else the spectrum. */
-  private source(r: AnalysisResult, unit: YAxisUnit, scale: SpectrumScale): { n: number; df: number; f: (k: number) => number; v: (k: number) => number; power: (k: number) => number } {
-    const sp = r.spectrum;
-    const czt = r.setup.estimator === 'czt' ? r.cztView : undefined;
-    if (czt) {
-      const arr = unit === 'asd' ? czt.asd : unit === 'nsd' ? czt.nsdDbfsHz : unit === 'dBV' ? czt.dbv : unit === 'dBm' ? czt.dbm : czt.dbfs;
-      const d = scale === 'noise' && unit !== 'asd' && unit !== 'nsd' ? sp.toneDb : 0;
-      const df = czt.freqs.length > 1 ? czt.freqs[1] - czt.freqs[0] : sp.df;
-      return {
-        n: czt.freqs.length,
-        df,
-        f: (k) => czt.freqs[k],
-        v: unit === 'asd' ? (k) => 20 * Math.log10(Math.max(arr[k], 1e-18)) : (k) => arr[k] - d,
-        power: (k) => 10 ** ((czt.dbv[k] - sp.toneDb) / 10),
-      };
-    }
-    const lvl = plotLevel(sp, unit, scale);
-    const p = sp.power;
-    return { n: p.length, df: sp.df, f: (k) => k * sp.df, v: (k) => lvl(p[k]), power: (k) => p[k] };
-  }
-
   /**
-   * The spectrum of `panel` reduced to `columns` pixel columns over `view` (peak-preserving: per column the lowest and
-   * highest level and the bin of the highest), or every bin when there are fewer bins than columns. Cached per view.
+   * The spectrum of `panel` reduced to `columns` pixel columns over `view` (`seriesOf`), cached per view.
    */
   series(panel: string, unit: YAxisUnit, scale: SpectrumScale, view: SeriesView, columns: number): SeriesData | null {
     const pr = this.panel(panel);
     if (!pr) return null;
-    const key = `${unit}|${scale}|${view.f1}|${view.f2}|${view.log}|${columns}`;
+    const key = seriesKey(unit, scale, view, columns);
     const hit = pr.series.get(key);
     if (hit) return hit;
-    const s = this.source(pr.result, unit, scale);
-    const u = view.log ? Math.log10 : (f: number) => f;
-    const u1 = u(view.f1);
-    const span = u(view.f2) - u1;
-    let k0 = 0;
-    while (k0 < s.n && (s.f(k0) < view.f1 || (view.log && !(s.f(k0) > 0)))) k0++;
-    let k1 = s.n - 1;
-    while (k1 >= k0 && s.f(k1) > view.f2) k1--;
-    const count = Math.max(0, k1 - k0 + 1);
-    let out: SeriesData;
-    if (count <= columns) {
-      const x = new Float64Array(count);
-      const v = new Float64Array(count);
-      const peak = new Int32Array(count);
-      for (let i = 0; i < count; i++) {
-        x[i] = s.f(k0 + i);
-        v[i] = s.v(k0 + i);
-        peak[i] = k0 + i;
-      }
-      out = { x, lo: v, hi: v.slice(), peak, exact: true };
-    } else {
-      const x = new Float64Array(columns);
-      const lo = new Float64Array(columns).fill(NaN);
-      const hi = new Float64Array(columns).fill(NaN);
-      const peak = new Int32Array(columns).fill(-1);
-      for (let c = 0; c < columns; c++) {
-        const uc = u1 + ((c + 0.5) / columns) * span;
-        x[c] = view.log ? 10 ** uc : uc;
-      }
-      for (let k = k0; k <= k1; k++) {
-        const c = Math.min(columns - 1, Math.max(0, Math.floor(((u(s.f(k)) - u1) / span) * columns)));
-        const v = s.v(k);
-        if (!(v >= lo[c])) lo[c] = v;
-        if (!(v <= hi[c])) {
-          hi[c] = v;
-          peak[c] = k;
-        }
-      }
-      out = { x, lo, hi, peak, exact: false };
-    }
+    const out = seriesOf(pr.result, unit, scale, view, columns);
     if (pr.series.size >= 8) pr.series.delete(pr.series.keys().next().value as string);
     pr.series.set(key, out);
     return out;
@@ -211,7 +253,7 @@ export class FftCore {
   query(panel: string, f: number, unit: YAxisUnit, scale: SpectrumScale, view: SeriesView | null, columns: number): QueryData | null {
     const pr = this.panel(panel);
     if (!pr) return null;
-    const s = this.source(pr.result, unit, scale);
+    const s = sourceOf(pr.result, unit, scale);
     if (s.n === 0) return null;
     const f0 = s.f(0);
     const bin = Math.max(0, Math.min(s.n - 1, Math.round((f - f0) / (s.df || 1))));

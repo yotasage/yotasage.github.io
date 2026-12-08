@@ -6,9 +6,12 @@
 import { ackTaken, checkHandoffPayload, listenFftHandoff, SCAN_SLICE, scanColumnsSteps, type CheckedHandoff } from '../../waveforms/fftChannel';
 import { takeHandoff } from '../../waveforms/handoffStore';
 import { datasetFromHandoff } from '../data/handoff';
+import { openUnit, readProblem } from '../data/open';
+import { computeWindowFacts, FACTS_PROTO_MAX } from '../../dsp/windowFacts';
+import { DEFAULT_WINDOW_PARAMS, type WindowKind } from '../../dsp/windows';
 import type { AnalysisCount } from '../dsp/progress';
-import { FftCore, JobQueue, messageTurn, NOT_HELD, resultWire } from './core';
-import { checkRequest, refusedIds, type HandoffReply, type Reply, type Request } from './protocol';
+import { FftCore, JobQueue, messageTurn, NOT_HELD, resultWire, seriesKey, seriesView } from './core';
+import { checkRequest, refusedIds, type HandoffReply, type Reply, type Request, type SeriesData } from './protocol';
 
 /** O3c: an analysis's share is posted at most this often (and at the end of each count). */
 const PROGRESS_MS = 40;
@@ -18,6 +21,12 @@ const jobs = new JobQueue(messageTurn());
 
 function post(m: Reply | HandoffReply, transfer: Transferable[] = []): void {
   (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer);
+}
+
+/** A series as posted: its arrays copied (the core's cache keeps its own) and transferred. */
+function seriesCopy(s: SeriesData): { data: SeriesData; transfer: ArrayBuffer[] } {
+  const data: SeriesData = { x: s.x.slice(), lo: s.lo.slice(), hi: s.hi.slice(), peak: s.peak.slice(), fpk: s.fpk.slice(), exact: s.exact, vmin: s.vmin, vmax: s.vmax };
+  return { data, transfer: [data.x.buffer, data.lo.buffer, data.hi.buffer, data.peak.buffer, data.fpk.buffer] as ArrayBuffer[] };
 }
 
 function failure(err: Error): { code: 'notHeld' | 'failed'; error: string } {
@@ -58,6 +67,69 @@ function receive(p: CheckedHandoff): void {
   post({ t: 'handoff', phase: 'done', key, p: { ...p, samples: none, columns: [] }, meta: { ...ds, data: [] } });
 }
 
+/**
+ * P1b: after the first result, the shape figures (sidelobe, scallop loss, bandwidths: about 20 ms each, cached by
+ * kind) of the fixed windows are worked out while the worker is idle, one window a task, so changing to one of them
+ * does not wait for its figures (B-SETTING).
+ */
+const AHEAD: WindowKind[] = ['hann', 'blackman-harris', 'flattop', 'blackman', 'nuttall', 'hamming', 'rectangular', 'bartlett'];
+let ahead = -1;
+function workAhead(): void {
+  if (ahead >= AHEAD.length) return;
+  if (jobs.size > 0 || reading.size > 0) {
+    setTimeout(workAhead, 50);
+    return;
+  }
+  computeWindowFacts(AHEAD[ahead++], DEFAULT_WINDOW_PARAMS, FACTS_PROTO_MAX);
+  setTimeout(workAhead, 0);
+}
+
+/** P1b: files being read here, by the page's request number, with their cancel flag. */
+const reading = new Map<number, { aborted: boolean }>();
+
+/** Columns under this many bytes go back to the page too (it keeps a copy and can analyse them itself, E37). */
+const KEEP_ON_PAGE_BYTES = 4 << 20;
+
+/**
+ * P1b: reads a file with lib/fft/data/open.ts here, off the page (B-LONG: the readers' and the column scan's long
+ * tasks), and holds the dataset under the page's key.
+ */
+function read(msg: Extract<Request, { t: 'read' }>): void {
+  const req = msg.req;
+  const abort = { aborted: false };
+  reading.set(req, abort);
+  let last = -Infinity;
+  void openUnit(
+    msg.companion ? { file: msg.file, companion: msg.companion } : { file: msg.file },
+    msg.id,
+    {
+      onBytes: (bytes, total) => {
+        const now = performance.now();
+        if (now - last < PROGRESS_MS) return;
+        last = now;
+        post({ t: 'read', req, phase: 'progress', bytes, total });
+      },
+      signal: abort,
+    },
+    msg.fix,
+    msg.name,
+  ).then(
+    (ds) => {
+      reading.delete(req);
+      if (abort.aborted) return post({ t: 'read', req, phase: 'failed', problem: readProblem(Object.assign(new Error('cancelled'), { code: 'cancelled' }), msg.name) });
+      const bytes = ds.data.reduce((n, c) => n + c.byteLength, 0);
+      const full = bytes < KEEP_ON_PAGE_BYTES;
+      // Posted (cloned) before the core holds it, which may keep an evenly spaced time column as t0 and dt.
+      post({ t: 'read', req, phase: 'done', ds: full ? ds : { ...ds, data: [] }, full });
+      core.hold(msg.key, ds);
+    },
+    (err: unknown) => {
+      reading.delete(req);
+      post({ t: 'read', req, phase: 'failed', problem: readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, msg.name) });
+    },
+  );
+}
+
 function handle(msg: Request): void {
   switch (msg.t) {
     case 'open':
@@ -66,6 +138,13 @@ function handle(msg: Request): void {
     case 'drop':
       core.drop(msg.key);
       return;
+    case 'read':
+      return read(msg);
+    case 'cancelRead': {
+      const a = reading.get(msg.req);
+      if (a) a.aborted = true;
+      return;
+    }
     case 'receive': {
       if (listening) return;
       listening = true;
@@ -97,7 +176,17 @@ function handle(msg: Request): void {
         },
         done: (result) => {
           const { wire, transfer } = resultWire(result);
-          post({ t: 'result', job, result: wire }, transfer);
+          if (ahead < 0) {
+            ahead = 0;
+            setTimeout(workAhead, 50);
+          }
+          // P1b: the whole spectrum reduced for the plot the page shows it in, posted with the result.
+          const hint = msg.plot;
+          const view = hint ? seriesView(result, hint.log) : null;
+          const s = hint && view ? core.series(msg.panel, hint.unit, hint.scale, view, hint.columns) : null;
+          if (!hint || !view || !s) return post({ t: 'result', job, result: wire }, transfer);
+          const c = seriesCopy(s);
+          post({ t: 'result', job, result: wire, series: { ...c.data, key: seriesKey(hint.unit, hint.scale, view, hint.columns) } }, [...transfer, ...c.transfer]);
         },
         failed: (err) => post({ t: 'error', job, ...failure(err) }),
         cancelled: () => post({ t: 'cancelled', job }),
@@ -126,12 +215,8 @@ function handle(msg: Request): void {
     case 'series': {
       const s = core.series(msg.panel, msg.unit, msg.scale, msg.view, msg.columns);
       if (!s) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
-      const x = s.x.slice();
-      const lo = s.lo.slice();
-      const hi = s.hi.slice();
-      const peak = s.peak.slice();
-      // Copies, transferred (the core keeps its cached series).
-      return post({ t: 'series', req: msg.req, x, lo, hi, peak, exact: s.exact }, [x.buffer, lo.buffer, hi.buffer, peak.buffer]);
+      const c = seriesCopy(s);
+      return post({ t: 'series', req: msg.req, ...c.data }, c.transfer);
     }
     case 'query': {
       const q = core.query(msg.panel, msg.f, msg.unit, msg.scale, msg.view, msg.columns);

@@ -43,23 +43,26 @@ plotter's harness (last section).
 - [metrics.ts](../../lib/dsp/metrics.ts) (26.9, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
   tool and, from A2b-2, the plotter. `FLOOR_REL`, `SNR_MAX_DB`, `REGION_BELOW_FLOOR`, `LEAKAGE_LIMITED_SHARE`, the bin
   labels `BIN_*`, `WindowResponse` and `windowResponse(w, frac, s1, s2, rect)` (W(j − frac) for every j from one FFT of
-  the modulated window; the rectangular window at frac 0 needs none; the last two kept), `responseAt`, `RegionRule`
+  the modulated window; the rectangular window at frac 0 needs none, and a cosine-sum window at frac 0 is written in closed form, P1b; the last two
+  kept), `responseAt`, `RegionRule`
   (D8 extents by binary search on the outer envelope of |W|², at least the main lobe, at most N/64), `ToneMetricsInput`,
   `BinRegion`, `HarmonicMeasure`, `ToneMetrics`, `measureTone(input, toneResponse, dcResponse)`: DC (one image, P[0]·N·S2/S1²) and the
   tone (both images) by D8, tone 2 for two-tone records, H2…H from their folded centres (left out at DC, Nyquist, out of
   band, or when its main lobe meets an earlier component's; otherwise it takes its region's unclaimed and skirt bins), the
   floor (median ÷ c(ν), clamped at P_s·1e−30), D11's local floor (513 unclaimed bins, exact at the bins over half the
-  threshold of a grid every 256), harmonics under that local floor marked, spurs with their regions, noise with fill (D9),
+  threshold of a grid every 256, decided there by counting the window's bins under the threshold instead of selecting
+  its median: `LocalFloor.exceeds`, P1b), harmonics under that local floor marked, spurs with their regions, noise with fill (D9),
   SNR, SINAD, THD, SFDR (or its bound), the leakage left in the unclaimed bins (complex two-image model with the fit's
   a, b on one DFT, a power sum for Welch) and its limit, and `measureAt(centre)` for IMD products and interleaving spurs.
   Test `metrics.test.ts`.
 - [windows.ts](../../lib/dsp/windows.ts) (8.1): `WindowKind`, `WindowParams`, `DEFAULT_WINDOW_PARAMS`,
   `WINDOW_CATALOGUE`, `WINDOW_OPTIONS`, `besselI0` (power series, E9), `generateWindow(kind, n, params)` (scipy's
   periodic windows, Chebyshev as `chebwin(N + 1)` without its last point, E1; the last 8 kept by kind, parameter and
-  length: never write into one). Test `windows.test.ts` (stored scipy values, limits, Welch layout).
+  length: never write into one); P1b: cosine sums by one cosine a sample, the Chebyshev recurrence and the symmetry,
+  `cosineSumTerms(w)`, `paramOf(kind, params)`. Test `windows.test.ts` (stored scipy values, limits, Welch layout).
 - [windowFacts.ts](../../lib/dsp/windowFacts.ts) (14.6, FW1, moved from lib/fft/dsp in A1a): `WindowFacts`,
   `FACTS_PROTO_MAX`, `RESPONSE_SPAN_BINS`, `RESPONSE_STEPS_PER_BIN`, `RESPONSE_FLOOR_DB`, `dtftMag`,
-  `windowResponseDb`, `responseGrid`, `overlapCorrelation`, `factsPrototype`, `windowKey`, `computeWindowFacts`
+  `windowResponseDb`, `responseGrid`, `overlapCorrelation`, `factsPrototype`, `windowKey` (P1b: by the kind's own parameter only; 24 shapes kept), `computeWindowFacts`
   (grid of 1/32 bin so Kaiser's first null is found to β 30, E46), `fitToneBin(power, k0, proto, firstNullBins)`.
   Test `windowFacts.test.ts`.
 - [limits.ts](../../lib/dsp/limits.ts) (1.7): `Limit`, `KAISER_BETA` (0–30), `CHEBYSHEV_DB` (20–180),
@@ -142,7 +145,7 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   overlay), `SpanExtremes`, `computeWindowedSpectrum`, `computeWelchSpectrum` (segments from `lib/dsp/welch.ts`, one
   real-FFT plan for all of them), `UnitSeries`, `unitSeries(power, df, pfs, rRef, gainSq, toneDb)` (dBFS, dBV, dBm
   on the amplitude scale P·ENBW, ASD and NSD noise-calibrated; also the CZT's, A2b-2), `buildSpectrumView` (those
-  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6). P1a: `computeWelchSpectrumSteps` (yields per segment), `DERIVED_SPECTRUM_ARRAYS`, `SpectrumWire`, `unitLevel`, `spectrumFromWire` (freqs, every unit and the cumulative noise made from the power when first read), `spectrumWire`, `plotLevel` (the plotted level per bin for the worker's series); `buildSpectrumView` now computes only the floors' scalars (E33).
+  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6). P1a: `computeWelchSpectrumSteps` (yields per segment), `DERIVED_SPECTRUM_ARRAYS`, `SpectrumWire`, `unitLevel`, `spectrumFromWire` (freqs, every unit and the cumulative noise made from the power when first read), `spectrumWire`, `plotLevel` (the plotted level per bin for the worker's series and the page's markers, P1b); `buildSpectrumView` now computes only the floors' scalars (E33).
 - [dsp/coherent.ts](../../lib/fft/dsp/coherent.ts) (20.3, BL227): the tone fit and coherent setups: `ToneFitReason`,
   `ToneFit`, `ToneFitFailure`, `ToneFitOptions`, `fitToneFrequency` (every rising and falling crossing),
   `CoherentSetup`, `CoherentSetupOptions` (`bits`: E18), `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`,
@@ -195,14 +198,16 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 
 ### plot/ (replaced by the plotter's renderer in U2a and E1, D15)
 
-- [plot/engine.ts](../../lib/fft/plot/engine.ts) (33.4, no growth; `SpectrumPlotOptions.scale` and `.words`, A2b-2): the tool's own Matplotlib-look renderer:
+- [plot/engine.ts](../../lib/fft/plot/engine.ts) (37.1 after P1b, under 40; split in U2; `SpectrumPlotOptions.scale` and `.words`, A2b-2): the tool's own Matplotlib-look renderer:
   `PlotTheme`, `TAB10`, `PLOT_THEMES` (three, independent of the site theme: P11), `PlotSeries`, `PlotMarker`,
   `PlotHLine`, `PlotSpan`, `PlotSpec`, `AxisTick`, `PlotRect`, `PlotLayout`, `SpectrumPlotOptions`, `maxNTicks`,
   `logTicks`, `formatTickLabel`, `decimateSeriesMinMax`, `buildPlotSpec(result, options)` (every tab's spec),
   `layoutPlot`, `HoverReadout`, `renderPlotToCanvas` (with `drawCanvasTitle`: a title wider than a phone's canvas
-  moves to the centre, shrinks to 11 or 10 px and wraps), `snapHoverPoint`. E28, E31, P12.
+  moves to the centre, shrinks to 11 or 10 px and wraps), `snapHoverPoint`. E28, E31, P12. P1b: `SpectrumPlotOptions.reduced` (the spectrum and the Compare entries from reduced
+  series; markers and Window at f₀ read their bins' power through `plotLevel`), `PlotSpec.hoverPeaks` (the hover takes
+  the highest bin of the pointer's pixel column).
 - [plot/spectrumY.ts](../../lib/fft/plot/spectrumY.ts) (3.8, A2b-2): `AxisWords`, `SpectrumY`, `windowName`,
-  `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
+  `spectrumYMeta` (P1b: the label and unit alone), `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
   noise scale and its axis label from the `fft.plot.y*` keys (notes-A2a §6; English without a translator). Test
   `spectrumY.test.ts` (scales, words, the scale's sanitising, CZT units, points and the fs/2 cut).
 - [plot/windowSpecs.ts](../../lib/fft/plot/windowSpecs.ts) (14.9, FW1): `WindowCompare`, `WELCH_MAX_DRAWN`,
@@ -233,7 +238,11 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `series`, `query`, `bandPower`,
   `handoff`), `AnalysisResultWire` (the spectrum as `SpectrumWire`: one power array and the noise mask), `SeriesData`,
   `QueryData`, `BandPowerData`, `checkDataset`, `checkSignal`, `checkRequest(raw)` (types, sizes, ids; a setup through
-  `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`.
+  `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`. P1b: `PlotHint` (an `analyse` may carry
+  the plot it is shown in; the `result` reply then carries that series with its key), `SeriesData` with `fpk` (each
+  column's peak frequency) and `vmin`/`vmax` (the Y range from bin 1), `read`/`cancelRead` (a `File` and its companion
+  read in the worker; fix fields checked) and `ReadReply` (progress, done with the columns when under 4 MB, failed with
+  the `ReadProblem`).
 - [worker/core.ts](../../lib/fft/worker/core.ts) (P1a): `NOT_HELD`, `STAGE_CACHE_BYTES` (24 MB), `SLICE_MS` (8),
   `FftCore` (`hold(key, ds, compact)`: each dataset once, an evenly spaced time column kept as t0 and dt;
   `analyse(key, panel, signal, setup)` a step generator over `analyzeDatasetSteps` with the record's scoped
@@ -241,31 +250,41 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   view), `query` (the exact bin and the peak of its column), `bandPower`), `resultWire(r)` (the power copied and
   transferred with the mask, E33), `Job`, `messageTurn()` (a message-channel yield), `JobQueue` (one job at a time in
   8 ms slices; a newer job of the panel or `cancel(id)` stops a job at its next slice, E34; each job's progress state
-  kept with it). Used by the worker and by the page's own core in client.ts.
+  kept with it). Used by the worker and by the page's own core in client.ts. P1b: `seriesKey`, `seriesView(result, log)`
+  (the whole spectrum's view as the plot first shows it), `seriesOf(result, unit, scale, view, columns)` (the reduction,
+  pure: the core's `series` caches it, the page runs it for results the worker does not hold).
 - [worker/client.ts](../../lib/fft/worker/client.ts) (P1a): `AnalysisProgress`, `PAGE_NS` (6 ms of modelled work),
   `TRANSFER_BYTES` (4 MB), `AnalysisCancelled`, `WorkerLost`, `HandoffReceiver` (`done(p, ds, key)` with the metadata
   only; `lost`), `runAnalysisAsync(ds, signal, setup, onProgress, panel = 'main')` (the page when the cost model says
   under `PAGE_NS` and the page has the data, E35; else the worker, the dataset posted once: moved when large, D13),
   `cancelAnalysis`, `fitToneAsync`, `seriesAsync`, `queryAsync`, `bandPowerAsync`, `listenInWorker`, `adoptDataset`,
   `dropDataset`, `onWorkerLost` (E37: jobs whose data the page has rerun there, the others end with `WorkerLost`),
-  `heldOnlyByWorker`, `terminateFftWorker`. Marks `fft-cancel-asked` / `fft-cancel-done` for B-CANCEL.
+  `heldOnlyByWorker`, `terminateFftWorker`. Marks `fft-cancel-asked` / `fft-cancel-done` for B-CANCEL. P1b:
+  `runAnalysisAsync(…, panel, plot?, preferWorker?)`, each panel's latest result, `seriesNow(panel, result, unit, scale,
+  log, columns)` (the series at hand, or null when the worker must be asked) and `seriesFor` (asks it),
+  `readFileAsync(unit, id, watch, fix)` (the file read in the worker; read again on the page when it stops) and
+  `ReadFailed` (its `problem`).
 - [worker/dspWorker.ts](../../lib/fft/worker/dspWorker.ts) (P1a): the module worker: every message through
   `checkRequest`, `FftCore` and a `JobQueue`, progress every 40 ms, results with their power transferred, plotter sends
-  held in the core under negative keys with only their metadata posted (`handoff` `done` with `meta`).
+  held in the core under negative keys with only their metadata posted (`handoff` `done` with `meta`). P1b: files read
+  with lib/fft/data/open.ts and held under the page's key; the plot hint's series posted with the result; after the first
+  result the fixed windows' shape figures are worked out while idle (one a task).
 
 ## components/Fft/ — the page (React)
 
-- [FftTool.tsx](../../components/Fft/FftTool.tsx) (30.3): the tool's state and layout: `FftWorkspaceId`
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (36.5 after P1b): the tool's state and layout: `FftWorkspaceId`
   (`analyzer` | `compare` | `examples` | `theory`), `FftToolProps`, default `FftTool({ workspace,
   onWorkspaceChange, wideView, references })`. Holds datasets, active id, signal, setup, plot toggles (`plotTheme`,
-  Y unit, `scale` (D6; in the link and saved setups), X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the first analysis in a
-  `useState` initialiser (P31), the analysis effect through `runAnalysisAsync` (lines 245–274), `activateDataset`
+  Y unit, `scale` (D6; in the link and saved setups), X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the result (null until the
+  example's first analysis, run once in the worker: P31; `fft-first` holds the place), the analysis effect through
+  `runAnalysisAsync` with the plot hint (`plotRef`, `plotColsRef`), the worker-lost notice (`fft-worker-lost`, "Open
+  again…" `fft-open-again`; the lost datasets taken off the list), `activateDataset`
   through `carrySetup` (D18: the fields the visitor chose, `ownedRef`, are kept; fs and N follow the data as
   `followed` chips with `restoreOwn`; `changeSetup` marks the Setup panel's changes), a loaded saved setup's
-  `presetNote` (E38), file reading (`readUnits`: `pairFiles`, then `openUnit` per read with `fftWaits`; a failed
+  `presetNote` (E38), file reading (`readUnits`: `pairFiles`, then `readFileAsync` per read, in the worker (P1b), with `fftWaits`; a failed
   read keeps a `retry` with the fix; paste through `openText`), the plotter handoff (URL id from IndexedDB, then the
-  channel; `listenInWorker`, `adoptDataset`, the `received` banner), Compare's `useMemo` analyses on the page (lines
-  443–451, P32), presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
+  channel; `listenInWorker`, `adoptDataset`, the `received` banner), Compare's analyses as panels `compare:<id>`
+  (`comparePanel`) through the client, presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
   `data-df`, `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`,
   `data-sends` for the harnesses (the plotter's sendfft and realfiles areas read them: keep or update together).
 - [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (26.4): fs, N, Start, snap to integer cycles, "Coherent
@@ -284,7 +303,9 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   scale switch "Tone level / Power per bin" beside it, hidden for ASD and NSD (D6, `fft-scale`; the axis words through
   `t`), X scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
   Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
-  `max(320, min(540, w·0.62))`: P10), the hover readout (React state per move: P14), the figure export row:
+  `max(320, min(540, w·0.62))`: P10; P1b: the spectrum from the worker's reduced series through `seriesNow`/`seriesFor`, the
+  last picture kept while a new one is asked for, `columnsRef` telling FftTool its width), the hover readout (React state per move: P14; on the spectrum the peak bin of the
+  pointer's pixel column), the figure export row (every bin, built when a figure is saved):
   `WindowViewId`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
   `data-markers`, `data-xlim`, `data-title`) and `fft-readout`.
 - [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.2): diagnostics C1–C12, the grouped figures
@@ -299,7 +320,8 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   takes the focus on mount, Tab and Shift+Tab wrap inside it, Escape calls `onClose`, and the focus goes back to what
   had it on unmount: `useDialogFocus(onClose, focusable?)` → `{ ref, onKeyDown }`, `DIALOG_FOCUSABLE`, `DialogFocus`.
   Used by `CoherentSetup` and the metric info dialog.
-- [CompareWorkspace.tsx](../../components/Fft/CompareWorkspace.tsx) (7.1): overlaid spectra, the side-by-side table,
+- [CompareWorkspace.tsx](../../components/Fft/CompareWorkspace.tsx) (7.1): overlaid spectra (P1b: each from its panel's
+  reduced series, `panels`), the side-by-side table,
   batch export, "+ preset" chips: `CompareWorkspaceProps`, default `CompareWorkspace`.
 - [TheoryWorkspace.tsx](../../components/Fft/TheoryWorkspace.tsx) (6.5): the theory and references (KaTeX MathML,
   IEEE `Bibliography`): `TheoryWorkspaceProps`, default `TheoryWorkspace`; section 3 points to the Window tab.

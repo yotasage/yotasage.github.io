@@ -4,11 +4,15 @@ import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, PlotThemeId, YAxisUnit } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { buildPlotSpec, layoutPlot, renderPlotToCanvas } from '../../lib/fft/plot/engine';
+import { seriesFor, seriesNow } from '../../lib/fft/worker/client';
+import type { SeriesData } from '../../lib/fft/worker/protocol';
 import { exportBatchCompareCsv, exportBatchCompareLatex } from '../../lib/fft/export/results';
 import styles from '../../styles/Fft.module.css';
 
 export interface CompareWorkspaceProps {
   results: AnalysisResult[];
+  /** The analysis client's panel of each result ('main' or 'compare:…'), for its reduced series (P1b). */
+  panels: string[];
   yUnit: YAxisUnit;
   xScale: 'linear' | 'log';
   plotTheme: PlotThemeId;
@@ -30,6 +34,7 @@ function downloadText(content: string, filename: string, mime: string): void {
 
 export default function CompareWorkspace({
   results,
+  panels,
   yUnit,
   xScale,
   plotTheme,
@@ -54,8 +59,32 @@ export default function CompareWorkspace({
 
   const canvasH = Math.max(320, Math.min(480, Math.round(canvasW * 0.5)));
 
+  // P1b (P32): every spectrum drawn from its reduced series (the worker's for the ones it holds); the plot waits for
+  // all of them and keeps its last picture meanwhile.
+  const log = xScale === 'log';
+  const want = `${yUnit}|${log}|${canvasW}`;
+  const [got, setGot] = useState<ReadonlyMap<AnalysisResult, { k: string; s: SeriesData }>>(new Map());
+  const reduced = results.map((r, i) => seriesNow(panels[i] ?? 'main', r, yUnit, 'tone', log, canvasW) ?? (got.get(r)?.k === want ? (got.get(r) as { s: SeriesData }).s : null));
+  const missing = reduced.some((s) => !s);
+  useEffect(() => {
+    if (!missing) return;
+    let live = true;
+    results.forEach((r, i) => {
+      void seriesFor(panels[i] ?? 'main', r, yUnit, 'tone', log, canvasW).then((s) => {
+        if (live && s) setGot((m) => new Map(m).set(r, { k: want, s }));
+      });
+    });
+    return () => {
+      live = false;
+    };
+    // want carries yUnit, log and canvasW.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing, results, panels, want]);
+  const lastSpec = useRef<ReturnType<typeof buildPlotSpec> | null>(null);
+  const reducedKey = reduced.map((s) => (s ? 1 : 0)).join('');
   const spec = useMemo(() => {
     if (results.length === 0) return null;
+    if (missing) return lastSpec.current;
     return buildPlotSpec(results[0], 'spectrum', {
       yUnit,
       xScale,
@@ -64,8 +93,12 @@ export default function CompareWorkspace({
       showIdealFloor: false,
       showNoiseFloor: false,
       compareResults: results.slice(1),
+      reduced: { main: reduced[0] as SeriesData, compare: reduced.slice(1) },
     });
-  }, [results, yUnit, xScale, plotTheme]);
+    // reduced follows results, yUnit, xScale, canvasW and got.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, yUnit, xScale, plotTheme, missing, reducedKey, got, canvasW]);
+  lastSpec.current = spec;
 
   useEffect(() => {
     const canvas = canvasRef.current;

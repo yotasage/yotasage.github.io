@@ -19,6 +19,9 @@ import {
   exportPlotTikz,
 } from '../../lib/fft/plot/exporters';
 import { formatSi } from '../../lib/fft/metrics/analyze';
+import { seriesFor, seriesNow } from '../../lib/fft/worker/client';
+import { seriesView } from '../../lib/fft/worker/core';
+import type { SeriesData } from '../../lib/fft/worker/protocol';
 import styles from '../../styles/Fft.module.css';
 import coh from '../../styles/FftCoherent.module.css';
 import win from '../../styles/FftWindow.module.css';
@@ -27,6 +30,8 @@ import WindowFigures from './WindowFigures';
 export type WindowViewId = 'shape' | 'response';
 
 export interface PlotStageProps {
+  /** P1b: where the plot's width (pixel columns) is kept for the next analysis's reduced series. */
+  columnsRef?: { current: number };
   result: AnalysisResult;
   plotTab: PlotTabId;
   yUnit: YAxisUnit;
@@ -100,6 +105,7 @@ export default function PlotStage({
   onToggleWindowAtF0,
   references,
   onOpenCoherent,
+  columnsRef,
 }: PlotStageProps) {
   const { t } = useI18n();
   const coherenceText = result.tone.isCoherent
@@ -129,24 +135,56 @@ export default function PlotStage({
     [windowCompare, result.setup.windowParams],
   );
 
+  const specOpts = useMemo(
+    () => ({
+      yUnit,
+      scale,
+      words: t,
+      xScale,
+      themeId: plotTheme,
+      showMarkers,
+      showIdealFloor,
+      showNoiseFloor,
+      windowView,
+      windowCompare: compareSpec,
+      windowed,
+      windowAtF0,
+    }),
+    [yUnit, scale, t, xScale, plotTheme, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0],
+  );
+
+  // P1b: the spectrum tab draws the worker's reduced series (posted with the result, or asked for after a change of
+  // unit, scale, X axis or width; the plot keeps its last picture meanwhile), never the page's own array of every bin.
+  const log = xScale === 'log';
+  if (columnsRef) columnsRef.current = canvasW;
+  const seriesKeyNow = `${yUnit}|${scale}|${log}|${canvasW}`;
+  const [fetched, setFetched] = useState<{ r: AnalysisResult; k: string; s: SeriesData } | null>(null);
+  const onSpectrum = plotTab === 'spectrum';
+  const now = onSpectrum ? seriesNow('main', result, yUnit, scale, log, canvasW) : null;
+  const reduced = now ?? (fetched && fetched.r === result && fetched.k === seriesKeyNow ? fetched.s : null);
+  const waiting = onSpectrum && !reduced && seriesView(result, log) !== null;
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    void seriesFor('main', result, yUnit, scale, log, canvasW).then((s) => {
+      if (live && s) setFetched({ r: result, k: seriesKeyNow, s });
+    });
+    return () => {
+      live = false;
+    };
+    // seriesKeyNow carries yUnit, scale, log and canvasW.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, result, seriesKeyNow]);
+
+  const lastSpec = useRef<ReturnType<typeof buildPlotSpec> | null>(null);
   const spec = useMemo(
     () =>
-      buildPlotSpec(result, plotTab, {
-        yUnit,
-        scale,
-        words: t,
-        xScale,
-        themeId: plotTheme,
-        showMarkers,
-        showIdealFloor,
-        showNoiseFloor,
-        windowView,
-        windowCompare: compareSpec,
-        windowed,
-        windowAtF0,
-      }),
-    [result, plotTab, yUnit, scale, t, xScale, plotTheme, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0],
+      waiting && lastSpec.current && lastSpec.current.kind === 'spectrum'
+        ? lastSpec.current
+        : buildPlotSpec(result, plotTab, { ...specOpts, reduced: reduced ? { main: reduced } : null }),
+    [waiting, result, plotTab, specOpts, reduced],
   );
+  lastSpec.current = spec;
 
   const layout = useMemo(() => layoutPlot(spec, canvasW, canvasH), [spec, canvasW, canvasH]);
 
@@ -178,6 +216,8 @@ export default function PlotStage({
   const handleExport = async (fmt: 'png' | 'svg' | 'pdf' | 'tikz' | 'mpl') => {
     setExportBusy(fmt);
     try {
+      // The figure files keep every bin of the spectrum (made here only when one is saved).
+      const spec = buildPlotSpec(result, plotTab, specOpts);
       if (fmt === 'png') {
         const blob = await exportPlotPng(spec, 300, false);
         triggerDownload(blob, `${safeSlug}_${plotTab}.png`);
