@@ -12,10 +12,10 @@ handover. The plan itself is [plan.md](plan.md); this file says how the work has
   harness 3028).
 - **Harness:** `scripts/harness/fft/` (`npm run check` ≈ 7 s, `npm run ui` ≈ 1–2 min with the build, `npm run perf`,
   `npm run shots`, `npm run bench`); its module map is [modules-harness.md](modules-harness.md).
-- **The plotter harness in this worktree has no `node_modules`:** `npm ci` there was refused by the permission system
-  (S1b) and the owner has not answered whether to install it. Steps that must run plotter checks borrow the FFT
-  harness's packages through `NODE_PATH` or a resolve hook kept in a scratch folder (notes-S1b.md, notes-A1b.md). Do
-  not retry the install without the owner's word.
+- **The plotter harness has its own packages** in this worktree: the owner approved `npm ci` in
+  `scripts/harness/plotter/` on 2026-12-08 (refused by the permission system in S1b; until then steps borrowed the FFT
+  harness's packages through `NODE_PATH`). npm skips esbuild's postinstall (`allowScripts`); `tsx` works without it.
+  The plotter's `npm run check` needs `npm run real` once to make its real TDMS fixture.
 - **Python:** numpy and scipy are in Python 3.14's user site; run reference scripts with `python -E -P` (not `-I`).
   MATLAB R2023a with the Signal Processing Toolbox is installed (`matlab -batch`).
 
@@ -34,7 +34,8 @@ the docs and the one commit to write, and limits (context budget, time-limited w
 1. **Context budgets are overrun when a brief is broad.** Steps reached 250–440k tokens (S0, S1a, A1a, A2b-1, A3, P1a,
    P1b, P2) against a 150k target. What helped: splitting a step before it starts (S1 → S1a/b/c, S2 → a/b, A1 → a/b,
    A2b → 1/2, A4 → a/b, P1 → a/b, U1 → a/b/c), naming the files to read by section, and saying what is out of scope.
-   Split U1c, U2 and U3 the same way before starting them.
+   Split U1c, U2 and U3 the same way before starting them. U1c-1 (shell and tokens) still reached 308k: a page step
+   that restyles and checks in the browser costs about twice an engine step, so U1c-2 was split again (a/b).
 2. **The permission system holds agents to the brief's scope.** Every refusal so far (plotter imports in A1a, a
    plotter test in A2b-1, `CoherentSetup.tsx` in A2b-2) matched a "do not touch" line of the brief. When a step
    honestly needs one more file, the coordinator narrows the rule to exactly that file and resumes the agent with
@@ -49,25 +50,29 @@ the docs and the one commit to write, and limits (context budget, time-limited w
 
 ## Agreements with the INL & DNL analyser's session
 
-(Its session was `yotasage-github-io-73` on 2026-12-08; find it again with `ListAgents`.)
+(Its coordinator was `yotasage-github-io-73`, then from 2026-12-08 `yotasage-github-io-db`, who confirmed every line
+below; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
+owner paused `inl-dnl` at L11a; that session messages this one before it touches `lib/plotter/`, `lib/waveforms/`,
+`styles/PlotterTokens*` or `scripts/harness/plotter/`.)
 
-- **Backlog ids:** `fft` takes BL300–BL399 (next BL304 after U1b); `inl-dnl` BL238–BL299, then BL400–BL499. At merge, whoever
+- **Backlog ids:** `fft` takes BL300–BL399 (next BL304 after U1c-1); `inl-dnl` BL238–BL299, then BL400–BL499. At merge, whoever
   merges second keeps the higher next-free number in `docs/BACKLOG.md`.
 - **Studio tokens:** `inl-dnl` imports `styles/PlotterTokens.module.css` as it is and will not move it. Agreed before U1c:
   the tokens are in `styles/StudioTokens.module.css` (`.studioRoot`), `PlotterTokens.module.css` stays as a `composes`
-  shim, and `check-tokens.mjs` checks `Plotter*`, `Inl*` and `Fft*` (done in U1c-1).
+  shim, and `check-tokens.mjs` checks `Plotter*`, `Inl*` and `Fft*` (done in U1c-1). `inl-dnl` changed the filter of
+  `check-tokens.mjs` (L6a) to `Plotter|Inl`: a small conflict there at merge, resolved by keeping `Plotter|Inl|Fft`.
 - **`lib/plotter/scene/`:** `inl-dnl` moved `SceneFont`/`fontCss` into `lib/plotter/scene/font.ts` (re-exported by
   `figure.ts`). **Message that session before U2a starts**: U2a changes the scene for log-X pixel columns, the figure
   defaults out of `presets.ts`, and a per-tool export-settings key.
-- **`lib/dsp/`:** `inl-dnl`'s ADC steps (its L11) will use the sine fit and metrics; it was told when they landed
+- **`lib/dsp/` and BL300 stay on `fft`**; `inl-dnl` copies neither. `inl-dnl`'s ADC steps (its L11) will use the sine fit and metrics; it was told when they landed
   (b32e50b). Tell it about any change to their signatures.
 - **BL300** (the shared readers misread space-separated decimal commas) is confirmed by both; `lib/waveforms/` is
   unchanged on both branches; the FFT opener works around it.
 
 ## Open with the owner
 
-- Whether to install the plotter harness's own packages (`npm ci` in `scripts/harness/plotter/` of this worktree).
-- Nothing else; all plan questions are answered (plan.md "Owner answers").
+- Nothing; all plan questions are answered (plan.md "Owner answers"), and the plotter harness's packages were approved
+  on 2026-12-08.
 
 ## State at the first handover (2026-12-08, after `e9cbb00`)
 
@@ -80,3 +85,12 @@ its 250 ms budget. B-LONG-PDF stays an expected failure owned by E1 (D34). P51's
 Next: **U1c** (studio shell; split it before starting, and message the INL & DNL session first about moving the
 tokens), then U2a (message that session first about `lib/plotter/scene/`), U2b, U3–U6, Checkpoint 2, X1–X2, E1–E2,
 Checkpoint 3, N1–N10, R1.
+
+## State at the second handover (2026-12-08, coordinator `yotasage-github-io-30`, after `a56980e`)
+
+U1c-1 done: `FftShell.tsx` with the shared `StudioTokens.module.css`; `npm run check` 312 PASS, 0 FAIL, 1 XFAIL (E2);
+`npm run ui` whole 78 PASS, 0 FAIL, 3 XFAIL (P8, P11, P10: the plot takes 46 % of 1440×900 with both panels open, 80 %
+closed; 60 % open needs U1c-2's narrow panels and a one-row toolbar, notes-U1c-1.md §3); B-SETTING median 222 ms (≤ 250).
+U1c-2 split into U1c-2a (Data & Setup sections) and U1c-2b (Results list, dock tabs, one toolbar row, FftTool split,
+inventory check; the 60 % row passes). Decision: the one-row toolbar is U1c-2b's, since the 60 % bar needs it; U4 still
+decides each control's home.
