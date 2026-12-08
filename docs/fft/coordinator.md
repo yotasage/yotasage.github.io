@@ -64,6 +64,10 @@ owner paused `inl-dnl` at L11a; that session messages this one before it touches
 - **`lib/plotter/scene/`:** `inl-dnl` moved `SceneFont`/`fontCss` into `lib/plotter/scene/font.ts` (re-exported by
   `figure.ts`). **Message that session before U2a starts**: U2a changes the scene for log-X pixel columns, the figure
   defaults out of `presets.ts`, and a per-tool export-settings key.
+- **The plotter's scene API that `inl-dnl` uses** (confirmed 2026-12-08 before U2a-1): `scene/list.ts`'s display-list
+  types, the `canvas`/`svg`/`pdf` writers' signatures, `ticks`, `escape`, `exportBasics`, `fonts/load`, `fonts/svg`,
+  `render/ctx`, `data/pyramid` and `shellLayout.ts` (default spec): keep them stable or message that session first.
+  Hooks in `scene/figure.ts` stay away from its font re-export block (L6b).
 - **`lib/dsp/` and BL300 stay on `fft`**; `inl-dnl` copies neither. `inl-dnl`'s ADC steps (its L11) will use the sine fit and metrics; it was told when they landed
   (b32e50b). Tell it about any change to their signatures.
 - **BL300** (the shared readers misread space-separated decimal commas) is confirmed by both; `lib/waveforms/` is
