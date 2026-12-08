@@ -6,10 +6,17 @@
  * readings as ticks, time gaps shaded, part boundaries dashed, and the selection: outside the chosen range dimmed,
  * excluded ranges hatched in red. Ticks are the plotter's (`lib/plotter/ticks.ts`: clock times by `timeTicks`).
  * Framework-free; the page keeps the data and the view and asks for a new list per frame.
+ * V3b (D35): on the frame. Each lane is a panel and a trace of the same id (`LaneInput.id`: `log:<id>`, or `diff`,
+ * `cm`, `p`, `n` on the pair's sweep; `lane:<k>` without one): its readings (envelope or line and markers) and its
+ * title's swatch; `flags` is the flagged readings' marks of every lane. One time axis: every lane panel reads x from
+ * `time` (`xFrom: 'time'`, a view key with no panel of its own), so `view.panels.time.x` is the shared time domain;
+ * each lane's y is `view.panels[<lane id>].y`. A set time domain wins over `fromMs`/`toMs` (`overviewSpan`). Not
+ * traces: the visits' band, the run bars and names, gaps, part starts, the range and exclusions, the drag, the hover.
  */
 
 import { linearTicks, timeTicks, type TickSet } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
+import { linearPanel, TraceSink, viewDomain, type ChartPanel, type FrameInput, type FrameOutput } from '../plot/frame';
 import { font, type ChartTheme } from './theme';
 
 /** An envelope or the readings over a span, as the worker sends them (lib/inl/overview.ts `OverviewLane`). */
@@ -42,6 +49,8 @@ export interface RunMark {
 }
 
 export interface LaneInput {
+  /** V3b: the lane's trace and panel id (`log:<id>`, `diff`, `cm`, `p`, `n`); absent: `lane:<k>`. */
+  id?: string;
   name: string;
   unit: string;
   colour: string;
@@ -63,10 +72,13 @@ export interface LaneInput {
   note?: string;
 }
 
-export interface OverviewInput {
+export interface OverviewInput extends FrameInput {
   width: number;
   height: number;
-  /** The view on the reference clock (ms: epoch ms when `timed`, else ms after the first reading). */
+  /**
+   * The view on the reference clock (ms: epoch ms when `timed`, else ms after the first reading). V3b: a set x domain of
+   * `view.panels.time` wins over it (`overviewSpan`).
+   */
   fromMs: number;
   toMs: number;
   timed: boolean;
@@ -207,16 +219,25 @@ export function composeColumns(sources: readonly EnvelopeSource[], from: number,
   return { min, max, flagged };
 }
 
-function timeAxisTicks(input: OverviewInput, L: OverviewLayout): { ticks: TickSet; pos: (v: number) => number } {
+/** The lane's trace and panel id. */
+export const laneId = (lane: LaneInput, k: number): string => lane.id ?? `lane:${k}`;
+
+/** V3b: the time span drawn: the view's `time` x domain when set, else the input's `fromMs`/`toMs`. */
+export function overviewSpan(input: Pick<OverviewInput, 'fromMs' | 'toMs' | 'view'>): [number, number] {
+  const d = viewDomain(input.view, 'time', 'x');
+  return d ? [d[0], d[1]] : [input.fromMs, input.toMs];
+}
+
+function timeAxisTicks(input: OverviewInput, L: OverviewLayout, fromMs: number, toMs: number): { ticks: TickSet; pos: (v: number) => number } {
   const o = { lengthPx: L.plotW, fontPx: TICK_PX, utc: input.utc };
   if (input.timed) {
-    const origin = Math.floor(input.fromMs / 1000);
-    const lo = input.fromMs / 1000 - origin;
-    const hi = input.toMs / 1000 - origin;
+    const origin = Math.floor(fromMs / 1000);
+    const lo = fromMs / 1000 - origin;
+    const hi = toMs / 1000 - origin;
     return { ticks: timeTicks(lo, hi, origin, o), pos: (v) => L.plotX + ((v - lo) / (hi - lo)) * L.plotW };
   }
-  const lo = input.fromMs / 1000;
-  const hi = input.toMs / 1000;
+  const lo = fromMs / 1000;
+  const hi = toMs / 1000;
   return { ticks: linearTicks(lo, hi, o), pos: (v) => L.plotX + ((v - lo) / (hi - lo)) * L.plotW };
 }
 
@@ -245,14 +266,27 @@ function bandItems(out: DisplayItem[], b: BandSet, x: (t: number) => number, fro
   }
 }
 
+export interface OverviewChart extends FrameOutput {
+  list: DisplayList;
+}
+
 /** The overview's display list. */
 export function overviewList(input: OverviewInput, L: OverviewLayout = overviewLayout(input.width, input.height, input.lanes.length)): DisplayList {
+  return overviewChart(input, L).list;
+}
+
+/** V3b: the overview on the frame: the list, a trace per lane and `flags`, a panel per lane. */
+export function overviewChart(input: OverviewInput, L: OverviewLayout = overviewLayout(input.width, input.height, input.lanes.length)): OverviewChart {
   const th = input.theme;
+  const T = new TraceSink(input.style, input.names);
+  const panels: ChartPanel[] = [];
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
-  const { fromMs: from, toMs: to } = input;
+  const [from, to] = overviewSpan(input);
   const x = (t: number) => xOfTime(L, from, to, t);
   const w = Math.max(1, Math.round(L.plotW));
-  const { ticks, pos } = timeAxisTicks(input, L);
+  const { ticks, pos } = timeAxisTicks(input, L, from, to);
+  input.lanes.forEach((lane, k) => T.add(laneId(lane, k), lane.name, 'line', lane.colour, laneId(lane, k)));
+  if (input.lanes.length) T.add('flags', 'flagged', 'points', th.flag, laneId(input.lanes[0], 0));
   const tickFont = font(th.mono, TICK_PX);
   const labelFont = font(th.sans, 11, '600');
   const noteFont = font(th.sans, 10.5);
@@ -260,7 +294,9 @@ export function overviewList(input: OverviewInput, L: OverviewLayout = overviewL
 
   input.lanes.forEach((lane, k) => {
     const box = L.lanes[k];
-    const [lo, hi] = laneRange(lane.lo, lane.hi);
+    const id = laneId(lane, k);
+    const [lo, hi] = viewDomain(input.view, id, 'y') ?? laneRange(lane.lo, lane.hi);
+    panels.push(linearPanel(id, L.plotX, box.plotY, L.plotW, box.plotH, from, to, lo, hi, { xFrom: 'time' }));
     const y = (v: number) => box.plotY + box.plotH - ((v - lo) / (hi - lo)) * box.plotH;
     const inner: DisplayItem[] = [];
     items.push({ k: 'rect', x: L.plotX, y: box.plotY, w: L.plotW, h: box.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
@@ -309,9 +345,9 @@ export function overviewList(input: OverviewInput, L: OverviewLayout = overviewL
         m++;
       }
       const pts = xy.subarray(0, m * 2);
-      inner.push({ k: 'path', xy: pts, starts: starts.filter((s) => s < m), stroke: { color: lane.colour, width: 1.25 } });
-      if (m > 1 && (pts[pts.length - 2] - pts[0]) / (m - 1) > 5) inner.push({ k: 'markers', shape: 'circle', xy: pts, size: 2, color: lane.colour });
-      if (flagXY.length) inner.push({ k: 'markers', shape: 'cross', xy: Float64Array.from(flagXY), size: 3.5, color: th.flag });
+      T.put(inner, id, { k: 'path', xy: pts, starts: starts.filter((s) => s < m), stroke: { color: lane.colour, width: 1.25 } });
+      if (m > 1 && (pts[pts.length - 2] - pts[0]) / (m - 1) > 5) T.put(inner, id, { k: 'markers', shape: 'circle', xy: pts, size: 2, color: lane.colour });
+      if (flagXY.length) T.put(inner, 'flags', { k: 'markers', shape: 'cross', xy: Float64Array.from(flagXY), size: 3.5, color: th.flag });
     } else {
       const cols = composeColumns(lane.sources, from, to, w);
       const xy = new Float64Array(w * 4);
@@ -343,8 +379,8 @@ export function overviewList(input: OverviewInput, L: OverviewLayout = overviewL
         pMin = a;
         pMax = b;
       }
-      if (m) inner.push({ k: 'path', xy: xy.subarray(0, m), segments: true, stroke: { color: lane.colour, width: 1.25 } });
-      if (flagXY.length) inner.push({ k: 'path', xy: Float64Array.from(flagXY), segments: true, stroke: { color: th.flag, width: 1 } });
+      if (m) T.put(inner, id, { k: 'path', xy: xy.subarray(0, m), segments: true, stroke: { color: lane.colour, width: 1.25 } });
+      if (flagXY.length) T.put(inner, 'flags', { k: 'path', xy: Float64Array.from(flagXY), segments: true, stroke: { color: th.flag, width: 1 } });
     }
     // Part boundaries.
     const partXY: number[] = [];
@@ -385,7 +421,7 @@ export function overviewList(input: OverviewInput, L: OverviewLayout = overviewL
     items.push({ k: 'rect', x: L.plotX, y: box.stripY, w: L.plotW, h: STRIP_H, stroke: { color: th.grid, width: 1 } });
     // The lane's title and value labels.
     const unit = lane.unit ? ` (${lane.unit})` : '';
-    items.push({ k: 'rect', x: L.plotX, y: box.y + 4, w: 8, h: 8, fill: lane.colour });
+    T.put(items, id, { k: 'rect', x: L.plotX, y: box.y + 4, w: 8, h: 8, fill: lane.colour });
     items.push(textItem(`${lane.name}${unit}`, L.plotX + 12, box.y + 8, labelFont, th.ink, 'left', 'middle'));
     if (lane.note) items.push(textItem(lane.note, right, box.y + 8, noteFont, th.ink2, 'right', 'middle', { maxWidth: Math.max(40, L.plotW - 120) }));
     for (const t of yt.ticks) {
@@ -417,5 +453,6 @@ export function overviewList(input: OverviewInput, L: OverviewLayout = overviewL
     const px = Math.round(input.hoverX) + 0.5;
     items.push({ k: 'path', xy: Float64Array.of(px, top, px, bottom), stroke: { color: th.accent, width: 1, dash: [3, 3] } });
   }
-  return { width: input.width, height: input.height, items };
+  return { list: { width: input.width, height: input.height, items }, traces: T.traces, panels };
 }
+

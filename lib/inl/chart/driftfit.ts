@@ -3,11 +3,17 @@
  * exports. Drift model: the fitted o(t) (V) and g(t) (V per code, shown in µV per code) over the visits' span, each with
  * its band (k·u from the coefficients' covariance), the reference time tRef dashed and the runs as shaded spans
  * numbered from 1. Auxiliary: one code's visit means against the auxiliary value with the fitted line.
+ * V3b (D35): both on the frame. Drift model: panels `o` (offset, V) and `g` (gain, µV per code; x from `o`), x in hours
+ * since `t0Ms`; traces `o`, `g` (the curves), `band:o`, `band:g` (their k·u bands), `run:<k>` (a run's shading in both
+ * panels and its number; k the engine's run index, n − 1), `tref` (the reference time's lines and word). Auxiliary:
+ * panel `main`; traces `points` (the visits' means) and `fit` (the fitted line and its name). Not traces: the axes,
+ * the zero lines and the hover marks.
  */
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { DriftResult } from '../drift';
 import type { AuxCode, AuxResult } from '../reference';
-import { axes, hline, padded, range, vline, xOfValue, type CodeAxis } from './results';
+import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
+import { axes, hline, padded, range, vlineItem, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
 
 export const DRIFT_KINDS = ['model', 'aux'] as const;
@@ -76,7 +82,7 @@ function bandRange(v: Float64Array, bar: Float64Array, min: number): [number, nu
   return padded(lo, hi, min);
 }
 
-export function driftModelLayout(d: DriftModelData, width: number, height: number): DriftModelLayout {
+export function driftModelLayout(d: DriftModelData, width: number, height: number, view?: ChartView | null): DriftModelLayout {
   const plotX = 58;
   const plotW = Math.max(10, width - plotX - 12);
   const top = 14;
@@ -88,7 +94,19 @@ export function driftModelLayout(d: DriftModelData, width: number, height: numbe
   const [x0, x1] = range(d.tH);
   const [o0, o1] = bandRange(d.o, d.oBar, 1e-6);
   const [g0, g1] = bandRange(d.g, d.gBar, 0.01);
-  return { plotX, plotW, x0, x1: x1 > x0 ? x1 : x0 + 1, oY: top, oH, gY: top + oH + gap, gH, o0, o1, g0, g1 };
+  const L: DriftModelLayout = { plotX, plotW, x0, x1: x1 > x0 ? x1 : x0 + 1, oY: top, oH, gY: top + oH + gap, gH, o0, o1, g0, g1 };
+  const vx = viewDomain(view, 'o', 'x');
+  if (vx) [L.x0, L.x1] = vx;
+  const vo = viewDomain(view, 'o', 'y');
+  if (vo) [L.o0, L.o1] = vo;
+  const vg = viewDomain(view, 'g', 'y');
+  if (vg) [L.g0, L.g1] = vg;
+  return L;
+}
+
+/** V3b: the drift model's panels, `o` over `g` (x from `o`). */
+export function driftModelPanels(L: DriftModelLayout): ChartPanel[] {
+  return [linearPanel('o', L.plotX, L.oY, L.plotW, L.oH, L.x0, L.x1, L.o0, L.o1), linearPanel('g', L.plotX, L.gY, L.plotW, L.gH, L.x0, L.x1, L.g0, L.g1, { xFrom: 'o' })];
 }
 
 export interface DriftModelWords {
@@ -99,7 +117,7 @@ export interface DriftModelWords {
   run(n: number): string;
 }
 
-export interface DriftModelInput {
+export interface DriftModelInput extends FrameInput {
   width: number;
   height: number;
   data: DriftModelData;
@@ -109,7 +127,7 @@ export interface DriftModelInput {
   hover: number | null;
 }
 
-export interface DriftModelChart {
+export interface DriftModelChart extends FrameOutput {
   list: DisplayList;
   layout: DriftModelLayout;
   points: number;
@@ -117,7 +135,7 @@ export interface DriftModelChart {
   runs: number;
 }
 
-function band(out: DisplayItem[], xs: Float64Array, v: Float64Array, bar: Float64Array, X: (v: number) => number, Y: (v: number) => number, colour: string): boolean {
+function band(xs: Float64Array, v: Float64Array, bar: Float64Array, X: (v: number) => number, Y: (v: number) => number, colour: string): DisplayItem | null {
   const up: number[] = [];
   const dn: number[] = [];
   for (let i = 0; i < xs.length; i++) {
@@ -125,42 +143,55 @@ function band(out: DisplayItem[], xs: Float64Array, v: Float64Array, bar: Float6
     up.push(X(xs[i]), Y(v[i] + bar[i]));
     dn.push(X(xs[i]), Y(v[i] - bar[i]));
   }
-  if (up.length < 4) return false;
+  if (up.length < 4) return null;
   const poly = [...up];
   for (let i = dn.length - 2; i >= 0; i -= 2) poly.push(dn[i], dn[i + 1]);
-  out.push({ k: 'path', xy: Float64Array.from(poly), close: true, fill: colour, alpha: 0.2 });
-  return true;
+  return { k: 'path', xy: Float64Array.from(poly), close: true, fill: colour, alpha: 0.2 };
 }
 
-export function driftModelList(input: DriftModelInput, L: DriftModelLayout = driftModelLayout(input.data, input.width, input.height)): DriftModelChart {
+export function driftModelList(input: DriftModelInput, L: DriftModelLayout = driftModelLayout(input.data, input.width, input.height, input.view)): DriftModelChart {
   const { data: d, theme: th, colour: c, words: w } = input;
+  const T = new TraceSink(input.style, input.names);
+  const runId = (r: { n: number }) => `run:${r.n - 1}`;
+  T.add('o', w.o, 'line', c, 'o');
+  T.add('band:o', `${w.o} ±`, 'band', c, 'o');
+  T.add('g', w.g, 'line', c, 'g');
+  T.add('band:g', `${w.g} ±`, 'band', c, 'g');
+  d.runs.forEach((r, j) => T.add(runId(r), w.run(r.n), 'band', runColour(j), 'o'));
+  T.add('tref', w.tRef, 'guide', th.ink2, 'o');
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   const X = (v: number) => xOfValue(L, v);
   let bands = 0;
   let points = 0;
-  const panel = (top: number, h: number, y0: number, y1: number, v: Float64Array, bar: Float64Array, label: string, prefix: boolean, xLabel: string | null) => {
+  const panel = (id: 'o' | 'g', top: number, h: number, y0: number, y1: number, v: Float64Array, bar: Float64Array, label: string, prefix: boolean, xLabel: string | null) => {
     axes(items, th, L, y0, y1, top, h, label, xLabel, prefix, false);
     const Y = (q: number) => top + h - ((q - y0) / (y1 - y0)) * h;
     const inner: DisplayItem[] = [];
     // The runs as alternating shaded spans, numbered from 1 at the top of the offset panel.
     d.runs.forEach((r, j) => {
-      inner.push({ k: 'rect', x: X(r.fromH), y: top, w: Math.max(1, X(r.toH) - X(r.fromH)), h, fill: runColour(j), alpha: 0.07 });
-      if (top === L.oY) inner.push(textItem(w.run(r.n), X(r.fromH) + 3, top + 3, font(th.sans, 9.5), th.ink2, 'left', 'top', { maxWidth: Math.max(20, X(r.toH) - X(r.fromH) - 4) }));
+      T.put(inner, runId(r), { k: 'rect', x: X(r.fromH), y: top, w: Math.max(1, X(r.toH) - X(r.fromH)), h, fill: runColour(j), alpha: 0.07 });
+      if (top === L.oY) T.put(inner, runId(r), textItem(w.run(r.n), X(r.fromH) + 3, top + 3, font(th.sans, 9.5), th.ink2, 'left', 'top', { maxWidth: Math.max(20, X(r.toH) - X(r.fromH) - 4) }));
     });
-    if (band(inner, d.tH, v, bar, X, Y, c)) bands++;
+    const b = band(d.tH, v, bar, X, Y, c);
+    if (b) {
+      T.put(inner, `band:${id}`, b);
+      if (!T.hidden(`band:${id}`)) bands++;
+    }
     hline(inner, L, Y(0), th.axis, 1.5);
     const xy: number[] = [];
     for (let i = 0; i < v.length; i++) if (finite(v[i])) xy.push(X(d.tH[i]), Y(v[i]));
-    if (xy.length >= 4) inner.push({ k: 'path', xy: Float64Array.from(xy), stroke: { color: c, width: 1.75 } });
-    points += xy.length / 2;
-    vline(inner, Math.round(X(d.tRefH)) + 0.5, top, h, th.ink2, 1, [6, 3]);
-    if (input.hover !== null && input.hover >= 0 && input.hover < d.tH.length) vline(inner, Math.round(X(d.tH[input.hover])) + 0.5, top, h, th.accent, 1, [2, 2]);
+    if (xy.length >= 4) T.put(inner, id, { k: 'path', xy: Float64Array.from(xy), stroke: { color: c, width: 1.75 } });
+    if (!T.hidden(id)) points += xy.length / 2;
+    T.put(inner, 'tref', vlineItem(Math.round(X(d.tRefH)) + 0.5, top, h, th.ink2, 1, [6, 3]));
+    if (input.hover !== null && input.hover >= 0 && input.hover < d.tH.length) inner.push(vlineItem(Math.round(X(d.tH[input.hover])) + 0.5, top, h, th.accent, 1, [2, 2]));
     items.push({ k: 'clip', x: L.plotX, y: top, w: L.plotW, h, items: inner });
   };
-  panel(L.oY, L.oH, L.o0, L.o1, d.o, d.oBar, w.o, true, null);
-  panel(L.gY, L.gH, L.g0, L.g1, d.g, d.gBar, w.g, false, w.time);
-  items.push(textItem(w.tRef, X(d.tRefH) + 4, L.oY + L.oH - 4, font(th.sans, 10), th.ink2, 'left', 'bottom', { maxWidth: L.plotW / 3 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length };
+  panel('o', L.oY, L.oH, L.o0, L.o1, d.o, d.oBar, w.o, true, null);
+  panel('g', L.gY, L.gH, L.g0, L.g1, d.g, d.gBar, w.g, false, w.time);
+  // The word sits outside the clips: with a set x domain, left out when tRef is outside it.
+  const tx = X(d.tRefH);
+  if (!viewDomain(input.view, 'o', 'x') || (tx >= L.plotX - 0.5 && tx <= L.plotX + L.plotW + 0.5)) T.put(items, 'tref', textItem(w.tRef, tx + 4, L.oY + L.oH - 4, font(th.sans, 10), th.ink2, 'left', 'bottom', { maxWidth: L.plotW / 3 }));
+  return { list: { width: input.width, height: input.height, items }, layout: L, points, bands, runs: d.runs.length, traces: T.traces, panels: driftModelPanels(L) };
 }
 
 /** The curve point nearest to `px` (−1 outside the plot). */
@@ -191,7 +222,7 @@ export interface AuxLayout extends CodeAxis {
   y1: number;
 }
 
-export function auxLayout(c: AuxCode, width: number, height: number): AuxLayout {
+export function auxLayout(c: AuxCode, width: number, height: number, view?: ChartView | null): AuxLayout {
   const plotX = 58;
   const plotY = 14;
   const plotW = Math.max(10, width - plotX - 12);
@@ -199,13 +230,13 @@ export function auxLayout(c: AuxCode, width: number, height: number): AuxLayout 
   const xs = c.points.map((p) => p.aux);
   const ys = c.points.map((p) => p.v);
   const [a0, a1] = range(xs);
-  const [x0, x1] = padded(a0, a1, 1e-3);
+  const [x0, x1] = viewDomain(view, 'main', 'x') ?? padded(a0, a1, 1e-3);
   const [b0, b1] = range(ys);
-  const [y0, y1] = padded(b0, b1, 1e-6);
+  const [y0, y1] = viewDomain(view, 'main', 'y') ?? padded(b0, b1, 1e-6);
   return { plotX, plotY, plotW, plotH, x0, x1, y0, y1 };
 }
 
-export interface AuxInput {
+export interface AuxInput extends FrameInput {
   width: number;
   height: number;
   code: AuxCode;
@@ -215,25 +246,35 @@ export interface AuxInput {
   hover: number | null;
 }
 
-export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, input.width, input.height)): { list: DisplayList; layout: AuxLayout; points: number; line: boolean } {
+export interface AuxChart extends FrameOutput {
+  list: DisplayList;
+  layout: AuxLayout;
+  points: number;
+  line: boolean;
+}
+
+export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, input.width, input.height, input.view)): AuxChart {
   const { code: c, theme: th, colour, words: w } = input;
+  const T = new TraceSink(input.style, input.names);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.y, w.x, true, false);
   const X = (v: number) => xOfValue(L, v);
   const Y = (v: number) => L.plotY + L.plotH - ((v - L.y0) / (L.y1 - L.y0)) * L.plotH;
   const inner: DisplayItem[] = [];
   const line = finite(c.slope) && finite(c.interceptV);
-  if (line) inner.push({ k: 'path', xy: Float64Array.of(X(L.x0), Y(c.interceptV + c.slope * L.x0), X(L.x1), Y(c.interceptV + c.slope * L.x1)), stroke: { color: th.ink2, width: 1.25, dash: [6, 3] } });
+  T.add('points', w.y, 'points', colour, 'main');
+  if (line) T.add('fit', w.fit, 'line', th.ink2, 'main');
+  if (line) T.put(inner, 'fit', { k: 'path', xy: Float64Array.of(X(L.x0), Y(c.interceptV + c.slope * L.x0), X(L.x1), Y(c.interceptV + c.slope * L.x1)), stroke: { color: th.ink2, width: 1.25, dash: [6, 3] } });
   const xy: number[] = [];
   for (const p of c.points) if (finite(p.aux) && finite(p.v)) xy.push(X(p.aux), Y(p.v));
-  if (xy.length) inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 3.5, color: colour });
+  if (xy.length) T.put(inner, 'points', { k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 3.5, color: colour });
   if (input.hover !== null && input.hover >= 0 && input.hover < c.points.length) {
     const p = c.points[input.hover];
     inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(X(p.aux), Y(p.v)), size: 6, color: th.accent });
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  if (line) items.push(textItem(`╌ ${w.fit}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW * 0.7 }));
-  return { list: { width: input.width, height: input.height, items }, layout: L, points: xy.length / 2, line };
+  if (line) T.put(items, 'fit', textItem(`╌ ${w.fit}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW * 0.7 }));
+  return { list: { width: input.width, height: input.height, items }, layout: L, points: xy.length / 2, line, traces: T.traces, panels: [linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, L.x0, L.x1, L.y0, L.y1)] };
 }
 
 /** The visit nearest to the pointer (−1 when none is within 12 px). */

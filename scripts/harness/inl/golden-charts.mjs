@@ -7,7 +7,7 @@
 //   --against r1        compare item by item with out/golden/r1
 //   --write-hashes      write the hashes of this dump into lib/inl/plot/golden-charts.json (only when a list changes on
 //                       purpose; say why in the step's notes)
-// V3b adds compare, noise, driftfit and overview cases to goldenCases.ts; this script needs no change for them.
+// V3b's cases (compare, noise, driftfit, overview) are in goldenCasesB.ts, joined by goldenCases(); r1b is their dump from before V3b.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

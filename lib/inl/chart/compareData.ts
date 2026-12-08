@@ -1,0 +1,222 @@
+/**
+ * L8b/L8c (split from compare.ts in V3b): the comparison charts' data: a line over codes (`CodeLine`), each included
+ * run's INL on the pooled line (`runInl`, `runsData`), the runs split by direction (`updownData`) and the visits of one
+ * code over time (`DriftData`).
+ */
+import type { LinearityResult, PooledLevel, RunLinearity } from '../linearityTypes';
+import { resultsSeries, type ResultsSeries } from './results';
+import { runColour } from './theme';
+
+const finite = (v: number) => Number.isFinite(v);
+
+/** One line over codes: INL (or a difference) per code, its bar, breaks at missing codes. */
+export interface CodeLine {
+  name: string;
+  colour: string;
+  codes: Float64Array;
+  values: Float64Array;
+  bars: Float64Array | null;
+  breakBefore: Uint8Array | null;
+  bold?: boolean;
+  /**
+   * V3b: the line's trace id (`run:<k>`, `pooled`, `up`, `down`, `diff`, `log:<id>`, `p`, `n`; see modules-charts.md);
+   * absent: `line:<i>`, i its place among the chart's lines.
+   */
+  id?: string;
+}
+
+export const lineOfSeries = (s: ResultsSeries, name: string, colour: string, bold = false, bars = false, id?: string): CodeLine => ({
+  name, colour, codes: s.codes, values: s.inl, bars: bars ? s.inlBar : null, breakBefore: s.breakBefore, bold, ...(id ? { id } : {}),
+});
+
+// ---- Runs ----
+
+export interface RunLine {
+  run: number;
+  name: string;
+  colour: string;
+  /** The run's INL on its own line over its own codes (null when it has none); not drawn: see `inl`. */
+  series: ResultsSeries | null;
+  /** Per pooled code: the run's INL on the pooled line, `runInl` (NaN where the run lacks the code). */
+  inl: Float64Array;
+  /** Per pooled code: the run's level − the pooled level, in the pooled line's LSB (NaN where the run lacks the code). */
+  diff: Float64Array;
+}
+
+export interface RunsData {
+  pooled: ResultsSeries;
+  runs: RunLine[];
+  /** Largest |run − pooled| (LSB) and the largest spread between runs at one code (V), with that code. */
+  maxAbs: number;
+  spreadV: number;
+  spreadCode: number;
+  /** Largest |run − the counted run before it| (V), as the core's `differences`. */
+  stepV: number;
+  /** Largest |run INL − pooled INL| (LSB) of the overlay, and its code. */
+  inlMaxAbs: number;
+  inlMaxCode: number;
+}
+
+/**
+ * D9 "normalised per run", the overlay's rule (L8c): the run's levels v are mapped onto the pooled levels P shown by
+ * its own offset and gain, fitted by least squares on the codes it shares with them (v ≈ a + b·P; with fewer than 3
+ * shared codes the mean offset alone), z = (v − a)/b, and taken against the pooled line:
+ * INL_run(c) = INL_pooled(c) + (z_c − P_c)/LSB. A full run so keeps its own shape and a partial run is comparable,
+ * where its own end-point line over a subset of codes would tilt it.
+ */
+export function runInl(pooled: ResultsSeries, r: RunLinearity): Float64Array {
+  const own = new Map(r.table.levels.map((lv) => [lv.code, lv.value]));
+  const n = pooled.codes.length;
+  const v = new Float64Array(n).fill(NaN);
+  let k = 0;
+  let mp = 0;
+  let mv = 0;
+  for (let i = 0; i < n; i++) {
+    v[i] = own.get(pooled.codes[i]) ?? NaN;
+    if (finite(v[i]) && finite(pooled.levels[i])) (k++, (mp += pooled.levels[i]), (mv += v[i]));
+  }
+  const out = new Float64Array(n).fill(NaN);
+  if (!k) return out;
+  mp /= k;
+  mv /= k;
+  let spp = 0;
+  let spv = 0;
+  for (let i = 0; i < n; i++) {
+    if (!finite(v[i]) || !finite(pooled.levels[i])) continue;
+    spp += (pooled.levels[i] - mp) ** 2;
+    spv += (pooled.levels[i] - mp) * (v[i] - mv);
+  }
+  const b = k >= 3 && spp > 0 && spv / spp > 0 ? spv / spp : 1;
+  const a = mv - b * mp;
+  for (let i = 0; i < n; i++) if (finite(v[i])) out[i] = pooled.inl[i] + ((v[i] - a) / b - pooled.levels[i]) / pooled.lsb;
+  return out;
+}
+
+/** The Runs overlay's lines: each run's INL on the pooled line (`runInl`), the pooled INL bold on top. */
+export function runLines(d: RunsData, pooledName: string, ink: string): CodeLine[] {
+  return [
+    ...d.runs.map((r) => ({ name: r.name, colour: r.colour, codes: d.pooled.codes, values: r.inl, bars: null, breakBefore: d.pooled.breakBefore, id: `run:${r.run}` })),
+    lineOfSeries(d.pooled, pooledName, ink, true, false, 'pooled'),
+  ];
+}
+
+/** The included runs of a result against its combined table, `name(run)` naming each. */
+export function runsData(lin: LinearityResult, interval: '95' | 'u', name: (run: number) => string): RunsData | null {
+  const pooled = resultsSeries(lin.table, interval);
+  if (!pooled) return null;
+  const lsb = pooled.lsb;
+  const runs: RunLine[] = [];
+  for (const r of lin.runs) {
+    if (!r.included) continue;
+    const own = new Map(r.table.levels.map((lv) => [lv.code, lv.value]));
+    const diff = new Float64Array(pooled.codes.length);
+    for (let i = 0; i < diff.length; i++) {
+      const v = own.get(pooled.codes[i]);
+      diff[i] = v === undefined ? NaN : (v - pooled.levels[i]) / lsb;
+    }
+    runs.push({ run: r.run, name: name(r.run), colour: runColour(r.run), series: resultsSeries(r.table, interval), inl: runInl(pooled, r), diff });
+  }
+  let inlMaxAbs = 0;
+  let inlMaxCode = NaN;
+  for (const r of runs) {
+    for (let i = 0; i < r.inl.length; i++) {
+      const d = Math.abs(r.inl[i] - pooled.inl[i]);
+      if (finite(d) && d > inlMaxAbs) [inlMaxAbs, inlMaxCode] = [d, pooled.codes[i]];
+    }
+  }
+  let maxAbs = 0;
+  let spread = 0;
+  let spreadCode = NaN;
+  for (let i = 0; i < pooled.codes.length; i++) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const r of runs) {
+      const d = r.diff[i];
+      if (!finite(d)) continue;
+      maxAbs = Math.max(maxAbs, Math.abs(d));
+      lo = Math.min(lo, d);
+      hi = Math.max(hi, d);
+    }
+    if (hi > lo && hi - lo > spread) {
+      spread = hi - lo;
+      spreadCode = pooled.codes[i];
+    }
+  }
+  let step = 0;
+  for (let k = 1; k < runs.length; k++) {
+    for (let i = 0; i < pooled.codes.length; i++) {
+      const d = runs[k].diff[i] - runs[k - 1].diff[i];
+      if (finite(d)) step = Math.max(step, Math.abs(d));
+    }
+  }
+  return { pooled, runs, maxAbs, spreadV: spread * Math.abs(lsb), spreadCode, stepV: step * Math.abs(lsb), inlMaxAbs, inlMaxCode };
+}
+
+// ---- Up against down (F24) ----
+
+export interface UpDownData {
+  /** The rising runs' mean INL, the falling runs' and (with both) up − down, the hysteresis per code, bold. */
+  lines: CodeLine[];
+  upRuns: number;
+  downRuns: number;
+  /** Largest |up − down| (LSB) and its code (NaN when the runs go one way). */
+  maxAbs: number;
+  maxCode: number;
+}
+
+/**
+ * The counted runs split by their direction in code (`dir(run)`: +1 rising, −1 falling), each group's INL the mean of
+ * its runs' INL on the pooled line (`runInl`, so offset and gain drift between runs does not show as hysteresis).
+ */
+export function updownData(d: RunsData, dir: (run: number) => number, words: { up: string; down: string; diff: string }, colours: readonly [string, string, string]): UpDownData {
+  const n = d.pooled.codes.length;
+  const mean = (want: number) => {
+    const sum = new Float64Array(n);
+    const k = new Float64Array(n);
+    let runs = 0;
+    for (const r of d.runs) {
+      if (dir(r.run) !== want) continue;
+      runs++;
+      for (let i = 0; i < n; i++) if (finite(r.inl[i])) (sum[i] += r.inl[i]), k[i]++;
+    }
+    return { runs, v: Float64Array.from(sum, (x, i) => (k[i] ? x / k[i] : NaN)) };
+  };
+  const up = mean(1);
+  const dn = mean(-1);
+  const line = (id: string, name: string, colour: string, values: Float64Array, bold = false): CodeLine => ({ name, colour, codes: d.pooled.codes, values, bars: null, breakBefore: d.pooled.breakBefore, bold, id });
+  const lines: CodeLine[] = [];
+  if (up.runs) lines.push(line('up', words.up, colours[0], up.v));
+  if (dn.runs) lines.push(line('down', words.down, colours[1], dn.v));
+  let maxAbs = NaN;
+  let maxCode = NaN;
+  if (up.runs && dn.runs) {
+    const diff = Float64Array.from(up.v, (u, i) => u - dn.v[i]);
+    maxAbs = 0;
+    for (let i = 0; i < n; i++) if (finite(diff[i]) && Math.abs(diff[i]) > maxAbs) [maxAbs, maxCode] = [Math.abs(diff[i]), d.pooled.codes[i]];
+    lines.push(line('diff', words.diff, colours[2], diff, true));
+  }
+  return { lines, upRuns: up.runs, downRuns: dn.runs, maxAbs, maxCode };
+}
+
+// ---- Drift ----
+
+export interface DriftPoint {
+  /** Middle of the visit, ms on the log's own clock. */
+  ms: number;
+  startMs: number;
+  endMs: number;
+  mean: number;
+  bar: number;
+  run: number;
+  /** Counted in the level (role `run`). */
+  used: boolean;
+}
+
+export interface DriftData {
+  code: number;
+  points: DriftPoint[];
+  runs: Array<{ run: number; name: string; fromMs: number; toMs: number }>;
+  pooled: PooledLevel | null;
+  pooledBar: number;
+  timed: boolean;
+}

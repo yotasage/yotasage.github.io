@@ -4,7 +4,7 @@
  * guides, limits, carries, polynomials and comparisons switched on in at least one case each. `canonicalItems` writes a
  * display list as one canonical JSON line per item (nested clips flattened with their path), so a golden dump compares
  * item by item and its SHA-256 (golden-charts.json, checked by golden.test.ts) catches any change of a default list.
- * Test support only: never imported by the page. V3b adds compare, noise, driftfit and overview to `GOLDEN_CASES`.
+ * Test support only: never imported by the page. V3b's cases (compare, noise, driftfit, overview) are in goldenCasesB.ts.
  * Usage: `scripts/harness/inl/golden-charts.mjs` (dump, compare, write the hashes).
  */
 import type { DisplayItem, DisplayList } from '../../plotter/scene/list';
@@ -24,6 +24,7 @@ import { allanData, allanList, bitsData, bitsList, carryMarks, polyOverlays } fr
 import { resultsList, resultsSeries, type ResultsKind } from '../chart/results';
 import { LIGHT_THEME } from '../chart/theme';
 import type { ChartStyle, ChartView } from './frame';
+import { goldenCasesB } from './goldenCasesB';
 
 /** What a case's builder returns: the list, and (from V3a) the traces and panels of the frame. */
 export interface GoldenChart {
@@ -82,7 +83,7 @@ const BLUE = '#0072B2';
 
 let cached: GoldenCase[] | null = null;
 
-/** Every V3a case, built lazily once (the fixtures take a second). */
+/** Every case (V3a's, then V3b's of goldenCasesB.ts), built lazily once (the fixtures take a second). */
 export function goldenCases(): GoldenCase[] {
   if (cached) return cached;
   const O = owner();
@@ -132,6 +133,7 @@ export function goldenCases(): GoldenCase[] {
     { name: 'bits-error', kind: 'bits', build: (f) => bitsList({ width: 640, height: 360, data: bErr, theme: LIGHT_THEME, colour: BLUE, words: BW, hover: 2, ...(f ?? {}) }) },
     { name: 'bits-change', kind: 'bits', build: (f) => bitsList({ width: 640, height: 360, data: bChg, theme: LIGHT_THEME, colour: BLUE, words: BW, hover: null, ...(f ?? {}) }) },
     { name: 'allan-mid', kind: 'allan', build: (f) => allanList({ width: 640, height: 360, data: al, theme: LIGHT_THEME, colour: BLUE, words: LW, hover: 1, ...(f ?? {}) }) },
+    ...goldenCasesB(),
   ];
   return cached;
 }

@@ -14,5 +14,18 @@
   "adc-trans-narrow": "4ffd90beaae5ba9be244c3766cb948e564ed8a7816fb24f67bd239e5a44e4555",
   "bits-error": "5429def162f165305c44d6cba1f5127aa2aab927f5b84208aae7ae2360b77a4b",
   "bits-change": "d2be845762b3e533438696d18db43918655c524e78339844b3444c08897c0bec",
-  "allan-mid": "77ff06cc23ae80fc358e1b147163ed5c6f2a050a6a8b6412b83ca70191e991d8"
+  "allan-mid": "77ff06cc23ae80fc358e1b147163ed5c6f2a050a6a8b6412b83ca70191e991d8",
+  "compare-runs-overlay": "c9f9256bd64207c2e575973b8df2eda03e32da972a3d1eced3cb59bcfe863efc",
+  "compare-runs-diff": "fab382522df65d59fae9153e9cb330355fa5a32c09e4f27bba23c3e82265dd0a",
+  "compare-updown-both": "5d5b523ed5edb7243b12ed52087a1e479c9eb0c7c7476a10e3eaccda3fc62ae5",
+  "compare-drift-code": "15615e6748838075a19313459fc515f1452eda60aeed54de5a0baed0a0c4375f",
+  "compare-logs-three": "cdf919a767a2259aa56aae868ebcadc0b8586ee8acbc1f5e552f7b7974147e0b",
+  "compare-pair-over": "a76071552aeabaab45ec48156f6a43228ae9852c730340aa45fbb4589f361a4d",
+  "compare-pair-side": "46b54e25a64d909e0efdac50ba58d7f00f79798db85fdb0b79348803f2c205f6",
+  "compare-pair-narrow": "064b1746fb5a41e9373df7dcf8bbb10e815fb6b6dbdea62bee5b90b73407b940",
+  "compare-noise-two": "aab830f3bc300dbe283c8a95bc414413c3a7a360c72fc7e1baca18982453054c",
+  "driftfit-model": "00f780c2266a580cc46b66caf68b4d44425184c6b97ac211aafd84ed8a4199dc",
+  "driftfit-aux": "585fc06c35131fbc40f761639ef04ed87374b28faca292aede20f9b2a08051eb",
+  "overview-logs": "0949ea6f0e01ee34f6ed572a328d2aa9595dbe180a33404098383feda3813b39",
+  "overview-pair": "27b11c8a85847570cf7f2b4033d83c2a59203303aab69a747d76edddf469efe4"
 }
