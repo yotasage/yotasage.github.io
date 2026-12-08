@@ -93,11 +93,13 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
 /** L14a: a tile's term as a link to its theory topic, or plain when it has none. */
 const withTopic = (label: string, topic: TheoryTopic | null) => (topic ? <TermLink topic={topic}>{label}</TermLink> : label);
 
-export default function ResultTiles({ x, pick }: { x: InlSession; pick: number | null }) {
+/** V1b (D31): `shown` is the toolbar's source; its group comes first and is marked (`data-shown`), the others follow. */
+export default function ResultTiles({ x, pick, shown = null }: { x: InlSession; pick: number | null; shown?: string | null }) {
   const { t } = useI18n();
   const r = x.result;
   const interval = x.edit.stages.interval;
-  const sources = resultSources(x);
+  const all = resultSources(x);
+  const sources = shown && all.some((q) => q.id === shown) ? [...all.filter((q) => q.id === shown), ...all.filter((q) => q.id !== shown)] : all;
   return (
     <div className={rs.summary} data-testid="inl-summary" data-busy={x.busy ? 'true' : 'false'} aria-busy={x.busy}>
       {x.error && <p className={s.failed} role="alert" data-testid="inl-error">{x.error}</p>}
@@ -105,7 +107,7 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
       {!r && !x.error && <p className={s.muted}>{t('inl.sum.working')}</p>}
       <div className={rs.groups} data-stale={x.busy ? 'true' : undefined}>
         {sources.map((src) => (
-          <section key={src.id} className={rs.group} data-testid={src.id === 'pair' ? 'inl-summary-pair' : 'inl-summary-log'} data-name={src.name}>
+          <section key={src.id} className={rs.group} data-testid={src.id === 'pair' ? 'inl-summary-pair' : 'inl-summary-log'} data-name={src.name} data-source={src.id} data-shown={src.id === shown ? '' : undefined} aria-current={src.id === shown ? 'true' : undefined}>
             <h3 className={rs.groupHead}>
               <span className={rs.dot} style={{ background: src.colour }} aria-hidden="true" />
               {src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}

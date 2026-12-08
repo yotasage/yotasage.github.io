@@ -7,6 +7,7 @@
 // (tile, Codes table, the DNL chart's line), and undo takes it away. A synth with runs up and down (`?inlFixture=flags`)
 // shows up − down. 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { plain, sourceId, tab, waitBox } from './ui-compare.mjs';
+import { chartTab } from './ui-strip.mjs';
 
 async function show(page, kind, src) {
   const r = await tab(page, kind, src);
@@ -105,7 +106,7 @@ async function flow(h, page, label, owner) {
   const tb = await tiles(page, 'B');
   ok(tb && tb.limits, 'owner B: the limits tile', tb?.limits?.text);
   // The DNL chart draws the limit; the Codes table says pass or fail per code.
-  await page.click('[data-testid=inl-chart-tab-dnl]');
+  await chartTab(page, 'dnl');
   const id = await sourceId(page, 'A');
   if (id) await page.selectOption('[data-testid=inl-chart-source]', id);
   const dn = await page.waitForFunction(() => {
@@ -179,7 +180,6 @@ export async function areaNoise(browser, base, flags, h) {
   await waitSummary(ph.page, { logs: 2, chip: false });
   const fits = [];
   for (const k of ['noise', 'updown']) {
-    await ph.page.locator(`[data-testid=inl-chart-tab-${k}]`).scrollIntoViewIfNeeded();
     const q = await tab(ph.page, k);
     const w = await noOverflow(ph.page);
     fits.push(q.ok && w.sw <= w.w && w.bw <= w.w);

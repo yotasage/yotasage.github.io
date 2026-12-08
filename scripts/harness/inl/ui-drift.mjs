@@ -8,6 +8,7 @@
 // absent): the drift model's spread for A is 267 → 113 µV RMS with the honest line, and the chart exports SVG. 390×844
 // has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab as tabOf, waitBox } from './ui-compare.mjs';
+import { chartShow, offered, untilOffered } from './ui-strip.mjs';
 import { figureOk, grab, tiles, untilTiles } from './ui-exports.mjs';
 
 /** The chart tab of `kind` for the source `name`, chosen first (a drift tab is offered only for a source with a model). */
@@ -95,10 +96,10 @@ async function synth(h, browser, base) {
   await undo(page);
   ok(await untilSel(page, '[data-testid=inl-summary-log][data-name=D] [data-testid=inl-summary-drift]', false), 'fixture D: undo takes the pooled table back');
   r = await tab(page, 'inl', 'D');
-  await page.click('[data-testid=inl-chart-afterdrift]');
+  await chartShow(page, 'afterdrift');
   r = await waitBox(page, (c) => +c.compared > 20 && c.driftShown === 'false');
   ok(r.ok, 'fixture D: with the pooled table, "After drift correction" draws the corrected INL faint', r.c && `compared ${r.c.compared}`);
-  await page.click('[data-testid=inl-chart-afterdrift]');
+  await chartShow(page, 'afterdrift');
 
   // Reference R as ratio.
   await openSection(page, 'links');
@@ -130,7 +131,7 @@ async function synth(h, browser, base) {
 
   // Auxiliary T: level against temperature, the slope in the Codes table.
   await choose(page, 'link-auxiliary', ids.T);
-  ok(await untilSel(page, '[data-testid=inl-chart-tab-aux]', true), 'fixture D: the auxiliary log offers the Auxiliary tab');
+  ok(await untilOffered(page, 'aux', true), 'fixture D: the auxiliary log offers the Auxiliary tab');
   // Pick code 3 in the Codes table (a row in view), then the Auxiliary tab shows that code.
   if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
   await page.click('[data-testid=inl-dock-tab-codes]');
@@ -146,7 +147,7 @@ async function synth(h, browser, base) {
   const row = await rowOf('3');
   ok(row && row.auxSlope === (+r.c?.slope * 1e6).toFixed(2) && row.auxSlopeU === (+r.c?.slopeU * 1e6).toFixed(2), 'fixture D: the Codes table shows the same slope ± u for that code (µV per unit)', row && `${row.auxSlope} ± ${row.auxSlopeU} vs ${(+r.c?.slope * 1e6).toFixed(2)} ± ${(+r.c?.slopeU * 1e6).toFixed(2)}`);
   await undo(page);
-  ok(await untilSel(page, '[data-testid=inl-chart-tab-aux]', false), 'fixture D: undo takes the auxiliary log away');
+  ok(await untilOffered(page, 'aux', false), 'fixture D: undo takes the auxiliary log away');
   ok(o.rec.errors.length === 0, 'fixture: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }
@@ -199,8 +200,7 @@ export async function areaDrift(browser, base, flags, h) {
   await ph.page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-summary-log]').length >= 1, null, { timeout: 60000 }).catch(() => {});
   await idle(ph.page, 60000);
   let fits = false;
-  if (await ph.page.locator('[data-testid=inl-chart-tab-model]').count()) {
-    await ph.page.locator('[data-testid=inl-chart-tab-model]').scrollIntoViewIfNeeded();
+  if (await offered(ph.page, 'model')) {
     const q = await tab(ph.page, 'model', 'D');
     const w = await noOverflow(ph.page);
     fits = q.ok && w.sw <= w.w && w.bw <= w.w;

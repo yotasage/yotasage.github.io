@@ -6,6 +6,8 @@
  * with the chart focused, ←/→ step the code, Home and End go to the ends. The wrapper carries `data-*` for the harness.
  * V1a (D29): the stage's one chart at full height; the Sweep tab (InlTool's, `sweep`) is first in the tab list, and
  * while it shows only the tabs stay and the chart is kept mounted out of sight.
+ * V1b: one 32 px strip: Sweep, Transfer, INL, DNL, DNL histogram, the extra chart chosen last, More ▾ (the other
+ * extras), Show ▾ (the check boxes), the note in the free width and the figure export; the source is the toolbar's.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -27,6 +29,7 @@ import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
+import { MoreMenu, ShowMenu, type ExtraChart } from './ChartStrip';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
@@ -38,7 +41,6 @@ import { useDsTheme } from './useDsTheme';
 export interface ChartsProps {
   sources: readonly ResultSource[];
   source: ResultSource | null;
-  onSource(id: string): void;
   interval: '95' | 'u';
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
@@ -49,13 +51,15 @@ export interface ChartsProps {
   sweep?: { on: boolean; tab: ReactNode; onLeave(): void };
 }
 
-export default function ResultCharts({ sources, source, onSource, interval, pick, onPick, x, metas, sweep }: ChartsProps) {
+export default function ResultCharts({ sources, source, interval, pick, onPick, x, metas, sweep }: ChartsProps) {
   const { t } = useI18n();
   const sweepOn = !!sweep?.on;
   const leaveRef = useRef(sweep?.onLeave);
   leaveRef.current = sweep?.onLeave;
   const dsTheme = useDsTheme();
   const [chosenKind, setKind] = useState<ResultsKind | CompareKind | ArchKind | DriftKind>('inl');
+  // V1b: the extra chart chosen last from More ▾ stays a tab beside the primary ones.
+  const [lastExtra, setLastExtra] = useState<string | null>(null);
   // L13b: the Bits tab's change view and the INL chart's polynomial overlay.
   const [change, setChange] = useState(false);
   const [poly, setPoly] = useState(false);
@@ -211,6 +215,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   }
   const choose = (k: typeof chosenKind) => {
     setKind(k);
+    if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
     if (sweepOn) {
       sweep?.onLeave();
       setViewPref('chart', k);
@@ -291,6 +296,26 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const p3 = polyFits.find((f) => f.degree === 3);
   const polyNote = kind === 'inl' && poly && p2 && p3 ? ` · ${t('inl.arch.polyNote', { p2: pctText(p2.explained), p3: pctText(p3.explained) })}` : '';
 
+  // V1b: the extra charts the source offers (More ▾); the chosen one, or the last chosen, shows as a tab.
+  const extras: ExtraChart[] = [
+    ...offered.map((k) => ({ k, label: t(`inl.cmp.tab.${k}`) })),
+    ...archOffered.map((k) => ({ k, label: t(`inl.arch.tab.${k}`) })),
+    ...driftOffered.map((k) => ({ k, label: t(`inl.drift.tab.${k}`) })),
+  ];
+  const extraTab = extras.find((e) => e.k === kind) ?? extras.find((e) => e.k === lastExtra);
+  // V1b: the chart's options in Show ▾ (each kept under its own id), the note in the strip's free width.
+  const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
+  const shows = [
+    kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
+    kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
+    kind === 'bits' && <label key="change" className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>,
+    kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly} onChange={(e) => setPoly(e.target.checked)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
+    kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
+    guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => keepGuide('half', e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>,
+    guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => keepGuide('one', e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>,
+  ].filter(Boolean);
+  const noteText = dview ? dview.note : arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
+
   return (
     <section className={rs.charts} data-fill={sweepOn ? undefined : ''} data-testid="inl-charts" aria-label={t('inl.res.title')}>
       <div className={rs.chartBar}>
@@ -301,56 +326,17 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
               {t(`inl.res.tab.${k}`)}
             </button>
           ))}
-          {offered.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
-              {t(`inl.cmp.tab.${k}`)}
+          {extraTab && (
+            <button type="button" role="tab" aria-selected={kind === extraTab.k && !sweepOn} className={rs.chartTab} onClick={() => choose(extraTab.k as typeof chosenKind)} data-testid={`inl-chart-tab-${extraTab.k}`}>
+              {extraTab.label}
             </button>
-          ))}
-          {archOffered.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
-              {t(`inl.arch.tab.${k}`)}
-            </button>
-          ))}
-          {driftOffered.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
-              {t(`inl.drift.tab.${k}`)}
-            </button>
-          ))}
+          )}
         </div>
+        <MoreMenu items={extras} kind={sweepOn ? '' : kind} onChoose={(k) => choose(k as typeof chosenKind)} />
         {!sweepOn && (<>
-        {sources.length > 1 && kind !== 'logs' && kind !== 'pair' && (
-          <label className={rs.chartField}>
-            {t('inl.res.source')}
-            <select value={source.id} onChange={(e) => onSource(e.target.value)} data-testid="inl-chart-source">
-              {sources.map((q) => <option key={q.id} value={q.id}>{q.pn ? t('inl.sum.pairHead', { p: q.pn[0], n: q.pn[1] }) : q.name}</option>)}
-            </select>
-          </label>
-        )}
-        {kind === 'runs' && (
-          <label className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>
-        )}
-        {kind === 'pair' && (
-          <label className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>
-        )}
-        {kind === 'bits' && (
-          <label className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>
-        )}
-        {kind === 'inl' && polyFits.length > 0 && (
-          <label className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly} onChange={(e) => setPoly(e.target.checked)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>
-        )}
-        {kind === 'inl' && source.other && !source.driftShown && (
-          <label className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>
-        )}
-        {kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView) && (
-          <>
-            <label className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => keepGuide('half', e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>
-            <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => keepGuide('one', e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>
-          </>
-        )}
+        <ShowMenu count={shows.length}>{shows}</ShowMenu>
+        <span className={rs.chartNote} data-testid="inl-chart-note" title={noteText}>{noteText}</span>
         <FigureButton slot="chart" />
-        <span className={rs.chartNote} data-testid="inl-chart-note">
-          {dview ? dview.note : arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`}
-        </span>
         </>)}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>

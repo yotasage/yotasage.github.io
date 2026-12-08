@@ -27,6 +27,7 @@ import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
+import SourceSwitch from './SourceSwitch';
 import ResultTiles from './ResultTiles';
 import AdcBox, { AdcTiles } from './AdcBox';
 import { adcShownAll, adcShownOf } from './adcView';
@@ -238,7 +239,10 @@ export default function InlTool() {
     const log = sources.find((q) => q.id === v.source)?.log ?? (v.source && x.adc.ids.includes(v.source) ? v.source : sources[0]?.log);
     if (v.pick !== null && log) onPick({ log, code: v.pick, visitMs: null, run: null });
   });
-  const viewSource = adcAll.some((a) => a.id === sourceId) ? sourceId : source?.id ?? null;
+  // V1b (D31): the toolbar's source switch names what the stage and the rail show: an ADC log when it is chosen (or
+  // no DAC source is left), else the DAC source.
+  const adcOn = !!adcShown && (x.noDac || adcAll.some((a) => a.id === sourceId));
+  const viewSource = adcOn && adcShown ? adcShown.id : source?.id ?? null;
   // L10: kept between visits (settings, recent logs, the dock's tab).
   const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null });
   openedRef.current = mem.onOpened;
@@ -274,7 +278,8 @@ export default function InlTool() {
     }
   };
   // V1a: the Sweep tab shows when chosen, and while no chart can be shown yet.
-  const hasChart = x.noDac ? !!adcShown : !!source;
+  // V1b: a DAC source without a fitted line (too few levels) has no chart: the Sweep tab shows its readings.
+  const hasChart = adcOn || (!x.noDac && !!source?.table.chosen);
   const sweepOn = sweep || !hasChart;
   const sweepTab = (
     <button type="button" role="tab" aria-selected={sweepOn} className={rs.chartTab} onClick={() => showSweep(true)} data-testid="inl-chart-tab-sweep">
@@ -321,6 +326,7 @@ export default function InlTool() {
           <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
         </ToolbarMenu>
         <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
+        <SourceSwitch sources={sources} adcAll={adcAll} value={viewSource} onSource={setSourceId} />
         <span className={s.toolSep} />
         <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
           <IconUndo />
@@ -365,9 +371,9 @@ export default function InlTool() {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
-                {adcShown && (x.noDac || !sweepOn) && <AdcBox all={adcAll} shown={adcShown} onShow={setSourceId} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={x.noDac ? sweepProps : undefined} />}
-                {!x.noDac && <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
-                {x.noDac && !adcShown && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div></div></div>}
+                {adcOn && adcShown && <AdcBox all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
+                {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
+                {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div></div></div>}
                 <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
                   <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                 </div>
@@ -388,8 +394,9 @@ export default function InlTool() {
                   <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
                 ) : (
                   <>
-                    {!x.noDac && <ResultTiles x={x} pick={pick?.code ?? null} />}
-                    {adcShown && <AdcTiles shown={adcShown} />}
+                    {adcOn && adcShown && <AdcTiles shown={adcShown} current />}
+                    {!x.noDac && <ResultTiles x={x} pick={pick?.code ?? null} shown={adcOn ? null : source?.id ?? null} />}
+                    {!adcOn && adcShown && <AdcTiles shown={adcShown} />}
                   </>
                 )}
               </div>

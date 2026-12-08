@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tab, waitBox } from './ui-compare.mjs';
+import { offered } from './ui-strip.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist', 'runs', 'drift', 'logs', 'pair', 'noise', 'updown'];
 
@@ -201,7 +202,7 @@ async function figuresFlow(h, page, label, all) {
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
   const kinds = all ? KINDS : ['inl'];
   for (const k of kinds) {
-    if (!(await page.locator(`[data-testid=inl-chart-tab-${k}]`).count())) {
+    if (!(await offered(page, k))) {
       console.log(`NOTE ${label}: no ${k} tab`);
       continue;
     }

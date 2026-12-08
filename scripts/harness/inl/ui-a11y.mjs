@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { areaA11yKeys } from './ui-a11y-keys.mjs';
 import { showSweep } from './ui-overview.mjs';
+import { chartTab, stripKinds } from './ui-strip.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -146,12 +147,22 @@ export async function areaA11y(browser, base, flags, h) {
       await settle(page, 300);
       dockHard += await scan(page, theme, `dock ${tab}`, '[data-testid=inl-dock-body]');
     }
-    const tabs = await page.evaluate(() => [...document.querySelectorAll('[data-testid^=inl-chart-tab-]')].map((b) => b.dataset.testid));
+    const tabs = ['sweep', ...(await stripKinds(page))];
     let chartHard = 0;
     for (const tab of tabs) {
-      await page.click(`[data-testid=${tab}]`);
+      await chartTab(page, tab);
       await settle(page, 300);
       chartHard += await scan(page, theme, tab, '[data-testid=inl-charts]');
+    }
+    // V1b: More ▾ and Show ▾ open.
+    await chartTab(page, 'inl');
+    for (const m of ['more', 'show']) {
+      if (!(await page.locator(`[data-testid=inl-chart-${m}]`).count())) continue;
+      await page.click(`[data-testid=inl-chart-${m}]`);
+      await settle(page, 150);
+      chartHard += await scan(page, theme, `${m} ▾`);
+      await page.click(`[data-testid=inl-chart-${m}]`);
+      await settle(page, 150);
     }
     await page.click('[data-testid=inl-export-menu]');
     await page.waitForSelector('[role=menu]', { timeout: 5000 });
@@ -221,7 +232,7 @@ export async function areaA11y(browser, base, flags, h) {
       if (!(await a.page.locator(`[data-testid=inl-adc-tab-${k}]`).count())) continue;
       await a.page.click(`[data-testid=inl-adc-tab-${k}]`);
       await settle(a.page, 300);
-      adcHard += await scan(a.page, theme, `ADC ${k}`, '[data-testid=inl-adc]');
+      adcHard += await scan(a.page, theme, `ADC ${k}`, '[data-testid=inl-charts][data-adc]');
     }
     ok(tiles && adcHard === 0, `${theme}: the ADC box (histogram and transition levels) has no serious or critical axe violation`, tiles ? `${adcHard}` : 'no ADC tiles');
     await a.context.close();

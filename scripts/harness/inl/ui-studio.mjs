@@ -5,9 +5,14 @@
 // holding the Logs panel and every Inspector section, which opens there; the kept layout `inl.layout.v2` with D28's
 // widths; the Sweep tab showing the overview at the stage's size, its minimap while zoomed (a press on it moves the
 // view), F as the stage's fullscreen for the INL chart and Escape leaving it; at 1100×800 (medium) the rail in the
-// grid and Logs & Setup over the stage. Prints the chart's size and its share of the screen. Called by ui.mjs.
+// grid and Logs & Setup over the stage. Prints the chart's size and its share of the screen. V1b: the tab strip is one
+// row of at most 32 px at both sizes; at 1280 px in EN and NB every chart kind the strip offers (tabs and More ▾) opens
+// from it with the strip still one row; the toolbar's source switch changes the chart and the rail together for the
+// pair, A and B, and (on the ADC fixture) for an ADC log and back, with one chart on the stage and no stage scrolling.
+// Called by ui.mjs.
 
 import { showSweep } from './ui-overview.mjs';
+import { chartTab, stripKinds } from './ui-strip.mjs';
 
 const SIZES = [
   { w: 1440, h: 900, side: 280, dsf: 0.69 },
@@ -38,6 +43,7 @@ const regions = (page) =>
       scrollY: Math.round(scrollY),
       chart: box(q('[data-testid=inl-chart] canvas')),
       tabs: box(q('[data-testid=inl-charts] [role=tablist]')),
+      bar: box(q('[data-testid=inl-charts] > div:first-child')),
       stage: box(stage),
       stageScroll: stage ? stage.scrollHeight - stage.clientHeight : null,
       left: box(q('[data-testid=inl-left]')),
@@ -51,6 +57,105 @@ const regions = (page) =>
       layout,
     };
   });
+
+/** The strip: its height, whether every item sits in one row inside it, and whether anything is cut off. */
+const stripRow = (page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('[data-testid=inl-charts] > div:first-child');
+    if (!bar) return { oneRow: false };
+    const b = bar.getBoundingClientRect();
+    const items = [...bar.querySelectorAll(':scope > *, :scope [role=tablist] > *')].filter((e) => e.getClientRects().length && e.getAttribute('role') !== 'tablist');
+    const out = items.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5;
+    });
+    const cut = bar.scrollWidth - bar.clientWidth;
+    return { h: Math.round(b.height), items: items.length, out: out.length, cut, oneRow: b.height <= 32.5 && out.length === 0 && cut <= 1 };
+  });
+
+/** Every chart kind the strip offers opens from it (the chart then shows that kind) and the strip stays one row. */
+async function reachAll(h, p, tag) {
+  const kinds = await stripKinds(p);
+  const got = [];
+  const bad = [];
+  for (const k of kinds) {
+    const went = await chartTab(p, k);
+    const shown = went && (await p.waitForFunction((k) => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === k, k, { timeout: 8000 }).then(() => true, () => false));
+    const row = await stripRow(p);
+    if (shown && row.oneRow) got.push(k);
+    else bad.push(`${k}${shown ? '' : ' not shown'}${row.oneRow ? '' : ` row ${JSON.stringify(row)}`}`);
+  }
+  const prim = ['transfer', 'inl', 'dnl', 'hist'].every((k) => kinds.includes(k));
+  h.ok(prim && kinds.length >= 8 && bad.length === 0, `${tag}: every chart kind opens from the strip, which stays one 32 px row`, `${got.length} of ${kinds.length}: ${got.join(', ')}${bad.length ? `; failed ${bad.join('; ')}` : ''}`);
+}
+
+/** The rail's shown group: one, first, and naming `id`. */
+const railShown = (page) =>
+  page.evaluate(() => {
+    const groups = [...document.querySelectorAll('[data-testid=inl-results] :is([data-testid=inl-summary-pair], [data-testid=inl-summary-log], [data-testid=inl-adc-rail])')];
+    const shown = groups.filter((g) => g.hasAttribute('data-shown'));
+    const top = (g) => g.getBoundingClientRect().top;
+    const first = groups.slice().sort((a, b) => top(a) - top(b))[0];
+    return { n: shown.length, id: shown[0]?.dataset.source ?? shown[0]?.dataset.log ?? null, first: !!first && first === shown[0] };
+  });
+
+const stageNow = (page) =>
+  page.evaluate(() => {
+    const st = document.querySelector('[data-testid=inl-stage]');
+    const charts = document.querySelectorAll('[data-testid=inl-charts]');
+    const c = document.querySelector('[data-testid=inl-chart]');
+    const a = document.querySelector('[data-testid=inl-charts][data-adc]');
+    const sweep = document.querySelector('[data-testid=inl-chart-tab-sweep]')?.getAttribute('aria-selected') === 'true';
+    return { charts: charts.length, dac: c?.dataset.source ?? null, adc: a?.dataset.log ?? null, sweep, scroll: st.scrollHeight - st.clientHeight };
+  });
+
+/** The source switch on the pair, A and B: the chart and the rail follow together. */
+async function switchDac(h, p, tag) {
+  const opts = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].map((o) => ({ v: o.value, t: o.textContent })));
+  const done = [];
+  for (const o of opts) {
+    await p.selectOption('[data-testid=inl-chart-source]', o.v);
+    await p.waitForFunction((v) => document.querySelector('[data-testid=inl-chart]')?.dataset.source === v, o.v, { timeout: 8000 }).catch(() => {});
+    const st = await stageNow(p);
+    const rl = await railShown(p);
+    if (st.charts === 1 && st.dac === o.v && rl.n === 1 && rl.id === o.v && rl.first) done.push(o.t);
+    else console.log(`  ${o.t}: ${JSON.stringify({ st, rl })}`);
+  }
+  h.ok(opts.length === 3 && opts[0].v === 'pair' && done.length === 3, `${tag}: the source switch changes the chart and the rail together for the pair, A and B`, done.join(', '));
+  await p.selectOption('[data-testid=inl-chart-source]', 'pair');
+}
+
+/** On the ADC fixture (ADC logs and a DAC log): an ADC log takes the stage and the rail's top, and back. */
+async function switchAdc(h, browser, base) {
+  const o = await h.openPage(browser, base, { viewport: { width: 1280, height: 800 } }, '?inlFixture=adc');
+  const p = o.page;
+  const adc = await p.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  const dac = await p.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option:not([data-adc])')?.value ?? null);
+  let a = null;
+  let ar = null;
+  let row = null;
+  if (adc) {
+    await p.selectOption('[data-testid=inl-chart-source]', adc);
+    await p.waitForFunction((v) => document.querySelector('[data-testid=inl-charts][data-adc]')?.dataset.log === v && document.querySelector('[data-testid=inl-adc-chart]'), adc, { timeout: 60000 }).catch(() => {});
+    a = await stageNow(p);
+    ar = await railShown(p);
+    row = await stripRow(p);
+  }
+  h.ok(!!adc && a?.charts === 1 && a.adc === adc && a.dac === null && a.scroll <= 1 && ar?.n === 1 && ar.id === adc && ar.first && row?.oneRow,
+    'ADC fixture 1280×800: choosing an ADC log shows its charts alone on the stage (no scrolling, one-row strip) and its tiles first in the rail', JSON.stringify({ adc, a, ar, row }));
+  let d = null;
+  let dr = null;
+  if (dac) {
+    await p.selectOption('[data-testid=inl-chart-source]', dac);
+    await p.waitForFunction(() => !document.querySelector('[data-testid=inl-charts][data-adc]'), null, { timeout: 30000 }).catch(() => {});
+    d = await stageNow(p);
+    dr = await railShown(p);
+  }
+  // adc-in alone has one level as a DAC (no fitted line), so its stage is the Sweep tab with its readings.
+  h.ok(!!dac && d?.charts === 1 && (d.dac === dac || (d.dac === null && d.sweep)) && d.adc === null && dr?.id === dac && dr.first, 'ADC fixture: choosing the DAC log again shows its chart (here the Sweep tab: one level, no line) and its tiles first', JSON.stringify({ dac, d, dr }));
+  h.ok(o.rec.errors.length === 0, 'ADC fixture: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
+}
 
 const inside = (a, b) => !!a && !!b && a.y >= b.y - 0.5 && a.b <= b.b + 0.5 && a.x >= b.x - 0.5 && a.r <= b.r + 0.5;
 
@@ -81,6 +186,17 @@ export async function areaStudio(browser, base, flags, h) {
     ok(r.scrollY === 0 && inside(r.chart, screen) && inside(r.tabs, screen) && r.stageScroll !== null && r.stageScroll <= 1 && inside(r.chart, r.stage),
       `${tag}: the INL chart and its tabs are on screen without scrolling the page or the stage`, JSON.stringify({ chart: r.chart, tabs: r.tabs, stage: r.stage, stageScroll: r.stageScroll }));
     ok(r.chart && r.chart.h >= 400 && share >= 0.3, `${tag}: the chart fills the stage`, `${r.chart?.w}×${r.chart?.h}, ${(share * 100).toFixed(1)} %`);
+    const row = await stripRow(p);
+    ok(row.oneRow, `${tag}: the tab strip is one row of at most 32 px`, JSON.stringify(row));
+    if (size.w === 1280) {
+      for (const lang of ['EN', 'NB']) {
+        if (lang === 'NB') await p.click('[data-testid=inl-lang]');
+        await reachAll(h, p, `${tag} ${lang}`);
+        if (lang === 'NB') await p.click('[data-testid=inl-lang]');
+      }
+      await chartTab(p, 'inl');
+      await switchDac(h, p, tag);
+    }
     ok(r.railScroll === 0 && inside(r.inl, r.railBody) && inside(r.dnl, r.railBody) && inside(r.inl, screen) && inside(r.dnl, screen),
       `${tag}: the Results rail shows the pair's max |INL| and |DNL| without scrolling`, JSON.stringify({ inl: r.inl, dnl: r.dnl, rail: r.railBody }));
     ok(r.left && r.left.x === 0 && r.rail && r.rail.r === r.vw && r.logsInLeft && r.inspectorInLeft,
@@ -152,6 +268,8 @@ export async function areaStudio(browser, base, flags, h) {
     ok(o.rec.outside.length === 0 && o.rec.errors.length === 0, `${tag}: no outside request, no page error`, [...o.rec.outside, ...o.rec.errors].slice(0, 3).join(' '));
     await o.context.close();
   }
+
+  await switchAdc(h, browser, base);
 
   // Medium (1024–1279): the rail stays in the grid; Logs & Setup is closed and opens over the stage.
   const m = await openPage(browser, base, { viewport: { width: 1100, height: 800 } });

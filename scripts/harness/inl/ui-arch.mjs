@@ -7,6 +7,7 @@
 // has the bit-5 carry with its numbers in English and Norwegian and its link shows the DNL chart at code 32; Bits and
 // Averaging export SVG. 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab, waitBox } from './ui-compare.mjs';
+import { chartShow, offered } from './ui-strip.mjs';
 import { figureOk, grab, tiles } from './ui-exports.mjs';
 
 async function openDockNotes(page) {
@@ -50,11 +51,11 @@ async function owner(h, browser, base, flags) {
   let r = await tab(page, 'bits', 'A');
   ok(r.ok && r.c.bars === '6' && r.c.intervals === '6' && r.c.cats === 'b0|b1|b2|b3|b4|b5' && +r.c.dots >= 6 && +r.c.strip > 30, 'owner A: Bits draws 6 bits with intervals, the runs beside them and the residual strip', r.c && `${r.c.cats}; bars ${r.c.bars}, intervals ${r.c.intervals}, dots ${r.c.dots}, strip ${r.c.strip}; ${r.c.note}`);
   await svgOf(h, page, 'owner A', 'Bits');
-  await page.click('[data-testid=inl-chart-change]');
+  await chartShow(page, 'change');
   r = await waitBox(page, (c) => c.kind === 'bits' && c.view === 'change' && +c.marks > 0);
   const [cat, v] = (r.c?.largest ?? '|').split('|');
   ok(r.ok && cat === 'b5' && Math.abs(+v - 0.958e-3) < 0.05e-3, 'owner A: the change between runs is largest for bit 5, about +0.96 mV', r.c && `${cat} ${(+v * 1e3).toFixed(3)} mV; ${r.c.note}`);
-  await page.click('[data-testid=inl-chart-change]');
+  await chartShow(page, 'change');
 
   // DNL: the major carries marked, bit 5 named at 31 → 32, hover reads the prediction.
   r = await tab(page, 'dnl', 'A');
@@ -86,10 +87,10 @@ async function owner(h, browser, base, flags) {
   // The curve fit on the INL chart.
   r = await tab(page, 'inl', 'A');
   const before = r.c;
-  await page.click('[data-testid=inl-chart-poly]');
+  await chartShow(page, 'poly');
   r = await waitBox(page, (c) => c.kind === 'inl' && c.polys === '2');
   ok(r.ok && before?.polys === '0' && r.c.ink !== before.ink && /2nd order explains 24\.\d % of the INL, 3rd order 41\.\d %/.test(r.c.note), 'owner A: the curve fit draws the 2nd- and 3rd-order INL and the note gives their shares', r.c && `curves ${before?.polys} → ${r.c.polys}, ink ${before?.ink} → ${r.c.ink}; ${r.c.note}`);
-  await page.click('[data-testid=inl-chart-poly]');
+  await chartShow(page, 'poly');
 
   // The effective-resolution tile.
   const ta = await tiles(page, 'A');
@@ -135,11 +136,10 @@ export async function areaArch(browser, base, flags, h) {
   await waitSummary(ph.page, { logs: 2, chip: false });
   const fits = [];
   for (const k of ['bits', 'allan']) {
-    if (!(await ph.page.locator(`[data-testid=inl-chart-tab-${k}]`).count())) {
+    if (!(await offered(ph.page, k))) {
       console.log(`NOTE phone: the example offers no ${k} tab`);
       continue;
     }
-    await ph.page.locator(`[data-testid=inl-chart-tab-${k}]`).scrollIntoViewIfNeeded();
     const q = await tab(ph.page, k);
     const w = await noOverflow(ph.page);
     fits.push(q.ok && w.sw <= w.w && w.bw <= w.w);

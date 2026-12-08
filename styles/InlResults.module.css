@@ -37,24 +37,59 @@
   display: none;
 }
 
+/* V1b: the strip is one 32 px row (tabs, More ▾, Show ▾, the note in the free width, the export); where it does not
+   fit (phone) it scrolls sideways rather than wrapping. */
 .chartBar {
+  box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--pl-space-1) var(--pl-space-3);
-  padding: var(--pl-space-1) var(--pl-space-3);
+  gap: var(--pl-space-2);
+  height: 32px;
+  padding: 0 var(--pl-space-3);
   min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   font-size: var(--pl-text-s);
   color: var(--pl-ink-2);
 }
 
 .chartTabs {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   gap: var(--pl-space-1);
 }
 
+.stripItem {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.showPop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) var(--pl-space-3);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.sourceSwitch {
+  margin: 0 var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.sourceSwitch select {
+  max-width: 220px;
+}
+
 .chartTab {
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 28px;
   padding: 0 var(--pl-space-2);
   border: 1px solid transparent;
@@ -102,9 +137,26 @@
 }
 
 .chartNote {
+  flex: 1 1 0;
   color: var(--pl-ink-3);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chartBar > .chartField {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 559px) {
+  .sourceLabel {
+    display: none;
+  }
+
+  .sourceSwitch select {
+    max-width: 38vw;
+  }
 }
 
 .chartBox {

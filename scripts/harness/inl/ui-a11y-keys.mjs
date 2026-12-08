@@ -7,6 +7,7 @@
 // Export menu, the key map, the theory and the ADC box without sideways overflow. Called by ui-a11y.mjs.
 
 import { showSweep } from './ui-overview.mjs';
+import { chartTab, stripKinds } from './ui-strip.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
@@ -162,9 +163,9 @@ export async function areaA11yKeys(browser, base, flags, h) {
     }
     await pp.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
   }
-  const tabs = await pp.evaluate(() => [...document.querySelectorAll('[data-testid^=inl-chart-tab-]')].map((b) => b.dataset.testid));
+  const tabs = ['sweep', ...(await stripKinds(pp))];
   for (const tab of tabs) {
-    await pp.click(`[data-testid=${tab}]`);
+    await chartTab(pp, tab);
     await check(tab);
   }
   await pp.click('[data-testid=inl-export-menu]');

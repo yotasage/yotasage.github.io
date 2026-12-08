@@ -7,6 +7,8 @@
 // labels have no SI prefix; the status note is at most two lines at 1440 px; 390×844 has no sideways overflow. Called
 // by ui.mjs with its helpers.
 
+import { chartShow, chartTab, stripKinds } from './ui-strip.mjs';
+
 export const box = (page) =>
   page.evaluate(() => {
     const el = document.querySelector('[data-testid=inl-chart]');
@@ -41,7 +43,7 @@ export const sourceId = (page, name) =>
   page.evaluate((name) => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].find((o) => (name === 'pair' ? o.value === 'pair' : o.textContent === name))?.value ?? null, name);
 
 export async function tab(page, kind, src) {
-  await page.click(`[data-testid=inl-chart-tab-${kind}]`);
+  await chartTab(page, kind);
   if (src) {
     const id = await sourceId(page, src);
     if (id) await page.selectOption('[data-testid=inl-chart-source]', id);
@@ -56,7 +58,7 @@ async function flow(h, page, label, owner) {
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
 
   // The INL chart's LSB ticks (L8a's chart, fixed here) and the status note.
-  await page.click('[data-testid=inl-chart-tab-inl]');
+  await chartTab(page, 'inl');
   const inl = await waitBox(page, (c) => c.kind === 'inl' && c.lsbTicks);
   ok(inl.ok && plainOk(inl.c.lsbTicks), `${label}: INL axis labels are plain decimals`, inl.c?.lsbTicks);
 
@@ -71,14 +73,14 @@ async function flow(h, page, label, owner) {
     const runs = r.c ? plain(r.c.runLines).length : 0;
     ok(r.ok && runs >= 1 && +r.c.marks === runs + 1 && +r.c.rows === runs && +r.c.cells > 0 && +r.c.cells <= +r.c.cols * runs && plainOk(r.c.lsbTicks), `${label} ${src}: Runs draws ${runs} runs and the pooled line, the map ${r.c?.cols} × ${runs} with ${r.c?.cells} cells, plain LSB ticks`, r.c && `${r.c.runLines}; ticks ${r.c.lsbTicks}`);
     if (owner && src !== 'pair') ok(+r.c.cols === 64 && +r.c.cells === 104 && runs === 2, `${label} ${src}: 64 codes × 2 long runs, 104 cells (the long visits)`, `${r.c.cols} × ${runs}, ${r.c.cells}`);
-    await page.check('[data-testid=inl-chart-diff]');
+    await chartShow(page, 'diff', true);
     const d = await waitBox(page, (c) => c.kind === 'runs' && c.diffView === 'true' && c.lsbTicks !== '' && c.ink > 150);
     // The core differences each run with the counted run before it: the chart's consecutive differences equal it, and
     // with two runs so does the largest spread at one code.
     const same = d.c && d.c.stepV !== '' && Math.abs(+d.c.stepV - +d.c.runMaxV) < 1e-9 && (runs !== 2 || Math.abs(+d.c.spreadV - +d.c.runMaxV) < 1e-9);
     ok(d.ok && plainOk(d.c.lsbTicks) && (runs < 2 || same), `${label} ${src}: the difference view's largest run-to-run difference equals the core's`, d.c && `run to run ${(+d.c.stepV * 1e3).toFixed(4)} mV, spread ${(+d.c.spreadV * 1e3).toFixed(4)} mV at ${d.c.spreadCode}, core ${(+d.c.runMaxV * 1e3).toFixed(4)} mV; max |run − pooled| ${(+d.c.maxAbs).toFixed(5)} LSB`);
     if (owner && src === 'A') ok(Math.abs(+d.c.spreadV - 0.92e-3) < 0.01e-3 && +d.c.spreadCode === 31, `${label} A: run 2 − run 1 up to 0.92 mV at code 31 (Checkpoint E)`, `${(+d.c.spreadV * 1e3).toFixed(4)} mV at ${d.c.spreadCode}`);
-    await page.uncheck('[data-testid=inl-chart-diff]');
+    await chartShow(page, 'diff', false);
   }
 
   // Drift for code 31 of the first log: Home, then → 31 times on the focused chart.
@@ -114,10 +116,10 @@ async function flow(h, page, label, owner) {
   const cm = r.c ? +r.c.cmMedian : NaN;
   ok(r.ok && +r.c.marks === 3 && +r.c.panels === 1 && Number.isFinite(cm), `${label}: Pair overlays P, N on P's codes and the differential, with the common mode`, r.c && `${r.c.lines}; median ${cm.toFixed(6)} V`);
   if (owner) ok(Math.abs(cm + 3.0299) < 1e-4, `${label}: the common mode median is −3.0299 V within 0.1 mV`, `${cm.toFixed(6)} V`);
-  await page.check('[data-testid=inl-chart-side]');
+  await chartShow(page, 'side', true);
   const sd = await waitBox(page, (c) => c.kind === 'pair' && c.panels === '3' && c.ink > 150);
   ok(sd.ok, `${label}: side by side draws three panels`, sd.c?.panels);
-  await page.uncheck('[data-testid=inl-chart-side]');
+  await chartShow(page, 'side', false);
 }
 
 export async function areaCompare(browser, base, flags, h) {
@@ -154,11 +156,11 @@ export async function areaCompare(browser, base, flags, h) {
     await waitSummary(o.page, { logs: 2 });
     await flow(h, o.page, 'owner', true);
     if (flags.shots) {
-      await o.page.click('[data-testid=inl-chart-tab-runs]');
+      await chartTab(o.page, 'runs');
       await o.page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
       await o.page.waitForTimeout(300);
       await o.page.locator('[data-testid=inl-charts]').screenshot({ path: join(OUT, 'ui-compare.png') });
-      await o.page.click('[data-testid=inl-chart-tab-drift]');
+      await chartTab(o.page, 'drift');
       await o.page.waitForTimeout(300);
       await o.page.locator('[data-testid=inl-charts]').screenshot({ path: join(OUT, 'ui-compare-drift.png') });
     }
@@ -170,9 +172,8 @@ export async function areaCompare(browser, base, flags, h) {
   await ph.page.click('[data-testid=inl-start-example]');
   await waitSummary(ph.page, { logs: 2, chip: false });
   const fits = [];
-  const kinds = await ph.page.evaluate(() => ['runs', 'drift', 'logs', 'pair'].filter((k) => document.querySelector(`[data-testid=inl-chart-tab-${k}]`)));
+  const kinds = (await stripKinds(ph.page)).filter((k) => ['runs', 'drift', 'logs', 'pair'].includes(k));
   for (const k of kinds) {
-    await ph.page.locator(`[data-testid=inl-chart-tab-${k}]`).scrollIntoViewIfNeeded();
     const r = await tab(ph.page, k);
     const w = await noOverflow(ph.page);
     fits.push(r.ok && w.sw <= w.w && w.bw <= w.w);

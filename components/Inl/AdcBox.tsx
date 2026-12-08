@@ -6,6 +6,9 @@
  * is the figure slot `adc` (the Export menu and the bar's FigureButton `inl-adc-export`: PNG, SVG, PDF).
  * V1a (D27): the tiles and notes are `AdcTiles`, shown in the Results rail; with no DAC source the box fills the stage
  * and carries the Sweep tab (`sweep`), its own chart kept mounted while the Sweep tab shows.
+ * V1b (D31): the stage shows it in place of the DAC charts when the toolbar's source switch names an ADC log (or no DAC
+ * source is left): `inl-charts` with `data-adc`, the strip Sweep, Code histogram, Transition levels, the note and the
+ * export; the log is chosen only in the toolbar.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -25,13 +28,13 @@ import s from '../../styles/InlPanels.module.css';
 import { useDsTheme } from './useDsTheme';
 
 /** V1a: the ADC log's tiles and notes, in the Results rail. */
-export function AdcTiles({ shown }: { shown: AdcShown }) {
+export function AdcTiles({ shown, current = false }: { shown: AdcShown; current?: boolean }) {
   const { t } = useI18n();
   const r = shown.result;
   const tiles = r ? adcTiles(t, shown) : [];
   if (!tiles.length && !(r && r.notes.length)) return null;
   return (
-    <section className={rs.adcRail} data-testid="inl-adc-rail" data-log={shown.id} aria-label={t('inl.adc.title')}>
+    <section className={rs.adcRail} data-testid="inl-adc-rail" data-log={shown.id} data-shown={current ? '' : undefined} aria-label={t('inl.adc.title')}>
       <h3 className={rs.groupHead}>{t('inl.adc.title')} · {shown.name}</h3>
       {tiles.length > 0 && (
         <dl className={rs.tiles} data-testid="inl-adc-tiles">
@@ -53,13 +56,12 @@ export function AdcTiles({ shown }: { shown: AdcShown }) {
   );
 }
 
-export default function AdcBox({ all, shown, onShow, pick, onPick, sweep }: {
+export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   all: readonly AdcShown[];
   shown: AdcShown;
-  onShow(id: string): void;
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
-  /** V1a: with no DAC source, the stage's Sweep tab (first in the tab list) and whether it is shown. */
+  /** V1a: the stage's Sweep tab (first in the tab list) and whether it is shown. */
   sweep?: { on: boolean; tab: ReactNode; onLeave(): void };
 }) {
   const { t } = useI18n();
@@ -154,8 +156,9 @@ export default function AdcBox({ all, shown, onShow, pick, onPick, sweep }: {
 
   const st = shown.state;
   const sweepOn = !!sweep?.on;
+  const note = `${all.length === 1 ? `${shown.name} · ` : ''}${kind === 'hist' ? t('inl.adc.chart.noteHist') : t('inl.adc.chart.noteTrans', { line: words.line, bars: t(shown.k === 1 ? 'inl.res.barsU' : 'inl.res.bars95') })}`;
   return (
-    <section className={rs.charts} data-fill={sweep && !sweepOn ? '' : undefined} data-testid="inl-adc" data-log={shown.id} data-name={shown.name} data-mode={st.mode ?? ''} data-typed={st.typed ? 'true' : 'false'} aria-label={t('inl.adc.title')}>
+    <section className={rs.charts} data-fill={sweep && !sweepOn ? '' : undefined} data-testid="inl-charts" data-adc="" data-log={shown.id} data-name={shown.name} data-mode={st.mode ?? ''} data-typed={st.typed ? 'true' : 'false'} aria-label={t('inl.adc.title')}>
       <div className={rs.chartBar}>
         <div className={rs.chartTabs} role="tablist" aria-label={t('inl.adc.title')}>
           {sweep?.tab}
@@ -165,19 +168,8 @@ export default function AdcBox({ all, shown, onShow, pick, onPick, sweep }: {
             </button>
           ))}
         </div>
-        {!sweepOn && all.length > 1 && (
-          <label className={rs.chartField}>
-            {t('inl.adc.log')}
-            <select value={shown.id} onChange={(e) => onShow(e.target.value)} data-testid="inl-adc-log">
-              {all.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </label>
-        )}
+        {!sweepOn && <span className={rs.chartNote} data-testid="inl-adc-note" title={note}>{note}</span>}
         {!sweepOn && data && <FigureButton slot="adc" testId="inl-adc-export" />}
-        {!sweepOn && <span className={rs.chartNote} data-testid="inl-adc-note">
-          {all.length === 1 && `${shown.name} · `}
-          {kind === 'hist' ? t('inl.adc.chart.noteHist') : t('inl.adc.chart.noteTrans', { line: words.line, bars: t(shown.k === 1 ? 'inl.res.barsU' : 'inl.res.bars95') })}
-        </span>}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
       {st.error === 'need-code' ? (
