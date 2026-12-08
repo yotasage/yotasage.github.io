@@ -118,7 +118,7 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
                 <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
                   <dt>{withTopic(q.label, tileTopic(q.k, q.data?.assumed === 'true'))}</dt>
                   <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
-                  {q.sub && <span className={rs.tileSub}>{q.sub}</span>}
+                  {q.sub && <dd className={rs.tileSub}>{q.sub}</dd>}
                 </div>
               ))}
             </dl>

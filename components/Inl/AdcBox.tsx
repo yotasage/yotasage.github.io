@@ -19,6 +19,7 @@ import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
+import { useDsTheme } from './useDsTheme';
 
 export default function AdcBox({ all, shown, onShow, pick, onPick }: {
   all: readonly AdcShown[];
@@ -28,6 +29,7 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
   onPick(p: Omit<InlPick, 'seq'>): void;
 }) {
   const { t } = useI18n();
+  const dsTheme = useDsTheme();
   const r = shown.result;
   const isHist = !!r?.histogram;
   const [want, setWant] = useState<AdcChartKind>('hist');
@@ -76,7 +78,7 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
       bars: String(c.bars), missingN: String(c.missing), missing: data.missing.join(','), ideal: String(c.ideal), inlPoints: String(c.inlPoints),
       plotX: String(L.plotX), plotW: String(L.plotW), x0: String(L.x0), x1: String(L.x1), items: String(c.list.items.length),
     });
-  }, [data, kind, size, shown.colour, words, pickCode, hv]);
+  }, [data, kind, size, shown.colour, words, pickCode, hv, dsTheme]);
 
   const codeOf = (clientX: number): number | null => {
     if (!data || !wrap.current) return null;
@@ -185,7 +187,7 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
             <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
               <dt><TermLink topic={adcTileTopic()}>{q.label}</TermLink></dt>
               <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
-              {q.sub && <span className={rs.tileSub}>{q.sub}</span>}
+              {q.sub && <dd className={rs.tileSub}>{q.sub}</dd>}
             </div>
           ))}
         </dl>

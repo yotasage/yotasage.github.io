@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconFolderOpen, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from '../Plotter/PlotterIcons';
+import { IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from '../Plotter/PlotterIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
 import InlDock, { DOCK_TABS, type DockTab } from './InlDock';
@@ -19,6 +19,7 @@ import InlInspector from './InlInspector';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import ExportMenu from './ExportMenu';
+import KeyMap from './KeyMap';
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
@@ -102,6 +103,7 @@ export default function InlTool() {
   const [noteMore, setNoteMore] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>('notes');
   const [pick, setPick] = useState<InlPick | null>(null);
   const [focus, setFocus] = useState<OverviewFocus | null>(null);
@@ -152,7 +154,13 @@ export default function InlTool() {
     const textField = (el: EventTarget | null) =>
       inField(el) && !(el instanceof HTMLSelectElement) && !(el instanceof HTMLInputElement && /^(checkbox|radio|button)$/.test(el.type));
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !inField(e.target)) {
+      // L14b: `?` opens the key map (not while typing; the dialog's own Esc is handled before this one).
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !inField(e.target)) {
+        e.preventDefault();
+        setKeysOpen(true);
+        return;
+      }
+      if (e.key === 'Escape' && !inField(e.target) && !e.defaultPrevented) {
         if (fullRef.current) setFullscreen(false);
         else setPick(null);
       }
@@ -253,6 +261,7 @@ export default function InlTool() {
       data-fullscreen={fullscreen && !empty ? '' : undefined}
     >
       <InlTitleBar sessionName={sessionName(x)} />
+      <KeyMap open={keysOpen} onClose={() => setKeysOpen(false)} />
       {noteOpen && !(fullscreen && !empty) && (
         <div className={s.note} data-testid="inl-status-note" role="note">
           <p>
@@ -284,6 +293,9 @@ export default function InlTool() {
           <IconRedo />
         </button>
         <span className={s.toolSpacer} />
+        <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
+          <IconHelpCircle />
+        </button>
         {!phone && (
           <>
             <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.logs')} title={t('inl.shell.logs')} data-testid="inl-toggle-left">

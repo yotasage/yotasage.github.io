@@ -117,6 +117,14 @@
   white-space: normal;
 }
 
+/* L14b: a citation stands apart from the text around it by more than its colour (in High Contrast the accent and the
+   ink are both light), so it is underlined in every theme (axe link-in-text-block). */
+.cites a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .loc {
   color: var(--pl-ink-3);
   font-size: var(--pl-text-s);

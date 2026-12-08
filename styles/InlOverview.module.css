@@ -64,7 +64,7 @@
 
 .segBtn[aria-pressed='true'] {
   background: var(--pl-accent-soft);
-  color: var(--pl-accent-ink);
+  color: var(--pl-accent);
   font-weight: 600;
 }
 

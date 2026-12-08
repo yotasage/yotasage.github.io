@@ -1,6 +1,6 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (85 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (87 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -33,6 +33,8 @@ Open backlog items for Site, Resistor lookup, QR code reader/generator, and othe
 | BL407 | INL & DNL analyser | The numpy script for an ADC test: like the DAC's "Python script" export, a script that recomputes the code density (ramp or sine) or the stepped test's transition levels, DNL and INL from the ADC Codes or histogram CSV and prints the tiles' extremes | 2026-12-08, step L11c: the script export covers DAC sources only |
 | BL408 | INL & DNL analyser | Theory sources still to read: a primary source for the Allan deviation (topic 5 now states it without a citation), IEEE 1241's feedback-loop clause 6.2 (the stepped ADC test), and the web pages S7, S8, S10 and S11 of docs/inl-dnl/research.md read directly (only summaries so far), then cite them for what research.md allows (S8: best fit never larger than end point; S11: the sine's density) and add them to references.bib; also IEEE 1658 for the DAC wording | 2026-12-08, step L14a: research.md allows only read sources, so these claims are uncited or left out (claims.md "G" rows) |
 | BL409 | INL & DNL analyser | Live numbers and figures in the theory: the open source's own LSB, max \|DNL\|/\|INL\|, batch-means ratio and Allan minimum beside each topic's example (as the resistor's theory does), and small figures (a staircase with the end-point, best-fit and ideal lines; a major carry's step) drawn as display lists | 2026-12-08, step L14a: the topics give the owner's numbers as fixed text |
+| BL410 | INL & DNL analyser | Put the status note and the toolbar row inside a landmark (the title bar's `header` or a `region`), so axe's moderate `region` finding (2 nodes on every state) is gone; the shell's grid areas need to follow | 2026-12-08, step L14b: moderate, left by the a11y area |
+| BL411 | INL & DNL analyser | A stricter focus check in area `a11y`: compare each Tab stop's outline and box-shadow with the same element unfocused, so a card's own shadow cannot count as its focus ring; and a key map and axe pass in Norwegian | 2026-12-08, step L14b |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |

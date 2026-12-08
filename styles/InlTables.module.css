@@ -147,7 +147,7 @@ ul.edits {
 
 .row[aria-selected='true'] {
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
 }
 
 .cell,

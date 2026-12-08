@@ -22,6 +22,7 @@ import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
+import { useDsTheme } from './useDsTheme';
 
 export interface CompareData {
   runs: RunsData | null;
@@ -164,6 +165,7 @@ export interface BoxProps {
 
 export default function CompareBox({ kind, data, source, guides, diffView, side, pick, onPick, interval }: BoxProps) {
   const { t } = useI18n();
+  const dsTheme = useDsTheme();
   const [hover, setHover] = useState<{ x: number; v: number | null } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -240,7 +242,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
     d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-  }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t]);
+  }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t, dsTheme]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();

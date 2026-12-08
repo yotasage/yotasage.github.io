@@ -1,3 +1,4 @@
+import { useDsTheme } from './useDsTheme';
 /**
  * L7a: the Inspector's Steps section (design.md "Inspector"): the detection settings with their automatic values
  * (window, threshold k, smallest step, clipping, settling automatic or fixed with the trims), the facts they give (noise
@@ -23,6 +24,7 @@ const int = (text: string) => (/^\s*\d+\s*$/.test(text) ? Number(text) : null);
 
 function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lead: number; trail: number }) {
   const { t } = useI18n();
+  const dsTheme = useDsTheme();
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
@@ -55,7 +57,7 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
       ro.disconnect();
       setFigure('settling', null);
     };
-  }, [profile, lead, trail, t]);
+  }, [profile, lead, trail, t, dsTheme]);
   return (
     <div ref={wrap} className={s.chart} data-testid="inl-settling" data-lead={lead} data-trail={trail} data-suggested={`${profile.leadTrim},${profile.trailTrim}`}>
       <canvas ref={canvas} role="img" aria-label={t('inl.steps.chartAria', { lead, trail, sLead: profile.leadTrim, sTrail: profile.trailTrim })} />
@@ -107,7 +109,7 @@ export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSessi
       <NumField id="clip" label={clipLabel} hint={t('inl.steps.clipHint')} value={st.clipSigma} auto={String(DEFAULT_STEP_SETTINGS.clipSigma)} show={num(6)} parse={parseNumber} valid={(v) => v >= 1 && v <= 1000}
         onSet={(v) => set('clipSigma', v, clipLabel, String(st.clipSigma ?? DEFAULT_STEP_SETTINGS.clipSigma), String(v))} />
 
-      <h4 className={s.sub}>{t('inl.steps.settling')}</h4>
+      <h3 className={s.sub}>{t('inl.steps.settling')}</h3>
       <ChoiceField
         id="settling"
         label={t('inl.steps.settlingMode')}
@@ -148,7 +150,7 @@ export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSessi
         </>
       )}
 
-      <h4 className={s.sub}>{t('inl.steps.schedule')}</h4>
+      <h3 className={s.sub}>{t('inl.steps.schedule')}</h3>
       {sch ? (
         <Facts
           testid="inl-steps-schedule"

@@ -187,6 +187,7 @@
 }
 
 .tileSub {
+  margin: 0;
   color: var(--pl-ink-3);
   font-size: var(--pl-text-s);
 }

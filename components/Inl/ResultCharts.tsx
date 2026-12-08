@@ -30,6 +30,7 @@ import { barTitle } from './ResultTiles';
 import { limitsOf } from './stageEdit';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
+import { useDsTheme } from './useDsTheme';
 
 export interface ChartsProps {
   sources: readonly ResultSource[];
@@ -45,6 +46,7 @@ export interface ChartsProps {
 
 export default function ResultCharts({ sources, source, onSource, interval, pick, onPick, x, metas }: ChartsProps) {
   const { t } = useI18n();
+  const dsTheme = useDsTheme();
   const [chosenKind, setKind] = useState<ResultsKind | CompareKind | ArchKind | DriftKind>('inl');
   // L13b: the Bits tab's change view and the INL chart's polynomial overlay.
   const [change, setChange] = useState(false);
@@ -185,7 +187,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     // L9a: the same chart for an export, at the print size and without pick or hover.
     const colour = source?.colour ?? '#0072B2';
     setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn }).list });
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare]);
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme]);
   useEffect(() => () => setFigure('chart', null), []);
 
   if (!source || !series) return null;

@@ -78,7 +78,7 @@
 .primary {
   border-color: var(--pl-accent);
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
 }
 
 .primary:hover:not(:disabled) {
@@ -207,7 +207,7 @@
   padding: 0 var(--pl-space-1);
   border-radius: var(--pl-radius-s);
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
   font-family: var(--pl-mono);
   font-size: var(--pl-text-s);
   font-weight: 700;

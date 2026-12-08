@@ -15,6 +15,7 @@ import { chartTheme } from './overviewLanes';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import rs from '../../styles/InlResults.module.css';
+import { useDsTheme } from './useDsTheme';
 
 export interface DriftView {
   kind: DriftKind;
@@ -51,6 +52,7 @@ export function useDriftView(kind: DriftKind | null, source: ResultSource | null
 
 export default function DriftBox({ view, source }: { view: DriftView; source: ResultSource }) {
   const { t } = useI18n();
+  const dsTheme = useDsTheme();
   const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -104,7 +106,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, source, size, hi, t]);
+  }, [view, source, size, hi, t, dsTheme]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();

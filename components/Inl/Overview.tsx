@@ -279,7 +279,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       themeRef.current = null;
       schedule();
     });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ds-theme', 'data-theme', 'class', 'style'] });
     return () => {
       ro.disconnect();
       mo.disconnect();
