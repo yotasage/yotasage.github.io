@@ -1,0 +1,157 @@
+/* L14a: the INL & DNL analyser's theory below the shell (components/Inl/Theory.tsx), folded by default. Only --pl-*
+   tokens (scripts/harness/plotter/check-tokens.mjs checks Inl*). */
+
+.theory {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--pl-space-3) var(--pl-space-3) var(--pl-space-4);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+  overflow-wrap: break-word;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-height: 44px;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  cursor: pointer;
+  list-style: none;
+}
+
+.head::-webkit-details-marker {
+  display: none;
+}
+
+.head h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+}
+
+.head:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--pl-ink-2);
+  border-bottom: 2px solid var(--pl-ink-2);
+  transform: rotate(-45deg);
+  transition: transform var(--pl-dur-fast) var(--pl-ease);
+}
+
+.theory[open] > .head .chevron {
+  transform: rotate(45deg);
+}
+
+.body {
+  padding: var(--pl-space-2) var(--pl-space-1) 0;
+}
+
+.intro {
+  margin: 0 0 var(--pl-space-3);
+  color: var(--pl-ink-2);
+}
+
+.contents h3,
+.refs h3 {
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+}
+
+.contents ol {
+  margin: 0 0 var(--pl-space-3);
+  padding-left: 1.5em;
+}
+
+.theory a {
+  color: var(--pl-accent);
+}
+
+.topic {
+  margin: 0 0 var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  scroll-margin-top: var(--pl-space-3);
+}
+
+.topic > summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) 0 var(--pl-space-1);
+  cursor: pointer;
+}
+
+.topic > summary h3 {
+  display: inline;
+  margin: 0;
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+}
+
+.topicNo {
+  flex: none;
+  min-width: 1.5em;
+  color: var(--pl-ink-3);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.topicBody p {
+  margin: 0 0 var(--pl-space-2);
+}
+
+.cites {
+  white-space: normal;
+}
+
+.loc {
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+.eq {
+  margin: 0 0 var(--pl-space-2);
+  padding: var(--pl-space-1) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+
+.refs {
+  margin-top: var(--pl-space-3);
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* The short lines' links to a topic (ResultTiles.tsx, AdcBox.tsx, HintList.tsx): the term itself, dotted. */
+.term {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.term:hover,
+.term:focus-visible {
+  color: var(--pl-accent);
+}
+
+.about {
+  margin-left: var(--pl-space-2);
+  color: var(--pl-accent);
+  font-size: var(--pl-text-s);
+}

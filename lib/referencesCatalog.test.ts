@@ -201,7 +201,7 @@ test('loadIndexedReferences indexes real references.bib and maps citing tools ac
   assert.ok(items.length > 100, `expected >100 entries in references.bib, got ${items.length}`);
   assert.deepEqual(
     tools.map((t) => t.route),
-    ['/simsetup/main', '/resistor/main', '/smith-chart/main', '/em-sim/main', '/fft/main'],
+    ['/simsetup/main', '/resistor/main', '/smith-chart/main', '/em-sim/main', '/inl-dnl/main', '/fft/main'],
   );
 
   const byKey = new Map(items.map((item) => [item.entry.key, item]));
@@ -209,4 +209,5 @@ test('loadIndexedReferences indexes real references.bib and maps citing tools ac
   assert.deepEqual(byKey.get('WikiE')?.citedBy, ['/resistor/main', '/smith-chart/main']);
   assert.deepEqual(byKey.get('Ellingson2018')?.citedBy, ['/smith-chart/main', '/em-sim/main']);
   assert.deepEqual(byKey.get('HorowitzHill')?.citedBy, []);
+  assert.deepEqual(byKey.get('Doernberg1984')?.citedBy, ['/inl-dnl/main']);
 });

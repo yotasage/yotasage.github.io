@@ -13,6 +13,8 @@ import { signed } from './format';
 import { adcChartWords, adcFigureBuild, adcFigureName, adcTiles, adcWords, levelText, type AdcShown } from './adcView';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
+import TermLink from './TermLink';
+import { adcTileTopic } from './theoryTopics';
 import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
@@ -181,7 +183,7 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
         <dl className={`${rs.tiles} ${rs.adcTiles}`} data-testid="inl-adc-tiles">
           {tiles.map((q) => (
             <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
-              <dt>{q.label}</dt>
+              <dt><TermLink topic={adcTileTopic()}>{q.label}</TermLink></dt>
               <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
               {q.sub && <span className={rs.tileSub}>{q.sub}</span>}
             </div>

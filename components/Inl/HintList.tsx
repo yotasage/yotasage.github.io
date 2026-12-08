@@ -1,11 +1,13 @@
 /**
  * L13b: "What stands out" at the top of the dock's Notes tab: each source's hints (lib/inl/hints.ts) as plain sentences
  * in the page's language (lib/inl/hintWords.ts), facts and never a verdict, each with a link that shows the source on
- * the chart the hint rests on (chartLink.ts) and picks its code.
+ * the chart the hint rests on (chartLink.ts) and picks its code. L14a: and a link to its theory topic (TermLink.tsx).
  */
 import { hintTarget, hintText, targetText } from '../../lib/inl/hintWords';
 import { useI18n } from '../../lib/ui/i18n';
 import { requestChart } from './chartLink';
+import TermLink from './TermLink';
+import { hintTopic } from './theoryTopics';
 import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
@@ -38,6 +40,7 @@ export default function HintList({ sources, onSource, onPick }: { sources: reado
                     >
                       {targetText(t, g)}
                     </button>
+                    <TermLink topic={hintTopic(h.key)} about />
                   </li>
                 );
               })}

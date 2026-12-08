@@ -14,6 +14,8 @@ import { resultSources, type ResultSource } from './resultSources';
 import { dfOfK, limitsOf } from './stageEdit';
 import { checkLimits, type Limits } from '../../lib/inl/noise';
 import type { InlSession } from './useInlSession';
+import TermLink from './TermLink';
+import { tileTopic, type TheoryTopic } from './theoryTopics';
 import s from '../../styles/InlPanels.module.css';
 import rs from '../../styles/InlResults.module.css';
 
@@ -88,6 +90,9 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
   return out;
 }
 
+/** L14a: a tile's term as a link to its theory topic, or plain when it has none. */
+const withTopic = (label: string, topic: TheoryTopic | null) => (topic ? <TermLink topic={topic}>{label}</TermLink> : label);
+
 export default function ResultTiles({ x, pick }: { x: InlSession; pick: number | null }) {
   const { t } = useI18n();
   const r = x.result;
@@ -111,7 +116,7 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
             <dl className={rs.tiles}>
               {summaryTiles(t, src, interval, pick, limitsOf(x.edit.stages)).map((q) => (
                 <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
-                  <dt>{q.label}</dt>
+                  <dt>{withTopic(q.label, tileTopic(q.k, q.data?.assumed === 'true'))}</dt>
                   <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
                   {q.sub && <span className={rs.tileSub}>{q.sub}</span>}
                 </div>

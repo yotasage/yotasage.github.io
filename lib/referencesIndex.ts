@@ -19,6 +19,7 @@ const KNOWN_TOOL_META: Record<string, { titleKey: string; fallbackTitle: string;
   '/resistor/main': { titleKey: 'home.tool.resistor.title', fallbackTitle: 'Resistor lookup', order: 2 },
   '/smith-chart/main': { titleKey: 'home.tool.smith.title', fallbackTitle: 'Smith chart', order: 3 },
   '/em-sim/main': { titleKey: 'home.tool.emsim.title', fallbackTitle: 'EM simulation', order: 4 },
+  '/inl-dnl/main': { titleKey: 'home.tool.inl.title', fallbackTitle: 'INL & DNL analyser', order: 5 },
 };
 
 // Shared infrastructure files excluded when scanning a tool's import footprint so example

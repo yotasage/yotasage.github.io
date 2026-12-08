@@ -1,0 +1,61 @@
+# INL & DNL analyser – how to use it
+
+The tool is at [/inl-dnl/main](https://yotasage.github.io/inl-dnl/main). It runs in your browser; the files you open
+never leave your device. This page is for a visitor: what the tool does, how to do the main tasks, and where its limits
+are. The plan and the build notes are in [plan.md](plan.md); the theory with its sources is on the page itself, below
+the tool, and every claim it makes is listed in [claims.md](claims.md).
+
+## What it does
+
+You log a DAC's output with a multimeter while the DAC steps through its codes (a staircase). The tool finds the
+steps, the level of every code and the runs, and works out the INL and DNL with honest error bars. It can also pair the
+P and N outputs of a differential DAC, follow drift between runs, show the DAC's bit weights, and run ADC histogram and
+stepped tests.
+
+## Quick start
+
+1. Open the page and choose **Try an example**, or open your own logs: **File → Open files** (Ctrl+O), drop them on the
+   page, or paste the text (Ctrl+V). Rohde & Schwarz HMC8012 logs are read as they are; files that continue one
+   another are joined into one log.
+2. When two logs look like the P and N sides of one DAC, the tool suggests the pair. Accept it to see the differential
+   P − N; the meters' clocks are lined up for you.
+3. Read the result in the **summary tiles** (LSB, offset and gain error, largest |DNL| and |INL| with their error bars,
+   RMS DNL, monotonic or not) and on the charts below the overview (transfer, INL, DNL, DNL histogram).
+4. Click a code on a chart or in the overview to pick it; it is marked everywhere, and its row shows in the tiles.
+5. A tile's name is a link: it opens the theory below the tool at the topic that explains it.
+
+## Changing what the tool found
+
+Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".
+
+- **Overview**: choose the time range, leave out stretches, or let flagged readings back in.
+- **Inspector** (right): the settings of each stage (steps, settling, levels, runs, codes, the line), the ideal line
+  (bits and full scale), INL and DNL limits, the drift model and linked logs, and for an ADC log the test it holds.
+- **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
+  the runs that count, and the Notes tab with "what stands out" in plain sentences.
+
+## The numbers, in short
+
+- **Lines.** INL and DNL are measured against a straight line. The end-point line (through the first and last code) is
+  shown first, as datasheets do; the best-fit line is always in the table too. Offset and gain errors need the ideal
+  line: type the bits and full scale, or let the tool assume them from the data (it says so, and why).
+- **Error bars.** Each code's level pools every visit. The bars carry both the noise within a visit and how much the
+  levels moved between runs, which is usually the larger part. Another run makes them narrower.
+- **Drift.** Results are shown per run as well. If the runs disagree, try "normalised per run" or the drift model in
+  the Inspector, and look at the bit weights' change between runs.
+
+## Saving your work
+
+- **Export menu**: the tables as CSV or TSV, every chart as PNG, SVG or PDF, a one-page report (PDF or HTML) with each
+  file's SHA-256, the levels over time as a CSV the Plotter opens, and a Python script that recomputes the table.
+- **Session file** and **settings link**: save everything to open later, or share the settings without the data.
+- The settings are kept in this browser, and "Continue where you left off" opens the last files again.
+
+## Limits
+
+- The tool reads the static levels a meter sees: a 1 s reading averages the DAC's noise, so glitches and settling are
+  not measured.
+- An ADC histogram test assumes the ADC is monotonic and has no hysteresis, as the standard does.
+- The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
+- The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
+  DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.
