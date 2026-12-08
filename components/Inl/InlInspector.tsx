@@ -1,6 +1,6 @@
 /**
  * L6a: the Inspector (design.md "Inspector, right", the pattern of components/Plotter/Inspector.tsx with its fixed
- * section order): Data, Steps, Levels and codes, Pair, Linearity, Advanced, each collapsible. Data shows the selected
+ * section order): Data, Test (L11b: InspectorAdc.tsx), Steps, Levels and codes, Pair, Linearity, Advanced, each collapsible. Data shows the selected
  * log (its files, readings, flags, times, the meter). L7a: the stage sections hold every stage setting (its one home,
  * InspectorSteps.tsx and InspectorStages.tsx), with the selected log's automatic values and results beside them.
  */
@@ -12,10 +12,11 @@ import { logName, shownPair } from './LogsPanel';
 import StepsSection from './InspectorSteps';
 import { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
 import { DriftSection, LinksSection } from './InspectorDrift';
+import TestSection from './InspectorAdc';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 
-export const INSPECTOR_SECTIONS = ['data', 'links', 'steps', 'levels', 'pair', 'linearity', 'drift', 'advanced'] as const;
+export const INSPECTOR_SECTIONS = ['data', 'test', 'links', 'steps', 'levels', 'pair', 'linearity', 'drift', 'advanced'] as const;
 
 const SECTIONS = INSPECTOR_SECTIONS;
 type SectionId = (typeof SECTIONS)[number];
@@ -34,7 +35,7 @@ function Section({ id, title, children }: { id: SectionId; title: string; childr
 export default function InlInspector({ x, selected, onShowLogs }: { x: InlSession; selected: string | null; onShowLogs(): void }) {
   const { t } = useI18n();
   // L10: the open sections kept per browser (lib/inl/memory/prefs.ts).
-  const [open, setOpen] = useState<readonly string[]>(['data']);
+  const [open, setOpen] = useState<readonly string[]>(['data', 'test']);
   useEffect(() => {
     const kept = listPref(viewPrefs().sections, SECTIONS);
     if (kept) setOpen(kept);
@@ -95,6 +96,9 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
           ) : (
             <p className={s.muted}>{t('inl.logs.empty')}</p>
           )}
+        </Section>
+        <Section id="test" title={t('inl.insp.test')}>
+          <TestSection x={x} log={log} />
         </Section>
         <Section id="links" title={t('inl.insp.links')}>
           <LinksSection x={x} log={log} levels={la?.levels.value ?? null} reference={la?.reference ?? null} aux={la?.linearity.value?.aux ?? null} />

@@ -17,6 +17,7 @@ import type * as SynthModule from '../../lib/inl/synth';
 import { inlWaits } from '../../lib/inl/waits';
 import { applyStages, EMPTY_STAGES, type StageEdit } from './stageEdit';
 import { applyLinks, linkedLogs, type LogLinks } from './links';
+import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -40,6 +41,8 @@ export interface InlEditState {
   visitEdits: Record<string, VisitEdit[]>;
   /** L12b: the reference, code and auxiliary logs of each analysed log, by its id (none in a state made before L12b). */
   links?: Record<string, LogLinks>;
+  /** L11b: the typed test of each log (mode, histogram input) by its id; automatic where left out. */
+  adc?: Record<string, AdcEdit>;
 }
 
 export interface LogSelectionEdit {
@@ -68,6 +71,10 @@ export interface InlSession {
   busy: boolean;
   error: string | null;
   cancelled: boolean;
+  /** L11b: each log's ADC test (detected mode, result) and the logs in an ADC mode, left out of the DAC analysis. */
+  adc: AdcState;
+  /** L11b: every log is in an ADC mode (or used by one), so no DAC analysis runs. */
+  noDac: boolean;
   /** `worker` or `page` once the core runs. */
   host: 'worker' | 'page' | null;
   edit: InlEditState;
@@ -98,10 +105,11 @@ export type OpenedListener = (files: ReadonlyArray<File | FileInput>, payload: L
 export const pairKeyOf = (p: string, n: string) => `${p}|${n}`;
 
 /** The settings for `analyse` and the pair key analysed (accepted pairs, else the suggestion to try). */
-export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { settings: InlSettingsV1; pairKey: string | null; candidate: boolean } {
+export function settingsFor(edit: InlEditState, logs: readonly LogInfo[], adcIds: ReadonlySet<string> = new Set()): { settings: InlSettingsV1; pairKey: string | null; candidate: boolean } {
   const ids = new Set(logs.map((l) => l.id));
-  // L12b: a log used as another's reference, code or auxiliary log is neither analysed nor paired.
-  const used = linkedLogs(edit.links, ids);
+  // L12b: a log used as another's reference, code or auxiliary log is neither analysed nor paired; L11b: nor a log in an ADC mode.
+  const used: Map<string, unknown> = linkedLogs(edit.links, ids);
+  for (const id of adcIds) if (ids.has(id)) used.set(id, null);
   const spec = (p: string, n: string): PairSpec => {
     const typed = edit.clocks[pairKeyOf(p, n)];
     return typed ? { p, n, settings: { useClock: typed } } : { p, n };
@@ -135,6 +143,7 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { set
   }
   applyStages(settings, edit.stages);
   applyLinks(settings, edit.links, ids);
+  if (adcIds.size) settings.only = (settings.only ?? [...ids]).filter((id) => !adcIds.has(id));
   return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
 }
 
@@ -152,6 +161,9 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   const [error, setError] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [host, setHost] = useState<'worker' | 'page' | null>(null);
+  const [adc, setAdc] = useState<AdcState>(NO_ADC);
+  const [noDac, setNoDac] = useState(false);
+  const adcRef = useRef<AdcState>(NO_ADC);
   const [edit, setEdit] = useState<InlEditState>(EMPTY_EDIT);
   const [pair, setPair] = useState<{ key: string | null; candidate: boolean }>({ key: null, candidate: false });
   const [past, setPast] = useState<UndoEntry[]>([]);
@@ -196,16 +208,32 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
       setResult(null);
       setBusy(false);
       setPair({ key: null, candidate: false });
+      adcRef.current = NO_ADC;
+      setAdc(NO_ADC);
+      setNoDac(false);
       return;
     }
     const c = await client();
     if (gen !== genRef.current) return;
-    const { settings, pairKey, candidate } = settingsFor(state, list);
-    const job = c.analyse(settings);
-    jobRef.current = job;
     setBusy(true);
     setCancelled(false);
     try {
+      // L11b: each log's test first (detection is quick), so a log in an ADC mode is never analysed as a DAC.
+      const a = await runAdc(c, state, list, adcRef.current);
+      if (gen !== genRef.current) return;
+      adcRef.current = a;
+      setAdc(a);
+      const { settings, pairKey, candidate } = settingsFor(state, list, new Set(a.ids));
+      if (settings.only && settings.only.length === 0) {
+        setResult(null);
+        setPair({ key: null, candidate: false });
+        setNoDac(true);
+        setError(null);
+        return;
+      }
+      setNoDac(false);
+      const job = c.analyse(settings);
+      jobRef.current = job;
       const r = await job.result;
       if (gen !== genRef.current) return;
       setResult(r);
@@ -277,10 +305,10 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     }
   }, []);
 
-  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN; L8c: `flags`, runs up and down; L12b: `drift`, a drift log with its reference, code and temperature logs.
+  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN; L8c: `flags`, runs up and down; L12b: `drift`, a drift log with its reference, code and temperature logs; L11b: `adc`, an 8-bit sine histogram with code 77 missing (adc-sine) and a 6-bit stepped test (adc-in with its code log adc-code, code 20 missing).
   useEffect(() => {
     const name = new URLSearchParams(window.location.search).get('inlFixture');
-    if (name !== '1M' && name !== '10M' && name !== 'flags' && name !== 'drift') return;
+    if (name !== '1M' && name !== '10M' && name !== 'flags' && name !== 'drift' && name !== 'adc') return;
     setPhase('opening');
     void (async () => {
       try {
@@ -299,6 +327,9 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     jobRef.current = null;
     setLogs(null);
     setResult(null);
+    adcRef.current = NO_ADC;
+    setAdc(NO_ADC);
+    setNoDac(false);
     setBusy(false);
     setError(null);
     setPhase('empty');
@@ -364,7 +395,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, [apply]);
 
   return {
-    phase, logs, result, busy, error, cancelled, host, edit, setBase,
+    phase, logs, result, busy, error, cancelled, host, edit, setBase, adc, noDac,
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,

@@ -24,6 +24,8 @@ import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
 import ResultTiles from './ResultTiles';
+import AdcBox from './AdcBox';
+import { adcShownAll, adcShownOf } from './adcView';
 import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
 import RecentLogs from './RecentLogs';
@@ -195,6 +197,11 @@ export default function InlTool() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sources = useMemo(() => resultSources(x), [x.result, x.logs, x.edit, x.candidate, x.pairKey]);
   const source = shownSource(sources, sourceId);
+  // L11b: the logs in an ADC mode; the shared choice names the one shown (else the first), and the Codes tab shows it
+  // when it is chosen or no DAC source is left.
+  const adcAll = useMemo(() => adcShownAll(x), [x.adc, x.logs, x.edit]);
+  const adcShown = adcShownOf(adcAll, sourceId);
+  const adcCodes = adcAll.find((a) => a.id === sourceId) ?? (sources.length === 0 ? adcShown : null);
   // L9a: the session file and the settings link; a session's view picks its source and code.
   const ses = useSessionFile(x, (v) => {
     if (v.source) setSourceId(v.source);
@@ -301,8 +308,9 @@ export default function InlTool() {
                 <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                 {!fullscreen && (
                   <>
-                    <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} />
-                    <ResultTiles x={x} pick={pick?.code ?? null} />
+                    {adcShown && <AdcBox all={adcAll} shown={adcShown} onShow={setSourceId} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} />}
+                    {!x.noDac && <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} />}
+                    {!x.noDac && <ResultTiles x={x} pick={pick?.code ?? null} />}
                   </>
                 )}
               </>
@@ -338,6 +346,8 @@ export default function InlTool() {
               sources={sources}
               source={source}
               onSource={setSourceId}
+              adcAll={adcAll}
+              adcCodes={adcCodes}
             />
           )}
         </div>

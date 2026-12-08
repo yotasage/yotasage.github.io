@@ -239,3 +239,24 @@
   outline: 2px solid var(--pl-accent);
   outline-offset: 1px;
 }
+
+/* ---- L11b: the ADC test (AdcBox.tsx) ---- */
+.adcTiles {
+  padding: var(--pl-space-2) var(--pl-space-3) 0;
+}
+
+.adcMsg {
+  margin: var(--pl-space-2) var(--pl-space-3);
+}
+
+.adcNotes {
+  margin: var(--pl-space-2) 0 var(--pl-space-3);
+  padding: 0 var(--pl-space-3) 0 calc(var(--pl-space-3) + 1em);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.adcNotes li {
+  margin-bottom: var(--pl-space-1);
+  overflow-wrap: anywhere;
+}

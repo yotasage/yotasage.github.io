@@ -1,0 +1,291 @@
+/**
+ * L11b (D12): the ADC test charts as display lists for the plotter's writers, so the page draws them with the canvas
+ * writer and an export can write the same list as SVG or PDF. `hist`: the code density (counts per code as bars) with
+ * the ideal density of the input (ramp: H_ideal over the inner codes; sine: the arcsine density of the found amplitude
+ * and centre, the clipped share in the end codes); `trans`: the DNL per code (bars with error bars) above the INL per
+ * transition (band and line) on one code axis. Missing codes are shaded and marked by a triangle in every panel. With
+ * more codes than pixels the bars and the band become one min–max column per pixel.
+ */
+import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
+import type { AdcHistogram, AdcResult } from '../adc/types';
+import { axes, hline, padded, pieces, vline, xOfValue, type CodeAxis } from './results';
+import { font, type ChartTheme } from './theme';
+
+export type AdcChartKind = 'hist' | 'trans';
+
+/** The numbers a chart draws, indexed by code − codeMin. */
+export interface AdcChartData {
+  m: number;
+  codeMin: number;
+  /** Histogram only: counts and the ideal count per code (NaN where the input gives none). */
+  counts: Float64Array | null;
+  ideal: Float64Array | null;
+  /** The chosen line's DNL per code, INL per transition, and their bars (k·u or u). */
+  dnl: Float64Array;
+  dnlBar: Float64Array;
+  inl: Float64Array;
+  inlBar: Float64Array;
+  /** Missing codes (codes, not indices). */
+  missing: readonly number[];
+}
+
+/** The ideal count of each code for the histogram's input (IEEE 1241 eq. 20 and 27 read the other way). */
+export function idealCounts(h: AdcHistogram, m: number): Float64Array {
+  const out = new Float64Array(m).fill(NaN);
+  if (h.input === 'ramp' || !h.sine) {
+    for (let k = 1; k < m - 1; k++) out[k] = h.hIdeal;
+    return out;
+  }
+  const { amplitudeLsb: a, centreLsb: c } = h.sine;
+  // Code k spans [k − 0.5, k + 0.5] on the code scale (T[1] = 0.5); the arcsine CDF of a sine of amplitude a about c.
+  const cdf = (x: number) => (x <= c - a ? 0 : x >= c + a ? 1 : 0.5 + Math.asin((x - c) / a) / Math.PI);
+  for (let k = 0; k < m; k++) {
+    const lo = k === 0 ? 0 : cdf(k - 0.5);
+    const hi = k === m - 1 ? 1 : cdf(k + 0.5);
+    out[k] = h.total * (hi - lo);
+  }
+  return out;
+}
+
+/** The chart data of a result on `line` with bars `k`·u (k = 1 for u). */
+export function adcChartData(r: AdcResult, line: 'terminal' | 'best-fit', k: number): AdcChartData {
+  const tr = r.transitions;
+  const l = line === 'best-fit' ? tr.bestFit : tr.terminal;
+  const scale = (u: Float64Array) => Float64Array.from(u, (v) => v * k);
+  return {
+    m: tr.m,
+    codeMin: tr.codeMin,
+    counts: r.histogram ? r.histogram.counts : null,
+    ideal: r.histogram ? idealCounts(r.histogram, tr.m) : null,
+    dnl: l.dnl,
+    dnlBar: scale(l.dnlU),
+    inl: l.inl,
+    inlBar: scale(l.inlU),
+    missing: tr.missing,
+  };
+}
+
+export interface AdcLayout extends CodeAxis {
+  kind: AdcChartKind;
+  /** The top panel (histogram, or DNL) and the INL panel below it (trans only). */
+  plotY: number;
+  plotH: number;
+  y0: number;
+  y1: number;
+  lowY: number;
+  lowH: number;
+  l0: number;
+  l1: number;
+}
+
+const finite = Number.isFinite;
+
+function span(values: ArrayLike<number>, bars?: ArrayLike<number>): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (!finite(v)) continue;
+    const b = bars && finite(bars[i]) ? bars[i] : 0;
+    lo = Math.min(lo, v - b);
+    hi = Math.max(hi, v + b);
+  }
+  return lo <= hi ? [lo, hi] : [0, 0];
+}
+
+export function adcLayout(kind: AdcChartKind, width: number, height: number, d: AdcChartData): AdcLayout {
+  const plotX = 58;
+  const plotY = 14;
+  const plotW = Math.max(10, width - plotX - 12);
+  const full = Math.max(20, height - plotY - 36);
+  const L: AdcLayout = { kind, plotX, plotW, x0: d.codeMin - 0.75, x1: d.codeMin + d.m - 0.25, plotY, plotH: full, y0: 0, y1: 1, lowY: 0, lowH: 0, l0: -1, l1: 1 };
+  if (kind === 'hist') {
+    const [, a] = span(d.counts ?? []);
+    const [, b] = span(d.ideal ?? []);
+    L.y1 = Math.max(a, b, 1) * 1.08;
+  } else {
+    L.plotH = Math.max(10, Math.round((full - 12) / 2));
+    L.lowY = plotY + L.plotH + 12;
+    L.lowH = Math.max(10, full - L.plotH - 12);
+    const [a, b] = span(d.dnl, d.dnlBar);
+    [L.y0, L.y1] = padded(Math.min(a, 0, -0.5), Math.max(b, 0, 0.5), 0.02);
+    const [c, e] = span(d.inl, d.inlBar);
+    [L.l0, L.l1] = padded(Math.min(c, 0, -0.5), Math.max(e, 0, 0.5), 0.02);
+  }
+  return L;
+}
+
+/** The code nearest to `px` (null outside the codes). */
+export function adcCodeAt(L: AdcLayout, d: AdcChartData, px: number): number | null {
+  const v = L.x0 + ((px - L.plotX) / L.plotW) * (L.x1 - L.x0);
+  const k = Math.round(v - d.codeMin);
+  return k >= 0 && k < d.m ? d.codeMin + k : null;
+}
+
+export interface AdcWords {
+  code: string;
+  count: string;
+  ideal: string;
+  dnl: string;
+  inl: string;
+  missing: string;
+  line: string;
+}
+
+export interface AdcChartInput {
+  width: number;
+  height: number;
+  kind: AdcChartKind;
+  data: AdcChartData;
+  theme: ChartTheme;
+  colour: string;
+  words: AdcWords;
+  /** The picked and hovered code. */
+  pick: number | null;
+  hover: number | null;
+}
+
+export interface AdcChart {
+  list: DisplayList;
+  layout: AdcLayout;
+  /** Bars (codes or pixel columns) drawn, missing codes marked, points of the ideal density, INL points. */
+  bars: number;
+  missing: number;
+  ideal: number;
+  inlPoints: number;
+}
+
+/** Bars from y = 0 (or the column's min) to each value: one rectangle per code, or one min–max column per pixel. */
+function barPath(d: AdcChartData, values: ArrayLike<number>, X: (c: number) => number, Y: (v: number) => number, plotW: number, fromZero: boolean): { xy: Float64Array; starts: number[]; n: number } {
+  const xy: number[] = [];
+  const starts: number[] = [];
+  const perCode = plotW / Math.max(1, d.m);
+  const rect = (x0: number, x1: number, ya: number, yb: number) => {
+    starts.push(xy.length / 2);
+    xy.push(x0, ya, x1, ya, x1, yb, x0, yb);
+  };
+  if (perCode >= 1.5) {
+    const half = Math.max(0.5, Math.min(0.4 * perCode, 14));
+    for (let k = 0; k < d.m; k++) {
+      const v = values[k];
+      if (!finite(v) || v === 0) continue;
+      const x = X(d.codeMin + k);
+      rect(x - half, x + half, Y(0), Y(v));
+    }
+    return { xy: Float64Array.from(xy), starts, n: starts.length };
+  }
+  // Fewer pixels than codes: one column per pixel from its smallest to its largest value (and 0 for bars from zero).
+  let col = -1;
+  let lo = Infinity;
+  let hi = -Infinity;
+  const flush = () => {
+    if (col >= 0 && lo <= hi) rect(col, col + 1, Y(fromZero ? Math.min(lo, 0) : lo), Y(fromZero ? Math.max(hi, 0) : hi));
+  };
+  for (let k = 0; k < d.m; k++) {
+    const v = values[k];
+    if (!finite(v)) continue;
+    const c = Math.floor(X(d.codeMin + k));
+    if (c !== col) {
+      flush();
+      col = c;
+      lo = Infinity;
+      hi = -Infinity;
+    }
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  flush();
+  return { xy: Float64Array.from(xy), starts, n: starts.length };
+}
+
+export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kind, input.width, input.height, input.data)): AdcChart {
+  const { data: d, theme: th, colour: c, words: w } = input;
+  const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
+  const X = (code: number) => xOfValue(L, code);
+  const Y = (v: number) => L.plotY + L.plotH - ((v - L.y0) / (L.y1 - L.y0)) * L.plotH;
+  const LY = (v: number) => L.lowY + L.lowH - ((v - L.l0) / (L.l1 - L.l0)) * L.lowH;
+  const cw = Math.max(1, L.plotW / Math.max(1, d.m));
+  let bars = 0;
+  let ideal = 0;
+  let inlPoints = 0;
+  // Missing codes: a shaded column over each panel and a triangle at the panel's foot.
+  const markMissing = (out: DisplayItem[], top: number, h: number) => {
+    const tri: number[] = [];
+    for (const code of d.missing) {
+      const x = X(code);
+      out.push({ k: 'rect', x: x - cw / 2, y: top, w: cw, h, fill: th.excluded, alpha: 0.16 });
+      tri.push(x, top + h - 5);
+    }
+    if (tri.length) out.push({ k: 'markers', shape: 'triangle', xy: Float64Array.from(tri), size: 5, color: th.excluded });
+  };
+  const pickHover = (out: DisplayItem[], top: number, h: number) => {
+    if (input.pick !== null) vline(out, Math.round(X(input.pick)) + 0.5, top, h, th.accent, 1.5);
+    if (input.hover !== null) vline(out, Math.round(X(input.hover)) + 0.5, top, h, th.ink2, 1, [2, 2]);
+  };
+
+  if (L.kind === 'hist') {
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.count, w.code, false, true);
+    const inner: DisplayItem[] = [];
+    markMissing(inner, L.plotY, L.plotH);
+    const b = barPath(d, d.counts ?? [], X, Y, L.plotW, true);
+    bars = b.n;
+    if (b.n) inner.push({ k: 'path', xy: b.xy, starts: b.starts, fill: c, alpha: 0.75 });
+    if (d.ideal) {
+      const codes = Float64Array.from({ length: d.m }, (_, k) => d.codeMin + k);
+      const p = pieces(codes, d.ideal, null, X, Y);
+      ideal = p.xy.length / 2;
+      if (ideal >= 2) inner.push({ k: 'path', xy: p.xy, starts: p.starts, stroke: { color: th.ink, width: 1.5, dash: [6, 3] } });
+    }
+    pickHover(inner, L.plotY, L.plotH);
+    items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
+    items.push(textItem(`╌ ${w.ideal}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
+  } else {
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, null, false, true);
+    axes(items, th, L, L.l0, L.l1, L.lowY, L.lowH, `${w.inl} (LSB)`, w.code, false, true);
+    const top: DisplayItem[] = [];
+    markMissing(top, L.plotY, L.plotH);
+    hline(top, L, Y(0), th.axis, 1.5);
+    const b = barPath(d, d.dnl, X, Y, L.plotW, true);
+    bars = b.n;
+    if (b.n) top.push({ k: 'path', xy: b.xy, starts: b.starts, fill: c, alpha: 0.85 });
+    if (cw >= 3) {
+      const err: number[] = [];
+      const cap = Math.min(4, cw * 0.3);
+      for (let k = 0; k < d.m; k++) {
+        const v = d.dnl[k];
+        const e = d.dnlBar[k];
+        if (!finite(v) || !finite(e) || e <= 0) continue;
+        const x = X(d.codeMin + k);
+        err.push(x, Y(v - e), x, Y(v + e), x - cap, Y(v - e), x + cap, Y(v - e), x - cap, Y(v + e), x + cap, Y(v + e));
+      }
+      if (err.length) top.push({ k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
+    }
+    pickHover(top, L.plotY, L.plotH);
+    items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: top });
+    const low: DisplayItem[] = [];
+    markMissing(low, L.lowY, L.lowH);
+    // INL per transition k sits between codes k − 1 and k: x = code − 0.5.
+    const xs = Float64Array.from({ length: d.m }, (_, k) => d.codeMin + k - 0.5);
+    const up = pieces(xs, Float64Array.from(d.inl, (v, k) => v + (finite(d.inlBar[k]) ? d.inlBar[k] : 0)), null, X, LY);
+    const dn = pieces(xs, Float64Array.from(d.inl, (v, k) => v - (finite(d.inlBar[k]) ? d.inlBar[k] : 0)), null, X, LY);
+    const n = up.xy.length / 2;
+    for (let q = 0; q < up.starts.length && up.starts.length === dn.starts.length; q++) {
+      const a = up.starts[q];
+      const e = q + 1 < up.starts.length ? up.starts[q + 1] : n;
+      const poly: number[] = [];
+      for (let i = a; i < e; i++) poly.push(up.xy[2 * i], up.xy[2 * i + 1]);
+      for (let i = e - 1; i >= a; i--) poly.push(dn.xy[2 * i], dn.xy[2 * i + 1]);
+      if (poly.length >= 4) low.push({ k: 'path', xy: Float64Array.from(poly), close: true, fill: c, alpha: 0.18 });
+    }
+    hline(low, L, LY(0), th.axis, 1.5);
+    const p = pieces(xs, d.inl, null, X, LY);
+    inlPoints = p.xy.length / 2;
+    if (inlPoints >= 2) low.push({ k: 'path', xy: p.xy, starts: p.starts, stroke: { color: c, width: 1.5 } });
+    if (inlPoints && inlPoints <= 300) low.push({ k: 'markers', shape: 'circle', xy: p.xy, size: 2.5, color: c });
+    pickHover(low, L.lowY, L.lowH);
+    items.push({ k: 'clip', x: L.plotX, y: L.lowY, w: L.plotW, h: L.lowH, items: low });
+    items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
+  }
+  if (d.missing.length) items.push(textItem(`▲ ${w.missing}`, L.plotX + 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.excluded, 'left', 'top', { maxWidth: L.plotW / 2 }));
+  return { list: { width: input.width, height: input.height, items }, layout: L, bars, missing: d.missing.length, ideal, inlPoints };
+}

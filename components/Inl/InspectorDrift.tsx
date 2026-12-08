@@ -122,7 +122,8 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
     return l ? logName(e, l) : id;
   };
   const analysed = (id: string) => x.result?.logs.find((a) => a.log === id)?.levels.value ?? null;
-  const codeLike = others.filter((l) => !used.has(l.id) && looksLikeCodeLog(analysed(l.id)));
+  // L11b: a log of whole numbers is detected as an ADC histogram and not analysed as a DAC; its detection says it holds codes.
+  const codeLike = others.filter((l) => !used.has(l.id) && (looksLikeCodeLog(analysed(l.id)) || x.adc.logs[l.id]?.payload?.detected.mode === 'adc-histogram'));
   const choices = (none: string) => [{ value: '', label: none }, ...others.map((l) => ({ value: l.id, label: logName(e, l) + (codeLike.includes(l) ? ` ${t('inl.link.codeLike')}` : '') }))];
   const setLink = (k: 'codeLog' | 'auxiliary', v: string) => commit(
     v ? t('inl.undo.setTo', { what: t(`inl.link.${k}`), to: nameOf(v) }) : t('inl.link.undoRemove', { what: t(`inl.link.${k}`), name }),

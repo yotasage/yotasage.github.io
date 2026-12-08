@@ -45,6 +45,7 @@ import { en as inlExportEn, nb as inlExportNb } from './i18n/inlExport';
 import { en as inlMemoryEn, nb as inlMemoryNb } from './i18n/inlMemory';
 import { en as inlArchEn, nb as inlArchNb } from './i18n/inlArch';
 import { en as inlDriftEn, nb as inlDriftNb } from './i18n/inlDrift';
+import { en as inlAdcEn, nb as inlAdcNb } from './i18n/inlAdc';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -160,6 +161,7 @@ export const en = {
   ...inlMemoryEn,
   ...inlArchEn,
   ...inlDriftEn,
+  ...inlAdcEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -285,6 +287,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlMemoryNb,
   ...inlArchNb,
   ...inlDriftNb,
+  ...inlAdcNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

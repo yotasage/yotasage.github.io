@@ -38,7 +38,7 @@ export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95
 
 const LIMIT_TSV = { '': '', pass: 'pass', inl: 'fail INL', dnl: 'fail DNL', both: 'fail INL and DNL' } as const;
 
-export default function DockCodes({ sources, source, onSource, interval, pick, onPick, limits = NO_LIMITS }: {
+export default function DockCodes({ sources, source, onSource, interval, pick, onPick, limits = NO_LIMITS, more = [] }: {
   sources: readonly ResultSource[];
   source: ResultSource | null;
   onSource(id: string): void;
@@ -46,6 +46,8 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
   limits?: Limits;
+  /** L11b: further choices (the ADC logs) after the sources. */
+  more?: ReadonlyArray<{ id: string; label: string }>;
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
@@ -94,11 +96,12 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
   return (
     <div className={s.tab} data-testid="inl-codes" data-source={source.id} data-count={rows.length}>
       <div className={s.bar}>
-        {sources.length > 1 && (
+        {sources.length + more.length > 1 && (
           <label className={s.check}>
             {t('inl.res.source')}
             <select value={source.id} onChange={(e) => onSource(e.target.value)} data-testid="inl-codes-source">
               {sources.map((q) => <option key={q.id} value={q.id}>{q.pn ? t('inl.sum.pairHead', { p: q.pn[0], n: q.pn[1] }) : q.name}</option>)}
+              {more.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
             </select>
           </label>
         )}

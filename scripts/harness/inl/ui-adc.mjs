@@ -1,0 +1,276 @@
+// Area `adc` of npm run ui (step L11b of docs/inl-dnl/milestones.md): the ADC tests on the page. On the ADC fixture
+// (`?inlFixture=adc`, lib/inl/adc/synth.ts adcFixtureParts: adc-sine, an 8-bit sine histogram with code 77 missing;
+// adc-in, a 6-bit stepped input with its code log adc-code, code 20 missing): the Test section's detected mode and
+// reason; the sine's tiles against the core's own arrays (the Codes TSV, full precision) and the fixture's truth
+// (amplitude 130, offset 0.3 LSB); code 77 shaded on both charts, in the hover and marked in the Codes table; the input
+// typed as a ramp and undone; adc-in linked to adc-code and switched to ADC stepped (steps, code 20 missing), then
+// undone to a DAC staircase. On the owner's A0.CSV and B0.CSV (exact paths, skipped with a note when absent): both
+// detected as DAC staircases, no ADC test shown, Checkpoint E's DNL and INL tiles unchanged. 390×844 has no sideways
+// overflow. Called by ui.mjs with its helpers.
+
+const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+const logId = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
+const selectLog = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.querySelectorAll('button')[1]?.click(), name);
+
+async function openSection(page, id) {
+  const open = await page.evaluate((id) => document.querySelector(`[data-testid=inl-inspector] [data-section=${id}]`)?.open ?? false, id);
+  if (!open) await page.click(`[data-testid=inl-inspector] [data-section=${id}] summary`);
+}
+
+async function until(page, f, arg, ms = 30000) {
+  const t0 = Date.now();
+  let v = null;
+  while (Date.now() - t0 < ms) {
+    v = await page.evaluate(f, arg);
+    if (v && v.ok) return v;
+    await page.waitForTimeout(100);
+  }
+  return v ?? { ok: false };
+}
+
+/** The ADC box: the log shown, its mode and tiles, the chart's data. */
+const box = () => {
+  const b = document.querySelector('[data-testid=inl-adc]');
+  if (!b) return null;
+  const tiles = Object.fromEntries([...b.querySelectorAll('[data-testid=inl-adc-tiles] [data-k]')].map((r) => [r.dataset.k, { ...r.dataset, text: r.querySelector('dd')?.textContent ?? '' }]));
+  const c = b.querySelector('[data-testid=inl-adc-chart]');
+  return { log: b.dataset.log, name: b.dataset.name, mode: b.dataset.mode, typed: b.dataset.typed, tiles, chart: c ? { ...c.dataset } : null, notes: [...b.querySelectorAll('[data-testid=inl-adc-notes] li')].map((li) => li.dataset.k), error: b.querySelector('[data-testid=inl-adc-error]')?.textContent ?? null };
+};
+
+async function untilBox(page, pred, ms = 30000) {
+  const t0 = Date.now();
+  let b = null;
+  while (Date.now() - t0 < ms) {
+    b = await page.evaluate(box);
+    if (b && (await idle(page, 1000)) && pred(b)) return { ok: true, b };
+    await page.waitForTimeout(100);
+  }
+  return { ok: false, b };
+}
+
+async function choose(page, id, value) {
+  const f = page.locator(`[data-testid=inl-set-${id}]`);
+  await f.scrollIntoViewIfNeeded();
+  await f.selectOption(value);
+  await page.waitForTimeout(150);
+  await idle(page);
+}
+
+async function undo(page) {
+  await page.click('[data-testid=inl-undo]');
+  await page.waitForTimeout(150);
+  await idle(page);
+}
+
+const reason = (page) => page.evaluate(() => {
+  const r = document.querySelector('[data-testid=inl-adc-reason]');
+  return r ? { mode: r.dataset.mode, key: r.dataset.key, text: r.textContent } : null;
+});
+
+async function showAdc(page, id) {
+  if (await page.locator('[data-testid=inl-adc-log]').count()) await page.selectOption('[data-testid=inl-adc-log]', id);
+}
+
+/** Hovers the chart at `code` and returns the readout. */
+async function hoverCode(page, code) {
+  const c = await page.evaluate(() => ({ ...document.querySelector('[data-testid=inl-adc-chart]').dataset }));
+  const el = page.locator('[data-testid=inl-adc-chart]');
+  await el.scrollIntoViewIfNeeded();
+  const r = await el.boundingBox();
+  const x = +c.plotX + ((code - +c.x0) / (+c.x1 - +c.x0)) * +c.plotW;
+  await page.mouse.move(r.x + x, r.y + r.height / 3);
+  await page.waitForTimeout(150);
+  return page.evaluate(() => {
+    const h = document.querySelector('[data-testid=inl-adc-hover]');
+    return h ? { code: +h.dataset.code, text: h.textContent } : null;
+  });
+}
+
+async function tsv(page) {
+  await page.evaluate(() => { window.__inlTsv = null; });
+  await page.click('[data-testid=inl-codes-copy]');
+  const t = await until(page, () => (window.__inlTsv ? { ok: true, text: window.__inlTsv } : null), null, 5000);
+  return t.ok ? t.text.split('\n').map((l) => l.split('\t')) : null;
+}
+
+async function synth(h, browser, base) {
+  const { ok, openPage } = h;
+  const o = await openPage(browser, base, {}, '?inlFixture=adc');
+  const page = o.page;
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 3, null, { timeout: 60000 }).catch(() => {});
+  await idle(page, 90000);
+  const ids = { sine: await logId(page, 'adc-sine'), input: await logId(page, 'adc-in'), code: await logId(page, 'adc-code') };
+  ok(!!(ids.sine && ids.input && ids.code), 'fixture: the logs adc-sine, adc-in and adc-code are open', JSON.stringify(ids));
+
+  // The detected mode and its reason.
+  await selectLog(page, 'adc-sine');
+  await openSection(page, 'test');
+  let rs = await until(page, () => {
+    const r = document.querySelector('[data-testid=inl-adc-reason]');
+    return r?.dataset.mode ? { ok: true, mode: r.dataset.mode, key: r.dataset.key, text: r.textContent, sel: document.querySelector('[data-testid=inl-set-adc-mode]')?.selectedOptions[0]?.textContent } : null;
+  });
+  ok(rs.ok && rs.mode === 'adc-histogram' && rs.key === 'codes-only' && /whole numbers only: 255 codes/.test(rs.text) && /Automatic: ADC histogram/.test(rs.sel), 'adc-sine: detected as an ADC histogram with the reason (whole numbers only: the 255 codes seen), the switch at "Automatic: ADC histogram"', rs.text && `${rs.sel}; ${rs.text}`);
+  await selectLog(page, 'adc-in');
+  rs = await until(page, () => {
+    const r = document.querySelector('[data-testid=inl-adc-reason]');
+    return r?.dataset.mode === 'dac-staircase' ? { ok: true, mode: r.dataset.mode, key: r.dataset.key, text: r.textContent } : null;
+  });
+  ok(rs.ok && rs.key === 'levels-only', 'adc-in: its volts alone are detected as a DAC staircase (levels-only)', rs.text);
+
+  // The sine's tiles, charts and Codes table.
+  await showAdc(page, ids.sine);
+  let b = await untilBox(page, (b) => b.log === ids.sine && !!b.tiles.amplitude);
+  const T = b.b?.tiles ?? {};
+  ok(b.ok && T.input?.value === 'sine' && T.input?.from === 'assumed' && /assumed/.test(T.input.text), 'adc-sine: the input tile says sine, assumed', T.input?.text);
+  ok(b.ok && T.missing?.value === '1' && T.missing?.codes === '77', 'adc-sine: the missing-codes tile names code 77', T.missing && `${T.missing.value}: ${T.missing.codes}`);
+  ok(b.ok && Math.abs(+T.amplitude.value - 130) < 0.1 && Math.abs(+T.offset.value - 0.3) < 0.1 && T.overdrive?.state === 'both', 'adc-sine: amplitude about 130 LSB, offset about 0.3 LSB from mid-scale, both ends clipped (the fixture\'s sine)', b.b && `A ${T.amplitude?.value} ± ${T.amplitude?.u}, offset ${T.offset?.value} ± ${T.offset?.u}, ends ${T.overdrive?.state}`);
+  let c = b.b?.chart ?? {};
+  ok(b.ok && b.b.chart && b.b.chart.kind === 'hist' && c.missing === '77' && c.missingN === '1' && c.bars === '255' && c.ideal === '256', 'adc-sine: the histogram draws 255 bars, the ideal density over 256 codes and code 77 shaded', JSON.stringify({ kind: c.kind, bars: c.bars, ideal: c.ideal, missing: c.missing }));
+  let hv = await hoverCode(page, 77);
+  ok(hv && hv.code === 77 && /Code 77: 0 samples/.test(hv.text) && /missing/.test(hv.text), 'adc-sine: the hover at code 77 reads 0 samples, missing', hv?.text);
+  await page.click('[data-testid=inl-adc-tab-trans]');
+  b = await untilBox(page, (b) => b.chart?.kind === 'trans');
+  c = b.b?.chart ?? {};
+  ok(b.ok && c.missing === '77' && +c.bars >= 250 && +c.inlPoints >= 250, 'adc-sine: the transition-level chart draws the DNL bars and the INL line with code 77 shaded', JSON.stringify({ bars: c.bars, inl: c.inlPoints, missing: c.missing }));
+  hv = await hoverCode(page, 77);
+  ok(hv && hv.code === 77 && /DNL −0\.9|DNL −1\.0/.test(hv.text) && /missing/.test(hv.text), 'adc-sine: the hover at code 77 reads its DNL near −1 LSB, missing', hv?.text);
+  // A pick by arrow keys moves the code.
+  await page.locator('[data-testid=inl-adc-chart]').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  const pk = await page.evaluate(() => document.querySelector('[data-testid=inl-adc-chart]')?.dataset.pick);
+  ok(pk === '1', 'adc-sine: Home and → pick code 1 on the chart', pk);
+
+  // The Codes table: the core's arrays in full precision.
+  if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
+  await page.locator('[data-testid=inl-dock-body]').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.click('[data-testid=inl-dock-tab-codes]').catch(() => {});
+  const codesOk = await until(page, (id) => (document.querySelector('[data-testid=inl-adc-codes]')?.dataset.source === id ? { ok: true } : null), ids.sine, 10000);
+  const rows = codesOk.ok ? await tsv(page) : null;
+  let maxDnl = 0;
+  let maxInl = 0;
+  let row77 = null;
+  if (rows) {
+    const hd = rows[0];
+    const iD = hd.indexOf('DNL end-point (LSB)');
+    const iI = hd.indexOf('INL end-point (LSB)');
+    for (const r of rows.slice(1)) {
+      if (r[iD] !== '' && Math.abs(+r[iD]) > Math.abs(maxDnl)) maxDnl = +r[iD];
+      if (r[iI] !== '' && Math.abs(+r[iI]) > Math.abs(maxInl)) maxInl = +r[iI];
+      if (r[0] === '77') row77 = r;
+    }
+  }
+  ok(rows && rows.length === 257 && row77 && row77[row77.length - 1] === 'missing' && row77[1] === '0', 'adc-sine: the Codes TSV has 256 codes, code 77 with 0 samples and the state missing', rows && `${rows.length - 1} rows; 77: ${row77?.join(' ')}`);
+  ok(rows && +T['max-dnl'].value === maxDnl && +T['max-inl'].value === maxInl, 'adc-sine: the max |DNL| and |INL| tiles equal the largest of the core\'s arrays (TSV, full precision)', `${T['max-dnl']?.value} vs ${maxDnl}; ${T['max-inl']?.value} vs ${maxInl}`);
+  // Code 76 picked from the table: the row of 77 next to it is marked.
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll('[data-testid=inl-adc-codes-table-row]')].find((r) => r.firstElementChild?.textContent === '1');
+    row?.click();
+  });
+  await page.locator('[data-testid=inl-adc-chart]').focus();
+  for (let i = 0; i < 75; i++) await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  const marked = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-adc-codes-table-row][data-marked]')].map((r) => r.firstElementChild?.textContent));
+  ok(marked.includes('77'), 'adc-sine: the Codes table marks the row of code 77', marked.join(','));
+
+  // The input kind typed as a ramp, then undone.
+  await selectLog(page, 'adc-sine');
+  await openSection(page, 'test');
+  await choose(page, 'adc-input', 'ramp');
+  b = await untilBox(page, (b) => b.log === ids.sine && b.tiles.input?.value === 'ramp');
+  ok(b.ok && b.b.tiles.input.from === 'typed' && !b.b.tiles.amplitude && !!b.b.tiles.range, 'adc-sine: a typed ramp input is used (input tile typed, the ramp\'s range in place of the sine\'s amplitude)', b.b && JSON.stringify(b.b.tiles.input));
+  await undo(page);
+  b = await untilBox(page, (b) => b.log === ids.sine && b.tiles.input?.value === 'sine');
+  ok(b.ok && b.b.tiles.input.from === 'assumed' && b.b.tiles.amplitude?.value === T.amplitude.value, 'adc-sine: undo gives back the assumed sine and the same amplitude', b.b?.tiles.amplitude?.value);
+
+  // adc-in: linked to its code log and switched to ADC stepped, then undone.
+  await selectLog(page, 'adc-in');
+  await openSection(page, 'links');
+  await choose(page, 'link-codeLog', ids.code);
+  const hint = await until(page, () => (document.querySelector('[data-testid=inl-adc-codehint]') ? { ok: true } : null), null, 15000);
+  ok(hint.ok, 'adc-in: with a code log linked, the Test section suggests ADC stepped');
+  await openSection(page, 'test');
+  await choose(page, 'adc-mode', 'adc-stepped');
+  await showAdc(page, ids.input);
+  b = await untilBox(page, (b) => b.log === ids.input && !!b.tiles.steps);
+  const S = b.b?.tiles ?? {};
+  ok(b.ok && b.b.mode === 'adc-stepped' && b.b.typed === 'true' && S.missing?.codes === '20' && +S.steps.value > 600 && Math.abs(+S.lsb.value - 0.01) < 2e-4, 'adc-in: ADC stepped gives the transition levels (over 600 steps, LSB about 10 mV, code 20 missing)', b.b && `steps ${S.steps?.value}, LSB ${S.lsb?.value}, missing ${S.missing?.codes}`);
+  ok(b.ok && b.b.chart?.kind === 'trans' && b.b.chart.missing === '20' && !(await page.locator('[data-testid=inl-adc-tab-hist]').count()), 'adc-in: a stepped test shows the transition-level chart only, code 20 shaded', JSON.stringify(b.b?.chart ?? {}));
+  const sumIn = await page.evaluate((n) => !!document.querySelector(`[data-testid=inl-summary-log][data-name="${n}"]`), 'adc-in');
+  ok(!sumIn, 'adc-in: in an ADC mode it is not analysed as a DAC (no DAC summary)');
+  const undoLabel = await page.evaluate(() => document.querySelector('[data-testid=inl-undo]')?.getAttribute('title') ?? '');
+  ok(/ADC stepped/.test(undoLabel), 'adc-in: the undo button names the switch', undoLabel);
+  await undo(page);
+  rs = await until(page, (id) => {
+    const r = document.querySelector('[data-testid=inl-adc-reason]');
+    const sel = document.querySelector('[data-testid=inl-set-adc-mode]')?.value;
+    const shownIn = document.querySelector('[data-testid=inl-adc]')?.dataset.log === id || [...(document.querySelector('[data-testid=inl-adc-log]')?.options ?? [])].some((o) => o.value === id);
+    return r?.dataset.mode === 'dac-staircase' && sel === 'auto' && !shownIn ? { ok: true } : null;
+  }, ids.input);
+  ok(rs.ok, 'adc-in: undo goes back to the automatic DAC staircase, no ADC test shown for it');
+  ok(o.rec.errors.length === 0, 'fixture: no page errors', o.rec.errors.join(' | '));
+  await o.context.close();
+}
+
+async function owner(h, browser, base) {
+  const { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync } = h;
+  const a0p = join(ownerDir, 'A0.CSV');
+  const b0p = join(ownerDir, 'B0.CSV');
+  if (!existsSync(a0p) || !existsSync(b0p)) {
+    console.log(`NOTE owner's logs not found at ${ownerDir}: the owner's checks are skipped`);
+    return;
+  }
+  const o = await openPage(browser, base);
+  const page = o.page;
+  await dropFiles(page, [
+    { name: 'A0.CSV', b64: readFileSync(a0p).toString('base64') },
+    { name: 'B0.CSV', b64: readFileSync(b0p).toString('base64') },
+  ]);
+  await waitSummary(page, { logs: 2 });
+  for (const name of ['A', 'B']) {
+    await selectLog(page, name);
+    await openSection(page, 'test');
+    const r = await until(page, () => {
+      const r = document.querySelector('[data-testid=inl-adc-reason]');
+      return r?.dataset.mode ? { ok: true, mode: r.dataset.mode, key: r.dataset.key, text: r.textContent } : null;
+    });
+    ok(r.ok && r.mode === 'dac-staircase' && r.key === 'levels-only', `owner ${name}: detected as a DAC staircase (levels-only)`, r.text);
+  }
+  ok(!(await page.locator('[data-testid=inl-adc]').count()), 'owner: no ADC test is shown');
+  const exp = { A: { dnl: -0.207, dnlAt: [31, 32], inl: -0.106, inlAt: 32 }, B: { dnl: -0.204, dnlAt: [31, 32], inl: -0.108, inlAt: 32 } };
+  for (const name of ['A', 'B']) {
+    const t = await page.evaluate((name) => {
+      const g = document.querySelector(`[data-testid=inl-summary-log][data-name="${name}"]`);
+      if (!g) return null;
+      const d = (k) => g.querySelector(`[data-k=${k}]`)?.dataset ?? {};
+      return { dnl: +d('dnl').value, prev: +d('dnl').prev, code: +d('dnl').code, inl: +d('inl').value, inlCode: +d('inl').code };
+    }, name);
+    const e = exp[name];
+    ok(t && Math.abs(t.dnl - e.dnl) < 6e-4 && t.prev === e.dnlAt[0] && t.code === e.dnlAt[1] && Math.abs(t.inl - e.inl) < 6e-4 && t.inlCode === e.inlAt, `owner ${name}: the DAC tiles are unchanged (Checkpoint E: DNL ${e.dnl} at ${e.dnlAt.join('→')}, INL ${e.inl} at ${e.inlAt})`, t && `DNL ${t.dnl.toFixed(4)} at ${t.prev}→${t.code}, INL ${t.inl.toFixed(4)} at ${t.inlCode}`);
+  }
+  ok(o.rec.errors.length === 0, 'owner: no page errors', o.rec.errors.join(' | '));
+  await o.context.close();
+}
+
+export async function areaAdc(browser, base, flags, h) {
+  const { ok, openPage, noOverflow } = h;
+  console.log('\n=== area adc');
+  await synth(h, browser, base);
+  await owner(h, browser, base);
+
+  const ph = await openPage(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, '?inlFixture=adc');
+  const b = await untilBox(ph.page, (b) => !!b.chart && !!b.tiles['max-dnl'], 90000);
+  let fits = false;
+  if (b.ok) {
+    await ph.page.locator('[data-testid=inl-adc-chart]').scrollIntoViewIfNeeded();
+    const w = await noOverflow(ph.page);
+    const tw = await ph.page.evaluate(() => document.querySelector('[data-testid=inl-adc-tiles]')?.scrollWidth ?? 0);
+    fits = w.sw <= w.w && w.bw <= w.w && tw <= w.w;
+    if (!fits) console.log(`  ${JSON.stringify(w)} tiles ${tw}`);
+    if (flags.shots) await ph.page.screenshot({ path: `${h.OUT}/adc-phone.png` });
+  }
+  if (!b.ok) console.log(`  ${JSON.stringify(b.b)?.slice(0, 400)}`);
+  ok(fits, 'phone 390×844: the ADC test draws without sideways overflow');
+  ok(ph.rec.errors.length === 0, 'phone: no page errors', ph.rec.errors.join(' | '));
+  await ph.context.close();
+}

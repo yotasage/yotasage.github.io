@@ -7,6 +7,8 @@
 import { limitsOf } from './stageEdit';
 import { useI18n } from '../../lib/ui/i18n';
 import DockCodes from './DockCodes';
+import AdcCodes from './AdcCodes';
+import type { AdcShown } from './adcView';
 import DockVisits from './DockVisits';
 import HintList from './HintList';
 import { DockLevels, DockRuns } from './DockRuns';
@@ -53,6 +55,9 @@ export interface DockProps {
   sources: readonly ResultSource[];
   source: ResultSource | null;
   onSource(id: string): void;
+  /** L11b: the logs in an ADC mode, and the one the Codes tab shows (null: a DAC source). */
+  adcAll?: readonly AdcShown[];
+  adcCodes?: AdcShown | null;
 }
 
 function Tables({ x, tab, log, onLog, timed, pick, onPick, onShow }: DockProps) {
@@ -110,7 +115,12 @@ export default function InlDock(props: DockProps) {
             )}
           </>
         ) : tab === 'codes' ? (
-          <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} limits={limitsOf(x.edit.stages)} />
+          props.adcCodes ? (
+            <AdcCodes shown={props.adcCodes} adcAll={props.adcAll ?? []} sources={props.sources} onSource={props.onSource} pick={props.pick} onPick={props.onPick} />
+          ) : (
+            <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} limits={limitsOf(x.edit.stages)}
+              more={(props.adcAll ?? []).map((a) => ({ id: a.id, label: t('inl.adc.source', { name: a.name }) }))} />
+          )
         ) : (
           <Tables {...props} />
         )}
