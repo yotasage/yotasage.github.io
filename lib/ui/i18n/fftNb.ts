@@ -10,9 +10,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.subtitle':
     'Analyser bølgeformer lokalt i nettleseren med konvensjonsmerkede ADC-/RF-nøkkeltall, koherenssjekker og publikasjonsklare Matplotlib-plott.',
 
-  'fft.ws.analyzer': 'Analysator',
   'fft.ws.theory': 'Teori',
-  'fft.ws.examples': 'Eksempler',
   'fft.lazy.loading': 'Laster…',
 
   'fft.received': 'Fra plotteren: {trace}, {range} ({from} til {to}), {what}',
@@ -249,4 +247,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.theory.s4Title': '4. Ikke-uniforme SPICE-tidsnett og resampling',
   'fft.theory.s4Body': 'Transientsimulatorer bruker variable tidssteg. Analysatoren klassifiserer tidskolonnen automatisk og resampler til et uniformt tidsnett med lineær eller kubisk spline-interpolasjon og viser estimert feilgrense i dB under signalet.',
   'fft.theory.refsTitle': 'Referanser',
+  'fft.theory.wide': 'Full bredde',
+  'fft.theory.narrow': 'Tilbake til sidepanel',
+  'fft.theory.close': 'Lukk Teori',
 };

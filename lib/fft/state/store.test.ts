@@ -66,7 +66,7 @@ function randomAction(r: () => number, doc: FftDoc): FftAction {
     case 7:
       return { type: 'view', tab: 'spectrum', limits: r() < 0.5 ? null : { x: [0, 1 + r()], y: null } };
     case 8:
-      return { type: 'ui', patch: { workspace: pick(['analyzer', 'theory'] as const) } };
+      return { type: 'ui', patch: { workspace: 'analyzer', panels: { setup: r() < 0.5 } } };
     case 9:
       return { type: 'followBack', field: pick(['fs', 'n'] as const) };
     default:

@@ -81,6 +81,22 @@ describe('settings link v2 (P27)', () => {
     assert.equal(plain.plot.compare, undefined, 'an older link leaves the toggle as it is');
   });
 
+  it('maps a link naming the old Examples or Theory workspace to the Analyzer, Theory with its panel (U1c-3b, D22)', () => {
+    const enc = (o: unknown) => `#s=${Buffer.from(JSON.stringify(o)).toString('base64url')}`;
+    for (const ws of ['examples', 'theory']) {
+      const old = decodeLink(enc({ v: 2, setup: { n: 4096 }, workspace: ws }));
+      assert.ok(old, `${ws}: read without error`);
+      assert.deepEqual(old.problems, [], ws);
+      assert.equal(old.setup.n, 4096, `${ws}: the setup kept`);
+      assert.equal(old.openTheory, ws === 'theory' ? true : undefined, ws);
+      assert.equal(old.openCompare, undefined, ws);
+      assert.equal(old.plot.compare, undefined, `${ws}: the overlays left as they are`);
+    }
+    const back = decodeLink(encodeLink(edited().history.present).hash);
+    assert.ok(back);
+    assert.equal(back.openTheory, undefined, 'a link written today opens no panel');
+  });
+
   it('names a built-in signal by its id', () => {
     let s = createFftState();
     s = reduceFft(s, { type: 'openDataset', meta: metaOf({ ...ds('p', 'ADC'), format: 'preset' }, 'preset', 'two-tone') });

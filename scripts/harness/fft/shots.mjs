@@ -36,8 +36,8 @@ const LANES = [
 
 // Words of the tabs the states click, per language (lib/ui/i18n/fft.ts).
 const WORDS = {
-  en: { analyzer: 'Analyzer', theory: 'Theory', harmonics: 'Harmonics', window: 'Window', time: 'Time domain', intnoise: 'Int. noise' },
-  nb: { analyzer: 'Analysator', theory: 'Teori', harmonics: 'Harmoniske', window: 'Vindu', time: 'Tidsdomene', intnoise: 'Int. støy' },
+  en: { analyzer: 'Analyzer', harmonics: 'Harmonics', window: 'Window', time: 'Time domain', intnoise: 'Int. noise' },
+  nb: { analyzer: 'Analysator', harmonics: 'Harmoniske', window: 'Vindu', time: 'Tidsdomene', intnoise: 'Int. støy' },
 };
 
 // --- page helpers ---------------------------------------------------------------------------------------------------
@@ -176,7 +176,15 @@ const STATES = {
     },
   },
   'export-dialog': { later: 'E1', how: 'the Export dialog with its live preview: not built; today export is three rows of buttons (P4)' },
-  theory: { how: 'workspace Theory', run: (page, w) => tab(page, w.theory) },
+  theory: {
+    how: 'the Theory panel (U1c-3b) opened from the "i" of SNDR in Results, over the Results pane',
+    run: async (page) => {
+      await jsClick(page, '[data-testid=fft-results-list] [data-metric="M-SNDR"] [data-part=label] button');
+      await page.waitForSelector('[data-testid=fft-theory-content] .katex', { timeout: 30_000 });
+      await frames(page, 4);
+      return 'Theory panel at SNDR';
+    },
+  },
 };
 const NAMES = Object.keys(STATES);
 const BUILT = NAMES.filter((s) => !STATES[s].later);

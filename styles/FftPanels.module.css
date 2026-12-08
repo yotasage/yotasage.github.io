@@ -313,7 +313,10 @@
 }
 
 /* The plotter's PlSelect, as wide as its value, at the toolbar's height. */
-.compact {
+/* Over PlSelect's own `.wrap { width: 100% }`: two classes, so it holds whatever order the CSS chunks load in
+   (U1c-3b: with the title bar's PillTabs gone the chunks' order changed and the lists took the whole row). */
+.bar .compact,
+.compact.compact {
   width: auto;
   flex: 0 0 auto;
 }

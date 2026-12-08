@@ -28,7 +28,8 @@ const cmpState = (page) => page.evaluate(() => {
   return {
     tab: document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab ?? '',
     dockOpen: document.querySelector('[data-testid=fft-shell]')?.hasAttribute('data-dock-open') ?? false,
-    workspace: document.querySelector('[data-testid=fft-shell]')?.dataset.workspace ?? '',
+    // U1c-3b: the Analyzer is the only workspace (the shell has no data-workspace); its toolbar row says it is shown.
+    workspace: document.querySelector('[data-testid=fft-toolbar-row]') ? 'analyzer' : '',
     on: c ? c.dataset.on === '1' : null,
     toggle: document.querySelector('[data-testid=fft-compare-overlay]')?.checked ?? null,
     rows,

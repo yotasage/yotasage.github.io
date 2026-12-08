@@ -9,8 +9,10 @@
 // duplicate: the known ones are XFAIL rows naming their finding (P1, P2, P59; U4 gives each its one home), any other
 // is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
 // header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
-// presets are also counted over the Analyzer and the Examples workspace (P3; U1c-3b gives them one home). U1c-3a: the
-// Compare dock tab is walked like the others (with a second dataset open it holds each row's remove button too, P60).
+// presets are also counted over the Analyzer and the Compare dock tab (P3: U1c-3b gave them one home, the Datasets
+// section, when the Examples workspace went). U1c-3a: the Compare dock tab is walked like the others (with a second
+// dataset open it holds each row's remove button too, P60). U1c-3b: the Theory panel is walked (opened from the title
+// bar); its citations and reference links are the text's, not controls, and are left out.
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
@@ -41,13 +43,14 @@ const KNOWN = [
 function controlsInPage() {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-compare': 'Dock: Compare' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-compare': 'Dock: Compare', 'fft-theory': 'Theory panel' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
   const out = [];
   for (const e of shell.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=tab], [role=combobox], [role=switch], [role=checkbox], [role=slider], [role=radio]')) {
     if (e.closest('[role=listbox]') || e.type === 'file' || !vis(e)) continue; // a list's options; the file input is opened by its drop zone
+    if (e.closest('[data-testid=fft-theory-content]')) continue; // the Theory text's citations and reference links (U1c-3b)
     let key = e.dataset.testid || e.id || '';
     if (key === 'fft-dataset-name') key += ` "${e.title}"`;
     if (!key) {
@@ -149,6 +152,12 @@ async function walk(page) {
     await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, d), 3000);
     await take(`dock ${d}`);
   }
+  // U1c-3b: the Theory panel, opened from the title bar (a metric's "i" opens the same panel).
+  await page.locator('[data-testid=fft-theory-open]').click();
+  await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
+  await take('Theory panel');
+  await page.keyboard.press('Escape');
+  await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-theory]')), 3000);
   for (const [id, value, what] of CONDITIONS) {
     await pick(page, id, value);
     await idle(page);
@@ -179,6 +188,9 @@ async function reach(page, controls, seen) {
   for (const d of DOCK_TABS) openers.push([`fft-status-tab-${d}`, (p) => p.locator(`[data-testid=fft-status-tab-${d}]`).click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
   // Paste data sits in Datasets: open that section first if it is closed (its header is then the opening click).
   openers.push(['Paste data', async (p) => { await expandSections(p); await p.getByRole('button', { name: 'Paste data', exact: true }).click(); }, (p) => p.getByRole('button', { name: 'Paste data', exact: true }).click()]);
+  // U1c-3b: the Theory panel's own buttons, from the title bar's Theory button.
+  openers.push(['fft-theory-open', async (p) => { await p.locator('[data-testid=fft-theory-open]').click(); await p.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 }); },
+    (p) => p.locator('[data-testid=fft-theory-close]').click()]);
   for (const v of VIEWS.slice(1)) openers.push([`fft-plot-tab-${v}`, (p) => p.locator(`[data-testid=fft-plot-tab-${v}]`).click(), (p) => p.locator('[data-testid=fft-plot-tab-spectrum]').click()]);
   for (const [name, open, close] of openers) {
     await open(page);
@@ -242,17 +254,16 @@ export async function runOneHome(browser, base) {
     check(A, 'every setting reachable on a first visit: visible at once or after one opening click (a section, a menu, the dock, Paste data, a view)',
       missing.length === 0, missing.length ? `not reached: ${missing.map((k) => `${k} (seen in ${seen.get(k)})`).join('; ')}` : Object.entries(by).map(([w, n]) => `${w} ${n}`).join(', '));
 
-    // 3. The presets over the workspaces (P3: the Datasets section and Examples; Compare's "+" chips went in U1c-3a, so the
-    // Compare dock tab is counted too).
+    // 3. The presets (P3): U1c-3a took Compare's "+" chips away and U1c-3b the Examples workspace, so the Datasets section
+    // is their one home; the Compare dock tab is counted too (its rows name the open datasets, not the presets).
     const label = 'SPICE Var-Step';
     // The Compare dock tab is counted inside the dock only (the Datasets section stays beside it).
     let scope = 'body';
     const count = async () => page.evaluate(([l, sc]) => [...document.querySelector(sc).querySelectorAll('button, [role=button]')].filter((b) => b.getClientRects().length && b.textContent.replace(/^\+\s*/, '').includes(l)).length, [label, scope]);
     let n = 0;
     const where = [];
-    for (const ws of ['Analyzer', 'Compare dock tab', 'Examples']) {
+    for (const ws of ['Analyzer', 'Compare dock tab']) {
       if (ws === 'Compare dock tab') await page.locator('[data-testid=fft-status-tab-compare], [data-testid=fft-dock-tab-compare]:visible').first().click();
-      else await page.locator('[data-testid=fft-title-bar]').getByRole('tab', { name: ws, exact: true }).click();
       await page.waitForTimeout(400);
       if (ws === 'Analyzer') await expandSections(page);
       scope = ws === 'Compare dock tab' ? '[data-testid=fft-dock]' : 'body';
@@ -260,7 +271,9 @@ export async function runOneHome(browser, base) {
       if (c) where.push(`${ws} ×${c}`);
       n += c || 0;
     }
-    check(A, `one place: the example records (${label} as the sample)`, n === 1, where.join(', '), 'P3');
+    const tabs = await page.locator('[data-testid=fft-title-bar] [role=tab]').count();
+    check(A, `one place: the example records (${label} as the sample), the Datasets section; no workspace tabs in the title bar`, n === 1 && tabs === 0,
+      `${where.join(', ')}; ${tabs} title bar tabs`);
   } finally {
     await closeArea(A, context, page);
   }

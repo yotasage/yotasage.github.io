@@ -7,9 +7,7 @@ export const en = {
   'fft.subtitle':
     'Analyze waveforms locally in your browser with convention-tagged ADC/RF figures of merit, coherent sampling checks, and publication-ready Matplotlib-style plots.',
 
-  'fft.ws.analyzer': 'Analyzer',
   'fft.ws.theory': 'Theory',
-  'fft.ws.examples': 'Examples',
   'fft.lazy.loading': 'Loading…',
 
   'fft.received': 'From the Plotter: {trace}, {range} ({from} to {to}), {what}',
@@ -246,4 +244,7 @@ export const en = {
   'fft.theory.s4Title': '4. Non-Uniform SPICE Grids & Resampling Bounds',
   'fft.theory.s4Body': 'Transient circuit simulators output variable-timestep grids. The analyzer classifies the time column automatically and resamples onto a uniform grid using either linear interpolation or natural cubic splines, reporting the worst-case interpolation error bound in dB below the signal.',
   'fft.theory.refsTitle': 'References',
+  'fft.theory.wide': 'Full width',
+  'fft.theory.narrow': 'Back to a side panel',
+  'fft.theory.close': 'Close Theory',
 } as const;

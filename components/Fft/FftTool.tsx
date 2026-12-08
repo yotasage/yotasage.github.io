@@ -2,12 +2,14 @@
 // (P48): the samples, the start, opening data, the plotter's sends, the analysis, Snap and Coherent setup and the
 // saved setups are hooks and components of their own (./useFft*.ts, ./useCoherent.tsx, ./useSavedSetups.ts); this
 // file reads only the datasets and the signal's kind from the store and holds the result and the notes. U1c-3a (D22):
-// Compare is the dock's Compare tab and overlays on the one plot, no longer a workspace.
+// Compare is the dock's Compare tab and overlays on the one plot, no longer a workspace. U1c-3b (D22): the examples are
+// in the Datasets section only and Theory is a panel over the Results pane (TheoryDrawer), opened from the title bar and
+// from each metric's "i"; the Analyzer is the only workspace.
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
-import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
-import { defaultDoc, type FftWorkspace } from '../../lib/fft/state/doc';
+import { generateBuiltinPreset } from '../../lib/fft/data/presets';
+import { defaultDoc } from '../../lib/fft/state/doc';
 import { applyDocAction, createFftState, createFftStore, type FftState } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { analysisSummary } from '../../lib/fft/layout';
@@ -17,8 +19,7 @@ import { FftStoreContext } from './fftStore';
 import { CompareSlot, Note, PlotSlot } from './slots';
 import { presetMeta, useKeptFiles } from './session';
 import { useI18n } from '../../lib/ui/i18n';
-import type { ExampleCardItem } from '../UI/ExamplesGallery';
-import { ExamplesGallery, TheoryWorkspace } from './lazy';
+import TheoryDrawer from './TheoryDrawer';
 import { FftWaitBar } from './FftWait';
 import FftShell from './FftShell';
 import { LostNotice } from './FftNotes';
@@ -32,11 +33,8 @@ import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
 import styles from '../../styles/Fft.module.css';
 
-export type FftWorkspaceId = FftWorkspace;
-
 export interface FftToolProps {
-  workspace: FftWorkspaceId;
-  onWorkspaceChange: (ws: FftWorkspaceId) => void;
+  /** For the Theory panel's citations (getStaticProps, pages/fft/main.tsx). */
   references: BibEntry[];
 }
 
@@ -45,10 +43,11 @@ function initialState(ds: ParsedDataset): FftState {
   return createFftState({ doc: applyDocAction(defaultDoc(), { type: 'openDataset', meta: presetMeta(ds, 'adc-12bit') }) });
 }
 
+const NO_METRICS: AnalysisResult['metrics'] = [];
 const selectKind = (s: FftState) => s.history.present.signal.kind;
 const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
 
-export default function FftTool({ workspace, onWorkspaceChange, references }: FftToolProps) {
+export default function FftTool({ references }: FftToolProps) {
   const { t } = useI18n();
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
   const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
@@ -57,11 +56,28 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
   // U1c-3a: the dock as the shell last gave it, so an old session or link in Compare opens its tab.
   const dockRef = useRef<DockHost | undefined>(undefined);
   const onOpenCompare = useCallback(() => dockRef.current?.show('compare'), []);
+  // U1c-3b: the Theory panel (null while closed): the metric whose part it shows (or null, the top) and a count that
+  // changes on every opening; what opened it gets the focus back when it closes.
+  const [theory, setTheory] = useState<{ at: string | null; nonce: number } | null>(null);
+  const [theoryWide, setTheoryWide] = useState(false);
+  const theoryOpener = useRef<HTMLElement | null>(null);
+  const theoryCount = useRef(0);
+  const openTheory = useCallback((at: string | null, opener: HTMLElement | null) => {
+    theoryOpener.current = opener;
+    setTheory({ at, nonce: ++theoryCount.current });
+  }, []);
+  const closeTheory = useCallback(() => {
+    setTheory(null);
+    const o = theoryOpener.current;
+    theoryOpener.current = null;
+    if (o?.isConnected) o.focus();
+  }, []);
+  const onOpenTheory = useCallback(() => openTheory(null, null), [openTheory]);
   const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store, initialDs);
   const { kv, remember, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
   const presets = useSavedSetups(store, t);
   const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote } = useFftSession({
-    store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, onOpenCompare, t,
+    store, dataRef, bump, initialDs, kv, setStorageFull, onOpenCompare, onOpenTheory, t,
   });
   const open = useFftOpen({ store, dataRef, keep, remember, restored, t });
   const { received, sends } = useFftReceive({ store, restored, listNow, keep, remember, setParseError: open.setParseError, t });
@@ -77,7 +93,7 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
   const activeId = activeDs?.id ?? null;
   // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
   const [compareSeen, setCompareSeen] = useState(false);
-  const compare = useCompareResults(workspace === 'analyzer' && (compareOn || compareSeen), datasets, compareIds, activeId, result);
+  const compare = useCompareResults(compareOn || compareSeen, datasets, compareIds, activeId, result);
   const { lost, setLost } = useWorkerLost(store, listNow, keep);
 
   const dismiss = t('fft.wait.dismiss');
@@ -103,13 +119,11 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
     <FftStoreContext.Provider value={store}>
     <AnalysisRunner store={store} dataset={activeDs} ready={ready} columnsRef={plotColsRef} onResult={setResult} onAnalysing={setAnalysing} />
     <FftShell
-      workspace={workspace}
-      onWorkspaceChange={onWorkspaceChange}
       dataset={activeDs?.name}
       data={shellData}
       onPointerDownCapture={coh.onPointerDownCapture}
       summary={result ? analysisSummary(result.conditions, result.tone, t as (k: string, p?: Record<string, string | number>) => string) : null}
-      received={workspace === 'analyzer' ? received : null}
+      received={received}
       saved={saved}
       notes={
         <>
@@ -133,7 +147,7 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
       }
       overlays={
         <>
-          {coh.coherentOpen && activeDs && result && workspace === 'analyzer' && (
+          {coh.coherentOpen && activeDs && result && (
             <CoherentOverlay
               store={store}
               dataset={activeDs}
@@ -189,33 +203,25 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
             onDeleteUserPreset={presets.onDeleteUserPreset}
             dock={hosts.dock}
             onOpenCoherent={coh.openCoherent}
+            onInfo={openTheory}
           />
         ) : null,
         };
       }}
-      page={
-        workspace === 'examples' ? (
-          <ExamplesGallery<BuiltinPresetId>
-            title={t('ex.fft.title')}
-            subtitle={t('ex.fft.lead')}
-            items={BUILTIN_PRESETS.map(
-              (p): ExampleCardItem<BuiltinPresetId> => ({
-                id: p.id,
-                tag: p.badge,
-                code: p.id,
-                title: p.label,
-                description: p.summary,
-              }),
-            )}
-            defaultActionLabel={t('ex.fft.action')}
-            onSelect={(id) => {
-              open.onLoadPreset(id);
-              onWorkspaceChange('analyzer');
-            }}
+      theoryOpen={theory !== null}
+      onTheory={(opener) => (theory ? closeTheory() : openTheory(null, opener))}
+      panel={
+        theory && (
+          <TheoryDrawer
+            references={references}
+            metrics={result?.metrics ?? NO_METRICS}
+            at={theory.at}
+            nonce={theory.nonce}
+            wide={theoryWide}
+            onWide={setTheoryWide}
+            onClose={closeTheory}
           />
-        ) : workspace === 'theory' ? (
-          <TheoryWorkspace references={references} />
-        ) : null
+        )
       }
     />
     </FftStoreContext.Provider>

@@ -1,6 +1,8 @@
 // U1c-2a: the Datasets section: open files (drop or click; the formats line), paste, each failed read with its fixes
 // (A3, P23), the starter waveforms, the open datasets (choose, remove; the last one stays) with the active one's read
 // notes. U1c-3a: an opened dataset is a Compare row; whether it is shown on the plot is chosen in the Compare dock tab.
+// U1c-3b (D22, P3): the starter waveforms are the examples' one home (the Examples workspace went), each described in
+// its tooltip; X1's start screen adds their pictures.
 import { useRef, useState, type DragEvent } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
@@ -155,6 +157,7 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
             key={p.id}
             type="button"
             title={p.summary}
+            data-testid={`fft-example-${p.id}`}
             aria-pressed={activePresetId === p.id}
             className={`${s.preset} ${activePresetId === p.id ? s.presetOn : ''}`}
             onClick={() => onLoadPreset(p.id)}

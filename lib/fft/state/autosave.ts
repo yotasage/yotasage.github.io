@@ -107,6 +107,8 @@ export interface Restored {
   problems: string[];
   /** U1c-3a: saved in the old Compare workspace; the page opens the Compare dock tab (the overlays are on). */
   openCompare?: true;
+  /** U1c-3b: saved in the old Theory workspace; the page opens the Theory panel. */
+  openTheory?: true;
 }
 
 /**
@@ -150,5 +152,5 @@ export async function restoreSession(
       doc: { ...checked.doc, datasets: { list, activeId, compareIds: d.compareIds.filter((id) => !gone.has(id)) } },
     });
   }
-  return { ok: true, restored: { state, datasets, presets, lost, problems: checked.problems, ...(checked.openCompare ? { openCompare: true as const } : {}) } };
+  return { ok: true, restored: { state, datasets, presets, lost, problems: checked.problems, ...(checked.openCompare ? { openCompare: true as const } : {}), ...(checked.openTheory ? { openTheory: true as const } : {}) } };
 }

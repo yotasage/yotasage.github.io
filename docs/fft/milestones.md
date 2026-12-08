@@ -205,7 +205,7 @@ the four workspaces merged (D22); Compare's empty half gone (P45). Split in thre
   toggle and the rows are document state (one undo entry each, kept by the autosave and the link); the title bar's
   Compare tab and Compare's "+ preset" chips are gone (P3); an old session or link in Compare opens the Analyzer with
   the tab and the overlays on; area `compare` of `npm run ui`. Each other dataset keeps its own defaults (N2, P44).
-- **U1c-3b: Examples and Theory**: the Examples workspace's presets with one home (the Datasets section; X1 later
+- **U1c-3b: Examples and Theory** (done, [notes-U1c-3b.md](notes-U1c-3b.md); U1c done): the Examples workspace's presets with one home (the Datasets section; X1 later
   builds the start screen with thumbnails), Theory as a panel opened from each number's "i" and kept readable as a
   page section, the workspace tabs gone, and the shots in all themes. P3's onehome row then XPASSes.
 

@@ -57,7 +57,7 @@ function richState(): FftState {
   s = reduceFft(s, { type: 'compare', ids: ['f1', 'f2'] });
   s = reduceFft(s, { type: 'view', tab: 'spectrum', limits: { x: [10, 2000], y: [-140, 0] } });
   s = reduceFft(s, { type: 'plot', patch: { compare: true } });
-  s = reduceFft(s, { type: 'ui', patch: { workspace: 'theory', panels: { setup: true, results: false } } });
+  s = reduceFft(s, { type: 'ui', patch: { workspace: 'analyzer', panels: { setup: true, results: false } } });
   return s;
 }
 
@@ -96,6 +96,31 @@ describe('session JSON (D21)', () => {
     assert.ok(plain.ok);
     assert.equal(plain.openCompare, undefined, 'a session saved elsewhere opens nothing');
     assert.equal(plain.doc.plot.compare, false);
+  });
+
+  it('reads sessions saved in the old Examples and Theory workspaces as the Analyzer, Theory with its panel (U1c-3b, D22)', async () => {
+    const s = reduceFft(richState(), { type: 'plot', patch: { compare: false } });
+    for (const ws of ['examples', 'theory']) {
+      const old = JSON.parse(serializeSession(s)) as { ui: { workspace: string } };
+      old.ui.workspace = ws;
+      const back = parseSession(JSON.stringify(old));
+      assert.ok(back.ok, ws);
+      assert.deepEqual(back.problems, [], `${ws}: nothing dropped`);
+      assert.equal(back.ui.workspace, 'analyzer', ws);
+      assert.equal(back.openTheory, ws === 'theory' ? true : undefined, ws);
+      assert.equal(back.openCompare, undefined, ws);
+      assert.equal(back.doc.plot.compare, false, `${ws}: the overlays as they were`);
+      assert.deepEqual(back.doc, s.history.present, `${ws}: the document as saved`);
+      const storage = memoryStorage();
+      storage.setItem(FFT_STORAGE_KEYS.session, JSON.stringify(old));
+      const r = await restoreSession(storage, null);
+      assert.ok(r.ok, ws);
+      assert.equal(r.restored.openTheory, ws === 'theory' ? true : undefined, ws);
+      assert.equal(r.restored.state.ui.workspace, 'analyzer', ws);
+    }
+    const plain = parseSession(serializeSession(s));
+    assert.ok(plain.ok);
+    assert.equal(plain.openTheory, undefined, 'a session saved in the Analyzer opens no panel');
   });
 
   it('refuses a wrong format, version, size or text, with the reason', () => {

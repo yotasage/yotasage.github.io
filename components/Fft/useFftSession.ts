@@ -3,7 +3,6 @@
 // address: P51), then the autosave on with `flush` on `pagehide`; the analysis, opened files and sends wait for this.
 import { useEffect, useMemo, useState } from 'react';
 import type { ParsedDataset } from '../../lib/fft/types';
-import type { FftWorkspace } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
 import type { FftKv } from '../../lib/fft/state/storage';
 import { parseSimSetupQuery } from '../../lib/fft/state/settings';
@@ -23,19 +22,20 @@ export interface FftSessionDeps {
   initialDs: ParsedDataset;
   kv: () => { ready: Promise<FftKv | null> };
   setStorageFull: (full: boolean) => void;
-  workspace: FftWorkspace;
-  onWorkspaceChange: (ws: FftWorkspace) => void;
   /** U1c-3a: a session or link saved in the old Compare workspace opens the Compare dock tab (the overlays are on). */
   onOpenCompare: () => void;
+  /** U1c-3b: a session or link saved in the old Theory workspace opens the Theory panel. */
+  onOpenTheory: () => void;
   t: TFunc;
 }
 
 /**
  * `ready` (state) and `restored` (a promise resolved at the same moment) once the session, the link and the bridge
  * are in; the notes on the restored session and the link; `saved`, the autosave's state for the status line (a signal
- * read there without re-rendering the page). Also keeps the store's workspace in step with the page's tabs.
+ * read there without re-rendering the page). U1c-3b (D22): the Analyzer is the only workspace; an old session or link
+ * that names Compare or Theory opens the Compare dock tab or the Theory panel.
  */
-export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, onOpenCompare, t }: FftSessionDeps) {
+export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageFull, onOpenCompare, onOpenTheory, t }: FftSessionDeps) {
   const dispatch = store.dispatch;
   const [sessionNote, setSessionNote] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
@@ -55,8 +55,8 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
       dispatch({ type: 'load', doc: restoredDoc(r, dataRef.current, initialDs), view: r.state.view, ui: r.state.ui });
       bump();
       setSessionNote(restoredNote(r, t));
-      if (r.state.ui.workspace !== 'analyzer') onWorkspaceChange(r.state.ui.workspace);
       if (r.openCompare) onOpenCompare();
+      if (r.openTheory) onOpenTheory();
     };
     const takeLink = () => {
       const link = decodeLink(window.location.hash);
@@ -67,6 +67,7 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
         bump();
         setLinkNote(note);
         if (link.openCompare) onOpenCompare();
+        if (link.openTheory) onOpenTheory();
       }
       if (q.fs || q.f0 || q.n) {
         const cur = store.getState().history.present.setup;
@@ -112,11 +113,6 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The workspace is the page's (ToolHeader's tabs); the store keeps it for the session.
-  useEffect(() => {
-    dispatch({ type: 'ui', patch: { workspace } });
-  }, [dispatch, workspace]);
 
   return { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote };
 }

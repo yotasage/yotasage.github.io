@@ -1,9 +1,9 @@
 // FFT U1c-2b: Results as one narrow list of rows (label, value, unit; design.md §3): the headline figures (the tiles
 // that sat above the plot, with their sub-lines and the coherence line that opens Coherent setup), then every figure of
-// merit with its "i" button, at the values and precision the analysis formatted. Fits 200 px in English and Norwegian:
+// merit with its "i" button (U1c-3b: it opens the Theory panel at the metric's part), at the values and precision the analysis formatted. Fits 200 px in English and Norwegian:
 // a label wraps at its spaces, a value that does not fit beside it goes under it, nothing is cut.
 import type { ReactNode } from 'react';
-import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
+import type { AnalysisResult } from '../../lib/fft/types';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
@@ -11,7 +11,8 @@ import r from '../../styles/FftPanels.module.css';
 
 export interface ResultsListProps {
   result: AnalysisResult;
-  onInfo: (m: MetricValue) => void;
+  /** U1c-3b: a metric's "i": the Theory panel opens at its part; `opener` gets the focus back when it closes. */
+  onInfo: (metricId: string, opener: HTMLElement) => void;
   /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
   onOpenCoherent?: () => void;
 }
@@ -23,7 +24,7 @@ function Row({ id, label, value, unit, sub, info, title, children }: {
   value: string;
   unit?: string;
   sub?: string;
-  info?: () => void;
+  info?: (opener: HTMLElement) => void;
   children?: ReactNode;
 }) {
   return (
@@ -31,7 +32,7 @@ function Row({ id, label, value, unit, sub, info, title, children }: {
       <span className={r.label} data-part="label">
         {label}
         {info && (
-          <button type="button" className={styles.infoBtn} aria-label={`Formula and convention for ${label}`} onClick={info}>
+          <button type="button" className={styles.infoBtn} aria-label={`Formula and convention for ${label}`} aria-haspopup="dialog" onClick={(e) => info(e.currentTarget)}>
             i
           </button>
         )}
@@ -89,7 +90,7 @@ export default function ResultsList({ result, onInfo, onOpenCoherent }: ResultsL
       <h3 className={r.secHead}>{t('fft.results.all')}</h3>
       <ul className={r.list} aria-label={t('fft.results.all')}>
         {result.metrics.map((m) => (
-          <Row key={m.id} id={m.id} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={m.convention} info={() => onInfo(m)} />
+          <Row key={m.id} id={m.id} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={m.convention} info={(el) => onInfo(m.id, el)} />
         ))}
       </ul>
     </div>

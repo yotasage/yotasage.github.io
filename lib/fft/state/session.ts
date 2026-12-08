@@ -3,7 +3,7 @@
 // version or size refuses the record with a reason, and every field that could not be used is dropped and named.
 
 import { checkSetup, parseGuardedJson } from './settings';
-import { LEGACY_COMPARE_WORKSPACE, isRecord, sanitizeDoc, sanitizeUi, sanitizeView, type FftDoc, type FftUi, type FftView } from './doc';
+import { isRecord, legacyWorkspace, sanitizeDoc, sanitizeUi, sanitizeView, type FftDoc, type FftUi, type FftView } from './doc';
 import type { FftState } from './store';
 
 /** The tool's `localStorage` keys (all `ys.fft.*`). */
@@ -29,8 +29,9 @@ export interface SessionRecord {
 export type SessionRefusal = 'empty' | 'size' | 'json' | 'format' | 'version';
 
 export type CheckedSession =
-  /** `openCompare`: a session saved in the old Compare workspace (U1c-3a): the page opens the Compare dock tab. */
-  | { ok: true; doc: FftDoc; view: FftView; ui: FftUi; savedAt: string; problems: string[]; openCompare?: true }
+  /** `openCompare`: a session saved in the old Compare workspace (U1c-3a): the page opens the Compare dock tab.
+   *  `openTheory`: saved in the old Theory workspace (U1c-3b): the page opens the Theory panel. */
+  | { ok: true; doc: FftDoc; view: FftView; ui: FftUi; savedAt: string; problems: string[]; openCompare?: true; openTheory?: true }
   | { ok: false; reason: SessionRefusal };
 
 export function sessionOf(state: FftState, now: Date = new Date()): SessionRecord {
@@ -64,10 +65,9 @@ export function checkSession(raw: unknown): CheckedSession {
   const view = sanitizeView(raw.view, problems);
   const ui = sanitizeUi(raw.ui, problems);
   const savedAt = typeof raw.savedAt === 'string' && raw.savedAt.length <= 40 ? raw.savedAt : '';
-  // U1c-3a (D22): the old Compare workspace is the Analyzer with the overlays on and the Compare dock tab open.
-  if (isRecord(raw.ui) && raw.ui.workspace === LEGACY_COMPARE_WORKSPACE) {
-    doc = { ...doc, plot: { ...doc.plot, compare: true } };
-    return { ok: true, doc, view, ui, savedAt, problems, openCompare: true };
-  }
-  return { ok: true, doc, view, ui, savedAt, problems };
+  // U1c-3a, U1c-3b (D22): the old workspaces are the Analyzer: Compare with the overlays on and the Compare dock tab
+  // open, Theory with the Theory panel open, Examples as it is.
+  const old = legacyWorkspace(isRecord(raw.ui) ? raw.ui.workspace : undefined);
+  if (old.openCompare) doc = { ...doc, plot: { ...doc.plot, compare: true } };
+  return { ok: true, doc, view, ui, savedAt, problems, ...old };
 }

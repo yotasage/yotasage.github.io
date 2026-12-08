@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import type { PointerEventHandler, ReactNode } from 'react';
-import type { FftWorkspace } from '../../lib/fft/state/doc';
 import type { SaveState } from '../../lib/fft/state/autosave';
 import { FFT_SHELL } from '../../lib/fft/layout';
 import { useI18n } from '../../lib/ui/i18n';
@@ -42,8 +41,6 @@ export function createSignal<T>(value: T): Signal<T> {
 }
 
 export interface FftShellProps {
-  workspace: FftWorkspace;
-  onWorkspaceChange: (ws: FftWorkspace) => void;
   dataset?: string;
   /** The analysis shown as `data-*` on `fft-shell`, for the harnesses. */
   data: Record<string, string | number | undefined>;
@@ -54,8 +51,10 @@ export interface FftShellProps {
   overlays: ReactNode;
   /** The analyzer's regions, given the places for their parts once the shell has laid them out. */
   regions: (hosts: ShellHosts) => { left: ReactNode; stage: ReactNode; right: ReactNode };
-  /** Compare, Examples and Theory, as pages under the title bar until U1c-3 merges them. */
-  page: ReactNode;
+  /** U1c-3b (D22): the Theory panel, a drawer over the Results pane (null while closed), and the title bar's button. */
+  panel: ReactNode;
+  theoryOpen: boolean;
+  onTheory: (opener: HTMLElement) => void;
   summary: string | null;
   received: ReceivedNote | null;
   saved: Signal<SaveState | null>;
@@ -113,8 +112,7 @@ export default function FftShell(p: FftShellProps) {
     () => ({ toolbar: places.toolbar, readout: places.readout, exports: places.exports, dock: { el: places.dock, tab: dockTab, shown: dockShown, show: showDock } }),
     [places, dockTab, dockShown, showDock],
   );
-  const analyzer = p.workspace === 'analyzer';
-  const r = analyzer ? p.regions(hosts) : null;
+  const r = p.regions(hosts);
   const dataAttrs = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [`data-${k}`, v]));
 
   const toggle = (pane: 'left' | 'right' | 'dock', open: boolean, show: string, hide: string, icon: ReactNode) => (
@@ -139,69 +137,61 @@ export default function FftShell(p: FftShellProps) {
       style={L.style}
       data-testid="fft-shell"
       data-mode={L.mode}
-      data-workspace={p.workspace}
       data-left-open={leftCollapsed ? undefined : ''}
       data-right-open={rightCollapsed ? undefined : ''}
       data-dock-open={L.dockOpen ? '' : undefined}
       onPointerDownCapture={p.onPointerDownCapture}
       {...dataAttrs}
     >
-      <FftTitleBar workspace={p.workspace} onWorkspaceChange={p.onWorkspaceChange} dataset={p.dataset} />
+      <FftTitleBar dataset={p.dataset} theoryOpen={p.theoryOpen} onTheory={p.onTheory} />
       <div className={shell.notes}>{p.notes}</div>
-      {analyzer ? (
-        <>
-          <div className={shell.toolbarRow} data-testid="fft-toolbar-row" role="region" aria-label={t('fft.shell.toolbar')}>
-            {toggle('left', !leftCollapsed, t('fft.shell.showLeft'), t('fft.shell.hideLeft'), <IconPanelLeft />)}
-            <div ref={refs.toolbar} className={shell.toolbarPlot} />
-            <div ref={refs.exports} className={shell.toolbarExports} role="group" aria-label={t('fft.shell.exports')} />
-            <UndoRedo />
-            {toggle('right', !rightCollapsed, t('fft.shell.showRight'), t('fft.shell.hideRight'), <IconPanelRight />)}
+      <div className={shell.toolbarRow} data-testid="fft-toolbar-row" role="region" aria-label={t('fft.shell.toolbar')}>
+        {toggle('left', !leftCollapsed, t('fft.shell.showLeft'), t('fft.shell.hideLeft'), <IconPanelLeft />)}
+        <div ref={refs.toolbar} className={shell.toolbarPlot} />
+        <div ref={refs.exports} className={shell.toolbarExports} role="group" aria-label={t('fft.shell.exports')} />
+        <UndoRedo />
+        {toggle('right', !rightCollapsed, t('fft.shell.showRight'), t('fft.shell.hideRight'), <IconPanelRight />)}
+      </div>
+      <main id="main-content" ref={L.bodyRef} className={shell.body}>
+        <div className={shell.mainRow} data-testid="fft-stage-row">
+          <div id={FFT_SHELL.ids.left} className={shell.left} role="region" aria-label={t('fft.shell.left')} data-testid="fft-left-pane">
+            <div className={shell.paneBody}>{r.left}</div>
           </div>
-          <main id="main-content" ref={L.bodyRef} className={shell.body}>
-            <div className={shell.mainRow} data-testid="fft-stage-row">
-              <div id={FFT_SHELL.ids.left} className={shell.left} role="region" aria-label={t('fft.shell.left')} data-testid="fft-left-pane">
-                <div className={shell.paneBody}>{r?.left}</div>
-              </div>
-              <Splitter label={t('fft.shell.splitLeft')} props={L.splitter('left')} />
-              <div className={shell.stage} data-testid="fft-stage">{r?.stage}</div>
-              <Splitter label={t('fft.shell.splitRight')} props={L.splitter('right')} />
-              <div id={FFT_SHELL.ids.right} className={shell.right} role="region" aria-label={t('fft.shell.right')} data-testid="fft-right-pane">
-                <div className={shell.paneBody} data-testid="fft-results-pane">{r?.right}</div>
-              </div>
-            </div>
-            <Splitter label={t('fft.shell.splitDock')} props={L.splitter('dock')} />
-            <div id={FFT_SHELL.ids.dock} className={shell.dock} data-testid="fft-dock" data-tab={dockTab} role="region" aria-label={t('fft.shell.dock')}>
-              <DockTabStrip tab={dockTab} onTab={setDockTab} />
-              <div
-                id="fft-dock-panel"
-                ref={refs.dock}
-                className={shell.dockPanel}
-                role="tabpanel"
-                aria-labelledby={`fft-dock-tab-${dockTab}`}
-                data-testid="fft-dock-panel"
-                data-tab={dockTab}
-              />
-            </div>
-          </main>
-          <div className={shell.status} data-testid="fft-status-line" role="region" aria-label={t('fft.shell.status')}>
-            <span ref={refs.readout} className={shell.statusHint} data-testid="fft-status-hint" />
-            <StatusWait />
-            {p.received && <ReceivedStatus note={p.received} />}
-            {p.summary && (
-              <span className={shell.statusSummary} data-testid="fft-status-summary" title={p.summary}>
-                {p.summary}
-              </span>
-            )}
-            <SavedState saved={p.saved} />
-            {!L.dockOpen && L.mode !== 'phone' && <StatusDockTabs onOpen={showDock} />}
-            {toggle('dock', L.dockOpen, t('fft.shell.showDock'), t('fft.shell.hideDock'), L.dockOpen ? <IconDockDown /> : <IconDockUp />)}
+          <Splitter label={t('fft.shell.splitLeft')} props={L.splitter('left')} />
+          <div className={shell.stage} data-testid="fft-stage">{r.stage}</div>
+          <Splitter label={t('fft.shell.splitRight')} props={L.splitter('right')} />
+          <div id={FFT_SHELL.ids.right} className={shell.right} role="region" aria-label={t('fft.shell.right')} data-testid="fft-right-pane">
+            <div className={shell.paneBody} data-testid="fft-results-pane">{r.right}</div>
           </div>
-        </>
-      ) : (
-        <main id="main-content" className={shell.pageMain}>
-          {p.page}
-        </main>
-      )}
+          {p.panel}
+        </div>
+        <Splitter label={t('fft.shell.splitDock')} props={L.splitter('dock')} />
+        <div id={FFT_SHELL.ids.dock} className={shell.dock} data-testid="fft-dock" data-tab={dockTab} role="region" aria-label={t('fft.shell.dock')}>
+          <DockTabStrip tab={dockTab} onTab={setDockTab} />
+          <div
+            id="fft-dock-panel"
+            ref={refs.dock}
+            className={shell.dockPanel}
+            role="tabpanel"
+            aria-labelledby={`fft-dock-tab-${dockTab}`}
+            data-testid="fft-dock-panel"
+            data-tab={dockTab}
+          />
+        </div>
+      </main>
+      <div className={shell.status} data-testid="fft-status-line" role="region" aria-label={t('fft.shell.status')}>
+        <span ref={refs.readout} className={shell.statusHint} data-testid="fft-status-hint" />
+        <StatusWait />
+        {p.received && <ReceivedStatus note={p.received} />}
+        {p.summary && (
+          <span className={shell.statusSummary} data-testid="fft-status-summary" title={p.summary}>
+            {p.summary}
+          </span>
+        )}
+        <SavedState saved={p.saved} />
+        {!L.dockOpen && L.mode !== 'phone' && <StatusDockTabs onOpen={showDock} />}
+        {toggle('dock', L.dockOpen, t('fft.shell.showDock'), t('fft.shell.hideDock'), L.dockOpen ? <IconDockDown /> : <IconDockUp />)}
+      </div>
       {p.overlays}
     </div>
   );

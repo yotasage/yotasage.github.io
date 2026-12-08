@@ -1,7 +1,7 @@
 /**
  * The parts of the FFT tool that the first view does not draw (P2, as the plotter's P5), loaded on first use with
- * `next/dynamic`: the Compare dock tab, the Examples and Theory workspaces, the Coherent setup panel, the Window figures and
- * the KaTeX formula of a metric's info dialog. While a chunk arrives for more than 150 ms (the site's waits rule), a
+ * `next/dynamic`: the Compare dock tab, the Theory panel's content (U1c-3b), the Coherent setup panel, the Window
+ * figures. While a chunk arrives for more than 150 ms (the site's waits rule), a
  * small "Loading…" shows in its place.
  *
  * With "module": "node16", TypeScript takes the site's files for CommonJS and wants a file extension in `import()`
@@ -14,11 +14,9 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import type CompareDockComponent from './CompareDock';
-import type TheoryWorkspaceComponent from './TheoryWorkspace';
+import type TheoryPanelComponent from './TheoryPanel';
 import type CoherentSetupComponent from './CoherentSetup';
 import type WindowFiguresComponent from './WindowFigures';
-import type ExamplesGalleryComponent from '../UI/ExamplesGallery';
-import type KatexSpanComponent from '../KatexSpan';
 
 /** Shown in a part's place while its chunk arrives; nothing for the first 150 ms. */
 export function FftLazyLoading({ float = false }: { float?: boolean }) {
@@ -43,9 +41,9 @@ export const CompareDock = dynamic(
   { ssr: false, loading: () => <FftLazyLoading /> },
 );
 
-export const TheoryWorkspace = dynamic(
+export const TheoryPanel = dynamic(
   // @ts-expect-error TS2835, see above.
-  () => import('./TheoryWorkspace') as Promise<{ default: typeof TheoryWorkspaceComponent }>,
+  () => import('./TheoryPanel') as Promise<{ default: typeof TheoryPanelComponent }>,
   { ssr: false, loading: () => <FftLazyLoading /> },
 );
 
@@ -58,17 +56,5 @@ export const CoherentSetup = dynamic(
 export const WindowFigures = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./WindowFigures') as Promise<{ default: typeof WindowFiguresComponent }>,
-  { ssr: false, loading: () => <FftLazyLoading /> },
-);
-
-export const ExamplesGallery = dynamic(
-  // @ts-expect-error TS2835, see above.
-  () => import('../UI/ExamplesGallery') as Promise<{ default: typeof ExamplesGalleryComponent }>,
-  { ssr: false, loading: () => <FftLazyLoading /> },
-) as typeof ExamplesGalleryComponent;
-
-export const KatexSpan = dynamic(
-  // @ts-expect-error TS2835, see above.
-  () => import('../KatexSpan') as Promise<{ default: typeof KatexSpanComponent }>,
   { ssr: false, loading: () => <FftLazyLoading /> },
 );

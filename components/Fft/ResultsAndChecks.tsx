@@ -1,16 +1,14 @@
 // Results (U1c-2b): the figures as one narrow list (ResultsList) with the conditions line under it, the diagnostics
 // C1-C12, the results exports, the settings link and saved presets; the Harmonics table and the Spurs in the dock's
-// tabs (DockTables); a metric's KaTeX info dialog.
+// tabs (DockTables). U1c-3b: a metric's "i" opens the Theory panel at its part (the info dialog went).
 import { useState } from 'react';
-import { useDialogFocus } from './useDialogFocus';
-import { KatexSpan } from './lazy';
 import { into } from './portal';
 import ResultsList from './ResultsList';
 import DockTables from './DockTables';
 import type { DockHost } from './dock';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
-import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
+import type { AnalysisResult } from '../../lib/fft/types';
 import type * as ResultsExport from '../../lib/fft/export/results';
 import type { SavedUserPreset } from '../../lib/fft/state/settings';
 import { formatSi } from '../../lib/fft/metrics/analyze';
@@ -29,6 +27,8 @@ export interface ResultsAndChecksProps {
   dock?: DockHost;
   /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
   onOpenCoherent?: () => void;
+  /** U1c-3b: a metric's "i" opens the Theory panel at its part. */
+  onInfo: (metricId: string, opener: HTMLElement) => void;
 }
 
 /** The results' writers load at the first save (P2); TS2835 as in ./lazy.tsx. */
@@ -56,9 +56,9 @@ export default function ResultsAndChecks({
   onDeleteUserPreset,
   dock,
   onOpenCoherent,
+  onInfo,
 }: ResultsAndChecksProps) {
   const { t } = useI18n();
-  const [infoMetric, setInfoMetric] = useState<MetricValue | null>(null);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [presetName, setPresetName] = useState('');
 
@@ -87,7 +87,7 @@ export default function ResultsAndChecks({
   return (
     <>
       <section className={r.section} aria-label={t('fft.results.title')} data-testid="fft-results">
-        <ResultsList result={result} onInfo={setInfoMetric} onOpenCoherent={onOpenCoherent} />
+        <ResultsList result={result} onInfo={onInfo} onOpenCoherent={onOpenCoherent} />
         <p className={r.conditions} data-testid="fft-conditions">
           {result.datasetName} · N = {result.setup.n.toLocaleString()} · fs = {formatSi(result.setup.fs, 'Hz', 4)} · {result.resolvedWindow} (ENBW{' '}
           {result.windowMetrics.enbwBins.toFixed(3)} bins)
@@ -174,50 +174,6 @@ export default function ResultsAndChecks({
       </section>
 
       {tablesTab && into(dock?.el, <DockTables result={result} show={tablesTab} />)}
-
-      {infoMetric && <MetricInfoDialog metric={infoMetric} onClose={() => setInfoMetric(null)} />}
     </>
-  );
-}
-
-/** A metric's description, formula, convention and source (P39: takes the focus, keeps it inside, closes on Escape
- *  or the backdrop, and gives the focus back to its "i" button through useDialogFocus). */
-function MetricInfoDialog({ metric, onClose }: { metric: MetricValue; onClose: () => void }) {
-  const { t } = useI18n();
-  const { ref, onKeyDown } = useDialogFocus<HTMLDivElement>(onClose);
-  return (
-    <div className={styles.modalBackdrop} onClick={onClose}>
-      <div
-        ref={ref}
-        className={styles.modalCard}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="fft-metric-info-title"
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.cardHeader}>
-          <h3 id="fft-metric-info-title" className={styles.cardTitle}>{metric.label}</h3>
-          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={onClose}>
-            {t('fft.results.infoClose')}
-          </button>
-        </div>
-        <p className={styles.cardSub} style={{ fontSize: '0.84rem', color: 'var(--ds-ink)' }}>
-          {metric.description}
-        </p>
-        <div className={styles.formulaBox}>
-          <KatexSpan text={metric.formulaTex} displayMode />
-        </div>
-        <div className={styles.convCell}>
-          <strong>{t('fft.results.convention')}:</strong> {metric.convention}
-        </div>
-        {metric.referenceKey && (
-          <div className={styles.convCell} style={{ marginTop: 4 }}>
-            <strong>{t('fft.results.reference')}:</strong> {metric.referenceKey}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }

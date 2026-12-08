@@ -27,12 +27,6 @@
   min-width: 0;
 }
 
-.mainColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
 
 .card {
   background: var(--pl-panel);
@@ -42,21 +36,7 @@
   box-shadow: var(--pl-shadow-tab);
 }
 
-.cardHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
 
-.cardTitle {
-  font-size: 0.92rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  color: var(--pl-ink);
-  margin: 0;
-}
 
 .cardSub {
   font-size: 0.78rem;
@@ -398,29 +378,6 @@
   color: var(--pl-accent);
 }
 
-/* Metric info popover modal */
-.modalBackdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--pl-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 90;
-}
-
-.modalCard {
-  outline: none;
-  background: var(--pl-panel);
-  border: 1px solid var(--pl-line);
-  border-radius: 12px;
-  padding: 18px 20px;
-  max-width: 520px;
-  width: 100%;
-  box-shadow: var(--pl-shadow-dialog);
-}
-
 .formulaBox {
   margin: 10px 0;
   padding: 12px;
@@ -442,6 +399,26 @@
   color: var(--pl-ink);
 }
 
+.theoryMetric {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--pl-line);
+  scroll-margin-top: 8px;
+}
+
+.theoryMetric h3 {
+  font-size: 0.95rem;
+  margin: 0 0 6px;
+  color: var(--pl-ink);
+  outline: none;
+}
+
+.theoryMetric h3:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.theoryMetric p,
 .theorySection p {
   font-size: 0.87rem;
   line-height: 1.6;

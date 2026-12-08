@@ -16,22 +16,6 @@
   font-family: var(--pl-font);
 }
 
-/* Compare, Examples and Theory stay pages under the title bar (U1c-3 merges them). */
-.shell:not([data-workspace='analyzer']) {
-  height: auto;
-  min-height: 100dvh;
-  overflow: visible;
-}
-
-.pageMain {
-  width: 100%;
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: var(--pl-space-4) 20px 48px;
-  box-sizing: border-box;
-  outline: none;
-}
-
 /* ---- Title bar ---- */
 .titleBar {
   position: relative;
@@ -98,23 +82,6 @@
 .datasetName::before {
   content: '·';
   margin-right: var(--pl-space-2);
-}
-
-.titleTabs {
-  display: flex;
-  min-width: 0;
-  margin-left: var(--pl-space-2);
-}
-
-.titleTabs [role='tablist'] {
-  padding: 2px;
-  gap: 2px;
-}
-
-.titleTabs [role='tab'] {
-  min-height: 24px;
-  padding: 0 var(--pl-space-2);
-  font-size: var(--pl-text-s);
 }
 
 .titleRight {
@@ -507,6 +474,67 @@
   to { opacity: 1; }
 }
 
+/* ---- Theory panel (U1c-3b, D22): a drawer over the Results pane, opened from the title bar and each "i" ---- */
+.theory {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, max(var(--sh-right), 480px));
+  box-sizing: border-box;
+  background: var(--pl-panel);
+  border-left: 1px solid var(--pl-line);
+  box-shadow: var(--pl-shadow-pop);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+.theory[data-wide] {
+  width: 100%;
+  border-left: 0;
+}
+
+.theoryHead {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  flex: 0 0 auto;
+  min-height: var(--pl-panel-head-h);
+  padding: 0 var(--pl-space-1) 0 var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.theoryTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+  color: var(--pl-ink);
+  outline: none;
+}
+
+.theoryTitle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.theoryBody {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-3) var(--pl-space-4) var(--pl-space-4);
+}
+
+/* Full width keeps lines to a readable length. */
+.theoryMeasure {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
 /* ---- Below 768: the regions stack and the page scrolls (U5 makes the phone layout) ---- */
 .shell[data-mode='phone'] {
   height: auto;
@@ -517,13 +545,6 @@
 .shell[data-mode='phone'] .titleBar {
   flex-wrap: wrap;
   padding-bottom: var(--pl-space-1);
-}
-
-.shell[data-mode='phone'] .titleTabs {
-  order: 5;
-  flex: 1 1 100%;
-  margin-left: 0;
-  overflow-x: auto;
 }
 
 .shell[data-mode='phone'] .body,
@@ -562,7 +583,18 @@
 }
 
 .shell[data-mode='phone'] .dockPanel {
+  /* U1c-3b: its content's height (flex-basis 0 in the stacked dock gave it none; the tabs could not be read). */
+  flex: 0 0 auto;
+  min-height: 120px;
   overflow: visible;
+}
+
+.shell[data-mode='phone'] .theory {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: auto;
+  border-left: 0;
 }
 
 .shell[data-mode='phone'] .status {
@@ -578,6 +610,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .shell[data-dock-open] .dock,
+  .theory,
   .shell[data-mode='medium'][data-right-open] .right,
   .shell[data-mode='narrow'][data-right-open] .right,
   .shell[data-mode='narrow'][data-left-open] .left {

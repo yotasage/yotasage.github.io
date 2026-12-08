@@ -4,7 +4,8 @@
 // (ys.fft.dock.v1, a damaged value gives Harmonics); the Window view opens the dock at its figures. Results is one list
 // at its first-visit width (≤ 220 px) with every figure of merit and its "i" button, no row wider than the pane, no
 // label over two lines, nothing cut, in English and Norwegian. The toolbar row is one row at 1440 and 1280 px on every
-// plot view in both languages, and the Export menu holds every figure format.
+// plot view in both languages, and the Export menu holds every figure format. U1c-3b: at 390×844 each dock tab's content
+// in the stacked dock is at least 120 px tall and visible (it was 16 px under the status line after U1c-2b).
 import { check, closeArea, idle, openArea, openMenu, shot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'dock';
@@ -193,9 +194,41 @@ async function exportsMenu(browser, base) {
   }
 }
 
+/** U1c-3b: the stacked dock at 390×844: each tab's content at least 120 px tall, visible, and not under the status line. */
+async function phoneDock(browser, base) {
+  const { context, page } = await openArea(browser, base, A, { viewport: { width: 390, height: 844 } });
+  try {
+    const bad = [];
+    const got = [];
+    for (const t of TABS) {
+      await page.locator(`[data-testid=fft-dock-tab-${t}]`).evaluate((e) => e.click());
+      const sel = { harmonics: '[data-testid=fft-harmonics-table]', spurs: '[data-testid=fft-spurs-table], [data-testid=fft-dock-panel] p', window: '[data-testid=fft-window-figures]', compare: '[data-testid=fft-compare]' }[t];
+      await waitFor(page, () => page.evaluate((s) => !!document.querySelector(`[data-testid=fft-dock-panel] :is(${s})`), sel), 15_000);
+      await page.waitForTimeout(200);
+      const m = await page.evaluate((s) => {
+        const panel = document.querySelector('[data-testid=fft-dock-panel]');
+        panel.scrollIntoView({ block: 'start' });
+        const content = panel.querySelector(`:is(${s})`);
+        const pr = panel.getBoundingClientRect();
+        const cr = content?.getBoundingClientRect();
+        const status = document.querySelector('[data-testid=fft-status-line]').getBoundingClientRect();
+        // The middle of the content's first 100 px: inside the panel, not under the status line.
+        const y = cr ? Math.min(cr.top + Math.min(50, cr.height / 2), status.top - 2) : 0;
+        const hit = cr ? document.elementFromPoint(cr.left + Math.min(cr.width / 2, 150), y) : null;
+        return { tab: panel.dataset.tab, h: Math.round(pr.height), ch: Math.round(cr?.height ?? 0), seen: !!hit && panel.contains(hit), clear: cr ? status.top - cr.top : 0 };
+      }, sel);
+      got.push(`${t} ${m.h} px (content ${m.ch} px)`);
+      if (m.tab !== t || m.h < 120 || m.ch < 16 || !m.seen || m.clear < 100) bad.push(`${t}: panel ${m.h} px, content ${m.ch} px, seen ${m.seen}, ${Math.round(m.clear)} px above the status line`);
+    }
+    check(A, "phone (390×844): each dock tab's content is at least 120 px tall and visible in the stacked dock (Harmonics, Spurs, Window figures, Compare)", bad.length === 0, bad.join('; ') || got.join(', '));
+  } finally {
+    await closeArea(A, context, page);
+  }
+}
+
 /** Area `dock`. */
 export async function runDock(browser, base) {
-  for (const f of [tabs, (b, u) => fit(b, u, 'en'), (b, u) => fit(b, u, 'nb'), exportsMenu]) {
+  for (const f of [tabs, (b, u) => fit(b, u, 'en'), (b, u) => fit(b, u, 'nb'), exportsMenu, phoneDock]) {
     try {
       await f(browser, base);
     } catch (e) {

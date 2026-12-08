@@ -8,11 +8,11 @@ import type { PlotTabId, Setup, SignalDef } from '../types';
 import { createDefaultSetup } from '../metrics/analyze';
 import { MAX_HASH_BYTES, checkSetup, decodeSettingsHash, fromBase64Url, parseGuardedJson, toBase64Url } from './settings';
 import {
-  LEGACY_COMPARE_WORKSPACE,
   PLOT_TABS,
   checkLimits,
   cleanText,
   isRecord,
+  legacyWorkspace,
   sanitizeMarkers,
   sanitizePlot,
   sanitizeSignal,
@@ -43,6 +43,8 @@ export interface DecodedLink {
   problems: string[];
   /** U1c-3a: a link naming the old Compare workspace: the overlays on and the Compare dock tab opened. */
   openCompare?: true;
+  /** U1c-3b: a link naming the old Theory workspace: the Theory panel opened. */
+  openTheory?: true;
 }
 
 export interface EncodedLink {
@@ -148,11 +150,14 @@ export function decodeLink(hash: string): DecodedLink | null {
     else problems.push('view');
   }
   if (parsed.markers !== undefined) out.markers = sanitizeMarkers(parsed.markers, problems, LINK_LIMITS.markers);
-  // U1c-3a (D22): Compare was a workspace; a link that names it opens the Analyzer with the overlays on.
-  if (parsed.workspace === LEGACY_COMPARE_WORKSPACE) {
+  // U1c-3a, U1c-3b (D22): Compare, Examples and Theory were workspaces; a link that names one opens the Analyzer, with
+  // the overlays on for Compare and the Theory panel for Theory (v2 never wrote the field: only hand-made links have it).
+  const old = legacyWorkspace(parsed.workspace);
+  if (old.openCompare) {
     out.plot.compare = true;
     out.openCompare = true;
   }
+  if (old.openTheory) out.openTheory = true;
   return out;
 }
 
