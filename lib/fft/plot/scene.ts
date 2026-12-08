@@ -20,6 +20,8 @@ import '../../ui/i18nRegister/fftFigure';
 
 export { plotStyle } from './figureParts';
 import { spectrumYMeta } from './spectrumY';
+import { keepLimits, type ViewFrame } from './view';
+import type { ViewLimits } from '../state/doc';
 
 /** The plot area the label placement was given (CSS px). */
 export interface PlotArea {
@@ -93,6 +95,56 @@ export function sceneFigure(
   return { ...f.built, layout: f.layout, plot, sub: f.sub };
 }
 
+/** The trace the pointer reads and the view's data step come from: the first visible one on the left axis. */
+const firstTrace = (scene: FftFigure): ResolvedTrace | undefined =>
+  scene.traces.find((t) => t.config.visible && t.config.yAxis !== 'right') ?? scene.traces.find((t) => t.config.visible);
+
+/**
+ * U2b-1: the view frame of a scene: each axis's shown range (the layout's domains, which are the figure's limits),
+ * its home, log or not and the data's X step (two of which are the narrowest view).
+ */
+export function sceneFrame(scene: FftScene): ViewFrame {
+  const { layout, sub, home } = scene;
+  const tr = firstTrace(scene);
+  const n = tr ? traceLength(tr) : 0;
+  const step = tr && n > 1 ? Math.abs(traceTimeAt(tr, 1) - traceTimeAt(tr, 0)) : 0;
+  const right = scene.figure.yRightLim != null && sub.yRight;
+  const yd = right ? sub.yRight! : sub.yLeft;
+  return {
+    x: { lim: [layout.xDomain.min, layout.xDomain.max], home: home.x, log: !!layout.xDomain.log, step: Number.isFinite(step) ? step : 0 },
+    y: { lim: [yd.min, yd.max], home: home.y, log: !!yd.log, step: 0 },
+  };
+}
+
+/** A scene and the view limits it shows (null: the home on both axes). */
+export interface ViewScene extends FftScene {
+  limits: ViewLimits | null;
+}
+
+/**
+ * `sceneFigure` with the stored `limits` of the tab (U2b-1): each axis is kept when it still makes sense for this
+ * result (`keepLimits`: a new fs or N, a unit or a log X axis can make it meaningless), else fitted. `limits` on the
+ * returned scene is what it shows, the stored object itself when nothing was dropped.
+ */
+export function sceneWithView(
+  result: AnalysisResult,
+  view: FftView,
+  limits: ViewLimits | null,
+  words: FigureWords,
+  width: number,
+  height: number,
+  style: PlotThemeChoice,
+  guess: PlotArea | null,
+): ViewScene {
+  const at = (l: ViewLimits | null) => sceneFigure(result, l ? { ...view, xLim: l.x, yLim: l.y } : view, words, width, height, style, guess);
+  let scene = at(limits);
+  if (!limits) return { ...scene, limits };
+  const f = sceneFrame(scene);
+  const kept = keepLimits(limits, { x: { ...f.x, log: scene.home.xLog }, y: f.y });
+  if (kept !== limits) scene = at(kept);
+  return { ...scene, limits: kept };
+}
+
 /**
  * Draws `scene` on a canvas whose backing store is `dpr` times its CSS size, in the site's shade: the base layer
  * (`renderPlotBaseCanvas`'s figure and display list) with the overlay's items as an export shows them (the markers with
@@ -131,7 +183,7 @@ export function sceneHover(scene: FftScene, result: AnalysisResult, view: FftVie
   const { layout, sub } = scene;
   if (!sub || px < sub.x || px > sub.x + sub.width || py < sub.y || py > sub.y + sub.height) return null;
   const xd = layout.xDomain;
-  const tr: ResolvedTrace | undefined = scene.traces.find((t) => t.config.visible && t.config.yAxis !== 'right') ?? scene.traces.find((t) => t.config.visible);
+  const tr = firstTrace(scene);
   if (!tr || traceLength(tr) === 0) return null;
   const n = traceLength(tr);
   let i = -1;

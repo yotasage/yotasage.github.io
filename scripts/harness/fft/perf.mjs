@@ -22,7 +22,7 @@ import { ROOT } from './lib.mjs';
 import { idle, launchBrowser, openMenu, ROUTE, startSite } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import {
-  PERF_INIT, driveHover, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
+  PERF_INIT, drivePan, driveHover, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
   startIsolatedProxy, withLimit,
 } from './perf-lib.mjs';
 
@@ -277,8 +277,19 @@ const ROWS = [
     show: (v) => `max task ${ms(v.pdfTask)} (${v.pdfCount} long) from the click to the download (@cantoo/pdf-lib's first load)`,
   },
   {
-    id: 'B-PAN', fixture: '2^20-point DFT', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms',
-    ...xfailOnly('P8', 'no pan or zoom on the spectrum yet'),
+    // U2b-1: one wheel step a frame (Ctrl zoom in and out, Shift pan, Alt zoom Y), each drawn outside React.
+    id: 'B-PAN', fixture: 'tone 2^20, DFT', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms', key: 'work95',
+    judge: (v) => v.work95 <= 8 && v.work99 <= 16,
+    show: (v) => `p95 ${ms(v.work95)} (p50 ${ms(v.work50)}, p99 ${ms(v.work99)}) main-thread work a frame, ${v.frames} frames, ${v.draws} drawn`,
+    async measure() {
+      const { page } = await tonePage();
+      const d = await drivePan(page, 120);
+      const r = { ...frameStats(d), draws: d.draws };
+      // Back to Fit for the budgets after it on the same page.
+      await page.keyboard.press('r');
+      await page.waitForTimeout(300);
+      return r;
+    },
   },
   {
     id: 'B-HOVER', fixture: 'tone 2^20, DFT', budget: 'p95 ≤ 4 ms', key: 'work95',
@@ -410,7 +421,7 @@ const ROWS = [
 ];
 
 // The order the rows run in: the shared tone page's rows first, then the rest.
-const ORDER = ['B-SETTING', 'B-HOVER', 'B-EXPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
+const ORDER = ['B-SETTING', 'B-HOVER', 'B-PAN', 'B-EXPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
 
 // --- run --------------------------------------------------------------------------------------------------------
 const unknown = (ONLY ?? []).filter((id) => !ROWS.some((r) => r.id === id));
@@ -442,7 +453,7 @@ try {
       else if (out.value?.skip) res[row.id] = { skip: out.value.skip };
       else res[row.id] = { values: out.value };
       if (!res[row.id].values && shared) { await closePage(shared); shared = null; }
-      if (row.id === 'B-EXPORT' || (shared && !['B-SETTING', 'B-HOVER'].includes(row.id))) { await closePage(shared); shared = null; }
+      if (row.id === 'B-EXPORT' || (shared && !['B-SETTING', 'B-HOVER', 'B-PAN'].includes(row.id))) { await closePage(shared); shared = null; }
       const v = res[row.id];
       console.log(`  ${row.id.padEnd(11)} ${((Date.now() - tw) / 1000).toFixed(0).padStart(4)} s  ${v.values ? row.show(v.values) : v.skip ? `SKIP ${v.skip}` : `FAIL ${v.problem}`}`);
     }

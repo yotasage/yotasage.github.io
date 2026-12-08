@@ -426,3 +426,22 @@
   opacity: 0.55;
   cursor: default;
 }
+
+/* U2b-1: the plot's tools and view buttons (PlotViewBar.tsx): square icon items in the segmented groups. */
+.viewBar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.iconItem.iconItem {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}
+
+.iconItem:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

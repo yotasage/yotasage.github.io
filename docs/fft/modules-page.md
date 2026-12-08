@@ -119,12 +119,16 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (17.0; U1c-2b: the headline tiles moved to ResultsList, the
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (18.6; U1c-2b: the headline tiles moved to ResultsList, the
   toolbar to PlotToolbar; U2a-3a: the scene): the canvas drawn through the plotter's scene (`useScene` →
   `sceneFigure(result, view, t, w, h, plotStyle(theme), lastArea)` in render, `drawScene` in a layout effect with the
   site shade from `useTheme`; every bin, the plotter's pyramid reduces; the Compare overlays, `overlays.results`, on the
   Spectrum view), "Drawing the plot…" (`fft-plot-busy`) after 150 ms while a spectrum waits for the scene's chunk (or
-  the load's failure in words), the hover readout (React state per move until U2b: `sceneHover` on the scene's layout,
+  the load's failure in words), U2b-1: the tab's stored view (`useFft` of `view.limits[tab]`) through `sceneWithView`
+  (the exports draw the view shown), `usePlotView` for the gestures with a `ViewPainter` (`paint(limits)` builds and
+  draws a scene outside React and sets `data-drawn`, `data-xlim`, `data-ylim`, `data-zoomed`; the layout effect paints
+  the gesture's live view while one runs), PlotViewBar into the exports host, the box (`fft-zoom-box`) and the wheel
+  hint (`fft-wheel-hint`) over the canvas; the hover readout (React state per move until U2b-2, skipped while a gesture runs: `sceneHover` on the scene's layout,
   the spectrum's peak bin in the pointer's pixel column; the crosshair and dot as DOM lines over the canvas, so a move
   never redraws it), the figures' "Export ▾" menu (`fft-export-menu`, items `fft-export-png|svg|pdf|tikz|mpl` with
   their old names and file names; U2a-3b: the figure the page shows through the plotter's exporters,
@@ -139,6 +143,18 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   (draws so far), `data-series`, `data-markers`, `data-xlim`, `data-title`, `data-area` (the plot area in CSS px),
   `data-xdomain`, `data-xlabel`, `data-ylabel` (the layout's, with the SI prefix)) and `fft-readout` (`data-x`: the
   snapped X).
+- [usePlotView.ts](../../components/Fft/usePlotView.ts) (16.2, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
+  of the plot, calling only lib/fft/plot/view.ts: the tool (`pointer` | `zoom` | `pan`), the wheel as a non-passive
+  listener on `fft-plot` (a plain wheel is not prevented and shows the hint once per visit of the pointer), pointer
+  handlers on the canvas (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
+  `touch-action: none`), double click and R (Fit), B and Shift+B (Back, Forward; not in a text field or with
+  Ctrl/Alt/Meta). Each step asks for one animation frame that paints its limits through the `ViewPainter`; the store
+  gets the view (`{ type: 'view', tab, limits }`) when the gesture ends (release, or 250 ms after the last wheel step)
+  and the tab's `ViewHistory` one entry; no React render per move. `PlotTool`, `ViewPainter`, `PlotViewApi`.
+- [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (2.5, U2b-1): the toolbar's icon group Pointer, Zoom box,
+  Pan (`fft-tool-pointer|zoom|pan`, `aria-pressed`) and Fit, Back, Forward (`fft-view-fit|back|forward`, disabled at
+  the history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts`; styles `.viewBar`,
+  `.iconItem` in FftPanels.module.css, `.zoomBox`, `.wheelHint` in Fft.module.css.
 - [useScene.ts](../../components/Fft/useScene.ts) (2.3, U2a-3a): `loadScene()` (the `await import` of
   lib/fft/plot/scene.ts, once; a failure is tried again), `preloadSceneWhenIdle()` (FftTool: `requestIdleCallback`
   after the first frame, at the latest 1.5 s; `setTimeout` 200 ms without it), `useScene()` → `{ scene, failed }`.

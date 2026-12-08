@@ -166,6 +166,52 @@ export async function driveHover(page, frames = 120, limitMs = 45000) {
   return { n: work.length - skip, work: work.slice(skip), raf: raf.slice(skip), wallMs: out.wallMs };
 }
 
+/**
+ * B-PAN (U2b-1): `frames` animation frames of wheel steps over the plot, one per frame: Ctrl+wheel zooms X in and out
+ * about a moving pointer, Shift+wheel pans, Alt+wheel zooms Y, in turn; each frame's main-thread work as `driveHover`.
+ */
+export async function drivePan(page, frames = 120, limitMs = 45000) {
+  await page.locator(CANVAS).scrollIntoViewIfNeeded();
+  const b = await page.locator(CANVAS).boundingBox();
+  const { out, events } = await traced(page, () => page.evaluate(async ([sel, n, limit, x, y, w, h]) => {
+    const el = document.querySelector(sel);
+    const wrap = el.parentElement;
+    const d0 = Number(wrap.dataset.drawn ?? 0);
+    const t0 = performance.now();
+    let i = 0;
+    await new Promise((res) => {
+      const step = () => {
+        performance.mark(`pf:${i}`);
+        if (i >= n || performance.now() - t0 > limit) return res();
+        const cx = x + w * (0.5 + 0.3 * Math.sin(i / 11));
+        const k = i % 8;
+        // Four zoom steps in, a pan, four out (as a visitor's wheel goes), an Alt zoom of Y now and then.
+        const ctrlKey = k < 3 || (k > 4 && k < 8);
+        const deltaY = k < 3 ? -100 : k === 3 ? 100 : k === 4 ? (i % 16 < 8 ? -100 : 100) : 100;
+        el.dispatchEvent(new WheelEvent('wheel', { clientX: cx, clientY: y + h * 0.45, deltaY, ctrlKey, shiftKey: k === 3, altKey: k === 4, bubbles: true, cancelable: true }));
+        i++;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    return { n: i, wallMs: performance.now() - t0, draws: Number(wrap.dataset.drawn ?? 0) - d0 };
+  }, [CANVAS, frames, limitMs, b.x, b.y, b.width, b.height]));
+  const marks = events.filter((e) => /^pf:\d+$/.test(e.name)).sort((a, c) => a.ts - c.ts);
+  if (marks.length < 2) return { n: 0, work: [], raf: [], wallMs: out.wallMs, draws: out.draws };
+  const { pid, tid } = marks[0];
+  const tasks = events.filter((e) => e.name === 'RunTask' && e.ph === 'X' && e.pid === pid && e.tid === tid).map((e) => [e.ts, e.ts + (e.dur ?? 0)]);
+  const work = [], raf = [];
+  for (let i = 0; i + 1 < marks.length; i++) {
+    const a = marks[i].ts, z = marks[i + 1].ts;
+    let busy = 0;
+    for (const [s, e] of tasks) if (e > a && s < z) busy += Math.min(e, z) - Math.max(s, a);
+    work.push(busy / 1000);
+    raf.push((z - a) / 1000);
+  }
+  const skip = work.length > 10 ? 2 : 0;
+  return { n: work.length - skip, work: work.slice(skip), raf: raf.slice(skip), wallMs: out.wallMs, draws: out.draws };
+}
+
 /** p50/p95/p99 of the work and the rAF intervals of `driveHover`. */
 export const frameStats = (r) => ({ frames: r.n, work50: q(r.work, 0.5), work95: q(r.work, 0.95), work99: q(r.work, 0.99), raf50: q(r.raf, 0.5), raf95: q(r.raf, 0.95) });
 

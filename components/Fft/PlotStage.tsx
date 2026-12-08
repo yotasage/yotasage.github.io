@@ -2,18 +2,25 @@
 // through ./useScene; the site theme or the chosen look, the plotter's ticks), its toolbar part (PlotToolbar, through a
 // portal into the shell's toolbar row), the figures' Export menu (U2a-3b: the plotter's exporters over the same figure, lib/fft/plot/figureExport.ts), the hover readout and
 // the Window figures in the dock (U1c-2b). U1c-3a (D22): the Compare overlays, the other shown datasets' spectra, over
-// the Spectrum view.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+// the Spectrum view. U2b-1: zoom and pan (./usePlotView, lib/fft/plot/view.ts): the tab's stored view as the axes'
+// limits, kept for a new result when it still makes sense (scene.ts `sceneWithView`), the tools and view buttons
+// (./PlotViewBar) and gestures that draw outside React.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
 import type { BibEntry } from '../../lib/bibtex';
 import type * as FigureExport from '../../lib/fft/plot/figureExport';
 import type { FftView, FigureWords } from '../../lib/fft/plot/figureParts';
-import type { PlotArea, SceneHover } from '../../lib/fft/plot/scene';
+import type { PlotArea, SceneHover, ViewScene } from '../../lib/fft/plot/scene';
+import type { ViewLimits } from '../../lib/fft/state/doc';
+import type { FftState } from '../../lib/fft/state/store';
 import type { SiteShade } from '../../lib/plotter/types';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import { useScene } from './useScene';
+import { useFft } from './fftStore';
+import PlotViewBar from './PlotViewBar';
+import { usePlotView, type ViewPainter } from './usePlotView';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 import { WindowFigures } from './lazy';
@@ -133,6 +140,8 @@ export default function PlotStage({
   // proportion (0.62 of the width, 320–540 px).
   const [boxH, setBoxH] = useState(0);
   const [hover, setHover] = useState<SceneHover | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   const [exportBusy, setExportBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -173,8 +182,9 @@ export default function PlotStage({
   const onSpectrum = plotTab === 'spectrum';
   const compare = onSpectrum && overlays && overlays.results.length > 0 ? overlays.results : undefined;
 
-  // U2a-3a: what the plot shows, drawn through the plotter's scene (every bin; the plotter's pyramid reduces).
-  const view = useMemo<FftView>(
+  // U2a-3a: what the plot shows, drawn through the plotter's scene (every bin; the plotter's pyramid reduces). U2b-1:
+  // without limits; the tab's stored view (the store's `view.limits`, outside undo) is applied by `sceneWithView`.
+  const baseView = useMemo<FftView>(
     () => ({
       tab: plotTab,
       yUnit,
@@ -198,11 +208,48 @@ export default function PlotStage({
   const { theme: siteTheme } = useTheme();
   const shade: SiteShade = siteTheme === 'hc' ? 'hc' : siteTheme === 'dark';
   const plotArea = useRef<PlotArea | null>(null);
+  const stored = useFft(useCallback((s: FftState): ViewLimits | null => s.view.limits[plotTab] ?? null, [plotTab]));
   const scene = useMemo(
-    () => (sceneMod ? sceneMod.sceneFigure(result, view, words, canvasW, canvasH, sceneMod.plotStyle(plotTheme), plotArea.current) : null),
-    [sceneMod, result, view, words, canvasW, canvasH, plotTheme],
+    () => (sceneMod ? sceneMod.sceneWithView(result, baseView, stored, words, canvasW, canvasH, sceneMod.plotStyle(plotTheme), plotArea.current) : null),
+    [sceneMod, result, baseView, stored, words, canvasW, canvasH, plotTheme],
   );
   if (scene) plotArea.current = scene.plot;
+  // The view as shown (the exports draw it too): the stored limits this result keeps.
+  const view = useMemo<FftView>(
+    () => (scene?.limits ? { ...baseView, xLim: scene.limits.x, yLim: scene.limits.y } : baseView),
+    [baseView, scene?.limits],
+  );
+
+  // U2b-1: the gestures draw a scene for their limits outside React (one per animation frame).
+  const dpr = typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+  const draws = useRef(0);
+  const marks = (s: ViewScene) => {
+    const w = wrapRef.current;
+    if (!w) return;
+    w.dataset.drawn = String(++draws.current);
+    w.dataset.xlim = s.figure.xLim ? `${s.figure.xLim[0]},${s.figure.xLim[1]}` : '';
+    const y = s.figure.yRightLim ?? s.figure.yLeftLim;
+    w.dataset.ylim = y ? `${y[0]},${y[1]}` : '';
+    w.dataset.zoomed = s.limits ? '1' : '0';
+  };
+  const painter = useRef<ViewPainter | null>(null);
+  painter.current = sceneMod
+    ? {
+        tab: plotTab,
+        scene,
+        frame: sceneMod.sceneFrame,
+        paint: (limits) => {
+          const ctx = canvasRef.current?.getContext('2d');
+          if (!ctx) return null;
+          const s = sceneMod.sceneWithView(result, baseView, limits, words, canvasW, canvasH, sceneMod.plotStyle(plotTheme), plotArea.current);
+          plotArea.current = s.plot;
+          sceneMod.drawScene(ctx, s, canvasW, canvasH, dpr, shade);
+          marks(s);
+          return s;
+        },
+      }
+    : null;
+  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, () => setHover(null));
 
   // The plot's wait (CLAUDE.md "Every wait is shown"): a spectrum is here before the scene; nothing for 150 ms.
   const [busyShown, setBusyShown] = useState(false);
@@ -215,21 +262,27 @@ export default function PlotStage({
     };
   }, [scene]);
 
-  // Drawn in the commit (layout effect), so the frame after a new result already shows its plot.
-  const draws = useRef(0);
+  // Drawn in the commit (layout effect), so the frame after a new result already shows its plot (or, while a gesture
+  // runs, the gesture's view for it).
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(canvasW * dpr);
     canvas.height = Math.round(canvasH * dpr);
     canvas.style.width = hosts ? '100%' : `${canvasW}px`;
     canvas.style.height = hosts ? '100%' : `${canvasH}px`;
     const ctx = canvas.getContext('2d');
     if (!ctx || !scene || !sceneMod) return;
-    sceneMod.drawScene(ctx, scene, canvasW, canvasH, dpr, shade);
-    if (wrapRef.current) wrapRef.current.dataset.drawn = String(++draws.current);
-  }, [scene, sceneMod, canvasW, canvasH, shade, hosts]);
+    const live = pv.liveLimits();
+    if (live !== undefined && painter.current) painter.current.paint(live);
+    else {
+      sceneMod.drawScene(ctx, scene, canvasW, canvasH, dpr, shade);
+      marks(scene);
+    }
+    pv.drawn();
+    // `pv` and `marks` read refs; the picture depends on these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, sceneMod, canvasW, canvasH, shade, hosts, dpr]);
   useEffect(() => setHover(null), [scene]);
 
   const safeSlug = result.datasetName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
@@ -289,6 +342,15 @@ export default function PlotStage({
           onToggleWindowed={onToggleWindowed}
           onToggleWindowAtF0={onToggleWindowAtF0}
         />)}
+        {into(hosts?.exports, <PlotViewBar
+          tool={pv.tool}
+          onTool={pv.setTool}
+          onFit={pv.fit}
+          onBack={pv.back}
+          onForward={pv.forward}
+          canBack={pv.canBack}
+          canForward={pv.canForward}
+        />)}
         {toolbarEnd}
 
         <div
@@ -301,6 +363,7 @@ export default function PlotStage({
           data-series={scene ? scene.traces.map((s) => s.config.id).join(' ') : ''}
           data-markers={scene ? (scene.figure.markers?.length ?? 0) : 0}
           data-xlim={scene?.figure.xLim ? `${scene.figure.xLim[0]},${scene.figure.xLim[1]}` : ''}
+          data-tool={pv.tool}
           data-title={scene?.figure.title ?? ''}
           data-area={scene ? `${scene.sub.x},${scene.sub.y},${scene.sub.width},${scene.sub.height}` : ''}
           data-xdomain={scene ? `${scene.layout.xDomain.min},${scene.layout.xDomain.max}` : ''}
@@ -310,13 +373,16 @@ export default function PlotStage({
           <canvas
             ref={canvasRef}
             className={styles.plotCanvas}
+            {...pv.handlers}
             onMouseMove={(e) => {
-              if (!scene || !sceneMod) return;
+              if (!scene || !sceneMod || pv.busy() || e.buttons) return;
               const rect = e.currentTarget.getBoundingClientRect();
               setHover(sceneMod.sceneHover(scene, result, view, words, shade, e.clientX - rect.left, e.clientY - rect.top));
             }}
             onMouseLeave={() => setHover(null)}
           />
+          <div ref={boxRef} className={styles.zoomBox} hidden data-testid="fft-zoom-box" />
+          <div ref={hintRef} className={styles.wheelHint} hidden role="status" data-testid="fft-wheel-hint">{t('fft.view.wheelHint')}</div>
           {hover && (
             <>
               <span className={styles.hoverV} style={{ left: hover.px, top: hover.area.y, height: hover.area.height, color: hover.ink }} />

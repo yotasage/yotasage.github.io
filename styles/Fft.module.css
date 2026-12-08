@@ -204,6 +204,36 @@
   width: 100%;
   height: auto;
   cursor: crosshair;
+  /* U2b-1: two fingers pan and pinch the view (the plotter's rule); the page does not zoom or scroll under them. */
+  touch-action: none;
+}
+
+/* U2b-1: the Zoom box tool's box while it is dragged, and the wheel's hint (a plain wheel scrolls the page). */
+.zoomBox {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed var(--pl-accent);
+  background: color-mix(in srgb, var(--pl-accent) 12%, transparent);
+}
+
+.wheelHint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--pl-panel-raised);
+  border: 1px solid var(--pl-line);
+  color: var(--pl-ink);
+  font-size: 0.8rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.zoomBox[hidden],
+.wheelHint[hidden] {
+  display: none;
 }
 
 /* U1c-1 (P10): in the studio shell the plot card fills the stage and the canvas fills what the card leaves; the canvas

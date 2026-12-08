@@ -169,12 +169,24 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `fixtures/fig-golden.json` for group `fig`). Test `figure.test.ts`; harness group `fig`. U2a-3b: the spectrum's dB
   traces carry their unit (dBFS, dBV, dBm, dBFS/Hz), read without a prefix by the plotter's `formatEng`.
   `figureParts.ts` also has `plotStyle(id)` (U2a-3a: the toolbar's style as the plotter's theme, 'auto' the site's).
+- [plot/view.ts](../../lib/fft/plot/view.ts) (13.0, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): the plot's view model,
+  framework-free (only `ViewLimits` from state/doc.ts; meant to move into `lib/plotter/` when the INL & DNL analyser's
+  same interactions are unified with it): `fftWheelRule` (Ctrl zoom X, Shift pan X, Alt or Ctrl+Shift zoom Y,
+  Alt+Shift pan Y, plain: hint), `pxToValue`/`valueToPx`, `clampAxis` (≥ two data steps, ≤ 100 × home, a tenth over
+  the data; log in decades), `keepAxis`/`keepLimits` (the persistence rule), `limitsOf` (an axis at home stored as
+  null), `wheelView`, `dragView`, `boxView` (`BOX_MIN` 5 px: a flat box zooms X), `pinchView` (two-point, `PINCH_MIN`
+  40 px, else pan), `FIT`, the zoom history (`ViewHistory`, `createViewHistory`, `pushView`, `stepView`,
+  `canStepBack`/`canStepForward`, 30 entries); zoom and pan factors from the plotter's `wheel.ts`. Test `view.test.ts`.
 - [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
   chunk (`await import` through `components/Fft/useScene.ts`): `sceneFigure(result, view, words, w, h, style, area)` →
   `FftScene` (the figure with its labels placed in the plotter layout's plot area, built again once when that area
   differs from `area`; `layout`, `plot`, `sub`), `drawScene(ctx, scene, w, h, dpr, shade)` (`canvasFigure` with the
   layout, drawn with the overlay's items as exports show them: the markers and their callouts), `sceneHover(scene, result, view, words, shade, px, py)` → `SceneHover` (the spectrum's highest bin in the
   pointer's pixel column, else the nearest sample; units, plot area, crosshair and dot colours), re-exports `plotStyle`.
+  U2b-1: `sceneWithView(result, view, limits, …)` → `ViewScene` (the stored limits, each axis kept by `keepLimits`
+  against the figure's `home`, else fitted; `limits` what it shows) and `sceneFrame(scene)` → `ViewFrame` (each axis's
+  shown range from the layout's domains, home, log, the data's X step); `buildFftFigure` returns `home` (X, and Y of
+  the axis `yLim` moves).
   Test `scene.test.ts`. U2a-3b: it registers the figure's English words (`lib/ui/i18nRegister/fftFigure.ts`) as it
   loads, so they are not in the first load.
 - [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`

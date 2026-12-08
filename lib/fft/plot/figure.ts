@@ -41,6 +41,8 @@ export interface FftFigure {
   figure: FigureConfig;
   traces: ResolvedTrace[];
   cursors: CursorState;
+  /** U2b-1: the figure's own ranges (Fit): X, and Y of the axis the view's `yLim` moves (the right one on Integrated noise). */
+  home: { x: [number, number]; y: [number, number]; xLog: boolean };
 }
 
 // ---- The shown spectrum, once per unit (D13) ----------------------------------------------------------------------
@@ -368,5 +370,6 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
   const [a, b] = part.xScale === 'log' && xLim[0] > 0
     ? [xLim[0] * (xLim[1] / xLim[0]) ** (1 / 3), xLim[0] * (xLim[1] / xLim[0]) ** (2 / 3)]
     : [xLim[0] + (xLim[1] - xLim[0]) / 3, xLim[0] + (2 * (xLim[1] - xLim[0])) / 3];
-  return { figure, traces: part.traces, cursors: { enabled: false, a, b } };
+  const home = { x: part.xLim, y: right ? part.yRightLim! : part.yLim, xLog: part.xScale === 'log' };
+  return { figure, traces: part.traces, cursors: { enabled: false, a, b }, home };
 }

@@ -7,7 +7,7 @@
 //
 // Areas: `window` and `coherent` (moved from the plotter harness), `waits` (the FFT tool's read and Welch waits, from
 // the plotter's ui-waits3.mjs), `today` (today's known failures as XFAIL with their finding, and the plotter's Send
-// to FFT), `files`, `undo` (U1b: undo, redo and the session restored on reload), `shell` (U1c-1: the studio shell, its splitters and layout), `setup` (U1c-2a: Data & Setup's sections, their collapse, their fit at 240 px in EN and NB), `dock` (U1c-2b: the dock's tabs, the Results list at ≤ 220 px in EN and NB, the one-row toolbar, the Export menu), `onehome` (U1c-2c: the inventory, every setting and metric in one place with the known duplicates as XFAIL, every setting reachable with at most one opening click), `compare` (U1c-3a: the Compare dock tab, its overlays on the one plot, undo, reload, the old Compare workspace mapped), `theory` (U1c-3b: the examples in the Datasets list, the Theory panel from each "i" and the title bar, Escape and the focus, the old Examples and Theory workspaces mapped, phone; `dock` checks the stacked dock's height at 390 px). Later steps add areas: a `ui-<area>.mjs` exporting `run<Area>(browser, base)`, listed in AREAS.
+// to FFT), `files`, `undo` (U1b: undo, redo and the session restored on reload), `shell` (U1c-1: the studio shell, its splitters and layout), `setup` (U1c-2a: Data & Setup's sections, their collapse, their fit at 240 px in EN and NB), `dock` (U1c-2b: the dock's tabs, the Results list at ≤ 220 px in EN and NB, the one-row toolbar, the Export menu), `onehome` (U1c-2c: the inventory, every setting and metric in one place with the known duplicates as XFAIL, every setting reachable with at most one opening click), `compare` (U1c-3a: the Compare dock tab, its overlays on the one plot, undo, reload, the old Compare workspace mapped), `theory` (U1c-3b: the examples in the Datasets list, the Theory panel from each "i" and the title bar, Escape and the focus, the old Examples and Theory workspaces mapped, phone; `dock` checks the stacked dock's height at 390 px). `zoom` (U2b-1: the wheel rules, box, pan, Space, Fit, the zoom history, pinch, reload and a settings change keep the view). Later steps add areas: a `ui-<area>.mjs` exporting `run<Area>(browser, base)`, listed in AREAS.
 
 import { check, launchBrowser, note, printUiTable, ROUTE, session, startSite } from './ui-lib.mjs';
 import { runWindow } from './ui-window.mjs';
@@ -23,8 +23,9 @@ import { runOneHome } from './ui-onehome.mjs';
 import { runCompare } from './ui-compare.mjs';
 import { runTheory } from './ui-theory.mjs';
 import { runScene } from './ui-scene.mjs';
+import { runZoom } from './ui-zoom.mjs';
 
-const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo, shell: runShell, setup: runSetup, dock: runDock, onehome: runOneHome, compare: runCompare, theory: runTheory, scene: runScene };
+const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo, shell: runShell, setup: runSetup, dock: runDock, onehome: runOneHome, compare: runCompare, theory: runTheory, scene: runScene, zoom: runZoom };
 
 const args = process.argv.slice(2);
 const given = args.find((a) => !a.startsWith('--'));

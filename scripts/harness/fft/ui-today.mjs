@@ -29,7 +29,7 @@ async function retype(page, sel, text) {
   await page.keyboard.press('Tab');
 }
 
-/** P8 (U2b): a plain wheel over the plot leaves the X range alone; Ctrl+wheel zooms X (ux.md §2). */
+/** P8 (fixed in U2b-1): a plain wheel over the plot leaves the X range alone; Ctrl+wheel zooms X (ux.md §2). */
 async function wheel(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
@@ -48,7 +48,7 @@ async function wheel(browser, base) {
     const x2 = (await plot(page)).xlim;
     const span = (s) => { const [a, b] = s.split(',').map(Number); return b - a; };
     check(A, 'a plain wheel over the plot leaves X alone; Ctrl+wheel zooms X in', x1 === x0 && span(x2) < span(x0) * 0.99,
-      `X ${x0} → plain wheel ${x1} → Ctrl+wheel ${x2}`, 'P8');
+      `X ${x0} → plain wheel ${x1} → Ctrl+wheel ${x2}`);
   } finally {
     await closeArea(A, context, page);
   }

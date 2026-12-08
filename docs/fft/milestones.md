@@ -250,12 +250,21 @@ U2a is run in three steps:
 
 ### U2b: Zoom, pan and hover (page)
 
-The plotter's view model and gestures (D17; P8), Ctrl/Shift/Alt wheels, Fit, Zoom to tone and to band (R5), the zoom
-history, hover with peak snap and badges outside React (P14, E28), legend drag and hide (P15), touch pan and pinch
-(P13); `PlotStage.tsx` split (P49).
+Split in two (coordinator, 2026-12-08):
 
-**Done when:** B-PAN and B-HOVER pass; hover on a 2^20 spectrum reads the tone's peak bin; the wheel without a
-modifier never zooms.
+- **U2b-1: zoom and pan, the view and its gestures (page).** The plot's X and Y limits from the store's `view` (outside
+  undo, D17) as the axes' limits, log X included, redrawn from the cached figure; the view model framework-free in
+  `lib/fft/plot/view.ts` (limits, zoom about a point on linear and log axes, pan, box, pinch, Fit, clamping, the zoom
+  history, the keep rule), so it can move into `lib/plotter/` when the INL & DNL analyser's same interactions are
+  unified with it; Ctrl/Shift/Alt wheels (a plain wheel scrolls and hints, R8), the Pointer, Zoom box and Pan tools,
+  Space-drag, double click and R for Fit, Back and Forward (B, Shift+B) as toolbar icons, two-finger pan and pinch
+  (P13's zoom part), gestures drawn outside React; the view autosaved and kept for a new analysis while it makes
+  sense. **Done when:** B-PAN passes (a real check), B-HOVER and B-SETTING no worse, `ui` area `zoom` passes, `today`'s
+  P8 passes. **Done** ([notes-U2b-1.md](notes-U2b-1.md)).
+- **U2b-2: hover, zoom to tone and the legend (page).** The hover outside React with axis badges and peak snap on the
+  reduced columns (P14, E28: hover on a 2^20 spectrum reads the tone's peak bin), Zoom to tone (T, ±32 bins around f₀)
+  and Zoom to band (R5), legend drag and hide (P15), a tap readout on touch (P13's rest), and the `PlotStage.tsx` split
+  (P49). **Done when:** B-HOVER passes with the hover outside React and the peak-bin check passes.
 
 ### U3: Cursors and markers (page, with a small engine part)
 
