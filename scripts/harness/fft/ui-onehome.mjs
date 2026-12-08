@@ -9,13 +9,14 @@
 // duplicate: the known ones are XFAIL rows naming their finding (P1, P2, P59; U4 gives each its one home), any other
 // is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
 // header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
-// presets are also counted over the Examples and Compare workspaces (P3; U1c-3 merges them).
+// presets are also counted over the Analyzer and the Examples workspace (P3; U1c-3b gives them one home). U1c-3a: the
+// Compare dock tab is walked like the others (with a second dataset open it holds each row's remove button too, P60).
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
 const VIEW = { width: 1440, height: 900 };
 const VIEWS = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
-const DOCK_TABS = ['harmonics', 'spurs', 'window'];
+const DOCK_TABS = ['harmonics', 'spurs', 'window', 'compare'];
 /** Settings that ask for more fields: [list, value, what it shows]. Each is undone after. */
 const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['fft-window', 'kaiser', 'Kaiser'], ['fft-window', 'chebyshev', 'Chebyshev'],
   ['fft-window', 'gaussian', 'Gaussian'], ['fft-window', 'tukey', 'Tukey'], ['fft-sig-mode', 'single', 'single-ended']];
@@ -32,13 +33,15 @@ const KNOWN = [
   { kind: 'metric', finding: 'P59', name: 'the cycles in the record M: the f₀ row\'s coherence line, the Cycles row, the status line\'s summary', keys: ['M-CYCLES'] },
   { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: their row in the full list and the dock\'s Harmonics table', keys: ['M-HD2'] },
   { kind: 'metric', finding: 'P59', name: 'ENBW: the conditions line under Results and the dock\'s Window figures', keys: ['ENBW'] },
+  // U1c-3a (D22): the Compare table removes a dataset as the Datasets list does (each dataset's own button).
+  { kind: 'control', finding: 'P60', name: 'removing a dataset: the Datasets list and the Compare dock tab\'s table', match: /^button "Remove / },
 ];
 
 /** In the page: every visible control inside the shell as [key, place]. */
 function controlsInPage() {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-compare': 'Dock: Compare' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
@@ -172,6 +175,8 @@ async function reach(page, controls, seen) {
   }
   openers.push(['fft-show-menu', (p) => openMenu(p, 'fft-show-menu'), closeMenus], ['fft-export-menu', (p) => openMenu(p, 'fft-export-menu'), closeMenus]);
   openers.push(['fft-toggle-dock', (p) => p.locator('[data-testid=fft-toggle-dock]').click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
+  // The closed dock's tabs on the status line open it at their tab (U1c-3a: Compare's toggle and exports).
+  for (const d of DOCK_TABS) openers.push([`fft-status-tab-${d}`, (p) => p.locator(`[data-testid=fft-status-tab-${d}]`).click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
   // Paste data sits in Datasets: open that section first if it is closed (its header is then the opening click).
   openers.push(['Paste data', async (p) => { await expandSections(p); await p.getByRole('button', { name: 'Paste data', exact: true }).click(); }, (p) => p.getByRole('button', { name: 'Paste data', exact: true }).click()]);
   for (const v of VIEWS.slice(1)) openers.push([`fft-plot-tab-${v}`, (p) => p.locator(`[data-testid=fft-plot-tab-${v}]`).click(), (p) => p.locator('[data-testid=fft-plot-tab-spectrum]').click()]);
@@ -194,7 +199,7 @@ async function reach(page, controls, seen) {
   for (const k of await keysNow()) if (want.has(k) && !how.has(k)) how.set(k, 'opening a non-uniform record');
   // The Paste data box and the second dataset's own buttons are reached by their own clicks above; the dataset list's
   // entries follow the files open.
-  const missing = [...want].filter((k) => !how.has(k) && !/^fft-dataset-name |^input "Compare |^button "Remove /.test(k));
+  const missing = [...want].filter((k) => !how.has(k) && !/^fft-dataset-name |^input "Show .* on the plot"$|^button "Remove /.test(k));
   return { how, missing };
 }
 
@@ -215,10 +220,12 @@ export async function runOneHome(browser, base) {
   const known = new Set();
   for (const g of KNOWN) {
     const inv2 = g.kind === 'control' ? controls : metrics;
-    const where = g.keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
-    g.keys.forEach((k) => known.add(`${g.kind} ${k}`));
-    const count = g.keys.reduce((n, k) => n + homes(inv2.get(k)), 0);
-    check(A, `one place: ${g.name}`, count === 1, where.join('; ') || 'not found', g.finding);
+    // `match`: one control per dataset (each its own key), each to be in one place.
+    const keys = g.match ? [...inv2.keys()].filter((k) => g.match.test(k)) : g.keys;
+    const where = keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
+    keys.forEach((k) => known.add(`${g.kind} ${k}`));
+    const ok = g.match ? keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1) : keys.reduce((n, k) => n + homes(inv2.get(k)), 0) === 1;
+    check(A, `one place: ${g.name}`, ok, where.join('; ') || 'not found', g.finding);
   }
   const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
   const tc = twice(controls, 'control');
@@ -235,16 +242,21 @@ export async function runOneHome(browser, base) {
     check(A, 'every setting reachable on a first visit: visible at once or after one opening click (a section, a menu, the dock, Paste data, a view)',
       missing.length === 0, missing.length ? `not reached: ${missing.map((k) => `${k} (seen in ${seen.get(k)})`).join('; ')}` : Object.entries(by).map(([w, n]) => `${w} ${n}`).join(', '));
 
-    // 3. The presets over the workspaces (P3: the Datasets section, Examples, Compare's "+" chips).
+    // 3. The presets over the workspaces (P3: the Datasets section and Examples; Compare's "+" chips went in U1c-3a, so the
+    // Compare dock tab is counted too).
     const label = 'SPICE Var-Step';
-    const count = async () => page.evaluate((l) => [...document.querySelectorAll('button, [role=button]')].filter((b) => b.getClientRects().length && b.textContent.replace(/^\+\s*/, '').includes(l)).length, label);
+    // The Compare dock tab is counted inside the dock only (the Datasets section stays beside it).
+    let scope = 'body';
+    const count = async () => page.evaluate(([l, sc]) => [...document.querySelector(sc).querySelectorAll('button, [role=button]')].filter((b) => b.getClientRects().length && b.textContent.replace(/^\+\s*/, '').includes(l)).length, [label, scope]);
     let n = 0;
     const where = [];
-    for (const ws of ['Analyzer', 'Examples', 'Compare']) {
-      await page.locator('[data-testid=fft-title-bar]').getByRole('tab', { name: ws, exact: true }).click();
+    for (const ws of ['Analyzer', 'Compare dock tab', 'Examples']) {
+      if (ws === 'Compare dock tab') await page.locator('[data-testid=fft-status-tab-compare], [data-testid=fft-dock-tab-compare]:visible').first().click();
+      else await page.locator('[data-testid=fft-title-bar]').getByRole('tab', { name: ws, exact: true }).click();
       await page.waitForTimeout(400);
       if (ws === 'Analyzer') await expandSections(page);
-      const c = await waitFor(page, count, 5000);
+      scope = ws === 'Compare dock tab' ? '[data-testid=fft-dock]' : 'body';
+      const c = ws === 'Compare dock tab' ? await count() : await waitFor(page, count, 5000);
       if (c) where.push(`${ws} ×${c}`);
       n += c || 0;
     }

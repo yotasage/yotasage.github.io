@@ -1,6 +1,6 @@
 // U1c-2a: the Datasets section: open files (drop or click; the formats line), paste, each failed read with its fixes
-// (A3, P23), the starter waveforms, the open datasets (choose, add to Compare, remove; the last one stays) with the
-// active one's read notes.
+// (A3, P23), the starter waveforms, the open datasets (choose, remove; the last one stays) with the active one's read
+// notes. U1c-3a: an opened dataset is a Compare row; whether it is shown on the plot is chosen in the Compare dock tab.
 import { useRef, useState, type DragEvent } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
@@ -45,10 +45,6 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
   // The last dataset stays (the page always has one to analyse).
   const remove = (id: string) => {
     if (store.getState().history.present.datasets.list.length > 1) store.dispatch({ type: 'removeDataset', id });
-  };
-  const toggleCompare = (id: string) => {
-    const ids = store.getState().history.present.datasets.compareIds;
-    store.dispatch({ type: 'compare', ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
   };
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -178,9 +174,6 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
                   {ds.name}
                 </button>
                 <span className={s.datasetRows}>{ds.rows.toLocaleString()}</span>
-                <label className={s.datasetCmp} title={t('fft.data.addCompare')}>
-                  <input type="checkbox" aria-label={`${t('fft.data.addCompare')} ${ds.name}`} checked={doc.compareIds.includes(ds.id)} onChange={() => toggleCompare(ds.id)} />
-                </label>
                 {datasets.length > 1 && (
                   <button type="button" className={s.datasetRemove} onClick={() => remove(ds.id)} aria-label={`${t('fft.data.removeFile')} ${ds.name}`}>
                     ×

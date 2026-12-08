@@ -1,8 +1,9 @@
 // FFT & Spectrum Analyzer page: one store (U1a, U1b) and its consumers, composed into the studio shell (U1c). U1c-2c
 // (P48): the samples, the start, opening data, the plotter's sends, the analysis, Snap and Coherent setup and the
 // saved setups are hooks and components of their own (./useFft*.ts, ./useCoherent.tsx, ./useSavedSetups.ts); this
-// file reads only the datasets and the signal's kind from the store and holds the result and the notes.
-import { useMemo, useRef, useState } from 'react';
+// file reads only the datasets and the signal's kind from the store and holds the result and the notes. U1c-3a (D22):
+// Compare is the dock's Compare tab and overlays on the one plot, no longer a workspace.
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
@@ -27,6 +28,7 @@ import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useFftReceive } from './useFftReceive';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
+import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
 import styles from '../../styles/Fft.module.css';
 
@@ -44,17 +46,22 @@ function initialState(ds: ParsedDataset): FftState {
 }
 
 const selectKind = (s: FftState) => s.history.present.signal.kind;
+const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
 
 export default function FftTool({ workspace, onWorkspaceChange, references }: FftToolProps) {
   const { t } = useI18n();
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
   const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
   const kind = useFftStore(store, selectKind);
+  const compareOn = useFftStore(store, selectCompareOn);
+  // U1c-3a: the dock as the shell last gave it, so an old session or link in Compare opens its tab.
+  const dockRef = useRef<DockHost | undefined>(undefined);
+  const onOpenCompare = useCallback(() => dockRef.current?.show('compare'), []);
   const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store, initialDs);
   const { kv, remember, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
   const presets = useSavedSetups(store, t);
   const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote } = useFftSession({
-    store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, t,
+    store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, onOpenCompare, t,
   });
   const open = useFftOpen({ store, dataRef, keep, remember, restored, t });
   const { received, sends } = useFftReceive({ store, restored, listNow, keep, remember, setParseError: open.setParseError, t });
@@ -68,7 +75,9 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
 
   const coh = useCoherent(store, result, activeDs);
   const activeId = activeDs?.id ?? null;
-  const compare = useCompareResults(workspace, datasets, compareIds, activeId, result);
+  // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
+  const [compareSeen, setCompareSeen] = useState(false);
+  const compare = useCompareResults(workspace === 'analyzer' && (compareOn || compareSeen), datasets, compareIds, activeId, result);
   const { lost, setLost } = useWorkerLost(store, listNow, keep);
 
   const dismiss = t('fft.wait.dismiss');
@@ -138,7 +147,9 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
           <FftWaitBar />
         </>
       }
-      regions={(hosts) => ({
+      regions={(hosts) => {
+        dockRef.current = hosts.dock;
+        return {
         left: (
           <SetupPanel
             datasets={datasets}
@@ -156,12 +167,17 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
             onDismissPresetNote={presets.dismissPresetNote}
           />
         ),
-        stage: result ? (
-          <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} hosts={hosts} />
-        ) : (
-          <div className={styles.firstWait} aria-busy="true" data-testid="fft-first">
-            {t('fft.wait.first')}
-          </div>
+        stage: (
+          <>
+            {result ? (
+              <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} hosts={hosts} overlays={compare.overlays} />
+            ) : (
+              <div className={styles.firstWait} aria-busy="true" data-testid="fft-first">
+                {t('fft.wait.first')}
+              </div>
+            )}
+            <CompareSlot dock={hosts.dock} rows={compare.rows} onSeen={setCompareSeen} />
+          </>
         ),
         right: result ? (
           <ResultsAndChecks
@@ -175,11 +191,10 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
             onOpenCoherent={coh.openCoherent}
           />
         ) : null,
-      })}
+        };
+      }}
       page={
-        workspace === 'compare' ? (
-          <CompareSlot store={store} results={compare.results} panels={compare.panels} onAdd={open.onAddPresetToCompare} />
-        ) : workspace === 'examples' ? (
+        workspace === 'examples' ? (
           <ExamplesGallery<BuiltinPresetId>
             title={t('ex.fft.title')}
             subtitle={t('ex.fft.lead')}

@@ -78,6 +78,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.undo.f.windowCompare': 'Sammenlign med',
   'fft.undo.f.windowed': 'Med vindu',
   'fft.undo.f.windowAtF0': 'Vindu ved f₀',
+  'fft.undo.f.compare': 'Sammenligningsoverlegg',
   'fft.session.lost': 'Forrige økt er tilbake, men {list} kunne ikke leses fra denne nettleseren: åpne den igjen for å analysere den.',
   'fft.session.problems': 'Noen lagrede innstillinger kunne ikke brukes og ble tilbakestilt: {fields}.',
   'fft.session.notKept': '{list}: for stor til å lagres i denne nettleseren, så etter en ny innlasting må den åpnes igjen.',

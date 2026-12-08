@@ -199,6 +199,49 @@
   color: var(--pl-ink-3);
 }
 
+/* ---- U1c-3a: the Compare dock tab (toggle, rows shown on the plot, exports) ---- */
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+}
+
+.compareHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2) var(--pl-space-3);
+}
+
+.compareExports {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1);
+  margin-left: auto;
+}
+
+.compareShow {
+  white-space: nowrap;
+}
+
+.compareShow > * {
+  vertical-align: middle;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--pl-space-1);
+  border-radius: var(--pl-radius-s);
+  border: 1px solid var(--pl-swatch-line);
+}
+
+.compareNote {
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
 .statusTabs {
   display: inline-flex;
   align-items: center;

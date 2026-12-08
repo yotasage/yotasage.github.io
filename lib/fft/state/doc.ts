@@ -74,6 +74,11 @@ export interface PlotChoices {
   windowCompare: ResolvedWindowKind | null;
   windowed: boolean;
   windowAtF0: boolean;
+  /**
+   * U1c-3a (D22): the other shown datasets' spectra (`datasets.compareIds` but the analysed one) drawn over the
+   * analysed one on the Spectrum view; the Compare dock tab's toggle.
+   */
+  compare: boolean;
 }
 
 /** Provisional (U3 gives markers and cursors their kinds); the store and its checks already carry them. */
@@ -114,7 +119,8 @@ export interface FftView {
   limits: Partial<Record<PlotTabId, ViewLimits>>;
 }
 
-export type FftWorkspace = 'analyzer' | 'compare' | 'examples' | 'theory';
+/** U1c-3a (D22): Compare is part of the Analyzer (a dock tab and overlays); a saved 'compare' is read as the Analyzer. */
+export type FftWorkspace = 'analyzer' | 'examples' | 'theory';
 
 export interface FftUi {
   workspace: FftWorkspace;
@@ -137,7 +143,9 @@ export const DOC_LIMITS = Object.freeze({
 });
 
 export const PLOT_TABS: readonly PlotTabId[] = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
-export const WORKSPACES: readonly FftWorkspace[] = ['analyzer', 'compare', 'examples', 'theory'];
+export const WORKSPACES: readonly FftWorkspace[] = ['analyzer', 'examples', 'theory'];
+/** The workspace Compare was until U1c-3a: old sessions and links that name it open the Analyzer with Compare on. */
+export const LEGACY_COMPARE_WORKSPACE = 'compare';
 const SIGNAL_KINDS: readonly SignalKind[] = ['single', 'diff', 'cm'];
 const SIGNAL_UNITS: readonly SignalUnit[] = ['V', 'A', 'code', 'none'];
 const SOURCES: readonly DatasetSource[] = ['file', 'preset', 'received'];
@@ -163,6 +171,7 @@ export function defaultPlot(): PlotChoices {
     windowCompare: null,
     windowed: false,
     windowAtF0: false,
+    compare: false,
   };
 }
 
@@ -324,6 +333,7 @@ export function sanitizePlot(raw: unknown, base: PlotChoices = defaultPlot(), pr
   take('windowCompare', (v) => v === null || (isWindowKind(v) && v !== 'auto'));
   take('windowed', bool);
   take('windowAtF0', bool);
+  take('compare', bool);
   return out;
 }
 
@@ -513,7 +523,7 @@ export function sanitizeUi(raw: unknown, problems: string[] = []): FftUi {
   }
   if (raw.workspace !== undefined) {
     if (oneOf(WORKSPACES, raw.workspace)) ui.workspace = raw.workspace;
-    else problems.push('ui.workspace');
+    else if (raw.workspace !== LEGACY_COMPARE_WORKSPACE) problems.push('ui.workspace');
   }
   if (raw.panels !== undefined) {
     if (!isRecord(raw.panels)) problems.push('ui.panels');

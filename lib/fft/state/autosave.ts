@@ -105,6 +105,8 @@ export interface Restored {
   lost: { id: string; name: string; reason: string }[];
   /** Fields of the session that were dropped or reset. */
   problems: string[];
+  /** U1c-3a: saved in the old Compare workspace; the page opens the Compare dock tab (the overlays are on). */
+  openCompare?: true;
 }
 
 /**
@@ -148,5 +150,5 @@ export async function restoreSession(
       doc: { ...checked.doc, datasets: { list, activeId, compareIds: d.compareIds.filter((id) => !gone.has(id)) } },
     });
   }
-  return { ok: true, restored: { state, datasets, presets, lost, problems: checked.problems } };
+  return { ok: true, restored: { state, datasets, presets, lost, problems: checked.problems, ...(checked.openCompare ? { openCompare: true as const } : {}) } };
 }

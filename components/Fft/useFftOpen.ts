@@ -1,7 +1,7 @@
 // FFT U1c-2c (P48): opening data, out of FftTool: files (A3, D12: through the plotter's readers in the analysis
-// worker, header and data pairs read as one), pasted text, the built-in examples, choosing a dataset and an example
-// added to Compare. Each is one undo entry (`openDataset`, `selectDataset`, `apply`); the files are kept for the next
-// visit (`remember`).
+// worker, header and data pairs read as one), pasted text, the built-in examples and choosing a dataset. Each is one
+// undo entry (`openDataset`, `selectDataset`); an opened dataset is a shown Compare row (U1c-3a: Compare's "+ preset"
+// chips are gone, P3). The files are kept for the next visit (`remember`).
 import { useCallback, useRef, useState } from 'react';
 import type { ParsedDataset } from '../../lib/fft/types';
 import { generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
@@ -130,22 +130,5 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
     dispatch({ type: 'selectDataset', id });
   }, [dispatch]);
 
-  const onAddPresetToCompare = useCallback(
-    (id: BuiltinPresetId) => {
-      const pid = `preset-${id}`;
-      const d = store.getState().history.present.datasets;
-      if (d.list.some((m) => m.id === pid)) {
-        if (!d.compareIds.includes(pid)) dispatch({ type: 'compare', ids: [...d.compareIds, pid] });
-        return;
-      }
-      // Added to Compare without becoming the analysed dataset: one entry (the list and Compare).
-      const ds = dataRef.current.get(pid) ?? generateBuiltinPreset(id);
-      keep([ds]);
-      const meta = presetMeta(ds, id);
-      dispatch({ type: 'apply', doc: { datasets: { ...d, list: [...d.list, meta], compareIds: [...d.compareIds, pid] } }, label: { key: 'fft.undo.open', params: { name: meta.name } } });
-    },
-    [store, dispatch, keep, dataRef],
-  );
-
-  return { parseError, setParseError, readProblems, onUploadFiles, onPasteText, onLoadPreset, onSelectDataset, onAddPresetToCompare };
+  return { parseError, setParseError, readProblems, onUploadFiles, onPasteText, onLoadPreset, onSelectDataset };
 }

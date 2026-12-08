@@ -29,7 +29,7 @@ export const FFT_SHELL: ShellSpec = Object.freeze({
 export const FFT_DOCK_KEY = 'ys.fft.dock.v1';
 
 /** The dock's tabs in their order (design.md §3; Cursors comes with U3, Compare with U1c-3). */
-export const FFT_DOCK_TABS = Object.freeze(['harmonics', 'spurs', 'window'] as const);
+export const FFT_DOCK_TABS = Object.freeze(['harmonics', 'spurs', 'window', 'compare'] as const);
 export type FftDockTab = (typeof FFT_DOCK_TABS)[number];
 
 /** The stored dock tab (`{"tab":"spurs"}`), or Harmonics for anything else. */

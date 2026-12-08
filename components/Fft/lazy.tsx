@@ -1,6 +1,6 @@
 /**
  * The parts of the FFT tool that the first view does not draw (P2, as the plotter's P5), loaded on first use with
- * `next/dynamic`: the Compare, Examples and Theory workspaces, the Coherent setup panel, the Window tab's figures and
+ * `next/dynamic`: the Compare dock tab, the Examples and Theory workspaces, the Coherent setup panel, the Window figures and
  * the KaTeX formula of a metric's info dialog. While a chunk arrives for more than 150 ms (the site's waits rule), a
  * small "Loading…" shows in its place.
  *
@@ -13,7 +13,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
-import type CompareWorkspaceComponent from './CompareWorkspace';
+import type CompareDockComponent from './CompareDock';
 import type TheoryWorkspaceComponent from './TheoryWorkspace';
 import type CoherentSetupComponent from './CoherentSetup';
 import type WindowFiguresComponent from './WindowFigures';
@@ -37,9 +37,9 @@ export function FftLazyLoading({ float = false }: { float?: boolean }) {
   );
 }
 
-export const CompareWorkspace = dynamic(
+export const CompareDock = dynamic(
   // @ts-expect-error TS2835, see above.
-  () => import('./CompareWorkspace') as Promise<{ default: typeof CompareWorkspaceComponent }>,
+  () => import('./CompareDock') as Promise<{ default: typeof CompareDockComponent }>,
   { ssr: false, loading: () => <FftLazyLoading /> },
 );
 

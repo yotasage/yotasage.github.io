@@ -36,8 +36,8 @@ const LANES = [
 
 // Words of the tabs the states click, per language (lib/ui/i18n/fft.ts).
 const WORDS = {
-  en: { analyzer: 'Analyzer', compare: 'Compare', theory: 'Theory', harmonics: 'Harmonics', window: 'Window', time: 'Time domain', intnoise: 'Int. noise' },
-  nb: { analyzer: 'Analysator', compare: 'Sammenlign', theory: 'Teori', harmonics: 'Harmoniske', window: 'Vindu', time: 'Tidsdomene', intnoise: 'Int. støy' },
+  en: { analyzer: 'Analyzer', theory: 'Theory', harmonics: 'Harmonics', window: 'Window', time: 'Time domain', intnoise: 'Int. noise' },
+  nb: { analyzer: 'Analysator', theory: 'Teori', harmonics: 'Harmoniske', window: 'Vindu', time: 'Tidsdomene', intnoise: 'Int. støy' },
 };
 
 // --- page helpers ---------------------------------------------------------------------------------------------------
@@ -146,17 +146,24 @@ const STATES = {
     },
   },
   'compare-3': {
-    how: 'workspace Compare with three datasets: the example and two more presets added with its "+ preset" buttons',
-    run: async (page, w) => {
-      await tab(page, w.compare);
-      const added = await page.evaluate(() => {
-        const plus = [...document.querySelectorAll('button')].filter((b) => /^\+\s/.test(b.textContent.trim()));
-        plus.slice(1, 3).forEach((b) => b.click());
-        return plus.length;
-      });
-      if (added < 3) throw new Error(`only ${added} "+ preset" buttons`);
-      await page.waitForTimeout(400);
+    how: 'U1c-3a: the example and two more presets opened in the Datasets section, the Compare dock tab open with the overlays on (three spectra on the one plot)',
+    run: async (page) => {
+      for (const label of ['Non-coherent Audio', 'Two-Tone IMD3']) {
+        const ok = await page.evaluate((l) => {
+          const b = [...document.querySelectorAll('[data-testid=fft-left-pane] button')].find((e) => e.textContent.trim() === l);
+          if (!b) return false;
+          b.click();
+          return true;
+        }, label);
+        if (!ok) throw new Error(`no "${label}" button in the Datasets section`);
+        await settle(page);
+      }
+      if (!(await jsClick(page, '[data-testid=fft-status-tab-compare]'))) await jsClick(page, '[data-testid=fft-dock-tab-compare]');
+      await page.waitForSelector('[data-testid=fft-compare-overlay]', { timeout: 15_000 });
+      await jsClick(page, '[data-testid=fft-compare-overlay]');
+      const drawn = await waitFor(page, () => page.evaluate(() => /cmp-1/.test(document.querySelector('[data-testid=fft-plot]')?.dataset.series ?? '')), 30_000, 50);
       await idle(page, 60_000);
+      return drawn ? 'three spectra on the plot' : 'the overlays were not drawn within 30 s';
     },
   },
   error: {

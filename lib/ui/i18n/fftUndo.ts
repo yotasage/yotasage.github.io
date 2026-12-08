@@ -77,6 +77,7 @@ export const en = {
   'fft.undo.f.windowCompare': 'Compare with',
   'fft.undo.f.windowed': 'Windowed',
   'fft.undo.f.windowAtF0': 'Window at f₀',
+  'fft.undo.f.compare': 'Compare overlays',
   'fft.session.lost': 'Your last session is back, but {list} could not be read back from this browser: open it again to analyse it.',
   'fft.session.problems': 'Some saved settings could not be used and were reset: {fields}.',
   'fft.session.notKept': '{list}: too large to keep in this browser, so after a reload it has to be opened again.',

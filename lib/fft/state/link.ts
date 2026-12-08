@@ -8,6 +8,7 @@ import type { PlotTabId, Setup, SignalDef } from '../types';
 import { createDefaultSetup } from '../metrics/analyze';
 import { MAX_HASH_BYTES, checkSetup, decodeSettingsHash, fromBase64Url, parseGuardedJson, toBase64Url } from './settings';
 import {
+  LEGACY_COMPARE_WORKSPACE,
   PLOT_TABS,
   checkLimits,
   cleanText,
@@ -40,6 +41,8 @@ export interface DecodedLink {
   samples: false;
   /** Fields of the link that were dropped or reset. */
   problems: string[];
+  /** U1c-3a: a link naming the old Compare workspace: the overlays on and the Compare dock tab opened. */
+  openCompare?: true;
 }
 
 export interface EncodedLink {
@@ -145,6 +148,11 @@ export function decodeLink(hash: string): DecodedLink | null {
     else problems.push('view');
   }
   if (parsed.markers !== undefined) out.markers = sanitizeMarkers(parsed.markers, problems, LINK_LIMITS.markers);
+  // U1c-3a (D22): Compare was a workspace; a link that names it opens the Analyzer with the overlays on.
+  if (parsed.workspace === LEGACY_COMPARE_WORKSPACE) {
+    out.plot.compare = true;
+    out.openCompare = true;
+  }
   return out;
 }
 

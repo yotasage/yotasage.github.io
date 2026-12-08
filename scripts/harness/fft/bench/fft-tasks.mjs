@@ -174,25 +174,24 @@ export async function fftT4(browser, base, fx) {
     await s.analysed('send 2 → FFT tab analysed', async () => { s.act('key', 'Q (Quick send to FFT)'); await plotter.keyboard.press('q'); }, { received: '2' });
     s.act('tab', 'switch to the FFT tab');
     await fft.bringToFront();
-    // The example (the page's first dataset) is in Compare too: its Compare box in the Data panel (Analyzer) unticked.
-    const boxes = fft.locator('label[title="Compare"] input[type=checkbox]');
-    const names = await fft.locator('label[title="Compare"]').evaluateAll((ls) => ls.map((l) => l.parentElement?.querySelector('button[title]')?.getAttribute('title') ?? ''));
-    const ex = names.findIndex((n) => !n.includes('(from Plotter)'));
-    if (ex >= 0) await clickCounted(s, boxes.nth(ex), `untick ${names[ex]} (its Compare box)`);
-    await s.timed('Compare: table and overlay', () => clickCounted(s, fft.locator('[role=tab]', { hasText: /^Compare$/ }), 'Compare'),
-      (k) => [...document.querySelectorAll('table')].some((t) => t.innerText.includes('SFDR (dBc)') && t.querySelectorAll('tbody tr').length === k), names.length - (ex >= 0 ? 1 : 0));
+    // U1c-3a (D22): Compare is the dock's tab; the example (the page's first dataset) is a shown row too, so it is
+    // unticked there, then the toggle draws the other send over the analysed one.
+    await clickCounted(s, fft.locator('[data-testid=fft-status-tab-compare]'), 'Compare (its dock tab on the status line)');
+    await fft.waitForSelector('[data-testid=fft-compare]');
+    const ex = fft.locator('[data-testid=fft-compare-row]').filter({ hasNotText: '(from Plotter)' }).locator('input[type=checkbox]');
+    if (await ex.count()) await clickCounted(s, ex.first(), 'untick the example (its Compare row)');
+    await s.timed('Compare: table and overlay', () => clickCounted(s, fft.locator('[data-testid=fft-compare-overlay]'), 'Show on the plot'),
+      (k) => (document.querySelector('[data-testid=fft-plot]')?.dataset.series ?? '').split(' ').filter((x) => x.startsWith('cmp-')).length === k, 1);
     const tbl = await compareTable(fft);
     const shell = await fft.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
     return { s, wallMs: performance.now() - t0, table: tbl, shell, firstTitle };
   } finally { await ctx.close(); }
 }
 
-/** Compare's table: [{ dataset, window, sndr, enob, snr, thd, sfdr }] as shown. */
-const compareTable = (page) => page.evaluate(() => {
-  const t = [...document.querySelectorAll('table')].find((x) => [...x.querySelectorAll('th')].some((h) => h.textContent.includes('SFDR (dBc)')));
-  return [...(t?.querySelectorAll('tbody tr') ?? [])].map((r) => {
+/** Compare's table (U1c-3a: the dock tab), its analysed and shown rows: [{ dataset, window, sndr, enob, snr, thd, sfdr }]. */
+const compareTable = (page) => page.evaluate(() =>
+  [...document.querySelectorAll('[data-testid=fft-compare-row]')].filter((r) => r.dataset.active === '1' || r.dataset.shown === '1').map((r) => {
     const c = [...r.querySelectorAll('td')].map((d) => d.innerText.trim());
-    return { dataset: c[0], window: c[1], sndr: c[2], enob: c[3], snr: c[4], thd: c[5], sfdr: c[6] };
-  });
-});
+    return { dataset: c[1], window: c[4], sndr: c[5], enob: c[6], snr: c[7], thd: c[8], sfdr: c[9] };
+  }));
 

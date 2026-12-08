@@ -29,7 +29,6 @@ export default function FftTitleBar({ workspace, onWorkspaceChange, dataset }: {
 
   const workspaces: readonly PillTabItem<FftWorkspace>[] = [
     { id: 'analyzer', label: t('fft.ws.analyzer') },
-    { id: 'compare', label: t('fft.ws.compare') },
     { id: 'examples', label: t('fft.ws.examples') },
     { id: 'theory', label: t('fft.ws.theory') },
   ];

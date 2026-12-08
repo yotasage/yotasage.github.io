@@ -66,7 +66,7 @@ function randomAction(r: () => number, doc: FftDoc): FftAction {
     case 7:
       return { type: 'view', tab: 'spectrum', limits: r() < 0.5 ? null : { x: [0, 1 + r()], y: null } };
     case 8:
-      return { type: 'ui', patch: { workspace: pick(['analyzer', 'compare'] as const) } };
+      return { type: 'ui', patch: { workspace: pick(['analyzer', 'theory'] as const) } };
     case 9:
       return { type: 'followBack', field: pick(['fs', 'n'] as const) };
     default:
@@ -123,6 +123,27 @@ describe('undo history (D20)', () => {
       assert.equal(s.view, last.view, 'undo and redo leave the view alone');
     }
     assert.ok(total > 3000, `the sessions made ${total} entries`);
+  });
+
+  it('Compare (U1c-3a): the toggle, each row shown or hidden and a removed row are one entry each, undone exactly', () => {
+    let s = createFftState();
+    for (const id of ['a', 'b', 'c']) s = reduceFft(s, { type: 'openDataset', meta: metaOf(fakeDataset(id, 4096, 1e6), 'file') });
+    const d0 = s.history.present;
+    assert.deepEqual(d0.datasets.compareIds, ['a', 'b', 'c'], 'an opened dataset is a shown Compare row');
+    assert.equal(d0.plot.compare, false, 'the overlays start off');
+    const n0 = s.history.past.length;
+    s = reduceFft(s, { type: 'plot', patch: { compare: true } });
+    assert.equal(s.history.past.length, n0 + 1);
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.plot', params: { field: 'compare', from: 'off', to: 'on' } });
+    s = reduceFft(s, { type: 'compare', ids: ['a', 'c'] });
+    assert.equal(s.history.past.length, n0 + 2);
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.compare', params: { count: 2 } });
+    s = reduceFft(s, { type: 'removeDataset', id: 'a' });
+    assert.equal(s.history.past.length, n0 + 3);
+    assert.deepEqual(s.history.present.datasets.compareIds, ['c']);
+    assert.deepEqual(s.history.present.datasets.list.map((m) => m.id), ['b', 'c']);
+    for (let i = 0; i < 3; i++) s = reduceFft(s, { type: 'undo' });
+    assert.ok(sameData(s.history.present, d0), 'three undos give the first document back');
   });
 
   it('keeps at most the limit, dropping the oldest', () => {

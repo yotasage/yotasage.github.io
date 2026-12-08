@@ -198,8 +198,16 @@ the four workspaces merged (D22); Compare's empty half gone (P45). Split in thre
   most about 15 kB; the inventory check (`ui-onehome.mjs`-style, as the plotter's U2a): every setting and every metric
   found in exactly one place on the page (today the headline figures are also in the full list: P1, U4's). Done when:
   `npm run ui` whole has no FAIL with the inventory's duplicates as XFAIL rows naming their finding.
-- **U1c-3: merged workspaces** (D22): Compare in the dock with overlays on the one plot (P45), Examples on the start
-  screen, Theory as a panel opened from each number's "i"; the shots in all themes.
+- **U1c-3a: Compare merged into the Analyzer** (done, [notes-U1c-3a.md](notes-U1c-3a.md); D22's Compare part): the
+  Compare workspace is the dock's Compare tab (a row per dataset: its colour, name, fs, N, window, the metrics, checks,
+  shown on the plot or hidden, remove; the comparison CSV and LaTeX) and a "Show on the plot" toggle that draws the
+  other shown datasets' spectra over the analysed one on the Analyzer's plot (P45: no page with an empty half); the
+  toggle and the rows are document state (one undo entry each, kept by the autosave and the link); the title bar's
+  Compare tab and Compare's "+ preset" chips are gone (P3); an old session or link in Compare opens the Analyzer with
+  the tab and the overlays on; area `compare` of `npm run ui`. Each other dataset keeps its own defaults (N2, P44).
+- **U1c-3b: Examples and Theory**: the Examples workspace's presets with one home (the Datasets section; X1 later
+  builds the start screen with thumbnails), Theory as a panel opened from each number's "i" and kept readable as a
+  page section, the workspace tabs gone, and the shots in all themes. P3's onehome row then XPASSes.
 
 **Done when:** the plot takes ≥ 60 % of 1440×900 with both panels open and ≥ 75 % closed; every setting reachable
 (an inventory as the plotter's U2a, `ui-onehome.mjs`-style check); the shots look right in all themes.

@@ -1,14 +1,16 @@
 // U1b: the FFT page's parts that read the plot choices from the store, so a plot choice re-renders only them (P48), and
 // the notes above the workbench.
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
-import type { BuiltinPresetId } from '../../lib/fft/data/presets';
 import type { PlotChoices } from '../../lib/fft/state/doc';
 import { selectPlot, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import PlotStage, { type PlotHosts } from './PlotStage';
-import { CompareWorkspace } from './lazy';
+import type { CompareOverlays, CompareRow } from './useFftAnalysis';
+import type { DockHost } from './dock';
+import { CompareDock } from './lazy';
+import { into } from './portal';
 import styles from '../../styles/Fft.module.css';
 
 interface PlotSlotProps {
@@ -18,10 +20,12 @@ interface PlotSlotProps {
   references: BibEntry[];
   /** U1c-1: the studio shell's places for the plot's tabs, readout, exports and the dock (Undo and Redo are its own). */
   hosts?: PlotHosts;
+  /** U1c-3a: the Compare overlays, drawn while the plot choice `compare` is on. */
+  overlays?: CompareOverlays;
 }
 
 /** PlotStage with the plot choices from the store: a plot choice re-renders only this (P48). */
-export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, references, hosts }: PlotSlotProps) {
+export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, references, hosts, overlays }: PlotSlotProps) {
   const p = useFftStore(store, selectPlot);
   const set = useCallback((patch: Partial<PlotChoices>) => store.dispatch({ type: 'plot', patch }), [store]);
   const flip = (k: 'showMarkers' | 'showIdealFloor' | 'showNoiseFloor' | 'windowed' | 'windowAtF0') => () => set({ [k]: !store.getState().history.present.plot[k] });
@@ -55,24 +59,19 @@ export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, refe
       onToggleWindowAtF0={flip('windowAtF0')}
       references={references}
       hosts={hosts}
+      overlays={p.compare ? overlays : undefined}
     />
   );
 });
 
-/** Compare with the plot choices from the store. */
-export function CompareSlot({ store, results, panels, onAdd }: { store: FftStore; results: AnalysisResult[]; panels: string[]; onAdd: (id: BuiltinPresetId) => void }) {
-  const p = useFftStore(store, selectPlot);
-  return (
-    <CompareWorkspace
-      results={results}
-      panels={panels}
-      yUnit={p.yUnit}
-      xScale={p.xScale}
-      plotTheme={p.theme}
-      onChangeXScale={(xScale) => store.dispatch({ type: 'plot', patch: { xScale } })}
-      onAddPresetToCompare={onAdd}
-    />
-  );
+/**
+ * U1c-3a: the Compare dock tab's place. Says whether the tab is seen (its rows are then analysed) and, while it is,
+ * puts the lazily loaded CompareDock into the dock.
+ */
+export function CompareSlot({ dock, rows, onSeen }: { dock: DockHost | undefined; rows: CompareRow[]; onSeen: (seen: boolean) => void }) {
+  const seen = !!dock?.shown && dock.tab === 'compare';
+  useEffect(() => onSeen(seen), [seen, onSeen]);
+  return seen && dock?.el ? into(dock.el, <CompareDock rows={rows} />) : null;
 }
 
 /** A note above the workbench with a way to dismiss it. */

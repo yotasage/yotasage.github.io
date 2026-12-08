@@ -480,17 +480,6 @@
   color: var(--pl-ink-3);
 }
 
-.datasetCmp {
-  display: flex;
-  flex: 0 0 auto;
-  cursor: pointer;
-}
-
-.datasetCmp input {
-  margin: 0;
-  accent-color: var(--pl-accent);
-}
-
 .datasetRemove {
   flex: 0 0 auto;
   width: 20px;

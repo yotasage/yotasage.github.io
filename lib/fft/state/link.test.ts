@@ -63,6 +63,24 @@ describe('settings link v2 (P27)', () => {
     assert.equal(applied.history.past.length, 1, 'one undo entry');
   });
 
+  it('carries the Compare overlays and maps a link naming the old Compare workspace (U1c-3a, D22)', () => {
+    let s = edited();
+    s = reduceFft(s, { type: 'plot', patch: { compare: true } });
+    const back = decodeLink(encodeLink(s.history.present).hash);
+    assert.ok(back);
+    assert.equal(back.plot.compare, true);
+    assert.equal(back.openCompare, undefined);
+    const enc = (o: unknown) => `#s=${Buffer.from(JSON.stringify(o)).toString('base64url')}`;
+    const old = decodeLink(enc({ v: 2, setup: {}, workspace: 'compare' }));
+    assert.ok(old, 'read without error');
+    assert.deepEqual(old.problems, []);
+    assert.equal(old.plot.compare, true);
+    assert.equal(old.openCompare, true);
+    const plain = decodeLink(enc({ v: 2, setup: {}, plot: { yUnit: 'dBV' } }));
+    assert.ok(plain);
+    assert.equal(plain.plot.compare, undefined, 'an older link leaves the toggle as it is');
+  });
+
   it('names a built-in signal by its id', () => {
     let s = createFftState();
     s = reduceFft(s, { type: 'openDataset', meta: metaOf({ ...ds('p', 'ADC'), format: 'preset' }, 'preset', 'two-tone') });

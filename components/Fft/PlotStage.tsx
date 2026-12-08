@@ -1,6 +1,6 @@
 // The interactive Matplotlib-look plot stage, its toolbar part (PlotToolbar, through a portal into the shell's toolbar
 // row), the figures' Export menu, the hover readout and the Window figures in the dock (U1c-2b; the headline figures
-// moved to Results' list).
+// moved to Results' list). U1c-3a (D22): the Compare overlays, the other shown datasets' spectra, over the Spectrum view.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
@@ -24,6 +24,8 @@ import { into } from './portal';
 import PlotToolbar from './PlotToolbar';
 import ToolbarMenu from './ToolbarMenu';
 import type { DockHost } from './dock';
+import type { CompareOverlays } from './useFftAnalysis';
+import { useOverlaySeries } from './useOverlaySeries';
 
 /** The figure writers (and fflate) load at the first save (P2); TS2835 as in ./lazy.tsx. */
 // @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
@@ -80,6 +82,8 @@ export interface PlotStageProps {
    * dock (U1c-2b). Without it (or a place still null) each part stays around the canvas.
    */
   hosts?: PlotHosts;
+  /** U1c-3a: the Compare overlays drawn over the Spectrum view (none while Compare's toggle is off). */
+  overlays?: CompareOverlays;
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -123,6 +127,7 @@ export default function PlotStage({
   columnsRef,
   toolbarEnd,
   hosts,
+  overlays,
 }: PlotStageProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -197,9 +202,11 @@ export default function PlotStage({
   const onSpectrum = plotTab === 'spectrum';
   const now = onSpectrum ? seriesNow('main', result, yUnit, scale, log, canvasW) : null;
   const reduced = now ?? (fetched && fetched.r === result && fetched.k === seriesKeyNow ? fetched.s : null);
-  const waiting = onSpectrum && !reduced && seriesView(result, log) !== null;
+  // U1c-3a: the overlays wait with the main series (the plot keeps its last picture until all are here).
+  const ov = useOverlaySeries(onSpectrum ? overlays : undefined, yUnit, scale, log, canvasW);
+  const waiting = onSpectrum && ((!reduced && seriesView(result, log) !== null) || ov.waiting);
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || reduced) return;
     let live = true;
     void seriesFor('main', result, yUnit, scale, log, canvasW).then((s) => {
       if (live && s) setFetched({ r: result, k: seriesKeyNow, s });
@@ -216,8 +223,8 @@ export default function PlotStage({
     () =>
       waiting && lastSpec.current && lastSpec.current.kind === 'spectrum'
         ? lastSpec.current
-        : buildPlotSpec(result, plotTab, { ...specOpts, reduced: reduced ? { main: reduced } : null }),
-    [waiting, result, plotTab, specOpts, reduced],
+        : buildPlotSpec(result, plotTab, { ...specOpts, compareResults: ov.results, reduced: reduced ? { main: reduced, compare: ov.reduced } : null }),
+    [waiting, result, plotTab, specOpts, reduced, ov],
   );
   lastSpec.current = spec;
 
@@ -242,7 +249,7 @@ export default function PlotStage({
     setExportBusy(fmt);
     try {
       // The figure files keep every bin of the spectrum (made here only when one is saved).
-      const spec = buildPlotSpec(result, plotTab, specOpts);
+      const spec = buildPlotSpec(result, plotTab, { ...specOpts, compareResults: ov.results });
       const { exportPlotMatplotlibZip, exportPlotPdf, exportPlotPng, exportPlotSvg, exportPlotTikz } = await loadExporters();
       if (fmt === 'png') {
         const blob = await exportPlotPng(spec, 300, false);

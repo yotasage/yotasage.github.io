@@ -1,10 +1,10 @@
-// FFT U1c-2b: the dock's tabs (Harmonics table, Spurs, Window figures; design.md §3), after the plotter's dockTabs.tsx:
+// FFT U1c-2b: the dock's tabs (Harmonics table, Spurs, Window figures, and U1c-3a's Compare; design.md §3), after the plotter's dockTabs.tsx:
 // the open dock's tab strip and the closed dock's tab buttons on the status line read one list, the chosen tab is kept
 // in ys.fft.dock.v1 (lib/fft/layout.ts) and read before the first paint.
 import { useCallback, useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { FFT_DOCK_KEY, parseDockTab, serializeDockTab, type FftDockTab } from '../../lib/fft/layout';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconActivity, IconGrid, IconTable } from '../Plotter/PlotterIcons';
+import { IconActivity, IconGrid, IconLayers, IconTable } from '../Plotter/PlotterIcons';
 import r from '../../styles/FftPanels.module.css';
 import shell from '../../styles/FftShell.module.css';
 
@@ -17,10 +17,11 @@ export interface DockHost {
   show: (tab: FftDockTab) => void;
 }
 
-export const DOCK_TABS: readonly { id: FftDockTab; label: 'fft.dock.harmonics' | 'fft.dock.spurs' | 'fft.dock.window'; icon: ReactNode }[] = [
+export const DOCK_TABS: readonly { id: FftDockTab; label: 'fft.dock.harmonics' | 'fft.dock.spurs' | 'fft.dock.window' | 'fft.dock.compare'; icon: ReactNode }[] = [
   { id: 'harmonics', label: 'fft.dock.harmonics', icon: <IconTable size={13} /> },
   { id: 'spurs', label: 'fft.dock.spurs', icon: <IconActivity size={13} /> },
   { id: 'window', label: 'fft.dock.window', icon: <IconGrid size={13} /> },
+  { id: 'compare', label: 'fft.dock.compare', icon: <IconLayers size={13} /> },
 ];
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;

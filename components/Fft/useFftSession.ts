@@ -25,6 +25,8 @@ export interface FftSessionDeps {
   setStorageFull: (full: boolean) => void;
   workspace: FftWorkspace;
   onWorkspaceChange: (ws: FftWorkspace) => void;
+  /** U1c-3a: a session or link saved in the old Compare workspace opens the Compare dock tab (the overlays are on). */
+  onOpenCompare: () => void;
   t: TFunc;
 }
 
@@ -33,7 +35,7 @@ export interface FftSessionDeps {
  * are in; the notes on the restored session and the link; `saved`, the autosave's state for the status line (a signal
  * read there without re-rendering the page). Also keeps the store's workspace in step with the page's tabs.
  */
-export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, t }: FftSessionDeps) {
+export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, onOpenCompare, t }: FftSessionDeps) {
   const dispatch = store.dispatch;
   const [sessionNote, setSessionNote] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
       bump();
       setSessionNote(restoredNote(r, t));
       if (r.state.ui.workspace !== 'analyzer') onWorkspaceChange(r.state.ui.workspace);
+      if (r.openCompare) onOpenCompare();
     };
     const takeLink = () => {
       const link = decodeLink(window.location.hash);
@@ -63,6 +66,7 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
         dispatch({ type: 'apply', doc, label: { key: 'fft.undo.link' } });
         bump();
         setLinkNote(note);
+        if (link.openCompare) onOpenCompare();
       }
       if (q.fs || q.f0 || q.n) {
         const cur = store.getState().history.present.setup;

@@ -1,5 +1,5 @@
 // Area `dock` of `npm run ui` (U1c-2b): the Results list, the dock's tabs and the one-row toolbar of
-// docs/fft/design.md §3. The dock's tabs (Harmonics table, Spurs, Window figures) switch, also by the arrow keys; while
+// docs/fft/design.md §3. The dock's tabs (Harmonics table, Spurs, Window figures, Compare since U1c-3a) switch, also by the arrow keys; while
 // the dock is closed its tabs sit on the status line and open it at their tab; the chosen tab is kept across a reload
 // (ys.fft.dock.v1, a damaged value gives Harmonics); the Window view opens the dock at its figures. Results is one list
 // at its first-visit width (≤ 220 px) with every figure of merit and its "i" button, no row wider than the pane, no
@@ -10,7 +10,7 @@ import { check, closeArea, idle, openArea, openMenu, shot, stored, waitFor } fro
 const A = 'dock';
 const VIEW = { width: 1440, height: 900 };
 const KEY = 'ys.fft.dock.v1';
-const TABS = ['harmonics', 'spurs', 'window'];
+const TABS = ['harmonics', 'spurs', 'window', 'compare'];
 
 const dockState = (page) => page.evaluate(() => {
   const sh = document.querySelector('[data-testid=fft-shell]');
@@ -35,7 +35,7 @@ async function tabs(browser, base) {
   try {
     await page.waitForSelector('[data-testid=fft-plot] canvas');
     let d = await dockState(page);
-    check(A, 'first visit: the dock closed, its three tabs on the status line', !d.open && d.statusTabs === 3, fmt(d));
+    check(A, `first visit: the dock closed, its ${TABS.length} tabs on the status line (U1c-3a: Compare the fourth)`, !d.open && d.statusTabs === TABS.length, fmt(d));
 
     await page.locator('[data-testid=fft-status-tab-spurs]').click();
     d = await waitFor(page, async () => { const x = await dockState(page); return x.open && x.tab === 'spurs' && x.spurs === 1 ? x : null; }, 3000) || (await dockState(page));
@@ -66,7 +66,7 @@ async function tabs(browser, base) {
     await idle(page, 30_000);
     await page.waitForSelector('[data-testid=fft-plot] canvas');
     d = await dockState(page);
-    const closedKept = !d.open && d.tab === 'window' && d.statusTabs === 3;
+    const closedKept = !d.open && d.tab === 'window' && d.statusTabs === TABS.length;
     // The Window view opens the closed dock at its figures (the strip's home since U1c-2b).
     await page.locator('[data-testid=fft-dock-tab-harmonics]').evaluate((b) => b.click());
     await page.getByRole('tab', { name: 'Window', exact: true }).click();

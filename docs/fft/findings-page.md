@@ -1,4 +1,4 @@
-# FFT tool: findings register, page (P1–P59)
+# FFT tool: findings register, page (P1–P60)
 
 Every problem found on the page (`pages/fft/main.tsx`, `components/Fft/`, `styles/Fft*.module.css`, the words) by the
 page review of 2026-12-07 ([research.md](research.md) §3). The engine's findings are in [findings.md](findings.md).
@@ -16,7 +16,7 @@ folder only; S2 makes the matrix in the repo's harness.
 |---|---|---|---|---|
 | P1 | The six headline numbers are shown twice: the KPI strip above the plot and the Figures of Merit table below it, with different sub-lines | Verified | `PlotStage.tsx:205-262`; `ResultsAndChecks.tsx:126-160` | U4 |
 | P2 | Coherence has four entry points that look different: the f₀ KPI badge, "Coherent setup…" by N, "Snap to integer cycles" (changes N silently) and the link to the Simulation setup calculator (`/simsetup/main`) | Verified | `PlotStage.tsx:248-258`; `SetupPanel.tsx:82-92, 127-134, 575-577` | U4 |
-| P3 | The same six presets live in three places with three looks: Starter waveforms in the Data panel, the Examples workspace, "+ preset" chips in Compare | Verified | `DataPanel.tsx:148-162`; `FftTool.tsx:603-622`; `CompareWorkspace.tsx:130-142` | X1, U4 |
+| P3 | The same six presets live in three places with three looks: Starter waveforms in the Data panel, the Examples workspace, "+ preset" chips in Compare | Verified; **in part (U1c-3a)**: Compare's "+ preset" chips are gone (an example opened in the Datasets section is a Compare row); two places left for U1c-3b (onehome's row XFAIL) | `DataPanel.tsx:148-162`; `FftTool.tsx:603-622`; `CompareWorkspace.tsx:130-142` | X1, U4 |
 | P4 | Export is split over three rows in three cards (figure, results, compare), with no preview, size, font or preset; "Copy settings link" and "Save setup" sit in the Results card, far from the Setup they save | Verified | `PlotStage.tsx:448-500`; `ResultsAndChecks.tsx:104-245`; `CompareWorkspace.tsx:104-126` | E1, X2 |
 | P5 | Plot settings are spread: Y unit and X scale only on Spectrum, the plot theme (MPL Default/Grid/Dark) apart from the site theme, the Window tab's own controls in the same row; the visible controls change between tabs (54 → 49/46/48) | Measured | `PlotStage.tsx:286-399` | U1c, U4 |
 | P6 | "Conventions & bin rules" (harmonic count, interleave, gain, power, Z ref, five switches) is hidden in a closed `<details>` at the bottom of Setup, yet changes every headline number; the codes shown instead (`snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`) are developer tokens | Verified; **Fixed in the setup (U1c-2a)**: a Conventions section, open by default, says each setting in words with it inline ("Harmonics counted: 10" with "H2 to H10 (MATLAB uses 6)", "SNR leaves out H2–H10 (IEEE 1241); off, they count as noise", …); interleave and input gain moved to Signal, two-tone to Band. The codes in Results' conditions line remain (U4, E2) | `SetupPanel.tsx:432-571` | U4 |
@@ -92,8 +92,8 @@ folder only; S2 makes the matrix in the repo's harness.
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P44 | Compare overlays spectra with no hover, zoom, own Y unit or legend control, cannot remove a dataset inside the workspace, and analyses every other dataset with its own defaults, so the rows are not comparable | Verified | `CompareWorkspace.tsx:31-197`; `FftTool.tsx:444-451` | N2 |
-| P45 | Compare at 1440 px leaves half the window empty under a 480 px plot | Measured | — | U1c |
+| P44 | Compare overlays spectra with no hover, zoom, own Y unit or legend control, cannot remove a dataset inside the workspace, and analyses every other dataset with its own defaults, so the rows are not comparable | Verified; **in part (U1c-3a)**: the overlays are on the Analyzer's plot in its Y unit, scale and X axis (and its zoom once U2b has one), the Compare tab's table removes a dataset and shows or hides each one; still open for N2: the rows analysed with their own defaults, no hover or legend control on the overlays | `CompareWorkspace.tsx:31-197`; `FftTool.tsx:444-451` | N2 |
+| P45 | Compare at 1440 px leaves half the window empty under a 480 px plot | Measured; **Fixed (U1c-3a)**: Compare is the dock's Compare tab and overlays on the Analyzer's one plot, which keeps its full stage (area `compare`: the plot fills its stage, ≥ 60 % of 1440×900 with the dock closed and the overlays on) | — | U1c |
 | P46 | Examples is a gallery of the same six presets (P3) with text only, no picture of the spectrum | Measured | `FftTool.tsx:603-622` | X1 |
 | P47 | Theory is one long card of formulas and prose with citations, not linked from the numbers (the "i" buttons open a separate dialog) and mostly English | Verified | `TheoryWorkspace.tsx` | U6 (words), N9 (links) |
 
@@ -120,6 +120,7 @@ Pictures in `scripts/harness/fft/out/shots/S2/` (`npm run shots`, production bui
 | P57 | Compare draws datasets of 100 MS/s, 48 kS/s and the SPICE preset's rate on one linear 0–50 MHz axis: the 48 kHz audio spectrum is squeezed into the first pixel and cannot be seen, the SPICE one into the first 5 % | Measured | `compare-3-1440-dark.png` | N2 |
 | P58 | The Window tab's Response at 390 px: the title wraps over two lines and the "−3 dB" label at the top runs into the legend | Measured | `window-response-390-light.png` | U2a |
 | P59 | Metrics shown in two or three places besides P1's headline rows: the cycles in the record M (the f₀ row's coherence line, the "Cycles in record" row, the status line's summary), HD2 and HD3 (their row in the full list and the dock's Harmonics table), ENBW (the conditions line under Results at 3 decimals and the dock's Window figures at 2) | Measured (U1c-2c's inventory, area `onehome`) | `ResultsList.tsx`, `ResultsAndChecks.tsx` (conditions), `DockTables.tsx`, `WindowFigures.tsx`, `lib/fft/layout.ts` `analysisSummary` | U4 |
+| P60 | Removing a dataset is in two places since U1c-3a: the Datasets list's × and the Compare dock tab's row (the step asked for both; which one is its home is U4's) | Measured (area `onehome`, XFAIL) | `setup/DatasetsSection.tsx`, `CompareDock.tsx` | U4 |
 
 ## Facts the steps need (page)
 

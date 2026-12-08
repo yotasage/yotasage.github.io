@@ -56,7 +56,8 @@ function richState(): FftState {
   s = reduceFft(s, { type: 'cursors', cursors: [{ id: 'c1', axis: 'x', value: 12.5 }] });
   s = reduceFft(s, { type: 'compare', ids: ['f1', 'f2'] });
   s = reduceFft(s, { type: 'view', tab: 'spectrum', limits: { x: [10, 2000], y: [-140, 0] } });
-  s = reduceFft(s, { type: 'ui', patch: { workspace: 'compare', panels: { setup: true, results: false } } });
+  s = reduceFft(s, { type: 'plot', patch: { compare: true } });
+  s = reduceFft(s, { type: 'ui', patch: { workspace: 'theory', panels: { setup: true, results: false } } });
   return s;
 }
 
@@ -69,6 +70,32 @@ describe('session JSON (D21)', () => {
     assert.deepEqual(back.doc, s.history.present);
     assert.deepEqual(back.view, s.view);
     assert.deepEqual(back.ui, s.ui);
+  });
+
+  it('reads a session saved in the old Compare workspace as the Analyzer with the overlays on (U1c-3a, D22)', async () => {
+    let s = richState();
+    s = reduceFft(s, { type: 'plot', patch: { compare: false } });
+    const old = JSON.parse(serializeSession(s)) as { ui: { workspace: string }; doc: { plot: Record<string, unknown> } };
+    old.ui.workspace = 'compare';
+    delete old.doc.plot.compare; // saved before U1c-3a: no compare field
+    const back = parseSession(JSON.stringify(old));
+    assert.ok(back.ok);
+    assert.deepEqual(back.problems, [], 'nothing dropped');
+    assert.equal(back.ui.workspace, 'analyzer');
+    assert.equal(back.doc.plot.compare, true);
+    assert.equal(back.openCompare, true);
+    assert.deepEqual(back.doc.datasets.compareIds, ['f1', 'f2'], 'the shown rows kept');
+    const storage = memoryStorage();
+    storage.setItem(FFT_STORAGE_KEYS.session, JSON.stringify(old));
+    const r = await restoreSession(storage, null);
+    assert.ok(r.ok);
+    assert.equal(r.restored.openCompare, true);
+    assert.equal(r.restored.state.ui.workspace, 'analyzer');
+    assert.equal(r.restored.state.history.present.plot.compare, true);
+    const plain = parseSession(serializeSession(s));
+    assert.ok(plain.ok);
+    assert.equal(plain.openCompare, undefined, 'a session saved elsewhere opens nothing');
+    assert.equal(plain.doc.plot.compare, false);
   });
 
   it('refuses a wrong format, version, size or text, with the reason', () => {

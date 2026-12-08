@@ -388,7 +388,7 @@ const ROWS = [
   {
     id: 'B-COMPARE', fixture: '4 × tone 2^20 (perf-cmp)', budget: 'each analysis in the worker; no task > 50 ms', key: 'task',
     judge: (v) => v.task <= 50,
-    show: (v) => `max task ${ms(v.task)} (${v.count} long, ${ms(v.total)} in all) opening Compare with 4 + the example`,
+    show: (v) => `max task ${ms(v.task)} (${v.count} long, ${ms(v.total)} in all) opening the Compare dock tab and its overlays with 4 + the example (U1c-3a; was the Compare workspace)`,
     async measure() {
       const p = await newPage();
       const { page } = p;
@@ -398,7 +398,9 @@ const ROWS = [
         if (!(await settledAfter(page, t0, { pred: `r.full === ${N1M} && r.active === '${F.cmp[0].name}'`, needBusy: false }))) throw new Error('the four files were not shown');
         await page.waitForTimeout(500);
         const t1 = await now(page);
-        await page.getByRole('tab', { name: 'Compare', exact: true }).click();
+        // U1c-3a (D22): Compare is the dock's tab; its toggle draws the other four over the analysed one.
+        await page.locator('[data-testid=fft-status-tab-compare]').click();
+        await page.locator('[data-testid=fft-compare-overlay]').check();
         await page.waitForTimeout(3000);
         const lt = await longTasks(page, t1, await now(page));
         return { task: lt.max, count: lt.count, total: lt.total };
