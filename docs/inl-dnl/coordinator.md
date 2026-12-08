@@ -1,0 +1,67 @@
+# INL & DNL analyser: coordinator's hand-over
+
+Written 2026-12-08 by the coordinator session that ran L0–L12b, when the owner stopped L11a and handed the work to
+another session. Read this after `plan.md`; it holds what the plan's tables do not.
+
+## State
+
+- Branch `inl-dnl`, last commit `c771e14` (the two harness fixes after L12b), working tree clean, nothing pushed.
+  Branched from `main` at `b2d0858`.
+- Done: L0, L1, L2, L3a, L3b, L4a, L4b, L5, Checkpoint E (notes-CPE.md), L6a, L6b, L7a, L7b, L8a, L8b, L8c, L9a,
+  L9b, L10 (Checkpoint P reached), L13a, L13b, L12a, L12b, and the fix of c771e14.
+- Checks at `c771e14`: `npm run verify` passes; `scripts/harness/inl`: `npm run check` passes, `npm run ui` passes
+  all 331 checks in every area (about 15–20 minutes for the full run).
+- **Stopped by the owner:** L11a (ADC tests, engine) was started and stopped before it changed anything; the
+  owner said "Stop L11a and wait for further instructions". Do not restart it without the owner's word. The watchdog
+  cron job was cancelled with it.
+- Left after L11: L11a/L11b (ADC, split as below), L14 (theory, how-to, accessibility), L15 (benchmark), R1 (release).
+
+## The next step as it was briefed (for when the owner says go)
+
+Phase 3 runs L13 → L12 → L11 (D24). L11 is split into **L11a** (engine, `lib/inl/adc/`: code density with ramp
+input, with sine input and the arcsine correction taking amplitude and offset from the histogram's end codes,
+stepped input with an input column and a code column, synth ADC fixtures, `detect.ts` guessing the mode from a part's
+columns with the reason, numpy `ref.py adc` and `check-adc.mjs`; the owner's A0/B0 must be detected as DAC) and
+**L11b** (page: mode switch DAC staircase / ADC histogram / ADC stepped, histogram chart with the ideal density,
+transition-level chart, missing codes, ADC tiles, exports). `lib/dsp/` of the FFT branch is optional (D24): never
+copy it. The L11a agent was to split the milestone into L11a/L11b and set plan.md's rows itself; that split is not
+written yet.
+
+## How the steps were run (what worked)
+
+- One background agent per step, briefed with: the files to read by name and section (grep first, `sed -n` ranges,
+  nothing over 15 kB whole), the scope, the "done when", the harness area to add, docs (modules map line, a
+  `notes-<step>.md`, the plan row), the commit rules, stop every process, a report under 200–250 words.
+- After each report the coordinator ran the harness (or looked at one screenshot in `scripts/harness/inl/out/`)
+  before briefing the next step. That caught real problems twice: the error bars (L4a → L4b, D23) and the partial
+  run's overlay (L8b → L8c).
+- Context use per agent was 170–345k tokens against briefs of 130–160k; page steps run highest. Split anything with
+  both engine and page, and keep page briefs narrow.
+- Watchdog: a `CronCreate` job at `7,37 * * * *` (agent-workflow.md); set it up again when work resumes.
+
+## Agreements with the FFT plan (branch `fft`, worktree `E:\repos\yotasage-fft`)
+
+The FFT plan's coordinator is now the session with inbox `uds:\\.\pipe\LOCAL\cc-msg-b39ecbdaf751b50ab0cf29817665d918`
+(`yotasage-github-io-30`; earlier `-bf`). Its side is written in `E:\repos\yotasage-fft\docs\fft\coordinator.md`.
+
+- **Backlog ids:** `inl-dnl` uses up to BL299 (next free BL299), then **BL400–BL499**; `fft` uses BL300–BL399. When
+  passing BL299, write "inl-dnl continues at BL400–BL499" into `docs/BACKLOG.md`'s next-free line. At the merge, the
+  next-free line conflicts; whoever merges second keeps the higher number.
+- **Studio tokens (FFT step U1c):** `fft` moves the tokens to `styles/StudioTokens.module.css` (`.studioRoot`, the
+  `--pl-*` names kept); `styles/PlotterTokens.module.css` stays as a shim (`.plotterRoot` composes `studioRoot`), so
+  `pages/inl-dnl/main.tsx` needs no change. `inl-dnl` has not changed `PlotterTokens.module.css`; it has changed
+  `scripts/harness/plotter/check-tokens.mjs` (the filter `/^(?:Plotter|Inl).*\.module\.css$/`); `fft` keeps `Inl*`
+  in the checked set, so the merge conflict there stays small.
+- **Plotter scene (FFT step U2a):** `fft` will message before it touches `lib/plotter/scene/`. `inl-dnl` moved
+  `fontCss`/`SceneFont` to `lib/plotter/scene/font.ts` in L6b (figure.ts re-exports them; import lines in canvas.ts,
+  svg.ts, list.ts).
+- **Shared DSP:** `lib/dsp/` (FFT, windows, IEEE 1057 sine fit `lib/dsp/tone.ts`, metrics) is on `fft` only, not
+  on `main`.
+- **Reader bug BL300** (on `fft`): `lib/waveforms`' delimited readers read space-separated decimal-comma numbers as
+  comma-delimited; confirmed on our path in L12a (our BL294 points to it). `lib/waveforms` is unchanged on `inl-dnl`.
+
+## Open with the owner
+
+- The DAC's full scale (for the ideal line and the gain error); the page asks for bits and full scale meanwhile.
+- Whether and when `inl-dnl` is merged into `main` (not asked yet; the owner merged the plotter run themselves).
+- Breadboard (CLAUDE.md "Waiting on"): ask again about a reminder to Fritzing from 2026-12-14.

@@ -162,5 +162,6 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [security.md](security.md): what the tool reads and writes, and the limits.
 - [milestones.md](milestones.md): every step's scope and "done when".
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
+- [coordinator.md](coordinator.md): the hand-over of 2026-12-08: state, the paused L11a, how steps were run, the agreements with the FFT plan.
 - [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md), the harness in [modules-harness.md](modules-harness.md)).
 - `notes-L<n>.md`: what each step built and left for the next ([notes-L1.md](notes-L1.md)).
