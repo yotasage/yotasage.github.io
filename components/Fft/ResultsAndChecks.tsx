@@ -1,4 +1,5 @@
-// Results (U1c-2b): the figures as one narrow list (ResultsList) with the conditions line under it, the diagnostics
+// Results (U1c-2b): the figures as one narrow list (ResultsList) with the conditions under it (U4b-1, P17: which
+// settings produced the figures, in words: lib/fft/resultsWords.ts), the diagnostics
 // C1-C12, the results exports, the settings link and saved presets; the Harmonics table and the Spurs in the dock's
 // tabs (DockTables). U1c-3b: a metric's "i" opens the Theory panel at its part (the info dialog went).
 import { useState } from 'react';
@@ -11,8 +12,8 @@ import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type * as ResultsExport from '../../lib/fft/export/results';
 import type { SavedUserPreset } from '../../lib/fft/state/settings';
-import { fmtBins, fmtInt, fmtParams, fmtSi, windowShortName } from '../../lib/fft/format';
-import { windowName } from '../../lib/fft/plot/spectrumY';
+import { fmtParams, windowShortName } from '../../lib/fft/format';
+import { conditionsLines, type Words } from '../../lib/fft/resultsWords';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 
@@ -96,10 +97,14 @@ export default function ResultsAndChecks({
     <>
       <section className={r.section} aria-label={t('fft.results.title')} data-testid="fft-results">
         <ResultsList result={result} onInfo={onInfo} onOpenCoherent={onOpenCoherent} />
-        <p className={r.conditions} data-testid="fft-conditions">
-          {result.datasetName} · N = {fmtInt(result.setup.n)} · fs = {fmtSi(result.setup.fs, 'Hz', 5)} · {windowName(result)} (ENBW{' '}
-          {fmtBins(result.windowMetrics.enbwBins)} bins)
-        </p>
+        <div className={r.conditions} data-testid="fft-conditions">
+          <h4 className={r.condHead}>{t('fft.cond.title')}</h4>
+          <ul className={r.condList}>
+            {conditionsLines(result, t as Words).map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section className={r.section} aria-label={t('fft.checks.title')} data-testid="fft-checks">

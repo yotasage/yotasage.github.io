@@ -38,5 +38,5 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.toolbar.export': 'Eksporter',
   'fft.toolbar.exportTip': 'Lagre figuren: PNG, SVG, PDF, TikZ eller Matplotlib',
   'fft.results.headline': 'Hovedtall',
-  'fft.results.all': 'Alle ytelsestall',
+  'fft.results.all': 'Flere ytelsestall',
 };

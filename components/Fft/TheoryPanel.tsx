@@ -1,7 +1,7 @@
 // FFT U1c-3b (D22, P47): the theory and references as the Theory panel's content (it was the Theory workspace), loaded
 // on first use (./lazy.tsx, P2). Section 2 holds each figure of the analysis shown with its description, formula,
 // convention and source: a metric's "i" opens the panel there (`at`, the metric's id), scrolls it into view and gives
-// its heading the focus; without `at` the frame's title has it (TheoryDrawer.tsx). KaTeX MathML; citations through the
+// its heading the focus (U4b-1: the convention in words, lib/fft/resultsWords.ts, not the exports' code); without `at` the frame's title has it (TheoryDrawer.tsx). KaTeX MathML; citations through the
 // IEEE `Bibliography` from getStaticProps (pages/fft/main.tsx). The words are today's (translation is U6's).
 import { useEffect } from 'react';
 import KatexSpan from '../KatexSpan';
@@ -9,6 +9,7 @@ import Bibliography from '../Bibliography';
 import type { BibEntry } from '../../lib/bibtex';
 import type { MetricValue } from '../../lib/fft/types';
 import { useI18n } from '../../lib/ui/i18n';
+import { conventionWords, type Words } from '../../lib/fft/resultsWords';
 import styles from '../../styles/Fft.module.css';
 
 export interface TheoryPanelProps {
@@ -90,9 +91,11 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
             <div className={styles.formulaBox}>
               <KatexSpan text={m.formulaTex} displayMode />
             </div>
-            <div className={styles.convCell}>
-              <strong>{t('fft.results.convention')}:</strong> {m.convention}
-            </div>
+            {conventionWords(m, t as Words) && (
+              <div className={styles.convCell}>
+                <strong>{t('fft.results.convention')}:</strong> {conventionWords(m, t as Words)}
+              </div>
+            )}
             {m.referenceKey && (
               <div className={styles.convCell}>
                 <strong>{t('fft.results.reference')}:</strong> {known.has(m.referenceKey) ? bib.cite(m.referenceKey) : m.referenceKey}

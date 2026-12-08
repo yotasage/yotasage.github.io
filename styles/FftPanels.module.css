@@ -127,6 +127,24 @@
   overflow-wrap: anywhere;
 }
 
+/* U4b-1 (P17): "Measured with" and one short line per setting. */
+.condHead {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.condList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.condList li + li {
+  margin-top: 1px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

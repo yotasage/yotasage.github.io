@@ -9,6 +9,7 @@ import { en as fftShellEn } from '../i18n/fftShell';
 import { en as fftSetupEn } from '../i18n/fftSetup';
 import { en as fftCursorsEn } from '../i18n/fftCursors';
 import { en as fftMarkersEn } from '../i18n/fftMarkers';
+import { en as fftResultsEn } from '../i18n/fftResults';
 import type * as FftNb from '../i18n/fftNb';
 import type * as FftWaitsNb from '../i18n/fftWaitsNb';
 import type * as FftDataNb from '../i18n/fftDataNb';
@@ -18,6 +19,7 @@ import type * as FftSetupNb from '../i18n/fftSetupNb';
 import type * as FftFigureNb from '../i18n/fftFigureNb';
 import type * as FftCursorsNb from '../i18n/fftCursorsNb';
 import type * as FftMarkersNb from '../i18n/fftMarkersNb';
+import type * as FftResultsNb from '../i18n/fftResultsNb';
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 
 registerI18n(fftEn, {});
@@ -28,6 +30,7 @@ registerI18n(fftShellEn, {});
 registerI18n(fftSetupEn, {});
 registerI18n(fftCursorsEn, {});
 registerI18n(fftMarkersEn, {});
+registerI18n(fftResultsEn, {});
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.
@@ -48,5 +51,7 @@ registerI18nNbLoader(() =>
     import('../i18n/fftCursorsNb') as Promise<typeof FftCursorsNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/fftMarkersNb') as Promise<typeof FftMarkersNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftResultsNb') as Promise<typeof FftResultsNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );

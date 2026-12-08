@@ -308,7 +308,7 @@ Split in three before it started (page steps reach 260–370k tokens):
   areas visit, P7's words are the same in legend, switch and title, and the FIG goldens that changed are updated with
   the reason in the notes.
 - **U4b: one home per metric (page).** Split in two before it started (U4a used 339k tokens):
-  - **U4b-1: results rail and chips.** D23's results rail with the chips (P1: each headline metric and its chip are one
+  - **U4b-1: results rail and chips.** **Done** ([notes-U4b-1.md](notes-U4b-1.md)). D23's results rail with the chips (P1: each headline metric and its chip are one
     home, decided and recorded), the conditions line in words without developer codes and saying which settings
     produced the results (P6's rest, P17). **Done when:** onehome's P1 rows pass plainly (removed from `KNOWN`) and a
     check finds no developer code (`snr:excl-…`, `thdn:…`, `enob:…`) in the page's text.

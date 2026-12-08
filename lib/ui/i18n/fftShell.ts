@@ -36,5 +36,5 @@ export const en = {
   'fft.toolbar.export': 'Export',
   'fft.toolbar.exportTip': 'Save the figure: PNG, SVG, PDF, TikZ or Matplotlib',
   'fft.results.headline': 'Headline figures',
-  'fft.results.all': 'All figures of merit',
+  'fft.results.all': 'More figures of merit',
 } as const;

@@ -291,7 +291,7 @@ async function harm(browser, base) {
       const out = [];
       for (const c of document.querySelectorAll('[data-testid=fft-chips] button')) {
         let want = null;
-        if (c.dataset.metric) want = document.querySelector(`[data-testid=fft-result-row][data-metric="head-${c.dataset.metric}"] [data-part=value]`)?.textContent ?? null;
+        if (c.dataset.metric) want = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${c.dataset.metric}"] [data-part=value]`)?.textContent ?? null;
         else if (c.dataset.testid === 'fft-chip-band-power') want = (document.querySelector('[data-testid=fft-cursor-power]')?.textContent ?? '').split(' (')[0];
         else if (c.dataset.testid === 'fft-chip-band-snr') want = document.querySelector('[data-testid=fft-cursor-snr]')?.textContent ?? null;
         out.push({ id: c.dataset.testid.slice(9), value: c.dataset.value, want, same: want !== null && norm(want) === norm(c.dataset.value) });
@@ -309,7 +309,7 @@ async function harm(browser, base) {
     await dockTab(page, 'harmonics');
     await page.locator('[data-testid=fft-chip-sfdr]').click();
     const fl1 = await waitFor(page, () => page.waitForTimeout(350).then(() => page.evaluate(() => {
-      const r = document.querySelector('[data-testid=fft-result-row][data-metric="head-M-SFDR"]');
+      const r = document.querySelector('[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="M-SFDR"]');
       if (!r || r.dataset.flash !== '1') return null;
       const b = r.getBoundingClientRect();
       return { inView: b.top >= 0 && b.bottom <= innerHeight && b.width > 0, rect: [b.left, b.top, b.right, b.bottom].map(Math.round).join(','), vh: innerHeight };

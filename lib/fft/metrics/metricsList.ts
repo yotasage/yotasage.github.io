@@ -160,7 +160,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       formulaTex:
         '\\text{SNR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{P_{\\text{noise}}}\\right)',
       description:
-        'Signal-to-Noise Ratio excluding DC, fundamental, and (by default) harmonic bins H2..Hn.',
+        'Signal-to-Noise Ratio excluding DC, fundamental, and (by default) harmonic bins H2–Hn.',
       referenceKey: 'IEEE1241',
       secondary: p.osr > 1.05 ? `OSR = ${fmtSig(p.osr, 3)}×` : undefined,
     },
@@ -247,7 +247,7 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
       formulaTex:
         '\\text{SFDR}_{\\text{nh}} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{\\max_{k\\notin H} P_k}\\right)',
       description:
-        'Dynamic range to the strongest non-harmonic spur outside DC, signal, and H2..Hn.',
+        'Dynamic range to the strongest non-harmonic spur outside DC, signal, and H2–Hn.',
       secondary: p.worstNonHarmonicSpur
         ? `@ ${fmtSi(p.worstNonHarmonicSpur.freqHz, 'Hz', 4)}`
         : undefined,

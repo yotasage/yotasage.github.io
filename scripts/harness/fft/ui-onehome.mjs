@@ -6,13 +6,18 @@
 // accessible name with its place (title bar, toolbar, a menu, a setup section, Results, the dock, the status line), and
 // every metric shown (the Results rows, the cycles in the coherence line and the status summary, HD2/HD3 in the
 // Harmonics table, ENBW in the conditions line and the Window figures). A control or a metric in two places is a
-// duplicate: the known ones are XFAIL rows naming their finding (P1, P2, P59; U4 gives each its one home), any other
+// duplicate: the known ones are XFAIL rows naming their finding (P2, P59, P60; U4 gives each its one home; P1 since U4b-1 by the rule below), any other
 // is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
 // header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
 // presets are also counted over the Analyzer and the Compare dock tab (P3: U1c-3b gave them one home, the Datasets
 // section, when the Examples workspace went). U1c-3a: the Compare dock tab is walked like the others (with a second
 // dataset open it holds each row's remove button too, P60). U1c-3b: the Theory panel is walked (opened from the title
-// bar); its citations and reference links are the text's, not controls, and are left out.
+// bar); its citations and reference links are the text's, not controls, and are left out. U4b-1 (D35, P1): every
+// figure has one row in the results rail (the headline rows are no longer repeated in the full list), and a
+// measurement chip is a pointer to its rail row, not a second home: it counts as none when it shows exactly that row's
+// value and a click on it opens and flashes that very row (checked on its own); a chip whose value differs from its
+// row's, or whose metric has no row in the rail, counts as a second place of the metric, and a metric shown anywhere
+// else still counts there.
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
@@ -31,15 +36,9 @@ const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['
 const KNOWN = [
   { kind: 'control', finding: 'P2', name: 'the coherence entry points: "Coherent setup…" by N, the f₀ row\'s coherence line, "Snap to integer cycles", the Simulation setup link',
     keys: ['fft-open-coherent', 'fft-coherence-badge', 'button "Snap to integer cycles"', 'link /simsetup/main'] },
-  ...[['M-SNDR', 'SNDR / SINAD'], ['M-ENOB', 'ENOB'], ['M-SFDR', 'SFDR'], ['M-THD', 'THD'], ['M-SNR', 'SNR'], ['M-FUND', 'f₀']].map(([k, n]) => (
-    { kind: 'metric', finding: 'P1', name: `${n}: the headline row and the full list`, keys: [k] })),
   { kind: 'metric', finding: 'P59', name: 'the cycles in the record M: the f₀ row\'s coherence line, the Cycles row, the status line\'s summary', keys: ['M-CYCLES'] },
   { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: their row in the full list and the dock\'s Harmonics table', keys: ['M-HD2'] },
   { kind: 'metric', finding: 'P59', name: 'ENBW: the conditions line under Results and the dock\'s Window figures', keys: ['ENBW'] },
-  // U3c: the measurement chips repeat the headline figures of the Results list (and the band's power and SNR of the Cursors
-  // tab); whether a chip and its row are one home is U4's (P1). Counted as their own keys (the P1 rows above stay as they
-  // were), so this row holds the five chips beside the five rows they open: a known pair, XFAIL until U4 decides.
-  { kind: 'metric', finding: 'P1', name: 'the measurement chips (SNR, SINAD, ENOB, SFDR, THD) beside the Results rows they open (U4)', keys: ['chip M-SNR', 'chip M-SNDR', 'chip M-ENOB', 'chip M-SFDR', 'chip M-THD'] },
   // U1c-3a (D22): the Compare table removes a dataset as the Datasets list does (each dataset's own button).
   { kind: 'control', finding: 'P60', name: 'removing a dataset: the Datasets list and the Compare dock tab\'s table', match: /^button "Remove / },
 ];
@@ -85,9 +84,7 @@ function metricsInPage() {
   const q = (s) => document.querySelector(`[data-testid=${s}]`);
   const out = [];
   for (const r of document.querySelectorAll('[data-testid=fft-result-row]')) {
-    if (!vis(r)) continue;
-    const m = r.dataset.metric;
-    out.push([m === 'head-f0' ? 'M-FUND' : m.replace(/^head-/, ''), m.startsWith('head-') ? 'Results: headline' : 'Results: full list']);
+    if (vis(r)) out.push([r.dataset.metric, r.dataset.headline ? 'Results: headline' : 'Results: full list']);
   }
   if (vis(q('fft-coherence-badge'))) out.push(['M-CYCLES', 'Results: f₀ row']);
   if (vis(q('fft-status-summary')) && /M\s*=\s*\d/.test(q('fft-status-summary').textContent)) out.push(['M-CYCLES', 'Status line']);
@@ -95,8 +92,14 @@ function metricsInPage() {
   if (vis(harm) && [...harm.querySelectorAll('tbody tr')].some((tr) => /^H[23]$/.test(tr.cells[0]?.textContent.trim()))) out.push(['M-HD2', 'Dock: Harmonics table']);
   if (vis(q('fft-conditions')) && /ENBW/.test(q('fft-conditions').textContent)) out.push(['ENBW', 'Results: conditions']);
   for (const f of document.querySelectorAll('[data-testid=fft-window-figures] [data-fig]')) if (vis(f)) out.push([f.dataset.fig === 'enbw' ? 'ENBW' : `window ${f.dataset.fig}`, 'Dock: Window figures']);
-  // U3c: the measurement chips (each under its own key; KNOWN pairs them with the Results rows, P1/U4).
-  for (const c of document.querySelectorAll('[data-testid=fft-chips] [data-metric]')) if (vis(c)) out.push([`chip ${c.dataset.metric}`, 'Plot chips']);
+  // U4b-1 (D35): a chip that shows exactly its rail row's value points at that row and is no home of its own (that it
+  // opens that row is checked by chipsOpenTheirRows); any other chip is a second place of its metric.
+  const norm = (x) => (x ?? '').replace(/\s+/g, '');
+  for (const c of document.querySelectorAll('[data-testid=fft-chips] [data-metric]')) {
+    if (!vis(c)) continue;
+    const row = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${c.dataset.metric}"] [data-part=value]`);
+    if (!row || norm(row.textContent) !== norm(c.dataset.value)) out.push([c.dataset.metric, 'Plot chips']);
+  }
   return out;
 }
 
@@ -222,12 +225,43 @@ async function reach(page, controls, seen) {
   return { how, missing };
 }
 
+/**
+ * U4b-1 (D35): each headline chip on the spectrum opens the results rail at its own row and flashes it (the Results
+ * pane closed first, so the chip has to open it), with the chip's value exactly that row's.
+ */
+async function chipsOpenTheirRows(page) {
+  await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
+  await idle(page);
+  const ids = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-chips] [data-metric]')].map((c) => c.dataset.metric));
+  const bad = [];
+  for (const id of ids) {
+    if (await isOpen(page, 'data-right-open')) await page.locator('[data-testid=fft-toggle-right]').click();
+    await page.locator(`[data-testid=fft-chips] [data-metric="${id}"]`).click();
+    const got = await waitFor(page, () => page.evaluate(() => {
+      const r = document.querySelector('[data-testid=fft-results-list] [data-testid=fft-result-row][data-flash]');
+      return r ? r.dataset.metric : null;
+    }), 3000);
+    const same = await page.evaluate((m) => {
+      const norm = (x) => (x ?? '').replace(/\s+/g, '');
+      const c = document.querySelector(`[data-testid=fft-chips] [data-metric="${m}"]`);
+      const v = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${m}"] [data-part=value]`);
+      return !!c && !!v && norm(c.dataset.value) === norm(v.textContent);
+    }, id);
+    if (got !== id || !same) bad.push(`${id}: flashed ${got ?? 'nothing'}, same value ${same}`);
+    await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-results-list] [data-flash]')), 3000);
+  }
+  return { ids, bad };
+}
+
 export async function runOneHome(browser, base) {
   // 1. The inventory.
   let { context, page } = await openArea(browser, base, A, { viewport: VIEW });
   let inv;
   try {
     inv = await walk(page);
+    const chips = await chipsOpenTheirRows(page);
+    check(A, `each measurement chip points at its own row in the results rail: the same value, and a click opens and flashes that row (${chips.ids.length} chips; D35, P1)`,
+      chips.ids.length === 5 && chips.bad.length === 0, chips.bad.join('; ') || chips.ids.join(' '));
   } finally {
     await closeArea(A, context, page);
   }

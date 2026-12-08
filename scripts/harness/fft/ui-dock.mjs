@@ -115,10 +115,16 @@ const listFit = (page) => page.evaluate(() => {
     if (tops.size > 2) bad.push(`${id} label ${tops.size} lines`);
     if (!r.querySelector('[data-part=value]')?.textContent.trim()) bad.push(`${id} no value`);
   }
+  // U4b-1 (D35, P1): every row is a metric's one row; the headline rows (data-headline) come first, none twice.
   const metrics = rows.filter((r) => r.dataset.metric.startsWith('M-'));
+  const ids = rows.map((r) => r.dataset.metric);
+  const firstRest = rows.findIndex((r) => !r.dataset.headline);
   return {
     width: Math.round(pr.width),
-    head: rows.length - metrics.length,
+    head: rows.filter((r) => r.dataset.headline).length,
+    headFirst: firstRest === -1 || rows.slice(firstRest).every((r) => !r.dataset.headline),
+    twice: ids.filter((id, i) => ids.indexOf(id) !== i),
+    allMetrics: metrics.length === rows.length,
     metrics: metrics.length,
     infos: metrics.filter((r) => r.querySelector('button[aria-label^="Formula and convention for"]')).length,
     bad,
@@ -145,8 +151,8 @@ async function fit(browser, base, lang) {
     await page.waitForSelector('[data-testid=fft-results-list]');
     const f = await listFit(page);
     check(A, `${lang.toUpperCase()}: Results is one list at ≤ 220 px, every figure with its "i", nothing over the pane, no label over two lines, nothing cut`,
-      !!f && f.width <= 220 && f.head === 6 && f.metrics >= 10 && f.infos === f.metrics && f.bad.length === 0 && f.checksAfter && /N = .* fs = /.test(f.conditions),
-      f ? `pane ${f.width} px, ${f.head} headline + ${f.metrics} rows, ${f.infos} "i"; ${f.bad.slice(0, 4).join('; ') || 'no problem'}; checks after ${f.checksAfter}` : 'no list');
+      !!f && f.width <= 220 && f.head === 6 && f.headFirst && f.twice.length === 0 && f.allMetrics && f.metrics >= 10 && f.infos === f.metrics && f.bad.length === 0 && f.checksAfter && /N = .* fs = /.test(f.conditions),
+      f ? `pane ${f.width} px, ${f.head} headline rows first ${f.headFirst} of ${f.metrics} rows (twice: ${f.twice.join(' ') || 'none'}), ${f.infos} "i"; ${f.bad.slice(0, 4).join('; ') || 'no problem'}; checks after ${f.checksAfter}` : 'no list');
     await shot(page, `dock-results-${lang}.png`);
 
     const views = lang === 'nb' ? ['Spektrum', 'Tidsdomene', 'Harmoniske', 'Vindu', 'Int. støy'] : ['Spectrum', 'Time domain', 'Harmonics', 'Window', 'Int. noise'];

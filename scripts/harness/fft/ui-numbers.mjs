@@ -7,7 +7,10 @@
 // padded zero after the point before a unit that takes significant figures: "940.0 mVpk", "1753.0000 coherent",
 // "-596.0 nV", "1.00 bins"; dB values keep their fixed decimals and are not flagged), on P7's old words ("Mean bin
 // floor", a window by its id such as "blackman-harris"), and when the floor's switch and its line on the plot, or a
-// Welch analysis's title, do not say the same thing.
+// Welch analysis's title, do not say the same thing. U4b-1 (P6, P17): it also fails on a developer code in the text or
+// a tooltip (`DEV_CODES`: the metrics' export codes such as `snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`), read in
+// the same states plus the Theory panel (each metric's convention), and when the conditions under Results do not name
+// the estimator, the window, the band, the harmonics and the conventions in words, in English and Norwegian.
 import { check, closeArea, idle, note, openArea, openMenu, pick, plot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'numbers';
@@ -26,12 +29,22 @@ export const PADDED = /(?<![\w.])[-−]?\d+\.\d*0(?=\s?(?:[TGMkmµunpf]?(?:Vpk|V
 /** P7: the old words: the floor's second name, a window by its id where a label names it (prose may say "the rectangular window"). */
 export const OLD_WORDS = /Mean bin floor|Snittgulv per bin|\b(?:blackman-harris|flattop)\b|(?:[·(:,]|—)\s*(?:rectangular|hann|hamming|blackman|nuttall|kaiser|chebyshev|gaussian|tukey|bartlett)\b/g;
 
+/**
+ * U4b-1 (P6): a developer code: a lowercase token with a colon and no space after it (`snr:excl-…`, `thd:H2..H10:neg`,
+ * `worst:H3`, `bins:12–16`, `band:…`), `..H<n>`, or one of the metrics' hyphenated codes. Links (`https://`) and
+ * times do not match, nor the site footer's content hash (`sha256:…`, the site's, not the tool's).
+ * lib/fft/resultsWords.test.ts uses the same pattern on every metric's words.
+ */
+export const DEV_CODES = /\b(?!sha256:)[a-z][a-z0-9]*(?:-[a-z0-9]+)*:[^\s/]|\.\.H\d|\bH2\.\.Hn\b|\b(?:excl|incl)-|\bfs-corr\b|\bnon-harm\b|\bfolded-bins\b|log-of-mean-power|all-noise-as-jitter|-SNDR\b/g;
+
 /** The page's visible text and the plot's words that are drawn on the canvas (title, axis labels, lines, badges). */
 const pageText = () => {
   const parts = [document.body.innerText];
   const p = document.querySelector('[data-testid=fft-plot]');
   if (p) parts.push(p.dataset.title ?? '', p.dataset.xlabel ?? '', p.dataset.ylabel ?? '', ...(p.dataset.lines ?? '').split('|'));
   for (const e of document.querySelectorAll('[data-badges]')) for (const b of (e.dataset.badges ?? '').split(';')) parts.push(b.split('|')[2] ?? '');
+  // U4b-1: the tooltips (a Results row's convention) are text the visitor reads too.
+  for (const e of document.querySelectorAll('[data-testid=fft-shell] [title]')) if (e.getClientRects().length > 0) parts.push(e.getAttribute('title'));
   return parts.join('\n');
 };
 
@@ -95,6 +108,13 @@ async function walk(page, texts) {
     await take(`12-bit, dock ${d}, cursors, marker, hover`);
   }
   await page.mouse.move(0, 0);
+  // U4b-1: the Theory panel, with each metric's convention.
+  await page.locator('[data-testid=fft-theory-open]').click();
+  await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
+  await take('Theory panel');
+  texts.conditions = await conditionsText(page);
+  await page.keyboard.press('Escape');
+  await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-theory]')), 3000);
   await page.locator('[data-testid=fft-open-coherent]').first().click();
   await page.waitForSelector('[data-testid=fft-coherent]');
   await page.waitForFunction(() => document.querySelector('[data-testid=fft-coh-f0]')?.dataset.f0 !== '');
@@ -110,7 +130,10 @@ async function walk(page, texts) {
       await take(`${what}, view ${v}`);
     }
     await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
-    if (value === 'welch') texts.welchTitle = (await plot(page)).title;
+    if (value === 'welch') {
+      texts.welchTitle = (await plot(page)).title;
+      texts.welchConditions = await conditionsText(page);
+    }
     await undo(page);
   }
   for (const name of EXAMPLES) {
@@ -122,6 +145,9 @@ async function walk(page, texts) {
     await take(`example ${name}, spurs`);
   }
 }
+
+/** The conditions under Results, one line each. */
+const conditionsText = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-conditions] li')].map((l) => l.textContent.trim()));
 
 /** The floor's switch in the Show menu and its line on the plot, in the page's language. */
 async function floorWords(page) {
@@ -150,6 +176,7 @@ export async function runNumbers(browser, base) {
     await page.waitForFunction(() => document.documentElement.lang === 'nb');
     nb = await floorWords(page);
     texts.push(['nb spectrum', await page.evaluate(pageText)]);
+    texts.nbConditions = await conditionsText(page);
     await openDock(page);
     await marks(page);
     await dockTab(page, 'cursors');
@@ -165,6 +192,18 @@ export async function runNumbers(browser, base) {
   check(A, 'the floor has one name in the switch and on the plot, EN and NB (P7)',
     en.sw === 'Mean floor' && en.line.startsWith('Mean floor (') && nb.sw === 'Snittgulv' && nb.line.startsWith('Snittgulv ('),
     `EN switch "${en.sw}", line "${en.line}"; NB switch "${nb.sw}", line "${nb.line}"`);
+  const dev = finds(texts, DEV_CODES);
+  check(A, 'no developer code in the page\'s text or tooltips, the Theory panel included (P6)', dev.length === 0, dev.slice(0, 6).join('; ') || `none in ${texts.length} states`);
+  const c = texts.conditions ?? [];
+  const w = texts.welchConditions ?? [];
+  const nbc = texts.nbConditions ?? [];
+  const has = (lines, re) => lines.some((l) => re.test(l));
+  const condOk = has(c, /^Single DFT, N = [\d  ]+, fs = \S+ \S*Hz$/) && has(c, /^Window: .+, ENBW (1 bin|[\d.]+ bins)$/) && has(c, /^Band: /) &&
+    has(c, /^SNR (leaves out|counts) H2–H\d+/) && has(c, /^THD sums H2–H\d+/) && has(c, /^ENOB /) && has(c, /^Noise under DC/) &&
+    has(w, /^Welch: \d+ segments of [\d  ]+ with [\d.]+ % overlap \(N = /) &&
+    has(nbc, /^Én DFT, N = /) && has(nbc, /^Vindu: /) && has(nbc, /^Bånd: /) && has(nbc, /^SNR (utelater|regner) H2–H\d+/);
+  check(A, 'the conditions under Results say in words the estimator (DFT; Welch with segments and overlap), window, band, harmonics and conventions, EN and NB (P17)',
+    condOk, `EN: ${c.join(' | ')}; Welch: ${w[1] ?? 'none'}; NB: ${nbc.slice(1, 4).join(' | ')}`);
   const wt = texts.welchTitle ?? '';
   check(A, 'a Welch analysis is titled Welch with its window and segments (P7)', /— Welch, [^,]+, \d+ segments of [\d ]+$/.test(wt), `"${wt}"`);
 }

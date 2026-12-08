@@ -4,7 +4,8 @@
 // the band's power and SNR as the dock's Cursors tab words them (./CursorReadout publishes them through ./pageMarks).
 // A chip opens its row (the Results pane, or the dock at its Cursors tab), scrolls to it and flashes it. They sit
 // inside the plot area just above the X axis and its badges, left-aligned (the legend's corner is the upper right), and
-// are not shown on the Time and Window views. Whether the chips and the Results rows are one home is U4's (P1).
+// are not shown on the Time and Window views. U4b-1 (D35, P1): a chip is a pointer to its row in the results rail, not
+// a second home: it shows that row's value exactly and opens it (the harness counts the two as one place).
 import { memo } from 'react';
 import type { AnalysisResult, PlotTabId } from '../../lib/fft/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -58,7 +59,7 @@ function PlotChips({ result, tab, box, hosts }: Props) {
       tip: t('fft.chips.open', { name: h.label }),
       open: () => {
         hosts?.showResults?.();
-        void flashWhen(() => document.querySelector<HTMLElement>(`[data-testid=fft-result-row][data-metric="head-${h.id}"]`));
+        void flashWhen(() => document.querySelector<HTMLElement>(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${h.id}"]`));
       },
     });
   }

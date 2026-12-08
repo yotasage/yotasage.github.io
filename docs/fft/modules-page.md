@@ -205,7 +205,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   area's bottom left, buttons `fft-chip-snr|sinad|enob|sfdr|thd` (`data-metric`, `data-value`: the metric's formatted value
   and unit) on Spectrum, Harmonics and Integrated noise, and `fft-chip-band-power|band-snr` with A and B placed on the
   frequency views; a click opens Results (`hosts.showResults`) or the Cursors tab and flashes the row (flashRow.ts:
-  `flashWhen`, `data-flash` 1, or `still` with reduced motion).
+  `flashWhen`, `data-flash` 1, or `still` with reduced motion). U4b-1 (D35): a chip is a pointer to its rail row
+  (`fft-results-list` row `data-metric` = the chip's), with exactly its value; it is not a second home.
 - [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) (14.6, U3b; U3c: publishes the band chips' text): the cursors' numbers (FftTool mounts it in
   the stage region with the result): `cursorsAsync` for the shown bins, unit and scale (newest wins, an answer for
   other cursors never shown, "Reading the cursors…" after 150 ms); on the status line `fft-status-cursors` (`data-fresh`;
@@ -234,17 +235,19 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `fft-noise-floor`, `fft-win-at-f0` hidden for CZT); on Time `fft-windowed`; on Window Shape | Response
   (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.
 - [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (10.2; U1c-2b): Results in the right pane:
-  `fft-results` (ResultsList and the conditions line `fft-conditions`: dataset, N, fs, window, ENBW; U4a: numbers by
-  lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
+  `fft-results` (ResultsList and the conditions `fft-conditions`; U4b-1, P17: "Measured with" (`fft.cond.title`) and a
+  `<li>` per line of `conditionsLines` (lib/fft/resultsWords.ts): data, estimator with N and fs, window with ENBW,
+  band, harmonics and conventions in words; U4a: numbers by lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
   diagnostics C1–C12 `fft-checks`, then the settings link, the results exports (P2: `loadResults()` loads
   lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
   Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory panel at its part; the
   metric info dialog went). `ResultsAndChecksProps` (`dock`, `onOpenCoherent`, `onInfo`), default `ResultsAndChecks`.
 - [ResultsList.tsx](../../components/Fft/ResultsList.tsx) (4.2, U1c-2b, design.md §3): `fft-results-list`, one list of
-  rows `fft-result-row` (`data-metric`: `head-M-SNDR` … `head-f0` for the six headline rows, the metric's id for the
-  rest; parts `data-part=label|value`): label, value at the analysis's own formatting, unit, the sub-line (window,
-  convention, worst spur, secondary) and the "i" button of every metric (the convention as the row's tooltip); f₀'s
-  coherence line is the button `fft-coherence-badge` that opens Coherent setup. A label wraps at its spaces, a value
+  rows `fft-result-row` (U4b-1, D35, P1: one row per metric, `data-metric` the metric's id; `HEADLINE_METRICS`, SNR,
+  SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under
+  "More figures of merit"; parts `data-part=label|value`): label, value at the analysis's own formatting, unit, the
+  sub-line (the metric's `secondary`), the convention in words as the row's tooltip (`conventionWords`) and the "i"
+  of every row; f₀'s coherence line is the button `fft-coherence-badge` that opens Coherent setup. A label wraps at its spaces, a value
   that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
 - [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`) and
   the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
@@ -271,7 +274,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx) (7.2, was TheoryWorkspace.tsx; U1c-3b): the theory and
   references (KaTeX MathML, IEEE `Bibliography` from getStaticProps) as the panel's content `fft-theory-content`;
   section 2 has a part per metric of the analysis shown (`fft-theory-m-<id>`: heading, description, formula,
-  convention, source cited when it is in references.bib): a metric's "i" scrolls its part into view and focuses its
+  convention in words by `conventionWords` (U4b-1; never the export code), source cited when it is in references.bib): a metric's "i" scrolls its part into view and focuses its
   heading (the metric info dialog went: one home); section 3 points to the Window tab. `TheoryPanelProps`,
   `theoryPartId(id)`, default `TheoryPanel`.
 - [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U1c-2b: in the dock's
@@ -320,6 +323,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   they are not in the first load.
 - [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status);
   U1c-2b: `fft.dock.*` (tabs, open, no spurs), `fft.toolbar.*` (views, Show, Export), `fft.results.headline`/`all`.
+- [lib/ui/i18n/fftResults.ts](../../lib/ui/i18n/fftResults.ts) (U4b-1): `fft.cond.*` (the conditions under Results)
+  and `fft.conv.*` (each metric's convention in words), read by lib/fft/resultsWords.ts; Norwegian in fftResultsNb.ts.
 - [lib/ui/i18n/fftCursors.ts](../../lib/ui/i18n/fftCursors.ts) (U3b): `fft.cursor.*` (the canvas's label, the Cursors
   tab, the status line, the re-bin note); Norwegian in fftCursorsNb.ts.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the

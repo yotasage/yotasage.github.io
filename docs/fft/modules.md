@@ -47,6 +47,14 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (whole when coherent, else six figures), `fmtFreqAt` (enough figures to tell bins apart), `fmtBins`,
   `windowShortName` (moved from layout.ts). Locale-free. Data exports (CSV, JSON) do not use it. Test
   `format.test.ts`.
+- [resultsWords.ts](../../lib/fft/resultsWords.ts) (5.1, U4b-1, D35, P6, P17): the results rail's words, framework-free
+  with the words as `t` (`Words`): `conditionsLines(result, t)` (the conditions under Results, a line each: data, the
+  estimator with N and fs, Welch's segments, overlap and detrend, the CZT zoom for the plot only, the window and
+  whether Auto chose it with its ENBW, the band, H2–Hn in SNR and in THD with its sign, ENOB's full-scale reference,
+  the noise fill, the impedance) and `conventionWords(metric, t)` (a metric's export code such as `snr:excl-H2..H10`
+  read into words for its row's tooltip and the Theory panel; '' for a code it does not know). The codes themselves
+  stay in `metricsList.ts` for the results exports. Words in `lib/ui/i18n/fftResults*.ts`. Test `resultsWords.test.ts`
+  (every metric's code of seven analyses worded in EN and NB with no code left, the conditions' lines).
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to
