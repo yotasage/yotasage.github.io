@@ -125,7 +125,7 @@ drag and hide, `PlotStage.tsx` split).
 (band power of `noise-white-1M` within 0.003 dB of truth), peak search P/N/Shift+N, pinned markers with a Markers dock
 tab (the sixth), markers and cursors in every figure export, measurement chips under the plot.
 `npm run check` 453 PASS, 0 FAIL, 1 XFAIL (E2); `npm run ui` whole 196 PASS, 0 FAIL, 12 XFAIL (P8 gone; P11 gone; left:
-`onehome`'s U4 rows P1 ×7 with the chips, P2, P3?, P59 ×3, P60, and the `today` rows the notes name); B-HOVER and B-PAN
+`onehome`'s U4 rows P1 ×7 with the chips, P2, P59 ×3, P60, and the `today` rows the notes name); B-HOVER and B-PAN
 p95 about 1.6 ms, B-SETTING median 152–234 ms with the page's share 12–16 ms (the rest is the worker, bimodal: watch the
 250 ms budget), B-EXPORT median 102 ms, B-JS 238.8 kB (U2a-3b; not re-measured since).
 
