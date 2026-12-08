@@ -15,6 +15,13 @@ the Vandermonde matrix of x = (code − centre)/half, and per reading series the
 means (np.convolve) and the batch-means standard error from reshaped blocks, straight from their definitions (not the
 engine's cumulative sums). Input: {"poly": [{"codes", "inl"}], "series": [{"y", "m"}]}.
 
+    python ref.py drift <in.json> <out.json>
+
+The third form (step L12a, check-drift.mjs) fits the joint drift model level = L(code) + o(t) + g(t)·(code − c0) with
+the codes as dummy columns of one full design matrix (numpy least squares and an explicit inverse, not the engine's
+per-code centring and Cholesky): equal weights for PRESS (hat matrix diagonal) and τ², then weights 1/(se² + τ²).
+Input: {"tables": [{"code", "tMs", "mean", "se", "dO", "dG", "c0", "tRef", "half"}]}.
+
 Input: {"records": [{"code", "visit", "run", "n", "mean", "se"}], "runs": [{"dominant": bool}], "combine":
 "pooled"|"normalised", "weights": "readings"|"visits", "codeStep": int, "ideal": null | {"bits", "fullScaleV",
 "divisor": "codes"|"codes-1", "zeroV", "sign"}, "bitweights": null | {"bits": int|null, "thermometerMsbs": int}}.
@@ -369,8 +376,48 @@ def arch_main(inp, outp):
     json.dump(out, open(outp, "w", encoding="utf-8"))
 
 
+def drift_fit(tb):
+    """L12a: the joint drift model with the codes as dummy columns (full design matrix, numpy least squares)."""
+    c = np.asarray(tb["code"], dtype=float)
+    t = np.asarray(tb["tMs"], dtype=float)
+    y = np.asarray(tb["mean"], dtype=float)
+    se = np.asarray(tb["se"], dtype=float)
+    d_o, d_g, c0, t_ref, half = tb["dO"], tb["dG"], tb["c0"], tb["tRef"], tb["half"]
+    codes = sorted(set(c.tolist()))
+    n, g = len(y), len(codes)
+    s = (t - t_ref) / half
+    cols = [s ** (j + 1) for j in range(d_o)] + [s ** (j + 1) * (c - c0) for j in range(d_g)]
+    dummies = (c[:, None] == np.asarray(codes)[None, :]).astype(float)
+    X = np.column_stack([dummies] + cols) if cols else dummies
+    p = d_o + d_g
+    dof = n - g - p
+
+    def tau2(res):
+        return max(0.0, float(np.sum(res * res)) / dof - float(np.mean(se * se))) if dof > 0 else 0.0
+
+    b1 = np.linalg.lstsq(X, y, rcond=None)[0]
+    r1 = y - X @ b1
+    H = X @ np.linalg.pinv(X.T @ X) @ X.T
+    h = np.diag(H)
+    keep = h < 1 - 1e-9
+    press = float(np.sum((r1[keep] / (1 - h[keep])) ** 2))
+    w = 1 / np.maximum(se * se + tau2(r1), 1e-30)
+    sw = np.sqrt(w)
+    b2 = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)[0]
+    r2 = y - X @ b2
+    cov = np.linalg.inv((X * w[:, None]).T @ X)
+    return {"levels": b2[:g].tolist(), "coef": b2[g:].tolist(), "cov": cov[g:, g:].ravel().tolist(), "tau": math.sqrt(tau2(r2)), "press": press}
+
+
+def drift_main(inp, outp):
+    data = json.load(open(inp, encoding="utf-8"))
+    json.dump({"fits": [drift_fit(tb) for tb in data["tables"]]}, open(outp, "w", encoding="utf-8"))
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "arch":
         arch_main(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) > 1 and sys.argv[1] == "drift":
+        drift_main(sys.argv[2], sys.argv[3])
     else:
         main()

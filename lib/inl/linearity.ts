@@ -474,7 +474,7 @@ function grouped(records: ReadonlyArray<LinearityRecord>, include: (run: number)
   return byCode;
 }
 
-function includeFn(runs: ReadonlyArray<RunMeta>, sel: LinearitySettings['runs']): (run: number) => boolean {
+export function includeFn(runs: ReadonlyArray<RunMeta>, sel: LinearitySettings['runs']): (run: number) => boolean {
   if (sel === 'all') return () => true;
   if (Array.isArray(sel)) {
     const set = new Set(sel);

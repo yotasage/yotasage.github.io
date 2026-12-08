@@ -179,7 +179,12 @@ export interface SynthLogSpec {
   /** Per run (counting run steps from 0): the run's level shift. */
   runShifts?: Array<LevelShift | undefined>;
   noise: { whiteV: number; ppm: number; flickerV: number; flickerTausS?: number[] };
-  drift?: { vPerHour?: number; tempcoPpm?: number; tempAmpK?: number; tempPeriodH?: number };
+  drift?: {
+    vPerHour?: number; tempcoPpm?: number; tempAmpK?: number; tempPeriodH?: number;
+    /** L12a: o(h) = Σ offsetV[j]·h^(j+1) and g(h) = Σ gainV[j]·h^(j+1) (V per code), added as o + g·(code − c0) with h the
+     *  hours since `startMs` (transitional readings take the code before them). */
+    codePoly?: { offsetV?: number[]; gainV?: number[]; c0?: number };
+  };
   /** Settling time constant (s) and where in the interval before a visit's first reading the edge falls (0…1). */
   settleTauS?: number;
   edgePhase?: number;
@@ -396,6 +401,10 @@ export function synthLog(spec: SynthLogSpec, internal: Internal = {}): SynthLog 
   const cs = Math.sqrt(c);
   const co = Math.sqrt(1 - c);
   const shared = internal.shared;
+  const cp = d.codePoly;
+  const cpO = cp?.offsetV ?? [];
+  const cpG = cp?.gainV ?? [];
+  let lastCode = 0;
   for (let k = 0; k < n; k++) {
     const t = spec.startMs + k * spec.intervalMs;
     tTrueMs[k] = t;
@@ -403,6 +412,18 @@ export function synthLog(spec: SynthLogSpec, internal: Internal = {}): SynthLog 
     const h = (t - spec.startMs) / 3_600_000;
     let v = clean[k];
     v += v * tempK * Math.sin(w * (t - spec.startMs)) + (d.vPerHour ?? 0) * h;
+    if (cp) {
+      if (code[k] >= 0) lastCode = code[k];
+      let o = 0;
+      let gg = 0;
+      let hj = 1;
+      for (let j = 0; j < Math.max(cpO.length, cpG.length); j++) {
+        hj *= h;
+        o += (cpO[j] ?? 0) * hj;
+        gg += (cpG[j] ?? 0) * hj;
+      }
+      v += o + gg * (lastCode - (cp.c0 ?? 0));
+    }
     clean[k] = v;
     const sigma = spec.noise.whiteV + spec.noise.ppm * 1e-6 * Math.abs(v);
     const z = shared ? cs * shared[k] + co * g() : g();

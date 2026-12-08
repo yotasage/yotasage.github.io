@@ -53,6 +53,11 @@ test('requests: malformed ones are refused with the reason', () => {
   bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, bitWeights: { bits: 40 } } }, /bits/);
   bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, __proto__: { x: 1 }, linearity: { constructor: 1 } } }, /constructor: not a field/);
   assert.equal(checkSettings({ v: 1, only: null }), null);
+  // L12a: drift degrees, the reference, code and auxiliary logs.
+  const clock = { offsetMs: -500, ratePpm: 0, refMs: null, auto: false };
+  assert.equal(checkSettings({ v: 1, drift: { offsetDegree: 'auto', gainDegree: 2 }, logs: { A: { reference: { log: 'R', mode: 'ratio', match: 'nearest', clock, maxGapS: 'auto' }, codeLog: null, auxiliary: { log: 'T', clock: null } } } }), null);
+  bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, drift: { offsetDegree: 9 } } }, /offsetDegree/);
+  bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, logs: { A: { reference: { log: 'R', mode: 'product', match: 'nearest', clock: null, maxGapS: 1 } } } } }, /mode/);
 });
 
 test('replies: checked before the client acts on them', () => {
@@ -65,17 +70,21 @@ test('replies: checked before the client acts on them', () => {
   assert.equal(checkReply({ v: 1, type: 'error', id: 1, code: 'boom', detail: 'x' }).ok, false);
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [], pairs: [] } }).ok, false);
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'steps', payload: {} }).ok, false);
-  const stages = Object.fromEntries(['read', 'group', 'select', 'steps', 'visits', 'levels', 'pairs', 'linearity'].map((s) => [s, { runs: 0, hits: 0, ms: 0, steps: 0, longestStepMs: 0 }]));
+  const stages = Object.fromEntries(['read', 'group', 'select', 'reference', 'steps', 'visits', 'levels', 'pairs', 'linearity'].map((s) => [s, { runs: 0, hits: 0, ms: 0, steps: 0, longestStepMs: 0 }]));
   const stats = { stages, slices: 0, longestSliceMs: 0, ms: 0 };
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [], pairs: [], stats } }).ok);
-  const log = { log: 'log:A', name: 'A', n: 1, mask: { key: 'k', value: { starts: [0], ends: [1], kept: 1 } }, steps: { key: 's', value: null }, levels: { key: 'l', value: null }, linearity: { key: 'n', value: null } };
+  const log = { log: 'log:A', name: 'A', n: 1, mask: { key: 'k', value: { starts: [0], ends: [1], kept: 1 } }, steps: { key: 's', value: null }, levels: { key: 'l', value: null }, linearity: { key: 'n', value: null }, reference: null };
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [log], pairs: [], stats } }).ok, false, 'a mask without Int32Arrays');
   log.mask.value = null as never;
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [log], pairs: [], stats } }).ok, 'values held by the client');
   // L13a: the linearity value carries the architecture view, its hints keyed facts.
   const arch = { carries: { groups: [] }, resolution: {}, allan: null, poly: { fits: [] }, hints: [{ key: 'inlBow', severity: 'fact', params: { explained: 0.7 } }] };
-  const lin = (a: unknown) => ({ ...log, linearity: { key: 'n', value: { linearity: {}, bitWeights: null, arch: a } } });
+  const lin = (a: unknown, drift: unknown = null) => ({ ...log, linearity: { key: 'n', value: { linearity: {}, bitWeights: null, arch: a, drift, aux: null } } });
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch)], pairs: [], stats } }).ok, 'an architecture view');
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin({ ...arch, hints: [{ key: 'x', severity: 'verdict', params: {} }] })], pairs: [], stats } }).ok, false, 'a hint is a fact');
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin({ ...arch, carries: null })], pairs: [], stats } }).ok, false, 'carries expected');
+  // L12a: the drift model, when there, has its corrected linearity, curve and levels.
+  const drift = { linearity: {}, curve: { o: new Float64Array(2) }, levels: [] };
+  assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, drift)], pairs: [], stats } }).ok, 'a drift model');
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, { ...drift, curve: { o: [0] } })], pairs: [], stats } }).ok, false, 'the curve as Float64Array');
 });

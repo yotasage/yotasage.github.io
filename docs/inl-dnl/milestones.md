@@ -273,12 +273,26 @@ A Bits tab with the weights ± and their change between runs; the major-carry st
 INL; the averaging-time chart (Allan deviation and batch means with the white-noise line); the polynomial INL; the hints
 in English and Norwegian words from their keys (with care: observations, not verdicts).
 
-## L12 Drift and reference
+## L12a Drift and reference, engine
 
-A joint model level(code, t) = L(code) + o(t) + g(t)·code with smooth o and g estimated from repeated visits,
-INL before and after; the run difference fitted with bit weights (which bit's weight moved, F19); a time → code file
-for tests that log their codes (lower priority, D6); a second log as reference by clock time (ratio or difference, e.g. a reference voltage logged by
-another meter); an auxiliary column (temperature) with level vs temperature per code.
+Done 2026-12-08 ([notes-L12a.md](notes-L12a.md)). The joint drift model level(code, t) = L(code) + o(t) + g(t)·(code − c0)
+(`lib/inl/drift.ts`): o and g polynomials in time fixed at 0 in the middle of the visits' span, degrees chosen by
+leave-one-visit-out cross-validation, fitted by weighted least squares on every visit (u per visit with the run-to-run
+τ the model leaves), o(t) and g(t) with their uncertainty, L(code) and the corrected visits through the pooled path's
+own linearity functions (D23 bars), the run-to-run spread before and after; in the core's linearity stage for every log
+and the matched differential. A second log as reference by clock time (`lib/inl/reference.ts`, the core's `reference`
+stage: ratio or difference, interpolated or nearest, an error when it does not cover the kept readings); a time → code
+file (D6, `lib/inl/codelog.ts`, in the `levels` stage); an auxiliary log (temperature) with the level against it per code
+and shared (in the linearity stage). The run difference fitted with bit weights (which bit's weight moved, F19) was
+already done in L4b (`bitWeights.changes`) and L13a (`bitMoved`). Done when: unit tests, numpy (`ref.py drift`) within
+1e-9 relative in `check-drift.mjs`, the synth drift recovered, and the owner's A0/B0 and differential printed.
+
+## L12b Drift and reference, page
+
+A Drift model section in the Inspector ("Combine runs: drift model", the degrees, the reference time); INL before and
+after drift correction on the INL chart; the fitted o(t) and g(t) over time as a chart with their bands; the reference
+log choice (ratio or difference, clock) and its effect; the code log file; the auxiliary column with a chart of level
+against temperature per code and the slopes.
 
 ## L11 ADC tests
 

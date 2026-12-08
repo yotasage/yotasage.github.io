@@ -18,10 +18,13 @@
  */
 
 import { allanOf, allanPlan, allanResult, analyseArch, analysePairArch, type AllanCurve, type ArchResult } from '../arch';
+import { applyCodeLog, type CodeLogSpec } from '../codelog';
+import { analyseDrift, DEFAULT_DRIFT_SETTINGS, withTimes, type DriftResult, type DriftSettings } from '../drift';
+import { applyReference, auxiliaryFit, ReferenceError, type AuxResult, type AuxSpec, type ReferenceReport, type ReferenceSpec } from '../reference';
 import { analyseBitWeights, DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightResult, type BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
-import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS } from '../linearity';
+import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS, includeFn, levelRecords, pairRecords, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import { groupParts, joinLog, joinLogs, movePart, readPart, splitLog } from '../logs';
 import type { PairResult, PairSettings } from '../pairTypes';
@@ -138,8 +141,13 @@ interface LogPlan {
   levels: LevelSettings;
   visits: VisitEdit[];
   linearity: LinearitySettings;
-  /** `visits` is the steps key itself while the log has no hand edits (no stage runs). */
-  keys: { group: string; select: string; steps: string; visits: string; levels: string; linearity: string };
+  /** L12a: the reference, code and auxiliary logs (their own logs, joined in their stages). */
+  reference: { spec: ReferenceSpec; log: Log } | null;
+  codeLog: { spec: CodeLogSpec; log: Log } | null;
+  auxiliary: { spec: AuxSpec; log: Log } | null;
+  /** `visits` is the steps key itself while the log has no hand edits (no stage runs); `reference` is the select key
+   *  without a reference log. */
+  keys: { group: string; select: string; reference: string; steps: string; visits: string; levels: string; linearity: string };
 }
 
 interface PairPlan {
@@ -157,6 +165,9 @@ function logSettingsOf(s: InlSettingsV1, id: string): Required<LogSettings> {
     steps: { ...DEFAULT_STEP_SETTINGS, ...d.steps, ...l.steps },
     levels: { ...DEFAULT_LEVEL_SETTINGS, ...d.levels, ...l.levels },
     visits: l.visits ?? d.visits ?? [],
+    reference: l.reference ?? null,
+    codeLog: l.codeLog ?? null,
+    auxiliary: l.auxiliary ?? null,
   };
 }
 
@@ -192,7 +203,9 @@ function stepsFrac(p: StepsProgress): number {
 
 /** The linearity stage of a log: linearity, bit weights, then the architecture view (L13a) with a tick every 4 Allan
  *  series (each at most `ALLAN_LIMITS.seriesMax` readings), so a long log's averaging-time curves stay sliced. */
-function* linearityTicks(id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings): Generator<Tick, { linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult }, void> {
+function* linearityTicks(
+  id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null,
+): Generator<Tick, { linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult; drift: DriftResult | null; aux: AuxResult | null }, void> {
   const { linearity, bitWeights } = yield* once('linearity', id, levels.levels.length, 'items', () => {
     const res: LinearityResult = analyseLinearity(steps, levels, lin);
     return { linearity: res, bitWeights: analyseBitWeights(res, bw) as BitWeightResult };
@@ -204,7 +217,30 @@ function* linearityTicks(id: string, view: LogView, mask: SampleMask, steps: Ste
     if (i % 4 === 3) yield { stage: 'linearity', log: id, done: levels.levels.length, of: levels.levels.length, unit: 'items', frac: (i + 1) / plan.specs.length };
   }
   const arch = analyseArch({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan) });
-  return { linearity, bitWeights, arch };
+  const extra = yield* once('linearity', id, levels.levels.length, 'items', () => logDrift(steps, levels, lin, linearity, drift, aux));
+  return { linearity, bitWeights, arch, ...extra };
+}
+
+/** L12a: the drift model and the auxiliary fit of a log, on the pooled path's records with their visits' times. */
+function logDrift(steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, pooled: LinearityResult, drift: DriftSettings, aux: { spec: AuxSpec; view: LogView } | null): { drift: DriftResult | null; aux: AuxResult | null } {
+  const records = withTimes(levelRecords(steps, levels), (v) => (steps.visits[v].startMs + steps.visits[v].endMs) / 2);
+  const runs = runMeta(levels);
+  const d = records.length ? analyseDrift(records, runs, lin, pooled, drift, levels.settings.codeStep) : null;
+  let a: AuxResult | null = null;
+  if (aux) {
+    const include = includeFn(runs, lin.runs);
+    const seen = new Set<string>();
+    const visits: Array<{ code: number; fromMs: number; toMs: number; mean: number }> = [];
+    for (const r of records) {
+      const k = `${r.visit} ${r.code}`;
+      if (!include(r.run) || seen.has(k)) continue;
+      seen.add(k);
+      const v = steps.visits[r.visit];
+      visits.push({ code: r.code, fromMs: v.startMs, toMs: v.endMs, mean: r.mean });
+    }
+    a = auxiliaryFit(visits, aux.view, aux.spec);
+  }
+  return { drift: d, aux: a };
 }
 
 function* once<T>(stage: StageName, log: string | null, of: number, unit: ProgressUnit, f: () => T): Generator<Tick, T, void> {
@@ -237,7 +273,7 @@ export async function sha256Hex(data: FileInput['data']): Promise<string | null>
 }
 
 /** Relative weights of the stages per reading (for the share done; the steps stage is about 90 % of a fresh analysis). */
-const WEIGHT: Record<StageName, number> = { read: 1, group: 0.02, select: 0.03, steps: 1, visits: 0.01, levels: 0.03, pairs: 0.06, linearity: 0.02 };
+const WEIGHT: Record<StageName, number> = { read: 1, group: 0.02, select: 0.03, reference: 0.02, steps: 1, visits: 0.01, levels: 0.03, pairs: 0.06, linearity: 0.02 };
 
 // ── The core ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -473,6 +509,7 @@ export class InlCore {
     const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...s.linearity } as PairLinearitySettings;
     const logLin: LinearitySettings = { combine: lin.combine, weights: lin.weights, runs: lin.runs, line: lin.line, ideal: lin.ideal };
     const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
+    const drift: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...s.drift };
     const plans = new Map<string, LogPlan>();
     for (const id of want) {
       const log = byId.get(id)!;
@@ -480,12 +517,26 @@ export class InlCore {
       const selection = normalizeSelection(set.selection);
       const group = stageKey('group', log.parts, null);
       const select = stageKey('select', [group], selection);
-      const steps = stageKey('steps', [select], set.steps);
+      const linked = <T extends { log: string }>(spec: T | null): { spec: T; log: Log } | null => {
+        if (!spec) return null;
+        const other = byId.get(spec.log);
+        if (!other || spec.log === id) throw new InlError('unknown-log', `No other log ${spec.log.slice(0, 80)} is open to link to ${log.name.slice(0, 80)}.`);
+        return { spec, log: other };
+      };
+      const ref = linked(set.reference ? { ...set.reference } : null);
+      const codeLog = linked(set.codeLog);
+      const auxiliary = linked(set.auxiliary);
+      const groupOf = (l: { log: Log } | null) => (l ? stageKey('group', l.log.parts, null) : null);
+      const reference = ref ? stageKey('reference', [select, groupOf(ref)!], ref.spec) : select;
+      const steps = stageKey('steps', [reference], set.steps);
       const visits = set.visits.length ? stageKey('visits', [steps], set.visits) : steps;
-      const levels = stageKey('levels', [visits], set.levels);
-      const linearity = stageKey('linearity', [levels], { logLin, bw });
+      const levels = codeLog ? stageKey('levels', [visits, groupOf(codeLog)!], { levels: set.levels, codeLog: codeLog.spec }) : stageKey('levels', [visits], set.levels);
+      const linearity = auxiliary ? stageKey('linearity', [levels, groupOf(auxiliary)!], { logLin, bw, drift, aux: auxiliary.spec }) : stageKey('linearity', [levels], { logLin, bw, drift });
       const n = log.parts.reduce((a, p) => a + (this.parts.get(p)?.values.length ?? 0), 0);
-      plans.set(id, { log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: logLin, keys: { group, select, steps, visits, levels, linearity } });
+      plans.set(id, {
+        log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: logLin, reference: ref, codeLog, auxiliary,
+        keys: { group, select, reference, steps, visits, levels, linearity },
+      });
     }
     const pairs = (s.pairs ?? []).map((spec): PairPlan => {
       if (spec.p === spec.n) throw new InlError('unknown-log', 'A pair needs two different logs.');
@@ -493,9 +544,19 @@ export class InlCore {
       const n = plans.get(spec.n)!;
       const settings: PairSettings = { ...DEFAULT_PAIR_SETTINGS, ...spec.settings, clock: { ...DEFAULT_CLOCK_SETTINGS, ...spec.settings?.clock } };
       const pk = stageKey('pairs', [p.keys.levels, n.keys.levels], settings);
-      return { p, n, settings, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin, bw }) } };
+      return { p, n, settings, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin, bw, drift }) } };
     });
     return { logs: want.map((id) => plans.get(id)!), pairs };
+  }
+
+  /** L12a: the log on its reference (`ReferenceError` becomes a request error naming what is not covered). */
+  private referenced(view: LogView, mask: SampleMask, ref: { spec: ReferenceSpec; log: Log }): { view: LogView; report: ReferenceReport } {
+    try {
+      return applyReference(view, mask, joinLog(ref.log, this.parts), ref.spec);
+    } catch (e) {
+      if (e instanceof ReferenceError) throw new InlError('no-data', e.message);
+      throw e;
+    }
   }
 
   /** A stage for one slot: the kept result when its key matches, else `run`, kept under the key once it ends. */
@@ -519,22 +580,32 @@ export class InlCore {
     const sides = new Map<string, { view: LogView; mask: SampleMask; steps: StepsResult; levels: LevelsResult }>();
     const out: LogAnalysis[] = [];
     const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
+    const driftSet: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...s.drift };
     for (const lp of logs) {
       const id = lp.log.id;
       const n = lp.n;
-      const view = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => joinLog(lp.log, this.parts)));
-      const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => once('select', id, n, 'readings', () => selectionMask(view, lp.selection)));
+      const view0 = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => joinLog(lp.log, this.parts)));
+      const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => once('select', id, n, 'readings', () => selectionMask(view0, lp.selection)));
+      const refd = lp.reference
+        ? yield* this.stage(st, 'reference', id, lp.keys.reference, WEIGHT.reference * n, () => once('reference', id, n, 'readings', () => this.referenced(view0, mask, lp.reference!)))
+        : null;
+      const view = refd ? refd.view : view0;
       const raw = yield* this.stage(st, 'steps', id, lp.keys.steps, WEIGHT.steps * n, () => stepTicks(view, mask, lp.steps, id));
       const steps = lp.visits.length
         ? yield* this.stage(st, 'visits', id, lp.keys.visits, WEIGHT.visits * n, () => once('visits', id, raw.visits.length, 'visits', () => applyVisitEdits(view, mask, raw, lp.steps, lp.visits)))
         : raw;
-      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => once('levels', id, steps.visits.length, 'visits', () => findLevels(steps, lp.levels)));
-      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw));
+      const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => once('levels', id, steps.visits.length, 'visits', () => {
+        const found = findLevels(steps, lp.levels);
+        if (!lp.codeLog) return found;
+        const r = applyCodeLog(steps, found, joinLog(lp.codeLog.log, this.parts), lp.codeLog.spec, (i) => view.tMs[i]);
+        return { ...r.levels, codeLog: r.report };
+      }));
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw, driftSet, lp.auxiliary ? { spec: lp.auxiliary.spec, view: joinLog(lp.auxiliary.log, this.parts) } : null));
       sides.set(id, { view, mask, steps, levels });
       out.push({
         log: id, name: lp.log.name, n: view.n,
         mask: { key: lp.keys.select, value: mask }, steps: { key: lp.keys.visits, value: steps }, levels: { key: lp.keys.levels, value: levels },
-        linearity: { key: lp.keys.linearity, value: linearity },
+        linearity: { key: lp.keys.linearity, value: linearity }, reference: refd ? refd.report : null,
       });
     }
     const outPairs: PairAnalysis[] = [];
@@ -548,7 +619,9 @@ export class InlCore {
       const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => once('linearity', slot, pair.codes.length, 'items', () => {
         const res: PairLinearity = analysePairLinearity(p, n, pair as PairResult, lin);
         const bitWeights = res.matched ? analyseBitWeights(res.matched, bw) : null;
-        return { linearity: res, bitWeights, arch: res.matched ? analysePairArch(res.matched.table, bitWeights, pair as PairResult) : null };
+        const recs = res.matched ? withTimes(pairRecords(pair as PairResult, p.levels, 'diff'), (i) => (pair.pairs[i].startMs + pair.pairs[i].endMs) / 2) : [];
+        const drift = res.matched && recs.length ? analyseDrift(recs, runMeta(p.levels), lin, res.matched, driftSet, p.levels.settings.codeStep) : null;
+        return { linearity: res, bitWeights, arch: res.matched ? analysePairArch(res.matched.table, bitWeights, pair as PairResult) : null, drift };
       }));
       outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
     }

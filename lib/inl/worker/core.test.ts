@@ -88,19 +88,19 @@ test('cache: a later stage change reruns only that stage and those after it', as
   const { core, settings, logs } = await opened(Infinity);
   const [a, b] = logs.logs.map((l) => l.id);
   const first = await core.analyse(settings);
-  assert.deepStrictEqual(runsOf(first), { read: 0, group: 2, select: 2, steps: 2, visits: 0, levels: 2, pairs: 1, linearity: 3 });
+  assert.deepStrictEqual(runsOf(first), { read: 0, group: 2, select: 2, reference: 0, steps: 2, visits: 0, levels: 2, pairs: 1, linearity: 3 });
   const same = await core.analyse({ ...settings });
-  assert.deepStrictEqual(runsOf(same), { read: 0, group: 0, select: 0, steps: 0, visits: 0, levels: 0, pairs: 0, linearity: 0 });
+  assert.deepStrictEqual(runsOf(same), { read: 0, group: 0, select: 0, reference: 0, steps: 0, visits: 0, levels: 0, pairs: 0, linearity: 0 });
   assert.equal(same.logs[0].steps.value, first.logs[0].steps.value, 'the kept result itself');
   const line = await core.analyse({ ...settings, linearity: { line: 'best' } });
-  assert.deepStrictEqual(runsOf(line), { read: 0, group: 0, select: 0, steps: 0, visits: 0, levels: 0, pairs: 0, linearity: 3 });
+  assert.deepStrictEqual(runsOf(line), { read: 0, group: 0, select: 0, reference: 0, steps: 0, visits: 0, levels: 0, pairs: 0, linearity: 3 });
   assert.equal(line.logs[0].linearity.value!.linearity.settings.line, 'best');
   const lv = await core.analyse({ ...settings, linearity: { line: 'best' }, logs: { [a]: { levels: { allClasses: true } } } });
-  assert.deepStrictEqual(runsOf(lv), { read: 0, group: 0, select: 0, steps: 0, visits: 0, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(lv), { read: 0, group: 0, select: 0, reference: 0, steps: 0, visits: 0, levels: 1, pairs: 1, linearity: 2 });
   const st = await core.analyse({ ...settings, linearity: { line: 'best' }, logs: { [a]: { levels: { allClasses: true } }, [b]: { steps: { k: 9 } } } });
-  assert.deepStrictEqual(runsOf(st), { read: 0, group: 0, select: 0, steps: 1, visits: 0, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(st), { read: 0, group: 0, select: 0, reference: 0, steps: 1, visits: 0, levels: 1, pairs: 1, linearity: 2 });
   const def = await core.analyse({ ...settings, defaults: { selection: { flagMask: 0 } }, linearity: { line: 'best' }, logs: { [a]: { levels: { allClasses: true } }, [b]: { steps: { k: 9 } } } });
-  assert.deepStrictEqual(runsOf(def), { read: 0, group: 0, select: 2, steps: 2, visits: 0, levels: 2, pairs: 1, linearity: 3 });
+  assert.deepStrictEqual(runsOf(def), { read: 0, group: 0, select: 2, reference: 0, steps: 2, visits: 0, levels: 2, pairs: 1, linearity: 3 });
   // The same files again are not read again.
   const again = await core.open(pairFiles());
   assert.equal(again.stats.stages.read.runs, 0);
@@ -176,7 +176,7 @@ test('visit edits (L7b): exclude, split and merge rerun from the visits stage, k
     ({ ...settings, logs: { [a]: { visits, ...extra } } });
 
   const ex = await core.analyse(withEdits([{ kind: 'exclude', atMs: mid }]));
-  assert.deepStrictEqual(runsOf(ex), { read: 0, group: 0, select: 0, steps: 0, visits: 1, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(ex), { read: 0, group: 0, select: 0, reference: 0, steps: 0, visits: 1, levels: 1, pairs: 1, linearity: 2 });
   const exSteps = ex.logs[0].steps.value!;
   assert.equal(exSteps.visits.length, vs.length);
   assert.deepStrictEqual(exSteps.visitEdits, { applied: 1, missed: 0 });
@@ -191,7 +191,7 @@ test('visit edits (L7b): exclude, split and merge rerun from the visits stage, k
   assert.ok(!pair.pairs.some((q) => q.p === i), 'the excluded visit is not paired');
 
   const split = await core.analyse(withEdits([{ kind: 'split', atMs: mid }]));
-  assert.deepStrictEqual(runsOf(split), { read: 0, group: 0, select: 0, steps: 0, visits: 1, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(split), { read: 0, group: 0, select: 0, reference: 0, steps: 0, visits: 1, levels: 1, pairs: 1, linearity: 2 });
   const sv = split.logs[0].steps.value!;
   assert.equal(sv.visits.length, vs.length + 1);
   assert.equal(sv.visits[i].start, v.start);
@@ -211,7 +211,7 @@ test('visit edits (L7b): exclude, split and merge rerun from the visits stage, k
 
   // A steps rerun (another k) finds the same visits by time; an edit off every visit is counted as missed.
   const k9 = await core.analyse(withEdits([{ kind: 'exclude', atMs: mid }, { kind: 'exclude', atMs: -1e15 }], { steps: { k: 9 } }));
-  assert.deepStrictEqual(runsOf(k9), { read: 0, group: 0, select: 0, steps: 1, visits: 1, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(k9), { read: 0, group: 0, select: 0, reference: 0, steps: 1, visits: 1, levels: 1, pairs: 1, linearity: 2 });
   assert.deepStrictEqual(k9.logs[0].steps.value!.visitEdits, { applied: 1, missed: 1 });
   const j = k9.logs[0].steps.value!.visits.findIndex((q) => q.startMs <= mid && q.endMs >= mid);
   assert.equal(k9.logs[0].levels.value!.visits[j].role, 'excluded');
@@ -238,4 +238,31 @@ test('L9b: every part read from a file carries the SHA-256 of its bytes (as Node
     assert.equal(part?.sha256, createHash('sha256').update(bytes).digest('hex'), f.name);
   }
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'open', payload: logs }).ok, true);
+});
+
+test('L12a: the drift model runs in the linearity stage; a reference log turns a log into V − Vref and must cover it', async () => {
+  const { p, n } = synthPair(ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 }));
+  const hold = (startMs: number, readings: number) => synthLog({
+    name: 'R', seed: 5, startMs, intervalMs: 1000, dac: { codes: 2, zeroV: 0, lsbV: 1 }, steps: [{ kind: 'hold', v: 2, readings }], noise: { whiteV: 0, ppm: 0, flickerV: 0 },
+  });
+  const files = (r: ReturnType<typeof hold>) => [...p.files, ...n.files, ...r.files].map((f) => ({ name: f.name, data: new TextEncoder().encode(f.text), lastModified: 1_700_000_000_000 }));
+  const core = new InlCore({ budgetMs: Infinity });
+  const logs = (await core.open(files(hold(p.truth.startMs - 60_000, p.truth.n + 120)))).logs;
+  assert.equal(logs.length, 3);
+  const [a, b, r] = logs.map((l) => l.id);
+  const plain = await core.analyse({ v: 1, only: [a, b], pairs: [{ p: a, n: b }] });
+  const d = plain.logs[0].linearity.value!.drift!;
+  assert.ok(d && d.records > 0 && d.linearity.table.levels.length === 16, 'a drift model per log');
+  assert.ok(plain.pairs[0].linearity.value!.drift, 'and on the matched differential');
+  assert.equal(plain.logs[0].reference, null);
+  const ref = { log: r, mode: 'difference' as const, match: 'interpolate' as const, clock: null, maxGapS: 'auto' as const };
+  const withRef = await core.analyse({ v: 1, only: [a], logs: { [a]: { reference: ref } } });
+  assert.ok(withRef.logs[0].reference!.matched > 0);
+  assert.equal(withRef.stats.stages.reference.runs, 1);
+  const lv = (x: AnalysePayload) => x.logs[0].linearity.value!.linearity.table.levels;
+  lv(withRef).forEach((l, i) => assert.ok(Math.abs(l.value - (lv(plain)[i].value - 2)) < 1e-9, `code ${l.code}`));
+  // A reference that starts an hour late does not cover the log: a request error naming it.
+  const core2 = new InlCore({ budgetMs: Infinity });
+  const logs2 = (await core2.open(files(hold(p.truth.startMs + 3_600_000, p.truth.n)))).logs;
+  await assert.rejects(core2.analyse({ v: 1, only: [logs2[0].id], logs: { [logs2[0].id]: { reference: { ...ref, log: logs2[2].id } } } }), (e: unknown) => e instanceof InlError && e.code === 'no-data' && /does not cover/.test(e.message));
 });

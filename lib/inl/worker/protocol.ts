@@ -16,10 +16,13 @@
 
 import type { ArchResult } from '../arch';
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
+import type { CodeLogSpec } from '../codelog';
+import type { DriftResult, DriftSettings } from '../drift';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import type { OverviewLane } from '../overview';
 import type { PairResult, PairSettings } from '../pairTypes';
+import type { AuxResult, AuxSpec, ReferenceReport, ReferenceSpec } from '../reference';
 import type { GroupReason, LogClock, PartSource, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
 
 export const PROTOCOL_VERSION = 1;
@@ -50,6 +53,13 @@ export interface LogSettings {
   levels?: Partial<LevelSettings>;
   /** L7b: hand edits of the log's visits, in order (`VisitEdit`, keyed by time on the log's own clock); the `visits` stage. */
   visits?: VisitEdit[];
+  /** L12a: another open log as reference by clock time (the log becomes V/Vref or V − Vref; the `reference` stage). The
+   *  reference, code and auxiliary logs are per log: `defaults` does not carry them. */
+  reference?: ReferenceSpec | null;
+  /** L12a (D6): an open log of codes by clock time that overrides the inferred codes (in the `levels` stage). */
+  codeLog?: CodeLogSpec | null;
+  /** L12a: an open log (temperature or any value) whose value per visit the levels are fitted against. */
+  auxiliary?: AuxSpec | null;
 }
 
 /** A P/N pair (D18): N's clock is fitted onto P's unless `settings.useClock` is typed. */
@@ -69,6 +79,8 @@ export interface InlSettingsV1 {
   pairs?: PairSpec[];
   linearity?: Partial<PairLinearitySettings>;
   bitWeights?: Partial<BitWeightSettings>;
+  /** L12a: the joint drift model's degrees (`drift.ts`). */
+  drift?: Partial<DriftSettings>;
 }
 
 /** Grouping edits (D5), applied in order to the automatic grouping (logs.ts `movePart`, `splitLog`, `joinLogs`). */
@@ -113,7 +125,7 @@ export type RequestType = Request['type'];
 // ── Replies ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The core's stages (architecture.md §3); bit weights and the architecture view (L13a) run in `linearity`. */
-export const STAGES = ['read', 'group', 'select', 'steps', 'visits', 'levels', 'pairs', 'linearity'] as const;
+export const STAGES = ['read', 'group', 'select', 'reference', 'steps', 'visits', 'levels', 'pairs', 'linearity'] as const;
 export type StageName = (typeof STAGES)[number];
 
 export const PROGRESS_UNITS = ['bytes', 'readings', 'visits', 'items'] as const;
@@ -180,7 +192,9 @@ export interface LogAnalysis {
   steps: Keyed<StepsResult>;
   levels: Keyed<LevelsResult>;
   /** Linearity, bit weights and the architecture view (L13a: carries, resolution, Allan curves, polynomial INL, hints). */
-  linearity: Keyed<{ linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult }>;
+  linearity: Keyed<{ linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult; drift: DriftResult | null; aux: AuxResult | null }>;
+  /** L12a: what the reference log did (null without one); the code log's report is `levels.value.codeLog`. */
+  reference: ReferenceReport | null;
 }
 
 export interface PairAnalysis {
@@ -188,7 +202,7 @@ export interface PairAnalysis {
   n: string;
   pair: Keyed<PairResult>;
   /** The pair's linearity (P, N, N on P's codes, differential, common mode) and the matched differential's bit weights. */
-  linearity: Keyed<{ linearity: PairLinearity; bitWeights: BitWeightResult | null; arch: ArchResult | null }>;
+  linearity: Keyed<{ linearity: PairLinearity; bitWeights: BitWeightResult | null; arch: ArchResult | null; drift: DriftResult | null }>;
 }
 
 /** Per stage in one request: results computed and taken from the cache, time, steps and the longest step. */
@@ -319,7 +333,12 @@ const levelCheck = obj({
   firstCode: code, codeStep: int(1, BIG), direction: lit('up', 'down'), codes: nullable(arr(code, PROTOCOL_LIMITS.list)), fillGaps: bool, allClasses: bool,
 }, true);
 const visitEditCheck = obj({ kind: lit('exclude', 'split', 'merge'), atMs: finite });
-const logSettings = obj({ selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list) }, true);
+const referenceCheck = nullable(obj({ log: str(), mode: lit('ratio', 'difference'), match: lit('interpolate', 'nearest'), clock: nullable(logClock), maxGapS: anyOf(lit('auto'), num(0)) }));
+const linkedLog = nullable(obj({ log: str(), clock: nullable(logClock) }));
+const logSettings = obj({
+  selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list), reference: referenceCheck, codeLog: linkedLog, auxiliary: linkedLog,
+}, true);
+const driftCheck = obj({ offsetDegree: anyOf(lit('auto'), int(0, 6)), gainDegree: anyOf(lit('auto'), int(0, 6)), maxOffsetDegree: int(0, 6), maxGainDegree: int(0, 6) }, true);
 const clockCheck = obj({
   maxVoteEdges: int(1, 1e6), candidates: int(1, 256), matchIntervals: num(1e-6, 1e6), minMatchShare: num(0, 1), rate: lit('auto', 'never'), fallbackOffsetMs: finite,
 }, true);
@@ -335,7 +354,7 @@ const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0,
 
 const settingsCheck = obj({
   v: lit(1), only: nullable(arr(str(), PROTOCOL_LIMITS.logs)), defaults: logSettings, logs: record(logSettings, PROTOCOL_LIMITS.logs),
-  pairs: arr(obj({ p: str(), n: str(), settings: pairSettings }, true), PROTOCOL_LIMITS.logs), linearity: linearityCheck, bitWeights: bitWeightCheck,
+  pairs: arr(obj({ p: str(), n: str(), settings: pairSettings }, true), PROTOCOL_LIMITS.logs), linearity: linearityCheck, bitWeights: bitWeightCheck, drift: driftCheck,
 }, true);
 // `v` must be there even though the object's other fields are optional.
 const settingsV1: Check = (v, p) => (isObj(v) && v.v === 1 ? settingsCheck(v, p) : `${p}.v: 1 expected`);
@@ -395,7 +414,11 @@ const levelsCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.levels) && Arr
 const archOk = (a: unknown): boolean => a === null || (isObj(a) && isObj(a.carries) && Array.isArray(a.carries.groups) && isObj(a.resolution) && isObj(a.poly)
   && (a.allan === null || (isObj(a.allan) && Array.isArray(a.allan.codes)))
   && Array.isArray(a.hints) && a.hints.every((h: unknown) => isObj(h) && typeof h.key === 'string' && h.severity === 'fact' && isObj(h.params)));
-const linCheck: Check = (v, p) => (isObj(v) && isObj(v.linearity) && (v.bitWeights === null || isObj(v.bitWeights)) ? (archOk(v.arch) ? null : `${p}.arch: an architecture view expected`) : `${p}: a linearity result expected`);
+/** The drift model (L12a): its corrected linearity and curve present. */
+const driftOk = (d: unknown): boolean => d === null || (isObj(d) && isObj(d.linearity) && isObj(d.curve) && (d.curve as Record<string, unknown>).o instanceof Float64Array && Array.isArray(d.levels));
+const linCheck: Check = (v, p) => (isObj(v) && isObj(v.linearity) && (v.bitWeights === null || isObj(v.bitWeights))
+  ? (!archOk(v.arch) ? `${p}.arch: an architecture view expected` : !driftOk(v.drift) ? `${p}.drift: a drift model expected` : null)
+  : `${p}: a linearity result expected`);
 const pairCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.pairs) && Array.isArray(v.codes) && isObj(v.clock) ? null : `${p}: a pair result expected`);
 const partInfo = obj({
   id: str(), fileName: str(), bytes: num(0), lastModified: nullable(finite), channel: str(), unit: str(), otherChannels: arr(str(), 4096), n: int(0, 2 ** 52),
@@ -410,7 +433,7 @@ const logsPayload = obj({
   parts: arr(partInfo, 1 << 16), failed: arr(obj({ name: str(), message: str(4096) }), PROTOCOL_LIMITS.files), logs: arr(logInfo, 1 << 16), stats: jobStats,
 });
 const analysePayload = obj({
-  logs: arr(obj({ log: str(), name: str(), n: int(0, 2 ** 52), mask: keyed(maskCheck), steps: keyed(stepsCheck), levels: keyed(levelsCheck), linearity: keyed(linCheck) }), 1 << 16),
+  logs: arr(obj({ log: str(), name: str(), n: int(0, 2 ** 52), mask: keyed(maskCheck), steps: keyed(stepsCheck), levels: keyed(levelsCheck), linearity: keyed(linCheck), reference: (v, p) => (v === null || isObj(v) ? null : `${p}: a reference report expected`) }), 1 << 16),
   pairs: arr(obj({ p: str(), n: str(), pair: keyed(pairCheck), linearity: keyed(linCheck) }), PROTOCOL_LIMITS.logs),
   stats: jobStats,
 });

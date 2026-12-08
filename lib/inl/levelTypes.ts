@@ -147,6 +147,8 @@ export interface MissingCodes {
 
 export interface LevelsResult {
   settings: LevelSettings;
+  /** L12a (D6): set when a time → code file gave the codes (`codelog.ts`). */
+  codeLog?: import('./codelog').CodeLogReport;
   /** Median |step| of the edges (V), used to read the run steps, and median step between neighbouring levels. */
   edgeStepV: number;
   levelStepV: number;
