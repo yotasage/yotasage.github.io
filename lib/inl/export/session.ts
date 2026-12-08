@@ -271,6 +271,23 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
   });
 }
 
+/** L10: the stage settings kept per browser (`inl.settings.v1`, written by `settingsText` of lib/inl/memory/prefs.ts) read back with the link's checks (null when none are kept). */
+export function parseStoredSettings(text: string | null): Parsed<LinkSettings> | null {
+  if (text === null) return null;
+  return guard(() => {
+    if (text.length > SESSION_MAX_BYTES) bad(`the stored settings are larger than ${SESSION_MAX_BYTES / 1024} kB`);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      bad('the stored settings are not JSON');
+    }
+    const o = obj(raw, 'stored');
+    if (o.v !== 1) bad('stored.v: version 1 expected');
+    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn') };
+  });
+}
+
 // ── Applying a session to the opened files ─────────────────────────────────────────────────────────────────────
 
 export interface OpenedPart {

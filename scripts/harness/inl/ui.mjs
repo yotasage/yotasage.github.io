@@ -9,7 +9,7 @@
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
 // Areas overview (L6b), settings (L7a) and tables (L7b) are in ui-overview.mjs, ui-settings.mjs and ui-tables.mjs.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|overview|settings|tables|results|compare|noise|exports|report] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|overview|settings|tables|results|compare|noise|exports|report|memory] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
@@ -25,6 +25,7 @@ import { areaCompare } from './ui-compare.mjs';
 import { areaNoise } from './ui-noise.mjs';
 import { areaExports } from './ui-exports.mjs';
 import { areaReport } from './ui-report.mjs';
+import { areaMemory } from './ui-memory.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -373,6 +374,7 @@ try {
   if (!onlyArea || onlyArea === 'noise') await areaNoise(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'exports') await areaExports(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'report') await areaReport(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
+  if (!onlyArea || onlyArea === 'memory') await areaMemory(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);
 } catch (e) {
   failures++;

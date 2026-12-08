@@ -42,6 +42,7 @@ import { en as inlTablesEn, nb as inlTablesNb } from './i18n/inlTables';
 import { en as inlCompareEn, nb as inlCompareNb } from './i18n/inlCompare';
 import { en as inlNoiseEn, nb as inlNoiseNb } from './i18n/inlNoise';
 import { en as inlExportEn, nb as inlExportNb } from './i18n/inlExport';
+import { en as inlMemoryEn, nb as inlMemoryNb } from './i18n/inlMemory';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -154,6 +155,7 @@ export const en = {
   ...inlCompareEn,
   ...inlNoiseEn,
   ...inlExportEn,
+  ...inlMemoryEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -276,6 +278,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlCompareNb,
   ...inlNoiseNb,
   ...inlExportNb,
+  ...inlMemoryNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

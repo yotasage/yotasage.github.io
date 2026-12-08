@@ -82,7 +82,15 @@ export interface InlSession {
   overview(fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): Promise<OverviewPayload | null>;
   undo(): void;
   redo(): void;
+  /**
+   * L10: the stage settings new files start with (kept per browser): the edit of a page with nothing open and after
+   * Close all. Applied at once (no undo entry) while nothing has been changed by hand.
+   */
+  setBase(stages: StageEdit, flagsIn: boolean): void;
 }
+
+/** L10: told after each successful open with the files given and what the core made of them. */
+export type OpenedListener = (files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => void;
 
 export const pairKeyOf = (p: string, n: string) => `${p}|${n}`;
 
@@ -129,7 +137,7 @@ function text(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function useInlSession(): InlSession {
+export function useInlSession(onOpened?: OpenedListener): InlSession {
   const [phase, setPhase] = useState<InlPhase>('empty');
   const [logs, setLogs] = useState<LogsPayload | null>(null);
   const [result, setResult] = useState<AnalysePayload | null>(null);
@@ -149,6 +157,10 @@ export function useInlSession(): InlSession {
   editRef.current = edit;
   const logsRef = useRef(logs);
   logsRef.current = logs;
+  const openedRef = useRef(onOpened);
+  openedRef.current = onOpened;
+  const baseRef = useRef<InlEditState>(EMPTY_EDIT);
+  const pastLen = useRef(0);
 
   const client = useCallback((): Promise<InlClient> => {
     if (!clientRef.current) {
@@ -217,7 +229,9 @@ export function useInlSession(): InlSession {
     void (async () => {
       try {
         const c = await client();
-        took(await c.open(files).result);
+        const p = await c.open(files).result;
+        took(p);
+        if (p.parts.length) openedRef.current?.(files, p);
       } catch (e) {
         setError(text(e));
         setPhase(logsRef.current?.logs.length ? 'ready' : 'empty');
@@ -281,7 +295,8 @@ export function useInlSession(): InlSession {
     setBusy(false);
     setError(null);
     setPhase('empty');
-    setEdit(EMPTY_EDIT);
+    setEdit(baseRef.current);
+    editRef.current = baseRef.current;
     setPast([]);
     setFuture([]);
     setPair({ key: null, candidate: false });
@@ -332,8 +347,17 @@ export function useInlSession(): InlSession {
     apply(last.state, cur);
   }, [future, apply]);
 
+  pastLen.current = past.length;
+  const setBase = useCallback((stages: StageEdit, flagsIn: boolean) => {
+    if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn) return;
+    const cur = editRef.current;
+    const untouched = cur === baseRef.current && pastLen.current === 0;
+    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn };
+    if (untouched) apply(baseRef.current, cur);
+  }, [apply]);
+
   return {
-    phase, logs, result, busy, error, cancelled, host, edit,
+    phase, logs, result, busy, error, cancelled, host, edit, setBase,
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,

@@ -14,7 +14,7 @@ import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconFolderOpen, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from '../Plotter/PlotterIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
-import InlDock, { type DockTab } from './InlDock';
+import InlDock, { DOCK_TABS, type DockTab } from './InlDock';
 import InlInspector from './InlInspector';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
@@ -26,9 +26,12 @@ import ResultCharts from './ResultCharts';
 import ResultTiles from './ResultTiles';
 import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
+import RecentLogs from './RecentLogs';
+import { useInlMemory } from './useInlMemory';
+import { pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { aheadWords } from './ClockChip';
 import { useInlLayout, type InlPane, type SplitterProps } from './useInlLayout';
-import { useInlSession, type InlSession } from './useInlSession';
+import { useInlSession, type InlSession, type OpenedListener } from './useInlSession';
 import { laneMetas } from './overviewLanes';
 import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
 import ts from '../../styles/InlTables.module.css';
@@ -87,7 +90,8 @@ function chips(x: InlSession, t: ReturnType<typeof useI18n>['t']): string[] {
 
 export default function InlTool() {
   const { t } = useI18n();
-  const x = useInlSession();
+  const openedRef = useRef<OpenedListener | null>(null);
+  const x = useInlSession((f, p) => openedRef.current?.(f, p));
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -197,6 +201,18 @@ export default function InlTool() {
     const src = sources.find((q) => q.id === v.source) ?? sources[0];
     if (v.pick !== null && src) onPick({ log: src.log, code: v.pick, visitMs: null, run: null });
   });
+  // L10: kept between visits (settings, recent logs, the dock's tab).
+  const mem = useInlMemory(x, ses, { source: source?.id ?? null, pick: pick?.code ?? null });
+  openedRef.current = mem.onOpened;
+  const dockLoaded = useRef(false);
+  useEffect(() => {
+    const tab = pickPref(viewPrefs().dock, DOCK_TABS);
+    if (tab) setDockTab(tab);
+  }, []);
+  useEffect(() => {
+    if (dockLoaded.current) setViewPref('dock', dockTab);
+    dockLoaded.current = true;
+  }, [dockTab]);
   const dockLog = tableLog && x.result?.logs.some((l) => l.log === tableLog) ? tableLog : selected && x.result?.logs.some((l) => l.log === selected) ? selected : x.result?.logs[0]?.log ?? null;
   const openDock = (tab: DockTab) => {
     setDockTab(tab);
@@ -279,7 +295,7 @@ export default function InlTool() {
           <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
           <div className={s.stage} data-testid="inl-stage">
             {empty ? (
-              <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} />
+              <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
                 <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />

@@ -1,0 +1,233 @@
+/**
+ * L10: what the INL & DNL analyser keeps between visits (D17, security.md S6).
+ *
+ * - The stage settings and Inspector choices (`inl.settings.v1`, lib/inl/memory/prefs.ts): written (debounced) after
+ *   each change while files are open, read once when the page opens through the session file's checks
+ *   (`parseStoredSettings`, loaded on first use) and given to the page state as the edit new files start with
+ *   (`setBase`); a record that fails the checks is removed. Never per-file edits.
+ * - The recent logs (lib/inl/memory/recent.ts, IndexedDB, loaded on first use): every file opened is added to the
+ *   workspace's entry (one per workspace until Close all), and the session (settings, edits, names, the view; L9a's
+ *   `sessionText`) is saved into it after each change (debounced). "Continue" reads the files back (a wait of kind
+ *   `restore`), opens them through the normal open path (the core reads and hashes them again), compares the hashes
+ *   with the stored ones and applies the session as one undo entry. Forget and Clear all remove entries.
+ *
+ * A full storage is shown in the toolbar's message, never thrown.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import { inlWaits } from '../../lib/inl/waits';
+import { dropItem, INL_SETTINGS_KEY, loadItem, quotaListeners, settingsText, storeItem } from '../../lib/inl/memory/prefs';
+import type { RecentEntry, RecentFileInput, RecentStore } from '../../lib/inl/memory/recent';
+import type { FileInput, LogsPayload } from '../../lib/inl/worker/protocol';
+import type { SessionView } from '../../lib/inl/export/session';
+import type { InlSession } from './useInlSession';
+import { sessionModule, type useSessionFile } from './useSessionFile';
+
+type RecentModule = typeof import('../../lib/inl/memory/recent');
+let storeP: Promise<{ m: RecentModule; st: RecentStore }> | null = null;
+function recentStore(): Promise<{ m: RecentModule; st: RecentStore }> {
+  // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
+  storeP ??= (import('../../lib/inl/memory/recent') as Promise<RecentModule>).then((m) => ({ m, st: new m.RecentStore() }));
+  return storeP;
+}
+
+const SAVE_MS = 700;
+const SETTINGS_MS = 300;
+
+export interface InlMemory {
+  /** Newest first; null until read. */
+  entries: RecentEntry[] | null;
+  /** False without IndexedDB. */
+  storage: boolean;
+  capBytes: number;
+  /** The entry being restored. */
+  restoring: string | null;
+  onOpened(files: ReadonlyArray<File | FileInput>, payload: LogsPayload): void;
+  continueWith(id: string): void;
+  forget(id: string | null): void;
+}
+
+export const entryLabel = (e: RecentEntry): string => e.files.map((f) => f.name).join(', ');
+
+export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFile>, view: SessionView): InlMemory {
+  const { t } = useI18n();
+  const [entries, setEntries] = useState<RecentEntry[] | null>(null);
+  const [storage, setStorage] = useState(true);
+  const [capBytes, setCap] = useState(256 * 2 ** 20);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const active = useRef<string | null>(null);
+  const restore = useRef<RecentEntry | null>(null);
+  const adopt = useRef<{ id: string; edit: InlSession['edit'] } | null>(null);
+  const xRef = useRef(x);
+  xRef.current = x;
+  const sesRef = useRef(ses);
+  sesRef.current = ses;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const full = useCallback(() => sesRef.current.setMsg({ kind: 'error', text: tRef.current('inl.mem.quota') }), []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const { m, st } = await recentStore();
+      setCap(m.RECENT_LIMITS.bytes);
+      const ok = await st.available();
+      setStorage(ok);
+      setEntries(ok ? await st.list() : []);
+    } catch {
+      setStorage(false);
+      setEntries([]);
+    }
+  }, []);
+
+  // When the page opens: the recent logs listed, the kept settings read and made the edit new files start with.
+  useEffect(() => {
+    void refresh();
+    quotaListeners.add(full);
+    if (loadItem(INL_SETTINGS_KEY) !== null) {
+      void sessionModule().then((m) => {
+        const r = m.parseStoredSettings(loadItem(INL_SETTINGS_KEY));
+        if (!r) return;
+        if (r.ok === false) dropItem(INL_SETTINGS_KEY);
+        else xRef.current.setBase(r.value.stages, r.value.flagsIn);
+      });
+    }
+    return () => {
+      quotaListeners.delete(full);
+    };
+  }, [refresh, full]);
+
+  // The settings kept after each change while files are open.
+  const { stages, flagsIn } = x.edit;
+  useEffect(() => {
+    if (x.phase !== 'ready') return;
+    const id = setTimeout(() => {
+      if (storeItem(INL_SETTINGS_KEY, settingsText(stages, flagsIn)) === 'ok') xRef.current.setBase(stages, flagsIn);
+    }, SETTINGS_MS);
+    return () => clearTimeout(id);
+  }, [x.phase, stages, flagsIn]);
+
+  // Close all: the next files start a new entry; the list is read again for the start area.
+  useEffect(() => {
+    if (x.phase !== 'empty') return;
+    active.current = null;
+    adopt.current = null;
+    void refresh();
+  }, [x.phase, refresh]);
+
+  // A continued workspace is adopted (saved into again) once its session is applied.
+  useEffect(() => {
+    const a = adopt.current;
+    if (a && x.edit !== a.edit) {
+      active.current = a.id;
+      adopt.current = null;
+    }
+  }, [x.edit]);
+
+  // The session saved into the workspace's entry after each change.
+  const { source, pick } = view;
+  useEffect(() => {
+    const id = active.current;
+    const logs = x.logs;
+    if (x.phase !== 'ready' || !logs || !id) return;
+    const edit = x.edit;
+    const timer = setTimeout(() => {
+      void (async () => {
+        const m = await sessionModule();
+        const text = m.sessionText({
+          saved: new Date().toISOString(),
+          files: [...new Map(logs.parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes }])).values()],
+          logs: logs.logs.map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
+          edit,
+          view: { source, pick },
+        });
+        const { st } = await recentStore();
+        if ((await st.setSession(id, text).catch(() => 'none')) === 'quota') full();
+      })();
+    }, SAVE_MS);
+    return () => clearTimeout(timer);
+  }, [x.phase, x.logs, x.edit, source, pick, tick, full]);
+
+  const onOpened = useCallback((files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => {
+    const r = restore.current;
+    const tr = tRef.current;
+    if (r) {
+      restore.current = null;
+      const bad = r.files.filter((f) => f.sha256 && !payload.parts.some((p) => p.fileName === f.name && p.bytes === f.size && p.sha256 === f.sha256));
+      if (bad.length) {
+        sesRef.current.setMsg({ kind: 'error', text: tr('inl.mem.hashBad', { files: bad.map((f) => f.name).join(', ') }) });
+        return;
+      }
+      if (!r.session) {
+        active.current = r.id;
+        return;
+      }
+      void sessionModule().then((m) => {
+        const s = m.parseSession(r.session ?? '');
+        if (s.ok === false) {
+          sesRef.current.setMsg({ kind: 'error', text: tr('inl.mem.sessionBad', { why: s.why }) });
+          active.current = r.id;
+          return;
+        }
+        adopt.current = { id: r.id, edit: xRef.current.edit };
+        sesRef.current.applySession(s.value, entryLabel(r), tr('inl.mem.undoContinue'), tr('inl.mem.continued', { files: entryLabel(r) }));
+      });
+      return;
+    }
+    const failed = new Set(payload.failed.map((f) => f.name));
+    const list: RecentFileInput[] = [];
+    for (const f of files) {
+      if (failed.has(f.name)) continue;
+      const blob = f instanceof Blob ? f : f.data instanceof Blob ? f.data : new Blob([f.data as BlobPart]);
+      const part = payload.parts.find((p) => p.fileName === f.name && p.bytes === blob.size);
+      list.push({ name: f.name, size: blob.size, lastModified: f.lastModified ?? Date.now(), sha256: part?.sha256 ?? null, blob });
+    }
+    if (!list.length) return;
+    void (async () => {
+      const { m, st } = await recentStore();
+      const id = (active.current ??= m.newRecentId());
+      const res = await st.addFiles(id, list).catch(() => 'none' as const);
+      if (res === 'quota') full();
+      else if (res === 'tooLarge') sesRef.current.setMsg({ kind: 'info', text: tr('inl.mem.tooLarge', { cap: Math.round(m.RECENT_LIMITS.bytes / 2 ** 20) }) });
+      setTick((n) => n + 1);
+    })();
+  }, [full]);
+
+  const continueWith = useCallback((id: string) => {
+    if (restoring) return;
+    const e = entries?.find((q) => q.id === id);
+    if (!e) return;
+    setRestoring(id);
+    const w = inlWaits.begin({ kind: 'restore', name: entryLabel(e), bytes: e.bytes });
+    void (async () => {
+      try {
+        const { st } = await recentStore();
+        const r = await st.read(id, (n, of) => w.progress(n / of));
+        if (!r) {
+          sesRef.current.setMsg({ kind: 'error', text: tRef.current('inl.mem.gone') });
+          void refresh();
+          return;
+        }
+        restore.current = r.entry;
+        xRef.current.openFiles(r.files);
+      } catch {
+        sesRef.current.setMsg({ kind: 'error', text: tRef.current('inl.mem.gone') });
+      } finally {
+        w.end();
+        setRestoring(null);
+      }
+    })();
+  }, [entries, restoring, refresh]);
+
+  const forget = useCallback((id: string | null) => {
+    void (async () => {
+      const { st } = await recentStore();
+      await (id === null ? st.clear() : st.forget(id)).catch(() => {});
+      if (id === null || id === active.current) active.current = null;
+      void refresh();
+    })();
+  }, [refresh]);
+
+  return { entries, storage, capBytes, restoring, onOpened, continueWith, forget };
+}

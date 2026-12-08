@@ -27,7 +27,7 @@ export interface ExportMessage {
 export function useSessionFile(x: InlSession, applyView: (v: SessionView) => void) {
   const { t } = useI18n();
   const [msg, setMsg] = useState<ExportMessage | null>(null);
-  const pending = useRef<{ s: SessionV1; name: string } | null>(null);
+  const pending = useRef<{ s: SessionV1; name: string; label?: string; done?: string } | null>(null);
   const link = useRef<LinkSettings | null>(null);
   const xRef = useRef(x);
   xRef.current = x;
@@ -45,9 +45,9 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
       return;
     }
     pending.current = null;
-    cur.commit(t('inl.exp.undoSession', { name: p.name }), m.remapEdit(p.s, cur.logs.parts));
+    cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), m.remapEdit(p.s, cur.logs.parts));
     viewRef.current(p.s.view);
-    setMsg({ kind: 'info', text: t('inl.exp.sessionApplied', { name: p.name }) });
+    setMsg({ kind: 'info', text: p.done ?? t('inl.exp.sessionApplied', { name: p.name }) });
   }, [t]);
 
   // A settings link in the address: read once when the page opens.
@@ -99,5 +99,11 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
     }
   }, [t, tryApply]);
 
-  return { msg, setMsg, openSession };
+  /** L10: a checked session (from the recent logs) applied once its files are open, with its own undo label and message. */
+  const applySession = useCallback((s: SessionV1, name: string, label?: string, done?: string) => {
+    pending.current = { s, name, label, done };
+    void tryApply();
+  }, [tryApply]);
+
+  return { msg, setMsg, openSession, applySession };
 }

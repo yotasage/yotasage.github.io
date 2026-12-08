@@ -4,7 +4,8 @@
  * log (its files, readings, flags, times, the meter). L7a: the stage sections hold every stage setting (its one home,
  * InspectorSteps.tsx and InspectorStages.tsx), with the selected log's automatic values and results beside them.
  */
-import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { listPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
@@ -15,9 +16,14 @@ import s from '../../styles/InlPanels.module.css';
 
 export const INSPECTOR_SECTIONS = ['data', 'steps', 'levels', 'pair', 'linearity', 'advanced'] as const;
 
-function Section({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
+const SECTIONS = ['data', 'steps', 'levels', 'pair', 'linearity', 'advanced'] as const;
+type SectionId = (typeof SECTIONS)[number];
+const OpenCtx = createContext<{ open: readonly string[]; toggle(id: SectionId, on: boolean): void }>({ open: ['data'], toggle: () => {} });
+
+function Section({ id, title, children }: { id: SectionId; title: string; children: ReactNode }) {
+  const c = useContext(OpenCtx);
   return (
-    <details className={s.inspSection} open={open} data-section={id}>
+    <details className={s.inspSection} open={c.open.includes(id)} onToggle={(e) => c.toggle(id, e.currentTarget.open)} data-section={id}>
       <summary className={s.inspSummary}>{title}</summary>
       <div className={s.inspBody}>{children}</div>
     </details>
@@ -26,6 +32,21 @@ function Section({ id, title, open, children }: { id: string; title: string; ope
 
 export default function InlInspector({ x, selected, onShowLogs }: { x: InlSession; selected: string | null; onShowLogs(): void }) {
   const { t } = useI18n();
+  // L10: the open sections kept per browser (lib/inl/memory/prefs.ts).
+  const [open, setOpen] = useState<readonly string[]>(['data']);
+  useEffect(() => {
+    const kept = listPref(viewPrefs().sections, SECTIONS);
+    if (kept) setOpen(kept);
+  }, []);
+  const ctx = useMemo(() => ({
+    open,
+    toggle: (id: SectionId, on: boolean) => setOpen((cur) => {
+      if (cur.includes(id) === on) return cur;
+      const next = on ? [...cur, id] : cur.filter((q) => q !== id);
+      setViewPref('sections', next);
+      return next;
+    }),
+  }), [open]);
   const logs = x.logs?.logs ?? [];
   const log = logs.find((l) => l.id === selected) ?? logs[0] ?? null;
   const first = log ? x.logs?.parts.find((p) => p.id === log.parts[0]) : undefined;
@@ -34,12 +55,13 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
   // A pair's linearity is P's and N's own (each run list is the side's); a single log's is its own.
   const lin = la?.linearity.value?.linearity ?? null;
   return (
+    <OpenCtx.Provider value={ctx}>
     <aside className={s.panel} data-testid="inl-inspector" aria-label={t('inl.insp.title')}>
       <div className={s.panelHead}>
         <h2 className={s.panelTitle}>{t('inl.insp.title')}</h2>
       </div>
       <div className={s.panelBody} style={{ padding: 0 }}>
-        <Section id="data" title={t('inl.insp.data')} open>
+        <Section id="data" title={t('inl.insp.data')}>
           {log ? (
             <dl className={s.facts}>
               <dt>{t('inl.insp.log')}</dt>
@@ -90,5 +112,6 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
         </Section>
       </div>
     </aside>
+    </OpenCtx.Provider>
   );
 }

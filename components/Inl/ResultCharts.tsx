@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { binAt, codeAt, limitOf, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
 import { COMPARE_KINDS, type CompareKind } from '../../lib/inl/chart/compare';
+import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import CompareBox, { useCompare } from './CompareBox';
 import { signed, voltText } from './format';
@@ -41,6 +42,26 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const [one, setOne] = useState(false);
   const [diffView, setDiffView] = useState(false);
   const [side, setSide] = useState(false);
+  // L10: the chart tab and the guides kept per browser (lib/inl/memory/prefs.ts); first run only reads.
+  const viewRead = useRef(false);
+  useEffect(() => {
+    const v = viewPrefs();
+    const k = pickPref(v.chart, [...RESULTS_KINDS, ...COMPARE_KINDS] as const);
+    if (k) setKind(k);
+    if (boolPref(v.half) !== null) setHalf(v.half as boolean);
+    if (boolPref(v.one) !== null) setOne(v.one as boolean);
+  }, []);
+  useEffect(() => {
+    if (!viewRead.current) {
+      viewRead.current = true;
+      return;
+    }
+    setViewPref('chart', chosenKind);
+  }, [chosenKind]);
+  const keepGuide = (field: 'half' | 'one', on: boolean) => {
+    (field === 'half' ? setHalf : setOne)(on);
+    setViewPref(field, on);
+  };
   // L8c: the typed limits (undoable stage settings) are drawn with the guides.
   const limits = limitsOf(x.edit.stages);
   const guidesMemo = useMemo(() => ({ half, one, inlLimit: limits.inl, dnlLimit: limits.dnl }), [half, one, limits.inl, limits.dnl]);
@@ -209,8 +230,8 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         )}
         {kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !(kind === 'runs' && diffView) && (
           <>
-            <label className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>
-            <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => setOne(e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>
+            <label className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => keepGuide('half', e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>
+            <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => keepGuide('one', e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>
           </>
         )}
         <FigureButton slot="chart" />

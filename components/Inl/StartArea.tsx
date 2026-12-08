@@ -3,17 +3,19 @@
  * example" (D15), the formats read, and "Files stay on this device". While files are read it says so; the status line
  * shows the progress.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { IconPaste, IconSparkles, IconUploadCloud } from '../Plotter/PlotterIcons';
 import s from '../../styles/InlPanels.module.css';
 
-export default function StartArea({ opening, error, onOpen, onPaste, onExample }: { opening: boolean; error: string | null; onOpen(): void; onPaste(text: string): void; onExample(): void }) {
+export default function StartArea({ opening, error, onOpen, onPaste, onExample, recent }: { opening: boolean; error: string | null; onOpen(): void; onPaste(text: string): void; onExample(): void; recent?: ReactNode }) {
   const { t } = useI18n();
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState('');
   return (
     <div className={s.start} data-testid="inl-start">
+      <div className={s.startCol}>
+      {recent}
       <div className={s.drop}>
         <IconUploadCloud size={32} />
         <h2 className={s.startTitle}>{opening ? t('inl.start.opening') : t('inl.start.title')}</h2>
@@ -42,6 +44,7 @@ export default function StartArea({ opening, error, onOpen, onPaste, onExample }
         <p className={s.muted}>{t('inl.start.formats')}</p>
         <p className={s.private}>{t('inl.start.private')}</p>
         {error && <p className={s.failed} role="alert">{error}</p>}
+      </div>
       </div>
     </div>
   );

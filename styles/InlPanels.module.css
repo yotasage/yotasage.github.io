@@ -415,3 +415,67 @@
     transition: none;
   }
 }
+
+/* ---- L10: recent logs on the start area ---- */
+.startCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-3);
+  box-sizing: border-box;
+  width: min(560px, 100%);
+}
+
+.startCol .drop {
+  width: 100%;
+}
+
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-3);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+}
+
+.recentHead {
+  margin: 0;
+  color: var(--pl-ink);
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+}
+
+.recentList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recentItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  padding: var(--pl-space-1) 0;
+  border-top: 1px solid var(--pl-line);
+}
+
+.recentText {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recentName {
+  overflow: hidden;
+  color: var(--pl-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
