@@ -307,10 +307,13 @@ Split in three before it started (page steps reach 260–370k tokens):
   the formatter's rules pass, a harness check finds no number on the page in the forms P19 names in any state the
   areas visit, P7's words are the same in legend, switch and title, and the FIG goldens that changed are updated with
   the reason in the notes.
-- **U4b: one home per metric (page).** D23's results rail with chips (P1, P17), the cycles M, HD2/HD3 and ENBW in one
-  place each (P59), one place to remove a dataset (P60), the conditions line in words without developer codes (P6's
-  rest, P17: the results say which settings produced them). **Done when:** onehome's P1, P59 and P60 rows pass plainly
-  (removed from `KNOWN`) and a check finds no developer code (`snr:excl-…`, `thdn:…`, `enob:…`) in the page's text.
+- **U4b: one home per metric (page).** Split in two before it started (U4a used 339k tokens):
+  - **U4b-1: results rail and chips.** D23's results rail with the chips (P1: each headline metric and its chip are one
+    home, decided and recorded), the conditions line in words without developer codes and saying which settings
+    produced the results (P6's rest, P17). **Done when:** onehome's P1 rows pass plainly (removed from `KNOWN`) and a
+    check finds no developer code (`snr:excl-…`, `thdn:…`, `enob:…`) in the page's text.
+  - **U4b-2: the other duplicates.** The cycles M, HD2/HD3 and ENBW in one place each (P59), one place to remove a
+    dataset (P60). **Done when:** onehome's P59 and P60 rows pass plainly (removed from `KNOWN`).
 - **U4c: coherence, checks and fields (page).** One coherence home (P2), checks with words instead of ids and a button
   that applies the setting that fixes them (P18), the shared controls in the plot stage and Compare (P50's rest).
   **Done when:** onehome has no XFAIL row left, no check id shows on the page, each fix button's setting is checked
