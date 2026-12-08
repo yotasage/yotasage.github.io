@@ -1,0 +1,67 @@
+// U1a (D21, security.md): the session as small versioned JSON (the document, the view and the ui; never samples),
+// written to `localStorage` under `ys.fft.session.v1` and read back through the same checks as a link: a wrong format,
+// version or size refuses the record with a reason, and every field that could not be used is dropped and named.
+
+import { checkSetup, parseGuardedJson } from './settings';
+import { isRecord, sanitizeDoc, sanitizeUi, sanitizeView, type FftDoc, type FftUi, type FftView } from './doc';
+import type { FftState } from './store';
+
+/** The tool's `localStorage` keys (all `ys.fft.*`). */
+export const FFT_STORAGE_KEYS = Object.freeze({
+  session: 'ys.fft.session.v1',
+  presets: 'ys.fft.presets.v1',
+});
+
+export const SESSION_FORMAT = 'ys-fft-session';
+export const SESSION_VERSION = 1;
+/** A session is a few kB; anything over this is refused unread. */
+export const MAX_SESSION_CHARS = 256 * 1024;
+
+export interface SessionRecord {
+  format: typeof SESSION_FORMAT;
+  v: typeof SESSION_VERSION;
+  savedAt: string;
+  doc: FftDoc;
+  view: FftView;
+  ui: FftUi;
+}
+
+export type SessionRefusal = 'empty' | 'size' | 'json' | 'format' | 'version';
+
+export type CheckedSession =
+  | { ok: true; doc: FftDoc; view: FftView; ui: FftUi; savedAt: string; problems: string[] }
+  | { ok: false; reason: SessionRefusal };
+
+export function sessionOf(state: FftState, now: Date = new Date()): SessionRecord {
+  return { format: SESSION_FORMAT, v: SESSION_VERSION, savedAt: now.toISOString(), doc: state.history.present, view: state.view, ui: state.ui };
+}
+
+/** The session as JSON text (the gesture's base, if a drag runs, so a reload never keeps half a drag). */
+export function serializeSession(state: FftState, now: Date = new Date()): string {
+  const base = state.history.gesture ? { ...state, history: { ...state.history, present: state.history.gesture.base } } : state;
+  return JSON.stringify(sessionOf(base, now));
+}
+
+/** A stored session read back and checked (never throws). */
+export function parseSession(text: string | null | undefined): CheckedSession {
+  if (!text) return { ok: false, reason: 'empty' };
+  if (text.length > MAX_SESSION_CHARS) return { ok: false, reason: 'size' };
+  let raw: unknown;
+  try {
+    raw = parseGuardedJson(text);
+  } catch {
+    return { ok: false, reason: 'json' };
+  }
+  return checkSession(raw);
+}
+
+export function checkSession(raw: unknown): CheckedSession {
+  if (!isRecord(raw) || raw.format !== SESSION_FORMAT) return { ok: false, reason: 'format' };
+  if (raw.v !== SESSION_VERSION) return { ok: false, reason: 'version' };
+  const problems: string[] = [];
+  const doc = sanitizeDoc(raw.doc, (s, p) => checkSetup(s, p), problems);
+  const view = sanitizeView(raw.view, problems);
+  const ui = sanitizeUi(raw.ui, problems);
+  const savedAt = typeof raw.savedAt === 'string' && raw.savedAt.length <= 40 ? raw.savedAt : '';
+  return { ok: true, doc, view, ui, savedAt, problems };
+}

@@ -1,0 +1,300 @@
+// U1a (architecture.md §5, D18, D20): the FFT tool's store, a reducer over typed actions with selectors. The document
+// (setup, signal, plot, markers, cursors, datasets' metadata and D18's bookkeeping) lives in a labelled undo stack;
+// the view (limits) and the ui (workspace, panels) beside it never enter undo. Framework-free: the React binding is
+// useFftStore.ts.
+
+import type { BuiltinPresetId } from '../data/presets';
+import type { PlotTabId, Setup, SignalDef } from '../types';
+import {
+  carrySetup,
+  defaultDoc,
+  defaultSignalFor,
+  defaultUi,
+  defaultView,
+  type Cursor,
+  type DatasetMeta,
+  type FftDoc,
+  type FftUi,
+  type FftView,
+  type Marker,
+  type PlotChoices,
+  type ViewLimits,
+} from './doc';
+import {
+  FFT_UNDO_LIMIT,
+  beginGesture,
+  cancelGesture,
+  commitGesture,
+  createUndoStack,
+  describeEdit,
+  pushEdit,
+  redoEdit,
+  redoLabel,
+  referencedDatasetIds,
+  undoEdit,
+  undoLabel,
+  updateGesture,
+  type HistoryLabel,
+  type UndoStack,
+} from './history';
+
+export interface FftState {
+  history: UndoStack<FftDoc>;
+  view: FftView;
+  ui: FftUi;
+}
+
+/** Edits of the document: each is one labelled undo entry (none when nothing changes), or a step of a running gesture. */
+export type DocAction =
+  /** The visitor's setup fields; they become `owned` (D18) unless `owned: false`, and drop their fs/N chip. */
+  | { type: 'setup'; patch: Partial<Setup>; owned?: boolean; label?: HistoryLabel }
+  | { type: 'signal'; patch: Partial<SignalDef>; label?: HistoryLabel }
+  | { type: 'plot'; patch: Partial<PlotChoices>; label?: HistoryLabel }
+  | { type: 'markers'; markers: Marker[]; label?: HistoryLabel }
+  | { type: 'cursors'; cursors: Cursor[]; label?: HistoryLabel }
+  /** D18: adds (or replaces by id) a dataset and makes it active; the visitor's setup is carried, fs and N follow. */
+  | { type: 'openDataset'; meta: DatasetMeta; label?: HistoryLabel }
+  | { type: 'selectDataset'; id: string; label?: HistoryLabel }
+  /** Removing the active dataset activates the last one left, carried as on choosing it. */
+  | { type: 'removeDataset'; id: string; label?: HistoryLabel }
+  | { type: 'compare'; ids: string[]; label?: HistoryLabel }
+  /** D18's chip: back to the visitor's own fs or N. */
+  | { type: 'followBack'; field: 'fs' | 'n'; label?: HistoryLabel }
+  /** Several parts at once (a preset, "Snap to integer cycles", a link): one entry with the given label. */
+  | { type: 'apply'; doc: Partial<FftDoc>; label: HistoryLabel };
+
+export type HistoryAction =
+  | { type: 'undo' }
+  | { type: 'redo' }
+  /** Pointer-down on a draggable item: doc actions until `commit` replace the present; `commit` adds one entry. */
+  | { type: 'begin'; label: HistoryLabel }
+  | { type: 'commit' }
+  /** Escape during a drag: back to the state at `begin`, no entry. */
+  | { type: 'cancel' };
+
+export type OtherAction =
+  /** Pan and zoom of one tab (null: back to the automatic limits). Never in undo. */
+  | { type: 'view'; tab: PlotTabId; limits: ViewLimits | null }
+  | { type: 'resetView' }
+  | { type: 'ui'; patch: Partial<FftUi> }
+  /** A restored session or a fresh start: the document, view and ui replaced, the history emptied. */
+  | { type: 'load'; doc: FftDoc; view?: FftView; ui?: FftUi };
+
+export type FftAction = DocAction | HistoryAction | OtherAction;
+
+export function createFftState(init: { doc?: FftDoc; view?: FftView; ui?: FftUi; limit?: number } = {}): FftState {
+  return {
+    history: createUndoStack(init.doc ?? defaultDoc(), init.limit ?? FFT_UNDO_LIMIT),
+    view: init.view ?? defaultView(),
+    ui: init.ui ?? defaultUi(),
+  };
+}
+
+// ---- Document edits ------------------------------------------------------------------------------------------
+
+function patchOf<T extends object>(cur: T, patch: Partial<T>): T {
+  let changed = false;
+  for (const k of Object.keys(patch) as (keyof T)[]) if (patch[k] !== undefined && patch[k] !== cur[k]) changed = true;
+  if (!changed) return cur;
+  const next = { ...cur };
+  for (const k of Object.keys(patch) as (keyof T)[]) if (patch[k] !== undefined) next[k] = patch[k] as T[keyof T];
+  return next;
+}
+
+/** The document with `meta` active: D18's carried setup, the dataset's own signal columns. */
+function activate(doc: FftDoc, meta: DatasetMeta, list: DatasetMeta[], compareIds: string[]): FftDoc {
+  const { next, followed } = carrySetup(meta, doc.setup, doc.owned);
+  return {
+    ...doc,
+    setup: next,
+    followed,
+    signal: defaultSignalFor(meta),
+    datasets: { list, activeId: meta.id, compareIds },
+  };
+}
+
+/** The document after a doc action (the same object when the action changes nothing). */
+export function applyDocAction(doc: FftDoc, a: DocAction): FftDoc {
+  switch (a.type) {
+    case 'setup': {
+      const setup = patchOf(doc.setup, a.patch);
+      if (setup === doc.setup) return doc;
+      const keys = (Object.keys(a.patch) as (keyof Setup)[]).filter((k) => a.patch[k] !== undefined);
+      let owned = doc.owned;
+      if (a.owned !== false) {
+        const add = keys.filter((k) => !owned.includes(k));
+        if (add.length) owned = [...owned, ...add];
+      }
+      let followed = doc.followed;
+      if ((keys.includes('fs') && followed.fs) || (keys.includes('n') && followed.n)) {
+        followed = { ...followed };
+        if (keys.includes('fs')) delete followed.fs;
+        if (keys.includes('n')) delete followed.n;
+      }
+      return { ...doc, setup, owned, followed };
+    }
+    case 'signal': {
+      const signal = patchOf(doc.signal, a.patch);
+      return signal === doc.signal ? doc : { ...doc, signal };
+    }
+    case 'plot': {
+      const plot = patchOf(doc.plot, a.patch);
+      return plot === doc.plot ? doc : { ...doc, plot };
+    }
+    case 'markers':
+      return { ...doc, markers: a.markers.slice() };
+    case 'cursors':
+      return { ...doc, cursors: a.cursors.slice() };
+    case 'openDataset': {
+      const at = doc.datasets.list.findIndex((m) => m.id === a.meta.id);
+      const list = doc.datasets.list.slice();
+      if (at >= 0) list[at] = a.meta;
+      else list.push(a.meta);
+      return activate(doc, a.meta, list, doc.datasets.compareIds);
+    }
+    case 'selectDataset': {
+      if (a.id === doc.datasets.activeId) return doc;
+      const meta = doc.datasets.list.find((m) => m.id === a.id);
+      return meta ? activate(doc, meta, doc.datasets.list, doc.datasets.compareIds) : doc;
+    }
+    case 'removeDataset': {
+      if (!doc.datasets.list.some((m) => m.id === a.id)) return doc;
+      const list = doc.datasets.list.filter((m) => m.id !== a.id);
+      const compareIds = doc.datasets.compareIds.filter((id) => id !== a.id);
+      if (doc.datasets.activeId !== a.id) return { ...doc, datasets: { ...doc.datasets, list, compareIds } };
+      const last = list[list.length - 1];
+      if (!last) return { ...doc, followed: {}, datasets: { list, activeId: null, compareIds } };
+      return activate(doc, last, list, compareIds);
+    }
+    case 'compare': {
+      const known = new Set(doc.datasets.list.map((m) => m.id));
+      const ids = [...new Set(a.ids)].filter((id) => known.has(id));
+      return { ...doc, datasets: { ...doc.datasets, compareIds: ids } };
+    }
+    case 'followBack': {
+      const f = doc.followed[a.field];
+      if (!f) return doc;
+      const followed = { ...doc.followed };
+      delete followed[a.field];
+      return { ...doc, setup: { ...doc.setup, [a.field]: f.own }, followed };
+    }
+    case 'apply':
+      return { ...doc, ...a.doc };
+  }
+}
+
+const DOC_ACTIONS: ReadonlySet<string> = new Set([
+  'setup', 'signal', 'plot', 'markers', 'cursors', 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply',
+]);
+
+export function isDocAction(a: FftAction): a is DocAction {
+  return DOC_ACTIONS.has(a.type);
+}
+
+// ---- Reducer -------------------------------------------------------------------------------------------------
+
+export function reduceFft(state: FftState, action: FftAction): FftState {
+  if (isDocAction(action)) {
+    const h = state.history;
+    const next = applyDocAction(h.present, action);
+    if (next === h.present) return state;
+    const history = h.gesture ? updateGesture(h, next) : pushEdit(h, next, action.label ?? describeEdit(h.present, next));
+    return history === h ? state : { ...state, history };
+  }
+  switch (action.type) {
+    case 'undo': {
+      const { stack } = undoEdit(state.history);
+      return stack === state.history ? state : { ...state, history: stack };
+    }
+    case 'redo': {
+      const { stack } = redoEdit(state.history);
+      return stack === state.history ? state : { ...state, history: stack };
+    }
+    case 'begin':
+      return { ...state, history: beginGesture(state.history, action.label) };
+    case 'commit': {
+      const history = commitGesture(state.history);
+      return history === state.history ? state : { ...state, history };
+    }
+    case 'cancel': {
+      const history = cancelGesture(state.history);
+      return history === state.history ? state : { ...state, history };
+    }
+    case 'view': {
+      const limits = { ...state.view.limits };
+      if (action.limits) limits[action.tab] = action.limits;
+      else if (limits[action.tab]) delete limits[action.tab];
+      else return state;
+      return { ...state, view: { limits } };
+    }
+    case 'resetView':
+      return Object.keys(state.view.limits).length ? { ...state, view: defaultView() } : state;
+    case 'ui': {
+      const ui = patchOf(state.ui, action.patch);
+      return ui === state.ui ? state : { ...state, ui };
+    }
+    case 'load':
+      return createFftState({ doc: action.doc, view: action.view ?? state.view, ui: action.ui ?? state.ui, limit: state.history.limit });
+  }
+}
+
+// ---- Selectors -----------------------------------------------------------------------------------------------
+
+export const selectDoc = (s: FftState): FftDoc => s.history.present;
+export const selectSetup = (s: FftState): Setup => s.history.present.setup;
+export const selectSignal = (s: FftState): SignalDef => s.history.present.signal;
+export const selectPlot = (s: FftState): PlotChoices => s.history.present.plot;
+export const selectMarkers = (s: FftState): Marker[] => s.history.present.markers;
+export const selectCursors = (s: FftState): Cursor[] => s.history.present.cursors;
+export const selectDatasets = (s: FftState): DatasetMeta[] => s.history.present.datasets.list;
+export const selectView = (s: FftState): FftView => s.view;
+export const selectUi = (s: FftState): FftUi => s.ui;
+export const selectCanUndo = (s: FftState): boolean => s.history.past.length > 0 || s.history.gesture !== null;
+export const selectCanRedo = (s: FftState): boolean => s.history.gesture === null && s.history.future.length > 0;
+/** The Undo button's tooltip label, null when there is nothing to undo. */
+export const selectUndoLabel = (s: FftState): HistoryLabel | null => undoLabel(s.history);
+export const selectRedoLabel = (s: FftState): HistoryLabel | null => redoLabel(s.history);
+export const selectReferencedDatasets = (s: FftState): Set<string> => referencedDatasetIds(s.history);
+
+export function selectActiveDataset(s: FftState): DatasetMeta | null {
+  const d = s.history.present.datasets;
+  return d.list.find((m) => m.id === d.activeId) ?? null;
+}
+
+/** The built-in signal the active dataset is, if it is one. */
+export function selectActivePreset(s: FftState): BuiltinPresetId | null {
+  return selectActiveDataset(s)?.presetId ?? null;
+}
+
+export function selectLimits(s: FftState, tab: PlotTabId): ViewLimits | null {
+  return s.view.limits[tab] ?? null;
+}
+
+// ---- Store ---------------------------------------------------------------------------------------------------
+
+export interface FftStore {
+  getState(): FftState;
+  dispatch(action: FftAction): void;
+  /** Called after every change of state (not for actions that change nothing); returns the unsubscribe. */
+  subscribe(listener: () => void): () => void;
+}
+
+export function createFftStore(initial: FftState = createFftState()): FftStore {
+  let state = initial;
+  const listeners = new Set<() => void>();
+  return {
+    getState: () => state,
+    dispatch(action) {
+      const next = reduceFft(state, action);
+      if (next === state) return;
+      state = next;
+      for (const l of [...listeners]) l();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}

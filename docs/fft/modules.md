@@ -13,71 +13,9 @@ plotter's harness (last section).
   (`loadReferences`, `references.bib`), the page renders `PageHead`, the workspace tabs and `FftTool` with
   `references` for the Theory workspace and the window strip.
 
-## lib/dsp/ — the shared DSP core (framework-free; A1a, D4)
+## lib/dsp/ — the shared DSP core
 
-- [fft.ts](../../lib/dsp/fft.ts) (33.5): `isPowerOfTwo`, `nextPow2`, `isSmooth`, `nextSmooth`, `prevSmooth`,
-  `setFftStageHook`, `quietFft(fn)`, `FftPlan`, `RealFftPlan`, `fftPlan(n)` (kept per length: `smooth` 2^a 3^b 5^c,
-  Stockham passes of radix 4, 2, 3, 5; `split` S·R, S-point passes over R columns, a twiddle, one Bluestein row per
-  k1, only the rows up to S/2 for real input; `bluestein` on nextSmooth(2N − 1) with the chirp and its transform
-  kept), `realFftPlan(n)` (even from 4: packed into n/2), `fftInPlace(plan, re, im, inverse)`, `fftComplex`,
-  `realFft(plan, x, out)` (plans to 2^16 keep their work arrays: no allocation per call), `fftReal`, `Resumable`,
-  `fftSmoothSl(re, im, inverse, work, tick)` / `fftSmoothSlSteps` (A1b: a smooth complex FFT in chunks of about
-  `work` points, plan tables included, bit for bit `fftInPlace`; the plotter's alignment), `fftShape`, `realFftShape`,
-  `cztShape` (passes and points the stage hook hears), `czt(samples, fs, f1, f2, points)` (on a smooth length). Test
-  `fft.test.ts` (direct DFT for every kind; the resumable FFT at any work and its yield count).
-- [tone.ts](../../lib/dsp/tone.ts) (9.9, A1b, A2b-1): `gcd`, `foldFrequency` (the FFT tool, coherent.ts and the
-  plotter's harmonics.ts import them), `kaiserBetaForSidelobe` (Kaiser and Schafer, clamped 0–30), `kaiserEnbw`,
-  `SineFit`, `SINE_FIT_MAX_ITER`, `sineFit3(x, cycles)`, `sineFit4(x, cycles0)` (IEEE 1057, D10: Gauss–Newton on the
-  normal equations, t centred, block sums of 1024 with the angle recurrence re-seeded per block, stop at
-  |Δω| < 1e-13·ω, `converged: false` and the start's 3-parameter fit when the step grows, the residual rises or 8
-  iterations pass; a, b at the first sample). Test `tone.test.ts`.
-- [noise.ts](../../lib/dsp/noise.ts) (4.8, A2b-1): `SPUR_WINDOW` (513), `SPUR_FALSE_ALARM` (0.001), `medianFactor(ν)`
-  (ln 2, Wilson–Hilferty above ν = 2), `shiftCorrelation`, `welchDof(w, K, hop)` (ν = 2·K_eff), `selectInPlace`,
-  `medianInPlace`, `chi2SurvivalEven`, `chi2InverseSurvival`, `spurThreshold(ν, M_U, ENBW)` (D11's q). Tested in
-  `metrics.test.ts`.
-- [estimate.ts](../../lib/dsp/estimate.ts) (7.6, A2b-1): `SpectrumFacts` (a spectrum with its window's sums, first null,
-  prototype, ν, band), `ToneEstimate`, `estimateTone(facts, record, hintBin)` (peak or ±2 bins of the typed f0, E12;
-  fitToneBin; P_s and the floor; D7; `sineFit4` on the record's first 2^20 samples), `MeasureOptions`,
-  `measureSpectrumTone(facts, estimate, options)` (the window's responses, then `measureTone`). The FFT tool
-  (`lib/fft/metrics/tone.ts`, `measure.ts`) and the plotter's `harmonics.ts` both call these (E44).
-- [metrics.ts](../../lib/dsp/metrics.ts) (26.9, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
-  tool and, from A2b-2, the plotter. `FLOOR_REL`, `SNR_MAX_DB`, `REGION_BELOW_FLOOR`, `LEAKAGE_LIMITED_SHARE`, the bin
-  labels `BIN_*`, `WindowResponse` and `windowResponse(w, frac, s1, s2, rect)` (W(j − frac) for every j from one FFT of
-  the modulated window; the rectangular window at frac 0 needs none, and a cosine-sum window at frac 0 is written in closed form, P1b; the last two
-  kept), `responseAt`, `RegionRule`
-  (D8 extents by binary search on the outer envelope of |W|², at least the main lobe, at most N/64), `ToneMetricsInput`,
-  `BinRegion`, `HarmonicMeasure`, `ToneMetrics`, `measureTone(input, toneResponse, dcResponse)`: DC (one image, P[0]·N·S2/S1²) and the
-  tone (both images) by D8, tone 2 for two-tone records, H2…H from their folded centres (left out at DC, Nyquist, out of
-  band, or when its main lobe meets an earlier component's; otherwise it takes its region's unclaimed and skirt bins), the
-  floor (median ÷ c(ν), clamped at P_s·1e−30), D11's local floor (513 unclaimed bins, exact at the bins over half the
-  threshold of a grid every 256, decided there by counting the window's bins under the threshold instead of selecting
-  its median: `LocalFloor.exceeds`, P1b), harmonics under that local floor marked, spurs with their regions, noise with fill (D9),
-  SNR, SINAD, THD, SFDR (or its bound), the leakage left in the unclaimed bins (complex two-image model with the fit's
-  a, b on one DFT, a power sum for Welch) and its limit, and `measureAt(centre)` for IMD products and interleaving spurs.
-  Test `metrics.test.ts`.
-- [windows.ts](../../lib/dsp/windows.ts) (8.1): `WindowKind`, `WindowParams`, `DEFAULT_WINDOW_PARAMS`,
-  `WINDOW_CATALOGUE`, `WINDOW_OPTIONS`, `besselI0` (power series, E9), `generateWindow(kind, n, params)` (scipy's
-  periodic windows, Chebyshev as `chebwin(N + 1)` without its last point, E1; the last 8 kept by kind, parameter and
-  length: never write into one); P1b: cosine sums by one cosine a sample, the Chebyshev recurrence and the symmetry,
-  `cosineSumTerms(w)`, `paramOf(kind, params)`. Test `windows.test.ts` (stored scipy values, limits, Welch layout).
-- [windowFacts.ts](../../lib/dsp/windowFacts.ts) (14.6, FW1, moved from lib/fft/dsp in A1a): `WindowFacts`,
-  `FACTS_PROTO_MAX`, `RESPONSE_SPAN_BINS`, `RESPONSE_STEPS_PER_BIN`, `RESPONSE_FLOOR_DB`, `dtftMag`,
-  `windowResponseDb`, `responseGrid`, `overlapCorrelation`, `factsPrototype`, `windowKey` (P1b: by the kind's own parameter only; 24 shapes kept), `computeWindowFacts`
-  (grid of 1/32 bin so Kaiser's first null is found to β 30, E46), `fitToneBin(power, k0, proto, firstNullBins)`.
-  Test `windowFacts.test.ts`.
-- [limits.ts](../../lib/dsp/limits.ts) (1.7): `Limit`, `KAISER_BETA` (0–30), `CHEBYSHEV_DB` (20–180),
-  `GAUSSIAN_SIGMA` (0.05–2), `TUKEY_ALPHA`, `CZT_POINTS` (64–8192), `WELCH_SEGMENTS` (1–128), `WELCH_OVERLAP`
-  (0–0.9), `WELCH_MIN_SEGMENT`, `FFT_N` (16–2^20), `clampTo`: what the settings (lib/fft/state/settings.ts) and the
-  engine both clamp with (E39).
-- [welch.ts](../../lib/dsp/welch.ts) (1.9): `WelchLayout`, `welchLayout(nTotal, segments, overlap)` (smooth segment
-  lengths, never Bluestein, E4; exactly the segments asked for, E5).
-
-Imported by the FFT tool (lib/fft, components/Fft for `WINDOW_CATALOGUE`), the signal generator
-(`lib/stimulus/generate.ts`, `fftReal`) and the plotter (A1b): `spectrogram.ts` and `harmonics.ts` (`realFft`,
-windows, `WindowKind`, tone.ts), `xcorr.ts` (`fftSmoothSl`, `nextPow2`), `transfer.ts` (`fftInPlace`, the Hann
-window); `fftSliced.ts` is gone. Since A2b-1 `harmonics.ts` measures with `estimate.ts` and `metrics.ts` (its peak
-refiners and table are gone; the table step is split in three: tone and sine fit, measurement, table). Since A2b-2
-`miniFft.ts` (the docked live spectrum) transforms with `realFft` on a kept plan; its symmetric Hann stays its own.
+In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their tests).
 
 ## lib/fft/ — the engine (framework-free)
 
@@ -227,14 +165,59 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   one carries the conventions and the fired checks. Names reach each format through the plotter's escapes (E47, A4b):
   CSV cells through `csvCell` (the CSV starts with Record rows for the dataset and signal), LaTeX names through
   `texText`, Markdown through `mdText(value)` (`xmlText`, `\|`, line breaks as spaces).
-- [state/settings.ts](../../lib/fft/state/settings.ts) (18.5): `PRESET_STORAGE_KEY` (`fft:presets`),
-  `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, `scale`, X scale, plot theme), `SavedUserPreset`
-  (`dropped`: the fields E38's checks reset), `parseSiNumber(text)` (D19: "50M", "50e6", "1.25 GS/s", "0,5"),
-  `sanitizePreset(raw)` (E38: the link's checks, only the preset's own fields kept; tests in settings.test.ts),
-  `DEFAULT_SPECTRUM_SCALE` ('tone'), `sanitizeSpectrumScale(raw)` (links and presets; A2b-2),
-  `sanitizeSetup(raw, base)`, `encodeSettingsHash`, `decodeSettingsHash`, `parseSimSetupQuery`, `buildSimSetupHref`
-  (the `/simsetup/main` bridge), `loadSavedPresets` (every entry through `sanitizePreset`), `saveUserPreset`,
+- [state/settings.ts](../../lib/fft/state/settings.ts) (21.2): `PRESET_STORAGE_KEY` (`ys.fft.presets.v1`; U1a),
+  `LEGACY_PRESET_STORAGE_KEY` (`fft:presets`), `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit,
+  `scale`, X scale, plot theme), `SavedUserPreset` (`dropped`: the fields E38's checks reset), `parseSiNumber(text)`
+  (D19: "50M", "50e6", "1.25 GS/s", "0,5"), `sanitizePreset(raw)` (E38: the link's checks, only the preset's own
+  fields kept; tests in settings.test.ts), `DEFAULT_SPECTRUM_SCALE` ('tone'), `sanitizeSpectrumScale(raw)`,
+  `isWindowKind`, `isYAxisUnit`, `isPlotTheme`, `sanitizeSetup(raw, base)`, `checkSetup(raw, problems)` (U1a: a full
+  setup, every dropped or reset field named "setup.…"), `parseGuardedJson` (prototype keys dropped),
+  `toBase64Url`/`fromBase64Url`, `encodeSettingsHash`, `decodeSettingsHash` (v1 only), `parseSimSetupQuery`,
+  `buildSimSetupHref` (the `/simsetup/main` bridge), `KeyValueStorage`, `migrateLegacyPresets(storage)` (U1a: the old
+  key read once through `sanitizePreset`, moved, removed), `loadSavedPresets` (migrates first), `saveUserPreset`,
   `deleteUserPreset`. P25, P27.
+- [state/doc.ts](../../lib/fft/state/doc.ts) (20.4; U1a, architecture.md §5): the undoable document `FftDoc` (`setup`,
+  `owned` D18's visitor-chosen setup keys, `followed` fs/N chips, `signal`, `plot: PlotChoices` (tab, Y unit, scale,
+  X scale, theme, the three overlays, window view/compare, windowed, at f0), `markers`, `cursors` (provisional until
+  U3), `datasets: DatasetsDoc` of `DatasetMeta` (id, name, format, rows, columns, source file/preset/received,
+  `presetId`, `defaults`; never samples)), `FftView` (limits per tab, outside undo), `FftUi` (workspace, panels);
+  `DOC_LIMITS`, `defaultDoc`/`defaultPlot`/`defaultSignal`/`defaultView`/`defaultUi`, `metaOf(ds, source, presetId)`,
+  D18's `defaultSignalFor`, `defaultSetupFor`, `carrySetup` (copies of the page's, which U1b removes), and every check
+  of untrusted input: `sanitizeSignal`, `sanitizePlot`, `sanitizeMarkers`, `sanitizeCursors`, `checkDatasetMeta`,
+  `sanitizeDatasets`, `checkLimits`, `sanitizeView`, `sanitizeUi`, `sanitizeDoc` (each names what it dropped).
+- [state/history.ts](../../lib/fft/state/history.ts) (6.5; D20): re-exports the plotter's undo stack and gesture API
+  (`createUndoStack`, `pushEdit`, `beginGesture`, `updateGesture`, `commitGesture`, `cancelGesture`, `undoEdit`,
+  `redoEdit`, `undoLabel`, `redoLabel`, `sameData`), `FFT_UNDO_LIMIT` (100), `windowText` ("kaiser β 14"),
+  `labelValue`, `setupChanges`, `describeEdit(before, after)` (labels `fft.undo.setup|signal|plot` with field, from,
+  to; `…Many`, `open`, `remove`, `select`, `compare`, `markers`, `cursors`, `followed`, `many`, `edit`),
+  `referencedDatasetIds(stack)`.
+- [state/store.ts](../../lib/fft/state/store.ts) (12.4): `FftState` (history, view, ui), `DocAction` (`setup`,
+  `signal`, `plot`, `markers`, `cursors`, `openDataset`, `selectDataset`, `removeDataset`, `compare`, `followBack`,
+  `apply`), `HistoryAction` (`undo`, `redo`, `begin`, `commit`, `cancel`), `OtherAction` (`view`, `resetView`, `ui`,
+  `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
+  `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`), `createFftStore`
+  (`getState`, `dispatch`, `subscribe`). Tests in store.test.ts (the B2 property tests).
+- [state/useFftStore.ts](../../lib/fft/state/useFftStore.ts) (0.5): `useFftStore(store, selector)`
+  (`useSyncExternalStore`; selectors must return stable values).
+- [state/session.ts](../../lib/fft/state/session.ts) (3.0; D21): `FFT_STORAGE_KEYS` (`ys.fft.session.v1`,
+  `ys.fft.presets.v1`), `SESSION_FORMAT` (`ys-fft-session`) v1, `MAX_SESSION_CHARS` (256 Ki), `sessionOf`,
+  `serializeSession` (a running gesture's base), `parseSession`/`checkSession` (refused with `empty`, `size`, `json`,
+  `format`, `version`; else the checked parts and `problems`).
+- [state/storage.ts](../../lib/fft/state/storage.ts) (16.0; D21): IndexedDB `ys-fft` v1 (stores `datasets`, `recent`),
+  `FftKv`, `openFftKv`, `MemoryFftKv` (structured-clone copies; tests), `STORAGE_LIMITS` (12 recent, 256 MiB, 512-byte
+  thumbnail), `checkStoredDataset` (format, version, ids, Float64Array columns of `rows`, size, defaults; known fields
+  only), `saveDataset`, `loadDataset` (`missing`, or the check's reason), `RecentEntry`, `checkRecentEntry`,
+  `loadRecent` (bad entries skipped and named), `boundRecent`, `rememberDataset(kv, ds, {thumb, keep})` (the same
+  file again replaces its entry; the dropped datasets' samples deleted), `forgetRecent`, `collectDatasets`.
+- [state/autosave.ts](../../lib/fft/state/autosave.ts) (5.6; D21): `startAutosave(store, {storage, delayMs: 500,
+  schedule, onError})` (writes the session 500 ms after the last change, not during a drag, unchanged text not again,
+  a full storage reported as `quota`; `flush`, `stop`), `restoreSession(storage, kv)` ("Continue": the session and its
+  kept datasets, presets to make again, `lost` datasets taken out of the document with the reason, `problems`).
+- [state/link.ts](../../lib/fft/state/link.ts) (7.2; P27, groundwork for X2): `LINK_VERSION` 2, `encodeLink(doc, view)`
+  (`#s=`: the setup's non-default fields, signal, plot, data as preset id or file name and rows, the shown tab's
+  limits, up to 16 markers; within 4 KiB, leaving out markers, then halving the name, then the view, said in
+  `dropped`), `decodeLink(hash)` (v1 and v2, checked, `samples: false`, `problems`), `docFromLink(doc, link)` (for an
+  `apply` action labelled `fft.undo.link`).
 - [worker/protocol.ts](../../lib/fft/worker/protocol.ts) (P1a, D13, architecture.md §4): `PROTOCOL_LIMITS`, `SeriesView`,
   `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `series`, `query`, `bandPower`), `Reply`
   (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `series`, `query`, `bandPower`,

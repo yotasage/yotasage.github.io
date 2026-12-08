@@ -24,7 +24,9 @@ import {
   type Limit,
 } from '../../dsp/limits';
 
-export const PRESET_STORAGE_KEY = 'fft:presets';
+/** U1a: the tool's `localStorage` keys are `ys.fft.*`; the old `fft:presets` is read once and moved here (E38's checks). */
+export const PRESET_STORAGE_KEY = 'ys.fft.presets.v1';
+export const LEGACY_PRESET_STORAGE_KEY = 'fft:presets';
 export const MAX_HASH_BYTES = 4096;
 
 const ALLOWED_WINDOWS: ReadonlySet<string> = new Set<WindowKind>([
@@ -51,6 +53,10 @@ const ALLOWED_THEMES: ReadonlySet<string> = new Set<PlotThemeId>([
   'mpl-grid',
   'mpl-dark',
 ]);
+
+export const isWindowKind = (v: unknown): v is WindowKind => typeof v === 'string' && ALLOWED_WINDOWS.has(v);
+export const isYAxisUnit = (v: unknown): v is YAxisUnit => typeof v === 'string' && ALLOWED_YUNITS.has(v);
+export const isPlotTheme = (v: unknown): v is PlotThemeId => typeof v === 'string' && ALLOWED_THEMES.has(v);
 
 export interface ShareableSettings {
   v: 1;
@@ -274,7 +280,7 @@ export function sanitizeSetup(raw: unknown, base: Setup = createDefaultSetup()):
   };
 }
 
-function toBase64Url(str: string): string {
+export function toBase64Url(str: string): string {
   const bytes = new TextEncoder().encode(str);
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -283,7 +289,7 @@ function toBase64Url(str: string): string {
   return b64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
 }
 
-function fromBase64Url(b64url: string): string {
+export function fromBase64Url(b64url: string): string {
   const b64 = b64url.replaceAll('-', '+').replaceAll('_', '/');
   const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
   const full = b64 + pad;
@@ -291,6 +297,34 @@ function fromBase64Url(b64url: string): string {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder().decode(bytes);
+}
+
+/** JSON from a link or a stored record, with the prototype keys dropped while parsing. Throws on malformed text. */
+export function parseGuardedJson(text: string): unknown {
+  return JSON.parse(text, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v));
+}
+
+/**
+ * U1a: a whole stored setup through `sanitizeSetup`, naming in `problems` every field that was unknown, reset or
+ * limited ("setup.window", "setup.conventions.harmonicsCount"). The result is a full setup.
+ */
+export function checkSetup(raw: unknown, problems: string[] = [], base: Setup = createDefaultSetup()): Setup {
+  const clean = sanitizeSetup(raw, base);
+  if (raw === undefined) return clean;
+  if (!isRecord(raw)) {
+    problems.push('setup');
+    return clean;
+  }
+  const cv = clean as unknown as Record<string, unknown>;
+  for (const key of Object.keys(raw)) {
+    const rv = raw[key];
+    if (!(key in cv)) problems.push(`setup.${key}`);
+    else if ((key === 'conventions' || key === 'windowParams') && isRecord(rv) && isRecord(cv[key])) {
+      const sub = cv[key] as Record<string, unknown>;
+      for (const k of Object.keys(rv)) if (!(k in sub) || !sameValue(rv[k], sub[k])) problems.push(`setup.${key}.${k}`);
+    } else if (!sameValue(rv, cv[key])) problems.push(`setup.${key}`);
+  }
+  return clean;
 }
 
 /** Encode settings-only payload into `#s=<base64url>` (guaranteed <= 4 KiB). */
@@ -322,22 +356,13 @@ export function decodeSettingsHash(hash: string): ShareableSettings | null {
     const jsonStr = fromBase64Url(token);
     if (jsonStr.length > MAX_HASH_BYTES * 2) return null;
     // Strip prototype-pollution keys during parse
-    const parsed = JSON.parse(jsonStr, (k, v) => {
-      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
-      return v;
-    });
+    const parsed = parseGuardedJson(jsonStr) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) return null;
     const setup = sanitizeSetup(parsed.setup);
-    const yUnit: YAxisUnit | undefined =
-      typeof parsed.yUnit === 'string' && ALLOWED_YUNITS.has(parsed.yUnit)
-        ? (parsed.yUnit as YAxisUnit)
-        : undefined;
+    const yUnit: YAxisUnit | undefined = isYAxisUnit(parsed.yUnit) ? parsed.yUnit : undefined;
     const xScale: 'linear' | 'log' | undefined =
       parsed.xScale === 'linear' || parsed.xScale === 'log' ? parsed.xScale : undefined;
-    const plotTheme: PlotThemeId | undefined =
-      typeof parsed.plotTheme === 'string' && ALLOWED_THEMES.has(parsed.plotTheme)
-        ? (parsed.plotTheme as PlotThemeId)
-        : undefined;
+    const plotTheme: PlotThemeId | undefined = isPlotTheme(parsed.plotTheme) ? parsed.plotTheme : undefined;
     const scale = parsed.scale === undefined ? undefined : sanitizeSpectrumScale(parsed.scale);
     return { v: 1, setup, yUnit, scale, xScale, plotTheme };
   } catch {
@@ -428,12 +453,10 @@ export function sanitizePreset(raw: unknown): SavedUserPreset | null {
   return out;
 }
 
-export function loadSavedPresets(): SavedUserPreset[] {
-  if (typeof window === 'undefined') return [];
+function readPresetList(raw: string | null): SavedUserPreset[] {
+  if (!raw || raw.length > 1 << 20) return [];
   try {
-    const raw = window.localStorage.getItem(PRESET_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v));
+    const parsed = parseGuardedJson(raw);
     if (!Array.isArray(parsed)) return [];
     const out: SavedUserPreset[] = [];
     for (const p of parsed) {
@@ -442,6 +465,44 @@ export function loadSavedPresets(): SavedUserPreset[] {
       if (out.length === 20) break;
     }
     return out;
+  } catch {
+    return [];
+  }
+}
+
+/** The part of `Storage` the tool uses (`removeItem` is optional so a test's fake may leave it out). */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
+}
+
+/**
+ * U1a (E38): the old `fft:presets` read once through `sanitizePreset` and moved to `ys.fft.presets.v1` (when that is
+ * still empty), then removed. Returns how many presets were moved.
+ */
+export function migrateLegacyPresets(storage: KeyValueStorage): number {
+  try {
+    const old = storage.getItem(LEGACY_PRESET_STORAGE_KEY);
+    if (old === null) return 0;
+    let moved = 0;
+    if (storage.getItem(PRESET_STORAGE_KEY) === null) {
+      const list = readPresetList(old).map((e) => ({ id: e.id, name: e.name, savedAt: e.savedAt, settings: e.settings }));
+      storage.setItem(PRESET_STORAGE_KEY, JSON.stringify(list));
+      moved = list.length;
+    }
+    storage.removeItem?.(LEGACY_PRESET_STORAGE_KEY);
+    return moved;
+  } catch {
+    return 0;
+  }
+}
+
+export function loadSavedPresets(): SavedUserPreset[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    migrateLegacyPresets(window.localStorage);
+    return readPresetList(window.localStorage.getItem(PRESET_STORAGE_KEY));
   } catch {
     return [];
   }

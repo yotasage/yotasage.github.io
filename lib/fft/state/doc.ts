@@ -1,0 +1,559 @@
+// U1a (architecture.md §5): the FFT tool's document, the part of its state that undo covers (D20) and the autosave
+// keeps (D21): setup, signal, plot choices, markers and cursors, the datasets' metadata (never their samples) and
+// D18's bookkeeping (the fields the visitor chose, the fs and N that followed the data). The view (limits) and the ui
+// (workspace, open panels) sit beside it, outside undo. Framework-free; every check of untrusted input is here so the
+// session, the stored records and the link share it.
+
+import type {
+  ParsedDataset,
+  PlotTabId,
+  PlotThemeId,
+  ResolvedWindowKind,
+  Setup,
+  SignalDef,
+  SignalKind,
+  SignalUnit,
+  SpectrumScale,
+  YAxisUnit,
+} from '../types';
+import type { WaveformFormat } from '../../waveforms/types';
+import type { BuiltinPresetId } from '../data/presets';
+import { createDefaultSetup } from '../metrics/analyze';
+import { DEFAULT_SPECTRUM_SCALE, isPlotTheme, isWindowKind, isYAxisUnit } from './settings';
+
+// ---- Types ---------------------------------------------------------------------------------------------------
+
+export type DatasetSource = 'file' | 'preset' | 'received';
+
+/** What the store keeps of a dataset: its name and the defaults D18 needs; the samples stay with the page/worker by id. */
+export interface DatasetMeta {
+  id: string;
+  name: string;
+  format: WaveformFormat;
+  rows: number;
+  columnCount: number;
+  source: DatasetSource;
+  presetId?: BuiltinPresetId;
+  /** The dataset's defaults (ParsedDataset's `default*` fields) and the unit of its default signal column. */
+  defaults: DatasetDefaults;
+}
+
+export interface DatasetDefaults {
+  timeCol: number | null;
+  sigACol: number;
+  sigBCol: number | null;
+  kind: SignalKind;
+  fs: number | null;
+  fullScale: number | null;
+  bits: number | null;
+  band: [number, number] | null;
+  interleaveChannels: number;
+  twoTone: boolean;
+  unitA: SignalUnit;
+}
+
+export interface DatasetsDoc {
+  /** In the order they were opened. */
+  list: DatasetMeta[];
+  activeId: string | null;
+  compareIds: string[];
+}
+
+export type WindowViewId = 'shape' | 'response';
+
+export interface PlotChoices {
+  tab: PlotTabId;
+  yUnit: YAxisUnit;
+  scale: SpectrumScale;
+  xScale: 'linear' | 'log';
+  theme: PlotThemeId;
+  showMarkers: boolean;
+  showIdealFloor: boolean;
+  showNoiseFloor: boolean;
+  windowView: WindowViewId;
+  windowCompare: ResolvedWindowKind | null;
+  windowed: boolean;
+  windowAtF0: boolean;
+}
+
+/** Provisional (U3 gives markers and cursors their kinds); the store and its checks already carry them. */
+export interface Marker {
+  id: string;
+  freqHz: number;
+  label?: string;
+}
+
+export interface Cursor {
+  id: string;
+  axis: 'x' | 'y';
+  value: number;
+}
+
+/** D18: fs and N that followed the opened data, each with the visitor's own value before it (the chips' way back). */
+export interface FollowedValue {
+  own: number;
+}
+export type Followed = { fs?: FollowedValue; n?: FollowedValue };
+
+export interface FftDoc {
+  setup: Setup;
+  /** D18: the setup fields the visitor chose; they are kept when a dataset is opened or chosen. */
+  owned: (keyof Setup)[];
+  followed: Followed;
+  signal: SignalDef;
+  plot: PlotChoices;
+  markers: Marker[];
+  cursors: Cursor[];
+  datasets: DatasetsDoc;
+}
+
+export type ViewLimits = { x: [number, number] | null; y: [number, number] | null };
+
+/** Pan and zoom per plot tab (outside undo; the zoom history is U2's). */
+export interface FftView {
+  limits: Partial<Record<PlotTabId, ViewLimits>>;
+}
+
+export type FftWorkspace = 'analyzer' | 'compare' | 'examples' | 'theory';
+
+export interface FftUi {
+  workspace: FftWorkspace;
+  /** Open (true) or closed panels and Inspector sections by id. */
+  panels: Record<string, boolean>;
+}
+
+// ---- Limits --------------------------------------------------------------------------------------------------
+
+export const DOC_LIMITS = Object.freeze({
+  name: 200,
+  id: 64,
+  datasets: 64,
+  markers: 64,
+  cursors: 16,
+  label: 48,
+  panels: 64,
+  columns: 1 << 20,
+  rows: 2 ** 31,
+});
+
+export const PLOT_TABS: readonly PlotTabId[] = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
+export const WORKSPACES: readonly FftWorkspace[] = ['analyzer', 'compare', 'examples', 'theory'];
+const SIGNAL_KINDS: readonly SignalKind[] = ['single', 'diff', 'cm'];
+const SIGNAL_UNITS: readonly SignalUnit[] = ['V', 'A', 'code', 'none'];
+const SOURCES: readonly DatasetSource[] = ['file', 'preset', 'received'];
+const PRESET_IDS: readonly BuiltinPresetId[] = ['adc-12bit', 'non-coherent', 'variable-step', 'delta-sigma', 'two-tone', 'interleaved-4ch'];
+const SETUP_KEYS = Object.keys(createDefaultSetup()) as (keyof Setup)[];
+
+/** Records longer than this are averaged (Welch) over every sample by default (the page's LONG_RECORD). */
+export const LONG_RECORD = 65536;
+
+// ---- Defaults and D18 ----------------------------------------------------------------------------------------
+
+export function defaultPlot(): PlotChoices {
+  return {
+    tab: 'spectrum',
+    yUnit: 'dBFS',
+    scale: DEFAULT_SPECTRUM_SCALE,
+    xScale: 'linear',
+    theme: 'mpl-grid',
+    showMarkers: true,
+    showIdealFloor: true,
+    showNoiseFloor: true,
+    windowView: 'shape',
+    windowCompare: null,
+    windowed: false,
+    windowAtF0: false,
+  };
+}
+
+export function defaultSignal(): SignalDef {
+  return { kind: 'single', timeCol: null, colA: 0, colB: null, gain: 1, offset: 0, unit: 'V' };
+}
+
+export function defaultDoc(): FftDoc {
+  return {
+    setup: createDefaultSetup(),
+    owned: [],
+    followed: {},
+    signal: defaultSignal(),
+    plot: defaultPlot(),
+    markers: [],
+    cursors: [],
+    datasets: { list: [], activeId: null, compareIds: [] },
+  };
+}
+
+export function defaultView(): FftView {
+  return { limits: {} };
+}
+
+export function defaultUi(): FftUi {
+  return { workspace: 'analyzer', panels: {} };
+}
+
+/** The store's record of a dataset the page holds. */
+export function metaOf(ds: ParsedDataset, source: DatasetSource, presetId?: BuiltinPresetId): DatasetMeta {
+  const meta: DatasetMeta = {
+    id: ds.id,
+    name: ds.name,
+    format: ds.format,
+    rows: ds.rows,
+    columnCount: ds.columns.length,
+    source,
+    defaults: {
+      timeCol: ds.defaultTimeCol,
+      sigACol: ds.defaultSigACol,
+      sigBCol: ds.defaultSigBCol,
+      kind: ds.defaultKind,
+      fs: ds.defaultFs,
+      fullScale: ds.defaultFullScale,
+      bits: ds.defaultBits,
+      band: ds.defaultBand ? [ds.defaultBand[0], ds.defaultBand[1]] : null,
+      interleaveChannels: ds.defaultInterleaveChannels ?? 1,
+      twoTone: ds.defaultTwoTone ?? false,
+      unitA: ds.columns[ds.defaultSigACol]?.unit === 'A' ? 'A' : 'V',
+    },
+  };
+  if (presetId) meta.presetId = presetId;
+  return meta;
+}
+
+export function defaultSignalFor(meta: DatasetMeta): SignalDef {
+  const d = meta.defaults;
+  return { kind: d.kind, timeCol: d.timeCol, colA: d.sigACol, colB: d.sigBCol, gain: 1, offset: 0, unit: d.unitA };
+}
+
+export function defaultSetupFor(meta: DatasetMeta): Setup {
+  const d = meta.defaults;
+  const long = meta.rows > LONG_RECORD;
+  return createDefaultSetup({
+    fs: d.fs ?? 1e6,
+    start: 0,
+    n: meta.rows,
+    ...(long ? { estimator: 'welch' as const, welchSegments: Math.max(2, Math.min(64, Math.round((2 * meta.rows) / LONG_RECORD - 1))) } : {}),
+    fullScale: d.fullScale,
+    bits: d.bits,
+    band: d.band,
+    interleaveChannels: d.interleaveChannels,
+    twoToneMode: d.twoTone,
+  });
+}
+
+/**
+ * D18: the setup for a dataset being opened or chosen. The fields the visitor chose (`owned`) are kept; the rest are
+ * the dataset's defaults. fs and N follow the data (fs only when the data has one; Start goes back to 0), and the
+ * visitor's own fs and N come back as chips with a way back.
+ */
+export function carrySetup(meta: DatasetMeta, cur: Setup, owned: readonly (keyof Setup)[]): { next: Setup; followed: Followed } {
+  const base = defaultSetupFor(meta);
+  const next: Setup = { ...base };
+  const keep = next as unknown as Record<string, unknown>;
+  for (const k of owned) if (k !== 'fs' && k !== 'n' && k !== 'start') keep[k] = cur[k];
+  const followed: Followed = {};
+  if (owned.includes('fs')) {
+    if (meta.defaults.fs == null) next.fs = cur.fs;
+    else if (cur.fs !== base.fs) followed.fs = { own: cur.fs };
+  }
+  const ownN = Math.min(cur.n, meta.rows);
+  if (owned.includes('n') && ownN !== base.n && ownN >= 16) followed.n = { own: ownN };
+  return { next, followed };
+}
+
+// ---- Checks of untrusted input -------------------------------------------------------------------------------
+
+export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isIndex = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < max;
+const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v);
+
+/** A string id: 1..64 characters, no control characters. */
+export function isId(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && v.length <= DOC_LIMITS.id && !/[\u0000-\u001f\u007f]/.test(v);
+}
+
+/** A display text cut to `max` characters with control characters removed; null when not a string. */
+export function cleanText(v: unknown, max: number): string | null {
+  if (typeof v !== 'string') return null;
+  return v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max);
+}
+
+/** Each field of a signal checked; a wrong one keeps `base`'s and is named in `problems`. */
+export function sanitizeSignal(raw: unknown, base: SignalDef = defaultSignal(), problems: string[] = [], at = 'signal'): SignalDef {
+  if (!isRecord(raw)) {
+    if (raw !== undefined) problems.push(at);
+    return { ...base };
+  }
+  const out: SignalDef = { ...base };
+  const take = <K extends keyof SignalDef>(k: K, ok: (v: unknown) => boolean) => {
+    if (raw[k] === undefined) return;
+    if (ok(raw[k])) out[k] = raw[k] as SignalDef[K];
+    else problems.push(`${at}.${k}`);
+  };
+  take('kind', (v) => oneOf(SIGNAL_KINDS, v));
+  take('timeCol', (v) => v === null || isIndex(v, DOC_LIMITS.columns));
+  take('colA', (v) => isIndex(v, DOC_LIMITS.columns));
+  take('colB', (v) => v === null || isIndex(v, DOC_LIMITS.columns));
+  take('gain', (v) => isFiniteNum(v) && Math.abs(v) <= 1e15);
+  take('offset', (v) => isFiniteNum(v) && Math.abs(v) <= 1e15);
+  take('unit', (v) => oneOf(SIGNAL_UNITS, v));
+  return out;
+}
+
+/** Plot choices checked against their allow-lists; a wrong field keeps `base`'s and is named. */
+export function sanitizePlot(raw: unknown, base: PlotChoices = defaultPlot(), problems: string[] = [], at = 'plot'): PlotChoices {
+  if (!isRecord(raw)) {
+    if (raw !== undefined) problems.push(at);
+    return { ...base };
+  }
+  const out: PlotChoices = { ...base };
+  const take = <K extends keyof PlotChoices>(k: K, ok: (v: unknown) => boolean) => {
+    if (raw[k] === undefined) return;
+    if (ok(raw[k])) out[k] = raw[k] as PlotChoices[K];
+    else problems.push(`${at}.${k}`);
+  };
+  const bool = (v: unknown) => typeof v === 'boolean';
+  take('tab', (v) => oneOf(PLOT_TABS, v));
+  take('yUnit', isYAxisUnit);
+  take('scale', (v) => v === 'tone' || v === 'noise');
+  take('xScale', (v) => v === 'linear' || v === 'log');
+  take('theme', isPlotTheme);
+  take('showMarkers', bool);
+  take('showIdealFloor', bool);
+  take('showNoiseFloor', bool);
+  take('windowView', (v) => v === 'shape' || v === 'response');
+  take('windowCompare', (v) => v === null || (isWindowKind(v) && v !== 'auto'));
+  take('windowed', bool);
+  take('windowAtF0', bool);
+  return out;
+}
+
+function checkList<T>(raw: unknown, max: number, check: (v: unknown) => T | null, problems: string[], at: string): T[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) {
+    problems.push(at);
+    return [];
+  }
+  if (raw.length > max) problems.push(`${at}: ${raw.length} > ${max}`);
+  const out: T[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < Math.min(raw.length, max); i++) {
+    const v = check(raw[i]);
+    const id = v && (v as { id?: unknown }).id;
+    if (v === null || (typeof id === 'string' && seen.has(id))) {
+      problems.push(`${at}[${i}]`);
+      continue;
+    }
+    if (typeof id === 'string') seen.add(id);
+    out.push(v);
+  }
+  return out;
+}
+
+export function checkMarker(v: unknown): Marker | null {
+  if (!isRecord(v) || !isId(v.id) || !isFiniteNum(v.freqHz)) return null;
+  const m: Marker = { id: v.id, freqHz: v.freqHz };
+  if (v.label !== undefined) {
+    const label = cleanText(v.label, DOC_LIMITS.label);
+    if (label === null) return null;
+    m.label = label;
+  }
+  return m;
+}
+
+export function checkCursor(v: unknown): Cursor | null {
+  if (!isRecord(v) || !isId(v.id) || (v.axis !== 'x' && v.axis !== 'y') || !isFiniteNum(v.value)) return null;
+  return { id: v.id, axis: v.axis, value: v.value };
+}
+
+export function sanitizeMarkers(raw: unknown, problems: string[] = [], max: number = DOC_LIMITS.markers): Marker[] {
+  return checkList(raw, max, checkMarker, problems, 'markers');
+}
+
+export function sanitizeCursors(raw: unknown, problems: string[] = []): Cursor[] {
+  return checkList(raw, DOC_LIMITS.cursors, checkCursor, problems, 'cursors');
+}
+
+const posOrNull = (v: unknown): v is number | null => v === null || (isFiniteNum(v) && v > 0);
+
+export function checkDatasetMeta(v: unknown): DatasetMeta | null {
+  if (!isRecord(v) || !isId(v.id) || !isRecord(v.defaults)) return null;
+  const name = cleanText(v.name, DOC_LIMITS.name);
+  if (name === null || typeof v.format !== 'string' || !/^[a-z0-9-]{1,24}$/.test(v.format)) return null;
+  if (!isIndex(v.rows, DOC_LIMITS.rows) || !isIndex(v.columnCount, DOC_LIMITS.columns + 1) || !oneOf(SOURCES, v.source)) return null;
+  if (v.presetId !== undefined && !oneOf(PRESET_IDS, v.presetId)) return null;
+  const d = v.defaults;
+  const band = d.band;
+  const bandOk = band === null || (Array.isArray(band) && band.length === 2 && isFiniteNum(band[0]) && isFiniteNum(band[1]) && band[0] <= band[1]);
+  if (
+    !(d.timeCol === null || isIndex(d.timeCol, DOC_LIMITS.columns)) ||
+    !isIndex(d.sigACol, DOC_LIMITS.columns) ||
+    !(d.sigBCol === null || isIndex(d.sigBCol, DOC_LIMITS.columns)) ||
+    !oneOf(SIGNAL_KINDS, d.kind) ||
+    !posOrNull(d.fs) ||
+    !posOrNull(d.fullScale) ||
+    !(d.bits === null || (Number.isInteger(d.bits) && (d.bits as number) >= 1 && (d.bits as number) <= 64)) ||
+    !bandOk ||
+    !(Number.isInteger(d.interleaveChannels) && (d.interleaveChannels as number) >= 1 && (d.interleaveChannels as number) <= 64) ||
+    typeof d.twoTone !== 'boolean' ||
+    !oneOf(SIGNAL_UNITS, d.unitA)
+  )
+    return null;
+  const meta: DatasetMeta = {
+    id: v.id,
+    name,
+    format: v.format as WaveformFormat,
+    rows: v.rows,
+    columnCount: v.columnCount,
+    source: v.source,
+    defaults: {
+      timeCol: d.timeCol as number | null,
+      sigACol: d.sigACol as number,
+      sigBCol: d.sigBCol as number | null,
+      kind: d.kind as SignalKind,
+      fs: d.fs as number | null,
+      fullScale: d.fullScale as number | null,
+      bits: d.bits as number | null,
+      band: band === null ? null : [(band as number[])[0], (band as number[])[1]],
+      interleaveChannels: d.interleaveChannels as number,
+      twoTone: d.twoTone,
+      unitA: d.unitA as SignalUnit,
+    },
+  };
+  if (v.presetId !== undefined) meta.presetId = v.presetId as BuiltinPresetId;
+  return meta;
+}
+
+export function sanitizeDatasets(raw: unknown, problems: string[] = []): DatasetsDoc {
+  if (!isRecord(raw)) {
+    if (raw !== undefined) problems.push('datasets');
+    return { list: [], activeId: null, compareIds: [] };
+  }
+  const list = checkList(raw.list, DOC_LIMITS.datasets, checkDatasetMeta, problems, 'datasets.list');
+  const ids = new Set(list.map((m) => m.id));
+  let activeId: string | null = null;
+  if (raw.activeId !== null && raw.activeId !== undefined) {
+    if (typeof raw.activeId === 'string' && ids.has(raw.activeId)) activeId = raw.activeId;
+    else problems.push('datasets.activeId');
+  }
+  if (activeId === null && list.length) activeId = list[list.length - 1].id;
+  const compareIds: string[] = [];
+  if (raw.compareIds !== undefined) {
+    if (!Array.isArray(raw.compareIds)) problems.push('datasets.compareIds');
+    else
+      for (const id of raw.compareIds.slice(0, DOC_LIMITS.datasets))
+        if (typeof id === 'string' && ids.has(id) && !compareIds.includes(id)) compareIds.push(id);
+        else problems.push('datasets.compareIds');
+  }
+  return { list, activeId, compareIds };
+}
+
+function sanitizeOwned(raw: unknown, problems: string[]): (keyof Setup)[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) {
+    problems.push('owned');
+    return [];
+  }
+  const out: (keyof Setup)[] = [];
+  for (const k of raw.slice(0, SETUP_KEYS.length * 2))
+    if (typeof k === 'string' && (SETUP_KEYS as string[]).includes(k)) {
+      if (!out.includes(k as keyof Setup)) out.push(k as keyof Setup);
+    } else problems.push('owned');
+  return out;
+}
+
+function sanitizeFollowed(raw: unknown, problems: string[]): Followed {
+  if (raw === undefined) return {};
+  if (!isRecord(raw)) {
+    problems.push('followed');
+    return {};
+  }
+  const out: Followed = {};
+  for (const k of ['fs', 'n'] as const) {
+    const f = raw[k];
+    if (f === undefined) continue;
+    if (isRecord(f) && isFiniteNum(f.own) && f.own > 0) out[k] = { own: f.own };
+    else problems.push(`followed.${k}`);
+  }
+  return out;
+}
+
+export function checkLimits(v: unknown): ViewLimits | null {
+  if (!isRecord(v)) return null;
+  const pair = (p: unknown): [number, number] | null | undefined => {
+    if (p === null || p === undefined) return null;
+    if (Array.isArray(p) && p.length === 2 && isFiniteNum(p[0]) && isFiniteNum(p[1]) && p[0] < p[1]) return [p[0], p[1]];
+    return undefined;
+  };
+  const x = pair(v.x);
+  const y = pair(v.y);
+  return x === undefined || y === undefined ? null : { x, y };
+}
+
+export function sanitizeView(raw: unknown, problems: string[] = []): FftView {
+  const view = defaultView();
+  if (raw === undefined) return view;
+  if (!isRecord(raw) || !isRecord(raw.limits)) {
+    problems.push('view');
+    return view;
+  }
+  for (const tab of Object.keys(raw.limits)) {
+    const lim = checkLimits(raw.limits[tab]);
+    if (oneOf(PLOT_TABS, tab) && lim) view.limits[tab] = lim;
+    else problems.push(`view.limits.${tab.slice(0, 16)}`);
+  }
+  return view;
+}
+
+export function sanitizeUi(raw: unknown, problems: string[] = []): FftUi {
+  const ui = defaultUi();
+  if (raw === undefined) return ui;
+  if (!isRecord(raw)) {
+    problems.push('ui');
+    return ui;
+  }
+  if (raw.workspace !== undefined) {
+    if (oneOf(WORKSPACES, raw.workspace)) ui.workspace = raw.workspace;
+    else problems.push('ui.workspace');
+  }
+  if (raw.panels !== undefined) {
+    if (!isRecord(raw.panels)) problems.push('ui.panels');
+    else {
+      let n = 0;
+      for (const k of Object.keys(raw.panels)) {
+        if (n >= DOC_LIMITS.panels) {
+          problems.push('ui.panels');
+          break;
+        }
+        if (isId(k) && typeof raw.panels[k] === 'boolean') {
+          ui.panels[k] = raw.panels[k] as boolean;
+          n++;
+        } else problems.push('ui.panels');
+      }
+    }
+  }
+  return ui;
+}
+
+/**
+ * A whole document read back (session, or anything else untrusted). The setup goes through the link's own
+ * `sanitizeSetup` (via the `checkSetup` passed in, so settings.ts stays the one place for it); every field that was
+ * dropped, reset or limited is named in `problems`, and the rest of the document is kept.
+ */
+export function sanitizeDoc(raw: unknown, checkSetup: (raw: unknown, problems: string[]) => Setup, problems: string[] = []): FftDoc {
+  const doc = defaultDoc();
+  if (!isRecord(raw)) {
+    problems.push('doc');
+    return doc;
+  }
+  const datasets = sanitizeDatasets(raw.datasets, problems);
+  return {
+    setup: checkSetup(raw.setup, problems),
+    owned: sanitizeOwned(raw.owned, problems),
+    followed: sanitizeFollowed(raw.followed, problems),
+    signal: sanitizeSignal(raw.signal, doc.signal, problems),
+    plot: sanitizePlot(raw.plot, doc.plot, problems),
+    markers: sanitizeMarkers(raw.markers, problems),
+    cursors: sanitizeCursors(raw.cursors, problems),
+    datasets,
+  };
+}
