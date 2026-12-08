@@ -1,0 +1,81 @@
+# FFT plan: coordinator's notes
+
+For the session that coordinates this plan. Written at the first handover (2026-12-08); keep it current at every later
+handover. The plan itself is [plan.md](plan.md); this file says how the work has actually been run and what was learnt.
+
+## Where things are
+
+- **Worktree and branch:** `E:\repos\yotasage-fft` on `fft` (made from `main` at `b2d0858`). Every command runs there
+  (absolute paths or `git -C E:/repos/yotasage-fft`). **Never work in `E:\repos\yotasage.github.io`**: the INL & DNL
+  analyser's session works there on `inl-dnl` (owner's Q1, D30). Nothing is pushed; nothing is merged into `main`.
+- **Ports:** harness `next start` on 3029, the worktree's dev server on 3030 (the main folder uses 3000, INL & DNL's
+  harness 3028).
+- **Harness:** `scripts/harness/fft/` (`npm run check` ≈ 7 s, `npm run ui` ≈ 1–2 min with the build, `npm run perf`,
+  `npm run shots`, `npm run bench`); its module map is [modules-harness.md](modules-harness.md).
+- **The plotter harness in this worktree has no `node_modules`:** `npm ci` there was refused by the permission system
+  (S1b) and the owner has not answered whether to install it. Steps that must run plotter checks borrow the FFT
+  harness's packages through `NODE_PATH` or a resolve hook kept in a scratch folder (notes-S1b.md, notes-A1b.md). Do
+  not retry the install without the owner's word.
+- **Python:** numpy and scipy are in Python 3.14's user site; run reference scripts with `python -E -P` (not `-I`).
+  MATLAB R2023a with the Signal Processing Toolbox is installed (`matlab -batch`).
+
+## How each step was run
+
+One step agent at a time, in the background, briefed by the coordinator; the coordinator verifies every commit
+before the next step (`git status` clean, `git log -1`, `npm run check` counts, ports 3029/3030 free) and keeps a
+watchdog (`CronCreate` at `13,43 * * * *`, the text of docs/agent-workflow.md) plus a long `ScheduleWakeup` fallback.
+A brief has: where to work (the worktree only), **an explicit scope of files it may change and what it must not
+touch**, the docs to read (by section, from the module maps), the "do" list, a verification bar with numbers,
+the docs and the one commit to write, and limits (context budget, time-limited waits, stop processes, report length,
+"if the permission system refuses something, report it and stop").
+
+## Lessons
+
+1. **Context budgets are overrun when a brief is broad.** Steps reached 250–440k tokens (S0, S1a, A1a, A2b-1, A3, P1a,
+   P1b, P2) against a 150k target. What helped: splitting a step before it starts (S1 → S1a/b/c, S2 → a/b, A1 → a/b,
+   A2b → 1/2, A4 → a/b, P1 → a/b, U1 → a/b/c), naming the files to read by section, and saying what is out of scope.
+   Split U1c, U2 and U3 the same way before starting them.
+2. **The permission system holds agents to the brief's scope.** Every refusal so far (plotter imports in A1a, a
+   plotter test in A2b-1, `CoherentSetup.tsx` in A2b-2) matched a "do not touch" line of the brief. When a step
+   honestly needs one more file, the coordinator narrows the rule to exactly that file and resumes the agent with
+   `SendMessage`; it was allowed each time. Never ask an agent to weaken a check to get past a refusal: A2b-1 was told
+   to keep `spectrogram.test.ts` and move `harmonics.ts` instead, which made the plotter right too.
+3. **Run the whole browser harness in every step.** E49 (a wrong time-left estimate) crept in because A2b–A4a ran
+   only some UI areas; P1a found it by bisecting. Briefs now say "`npm run ui` whole".
+4. **Budgets stay honest by naming an owner.** A budget that cannot be met by a step is either changed by a recorded
+   decision when it was wrong (D32, D33) or left OVER/XFAIL with the step that owns it (D34), never quietly exempted.
+5. **Shared code is announced.** Changes to `lib/plotter/`, `lib/waveforms/`, `lib/dsp/`, `docs/BACKLOG.md` or the
+   studio tokens are named in the commit message and told to the INL & DNL session.
+
+## Agreements with the INL & DNL analyser's session
+
+(Its session was `yotasage-github-io-73` on 2026-12-08; find it again with `ListAgents`.)
+
+- **Backlog ids:** `fft` takes BL300–BL399 (next BL304 after U1b); `inl-dnl` BL238–BL299, then BL400–BL499. At merge, whoever
+  merges second keeps the higher next-free number in `docs/BACKLOG.md`.
+- **Studio tokens:** `inl-dnl` imports `styles/PlotterTokens.module.css` as it is and will not move it. **U1c moves the
+  tokens to a shared module: message that session before U1c starts**, and agree on the file name.
+- **`lib/plotter/scene/`:** `inl-dnl` moved `SceneFont`/`fontCss` into `lib/plotter/scene/font.ts` (re-exported by
+  `figure.ts`). **Message that session before U2a starts**: U2a changes the scene for log-X pixel columns, the figure
+  defaults out of `presets.ts`, and a per-tool export-settings key.
+- **`lib/dsp/`:** `inl-dnl`'s ADC steps (its L11) will use the sine fit and metrics; it was told when they landed
+  (b32e50b). Tell it about any change to their signatures.
+- **BL300** (the shared readers misread space-separated decimal commas) is confirmed by both; `lib/waveforms/` is
+  unchanged on both branches; the FFT opener works around it.
+
+## Open with the owner
+
+- Whether to install the plotter harness's own packages (`npm ci` in `scripts/harness/plotter/` of this worktree).
+- Nothing else; all plan questions are answered (plan.md "Owner answers").
+
+## State at the first handover (2026-12-08, after `e9cbb00`)
+
+Phases 0–2 are done and Checkpoint 1 is reached (plan.md's status table and its Checkpoint 1 paragraph). Phase 3 has
+U1a and U1b done: the store, labelled undo and redo, and the session restored on reload (`npm run ui` whole 63 PASS,
+0 FAIL; `npm run check` 312 PASS, 0 FAIL, 1 XFAIL owned by E2). B-SETTING's median varies between about 158 and 198 ms
+with the machine (notes-U1b.md: the worker time flips between about 105 and 185 ms on the same commit); it is under
+its 250 ms budget. B-LONG-PDF stays an expected failure owned by E1 (D34). P51's Theory/Compare re-renders went to X2.
+
+Next: **U1c** (studio shell; split it before starting, and message the INL & DNL session first about moving the
+tokens), then U2a (message that session first about `lib/plotter/scene/`), U2b, U3–U6, Checkpoint 2, X1–X2, E1–E2,
+Checkpoint 3, N1–N10, R1.
