@@ -1,5 +1,25 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-08, evening: phase 5 hand-over from `yotasage-github-io-db` back to `yotasage-github-io-73`** (the owner's
+word). State at `6ed8f8fa`, tree clean, nothing pushed, not merged (the owner tests before any merge).
+- **Phase 5 (studio rework, R13–R16, owner's test of R1):** V0 (research, notes-V0.md, D27–D37), V1a–V1d (regions,
+  one-row tab strip and source switch, the Results rail, the Theory panel, narrow and phone, the inventory area), V2a
+  and V2b (the differential sweep: A − B as the Sweep tab's main lane) are **done**. Whole `npm run ui` after V2b:
+  503 PASS, 0 FAIL; `npm run verify` passes. Next: **V3a** (charts on a frame, engine), V3b, V4a, V4b (zoom, pan, legend
+  with visibility and colours), V5a, V5b (annotations), V6 (checks and polish): specs in milestones-2.md, design in
+  notes-V0.md §5–§7. V0's five defaults (D30–D37, notes-V0.md §8) were taken; the owner has not answered them yet.
+- **How the phase 5 steps were run:** one background agent per step (V2a+V2b as one agent with two commits), each
+  briefed to read its milestone, the notes-V0 sections and the earlier notes-V1x.md, to keep the owner's dev server on
+  port 3000 running (the owner tests on it; never stop it), to run its own areas and then the **whole** `npm run ui`
+  before reporting (each step must leave it passing), and to keep `lib/inl/worker/core.ts` under 40 kB (39 949 bytes
+  now). Agents ran at 235–280k tokens against briefs of 150k; page steps run highest.
+- **With the FFT plan:** phase 5 changes nothing under `lib/plotter/` and never imports or copies `fft` code; the
+  interaction maths goes in `lib/inl/plot/view.ts`; BL413 unifies it with the FFT's `lib/fft/plot/view.ts` after both
+  merges. The FFT's U2b-1/U2b-2 (zoom, pan, legend hide) and U3 (cursors, markers) run on `fft`; it messages before
+  touching shared plotter files. Backlog: next free **BL425** (inl-dnl uses BL400–BL499).
+- **Open with the owner:** V0's defaults; the merge after their test; Breadboard reminder question from 2026-12-14.
+- The watchdog cron was cancelled at the hand-over; the new coordinator sets its own.
+
 **2026-12-08, R1: the plan is finished** with step R1's commit on `inl-dnl` (the commit after `bcb4fa8`); it waits for the owner's test before any merge into `main`.
 
 **2026-12-08, later: session `yotasage-github-io-db` coordinates now.** The owner said to resume the work and answered
