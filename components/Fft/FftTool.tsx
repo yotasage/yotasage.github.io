@@ -1,20 +1,11 @@
-// Main orchestrator for the FFT / Spectrum Analyzer workbench.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// Main orchestrator for the FFT / Spectrum Analyzer workbench. U1b: the document (setup, signal, plot choices, the
+// datasets' metadata) lives in the store (lib/fft/state/store.ts) with labelled undo; the page keeps the samples by id
+// while the history refers to them, the analysis and its notes. Panels read their own slices (./fftStore.tsx).
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
-import type {
-  AnalysisResult,
-  ParsedDataset,
-  PlotTabId,
-  PlotThemeId,
-  ResolvedWindowKind,
-  Setup,
-  SignalDef,
-  SpectrumScale,
-  YAxisUnit,
-} from '../../lib/fft/types';
+import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { fixFor, OPEN_ACCEPT, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
-import { createDefaultSetup } from '../../lib/fft/metrics/analyze';
 import type { CheckedHandoff } from '../../lib/waveforms/fftChannel';
 import { fftWaits } from '../../lib/fft/waits';
 import type { WaitHandle, WaitWhat } from '../../lib/waits/registry';
@@ -22,23 +13,23 @@ import type { HandoffNote } from '../../lib/fft/data/handoff';
 import type * as ReceivePage from '../../lib/fft/data/receivePage';
 import { adoptDataset, dropDataset, heldOnlyByWorker, listenInWorker, onWorkerLost, readFileAsync, ReadFailed, runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
-import {
-  DEFAULT_SPECTRUM_SCALE,
-  decodeSettingsHash,
-  deleteUserPreset,
-  encodeSettingsHash,
-  loadSavedPresets,
-  parseSimSetupQuery,
-  saveUserPreset,
-  type SavedUserPreset,
-} from '../../lib/fft/state/settings';
+import { deleteUserPreset, loadSavedPresets, parseSimSetupQuery, saveUserPreset, type SavedUserPreset } from '../../lib/fft/state/settings';
+import { defaultDoc, defaultSetupFor, defaultSignalFor, metaOf, type DatasetSource, type FftWorkspace, type PlotChoices } from '../../lib/fft/state/doc';
+import { referencedDatasetIds } from '../../lib/fft/state/history';
+import { applyDocAction, createFftState, createFftStore, selectActivePreset, selectSetup, selectSignal, type FftState } from '../../lib/fft/state/store';
+import { useFftStore } from '../../lib/fft/state/useFftStore';
+import { restoreSession, startAutosave, type Autosaver, type Restored } from '../../lib/fft/state/autosave';
+import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
+import { decodeLink, encodeLink } from '../../lib/fft/state/link';
 import DataPanel, { type ReadProblemView } from './DataPanel';
-import SetupPanel, { type FollowedValue } from './SetupPanel';
-import PlotStage, { type WindowViewId } from './PlotStage';
+import SetupPanel from './SetupPanel';
 import ResultsAndChecks from './ResultsAndChecks';
+import { FftStoreContext, useSliderGestures, useUndoKeys } from './fftStore';
+import { CompareSlot, Note, PlotSlot } from './slots';
+import { clearAddress, linkDoc, pageHolds, presetMeta, restoredDoc, restoredNote, useKeptFiles } from './session';
 import { useI18n } from '../../lib/ui/i18n';
 import type { ExampleCardItem } from '../UI/ExamplesGallery';
-import { CoherentSetup, CompareWorkspace, ExamplesGallery, TheoryWorkspace } from './lazy';
+import { CoherentSetup, ExamplesGallery, TheoryWorkspace } from './lazy';
 import { FftWaitBar } from './FftWait';
 import styles from '../../styles/Fft.module.css';
 
@@ -53,7 +44,7 @@ function loadReceive(): Promise<typeof ReceivePage> {
   return receivePage;
 }
 
-export type FftWorkspaceId = 'analyzer' | 'compare' | 'examples' | 'theory';
+export type FftWorkspaceId = FftWorkspace;
 
 export interface FftToolProps {
   workspace: FftWorkspaceId;
@@ -62,138 +53,94 @@ export interface FftToolProps {
   references: BibEntry[];
 }
 
-function defaultSignalFor(ds: ParsedDataset): SignalDef {
-  return {
-    kind: ds.defaultKind,
-    timeCol: ds.defaultTimeCol,
-    colA: ds.defaultSigACol,
-    colB: ds.defaultSigBCol,
-    gain: 1,
-    offset: 0,
-    unit: ds.columns[ds.defaultSigACol]?.unit === 'A' ? 'A' : 'V',
-  };
-}
-
 /** The analysis client's panel of a dataset's Compare entry. */
 function comparePanel(ds: ParsedDataset): string {
   return `compare:${ds.id}`.slice(0, 64).replace(/[^A-Za-z0-9:._-]/g, '_');
 }
 
-/** Records longer than this are averaged (Welch) over every sample by default instead of one FFT of the first ones. */
-const LONG_RECORD = 65536;
-
-/** D18: fs and N that followed the opened data, each with the visitor's own value before it. */
-type Followed = { fs?: FollowedValue; n?: FollowedValue };
-
-/**
- * D18: the setup for a dataset being opened or chosen. The fields the visitor chose (`owned`) are kept; the rest are
- * the dataset's defaults. fs and N follow the data (fs only when the data has one; Start goes back to 0), and the
- * visitor's own fs and N come back as chips with a way back.
- */
-function carrySetup(ds: ParsedDataset, cur: Setup, owned: ReadonlySet<keyof Setup>): { next: Setup; followed: Followed } {
-  const base = defaultSetupFor(ds);
-  const next: Setup = { ...base };
-  const keep = next as unknown as Record<string, unknown>;
-  for (const k of owned) if (k !== 'fs' && k !== 'n' && k !== 'start') keep[k] = cur[k];
-  const followed: Followed = {};
-  if (owned.has('fs')) {
-    if (ds.defaultFs == null) next.fs = cur.fs;
-    else if (cur.fs !== base.fs) followed.fs = { own: cur.fs };
-  }
-  const ownN = Math.min(cur.n, ds.rows);
-  if (owned.has('n') && ownN !== base.n && ownN >= 16) followed.n = { own: ownN };
-  return { next, followed };
+/** The first state: the 12-bit ADC example open, its setup and signal (D18), no history. */
+function initialState(ds: ParsedDataset): FftState {
+  return createFftState({ doc: applyDocAction(defaultDoc(), { type: 'openDataset', meta: presetMeta(ds, 'adc-12bit') }) });
 }
 
-function defaultSetupFor(ds: ParsedDataset): Setup {
-  // A long record (O1d-1: a trace the plotter sent whole, or a long file): Welch over all of it, with segments of about
-  // LONG_RECORD samples at 50 % overlap (2 to 64 of them; spectrum.ts keeps long segments a power of two).
-  const long = ds.rows > LONG_RECORD;
-  return createDefaultSetup({
-    fs: ds.defaultFs ?? 1e6,
-    start: 0,
-    n: ds.rows,
-    ...(long ? { estimator: 'welch' as const, welchSegments: Math.max(2, Math.min(64, Math.round((2 * ds.rows) / LONG_RECORD - 1))) } : {}),
-    fullScale: ds.defaultFullScale,
-    bits: ds.defaultBits,
-    band: ds.defaultBand,
-    interleaveChannels: ds.defaultInterleaveChannels ?? 1,
-    twoToneMode: ds.defaultTwoTone ?? false,
-  });
-}
+const selectDatasetsDoc = (s: FftState) => s.history.present.datasets;
+const selectFollowed = (s: FftState) => s.history.present.followed;
 
 export default function FftTool({ workspace, onWorkspaceChange, wideView, references }: FftToolProps) {
   const { t } = useI18n();
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
-  const [datasets, setDatasets] = useState<ParsedDataset[]>([initialDs]);
-  const [activeId, setActiveId] = useState<string>(initialDs.id);
-  const [activePresetId, setActivePresetId] = useState<BuiltinPresetId | null>('adc-12bit');
-  const [compareIds, setCompareIds] = useState<string[]>([initialDs.id]);
+  const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
+  const dispatch = store.dispatch;
+  const setup = useFftStore(store, selectSetup);
+  const signal = useFftStore(store, selectSignal);
+  const dsDoc = useFftStore(store, selectDatasetsDoc);
+  const followed = useFftStore(store, selectFollowed);
+  const activePresetId = useFftStore(store, selectActivePreset);
 
-  const [signal, setSignal] = useState<SignalDef>(() => defaultSignalFor(initialDs));
-  const [setup, setSetup] = useState<Setup>(() => defaultSetupFor(initialDs));
+  // The samples by id (the store holds metadata only): kept while any undo entry refers to them (ux.md §3).
+  const dataRef = useRef<Map<string, ParsedDataset> | null>(null);
+  dataRef.current ??= new Map([[initialDs.id, initialDs]]);
+  const [dataVersion, bump] = useReducer((n: number) => n + 1, 0);
+  const keep = useCallback((list: ParsedDataset[]) => {
+    for (const ds of list) dataRef.current!.set(ds.id, ds);
+    bump();
+  }, []);
+  /** The listed datasets whose samples the page has, now (not as of the last render). */
+  const listNow = useCallback(
+    () => store.getState().history.present.datasets.list.map((m) => dataRef.current!.get(m.id)).filter((d): d is ParsedDataset => !!d),
+    [store],
+  );
+  const datasets = useMemo(
+    () => dsDoc.list.map((m) => dataRef.current!.get(m.id)).filter((d): d is ParsedDataset => !!d),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dsDoc.list, dataVersion],
+  );
+  const activeDs = useMemo(
+    () => (dsDoc.activeId ? dataRef.current!.get(dsDoc.activeId) : undefined) ?? datasets[0],
+    [dsDoc.activeId, datasets],
+  );
+  // A dataset no undo entry refers to any more is let go by the page core and the worker (P1a, D13).
+  useEffect(() => {
+    let last = store.getState().history;
+    return store.subscribe(() => {
+      const h = store.getState().history;
+      if (h === last) return;
+      last = h;
+      const refs = referencedDatasetIds(h);
+      let gone = false;
+      for (const [id, ds] of dataRef.current!) {
+        if (refs.has(id)) continue;
+        dropDataset(ds);
+        dataRef.current!.delete(id);
+        gone = true;
+      }
+      if (gone) bump();
+    });
+  }, [store]);
 
-  const [plotTab, setPlotTab] = useState<PlotTabId>('spectrum');
-  const [yUnit, setYUnit] = useState<YAxisUnit>('dBFS');
-  // D6: dBFS, dBV and dBm as tone level (default) or power per bin; in the link and saved setups.
-  const [scale, setScale] = useState<SpectrumScale>(DEFAULT_SPECTRUM_SCALE);
-  // D18: the setup fields the visitor chose (kept when a dataset is opened), fs and N that followed the data since,
-  // and E38's note on a loaded saved setup.
-  const ownedRef = useRef<Set<keyof Setup>>(new Set());
-  const setupRef = useRef(setup);
-  setupRef.current = setup;
-  const [followed, setFollowed] = useState<Followed>({});
+  // E38's note on a loaded saved setup; U1b's notes on the restored session, the kept files and the link.
   const [presetNote, setPresetNote] = useState<string | null>(null);
-  const own = useCallback((keys: Iterable<keyof Setup>) => {
-    for (const k of keys) ownedRef.current.add(k);
-  }, []);
-  /** The setup for a dataset being made active (D18), with its chips. */
-  const enterDataset = useCallback((ds: ParsedDataset) => {
-    const r = carrySetup(ds, setupRef.current, ownedRef.current);
-    setupRef.current = r.next;
-    setSetup(r.next);
-    setFollowed(r.followed);
-  }, []);
-  /** A change from the Setup panel: its changed fields become the visitor's; a typed fs or N ends its chip. */
-  const changeSetup = useCallback((next: Setup) => {
-    const cur = setupRef.current;
-    const changed = (Object.keys(next) as (keyof Setup)[]).filter((k) => next[k] !== cur[k]);
-    own(changed);
-    if (changed.includes('fs') || changed.includes('n')) {
-      setFollowed((f) => ({ fs: changed.includes('fs') ? undefined : f.fs, n: changed.includes('n') ? undefined : f.n }));
-    }
-    setupRef.current = next;
-    setSetup(next);
-  }, [own]);
-  /** A chip's way back: the visitor's own fs or N again (which ends the chip, as typing it would). */
-  const restoreOwn = useCallback((key: 'fs' | 'n') => {
-    const v = followed[key];
-    if (v) changeSetup({ ...setupRef.current, [key]: v.own });
-  }, [followed, changeSetup]);
-  const [xScale, setXScale] = useState<'linear' | 'log'>('linear');
-  const [plotTheme, setPlotTheme] = useState<PlotThemeId>('mpl-grid');
-  const [showMarkers, setShowMarkers] = useState(true);
-  const [showIdealFloor, setShowIdealFloor] = useState(true);
-  const [showNoiseFloor, setShowNoiseFloor] = useState(true);
-  // Seeing the window (docs/plotter/fft-window.md): kept here with the other plot toggles, not in the settings link.
-  const [windowView, setWindowView] = useState<WindowViewId>('shape');
-  const [windowCompare, setWindowCompare] = useState<ResolvedWindowKind | null>(null);
-  const [windowed, setWindowed] = useState(false);
-  const [windowAtF0, setWindowAtF0] = useState(false);
+  const [sessionNote, setSessionNote] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   // A3 (P23): failed reads with their line, column and the readers' fixes (each re-reads that file with the fix).
   const [readProblems, setReadProblems] = useState<ReadProblemView[]>([]);
   const readUnitsRef = useRef<((units: OpenUnit[], fix?: ReadFix) => Promise<void>) | null>(null);
   const [savedPresets, setSavedPresets] = useState<SavedUserPreset[]>([]);
 
-  // P31 (P1b): the example is analysed once, in the worker, after the page has started; until then the plot and the
-  // results hold their place ("Analysing the example…").
+  const { kv, remember, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
+
+  // P31 (P1b): the example is analysed once, in the worker, after the page has started and the saved session is back.
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [ready, setReady] = useState(false);
+  const restored = useMemo(() => {
+    let done!: () => void;
+    const promise = new Promise<void>((r) => (done = r));
+    return { promise, done };
+  }, []);
   // P1b: the plot the result is shown in, so the worker posts its reduced series with the result (PlotStage keeps
   // the width up to date).
   const plotColsRef = useRef(760);
-  const plotRef = useRef({ yUnit: 'dBFS' as YAxisUnit, scale: DEFAULT_SPECTRUM_SCALE as SpectrumScale, log: false });
-  plotRef.current = { yUnit, scale, log: xScale === 'log' };
 
   // The trace(s) the plotter sent last, shown above the workbench with where they came from (O1b; O1e: several).
   const [received, setReceived] = useState<(HandoffNote & { dropped: number }) | null>(null);
@@ -211,26 +158,24 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   /** Sends received since the page opened (the harness's `data-sends`). */
   const [sends, setSends] = useState(0);
   const recvRef = useRef(0);
-  const datasetsRef = useRef(datasets);
-  datasetsRef.current = datasets;
   // O1e: every send adds a dataset (named after its traces and range); `replace` replaces the one received last.
-  // Received datasets are kept within the byte budget, the oldest dropped first (the note says how many).
-  // P1a: from the worker, `ds` is the metadata only (its samples are held there under `key`).
+  // Received datasets are kept within the byte budget, the oldest dropped first (the note says how many), in the same
+  // undo entry. P1a: from the worker, `ds` is the metadata only (its samples are held there under `key`).
   const addReceived = useCallback(async (p: CheckedHandoff, ds: ParsedDataset, key: number | null) => {
     if (key !== null) adoptDataset(ds, key);
     const { handoffNote, keepReceived } = await loadReceive();
+    await restored.promise;
     endReceive();
-    const r = keepReceived(datasetsRef.current, ds, p.replace, MAX_ARRAY_BYTES);
-    const ids = new Set(r.next.map((d) => d.id));
-    datasetsRef.current = r.next;
-    setDatasets(r.next);
-    setCompareIds((prev) => [ds.id, ...prev.filter((id) => ids.has(id))]);
-    setActiveId(ds.id);
-    setActivePresetId(null);
-    setSignal(defaultSignalFor(ds));
-    enterDataset(ds);
+    const now = listNow();
+    const r = keepReceived(now, ds, p.replace, MAX_ARRAY_BYTES);
+    const kept = new Set(r.next.map((d) => d.id));
+    keep([ds]);
+    dispatch({ type: 'openDataset', meta: metaOf(ds, 'received'), drop: now.filter((d) => !kept.has(d.id)).map((d) => d.id) });
+    setParseError(null);
+    if (pageHolds(ds)) remember([ds]);
     setReceived({ ...handoffNote(p, ds.rows), dropped: r.dropped });
     setSends((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Without a worker the page receives itself: every sample is scanned (finite, min and max) in slices (O1d-1).
   const receiveHandoff = useCallback(async (p: CheckedHandoff) => {
@@ -258,33 +203,84 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hydrate #s= hash, ?fs=&f0=&n= query bridge, and saved presets on mount
+  // D21 (P25): the saved session back (its files from IndexedDB, the examples made again), then a `#s=` link and the
+  // `?fs=&f0=&n=` bridge over it, then the autosave on; the analysis waits for this.
   useEffect(() => {
+    let cancelled = false;
+    let saver: Autosaver | null = null;
+    const flush = () => saver?.flush();
     setSavedPresets(loadSavedPresets());
-    const fromHash = decodeSettingsHash(window.location.hash);
-    if (fromHash) {
-      own(Object.keys(fromHash.setup) as (keyof Setup)[]);
-      setSetup((prev) => ({ ...prev, ...fromHash.setup }));
-      if (fromHash.yUnit) setYUnit(fromHash.yUnit);
-      if (fromHash.scale) setScale(fromHash.scale);
-      if (fromHash.xScale) setXScale(fromHash.xScale);
-      if (fromHash.plotTheme) setPlotTheme(fromHash.plotTheme);
-    }
-    const q = parseSimSetupQuery(window.location.search);
-    if (q.fs || q.f0 || q.n) {
-      own([...(q.fs ? (['fs'] as const) : []), ...(q.f0 ? (['f0Hint'] as const) : []), ...(q.n ? (['n'] as const) : [])]);
-      setSetup((prev) => ({
-        ...prev,
-        fs: q.fs ?? prev.fs,
-        f0Hint: q.f0 ?? prev.f0Hint,
-        n: q.n ? Math.min(prev.n, Math.max(16, Math.round(q.n))) : prev.n,
-      }));
-    }
-    // A trace from the plotter (O1b, O1d-1): the send stored in IndexedDB under the URL's id when the plotter opened
-    // this tab, then the channel, on which an FFT tab already open receives every later send
-    // (lib/waveforms/fftChannel.ts). O1e: both are taken by the analysis worker, so the clone of a large send is undone
-    // there and the page gets its own copy moved to it; without a worker the page takes them itself. Each send adds a
-    // dataset.
+    const takeRestored = (r: Restored) => {
+      dispatch({ type: 'load', doc: restoredDoc(r, dataRef.current!, initialDs), view: r.state.view, ui: r.state.ui });
+      bump();
+      setSessionNote(restoredNote(r, t));
+      if (r.state.ui.workspace !== 'analyzer') onWorkspaceChange(r.state.ui.workspace);
+    };
+    const takeLink = () => {
+      const link = decodeLink(window.location.hash);
+      const q = parseSimSetupQuery(window.location.search);
+      if (link) {
+        const { doc, note } = linkDoc(store.getState().history.present, link, dataRef.current!, t);
+        dispatch({ type: 'apply', doc, label: { key: 'fft.undo.link' } });
+        bump();
+        setLinkNote(note);
+      }
+      if (q.fs || q.f0 || q.n) {
+        const cur = store.getState().history.present.setup;
+        dispatch({
+          type: 'setup',
+          patch: { fs: q.fs ?? undefined, f0Hint: q.f0 ?? undefined, n: q.n ? Math.min(cur.n, Math.max(16, Math.round(q.n))) : undefined },
+        });
+      }
+      if (link || q.fs || q.f0 || q.n) clearAddress();
+    };
+    void (async () => {
+      try {
+        let has = false;
+        try {
+          has = !!window.localStorage.getItem(FFT_STORAGE_KEYS.session);
+        } catch {
+          /* storage blocked: nothing to restore */
+        }
+        if (has) {
+          const r = await restoreSession(window.localStorage, await kv().ready);
+          if (!cancelled && r.ok === true) takeRestored(r.restored);
+        }
+      } catch {
+        /* a session that cannot be read is left alone; the page starts fresh */
+      }
+      if (cancelled) return;
+      takeLink();
+      try {
+        saver = startAutosave(store, { storage: window.localStorage, onError: (why) => why === 'quota' && setStorageFull(true) });
+      } catch {
+        saver = null;
+      }
+      window.addEventListener('pagehide', flush);
+      setReady(true);
+      restored.done();
+      kv(); // opened now, so a file opened later is copied into it at once
+    })();
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pagehide', flush);
+      saver?.flush();
+      saver?.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The workspace is the page's (ToolHeader's tabs); the store keeps it for the session.
+  useEffect(() => {
+    dispatch({ type: 'ui', patch: { workspace } });
+  }, [dispatch, workspace]);
+
+  // A trace from the plotter (O1b, O1d-1): the send stored in IndexedDB under the URL's id when the plotter opened
+  // this tab, then the channel, on which an FFT tab already open receives every later send
+  // (lib/waveforms/fftChannel.ts). O1e: both are taken by the analysis worker, so the clone of a large send is undone
+  // there and the page gets its own copy moved to it; without a worker the page takes them itself. Each send adds a
+  // dataset (after the saved session is back).
+  useEffect(() => {
     const token = new URLSearchParams(window.location.search).get('handoff');
     const id = token && /^[A-Za-z0-9_-]{1,64}$/.test(token) && token !== '1' ? token : null;
     if (id) {
@@ -340,25 +336,20 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const activeDs = useMemo(
-    () => datasets.find((d) => d.id === activeId) ?? datasets[0],
-    [datasets, activeId],
-  );
-
   // Run analysis whenever active dataset, signal, or setup changes (Worker-backed for large N)
   const reqIdRef = useRef(0);
   /** An analysis of the setup in use is running (the "Coherent setup…" panel shows the wait). */
   const [analysing, setAnalysing] = useState(false);
   useEffect(() => {
-    if (!activeDs) return;
+    if (!activeDs || !ready) return;
     const reqId = ++reqIdRef.current;
     let cancelled = false;
     setAnalysing(true);
     // O3c: "Computing the Welch spectrum of C3" with its segments (or the FFT's stages), share and time left; shown
     // only past 150 ms (lib/fft/waits.ts). A newer setup ends it (the worker then runs the new one after it).
     const wait = fftWaits.begin({ kind: 'analysis', name: activeDs.name, model: setup.estimator, samples: Math.min(setup.n, activeDs.rows) });
-    const pl = plotRef.current;
-    const hint = { unit: pl.yUnit, scale: pl.scale, log: pl.log, columns: Math.max(1, Math.min(16384, Math.round(plotColsRef.current))) };
+    const pl = store.getState().history.present.plot;
+    const hint = { unit: pl.yUnit, scale: pl.scale, log: pl.xScale === 'log', columns: Math.max(1, Math.min(16384, Math.round(plotColsRef.current))) };
     runAnalysisAsync(activeDs, signal, setup, (done, count) => wait.progress(done, count), 'main', hint)
       .then((res) => {
         if (!cancelled && reqId === reqIdRef.current) {
@@ -378,29 +369,31 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       cancelled = true;
       wait.end();
     };
-  }, [activeDs, signal, setup]);
+  }, [activeDs, signal, setup, ready, store]);
 
-  const activateDataset = useCallback((ds: ParsedDataset, presetId: BuiltinPresetId | null = null) => {
-    setActiveId(ds.id);
-    setActivePresetId(presetId);
-    setSignal(defaultSignalFor(ds));
-    enterDataset(ds);
+  /** Opens datasets (the first active) as one undo entry; the files are kept for the next visit. */
+  const openDatasets = useCallback((list: ParsedDataset[], source: DatasetSource) => {
+    if (list.length === 0) return;
+    keep(list);
+    const [first, ...more] = list;
+    dispatch({ type: 'openDataset', meta: metaOf(first, source), more: more.map((d) => metaOf(d, source)) });
     setParseError(null);
-  }, [enterDataset]);
+    remember(list);
+  }, [dispatch, keep, remember]);
 
   const handleLoadPreset = useCallback(
     (id: BuiltinPresetId) => {
-      const existing = datasets.find((d) => d.id === `preset-${id}`);
-      if (existing) {
-        activateDataset(existing, id);
+      const pid = `preset-${id}`;
+      setParseError(null);
+      if (store.getState().history.present.datasets.list.some((m) => m.id === pid)) {
+        dispatch({ type: 'selectDataset', id: pid });
         return;
       }
-      const ds = generateBuiltinPreset(id);
-      setDatasets((prev) => [...prev, ds]);
-      setCompareIds((prev) => (prev.includes(ds.id) ? prev : [...prev, ds.id]));
-      activateDataset(ds, id);
+      const ds = dataRef.current!.get(pid) ?? generateBuiltinPreset(id);
+      keep([ds]);
+      dispatch({ type: 'openDataset', meta: presetMeta(ds, id) });
     },
-    [datasets, activateDataset],
+    [store, dispatch, keep],
   );
 
   // A3 (D12): every file through the plotter's readers (lib/fft/data/open.ts); header and data pairs read as one.
@@ -434,13 +427,10 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         }
       }
       setReadProblems(problems);
-      if (parsed.length > 0) {
-        setDatasets((prev) => [...prev, ...parsed]);
-        setCompareIds((prev) => [...prev, ...parsed.map((d) => d.id)]);
-        activateDataset(parsed[0], null);
-      }
+      await restored.promise;
+      openDatasets(parsed, 'file');
     },
-    [activateDataset],
+    [openDatasets, restored],
   );
   readUnitsRef.current = readUnits;
 
@@ -462,9 +452,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         openText(text, name, uid, fix).then(
           (ds) => {
             setReadProblems([]);
-            setDatasets((prev) => [...prev, ds]);
-            setCompareIds((prev) => [...prev, ds.id]);
-            activateDataset(ds, null);
+            openDatasets([ds], 'file');
           },
           (err) => {
             const p = readProblem(err, name);
@@ -474,113 +462,106 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       };
       read();
     },
-    [activateDataset, t],
+    [openDatasets, t],
   );
 
-  const handleSelectDataset = useCallback(
-    (id: string) => {
-      const ds = datasets.find((d) => d.id === id);
-      if (!ds) return;
-      const pid = id.startsWith('preset-') ? (id.slice('preset-'.length) as BuiltinPresetId) : null;
-      activateDataset(ds, pid);
-    },
-    [datasets, activateDataset],
-  );
+  const handleSelectDataset = useCallback((id: string) => {
+    setParseError(null);
+    dispatch({ type: 'selectDataset', id });
+  }, [dispatch]);
 
-  const handleRemoveDataset = useCallback(
-    (id: string) => {
-      setDatasets((prev) => {
-        const next = prev.filter((d) => d.id !== id);
-        if (next.length === 0) return prev;
-        if (id === activeId) {
-          const fallback = next[0];
-          setActiveId(fallback.id);
-          setSignal(defaultSignalFor(fallback));
-          enterDataset(fallback);
-        }
-        return next;
-      });
-      setCompareIds((prev) => prev.filter((cid) => cid !== id));
-    },
-    [activeId, enterDataset],
-  );
+  // The last dataset stays (the page always has one to analyse).
+  const handleRemoveDataset = useCallback((id: string) => {
+    if (store.getState().history.present.datasets.list.length > 1) dispatch({ type: 'removeDataset', id });
+  }, [store, dispatch]);
 
   const handleToggleCompare = useCallback((id: string) => {
-    setCompareIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }, []);
+    const ids = store.getState().history.present.datasets.compareIds;
+    dispatch({ type: 'compare', ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
+  }, [store, dispatch]);
+
+  /** A change from the Setup panel: its changed fields become the visitor's; a typed fs or N ends its chip (D18). */
+  const changeSetup = useCallback((next: Setup) => {
+    const cur = store.getState().history.present.setup;
+    const patch: Partial<Setup> = {};
+    for (const k of Object.keys(next) as (keyof Setup)[]) if (next[k] !== cur[k]) (patch as Record<string, unknown>)[k] = next[k];
+    dispatch({ type: 'setup', patch });
+  }, [store, dispatch]);
+  const changeSignal = useCallback((next: SignalDef) => dispatch({ type: 'signal', patch: next }), [dispatch]);
+  /** A chip's way back: the visitor's own fs or N again (which ends the chip, as typing it would). */
+  const restoreOwn = useCallback((field: 'fs' | 'n') => dispatch({ type: 'followBack', field }), [dispatch]);
 
   const handleSnapIntegerCycles = useCallback(() => {
     if (!result || !activeDs) return;
     const f0 = result.tone.refinedFreqHz;
     if (!Number.isFinite(f0) || f0 <= 0) return;
-    const cyclesFloat = (f0 * setup.n) / setup.fs;
-    const targetCycles = Math.max(1, Math.round(cyclesFloat));
-    const idealN = Math.round((targetCycles * setup.fs) / f0);
-    const clampedN = Math.max(16, Math.min(activeDs.rows - setup.start, idealN));
-    changeSetup({ ...setupRef.current, n: clampedN });
-  }, [result, activeDs, setup.n, setup.fs, setup.start, changeSetup]);
+    const s = store.getState().history.present.setup;
+    const targetCycles = Math.max(1, Math.round((f0 * s.n) / s.fs));
+    const idealN = Math.round((targetCycles * s.fs) / f0);
+    const n = Math.max(16, Math.min(activeDs.rows - s.start, idealN));
+    dispatch({ type: 'setup', patch: { n }, label: { key: 'fft.undo.snap', params: { n } } });
+  }, [result, activeDs, store, dispatch]);
 
-  // "Coherent setup…" (BL227): the setup when the panel opened, restored by Cancel; each choice is used at once.
-  const [coherentFrom, setCoherentFrom] = useState<Setup | null>(null);
-  const openCoherent = useCallback(() => setCoherentFrom((prev) => prev ?? setup), [setup]);
+  // "Coherent setup…" (BL227): a gesture from opening to Done (one entry) or Cancel (none); each choice is used at once.
+  const [coherentOpen, setCoherentOpen] = useState(false);
+  const coherentRef = useRef(false);
+  const openCoherent = useCallback(() => {
+    if (coherentRef.current) return;
+    coherentRef.current = true;
+    dispatch({ type: 'begin', label: { key: 'fft.undo.coherent' } });
+    setCoherentOpen(true);
+  }, [dispatch]);
   const applyCoherentN = useCallback(
-    (n: number) => {
-      own(['estimator', 'n', 'window']);
-      setFollowed((f) => ({ fs: f.fs }));
-      setSetup((prev) => ({ ...prev, estimator: 'dft', n, window: 'auto' }));
-    },
-    [own],
+    (n: number) => dispatch({ type: 'setup', patch: { estimator: 'dft', n, window: 'auto' } }),
+    [dispatch],
   );
-  const cancelCoherent = useCallback(() => {
-    if (coherentFrom) setSetup(coherentFrom);
-    setCoherentFrom(null);
-  }, [coherentFrom]);
-  const doneCoherent = useCallback(() => setCoherentFrom(null), []);
+  const endCoherent = useCallback((how: 'commit' | 'cancel') => {
+    coherentRef.current = false;
+    dispatch({ type: how });
+    setCoherentOpen(false);
+  }, [dispatch]);
+  const cancelCoherent = useCallback(() => endCoherent('cancel'), [endCoherent]);
+  const doneCoherent = useCallback(() => endCoherent('commit'), [endCoherent]);
 
+  // ux.md §3: Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on the page; a slider's drag is one entry (./fftStore.tsx).
+  useUndoKeys(store, coherentRef);
+  const onPointerDownCapture = useSliderGestures(store, coherentRef);
+
+  // P27: the link carries everything but the samples (lib/fft/state/link.ts); P51: copied only, the address is left alone.
   const handleCopySettingsLink = useCallback(async () => {
     try {
-      const hash = encodeSettingsHash({
-        v: 1,
-        setup,
-        yUnit,
-        scale,
-        xScale,
-        plotTheme,
-      });
+      const s = store.getState();
+      const { hash, dropped } = encodeLink(s.history.present, s.view);
       const url = `${window.location.origin}${window.location.pathname}${hash}`;
-      window.history.replaceState(null, '', hash);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(url);
-      }
-      return true;
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);
+      return { ok: true, dropped };
     } catch {
-      return false;
+      return { ok: false, dropped: [] };
     }
-  }, [setup, yUnit, scale, xScale, plotTheme]);
+  }, [store]);
 
-  const handleSaveUserPreset = useCallback(
-    (name: string) => {
-      const next = saveUserPreset(name, { v: 1, setup, yUnit, scale, xScale, plotTheme });
-      setSavedPresets(next);
-    },
-    [setup, yUnit, scale, xScale, plotTheme],
-  );
+  const handleSaveUserPreset = useCallback((name: string) => {
+    const { setup: su, plot } = store.getState().history.present;
+    setSavedPresets(saveUserPreset(name, { v: 1, setup: su, yUnit: plot.yUnit, scale: plot.scale, xScale: plot.xScale, plotTheme: plot.theme }));
+  }, [store]);
 
-  // A saved setup chosen explicitly restores everything it holds (D18), checked on loading (E38).
+  // A saved setup chosen explicitly restores everything it holds (D18), checked on loading (E38): one undo entry.
   const handleLoadUserPreset = useCallback((preset: SavedUserPreset) => {
-    own(Object.keys(preset.settings.setup) as (keyof Setup)[]);
-    setFollowed({});
-    setSetup((prev) => ({ ...prev, ...preset.settings.setup }));
-    if (preset.settings.yUnit) setYUnit(preset.settings.yUnit);
-    if (preset.settings.scale) setScale(preset.settings.scale);
-    if (preset.settings.xScale) setXScale(preset.settings.xScale);
-    if (preset.settings.plotTheme) setPlotTheme(preset.settings.plotTheme);
+    const doc = store.getState().history.present;
+    const st = preset.settings;
+    const plot: PlotChoices = { ...doc.plot };
+    if (st.yUnit) plot.yUnit = st.yUnit;
+    if (st.scale) plot.scale = st.scale;
+    if (st.xScale) plot.xScale = st.xScale;
+    if (st.plotTheme) plot.theme = st.plotTheme;
+    const owned = [...new Set([...doc.owned, ...(Object.keys(st.setup) as (keyof Setup)[])])];
+    dispatch({ type: 'apply', doc: { setup: { ...doc.setup, ...st.setup }, owned, followed: {}, plot }, label: { key: 'fft.undo.preset', params: { name: preset.name } } });
     setPresetNote(
       preset.dropped && preset.dropped.length > 0
         ? t('fft.preset.dropped', { name: preset.name, fields: preset.dropped.join(', ') })
         : null,
     );
-  }, [own, t]);
+  }, [store, dispatch, t]);
 
   const handleDeleteUserPreset = useCallback((id: string) => {
     setSavedPresets(deleteUserPreset(id));
@@ -588,6 +569,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   // Multi-dataset comparison results (computed lazily when Compare workspace is open). P1a: each through the analysis
   // client as its own panel (in the worker when large: the page may hold only a dataset's metadata, D13).
+  const compareIds = dsDoc.compareIds;
+  const activeId = activeDs?.id ?? null;
   const [compareOthers, setCompareOthers] = useState<ReadonlyMap<ParsedDataset, AnalysisResult>>(new Map());
   const compareRunning = useRef(new Set<ParsedDataset>());
   useEffect(() => {
@@ -595,7 +578,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     const selected = datasets.filter((d) => compareIds.includes(d.id) && d.id !== activeId && !compareOthers.has(d) && !compareRunning.current.has(d));
     for (const ds of selected) {
       compareRunning.current.add(ds);
-      runAnalysisAsync(ds, defaultSignalFor(ds), defaultSetupFor(ds), undefined, comparePanel(ds))
+      const meta = metaOf(ds, 'file');
+      runAnalysisAsync(ds, defaultSignalFor(meta), defaultSetupFor(meta), undefined, comparePanel(ds))
         .then((r) => setCompareOthers((m) => new Map(m).set(ds, r)))
         .catch(() => undefined)
         .finally(() => compareRunning.current.delete(ds));
@@ -603,10 +587,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   }, [workspace, datasets, compareIds, activeId, compareOthers]);
   const compareResults = useMemo(() => {
     if (workspace !== 'compare') return { results: [] as AnalysisResult[], panels: [] as string[] };
-    const selected = datasets.filter((d) => compareIds.includes(d.id));
     const results: AnalysisResult[] = [];
     const panels: string[] = [];
-    for (const ds of selected) {
+    for (const ds of datasets.filter((d) => compareIds.includes(d.id))) {
       const r = ds.id === activeId ? result : compareOthers.get(ds);
       if (!r) continue;
       results.push(r);
@@ -615,56 +598,47 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     return { results, panels };
   }, [workspace, datasets, compareIds, activeId, result, compareOthers]);
 
-  // P1a (D13): a dataset no longer listed is let go by the worker and the page core; E37: the page is told when the
-  // worker stops.
-  const listedRef = useRef<ParsedDataset[]>(datasets);
-  useEffect(() => {
-    const now = new Set(datasets);
-    for (const ds of listedRef.current) if (!now.has(ds)) dropDataset(ds);
-    listedRef.current = datasets;
-  }, [datasets]);
   // P1b (E37): when the worker stops, the datasets only it held are taken off the list and named in a notice with a
-  // way to open them again; the rest stay and run on the page.
+  // way to open them again; the rest stay and run on the page. The history starts again (its entries would name data
+  // that is gone).
   const [lost, setLost] = useState<{ files: string[]; sent: number } | null>(null);
   const reopenRef = useRef<HTMLInputElement>(null);
   // P2: also when the worker stops while idle (no job lost), which left a file only it held on the list, unusable.
   useEffect(() => onWorkerLost(() => {
-    const gone = datasetsRef.current.filter((d) => heldOnlyByWorker(d));
+    const gone = listNow().filter((d) => heldOnlyByWorker(d));
     if (gone.length === 0) return;
-    const goneSet = new Set(gone);
     setLost({ files: gone.filter((d) => !d.id.startsWith('handoff-')).map((d) => d.name), sent: gone.filter((d) => d.id.startsWith('handoff-')).length });
-    setDatasets((prev) => {
-      const next = prev.filter((d) => !goneSet.has(d));
-      return next.length > 0 ? next : [generateBuiltinPreset('adc-12bit')];
-    });
-    setCompareIds((prev) => prev.filter((id) => !gone.some((d) => d.id === id)));
-    const active = datasetsRef.current.find((d) => d.id === activeIdRef.current);
-    if (active && goneSet.has(active)) {
-      const rest = datasetsRef.current.filter((d) => !goneSet.has(d));
-      if (rest.length > 0) activateRef.current?.(rest[0]);
+    let doc = store.getState().history.present;
+    for (const d of gone) doc = applyDocAction(doc, { type: 'removeDataset', id: d.id });
+    if (doc.datasets.list.length === 0) {
+      const ds = generateBuiltinPreset('adc-12bit');
+      keep([ds]);
+      doc = applyDocAction(doc, { type: 'openDataset', meta: presetMeta(ds, 'adc-12bit') });
     }
-  }), []);
-  const activeIdRef = useRef(activeId);
-  activeIdRef.current = activeId;
-  const activateRef = useRef<((ds: ParsedDataset) => void) | null>(null);
-  activateRef.current = activateDataset;
+    dispatch({ type: 'load', doc });
+  }), [listNow, store, dispatch, keep]);
 
   const handleAddPresetToCompare = useCallback(
     (id: BuiltinPresetId) => {
-      const existing = datasets.find((d) => d.id === `preset-${id}`);
-      if (existing) {
-        setCompareIds((prev) => (prev.includes(existing.id) ? prev : [...prev, existing.id]));
+      const pid = `preset-${id}`;
+      const d = store.getState().history.present.datasets;
+      if (d.list.some((m) => m.id === pid)) {
+        if (!d.compareIds.includes(pid)) dispatch({ type: 'compare', ids: [...d.compareIds, pid] });
         return;
       }
-      const ds = generateBuiltinPreset(id);
-      setDatasets((prev) => [...prev, ds]);
-      setCompareIds((prev) => (prev.includes(ds.id) ? prev : [...prev, ds.id]));
+      // Added to Compare without becoming the analysed dataset: one entry (the list and Compare).
+      const ds = dataRef.current!.get(pid) ?? generateBuiltinPreset(id);
+      keep([ds]);
+      const meta = presetMeta(ds, id);
+      dispatch({ type: 'apply', doc: { datasets: { ...d, list: [...d.list, meta], compareIds: [...d.compareIds, pid] } }, label: { key: 'fft.undo.open', params: { name: meta.name } } });
     },
-    [datasets],
+    [store, dispatch, keep],
   );
 
+  const dismiss = t('fft.wait.dismiss');
   // data-* on the shell: the analysis shown, for the harness (O1d-1: a received record against the same file opened here).
   return (
+    <FftStoreContext.Provider value={store}>
     <div
       className={`${styles.shell} ${wideView ? styles.shellWide : ''}`}
       data-testid="fft-shell"
@@ -682,7 +656,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       data-n={result?.setup.n}
       data-estimator={result?.setup.estimator}
       data-window={result?.setup.window}
-      data-analysing={analysing ? '1' : '0'}
+      data-analysing={analysing || !ready ? '1' : '0'}
+      onPointerDownCapture={onPointerDownCapture}
     >
       {lost && (
         <div className={styles.receivedBanner} role="alert" data-testid="fft-worker-lost">
@@ -697,7 +672,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
             </button>
           )}{' '}
           <button type="button" className={styles.btn} onClick={() => setLost(null)}>
-            {t('fft.wait.dismiss')}
+            {dismiss}
           </button>
           <input
             ref={reopenRef}
@@ -716,7 +691,13 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           />
         </div>
       )}
-      {coherentFrom && activeDs && result && workspace === 'analyzer' && (
+      {sessionNote && <Note id="fft-session-note" text={sessionNote} onDismiss={() => setSessionNote(null)} dismiss={dismiss} />}
+      {linkNote && <Note id="fft-link-note" text={linkNote} onDismiss={() => setLinkNote(null)} dismiss={dismiss} />}
+      {notKept.length > 0 && (
+        <Note id="fft-not-kept" text={t('fft.session.notKept', { list: notKept.join(', ') })} onDismiss={() => setNotKept([])} dismiss={dismiss} />
+      )}
+      {storageFull && <Note id="fft-storage-full" text={t('fft.session.full')} onDismiss={() => setStorageFull(false)} dismiss={dismiss} />}
+      {coherentOpen && activeDs && result && workspace === 'analyzer' && (
         <CoherentSetup
           dataset={activeDs}
           signal={signal}
@@ -748,7 +729,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           <aside className={styles.sidebar}>
             <DataPanel
               datasets={datasets}
-              activeId={activeId}
+              activeId={activeId ?? ''}
               compareIds={compareIds}
               signal={signal}
               activePresetId={activePresetId}
@@ -760,7 +741,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               onUploadFiles={handleUploadFiles}
               onPasteText={handlePasteText}
               onLoadPreset={handleLoadPreset}
-              onChangeSignal={setSignal}
+              onChangeSignal={changeSignal}
             />
             <SetupPanel
               setup={setup}
@@ -779,44 +760,15 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           <main className={styles.mainColumn}>
             {result ? (
               <>
-            <PlotStage
-              columnsRef={plotColsRef}
-              result={result}
-              plotTab={plotTab}
-              yUnit={yUnit}
-              scale={scale}
-              onChangeScale={setScale}
-              xScale={xScale}
-              plotTheme={plotTheme}
-              showMarkers={showMarkers}
-              showIdealFloor={showIdealFloor}
-              showNoiseFloor={showNoiseFloor}
-              onChangePlotTab={setPlotTab}
-              onChangeYUnit={setYUnit}
-              onChangeXScale={setXScale}
-              onChangePlotTheme={setPlotTheme}
-              onToggleMarkers={() => setShowMarkers((v) => !v)}
-              onToggleIdealFloor={() => setShowIdealFloor((v) => !v)}
-              onToggleNoiseFloor={() => setShowNoiseFloor((v) => !v)}
-              windowView={windowView}
-              windowCompare={windowCompare}
-              windowed={windowed}
-              windowAtF0={windowAtF0}
-              onChangeWindowView={setWindowView}
-              onChangeWindowCompare={setWindowCompare}
-              onToggleWindowed={() => setWindowed((v) => !v)}
-              onToggleWindowAtF0={() => setWindowAtF0((v) => !v)}
-              references={references}
-              onOpenCoherent={openCoherent}
-            />
-            <ResultsAndChecks
-              result={result}
-              savedPresets={savedPresets}
-              onCopySettingsLink={handleCopySettingsLink}
-              onSaveUserPreset={handleSaveUserPreset}
-              onLoadUserPreset={handleLoadUserPreset}
-              onDeleteUserPreset={handleDeleteUserPreset}
-            />
+                <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} onOpenCoherent={openCoherent} />
+                <ResultsAndChecks
+                  result={result}
+                  savedPresets={savedPresets}
+                  onCopySettingsLink={handleCopySettingsLink}
+                  onSaveUserPreset={handleSaveUserPreset}
+                  onLoadUserPreset={handleLoadUserPreset}
+                  onDeleteUserPreset={handleDeleteUserPreset}
+                />
               </>
             ) : (
               <div className={styles.card} style={{ minHeight: 480, display: 'grid', placeItems: 'center' }} aria-busy="true" data-testid="fft-first">
@@ -828,15 +780,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       )}
 
       {workspace === 'compare' && (
-        <CompareWorkspace
-          results={compareResults.results}
-          panels={compareResults.panels}
-          yUnit={yUnit}
-          xScale={xScale}
-          plotTheme={plotTheme}
-          onChangeXScale={setXScale}
-          onAddPresetToCompare={handleAddPresetToCompare}
-        />
+        <CompareSlot store={store} results={compareResults.results} panels={compareResults.panels} onAdd={handleAddPresetToCompare} />
       )}
 
       {workspace === 'examples' && (
@@ -862,5 +806,6 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
       {workspace === 'theory' && <TheoryWorkspace references={references} />}
     </div>
+    </FftStoreContext.Provider>
   );
 }

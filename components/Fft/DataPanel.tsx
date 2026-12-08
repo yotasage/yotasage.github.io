@@ -30,6 +30,35 @@ export interface DataPanelProps {
   onChangeSignal: (next: SignalDef) => void;
 }
 
+/**
+ * U1b: a number field that commits on Enter or blur (one undo entry per commit, D19), Escape going back to the value
+ * in use; a value that is not a finite number (or not accepted) is dropped on commit.
+ */
+function DraftNumber({ id, value, accept, onCommit }: { id: string; value: number; accept?: (v: number) => boolean; onCommit: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    const v = Number(draft);
+    if (draft.trim() !== '' && Number.isFinite(v) && (!accept || accept(v)) && v !== value) onCommit(v);
+  };
+  return (
+    <input
+      id={id}
+      type="number"
+      step="any"
+      className={styles.input}
+      value={draft ?? String(value)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        else if (e.key === 'Escape') setDraft(null);
+      }}
+    />
+  );
+}
+
 export default function DataPanel({
   datasets,
   activeId,
@@ -357,16 +386,11 @@ export default function DataPanel({
               <label className={styles.label} htmlFor="fft-gain">
                 {t('fft.data.gain')}
               </label>
-              <input
+              <DraftNumber
                 id="fft-gain"
-                type="number"
-                step="any"
-                className={styles.input}
                 value={signal.gain}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v !== 0) onChangeSignal({ ...signal, gain: v });
-                }}
+                accept={(v) => v !== 0}
+                onCommit={(v) => onChangeSignal({ ...signal, gain: v })}
               />
             </div>
 
@@ -374,17 +398,7 @@ export default function DataPanel({
               <label className={styles.label} htmlFor="fft-offset">
                 {t('fft.data.offset')}
               </label>
-              <input
-                id="fft-offset"
-                type="number"
-                step="any"
-                className={styles.input}
-                value={signal.offset}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) onChangeSignal({ ...signal, offset: v });
-                }}
-              />
+              <DraftNumber id="fft-offset" value={signal.offset} onCommit={(v) => onChangeSignal({ ...signal, offset: v })} />
             </div>
           </div>
         </div>

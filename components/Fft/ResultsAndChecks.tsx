@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { KatexSpan } from './lazy';
+import { usePanel } from './fftStore';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
@@ -14,7 +15,8 @@ import styles from '../../styles/Fft.module.css';
 export interface ResultsAndChecksProps {
   result: AnalysisResult;
   savedPresets: SavedUserPreset[];
-  onCopySettingsLink: () => Promise<boolean>;
+  /** U1b: the link copied, and what did not fit in it (`dropped`, said on the button). */
+  onCopySettingsLink: () => Promise<{ ok: boolean; dropped: string[] }>;
   onSaveUserPreset: (name: string) => void;
   onLoadUserPreset: (preset: SavedUserPreset) => void;
   onDeleteUserPreset: (id: string) => void;
@@ -46,16 +48,22 @@ export default function ResultsAndChecks({
 }: ResultsAndChecksProps) {
   const { t } = useI18n();
   const [infoMetric, setInfoMetric] = useState<MetricValue | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  const harmonicsPanel = usePanel('results.harmonics');
+  const spursPanel = usePanel('results.spurs');
   const [presetName, setPresetName] = useState('');
 
   const safeSlug = result.datasetName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
 
   const handleCopyLink = async () => {
-    const ok = await onCopySettingsLink();
+    const { ok, dropped } = await onCopySettingsLink();
     if (ok) {
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
+      setCopiedLink(
+        dropped.length > 0
+          ? t('fft.results.linkCopiedWithout', { parts: dropped.map((d) => t(`fft.link.part.${d}`)).join(', ') })
+          : t('fft.results.linkCopied'),
+      );
+      window.setTimeout(() => setCopiedLink(null), dropped.length > 0 ? 4000 : 2000);
     }
   };
 
@@ -117,7 +125,7 @@ export default function ResultsAndChecks({
               className={`${styles.btn} ${styles.btnSmall}`}
               onClick={handleCopyLink}
             >
-              {copiedLink ? t('fft.results.linkCopied') : t('fft.results.copyLink')}
+              {copiedLink ?? t('fft.results.copyLink')}
             </button>
           </div>
         </div>
@@ -248,7 +256,7 @@ export default function ResultsAndChecks({
           </div>
         )}
 
-        <details className={styles.detailsBox}>
+        <details className={styles.detailsBox} open={harmonicsPanel.open} onToggle={harmonicsPanel.onToggle}>
           <summary className={styles.detailsSummary}>
             {t('fft.results.harmonicsTitle')} ({result.harmonics.length})
           </summary>
@@ -281,7 +289,7 @@ export default function ResultsAndChecks({
         </details>
 
         {result.topSpurs.length > 0 && (
-          <details className={styles.detailsBox}>
+          <details className={styles.detailsBox} open={spursPanel.open} onToggle={spursPanel.onToggle}>
             <summary className={styles.detailsSummary}>
               {t('fft.results.spursTitle')} ({result.topSpurs.length})
             </summary>

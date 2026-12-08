@@ -7,7 +7,7 @@
 //
 // Areas: `window` and `coherent` (moved from the plotter harness), `waits` (the FFT tool's read and Welch waits, from
 // the plotter's ui-waits3.mjs), `today` (today's known failures as XFAIL with their finding, and the plotter's Send
-// to FFT). Later steps add areas: a `ui-<area>.mjs` exporting `run<Area>(browser, base)`, listed in AREAS.
+// to FFT), `files`, `undo` (U1b: undo, redo and the session restored on reload). Later steps add areas: a `ui-<area>.mjs` exporting `run<Area>(browser, base)`, listed in AREAS.
 
 import { check, launchBrowser, note, printUiTable, ROUTE, session, startSite } from './ui-lib.mjs';
 import { runWindow } from './ui-window.mjs';
@@ -15,8 +15,9 @@ import { runCoherent } from './ui-coherent.mjs';
 import { runWaits } from './ui-waits.mjs';
 import { runToday } from './ui-today.mjs';
 import { runFiles } from './ui-files.mjs';
+import { runUndo } from './ui-undo.mjs';
 
-const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles };
+const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo };
 
 const args = process.argv.slice(2);
 const given = args.find((a) => !a.startsWith('--'));

@@ -100,7 +100,7 @@ async function keepWindow(browser, base) {
   }
 }
 
-/** P25 (U1a, X1): the window and the plot tab survive a reload. */
+/** P25 (fixed in U1b): the window and the plot tab survive a reload. */
 async function reload(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
@@ -113,7 +113,7 @@ async function reload(browser, base) {
     const d = await idle(page, 30_000);
     const p = await plot(page);
     check(A, 'the window (Blackman-Harris) and the plot tab (Window) survive a reload', d && d.window === 'blackman-harris' && p?.tab === 'window',
-      `after the reload: window ${d && d.window}, tab ${p?.tab}`, 'P25');
+      `after the reload: window ${d && d.window}, tab ${p?.tab}`);
   } finally {
     await closeArea(A, context, page);
   }

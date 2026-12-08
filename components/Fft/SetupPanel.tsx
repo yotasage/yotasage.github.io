@@ -15,10 +15,10 @@ import { formatSi, MAX_FFT_N } from '../../lib/fft/metrics/analyze';
 import { plannedLength } from '../../lib/fft/metrics/record';
 import styles from '../../styles/Fft.module.css';
 
-/** D18: a value the data set (fs, N) and the visitor's own one before it, for the chip's way back. */
-export interface FollowedValue {
-  own: number;
-}
+/** D18: a value the data set (fs, N) and the visitor's own one before it, for the chip's way back (lib/fft/state/doc.ts). */
+export type { FollowedValue } from '../../lib/fft/state/doc';
+import type { FollowedValue } from '../../lib/fft/state/doc';
+import { usePanel } from './fftStore';
 
 export interface SetupPanelProps {
   setup: Setup;
@@ -202,6 +202,7 @@ export default function SetupPanel({
   onDismissPresetNote,
 }: SetupPanelProps) {
   const { t } = useI18n();
+  const conventionsPanel = usePanel('setup.conventions');
 
   const patch = (partial: Partial<Setup>) => onChange({ ...setup, ...partial });
   const patchConv = (partial: Partial<Setup['conventions']>) =>
@@ -606,7 +607,7 @@ export default function SetupPanel({
         )}
       </div>
 
-      <details className={styles.detailsBox}>
+      <details className={styles.detailsBox} open={conventionsPanel.open} onToggle={conventionsPanel.onToggle}>
         <summary className={styles.detailsSummary}>{t('fft.setup.conventions')}</summary>
         <div className={styles.detailsBody}>
           <div className={styles.formGrid}>

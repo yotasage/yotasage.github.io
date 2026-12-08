@@ -52,8 +52,12 @@ export type DocAction =
   | { type: 'plot'; patch: Partial<PlotChoices>; label?: HistoryLabel }
   | { type: 'markers'; markers: Marker[]; label?: HistoryLabel }
   | { type: 'cursors'; cursors: Cursor[]; label?: HistoryLabel }
-  /** D18: adds (or replaces by id) a dataset and makes it active; the visitor's setup is carried, fs and N follow. */
-  | { type: 'openDataset'; meta: DatasetMeta; label?: HistoryLabel }
+  /**
+   * D18: adds (or replaces by id) a dataset and makes it active; the visitor's setup is carried, fs and N follow. New
+   * ids join Compare. U1b: `more` are opened with it (several files at once, `meta` active), `drop` are taken out in
+   * the same entry (received traces over the byte budget).
+   */
+  | { type: 'openDataset'; meta: DatasetMeta; more?: DatasetMeta[]; drop?: string[]; label?: HistoryLabel }
   | { type: 'selectDataset'; id: string; label?: HistoryLabel }
   /** Removing the active dataset activates the last one left, carried as on choosing it. */
   | { type: 'removeDataset'; id: string; label?: HistoryLabel }
@@ -66,8 +70,11 @@ export type DocAction =
 export type HistoryAction =
   | { type: 'undo' }
   | { type: 'redo' }
-  /** Pointer-down on a draggable item: doc actions until `commit` replace the present; `commit` adds one entry. */
-  | { type: 'begin'; label: HistoryLabel }
+  /**
+   * Pointer-down on a draggable item: doc actions until `commit` replace the present; `commit` adds one entry. Without
+   * a label (U1b: a slider) the entry is labelled from what changed when it is committed.
+   */
+  | { type: 'begin'; label?: HistoryLabel }
   | { type: 'commit' }
   /** Escape during a drag: back to the state at `begin`, no entry. */
   | { type: 'cancel' };
@@ -146,11 +153,21 @@ export function applyDocAction(doc: FftDoc, a: DocAction): FftDoc {
     case 'cursors':
       return { ...doc, cursors: a.cursors.slice() };
     case 'openDataset': {
-      const at = doc.datasets.list.findIndex((m) => m.id === a.meta.id);
-      const list = doc.datasets.list.slice();
-      if (at >= 0) list[at] = a.meta;
-      else list.push(a.meta);
-      return activate(doc, a.meta, list, doc.datasets.compareIds);
+      const drop = new Set(a.drop ?? []);
+      let list = doc.datasets.list.slice();
+      let compareIds = doc.datasets.compareIds;
+      for (const meta of [a.meta, ...(a.more ?? [])]) {
+        drop.delete(meta.id);
+        const at = list.findIndex((m) => m.id === meta.id);
+        if (at >= 0) list[at] = meta;
+        else list.push(meta);
+        if (!compareIds.includes(meta.id)) compareIds = [...compareIds, meta.id];
+      }
+      if (drop.size) {
+        list = list.filter((m) => !drop.has(m.id));
+        compareIds = compareIds.filter((id) => !drop.has(id));
+      }
+      return activate(doc, a.meta, list, compareIds);
     }
     case 'selectDataset': {
       if (a.id === doc.datasets.activeId) return doc;
@@ -193,6 +210,9 @@ export function isDocAction(a: FftAction): a is DocAction {
 
 // ---- Reducer -------------------------------------------------------------------------------------------------
 
+/** A gesture begun without a label: worded as "Edit" while it runs, from its change when committed. */
+const DESCRIBE_ON_COMMIT: HistoryLabel = Object.freeze({ key: 'fft.undo.edit' });
+
 export function reduceFft(state: FftState, action: FftAction): FftState {
   if (isDocAction(action)) {
     const h = state.history;
@@ -211,10 +231,14 @@ export function reduceFft(state: FftState, action: FftAction): FftState {
       return stack === state.history ? state : { ...state, history: stack };
     }
     case 'begin':
-      return { ...state, history: beginGesture(state.history, action.label) };
+      return { ...state, history: beginGesture(state.history, action.label ?? DESCRIBE_ON_COMMIT) };
     case 'commit': {
-      const history = commitGesture(state.history);
-      return history === state.history ? state : { ...state, history };
+      const h = state.history;
+      const g = h.gesture;
+      const labelled = g && g.label === DESCRIBE_ON_COMMIT ? { ...h, gesture: { ...g, label: describeEdit(g.base, h.present) } } : h;
+      const history = commitGesture(labelled);
+      if (history === labelled) return state;
+      return { ...state, history };
     }
     case 'cancel': {
       const history = cancelGesture(state.history);

@@ -1,5 +1,5 @@
 // Headline KPI strip + interactive Matplotlib-look plot stage + figure export bar.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
 import type { BibEntry } from '../../lib/bibtex';
@@ -62,6 +62,8 @@ export interface PlotStageProps {
   references: BibEntry[];
   /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
   onOpenCoherent?: () => void;
+  /** U1b: the Undo and Redo buttons at the end of the toolbar (U1c moves them to the studio's toolbar). */
+  toolbarEnd?: ReactNode;
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -104,6 +106,7 @@ export default function PlotStage({
   references,
   onOpenCoherent,
   columnsRef,
+  toolbarEnd,
 }: PlotStageProps) {
   const { t } = useI18n();
   const coherenceText = result.tone.isCoherent
@@ -455,6 +458,7 @@ export default function PlotStage({
                 </label>
               </>
             )}
+            {toolbarEnd}
           </div>
         </div>
 

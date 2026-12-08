@@ -181,6 +181,29 @@ describe('undo history (D20)', () => {
     assert.deepEqual([...referencedDatasetIds(s.history)], ['b'], 'a loaded session starts a new history');
   });
 
+  it('opens several datasets and drops others in one entry; new ones join Compare (U1b)', () => {
+    let s = createFftState();
+    s = reduceFft(s, { type: 'openDataset', meta: META_A });
+    const before = s.history.past.length;
+    s = reduceFft(s, { type: 'openDataset', meta: META_B, more: [{ ...META_A, id: 'c', name: 'c.csv' }], drop: ['a'] });
+    assert.equal(s.history.past.length, before + 1);
+    const d = s.history.present.datasets;
+    assert.deepEqual(d.list.map((m) => m.id), ['b', 'c']);
+    assert.equal(d.activeId, 'b');
+    assert.deepEqual(d.compareIds, ['b', 'c']);
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.open', params: { name: 'b.csv' } });
+  });
+
+  it('labels a gesture begun without a label from its change when committed (U1b sliders)', () => {
+    let s = createFftState();
+    s = reduceFft(s, { type: 'begin' });
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.edit' });
+    for (const b of [3, 6, 9.5]) s = reduceFft(s, { type: 'setup', patch: { window: 'kaiser', windowParams: { ...s.history.present.setup.windowParams, kaiserBeta: b } } });
+    s = reduceFft(s, { type: 'commit' });
+    assert.equal(s.history.past.length, 1, 'one entry for the whole drag');
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.setup', params: { field: 'window', from: 'auto', to: 'kaiser β 9.5' } });
+  });
+
   it('the store tells its subscribers only of changes', () => {
     const store = createFftStore();
     let calls = 0;

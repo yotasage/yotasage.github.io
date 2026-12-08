@@ -1,0 +1,159 @@
+// U1b: the FFT page's binding to its store (lib/fft/state/store.ts): one store per page in a context, hooks that read
+// a slice (a component re-renders only when its slice changes), the undo labels worded, the Undo and Redo buttons and
+// the open state of a panel kept in the store's ui.
+import { createContext, useCallback, useContext, useEffect, useRef, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
+import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
+import type { HistoryLabel } from '../../lib/fft/state/history';
+import { selectRedoLabel, selectUndoLabel, type FftAction, type FftState, type FftStore } from '../../lib/fft/state/store';
+import { useFftStore } from '../../lib/fft/state/useFftStore';
+import { hasTranslationKey, useI18n, type TFunc } from '../../lib/ui/i18n';
+import styles from '../../styles/Fft.module.css';
+
+export const FftStoreContext = createContext<FftStore | null>(null);
+
+export function useStore(): FftStore {
+  const store = useContext(FftStoreContext);
+  if (!store) throw new Error('FftStoreContext is not provided');
+  return store;
+}
+
+/** A slice of the store's state; `selector` must return a stable value (a slice of the state, not a new object). */
+export function useFft<T>(selector: (s: FftState) => T): T {
+  return useFftStore(useStore(), selector);
+}
+
+export function useFftDispatch(): (action: FftAction) => void {
+  const store = useStore();
+  return store.dispatch;
+}
+
+const panelsOf = (s: FftState) => s.ui.panels;
+
+/** A `<details>` kept open or closed in the store's ui (outside undo, restored with the session). */
+export function usePanel(id: string, initial = false): { open: boolean; onToggle: (e: SyntheticEvent<HTMLDetailsElement>) => void } {
+  const store = useStore();
+  const open = useFftStore(store, panelsOf)[id] ?? initial;
+  const onToggle = useCallback(
+    (e: SyntheticEvent<HTMLDetailsElement>) => {
+      const now = e.currentTarget.open;
+      const panels = store.getState().ui.panels;
+      if ((panels[id] ?? initial) !== now) store.dispatch({ type: 'ui', patch: { panels: { ...panels, [id]: now } } });
+    },
+    [store, id, initial],
+  );
+  return { open, onToggle };
+}
+
+/** A field's name in a label: its own word when there is one, else the field as it is. */
+function fieldText(field: string, t: TFunc): string {
+  const key = `fft.undo.f.${field}`;
+  return hasTranslationKey(key) ? t(key) : field;
+}
+
+/** A value in a label: windows by their catalogue name ("kaiser β 14" → "Kaiser β 14"), on and off worded. */
+function valueText(field: string, v: string | number | undefined, t: TFunc): string {
+  if (v === undefined) return '—';
+  if (v === 'on') return t('fft.undo.on');
+  if (v === 'off') return t('fft.undo.off');
+  if ((field === 'window' || field === 'windowCompare') && typeof v === 'string') {
+    const [kind, ...rest] = v.split(' ');
+    if (kind === 'auto') return 'Auto';
+    const label = WINDOW_CATALOGUE.find((w) => w.id === kind)?.label ?? kind;
+    // "Kaiser (β)" with its value reads "Kaiser β 14".
+    return [rest.length ? label.replace(/\s*\([^)]*\)$/, '') : label, ...rest].join(' ');
+  }
+  return String(v);
+}
+
+/** An undo entry's label in the page's language ("Window: Hann → Kaiser β 14"). */
+export function undoText(label: HistoryLabel, t: TFunc): string {
+  const p = label.params ?? {};
+  const field = String(p.field ?? '');
+  if (/^fft\.undo\.(setup|signal|plot)$/.test(label.key)) {
+    return t(label.key, { field: fieldText(field, t), from: valueText(field, p.from, t), to: valueText(field, p.to, t) });
+  }
+  if (/^fft\.undo\.(setup|signal|plot)Many$/.test(label.key)) return t(label.key, { count: p.count ?? 0, field: fieldText(field, t) });
+  return hasTranslationKey(label.key) ? t(label.key, p) : t('fft.undo.edit');
+}
+
+/** Whether Ctrl+Z belongs to the focused element (a field the keyboard types into keeps its own text undo). */
+export function isTextEntry(el: EventTarget | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  return ['text', 'search', 'number', 'email', 'url', 'tel', 'password', ''].includes((el as HTMLInputElement).type);
+}
+
+/** Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on the page (not while `blocked`, a modal gesture, or typing in a field). */
+export function useUndoKeys(store: FftStore, blocked: { current: boolean }): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const undo = k === 'z' && !e.shiftKey;
+      const redo = (k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey);
+      if ((!undo && !redo) || isTextEntry(e.target) || blocked.current) return;
+      e.preventDefault();
+      store.dispatch({ type: undo ? 'undo' : 'redo' });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [store, blocked]);
+}
+
+/** A slider's drag as one gesture: one entry, labelled from its change when released (the shell's capture handler). */
+export function useSliderGestures(store: FftStore, blocked: { current: boolean }): (e: ReactPointerEvent) => void {
+  const sliding = useRef(false);
+  return useCallback((e: ReactPointerEvent) => {
+    const el = e.target;
+    if (blocked.current || sliding.current || !(el instanceof HTMLInputElement) || el.type !== 'range') return;
+    sliding.current = true;
+    store.dispatch({ type: 'begin' });
+    const end = () => {
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      sliding.current = false;
+      store.dispatch({ type: 'commit' });
+    };
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+  }, [store, blocked]);
+}
+
+/** The Undo and Redo buttons, each with its entry's label in the tooltip (ux.md §3; U1c moves them to the toolbar). */
+export function UndoRedo() {
+  const { t } = useI18n();
+  const store = useStore();
+  const undo = useFftStore(store, selectUndoLabel);
+  const redo = useFftStore(store, selectRedoLabel);
+  const undoTitle = undo ? t('fft.undo.button', { label: undoText(undo, t) }) : t('fft.undo.nothing');
+  const redoTitle = redo ? t('fft.redo.button', { label: undoText(redo, t) }) : t('fft.redo.nothing');
+  return (
+    <>
+      <button
+        type="button"
+        className={`${styles.btn} ${styles.btnSmall}`}
+        disabled={!undo}
+        title={undoTitle}
+        aria-label={undoTitle}
+        aria-keyshortcuts="Control+Z"
+        data-testid="fft-undo"
+        onClick={() => store.dispatch({ type: 'undo' })}
+      >
+        ↶ {t('fft.undo.undo')}
+      </button>
+      <button
+        type="button"
+        className={`${styles.btn} ${styles.btnSmall}`}
+        disabled={!redo}
+        title={redoTitle}
+        aria-label={redoTitle}
+        aria-keyshortcuts="Control+Shift+Z Control+Y"
+        data-testid="fft-redo"
+        onClick={() => store.dispatch({ type: 'redo' })}
+      >
+        ↷ {t('fft.undo.redo')}
+      </button>
+    </>
+  );
+}

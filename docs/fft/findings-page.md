@@ -58,8 +58,8 @@ folder only; S2 makes the matrix in the repo's harness.
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P25 | Nothing survives a reload: window, plot tab, N and the opened files return to their defaults; the hash is written only by "Copy settings link" | Measured | `FftTool.tsx:404-421` | U1b, X1 |
-| P26 | No undo or redo anywhere; "Snap to integer cycles", typing, a preset or a file change the analysis for good; only the Coherent setup panel has Cancel | Verified | no "undo" in `components/Fft/` | U1b |
+| P25 | Nothing survives a reload: window, plot tab, N and the opened files return to their defaults; the hash is written only by "Copy settings link" | Measured; **Fixed (U1b)**: the session (setup, signal, plot choices, datasets, workspace, open panels) is saved 500 ms after a change and restored on reload, files the page holds come back from IndexedDB, a file only the worker holds is named once as not kept; `today`'s reload row and `undo`'s reload row pass | `FftTool.tsx:404-421` | U1b, X1 |
+| P26 | No undo or redo anywhere; "Snap to integer cycles", typing, a preset or a file change the analysis for good; only the Coherent setup panel has Cancel | Verified; **Fixed (U1b)**: every edit is one labelled entry (fields on commit, a slider's drag, Snap, a saved setup, a link, Coherent setup's Done; Cancel adds none), Undo and Redo buttons with the label in the tooltip, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y | no "undo" in `components/Fft/` | U1b |
 | P27 | The settings link carries the setup, Y unit, X scale and theme but not the dataset or preset, signal mode, columns, gain, offset or plot tab, so a shared link reproduces another analysis | Verified | `FftTool.tsx:404-411`; `settings.ts:43-50` | X2 |
 | P28 | Long records switch to Welch on their own (with the estimator select as the way back), but the choice is undone on every dataset switch; Window "Auto" resolves silently, its result only in the option's text | Verified | `FftTool.tsx:67-84`; `SetupPanel.tsx:163-165` | X2 (D17) |
 
@@ -101,10 +101,10 @@ folder only; S2 makes the matrix in the repo's harness.
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified | `FftTool.tsx:89-118, 560-588` | U1b |
+| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified; **Fixed (U1b)**: the document lives in the store; the plot choices are read only by `PlotSlot`/`CompareSlot` (components/Fft/slots.tsx), the panels' open state by `usePanel`, the undo labels by `UndoRedo`; FftTool reads setup, signal and datasets (the split into consumers is U1c) | `FftTool.tsx:89-118, 560-588` | U1b |
 | P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified | `wc -c` | U1c, U2b, U6 |
 | P50 | Inline styles and one-off sizes, native `<select>`s instead of shared controls | Verified | `SetupPanel.tsx:89, 130`; `PlotStage.tsx:289-320`; `CompareWorkspace.tsx:98` | U4 |
-| P51 | `TheoryWorkspace` builds a new `Bibliography` on every render; `CompareWorkspace` lays the plot out again on every render; the hash is written by `replaceState` but read only on mount | Verified | `TheoryWorkspace.tsx:14`; `CompareWorkspace.tsx:69-81`; `FftTool.tsx:413` | U1a, X2 |
+| P51 | `TheoryWorkspace` builds a new `Bibliography` on every render; `CompareWorkspace` lays the plot out again on every render; the hash is written by `replaceState` but read only on mount | Verified; the hash **Fixed (U1b)**: "Copy settings link" only copies (v2), a `#s=` link is read once on load as one undo entry and then taken off the address; the Theory and Compare re-renders remain (X2) | `TheoryWorkspace.tsx:14`; `CompareWorkspace.tsx:69-81`; `FftTool.tsx:413` | U1a, X2 |
 
 ## 10. Seen in the screenshot matrix (S2a)
 
