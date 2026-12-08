@@ -15,6 +15,7 @@ decisions.md.
 | B-SETTING | Change a later-stage setting (line kind, combine runs, code start) at 141 k readings | results redrawn ≤ 100 ms |
 | B-REDETECT | Change a detection setting at 141 k readings | ≤ 300 ms |
 | B-PAN | Pan or zoom the overview at 10 M samples | p95 frame ≤ 16 ms |
+| B-SWEEP | First build of a pair's differential sweep (`pair:diff`, V2a, D34) at 10 M readings per side | ≤ 300 ms (V2a: 142 ms; 152 ms making the common mode too; 112 ms for its first overview's pyramid; the owner's pair 4.7 ms) |
 | B-JS | The page's first-load JavaScript (gzip, page chunk and its imports beyond the site's shared chunks) | ≤ 120 kB; the worker, exports and theory load on first use |
 
 ## Fixtures

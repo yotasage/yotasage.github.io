@@ -48,7 +48,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -207,6 +207,10 @@ await checkLevels({ build, ok, ownerViews });
 // ── 5. Pairs and clocks (L3b) ──────────────────────────────────────────────────────────────────────────────────────
 const { checkPairs } = await import('./check-pairs.mjs');
 await checkPairs({ build, ok, ownerViews });
+
+// ── 5b. The differential sweep (V2a) ──────────────────────────────────────────────────────────────────────────────
+const { checkSweep } = await import('./check-sweep.mjs');
+await checkSweep({ build, ok, ownerViews, perf: process.argv.includes('--perf') });
 
 // ── 6. Linearity (L4a) ─────────────────────────────────────────────────────────────────────────────────────────────
 const { checkLinearity } = await import('./check-linearity.mjs');

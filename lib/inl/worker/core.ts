@@ -32,7 +32,6 @@ import { groupParts, joinLog, joinLogs, movePart, readPart, splitLog } from '../
 import type { PairResult, PairSettings } from '../pairTypes';
 import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
-import { overviewLane } from '../overview';
 import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
 import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
@@ -43,6 +42,7 @@ import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
   type LogSettings, type LogsPayload, type PairAnalysis, type PartInfo, type ProgressUnit, type StageName, type StageStats,
 } from './protocol';
+import { OverviewServer } from './coreOverview';
 
 /** The request was cancelled (between two slices). */
 export class InlCancelled extends Error {
@@ -389,14 +389,17 @@ export class InlCore {
     return this.logs;
   }
 
-  /**
-   * L6b: the overview of each requested log over [fromMs, toMs) on the reference clock in `width` columns. The log's
-   * joined view is the group stage's (kept under the same key, so a later analysis finds it); the pyramid is built
-   * on the first request and kept with the view's values.
-   */
+  /** L6b: the overview of each lane (a log, or V2a's pair sweep; coreOverview.ts). */
   overview(req: { fromMs: number; toMs: number; width: number; lanes: ReadonlyArray<{ log: string; clock: LogClock | null }> }): OverviewPayload {
-    return { lanes: req.lanes.map((spec) => overviewLane(this.groupView(this.logOf(spec.log)), spec.clock, req.fromMs, req.toMs, req.width)) };
+    return this.ov.overview(req);
   }
+
+  readonly ov = new OverviewServer({
+    logOf: (id) => this.logOf(id),
+    groupView: (log) => this.groupView(log),
+    pairResult: (p, n) => (this.cache.get(`pairs:${p.id}\u0000${n.id}`)?.value as PairResult | undefined) ?? null,
+    fail: (code, message) => new InlError(code, message),
+  }, () => this.now());
 
   private logOf(id: string): Log {
     const log = this.logs.find((l) => l.id === id);
@@ -470,6 +473,7 @@ export class InlCore {
     }
     this.edits = kept;
     this.logs = logs;
+    this.ov.prune(logs);
     // Results of logs that are gone are dropped; the others stay under their keys.
     const ids = new Set(logs.map((l) => l.id));
     for (const slot of [...this.cache.keys()]) {
