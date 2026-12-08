@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { binAt, codeAt, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
+import { binAt, codeAt, limitOf, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
 import { COMPARE_KINDS, type CompareKind } from '../../lib/inl/chart/compare';
 import { useI18n } from '../../lib/ui/i18n';
 import CompareBox, { useCompare } from './CompareBox';
@@ -16,6 +16,7 @@ import { chartTheme, type LaneMeta } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
+import { limitsOf } from './stageEdit';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 
@@ -38,9 +39,11 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const [one, setOne] = useState(false);
   const [diffView, setDiffView] = useState(false);
   const [side, setSide] = useState(false);
-  const guidesMemo = useMemo(() => ({ half, one }), [half, one]);
+  // L8c: the typed limits (undoable stage settings) are drawn with the guides.
+  const limits = limitsOf(x.edit.stages);
+  const guidesMemo = useMemo(() => ({ half, one, inlLimit: limits.inl, dnlLimit: limits.dnl }), [half, one, limits.inl, limits.dnl]);
   // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
-  const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' ? !!source?.lin : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
+  const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
   const kind: ResultsKind | CompareKind = (COMPARE_KINDS as readonly string[]).includes(chosenKind) && !offered.includes(chosenKind as CompareKind) ? 'inl' : chosenKind;
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
   const cmp = useCompare(compareKind, sources, source, x, metas, interval, pick?.code ?? null);
@@ -76,7 +79,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     cv.height = Math.round(size.h * dpr);
     const ctx = cv.getContext('2d');
     if (!ctx) return;
-    const guides = { half, one };
+    const guides = guidesMemo;
     const L = resultsLayout(rkind, size.w, size.h, series, guides);
     layoutRef.current = L;
     const words = {
@@ -89,6 +92,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     const d = el.dataset;
     d.marks = String(c.marks);
     d.gaps = String(c.gaps);
+    d.limit = String(limitOf(guides, rkind));
     d.items = String(c.list.items.length);
     d.plotX = String(L.plotX);
     d.plotW = String(L.plotW);
@@ -97,7 +101,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     d.y0 = String(L.y0);
     d.y1 = String(L.y1);
     d.lsbTicks = c.lsbTicks.join('|');
-  }, [series, rkind, compareKind, half, one, pickCode, hoverCode, size, source, t]);
+  }, [series, rkind, compareKind, guidesMemo, pickCode, hoverCode, size, source, t]);
 
   if (!source || !series) return null;
   const at = (e: { clientX: number; clientY: number }) => {
@@ -197,7 +201,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         {kind === 'pair' && (
           <label className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>
         )}
-        {kind !== 'transfer' && kind !== 'drift' && !(kind === 'runs' && diffView) && (
+        {kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !(kind === 'runs' && diffView) && (
           <>
             <label className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>
             <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => setOne(e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>

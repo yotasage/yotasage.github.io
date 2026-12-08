@@ -1,12 +1,16 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (45 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (49 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL273 | INL & DNL analyser | Limits from a datasheet as more than one ± number: per code range, in % FS or as a curve, and a choice of checking the value alone or its interval | 2026-12-08, step L8c: one INL and one DNL limit in LSB, a code passes only when its whole 95 % interval is inside |
+| BL272 | INL & DNL analyser | Noise of the pair's differential and common mode (each matched visit's σ of P − N and (P + N)/2 against level), and the 1/f part per code (the batch-means ratio) on the Noise tab | 2026-12-08, step L8c: Noise shows P's and N's visits for the pair |
+| BL271 | INL & DNL analyser | Up/down: bars on up − down (from the runs' own spread per direction), and a choice to keep the offset between directions (now each run's offset and gain are removed, so a pure offset between up and down counts as drift) | 2026-12-08, step L8c: the owner's logs all go one way; a synth up/down shows the difference without bars |
+| BL270 | INL & DNL analyser | The core's normalised combination (D9) fits each run once onto the levels pooled over the visits, which a partial run's offset bends; iterate (fit onto the normalised pool until it settles) so the normalised pool is free of it, and check the D23 bars after | 2026-12-08, step L8c: on a synth with a partial run 0.8 mV off, the normalised pool keeps a 0.05 LSB bend; the Runs overlay shows it |
 | BL269 | INL & DNL analyser | The Runs map's diverging scale in the dark and High Contrast looks (its middle is a fixed light colour now), with a choice of a fixed scale (±0.01 LSB) so two sources' maps compare | 2026-12-08, step L8b: the scale runs to each map's own largest difference |
 | BL268 | INL & DNL analyser | Drift: a click on a visit picks it (and Show in overview), several codes at once, and the visit's readings drawn as a strip under its mean | 2026-12-08, step L8b: Drift shows one code's visit means; the pick is a code |
-| BL267 | INL & DNL analyser | Runs: each run's INL on the pooled line as a choice (now each run on its own line), and the difference view after the D9 normalised fit when runs are combined normalised | 2026-12-08, step L8b: the difference view shows raw level differences, so offset and gain changes between runs show too |
+| BL267 | INL & DNL analyser | Runs: the difference view after the D9 normalised fit when runs are combined normalised (each run's INL is on the pooled line since L8c) | 2026-12-08, step L8b: the difference view shows raw level differences, so offset and gain changes between runs show too |
 | BL266 | INL & DNL analyser | Drift of the pair's differential: the matched visits (P − N per paired visit) over time, not only P's visits | 2026-12-08, step L8b: Drift of the pair shows P's visits |
 | BL265 | INL & DNL analyser | A tile opens its value's home in the Inspector (LSB and the line in Linearity, runs used in the Runs tab, readings used in the overview's readings-used line), as design.md says of the summary chips | 2026-12-08, step L8a: the tiles state the numbers only |
 | BL264 | INL & DNL analyser | INL and DNL charts and the Codes table in V or % of full scale as well as LSB (design.md's units control: LSB/V/%FS), with the export following the choice | 2026-12-08, step L8a: every chart and column is in the chosen line's LSB (the INL in % FS is in the core's result, `inlPctFs`) |

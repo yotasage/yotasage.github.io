@@ -15,7 +15,7 @@ import { aheadWords } from './ClockChip';
 import { countText, voltText } from './format';
 import { logName, shownPair, swapPair } from './LogsPanel';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
-import { commitStages, idealSpecs, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
+import { commitStages, idealSpecs, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
@@ -184,6 +184,11 @@ export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: Linea
       <ChoiceField id="interval" label={t('inl.lin.bars')} hint={t('inl.lin.barsHint')} value={st.interval} def="95"
         choices={[{ value: '95', label: t('inl.lin.bars95') }, { value: 'u', label: t('inl.lin.barsU') }]}
         onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.lin.bars'), to: v === '95' ? t('inl.lin.bars95') : t('inl.lin.barsU') }), { interval: v })} />
+      {(['inl', 'dnl'] as const).map((k) => (
+        <NumField key={k} id={`limit-${k}`} label={t(`inl.lim.${k}`)} hint={t('inl.lim.hint')} value={limitsOf(st)[k] ?? undefined} auto="" noAuto
+          parse={parseNumber} valid={(v) => v > 0}
+          onSet={(v) => commitStages(x, v === undefined ? t('inl.lim.undoClear', { what: t(`inl.lim.${k}`) }) : t('inl.undo.setTo', { what: t(`inl.lim.${k}`), to: `± ${v} LSB` }), { limits: { ...limitsOf(st), [k]: v ?? null } })} />
+      ))}
       {lin && <p className={s.note}>{t('inl.lin.narrow')}</p>}
     </div>
   );

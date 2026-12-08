@@ -108,7 +108,19 @@ export interface ResultsLayout {
 export interface Guides {
   half: boolean;
   one: boolean;
+  /** L8c (F26): typed ± limits in LSB for the INL and the DNL (null or absent: none), drawn beside the guides. */
+  inlLimit?: number | null;
+  dnlLimit?: number | null;
 }
+
+/** The typed limit a chart of `kind` draws (the histogram the DNL's), or NaN. */
+export function limitOf(guides: Guides, kind: string): number {
+  const v = kind === 'inl' || kind === 'runs' || kind === 'logs' || kind === 'pair' || kind === 'updown' ? guides.inlLimit : kind === 'dnl' || kind === 'hist' ? guides.dnlLimit : null;
+  return typeof v === 'number' && v > 0 ? v : NaN;
+}
+
+/** The limit line's dash, so it reads apart from the ±0.5 and ±1 guides. */
+export const LIMIT_DASH = [9, 3, 2, 3];
 
 export const TICK_PX = 10;
 const finite = (v: number) => Number.isFinite(v);
@@ -159,7 +171,8 @@ export function resultsLayout(kind: ResultsKind, width: number, height: number, 
   const [c0, c1] = range(kind === 'dnl' ? s.stepCode : s.codes);
   L.x0 = c0 - 0.75;
   L.x1 = c1 + 0.75;
-  const g = guides.one ? 1 : guides.half ? 0.5 : 0;
+  const lim = limitOf(guides, kind);
+  const g = Math.max(guides.one ? 1 : guides.half ? 0.5 : 0, Number.isFinite(lim) ? lim : 0);
   if (kind === 'transfer') {
     [L.y0, L.y1] = padded(...range(s.levels), Math.abs(s.lsb) || 1e-6);
     L.plotH = Math.max(10, Math.round(full * 0.7));
@@ -343,6 +356,8 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
   const guides = (into: DisplayItem[]) => {
     if (input.guides.half) for (const g of [0.5, -0.5]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink2, 1, [4, 3]);
     if (input.guides.one) for (const g of [1, -1]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink, 1, [7, 3]);
+    const lim = limitOf(input.guides, input.kind);
+    if (finite(lim)) for (const g of [lim, -lim]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.excluded, 1.5, LIMIT_DASH);
   };
   const pickX = hl(input.pick);
   const hoverX = hl(input.hover);
@@ -450,6 +465,8 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       if (!finite(g)) continue;
       for (const v of [g, -g]) if (v > L.x0 && v < L.x1) vline(inner, Math.round(X(v)) + 0.5, L.plotY, L.plotH, g === 1 ? th.ink : th.ink2, 1, g === 1 ? [7, 3] : [4, 3]);
     }
+    const lim = limitOf(input.guides, 'hist');
+    if (finite(lim)) for (const v of [lim, -lim]) if (v > L.x0 && v < L.x1) vline(inner, Math.round(X(v)) + 0.5, L.plotY, L.plotH, th.excluded, 1.5, LIMIT_DASH);
     vline(inner, Math.round(X(0)) + 0.5, L.plotY, L.plotH, th.axis, 1.5);
     // The picked code's step: its bin outlined.
     const j = input.pick === null ? -1 : s.stepCode.indexOf(input.pick);

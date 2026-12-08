@@ -12,6 +12,8 @@ import InlTable, { type TableCol } from './InlTable';
 import { signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
+import { checkLimits, type Limits } from '../../lib/inl/noise';
+import { NO_LIMITS } from './stageEdit';
 import s from '../../styles/InlTables.module.css';
 
 interface CodeRow {
@@ -28,13 +30,16 @@ interface CodeRow {
   visits: number;
   readings: number;
   spread: number;
+  /** L8c: the typed limits at this code ('' when none typed). */
+  limit: '' | 'pass' | 'inl' | 'dnl' | 'both';
 }
 
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
 const tsvNum = (v: number) => (Number.isFinite(v) ? String(v) : '');
 
-export function codeRows(src: ResultSource, interval: '95' | 'u'): CodeRow[] {
+export function codeRows(src: ResultSource, interval: '95' | 'u', limits: Limits = NO_LIMITS): CodeRow[] {
   const tb = src.table;
+  const chk = checkLimits(tb, limits);
   const ch = tb.chosen;
   const stepOf = new Map(tb.steps.map((q, j) => [q.code, j]));
   return tb.levels.map((lv, i) => {
@@ -45,6 +50,7 @@ export function codeRows(src: ResultSource, interval: '95' | 'u'): CodeRow[] {
       dnl: ch && j !== undefined ? ch.dnl[j] : NaN, dnlBar: ch && j !== undefined ? bar(ch.dnlU[j], ch.dnlK[j]) : NaN,
       inlT: tb.terminal?.inl[i] ?? NaN, inlB: tb.best?.inl[i] ?? NaN, inlI: tb.ideal?.inl[i] ?? NaN, inlBar: ch ? bar(ch.inlU[i], ch.inlK[i]) : NaN,
       visits: lv.visits, readings: lv.readings, spread: src.spread.get(lv.code)?.sd ?? NaN,
+      limit: !chk ? '' : chk.inl[i] === 'fail' ? (chk.dnl[i] === 'fail' ? 'both' : 'inl') : chk.dnl[i] === 'fail' ? 'dnl' : 'pass',
     };
   });
 }
@@ -53,24 +59,30 @@ export function codeRows(src: ResultSource, interval: '95' | 'u'): CodeRow[] {
 export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95' | 'u'): string {
   const bar = interval === '95' ? 'U95' : 'u';
   const head = ['Code', 'Level (V)', `Level ${bar} (V)`, 'DNL (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', 'INL best fit (LSB)', ...(ideal ? ['INL ideal (LSB)'] : []), `INL ${bar} (LSB)`, 'Visits', 'Readings', 'Spread over runs (V)'];
+  const lim = rows.some((r) => r.limit !== '');
+  if (lim) head.push('Limits (95 % interval inside)');
   const lines = [head.join('\t')];
   for (const r of rows) {
-    lines.push([String(r.code), tsvNum(r.level), tsvNum(r.levelBar), tsvNum(r.dnl), tsvNum(r.dnlBar), tsvNum(r.inlT), tsvNum(r.inlB), ...(ideal ? [tsvNum(r.inlI)] : []), tsvNum(r.inlBar), String(r.visits), String(r.readings), tsvNum(r.spread)].join('\t'));
+    lines.push([String(r.code), tsvNum(r.level), tsvNum(r.levelBar), tsvNum(r.dnl), tsvNum(r.dnlBar), tsvNum(r.inlT), tsvNum(r.inlB), ...(ideal ? [tsvNum(r.inlI)] : []), tsvNum(r.inlBar), String(r.visits), String(r.readings), tsvNum(r.spread), ...(lim ? [LIMIT_TSV[r.limit]] : [])].join('\t'));
   }
   return lines.join('\n');
 }
 
-export default function DockCodes({ sources, source, onSource, interval, pick, onPick }: {
+const LIMIT_TSV = { '': '', pass: 'pass', inl: 'fail INL', dnl: 'fail DNL', both: 'fail INL and DNL' } as const;
+
+export default function DockCodes({ sources, source, onSource, interval, pick, onPick, limits = NO_LIMITS }: {
   sources: readonly ResultSource[];
   source: ResultSource | null;
   onSource(id: string): void;
   interval: '95' | 'u';
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
+  limits?: Limits;
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
-  const rows = useMemo(() => (source ? codeRows(source, interval) : []), [source, interval]);
+  const rows = useMemo(() => (source ? codeRows(source, interval, limits) : []), [source, interval, limits]);
+  const hasLimits = limits.inl !== null || limits.dnl !== null;
   const ideal = !!source?.table.ideal;
   const cols = useMemo<Array<TableCol<CodeRow>>>(() => {
     const bar = interval === '95' ? 'U95' : 'u';
@@ -88,8 +100,9 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
       c('visits', t('inl.runs.col.visits'), 56, (r) => String(r.visits), (r) => r.visits),
       c('readings', t('inl.lev.col.readings'), 76, (r) => String(r.readings), (r) => r.readings),
       c('spread', t('inl.res.col.spread'), 84, (r) => (Number.isFinite(r.spread) ? (r.spread * 1e6).toFixed(1) : '–'), (r) => r.spread, t('inl.res.col.spreadTitle')),
+      ...(hasLimits ? [{ ...c('limit', t('inl.lim.col'), 92, (r) => (r.limit ? t(`inl.lim.state.${r.limit}`) : '–'), (r) => ['pass', 'dnl', 'inl', 'both', ''].indexOf(r.limit), t('inl.lim.title')), num: false }] : []),
     ];
-  }, [t, interval, ideal]);
+  }, [t, interval, ideal, hasLimits]);
   if (!source) return <p className={s.info}>{t('inl.sum.working')}</p>;
   const sel = pick && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {

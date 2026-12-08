@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { walkItems, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
-import type { LineResult, LinearityResult, LinearityTable } from '../linearityTypes';
-import { compareLayout, compareList, divergingColour, driftPointAt, nearestCode, panelAt, runsData, lineOfSeries, type CompareInput, type CompareKind, type DriftData } from './compare';
-import { resultsSeries } from './results';
+import type { LineResult, LinearityRecord, LinearityResult, LinearityTable, RunLinearity } from '../linearityTypes';
+import { linearityOfRecords, type RunMeta } from '../linearity';
+import { compareLayout, compareList, divergingColour, driftPointAt, nearestCode, panelAt, runInl, runsData, lineOfSeries, type CompareInput, type CompareKind, type DriftData } from './compare';
+import { resultsSeries, type ResultsSeries } from './results';
 import { LIGHT_THEME } from './theme';
 
 /** A 3-bit DAC at codes 0…7 (1 mV per code, the mid-scale step 0.2 LSB short), every level moved by `shift(c)` volts. */
@@ -99,4 +100,57 @@ test('compare: Drift places each visit at its clock time with its bar and the ru
   assert.equal(driftPointAt(c.layout, drift, px), 1);
   assert.ok(texts(c.list).includes('Code 3') && texts(c.list).includes('Run 2'));
   assert.ok(texts(c.list).some((x) => /^\d\d:\d\d/.test(x)), `clock ticks: ${texts(c.list).join('|')}`);
+});
+
+// ---- L8c: each run's INL on the pooled line (D9 normalised per run) ----
+
+/** A 32-code DAC with a 0.3 LSB bow; runs differ by offset and gain only, run 2 holds codes 12…31 alone. */
+function bowRecords(): { records: LinearityRecord[]; metas: RunMeta[] } {
+  const truth = (c: number) => c * 1e-3 + 0.3e-3 * 4 * (c / 31) * (1 - c / 31);
+  let seed = 7;
+  const noise = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5) * 2e-8;
+  const runs = [
+    { a: 0, b: 1, from: 0 },
+    { a: 0.5e-3, b: 1.002, from: 0 },
+    { a: -0.8e-3, b: 0.997, from: 12 },
+  ];
+  const records: LinearityRecord[] = [];
+  let visit = 0;
+  runs.forEach((r, run) => {
+    for (let c = r.from; c < 32; c++) records.push({ row: c, code: c, visit: visit++, run, n: 100, mean: r.a + r.b * truth(c) + noise(), se: 1e-8 });
+  });
+  const metas: RunMeta[] = runs.map((r, k) => ({ dwellClass: 0, dominant: true, full: r.from === 0, startMs: k * 1000 }));
+  return { records, metas };
+}
+
+test('compare: a partial run differing by offset and gain lies on the pooled INL within noise (runInl)', () => {
+  // Pooled: the bowed DAC itself; the run: 0.8 mV lower, 0.3 % less gain, codes 12…31 only, 20 nV of noise.
+  const truth = (c: number) => c * 1e-3 + 0.3e-3 * 4 * (c / 31) * (1 - c / 31);
+  const codes = Float64Array.from({ length: 32 }, (_, c) => c);
+  const lsb = (truth(31) - truth(0)) / 31;
+  const pooled = { codes, levels: codes.map(truth), inl: codes.map((c) => (truth(c) - truth(0) - c * lsb) / lsb), lsb } as unknown as ResultsSeries;
+  let seed = 11;
+  const noise = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5) * 2e-8;
+  const levels = Array.from({ length: 20 }, (_, k) => ({ code: k + 12, value: -0.8e-3 + 0.997 * truth(k + 12) + noise() }));
+  const inl = runInl(pooled, { table: { levels } } as unknown as RunLinearity);
+  for (let c = 0; c < 32; c++) {
+    if (c < 12) assert.ok(Number.isNaN(inl[c]));
+    else assert.ok(Math.abs(inl[c] - pooled.inl[c]) < 1e-4, `code ${c}: ${inl[c]} against ${pooled.inl[c]}`);
+  }
+});
+
+test('compare: in the core, a partial run overlays the pooled INL up to the pooled levels’ own distortion', () => {
+  const { records, metas } = bowRecords();
+  const lin = linearityOfRecords(records, metas, { combine: 'normalised' });
+  const d = runsData(lin, '95', (r) => `Run ${r + 1}`)!;
+  assert.equal(d.runs.length, 3);
+  assert.equal(d.runs[2].inl.filter(Number.isFinite).length, 20, 'the partial run is drawn on its 20 codes');
+  // The core normalises in one pass onto the levels pooled over the visits, which the partial run's offset bends by
+  // ~0.05 LSB at code 12; the overlay shows that and no more.
+  assert.ok(d.inlMaxAbs < 0.06, `largest |run − pooled| ${d.inlMaxAbs}`);
+  // Its own end-point line over codes 12…31 would put it 0.28 LSB off the pooled INL at code 12 (the L8b bug).
+  const own = d.runs[2].series!;
+  const i0 = d.pooled.codes.indexOf(own.codes[0]);
+  assert.ok(Math.abs(own.inl[0] - d.pooled.inl[i0]) > 0.2);
+  assert.ok(Math.abs(d.runs[2].inl[i0] - d.pooled.inl[i0]) < 0.06);
 });

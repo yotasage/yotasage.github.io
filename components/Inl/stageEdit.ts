@@ -6,6 +6,7 @@
 import type { IdealSpec, PairLinearitySettings } from '../../lib/inl/linearityTypes';
 import type { LevelSettings } from '../../lib/inl/levelTypes';
 import type { StepSettings } from '../../lib/inl/types';
+import type { Limits } from '../../lib/inl/noise';
 import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
 import { studentT975 } from '../../lib/inl/robust';
 import type { InlSession } from './useInlSession';
@@ -31,10 +32,16 @@ export interface StageEdit {
   ideal: IdealDraft;
   /** The bars shown: the 95 % interval (default, notes-CPE.md) or the standard uncertainty. */
   interval: '95' | 'u';
+  /** L8c (F26): typed INL and DNL limits (± LSB), checked against each code's 95 % interval; display only. */
+  limits: Limits;
 }
 
+export const NO_LIMITS: Limits = { inl: null, dnl: null };
+/** The typed limits (none in a state made before L8c). */
+export const limitsOf = (st: StageEdit): Limits => st.limits ?? NO_LIMITS;
+
 export const EMPTY_IDEAL: IdealDraft = { bits: null, fullScaleV: null, zeroV: null, divisor: 'codes', diffFullScaleV: null, diffZeroV: null };
-export const EMPTY_STAGES: StageEdit = { steps: {}, levels: {}, linearity: {}, ideal: EMPTY_IDEAL, interval: '95' };
+export const EMPTY_STAGES: StageEdit = { steps: {}, levels: {}, linearity: {}, ideal: EMPTY_IDEAL, interval: '95', limits: { inl: null, dnl: null } };
 
 /** The sides' and the differential's ideal lines, when typed far enough to use. */
 export function idealSpecs(d: IdealDraft): { sides: IdealSpec | null; diff: IdealSpec | null } {

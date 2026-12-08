@@ -256,10 +256,10 @@ export function useInlSession(): InlSession {
     }
   }, []);
 
-  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN.
+  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN; L8c: `flags`, runs up and down.
   useEffect(() => {
     const name = new URLSearchParams(window.location.search).get('inlFixture');
-    if (name !== '1M' && name !== '10M') return;
+    if (name !== '1M' && name !== '10M' && name !== 'flags') return;
     setPhase('opening');
     void (async () => {
       try {

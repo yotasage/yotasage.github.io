@@ -10,7 +10,8 @@ import type { Extreme, LinearityTable } from '../../lib/inl/linearityTypes';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { countText, signed, voltText } from './format';
 import { resultSources, type ResultSource } from './resultSources';
-import { dfOfK } from './stageEdit';
+import { dfOfK, limitsOf } from './stageEdit';
+import { checkLimits, type Limits } from '../../lib/inl/noise';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 import rs from '../../styles/InlResults.module.css';
@@ -29,7 +30,7 @@ export function barTitle(t: TFunc, k: number, u: number, interval: '95' | 'u'): 
   return t(interval === '95' ? 'inl.sum.bar95' : 'inl.sum.barU', { k: k.toFixed(2), df: dfText, u: u.toFixed(4) });
 }
 
-function tiles(t: TFunc, src: ResultSource, interval: '95' | 'u', zeroTyped: boolean, pick: number | null): Tile[] {
+function tiles(t: TFunc, src: ResultSource, interval: '95' | 'u', zeroTyped: boolean, pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
   const line = table.chosen;
   const out: Tile[] = [{ k: 'lsb', label: t('inl.sum.lsb', { line: line ? t(`inl.line.${line.kind}`) : '' }), value: line ? voltText(line.lsb) : '–' }];
@@ -45,6 +46,17 @@ function tiles(t: TFunc, src: ResultSource, interval: '95' | 'u', zeroTyped: boo
       : { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: '–' });
   }
   if (line) out.push({ k: 'rms', label: t('inl.res.rms'), value: `${line.rmsDnl.toFixed(4)} LSB` });
+  // L8c (F26): the typed limits, each code's whole 95 % interval inside them.
+  const chk = checkLimits(table, limits);
+  if (chk) {
+    const what = [limits.inl !== null ? `INL ± ${limits.inl}` : '', limits.dnl !== null ? `DNL ± ${limits.dnl}` : ''].filter(Boolean).join(', ');
+    const shown = chk.failCodes.slice(0, 6).join(', ') + (chk.failCodes.length > 6 ? ', …' : '');
+    out.push({
+      k: 'limits', label: t('inl.lim.tile', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
+      sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t('inl.lim.title'),
+      data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails) },
+    });
+  }
   const mono = table.monotonic === 'non-monotonic' ? t('inl.sum.nonMono', { codes: table.nonMonotonicAt.join(', ') }) : t(table.monotonic === 'monotonic' ? 'inl.sum.mono' : 'inl.sum.monoInv');
   out.push({ k: 'mono', label: t('inl.sum.monotonic'), value: mono, data: { state: table.monotonic } });
   if (src.runsUsed !== null) out.push({ k: 'runs', label: t('inl.res.runsUsed'), value: t('inl.res.ofAll', { n: src.runsUsed, all: src.runsAll ?? src.runsUsed }) });
@@ -82,7 +94,7 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
               {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
             </h3>
             <dl className={rs.tiles}>
-              {tiles(t, src, interval, src.id === 'pair' ? zeroDiff : zeroSides, pick).map((q) => (
+              {tiles(t, src, interval, src.id === 'pair' ? zeroDiff : zeroSides, pick, limitsOf(x.edit.stages)).map((q) => (
                 <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
                   <dt>{q.label}</dt>
                   <dd className={rs.tileValue} title={q.title}>{q.value}</dd>

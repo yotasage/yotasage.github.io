@@ -7,7 +7,7 @@
 // labels have no SI prefix; the status note is at most two lines at 1440 px; 390×844 has no sideways overflow. Called
 // by ui.mjs with its helpers.
 
-const box = (page) =>
+export const box = (page) =>
   page.evaluate(() => {
     const el = document.querySelector('[data-testid=inl-chart]');
     if (!el) return null;
@@ -22,7 +22,7 @@ const box = (page) =>
     return { ...el.dataset, ink, note: document.querySelector('[data-testid=inl-chart-note]')?.textContent ?? '' };
   });
 
-async function waitBox(page, pred, ms = 8000) {
+export async function waitBox(page, pred, ms = 8000) {
   const t0 = Date.now();
   let c = null;
   while (Date.now() - t0 < ms) {
@@ -33,14 +33,14 @@ async function waitBox(page, pred, ms = 8000) {
   return { ok: false, c };
 }
 
-const plain = (ticks) => ticks.split('|').filter(Boolean);
+export const plain = (ticks) => ticks.split('|').filter(Boolean);
 const plainOk = (ticks) => plain(ticks).length >= 2 && plain(ticks).every((t) => /^[−-]?\d+(\.\d+)?$/.test(t));
 
 /** The option value of the source named `name` (or the pair). */
-const sourceId = (page, name) =>
+export const sourceId = (page, name) =>
   page.evaluate((name) => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].find((o) => (name === 'pair' ? o.value === 'pair' : o.textContent === name))?.value ?? null, name);
 
-async function tab(page, kind, src) {
+export async function tab(page, kind, src) {
   await page.click(`[data-testid=inl-chart-tab-${kind}]`);
   if (src) {
     const id = await sourceId(page, src);

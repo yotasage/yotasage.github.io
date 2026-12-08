@@ -4,6 +4,7 @@
  * Visits, Runs and Levels tabs show one log (chosen above them; the picked or selected log by default) and share the
  * page's pick; the tab is the page's state so a warning can open it. The per-code table (Codes) comes with L8.
  */
+import { limitsOf } from './stageEdit';
 import { useI18n } from '../../lib/ui/i18n';
 import DockCodes from './DockCodes';
 import DockVisits from './DockVisits';
@@ -105,7 +106,7 @@ export default function InlDock(props: DockProps) {
             <p className={s.muted}>{t('inl.dock.noNotes')}</p>
           )
         ) : tab === 'codes' ? (
-          <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} />
+          <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} limits={limitsOf(x.edit.stages)} />
         ) : (
           <Tables {...props} />
         )}

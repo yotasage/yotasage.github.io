@@ -7,8 +7,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { compareLayout, compareList, driftPointAt, lineOfSeries, nearestCode, panelAt, runsData, type CodeLine, type CompareInput, type CompareKind, type CompareLayout, type DriftData, type RunsData } from '../../lib/inl/chart/compare';
+import { compareLayout, compareList, driftPointAt, lineOfSeries, nearestCode, panelAt, runLines, runsData, type CodeLine, type CompareInput, type CompareKind, type CompareLayout, type DriftData, type RunsData } from '../../lib/inl/chart/compare';
 import { resultsSeries, type Guides } from '../../lib/inl/chart/results';
+import { noiseCodeAt, type NoiseData } from '../../lib/inl/chart/noise';
+import { noiseNote, noiseOf, updownOf, type UpDownView } from './compareMore';
 import { refTime } from '../../lib/inl/overview';
 import { studentT975 } from '../../lib/inl/robust';
 import type { PooledLevel } from '../../lib/inl/linearityTypes';
@@ -33,6 +35,9 @@ export interface CompareData {
   note: string;
   /** Drift: the log whose visits are shown. */
   log: string | null;
+  /** L8c: Noise's series and Up/down's lines and counts. */
+  noise: NoiseData | null;
+  updown: UpDownView | null;
 }
 
 const vText = (v: number) => (Math.abs(v) < 1e-3 ? `${(v * 1e6).toFixed(1)} µV` : `${(v * 1e3).toFixed(3)} mV`);
@@ -78,12 +83,22 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
   return useMemo(() => {
     if (!kind || !source) return null;
     const runName = (n: number) => t('inl.cmp.run', { n });
-    const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, codes: [], note: '', log: null };
+    const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, codes: [], note: '', log: null, noise: null, updown: null };
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
     if (kind === 'runs') {
       out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
       out.codes = codesOf(out.runs?.pooled ?? null);
       out.note = !source.lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
+    } else if (kind === 'noise') {
+      out.noise = noiseOf(x, source);
+      out.codes = codesOf({ codes: out.noise.series.flatMap((q) => Array.from(q.pts.codes)) });
+      out.note = noiseNote(t, out.noise);
+    } else if (kind === 'updown') {
+      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
+      out.updown = updownOf(t, x, source, out.runs);
+      out.lines = out.updown?.data.lines ?? [];
+      out.codes = codesOf(out.runs?.pooled ?? null);
+      out.note = !source.lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';
     } else if (kind === 'logs') {
       for (const q of sources) {
         const s = resultsSeries(q.table, interval);
@@ -130,6 +145,7 @@ export function compareWords(t: TFunc, data: CompareData, source: ResultSource, 
     code: t('inl.res.code'), inl: 'INL', diff: t('inl.cmp.diffAxis'), pooled: t('inl.cmp.pooled'), level: t('inl.res.level'), time: t('inl.cmp.time'), clock: t('inl.cmp.clock'),
     cm: t('inl.cmp.cm'), cmNote: data.cm ? t('inl.cmp.cmNote', { m: voltText(data.cm.median, 6), r: vText(data.cm.max - data.cm.min) }) : '',
     driftTitle: data.driftCode === null ? '' : t('inl.cmp.driftTitle', { c: data.driftCode, n: data.drift?.points.length ?? 0, log }), map: diffView ? '' : t('inl.cmp.map'), noRuns: t('inl.cmp.noRuns'),
+    sigma: t('inl.noise.sigma'), levelV: t('inl.noise.level'), fit: t('inl.noise.fitName'),
   };
 }
 
@@ -177,7 +193,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     if (!ctx) return;
     const input: CompareInput = {
       width: size.w, height: size.h, kind, theme: chartTheme(el), guides, pick: kind === 'drift' ? null : pickCode, hover: hoverV, words: compareWords(t, data, source, diffView),
-      runs: data.runs, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift,
+      runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise,
     };
     const L = compareLayout(input);
     layoutRef.current = L;
@@ -204,11 +220,22 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.spreadCode = data.runs ? String(data.runs.spreadCode) : '';
     d.stepV = data.runs ? String(data.runs.stepV) : '';
     d.runMaxV = source.lin ? String(Math.max(0, ...source.lin.differences.map((q) => q.maxAbsV))) : '';
+    d.lsbV = data.runs ? String(data.runs.pooled.lsb) : '';
     d.driftCode = data.driftCode === null ? '' : String(data.driftCode);
     d.visits = data.drift ? String(data.drift.points.length) : '';
     d.visitMs = data.drift ? data.drift.points.map((p) => Math.round(p.ms)).join('|') : '';
     d.visitRuns = data.drift ? data.drift.points.map((p) => p.run).join('|') : '';
     d.cmMedian = data.cm ? String(data.cm.median) : '';
+    d.inlMax = data.runs ? String(data.runs.inlMaxAbs) : '';
+    d.inlMaxCode = data.runs ? String(data.runs.inlMaxCode) : '';
+    d.fitA = data.noise ? data.noise.series.map((q) => (q.fit ? String(q.fit.a) : '')).join('|') : '';
+    d.fitB = data.noise ? data.noise.series.map((q) => (q.fit ? String(q.fit.b) : '')).join('|') : '';
+    d.noiseVisits = data.noise ? data.noise.series.map((q) => q.pts.x.length).join('|') : '';
+    d.upRuns = data.updown ? String(data.updown.data.upRuns) : '';
+    d.downRuns = data.updown ? String(data.updown.data.downRuns) : '';
+    d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
+    d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
+    d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
   }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t]);
 
   const at = (e: { clientX: number; clientY: number }) => {
@@ -218,6 +245,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const codeUnder = (px: number): number | null => {
     const L = layoutRef.current;
     if (!L) return null;
+    if (kind === 'noise' && data.noise) return noiseCodeAt(L.panels[0], data.noise, px);
     return nearestCode(panelAt(L, px), data.codes, px);
   };
   const onMove = (e: React.PointerEvent) => {
@@ -271,13 +299,19 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
       const lines: CodeLine[] = kind === 'runs' && data.runs
         ? diffView
           ? data.runs.runs.map((r) => ({ name: r.name, colour: r.colour, codes: data.runs!.pooled.codes, values: r.diff, bars: null, breakBefore: null }))
-          : [...data.runs.runs.filter((r) => r.series).map((r) => lineOfSeries(r.series!, r.name, r.colour)), lineOfSeries(data.runs.pooled, t('inl.cmp.pooled'), '')]
+          : runLines(data.runs, t('inl.cmp.pooled'), '')
         : data.lines;
       for (const l of lines) {
         const i = l.codes.indexOf(code);
         if (i >= 0 && Number.isFinite(l.values[i])) parts.push(`${l.name} ${signed(l.values[i], 4)}`);
       }
-      readout = `${parts.join(' · ')} LSB`;
+      if (kind === 'noise' && data.noise) {
+        for (const q of data.noise.series) {
+          const i = q.pts.codes.indexOf(code);
+          if (i >= 0) parts.push(t('inl.noise.read', { name: q.name, v: voltText(q.pts.codeX[i], 7), s: voltText(q.pts.codeSigma[i], 3) }));
+        }
+      }
+      readout = kind === 'noise' ? parts.join(' · ') : `${parts.join(' · ')} LSB`;
       const q = kind === 'pair' ? data.cm?.levels.find((lv) => lv.code === code) : undefined;
       if (q) readout += ` · ${t('inl.cmp.cm')} ${voltText(q.value, 7)}`;
       readData = { 'data-code': String(code) };

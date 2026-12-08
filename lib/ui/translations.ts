@@ -40,6 +40,7 @@ import { en as inlPageEn, nb as inlPageNb } from './i18n/inlPage';
 import { en as inlSettingsEn, nb as inlSettingsNb } from './i18n/inlSettings';
 import { en as inlTablesEn, nb as inlTablesNb } from './i18n/inlTables';
 import { en as inlCompareEn, nb as inlCompareNb } from './i18n/inlCompare';
+import { en as inlNoiseEn, nb as inlNoiseNb } from './i18n/inlNoise';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -150,6 +151,7 @@ export const en = {
   ...inlSettingsEn,
   ...inlTablesEn,
   ...inlCompareEn,
+  ...inlNoiseEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -270,6 +272,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlSettingsNb,
   ...inlTablesNb,
   ...inlCompareNb,
+  ...inlNoiseNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,
