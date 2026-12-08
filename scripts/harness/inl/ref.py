@@ -22,6 +22,15 @@ the codes as dummy columns of one full design matrix (numpy least squares and an
 per-code centring and Cholesky): equal weights for PRESS (hat matrix diagonal) and τ², then weights 1/(se² + τ²).
 Input: {"tables": [{"code", "tMs", "mean", "se", "dO", "dG", "c0", "tRef", "half"}]}.
 
+    python ref.py adc <in.json> <out.json>
+
+The fourth form (step L11a, check-adc.mjs) is the code density test of IEEE 1241: transition levels from the counts by
+eq. 20 (ramp: T[k] = C + A·Hc[k − 1], A = 1/H_ideal with the end bins left out) and eq. 27 (sine: T[k] = C − A·cos(π·
+Hc[k − 1]/S)), A and C put T[1] at 0.5 and T[M − 1] at M − 1.5; DNL and INL on the line through the end transitions and
+on numpy's least-squares line; and the INL's standard uncertainty from the full multinomial covariance of the counts
+(dense Jacobian J of T with respect to the counts, Σ_T = J·(diag(p) − p·pᵀ)·n·Jᵀ, residual operator R = I − H, diag of
+R·Σ_T·Rᵀ), not the engine's running sums. Input: {"cases": [{"name", "kind": "ramp"|"sine", "counts": [int]}]}.
+
 Input: {"records": [{"code", "visit", "run", "n", "mean", "se"}], "runs": [{"dominant": bool}], "combine":
 "pooled"|"normalised", "weights": "readings"|"visits", "codeStep": int, "ideal": null | {"bits", "fullScaleV",
 "divisor": "codes"|"codes-1", "zeroV", "sign"}, "bitweights": null | {"bits": int|null, "thermometerMsbs": int}}.
@@ -414,10 +423,68 @@ def drift_main(inp, outp):
     json.dump({"fits": [drift_fit(tb) for tb in data["tables"]]}, open(outp, "w", encoding="utf-8"))
 
 
+def adc_case(c):
+    """L11a: IEEE 1241 eq. 20 (ramp) or 27 (sine) from the counts, both lines, INL uncertainty from the dense covariance."""
+    h = np.asarray(c["counts"], dtype=float)
+    m = len(h)
+    s = h.sum()
+    k = np.arange(1, m)  # transitions 1 … M − 1
+    hc = np.cumsum(h)[:-1]  # Hc[k − 1] for k = 1 … M − 1
+    if c["kind"] == "ramp":
+        # Eq. 20; the ramp's levels depend on the inner counts only, so the covariance is the inner bins' multinomial.
+        inner = h[1:-1].sum()
+        a = (m - 2) / inner
+        cc = 0.5 - a * h[0]
+        t = cc + a * hc
+        # dT_k/dH_j = a for 1 ≤ j ≤ k − 1 (H_0 enters through C and cancels).
+        idx = np.arange(1, m - 1)
+        J = np.array([[a if 1 <= j <= kk - 1 else 0.0 for j in idx] for kk in k])
+        p = h[1:-1] / inner
+        cov_h = inner * (np.diag(p) - np.outer(p, p))
+        sine = None
+    else:
+        tp = -np.cos(np.pi * hc / s)
+        a = (m - 2) / (tp[-1] - tp[0])
+        cc = 0.5 - a * tp[0]
+        t = cc + a * tp
+        # Linearised with A and C fixed: dT_k/dH_j = a·π·sin(π·Hc[k − 1]/S)/S for j ≤ k − 1 (S held).
+        g = a * np.pi * np.sin(np.pi * hc / s) / s
+        J = np.array([[g[i] if j <= kk - 1 else 0.0 for j in range(m)] for i, kk in enumerate(k)])
+        p = h / s
+        cov_h = s * (np.diag(p) - np.outer(p, p))
+        sine = {"amplitude": a, "centre": cc}
+    cov_t = J @ cov_h @ J.T
+    out = {"name": c["name"], "t": t.tolist(), "sine": sine}
+    n = len(t)
+    # Terminal line through T[1] and T[M − 1].
+    q_t = (t[-1] - t[0]) / (m - 2)
+    w = (k - 1) / (m - 2)
+    r_t = np.eye(n)
+    r_t[:, 0] -= 1 - w
+    r_t[:, -1] -= w
+    # Least squares T ≈ a0 + a1·k.
+    X = np.column_stack([np.ones(n), k.astype(float)])
+    coef = np.linalg.lstsq(X, t, rcond=None)[0]
+    r_b = np.eye(n) - X @ np.linalg.inv(X.T @ X) @ X.T
+    for name, lsb, line, R in (("terminal", q_t, t[0] + (k - 1) * q_t, r_t), ("bestFit", coef[1], X @ coef, r_b)):
+        inl = (t - line) / lsb
+        dnl = np.diff(t) / lsb - 1  # codes 1 … M − 2
+        u = np.sqrt(np.maximum(0, np.diag(R @ cov_t @ R.T))) / abs(lsb)
+        out[name] = {"lsb": float(lsb), "inl": inl.tolist(), "dnl": dnl.tolist(), "inlU": u.tolist()}
+    return out
+
+
+def adc_main(inp, outp):
+    data = json.load(open(inp, encoding="utf-8"))
+    json.dump({"cases": [adc_case(c) for c in data["cases"]]}, open(outp, "w", encoding="utf-8"))
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "arch":
         arch_main(sys.argv[2], sys.argv[3])
     elif len(sys.argv) > 1 and sys.argv[1] == "drift":
         drift_main(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) > 1 and sys.argv[1] == "adc":
+        adc_main(sys.argv[2], sys.argv[3])
     else:
         main()

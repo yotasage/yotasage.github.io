@@ -7,13 +7,16 @@
  *
  * Requests: `open` (files to read: `File`/`Blob` objects, cloned cheaply and read in the worker, or bytes, transferred),
  * `group` (grouping edits), `close` (parts to drop), `analyse` (`InlSettingsV1`), `cancel` (a running or queued request),
- * `overview` (L6b: min/max per pixel of logs over a span, answered at once, also while an analysis runs) and `fixture`
- * (L6b: a synthetic 1M or 10M log added as a part, for the harness's timings; the page sends it only with `?inlFixture=`).
+ * `overview` (L6b: min/max per pixel of logs over a span, answered at once, also while an analysis runs), `fixture`
+ * (L6b: a synthetic 1M or 10M log added as a part, for the harness's timings; the page sends it only with `?inlFixture=`)
+ * and `adc` (L11a: an ADC test of one log, queued like `analyse`, `AdcRequestSettings` of lib/inl/adc/analyse.ts).
  * Replies: `ready`, `progress` (throttled), `result` (`open`/`group`/`close`/`fixture` → `LogsPayload` under the stage
- * `open` for a fixture, `analyse` → `AnalysePayload`, `overview` → `OverviewPayload` with its arrays transferred),
+ * `open` for a fixture, `analyse` → `AnalysePayload`, `overview` → `OverviewPayload` with its arrays transferred, `adc` →
+ * `AdcPayload`),
  * `error`, `cancelled`.
  */
 
+import type { AdcPayload, AdcRequestSettings } from '../adc/analyse';
 import type { ArchResult } from '../arch';
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
 import type { CodeLogSpec } from '../codelog';
@@ -105,7 +108,8 @@ export type Request =
   | { v: 1; id: number; type: 'analyse'; settings: InlSettingsV1 }
   | { v: 1; id: number; type: 'cancel'; target: number }
   | { v: 1; id: number; type: 'overview'; fromMs: number; toMs: number; width: number; lanes: OverviewLaneSpec[] }
-  | { v: 1; id: number; type: 'fixture'; name: FixtureRequestName };
+  | { v: 1; id: number; type: 'fixture'; name: FixtureRequestName }
+  | { v: 1; id: number; type: 'adc'; log: string; settings: AdcRequestSettings };
 
 /** A log in an overview request and the clock that moves its times onto the reference clock (null: its own). */
 export interface OverviewLaneSpec {
@@ -113,7 +117,7 @@ export interface OverviewLaneSpec {
   clock: LogClock | null;
 }
 
-export type FixtureRequestName = '1M' | '10M' | 'flags' | 'drift';
+export type FixtureRequestName = '1M' | '10M' | 'flags' | 'drift' | 'adc';
 
 /** The overview of each requested log (lib/inl/overview.ts). */
 export interface OverviewPayload {
@@ -251,6 +255,7 @@ export type Reply =
   | { v: 1; type: 'result'; id: number; stage: 'open' | 'group' | 'close'; payload: LogsPayload }
   | { v: 1; type: 'result'; id: number; stage: 'analyse'; payload: AnalysePayload }
   | { v: 1; type: 'result'; id: number; stage: 'overview'; payload: OverviewPayload }
+  | { v: 1; type: 'result'; id: number; stage: 'adc'; payload: AdcPayload }
   | { v: 1; type: 'error'; id: number; code: ErrorCode; detail: string }
   | { v: 1; type: 'cancelled'; id: number };
 
@@ -355,6 +360,10 @@ const linearityCheck = obj({
   assume: bool, typed: nullable(idealTyped), diffTyped: nullable(obj({ fullScaleV: nonZero, zeroV: finite }, true)),
 }, true);
 const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0, 16) }, true);
+const adcSettingsCheck = obj({
+  mode: lit('auto', 'histogram', 'stepped'), input: lit('auto', 'ramp', 'sine'), bits: nullable(int(2, 24)), codeMin: nullable(code), line: lit('terminal', 'best-fit'),
+  groupTol: anyOf(lit('auto'), num(0)), selection: selectionCheck, codes: linkedLog,
+}, true);
 
 const settingsCheck = obj({
   v: lit(1), only: nullable(arr(str(), PROTOCOL_LIMITS.logs)), defaults: logSettings, logs: record(logSettings, PROTOCOL_LIMITS.logs),
@@ -383,7 +392,8 @@ const REQUESTS: Record<RequestType, Check> = {
     v: lit(1), id: reqId, type: lit('overview'), fromMs: finite, toMs: finite, width: int(1, PROTOCOL_LIMITS.columns),
     lanes: arr(obj({ log: str(), clock: nullable(logClock) }), PROTOCOL_LIMITS.logs),
   }),
-  fixture: obj({ v: lit(1), id: reqId, type: lit('fixture'), name: lit('1M', '10M', 'flags', 'drift') }),
+  fixture: obj({ v: lit(1), id: reqId, type: lit('fixture'), name: lit('1M', '10M', 'flags', 'drift', 'adc') }),
+  adc: obj({ v: lit(1), id: reqId, type: lit('adc'), log: str(), settings: adcSettingsCheck }),
 };
 
 export type Checked<T> = { ok: true; msg: T } | { ok: false; why: string; id: number | null };
@@ -459,15 +469,28 @@ const overviewLane = obj({
   parts: typed(Float64Array, PROTOCOL_LIMITS.list), readings: int(0, 2 ** 52),
 });
 const overviewPayload = obj({ lanes: arr(overviewLane, PROTOCOL_LIMITS.logs) });
+// L11a: an ADC result's arrays are Float64Arrays of 2^bits items; the detected mode is one of three.
+const f64 = (v: unknown, m: number): boolean => v instanceof Float64Array && v.length === m;
+const adcLineOk = (l: unknown, m: number): boolean => isObj(l) && ['dnl', 'dnlU', 'inl', 'inlU'].every((k) => f64(l[k], m));
+const adcResultOk = (r: Record<string, unknown>): boolean => {
+  const t = r.transitions;
+  if (!isObj(t) || typeof t.m !== 'number' || t.m !== 2 ** (t.bits as number) || !f64(t.t, t.m) || !f64(t.tU, t.m) || !adcLineOk(t.terminal, t.m) || !adcLineOk(t.bestFit, t.m)) return false;
+  const h = r.histogram;
+  return ['histogram', 'stepped'].includes(r.mode as string) && Array.isArray(t.missing) && (h === null || (isObj(h) && f64(h.counts, t.m))) && (r.stepped === null || isObj(r.stepped)) && Array.isArray(r.notes);
+};
+const adcPayload = obj({
+  log: str(), key: str(64), result: (v, p) => (v === null || (isObj(v) && adcResultOk(v)) ? null : `${p}: an ADC result expected`),
+  detected: (v, p) => (isObj(v) && ['dac-staircase', 'adc-histogram', 'adc-stepped'].includes(v.mode as string) && isObj(v.reason) && Array.isArray(v.columns) ? null : `${p}: a detected mode expected`),
+});
 
 const REPLIES: Record<Reply['type'], Check> = {
   ready: obj({ v: lit(1), type: lit('ready') }),
   progress: obj({ v: lit(1), type: lit('progress'), id: reqId, stage: stageName, log: nullable(str()), done: num(0), of: num(0), unit: lit(...PROGRESS_UNITS), share }),
   result: (v, p) => {
     const stage = isObj(v) ? v.stage : undefined;
-    const payload = stage === 'analyse' ? analysePayload : stage === 'overview' ? overviewPayload : stage === 'open' || stage === 'group' || stage === 'close' ? logsPayload : null;
-    if (!payload) return `${p}.stage: open, group, close, analyse or overview expected`;
-    return obj({ v: lit(1), type: lit('result'), id: reqId, stage: lit('open', 'group', 'close', 'analyse', 'overview'), payload })(v, p);
+    const payload = stage === 'analyse' ? analysePayload : stage === 'overview' ? overviewPayload : stage === 'adc' ? adcPayload : stage === 'open' || stage === 'group' || stage === 'close' ? logsPayload : null;
+    if (!payload) return `${p}.stage: open, group, close, analyse, overview or adc expected`;
+    return obj({ v: lit(1), type: lit('result'), id: reqId, stage: lit('open', 'group', 'close', 'analyse', 'overview', 'adc'), payload })(v, p);
   },
   error: obj({ v: lit(1), type: lit('error'), id: int(-1, PROTOCOL_LIMITS.id), code: lit(...ERROR_CODES), detail: str(4096) }),
   cancelled: obj({ v: lit(1), type: lit('cancelled'), id: reqId }),

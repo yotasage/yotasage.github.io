@@ -686,7 +686,7 @@ export function synthPart(truth: SynthLogTruth): Part {
 }
 
 /** L12b: a read part made of times and values (the linked-logs fixture's reference, code and temperature logs). */
-function plainPart(name: string, tMs: Float64Array, values: Float64Array, channel: string, unit: string): Part {
+export function plainPart(name: string, tMs: Float64Array, values: Float64Array, channel: string, unit: string): Part {
   const n = values.length;
   const tRelS = Float64Array.from(tMs, (t) => (t - tMs[0]) / 1000);
   const fileName = `${name}.synth`;

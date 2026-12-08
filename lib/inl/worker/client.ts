@@ -15,6 +15,7 @@
  */
 
 import type { WaitCount, WaitHandle, WaitRegistry } from '../../waits/registry';
+import type { AdcPayload, AdcRequestSettings } from '../adc/analyse';
 import {
   checkReply, PROTOCOL_VERSION, type AnalysePayload, type FileInput, type FixtureRequestName, type GroupEdit, type InlSettingsV1, type Keyed, type LogsPayload,
   type OverviewLaneSpec, type OverviewPayload, type ProgressReply, type Reply, type Request,
@@ -143,6 +144,11 @@ export class InlClient {
     return this.request<OverviewPayload>({ v: 1, id: 0, type: 'overview', fromMs, toMs, width, lanes }, {});
   }
 
+  /** L11a: an ADC test of one log (code density, or stepped with a linked code log); queued like `analyse`. */
+  adc(log: string, settings: AdcRequestSettings): InlJob<AdcPayload> {
+    return this.request<AdcPayload>({ v: 1, id: 0, type: 'adc', log, settings }, {});
+  }
+
   /** L6b: a synthetic fixture log (the harness's 10M log for B-PAN). */
   fixture(name: FixtureRequestName): InlJob<LogsPayload> {
     return this.request<LogsPayload>({ v: 1, id: 0, type: 'fixture', name }, {});
@@ -218,7 +224,7 @@ export class InlClient {
         this.finish(r.id, p, new InlRequestError(r.code, r.detail));
         return;
       case 'result':
-        if (r.stage === 'overview') this.finish(r.id, p, null, r.payload);
+        if (r.stage === 'overview' || r.stage === 'adc') this.finish(r.id, p, null, r.payload);
         else if (r.stage === 'analyse') {
           const filled = this.fill(r.payload);
           if (typeof filled === 'string') this.finish(r.id, p, new InlRequestError('malformed', filled));

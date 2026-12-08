@@ -13,6 +13,7 @@
 //   7. step L4b: the coverage study of the error bars (check-coverage.mjs): `--coverage N` seeds per case (default 24);
 //   7b. step L13a: the architecture view against `ref.py arch` (numpy), and on the owner's A0/B0 and differential (check-arch.mjs);
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
+//   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
 //      `--only core` compiles and runs this part alone.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
@@ -47,7 +48,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -175,7 +176,9 @@ else {
   const logs = L.groupParts(parts);
   const rows = summaryRows(logs, parts);
   table(rows);
-  for (const r of rows) ownerViews.push({ name: r.log, view: r.view });
+  // L11a: the channel and unit of each log's first file, for check-adc.mjs's mode detection.
+  const first = (log) => (parts instanceof Map ? parts.get(log.parts[0]) : parts.find((p) => p.id === log.parts[0]));
+  rows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(logs[i])?.channel, unit: first(logs[i])?.unit }));
   console.log(`  read ${found.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
   for (const p of parts) for (const w of p.source.warnings) if (!/flagged/.test(w)) console.log(`  note ${p.fileName}: ${w}`);
   if (found.length === 2) {
@@ -227,6 +230,10 @@ await checkArch({ build, ok, ownerViews });
 // ── 7c. The drift model (L12a) and BL300's decimal commas ────────────────────────────────────────────────────────
 const { checkDrift } = await import('./check-drift.mjs');
 await checkDrift({ build, ok, ownerViews });
+
+// ── 7d. ADC tests (L11a) ──────────────────────────────────────────────────────────────────────────────────────────
+const { checkAdc } = await import('./check-adc.mjs');
+await checkAdc({ build, ok, ownerViews });
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
 const { checkCore } = await import('./check-core.mjs');

@@ -17,6 +17,8 @@
  * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
  */
 
+import { analyseAdcLog, type AdcPayload, type AdcRequestSettings } from '../adc/analyse';
+import { AdcError } from '../adc/transitions';
 import { allanOf, allanPlan, allanResult, analyseArch, analysePairArch, type AllanCurve, type ArchResult } from '../arch';
 import { applyCodeLog, type CodeLogSpec } from '../codelog';
 import { analyseDrift, DEFAULT_DRIFT_SETTINGS, withTimes, type DriftResult, type DriftSettings } from '../drift';
@@ -34,6 +36,7 @@ import { overviewLane } from '../overview';
 import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
 import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
+import type * as AdcSynth from '../adc/synth';
 import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult, VisitEdit } from '../types';
 import { LoadCancelledError, type StreamControl } from '../../waveforms/stream/index';
 import {
@@ -126,7 +129,7 @@ function hash53(s: string, seed: number): string {
 }
 
 /** A stage's key: the stage, the keys it depends on and its own settings, hashed (`steps.` + 28 hex digits). */
-export function stageKey(stage: StageName, inputs: readonly string[], settings: unknown): string {
+export function stageKey(stage: StageName | 'adc', inputs: readonly string[], settings: unknown): string {
   const text = `${stage}\u0000${inputs.join('\u0000')}\u0000${stableJson(settings)}`;
   return `${stage}.${hash53(text, 1)}${hash53(text, 2)}`;
 }
@@ -392,20 +395,52 @@ export class InlCore {
    * on the first request and kept with the view's values.
    */
   overview(req: { fromMs: number; toMs: number; width: number; lanes: ReadonlyArray<{ log: string; clock: LogClock | null }> }): OverviewPayload {
-    const byId = new Map(this.logs.map((l) => [l.id, l]));
-    const lanes = req.lanes.map((spec) => {
-      const log = byId.get(spec.log);
-      if (!log) throw new InlError('unknown-log', `No log ${spec.log.slice(0, 80)} is open.`);
-      const key = stageKey('group', log.parts, null);
-      const slot = `group:${log.id}`;
-      let kept = this.cache.get(slot);
-      if (!kept || kept.key !== key) {
-        kept = { key, value: joinLog(log, this.parts) };
-        this.cache.set(slot, kept);
-      }
-      return overviewLane(kept.value as LogView, spec.clock, req.fromMs, req.toMs, req.width);
-    });
-    return { lanes };
+    return { lanes: req.lanes.map((spec) => overviewLane(this.groupView(this.logOf(spec.log)), spec.clock, req.fromMs, req.toMs, req.width)) };
+  }
+
+  private logOf(id: string): Log {
+    const log = this.logs.find((l) => l.id === id);
+    if (!log) throw new InlError('unknown-log', `No log ${id.slice(0, 80)} is open.`);
+    return log;
+  }
+
+  /** The group stage's view of a log, joined and kept under its key when missing. */
+  private groupView(log: Log): LogView {
+    const key = stageKey('group', log.parts, null);
+    const slot = `group:${log.id}`;
+    let kept = this.cache.get(slot);
+    if (!kept || kept.key !== key) {
+      kept = { key, value: joinLog(log, this.parts) };
+      this.cache.set(slot, kept);
+    }
+    return kept.value as LogView;
+  }
+
+  /**
+   * L11a: an ADC test of one log (lib/inl/adc): the mode detected from its column (and a linked code log's), then the
+   * code density or stepped test, kept per log under a key of the logs' parts and the settings.
+   */
+  adc(req: { log: string; settings: AdcRequestSettings }): AdcPayload {
+    const log = this.logOf(req.log);
+    const { selection, codes: link, ...typed } = req.settings;
+    const codeLog = link ? this.logOf(link.log) : null;
+    if (codeLog === log) throw new InlError('unknown-log', 'A code log must be another log.');
+    const sel = normalizeSelection(selection ?? {});
+    const key = stageKey('adc', [stageKey('group', log.parts, null), codeLog ? stageKey('group', codeLog.parts, null) : ''], { typed, sel, link });
+    const kept = this.cache.get(`adc:${log.id}`);
+    if (kept?.key === key) return kept.value as AdcPayload;
+    const col = (l: Log, clock: LogClock | null) => {
+      const part = this.parts.get(l.parts[0]);
+      return { view: this.groupView(l), clock: clock ?? l.clock, name: part?.channel ?? l.name, unit: part?.unit ?? '' };
+    };
+    const input = col(log, null);
+    try {
+      const value: AdcPayload = { log: log.id, key, ...analyseAdcLog(input, selectionMask(input.view, sel), codeLog ? col(codeLog, link!.clock) : null, typed) };
+      this.cache.set(`adc:${log.id}`, { key, value });
+      return value;
+    } catch (e) {
+      throw e instanceof AdcError ? new InlError('no-data', e.message) : e;
+    }
   }
 
   /** L6b: a synthetic fixture log added as a part (the harness's 10M log for B-PAN; synth.ts loaded on first use). */
@@ -414,6 +449,8 @@ export class InlCore {
     const S = (await import('../synth')) as typeof SynthModule;
     // L12b: the linked-logs fixture (a drift log with its reference, code, conflicting code and temperature logs).
     if (name === 'drift') return this.addParts(S.linkedFixtureParts());
+    // @ts-expect-error -- as above
+    if (name === 'adc') return this.addParts(((await import('../adc/synth')) as typeof AdcSynth).adcFixtureParts());
     const { truth } = S.synthLog(S.fixtureSpec(name));
     return this.addParts([S.synthPart(truth)]);
   }

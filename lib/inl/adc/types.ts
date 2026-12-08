@@ -1,0 +1,147 @@
+/**
+ * Step L11a (D16, D24): the ADC tests' types. Arrays are indexed by code − `codeMin` (0 … M − 1, M = 2^bits): a
+ * code's width and DNL at its own index, transition level T[k] (the input where the output moves from code k − 1 to
+ * k, IEEE 1241) and INL at index k = 1 … M − 1 (index 0 is NaN). Histogram levels are in LSB of the ideal code width
+ * (T[1] = 0.5 and T[M − 1] = M − 1.5 by the terminal normalisation), stepped levels in the input column's unit.
+ */
+
+/** The ADC test a log holds. */
+export type AdcMode = 'histogram' | 'stepped';
+/** The histogram's input signal (IEEE 1241 6.3 ramp, 6.4 sine). */
+export type AdcInput = 'ramp' | 'sine';
+/** The analyser's three modes (L11b's switch): what `detect.ts` guesses for a log. */
+export type InlMode = 'dac-staircase' | 'adc-histogram' | 'adc-stepped';
+
+/** A reason with its numbers, for the page's words (the same shape as hints.ts and fullscale.ts). */
+export interface AdcReason<K extends string = string> {
+  key: K;
+  params: Record<string, number | string>;
+}
+
+export interface AdcSettings {
+  /** `auto`: from `detect.ts` (a DAC staircase gives no ADC result). */
+  mode: 'auto' | AdcMode;
+  /** Histogram input; `auto` from the shape of the inner bins (`guessInput`). */
+  input: 'auto' | AdcInput;
+  /** Resolution; null: the fewest bits that hold the codes seen. */
+  bits: number | null;
+  /** The lowest code; null: 0, or −2^(bits − 1) when a code is negative. */
+  codeMin: number | null;
+  /** The headline line (both are always computed). */
+  line: 'terminal' | 'best-fit';
+  /** Stepped: an input change larger than this starts a new step; `auto`: 8 × the median change between readings. */
+  groupTol: 'auto' | number;
+}
+
+export const DEFAULT_ADC_SETTINGS: AdcSettings = Object.freeze({ mode: 'auto', input: 'auto', bits: null, codeMin: null, line: 'terminal', groupTol: 'auto' }) as AdcSettings;
+
+/** A largest |value| and where. */
+export interface AdcExtreme {
+  k: number;
+  code: number;
+  value: number;
+  u: number;
+}
+
+/** DNL and INL on one line through the transition levels (IEEE 1241 eq. 37–45). */
+export interface AdcLine {
+  kind: 'terminal' | 'best-fit';
+  /** The line T(k) = offset + k·lsb in the levels' unit. */
+  lsb: number;
+  offset: number;
+  /** Per code (index), NaN at the end codes and where a level is missing; in LSB of `lsb`. */
+  dnl: Float64Array;
+  dnlU: Float64Array;
+  /** Per transition (index 1 … M − 1), NaN where not found; in LSB. */
+  inl: Float64Array;
+  inlU: Float64Array;
+  maxDnl: AdcExtreme | null;
+  maxInl: AdcExtreme | null;
+  /** IEEE 1241 eq. 45 over the codes with a DNL. */
+  rmsDnl: number;
+}
+
+export interface AdcTransitions {
+  bits: number;
+  codeMin: number;
+  /** Codes, 2^bits. */
+  m: number;
+  unit: 'lsb' | 'input';
+  /** T[k] and its standard uncertainty (counts binomial), index 0 NaN. */
+  t: Float64Array;
+  tU: Float64Array;
+  terminal: AdcLine;
+  bestFit: AdcLine;
+  /** Codes with terminal DNL ≤ −0.9 (IEEE 1241 eq. 44). */
+  missing: number[];
+  /** Stepped only: codes whose upper transition lies below the lower one (null for a histogram, which assumes monotonic). */
+  nonMonotonic: number[] | null;
+  /** Transitions the data do not reach (stepped input outside them). */
+  notFound: number[];
+}
+
+export interface AdcSine {
+  /** In LSB: the amplitude A, the centre C on the code scale and its offset from mid-scale (M − 1)/2. */
+  amplitudeLsb: number;
+  amplitudeU: number;
+  centreLsb: number;
+  offsetLsb: number;
+  offsetU: number;
+  /** How far the sine reaches past T[1] and T[M − 1], LSB (0: the end is not clipped). */
+  overdriveLowLsb: number;
+  overdriveHighLsb: number;
+}
+
+export interface AdcHistogram {
+  input: AdcInput;
+  inputFrom: 'typed' | 'assumed';
+  /** `guessInput`'s reason (also when typed). */
+  inputReason: AdcReason<'input-sine' | 'input-ramp' | 'input-few-codes'>;
+  counts: Float64Array;
+  /** Samples counted, inner samples (codes 1 … M − 2), the ideal inner count per code (ramp; for a sine the mean). */
+  total: number;
+  inner: number;
+  hIdeal: number;
+  lowestSeen: number;
+  highestSeen: number;
+  /** Both end bins hold samples (the input overdrives the ADC, IEEE 1241 6.3, 6.4). */
+  clipped: { low: boolean; high: boolean };
+  sine: AdcSine | null;
+  /** Ramp: the input's span in LSB on the code scale (T[1] = 0.5). */
+  ramp: { fromLsb: number; toLsb: number } | null;
+  /** The DNL resolution reached at 99 % confidence (Doernberg et al. eq. 2.8 for a sine; Z/√H_ideal for a ramp), LSB. */
+  beta99Lsb: number;
+}
+
+export interface AdcStepped {
+  /** Input steps found, readings per step (median), the tolerance used, the input range covered. */
+  steps: number;
+  perStep: number;
+  groupTol: number;
+  inputFrom: number;
+  inputTo: number;
+  /** Readings paired with a code, readings without one (no code reading near in time, or not a whole number). */
+  matched: number;
+  unmatched: number;
+  /** Transitions with fewer than three steps inside them (share strictly between 0 and 1): the step's dx²/12 is in their uncertainty. */
+  unresolved: number;
+}
+
+/** Readings left out of the codes (not whole numbers, outside the code range). */
+export interface AdcDropped {
+  nonInteger: number;
+  outside: number;
+}
+
+export interface AdcResult {
+  mode: AdcMode;
+  settings: AdcSettings;
+  histogram: AdcHistogram | null;
+  stepped: AdcStepped | null;
+  transitions: AdcTransitions;
+  dropped: AdcDropped;
+  /** Notes for the page: `adc-not-clipped` (low/high, lowest/highest code seen), `adc-few-samples` (β99 over 0.5 LSB),
+   *  `adc-missing`, `adc-dropped` (not whole, outside), and for a stepped test `adc-unmatched`, `adc-not-found`,
+   *  `adc-nonmonotonic`, `adc-unresolved` (counts). */
+  notes: AdcReason[];
+}
