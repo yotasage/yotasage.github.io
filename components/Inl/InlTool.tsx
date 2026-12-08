@@ -18,6 +18,8 @@ import InlDock, { type DockTab } from './InlDock';
 import InlInspector from './InlInspector';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
+import ExportMenu from './ExportMenu';
+import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
@@ -189,6 +191,12 @@ export default function InlTool() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sources = useMemo(() => resultSources(x), [x.result, x.logs, x.edit, x.candidate, x.pairKey]);
   const source = shownSource(sources, sourceId);
+  // L9a: the session file and the settings link; a session's view picks its source and code.
+  const ses = useSessionFile(x, (v) => {
+    if (v.source) setSourceId(v.source);
+    const src = sources.find((q) => q.id === v.source) ?? sources[0];
+    if (v.pick !== null && src) onPick({ log: src.log, code: v.pick, visitMs: null, run: null });
+  });
   const dockLog = tableLog && x.result?.logs.some((l) => l.log === tableLog) ? tableLog : selected && x.result?.logs.some((l) => l.log === selected) ? selected : x.result?.logs[0]?.log ?? null;
   const openDock = (tab: DockTab) => {
     setDockTab(tab);
@@ -242,6 +250,7 @@ export default function InlTool() {
           <MenuSeparator />
           <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
         </ToolbarMenu>
+        <ExportMenu x={x} sources={sources} source={source} view={{ source: source?.id ?? null, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
         <span className={s.toolSep} />
         <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
           <IconUndo />

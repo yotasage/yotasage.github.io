@@ -12,6 +12,7 @@ import type { SettlingProfile, StepSettings, StepsResult } from '../../lib/inl/t
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, durationText, voltText } from './format';
 import { chartTheme } from './overviewLanes';
+import { setFigure } from './figureRegistry';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
 import { commitStages, parseNumber, withKey } from './stageEdit';
 import type { InlSession } from './useInlSession';
@@ -38,10 +39,10 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
       cv.style.height = `${h}px`;
       const ctx = cv.getContext('2d');
       if (!ctx) return;
-      const list = settlingList({
-        width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el),
-        words: { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') },
-      });
+      const words = { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') };
+      const list = settlingList({ width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el), words });
+      // L9a: the settling chart for an export (Export menu), at a print width.
+      setFigure('settling', { name: 'settling', build: (th) => settlingList({ width: 560, height: 220, profile, usedLead: lead, usedTrail: trail, theme: th, words }) });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawDisplayList(ctx, list);
       el.dataset.drawn = String(list.items.length);
@@ -50,7 +51,10 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      setFigure('settling', null);
+    };
   }, [profile, lead, trail, t]);
   return (
     <div ref={wrap} className={s.chart} data-testid="inl-settling" data-lead={lead} data-trail={trail} data-suggested={`${profile.leadTrim},${profile.trailTrim}`}>

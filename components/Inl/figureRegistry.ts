@@ -1,0 +1,36 @@
+/**
+ * L9a: the charts the page shows, as builders an export can call with the print look (lib/inl/export/figures.ts).
+ * Each chart registers its builder when it draws (the same input as on screen, without hover and drag) and removes
+ * it when it goes; the Export menu and the charts' own export buttons read them here.
+ */
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import type { DisplayList } from '../../lib/plotter/scene/list';
+
+export type FigureSlot = 'overview' | 'settling' | 'chart';
+
+export interface Figure {
+  /** The file name's stem (made safe on download) and the PDF's title. */
+  name: string;
+  build(theme: ChartTheme): DisplayList;
+}
+
+const figures = new Map<FigureSlot, Figure>();
+const listeners = new Set<() => void>();
+
+export function setFigure(slot: FigureSlot, f: Figure | null): void {
+  const was = figures.get(slot)?.name ?? null;
+  if (f) figures.set(slot, f);
+  else figures.delete(slot);
+  if (was !== (f?.name ?? null)) for (const l of listeners) l();
+}
+
+export const figureOf = (slot: FigureSlot): Figure | null => figures.get(slot) ?? null;
+
+export function onFigures(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** The size of an exported chart tab, in figure units (0.8 pt each: 608 × 352 pt). */
+export const CHART_W = 760;
+export const CHART_H = 440;

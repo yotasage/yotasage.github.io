@@ -1,0 +1,306 @@
+/**
+ * L9a: the session file (`.inl.json`) and the settings link (security.md S3). A session holds the page's hand edits
+ * (grouping, names, colours, pairs, typed clocks, selections, visit edits, every stage setting with the limits), the
+ * opened files' names and sizes, the logs' names and parts, and the shown source and picked code; never data. A link
+ * holds the stage settings and the flags choice only (no file or log names), as base64url JSON in the hash `#inl=`.
+ *
+ * Reading either is strict: JSON under a size cap (256 kB, 4 kB), a kind and a version, every field type- and
+ * range-checked (the core's own `checkSettings` for every stage setting, visit edit and clock, `checkRequest` for the
+ * grouping edits), unknown fields dropped, and anything wrong refused with the path of the first wrong field.
+ * Framework-free (types only from the page); loaded on first use.
+ */
+
+import { checkRequest, checkSettings, PROTOCOL_LIMITS, type GroupEdit } from '../worker/protocol';
+import type { LogClock, VisitEdit } from '../types';
+import type { Limits } from '../noise';
+import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
+import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
+
+export const SESSION_KIND = 'inl-dnl-session';
+export const LINK_KEY = 'inl';
+export const SESSION_MAX_BYTES = 256 * 1024;
+export const LINK_MAX_CHARS = 4096;
+const MAX_LOGS = 64;
+const MAX_FILES = PROTOCOL_LIMITS.files;
+const NAME = 256;
+
+export interface SessionFile {
+  name: string;
+  bytes: number;
+}
+export interface SessionLog {
+  id: string;
+  name: string;
+  parts: string[];
+}
+export interface SessionView {
+  source: string | null;
+  pick: number | null;
+}
+export interface SessionV1 {
+  kind: typeof SESSION_KIND;
+  v: 1;
+  saved: string;
+  files: SessionFile[];
+  logs: SessionLog[];
+  edit: InlEditState;
+  view: SessionView;
+}
+export interface LinkSettings {
+  stages: StageEdit;
+  flagsIn: boolean;
+}
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; why: string };
+
+class Bad extends Error {}
+const bad = (why: string): never => {
+  throw new Bad(why);
+};
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const obj = (v: unknown, p: string): Record<string, unknown> => (isObj(v) ? v : bad(`${p}: an object expected`));
+const str = (v: unknown, p: string, max = NAME): string => (typeof v === 'string' && v.length <= max ? v : bad(`${p}: a text of at most ${max} characters expected`));
+const bool = (v: unknown, p: string): boolean => (typeof v === 'boolean' ? v : bad(`${p}: true or false expected`));
+const fin = (v: unknown, p: string, min = -1e15, max = 1e15): number => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : bad(`${p}: a number in [${min}, ${max}] expected`));
+const int = (v: unknown, p: string, min: number, max: number): number => (Number.isInteger(v) ? fin(v, p, min, max) : bad(`${p}: an integer in [${min}, ${max}] expected`));
+const nul = <T>(v: unknown, f: (v: unknown) => T): T | null => (v === null || v === undefined ? null : f(v));
+const list = <T>(v: unknown, p: string, max: number, f: (v: unknown, p: string) => T): T[] => {
+  if (!Array.isArray(v) || v.length > max) bad(`${p}: a list of at most ${max} items expected`);
+  return (v as unknown[]).map((e, i) => f(e, `${p}[${i}]`));
+};
+const rec = <T>(v: unknown, p: string, f: (v: unknown, p: string) => T): Record<string, T> => {
+  const o = obj(v, p);
+  const keys = Object.keys(o);
+  if (keys.length > MAX_LOGS) bad(`${p}: at most ${MAX_LOGS} entries expected`);
+  const out: Record<string, T> = {};
+  for (const k of keys) out[str(k, `${p} key`)] = f(o[k], `${p}[${JSON.stringify(k.slice(0, 40))}]`);
+  return out;
+};
+/** The core's settings check on a fragment (`wrap` puts the value where the settings hold it). */
+const core = (wrap: Record<string, unknown>, p: string): void => {
+  const e = checkSettings({ v: 1, ...wrap });
+  if (e) bad(`${p}: ${e.replace(/^settings(\.[^:]*)?: /, '')}`);
+};
+/** A partial settings object: each key the core does not know dropped, each it knows checked by the core. */
+function partial(v: unknown, p: string, wrap: (o: Record<string, unknown>) => Record<string, unknown>): Record<string, unknown> {
+  const o = obj(v, p);
+  const out: Record<string, unknown> = {};
+  for (const [k, val] of Object.entries(o)) {
+    if (val === undefined) continue;
+    const e = checkSettings({ v: 1, ...wrap({ [k]: val }) });
+    if (e && /not a field of this message/.test(e)) continue;
+    if (e) bad(`${p}.${k}: ${e.replace(/^[^:]*: /, '')}`);
+    out[k] = val;
+  }
+  return out;
+}
+
+const LIMIT = (v: unknown, p: string): number | null => nul(v, (x) => fin(x, p, 1e-9, 1e6));
+const VOLT = (v: unknown, p: string): number | null => nul(v, (x) => fin(x, p, -1e6, 1e6));
+
+function ideal(v: unknown, p: string): IdealDraft {
+  const o = obj(v, p);
+  const divisor = o.divisor ?? 'codes';
+  if (divisor !== 'codes' && divisor !== 'codes-1') bad(`${p}.divisor: codes or codes-1 expected`);
+  return {
+    bits: nul(o.bits, (x) => int(x, `${p}.bits`, 1, 32)), fullScaleV: VOLT(o.fullScaleV, `${p}.fullScaleV`), zeroV: VOLT(o.zeroV, `${p}.zeroV`),
+    divisor: divisor as IdealDraft['divisor'], diffFullScaleV: VOLT(o.diffFullScaleV, `${p}.diffFullScaleV`), diffZeroV: VOLT(o.diffZeroV, `${p}.diffZeroV`),
+  };
+}
+
+/** The stage settings (steps, levels, linearity, the ideal line, the bars and the limits), checked. */
+export function readStages(v: unknown, p: string): StageEdit {
+  const o = obj(v, p);
+  const steps = partial(o.steps ?? {}, `${p}.steps`, (x) => ({ defaults: { steps: x } }));
+  const levels = partial(o.levels ?? {}, `${p}.levels`, (x) => ({ defaults: { levels: x } }));
+  const lin = partial(o.linearity ?? {}, `${p}.linearity`, (x) => ({ linearity: x }));
+  const linearity: LinearityEdit = {};
+  for (const k of ['combine', 'weights', 'runs', 'line', 'differential'] as const) if (k in lin) (linearity as Record<string, unknown>)[k] = lin[k];
+  const interval = o.interval ?? '95';
+  if (interval !== '95' && interval !== 'u') bad(`${p}.interval: 95 or u expected`);
+  const lo = o.limits === undefined ? {} : obj(o.limits, `${p}.limits`);
+  const limits: Limits = { inl: LIMIT(lo.inl, `${p}.limits.inl`), dnl: LIMIT(lo.dnl, `${p}.limits.dnl`) };
+  return { steps, levels, linearity, ideal: ideal(o.ideal ?? {}, `${p}.ideal`), interval: interval as '95' | 'u', limits };
+}
+
+function clock(v: unknown, p: string): LogClock {
+  const o = obj(v, p);
+  const c: LogClock = { offsetMs: fin(o.offsetMs, `${p}.offsetMs`), ratePpm: fin(o.ratePpm, `${p}.ratePpm`, -1e6, 1e6), refMs: nul(o.refMs, (x) => fin(x, `${p}.refMs`)), auto: bool(o.auto, `${p}.auto`) };
+  core({ pairs: [{ p: 'p', n: 'n', settings: { useClock: c } }] }, p);
+  return c;
+}
+
+function selection(v: unknown, p: string): LogSelectionEdit {
+  const o = obj(v, p);
+  return {
+    fromMs: nul(o.fromMs, (x) => fin(x, `${p}.fromMs`)), toMs: nul(o.toMs, (x) => fin(x, `${p}.toMs`)),
+    exclusions: list(o.exclusions ?? [], `${p}.exclusions`, PROTOCOL_LIMITS.list, (e, q) => {
+      if (!Array.isArray(e) || e.length !== 2) bad(`${q}: [from, to] expected`);
+      return [fin((e as unknown[])[0], `${q}[0]`), fin((e as unknown[])[1], `${q}[1]`)] as [number, number];
+    }),
+  };
+}
+
+function visitEdits(v: unknown, p: string): VisitEdit[] {
+  const out = list(v, p, PROTOCOL_LIMITS.list, (e, q) => {
+    const o = obj(e, q);
+    return { kind: o.kind, atMs: o.atMs } as VisitEdit;
+  });
+  core({ logs: { x: { visits: out } } }, p);
+  return out;
+}
+
+function groupEdits(v: unknown, p: string): GroupEdit[] {
+  if (!Array.isArray(v) || v.length > PROTOCOL_LIMITS.logs) bad(`${p}: a list of at most ${PROTOCOL_LIMITS.logs} items expected`);
+  const out = (v as unknown[]).map((e, i): GroupEdit => {
+    const o = obj(e, `${p}[${i}]`);
+    if (o.kind === 'move') return { kind: 'move', part: o.part as string, to: (o.to ?? null) as string | null };
+    if (o.kind === 'split') return { kind: 'split', log: o.log as string, at: o.at as string };
+    if (o.kind === 'join') return { kind: 'join', logs: o.logs as string[] };
+    return bad(`${p}[${i}].kind: move, split or join expected`);
+  });
+  const c = checkRequest({ v: 1, id: 0, type: 'group', edits: out });
+  if ('why' in c) bad(`${p}: ${c.why.replace(/^[^:]*: /, '')}`);
+  return out;
+}
+
+/** The page's hand edits, checked, unknown fields dropped. */
+export function readEdit(v: unknown, p: string): InlEditState {
+  const o = obj(v, p);
+  return {
+    edits: groupEdits(o.edits ?? [], `${p}.edits`),
+    names: rec(o.names ?? {}, `${p}.names`, (x, q) => str(x, q, 120)),
+    colours: rec(o.colours ?? {}, `${p}.colours`, (x, q) => int(x, q, 0, 63)),
+    pairs: list(o.pairs ?? [], `${p}.pairs`, 8, (x, q) => {
+      const e = obj(x, q);
+      return { p: str(e.p, `${q}.p`, PROTOCOL_LIMITS.name), n: str(e.n, `${q}.n`, PROTOCOL_LIMITS.name) };
+    }),
+    clocks: rec(o.clocks ?? {}, `${p}.clocks`, clock),
+    dismissed: list(o.dismissed ?? [], `${p}.dismissed`, MAX_LOGS, (x, q) => str(x, q, 2 * PROTOCOL_LIMITS.name + 1)),
+    selections: rec(o.selections ?? {}, `${p}.selections`, selection),
+    flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, `${p}.flagsIn`),
+    stages: readStages(o.stages ?? {}, `${p}.stages`),
+    visitEdits: rec(o.visitEdits ?? {}, `${p}.visitEdits`, visitEdits),
+  };
+}
+
+function guard<T>(f: () => T): Parsed<T> {
+  try {
+    return { ok: true, value: f() };
+  } catch (e) {
+    if (e instanceof Bad) return { ok: false, why: e.message };
+    return { ok: false, why: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** The session as the text of a `.inl.json` file. */
+export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: s.edit, view: s.view };
+  return JSON.stringify(out, null, 1) + '\n';
+}
+
+/** A `.inl.json` file's text read back, or why it is refused. */
+export function parseSession(text: string): Parsed<SessionV1> {
+  return guard(() => {
+    if (typeof text !== 'string' || text.length > SESSION_MAX_BYTES) bad(`the file is larger than ${SESSION_MAX_BYTES / 1024} kB`);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      bad('not JSON');
+    }
+    const o = obj(raw, 'session');
+    if (o.kind !== SESSION_KIND) bad(`session.kind: ${SESSION_KIND} expected`);
+    if (o.v !== 1) bad('session.v: version 1 expected');
+    const view = o.view === undefined ? {} : obj(o.view, 'session.view');
+    return {
+      kind: SESSION_KIND, v: 1,
+      saved: o.saved === undefined ? '' : str(o.saved, 'session.saved', 40),
+      files: list(o.files ?? [], 'session.files', MAX_FILES, (x, q) => {
+        const f = obj(x, q);
+        return { name: str(f.name, `${q}.name`, PROTOCOL_LIMITS.name), bytes: int(f.bytes, `${q}.bytes`, 0, 2 ** 53 - 1) };
+      }),
+      logs: list(o.logs ?? [], 'session.logs', MAX_LOGS, (x, q) => {
+        const l = obj(x, q);
+        return { id: str(l.id, `${q}.id`, PROTOCOL_LIMITS.name), name: str(l.name, `${q}.name`, PROTOCOL_LIMITS.name), parts: list(l.parts ?? [], `${q}.parts`, MAX_FILES, (y, r) => str(y, r, PROTOCOL_LIMITS.name + 40)) };
+      }),
+      edit: readEdit(o.edit ?? {}, 'session.edit'),
+      view: { source: nul(view.source, (x) => str(x, 'session.view.source', PROTOCOL_LIMITS.name)), pick: nul(view.pick, (x) => int(x, 'session.view.pick', -(2 ** 31), 2 ** 31)) },
+    } satisfies SessionV1;
+  });
+}
+
+// ── Settings link ───────────────────────────────────────────────────────────────────────────────────────────────
+
+function b64url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unb64url(s: string): string {
+  if (!/^[A-Za-z0-9_-]*$/.test(s)) bad('the link is not base64url');
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+/** The hash of a settings link (`#inl=…`), or null when it would pass the 4 kB cap. */
+export function linkHash(s: LinkSettings): string | null {
+  const hash = `#${LINK_KEY}=${b64url(JSON.stringify({ v: 1, stages: s.stages, flagsIn: s.flagsIn }))}`;
+  return hash.length <= LINK_MAX_CHARS ? hash : null;
+}
+
+/** The settings of a page hash: null when it holds no `inl=`, else the settings or why they are refused. */
+export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
+  const m = /(?:^#|&)inl=([^&]*)/.exec(hash);
+  if (!m) return null;
+  return guard(() => {
+    if (hash.length > LINK_MAX_CHARS) bad(`the link is longer than ${LINK_MAX_CHARS} characters`);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(unb64url(m[1]));
+    } catch (e) {
+      if (e instanceof Bad) throw e;
+      bad('the link does not hold settings');
+    }
+    const o = obj(raw, 'link');
+    if (o.v !== 1) bad('link.v: version 1 expected');
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn') };
+  });
+}
+
+// ── Applying a session to the opened files ─────────────────────────────────────────────────────────────────────
+
+export interface OpenedPart {
+  id: string;
+  fileName: string;
+  bytes: number;
+}
+
+/** The session's file names not among the opened parts' (by name). */
+export function missingFiles(s: SessionV1, parts: readonly OpenedPart[]): string[] {
+  const have = new Set(parts.map((q) => q.fileName));
+  return [...new Set(s.files.map((f) => f.name))].filter((n) => !have.has(n));
+}
+
+/**
+ * The session's edits with its part ids turned into the opened parts' (the same id, else the same name and size,
+ * else the same name: a file saved again keeps its place). Log ids are made from log names and stay as they are.
+ */
+export function remapEdit(s: SessionV1, parts: readonly OpenedPart[]): InlEditState {
+  const byId = new Set(parts.map((q) => q.id));
+  const fileOf = (id: string) => {
+    const m = /^(.*):(\d+):(\d*)$/.exec(id);
+    return m ? { name: m[1], bytes: Number(m[2]) } : null;
+  };
+  const map = (id: string): string => {
+    if (byId.has(id)) return id;
+    const f = fileOf(id);
+    if (!f) return id;
+    return (parts.find((q) => q.fileName === f.name && q.bytes === f.bytes) ?? parts.find((q) => q.fileName === f.name))?.id ?? id;
+  };
+  const edits = s.edit.edits.map((e): GroupEdit => (e.kind === 'move' ? { ...e, part: map(e.part) } : e.kind === 'split' ? { ...e, at: map(e.at) } : e));
+  return { ...s.edit, edits };
+}

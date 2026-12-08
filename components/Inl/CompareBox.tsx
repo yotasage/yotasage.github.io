@@ -17,6 +17,7 @@ import type { PooledLevel } from '../../lib/inl/linearityTypes';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { clockText, signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
+import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
@@ -181,6 +182,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  useEffect(() => () => setFigure('chart', null), []);
 
   useEffect(() => {
     const el = wrap.current;
@@ -198,6 +200,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     const L = compareLayout(input);
     layoutRef.current = L;
     const c = compareList(input, L);
+    // L9a: the same chart for an export, at the print size and without pick or hover.
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null }).list });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, c.list);
     const d = el.dataset;

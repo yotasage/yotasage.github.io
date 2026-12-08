@@ -1,9 +1,13 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (49 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (53 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL277 | INL & DNL analyser | The settings link could also carry per-log choices (the range, left-out stretches, visit edits) by log name, as an option, for logs of the same test opened again | 2026-12-08, step L9a: the link holds the stage settings, the bars and the limits only (no names, as the brief asked); the session file carries the rest |
+| BL276 | INL & DNL analyser | The session file could keep the view more fully: the chart tab, the guides and switches (±0.5/±1 LSB, difference to pooled, side by side), the dock tab and the overview's span | 2026-12-08, step L9a: a session restores the hand edits, every setting, the shown source and the picked code |
+| BL275 | INL & DNL analyser | Export every chart at once (a ZIP of all tabs for every source, as the plotter's publication bundle), and the settling chart of a chosen log rather than the one last drawn | 2026-12-08, step L9a: a figure is the shown tab, the overview as shown or the settling chart the Inspector last drew |
+| BL274 | INL & DNL analyser | Figure export options as the plotter's Export dialog: size presets (IEEE, thesis, slides), CMU Serif, PNG DPI, a preview | 2026-12-08, step L9a: every figure is 760 × 440 units at 0.8 pt (608 × 352 pt, text 8 pt and up) in STIX Two Text, PNG at 2× |
 | BL273 | INL & DNL analyser | Limits from a datasheet as more than one ± number: per code range, in % FS or as a curve, and a choice of checking the value alone or its interval | 2026-12-08, step L8c: one INL and one DNL limit in LSB, a code passes only when its whole 95 % interval is inside |
 | BL272 | INL & DNL analyser | Noise of the pair's differential and common mode (each matched visit's σ of P − N and (P + N)/2 against level), and the 1/f part per code (the batch-means ratio) on the Noise tab | 2026-12-08, step L8c: Noise shows P's and N's visits for the pair |
 | BL271 | INL & DNL analyser | Up/down: bars on up − down (from the runs' own spread per direction), and a choice to keep the offset between directions (now each run's offset and gain are removed, so a pure offset between up and down counts as drift) | 2026-12-08, step L8c: the owner's logs all go one way; a synth up/down shows the difference without bars |

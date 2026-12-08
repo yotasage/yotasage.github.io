@@ -6,54 +6,21 @@
  * TSV" writes a header row with units and one row per code, numbers in full precision with a decimal point.
  */
 import { useMemo, useState } from 'react';
-import { studentT975 } from '../../lib/inl/robust';
+import { codeRows as tableRows, type CodeRow } from '../../lib/inl/export/tables';
 import { useI18n } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
 import { signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
-import { checkLimits, type Limits } from '../../lib/inl/noise';
+import type { Limits } from '../../lib/inl/noise';
 import { NO_LIMITS } from './stageEdit';
 import s from '../../styles/InlTables.module.css';
-
-interface CodeRow {
-  code: number;
-  level: number;
-  /** The level's bar (V): u or the 95 % interval. */
-  levelBar: number;
-  dnl: number;
-  dnlBar: number;
-  inlT: number;
-  inlB: number;
-  inlI: number;
-  inlBar: number;
-  visits: number;
-  readings: number;
-  spread: number;
-  /** L8c: the typed limits at this code ('' when none typed). */
-  limit: '' | 'pass' | 'inl' | 'dnl' | 'both';
-}
 
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
 const tsvNum = (v: number) => (Number.isFinite(v) ? String(v) : '');
 
-export function codeRows(src: ResultSource, interval: '95' | 'u', limits: Limits = NO_LIMITS): CodeRow[] {
-  const tb = src.table;
-  const chk = checkLimits(tb, limits);
-  const ch = tb.chosen;
-  const stepOf = new Map(tb.steps.map((q, j) => [q.code, j]));
-  return tb.levels.map((lv, i) => {
-    const j = stepOf.get(lv.code);
-    const bar = (u: number, k: number) => (interval === '95' ? k * u : u);
-    return {
-      code: lv.code, level: lv.value, levelBar: bar(lv.u, studentT975(lv.df)),
-      dnl: ch && j !== undefined ? ch.dnl[j] : NaN, dnlBar: ch && j !== undefined ? bar(ch.dnlU[j], ch.dnlK[j]) : NaN,
-      inlT: tb.terminal?.inl[i] ?? NaN, inlB: tb.best?.inl[i] ?? NaN, inlI: tb.ideal?.inl[i] ?? NaN, inlBar: ch ? bar(ch.inlU[i], ch.inlK[i]) : NaN,
-      visits: lv.visits, readings: lv.readings, spread: src.spread.get(lv.code)?.sd ?? NaN,
-      limit: !chk ? '' : chk.inl[i] === 'fail' ? (chk.dnl[i] === 'fail' ? 'both' : 'inl') : chk.dnl[i] === 'fail' ? 'dnl' : 'pass',
-    };
-  });
-}
+/** The rows of a source (lib/inl/export/tables.ts, shared with the CSV export). */
+export const codeRows = (src: ResultSource, interval: '95' | 'u', limits: Limits = NO_LIMITS): CodeRow[] => tableRows(src.table, src.spread, interval, limits);
 
 /** The table as TSV: a header row with units, then one row per code. */
 export function codesTsv(rows: readonly CodeRow[], ideal: boolean, interval: '95' | 'u'): string {

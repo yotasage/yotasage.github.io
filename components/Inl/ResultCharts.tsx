@@ -13,6 +13,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import CompareBox, { useCompare } from './CompareBox';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
+import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import FigureButton from './FigureButton';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
@@ -101,7 +103,11 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     d.y0 = String(L.y0);
     d.y1 = String(L.y1);
     d.lsbTicks = c.lsbTicks.join('|');
+    // L9a: the same chart for an export, at the print size and without pick or hover.
+    const colour = source?.colour ?? '#0072B2';
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words }).list });
   }, [series, rkind, compareKind, guidesMemo, pickCode, hoverCode, size, source, t]);
+  useEffect(() => () => setFigure('chart', null), []);
 
   if (!source || !series) return null;
   const at = (e: { clientX: number; clientY: number }) => {
@@ -207,6 +213,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
             <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => setOne(e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>
           </>
         )}
+        <FigureButton slot="chart" />
         <span className={rs.chartNote} data-testid="inl-chart-note">
           {cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}`}
         </span>

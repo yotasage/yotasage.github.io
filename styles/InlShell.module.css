@@ -602,3 +602,21 @@
     transition: none;
   }
 }
+
+/* L9a: the Export menu's message (saved, refused, a session waiting for its files). */
+.exportMsg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  max-width: min(46ch, 50vw);
+  margin-left: var(--pl-space-2);
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.exportMsg[data-kind='error'] {
+  color: var(--pl-danger);
+}

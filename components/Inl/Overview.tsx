@@ -17,6 +17,7 @@ import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/o
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, voltText } from './format';
 import OverviewBar from './OverviewBar';
+import { setFigure } from './figureRegistry';
 import { chartTheme, laneMetas, laneSelection, lanesKey, laneSteps, type LaneMeta, type LaneSteps } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
@@ -142,6 +143,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, list);
+    // L9a: the overview as shown (its span and size), without hover and drag, for an export.
+    const span = { fromMs: v[0], toMs: v[1] };
+    setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null }, L) });
     const frames = (window.__inlFrames ??= []);
     frames.push(performance.now() - t0);
     if (frames.length > FRAME_LOG) frames.splice(0, frames.length - FRAME_LOG);
@@ -285,7 +289,10 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     schedule();
     fetchView();
   }, [size, schedule, fetchView]);
-  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+  useEffect(() => () => {
+    cancelAnimationFrame(frameRef.current);
+    setFigure('overview', null);
+  }, []);
 
   // ── Pointer, wheel and hover ──
   const posOf = (e: { clientX: number; clientY: number }) => {

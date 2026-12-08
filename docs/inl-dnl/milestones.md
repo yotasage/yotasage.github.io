@@ -233,11 +233,22 @@ pass/fail per code (F26).
 
 ## L9 Exports and sharing
 
-CSV/TSV (per code, per visit, per run), PNG/SVG/PDF of each chart, a one-page report (PDF and HTML) with the summary,
-the settings, the charts and the source files' names and hashes, a session file (settings and file names, never
-data), a settings link, a Python/numpy script that recomputes the table from the exported visit CSV (F31), and a CSV
-of the levels over time that the plotter opens (L0: the plotter cannot receive data and is frozen until its U6, so a
-direct "Open in Plotter" is a backlog row).
+Split in two steps (2026-12-08).
+
+### L9a Tables, figures, session and link (done)
+
+CSV/TSV per code (every column of the Codes table, the limits' pass or fail), per visit (ISO 8601 times on the log's own
+clock and on the reference clock, the clock in words) and per run, at full precision with a header of units and file
+names made safe (S5); a CSV of the levels over time that the plotter opens (L0: the plotter cannot receive data and is
+frozen until its U6, so a direct "Open in Plotter" stays BL238); every chart (overview, settling, every chart tab) as
+PNG (2×), SVG and PDF from its display list in the publication look with STIX Two Text embedded; a session file
+(`.inl.json`: settings, hand edits, file and log names, never data; S3) and a settings link (`#inl=`, under 4 kB);
+the Export menu and an export button on the chart tabs; harness area `exports`.
+
+### L9b Report and script
+
+A one-page report (PDF and HTML) with the summary, the settings, the charts and the source files' names and SHA-256
+hashes, and a Python/numpy script that recomputes the per-code table from the exported visit CSV (F31).
 
 ## L10 Memory
 

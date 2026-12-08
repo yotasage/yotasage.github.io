@@ -1,0 +1,116 @@
+/**
+ * L9a: what the Export menu and the charts' export buttons do, loaded with `await import` on the first use (so the
+ * page's first load carries none of the table writers, the session checks or the figure writers). Tables come from
+ * lib/inl/export/tables.ts, figures from lib/inl/export/figures.ts (itself loaded on the first figure), the session
+ * and the link from lib/inl/export/session.ts. Every file is offered as a download under a name made safe by
+ * `safeFileName`; a figure's wait is shown in the page's wait list (inlWaits, kind `export`).
+ */
+import { triggerDownload } from '../../lib/plotter/exportBasics';
+import { inlWaits } from '../../lib/inl/waits';
+import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';
+import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/session';
+import type { FigureFormat } from '../../lib/inl/export/figures';
+import { figureOf, type FigureSlot } from './figureRegistry';
+import { logName, shownPair } from './LogsPanel';
+import { laneMetas } from './overviewLanes';
+import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import { limitsOf } from './stageEdit';
+import type { InlSession } from './useInlSession';
+
+/** The stem of the files: the logs' shown names joined. */
+export function baseName(x: InlSession): string {
+  const logs = x.logs?.logs ?? [];
+  return logs.length ? logs.map((l) => logName(x.edit, l)).join('_') : 'inl';
+}
+
+/** Every analysed log's visits, levels and clock (N of the shown pair carries its clock onto P's). */
+export function logTables(x: InlSession): LogTables[] {
+  const metas = laneMetas(x);
+  const pName = x.pairKey ? metas.find((m) => m.id === x.pairKey!.split('|')[0])?.name ?? null : null;
+  const out: LogTables[] = [];
+  for (const la of x.result?.logs ?? []) {
+    const steps = la.steps.value;
+    const levels = la.levels.value;
+    if (!steps || !levels) continue;
+    const m = metas.find((q) => q.id === la.log);
+    out.push({
+      name: m?.name ?? la.name, steps, levels, lin: la.linearity.value?.linearity ?? null, timed: m?.timed ?? false,
+      clock: m?.clock ?? null, firstMs: m?.first ?? 0, clockOf: m?.clock ? pName : null,
+    });
+  }
+  return out;
+}
+
+const MIME: Record<string, string> = { csv: 'text/csv;charset=utf-8', tsv: 'text/tab-separated-values;charset=utf-8', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', pdf: 'application/pdf' };
+const BOM = '﻿';
+
+function save(text: string | Blob, stem: string, ext: string): string {
+  const name = safeFileName(stem, ext);
+  triggerDownload(typeof text === 'string' ? BOM + text : text, name, MIME[ext.split('.').pop()!] ?? 'application/octet-stream');
+  return name;
+}
+
+export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): string {
+  const st = x.edit.stages;
+  const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st));
+  return save(codesText(rows, !!src.table.ideal, st.interval, d), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
+}
+
+export function saveVisits(x: InlSession): string {
+  return save(visitsText(logTables(x), ','), `${baseName(x)}_visits`, 'csv');
+}
+
+export function saveRuns(x: InlSession): string {
+  return save(runsText(logTables(x), ','), `${baseName(x)}_runs`, 'csv');
+}
+
+/** The levels over time: every log on the reference clock, and the shown pair's P − N. */
+export function levelsCsv(x: InlSession, sources: readonly ResultSource[]): { text: string; rows: number } {
+  const logs = logTables(x);
+  const cols: LevelColumn[] = logs.map(visitColumn);
+  const sp = x.candidate ? null : shownPair(x);
+  const pairs = sp?.pa.pair.value?.pairs;
+  const pairSrc = sources.find((q) => q.id === PAIR_SOURCE);
+  if (sp && pairs && pairSrc) cols.push(pairColumn(pairSrc.name, pairs));
+  return levelsOverTimeText(cols, logs.length > 0 && logs.every((g) => g.timed));
+}
+
+export function saveLevels(x: InlSession, sources: readonly ResultSource[]): string {
+  return save(levelsCsv(x, sources).text, `${baseName(x)}_levels_over_time`, 'csv');
+}
+
+/** A figure of the page as PNG, SVG or PDF, with its wait shown. */
+export async function saveFigure(slot: FigureSlot, format: FigureFormat): Promise<string> {
+  const f = figureOf(slot);
+  if (!f) throw new Error('the chart is not shown');
+  const name = safeFileName(f.name, format);
+  const w = inlWaits.begin({ kind: 'export', name });
+  try {
+    // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
+    const m: typeof import('../../lib/inl/export/figures') = await import('../../lib/inl/export/figures');
+    const blob = await m.figureBlob(f.build, format, f.name);
+    triggerDownload(blob, name, MIME[format]);
+    return name;
+  } finally {
+    w.end();
+  }
+}
+
+/** The session file: settings, hand edits, file and log names, the view; never data. */
+export function saveSession(x: InlSession, view: SessionView): string {
+  const parts = x.logs?.parts ?? [];
+  const text = sessionText({
+    saved: new Date().toISOString(),
+    files: [...new Map(parts.map((p) => [p.fileName, { name: p.fileName, bytes: p.bytes }])).values()],
+    logs: (x.logs?.logs ?? []).map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
+    edit: x.edit,
+    view,
+  });
+  return save(text, `${baseName(x)}.inl`, 'json');
+}
+
+/** The settings link of the page's stage settings (null when over 4 kB). */
+export function settingsLink(x: InlSession): string | null {
+  const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn });
+  return hash ? `${location.origin}${location.pathname}${hash}` : null;
+}
