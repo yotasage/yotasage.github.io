@@ -327,11 +327,18 @@ uncertainty, and `npm run verify` passes.
 
 ## L11b ADC tests, page
 
-A mode switch (DAC staircase / ADC histogram / ADC stepped), automatic from `detect.ts` with its reason and an easy way
-back; the histogram chart with the ideal density, the transition-level chart, missing codes marked, ADC tiles (max
-|DNL|, max |INL|, missing codes, the sine's amplitude and offset or the ramp's range), the Codes table for transition
-levels, the exports (tables, figures, report) for an ADC result, English and Norwegian words, `?inlFixture=adc` and an
-area `adc` of `npm run ui`.
+`core.ts` is at its 40 kB budget after L11a: move helpers out before adding anything. A mode switch (DAC staircase /
+ADC histogram / ADC stepped), automatic from `detect.ts` with its reason and an easy way back (undo); the input kind
+(ramp or sine, assumed, typed overrides); the histogram chart with the ideal density, the transition-level chart (DNL
+and INL with their bars), missing codes marked; ADC tiles (max |DNL|, max |INL|, missing codes, the sine's amplitude
+and offset or the ramp's range, the overdrive note); the Codes table for transition levels with TSV; English and
+Norwegian words; `?inlFixture=adc` and an area `adc` of `npm run ui`.
+
+## L11c ADC tests, exports
+
+The ADC result in the exports: the Codes and histogram tables as CSV/TSV, the histogram and transition-level charts as
+PNG/SVG/PDF, the one-page report (PDF and HTML) with the ADC summary, sessions and the settings link keeping the mode and
+the input kind; checks added to the `adc` area of `npm run ui`.
 
 ## L14 Theory, how-to and accessibility
 
