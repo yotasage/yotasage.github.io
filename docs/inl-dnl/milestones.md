@@ -294,13 +294,44 @@ after drift correction on the INL chart; the fitted o(t) and g(t) over time as a
 log choice (ratio or difference, clock) and its effect; the code log file; the auxiliary column with a chart of level
 against temperature per code and the slopes.
 
-## L11 ADC tests
+## L13c Assumed full scale (D25)
 
-Codes as input: code density with ramp or sine input (IEEE 1241, sine's arcsine correction, overdrive check; the
-sine's amplitude and offset from the histogram's end bins as IEEE 1241's sine histogram takes them, so L11 needs nothing
-from another branch; the FFT plan's `lib/dsp/` sine fit is optional: used if it is on `main` by then, never copied),
-stepped input with an input column and a code column (transition levels by interpolation), missing codes, DNL/INL
-from transition levels; synth ADC fixtures; page mode switch (DAC staircase / ADC histogram / ADC stepped).
+The owner does not know the DAC's full scale and asked for a value assumed from the data (2026-12-08). A guess in the
+engine (`lib/inl/fullscale.ts`, run in the linearity stage for every log and the differential): bits from the code count
+(log2 when a power of two, else the next whole number), the ideal LSB as the median of the steps that change bit 0 only
+(even → odd code, no carry; the best-fit LSB when fewer than two such steps exist), full scale = 2^bits × that LSB
+snapped to the nearest common full-scale value within 0.5 % (1, 1.024, 1.2, 1.25, 1.5, 1.8, 2, 2.048, 2.4, 2.5, 3, 3.3,
+3.6, 4, 4.096, 4.5, 5, 6, 6.25, 6.4, 8, 8.192, each × 10^k), else rounded to 3 significant digits; the end code whose
+level is within 1 % FS of 0 V anchored at 0 V, else code 0 anchored at its measured level (offset error 0 by
+construction, said so); divisor 2^n; a pair's differential full scale twice the outputs' with the zero from P's ideal
+and the mirror or follow relation (D22). Each guess carries its reason as a key with numbers. The page: the ideal line's
+fields show the guess as their automatic value, marked "assumed from the data" with the reason; a typed value overrides,
+"Automatic" and undo go back; the ideal line, its gain and offset errors (tiles, Codes table, report, exports) say
+"assumed" while a guessed value is used; sessions keep typed values only; the headline line stays terminal. Done when:
+unit tests (synth logs with a known full scale and zero recovered; non-power-of-two code counts; no 0 V end), the
+owner's A0/B0 give 6 bits, 6.25 V, code 63 at 0 V and the differential 12.5 V (printed in `npm run check`), an area of
+`npm run ui` checks the automatic values, a typed override and undo, and `npm run verify` passes.
+
+## L11a ADC tests, engine
+
+`lib/inl/adc/`: code density (IEEE 1241) with ramp input (uniform density, the end bins left out) and sine input (the
+arcsine correction, amplitude and offset from the histogram's end bins as IEEE 1241's sine histogram takes them, an
+overdrive check that says when the ends are not clipped); stepped input with an input column and a code column
+(transition levels by interpolation of each code's share at every input step); transition levels → DNL and INL with
+the terminal and best-fit lines and their uncertainty (counts are binomial), missing codes; synth ADC fixtures with a
+known INL/DNL (ramp, sine, stepped, a missing code); `detect.ts` guesses the mode of a part from its columns (a code
+column of whole numbers, an input column) with the reason, and the owner's A0/B0 are detected as a DAC staircase; the
+core's protocol carries the ADC request and result. `lib/dsp/` of the FFT branch is not used (D24). Done when: unit
+tests, numpy (`ref.py adc`) within 1e-9 relative in `check-adc.mjs`, the synth truths recovered within their
+uncertainty, and `npm run verify` passes.
+
+## L11b ADC tests, page
+
+A mode switch (DAC staircase / ADC histogram / ADC stepped), automatic from `detect.ts` with its reason and an easy way
+back; the histogram chart with the ideal density, the transition-level chart, missing codes marked, ADC tiles (max
+|DNL|, max |INL|, missing codes, the sine's amplitude and offset or the ramp's range), the Codes table for transition
+levels, the exports (tables, figures, report) for an ADC result, English and Norwegian words, `?inlFixture=adc` and an
+area `adc` of `npm run ui`.
 
 ## L14 Theory, how-to and accessibility
 

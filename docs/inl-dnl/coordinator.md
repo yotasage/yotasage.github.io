@@ -1,5 +1,11 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-08, later: session `yotasage-github-io-db` coordinates now.** The owner said to resume the work and answered
+the open questions: the full scale is assumed from the data (D25, new step L13c), `inl-dnl` is not merged until the
+owner has tested it (R1 ends with a dev server left running on port 3000 and its port given to the owner), and Fritzing
+has not replied (2026-12-08). Order from here: L13c → L11a → L11b → L14 → L15 → R1. The L11 split below is now written
+into milestones.md and plan.md. The FFT coordinator (`yotasage-github-io-30`) has been told about the change of coordinator.
+
 Written 2026-12-08 by the coordinator session that ran L0–L12b, when the owner stopped L11a and handed the work to
 another session. Read this after `plan.md`; it holds what the plan's tables do not.
 

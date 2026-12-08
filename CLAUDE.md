@@ -232,7 +232,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `.local/Breadboard/letter-to-fritzing.md`. **Push nothing of `breadboard` until they answer.** At the start of a
   session, remind the owner to check for a reply if none is recorded here, and ask whether to send a polite reminder
   after about two weeks (2026-11-29). On 2026-12-07 the owner chose to wait another week before a reminder: ask
-  again from 2026-12-14. When they answer: their conditions decide whether to merge and publish, keep
+  again from 2026-12-14 (still no reply on 2026-12-08). When they answer: their conditions decide whether to merge and publish, keep
   it private, or draw our own part pictures (options in `docs/breadboard/notes.md` on the branch, "Licences in plain
   words"; the GPL audit in `docs/breadboard/code-provenance.md`). Then update or remove this note.
 
