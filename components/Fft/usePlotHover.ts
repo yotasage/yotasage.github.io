@@ -34,6 +34,8 @@ export interface PlotHover {
   clear: () => void;
   /** After a new scene is drawn: reads again where the pointer (or the last tap) is. */
   refresh: () => void;
+  /** U3b: the point shown now (the peak snap, or the bin under the pointer with Alt), null off the plot: C places there. */
+  point: () => SceneHover | null;
 }
 
 /** Mouse events this soon after a touch are the browser's compatibility events. */
@@ -234,6 +236,7 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
       overlayRef,
       clear: () => fns.current.draw(null),
       refresh: () => (pos.current && (over.current || sticky.current) ? fns.current.update() : fns.current.draw(null)),
+      point: () => (over.current || sticky.current ? shown.current : null),
     }),
     [readoutRef, overlayRef],
   );

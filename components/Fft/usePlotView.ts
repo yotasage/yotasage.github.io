@@ -31,6 +31,7 @@ import type { ViewScene } from '../../lib/fft/plot/scene';
 import { useStore } from './fftStore';
 import { usePlotKeys } from './usePlotKeys';
 import { usePlotPointer, type PlotPointer, type PlotTool } from './usePlotPointer';
+import type { CursorGrip } from './usePlotCursors';
 
 export type { PlotTool } from './usePlotPointer';
 
@@ -79,6 +80,7 @@ export function usePlotView(
   boxRef: RefObject<HTMLDivElement | null>,
   hintRef: RefObject<HTMLDivElement | null>,
   onStart: () => void,
+  grip?: RefObject<CursorGrip | null>,
 ): PlotViewApi {
   const store = useStore();
   const [tool, setTool] = useState<PlotTool>('pointer');
@@ -263,6 +265,7 @@ export function usePlotView(
     current,
     tab: () => painter.current?.tab ?? null,
     actions: api,
+    grip,
   });
 
   return {

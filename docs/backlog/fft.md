@@ -1,6 +1,6 @@
 # Backlog — FFT & Spectrum Analyzer
 
-Open backlog items for the FFT tool (`/fft/main`, plan in [../fft/plan.md](../fft/plan.md)) (3 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for the FFT tool (`/fft/main`, plan in [../fft/plan.md](../fft/plan.md)) (4 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 BL225, BL228, BL229 and BL230 were moved from [plotter.md](plotter.md) into the FFT plan on 2026-12-07 (step S0): BL225 is step A3, BL228 is step N1, BL229 is the whole plan and BL230 is steps U2 and U5; the move is recorded in [done.md](done.md). Work left out of an FFT step is added here with the next free ID.
 
@@ -13,3 +13,4 @@ unified in `lib/plotter/` after both branches are merged: **BL413**, recorded on
 | BL301 | FFT | Keep files over 4 MB for the next visit: the worker, which holds their samples, writes them into IndexedDB `ys-fft` itself (a `keep` request in lib/fft/worker/), so a reload brings them back instead of naming them in `fft-not-kept` | U1b keeps only datasets the page holds (read in the worker under 4 MB, or on the page) |
 | BL302 | FFT | Received plotter sends dropped by the byte budget stay in memory while an undo entry refers to them; bound that (drop the oldest entries' samples with a "can no longer be undone" note) | U1b keeps every referenced dataset's samples, as ux.md §3 asks |
 | BL303 | FFT | A slider moved with the arrow keys adds one undo entry per step; join steps of the same field within a short pause (the plotter's useFieldCommits keyboard rule) | U1b joins pointer drags only |
+| BL304 | FFT | Read cursors A and B on the zoom FFT's (CZT) own grid while the zoom view is shown: today (U3b) they stay on the analysed DFT/Welch spectrum's bins and read that spectrum, which the Cursors tab says in one line; on the zoom's finer grid they would need their own bins, re-binning and the band numbers from the CZT points (and its noise calibration) | U3b, coordinator's decision; when the zoom FFT is used for close-in measurements |

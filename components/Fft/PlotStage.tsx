@@ -14,6 +14,7 @@ import PlotLegend from './PlotLegend';
 import PlotExports from './PlotExports';
 import { usePlotView, type PlotViewApi, type ViewPainter } from './usePlotView';
 import { usePlotHover, type HoverSource } from './usePlotHover';
+import { usePlotCursors, type CursorSource } from './usePlotCursors';
 import { usePlotSize } from './usePlotSize';
 import { useCommitCount } from './commitCount';
 import styles from '../../styles/Fft.module.css';
@@ -52,6 +53,8 @@ export default function PlotStage(props: PlotStageProps) {
     const y = s.figure.yRightLim ?? s.figure.yLeftLim;
     w.dataset.ylim = y ? `${y[0]},${y[1]}` : '';
     w.dataset.zoomed = s.limits ? '1' : '0';
+    // U3b: the cursors follow every drawn scene (a gesture's frames too).
+    cursors.draw(s);
   };
   const freqAxis = plotTab === 'spectrum' || plotTab === 'intnoise';
   const painter = useRef<ViewPainter | null>(null);
@@ -87,7 +90,11 @@ export default function PlotStage(props: PlotStageProps) {
     text: { empty: t('fft.plot.hoverEmpty'), peak: t('fft.hover.peak'), bin: t('fft.hover.bin') },
   };
   const hover = usePlotHover(hoverSrc, canvasRef);
-  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear);
+  // U3b: cursors A and B outside React (./usePlotCursors); their numbers are CursorReadout's.
+  const cursorSrc = useRef<CursorSource>(null as unknown as CursorSource);
+  cursorSrc.current = { mod: sceneMod, result, view, words, shade, on: freqAxis };
+  const cursors = usePlotCursors(cursorSrc, canvasRef, hover);
+  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip);
   pvRef.current = pv;
 
   // The plot's wait (CLAUDE.md "Every wait is shown"): a spectrum is here before the scene; nothing for 150 ms.
@@ -177,7 +184,18 @@ export default function PlotStage(props: PlotStageProps) {
           data-xlabel={scene ? (scene.sub.xLabel ?? scene.layout.xLabel) : ''}
           data-ylabel={scene?.sub.yLeftLabel ?? ''}
         >
-          <canvas ref={canvasRef} className={styles.plotCanvas} {...pv.handlers} />
+          <canvas ref={canvasRef} className={`${styles.plotCanvas} ${p.curCanvas}`} tabIndex={0} aria-label={t('fft.cursor.canvas')} {...pv.handlers} />
+          <div ref={cursors.overlayRef} className={p.cursors} hidden data-testid="fft-cursors" aria-hidden="true">
+            <span className={p.curBand} />
+            <span className={p.curLine} />
+            <span className={p.curLine} />
+            <span className={p.curDot} />
+            <span className={p.curDot} />
+            <span className={p.badge} />
+            <span className={p.badge} />
+            <span className={p.badge} />
+            <span className={p.badge} />
+          </div>
           <div ref={hover.overlayRef} className={p.hover} hidden data-testid="fft-hover" aria-hidden="true">
             <span className={p.hoverV} />
             <span className={p.hoverH} />

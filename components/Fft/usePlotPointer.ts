@@ -2,17 +2,20 @@
 // drag with the Zoom box tool draws the box and zooms to it on release, and two fingers pan and pinch (the value under
 // each finger stays under it). Each move shows its view through the view hook's `show` (outside React); the release
 // ends the gesture (`endGesture`, one zoom-history entry). A one-finger touch with the Pointer tool is the hover's tap
-// readout (./usePlotHover), not a gesture here.
+// readout (./usePlotHover), not a gesture here. U3b: a press on a cursor's line (./usePlotCursors' grip) drags that
+// cursor instead, with any tool and Space held: the line takes precedence over a pan or a box only there.
 import { useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { boxView, dragView, pinchView, type Area, type Lim, type Touch2, type ViewFrame } from '../../lib/fft/plot/view';
 import type { PlotTabId } from '../../lib/fft/types';
+import type { CursorGrip } from './usePlotCursors';
 
 export type PlotTool = 'pointer' | 'zoom' | 'pan';
 
 type Drag =
   | { kind: 'pan'; id: number; x0: number; y0: number; f: ViewFrame; area: Area }
   | { kind: 'box'; id: number; x0: number; y0: number; x1: number; y1: number; f: ViewFrame; area: Area }
-  | { kind: 'pinch'; start: Touch2; ids: [number, number]; f: ViewFrame; area: Area };
+  | { kind: 'pinch'; start: Touch2; ids: [number, number]; f: ViewFrame; area: Area }
+  | { kind: 'cursor'; id: number };
 
 /** What the gestures read from the view hook (its latest values; the hook renews `actions` every render). */
 export interface PointerContext {
@@ -23,6 +26,8 @@ export interface PointerContext {
   current: () => { f: ViewFrame; area: Area; tab: PlotTabId } | null;
   tab: () => PlotTabId | null;
   actions: RefObject<{ show: (tab: PlotTabId, f: ViewFrame, x: Lim, y: Lim) => void; endGesture: () => void }>;
+  /** U3b: the cursors' lines (a press on one drags it). */
+  grip?: RefObject<CursorGrip | null>;
 }
 
 export interface PlotPointer {
@@ -74,11 +79,23 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const touch = e.pointerType === 'touch';
     if (!touch && e.button !== 0) return;
+    if (drag.current?.kind === 'cursor') return;
     const cur = c.current();
     if (!cur) return;
     const p = at(e);
     pointers.current.set(e.pointerId, { ...p, touch });
     const pair = touch ? touchPair() : null;
+    const grip = pair ? null : c.grip?.current;
+    const which = grip?.hit(p.x, p.y);
+    if (grip && which) {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.focus({ preventScroll: true });
+      drag.current = { kind: 'cursor', id: e.pointerId };
+      placeBox(null);
+      grip.start(which);
+      return;
+    }
     if (pair) {
       // Two fingers: pinch and pan from here (a one-finger gesture before ends without a step).
       const ids = [...pointers.current.entries()].filter(([, v]) => v.touch).slice(0, 2).map(([k]) => k) as [number, number];
@@ -110,6 +127,10 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { ...p, touch: e.pointerType === 'touch' });
     const tab = c.tab();
     if (!tab) return;
+    if (d.kind === 'cursor') {
+      if (d.id === e.pointerId) c.grip?.current?.move(p.x);
+      return;
+    }
     const act = c.actions.current;
     if (d.kind === 'pinch') {
       const a = pointers.current.get(d.ids[0]);
@@ -133,6 +154,12 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     pointers.current.delete(e.pointerId);
     const d = drag.current;
     if (!d) return;
+    if (d.kind === 'cursor') {
+      if (d.id !== e.pointerId) return;
+      drag.current = null;
+      c.grip?.current?.end(cancelled);
+      return;
+    }
     const act = c.actions.current;
     if (d.kind === 'pinch') {
       if (!d.ids.includes(e.pointerId)) return;

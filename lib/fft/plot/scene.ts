@@ -22,6 +22,7 @@ import { firstTrace } from './hover';
 // U2b-2: the hover (peak snap, badges) is in ./hover, part of this chunk.
 export { BADGE_FONT, badgeMeasure, hoverBadges, hoverXText, sceneHover, SNAP_PX, type HoverSnap, type SceneHover } from './hover';
 export { sceneLegend, type LegendLook, type LegendSeries } from './legend';
+export { binAtPx, binsInView, cursorAt, cursorMarks, CURSOR_GRIP_PX, levelText, type CursorKey, type CursorLine, type CursorMarks, type CursorPlace } from './cursorMarks';
 import type { ViewLimits } from '../state/doc';
 
 /** The plot area the label placement was given (CSS px). */

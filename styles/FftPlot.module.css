@@ -144,3 +144,64 @@
   outline: 2px solid var(--pl-focus);
   outline-offset: 1px;
 }
+
+/* U3b: cursors A and B (lines in the plot theme's cursor colours, the band between them shaded, their points and
+   badges), drawn outside React like the hover; under the hover's overlay. */
+.cursors {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cursors[hidden],
+.cursors > [hidden] {
+  display: none;
+}
+
+.curBand,
+.curLine,
+.curDot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.curBand {
+  background: var(--pl-accent);
+  opacity: 0.1;
+}
+
+.curLine {
+  width: 0;
+  border-left: 1.5px solid currentColor;
+  margin-left: -0.75px;
+  opacity: 0.85;
+}
+
+.curLine[data-active='1'] {
+  border-left-width: 2px;
+  margin-left: -1px;
+  opacity: 1;
+}
+
+.curDot {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  transform-origin: center;
+  border: 2px solid currentColor;
+  background: var(--pl-well);
+}
+
+/* The pointer over a cursor's line, or dragging it (usePlotCursors' data-grip): wins over the tools' cursors. */
+.curCanvas[data-grip='1'] {
+  cursor: ew-resize !important;
+}
+
+.curCanvas:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}

@@ -47,7 +47,7 @@ describe('dock tab', () => {
   it('reads the stored tab, anything else is Harmonics', () => {
     assert.equal(FFT_DOCK_KEY, 'ys.fft.dock.v1');
     for (const tab of FFT_DOCK_TABS) assert.equal(parseDockTab(serializeDockTab(tab)), tab);
-    for (const raw of [null, '', '{', 'null', '[]', '"spurs"', '{"tab":"cursors"}', '{"tab":1}', `{"tab":"spurs","x":"${'x'.repeat(300)}"}`]) {
+    for (const raw of [null, '', '{', 'null', '[]', '"spurs"', '{"tab":"nonsense"}', '{"tab":1}', `{"tab":"spurs","x":"${'x'.repeat(300)}"}`]) {
       assert.equal(parseDockTab(raw), 'harmonics');
     }
   });

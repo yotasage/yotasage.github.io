@@ -283,7 +283,7 @@ ux.md §5: cursors A and B with Δ, band power, integrated noise, mean density a
 - **U3b: cursors on the page.** C / Shift+C place A / B at the pointer, drag, arrow keys (Shift: ten bins), the
   dock's Cursors tab and the status line with every U3a number, the peak-search keys P / N / Shift+N, badges for A
   and B through the hover controller, the band shaded between them, the re-bin note. **Done when:** each cursor number
-  on the page equals U3a's on the fixtures, and cursors survive reload and undo.
+  on the page equals U3a's on the fixtures, and cursors survive reload and undo. **Done** ([notes-U3b.md](notes-U3b.md)).
 - **U3c: markers and chips.** Pin from a hover badge or M, name, remove, the Markers list in the dock, pinned
   markers in every figure export, measurement chips along the plot's bottom for the shown metrics and the cursors'
   band, each opening its row. **Done when:** markers survive reload, undo and export.

@@ -1,0 +1,32 @@
+// U3b: the Norwegian words of fftCursors.ts (loaded only when Norwegian is chosen).
+import type { en } from './fftCursors';
+
+export const nb: Record<keyof typeof en, string> = {
+  'fft.cursor.canvas': 'Plott. C og Shift+C setter markørlinje A og B, piltastene flytter den aktive (Shift: ti bin), P, N og Shift+N finner topper, Delete fjerner den.',
+  'fft.cursor.empty': 'Ingen markørlinjer ennå: hold pekeren over spekteret og trykk C for markørlinje A og Shift+C for B, eller dra en markørlinje.',
+  'fft.cursor.keys': 'C / Shift+C setter A / B ved pekeren (Alt: binen under den) · dra en linje for å flytte den · ← → én bin, Shift ti (plottet i fokus) · P høyeste topp i visningen, N neste lavere, Shift+N neste høyere · Delete fjerner den aktive.',
+  'fft.cursor.reading': 'Leser markørlinjene…',
+  'fft.cursor.czt': 'Zoom-FFT vises: markørlinjene blir på binene til det analyserte spekteret ({df} mellom) og leser det spekteret.',
+  'fft.cursor.atTitle': 'Ved markørlinjene',
+  'fft.cursor.bandTitle': 'Mellom A og B',
+  'fft.cursor.active': 'aktiv',
+  'fft.cursor.f': 'Frekvens',
+  'fft.cursor.level': 'Nivå',
+  'fft.cursor.asd': 'Tetthet (ASD)',
+  'fft.cursor.nsd': 'Tetthet (NSD)',
+  'fft.cursor.power': 'Båndeffekt',
+  'fft.cursor.noise': 'Integrert støy',
+  'fft.cursor.meanAsd': 'Middeltetthet (ASD)',
+  'fft.cursor.meanNsd': 'Middeltetthet (NSD)',
+  'fft.cursor.snr': 'SNR over båndet',
+  'fft.cursor.filled': 'Støyen teller {count} bin av {list} med analysens middelstøy, slik analysen teller støyen sin.',
+  'fft.cursor.leftOut': 'Støyen utelater {count} bin av {list}, slik analysen teller støyen sin.',
+  'fft.cursor.noClaimed': 'Ingen bin av tonen, harmoniske eller DC ligger mellom markørlinjene.',
+  'fft.cursor.clipped': 'Støyen telles bare innenfor analysebåndet.',
+  'fft.cursor.snrHarmonics': 'SNR teller de harmoniske mellom markørlinjene som støy (SNR-konvensjonen).',
+  'fft.cursor.outsideBand': 'Båndet mellom markørlinjene ligger utenfor analysebåndet, så ingen støy telles.',
+  'fft.cursor.dropped': 'Markørlinje {name} er utenfor det nye området og er skjult',
+  'fft.cursor.droppedBoth': 'Markørlinje A og B er utenfor det nye området og er skjult',
+  'fft.cursor.sBand': 'bånd',
+  'fft.cursor.sNoise': 'støy',
+};

@@ -47,6 +47,8 @@ import { en as fftShellEn } from './i18n/fftShell';
 import { nb as fftShellNb } from './i18n/fftShellNb';
 import { en as fftSetupEn } from './i18n/fftSetup';
 import { nb as fftSetupNb } from './i18n/fftSetupNb';
+import { en as fftCursorsEn } from './i18n/fftCursors';
+import { nb as fftCursorsNb } from './i18n/fftCursorsNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -156,6 +158,7 @@ export const en = {
   ...fftDataEn,
   ...fftUndoEn,
   ...fftShellEn,
+  ...fftCursorsEn,
   ...fftSetupEn,
   ...plotterEn,
   ...plotterRtbEn,
@@ -276,6 +279,7 @@ export const nb: Record<TranslationKey, string> = {
   ...fftDataNb,
   ...fftUndoNb,
   ...fftShellNb,
+  ...fftCursorsNb,
   ...fftSetupNb,
   ...plotterNb,
   ...plotterRtbNb,

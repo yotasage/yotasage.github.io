@@ -389,10 +389,16 @@
   min-width: 4rem;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* U3b: the hover's readout and the cursors' line side by side. */
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-3);
 }
 
-/* The readout (PlotStage's, through a portal) in the status line's type. */
+/* The readout (PlotStage's, through a portal) and the cursors' line (CursorReadout's) in the status line's type. */
 .statusHint > div {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: inherit;

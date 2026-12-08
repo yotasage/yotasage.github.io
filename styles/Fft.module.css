@@ -609,3 +609,16 @@
   pointer-events: none;
 }
 
+
+/* U3b: the cursors' line on the status line (CursorReadout), after the hover's readout. */
+.cursorStatus {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  color: var(--pl-ink-2);
+  min-width: 6rem !important;
+}
+
+.cursorStatus[hidden] {
+  display: none;
+}

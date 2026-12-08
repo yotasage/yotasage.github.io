@@ -62,7 +62,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   is drawn in `fft-stage-row` over the Results pane, `theoryOpen` and `onTheory` go to the title bar's Theory button. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in
   it changes so the memoised plot does not re-render), `Signal`, `createSignal`, `FftShellProps`, default `FftShell`;
   `regions(hosts)` gives the left, stage and right content once the places exist.
-- [dock.tsx](../../components/Fft/dock.tsx) (4.5, U1c-2b, after the plotter's dockTabs.tsx; U1c-3a adds the Compare tab): `DockHost` (`el`, `tab`,
+- [dock.tsx](../../components/Fft/dock.tsx) (4.6, U1c-2b, after the plotter's dockTabs.tsx; U1c-3a adds the Compare tab, U3b the Cursors tab): `DockHost` (`el`, `tab`,
   `shown`: open or stacked on a phone, `show(tab)`: choose and open), `DOCK_TABS` (harmonics, spurs, window, compare with
   their icons), `useDockTab()` (`ys.fft.dock.v1` read in a layout effect before the first paint, written on each choice),
   `DockTabStrip` (`role=tablist`, tabs `fft-dock-tab-<id>`, arrows, Home and End), `StatusDockTabs` (the closed dock's
@@ -119,7 +119,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (10.3; U1c-2b: the headline tiles moved to ResultsList, the
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (11.2; U3b: the cursors' overlay `fft-cursors` under the hover's, the canvas focusable with its keys in its label, `cursors.draw` on each drawn scene; U1c-2b: the headline tiles moved to ResultsList, the
   toolbar to PlotToolbar; U2a-3a: the scene; U2b-2, P49: split by concern into the files below): the canvas drawn in a
   layout effect (`drawScene` with the site shade; while a gesture runs its live view), then `hover.refresh()`; the
   `ViewPainter` for the gestures (`paint(limits)` builds and draws a scene outside React and sets `data-drawn`,
@@ -175,7 +175,28 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `PlotViewApi`; re-exports `PlotTool`.
 - [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (6.8, U2b-2, split from usePlotView): the canvas's
   pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
-  `touch-action: none`), `dragging()`. `PlotTool`, `PointerContext`, `PlotPointer`.
+  `touch-action: none`), `dragging()`. U3b: a press on a cursor's line (`PointerContext.grip`) drags that cursor
+  with any tool, before a pan or a box. `PlotTool`, `PointerContext`, `PlotPointer`.
+- [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
+  outside React: the overlay `fft-cursors` (`data-a`, `data-b` bins drawn, `data-pa`, `data-pb` their px, `data-active`,
+  `data-band`, `data-badges` as the hover's) with the band, two lines, two points and four badges, drawn by
+  `cursorMarks` (scene chunk) on every scene PlotStage draws (`draw(scene)`, also each gesture frame) and on every change
+  of the store's cursors (a subscription); `marksOn` puts the document's bins on the result's grid (`gridOf(result)`).
+  Keys on the document (not in a field, no Ctrl/Meta): C / Shift+C at `hover.point()` (else the view's middle), P / N /
+  Shift+N through `peakAsync` (newest wins), Delete, and ← → (Shift ten) while the canvas (`tabIndex` 0) has the focus,
+  `begin` … `commit` around a held key. `grip` (`CursorGrip`: `hit`, `start` = `begin` and the cursor made active,
+  `move` = the bin under the pointer, `end` = `commit` or `cancel`) for usePlotPointer; `data-grip` on the canvas shows
+  `ew-resize`. `CursorSource`, `PlotCursors`, `gridOf`.
+- [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) (11.4, U3b): the cursors' numbers (FftTool mounts it in
+  the stage region with the result): `cursorsAsync` for the shown bins, unit and scale (newest wins, an answer for
+  other cursors never shown, "Reading the cursors…" after 150 ms); on the status line `fft-status-cursors` (`data-fresh`;
+  A and B with f and level, Δf, ΔdB, band, noise, mean ASD, SNR) or once per new grid the re-bin note
+  `fft-cursor-note` ("Cursor B is beyond the new range and is hidden"); while the dock shows its Cursors tab
+  `fft-cursors-tab` (`data-a`, `data-b`, `data-fresh`, `data-waiting`) with the table at A and B
+  (`fft-cursor-{a,b}-{f,level,asd,nsd}`) and between them (`fft-cursor-{df,dlevel,power,noise-rms,mean-asd,mean-nsd,snr}`,
+  each with `data-value`), the noise note (`fft-cursors-note`: claimed bins filled or left out, clipped, harmonics in
+  the SNR), the CZT line (`fft-cursors-czt`), the empty line and the keys. Sets `window.__fft.cursors` for the harness
+  when `window.__fft` exists.
 - [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.5, U2b-2, split from usePlotView): R Fit, B and Shift+B
   Back and Forward, T Zoom to tone and Shift+T Zoom to band, Space held over the plot pans (not in a text field or
   with Ctrl/Alt/Meta).
@@ -278,6 +299,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   they are not in the first load.
 - [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status);
   U1c-2b: `fft.dock.*` (tabs, open, no spurs), `fft.toolbar.*` (views, Show, Export), `fft.results.headline`/`all`.
+- [lib/ui/i18n/fftCursors.ts](../../lib/ui/i18n/fftCursors.ts) (U3b): `fft.cursor.*` (the canvas's label, the Cursors
+  tab, the status line, the re-bin note); Norwegian in fftCursorsNb.ts.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the
   column's new field words; the older field words (`fft.setup.*`, `fft.data.*`) stay in fft.ts and fftData.ts, some
   shortened for the 240 px column.

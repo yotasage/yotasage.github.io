@@ -446,3 +446,40 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* U3b: the dock's Cursors tab: the readings at A and B beside the band's, a note and the keys. */
+.cursorsTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-height: 8rem;
+}
+
+.cursorsGrid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--pl-space-3);
+}
+
+.cursorsGrid > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.cursorsGrid th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cursorsGrid th[data-active='1'] {
+  color: var(--pl-ink);
+}
+
+.cursorsNote,
+.cursorsKeys {
+  margin: var(--pl-space-1) 0 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
