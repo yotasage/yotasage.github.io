@@ -1,6 +1,6 @@
 # INL & DNL analyser: module map, the ADC tests
 
-Part of [modules.md](modules.md): one line per file of `lib/inl/adc/` (step L11a). The page's files (L11b: `adcRuns.ts`, `adcView.ts`, `AdcBox.tsx`, `InspectorAdc.tsx`, `AdcCodes.tsx`) are in [modules-page.md](modules-page.md), the charts (`chart/adc.ts`) in [modules.md](modules.md).
+Part of [modules.md](modules.md): one line per file of `lib/inl/adc/` (step L11a). The page's files (L11b: `adcRuns.ts`, `adcView.ts`, `AdcBox.tsx`, `InspectorAdc.tsx`, `AdcCodes.tsx`) are in [modules-page.md](modules-page.md), the charts (`chart/adc.ts`) in [modules-charts.md](modules-charts.md).
 
 ## lib/inl/adc/ (L11a: ADC tests, engine; D16, D24, research-methods.md §2–3)
 

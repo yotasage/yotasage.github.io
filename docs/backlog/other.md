@@ -1,6 +1,6 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (92 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (93 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -48,6 +48,7 @@ Open backlog items for Site, Resistor lookup, QR code reader/generator, and othe
 | BL422 | INL & DNL analyser | The Sweep tab's trace choice (A − B, P, N, common mode) kept across reloads with the other view preferences, and per pair | 2026-12-08, step V2b: the choice lives in the Overview's state and starts at A − B alone on every load |
 | BL423 | INL & DNL analyser | A − B on the Sweep tab for logs read at different rates: pair each P reading with N's nearest reading without the pairs stage's one-to-one rule (or interpolate N), so the line has no holes where N is slower | 2026-12-08, step V2a: the sweep uses the pairs stage's rule so its visit means equal `PairedVisit.diff`; with equal rates (the owner's logs) nothing is lost |
 | BL424 | INL & DNL analyser | The tip on the Sweep tab's A − B lane giving the paired visit's difference and its SE (`PairedVisit.diff`, `diffSe`) and its code, instead of P's visit level | 2026-12-08, step V2b: the A − B lane carries P's bands, so the tip reads P's visit and level |
+| BL425 | INL & DNL analyser | Leave out of a zoomed chart's paths and markers the points far outside its x domain (the results, Bits strip and Averaging charts still emit every code and clip them; the ADC charts already skip them), once V4b measures a zoomed INL chart of a 16-bit log against B-PAN | 2026-12-08, step V3a: the default lists had to stay identical, and the clip is enough for the drawing to be right |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |

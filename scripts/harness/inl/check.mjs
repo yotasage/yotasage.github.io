@@ -14,6 +14,7 @@
 //   7b. step L13a: the architecture view against `ref.py arch` (numpy), and on the owner's A0/B0 and differential (check-arch.mjs);
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
 //   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
+//   7e. step V3a: the chart goldens (golden-charts.mjs): every chart kind's default display list against its hash;
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
 //      `--only core` compiles and runs this part alone.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
@@ -238,6 +239,11 @@ await checkDrift({ build, ok, ownerViews });
 // ── 7d. ADC tests (L11a) ──────────────────────────────────────────────────────────────────────────────────────────
 const { checkAdc } = await import('./check-adc.mjs');
 await checkAdc({ build, ok, ownerViews });
+
+// ── 7e. The chart goldens (V3a): every chart kind's default list against lib/inl/plot/golden-charts.json ──────────
+console.log('\nchart goldens (V3a): golden-charts.mjs');
+const golden = spawnSync(process.execPath, [join(here, 'golden-charts.mjs')], { cwd: here, stdio: 'inherit' });
+ok(golden.status === 0, 'chart goldens: a default display list differs from its hash (see the lines above)');
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
 const { checkCore } = await import('./check-core.mjs');

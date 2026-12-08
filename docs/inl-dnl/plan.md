@@ -147,7 +147,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V1d | Theory as a panel over the rail; narrow and phone (headline strip, sheets); the inventory area (page) | Done 2026-12-08 ([notes-V1d.md](notes-V1d.md)) |
 | V2a | Differential sweep (engine): `pair:diff`/`pair:cm` log views matched in time, `worker/coreOverview.ts`, B-SWEEP | Done 2026-12-08 ([notes-V2.md](notes-V2.md)) |
 | V2b | Differential sweep (page): with a pair, the Sweep tab draws A − B, with P, N and CM as traces that can be shown | Done 2026-12-08 ([notes-V2.md](notes-V2.md)) |
-| V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Not started |
+| V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Done 2026-12-08 ([notes-V3a.md](notes-V3a.md)) |
 | V3b | Charts on a frame (engine): compare (split), noise, drift and the Sweep's lanes | Not started |
 | V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Not started |
 | V4b | Zoom, pan, fit and zoom history, the modifier wheel, box zoom; trace visibility and colours in a legend and Traces ▾ (page) | Not started |

@@ -3,3 +3,4 @@ out/
 .build-exports/
 .build-bench/
 .build-sweep/
+.build-golden/

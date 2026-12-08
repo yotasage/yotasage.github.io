@@ -11,6 +11,7 @@ import { logTicks } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { AllanCurve, ArchResult, CarryResult, PolyResult } from '../arch';
 import type { BitWeightFit, BitWeightResult } from '../bitweights';
+import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import { axes, hline, padded, range, TICK_PX, vline, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
 
@@ -29,6 +30,8 @@ export interface BitCat {
 }
 
 export interface BitsSeries {
+  /** V3a: the trace id (`combined`, `run:<k>`, `change:<k>`; k the engine's run index). */
+  id: string;
   name: string;
   colour: string;
   /** `bar`: the combined weights or a change; `dot`: one run's own weights, beside the bar. */
@@ -82,7 +85,7 @@ export function bitsData(bw: BitWeightResult | null, view: 'error' | 'change', i
       v[i] = w.errorLsb;
       b[i] = k * w.errorU;
     }
-    series.push({ name: names.combined, colour: '', style: 'bar', values: v, bars: b });
+    series.push({ id: 'combined', name: names.combined, colour: '', style: 'bar', values: v, bars: b });
     // Each run's own weights on the combined fit's LSB (their own uncertainties from the levels' terms).
     for (const r of bw.runs) {
       if (!r.fit) continue;
@@ -94,7 +97,7 @@ export function bitsData(bw: BitWeightResult | null, view: 'error' | 'change', i
         rv[i] = w.weightV / fit.lsbV - w.nominalLsb;
         rb[i] = (k * w.uLevelsV) / Math.abs(fit.lsbV);
       }
-      series.push({ name: names.run(r.run), colour: runColour(r.run), style: 'dot', values: rv, bars: rb });
+      series.push({ id: `run:${r.run}`, name: names.run(r.run), colour: runColour(r.run), style: 'dot', values: rv, bars: rb });
     }
   } else {
     bw.changes.forEach((ch) => {
@@ -106,7 +109,7 @@ export function bitsData(bw: BitWeightResult | null, view: 'error' | 'change', i
         v[i] = c.deltaV;
         b[i] = k * c.uV;
       }
-      series.push({ name: names.change(ch.run, ch.against), colour: runColour(ch.run), style: 'bar', values: v, bars: b });
+      series.push({ id: `change:${ch.run}`, name: names.change(ch.run, ch.against), colour: runColour(ch.run), style: 'bar', values: v, bars: b });
     });
   }
   let largest: BitsData['largest'] = null;
@@ -129,9 +132,13 @@ export interface BitsLayout extends CodeAxis {
   resH: number;
   r0: number;
   r1: number;
+  /** V3a: the categories, and whether a view sets the x domain (the slots then follow it). */
+  cats: number;
+  xSet: boolean;
 }
 
-export function bitsLayout(d: BitsData, width: number, height: number): BitsLayout {
+/** V3a: `view` sets panel `main` (x in category index, y) and `res` (the strip's own code axis and y). */
+export function bitsLayout(d: BitsData, width: number, height: number, view?: ChartView | null): BitsLayout {
   const plotX = 58;
   const plotY = 14;
   const plotW = Math.max(10, width - plotX - 12);
@@ -146,7 +153,7 @@ export function bitsLayout(d: BitsData, width: number, height: number): BitsLayo
     if (a <= b && (a !== 0 || b !== 0)) (lo = Math.min(lo, a)), (hi = Math.max(hi, b));
   }
   const [y0, y1] = padded(lo, hi, d.unit === 'LSB' ? 0.02 : 1e-5);
-  const L: BitsLayout = { plotX, plotW, x0: -0.5, x1: n - 0.5, plotY, plotH, y0, y1, res: null, resY: 0, resH: 0, r0: -1, r1: 1 };
+  const L: BitsLayout = { plotX, plotW, x0: -0.5, x1: n - 0.5, plotY, plotH, y0, y1, res: null, resY: 0, resH: 0, r0: -1, r1: 1, cats: d.cats.length, xSet: false };
   if (strip) {
     const r = d.residual!;
     const [c0, c1] = range(r.codes);
@@ -158,14 +165,29 @@ export function bitsLayout(d: BitsData, width: number, height: number): BitsLayo
     L.r0 = -m;
     L.r1 = m;
   }
+  const vx = viewDomain(view, 'main', 'x');
+  if (vx) [L.x0, L.x1, L.xSet] = [vx[0], vx[1], true];
+  const vy = viewDomain(view, 'main', 'y');
+  if (vy) [L.y0, L.y1] = vy;
+  const rx = L.res ? viewDomain(view, 'res', 'x') : null;
+  if (rx && L.res) [L.res.x0, L.res.x1] = rx;
+  const ry = L.res ? viewDomain(view, 'res', 'y') : null;
+  if (ry) [L.r0, L.r1] = ry;
   return L;
+}
+
+/** V3a: the Bits chart's panels (`main` categorical; `res` the strip with its own code axis). */
+export function bitsPanels(L: BitsLayout): ChartPanel[] {
+  const out = [linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, L.x0, L.x1, L.y0, L.y1, { categorical: true })];
+  if (L.res) out.push(linearPanel('res', L.res.plotX, L.resY, L.res.plotW, L.resH, L.res.x0, L.res.x1, L.r0, L.r1));
+  return out;
 }
 
 /** The category under a pixel (−1 outside). */
 export function bitsCatAt(L: BitsLayout, px: number): number {
   if (px < L.plotX || px > L.plotX + L.plotW) return -1;
   const i = Math.round(L.x0 + ((px - L.plotX) / L.plotW) * (L.x1 - L.x0));
-  return i >= 0 && i < L.x1 ? i : -1;
+  return i >= 0 && i < L.cats ? i : -1;
 }
 
 export interface BitsWords {
@@ -176,7 +198,7 @@ export interface BitsWords {
   code: string;
 }
 
-export interface BitsInput {
+export interface BitsInput extends FrameInput {
   width: number;
   height: number;
   data: BitsData;
@@ -187,7 +209,7 @@ export interface BitsInput {
   hover: number | null;
 }
 
-export interface BitsChart {
+export interface BitsChart extends FrameOutput {
   list: DisplayList;
   layout: BitsLayout;
   /** Bars and dots drawn, bars with an interval, codes on the strip. */
@@ -197,15 +219,20 @@ export interface BitsChart {
   strip: number;
 }
 
-export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data, input.width, input.height)): BitsChart {
+export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data, input.width, input.height, input.view)): BitsChart {
   const { data: d, theme: th, words: w } = input;
+  const T = new TraceSink(input.style, input.names);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   const inner: DisplayItem[] = [];
   const Y = (v: number) => L.plotY + L.plotH - ((v - L.y0) / (L.y1 - L.y0)) * L.plotH;
   axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.y, null, d.unit === 'V', false);
-  const slot = L.plotW / Math.max(1, d.cats.length);
+  const slot = L.xSet ? L.plotW / (L.x1 - L.x0) : L.plotW / Math.max(1, d.cats.length);
   const barSeries = d.series.filter((s) => s.style === 'bar');
   const dotSeries = d.series.filter((s) => s.style === 'dot');
+  for (const s of d.series) T.add(s.id, s.name, s.style === 'bar' ? 'bars' : 'points', s.colour || input.colour, 'main');
+  if (d.view === 'change' && d.largest) T.add('largest', 'largest', 'bars', th.accent, 'main');
+  if (d.series.some((s) => s.style === 'bar' && s.bars.some((b) => finite(b) && b > 0))) T.add('bars', `${w.y} ±`, 'guide', th.ink, 'main');
+  if (L.res && d.residual) T.add('residual', w.residual, 'line', input.colour, 'res');
   const groupW = slot * (dotSeries.length ? 0.42 : 0.6);
   const barW = Math.min(36, groupW / Math.max(1, barSeries.length));
   const dotGap = Math.min(7, (slot * 0.36) / Math.max(1, dotSeries.length));
@@ -214,7 +241,7 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
   let intervals = 0;
   const err: number[] = [];
   const y0 = Y(0);
-  if (input.hover !== null && input.hover >= 0) inner.push({ k: 'rect', x: L.plotX + input.hover * slot, y: L.plotY, w: slot, h: L.plotH, fill: th.ink2, alpha: 0.08 });
+  if (input.hover !== null && input.hover >= 0) inner.push({ k: 'rect', x: L.xSet ? xOfValue(L, input.hover - 0.5) : L.plotX + input.hover * slot, y: L.plotY, w: slot, h: L.plotH, fill: th.ink2, alpha: 0.08 });
   hline(inner, L, Math.round(y0) + 0.5, th.axis, 1.5);
   d.cats.forEach((c, i) => {
     const cx = xOfValue(L, i);
@@ -225,7 +252,7 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
       const x = left + j * barW;
       const colour = s.colour || input.colour;
       const big = d.largest && d.largest.cat === i && d.series[d.largest.series] === s;
-      inner.push({ k: 'rect', x: x + 1, y: Math.min(y0, Y(v)), w: Math.max(1, barW - 2), h: Math.max(1, Math.abs(Y(v) - y0)), fill: big && d.view === 'change' ? th.accent : colour, alpha: 0.85 });
+      T.put(inner, big && d.view === 'change' ? 'largest' : s.id, { k: 'rect', x: x + 1, y: Math.min(y0, Y(v)), w: Math.max(1, barW - 2), h: Math.max(1, Math.abs(Y(v) - y0)), fill: big && d.view === 'change' ? th.accent : colour, alpha: 0.85 });
       bars++;
       const b = s.bars[i];
       if (finite(b) && b > 0) {
@@ -240,18 +267,18 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
       if (!finite(v)) return;
       const x = cx + slot * 0.12 + j * dotGap;
       const b = s.bars[i];
-      if (finite(b) && b > 0) inner.push({ k: 'path', xy: Float64Array.of(x, Y(v - b), x, Y(v + b)), stroke: { color: s.colour, width: 1 } });
-      inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(x, Y(v)), size: 2.5, color: s.colour });
+      if (finite(b) && b > 0) T.put(inner, s.id, { k: 'path', xy: Float64Array.of(x, Y(v - b), x, Y(v + b)), stroke: { color: s.colour, width: 1 } });
+      T.put(inner, s.id, { k: 'markers', shape: 'circle', xy: Float64Array.of(x, Y(v)), size: 2.5, color: s.colour });
       dots++;
     });
-    items.push(textItem(w.cat(c), cx, L.plotY + L.plotH + 4, font(th.mono, TICK_PX), th.ink2, 'center', 'top'));
+    if (cx >= L.plotX && cx <= L.plotX + L.plotW) items.push(textItem(w.cat(c), cx, L.plotY + L.plotH + 4, font(th.mono, TICK_PX), th.ink2, 'center', 'top'));
   });
-  if (err.length) inner.push({ k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
+  if (err.length) T.put(inner, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
   // The legend: one line per series, top right inside the plot.
   const legend = [...barSeries, ...dotSeries].slice(0, 6);
   legend.forEach((s, j) => {
-    items.push(textItem(`${s.style === 'bar' ? '■' : '●'} ${s.name}`, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), s.colour || input.colour, 'right', 'top', { maxWidth: L.plotW / 2 }));
+    T.put(items, s.id, textItem(`${s.style === 'bar' ? '■' : '●'} ${s.name}`, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), s.colour || input.colour, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
   let strip = 0;
   if (L.res && d.residual) {
@@ -264,11 +291,11 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
     const r = d.residual;
     for (let i = 0; i < r.codes.length; i++) if (finite(r.lsb[i])) xy.push(xOfValue(R, r.codes[i]), RY(r.lsb[i]));
     strip = xy.length / 2;
-    if (strip >= 2) rInner.push({ k: 'path', xy: Float64Array.from(xy), stroke: { color: input.colour, width: 1.25 } });
-    if (strip) rInner.push({ k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 2, color: input.colour });
+    if (strip >= 2) T.put(rInner, 'residual', { k: 'path', xy: Float64Array.from(xy), stroke: { color: input.colour, width: 1.25 } });
+    if (strip) T.put(rInner, 'residual', { k: 'markers', shape: 'circle', xy: Float64Array.from(xy), size: 2, color: input.colour });
     items.push({ k: 'clip', x: R.plotX, y: L.resY, w: R.plotW, h: L.resH, items: rInner });
   }
-  return { list: { width: input.width, height: input.height, items }, layout: L, bars, dots, intervals, strip };
+  return { list: { width: input.width, height: input.height, items }, layout: L, bars, dots, intervals, strip, traces: T.traces, panels: bitsPanels(L) };
 }
 
 // ---- Averaging time ----
@@ -306,7 +333,8 @@ export interface AllanLayout {
   ly1: number;
 }
 
-export function allanLayout(d: AllanData, width: number, height: number): AllanLayout {
+/** V3a: `view` sets panel `main` in data units (seconds or readings, volts); both axes are log10. */
+export function allanLayout(d: AllanData, width: number, height: number, view?: ChartView | null): AllanLayout {
   const plotX = 58;
   const plotY = 14;
   const plotW = Math.max(10, width - plotX - 12);
@@ -327,7 +355,17 @@ export function allanLayout(d: AllanData, width: number, height: number): AllanL
   const lx0 = Math.log10(x0) - 0.05;
   const lx1 = Math.log10(x1) + 0.05;
   const pad = Math.max(0.08, (Math.log10(y1) - Math.log10(y0)) * 0.06);
-  return { plotX, plotY, plotW, plotH, lx0, lx1, ly0: Math.log10(y0) - pad, ly1: Math.log10(y1) + pad };
+  const L = { plotX, plotY, plotW, plotH, lx0, lx1, ly0: Math.log10(y0) - pad, ly1: Math.log10(y1) + pad };
+  const vx = viewDomain(view, 'main', 'x', true);
+  if (vx) [L.lx0, L.lx1] = [Math.log10(vx[0]), Math.log10(vx[1])];
+  const vy = viewDomain(view, 'main', 'y', true);
+  if (vy) [L.ly0, L.ly1] = [Math.log10(vy[0]), Math.log10(vy[1])];
+  return L;
+}
+
+/** V3a: the Averaging chart's one log–log panel, its domains in data units. */
+export function allanPanels(L: AllanLayout): ChartPanel[] {
+  return [{ ...linearPanel('main', L.plotX, L.plotY, L.plotW, L.plotH, 10 ** L.lx0, 10 ** L.lx1, 10 ** L.ly0, 10 ** L.ly1), xLog: true, yLog: true }];
 }
 
 /** The grid point of the first curve nearest a pixel (−1 outside). */
@@ -350,7 +388,7 @@ export interface AllanWords {
   min: string;
 }
 
-export interface AllanInput {
+export interface AllanInput extends FrameInput {
   width: number;
   height: number;
   data: AllanData;
@@ -360,7 +398,7 @@ export interface AllanInput {
   hover: number | null;
 }
 
-export interface AllanChart {
+export interface AllanChart extends FrameOutput {
   list: DisplayList;
   layout: AllanLayout;
   /** Points of the first curve, curves drawn, and whether the minimum is at the longest time. */
@@ -396,8 +434,14 @@ function logAxis(items: DisplayItem[], th: ChartTheme, L: AllanLayout, vertical:
   else items.push(textItem(label, L.plotX + L.plotW / 2, L.plotY + L.plotH + 17, font(th.sans, 10.5), th.ink2, 'center', 'top'));
 }
 
-export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.data, input.width, input.height)): AllanChart {
+export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.data, input.width, input.height, input.view)): AllanChart {
   const { data: d, theme: th, words: w, colour } = input;
+  const T = new TraceSink(input.style, input.names);
+  T.add('adev', w.adev, 'line', colour, 'main');
+  T.add('bm', w.bm, 'line', colour, 'main');
+  T.add('white', w.white, 'guide', th.ink2, 'main');
+  if (d.curves.length > 1) T.add('visits', 'other visits', 'line', colour, 'main');
+  if (d.curves[0] && d.curves[0].min.adev > 0) T.add('min', w.min, 'points', th.accent, 'main');
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   items.push({ k: 'rect', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
   logAxis(items, th, L, true, w.y);
@@ -420,16 +464,16 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     const xs = xsOf(d, c);
     const ad = line(xs, (i) => c.adev[i]);
     if (j > 0) {
-      if (ad.length >= 4) inner.push({ k: 'path', xy: ad, stroke: { color: colour, width: 1 }, alpha: 0.35 });
+      if (ad.length >= 4) T.put(inner, 'visits', { k: 'path', xy: ad, stroke: { color: colour, width: 1 }, alpha: 0.35 });
       continue;
     }
     const white = line(xs, (i) => c.sigmaV / Math.sqrt(c.m[i]));
-    if (white.length >= 4) inner.push({ k: 'path', xy: white, stroke: { color: th.ink2, width: 1, dash: [2, 3] } });
+    if (white.length >= 4) T.put(inner, 'white', { k: 'path', xy: white, stroke: { color: th.ink2, width: 1, dash: [2, 3] } });
     const bm = line(xs, (i) => c.bmSe[i]);
-    if (bm.length >= 4) inner.push({ k: 'path', xy: bm, stroke: { color: colour, width: 1.25, dash: [6, 3] } });
-    if (bm.length) inner.push({ k: 'markers', shape: 'square', xy: bm, size: 2, color: colour, alpha: 0.7 });
-    if (ad.length >= 4) inner.push({ k: 'path', xy: ad, stroke: { color: colour, width: 1.75 } });
-    if (ad.length) inner.push({ k: 'markers', shape: 'circle', xy: ad, size: 2.5, color: colour });
+    if (bm.length >= 4) T.put(inner, 'bm', { k: 'path', xy: bm, stroke: { color: colour, width: 1.25, dash: [6, 3] } });
+    if (bm.length) T.put(inner, 'bm', { k: 'markers', shape: 'square', xy: bm, size: 2, color: colour, alpha: 0.7 });
+    if (ad.length >= 4) T.put(inner, 'adev', { k: 'path', xy: ad, stroke: { color: colour, width: 1.75 } });
+    if (ad.length) T.put(inner, 'adev', { k: 'markers', shape: 'circle', xy: ad, size: 2.5, color: colour });
     points = ad.length / 2;
   }
   const c0 = d.curves[0];
@@ -439,9 +483,9 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     if (mx > 0) {
       const px = X(mx);
       const py = Y(c0.min.adev);
-      inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(px, py), size: 6, color: th.accent, alpha: 0.9 });
+      T.put(inner, 'min', { k: 'markers', shape: 'circle', xy: Float64Array.of(px, py), size: 6, color: th.accent, alpha: 0.9 });
       const right = px > L.plotX + L.plotW * 0.6;
-      inner.push(textItem(w.min, right ? px - 9 : px + 9, py + 9, font(th.sans, 10.5, '600'), th.accent, right ? 'right' : 'left', 'top', { maxWidth: L.plotW * 0.6 }));
+      T.put(inner, 'min', textItem(w.min, right ? px - 9 : px + 9, py + 9, font(th.sans, 10.5, '600'), th.accent, right ? 'right' : 'left', 'top', { maxWidth: L.plotW * 0.6 }));
     }
   }
   if (input.hover !== null && input.hover >= 0 && c0) {
@@ -449,10 +493,10 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     if (xs[input.hover] > 0) vline(inner, Math.round(X(xs[input.hover])) + 0.5, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  [[`● ${w.adev}`, colour], [`■ ${w.bm}`, colour], [`┄ ${w.white}`, th.ink2]].forEach(([s, col], j) => {
-    items.push(textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
+  ([[`● ${w.adev}`, colour, 'adev'], [`■ ${w.bm}`, colour, 'bm'], [`┄ ${w.white}`, th.ink2, 'white']] as const).forEach(([s, col, id], j) => {
+    T.put(items, id, textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
-  return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling };
+  return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling, traces: T.traces, panels: allanPanels(L) };
 }
 
 // ---- Marks on the result charts ----
