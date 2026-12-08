@@ -508,8 +508,9 @@ export class InlCore {
       add(p.n);
     }
     if (!want.length) throw new InlError('no-data', 'No log to analyse.');
-    const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...s.linearity } as PairLinearitySettings;
-    const logLin: LinearitySettings = { combine: lin.combine, weights: lin.weights, runs: lin.runs, line: lin.line, ideal: lin.ideal };
+    const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, assume: true, ...s.linearity } as PairLinearitySettings;
+    // L13c (D25): the core assumes the ideal line from the data unless it is typed whole; typed values replace guesses.
+    const logLin: LinearitySettings = { combine: lin.combine, weights: lin.weights, runs: lin.runs, line: lin.line, ideal: lin.ideal, assume: lin.assume, typed: lin.typed ?? null };
     const bw: BitWeightSettings = { ...DEFAULT_BIT_WEIGHT_SETTINGS, ...s.bitWeights };
     const drift: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...s.drift };
     const plans = new Map<string, LogPlan>();
@@ -617,7 +618,7 @@ export class InlCore {
       const n = sides.get(pp.n.log.id)!;
       const w = pp.p.n + pp.n.n;
       const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => once('pairs', slot, p.steps.visits.length + n.steps.visits.length, 'visits', () => analysePair(p, n, pp.settings)));
-      const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...s.linearity } as PairLinearitySettings;
+      const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, assume: true, ...s.linearity } as PairLinearitySettings;
       const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => once('linearity', slot, pair.codes.length, 'items', () => {
         const res: PairLinearity = analysePairLinearity(p, n, pair as PairResult, lin);
         const bitWeights = res.matched ? analyseBitWeights(res.matched, bw) : null;

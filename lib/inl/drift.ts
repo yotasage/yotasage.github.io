@@ -439,7 +439,7 @@ export function analyseDrift(
     }
     return { row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: Number.isFinite(c) ? r.mean - c : r.mean, se: r.se };
   });
-  const linearity = linearityOfRecords(corrected, runs, { ...pooled.settings, ...lin }, codeStep);
+  const linearity = linearityOfRecords(corrected, runs, { ...pooled.settings, ...lin }, codeStep, pooled.idealUsed);
   if (p === 0) notes.push('No drift term is supported by the repeated visits: the model equals the pooled levels.');
   return {
     settings: set, offsetDegree: best.dO, gainDegree: best.dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(f.theta), cov: Array.from(cov),

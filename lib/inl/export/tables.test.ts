@@ -44,6 +44,9 @@ test('tables: codes, visits and runs at full precision with a header of units, c
   assert.ok(ls.slice(1).some((l) => /fail DNL/.test(l)), 'a 0.01 LSB DNL limit fails somewhere');
   const tsv = codesText(rows, false, 'u', '\t');
   assert.match(lines(tsv)[0], /^Code\tLevel \(V\)\tLevel u \(V\)/);
+  // L13c (D25): the ideal INL column says when its line was assumed from the data.
+  assert.match(lines(codesText(rows, 'assumed', '95', ','))[0], /,INL ideal assumed from the data \(LSB\),/);
+  assert.match(lines(codesText(rows, true, '95', ','))[0], /,INL ideal \(LSB\),/);
 
   const visits = lines(visitsText(tables, ','));
   const nVisits = tables.reduce((s, g) => s + g.steps.visits.length, 0);

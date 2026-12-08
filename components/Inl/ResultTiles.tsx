@@ -8,6 +8,7 @@
  */
 import type { Extreme, LinearityTable } from '../../lib/inl/linearityTypes';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import { reasonText, tableAssumed } from './assumedWords';
 import { countText, signed, voltText } from './format';
 import { resultSources, type ResultSource } from './resultSources';
 import { dfOfK, limitsOf } from './stageEdit';
@@ -30,15 +31,21 @@ export function barTitle(t: TFunc, k: number, u: number, interval: '95' | 'u'): 
   return t(interval === '95' ? 'inl.sum.bar95' : 'inl.sum.barU', { k: k.toFixed(2), df: dfText, u: u.toFixed(4) });
 }
 
-export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', zeroTyped: boolean, pick: number | null, limits: Limits): Tile[] {
+export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
   const line = table.chosen;
   const out: Tile[] = [{ k: 'lsb', label: t('inl.sum.lsb', { line: line ? t(`inl.line.${line.kind}`) : '' }), value: line ? voltText(line.lsb) : '–' }];
   if (line) out.push({ k: 'zero', label: t('inl.res.zero'), value: voltText(line.offsetV) });
   const ie = table.idealErrors;
   if (ie) {
-    if (zeroTyped) out.push({ k: 'offset', label: t('inl.sum.offset', { c: ie.atCode }), value: `${signed(ie.offsetLsb, 3)} LSB`, sub: `${signed(ie.offsetPctFs, 3)} % FS` });
-    out.push({ k: 'gain', label: t('inl.sum.gain'), value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS` });
+    // L13c (D25): against a line assumed from the data the tiles say so, with the reason in the tooltip.
+    const assumed = tableAssumed(table);
+    const used = src.pairLin && src.id === 'pair' ? src.pairLin.diffIdealUsed : src.lin?.idealUsed;
+    const tag = assumed ? ` ${t('inl.fs.tag')}` : '';
+    const title = assumed && used?.guess ? reasonText(t, used.guess) : undefined;
+    const data = assumed ? { assumed: 'true' } : undefined;
+    out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: `${signed(ie.offsetPctFs, 3)} % FS`, title, data });
+    out.push({ k: 'gain', label: `${t('inl.sum.gain')}${tag}`, value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS`, title, data: data && { ...data, value: String(ie.gainLsb) } });
   }
   for (const [k, e, dnl] of [['dnl', line?.maxDnl ?? null, true], ['inl', line?.maxInl ?? null, false]] as const) {
     out.push(e
@@ -85,8 +92,6 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
   const { t } = useI18n();
   const r = x.result;
   const interval = x.edit.stages.interval;
-  const zeroSides = x.edit.stages.ideal.zeroV !== null;
-  const zeroDiff = x.edit.stages.ideal.diffZeroV !== null;
   const sources = resultSources(x);
   return (
     <div className={rs.summary} data-testid="inl-summary" data-busy={x.busy ? 'true' : 'false'} aria-busy={x.busy}>
@@ -104,7 +109,7 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
               {src.driftShown && <span className={rs.groupNote} data-testid="inl-summary-drift">{t('inl.drift.chip')}</span>}
             </h3>
             <dl className={rs.tiles}>
-              {summaryTiles(t, src, interval, src.id === 'pair' ? zeroDiff : zeroSides, pick, limitsOf(x.edit.stages)).map((q) => (
+              {summaryTiles(t, src, interval, pick, limitsOf(x.edit.stages)).map((q) => (
                 <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
                   <dt>{q.label}</dt>
                   <dd className={rs.tileValue} title={q.title}>{q.value}</dd>

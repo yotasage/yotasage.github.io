@@ -78,10 +78,11 @@ function joined(rows: readonly string[][], d: Delimiter): string {
   return rows.map((r) => r.map((c) => cell(c, d)).join(d)).join('\r\n') + '\r\n';
 }
 
-/** The Codes table: a header row with units, then one row per code (the limits column when limits are typed). */
-export function codesText(rows: readonly CodeRow[], ideal: boolean, interval: '95' | 'u', d: Delimiter): string {
+/** The Codes table: a header row with units, then one row per code (the limits column when limits are typed). The
+ *  ideal line's column says "assumed" when its line was assumed from the data (L13c, D25). */
+export function codesText(rows: readonly CodeRow[], ideal: boolean | 'assumed', interval: '95' | 'u', d: Delimiter): string {
   const bar = interval === '95' ? 'U95' : 'u';
-  const head = ['Code', 'Level (V)', `Level ${bar} (V)`, 'DNL (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', 'INL best fit (LSB)', ...(ideal ? ['INL ideal (LSB)'] : []), `INL ${bar} (LSB)`, 'Visits', 'Readings', 'Spread over runs (V)'];
+  const head = ['Code', 'Level (V)', `Level ${bar} (V)`, 'DNL (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', 'INL best fit (LSB)', ...(ideal ? [ideal === 'assumed' ? 'INL ideal assumed from the data (LSB)' : 'INL ideal (LSB)'] : []), `INL ${bar} (LSB)`, 'Visits', 'Readings', 'Spread over runs (V)'];
   const lim = rows.some((r) => r.limit !== '');
   if (lim) head.push('Limits (95 % interval inside)');
   const out = [head];

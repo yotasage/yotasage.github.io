@@ -22,9 +22,11 @@ export interface NumFieldProps {
   onSet(v: number | undefined): void;
   /** No automatic value: the field is just empty when left out. */
   noAuto?: boolean;
+  /** The words beside the label in place of "auto {v}" (L13c: "assumed {v}"). */
+  autoText?: string;
 }
 
-export function NumField({ id, label, hint, value, auto, show = String, parse, valid, onSet, noAuto }: NumFieldProps) {
+export function NumField({ id, label, hint, value, auto, show = String, parse, valid, onSet, noAuto, autoText }: NumFieldProps) {
   const { t } = useI18n();
   const [text, setText] = useState(value === undefined ? '' : show(value));
   const [bad, setBad] = useState(false);
@@ -53,7 +55,7 @@ export function NumField({ id, label, hint, value, auto, show = String, parse, v
         <span>{label}</span>
         {!noAuto && auto !== '' && (
           <span className={`${s.autoVal} ${value === undefined ? s.inUse : ''}`} data-testid={`inl-set-${id}-autoval`}>
-            {t('inl.set.autoIs', { v: auto })}
+            {autoText ?? t('inl.set.autoIs', { v: auto })}
           </span>
         )}
       </label>

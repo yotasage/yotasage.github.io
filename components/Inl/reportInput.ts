@@ -16,6 +16,7 @@ import { logName, shownPair } from './LogsPanel';
 import { summaryTiles } from './ResultTiles';
 import type { ResultSource } from './resultSources';
 import { EMPTY_IDEAL, limitsOf } from './stageEdit';
+import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
 
@@ -87,9 +88,13 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
   } else if (logList.length > 1) setup.push(t('inl.rep.noPair'));
   const changed = changedSettings(x);
   setup.push(changed.length ? t('inl.rep.changed', { list: changed.join('; ') }) : t('inl.rep.auto'));
+  // L13c (D25): an ideal line assumed from the data, with its reason, for each source that uses one.
+  for (const src of sources) {
+    const note = assumedNote(t, src.lin?.idealUsed ?? (src.id === 'pair' ? src.pairLin?.diffIdealUsed : null), src.id === 'pair' && !!src.pn);
+    if (note) setup.push(`${src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}: ${note}`);
+  }
   const repSources: ReportSource[] = sources.map((src) => {
-    const zero = src.id === 'pair' ? st.ideal.diffZeroV !== null : st.ideal.zeroV !== null;
-    const tiles = summaryTiles(t, src, st.interval, zero, null, limitsOf(st)).map((q) => ({ k: q.k, label: q.label, value: q.value, sub: q.sub }));
+    const tiles = summaryTiles(t, src, st.interval, null, limitsOf(st)).map((q) => ({ k: q.k, label: q.label, value: q.value, sub: q.sub }));
     const name = src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name;
     return { name, colour: src.colour, tiles, charts: chartsOf(t, x, src) };
   });

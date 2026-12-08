@@ -1,6 +1,7 @@
 // Types of the linearity stage of the INL & DNL analyser (step L4a of docs/inl-dnl/milestones.md; D8, D9, D10, D18,
 // D22 of decisions.md; research-methods.md §2 and §4). The stage works on the visit tables of the steps, levels and
 // pairs stages and is O(codes + visits), so it runs in one call.
+import type { IdealFrom, IdealTyped, ResolvedIdeal } from './fullscale';
 
 /** The ideal line from typed bits and full scale (D10): Q₀ = FSR/M or FSR/(M − 1), L₀[c] = zeroV + c·Q₀. */
 export interface IdealSpec {
@@ -23,7 +24,12 @@ export interface LinearitySettings {
   runs: 'dominant' | 'all' | number[];
   /** The line the headline numbers use (D10: terminal based, the default, as datasheets do). */
   line: 'terminal' | 'best' | 'ideal';
+  /** A whole typed ideal line (every value typed); used as it is. */
   ideal: IdealSpec | null;
+  /** L13c (D25): without a whole `ideal`, assume the ideal line from the data (lib/inl/fullscale.ts), with the values
+   *  in `typed` used in place of their guesses. Off by default here; the core turns it on. */
+  assume?: boolean;
+  typed?: IdealTyped | null;
 }
 
 /** One observation: a visit's mean at one code (a visit holding two codes gives one per code). */
@@ -162,7 +168,9 @@ export interface LinearityTable {
   steps: StepInfo[];
   /** Full scale used for % FS: the typed one, else the measured span |V_last − V_first|. */
   fullScaleV: number;
-  fullScaleFrom: 'typed' | 'measured';
+  fullScaleFrom: 'typed' | 'measured' | 'assumed';
+  /** L13c: where each value of the ideal line comes from (typed or assumed from the data); null without an ideal line. */
+  idealFrom: IdealFrom | null;
   terminal: LineResult | null;
   best: LineResult | null;
   ideal: LineResult | null;
@@ -222,6 +230,8 @@ export interface LinearityResult {
   uncertainty: string;
   notes: string[];
   ms: number;
+  /** L13c (D25): the ideal line used (typed, assumed from the data, or both), with the guess and its reason. */
+  idealUsed: ResolvedIdeal | null;
 }
 
 /** Common mode against code (D18). */
@@ -240,6 +250,8 @@ export interface PairLinearitySettings extends LinearitySettings {
   differential: 'matched' | 'pooled';
   /** The ideal line of the differential (the sides use `ideal`). */
   diffIdeal: IdealSpec | null;
+  /** L13c: the differential's typed full scale and zero, used in place of those derived from the sides (D25). */
+  diffTyped?: Pick<IdealTyped, 'fullScaleV' | 'zeroV'> | null;
 }
 
 export interface PairLinearity {
@@ -256,4 +268,6 @@ export interface PairLinearity {
   commonMode: CommonMode | null;
   notes: string[];
   ms: number;
+  /** L13c (D25): the differential's ideal line (from the sides' and the level relation, or typed). */
+  diffIdealUsed: ResolvedIdeal | null;
 }

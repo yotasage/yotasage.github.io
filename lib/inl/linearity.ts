@@ -8,6 +8,7 @@ import type {
   CodeSpread, CommonMode, Extreme, IdealErrors, LineResult, LinearityRecord, LinearityResult, LinearitySettings, LinearityTable,
   PairLinearity, PairLinearitySettings, PooledLevel, RunDifference, RunLinearity, RunToRunFrom, RunToRunSummary, StepInfo,
 } from './linearityTypes';
+import { resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
 import type { LevelsResult } from './levelTypes';
 import type { PairResult } from './pairTypes';
 import { studentT975 } from './robust';
@@ -306,7 +307,7 @@ export interface TableExtra {
 const NO_SD = { levelSdV: NaN, levelDf: 0, shapeSdV: NaN, shapeDf: 0, stepSdV: NaN, stepDf: 0 };
 
 /** D10 and D23: the lines, LSBs, DNL, INL, offset and gain error and monotonicity of a table of pooled levels. */
-export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: Pick<LinearitySettings, 'line' | 'ideal'>, codeStep = 1, extra: TableExtra = {}): LinearityTable {
+export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: Pick<LinearitySettings, 'line' | 'ideal'> & { idealFrom?: IdealFrom | null }, codeStep = 1, extra: TableExtra = {}): LinearityTable {
   const lv = levelsIn.filter((l) => Number.isFinite(l.value)).sort((a, b) => a.code - b.code);
   const step = Math.max(1, Math.abs(codeStep));
   const steps: StepInfo[] = [];
@@ -321,14 +322,15 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
     ...(extra.sd ?? NO_SD), codesOwn: count('between'), codesPooled: count('pooled'), codesWithinOnly: count('within'), driftTerm: !!extra.against,
   };
   const empty: LinearityTable = {
-    levels: lv, steps, fullScaleV: NaN, fullScaleFrom: 'measured', terminal: null, best: null, ideal: null, chosen: null, idealErrors: null,
+    levels: lv, steps, fullScaleV: NaN, fullScaleFrom: 'measured', idealFrom: null, terminal: null, best: null, ideal: null, chosen: null, idealErrors: null,
     monotonic: 'monotonic', nonMonotonicAt: [], runToRun,
   };
   if (L < 2) return empty;
   const first = lv[0];
   const last = lv[L - 1];
   const fullScaleV = ideal ? Math.abs(ideal.fullScaleV) : Math.abs(last.value - first.value);
-  const fullScaleFrom = ideal ? 'typed' : 'measured';
+  const idealFrom: IdealFrom | null = ideal ? settings.idealFrom ?? { bits: 'typed', fullScaleV: 'typed', zeroV: 'typed', divisor: 'typed' } : null;
+  const fullScaleFrom = idealFrom ? idealFrom.fullScaleV : 'measured';
 
   // Variance parts per level (V²): within (w), own run-to-run (o), pooled run-to-run (p, one shared estimate).
   const poolDf = extra.poolDf ?? Infinity;
@@ -450,7 +452,7 @@ export function linearityTable(levelsIn: ReadonlyArray<PooledLevel>, settings: P
   const nonMonotonicAt = steps.filter((st) => st.deltaV * dir <= 0).map((st) => st.code);
   const chosen = settings.line === 'ideal' && idealLine ? idealLine : settings.line === 'best' ? best : terminal;
   return {
-    levels: lv, steps, fullScaleV, fullScaleFrom, terminal, best, ideal: idealLine, chosen, idealErrors,
+    levels: lv, steps, fullScaleV, fullScaleFrom, idealFrom, terminal, best, ideal: idealLine, chosen, idealErrors,
     monotonic: nonMonotonicAt.length ? 'non-monotonic' : dir > 0 ? 'monotonic' : 'monotonic-inverting', nonMonotonicAt, runToRun,
   };
 }
@@ -484,7 +486,7 @@ export function includeFn(runs: ReadonlyArray<RunMeta>, sel: LinearitySettings['
 }
 
 /** Levels and table extras of one set of observations (a run alone, or the included runs). */
-function tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, set: LinearitySettings, codeStep: number, more: TableExtra = {}): LinearityTable {
+function tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, set: LinearitySettings & { idealFrom?: IdealFrom | null }, codeStep: number, more: TableExtra = {}): LinearityTable {
   const b = buildLevels(byCode, byCodeShape, set.weights);
   return linearityTable(b.levels, set, codeStep, {
     parts: b.parts, poolDf: b.shape.df,
@@ -563,10 +565,12 @@ function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: nu
 }
 
 /** The whole stage on a list of records (a log, N on P's codes, or the matched differential). */
-export function linearityOfRecords(records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1): LinearityResult {
+export function linearityOfRecords(
+  records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
+): LinearityResult {
   const t0 = performance.now();
-  const set: LinearitySettings = { ...DEFAULT_LINEARITY_SETTINGS, ...settings };
-  const include = includeFn(runs, set.runs);
+  const set0: LinearitySettings = { ...DEFAULT_LINEARITY_SETTINGS, ...settings };
+  const include = includeFn(runs, set0.runs);
   const notes: string[] = [];
   const byCode = grouped(records, include);
   const pooledAt = new Map<number, number>();
@@ -574,12 +578,17 @@ export function linearityOfRecords(records: ReadonlyArray<LinearityRecord>, runs
     let W = 0;
     let sx = 0;
     for (const o of obs) {
-      const w = set.weights === 'readings' ? o.n : 1;
+      const w = set0.weights === 'readings' ? o.n : 1;
       W += w;
       sx += w * o.mean;
     }
     pooledAt.set(code, sx / W);
   }
+  // L13c (D25): the ideal line given (`fixed`, a pair's differential or the drift model's), typed whole, or assumed
+  // from the pooled levels with the typed values in place.
+  const idealUsed: ResolvedIdeal | null = fixed !== undefined ? fixed : set0.ideal ? typedIdeal(set0.ideal)
+    : set0.assume ? resolveIdeal([...pooledAt].map(([code, value]) => ({ code, value })), codeStep, set0.typed ?? {}) : null;
+  const set: LinearitySettings & { idealFrom: IdealFrom | null } = { ...set0, ideal: idealUsed?.spec ?? null, idealFrom: idealUsed?.from ?? null };
   const allCodes = new Set(records.map((r) => r.code));
   const left = allCodes.size - byCode.size;
   if (left > 0) notes.push(`${left} code${left === 1 ? ' is' : 's are'} visited only by runs left out of the result.`);
@@ -673,8 +682,8 @@ export function linearityOfRecords(records: ReadonlyArray<LinearityRecord>, runs
   for (const s of spread) if (s.runs >= 2) maxSpreadV = Math.max(maxSpreadV, s.range);
   if (table.monotonic === 'non-monotonic') notes.push(`Non-monotonic at code${table.nonMonotonicAt.length === 1 ? '' : 's'} ${table.nonMonotonicAt.join(', ')}.`);
   return {
-    settings: set, table, runs: runResults, differences, spread, maxSpreadV, maxSpreadLsb: maxSpreadV / qT, uncertainty: UNCERTAINTY_MODEL, notes,
-    ms: performance.now() - t0,
+    settings: set0, table, runs: runResults, differences, spread, maxSpreadV, maxSpreadLsb: maxSpreadV / qT, uncertainty: UNCERTAINTY_MODEL, notes,
+    ms: performance.now() - t0, idealUsed,
   };
 }
 
@@ -732,14 +741,28 @@ export function analysePairLinearity(
   // N on P's codes (D22): through the level relation the pair stage found.
   const nCode = new Map<number, number>();
   for (const c of pair.codes) if (c.nLevel >= 0) nCode.set(c.nLevel, c.code);
-  const nOnP = linearityOfRecords(levelRecords(n.steps, n.levels, (j) => nCode.get(j) ?? NaN), runMeta(n.levels), { ...set, ideal: null }, codeStep).table;
+  const nOnP = linearityOfRecords(levelRecords(n.steps, n.levels, (j) => nCode.get(j) ?? NaN), runMeta(n.levels), { ...set, ideal: null, assume: false }, codeStep).table;
 
   const pRuns = runMeta(p.levels);
   const diffRecords = pairRecords(pair, p.levels, 'diff');
-  const matched = diffRecords.length ? linearityOfRecords(diffRecords, pRuns, { ...set, ideal: set.diffIdeal }, codeStep) : null;
-  if (!matched) notes.push('No paired visits: the differential is pooled separately.');
   const pooledLevels = subtractLevels(pRes.table.levels, nOnP.levels);
-  const pooled = pooledLevels.length >= 2 ? linearityTable(pooledLevels, { line: set.line, ideal: set.diffIdeal }, codeStep) : null;
+  // L13c (D25): the differential's ideal line typed whole, or from the sides' lines and the level relation (D22).
+  let diffIdealUsed: ResolvedIdeal | null = set.diffIdeal ? typedIdeal(set.diffIdeal) : null;
+  if (!diffIdealUsed && set.assume && pRes.idealUsed && nRes.idealUsed) {
+    const s = pair.relation.kind === 'mirror' ? -1 : 1;
+    const ks: number[] = [];
+    for (const c of pair.codes) {
+      const nl = c.nLevel >= 0 ? n.levels.levels[c.nLevel] : undefined;
+      if (nl && Number.isFinite(c.code)) ks.push(nl.code - s * c.code);
+    }
+    ks.sort((a, b) => a - b);
+    const K = ks.length ? ks[ks.length >> 1] : pair.relation.constant;
+    diffIdealUsed = resolveDiffIdeal(pRes.idealUsed, nRes.idealUsed, { kind: pair.relation.kind, constant: K }, pooledLevels, codeStep, set.diffTyped ?? {});
+  }
+  const diffSet = { ...set, ideal: diffIdealUsed?.spec ?? null, idealFrom: diffIdealUsed?.from ?? null };
+  const matched = diffRecords.length ? linearityOfRecords(diffRecords, pRuns, set, codeStep, diffIdealUsed) : null;
+  if (!matched) notes.push('No paired visits: the differential is pooled separately.');
+  const pooled = pooledLevels.length >= 2 ? linearityTable(pooledLevels, diffSet, codeStep) : null;
   if (set.combine === 'normalised') notes.push('Pooled separately subtracts each side\'s normalised levels.');
 
   let commonMode: CommonMode | null = null;
@@ -766,5 +789,5 @@ export function analysePairLinearity(
     }
   }
   const differential = set.differential === 'matched' && matched ? matched.table : pooled ?? matched?.table ?? null;
-  return { settings: set, p: pRes, n: nRes, nOnP, matched, pooled, differential, commonMode, notes, ms: performance.now() - t0 };
+  return { settings: set, p: pRes, n: nRes, nOnP, matched, pooled, differential, commonMode, notes, ms: performance.now() - t0, diffIdealUsed };
 }

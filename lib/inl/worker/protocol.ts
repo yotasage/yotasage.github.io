@@ -316,6 +316,9 @@ const finite = num();
 const BIG = 2 ** 31;
 const code = int(-BIG, BIG);
 const idealSpec = obj({ bits: int(1, 32), fullScaleV: finite, divisor: lit('codes', 'codes-1'), zeroV: finite, sign: lit(1, -1, null) });
+// L13c (D25): the values typed in place of the assumed ones.
+const nonZero: Check = (v, p) => finite(v, p) ?? (v === 0 ? `${p}: not 0 expected` : null);
+const idealTyped = obj({ bits: int(1, 32), fullScaleV: nonZero, divisor: lit('codes', 'codes-1'), zeroV: finite }, true);
 const logClock = obj({ offsetMs: finite, ratePpm: num(-1e6, 1e6), refMs: nullable(finite), auto: bool });
 
 const selectionCheck = obj({
@@ -349,6 +352,7 @@ const pairSettings = obj({
 const linearityCheck = obj({
   combine: lit('pooled', 'normalised'), weights: lit('readings', 'visits'), runs: anyOf(lit('dominant', 'all'), arr(int(0, BIG), PROTOCOL_LIMITS.list)),
   line: lit('terminal', 'best', 'ideal'), ideal: nullable(idealSpec), differential: lit('matched', 'pooled'), diffIdeal: nullable(idealSpec),
+  assume: bool, typed: nullable(idealTyped), diffTyped: nullable(obj({ fullScaleV: nonZero, zeroV: finite }, true)),
 }, true);
 const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0, 16) }, true);
 
@@ -416,8 +420,16 @@ const archOk = (a: unknown): boolean => a === null || (isObj(a) && isObj(a.carri
   && Array.isArray(a.hints) && a.hints.every((h: unknown) => isObj(h) && typeof h.key === 'string' && h.severity === 'fact' && isObj(h.params)));
 /** The drift model (L12a): its corrected linearity and curve present. */
 const driftOk = (d: unknown): boolean => d === null || (isObj(d) && isObj(d.linearity) && isObj(d.curve) && (d.curve as Record<string, unknown>).o instanceof Float64Array && Array.isArray(d.levels));
+/** L13c (D25): the ideal line in use (null, or its values and where each comes from) and the full scale's origin. */
+const FROM = ['typed', 'assumed'];
+const idealOk = (r: unknown): boolean => r === null || (isObj(r) && isObj(r.spec) && isObj(r.from) && Object.values(r.from).every((f) => FROM.includes(f as string)) && (r.guess === null || isObj(r.guess)));
+const tableOk = (t: unknown): boolean => t === null || (isObj(t) && ['typed', 'measured', 'assumed'].includes(t.fullScaleFrom as string) && (t.idealFrom === null || isObj(t.idealFrom)));
+const linIdealOk = (l: Record<string, unknown>): boolean => ('p' in l
+  ? idealOk(l.diffIdealUsed) && tableOk(l.differential) && isObj(l.p) && idealOk((l.p as Record<string, unknown>).idealUsed)
+  : idealOk(l.idealUsed) && tableOk(l.table));
 const linCheck: Check = (v, p) => (isObj(v) && isObj(v.linearity) && (v.bitWeights === null || isObj(v.bitWeights))
-  ? (!archOk(v.arch) ? `${p}.arch: an architecture view expected` : !driftOk(v.drift) ? `${p}.drift: a drift model expected` : null)
+  ? (!archOk(v.arch) ? `${p}.arch: an architecture view expected` : !driftOk(v.drift) ? `${p}.drift: a drift model expected`
+    : !linIdealOk(v.linearity as Record<string, unknown>) ? `${p}.linearity: the ideal line's origin expected` : null)
   : `${p}: a linearity result expected`);
 const pairCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.pairs) && Array.isArray(v.codes) && isObj(v.clock) ? null : `${p}: a pair result expected`);
 const partInfo = obj({

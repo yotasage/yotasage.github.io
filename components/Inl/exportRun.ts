@@ -19,6 +19,7 @@ import type { InlSession } from './useInlSession';
 import { reportInput, scriptInput } from './reportInput';
 import { scriptText } from '../../lib/inl/export/script';
 import type { TFunc } from '../../lib/ui/i18n';
+import { tableAssumed } from './assumedWords';
 
 /** The stem of the files: the logs' shown names joined. */
 export function baseName(x: InlSession): string {
@@ -56,7 +57,7 @@ function save(text: string | Blob, stem: string, ext: string): string {
 export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): string {
   const st = x.edit.stages;
   const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st));
-  return save(codesText(rows, !!src.table.ideal, st.interval, d), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
+  return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
 }
 
 export function saveVisits(x: InlSession): string {

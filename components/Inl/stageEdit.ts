@@ -3,6 +3,7 @@
  * linearity) as part of `InlEditState`, so each change is one undo entry, and how they become `InlSettingsV1`. A field
  * left out is automatic (the stage's own default or its automatic value); the Inspector shows that value and a way back.
  */
+import type { IdealTyped } from '../../lib/inl/fullscale';
 import type { IdealSpec, PairLinearitySettings } from '../../lib/inl/linearityTypes';
 import type { LevelSettings } from '../../lib/inl/levelTypes';
 import type { StepSettings } from '../../lib/inl/types';
@@ -11,7 +12,7 @@ import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
 import { studentT975 } from '../../lib/inl/robust';
 import type { InlSession } from './useInlSession';
 
-/** The ideal line's typed values (D10): the line is used once bits and full scale are typed. */
+/** The ideal line's typed values (D10); each left out is assumed from the data (L13c, D25), and typing overrides it. */
 export interface IdealDraft {
   bits: number | null;
   fullScaleV: number | null;
@@ -56,13 +57,21 @@ export const limitsOf = (st: StageEdit): Limits => st.limits ?? NO_LIMITS;
 export const EMPTY_IDEAL: IdealDraft = { bits: null, fullScaleV: null, zeroV: null, divisor: 'codes', diffFullScaleV: null, diffZeroV: null };
 export const EMPTY_STAGES: StageEdit = { steps: {}, levels: {}, linearity: {}, ideal: EMPTY_IDEAL, interval: '95', limits: { inl: null, dnl: null } };
 
-/** The sides' and the differential's ideal lines, when typed far enough to use. */
-export function idealSpecs(d: IdealDraft): { sides: IdealSpec | null; diff: IdealSpec | null } {
-  if (d.bits === null) return { sides: null, diff: null };
-  const spec = (fs: number | null, zero: number | null): IdealSpec | null =>
-    fs !== null && fs !== 0 ? { bits: d.bits!, fullScaleV: fs, divisor: d.divisor, zeroV: zero ?? 0, sign: null } : null;
-  return { sides: spec(d.fullScaleV, d.zeroV), diff: spec(d.diffFullScaleV, d.diffZeroV) };
+/** L13c: the sides' and the differential's typed values (null when none), each used in place of its assumed one. */
+export function idealTyped(d: IdealDraft): { sides: IdealTyped | null; diff: Pick<IdealTyped, 'fullScaleV' | 'zeroV'> | null } {
+  const sides: IdealTyped = {};
+  if (d.bits !== null) sides.bits = d.bits;
+  if (d.fullScaleV !== null && d.fullScaleV !== 0) sides.fullScaleV = d.fullScaleV;
+  if (d.zeroV !== null) sides.zeroV = d.zeroV;
+  if (d.divisor !== 'codes') sides.divisor = d.divisor;
+  const diff: Pick<IdealTyped, 'fullScaleV' | 'zeroV'> = {};
+  if (d.diffFullScaleV !== null && d.diffFullScaleV !== 0) diff.fullScaleV = d.diffFullScaleV;
+  if (d.diffZeroV !== null) diff.zeroV = d.diffZeroV;
+  return { sides: Object.keys(sides).length ? sides : null, diff: Object.keys(diff).length ? diff : null };
 }
+
+/** The ideal line's LSB (V, positive). */
+export const idealLsb = (spec: Pick<IdealSpec, 'bits' | 'fullScaleV' | 'divisor'>): number => Math.abs(spec.fullScaleV) / (spec.divisor === 'codes' ? 2 ** spec.bits : 2 ** spec.bits - 1);
 
 /** Puts the stage settings into `settings` (defaults for every log; linearity for logs and pairs). */
 export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
@@ -72,9 +81,9 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   if (Object.keys(defaults).length) settings.defaults = defaults;
   const lin: Partial<PairLinearitySettings> = { ...st.linearity };
   if (Array.isArray(lin.runs)) lin.runs = [...lin.runs];
-  const { sides, diff } = idealSpecs(st.ideal);
-  if (sides) lin.ideal = sides;
-  if (diff) lin.diffIdeal = diff;
+  const { sides, diff } = idealTyped(st.ideal);
+  if (sides) lin.typed = sides;
+  if (diff) lin.diffTyped = diff;
   // L12b: the drift model is computed beside the pooled table and shown in its place; it fits on the pooled records.
   const dr = driftOf(st);
   if (dr.use) delete lin.combine;

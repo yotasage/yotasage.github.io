@@ -109,7 +109,7 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
           <PairSection x={x} onShowLogs={onShowLogs} />
         </Section>
         <Section id="linearity" title={t('inl.insp.linearity')}>
-          <LinearitySection x={x} lin={lin} paired={!!sp} />
+          <LinearitySection x={x} lin={lin} paired={!!sp} pairLin={sp?.pa.linearity.value?.linearity ?? null} />
         </Section>
         <Section id="drift" title={t('inl.insp.drift')}>
           <DriftSection x={x} drift={la?.linearity.value?.drift ?? (sp && log && sp.p.id === log.id ? sp.pa.linearity.value?.drift ?? null : null)} />

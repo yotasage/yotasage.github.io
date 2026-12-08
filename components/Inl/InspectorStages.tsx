@@ -8,14 +8,15 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_LEVEL_SETTINGS } from '../../lib/inl/levels';
 import type { LevelSettings, LevelsResult } from '../../lib/inl/levelTypes';
-import type { LinearityResult, PairLinearitySettings } from '../../lib/inl/linearityTypes';
+import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../../lib/inl/linearityTypes';
 import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/steps';
 import { useI18n } from '../../lib/ui/i18n';
+import { assumedNote, fsText, reasonText } from './assumedWords';
 import { aheadWords } from './ClockChip';
 import { countText, voltText } from './format';
 import { logName, shownPair, swapPair } from './LogsPanel';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
-import { commitStages, driftOf, idealSpecs, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
+import { commitStages, driftOf, idealLsb, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
@@ -117,7 +118,7 @@ export function PairSection({ x, onShowLogs }: { x: InlSession; onShowLogs(): vo
   );
 }
 
-export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: LinearityResult | null; paired: boolean }) {
+export function LinearitySection({ x, lin, paired, pairLin = null }: { x: InlSession; lin: LinearityResult | null; paired: boolean; pairLin?: PairLinearity | null }) {
   const { t } = useI18n();
   const st = x.edit.stages;
   const le = st.linearity;
@@ -127,7 +128,13 @@ export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: Linea
   const setIdeal = <K extends keyof IdealDraft>(k: K, v: IdealDraft[K], what: string) =>
     commitStages(x, t('inl.undo.setTo', { what, to: v === null ? '–' : String(v) }), { ideal: { ...id, [k]: v } });
   const line = le.line ?? 'terminal';
-  const { sides, diff } = idealSpecs(id);
+  // L13c (D25): the line in use (typed values in place of the assumed ones) and the automatic values the data give.
+  const sides = lin?.idealUsed ?? null;
+  const diff = pairLin?.diffIdealUsed ?? null;
+  const auto = sides?.auto ?? null;
+  const dAuto = diff?.auto ?? null;
+  const why = auto ? reasonText(t, auto) : '';
+  const autoField = (v: string | null) => (v === null ? { auto: '', noAuto: true } : { auto: v, autoText: t('inl.fs.autoIs', { v }) });
   const runsMode = le.runs === undefined ? 'dominant' : Array.isArray(le.runs) ? 'list' : le.runs;
   const runs = lin?.runs ?? [];
   const chosen = Array.isArray(le.runs) ? le.runs : runs.filter((r) => r.included).map((r) => r.run);
@@ -139,13 +146,13 @@ export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: Linea
         onSet={(v) => setLin('line', v === 'terminal' ? undefined : v, t('inl.lin.line'), lineName(v))} />
       {line === 'ideal' && !sides && <p className={s.warn} data-testid="inl-ideal-note">{t('inl.lin.idealNote')}</p>}
       <div className={s.pairRow}>
-        <NumField id="bits" label={t('inl.lin.bits')} value={id.bits ?? undefined} auto="" noAuto parse={intOf} valid={(v) => v >= 1 && v <= 32}
+        <NumField id="bits" label={t('inl.lin.bits')} hint={why} value={id.bits ?? undefined} {...autoField(auto ? String(auto.bits) : null)} parse={intOf} valid={(v) => v >= 1 && v <= 32}
           onSet={(v) => setIdeal('bits', v ?? null, t('inl.lin.bits'))} />
-        <NumField id="fullScale" label={t('inl.lin.fs')} hint={t('inl.lin.fsHint')} value={id.fullScaleV ?? undefined} auto="" noAuto show={plain} parse={parseNumber} valid={(v) => v !== 0}
+        <NumField id="fullScale" label={t('inl.lin.fs')} hint={`${t('inl.lin.fsHint')} ${why}`.trim()} value={id.fullScaleV ?? undefined} {...autoField(auto ? plain(auto.fullScaleV) : null)} show={plain} parse={parseNumber} valid={(v) => v !== 0}
           onSet={(v) => setIdeal('fullScaleV', v ?? null, t('inl.lin.fs'))} />
       </div>
       <div className={s.pairRow}>
-        <NumField id="zero" label={t('inl.lin.zero')} hint={t('inl.lin.zeroHint')} value={id.zeroV ?? undefined} auto="" noAuto show={plain} parse={parseNumber}
+        <NumField id="zero" label={t('inl.lin.zero')} hint={`${t('inl.lin.zeroHint')} ${why}`.trim()} value={id.zeroV ?? undefined} {...autoField(auto ? plain(auto.zeroV) : null)} show={plain} parse={parseNumber}
           onSet={(v) => setIdeal('zeroV', v ?? null, t('inl.lin.zero'))} />
         <ChoiceField id="divisor" label={t('inl.lin.divisor')} hint={t('inl.lin.divisorHint')} value={id.divisor} def="codes"
           choices={[{ value: 'codes', label: '2ⁿ' }, { value: 'codes-1', label: '2ⁿ − 1' }]}
@@ -153,13 +160,17 @@ export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: Linea
       </div>
       {paired && (
         <div className={s.pairRow}>
-          <NumField id="diffFullScale" label={t('inl.lin.diffFs')} hint={t('inl.lin.diffFsHint')} value={id.diffFullScaleV ?? undefined} auto="" noAuto show={plain} parse={parseNumber} valid={(v) => v !== 0}
+          <NumField id="diffFullScale" label={t('inl.lin.diffFs')} hint={`${t('inl.lin.diffFsHint')} ${dAuto ? reasonText(t, dAuto) : ''}`.trim()} value={id.diffFullScaleV ?? undefined} {...autoField(dAuto ? plain(dAuto.fullScaleV) : null)} show={plain} parse={parseNumber} valid={(v) => v !== 0}
             onSet={(v) => setIdeal('diffFullScaleV', v ?? null, t('inl.lin.diffFs'))} />
-          <NumField id="diffZero" label={t('inl.lin.diffZero')} value={id.diffZeroV ?? undefined} auto="" noAuto show={plain} parse={parseNumber}
+          <NumField id="diffZero" label={t('inl.lin.diffZero')} hint={dAuto ? reasonText(t, dAuto) : undefined} value={id.diffZeroV ?? undefined} {...autoField(dAuto ? plain(dAuto.zeroV) : null)} show={plain} parse={parseNumber}
             onSet={(v) => setIdeal('diffZeroV', v ?? null, t('inl.lin.diffZero'))} />
         </div>
       )}
-      {sides && <p className={s.note} data-testid="inl-ideal-lsb">{t('inl.lin.idealLsb', { lsb: voltText(sides.fullScaleV / (sides.divisor === 'codes' ? 2 ** sides.bits : 2 ** sides.bits - 1), 4), diff: diff ? t('inl.lin.idealDiff') : '' })}</p>}
+      {sides && <p className={s.note} data-testid="inl-ideal-lsb" data-fs={String(sides.spec.fullScaleV)} data-bits={String(sides.spec.bits)} data-zero={String(sides.spec.zeroV)}>
+        {t('inl.lin.idealLsb', { lsb: voltText(idealLsb(sides.spec), 4), diff: diff ? t('inl.lin.idealDiff') : '' })}{diff ? ` ${fsText(diff.spec.fullScaleV)}, ${voltText(idealLsb(diff.spec), 4)}.` : ''}
+      </p>}
+      {assumedNote(t, sides) && <p className={s.note} data-testid="inl-ideal-assumed">{`${assumedNote(t, sides)} ${t('inl.fs.override')}`}</p>}
+      {paired && assumedNote(t, diff, true) && <p className={s.note} data-testid="inl-ideal-assumed-diff" data-fs={String(diff!.spec.fullScaleV)} data-zero={String(diff!.spec.zeroV)}>{assumedNote(t, diff, true)}</p>}
 
       {/* L12b: the joint drift model as a third way of combining runs (D9); its degrees are in the Drift model section. */}
       <ChoiceField id="combine" label={t('inl.lin.combine')} hint={t('inl.lin.combineHint')} value={driftOf(st).use ? 'drift' : le.combine ?? 'pooled'} def="pooled"

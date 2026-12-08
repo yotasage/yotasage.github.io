@@ -14,6 +14,7 @@ import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
 import type { Limits } from '../../lib/inl/noise';
 import { NO_LIMITS } from './stageEdit';
+import { tableAssumed } from './assumedWords';
 import s from '../../styles/InlTables.module.css';
 
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
@@ -51,6 +52,7 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
   const rows = useMemo(() => (source ? codeRows(source, interval, limits) : []), [source, interval, limits]);
   const hasLimits = limits.inl !== null || limits.dnl !== null;
   const ideal = !!source?.table.ideal;
+  const assumed = tableAssumed(source?.table);
   // L12b: each code's slope against the auxiliary log (µV per unit) with its standard uncertainty.
   const aux = source?.aux ?? null;
   const slopes = useMemo(() => new Map((aux?.codes ?? []).map((q) => [q.code, q])), [aux]);
@@ -65,7 +67,7 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
       c('dnlBar', `± ${bar}`, 64, (r) => (Number.isFinite(r.dnlBar) ? r.dnlBar.toFixed(4) : '–'), (r) => r.dnlBar),
       c('inlT', t('inl.res.col.inlT'), 88, (r) => num(r.inlT, 4), (r) => r.inlT),
       c('inlB', t('inl.res.col.inlB'), 88, (r) => num(r.inlB, 4), (r) => r.inlB),
-      ...(ideal ? [c('inlI', t('inl.res.col.inlI'), 88, (r) => num(r.inlI, 4), (r) => r.inlI)] : []),
+      ...(ideal ? [c('inlI', t(assumed ? 'inl.res.col.inlIAssumed' : 'inl.res.col.inlI'), 88, (r) => num(r.inlI, 4), (r) => r.inlI)] : []),
       c('inlBar', `INL ± ${bar}`, 76, (r) => (Number.isFinite(r.inlBar) ? r.inlBar.toFixed(4) : '–'), (r) => r.inlBar, t('inl.res.col.inlBarTitle')),
       c('visits', t('inl.runs.col.visits'), 56, (r) => String(r.visits), (r) => r.visits),
       c('readings', t('inl.lev.col.readings'), 76, (r) => String(r.readings), (r) => r.readings),
@@ -76,7 +78,7 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
       ] : []),
       ...(hasLimits ? [{ ...c('limit', t('inl.lim.col'), 92, (r) => (r.limit ? t(`inl.lim.state.${r.limit}`) : '–'), (r) => ['pass', 'dnl', 'inl', 'both', ''].indexOf(r.limit), t('inl.lim.title')), num: false }] : []),
     ];
-  }, [t, interval, ideal, hasLimits, aux, slopes]);
+  }, [t, interval, ideal, assumed, hasLimits, aux, slopes]);
   if (!source) return <p className={s.info}>{t('inl.sum.working')}</p>;
   const sel = pick && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {

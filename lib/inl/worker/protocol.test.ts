@@ -79,7 +79,8 @@ test('replies: checked before the client acts on them', () => {
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [log], pairs: [], stats } }).ok, 'values held by the client');
   // L13a: the linearity value carries the architecture view, its hints keyed facts.
   const arch = { carries: { groups: [] }, resolution: {}, allan: null, poly: { fits: [] }, hints: [{ key: 'inlBow', severity: 'fact', params: { explained: 0.7 } }] };
-  const lin = (a: unknown, drift: unknown = null) => ({ ...log, linearity: { key: 'n', value: { linearity: {}, bitWeights: null, arch: a, drift, aux: null } } });
+  const linRes: Record<string, unknown> = { idealUsed: null, table: { fullScaleFrom: 'measured', idealFrom: null } };
+  const lin = (a: unknown, drift: unknown = null, l: unknown = linRes) => ({ ...log, linearity: { key: 'n', value: { linearity: l, bitWeights: null, arch: a, drift, aux: null } } });
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch)], pairs: [], stats } }).ok, 'an architecture view');
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin({ ...arch, hints: [{ key: 'x', severity: 'verdict', params: {} }] })], pairs: [], stats } }).ok, false, 'a hint is a fact');
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin({ ...arch, carries: null })], pairs: [], stats } }).ok, false, 'carries expected');
@@ -87,4 +88,11 @@ test('replies: checked before the client acts on them', () => {
   const drift = { linearity: {}, curve: { o: new Float64Array(2) }, levels: [] };
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, drift)], pairs: [], stats } }).ok, 'a drift model');
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, { ...drift, curve: { o: [0] } })], pairs: [], stats } }).ok, false, 'the curve as Float64Array');
+  // L13c: the ideal line in use, typed or assumed per value, and the full scale's origin.
+  const from = { bits: 'assumed', fullScaleV: 'assumed', zeroV: 'assumed', divisor: 'assumed' };
+  const assumed = { idealUsed: { spec: {}, from, guess: { reason: { key: 'levels' } } }, table: { fullScaleFrom: 'assumed', idealFrom: from } };
+  assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, null, assumed)], pairs: [], stats } }).ok, 'an assumed ideal line');
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, null, { ...assumed, table: { fullScaleFrom: 'guessed', idealFrom: from } })], pairs: [], stats } }).ok, false, 'the origin of the full scale');
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, null, { ...assumed, idealUsed: { spec: {}, from: { bits: 'maybe' }, guess: null } })], pairs: [], stats } }).ok, false, 'typed or assumed');
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch, null, {})], pairs: [], stats } }).ok, false, 'the ideal line in use');
 });

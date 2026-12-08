@@ -257,4 +257,32 @@ export async function checkLinearity({ build, ok, ownerViews }) {
   }
   ok(ol.nOnP.monotonic === 'monotonic-inverting', `owner: B on A's codes ${ol.nOnP.monotonic}`);
   ok(worstMP < 1e-3, `owner: matched and pooled-separately INL differ by ${worstMP} LSB`);
+
+  // ── L13c (D25): the ideal line assumed from the data, as the core does when nothing is typed ─────────────────────
+  console.log("\nfull scale assumed from the data (L13c, D25) on the owner's logs");
+  const ga = Li.analyseLinearity(sa.steps, sa.levels, { assume: true });
+  const gb = Li.analyseLinearity(sb.steps, sb.levels, { assume: true });
+  const gp = Li.analysePairLinearity(sa, sb, po, { assume: true });
+  const fsLine = (name, used, t) => {
+    const g = used.guess;
+    const r = g.reason;
+    const why = r.key === 'levels'
+      ? `${r.codes} codes → ${g.bits} bits; LSB ${mV(r.lsbV)} (${r.lsbFrom === 'bit0' ? `median of ${r.bit0Steps} bit-0 steps` : 'best fit'}) × ${2 ** g.bits} = ${r.rawV.toFixed(5)} V, ${r.fsFrom} by ${sgn(r.snapPct, 3)} %; code ${r.anchorCode} at ${(r.anchorV * 1e3).toFixed(3)} mV ${r.anchor === 'zero' ? 'anchored at 0 V' : 'anchored at its level'}`
+      : `from the sides (${r.pFullScaleV} V and ${r.nFullScaleV} V, zeros ${r.pZeroV.toFixed(8)} and ${r.nZeroV.toFixed(8)} V) and the ${r.relation} relation, constant ${r.constant}`;
+    const e = t.idealErrors;
+    console.log(`  ${name}: ${g.bits} bits, full scale ${g.fullScaleV} V, ideal LSB ${mV(g.fullScaleV / 2 ** g.bits)}, zero ${g.zeroV.toFixed(8)} V at code 0 (${why})`);
+    if (e) console.log(`    against it: offset ${sgn(e.offsetV * 1e3, 3)} mV at code ${e.atCode} (${sgn(e.offsetPctFs, 3)} % FS), gain error ${sgn(e.gainV * 1e3, 3)} mV = ${sgn(e.gainLsb, 3)} LSB = ${sgn(e.gainPctFs, 3)} % FS; full scale ${t.fullScaleFrom}`);
+  };
+  fsLine('A', ga.idealUsed, ga.table);
+  fsLine('B', gb.idealUsed, gb.table);
+  if (gp.diffIdealUsed) fsLine('A − B', gp.diffIdealUsed, gp.differential);
+  for (const [name, u] of [['A', ga.idealUsed], ['B', gb.idealUsed]]) {
+    const r = u?.guess?.reason;
+    ok(!!u && u.spec.bits === 6 && u.spec.fullScaleV === 6.25 && r?.key === 'levels' && r.anchor === 'zero' && r.anchorCode === 63 && Math.abs(u.spec.zeroV + 6.15234375) < 1e-12,
+      `owner ${name}: assumed ${u?.spec.bits} bits, ${u?.spec.fullScaleV} V, zero ${u?.spec.zeroV} (${JSON.stringify(r)}); D25 says 6 bits, 6.25 V, code 63 at 0 V`);
+  }
+  ok(ga.table.fullScaleFrom === 'assumed' && ga.table.chosen.kind === 'terminal', `owner A: full scale ${ga.table.fullScaleFrom}, headline line ${ga.table.chosen.kind}`);
+  const d = gp.diffIdealUsed;
+  ok(!!d && d.spec.bits === 6 && Math.abs(d.spec.fullScaleV - 12.5) < 1e-9 && Math.abs(d.spec.zeroV + 6.15234375) < 1e-9 && gp.differential.fullScaleFrom === 'assumed',
+    `owner A − B: assumed ${d?.spec.bits} bits, ${d?.spec.fullScaleV} V, zero ${d?.spec.zeroV}; D25 says 12.5 V, zero −6.15234375 V at P's code 0`);
 }

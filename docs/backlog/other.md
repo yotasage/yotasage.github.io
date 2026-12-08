@@ -1,6 +1,6 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (60 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (62 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -22,6 +22,8 @@ Open backlog items for Site, Resistor lookup, QR code reader/generator, and othe
 | BL296 | INL & DNL analyser | Linked logs: fit the reference log's clock like a pair's (BL293 on the page), offer the nearest match and the largest gap, and recognise a code log on opening (two columns, clock time and whole numbers) instead of from its analysed levels; links follow the logs when a session is opened on other files | L12b: the Linked logs section, lower priority |
 | BL297 | INL & DNL analyser | Ratio mode units: the tiles, tables and charts still say V for V ÷ Vref (dimensionless) and the auxiliary slope says "per unit" without the auxiliary log's unit; carry the unit through `LinearityResult` | L12b |
 | BL298 | INL & DNL analyser | Drift model on the page: the report and the Python script leave out the drift model, the reference and the auxiliary fit; the Drift model chart has no export of o(t)/g(t) as CSV; P and N of a pair have no drift chart of their own beside the differential's | L12b |
+| BL299 | INL & DNL analyser | Assumed full scale: typed ideal values per side of a pair (P and N share one set of typed bits, full scale and zero now), a guess of the divisor 2ⁿ − 1 when the span fits it better, and a mid-scale anchor at 0 V for bipolar (offset-binary) DACs | 2026-12-08, step L13c: the guess anchors only an end at 0 V or the lowest code at its level |
+| BL400 | INL & DNL analyser | A way to leave the ideal line out entirely, so % FS goes back to the measured span (since L13c the assumed full scale is used for % FS while nothing is typed) | 2026-12-08, step L13c: no forced modes; today typing a full scale is the only way to change it |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |
