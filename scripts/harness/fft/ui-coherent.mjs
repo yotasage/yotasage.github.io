@@ -119,8 +119,10 @@ export async function runCoherent(browser, base) {
     await settled(1024999);
     let s = await shell();
     let b = await badge();
-    report(s.n === '1024999' && s.estimator === 'dft' && /M=41\b/.test(b) && b.startsWith('Coherent'),
-      'Lock M = 41', `N ${s.n}, ${s.estimator}, window ${s.window}, badge "${b}"`);
+    // U4b-2 (D36, P59): M is the "Cycles in record (M)" row's; the f₀ row's coherence line says Coherent without it.
+    const cyc = (await page.locator('[data-testid=fft-results-list] [data-metric=M-CYCLES] [data-part=value]').textContent()) ?? '';
+    report(s.n === '1024999' && s.estimator === 'dft' && /^41\s*coherent$/.test(cyc.trim()) && b.trim() === 'Coherent',
+      'Lock M = 41', `N ${s.n}, ${s.estimator}, window ${s.window}, Cycles row "${cyc}", badge "${b}"`);
 
     // ◀: the next lower valid M.
     const lower = firstValid(40, -1, o);

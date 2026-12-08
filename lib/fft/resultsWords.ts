@@ -1,11 +1,11 @@
 // FFT U4b-1 (D35; findings P6, P17): the results rail's words. `conditionsLines` says under Results which settings
-// produced the figures (the estimator with N and fs, the window and its ENBW, the band, the harmonics counted and the
+// produced the figures (the estimator with N and fs, the window and who chose it, the band, the harmonics counted and the
 // conventions), one short line each; `conventionWords` says a metric's convention in words for its row's tooltip and
 // the Theory panel. The metrics keep their short codes (`snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`, …) for the
 // results exports (CSV, JSON, LaTeX, Markdown), so the page reads those codes here and never shows them. Every number
 // goes through lib/fft/format.ts. Framework-free: the words come in as `t` (lib/ui/i18n/fftResults*.ts).
 
-import { fmtBins, fmtInt, fmtPct, fmtSi, windowShortName } from './format';
+import { fmtInt, fmtPct, fmtSi, windowShortName } from './format';
 import type { AnalysisResult, MetricValue } from './types';
 
 /** The page's words: `useI18n().t` cast to plain keys (as FftTool does for the status summary). */
@@ -30,9 +30,8 @@ export function conditionsLines(r: AnalysisResult, t: Words): string[] {
     }
   }
   const w = windowShortName(c.window, c.kaiserBeta);
-  const enbw = fmtBins(c.enbwBins);
-  const bins = t(enbw === '1' ? 'fft.cond.bin' : 'fft.cond.bins');
-  lines.push(t(c.windowReason.id === 'fixed' ? 'fft.cond.window' : 'fft.cond.windowAuto', { w, enbw, bins }));
+  // The window's ENBW is the dock's Window figures' (U4b-2, D36, P59): the line names the window and who chose it.
+  lines.push(t(c.windowReason.id === 'fixed' ? 'fft.cond.window' : 'fft.cond.windowAuto', { w }));
   const [lo, hi] = c.bandHz;
   lines.push(s.band ? t('fft.cond.band', { lo: fmtSi(lo, 'Hz', 5), hi: fmtSi(hi, 'Hz', 5) }) : t('fft.cond.bandAll', { hi: fmtSi(hi, 'Hz', 5) }));
   const h = c.harmonics;

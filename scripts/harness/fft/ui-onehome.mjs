@@ -6,7 +6,7 @@
 // accessible name with its place (title bar, toolbar, a menu, a setup section, Results, the dock, the status line), and
 // every metric shown (the Results rows, the cycles in the coherence line and the status summary, HD2/HD3 in the
 // Harmonics table, ENBW in the conditions line and the Window figures). A control or a metric in two places is a
-// duplicate: the known ones are XFAIL rows naming their finding (P2, P59, P60; U4 gives each its one home; P1 since U4b-1 by the rule below), any other
+// duplicate: the known ones are XFAIL rows naming their finding (P2 for U4c; P1 since U4b-1 and P59, P60 since U4b-2 left them), any other
 // is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
 // header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
 // presets are also counted over the Analyzer and the Compare dock tab (P3: U1c-3b gave them one home, the Datasets
@@ -17,13 +17,18 @@
 // measurement chip is a pointer to its rail row, not a second home: it counts as none when it shows exactly that row's
 // value and a click on it opens and flashes that very row (checked on its own); a chip whose value differs from its
 // row's, or whose metric has no row in the rail, counts as a second place of the metric, and a metric shown anywhere
-// else still counts there.
+// else still counts there. U4b-2 (D36, P59, P60): the cycles M, HD2/HD3, ENBW and removing a dataset left `KNOWN`;
+// each is now a plain row that wants it in its chosen home only (HOMES): M in the rail's Cycles row (the f₀ row's
+// coherence line and the status summary count as places again as soon as they show any number of cycles), HD2/HD3 in
+// the dock's Harmonics table (the rail has no HD row), ENBW in the Window figures (the conditions count as a place when
+// they name ENBW), and each dataset's remove button in the Datasets section (the Compare table has none).
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
 const VIEW = { width: 1440, height: 900 };
 const VIEWS = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
-// Compare last: the tab left open when the SPICE record is opened at the end, so its row's remove button is seen (P60).
+// Compare last: the tab left open when the SPICE record is opened at the end, so its table is seen with two datasets
+// (U4b-2, P60: none of its rows has a remove button; the Datasets section holds them).
 const DOCK_TABS = ['harmonics', 'spurs', 'window', 'markers', 'compare'];
 /** Settings that ask for more fields: [list, value, what it shows]. Each is undone after. */
 const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['fft-window', 'kaiser', 'Kaiser'], ['fft-window', 'chebyshev', 'Chebyshev'],
@@ -36,11 +41,17 @@ const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['
 const KNOWN = [
   { kind: 'control', finding: 'P2', name: 'the coherence entry points: "Coherent setup…" by N, the f₀ row\'s coherence line, "Snap to integer cycles", the Simulation setup link',
     keys: ['fft-open-coherent', 'fft-coherence-badge', 'button "Snap to integer cycles"', 'link /simsetup/main'] },
-  { kind: 'metric', finding: 'P59', name: 'the cycles in the record M: the f₀ row\'s coherence line, the Cycles row, the status line\'s summary', keys: ['M-CYCLES'] },
-  { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: their row in the full list and the dock\'s Harmonics table', keys: ['M-HD2'] },
-  { kind: 'metric', finding: 'P59', name: 'ENBW: the conditions line under Results and the dock\'s Window figures', keys: ['ENBW'] },
-  // U1c-3a (D22): the Compare table removes a dataset as the Datasets list does (each dataset's own button).
-  { kind: 'control', finding: 'P60', name: 'removing a dataset: the Datasets list and the Compare dock tab\'s table', match: /^button "Remove / },
+];
+
+/**
+ * U4b-2 (D36): duplicates given one home, each a plain row: every key in exactly one place, and that place the one
+ * chosen (`home`). `match`: one control per dataset (each its own key), at least one found.
+ */
+const HOMES = [
+  { kind: 'metric', finding: 'P59', name: 'the cycles in the record M: the rail\'s "Cycles in record (M)" row (not the f₀ row\'s coherence line, not the status summary)', keys: ['M-CYCLES'], home: 'Results: full list' },
+  { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: the dock\'s Harmonics table (no HD row in the rail)', keys: ['M-HD2'], home: 'Dock: Harmonics table' },
+  { kind: 'metric', finding: 'P59', name: 'ENBW: the dock\'s Window figures (not the conditions under Results)', keys: ['ENBW'], home: 'Dock: Window figures' },
+  { kind: 'control', finding: 'P60', name: 'removing a dataset: the Datasets section\'s × (none in the Compare dock tab\'s table)', match: /^button "Remove /, home: 'Setup: datasets' },
 ];
 
 /** In the page: every visible control inside the shell as [key, place]. */
@@ -86,8 +97,12 @@ function metricsInPage() {
   for (const r of document.querySelectorAll('[data-testid=fft-result-row]')) {
     if (vis(r)) out.push([r.dataset.metric, r.dataset.headline ? 'Results: headline' : 'Results: full list']);
   }
-  if (vis(q('fft-coherence-badge'))) out.push(['M-CYCLES', 'Results: f₀ row']);
-  if (vis(q('fft-status-summary')) && /M\s*=\s*\d/.test(q('fft-status-summary').textContent)) out.push(['M-CYCLES', 'Status line']);
+  // U4b-2: the coherence line and the status summary are places of M as soon as they show any number of cycles (the
+  // summary's other parts hold N and the window, so its coherence part, the last, is read).
+  if (vis(q('fft-coherence-badge')) && /\d/.test(q('fft-coherence-badge').textContent)) out.push(['M-CYCLES', 'Results: f₀ row']);
+  const sum = vis(q('fft-status-summary')) ? q('fft-status-summary').textContent : '';
+  const sumLast = sum.split('·').pop() ?? '';
+  if (/M\s*=\s*\d|\d\s*(cycles|cyc|perioder)\b/.test(sum) || (/coheren|koheren/i.test(sumLast) && /\d/.test(sumLast))) out.push(['M-CYCLES', 'Status line']);
   const harm = q('fft-harmonics-table');
   if (vis(harm) && [...harm.querySelectorAll('tbody tr')].some((tr) => /^H[23]$/.test(tr.cells[0]?.textContent.trim()))) out.push(['M-HD2', 'Dock: Harmonics table']);
   if (vis(q('fft-conditions')) && /ENBW/.test(q('fft-conditions').textContent)) out.push(['ENBW', 'Results: conditions']);
@@ -279,6 +294,14 @@ export async function runOneHome(browser, base) {
     keys.forEach((k) => known.add(`${g.kind} ${k}`));
     const ok = g.match ? keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1) : keys.reduce((n, k) => n + homes(inv2.get(k)), 0) === 1;
     check(A, `one place: ${g.name}`, ok, where.join('; ') || 'not found', g.finding);
+  }
+  for (const g of HOMES) {
+    const inv2 = g.kind === 'control' ? controls : metrics;
+    const keys = g.match ? [...inv2.keys()].filter((k) => g.match.test(k)) : g.keys;
+    const where = keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
+    keys.forEach((k) => known.add(`${g.kind} ${k}`));
+    const ok = keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1 && inv2.get(k).places.has(g.home));
+    check(A, `one place (${g.finding}, D36): ${g.name}`, ok, where.join('; ') || 'not found');
   }
   const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
   const tc = twice(controls, 'control');

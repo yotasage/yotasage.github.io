@@ -1,8 +1,9 @@
 // FFT U1c-3a (D22, P45): Compare as the dock's Compare tab (it was a workspace with a plot of its own). The toggle
 // draws the other shown datasets' spectra over the analysed one on the Analyzer's plot (the plot choice `compare`);
 // the table has a row per listed dataset (its colour on the plot, name, fs, N, window, the figures of merit, the
-// checks), each other one shown or hidden on the plot (`datasets.compareIds`) or removed, each one undo entry; the
-// comparison CSV and LaTeX of the analysed rows. Loaded on first use (./lazy.tsx); the page portals it into the dock.
+// checks), each other one shown or hidden on the plot (`datasets.compareIds`), each one undo entry; the comparison CSV
+// and LaTeX of the analysed rows. U4b-2 (D36, P60): a dataset is removed in the Datasets section only (its ×, one undo
+// entry); a line under the table says so. Loaded on first use (./lazy.tsx); the page portals it into the dock.
 // Comparable rows with one shared setup, hover and legend control on the overlays are N2's (P44).
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
@@ -64,10 +65,6 @@ export default function CompareDock({ rows }: CompareDockProps) {
     const ids = store.getState().history.present.datasets.compareIds;
     store.dispatch({ type: 'compare', ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
   };
-  // As the Datasets section: the last dataset stays (the page always has one to analyse).
-  const remove = (id: string) => {
-    if (store.getState().history.present.datasets.list.length > 1) store.dispatch({ type: 'removeDataset', id });
-  };
 
   return (
     <div className={r.compare} data-testid="fft-compare" data-on={on ? '1' : '0'} data-rows={rows.length} data-pending={pending}>
@@ -110,7 +107,6 @@ export default function CompareDock({ rows }: CompareDockProps) {
                 </th>
               ))}
               <th>Checks</th>
-              <th aria-label={t('fft.data.removeFile')} />
             </tr>
           </thead>
           <tbody>
@@ -147,19 +143,17 @@ export default function CompareDock({ rows }: CompareDockProps) {
                       {t('fft.compare.rowPending')}
                     </td>
                   )}
-                  <td>
-                    {rows.length > 1 && (
-                      <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => remove(row.ds.id)} aria-label={`${t('fft.data.removeFile')} ${name}`} title={`${t('fft.data.removeFile')} ${name}`}>
-                        ×
-                      </button>
-                    )}
-                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      {rows.length > 1 && (
+        <p className={r.dockEmpty} data-testid="fft-compare-remove-note">
+          {t('fft.compare.removeWhere')}
+        </p>
+      )}
     </div>
   );
 }

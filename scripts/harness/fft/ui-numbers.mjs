@@ -198,11 +198,12 @@ export async function runNumbers(browser, base) {
   const w = texts.welchConditions ?? [];
   const nbc = texts.nbConditions ?? [];
   const has = (lines, re) => lines.some((l) => re.test(l));
-  const condOk = has(c, /^Single DFT, N = [\d  ]+, fs = \S+ \S*Hz$/) && has(c, /^Window: .+, ENBW (1 bin|[\d.]+ bins)$/) && has(c, /^Band: /) &&
+  const condOk = has(c, /^Single DFT, N = [\d  ]+, fs = \S+ \S*Hz$/) && has(c, /^Window: [^,]+(, chosen by Auto)?$/) && !c.some((l) => /ENBW/.test(l)) && has(c, /^Band: /) &&
     has(c, /^SNR (leaves out|counts) H2–H\d+/) && has(c, /^THD sums H2–H\d+/) && has(c, /^ENOB /) && has(c, /^Noise under DC/) &&
     has(w, /^Welch: \d+ segments of [\d  ]+ with [\d.]+ % overlap \(N = /) &&
-    has(nbc, /^Én DFT, N = /) && has(nbc, /^Vindu: /) && has(nbc, /^Bånd: /) && has(nbc, /^SNR (utelater|regner) H2–H\d+/);
-  check(A, 'the conditions under Results say in words the estimator (DFT; Welch with segments and overlap), window, band, harmonics and conventions, EN and NB (P17)',
+    has(nbc, /^Én DFT, N = /) && has(nbc, /^Vindu: [^,]+(, valgt av Auto)?$/) && !nbc.some((l) => /ENBW/.test(l)) && has(nbc, /^Bånd: /) && has(nbc, /^SNR (utelater|regner) H2–H\d+/);
+  // U4b-2 (D36, P59): the window line names the window and who chose it; its ENBW is the dock's Window figures' alone.
+  check(A, 'the conditions under Results say in words the estimator (DFT; Welch with segments and overlap), window (its ENBW only in the Window figures, D36), band, harmonics and conventions, EN and NB (P17)',
     condOk, `EN: ${c.join(' | ')}; Welch: ${w[1] ?? 'none'}; NB: ${nbc.slice(1, 4).join(' | ')}`);
   const wt = texts.welchTitle ?? '';
   check(A, 'a Welch analysis is titled Welch with its window and segments (P7)', /— Welch, [^,]+, \d+ segments of [\d ]+$/.test(wt), `"${wt}"`);

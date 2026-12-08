@@ -105,7 +105,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `DatasetsSection.tsx` (8.1): drop zone and file input `fft-file-input` (`OPEN_ACCEPT`, formats line), Paste data,
   each failed read (`fft-read-error` with `data-key`, `data-line`, `data-column`, fixes as `button[data-fix]`), the
   starter waveforms (`aria-pressed`, `fft-example-<id>`, the description as the tooltip; U1c-3b: the examples' one
-  home, P3), the open datasets (choose, remove through the store; the last stays; U1c-3a: the
+  home, P3), the open datasets (choose, remove through the store, the one place to remove one since U4b-2, D36, P60; the last stays; U1c-3a: the
   Compare box moved to the Compare dock tab's rows) and the active one's read notes (`fft-read-note`). `SignalSection.tsx` (5.1): signal mode,
   time column, channels A/B or unit (`PlSelect` with test ids `fft-sig-mode`, `fft-time-col`, `fft-col-a`,
   `fft-col-b`, `fft-unit`), gain (not 0) and offset as `NumField`s, input gain, full scale, bits, interleave M.
@@ -236,7 +236,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.
 - [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (10.2; U1c-2b): Results in the right pane:
   `fft-results` (ResultsList and the conditions `fft-conditions`; U4b-1, P17: "Measured with" (`fft.cond.title`) and a
-  `<li>` per line of `conditionsLines` (lib/fft/resultsWords.ts): data, estimator with N and fs, window with ENBW,
+  `<li>` per line of `conditionsLines` (lib/fft/resultsWords.ts): data, estimator with N and fs, the window and whether Auto chose it (U4b-2, D36: its ENBW is the Window figures'),
   band, harmonics and conventions in words; U4a: numbers by lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
   diagnostics C1–C12 `fft-checks`, then the settings link, the results exports (P2: `loadResults()` loads
   lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
@@ -247,9 +247,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under
   "More figures of merit"; parts `data-part=label|value`): label, value at the analysis's own formatting, unit, the
   sub-line (the metric's `secondary`), the convention in words as the row's tooltip (`conventionWords`) and the "i"
-  of every row; f₀'s coherence line is the button `fft-coherence-badge` that opens Coherent setup. A label wraps at its spaces, a value
+  of every row; f₀'s coherence line is the button `fft-coherence-badge` that opens Coherent setup (U4b-2, D36: "Coherent" or "Non-coherent" only; M is the "Cycles in record (M)" row's, first under "More figures of merit"); `NOT_IN_RAIL` leaves out `M-HD2` (HD2/HD3 are the Harmonics table's, D36; the exports keep it). A label wraps at its spaces, a value
   that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
-- [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`) and
+- [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36) and
   the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
 - [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
   beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
@@ -264,8 +264,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, the
   comparison CSV and LaTeX of the analysed rows, and the table `fft-compare-table`: a row `fft-compare-row` per listed
   dataset (`data-name`, `data-active`, `data-shown`, `data-state` pending/done) with its colour on the plot (U2a-3a: the scene's, `ROLE.primary` or `COMPARE_COLOURS` as `shownColor` draws them in the shown theme), name, fs,
-  N, window, SNDR, ENOB, SNR, THD, SFDR, checks, a "Show … on the plot" box (`compare` action) and remove
-  (`removeDataset`; the last stays): `CompareDockProps`, default `CompareDock`.
+  N, window, SNDR, ENOB, SNR, THD, SFDR, checks, a "Show … on the plot" box (`compare` action); U4b-2 (D36, P60): no remove button, a
+  dataset is removed in the Datasets section, which the line `fft-compare-remove-note` under the table names
+  (`fft.compare.removeWhere`): `CompareDockProps`, default `CompareDock`.
 - [TheoryDrawer.tsx](../../components/Fft/TheoryDrawer.tsx) (3.1, U1c-3b, D22, design.md §3): the Theory panel's frame,
   in the main chunk: `fft-theory` (`id=fft-theory`, `role=dialog`, `aria-modal=false`: not modal, no focus trap;
   `data-at` the metric or empty, `data-wide`), the title `fft-theory-title` (focused when opened from the title bar),
@@ -277,7 +278,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   convention in words by `conventionWords` (U4b-1; never the export code), source cited when it is in references.bib): a metric's "i" scrolls its part into view and focuses its
   heading (the metric info dialog went: one home); section 3 points to the Window tab. `TheoryPanelProps`,
   `theoryPartId(id)`, default `TheoryPanel`.
-- [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U1c-2b: in the dock's
+- [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U4b-2, D36: the one home of ENBW; a width of one bin reads "1 bin"; U1c-2b: in the dock's
   Window figures tab; 10 tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris
   (1978) reference: `WindowFiguresProps`, default `WindowFigures` (U4a: numbers by lib/fft/format.ts, locale-free, the
   window by `windowShortName`; its own `windowName` and the Norwegian decimal comma went).

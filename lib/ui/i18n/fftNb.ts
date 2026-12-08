@@ -203,6 +203,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.win.ovInUseSub': 'ved {pct} % overlapp',
   'fft.win.ovInUseTip': 'Hvor like to nabosegmenter i Welch er ved overlappen denne analysen bruker.',
   'fft.win.bins': 'bøtter',
+  'fft.win.bin': 'bøtte',
   'fft.win.lineN': '{name}, N = {n}',
   'fft.win.lineWelch': '{name}, hvert av {k} segmenter på {l} sampler',
   'fft.win.source': 'Tallene ved denne lengden, slik de er definert av',
@@ -252,6 +253,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.compare.pending': 'Analyserer for sammenligning: {count} igjen…',
   'fft.compare.rowPending': 'Analyserer…',
   'fft.compare.empty': 'Åpne et annet datasett i Datasett-delen for å sammenligne det her.',
+  'fft.compare.removeWhere': 'Datasett åpnes og fjernes i Datasett-delen (Data og oppsett).',
   'fft.compare.exportCsv': 'Eksporter sammenligning CSV',
   'fft.compare.exportLatex': 'Eksporter sammenligning LaTeX',
 

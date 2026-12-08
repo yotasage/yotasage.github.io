@@ -3,8 +3,9 @@
 // has a row per dataset (fs, N, the metrics); the title bar has no Compare tab; the toggle draws the other shown
 // datasets' spectra on the plot (the plot's series and its title, which names the count; the legend is drawn from the
 // same series), and the plot keeps its full stage (P45: no page with an empty half); a row hidden in the table leaves
-// the plot; each change is one undo entry, undone and redone; a reload restores the toggle and the rows; removing a row
-// removes the dataset (one entry). A 10 M-sample record and a 2^20-sample one analysed for Compare show their wait on the
+// the plot; each change is one undo entry, undone and redone; a reload restores the toggle and the rows; removing a
+// dataset in the Datasets section (its one home since U4b-2, D36, P60: the Compare table has no remove button and says
+// where it is) removes its row (one entry). A 10 M-sample record and a 2^20-sample one analysed for Compare show their wait on the
 // status line and in the tab. An old session saved in the Compare workspace and a v2 link naming it open the Analyzer with the Compare
 // tab and the overlays on, without error (the link on a fresh visit). At phone width the table scrolls inside the dock.
 import { check, closeArea, idle, openArea, ROUTE, stored, waitFor } from './ui-lib.mjs';
@@ -121,12 +122,16 @@ async function main(browser, base) {
     check(A, 'a reload restores the toggle, the hidden row and the Compare tab (the autosave, ys.fft.dock.v1)', s.toggle === true && s.overlays === 1 && hr && !hr.shown && s.tab === 'compare', fmt(s));
 
     const n0 = s.datasets;
-    await page.locator('[data-testid=fft-compare-row]').filter({ hasText: 'noncoherent' }).getByRole('button', { name: /^Remove / }).click();
+    const inTable = await page.locator('[data-testid=fft-compare-table] button').count();
+    const where = (await page.locator('[data-testid=fft-compare-remove-note]').textContent().catch(() => '')) ?? '';
+    check(A, 'the Compare table has no remove button and says a dataset is removed in the Datasets section (D36, P60)',
+      inTable === 0 && /removed in the Datasets section/.test(where), `${inTable} buttons in the table; note "${where}"`);
+    await page.locator('[data-testid=fft-setup-section-datasets]').getByRole('button', { name: /^Remove .*noncoherent/ }).click();
     const rm = await waitFor(page, async () => { const x = await cmpState(page); return x.rows.length === 2 ? x : null; }, 10_000) || (await cmpState(page));
     const rmTitle = rm.undoTitle;
     await page.locator(UNDO).click();
     const back = await waitFor(page, async () => { const x = await cmpState(page); return x.rows.length === 3 && x.datasets === n0 ? x : null; }, 30_000) || (await cmpState(page));
-    check(A, 'removing a row removes the dataset (the Datasets list too), one undo entry that brings it back',
+    check(A, 'removing a dataset in the Datasets section removes its Compare row, one undo entry that brings it back',
       rm.rows.length === 2 && rm.datasets === n0 - 1 && /^Undo Remove /.test(rmTitle) && back.rows.length === 3 && back.datasets === n0,
       `before ${n0} datasets; removed: ${fmt(rm)} ("${rmTitle}"); undone: ${fmt(back)}`);
     await page.waitForTimeout(900);

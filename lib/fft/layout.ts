@@ -3,7 +3,7 @@
 // FFT tool's own key, limits, first visit and pane ids; it is read with every field checked on its own (parseLayout),
 // so a damaged entry gives the defaults.
 
-import { fmtCycles, fmtInt, windowShortName } from './format';
+import { fmtInt, windowShortName } from './format';
 import type { ShellSpec } from '../plotter/shellLayout';
 import type { AnalysisConditions } from './types';
 
@@ -49,8 +49,9 @@ export const serializeDockTab = (tab: FftDockTab): string => JSON.stringify({ ta
 type Words = (key: string, params?: Record<string, string | number>) => string;
 
 /**
- * The analysis in short for the status line (design.md §3): "DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753";
- * Welch as "Welch · 7 × 4 096 · Hann"; the tone's coherence last, in the visitor's language.
+ * The analysis in short for the status line (design.md §3): "DFT · N 1 048 576 · Kaiser β 38 · coherent";
+ * Welch as "Welch · 7 × 4 096 · Hann"; the tone's coherence last, in the visitor's language. The cycles M are the
+ * results rail's "Cycles in record (M)" row's alone (U4b-2, D36, P59), so the summary says coherent or not only.
  */
 export function analysisSummary(c: AnalysisConditions, tone: { isCoherent: boolean; cycles: number }, t: Words): string {
   const parts: string[] = [];
@@ -58,7 +59,7 @@ export function analysisSummary(c: AnalysisConditions, tone: { isCoherent: boole
   else parts.push(c.estimator === 'czt' ? 'CZT' : 'DFT', `N ${fmtInt(c.transformN)}`);
   parts.push(windowShortName(c.window, c.kaiserBeta));
   if (Number.isFinite(tone.cycles) && tone.cycles > 0) {
-    parts.push(tone.isCoherent ? t('fft.shell.coherent', { m: fmtCycles(tone.cycles, true) }) : t('fft.shell.nonCoherent', { c: fmtCycles(tone.cycles, false) }));
+    parts.push(t(tone.isCoherent ? 'fft.shell.coherent' : 'fft.shell.nonCoherent'));
   }
   return parts.join(' · ');
 }

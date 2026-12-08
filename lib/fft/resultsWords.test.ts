@@ -90,7 +90,8 @@ describe('conditionsLines (P17)', () => {
     const [d, w, c, h, b] = CASES.map(([, r]) => conditionsLines(r, tEn));
     assert.equal(d[0], 'Data: tone.csv');
     assert.equal(d[1], 'Single DFT, N = 4096, fs = 1 MHz');
-    assert.match(d[2], /^Window: .+, ENBW (1 bin|[\d.]+ bins)$/);
+    // U4b-2 (D36, P59): the window and who chose it; its ENBW is the dock's Window figures' alone.
+    assert.match(d[2], /^Window: [^,]+(, chosen by Auto)?$/);
     assert.equal(d[3], 'Band: the whole spectrum, up to 500 kHz');
     assert.deepEqual(d.slice(4), ['SNR leaves out H2–H10', 'THD sums H2–H10, as negative dBc', 'ENOB referred to full scale',
       'Noise under DC, the tone and the harmonics filled in from the rest', 'Power into 50 Ω']);
@@ -101,7 +102,7 @@ describe('conditionsLines (P17)', () => {
     assert.ok(b.some((l) => /^Band: 9\.\d+ kHz to 20\d\.?\d* kHz$|^Band: 1\d\.?\d* kHz to 2\d\d\.?\d* kHz$/.test(l)), b.join(' | '));
     assert.ok(b.includes('ENOB from SINAD, not referred to full scale') && b.includes('Noise under DC, the tone and the harmonics left out, not filled in'), b.join(' | '));
     for (const [name, r] of CASES) {
-      for (const t of [tEn, tNb]) for (const l of conditionsLines(r, t)) assert.ok(!DEV.test(l) && !/\{\w+\}/.test(l), `${name}: "${l}"`);
+      for (const t of [tEn, tNb]) for (const l of conditionsLines(r, t)) assert.ok(!DEV.test(l) && !/\{\w+\}/.test(l) && !/ENBW/.test(l), `${name}: "${l}"`);
     }
   });
 });

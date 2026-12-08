@@ -9,7 +9,7 @@ The FFT tool takes the plotter's studio design language (D16, Q3): read the plot
 1. **The spectrum is the page.** The plot takes what the window leaves after one toolbar row, the side panels and
    the status line: at least 60 % of 1440×900 with both panels open, 75 % with them closed (39 % today, P10).
 2. **Every number says where it came from.** Each metric shows its conditions on hover and in the conditions line
-   (estimator, N, segments, window, ENBW, band, conventions); exports carry the same line (P17).
+   (estimator, N, segments, window, band, conventions; the window's ENBW is in the dock's Window figures, D36); exports carry the same line (P17).
 3. **One home per control** (the plotter's §5): the setup in the left panel, results in the right panel, view and
    plot choices in the toolbar, details in the dock. Nothing appears twice (P1–P4).
 4. **Automatic choices are visible** as chips with their reason and the way back (R7).
@@ -48,7 +48,7 @@ Dark) become export presets, not page themes (P11).
 - **Dock** (bottom, collapsible): Harmonics and Spurs tables, Cursors (A, B, Δ, band power), Compare (N2), Window
   figures (FW2's strip).
 - **Status line:** the tool hint, cursor deltas, the waits (the plotter's), the analysis in short ("DFT · N 1 048 576
-  · Kaiser β 38 · coherent M = 1753"), the saved state; Send to FFT's received note lives here (P24).
+  · Kaiser β 38 · coherent"; M is the results rail's Cycles row's, D36), the saved state; Send to FFT's received note lives here (P24).
 - **Dialogs:** Coherent setup (kept, docked as today), Export, Theory panel; one dialog component with focus and
   Escape (P39).
 

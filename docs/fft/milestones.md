@@ -312,7 +312,7 @@ Split in three before it started (page steps reach 260–370k tokens):
     home, decided and recorded), the conditions line in words without developer codes and saying which settings
     produced the results (P6's rest, P17). **Done when:** onehome's P1 rows pass plainly (removed from `KNOWN`) and a
     check finds no developer code (`snr:excl-…`, `thdn:…`, `enob:…`) in the page's text.
-  - **U4b-2: the other duplicates.** The cycles M, HD2/HD3 and ENBW in one place each (P59), one place to remove a
+  - **U4b-2: the other duplicates.** **Done** ([notes-U4b-2.md](notes-U4b-2.md)). **U4b done.** The cycles M, HD2/HD3 and ENBW in one place each (P59), one place to remove a
     dataset (P60). **Done when:** onehome's P59 and P60 rows pass plainly (removed from `KNOWN`).
 - **U4c: coherence, checks and fields (page).** One coherence home (P2), checks with words instead of ids and a button
   that applies the setting that fixes them (P18), the shared controls in the plot stage and Compare (P50's rest).

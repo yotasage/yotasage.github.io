@@ -4,9 +4,11 @@
 // sub-line, its convention in words as the tooltip and its "i" (U1c-3b: the Theory panel at the metric's part). The
 // plot's chips point at these rows (PlotChips: the same value, a click opens the row and flashes it). Fits 200 px in
 // English and Norwegian: a label wraps at its spaces, a value that does not fit beside it goes under it, nothing is cut.
+// U4b-2 (D36, P59): the cycles in the record M are the "Cycles in record (M)" row's alone (the f₀ row's coherence line
+// says coherent or not, without M), and HD2 and HD3 are the dock's Harmonics table's (every harmonic is there), so
+// the rail leaves the "HD2 / HD3" row out; the results exports keep both.
 import type { ReactNode } from 'react';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
-import { fmtCycles } from '../../lib/fft/format';
 import { conventionWords, type Words } from '../../lib/fft/resultsWords';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
@@ -23,6 +25,8 @@ export interface ResultsListProps {
 /** The headline figures in the rail's order (design.md §3; the chips follow it). */
 export const HEADLINE_METRICS = ['M-SNR', 'M-SNDR', 'M-ENOB', 'M-SFDR', 'M-THD', 'M-FUND'] as const;
 const HEADLINE = new Set<string>(HEADLINE_METRICS);
+/** Figures whose home is elsewhere on the page (D36): HD2 and HD3 in the dock's Harmonics table. Exports keep them. */
+const NOT_IN_RAIL = new Set<string>(['M-HD2']);
 
 function Row({ id, headline, label, value, unit, sub, info, title, children }: {
   id: string;
@@ -57,9 +61,8 @@ function Row({ id, headline, label, value, unit, sub, info, title, children }: {
 
 export default function ResultsList({ result, onInfo, onOpenCoherent }: ResultsListProps) {
   const { t } = useI18n();
-  const coherenceText = result.tone.isCoherent
-    ? `${t('fft.kpi.coherent')} · M=${fmtCycles(result.tone.cycles, true)}`
-    : `${t('fft.kpi.nonCoherent')} · ${fmtCycles(result.tone.cycles, false)} cyc`;
+  // P2's coherence line (U4c): coherent or not in words; M is the Cycles row's (D36).
+  const coherenceText = t(result.tone.isCoherent ? 'fft.kpi.coherent' : 'fft.kpi.nonCoherent');
   const cohCls = result.tone.isCoherent ? styles.statusGood : styles.statusWarn;
   const row = (m: MetricValue, headline: boolean) => (
     <Row key={m.id} id={m.id} headline={headline} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={conventionWords(m, t as Words)} info={(el) => onInfo(m.id, el)}>
@@ -83,7 +86,7 @@ export default function ResultsList({ result, onInfo, onOpenCoherent }: ResultsL
   );
   const byId = new Map(result.metrics.map((m) => [m.id, m]));
   const head = HEADLINE_METRICS.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-  const rest = result.metrics.filter((m) => !HEADLINE.has(m.id));
+  const rest = result.metrics.filter((m) => !HEADLINE.has(m.id) && !NOT_IN_RAIL.has(m.id));
 
   return (
     <div className={r.section} data-testid="fft-results-list">

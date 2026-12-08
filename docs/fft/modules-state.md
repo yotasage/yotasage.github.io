@@ -69,7 +69,7 @@ the part you need here rather than the code.
   closed; pane ids `fft-left-pane`, `fft-right-pane`, `fft-dock`), U1c-2b's dock tab (`FFT_DOCK_KEY` `ys.fft.dock.v1`
   beside the layout, whose writer keeps only its own fields; `FFT_DOCK_TABS` harmonics, spurs, window, compare (U1c-3a), cursors (U3b); `parseDockTab`,
   anything else Harmonics; `serializeDockTab`), `analysisSummary(conditions,
-  tone, t)` ("DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753"; numbers and window name by format.ts since U4a,
+  tone, t)` ("DFT · N 1 048 576 · Kaiser β 38 · coherent"; U4b-2, D36: coherent or not, M is the rail's Cycles row's; numbers and window name by format.ts since U4a,
   `groupDigits` and `windowShortName` moved there); `layout.test.ts`.
 - [setupView.ts](../../lib/fft/setupView.ts) (2.2, U1c-2a): `SETUP_SECTIONS` (datasets, signal, record, estimator,
   window, band, conventions, with the reasons for the order), `SetupSectionId`, `SETUP_VIEW_KEY` (`ys.fft.setup.v1`),

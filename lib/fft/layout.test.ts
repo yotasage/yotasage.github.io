@@ -59,11 +59,11 @@ describe('analysis summary', () => {
     estimator: 'dft', transformN: 1048576, recordN: 1048576, segments: 1, overlap: 0, window: 'kaiser', kaiserBeta: 38,
   } as AnalysisConditions;
 
-  it('words a DFT, a Welch and a CZT', () => {
-    assert.equal(analysisSummary(base, { isCoherent: true, cycles: 1753 }, words), 'DFT · N 1 048 576 · Kaiser β 38 · fft.shell.coherent(m=1753)');
+  it('words a DFT, a Welch and a CZT, with coherence in words and no cycles (D36)', () => {
+    assert.equal(analysisSummary(base, { isCoherent: true, cycles: 1753 }, words), 'DFT · N 1 048 576 · Kaiser β 38 · fft.shell.coherent()');
     assert.equal(
       analysisSummary({ ...base, estimator: 'welch', transformN: 4096, segments: 7, window: 'hann', kaiserBeta: null }, { isCoherent: false, cycles: 12.34 }, words),
-      'Welch · 7 × 4096 · Hann · fft.shell.nonCoherent(c=12.34)',
+      'Welch · 7 × 4096 · Hann · fft.shell.nonCoherent()',
     );
     assert.equal(analysisSummary({ ...base, estimator: 'czt', transformN: 512, window: 'hann', kaiserBeta: null }, { isCoherent: false, cycles: NaN }, words), 'CZT · N 512 · Hann');
   });

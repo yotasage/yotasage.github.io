@@ -200,6 +200,7 @@ export const en = {
   'fft.win.ovInUseSub': 'at {pct} % overlap',
   'fft.win.ovInUseTip': 'How alike two neighbouring Welch segments are at the overlap this analysis uses.',
   'fft.win.bins': 'bins',
+  'fft.win.bin': 'bin',
   'fft.win.lineN': '{name}, N = {n}',
   'fft.win.lineWelch': '{name}, each of {k} segments of {l} samples',
   'fft.win.source': 'Figures at this length, as defined by',
@@ -249,6 +250,7 @@ export const en = {
   'fft.compare.pending': 'Analysing for Compare: {count} left…',
   'fft.compare.rowPending': 'Analysing…',
   'fft.compare.empty': 'Open another dataset in the Datasets section to compare it here.',
+  'fft.compare.removeWhere': 'Datasets are opened and removed in the Datasets section (Data & Setup).',
   'fft.compare.exportCsv': 'Export comparison CSV',
   'fft.compare.exportLatex': 'Export comparison LaTeX',
 

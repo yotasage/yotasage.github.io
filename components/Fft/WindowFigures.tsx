@@ -18,19 +18,25 @@ export default function WindowFigures({ view, references }: WindowFiguresProps) 
   const { t } = useI18n();
   const f = view.facts;
   const pct = (v: number): string => fmtPct(v * 100);
+  // U4b-2 (D36): ENBW's one home; a width of exactly one bin is "1 bin" ("1 bøtte"), as the Theory text says it.
   const bins = t('fft.win.bins');
+  const bin = t('fft.win.bin');
+  const inBins = (v: number): string => {
+    const s = fmtBins(v);
+    return `${s} ${s === '1' ? bin : bins}`;
+  };
 
   const tiles: { id: string; label: string; value: string; sub?: string; tip: string }[] = [
     { id: 'cg', label: t('fft.win.cg'), value: fmtSig(f.coherentGain, 4), sub: fmtDb(f.coherentGainDb), tip: t('fft.win.cgTip') },
     {
       id: 'enbw',
       label: t('fft.win.enbw'),
-      value: `${fmtBins(f.enbwBins)} ${bins}`,
+      value: inBins(f.enbwBins),
       sub: fmtSi(view.enbwHz, 'Hz'),
       tip: t('fft.win.enbwTip'),
     },
-    { id: 'bw3', label: t('fft.win.bw3'), value: `${fmtBins(f.bw3dBBins)} ${bins}`, tip: t('fft.win.bw3Tip') },
-    { id: 'bw6', label: t('fft.win.bw6'), value: `${fmtBins(f.bw6dBBins)} ${bins}`, tip: t('fft.win.bw6Tip') },
+    { id: 'bw3', label: t('fft.win.bw3'), value: inBins(f.bw3dBBins), tip: t('fft.win.bw3Tip') },
+    { id: 'bw6', label: t('fft.win.bw6'), value: inBins(f.bw6dBBins), tip: t('fft.win.bw6Tip') },
     { id: 'scallop', label: t('fft.win.scallop'), value: fmtDb(f.scallopLossDb), tip: t('fft.win.scallopTip') },
     { id: 'wcpl', label: t('fft.win.wcpl'), value: fmtDb(f.worstCaseLossDb), tip: t('fft.win.wcplTip') },
     {
@@ -40,7 +46,7 @@ export default function WindowFigures({ view, references }: WindowFiguresProps) 
       sub: Number.isFinite(f.highestSidelobeBins) ? t('fft.win.sidelobeAt', { bins: fmtBins(f.highestSidelobeBins) }) : undefined,
       tip: t('fft.win.sidelobeTip'),
     },
-    { id: 'null', label: t('fft.win.null'), value: `${fmtBins(f.firstNullBins)} ${bins}`, sub: t('fft.win.nullSub'), tip: t('fft.win.nullTip') },
+    { id: 'null', label: t('fft.win.null'), value: inBins(f.firstNullBins), sub: t('fft.win.nullSub'), tip: t('fft.win.nullTip') },
     { id: 'ov50', label: t('fft.win.ov', { pct: '50' }), value: pct(f.overlap50), tip: t('fft.win.ovTip', { pct: '50' }) },
     { id: 'ov75', label: t('fft.win.ov', { pct: '75' }), value: pct(f.overlap75), tip: t('fft.win.ovTip', { pct: '75' }) },
   ];
