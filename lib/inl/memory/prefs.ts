@@ -4,8 +4,9 @@
  * (components/Inl/useInlLayout.ts); this module holds the other two:
  *
  * - `inl.settings.v1`: the last stage settings and Inspector choices (`{ v: 1, stages, flagsIn }`, the settings link's
- *   shape), never per-file edits. Read back by `parseStoredSettings` of lib/inl/export/session.ts, so every field goes
- *   through the core's own `checkSettings` and a bad value drops the whole record (it is removed), never crashes.
+ *   shape), never per-file edits other than the typed ADC tests by log id (L11c). Read back by `parseStoredSettings`
+ *   of lib/inl/export/session.ts, so every field goes through the core's own `checkSettings` and a bad value drops the
+ *   whole record (it is removed), never crashes.
  * - `inl.view.v1`: the chosen chart tab, the chart's guides, the dock's tab and the Inspector's open sections. Each
  *   field is read by its owner against its own list of allowed values (`pickPref`, `boolPref`, `listPref`); a value
  *   that is not allowed is ignored, a record that is not JSON is removed.
@@ -54,9 +55,14 @@ export function storeItem(key: string, value: string): StoreResult {
   }
 }
 
-/** The kept stage settings' text (`{ v: 1, stages, flagsIn }`, the settings link's shape). */
-export function settingsText(stages: unknown, flagsIn: boolean): string {
-  return JSON.stringify({ v: 1, stages, flagsIn });
+/**
+ * The kept stage settings' text (`{ v: 1, stages, flagsIn, adc? }`, the settings link's shape). L11c: `adc` holds the
+ * typed ADC tests by log id (entries with neither a mode nor an input left out), so logs of the same name opened later
+ * start with them.
+ */
+export function settingsText(stages: unknown, flagsIn: boolean, adc?: Readonly<Record<string, { mode: string | null; input: string | null }>>): string {
+  const typed = Object.entries(adc ?? {}).filter(([, e]) => e && (e.mode !== null || e.input !== null));
+  return JSON.stringify({ v: 1, stages, flagsIn, ...(typed.length ? { adc: Object.fromEntries(typed) } : {}) });
 }
 
 export function loadItem(key: string): string | null {

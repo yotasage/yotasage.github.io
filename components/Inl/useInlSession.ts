@@ -96,7 +96,7 @@ export interface InlSession {
    * L10: the stage settings new files start with (kept per browser): the edit of a page with nothing open and after
    * Close all. Applied at once (no undo entry) while nothing has been changed by hand.
    */
-  setBase(stages: StageEdit, flagsIn: boolean): void;
+  setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>): void;
 }
 
 /** L10: told after each successful open with the files given and what the core made of them. */
@@ -386,11 +386,11 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, [future, apply]);
 
   pastLen.current = past.length;
-  const setBase = useCallback((stages: StageEdit, flagsIn: boolean) => {
-    if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn) return;
+  const setBase = useCallback((stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>) => {
+    if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn && baseRef.current.adc === adc) return;
     const cur = editRef.current;
     const untouched = cur === baseRef.current && pastLen.current === 0;
-    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn };
+    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}) };
     if (untouched) apply(baseRef.current, cur);
   }, [apply]);
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { linkHash, missingFiles, parseLinkHash, parseSession, remapEdit, sessionText, SESSION_MAX_BYTES, type Parsed, type SessionV1 } from './session';
+import { adcFromLink, linkHash, logKey, missingFiles, parseLinkHash, parseSession, parseStoredSettings, remapEdit, sessionText, SESSION_MAX_BYTES, typedAdc, type Parsed, type SessionV1 } from './session';
+import { settingsText } from '../memory/prefs';
 const why = (r: Parsed<unknown>): string => ('why' in r ? r.why : '');
 import type { InlEditState } from '../../../components/Inl/useInlSession';
 
@@ -90,4 +91,50 @@ test('settings link: a round trip under 4 kB, refused when malformed', () => {
   const wrong = parseLinkHash(linkHash({ stages: { ...EDIT.stages, interval: 'x' as never }, flagsIn: false })!);
   assert.ok(wrong && !wrong.ok && /interval/.test(why(wrong)));
   assert.ok(!parseLinkHash('#inl=' + 'A'.repeat(5000))!.ok);
+});
+
+// L11c: the typed ADC tests in the session, the settings link (by logKey) and the kept settings.
+test('ADC tests: a session keeps the typed mode and input by log id, automatic entries are left out, bad values refused', () => {
+  const edit: InlEditState = { ...EDIT, adc: { 'log:A': { mode: 'adc-histogram', input: 'sine' }, 'log:B': { mode: 'adc-stepped', input: null }, 'log:C': { mode: null, input: null } } };
+  const r = parseSession(sessionText({ ...session(), edit }));
+  assert.ok(r.ok, why(r));
+  assert.deepEqual(r.value.edit.adc, { 'log:A': { mode: 'adc-histogram', input: 'sine' }, 'log:B': { mode: 'adc-stepped', input: null } });
+  assert.equal(parseSession(sessionText(session())).ok && 'adc' in (parseSession(sessionText(session())) as { value: SessionV1 }).value.edit, false);
+  assert.equal(typedAdc({ x: { mode: null, input: null } }), undefined);
+  const bad = JSON.parse(sessionText({ ...session(), edit }));
+  bad.edit.adc['log:A'].mode = 'adc-magic';
+  const rb = parseSession(JSON.stringify(bad));
+  assert.ok(!rb.ok && /session\.edit\.adc\["log:A"\]\.mode/.test(why(rb)), why(rb));
+  bad.edit.adc['log:A'] = { mode: null, input: 'square' };
+  const ri = parseSession(JSON.stringify(bad));
+  assert.ok(!ri.ok && /input: ramp, sine or null/.test(why(ri)), why(ri));
+});
+
+test('ADC tests: the settings link holds them by logKey (no log name) and puts them on the logs of the same id', () => {
+  const adc = { 'log:A': { mode: 'adc-histogram' as const, input: 'ramp' as const }, 'log:B': { mode: null, input: null } };
+  const hash = linkHash({ stages: EDIT.stages, flagsIn: false, adc })!;
+  const json = Buffer.from(hash.slice('#inl='.length).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  assert.equal(/log:A|log:B/.test(json), false, json);
+  const r = parseLinkHash(hash);
+  assert.ok(r && r.ok, r ? why(r) : 'no link');
+  assert.deepEqual(r.value.adc, { [logKey('log:A')]: { mode: 'adc-histogram', input: 'ramp' } });
+  assert.notEqual(logKey('log:A'), logKey('log:B'));
+  assert.match(logKey('adc-sine'), /^k[0-9a-z]{1,7}$/);
+  // Put on the logs opened: a log of the same id takes it; one the link does not name keeps its own.
+  const own = { 'log:C': { mode: 'adc-stepped' as const, input: null } };
+  assert.deepEqual(adcFromLink(r.value.adc, ['log:A', 'log:C', 'log:D'], own), { 'log:A': { mode: 'adc-histogram', input: 'ramp' }, 'log:C': { mode: 'adc-stepped', input: null } });
+  assert.equal(adcFromLink(r.value.adc, ['log:X'], undefined), undefined);
+  // A link without ADC tests carries no `adc`.
+  assert.equal(parseLinkHash(linkHash({ stages: EDIT.stages, flagsIn: false })!)!.ok && 'adc' in (parseLinkHash(linkHash({ stages: EDIT.stages, flagsIn: false })!) as { value: object }).value, false);
+});
+
+test('ADC tests: the kept settings keep the typed tests by log id and read them back with the link\'s checks', () => {
+  const text = settingsText(EDIT.stages, true, { 'adc-sine': { mode: null, input: 'ramp' }, other: { mode: null, input: null } });
+  assert.deepEqual(JSON.parse(text).adc, { 'adc-sine': { mode: null, input: 'ramp' } });
+  const r = parseStoredSettings(text);
+  assert.ok(r && r.ok, r ? why(r) : 'none');
+  assert.deepEqual(r.value.adc, { 'adc-sine': { mode: null, input: 'ramp' } });
+  assert.equal('adc' in JSON.parse(settingsText(EDIT.stages, true)), false);
+  const bad = parseStoredSettings(JSON.stringify({ v: 1, stages: {}, flagsIn: false, adc: { a: { mode: 3, input: null } } }));
+  assert.ok(bad && !bad.ok && /stored\.adc/.test(why(bad)), bad ? why(bad) : '');
 });

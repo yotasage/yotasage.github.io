@@ -92,6 +92,16 @@ export const en = {
   'inl.adc.codesCount': '{n} codes of {name}',
   'inl.adc.codesTitle': 'Transition levels of {name}',
   'inl.adc.source': '{name} · ADC',
+  // L11c: exports and the report.
+  'inl.adc.exp.codes': 'ADC codes of {name} ({format})',
+  'inl.adc.exp.hist': 'Code histogram of {name} (CSV)',
+  'inl.adc.exp.fig': 'ADC chart: {name}',
+  'inl.adc.rep.head': 'ADC tests',
+  'inl.adc.rep.test': 'Test',
+  'inl.adc.rep.typed': 'chosen by hand',
+  'inl.adc.rep.detected': 'detected',
+  'inl.adc.rep.histOf': 'Code histogram of {name}',
+  'inl.adc.rep.transOf': 'Transition levels of {name}',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -186,4 +196,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.adc.codesCount': '{n} koder i {name}',
   'inl.adc.codesTitle': 'Overgangsnivåer i {name}',
   'inl.adc.source': '{name} · ADC',
+  'inl.adc.exp.codes': 'ADC-koder i {name} ({format})',
+  'inl.adc.exp.hist': 'Kodehistogram i {name} (CSV)',
+  'inl.adc.exp.fig': 'ADC-graf: {name}',
+  'inl.adc.rep.head': 'ADC-tester',
+  'inl.adc.rep.test': 'Test',
+  'inl.adc.rep.typed': 'valgt for hånd',
+  'inl.adc.rep.detected': 'funnet',
+  'inl.adc.rep.histOf': 'Kodehistogram i {name}',
+  'inl.adc.rep.transOf': 'Overgangsnivåer i {name}',
 };

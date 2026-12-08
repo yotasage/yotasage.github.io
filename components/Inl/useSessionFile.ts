@@ -28,7 +28,7 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
   const { t } = useI18n();
   const [msg, setMsg] = useState<ExportMessage | null>(null);
   const pending = useRef<{ s: SessionV1; name: string; label?: string; done?: string } | null>(null);
-  const link = useRef<LinkSettings | null>(null);
+  const link = useRef<(LinkSettings & { m: SessionModule }) | null>(null);
   const xRef = useRef(x);
   xRef.current = x;
   const viewRef = useRef(applyView);
@@ -58,7 +58,7 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
       if (!r) return;
       if (r.ok === false) setMsg({ kind: 'error', text: t('inl.exp.linkBad', { why: r.why }) });
       else {
-        link.current = r.value;
+        link.current = { ...r.value, m };
         setMsg({ kind: 'info', text: t('inl.exp.linkWaiting') });
         if (xRef.current.phase === 'ready') applyLink();
       }
@@ -71,7 +71,8 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
     const cur = xRef.current;
     if (!l || cur.phase !== 'ready') return;
     link.current = null;
-    cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn });
+    const adc = l.m.adcFromLink(l.adc, cur.logs?.logs.map((q) => q.id) ?? [], cur.edit.adc);
+    cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}) });
     setMsg({ kind: 'info', text: t('inl.exp.linkApplied') });
   };
 

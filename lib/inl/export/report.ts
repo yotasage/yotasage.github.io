@@ -59,6 +59,8 @@ export interface ReportSource {
   colour: string;
   tiles: ReportTile[];
   charts: ReportChart[];
+  /** L11c: an ADC test's notes in words (the overdrive, few samples, codes not reached …), one line each. */
+  notes?: string[];
 }
 
 export interface ReportFile {
@@ -80,6 +82,8 @@ export interface ReportWords {
   log: string;
   readings: string;
   times: string;
+  /** L11c: the ADC tests' heading. */
+  adc?: string;
 }
 
 export interface ReportInput {
@@ -91,6 +95,8 @@ export interface ReportInput {
   /** The pair, its clock, the settings that differ from automatic (one line each). */
   setup: string[];
   sources: ReportSource[];
+  /** L11c: the ADC tests (mode, input, extremes, missing codes, the sine or the range, the ends), their charts and notes. */
+  adc?: ReportSource[];
   /** What the bars are and what they cover (D23). */
   interval: string;
   method: string;
@@ -217,27 +223,38 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
   for (const s of r.setup) y = para(s, y);
   y += 6;
 
-  // Summary: a row per tile, a column per source (bands of three sources when there are more).
-  y = heading(r.words.summary, y);
+  // Summary: a row per tile, a column per source (bands of three sources when there are more); L11c: the ADC tests in a
+  // table of their own with their notes below.
   const LABEL_W = 190;
-  for (let b = 0; b < r.sources.length; b += 3) {
-    const band = r.sources.slice(b, b + 3);
-    const colW = (CW - LABEL_W) / band.length;
-    band.forEach((s, i) => {
-      const right = M + LABEL_W + (i + 1) * colW;
-      const name = fit(s.name, colW - 16, css(10.5, '600', sans), measure);
-      put(name, right, y, 10.5, { weight: '600', align: 'right' });
-      items.push({ k: 'rect', x: right - measure(plainSpaces(name), css(10.5, '600', sans)) - 12, y: y + 2, w: 8, h: 8, fill: s.colour });
-    });
-    y += LINE + 3;
-    for (const row of summaryRows(band)) {
-      put(fit(row.label, LABEL_W - 8, css(10, '400', sans), measure), M, y, 10, { colour: th.ink2 });
-      row.cells.forEach((c, i) => {
-        if (c) put(fit(tileText(c), colW - 8, css(10, '400', sans), measure), M + LABEL_W + (i + 1) * colW, y, 10, { align: 'right' });
+  const summary = (list: readonly ReportSource[]) => {
+    for (let b = 0; b < list.length; b += 3) {
+      const band = list.slice(b, b + 3);
+      const colW = (CW - LABEL_W) / band.length;
+      band.forEach((s, i) => {
+        const right = M + LABEL_W + (i + 1) * colW;
+        const name = fit(s.name, colW - 16, css(10.5, '600', sans), measure);
+        put(name, right, y, 10.5, { weight: '600', align: 'right' });
+        items.push({ k: 'rect', x: right - measure(plainSpaces(name), css(10.5, '600', sans)) - 12, y: y + 2, w: 8, h: 8, fill: s.colour });
       });
-      y += LINE;
+      y += LINE + 3;
+      for (const row of summaryRows(band)) {
+        put(fit(row.label, LABEL_W - 8, css(10, '400', sans), measure), M, y, 10, { colour: th.ink2 });
+        row.cells.forEach((c, i) => {
+          if (c) put(fit(tileText(c), colW - 8, css(10, '400', sans), measure), M + LABEL_W + (i + 1) * colW, y, 10, { align: 'right' });
+        });
+        y += LINE;
+      }
+      y += 6;
     }
-    y += 6;
+  };
+  if (r.sources.length || !r.adc?.length) {
+    y = heading(r.words.summary, y);
+    summary(r.sources);
+  }
+  if (r.adc?.length) {
+    y = heading(r.words.adc ?? 'ADC', y);
+    summary(r.adc);
+    for (const s of r.adc) for (const n of s.notes ?? []) y = para(`${s.name}: ${n}`, y, 10, th.ink2);
   }
   y = para(r.interval, y, 10, th.ink2) + 6;
 
@@ -245,7 +262,7 @@ export function reportList(r: ReportInput, th: ChartTheme, measure: Measure): Di
   const methodLines = wrap(r.method, CW, css(10, '400', sans), measure);
   const foot = 20 + methodLines.length * LINE + 14;
   y = heading(r.words.charts, y);
-  const withCharts = r.sources.filter((s) => s.charts.length);
+  const withCharts = [...r.sources, ...(r.adc ?? [])].filter((s) => s.charts.length);
   if (withCharts.length) {
     const { rows, h } = chartRows(withCharts.length, PAGE_H - M - foot - y);
     const cw = (CW - GAP) / 2;
@@ -301,10 +318,17 @@ export async function reportHtml(r: ReportInput): Promise<string> {
   const files = r.files.map((f) => `<tr><td>${esc(f.name)}</td><td>${esc(f.log)}</td><td class="n">${esc(f.readings)}</td><td>${esc(f.times)}</td><td class="n">${esc(f.size)}</td></tr>`
     + `<tr class="sha"><td colspan="5"><code>${f.sha256 ? `SHA-256 ${esc(f.sha256)}` : esc(r.words.noHash)}</code></td></tr>`).join('');
   const swatch = (c: string) => `<span class="sw" style="background:${/^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#000'}"></span>`;
-  const sources = `<table class="sum"><thead><tr><th></th>${r.sources.map((s) => `<th>${swatch(s.colour)}${esc(s.name)}</th>`).join('')}</tr></thead><tbody>`
-    + summaryRows(r.sources).map((row) => `<tr data-k="${esc(row.k)}"><td>${esc(row.label)}</td>${row.cells.map((c) => `<td class="n">${c ? esc(tileText(c)) : ''}</td>`).join('')}</tr>`).join('')
+  const table = (list: readonly ReportSource[], k: string) => `<table class="sum" data-k="${k}"><thead><tr><th></th>${list.map((s) => `<th>${swatch(s.colour)}${esc(s.name)}</th>`).join('')}</tr></thead><tbody>`
+    + summaryRows(list).map((row) => `<tr data-k="${esc(row.k)}"><td>${esc(row.label)}</td>${row.cells.map((c) => `<td class="n">${c ? esc(tileText(c)) : ''}</td>`).join('')}</tr>`).join('')
     + '</tbody></table>';
-  const charts = r.sources.filter((s) => s.charts.length).map((s) => s.charts.map((c) => `<figure><figcaption>${esc(c.title)}</figcaption>${svg(c)}</figure>`).join('')).join('');
+  const adc = r.adc ?? [];
+  const sources = (r.sources.length || !adc.length ? `<h2>${esc(r.words.summary)}</h2>
+${table(r.sources, 'summary')}` : '')
+    + (adc.length ? `
+<h2>${esc(r.words.adc ?? 'ADC')}</h2>
+${table(adc, 'adc')}${adc.flatMap((s) => (s.notes ?? []).map((n) => `
+<p class="note" data-k="adc-note">${esc(`${s.name}: ${n}`)}</p>`)).join('')}` : '');
+  const charts = [...r.sources, ...adc].filter((s) => s.charts.length).map((s) => s.charts.map((c) => `<figure><figcaption>${esc(c.title)}</figcaption>${svg(c)}</figure>`).join('')).join('');
   return `<!DOCTYPE html>
 <html lang="${esc(r.lang)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:">
@@ -326,7 +350,6 @@ tr.sha td{color:#526075;padding-bottom:6px}code{font:12px ui-monospace,Consolas,
 <table data-k="files">${files}</table>
 <h2>${esc(r.words.setup)}</h2>
 ${r.setup.map((s) => `<p>${esc(s)}</p>`).join('\n')}
-<h2>${esc(r.words.summary)}</h2>
 ${sources}
 <p class="note">${esc(r.interval)}</p>
 <h2>${esc(r.words.charts)}</h2>

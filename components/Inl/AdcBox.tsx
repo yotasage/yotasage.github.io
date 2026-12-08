@@ -2,14 +2,17 @@
  * L11b: the ADC test on the canvas: the ADC log shown (a choice when several logs are ADC tests, shared with the
  * Codes tab), the tabs Code histogram (histogram tests only) and Transition levels, the chart (lib/inl/chart/adc.ts)
  * drawn with the canvas writer with its hover readout, a click and ←/→, Home and End picking codes, the tiles and the
- * notes in words. `data-*` on `inl-adc-chart` and the tiles describe what is drawn for the harness.
+ * notes in words. `data-*` on `inl-adc-chart` and the tiles describe what is drawn for the harness. L11c: the chart shown
+ * is the figure slot `adc` (the Export menu and the bar's FigureButton `inl-adc-export`: PNG, SVG, PDF).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '../../lib/inl/chart/adc';
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
-import { adcTiles, adcWords, levelText, type AdcShown } from './adcView';
+import { adcChartWords, adcFigureBuild, adcFigureName, adcTiles, adcWords, levelText, type AdcShown } from './adcView';
+import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import FigureButton from './FigureButton';
 import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
@@ -44,12 +47,14 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
     return () => ro.disconnect();
   }, [!!data]);
 
-  const words = useMemo(() => ({
-    code: t('inl.vis.col.code'), count: t('inl.adc.chart.count'), dnl: 'DNL', inl: 'INL',
-    ideal: t('inl.adc.chart.ideal', { input: r?.histogram ? t(`inl.adc.input.${r.histogram.input}`) : '' }),
-    missing: t('inl.adc.chart.missing', { n: r?.transitions.missing.length ?? 0 }),
-    line: t(`inl.line.${shown.line === 'best-fit' ? 'best' : 'terminal'}`),
-  }), [t, r, shown.line]);
+  const words = useMemo(() => adcChartWords(t, shown), [t, shown]);
+
+  // L11c: the chart shown as the figure slot `adc` (print look, no pick or hover), gone with the box.
+  useEffect(() => {
+    const build = adcFigureBuild(shown, kind, words);
+    setFigure('adc', build ? { name: adcFigureName(shown, kind), build: (theme) => build(theme, CHART_W, CHART_H) } : null);
+  }, [shown, kind, words]);
+  useEffect(() => () => setFigure('adc', null), []);
 
   const hv = hover?.code ?? null;
   useEffect(() => {
@@ -129,6 +134,7 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
             </select>
           </label>
         )}
+        {data && <FigureButton slot="adc" testId="inl-adc-export" />}
         <span className={rs.chartNote} data-testid="inl-adc-note">
           {all.length === 1 && `${shown.name} · `}
           {kind === 'hist' ? t('inl.adc.chart.noteHist') : t('inl.adc.chart.noteTrans', { line: words.line, bars: t(shown.k === 1 ? 'inl.res.barsU' : 'inl.res.bars95') })}

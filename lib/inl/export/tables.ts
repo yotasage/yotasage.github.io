@@ -74,7 +74,8 @@ export function cell(value: string, d: Delimiter): string {
   return s;
 }
 
-function joined(rows: readonly string[][], d: Delimiter): string {
+/** Rows of cells as text: each cell by `cell`, CRLF lines with a final CRLF. */
+export function joined(rows: readonly string[][], d: Delimiter): string {
   return rows.map((r) => r.map((c) => cell(c, d)).join(d)).join('\r\n') + '\r\n';
 }
 

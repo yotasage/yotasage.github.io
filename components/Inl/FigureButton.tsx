@@ -10,7 +10,8 @@ import { exportRun } from './ExportMenu';
 import type { FigureSlot } from './figureRegistry';
 import rs from '../../styles/InlResults.module.css';
 
-export default function FigureButton({ slot }: { slot: FigureSlot }) {
+/** `testId` names the button (`inl-chart-export` by default; the ADC box's is `inl-adc-export`), its items `<testId>-png` …. */
+export default function FigureButton({ slot, testId = 'inl-chart-export' }: { slot: FigureSlot; testId?: string }) {
   const { t } = useI18n();
   const [state, setState] = useState<{ kind: 'done' | 'error'; text: string } | null>(null);
   const save = (fmt: 'png' | 'svg' | 'pdf') => {
@@ -21,10 +22,10 @@ export default function FigureButton({ slot }: { slot: FigureSlot }) {
       .catch((e: unknown) => setState({ kind: 'error', text: t('inl.exp.failed', { why: e instanceof Error ? e.message : String(e) }) }));
   };
   return (
-    <span className={rs.chartField} data-testid="inl-chart-export-wrap" data-state={state?.kind ?? ''} title={state?.text ?? t('inl.exp.figureTitle')}>
-      <ToolbarMenu label={t('inl.exp.figure')} icon={<IconDownload />} testId="inl-chart-export">
+    <span className={rs.chartField} data-testid={`${testId}-wrap`} data-state={state?.kind ?? ''} title={state?.text ?? t('inl.exp.figureTitle')}>
+      <ToolbarMenu label={t('inl.exp.figure')} icon={<IconDownload />} testId={testId}>
         {(['png', 'svg', 'pdf'] as const).map((fmt) => (
-          <MenuItem key={fmt} onSelect={() => save(fmt)} testId={`inl-chart-export-${fmt}`}>{fmt.toUpperCase()}</MenuItem>
+          <MenuItem key={fmt} onSelect={() => save(fmt)} testId={`${testId}-${fmt}`}>{fmt.toUpperCase()}</MenuItem>
         ))}
       </ToolbarMenu>
     </span>

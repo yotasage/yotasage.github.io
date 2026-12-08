@@ -3,6 +3,8 @@
  * (grouping, names, colours, pairs, typed clocks, selections, visit edits, every stage setting with the limits), the
  * opened files' names and sizes, the logs' names and parts, and the shown source and picked code; never data. A link
  * holds the stage settings and the flags choice only (no file or log names), as base64url JSON in the hash `#inl=`.
+ * L11c: both also keep each log's typed ADC test (mode, histogram input; typed values only): the session and the kept
+ * settings by log id, the link by `logKey` (a hash of the id, so the link names no log; matched to the logs opened).
  *
  * Reading either is strict: JSON under a size cap (256 kB, 4 kB), a kind and a version, every field type- and
  * range-checked (the core's own `checkSettings` for every stage setting, visit edit and clock, `checkRequest` for the
@@ -16,6 +18,7 @@ import type { Limits } from '../noise';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
 import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
 import type { LogLinks } from '../../../components/Inl/links';
+import type { AdcEdit } from '../../../components/Inl/adcRuns';
 
 export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
@@ -50,6 +53,8 @@ export interface SessionV1 {
 export interface LinkSettings {
   stages: StageEdit;
   flagsIn: boolean;
+  /** L11c: the typed ADC tests, by log id (kept settings) or by `logKey` (link); typed values only. */
+  adc?: Record<string, AdcEdit>;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; why: string };
@@ -130,6 +135,42 @@ export function readStages(v: unknown, p: string): StageEdit {
   return out;
 }
 
+const MODES = ['dac-staircase', 'adc-histogram', 'adc-stepped'] as const;
+
+/** L11c: one log's typed ADC test, checked (null: automatic). */
+function adcEdit(v: unknown, p: string): AdcEdit {
+  const o = obj(v, p);
+  const mode = nul(o.mode, (x) => ((MODES as readonly unknown[]).includes(x) ? (x as AdcEdit['mode']) : bad(`${p}.mode: ${MODES.join(', ')} or null expected`)));
+  const input = nul(o.input, (x) => (x === 'ramp' || x === 'sine' ? x : bad(`${p}.input: ramp, sine or null expected`)));
+  return { mode, input };
+}
+
+/** L11c: the typed ADC tests only (entries with neither a mode nor an input left out); undefined when none is left. */
+export function typedAdc(adc: Readonly<Record<string, AdcEdit>> | undefined): Record<string, AdcEdit> | undefined {
+  const out: Record<string, AdcEdit> = {};
+  for (const [k, e] of Object.entries(adc ?? {})) if (e && (e.mode !== null || e.input !== null)) out[k] = { mode: e.mode, input: e.input };
+  return Object.keys(out).length ? out : undefined;
+}
+const readAdc = (v: unknown, p: string): Record<string, AdcEdit> | undefined => (v === undefined ? undefined : typedAdc(rec(v, p, adcEdit)));
+
+/** L11c: a log id as the link keeps it: FNV-1a (32 bits) of its UTF-16 units in base 36, so the link names no log. */
+export function logKey(id: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  return `k${(h >>> 0).toString(36)}`;
+}
+
+/** L11c: a link's typed ADC tests (by `logKey`) put on the logs opened (by id); a log the link does not name keeps its own. */
+export function adcFromLink(adc: Readonly<Record<string, AdcEdit>> | undefined, logIds: readonly string[], own: Readonly<Record<string, AdcEdit>> | undefined): Record<string, AdcEdit> | undefined {
+  if (!adc) return own ? { ...own } : undefined;
+  const out: Record<string, AdcEdit> = { ...(own ?? {}) };
+  for (const id of logIds) {
+    const e = adc[logKey(id)];
+    if (e) out[id] = { ...e };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** L12b: one log's reference, code and auxiliary logs, checked. */
 function links(v: unknown, p: string): LogLinks {
   const o = obj(v, p);
@@ -202,8 +243,11 @@ export function readEdit(v: unknown, p: string): InlEditState {
     stages: readStages(o.stages ?? {}, `${p}.stages`),
     visitEdits: rec(o.visitEdits ?? {}, `${p}.visitEdits`, visitEdits),
     ...(o.links === undefined ? {} : { links: rec(o.links, `${p}.links`, links) }),
+    ...withAdc(readAdc(o.adc, `${p}.adc`)),
   };
 }
+
+const withAdc = (adc: Record<string, AdcEdit> | undefined): { adc?: Record<string, AdcEdit> } => (adc ? { adc } : {});
 
 function guard<T>(f: () => T): Parsed<T> {
   try {
@@ -216,7 +260,8 @@ function guard<T>(f: () => T): Parsed<T> {
 
 /** The session as the text of a `.inl.json` file. */
 export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
-  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: s.edit, view: s.view };
+  const { adc, ...edit } = s.edit;
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view };
   return JSON.stringify(out, null, 1) + '\n';
 }
 
@@ -269,7 +314,9 @@ function unb64url(s: string): string {
 
 /** The hash of a settings link (`#inl=…`), or null when it would pass the 4 kB cap. */
 export function linkHash(s: LinkSettings): string | null {
-  const hash = `#${LINK_KEY}=${b64url(JSON.stringify({ v: 1, stages: s.stages, flagsIn: s.flagsIn }))}`;
+  const typed = typedAdc(s.adc);
+  const adc = typed ? Object.fromEntries(Object.entries(typed).map(([id, e]) => [logKey(id), e])) : undefined;
+  const hash = `#${LINK_KEY}=${b64url(JSON.stringify({ v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc) }))}`;
   return hash.length <= LINK_MAX_CHARS ? hash : null;
 }
 
@@ -288,7 +335,7 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
     }
     const o = obj(raw, 'link');
     if (o.v !== 1) bad('link.v: version 1 expected');
-    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn') };
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')) };
   });
 }
 
@@ -305,7 +352,7 @@ export function parseStoredSettings(text: string | null): Parsed<LinkSettings> |
     }
     const o = obj(raw, 'stored');
     if (o.v !== 1) bad('stored.v: version 1 expected');
-    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn') };
+    return { stages: readStages(o.stages ?? {}, 'stored.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'stored.flagsIn'), ...withAdc(readAdc(o.adc, 'stored.adc')) };
   });
 }
 

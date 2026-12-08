@@ -205,11 +205,13 @@ export default function InlTool() {
   // L9a: the session file and the settings link; a session's view picks its source and code.
   const ses = useSessionFile(x, (v) => {
     if (v.source) setSourceId(v.source);
-    const src = sources.find((q) => q.id === v.source) ?? sources[0];
-    if (v.pick !== null && src) onPick({ log: src.log, code: v.pick, visitMs: null, run: null });
+    // L11c: a session's source may be an ADC log; its pick is then on that log.
+    const log = sources.find((q) => q.id === v.source)?.log ?? (v.source && x.adc.ids.includes(v.source) ? v.source : sources[0]?.log);
+    if (v.pick !== null && log) onPick({ log, code: v.pick, visitMs: null, run: null });
   });
+  const viewSource = adcAll.some((a) => a.id === sourceId) ? sourceId : source?.id ?? null;
   // L10: kept between visits (settings, recent logs, the dock's tab).
-  const mem = useInlMemory(x, ses, { source: source?.id ?? null, pick: pick?.code ?? null });
+  const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null });
   openedRef.current = mem.onOpened;
   const dockLoaded = useRef(false);
   useEffect(() => {
@@ -273,7 +275,7 @@ export default function InlTool() {
           <MenuSeparator />
           <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
         </ToolbarMenu>
-        <ExportMenu x={x} sources={sources} source={source} view={{ source: source?.id ?? null, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
+        <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
         <span className={s.toolSep} />
         <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
           <IconUndo />

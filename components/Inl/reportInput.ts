@@ -3,7 +3,8 @@
  * the first export): the files with their readings, clock times and SHA-256 (from the core, PartInfo.sha256), the pair
  * and its clock, the settings that differ from automatic, each source's summary tiles (the tiles' own text,
  * ResultTiles' `summaryTiles`), its INL and DNL charts (the chart builders with the print look), what the bars cover
- * (D23) and the method. lib/inl/export/report.ts lays it out; lib/inl/export/script.ts writes the script.
+ * (D23) and the method. lib/inl/export/report.ts lays it out; lib/inl/export/script.ts writes the script. L11c: the
+ * ADC tests from adcReport.ts.
  */
 import { resultsList, resultsSeries, type ResultsKind } from '../../lib/inl/chart/results';
 import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
@@ -19,6 +20,8 @@ import { EMPTY_IDEAL, limitsOf } from './stageEdit';
 import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
+import { adcReportSources } from './adcReport';
+import type { AdcShown } from './adcView';
 
 const ROUTE = '/inl-dnl/main';
 
@@ -66,7 +69,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
 }
 
 /** Everything the report shows, as text and chart builders. */
-export function reportInput(x: InlSession, sources: readonly ResultSource[], logs: readonly LogTables[], t: TFunc, lang: string): ReportInput {
+export function reportInput(x: InlSession, sources: readonly ResultSource[], logs: readonly LogTables[], t: TFunc, lang: string, adc: readonly AdcShown[] = []): ReportInput {
   const st = x.edit.stages;
   const meta = getPageHeadMeta(ROUTE);
   const parts = x.logs?.parts ?? [];
@@ -112,12 +115,12 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     title: t('inl.rep.title', { names }),
     subtitle: t('inl.rep.subtitle', { date: `${isoMinute(Date.now())} UTC`, commit: meta.commitShort || 'unknown' }),
     url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
-    files, setup, sources: repSources,
+    files, setup, sources: repSources, adc: adcReportSources(t, adc),
     interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'),
     method,
     words: {
       files: t('inl.rep.files'), setup: t('inl.rep.setup'), summary: t('inl.rep.summary'), charts: t('inl.rep.charts'), method: t('inl.rep.methodHead'),
-      noHash: t('inl.rep.noHash'), log: t('inl.rep.log'), readings: t('inl.rep.readings'), times: t('inl.rep.timesHead'),
+      noHash: t('inl.rep.noHash'), log: t('inl.rep.log'), readings: t('inl.rep.readings'), times: t('inl.rep.timesHead'), adc: t('inl.adc.rep.head'),
     },
     lang,
   };

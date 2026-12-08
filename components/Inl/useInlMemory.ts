@@ -90,7 +90,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
         const r = m.parseStoredSettings(loadItem(INL_SETTINGS_KEY));
         if (!r) return;
         if (r.ok === false) dropItem(INL_SETTINGS_KEY);
-        else xRef.current.setBase(r.value.stages, r.value.flagsIn);
+        else xRef.current.setBase(r.value.stages, r.value.flagsIn, r.value.adc);
       });
     }
     return () => {
@@ -99,14 +99,14 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
   }, [refresh, full]);
 
   // The settings kept after each change while files are open.
-  const { stages, flagsIn } = x.edit;
+  const { stages, flagsIn, adc } = x.edit;
   useEffect(() => {
     if (x.phase !== 'ready') return;
     const id = setTimeout(() => {
-      if (storeItem(INL_SETTINGS_KEY, settingsText(stages, flagsIn)) === 'ok') xRef.current.setBase(stages, flagsIn);
+      if (storeItem(INL_SETTINGS_KEY, settingsText(stages, flagsIn, adc)) === 'ok') xRef.current.setBase(stages, flagsIn, adc);
     }, SETTINGS_MS);
     return () => clearTimeout(id);
-  }, [x.phase, stages, flagsIn]);
+  }, [x.phase, stages, flagsIn, adc]);
 
   // Close all: the next files start a new entry; the list is read again for the start area.
   useEffect(() => {

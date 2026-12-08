@@ -3,7 +3,8 @@
  * page's first load carries none of the table writers, the session checks or the figure writers). Tables come from
  * lib/inl/export/tables.ts, figures from lib/inl/export/figures.ts (itself loaded on the first figure), the session
  * and the link from lib/inl/export/session.ts. Every file is offered as a download under a name made safe by
- * `safeFileName`; a figure's wait is shown in the page's wait list (inlWaits, kind `export`).
+ * `safeFileName`; a figure's wait is shown in the page's wait list (inlWaits, kind `export`). L11c: an ADC test's Codes
+ * and code histogram (lib/inl/export/adcTables.ts), its typed test in the settings link, its summary in the report.
  */
 import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { inlWaits } from '../../lib/inl/waits';
@@ -20,6 +21,8 @@ import { reportInput, scriptInput } from './reportInput';
 import { scriptText } from '../../lib/inl/export/script';
 import type { TFunc } from '../../lib/ui/i18n';
 import { tableAssumed } from './assumedWords';
+import { adcCodesText, adcHistText, adcRows } from '../../lib/inl/export/adcTables';
+import type { AdcShown } from './adcView';
 
 /** The stem of the files: the logs' shown names joined. */
 export function baseName(x: InlSession): string {
@@ -58,6 +61,16 @@ export function saveCodes(x: InlSession, src: ResultSource, d: Delimiter): strin
   const st = x.edit.stages;
   const rows = codeRows(src.table, src.spread, st.interval, limitsOf(st));
   return save(codesText(rows, src.table.ideal ? (tableAssumed(src.table) ? 'assumed' : true) : false, st.interval, d), `${src.name}_codes`, d === ',' ? 'csv' : 'tsv');
+}
+
+/** L11c: an ADC log's Codes (transition levels, DNL, INL, state; samples and ideal counts of a histogram test). */
+export function saveAdcCodes(a: AdcShown, d: Delimiter): string {
+  return save(adcCodesText(adcRows(a.result, a.k), a.unit, !!a.result?.histogram, a.k, d), `${a.name}_adc_codes`, d === ',' ? 'csv' : 'tsv');
+}
+
+/** L11c: an ADC histogram test's code histogram (samples and ideal count per code). */
+export function saveAdcHist(a: AdcShown, d: Delimiter): string {
+  return save(adcHistText(adcRows(a.result, a.k), d), `${a.name}_code_histogram`, d === ',' ? 'csv' : 'tsv');
 }
 
 export function saveVisits(x: InlSession): string {
@@ -115,18 +128,18 @@ export function saveSession(x: InlSession, view: SessionView): string {
 
 /** The settings link of the page's stage settings (null when over 4 kB). */
 export function settingsLink(x: InlSession): string | null {
-  const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn });
+  const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn, adc: x.edit.adc });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 
 /** L9b: the one-page report (A4) as PDF or self-contained HTML, with its wait shown. */
-export async function saveReport(x: InlSession, sources: readonly ResultSource[], format: 'pdf' | 'html', t: TFunc, lang: string): Promise<string> {
+export async function saveReport(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[], format: 'pdf' | 'html', t: TFunc, lang: string): Promise<string> {
   const name = safeFileName(`${baseName(x)}_report`, format);
   const w = inlWaits.begin({ kind: 'export', name });
   try {
     // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
     const m: typeof import('../../lib/inl/export/report') = await import('../../lib/inl/export/report');
-    const input = reportInput(x, sources, logTables(x), t, lang);
+    const input = reportInput(x, sources, logTables(x), t, lang, adc);
     const blob = format === 'pdf'
       ? new Blob([(await m.reportPdf(input)) as Uint8Array<ArrayBuffer>], { type: MIME.pdf })
       : new Blob([await m.reportHtml(input)], { type: MIME.html });

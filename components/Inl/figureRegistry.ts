@@ -6,7 +6,8 @@
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { DisplayList } from '../../lib/plotter/scene/list';
 
-export type FigureSlot = 'overview' | 'settling' | 'chart';
+/** L11c: `adc` is the ADC box's chart (the tab shown). */
+export type FigureSlot = 'overview' | 'settling' | 'chart' | 'adc';
 
 export interface Figure {
   /** The file name's stem (made safe on download) and the PDF's title. */

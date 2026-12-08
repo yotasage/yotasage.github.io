@@ -3,10 +3,11 @@
  * transition level into it with u, the DNL on the end-point line, the INL on the end-point and best-fit lines with
  * the chosen bar, and its state (missing, not monotonic, not reached); missing codes are marked rows. The source choice
  * lists the DAC sources and the ADC logs (shared with the charts). "Copy as TSV" writes a header row with units and
- * every code in full precision (also `window.__inlTsv` for the harness).
+ * every code in full precision (also `window.__inlTsv` for the harness). L11c: the rows and the text are in
+ * lib/inl/export/adcTables.ts, shared with the Export menu's CSV/TSV files.
  */
 import { useMemo, useState } from 'react';
-import { idealCounts } from '../../lib/inl/chart/adc';
+import { adcRows, adcTsv, type AdcRow } from '../../lib/inl/export/adcTables';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import InlTable, { type TableCol } from './InlTable';
 import { signed } from './format';
@@ -14,54 +15,6 @@ import type { AdcShown } from './adcView';
 import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
 import s from '../../styles/InlTables.module.css';
-
-export interface AdcRow {
-  code: number;
-  samples: number;
-  ideal: number;
-  t: number;
-  tU: number;
-  dnl: number;
-  dnlBar: number;
-  inlT: number;
-  inlTBar: number;
-  inlB: number;
-  inlBBar: number;
-  state: '' | 'missing' | 'nonmono' | 'notFound';
-}
-
-/** The rows of an ADC result (bars k·u). */
-export function adcRows(a: AdcShown): AdcRow[] {
-  const r = a.result;
-  if (!r) return [];
-  const tr = r.transitions;
-  const ideal = r.histogram ? idealCounts(r.histogram, tr.m) : null;
-  const miss = new Set(tr.missing);
-  const mono = new Set(tr.nonMonotonic ?? []);
-  const nf = new Set(tr.notFound);
-  const rows: AdcRow[] = [];
-  for (let i = 0; i < tr.m; i++) {
-    const code = tr.codeMin + i;
-    rows.push({
-      code, samples: r.histogram ? r.histogram.counts[i] : NaN, ideal: ideal ? ideal[i] : NaN, t: tr.t[i], tU: tr.tU[i],
-      dnl: tr.terminal.dnl[i], dnlBar: tr.terminal.dnlU[i] * a.k, inlT: tr.terminal.inl[i], inlTBar: tr.terminal.inlU[i] * a.k, inlB: tr.bestFit.inl[i], inlBBar: tr.bestFit.inlU[i] * a.k,
-      state: miss.has(code) ? 'missing' : mono.has(code) ? 'nonmono' : nf.has(code) ? 'notFound' : '',
-    });
-  }
-  return rows;
-}
-
-const tsvNum = (v: number) => (Number.isFinite(v) ? String(v) : '');
-const STATE_TSV = { '': '', missing: 'missing', nonmono: 'not monotonic', notFound: 'not reached' } as const;
-
-/** The table as TSV: a header row with units, then one row per code. */
-export function adcTsv(rows: readonly AdcRow[], unit: string, hist: boolean, k: number): string {
-  const bar = k === 1 ? 'u' : 'U95';
-  const head = ['Code', ...(hist ? ['Samples', 'Ideal samples'] : []), `Transition (${unit})`, `Transition u (${unit})`, 'DNL end-point (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', `INL end-point ${bar} (LSB)`, 'INL best fit (LSB)', `INL best fit ${bar} (LSB)`, 'State'];
-  const lines = [head.join('\t')];
-  for (const r of rows) lines.push([String(r.code), ...(hist ? [tsvNum(r.samples), tsvNum(r.ideal)] : []), tsvNum(r.t), tsvNum(r.tU), tsvNum(r.dnl), tsvNum(r.dnlBar), tsvNum(r.inlT), tsvNum(r.inlTBar), tsvNum(r.inlB), tsvNum(r.inlBBar), STATE_TSV[r.state]].join('\t'));
-  return lines.join('\n');
-}
 
 const num = (v: number, d: number) => (Number.isFinite(v) ? signed(v, d) : '–');
 const levelCell = (v: number, unit: string) => (!Number.isFinite(v) ? '–' : unit === 'LSB' ? v.toFixed(4) : String(Number(v.toPrecision(7))));
@@ -98,7 +51,7 @@ export default function AdcCodes({ shown, adcAll, sources, onSource, pick, onPic
   const { t } = useI18n();
   const [copied, setCopied] = useState<string | null>(null);
   const hist = !!shown.result?.histogram;
-  const rows = useMemo(() => adcRows(shown), [shown]);
+  const rows = useMemo(() => adcRows(shown.result, shown.k), [shown]);
   const cols = useMemo(() => columns(t, shown, hist), [t, shown, hist]);
   if (!shown.result) return <p className={s.info}>{shown.state.error === 'need-code' ? t('inl.adc.needCode') : t('inl.adc.working')}</p>;
   const sel = pick && pick.log === shown.id && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;

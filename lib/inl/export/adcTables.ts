@@ -1,0 +1,70 @@
+/**
+ * L11c: an ADC test's tables as text (step L11b's Codes tab rows moved here from components/Inl/AdcCodes.tsx): one row
+ * per code with its samples and the ideal count (histogram tests), the transition level into it with u, the DNL on the
+ * end-point line, the INL on the end-point and best-fit lines with the chosen bar (k·u), and its state (missing, not
+ * monotonic, not reached). `adcTable` is the header with units and the rows in full precision; `adcCodesText` writes it
+ * as CSV or TSV with the other tables' cell rule (tables.ts `cell`, CRLF lines), `adcTsv` as the Codes tab's clipboard
+ * text (LF lines), and `adcHistText` the code histogram alone (code, samples, ideal samples, state). Framework-free.
+ */
+import { idealCounts } from '../chart/adc';
+import type { AdcResult } from '../adc/types';
+import { joined, numCell, type Delimiter } from './tables';
+
+export interface AdcRow {
+  code: number;
+  samples: number;
+  ideal: number;
+  t: number;
+  tU: number;
+  dnl: number;
+  dnlBar: number;
+  inlT: number;
+  inlTBar: number;
+  inlB: number;
+  inlBBar: number;
+  state: '' | 'missing' | 'nonmono' | 'notFound';
+}
+
+/** The rows of an ADC result, bars `k`·u (k 1.96 for the 95 % interval, 1 for u). */
+export function adcRows(r: AdcResult | null, k: number): AdcRow[] {
+  if (!r) return [];
+  const tr = r.transitions;
+  const ideal = r.histogram ? idealCounts(r.histogram, tr.m) : null;
+  const miss = new Set(tr.missing);
+  const mono = new Set(tr.nonMonotonic ?? []);
+  const nf = new Set(tr.notFound);
+  const rows: AdcRow[] = new Array(tr.m);
+  for (let i = 0; i < tr.m; i++) {
+    const code = tr.codeMin + i;
+    rows[i] = {
+      code, samples: r.histogram ? r.histogram.counts[i] : NaN, ideal: ideal ? ideal[i] : NaN, t: tr.t[i], tU: tr.tU[i],
+      dnl: tr.terminal.dnl[i], dnlBar: tr.terminal.dnlU[i] * k, inlT: tr.terminal.inl[i], inlTBar: tr.terminal.inlU[i] * k, inlB: tr.bestFit.inl[i], inlBBar: tr.bestFit.inlU[i] * k,
+      state: miss.has(code) ? 'missing' : mono.has(code) ? 'nonmono' : nf.has(code) ? 'notFound' : '',
+    };
+  }
+  return rows;
+}
+
+export const STATE_TEXT = { '': '', missing: 'missing', nonmono: 'not monotonic', notFound: 'not reached' } as const;
+
+/** The Codes table: a header row with units, then one row per code (empty cells where a value is not known). */
+export function adcTable(rows: readonly AdcRow[], unit: string, hist: boolean, k: number): string[][] {
+  const bar = k === 1 ? 'u' : 'U95';
+  const head = ['Code', ...(hist ? ['Samples', 'Ideal samples'] : []), `Transition (${unit})`, `Transition u (${unit})`, 'DNL end-point (LSB)', `DNL ${bar} (LSB)`, 'INL end-point (LSB)', `INL end-point ${bar} (LSB)`, 'INL best fit (LSB)', `INL best fit ${bar} (LSB)`, 'State'];
+  const out = [head];
+  for (const r of rows) out.push([String(r.code), ...(hist ? [numCell(r.samples), numCell(r.ideal)] : []), numCell(r.t), numCell(r.tU), numCell(r.dnl), numCell(r.dnlBar), numCell(r.inlT), numCell(r.inlTBar), numCell(r.inlB), numCell(r.inlBBar), STATE_TEXT[r.state]]);
+  return out;
+}
+
+/** The Codes table as the Codes tab's clipboard text (tabs, LF lines, no cell quoting: no cell holds a tab). */
+export const adcTsv = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number): string => adcTable(rows, unit, hist, k).map((r) => r.join('\t')).join('\n');
+
+/** The Codes table as a CSV or TSV file (the other tables' cell rule, CRLF lines). */
+export const adcCodesText = (rows: readonly AdcRow[], unit: string, hist: boolean, k: number, d: Delimiter): string => joined(adcTable(rows, unit, hist, k), d);
+
+/** The code histogram alone (histogram tests): code, samples, the ideal count and the state. */
+export function adcHistText(rows: readonly AdcRow[], d: Delimiter): string {
+  const out = [['Code', 'Samples', 'Ideal samples', 'State']];
+  for (const r of rows) out.push([String(r.code), numCell(r.samples), numCell(r.ideal), STATE_TEXT[r.state]]);
+  return joined(out, d);
+}
