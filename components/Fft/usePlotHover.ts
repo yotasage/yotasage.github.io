@@ -74,7 +74,7 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
       return;
     }
     const snap = h.snap ? `   · ${h.snap === 'peak' ? s.text.peak : s.text.bin}` : '';
-    el.textContent = `x = ${s.mod.hoverXText(h)}   y = ${h.y.toFixed(3)} ${h.yUnit}`.trimEnd() + snap;
+    el.textContent = `x = ${s.mod.hoverXText(h)}   y = ${s.mod.hoverYText(h)}`.trimEnd() + snap;
     el.dataset.x = String(h.x);
     el.dataset.bin = String(h.index);
     if (h.snap) el.dataset.snap = h.snap;

@@ -3,7 +3,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import type { EstimatorKind } from '../../../lib/fft/types';
 import { welchLayout } from '../../../lib/dsp/welch';
 import { WELCH_SEGMENTS } from '../../../lib/dsp/limits';
-import { formatSi } from '../../../lib/fft/metrics/analyze';
+import { fmtSi } from '../../../lib/fft/format';
 import { plannedLength } from '../../../lib/fft/metrics/record';
 import { selectActiveDataset, selectSetup, type FftState } from '../../../lib/fft/state/store';
 import PlSelect from '../../Plotter/PlSelect';
@@ -23,7 +23,7 @@ export default function EstimatorSection() {
   const segNote =
     welch && welch.count < setup.welchSegments ? t('fft.field.cutSegments', { count: welch.count, len: shown(welch.segLen) }) : null;
   const nyq = setup.fs / 2;
-  const pastNyq = (v: number | null) => (v !== null && v > nyq ? t('fft.field.cutCzt', { nyq: formatSi(nyq, 'Hz', 4) }) : null);
+  const pastNyq = (v: number | null) => (v !== null && v > nyq ? t('fft.field.cutCzt', { nyq: fmtSi(nyq, 'Hz', 5) }) : null);
 
   return (
     <SetupSection id="estimator">

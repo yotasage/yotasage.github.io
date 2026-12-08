@@ -72,10 +72,10 @@ describe('spectrum scale (D6)', () => {
 
   it('labels the axes with the scale, the window and the reference', () => {
     const r = tone(0.5, 0, { window: 'blackman-harris' });
-    assert.equal(spectrumY(r, 'dBFS').label, 'Tone level, dBFS (peak-calibrated, window: Blackman-Harris)');
-    assert.match(spectrumY(r, 'dBFS', 'noise').label, /^Power per bin, dBFS \(noise-calibrated, ENBW 2\.00 bins\)$/);
+    assert.equal(spectrumY(r, 'dBFS').label, 'Tone level, dBFS (peak-calibrated, window: 4-term Blackman–Harris)');
+    assert.match(spectrumY(r, 'dBFS', 'noise').label, /^Power per bin, dBFS \(noise-calibrated, ENBW 2\.004 bins\)$/);
     assert.equal(spectrumY(r, 'nsd').label, 'Noise density, dBFS/Hz (ENBW corrected)');
-    assert.equal(spectrumY(r, 'dBm').label, 'Tone level, dBm, 50 Ω (peak-calibrated, window: Blackman-Harris)');
+    assert.equal(spectrumY(r, 'dBm').label, 'Tone level, dBm, 50 Ω (peak-calibrated, window: 4-term Blackman–Harris)');
     const k = tone(0.5, 0.3, { window: 'kaiser', windowParams: { kaiserBeta: 19.1, chebyshevDb: 100, gaussianSigma: 0.4, tukeyAlpha: 0.5 } });
     assert.match(spectrumY(k, 'dBFS').label, /window: Kaiser β 19\.1\)$/);
     // E7: no full scale → dB re 1 V², and the numbers are 10·log10 of the tone's mean square.
@@ -130,7 +130,7 @@ describe('zoom FFT (E8)', () => {
     assert.ok(Math.abs(max(z.asd) / max(r.spectrum.asd) - 1) < 1e-3);
     const y = spectrumY(r, 'dBV');
     assert.equal(y.y, z.dbv);
-    assert.equal(y.label, 'Zoom FFT · Tone level, dBV (peak-calibrated, window: Blackman-Harris)');
+    assert.equal(y.label, 'Zoom FFT · Tone level, dBV (peak-calibrated, window: 4-term Blackman–Harris)');
     assert.equal(r.checks.some((c) => c.id === 'C13'), false);
   });
 

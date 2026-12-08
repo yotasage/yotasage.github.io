@@ -5,6 +5,7 @@
 
 import { en } from '../../ui/i18n/fft';
 import type { AnalysisResult, SpectrumScale, YAxisUnit } from '../types';
+import { fmtBins, windowShortName } from '../format';
 
 /** Words for a key of lib/ui/i18n/fft.ts with its `{name}` parameters filled in (the page's `t`). */
 export type AxisWords = (key: keyof typeof en, params: Record<string, string | number>) => string;
@@ -20,12 +21,11 @@ export interface SpectrumY {
   floorOffsetDb: number;
 }
 
-/** The window as the axis names it: "Kaiser β 19.1", "Blackman-Harris". */
+/** The window as every title and label names it (P7): "Kaiser β 19.1", "4-term Blackman–Harris". */
 export function windowName(result: AnalysisResult): string {
   const kind = result.resolvedWindow;
-  const name = kind.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('-');
   const beta = result.conditions?.kaiserBeta ?? (kind === 'kaiser' ? result.setup.windowParams?.kaiserBeta : null);
-  return kind === 'kaiser' && typeof beta === 'number' ? `${name} β ${beta.toFixed(1)}` : name;
+  return windowShortName(kind, kind === 'kaiser' && typeof beta === 'number' ? beta : null);
 }
 
 function minus(a: Float64Array, d: number): Float64Array {
@@ -62,7 +62,7 @@ export function spectrumYMeta(result: AnalysisResult, yUnit: YAxisUnit, scale: S
           ? (result.unit === 'V' ? 'dBV' : re1)
           : (sp.pfs !== null ? 'dBFS' : re1);
     label = noise
-      ? words('fft.plot.yBin', { unit, enbw: (sp.enbwBins ?? 1).toFixed(2) })
+      ? words('fft.plot.yBin', { unit, enbw: fmtBins(sp.enbwBins ?? 1) })
       : words('fft.plot.yTone', { unit, window: windowName(result) });
     if (yUnit === 'dBm') unit = 'dBm';
   }

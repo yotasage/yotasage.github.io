@@ -1,14 +1,14 @@
 // U3b (ux.md §5): where cursors A and B are drawn on a shown scene, part of the scene chunk. Each placed cursor is a
 // line at its bin's frequency (k·df of the analysed spectrum, also over a zoom FFT's own grid) with the point where it
 // meets the trace read, the band between A and B is shaded, and the badges are the plotter's look (render/badges.ts):
-// "A 12.300 kHz" on the X axis and "−3.10 dBFS" on the trace's Y axis, in the plot theme's cursor colours. Also the
+// "A 12.3 kHz" on the X axis and "-3.10 dBFS" on the trace's Y axis, in the plot theme's cursor colours. Also the
 // hit test of a line (a drag starts there), the bin under a pixel (the drag) and the bins in view (P's search range).
 // Framework-free; the page writes the result into the DOM (components/Fft/usePlotCursors.ts).
 import { mapPxToValue, mapValueToPx } from '../../plotter/layoutMap';
 import { resolvePlotTheme, type SiteShade } from '../../plotter/types';
 import { traceLength, traceNearestIndex, traceValueAt } from '../../plotter/traceData';
 import { BADGE_H, inkOn, spreadAlong, type Badge } from '../../plotter/render/badges';
-import { formatSi } from '../metrics/report';
+import { fmtSi, fmtSig } from '../format';
 import type { AnalysisResult } from '../types';
 import type { FftView, FigureWords } from './figureParts';
 import { firstTrace } from './hover';
@@ -55,9 +55,7 @@ const bracket = (label: string) => /\[([^\]]+)\]\s*$/.exec(label)?.[1] ?? '';
 
 /** The level as a badge shows it: dB with two decimals, other units with SI prefixes. */
 export function levelText(y: number, unit: string): string {
-  if (!Number.isFinite(y)) return '—';
-  if (/^dB/.test(unit)) return `${y.toFixed(2)} ${unit}`;
-  return unit ? formatSi(y, unit, 4) : y.toPrecision(4);
+  return unit ? fmtSi(y, unit, 5) : fmtSig(y, 4);
 }
 
 /** The Y unit of the trace read (as the hover names it). */
@@ -118,7 +116,7 @@ export function cursorMarks(
 
   const shown = lines.filter((l) => l.inView);
   const pad = 4;
-  const xt = shown.map((l) => `${NAME[l.which]} ${formatSi(l.f, 'Hz', 5)}`);
+  const xt = shown.map((l) => `${NAME[l.which]} ${fmtSi(l.f, 'Hz', 6)}`);
   const xw = xt.map((t) => Math.ceil(measure(t)) + 2 * pad);
   const xc = spreadAlong(shown.map((l) => l.px), xw, sub.x - 24, sub.x + sub.width + 24, 2);
   const badges: Badge[] = shown.map((l, i) => ({

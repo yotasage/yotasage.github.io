@@ -6,12 +6,11 @@
 // Comparable rows with one shared setup, hover and legend control on the overlays are N2's (P44).
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
-import { formatSi } from '../../lib/fft/metrics/analyze';
+import { fmtInt, fmtSi, windowShortName } from '../../lib/fft/format';
 import { COMPARE_COLOURS, ROLE, plotStyle } from '../../lib/fft/plot/figureParts';
 import { resolvePlotTheme } from '../../lib/plotter/types';
 import { shownColor } from '../../lib/plotter/traceStyle';
 import { useTheme } from '../../lib/ui/theme';
-import { groupDigits } from '../../lib/fft/layout';
 import { exportBatchCompareCsv, exportBatchCompareLatex } from '../../lib/fft/export/results';
 import type { FftState } from '../../lib/fft/state/store';
 import { useFft, useStore } from './fftStore';
@@ -133,9 +132,9 @@ export default function CompareDock({ rows }: CompareDockProps) {
                   </td>
                   {res ? (
                     <>
-                      <td className={styles.numCell}>{res.setup.fs ? formatSi(res.setup.fs, 'S/s', 4) : '—'}</td>
-                      <td className={styles.numCell}>{groupDigits(res.setup.n)}</td>
-                      <td className={styles.mono}>{res.resolvedWindow}</td>
+                      <td className={styles.numCell}>{res.setup.fs ? fmtSi(res.setup.fs, 'S/s', 5) : '—'}</td>
+                      <td className={styles.numCell}>{fmtInt(res.setup.n)}</td>
+                      <td className={styles.mono}>{windowShortName(res.resolvedWindow, res.conditions?.kaiserBeta ?? null)}</td>
                       {METRICS.map(([id]) => (
                         <td key={id} className={styles.numCell}>
                           {valOf(res, id)}

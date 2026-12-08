@@ -15,7 +15,7 @@ import { marksOn, type CursorId } from '../../lib/fft/state/marks';
 import { selectPlot, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { pageMarks } from './pageMarks';
-import { formatSi } from '../../lib/fft/metrics/report';
+import { fmtDb, fmtFreqAt, fmtSi } from '../../lib/fft/format';
 import { spectrumYMeta, type AxisWords } from '../../lib/fft/plot/spectrumY';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import type { DockHost } from './dock';
@@ -70,11 +70,7 @@ function useCursorNumbers(ask: Asked): { data: CursorData | null; waiting: boole
   return { data: got && same(got.ask, ask) ? got.data : null, waiting };
 }
 
-/** Enough significant figures to tell neighbouring bins apart (at least five, as the hover). */
-function fText(f: number, df: number): string {
-  const digits = Math.max(5, Math.min(9, Math.ceil(Math.log10(Math.max(Math.abs(f), df) / df)) + 1));
-  return formatSi(f, 'Hz', digits);
-}
+const fText = fmtFreqAt;
 
 interface Words {
   level: string;
@@ -94,7 +90,7 @@ function wordsOf(result: AnalysisResult, unit: YAxisUnit, scale: SpectrumScale, 
   };
 }
 
-const dB = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
+const dB = (x: number, d = 2) => fmtDb(x, d, '');
 
 /** Band power in dB: re full scale with one, else re 1 unit² (dBV for volts). */
 function powerDb(result: AnalysisResult, power: number, w: Words): string {
@@ -112,7 +108,7 @@ function summary(d: CursorData, result: AnalysisResult, w: Words, t: TFunc): str
   if (band) {
     parts.push(`Δf ${fText(band.df, df)}`, `ΔdB ${dB(band.dLevel)} dB`, `${t('fft.cursor.sBand')} ${powerDb(result, band.power, w)}`);
     const n = band.noise;
-    if (n) parts.push(`${t('fft.cursor.sNoise')} ${formatSi(n.rms, `${w.u} rms`, 4)}`, `${formatSi(n.meanAsd, `${w.u}/√Hz`, 4)}`, `SNR ${dB(n.snrDb)} dB`);
+    if (n) parts.push(`${t('fft.cursor.sNoise')} ${fmtSi(n.rms, `${w.u} rms`, 5)}`, `${fmtSi(n.meanAsd, `${w.u}/√Hz`, 5)}`, `SNR ${dB(n.snrDb)} dB`);
   }
   return parts.join(' · ');
 }
@@ -228,7 +224,7 @@ function CursorsTab({ result, data, waiting, a, b, active, w }: TabProps) {
     return {
       f: <Cell id={`${which}-f`} value={p?.f} text={at(p?.f, (v) => fText(v, df))} />,
       level: <Cell id={`${which}-level`} value={p?.level} text={at(p?.level, (v) => `${dB(v)} ${w.level}`)} />,
-      asd: <Cell id={`${which}-asd`} value={p?.asd} text={at(p?.asd, (v) => formatSi(v, `${w.u}/√Hz`, 4))} />,
+      asd: <Cell id={`${which}-asd`} value={p?.asd} text={at(p?.asd, (v) => fmtSi(v, `${w.u}/√Hz`, 5))} />,
       nsd: <Cell id={`${which}-nsd`} value={p?.nsdDb} text={at(p?.nsdDb, (v) => `${dB(v, 1)} ${w.nsd}`)} />,
     };
   };
@@ -251,7 +247,7 @@ function CursorsTab({ result, data, waiting, a, b, active, w }: TabProps) {
     : both && data && band ? t('fft.cursor.outsideBand') : '';
   return (
     <div className={r.cursorsTab} data-testid="fft-cursors-tab" data-a={a ?? ''} data-b={b ?? ''} data-fresh={data ? '1' : '0'} data-waiting={waiting ? '1' : '0'}>
-      {czt && <p className={r.dockEmpty} data-testid="fft-cursors-czt">{t('fft.cursor.czt', { df: formatSi(df, 'Hz', 4) })}</p>}
+      {czt && <p className={r.dockEmpty} data-testid="fft-cursors-czt">{t('fft.cursor.czt', { df: fmtSi(df, 'Hz', 5) })}</p>}
       {!placed && <p className={r.dockEmpty} data-testid="fft-cursors-empty">{t('fft.cursor.empty')}</p>}
       {waiting && <p className={r.dockEmpty} role="status" data-testid="fft-cursors-wait">{t('fft.cursor.reading')}</p>}
       {placed && (
@@ -280,9 +276,9 @@ function CursorsTab({ result, data, waiting, a, b, active, w }: TabProps) {
               <tbody>
                 <tr><th scope="row">Δf</th>{bandCell('df', band?.df, (v) => fText(v, df))}</tr>
                 <tr><th scope="row">ΔdB</th>{bandCell('dlevel', band?.dLevel, (v) => `${dB(v)} dB`)}</tr>
-                <tr><th scope="row">{t('fft.cursor.power')}</th>{bandCell('power', band?.power, (v) => `${powerDb(result, v, w)} (${formatSi(band!.rms, `${w.u} rms`, 4)})`)}</tr>
-                <tr><th scope="row">{t('fft.cursor.noise')}</th>{bandCell('noise-rms', n?.rms, (v) => formatSi(v, `${w.u} rms`, 4))}</tr>
-                <tr><th scope="row">{t('fft.cursor.meanAsd')}</th>{bandCell('mean-asd', n?.meanAsd, (v) => formatSi(v, `${w.u}/√Hz`, 4))}</tr>
+                <tr><th scope="row">{t('fft.cursor.power')}</th>{bandCell('power', band?.power, (v) => `${powerDb(result, v, w)} (${fmtSi(band!.rms, `${w.u} rms`, 5)})`)}</tr>
+                <tr><th scope="row">{t('fft.cursor.noise')}</th>{bandCell('noise-rms', n?.rms, (v) => fmtSi(v, `${w.u} rms`, 5))}</tr>
+                <tr><th scope="row">{t('fft.cursor.meanAsd')}</th>{bandCell('mean-asd', n?.meanAsd, (v) => fmtSi(v, `${w.u}/√Hz`, 5))}</tr>
                 <tr><th scope="row">{t('fft.cursor.meanNsd')}</th>{bandCell('mean-nsd', n?.meanNsdDb, (v) => `${dB(v, 1)} ${w.nsd}`)}</tr>
                 <tr><th scope="row">{t('fft.cursor.snr')}</th>{bandCell('snr', n?.snrDb, (v) => `${dB(v)} dB`)}</tr>
               </tbody>

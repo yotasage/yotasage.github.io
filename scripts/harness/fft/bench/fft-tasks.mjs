@@ -74,7 +74,7 @@ export async function fftT2(browser, base, fx) {
     await s.analysed('band f2', () => typeField(s, '#fft-band-hi', 100000, 'Band f2'));
     const t = await meritTable(page);
     const fund = row(full, 'Fundamental');
-    const asdText = /ASD:\s*([^·]+)/.exec(row(t, 'Mean noise bin').more)?.[1]?.trim() ?? '';
+    const asdText = /ASD:\s*([^·]+)/.exec(row(t, 'Mean floor').more)?.[1]?.trim() ?? '';
     // The level is shown as dBFS (a WAV's full scale is ±1) and V peak: the peak, as V rms, gives dBV.
     const vpk = /([\d.]+\s*[µmnk]?)Vpk/.exec(fund.more)?.[1] ?? '';
     return {

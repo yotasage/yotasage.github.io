@@ -77,7 +77,7 @@ export const en = {
   'fft.undo.f.theme': 'Plot theme',
   'fft.undo.f.showMarkers': 'Markers',
   'fft.undo.f.showIdealFloor': 'Ideal floor',
-  'fft.undo.f.showNoiseFloor': 'Noise floor',
+  'fft.undo.f.showNoiseFloor': 'Mean floor',
   'fft.undo.f.windowView': 'Window view',
   'fft.undo.f.windowCompare': 'Compare with',
   'fft.undo.f.windowed': 'Windowed',

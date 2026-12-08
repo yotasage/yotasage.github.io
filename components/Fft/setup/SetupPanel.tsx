@@ -8,7 +8,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult, ParsedDataset } from '../../../lib/fft/types';
 import type { BuiltinPresetId } from '../../../lib/fft/data/presets';
 import { buildSimSetupHref } from '../../../lib/fft/state/settings';
-import { formatSi } from '../../../lib/fft/metrics/analyze';
+import { DB_DECIMALS, fmtDb, fmtSi } from '../../../lib/fft/format';
 import { selectSetup } from '../../../lib/fft/state/store';
 import { useFft } from '../fftStore';
 import DatasetsSection, { type ReadProblemView } from './DatasetsSection';
@@ -64,8 +64,8 @@ export default function SetupPanel(props: SetupPanelProps) {
             {t('fft.setup.resampled', {
               grid: t(grid === 'gaps' ? 'fft.setup.gridGaps' : 'fft.setup.gridVariable'),
               method: resample.method,
-              fs: formatSi(resample.targetFs, 'Hz', 3),
-              db: resample.errorBoundDbBelowSig.toFixed(1),
+              fs: fmtSi(resample.targetFs, 'Hz', 4),
+              db: fmtDb(resample.errorBoundDbBelowSig, DB_DECIMALS.note, ''),
             })}
           </div>
         )}

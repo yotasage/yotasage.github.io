@@ -299,7 +299,7 @@ page.
 
 Split in three before it started (page steps reach 260–370k tokens):
 
-- **U4a: one formatter and one vocabulary (engine, small page part).** One number formatter in `lib/fft/` with SI
+- **U4a: one formatter and one vocabulary (engine, small page part).** **Done** ([notes-U4a.md](notes-U4a.md)). One number formatter in `lib/fft/` with SI
   prefixes and significant-figure rules (P19: no `940.0 mVpk`, `1753.0000 coherent`, `-596.0 nV`; dB at fixed
   decimals, counts as integers, percentages by significant figures), used by every shown number of the page, the hover
   and badges, the chips, the dock tables and the figure's labels (exports of data keep full precision); one words list

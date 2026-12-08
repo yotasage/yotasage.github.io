@@ -14,7 +14,8 @@ import { analysisPlan, enterPhase, type AnalysisPhaseName } from './analysisPlan
 import { measureSpectrum, type Measured } from './measure';
 import { buildMetricsList } from './metricsList';
 import { buildTimePlotSteps, MAX_FFT_N, plannedLength, plotKey, prepareRecordSteps, resampleTarget, sliceOf, statsKey, type PreparedRecord } from './record';
-import { buildDiagnosticsChecks, formatSi } from './report';
+import { buildDiagnosticsChecks } from './report';
+import { fmtSi } from '../format';
 import { cztStage, spectrumKey, spectrumStageSteps, type SpectrumStage } from './spectrumStage';
 import { KAISER_BETA } from '../../dsp/limits';
 import type { StageCache } from './stageCache';
@@ -22,7 +23,7 @@ import { transformLength } from './tone';
 import { interleaveStage, twoToneStage, type TwoToneResult } from './twoTone';
 import { buildWindowView } from './windowView';
 
-export { formatSi, MAX_FFT_N };
+export { MAX_FFT_N };
 
 export const DEFAULT_CONVENTIONS: Conventions = {
   harmonicsCount: 10,
@@ -322,7 +323,7 @@ export function* runAnalysisSteps(input: AnalysisInput, cache: StageCache | null
     checks.push({
       id: 'C13',
       level: 'warn',
-      params: { f1: formatSi(setup.cztF1 ?? cztView.f1, 'Hz'), f2: formatSi(setup.cztF2 ?? cztView.f2, 'Hz'), nyquist: formatSi(fs / 2, 'Hz') },
+      params: { f1: fmtSi(setup.cztF1 ?? cztView.f1, 'Hz'), f2: fmtSi(setup.cztF2 ?? cztView.f2, 'Hz'), nyquist: fmtSi(fs / 2, 'Hz') },
       name: 'czt-range-cut',
     });
   }

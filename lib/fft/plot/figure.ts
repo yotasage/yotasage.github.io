@@ -14,7 +14,8 @@ import { createBaseFigure } from '../../plotter/figureDefaults';
 import { arrayAxis } from '../../plotter/traceData';
 import { uniformAxis, type TimeAxis } from '../../plotter/data/timeAxis';
 import { EPS_POWER } from '../dsp/spectrum';
-import { spectrumY, spectrumYMeta } from './spectrumY';
+import { spectrumY, spectrumYMeta, windowName } from './spectrumY';
+import { DB_DECIMALS, FIGURE_GROUP, fmtDb, fmtInt } from '../format';
 import { placeMarkerLabels } from './figureLabels';
 import { windowAtF0Trace, windowResponsePart, windowShapePart, windowedTimePart } from './figureWindow';
 import {
@@ -171,11 +172,11 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
   if (!czt && view.yUnit === 'dBFS') {
     if (view.noiseFloor && sp.meanNoiseBinDbfs !== null) {
       const y = sp.meanNoiseBinDbfs + meta.floorOffsetDb;
-      refLines.push(hLine('floor-mean', y, words('fft.fig.meanFloor', { level: y.toFixed(1) }), ROLE.floor));
+      refLines.push(hLine('floor-mean', y, words('fft.fig.meanFloor', { level: fmtDb(y, DB_DECIMALS.note, '') }), ROLE.floor));
     }
     if (view.idealFloor && sp.idealFloorDbfs !== null && result.setup.bits) {
       const y = sp.idealFloorDbfs + meta.floorOffsetDb;
-      refLines.push(hLine('floor-ideal', y, words('fft.fig.idealFloor', { bits: result.setup.bits, level: y.toFixed(1) }), ROLE.ideal));
+      refLines.push(hLine('floor-ideal', y, words('fft.fig.idealFloor', { bits: result.setup.bits, level: fmtDb(y, DB_DECIMALS.note, '') }), ROLE.ideal));
     }
   }
 
@@ -191,7 +192,9 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
     part: {
       title: isCompare
         ? words('fft.fig.titleCompare', { count: traces.length - (traces[traces.length - 1].config.id === 'win-at-f0' ? 1 : 0) })
-        : words('fft.fig.titleSpectrum', { name: result.datasetName, window: result.resolvedWindow, n: result.setup.n.toLocaleString() }),
+        : result.conditions?.estimator === 'welch'
+          ? words('fft.fig.titleSpectrumWelch', { name: result.datasetName, window: windowName(result), count: fmtInt(result.conditions.segments, FIGURE_GROUP), len: fmtInt(result.conditions.transformN, FIGURE_GROUP) })
+          : words('fft.fig.titleSpectrum', { name: result.datasetName, window: windowName(result), n: fmtInt(result.setup.n, FIGURE_GROUP) }),
       xLabel: words('fft.fig.xFreq'),
       yLabel: meta.label,
       xScale: view.xScale,

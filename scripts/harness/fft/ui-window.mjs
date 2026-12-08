@@ -5,7 +5,7 @@
 // data-markers, data-xlim, data-title) and the figure strip: the Window tab opens on Shape, Response shows the 33
 // tone-bin markers at delta = +0.370, Compare adds a series, the strip shows Hann's ENBW 1.50 bins and scalloping
 // 1.42 dB, the hover readout and every export button on Response with compare, the Time tab's Windowed narrows x to the
-// FFT span, Window at f0 is there for DFT and gone for CZT, Blackman-Harris gives ENBW 2.00, Welch's segments line,
+// FFT span, Window at f0 is there for DFT and gone for CZT, Blackman-Harris gives ENBW 2.004, Welch's segments line,
 // the strip at phone width, and the Norwegian page's texts. Screenshots only with UI_SHOTS=<folder>.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -72,7 +72,7 @@ export async function runWindow(browser, base) {
     const figs = await page.locator('[data-testid=fft-window-figures]').evaluate((e) => ({ ...e.dataset }));
     const enbwText = await fig('enbw');
     const scallopText = await fig('scallop');
-    report(Math.abs(Number(figs.enbw) - 1.5) < 0.005 && /1\.50 bins/.test(enbwText), 'strip: Hann ENBW 1.50 bins', `${figs.enbw}, "${enbwText.replace(/\s+/g, ' ')}"`);
+    report(Math.abs(Number(figs.enbw) - 1.5) < 0.005 && /1\.5 bins/.test(enbwText), 'strip: Hann ENBW 1.5 bins (U4a: significant figures)', `${figs.enbw}, "${enbwText.replace(/\s+/g, ' ')}"`);
     report(Math.abs(Number(figs.scallop) - 1.42) < 0.005 && /1\.42 dB/.test(scallopText), 'strip: Hann scalloping 1.42 dB', `${figs.scallop}, "${scallopText.replace(/\s+/g, ' ')}"`);
     const tiles = await page.locator('[data-testid=fft-window-figures] [data-fig]').evaluateAll((els) => els.map((e) => [e.dataset.fig, e.title]));
     report(tiles.length === 10 && tiles.every(([, tip]) => tip.length > 20), 'strip: 10 tiles with tooltips (DFT)', tiles.map(([id]) => id).join(' '));
@@ -85,8 +85,8 @@ export async function runWindow(browser, base) {
     // Response: the tone's bins.
     await page.locator('[data-testid=fft-win-response]').click();
     p = await plot();
-    const delta = /δ = ([+−-]?\d\.\d+)/.exec(p.title)?.[1];
-    report(p.view === 'response' && Number(p.markers) >= 33 && delta === '+0.370', 'Response shows the tone-bin markers', `markers ${p.markers}, δ ${delta}, "${p.title}"`);
+    const delta = /δ = ([+−-]?\d(?:\.\d+)?)/.exec(p.title)?.[1];
+    report(p.view === 'response' && Number(p.markers) >= 33 && delta === '+0.37', 'Response shows the tone-bin markers', `markers ${p.markers}, δ ${delta}, "${p.title}"`);
 
     // Compare with Blackman-Harris.
     const before = await series();
@@ -151,7 +151,7 @@ export async function runWindow(browser, base) {
     await tab('Window');
     const bh = await page.locator('[data-testid=fft-window-figures]').evaluate((e) => ({ ...e.dataset }));
     const bhText = await fig('enbw');
-    report(bh.kind === 'blackman-harris' && Math.abs(Number(bh.enbw) - 2.0) < 0.005 && /2\.00 bins/.test(bhText), 'Blackman-Harris: ENBW 2.00 bins', `${bh.enbw}, "${bhText.replace(/\s+/g, ' ')}"`);
+    report(bh.kind === 'blackman-harris' && Math.abs(Number(bh.enbw) - 2.0) < 0.005 && /2\.004 bins/.test(bhText), 'Blackman-Harris: ENBW 2.004 bins (U4a: four figures)', `${bh.enbw}, "${bhText.replace(/\s+/g, ' ')}"`);
 
     // Welch: the overlap in use joins the strip and the line names the segments.
     await pick(page, 'fft-est', 'welch');

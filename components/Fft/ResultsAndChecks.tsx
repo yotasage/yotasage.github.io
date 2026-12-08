@@ -11,7 +11,8 @@ import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type * as ResultsExport from '../../lib/fft/export/results';
 import type { SavedUserPreset } from '../../lib/fft/state/settings';
-import { formatSi } from '../../lib/fft/metrics/analyze';
+import { fmtBins, fmtInt, fmtParams, fmtSi, windowShortName } from '../../lib/fft/format';
+import { windowName } from '../../lib/fft/plot/spectrumY';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 
@@ -45,6 +46,13 @@ function downloadText(content: string, filename: string, mime: string): void {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+
+/** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7). */
+function checkWords(params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
+  const p = fmtParams(params);
+  return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null) } : p;
 }
 
 export default function ResultsAndChecks({
@@ -89,8 +97,8 @@ export default function ResultsAndChecks({
       <section className={r.section} aria-label={t('fft.results.title')} data-testid="fft-results">
         <ResultsList result={result} onInfo={onInfo} onOpenCoherent={onOpenCoherent} />
         <p className={r.conditions} data-testid="fft-conditions">
-          {result.datasetName} · N = {result.setup.n.toLocaleString()} · fs = {formatSi(result.setup.fs, 'Hz', 4)} · {result.resolvedWindow} (ENBW{' '}
-          {result.windowMetrics.enbwBins.toFixed(3)} bins)
+          {result.datasetName} · N = {fmtInt(result.setup.n)} · fs = {fmtSi(result.setup.fs, 'Hz', 5)} · {windowName(result)} (ENBW{' '}
+          {fmtBins(result.windowMetrics.enbwBins)} bins)
         </p>
       </section>
 
@@ -113,7 +121,7 @@ export default function ResultsAndChecks({
               return (
                 <div key={`${chk.id}-${idx}`} className={`${styles.checkItem} ${cls}`}>
                   <span className={`${styles.checkCode} ${codeCls}`}>{chk.id}</span>
-                  <span>{t(key, chk.params)}</span>
+                  <span>{t(key, checkWords(chk.params))}</span>
                 </div>
               );
             })}

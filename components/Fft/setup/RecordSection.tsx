@@ -4,7 +4,8 @@
 import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult } from '../../../lib/fft/types';
 import { FFT_N } from '../../../lib/dsp/limits';
-import { formatSi, MAX_FFT_N } from '../../../lib/fft/metrics/analyze';
+import { MAX_FFT_N } from '../../../lib/fft/metrics/analyze';
+import { fmtSi } from '../../../lib/fft/format';
 import { plannedLength } from '../../../lib/fft/metrics/record';
 import { selectActiveDataset, selectSetup, type FftState } from '../../../lib/fft/state/store';
 import PlSelect from '../../Plotter/PlSelect';
@@ -17,7 +18,7 @@ const selectFollowed = (st: FftState) => st.history.present.followed;
 const selectRows = (st: FftState) => selectActiveDataset(st)?.rows ?? 16384;
 
 /** fs without trailing zeros: "100 MHz". */
-const fsText = (v: number) => formatSi(v, 'Hz', 6).replace(/(\.\d*?)0+(?=\D*$)/, '$1').replace(/\.(?=\D*$)/, '');
+const fsText = (v: number) => fmtSi(v, 'Hz', 7);
 
 export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoherent }: { result: AnalysisResult | null; onSnapIntegerCycles: () => void; onOpenCoherent: () => void }) {
   const { t } = useI18n();
@@ -51,7 +52,7 @@ export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoher
   );
 
   return (
-    <SetupSection id="record" extra={result ? `Δf ${formatSi(result.spectrum.df, 'Hz', 3)}` : undefined}>
+    <SetupSection id="record" extra={result ? `Δf ${fmtSi(result.spectrum.df, 'Hz', 4)}` : undefined}>
       <NumField
         id="fft-fs"
         label={t('fft.setup.fs')}

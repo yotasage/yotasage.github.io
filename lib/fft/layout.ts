@@ -3,7 +3,7 @@
 // FFT tool's own key, limits, first visit and pane ids; it is read with every field checked on its own (parseLayout),
 // so a damaged entry gives the defaults.
 
-import { WINDOW_CATALOGUE } from '../dsp/windows';
+import { fmtCycles, fmtInt, windowShortName } from './format';
 import type { ShellSpec } from '../plotter/shellLayout';
 import type { AnalysisConditions } from './types';
 
@@ -48,28 +48,17 @@ export const serializeDockTab = (tab: FftDockTab): string => JSON.stringify({ ta
 
 type Words = (key: string, params?: Record<string, string | number>) => string;
 
-/** Thousands apart by a narrow no-break space: 1 048 576. */
-export function groupDigits(n: number): string {
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
-}
-
-/** A window's catalogue name, short (no bracketed alias), with Kaiser's β. */
-export function windowShortName(kind: string, kaiserBeta: number | null): string {
-  const label = (WINDOW_CATALOGUE.find((w) => w.id === kind)?.label ?? kind).replace(/\s*\([^)]*\)\s*$/, '');
-  return kaiserBeta !== null && Number.isFinite(kaiserBeta) ? `${label} β ${Math.round(kaiserBeta * 10) / 10}` : label;
-}
-
 /**
  * The analysis in short for the status line (design.md §3): "DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753";
  * Welch as "Welch · 7 × 4 096 · Hann"; the tone's coherence last, in the visitor's language.
  */
 export function analysisSummary(c: AnalysisConditions, tone: { isCoherent: boolean; cycles: number }, t: Words): string {
   const parts: string[] = [];
-  if (c.estimator === 'welch') parts.push('Welch', `${groupDigits(c.segments)} × ${groupDigits(c.transformN)}`);
-  else parts.push(c.estimator === 'czt' ? 'CZT' : 'DFT', `N ${groupDigits(c.transformN)}`);
+  if (c.estimator === 'welch') parts.push('Welch', `${fmtInt(c.segments)} × ${fmtInt(c.transformN)}`);
+  else parts.push(c.estimator === 'czt' ? 'CZT' : 'DFT', `N ${fmtInt(c.transformN)}`);
   parts.push(windowShortName(c.window, c.kaiserBeta));
   if (Number.isFinite(tone.cycles) && tone.cycles > 0) {
-    parts.push(tone.isCoherent ? t('fft.shell.coherent', { m: Math.round(tone.cycles) }) : t('fft.shell.nonCoherent', { c: tone.cycles.toFixed(1) }));
+    parts.push(tone.isCoherent ? t('fft.shell.coherent', { m: fmtCycles(tone.cycles, true) }) : t('fft.shell.nonCoherent', { c: fmtCycles(tone.cycles, false) }));
   }
   return parts.join(' · ');
 }

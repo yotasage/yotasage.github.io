@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import type { HandoffNote } from '../../lib/fft/data/handoff';
 import { OPEN_ACCEPT } from '../../lib/fft/data/open';
+import { fmtInt, fmtParams } from '../../lib/fft/format';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import shell from '../../styles/FftShell.module.css';
@@ -13,12 +14,12 @@ type T = ReturnType<typeof useI18n>['t'];
 
 /** What arrived from the plotter, its range and any dropped datasets, as one sentence. */
 export function receivedText(t: T, r: ReceivedNote): string {
-  let s = t('fft.received', { ...r.params, range: t(`fft.received.${r.range}` as const), what: t(`fft.received.${r.kind}`, r.params) });
+  let s = t('fft.received', { ...fmtParams(r.params), range: t(`fft.received.${r.range}` as const), what: t(`fft.received.${r.kind}`, r.params) });
   if (r.filled) s += ` (${t('fft.received.filled', { n: r.filled })})`;
   if (r.names.length > 0) s += ` ${t('fft.received.columns', { names: r.names.join(', ') })}`;
   if (r.pair) s += ` ${t('fft.received.pair', r.pair)}`;
   if (r.mapped) s += ` ${t(r.mapped.filtered ? 'fft.received.mappedFiltered' : 'fft.received.mapped', { n: r.mapped.n, first: r.mapped.first })}`;
-  if (r.dropped > 0) s += ` ${t('fft.received.dropped', { n: String(r.dropped) })}`;
+  if (r.dropped > 0) s += ` ${t('fft.received.dropped', { n: fmtInt(r.dropped) })}`;
   return s;
 }
 

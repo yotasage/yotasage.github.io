@@ -15,7 +15,8 @@ import {
 } from '../../lib/fft/dsp/coherent';
 import type { RecordToneFit } from '../../lib/fft/dsp/coherentRecord';
 import { fitToneAsync } from '../../lib/fft/worker/client';
-import { formatSi, MAX_FFT_N } from '../../lib/fft/metrics/analyze';
+import { MAX_FFT_N } from '../../lib/fft/metrics/analyze';
+import { DB_DECIMALS, fmtDb, fmtInt, fmtSi, fmtSig } from '../../lib/fft/format';
 import fft from '../../styles/Fft.module.css';
 import { fftLeftText, useFftWaits, useWaitNow } from './FftWait';
 import styles from '../../styles/FftCoherent.module.css';
@@ -101,7 +102,7 @@ function lockValue(s: Coherent, lock: CoherentLock): number {
 function lockText(v: number, lock: CoherentLock): string {
   if (!Number.isFinite(v)) return '';
   if (lock === 'm' || lock === 'n') return String(Math.round(v));
-  return formatSi(v, lock === 'bin' ? 'Hz' : 's', 6);
+  return fmtSi(v, lock === 'bin' ? 'Hz' : 's', 7);
 }
 
 function targetOf(v: number, lock: CoherentLock, fs: number): CoherentTarget | null {
@@ -114,8 +115,8 @@ function targetOf(v: number, lock: CoherentLock, fs: number): CoherentTarget | n
 function leakText(db: number): string {
   if (db === -Infinity) return '—';
   if (!Number.isFinite(db)) return '—';
-  if (db < -300) return '< −300 dBc';
-  return `${db.toFixed(1).replace('-', '−')} dBc`;
+  if (db < -300) return '< -300 dBc';
+  return fmtDb(db, DB_DECIMALS.note, 'dBc');
 }
 
 export default function CoherentSetup({ dataset, signal, setup, result, analysing, onApply, onCancel, onDone }: CoherentSetupProps) {
@@ -319,14 +320,14 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
                 {f0Text !== '' && <span>{t('fft.coh.typed')} </span>}
                 {fit?.ok && f0Text === '' && (
                   <span>
-                    {t('fft.coh.fitted', { crossings: fit.crossings, err: formatSi(fit.stdErrHz, 'Hz', 2) })}
+                    {t('fft.coh.fitted', { crossings: fit.crossings, err: fmtSi(fit.stdErrHz, 'Hz', 3) })}
                     {fit.dropped > 0 && ` ${t('fft.coh.dropped', { dropped: fit.dropped })}`}
                   </span>
                 )}
                 {failReason && (
                   <span className={fft.statusWarn}>
                     {t(`fft.coh.fail.${failReason}`)}
-                    {fallbackOk && ` ${t('fft.coh.fallback', { f0: formatSi(opened.fallbackF0, 'Hz', 4) })}`}
+                    {fallbackOk && ` ${t('fft.coh.fallback', { f0: fmtSi(opened.fallbackF0, 'Hz', 5) })}`}
                   </span>
                 )}
               </div>
@@ -334,11 +335,11 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
             <dl className={styles.facts}>
               <div>
                 <dt>{t('fft.coh.fs')}</dt>
-                <dd>{formatSi(fs, 'S/s', 4)}</dd>
+                <dd>{fmtSi(fs, 'S/s', 5)}</dd>
               </div>
               <div>
                 <dt>{t('fft.coh.available')}</dt>
-                <dd data-testid="fft-coh-available">{available.toLocaleString('en-US').replace(/,/g, ' ')}</dd>
+                <dd data-testid="fft-coh-available">{fmtInt(available)}</dd>
               </div>
             </dl>
           </section>
@@ -484,13 +485,13 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
                         }}
                       >
                         <td>
-                          {s.m}
+                          {fmtInt(s.m)}
                           {inUse && <span className={styles.inUseTag}>{t('fft.coh.inUse')}</span>}
                         </td>
-                        <td>{s.n}</td>
-                        <td>{s.errorCycles.toExponential(1).replace('-', '−')}</td>
-                        <td>{formatSi(s.binWidthHz, 'Hz', 4)}</td>
-                        <td>{formatSi(s.spanS, 's', 4)}</td>
+                        <td>{fmtInt(s.n)}</td>
+                        <td>{fmtSig(s.errorCycles, 2)}</td>
+                        <td>{fmtSi(s.binWidthHz, 'Hz', 5)}</td>
+                        <td>{fmtSi(s.spanS, 's', 5)}</td>
                         <td>{leakText(s.leakageDbc)}</td>
                       </tr>
                     );
@@ -510,7 +511,7 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
               (waitLeft
                 ? `${t('fft.coh.computing')} ${waitLeft}`
                 : leftMs > 1000
-                  ? t('fft.coh.computingLeft', { time: formatSi(leftMs / 1000, 's', 1) })
+                  ? t('fft.coh.computingLeft', { time: fmtSi(leftMs / 1000, 's', 2) })
                   : t('fft.coh.computing'))}
             {showComputing && sharePct !== null && <span data-testid="fft-coh-progress"> · {t('fft.wait.percent', { pct: sharePct })}</span>}
           </div>

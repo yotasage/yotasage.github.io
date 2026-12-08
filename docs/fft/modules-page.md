@@ -119,7 +119,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (12.4; U3c: the `fft-pins` overlay, usePlotMarkers, PlotChips over the canvas; U3b: the cursors' overlay `fft-cursors` under the hover's, the canvas focusable with its keys in its label, `cursors.draw` on each drawn scene; U1c-2b: the headline tiles moved to ResultsList, the
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (12.4; U4a: `data-lines`, the figure's line labels for the
+  harness; U3c: the `fft-pins` overlay, usePlotMarkers, PlotChips over the canvas; U3b: the cursors' overlay `fft-cursors` under the hover's, the canvas focusable with its keys in its label, `cursors.draw` on each drawn scene; U1c-2b: the headline tiles moved to ResultsList, the
   toolbar to PlotToolbar; U2a-3a: the scene; U2b-2, P49: split by concern into the files below): the canvas drawn in a
   layout effect (`drawScene` with the site shade; while a gesture runs its live view), then `hover.refresh()`; the
   `ViewPainter` for the gestures (`paint(limits)` builds and draws a scene outside React and sets `data-drawn`,
@@ -233,7 +234,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `fft-noise-floor`, `fft-win-at-f0` hidden for CZT); on Time `fft-windowed`; on Window Shape | Response
   (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.
 - [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (10.2; U1c-2b): Results in the right pane:
-  `fft-results` (ResultsList and the conditions line `fft-conditions`: dataset, N, fs, window, ENBW), then the
+  `fft-results` (ResultsList and the conditions line `fft-conditions`: dataset, N, fs, window, ENBW; U4a: numbers by
+  lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
   diagnostics C1–C12 `fft-checks`, then the settings link, the results exports (P2: `loadResults()` loads
   lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
   Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory panel at its part; the
@@ -274,10 +276,11 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `theoryPartId(id)`, default `TheoryPanel`.
 - [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U1c-2b: in the dock's
   Window figures tab; 10 tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris
-  (1978) reference: `WindowFiguresProps`, `windowName(kind)`, default `WindowFigures`.
+  (1978) reference: `WindowFiguresProps`, default `WindowFigures` (U4a: numbers by lib/fft/format.ts, locale-free, the
+  window by `windowShortName`; its own `windowName` and the Norwegian decimal comma went).
 - [lazy.tsx](../../components/Fft/lazy.tsx) (2.6, P2): `next/dynamic` parts loaded on first use: CompareDock (U1c-3a),
   TheoryPanel (U1c-3b; `ExamplesGallery` and the info dialog's `KatexSpan` went), Coherent setup, Window figures; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
-- [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText`,
+- [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText` (U4a: format.ts's `fmtBytes`, `fmtCount`),
   `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
   pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).
 

@@ -68,8 +68,9 @@ the part you need here rather than the code.
   plotter's `ShellSpec`: Data & Setup 240–440 px, first 240 (U1c-2a); Results 180–480, first 200 (U1c-2b); both open, dock
   closed; pane ids `fft-left-pane`, `fft-right-pane`, `fft-dock`), U1c-2b's dock tab (`FFT_DOCK_KEY` `ys.fft.dock.v1`
   beside the layout, whose writer keeps only its own fields; `FFT_DOCK_TABS` harmonics, spurs, window, compare (U1c-3a), cursors (U3b); `parseDockTab`,
-  anything else Harmonics; `serializeDockTab`), `groupDigits`, `windowShortName`, `analysisSummary(conditions,
-  tone, t)` ("DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753"); `layout.test.ts`.
+  anything else Harmonics; `serializeDockTab`), `analysisSummary(conditions,
+  tone, t)` ("DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753"; numbers and window name by format.ts since U4a,
+  `groupDigits` and `windowShortName` moved there); `layout.test.ts`.
 - [setupView.ts](../../lib/fft/setupView.ts) (2.2, U1c-2a): `SETUP_SECTIONS` (datasets, signal, record, estimator,
   window, band, conventions, with the reasons for the order), `SetupSectionId`, `SETUP_VIEW_KEY` (`ys.fft.setup.v1`),
   `isSetupSectionId`, `parseSetupView` (anything but `{ "collapsed": [known ids] }` gives none collapsed),

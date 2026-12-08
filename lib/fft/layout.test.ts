@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 import { parseLayout, serializeLayout, sizeAfterKey, DEFAULT_LAYOUT } from '../plotter/shellLayout';
 import type { AnalysisConditions } from './types';
-import { FFT_DOCK_KEY, FFT_DOCK_TABS, FFT_LAYOUT_KEY, FFT_SHELL, analysisSummary, groupDigits, parseDockTab, serializeDockTab, windowShortName } from './layout';
+import { FFT_DOCK_KEY, FFT_DOCK_TABS, FFT_LAYOUT_KEY, FFT_SHELL, analysisSummary, parseDockTab, serializeDockTab } from './layout';
+import { windowShortName } from './format';
 
 const words = (key: string, p: Record<string, string | number> = {}) => `${key}(${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')})`;
 
@@ -59,11 +60,10 @@ describe('analysis summary', () => {
   } as AnalysisConditions;
 
   it('words a DFT, a Welch and a CZT', () => {
-    assert.equal(groupDigits(1048576), '1 048 576');
-    assert.equal(analysisSummary(base, { isCoherent: true, cycles: 1753 }, words), 'DFT · N 1 048 576 · Kaiser β 38 · fft.shell.coherent(m=1753)');
+    assert.equal(analysisSummary(base, { isCoherent: true, cycles: 1753 }, words), 'DFT · N 1 048 576 · Kaiser β 38 · fft.shell.coherent(m=1753)');
     assert.equal(
       analysisSummary({ ...base, estimator: 'welch', transformN: 4096, segments: 7, window: 'hann', kaiserBeta: null }, { isCoherent: false, cycles: 12.34 }, words),
-      'Welch · 7 × 4 096 · Hann · fft.shell.nonCoherent(c=12.3)',
+      'Welch · 7 × 4096 · Hann · fft.shell.nonCoherent(c=12.34)',
     );
     assert.equal(analysisSummary({ ...base, estimator: 'czt', transformN: 512, window: 'hann', kaiserBeta: null }, { isCoherent: false, cycles: NaN }, words), 'CZT · N 512 · Hann');
   });

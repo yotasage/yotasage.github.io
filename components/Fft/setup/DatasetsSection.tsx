@@ -9,6 +9,7 @@ import type { TranslationKey } from '../../../lib/ui/translations';
 import type { ParsedDataset } from '../../../lib/fft/types';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../../lib/fft/data/presets';
 import { OPEN_ACCEPT, type ReadProblem } from '../../../lib/fft/data/open';
+import { fmtInt, fmtParams } from '../../../lib/fft/format';
 import type { ImportFixId } from '../../../lib/waveforms/stream/csv';
 import { selectActivePreset, type FftState } from '../../../lib/fft/state/store';
 import { useFft, useStore } from '../fftStore';
@@ -136,7 +137,7 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
           data-line={p.line ?? ''}
           data-column={p.column ?? ''}
         >
-          <div>{t(`fft.data.err.${p.key}` as TranslationKey, p.params)}</div>
+          <div>{t(`fft.data.err.${p.key}` as TranslationKey, fmtParams(p.params))}</div>
           {p.line !== undefined && p.params.excerpt && <code>{p.params.excerpt}</code>}
           {p.retry && p.fixes.length > 0 && (
             <div className={s.actions}>
@@ -176,7 +177,7 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
                 <button type="button" className={s.datasetName} data-testid="fft-dataset-name" title={ds.name} aria-current={ds.id === activeId ? 'true' : undefined} onClick={() => onSelectDataset(ds.id)}>
                   {ds.name}
                 </button>
-                <span className={s.datasetRows}>{ds.rows.toLocaleString()}</span>
+                <span className={s.datasetRows}>{fmtInt(ds.rows)}</span>
                 {datasets.length > 1 && (
                   <button type="button" className={s.datasetRemove} onClick={() => remove(ds.id)} aria-label={`${t('fft.data.removeFile')} ${ds.name}`}>
                     ×
@@ -187,7 +188,7 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
           </div>
           {active?.readNotes?.map((n, i) => (
             <p key={`${n.key}-${i}`} className={s.hint} data-testid="fft-read-note" data-key={n.key}>
-              {t(`fft.data.note.${n.key}` as TranslationKey, n.params)}
+              {t(`fft.data.note.${n.key}` as TranslationKey, fmtParams(n.params))}
             </p>
           ))}
         </>

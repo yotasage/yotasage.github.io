@@ -1,7 +1,7 @@
 // FFT U1c-2b: the dock's Harmonics table and Spurs tabs (the tables that sat under the Figures of Merit until U1c-1).
 // `show` picks the tab's table; 'both' is the page without a dock (the tables follow Results).
 import type { AnalysisResult } from '../../lib/fft/types';
-import { formatSi } from '../../lib/fft/metrics/analyze';
+import { fmtDb, fmtInt, fmtSi } from '../../lib/fft/format';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
@@ -30,10 +30,10 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
               {result.harmonics.map((h) => (
                 <tr key={h.order}>
                   <td className={styles.mono}>H{h.order}</td>
-                  <td className={styles.mono}>{formatSi(h.idealFreqHz, 'Hz', 4)}</td>
-                  <td className={styles.mono}>{formatSi(h.foldedFreqHz, 'Hz', 4)}</td>
+                  <td className={styles.mono}>{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
+                  <td className={styles.mono}>{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono}>NZ{h.nyquistZone}</td>
-                  <td className={styles.numCell}>{h.dbc.toFixed(2)} dBc</td>
+                  <td className={styles.numCell}>{fmtDb(h.dbc, 2, 'dBc')}</td>
                   <td className={styles.convCell}>{h.overlappedWith ?? '—'}</td>
                 </tr>
               ))}
@@ -60,9 +60,9 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
                 {result.topSpurs.map((s) => (
                   <tr key={`${s.bin}-${s.label}`}>
                     <td className={styles.mono}>{s.label}</td>
-                    <td className={styles.mono}>{formatSi(s.freqHz, 'Hz', 4)}</td>
-                    <td className={styles.mono}>{s.bin}</td>
-                    <td className={styles.numCell}>{s.dbc.toFixed(2)} dBc</td>
+                    <td className={styles.mono}>{fmtSi(s.freqHz, 'Hz', 5)}</td>
+                    <td className={styles.mono}>{fmtInt(s.bin)}</td>
+                    <td className={styles.numCell}>{fmtDb(s.dbc, 2, 'dBc')}</td>
                   </tr>
                 ))}
               </tbody>

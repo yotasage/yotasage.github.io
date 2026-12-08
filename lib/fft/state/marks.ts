@@ -6,7 +6,7 @@
 // `marksLabel` words their undo entries ("Cursor A: 12.300 kHz → 12.500 kHz", "Pin marker at 24.600 kHz").
 
 import type { HistoryLabel } from '../../plotter/history';
-import { formatSi } from '../metrics/report';
+import { fmtSi } from '../format';
 import { DOC_LIMITS, checkBinGrid, cleanText, isId, type BinGrid, type CursorsDoc, type FftDoc, type Marker } from './doc';
 
 export type CursorId = 'a' | 'b';
@@ -163,9 +163,9 @@ export function applyMarkAction(doc: FftDoc, a: MarkAction): FftDoc {
   }
 }
 
-/** A bin's frequency as a label shows it ("12.300 kHz"); "—" when not placed. */
+/** A bin's frequency as a label shows it ("12.3 kHz"); "—" when not placed. */
 export function binText(bin: number | undefined, grid: BinGrid | null): string {
-  return bin === undefined || !grid ? '—' : formatSi(bin * grid.df, 'Hz', 4);
+  return bin === undefined || !grid ? '—' : fmtSi(bin * grid.df, 'Hz', 5);
 }
 
 const CURSOR_NAME: Record<CursorId, string> = { a: 'A', b: 'B' };

@@ -2,7 +2,7 @@
 // a slice (a component re-renders only when its slice changes), the undo labels worded, the Undo and Redo buttons and
 // the open state of a panel kept in the store's ui.
 import { createContext, useCallback, useContext, useEffect, useRef, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
-import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
+import { fmtNumber, fmtParams, windowShortName } from '../../lib/fft/format';
 import type { HistoryLabel } from '../../lib/fft/state/history';
 import { selectRedoLabel, selectUndoLabel, type FftAction, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
@@ -58,11 +58,10 @@ function valueText(field: string, v: string | number | undefined, t: TFunc): str
   if ((field === 'window' || field === 'windowCompare') && typeof v === 'string') {
     const [kind, ...rest] = v.split(' ');
     if (kind === 'auto') return 'Auto';
-    const label = WINDOW_CATALOGUE.find((w) => w.id === kind)?.label ?? kind;
-    // "Kaiser (β)" with its value reads "Kaiser β 14".
-    return [rest.length ? label.replace(/\s*\([^)]*\)$/, '') : label, ...rest].join(' ');
+    // The window's one name (P7); "kaiser β 14" reads "Kaiser β 14".
+    return [windowShortName(kind, null), ...rest].join(' ');
   }
-  return String(v);
+  return typeof v === 'number' ? fmtNumber(v) : v;
 }
 
 /** An undo entry's label in the page's language ("Window: Hann → Kaiser β 14"). */
@@ -72,8 +71,8 @@ export function undoText(label: HistoryLabel, t: TFunc): string {
   if (/^fft\.undo\.(setup|signal|plot)$/.test(label.key)) {
     return t(label.key, { field: fieldText(field, t), from: valueText(field, p.from, t), to: valueText(field, p.to, t) });
   }
-  if (/^fft\.undo\.(setup|signal|plot)Many$/.test(label.key)) return t(label.key, { count: p.count ?? 0, field: fieldText(field, t) });
-  return hasTranslationKey(label.key) ? t(label.key, p) : t('fft.undo.edit');
+  if (/^fft\.undo\.(setup|signal|plot)Many$/.test(label.key)) return t(label.key, { count: fmtNumber(Number(p.count ?? 0)), field: fieldText(field, t) });
+  return hasTranslationKey(label.key) ? t(label.key, fmtParams(p)) : t('fft.undo.edit');
 }
 
 /** Whether Ctrl+Z belongs to the focused element (a field the keyboard types into keeps its own text undo). */

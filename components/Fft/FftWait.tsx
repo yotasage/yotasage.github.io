@@ -9,6 +9,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { fftWaits } from '../../lib/fft/waits';
+import { fmtBytes, fmtCount } from '../../lib/fft/format';
 import { shownWaits, SHOW_AFTER_MS, type Wait, type WaitCount, type WaitProgress, type WaitWhat } from '../../lib/waits/registry';
 import { estimateTimeLeft } from '../../lib/waits/timeLeft';
 import styles from '../../styles/Fft.module.css';
@@ -23,18 +24,11 @@ export function useFftWaits(): readonly Wait[] {
   return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
 }
 
-/** Bytes as kB, MB or GB with three figures ("40.0 MB"). */
-export function bytesText(n: number): string {
-  if (n < 1e3) return `${Math.round(n)} B`;
-  const [v, u] = n < 1e6 ? [n / 1e3, 'kB'] : n < 1e9 ? [n / 1e6, 'MB'] : [n / 1e9, 'GB'];
-  return `${v.toFixed(v < 10 ? 1 : 0)} ${u}`;
-}
+/** Bytes as kB, MB or GB with three figures ("40 MB"). */
+export const bytesText = fmtBytes;
 
-/** A count in words: "4 800" (a narrow space between thousands), "2.10 M" from 1 M on. */
-export function countText(n: number): string {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(n < 1e7 ? 2 : 1)} M`;
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
-}
+/** A count in words: "4800", "12 800", "2.1 M" from 1 M on. */
+export const countText = fmtCount;
 
 /** What a wait is doing, without the ending "…". */
 export function fftWaitText(t: TFunc, w: WaitWhat): string {

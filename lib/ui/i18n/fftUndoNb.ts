@@ -78,7 +78,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.undo.f.theme': 'Plottema',
   'fft.undo.f.showMarkers': 'Markører',
   'fft.undo.f.showIdealFloor': 'Ideelt gulv',
-  'fft.undo.f.showNoiseFloor': 'Støygulv',
+  'fft.undo.f.showNoiseFloor': 'Snittgulv',
   'fft.undo.f.windowView': 'Vindusvisning',
   'fft.undo.f.windowCompare': 'Sammenlign med',
   'fft.undo.f.windowed': 'Med vindu',

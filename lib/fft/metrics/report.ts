@@ -1,4 +1,4 @@
-// Diagnostic checks C1–C12 and the SI formatter. Each check carries its parameters and, where one setting fixes what
+// Diagnostic checks C1–C12 (numbers in their parameters by lib/fft/format.ts). Each check carries its parameters and, where one setting fixes what
 // it found, that setting as an action id (CheckAction) the page can offer as a button. C1 and C10 follow D7 and the
 // leakage-limited rule of docs/fft/notes-A2a.md §3–§4; the figures of merit are built in metricsList.ts.
 
@@ -16,38 +16,7 @@ import type {
   WindowMetrics,
   WindowReason,
 } from '../types';
-
-/** Formats a frequency or physical quantity cleanly with SI prefix. */
-export function formatSi(value: number, unit: string, digits = 3): string {
-  if (!Number.isFinite(value)) return '—';
-  const abs = Math.abs(value);
-  if (abs === 0) return `0 ${unit}`.trim();
-  const prefixes: Array<[number, string]> = [
-    [1e12, 'T'],
-    [1e9, 'G'],
-    [1e6, 'M'],
-    [1e3, 'k'],
-    [1, ''],
-    [1e-3, 'm'],
-    [1e-6, 'µ'],
-    [1e-9, 'n'],
-    [1e-12, 'p'],
-    [1e-15, 'f'],
-  ];
-  for (const [scale, sym] of prefixes) {
-    if (abs >= scale) {
-      const scaled = value / scale;
-      const fixed =
-        Math.abs(scaled) >= 100
-          ? scaled.toFixed(Math.max(0, digits - 2))
-          : Math.abs(scaled) >= 10
-            ? scaled.toFixed(Math.max(1, digits - 1))
-            : scaled.toFixed(digits);
-      return `${fixed} ${sym}${unit}`.trim();
-    }
-  }
-  return `${value.toExponential(2)} ${unit}`.trim();
-}
+import { fmtSi, fmtSig } from '../format';
 
 export interface ChecksInput {
   tone: ToneInfo;
@@ -134,17 +103,17 @@ export function buildDiagnosticsChecks(p: ChecksInput): CheckResult[] {
     checks.push({
       id: 'C4',
       level: margin < 20 ? 'warn' : 'info',
-      params: { method: p.resampleReport.method, errDb: r1(p.resampleReport.errorBoundDbBelowSig), fs: formatSi(p.fs, 'Hz', 3) },
+      params: { method: p.resampleReport.method, errDb: r1(p.resampleReport.errorBoundDbBelowSig), fs: fmtSi(p.fs, 'Hz', 4) },
       action: 'resample',
     });
     // A3 (E26): the byte budget cut the resampled record (C14); D14: an anti-alias low-pass ran first (C15).
     const rr = p.resampleReport;
     if (rr.wantedSamples !== undefined && rr.wantedSamples > rr.resampledSamples) {
-      checks.push({ id: 'C14', level: 'warn', name: 'resample-cut', params: { kept: rr.resampledSamples, wanted: rr.wantedSamples, fs: formatSi(rr.targetFs, 'Hz', 3) }, action: 'resample' });
+      checks.push({ id: 'C14', level: 'warn', name: 'resample-cut', params: { kept: rr.resampledSamples, wanted: rr.wantedSamples, fs: fmtSi(rr.targetFs, 'Hz', 4) }, action: 'resample' });
     }
     if (rr.antiAlias) {
       const aa = rr.antiAlias;
-      checks.push({ id: 'C15', level: 'info', name: 'resample-filtered', params: { fs: formatSi(rr.targetFs, 'Hz', 3), pass: formatSi(aa.passHz, 'Hz', 3), stop: formatSi(aa.stopHz, 'Hz', 3), atten: aa.attenDb, taps: aa.taps } });
+      checks.push({ id: 'C15', level: 'info', name: 'resample-filtered', params: { fs: fmtSi(rr.targetFs, 'Hz', 4), pass: fmtSi(aa.passHz, 'Hz', 4), stop: fmtSi(aa.stopHz, 'Hz', 4), atten: aa.attenDb, taps: aa.taps } });
     }
   }
   if (p.harmonicOverlapCount > 0) {
@@ -153,10 +122,10 @@ export function buildDiagnosticsChecks(p: ChecksInput): CheckResult[] {
   }
   if (Math.abs(p.mean) > p.peakAmp && p.peakAmp > 0) {
     const u = p.unit === 'none' ? '' : p.unit;
-    checks.push({ id: 'C6', level: 'info', params: { dc: formatSi(p.mean, u, 3), amp: formatSi(p.peakAmp, u, 3) } });
+    checks.push({ id: 'C6', level: 'info', params: { dc: fmtSi(p.mean, u, 4), amp: fmtSi(p.peakAmp, u, 4) } });
   }
   if (p.parsevalRelError > 1e-9) {
-    checks.push({ id: 'C7', level: 'error', params: { relErr: p.parsevalRelError.toExponential(2) } });
+    checks.push({ id: 'C7', level: 'error', params: { relErr: fmtSig(p.parsevalRelError, 3) } });
   }
   const peakAboveFloorDb = p.tone.dbv - p.spectrum.meanNoiseBinDbv;
   const secondSpurClose = !p.setup.twoToneMode && p.worstSpur !== null && p.worstSpur.dbc > -3;

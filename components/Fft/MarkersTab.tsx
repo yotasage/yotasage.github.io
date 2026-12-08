@@ -11,7 +11,7 @@ import { marksOn } from '../../lib/fft/state/marks';
 import { selectPlot, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { plotLevel } from '../../lib/fft/dsp/spectrum';
-import { formatSi } from '../../lib/fft/metrics/report';
+import { fmtDb, fmtFreqAt } from '../../lib/fft/format';
 import { spectrumYMeta, type AxisWords } from '../../lib/fft/plot/spectrumY';
 import { useI18n } from '../../lib/ui/i18n';
 import type { DockHost } from './dock';
@@ -25,12 +25,8 @@ import r from '../../styles/FftPanels.module.css';
 const selectMarkers = (s: FftState) => s.history.present.markers;
 const selectGrid = (s: FftState) => s.history.present.binGrid;
 
-/** Enough significant figures to tell neighbouring bins apart (at least five, as the Cursors tab). */
-function fText(f: number, df: number): string {
-  const digits = Math.max(5, Math.min(9, Math.ceil(Math.log10(Math.max(Math.abs(f), df) / df)) + 1));
-  return formatSi(f, 'Hz', digits);
-}
-const dB = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—');
+const fText = fmtFreqAt;
+const dB = (x: number, d = 2) => fmtDb(x, d, '');
 
 interface Row {
   id: string;

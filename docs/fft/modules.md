@@ -37,6 +37,16 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   clamp; rms, mean density, SNR), `measureCursors`, `peaksOf` (cached per power array: claimed runs give their top,
   other bins local maxima, all above `spurFactor·perBin`), `PeakDirection`, `findPeak` (top in a range, next lower,
   next higher).
+- [format.ts](../../lib/fft/format.ts) (8.0, U4a, [notes-U4a.md](notes-U4a.md) §2): the one number formatter every
+  shown number goes through (P19) and the windows' one name (P7): `NONE` ("—"), `DB_DECIMALS` (level 2, note 1),
+  `GROUP` (thin space U+2009, as the plotter's counts), `FIGURE_GROUP` (plain space, for the figure's text),
+  `takesPrefix`, `fmtSig` (significant figures, no padded zeros, an exponent beyond 1e-4…1e9), `fmtSi` (SI prefix and
+  significant figures; a rounding that reaches 1000 moves up a prefix; the dB family by `fmtDb`, no prefix on %, bits,
+  bins or squared units), `fmtDb` (fixed decimals by kind), `fmtPct`, `fmtInt` (grouped from five digits on), `fmtFixed`,
+  `fmtNumber`, `fmtParams` (a sentence's numbers), `fmtField` (a field's text), `fmtBytes`, `fmtCount`, `fmtCycles`
+  (whole when coherent, else six figures), `fmtFreqAt` (enough figures to tell bins apart), `fmtBins`,
+  `windowShortName` (moved from layout.ts). Locale-free. Data exports (CSV, JSON) do not use it. Test
+  `format.test.ts`.
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to
@@ -110,7 +120,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 
 `runAnalysis` split by stage in A2b-1 (E43; architecture.md §8, kept in `metrics/` so the importers stay):
 
-- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (12.9): `formatSi`, `MAX_FFT_N` (re-exports),
+- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (12.9): `MAX_FFT_N` (re-export; `formatSi` gone in U4a, format.ts),
   `DEFAULT_CONVENTIONS` (noise fill on, D9), `createDefaultSetup`, `AnalysisInput`, `runAnalysis(input)` (the stages
   below in order, entering analysisPlan.ts' phases; the result adds `conditions`, `sineFit`, `leakage`, `noise`, and its
   `setup.windowParams` are the ones used, Auto's Kaiser β included; `timeGrid` and `resampled` given when the record is
@@ -129,7 +139,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   `leftOut`, `bins`, SpurInfo with `bins`, `peakBinDbc`, BinSets, the noise mask, LeakageLimit, NoiseAccount).
 - [metrics/twoTone.ts](../../lib/fft/metrics/twoTone.ts) (4.5): `twoToneStage` (second tone, IMD2, IMD3, OIP3, IIP3 by
   region power), `interleaveStage` (offset and gain/timing spurs by region power, notes-A2a §8).
-- [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `formatSi`, `ChecksInput`, `buildDiagnosticsChecks`
+- [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `ChecksInput`, `buildDiagnosticsChecks` (numbers in params by format.ts; `formatSi` replaced by `fmtSi` in U4a)
   (C1–C12, C14 resampled record cut, C15 anti-alias filter; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).
 - [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (14.7): `MetricsListInput`, `buildMetricsList` (the
@@ -153,7 +163,7 @@ U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X
 U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' figure writers) and its check
 `figureParity.ts` ([notes-U2a-3b.md](notes-U2a-3b.md)).
 
-- [plot/spectrumY.ts](../../lib/fft/plot/spectrumY.ts) (3.8, A2b-2): `AxisWords`, `SpectrumY`, `windowName`,
+- [plot/spectrumY.ts](../../lib/fft/plot/spectrumY.ts) (3.8, A2b-2): `AxisWords`, `SpectrumY`, `windowName` (U4a: format.ts's `windowShortName` with Kaiser's β, used by every title, label, the Results sub-line and the conditions line),
   `spectrumYMeta` (P1b: the label and unit alone), `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
   noise scale and its axis label from the `fft.plot.y*` keys (notes-A2a §6; English without a translator). Test
   `spectrumY.test.ts` (scales, words, the scale's sanitising, CZT units, points and the fs/2 cut).

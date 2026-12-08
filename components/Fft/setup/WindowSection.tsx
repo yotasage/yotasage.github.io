@@ -4,7 +4,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult, WindowKind } from '../../../lib/fft/types';
 import { WINDOW_CATALOGUE } from '../../../lib/dsp/windows';
 import { CHEBYSHEV_DB, GAUSSIAN_SIGMA, KAISER_BETA, TUKEY_ALPHA } from '../../../lib/dsp/limits';
-import { windowShortName } from '../../../lib/fft/layout';
+import { fmtField, windowShortName } from '../../../lib/fft/format';
 import { selectSetup } from '../../../lib/fft/state/store';
 import PlSelect, { type PlOption } from '../../Plotter/PlSelect';
 import { useFft } from '../fftStore';
@@ -53,7 +53,7 @@ export default function WindowSection({ result }: { result: AnalysisResult | nul
       </Row>
       {setup.window === 'kaiser' && (
         <Slider id="fft-kaiser-beta" label={t('fft.setup.kaiserBeta')} value={p.kaiserBeta} min={KAISER_BETA.min} max={KAISER_BETA.max} step={0.5}
-          text={p.kaiserBeta.toFixed(1)} onChange={(v) => patchWin({ kaiserBeta: v })} />
+          text={fmtField(p.kaiserBeta)} onChange={(v) => patchWin({ kaiserBeta: v })} />
       )}
       {setup.window === 'chebyshev' && (
         <Slider id="fft-cheb-db" label={t('fft.setup.chebDb')} value={p.chebyshevDb} min={CHEBYSHEV_DB.min} max={CHEBYSHEV_DB.max} step={5}
@@ -61,11 +61,11 @@ export default function WindowSection({ result }: { result: AnalysisResult | nul
       )}
       {setup.window === 'gaussian' && (
         <Slider id="fft-gauss-sigma" label={t('fft.setup.gaussSigma')} value={p.gaussianSigma} min={GAUSSIAN_SIGMA.min} max={GAUSSIAN_SIGMA.max} step={0.05}
-          text={p.gaussianSigma.toFixed(2)} onChange={(v) => patchWin({ gaussianSigma: v })} />
+          text={fmtField(p.gaussianSigma)} onChange={(v) => patchWin({ gaussianSigma: v })} />
       )}
       {setup.window === 'tukey' && (
         <Slider id="fft-tukey-alpha" label={t('fft.setup.tukeyAlpha')} value={p.tukeyAlpha} min={TUKEY_ALPHA.min} max={TUKEY_ALPHA.max} step={0.05}
-          text={p.tukeyAlpha.toFixed(2)} onChange={(v) => patchWin({ tukeyAlpha: v })} />
+          text={fmtField(p.tukeyAlpha)} onChange={(v) => patchWin({ tukeyAlpha: v })} />
       )}
     </SetupSection>
   );

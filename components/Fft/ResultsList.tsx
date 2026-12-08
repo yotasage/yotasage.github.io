@@ -4,7 +4,8 @@
 // a label wraps at its spaces, a value that does not fit beside it goes under it, nothing is cut.
 import type { ReactNode } from 'react';
 import type { AnalysisResult } from '../../lib/fft/types';
-import { formatSi } from '../../lib/fft/metrics/analyze';
+import { fmtCycles, fmtSi } from '../../lib/fft/format';
+import { windowName } from '../../lib/fft/plot/spectrumY';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
@@ -56,20 +57,20 @@ export default function ResultsList({ result, onInfo, onOpenCoherent }: ResultsL
   };
   const sfdr = byId.get('M-SFDR');
   const coherenceText = result.tone.isCoherent
-    ? `${t('fft.kpi.coherent')} · M=${Math.round(result.tone.cycles)}`
-    : `${t('fft.kpi.nonCoherent')} · ${result.tone.cycles.toFixed(1)} cyc`;
+    ? `${t('fft.kpi.coherent')} · M=${fmtCycles(result.tone.cycles, true)}`
+    : `${t('fft.kpi.nonCoherent')} · ${fmtCycles(result.tone.cycles, false)} cyc`;
   const cohCls = result.tone.isCoherent ? styles.statusGood : styles.statusWarn;
 
   return (
     <div className={r.section} data-testid="fft-results-list">
       <h3 className={r.secHead}>{t('fft.results.headline')}</h3>
       <ul className={r.list} aria-label={t('fft.results.headline')}>
-        {head('M-SNDR', 'SNDR / SINAD', result.resolvedWindow)}
+        {head('M-SNDR', 'SNDR / SINAD', windowName(result))}
         {head('M-ENOB', 'ENOB', byId.get('M-ENOB')?.convention)}
-        {head('M-SFDR', 'SFDR', result.worstSpur ? `${result.worstSpur.label} @ ${formatSi(result.worstSpur.freqHz, 'Hz', 3)}` : sfdr?.secondary)}
+        {head('M-SFDR', 'SFDR', result.worstSpur ? `${result.worstSpur.label} @ ${fmtSi(result.worstSpur.freqHz, 'Hz', 4)}` : sfdr?.secondary)}
         {head('M-THD', 'THD', byId.get('M-THD')?.secondary)}
         {head('M-SNR', 'SNR', byId.get('M-SNR')?.convention)}
-        <Row id="head-f0" label="Fundamental f₀" value={formatSi(result.tone.refinedFreqHz, 'Hz', 4)}>
+        <Row id="head-f0" label="Fundamental f₀" value={fmtSi(result.tone.refinedFreqHz, 'Hz', 5)}>
           {onOpenCoherent ? (
             <button
               type="button"

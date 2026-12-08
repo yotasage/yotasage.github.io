@@ -6,19 +6,14 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
 import { parseSiNumber } from '../../../lib/fft/state/settings';
+import { fmtField, fmtNumber } from '../../../lib/fft/format';
 import s from '../../../styles/FftSetup.module.css';
 
 /** A number as the field shows it when not being edited: plain digits the parser and Number() both read. */
-export function plain(v: number | null): string {
-  if (v === null || !Number.isFinite(v)) return '';
-  return String(Number(v.toPrecision(12)));
-}
+export const plain = fmtField;
 
-/** A number in a message: grouped digits for integers, six significant digits otherwise. */
-export function shown(v: number): string {
-  if (Number.isInteger(v) && Math.abs(v) < 1e15) return v.toLocaleString('en-US').replace(/,/g, ' ');
-  return String(Number(v.toPrecision(6)));
-}
+/** A number in a message: grouped digits for integers, six significant figures otherwise. */
+export const shown = (v: number): string => fmtNumber(v, 6);
 
 export const by1 = (v: number, dir: 1 | -1) => v + dir;
 export const byPow2 = (v: number, dir: 1 | -1) => (dir > 0 ? Math.max(16, 2 ** Math.floor(Math.log2(v) + 1)) : 2 ** Math.ceil(Math.log2(v) - 1));

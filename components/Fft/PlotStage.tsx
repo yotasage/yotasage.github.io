@@ -185,6 +185,7 @@ export default function PlotStage(props: PlotStageProps) {
           data-xlim={scene?.figure.xLim ? `${scene.figure.xLim[0]},${scene.figure.xLim[1]}` : ''}
           data-tool={pv.tool}
           data-title={scene?.figure.title ?? ''}
+          data-lines={scene ? scene.figure.refLines.map((l) => l.label).join('|') : ''}
           data-area={scene ? `${scene.sub.x},${scene.sub.y},${scene.sub.width},${scene.sub.height}` : ''}
           data-xdomain={scene ? `${scene.layout.xDomain.min},${scene.layout.xDomain.max}` : ''}
           data-xlabel={scene ? (scene.sub.xLabel ?? scene.layout.xLabel) : ''}

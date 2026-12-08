@@ -11,7 +11,7 @@ import { shownColor } from '../../plotter/traceStyle';
 import { BADGE_FONT, BADGE_H, inkOn, spreadAlong, type Badge } from '../../plotter/render/badges';
 
 export { BADGE_FONT, BADGE_H } from '../../plotter/render/badges';
-import { formatSi } from '../metrics/report';
+import { fmtSi, fmtSig } from '../format';
 import type { AnalysisResult } from '../types';
 import type { FftView, FigureWords } from './figureParts';
 import { spectrumYMeta } from './spectrumY';
@@ -156,13 +156,11 @@ export function sceneHover(scene: FftScene, result: AnalysisResult, view: FftVie
 }
 
 /** The X as the readout and the badge show it: Hz and s with SI prefixes, else five significant figures. */
-export const hoverXText = (h: SceneHover): string => (h.xUnit === 'Hz' || h.xUnit === 's' ? formatSi(h.x, h.xUnit, 5) : h.x.toPrecision(5));
+export const hoverXText = (h: SceneHover): string => (h.xUnit === 'Hz' || h.xUnit === 's' ? fmtSi(h.x, h.xUnit, 6) : fmtSig(h.x, 5));
 
 /** The Y as the badge shows it: levels in dB with two decimals, other units with SI prefixes. */
 export function hoverYText(h: SceneHover): string {
-  if (!Number.isFinite(h.y)) return '—';
-  if (/^dB/.test(h.yUnit)) return `${h.y.toFixed(2)} ${h.yUnit}`;
-  return h.yUnit ? formatSi(h.y, h.yUnit, 4) : h.y.toPrecision(4);
+  return h.yUnit ? fmtSi(h.y, h.yUnit, 5) : fmtSig(h.y, 4);
 }
 
 /**

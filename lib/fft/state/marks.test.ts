@@ -109,27 +109,27 @@ describe('cursors and markers in the store (U3a)', () => {
     const g = { df: 100, bins: 1001 };
     let s = createFftState();
     s = reduceFft(s, { type: 'cursor', which: 'a', bin: 123, grid: g });
-    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.cursor', params: { cursor: 'A', from: '—', to: '12.300 kHz' } });
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.cursor', params: { cursor: 'A', from: '—', to: '12.3 kHz' } });
     s = reduceFft(s, { type: 'begin' });
     for (const k of [124, 126, 125]) s = reduceFft(s, { type: 'cursor', which: 'a', bin: k, grid: g });
     s = reduceFft(s, { type: 'commit' });
     assert.equal(s.history.past.length, 2, 'the drag is one entry');
-    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.cursor', params: { cursor: 'A', from: '12.300 kHz', to: '12.500 kHz' } });
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.cursor', params: { cursor: 'A', from: '12.3 kHz', to: '12.5 kHz' } });
     s = reduceFft(s, { type: 'cursor', which: 'b', bin: 300, grid: g });
     assert.deepEqual(s.history.present.cursors, { a: 125, b: 300, active: 'b' });
     s = reduceFft(s, { type: 'activeCursor', which: 'a' });
     assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.cursorActive', params: { from: 'B', to: 'A' } });
     s = reduceFft(s, { type: 'pinMarker', bin: 246, grid: g });
-    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.markerPin', params: { f: '24.600 kHz' } });
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.markerPin', params: { f: '24.6 kHz' } });
     const id = s.history.present.markers[0].id;
     assert.equal(id, 'm1');
     s = reduceFft(s, { type: 'renameMarker', id, name: 'spur' });
-    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.markerRename', params: { f: '24.600 kHz', from: '—', to: 'spur' } });
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.markerRename', params: { f: '24.6 kHz', from: '—', to: 'spur' } });
     const n = s.history.past.length;
     assert.equal(reduceFft(s, { type: 'renameMarker', id, name: 'spur' }), s, 'the same name is no entry');
     assert.equal(reduceFft(s, { type: 'pinMarker', bin: 246, grid: g }), s, 'a second marker on the same bin is none');
     s = reduceFft(s, { type: 'removeMarker', id });
-    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.markerRemove', params: { f: '24.600 kHz', name: 'spur' } });
+    assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.markerRemove', params: { f: '24.6 kHz', name: 'spur' } });
     assert.equal(s.history.past.length, n + 1);
     for (const bad of [
       { type: 'cursor', which: 'a', bin: 1001, grid: g },
