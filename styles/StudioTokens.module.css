@@ -1,0 +1,132 @@
+/*
+ * The studio tools' design tokens (docs/plotter/design.md §2, D14; docs/fft/design.md §2, D16): the plotter, the FFT &
+ * Spectrum Analyzer and the INL & DNL analyser read one set of `--pl-*` tokens, defined once here on the tool's root
+ * element (`.studioRoot`; the plotter's page sets it through the `.plotterRoot` shim in PlotterTokens.module.css, the
+ * FFT page directly). Every studio style uses these tokens: no `--ds-*` and no raw colour values anywhere else in the
+ * studios' CSS (checked by scripts/harness/plotter/check-tokens.mjs, run by `npm run check:repo` and the plotter
+ * harness's `npm run check`). Moved here from PlotterTokens.module.css in FFT step U1c-1 with every name and value kept.
+ *
+ * The colour, surface, radius and font tokens follow the site's theme choice (Light, Dark, High Contrast, system)
+ * through the site's own `--ds-*` values (so each page's own accent, set by useDesignSystemPage, comes through
+ * `--pl-accent`), and the fixed colours keep the values the plotter's CSS had. The density, type and motion tokens are
+ * the design's values, for the shells and the panels.
+ */
+
+.studioRoot {
+  /* Surfaces and lines, from the site's theme. */
+  --pl-bg: var(--ds-bg);
+  --pl-panel: var(--ds-surface-solid);
+  --pl-panel-raised: var(--ds-surface-elevated);
+  --pl-well: var(--ds-well);
+  --pl-well-hover: var(--ds-well-hover);
+  --pl-line: var(--ds-border);
+  --pl-line-strong: var(--ds-border-strong);
+
+  /* Ink. */
+  --pl-ink: var(--ds-ink);
+  --pl-ink-2: var(--ds-ink-2);
+  --pl-ink-3: var(--ds-ink-3);
+
+  /* Accent (the plotter's green, set as the page accent by useDesignSystemPage) and states. */
+  --pl-accent: var(--ds-accent);
+  --pl-accent-soft: var(--ds-accent-soft);
+  --pl-accent-ink: var(--ds-accent-ink);
+  --pl-focus: var(--ds-accent);
+  --pl-good: var(--ds-good);
+  --pl-good-soft: var(--ds-good-soft);
+  --pl-warn: var(--ds-warn);
+  --pl-warn-soft: var(--ds-warn-soft);
+  --pl-bad: var(--ds-bad);
+  --pl-bad-soft: var(--ds-bad-soft);
+
+  /* The plot's own surface (the figure theme can override it, D20; the canvas is drawn by lib/plotter). */
+  --pl-canvas: var(--ds-surface-solid);
+  --pl-canvas-grid: var(--ds-border);
+
+  /* Fixed colours, the same in every theme (as the plotter's CSS had them before U1a). */
+  --pl-green: #059669;
+  --pl-green-soft: rgba(16, 185, 129, 0.16);
+  --pl-green-line: rgba(16, 185, 129, 0.45);
+  --pl-green-wash: rgba(16, 185, 129, 0.11);
+  --pl-drop: rgba(5, 150, 105, 0.16);
+  --pl-danger: #dc2626;
+  --pl-danger-soft: rgba(220, 38, 38, 0.13);
+  --pl-danger-line: rgba(220, 38, 38, 0.4);
+  --pl-on-accent: #ffffff;
+  --pl-glass: rgba(255, 255, 255, 0.8);
+  --pl-hud-bg: rgba(15, 23, 42, 0.86);
+  --pl-toast-bg: rgba(15, 23, 42, 0.92);
+  --pl-toast-warn-bg: rgba(180, 83, 9, 0.94);
+  --pl-hud-ink: #f8fafc;
+  --pl-hud-line: rgba(255, 255, 255, 0.14);
+  --pl-scrim: rgba(15, 23, 42, 0.56);
+  --pl-scrim-soft: rgba(15, 23, 42, 0.48);
+  /* The FFT tool's Coherent setup sits over a faint scrim, the page still readable under it. */
+  --pl-scrim-faint: rgba(0, 0, 0, 0.16);
+  /* The minimap's scrim outside the view and the view's own wash (F20, U4b): in dark themes the scrim darkens and the
+     view lightens, so shaded and unshaded differ by at least 1.5:1 in every theme (judged by the harness). */
+  --pl-minimap-shade: light-dark(rgba(15, 23, 42, 0.22), rgba(0, 0, 0, 0.62));
+  --pl-minimap-window: light-dark(rgba(16, 185, 129, 0.11), rgba(255, 255, 255, 0.17));
+  --pl-checker: rgba(128, 128, 128, 0.16);
+  --pl-swatch-line: rgba(128, 128, 128, 0.35);
+  --pl-swatch-cell-line: rgba(0, 0, 0, 0.16);
+
+  /* Shadows. */
+  --pl-shadow-card: var(--ds-shadow-card);
+  --pl-shadow-tab: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --pl-shadow-handle: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --pl-shadow-accent: 0 1px 4px rgba(5, 150, 105, 0.3);
+  --pl-shadow-hud: 0 4px 12px rgba(0, 0, 0, 0.18);
+  --pl-shadow-float: 0 6px 18px rgba(0, 0, 0, 0.18);
+  --pl-shadow-preview: 0 4px 16px rgba(0, 0, 0, 0.14);
+  --pl-shadow-pop: 0 12px 30px rgba(0, 0, 0, 0.24);
+  --pl-shadow-lift: 0 12px 28px rgba(0, 0, 0, 0.24);
+  --pl-shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.34);
+
+  /* Shape and type. */
+  --pl-radius-s: var(--ds-radius-sm);
+  --pl-radius-ctrl: var(--ds-radius-ctrl);
+  --pl-radius-pop: var(--ds-radius-card);
+  --pl-font: var(--ds-font-ui);
+  --pl-mono: var(--ds-font-mono);
+
+  /* Density, type and motion (design.md §2; for the shell and the panels' restyle). */
+  --pl-ctrl-h: 28px;
+  --pl-space-1: 4px;
+  --pl-space-2: 8px;
+  --pl-space-3: 12px;
+  --pl-space-4: 16px;
+  --pl-text-s: 11px;
+  --pl-text-s-line: 16px;
+  --pl-text-m: 12.5px;
+  --pl-text-m-line: 18px;
+  --pl-text-head: 12px;
+  --pl-panel-head-h: 32px;
+  --pl-toolbar-h: 40px;
+  --pl-status-h: 24px;
+  --pl-titlebar-h: 36px;
+  --pl-icon: 16px;
+  --pl-ease: cubic-bezier(0.2, 0, 0, 1);
+  --pl-dur-fast: 80ms;
+  --pl-dur: 150ms;
+  --pl-dur-slow: 220ms;
+}
+
+/* The quiet ink (U6a): the site's ink-3 is under 4.5:1 on the plotter's hovered menu rows and tinted cards (light
+   #64748b on #e4eaf4: 3.9:1) and on its dark panels (#71717a on #131316: 3.8:1), so the plotter's is a step darker in
+   Light and lighter in Dark, still apart from ink-2. High Contrast keeps the site's (#d4d4d4). The page's script always
+   sets data-ds-theme (pages/_document.tsx). */
+:global(html[data-ds-theme='light']) .studioRoot {
+  --pl-ink-3: #526075;
+}
+:global(html[data-ds-theme='dark']) .studioRoot {
+  --pl-ink-3: #96969f;
+}
+/* Reduced motion (design.md §8): every duration is 0, also for the view animation, which reads --pl-dur. */
+@media (prefers-reduced-motion: reduce) {
+  .studioRoot {
+    --pl-dur-fast: 0ms;
+    --pl-dur: 0ms;
+    --pl-dur-slow: 0ms;
+  }
+}

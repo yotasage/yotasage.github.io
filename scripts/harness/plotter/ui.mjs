@@ -71,9 +71,11 @@ const CONSOLE_ALLOW = [];
 // (O1d-1: Send to FFT's samples for a new tab, lib/waveforms/handoffStore.ts); sessionStorage `ys.plotter.sendFft.v1`
 // (O1b: Send to FFT's range). The site's own keys start `site.` (theme, language, mode,
 // recent and pinned tools) or `ds.` (wide view, math scale).
-const LOCAL_OK = /^(ys\.plotter\.|ys_plotter_|site\.|ds\.)/;
+// The FFT tool's own keys (docs/fft/security.md: `ys.fft.*` in localStorage, IndexedDB `ys-fft`) appear when Send to
+// FFT opens its page in the same browser context (FFT U1b's session, U1c-1's layout).
+const LOCAL_OK = /^(ys\.plotter\.|ys_plotter_|ys\.fft\.|site\.|ds\.)/;
 const SESSION_OK = /^ys\.plotter\./;
-const IDB_OK = /^(yotasage_plotter_studio_v1|ys_fft_handoff_v1)$/;
+const IDB_OK = /^(yotasage_plotter_studio_v1|ys_fft_handoff_v1|ys-fft)$/;
 
 const t0 = performance.now();
 const site = await startSite(process.argv[2]);

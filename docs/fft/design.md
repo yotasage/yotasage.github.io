@@ -16,8 +16,8 @@ The FFT tool takes the plotter's studio design language (D16, Q3): read the plot
 
 ## 2. Tokens
 
-The plotter's `--pl-*` tokens (`styles/PlotterTokens.module.css`), moved to a shared module (for example
-`styles/StudioTokens.module.css`, names kept) in U1c, so both tools read one set. The plot follows the site theme
+The plotter's `--pl-*` tokens, moved to the shared `styles/StudioTokens.module.css` (`.studioRoot`, names and values kept;
+`PlotterTokens.module.css` is a shim) in U1c-1, so both tools read one set. The plot follows the site theme
 (Light, Dark, High Contrast) with the plotter's palettes (Okabe–Ito, HC); the matplotlib looks (MPL Default, Grid,
 Dark) become export presets, not page themes (P11).
 

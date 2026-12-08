@@ -20,12 +20,20 @@ import styles from '../../styles/Fft.module.css';
 import coh from '../../styles/FftCoherent.module.css';
 import win from '../../styles/FftWindow.module.css';
 import { WindowFigures } from './lazy';
+import { into } from './portal';
 
 /** The figure writers (and fflate) load at the first save (P2); TS2835 as in ./lazy.tsx. */
 // @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
 const loadExporters = () => import('../../lib/fft/plot/exporters') as Promise<typeof Exporters>;
 
 export type WindowViewId = 'shape' | 'response';
+
+export interface PlotHosts {
+  toolbar: HTMLElement | null;
+  kpi: HTMLElement | null;
+  readout: HTMLElement | null;
+  exports: HTMLElement | null;
+}
 
 export interface PlotStageProps {
   /** P1b: where the plot's width (pixel columns) is kept for the next analysis's reduced series. */
@@ -64,6 +72,12 @@ export interface PlotStageProps {
   onOpenCoherent?: () => void;
   /** U1b: the Undo and Redo buttons at the end of the toolbar (U1c moves them to the studio's toolbar). */
   toolbarEnd?: ReactNode;
+  /**
+   * U1c-1: the studio shell's places for the parts that are not the plot: the plot tabs and choices go to the toolbar
+   * row, the headline tiles to the Results pane, the hover readout to the status line and the figure exports to the
+   * toolbar row. Without it (or a place still null) each part stays where it was, around the canvas.
+   */
+  hosts?: PlotHosts;
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -107,6 +121,7 @@ export default function PlotStage({
   onOpenCoherent,
   columnsRef,
   toolbarEnd,
+  hosts,
 }: PlotStageProps) {
   const { t } = useI18n();
   const coherenceText = result.tone.isCoherent
@@ -115,21 +130,42 @@ export default function PlotStage({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [canvasW, setCanvasW] = useState(760);
+  // P10 (U1c-1): in the shell the plot fills the stage, so its height follows the stage too; alone it keeps the old
+  // proportion (0.62 of the width, 320–540 px).
+  const [boxH, setBoxH] = useState(0);
   const [hover, setHover] = useState<HoverReadout | null>(null);
   const [exportBusy, setExportBusy] = useState<string | null>(null);
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w && w > 240) setCanvasW(Math.round(w));
+    // While a splitter is dragged the shell sets data-dragging and only moves CSS variables: the canvas keeps its
+    // picture (stretched by CSS) and takes the new size once the drag pauses, so a drag never asks for a new series
+    // per pixel (U1c-1, the plotter's rule).
+    let frame = 0;
+    let pause = 0;
+    const apply = () => {
+      frame = 0;
+      const w = Math.round(el.clientWidth);
+      const h = Math.round(el.clientHeight);
+      if (w > 240) setCanvasW(w);
+      setBoxH(h);
+    };
+    const ro = new ResizeObserver(() => {
+      if (el.closest('[data-dragging]')) {
+        window.clearTimeout(pause);
+        pause = window.setTimeout(apply, 120);
+      } else if (!frame) frame = window.requestAnimationFrame(apply);
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(pause);
+    };
   }, []);
 
-  const canvasH = Math.max(320, Math.min(540, Math.round(canvasW * 0.62)));
+  const canvasH = hosts ? Math.max(200, boxH) : Math.max(320, Math.min(540, Math.round(canvasW * 0.62)));
   const isCzt = result.setup.estimator === 'czt';
   const compareSpec = useMemo(
     () => (windowCompare ? { kind: windowCompare, params: result.setup.windowParams } : null),
@@ -195,12 +231,12 @@ export default function PlotStage({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(canvasW * dpr);
     canvas.height = Math.round(canvasH * dpr);
-    canvas.style.width = `${canvasW}px`;
-    canvas.style.height = `${canvasH}px`;
+    canvas.style.width = hosts ? '100%' : `${canvasW}px`;
+    canvas.style.height = hosts ? '100%' : `${canvasH}px`;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     renderPlotToCanvas(ctx, layout, dpr, { hover });
-  }, [layout, canvasW, canvasH, hover]);
+  }, [layout, canvasW, canvasH, hover, hosts]);
 
   const metricById = useMemo(
     () => new Map(result.metrics.map((m) => [m.id, m])),
@@ -251,7 +287,7 @@ export default function PlotStage({
 
   return (
     <>
-      <div className={styles.kpiStrip} aria-label="Headline figures of merit">
+      {into(hosts?.kpi, <div className={styles.kpiStrip} aria-label="Headline figures of merit">
         <div className={styles.kpiCell}>
           <div className={styles.kpiLabel}>SNDR / SINAD</div>
           <div className={styles.kpiValue}>
@@ -312,10 +348,10 @@ export default function PlotStage({
             </div>
           )}
         </div>
-      </div>
+      </div>)}
 
-      <section className={styles.card} aria-label="Plot stage">
-        <div className={styles.plotToolbar}>
+      <section className={`${styles.card} ${hosts ? styles.stageCard : ''}`} aria-label="Plot stage">
+        {into(hosts?.toolbar, <div className={styles.plotToolbar}>
           <div className={styles.plotTabs} role="tablist">
             {tabs.map((tb) => (
               <button
@@ -460,11 +496,11 @@ export default function PlotStage({
             )}
             {toolbarEnd}
           </div>
-        </div>
+        </div>)}
 
         <div
           ref={wrapRef}
-          className={styles.canvasWrap}
+          className={`${styles.canvasWrap} ${hosts ? styles.canvasFill : ''}`}
           data-testid="fft-plot"
           data-tab={plotTab}
           data-view={plotTab === 'window' ? windowView : ''}
@@ -488,8 +524,8 @@ export default function PlotStage({
 
         {plotTab === 'window' && result.windowView && <WindowFigures view={result.windowView} references={references} />}
 
-        <div className={styles.plotFooter}>
-          <div className={styles.cursorReadout} data-testid="fft-readout">
+        <div className={`${styles.plotFooter} ${hosts?.readout && hosts.exports ? styles.footerMoved : ''}`}>
+          {into(hosts?.readout, <div className={styles.cursorReadout} data-testid="fft-readout">
             {hover
               ? `x = ${
                   spec.xTickFormatter === 'si-hz'
@@ -499,9 +535,9 @@ export default function PlotStage({
                       : hover.snappedX.toPrecision(5)
                 }   y = ${hover.snappedY.toFixed(3)} ${spec.yUnit ?? ''}`
               : t('fft.plot.hoverEmpty')}
-          </div>
+          </div>)}
 
-          <div className={styles.exportRow}>
+          {into(hosts?.exports, <div className={styles.exportRow}>
             <span className={styles.exportLabel}>{t('fft.plot.exportLabel')}</span>
             <button
               type="button"
@@ -543,7 +579,7 @@ export default function PlotStage({
             >
               {t('fft.plot.exportMpl')}
             </button>
-          </div>
+          </div>)}
         </div>
       </section>
     </>

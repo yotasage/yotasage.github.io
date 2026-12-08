@@ -1,0 +1,61 @@
+// FFT U1c-1: the shell's stored layout (ys.fft.layout.v1) through the plotter's checked reader, and the status line's
+// analysis summary.
+
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { parseLayout, serializeLayout, sizeAfterKey, DEFAULT_LAYOUT } from '../plotter/shellLayout';
+import type { AnalysisConditions } from './types';
+import { FFT_LAYOUT_KEY, FFT_SHELL, analysisSummary, groupDigits, windowShortName } from './layout';
+
+const words = (key: string, p: Record<string, string | number> = {}) => `${key}(${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')})`;
+
+describe('FFT shell layout', () => {
+  it('has its own key and first visit, the plotter keeps its own', () => {
+    assert.equal(FFT_LAYOUT_KEY, 'ys.fft.layout.v1');
+    assert.equal(FFT_SHELL.key, FFT_LAYOUT_KEY);
+    assert.deepEqual(parseLayout(null, FFT_SHELL), { ...FFT_SHELL.defaults });
+    assert.equal(FFT_SHELL.defaults.rightOpen, true);
+    assert.deepEqual(parseLayout(null), { ...DEFAULT_LAYOUT });
+  });
+
+  it('reads every field on its own against the FFT limits', () => {
+    for (const raw of ['', 'null', '[]', '{', '"x"', 'x'.repeat(5000)]) assert.deepEqual(parseLayout(raw, FFT_SHELL), { ...FFT_SHELL.defaults });
+    const l = parseLayout(JSON.stringify({ left: 420, right: 9999, dock: 0.2, leftOpen: false, rightOpen: 'no', dockOpen: true }), FFT_SHELL);
+    assert.equal(l.left, 420);
+    assert.equal(l.right, FFT_SHELL.defaults.right);
+    assert.equal(l.dock, 0.2);
+    assert.equal(l.leftOpen, false);
+    assert.equal(l.rightOpen, FFT_SHELL.defaults.rightOpen);
+    assert.equal(l.dockOpen, true);
+    assert.deepEqual(parseLayout(serializeLayout(l), FFT_SHELL), l);
+  });
+
+  it('steps a splitter within the FFT limits', () => {
+    assert.equal(sizeAfterKey('left', 288, 'ArrowRight', false, 'ArrowRight', FFT_SHELL.limits), 304);
+    assert.equal(sizeAfterKey('left', 288, 'End', false, 'ArrowRight', FFT_SHELL.limits), 440);
+    assert.equal(sizeAfterKey('right', 250, 'ArrowRight', true, 'ArrowLeft', FFT_SHELL.limits), 240);
+  });
+});
+
+describe('analysis summary', () => {
+  const base: AnalysisConditions = {
+    estimator: 'dft', transformN: 1048576, recordN: 1048576, segments: 1, overlap: 0, window: 'kaiser', kaiserBeta: 38,
+  } as AnalysisConditions;
+
+  it('words a DFT, a Welch and a CZT', () => {
+    assert.equal(groupDigits(1048576), '1 048 576');
+    assert.equal(analysisSummary(base, { isCoherent: true, cycles: 1753 }, words), 'DFT · N 1 048 576 · Kaiser β 38 · fft.shell.coherent(m=1753)');
+    assert.equal(
+      analysisSummary({ ...base, estimator: 'welch', transformN: 4096, segments: 7, window: 'hann', kaiserBeta: null }, { isCoherent: false, cycles: 12.34 }, words),
+      'Welch · 7 × 4 096 · Hann · fft.shell.nonCoherent(c=12.3)',
+    );
+    assert.equal(analysisSummary({ ...base, estimator: 'czt', transformN: 512, window: 'hann', kaiserBeta: null }, { isCoherent: false, cycles: NaN }, words), 'CZT · N 512 · Hann');
+  });
+
+  it('shortens window names', () => {
+    assert.equal(windowShortName('rectangular', null), 'Rectangular');
+    assert.equal(windowShortName('blackman-harris', null), '4-term Blackman–Harris');
+    assert.equal(windowShortName('unknown-kind', null), 'unknown-kind');
+  });
+});

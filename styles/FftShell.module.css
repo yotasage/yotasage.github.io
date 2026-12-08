@@ -1,0 +1,578 @@
+/* The FFT studio shell (U1c-1, docs/fft/design.md §3), after the plotter's PlotterShell.module.css: title bar, one
+   toolbar row, Data & Setup | plot | Results with splitters, the dock, the status line. Only --pl-* tokens
+   (check-tokens.mjs). --sh-left, --sh-right and --sh-dock come from the plotter's useShellLayout. */
+
+.shell {
+  --sh-split: 6px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+}
+
+/* Compare, Examples and Theory stay pages under the title bar (U1c-3 merges them). */
+.shell:not([data-workspace='analyzer']) {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+
+.pageMain {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: var(--pl-space-4) 20px 48px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+/* ---- Title bar ---- */
+.titleBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-titlebar-h);
+  padding: env(safe-area-inset-top) var(--pl-space-3) 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+}
+
+.skipLink {
+  position: absolute;
+  left: var(--pl-space-2);
+  top: -40px;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  z-index: 120;
+}
+
+.skipLink:focus {
+  top: var(--pl-space-1);
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pl-radius-ctrl);
+  color: var(--pl-ink-2);
+}
+
+.homeLink:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.appTitle {
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.datasetName {
+  min-width: 0;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pl-ink-3);
+}
+
+.datasetName::before {
+  content: '·';
+  margin-right: var(--pl-space-2);
+}
+
+.titleTabs {
+  display: flex;
+  min-width: 0;
+  margin-left: var(--pl-space-2);
+}
+
+.titleTabs [role='tablist'] {
+  padding: 2px;
+  gap: 2px;
+}
+
+.titleTabs [role='tab'] {
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  font-size: var(--pl-text-s);
+}
+
+.titleRight {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  margin-left: auto;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+.segBtn,
+.titleBtn,
+.toolBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  height: 24px;
+  min-width: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.titleBtn,
+.toolBtn {
+  height: 28px;
+  padding: 0 var(--pl-space-2);
+}
+
+.segBtn:hover,
+.titleBtn:hover,
+.toolBtn:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.segBtn[aria-pressed='true'] {
+  background: var(--pl-panel-raised);
+  border-color: var(--pl-line);
+  color: var(--pl-accent);
+}
+
+.toolBtn[aria-expanded='true'] {
+  color: var(--pl-accent);
+}
+
+.segBtn:focus-visible,
+.titleBtn:focus-visible,
+.toolBtn:focus-visible,
+.homeLink:focus-visible,
+.splitter:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.glyphText::before {
+  /* Visible text that is not part of the accessible name (the button's aria-label is): HC, EN / NB. */
+  content: attr(data-text);
+}
+
+.langActive {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+/* ---- Toolbar row: the panel toggles, the plot's tabs and choices, the figure exports, undo and redo ---- */
+.toolbarRow {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  min-height: var(--pl-toolbar-h);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.toolbarPlot {
+  display: contents;
+}
+
+/* The plot's own toolbar (PlotStage, through a portal) sits in the row without its old margin. */
+.toolbarPlot > div {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.toolbarExports {
+  display: flex;
+  align-items: center;
+}
+
+.toolbarExports:empty {
+  display: none;
+}
+
+/* ---- Notes (session, link, worker lost) under the title bar ---- */
+.notes {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1) var(--pl-space-2) 0;
+}
+
+.notes:empty {
+  display: none;
+}
+
+.notes > * {
+  margin: 0;
+}
+
+/* ---- Body: panels and plot, then the dock ---- */
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  outline: none;
+}
+
+.mainRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--sh-lw, var(--sh-left)) var(--sh-split) minmax(0, 1fr) var(--sh-split) var(--sh-rw, var(--sh-right));
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.shell:not([data-left-open]) .mainRow {
+  --sh-lw: 0px;
+}
+
+.shell:not([data-right-open]) .mainRow {
+  --sh-rw: 0px;
+}
+
+.left,
+.right {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pl-bg);
+}
+
+.shell:not([data-left-open]) .left,
+.shell:not([data-right-open]) .right {
+  visibility: hidden;
+}
+
+.paneBody {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-2);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-3);
+}
+
+/* The headline tiles (PlotStage's strip, through a portal) at the top of Results, two to a row. */
+.kpiHost > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kpiHost:empty {
+  display: none;
+}
+
+.left { grid-column: 1; grid-row: 1; }
+.mainRow > [data-pane='left'] { grid-column: 2; grid-row: 1; }
+.stage { grid-column: 3; grid-row: 1; }
+.mainRow > [data-pane='right'] { grid-column: 4; grid-row: 1; }
+.right { grid-column: 5; grid-row: 1; }
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--pl-panel);
+}
+
+/* 6 px hit area, 1 px line; the line takes the accent while dragged or focused. */
+.splitter {
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--pl-line);
+  transition: background var(--pl-dur-fast) var(--pl-ease);
+}
+
+.splitter[aria-orientation='horizontal'] {
+  display: none;
+  flex: 0 0 var(--sh-split);
+  cursor: row-resize;
+}
+
+.shell[data-dock-open] .splitter[aria-orientation='horizontal'] {
+  display: block;
+}
+
+.splitter[aria-orientation='horizontal']::before {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.splitter:hover::before,
+.splitter:focus-visible::before,
+.shell[data-dragging] .splitter[data-pane]:active::before {
+  background: var(--pl-accent);
+}
+
+.shell[data-dragging] {
+  user-select: none;
+}
+
+.shell[data-dragging='left'],
+.shell[data-dragging='right'] {
+  cursor: col-resize;
+}
+
+.shell[data-dragging='dock'] {
+  cursor: row-resize;
+}
+
+/* ---- Dock: closed it takes no row (its toggle is on the status line); open it takes --sh-dock of the body ---- */
+.dock {
+  position: relative;
+  display: none;
+  flex: 0 0 var(--sh-dock);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--pl-space-2);
+  box-sizing: border-box;
+  background: var(--pl-panel);
+}
+
+.shell[data-dock-open] .dock {
+  display: block;
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+/* ---- Status line ---- */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-3);
+  flex: 0 0 var(--pl-status-h);
+  min-height: var(--pl-status-h);
+  padding: 0 var(--pl-space-1) 0 var(--pl-space-3);
+  overflow: hidden;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  white-space: nowrap;
+}
+
+.statusHint {
+  flex: 1 1 0;
+  min-width: 4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The readout (PlotStage's, through a portal) in the status line's type. */
+.statusHint > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: inherit;
+}
+
+.statusItem {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusReceived {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-2);
+}
+
+.statusSummary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-2);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.status .toolBtn {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 var(--pl-space-1);
+}
+
+/* ---- 1024–1279: Results overlays the plot when opened ---- */
+.shell[data-mode='medium'] .mainRow,
+.shell[data-mode='narrow'] .mainRow {
+  --sh-rw: 0px;
+}
+
+.shell[data-mode='medium'] .splitter[data-pane='right'],
+.shell[data-mode='narrow'] .splitter[data-pane='right'],
+.shell[data-mode='narrow'] .splitter[data-pane='left'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.shell[data-mode='medium'][data-right-open] .right,
+.shell[data-mode='narrow'][data-right-open] .right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--sh-right);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-pop);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+/* ---- 768–1023: both panels overlay ---- */
+.shell[data-mode='narrow'] .mainRow {
+  --sh-lw: 0px;
+}
+
+.shell[data-mode='narrow'][data-left-open] .left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sh-left);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-pop);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+@keyframes shellSlide {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---- Below 768: the regions stack and the page scrolls (U5 makes the phone layout) ---- */
+.shell[data-mode='phone'] {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+
+.shell[data-mode='phone'] .titleBar {
+  flex-wrap: wrap;
+  padding-bottom: var(--pl-space-1);
+}
+
+.shell[data-mode='phone'] .titleTabs {
+  order: 5;
+  flex: 1 1 100%;
+  margin-left: 0;
+  overflow-x: auto;
+}
+
+.shell[data-mode='phone'] .body,
+.shell[data-mode='phone'] .mainRow {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+}
+
+.shell[data-mode='phone'] .left,
+.shell[data-mode='phone'] .right {
+  visibility: visible;
+  overflow: visible;
+}
+
+.shell[data-mode='phone'] .stage {
+  order: -1;
+  height: 62vh;
+  min-height: 320px;
+}
+
+.shell[data-mode='phone'] .paneBody {
+  height: auto;
+  overflow: visible;
+}
+
+.shell[data-mode='phone'] .splitter,
+.shell[data-mode='phone'] [data-testid^='fft-toggle-'] {
+  display: none;
+}
+
+.shell[data-mode='phone'] .dock {
+  display: block;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.shell[data-mode='phone'] .status {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+}
+
+.shell[data-mode='phone'] .statusSummary,
+.shell[data-mode='phone'] .statusReceived {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell[data-dock-open] .dock,
+  .shell[data-mode='medium'][data-right-open] .right,
+  .shell[data-mode='narrow'][data-right-open] .right,
+  .shell[data-mode='narrow'][data-left-open] .left {
+    animation: none;
+  }
+}

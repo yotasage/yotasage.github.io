@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { KatexSpan } from './lazy';
 import { usePanel } from './fftStore';
+import { into } from './portal';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
@@ -20,6 +21,8 @@ export interface ResultsAndChecksProps {
   onSaveUserPreset: (name: string) => void;
   onLoadUserPreset: (preset: SavedUserPreset) => void;
   onDeleteUserPreset: (id: string) => void;
+  /** U1c-1: the studio shell's dock, where the Harmonics and Spurs tables go (else they stay in the Results card). */
+  tablesHost?: HTMLElement | null;
 }
 
 /** The results' writers load at the first save (P2); TS2835 as in ./lazy.tsx. */
@@ -45,6 +48,7 @@ export default function ResultsAndChecks({
   onSaveUserPreset,
   onLoadUserPreset,
   onDeleteUserPreset,
+  tablesHost,
 }: ResultsAndChecksProps) {
   const { t } = useI18n();
   const [infoMetric, setInfoMetric] = useState<MetricValue | null>(null);
@@ -256,6 +260,7 @@ export default function ResultsAndChecks({
           </div>
         )}
 
+        {into(tablesHost, <div className={tablesHost ? styles.dockTables : undefined}>
         <details className={styles.detailsBox} open={harmonicsPanel.open} onToggle={harmonicsPanel.onToggle}>
           <summary className={styles.detailsSummary}>
             {t('fft.results.harmonicsTitle')} ({result.harmonics.length})
@@ -317,6 +322,7 @@ export default function ResultsAndChecks({
             </div>
           </details>
         )}
+        </div>)}
       </section>
 
       {infoMetric && <MetricInfoDialog metric={infoMetric} onClose={() => setInfoMetric(null)} />}

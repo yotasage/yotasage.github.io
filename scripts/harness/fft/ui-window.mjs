@@ -185,12 +185,14 @@ export async function runWindow(browser, base) {
     await nb.locator('[data-testid=fft-window-figures]').waitFor({ timeout: 30_000 });
     const nbShape = await nb.locator('[data-testid=fft-win-shape]').innerText();
     const nbResp = await nb.locator('[data-testid=fft-win-response]').innerText();
-    const nbStage = await nb.locator('section[aria-label="Plot stage"]').innerText();
+    // U1c-1: the plot's tabs and choices sit in the shell's toolbar row, the figures in the stage.
+    const stageText = async () => `${await nb.locator('[data-testid=fft-toolbar-row]').innerText()} ${await nb.locator('section[aria-label="Plot stage"]').innerText()}`;
+    const nbStage = await stageText();
     const nbFig = await nb.locator('[data-testid=fft-window-figures] [data-fig=scallop]').getAttribute('title');
     await nb.getByRole('tab', { name: 'Tidsdomene', exact: true }).click();
-    const nbTime = await nb.locator('section[aria-label="Plot stage"]').innerText();
+    const nbTime = await stageText();
     await nb.getByRole('tab', { name: 'Spektrum', exact: true }).click();
-    const nbSpec = await nb.locator('section[aria-label="Plot stage"]').innerText();
+    const nbSpec = await stageText();
     const okNb = nbShape === 'Form' && nbResp === 'Respons' && /Sammenlign med/.test(nbStage) && /KAMTAP|Kamtap/i.test(nbStage)
       && /bøtter/.test(nbStage) && /slik de er definert av/.test(nbStage) && /midt mellom to bøtter/.test(nbFig ?? '')
       && /Med vindu/.test(nbTime) && /Vindu ved f₀/.test(nbSpec);

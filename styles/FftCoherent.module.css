@@ -4,7 +4,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.16);
+  background: var(--pl-scrim-faint);
   z-index: 90;
 }
 
@@ -17,17 +17,17 @@
   z-index: 91;
   display: flex;
   flex-direction: column;
-  background: var(--ds-surface-elevated, var(--ds-surface-solid, #ffffff));
-  color: var(--ds-ink);
-  border-right: 1px solid var(--ds-border);
-  box-shadow: var(--ds-shadow-elev, 0 18px 48px rgba(0, 0, 0, 0.28));
-  font-family: var(--ds-font-ui);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  border-right: 1px solid var(--pl-line);
+  box-shadow: var(--pl-shadow-dialog);
+  font-family: var(--pl-font);
   outline: none;
 }
 
 .head {
   padding: 16px 18px 8px;
-  border-bottom: 1px solid var(--ds-border);
+  border-bottom: 1px solid var(--pl-line);
 }
 
 .title {
@@ -40,7 +40,7 @@
   margin: 0;
   font-size: 0.76rem;
   line-height: 1.45;
-  color: var(--ds-ink-muted);
+  color: var(--pl-ink-3);
 }
 
 .body {
@@ -74,11 +74,11 @@
   margin: 0;
   font-size: 0.72rem;
   line-height: 1.45;
-  color: var(--ds-ink-muted);
+  color: var(--pl-ink-3);
 }
 
 .wait {
-  color: var(--ds-accent);
+  color: var(--pl-accent);
 }
 
 .facts {
@@ -90,12 +90,12 @@
 
 .facts dt {
   font-size: 0.7rem;
-  color: var(--ds-ink-muted);
+  color: var(--pl-ink-3);
 }
 
 .facts dd {
   margin: 2px 0 0;
-  font-family: var(--ds-font-mono);
+  font-family: var(--pl-mono);
   font-size: 0.8rem;
 }
 
@@ -150,7 +150,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.76rem;
-  color: var(--ds-ink-muted);
+  color: var(--pl-ink-3);
 }
 
 .maxN input {
@@ -159,14 +159,14 @@
 
 .tableWrap {
   overflow-x: auto;
-  border: 1px solid var(--ds-border);
+  border: 1px solid var(--pl-line);
   border-radius: 8px;
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-family: var(--ds-font-mono);
+  font-family: var(--pl-mono);
   font-size: 0.7rem;
   white-space: nowrap;
 }
@@ -175,17 +175,17 @@
 .table th {
   text-align: right;
   padding: 4px 6px;
-  font-family: var(--ds-font-ui);
+  font-family: var(--pl-font);
   font-weight: 600;
-  color: var(--ds-ink-muted);
-  border-bottom: 1px solid var(--ds-border);
-  background: var(--ds-well);
+  color: var(--pl-ink-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-well);
 }
 
 .table td {
   text-align: right;
   padding: 4px 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--ds-border) 60%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pl-line) 60%, transparent);
 }
 
 .table th:first-child,
@@ -198,17 +198,17 @@
 }
 
 .table tbody tr:hover {
-  background: color-mix(in srgb, var(--ds-accent) 7%, var(--ds-surface));
+  background: color-mix(in srgb, var(--pl-accent) 7%, var(--pl-panel));
 }
 
 .table tbody tr:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ds-accent) 60%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--pl-accent) 60%, transparent);
   outline-offset: -2px;
 }
 
 .inUse,
 .table tbody tr.inUse:hover {
-  background: color-mix(in srgb, var(--ds-accent) 15%, var(--ds-surface));
+  background: color-mix(in srgb, var(--pl-accent) 15%, var(--pl-panel));
   font-weight: 650;
 }
 
@@ -216,9 +216,9 @@
   margin-left: 6px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--ds-accent);
-  color: #ffffff;
-  font-family: var(--ds-font-ui);
+  background: var(--pl-accent);
+  color: var(--pl-on-accent);
+  font-family: var(--pl-font);
   font-size: 0.62rem;
   font-weight: 600;
 }
@@ -229,13 +229,13 @@
   justify-content: space-between;
   gap: 10px;
   padding: 10px 18px 14px;
-  border-top: 1px solid var(--ds-border);
+  border-top: 1px solid var(--pl-line);
 }
 
 .status {
   min-height: 1em;
   font-size: 0.74rem;
-  color: var(--ds-accent);
+  color: var(--pl-accent);
 }
 
 .footButtons {
@@ -253,7 +253,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-family: var(--ds-font-mono);
+  font-family: var(--pl-mono);
   font-size: 0.69rem;
   text-align: inherit;
   cursor: pointer;
@@ -266,7 +266,7 @@
 }
 
 .badgeButton:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ds-accent) 45%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--pl-accent) 45%, transparent);
   outline-offset: 2px;
   border-radius: 3px;
 }
@@ -283,7 +283,7 @@
     width: 100%;
     max-height: 78vh;
     border-right: 0;
-    border-top: 1px solid var(--ds-border);
+    border-top: 1px solid var(--pl-line);
     border-radius: 14px 14px 0 0;
   }
 

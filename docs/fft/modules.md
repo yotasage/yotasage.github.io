@@ -10,8 +10,9 @@ plotter's harness (last section).
 ## Page and route
 
 - [pages/fft/main.tsx](../../pages/fft/main.tsx) (1.9): the route `/fft/main`; `getStaticProps` loads the references
-  (`loadReferences`, `references.bib`), the page renders `PageHead`, the workspace tabs and `FftTool` with
-  `references` for the Theory workspace and the window strip.
+  (`loadReferences`, `references.bib`), the page renders `PageHead` and `FftTool` with `references` for the Theory
+  workspace and the window strip, on `.studioRoot` (`styles/StudioTokens.module.css`, U1c-1); the site's ToolHeader is
+  gone, FftShell's title bar holds the workspace tabs.
 
 ## lib/dsp/ — the shared DSP core
 
@@ -209,7 +210,11 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   only), `saveDataset`, `loadDataset` (`missing`, or the check's reason), `RecentEntry`, `checkRecentEntry`,
   `loadRecent` (bad entries skipped and named), `boundRecent`, `rememberDataset(kv, ds, {thumb, keep})` (the same
   file again replaces its entry; the dropped datasets' samples deleted), `forgetRecent`, `collectDatasets`.
-- [state/autosave.ts](../../lib/fft/state/autosave.ts) (5.6; D21): `startAutosave(store, {storage, delayMs: 500,
+- [layout.ts](../../lib/fft/layout.ts) (2.4, U1c-1): `FFT_LAYOUT_KEY` (`ys.fft.layout.v1`), `FFT_SHELL` (the
+  plotter's `ShellSpec`: Data & Setup 240–440 px, first 288; Results 240–480, first 300; both open, dock closed; pane
+  ids `fft-left-pane`, `fft-right-pane`, `fft-dock`), `groupDigits`, `windowShortName`, `analysisSummary(conditions,
+  tone, t)` ("DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753"); `layout.test.ts`.
+- [state/autosave.ts](../../lib/fft/state/autosave.ts) (5.6; D21; U1c-1: `onState` pending/saved/failed, `SaveState`): `startAutosave(store, {storage, delayMs: 500,
   schedule, onError})` (writes the session 500 ms after the last change, not during a drag, unchanged text not again,
   a full storage reported as `quota`; `flush`, `stop`), `restoreSession(storage, kv)` ("Continue": the session and its
   kept datasets, presets to make again, `lost` datasets taken out of the document with the reason, `problems`).
@@ -255,95 +260,11 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   with lib/fft/data/open.ts and held under the page's key; the plot hint's series posted with the result; after the first
   result the fixed windows' shape figures are worked out while idle (one a task).
 
-## components/Fft/ — the page (React)
+## components/Fft/, styles and words — the page
 
-- [FftTool.tsx](../../components/Fft/FftTool.tsx) (38.7, U1b): the store's page: `FftWorkspaceId`, `FftToolProps`,
-  default `FftTool`. One store (`createFftStore`, the 12-bit example open); reads setup, signal, datasets and the fs/N
-  chips; keeps the samples by id (`dataRef`) while `referencedDatasetIds` holds them (else `dropDataset`). Every edit is
-  an action: `openDataset` (files, paste, examples, sends with the budget's `drop`), `selectDataset`, `removeDataset`
-  (the last stays), `compare`, `setup` (only the changed fields: D18's `owned`), `signal`, `followBack`, Snap
-  (`fft.undo.snap`), a saved setup (`apply`, `fft.undo.preset`), Coherent setup a gesture (Done commits, Cancel
-  cancels). On mount: `restoreSession` (session note, workspace), the link and the `?fs=&f0=&n=` bridge (one entry, then
-  off the address: P51), `startAutosave` with `flush` on `pagehide`; the analysis waits for that (`data-analysing` 1).
-  The analysis through `runAnalysisAsync`, the worker-lost notice (`fft-worker-lost`: a `load` without the lost files),
-  the plotter handoff (after the restore), Compare's panels `compare:<id>`, notes `fft-session-note`, `fft-link-note`,
-  `fft-not-kept`, `fft-storage-full`. The shell `fft-shell` carries `data-active`, `data-n`, `data-df`, `data-ms`,
-  `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`, `data-sends` (the
-  plotter's sendfft and realfiles areas read them).
-- [fftStore.tsx](../../components/Fft/fftStore.tsx) (7.6, U1b): `FftStoreContext`, `useStore`, `useFft(selector)`,
-  `useFftDispatch`, `usePanel(id)` (a `<details>` open in `ui.panels`), `undoText(label, t)` (keys and field names
-  worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; not in text fields
-  or the Coherent panel), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
-- [slots.tsx](../../components/Fft/slots.tsx) (3.8, U1b, P48): `PlotSlot` (memo; PlotStage with the plot choices from
-  the store, Undo/Redo as its `toolbarEnd`), `CompareSlot`, `Note`.
-- [session.ts](../../components/Fft/session.ts) (6.3, U1b): `presetMeta`, `restoredDoc` (kept files and examples into
-  the samples map; none left → the example), `restoredNote`, `linkDoc` (a link's example opened, chosen fields owned,
-  the data said), `clearAddress`, `pageHolds`, `useKeptFiles` (`rememberDataset` when the page holds the samples, with
-  the database open copied at once; else `notKept` once per file; `storageFull`).
-- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (26.4): fs, N, Start, snap to integer cycles, "Coherent
-  setup…", estimator, window and its parameter, full scale, band, interleaving, two-tone, resampling, conventions, the
-  `/simsetup/main` link: `FollowedValue` (doc.ts's), `SetupPanelProps` (`followed`, `onUseOwn`, `presetNote`), default
-  `SetupPanel`. Every number field is a `NumField` (D19: a draft committed on Enter, Tab, blur or − + and the arrow
-  keys; `parseSiNumber`; a bad value's message with its limit, the last good value kept; E39's cut notes under N,
-  Welch segments, band and CZT f1/f2; `beside` puts "Coherent setup…" beside N, P42), the fs and N chips (`fft-chip-fs`, `fft-chip-n`) and the preset note
-  (`fft-preset-note`).
-- [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (14.5): drop zone (formats line `fft.data.formats`), file picker
-  (`multiple`, `OPEN_ACCEPT`, `data-testid="fft-file-input"`), paste, starter waveforms, the loaded datasets with the
-  active one's read notes (`fft-read-note`), each failed read (`fft-read-error` with `data-key`, `data-line`,
-  `data-column`, the fixes as `button[data-fix]`; A3, P23), signal mode, columns, gain and offset (`DraftNumber`: on
-  Enter or blur, U1b): `ReadProblemView`,
-  `DataPanelProps`, default `DataPanel`.
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (19.1): the KPI strip (the f₀ sub-line wraps and carries its full text: P16), the plot tabs, the toolbar (Y unit, the
-  scale switch "Tone level / Power per bin" beside it, hidden for ASD and NSD (D6, `fft-scale`; the axis words through
-  `t`), X scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
-  Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
-  `max(320, min(540, w·0.62))`: P10; P1b: the spectrum from the worker's reduced series through `seriesNow`/`seriesFor`, the
-  last picture kept while a new one is asked for, `columnsRef` telling FftTool its width), the hover readout (React state per move: P14; on the spectrum the peak bin of the
-  pointer's pixel column), the figure export row (every bin, built when a figure is saved; P2: `loadExporters()` loads
-  lib/fft/plot/exporters.ts and fflate at the first save; the Window tab's `WindowFigures` through ./lazy.tsx):
-  `WindowViewId`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
-  `data-markers`, `data-xlim`, `data-title`) and `fft-readout`.
-- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.2): diagnostics C1–C12, the grouped figures
-  of merit with KaTeX info dialogs (`MetricInfoDialog`, through `useDialogFocus`: P39), stacked rows below 600 px
-  (`.metricTable`, P35), harmonics and top spurs tables, result exports (P2: `loadResults()` loads
-  lib/fft/export/results.ts at the first save; the dialog's formula through ./lazy.tsx's `KatexSpan`), settings link, saved presets:
-  `ResultsAndChecksProps`, default `ResultsAndChecks`.
-- [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
-  beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
-  preview, Cancel restores; the search gets `setup.bits`, E18): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids
-  `fft-coherent`, `fft-coh-*`.
-- [useDialogFocus.ts](../../components/Fft/useDialogFocus.ts) (2.4, A4b): the modal dialogs' focus (P39): the dialog
-  takes the focus on mount, Tab and Shift+Tab wrap inside it, Escape calls `onClose`, and the focus goes back to what
-  had it on unmount: `useDialogFocus(onClose, focusable?)` → `{ ref, onKeyDown }`, `DIALOG_FOCUSABLE`, `DialogFocus`.
-  Used by `CoherentSetup` and the metric info dialog.
-- [CompareWorkspace.tsx](../../components/Fft/CompareWorkspace.tsx) (7.1): overlaid spectra (P1b: each from its panel's
-  reduced series, `panels`), the side-by-side table,
-  batch export, "+ preset" chips: `CompareWorkspaceProps`, default `CompareWorkspace`.
-- [TheoryWorkspace.tsx](../../components/Fft/TheoryWorkspace.tsx) (6.5): the theory and references (KaTeX MathML,
-  IEEE `Bibliography`): `TheoryWorkspaceProps`, default `TheoryWorkspace`; section 3 points to the Window tab.
-- [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip under the Window tab (10
-  tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris (1978) reference:
-  `WindowFiguresProps`, `windowName(kind)`, default `WindowFigures`.
-- [lazy.tsx](../../components/Fft/lazy.tsx) (3.3, P2): `next/dynamic` parts loaded on first use: Compare, Theory,
-  Coherent setup, Window figures, `ExamplesGallery`, `KatexSpan`; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
-- [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText`,
-  `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
-  pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).
-
-## Styles and words
-
-- [styles/Fft.module.css](../../styles/Fft.module.css) (16.9): the page, panels, KPI tiles, tabs, buttons, `.wait*`,
-  `.lazy*` (P2).
-- [styles/FftCoherent.module.css](../../styles/FftCoherent.module.css) (5.0): the Coherent setup panel.
-- [styles/FftWindow.module.css](../../styles/FftWindow.module.css) (1.2): the window strip, on the KPI tiles.
-- [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,
-  results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
-- [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
-- [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (5.2, A3): `en` with `fft.data.*`, `fft.checks.C14`, `C15`.
-- [lib/ui/i18n/fftUndo.ts](../../lib/ui/i18n/fftUndo.ts) (U1b): `fft.undo.*` (buttons, labels, `fft.undo.f.<field>`),
-  `fft.session.*`, `fft.link.*`, `fft.results.linkCopiedWithout`.
-- P2: each one's `nb` is in its `*Nb.ts` twin; [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (1.0)
-  registers the English and loads the twins with `registerI18nNbLoader` when Norwegian is chosen (the plotter's P5).
+In [modules-page.md](modules-page.md) (split out in U1c-1 when this file passed 40 kB): FftTool, FftShell, the title
+bar, the panels, PlotStage, the dialogs, the waits, the FFT styles (on `styles/StudioTokens.module.css`) and the
+words.
 
 ## lib/waveforms/ — the FFT side of Send to FFT (shared with the plotter)
 

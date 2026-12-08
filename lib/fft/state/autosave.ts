@@ -18,8 +18,12 @@ export interface AutosaveOptions {
   schedule?: (fn: () => void, ms: number) => () => void;
   /** A write that failed ("quota" when the storage is full), for the page's note. */
   onError?: (reason: 'quota' | 'write') => void;
+  /** U1c-1: the saved state for the status line: a change waits to be written, is written (or had nothing new), failed. */
+  onState?: (state: SaveState) => void;
   now?: () => Date;
 }
+
+export type SaveState = 'pending' | 'saved' | 'failed';
 
 export interface Autosaver {
   /** Writes a pending change now (on `pagehide`). */
@@ -46,13 +50,18 @@ export function startAutosave(store: FftStore, opts: AutosaveOptions): Autosaver
     const text = serializeSession(s, opts.now?.());
     // The time stamp aside, an unchanged session is not written again.
     const body = text.replace(/"savedAt":"[^"]*"/, '');
-    if (body === written) return;
+    if (body === written) {
+      opts.onState?.('saved');
+      return;
+    }
     try {
       opts.storage.setItem(FFT_STORAGE_KEYS.session, text);
       written = body;
+      opts.onState?.('saved');
     } catch (e) {
       const name = (e as { name?: string } | null)?.name ?? '';
       opts.onError?.(/quota/i.test(name) ? 'quota' : 'write');
+      opts.onState?.('failed');
     }
   };
 
@@ -68,6 +77,7 @@ export function startAutosave(store: FftStore, opts: AutosaveOptions): Autosaver
     lastDoc = doc;
     cancel?.();
     cancel = schedule(write, delay);
+    opts.onState?.('pending');
   });
 
   return {

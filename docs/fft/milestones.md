@@ -175,7 +175,20 @@ pass; `npm run ui` whole has no FAIL; `npm run verify`.
 
 The shell of design.md §3 with the shared tokens (moved from the plotter, its checks green), Data & Setup and Results
 panels with splitters, the dock, the status line, breakpoints; `FftTool.tsx` split into the store's consumers (P48);
-the four workspaces merged (D22); Compare's empty half gone (P45).
+the four workspaces merged (D22); Compare's empty half gone (P45). Split in three page steps:
+
+- **U1c-1: shell and tokens** (done, [notes-U1c-1.md](notes-U1c-1.md)): `styles/StudioTokens.module.css` with the
+  plotter's tokens (PlotterTokens a shim), the token check over `Plotter*`, `Inl*`, `Fft*`; `FftShell.tsx` on the
+  plotter's layout code (`ys.fft.layout.v1`), the panels' contents as they were, the plot filling the stage (P10), the
+  status line (P24's note moved there), breakpoints; area `shell` of `npm run ui`. Done when: ≥ 75 % closed, the
+  splitters and their keys kept across a reload, the status line's summary; `npm run ui` whole with no FAIL.
+- **U1c-2: panels and dock**: Data & Setup as collapsible sections with label-left fields (the plotter's
+  `SiNumberInput`, `PlSelect`), the Results list (the headline tiles and the metric table as one narrow list), the dock
+  as tabs (Harmonics, Spurs, Window figures, Cursors later), `FftTool.tsx` split into the store's consumers (P48),
+  the inventory check (`ui-onehome.mjs`-style). Done when: the plot takes ≥ 60 % of 1440×900 with both panels open
+  (needs the two panels and splitters ≤ about 470 px together with a one-row toolbar: notes-U1c-1.md §3).
+- **U1c-3: merged workspaces** (D22): Compare in the dock with overlays on the one plot (P45), Examples on the start
+  screen, Theory as a panel opened from each number's "i"; the shots in all themes.
 
 **Done when:** the plot takes ≥ 60 % of 1440×900 with both panels open and ≥ 75 % closed; every setting reachable
 (an inventory as the plotter's U2a, `ui-onehome.mjs`-style check); the shots look right in all themes.

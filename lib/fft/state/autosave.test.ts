@@ -121,6 +121,23 @@ describe('session JSON (D21)', () => {
 });
 
 describe('autosave and restore (D21)', () => {
+  it('says its saved state: pending on a change, saved after the write or with nothing new, failed when refused (U1c-1)', () => {
+    const states: string[] = [];
+    const storage = memoryStorage();
+    const store = createFftStore();
+    const timers: (() => void)[] = [];
+    const saver = startAutosave(store, { storage, onState: (s) => states.push(s), schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)) });
+    store.dispatch({ type: 'setup', patch: { start: 3 } });
+    assert.deepEqual(states, ['pending']);
+    timers.pop()?.();
+    assert.deepEqual(states, ['pending', 'saved']);
+    store.dispatch({ type: 'setup', patch: { start: 4 } });
+    storage.setItem = () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); };
+    timers.pop()?.();
+    assert.deepEqual(states, ['pending', 'saved', 'pending', 'failed']);
+    saver.stop();
+  });
+
   it('writes 500 ms after the last change, not during a drag, and restores an equal store with its datasets', async () => {
     const storage = memoryStorage();
     const kv = new MemoryFftKv();

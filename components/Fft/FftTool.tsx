@@ -5,11 +5,10 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type { BibEntry } from '../../lib/bibtex';
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
-import { fixFor, OPEN_ACCEPT, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
+import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
 import type { CheckedHandoff } from '../../lib/waveforms/fftChannel';
 import { fftWaits } from '../../lib/fft/waits';
 import type { WaitHandle, WaitWhat } from '../../lib/waits/registry';
-import type { HandoffNote } from '../../lib/fft/data/handoff';
 import type * as ReceivePage from '../../lib/fft/data/receivePage';
 import { adoptDataset, dropDataset, heldOnlyByWorker, listenInWorker, onWorkerLost, readFileAsync, ReadFailed, runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
@@ -18,7 +17,8 @@ import { defaultDoc, defaultSetupFor, defaultSignalFor, metaOf, type DatasetSour
 import { referencedDatasetIds } from '../../lib/fft/state/history';
 import { applyDocAction, createFftState, createFftStore, selectActivePreset, selectSetup, selectSignal, type FftState } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
-import { restoreSession, startAutosave, type Autosaver, type Restored } from '../../lib/fft/state/autosave';
+import { restoreSession, startAutosave, type Autosaver, type Restored, type SaveState } from '../../lib/fft/state/autosave';
+import { analysisSummary } from '../../lib/fft/layout';
 import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
 import { decodeLink, encodeLink } from '../../lib/fft/state/link';
 import DataPanel, { type ReadProblemView } from './DataPanel';
@@ -31,6 +31,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import type { ExampleCardItem } from '../UI/ExamplesGallery';
 import { CoherentSetup, ExamplesGallery, TheoryWorkspace } from './lazy';
 import { FftWaitBar } from './FftWait';
+import FftShell, { createSignal } from './FftShell';
+import { LostNotice, type ReceivedNote } from './FftNotes';
 import styles from '../../styles/Fft.module.css';
 
 /**
@@ -49,7 +51,6 @@ export type FftWorkspaceId = FftWorkspace;
 export interface FftToolProps {
   workspace: FftWorkspaceId;
   onWorkspaceChange: (ws: FftWorkspaceId) => void;
-  wideView: boolean;
   references: BibEntry[];
 }
 
@@ -66,7 +67,7 @@ function initialState(ds: ParsedDataset): FftState {
 const selectDatasetsDoc = (s: FftState) => s.history.present.datasets;
 const selectFollowed = (s: FftState) => s.history.present.followed;
 
-export default function FftTool({ workspace, onWorkspaceChange, wideView, references }: FftToolProps) {
+export default function FftTool({ workspace, onWorkspaceChange, references }: FftToolProps) {
   const { t } = useI18n();
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
   const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
@@ -143,7 +144,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   const plotColsRef = useRef(760);
 
   // The trace(s) the plotter sent last, shown above the workbench with where they came from (O1b; O1e: several).
-  const [received, setReceived] = useState<(HandoffNote & { dropped: number }) | null>(null);
+  const [received, setReceived] = useState<ReceivedNote | null>(null);
+  // U1c-1: the autosave's state for the status line, read there without re-rendering the page.
+  const [saved] = useState(() => createSignal<SaveState | null>(null));
   // O3c: the wait "Receiving C3 from the plotter (80 MB)" while a send is checked and kept (lib/fft/waits.ts).
   const recvWait = useRef<WaitHandle | null>(null);
   const beginReceive = useCallback((what: WaitWhat) => {
@@ -252,7 +255,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       if (cancelled) return;
       takeLink();
       try {
-        saver = startAutosave(store, { storage: window.localStorage, onError: (why) => why === 'quota' && setStorageFull(true) });
+        saver = startAutosave(store, { storage: window.localStorage, onError: (why) => why === 'quota' && setStorageFull(true), onState: saved.set });
       } catch {
         saver = null;
       }
@@ -602,7 +605,6 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   // way to open them again; the rest stay and run on the page. The history starts again (its entries would name data
   // that is gone).
   const [lost, setLost] = useState<{ files: string[]; sent: number } | null>(null);
-  const reopenRef = useRef<HTMLInputElement>(null);
   // P2: also when the worker stops while idle (no job lost), which left a file only it held on the list, unusable.
   useEffect(() => onWorkerLost(() => {
     const gone = listNow().filter((d) => heldOnlyByWorker(d));
@@ -637,96 +639,74 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   const dismiss = t('fft.wait.dismiss');
   // data-* on the shell: the analysis shown, for the harness (O1d-1: a received record against the same file opened here).
+  const shellData = {
+    result: result?.datasetName ?? '',
+    full: result?.timePlot.fullCount,
+    'tone-hz': result?.tone.refinedFreqHz,
+    'tone-dbv': result?.tone.dbv,
+    df: result?.spectrum.df,
+    ms: result ? Math.round(result.computeMs) : undefined,
+    kind: signal.kind,
+    cm: result?.timePlot.cm ? '1' : '0',
+    received: datasets.filter((d) => d.id.startsWith('handoff-')).length,
+    sends,
+    active: activeDs?.name ?? '',
+    n: result?.setup.n,
+    estimator: result?.setup.estimator,
+    window: result?.setup.window,
+    analysing: analysing || !ready ? '1' : '0',
+  };
   return (
     <FftStoreContext.Provider value={store}>
-    <div
-      className={`${styles.shell} ${wideView ? styles.shellWide : ''}`}
-      data-testid="fft-shell"
-      data-result={result?.datasetName ?? ''}
-      data-full={result?.timePlot.fullCount}
-      data-tone-hz={result?.tone.refinedFreqHz}
-      data-tone-dbv={result?.tone.dbv}
-      data-df={result?.spectrum.df}
-      data-ms={result ? Math.round(result.computeMs) : undefined}
-      data-kind={signal.kind}
-      data-cm={result?.timePlot.cm ? '1' : '0'}
-      data-received={datasets.filter((d) => d.id.startsWith('handoff-')).length}
-      data-sends={sends}
-      data-active={activeDs?.name ?? ''}
-      data-n={result?.setup.n}
-      data-estimator={result?.setup.estimator}
-      data-window={result?.setup.window}
-      data-analysing={analysing || !ready ? '1' : '0'}
+    <FftShell
+      workspace={workspace}
+      onWorkspaceChange={onWorkspaceChange}
+      dataset={activeDs?.name}
+      data={shellData}
       onPointerDownCapture={onPointerDownCapture}
-    >
-      {lost && (
-        <div className={styles.receivedBanner} role="alert" data-testid="fft-worker-lost">
-          {lost.files.length > 0 &&
-            (lost.files.length === 1
-              ? t('fft.wait.lost', { list: lost.files[0] })
-              : t('fft.wait.lostMany', { n: lost.files.length, list: lost.files.join(', ') }))}
-          {lost.sent > 0 && ` ${t('fft.wait.lostSent')}`} {t('fft.wait.lostRest')}{' '}
-          {lost.files.length > 0 && (
-            <button type="button" className={styles.btn} data-testid="fft-open-again" onClick={() => reopenRef.current?.click()}>
-              {t('fft.wait.openAgain')}
-            </button>
-          )}{' '}
-          <button type="button" className={styles.btn} onClick={() => setLost(null)}>
-            {dismiss}
-          </button>
-          <input
-            ref={reopenRef}
-            type="file"
-            multiple
-            hidden
-            accept={OPEN_ACCEPT}
-            onChange={(e) => {
-              const files = e.currentTarget.files;
-              if (files && files.length > 0) {
+      summary={result ? analysisSummary(result.conditions, result.tone, t as (k: string, p?: Record<string, string | number>) => string) : null}
+      received={workspace === 'analyzer' ? received : null}
+      saved={saved}
+      notes={
+        <>
+          {lost && (
+            <LostNotice
+              lost={lost}
+              onDismiss={() => setLost(null)}
+              onFiles={(files) => {
                 setLost(null);
                 void handleUploadFiles(files);
-              }
-              e.currentTarget.value = '';
-            }}
-          />
-        </div>
-      )}
-      {sessionNote && <Note id="fft-session-note" text={sessionNote} onDismiss={() => setSessionNote(null)} dismiss={dismiss} />}
-      {linkNote && <Note id="fft-link-note" text={linkNote} onDismiss={() => setLinkNote(null)} dismiss={dismiss} />}
-      {notKept.length > 0 && (
-        <Note id="fft-not-kept" text={t('fft.session.notKept', { list: notKept.join(', ') })} onDismiss={() => setNotKept([])} dismiss={dismiss} />
-      )}
-      {storageFull && <Note id="fft-storage-full" text={t('fft.session.full')} onDismiss={() => setStorageFull(false)} dismiss={dismiss} />}
-      {coherentOpen && activeDs && result && workspace === 'analyzer' && (
-        <CoherentSetup
-          dataset={activeDs}
-          signal={signal}
-          setup={setup}
-          result={result}
-          analysing={analysing}
-          onApply={applyCoherentN}
-          onCancel={cancelCoherent}
-          onDone={doneCoherent}
-        />
-      )}
-      {received && workspace === 'analyzer' && (
-        <div className={styles.receivedBanner} role="status" data-testid="fft-received">
-          {t('fft.received', {
-            ...received.params,
-            range: t(`fft.received.${received.range}` as const),
-            what: t(`fft.received.${received.kind}`, received.params),
-          })}
-          {received.filled && ` (${t('fft.received.filled', { n: received.filled })})`}
-          {received.names.length > 0 && ` ${t('fft.received.columns', { names: received.names.join(', ') })}`}
-          {received.pair && ` ${t('fft.received.pair', received.pair)}`}
-          {received.mapped && ` ${t(received.mapped.filtered ? 'fft.received.mappedFiltered' : 'fft.received.mapped', { n: received.mapped.n, first: received.mapped.first })}`}
-          {received.dropped > 0 && ` ${t('fft.received.dropped', { n: String(received.dropped) })}`}
-        </div>
-      )}
-      <FftWaitBar />
-      {workspace === 'analyzer' && (
-        <div className={styles.workbenchGrid}>
-          <aside className={styles.sidebar}>
+              }}
+            />
+          )}
+          {sessionNote && <Note id="fft-session-note" text={sessionNote} onDismiss={() => setSessionNote(null)} dismiss={dismiss} />}
+          {linkNote && <Note id="fft-link-note" text={linkNote} onDismiss={() => setLinkNote(null)} dismiss={dismiss} />}
+          {notKept.length > 0 && (
+            <Note id="fft-not-kept" text={t('fft.session.notKept', { list: notKept.join(', ') })} onDismiss={() => setNotKept([])} dismiss={dismiss} />
+          )}
+          {storageFull && <Note id="fft-storage-full" text={t('fft.session.full')} onDismiss={() => setStorageFull(false)} dismiss={dismiss} />}
+        </>
+      }
+      overlays={
+        <>
+          {coherentOpen && activeDs && result && workspace === 'analyzer' && (
+            <CoherentSetup
+              dataset={activeDs}
+              signal={signal}
+              setup={setup}
+              result={result}
+              analysing={analysing}
+              onApply={applyCoherentN}
+              onCancel={cancelCoherent}
+              onDone={doneCoherent}
+            />
+          )}
+          <FftWaitBar />
+        </>
+      }
+      regions={(hosts) => ({
+        left: (
+          <>
             <DataPanel
               datasets={datasets}
               activeId={activeId ?? ''}
@@ -755,57 +735,54 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               presetNote={presetNote}
               onDismissPresetNote={() => setPresetNote(null)}
             />
-          </aside>
-
-          <main className={styles.mainColumn}>
-            {result ? (
-              <>
-                <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} onOpenCoherent={openCoherent} />
-                <ResultsAndChecks
-                  result={result}
-                  savedPresets={savedPresets}
-                  onCopySettingsLink={handleCopySettingsLink}
-                  onSaveUserPreset={handleSaveUserPreset}
-                  onLoadUserPreset={handleLoadUserPreset}
-                  onDeleteUserPreset={handleDeleteUserPreset}
-                />
-              </>
-            ) : (
-              <div className={styles.card} style={{ minHeight: 480, display: 'grid', placeItems: 'center' }} aria-busy="true" data-testid="fft-first">
-                {t('fft.wait.first')}
-              </div>
+          </>
+        ),
+        stage: result ? (
+          <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} onOpenCoherent={openCoherent} hosts={hosts} />
+        ) : (
+          <div className={styles.firstWait} aria-busy="true" data-testid="fft-first">
+            {t('fft.wait.first')}
+          </div>
+        ),
+        right: result ? (
+          <ResultsAndChecks
+            result={result}
+            savedPresets={savedPresets}
+            onCopySettingsLink={handleCopySettingsLink}
+            onSaveUserPreset={handleSaveUserPreset}
+            onLoadUserPreset={handleLoadUserPreset}
+            onDeleteUserPreset={handleDeleteUserPreset}
+            tablesHost={hosts.dock}
+          />
+        ) : null,
+      })}
+      page={
+        workspace === 'compare' ? (
+          <CompareSlot store={store} results={compareResults.results} panels={compareResults.panels} onAdd={handleAddPresetToCompare} />
+        ) : workspace === 'examples' ? (
+          <ExamplesGallery<BuiltinPresetId>
+            title={t('ex.fft.title')}
+            subtitle={t('ex.fft.lead')}
+            items={BUILTIN_PRESETS.map(
+              (p): ExampleCardItem<BuiltinPresetId> => ({
+                id: p.id,
+                tag: p.badge,
+                code: p.id,
+                title: p.label,
+                description: p.summary,
+              }),
             )}
-          </main>
-        </div>
-      )}
-
-      {workspace === 'compare' && (
-        <CompareSlot store={store} results={compareResults.results} panels={compareResults.panels} onAdd={handleAddPresetToCompare} />
-      )}
-
-      {workspace === 'examples' && (
-        <ExamplesGallery<BuiltinPresetId>
-          title={t('ex.fft.title')}
-          subtitle={t('ex.fft.lead')}
-          items={BUILTIN_PRESETS.map(
-            (p): ExampleCardItem<BuiltinPresetId> => ({
-              id: p.id,
-              tag: p.badge,
-              code: p.id,
-              title: p.label,
-              description: p.summary,
-            }),
-          )}
-          defaultActionLabel={t('ex.fft.action')}
-          onSelect={(id) => {
-            handleLoadPreset(id);
-            onWorkspaceChange('analyzer');
-          }}
-        />
-      )}
-
-      {workspace === 'theory' && <TheoryWorkspace references={references} />}
-    </div>
+            defaultActionLabel={t('ex.fft.action')}
+            onSelect={(id) => {
+              handleLoadPreset(id);
+              onWorkspaceChange('analyzer');
+            }}
+          />
+        ) : workspace === 'theory' ? (
+          <TheoryWorkspace references={references} />
+        ) : null
+      }
+    />
     </FftStoreContext.Provider>
   );
 }

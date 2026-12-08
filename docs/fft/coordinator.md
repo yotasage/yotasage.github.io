@@ -53,8 +53,9 @@ the docs and the one commit to write, and limits (context budget, time-limited w
 
 - **Backlog ids:** `fft` takes BL300–BL399 (next BL304 after U1b); `inl-dnl` BL238–BL299, then BL400–BL499. At merge, whoever
   merges second keeps the higher next-free number in `docs/BACKLOG.md`.
-- **Studio tokens:** `inl-dnl` imports `styles/PlotterTokens.module.css` as it is and will not move it. **U1c moves the
-  tokens to a shared module: message that session before U1c starts**, and agree on the file name.
+- **Studio tokens:** `inl-dnl` imports `styles/PlotterTokens.module.css` as it is and will not move it. Agreed before U1c:
+  the tokens are in `styles/StudioTokens.module.css` (`.studioRoot`), `PlotterTokens.module.css` stays as a `composes`
+  shim, and `check-tokens.mjs` checks `Plotter*`, `Inl*` and `Fft*` (done in U1c-1).
 - **`lib/plotter/scene/`:** `inl-dnl` moved `SceneFont`/`fontCss` into `lib/plotter/scene/font.ts` (re-exported by
   `figure.ts`). **Message that session before U2a starts**: U2a changes the scene for log-X pixel columns, the figure
   defaults out of `presets.ts`, and a per-tool export-settings key.
