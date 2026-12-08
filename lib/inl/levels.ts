@@ -8,7 +8,7 @@ import type {
   Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
 import { median } from './robust';
-import { VISIT_CUT, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
+import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
 
 export const DEFAULT_LEVEL_SETTINGS: Readonly<LevelSettings> = Object.freeze({
   threshold: 'auto', longFactor: 0.5, dwellFactor: 3, align: 'auto', firstCode: 0, codeStep: 1, direction: 'up', codes: null, fillGaps: false, allClasses: false,
@@ -272,7 +272,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   const set: LevelSettings = { ...DEFAULT_LEVEL_SETTINGS, ...settings };
   const visits = steps.visits;
   const nv = visits.length;
-  const usable = visits.map((v) => Number.isFinite(v.mean) && v.n > 0 && !(v.quality & VISIT_NOISY));
+  const usable = visits.map((v) => Number.isFinite(v.mean) && v.n > 0 && !(v.quality & (VISIT_NOISY | VISIT_EXCLUDED)));
   // Runs are read from visits with at least 3 settled readings (the warm-up's 2-reading pieces are no staircase).
   const seq: number[] = [];
   for (let i = 0; i < nv; i++) if (usable[i] && !(visits[i].quality & VISIT_FEW)) seq.push(i);
@@ -510,7 +510,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
 
   // Visits: roles and levels.
   const levelOfU = (u: number): number => kOf[u - umin];
-  const out: VisitAssignment[] = visits.map((v, i) => ({ role: !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : v.quality & VISIT_NOISY ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
+  const out: VisitAssignment[] = visits.map((v, i) => ({ role: v.quality & VISIT_EXCLUDED ? 'excluded' : !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : v.quality & VISIT_NOISY ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
   for (const r of placed) {
     for (let k = 0; k < r.members.length; k++) {
       const a = out[r.members[k]];

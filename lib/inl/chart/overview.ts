@@ -30,6 +30,8 @@ export interface BandSet {
   startMs: Float64Array;
   endMs: Float64Array;
   colours: string[];
+  /** L7b: the pick (BL252): 1 for a visit of the picked code, 2 for the picked visit; drawn in the accent over the band. */
+  marks?: Uint8Array | null;
 }
 
 export interface RunMark {
@@ -219,7 +221,7 @@ function timeAxisTicks(input: OverviewInput, L: OverviewLayout): { ticks: TickSe
 }
 
 /** Pushes the coloured visits as rectangles, one per pixel at most (a visit narrower than a pixel is drawn when it starts a new pixel). */
-function bandItems(out: DisplayItem[], b: BandSet, x: (t: number) => number, from: number, to: number, y: number, h: number): void {
+function bandItems(out: DisplayItem[], b: BandSet, x: (t: number) => number, from: number, to: number, y: number, h: number, mark: string): void {
   const n = b.startMs.length;
   let i = Math.max(0, firstAtLeast(b.endMs, n, from));
   let lastPx = -Infinity;
@@ -231,6 +233,15 @@ function bandItems(out: DisplayItem[], b: BandSet, x: (t: number) => number, fro
     const w = Math.max(1, x1 - a);
     out.push({ k: 'rect', x: a, y, w, h, fill: b.colours[i] });
     lastPx = a + w;
+  }
+  const m = b.marks;
+  if (!m) return;
+  for (let k = Math.max(0, firstAtLeast(b.endMs, n, from)); k < n && b.startMs[k] < to; k++) {
+    if (!m[k]) continue;
+    const x0 = Math.round(x(b.startMs[k]));
+    const x1 = Math.round(x(b.endMs[k]));
+    // A visit of the picked code: its top 3 px in the accent; the picked visit: the whole band, at least 3 px wide.
+    out.push({ k: 'rect', x: x0, y, w: Math.max(m[k] === 2 ? 3 : 1, x1 - x0), h: m[k] === 2 ? h : 3, fill: mark });
   }
 }
 
@@ -361,7 +372,7 @@ export function overviewList(input: OverviewInput, L: OverviewLayout = overviewL
     items.push({ k: 'clip', x: L.plotX, y: box.plotY, w: L.plotW, h: box.plotH, items: inner });
     // The band of visits and the bar of runs.
     const strip: DisplayItem[] = [];
-    if (lane.bands) bandItems(strip, lane.bands, x, from, to, box.stripY, STRIP_H);
+    if (lane.bands) bandItems(strip, lane.bands, x, from, to, box.stripY, STRIP_H, th.accent);
     const runY = box.stripY - RUNBAR_H - 1;
     for (const r of lane.runs) {
       if (r.endMs < from || r.startMs > to) continue;

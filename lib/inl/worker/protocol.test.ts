@@ -65,7 +65,7 @@ test('replies: checked before the client acts on them', () => {
   assert.equal(checkReply({ v: 1, type: 'error', id: 1, code: 'boom', detail: 'x' }).ok, false);
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [], pairs: [] } }).ok, false);
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'steps', payload: {} }).ok, false);
-  const stages = Object.fromEntries(['read', 'group', 'select', 'steps', 'levels', 'pairs', 'linearity'].map((s) => [s, { runs: 0, hits: 0, ms: 0, steps: 0, longestStepMs: 0 }]));
+  const stages = Object.fromEntries(['read', 'group', 'select', 'steps', 'visits', 'levels', 'pairs', 'linearity'].map((s) => [s, { runs: 0, hits: 0, ms: 0, steps: 0, longestStepMs: 0 }]));
   const stats = { stages, slices: 0, longestSliceMs: 0, ms: 0 };
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [], pairs: [], stats } }).ok);
   const log = { log: 'log:A', name: 'A', n: 1, mask: { key: 'k', value: { starts: [0], ends: [1], kept: 1 } }, steps: { key: 's', value: null }, levels: { key: 'l', value: null }, linearity: { key: 'n', value: null } };

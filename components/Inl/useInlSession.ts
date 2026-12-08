@@ -9,7 +9,7 @@
  * it (D18); its clock is N's fitted onto P's unless typed (D19).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LogClock, Selection } from '../../lib/inl/types';
+import type { LogClock, Selection, VisitEdit } from '../../lib/inl/types';
 import type { AnalysePayload, FileInput, FixtureRequestName, GroupEdit, InlSettingsV1, LogInfo, LogsPayload, OverviewLaneSpec, OverviewPayload, PairSpec } from '../../lib/inl/worker/protocol';
 import type { InlClient, InlJob } from '../../lib/inl/worker/client';
 import type { openInlClient as OpenInlClientFn } from '../../lib/inl/worker/spawn';
@@ -35,6 +35,8 @@ export interface InlEditState {
   flagsIn: boolean;
   /** L7a: the stage settings typed in the Inspector (automatic where left out). */
   stages: StageEdit;
+  /** L7b: hand edits of each log's visits (exclude, split, merge), in order, keyed by time on the log's own clock. */
+  visitEdits: Record<string, VisitEdit[]>;
 }
 
 export interface LogSelectionEdit {
@@ -45,7 +47,7 @@ export interface LogSelectionEdit {
 
 export const EMPTY_SELECTION: LogSelectionEdit = { fromMs: null, toMs: null, exclusions: [] };
 
-export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES };
+export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES, visitEdits: {} };
 const UNDO_MAX = 100;
 
 export interface UndoEntry {
@@ -112,6 +114,11 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { set
     if (Object.keys(s).length) (settings.logs ??= {})[id] = { selection: s };
   }
   if (edit.flagsIn) settings.defaults = { selection: { flagMask: 0 } };
+  // L7b: the visit edits go to the visits stage (between steps and levels).
+  for (const [id, list] of Object.entries(edit.visitEdits)) {
+    if (!ids.has(id) || !list.length) continue;
+    ((settings.logs ??= {})[id] ??= {}).visits = list.map((e) => ({ ...e }));
+  }
   applyStages(settings, edit.stages);
   return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
 }

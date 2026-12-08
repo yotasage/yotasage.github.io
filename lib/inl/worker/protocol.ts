@@ -19,7 +19,7 @@ import type { LevelSettings, LevelsResult } from '../levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import type { OverviewLane } from '../overview';
 import type { PairResult, PairSettings } from '../pairTypes';
-import type { GroupReason, LogClock, PartSource, SampleMask, Selection, StepSettings, StepsResult } from '../types';
+import type { GroupReason, LogClock, PartSource, SampleMask, Selection, StepSettings, StepsResult, VisitEdit } from '../types';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -47,6 +47,8 @@ export interface LogSettings {
   selection?: Partial<Selection>;
   steps?: Partial<StepSettings>;
   levels?: Partial<LevelSettings>;
+  /** L7b: hand edits of the log's visits, in order (`VisitEdit`, keyed by time on the log's own clock); the `visits` stage. */
+  visits?: VisitEdit[];
 }
 
 /** A P/N pair (D18): N's clock is fitted onto P's unless `settings.useClock` is typed. */
@@ -110,7 +112,7 @@ export type RequestType = Request['type'];
 // ── Replies ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The core's stages (architecture.md §3); bit weights run in `linearity`. */
-export const STAGES = ['read', 'group', 'select', 'steps', 'levels', 'pairs', 'linearity'] as const;
+export const STAGES = ['read', 'group', 'select', 'steps', 'visits', 'levels', 'pairs', 'linearity'] as const;
 export type StageName = (typeof STAGES)[number];
 
 export const PROGRESS_UNITS = ['bytes', 'readings', 'visits', 'items'] as const;
@@ -312,7 +314,8 @@ const levelCheck = obj({
   threshold: anyOf(lit('auto'), num(0)), longFactor: num(0, 100), dwellFactor: num(1, 1000), align: lit('auto', 'value', 'position'),
   firstCode: code, codeStep: int(1, BIG), direction: lit('up', 'down'), codes: nullable(arr(code, PROTOCOL_LIMITS.list)), fillGaps: bool, allClasses: bool,
 }, true);
-const logSettings = obj({ selection: selectionCheck, steps: stepCheck, levels: levelCheck }, true);
+const visitEditCheck = obj({ kind: lit('exclude', 'split', 'merge'), atMs: finite });
+const logSettings = obj({ selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list) }, true);
 const clockCheck = obj({
   maxVoteEdges: int(1, 1e6), candidates: int(1, 256), matchIntervals: num(1e-6, 1e6), minMatchShare: num(0, 1), rate: lit('auto', 'never'), fallbackOffsetMs: finite,
 }, true);

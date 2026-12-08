@@ -28,8 +28,9 @@ import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../p
 import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
 import { overviewLane } from '../overview';
 import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
+import { applyVisitEdits } from '../visitEdits';
 import type * as SynthModule from '../synth';
-import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult } from '../types';
+import type { Log, LogClock, LogView, Part, SampleMask, Selection, StepSettings, StepsProgress, StepsResult, VisitEdit } from '../types';
 import { LoadCancelledError, type StreamControl } from '../../waveforms/stream/index';
 import {
   STAGES, type AnalysePayload, type ErrorCode, type FileInput, type FixtureRequestName, type GroupEdit, type OverviewPayload, type InlSettingsV1, type JobStats, type LogAnalysis, type LogInfo,
@@ -134,8 +135,10 @@ interface LogPlan {
   selection: Selection;
   steps: StepSettings;
   levels: LevelSettings;
+  visits: VisitEdit[];
   linearity: LinearitySettings;
-  keys: { group: string; select: string; steps: string; levels: string; linearity: string };
+  /** `visits` is the steps key itself while the log has no hand edits (no stage runs). */
+  keys: { group: string; select: string; steps: string; visits: string; levels: string; linearity: string };
 }
 
 interface PairPlan {
@@ -152,6 +155,7 @@ function logSettingsOf(s: InlSettingsV1, id: string): Required<LogSettings> {
     selection: { ...defaultSelection(), ...d.selection, ...l.selection },
     steps: { ...DEFAULT_STEP_SETTINGS, ...d.steps, ...l.steps },
     levels: { ...DEFAULT_LEVEL_SETTINGS, ...d.levels, ...l.levels },
+    visits: l.visits ?? d.visits ?? [],
   };
 }
 
@@ -201,7 +205,7 @@ function partInfo(p: Part): PartInfo {
 }
 
 /** Relative weights of the stages per reading (for the share done; the steps stage is about 90 % of a fresh analysis). */
-const WEIGHT: Record<StageName, number> = { read: 1, group: 0.02, select: 0.03, steps: 1, levels: 0.03, pairs: 0.06, linearity: 0.02 };
+const WEIGHT: Record<StageName, number> = { read: 1, group: 0.02, select: 0.03, steps: 1, visits: 0.01, levels: 0.03, pairs: 0.06, linearity: 0.02 };
 
 // ── The core ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -402,6 +406,7 @@ export class InlCore {
     // Weights of the work still to do, for the share done.
     for (const lp of logs) {
       for (const s of ['group', 'select', 'steps', 'levels', 'linearity'] as const) if (!this.has(s, lp.log.id, lp.keys[s])) st.total += WEIGHT[s] * lp.n;
+      if (lp.visits.length && !this.has('visits', lp.log.id, lp.keys.visits)) st.total += WEIGHT.visits * lp.n;
     }
     for (const pp of pairs) {
       const slot = pairSlot(pp);
@@ -442,10 +447,11 @@ export class InlCore {
       const group = stageKey('group', log.parts, null);
       const select = stageKey('select', [group], selection);
       const steps = stageKey('steps', [select], set.steps);
-      const levels = stageKey('levels', [steps], set.levels);
+      const visits = set.visits.length ? stageKey('visits', [steps], set.visits) : steps;
+      const levels = stageKey('levels', [visits], set.levels);
       const linearity = stageKey('linearity', [levels], { logLin, bw });
       const n = log.parts.reduce((a, p) => a + (this.parts.get(p)?.values.length ?? 0), 0);
-      plans.set(id, { log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, linearity: logLin, keys: { group, select, steps, levels, linearity } });
+      plans.set(id, { log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: logLin, keys: { group, select, steps, visits, levels, linearity } });
     }
     const pairs = (s.pairs ?? []).map((spec): PairPlan => {
       if (spec.p === spec.n) throw new InlError('unknown-log', 'A pair needs two different logs.');
@@ -484,7 +490,10 @@ export class InlCore {
       const n = lp.n;
       const view = yield* this.stage(st, 'group', id, lp.keys.group, WEIGHT.group * n, () => once('group', id, n, 'readings', () => joinLog(lp.log, this.parts)));
       const mask = yield* this.stage(st, 'select', id, lp.keys.select, WEIGHT.select * n, () => once('select', id, n, 'readings', () => selectionMask(view, lp.selection)));
-      const steps = yield* this.stage(st, 'steps', id, lp.keys.steps, WEIGHT.steps * n, () => stepTicks(view, mask, lp.steps, id));
+      const raw = yield* this.stage(st, 'steps', id, lp.keys.steps, WEIGHT.steps * n, () => stepTicks(view, mask, lp.steps, id));
+      const steps = lp.visits.length
+        ? yield* this.stage(st, 'visits', id, lp.keys.visits, WEIGHT.visits * n, () => once('visits', id, raw.visits.length, 'visits', () => applyVisitEdits(view, mask, raw, lp.steps, lp.visits)))
+        : raw;
       const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => once('levels', id, steps.visits.length, 'visits', () => findLevels(steps, lp.levels)));
       const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => once('linearity', id, levels.levels.length, 'items', () => {
         const res: LinearityResult = analyseLinearity(steps, levels, lp.linearity);
@@ -493,7 +502,7 @@ export class InlCore {
       sides.set(id, { view, mask, steps, levels });
       out.push({
         log: id, name: lp.log.name, n: view.n,
-        mask: { key: lp.keys.select, value: mask }, steps: { key: lp.keys.steps, value: steps }, levels: { key: lp.keys.levels, value: levels },
+        mask: { key: lp.keys.select, value: mask }, steps: { key: lp.keys.visits, value: steps }, levels: { key: lp.keys.levels, value: levels },
         linearity: { key: lp.keys.linearity, value: linearity },
       });
     }

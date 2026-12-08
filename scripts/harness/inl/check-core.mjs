@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 
-const STAGES = ['read', 'group', 'select', 'steps', 'levels', 'pairs', 'linearity'];
+const STAGES = ['read', 'group', 'select', 'steps', 'visits', 'levels', 'pairs', 'linearity'];
 const f1 = (v) => v.toFixed(1);
 
 function stageTable(label, stats) {

@@ -1,0 +1,223 @@
+/* L7b: the INL & DNL analyser's dock tables (components/Inl/InlTable.tsx, DockTables.tsx) and the warning chips on the
+   status line. Only --pl-* tokens (scripts/harness/plotter/check-tokens.mjs checks Inl* files too). */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.bar select,
+.bar input[type='text'] {
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+}
+
+.bar input[type='text'] {
+  width: 14ch;
+  font-family: var(--pl-mono);
+}
+
+.btn {
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--pl-accent);
+}
+
+.btn:disabled {
+  color: var(--pl-ink-3);
+  cursor: default;
+}
+
+.btn:focus-visible,
+.box:focus-visible,
+.sortBtn:focus-visible,
+.warn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.info {
+  color: var(--pl-ink-2);
+}
+
+ul.edits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edits li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  padding: 0 0 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  font-family: var(--pl-mono);
+}
+
+.edits button {
+  min-width: 24px;
+  min-height: 22px;
+  border: 0;
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.box {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+  overscroll-behavior: contain;
+}
+
+.spacer {
+  position: relative;
+}
+
+.head,
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  height: 24px;
+  align-items: center;
+}
+
+.head {
+  position: sticky;
+  z-index: 1;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel-raised);
+  font-weight: 600;
+}
+
+.row {
+  border-bottom: 1px solid var(--pl-line);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--pl-well-hover);
+}
+
+.row[data-marked] {
+  background: var(--pl-accent-soft);
+}
+
+.row[aria-selected='true'] {
+  background: var(--pl-accent);
+  color: var(--pl-on-accent);
+}
+
+.cell,
+.num {
+  overflow: hidden;
+  padding: 0 var(--pl-space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.num {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sortBtn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.warns {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.warn {
+  flex: 0 0 auto;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-warn);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-warn-soft);
+  color: var(--pl-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  flex: 0 0 auto;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+  color: var(--pl-accent);
+  white-space: nowrap;
+}
+
+.pick button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

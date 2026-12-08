@@ -1,13 +1,17 @@
 /**
  * L6a: the dock (design.md "Dock", the pattern of components/Plotter/dockTabs.tsx): tabs Codes, Visits, Runs,
- * Levels and Notes. Notes lists what the stages said (levels, pair, linearity, files not read, no worker); the tables
- * come with L7 and L8.
+ * Levels and Notes. Notes lists what the stages said (levels, pair, linearity, files not read, no worker). L7b: the
+ * Visits, Runs and Levels tabs show one log (chosen above them; the picked or selected log by default) and share the
+ * page's pick; the tab is the page's state so a warning can open it. The per-code table (Codes) comes with L8.
  */
-import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
+import DockVisits from './DockVisits';
+import { DockLevels, DockRuns } from './DockRuns';
 import { logName } from './LogsPanel';
 import type { InlSession } from './useInlSession';
+import type { InlPick } from './warnings';
 import s from '../../styles/InlPanels.module.css';
+import ts from '../../styles/InlTables.module.css';
 
 export const DOCK_TABS = ['codes', 'visits', 'runs', 'levels', 'notes'] as const;
 export type DockTab = (typeof DOCK_TABS)[number];
@@ -29,9 +33,54 @@ export function dockNotes(x: InlSession, t: ReturnType<typeof useI18n>['t']): st
   return out;
 }
 
-export default function InlDock({ x }: { x: InlSession }) {
+export interface DockProps {
+  x: InlSession;
+  tab: DockTab;
+  onTab(tab: DockTab): void;
+  /** The log the tables show. */
+  log: string | null;
+  onLog(id: string): void;
+  timed: boolean;
+  pick: InlPick | null;
+  onPick(p: Omit<InlPick, 'seq'>): void;
+  /** Shows a stretch of the log in the overview (own clock). */
+  onShow(log: string, fromMs: number, toMs: number): void;
+}
+
+function Tables({ x, tab, log, onLog, timed, pick, onPick, onShow }: DockProps) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<DockTab>('notes');
+  const logs = x.logs?.logs ?? [];
+  const la = x.result?.logs.find((l) => l.log === log) ?? x.result?.logs[0];
+  const steps = la?.steps.value;
+  const levels = la?.levels.value;
+  if (!la || !steps || !levels) return <p className={s.muted}>{t('inl.sum.working')}</p>;
+  const info = logs.find((l) => l.id === la.log);
+  const name = info ? logName(x.edit, info) : la.name;
+  const choose = (x.result?.logs.length ?? 0) > 1 && (
+    <label className={ts.check}>
+      {t('inl.dock.log')}
+      <select value={la.log} onChange={(e) => onLog(e.target.value)} data-testid="inl-dock-log">
+        {x.result!.logs.map((q) => {
+          const li = logs.find((l) => l.id === q.log);
+          return <option key={q.log} value={q.log}>{li ? logName(x.edit, li) : q.name}</option>;
+        })}
+      </select>
+    </label>
+  );
+  const common = { log: la.log, name, steps, levels, pick, onPick };
+  return (
+    <div className={ts.tab}>
+      {choose && <div className={ts.bar}>{choose}</div>}
+      {tab === 'visits' && <DockVisits x={x} timed={timed} {...common} onShow={(a, b) => onShow(la.log, a, b)} />}
+      {tab === 'runs' && <DockRuns x={x} timed={timed} lin={la.linearity.value?.linearity ?? null} {...common} />}
+      {tab === 'levels' && <DockLevels {...common} />}
+    </div>
+  );
+}
+
+export default function InlDock(props: DockProps) {
+  const { x, tab, onTab: setTab } = props;
+  const { t } = useI18n();
   const notes = dockNotes(x, t);
   return (
     <section className={s.panel} data-testid="inl-dock-body" aria-label={t('inl.dock.title')}>
@@ -49,8 +98,10 @@ export default function InlDock({ x }: { x: InlSession }) {
           ) : (
             <p className={s.muted}>{t('inl.dock.noNotes')}</p>
           )
-        ) : (
+        ) : tab === 'codes' ? (
           <p className={s.muted}>{t('inl.dock.later')}</p>
+        ) : (
+          <Tables {...props} />
         )}
       </div>
     </section>

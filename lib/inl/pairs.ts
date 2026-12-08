@@ -14,7 +14,7 @@ import type {
 } from './pairTypes';
 import { median, medianSigma } from './robust';
 import { maskBits } from './selection';
-import type { LogClock, LogView, StepsResult } from './types';
+import { VISIT_EXCLUDED, type LogClock, type LogView, type StepsResult } from './types';
 
 export const DEFAULT_CLOCK_SETTINGS: Readonly<ClockSettings> = Object.freeze({
   maxVoteEdges: 512, candidates: 8, matchIntervals: 5, minMatchShare: 0.5, rate: 'auto', fallbackOffsetMs: 0,
@@ -445,13 +445,13 @@ export function analysePair(p: PairSide, n: PairSide, settings: Partial<PairSett
   let j0 = 0;
   for (let i = 0; i < pv.length; i++) {
     const a = pv[i];
-    if (a.settledEnd - a.settledStart < st.minPaired) continue;
+    if (a.settledEnd - a.settledStart < st.minPaired || a.quality & VISIT_EXCLUDED) continue;
     const from = p.view.tMs[a.settledStart] - within;
     const to = p.view.tMs[a.settledEnd - 1] + within;
     while (j0 < nv.length && (nv[j0].settledEnd <= nv[j0].settledStart || nEnd(j0) < from)) j0++;
     for (let j = j0; j < nv.length; j++) {
       const b = nv[j];
-      if (b.settledEnd - b.settledStart < st.minPaired) continue;
+      if (b.settledEnd - b.settledStart < st.minPaired || b.quality & VISIT_EXCLUDED) continue;
       if (nStart(j) > to) break;
       const r = pairReadings(p.view, keepP, a.settledStart, a.settledEnd, n.view, keepN, tn, b.settledStart, b.settledEnd, within, st.minPaired, st.clipSigma, sc);
       if (!r) continue;

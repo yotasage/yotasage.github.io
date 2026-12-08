@@ -13,12 +13,28 @@ import { useI18n } from '../../lib/ui/i18n';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { laneAt, overviewLayout, overviewList, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
-import { lowerBound, ownTime, type OverviewLane } from '../../lib/inl/overview';
+import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { chartTheme, laneMetas, laneSelection, lanesKey, laneSteps, type LaneMeta, type LaneSteps } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
+import { visitAt, type InlPick, type OverviewFocus } from './warnings';
+
+/** L7b (BL252): the band's marks for the pick: 1 for each visit of the picked code, 2 for the picked visit. */
+function marksFor(ls: LaneSteps, pick: InlPick): Uint8Array {
+  const vs = ls.steps.visits;
+  const m = new Uint8Array(vs.length);
+  if (pick.code !== null) {
+    for (let i = 0; i < vs.length; i++) {
+      const a = ls.levels.visits[i];
+      if (a && a.level >= 0 && ls.levels.levels[a.level]?.code === pick.code) m[i] = 1;
+    }
+  }
+  const v = visitAt(vs, pick.visitMs);
+  if (v >= 0) m[v] = 2;
+  return m;
+}
 
 /** Columns of the whole-span envelope (drawn while a view's own is on its way, and outside it). */
 const FULL_COLUMNS = 2048;
@@ -40,7 +56,17 @@ declare global {
   }
 }
 
-export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSession; fullscreen: boolean; onFullscreen(on: boolean): void }) {
+export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, focus, onOpenVisits }: {
+  x: InlSession;
+  fullscreen: boolean;
+  onFullscreen(on: boolean): void;
+  /** L7b: the pick shown on the bands, a click on a band picks its visit and code, and a stretch to show. */
+  pick: InlPick | null;
+  onPick(p: Omit<InlPick, 'seq'>): void;
+  focus: OverviewFocus | null;
+  /** Enter on the canvas: the picked code's visits in the dock. */
+  onOpenVisits(): void;
+}) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -52,7 +78,11 @@ export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSessio
   const metas = useMemo(() => laneMetas(x), [x]);
   const key = lanesKey(x, metas);
   const runWord = useCallback((n: number) => t('inl.ov.run', { n }), [t]);
-  const steps = useMemo(() => metas.map((m) => laneSteps(x, m, colourBy, runWord)), [metas, x, colourBy, runWord]);
+  const steps = useMemo(() => metas.map((m) => {
+    const ls = laneSteps(x, m, colourBy, runWord);
+    if (ls && pick && pick.log === m.id) ls.bands.marks = marksFor(ls, pick);
+    return ls;
+  }), [metas, x, colourBy, runWord, pick]);
 
   // Everything a frame reads, kept in refs so pan, zoom and hover draw without a React render.
   const held = useRef<Held>({ key: '', span: null, full: new Map(), view: new Map() });
@@ -124,6 +154,7 @@ export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSessio
       wrap.dataset.lanes = String(lanes.length);
       wrap.dataset.bands = lanes.map((l) => l.bands?.startMs.length ?? 0).join(',');
       wrap.dataset.runs = lanes.map((l) => l.runs.length).join(',');
+      wrap.dataset.marks = lanes.map((l) => (l.bands?.marks ? l.bands.marks.reduce((a, q) => a + (q ? 1 : 0), 0) : 0)).join(',');
       wrap.dataset.kind = lanes.map((l) => l.sources[0]?.kind ?? '').join(',');
     }
   }, [lanesFor]);
@@ -323,6 +354,7 @@ export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSessio
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
+    if (!d.moved && d.kind !== 'pan') pickAt(d.t0, d.lane);
     if (d.kind !== 'pan' && d.moved) {
       const a = Math.min(d.from, d.to);
       const b = Math.max(d.from, d.to);
@@ -331,6 +363,29 @@ export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSessio
     }
     schedule();
   };
+
+  /** A click on a lane picks the visit under it and its code (BL252). */
+  function pickAt(tm: number, k: number) {
+    const st: LaneSteps | null = live.current.steps[k];
+    const m = live.current.metas[k];
+    if (!st || !m) return;
+    const b = st.bands;
+    const i = lowerBound(b.endMs, b.endMs.length, tm);
+    if (i >= b.startMs.length || b.startMs[i] > tm) return;
+    const a = st.levels.visits[i];
+    const vis = st.steps.visits[i];
+    const code = a && a.level >= 0 ? st.levels.levels[a.level]?.code ?? null : null;
+    onPick({ log: m.id, code, visitMs: (vis.startMs + vis.endMs) / 2, run: a && a.run >= 0 ? a.run : null });
+  }
+
+  // L7b: a warning or a table's "Show" zooms to a stretch of one log (its own clock → the reference clock).
+  useEffect(() => {
+    if (!focus) return;
+    const m = live.current.metas.find((q) => q.id === focus.log);
+    if (!m) return;
+    setView([refTime(focus.fromMs, m.clock, m.first), refTime(focus.toMs, m.clock, m.first)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq]);
 
   const onLeave = () => {
     hoverRef.current = null;
@@ -445,6 +500,21 @@ export default function Overview({ x, fullscreen, onFullscreen }: { x: InlSessio
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onPointerLeave={onLeave}
+          tabIndex={0}
+          aria-keyshortcuts="ArrowLeft ArrowRight Enter Escape"
+          onKeyDown={(e) => {
+            // L7b (BL252): with a code picked, the arrow keys step to the next code and Enter opens its visits.
+            if (!pick || pick.code === null) return;
+            if (e.key === 'Enter') onOpenVisits();
+            else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              const k = live.current.metas.findIndex((m) => m.id === pick.log);
+              const codes = (live.current.steps[k]?.levels.levels ?? []).map((q) => q.code).sort((a, b) => a - b);
+              const at = codes.indexOf(pick.code);
+              const next = codes[Math.max(0, Math.min(codes.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)))];
+              if (next !== undefined && next !== pick.code) onPick({ log: pick.log, code: next, visitMs: null, run: null });
+            } else return;
+            e.preventDefault();
+          }}
         />
         <div ref={tipRef} className={s.tip} hidden data-testid="inl-overview-tip" />
         {!loaded && <div className={s.loading}>{t('inl.ov.loading')}</div>}

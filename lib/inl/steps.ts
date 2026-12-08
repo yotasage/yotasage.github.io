@@ -953,6 +953,13 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   };
 }
 
+/** L7b: measures a segment as the stage does (visitEdits.ts, after a hand split or merge); `w` and the trims as resolved. */
+export function visitMeasurer(view: LogView, mask: SampleMask, settings: Partial<StepSettings> = {}): (seg: Segment, lead: number, trail: number, w: number, startEdge: boolean, endEdge: boolean, stepIn: number) => Visit {
+  const st: StepSettings = { ...DEFAULT_STEP_SETTINGS, ...settings };
+  const ctx: Ctx = { view, x: filled(view.values), kept: maskBits(mask), eff: new Float64Array(0), floor: 0, st, progress: { stage: 'visits', pass: 0, done: 0, total: 0 }, scratch: new Float64Array(4096) };
+  return (seg, lead, trail, w, startEdge, endEdge, stepIn) => visitStats(ctx, seg, lead, trail, w, startEdge, endEdge, stepIn);
+}
+
 /** Runs the steps stage to the end (tests, the harness; the worker drives `stepsJob` in slices). */
 export function detectSteps(view: LogView, mask: SampleMask, settings: Partial<StepSettings> = {}): StepsResult {
   const job = stepsJob(view, mask, settings);

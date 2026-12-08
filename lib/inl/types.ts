@@ -210,6 +210,17 @@ export const VISIT_FEW = 16;
 export const VISIT_OFF_SCHEDULE = 32;
 /** Starts or ends at a boundary (part, gap, exclusion, the log's ends) rather than at an edge: possibly a cut visit. */
 export const VISIT_CUT = 64;
+/** L7b: left out by hand (a `VisitEdit` of kind `exclude`); the levels stage and the pairs leave it out. */
+export const VISIT_EXCLUDED = 128;
+
+/** L7b: a hand edit of one log's visits, applied in order after the steps stage (visitEdits.ts). Each is keyed by a time on
+ *  the log's own clock (ms), not by a visit index, so it still finds its visit after the steps stage runs again:
+ *  `exclude` leaves out the visit holding `atMs`, `split` cuts the visit holding `atMs` at the reading there, `merge`
+ *  joins the visit holding `atMs` with the next one. An edit that finds no visit is counted as missed. */
+export interface VisitEdit {
+  kind: 'exclude' | 'split' | 'merge';
+  atMs: number;
+}
 
 /** One stay at a level, with the statistics of its settled readings (research-steps.md §5). */
 export interface Visit {
@@ -327,4 +338,6 @@ export interface StepsResult {
   settling: SettlingProfile;
   /** Milliseconds per stage. */
   timings: Record<string, number>;
+  /** L7b: the hand edits applied after the stage (`VisitEdit`), left out when there were none. */
+  visitEdits?: { applied: number; missed: number };
 }

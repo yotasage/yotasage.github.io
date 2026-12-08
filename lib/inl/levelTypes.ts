@@ -113,7 +113,7 @@ export interface Level {
   valueRank: number;
 }
 
-export type VisitRole = 'run' | 'outside-run' | 'unmatched' | 'noisy' | 'empty' | 'unaligned';
+export type VisitRole = 'run' | 'outside-run' | 'unmatched' | 'noisy' | 'empty' | 'unaligned' | 'excluded';
 
 export interface VisitAssignment {
   role: VisitRole;

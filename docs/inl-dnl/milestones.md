@@ -188,6 +188,12 @@ The dock: the visits table (virtualised; exclude a visit, split, merge, each und
 classes (D20), the warnings (non-monotonic, missing, partial run, off schedule) as chips that lead to the place, and
 selecting a code from the overview (BL252) marked everywhere.
 
+Done when: on the example and the owner's A0 and B0 the visits table lists the core's visits; leaving a visit out
+changes that code's readings used and the summary and undo restores them; a split and a merge change the visit count
+and undo restores it; a run's counts box matches L7a's runs setting; each warning chip leads to its place; a click on
+a band picks a code shown in the table and the summary; 390×844 has no sideways overflow; the `shell`, `overview` and
+`settings` areas still pass.
+
 ## L8 Results
 
 Summary tiles (LSB, offset, gain error, max |DNL|, max |INL|, monotonic, runs used); charts: transfer with the line,

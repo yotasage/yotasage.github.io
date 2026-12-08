@@ -4,6 +4,8 @@
  * splitters, the dock and the status line with the waits, filling the window (100dvh) above the site footer. Files
  * open from the picker, a drop anywhere on the page or a paste (Ctrl+V); Ctrl+Z / Ctrl+Shift+Z undo and redo the
  * hand edits. Below 768 px the Logs panel, the Inspector and the dock are bottom sheets opened from a bottom bar.
+ * L7b: the pick (a code, visit or run, BL252) shared by the overview, the dock's tables and the summary (Escape
+ * clears it), the dock's tab and log, and the warnings on the status line, each leading to its place.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -12,7 +14,7 @@ import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconFolderOpen, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from '../Plotter/PlotterIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
-import InlDock from './InlDock';
+import InlDock, { type DockTab } from './InlDock';
 import InlInspector from './InlInspector';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
@@ -23,6 +25,9 @@ import StartArea from './StartArea';
 import { aheadWords } from './ClockChip';
 import { useInlLayout, type InlPane, type SplitterProps } from './useInlLayout';
 import { useInlSession, type InlSession } from './useInlSession';
+import { laneMetas } from './overviewLanes';
+import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
+import ts from '../../styles/InlTables.module.css';
 
 function Splitter({ label, props, hidden }: { label: string; props: SplitterProps; hidden?: boolean }) {
   return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
@@ -85,6 +90,17 @@ export default function InlTool() {
   const [noteOpen, setNoteOpen] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [dockTab, setDockTab] = useState<DockTab>('notes');
+  const [pick, setPick] = useState<InlPick | null>(null);
+  const [focus, setFocus] = useState<OverviewFocus | null>(null);
+  const [tableLog, setTableLog] = useState<string | null>(null);
+  const seq = useRef(0);
+  const fullRef = useRef(false);
+  fullRef.current = fullscreen;
+  const onPick = (p: Omit<InlPick, 'seq'>) => {
+    setPick({ ...p, seq: ++seq.current });
+    setTableLog(p.log);
+  };
   const phone = L.mode === 'phone';
   const xRef = useRef(x);
   xRef.current = x;
@@ -123,7 +139,10 @@ export default function InlTool() {
     const textField = (el: EventTarget | null) =>
       inField(el) && !(el instanceof HTMLSelectElement) && !(el instanceof HTMLInputElement && /^(checkbox|radio|button)$/.test(el.type));
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !inField(e.target)) setFullscreen(false);
+      if (e.key === 'Escape' && !inField(e.target)) {
+        if (fullRef.current) setFullscreen(false);
+        else setPick(null);
+      }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || textField(e.target)) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) xRef.current.undo();
@@ -159,6 +178,24 @@ export default function InlTool() {
   const paneTitle: Record<InlPane, string> = { left: t('inl.logs.title'), right: t('inl.insp.title'), dock: t('inl.dock.title') };
   const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
+  const warns = inlWarnings(x, t);
+  const metas = laneMetas(x);
+  const dockLog = tableLog && x.result?.logs.some((l) => l.log === tableLog) ? tableLog : selected && x.result?.logs.some((l) => l.log === selected) ? selected : x.result?.logs[0]?.log ?? null;
+  const openDock = (tab: DockTab) => {
+    setDockTab(tab);
+    if (!L.dockShown) L.toggle('dock');
+  };
+  const go = (w: InlWarning) => {
+    if (w.pick) onPick({ log: w.log, ...w.pick });
+    else setTableLog(w.log);
+    if (w.tab) openDock(w.tab);
+    if (w.zoom) setFocus({ log: w.log, fromMs: w.zoom[0], toMs: w.zoom[1], seq: ++seq.current });
+    if (w.kind === 'flagged') {
+      const el = document.querySelector<HTMLElement>('[data-testid=inl-ov-used]');
+      el?.scrollIntoView({ block: 'nearest' });
+      el?.focus();
+    }
+  };
 
   return (
     <div
@@ -221,8 +258,8 @@ export default function InlTool() {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} />
             ) : (
               <>
-                <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} />
-                {!fullscreen && <ResultReadout x={x} />}
+                <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
+                {!fullscreen && <ResultReadout x={x} pick={pick?.code ?? null} />}
               </>
             )}
           </div>
@@ -242,7 +279,19 @@ export default function InlTool() {
         <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
         <div className={s.dock} data-testid="inl-dock">
           {L.dockShown && head('dock')}
-          {L.dockShown && <InlDock x={x} />}
+          {L.dockShown && (
+            <InlDock
+              x={x}
+              tab={dockTab}
+              onTab={setDockTab}
+              log={dockLog}
+              onLog={setTableLog}
+              timed={metas.find((m) => m.id === dockLog)?.timed ?? true}
+              pick={pick}
+              onPick={onPick}
+              onShow={(log, fromMs, toMs) => setFocus({ log, fromMs, toMs, seq: ++seq.current })}
+            />
+          )}
         </div>
       </main>
       <div className={s.status} data-testid="inl-status-line" role="region" aria-label={t('inl.shell.status')}>
@@ -252,6 +301,21 @@ export default function InlTool() {
             <span key={c} className={s.chip}>{c}</span>
           ))}
         </div>
+        {pick && (pick.code !== null || pick.run !== null) && (
+          <span className={ts.pick} data-testid="inl-pick" data-code={pick.code ?? ''}>
+            {pick.code !== null ? t('inl.pick.code', { c: pick.code }) : t('inl.pick.run', { n: (pick.run ?? 0) + 1 })}
+            <button type="button" onClick={() => setPick(null)} aria-label={t('inl.pick.clear')} title={t('inl.pick.clear')}>×</button>
+          </span>
+        )}
+        {warns.length > 0 && (
+          <div className={ts.warns} data-testid="inl-warnings" role="group" aria-label={t('inl.warn.title')}>
+            {warns.map((w) => (
+              <button key={w.key} type="button" className={ts.warn} data-testid="inl-warn" data-kind={w.kind} title={t('inl.warn.go')} onClick={() => go(w)}>
+                {w.text}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={s.statusRight}>
           {x.undoLabel && !phone && <span className={s.statusItem} data-testid="inl-undo-label">{t('inl.undo.undoWhat', { what: x.undoLabel })}</span>}
           {!phone && (

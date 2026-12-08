@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixtureSpec, ownerPairSpec, synthLog, synthPair, synthPart } from '../synth';
 import { InlCancelled, InlCore, InlError, stageKey, stableJson } from './core';
-import { checkReply, checkRequest, type AnalysePayload, type InlSettingsV1, type LogsPayload, type StageName } from './protocol';
+import { checkReply, checkRequest, checkSettings, type AnalysePayload, type InlSettingsV1, type LogsPayload, type StageName } from './protocol';
 import { serveCore } from './serve';
 
 /** The owner-like pair as files (bytes), small enough for a test. */
@@ -83,19 +83,19 @@ test('cache: a later stage change reruns only that stage and those after it', as
   const { core, settings, logs } = await opened(Infinity);
   const [a, b] = logs.logs.map((l) => l.id);
   const first = await core.analyse(settings);
-  assert.deepStrictEqual(runsOf(first), { read: 0, group: 2, select: 2, steps: 2, levels: 2, pairs: 1, linearity: 3 });
+  assert.deepStrictEqual(runsOf(first), { read: 0, group: 2, select: 2, steps: 2, visits: 0, levels: 2, pairs: 1, linearity: 3 });
   const same = await core.analyse({ ...settings });
-  assert.deepStrictEqual(runsOf(same), { read: 0, group: 0, select: 0, steps: 0, levels: 0, pairs: 0, linearity: 0 });
+  assert.deepStrictEqual(runsOf(same), { read: 0, group: 0, select: 0, steps: 0, visits: 0, levels: 0, pairs: 0, linearity: 0 });
   assert.equal(same.logs[0].steps.value, first.logs[0].steps.value, 'the kept result itself');
   const line = await core.analyse({ ...settings, linearity: { line: 'best' } });
-  assert.deepStrictEqual(runsOf(line), { read: 0, group: 0, select: 0, steps: 0, levels: 0, pairs: 0, linearity: 3 });
+  assert.deepStrictEqual(runsOf(line), { read: 0, group: 0, select: 0, steps: 0, visits: 0, levels: 0, pairs: 0, linearity: 3 });
   assert.equal(line.logs[0].linearity.value!.linearity.settings.line, 'best');
   const lv = await core.analyse({ ...settings, linearity: { line: 'best' }, logs: { [a]: { levels: { allClasses: true } } } });
-  assert.deepStrictEqual(runsOf(lv), { read: 0, group: 0, select: 0, steps: 0, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(lv), { read: 0, group: 0, select: 0, steps: 0, visits: 0, levels: 1, pairs: 1, linearity: 2 });
   const st = await core.analyse({ ...settings, linearity: { line: 'best' }, logs: { [a]: { levels: { allClasses: true } }, [b]: { steps: { k: 9 } } } });
-  assert.deepStrictEqual(runsOf(st), { read: 0, group: 0, select: 0, steps: 1, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(runsOf(st), { read: 0, group: 0, select: 0, steps: 1, visits: 0, levels: 1, pairs: 1, linearity: 2 });
   const def = await core.analyse({ ...settings, defaults: { selection: { flagMask: 0 } }, linearity: { line: 'best' }, logs: { [a]: { levels: { allClasses: true } }, [b]: { steps: { k: 9 } } } });
-  assert.deepStrictEqual(runsOf(def), { read: 0, group: 0, select: 2, steps: 2, levels: 2, pairs: 1, linearity: 3 });
+  assert.deepStrictEqual(runsOf(def), { read: 0, group: 0, select: 2, steps: 2, visits: 0, levels: 2, pairs: 1, linearity: 3 });
   // The same files again are not read again.
   const again = await core.open(pairFiles());
   assert.equal(again.stats.stages.read.runs, 0);
@@ -152,4 +152,71 @@ test('overview (L6b): the view of the group stage, kept for the analysis; checke
   port.onmessage!({ data: { v: 1, id: 2, type: 'overview', fromMs: 0, toMs: 1e13, width: 300, lanes: [{ log: big, clock: null }] } });
   assert.deepEqual(order, ['overview'], 'answered at once');
   port.onmessage!({ data: { v: 1, id: 5, type: 'cancel', target: 1 } });
+});
+
+test('visit edits (L7b): exclude, split and merge rerun from the visits stage, keyed by time so they survive a steps rerun', async () => {
+  const { core, settings, logs } = await opened(Infinity);
+  const [a] = logs.logs.map((l) => l.id);
+  const first = await core.analyse(settings);
+  const base = first.logs[0];
+  const vs = base.steps.value!.visits;
+  const lv = base.levels.value!;
+  const i = lv.visits.findIndex((x, k) => x.role === 'run' && k > 4 && vs[k].n > 20);
+  assert.ok(i > 0, 'a visit in a run');
+  const v = vs[i];
+  const mid = (v.startMs + v.endMs) / 2;
+  const level = lv.visits[i].level;
+  const usedBefore = lv.levels[level].used;
+  const withEdits = (visits: Array<{ kind: 'exclude' | 'split' | 'merge'; atMs: number }>, extra: Record<string, unknown> = {}): InlSettingsV1 =>
+    ({ ...settings, logs: { [a]: { visits, ...extra } } });
+
+  const ex = await core.analyse(withEdits([{ kind: 'exclude', atMs: mid }]));
+  assert.deepStrictEqual(runsOf(ex), { read: 0, group: 0, select: 0, steps: 0, visits: 1, levels: 1, pairs: 1, linearity: 2 });
+  const exSteps = ex.logs[0].steps.value!;
+  assert.equal(exSteps.visits.length, vs.length);
+  assert.deepStrictEqual(exSteps.visitEdits, { applied: 1, missed: 0 });
+  assert.notEqual(ex.logs[0].steps.key, base.steps.key, 'the edited result has its own key');
+  const exLv = ex.logs[0].levels.value!;
+  assert.equal(exLv.visits[i].role, 'excluded');
+  const code = lv.levels[level].code;
+  const after = exLv.levels.find((q) => q.code === code)!;
+  assert.ok(!after.visits.includes(i) && after.used < usedBefore, `code ${code} used ${usedBefore} → ${after.used}`);
+  assert.equal(base.steps.value!.visits[i].quality & 128, 0, 'the kept steps result is not changed');
+  const pair = ex.pairs[0].pair.value!;
+  assert.ok(!pair.pairs.some((q) => q.p === i), 'the excluded visit is not paired');
+
+  const split = await core.analyse(withEdits([{ kind: 'split', atMs: mid }]));
+  assert.deepStrictEqual(runsOf(split), { read: 0, group: 0, select: 0, steps: 0, visits: 1, levels: 1, pairs: 1, linearity: 2 });
+  const sv = split.logs[0].steps.value!;
+  assert.equal(sv.visits.length, vs.length + 1);
+  assert.equal(sv.visits[i].start, v.start);
+  assert.equal(sv.visits[i + 1].end, v.end);
+  assert.ok(sv.visits[i].n > 0 && sv.visits[i + 1].n > 0);
+  assert.equal(sv.segments.filter((s) => s.kind === 'visit').length, sv.visits.length);
+  assert.ok(sv.segments.every((s) => s.visit < 0 || sv.visits[s.visit].start === s.start));
+
+  const merged = await core.analyse(withEdits([{ kind: 'split', atMs: mid }, { kind: 'merge', atMs: (v.startMs + mid) / 2 }]));
+  const mv = merged.logs[0].steps.value!;
+  assert.equal(mv.visits.length, vs.length, 'split then merged: the visit count again');
+  assert.equal(mv.visits[i].start, v.start);
+  assert.equal(mv.visits[i].end, v.end);
+  assert.ok(Math.abs(mv.visits[i].mean - v.mean) < 1e-12, 'the same readings, the same mean');
+  const join = await core.analyse(withEdits([{ kind: 'merge', atMs: mid }]));
+  assert.equal(join.logs[0].steps.value!.visits.length, vs.length - 1);
+
+  // A steps rerun (another k) finds the same visits by time; an edit off every visit is counted as missed.
+  const k9 = await core.analyse(withEdits([{ kind: 'exclude', atMs: mid }, { kind: 'exclude', atMs: -1e15 }], { steps: { k: 9 } }));
+  assert.deepStrictEqual(runsOf(k9), { read: 0, group: 0, select: 0, steps: 1, visits: 1, levels: 1, pairs: 1, linearity: 2 });
+  assert.deepStrictEqual(k9.logs[0].steps.value!.visitEdits, { applied: 1, missed: 1 });
+  const j = k9.logs[0].steps.value!.visits.findIndex((q) => q.startMs <= mid && q.endMs >= mid);
+  assert.equal(k9.logs[0].levels.value!.visits[j].role, 'excluded');
+
+  // No edits: no visits stage, the steps key itself.
+  const none = await core.analyse(settings);
+  assert.equal(none.stats.stages.visits.runs, 0);
+  assert.equal(none.logs[0].steps.key, base.steps.key);
+
+  assert.equal(checkSettings(withEdits([{ kind: 'split', atMs: 1 }])), null);
+  assert.match(checkSettings({ v: 1, logs: { [a]: { visits: [{ kind: 'cut', atMs: 1 }] } } }) ?? '', /kind/);
+  assert.match(checkSettings({ v: 1, logs: { [a]: { visits: [{ kind: 'split', atMs: Infinity }] } } }) ?? '', /atMs/);
 });
