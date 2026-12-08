@@ -11,12 +11,18 @@
  *   whether the Results rail's "More figures" is open. Each
  *   field is read by its owner against its own list of allowed values (`pickPref`, `boolPref`, `listPref`); a value
  *   that is not allowed is ignored, a record that is not JSON is removed.
+ * - `inl.plots.v1` (V4a, D37): the charts' looks per chart kind (hidden traces, colours, the legend's place), written
+ *   by `setKeptLooks` as lib/inl/plot/plotState.ts's `looksText` and read back by `keptLooks` (bad entries dropped, a
+ *   damaged record removed).
  *
  * Writes never throw: a full storage is reported to `quotaListeners` (the page shows it) and returned as `quota`.
  */
 
+import { looksText, LOOKS_MAX_CHARS, parseLooksText, type KindLook } from '../plot/plotState';
+
 export const INL_SETTINGS_KEY = 'inl.settings.v1';
 export const INL_VIEW_KEY = 'inl.view.v1';
+export const INL_PLOTS_KEY = 'inl.plots.v1';
 /** The view fields kept (others in a stored record are dropped on the next write). */
 export const VIEW_FIELDS = ['chart', 'half', 'one', 'dock', 'sections', 'more'] as const;
 export type ViewField = (typeof VIEW_FIELDS)[number];
@@ -108,6 +114,25 @@ export function viewPrefs(): Partial<Record<ViewField, unknown>> {
 export function setViewPref(field: ViewField, value: string | boolean | readonly string[]): StoreResult {
   const next = { ...viewPrefs(), [field]: value };
   return storeItem(INL_VIEW_KEY, JSON.stringify(next));
+}
+
+/** V4a: the kept chart looks per kind (`{}` when none; a damaged record is removed). */
+export function keptLooks(): Record<string, KindLook> {
+  const text = loadItem(INL_PLOTS_KEY);
+  const looks = parseLooksText(text);
+  if (looks === null) dropItem(INL_PLOTS_KEY);
+  return looks ?? {};
+}
+
+/** V4a: the chart looks per kind kept (an empty set removes the record). */
+export function setKeptLooks(looks: Readonly<Record<string, KindLook>>): StoreResult {
+  const text = looksText(looks);
+  if (text.length > LOOKS_MAX_CHARS) return 'blocked';
+  if (Object.keys(looks).length === 0) {
+    dropItem(INL_PLOTS_KEY);
+    return 'ok';
+  }
+  return storeItem(INL_PLOTS_KEY, text);
 }
 
 export const pickPref = <T extends string>(v: unknown, allowed: readonly T[]): T | null => (typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : null);

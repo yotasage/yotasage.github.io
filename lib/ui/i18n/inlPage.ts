@@ -195,6 +195,13 @@ export const en = {
   'inl.undo.include': 'use {what} again',
   'inl.undo.flagsIn': 'let flagged readings in',
   'inl.undo.flagsOut': 'leave flagged readings out',
+  'inl.undo.hideTrace': 'hide {name}',
+  'inl.undo.showTrace': 'show {name}',
+  'inl.undo.traceColour': 'colour of {name}',
+  'inl.undo.traceOwnColour': '{name} in its own colour',
+  'inl.undo.moveLegend': 'move legend',
+  'inl.undo.legendAuto': 'legend back in its corner',
+  'inl.undo.resetLook': 'chart look reset',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -392,4 +399,11 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.undo.include': 'bruk {what} igjen',
   'inl.undo.flagsIn': 'slipp inn flaggede målinger',
   'inl.undo.flagsOut': 'utelat flaggede målinger',
+  'inl.undo.hideTrace': 'skjul {name}',
+  'inl.undo.showTrace': 'vis {name}',
+  'inl.undo.traceColour': 'farge på {name}',
+  'inl.undo.traceOwnColour': '{name} i sin egen farge',
+  'inl.undo.moveLegend': 'flytt forklaringen',
+  'inl.undo.legendAuto': 'forklaringen tilbake i hjørnet',
+  'inl.undo.resetLook': 'grafens utseende tilbakestilt',
 } as const;

@@ -32,6 +32,7 @@ test('session: a round trip keeps every setting, unknown fields are dropped', ()
   assert.ok(r.ok, why(r));
   assert.deepEqual(r.value.edit, EDIT);
   assert.deepEqual(r.value.view, { source: 'pair', pick: 32 });
+  assert.equal('plots' in r.value, false, 'V4a: a file without plots reads as before');
   const extra = JSON.parse(text);
   extra.data = [1, 2, 3];
   extra.edit.stages.steps.unknownKnob = 3;
@@ -85,6 +86,7 @@ test('settings link: a round trip under 4 kB, refused when malformed', () => {
   const r = parseLinkHash(hash);
   assert.ok(r && r.ok);
   assert.deepEqual(r.value, { stages: EDIT.stages, flagsIn: true });
+  assert.equal(linkHash({ stages: EDIT.stages, flagsIn: true, looks: {} }), hash, 'V4a: no looks, the same link as before');
   assert.equal(parseLinkHash('#other=1'), null);
   const bad = parseLinkHash('#inl=%%%');
   assert.ok(bad && !bad.ok);

@@ -149,7 +149,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V2b | Differential sweep (page): with a pair, the Sweep tab draws A − B, with P, N and CM as traces that can be shown | Done 2026-12-08 ([notes-V2.md](notes-V2.md)) |
 | V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Done 2026-12-08 ([notes-V3a.md](notes-V3a.md)) |
 | V3b | Charts on a frame (engine): compare (split), noise, drift and the Sweep's lanes | Done 2026-12-08 ([notes-V3b.md](notes-V3b.md)) |
-| V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Not started |
+| V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Done 2026-12-08 ([notes-V4a.md](notes-V4a.md)) |
 | V4b | Zoom, pan, fit and zoom history, the modifier wheel, box zoom; trace visibility and colours in a legend and Traces ▾ (page) | Not started |
 | V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Not started |
 | V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Not started |

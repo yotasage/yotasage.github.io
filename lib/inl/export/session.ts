@@ -5,6 +5,8 @@
  * holds the stage settings and the flags choice only (no file or log names), as base64url JSON in the hash `#inl=`.
  * L11c: both also keep each log's typed ADC test (mode, histogram input; typed values only): the session and the kept
  * settings by log id, the link by `logKey` (a hash of the id, so the link names no log; matched to the logs opened).
+ * V4a (D37): the session's optional `plots` (views, looks, annotations) and the link's `p` (hidden traces and colours
+ * per chart kind) are read leniently by plot/plotState.ts: a bad entry is dropped, never refuses the file or link.
  *
  * Reading either is strict: JSON under a size cap (256 kB, 4 kB), a kind and a version, every field type- and
  * range-checked (the core's own `checkSettings` for every stage setting, visit edit and clock, `checkRequest` for the
@@ -19,6 +21,7 @@ import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/use
 import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
+import { linkPlots, plotsJson, readLinkPlots, readPlots, type KindLook, type PlotsState } from '../plot/plotState';
 
 export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
@@ -49,12 +52,16 @@ export interface SessionV1 {
   logs: SessionLog[];
   edit: InlEditState;
   view: SessionView;
+  /** V4a (D37): the charts' views, looks and annotations (plot/plotState.ts); absent in older files and when none is set. */
+  plots?: PlotsState;
 }
 export interface LinkSettings {
   stages: StageEdit;
   flagsIn: boolean;
   /** L11c: the typed ADC tests, by log id (kept settings) or by `logKey` (link); typed values only. */
   adc?: Record<string, AdcEdit>;
+  /** V4a (D37): hidden traces and colours per chart kind (the link's short form `p`, plot/plotState.ts); left out of a link that would pass 4 kB with it. */
+  looks?: Record<string, KindLook>;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; why: string };
@@ -261,7 +268,8 @@ function guard<T>(f: () => T): Parsed<T> {
 /** The session as the text of a `.inl.json` file. */
 export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   const { adc, ...edit } = s.edit;
-  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view };
+  const plots = plotsJson(s.plots);
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}) };
   return JSON.stringify(out, null, 1) + '\n';
 }
 
@@ -279,6 +287,7 @@ export function parseSession(text: string): Parsed<SessionV1> {
     if (o.kind !== SESSION_KIND) bad(`session.kind: ${SESSION_KIND} expected`);
     if (o.v !== 1) bad('session.v: version 1 expected');
     const view = o.view === undefined ? {} : obj(o.view, 'session.view');
+    const plots = readPlots(o.plots);
     return {
       kind: SESSION_KIND, v: 1,
       saved: o.saved === undefined ? '' : str(o.saved, 'session.saved', 40),
@@ -292,6 +301,7 @@ export function parseSession(text: string): Parsed<SessionV1> {
       }),
       edit: readEdit(o.edit ?? {}, 'session.edit'),
       view: { source: nul(view.source, (x) => str(x, 'session.view.source', PROTOCOL_LIMITS.name)), pick: nul(view.pick, (x) => int(x, 'session.view.pick', -(2 ** 31), 2 ** 31)) },
+      ...(plots ? { plots } : {}),
     } satisfies SessionV1;
   });
 }
@@ -316,7 +326,14 @@ function unb64url(s: string): string {
 export function linkHash(s: LinkSettings): string | null {
   const typed = typedAdc(s.adc);
   const adc = typed ? Object.fromEntries(Object.entries(typed).map(([id, e]) => [logKey(id), e])) : undefined;
-  const hash = `#${LINK_KEY}=${b64url(JSON.stringify({ v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc) }))}`;
+  const base = { v: 1, stages: s.stages, flagsIn: s.flagsIn, ...withAdc(adc) };
+  const p = linkPlots(s.looks);
+  const hash = `#${LINK_KEY}=${b64url(JSON.stringify(base))}`;
+  if (p) {
+    // V4a: the looks only when the whole link stays under the cap with them; today's content never gives way.
+    const withLooks = `#${LINK_KEY}=${b64url(JSON.stringify({ ...base, p }))}`;
+    if (withLooks.length <= LINK_MAX_CHARS) return withLooks;
+  }
   return hash.length <= LINK_MAX_CHARS ? hash : null;
 }
 
@@ -335,7 +352,8 @@ export function parseLinkHash(hash: string): Parsed<LinkSettings> | null {
     }
     const o = obj(raw, 'link');
     if (o.v !== 1) bad('link.v: version 1 expected');
-    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')) };
+    const looks = readLinkPlots(o.p);
+    return { stages: readStages(o.stages ?? {}, 'link.stages'), flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, 'link.flagsIn'), ...withAdc(readAdc(o.adc, 'link.adc')), ...(looks ? { looks } : {}) };
   });
 }
 
