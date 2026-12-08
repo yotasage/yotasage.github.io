@@ -25,7 +25,7 @@ An engine step with a small page part (D12, D14). `lib/fft/data/parsers.ts` is g
 - **E22.** The plotter's delimited readers (streamed and whole) read "0 1,5" as comma-separated too: X NaN, the value
   5. The opener sniffs the first 64 KiB (`looksSpacedDecimalComma`: every one of the first 12 data lines is numbers
   separated by spaces with commas only between digits, no points) and then passes `delimiter: 'ws'` and
-  `decimalComma: true`. The detection itself belongs in `lib/waveforms`: BL238.
+  `decimalComma: true`. The detection itself belongs in `lib/waveforms`: BL300.
 - **E23.** A line with too few fields, or with nothing that reads as a number, stops the read with its line and
   column; the readers' fixes ("Skip unreadable lines", decimal comma, another delimiter) are buttons that read the
   same file again with that option. A single cell that is not a number in a line that has numbers is the plotter's
