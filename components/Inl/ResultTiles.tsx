@@ -46,6 +46,14 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
       : { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: '–' });
   }
   if (line) out.push({ k: 'rms', label: t('inl.res.rms'), value: `${line.rmsDnl.toFixed(4)} LSB` });
+  // L13b: effective and noise-free resolution from one reading's σ over the measured span (lib/inl/arch.ts).
+  const res = src.arch?.resolution;
+  if (res && Number.isFinite(res.bits)) {
+    out.push({
+      k: 'resolution', label: t('inl.arch.res'), value: t('inl.arch.resValue', { b: res.bits.toFixed(1) }), sub: t('inl.arch.resSub', { nf: res.noiseFreeBits.toFixed(1) }),
+      title: t('inl.arch.resTitle', { span: voltText(res.spanV, 4), s: voltText(res.sigmaV, 3) }), data: { value: String(res.bits), 'noise-free': String(res.noiseFreeBits) },
+    });
+  }
   // L8c (F26): the typed limits, each code's whole 95 % interval inside them.
   const chk = checkLimits(table, limits);
   if (chk) {

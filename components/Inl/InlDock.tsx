@@ -8,6 +8,7 @@ import { limitsOf } from './stageEdit';
 import { useI18n } from '../../lib/ui/i18n';
 import DockCodes from './DockCodes';
 import DockVisits from './DockVisits';
+import HintList from './HintList';
 import { DockLevels, DockRuns } from './DockRuns';
 import { logName } from './LogsPanel';
 import type { ResultSource } from './resultSources';
@@ -100,11 +101,14 @@ export default function InlDock(props: DockProps) {
       </div>
       <div className={s.dockBody} role="tabpanel">
         {tab === 'notes' ? (
-          notes.length ? (
-            <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-          ) : (
-            <p className={s.muted}>{t('inl.dock.noNotes')}</p>
-          )
+          <>
+            <HintList sources={props.sources} onSource={props.onSource} onPick={props.onPick} />
+            {notes.length ? (
+              <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            ) : (
+              <p className={s.muted}>{t('inl.dock.noNotes')}</p>
+            )}
+          </>
         ) : tab === 'codes' ? (
           <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} limits={limitsOf(x.edit.stages)} />
         ) : (

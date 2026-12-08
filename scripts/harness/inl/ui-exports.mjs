@@ -98,7 +98,7 @@ async function untilMsg(page, pred, ms = 20000) {
 }
 
 /** The figure files read back in the page: SVG parsed as XML, PNG decoded and its ink counted. */
-async function figureOk(page, fmt, d) {
+export async function figureOk(page, fmt, d) {
   if (fmt === 'pdf') {
     const s = d.bytes.toString('latin1');
     return { ok: s.startsWith('%PDF-') && /\/FontFile2/.test(s) && /\/BaseFont \/[A-Z]{6}\+/.test(s), what: `${d.bytes.length} B, FontFile2 ${/\/FontFile2/.test(s)}` };

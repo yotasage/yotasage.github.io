@@ -206,3 +206,36 @@
   color: var(--pl-ink-3);
   font-size: var(--pl-text-s);
 }
+
+/* ---- L13b: what stands out (the Notes tab) ---- */
+.hints {
+  margin: 0 0 var(--pl-space-3);
+}
+
+.hints h3 {
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.hints li {
+  margin-bottom: var(--pl-space-1);
+  overflow-wrap: anywhere;
+}
+
+.hintLink {
+  margin-left: var(--pl-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hintLink:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}

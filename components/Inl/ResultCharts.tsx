@@ -9,6 +9,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { binAt, codeAt, limitOf, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
 import { COMPARE_KINDS, type CompareKind } from '../../lib/inl/chart/compare';
+import { ARCH_KINDS, carryMarks, polyOverlays, type ArchKind } from '../../lib/inl/chart/arch';
+import { pctText, weightName } from '../../lib/inl/hintWords';
+import ArchBox, { useArch } from './ArchBox';
+import { onChartRequest } from './chartLink';
 import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import CompareBox, { useCompare } from './CompareBox';
@@ -37,7 +41,16 @@ export interface ChartsProps {
 
 export default function ResultCharts({ sources, source, onSource, interval, pick, onPick, x, metas }: ChartsProps) {
   const { t } = useI18n();
-  const [chosenKind, setKind] = useState<ResultsKind | CompareKind>('inl');
+  const [chosenKind, setKind] = useState<ResultsKind | CompareKind | ArchKind>('inl');
+  // L13b: the Bits tab's change view and the INL chart's polynomial overlay.
+  const [change, setChange] = useState(false);
+  const [poly, setPoly] = useState(false);
+  useEffect(() => onChartRequest((g) => {
+    if (g.chart === 'bits') setChange(!!g.change);
+    if (g.poly) setPoly(true);
+    setKind(g.chart);
+    document.querySelector('[data-testid=inl-charts]')?.scrollIntoView({ block: 'nearest' });
+  }), []);
   const [half, setHalf] = useState(false);
   const [one, setOne] = useState(false);
   const [diffView, setDiffView] = useState(false);
@@ -46,7 +59,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const viewRead = useRef(false);
   useEffect(() => {
     const v = viewPrefs();
-    const k = pickPref(v.chart, [...RESULTS_KINDS, ...COMPARE_KINDS] as const);
+    const k = pickPref(v.chart, [...RESULTS_KINDS, ...COMPARE_KINDS, ...ARCH_KINDS] as const);
     if (k) setKind(k);
     if (boolPref(v.half) !== null) setHalf(v.half as boolean);
     if (boolPref(v.one) !== null) setOne(v.one as boolean);
@@ -67,9 +80,18 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const guidesMemo = useMemo(() => ({ half, one, inlLimit: limits.inl, dnlLimit: limits.dnl }), [half, one, limits.inl, limits.dnl]);
   // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
   const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
-  const kind: ResultsKind | CompareKind = (COMPARE_KINDS as readonly string[]).includes(chosenKind) && !offered.includes(chosenKind as CompareKind) ? 'inl' : chosenKind;
+  // L13b: Bits with bit weights, Averaging with Allan curves.
+  const archOffered = useMemo(() => ARCH_KINDS.filter((k) => (k === 'bits' ? !!source?.bw?.combined : !!source?.arch?.allan?.codes.length)), [source]);
+  const isCompare = (COMPARE_KINDS as readonly string[]).includes(chosenKind);
+  const isArch = (ARCH_KINDS as readonly string[]).includes(chosenKind);
+  const kind: ResultsKind | CompareKind | ArchKind = (isCompare && !offered.includes(chosenKind as CompareKind)) || (isArch && !archOffered.includes(chosenKind as ArchKind)) ? 'inl' : chosenKind;
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
+  const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
   const cmp = useCompare(compareKind, sources, source, x, metas, interval, pick?.code ?? null);
+  const arch = useArch(archKind, source, interval, pick?.code ?? null, change);
+  const carries = useMemo(() => carryMarks(source?.arch?.carries), [source]);
+  const polyFits = source?.arch?.poly.fits ?? [];
+  const overlays = useMemo(() => (poly ? polyOverlays(source?.arch?.poly, [2, 3], (n, e) => t('inl.arch.polyLabel', { n: t(`inl.arch.order${n}`), pct: pctText(e) })) : []), [poly, source, t]);
   const [hover, setHover] = useState<{ x: number; y: number; code: number | null; bin: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -77,7 +99,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const layoutRef = useRef<ResultsLayout | null>(null);
   const down = useRef<{ x: number; y: number } | null>(null);
   const series = useMemo(() => (source ? resultsSeries(source.table, interval) : null), [source, interval]);
-  const rkind = (compareKind ? 'inl' : kind) as ResultsKind;
+  const rkind = (compareKind || archKind ? 'inl' : kind) as ResultsKind;
   const sorted = useMemo(() => (series ? Array.from(new Set(rkind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, rkind]);
   const pickCode = pick?.code ?? null;
 
@@ -90,13 +112,13 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     ro.observe(el);
     return () => ro.disconnect();
     // The box exists once there is something to show, and is replaced while a comparison tab is shown.
-  }, [!!series, !!compareKind]);
+  }, [!!series, !!compareKind, !!archKind]);
 
   const hoverCode = hover?.code ?? null;
   useEffect(() => {
     const el = wrap.current;
     const cv = canvas.current;
-    if (!el || !cv || !series || compareKind || size.w < 40 || size.h < 40) return;
+    if (!el || !cv || !series || compareKind || archKind || size.w < 40 || size.h < 40) return;
     const dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(size.w * dpr);
     cv.height = Math.round(size.h * dpr);
@@ -108,8 +130,11 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     const words = {
       code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
       line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
+      carry: (m: { kind: string; index: number }) => weightName(t, m.kind === 'segment' ? 'segment' : 'bit', m.index),
     };
-    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words }, L);
+    const marks = rkind === 'dnl' ? carries : undefined;
+    const curves = rkind === 'inl' ? overlays : undefined;
+    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves }, L);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, c.list);
     const d = el.dataset;
@@ -124,10 +149,13 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     d.y0 = String(L.y0);
     d.y1 = String(L.y1);
     d.lsbTicks = c.lsbTicks.join('|');
+    d.carries = String(c.carries);
+    d.carryLabels = c.carryLabels.join('|');
+    d.polys = String(c.polys);
     // L9a: the same chart for an export, at the print size and without pick or hover.
     const colour = source?.colour ?? '#0072B2';
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words }).list });
-  }, [series, rkind, compareKind, guidesMemo, pickCode, hoverCode, size, source, t]);
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves }).list });
+  }, [series, rkind, compareKind, archKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays]);
   useEffect(() => () => setFigure('chart', null), []);
 
   if (!source || !series) return null;
@@ -192,12 +220,19 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     }
     if (si >= 0) parts.push(`DNL ${series.stepPrev[si]}→${hover.code} ${signed(series.dnl[si], 4)} ± ${series.dnlBar[si].toFixed(4)}`);
     readout = `${parts.join(' · ')} LSB`;
+    // L13b: a major carry's bit and what the bit weights predict for it.
+    const cm = kind === 'dnl' ? carries.find((m) => m.code === hover.code) : undefined;
+    if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: `${signed(cm.predicted, 4)} LSB` })}`;
     readData = { 'data-code': String(hover.code), 'data-inl': li >= 0 ? String(series.inl[li]) : '', 'data-dnl': si >= 0 ? String(series.dnl[si]) : '' };
   }
   const tip = (() => {
     const li = pickCode === null ? -1 : series.codes.indexOf(pickCode);
     return li >= 0 ? barTitle(t, source.table.chosen?.inlK[li] ?? 2, source.table.chosen?.inlU[li] ?? 0, interval) : undefined;
   })();
+
+  const p2 = polyFits.find((f) => f.degree === 2);
+  const p3 = polyFits.find((f) => f.degree === 3);
+  const polyNote = kind === 'inl' && poly && p2 && p3 ? ` · ${t('inl.arch.polyNote', { p2: pctText(p2.explained), p3: pctText(p3.explained) })}` : '';
 
   return (
     <section className={rs.charts} data-testid="inl-charts" aria-label={t('inl.res.title')}>
@@ -211,6 +246,11 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
           {offered.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
               {t(`inl.cmp.tab.${k}`)}
+            </button>
+          ))}
+          {archOffered.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
+              {t(`inl.arch.tab.${k}`)}
             </button>
           ))}
         </div>
@@ -228,7 +268,13 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         {kind === 'pair' && (
           <label className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>
         )}
-        {kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !(kind === 'runs' && diffView) && (
+        {kind === 'bits' && (
+          <label className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>
+        )}
+        {kind === 'inl' && polyFits.length > 0 && (
+          <label className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly} onChange={(e) => setPoly(e.target.checked)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>
+        )}
+        {kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !(kind === 'runs' && diffView) && (
           <>
             <label className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => keepGuide('half', e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>
             <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => keepGuide('one', e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>
@@ -236,10 +282,12 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         )}
         <FigureButton slot="chart" />
         <span className={rs.chartNote} data-testid="inl-chart-note">
-          {cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}`}
+          {arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}`}
         </span>
       </div>
-      {compareKind && cmp ? (
+      {archKind && arch ? (
+        <ArchBox view={arch} source={source} />
+      ) : compareKind && cmp ? (
         <CompareBox kind={compareKind} data={cmp} source={source} guides={guidesMemo} diffView={diffView} side={side} pick={pick} onPick={onPick} interval={interval} />
       ) : (
       <div

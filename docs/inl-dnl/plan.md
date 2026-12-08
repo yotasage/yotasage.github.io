@@ -120,7 +120,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 | | **Phase 3: more analysis** | |
 | | Order of phase 3: L13 → L12 → L11 (D24) | |
 | L13a | DAC architecture view, engine: major-carry steps and segment boundaries with the bit weights that explain them, noise and effective resolution per code, Allan deviation and batch means against averaging time (F21), polynomial INL (F27), hints as keys with their numbers | **Done** 2026-12-08: `lib/inl/arch.ts`, `lib/inl/hints.ts`, in the core's linearity stage (`arch` beside `bitWeights`); owner's A: the largest step error is bit 5's carry 31→32 (DNL −0.2071, predicted −0.2077 by the weights), bit 5 moved +0.958 mV between the long runs, 14.41 bits effective resolution (σ 279 µV RMS over a 6.06 V span), Allan at code 32 still falling at 256 s, batch-means ratio 1.48 at 91 readings, a 3rd-order polynomial explains 42 % of the INL; numpy (`ref.py arch`) within 1.1·10⁻¹³ ([notes-L13a.md](notes-L13a.md)) |
-| L13b | DAC architecture view, page: a Bits tab with the weights ± and their change between runs, major-carry steps marked on the DNL chart, the residual INL, the averaging-time chart, the polynomial INL, the hints in words | Not started |
+| L13b | DAC architecture view, page: a Bits tab with the weights ± and their change between runs, major-carry steps marked on the DNL chart, the residual INL, the averaging-time chart, the polynomial INL, the hints in words | **Done** 2026-12-08: chart tabs Bits (`lib/inl/chart/arch.ts`, change between runs, residual strip) and Averaging (Allan deviation and batch means, log–log), carry marks on the DNL chart, Curve fit on the INL chart, an effective-resolution tile, "What stands out" in the Notes tab (`lib/inl/hintWords.ts`, `lib/ui/i18n/inlArch.ts`); owner's A: bit 5 moved +0.958 mV, 31→32 named bit 5 (predicted −0.2077 LSB), code 32 still falling at 256 s, 24.1 % / 41.9 %, 14.4 bits; area `arch` of `npm run ui` ([notes-L13b.md](notes-L13b.md)) |
 | L12 | Drift and reference: joint drift model over runs, a reference log by clock time (ratio or difference), an auxiliary column (temperature) | Not started |
 | L11 | ADC tests: code histogram (ramp, sine), stepped input with a codes column, transition levels, missing codes | Not started |
 | | **Phase 4: polish and release** | |
@@ -161,5 +161,5 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [security.md](security.md): what the tool reads and writes, and the limits.
 - [milestones.md](milestones.md): every step's scope and "done when".
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
-- [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md)).
+- [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md), the harness in [modules-harness.md](modules-harness.md)).
 - `notes-L<n>.md`: what each step built and left for the next ([notes-L1.md](notes-L1.md)).

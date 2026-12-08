@@ -53,7 +53,7 @@ export default function InlTitleBar({ sessionName }: { sessionName: string | nul
             </button>
           ))}
         </div>
-        <button type="button" className={s.titleBtn} onClick={toggleLocale} aria-label={langLabel} title={langLabel}>
+        <button type="button" className={s.titleBtn} onClick={toggleLocale} aria-label={langLabel} title={langLabel} data-testid="inl-lang">
           <span className={`${s.glyphText} ${locale === 'en' ? s.langActive : ''}`} data-text="EN" />
           <span className={s.glyphText} data-text="/" />
           <span className={`${s.glyphText} ${locale === 'nb' ? s.langActive : ''}`} data-text="NB" />

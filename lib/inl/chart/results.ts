@@ -8,6 +8,7 @@
 import { linearTicks, prefixedAxisLabel } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
+import type { CarryMark, PolyOverlay } from './arch';
 import { font, type ChartTheme } from './theme';
 
 export type ResultsKind = 'transfer' | 'inl' | 'dnl' | 'hist';
@@ -252,6 +253,8 @@ export interface ResultsWords {
   count: string;
   line: string;
   majorCarry: string;
+  /** L13b: a carry mark's name ("bit 5", "segment 3"); without it the marks are not labelled. */
+  carry?(m: CarryMark): string;
 }
 
 export interface ResultsInput {
@@ -265,6 +268,9 @@ export interface ResultsInput {
   pick: number | null;
   hover: number | null;
   words: ResultsWords;
+  /** L13b: the major-carry and segment steps marked on the DNL chart, the polynomial INL drawn on the INL chart. */
+  carries?: readonly CarryMark[];
+  poly?: readonly PolyOverlay[];
 }
 
 export interface ResultsChart {
@@ -274,6 +280,10 @@ export interface ResultsChart {
   gaps: number;
   /** The tick labels of the axes in LSB (plain decimals, never an SI prefix). */
   lsbTicks: string[];
+  /** L13b: carry steps marked (DNL), their labels as `code:label`, polynomial curves drawn (INL). */
+  carries: number;
+  carryLabels: string[];
+  polys: number;
 }
 
 /** Lines through finite points, a new piece after a break or a NaN. */
@@ -353,6 +363,9 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
   let gaps = 0;
   const lsbTicks: string[] = [];
   for (let i = 0; i < s.breakBefore.length; i++) gaps += s.breakBefore[i];
+  let carries = 0;
+  let polys = 0;
+  const carryLabels: string[] = [];
   const guides = (into: DisplayItem[]) => {
     if (input.guides.half) for (const g of [0.5, -0.5]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink2, 1, [4, 3]);
     if (input.guides.one) for (const g of [1, -1]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink, 1, [7, 3]);
@@ -401,6 +414,23 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     marks = p.xy.length / 2;
     if (marks >= 2) inner.push({ k: 'path', xy: p.xy, starts: p.starts, stroke: { color: c, width: 1.5 } });
     if (marks) inner.push({ k: 'markers', shape: 'circle', xy: p.xy, size: marks > 300 ? 1.5 : 2.5, color: c });
+    // L13b: the polynomial INL (2nd order dashed, 3rd dotted) over the measured codes, named top left.
+    const [pc0, pc1] = range(s.codes);
+    (input.poly ?? []).forEach((p, j) => {
+      const xy: number[] = [];
+      const n = Math.max(2, Math.min(400, Math.round(Math.abs(X(pc1) - X(pc0)) / 2)));
+      for (let i = 0; i <= n; i++) {
+        const code = pc0 + ((pc1 - pc0) * i) / n;
+        const x = (code - p.centre) / (p.half || 1);
+        let y = 0;
+        for (let q = p.coef.length - 1; q >= 0; q--) y = y * x + p.coef[q];
+        xy.push(X(code), Y(y));
+      }
+      const col = j ? th.ink : th.ink2;
+      inner.push({ k: 'path', xy: Float64Array.from(xy), stroke: { color: col, width: 1.5, dash: p.degree === 2 ? [7, 3] : [2, 2] } });
+      inner.push(textItem(`${p.degree === 2 ? '╌' : '┈'} ${p.label}`, L.plotX + 6, L.plotY + 4 + j * 13, font(th.sans, 10.5, '600'), col, 'left', 'top', { maxWidth: L.plotW / 2 }));
+      polys++;
+    });
     if (input.pick !== null) {
       const i = s.codes.indexOf(input.pick);
       if (i >= 0 && finite(s.inl[i])) inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(X(s.codes[i]), Y(s.inl[i])), size: 5, color: th.accent });
@@ -436,13 +466,32 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       err.push(x, Y(v - b), x, Y(v + b), x - cap, Y(v - b), x + cap, Y(v - b), x - cap, Y(v + b), x + cap, Y(v + b));
     }
     const mc = s.majorCarry;
+    // L13b: every major-carry and segment step gets a small triangle under the plot's top edge (or over its bottom edge
+    // when the step goes up), the largest ones the bit's name; the table's major carry keeps its own label with the bit.
+    const cm = input.carries ?? [];
+    const mcMark = mc >= 0 ? cm.find((m) => m.code === s.stepCode[mc]) : undefined;
+    const tri: number[] = [];
+    for (const m of cm) {
+      const x = X(m.code);
+      if (x < L.plotX || x > L.plotX + L.plotW) continue;
+      const up = m.dnl >= 0;
+      tri.push(x, up ? L.plotY + L.plotH - 5 : L.plotY + 5);
+      carries++;
+      if (m.label && w.carry) {
+        carryLabels.push(`${m.code}:${w.carry(m)}`);
+        if (m === mcMark) continue;
+        inner.push(textItem(w.carry(m), x, up ? L.plotY + L.plotH - 11 : L.plotY + 11, font(th.sans, 10, '600'), th.ink2, 'center', up ? 'bottom' : 'top'));
+      }
+    }
+    if (tri.length) inner.push({ k: 'markers', shape: 'triangle', xy: Float64Array.from(tri), size: 3, color: th.ink2, alpha: 0.75 });
     if (mc >= 0 && finite(s.dnl[mc])) {
       const x = X(s.stepCode[mc]);
       inner.push({ k: 'rect', x: x - half, y: Math.min(y0, Y(s.dnl[mc])), w: 2 * half, h: Math.abs(Y(s.dnl[mc]) - y0), fill: th.accent, alpha: 0.85 });
       // The words on the other side of the zero line from the bar.
       const below = s.dnl[mc] < 0;
       const tx = x > L.plotX + L.plotW / 2 ? x - half - 3 : x + half + 3;
-      inner.push(textItem(`${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}`, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, x > L.plotX + L.plotW / 2 ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: L.plotW / 2 }));
+      const bit = mcMark && w.carry ? ` (${w.carry(mcMark)})` : '';
+      inner.push(textItem(`${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}${bit}`, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, x > L.plotX + L.plotW / 2 ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: L.plotW / 2 }));
     }
     hline(inner, L, y0, th.axis, 1.5);
     if (err.length) inner.push({ k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
@@ -482,5 +531,5 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (hoverX !== null) vline(inner, hoverX, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks };
+  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks, carries, carryLabels, polys };
 }
