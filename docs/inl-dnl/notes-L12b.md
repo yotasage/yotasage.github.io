@@ -45,3 +45,12 @@ open from L12a: BL291–BL295.
 it: the `tables` area's "a split adds a visit (table and overview)" (the overview's band count stays one behind; it
 fails the same way with this step's changes stashed, so it predates L12b) and twice `results`' "the best-fit line
 changes the INL chart" (the y range compared before the redraw; the area passes when run alone).
+
+## Fixes after L12b
+
+Both failures were the harness reading one frame early, not missing updates. `results`: ResultCharts set
+`data-line` in the render but drew the canvas and wrote `data-y0`/`data-y1` in the effect after it, so the check could
+see the new line with the old range; `data-line` is now written with the drawing (every INL series on the chart, the
+polynomial fits and the faint pooled or drift-corrected INL, is against the chosen line). `tables`: the overview
+draws, and writes `data-bands`, in the animation frame after the render that updates the Visits table (about 8 ms
+later on the owner's A), so the split check now waits for both the table's count and the band.

@@ -157,11 +157,15 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
       carry: (m: { kind: string; index: number }) => weightName(t, m.kind === 'segment' ? 'segment' : 'bit', m.index),
     };
     const marks = rkind === 'dnl' ? carries : undefined;
+    // Every INL series here is against the chosen line: series and the polynomial fits (polyInl) use table.chosen,
+    // the faint comparison (pooled or drift-corrected) its own table's chosen line, computed with the same settings.
     const curves = rkind === 'inl' ? overlays : undefined;
     const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn }, L);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, c.list);
     const d = el.dataset;
+    // Written with the drawing, not in the render: the line kind and the range describe the same frame.
+    d.line = series.line;
     d.marks = String(c.marks);
     d.gaps = String(c.gaps);
     d.limit = String(limitOf(guides, rkind));
@@ -336,7 +340,6 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         data-testid="inl-chart"
         data-kind={kind}
         data-source={source.id}
-        data-line={series.line}
         data-pick={pickCode ?? ''}
         onPointerDown={(e) => {
           down.current = at(e);

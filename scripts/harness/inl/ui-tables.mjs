@@ -113,7 +113,9 @@ async function flow(h, page, label) {
   await tab(page, 'visits');
   await page.click(`[data-testid=inl-visits-table-row][data-i="${vi}"]`);
   await page.click('[data-testid=inl-visit-split]');
-  r = await until(page, (s) => s.visits?.count === n0 + 1);
+  // The overview draws (and writes its bands) in the animation frame after the render that updates the table, so
+  // wait for both rather than read the overview one frame early.
+  r = await until(page, (s) => s.visits?.count === n0 + 1 && s.bands.includes(n0 + 1));
   ok(r.ok && r.s.bands.includes(n0 + 1), `${label}: a split adds a visit (table and overview)`, `${r.s.visits?.count} rows, band ${r.s.bands[0]}, in ${r.ms} ms; undo "${r.s.undo}"`);
   await page.click(`[data-testid=inl-visits-table-row][data-i="${vi}"]`);
   await page.click('[data-testid=inl-visit-merge]');
