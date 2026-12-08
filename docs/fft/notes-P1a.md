@@ -62,7 +62,7 @@ the client's page-or-worker rule (E35).
 |---|---|---|---|
 | B-SETTING ≤ 250 ms | 427 ms (worker 387) | 288 ms (worker 262) | OVER: see below |
 | B-WELCH ≤ 1.5 s | 1.33 s, time left at 1.02 s | 1.36 s, share at 191 ms; no time left (ends before 1.5 s, the site's rule) | PASS with the judge fixed |
-| B-CANCEL ≤ 50 ms | no cancellation | **4.4 ms** (p95 9.3) | PASS |
+| B-CANCEL ≤ 50 ms | no cancellation | **4.4 ms** (p95 9.3); a rerun with the judge fixed: 6.6 ms (p95 7.6), newer result 977 ms after the setting | PASS |
 | B-LONG none > 50 ms | 106 ms, 2 tasks | 54 ms, 1 task (p95 66) | better; P1b |
 | B-MEM ≤ 105 MB | +341 MB (window 171, worker 170) | **+103 MB** (window +5, worker +98) | PASS |
 

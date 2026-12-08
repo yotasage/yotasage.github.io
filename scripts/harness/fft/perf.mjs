@@ -190,7 +190,7 @@ const ROWS = [
   },
   {
     id: 'B-CANCEL', fixture: 'noise-white 10 M, Welch', budget: 'old work stops ≤ 50 ms', key: 'stop',
-    judge: (v) => v.stop <= 50 && v.ok,
+    judge: (v) => v.stop <= 50 && v.ok === 1,
     show: (v) => `old job stopped ${ms(v.stop)} after the newer setting (the worker's word), newer result ${ms(v.ms)} after it${v.ok ? '' : ', newer result missing'}`,
     async measure() {
       // P1a (E34): a setting while a Welch runs; the client marks the newer request (`fft-cancel-asked`) and the
@@ -212,7 +212,7 @@ const ROWS = [
         });
         const asked = marks.asked.at(-1);
         const done = marks.done.find((t) => t >= (asked ?? Infinity));
-        return { stop: asked !== undefined && done !== undefined ? done - asked : NaN, ms: rec ? rec.painted - t0 : NaN, ok: !!rec };
+        return { stop: asked !== undefined && done !== undefined ? done - asked : NaN, ms: rec ? rec.painted - t0 : NaN, ok: rec ? 1 : 0 };
       } finally { await closePage(p); }
     },
   },
