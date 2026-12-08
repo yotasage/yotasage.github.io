@@ -4,6 +4,8 @@ Every step: one agent (or a research/code/check split), one commit on `inl-dnl`,
 updated, the plan's status row set, `npm run verify` and the tool's harness passing. "Done when" is the bar; do not
 chase more than it asks.
 
+Parts: this file (L0–L15, R1) and [milestones-2.md](milestones-2.md) (phase 5, V0–V6).
+
 ## L0 Research
 
 Scope: no site code. Writes [research.md](research.md), [architecture.md](architecture.md) (survey and target) and
@@ -379,41 +381,6 @@ what is left, `npm run verify` and the harness green.
 
 ## Phase 5: studio rework (owner's test, 2026-12-08)
 
-The owner tested R1 on the dev server and asked for R13–R16 (plan.md). At 1440×900 with A0 and B0 paired, the stage
-showed the two raw sweeps (A and B apart) over half the height, the INL chart cut off below them, the tiles and FoMs
-only after scrolling, the Inspector (settings) on the right, the theory below the whole tool, and charts without zoom,
-pan, legends or colours. Model: the FFT tool's studio (branch `fft`, its U1c: title bar, toolbar row, Data & Setup |
-plot | Results, dock, Theory as a panel over Results from the title bar and each number's "i") and its U2a (every plot
-drawn through the plotter's scene as a figure).
-
-### V0 Research
-Reads the plotter's figure and scene (`lib/plotter/scene/`), its pure pointer helpers
-(`components/Plotter/canvasPointerHelpers.ts`), its annotation, legend and colour parts, the FFT branch's shell and
-figure builder (read-only in `E:\repos\yotasage-fft`: notes-U1c-*.md, notes-U2a-*.md, `FftShell.tsx`,
-`lib/fft/plot/figure.ts`), and this tool's page and charts. Writes notes-V0.md: the layout spec with sizes at
-1440×900, 1280×800 and phone; the Results rail's FoMs per source (pair, log, ADC) and their order; the Theory panel; the
-differential sweep's engine need; each chart kind mapped to a figure (what the scene draws, what it lacks: error bands,
-bars, histograms, heat maps); the interaction layer and its state (viewport per chart, visibility and colour per
-trace, annotations) in sessions and undo; the split of V1–V6 into steps under 150k tokens. Decisions as D27 and on.
-
-### V1 Studio layout
-Done when at 1440×900 and 1280×800, with the owner's A0 and B0 paired, the plot, the chart tabs and the Results rail's
-common FoMs (max |INL| and |DNL| with their codes and bars, LSB, offset and gain error, monotonic, missing codes,
-effective resolution) are all visible without scrolling; Theory opens as a panel from the title bar and every FoM's
-"i"; nothing is lost from the old layout (an inventory check); phone width works.
-
-### V2 Differential sweep
-Done when with a pair the main plot draws A − B over time (readings matched in time as the pair's analysis does), P and N
-as further traces, the run bands and the range selection working on it, and the harness compares the drawn series with the
-core's paired readings.
-
-### V3–V5 Interactive plots
-V3: the charts as figures with named traces (engine, unit tests, the exports unchanged or better). V4: zoom, pan, fit,
-history, modifier wheel and box zoom as the plotter (ux.md: every wheel action needs a modifier), the legend with
-visibility and colour per trace, kept in sessions and undo. V5: annotations as the plotter's, in exports, sessions and
-undo.
-
-### V6 Checks and polish
-Every area of `npm run ui` passes on the new layout; screenshots in Light, Dark and High Contrast; phone; module maps,
-howto.md and the status note updated.
-
+Moved to [milestones-2.md](milestones-2.md) in step V0 (this file stays under 40 kB): V0 research, V1a–V1d studio
+layout, V2a–V2b differential sweep, V3a–V3b charts on a frame, V4a–V4b zoom, pan, legend and colours, V5a–V5b
+annotations, V6 checks.

@@ -44,10 +44,10 @@ faster to a right answer and shows more:
 | R10 | Site rules: every wait shown with progress and time left; no forced modes; files never leave the device; phone width; EN and NB | every page step |
 | R11 | Differential pairs: two logs marked as P and N of one DAC; INL/DNL of P, N and the differential (default for a pair), the common mode against code; visits paired by time, "matched in time" by default, "pooled separately" as the alternative (owner, 2026-12-07) | L3, L4, L7, L8 |
 | R12 | Meter clocks differ: an automatic clock offset between logs of one staircase, found by matching edges, shown as a chip with its value, editable, undoable (owner, 2026-12-07) | L3, L6, L7 |
-| R13 | Theory in a panel or tab of its own, as the FFT tool does (its D22), not below the tool (owner, 2026-12-08, after testing R1) | V1 |
-| R14 | The tool is not just a plotter: the plot shares the screen with the measurements and FoMs, and at least the most common values show at once, without scrolling (owner, 2026-12-08) | V1 |
-| R15 | With a differential pair defined, the main plot shows the sweep as the differential signal (owner, 2026-12-08) | V2 |
-| R16 | Plotting as in the plotter: zoom and pan, annotations, each trace shown or hidden in every plot, trace colours, "and so on" (owner, 2026-12-08) | V3–V5 |
+| R13 | Theory in a panel or tab of its own, as the FFT tool does (its D22), not below the tool (owner, 2026-12-08, after testing R1) | V1d |
+| R14 | The tool is not just a plotter: the plot shares the screen with the measurements and FoMs, and at least the most common values show at once, without scrolling (owner, 2026-12-08) | V1a–V1c |
+| R15 | With a differential pair defined, the main plot shows the sweep as the differential signal (owner, 2026-12-08) | V2a–V2b |
+| R16 | Plotting as in the plotter: zoom and pan, annotations, each trace shown or hidden in every plot, trace colours, "and so on" (owner, 2026-12-08) | V3a–V5b |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -97,7 +97,7 @@ faster to a right answer and shows more:
 
 ## Phases and status
 
-Details and the "done when" of every step are in [milestones.md](milestones.md).
+Details and the "done when" of every step are in [milestones.md](milestones.md) (L0–R1) and [milestones-2.md](milestones-2.md) (phase 5).
 
 | Step | What | Status |
 |---|---|---|
@@ -140,12 +140,19 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 | R1 | Release: status note, README, CLAUDE.md, licences, backlog for what is left | **Done** 2026-12-08: the status note final (what works, how it is checked, what is not done yet; EN and NB), a row in README's tools table, the CLAUDE.md entry, nothing new for `/licenses` (`npm run check:repo`'s licence coverage passes; KaTeX, STIX Two Text and the bib entries were listed before), the backlog rows below; no merge |
 
 | | **Phase 5: studio rework** (the owner's test of R1, 2026-12-08: R13–R16) | |
-| V0 | Research: the studio layout (regions, the Results rail and which FoMs it shows, the Theory panel), the differential sweep, the charts as the plotter's figures, the interaction layer (zoom, pan, history, visibility, colours, annotations); splits V1–V6 | Not started |
-| V1 | Studio layout: Logs & Setup left, the plot stage with its chart tabs, the Results rail with the FoMs, the dock for tables and notes, Theory as a panel; the common values without scrolling at 1280×800 and up | Not started |
-| V2 | Differential sweep: with a pair, the main plot draws A − B matched in time, P and N as traces that can be shown | Not started |
-| V3 | Charts as the plotter's figures (engine): every chart kind built as a figure with named traces, styles and overlays | Not started |
-| V4 | Zoom, pan, fit and zoom history, the modifier wheel, box zoom; trace visibility and colours in a legend, kept in sessions and undo | Not started |
-| V5 | Annotations (text, arrow, a marker on a point) on every plot, in the exports, kept in sessions and undo | Not started |
+| V0 | Research: the studio layout (regions, the Results rail and which FoMs it shows, the Theory panel), the differential sweep, the charts as the plotter's figures, the interaction layer (zoom, pan, history, visibility, colours, annotations); splits V1–V6 | **Done** 2026-12-08: [notes-V0.md](notes-V0.md), D27–D37, the steps below in [milestones-2.md](milestones-2.md); the charts keep their display lists with a frame contract (D35), not the plotter's figure model; owner questions Q1–Q5 in the notes, defaults taken |
+| V1a | Studio regions (page): Logs & Setup left (Logs + Inspector), the Results rail right with today's tiles, the overview as the stage's Sweep tab, `inl.layout.v2` | Not started |
+| V1b | Tab strip (primary tabs, More ▾, Show ▾) and the toolbar's one source switch for chart and rail; ADC charts as tabs (page) | Not started |
+| V1c | The Results rail: common and folded FoMs per source, missing codes, links to chart, code and theory, hints in the rail (page); the common values without scrolling at 1280×800 and up | Not started |
+| V1d | Theory as a panel over the rail; narrow and phone (headline strip, sheets); the inventory area (page) | Not started |
+| V2a | Differential sweep (engine): `pair:diff`/`pair:cm` log views matched in time, `worker/coreOverview.ts`, B-SWEEP | Not started |
+| V2b | Differential sweep (page): with a pair, the Sweep tab draws A − B, with P, N and CM as traces that can be shown | Not started |
+| V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Not started |
+| V3b | Charts on a frame (engine): compare (split), noise, drift and the Sweep's lanes | Not started |
+| V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Not started |
+| V4b | Zoom, pan, fit and zoom history, the modifier wheel, box zoom; trace visibility and colours in a legend and Traces ▾ (page) | Not started |
+| V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Not started |
+| V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Not started |
 | V6 | Checks and polish: every area of `npm run ui` on the new layout, all themes, phone, docs | Not started |
 
 **State at the end of the plan** (2026-12-08, R1). Every step L0–L15 and R1 is done on the branch `inl-dnl`. The tool
@@ -199,7 +206,7 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [performance.md](performance.md): budgets, fixtures, how they are measured.
 - [ux.md](ux.md): the flow, the first minute, interaction rules. [design.md](design.md): the page's look.
 - [security.md](security.md): what the tool reads and writes, and the limits.
-- [milestones.md](milestones.md): every step's scope and "done when".
+- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research.
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
 - [coordinator.md](coordinator.md): the hand-over of 2026-12-08: state, the paused L11a, how steps were run, the agreements with the FFT plan.
 - [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md), the harness in [modules-harness.md](modules-harness.md), the ADC tests in [modules-adc.md](modules-adc.md)).
