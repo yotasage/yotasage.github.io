@@ -58,6 +58,11 @@ The FFT plan's coordinator is now the session with inbox `uds:\\.\pipe\LOCAL\cc-
   `pages/inl-dnl/main.tsx` needs no change. `inl-dnl` has not changed `PlotterTokens.module.css`; it has changed
   `scripts/harness/plotter/check-tokens.mjs` (the filter `/^(?:Plotter|Inl).*\.module\.css$/`); `fft` keeps `Inl*`
   in the checked set, so the merge conflict there stays small.
+  Done on `fft` in U1c-1 (a56980e, 2026-12-08): `StudioTokens.module.css` is new (one new token `--pl-scrim-faint`),
+  `PlotterTokens.module.css` is the composes shim, and `check-tokens.mjs` and `scripts/check-repo.mjs` check
+  `Plotter*`, `Inl*` and `Fft*` styles against StudioTokens. **At the merge, resolve the filter conflict by keeping
+  `Plotter|Inl|Fft`.** `lib/plotter/shellLayout.ts` and `useShellLayout.ts` take an optional layout spec whose default
+  is the plotter's.
 - **Plotter scene (FFT step U2a):** `fft` will message before it touches `lib/plotter/scene/`. `inl-dnl` moved
   `fontCss`/`SceneFont` to `lib/plotter/scene/font.ts` in L6b (figure.ts re-exports them; import lines in canvas.ts,
   svg.ts, list.ts).
