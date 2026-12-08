@@ -7,15 +7,38 @@ import { formatDigitalValue } from '../../waveforms/vcd';
 import { visibleTransitions } from '../data/digital';
 import { XYReducer } from '../data/xy';
 import { type AxisDomain, decimateSeries, mapValueToPx } from '../layout';
-import { traceSeries, traceValues, traceXf } from '../traceData';
+import { SeriesBuffer, drawSeries } from '../data/draw';
+import { traceAxis, tracePyramid, traceSeries, traceValues, traceXf } from '../traceData';
 import { shownColor } from '../traceStyle';
 import type { HistogramData } from '../stats';
-import type { MarkerShape } from '../types';
+import type { MarkerShape, ResolvedTrace } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
 import { spectrogramItems } from './displaySpec';
 import { drawnAsRuns, sweepHoverPath, sweepScaleItems, sweepSeriesItems } from './displaySweep';
 import { type SceneFigure, type SceneFont, type SceneLegend, type SceneSeries, type SceneSubplot, fontCss } from './figure';
+
+const LOG_BUFFERS = new WeakMap<object, SeriesBuffer[]>();
+
+/**
+ * `traceSeries` over the X domain `d` (U2a-1 of the FFT plan): on a log X axis the columns are equal in log10 X
+ * (`DrawWindow.logX`), so every decade gets its share of the pixels and peaks are kept as on a linear axis; on a
+ * linear axis it is `traceSeries` itself. The points are views into a buffer kept per (trace, slot), overwritten by
+ * the next call with the same slot.
+ */
+export function axisSeries(
+  tr: ResolvedTrace,
+  d: AxisDomain,
+  columns: number,
+  slot = 0
+): { xs: Float64Array; ys: Float64Array; mode: 'raw' | 'columns' } {
+  if (!d.log) return traceSeries(tr, d.min, d.max, columns, slot);
+  let bufs = LOG_BUFFERS.get(tr);
+  if (!bufs) LOG_BUFFERS.set(tr, (bufs = []));
+  const buf = bufs[slot] ?? (bufs[slot] = new SeriesBuffer());
+  const mode = drawSeries(tracePyramid(tr), traceValues(tr), traceAxis(tr), traceXf(tr), { xMin: d.min, xMax: d.max, columns: Math.max(1, Math.round(columns)), logX: true }, buf);
+  return { xs: buf.xs.subarray(0, buf.length), ys: buf.ys.subarray(0, buf.length), mode };
+}
 
 /** Shared by every X-Y lane (its visited map is reused). */
 const XY_REDUCER = new XYReducer();
@@ -309,8 +332,8 @@ function fillItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void 
   const maxBuckets = Math.max(180, Math.round(s.width * 0.7));
   for (const f of s.fills) {
     const yd = yDomOf(s, f.series);
-    const a = traceSeries(f.series.trace, xd.min, xd.max, maxBuckets, 1);
-    const b = traceSeries(f.peer, xd.min, xd.max, maxBuckets, 2);
+    const a = axisSeries(f.series.trace, xd, maxBuckets, 1);
+    const b = axisSeries(f.peer, xd, maxBuckets, 2);
     if (a.xs.length < 2 || b.xs.length < 2) continue;
     const xy = new Float64Array((a.xs.length + b.xs.length) * 2);
     let o = 0;
@@ -355,7 +378,7 @@ function seriesItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): voi
     const yd = yDomOf(s, se);
     // N2b: a family of runs, each run its own line (displaySweep.ts).
     if (drawnAsRuns(se) && mode !== 'bar' && mode !== 'stem') return sweepSeriesItems(fig, s, se, yd, out);
-    const { xs, ys } = traceSeries(se.trace, xd.min, xd.max, columns);
+    const { xs, ys } = axisSeries(se.trace, xd, columns);
     if (xs.length === 0) return;
     const st = se.style;
     const alpha = st.opacity;
@@ -638,7 +661,7 @@ export function hoveredItems(fig: SceneFigure, out: DisplayItem[]): void {
       if (runs) out.push({ k: 'clip', x: s.x, y: s.y, w: s.width, h: s.height, items: [{ k: 'path', xy: runs.xy, starts: runs.starts, stroke: { color: se.style.color, width: se.style.lineWidth + 1.4 }, alpha: 0.42 }] });
       continue;
     }
-    const { xs, ys } = traceSeries(se.trace, xd.min, xd.max, s.width * fig.dpr, 3);
+    const { xs, ys } = axisSeries(se.trace, xd, s.width * fig.dpr, 3);
     if (xs.length < 2) continue;
     const xy = seriesPoints(xs, ys, xd, yDomOf(s, se), s, fig.mode === 'step');
     out.push({ k: 'clip', x: s.x, y: s.y, w: s.width, h: s.height, items: [{ k: 'path', xy, stroke: { color: se.style.color, width: se.style.lineWidth + 1.4 }, alpha: 0.42 }] });

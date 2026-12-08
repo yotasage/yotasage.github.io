@@ -139,6 +139,10 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 
 ### plot/ (replaced by the plotter's renderer in U2a and E1, D15)
 
+U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X columns (`data/draw.ts`
+`DrawWindow.logX`, used by the scene for `xScale: 'log'`), `figureDefaults.ts` `createBaseFigure`, and
+`exportPresets.ts` `loadSetup(key)`/`saveSetup(s, key)` for the FFT's own `ys.fft.exportSetup.v1`.
+
 - [plot/engine.ts](../../lib/fft/plot/engine.ts) (37.1 after P1b, under 40; split in U2; `SpectrumPlotOptions.scale` and `.words`, A2b-2): the tool's own Matplotlib-look renderer:
   `PlotTheme`, `TAB10`, `PLOT_THEMES` (three, independent of the site theme: P11), `PlotSeries`, `PlotMarker`,
   `PlotHLine`, `PlotSpan`, `PlotSpec`, `AxisTick`, `PlotRect`, `PlotLayout`, `SpectrumPlotOptions`, `maxNTicks`,

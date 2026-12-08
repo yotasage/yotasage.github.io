@@ -222,6 +222,22 @@ through the translator (D25), themes from the site theme (P11), ticks (P12). Rem
 **Done when:** every view of today draws through the scene (a check per view compares series and markers with the
 old engine's specs before removal); the plotter's golden render tests still pass.
 
+U2a is run in three steps:
+
+- **U2a-1: the plotter seam (engine).** notes-S0.md §5 "What does not fit yet": log X columns in `data/draw.ts`
+  (`DrawWindow.logX`) passed by `scene/displayPlot.ts` and `scene/code.ts`, `createBaseFigure` in
+  `lib/plotter/figureDefaults.ts`, the export setup's storage key, and the weight of the scene measured (hooks for fit,
+  decode and eye only if they decide B-JS). **Done when:** unit tests of the log columns (every decade its share, every
+  peak kept), the plotter's `npm run check`, goldens and `ui` areas `spec`, `bode`, `export`, `pubfont`, `presets`
+  pass, a linear-X `drawSeries` is no slower, the FFT harness is unchanged. **Done** ([notes-U2a-1.md](notes-U2a-1.md)).
+- **U2a-2: FFT figure builder (engine).** `lib/fft/plot/figure.ts` per notes-S0.md §5 "The shape for U2a"
+  (`buildFftFigure(result, view, words)` → figure, traces, cursors for every tab), words through `words` (D25), no page
+  change. **Done when:** a check per view compares the builder's series and markers with today's `buildPlotSpec`.
+- **U2a-3: the page on the plotter's renderer (page).** `renderPlotBaseCanvas` on the page (the scene loaded with
+  `await import`, notes-U2a-1.md "Weight"), the site theme (P11), ticks (P12); `engine.ts` and `windowSpecs.ts`
+  removed once every view draws (the exporters as E1 allows). **Done when:** every view draws through the scene, the
+  plotter's goldens pass, B-JS holds.
+
 ### U2b: Zoom, pan and hover (page)
 
 The plotter's view model and gestures (D17; P8), Ctrl/Shift/Alt wheels, Fit, Zoom to tone and to band (R5), the zoom

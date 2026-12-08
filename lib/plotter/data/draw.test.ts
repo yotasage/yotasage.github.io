@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { visibleTransitions } from './digital';
-import { columnEdge, columnMinMax, drawSeries, SeriesBuffer, shiftedBound, traceTransform, windowMinMax, type Transform } from './draw';
+import { columnEdge, columnEdgeLog, columnMinMax, drawSeries, IDENTITY_TRANSFORM, SeriesBuffer, shiftedBound, traceTransform, windowMinMax, type Transform } from './draw';
 import { buildPyramid, buildPyramidChunked, minPositive, PyramidBuilder, pyramidBytes, rangeMinMax, type Pyramid } from './pyramid';
 import { axisLength, timeAt, uniformAxis, type TimeAxis, type Values } from './timeAxis';
 import { XYReducer } from './xy';
@@ -335,4 +335,101 @@ test('XY reduction keeps every occupied cell in draw order; dropped segments sta
     }
   }
   assert.ok(reduced >= 8, `only ${reduced} inputs were large enough to reduce`);
+});
+
+// U2a-1 of docs/fft/milestones.md: log X columns (DrawWindow.logX), equal in log10 X.
+
+test('log X: columnMinMax over log columns equals a brute-force min/max per column (200 random cases)', () => {
+  const r = rng(20261208);
+  for (let it = 0; it < 200; it++) {
+    const n = 200 + Math.floor(r() * 20000);
+    const v = signal(n, r, r() < 0.5, r() < 0.3);
+    const dt = 10 ** (r() * 6 - 3);
+    const axis = uniformAxis(dt * (1 + Math.floor(r() * 5)), dt, n);
+    const t: Transform = { xOffset: r() < 0.5 ? 0 : dt * (r() - 0.5) * 50, gain: r() < 0.2 ? -2 : 1 + r(), offset: r() < 0.5 ? 0 : r() - 0.5 };
+    const span = timeAt(axis, n - 1) - timeAt(axis, 0);
+    const xMin = Math.max(dt * 0.5, timeAt(axis, 0) + t.xOffset + span * r() * 0.01);
+    const xMax = xMin + (timeAt(axis, n - 1) + t.xOffset - xMin) * (0.2 + 0.8 * r());
+    if (!(xMax > xMin && xMin > 0)) continue;
+    const columns = 1 + Math.floor(r() * 600);
+    const p = buildPyramid(v);
+    const buf = new SeriesBuffer();
+    columnMinMax(p, v, axis, t, xMin, xMax, columns, buf, false, true);
+    const cMin = new Float64Array(columns).fill(Infinity);
+    const cMax = new Float64Array(columns).fill(-Infinity);
+    const edges = Array.from({ length: columns + 1 }, (_, c) => columnEdgeLog(xMin, xMax, columns, c));
+    let c = 0;
+    for (let i = 0; i < n; i++) {
+      const x = timeAt(axis, i) + t.xOffset;
+      if (x < xMin || x > xMax) continue;
+      while (c + 1 < columns && x >= edges[c + 1]) c++;
+      const y = v[i] * t.gain + t.offset;
+      if (!Number.isFinite(y)) continue;
+      if (y < cMin[c]) cMin[c] = y;
+      if (y > cMax[c]) cMax[c] = y;
+    }
+    for (let k = 0; k < columns; k++) {
+      const lo = cMin[k] <= cMax[k] ? cMin[k] : NaN;
+      const hi = cMin[k] <= cMax[k] ? cMax[k] : NaN;
+      assert.ok(same(buf.colMin[k], lo) && same(buf.colMax[k], hi), `case ${it} column ${k}/${columns}: ${buf.colMin[k]}..${buf.colMax[k]} vs ${lo}..${hi}`);
+    }
+  }
+});
+
+test('log X: a 10 Hz–500 kHz spectrum gets every decade its share of the columns and keeps every peak', () => {
+  const r = rng(77);
+  const N = 2 ** 20;
+  const fs = 1e6;
+  const n = N / 2 + 1;
+  const axis = uniformAxis(0, fs / N, n);
+  const v = new Float64Array(n);
+  for (let i = 0; i < n; i++) v[i] = -130 + 6 * r();
+  // 40 peaks spread evenly in log frequency from 12 Hz to 490 kHz, each a distinct height.
+  const peaks: { i: number; y: number }[] = [];
+  for (let k = 0; k < 40; k++) {
+    const f = 12 * (490e3 / 12) ** (k / 39);
+    const i = Math.round(f / (fs / N));
+    v[i] = -60 + k * 0.5;
+    peaks.push({ i, y: v[i] });
+  }
+  const xMin = 10;
+  const xMax = 5e5;
+  const columns = 1200;
+  const p = buildPyramid(v);
+  const buf = new SeriesBuffer();
+  assert.equal(drawSeries(p, v, axis, IDENTITY_TRANSFORM, { xMin, xMax, columns, logX: true }, buf), 'columns');
+  const xs = Array.from(buf.xs.subarray(0, buf.length));
+  const ys = Array.from(buf.ys.subarray(0, buf.length));
+  for (let k = 1; k < xs.length; k++) assert.ok(xs[k] >= xs[k - 1], `X goes forward at ${k}`);
+  const ratio = (xMax / xMin) ** (1 / columns);
+  const colOf = (x: number) => Math.min(columns - 1, Math.floor(Math.log(x / xMin) / Math.log(ratio) + 1e-9));
+  // Non-empty columns by brute force: a column holds a bin when a bin's frequency falls in it.
+  const nonEmpty = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const f = timeAt(axis, i);
+    if (f >= xMin && f <= xMax) nonEmpty.add(colOf(f));
+  }
+  const linBuf = new SeriesBuffer();
+  drawSeries(p, v, axis, IDENTITY_TRANSFORM, { xMin, xMax, columns }, linBuf);
+  for (let d = 1; d < 6; d++) {
+    const lo = Math.max(xMin, 10 ** d);
+    const hi = Math.min(xMax, 10 ** (d + 1));
+    const inDecade = (x: number) => x >= lo && x < hi;
+    const covered = new Set(xs.filter((x) => x >= xMin && x <= xMax && inDecade(x)).map(colOf));
+    const want = [...nonEmpty].filter((c) => inDecade(columnEdgeLog(xMin, xMax, columns, c) * Math.sqrt(ratio)));
+    assert.equal(covered.size, want.length, `decade ${lo}–${hi}: ${covered.size} columns drawn of ${want.length} holding bins`);
+    const share = (columns * Math.log10(hi / lo)) / Math.log10(xMax / xMin);
+    if (d >= 3) assert.ok(Math.abs(covered.size - share) <= 1.5, `decade ${lo}–${hi}: ${covered.size} columns, share ${share.toFixed(1)}`);
+    if (d === 1) {
+      // The linear columns (416 Hz wide) put the whole decade into one column; the log ones draw each of its bins.
+      const linX = new Set(Array.from(linBuf.xs.subarray(0, linBuf.length)).filter(inDecade));
+      assert.ok(linX.size <= 1, `linear columns draw ${linX.size} X positions in 10–100 Hz`);
+      assert.ok(covered.size >= 90, `log columns draw ${covered.size} bins in 10–100 Hz`);
+    }
+  }
+  for (const pk of peaks) {
+    const f = timeAt(axis, pk.i);
+    const hit = ys.some((y, k) => y === pk.y && Math.abs(Math.log(xs[k] / f)) <= Math.log(ratio));
+    assert.ok(hit, `the peak ${pk.y} dB at ${f.toFixed(1)} Hz is drawn in its column`);
+  }
 });
