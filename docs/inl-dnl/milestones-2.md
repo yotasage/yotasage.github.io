@@ -115,6 +115,12 @@ middle-drag pan, double-click and `R` fit, `Y`, `B`/`Shift+B`, `+`/`-`, the Fit/
 `inl-view-back`, `inl-view-fwd`), touch pan and pinch; the legend in the canvas (click hides, swatch opens
 `ColorSwatchPicker`, drag moves it) and Traces ▾ (`inl-chart-traces`); hidden traces, colours and legend place undoable
 and kept; the key map lists the new keys; exports as on screen.
+Split by the coordinator (2026-12-08) into **V4b-1** (views: `usePlotView` on every chart canvas, Sweep included with
+the worker's envelopes over the zoomed span, the wheel map and hint, the tools `V`/`H`/`Z`, Space and middle-drag pan,
+fit, `Y`, Back/Forward and their buttons, `+`/`-`, touch, the key map; exports as on screen; area `plotview` for those
+parts; B-PAN) and **V4b-2** (looks: the page passes stable trace ids and EN/NB `names`, the legend in the canvas with
+hide, colour and drag, Traces ▾, the look undo, the session file, link and kept settings of D37; exports and area
+`plotview` extended for the looks). Each is done when its share of the list below holds.
 **Done when** a new area `plotview` shows on every chart kind: plain wheel changes nothing and shows the hint,
 Ctrl+wheel and Shift+wheel zoom and pan around the pointer, box zoom gives the boxed domain, Back and Forward and fit
 work, a hidden trace is gone from the chart and its SVG export, a colour shows in both, undo brings both back, a
