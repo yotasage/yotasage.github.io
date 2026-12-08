@@ -389,7 +389,7 @@ drawn through the plotter's scene as a figure).
 ### V0 Research
 Reads the plotter's figure and scene (`lib/plotter/scene/`), its pure pointer helpers
 (`components/Plotter/canvasPointerHelpers.ts`), its annotation, legend and colour parts, the FFT branch's shell and
-figure builder (read-only in `E:epos\yotasage-fft`: notes-U1c-*.md, notes-U2a-*.md, `FftShell.tsx`,
+figure builder (read-only in `E:\repos\yotasage-fft`: notes-U1c-*.md, notes-U2a-*.md, `FftShell.tsx`,
 `lib/fft/plot/figure.ts`), and this tool's page and charts. Writes notes-V0.md: the layout spec with sizes at
 1440×900, 1280×800 and phone; the Results rail's FoMs per source (pair, log, ADC) and their order; the Theory panel; the
 differential sweep's engine need; each chart kind mapped to a figure (what the scene draws, what it lacks: error bands,
