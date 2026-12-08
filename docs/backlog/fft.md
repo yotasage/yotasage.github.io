@@ -4,6 +4,10 @@ Open backlog items for the FFT tool (`/fft/main`, plan in [../fft/plan.md](../ff
 
 BL225, BL228, BL229 and BL230 were moved from [plotter.md](plotter.md) into the FFT plan on 2026-12-07 (step S0): BL225 is step A3, BL228 is step N1, BL229 is the whole plan and BL230 is steps U2 and U5; the move is recorded in [done.md](done.md). Work left out of an FFT step is added here with the next free ID.
 
+The FFT plot's view maths (`lib/fft/plot/view.ts`, U2b-1) and the INL & DNL analyser's own (`lib/inl/plot/view.ts`) are to be
+unified in `lib/plotter/` after both branches are merged: **BL413**, recorded on the `inl-dnl` branch in
+[other.md](other.md) (agreed by both coordinators on 2026-12-08).
+
 | id | tool | what | why / trigger |
 |---|---|---|---|
 | BL301 | FFT | Keep files over 4 MB for the next visit: the worker, which holds their samples, writes them into IndexedDB `ys-fft` itself (a `keep` request in lib/fft/worker/), so a reload brings them back instead of naming them in `fft-not-kept` | U1b keeps only datasets the page holds (read in the worker under 4 MB, or on the page) |
