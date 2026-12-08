@@ -39,7 +39,7 @@ folder only; S2 makes the matrix in the repo's harness.
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P16 | The f₀ KPI sub-line is cut ("Non-coherent · 889…") with no tooltip of the full text | Measured | the 1 M record's screenshot | A4 |
+| P16 | The f₀ KPI sub-line is cut ("Non-coherent · 889…") with no tooltip of the full text | Measured; **Fixed (A4b)**: the f₀ sub-line wraps at its word breaks (`.kpiSubWrap`) and carries its full text in `title` and `aria-label` (with "Choose a coherent setup" on the button) | the 1 M record's screenshot | A4 |
 | P17 | The results do not say in one place which settings produced them (estimator, segments, overlap, band and conventions are missing from the subtitle); an exported figure has no such caption | Verified | `ResultsAndChecks.tsx:108-111` | U4, E1 |
 | P18 | The checks' header is "OK" / "N item(s)" in English only; checks show ids like `C-LEAK` as codes; nothing links a check to the setting that fixes it | Verified | `ResultsAndChecks.tsx:67-99` | U4 |
 | P19 | Precision is fixed per metric (`940.0 mVpk`, `0.0122 %`, `1753.0000 coherent`, DC `-596.0 nV`); the harmonic and spur tables have English headers | Measured | `ResultsAndChecks.tsx:259-295` | U4, U6 |
@@ -78,14 +78,14 @@ folder only; S2 makes the matrix in the repo's harness.
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
 | P34 | At 390×844 the plot starts 2065 px down a 3867 px page, after the whole sidebar: none of the first screen is plot | Measured | — | U5 |
-| P35 | The Figures of Merit table is cut off on the phone (the Value column) | Measured | — | A4 |
+| P35 | The Figures of Merit table is cut off on the phone (the Value column) | Measured; **Fixed (A4b)**: below 600 px the Figures of Merit table is stacked rows (name with its i, value, note; `.metricTable`): 14 rows, none cut, no sideways scroll at 390 px | — | A4 |
 | P36 | 95 of 96 visible controls on the phone are under 32 px in one dimension; the plotter's rule is 40 px | Measured | — | U5 |
 | P37 | The canvas has no role, label or text alternative and cannot take focus; the readout is not a live region | Measured | `PlotStage.tsx:411` | U6 |
 | P38 | The plot tabs use `role=tab` without `tabpanel`, `aria-controls` or arrow keys | Measured | `PlotStage.tsx:269-283` | U6 |
-| P39 | The metric info dialog neither takes the focus nor closes on Escape, and gives no focus back; the Coherent setup panel does all three | Measured | `ResultsAndChecks.tsx:314-350` vs `CoherentSetup.tsx:263-292` | A4 |
+| P39 | The metric info dialog neither takes the focus nor closes on Escape, and gives no focus back; the Coherent setup panel does all three | Measured; **Fixed (A4b)**: the dialog takes the focus, keeps Tab inside, closes on Escape or the backdrop and gives the focus back to its i button, through `useDialogFocus` (shared with the Coherent setup panel); `npm run ui` today passes | `ResultsAndChecks.tsx:314-350` vs `CoherentSetup.tsx:263-292` | A4 |
 | P40 | The per-dataset compare checkbox has no accessible name | Verified | `DataPanel.tsx:186-192` | U6 |
 | P41 | Much text is English only: KPI and table headers, metric names, "Band f1/f2 (Hz)", "est. bound", grid notes, "Full Nyquist", preset names, canvas legend and axis words, aria-labels, and most of the Theory prose (11 `t()` calls in the file) | Measured | `PlotStage.tsx:205, 248, 267`; `SetupPanel.tsx:52-56, 368, 392`; `ResultsAndChecks.tsx:68, 142, 240, 259-295`; `CompareWorkspace.tsx:152-160`; `TheoryWorkspace.tsx:33-64` | U6 |
-| P42 | In Norwegian the "Koherent oppsett…" button runs out of the Setup card; in English it squeezes "Record length N" onto three lines | Measured | `SetupPanel.tsx:79-92` | A4 |
+| P42 | In Norwegian the "Koherent oppsett…" button runs out of the Setup card; in English it squeezes "Record length N" onto three lines | Measured; **Fixed (A4b)**: the button sits beside the N field (`NumField`'s `beside`), dropping under it when the column is narrow: "Record length N" and "Opptakslengde N" stay one line and the button stays in the card at 1440 and 390 px | `SetupPanel.tsx:79-92` | A4 |
 | P43 | No keys of the page's own (Ctrl+K is the site palette); the canvas cannot be focused | Measured | no keydown handler in `components/Fft/` | X2 |
 
 ## 8. Compare, Examples, Theory

@@ -267,7 +267,7 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
     row({ budget: 'SEC', fixture: 'hostile #s= links', value: bad.length, truth: 0, ok: bad.length === 0, detail: bad.join('; ') || `${linkCases.length} links: rejected or sanitised` });
   });
   await guard('SEC', 'escapes', () => {
-    const name = '=HYPERLINK("http://x")<b>&"\\%\n,';
+    const name = '=HYPERLINK("http://x")<b>&"\\%\n,|';
     const p = [];
     if (/[<>"]|&(?!(amp|lt|gt|quot|apos);)/.test(EXP.escapeXml(name))) p.push('escapeXml');
     const tex = EXP.escapeLatex(name);
@@ -277,8 +277,14 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
     const r = analyse({ name, samples: fixture('tone-coh-8').samples, setup: { fs: 1e6, n: 4096, fullScale: FS_PP, bits: 8 } });
     const hostile = { ...r, datasetName: name, signalLabel: name };
     if (RES.exportResultsCsv(hostile).split('\n').some((l) => /(^|,)"?[=+\-@]/.test(l) && /HYPERLINK/.test(l))) p.push('results CSV has a formula cell');
-    if (/<b>/.test(RES.exportResultsMarkdown(hostile))) p.push('results Markdown keeps raw HTML');
-    row({ budget: 'SEC', fixture: 'names with < & \\ % " = \\n', value: p.length, truth: 0, ok: p.length === 0, xfail: p.length ? XF_SEC.escapes : '', detail: p.join('; ') || 'escaped in XML, LaTeX, CSV and the results exports' });
+    const md = RES.exportResultsMarkdown(hostile);
+    if (/<b>/.test(md)) p.push('results Markdown keeps raw HTML');
+    // The heading stays one line and its `|` is escaped (E47).
+    const head = md.split('\n')[0];
+    if (!/^# .*\\\|$/.test(head) || /(^|[^\\])\|/.test(head)) p.push(`results Markdown heading: ${head}`);
+    const cap = RES.exportResultsLatex(hostile).split('\n').find((l) => l.startsWith('\\caption')) ?? '';
+    if (!cap || /(^|[^\\])[%&#]/.test(cap) || /[<>|]/.test(cap)) p.push(`results LaTeX caption: ${cap}`);
+    row({ budget: 'SEC', fixture: 'names with < & \\ % " = \\n |', value: p.length, truth: 0, ok: p.length === 0, xfail: p.length ? XF_SEC.escapes : '', detail: p.join('; ') || 'escaped in XML, LaTeX, CSV and the results exports' });
   });
 }
 
@@ -330,4 +336,4 @@ async function densChecks() {
 
 // Today's expected failures here (measured in S1a), as in check-tone.mjs's XF.
 const XF_RESAMPLE = { aliases: '' };
-const XF_SEC = { escapes: 'E47' };
+const XF_SEC = { escapes: '' }; // E47 fixed in A4b

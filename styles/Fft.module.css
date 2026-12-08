@@ -188,6 +188,29 @@
   grid-column: 1 / -1;
 }
 
+/* P42: the N field with the "Coherent setup…" button beside it; the button drops under the field when the column is
+   too narrow for both, so the label stays one line and the button stays in the card. */
+.fieldWithBtn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fieldWithBtn > :first-child {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.fieldBtn {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  white-space: normal;
+}
+
 .label {
   font-size: 0.73rem;
   font-weight: 550;
@@ -357,6 +380,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* P16: the f₀ tile's sub-line wraps at its word breaks instead of being cut ("Non-coherent · 889…"). */
+.kpiSubWrap {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .statusGood {
@@ -578,6 +608,7 @@
 }
 
 .modalCard {
+  outline: none;
   background: var(--ds-surface);
   border: 1px solid var(--ds-border);
   border-radius: 12px;
@@ -656,6 +687,33 @@
   }
   .presetGrid {
     grid-template-columns: 1fr;
+  }
+  /* P35: the Figures of Merit table as stacked rows (name, value, note), so nothing is cut. */
+  .metricTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .metricTable,
+  .metricTable tbody,
+  .metricTable tr,
+  .metricTable td {
+    display: block;
+    width: 100%;
+  }
+  .metricTable tr {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--ds-border);
+  }
+  .metricTable td {
+    padding: 1px 0;
+    border-bottom: 0;
+  }
+  .metricTable td.numCell {
+    text-align: left;
+    white-space: normal;
   }
 }
 

@@ -214,9 +214,11 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 
 ### export/, state/, worker/
 
-- [export/results.ts](../../lib/fft/export/results.ts) (7.4): `exportResultsCsv`, `exportResultsJson`,
+- [export/results.ts](../../lib/fft/export/results.ts) (8.1): `exportResultsCsv`, `exportResultsJson`,
   `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
-  one carries the conventions and the fired checks.
+  one carries the conventions and the fired checks. Names reach each format through the plotter's escapes (E47, A4b):
+  CSV cells through `csvCell` (the CSV starts with Record rows for the dataset and signal), LaTeX names through
+  `texText`, Markdown through `mdText(value)` (`xmlText`, `\|`, line breaks as spaces).
 - [state/settings.ts](../../lib/fft/state/settings.ts) (18.5): `PRESET_STORAGE_KEY` (`fft:presets`),
   `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, `scale`, X scale, plot theme), `SavedUserPreset`
   (`dropped`: the fields E38's checks reset), `parseSiNumber(text)` (D19: "50M", "50e6", "1.25 GS/s", "0,5"),
@@ -250,32 +252,37 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   443–451, P32), presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
   `data-df`, `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`,
   `data-sends` for the harnesses (the plotter's sendfft and realfiles areas read them: keep or update together).
-- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (26.7): fs, N, Start, snap to integer cycles, "Coherent
+- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (26.4): fs, N, Start, snap to integer cycles, "Coherent
   setup…", estimator, window and its parameter, full scale, band, interleaving, two-tone, resampling, conventions, the
   `/simsetup/main` link: `FollowedValue`, `SetupPanelProps` (`followed`, `onUseOwn`, `presetNote`), default
   `SetupPanel`. Every number field is a `NumField` (D19: a draft committed on Enter, Tab, blur or − + and the arrow
   keys; `parseSiNumber`; a bad value's message with its limit, the last good value kept; E39's cut notes under N,
-  Welch segments, band and CZT f1/f2), the fs and N chips (`fft-chip-fs`, `fft-chip-n`) and the preset note
+  Welch segments, band and CZT f1/f2; `beside` puts "Coherent setup…" beside N, P42), the fs and N chips (`fft-chip-fs`, `fft-chip-n`) and the preset note
   (`fft-preset-note`).
 - [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (14.5): drop zone (formats line `fft.data.formats`), file picker
   (`multiple`, `OPEN_ACCEPT`, `data-testid="fft-file-input"`), paste, starter waveforms, the loaded datasets with the
   active one's read notes (`fft-read-note`), each failed read (`fft-read-error` with `data-key`, `data-line`,
   `data-column`, the fixes as `button[data-fix]`; A3, P23), signal mode, columns, gain and offset: `ReadProblemView`,
   `DataPanelProps`, default `DataPanel`.
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (19.4): the KPI strip, the plot tabs, the toolbar (Y unit, the
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (19.1): the KPI strip (the f₀ sub-line wraps and carries its full text: P16), the plot tabs, the toolbar (Y unit, the
   scale switch "Tone level / Power per bin" beside it, hidden for ASD and NSD (D6, `fft-scale`; the axis words through
   `t`), X scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
   Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
   `max(320, min(540, w·0.62))`: P10), the hover readout (React state per move: P14), the figure export row:
   `WindowViewId`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
   `data-markers`, `data-xlim`, `data-title`) and `fft-readout`.
-- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.1): diagnostics C1–C12, the grouped figures
-  of merit with KaTeX info popovers, harmonics and top spurs tables, result exports, settings link, saved presets:
+- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.2): diagnostics C1–C12, the grouped figures
+  of merit with KaTeX info dialogs (`MetricInfoDialog`, through `useDialogFocus`: P39), stacked rows below 600 px
+  (`.metricTable`, P35), harmonics and top spurs tables, result exports, settings link, saved presets:
   `ResultsAndChecksProps`, default `ResultsAndChecks`.
-- [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (23.0, BL227): the "Coherent setup…" panel (opened
+- [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
   beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
   preview, Cancel restores; the search gets `setup.bits`, E18): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids
   `fft-coherent`, `fft-coh-*`.
+- [useDialogFocus.ts](../../components/Fft/useDialogFocus.ts) (2.4, A4b): the modal dialogs' focus (P39): the dialog
+  takes the focus on mount, Tab and Shift+Tab wrap inside it, Escape calls `onClose`, and the focus goes back to what
+  had it on unmount: `useDialogFocus(onClose, focusable?)` → `{ ref, onKeyDown }`, `DIALOG_FOCUSABLE`, `DialogFocus`.
+  Used by `CoherentSetup` and the metric info dialog.
 - [CompareWorkspace.tsx](../../components/Fft/CompareWorkspace.tsx) (7.1): overlaid spectra, the side-by-side table,
   batch export, "+ preset" chips: `CompareWorkspaceProps`, default `CompareWorkspace`.
 - [TheoryWorkspace.tsx](../../components/Fft/TheoryWorkspace.tsx) (6.5): the theory and references (KaTeX MathML,

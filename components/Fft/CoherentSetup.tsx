@@ -2,7 +2,7 @@
 // lengths N holding a whole, coprime number of periods M (lib/fft/dsp/coherent.ts). Every choice is applied at once
 // through the page's own analysis (DFT, Auto window), so the spectrum behind updates; Cancel restores the setup.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../../lib/fft/types';
 import {
@@ -259,37 +259,7 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   const waitLeft = analysisWait ? fftLeftText(t, analysisWait.progress, waitNow) : null;
 
   // --- focus ---------------------------------------------------------------------------------------------------------
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    return () => {
-      if (before && document.contains(before)) before.focus();
-    };
-  }, []);
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      onCancel();
-      return;
-    }
-    if (e.key !== 'Tab' || !panelRef.current) return;
-    const items = Array.from(
-      panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), tr[tabindex="0"]'),
-    );
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || active === panelRef.current)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
+  const { ref: panelRef, onKeyDown } = useDialogFocus<HTMLDivElement>(onCancel);
 
   const ready = !!opts;
   const lockLabel = t(`fft.coh.lock.${lock}`);

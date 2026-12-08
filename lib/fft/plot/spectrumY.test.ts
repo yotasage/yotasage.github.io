@@ -72,6 +72,23 @@ describe('spectrum scale (D6)', () => {
     assert.equal(buildPlotSpec(r, 'spectrum', { ...BASE, yUnit: 'dBFS' }).yLabel, spectrumY(r, 'dBFS').label);
   });
 
+  it('draws every Compare overlay in the chosen Y unit and scale (E27)', () => {
+    const a = tone(0.5, 0, {});
+    const b = tone(0.05, 0.3, { window: 'hann' });
+    for (const yUnit of ['dBFS', 'dBV', 'dBm', 'asd', 'nsd'] as const) {
+      for (const scale of ['tone', 'noise'] as const) {
+        const spec = buildPlotSpec(a, 'spectrum', { ...BASE, yUnit, scale, compareResults: [b] });
+        const overlay = spec.series.find((s) => s.id === 'cmp-0');
+        assert.ok(overlay, `${yUnit}: an overlay`);
+        assert.deepEqual(Array.from(overlay.y), Array.from(spectrumY(b, yUnit, scale).y), `${yUnit} ${scale}`);
+        assert.equal(spec.yUnit, spectrumY(a, yUnit, scale).unit);
+      }
+    }
+    // ASD is not dBFS: the overlay is not its dBFS series (the fall-through E27 found).
+    const asd = buildPlotSpec(a, 'spectrum', { ...BASE, yUnit: 'asd', compareResults: [b] }).series[1].y;
+    assert.ok(Math.abs(max(asd) - max(b.spectrum.dbfs)) > 1);
+  });
+
   it('sanitises the scale setting and keeps it in a link', () => {
     assert.equal(DEFAULT_SPECTRUM_SCALE, 'tone');
     for (const bad of [undefined, null, '', 'Tone', 'amplitude', 1, {}, ['noise']]) assert.equal(sanitizeSpectrumScale(bad), 'tone');

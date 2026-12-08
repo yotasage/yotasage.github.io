@@ -255,16 +255,17 @@ export default function PlotStage({
           {onOpenCoherent ? (
             <button
               type="button"
-              className={`${styles.kpiSub} ${coh.badgeButton} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`}
+              className={`${styles.kpiSub} ${styles.kpiSubWrap} ${coh.badgeButton} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`}
               onClick={onOpenCoherent}
               aria-haspopup="dialog"
-              title={t('fft.kpi.coherentOpen')}
+              aria-label={`${coherenceText}. ${t('fft.kpi.coherentOpen')}`}
+              title={`${coherenceText} — ${t('fft.kpi.coherentOpen')}`}
               data-testid="fft-coherence-badge"
             >
               {coherenceText}
             </button>
           ) : (
-            <div className={`${styles.kpiSub} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`}>
+            <div className={`${styles.kpiSub} ${styles.kpiSubWrap} ${result.tone.isCoherent ? styles.statusGood : styles.statusWarn}`} title={coherenceText}>
               {coherenceText}
             </div>
           )}

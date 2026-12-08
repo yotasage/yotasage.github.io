@@ -119,7 +119,7 @@ async function reload(browser, base) {
   }
 }
 
-/** P39 (A4): the metric info dialog takes the focus, closes on Escape and gives the focus back. */
+/** P39 (fixed in A4b): the metric info dialog takes the focus, closes on Escape and gives the focus back. */
 async function infoDialog(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
@@ -133,7 +133,7 @@ async function infoDialog(browser, base) {
     const closed = (await dialog.count()) === 0;
     const back = await btn.evaluate((b) => document.activeElement === b).catch(() => false);
     check(A, 'the metric info dialog takes the focus, closes on Escape and gives the focus back', open && focusIn && closed && back,
-      `open ${open}, focus inside ${focusIn}, closed by Escape ${closed}, focus back on its button ${back}`, 'P39');
+      `open ${open}, focus inside ${focusIn}, closed by Escape ${closed}, focus back on its button ${back}`);
   } finally {
     await closeArea(A, context, page);
   }

@@ -111,8 +111,8 @@ Details and each step's "Done when" are in [milestones.md](milestones.md).
 | A2a | Metric definitions and reference behaviour: IEEE 1241, MATLAB, the auto window and exclusion rules (research) | Done ([notes-A2a.md](notes-A2a.md)): MATLAB's `snr`/`sinad`/`thd`/`sfdr`/`toi` read from source and ported to numpy (`matlabLike`, equal within 5e-8 dB), every A-MATLAB difference explained (harmonics past Nyquist: `'aliased'` matches the tool); rules for D7 (rectangular leakage 20 dB under the total noise or δ within 3σ), D8 (regions from the exact leakage, Auto = Kaiser β by Kaiser & Schafer from a β 30 first pass: every `tone-nc` within 0.07 dB; fixed windows within 0.2 dB or leakage-limited with an exact limit), D9, D10, D11 (false-alarm threshold 0.1 %), D6 scales; Harris's misprints listed; accuracy.md §1, §2, §4 (A-SNR-W, A-MATLAB, A-FACTS, new A-ILV ±0.05 dB) |
 | A2b | Tone metrics right: coherence by leakage, exclusion from the window's response, auto window, noise compensation, one tone estimator, sine fit, SFDR and THD rules, amplitude scaling (engine) | Done: A2b-1 (notes-A2b-1.md) and A2b-2 (notes-A2b-2.md); the page's scale switch (D6), the panel's `bits` (E18) and the C13 words on the page are A4's |
 | A3 | Every file through `lib/waveforms/`: LTspice, decimal commas, errors with line and column, streaming, RTB pairs (BL225), resampling once with a filter (engine + small page part) | Done ([notes-A3.md](notes-A3.md)): A-READ and A-RESAMPLE pass, B-OPEN-CSV 1.59 s (one 80 ms task, P1's); the error card's design and the raw-samples form are X1's |
-| A4 | Page bugs: number fields that commit, settings kept across files, presets checked, dialog focus, units on compare overlays | A4a done ([notes-A4a.md](notes-A4a.md)): fields with a draft and SI input, settings kept across datasets with fs and N chips, presets sanitised, the scale switch, `bits` to the Coherent search; A4b next (P39 dialog focus, E27 compare unit, P16, P42, P35) |
-| | **Checkpoint 1: the numbers are right** (accuracy table green; the owner may try it; the work does not wait) | |
+| A4 | Page bugs: number fields that commit, settings kept across files, presets checked, dialog focus, units on compare overlays | **A4 done** (A4a, A4b: [notes-A4a.md](notes-A4a.md), [notes-A4b.md](notes-A4b.md)): fields with a draft and SI input, settings kept across datasets with fs and N chips, presets sanitised, the scale switch, `bits` to the Coherent search; A4b: the metric dialog's focus (P39, a shared `useDialogFocus`), Compare overlays in the chosen unit (E27, tested), the f₀ sub-line (P16), "Coherent setup…" beside N (P42), stacked results on the phone (P35), names escaped in the results exports (E47) |
+| | **Checkpoint 1: the numbers are right** (accuracy table green; the owner may try it; the work does not wait) | **Reached** (A4b, 2026-12-08): see the paragraph under this table |
 | P1 | Analysis in the worker: arrays held once, results transferred, sliced and cancellable, newest setting wins, Compare in the worker, no double first analysis (engine, then page) | Not started |
 | P2 | First-load trim: exporters, theory, dialogs and NB words on first use | Not started |
 | U1a | State store with labelled undo and redo, autosave of the session (engine) | Not started |
@@ -131,6 +131,16 @@ Details and each step's "Done when" are in [milestones.md](milestones.md).
 | | **Checkpoint 3: benchmark; the owner uses it** | |
 | N1–N10 | New features (all approved, Q4): decimation (BL228), Compare as overlays with a shared setup, complex and I/Q input, averaging and hold modes, ADC sweep across files, phase noise and jitter, two-tone and multitone, spur hunting, theory linked from each number, links to the other tools | Not started |
 | R1 | Release: status note, `howto.md`, README, CLAUDE.md section, Open Graph image, final benchmark | Not started |
+
+**Checkpoint 1 (for the owner): the numbers are right.** The accuracy table (`npm run check` in `scripts/harness/fft`)
+went from PASS 181, XFAIL 95 (S1) to PASS 312, FAIL 0, with one expected failure left (the results report, step E2).
+On a non-coherent tone with a true SNR of 96 dB the tool read 86.0 dB with Auto (Blackman–Harris), 33.0 with Hann and
+31.5 with Hamming (S1a, N = 65 536, half a bin off); now Auto (a Kaiser window fitted to the level) reads every such tone within 0.07 dB, and Hann,
+Blackman, Blackman–Harris, Kaiser and Tukey within 0.05 dB (the other windows say that leakage limits them and stay
+within 0.06 dB of that limit). A tone 1e-4 cycles off an integer, which read 74.8 dB as "coherent", now reads within
+0.2 dB. A tone's peak reads its level in dBFS with every window (A-LEVEL, 12 windows), the plotter's spectrum agrees
+with this tool to the digit, and every format the plotter reads opens here too. The benchmark's T1 (a 16-bit ADC,
+SNR −1.41 dB off in S2b) is next measured at Checkpoint 2.
 
 ## How a step is run
 

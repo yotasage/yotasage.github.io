@@ -1,6 +1,7 @@
 // Diagnostics C1-C12 panel, grouped Figures of Merit table with KaTeX info popover,
 // Harmonics & Top Spurs tables, results exports, shareable settings link, and saved presets.
 import { useState } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import KatexSpan from '../KatexSpan';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
@@ -123,7 +124,7 @@ export default function ResultsAndChecks({
         </div>
 
         <div className={styles.tableScroll}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${styles.metricTable}`}>
             <thead>
               <tr>
                 <th>{t('fft.results.metric')}</th>
@@ -311,42 +312,49 @@ export default function ResultsAndChecks({
         )}
       </section>
 
-      {infoMetric && (
-        <div
-          className={styles.modalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label={infoMetric.label}
-          onClick={() => setInfoMetric(null)}
-        >
-          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.cardHeader}>
-              <h3 className={styles.cardTitle}>{infoMetric.label}</h3>
-              <button
-                type="button"
-                className={`${styles.btn} ${styles.btnSmall}`}
-                onClick={() => setInfoMetric(null)}
-              >
-                {t('fft.results.infoClose')}
-              </button>
-            </div>
-            <p className={styles.cardSub} style={{ fontSize: '0.84rem', color: 'var(--ds-ink)' }}>
-              {infoMetric.description}
-            </p>
-            <div className={styles.formulaBox}>
-              <KatexSpan text={infoMetric.formulaTex} displayMode />
-            </div>
-            <div className={styles.convCell}>
-              <strong>{t('fft.results.convention')}:</strong> {infoMetric.convention}
-            </div>
-            {infoMetric.referenceKey && (
-              <div className={styles.convCell} style={{ marginTop: 4 }}>
-                <strong>{t('fft.results.reference')}:</strong> {infoMetric.referenceKey}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {infoMetric && <MetricInfoDialog metric={infoMetric} onClose={() => setInfoMetric(null)} />}
     </>
+  );
+}
+
+/** A metric's description, formula, convention and source (P39: takes the focus, keeps it inside, closes on Escape
+ *  or the backdrop, and gives the focus back to its "i" button through useDialogFocus). */
+function MetricInfoDialog({ metric, onClose }: { metric: MetricValue; onClose: () => void }) {
+  const { t } = useI18n();
+  const { ref, onKeyDown } = useDialogFocus<HTMLDivElement>(onClose);
+  return (
+    <div className={styles.modalBackdrop} onClick={onClose}>
+      <div
+        ref={ref}
+        className={styles.modalCard}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fft-metric-info-title"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className={styles.cardHeader}>
+          <h3 id="fft-metric-info-title" className={styles.cardTitle}>{metric.label}</h3>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={onClose}>
+            {t('fft.results.infoClose')}
+          </button>
+        </div>
+        <p className={styles.cardSub} style={{ fontSize: '0.84rem', color: 'var(--ds-ink)' }}>
+          {metric.description}
+        </p>
+        <div className={styles.formulaBox}>
+          <KatexSpan text={metric.formulaTex} displayMode />
+        </div>
+        <div className={styles.convCell}>
+          <strong>{t('fft.results.convention')}:</strong> {metric.convention}
+        </div>
+        {metric.referenceKey && (
+          <div className={styles.convCell} style={{ marginTop: 4 }}>
+            <strong>{t('fft.results.reference')}:</strong> {metric.referenceKey}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

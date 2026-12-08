@@ -4,7 +4,7 @@
 // commit, none while typing); SI prefixes and exponents parse; a bad value says why and keeps the last good one;
 // a value the engine cuts says so under its field (E39). D18: fs and N that followed the data show as chips.
 import Link from 'next/link';
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, EstimatorKind, Setup, WindowKind } from '../../lib/fft/types';
 import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
@@ -65,9 +65,11 @@ interface NumFieldProps {
   check?: (v: number) => string | null;
   /** E39: what the engine does with the value in use, said under the field. */
   note?: string | null;
+  /** P42: a control beside the field (the N field's "Coherent setup…"), wrapping under it when the column is narrow. */
+  beside?: ReactNode;
 }
 
-function NumField({ id, value, onCommit, min, max, above, integer, allowEmpty, placeholder, step, check, note }: NumFieldProps) {
+function NumField({ id, value, onCommit, min, max, above, integer, allowEmpty, placeholder, step, check, note, beside }: NumFieldProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -151,20 +153,29 @@ function NumField({ id, value, onCommit, min, max, above, integer, allowEmpty, p
       onKeyDown={onKeyDown}
     />
   );
+  const field =
+    step && integer ? (
+      <div className={styles.numWrap}>
+        <button type="button" className={styles.stepBtn} aria-label={t('fft.field.smaller')} onClick={() => stepBy(-1)} tabIndex={-1}>
+          −
+        </button>
+        {input}
+        <button type="button" className={styles.stepBtn} aria-label={t('fft.field.larger')} onClick={() => stepBy(1)} tabIndex={-1}>
+          +
+        </button>
+      </div>
+    ) : (
+      input
+    );
   return (
     <>
-      {step && integer ? (
-        <div className={styles.numWrap}>
-          <button type="button" className={styles.stepBtn} aria-label={t('fft.field.smaller')} onClick={() => stepBy(-1)} tabIndex={-1}>
-            −
-          </button>
-          {input}
-          <button type="button" className={styles.stepBtn} aria-label={t('fft.field.larger')} onClick={() => stepBy(1)} tabIndex={-1}>
-            +
-          </button>
+      {beside ? (
+        <div className={styles.fieldWithBtn}>
+          {field}
+          {beside}
         </div>
       ) : (
-        input
+        field
       )}
       {(error || note) && (
         <span id={`${id}-msg`} className={error ? styles.fieldMsg : styles.fieldNote} role={error ? 'alert' : undefined}>
@@ -273,21 +284,9 @@ export default function SetupPanel({
         </div>
 
         <div className={styles.formRow}>
-          <div className={styles.label}>
-            <label htmlFor="fft-n">{t('fft.setup.n')}</label>
-            {onOpenCoherent && (
-              <button
-                type="button"
-                className={`${styles.btn} ${styles.btnSmall}`}
-                onClick={onOpenCoherent}
-                aria-haspopup="dialog"
-                data-testid="fft-open-coherent"
-                style={{ padding: '1px 6px', fontSize: '0.68rem' }}
-              >
-                {t('fft.setup.coherent')}
-              </button>
-            )}
-          </div>
+          <label className={styles.label} htmlFor="fft-n">
+            {t('fft.setup.n')}
+          </label>
           <NumField
             id="fft-n"
             value={setup.n}
@@ -297,6 +296,19 @@ export default function SetupPanel({
             step={byPow2}
             note={nNote}
             onCommit={(v) => v !== null && patch({ n: v })}
+            beside={
+              onOpenCoherent && (
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.fieldBtn}`}
+                  onClick={onOpenCoherent}
+                  aria-haspopup="dialog"
+                  data-testid="fft-open-coherent"
+                >
+                  {t('fft.setup.coherent')}
+                </button>
+              )
+            }
           />
           {followed?.n && chip('n', t('fft.chip.n'), shown(followed.n.own))}
         </div>
