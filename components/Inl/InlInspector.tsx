@@ -11,12 +11,13 @@ import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
 import StepsSection from './InspectorSteps';
 import { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
+import { DriftSection, LinksSection } from './InspectorDrift';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 
-export const INSPECTOR_SECTIONS = ['data', 'steps', 'levels', 'pair', 'linearity', 'advanced'] as const;
+export const INSPECTOR_SECTIONS = ['data', 'links', 'steps', 'levels', 'pair', 'linearity', 'drift', 'advanced'] as const;
 
-const SECTIONS = ['data', 'steps', 'levels', 'pair', 'linearity', 'advanced'] as const;
+const SECTIONS = INSPECTOR_SECTIONS;
 type SectionId = (typeof SECTIONS)[number];
 const OpenCtx = createContext<{ open: readonly string[]; toggle(id: SectionId, on: boolean): void }>({ open: ['data'], toggle: () => {} });
 
@@ -95,6 +96,9 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
             <p className={s.muted}>{t('inl.logs.empty')}</p>
           )}
         </Section>
+        <Section id="links" title={t('inl.insp.links')}>
+          <LinksSection x={x} log={log} levels={la?.levels.value ?? null} reference={la?.reference ?? null} aux={la?.linearity.value?.aux ?? null} />
+        </Section>
         <Section id="steps" title={t('inl.insp.steps')}>
           {log && <StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} />}
         </Section>
@@ -106,6 +110,9 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
         </Section>
         <Section id="linearity" title={t('inl.insp.linearity')}>
           <LinearitySection x={x} lin={lin} paired={!!sp} />
+        </Section>
+        <Section id="drift" title={t('inl.insp.drift')}>
+          <DriftSection x={x} drift={la?.linearity.value?.drift ?? (sp && log && sp.p.id === log.id ? sp.pa.linearity.value?.drift ?? null : null)} />
         </Section>
         <Section id="advanced" title={t('inl.insp.advanced')}>
           <AdvancedSection x={x} />

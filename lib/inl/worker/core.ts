@@ -412,6 +412,8 @@ export class InlCore {
   async fixture(name: FixtureRequestName): Promise<LogsPayload> {
     // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
     const S = (await import('../synth')) as typeof SynthModule;
+    // L12b: the linked-logs fixture (a drift log with its reference, code, conflicting code and temperature logs).
+    if (name === 'drift') return this.addParts(S.linkedFixtureParts());
     const { truth } = S.synthLog(S.fixtureSpec(name));
     return this.addParts([S.synthPart(truth)]);
   }

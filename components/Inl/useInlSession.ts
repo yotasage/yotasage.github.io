@@ -16,6 +16,7 @@ import type { openInlClient as OpenInlClientFn } from '../../lib/inl/worker/spaw
 import type * as SynthModule from '../../lib/inl/synth';
 import { inlWaits } from '../../lib/inl/waits';
 import { applyStages, EMPTY_STAGES, type StageEdit } from './stageEdit';
+import { applyLinks, linkedLogs, type LogLinks } from './links';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -37,6 +38,8 @@ export interface InlEditState {
   stages: StageEdit;
   /** L7b: hand edits of each log's visits (exclude, split, merge), in order, keyed by time on the log's own clock. */
   visitEdits: Record<string, VisitEdit[]>;
+  /** L12b: the reference, code and auxiliary logs of each analysed log, by its id (none in a state made before L12b). */
+  links?: Record<string, LogLinks>;
 }
 
 export interface LogSelectionEdit {
@@ -97,14 +100,17 @@ export const pairKeyOf = (p: string, n: string) => `${p}|${n}`;
 /** The settings for `analyse` and the pair key analysed (accepted pairs, else the suggestion to try). */
 export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { settings: InlSettingsV1; pairKey: string | null; candidate: boolean } {
   const ids = new Set(logs.map((l) => l.id));
+  // L12b: a log used as another's reference, code or auxiliary log is neither analysed nor paired.
+  const used = linkedLogs(edit.links, ids);
   const spec = (p: string, n: string): PairSpec => {
     const typed = edit.clocks[pairKeyOf(p, n)];
     return typed ? { p, n, settings: { useClock: typed } } : { p, n };
   };
-  const pairs = edit.pairs.filter((x) => ids.has(x.p) && ids.has(x.n) && x.p !== x.n).map((x) => spec(x.p, x.n));
+  const pairs = edit.pairs.filter((x) => ids.has(x.p) && ids.has(x.n) && x.p !== x.n && !used.has(x.p) && !used.has(x.n)).map((x) => spec(x.p, x.n));
   let candidate = false;
-  if (pairs.length === 0 && logs.length >= 2) {
-    const [a, b] = [...logs].sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }));
+  const free = logs.filter((l) => !used.has(l.id));
+  if (pairs.length === 0 && free.length >= 2) {
+    const [a, b] = [...free].sort((x, y) => x.name.localeCompare(y.name, 'en', { numeric: true }));
     if (!edit.dismissed.includes(pairKeyOf(a.id, b.id))) {
       pairs.push(spec(a.id, b.id));
       candidate = true;
@@ -128,6 +134,7 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { set
     ((settings.logs ??= {})[id] ??= {}).visits = list.map((e) => ({ ...e }));
   }
   applyStages(settings, edit.stages);
+  applyLinks(settings, edit.links, ids);
   return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
 }
 
@@ -270,10 +277,10 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     }
   }, []);
 
-  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN; L8c: `flags`, runs up and down.
+  // L6b: `?inlFixture=10M` (or 1M) opens a synthetic log made in the core: the harness's 10M log for B-PAN; L8c: `flags`, runs up and down; L12b: `drift`, a drift log with its reference, code and temperature logs.
   useEffect(() => {
     const name = new URLSearchParams(window.location.search).get('inlFixture');
-    if (name !== '1M' && name !== '10M' && name !== 'flags') return;
+    if (name !== '1M' && name !== '10M' && name !== 'flags' && name !== 'drift') return;
     setPhase('opening');
     void (async () => {
       try {

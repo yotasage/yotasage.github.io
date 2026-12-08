@@ -100,6 +100,8 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
               <span className={rs.dot} style={{ background: src.colour }} aria-hidden="true" />
               {src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}
               {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
+              {src.chip && <span className={rs.groupNote} data-testid="inl-summary-chip">{src.chip}</span>}
+              {src.driftShown && <span className={rs.groupNote} data-testid="inl-summary-drift">{t('inl.drift.chip')}</span>}
             </h3>
             <dl className={rs.tiles}>
               {summaryTiles(t, src, interval, src.id === 'pair' ? zeroDiff : zeroSides, pick, limitsOf(x.edit.stages)).map((q) => (

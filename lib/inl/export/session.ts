@@ -15,6 +15,7 @@ import type { LogClock, VisitEdit } from '../types';
 import type { Limits } from '../noise';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
 import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
+import type { LogLinks } from '../../../components/Inl/links';
 
 export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
@@ -120,7 +121,26 @@ export function readStages(v: unknown, p: string): StageEdit {
   if (interval !== '95' && interval !== 'u') bad(`${p}.interval: 95 or u expected`);
   const lo = o.limits === undefined ? {} : obj(o.limits, `${p}.limits`);
   const limits: Limits = { inl: LIMIT(lo.inl, `${p}.limits.inl`), dnl: LIMIT(lo.dnl, `${p}.limits.dnl`) };
-  return { steps, levels, linearity, ideal: ideal(o.ideal ?? {}, `${p}.ideal`), interval: interval as '95' | 'u', limits };
+  const out: StageEdit = { steps, levels, linearity, ideal: ideal(o.ideal ?? {}, `${p}.ideal`), interval: interval as '95' | 'u', limits };
+  if (o.drift !== undefined) {
+    const d = obj(o.drift, `${p}.drift`);
+    const deg = (v: unknown, q: string): number | null => nul(v, (x) => int(x, q, 0, 6));
+    out.drift = { use: d.use === undefined ? false : bool(d.use, `${p}.drift.use`), offsetDegree: deg(d.offsetDegree, `${p}.drift.offsetDegree`), gainDegree: deg(d.gainDegree, `${p}.drift.gainDegree`) };
+  }
+  return out;
+}
+
+/** L12b: one log's reference, code and auxiliary logs, checked. */
+function links(v: unknown, p: string): LogLinks {
+  const o = obj(v, p);
+  const id = (x: unknown, q: string): string | null => nul(x, (y) => str(y, q, PROTOCOL_LIMITS.name));
+  const reference = nul(o.reference, (x) => {
+    const r = obj(x, `${p}.reference`);
+    const mode = r.mode ?? 'ratio';
+    if (mode !== 'ratio' && mode !== 'difference') bad(`${p}.reference.mode: ratio or difference expected`);
+    return { log: str(r.log, `${p}.reference.log`, PROTOCOL_LIMITS.name), mode: mode as 'ratio' | 'difference', offsetMs: r.offsetMs === undefined ? 0 : fin(r.offsetMs, `${p}.reference.offsetMs`, -1e13, 1e13) };
+  });
+  return { reference, codeLog: id(o.codeLog, `${p}.codeLog`), auxiliary: id(o.auxiliary, `${p}.auxiliary`) };
 }
 
 function clock(v: unknown, p: string): LogClock {
@@ -181,6 +201,7 @@ export function readEdit(v: unknown, p: string): InlEditState {
     flagsIn: o.flagsIn === undefined ? false : bool(o.flagsIn, `${p}.flagsIn`),
     stages: readStages(o.stages ?? {}, `${p}.stages`),
     visitEdits: rec(o.visitEdits ?? {}, `${p}.visitEdits`, visitEdits),
+    ...(o.links === undefined ? {} : { links: rec(o.links, `${p}.links`, links) }),
   };
 }
 

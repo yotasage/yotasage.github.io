@@ -113,7 +113,7 @@ export interface OverviewLaneSpec {
   clock: LogClock | null;
 }
 
-export type FixtureRequestName = '1M' | '10M' | 'flags';
+export type FixtureRequestName = '1M' | '10M' | 'flags' | 'drift';
 
 /** The overview of each requested log (lib/inl/overview.ts). */
 export interface OverviewPayload {
@@ -379,7 +379,7 @@ const REQUESTS: Record<RequestType, Check> = {
     v: lit(1), id: reqId, type: lit('overview'), fromMs: finite, toMs: finite, width: int(1, PROTOCOL_LIMITS.columns),
     lanes: arr(obj({ log: str(), clock: nullable(logClock) }), PROTOCOL_LIMITS.logs),
   }),
-  fixture: obj({ v: lit(1), id: reqId, type: lit('fixture'), name: lit('1M', '10M', 'flags') }),
+  fixture: obj({ v: lit(1), id: reqId, type: lit('fixture'), name: lit('1M', '10M', 'flags', 'drift') }),
 };
 
 export type Checked<T> = { ok: true; msg: T } | { ok: false; why: string; id: number | null };

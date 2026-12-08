@@ -34,7 +34,20 @@ export interface StageEdit {
   interval: '95' | 'u';
   /** L8c (F26): typed INL and DNL limits (± LSB), checked against each code's 95 % interval; display only. */
   limits: Limits;
+  /** L12b: the joint drift model (lib/inl/drift.ts) as the way runs are combined, and its degrees (null: automatic by
+   *  cross-validation). Left out in a state made before L12b. */
+  drift?: DriftEdit;
 }
+
+export interface DriftEdit {
+  use: boolean;
+  offsetDegree: number | null;
+  gainDegree: number | null;
+}
+
+export const EMPTY_DRIFT: DriftEdit = { use: false, offsetDegree: null, gainDegree: null };
+/** The drift model's edit (none in a state made before L12b). */
+export const driftOf = (st: StageEdit): DriftEdit => st.drift ?? EMPTY_DRIFT;
 
 export const NO_LIMITS: Limits = { inl: null, dnl: null };
 /** The typed limits (none in a state made before L8c). */
@@ -62,7 +75,15 @@ export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
   const { sides, diff } = idealSpecs(st.ideal);
   if (sides) lin.ideal = sides;
   if (diff) lin.diffIdeal = diff;
+  // L12b: the drift model is computed beside the pooled table and shown in its place; it fits on the pooled records.
+  const dr = driftOf(st);
+  if (dr.use) delete lin.combine;
   if (Object.keys(lin).length) settings.linearity = lin;
+  if (dr.offsetDegree !== null || dr.gainDegree !== null) {
+    settings.drift = {};
+    if (dr.offsetDegree !== null) settings.drift.offsetDegree = dr.offsetDegree;
+    if (dr.gainDegree !== null) settings.drift.gainDegree = dr.gainDegree;
+  }
 }
 
 /** Degrees of freedom whose 95 % Student t factor is `k` (the inverse of `studentT975`, for the bars' tooltips). */

@@ -26,7 +26,7 @@ export interface OverviewFocus {
   seq: number;
 }
 
-export type WarnKind = 'nonmono' | 'missing' | 'partial' | 'offSchedule' | 'single' | 'flagged';
+export type WarnKind = 'nonmono' | 'missing' | 'partial' | 'offSchedule' | 'single' | 'flagged' | 'codeLog';
 
 export interface InlWarning {
   key: string;
@@ -103,6 +103,12 @@ export function inlWarnings(x: InlSession, t: TFunc): InlWarning[] {
     }
     const single = (lv?.levels ?? []).filter((q) => q.measured && q.visits.length === 1).map((q) => q.code);
     if (single.length) add('single', t('inl.warn.single', { log: name, codes: listText(single), n: single.length }), { tab: 'levels', pick: codePick(single[0]) });
+    // L12b (D6): the code log's conflicts (levels whose visits got several codes, two levels with one code, visits whose code changes).
+    const cl = lv?.codeLog;
+    if (cl && (cl.conflicts.length || cl.duplicates.length || cl.changing.length)) {
+      const codes = [...cl.conflicts.map((q) => q.code), ...cl.duplicates];
+      add('codeLog', t('inl.warn.codeLog', { log: name, n: cl.conflicts.length, d: cl.duplicates.length, v: cl.changing.length, codes: codes.length ? `: ${listText(codes)}` : '' }), codes.length ? { tab: 'codes', pick: codePick(codes[0]) } : {});
+    }
     if (mask && mask.dropped.flagged > 0) add('flagged', t('inl.warn.flagged', { log: name, n: countText(mask.dropped.flagged) }), {});
   }
   return out;

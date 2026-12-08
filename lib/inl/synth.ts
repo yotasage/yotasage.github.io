@@ -684,3 +684,58 @@ export function synthPart(truth: SynthLogTruth): Part {
     source: { reader: 'synth', format: 'synth', header: {}, warnings: [] }, stem: truth.name, index: null,
   };
 }
+
+/** L12b: a read part made of times and values (the linked-logs fixture's reference, code and temperature logs). */
+function plainPart(name: string, tMs: Float64Array, values: Float64Array, channel: string, unit: string): Part {
+  const n = values.length;
+  const tRelS = Float64Array.from(tMs, (t) => (t - tMs[0]) / 1000);
+  const fileName = `${name}.synth`;
+  return {
+    id: `${fileName}:${n}:`, fileName, bytes: 0, lastModified: null, channel, unit, otherChannels: [], values, tAbsMs: tMs, tRelS,
+    flags: new Uint8Array(n), flagNames: [], flagged: 0, nanCount: 0, startMs: n ? tMs[0] : null, endMs: n ? tMs[n - 1] : null,
+    intervalS: n > 1 ? (tMs[n - 1] - tMs[0]) / (n - 1) / 1000 : 0, source: { reader: 'synth', format: 'synth', header: {}, warnings: [] }, stem: name, index: null,
+  };
+}
+
+/**
+ * L12b: the harness's linked-logs fixture (`?inlFixture=drift`): `D`, 32 codes in 4 alternating runs with a known
+ * o(t) = 2 mV/h − 0.6 mV/h² and g(t) = 8 µV per code per hour (the spec of drift.test.ts); `R`, a reference of
+ * 2 V · (1 + 1e-4 · sin(2π t / 10 min)) on D's stamps; `C`, a code log with D's code + 100 at every settled reading;
+ * `C2`, the same with one visit of code 5 logged as 106 (a conflict); `T`, a temperature 25 °C + 2 °C · sin over D's span.
+ */
+export function linkedFixtureParts(seed = 7): Part[] {
+  const spec: SynthLogSpec = {
+    name: 'D', seed, startMs: Date.UTC(2026, 11, 1, 8), intervalMs: 1000,
+    dac: { codes: 32, zeroV: 0.1, lsbV: 0.02, bitErrorsV: [0.0004, -0.0003, 0.0006, -0.0005, 0.0012] },
+    steps: [1, -1, 1, -1].map((dir) => ({ kind: 'run' as const, dir: dir as 1 | -1, dwell: 40 })),
+    noise: { whiteV: 3e-6, ppm: 0, flickerV: 0 }, drift: { codePoly: { offsetV: [2e-3, -0.6e-3], gainV: [8e-6] } }, settleTauS: 0.05,
+  };
+  const { truth } = synthLog(spec);
+  const d = synthPart(truth);
+  const t = d.tAbsMs as Float64Array;
+  const from = truth.loggedFrom;
+  const span = t[t.length - 1] - t[0] || 1;
+  const ref = Float64Array.from(t, (x) => 2 * (1 + 1e-4 * Math.sin((2 * Math.PI * (x - t[0])) / 600_000)));
+  const ct: number[] = [];
+  const cv: number[] = [];
+  const cv2: number[] = [];
+  let seen5 = 0;
+  let prev = -1;
+  for (let i = 0; i < t.length; i++) {
+    const c = truth.code[i + from];
+    if (c < 0 || truth.transitional[i + from]) {
+      prev = -1;
+      continue;
+    }
+    if (c === 5 && prev !== 5) seen5++;
+    prev = c;
+    ct.push(t[i]);
+    cv.push(c + 100);
+    cv2.push(c === 5 && seen5 === 2 ? 106 : c + 100);
+  }
+  const temp = Float64Array.from(t, (x) => 25 + 2 * Math.sin((2 * Math.PI * (x - t[0])) / span));
+  return [
+    d, plainPart('R', t, ref, 'DCV', 'V'), plainPart('C', Float64Array.from(ct), Float64Array.from(cv), 'Code', ''),
+    plainPart('C2', Float64Array.from(ct), Float64Array.from(cv2), 'Code', ''), plainPart('T', t, temp, 'Temp', '°C'),
+  ];
+}

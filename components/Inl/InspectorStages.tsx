@@ -15,7 +15,7 @@ import { aheadWords } from './ClockChip';
 import { countText, voltText } from './format';
 import { logName, shownPair, swapPair } from './LogsPanel';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
-import { commitStages, idealSpecs, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
+import { commitStages, driftOf, idealSpecs, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
@@ -161,9 +161,11 @@ export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: Linea
       )}
       {sides && <p className={s.note} data-testid="inl-ideal-lsb">{t('inl.lin.idealLsb', { lsb: voltText(sides.fullScaleV / (sides.divisor === 'codes' ? 2 ** sides.bits : 2 ** sides.bits - 1), 4), diff: diff ? t('inl.lin.idealDiff') : '' })}</p>}
 
-      <ChoiceField id="combine" label={t('inl.lin.combine')} hint={t('inl.lin.combineHint')} value={le.combine ?? 'pooled'} def="pooled"
-        choices={[{ value: 'pooled', label: t('inl.lin.pooled') }, { value: 'normalised', label: t('inl.lin.normalised') }]}
-        onSet={(v) => setLin('combine', v === 'pooled' ? undefined : v, t('inl.lin.combine'), v === 'pooled' ? t('inl.lin.pooled') : t('inl.lin.normalised'))} />
+      {/* L12b: the joint drift model as a third way of combining runs (D9); its degrees are in the Drift model section. */}
+      <ChoiceField id="combine" label={t('inl.lin.combine')} hint={t('inl.lin.combineHint')} value={driftOf(st).use ? 'drift' : le.combine ?? 'pooled'} def="pooled"
+        choices={[{ value: 'pooled', label: t('inl.lin.pooled') }, { value: 'normalised', label: t('inl.lin.normalised') }, { value: 'drift', label: t('inl.drift.combine') }]}
+        onSet={(v) => commitStages(x, v === 'pooled' ? t('inl.undo.setAuto', { what: t('inl.lin.combine') }) : t('inl.undo.setTo', { what: t('inl.lin.combine'), to: v === 'drift' ? t('inl.drift.combine') : t('inl.lin.normalised') }),
+          { linearity: withKey(le, 'combine', v === 'normalised' ? 'normalised' : undefined), drift: { ...driftOf(st), use: v === 'drift' } })} />
       <ChoiceField id="runs" label={t('inl.lin.runs')} hint={t('inl.lin.runsHint')} value={runsMode} def="dominant"
         choices={[{ value: 'dominant', label: t('inl.lin.runsLong') }, { value: 'all', label: t('inl.lin.runsAll') }, { value: 'list', label: t('inl.lin.runsList') }]}
         onSet={(v) => setLin('runs', v === 'dominant' ? undefined : v === 'all' ? 'all' : chosen, t('inl.lin.runs'), v === 'list' ? chosen.map((r) => r + 1).join(', ') : t(v === 'all' ? 'inl.lin.runsAll' : 'inl.lin.runsLong'))} />

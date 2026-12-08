@@ -271,6 +271,8 @@ export interface ResultsInput {
   /** L13b: the major-carry and segment steps marked on the DNL chart, the polynomial INL drawn on the INL chart. */
   carries?: readonly CarryMark[];
   poly?: readonly PolyOverlay[];
+  /** L12b: another INL of the same codes drawn faint (before or after the drift correction), named top right. */
+  compare?: { series: ResultsSeries; label: string } | null;
 }
 
 export interface ResultsChart {
@@ -284,6 +286,8 @@ export interface ResultsChart {
   carries: number;
   carryLabels: string[];
   polys: number;
+  /** L12b: points of the faint comparison INL drawn. */
+  compared: number;
 }
 
 /** Lines through finite points, a new piece after a break or a NaN. */
@@ -365,6 +369,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
   for (let i = 0; i < s.breakBefore.length; i++) gaps += s.breakBefore[i];
   let carries = 0;
   let polys = 0;
+  let compared = 0;
   const carryLabels: string[] = [];
   const guides = (into: DisplayItem[]) => {
     if (input.guides.half) for (const g of [0.5, -0.5]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink2, 1, [4, 3]);
@@ -410,6 +415,14 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     }
     guides(inner);
     hline(inner, L, Y(0), th.axis, 1.5);
+    // L12b: the other INL (pooled or drift-corrected), faint and dashed under the shown one.
+    if (input.compare) {
+      const o = input.compare.series;
+      const q = pieces(o.codes, o.inl, o.breakBefore, X, Y);
+      compared = q.xy.length / 2;
+      if (compared >= 2) inner.push({ k: 'path', xy: q.xy, starts: q.starts, stroke: { color: th.ink2, width: 1.25, dash: [5, 3] }, alpha: 0.8 });
+      if (compared) inner.push(textItem(`╌ ${input.compare.label}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
+    }
     const p = pieces(s.codes, s.inl, s.breakBefore, X, Y);
     marks = p.xy.length / 2;
     if (marks >= 2) inner.push({ k: 'path', xy: p.xy, starts: p.starts, stroke: { color: c, width: 1.5 } });
@@ -531,5 +544,5 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (hoverX !== null) vline(inner, hoverX, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks, carries, carryLabels, polys };
+  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks, carries, carryLabels, polys, compared };
 }

@@ -51,6 +51,9 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
   const rows = useMemo(() => (source ? codeRows(source, interval, limits) : []), [source, interval, limits]);
   const hasLimits = limits.inl !== null || limits.dnl !== null;
   const ideal = !!source?.table.ideal;
+  // L12b: each code's slope against the auxiliary log (µV per unit) with its standard uncertainty.
+  const aux = source?.aux ?? null;
+  const slopes = useMemo(() => new Map((aux?.codes ?? []).map((q) => [q.code, q])), [aux]);
   const cols = useMemo<Array<TableCol<CodeRow>>>(() => {
     const bar = interval === '95' ? 'U95' : 'u';
     const c = (id: string, label: string, width: number, text: (r: CodeRow) => string, sort: (r: CodeRow) => number, title?: string): TableCol<CodeRow> => ({ id, label, width, num: true, text, sort, title });
@@ -67,9 +70,13 @@ export default function DockCodes({ sources, source, onSource, interval, pick, o
       c('visits', t('inl.runs.col.visits'), 56, (r) => String(r.visits), (r) => r.visits),
       c('readings', t('inl.lev.col.readings'), 76, (r) => String(r.readings), (r) => r.readings),
       c('spread', t('inl.res.col.spread'), 84, (r) => (Number.isFinite(r.spread) ? (r.spread * 1e6).toFixed(1) : '–'), (r) => r.spread, t('inl.res.col.spreadTitle')),
+      ...(aux ? [
+        c('auxSlope', t('inl.aux.col'), 96, (r) => { const q = slopes.get(r.code); return q && Number.isFinite(q.slope) ? (q.slope * 1e6).toFixed(2) : '–'; }, (r) => slopes.get(r.code)?.slope ?? NaN, t('inl.aux.colTitle')),
+        c('auxSlopeU', 'u', 64, (r) => { const q = slopes.get(r.code); return q && Number.isFinite(q.slopeU) ? (q.slopeU * 1e6).toFixed(2) : '–'; }, (r) => slopes.get(r.code)?.slopeU ?? NaN),
+      ] : []),
       ...(hasLimits ? [{ ...c('limit', t('inl.lim.col'), 92, (r) => (r.limit ? t(`inl.lim.state.${r.limit}`) : '–'), (r) => ['pass', 'dnl', 'inl', 'both', ''].indexOf(r.limit), t('inl.lim.title')), num: false }] : []),
     ];
-  }, [t, interval, ideal, hasLimits]);
+  }, [t, interval, ideal, hasLimits, aux, slopes]);
   if (!source) return <p className={s.info}>{t('inl.sum.working')}</p>;
   const sel = pick && pick.code !== null ? rows.findIndex((r) => r.code === pick.code) : -1;
   const copy = async () => {
