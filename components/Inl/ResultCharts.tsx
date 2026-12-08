@@ -8,10 +8,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { binAt, codeAt, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
+import { COMPARE_KINDS, type CompareKind } from '../../lib/inl/chart/compare';
 import { useI18n } from '../../lib/ui/i18n';
+import CompareBox, { useCompare } from './CompareBox';
 import { signed, voltText } from './format';
-import { chartTheme } from './overviewLanes';
-import type { ResultSource } from './resultSources';
+import { chartTheme, type LaneMeta } from './overviewLanes';
+import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
@@ -23,13 +26,24 @@ export interface ChartsProps {
   interval: '95' | 'u';
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
+  /** L8b: the session and the lanes' clocks (Drift reads the visits on the overview's clock). */
+  x: InlSession;
+  metas: readonly LaneMeta[];
 }
 
-export default function ResultCharts({ sources, source, onSource, interval, pick, onPick }: ChartsProps) {
+export default function ResultCharts({ sources, source, onSource, interval, pick, onPick, x, metas }: ChartsProps) {
   const { t } = useI18n();
-  const [kind, setKind] = useState<ResultsKind>('inl');
+  const [chosenKind, setKind] = useState<ResultsKind | CompareKind>('inl');
   const [half, setHalf] = useState(false);
   const [one, setOne] = useState(false);
+  const [diffView, setDiffView] = useState(false);
+  const [side, setSide] = useState(false);
+  const guidesMemo = useMemo(() => ({ half, one }), [half, one]);
+  // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
+  const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' ? !!source?.lin : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
+  const kind: ResultsKind | CompareKind = (COMPARE_KINDS as readonly string[]).includes(chosenKind) && !offered.includes(chosenKind as CompareKind) ? 'inl' : chosenKind;
+  const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
+  const cmp = useCompare(compareKind, sources, source, x, metas, interval, pick?.code ?? null);
   const [hover, setHover] = useState<{ x: number; y: number; code: number | null; bin: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -37,7 +51,8 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const layoutRef = useRef<ResultsLayout | null>(null);
   const down = useRef<{ x: number; y: number } | null>(null);
   const series = useMemo(() => (source ? resultsSeries(source.table, interval) : null), [source, interval]);
-  const sorted = useMemo(() => (series ? Array.from(new Set(kind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, kind]);
+  const rkind = (compareKind ? 'inl' : kind) as ResultsKind;
+  const sorted = useMemo(() => (series ? Array.from(new Set(rkind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, rkind]);
   const pickCode = pick?.code ?? null;
 
   useEffect(() => {
@@ -48,27 +63,27 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-    // The box exists once there is something to show.
-  }, [!!series]);
+    // The box exists once there is something to show, and is replaced while a comparison tab is shown.
+  }, [!!series, !!compareKind]);
 
   const hoverCode = hover?.code ?? null;
   useEffect(() => {
     const el = wrap.current;
     const cv = canvas.current;
-    if (!el || !cv || !series || size.w < 40 || size.h < 40) return;
+    if (!el || !cv || !series || compareKind || size.w < 40 || size.h < 40) return;
     const dpr = window.devicePixelRatio || 1;
     cv.width = Math.round(size.w * dpr);
     cv.height = Math.round(size.h * dpr);
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const guides = { half, one };
-    const L = resultsLayout(kind, size.w, size.h, series, guides);
+    const L = resultsLayout(rkind, size.w, size.h, series, guides);
     layoutRef.current = L;
     const words = {
       code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
       line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
     };
-    const c = resultsList({ width: size.w, height: size.h, kind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words }, L);
+    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words }, L);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, c.list);
     const d = el.dataset;
@@ -81,7 +96,8 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     d.x1 = String(L.x1);
     d.y0 = String(L.y0);
     d.y1 = String(L.y1);
-  }, [series, kind, half, one, pickCode, hoverCode, size, source, t]);
+    d.lsbTicks = c.lsbTicks.join('|');
+  }, [series, rkind, compareKind, half, one, pickCode, hoverCode, size, source, t]);
 
   if (!source || !series) return null;
   const at = (e: { clientX: number; clientY: number }) => {
@@ -161,8 +177,13 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
               {t(`inl.res.tab.${k}`)}
             </button>
           ))}
+          {offered.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
+              {t(`inl.cmp.tab.${k}`)}
+            </button>
+          ))}
         </div>
-        {sources.length > 1 && (
+        {sources.length > 1 && kind !== 'logs' && kind !== 'pair' && (
           <label className={rs.chartField}>
             {t('inl.res.source')}
             <select value={source.id} onChange={(e) => onSource(e.target.value)} data-testid="inl-chart-source">
@@ -170,14 +191,25 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
             </select>
           </label>
         )}
-        {kind !== 'transfer' && (
+        {kind === 'runs' && (
+          <label className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>
+        )}
+        {kind === 'pair' && (
+          <label className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>
+        )}
+        {kind !== 'transfer' && kind !== 'drift' && !(kind === 'runs' && diffView) && (
           <>
             <label className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>
             <label className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => setOne(e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>
           </>
         )}
-        <span className={rs.chartNote}>{t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · {t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}</span>
+        <span className={rs.chartNote} data-testid="inl-chart-note">
+          {cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}`}
+        </span>
       </div>
+      {compareKind && cmp ? (
+        <CompareBox kind={compareKind} data={cmp} source={source} guides={guidesMemo} diffView={diffView} side={side} pick={pick} onPick={onPick} interval={interval} />
+      ) : (
       <div
         ref={wrap}
         className={rs.chartBox}
@@ -206,6 +238,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
           </div>
         )}
       </div>
+      )}
     </section>
   );
 }

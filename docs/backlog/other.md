@@ -1,9 +1,13 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (37 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (45 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL269 | INL & DNL analyser | The Runs map's diverging scale in the dark and High Contrast looks (its middle is a fixed light colour now), with a choice of a fixed scale (±0.01 LSB) so two sources' maps compare | 2026-12-08, step L8b: the scale runs to each map's own largest difference |
+| BL268 | INL & DNL analyser | Drift: a click on a visit picks it (and Show in overview), several codes at once, and the visit's readings drawn as a strip under its mean | 2026-12-08, step L8b: Drift shows one code's visit means; the pick is a code |
+| BL267 | INL & DNL analyser | Runs: each run's INL on the pooled line as a choice (now each run on its own line), and the difference view after the D9 normalised fit when runs are combined normalised | 2026-12-08, step L8b: the difference view shows raw level differences, so offset and gain changes between runs show too |
+| BL266 | INL & DNL analyser | Drift of the pair's differential: the matched visits (P − N per paired visit) over time, not only P's visits | 2026-12-08, step L8b: Drift of the pair shows P's visits |
 | BL265 | INL & DNL analyser | A tile opens its value's home in the Inspector (LSB and the line in Linearity, runs used in the Runs tab, readings used in the overview's readings-used line), as design.md says of the summary chips | 2026-12-08, step L8a: the tiles state the numbers only |
 | BL264 | INL & DNL analyser | INL and DNL charts and the Codes table in V or % of full scale as well as LSB (design.md's units control: LSB/V/%FS), with the export following the choice | 2026-12-08, step L8a: every chart and column is in the chosen line's LSB (the INL in % FS is in the core's result, `inlPctFs`) |
 | BL263 | INL & DNL analyser | The chart's tab, source and guides kept in `inl.layout.v1` across visits, and the crosshair's readings as badges on the axes (plotter D18) instead of the readout box | 2026-12-08, step L8a: the chart starts on INL with the guides off each time, and the hover reads in a box near the pointer |

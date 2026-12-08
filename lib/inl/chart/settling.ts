@@ -85,8 +85,8 @@ export function settlingList(input: SettlingInput, L: SettlingLayout = settlingL
   items.push({ k: 'rect', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
 
   // Grid and tick labels.
-  const xt = linearTicks(L.x0, L.x1, { lengthPx: L.plotW, fontPx: TICK_PX });
-  const yt = linearTicks(L.lo, L.hi, { lengthPx: L.plotH, vertical: true, fontPx: TICK_PX });
+  const xt = linearTicks(L.x0, L.x1, { lengthPx: L.plotW, fontPx: TICK_PX, fmt: 'plain' });
+  const yt = linearTicks(L.lo, L.hi, { lengthPx: L.plotH, vertical: true, fontPx: TICK_PX, fmt: 'plain' });
   const grid: number[] = [];
   for (const t of xt.ticks) {
     if (!Number.isInteger(t.value)) continue;

@@ -4,7 +4,7 @@
  * spread of each code's level over the runs. The tiles, the charts and the Codes tab all take these.
  */
 import { OKABE_ITO } from '../../lib/inl/chart/theme';
-import type { CodeSpread, LinearityResult, LinearityTable } from '../../lib/inl/linearityTypes';
+import type { CodeSpread, LinearityResult, LinearityTable, PairLinearity } from '../../lib/inl/linearityTypes';
 import { logColour, logName, shownPair } from './LogsPanel';
 import type { InlSession } from './useInlSession';
 
@@ -27,6 +27,9 @@ export interface ResultSource {
   matched?: boolean;
   cm?: number;
   pn?: [string, string];
+  /** Pair only (L8b): P, N, N on P's codes, the differential and the common mode, and P's and N's colours. */
+  pairLin?: PairLinearity;
+  pnColours?: [string, string];
 }
 
 function readingsOf(table: LinearityTable): number {
@@ -44,12 +47,14 @@ export function resultSources(x: InlSession): ResultSource[] {
   const logs = x.logs?.logs ?? [];
   const sp = x.candidate ? null : shownPair(x);
   const pl = sp?.pa.linearity.value?.linearity ?? null;
+  const colourOf = (log: (typeof logs)[number]) => logColour(x.edit, log, logs.indexOf(log));
   if (sp && pl?.differential) {
     const lin = pl.settings.differential === 'matched' ? pl.matched : null;
     out.push({
       id: PAIR_SOURCE, log: sp.p.id, name: `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}`, colour: OKABE_ITO[2], table: pl.differential, lin,
       runsUsed: lin ? lin.runs.filter((r) => r.included).length : null, runsAll: lin ? lin.runs.length : null, readings: readingsOf(pl.differential),
       spread: spreadOf(lin), matched: pl.settings.differential === 'matched', cm: pl.commonMode?.median, pn: [logName(x.edit, sp.p), logName(x.edit, sp.n)],
+      pairLin: pl, pnColours: [colourOf(sp.p), colourOf(sp.n)],
     });
   }
   for (const la of x.result?.logs ?? []) {

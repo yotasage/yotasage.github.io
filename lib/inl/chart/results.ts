@@ -110,10 +110,10 @@ export interface Guides {
   one: boolean;
 }
 
-const TICK_PX = 10;
+export const TICK_PX = 10;
 const finite = (v: number) => Number.isFinite(v);
 
-function range(values: ArrayLike<number>, bars?: ArrayLike<number>): [number, number] {
+export function range(values: ArrayLike<number>, bars?: ArrayLike<number>): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (let i = 0; i < values.length; i++) {
@@ -126,7 +126,7 @@ function range(values: ArrayLike<number>, bars?: ArrayLike<number>): [number, nu
   return lo <= hi ? [lo, hi] : [0, 0];
 }
 
-function padded(lo: number, hi: number, min: number): [number, number] {
+export function padded(lo: number, hi: number, min: number): [number, number] {
   if (hi - lo < min) {
     const c = (lo + hi) / 2;
     lo = c - min / 2;
@@ -195,7 +195,15 @@ export function residuals(s: ResultsSeries): Float64Array {
   return out;
 }
 
-export const xOfValue = (L: ResultsLayout, v: number): number => L.plotX + ((v - L.x0) / (L.x1 - L.x0)) * L.plotW;
+/** A horizontal code axis: what `xOfValue` and `axes` need of a layout. */
+export interface CodeAxis {
+  plotX: number;
+  plotW: number;
+  x0: number;
+  x1: number;
+}
+
+export const xOfValue = (L: CodeAxis, v: number): number => L.plotX + ((v - L.x0) / (L.x1 - L.x0)) * L.plotW;
 
 /** The code (a level's, or a step's on the DNL chart) nearest to `px`, null on the histogram or with nothing near. */
 export function codeAt(L: ResultsLayout, s: ResultsSeries, px: number): number | null {
@@ -251,10 +259,12 @@ export interface ResultsChart {
   /** Points or bars drawn, and pieces broken at missing codes. */
   marks: number;
   gaps: number;
+  /** The tick labels of the axes in LSB (plain decimals, never an SI prefix). */
+  lsbTicks: string[];
 }
 
 /** Lines through finite points, a new piece after a break or a NaN. */
-function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayLike<number> | null, X: (v: number) => number, Y: (v: number) => number): { xy: Float64Array; starts: number[] } {
+export function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayLike<number> | null, X: (v: number) => number, Y: (v: number) => number): { xy: Float64Array; starts: number[] } {
   const xy: number[] = [];
   const starts: number[] = [];
   let open = false;
@@ -270,7 +280,8 @@ function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayLike<num
   return { xy: Float64Array.from(xy), starts };
 }
 
-function axes(items: DisplayItem[], th: ChartTheme, L: ResultsLayout, y0: number, y1: number, top: number, h: number, yLabel: string, xLabel: string | null, prefix: boolean, intX: boolean): void {
+/** The plot box, grid, ticks and labels of one Y range over the code axis; returns the Y tick labels (plain for LSB). */
+export function axes(items: DisplayItem[], th: ChartTheme, L: CodeAxis, y0: number, y1: number, top: number, h: number, yLabel: string, xLabel: string | null, prefix: boolean, intX: boolean): string[] {
   const right = L.plotX + L.plotW;
   const bottom = top + h;
   const tf = font(th.mono, TICK_PX);
@@ -307,13 +318,14 @@ function axes(items: DisplayItem[], th: ChartTheme, L: ResultsLayout, y0: number
   if (minor.length) items.push({ k: 'path', xy: Float64Array.from(minor), segments: true, stroke: { color: th.axis, width: 1 } });
   const label = prefix ? prefixedAxisLabel(yLabel, yt.exp) : yLabel;
   items.push(textItem(label, 11, top + h / 2, font(th.sans, 10.5), th.ink2, 'center', 'middle', { rotate: -Math.PI / 2, maxWidth: h }));
+  return yt.ticks.map((t) => t.label);
 }
 
-function hline(out: DisplayItem[], L: ResultsLayout, y: number, color: string, width: number, dash?: number[]): void {
+export function hline(out: DisplayItem[], L: CodeAxis, y: number, color: string, width: number, dash?: number[]): void {
   out.push({ k: 'path', xy: Float64Array.of(L.plotX, y, L.plotX + L.plotW, y), stroke: { color, width, ...(dash ? { dash } : {}) } });
 }
 
-function vline(out: DisplayItem[], x: number, top: number, h: number, color: string, width: number, dash?: number[]): void {
+export function vline(out: DisplayItem[], x: number, top: number, h: number, color: string, width: number, dash?: number[]): void {
   out.push({ k: 'path', xy: Float64Array.of(x, top, x, top + h), stroke: { color, width, ...(dash ? { dash } : {}) } });
 }
 
@@ -326,6 +338,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
   const hl = (code: number | null) => (code !== null && finite(code) ? Math.round(X(code)) + 0.5 : null);
   let marks = 0;
   let gaps = 0;
+  const lsbTicks: string[] = [];
   for (let i = 0; i < s.breakBefore.length; i++) gaps += s.breakBefore[i];
   const guides = (into: DisplayItem[]) => {
     if (input.guides.half) for (const g of [0.5, -0.5]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink2, 1, [4, 3]);
@@ -336,7 +349,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
 
   if (L.kind === 'transfer') {
     axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.level} (V)`, null, true, true);
-    axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual, w.code, false, true);
+    lsbTicks.push(...axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual, w.code, false, true));
     const lineXY = Float64Array.of(L.plotX, Y(s.offsetV + s.lsb * L.x0), L.plotX + L.plotW, Y(s.offsetV + s.lsb * L.x1));
     inner.push({ k: 'path', xy: lineXY, stroke: { color: th.ink2, width: 1, dash: [6, 3] } });
     const p = pieces(s.codes, s.levels, s.breakBefore, X, Y);
@@ -354,7 +367,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     items.push({ k: 'clip', x: L.plotX, y: L.resY, w: L.plotW, h: L.resH, items: rInner });
     items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
   } else if (L.kind === 'inl') {
-    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true);
+    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true));
     // The band: each piece's upper edge forward, lower edge back.
     const up = pieces(s.codes, Array.from(s.inl, (v, i) => v + (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y);
     const dn = pieces(s.codes, Array.from(s.inl, (v, i) => v - (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y);
@@ -378,7 +391,7 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       if (i >= 0 && finite(s.inl[i])) inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(X(s.codes[i]), Y(s.inl[i])), size: 5, color: th.accent });
     }
   } else if (L.kind === 'dnl') {
-    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, w.code, false, true);
+    lsbTicks.push(...axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, w.code, false, true));
     guides(inner);
     const half = Math.max(0.5, Math.min(0.35 * Math.abs(X(1) - X(0)), 14));
     const bars: number[] = [];
@@ -452,5 +465,5 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
     if (hoverX !== null) vline(inner, hoverX, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  return { list: { width: input.width, height: input.height, items }, marks, gaps };
+  return { list: { width: input.width, height: input.height, items }, marks, gaps, lsbTicks };
 }

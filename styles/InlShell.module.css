@@ -187,6 +187,24 @@
   min-width: 0;
 }
 
+.noteMore {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.noteDetail {
+  display: block;
+  margin-top: var(--pl-space-1);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
 /* ---- Toolbar row ---- */
 .toolbarRow {
   display: flex;

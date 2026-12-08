@@ -90,6 +90,8 @@ export default function InlTool() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [noteOpen, setNoteOpen] = useState(true);
+  // L8b: the note is two lines at most; what works in detail opens on demand.
+  const [noteMore, setNoteMore] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>('notes');
@@ -220,7 +222,13 @@ export default function InlTool() {
       <InlTitleBar sessionName={sessionName(x)} />
       {noteOpen && !(fullscreen && !empty) && (
         <div className={s.note} data-testid="inl-status-note" role="note">
-          <p>{t('inl.note.text')}</p>
+          <p>
+            {t('inl.note.text')}{' '}
+            <button type="button" className={s.noteMore} aria-expanded={noteMore} onClick={() => setNoteMore((v) => !v)} data-testid="inl-status-note-more">
+              {t(noteMore ? 'inl.note.less' : 'inl.note.more')}
+            </button>
+            {noteMore && <span className={s.noteDetail} data-testid="inl-status-note-detail">{t('inl.note.detail')}</span>}
+          </p>
           <button type="button" className={s.titleBtn} onClick={() => setNoteOpen(false)} aria-label={t('inl.note.close')} title={t('inl.note.close')}>
             <IconX />
           </button>
@@ -268,7 +276,7 @@ export default function InlTool() {
                 <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                 {!fullscreen && (
                   <>
-                    <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} />
+                    <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} />
                     <ResultTiles x={x} pick={pick?.code ?? null} />
                   </>
                 )}

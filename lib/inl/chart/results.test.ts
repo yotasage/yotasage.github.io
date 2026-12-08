@@ -89,3 +89,10 @@ test('results: guides widen the range, the pick and hover are marked, codes are 
   const b = binAt(h.L, xOfValue(h.L, h.s.dnl[h.s.majorCarry]));
   assert.ok(b >= 0 && h.L.counts[b] >= 1);
 });
+
+test('results: LSB axes are plain decimals, never an SI prefix (L8b)', () => {
+  for (const kind of ['transfer', 'inl', 'dnl'] as const) {
+    const { c } = chart(kind);
+    assert.ok(c.lsbTicks.length >= 1 && c.lsbTicks.every((t) => /^[−-]?\d+(\.\d+)?$/.test(t)), `${kind}: ${c.lsbTicks.join(' ')}`);
+  }
+});
