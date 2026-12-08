@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | **Finished** 2026-12-08: L0–L15 and R1 done (see "State at the end of the plan"). Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) started 2026-12-08** after the owner's test. Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -44,6 +44,10 @@ faster to a right answer and shows more:
 | R10 | Site rules: every wait shown with progress and time left; no forced modes; files never leave the device; phone width; EN and NB | every page step |
 | R11 | Differential pairs: two logs marked as P and N of one DAC; INL/DNL of P, N and the differential (default for a pair), the common mode against code; visits paired by time, "matched in time" by default, "pooled separately" as the alternative (owner, 2026-12-07) | L3, L4, L7, L8 |
 | R12 | Meter clocks differ: an automatic clock offset between logs of one staircase, found by matching edges, shown as a chip with its value, editable, undoable (owner, 2026-12-07) | L3, L6, L7 |
+| R13 | Theory in a panel or tab of its own, as the FFT tool does (its D22), not below the tool (owner, 2026-12-08, after testing R1) | V1 |
+| R14 | The tool is not just a plotter: the plot shares the screen with the measurements and FoMs, and at least the most common values show at once, without scrolling (owner, 2026-12-08) | V1 |
+| R15 | With a differential pair defined, the main plot shows the sweep as the differential signal (owner, 2026-12-08) | V2 |
+| R16 | Plotting as in the plotter: zoom and pan, annotations, each trace shown or hidden in every plot, trace colours, "and so on" (owner, 2026-12-08) | V3–V5 |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -134,6 +138,15 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 | L14b | Accessibility (axe), High Contrast, key map, phone width; area `a11y` | **Done** 2026-12-08: axe-core in Light, Dark and High Contrast on the shell with the owner's logs, the Inspector, every dock and chart tab, the Export menu, the key map, the theory and the ADC box, 0 serious or critical (7 per theme before); the tiles' notes as `dd`, text on the accent in `--pl-accent-ink`, underlined citations, the charts repainted on a theme switch; a key map dialog from a Keys button and `?`; the Tab order and focus rings and 390×844 checked; area `a11y` of `npm run ui`; notes in [notes-L14b.md](notes-L14b.md) |
 | L15 | Benchmark against a Python/numpy script, Excel and MATLAB on the owner's files; full UI harness | **Done** 2026-12-08: `npm run bench` times the tool and three quick scripts (numpy, MATLAB, Excel through COM) on A0/B0: tool 0.47 s in Edge (drop → summary), numpy 0.76 s, MATLAB 6.6 s warm (6.2 s start-up), Excel 12.9 s; per-code INL/DNL within 1.2·10⁻³ LSB (A), 4.6·10⁻⁵ (B), 6.4·10⁻⁴ (A − B), all from the scripts pooling A's pre-run visit, the fast runs and edge readings; the full UI harness passed at `c9208c5` (432 checks) ([notes-L15.md](notes-L15.md)) |
 | R1 | Release: status note, README, CLAUDE.md, licences, backlog for what is left | **Done** 2026-12-08: the status note final (what works, how it is checked, what is not done yet; EN and NB), a row in README's tools table, the CLAUDE.md entry, nothing new for `/licenses` (`npm run check:repo`'s licence coverage passes; KaTeX, STIX Two Text and the bib entries were listed before), the backlog rows below; no merge |
+
+| | **Phase 5: studio rework** (the owner's test of R1, 2026-12-08: R13–R16) | |
+| V0 | Research: the studio layout (regions, the Results rail and which FoMs it shows, the Theory panel), the differential sweep, the charts as the plotter's figures, the interaction layer (zoom, pan, history, visibility, colours, annotations); splits V1–V6 | Not started |
+| V1 | Studio layout: Logs & Setup left, the plot stage with its chart tabs, the Results rail with the FoMs, the dock for tables and notes, Theory as a panel; the common values without scrolling at 1280×800 and up | Not started |
+| V2 | Differential sweep: with a pair, the main plot draws A − B matched in time, P and N as traces that can be shown | Not started |
+| V3 | Charts as the plotter's figures (engine): every chart kind built as a figure with named traces, styles and overlays | Not started |
+| V4 | Zoom, pan, fit and zoom history, the modifier wheel, box zoom; trace visibility and colours in a legend, kept in sessions and undo | Not started |
+| V5 | Annotations (text, arrow, a marker on a point) on every plot, in the exports, kept in sessions and undo | Not started |
+| V6 | Checks and polish: every area of `npm run ui` on the new layout, all themes, phone, docs | Not started |
 
 **State at the end of the plan** (2026-12-08, R1). Every step L0–L15 and R1 is done on the branch `inl-dnl`. The tool
 is at `/inl-dnl/main` with its card on the main page: HMC8012 logs and the files `lib/waveforms` reads, joined
