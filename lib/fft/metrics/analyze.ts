@@ -6,16 +6,18 @@
 import { buildSignalSamples } from '../data/signal';
 import { analyseTimeGrid, timeGridOf, uniformDataset } from '../data/timegrid';
 import { buildSpectrumView } from '../dsp/spectrum';
-import { analysisCounted } from '../dsp/progress';
+import { analysisCounted, drain } from '../dsp/progress';
 import { DEFAULT_WINDOW_PARAMS } from '../../dsp/windows';
 import { SPUR_FALSE_ALARM } from '../../dsp/noise';
 import type { AnalysisConditions, AnalysisResult, Conventions, ParsedDataset, ResampleReport, Setup, SignalDef, SignalUnit, SineFitInfo, TimeGrid } from '../types';
-import { analysisPlan, enterPhase } from './analysisPlan';
+import { analysisPlan, enterPhase, type AnalysisPhaseName } from './analysisPlan';
 import { measureSpectrum, type Measured } from './measure';
 import { buildMetricsList } from './metricsList';
-import { buildTimePlotData, MAX_FFT_N, plannedLength, prepareRecord, resampleTarget, type PreparedRecord } from './record';
+import { buildTimePlotSteps, MAX_FFT_N, plannedLength, plotKey, prepareRecordSteps, resampleTarget, sliceOf, statsKey, type PreparedRecord } from './record';
 import { buildDiagnosticsChecks, formatSi } from './report';
-import { cztStage, spectrumStage, type SpectrumStage } from './spectrumStage';
+import { cztStage, spectrumKey, spectrumStageSteps, type SpectrumStage } from './spectrumStage';
+import { KAISER_BETA } from '../../dsp/limits';
+import type { StageCache } from './stageCache';
 import { transformLength } from './tone';
 import { interleaveStage, twoToneStage, type TwoToneResult } from './twoTone';
 import { buildWindowView } from './windowView';
@@ -253,12 +255,35 @@ function report(input: AnalysisInput, s: SpectrumStage, m: Measured, rec: Prepar
   return { spectrum, checks, metrics };
 }
 
+/** The phases whose work the record's cache holds (P1a): the plan counts them as free (E49). */
+function cachedPhases(input: AnalysisInput, setup: Setup, timeGrid: TimeGrid, cache: StageCache): Set<AnalysisPhaseName> {
+  const out = new Set<AnalysisPhaseName>();
+  if (timeGrid.kind === 'nonuniform' && input.time && !input.resampled) return out;
+  const fs = input.resampled ? input.resampled.targetFs : setup.fs > 0 ? setup.fs : (timeGrid.fs ?? 1);
+  const { start, n } = sliceOf(input.samples.length, setup);
+  if (cache.get(statsKey(start, n, setup, input.resampled ?? null))) out.add('stats');
+  if (cache.get(plotKey(!!input.time, fs))) out.add('timeplot');
+  const at = `${start}|${n}`;
+  if (setup.window === 'auto') {
+    if (cache.get(spectrumKey(at, fs, setup, 'kaiser', { ...setup.windowParams, kaiserBeta: KAISER_BETA.max }))) out.add('probe');
+  } else if (cache.get(spectrumKey(at, fs, setup, setup.window, setup.windowParams))) out.add('spectrum');
+  return out;
+}
+
 /**
  * Main entry point: time grid and resampling, the record, the first pass and the window (Auto: D7, D8), the tone and
  * its sine fit (D10), the measurement (D8, D9, D11, E15), IMD, interleaving spurs, checks, figures of merit, the CZT
  * zoom, the time plot and the window view.
  */
 export function runAnalysis(input: AnalysisInput): AnalysisResult {
+  return drain(runAnalysisSteps(input, null));
+}
+
+/**
+ * `runAnalysis` in slices (P1a, E34): yields between stages, Welch segments and record slices so a job can stop at the
+ * next one; `cache` (one record's, stageCache.ts) keeps the statistics, the time plot and every spectrum (E48).
+ */
+export function* runAnalysisSteps(input: AnalysisInput, cache: StageCache | null): Generator<void, AnalysisResult> {
   const tStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const { setup } = input;
   const timeGrid = input.timeGrid ?? analyseTimeGrid(input.time);
@@ -266,24 +291,32 @@ export function runAnalysis(input: AnalysisInput): AnalysisResult {
   const rows = input.samples.length;
   const plan = analysisCounted()
     ? analysisPlan({
+        cached: cache ? cachedPhases(input, setup, timeGrid, cache) : undefined,
         rows,
         resample: timeGrid.kind === 'nonuniform' && !!input.time && !input.resampled,
         n: plannedLength(rows, setup),
         estimator: setup.estimator,
         probe: setup.window === 'auto',
+        window: setup.window,
+        twoTone: setup.twoToneMode,
+        interleave: setup.interleaveChannels > 1,
         welchSegments: setup.welchSegments,
         welchOverlap: setup.welchOverlap,
         cztPoints: setup.cztPoints,
       })
     : null;
-  const rec = prepareRecord(input, setup, timeGrid, plan);
+  const rec = yield* prepareRecordSteps(input, setup, timeGrid, plan, cache);
   const { fs, n, start } = rec;
-  const s = spectrumStage(rec.clean, fs, setup, plan);
+  const s = yield* spectrumStageSteps(rec.clean, fs, setup, plan, cache ? { cache, at: `${start}|${n}` } : null);
   enterPhase(plan, 'metrics');
+  yield;
   const m = measureSpectrum(s.raw, s.kind, s.params, s.est, setup);
+  yield;
   const two = twoToneStage(s.raw, s.kind, s.params, m, setup, fs);
   const ilv = interleaveStage(s.raw, m, setup, fs);
+  yield;
   const { spectrum, checks, metrics } = report(input, s, m, rec, two, ilv, fs);
+  yield;
   const cztView = setup.estimator === 'czt' ? cztStage(rec.clean, fs, setup, s, m.tone.refinedFreqHz, plan) : undefined;
   if (cztView?.cut) {
     checks.push({
@@ -294,7 +327,9 @@ export function runAnalysis(input: AnalysisInput): AnalysisResult {
     });
   }
   enterPhase(plan, 'timeplot');
-  const timePlot = buildTimePlotData(rec.timeFull, fs, rec.samplesFull, rec.cmFull, start, n);
+  yield;
+  const timePlot = yield* buildTimePlotSteps(rec.timeFull, fs, rec.samplesFull, rec.cmFull, start, n, cache);
+  yield;
   const st = rec.stats;
   const windowView = buildWindowView({
     estimator: setup.estimator,
@@ -346,10 +381,16 @@ export function runAnalysis(input: AnalysisInput): AnalysisResult {
 
 /** Convenience wrapper that extracts the active signal from a ParsedDataset and runs analysis. */
 export function analyzeDataset(dataset: ParsedDataset, signal: SignalDef, setup: Setup): AnalysisResult {
+  return drain(analyzeDatasetSteps(dataset, signal, setup, null));
+}
+
+/** `analyzeDataset` in slices with one record's cache (P1a; the analysis core, lib/fft/worker/core.ts). */
+export function* analyzeDatasetSteps(dataset: ParsedDataset, signal: SignalDef, setup: Setup, cache: StageCache | null, grid?: TimeGrid): Generator<void, AnalysisResult> {
   // D14 (A3): a non-uniform time column is resampled once per dataset, method and rate (cached), not per analysis.
   const timeCol = signal.timeCol;
   const time = timeCol !== null ? (dataset.data[timeCol] ?? null) : null;
-  const timeGrid = timeGridOf(time);
+  // `grid`: the grid of a time column the core holds as its first time and step (core.ts).
+  const timeGrid = grid ?? timeGridOf(time);
   let source = dataset;
   let resampled: ResampleReport | undefined;
   if (timeCol !== null && time && timeGrid.kind === 'nonuniform' && timeGrid.fs !== null) {
@@ -358,8 +399,17 @@ export function analyzeDataset(dataset: ParsedDataset, signal: SignalDef, setup:
     source = u.dataset;
     resampled = u.report;
   }
-  const built = buildSignalSamples(source, signal);
-  return runAnalysis({
+  // The active signal (P1a: no copy for a plain column; a pair's difference kept with the record).
+  type Built = ReturnType<typeof buildSignalSamples>;
+  let built = cache?.get<Built>('signal');
+  if (!built) {
+    yield;
+    built = buildSignalSamples(source, signal);
+    const own = (a: Float64Array | null) => (a && !source.data.includes(a) ? a.byteLength : 0);
+    cache?.set('signal', built, 64 + own(built.samples) + own(built.cmMonitor));
+    yield;
+  }
+  return yield* runAnalysisSteps({
     datasetName: dataset.name,
     signalLabel: built.label,
     unit: signal.unit,
@@ -367,6 +417,8 @@ export function analyzeDataset(dataset: ParsedDataset, signal: SignalDef, setup:
     samples: built.samples,
     cmMonitor: built.cmMonitor,
     setup,
-    ...(resampled ? { timeGrid, resampled } : {}),
-  });
+    // The grid of the dataset's time column is cached per array (timeGridOf): not scanned again per analysis (P1a).
+    timeGrid,
+    ...(resampled ? { resampled } : {}),
+  }, cache);
 }

@@ -142,7 +142,7 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   overlay), `SpanExtremes`, `computeWindowedSpectrum`, `computeWelchSpectrum` (segments from `lib/dsp/welch.ts`, one
   real-FFT plan for all of them), `UnitSeries`, `unitSeries(power, df, pfs, rRef, gainSq, toneDb)` (dBFS, dBV, dBm
   on the amplitude scale P·ENBW, ASD and NSD noise-calibrated; also the CZT's, A2b-2), `buildSpectrumView` (those
-  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6).
+  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6). P1a: `computeWelchSpectrumSteps` (yields per segment), `DERIVED_SPECTRUM_ARRAYS`, `SpectrumWire`, `unitLevel`, `spectrumFromWire` (freqs, every unit and the cumulative noise made from the power when first read), `spectrumWire`, `plotLevel` (the plotted level per bin for the worker's series); `buildSpectrumView` now computes only the floors' scalars (E33).
 - [dsp/coherent.ts](../../lib/fft/dsp/coherent.ts) (20.3, BL227): the tone fit and coherent setups: `ToneFitReason`,
   `ToneFit`, `ToneFitFailure`, `ToneFitOptions`, `fitToneFrequency` (every rising and falling crossing),
   `CoherentSetup`, `CoherentSetupOptions` (`bits`: E18), `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`,
@@ -153,7 +153,7 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [dsp/progress.ts](../../lib/fft/dsp/progress.ts) (3.5, O3c): the analysis's share sink: `AnalysisCount`,
   `AnalysisSink`, `setAnalysisSink`, `analysisCounted`, `analysisPhase(from, to)`, `reportAnalysis`,
   `countStages(of, points)`, `stageDone(points)` (set as lib/dsp/fft.ts' stage hook when loaded; the shapes are
-  `realFftShape` and `cztShape` there). Test `progress.test.ts`.
+  `realFftShape` and `cztShape` there). Test `progress.test.ts`. P1a: `drain(gen)`, `AnalysisState`, `analysisState`, `restoreAnalysisState` (a sliced job's own phase, put back for each slice).
 
 ### metrics/
 
@@ -164,12 +164,12 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   below in order, entering analysisPlan.ts' phases; the result adds `conditions`, `sineFit`, `leakage`, `noise`, and its
   `setup.windowParams` are the ones used, Auto's Kaiser β included; `timeGrid` and `resampled` given when the record is
   resampled already), `analyzeDataset(dataset, signal, setup)` (a non-uniform time column through `uniformDataset`:
-  resampled once per dataset and rate, D14).
+  resampled once per dataset and rate, D14). P1a: `runAnalysisSteps(input, cache)` and `analyzeDatasetSteps(ds, signal, setup, cache, grid?)` in slices, the plan told which phases the record's cache holds; `runAnalysis` and `analyzeDataset` drain them; the time grid of a time column is the cached one, and the active signal is kept per record.
 - [metrics/record.ts](../../lib/fft/metrics/record.ts) (7.0): `MAX_FFT_N`, `PreparedRecord`, `resampleTarget`,
-  `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `plannedLength`, `buildTimePlotData`.
+  `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `plannedLength`, `buildTimePlotData`. P1a: `RECORD_SLICE` (2^18), `prepareRecordSteps` (statistics in one pass, a copy only when there are non-finite samples (E36), the clipping pass, both sliced; kept per slice and full scale), `statsKey`, `plotKey`, `sliceOf`, `TimePlotData`, `buildTimePlotSteps` (the envelope kept per record).
 - [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (4.6): `SpectrumStage`, `spectrumStage` (Auto: the
   first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30; a typed window:
-  one spectrum), `cztStage`.
+  one spectrum), `cztStage`. P1a: `spectrumKey` (record slice, fs, estimator settings, window and its parameters: E48), `spectrumCounter` (transforms made, for the tests), `SpectrumContext`, `spectrumStageSteps` (each pass from the cache when its key is held; the tone estimate as its own phase).
 - [metrics/tone.ts](../../lib/fft/metrics/tone.ts) (4.2): `ToneEstimate` (lib/dsp's with `f0Hz`), `transformLength`,
   `spectrumDof`, `bandBins`, `spectrumFacts`, `estimateTone` (lib/dsp/estimate.ts on the first pass, the typed f0 as
   a start bin), `autoWindow` (D8, with its `WindowReason`).
@@ -186,7 +186,8 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   noise or the reason it is left out, THD "includes noise").
 - [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,
   `AnalysisPlanInput`, `PlannedPhase`, `analysisPlan(p)` (each phase's share by a measured cost model),
-  `enterPhase(plan, name)`.
+  `enterPhase(plan, name)`. P1a (E49): phases `resample`, `stats`, `probe`, `tone`, `spectrum`, `metrics`, `czt`, `timeplot`, with costs measured per stage (notes-P1a.md §3; Auto's second pass at half cost; cached phases free), `analysisCostNs` (the client's page-or-worker rule, E35), `phaseProbe` (the harness's per-stage timing).
+- [metrics/stageCache.ts](../../lib/fft/metrics/stageCache.ts) (P1a, E48): `StageCache`, `ByteLru` (bounded by bytes, least recently used out, `dropPrefix`), `scopedCache(cache, prefix)` (one record's keys).
 - [metrics/windowView.ts](../../lib/fft/metrics/windowView.ts) (8.5, FW1): `WELCH_SHAPE_POINTS`, `WindowViewInput`,
   `buildToneView`, `toneViewAt`, `buildSpanView`, `buildWelchView`, `buildWindowView` → `AnalysisResult.windowView`
   (figures, ±16-bin response, tone-bin markers, the FFT span's x·w, Welch segments), called at the end of
@@ -227,15 +228,30 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   `sanitizeSetup(raw, base)`, `encodeSettingsHash`, `decodeSettingsHash`, `parseSimSetupQuery`, `buildSimSetupHref`
   (the `/simsetup/main` bridge), `loadSavedPresets` (every entry through `sanitizePreset`), `saveUserPreset`,
   `deleteUserPreset`. P25, P27.
-- [worker/client.ts](../../lib/fft/worker/client.ts) (8.3): the page's side of the worker: `AnalysisProgress`,
-  `WORKER_DATASETS` (3 held), `HandoffReceiver`, `runAnalysisAsync(dataset, signal, setup, onProgress)` (on the page
-  when `setup.n < 8192`, E35; each dataset posted once, then named by key, sent again on `NOT_HELD`),
-  `fitToneAsync`, `listenInWorker(r, hello, take)` (the worker receives plotter sends), `adoptDataset(ds, key)`,
-  `terminateFftWorker`. A crash loses the running analysis (E37, `onerror` at lines 101–108).
-- [worker/dspWorker.ts](../../lib/fft/worker/dspWorker.ts) (6.8): the module worker: `WorkerAnalyzeRequest`
-  (`analyze` | `fitTone`), `WorkerAnalyzeResponse`, `WorkerFitResponse`, `WorkerProgressMessage` (every 40 ms),
-  `WorkerErrorResponse`, `NOT_HELD`, `WorkerListenRequest`, `WorkerHandoffMessage` (`reading`, `progress`, `done`,
-  bad); results cloned, not transferred (E33), no cancellation (E34).
+- [worker/protocol.ts](../../lib/fft/worker/protocol.ts) (P1a, D13, architecture.md §4): `PROTOCOL_LIMITS`, `SeriesView`,
+  `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `series`, `query`, `bandPower`), `Reply`
+  (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `series`, `query`, `bandPower`,
+  `handoff`), `AnalysisResultWire` (the spectrum as `SpectrumWire`: one power array and the noise mask), `SeriesData`,
+  `QueryData`, `BandPowerData`, `checkDataset`, `checkSignal`, `checkRequest(raw)` (types, sizes, ids; a setup through
+  `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`.
+- [worker/core.ts](../../lib/fft/worker/core.ts) (P1a): `NOT_HELD`, `STAGE_CACHE_BYTES` (24 MB), `SLICE_MS` (8),
+  `FftCore` (`hold(key, ds, compact)`: each dataset once, an evenly spaced time column kept as t0 and dt;
+  `analyse(key, panel, signal, setup)` a step generator over `analyzeDatasetSteps` with the record's scoped
+  `ByteLru`, the result kept per panel; `fit`; `series` (peak-preserving per pixel column, linear or log, cached per
+  view), `query` (the exact bin and the peak of its column), `bandPower`), `resultWire(r)` (the power copied and
+  transferred with the mask, E33), `Job`, `messageTurn()` (a message-channel yield), `JobQueue` (one job at a time in
+  8 ms slices; a newer job of the panel or `cancel(id)` stops a job at its next slice, E34; each job's progress state
+  kept with it). Used by the worker and by the page's own core in client.ts.
+- [worker/client.ts](../../lib/fft/worker/client.ts) (P1a): `AnalysisProgress`, `PAGE_NS` (6 ms of modelled work),
+  `TRANSFER_BYTES` (4 MB), `AnalysisCancelled`, `WorkerLost`, `HandoffReceiver` (`done(p, ds, key)` with the metadata
+  only; `lost`), `runAnalysisAsync(ds, signal, setup, onProgress, panel = 'main')` (the page when the cost model says
+  under `PAGE_NS` and the page has the data, E35; else the worker, the dataset posted once: moved when large, D13),
+  `cancelAnalysis`, `fitToneAsync`, `seriesAsync`, `queryAsync`, `bandPowerAsync`, `listenInWorker`, `adoptDataset`,
+  `dropDataset`, `onWorkerLost` (E37: jobs whose data the page has rerun there, the others end with `WorkerLost`),
+  `heldOnlyByWorker`, `terminateFftWorker`. Marks `fft-cancel-asked` / `fft-cancel-done` for B-CANCEL.
+- [worker/dspWorker.ts](../../lib/fft/worker/dspWorker.ts) (P1a): the module worker: every message through
+  `checkRequest`, `FftCore` and a `JobQueue`, progress every 40 ms, results with their power transferred, plotter sends
+  held in the core under negative keys with only their metadata posted (`handoff` `done` with `meta`).
 
 ## components/Fft/ — the page (React)
 

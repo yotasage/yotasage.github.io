@@ -4,19 +4,52 @@
 import { czt } from '../../dsp/fft';
 import { CZT_POINTS, KAISER_BETA, clampTo } from '../../dsp/limits';
 import { generateWindow } from '../../dsp/windows';
-import { computeWelchSpectrum, computeWindowedSpectrum, unitSeries, type RawSpectrum } from '../dsp/spectrum';
+import { computeWelchSpectrumSteps, computeWindowedSpectrum, unitSeries, type RawSpectrum } from '../dsp/spectrum';
+import { drain } from '../dsp/progress';
+import type { StageCache } from './stageCache';
 import type { CztView, ResolvedWindowKind, Setup, WindowParams, WindowReason } from '../types';
 import { enterPhase, type AnalysisPhaseName, type PlannedPhase } from './analysisPlan';
 import { autoWindow, estimateTone, type ToneEstimate } from './tone';
 
 type Plan = Map<AnalysisPhaseName, PlannedPhase> | null;
 
-/** The DFT (also under the CZT's zoom) or the Welch average of `record` with a window. */
-function spectrumOf(record: Float64Array, fs: number, setup: Setup, kind: ResolvedWindowKind, params: WindowParams): RawSpectrum {
+/** P1a (E48): what a cached spectrum is found by: the record's slice, fs, the estimator's settings and the window. */
+export function spectrumKey(at: string, fs: number, setup: Setup, kind: ResolvedWindowKind, p: WindowParams): string {
+  const w = `${kind}|${p.kaiserBeta}|${p.chebyshevDb}|${p.gaussianSigma}|${p.tukeyAlpha}`;
+  const est = setup.estimator === 'welch' ? `welch|${setup.welchSegments}|${setup.welchOverlap}|${setup.welchDetrend}` : 'dft';
+  return `raw|${at}|${fs}|${est}|${w}`;
+}
+
+/** Bytes a raw spectrum holds (power, freqs, window, the overlay's indices). */
+function rawBytes(r: RawSpectrum): number {
+  return r.power.byteLength + r.freqs.byteLength + (r.window?.byteLength ?? 0) + (r.spanExtremes ? r.spanExtremes.x.byteLength * 2 : 0);
+}
+
+/** How many spectra were transformed (not found in a cache): the unit tests count them (E48). */
+export const spectrumCounter = { transforms: 0 };
+
+/** The DFT (also under the CZT's zoom) or the Welch average of `record` with a window, sliced by Welch segment. */
+function* spectrumOfSteps(record: Float64Array, fs: number, setup: Setup, kind: ResolvedWindowKind, params: WindowParams, ctx: SpectrumContext | null): Generator<void, RawSpectrum> {
+  const key = ctx ? spectrumKey(ctx.at, fs, setup, kind, params) : '';
+  const hit = ctx?.cache.get<RawSpectrum>(key);
+  if (hit) return hit;
+  spectrumCounter.transforms++;
+  let raw: RawSpectrum;
   if (setup.estimator === 'welch') {
-    return computeWelchSpectrum(record, fs, kind, params, setup.welchSegments, setup.welchOverlap, setup.welchDetrend);
+    raw = yield* computeWelchSpectrumSteps(record, fs, kind, params, setup.welchSegments, setup.welchOverlap, setup.welchDetrend);
+  } else {
+    yield;
+    raw = computeWindowedSpectrum(record, fs, kind, params, true);
+    yield;
   }
-  return computeWindowedSpectrum(record, fs, kind, params, true);
+  ctx?.cache.set(key, raw, rawBytes(raw));
+  return raw;
+}
+
+/** Where spectra are kept (one record's cache) and the slice they belong to (`start|n`). */
+export interface SpectrumContext {
+  cache: StageCache;
+  at: string;
 }
 
 export interface SpectrumStage {
@@ -27,27 +60,38 @@ export interface SpectrumStage {
   est: ToneEstimate;
 }
 
+/** `spectrumStageSteps` at once. */
+export function spectrumStage(record: Float64Array, fs: number, setup: Setup, plan: Plan): SpectrumStage {
+  return drain(spectrumStageSteps(record, fs, setup, plan, null));
+}
+
 /**
  * Pass 1, the tone estimate and the analysed spectrum. Auto: pass 1 with Kaiser β 30, then rectangular when the tone
  * is coherent (D7) or the Kaiser β its noise needs (D8), pass 1 kept when that is β 30. A typed window: pass 1 is the
- * analysed spectrum itself.
+ * analysed spectrum itself. P1a: sliced, and each spectrum taken from `ctx` when the settings that shape it are the
+ * same (a band, a convention or the harmonics count change only the tone estimate and what follows).
  */
-export function spectrumStage(record: Float64Array, fs: number, setup: Setup, plan: Plan): SpectrumStage {
+export function* spectrumStageSteps(record: Float64Array, fs: number, setup: Setup, plan: Plan, ctx: SpectrumContext | null): Generator<void, SpectrumStage> {
   if (setup.window !== 'auto') {
     enterPhase(plan, 'spectrum');
     const kind = setup.window;
-    const raw = spectrumOf(record, fs, setup, kind, setup.windowParams);
+    const raw = yield* spectrumOfSteps(record, fs, setup, kind, setup.windowParams, ctx);
+    enterPhase(plan, 'tone');
+    yield;
     const est = estimateTone(raw, kind, setup.windowParams, setup, fs, record);
     return { raw, kind, params: setup.windowParams, reason: { id: 'fixed' }, est };
   }
   enterPhase(plan, 'probe');
   const p30: WindowParams = { ...setup.windowParams, kaiserBeta: KAISER_BETA.max };
-  const pass1 = spectrumOf(record, fs, setup, 'kaiser', p30);
+  const pass1 = yield* spectrumOfSteps(record, fs, setup, 'kaiser', p30, ctx);
+  enterPhase(plan, 'tone');
+  yield;
   const est = estimateTone(pass1, 'kaiser', p30, setup, fs, record);
   const pick = autoWindow(est, setup.windowParams);
   enterPhase(plan, 'spectrum');
+  yield;
   const same = pick.kind === 'kaiser' && pick.params.kaiserBeta === KAISER_BETA.max;
-  const raw = same ? pass1 : spectrumOf(record, fs, setup, pick.kind, pick.params);
+  const raw = same ? pass1 : yield* spectrumOfSteps(record, fs, setup, pick.kind, pick.params, ctx);
   return { raw, kind: pick.kind, params: pick.params, reason: pick.reason, est };
 }
 

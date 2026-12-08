@@ -137,7 +137,6 @@ export function buildSignalSamples(
   const colB = def.colB !== null ? (dataset.data[def.colB] ?? null) : null;
   const time = def.timeCol !== null ? (dataset.data[def.timeCol] ?? null) : null;
   const n = colA.length;
-  const samples = new Float64Array(n);
   let cmMonitor: Float64Array | null = null;
 
   const gain = Number.isFinite(def.gain) ? def.gain : 1;
@@ -146,6 +145,7 @@ export function buildSignalSamples(
   const nameB = def.colB !== null ? (dataset.columns[def.colB]?.name ?? 'B') : null;
 
   if (def.kind === 'diff' && colB) {
+    const samples = new Float64Array(n);
     cmMonitor = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       samples[i] = (colA[i] - colB[i]) * gain + offset;
@@ -155,12 +155,16 @@ export function buildSignalSamples(
   }
 
   if (def.kind === 'cm' && colB) {
+    const samples = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       samples[i] = 0.5 * (colA[i] + colB[i]) * gain + offset;
     }
     return { time, samples, cmMonitor: null, label: `CM(${nameA}, ${nameB})` };
   }
 
+  // P1a (E36): a plain column is the record itself (nothing writes to it).
+  if (gain === 1 && offset === 0) return { time, samples: colA, cmMonitor: null, label: nameA };
+  const samples = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     samples[i] = colA[i] * gain + offset;
   }

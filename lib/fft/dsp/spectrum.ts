@@ -5,7 +5,7 @@ import type { ResolvedWindowKind, SpectrumView, WindowMetrics, WindowParams } fr
 import { fftReal, realFft, realFftPlan } from '../../dsp/fft';
 import { welchLayout } from '../../dsp/welch';
 import { generateWindow } from '../../dsp/windows';
-import { analysisCounted, reportAnalysis } from './progress';
+import { analysisCounted, drain, reportAnalysis } from './progress';
 import { computeWindowMetrics } from './windowMetrics';
 
 const EPS_POWER = 1e-300;
@@ -41,6 +41,32 @@ export interface SpanExtremes {
   xw: Int32Array;
 }
 
+/** Windows with their metrics made last (P1a, D4): a setting that keeps the window does not make it again. */
+const windowCache = new Map<string, { w: Float64Array; windowMetrics: WindowMetrics }>();
+/** Bytes of windows kept (two 2^20-point windows). */
+const WINDOW_CACHE_BYTES = 16 << 20;
+
+function windowWithMetrics(kind: ResolvedWindowKind, n: number, p: WindowParams): { w: Float64Array; windowMetrics: WindowMetrics } {
+  const key = `${kind}|${n}|${p.kaiserBeta}|${p.chebyshevDb}|${p.gaussianSigma}|${p.tukeyAlpha}`;
+  const hit = windowCache.get(key);
+  if (hit) {
+    windowCache.delete(key);
+    windowCache.set(key, hit);
+    return hit;
+  }
+  const w = generateWindow(kind, n, p);
+  const made = { w, windowMetrics: computeWindowMetrics(kind, n, p, w) };
+  windowCache.set(key, made);
+  let bytes = 0;
+  for (const e of windowCache.values()) bytes += e.w.byteLength;
+  for (const [k, e] of windowCache) {
+    if (bytes <= WINDOW_CACHE_BYTES || windowCache.size <= 1) break;
+    windowCache.delete(k);
+    bytes -= e.w.byteLength;
+  }
+  return made;
+}
+
 /**
  * Computes the one-sided per-bin power spectrum P[k]:
  *   P[k] = 2 |X[k]|^2 / (N * S2)   for 0 < k < N/2
@@ -57,8 +83,7 @@ export function computeWindowedSpectrum(
   trackExtremes = false,
 ): RawSpectrum {
   const n = samples.length;
-  const w = generateWindow(windowKind, n, windowParams);
-  const windowMetrics = computeWindowMetrics(windowKind, n, windowParams, w);
+  const { w, windowMetrics } = windowWithMetrics(windowKind, n, windowParams);
 
   const windowed = new Float64Array(n);
   let weightedSumSq = 0;
@@ -163,11 +188,23 @@ export function computeWelchSpectrum(
   overlapFraction: number,
   detrend: 'none' | 'mean' | 'linear',
 ): RawSpectrum {
+  return drain(computeWelchSpectrumSteps(samples, fs, windowKind, windowParams, numSegments, overlapFraction, detrend));
+}
+
+/** `computeWelchSpectrum` in slices (P1a, E34): yields after every segment, so a job can stop between them. */
+export function* computeWelchSpectrumSteps(
+  samples: Float64Array,
+  fs: number,
+  windowKind: ResolvedWindowKind,
+  windowParams: WindowParams,
+  numSegments: number,
+  overlapFraction: number,
+  detrend: 'none' | 'mean' | 'linear',
+): Generator<void, RawSpectrum> {
   const nTotal = samples.length;
   const { segLen, hop, count: totalSegments } = welchLayout(nTotal, numSegments, overlapFraction);
 
-  const w = generateWindow(windowKind, segLen, windowParams);
-  const windowMetrics = computeWindowMetrics(windowKind, segLen, windowParams, w);
+  const { w, windowMetrics } = windowWithMetrics(windowKind, segLen, windowParams);
 
   const bins = Math.floor(segLen / 2) + 1;
   const avgPower = new Float64Array(bins);
@@ -221,7 +258,7 @@ export function computeWelchSpectrum(
       avgPower[k] += (factor * magSq) / denom;
     }
     actualSegments++;
-    if (counted) reportAnalysis(actualSegments / totalSegments, { n: actualSegments, of: totalSegments, unit: 'segments' });
+    if (counted) reportAnalysis(actualSegments / totalSegments, { n: actualSegments, of: totalSegments, unit: 'segments' });    yield;
   }
 
   if (actualSegments > 0) {
@@ -296,8 +333,116 @@ export function unitSeries(power: ArrayLike<number>, df: number, pfs: number | n
 }
 
 /**
- * Converts per-bin power P[k] into all display scales (dBFS, dBV, dBm on the amplitude scale; ASD, NSD on the noise
- * scale; D6) and computes the cumulative integrated noise curve (excluding DC/signal/harmonics).
+ * The arrays of a SpectrumView that are derived from its power on request (P1a, D13, E33): a result carries one power
+ * array; the frequencies, every Y unit and the cumulative noise are made the first time they are read and kept.
+ */
+export const DERIVED_SPECTRUM_ARRAYS = ['freqs', 'dbfs', 'dbv', 'dbm', 'asd', 'nsdDbfsHz', 'cumulativeNoiseRms'] as const;
+export type DerivedSpectrumArray = (typeof DERIVED_SPECTRUM_ARRAYS)[number];
+
+/** What a spectrum is made of: the power per bin, the noise mask and the scalars (posted with the power transferred). */
+export interface SpectrumWire {
+  power: Float64Array;
+  /** 1 for the bins counted as noise (the cumulative noise curve). */
+  noiseMask: Uint8Array;
+  df: number;
+  nyquist: number;
+  pfs: number | null;
+  enbwBins: number;
+  toneDb: number;
+  idealFloorDbfs: number | null;
+  meanNoiseBinDbfs: number | null;
+  meanNoiseBinDbv: number;
+  logMeanBiasDb: number;
+  /** The dBm reference impedance (Ω) and the input gain squared (ASD and the cumulative noise are input-referred). */
+  rRef: number;
+  gainSq: number;
+}
+
+/** A per-bin power P (unit², noise-calibrated) as `unit` (the arrays of SpectrumView; dBFS, dBV, dBm on the tone scale). */
+export function unitLevel(w: Pick<SpectrumWire, 'df' | 'pfs' | 'rRef' | 'gainSq' | 'toneDb'>, unit: 'dbfs' | 'dbv' | 'dbm' | 'asd' | 'nsdDbfsHz'): (p: number) => number {
+  const pfsDb = w.pfs !== null ? 10 * Math.log10(w.pfs) : 0;
+  const dfDb = 10 * Math.log10(Math.max(1e-30, w.df));
+  const rDb = 10 * Math.log10(w.rRef) - 30;
+  const toneDb = w.toneDb;
+  const db = (p: number) => 10 * Math.log10(Math.max(EPS_POWER, p));
+  switch (unit) {
+    case 'dbv':
+      return (p) => db(p) + toneDb;
+    case 'dbfs':
+      return (p) => db(p) - pfsDb + toneDb;
+    case 'dbm':
+      return (p) => db(p) - rDb + toneDb;
+    case 'nsdDbfsHz':
+      return (p) => db(p) - pfsDb - dfDb;
+    case 'asd': {
+      const s = 1 / Math.sqrt(Math.max(1e-30, w.df) * w.gainSq);
+      return (p) => Math.sqrt(Math.max(EPS_POWER, p)) * s;
+    }
+  }
+}
+
+function deriveArray(w: SpectrumWire, name: DerivedSpectrumArray): Float64Array {
+  const { power, df } = w;
+  const bins = power.length;
+  const out = new Float64Array(bins);
+  if (name === 'freqs') {
+    for (let k = 0; k < bins; k++) out[k] = k * df;
+  } else if (name === 'cumulativeNoiseRms') {
+    const mask = w.noiseMask;
+    const g = w.gainSq;
+    let run = 0;
+    for (let k = 0; k < bins; k++) {
+      if (mask[k] === 1) run += power[k] / g;
+      out[k] = Math.sqrt(Math.max(0, run));
+    }
+  } else {
+    const f = unitLevel(w, name);
+    for (let k = 0; k < bins; k++) out[k] = f(power[k]);
+  }
+  return out;
+}
+
+/** A SpectrumView over `w` whose derived arrays are made when first read (and may be set, as a plain field). */
+export function spectrumFromWire(w: SpectrumWire): SpectrumView {
+  const view = { ...w } as unknown as SpectrumView;
+  for (const name of DERIVED_SPECTRUM_ARRAYS) {
+    const settle = (value: Float64Array) => {
+      Object.defineProperty(view, name, { value, enumerable: true, writable: true, configurable: true });
+      return value;
+    };
+    Object.defineProperty(view, name, {
+      enumerable: true,
+      configurable: true,
+      get: () => settle(deriveArray(w, name)),
+      set: (v: Float64Array) => settle(v),
+    });
+  }
+  return view;
+}
+
+/** The wire form of a view: its power (copied when `copyPower`, so the cached spectrum keeps its own), mask and scalars. */
+export function spectrumWire(v: SpectrumView, copyPower: boolean): SpectrumWire {
+  return {
+    power: copyPower ? v.power.slice() : v.power,
+    noiseMask: v.noiseMask,
+    df: v.df,
+    nyquist: v.nyquist,
+    pfs: v.pfs,
+    enbwBins: v.enbwBins,
+    toneDb: v.toneDb,
+    idealFloorDbfs: v.idealFloorDbfs,
+    meanNoiseBinDbfs: v.meanNoiseBinDbfs,
+    meanNoiseBinDbv: v.meanNoiseBinDbv,
+    logMeanBiasDb: v.logMeanBiasDb,
+    rRef: v.rRef,
+    gainSq: v.gainSq,
+  };
+}
+
+/**
+ * Per-bin power P[k] as every display scale (dBFS, dBV, dBm on the amplitude scale; ASD, NSD on the noise scale; D6)
+ * and the cumulative integrated noise (DC, signal and harmonics left out), made on request from the power (P1a): only
+ * the floors' scalars are computed here.
  */
 export function buildSpectrumView(
   raw: RawSpectrum,
@@ -307,29 +452,23 @@ export function buildSpectrumView(
   noiseMask: Uint8Array,
   inputGain: number,
 ): SpectrumView {
-  const { freqs, power, df, nyquist } = raw;
+  const { power, df, nyquist } = raw;
   const bins = power.length;
   const pfs = fullScale !== null && fullScale > 0 ? (fullScale * fullScale) / 8 : null;
   const rRef = refImpedanceOhm > 0 ? refImpedanceOhm : 50;
   const gainSq = inputGain > 0 ? inputGain * inputGain : 1;
   const enbwBins = raw.windowMetrics.enbwBins > 0 ? raw.windowMetrics.enbwBins : 1;
   const toneDb = 10 * Math.log10(enbwBins);
-  const { dbfs, dbv, dbm, asd, nsdDbfsHz } = unitSeries(power, df, pfs, rRef, gainSq, toneDb);
-  const cumulativeNoiseRms = new Float64Array(bins);
 
   let noisePowerSum = 0;
   let noiseLogSum = 0;
   let noiseCount = 0;
-  let runningNoisePow = 0;
-
   for (let k = 0; k < bins; k++) {
     if (noiseMask[k] === 1) {
       noisePowerSum += power[k];
-      noiseLogSum += dbv[k] - toneDb;
+      noiseLogSum += 10 * Math.log10(Math.max(EPS_POWER, power[k]));
       noiseCount++;
-      runningNoisePow += power[k] / gainSq;
     }
-    cumulativeNoiseRms[k] = Math.sqrt(Math.max(0, runningNoisePow));
   }
 
   const meanNoisePow = noiseCount > 0 ? Math.max(EPS_POWER, noisePowerSum / noiseCount) : EPS_POWER;
@@ -345,15 +484,9 @@ export function buildSpectrumView(
       ? -(6.020599913279624 * bits + 1.7609125905568124) - 10 * Math.log10(nBinsEff)
       : null;
 
-  return {
-    freqs,
+  return spectrumFromWire({
     power,
-    dbfs,
-    dbv,
-    dbm,
-    asd,
-    nsdDbfsHz,
-    cumulativeNoiseRms,
+    noiseMask,
     df,
     nyquist,
     pfs,
@@ -363,5 +496,24 @@ export function buildSpectrumView(
     meanNoiseBinDbfs,
     meanNoiseBinDbv,
     logMeanBiasDb,
-  };
+    rRef,
+    gainSq,
+  });
+}
+
+/**
+ * The plotted level of a per-bin power P (as lib/fft/plot/spectrumY.ts plots it): dBFS, dBV and dBm on the tone scale
+ * (or the noise scale, `toneDb` lower), ASD in dB of unit/√Hz, NSD in dBFS/Hz. For the worker's reduced series and
+ * queries (P1a), without making the unit's array.
+ */
+export function plotLevel(w: SpectrumWire, yUnit: 'dBFS' | 'dBV' | 'dBm' | 'asd' | 'nsd', scale: 'tone' | 'noise'): (p: number) => number {
+  if (yUnit === 'asd') {
+    const asd = unitLevel(w, 'asd');
+    return (p) => 20 * Math.log10(Math.max(asd(p), 1e-18));
+  }
+  if (yUnit === 'nsd') return unitLevel(w, 'nsdDbfsHz');
+  const f = unitLevel(w, yUnit === 'dBV' ? 'dbv' : yUnit === 'dBm' ? 'dbm' : 'dbfs');
+  if (scale !== 'noise') return f;
+  const d = w.toneDb;
+  return (p) => f(p) - d;
 }

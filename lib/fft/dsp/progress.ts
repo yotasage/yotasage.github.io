@@ -71,3 +71,31 @@ export function stageDone(points: number): void {
 }
 
 setFftStageHook(stageDone);
+
+/** Runs a sliced step generator (P1a) to its end at once: the page's short analyses and the tests. */
+export function drain<T>(g: Generator<unknown, T>): T {
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/** The sink and the phase it is in (P1a: a sliced job's own, put back for each of its slices). */
+export interface AnalysisState {
+  sink: AnalysisSink | null;
+  lo: number;
+  hi: number;
+  stages: { done: number; of: number; points: number } | null;
+}
+
+/** The current sink and phase. */
+export function analysisState(): AnalysisState {
+  return { sink, lo, hi, stages: stages ? { ...stages } : null };
+}
+
+/** Puts back a state taken by `analysisState` (null: no sink). */
+export function restoreAnalysisState(s: AnalysisState | null): void {
+  sink = s ? s.sink : null;
+  lo = s ? s.lo : 0;
+  hi = s ? s.hi : 1;
+  stages = s && s.stages ? { ...s.stages } : null;
+}

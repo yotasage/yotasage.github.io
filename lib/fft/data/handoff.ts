@@ -41,9 +41,12 @@ export function datasetFromHandoff(p: CheckedHandoff, scans: readonly ColumnScan
   };
 }
 
-/** Bytes a dataset's columns hold (8 per value): what the kept received datasets are capped by (O1e). */
+/**
+ * Bytes a dataset's columns hold (8 per value): what the kept received datasets are capped by (O1e). By its columns'
+ * metadata (P1a: the page may hold none of the samples, D13).
+ */
 export function datasetBytes(ds: ParsedDataset): number {
-  return ds.rows * ds.data.length * 8;
+  return ds.rows * ds.columns.length * 8;
 }
 
 /**
@@ -96,13 +99,14 @@ export interface HandoffNote {
   mapped: { n: string; first: string; filtered: boolean } | null;
 }
 
-export function handoffNote(p: CheckedHandoff): HandoffNote {
+export function handoffNote(p: CheckedHandoff, samples = p.samples.length): HandoffNote {
   const info = p.info;
   const xUnit = info?.xUnit ?? 's';
   const fmt = (v: number) => siText(v, xUnit);
   // The rate is in Hz on a time axis (the plotter converts), else in samples per X unit.
   const rate = siText(p.sampleRateHz, secondsPerXUnit(xUnit) !== null ? 'S/s' : xUnit ? `S/${xUnit}` : 'S');
-  const n = p.samples.length;
+  // P1a: the samples' count is given when the page holds only the metadata (the worker keeps the samples).
+  const n = samples;
   const r = p.reduction;
   const kind: ReceivedKind = r.kind === 'none' ? 'none' : r.kind === 'decimated' ? 'decimated' : r.factor > 1 ? 'resampledDecimated' : 'resampled';
   return {

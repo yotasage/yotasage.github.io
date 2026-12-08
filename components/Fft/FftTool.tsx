@@ -15,12 +15,12 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { fixFor, openText, openUnit, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
-import { ackTaken, checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../lib/waveforms/fftChannel';
+import { ackTaken, checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
 import { takeHandoff } from '../../lib/waveforms/handoffStore';
 import { fftWaits } from '../../lib/fft/waits';
 import type { WaitHandle, WaitWhat } from '../../lib/waits/registry';
 import { datasetFromHandoff, handoffNote, keepReceived, pause, type HandoffNote } from '../../lib/fft/data/handoff';
-import { adoptDataset, listenInWorker, runAnalysisAsync } from '../../lib/fft/worker/client';
+import { adoptDataset, dropDataset, listenInWorker, onWorkerLost, runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import {
   DEFAULT_SPECTRUM_SCALE,
@@ -197,9 +197,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   datasetsRef.current = datasets;
   // O1e: every send adds a dataset (named after its traces and range); `replace` replaces the one received last.
   // Received datasets are kept within the byte budget, the oldest dropped first (the note says how many).
-  const addReceived = useCallback((p: CheckedHandoff, scans: ColumnScan[], key: number | null) => {
+  // P1a: from the worker, `ds` is the metadata only (its samples are held there under `key`).
+  const addReceived = useCallback((p: CheckedHandoff, ds: ParsedDataset, key: number | null) => {
     endReceive();
-    const ds = datasetFromHandoff(p, scans);
     if (key !== null) adoptDataset(ds, key);
     const r = keepReceived(datasetsRef.current, ds, p.replace, MAX_ARRAY_BYTES);
     const ids = new Set(r.next.map((d) => d.id));
@@ -210,7 +210,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setActivePresetId(null);
     setSignal(defaultSignalFor(ds));
     enterDataset(ds);
-    setReceived({ ...handoffNote(p), dropped: r.dropped });
+    setReceived({ ...handoffNote(p, ds.rows), dropped: r.dropped });
     setSends((n) => n + 1);
   }, []);
   // Without a worker the page receives itself: every sample is scanned (finite, min and max) in slices (O1d-1).
@@ -233,7 +233,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       setParseError(t('fft.received.bad'));
       return;
     }
-    addReceived(p, r.value, null);
+    addReceived(p, datasetFromHandoff(p, r.value), null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -271,6 +271,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       // O3c: the send the plotter stored is being taken; its name and size follow when the worker has it.
       beginReceive({ kind: 'receive' });
     }
+    // E37: when the worker dies, the page listens itself from then on.
+    let stopLocal: (() => void) | null = null;
     const inWorker = listenInWorker(
       {
         reading: (n, name, bytes) => {
@@ -278,16 +280,19 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           beginReceive({ kind: 'receive', name, bytes: bytes ?? n * 8 });
         },
         progress: (done) => recvWait.current?.progress(done),
-        done: (p, scans, key) => addReceived(p, scans, key),
+        done: (p, ds, key) => addReceived(p, ds, key),
         bad: () => {
           endReceive();
           setParseError(t('fft.received.bad'));
+        },
+        lost: () => {
+          stopLocal = listenFftHandoff((p) => void receiveHandoff(p), { hello: false, seen: id });
         },
       },
       !!token,
       id,
     );
-    if (inWorker) return undefined;
+    if (inWorker) return () => stopLocal?.();
     if (id) {
       void takeHandoff(id).then((raw) => {
         const p = raw ? checkHandoffPayload(raw) : null;
@@ -326,8 +331,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           setResult(res);
         }
       })
-      .catch(() => {
-        // Fallback already handled inside runAnalysisAsync
+      .catch((err: unknown) => {
+        // A newer setting replaced it (AnalysisCancelled), or the worker died with the only copy of the data (E37).
+        if (err instanceof WorkerLost && reqId === reqIdRef.current) setParseError(t('fft.worker.lost'));
       })
       .finally(() => {
         wait.end();
@@ -544,15 +550,38 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setSavedPresets(deleteUserPreset(id));
   }, []);
 
-  // Multi-dataset comparison results (computed lazily when Compare workspace is open)
+  // Multi-dataset comparison results (computed lazily when Compare workspace is open). P1a: each through the analysis
+  // client as its own panel (in the worker when large: the page may hold only a dataset's metadata, D13).
+  const [compareOthers, setCompareOthers] = useState<ReadonlyMap<ParsedDataset, AnalysisResult>>(new Map());
+  const compareRunning = useRef(new Set<ParsedDataset>());
+  useEffect(() => {
+    if (workspace !== 'compare') return;
+    const selected = datasets.filter((d) => compareIds.includes(d.id) && d.id !== activeId && !compareOthers.has(d) && !compareRunning.current.has(d));
+    for (const ds of selected) {
+      compareRunning.current.add(ds);
+      runAnalysisAsync(ds, defaultSignalFor(ds), defaultSetupFor(ds), undefined, `compare:${ds.id}`.slice(0, 64).replace(/[^A-Za-z0-9:._-]/g, '_'))
+        .then((r) => setCompareOthers((m) => new Map(m).set(ds, r)))
+        .catch(() => undefined)
+        .finally(() => compareRunning.current.delete(ds));
+    }
+  }, [workspace, datasets, compareIds, activeId, compareOthers]);
   const compareResults = useMemo(() => {
     if (workspace !== 'compare') return [];
     const selected = datasets.filter((d) => compareIds.includes(d.id));
-    return selected.map((ds) => {
-      if (ds.id === activeId) return result;
-      return analyzeDataset(ds, defaultSignalFor(ds), defaultSetupFor(ds));
-    });
-  }, [workspace, datasets, compareIds, activeId, result]);
+    return selected.flatMap((ds) => (ds.id === activeId ? [result] : compareOthers.has(ds) ? [compareOthers.get(ds) as AnalysisResult] : []));
+  }, [workspace, datasets, compareIds, activeId, result, compareOthers]);
+
+  // P1a (D13): a dataset no longer listed is let go by the worker and the page core; E37: the page is told when the
+  // worker stops.
+  const listedRef = useRef<ParsedDataset[]>(datasets);
+  useEffect(() => {
+    const now = new Set(datasets);
+    for (const ds of listedRef.current) if (!now.has(ds)) dropDataset(ds);
+    listedRef.current = datasets;
+  }, [datasets]);
+  useEffect(() => onWorkerLost((lostData) => {
+    if (lostData) setParseError(t('fft.worker.lost'));
+  }), [t]);
 
   const handleAddPresetToCompare = useCallback(
     (id: BuiltinPresetId) => {

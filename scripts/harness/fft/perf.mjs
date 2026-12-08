@@ -162,7 +162,9 @@ const ROWS = [
   },
   {
     id: 'B-WELCH', fixture: 'noise-white 10 M, K = 64', budget: '≤ 1.5 s; share and time left shown', key: 'ms',
-    judge: (v) => v.ms <= 1500 && Number.isFinite(v.shareAt) && Number.isFinite(v.leftAt),
+    // The site's rule (lib/waits, D32) shows a time left once a wait has run 1 s with at least 0.5 s left: a Welch that
+    // ends before 1.5 s may show none (P1a's cost model no longer over-estimates it).
+    judge: (v) => v.ms <= 1500 && Number.isFinite(v.shareAt) && (Number.isFinite(v.leftAt) || v.ms < 1500),
     show: (v) => `${ms(v.ms)} (worker ${ms(v.worker)}), share at ${ms(v.shareAt)}, time left at ${ms(v.leftAt)}, max task ${ms(v.task)}`,
     async measure() {
       const p = await newPage();
@@ -187,8 +189,32 @@ const ROWS = [
     },
   },
   {
-    id: 'B-CANCEL', fixture: 'noise-white 10 M, Welch', budget: 'old work stops ≤ 50 ms',
-    ...xfailOnly('E34', 'no cancellation yet: a newer setting waits behind the running analysis'),
+    id: 'B-CANCEL', fixture: 'noise-white 10 M, Welch', budget: 'old work stops ≤ 50 ms', key: 'stop',
+    judge: (v) => v.stop <= 50 && v.ok,
+    show: (v) => `old job stopped ${ms(v.stop)} after the newer setting (the worker's word), newer result ${ms(v.ms)} after it${v.ok ? '' : ', newer result missing'}`,
+    async measure() {
+      // P1a (E34): a setting while a Welch runs; the client marks the newer request (`fft-cancel-asked`) and the
+      // worker's word that the old job stopped at its next slice (`fft-cancel-done`).
+      const p = await newPage();
+      try {
+        await openFile(p.page, F.noiseWav);
+        await noiseWelch(p.page, 32);
+        await p.page.evaluate(() => performance.clearMarks());
+        await setField(p.page, '#fft-w-seg', 64);
+        await p.page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.getAttribute('data-analysing') === '1', null, { timeout: 5000 });
+        await p.page.waitForTimeout(250);
+        const t0 = await setField(p.page, '#fft-w-seg', 48);
+        // Busy already (the cancelled job's wait): the next settled state after the newer setting is its result.
+        const rec = await settledAfter(p.page, t0, { needBusy: false, limit: 60_000 });
+        const marks = await p.page.evaluate(() => {
+          const at = (n) => performance.getEntriesByName(n, 'mark').map((e) => e.startTime);
+          return { asked: at('fft-cancel-asked'), done: at('fft-cancel-done') };
+        });
+        const asked = marks.asked.at(-1);
+        const done = marks.done.find((t) => t >= (asked ?? Infinity));
+        return { stop: asked !== undefined && done !== undefined ? done - asked : NaN, ms: rec ? rec.painted - t0 : NaN, ok: !!rec };
+      } finally { await closePage(p); }
+    },
   },
   {
     id: 'B-LONG', fixture: 'noise-white 10 M + tone 2^20', budget: 'no task > 50 ms', key: 'task',
@@ -357,7 +383,7 @@ const ROWS = [
 ];
 
 // The order the rows run in: the shared tone page's rows first, then the rest.
-const ORDER = ['B-SETTING', 'B-HOVER', 'B-EXPORT', 'B-WELCH', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
+const ORDER = ['B-SETTING', 'B-HOVER', 'B-EXPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
 
 // --- run --------------------------------------------------------------------------------------------------------
 const unknown = (ONLY ?? []).filter((id) => !ROWS.some((r) => r.id === id));

@@ -474,6 +474,14 @@ export interface SpectrumView {
   meanNoiseBinDbfs: number | null;
   meanNoiseBinDbv: number;
   logMeanBiasDb: number;
+  /**
+   * P1a (D13, E33): the bins counted as noise, the dBm reference (Ω) and the input gain squared. `power`, this mask and
+   * the scalars are what a result carries; freqs, every unit and the cumulative noise are made from them when read
+   * (lib/fft/dsp/spectrum.ts `spectrumFromWire`).
+   */
+  noiseMask: Uint8Array;
+  rRef: number;
+  gainSq: number;
 }
 
 export interface SignalStats {

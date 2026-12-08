@@ -4,7 +4,9 @@
 import { FFT_N } from '../../dsp/limits';
 import { resampleSignal } from '../data/timegrid';
 import type { ResampleReport, Setup, SignalStats, TimeGrid } from '../types';
+import { drain } from '../dsp/progress';
 import { enterPhase, type AnalysisPhaseName, type PlannedPhase } from './analysisPlan';
+import type { StageCache } from './stageCache';
 
 /** The longest single FFT (DFT, CZT); Welch averages segments over longer records (O1d-1). */
 export const MAX_FFT_N = FFT_N.max;
@@ -35,26 +37,44 @@ export interface PreparedRecord {
 
 type Plan = Map<AnalysisPhaseName, PlannedPhase> | null;
 
-/** The record's statistics, clean copy and clipped samples (C3, C12). */
-function cleanAndStats(record: Float64Array, fullScale: number | null): { clean: Float64Array; stats: SignalStats; fsHalf: number | null } {
+/** Samples per slice of the record's passes (P1a, E34: a few ms each). */
+export const RECORD_SLICE = 1 << 18;
+
+/**
+ * The record's statistics and clipped samples (C3, C12), in slices (P1a). One pass counts the non-finite samples and
+ * sums the statistics; the record is copied (non-finite samples as 0) only when there are any (E36), and a second
+ * pass counts the clipped samples, which needs the mean and the extremes.
+ */
+function* cleanAndStatsSteps(record: Float64Array, fullScale: number | null): Generator<void, { clean: Float64Array; stats: SignalStats; fsHalf: number | null }> {
   const n = record.length;
   let nonFiniteCount = 0;
   let sum = 0;
   let sumSq = 0;
   let min = Infinity;
   let max = -Infinity;
-  const clean = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const v = record[i];
-    if (!Number.isFinite(v)) {
-      nonFiniteCount++;
-      continue;
+  for (let lo = 0; lo < n; lo += RECORD_SLICE) {
+    const hi = Math.min(n, lo + RECORD_SLICE);
+    for (let i = lo; i < hi; i++) {
+      const v = record[i];
+      if (v - v !== 0) {
+        nonFiniteCount++;
+        continue;
+      }
+      sum += v;
+      sumSq += v * v;
+      if (v < min) min = v;
+      if (v > max) max = v;
     }
-    clean[i] = v;
-    sum += v;
-    sumSq += v * v;
-    if (v < min) min = v;
-    if (v > max) max = v;
+    yield;
+  }
+  let clean = record;
+  if (nonFiniteCount > 0) {
+    clean = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const v = record[i];
+      if (v - v === 0) clean[i] = v;
+    }
+    yield;
   }
   const validCount = Math.max(1, n - nonFiniteCount);
   const mean = sum / validCount;
@@ -67,16 +87,21 @@ function cleanAndStats(record: Float64Array, fullScale: number | null): { clean:
   const railEps = Math.max(1e-12, peakToPeak * 1e-6);
   let clippedCount = 0;
   const fsHalf = fullScale && fullScale > 0 ? fullScale / 2 : null;
-  for (let i = 0; i < n; i++) {
-    const v = clean[i];
+  for (let lo = 0; lo < n; lo += RECORD_SLICE) {
+    const hi = Math.min(n, lo + RECORD_SLICE);
     if (fsHalf !== null) {
-      if (Math.abs(v - mean) >= fsHalf * (1 - 1e-4)) clippedCount++;
-    } else if (peakToPeak > 0 && i > 0) {
-      const prev = clean[i - 1];
-      const bothMax = Math.abs(v - max) <= railEps && Math.abs(prev - max) <= railEps;
-      const bothMin = Math.abs(v - min) <= railEps && Math.abs(prev - min) <= railEps;
-      if (bothMax || bothMin) clippedCount++;
+      const rail = fsHalf * (1 - 1e-4);
+      for (let i = lo; i < hi; i++) if (Math.abs(clean[i] - mean) >= rail) clippedCount++;
+    } else if (peakToPeak > 0) {
+      for (let i = Math.max(1, lo); i < hi; i++) {
+        const v = clean[i];
+        const prev = clean[i - 1];
+        const bothMax = Math.abs(v - max) <= railEps && Math.abs(prev - max) <= railEps;
+        const bothMin = Math.abs(v - min) <= railEps && Math.abs(prev - min) <= railEps;
+        if (bothMax || bothMin) clippedCount++;
+      }
     }
+    yield;
   }
   const stats: SignalStats = {
     count: n,
@@ -100,8 +125,8 @@ export function resampleTarget(setup: Setup, timeGrid: TimeGrid, fallback: numbe
   return setup.resampleFs && setup.resampleFs > 0 ? setup.resampleFs : (timeGrid.fs ?? fallback);
 }
 
-/** Time grid, resampling of an uneven grid, the slice and its statistics. */
-export function prepareRecord(input: RecordInput, setup: Setup, timeGrid: TimeGrid, plan: Plan): PreparedRecord {
+/** Time grid, resampling of an uneven grid, the slice and its statistics (P1a: sliced, the statistics kept in `cache`). */
+export function* prepareRecordSteps(input: RecordInput, setup: Setup, timeGrid: TimeGrid, plan: Plan, cache: StageCache | null = null): Generator<void, PreparedRecord> {
   enterPhase(plan, 'resample');
   let samplesFull = input.samples;
   let timeFull = input.time;
@@ -120,19 +145,56 @@ export function prepareRecord(input: RecordInput, setup: Setup, timeGrid: TimeGr
     fs = targetFs;
     if (input.cmMonitor) cmFull = resampleSignal(input.time, input.cmMonitor, setup.resampleMethod, targetFs, undefined, timeGrid.dtMedian).yUniform;
   }
-  const total = samplesFull.length;
-  const start = Math.max(0, Math.min(Math.max(0, total - 2), Math.floor(setup.start)));
   // One FFT (DFT, CZT) is at most MAX_FFT_N points; Welch averages segments over any record length (O1d-1).
-  const nCap = setup.estimator === 'welch' ? total : MAX_FFT_N;
-  const n = Math.max(4, Math.min(total - start, nCap, Math.floor(setup.n)));
+  const { start, n } = sliceOf(samplesFull.length, setup);
   enterPhase(plan, 'stats');
-  const { clean, stats, fsHalf } = cleanAndStats(samplesFull.subarray(start, start + n), setup.fullScale);
+  // P1a (E48): the statistics of the same slice and full scale are kept with the record.
+  const key = statsKey(start, n, setup, resample);
+  type Stats = { clean: Float64Array; stats: SignalStats; fsHalf: number | null };
+  let got = cache?.get<Stats>(key);
+  if (!got) {
+    const slice = samplesFull.subarray(start, start + n);
+    got = yield* cleanAndStatsSteps(slice, setup.fullScale);
+    cache?.set(key, got, got.clean === slice ? 64 : got.clean.byteLength);
+  }
+  const { clean, stats, fsHalf } = got;
   return { fs, start, n, clean, samplesFull, timeFull, cmFull, resample, timeGrid, stats, fsHalf };
+}
+
+/** The cache key of a slice's statistics (P1a). */
+export function statsKey(start: number, n: number, setup: Setup, resample: ResampleReport | null): string {
+  return `stats|${start}|${n}|${setup.fullScale}|${resample ? `${resample.targetFs}|${setup.resampleMethod}` : ''}`;
+}
+
+/** The cache key of the time plot's envelope (P1a): the record, and fs when the times are i / fs. */
+export function plotKey(hasTime: boolean, fs: number): string {
+  return `plot|${hasTime ? '' : fs}`;
+}
+
+/** The slice [start, start + n) a setup takes of a record of `total` samples (as `prepareRecordSteps`). */
+export function sliceOf(total: number, setup: Setup): { start: number; n: number } {
+  const start = Math.max(0, Math.min(Math.max(0, total - 2), Math.floor(setup.start)));
+  const nCap = setup.estimator === 'welch' ? total : MAX_FFT_N;
+  return { start, n: Math.max(4, Math.min(total - start, nCap, Math.floor(setup.n))) };
+}
+
+/** `prepareRecordSteps` at once. */
+export function prepareRecord(input: RecordInput, setup: Setup, timeGrid: TimeGrid, plan: Plan): PreparedRecord {
+  return drain(prepareRecordSteps(input, setup, timeGrid, plan));
 }
 
 /** The phases' input: the record length the analysis will use (before the record is made). */
 export function plannedLength(rows: number, setup: Setup): number {
   return Math.max(4, Math.min(rows - Math.max(0, Math.floor(setup.start)), setup.estimator === 'welch' ? rows : MAX_FFT_N, Math.floor(setup.n)));
+}
+
+export interface TimePlotData {
+  t: Float64Array;
+  y: Float64Array;
+  cm: Float64Array | null;
+  activeStartT: number;
+  activeEndT: number;
+  fullCount: number;
 }
 
 /** Decimates a time-domain signal to at most ~1800 points (min-max envelope per bucket) for the time plot. */
@@ -143,12 +205,46 @@ export function buildTimePlotData(
   fullCm: Float64Array | null,
   startIdx: number,
   n: number,
-) {
+): TimePlotData {
+  return drain(buildTimePlotSteps(fullTIn, fs, fullY, fullCm, startIdx, n, null));
+}
+
+/**
+ * `buildTimePlotData` in slices (P1a): the envelope depends only on the record (and fs without a time column), so it
+ * is kept in `cache` and a new setting on the same record does not scan it again; the active span is set per call.
+ */
+export function* buildTimePlotSteps(
+  fullTIn: Float64Array | null,
+  fs: number,
+  fullY: Float64Array,
+  fullCm: Float64Array | null,
+  startIdx: number,
+  n: number,
+  cache: StageCache | null,
+): Generator<void, TimePlotData> {
   const len = fullY.length;
   // Without a time column the times are i / fs (O1d-1: no array of 10 M times).
   const at = fullTIn ? (i: number) => fullTIn[i] : (i: number) => i / fs;
   const activeStartT = len > 0 ? at(Math.min(len - 1, Math.max(0, startIdx))) : 0;
   const activeEndT = len > 0 ? at(Math.min(len - 1, Math.max(0, startIdx + n - 1))) : 0;
+  const key = plotKey(!!fullTIn, fs);
+  type Env = { t: Float64Array; y: Float64Array; cm: Float64Array | null };
+  let env = cache?.get<Env>(key);
+  if (!env) {
+    env = yield* envelopeSteps(fullTIn, fs, fullY, fullCm, at);
+    cache?.set(key, env, env.y === fullY ? 64 : 3 * env.y.byteLength);
+  }
+  return { t: env.t, y: env.y, cm: env.cm, activeStartT, activeEndT, fullCount: len };
+}
+
+function* envelopeSteps(
+  fullTIn: Float64Array | null,
+  fs: number,
+  fullY: Float64Array,
+  fullCm: Float64Array | null,
+  at: (i: number) => number,
+): Generator<void, { t: Float64Array; y: Float64Array; cm: Float64Array | null }> {
+  const len = fullY.length;
   const maxPts = 1800;
   if (len <= maxPts) {
     let t = fullTIn;
@@ -156,12 +252,13 @@ export function buildTimePlotData(
       t = new Float64Array(len);
       for (let i = 0; i < len; i++) t[i] = i / fs;
     }
-    return { t, y: fullY, cm: fullCm, activeStartT, activeEndT, fullCount: len };
+    return { t, y: fullY, cm: fullCm };
   }
   const buckets = Math.floor(maxPts / 2);
   const outT = new Float64Array(buckets * 2);
   const outY = new Float64Array(buckets * 2);
   const outCm = fullCm ? new Float64Array(buckets * 2) : null;
+  let scanned = 0;
   for (let b = 0; b < buckets; b++) {
     const lo = Math.floor((b * len) / buckets);
     const hi = Math.max(lo + 1, Math.floor(((b + 1) * len) / buckets));
@@ -190,6 +287,11 @@ export function buildTimePlotData(
       outCm[2 * b] = fullCm[first];
       outCm[2 * b + 1] = fullCm[second];
     }
+    scanned += hi - lo;
+    if (scanned >= RECORD_SLICE) {
+      scanned = 0;
+      yield;
+    }
   }
-  return { t: outT, y: outY, cm: outCm, activeStartT, activeEndT, fullCount: len };
+  return { t: outT, y: outY, cm: outCm };
 }
