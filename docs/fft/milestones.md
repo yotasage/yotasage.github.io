@@ -297,6 +297,25 @@ fields (P50).
 **Done when:** the inventory check finds each setting and each metric in one place; no developer code shown on the
 page.
 
+Split in three before it started (page steps reach 260–370k tokens):
+
+- **U4a: one formatter and one vocabulary (engine, small page part).** One number formatter in `lib/fft/` with SI
+  prefixes and significant-figure rules (P19: no `940.0 mVpk`, `1753.0000 coherent`, `-596.0 nV`; dB at fixed
+  decimals, counts as integers, percentages by significant figures), used by every shown number of the page, the hover
+  and badges, the chips, the dock tables and the figure's labels (exports of data keep full precision); one words list
+  for the floor, the windows and the Welch title (P7). Shared plotter code is not changed. **Done when:** unit tests of
+  the formatter's rules pass, a harness check finds no number on the page in the forms P19 names in any state the
+  areas visit, P7's words are the same in legend, switch and title, and the FIG goldens that changed are updated with
+  the reason in the notes.
+- **U4b: one home per metric (page).** D23's results rail with chips (P1, P17), the cycles M, HD2/HD3 and ENBW in one
+  place each (P59), one place to remove a dataset (P60), the conditions line in words without developer codes (P6's
+  rest, P17: the results say which settings produced them). **Done when:** onehome's P1, P59 and P60 rows pass plainly
+  (removed from `KNOWN`) and a check finds no developer code (`snr:excl-…`, `thdn:…`, `enob:…`) in the page's text.
+- **U4c: coherence, checks and fields (page).** One coherence home (P2), checks with words instead of ids and a button
+  that applies the setting that fixes them (P18), the shared controls in the plot stage and Compare (P50's rest).
+  **Done when:** onehome has no XFAIL row left, no check id shows on the page, each fix button's setting is checked
+  to clear its check, and no inline style or native `<select>` is left in `components/Fft/`. **U4 done.**
+
 ### U5: Phone layout and touch (page)
 
 design.md §5 and ux.md §7 (P13, P34–P36); the Shape legend at phone width (R5).
