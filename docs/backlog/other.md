@@ -1,6 +1,6 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (57 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (60 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -8,6 +8,9 @@ Open backlog items for Site, Resistor lookup, QR code reader/generator, and othe
 | BL282 | Site (storage manager) | List the plotter's IndexedDB autosave and recent files (and other tools' databases) in Settings → Data with their size and a Clear, measured without reading every sample chunk (a size kept in the store's own index) | 2026-12-08, step L10 of the INL & DNL analyser: `INDEXED_DBS` lists only the INL database, whose large values are Blobs |
 | BL283 | INL & DNL analyser | Ask for persistent storage (`navigator.storage.persist()`) when the recent logs pass a size, and show the browser's estimate (`navigator.storage.estimate()`) beside the 256 MiB cap | 2026-12-08, step L10: the browser may evict IndexedDB under pressure; the page then just offers nothing to continue |
 | BL284 | INL & DNL analyser | Check in `npm run ui` that the chart tab, the guides, the dock tab and the open Inspector sections come back after a reload, and keep a units choice once the page has one | 2026-12-08, step L10: these are kept but only the parser is unit-tested; the page has no units choice yet |
+| BL285 | INL & DNL analyser | Allan deviation and batch means of a pair's differential from its paired readings (P − N reading by reading, as the pairs stage pairs them), so the differential gets the averaging-time view too | 2026-12-08, step L13a: the pairs stage keeps per-visit statistics only, not the paired series; the differential's arch has `allan: null` |
+| BL286 | INL & DNL analyser | Confidence intervals of the Allan deviation (equivalent degrees of freedom by noise type, chi-squared bounds) and the same clipping as the steps stage on the series | 2026-12-08, step L13a: the curve is a point estimate on the longest contiguous kept stretch, readings beyond clipSigma kept; at the largest τ only about 4 averages are compared |
+| BL287 | INL & DNL analyser | Polynomial INL weighted by each code's INL uncertainty and an order chosen by an F-test (or AIC), with the endpoints' constraint of the terminal line as an option | 2026-12-08, step L13a: the 2nd and 3rd order fits are unweighted least squares in a scaled code; the owner's INL is mostly the mid-scale carry, so 3rd order explains only 42 % |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |

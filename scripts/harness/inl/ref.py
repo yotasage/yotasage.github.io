@@ -8,6 +8,12 @@ least squares for the bit weights, scipy's Student t for the coverage factors. I
 writes (JSON) and writes its numbers (JSON) for check-linearity.mjs to compare.
 
     python ref.py <in.json> <out.json>
+    python ref.py arch <in.json> <out.json>
+
+The second form (step L13a, check-arch.mjs) checks the architecture view: polynomial INL by numpy's least squares on
+the Vandermonde matrix of x = (code − centre)/half, and per reading series the overlapping Allan deviation from moving
+means (np.convolve) and the batch-means standard error from reshaped blocks, straight from their definitions (not the
+engine's cumulative sums). Input: {"poly": [{"codes", "inl"}], "series": [{"y", "m"}]}.
 
 Input: {"records": [{"code", "visit", "run", "n", "mean", "se"}], "runs": [{"dominant": bool}], "combine":
 "pooled"|"normalised", "weights": "readings"|"visits", "codeStep": int, "ideal": null | {"bits", "fullScaleV",
@@ -319,5 +325,52 @@ def main():
     json.dump(out, open(sys.argv[2], "w", encoding="utf-8"))
 
 
+
+def arch_main(inp, outp):
+    data = json.load(open(inp, encoding="utf-8"))
+    out = {"poly": [], "series": []}
+    for p in data["poly"]:
+        c = np.asarray(p["codes"], dtype=float)
+        y = np.asarray(p["inl"], dtype=float)
+        centre = (c.min() + c.max()) / 2
+        half = (c.max() - c.min()) / 2 or 1.0
+        x = (c - centre) / half
+        rms = math.sqrt(float(np.mean(y * y)))
+        fits = []
+        for d in (2, 3):
+            if len(y) < d + 2:
+                continue
+            V = np.vander(x, d + 1, increasing=True)
+            coef = np.linalg.lstsq(V, y, rcond=None)[0]
+            res = y - V @ coef
+            rr = math.sqrt(float(np.mean(res * res)))
+            fits.append({"degree": d, "coef": coef.tolist(), "rmsResidual": rr, "explained": 1 - rr / rms if rms > 0 else float("nan")})
+        out["poly"].append(fits)
+    for sr in data["series"]:
+        y = np.asarray(sr["y"], dtype=float)
+        y = y - y.mean()
+        n = len(y)
+        sigma = float(np.std(y, ddof=1))
+        adev, se, ratio = [], [], []
+        for m in sr["m"]:
+            a = np.convolve(y, np.ones(m) / m, mode="valid")  # means of m readings starting at every j
+            dlt = a[m:] - a[:-m]  # N − 2m + 1 differences of neighbouring means
+            adev.append(math.sqrt(float(np.mean(dlt * dlt)) / 2))
+            b = n // m
+            if b >= 2:
+                bm = y[: b * m].reshape(b, m).mean(axis=1)
+                e = float(np.std(bm, ddof=1)) / math.sqrt(b)
+                se.append(e)
+                ratio.append(e / (sigma / math.sqrt(n)))
+            else:
+                se.append(float("nan"))
+                ratio.append(float("nan"))
+        out["series"].append({"sigma": sigma, "adev": adev, "bmSe": se, "bmRatio": ratio})
+    json.dump(out, open(outp, "w", encoding="utf-8"))
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "arch":
+        arch_main(sys.argv[2], sys.argv[3])
+    else:
+        main()

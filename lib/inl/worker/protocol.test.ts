@@ -72,4 +72,10 @@ test('replies: checked before the client acts on them', () => {
   assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [log], pairs: [], stats } }).ok, false, 'a mask without Int32Arrays');
   log.mask.value = null as never;
   assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [log], pairs: [], stats } }).ok, 'values held by the client');
+  // L13a: the linearity value carries the architecture view, its hints keyed facts.
+  const arch = { carries: { groups: [] }, resolution: {}, allan: null, poly: { fits: [] }, hints: [{ key: 'inlBow', severity: 'fact', params: { explained: 0.7 } }] };
+  const lin = (a: unknown) => ({ ...log, linearity: { key: 'n', value: { linearity: {}, bitWeights: null, arch: a } } });
+  assert.ok(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin(arch)], pairs: [], stats } }).ok, 'an architecture view');
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin({ ...arch, hints: [{ key: 'x', severity: 'verdict', params: {} }] })], pairs: [], stats } }).ok, false, 'a hint is a fact');
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'analyse', payload: { logs: [lin({ ...arch, carries: null })], pairs: [], stats } }).ok, false, 'carries expected');
 });

@@ -56,6 +56,11 @@ test('sliced: the same results run in one go and in slices of one step', async (
   assert.ok(r1.logs[0].levels.value!.levels.length === 16, '16 levels');
   assert.ok(r1.pairs[0].linearity.value!.linearity.matched !== null, 'the matched differential');
   assert.ok(r1.logs[0].linearity.value!.bitWeights.combined !== null, 'bit weights');
+  // L13a: the architecture view comes with the linearity stage (Allan curves for logs, none for the differential).
+  const arch = r1.logs[0].linearity.value!.arch;
+  assert.ok(arch.carries.groups.length > 0 && arch.allan !== null && arch.allan.codes.length > 0 && arch.hints.length > 0, 'architecture view');
+  assert.equal(r1.pairs[0].linearity.value!.arch!.allan, null);
+  assert.ok(r1.pairs[0].linearity.value!.arch!.poly.fits.length === 2, 'polynomial INL of the differential');
 });
 
 test('cancel: stops at the next pause, keeps nothing half done, and the next request completes', async () => {

@@ -255,13 +255,23 @@ hashes, and a Python/numpy script that recomputes the per-code table from the ex
 Settings kept per browser (`inl.*` keys, D17); recent logs in IndexedDB with "Continue where you left off"; the storage manager group;
 clearing it.
 
-## L11 ADC tests
+Phase 3 runs in the order L13 → L12 → L11 (D24).
 
-Codes as input: code density with ramp or sine input (IEEE 1241, sine's arcsine correction, overdrive check; the
-sine's amplitude and offset from the IEEE 1057 sine fit and tone metrics of `lib/dsp/`, made by the FFT plan, once it
-is on `main`: no new copies),
-stepped input with an input column and a code column (transition levels by interpolation), missing codes, DNL/INL
-from transition levels; synth ADC fixtures; page mode switch (DAC staircase / ADC histogram / ADC stepped).
+## L13a DAC architecture view, engine
+
+Done 2026-12-08 ([notes-L13a.md](notes-L13a.md)). In `lib/inl/arch.ts` and `lib/inl/hints.ts`, fed from the core's
+results and run in its linearity stage: the major-carry steps of a binary DAC (bit k carries, …0111 → …1000) with
+their DNL, interval and the bit weight that explains them, the segment boundaries of typed thermometer MSBs; σ per
+code and the effective resolution; the overlapping Allan deviation and batch-means standard error of a code's longest
+visits against averaging time (F21), bounded in cost; 2nd- and 3rd-order polynomial INL (F27) with its share; hints as
+keys with the numbers they rest on (facts, never verdicts). Done when: unit tests, numpy (`ref.py arch`) within 1e-9
+relative in `check-arch.mjs`, and the owner's A0/B0 and differential printed.
+
+## L13b DAC architecture view, page
+
+A Bits tab with the weights ± and their change between runs; the major-carry steps marked on the DNL chart; the residual
+INL; the averaging-time chart (Allan deviation and batch means with the white-noise line); the polynomial INL; the hints
+in English and Norwegian words from their keys (with care: observations, not verdicts).
 
 ## L12 Drift and reference
 
@@ -270,11 +280,13 @@ INL before and after; the run difference fitted with bit weights (which bit's we
 for tests that log their codes (lower priority, D6); a second log as reference by clock time (ratio or difference, e.g. a reference voltage logged by
 another meter); an auxiliary column (temperature) with level vs temperature per code.
 
-## L13 DAC architecture view
+## L11 ADC tests
 
-Bit and segment weights with uncertainty, the major-carry steps marked on the DNL chart, the residual INL; noise per
-code and the effective resolution; the noise of a visit against averaging time (batch means or Allan deviation, F21);
-INL against a 2nd/3rd-order polynomial (F27); what the result suggests in plain words (with care, as hints).
+Codes as input: code density with ramp or sine input (IEEE 1241, sine's arcsine correction, overdrive check; the
+sine's amplitude and offset from the histogram's end bins as IEEE 1241's sine histogram takes them, so L11 needs nothing
+from another branch; the FFT plan's `lib/dsp/` sine fit is optional: used if it is on `main` by then, never copied),
+stepped input with an input column and a code column (transition levels by interpolation), missing codes, DNL/INL
+from transition levels; synth ADC fixtures; page mode switch (DAC staircase / ADC histogram / ADC stepped).
 
 ## L14 Theory, how-to and accessibility
 

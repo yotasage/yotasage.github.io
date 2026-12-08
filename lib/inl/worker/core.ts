@@ -17,6 +17,7 @@
  * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
  */
 
+import { allanOf, allanPlan, allanResult, analyseArch, analysePairArch, type AllanCurve, type ArchResult } from '../arch';
 import { analyseBitWeights, DEFAULT_BIT_WEIGHT_SETTINGS, type BitWeightResult, type BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
@@ -187,6 +188,23 @@ function stepsFrac(p: StepsProgress): number {
     case 'settling': return 0.75 + 0.05 * f;
     default: return 0.8 + 0.2 * f;
   }
+}
+
+/** The linearity stage of a log: linearity, bit weights, then the architecture view (L13a) with a tick every 4 Allan
+ *  series (each at most `ALLAN_LIMITS.seriesMax` readings), so a long log's averaging-time curves stay sliced. */
+function* linearityTicks(id: string, view: LogView, mask: SampleMask, steps: StepsResult, levels: LevelsResult, lin: LinearitySettings, bw: BitWeightSettings): Generator<Tick, { linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult }, void> {
+  const { linearity, bitWeights } = yield* once('linearity', id, levels.levels.length, 'items', () => {
+    const res: LinearityResult = analyseLinearity(steps, levels, lin);
+    return { linearity: res, bitWeights: analyseBitWeights(res, bw) as BitWeightResult };
+  });
+  const plan = allanPlan(view, mask, steps, levels);
+  const curves: AllanCurve[] = [];
+  for (let i = 0; i < plan.specs.length; i++) {
+    curves.push(allanOf(view, plan.specs[i]));
+    if (i % 4 === 3) yield { stage: 'linearity', log: id, done: levels.levels.length, of: levels.levels.length, unit: 'items', frac: (i + 1) / plan.specs.length };
+  }
+  const arch = analyseArch({ table: linearity.table, bitWeights, steps, levels, allan: allanResult(curves, plan) });
+  return { linearity, bitWeights, arch };
 }
 
 function* once<T>(stage: StageName, log: string | null, of: number, unit: ProgressUnit, f: () => T): Generator<Tick, T, void> {
@@ -511,10 +529,7 @@ export class InlCore {
         ? yield* this.stage(st, 'visits', id, lp.keys.visits, WEIGHT.visits * n, () => once('visits', id, raw.visits.length, 'visits', () => applyVisitEdits(view, mask, raw, lp.steps, lp.visits)))
         : raw;
       const levels = yield* this.stage(st, 'levels', id, lp.keys.levels, WEIGHT.levels * n, () => once('levels', id, steps.visits.length, 'visits', () => findLevels(steps, lp.levels)));
-      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => once('linearity', id, levels.levels.length, 'items', () => {
-        const res: LinearityResult = analyseLinearity(steps, levels, lp.linearity);
-        return { linearity: res, bitWeights: analyseBitWeights(res, bw) as BitWeightResult };
-      }));
+      const linearity = yield* this.stage(st, 'linearity', id, lp.keys.linearity, WEIGHT.linearity * n, () => linearityTicks(id, view, mask, steps, levels, lp.linearity, bw));
       sides.set(id, { view, mask, steps, levels });
       out.push({
         log: id, name: lp.log.name, n: view.n,
@@ -532,7 +547,8 @@ export class InlCore {
       const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, ...s.linearity } as PairLinearitySettings;
       const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => once('linearity', slot, pair.codes.length, 'items', () => {
         const res: PairLinearity = analysePairLinearity(p, n, pair as PairResult, lin);
-        return { linearity: res, bitWeights: res.matched ? analyseBitWeights(res.matched, bw) : null };
+        const bitWeights = res.matched ? analyseBitWeights(res.matched, bw) : null;
+        return { linearity: res, bitWeights, arch: res.matched ? analysePairArch(res.matched.table, bitWeights, pair as PairResult) : null };
       }));
       outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
     }

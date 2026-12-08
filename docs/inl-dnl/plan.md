@@ -118,9 +118,11 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 | L10 | Memory: settings kept, recent logs and "Continue where you left off" in IndexedDB, storage manager group | **Done** 2026-12-08: stage settings and view choices kept in `localStorage` (`lib/inl/memory/prefs.ts`, read through the session checks), recent logs as Blobs with their session in IndexedDB `yotasage_inl_v1` (`lib/inl/memory/recent.ts`, 256 MiB, oldest first) restored through the normal open path with the hashes compared, listed with its size in Settings → Data; `npm run ui` area `memory` passes ([notes-L10.md](notes-L10.md)) |
 | | **Checkpoint P: the owner can use it** (the work does not wait) | Reached 2026-12-08 (the work does not wait) |
 | | **Phase 3: more analysis** | |
-| L11 | ADC tests: code histogram (ramp, sine), stepped input with a codes column, transition levels, missing codes | Not started |
+| | Order of phase 3: L13 → L12 → L11 (D24) | |
+| L13a | DAC architecture view, engine: major-carry steps and segment boundaries with the bit weights that explain them, noise and effective resolution per code, Allan deviation and batch means against averaging time (F21), polynomial INL (F27), hints as keys with their numbers | **Done** 2026-12-08: `lib/inl/arch.ts`, `lib/inl/hints.ts`, in the core's linearity stage (`arch` beside `bitWeights`); owner's A: the largest step error is bit 5's carry 31→32 (DNL −0.2071, predicted −0.2077 by the weights), bit 5 moved +0.958 mV between the long runs, 14.41 bits effective resolution (σ 279 µV RMS over a 6.06 V span), Allan at code 32 still falling at 256 s, batch-means ratio 1.48 at 91 readings, a 3rd-order polynomial explains 42 % of the INL; numpy (`ref.py arch`) within 1.1·10⁻¹³ ([notes-L13a.md](notes-L13a.md)) |
+| L13b | DAC architecture view, page: a Bits tab with the weights ± and their change between runs, major-carry steps marked on the DNL chart, the residual INL, the averaging-time chart, the polynomial INL, the hints in words | Not started |
 | L12 | Drift and reference: joint drift model over runs, a reference log by clock time (ratio or difference), an auxiliary column (temperature) | Not started |
-| L13 | DAC architecture view: bit and segment weights, major-carry steps, noise and resolution per code | Not started |
+| L11 | ADC tests: code histogram (ramp, sine), stepped input with a codes column, transition levels, missing codes | Not started |
 | | **Phase 4: polish and release** | |
 | L14 | Theory and how-to with citations; accessibility, High Contrast, keys, phone | Not started |
 | L15 | Benchmark against a Python/numpy script, Excel and MATLAB on the owner's files; full UI harness | Not started |

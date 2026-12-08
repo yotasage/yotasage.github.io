@@ -14,6 +14,7 @@
  * `error`, `cancelled`.
  */
 
+import type { ArchResult } from '../arch';
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../linearityTypes';
@@ -111,7 +112,7 @@ export type RequestType = Request['type'];
 
 // ── Replies ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The core's stages (architecture.md §3); bit weights run in `linearity`. */
+/** The core's stages (architecture.md §3); bit weights and the architecture view (L13a) run in `linearity`. */
 export const STAGES = ['read', 'group', 'select', 'steps', 'visits', 'levels', 'pairs', 'linearity'] as const;
 export type StageName = (typeof STAGES)[number];
 
@@ -178,7 +179,8 @@ export interface LogAnalysis {
   mask: Keyed<SampleMask>;
   steps: Keyed<StepsResult>;
   levels: Keyed<LevelsResult>;
-  linearity: Keyed<{ linearity: LinearityResult; bitWeights: BitWeightResult }>;
+  /** Linearity, bit weights and the architecture view (L13a: carries, resolution, Allan curves, polynomial INL, hints). */
+  linearity: Keyed<{ linearity: LinearityResult; bitWeights: BitWeightResult; arch: ArchResult }>;
 }
 
 export interface PairAnalysis {
@@ -186,7 +188,7 @@ export interface PairAnalysis {
   n: string;
   pair: Keyed<PairResult>;
   /** The pair's linearity (P, N, N on P's codes, differential, common mode) and the matched differential's bit weights. */
-  linearity: Keyed<{ linearity: PairLinearity; bitWeights: BitWeightResult | null }>;
+  linearity: Keyed<{ linearity: PairLinearity; bitWeights: BitWeightResult | null; arch: ArchResult | null }>;
 }
 
 /** Per stage in one request: results computed and taken from the cache, time, steps and the longest step. */
@@ -389,7 +391,11 @@ const anyObj: Check = (v, p) => (isObj(v) ? null : `${p}: an object expected`);
 const maskCheck: Check = (v, p) => (isObj(v) && v.starts instanceof Int32Array && v.ends instanceof Int32Array && v.starts.length === v.ends.length && typeof v.kept === 'number' ? null : `${p}: a sample mask expected`);
 const stepsCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.visits) && Array.isArray(v.edges) && isObj(v.noise) && (v.noise as Record<string, unknown>).sigma instanceof Float64Array ? null : `${p}: a steps result expected`);
 const levelsCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.levels) && Array.isArray(v.runs) && Array.isArray(v.visits) ? null : `${p}: a levels result expected`);
-const linCheck: Check = (v, p) => (isObj(v) && isObj(v.linearity) && (v.bitWeights === null || isObj(v.bitWeights)) ? null : `${p}: a linearity result expected`);
+/** The architecture view (L13a): its parts present, hints an array of keyed facts. */
+const archOk = (a: unknown): boolean => a === null || (isObj(a) && isObj(a.carries) && Array.isArray(a.carries.groups) && isObj(a.resolution) && isObj(a.poly)
+  && (a.allan === null || (isObj(a.allan) && Array.isArray(a.allan.codes)))
+  && Array.isArray(a.hints) && a.hints.every((h: unknown) => isObj(h) && typeof h.key === 'string' && h.severity === 'fact' && isObj(h.params)));
+const linCheck: Check = (v, p) => (isObj(v) && isObj(v.linearity) && (v.bitWeights === null || isObj(v.bitWeights)) ? (archOk(v.arch) ? null : `${p}.arch: an architecture view expected`) : `${p}: a linearity result expected`);
 const pairCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.pairs) && Array.isArray(v.codes) && isObj(v.clock) ? null : `${p}: a pair result expected`);
 const partInfo = obj({
   id: str(), fileName: str(), bytes: num(0), lastModified: nullable(finite), channel: str(), unit: str(), otherChannels: arr(str(), 4096), n: int(0, 2 ** 52),
