@@ -70,7 +70,7 @@ async function fields(browser, base) {
       const fs = d ? (Number(d.toneHz) / tone0) * fs0 : NaN;
       return { ok: Math.abs(fs / 50e6 - 1) < 1e-6 && n === 1, detail: `fs in use ${fs.toPrecision(6)} Hz, field "${await page.locator('#fft-fs').inputValue()}", ${n} analyses` };
     });
-    check(A, 'typing "50e6" into fs gives 50 MHz with one analysis', r.ok, r.detail, 'P29');
+    check(A, 'typing "50e6" into fs gives 50 MHz with one analysis', r.ok, r.detail);
 
     await page.locator('#fft-est').selectOption('dft');
     await idle(page, 30_000, (d) => d.estimator === 'dft');
@@ -78,7 +78,7 @@ async function fields(browser, base) {
     await retype(page, '#fft-n', '1024');
     await page.waitForTimeout(400);
     const d = await idle(page, 30_000);
-    check(A, 'selecting N and typing 1024 gives N = 1024', d && d.n === '1024', `N ${nBefore} → ${d && d.n}, field "${await page.locator('#fft-n').inputValue()}"`, 'P30');
+    check(A, 'selecting N and typing 1024 gives N = 1024', d && d.n === '1024', `N ${nBefore} → ${d && d.n}, field "${await page.locator('#fft-n').inputValue()}"`);
   } finally {
     await closeArea(A, context, page);
   }
@@ -94,7 +94,7 @@ async function keepWindow(browser, base) {
     await page.locator('input[type=file]').first().setInputFiles(wav.file);
     const d = await idle(page, 60_000, (s) => s.active.includes('tone-coh-ideal') && Number(s.full) === wav.n);
     check(A, 'opening a file (1 M-sample WAV) keeps the chosen window (Blackman-Harris)', d && d.window === 'blackman-harris',
-      d ? `window after the file: ${d.window}, ${d.full} samples` : 'the file was not analysed within 60 s', 'P22');
+      d ? `window after the file: ${d.window}, ${d.full} samples` : 'the file was not analysed within 60 s');
   } finally {
     await closeArea(A, context, page);
   }

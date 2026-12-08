@@ -96,6 +96,7 @@ export async function runCoherent(browser, base) {
     await page.locator('input[type=file]').first().setInputFiles(file);
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.active?.includes('fft-coherent-square'));
     await page.locator('#fft-fs').fill(String(FS));
+    await page.locator('#fft-fs').press('Enter');
     await page.waitForTimeout(300);
     await settled(null);
     const before = await shell();

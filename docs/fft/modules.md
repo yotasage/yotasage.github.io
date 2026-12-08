@@ -217,11 +217,14 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [export/results.ts](../../lib/fft/export/results.ts) (7.4): `exportResultsCsv`, `exportResultsJson`,
   `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
   one carries the conventions and the fired checks.
-- [state/settings.ts](../../lib/fft/state/settings.ts) (12.7): `PRESET_STORAGE_KEY` (`fft:presets`),
-  `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, `scale`, X scale, plot theme), `SavedUserPreset`,
+- [state/settings.ts](../../lib/fft/state/settings.ts) (18.5): `PRESET_STORAGE_KEY` (`fft:presets`),
+  `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit, `scale`, X scale, plot theme), `SavedUserPreset`
+  (`dropped`: the fields E38's checks reset), `parseSiNumber(text)` (D19: "50M", "50e6", "1.25 GS/s", "0,5"),
+  `sanitizePreset(raw)` (E38: the link's checks, only the preset's own fields kept; tests in settings.test.ts),
   `DEFAULT_SPECTRUM_SCALE` ('tone'), `sanitizeSpectrumScale(raw)` (links and presets; A2b-2),
   `sanitizeSetup(raw, base)`, `encodeSettingsHash`, `decodeSettingsHash`, `parseSimSetupQuery`, `buildSimSetupHref`
-  (the `/simsetup/main` bridge), `loadSavedPresets`, `saveUserPreset`, `deleteUserPreset`. P25, P27.
+  (the `/simsetup/main` bridge), `loadSavedPresets` (every entry through `sanitizePreset`), `saveUserPreset`,
+  `deleteUserPreset`. P25, P27.
 - [worker/client.ts](../../lib/fft/worker/client.ts) (8.3): the page's side of the worker: `AnalysisProgress`,
   `WORKER_DATASETS` (3 held), `HandoffReceiver`, `runAnalysisAsync(dataset, signal, setup, onProgress)` (on the page
   when `setup.n < 8192`, E35; each dataset posted once, then named by key, sent again on `NOT_HELD`),
@@ -234,27 +237,34 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 
 ## components/Fft/ — the page (React)
 
-- [FftTool.tsx](../../components/Fft/FftTool.tsx) (25.0): the tool's state and layout: `FftWorkspaceId`
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (30.3): the tool's state and layout: `FftWorkspaceId`
   (`analyzer` | `compare` | `examples` | `theory`), `FftToolProps`, default `FftTool({ workspace,
   onWorkspaceChange, wideView, references })`. Holds datasets, active id, signal, setup, plot toggles (`plotTheme`,
-  Y unit, X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the first analysis in a
+  Y unit, `scale` (D6; in the link and saved setups), X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the first analysis in a
   `useState` initialiser (P31), the analysis effect through `runAnalysisAsync` (lines 245–274), `activateDataset`
-  (resets the setup: P22), file reading (`readUnits`: `pairFiles`, then `openUnit` per read with `fftWaits`; a failed
+  through `carrySetup` (D18: the fields the visitor chose, `ownedRef`, are kept; fs and N follow the data as
+  `followed` chips with `restoreOwn`; `changeSetup` marks the Setup panel's changes), a loaded saved setup's
+  `presetNote` (E38), file reading (`readUnits`: `pairFiles`, then `openUnit` per read with `fftWaits`; a failed
   read keeps a `retry` with the fix; paste through `openText`), the plotter handoff (URL id from IndexedDB, then the
   channel; `listenInWorker`, `adoptDataset`, the `received` banner), Compare's `useMemo` analyses on the page (lines
   443–451, P32), presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
   `data-df`, `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`,
   `data-sends` for the harnesses (the plotter's sendfft and realfiles areas read them: keep or update together).
-- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (20.3): fs, N, Start, snap to integer cycles, "Coherent
+- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (26.7): fs, N, Start, snap to integer cycles, "Coherent
   setup…", estimator, window and its parameter, full scale, band, interleaving, two-tone, resampling, conventions, the
-  `/simsetup/main` link: `SetupPanelProps`, default `SetupPanel`. Number fields commit per keystroke (P29, P30).
+  `/simsetup/main` link: `FollowedValue`, `SetupPanelProps` (`followed`, `onUseOwn`, `presetNote`), default
+  `SetupPanel`. Every number field is a `NumField` (D19: a draft committed on Enter, Tab, blur or − + and the arrow
+  keys; `parseSiNumber`; a bad value's message with its limit, the last good value kept; E39's cut notes under N,
+  Welch segments, band and CZT f1/f2), the fs and N chips (`fft-chip-fs`, `fft-chip-n`) and the preset note
+  (`fft-preset-note`).
 - [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (14.5): drop zone (formats line `fft.data.formats`), file picker
   (`multiple`, `OPEN_ACCEPT`, `data-testid="fft-file-input"`), paste, starter waveforms, the loaded datasets with the
   active one's read notes (`fft-read-note`), each failed read (`fft-read-error` with `data-key`, `data-line`,
   `data-column`, the fixes as `button[data-fix]`; A3, P23), signal mode, columns, gain and offset: `ReadProblemView`,
   `DataPanelProps`, default `DataPanel`.
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (18.4): the KPI strip, the plot tabs, the toolbar (Y unit, X
-  scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (19.4): the KPI strip, the plot tabs, the toolbar (Y unit, the
+  scale switch "Tone level / Power per bin" beside it, hidden for ASD and NSD (D6, `fft-scale`; the axis words through
+  `t`), X scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
   Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
   `max(320, min(540, w·0.62))`: P10), the hover readout (React state per move: P14), the figure export row:
   `WindowViewId`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
@@ -264,7 +274,7 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   `ResultsAndChecksProps`, default `ResultsAndChecks`.
 - [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (23.0, BL227): the "Coherent setup…" panel (opened
   beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
-  preview, Cancel restores): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids
+  preview, Cancel restores; the search gets `setup.bits`, E18): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids
   `fft-coherent`, `fft-coh-*`.
 - [CompareWorkspace.tsx](../../components/Fft/CompareWorkspace.tsx) (7.1): overlaid spectra, the side-by-side table,
   batch export, "+ preset" chips: `CompareWorkspaceProps`, default `CompareWorkspace`.

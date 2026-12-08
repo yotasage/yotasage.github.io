@@ -1,7 +1,7 @@
 // Headline KPI strip + interactive Matplotlib-look plot stage + figure export bar.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, YAxisUnit } from '../../lib/fft/types';
+import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
 import type { BibEntry } from '../../lib/bibtex';
 import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import {
@@ -30,6 +30,9 @@ export interface PlotStageProps {
   result: AnalysisResult;
   plotTab: PlotTabId;
   yUnit: YAxisUnit;
+  /** D6: dBFS, dBV and dBm as tone level or power per bin (ASD and NSD are always density). */
+  scale: SpectrumScale;
+  onChangeScale: (s: SpectrumScale) => void;
   xScale: 'linear' | 'log';
   plotTheme: PlotThemeId;
   showMarkers: boolean;
@@ -73,6 +76,8 @@ export default function PlotStage({
   result,
   plotTab,
   yUnit,
+  scale,
+  onChangeScale,
   xScale,
   plotTheme,
   showMarkers,
@@ -128,6 +133,8 @@ export default function PlotStage({
     () =>
       buildPlotSpec(result, plotTab, {
         yUnit,
+        scale,
+        words: t,
         xScale,
         themeId: plotTheme,
         showMarkers,
@@ -138,7 +145,7 @@ export default function PlotStage({
         windowed,
         windowAtF0,
       }),
-    [result, plotTab, yUnit, xScale, plotTheme, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0],
+    [result, plotTab, yUnit, scale, t, xScale, plotTheme, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0],
   );
 
   const layout = useMemo(() => layoutPlot(spec, canvasW, canvasH), [spec, canvasW, canvasH]);
@@ -300,6 +307,20 @@ export default function PlotStage({
                   <option value="nsd">NSD (dBFS/Hz)</option>
                   <option value="asd">ASD (dB/√Hz)</option>
                 </select>
+                {yUnit !== 'asd' && yUnit !== 'nsd' && (
+                  <select
+                    aria-label={t('fft.plot.scale')}
+                    title={t('fft.plot.scaleTitle')}
+                    className={styles.select}
+                    style={{ width: 'auto' }}
+                    value={scale}
+                    data-testid="fft-scale"
+                    onChange={(e) => onChangeScale(e.target.value === 'noise' ? 'noise' : 'tone')}
+                  >
+                    <option value="tone">{t('fft.plot.scaleTone')}</option>
+                    <option value="noise">{t('fft.plot.scaleNoise')}</option>
+                  </select>
+                )}
                 <select
                   aria-label={t('fft.plot.xScale')}
                   className={styles.select}

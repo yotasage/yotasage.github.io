@@ -76,6 +76,7 @@ export async function typeField(s, sel, value, what) {
   await clickCounted(s, loc, what);
   s.act('type', `${what}: "${value}"`);
   await loc.fill(String(value));
+  await loc.press('Enter'); // D19 (A4a): a field commits on Enter, Tab or blur
 }
 
 /** The drop zone (click to browse) and the file dialog: two actions; timed until the file is the active, analysed dataset. */

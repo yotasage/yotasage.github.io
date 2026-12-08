@@ -728,3 +728,79 @@
     animation: none;
   }
 }
+
+/* A4a (D19, D18): number fields with a draft, their messages and step buttons, and the fs and N chips. */
+.numWrap {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+}
+
+.numWrap .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stepBtn {
+  flex: 0 0 auto;
+  width: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+  color: var(--ds-ink-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.stepBtn:hover {
+  color: var(--ds-ink);
+  border-color: var(--ds-accent);
+}
+
+.inputBad {
+  border-color: var(--ds-bad, #dc2626);
+}
+
+.fieldMsg,
+.fieldNote {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.fieldMsg {
+  color: var(--ds-bad, #b91c1c);
+}
+
+.fieldNote {
+  color: var(--ds-warn, #b45309);
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  color: var(--ds-ink-muted);
+}
+
+.chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-border);
+  background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface));
+  white-space: nowrap;
+}
+
+.chipBtn {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-accent);
+  background: transparent;
+  color: var(--ds-accent);
+  font-size: 0.66rem;
+  cursor: pointer;
+  white-space: nowrap;
+}

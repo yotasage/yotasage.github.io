@@ -1,12 +1,24 @@
 // Analysis Setup Panel: fs, N, snap-to-cycles, estimator, windows, full scale,
 // band, interleaving, two-tone, resampling, conventions, and /simsetup/main bridge.
+// A4a (D19): every number field keeps a draft and commits on Enter, Tab, blur or a step button (one analysis per
+// commit, none while typing); SI prefixes and exponents parse; a bad value says why and keeps the last good one;
+// a value the engine cuts says so under its field (E39). D18: fs and N that followed the data show as chips.
 import Link from 'next/link';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, EstimatorKind, Setup, WindowKind } from '../../lib/fft/types';
 import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
-import { buildSimSetupHref } from '../../lib/fft/state/settings';
-import { formatSi } from '../../lib/fft/metrics/analyze';
+import { welchLayout } from '../../lib/dsp/welch';
+import { CHEBYSHEV_DB, FFT_N, GAUSSIAN_SIGMA, KAISER_BETA, TUKEY_ALPHA, WELCH_SEGMENTS } from '../../lib/dsp/limits';
+import { buildSimSetupHref, parseSiNumber } from '../../lib/fft/state/settings';
+import { formatSi, MAX_FFT_N } from '../../lib/fft/metrics/analyze';
+import { plannedLength } from '../../lib/fft/metrics/record';
 import styles from '../../styles/Fft.module.css';
+
+/** D18: a value the data set (fs, N) and the visitor's own one before it, for the chip's way back. */
+export interface FollowedValue {
+  own: number;
+}
 
 export interface SetupPanelProps {
   setup: Setup;
@@ -16,7 +28,155 @@ export interface SetupPanelProps {
   onSnapIntegerCycles: () => void;
   /** Opens the "Coherent setup…" panel (BL227). */
   onOpenCoherent?: () => void;
+  /** D18: fs and N that followed the opened data, with the visitor's own value to go back to. */
+  followed?: { fs?: FollowedValue; n?: FollowedValue };
+  onUseOwn?: (key: 'fs' | 'n') => void;
+  /** E38: what a loaded saved setup could not use. */
+  presetNote?: string | null;
+  onDismissPresetNote?: () => void;
 }
+
+/** A number as the field shows it when not being edited: plain digits the parser and Number() both read. */
+function plain(v: number | null): string {
+  if (v === null || !Number.isFinite(v)) return '';
+  return String(Number(v.toPrecision(12)));
+}
+
+/** A number in a message: grouped digits for integers, six significant digits otherwise. */
+function shown(v: number): string {
+  if (Number.isInteger(v) && Math.abs(v) < 1e15) return v.toLocaleString('en-US').replace(/,/g, ' ');
+  return String(Number(v.toPrecision(6)));
+}
+
+interface NumFieldProps {
+  id: string;
+  value: number | null;
+  onCommit: (v: number | null) => void;
+  /** Inclusive limits; `above` is an exclusive lower one (> 0). */
+  min?: number;
+  max?: number;
+  above?: number;
+  integer?: boolean;
+  allowEmpty?: boolean;
+  placeholder?: string;
+  /** Step buttons and arrow keys: the next value from `v` in direction `dir`. */
+  step?: (v: number, dir: 1 | -1) => number;
+  /** A further check of a parsed value: the message, or null when it is fine. */
+  check?: (v: number) => string | null;
+  /** E39: what the engine does with the value in use, said under the field. */
+  note?: string | null;
+}
+
+function NumField({ id, value, onCommit, min, max, above, integer, allowEmpty, placeholder, step, check, note }: NumFieldProps) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // A value set from elsewhere (a dataset, a preset, the Coherent setup) ends any draft and its message.
+  useEffect(() => {
+    setDraft(null);
+    setError(null);
+  }, [value]);
+
+  const kept = value === null ? '—' : shown(value);
+  const fail = (msg: string) => setError(msg);
+  const apply = (v: number | null) => {
+    setError(null);
+    setDraft(null);
+    if (v !== value) onCommit(v);
+  };
+  const validate = (v: number): string | null => {
+    const lo = min ?? -Infinity;
+    const hi = max ?? Infinity;
+    if (v < lo || v > hi) {
+      if (Number.isFinite(hi) && Number.isFinite(lo)) return t('fft.field.range', { min: shown(lo), max: shown(hi), value: kept });
+      return v > hi ? t('fft.field.max', { max: shown(hi), value: kept }) : t('fft.field.min', { min: shown(lo), value: kept });
+    }
+    if (above !== undefined && !(v > above)) return t('fft.field.above', { min: shown(above), value: kept });
+    return check ? check(v) : null;
+  };
+  const commit = (text: string) => {
+    if (text.trim() === '') {
+      if (allowEmpty) apply(null);
+      else fail(t('fft.field.empty', { value: kept }));
+      return;
+    }
+    let v = parseSiNumber(text);
+    if (v === null) {
+      fail(t('fft.field.invalid', { text: text.trim().slice(0, 24), value: kept }));
+      return;
+    }
+    if (integer) v = Math.round(v);
+    const msg = validate(v);
+    if (msg) fail(msg);
+    else apply(v);
+  };
+  const stepBy = (dir: 1 | -1) => {
+    if (!step) return;
+    const from = draft !== null ? (parseSiNumber(draft) ?? value) : value;
+    let v = step(from ?? min ?? 0, dir);
+    if (integer) v = Math.round(v);
+    v = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+    if (above !== undefined && !(v > above)) return;
+    if (!check || !check(v)) apply(v);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (draft !== null) commit(draft);
+    } else if (e.key === 'Escape') {
+      if (draft !== null || error) e.stopPropagation();
+      setDraft(null);
+      setError(null);
+    } else if (step && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      stepBy(e.key === 'ArrowUp' ? 1 : -1);
+    }
+  };
+  const input = (
+    <input
+      id={id}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      spellCheck={false}
+      className={`${styles.input} ${error ? styles.inputBad : ''}`}
+      placeholder={placeholder}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error || note ? `${id}-msg` : undefined}
+      value={draft ?? plain(value)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null) commit(draft);
+      }}
+      onKeyDown={onKeyDown}
+    />
+  );
+  return (
+    <>
+      {step && integer ? (
+        <div className={styles.numWrap}>
+          <button type="button" className={styles.stepBtn} aria-label={t('fft.field.smaller')} onClick={() => stepBy(-1)} tabIndex={-1}>
+            −
+          </button>
+          {input}
+          <button type="button" className={styles.stepBtn} aria-label={t('fft.field.larger')} onClick={() => stepBy(1)} tabIndex={-1}>
+            +
+          </button>
+        </div>
+      ) : (
+        input
+      )}
+      {(error || note) && (
+        <span id={`${id}-msg`} className={error ? styles.fieldMsg : styles.fieldNote} role={error ? 'alert' : undefined}>
+          {error ?? note}
+        </span>
+      )}
+    </>
+  );
+}
+
+const by1 = (v: number, dir: 1 | -1) => v + dir;
+const byPow2 = (v: number, dir: 1 | -1) => (dir > 0 ? Math.max(16, 2 ** Math.floor(Math.log2(v) + 1)) : 2 ** Math.ceil(Math.log2(v) - 1));
 
 export default function SetupPanel({
   setup,
@@ -25,6 +185,10 @@ export default function SetupPanel({
   onChange,
   onSnapIntegerCycles,
   onOpenCoherent,
+  followed,
+  onUseOwn,
+  presetNote,
+  onDismissPresetNote,
 }: SetupPanelProps) {
   const { t } = useI18n();
 
@@ -37,6 +201,38 @@ export default function SetupPanel({
   const simHref = buildSimSetupHref(setup.fs, result?.tone.refinedFreqHz ?? setup.f0Hint, setup.n);
   const needsResample = result?.timeGrid.kind === 'nonuniform' || result?.timeGrid.kind === 'gaps';
 
+  // E39: what the engine does with the values in use, said under their fields.
+  const nyq = setup.fs / 2;
+  const nyqText = formatSi(nyq, 'Hz', 4);
+  const nUsed = plannedLength(maxRows, setup);
+  const rowsLeft = maxRows - Math.max(0, Math.floor(setup.start));
+  const nNote =
+    nUsed < setup.n
+      ? setup.estimator !== 'welch' && nUsed === MAX_FFT_N && rowsLeft > MAX_FFT_N
+        ? t('fft.field.cutFft', { max: shown(MAX_FFT_N), used: shown(nUsed) })
+        : t('fft.field.cutRecord', { used: shown(nUsed) })
+      : null;
+  const welch = setup.estimator === 'welch' ? welchLayout(nUsed, setup.welchSegments, setup.welchOverlap) : null;
+  const segNote =
+    welch && welch.count < setup.welchSegments ? t('fft.field.cutSegments', { count: welch.count, len: shown(welch.segLen) }) : null;
+  const pastNyq = (v: number | null, key: 'fft.field.cutNyquist' | 'fft.field.cutCzt') =>
+    v !== null && v > nyq ? t(key, { nyq: nyqText }) : null;
+  const bandLo = setup.band ? setup.band[0] : null;
+  const bandHi = setup.band ? setup.band[1] : null;
+
+  const chip = (key: 'fs' | 'n', label: string, own: string) => (
+    <div className={styles.chipRow}>
+      <span className={styles.chip} data-testid={`fft-chip-${key}`}>
+        {label}
+      </span>
+      {onUseOwn && (
+        <button type="button" className={styles.chipBtn} title={t('fft.chip.useTitle')} onClick={() => onUseOwn(key)}>
+          {t('fft.chip.use', { value: own })}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <section className={styles.card} aria-label={t('fft.setup.title')}>
       <div className={styles.cardHeader}>
@@ -47,6 +243,17 @@ export default function SetupPanel({
           </span>
         )}
       </div>
+
+      {presetNote && (
+        <div className={styles.noticeBanner} role="status" data-testid="fft-preset-note">
+          {presetNote}{' '}
+          {onDismissPresetNote && (
+            <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={onDismissPresetNote}>
+              {t('fft.preset.dismiss')}
+            </button>
+          )}
+        </div>
+      )}
 
       {needsResample && result?.resample && (
         <div className={styles.noticeBanner}>
@@ -61,18 +268,8 @@ export default function SetupPanel({
           <label className={styles.label} htmlFor="fft-fs">
             {t('fft.setup.fs')}
           </label>
-          <input
-            id="fft-fs"
-            type="number"
-            step="any"
-            min="1e-6"
-            className={styles.input}
-            value={setup.fs}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v) && v > 0) patch({ fs: v });
-            }}
-          />
+          <NumField id="fft-fs" value={setup.fs} above={0} max={1e15} onCommit={(v) => v !== null && patch({ fs: v })} />
+          {followed?.fs && chip('fs', t('fft.chip.fs'), formatSi(followed.fs.own, 'Hz', 6).replace(/(\.\d*?)0+(?=\D*$)/, '$1').replace(/\.(?=\D*$)/, ''))}
         </div>
 
         <div className={styles.formRow}>
@@ -91,35 +288,31 @@ export default function SetupPanel({
               </button>
             )}
           </div>
-          <input
+          <NumField
             id="fft-n"
-            type="number"
-            min={16}
-            max={Math.max(16, maxRows)}
-            className={styles.input}
             value={setup.n}
-            onChange={(e) => {
-              const v = Math.floor(Number(e.target.value));
-              if (Number.isFinite(v) && v >= 16) patch({ n: Math.min(maxRows, v) });
-            }}
+            integer
+            min={FFT_N.min}
+            max={Math.max(FFT_N.min, maxRows)}
+            step={byPow2}
+            note={nNote}
+            onCommit={(v) => v !== null && patch({ n: v })}
           />
+          {followed?.n && chip('n', t('fft.chip.n'), shown(followed.n.own))}
         </div>
 
         <div className={styles.formRow}>
           <label className={styles.label} htmlFor="fft-start">
             {t('fft.setup.start')}
           </label>
-          <input
+          <NumField
             id="fft-start"
-            type="number"
-            min={0}
-            max={Math.max(0, maxRows - 16)}
-            className={styles.input}
             value={setup.start}
-            onChange={(e) => {
-              const v = Math.max(0, Math.floor(Number(e.target.value)));
-              if (Number.isFinite(v)) patch({ start: v });
-            }}
+            integer
+            min={0}
+            max={Math.max(0, maxRows - FFT_N.min)}
+            step={by1}
+            onCommit={(v) => v !== null && patch({ start: v })}
           />
         </div>
 
@@ -180,8 +373,8 @@ export default function SetupPanel({
             <input
               id="fft-kaiser-beta"
               type="range"
-              min={0}
-              max={20}
+              min={KAISER_BETA.min}
+              max={KAISER_BETA.max}
               step={0.5}
               value={setup.windowParams.kaiserBeta}
               onChange={(e) => patchWin({ kaiserBeta: Number(e.target.value) })}
@@ -198,8 +391,8 @@ export default function SetupPanel({
             <input
               id="fft-cheb-db"
               type="range"
-              min={50}
-              max={150}
+              min={CHEBYSHEV_DB.min}
+              max={CHEBYSHEV_DB.max}
               step={5}
               value={setup.windowParams.chebyshevDb}
               onChange={(e) => patchWin({ chebyshevDb: Number(e.target.value) })}
@@ -216,8 +409,8 @@ export default function SetupPanel({
             <input
               id="fft-gauss-sigma"
               type="range"
-              min={0.15}
-              max={0.6}
+              min={GAUSSIAN_SIGMA.min}
+              max={GAUSSIAN_SIGMA.max}
               step={0.05}
               value={setup.windowParams.gaussianSigma}
               onChange={(e) => patchWin({ gaussianSigma: Number(e.target.value) })}
@@ -234,8 +427,8 @@ export default function SetupPanel({
             <input
               id="fft-tukey-alpha"
               type="range"
-              min={0}
-              max={1}
+              min={TUKEY_ALPHA.min}
+              max={TUKEY_ALPHA.max}
               step={0.05}
               value={setup.windowParams.tukeyAlpha}
               onChange={(e) => patchWin({ tukeyAlpha: Number(e.target.value) })}
@@ -249,14 +442,15 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-w-seg">
                 {t('fft.setup.welchSegments')}
               </label>
-              <input
+              <NumField
                 id="fft-w-seg"
-                type="number"
-                min={2}
-                max={64}
-                className={styles.input}
                 value={setup.welchSegments}
-                onChange={(e) => patch({ welchSegments: Math.max(2, Number(e.target.value) || 4) })}
+                integer
+                min={WELCH_SEGMENTS.min}
+                max={WELCH_SEGMENTS.max}
+                step={by1}
+                note={segNote}
+                onCommit={(v) => v !== null && patch({ welchSegments: v })}
               />
             </div>
             <div className={styles.formRow}>
@@ -284,32 +478,28 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-czt-f1">
                 CZT f1 (Hz)
               </label>
-              <input
+              <NumField
                 id="fft-czt-f1"
-                type="number"
-                step="any"
-                className={styles.input}
+                value={setup.cztF1}
+                allowEmpty
+                min={0}
                 placeholder="Auto"
-                value={setup.cztF1 ?? ''}
-                onChange={(e) =>
-                  patch({ cztF1: e.target.value === '' ? null : Number(e.target.value) })
-                }
+                note={pastNyq(setup.cztF1, 'fft.field.cutCzt')}
+                onCommit={(v) => patch({ cztF1: v })}
               />
             </div>
             <div className={styles.formRow}>
               <label className={styles.label} htmlFor="fft-czt-f2">
                 CZT f2 (Hz)
               </label>
-              <input
+              <NumField
                 id="fft-czt-f2"
-                type="number"
-                step="any"
-                className={styles.input}
+                value={setup.cztF2}
+                allowEmpty
+                min={0}
                 placeholder="Auto"
-                value={setup.cztF2 ?? ''}
-                onChange={(e) =>
-                  patch({ cztF2: e.target.value === '' ? null : Number(e.target.value) })
-                }
+                note={pastNyq(setup.cztF2, 'fft.field.cutCzt')}
+                onCommit={(v) => patch({ cztF2: v })}
               />
             </div>
           </>
@@ -319,24 +509,13 @@ export default function SetupPanel({
           <label className={styles.label} htmlFor="fft-fs-scale">
             {t('fft.setup.fullScale')}
           </label>
-          <input
+          <NumField
             id="fft-fs-scale"
-            type="number"
-            step="any"
-            min="0"
-            className={styles.input}
+            value={setup.fullScale}
+            allowEmpty
+            above={0}
             placeholder="None"
-            value={setup.fullScale ?? ''}
-            onChange={(e) =>
-              patch({
-                fullScale:
-                  e.target.value === ''
-                    ? null
-                    : Number(e.target.value) > 0
-                      ? Number(e.target.value)
-                      : null,
-              })
-            }
+            onCommit={(v) => patch({ fullScale: v })}
           />
         </div>
 
@@ -344,22 +523,16 @@ export default function SetupPanel({
           <label className={styles.label} htmlFor="fft-bits">
             {t('fft.setup.bits')}
           </label>
-          <input
+          <NumField
             id="fft-bits"
-            type="number"
+            value={setup.bits}
+            allowEmpty
+            integer
             min={1}
             max={32}
-            className={styles.input}
+            step={by1}
             placeholder="e.g. 12"
-            value={setup.bits ?? ''}
-            onChange={(e) =>
-              patch({
-                bits:
-                  e.target.value === ''
-                    ? null
-                    : Math.min(32, Math.max(1, Math.round(Number(e.target.value)))),
-              })
-            }
+            onCommit={(v) => patch({ bits: v })}
           />
         </div>
 
@@ -367,22 +540,18 @@ export default function SetupPanel({
           <label className={styles.label} htmlFor="fft-band-lo">
             Band f1 (Hz)
           </label>
-          <input
+          <NumField
             id="fft-band-lo"
-            type="number"
-            step="any"
+            value={bandLo}
+            allowEmpty
             min={0}
-            className={styles.input}
+            max={nyq}
             placeholder="0"
-            value={setup.band ? setup.band[0] : ''}
-            onChange={(e) => {
-              if (e.target.value === '' && (!setup.band || setup.band[1] >= setup.fs / 2)) {
-                patch({ band: null });
-              } else {
-                const f1 = Math.max(0, Number(e.target.value) || 0);
-                const f2 = setup.band ? Math.max(f1 + 1, setup.band[1]) : setup.fs / 2;
-                patch({ band: [f1, f2] });
-              }
+            check={(v) => (bandHi !== null && v >= bandHi ? t('fft.field.bandBelow', { f2: formatSi(bandHi, 'Hz', 4), value: bandLo === null ? '0' : shown(bandLo) }) : null)}
+            note={pastNyq(bandLo, 'fft.field.cutNyquist')}
+            onCommit={(v) => {
+              if (v === null || v === 0) patch({ band: bandHi === null || bandHi >= nyq ? null : [0, bandHi] });
+              else patch({ band: [v, bandHi ?? nyq] });
             }}
           />
         </div>
@@ -391,22 +560,18 @@ export default function SetupPanel({
           <label className={styles.label} htmlFor="fft-band-hi">
             Band f2 (Hz)
           </label>
-          <input
+          <NumField
             id="fft-band-hi"
-            type="number"
-            step="any"
-            min={0}
-            className={styles.input}
+            value={bandHi}
+            allowEmpty
+            above={0}
+            max={nyq}
             placeholder={t('fft.setup.bandFull')}
-            value={setup.band ? setup.band[1] : ''}
-            onChange={(e) => {
-              if (e.target.value === '') {
-                patch({ band: null });
-              } else {
-                const f2 = Math.min(setup.fs / 2, Math.max(1, Number(e.target.value) || setup.fs / 2));
-                const f1 = setup.band ? Math.min(setup.band[0], f2) : 0;
-                patch({ band: [f1, f2] });
-              }
+            check={(v) => (bandLo !== null && v <= bandLo ? t('fft.field.bandAbove', { f1: formatSi(bandLo, 'Hz', 4), value: bandHi === null ? '—' : shown(bandHi) }) : null)}
+            note={pastNyq(bandHi, 'fft.field.cutNyquist')}
+            onCommit={(v) => {
+              if (v === null) patch({ band: bandLo !== null && bandLo > 0 ? [bandLo, nyq] : null });
+              else patch({ band: [bandLo ?? 0, v] });
             }}
           />
         </div>
@@ -437,16 +602,14 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-harm-count">
                 {t('fft.setup.harmonics')}
               </label>
-              <input
+              <NumField
                 id="fft-harm-count"
-                type="number"
+                value={setup.conventions.harmonicsCount}
+                integer
                 min={2}
                 max={50}
-                className={styles.input}
-                value={setup.conventions.harmonicsCount}
-                onChange={(e) =>
-                  patchConv({ harmonicsCount: Math.min(50, Math.max(2, Number(e.target.value) || 10)) })
-                }
+                step={by1}
+                onCommit={(v) => v !== null && patchConv({ harmonicsCount: v })}
               />
             </div>
 
@@ -454,16 +617,14 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-interleave">
                 {t('fft.setup.interleave')}
               </label>
-              <input
+              <NumField
                 id="fft-interleave"
-                type="number"
+                value={setup.interleaveChannels}
+                integer
                 min={1}
                 max={64}
-                className={styles.input}
-                value={setup.interleaveChannels}
-                onChange={(e) =>
-                  patch({ interleaveChannels: Math.min(64, Math.max(1, Number(e.target.value) || 1)) })
-                }
+                step={by1}
+                onCommit={(v) => v !== null && patch({ interleaveChannels: v })}
               />
             </div>
 
@@ -471,17 +632,12 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-in-gain">
                 {t('fft.setup.inputGain')}
               </label>
-              <input
+              <NumField
                 id="fft-in-gain"
-                type="number"
-                step="any"
-                min="1e-6"
-                className={styles.input}
                 value={setup.inputGain}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v > 0) patch({ inputGain: v });
-                }}
+                min={1e-9}
+                max={1e9}
+                onCommit={(v) => v !== null && patch({ inputGain: v })}
               />
             </div>
 
@@ -489,24 +645,13 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-power">
                 {t('fft.setup.powerWatts')}
               </label>
-              <input
+              <NumField
                 id="fft-power"
-                type="number"
-                step="any"
-                min="0"
-                className={styles.input}
+                value={setup.powerWatts}
+                allowEmpty
+                above={0}
                 placeholder="e.g. 0.001"
-                value={setup.powerWatts ?? ''}
-                onChange={(e) =>
-                  patch({
-                    powerWatts:
-                      e.target.value === ''
-                        ? null
-                        : Number(e.target.value) > 0
-                          ? Number(e.target.value)
-                          : null,
-                  })
-                }
+                onCommit={(v) => patch({ powerWatts: v })}
               />
             </div>
 
@@ -514,17 +659,12 @@ export default function SetupPanel({
               <label className={styles.label} htmlFor="fft-zref">
                 {t('fft.setup.convImpedance')}
               </label>
-              <input
+              <NumField
                 id="fft-zref"
-                type="number"
-                step="any"
-                min={1}
-                className={styles.input}
                 value={setup.conventions.refImpedanceOhm}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v > 0) patchConv({ refImpedanceOhm: v });
-                }}
+                min={1}
+                max={1e6}
+                onCommit={(v) => v !== null && patchConv({ refImpedanceOhm: v })}
               />
             </div>
           </div>

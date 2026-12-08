@@ -74,6 +74,7 @@ async function choose(page, sel, value) {
 }
 async function type(page, sel, value) {
   await page.locator(sel).fill(String(value));
+  await page.locator(sel).press('Enter'); // D19: a field commits on Enter, Tab or blur
   await page.waitForTimeout(150);
   await settle(page);
 }

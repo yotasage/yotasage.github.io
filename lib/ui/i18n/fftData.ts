@@ -1,6 +1,7 @@
 // A3: the FFT tool's words for opening files and pasted text (lib/fft/data/open.ts, components/Fft/DataPanel.tsx),
 // English and Norwegian together: the formats line, a failed read with its line, column and fixes, the notes of a
-// read, and the resampling checks C14 and C15.
+// read, and the resampling checks C14 and C15; since A4a also the Setup panel's fields, chips and notes and the plot's
+// scale switch.
 export const en = {
   'fft.data.formats': 'Drop files or click to browse: CSV and text, WAV, .npy and .npz, SPICE .raw (LTspice, ngspice), JSON, scope files (Rohde & Schwarz RTB pairs, Keysight, Rigol, Tektronix, LeCroy), MATLAB, HDF5, TDMS, Parquet and more. Several at once; a header and its data file are read together.',
   'fft.data.pasted': 'Pasted',
@@ -33,6 +34,33 @@ export const en = {
   'fft.data.note.skipped': '{count} unreadable lines were skipped (the first is line {line}).',
   'fft.checks.C14': 'The resampled record was cut to {kept} of {wanted} samples at {fs} to stay within the memory budget; a lower resampling rate keeps all of it.',
   'fft.checks.C15': 'Before resampling to {fs}, a low-pass filter ({taps} taps) kept 0 to {pass} and took {atten} dB off from {stop} up, so nothing above the new Nyquist frequency folds into the spectrum.',
+  // A4a: the Setup panel's number fields (D19, E39), the fs and N chips (D18), a saved setup's dropped fields (E38)
+  // and the plot's scale switch (D6).
+  'fft.field.invalid': '"{text}" is not a number; {value} is still used.',
+  'fft.field.range': 'Between {min} and {max}; {value} is still used.',
+  'fft.field.min': 'At least {min}; {value} is still used.',
+  'fft.field.max': 'At most {max}; {value} is still used.',
+  'fft.field.above': 'Above {min}; {value} is still used.',
+  'fft.field.bandBelow': 'Below f2 ({f2}); {value} is still used.',
+  'fft.field.bandAbove': 'Above f1 ({f1}); {value} is still used.',
+  'fft.field.empty': 'Needs a value; {value} is still used.',
+  'fft.field.smaller': 'Smaller',
+  'fft.field.larger': 'Larger',
+  'fft.field.cutFft': 'One FFT takes at most {max} points: {used} are used.',
+  'fft.field.cutRecord': 'The record holds {used} samples from Start on: they are used.',
+  'fft.field.cutSegments': 'Only {count} segments of {len} samples fit in N; {count} are used.',
+  'fft.field.cutNyquist': 'Above fs/2 ({nyq}): the analysis stops at fs/2.',
+  'fft.field.cutCzt': 'Above fs/2 ({nyq}): the zoom is cut there (C13).',
+  'fft.chip.fs': 'fs from the file',
+  'fft.chip.n': 'N fitted to the record',
+  'fft.chip.use': 'Use {value}',
+  'fft.chip.useTitle': 'Back to the value you chose before this dataset was opened',
+  'fft.preset.dropped': 'Saved setup "{name}": {fields} could not be used as stored and were reset or limited.',
+  'fft.preset.dismiss': 'Dismiss',
+  'fft.plot.scale': 'Scale',
+  'fft.plot.scaleTone': 'Tone level',
+  'fft.plot.scaleNoise': 'Power per bin',
+  'fft.plot.scaleTitle': 'Tone level: a tone’s peak reads its level with every window. Power per bin: noise-calibrated, the floor reads per bin.',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -67,4 +95,29 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.data.note.skipped': '{count} linjer som ikke kunne leses ble hoppet over (den første er linje {line}).',
   'fft.checks.C14': 'Det resamplede opptaket ble kuttet til {kept} av {wanted} punkter ved {fs} for å holde seg innenfor minnebudsjettet; en lavere resamplingsrate beholder hele.',
   'fft.checks.C15': 'Før resampling til {fs} slapp et lavpassfilter ({taps} koeffisienter) gjennom 0 til {pass} og dempet {atten} dB fra {stop} og opp, så ingenting over den nye Nyquist-frekvensen foldes inn i spekteret.',
+  'fft.field.invalid': '«{text}» er ikke et tall; {value} brukes fortsatt.',
+  'fft.field.range': 'Mellom {min} og {max}; {value} brukes fortsatt.',
+  'fft.field.min': 'Minst {min}; {value} brukes fortsatt.',
+  'fft.field.max': 'Høyst {max}; {value} brukes fortsatt.',
+  'fft.field.above': 'Over {min}; {value} brukes fortsatt.',
+  'fft.field.bandBelow': 'Under f2 ({f2}); {value} brukes fortsatt.',
+  'fft.field.bandAbove': 'Over f1 ({f1}); {value} brukes fortsatt.',
+  'fft.field.empty': 'Trenger en verdi; {value} brukes fortsatt.',
+  'fft.field.smaller': 'Mindre',
+  'fft.field.larger': 'Større',
+  'fft.field.cutFft': 'Én FFT tar høyst {max} punkter: {used} brukes.',
+  'fft.field.cutRecord': 'Opptaket har {used} punkter fra Start: de brukes.',
+  'fft.field.cutSegments': 'Bare {count} segmenter på {len} punkter får plass i N; {count} brukes.',
+  'fft.field.cutNyquist': 'Over fs/2 ({nyq}): analysen stopper ved fs/2.',
+  'fft.field.cutCzt': 'Over fs/2 ({nyq}): zoomen kuttes der (C13).',
+  'fft.chip.fs': 'fs fra filen',
+  'fft.chip.n': 'N tilpasset opptaket',
+  'fft.chip.use': 'Bruk {value}',
+  'fft.chip.useTitle': 'Tilbake til verdien du valgte før dette datasettet ble åpnet',
+  'fft.preset.dropped': 'Lagret oppsett «{name}»: {fields} kunne ikke brukes slik de var lagret og ble tilbakestilt eller begrenset.',
+  'fft.preset.dismiss': 'Lukk',
+  'fft.plot.scale': 'Skala',
+  'fft.plot.scaleTone': 'Tonenivå',
+  'fft.plot.scaleNoise': 'Effekt per bin',
+  'fft.plot.scaleTitle': 'Tonenivå: toppen til en tone viser nivået med alle vinduer. Effekt per bin: støykalibrert, gulvet leses per bin.',
 };

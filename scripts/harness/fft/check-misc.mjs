@@ -242,7 +242,7 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
     try {
       const p = SET.loadSavedPresets();
       const problems = p.length ? saneSetup(p[0].settings?.setup) : [];
-      row({ budget: 'SEC', fixture: 'hostile saved preset', value: problems.length, truth: 0, ok: problems.length === 0, xfail: 'E38', detail: problems.length ? `loadSavedPresets returns it unsanitised: ${problems.join(', ')}` : 'sanitised' });
+      row({ budget: 'SEC', fixture: 'hostile saved preset', value: problems.length, truth: 0, ok: problems.length === 0, detail: problems.length ? `loadSavedPresets returns it unsanitised: ${problems.join(', ')}` : 'sanitised' });
     } finally { delete globalThis.window; }
   });
   await guard('SEC', 'links', () => {

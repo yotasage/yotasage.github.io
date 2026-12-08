@@ -75,6 +75,39 @@ export interface SavedUserPreset {
   name: string;
   savedAt: string;
   settings: ShareableSettings;
+  /** E38: the stored fields that could not be used as they were (dropped, reset or limited), for the note on loading. */
+  dropped?: string[];
+}
+
+const SI_PREFIX: Readonly<Record<string, number>> = {
+  f: 1e-15, p: 1e-12, n: 1e-9, u: 1e-6, µ: 1e-6, μ: 1e-6, m: 1e-3, k: 1e3, K: 1e3, M: 1e6, meg: 1e6, MEG: 1e6, G: 1e9, T: 1e12,
+};
+// Units a field may be typed with; longest first so "S/s" is cut before "s". Case-insensitive.
+const SI_UNIT = /(samples?\/s|sa\/s|s\/s|sps|hz|ohms?|ω|Ω|s|v|w|a)$/i;
+
+/**
+ * D19: a number typed into a field, with an SI prefix, an exponent and a unit where they fit: "50M", "50e6",
+ * "1.25 GS/s", "12.5k", "820 µs", "1 048 576", "0,5", "−3". Spaces (also thin and no-break) group digits; a comma
+ * is the decimal mark when there is no point. Null when the text is not one number.
+ */
+export function parseSiNumber(text: string): number | null {
+  let s = text.replace(/[\s\u00a0\u2009\u202f]/g, '').replace(/\u2212/g, '-');
+  if (!s) return null;
+  if (!s.includes('.') && /^[+-]?\d*,\d+(?:[eE]|[^\d,]|$)/.test(s) && (s.match(/,/g) ?? []).length === 1) s = s.replace(',', '.');
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/.exec(s);
+  if (!m) return null;
+  let rest = m[2];
+  // A lone unit letter that is also a prefix ("5m" is 5 milli, "5 s" is 5 seconds): the prefix wins only when it is
+  // not the whole rest or when it is a prefix the unit list does not hold.
+  if (rest && !(rest in SI_PREFIX)) rest = rest.replace(SI_UNIT, '');
+  let scale = 1;
+  if (rest) {
+    const p = SI_PREFIX[rest];
+    if (p === undefined) return null;
+    scale = p;
+  }
+  const v = Number(m[1]) * scale;
+  return Number.isFinite(v) ? v : null;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -343,17 +376,74 @@ export function buildSimSetupHref(fs: number, f0: number | null, n: number): str
   return `/simsetup/main?${params.toString()}`;
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * E38: a stored setup through the same checks as the `#s=` link (sanitizeSetup and the plot allow-lists). Only the
+ * fields the preset holds are kept, so loading it changes those; every field that was unknown, reset or limited is
+ * named in `dropped` ("window", "conventions.harmonicsCount", "yUnit").
+ */
+export function sanitizePreset(raw: unknown): SavedUserPreset | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string' || !isRecord(raw.settings)) return null;
+  const st = raw.settings;
+  const rawSetup = isRecord(st.setup) ? st.setup : {};
+  const clean = sanitizeSetup(rawSetup) as unknown as Record<string, unknown>;
+  const setup: Record<string, unknown> = {};
+  const dropped: string[] = [];
+  for (const key of Object.keys(rawSetup)) {
+    if (!(key in clean)) {
+      dropped.push(key);
+      continue;
+    }
+    setup[key] = clean[key];
+    const rv = rawSetup[key];
+    if ((key === 'conventions' || key === 'windowParams') && isRecord(rv) && isRecord(clean[key])) {
+      const cv = clean[key] as Record<string, unknown>;
+      for (const sub of Object.keys(rv)) if (!(sub in cv) || !sameValue(rv[sub], cv[sub])) dropped.push(`${key}.${sub}`);
+    } else if (!sameValue(rv, clean[key])) {
+      dropped.push(key);
+    }
+  }
+  const pick = <T,>(name: string, ok: (v: unknown) => v is T): T | undefined => {
+    if (st[name] === undefined) return undefined;
+    if (ok(st[name])) return st[name] as T;
+    dropped.push(name);
+    return undefined;
+  };
+  const yUnit = pick<YAxisUnit>('yUnit', (v): v is YAxisUnit => typeof v === 'string' && ALLOWED_YUNITS.has(v));
+  const scale = pick<SpectrumScale>('scale', (v): v is SpectrumScale => v === 'tone' || v === 'noise');
+  const xScale = pick<'linear' | 'log'>('xScale', (v): v is 'linear' | 'log' => v === 'linear' || v === 'log');
+  const plotTheme = pick<PlotThemeId>('plotTheme', (v): v is PlotThemeId => typeof v === 'string' && ALLOWED_THEMES.has(v));
+  const settings: ShareableSettings = { v: 1, setup: setup as Partial<Setup> };
+  if (yUnit) settings.yUnit = yUnit;
+  if (scale) settings.scale = scale;
+  if (xScale) settings.xScale = xScale;
+  if (plotTheme) settings.plotTheme = plotTheme;
+  const out: SavedUserPreset = {
+    id: raw.id.slice(0, 64),
+    name: raw.name.slice(0, 48),
+    savedAt: typeof raw.savedAt === 'string' ? raw.savedAt.slice(0, 32) : '',
+    settings,
+  };
+  if (dropped.length) out.dropped = dropped;
+  return out;
+}
+
 export function loadSavedPresets(): SavedUserPreset[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(PRESET_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v));
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && p.settings)
-      .slice(0, 20)
-      .map((p) => (p.settings.scale === undefined ? p : { ...p, settings: { ...p.settings, scale: sanitizeSpectrumScale(p.settings.scale) } }));
+    const out: SavedUserPreset[] = [];
+    for (const p of parsed) {
+      const clean = sanitizePreset(p);
+      if (clean) out.push(clean);
+      if (out.length === 20) break;
+    }
+    return out;
   } catch {
     return [];
   }
@@ -368,7 +458,8 @@ export function saveUserPreset(name: string, settings: ShareableSettings): Saved
     savedAt: new Date().toISOString().slice(0, 10),
     settings,
   };
-  const next = [entry, ...existing.filter((e) => e.name !== cleanName)].slice(0, 20);
+  // Stored as they were checked; the note on what was dropped belongs to the load it was found on.
+  const next = [entry, ...existing.filter((e) => e.name !== cleanName).map((e) => ({ id: e.id, name: e.name, savedAt: e.savedAt, settings: e.settings }))].slice(0, 20);
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(next));

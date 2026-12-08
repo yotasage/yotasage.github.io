@@ -9,6 +9,7 @@ import type {
   ResolvedWindowKind,
   Setup,
   SignalDef,
+  SpectrumScale,
   YAxisUnit,
 } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
@@ -22,6 +23,7 @@ import { datasetFromHandoff, handoffNote, keepReceived, pause, type HandoffNote 
 import { adoptDataset, listenInWorker, runAnalysisAsync } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import {
+  DEFAULT_SPECTRUM_SCALE,
   decodeSettingsHash,
   deleteUserPreset,
   encodeSettingsHash,
@@ -31,7 +33,7 @@ import {
   type SavedUserPreset,
 } from '../../lib/fft/state/settings';
 import DataPanel, { type ReadProblemView } from './DataPanel';
-import SetupPanel from './SetupPanel';
+import SetupPanel, { type FollowedValue } from './SetupPanel';
 import PlotStage, { type WindowViewId } from './PlotStage';
 import ResultsAndChecks from './ResultsAndChecks';
 import { useI18n } from '../../lib/ui/i18n';
@@ -66,6 +68,29 @@ function defaultSignalFor(ds: ParsedDataset): SignalDef {
 /** Records longer than this are averaged (Welch) over every sample by default instead of one FFT of the first ones. */
 const LONG_RECORD = 65536;
 
+/** D18: fs and N that followed the opened data, each with the visitor's own value before it. */
+type Followed = { fs?: FollowedValue; n?: FollowedValue };
+
+/**
+ * D18: the setup for a dataset being opened or chosen. The fields the visitor chose (`owned`) are kept; the rest are
+ * the dataset's defaults. fs and N follow the data (fs only when the data has one; Start goes back to 0), and the
+ * visitor's own fs and N come back as chips with a way back.
+ */
+function carrySetup(ds: ParsedDataset, cur: Setup, owned: ReadonlySet<keyof Setup>): { next: Setup; followed: Followed } {
+  const base = defaultSetupFor(ds);
+  const next: Setup = { ...base };
+  const keep = next as unknown as Record<string, unknown>;
+  for (const k of owned) if (k !== 'fs' && k !== 'n' && k !== 'start') keep[k] = cur[k];
+  const followed: Followed = {};
+  if (owned.has('fs')) {
+    if (ds.defaultFs == null) next.fs = cur.fs;
+    else if (cur.fs !== base.fs) followed.fs = { own: cur.fs };
+  }
+  const ownN = Math.min(cur.n, ds.rows);
+  if (owned.has('n') && ownN !== base.n && ownN >= 16) followed.n = { own: ownN };
+  return { next, followed };
+}
+
 function defaultSetupFor(ds: ParsedDataset): Setup {
   // A long record (O1d-1: a trace the plotter sent whole, or a long file): Welch over all of it, with segments of about
   // LONG_RECORD samples at 50 % overlap (2 to 64 of them; spectrum.ts keeps long segments a power of two).
@@ -96,6 +121,41 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
 
   const [plotTab, setPlotTab] = useState<PlotTabId>('spectrum');
   const [yUnit, setYUnit] = useState<YAxisUnit>('dBFS');
+  // D6: dBFS, dBV and dBm as tone level (default) or power per bin; in the link and saved setups.
+  const [scale, setScale] = useState<SpectrumScale>(DEFAULT_SPECTRUM_SCALE);
+  // D18: the setup fields the visitor chose (kept when a dataset is opened), fs and N that followed the data since,
+  // and E38's note on a loaded saved setup.
+  const ownedRef = useRef<Set<keyof Setup>>(new Set());
+  const setupRef = useRef(setup);
+  setupRef.current = setup;
+  const [followed, setFollowed] = useState<Followed>({});
+  const [presetNote, setPresetNote] = useState<string | null>(null);
+  const own = useCallback((keys: Iterable<keyof Setup>) => {
+    for (const k of keys) ownedRef.current.add(k);
+  }, []);
+  /** The setup for a dataset being made active (D18), with its chips. */
+  const enterDataset = useCallback((ds: ParsedDataset) => {
+    const r = carrySetup(ds, setupRef.current, ownedRef.current);
+    setupRef.current = r.next;
+    setSetup(r.next);
+    setFollowed(r.followed);
+  }, []);
+  /** A change from the Setup panel: its changed fields become the visitor's; a typed fs or N ends its chip. */
+  const changeSetup = useCallback((next: Setup) => {
+    const cur = setupRef.current;
+    const changed = (Object.keys(next) as (keyof Setup)[]).filter((k) => next[k] !== cur[k]);
+    own(changed);
+    if (changed.includes('fs') || changed.includes('n')) {
+      setFollowed((f) => ({ fs: changed.includes('fs') ? undefined : f.fs, n: changed.includes('n') ? undefined : f.n }));
+    }
+    setupRef.current = next;
+    setSetup(next);
+  }, [own]);
+  /** A chip's way back: the visitor's own fs or N again (which ends the chip, as typing it would). */
+  const restoreOwn = useCallback((key: 'fs' | 'n') => {
+    const v = followed[key];
+    if (v) changeSetup({ ...setupRef.current, [key]: v.own });
+  }, [followed, changeSetup]);
   const [xScale, setXScale] = useState<'linear' | 'log'>('linear');
   const [plotTheme, setPlotTheme] = useState<PlotThemeId>('mpl-grid');
   const [showMarkers, setShowMarkers] = useState(true);
@@ -149,7 +209,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setActiveId(ds.id);
     setActivePresetId(null);
     setSignal(defaultSignalFor(ds));
-    setSetup(defaultSetupFor(ds));
+    enterDataset(ds);
     setReceived({ ...handoffNote(p), dropped: r.dropped });
     setSends((n) => n + 1);
   }, []);
@@ -182,13 +242,16 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setSavedPresets(loadSavedPresets());
     const fromHash = decodeSettingsHash(window.location.hash);
     if (fromHash) {
+      own(Object.keys(fromHash.setup) as (keyof Setup)[]);
       setSetup((prev) => ({ ...prev, ...fromHash.setup }));
       if (fromHash.yUnit) setYUnit(fromHash.yUnit);
+      if (fromHash.scale) setScale(fromHash.scale);
       if (fromHash.xScale) setXScale(fromHash.xScale);
       if (fromHash.plotTheme) setPlotTheme(fromHash.plotTheme);
     }
     const q = parseSimSetupQuery(window.location.search);
     if (q.fs || q.f0 || q.n) {
+      own([...(q.fs ? (['fs'] as const) : []), ...(q.f0 ? (['f0Hint'] as const) : []), ...(q.n ? (['n'] as const) : [])]);
       setSetup((prev) => ({
         ...prev,
         fs: q.fs ?? prev.fs,
@@ -280,9 +343,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     setActiveId(ds.id);
     setActivePresetId(presetId);
     setSignal(defaultSignalFor(ds));
-    setSetup(defaultSetupFor(ds));
+    enterDataset(ds);
     setParseError(null);
-  }, []);
+  }, [enterDataset]);
 
   const handleLoadPreset = useCallback(
     (id: BuiltinPresetId) => {
@@ -391,13 +454,13 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           const fallback = next[0];
           setActiveId(fallback.id);
           setSignal(defaultSignalFor(fallback));
-          setSetup(defaultSetupFor(fallback));
+          enterDataset(fallback);
         }
         return next;
       });
       setCompareIds((prev) => prev.filter((cid) => cid !== id));
     },
-    [activeId],
+    [activeId, enterDataset],
   );
 
   const handleToggleCompare = useCallback((id: string) => {
@@ -412,15 +475,19 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     const targetCycles = Math.max(1, Math.round(cyclesFloat));
     const idealN = Math.round((targetCycles * setup.fs) / f0);
     const clampedN = Math.max(16, Math.min(activeDs.rows - setup.start, idealN));
-    setSetup((prev) => ({ ...prev, n: clampedN }));
-  }, [result, activeDs, setup.n, setup.fs, setup.start]);
+    changeSetup({ ...setupRef.current, n: clampedN });
+  }, [result, activeDs, setup.n, setup.fs, setup.start, changeSetup]);
 
   // "Coherent setup…" (BL227): the setup when the panel opened, restored by Cancel; each choice is used at once.
   const [coherentFrom, setCoherentFrom] = useState<Setup | null>(null);
   const openCoherent = useCallback(() => setCoherentFrom((prev) => prev ?? setup), [setup]);
   const applyCoherentN = useCallback(
-    (n: number) => setSetup((prev) => ({ ...prev, estimator: 'dft', n, window: 'auto' })),
-    [],
+    (n: number) => {
+      own(['estimator', 'n', 'window']);
+      setFollowed((f) => ({ fs: f.fs }));
+      setSetup((prev) => ({ ...prev, estimator: 'dft', n, window: 'auto' }));
+    },
+    [own],
   );
   const cancelCoherent = useCallback(() => {
     if (coherentFrom) setSetup(coherentFrom);
@@ -434,6 +501,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
         v: 1,
         setup,
         yUnit,
+        scale,
         xScale,
         plotTheme,
       });
@@ -446,22 +514,31 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     } catch {
       return false;
     }
-  }, [setup, yUnit, xScale, plotTheme]);
+  }, [setup, yUnit, scale, xScale, plotTheme]);
 
   const handleSaveUserPreset = useCallback(
     (name: string) => {
-      const next = saveUserPreset(name, { v: 1, setup, yUnit, xScale, plotTheme });
+      const next = saveUserPreset(name, { v: 1, setup, yUnit, scale, xScale, plotTheme });
       setSavedPresets(next);
     },
-    [setup, yUnit, xScale, plotTheme],
+    [setup, yUnit, scale, xScale, plotTheme],
   );
 
+  // A saved setup chosen explicitly restores everything it holds (D18), checked on loading (E38).
   const handleLoadUserPreset = useCallback((preset: SavedUserPreset) => {
+    own(Object.keys(preset.settings.setup) as (keyof Setup)[]);
+    setFollowed({});
     setSetup((prev) => ({ ...prev, ...preset.settings.setup }));
     if (preset.settings.yUnit) setYUnit(preset.settings.yUnit);
+    if (preset.settings.scale) setScale(preset.settings.scale);
     if (preset.settings.xScale) setXScale(preset.settings.xScale);
     if (preset.settings.plotTheme) setPlotTheme(preset.settings.plotTheme);
-  }, []);
+    setPresetNote(
+      preset.dropped && preset.dropped.length > 0
+        ? t('fft.preset.dropped', { name: preset.name, fields: preset.dropped.join(', ') })
+        : null,
+    );
+  }, [own, t]);
 
   const handleDeleteUserPreset = useCallback((id: string) => {
     setSavedPresets(deleteUserPreset(id));
@@ -562,9 +639,13 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               setup={setup}
               maxRows={activeDs?.rows ?? 16384}
               result={result}
-              onChange={setSetup}
+              onChange={changeSetup}
               onSnapIntegerCycles={handleSnapIntegerCycles}
               onOpenCoherent={openCoherent}
+              followed={followed}
+              onUseOwn={restoreOwn}
+              presetNote={presetNote}
+              onDismissPresetNote={() => setPresetNote(null)}
             />
           </aside>
 
@@ -573,6 +654,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               result={result}
               plotTab={plotTab}
               yUnit={yUnit}
+              scale={scale}
+              onChangeScale={setScale}
               xScale={xScale}
               plotTheme={plotTheme}
               showMarkers={showMarkers}

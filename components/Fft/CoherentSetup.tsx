@@ -157,9 +157,9 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   const opts = useMemo<CoherentOptions | null>(
     () =>
       f0Settled && f0Settled > 0 && fs > 0
-        ? { fs, f0: f0Settled, primeOnly, maxN: maxNSettled, tol: setup.conventions.coherenceTol }
+        ? { fs, f0: f0Settled, primeOnly, maxN: maxNSettled, tol: setup.conventions.coherenceTol, bits: setup.bits }
         : null,
-    [fs, f0Settled, primeOnly, maxNSettled, setup.conventions.coherenceTol],
+    [fs, f0Settled, primeOnly, maxNSettled, setup.conventions.coherenceTol, setup.bits],
   );
 
   // --- the setup chosen ----------------------------------------------------------------------------------------------
@@ -211,7 +211,7 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   );
 
   // A new f0, prime filter or largest N: the setup nearest the locked value under them, if one was chosen here.
-  const optsKey = opts ? `${opts.f0}|${opts.primeOnly}|${opts.maxN}` : '';
+  const optsKey = opts ? `${opts.f0}|${opts.primeOnly}|${opts.maxN}|${opts.bits ?? ''}` : '';
   const lastKey = useRef(optsKey);
   useEffect(() => {
     if (lastKey.current === optsKey) return;

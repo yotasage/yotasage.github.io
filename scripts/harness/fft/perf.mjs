@@ -76,6 +76,7 @@ const setField = (page, sel, val) => page.evaluate(([s, v]) => {
   } else {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
     el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // D19 (A4a): a field commits on blur
   }
   return t;
 }, [sel, String(val)]);

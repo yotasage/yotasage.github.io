@@ -56,8 +56,10 @@ export async function runWindow(browser, base) {
     await page.locator('input[type=file]').first().setInputFiles(file);
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.active?.includes('fft-window-sine'));
     await page.locator('#fft-fs').fill(String(FS));
+    await page.locator('#fft-fs').press('Enter');
     await page.locator('#fft-est').selectOption('dft');
     await page.locator('#fft-n').fill(String(N));
+    await page.locator('#fft-n').press('Enter');
     await page.locator('#fft-window').selectOption('hann');
     await settled(N, 'hann');
     let s = await shell();
