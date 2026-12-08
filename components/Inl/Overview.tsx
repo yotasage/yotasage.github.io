@@ -3,8 +3,9 @@
  * chart module's display list (lib/inl/chart/overview.ts) by the plotter's canvas writer. The worker sends the
  * readings as min/max per pixel column (lib/inl/overview.ts): once for the whole span, then for each new view, one
  * request at a time (the latest view wins), while the page draws at once from what it holds, so pan and zoom never
- * wait for a reply. A drag chooses the range (or, with Shift or the Leave out mode, a stretch to leave out); Ctrl+wheel
- * zooms and Shift+wheel pans (ux.md: every wheel action needs a modifier); every choice is an undoable edit of the
+ * wait for a reply. A drag chooses the range (or, with Shift or the Leave out mode, a stretch to leave out); the wheel,
+ * the view tools and keys zoom and pan through usePlotView.ts (V4b-1: the span is the view's `time` x of `SWEEP_KEY`
+ * in the page's view store, each lane's y its own panel's); every choice is an undoable edit of the
  * selection settings, which rerun the pipeline from the selection stage.
  * V1a (D29): the stage's Sweep tab at the stage's full size; while zoomed, a 28 px minimap under the canvas draws the
  * whole-span envelope with the view's window, and a drag on it pans. While the tab is hidden the export figure is kept
@@ -14,7 +15,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { laneAt, overviewLayout, overviewList, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
+import { laneAt, overviewChart, overviewLayout, overviewList, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
+import type { ChartView, PanelView } from '../../lib/inl/plot/frame';
+import { chartKey, setDomain, viewOf } from '../../lib/inl/plot/view';
+import { changeView, forgetView, getViews, subscribeViews } from './plotViews';
+import { usePlotInput } from './usePlotView';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
 import s from '../../styles/InlOverview.module.css';
@@ -24,6 +29,19 @@ import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import { chartTheme, DEFAULT_TRACES, PAIR_TRACES, laneMetas, laneSelection, lanesKey, laneSteps, sweepLanes, sweepPair, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
+
+/** V4b-1: the Sweep's chart key; its time domain is the view's `time` x, each lane's y its own panel's. */
+export const SWEEP_KEY = chartKey('sweep', 'lanes');
+const TIME_ONLY = ['x'] as const;
+let laneMemo: { v: ChartView; out: ChartView } | null = null;
+/** The view without its time domain (the page draws the clamped span it holds as fromMs/toMs). */
+function laneView(v: ChartView): ChartView {
+  if (laneMemo?.v === v) return laneMemo.out;
+  const panels: Record<string, PanelView> = { ...v.panels };
+  delete panels.time;
+  laneMemo = { v, out: { panels } };
+  return laneMemo.out;
+}
 
 /** L7b (BL252): the band's marks for the pick: 1 for each visit of the picked code, 2 for the picked visit. */
 function marksFor(ls: LaneSteps, pick: InlPick): Uint8Array {
@@ -132,6 +150,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
 }) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  // V4b-1: zoom and pan through the page's view store (wheel, tools, keys, Back/Forward), drawn from refs.
+  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DragMode>('range');
@@ -198,7 +219,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const lanes = lanesFor();
         const timed = live.current.metas.every((m) => m.timed);
         const PL = overviewLayout(CHART_W, CHART_H, lanes.length);
-        setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null }, PL) });
+        const view = laneView(viewOf(getViews(), SWEEP_KEY));
+        setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view }, PL) });
       }
       return;
     }
@@ -216,17 +238,20 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     layoutRef.current = L;
     const d = dragRef.current;
     const timed = live.current.metas.every((m) => m.timed);
-    const list = overviewList({
+    const view = laneView(viewOf(getViews(), SWEEP_KEY));
+    const chart = overviewChart({
       width: w, height: h, fromMs: v[0], toMs: v[1], timed, lanes, theme: themeRef.current!, hoverX: d ? null : hoverRef.current,
-      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null,
+      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null, view,
     }, L);
+    const list = chart.list;
+    drawnView(chart.panels, list.items);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, list);
     // L9a: the overview as shown (its span and size), without hover and drag, for an export.
     const span = { fromMs: v[0], toMs: v[1] };
-    setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null }, L) });
+    setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view }, L) });
     // V1a (D29): the minimap while zoomed.
     const span0 = held.current.span;
     const isZoomed = !!span0 && v[1] - v[0] < (span0[1] - span0[0]) * MINI_ZOOMED;
@@ -260,7 +285,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       // V2b: the lanes as drawn (references, nothing copied), for the harness to compare with the core's values.
       window.__inlOverview = { ids: live.current.metas.map((m) => m.id), lanes, layout: L };
     }
-  }, [lanesFor]);
+  }, [lanesFor, drawnView]);
 
   const schedule = useCallback(() => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
@@ -296,7 +321,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     });
   }, [schedule]);
 
-  const setView = useCallback((v: [number, number]) => {
+  /** Draws and fetches the span `v` (kept within 20 ms and four spans); false when it is the one drawn already. */
+  const applyView = useCallback((v: readonly [number, number]): boolean => {
     const span = held.current.span;
     let [a, b] = v;
     const min = 20;
@@ -309,10 +335,35 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       const w = span[1] - span[0];
       if (b - a > w * 4) [a, b] = [span[0] - w * 1.5, span[1] + w * 1.5];
     }
+    const cur = viewRef.current;
+    if (cur && cur[0] === a && cur[1] === b) return false;
     viewRef.current = [a, b];
     schedule();
     fetchView();
+    return true;
   }, [schedule, fetchView]);
+
+  /** V4b-1: a view of the Sweep asked for here (pan mode, minimap, zoom buttons, a warning's focus) goes through the store. */
+  const setView = useCallback((v: [number, number], gesture?: { tag: string; at: number }) => {
+    const span = held.current.span;
+    const fit = !!span && Math.abs(v[0] - span[0]) < 1e-6 && Math.abs(v[1] - span[1]) < 1e-6;
+    changeView(SWEEP_KEY, setDomain(viewOf(getViews(), SWEEP_KEY), [], 'time', 'x', fit ? null : v), gesture);
+    applyView(v);
+  }, [applyView]);
+
+  // The store's view (the wheel, the tools, the keys, Back and Forward) drawn: the time span, or the lanes' y only.
+  useEffect(() => {
+    let seen = viewOf(getViews(), SWEEP_KEY);
+    return subscribeViews(() => {
+      const v = viewOf(getViews(), SWEEP_KEY);
+      if (v === seen) return;
+      seen = v;
+      const span = held.current.span;
+      if (!span) return;
+      const tx = v.panels.time?.x;
+      if (!applyView(tx ? [tx[0], tx[1]] : span)) schedule();
+    });
+  }, [applyView, schedule]);
 
   // The whole span, read again when the logs, their parts or the shown clock change; the view kept when only the clock moved.
   useEffect(() => {
@@ -356,12 +407,20 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       if (sameLogs) {
         schedule();
         fetchView();
-      } else setView(span);
+      } else {
+        // Other logs: the Sweep starts fitted again, with no history.
+        forgetView(SWEEP_KEY);
+        if (!applyView(span)) {
+          // The same span over other lanes: draw them and ask for their columns in view.
+          schedule();
+          fetchView();
+        }
+      }
     })();
     return () => {
       gone = true;
     };
-  }, [key, schedule, fetchView, setView]);
+  }, [key, schedule, fetchView, applyView]);
 
   useEffect(schedule, [schedule, x.edit, x.result, steps]);
 
@@ -450,7 +509,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       if (Math.abs(px - d.x0) >= 4) d.moved = true;
       if (d.kind === 'pan') {
         const dt = ((px - d.x0) / L.plotW) * (d.view[1] - d.view[0]);
-        setView([d.view[0] - dt, d.view[1] - dt]);
+        setView([d.view[0] - dt, d.view[1] - dt], { tag: 'ov-pan', at: e.timeStamp });
       } else {
         d.to = timeOfX(L, d.view[0], d.view[1], Math.max(L.plotX, Math.min(L.plotX + L.plotW, px)));
         schedule();
@@ -504,31 +563,6 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     hideTip();
     schedule();
   };
-
-  // Wheel: Ctrl (or ⌘) zooms about the pointer, Shift pans; a plain wheel scrolls the page (ux.md).
-  useEffect(() => {
-    const c = canvasRef.current;
-    if (!c) return;
-    const wheel = (e: WheelEvent) => {
-      const v = viewRef.current;
-      const L = layoutRef.current;
-      if (!v || !L || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
-      e.preventDefault();
-      const r = c.getBoundingClientRect();
-      const span = v[1] - v[0];
-      const delta = (e.deltaMode === 1 ? 16 : 1) * (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX);
-      if (e.ctrlKey || e.metaKey) {
-        const at = timeOfX(L, v[0], v[1], e.clientX - r.left);
-        const k = Math.exp(Math.max(-1, Math.min(1, delta * 0.0015)));
-        setView([at - (at - v[0]) * k, at + (v[1] - at) * k]);
-      } else {
-        const dt = (delta / L.plotW) * span;
-        setView([v[0] + dt, v[1] + dt]);
-      }
-    };
-    c.addEventListener('wheel', wheel, { passive: false });
-    return () => c.removeEventListener('wheel', wheel);
-  }, [setView]);
 
   function hideTip() {
     if (tipRef.current) tipRef.current.hidden = true;
@@ -588,7 +622,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const f = Math.min(1, Math.max(0, (e.clientX - r.left - L.plotX) / L.plotW));
     const c = span[0] + f * (span[1] - span[0]);
     const half = (v[1] - v[0]) / 2;
-    setView([c - half, c + half]);
+    setView([c - half, c + half], { tag: 'ov-minimap', at: e.timeStamp });
   };
 
   const zoom = (k: number) => {
@@ -613,7 +647,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         fullscreen={fullscreen}
         onFullscreen={onFullscreen}
       />
-      <div className={s.canvasBox} data-busy={x.busy ? '' : undefined}>
+      <div ref={boxRef} className={s.canvasBox} data-busy={x.busy ? '' : undefined}>
         <canvas
           ref={canvasRef}
           className={s.canvas}

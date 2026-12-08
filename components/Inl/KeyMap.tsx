@@ -11,10 +11,10 @@ import { useDialogFocus } from '../Plotter/useDialogFocus';
 import { IconX } from '../Plotter/PlotterIcons';
 import css from '../../styles/InlKeys.module.css';
 
-type Group = 'page' | 'overview' | 'charts' | 'tables' | 'panels';
-type Word = 'drag' | 'shiftDrag' | 'arrows';
+type Group = 'page' | 'overview' | 'charts' | 'view' | 'tables' | 'panels';
+type Word = 'drag' | 'shiftDrag' | 'arrows' | 'spaceDrag' | 'middleDrag' | 'dblClick' | 'twoFingers';
 /** A key is text as typed, a word to translate (`{ w }`), or a modifier with the wheel (`{ mod, wheel }`). */
-type KeyText = string | { w: Word } | { mod: 'Ctrl' | 'Shift'; wheel: true };
+type KeyText = string | { w: Word } | { mod: 'Ctrl' | 'Shift' | 'Ctrl+Shift' | 'Alt'; wheel: true };
 interface KeyRow {
   id: string;
   group: Group;
@@ -22,7 +22,7 @@ interface KeyRow {
   keys: KeyText[];
 }
 
-const GROUPS: Group[] = ['page', 'overview', 'charts', 'tables', 'panels'];
+const GROUPS: Group[] = ['page', 'overview', 'charts', 'view', 'tables', 'panels'];
 
 /** Every key of the page, with the label's i18n key (inl.keys.<label>). */
 export const KEY_ROWS: KeyRow[] = [
@@ -44,6 +44,21 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'chart-ends', group: 'charts', label: 'chart-ends', keys: ['Home', 'End'] },
   { id: 'chart-hide', group: 'charts', label: 'chart-hide', keys: ['Esc'] },
   { id: 'fullscreen', group: 'charts', label: 'fullscreen', keys: ['F'] },
+  // V4b-1: zoom and pan on every chart (usePlotView.ts, plotViews.ts).
+  { id: 'view-zoom-x', group: 'view', label: 'view-zoom-x', keys: [{ mod: 'Ctrl', wheel: true }] },
+  { id: 'view-zoom-y', group: 'view', label: 'view-zoom-y', keys: [{ mod: 'Ctrl+Shift', wheel: true }] },
+  { id: 'view-pan-x', group: 'view', label: 'view-pan-x', keys: [{ mod: 'Shift', wheel: true }] },
+  { id: 'view-pan-y', group: 'view', label: 'view-pan-y', keys: [{ mod: 'Alt', wheel: true }] },
+  { id: 'view-select', group: 'view', label: 'view-select', keys: ['V'] },
+  { id: 'view-pan', group: 'view', label: 'view-pan', keys: ['H'] },
+  { id: 'view-box', group: 'view', label: 'view-box', keys: ['Z'] },
+  { id: 'view-space', group: 'view', label: 'view-space', keys: [{ w: 'spaceDrag' }] },
+  { id: 'view-middle', group: 'view', label: 'view-middle', keys: [{ w: 'middleDrag' }] },
+  { id: 'view-fit', group: 'view', label: 'view-fit', keys: ['R', { w: 'dblClick' }] },
+  { id: 'view-fity', group: 'view', label: 'view-fity', keys: ['Y'] },
+  { id: 'view-back', group: 'view', label: 'view-back', keys: ['B', 'Shift+B'] },
+  { id: 'view-step', group: 'view', label: 'view-step', keys: ['+', '-'] },
+  { id: 'view-touch', group: 'view', label: 'view-touch', keys: [{ w: 'twoFingers' }] },
   { id: 'table-rows', group: 'tables', label: 'table-rows', keys: ['↑', '↓'] },
   { id: 'table-page', group: 'tables', label: 'table-page', keys: ['PgUp', 'PgDn'] },
   { id: 'table-ends', group: 'tables', label: 'table-ends', keys: ['Home', 'End'] },

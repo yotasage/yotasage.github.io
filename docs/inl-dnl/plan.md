@@ -150,7 +150,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Done 2026-12-08 ([notes-V3a.md](notes-V3a.md)) |
 | V3b | Charts on a frame (engine): compare (split), noise, drift and the Sweep's lanes | Done 2026-12-08 ([notes-V3b.md](notes-V3b.md)) |
 | V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Done 2026-12-08 ([notes-V4a.md](notes-V4a.md)) |
-| V4b-1 | Views on every chart (page): zoom, pan, box zoom, fit, Y fit, Back/Forward, the modifier wheel and hint, tools V/H/Z, keys, touch; the Sweep zoomed through the worker; area `plotview`; B-PAN | Not started |
+| V4b-1 | Views on every chart (page): zoom, pan, box zoom, fit, Y fit, Back/Forward, the modifier wheel and hint, tools V/H/Z, keys, touch; the Sweep zoomed through the worker; area `plotview`; B-PAN | Done 2026-12-08 ([notes-V4b-1.md](notes-V4b-1.md)) |
 | V4b-2 | Looks (page): stable trace ids and names, the legend in the canvas (hide, colour, drag), Traces ▾, the look undo, session, link and kept settings; exports as on screen | Not started |
 | V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Not started |
 | V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Not started |

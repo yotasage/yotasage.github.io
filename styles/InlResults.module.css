@@ -640,3 +640,53 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* V4b-1: the view's tools in the strip (ViewTools.tsx). */
+.viewTools {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.viewGroup {
+  display: inline-flex;
+  gap: 2px;
+  padding-right: var(--pl-space-1);
+  margin-right: var(--pl-space-1);
+  border-right: 1px solid var(--pl-line);
+}
+
+.viewBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.viewBtn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.viewBtn[aria-checked='true'] {
+  border-color: var(--pl-line);
+  background: var(--pl-panel-raised);
+  color: var(--pl-accent);
+}
+
+.viewBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.viewBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}

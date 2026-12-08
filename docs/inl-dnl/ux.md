@@ -27,7 +27,18 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
 
 ## Interaction rules (analyser-specific)
 
-- **Wheel:** zoom needs Ctrl (or ⌘), pan needs Shift, as in the plotter; plain wheel scrolls the panel under it.
+- **Wheel** (V4b-1, on every chart, the Sweep included): every wheel action needs a modifier, as in the plotter.
+  Ctrl (or ⌘)+wheel zooms X about the pointer, Ctrl+Shift+wheel zooms Y, Shift+wheel pans X, Alt+wheel pans Y; over
+  an axis, Ctrl+wheel zooms that axis. A plain wheel changes nothing on the chart (the page may scroll) and the status
+  line says "Ctrl+wheel to zoom, Shift+wheel to pan" for 2 s.
+- **Tools and drags** (V4b-1): the strip's Select (V, the default: a click picks a code, and on the Sweep a drag sets
+  the range and Shift+drag leaves a stretch out, as before), Pan (H) and Zoom box (Z; Alt+drag zooms out, the box's
+  inverse). Space held or the middle button pans from any tool. Double-click (a double tap) or R fits, Y fits Y over
+  the X in view, B and Shift+B (and the strip's arrows) go back and forward through the views (one entry per wheel
+  turn, drag or pinch; at most 50 per chart), + and - zoom about the centre. Touch: one finger is the tool, two fingers
+  pan and pinch. The keys work when the focus is not in a field, a dialog or a menu; arrow keys keep stepping codes and
+  F stays the stage's fullscreen. Each chart (kind and source) keeps its own view while the page is open; views are
+  not undone (Ctrl+Z is for settings). Figure exports draw the view as on screen; the report is always fitted.
 - **Every wait shown** (CLAUDE.md): the running stage, its share done and time left on the status line, and a busy
   note in the place whose result is being recomputed (dimmed, never shown as current); short waits (< 150 ms) show
   nothing; Cancel within 200 ms.

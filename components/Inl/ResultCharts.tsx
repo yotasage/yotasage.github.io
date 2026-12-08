@@ -28,6 +28,10 @@ import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { chartKey } from '../../lib/inl/plot/view';
+import { viewDomain } from '../../lib/inl/plot/frame';
+import { usePlotView } from './usePlotView';
+import ViewTools from './ViewTools';
 import FigureButton from './FigureButton';
 import { MoreMenu, ShowMenu, type ExtraChart } from './ChartStrip';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
@@ -139,6 +143,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const rkind = (compareKind || archKind || driftKind ? 'inl' : kind) as ResultsKind;
   const sorted = useMemo(() => (series ? Array.from(new Set(rkind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, rkind]);
   const pickCode = pick?.code ?? null;
+  // V4b-1: the view of the results chart shown (the comparison, architecture and drift boxes have their own).
+  const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap });
+  const view = pv.view;
 
   useEffect(() => {
     const el = wrap.current;
@@ -162,9 +169,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const guides = guidesMemo;
-    const L = resultsLayout(rkind, size.w, size.h, series, guides);
+    const L = resultsLayout(rkind, size.w, size.h, series, guides, view);
     const cmpIn = rkind === 'inl' ? compare : null;
-    if (cmpIn) {
+    if (cmpIn && !viewDomain(view, 'main', 'y')) {
       // The comparison INL inside the plot too.
       const [lo, hi] = range(cmpIn.series.inl);
       if (lo < L.y0 || hi > L.y1) [L.y0, L.y1] = padded(Math.min(lo, L.y0), Math.max(hi, L.y1), 0.01);
@@ -179,7 +186,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     // Every INL series here is against the chosen line: series and the polynomial fits (polyInl) use table.chosen,
     // the faint comparison (pooled or drift-corrected) its own table's chosen line, computed with the same settings.
     const curves = rkind === 'inl' ? overlays : undefined;
-    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn }, L);
+    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn, view }, L);
+    pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, c.list);
     const d = el.dataset;
@@ -203,8 +211,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.driftShown = String(!!source?.driftShown);
     // L9a: the same chart for an export, at the print size and without pick or hover.
     const colour = source?.colour ?? '#0072B2';
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn }).list });
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme]);
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view }).list });
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view]);
   useEffect(() => () => setFigure('chart', null), []);
 
   // V1a: before the first result the strip holds the Sweep tab alone.
@@ -213,6 +221,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       <section className={rs.charts} data-testid="inl-charts" aria-label={t('inl.res.title')}>
         <div className={rs.chartBar}>
           <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweep.tab}</div>
+          <ViewTools />
         </div>
       </section>
     ) : null;
@@ -340,8 +349,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
         <span className={rs.chartNote} data-testid="inl-chart-note" title={noteText}>{noteText}</span>
-        <FigureButton slot="chart" />
         </>)}
+        <ViewTools />
+        {!sweepOn && <FigureButton slot="chart" />}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
       {driftKind && dview ? (

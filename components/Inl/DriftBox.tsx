@@ -14,6 +14,8 @@ import { spreadWords } from './InspectorDrift';
 import { chartTheme } from './overviewLanes';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
+import { chartKey } from '../../lib/inl/plot/view';
+import { usePlotView } from './usePlotView';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 
@@ -57,6 +59,9 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  // V4b-1: the view of the drift model or auxiliary chart of this source.
+  const pv = usePlotView({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap });
+  const cview = pv.view;
 
   useEffect(() => {
     const el = wrap.current;
@@ -86,35 +91,37 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
     if (view.model) {
       const words = modelWords(t);
       const data = view.model;
-      const c = driftModelList({ width: size.w, height: size.h, data, theme: th, colour, words, hover: hi });
+      const c = driftModelList({ width: size.w, height: size.h, data, theme: th, colour, words, hover: hi, view: cview });
+      pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, c.list);
       Object.assign(d, {
         marks: String(c.points), bands: String(c.bands), runs: String(c.runs), od: String(data.offsetDegree), gd: String(data.gainDegree),
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
         spreadBefore: String(source.drift?.before.rmsV ?? ''), spreadAfter: String(source.drift?.after.rmsV ?? ''),
       });
-      setFigure('chart', { name: `${source.name} drift model`, build: (pt) => driftModelList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null }).list });
+      setFigure('chart', { name: `${source.name} drift model`, build: (pt) => driftModelList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview }).list });
     } else if (view.aux) {
       const code = view.aux;
       const words = { x: view.auxName, y: t('inl.aux.y', { c: code.code }), fit: t('inl.aux.fit', { slope: slopeText(code) }) };
-      const c = auxList({ width: size.w, height: size.h, code, theme: th, colour, words, hover: hi });
+      const c = auxList({ width: size.w, height: size.h, code, theme: th, colour, words, hover: hi, view: cview });
+      pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, c.list);
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
-      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, build: (pt) => auxList({ width: CHART_W, height: CHART_H, code, theme: pt, colour, words, hover: null }).list });
+      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, build: (pt) => auxList({ width: CHART_W, height: CHART_H, code, theme: pt, colour, words, hover: null, view: cview }).list });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, source, size, hi, t, dsTheme]);
+  }, [view, source, size, hi, t, dsTheme, cview]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     let i = -1;
-    if (view.model) i = driftIndexAt(driftModelLayout(view.model, size.w, size.h), view.model, x);
-    else if (view.aux) i = auxIndexAt(auxLayout(view.aux, size.w, size.h), view.aux, x, y);
+    if (view.model) i = driftIndexAt(driftModelLayout(view.model, size.w, size.h, cview), view.model, x);
+    else if (view.aux) i = auxIndexAt(auxLayout(view.aux, size.w, size.h, cview), view.aux, x, y);
     setHover(i >= 0 ? { x, i } : null);
   };
   const onKey = (e: React.KeyboardEvent) => {

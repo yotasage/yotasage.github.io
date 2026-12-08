@@ -23,6 +23,8 @@ import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
+import { chartKey } from '../../lib/inl/plot/view';
+import { usePlotView } from './usePlotView';
 
 export interface CompareData {
   runs: RunsData | null;
@@ -174,6 +176,9 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const down = useRef<{ x: number; y: number } | null>(null);
   const pickCode = kind === 'drift' ? data.driftCode : pick?.code ?? null;
   const hoverV = hover?.v ?? null;
+  // V4b-1: the view of this comparison chart (per kind and source).
+  const pv = usePlotView({ key: chartKey(kind, source.id), wrap });
+  const view = pv.view;
 
   useEffect(() => {
     const el = wrap.current;
@@ -197,11 +202,12 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     if (!ctx) return;
     const input: CompareInput = {
       width: size.w, height: size.h, kind, theme: chartTheme(el), guides, pick: kind === 'drift' ? null : pickCode, hover: hoverV, words: compareWords(t, data, source, diffView),
-      runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise,
+      runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise, view,
     };
     const L = compareLayout(input);
     layoutRef.current = L;
     const c = compareList(input, L);
+    pv.drawn(c.panels, c.list.items);
     // L9a: the same chart for an export, at the print size and without pick or hover.
     setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null }).list });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -242,7 +248,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
     d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-  }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t, dsTheme]);
+  }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t, dsTheme, view]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();

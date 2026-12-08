@@ -28,6 +28,15 @@ stepped tests.
    it, over the rail, with the chart still in view beside it. Escape or × closes it; **Full width** gives it the whole
    row. On a narrow screen the four headline figures sit under the chart; tap them for the rest.
 
+## Zooming and panning
+
+Every chart zooms and pans, the Sweep included (zooming in there shows finer data, down to single readings). Hold
+**Ctrl** and turn the wheel to zoom X about the pointer (Ctrl+Shift: Y); **Shift**+wheel pans X, **Alt**+wheel pans Y.
+A plain wheel leaves the chart alone. The tools at the right of the chart strip: Select (V), Pan (H) and Zoom box (Z;
+Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R or a double-click) shows everything,
+Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views. On a phone, two
+fingers pan and pinch. Exported figures show the chart as you see it; the report always shows the whole chart.
+
 ## Changing what the tool found
 
 Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".

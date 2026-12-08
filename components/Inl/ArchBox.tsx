@@ -13,6 +13,8 @@ import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
+import { chartKey } from '../../lib/inl/plot/view';
+import { usePlotView } from './usePlotView';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 
@@ -75,6 +77,9 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  // V4b-1: the view of the Bits or Averaging chart of this source.
+  const pv = usePlotView({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap });
+  const cview = pv.view;
 
   useEffect(() => {
     const el = wrap.current;
@@ -103,7 +108,8 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
     const colour = source.colour;
     if (view.bits) {
       const words = bitsWords(t, view.bits);
-      const c = bitsList({ width: size.w, height: size.h, data: view.bits, theme: th, colour, words, hover: hi });
+      const c = bitsList({ width: size.w, height: size.h, data: view.bits, theme: th, colour, words, hover: hi, view: cview });
+      pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, c.list);
       const L = c.layout;
       Object.assign(d, {
@@ -112,10 +118,11 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         largest: view.bits.largest ? `${catShort(t)(view.bits.cats[view.bits.largest.cat])}|${view.bits.largest.value}` : '',
       });
       const data = view.bits;
-      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, build: (pt) => bitsList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null }).list });
+      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, build: (pt) => bitsList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview }).list });
     } else if (view.allan) {
       const words = allanWords(t, view.allan);
-      const c = allanList({ width: size.w, height: size.h, data: view.allan, theme: th, colour, words, hover: hi });
+      const c = allanList({ width: size.w, height: size.h, data: view.allan, theme: th, colour, words, hover: hi, view: cview });
+      pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, c.list);
       const L = c.layout;
       const c0 = view.allan.curves[0];
@@ -124,20 +131,20 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
       });
       const data = view.allan;
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null }).list });
+      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview }).list });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, source, size, hi, t, dsTheme]);
+  }, [view, source, size, hi, t, dsTheme, cview]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
     let i = -1;
-    if (view.bits) i = bitsCatAt(bitsLayout(view.bits, size.w, size.h), x);
-    else if (view.allan) i = allanIndexAt(allanLayout(view.allan, size.w, size.h), view.allan, x);
+    if (view.bits) i = bitsCatAt(bitsLayout(view.bits, size.w, size.h, cview), x);
+    else if (view.allan) i = allanIndexAt(allanLayout(view.allan, size.w, size.h, cview), view.allan, x);
     setHover(i >= 0 ? { x, i } : null);
   };
 
