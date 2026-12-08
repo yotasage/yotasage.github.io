@@ -314,10 +314,14 @@ Split in three before it started (page steps reach 260–370k tokens):
     check finds no developer code (`snr:excl-…`, `thdn:…`, `enob:…`) in the page's text.
   - **U4b-2: the other duplicates.** **Done** ([notes-U4b-2.md](notes-U4b-2.md)). **U4b done.** The cycles M, HD2/HD3 and ENBW in one place each (P59), one place to remove a
     dataset (P60). **Done when:** onehome's P59 and P60 rows pass plainly (removed from `KNOWN`).
-- **U4c: coherence, checks and fields (page).** One coherence home (P2), checks with words instead of ids and a button
-  that applies the setting that fixes them (P18), the shared controls in the plot stage and Compare (P50's rest).
-  **Done when:** onehome has no XFAIL row left, no check id shows on the page, each fix button's setting is checked
-  to clear its check, and no inline style or native `<select>` is left in `components/Fft/`. **U4 done.**
+- **U4c: coherence, checks and fields (page).** Split in two before it started:
+  - **U4c-1: coherence and checks.** One coherence home (P2: the f₀ badge, "Coherent setup…", "Snap to integer
+    cycles", the Simulation setup link), checks in words instead of ids with a button that applies the setting that
+    fixes them (P18). **Done when:** onehome has no XFAIL row left, no check id shows on the page, and each fix
+    button's setting is checked to clear its check.
+  - **U4c-2: shared controls.** The plotter's controls and tokens in the plot stage, Compare, the dock tables, the
+    chips, the legend and the Theory panel (P50's rest). **Done when:** no inline style (other than CSS custom
+    properties set from data) and no native `<select>` is left in `components/Fft/`, checked by the harness. **U4 done.**
 
 ### U5: Phone layout and touch (page)
 
