@@ -9,7 +9,7 @@
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
 // Area overview (L6b) is in ui-overview.mjs.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|overview] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|overview|settings] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { areaOverview, waitOverview } from './ui-overview.mjs';
+import { areaSettings } from './ui-settings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -359,6 +360,7 @@ try {
   const flags = { shots: args.includes('--shots') };
   if (!onlyArea || onlyArea === 'shell') await areaShell(browser, site.base, flags);
   if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
+  if (!onlyArea || onlyArea === 'settings') await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);
 } catch (e) {
   failures++;

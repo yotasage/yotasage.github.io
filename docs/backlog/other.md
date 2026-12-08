@@ -1,9 +1,12 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (32 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (35 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL258 | INL & DNL analyser | The differential's ideal line from the sides' typed one (for a mirror pair P − N spans about twice a side's full scale), offered as a filled-in suggestion instead of typing its full scale and code-0 output again | 2026-12-08, step L7a: the differential's ideal line is typed on its own; how P − N relates to a side's full scale depends on the DAC |
+| BL257 | INL & DNL analyser | A typed expected code count (e.g. 64), checked against the levels found and used to name missing end codes | 2026-12-08, step L7a: the levels stage has no such setting (the code count is the levels found, gaps filled); fits with the code log (L12) |
+| BL256 | INL & DNL analyser | Stage settings per log: L7a's Steps and Levels settings apply to every log (`defaults`); a per-log override (the protocol's `logs[id].steps`/`levels`) for logs measured differently | 2026-12-08, step L7a: the owner's P and N share every setting |
 | BL255 | INL & DNL analyser | A range of its own per log: L6b's drag and typed range set the same clock-time range on every log (exclusions are per lane); a per-lane range (a modifier or a lane menu) for logs that should not share one | 2026-12-08, step L6b: one shared range is what the owner's pair needs; separate ranges were left out |
 | BL254 | INL & DNL analyser | The overview's value axis fitted to the shown span (with a visible toggle back to the whole log's range), so a zoomed-in stretch fills the lane | 2026-12-08, step L6b: the lanes keep the whole log's range, steady while panning |
 | BL253 | INL & DNL analyser | Pinch to zoom and two-finger pan on the overview on touch screens, beside the +/− buttons and the Pan mode L6b has | 2026-12-08, step L6b: phone zoom is by buttons only |

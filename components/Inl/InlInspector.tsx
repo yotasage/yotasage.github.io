@@ -1,17 +1,19 @@
 /**
  * L6a: the Inspector (design.md "Inspector, right", the pattern of components/Plotter/Inspector.tsx with its fixed
- * section order): Data, Steps, Levels and codes, Linearity, Advanced, each collapsible. Data shows the selected log
- * (its files, readings, flags, times, the meter); the stage sections say that the automatic values are used, until L7
- * gives each setting its one home here.
+ * section order): Data, Steps, Levels and codes, Pair, Linearity, Advanced, each collapsible. Data shows the selected
+ * log (its files, readings, flags, times, the meter). L7a: the stage sections hold every stage setting (its one home,
+ * InspectorSteps.tsx and InspectorStages.tsx), with the selected log's automatic values and results beside them.
  */
 import type { ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
-import { logName } from './LogsPanel';
+import { logName, shownPair } from './LogsPanel';
+import StepsSection from './InspectorSteps';
+import { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 
-export const INSPECTOR_SECTIONS = ['data', 'steps', 'levels', 'linearity', 'advanced'] as const;
+export const INSPECTOR_SECTIONS = ['data', 'steps', 'levels', 'pair', 'linearity', 'advanced'] as const;
 
 function Section({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
   return (
@@ -22,12 +24,15 @@ function Section({ id, title, open, children }: { id: string; title: string; ope
   );
 }
 
-export default function InlInspector({ x, selected }: { x: InlSession; selected: string | null }) {
+export default function InlInspector({ x, selected, onShowLogs }: { x: InlSession; selected: string | null; onShowLogs(): void }) {
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
   const log = logs.find((l) => l.id === selected) ?? logs[0] ?? null;
   const first = log ? x.logs?.parts.find((p) => p.id === log.parts[0]) : undefined;
-  const auto = <p className={s.muted}>{t('inl.insp.auto')}</p>;
+  const la = log ? x.result?.logs.find((a) => a.log === log.id) : undefined;
+  const sp = shownPair(x);
+  // A pair's linearity is P's and N's own (each run list is the side's); a single log's is its own.
+  const lin = la?.linearity.value?.linearity ?? null;
   return (
     <aside className={s.panel} data-testid="inl-inspector" aria-label={t('inl.insp.title')}>
       <div className={s.panelHead}>
@@ -68,10 +73,21 @@ export default function InlInspector({ x, selected }: { x: InlSession; selected:
             <p className={s.muted}>{t('inl.logs.empty')}</p>
           )}
         </Section>
-        <Section id="steps" title={t('inl.insp.steps')}>{auto}</Section>
-        <Section id="levels" title={t('inl.insp.levels')}>{auto}</Section>
-        <Section id="linearity" title={t('inl.insp.linearity')}>{auto}</Section>
-        <Section id="advanced" title={t('inl.insp.advanced')}>{auto}</Section>
+        <Section id="steps" title={t('inl.insp.steps')}>
+          {log && <StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} />}
+        </Section>
+        <Section id="levels" title={t('inl.insp.levels')}>
+          <CodesSection x={x} levels={la?.levels.value ?? null} />
+        </Section>
+        <Section id="pair" title={t('inl.insp.pair')}>
+          <PairSection x={x} onShowLogs={onShowLogs} />
+        </Section>
+        <Section id="linearity" title={t('inl.insp.linearity')}>
+          <LinearitySection x={x} lin={lin} paired={!!sp} />
+        </Section>
+        <Section id="advanced" title={t('inl.insp.advanced')}>
+          <AdvancedSection x={x} />
+        </Section>
       </div>
     </aside>
   );

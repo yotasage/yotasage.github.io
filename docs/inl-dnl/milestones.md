@@ -161,11 +161,32 @@ selection and the results, and `npm run ui` passes both areas.
 
 ## L7 Steps and codes on the page
 
-Detection settings with the automatic values shown and each override undoable; the schedule (D21) and its off-schedule
-edges; the settling view (overlaid aligned edges, suggested time, the chosen time drawn); the visits table
-(virtualised; exclude a visit, split, merge); runs with their dwell classes (D20); the code panel (D6 choices, first
-code, step, direction, typed codes); the pair panel (mark P and N, swap, matched or pooled separately, the clock
-offset typed or reset); warnings (non-monotonic, missing, partial run, off schedule) as chips that lead to the place.
+Split on 2026-12-08 into L7a (the stage settings in the Inspector) and L7b (the dock's tables and the warnings); both
+together are the L7 of the plan's first version: detection settings with the automatic values shown and each override
+undoable; the schedule (D21) and its off-schedule edges; the settling view; the visits table; runs with their dwell
+classes (D20); the code panel (D6); the pair panel; warnings as chips that lead to the place.
+
+### L7a Stage settings in the Inspector (first half)
+
+The Inspector's Steps section (window, threshold k, smallest step, clipping, settling automatic or fixed with the lead
+and trail times, the noise scale, edges, visits and dwell shown; the schedule with its period and off-schedule edges,
+placing the missing edges), the settling chart (`lib/inl/chart/settling.ts`: the aligned responses, the suggested and
+the used trims), Levels and codes (D6 order, first code, code step, direction, typed codes, fill gaps), Pair (D18
+matched or pooled separately, the clock's home in the Logs panel, swap), Linearity (line kind with the ideal line's
+bits and full scale, D9 combining, which runs count, the 95 % interval or u with the degrees of freedom in the
+tooltip), Advanced; each setting automatic until typed, with a visible way back, one undo entry, sent as the core's
+settings (it reruns only the affected stages). Harness area `settings`.
+
+Done when: on the example and the owner's A0 and B0 a typed k reruns and shows the new edge count, "Automatic"
+restores it, the line kind changes the summary, the ideal line with 6 bits and a full scale shows a gain error, undo
+and redo go through the settings, the settling chart draws, 390×844 has no sideways overflow, and the `shell` and
+`overview` areas still pass.
+
+### L7b Tables and warnings (second half)
+
+The dock: the visits table (virtualised; exclude a visit, split, merge, each undoable), the runs table with the dwell
+classes (D20), the warnings (non-monotonic, missing, partial run, off schedule) as chips that lead to the place, and
+selecting a code from the overview (BL252) marked everywhere.
 
 ## L8 Results
 

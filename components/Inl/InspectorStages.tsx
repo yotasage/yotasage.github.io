@@ -1,0 +1,216 @@
+/**
+ * L7a: the Inspector's sections after Steps (design.md "Inspector"): Levels and codes (D6: voltage or run order, first
+ * code, code step, direction, a typed list, gaps filled), Pair (D18: matched in time or pooled separately; the clock is
+ * changed in the Logs panel's chip, one home per control; swap), Linearity (D10 line with the ideal line's bits and full
+ * scale, D9 combining runs, which runs count, the 95 % interval or the standard uncertainty) and Advanced. Each change
+ * is one undo entry; the core reruns only the stages it affects.
+ */
+import { useEffect, useState } from 'react';
+import { DEFAULT_LEVEL_SETTINGS } from '../../lib/inl/levels';
+import type { LevelSettings, LevelsResult } from '../../lib/inl/levelTypes';
+import type { LinearityResult, PairLinearitySettings } from '../../lib/inl/linearityTypes';
+import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/steps';
+import { useI18n } from '../../lib/ui/i18n';
+import { aheadWords } from './ClockChip';
+import { countText, voltText } from './format';
+import { logName, shownPair, swapPair } from './LogsPanel';
+import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
+import { commitStages, idealSpecs, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
+import type { InlSession } from './useInlSession';
+import s from '../../styles/InlSettings.module.css';
+
+const intOf = (text: string) => (/^\s*[+−-]?\d+\s*$/.test(text) ? Number(text.replace('−', '-')) : null);
+const plain = (v: number) => String(Number(v.toPrecision(9)));
+
+function useLevelSetter(x: InlSession) {
+  const { t } = useI18n();
+  const lv = x.edit.stages.levels;
+  return <K extends keyof LevelSettings>(k: K, v: LevelSettings[K] | undefined, what: string, to: string) =>
+    commitStages(x, v === undefined ? t('inl.undo.setAuto', { what }) : t('inl.undo.setTo', { what, to }), { levels: withKey(lv, k, v) });
+}
+
+export function CodesSection({ x, levels }: { x: InlSession; levels: LevelsResult | null }) {
+  const { t } = useI18n();
+  const lv = x.edit.stages.levels;
+  const set = useLevelSetter(x);
+  const [codesText, setCodesText] = useState(lv.codes ? lv.codes.join(', ') : '');
+  const [badCodes, setBadCodes] = useState(false);
+  useEffect(() => setCodesText(lv.codes ? lv.codes.join(', ') : ''), [lv.codes]);
+  const n = levels?.levels.length ?? 0;
+  const missing = levels?.missing.filter((m) => m.kind === 'gap') ?? [];
+  const commitCodes = () => {
+    const what = t('inl.codes.list');
+    if (!codesText.trim()) {
+      setBadCodes(false);
+      if (lv.codes) set('codes', undefined, what, '');
+      return;
+    }
+    const c = parseCodes(codesText);
+    setBadCodes(!c);
+    if (c && JSON.stringify(c) !== JSON.stringify(lv.codes)) set('codes', c, what, t('inl.codes.listN', { n: c.length }));
+  };
+  const align = lv.align ?? 'auto';
+  const dir = lv.direction ?? 'up';
+  return (
+    <div className={s.stack} data-testid="inl-insp-codes">
+      <p className={s.note}>{t('inl.set.everyLog')}</p>
+      {levels && (
+        <Facts rows={[
+          [t('inl.codes.levels'), <span key="l" className={s.mono} data-testid="inl-codes-levels" data-n={n}>{countText(n)}</span>],
+          [t('inl.codes.range'), <span key="r" className={s.mono}>{n ? `${levels.levels[0].code} … ${levels.levels[n - 1].code}` : '–'}</span>],
+          [t('inl.codes.gaps'), <span key="g" className={s.mono}>{missing.length ? missing.map((m) => `${m.below}→${m.above}`).join(', ') : t('inl.codes.none')}</span>],
+        ]} />
+      )}
+      <ChoiceField id="align" label={t('inl.codes.order')} hint={t('inl.codes.orderHint')} value={align} def="auto"
+        choices={[{ value: 'auto', label: t('inl.codes.orderAuto') }, { value: 'value', label: t('inl.codes.orderValue') }, { value: 'position', label: t('inl.codes.orderRun') }]}
+        onSet={(v) => set('align', v === 'auto' ? undefined : v, t('inl.codes.order'), v)} />
+      <NumField id="firstCode" label={t('inl.codes.first')} value={lv.firstCode} auto={String(DEFAULT_LEVEL_SETTINGS.firstCode)} parse={intOf}
+        onSet={(v) => set('firstCode', v, t('inl.codes.first'), String(v))} />
+      <NumField id="codeStep" label={t('inl.codes.step')} value={lv.codeStep} auto={String(DEFAULT_LEVEL_SETTINGS.codeStep)} parse={intOf} valid={(v) => v >= 1}
+        onSet={(v) => set('codeStep', v, t('inl.codes.step'), String(v))} />
+      <ChoiceField id="direction" label={t('inl.codes.direction')} value={dir} def="up"
+        choices={[{ value: 'up', label: t('inl.codes.dirUp') }, { value: 'down', label: t('inl.codes.dirDown') }]}
+        onSet={(v) => set('direction', v === 'up' ? undefined : v, t('inl.codes.direction'), v === 'up' ? t('inl.codes.dirUp') : t('inl.codes.dirDown'))} />
+      <div className={s.field} data-setting="codes">
+        <label className={s.label} htmlFor="inl-set-codes">
+          <span>{t('inl.codes.list')}</span>
+        </label>
+        <div className={s.inputRow}>
+          <input id="inl-set-codes" className={s.input} data-testid="inl-set-codes" value={codesText} placeholder={t('inl.codes.listPh')} aria-invalid={badCodes || undefined}
+            onChange={(e) => setCodesText(e.target.value)} onBlur={commitCodes} onKeyDown={(e) => e.key === 'Enter' && commitCodes()} />
+          {lv.codes && <button type="button" className={s.back} onClick={() => set('codes', undefined, t('inl.codes.list'), '')}>{t('inl.set.clear')}</button>}
+        </div>
+        {lv.codes && n > 0 && lv.codes.length !== n && <p className={s.bad}>{t('inl.codes.listMismatch', { typed: lv.codes.length, n })}</p>}
+        {badCodes && <p className={s.bad}>{t('inl.set.badValue')}</p>}
+      </div>
+      <CheckField id="fillGaps" label={t('inl.codes.fill')} hint={t('inl.codes.fillHint')} checked={!!lv.fillGaps}
+        onSet={(v) => set('fillGaps', v || undefined, t('inl.codes.fill'), v ? t('inl.set.on') : t('inl.set.off'))} />
+      <p className={s.note}>{t('inl.codes.expected')}</p>
+    </div>
+  );
+}
+
+export function PairSection({ x, onShowLogs }: { x: InlSession; onShowLogs(): void }) {
+  const { t } = useI18n();
+  const sp = shownPair(x);
+  if (!sp) return <p className={s.note}>{t('inl.pairs.none')}</p>;
+  const { pa, p, n } = sp;
+  const pr = pa.pair.value!;
+  const lin = x.edit.stages.linearity;
+  const diff = lin.differential ?? 'matched';
+  const pName = logName(x.edit, p);
+  const nName = logName(x.edit, n);
+  return (
+    <div className={s.stack} data-testid="inl-insp-pair">
+      <p className={s.note}>{x.candidate ? t('inl.pairs.candidate', { p: pName, n: nName }) : t('inl.pairs.accepted', { p: pName, n: nName })}</p>
+      <ChoiceField id="differential" label={t('inl.pairs.diff')} hint={t('inl.pairs.diffHint')} value={diff} def="matched"
+        choices={[{ value: 'matched', label: t('inl.pairs.matched') }, { value: 'pooled', label: t('inl.pairs.pooled') }]}
+        onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.pairs.diff'), to: v === 'matched' ? t('inl.pairs.matched') : t('inl.pairs.pooled') }), { linearity: withKey(lin, 'differential', v === 'matched' ? undefined : v) })} />
+      <div className={s.clockRow}>
+        <span className={s.mono} data-testid="inl-insp-clock">{aheadWords(t, pName, nName, -pr.clock.offsetMs)}</span>
+        <button type="button" className={s.back} data-testid="inl-insp-clock-edit" onClick={onShowLogs}>{t('inl.pairs.clockEdit')}</button>
+      </div>
+      {!x.candidate && (
+        <button type="button" className={s.back} data-testid="inl-insp-swap" onClick={() => swapPair(x, t, p, n)}>{t('inl.pairs.swap', { p: nName, n: pName })}</button>
+      )}
+    </div>
+  );
+}
+
+export function LinearitySection({ x, lin, paired }: { x: InlSession; lin: LinearityResult | null; paired: boolean }) {
+  const { t } = useI18n();
+  const st = x.edit.stages;
+  const le = st.linearity;
+  const id = st.ideal;
+  const setLin = <K extends keyof LinearityEdit>(k: K, v: LinearityEdit[K] | undefined, what: string, to: string) =>
+    commitStages(x, v === undefined ? t('inl.undo.setAuto', { what }) : t('inl.undo.setTo', { what, to }), { linearity: withKey(le, k, v) });
+  const setIdeal = <K extends keyof IdealDraft>(k: K, v: IdealDraft[K], what: string) =>
+    commitStages(x, t('inl.undo.setTo', { what, to: v === null ? '–' : String(v) }), { ideal: { ...id, [k]: v } });
+  const line = le.line ?? 'terminal';
+  const { sides, diff } = idealSpecs(id);
+  const runsMode = le.runs === undefined ? 'dominant' : Array.isArray(le.runs) ? 'list' : le.runs;
+  const runs = lin?.runs ?? [];
+  const chosen = Array.isArray(le.runs) ? le.runs : runs.filter((r) => r.included).map((r) => r.run);
+  const lineName = (k: string) => t(`inl.line.${k}`);
+  return (
+    <div className={s.stack} data-testid="inl-insp-linearity">
+      <ChoiceField id="line" label={t('inl.lin.line')} hint={t('inl.lin.lineHint')} value={line} def="terminal"
+        choices={(['terminal', 'best', 'ideal'] as const).map((k) => ({ value: k, label: lineName(k) }))}
+        onSet={(v) => setLin('line', v === 'terminal' ? undefined : v, t('inl.lin.line'), lineName(v))} />
+      {line === 'ideal' && !sides && <p className={s.warn} data-testid="inl-ideal-note">{t('inl.lin.idealNote')}</p>}
+      <div className={s.pairRow}>
+        <NumField id="bits" label={t('inl.lin.bits')} value={id.bits ?? undefined} auto="" noAuto parse={intOf} valid={(v) => v >= 1 && v <= 32}
+          onSet={(v) => setIdeal('bits', v ?? null, t('inl.lin.bits'))} />
+        <NumField id="fullScale" label={t('inl.lin.fs')} hint={t('inl.lin.fsHint')} value={id.fullScaleV ?? undefined} auto="" noAuto show={plain} parse={parseNumber} valid={(v) => v !== 0}
+          onSet={(v) => setIdeal('fullScaleV', v ?? null, t('inl.lin.fs'))} />
+      </div>
+      <div className={s.pairRow}>
+        <NumField id="zero" label={t('inl.lin.zero')} hint={t('inl.lin.zeroHint')} value={id.zeroV ?? undefined} auto="" noAuto show={plain} parse={parseNumber}
+          onSet={(v) => setIdeal('zeroV', v ?? null, t('inl.lin.zero'))} />
+        <ChoiceField id="divisor" label={t('inl.lin.divisor')} hint={t('inl.lin.divisorHint')} value={id.divisor} def="codes"
+          choices={[{ value: 'codes', label: '2ⁿ' }, { value: 'codes-1', label: '2ⁿ − 1' }]}
+          onSet={(v) => setIdeal('divisor', v, t('inl.lin.divisor'))} />
+      </div>
+      {paired && (
+        <div className={s.pairRow}>
+          <NumField id="diffFullScale" label={t('inl.lin.diffFs')} hint={t('inl.lin.diffFsHint')} value={id.diffFullScaleV ?? undefined} auto="" noAuto show={plain} parse={parseNumber} valid={(v) => v !== 0}
+            onSet={(v) => setIdeal('diffFullScaleV', v ?? null, t('inl.lin.diffFs'))} />
+          <NumField id="diffZero" label={t('inl.lin.diffZero')} value={id.diffZeroV ?? undefined} auto="" noAuto show={plain} parse={parseNumber}
+            onSet={(v) => setIdeal('diffZeroV', v ?? null, t('inl.lin.diffZero'))} />
+        </div>
+      )}
+      {sides && <p className={s.note} data-testid="inl-ideal-lsb">{t('inl.lin.idealLsb', { lsb: voltText(sides.fullScaleV / (sides.divisor === 'codes' ? 2 ** sides.bits : 2 ** sides.bits - 1), 4), diff: diff ? t('inl.lin.idealDiff') : '' })}</p>}
+
+      <ChoiceField id="combine" label={t('inl.lin.combine')} hint={t('inl.lin.combineHint')} value={le.combine ?? 'pooled'} def="pooled"
+        choices={[{ value: 'pooled', label: t('inl.lin.pooled') }, { value: 'normalised', label: t('inl.lin.normalised') }]}
+        onSet={(v) => setLin('combine', v === 'pooled' ? undefined : v, t('inl.lin.combine'), v === 'pooled' ? t('inl.lin.pooled') : t('inl.lin.normalised'))} />
+      <ChoiceField id="runs" label={t('inl.lin.runs')} hint={t('inl.lin.runsHint')} value={runsMode} def="dominant"
+        choices={[{ value: 'dominant', label: t('inl.lin.runsLong') }, { value: 'all', label: t('inl.lin.runsAll') }, { value: 'list', label: t('inl.lin.runsList') }]}
+        onSet={(v) => setLin('runs', v === 'dominant' ? undefined : v === 'all' ? 'all' : chosen, t('inl.lin.runs'), v === 'list' ? chosen.map((r) => r + 1).join(', ') : t(v === 'all' ? 'inl.lin.runsAll' : 'inl.lin.runsLong'))} />
+      {runsMode === 'list' && (
+        <div className={s.runList} data-testid="inl-runs-list">
+          {runs.map((r) => (
+            <label key={r.run} className={s.check}>
+              <input type="checkbox" checked={chosen.includes(r.run)}
+                onChange={(e) => {
+                  const next = e.target.checked ? [...chosen, r.run].sort((a, b) => a - b) : chosen.filter((k) => k !== r.run);
+                  if (next.length) setLin('runs', next, t('inl.lin.runs'), next.map((k) => k + 1).join(', '));
+                }} />
+              <span>{t('inl.lin.run', { k: r.run + 1, kind: r.full ? t('inl.lin.full') : t('inl.lin.partial'), cls: r.dwellClass + 1, codes: r.table.levels.length })}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <ChoiceField id="interval" label={t('inl.lin.bars')} hint={t('inl.lin.barsHint')} value={st.interval} def="95"
+        choices={[{ value: '95', label: t('inl.lin.bars95') }, { value: 'u', label: t('inl.lin.barsU') }]}
+        onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.lin.bars'), to: v === '95' ? t('inl.lin.bars95') : t('inl.lin.barsU') }), { interval: v })} />
+      {lin && <p className={s.note}>{t('inl.lin.narrow')}</p>}
+    </div>
+  );
+}
+
+export function AdvancedSection({ x }: { x: InlSession }) {
+  const { t } = useI18n();
+  const st = x.edit.stages;
+  const set = useLevelSetter(x);
+  const num = (v: number) => String(Number(v.toPrecision(6)));
+  const le = st.linearity;
+  const gap = st.steps.gapFactor;
+  const weights = le.weights ?? 'readings';
+  const thr = typeof st.levels.threshold === 'number' ? st.levels.threshold : undefined;
+  return (
+    <div className={s.stack} data-testid="inl-insp-advanced">
+      <NumField id="gap" label={t('inl.adv.gap')} hint={t('inl.adv.gapHint')} value={gap} auto={String(DEFAULT_STEP_SETTINGS.gapFactor)} show={num} parse={parseNumber} valid={(v) => v >= 1}
+        onSet={(v) => commitStages(x, v === undefined ? t('inl.undo.setAuto', { what: t('inl.adv.gap') }) : t('inl.undo.setTo', { what: t('inl.adv.gap'), to: String(v) }), { steps: withKey(st.steps, 'gapFactor', v) })} />
+      <NumField id="threshold" label={t('inl.adv.threshold')} hint={t('inl.adv.thresholdHint')} value={thr} auto={t('inl.adv.naturalBreak')} show={(v) => voltText(v, 6)} parse={parseNumber} valid={(v) => v >= 0}
+        onSet={(v) => set('threshold', v, t('inl.adv.threshold'), v === undefined ? '' : voltText(v, 4))} />
+      <NumField id="dwellFactor" label={t('inl.adv.dwell')} hint={t('inl.adv.dwellHint')} value={st.levels.dwellFactor} auto={String(DEFAULT_LEVEL_SETTINGS.dwellFactor)} show={num} parse={parseNumber} valid={(v) => v >= 1 && v <= 1000}
+        onSet={(v) => set('dwellFactor', v, t('inl.adv.dwell'), String(v))} />
+      <CheckField id="allClasses" label={t('inl.adv.allClasses')} hint={t('inl.adv.allClassesHint')} checked={!!st.levels.allClasses}
+        onSet={(v) => set('allClasses', v || undefined, t('inl.adv.allClasses'), v ? t('inl.set.on') : t('inl.set.off'))} />
+      <ChoiceField id="weights" label={t('inl.adv.weights')} hint={t('inl.adv.weightsHint')} value={weights} def="readings"
+        choices={[{ value: 'readings', label: t('inl.adv.byReadings') }, { value: 'visits', label: t('inl.adv.byVisits') }]}
+        onSet={(v) => commitStages(x, t('inl.undo.setTo', { what: t('inl.adv.weights'), to: v }), { linearity: withKey(le, 'weights', (v === 'readings' ? undefined : v) as PairLinearitySettings['weights'] | undefined) })} />
+    </div>
+  );
+}

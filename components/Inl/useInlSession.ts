@@ -15,6 +15,7 @@ import type { InlClient, InlJob } from '../../lib/inl/worker/client';
 import type { openInlClient as OpenInlClientFn } from '../../lib/inl/worker/spawn';
 import type * as SynthModule from '../../lib/inl/synth';
 import { inlWaits } from '../../lib/inl/waits';
+import { applyStages, EMPTY_STAGES, type StageEdit } from './stageEdit';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -32,6 +33,8 @@ export interface InlEditState {
   selections: Record<string, LogSelectionEdit>;
   /** L6b, D11: flagged readings let in (left out by default). */
   flagsIn: boolean;
+  /** L7a: the stage settings typed in the Inspector (automatic where left out). */
+  stages: StageEdit;
 }
 
 export interface LogSelectionEdit {
@@ -42,7 +45,7 @@ export interface LogSelectionEdit {
 
 export const EMPTY_SELECTION: LogSelectionEdit = { fromMs: null, toMs: null, exclusions: [] };
 
-export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false };
+export const EMPTY_EDIT: InlEditState = { edits: [], names: {}, colours: {}, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: EMPTY_STAGES };
 const UNDO_MAX = 100;
 
 export interface UndoEntry {
@@ -109,6 +112,7 @@ export function settingsFor(edit: InlEditState, logs: readonly LogInfo[]): { set
     if (Object.keys(s).length) (settings.logs ??= {})[id] = { selection: s };
   }
   if (edit.flagsIn) settings.defaults = { selection: { flagMask: 0 } };
+  applyStages(settings, edit.stages);
   return { settings, pairKey: pairs.length ? pairKeyOf(pairs[0].p, pairs[0].n) : null, candidate };
 }
 

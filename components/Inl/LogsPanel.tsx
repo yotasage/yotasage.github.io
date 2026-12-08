@@ -32,6 +32,14 @@ export function shownPair(x: InlSession): { pa: PairAnalysis; p: LogInfo; n: Log
   return pa && p && n && pa.pair.value ? { pa, p, n } : null;
 }
 
+/** Swaps P and N of the accepted pair (one undo entry; the typed clock belonged to the old order and is dropped). */
+export function swapPair(x: InlSession, t: TFunc, p: LogInfo, n: LogInfo): void {
+  const e = x.edit;
+  const clocks = { ...e.clocks };
+  delete clocks[pairKeyOf(p.id, n.id)];
+  x.commit(t('inl.undo.swap', { p: logName(e, n), n: logName(e, p) }), { ...e, pairs: [{ p: n.id, n: p.id }], clocks });
+}
+
 function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, PartInfo>): string {
   if (!r) return '';
   const file = (id: string | null) => (id ? parts.get(id)?.fileName ?? id : '');
@@ -114,11 +122,7 @@ function PairBlock({ x }: { x: InlSession }) {
               type="button"
               className={s.btn}
               data-testid="inl-pair-swap"
-              onClick={() => {
-                const clocks = { ...e.clocks };
-                delete clocks[key];
-                x.commit(t('inl.undo.swap', { p: nName, n: pName }), { ...e, pairs: [{ p: n.id, n: p.id }], clocks });
-              }}
+              onClick={() => swapPair(x, t, p, n)}
             >
               {t('inl.pair.swap')}
             </button>

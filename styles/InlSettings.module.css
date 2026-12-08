@@ -1,0 +1,187 @@
+/* L7a: the Inspector's stage settings (components/Inl/SettingFields.tsx, InspectorSteps.tsx, InspectorStages.tsx);
+   the plotter's --pl-* tokens only (scripts/harness/plotter/check-tokens.mjs). */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.warn {
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.bad {
+  margin: 2px 0 0;
+  color: var(--pl-bad);
+  font-size: var(--pl-text-s);
+}
+
+.sub {
+  margin: var(--pl-space-2) 0 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--pl-space-2);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.autoVal {
+  color: var(--pl-ink-3);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  text-decoration: line-through;
+}
+
+.autoVal.inUse {
+  color: var(--pl-accent);
+  text-decoration: none;
+}
+
+.inputRow {
+  display: flex;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--pl-bad);
+}
+
+.input:focus-visible,
+.back:focus-visible,
+.check input:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.back {
+  flex: 0 0 auto;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.back:hover {
+  background: var(--pl-well-hover);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-height: var(--pl-ctrl-h);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--pl-space-2);
+  margin: 0;
+  font-size: var(--pl-text-s);
+}
+
+.fact {
+  display: contents;
+}
+
+.fact dt {
+  color: var(--pl-ink-3);
+}
+
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+}
+
+.chart canvas {
+  display: block;
+}
+
+.clockRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  font-size: var(--pl-text-s);
+}
+
+.pairRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--pl-space-2);
+}
+
+.runList {
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--pl-space-2);
+}

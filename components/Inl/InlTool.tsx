@@ -119,9 +119,12 @@ export default function InlTool() {
       else return;
       e.preventDefault();
     };
+    // L7a: a field that keeps its own text history keeps Ctrl+Z; a choice or a check box hands it to the page's undo.
+    const textField = (el: EventTarget | null) =>
+      inField(el) && !(el instanceof HTMLSelectElement) && !(el instanceof HTMLInputElement && /^(checkbox|radio|button)$/.test(el.type));
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !inField(e.target)) setFullscreen(false);
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || inField(e.target)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || textField(e.target)) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) xRef.current.undo();
       else if ((k === 'z' && e.shiftKey) || k === 'y') xRef.current.redo();
@@ -226,7 +229,14 @@ export default function InlTool() {
           <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />
           <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.insp.title')}>
             {head('right')}
-            <InlInspector x={x} selected={selected} />
+            <InlInspector
+              x={x}
+              selected={selected}
+              onShowLogs={() => {
+                if (!L.leftShown) L.toggle('left');
+                requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
+              }}
+            />
           </div>
         </div>
         <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />

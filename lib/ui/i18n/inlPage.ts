@@ -6,7 +6,7 @@ export const en = {
   'inl.metaDescription':
     'Find the INL and DNL of a DAC from multimeter logs of its staircase, in your browser: steps, levels and codes found for you, P and N paired across meter clocks, with uncertainties. Files stay on your device.',
   'inl.note.text':
-    'New, and built in steps. Working now: opening HMC8012 logs (files, drop, paste or the example), joining files into logs, pairing P and N with their meter clocks lined up, an overview of every log with its steps and runs where you choose the range, leave out stretches and let flagged readings in, and the summary numbers. The numbers are checked against an independent numpy computation and against synthetic logs whose INL and DNL are known. Still to come: the INL and DNL charts, tables, settings for each stage and exports.',
+    'New, and built in steps. Working now: opening HMC8012 logs (files, drop, paste or the example), joining files into logs, pairing P and N with their meter clocks lined up, an overview of every log with its steps and runs where you choose the range, leave out stretches and let flagged readings in, the settings of every stage in the Inspector with their automatic values and a way back, a settling chart, and the summary numbers. The numbers are checked against an independent numpy computation and against synthetic logs whose INL and DNL are known. Still to come: the INL and DNL charts, tables and exports.',
   'inl.note.close': 'Hide this note',
   'inl.shell.toolbar': 'Toolbar',
   'inl.shell.logs': 'Logs panel',
@@ -117,7 +117,6 @@ export const en = {
   'inl.line.best': 'best-fit line',
   'inl.line.ideal': 'ideal line',
   'inl.insp.title': 'Inspector',
-  'inl.insp.auto': 'The automatic values are used; settings for this stage come in a later version.',
   'inl.insp.data': 'Data',
   'inl.insp.steps': 'Steps',
   'inl.insp.levels': 'Levels and codes',
@@ -193,7 +192,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.metaDescription':
     'Finn INL og DNL for en DAC fra multimeterlogger av trappen, i nettleseren: trinn, nivåer og koder finnes for deg, P og N pares på tvers av målerklokker, med usikkerheter. Filene blir på enheten din.',
   'inl.note.text':
-    'Nytt, og bygges i trinn. Dette virker nå: å åpne HMC8012-logger (filer, slipp, lim inn eller eksempelet), å sette sammen filer til logger, å pare P og N med målerklokkene stilt sammen, en oversikt over hver logg med trinn og runder der du velger området, utelater strekk og slipper inn flaggede målinger, og sammendragstallene. Tallene er sjekket mot en uavhengig numpy-beregning og mot syntetiske logger med kjent INL og DNL. Kommer senere: INL- og DNL-grafene, tabeller, innstillinger for hvert trinn og eksport.',
+    'Nytt, og bygges i trinn. Dette virker nå: å åpne HMC8012-logger (filer, slipp, lim inn eller eksempelet), å sette sammen filer til logger, å pare P og N med målerklokkene stilt sammen, en oversikt over hver logg med trinn og runder der du velger området, utelater strekk og slipper inn flaggede målinger, innstillingene for hvert trinn i inspektøren med de automatiske verdiene og en vei tilbake, en innsvingingsgraf, og sammendragstallene. Tallene er sjekket mot en uavhengig numpy-beregning og mot syntetiske logger med kjent INL og DNL. Kommer senere: INL- og DNL-grafene, tabeller og eksport.',
   'inl.note.close': 'Skjul denne merknaden',
   'inl.shell.toolbar': 'Verktøylinje',
   'inl.shell.logs': 'Loggpanelet',
@@ -304,7 +303,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.line.best': 'beste tilpassede linje',
   'inl.line.ideal': 'ideell linje',
   'inl.insp.title': 'Inspektør',
-  'inl.insp.auto': 'De automatiske verdiene brukes; innstillinger for dette trinnet kommer i en senere versjon.',
   'inl.insp.data': 'Data',
   'inl.insp.steps': 'Trinn',
   'inl.insp.levels': 'Nivåer og koder',

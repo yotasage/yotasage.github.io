@@ -1,0 +1,104 @@
+/**
+ * L7a: the stage settings the visitor changes in the Inspector (steps, levels and codes, the pair's differential,
+ * linearity) as part of `InlEditState`, so each change is one undo entry, and how they become `InlSettingsV1`. A field
+ * left out is automatic (the stage's own default or its automatic value); the Inspector shows that value and a way back.
+ */
+import type { IdealSpec, PairLinearitySettings } from '../../lib/inl/linearityTypes';
+import type { LevelSettings } from '../../lib/inl/levelTypes';
+import type { StepSettings } from '../../lib/inl/types';
+import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
+import { studentT975 } from '../../lib/inl/robust';
+import type { InlSession } from './useInlSession';
+
+/** The ideal line's typed values (D10): the line is used once bits and full scale are typed. */
+export interface IdealDraft {
+  bits: number | null;
+  fullScaleV: number | null;
+  /** Nominal output at code 0; without it the offset error is not shown (the gain error does not need it). */
+  zeroV: number | null;
+  divisor: IdealSpec['divisor'];
+  /** The differential's own full scale and output at code 0 (P − N spans about twice a side). */
+  diffFullScaleV: number | null;
+  diffZeroV: number | null;
+}
+
+export type LinearityEdit = Partial<Pick<PairLinearitySettings, 'combine' | 'weights' | 'runs' | 'line' | 'differential'>>;
+
+export interface StageEdit {
+  steps: Partial<StepSettings>;
+  levels: Partial<LevelSettings>;
+  linearity: LinearityEdit;
+  ideal: IdealDraft;
+  /** The bars shown: the 95 % interval (default, notes-CPE.md) or the standard uncertainty. */
+  interval: '95' | 'u';
+}
+
+export const EMPTY_IDEAL: IdealDraft = { bits: null, fullScaleV: null, zeroV: null, divisor: 'codes', diffFullScaleV: null, diffZeroV: null };
+export const EMPTY_STAGES: StageEdit = { steps: {}, levels: {}, linearity: {}, ideal: EMPTY_IDEAL, interval: '95' };
+
+/** The sides' and the differential's ideal lines, when typed far enough to use. */
+export function idealSpecs(d: IdealDraft): { sides: IdealSpec | null; diff: IdealSpec | null } {
+  if (d.bits === null) return { sides: null, diff: null };
+  const spec = (fs: number | null, zero: number | null): IdealSpec | null =>
+    fs !== null && fs !== 0 ? { bits: d.bits!, fullScaleV: fs, divisor: d.divisor, zeroV: zero ?? 0, sign: null } : null;
+  return { sides: spec(d.fullScaleV, d.zeroV), diff: spec(d.diffFullScaleV, d.diffZeroV) };
+}
+
+/** Puts the stage settings into `settings` (defaults for every log; linearity for logs and pairs). */
+export function applyStages(settings: InlSettingsV1, st: StageEdit): void {
+  const defaults = { ...settings.defaults };
+  if (Object.keys(st.steps).length) defaults.steps = { ...st.steps };
+  if (Object.keys(st.levels).length) defaults.levels = { ...st.levels };
+  if (Object.keys(defaults).length) settings.defaults = defaults;
+  const lin: Partial<PairLinearitySettings> = { ...st.linearity };
+  if (Array.isArray(lin.runs)) lin.runs = [...lin.runs];
+  const { sides, diff } = idealSpecs(st.ideal);
+  if (sides) lin.ideal = sides;
+  if (diff) lin.diffIdeal = diff;
+  if (Object.keys(lin).length) settings.linearity = lin;
+}
+
+/** Degrees of freedom whose 95 % Student t factor is `k` (the inverse of `studentT975`, for the bars' tooltips). */
+export function dfOfK(k: number): number {
+  if (!(k > 1.96)) return Infinity;
+  if (k >= 12.7062) return 1;
+  let lo = 1;
+  let hi = 1e7;
+  for (let i = 0; i < 80; i++) {
+    const mid = Math.sqrt(lo * hi);
+    if (studentT975(mid) > k) lo = mid;
+    else hi = mid;
+  }
+  return Math.sqrt(lo * hi);
+}
+
+/** Integer codes typed with commas, spaces or semicolons; null when one is not an integer. */
+export function parseCodes(text: string): number[] | null {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  if (!parts.length) return null;
+  const out = parts.map(Number);
+  return out.every((v) => Number.isInteger(v) && Math.abs(v) < 2 ** 31) ? out : null;
+}
+
+/** A number typed with a decimal point or comma and an optional SI prefix (m, µ/u, k); null when it is not one. */
+export function parseNumber(text: string): number | null {
+  const m = /^\s*([+−-]?\d*(?:[.,]\d*)?(?:e[+−-]?\d+)?)\s*([munµk]?)\s*[vV]?\s*$/i.exec(text);
+  if (!m || !/\d/.test(m[1])) return null;
+  const v = Number(m[1].replace(',', '.').replace(/−/g, '-'));
+  const scale: Record<string, number> = { m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, k: 1e3, '': 1 };
+  const s = scale[m[2]] ?? scale[m[2].toLowerCase()];
+  return Number.isFinite(v) && s !== undefined ? v * s : null;
+}
+
+/** One undo entry for a change of the stage settings. */
+export function commitStages(x: InlSession, label: string, next: Partial<StageEdit>): void {
+  x.commit(label, { ...x.edit, stages: { ...x.edit.stages, ...next } });
+}
+
+/** `o` with `k` set to `v`, or left out (automatic) when `v` is undefined. */
+export function withKey<T extends object, K extends keyof T>(o: T, k: K, v: T[K] | undefined): T {
+  const out = { ...o };
+  if (v === undefined) delete out[k];
+  else out[k] = v;
+  return out;
+}
