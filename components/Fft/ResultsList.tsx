@@ -1,0 +1,97 @@
+// FFT U1c-2b: Results as one narrow list of rows (label, value, unit; design.md §3): the headline figures (the tiles
+// that sat above the plot, with their sub-lines and the coherence line that opens Coherent setup), then every figure of
+// merit with its "i" button, at the values and precision the analysis formatted. Fits 200 px in English and Norwegian:
+// a label wraps at its spaces, a value that does not fit beside it goes under it, nothing is cut.
+import type { ReactNode } from 'react';
+import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
+import { formatSi } from '../../lib/fft/metrics/analyze';
+import { useI18n } from '../../lib/ui/i18n';
+import styles from '../../styles/Fft.module.css';
+import r from '../../styles/FftPanels.module.css';
+
+export interface ResultsListProps {
+  result: AnalysisResult;
+  onInfo: (m: MetricValue) => void;
+  /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
+  onOpenCoherent?: () => void;
+}
+
+function Row({ id, label, value, unit, sub, info, title, children }: {
+  id: string;
+  title?: string;
+  label: string;
+  value: string;
+  unit?: string;
+  sub?: string;
+  info?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <li className={r.row} data-testid="fft-result-row" data-metric={id} title={title}>
+      <span className={r.label} data-part="label">
+        {label}
+        {info && (
+          <button type="button" className={styles.infoBtn} aria-label={`Formula and convention for ${label}`} onClick={info}>
+            i
+          </button>
+        )}
+      </span>
+      <span className={r.value} data-part="value">
+        {value}
+        {unit ? <span className={r.unit}>{unit}</span> : null}
+      </span>
+      {sub ? <span className={r.sub}>{sub}</span> : null}
+      {children}
+    </li>
+  );
+}
+
+export default function ResultsList({ result, onInfo, onOpenCoherent }: ResultsListProps) {
+  const { t } = useI18n();
+  const byId = new Map(result.metrics.map((m) => [m.id, m]));
+  const head = (id: string, label: string, sub: string | undefined) => {
+    const m = byId.get(id);
+    return <Row key={id} id={`head-${id}`} label={label} value={m ? m.formatted : '—'} unit={m?.unit} sub={sub || undefined} />;
+  };
+  const sfdr = byId.get('M-SFDR');
+  const coherenceText = result.tone.isCoherent
+    ? `${t('fft.kpi.coherent')} · M=${Math.round(result.tone.cycles)}`
+    : `${t('fft.kpi.nonCoherent')} · ${result.tone.cycles.toFixed(1)} cyc`;
+  const cohCls = result.tone.isCoherent ? styles.statusGood : styles.statusWarn;
+
+  return (
+    <div className={r.section} data-testid="fft-results-list">
+      <h3 className={r.secHead}>{t('fft.results.headline')}</h3>
+      <ul className={r.list} aria-label={t('fft.results.headline')}>
+        {head('M-SNDR', 'SNDR / SINAD', result.resolvedWindow)}
+        {head('M-ENOB', 'ENOB', byId.get('M-ENOB')?.convention)}
+        {head('M-SFDR', 'SFDR', result.worstSpur ? `${result.worstSpur.label} @ ${formatSi(result.worstSpur.freqHz, 'Hz', 3)}` : sfdr?.secondary)}
+        {head('M-THD', 'THD', byId.get('M-THD')?.secondary)}
+        {head('M-SNR', 'SNR', byId.get('M-SNR')?.convention)}
+        <Row id="head-f0" label="Fundamental f₀" value={formatSi(result.tone.refinedFreqHz, 'Hz', 4)}>
+          {onOpenCoherent ? (
+            <button
+              type="button"
+              className={`${r.subBtn} ${cohCls}`}
+              onClick={onOpenCoherent}
+              aria-haspopup="dialog"
+              aria-label={`${coherenceText}. ${t('fft.kpi.coherentOpen')}`}
+              title={`${coherenceText} — ${t('fft.kpi.coherentOpen')}`}
+              data-testid="fft-coherence-badge"
+            >
+              {coherenceText}
+            </button>
+          ) : (
+            <span className={`${r.sub} ${cohCls}`}>{coherenceText}</span>
+          )}
+        </Row>
+      </ul>
+      <h3 className={r.secHead}>{t('fft.results.all')}</h3>
+      <ul className={r.list} aria-label={t('fft.results.all')}>
+        {result.metrics.map((m) => (
+          <Row key={m.id} id={m.id} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={m.convention} info={() => onInfo(m)} />
+        ))}
+      </ul>
+    </div>
+  );
+}

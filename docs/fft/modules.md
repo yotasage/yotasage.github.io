@@ -210,9 +210,11 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   only), `saveDataset`, `loadDataset` (`missing`, or the check's reason), `RecentEntry`, `checkRecentEntry`,
   `loadRecent` (bad entries skipped and named), `boundRecent`, `rememberDataset(kv, ds, {thumb, keep})` (the same
   file again replaces its entry; the dropped datasets' samples deleted), `forgetRecent`, `collectDatasets`.
-- [layout.ts](../../lib/fft/layout.ts) (2.4, U1c-1): `FFT_LAYOUT_KEY` (`ys.fft.layout.v1`), `FFT_SHELL` (the
-  plotter's `ShellSpec`: Data & Setup 240–440 px, first 240 (U1c-2a); Results 240–480, first 300; both open, dock closed; pane
-  ids `fft-left-pane`, `fft-right-pane`, `fft-dock`), `groupDigits`, `windowShortName`, `analysisSummary(conditions,
+- [layout.ts](../../lib/fft/layout.ts) (3.3, U1c-1): `FFT_LAYOUT_KEY` (`ys.fft.layout.v1`), `FFT_SHELL` (the
+  plotter's `ShellSpec`: Data & Setup 240–440 px, first 240 (U1c-2a); Results 180–480, first 200 (U1c-2b); both open, dock
+  closed; pane ids `fft-left-pane`, `fft-right-pane`, `fft-dock`), U1c-2b's dock tab (`FFT_DOCK_KEY` `ys.fft.dock.v1`
+  beside the layout, whose writer keeps only its own fields; `FFT_DOCK_TABS` harmonics, spurs, window; `parseDockTab`,
+  anything else Harmonics; `serializeDockTab`), `groupDigits`, `windowShortName`, `analysisSummary(conditions,
   tone, t)` ("DFT · N 1 048 576 · Kaiser β 38 · coherent M = 1753"); `layout.test.ts`.
 - [setupView.ts](../../lib/fft/setupView.ts) (2.2, U1c-2a): `SETUP_SECTIONS` (datasets, signal, record, estimator,
   window, band, conventions, with the reasons for the order), `SetupSectionId`, `SETUP_VIEW_KEY` (`ys.fft.setup.v1`),

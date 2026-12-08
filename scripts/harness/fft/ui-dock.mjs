@@ -1,0 +1,205 @@
+// Area `dock` of `npm run ui` (U1c-2b): the Results list, the dock's tabs and the one-row toolbar of
+// docs/fft/design.md §3. The dock's tabs (Harmonics table, Spurs, Window figures) switch, also by the arrow keys; while
+// the dock is closed its tabs sit on the status line and open it at their tab; the chosen tab is kept across a reload
+// (ys.fft.dock.v1, a damaged value gives Harmonics); the Window view opens the dock at its figures. Results is one list
+// at its first-visit width (≤ 220 px) with every figure of merit and its "i" button, no row wider than the pane, no
+// label over two lines, nothing cut, in English and Norwegian. The toolbar row is one row at 1440 and 1280 px on every
+// plot view in both languages, and the Export menu holds every figure format.
+import { check, closeArea, idle, openArea, openMenu, shot, stored, waitFor } from './ui-lib.mjs';
+
+const A = 'dock';
+const VIEW = { width: 1440, height: 900 };
+const KEY = 'ys.fft.dock.v1';
+const TABS = ['harmonics', 'spurs', 'window'];
+
+const dockState = (page) => page.evaluate(() => {
+  const sh = document.querySelector('[data-testid=fft-shell]');
+  const panel = document.querySelector('[data-testid=fft-dock-panel]');
+  const sel = [...document.querySelectorAll('[data-testid^=fft-dock-tab-]')].filter((b) => b.getAttribute('aria-selected') === 'true').map((b) => b.dataset.testid.slice(13));
+  return {
+    open: sh?.hasAttribute('data-dock-open'),
+    tab: panel?.dataset.tab,
+    selected: sel,
+    statusTabs: document.querySelectorAll('[data-testid=fft-status-line] [data-testid^=fft-status-tab-]').length,
+    harmonics: panel?.querySelectorAll('[data-testid=fft-harmonics-table] tbody tr').length ?? 0,
+    spurs: panel?.querySelectorAll('[data-testid=fft-spurs-table]').length ?? 0,
+    figures: panel?.querySelectorAll('[data-testid=fft-window-figures] [data-fig]').length ?? 0,
+    stored: localStorage.getItem('ys.fft.dock.v1'),
+  };
+});
+
+const fmt = (d) => `open ${d.open}, tab ${d.tab} (selected ${d.selected}), status tabs ${d.statusTabs}, harmonics rows ${d.harmonics}, spurs ${d.spurs}, figures ${d.figures}, stored ${d.stored}`;
+
+async function tabs(browser, base) {
+  const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
+  try {
+    await page.waitForSelector('[data-testid=fft-plot] canvas');
+    let d = await dockState(page);
+    check(A, 'first visit: the dock closed, its three tabs on the status line', !d.open && d.statusTabs === 3, fmt(d));
+
+    await page.locator('[data-testid=fft-status-tab-spurs]').click();
+    d = await waitFor(page, async () => { const x = await dockState(page); return x.open && x.tab === 'spurs' && x.spurs === 1 ? x : null; }, 3000) || (await dockState(page));
+    check(A, "a status-line tab opens the dock at its tab (Spurs), the status line's tabs leave", d.open && d.tab === 'spurs' && d.selected.join() === 'spurs' && d.spurs === 1 && d.harmonics === 0 && d.statusTabs === 0, fmt(d));
+
+    await page.locator('[data-testid=fft-dock-tab-harmonics]').click();
+    d = await dockState(page);
+    const harm = d.tab === 'harmonics' && d.harmonics >= 1 && d.spurs === 0;
+    await page.keyboard.press('ArrowRight');
+    const keyed = await dockState(page);
+    const focused = await page.evaluate(() => document.activeElement?.dataset.testid);
+    check(A, 'the dock tabs switch by click and by the arrow keys', harm && keyed.tab === 'spurs' && focused === 'fft-dock-tab-spurs', `${fmt(d)}; after ArrowRight ${keyed.tab}, focus ${focused}`);
+
+    await page.locator('[data-testid=fft-dock-tab-window]').click();
+    d = await waitFor(page, async () => { const x = await dockState(page); return x.figures >= 10 ? x : null; }, 30_000) || (await dockState(page));
+    const under = await page.evaluate(() => !!document.querySelector('[data-testid=fft-stage] [data-testid=fft-window-figures]'));
+    check(A, 'Window figures tab: the figure strip in the dock, not under the plot', d.tab === 'window' && d.figures >= 10 && !under, `${fmt(d)}, strip under the plot ${under}`);
+    await shot(page, 'dock-1440-window.png');
+
+    await page.reload({ waitUntil: 'load' });
+    await idle(page, 30_000);
+    await page.waitForSelector('[data-testid=fft-plot] canvas');
+    d = await waitFor(page, async () => { const x = await dockState(page); return x.figures >= 10 ? x : null; }, 30_000) || (await dockState(page));
+    check(A, 'reload keeps the open dock and its tab (ys.fft.dock.v1)', d.open && d.tab === 'window' && d.figures >= 10 && d.stored === '{"tab":"window"}', fmt(d));
+
+    await page.locator('[data-testid=fft-toggle-dock]').click();
+    await page.reload({ waitUntil: 'load' });
+    await idle(page, 30_000);
+    await page.waitForSelector('[data-testid=fft-plot] canvas');
+    d = await dockState(page);
+    const closedKept = !d.open && d.tab === 'window' && d.statusTabs === 3;
+    // The Window view opens the closed dock at its figures (the strip's home since U1c-2b).
+    await page.locator('[data-testid=fft-dock-tab-harmonics]').evaluate((b) => b.click());
+    await page.getByRole('tab', { name: 'Window', exact: true }).click();
+    const w = await waitFor(page, async () => { const x = await dockState(page); return x.open && x.tab === 'window' && x.figures >= 10 ? x : null; }, 30_000) || (await dockState(page));
+    check(A, 'closed and reloaded the dock stays closed at its tab; the Window view opens it at its figures', closedKept && w.open && w.tab === 'window' && w.figures >= 10, `after reload ${fmt(d)}; after the Window view ${fmt(w)}`);
+    await page.getByRole('tab', { name: 'Spectrum', exact: true }).click();
+  } finally {
+    await closeArea(A, context, page);
+  }
+
+  for (const [label, raw] of [['not JSON', '{tab:'], ['an unknown tab', '{"tab":"cursors"}']]) {
+    const { context: c2, page: p2 } = await openArea(browser, base, `${A}-stored`, { viewport: VIEW, init: [stored(KEY, raw)] });
+    try {
+      await p2.waitForSelector('[data-testid=fft-plot] canvas');
+      const d = await dockState(p2);
+      check(A, `a stored dock tab ${label} gives Harmonics`, d.tab === 'harmonics' && d.selected.join() === 'harmonics', fmt(d));
+    } finally {
+      await closeArea(`${A}-stored`, c2, p2);
+    }
+  }
+}
+
+/** Results' rows: none wider than the pane, no label over two lines, no value cut; every figure there with its "i". */
+const listFit = (page) => page.evaluate(() => {
+  const pane = document.querySelector('[data-testid=fft-right-pane]');
+  const list = document.querySelector('[data-testid=fft-results-list]');
+  if (!pane || !list) return null;
+  const pr = pane.getBoundingClientRect();
+  const rows = [...list.querySelectorAll('[data-testid=fft-result-row]')];
+  const bad = [];
+  for (const r of rows) {
+    const id = r.dataset.metric;
+    const rr = r.getBoundingClientRect();
+    if (r.scrollWidth > r.clientWidth + 1 || rr.right > pr.right + 0.5 || rr.left < pr.left - 0.5) bad.push(`${id} row ${Math.round(rr.width)} px`);
+    for (const el of r.querySelectorAll('*')) {
+      const er = el.getBoundingClientRect();
+      if (er.width > 0 && (er.right > rr.right + 0.5 || el.scrollWidth > el.clientWidth + 1)) { bad.push(`${id} ${el.dataset.part || el.tagName} past the row`); break; }
+      const cs = getComputedStyle(el);
+      if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) { bad.push(`${id} cut`); break; }
+    }
+    const label = r.querySelector('[data-part=label]');
+    const range = document.createRange();
+    range.selectNodeContents(label.firstChild ?? label);
+    const tops = new Set([...range.getClientRects()].map((q) => Math.round(q.top)));
+    if (tops.size > 2) bad.push(`${id} label ${tops.size} lines`);
+    if (!r.querySelector('[data-part=value]')?.textContent.trim()) bad.push(`${id} no value`);
+  }
+  const metrics = rows.filter((r) => r.dataset.metric.startsWith('M-'));
+  return {
+    width: Math.round(pr.width),
+    head: rows.length - metrics.length,
+    metrics: metrics.length,
+    infos: metrics.filter((r) => r.querySelector('button[aria-label^="Formula and convention for"]')).length,
+    bad,
+    checksAfter: !!document.querySelector('[data-testid=fft-results] ~ [data-testid=fft-checks]'),
+    conditions: document.querySelector('[data-testid=fft-conditions]')?.textContent ?? '',
+  };
+});
+
+/** The toolbar row's height and whether every control of it sits in one row. */
+const toolbarRow = (page) => page.evaluate(() => {
+  const row = document.querySelector('[data-testid=fft-toolbar-row]');
+  const r = row.getBoundingClientRect();
+  const items = [...row.querySelectorAll('button, [role=tablist], label')].filter((e) => e.getBoundingClientRect().width > 0);
+  const mids = items.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
+  const spread = mids.length ? Math.max(...mids) - Math.min(...mids) : 0;
+  return { h: Math.round(r.height), spread: Math.round(spread), over: row.scrollWidth > row.clientWidth + 1, n: items.length };
+});
+
+async function fit(browser, base, lang) {
+  const init = lang === 'nb' ? [stored('site.lang', 'nb')] : [];
+  const { context, page } = await openArea(browser, base, `${A}-${lang}`, { viewport: VIEW, init });
+  try {
+    if (lang === 'nb') await page.waitForFunction(() => document.documentElement.lang === 'nb');
+    await page.waitForSelector('[data-testid=fft-results-list]');
+    const f = await listFit(page);
+    check(A, `${lang.toUpperCase()}: Results is one list at ≤ 220 px, every figure with its "i", nothing over the pane, no label over two lines, nothing cut`,
+      !!f && f.width <= 220 && f.head === 6 && f.metrics >= 10 && f.infos === f.metrics && f.bad.length === 0 && f.checksAfter && /N = .* fs = /.test(f.conditions),
+      f ? `pane ${f.width} px, ${f.head} headline + ${f.metrics} rows, ${f.infos} "i"; ${f.bad.slice(0, 4).join('; ') || 'no problem'}; checks after ${f.checksAfter}` : 'no list');
+    await shot(page, `dock-results-${lang}.png`);
+
+    const views = lang === 'nb' ? ['Spektrum', 'Tidsdomene', 'Harmoniske', 'Vindu', 'Int. støy'] : ['Spectrum', 'Time domain', 'Harmonics', 'Window', 'Int. noise'];
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(200);
+      const per = [];
+      for (const v of views) {
+        await page.getByRole('tab', { name: v, exact: true }).click();
+        await page.waitForTimeout(80);
+        const t = await toolbarRow(page);
+        per.push({ v, ...t });
+      }
+      await page.getByRole('tab', { name: views[0], exact: true }).click();
+      const worst = per.reduce((a, b) => (b.h > a.h ? b : a));
+      check(A, `${lang.toUpperCase()} ${width} px: the toolbar is one row on every plot view`, per.every((t) => t.h <= 41 && t.spread <= 4 && !t.over),
+        per.map((t) => `${t.v} ${t.h} px${t.spread > 4 ? ` (spread ${t.spread})` : ''}${t.over ? ' over' : ''}`).join(', ') + `; worst ${worst.v}`);
+      if (width === 1280) await shot(page, `dock-toolbar-1280-${lang}.png`);
+    }
+    await page.setViewportSize(VIEW);
+  } finally {
+    await closeArea(`${A}-${lang}`, context, page);
+  }
+}
+
+async function exportsMenu(browser, base) {
+  const { context, page } = await openArea(browser, base, `${A}-export`, { viewport: VIEW, downloads: true });
+  try {
+    await page.waitForSelector('[data-testid=fft-plot] canvas');
+    await openMenu(page, 'fft-export-menu');
+    const items = await page.locator('[data-testid=fft-export-menu-panel] button').evaluateAll((bs) => bs.map((b) => `${b.dataset.testid}:${b.textContent.trim()}:${b.disabled ? 'off' : 'on'}`));
+    const want = ['png', 'svg', 'pdf', 'tikz', 'mpl'];
+    const listed = want.every((f) => items.some((i) => i.startsWith(`fft-export-${f}:`) && i.endsWith(':on')));
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('[data-testid=fft-export-svg]').click()]);
+    const closed = (await page.locator('[data-testid=fft-export-menu]').getAttribute('aria-expanded')) === 'false';
+    await openMenu(page, 'fft-export-menu');
+    await page.keyboard.press('Escape');
+    const esc = (await page.locator('[data-testid=fft-export-menu]').getAttribute('aria-expanded')) === 'false'
+      && (await page.evaluate(() => document.activeElement?.dataset.testid)) === 'fft-export-menu';
+    check(A, 'the Export menu holds every figure format; a pick saves and closes it, Escape closes it', listed && dl.suggestedFilename().endsWith('.svg') && closed && esc,
+      `${items.join(', ')}; saved ${dl.suggestedFilename()}, closed ${closed}, Escape ${esc}`);
+    await dl.delete().catch(() => {});
+  } finally {
+    await closeArea(`${A}-export`, context, page);
+  }
+}
+
+/** Area `dock`. */
+export async function runDock(browser, base) {
+  for (const f of [tabs, (b, u) => fit(b, u, 'en'), (b, u) => fit(b, u, 'nb'), exportsMenu]) {
+    try {
+      await f(browser, base);
+    } catch (e) {
+      check(A, `${f.name || 'fit'}: ran to the end`, false, `threw ${String(e?.message ?? e).split('\n')[0]}`);
+    }
+  }
+}

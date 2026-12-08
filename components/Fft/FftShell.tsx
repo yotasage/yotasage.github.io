@@ -13,9 +13,13 @@ import { fftWaitText, useFftWaits, useWaitNow } from './FftWait';
 import { ReceivedStatus, type ReceivedNote } from './FftNotes';
 import { UndoRedo } from './fftStore';
 import type { PlotHosts } from './PlotStage';
+import { DockTabStrip, StatusDockTabs, useDockTab, type DockHost } from './dock';
 
-/** The places the shell gives the panels' parts (U1c-1): the plot's tabs, tiles, readout and exports, and the dock. */
-export type ShellHosts = PlotHosts & { dock: HTMLElement | null };
+/** The places the shell gives the panels' parts (U1c-1): the plot's tabs and choices, readout and exports, and the
+ *  dock's chosen tab (U1c-2b: Harmonics table, Spurs, Window figures). */
+export type ShellHosts = PlotHosts & { dock: DockHost };
+
+type Places = { toolbar: HTMLElement | null; readout: HTMLElement | null; exports: HTMLElement | null; dock: HTMLElement | null };
 
 /** A value the status line reads without re-rendering the page (the autosave's state). */
 export interface Signal<T> {
@@ -79,8 +83,8 @@ function SavedState({ saved }: { saved: Signal<SaveState | null> }) {
 
 /**
  * The FFT studio shell (U1c-1, docs/fft/design.md §3), on the plotter's layout code: title bar, one toolbar row,
- * `<main>` with Data & Setup | splitter | the plot | splitter | Results, the dock (Harmonics and Spurs; closed it
- * takes no row and opens from the status line) and the status line (the hover readout or hint, the wait, the
+ * `<main>` with Data & Setup | splitter | the plot | splitter | Results, the dock (U1c-2b: tabs Harmonics table, Spurs,
+ * Window figures, the chosen one kept in ys.fft.dock.v1; closed it takes no row and its tabs on the status line open it) and the status line (the hover readout or hint, the wait, the
  * analysis in short, the received note of P24, the saved state). Sizes and open panels are kept in
  * `ys.fft.layout.v1` (lib/fft/layout.ts), read before the first paint. Breakpoints as the plotter's: from 1280 px every
  * region beside the plot; 1024–1279 Results overlays the plot when opened; 768–1023 both panels do; below 768 the
@@ -92,10 +96,23 @@ export default function FftShell(p: FftShellProps) {
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const panels = useMemo(() => ({ leftCollapsed, rightCollapsed, setLeftCollapsed, setRightCollapsed }), [leftCollapsed, rightCollapsed]);
   const L = useShellLayout(panels, FFT_SHELL);
-  const [hosts, setHosts] = useState<ShellHosts>({ toolbar: null, kpi: null, readout: null, exports: null, dock: null });
-  const host = useCallback((k: keyof ShellHosts) => (el: HTMLElement | null) => setHosts((h) => (h[k] === el ? h : { ...h, [k]: el })), []);
+  const [places, setPlaces] = useState<Places>({ toolbar: null, readout: null, exports: null, dock: null });
+  const host = useCallback((k: keyof Places) => (el: HTMLElement | null) => setPlaces((h) => (h[k] === el ? h : { ...h, [k]: el })), []);
   // One ref callback per place, made once, so React does not call them again on every render.
-  const refs = useMemo(() => ({ toolbar: host('toolbar'), kpi: host('kpi'), readout: host('readout'), exports: host('exports'), dock: host('dock') }), [host]);
+  const refs = useMemo(() => ({ toolbar: host('toolbar'), readout: host('readout'), exports: host('exports'), dock: host('dock') }), [host]);
+  const [dockTab, setDockTab] = useDockTab();
+  const { setOpen } = L;
+  const showDock = useCallback((tab: Parameters<typeof setDockTab>[0]) => {
+    setDockTab(tab);
+    setOpen('dock', true);
+  }, [setDockTab, setOpen]);
+  // On a phone the dock is stacked under the plot, so its tab is seen whether or not it was opened.
+  const dockShown = L.dockOpen || L.mode === 'phone';
+  // The same object while nothing in it changes, so the memoised plot does not re-render for a shell render.
+  const hosts = useMemo<ShellHosts>(
+    () => ({ toolbar: places.toolbar, readout: places.readout, exports: places.exports, dock: { el: places.dock, tab: dockTab, shown: dockShown, show: showDock } }),
+    [places, dockTab, dockShown, showDock],
+  );
   const analyzer = p.workspace === 'analyzer';
   const r = analyzer ? p.regions(hosts) : null;
   const dataAttrs = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [`data-${k}`, v]));
@@ -149,14 +166,22 @@ export default function FftShell(p: FftShellProps) {
               <div className={shell.stage} data-testid="fft-stage">{r?.stage}</div>
               <Splitter label={t('fft.shell.splitRight')} props={L.splitter('right')} />
               <div id={FFT_SHELL.ids.right} className={shell.right} role="region" aria-label={t('fft.shell.right')} data-testid="fft-right-pane">
-                <div className={shell.paneBody}>
-                  <div ref={refs.kpi} className={shell.kpiHost} />
-                  {r?.right}
-                </div>
+                <div className={shell.paneBody} data-testid="fft-results-pane">{r?.right}</div>
               </div>
             </div>
             <Splitter label={t('fft.shell.splitDock')} props={L.splitter('dock')} />
-            <div id={FFT_SHELL.ids.dock} ref={refs.dock} className={shell.dock} data-testid="fft-dock" role="region" aria-label={t('fft.shell.dock')} />
+            <div id={FFT_SHELL.ids.dock} className={shell.dock} data-testid="fft-dock" data-tab={dockTab} role="region" aria-label={t('fft.shell.dock')}>
+              <DockTabStrip tab={dockTab} onTab={setDockTab} />
+              <div
+                id="fft-dock-panel"
+                ref={refs.dock}
+                className={shell.dockPanel}
+                role="tabpanel"
+                aria-labelledby={`fft-dock-tab-${dockTab}`}
+                data-testid="fft-dock-panel"
+                data-tab={dockTab}
+              />
+            </div>
           </main>
           <div className={shell.status} data-testid="fft-status-line" role="region" aria-label={t('fft.shell.status')}>
             <span ref={refs.readout} className={shell.statusHint} data-testid="fft-status-hint" />
@@ -168,6 +193,7 @@ export default function FftShell(p: FftShellProps) {
               </span>
             )}
             <SavedState saved={p.saved} />
+            {!L.dockOpen && L.mode !== 'phone' && <StatusDockTabs onOpen={showDock} />}
             {toggle('dock', L.dockOpen, t('fft.shell.showDock'), t('fft.shell.hideDock'), L.dockOpen ? <IconDockDown /> : <IconDockUp />)}
           </div>
         </>

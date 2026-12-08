@@ -20,17 +20,28 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `fft-not-kept`, `fft-storage-full`. The shell `fft-shell` carries `data-active`, `data-n`, `data-df`, `data-ms`,
   `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`, `data-sends` (the
   plotter's sendfft and realfiles areas read them).
-- [FftShell.tsx](../../components/Fft/FftShell.tsx) (9.1, U1c-1, design.md §3): the studio shell on the plotter's
+- [FftShell.tsx](../../components/Fft/FftShell.tsx) (10.6, U1c-1, design.md §3): the studio shell on the plotter's
   `useShellLayout(panels, FFT_SHELL)`: `fft-shell` (the analysis `data-*` FftTool passes as `data`, plus `data-mode`
   wide/medium/narrow/phone, `data-workspace`, `data-left-open`, `data-right-open`, `data-dock-open`), FftTitleBar, the
-  notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's tabs and choices and the figure exports
-  through portals, `UndoRedo`, `fft-toggle-right`), `<main id=main-content>` with `fft-left-pane`, `fft-splitter-left`,
-  `fft-stage`, `fft-splitter-right`, `fft-right-pane` (the headline tiles' host on top), `fft-splitter-dock` and
-  `fft-dock` (closed it takes no row), the status line `fft-status-line` (`fft-status-hint` holding the readout,
-  `fft-status-wait`, `fft-received`, `fft-status-summary`, `fft-save-state` with `data-state` pending/saved/failed,
-  `fft-toggle-dock`). Compare, Examples and Theory render as `page` in a `<main>` under the title bar. Exports
-  `ShellHosts`, `Signal`, `createSignal`, `FftShellProps`, default `FftShell`; `regions(hosts)` gives the left, stage
-  and right content once the places exist.
+  notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's part (PlotToolbar) and the Export menu
+  through portals, `UndoRedo`, `fft-toggle-right`; one row of 40 px from 1280 px, U1c-2b), `<main id=main-content>` with
+  `fft-left-pane`, `fft-splitter-left`, `fft-stage`, `fft-splitter-right`, `fft-right-pane` (`fft-results-pane` holding
+  Results), `fft-splitter-dock` and `fft-dock` (`data-tab`; U1c-2b: the tab strip `DockTabStrip` and the chosen tab's
+  panel `fft-dock-panel`, `role=tabpanel`, which the panels fill through portals; closed it takes no row), the status
+  line `fft-status-line` (`fft-status-hint` holding the readout, `fft-status-wait`, `fft-received`,
+  `fft-status-summary`, `fft-save-state` with `data-state` pending/saved/failed, while the dock is closed its tabs
+  `fft-status-tab-<id>`, `fft-toggle-dock`). Compare, Examples and Theory render as `page` in a `<main>` under the title
+  bar. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in
+  it changes so the memoised plot does not re-render), `Signal`, `createSignal`, `FftShellProps`, default `FftShell`;
+  `regions(hosts)` gives the left, stage and right content once the places exist.
+- [dock.tsx](../../components/Fft/dock.tsx) (4.4, U1c-2b, after the plotter's dockTabs.tsx): `DockHost` (`el`, `tab`,
+  `shown`: open or stacked on a phone, `show(tab)`: choose and open), `DOCK_TABS` (harmonics, spurs, window with their
+  icons), `useDockTab()` (`ys.fft.dock.v1` read in a layout effect before the first paint, written on each choice),
+  `DockTabStrip` (`role=tablist`, tabs `fft-dock-tab-<id>`, arrows, Home and End), `StatusDockTabs` (the closed dock's
+  buttons `fft-status-tab-<id>`, each opening the dock at its tab).
+- [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx) (2.3, U1c-2b): a toolbar button with a panel under it (a
+  disclosure, so its items stay buttons and checkboxes): `aria-expanded`, the panel `<testId>-panel`, closes on Escape
+  (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`.
 - [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (5.1, U1c-1): `fft-title-bar`, as the plotter's: skip link,
   home link, `h1`, the dataset name, the workspace tabs (`PillTabs`), theme, EN/NB, command palette, settings.
 - [FftNotes.tsx](../../components/Fft/FftNotes.tsx) (3.5, U1c-1): `ReceivedNote`, `receivedText`, `ReceivedStatus`
@@ -42,7 +53,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; not in text fields
   or the Coherent panel), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
 - [slots.tsx](../../components/Fft/slots.tsx) (3.8, U1b, P48): `PlotSlot` (memo; PlotStage with the plot choices from
-  the store and the shell's `hosts`; Undo/Redo moved to the shell's toolbar row in U1c-1), `CompareSlot`, `Note`.
+  the store and the shell's `hosts`, the dock among them; Undo/Redo moved to the shell's toolbar row in U1c-1; U1c-2b:
+  Coherent setup is opened from Results' f₀ row), `CompareSlot`, `Note`.
 - [session.ts](../../components/Fft/session.ts) (6.3, U1b): `presetMeta`, `restoredDoc` (kept files and examples into
   the samples map; none left → the example), `restoredNote`, `linkDoc` (a link's example opened, chosen fields owned,
   the data said), `clearAddress`, `pageHolds`, `useKeptFiles` (`rememberDataset` when the page holds the samples, with
@@ -77,26 +89,40 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (19.1): the KPI strip (the f₀ sub-line wraps and carries its full text: P16), the plot tabs, the toolbar (Y unit, the
-  scale switch "Tone level / Power per bin" beside it, hidden for ASD and NSD (D6, `fft-scale`; the axis words through
-  `t`), X scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
-  Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
-  `max(320, min(540, w·0.62))`: P10; P1b: the spectrum from the worker's reduced series through `seriesNow`/`seriesFor`, the
-  last picture kept while a new one is asked for, `columnsRef` telling FftTool its width), the hover readout (React state per move: P14; on the spectrum the peak bin of the
-  pointer's pixel column), the figure export row (every bin, built when a figure is saved; P2: `loadExporters()` loads
-  lib/fft/plot/exporters.ts and fflate at the first save; the Window tab's `WindowFigures` through ./lazy.tsx):
-  U1c-1: `hosts` (`PlotHosts`: toolbar, kpi, readout, exports) put the tabs and choices and the exports in the shell's
-  toolbar row, the tiles atop Results and the readout on the status line through `into`; with hosts the card fills the
-  stage (`.stageCard`, `.canvasFill`) and the canvas takes the stage's width and height (no 540 px cap, P10) from a
-  ResizeObserver, applied in the next frame, or 120 ms after the last change while the shell has `data-dragging`.
-  `WindowViewId`, `PlotHosts`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
-  `data-markers`, `data-xlim`, `data-title`) and `fft-readout`.
-- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.2): diagnostics C1–C12, the grouped figures
-  of merit with KaTeX info dialogs (`MetricInfoDialog`, through `useDialogFocus`: P39), stacked rows below 600 px
-  (`.metricTable`, P35), harmonics and top spurs tables, result exports (P2: `loadResults()` loads
-  lib/fft/export/results.ts at the first save; the dialog's formula through ./lazy.tsx's `KatexSpan`), settings link, saved presets:
-  `ResultsAndChecksProps` (U1c-1: `tablesHost`, the dock, where the Harmonics and Spurs tables go as `.dockTables`),
-  default `ResultsAndChecks`.
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (14.7; U1c-2b: the headline tiles moved to ResultsList, the
+  toolbar to PlotToolbar): the canvas (`buildPlotSpec` → `renderPlotToCanvas`; P1b: the spectrum from the worker's
+  reduced series through `seriesNow`/`seriesFor`, the last picture kept while a new one is asked for, `columnsRef`
+  telling FftTool its width), the hover readout (React state per move: P14; on the spectrum the peak bin of the
+  pointer's pixel column), the figures' "Export ▾" menu (`fft-export-menu`, items `fft-export-png|svg|pdf|tikz|mpl`
+  with their old names; every bin, built when a figure is saved; P2: `loadExporters()` loads lib/fft/plot/exporters.ts
+  and fflate at the first save), the Window figures (`WindowFigures` through ./lazy.tsx) in the dock's Window figures
+  tab while it is shown (choosing the Window view opens it there: `dock.show('window')`; without a dock under the
+  canvas on the Window tab). `hosts` (`PlotHosts`: toolbar, readout, exports, `dock?`) put each part in its place
+  through `into`; with hosts the card fills the stage edge to edge (`.stageCard` padding 0, `.canvasFill` without a
+  border: P10) and the canvas takes the stage's width and height from a ResizeObserver, applied in the next frame, or
+  120 ms after the last change while the shell has `data-dragging`. `WindowViewId`, `PlotHosts`, `PlotStageProps`,
+  default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`, `data-markers`, `data-xlim`,
+  `data-title`) and `fft-readout`.
+- [PlotToolbar.tsx](../../components/Fft/PlotToolbar.tsx) (6.6, U1c-2b): the plot's part of the toolbar row, one row
+  from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`), the plotter's
+  `PlSelect` for Y unit `fft-y-unit`, scale `fft-scale` (hidden for ASD and NSD, D6), X axis `fft-x-scale` (Spectrum)
+  and style `fft-plot-theme`; on Spectrum "Show ▾" (`fft-show-menu`: `fft-markers`, `fft-ideal-floor`,
+  `fft-noise-floor`, `fft-win-at-f0` hidden for CZT); on Time `fft-windowed`; on Window Shape | Response
+  (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.
+- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (10.2; U1c-2b): Results in the right pane:
+  `fft-results` (ResultsList and the conditions line `fft-conditions`: dataset, N, fs, window, ENBW), then the
+  diagnostics C1–C12 `fft-checks`, then the settings link, the results exports (P2: `loadResults()` loads
+  lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
+  Spurs tab is shown; the metric info dialog (`MetricInfoDialog`, KaTeX through ./lazy.tsx, `useDialogFocus`: P39).
+  `ResultsAndChecksProps` (`dock`, `onOpenCoherent`), default `ResultsAndChecks`.
+- [ResultsList.tsx](../../components/Fft/ResultsList.tsx) (4.2, U1c-2b, design.md §3): `fft-results-list`, one list of
+  rows `fft-result-row` (`data-metric`: `head-M-SNDR` … `head-f0` for the six headline rows, the metric's id for the
+  rest; parts `data-part=label|value`): label, value at the analysis's own formatting, unit, the sub-line (window,
+  convention, worst spur, secondary) and the "i" button of every metric (the convention as the row's tooltip); f₀'s
+  coherence line is the button `fft-coherence-badge` that opens Coherent setup. A label wraps at its spaces, a value
+  that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
+- [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`) and
+  the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
 - [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
   beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
   preview, Cancel restores; the search gets `setup.bits`, E18): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids
@@ -110,9 +136,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   batch export, "+ preset" chips: `CompareWorkspaceProps`, default `CompareWorkspace`.
 - [TheoryWorkspace.tsx](../../components/Fft/TheoryWorkspace.tsx) (6.5): the theory and references (KaTeX MathML,
   IEEE `Bibliography`): `TheoryWorkspaceProps`, default `TheoryWorkspace`; section 3 points to the Window tab.
-- [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip under the Window tab (10
-  tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris (1978) reference:
-  `WindowFiguresProps`, `windowName(kind)`, default `WindowFigures`.
+- [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U1c-2b: in the dock's
+  Window figures tab; 10 tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris
+  (1978) reference: `WindowFiguresProps`, `windowName(kind)`, default `WindowFigures`.
 - [lazy.tsx](../../components/Fft/lazy.tsx) (3.3, P2): `next/dynamic` parts loaded on first use: Compare, Theory,
   Coherent setup, Window figures, `ExamplesGallery`, `KatexSpan`; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
 - [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText`,
@@ -121,14 +147,20 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 
 ## Styles and words
 
-- [styles/Fft.module.css](../../styles/Fft.module.css) (12.9; U1c-2a removed the old panels' rules): the page, KPI
-  tiles, tabs, buttons, Results, `.wait*`, `.lazy*` (P2).
+- [styles/Fft.module.css](../../styles/Fft.module.css) (10.9; U1c-2a removed the old panels' rules, U1c-2b the KPI
+  strip's, the old plot toolbar's, the metric table's and the dock tables' wrapper): the page, the KPI tile classes the
+  window strip uses, buttons, tables, checks, `.stageCard`/`.canvasFill` (edge to edge), `.wait*`, `.lazy*` (P2).
+- [styles/FftPanels.module.css](../../styles/FftPanels.module.css) (7.6, U1c-2b): the Results list (`.section`,
+  `.secHead`, `.row` wrapping its value under the label when needed, `.label`, `.value`, `.unit`, `.sub`, `.subBtn`,
+  `.conditions`, `.actions`), the dock's tab strip and captions, the toolbar's `.bar`, `.seg`/`.segItem`, `.compact`
+  PlSelect, `.toggle`, the menus (`.menuWrap`, `.menuBtn`, `.menuPanel`, `.menuItem`); `--pl-*` tokens only.
 - [styles/FftSetup.module.css](../../styles/FftSetup.module.css) (10.0, U1c-2a): the Data & Setup column: sections
   edge to edge, each a grid with a `fit-content(48%)` label column and subgrid rows (a section's controls line up,
   label words are never broken), fields at `--pl-ctrl-h`, chips, the datasets list; `--pl-*` tokens only.
-- [styles/FftShell.module.css](../../styles/FftShell.module.css) (12.4, U1c-1): the shell after PlotterShell.module.css:
-  title bar, toolbar row, grid with `--sh-left`/`--sh-right`/`--sh-dock`, splitters, dock, status line, the medium and
-  narrow overlays and the stacked phone layout.
+- [styles/FftShell.module.css](../../styles/FftShell.module.css) (12.3, U1c-1): the shell after PlotterShell.module.css:
+  title bar, toolbar row (above the stage for its menus; the plot's part takes what is left, basis 0, so below 1280 px it
+  wraps inside itself), grid with `--sh-left`/`--sh-right`/`--sh-dock`, splitters, dock (a flex column: tab strip, then
+  `.dockPanel` scrolling), status line, the medium and narrow overlays and the stacked phone layout.
 - [styles/StudioTokens.module.css](../../styles/StudioTokens.module.css) (U1c-1): the studios' `--pl-*` tokens on
   `.studioRoot` (moved from PlotterTokens.module.css, now a shim; `--pl-scrim-faint` added for Coherent setup). Every
   FFT style module uses only these (`scripts/harness/plotter/check-tokens.mjs`, in `check:repo`).
@@ -137,7 +169,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,
   results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
-- [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status).
+- [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status);
+  U1c-2b: `fft.dock.*` (tabs, open, no spurs), `fft.toolbar.*` (views, Show, Export), `fft.results.headline`/`all`.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the
   column's new field words; the older field words (`fft.setup.*`, `fft.data.*`) stay in fft.ts and fftData.ts, some
   shortened for the 240 px column.

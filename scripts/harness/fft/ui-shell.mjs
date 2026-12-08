@@ -4,7 +4,7 @@
 // hover readout and saved state; a splitter dragged by the pointer (the canvas keeps its picture during the drag and
 // takes the new size after it, its backing store matching its box) and by the keys (arrows, Enter collapses and
 // restores), both kept across a reload in ys.fft.layout.v1; a damaged stored layout gives the defaults; the dock opens
-// with the Harmonics and Spurs tables; at 1100 px Results starts closed and overlays the plot when opened.
+// with the Harmonics table (U1c-2b; its tabs are area `dock`); at 1100 px Results starts closed and overlays the plot when opened.
 import { check, closeArea, idle, openArea, pick, shot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'shell';
@@ -48,9 +48,9 @@ async function firstVisit(browser, base) {
     const regions = await page.evaluate(() => ['fft-title-bar', 'fft-toolbar-row', 'fft-left-pane', 'fft-stage', 'fft-right-pane', 'fft-status-line'].filter((id) => !document.querySelector(`[data-testid=${id}]`)));
     check(A, 'first visit at 1440×900: the shell fills the window, every region there, both panels open', m.shellH === m.winH && regions.length === 0 && m.mode === 'wide' && m.leftOpen && m.rightOpen && !m.dockOpen,
       `shell ${m.shellH}/${m.winH} px, mode ${m.mode}, missing [${regions}], left ${m.left}, right ${m.right}`);
-    // design.md §1: the plot takes ≥ 60 % of 1440×900 with both panels open. With today's panels at their first-visit
-    // widths it cannot (U1c-2 makes them narrow; see notes-U1c-1.md), so this stays an expected failure with P10.
-    check(A, 'canvas ≥ 60 % of the window with both panels open', m.share >= 0.6, `${pct(m.share)} (canvas ${m.box}, panels ${m.left} + ${m.right} px)`, 'P10');
+    // design.md §1: the plot takes ≥ 60 % of 1440×900 with both panels open (P10; U1c-2b: Results as a 200 px list,
+    // the toolbar in one row, the plot edge to edge).
+    check(A, 'canvas ≥ 60 % of the window with both panels open', m.share >= 0.6 && m.left >= 240 && m.right >= 200, `${pct(m.share)} (canvas ${m.box}, panels ${m.left} + ${m.right} px)`);
     check(A, 'status line: the analysis in short', /^(DFT · N|Welch · |CZT · N)[\s\S]* · /.test(m.summary), m.summary);
     await shot(page, 'shell-1440-open.png');
 
@@ -117,13 +117,14 @@ async function splitters(browser, base) {
     const back = await waitFor(page, async () => { const x = await measure(page); return x.rightOpen && x.right === m0.right + 80 ? x : null; }, 2000);
     check(A, 'Enter on the splitter collapses Results and restores it at its size', !!closed && !!back, `closed ${!!closed}, back ${back ? back.right : 'no'}`);
 
-    // The dock: opens from the status line with the Harmonics and Spurs tables.
+    // The dock: opens from the status line at its chosen tab (U1c-2b: Harmonics table on a first visit).
     await page.locator('[data-testid=fft-toggle-dock]').click();
     const dock = await waitFor(page, () => page.evaluate(() => {
       const d = document.querySelector('[data-testid=fft-dock]');
-      return d && d.getBoundingClientRect().height > 80 && d.querySelectorAll('details table').length >= 1 ? d.querySelectorAll('details').length : null;
+      const rows = d?.querySelectorAll('[data-testid=fft-dock-panel] [data-testid=fft-harmonics-table] tbody tr').length ?? 0;
+      return d && d.getBoundingClientRect().height > 80 && d.dataset.tab === 'harmonics' && rows >= 1 ? rows : null;
     }), 3000);
-    check(A, 'the dock opens from the status line with the Harmonics and Spurs tables', !!dock, `${dock || 0} tables' panels in the dock`);
+    check(A, 'the dock opens from the status line with the Harmonics table', !!dock, `${dock || 0} harmonics rows in the dock`);
 
     // Reload: sizes, the open dock and the open panels come back from ys.fft.layout.v1.
     m2 = await measure(page);
@@ -146,7 +147,7 @@ async function damaged(browser, base) {
     try {
       await page.waitForSelector('[data-testid=fft-plot] canvas');
       const m = await measure(page);
-      check(A, `a stored layout ${label} gives the defaults`, m.left === 240 && m.right === 300 && m.leftOpen && m.rightOpen && !m.dockOpen, `left ${m.left}, right ${m.right}, open ${m.leftOpen}/${m.rightOpen}, dock ${m.dockOpen}`);
+      check(A, `a stored layout ${label} gives the defaults`, m.left === 240 && m.right === 200 && m.leftOpen && m.rightOpen && !m.dockOpen, `left ${m.left}, right ${m.right}, open ${m.leftOpen}/${m.rightOpen}, dock ${m.dockOpen}`);
     } finally {
       await closeArea(`${A}-stored`, context, page);
     }
@@ -161,7 +162,7 @@ async function medium(browser, base) {
     await page.locator('[data-testid=fft-toggle-right]').click();
     const over = await waitFor(page, () => page.evaluate(() => {
       const r = document.querySelector('[data-testid=fft-right-pane]');
-      return r && getComputedStyle(r).position === 'absolute' && r.getBoundingClientRect().width > 200;
+      return r && getComputedStyle(r).position === 'absolute' && r.getBoundingClientRect().width >= 180;
     }), 2000);
     const m2 = await measure(page);
     check(A, '1100 px: Results starts closed and overlays the plot when opened', m.mode === 'medium' && !m.rightOpen && m.leftOpen && !!over && m2.box[0] === m.box[0],

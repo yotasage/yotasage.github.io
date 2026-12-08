@@ -1,10 +1,13 @@
-// Diagnostics C1-C12 panel, grouped Figures of Merit table with KaTeX info popover,
-// Harmonics & Top Spurs tables, results exports, shareable settings link, and saved presets.
+// Results (U1c-2b): the figures as one narrow list (ResultsList) with the conditions line under it, the diagnostics
+// C1-C12, the results exports, the settings link and saved presets; the Harmonics table and the Spurs in the dock's
+// tabs (DockTables); a metric's KaTeX info dialog.
 import { useState } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { KatexSpan } from './lazy';
-import { usePanel } from './fftStore';
 import { into } from './portal';
+import ResultsList from './ResultsList';
+import DockTables from './DockTables';
+import type { DockHost } from './dock';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
@@ -12,6 +15,7 @@ import type * as ResultsExport from '../../lib/fft/export/results';
 import type { SavedUserPreset } from '../../lib/fft/state/settings';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import styles from '../../styles/Fft.module.css';
+import r from '../../styles/FftPanels.module.css';
 
 export interface ResultsAndChecksProps {
   result: AnalysisResult;
@@ -21,8 +25,10 @@ export interface ResultsAndChecksProps {
   onSaveUserPreset: (name: string) => void;
   onLoadUserPreset: (preset: SavedUserPreset) => void;
   onDeleteUserPreset: (id: string) => void;
-  /** U1c-1: the studio shell's dock, where the Harmonics and Spurs tables go (else they stay in the Results card). */
-  tablesHost?: HTMLElement | null;
+  /** U1c-2b: the studio shell's dock; its Harmonics table and Spurs tabs show the tables (else they follow Results). */
+  dock?: DockHost;
+  /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
+  onOpenCoherent?: () => void;
 }
 
 /** The results' writers load at the first save (P2); TS2835 as in ./lazy.tsx. */
@@ -48,13 +54,12 @@ export default function ResultsAndChecks({
   onSaveUserPreset,
   onLoadUserPreset,
   onDeleteUserPreset,
-  tablesHost,
+  dock,
+  onOpenCoherent,
 }: ResultsAndChecksProps) {
   const { t } = useI18n();
   const [infoMetric, setInfoMetric] = useState<MetricValue | null>(null);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
-  const harmonicsPanel = usePanel('results.harmonics');
-  const spursPanel = usePanel('results.spurs');
   const [presetName, setPresetName] = useState('');
 
   const safeSlug = result.datasetName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
@@ -70,17 +75,30 @@ export default function ResultsAndChecks({
       window.setTimeout(() => setCopiedLink(null), dropped.length > 0 ? 4000 : 2000);
     }
   };
+  const save = (what: 'csv' | 'json' | 'tex' | 'md') =>
+    void loadResults().then((x) => {
+      if (what === 'csv') downloadText(x.exportResultsCsv(result), `${safeSlug}_results.csv`, 'text/csv;charset=utf-8');
+      else if (what === 'json') downloadText(x.exportResultsJson(result), `${safeSlug}_results.json`, 'application/json;charset=utf-8');
+      else if (what === 'tex') downloadText(x.exportResultsLatex(result), `${safeSlug}_results.tex`, 'text/x-tex;charset=utf-8');
+      else downloadText(x.exportResultsMarkdown(result), `${safeSlug}_results.md`, 'text/markdown;charset=utf-8');
+    });
+  const tablesTab = dock ? (dock.shown && (dock.tab === 'harmonics' || dock.tab === 'spurs') ? dock.tab : null) : 'both';
 
   return (
     <>
-      <section className={styles.card} aria-label={t('fft.checks.title')}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>{t('fft.checks.title')}</h2>
-          <span className={styles.datasetMeta}>
-            {result.checks.length === 0 ? 'OK' : `${result.checks.length} item(s)`}
-          </span>
-        </div>
+      <section className={r.section} aria-label={t('fft.results.title')} data-testid="fft-results">
+        <ResultsList result={result} onInfo={setInfoMetric} onOpenCoherent={onOpenCoherent} />
+        <p className={r.conditions} data-testid="fft-conditions">
+          {result.datasetName} · N = {result.setup.n.toLocaleString()} · fs = {formatSi(result.setup.fs, 'Hz', 4)} · {result.resolvedWindow} (ENBW{' '}
+          {result.windowMetrics.enbwBins.toFixed(3)} bins)
+        </p>
+      </section>
 
+      <section className={r.section} aria-label={t('fft.checks.title')} data-testid="fft-checks">
+        <h3 className={r.secHead}>
+          {t('fft.checks.title')}
+          <span className={r.secMeta}>{result.checks.length === 0 ? 'OK' : `${result.checks.length} item(s)`}</span>
+        </h3>
         {result.checks.length === 0 ? (
           <div className={`${styles.checkItem} ${styles.checkInfo}`}>
             <span className={`${styles.checkCode} ${styles.statusGood}`}>OK</span>
@@ -90,18 +108,8 @@ export default function ResultsAndChecks({
           <div className={styles.checkList}>
             {result.checks.map((chk, idx) => {
               const key = `fft.checks.${chk.id}` as TranslationKey;
-              const cls =
-                chk.level === 'error'
-                  ? styles.checkError
-                  : chk.level === 'warn'
-                    ? styles.checkWarn
-                    : styles.checkInfo;
-              const codeCls =
-                chk.level === 'error'
-                  ? styles.statusBad
-                  : chk.level === 'warn'
-                    ? styles.statusWarn
-                    : '';
+              const cls = chk.level === 'error' ? styles.checkError : chk.level === 'warn' ? styles.checkWarn : styles.checkInfo;
+              const codeCls = chk.level === 'error' ? styles.statusBad : chk.level === 'warn' ? styles.statusWarn : '';
               return (
                 <div key={`${chk.id}-${idx}`} className={`${styles.checkItem} ${cls}`}>
                   <span className={`${styles.checkCode} ${codeCls}`}>{chk.id}</span>
@@ -113,217 +121,59 @@ export default function ResultsAndChecks({
         )}
       </section>
 
-      <section className={styles.card} aria-label={t('fft.results.title')}>
-        <div className={styles.cardHeader}>
-          <div>
-            <h2 className={styles.cardTitle}>{t('fft.results.title')}</h2>
-            <p className={styles.cardSub}>
-              {result.datasetName} · N = {result.setup.n.toLocaleString()} · fs ={' '}
-              {formatSi(result.setup.fs, 'Hz', 4)} · {result.resolvedWindow} (ENBW{' '}
-              {result.windowMetrics.enbwBins.toFixed(3)} bins)
-            </p>
-          </div>
-          <div className={styles.exportRow}>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnSmall}`}
-              onClick={handleCopyLink}
-            >
-              {copiedLink ?? t('fft.results.copyLink')}
-            </button>
-          </div>
+      <section className={r.section} aria-label={t('fft.results.exportLabel')}>
+        <div className={r.actions}>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={handleCopyLink}>
+            {copiedLink ?? t('fft.results.copyLink')}
+          </button>
         </div>
-
-        <div className={styles.tableScroll}>
-          <table className={`${styles.table} ${styles.metricTable}`}>
-            <thead>
-              <tr>
-                <th>{t('fft.results.metric')}</th>
-                <th style={{ textAlign: 'right' }}>{t('fft.results.value')}</th>
-                <th>{t('fft.results.convention')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.metrics.map((m) => (
-                <tr key={m.id}>
-                  <td>
-                    <strong>{m.label}</strong>
-                    <button
-                      type="button"
-                      className={styles.infoBtn}
-                      aria-label={`Formula and convention for ${m.label}`}
-                      onClick={() => setInfoMetric(m)}
-                    >
-                      i
-                    </button>
-                  </td>
-                  <td className={styles.numCell}>
-                    {m.formatted} {m.unit}
-                    {m.secondary && (
-                      <div className={styles.datasetMeta}>{m.secondary}</div>
-                    )}
-                  </td>
-                  <td className={styles.convCell}>{m.convention}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className={r.actions}>
+          <span className={styles.exportLabel}>{t('fft.results.exportLabel')}</span>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => save('csv')}>CSV</button>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => save('json')}>JSON</button>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => save('tex')}>LaTeX</button>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => save('md')}>Markdown</button>
         </div>
-
-        <div className={styles.plotFooter}>
-          <div className={styles.exportRow}>
-            <span className={styles.exportLabel}>{t('fft.results.exportLabel')}</span>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnSmall}`}
-              onClick={() =>
-                void loadResults().then((x) => downloadText(x.exportResultsCsv(result), `${safeSlug}_results.csv`, 'text/csv;charset=utf-8'))
-              }
-            >
-              CSV
-            </button>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnSmall}`}
-              onClick={() =>
-                void loadResults().then((x) => downloadText(x.exportResultsJson(result), `${safeSlug}_results.json`, 'application/json;charset=utf-8'))
-              }
-            >
-              JSON
-            </button>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnSmall}`}
-              onClick={() =>
-                void loadResults().then((x) => downloadText(x.exportResultsLatex(result), `${safeSlug}_results.tex`, 'text/x-tex;charset=utf-8'))
-              }
-            >
-              LaTeX
-            </button>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnSmall}`}
-              onClick={() =>
-                void loadResults().then((x) => downloadText(x.exportResultsMarkdown(result), `${safeSlug}_results.md`, 'text/markdown;charset=utf-8'))
-              }
-            >
-              Markdown
-            </button>
-          </div>
-
-          <div className={styles.exportRow}>
-            <input
-              type="text"
-              className={styles.input}
-              style={{ width: 150, padding: '3px 7px', fontSize: '0.74rem' }}
-              placeholder="Setup name…"
-              value={presetName}
-              onChange={(e) => setPresetName(e.target.value)}
-            />
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnSmall}`}
-              onClick={() => {
-                onSaveUserPreset(presetName || `${result.datasetName} setup`);
-                setPresetName('');
-              }}
-            >
-              {t('fft.results.savePreset')}
-            </button>
-          </div>
+        <div className={r.actions}>
+          <input
+            type="text"
+            className={styles.input}
+            style={{ padding: '3px 7px', fontSize: '0.74rem' }}
+            placeholder="Setup name…"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+          />
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnSmall}`}
+            onClick={() => {
+              onSaveUserPreset(presetName || `${result.datasetName} setup`);
+              setPresetName('');
+            }}
+          >
+            {t('fft.results.savePreset')}
+          </button>
         </div>
-
         {savedPresets.length > 0 && (
-          <div className={styles.detailsBox}>
+          <>
             <div className={styles.label}>{t('fft.results.savedPresets')}</div>
-            <div className={styles.rowActions}>
+            <div className={r.actions}>
               {savedPresets.map((p) => (
                 <span key={p.id} className={styles.exportRow}>
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnSmall}`}
-                    onClick={() => onLoadUserPreset(p)}
-                  >
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => onLoadUserPreset(p)}>
                     {p.name}
                   </button>
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnSmall}`}
-                    aria-label={`Delete ${p.name}`}
-                    onClick={() => onDeleteUserPreset(p.id)}
-                  >
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} aria-label={`Delete ${p.name}`} onClick={() => onDeleteUserPreset(p.id)}>
                     ×
                   </button>
                 </span>
               ))}
             </div>
-          </div>
+          </>
         )}
-
-        {into(tablesHost, <div className={tablesHost ? styles.dockTables : undefined}>
-        <details className={styles.detailsBox} open={harmonicsPanel.open} onToggle={harmonicsPanel.onToggle}>
-          <summary className={styles.detailsSummary}>
-            {t('fft.results.harmonicsTitle')} ({result.harmonics.length})
-          </summary>
-          <div className={styles.tableScroll} style={{ marginTop: 8 }}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th>Ideal freq</th>
-                  <th>Folded freq</th>
-                  <th>Zone</th>
-                  <th style={{ textAlign: 'right' }}>Level (dBc)</th>
-                  <th>Overlap</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.harmonics.map((h) => (
-                  <tr key={h.order}>
-                    <td className={styles.mono}>H{h.order}</td>
-                    <td className={styles.mono}>{formatSi(h.idealFreqHz, 'Hz', 4)}</td>
-                    <td className={styles.mono}>{formatSi(h.foldedFreqHz, 'Hz', 4)}</td>
-                    <td className={styles.mono}>NZ{h.nyquistZone}</td>
-                    <td className={styles.numCell}>{h.dbc.toFixed(2)} dBc</td>
-                    <td className={styles.convCell}>{h.overlappedWith ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-
-        {result.topSpurs.length > 0 && (
-          <details className={styles.detailsBox} open={spursPanel.open} onToggle={spursPanel.onToggle}>
-            <summary className={styles.detailsSummary}>
-              {t('fft.results.spursTitle')} ({result.topSpurs.length})
-            </summary>
-            <div className={styles.tableScroll} style={{ marginTop: 8 }}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>Label</th>
-                    <th>Frequency</th>
-                    <th>Bin</th>
-                    <th style={{ textAlign: 'right' }}>Level (dBc)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.topSpurs.map((s) => (
-                    <tr key={`${s.bin}-${s.label}`}>
-                      <td className={styles.mono}>{s.label}</td>
-                      <td className={styles.mono}>{formatSi(s.freqHz, 'Hz', 4)}</td>
-                      <td className={styles.mono}>{s.bin}</td>
-                      <td className={styles.numCell}>{s.dbc.toFixed(2)} dBc</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        )}
-        </div>)}
       </section>
+
+      {tablesTab && into(dock?.el, <DockTables result={result} show={tablesTab} />)}
 
       {infoMetric && <MetricInfoDialog metric={infoMetric} onClose={() => setInfoMetric(null)} />}
     </>

@@ -194,6 +194,19 @@ export async function pick(page, id, value) {
   await page.locator(`[data-testid=${id}-list] [role=option][data-value="${value}"]`).click();
 }
 
+/** Opens the toolbar menu with test id `id` (U1c-2b: `fft-export-menu`, `fft-show-menu`) unless it is open. */
+export async function openMenu(page, id) {
+  const btn = page.locator(`[data-testid=${id}]`);
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await page.locator(`[data-testid=${id}-panel]`).waitFor();
+}
+
+/** Presses the figure export `label` ("SVG", "Vector PDF", …) in the toolbar's Export menu (U1c-2b). */
+export async function exportFigure(page, label) {
+  await openMenu(page, 'fft-export-menu');
+  await page.locator('[data-testid=fft-export-menu-panel]').getByRole('button', { name: label, exact: true }).click();
+}
+
 /** The option texts of the setup's list with test id `id` (opens it, reads them, closes it with Escape). */
 export async function pickOptions(page, id) {
   await page.locator(`[data-testid=${id}]`).click();

@@ -195,8 +195,11 @@
   font-weight: 600;
 }
 
-/* ---- Toolbar row: the panel toggles, the plot's tabs and choices, the figure exports, undo and redo ---- */
+/* ---- Toolbar row: the panel toggles, the plot's tabs and choices, the figure exports, undo and redo; one row from
+   1280 px (U1c-2b), above the stage so its menus open over the plot ---- */
 .toolbarRow {
+  position: relative;
+  z-index: 30;
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
@@ -213,9 +216,10 @@
   display: contents;
 }
 
-/* The plot's own toolbar (PlotStage, through a portal) sits in the row without its old margin. */
+/* The plot's own toolbar (PlotStage, through a portal) sits in the row without its old margin; it takes what the row
+   leaves (basis 0), so below 1280 px it wraps inside itself and the toggles, exports and undo stay on the first row. */
 .toolbarPlot > div {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   margin: 0;
   min-width: 0;
 }
@@ -297,15 +301,6 @@
   gap: var(--pl-space-3);
 }
 
-/* The headline tiles (PlotStage's strip, through a portal) at the top of Results, two to a row. */
-.kpiHost > div {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.kpiHost:empty {
-  display: none;
-}
-
 .left { grid-column: 1; grid-row: 1; }
 .mainRow > [data-pane='left'] { grid-column: 2; grid-row: 1; }
 .stage { grid-column: 3; grid-row: 1; }
@@ -383,16 +378,25 @@
 .dock {
   position: relative;
   display: none;
+  flex-direction: column;
   flex: 0 0 var(--sh-dock);
   min-height: 0;
-  overflow: auto;
-  padding: var(--pl-space-2);
+  overflow: hidden;
   box-sizing: border-box;
   background: var(--pl-panel);
 }
 
+/* The chosen tab's content (U1c-2b), scrolling under the tab strip. */
+.dockPanel {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--pl-space-2);
+  box-sizing: border-box;
+}
+
 .shell[data-dock-open] .dock {
-  display: block;
+  display: flex;
   animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
 }
 
@@ -552,8 +556,12 @@
 }
 
 .shell[data-mode='phone'] .dock {
-  display: block;
+  display: flex;
   flex: 0 0 auto;
+  overflow: visible;
+}
+
+.shell[data-mode='phone'] .dockPanel {
   overflow: visible;
 }
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { parseLayout, serializeLayout, sizeAfterKey, DEFAULT_LAYOUT } from '../plotter/shellLayout';
 import type { AnalysisConditions } from './types';
-import { FFT_LAYOUT_KEY, FFT_SHELL, analysisSummary, groupDigits, windowShortName } from './layout';
+import { FFT_DOCK_KEY, FFT_DOCK_TABS, FFT_LAYOUT_KEY, FFT_SHELL, analysisSummary, groupDigits, parseDockTab, serializeDockTab, windowShortName } from './layout';
 
 const words = (key: string, p: Record<string, string | number> = {}) => `${key}(${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')})`;
 
@@ -19,6 +19,8 @@ describe('FFT shell layout', () => {
     // U1c-2a: Data & Setup's sections fit 240 px, so the plot keeps the rest (notes-U1c-1.md §3).
     assert.ok(FFT_SHELL.defaults.left <= 240 && FFT_SHELL.defaults.left >= FFT_SHELL.limits.left.min);
     assert.deepEqual(parseLayout(null), { ...DEFAULT_LAYOUT });
+    // U1c-2b: Results is one list of rows at 200 px, so the plot takes ≥ 60 % of 1440×900 with both panels open.
+    assert.ok(FFT_SHELL.defaults.right <= 220 && FFT_SHELL.defaults.right >= FFT_SHELL.limits.right.min);
   });
 
   it('reads every field on its own against the FFT limits', () => {
@@ -36,7 +38,18 @@ describe('FFT shell layout', () => {
   it('steps a splitter within the FFT limits', () => {
     assert.equal(sizeAfterKey('left', 288, 'ArrowRight', false, 'ArrowRight', FFT_SHELL.limits), 304);
     assert.equal(sizeAfterKey('left', 288, 'End', false, 'ArrowRight', FFT_SHELL.limits), 440);
-    assert.equal(sizeAfterKey('right', 250, 'ArrowRight', true, 'ArrowLeft', FFT_SHELL.limits), 240);
+    assert.equal(sizeAfterKey('right', 250, 'ArrowRight', true, 'ArrowLeft', FFT_SHELL.limits), 186);
+    assert.equal(sizeAfterKey('right', 200, 'ArrowRight', true, 'ArrowLeft', FFT_SHELL.limits), 180);
+  });
+});
+
+describe('dock tab', () => {
+  it('reads the stored tab, anything else is Harmonics', () => {
+    assert.equal(FFT_DOCK_KEY, 'ys.fft.dock.v1');
+    for (const tab of FFT_DOCK_TABS) assert.equal(parseDockTab(serializeDockTab(tab)), tab);
+    for (const raw of [null, '', '{', 'null', '[]', '"spurs"', '{"tab":"cursors"}', '{"tab":1}', `{"tab":"spurs","x":"${'x'.repeat(300)}"}`]) {
+      assert.equal(parseDockTab(raw), 'harmonics');
+    }
   });
 });
 

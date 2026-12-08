@@ -16,13 +16,12 @@ interface PlotSlotProps {
   result: AnalysisResult;
   columnsRef: { current: number };
   references: BibEntry[];
-  onOpenCoherent: () => void;
-  /** U1c-1: the studio shell's places for the plot's tabs, tiles, readout and exports (Undo and Redo are its own). */
+  /** U1c-1: the studio shell's places for the plot's tabs, readout, exports and the dock (Undo and Redo are its own). */
   hosts?: PlotHosts;
 }
 
 /** PlotStage with the plot choices from the store: a plot choice re-renders only this (P48). */
-export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, references, onOpenCoherent, hosts }: PlotSlotProps) {
+export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, references, hosts }: PlotSlotProps) {
   const p = useFftStore(store, selectPlot);
   const set = useCallback((patch: Partial<PlotChoices>) => store.dispatch({ type: 'plot', patch }), [store]);
   const flip = (k: 'showMarkers' | 'showIdealFloor' | 'showNoiseFloor' | 'windowed' | 'windowAtF0') => () => set({ [k]: !store.getState().history.present.plot[k] });
@@ -55,7 +54,6 @@ export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, refe
       onToggleWindowed={flip('windowed')}
       onToggleWindowAtF0={flip('windowAtF0')}
       references={references}
-      onOpenCoherent={onOpenCoherent}
       hosts={hosts}
     />
   );

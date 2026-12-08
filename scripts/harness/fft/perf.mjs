@@ -19,7 +19,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
-import { idle, launchBrowser, ROUTE, startSite } from './ui-lib.mjs';
+import { idle, launchBrowser, openMenu, ROUTE, startSite } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import {
   PERF_INIT, driveHover, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
@@ -131,9 +131,11 @@ async function noiseWelch(page, k) {
 
 /** Clicks an export button and waits for its download: `{ ms, task }` (page clock, click to download). */
 async function exportTimed(page, label) {
+  // U1c-2b: the figure exports sit in the toolbar's Export menu, opened before the clock starts.
+  await openMenu(page, 'fft-export-menu');
   const { out, busy } = await mainThreadBusy(page, async () => {
     const t0 = await now(page);
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.getByRole('button', { name: label, exact: true }).click()]);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-testid=fft-export-menu-panel]').getByRole('button', { name: label, exact: true }).click()]);
     const t1 = await now(page);
     await dl.delete().catch(() => {});
     return { t0, t1 };

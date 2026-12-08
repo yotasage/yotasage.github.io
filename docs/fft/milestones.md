@@ -188,11 +188,16 @@ the four workspaces merged (D22); Compare's empty half gone (P45). Split in thre
   section into `components/Fft/setup/` reading the store (P49, P50), the left pane 240 px; area `setup` of
   `npm run ui`. Done when: ≤ 240 px with nothing cut off in EN and NB, each section's collapse kept across a reload,
   a window change one undo entry; `npm run ui` whole with no FAIL.
-- **U1c-2b: Results and dock**: the Results list narrow (≤ about 220 px: the headline tiles and the metric table as
-  one list), the dock as tabs (Harmonics, Spurs, Window figures, Cursors later), the toolbar in one row at ≥ 1280 px,
-  `FftTool.tsx` split into the store's consumers (P48), the inventory check (`ui-onehome.mjs`-style). Done when: the
-  plot takes ≥ 60 % of 1440×900 with both panels open (49 % after U1c-2a with 240 + 300 px and two toolbar rows;
-  notes-U1c-1.md §3).
+- **U1c-2b: Results and dock** (done, [notes-U1c-2b.md](notes-U1c-2b.md)): the Results list narrow (200 px: the
+  headline tiles and the metric table as one list of rows), the dock as tabs (Harmonics table, Spurs, Window figures;
+  Cursors is U3's) with the closed dock's tabs on the status line and the tab kept in `ys.fft.dock.v1`, the toolbar in
+  one row at ≥ 1280 px (segmented views, compact `PlSelect`s, "Show ▾" and "Export ▾" menus); area `dock` of
+  `npm run ui`. Done when: the plot takes ≥ 60 % of 1440×900 with both panels open (60.9 %; was 49 % after U1c-2a).
+- **U1c-2c: FftTool split and inventory**: `FftTool.tsx` (34 kB) split into the store's consumers (P48): the samples'
+  `dataRef`, the analysis, opening files, Snap and Coherent setup into hooks or consumers of the store, each file at
+  most about 15 kB; the inventory check (`ui-onehome.mjs`-style, as the plotter's U2a): every setting and every metric
+  found in exactly one place on the page (today the headline figures are also in the full list: P1, U4's). Done when:
+  `npm run ui` whole has no FAIL with the inventory's duplicates as XFAIL rows naming their finding.
 - **U1c-3: merged workspaces** (D22): Compare in the dock with overlays on the one plot (P45), Examples on the start
   screen, Theory as a panel opened from each number's "i"; the shots in all themes.
 

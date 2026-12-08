@@ -699,7 +699,7 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
           />
         ),
         stage: result ? (
-          <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} onOpenCoherent={openCoherent} hosts={hosts} />
+          <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} hosts={hosts} />
         ) : (
           <div className={styles.firstWait} aria-busy="true" data-testid="fft-first">
             {t('fft.wait.first')}
@@ -713,7 +713,8 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
             onSaveUserPreset={handleSaveUserPreset}
             onLoadUserPreset={handleLoadUserPreset}
             onDeleteUserPreset={handleDeleteUserPreset}
-            tablesHost={hosts.dock}
+            dock={hosts.dock}
+            onOpenCoherent={openCoherent}
           />
         ) : null,
       })}

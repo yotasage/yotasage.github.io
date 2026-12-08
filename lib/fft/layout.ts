@@ -10,20 +10,41 @@ import type { AnalysisConditions } from './types';
 export const FFT_LAYOUT_KEY = 'ys.fft.layout.v1';
 
 /**
- * Data & Setup on the left, Results on the right, both open on a first visit; the dock (Harmonics and Spurs) closed.
- * The widths are as narrow as the panels read well (U1c-2a: Data & Setup's label-left sections at 240 px), so the plot
- * keeps most of the window.
+ * Data & Setup on the left, Results on the right, both open on a first visit; the dock (Harmonics, Spurs, Window
+ * figures) closed. The widths are as narrow as the panels read well (U1c-2a: Data & Setup's label-left sections at
+ * 240 px; U1c-2b: Results as one list of rows at 200 px), so the plot keeps at least 60 % of 1440×900 with both open.
  */
 export const FFT_SHELL: ShellSpec = Object.freeze({
   key: FFT_LAYOUT_KEY,
   limits: Object.freeze({
     left: Object.freeze({ min: 240, max: 440 }),
-    right: Object.freeze({ min: 240, max: 480 }),
+    right: Object.freeze({ min: 180, max: 480 }),
     dock: Object.freeze({ min: 0.12, max: 0.5 }),
   }),
-  defaults: Object.freeze({ left: 240, right: 300, dock: 0.3, leftOpen: true, rightOpen: true, dockOpen: false }),
+  defaults: Object.freeze({ left: 240, right: 200, dock: 0.3, leftOpen: true, rightOpen: true, dockOpen: false }),
   ids: Object.freeze({ left: 'fft-left-pane', right: 'fft-right-pane', dock: 'fft-dock' }),
 });
+
+/** U1c-2b: the dock's chosen tab, kept beside the layout (the plotter's layout writer keeps only its own fields). */
+export const FFT_DOCK_KEY = 'ys.fft.dock.v1';
+
+/** The dock's tabs in their order (design.md §3; Cursors comes with U3, Compare with U1c-3). */
+export const FFT_DOCK_TABS = Object.freeze(['harmonics', 'spurs', 'window'] as const);
+export type FftDockTab = (typeof FFT_DOCK_TABS)[number];
+
+/** The stored dock tab (`{"tab":"spurs"}`), or Harmonics for anything else. */
+export function parseDockTab(raw: string | null | undefined): FftDockTab {
+  if (!raw || raw.length > 200) return 'harmonics';
+  try {
+    const v: unknown = JSON.parse(raw);
+    const tab = v && typeof v === 'object' ? (v as { tab?: unknown }).tab : undefined;
+    return (FFT_DOCK_TABS as readonly unknown[]).includes(tab) ? (tab as FftDockTab) : 'harmonics';
+  } catch {
+    return 'harmonics';
+  }
+}
+
+export const serializeDockTab = (tab: FftDockTab): string => JSON.stringify({ tab });
 
 type Words = (key: string, params?: Record<string, string | number>) => string;
 

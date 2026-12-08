@@ -10,7 +10,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
-import { check, closeArea, npyFloat64, openArea, pick, shot as shotTo, stored } from './ui-lib.mjs';
+import { check, closeArea, exportFigure, npyFloat64, openArea, openMenu, pick, shot as shotTo, stored } from './ui-lib.mjs';
 
 const A = 'window';
 const FS = 1e6;
@@ -90,7 +90,7 @@ export async function runWindow(browser, base) {
 
     // Compare with Blackman-Harris.
     const before = await series();
-    await page.locator('[data-testid=fft-win-compare]').selectOption('blackman-harris');
+    await pick(page, 'fft-win-compare', 'blackman-harris');
     const after = await series();
     report(!before.includes('win-compare') && after.includes('win-compare'), 'Compare adds a series', after.join(' '));
     await page.locator('[data-testid=fft-win-shape]').click();
@@ -107,7 +107,7 @@ export async function runWindow(browser, base) {
     report(/^x = .*y = /.test(readout.trim()), 'hover readout', readout.trim());
     await page.mouse.move(0, 0);
     for (const [label, ext] of [['PNG (300 dpi)', '.png'], ['SVG', '.svg'], ['Vector PDF', '.pdf'], ['TikZ (.tex)', '.tex'], ['Matplotlib (.zip)', '.zip']]) {
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('button', { name: label, exact: true }).click()]);
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), exportFigure(page, label)]);
       const path = await dl.path();
       const { statSync, readFileSync } = await import('node:fs');
       const size = path ? statSync(path).size : 0;
@@ -130,6 +130,8 @@ export async function runWindow(browser, base) {
 
     // Spectrum tab: Window at f0 for DFT, not for CZT.
     await tab('Spectrum');
+    // U1c-2b: the spectrum's overlays sit in the toolbar's Show menu.
+    await openMenu(page, 'fft-show-menu');
     const hasF0 = (await page.locator('[data-testid=fft-win-at-f0]').count()) === 1;
     await page.locator('[data-testid=fft-win-at-f0]').check();
     report(hasF0 && (await series()).includes('win-at-f0'), 'Window at f0 on the DFT spectrum');
@@ -137,7 +139,8 @@ export async function runWindow(browser, base) {
     await pick(page, 'fft-est', 'czt');
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.estimator === 'czt');
     await settled(null);
-    report((await page.locator('[data-testid=fft-win-at-f0]').count()) === 0 && !(await series()).includes('win-at-f0'), 'Window at f0 hidden for CZT');
+    await openMenu(page, 'fft-show-menu');
+    report((await page.locator('[data-testid=fft-markers]').count()) === 1 && (await page.locator('[data-testid=fft-win-at-f0]').count()) === 0 && !(await series()).includes('win-at-f0'), 'Window at f0 hidden for CZT');
     await pick(page, 'fft-est', 'dft');
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.estimator === 'dft');
     await settled(null);
@@ -185,13 +188,15 @@ export async function runWindow(browser, base) {
     await nb.locator('[data-testid=fft-window-figures]').waitFor({ timeout: 30_000 });
     const nbShape = await nb.locator('[data-testid=fft-win-shape]').innerText();
     const nbResp = await nb.locator('[data-testid=fft-win-response]').innerText();
-    // U1c-1: the plot's tabs and choices sit in the shell's toolbar row, the figures in the stage.
-    const stageText = async () => `${await nb.locator('[data-testid=fft-toolbar-row]').innerText()} ${await nb.locator('section[aria-label="Plot stage"]').innerText()}`;
+    // U1c-1: the plot's tabs and choices sit in the shell's toolbar row; U1c-2b: the figures in the dock's Window
+    // figures tab, which the Window view opens.
+    const stageText = async () => `${await nb.locator('[data-testid=fft-toolbar-row]').innerText()} ${await nb.locator('section[aria-label="Plot stage"]').innerText()} ${await nb.locator('[data-testid=fft-dock]').innerText()}`;
     const nbStage = await stageText();
     const nbFig = await nb.locator('[data-testid=fft-window-figures] [data-fig=scallop]').getAttribute('title');
     await nb.getByRole('tab', { name: 'Tidsdomene', exact: true }).click();
     const nbTime = await stageText();
     await nb.getByRole('tab', { name: 'Spektrum', exact: true }).click();
+    await openMenu(nb, 'fft-show-menu');
     const nbSpec = await stageText();
     const okNb = nbShape === 'Form' && nbResp === 'Respons' && /Sammenlign med/.test(nbStage) && /KAMTAP|Kamtap/i.test(nbStage)
       && /bøtter/.test(nbStage) && /slik de er definert av/.test(nbStage) && /midt mellom to bøtter/.test(nbFig ?? '')

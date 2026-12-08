@@ -160,27 +160,6 @@
   user-select: none;
 }
 
-.detailsBox {
-  margin-top: 10px;
-  border-top: 1px solid var(--pl-line);
-  padding-top: 8px;
-}
-
-.detailsSummary {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--pl-ink-3);
-  cursor: pointer;
-  user-select: none;
-}
-
-/* KPI Strip */
-.kpiStrip {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-}
-
 .kpiCell {
   background: var(--pl-panel);
   border: 1px solid var(--pl-line);
@@ -219,13 +198,6 @@
   text-overflow: ellipsis;
 }
 
-/* P16: the f₀ tile's sub-line wraps at its word breaks instead of being cut ("Non-coherent · 889…"). */
-.kpiSubWrap {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
-
 .statusGood {
   color: var(--pl-good);
 }
@@ -236,46 +208,6 @@
 
 .statusBad {
   color: var(--pl-bad);
-}
-
-/* Plot Stage */
-.plotToolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.plotTabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.plotTab {
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--pl-line);
-  background: var(--pl-well);
-  color: var(--pl-ink-3);
-  font-size: 0.77rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.plotTabActive {
-  border-color: var(--pl-accent);
-  background: color-mix(in srgb, var(--pl-accent) 12%, var(--pl-panel));
-  color: var(--pl-accent);
-}
-
-.plotControls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 .canvasWrap {
@@ -295,13 +227,14 @@
 }
 
 /* U1c-1 (P10): in the studio shell the plot card fills the stage and the canvas fills what the card leaves; the canvas
-   is laid over its box, so its own size never feeds back into the box the ResizeObserver measures. */
+   is laid over its box, so its own size never feeds back into the box the ResizeObserver measures. U1c-2b: edge to
+   edge (the figure draws its own margins), so the plot keeps ≥ 60 % of 1440×900 with both panels open. */
 .stageCard {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
-  padding: var(--pl-space-2);
+  padding: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -312,6 +245,8 @@
 .canvasFill {
   flex: 1 1 0;
   min-height: 200px;
+  border: 0;
+  border-radius: 0;
 }
 
 .canvasFill > canvas {
@@ -319,20 +254,10 @@
   inset: 0;
 }
 
-.footerMoved {
+/* Both of its parts moved to the shell (readout, exports): no row left under the plot (more specific than .plotFooter,
+   which comes later). */
+.plotFooter.footerMoved {
   display: none;
-}
-
-/* The Harmonics and Spurs tables in the studio shell's dock (U1c-1): side by side where there is room. */
-.dockTables {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: var(--pl-space-3);
-  align-items: start;
-}
-
-.dockTables > details {
-  margin: 0;
 }
 
 .plotFooter {
@@ -528,45 +453,11 @@
   .workbenchGrid {
     grid-template-columns: 1fr;
   }
-  .kpiStrip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 600px) {
   .shell {
     padding: 0 12px 36px;
-  }
-  .kpiStrip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* P35: the Figures of Merit table as stacked rows (name, value, note), so nothing is cut. */
-  .metricTable thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-  .metricTable,
-  .metricTable tbody,
-  .metricTable tr,
-  .metricTable td {
-    display: block;
-    width: 100%;
-  }
-  .metricTable tr {
-    padding: 6px 0;
-    border-bottom: 1px solid var(--pl-line);
-  }
-  .metricTable td {
-    padding: 1px 0;
-    border-bottom: 0;
-  }
-  .metricTable td.numCell {
-    text-align: left;
-    white-space: normal;
   }
 }
 
