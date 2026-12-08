@@ -19,6 +19,11 @@ word). State at `6ed8f8fa`, tree clean, nothing pushed, not merged (the owner te
   touching shared plotter files. Backlog: next free **BL425** (inl-dnl uses BL400–BL499).
 - **Open with the owner:** V0's defaults; the merge after their test; Breadboard reminder question from 2026-12-14.
 - The watchdog cron was cancelled at the hand-over; the new coordinator sets its own.
+- **-73 resumed** (2026-12-08): watchdog `7,37 * * * *` set, -30 told. V3a done at 529512ae (16 golden cases
+  identical to R1; goldens in `lib/inl/plot/golden-charts.json`, `scripts/harness/inl/golden-charts.mjs`). The FFT
+  coordination moves from -30 back to `yotasage-github-io-bf` when the FFT's U3c commits: message -bf about `fft`
+  from then on (fft's next free backlog id was BL305). `next dev` keeps adding a Next.js block to `AGENTS.md`; leave it
+  uncommitted.
 
 **2026-12-08, R1: the plan is finished** with step R1's commit on `inl-dnl` (the commit after `bcb4fa8`); it waits for the owner's test before any merge into `main`.
 
