@@ -130,7 +130,8 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 | L11b | ADC tests, page: mode switch, histogram and transition-level charts, ADC tiles and table | **Done** 2026-12-08: the Inspector's Test section (mode detected with its reason, typed with undo; the histogram's input assumed or typed), ADC logs left out of the DAC analysis (D26), the code histogram with the ideal density and the transition-level chart (`lib/inl/chart/adc.ts`), ADC tiles and notes, the Codes table with TSV, `inlAdc.ts` words; area `adc` of `npm run ui` ([notes-L11b.md](notes-L11b.md)) |
 | L11c | ADC tests, exports: tables, figures, report, session and link for an ADC result | **Done** 2026-12-08: the ADC Codes as CSV/TSV and the code histogram as CSV (`lib/inl/export/adcTables.ts`), the ADC box's chart as figure slot `adc` (PNG/SVG/PDF, its own export button), an ADC tests table with notes and charts in the report (PDF and HTML), the typed mode and input kept in sessions, the settings link (by a hash of the log id) and the kept settings; checks in area `adc` of `npm run ui` ([notes-L11c.md](notes-L11c.md)) |
 | | **Phase 4: polish and release** | |
-| L14 | Theory and how-to with citations; accessibility, High Contrast, keys, phone | Not started |
+| L14a | Theory section with citations, claims.md, howto.md | Not started |
+| L14b | Accessibility (axe), High Contrast, key map, phone width; area `a11y` | Not started |
 | L15 | Benchmark against a Python/numpy script, Excel and MATLAB on the owner's files; full UI harness | Not started |
 | R1 | Release: status note, README, CLAUDE.md, licences, backlog for what is left | Not started |
 

@@ -340,10 +340,32 @@ The ADC result in the exports: the Codes and histogram tables as CSV/TSV, the hi
 PNG/SVG/PDF, the one-page report (PDF and HTML) with the ADC summary, sessions and the settings link keeping the mode and
 the input kind; checks added to the `adc` area of `npm run ui`.
 
-## L14 Theory, how-to and accessibility
+## L14a Theory and how-to
 
-A theory section (INL/DNL, end-point vs best fit, LSB, why pooling, uncertainty, drift) with citations from
-`references.bib`; `howto.md`; axe 0 serious/critical; High Contrast; the key map; phone layout checked at 390×844.
+A theory section on the page, folded by default, with citations from `references.bib`: the entries are loaded in
+`getStaticProps` of `pages/inl-dnl/main.tsx` with `loadReferences()` and cited with the `Bibliography` class, IEEE style.
+The topics:
+- INL and DNL for a DAC and an ADC, with the LSB, the terminal, best-fit and ideal lines, and offset and gain error;
+- why every visit of a code is pooled, and the uncertainty (D8, D23);
+- runs and drift (D9, the drift model);
+- bit weights and major-carry steps;
+- the Allan deviation;
+- the ADC histogram tests;
+- the assumed full scale (D25).
+Each claim has its source, from the S-list of research.md, and `docs/inl-dnl/claims.md` lists them. The equations are
+rendered by `components/KatexSpan.tsx`. Every term in a short line on the page links to its topic.
+`docs/inl-dnl/howto.md` is for visitors. The page's English and Norwegian words go in new `lib/ui/i18n/inl*.ts` files.
+
+## L14b Accessibility, High Contrast, keys and phone
+
+- axe-core finds no serious or critical issue. It is loaded by path from the repo's `node_modules/axe-core`, as the
+  plotter harness does; nothing is installed.
+- The issues are checked on the shell with the owner's logs, on the open Inspector, on every chart tab and on the
+  ADC box.
+- High Contrast is checked on the charts and tiles: colours from `--pl-*`, and the marks visible.
+- A key map dialog lists every key, and every control is reachable by keyboard with a visible focus.
+- Phone width is checked at 390×844 on every area, with no sideways overflow.
+- An area `a11y` of `npm run ui` checks all of this.
 
 ## L15 Benchmark and full harness
 
