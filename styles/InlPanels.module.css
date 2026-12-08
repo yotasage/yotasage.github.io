@@ -1,4 +1,4 @@
-/* The INL & DNL analyser's panels (L6a): Logs, the start area, the results readout, the Inspector and the dock.
+/* The INL & DNL analyser's panels (L6a): Logs, the start area, the Inspector and the dock.
    Only --pl-* tokens (scripts/harness/plotter/check-tokens.mjs checks Inl* files too). */
 
 .panel {
@@ -326,74 +326,6 @@
   color: var(--pl-good);
   font-size: var(--pl-text-s);
   font-weight: 600;
-}
-
-/* ---- Results readout (until L8's charts) ---- */
-.readout {
-  padding: var(--pl-space-3) var(--pl-space-4) var(--pl-space-4);
-}
-
-.readoutNote {
-  margin: 0 0 var(--pl-space-2);
-  color: var(--pl-ink-3);
-  font-size: var(--pl-text-s);
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: var(--pl-space-3);
-  transition: opacity var(--pl-dur) var(--pl-ease);
-}
-
-.cards[data-stale] {
-  opacity: 0.55;
-}
-
-.card {
-  padding: var(--pl-space-2) var(--pl-space-3);
-  border: 1px solid var(--pl-line);
-  border-radius: var(--pl-radius-ctrl);
-  background: var(--pl-panel);
-  min-width: 0;
-}
-
-.cardHead {
-  display: flex;
-  align-items: center;
-  gap: var(--pl-space-2);
-  margin: 0;
-  font-size: var(--pl-text-m);
-  font-weight: 600;
-}
-
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.sumRows {
-  margin: var(--pl-space-2) 0 0;
-}
-
-.sumRow {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--pl-space-3);
-  padding: 2px 0;
-  border-top: 1px solid var(--pl-line);
-  font-size: var(--pl-text-s);
-}
-
-.sumRow dt {
-  color: var(--pl-ink-2);
-}
-
-.sumRow dd {
-  margin: 0;
-  text-align: right;
-  overflow-wrap: anywhere;
 }
 
 /* ---- Inspector ---- */

@@ -1,0 +1,456 @@
+/**
+ * L8a: the result charts of D12's chart module (design.md "Charts"): the transfer (levels with the chosen line and the
+ * residual below), the INL per code with its band, the DNL as bars with error bars (the major carry marked) and the
+ * DNL histogram. Each is a display list for the plotter's writers, so the page draws it with the canvas writer and an
+ * export (L9) writes the same list as SVG or PDF. `resultsSeries` takes a linearity table and the bar choice (95 %
+ * interval or u); pieces break at missing codes (no line or band across them), the pick and the hover are marked.
+ */
+import { linearTicks, prefixedAxisLabel } from '../../plotter/ticks';
+import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
+import type { LinearityTable } from '../linearityTypes';
+import { font, type ChartTheme } from './theme';
+
+export type ResultsKind = 'transfer' | 'inl' | 'dnl' | 'hist';
+export const RESULTS_KINDS: readonly ResultsKind[] = ['transfer', 'inl', 'dnl', 'hist'];
+
+/** One table's numbers in the chosen line's LSB, per level and per step. */
+export interface ResultsSeries {
+  codes: Float64Array;
+  levels: Float64Array;
+  inl: Float64Array;
+  /** The bar: k·u (95 %) or u. */
+  inlBar: Float64Array;
+  /** A missing code before level i: lines and bands do not cross it. */
+  breakBefore: Uint8Array;
+  stepCode: Float64Array;
+  stepPrev: Float64Array;
+  dnl: Float64Array;
+  dnlBar: Float64Array;
+  /** The step spans codes that were not measured. */
+  stepGap: Uint8Array;
+  /** The step where the most bits change (the major carry), −1 when none. */
+  majorCarry: number;
+  lsb: number;
+  offsetV: number;
+  line: 'terminal' | 'best' | 'ideal';
+}
+
+function bitsChanged(a: number, b: number): number {
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return 0;
+  let x = (a ^ b) >>> 0;
+  let n = 0;
+  while (x) {
+    n += x & 1;
+    x >>>= 1;
+  }
+  return n;
+}
+
+export function resultsSeries(table: LinearityTable, interval: '95' | 'u'): ResultsSeries | null {
+  const line = table.chosen;
+  if (!line) return null;
+  const n = table.levels.length;
+  const m = table.steps.length;
+  const s: ResultsSeries = {
+    codes: new Float64Array(n), levels: new Float64Array(n), inl: new Float64Array(n), inlBar: new Float64Array(n), breakBefore: new Uint8Array(n),
+    stepCode: new Float64Array(m), stepPrev: new Float64Array(m), dnl: new Float64Array(m), dnlBar: new Float64Array(m), stepGap: new Uint8Array(m),
+    majorCarry: -1, lsb: line.lsb, offsetV: line.offsetV, line: line.kind,
+  };
+  const stepInto = new Map<number, number>();
+  let most = 1;
+  for (let j = 0; j < m; j++) {
+    const st = table.steps[j];
+    s.stepCode[j] = st.code;
+    s.stepPrev[j] = st.prevCode;
+    s.dnl[j] = line.dnl[j];
+    s.dnlBar[j] = interval === '95' ? line.dnlK[j] * line.dnlU[j] : line.dnlU[j];
+    s.stepGap[j] = st.gap ? 1 : 0;
+    stepInto.set(st.code, j);
+    const b = st.gap ? 0 : bitsChanged(st.prevCode, st.code);
+    if (b > most) {
+      most = b;
+      s.majorCarry = j;
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const lv = table.levels[i];
+    s.codes[i] = lv.code;
+    s.levels[i] = lv.value;
+    s.inl[i] = line.inl[i];
+    s.inlBar[i] = interval === '95' ? line.inlK[i] * line.inlU[i] : line.inlU[i];
+    const j = stepInto.get(lv.code);
+    s.breakBefore[i] = i > 0 && (j === undefined || s.stepGap[j] === 1) ? 1 : 0;
+  }
+  return s;
+}
+
+export interface ResultsLayout {
+  kind: ResultsKind;
+  plotX: number;
+  plotY: number;
+  plotW: number;
+  plotH: number;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  /** Transfer: the residual strip below (LSB). */
+  resY: number;
+  resH: number;
+  r0: number;
+  r1: number;
+  /** Histogram: the bins (DNL, LSB). */
+  binLo: number;
+  binW: number;
+  counts: Int32Array;
+}
+
+export interface Guides {
+  half: boolean;
+  one: boolean;
+}
+
+const TICK_PX = 10;
+const finite = (v: number) => Number.isFinite(v);
+
+function range(values: ArrayLike<number>, bars?: ArrayLike<number>): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (!finite(v)) continue;
+    const b = bars && finite(bars[i]) ? bars[i] : 0;
+    lo = Math.min(lo, v - b);
+    hi = Math.max(hi, v + b);
+  }
+  return lo <= hi ? [lo, hi] : [0, 0];
+}
+
+function padded(lo: number, hi: number, min: number): [number, number] {
+  if (hi - lo < min) {
+    const c = (lo + hi) / 2;
+    lo = c - min / 2;
+    hi = c + min / 2;
+  }
+  const pad = (hi - lo) * 0.06;
+  return [lo - pad, hi + pad];
+}
+
+/** The DNL histogram's bins: about √n of them (5 … 40) over the measured DNL. */
+export function dnlBins(dnl: ArrayLike<number>): { lo: number; width: number; counts: Int32Array } {
+  const [lo0, hi0] = range(dnl);
+  let n = 0;
+  for (let i = 0; i < dnl.length; i++) if (finite(dnl[i])) n++;
+  const nb = Math.max(5, Math.min(40, Math.round(Math.sqrt(n))));
+  const span = Math.max(hi0 - lo0, 1e-6);
+  const width = span / nb;
+  const lo = lo0 - width * 0.5;
+  const counts = new Int32Array(nb + 1);
+  for (let i = 0; i < dnl.length; i++) if (finite(dnl[i])) counts[Math.min(nb, Math.max(0, Math.floor((dnl[i] - lo) / width)))]++;
+  return { lo, width, counts };
+}
+
+export function resultsLayout(kind: ResultsKind, width: number, height: number, s: ResultsSeries, guides: Guides = { half: false, one: false }): ResultsLayout {
+  const plotX = 58;
+  const plotY = 14;
+  const plotW = Math.max(10, width - plotX - 12);
+  const full = Math.max(20, height - plotY - 36);
+  const L: ResultsLayout = { kind, plotX, plotY, plotW, plotH: full, x0: 0, x1: 1, y0: 0, y1: 1, resY: 0, resH: 0, r0: -1, r1: 1, binLo: 0, binW: 1, counts: new Int32Array(0) };
+  const [c0, c1] = range(kind === 'dnl' ? s.stepCode : s.codes);
+  L.x0 = c0 - 0.75;
+  L.x1 = c1 + 0.75;
+  const g = guides.one ? 1 : guides.half ? 0.5 : 0;
+  if (kind === 'transfer') {
+    [L.y0, L.y1] = padded(...range(s.levels), Math.abs(s.lsb) || 1e-6);
+    L.plotH = Math.max(10, Math.round(full * 0.7));
+    L.resY = plotY + L.plotH + 10;
+    L.resH = Math.max(8, full - L.plotH - 10);
+    const r = residuals(s);
+    const [a, b] = range(r);
+    const m = Math.max(Math.abs(a), Math.abs(b), 0.05) * 1.15;
+    L.r0 = -m;
+    L.r1 = m;
+  } else if (kind === 'inl' || kind === 'dnl') {
+    const [a, b] = kind === 'inl' ? range(s.inl, s.inlBar) : range(s.dnl, s.dnlBar);
+    [L.y0, L.y1] = padded(Math.min(a, 0, -g), Math.max(b, 0, g), 0.02);
+  } else {
+    const bins = dnlBins(s.dnl);
+    L.binLo = bins.lo;
+    L.binW = bins.width;
+    L.counts = bins.counts;
+    L.x0 = Math.min(bins.lo, -g);
+    L.x1 = Math.max(bins.lo + bins.width * bins.counts.length, g);
+    let most = 1;
+    for (const c of bins.counts) most = Math.max(most, c);
+    L.y0 = 0;
+    L.y1 = most * 1.1;
+  }
+  return L;
+}
+
+/** Level minus the chosen line, in that line's LSB. */
+export function residuals(s: ResultsSeries): Float64Array {
+  const out = new Float64Array(s.codes.length);
+  for (let i = 0; i < out.length; i++) out[i] = (s.levels[i] - s.offsetV - s.lsb * s.codes[i]) / s.lsb;
+  return out;
+}
+
+export const xOfValue = (L: ResultsLayout, v: number): number => L.plotX + ((v - L.x0) / (L.x1 - L.x0)) * L.plotW;
+
+/** The code (a level's, or a step's on the DNL chart) nearest to `px`, null on the histogram or with nothing near. */
+export function codeAt(L: ResultsLayout, s: ResultsSeries, px: number): number | null {
+  if (L.kind === 'hist') return null;
+  const codes = L.kind === 'dnl' ? s.stepCode : s.codes;
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (let i = 0; i < codes.length; i++) {
+    const d = Math.abs(xOfValue(L, codes[i]) - px);
+    if (d < bestD) {
+      bestD = d;
+      best = codes[i];
+    }
+  }
+  return best;
+}
+
+/** The histogram's bin under `px` (−1 when none). */
+export function binAt(L: ResultsLayout, px: number): number {
+  if (L.kind !== 'hist') return -1;
+  const v = L.x0 + ((px - L.plotX) / L.plotW) * (L.x1 - L.x0);
+  const b = Math.floor((v - L.binLo) / L.binW);
+  return b >= 0 && b < L.counts.length ? b : -1;
+}
+
+export interface ResultsWords {
+  code: string;
+  level: string;
+  residual: string;
+  inl: string;
+  dnl: string;
+  dnlValue: string;
+  count: string;
+  line: string;
+  majorCarry: string;
+}
+
+export interface ResultsInput {
+  width: number;
+  height: number;
+  kind: ResultsKind;
+  series: ResultsSeries;
+  theme: ChartTheme;
+  colour: string;
+  guides: Guides;
+  pick: number | null;
+  hover: number | null;
+  words: ResultsWords;
+}
+
+export interface ResultsChart {
+  list: DisplayList;
+  /** Points or bars drawn, and pieces broken at missing codes. */
+  marks: number;
+  gaps: number;
+}
+
+/** Lines through finite points, a new piece after a break or a NaN. */
+function pieces(xs: ArrayLike<number>, ys: ArrayLike<number>, brk: ArrayLike<number> | null, X: (v: number) => number, Y: (v: number) => number): { xy: Float64Array; starts: number[] } {
+  const xy: number[] = [];
+  const starts: number[] = [];
+  let open = false;
+  for (let i = 0; i < xs.length; i++) {
+    if (!finite(ys[i]) || !finite(xs[i])) {
+      open = false;
+      continue;
+    }
+    if (!open || (brk && brk[i])) starts.push(xy.length / 2);
+    open = true;
+    xy.push(X(xs[i]), Y(ys[i]));
+  }
+  return { xy: Float64Array.from(xy), starts };
+}
+
+function axes(items: DisplayItem[], th: ChartTheme, L: ResultsLayout, y0: number, y1: number, top: number, h: number, yLabel: string, xLabel: string | null, prefix: boolean, intX: boolean): void {
+  const right = L.plotX + L.plotW;
+  const bottom = top + h;
+  const tf = font(th.mono, TICK_PX);
+  items.push({ k: 'rect', x: L.plotX, y: top, w: L.plotW, h, fill: th.plot, stroke: { color: th.grid, width: 1 } });
+  const grid: number[] = [];
+  const minor: number[] = [];
+  const Y = (v: number) => top + h - ((v - y0) / (y1 - y0)) * h;
+  // Volts carry their SI prefix in the axis label; LSB and counts are plain numbers.
+  const yt = linearTicks(y0, y1, { lengthPx: h, vertical: true, fontPx: TICK_PX, prefixInLabel: prefix, fmt: prefix ? 'si' : 'plain' });
+  for (const t of yt.ticks) {
+    const py = Math.round(Y(t.value)) + 0.5;
+    grid.push(L.plotX, py, right, py);
+    items.push(textItem(t.label, L.plotX - 4, py, tf, th.ink2, 'right', 'middle'));
+  }
+  for (const v of yt.minorTicks) {
+    const py = Math.round(Y(v)) + 0.5;
+    minor.push(L.plotX, py, L.plotX + 3, py);
+  }
+  if (xLabel !== null) {
+    const xt = linearTicks(L.x0, L.x1, { lengthPx: L.plotW, fontPx: TICK_PX, fmt: 'plain' });
+    for (const t of xt.ticks) {
+      if (intX && !Number.isInteger(t.value)) continue;
+      const px = Math.round(xOfValue(L, t.value)) + 0.5;
+      grid.push(px, top, px, bottom);
+      items.push(textItem(t.label, px, bottom + 3, tf, th.ink2, 'center', 'top'));
+    }
+    for (const v of xt.minorTicks) {
+      const px = Math.round(xOfValue(L, v)) + 0.5;
+      minor.push(px, bottom - 3, px, bottom);
+    }
+    items.push(textItem(xLabel, L.plotX + L.plotW / 2, bottom + 17, font(th.sans, 10.5), th.ink2, 'center', 'top'));
+  }
+  if (grid.length) items.push({ k: 'path', xy: Float64Array.from(grid), segments: true, stroke: { color: th.grid, width: 1 } });
+  if (minor.length) items.push({ k: 'path', xy: Float64Array.from(minor), segments: true, stroke: { color: th.axis, width: 1 } });
+  const label = prefix ? prefixedAxisLabel(yLabel, yt.exp) : yLabel;
+  items.push(textItem(label, 11, top + h / 2, font(th.sans, 10.5), th.ink2, 'center', 'middle', { rotate: -Math.PI / 2, maxWidth: h }));
+}
+
+function hline(out: DisplayItem[], L: ResultsLayout, y: number, color: string, width: number, dash?: number[]): void {
+  out.push({ k: 'path', xy: Float64Array.of(L.plotX, y, L.plotX + L.plotW, y), stroke: { color, width, ...(dash ? { dash } : {}) } });
+}
+
+function vline(out: DisplayItem[], x: number, top: number, h: number, color: string, width: number, dash?: number[]): void {
+  out.push({ k: 'path', xy: Float64Array.of(x, top, x, top + h), stroke: { color, width, ...(dash ? { dash } : {}) } });
+}
+
+export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayout(input.kind, input.width, input.height, input.series, input.guides)): ResultsChart {
+  const { series: s, theme: th, colour: c, words: w } = input;
+  const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
+  const inner: DisplayItem[] = [];
+  const X = (v: number) => xOfValue(L, v);
+  const Y = (v: number) => L.plotY + L.plotH - ((v - L.y0) / (L.y1 - L.y0)) * L.plotH;
+  const hl = (code: number | null) => (code !== null && finite(code) ? Math.round(X(code)) + 0.5 : null);
+  let marks = 0;
+  let gaps = 0;
+  for (let i = 0; i < s.breakBefore.length; i++) gaps += s.breakBefore[i];
+  const guides = (into: DisplayItem[]) => {
+    if (input.guides.half) for (const g of [0.5, -0.5]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink2, 1, [4, 3]);
+    if (input.guides.one) for (const g of [1, -1]) if (g > L.y0 && g < L.y1) hline(into, L, Y(g), th.ink, 1, [7, 3]);
+  };
+  const pickX = hl(input.pick);
+  const hoverX = hl(input.hover);
+
+  if (L.kind === 'transfer') {
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.level} (V)`, null, true, true);
+    axes(items, th, L, L.r0, L.r1, L.resY, L.resH, w.residual, w.code, false, true);
+    const lineXY = Float64Array.of(L.plotX, Y(s.offsetV + s.lsb * L.x0), L.plotX + L.plotW, Y(s.offsetV + s.lsb * L.x1));
+    inner.push({ k: 'path', xy: lineXY, stroke: { color: th.ink2, width: 1, dash: [6, 3] } });
+    const p = pieces(s.codes, s.levels, s.breakBefore, X, Y);
+    marks = p.xy.length / 2;
+    if (marks) inner.push({ k: 'markers', shape: 'circle', xy: p.xy, size: marks > 300 ? 2 : 3, color: c });
+    const res = residuals(s);
+    const RY = (v: number) => L.resY + L.resH - ((v - L.r0) / (L.r1 - L.r0)) * L.resH;
+    const rInner: DisplayItem[] = [];
+    hline(rInner, L, RY(0), th.axis, 1.5);
+    const rp = pieces(s.codes, res, s.breakBefore, X, RY);
+    if (rp.xy.length >= 4) rInner.push({ k: 'path', xy: rp.xy, starts: rp.starts, stroke: { color: c, width: 1.25 } });
+    if (rp.xy.length) rInner.push({ k: 'markers', shape: 'circle', xy: rp.xy, size: 2, color: c });
+    if (pickX !== null) vline(rInner, pickX, L.resY, L.resH, th.accent, 1.5);
+    if (hoverX !== null) vline(rInner, hoverX, L.resY, L.resH, th.ink2, 1, [2, 2]);
+    items.push({ k: 'clip', x: L.plotX, y: L.resY, w: L.plotW, h: L.resH, items: rInner });
+    items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
+  } else if (L.kind === 'inl') {
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.inl} (LSB)`, w.code, false, true);
+    // The band: each piece's upper edge forward, lower edge back.
+    const up = pieces(s.codes, Array.from(s.inl, (v, i) => v + (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y);
+    const dn = pieces(s.codes, Array.from(s.inl, (v, i) => v - (finite(s.inlBar[i]) ? s.inlBar[i] : 0)), s.breakBefore, X, Y);
+    const n = up.xy.length / 2;
+    for (let k = 0; k < up.starts.length && up.starts.length === dn.starts.length; k++) {
+      const a = up.starts[k];
+      const b = k + 1 < up.starts.length ? up.starts[k + 1] : n;
+      const poly: number[] = [];
+      for (let i = a; i < b; i++) poly.push(up.xy[2 * i], up.xy[2 * i + 1]);
+      for (let i = b - 1; i >= a; i--) poly.push(dn.xy[2 * i], dn.xy[2 * i + 1]);
+      if (poly.length >= 4) inner.push({ k: 'path', xy: Float64Array.from(poly), close: true, fill: c, alpha: 0.18 });
+    }
+    guides(inner);
+    hline(inner, L, Y(0), th.axis, 1.5);
+    const p = pieces(s.codes, s.inl, s.breakBefore, X, Y);
+    marks = p.xy.length / 2;
+    if (marks >= 2) inner.push({ k: 'path', xy: p.xy, starts: p.starts, stroke: { color: c, width: 1.5 } });
+    if (marks) inner.push({ k: 'markers', shape: 'circle', xy: p.xy, size: marks > 300 ? 1.5 : 2.5, color: c });
+    if (input.pick !== null) {
+      const i = s.codes.indexOf(input.pick);
+      if (i >= 0 && finite(s.inl[i])) inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(X(s.codes[i]), Y(s.inl[i])), size: 5, color: th.accent });
+    }
+  } else if (L.kind === 'dnl') {
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, `${w.dnl} (LSB)`, w.code, false, true);
+    guides(inner);
+    const half = Math.max(0.5, Math.min(0.35 * Math.abs(X(1) - X(0)), 14));
+    const bars: number[] = [];
+    const barStarts: number[] = [];
+    const gapBars: number[] = [];
+    const gapStarts: number[] = [];
+    const err: number[] = [];
+    const y0 = Y(0);
+    for (let j = 0; j < s.dnl.length; j++) {
+      const v = s.dnl[j];
+      if (!finite(v) || j === s.majorCarry) continue;
+      const x = X(s.stepCode[j]);
+      const [arr, st] = s.stepGap[j] ? [gapBars, gapStarts] : [bars, barStarts];
+      st.push(arr.length / 2);
+      arr.push(x - half, y0, x + half, y0, x + half, Y(v), x - half, Y(v));
+    }
+    if (bars.length) inner.push({ k: 'path', xy: Float64Array.from(bars), starts: barStarts, fill: c, alpha: 0.85 });
+    if (gapBars.length) inner.push({ k: 'path', xy: Float64Array.from(gapBars), starts: gapStarts, fill: c, alpha: 0.35 });
+    for (let j = 0; j < s.dnl.length; j++) {
+      const v = s.dnl[j];
+      if (!finite(v)) continue;
+      marks++;
+      const b = s.dnlBar[j];
+      if (!finite(b) || b <= 0) continue;
+      const x = X(s.stepCode[j]);
+      const cap = Math.min(half, 4);
+      err.push(x, Y(v - b), x, Y(v + b), x - cap, Y(v - b), x + cap, Y(v - b), x - cap, Y(v + b), x + cap, Y(v + b));
+    }
+    const mc = s.majorCarry;
+    if (mc >= 0 && finite(s.dnl[mc])) {
+      const x = X(s.stepCode[mc]);
+      inner.push({ k: 'rect', x: x - half, y: Math.min(y0, Y(s.dnl[mc])), w: 2 * half, h: Math.abs(Y(s.dnl[mc]) - y0), fill: th.accent, alpha: 0.85 });
+      // The words on the other side of the zero line from the bar.
+      const below = s.dnl[mc] < 0;
+      const tx = x > L.plotX + L.plotW / 2 ? x - half - 3 : x + half + 3;
+      inner.push(textItem(`${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}`, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, x > L.plotX + L.plotW / 2 ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: L.plotW / 2 }));
+    }
+    hline(inner, L, y0, th.axis, 1.5);
+    if (err.length) inner.push({ k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
+  } else {
+    axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.count, `${w.dnlValue} (LSB)`, false, false);
+    guides([]);
+    const bars: number[] = [];
+    const starts: number[] = [];
+    const y0 = Y(0);
+    for (let b = 0; b < L.counts.length; b++) {
+      if (!L.counts[b]) continue;
+      marks += L.counts[b];
+      const a = X(L.binLo + b * L.binW) + 0.5;
+      const z = X(L.binLo + (b + 1) * L.binW) - 0.5;
+      starts.push(bars.length / 2);
+      bars.push(a, y0, z, y0, z, Y(L.counts[b]), a, Y(L.counts[b]));
+    }
+    if (bars.length) inner.push({ k: 'path', xy: Float64Array.from(bars), starts, fill: c, alpha: 0.85 });
+    for (const g of [input.guides.half ? 0.5 : NaN, input.guides.one ? 1 : NaN]) {
+      if (!finite(g)) continue;
+      for (const v of [g, -g]) if (v > L.x0 && v < L.x1) vline(inner, Math.round(X(v)) + 0.5, L.plotY, L.plotH, g === 1 ? th.ink : th.ink2, 1, g === 1 ? [7, 3] : [4, 3]);
+    }
+    vline(inner, Math.round(X(0)) + 0.5, L.plotY, L.plotH, th.axis, 1.5);
+    // The picked code's step: its bin outlined.
+    const j = input.pick === null ? -1 : s.stepCode.indexOf(input.pick);
+    if (j >= 0 && finite(s.dnl[j])) {
+      const b = Math.min(L.counts.length - 1, Math.max(0, Math.floor((s.dnl[j] - L.binLo) / L.binW)));
+      const a = X(L.binLo + b * L.binW);
+      const z = X(L.binLo + (b + 1) * L.binW);
+      inner.push({ k: 'rect', x: a, y: Y(L.counts[b]), w: z - a, h: y0 - Y(L.counts[b]), stroke: { color: th.accent, width: 2 } });
+    }
+  }
+  if (L.kind !== 'hist') {
+    if (pickX !== null) vline(inner, pickX, L.plotY, L.plotH, th.accent, 1.5);
+    if (hoverX !== null) vline(inner, hoverX, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
+  }
+  items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
+  return { list: { width: input.width, height: input.height, items }, marks, gaps };
+}

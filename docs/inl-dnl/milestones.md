@@ -196,12 +196,40 @@ a band picks a code shown in the table and the summary; 390×844 has no sideways
 
 ## L8 Results
 
+Split on 2026-12-08 into L8a (tiles, the main charts and the per-code table), L8b (runs and logs compared) and L8c
+(noise, direction and limits); together they are the L8 of the plan's first version:
+
 Summary tiles (LSB, offset, gain error, max |DNL|, max |INL|, monotonic, runs used); charts: transfer with the line,
 INL (error bars or bands), DNL (bars with error), histogram of DNL; the per-code table (virtualised, sortable, copy as
 TSV); runs compared (INL per run overlaid, difference to the pooled INL, the code × run map); one code's level over
 time (drift); logs compared (A and B on one INL chart); for a pair, P, N and the differential side by side and the
 common mode against code; noise against level with its fitted a + b·|V| (F20); up against down runs (F24); limit
 lines from a datasheet with pass/fail per code (F26). Hover and keyboard reading of every chart.
+
+### L8a Tiles, the main charts and the per-code table (first part)
+
+Summary tiles in place of the L6a readout (LSB, offset, gain error against a typed ideal line, max |DNL| and max |INL|
+with their code and 95 % interval or u, RMS DNL, monotonic, runs used, readings used; for a pair the differential
+first, then P and N); the charts as tabs of the canvas below the overview, display lists of `lib/inl/chart/` drawn by
+the plotter's canvas writer (so L9 exports the same lists): transfer with the chosen line and its residual, INL with
+its 95 % band and ±0.5/±1 LSB guides, DNL bars with error bars, the DNL histogram; hover reading code, level, INL, DNL
+and their interval, ←/→ stepping codes on a focused chart, the pick marked on every chart and a click picking a code;
+the dock's Codes tab (per-code table, sortable, copy as TSV with a header row and units). Harness area `results`.
+
+Done when: on the example and the owner's A0 and B0 the tiles' max |DNL| and |INL| and their codes equal the core's;
+each chart tab draws for P, N and the differential; hover at code 32 on the INL chart reads the table's INL; the arrow
+keys move the pick; the Codes TSV has 65 lines for 64 codes; the line kind changes the INL chart; 390×844 has no
+sideways overflow; the earlier areas still pass.
+
+### L8b Runs and logs compared (second part)
+
+INL per run overlaid with the difference to the pooled INL and the code × run map; one code's level over time; A and B
+on one INL chart; for a pair P, N and the differential side by side and the common mode against code.
+
+### L8c Noise, direction and limits (third part)
+
+Noise against level with its fitted a + b·|V| (F20); up against down runs (F24); limit lines from a datasheet with
+pass/fail per code (F26).
 
 ## L9 Exports and sharing
 

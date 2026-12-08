@@ -1,0 +1,208 @@
+/* L8a: the INL & DNL analyser's results: the chart tabs and canvas below the overview (components/Inl/ResultCharts.tsx)
+   and the summary tiles (ResultTiles.tsx). Only --pl-* tokens (scripts/harness/plotter/check-tokens.mjs checks Inl*). */
+
+.charts {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 0;
+  border-top: 1px solid var(--pl-line);
+}
+
+.chartBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  padding: var(--pl-space-1) var(--pl-space-3);
+  min-width: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.chartTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1);
+}
+
+.chartTab {
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.chartTab:hover {
+  background: var(--pl-well-hover);
+}
+
+.chartTab[aria-selected='true'] {
+  border-color: var(--pl-line);
+  background: var(--pl-panel-raised);
+  color: var(--pl-accent);
+  font-weight: 600;
+}
+
+.chartTab:focus-visible,
+.chartBox:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.chartField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.chartField select {
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+}
+
+.chartNote {
+  color: var(--pl-ink-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chartBox {
+  position: relative;
+  height: clamp(240px, 40vh, 520px);
+  min-width: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chartCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hover {
+  position: absolute;
+  top: var(--pl-space-1);
+  max-width: min(420px, 80%);
+  padding: 2px var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* ---- Summary tiles ---- */
+.summary {
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-4);
+  border-top: 1px solid var(--pl-line);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  transition: opacity var(--pl-dur) var(--pl-ease);
+}
+
+.groups[data-stale] {
+  opacity: 0.55;
+}
+
+.group {
+  min-width: 0;
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2);
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+}
+
+.groupNote {
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  font-weight: 400;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: var(--pl-space-1);
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+}
+
+.tile dt {
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.tileValue {
+  margin: 0;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-m);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tileSub {
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+.tile[data-k='dnl'],
+.tile[data-k='inl'] {
+  border-color: var(--pl-line-strong);
+}
+
+.tile[data-k='pick'] {
+  grid-column: 1 / -1;
+  border-color: var(--pl-accent);
+}
+
+.summaryNote {
+  margin: var(--pl-space-2) 0 0;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}

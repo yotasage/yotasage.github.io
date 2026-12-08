@@ -5,9 +5,11 @@
  * page's pick; the tab is the page's state so a warning can open it. The per-code table (Codes) comes with L8.
  */
 import { useI18n } from '../../lib/ui/i18n';
+import DockCodes from './DockCodes';
 import DockVisits from './DockVisits';
 import { DockLevels, DockRuns } from './DockRuns';
 import { logName } from './LogsPanel';
+import type { ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
 import s from '../../styles/InlPanels.module.css';
@@ -45,6 +47,10 @@ export interface DockProps {
   onPick(p: Omit<InlPick, 'seq'>): void;
   /** Shows a stretch of the log in the overview (own clock). */
   onShow(log: string, fromMs: number, toMs: number): void;
+  /** L8a: the result sources and the one shown (shared with the charts). */
+  sources: readonly ResultSource[];
+  source: ResultSource | null;
+  onSource(id: string): void;
 }
 
 function Tables({ x, tab, log, onLog, timed, pick, onPick, onShow }: DockProps) {
@@ -99,7 +105,7 @@ export default function InlDock(props: DockProps) {
             <p className={s.muted}>{t('inl.dock.noNotes')}</p>
           )
         ) : tab === 'codes' ? (
-          <p className={s.muted}>{t('inl.dock.later')}</p>
+          <DockCodes sources={props.sources} source={props.source} onSource={props.onSource} interval={x.edit.stages.interval} pick={props.pick} onPick={props.onPick} />
         ) : (
           <Tables {...props} />
         )}

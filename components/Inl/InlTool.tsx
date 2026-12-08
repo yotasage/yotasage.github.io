@@ -7,7 +7,7 @@
  * L7b: the pick (a code, visit or run, BL252) shared by the overview, the dock's tables and the summary (Escape
  * clears it), the dock's tab and log, and the warnings on the status line, each leading to its place.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
@@ -20,7 +20,9 @@ import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
-import ResultReadout from './ResultReadout';
+import ResultCharts from './ResultCharts';
+import ResultTiles from './ResultTiles';
+import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
 import { aheadWords } from './ClockChip';
 import { useInlLayout, type InlPane, type SplitterProps } from './useInlLayout';
@@ -94,6 +96,7 @@ export default function InlTool() {
   const [pick, setPick] = useState<InlPick | null>(null);
   const [focus, setFocus] = useState<OverviewFocus | null>(null);
   const [tableLog, setTableLog] = useState<string | null>(null);
+  const [sourceId, setSourceId] = useState<string | null>(null);
   const seq = useRef(0);
   const fullRef = useRef(false);
   fullRef.current = fullscreen;
@@ -180,6 +183,10 @@ export default function InlTool() {
   const statusChips = chips(x, t);
   const warns = inlWarnings(x, t);
   const metas = laneMetas(x);
+  // L8a: the result sources (the pair's differential first, then each log), shared by the charts, tiles and Codes tab.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sources = useMemo(() => resultSources(x), [x.result, x.logs, x.edit, x.candidate, x.pairKey]);
+  const source = shownSource(sources, sourceId);
   const dockLog = tableLog && x.result?.logs.some((l) => l.log === tableLog) ? tableLog : selected && x.result?.logs.some((l) => l.log === selected) ? selected : x.result?.logs[0]?.log ?? null;
   const openDock = (tab: DockTab) => {
     setDockTab(tab);
@@ -259,7 +266,12 @@ export default function InlTool() {
             ) : (
               <>
                 <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
-                {!fullscreen && <ResultReadout x={x} pick={pick?.code ?? null} />}
+                {!fullscreen && (
+                  <>
+                    <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} />
+                    <ResultTiles x={x} pick={pick?.code ?? null} />
+                  </>
+                )}
               </>
             )}
           </div>
@@ -290,6 +302,9 @@ export default function InlTool() {
               pick={pick}
               onPick={onPick}
               onShow={(log, fromMs, toMs) => setFocus({ log, fromMs, toMs, seq: ++seq.current })}
+              sources={sources}
+              source={source}
+              onSource={setSourceId}
             />
           )}
         </div>

@@ -6,7 +6,7 @@ export const en = {
   'inl.metaDescription':
     'Find the INL and DNL of a DAC from multimeter logs of its staircase, in your browser: steps, levels and codes found for you, P and N paired across meter clocks, with uncertainties. Files stay on your device.',
   'inl.note.text':
-    'New, and built in steps. Working now: opening HMC8012 logs (files, drop, paste or the example), joining files into logs, pairing P and N with their meter clocks lined up, an overview of every log with its steps and runs where you choose the range, leave out stretches and let flagged readings in, the settings of every stage in the Inspector with their automatic values and a way back, a settling chart, the tables of visits, runs and levels (leave out, split or merge a visit; choose the runs that count), warnings that show where, a code picked on the overview and marked everywhere, and the summary numbers. The numbers are checked against an independent numpy computation and against synthetic logs whose INL and DNL are known. Still to come: the INL and DNL charts, the per-code table and exports.',
+    'New, and built in steps. Working now: opening HMC8012 logs (files, drop, paste or the example), joining files into logs, pairing P and N with their meter clocks lined up, an overview of every log with its steps and runs where you choose the range, leave out stretches and let flagged readings in, the settings of every stage in the Inspector with their automatic values and a way back, a settling chart, the tables of visits, runs and levels (leave out, split or merge a visit; choose the runs that count), warnings that show where, a code picked on the overview or a chart and marked everywhere, summary tiles, the transfer, INL and DNL charts and the DNL histogram with hover and arrow keys, and the per-code table with copy as TSV. The numbers are checked against an independent numpy computation and against synthetic logs whose INL and DNL are known. Still to come: runs and logs compared on one chart, noise against level, limit lines and exports.',
   'inl.note.close': 'Hide this note',
   'inl.shell.toolbar': 'Toolbar',
   'inl.shell.logs': 'Logs panel',
@@ -95,7 +95,6 @@ export const en = {
   'inl.undo.move': 'move {part} to {to}',
   'inl.undo.own': 'move {part} to a log of its own',
   'inl.undo.split': 'split {name} at {part}',
-  'inl.sum.note': 'The results as numbers; the charts and tables come in a later version.',
   'inl.sum.working': 'Working out the steps, levels and codes…',
   'inl.sum.updating': 'Updating: the numbers above are from before.',
   'inl.sum.pairHead': 'Differential {p} − {n}',
@@ -138,7 +137,6 @@ export const en = {
   'inl.dock.levels': 'Levels',
   'inl.dock.notes': 'Notes',
   'inl.dock.noNotes': 'No notes.',
-  'inl.dock.later': 'This table comes in a later version.',
   'inl.chip.levels': '{n} levels',
   'inl.chip.pair': 'pair {p} − {n}',
   'inl.ov.title': 'Overview',
@@ -192,7 +190,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.metaDescription':
     'Finn INL og DNL for en DAC fra multimeterlogger av trappen, i nettleseren: trinn, nivåer og koder finnes for deg, P og N pares på tvers av målerklokker, med usikkerheter. Filene blir på enheten din.',
   'inl.note.text':
-    'Nytt, og bygges i trinn. Dette virker nå: å åpne HMC8012-logger (filer, slipp, lim inn eller eksempelet), å sette sammen filer til logger, å pare P og N med målerklokkene stilt sammen, en oversikt over hver logg med trinn og runder der du velger området, utelater strekk og slipper inn flaggede målinger, innstillingene for hvert trinn i inspektøren med de automatiske verdiene og en vei tilbake, en innsvingingsgraf, tabellene over besøk, runder og nivåer (utelat, del eller slå sammen et besøk; velg rundene som teller), advarsler som viser hvor, en kode valgt i oversikten og markert overalt, og sammendragstallene. Tallene er sjekket mot en uavhengig numpy-beregning og mot syntetiske logger med kjent INL og DNL. Kommer senere: INL- og DNL-grafene, tabellen per kode og eksport.',
+    'Nytt, og bygges i trinn. Dette virker nå: å åpne HMC8012-logger (filer, slipp, lim inn eller eksempelet), å sette sammen filer til logger, å pare P og N med målerklokkene stilt sammen, en oversikt over hver logg med trinn og runder der du velger området, utelater strekk og slipper inn flaggede målinger, innstillingene for hvert trinn i inspektøren med de automatiske verdiene og en vei tilbake, en innsvingingsgraf, tabellene over besøk, runder og nivåer (utelat, del eller slå sammen et besøk; velg rundene som teller), advarsler som viser hvor, en kode valgt i oversikten eller en graf og markert overalt, sammendragsfliser, overførings-, INL- og DNL-grafene og DNL-histogrammet med pekeravlesning og piltaster, og tabellen per kode med kopi som TSV. Tallene er sjekket mot en uavhengig numpy-beregning og mot syntetiske logger med kjent INL og DNL. Kommer senere: runder og logger sammenlignet i én graf, støy mot nivå, grenselinjer og eksport.',
   'inl.note.close': 'Skjul denne merknaden',
   'inl.shell.toolbar': 'Verktøylinje',
   'inl.shell.logs': 'Loggpanelet',
@@ -281,7 +279,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.undo.move': 'flytt {part} til {to}',
   'inl.undo.own': 'flytt {part} til en egen logg',
   'inl.undo.split': 'del {name} ved {part}',
-  'inl.sum.note': 'Resultatene som tall; grafene og tabellene kommer i en senere versjon.',
   'inl.sum.working': 'Finner trinnene, nivåene og kodene …',
   'inl.sum.updating': 'Oppdaterer: tallene over er fra før.',
   'inl.sum.pairHead': 'Differanse {p} − {n}',
@@ -324,7 +321,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.dock.levels': 'Nivåer',
   'inl.dock.notes': 'Merknader',
   'inl.dock.noNotes': 'Ingen merknader.',
-  'inl.dock.later': 'Denne tabellen kommer i en senere versjon.',
   'inl.chip.levels': '{n} nivåer',
   'inl.chip.pair': 'par {p} − {n}',
   'inl.ov.title': 'Oversikt',
