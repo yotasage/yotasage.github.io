@@ -9,6 +9,8 @@
  * V1a (D27–D30): Logs & Setup on the left (the Logs panel, then the Inspector's sections, one scrolling column), the
  * stage with one chart at full height and the overview as its Sweep tab, the Results rail on the right (the summary
  * tiles and the ADC tiles); F (or the Sweep tab's fullscreen button) is the stage's fullscreen for every chart.
+ * V1c (D32): the rail is ResultsRail (a group per source, the shown one open) with the warnings count in its head,
+ * which opens the dock's Notes.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -28,8 +30,8 @@ import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
-import ResultTiles from './ResultTiles';
-import AdcBox, { AdcTiles } from './AdcBox';
+import ResultsRail, { RailWarnings } from './ResultsRail';
+import AdcBox from './AdcBox';
 import { adcShownAll, adcShownOf } from './adcView';
 import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
@@ -387,17 +389,14 @@ export default function InlTool() {
               {!phone && (
                 <div className={ps.panelHead}>
                   <h2 className={ps.panelTitle}>{t('inl.shell.results')}</h2>
+                  <RailWarnings n={warns.length} onOpen={() => openDock('notes')} />
                 </div>
               )}
               <div className={ps.panelBody} style={{ padding: 0 }}>
                 {empty ? (
                   <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
                 ) : (
-                  <>
-                    {adcOn && adcShown && <AdcTiles shown={adcShown} current />}
-                    {!x.noDac && <ResultTiles x={x} pick={pick?.code ?? null} shown={adcOn ? null : source?.id ?? null} />}
-                    {!adcOn && adcShown && <AdcTiles shown={adcShown} />}
-                  </>
+                  <ResultsRail x={x} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
                 )}
               </div>
             </aside>

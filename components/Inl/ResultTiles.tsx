@@ -5,19 +5,16 @@
  * or u by L7a's setting, k and the degrees of freedom in the tooltip), RMS DNL, monotonic, runs used, readings used,
  * levels, the common mode for a pair, and the picked code's row. While an analysis runs, the tiles from before are
  * dimmed with a note. Each tile is a `dt`/`dd` pair with `data-k` (and `data-value`, `data-code` for the extremes).
+ * V1c: the tiles are drawn by the Results rail (ResultsRail.tsx, rows by railRows.ts); this file builds them, also
+ * for the report (reportInput.ts).
  */
 import type { Extreme, LinearityTable } from '../../lib/inl/linearityTypes';
-import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import type { TFunc } from '../../lib/ui/i18n';
 import { reasonText, tableAssumed } from './assumedWords';
 import { countText, signed, voltText } from './format';
-import { resultSources, type ResultSource } from './resultSources';
-import { dfOfK, limitsOf } from './stageEdit';
+import type { ResultSource } from './resultSources';
+import { dfOfK } from './stageEdit';
 import { checkLimits, type Limits } from '../../lib/inl/noise';
-import type { InlSession } from './useInlSession';
-import TermLink from './TermLink';
-import { tileTopic, type TheoryTopic } from './theoryTopics';
-import s from '../../styles/InlPanels.module.css';
-import rs from '../../styles/InlResults.module.css';
 
 type Tile = { k: string; label: string; value: string; sub?: string; title?: string; data?: Record<string, string> };
 
@@ -71,11 +68,12 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
     out.push({
       k: 'limits', label: t('inl.lim.tile', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
       sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t('inl.lim.title'),
-      data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails) },
+      // V1c: the chart of the first failing code (INL when its INL fails, else the DNL of the step into it).
+      data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },
     });
   }
   const mono = table.monotonic === 'non-monotonic' ? t('inl.sum.nonMono', { codes: table.nonMonotonicAt.join(', ') }) : t(table.monotonic === 'monotonic' ? 'inl.sum.mono' : 'inl.sum.monoInv');
-  out.push({ k: 'mono', label: t('inl.sum.monotonic'), value: mono, data: { state: table.monotonic } });
+  out.push({ k: 'mono', label: t('inl.sum.monotonic'), value: mono, data: { state: table.monotonic, ...(table.nonMonotonicAt.length ? { at: String(table.nonMonotonicAt[0]) } : {}) } });
   if (src.runsUsed !== null) out.push({ k: 'runs', label: t('inl.res.runsUsed'), value: t('inl.res.ofAll', { n: src.runsUsed, all: src.runsAll ?? src.runsUsed }) });
   out.push({ k: 'readings', label: t('inl.res.readings'), value: countText(src.readings) });
   out.push({ k: 'levels', label: t('inl.sum.levels'), value: String(table.levels.length) });
@@ -88,47 +86,4 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
     out.push({ k: 'pick', label: t('inl.sum.pick', { c: pick! }), value: `${voltText(table.levels[li].value)} · INL ${signed(line.inl[li], 3)}${dnl} LSB` });
   }
   return out;
-}
-
-/** L14a: a tile's term as a link to its theory topic, or plain when it has none. */
-const withTopic = (label: string, topic: TheoryTopic | null) => (topic ? <TermLink topic={topic}>{label}</TermLink> : label);
-
-/** V1b (D31): `shown` is the toolbar's source; its group comes first and is marked (`data-shown`), the others follow. */
-export default function ResultTiles({ x, pick, shown = null }: { x: InlSession; pick: number | null; shown?: string | null }) {
-  const { t } = useI18n();
-  const r = x.result;
-  const interval = x.edit.stages.interval;
-  const all = resultSources(x);
-  const sources = shown && all.some((q) => q.id === shown) ? [...all.filter((q) => q.id === shown), ...all.filter((q) => q.id !== shown)] : all;
-  return (
-    <div className={rs.summary} data-testid="inl-summary" data-busy={x.busy ? 'true' : 'false'} aria-busy={x.busy}>
-      {x.error && <p className={s.failed} role="alert" data-testid="inl-error">{x.error}</p>}
-      {x.cancelled && <p className={s.muted}>{t('inl.wait.cancelled')}</p>}
-      {!r && !x.error && <p className={s.muted}>{t('inl.sum.working')}</p>}
-      <div className={rs.groups} data-stale={x.busy ? 'true' : undefined}>
-        {sources.map((src) => (
-          <section key={src.id} className={rs.group} data-testid={src.id === 'pair' ? 'inl-summary-pair' : 'inl-summary-log'} data-name={src.name} data-source={src.id} data-shown={src.id === shown ? '' : undefined} aria-current={src.id === shown ? 'true' : undefined}>
-            <h3 className={rs.groupHead}>
-              <span className={rs.dot} style={{ background: src.colour }} aria-hidden="true" />
-              {src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name}
-              {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
-              {src.chip && <span className={rs.groupNote} data-testid="inl-summary-chip">{src.chip}</span>}
-              {src.driftShown && <span className={rs.groupNote} data-testid="inl-summary-drift">{t('inl.drift.chip')}</span>}
-            </h3>
-            <dl className={rs.tiles}>
-              {summaryTiles(t, src, interval, pick, limitsOf(x.edit.stages)).map((q) => (
-                <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
-                  <dt>{withTopic(q.label, tileTopic(q.k, q.data?.assumed === 'true'))}</dt>
-                  <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
-                  {q.sub && <dd className={rs.tileSub}>{q.sub}</dd>}
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))}
-      </div>
-      <p className={rs.summaryNote}>{t(interval === '95' ? 'inl.sum.shows95' : 'inl.sum.showsU')}</p>
-      {x.busy && r && <p className={s.muted} data-testid="inl-summary-busy">{t('inl.sum.updating')}</p>}
-    </div>
-  );
 }

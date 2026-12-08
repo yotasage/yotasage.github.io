@@ -89,21 +89,24 @@ export async function areaTheory(browser, base, flags, h) {
   await page.waitForTimeout(100);
   // V1a (D28): below 1024 px the Results rail lies over the stage and starts closed; its toolbar button opens it.
   if (!(await page.locator('[data-testid=inl-results]').isVisible())) await page.click('[data-testid=inl-toggle-right]');
-  await page.click('[data-testid=inl-summary-log] [data-k=dnl] [data-testid=inl-theory-link]');
+  await page.click('[data-testid=inl-results] [data-shown] [data-k=dnl] [data-testid=inl-theory-link]');
   v = await inView(page, 'inl-theory-lines');
   s = await page.evaluate(state);
   const hash = await page.evaluate(() => window.location.hash);
   ok(s.open && s.topics.lines && v.ok && hash === '#inl-theory-lines', 'a tile’s link opens the folded section and topic and jumps to it', JSON.stringify({ open: s.open, lines: s.topics.lines, top: v.top, hash }));
-  // The hints are on the dock's Notes tab (as ui-arch.mjs opens it).
-  if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
-  await page.click('[data-testid=inl-dock-tab-notes]');
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-hints] li').length > 0, null, { timeout: 15000 }).catch(() => {});
-  const hints = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-hints] [data-testid=inl-theory-link]')].map((a) => ({ key: a.closest('[data-key]')?.dataset.key, topic: a.dataset.topic })));
+  // V1c: the rail's "i" links go to the same topics as the labels.
+  const infos = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-rail-info]')].map((a) => ({ k: a.closest('[data-k]')?.dataset.k, topic: a.dataset.topic, label: a.closest('[data-k]')?.querySelector('[data-testid=inl-theory-link]')?.dataset.topic, href: a.getAttribute('href') })));
+  ok(infos.length >= 5 && infos.every((l) => TOPICS.includes(l.topic) && l.topic === l.label && l.href === `#inl-theory-${l.topic}`), 'each rail row’s "i" links to its label’s theory topic', `${infos.length} rows`);
+  // The hints are in the Results rail under the shown source (V1c; the dock's Notes before), "All (n)" unfolds them.
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-hints] li').length > 0, null, { timeout: 15000 }).catch(() => {});
+  const allBtn = page.locator('[data-testid=inl-results] [data-shown] [data-testid=inl-hints-all][aria-expanded=false]');
+  if (await allBtn.count()) await allBtn.click();
+  const hints = await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-hints] [data-testid=inl-theory-link]')].map((a) => ({ key: a.closest('[data-key]')?.dataset.key, topic: a.dataset.topic })));
   ok(hints.length > 0 && hints.every((x) => TOPICS.includes(x.topic)), 'the hints link to topics that exist', `${hints.length} hints: ${[...new Set(hints.map((x) => x.topic))].join(', ')}`);
   const bits = hints.find((x) => x.topic === 'bits');
   if (bits) {
     await page.evaluate(() => (document.getElementById('inl-theory-bits').open = false));
-    await page.locator(`[data-testid=inl-hints] li[data-key=${bits.key}] [data-testid=inl-theory-link]`).first().click();
+    await page.locator(`[data-testid=inl-results] [data-shown] [data-testid=inl-hints] li[data-key=${bits.key}] [data-testid=inl-theory-link]`).first().click();
     v = await inView(page, 'inl-theory-bits');
     s = await page.evaluate(state);
     ok(v.ok && s.topics.bits, 'a hint’s link opens its topic (bit weights) and jumps to it', JSON.stringify({ key: bits.key, top: v.top }));

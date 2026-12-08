@@ -55,6 +55,12 @@ async function tabWalk(page, max = 600) {
   return stops;
 }
 
+/** V1c: the ADC fixture shows its DAC log first and folds the ADC groups in the rail; this shows the first ADC log. */
+async function showFirstAdc(page) {
+  const v = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  if (v) await page.selectOption('[data-testid=inl-chart-source]', v);
+}
+
 export async function areaA11yKeys(browser, base, flags, h) {
   const { ok, openThemed, noOverflow, waitSummary } = h;
 
@@ -184,7 +190,8 @@ export async function areaA11yKeys(browser, base, flags, h) {
   await check('theory');
   await ph.context.close();
   const ad = await openThemed(h, browser, base, 'hc', '?inlFixture=adc', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await ad.page.waitForSelector('[data-testid=inl-adc-tiles]', { timeout: 30000 }).catch(() => {});
+  await showFirstAdc(ad.page);
+  await ad.page.waitForSelector('[data-testid=inl-adc-tiles]', { state: 'attached', timeout: 30000 }).catch(() => {});
   const aw = await noOverflow(ad.page);
   if (aw.sw > aw.w || aw.bw > aw.w) wide.push(`ADC box ${aw.sw}/${aw.bw} > ${aw.w}`);
   await ad.context.close();

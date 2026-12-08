@@ -1,0 +1,243 @@
+/**
+ * V1c (D32; notes-V0.md §2): the Results rail. A group per source with today's test ids (`inl-summary-pair`,
+ * `inl-summary-log` inside `inl-summary`; `inl-adc-rail` for an ADC log) and rows with `data-k`: the source shown by
+ * the toolbar's switch is first and open, every other source is folded to one line ("A · max |INL| 0.41 · max |DNL|
+ * 0.22 LSB") whose click shows it. An open group holds its common rows in a datasheet's order (railRows.ts), the
+ * selected code's block, "More figures ▸" with the folded rows (open state kept in `inl.view.v1`), and "What stands
+ * out" (HintList, moved from the dock's Notes: the first three, then "All (n)"). Each value is a button that opens its
+ * chart with its code picked (chartLink.ts), each label a TermLink to its theory topic and each "i" a link to it.
+ * A folded group keeps its rows in the page, hidden, so nothing of a source is lost. The warnings count is
+ * `RailWarnings`, in the rail's head. While an analysis runs the DAC groups are dimmed with "Updating…".
+ */
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import { boolPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
+import { requestChart, type ChartTarget } from './chartLink';
+import { adcTiles, adcWords, type AdcShown } from './adcView';
+import { shownPair } from './LogsPanel';
+import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import { summaryTiles } from './ResultTiles';
+import { adcRows, adcTarget, dacRows, dacTarget, foldText, missingCodes, missingTile, rowValue, type RailRows, type RailTile } from './railRows';
+import { limitsOf } from './stageEdit';
+import HintList from './HintList';
+import TermLink from './TermLink';
+import { adcTileTopic, theoryHref, tileTopic, type TheoryTopic } from './theoryTopics';
+import type { InlSession } from './useInlSession';
+import type { InlPick } from './warnings';
+import s from '../../styles/InlPanels.module.css';
+import rs from '../../styles/InlResults.module.css';
+
+type Go = (g: ChartTarget) => void;
+
+const dataAttrs = (d: Record<string, string> | undefined) => Object.fromEntries(Object.entries(d ?? {}).map(([a, b]) => [`data-${a}`, b]));
+
+function Row({ q, topic, target, go }: { q: RailTile; topic: TheoryTopic | null; target: ChartTarget | null; go: Go }) {
+  const { t } = useI18n();
+  return (
+    <div className={rs.row} data-k={q.k} {...dataAttrs(q.data)}>
+      <dt className={rs.rowLabel}>
+        {topic ? <TermLink topic={topic}>{q.label}</TermLink> : q.label}
+        {topic && (
+          <a className={rs.info} href={theoryHref(topic)} data-testid="inl-rail-info" data-topic={topic} aria-label={t('inl.th.topicLink', { topic: t(`inl.th.short.${topic}`) })} title={t('inl.th.topicLink', { topic: t(`inl.th.short.${topic}`) })}>
+            {t('inl.rail.info')}
+          </a>
+        )}
+      </dt>
+      <dd className={rs.rowValue} title={q.title}>
+        {target ? (
+          <button type="button" className={rs.go} data-testid="inl-rail-go" onClick={() => go(target)} title={q.title ? undefined : t('inl.rail.goTitle')}>
+            {q.value}
+          </button>
+        ) : (
+          q.value
+        )}
+      </dd>
+      {q.sub && <dd className={rs.rowSub}>{q.sub}</dd>}
+    </div>
+  );
+}
+
+/** "More figures ▸": the folded rows (and what else a group keeps there), its open state shared and kept. */
+function More({ open, setOpen, children }: { open: boolean; setOpen(v: boolean): void; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <details className={rs.more} data-testid="inl-rail-more" open={open} onToggle={(e) => { const v = e.currentTarget.open; if (v !== open) setOpen(v); }}>
+      <summary>{t('inl.rail.more')}</summary>
+      {children}
+    </details>
+  );
+}
+
+/** A folded group's one line; its click shows the source on the stage and opens it here. */
+function Fold({ id, colour, text, onSource }: { id: string; colour: string; text: string; onSource(id: string): void }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" className={rs.fold} data-testid="inl-rail-fold" data-source={id} onClick={() => onSource(id)} title={t('inl.rail.foldTitle', { name: text.split(' · ')[0] })}>
+      <span className={rs.dot} style={{ background: colour }} aria-hidden="true" />
+      <span className={rs.foldText}>{text}</span>
+    </button>
+  );
+}
+
+const sourceName = (t: TFunc, src: ResultSource) => (src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name);
+
+/** The levels stage's missing-code reports of a source (the pair's: both logs'). */
+function reportsOf(x: InlSession, src: ResultSource) {
+  const of = (id: string) => x.result?.logs.find((a) => a.log === id)?.levels.value?.missing ?? [];
+  if (src.id !== PAIR_SOURCE) return of(src.log);
+  const sp = shownPair(x);
+  return sp ? [...of(sp.p.id), ...of(sp.n.id)] : of(src.log);
+}
+
+function dacTilesOf(t: TFunc, x: InlSession, src: ResultSource, pick: number | null): RailRows<RailTile> {
+  const tiles: RailTile[] = summaryTiles(t, src, x.edit.stages.interval, pick, limitsOf(x.edit.stages));
+  tiles.push(missingTile(t, missingCodes(src.table.steps, reportsOf(x, src))));
+  return dacRows(tiles);
+}
+
+function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore }: {
+  x: InlSession; src: ResultSource; open: boolean; pick: number | null; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void;
+}) {
+  const { t } = useI18n();
+  const rows = dacTilesOf(t, x, src, pick);
+  const all = [...rows.common, ...rows.folded];
+  const go: Go = (g) => {
+    if (g.code !== null) onPick({ log: src.log, code: g.code, visitMs: null, run: null });
+    requestChart(g);
+  };
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={q.k === 'missing' ? 'lines' : tileTopic(q.k, q.data?.assumed === 'true')} target={dacTarget(q)} go={go} />;
+  const notes = (
+    <>
+      {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
+      {src.chip && <span className={rs.groupNote} data-testid="inl-summary-chip">{src.chip}</span>}
+      {src.driftShown && <span className={rs.groupNote} data-testid="inl-summary-drift">{t('inl.drift.chip')}</span>}
+    </>
+  );
+  return (
+    <section className={rs.group} data-testid={src.id === PAIR_SOURCE ? 'inl-summary-pair' : 'inl-summary-log'} data-name={src.name} data-source={src.id} data-shown={open ? '' : undefined} aria-current={open ? 'true' : undefined}>
+      {open ? (
+        <h3 className={rs.groupHead}>
+          <span className={rs.dot} style={{ background: src.colour }} aria-hidden="true" />
+          {sourceName(t, src)}
+          {notes}
+        </h3>
+      ) : (
+        <Fold id={src.id} colour={src.colour} text={foldText(t, sourceName(t, src), rowValue(all, 'inl'), rowValue(all, 'dnl'))} onSource={onSource} />
+      )}
+      <div className={rs.groupBody} hidden={!open}>
+        {!open && <p className={rs.groupNotes}>{notes}</p>}
+        <dl className={rs.rows}>{rows.common.map(row)}</dl>
+        {rows.pick && <dl className={rs.pick} data-testid="inl-rail-pick">{row(rows.pick)}</dl>}
+        <More open={more} setOpen={setMore}>
+          <dl className={rs.rows}>{rows.folded.map(row)}</dl>
+          <p className={rs.summaryNote}>{t(x.edit.stages.interval === '95' ? 'inl.sum.shows95' : 'inl.sum.showsU')}</p>
+        </More>
+        <HintList src={src} onPick={onPick} />
+      </div>
+    </section>
+  );
+}
+
+function AdcGroup({ a, open, onPick, onSource, more, setMore }: { a: AdcShown; open: boolean; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void }) {
+  const { t } = useI18n();
+  const r = a.result;
+  const tiles = r ? adcTiles(t, a) : [];
+  const rows = adcRows(tiles);
+  const hist = !!r?.histogram;
+  const go: Go = (g) => {
+    if (g.code !== null) onPick({ log: a.id, code: g.code, visitMs: null, run: null });
+    requestChart(g);
+  };
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} target={adcTarget(q, hist)} go={go} />;
+  const notes = r?.notes ?? [];
+  if (!tiles.length && !notes.length && open) return null;
+  return (
+    <section className={rs.adcRail} data-testid="inl-adc-rail" data-log={a.id} data-shown={open ? '' : undefined} aria-current={open ? 'true' : undefined} aria-label={t('inl.adc.title')}>
+      {open ? (
+        <h3 className={rs.groupHead}>
+          <span className={rs.dot} style={{ background: a.colour }} aria-hidden="true" />
+          {t('inl.adc.title')} · {a.name}
+        </h3>
+      ) : (
+        <Fold id={a.id} colour={a.colour} text={foldText(t, t('inl.rail.adcName', { name: a.name }), rowValue(tiles, 'max-inl'), rowValue(tiles, 'max-dnl'))} onSource={onSource} />
+      )}
+      <div className={rs.groupBody} hidden={!open}>
+        {rows.common.length > 0 && <dl className={rs.rows} data-testid="inl-adc-tiles">{rows.common.map(row)}</dl>}
+        {(rows.folded.length > 0 || notes.length > 0) && (
+          <More open={more} setOpen={setMore}>
+            {rows.folded.length > 0 && <dl className={rs.rows} data-testid="inl-adc-tiles" data-folded="">{rows.folded.map(row)}</dl>}
+            {notes.length > 0 && (
+              <ul className={rs.adcNotes} data-testid="inl-adc-notes">
+                {notes.map((n) => <li key={n.key} data-k={n.key}>{adcWords(t, 'note', n)}</li>)}
+              </ul>
+            )}
+          </More>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The warnings count in the rail's head; it opens the dock's Notes, where the warnings are listed. */
+export function RailWarnings({ n, onOpen }: { n: number; onOpen(): void }) {
+  const { t } = useI18n();
+  if (!n) return null;
+  return (
+    <button type="button" className={rs.railWarns} data-testid="inl-rail-warns" data-n={n} onClick={onOpen} title={t('inl.rail.warnsTitle')}>
+      {n === 1 ? t('inl.rail.warn1') : t('inl.rail.warns', { n })}
+    </button>
+  );
+}
+
+export interface ResultsRailProps {
+  x: InlSession;
+  sources: readonly ResultSource[];
+  /** The DAC source shown (the toolbar's switch); null while an ADC log is shown. */
+  shown: string | null;
+  adcAll: readonly AdcShown[];
+  /** The ADC log shown on the stage (`adcOn`), or the first ADC log. */
+  adcShown: AdcShown | null;
+  adcOn: boolean;
+  pick: InlPick | null;
+  onPick(p: Omit<InlPick, 'seq'>): void;
+  onSource(id: string): void;
+}
+
+export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn, pick, onPick, onSource }: ResultsRailProps) {
+  const { t } = useI18n();
+  const [more, setMoreState] = useState(false);
+  useEffect(() => {
+    if (boolPref(viewPrefs().more)) setMoreState(true);
+  }, []);
+  const setMore = (v: boolean) => {
+    setMoreState(v);
+    setViewPref('more', v);
+  };
+  const r = x.result;
+  const dacShown = adcOn ? null : shown;
+  const ordered = dacShown && sources.some((q) => q.id === dacShown) ? [...sources.filter((q) => q.id === dacShown), ...sources.filter((q) => q.id !== dacShown)] : sources;
+  // The ADC log shown (or the first) leads the ADC groups, as the stage's ADC chart does.
+  const adcOrdered = adcShown ? [adcShown, ...adcAll.filter((a) => a.id !== adcShown.id)] : [...adcAll];
+  const adcOpen = adcOn && adcShown ? adcShown : null;
+  const common = { onPick, onSource, more, setMore };
+  return (
+    <div className={rs.rail} data-testid="inl-rail">
+      {adcOpen && <AdcGroup a={adcOpen} open {...common} />}
+      {!x.noDac && (
+        <div className={rs.summary} data-testid="inl-summary" data-busy={x.busy ? 'true' : 'false'} aria-busy={x.busy}>
+          {x.error && <p className={s.failed} role="alert" data-testid="inl-error">{x.error}</p>}
+          {x.cancelled && <p className={s.muted}>{t('inl.wait.cancelled')}</p>}
+          {!r && !x.error && <p className={s.muted}>{t('inl.sum.working')}</p>}
+          {x.busy && r && <p className={`${s.muted} ${rs.busyNote}`} data-testid="inl-summary-busy">{t('inl.sum.updating')}</p>}
+          <div className={rs.groups} data-stale={x.busy ? 'true' : undefined}>
+            {ordered.map((src) => (
+              <DacGroup key={src.id} x={x} src={src} open={src.id === dacShown} pick={pick?.code ?? null} {...common} />
+            ))}
+          </div>
+        </div>
+      )}
+      {adcOrdered.filter((a) => a !== adcOpen).map((a) => <AdcGroup key={a.id} a={a} open={false} {...common} />)}
+    </div>
+  );
+}

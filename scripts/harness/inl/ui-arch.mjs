@@ -3,19 +3,21 @@
 // intervals and each run beside them, its change-between-runs view's largest bar is bit 5 (A about +0.96 mV,
 // notes-CPE.md); the DNL chart marks the major carries and names bit 5 at 31→32, hover gives the weights' prediction;
 // the Averaging tab draws for code 32 (A: still falling); the curve fit changes the INL chart and the note gives the
-// shares (A: 24 % and 42 %); the effective-resolution tile shows about 14.4 bits; the Notes tab's "What stands out"
+// shares (A: 24 % and 42 %); the effective-resolution tile shows about 14.4 bits; the Results rail's "What stands out" (V1c; the Notes tab before)
 // has the bit-5 carry with its numbers in English and Norwegian and its link shows the DNL chart at code 32; Bits and
 // Averaging export SVG. 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab, waitBox } from './ui-compare.mjs';
 import { chartShow, offered } from './ui-strip.mjs';
 import { figureOk, grab, tiles } from './ui-exports.mjs';
 
-async function openDockNotes(page) {
-  if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');
-  await page.click('[data-testid=inl-dock-tab-notes]');
-  return page
-    .waitForFunction(() => document.querySelectorAll('[data-testid=inl-hints] li').length > 0, null, { timeout: 8000 })
+/** V1c (D32): what stands out is in the Results rail, under the shown source's rows; "All (n)" unfolds the rest. */
+async function railHints(page) {
+  const found = await page
+    .waitForFunction(() => document.querySelectorAll('[data-testid=inl-results] [data-shown] [data-testid=inl-hints] li').length > 0, null, { timeout: 8000 })
     .then(() => true, () => false);
+  const all = page.locator('[data-testid=inl-results] [data-shown] [data-testid=inl-hints-all][aria-expanded=false]');
+  if (await all.count()) await all.click();
+  return found;
 }
 
 const hint = (page, name, key) =>
@@ -98,7 +100,7 @@ async function owner(h, browser, base, flags) {
   ok(Math.abs(bits - 14.41) < 0.05 && /14\.4 bits/.test(ta.resolution.text), 'owner A: the effective-resolution tile shows about 14.4 bits', ta?.resolution?.text);
 
   // What stands out, in English, then its link; then Norwegian.
-  ok(await openDockNotes(page), 'owner: the Notes tab lists what stands out');
+  ok(await railHints(page), 'owner: the Results rail lists what stands out for the shown source');
   const en = await hint(page, 'A', 'carryLargest');
   ok(en && /bit 5's major carry 31→32: DNL −0\.207\d ± 0\.0\d{3} LSB, where the bit weights predict −0\.207\d LSB \(the mid-scale step\)/.test(en), 'owner A: what stands out says the bit-5 carry with its numbers (EN)', en);
   const mv = await hint(page, 'A', 'bitMoved');

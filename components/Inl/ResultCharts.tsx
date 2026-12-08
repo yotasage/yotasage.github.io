@@ -66,9 +66,13 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
   const [beforeAfter, setBeforeAfter] = useState(false);
   useEffect(() => onChartRequest((g) => {
-    if (g.chart === 'bits') setChange(!!g.change);
+    const k = g.chart;
+    if (k === 'adc-hist' || k === 'adc-trans') return;
+    if (k === 'bits') setChange(!!g.change);
     if (g.poly) setPoly(true);
-    setKind(g.chart);
+    setKind(k);
+    // V1c: an extra chart asked for (Runs, Noise, Pair, Bits …) becomes the strip's sixth tab.
+    if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
     leaveRef.current?.();
     document.querySelector('[data-testid=inl-charts]')?.scrollIntoView({ block: 'nearest' });
   }), []);

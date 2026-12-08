@@ -4,11 +4,12 @@
  * drawn with the canvas writer with its hover readout, a click and ←/→, Home and End picking codes, the tiles and the
  * notes in words. `data-*` on `inl-adc-chart` and the tiles describe what is drawn for the harness. L11c: the chart shown
  * is the figure slot `adc` (the Export menu and the bar's FigureButton `inl-adc-export`: PNG, SVG, PDF).
- * V1a (D27): the tiles and notes are `AdcTiles`, shown in the Results rail; with no DAC source the box fills the stage
+ * V1a (D27): the tiles and notes are in the Results rail (V1c: ResultsRail.tsx); with no DAC source the box fills the stage
  * and carries the Sweep tab (`sweep`), its own chart kept mounted while the Sweep tab shows.
  * V1b (D31): the stage shows it in place of the DAC charts when the toolbar's source switch names an ADC log (or no DAC
  * source is left): `inl-charts` with `data-adc`, the strip Sweep, Code histogram, Transition levels, the note and the
  * export; the log is chosen only in the toolbar.
+ * V1c: listens to chartLink.ts for its two charts (`adc-hist`, `adc-trans`), asked for by the rail's rows.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -16,45 +17,15 @@ import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '../../lib/inl/chart/adc';
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
-import { adcChartWords, adcFigureBuild, adcFigureName, adcTiles, adcWords, levelText, type AdcShown } from './adcView';
+import { adcChartWords, adcFigureBuild, adcFigureName, levelText, type AdcShown } from './adcView';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
-import TermLink from './TermLink';
-import { adcTileTopic } from './theoryTopics';
+import { isAdcTarget, onChartRequest } from './chartLink';
 import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
 import { useDsTheme } from './useDsTheme';
-
-/** V1a: the ADC log's tiles and notes, in the Results rail. */
-export function AdcTiles({ shown, current = false }: { shown: AdcShown; current?: boolean }) {
-  const { t } = useI18n();
-  const r = shown.result;
-  const tiles = r ? adcTiles(t, shown) : [];
-  if (!tiles.length && !(r && r.notes.length)) return null;
-  return (
-    <section className={rs.adcRail} data-testid="inl-adc-rail" data-log={shown.id} data-shown={current ? '' : undefined} aria-label={t('inl.adc.title')}>
-      <h3 className={rs.groupHead}>{t('inl.adc.title')} · {shown.name}</h3>
-      {tiles.length > 0 && (
-        <dl className={rs.tiles} data-testid="inl-adc-tiles">
-          {tiles.map((q) => (
-            <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
-              <dt><TermLink topic={adcTileTopic()}>{q.label}</TermLink></dt>
-              <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
-              {q.sub && <dd className={rs.tileSub}>{q.sub}</dd>}
-            </div>
-          ))}
-        </dl>
-      )}
-      {r && r.notes.length > 0 && (
-        <ul className={rs.adcNotes} data-testid="inl-adc-notes">
-          {r.notes.map((n) => <li key={n.key} data-k={n.key}>{adcWords(t, 'note', n)}</li>)}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   all: readonly AdcShown[];
@@ -70,6 +41,13 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   const isHist = !!r?.histogram;
   const [want, setWant] = useState<AdcChartKind>('hist');
   const kind: AdcChartKind = isHist ? want : 'trans';
+  const leaveRef = useRef(sweep?.onLeave);
+  leaveRef.current = sweep?.onLeave;
+  useEffect(() => onChartRequest((g) => {
+    if (!isAdcTarget(g)) return;
+    setWant(g.chart === 'adc-hist' ? 'hist' : 'trans');
+    leaveRef.current?.();
+  }), []);
   const [hover, setHover] = useState<{ x: number; code: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);

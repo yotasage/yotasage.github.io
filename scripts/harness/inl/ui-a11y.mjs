@@ -102,6 +102,12 @@ async function openLogs(h, page) {
 
 const settle = (page, ms = 250) => page.waitForTimeout(ms);
 
+/** V1c: the ADC fixture shows its DAC log first and folds the ADC groups in the rail; this shows the first ADC log. */
+async function showFirstAdc(page) {
+  const v = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]')?.value ?? null, null, { timeout: 90000 }).then((x) => x.jsonValue(), () => null);
+  if (v) await page.selectOption('[data-testid=inl-chart-source]', v);
+}
+
 export async function areaA11y(browser, base, flags, h) {
   const { ok } = h;
   console.log('\n=== area a11y');
@@ -226,6 +232,7 @@ export async function areaA11y(browser, base, flags, h) {
 
     // The ADC box with both its charts.
     const a = await openThemed(h, browser, base, theme, '?inlFixture=adc');
+    await showFirstAdc(a.page);
     const tiles = await a.page.waitForSelector('[data-testid=inl-adc-tiles]', { timeout: 30000 }).then(() => true, () => false);
     let adcHard = 0;
     for (const k of ['hist', 'trans']) {

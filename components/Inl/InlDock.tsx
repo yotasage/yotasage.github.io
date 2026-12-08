@@ -10,7 +10,6 @@ import DockCodes from './DockCodes';
 import AdcCodes from './AdcCodes';
 import type { AdcShown } from './adcView';
 import DockVisits from './DockVisits';
-import HintList from './HintList';
 import { DockLevels, DockRuns } from './DockRuns';
 import { logName } from './LogsPanel';
 import type { ResultSource } from './resultSources';
@@ -107,7 +106,6 @@ export default function InlDock(props: DockProps) {
       <div className={s.dockBody} role="tabpanel">
         {tab === 'notes' ? (
           <>
-            <HintList sources={props.sources} onSource={props.onSource} onPick={props.onPick} />
             {notes.length ? (
               <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
             ) : (

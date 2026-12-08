@@ -37,12 +37,13 @@ async function until(page, f, arg, ms = 30000) {
  * its mode and tiles, the chart's data. */
 const box = () => {
   const st = document.querySelector('[data-testid=inl-charts][data-adc]');
-  const rail = document.querySelector('[data-testid=inl-adc-rail]');
+  // V1c: every ADC log has a group in the rail; the one shown (else the first) is read.
+  const rail = document.querySelector('[data-testid=inl-adc-rail][data-shown]') ?? document.querySelector('[data-testid=inl-adc-rail]');
   const b = st ?? rail;
   if (!b) return null;
-  const tiles = Object.fromEntries([...document.querySelectorAll('[data-testid=inl-adc-tiles] [data-k]')].map((r) => [r.dataset.k, { ...r.dataset, text: r.querySelector('dd')?.textContent ?? '' }]));
+  const tiles = Object.fromEntries([...(rail?.querySelectorAll('[data-testid=inl-adc-tiles] [data-k]') ?? [])].map((r) => [r.dataset.k, { ...r.dataset, text: r.querySelector('dd')?.textContent ?? '' }]));
   const c = st?.querySelector('[data-testid=inl-adc-chart]');
-  return { log: b.dataset.log, name: st?.dataset.name, mode: st?.dataset.mode, typed: st?.dataset.typed, tiles, chart: c ? { ...c.dataset } : null, notes: [...document.querySelectorAll('[data-testid=inl-adc-notes] li')].map((li) => li.dataset.k), error: st?.querySelector('[data-testid=inl-adc-error]')?.textContent ?? null };
+  return { log: b.dataset.log, name: st?.dataset.name, mode: st?.dataset.mode, typed: st?.dataset.typed, tiles, chart: c ? { ...c.dataset } : null, notes: [...(rail?.querySelectorAll('[data-testid=inl-adc-notes] li') ?? [])].map((li) => li.dataset.k), error: st?.querySelector('[data-testid=inl-adc-error]')?.textContent ?? null };
 };
 
 async function untilBox(page, pred, ms = 30000) {

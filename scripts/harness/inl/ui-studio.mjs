@@ -9,6 +9,10 @@
 // row of at most 32 px at both sizes; at 1280 px in EN and NB every chart kind the strip offers (tabs and More ▾) opens
 // from it with the strip still one row; the toolbar's source switch changes the chart and the rail together for the
 // pair, A and B, and (on the ADC fixture) for an ADC log and back, with one chart on the stage and no stage scrolling.
+// V1c (D32): the pair's common rows (max |INL| and |DNL| with code and bar, missing codes, monotonic, offset, gain,
+// LSB, effective resolution) on screen in the Results rail without scrolling at both sizes, the logs folded to one line
+// each; at 1440 px each common row's value opens its chart with its code picked and the selected-code block shows; on
+// the ADC fixture the ADC log's rows are open in the rail and max |DNL| picks its code on the ADC chart.
 // Called by ui.mjs.
 
 import { showSweep } from './ui-overview.mjs';
@@ -141,6 +145,19 @@ async function switchAdc(h, browser, base) {
     ar = await railShown(p);
     row = await stripRow(p);
   }
+  // V1c: the ADC log's own rows, open in the rail; max |DNL|'s value picks its code on the ADC chart.
+  let ad = null;
+  let adPick = null;
+  if (adc) {
+    ad = await railRows(p, ['max-dnl', 'max-inl', 'missing', 'rms']);
+    const code = await p.evaluate(() => document.querySelector('[data-testid=inl-results] [data-shown] [data-k=max-dnl]')?.dataset.code ?? null);
+    if (code !== null) {
+      await p.click('[data-testid=inl-results] [data-shown] [data-k=max-dnl] [data-testid=inl-rail-go]');
+      adPick = await p.waitForFunction((c) => document.querySelector('[data-testid=inl-adc-chart]')?.dataset.pick === c ? c : null, code, { timeout: 8000 }).then((x) => x.jsonValue(), () => null);
+    }
+  }
+  h.ok(!!ad && ad.id === adc && ad.scroll === 0 && ['max-dnl', 'max-inl', 'missing', 'rms'].every((k) => ad.rows[k]?.on) && adPick !== null,
+    'ADC fixture: an ADC log shows its rows (max |DNL|, max |INL|, missing, RMS DNL) open in the rail, and max |DNL| picks its code on the ADC chart', JSON.stringify({ id: ad?.id, rows: ad && Object.fromEntries(Object.entries(ad.rows).map(([k, v]) => [k, v?.text ?? null])), adPick }));
   h.ok(!!adc && a?.charts === 1 && a.adc === adc && a.dac === null && a.scroll <= 1 && ar?.n === 1 && ar.id === adc && ar.first && row?.oneRow,
     'ADC fixture 1280×800: choosing an ADC log shows its charts alone on the stage (no scrolling, one-row strip) and its tiles first in the rail', JSON.stringify({ adc, a, ar, row }));
   let d = null;
@@ -155,6 +172,70 @@ async function switchAdc(h, browser, base) {
   h.ok(!!dac && d?.charts === 1 && (d.dac === dac || (d.dac === null && d.sweep)) && d.adc === null && dr?.id === dac && dr.first, 'ADC fixture: choosing the DAC log again shows its chart (here the Sweep tab: one level, no line) and its tiles first', JSON.stringify({ dac, d, dr }));
   h.ok(o.rec.errors.length === 0, 'ADC fixture: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
+}
+
+/** V1c (D32): the common rows of a DAC source, in the rail's order (the verdict only when limits are typed). */
+const COMMON = ['inl', 'dnl', 'missing', 'mono', 'offset', 'gain', 'lsb', 'resolution'];
+
+/** The shown group's common rows: each on screen inside the rail's body without scrolling it, with its text. */
+const railRows = (page, keys) =>
+  page.evaluate((keys) => {
+    const body = document.querySelector('[data-testid=inl-results] aside > div:last-child');
+    const g = document.querySelector('[data-testid=inl-results] [data-shown]');
+    const bb = body?.getBoundingClientRect();
+    const rows = {};
+    for (const k of keys) {
+      const el = g?.querySelector(`[data-k="${k}"]`);
+      if (!el || !el.getClientRects().length || !bb) {
+        rows[k] = null;
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      rows[k] = { b: Math.round(r.bottom), on: r.top >= bb.top - 0.5 && r.bottom <= Math.min(bb.bottom, innerHeight) + 0.5, text: [...el.querySelectorAll('dd')].map((d) => d.textContent).join(' | ') };
+    }
+    return { rows, scroll: body?.scrollTop ?? null, id: g?.dataset.source ?? g?.dataset.log ?? null, folded: [...document.querySelectorAll('[data-testid=inl-results] [data-testid=inl-rail-fold]')].filter((b) => b.getClientRects().length).map((b) => b.textContent) };
+  }, keys);
+
+/** Where a DAC row's value leads (notes-V0.md §2), from the row's own data. */
+function dacWant(d) {
+  const first = (s) => (s ? s.split(',')[0] : '') || null;
+  switch (d.k) {
+    case 'inl':
+    case 'dnl':
+      return [d.k, d.code ?? null];
+    case 'missing':
+      return ['dnl', first(d.codes)];
+    case 'mono':
+      return ['dnl', d.at ?? null];
+    case 'resolution':
+      return ['noise', null];
+    default:
+      return ['transfer', null];
+  }
+}
+
+/** Each common row's value opens its chart with its code picked (starting from another chart each time). */
+async function railClicks(h, p, tag) {
+  const rows = await p.evaluate((keys) => keys.map((k) => document.querySelector(`[data-testid=inl-results] [data-shown] [data-k="${k}"]`)).filter(Boolean).map((el) => ({ ...el.dataset })), COMMON);
+  const done = [];
+  const bad = [];
+  for (const d of rows) {
+    const [kind, code] = dacWant(d);
+    await chartTab(p, kind === 'transfer' ? 'inl' : 'transfer');
+    await p.waitForFunction((k) => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === k, kind === 'transfer' ? 'inl' : 'transfer', { timeout: 8000 }).catch(() => {});
+    await p.click(`[data-testid=inl-results] [data-shown] [data-k="${d.k}"] [data-testid=inl-rail-go]`);
+    const got = await p
+      .waitForFunction(([kind, code]) => {
+        const c = document.querySelector('[data-testid=inl-chart]');
+        return c && c.dataset.kind === kind && (code === null || c.dataset.pick === code) ? `${c.dataset.kind}@${c.dataset.pick}` : null;
+      }, [kind, code], { timeout: 8000 })
+      .then((x) => x.jsonValue(), () => null);
+    if (got) done.push(`${d.k}→${kind}${code !== null ? `@${code}` : ''}`);
+    else bad.push(`${d.k} wanted ${kind}@${code}, chart ${await p.evaluate(() => { const c = document.querySelector('[data-testid=inl-chart]'); return `${c?.dataset.kind}@${c?.dataset.pick}`; })}`);
+  }
+  const block = await p.evaluate(() => document.querySelector('[data-testid=inl-results] [data-shown] [data-testid=inl-rail-pick] [data-k=pick]')?.textContent ?? null);
+  h.ok(rows.length === COMMON.length && bad.length === 0, `${tag}: each common row's value opens its chart with its code picked`, `${done.join(', ')}${bad.length ? `; failed ${bad.join('; ')}` : ''}`);
+  h.ok(!!block, `${tag}: a picked code shows the selected-code block under the common rows`, block);
 }
 
 const inside = (a, b) => !!a && !!b && a.y >= b.y - 0.5 && a.b <= b.b + 0.5 && a.x >= b.x - 0.5 && a.r <= b.r + 0.5;
@@ -199,6 +280,14 @@ export async function areaStudio(browser, base, flags, h) {
     }
     ok(r.railScroll === 0 && inside(r.inl, r.railBody) && inside(r.dnl, r.railBody) && inside(r.inl, screen) && inside(r.dnl, screen),
       `${tag}: the Results rail shows the pair's max |INL| and |DNL| without scrolling`, JSON.stringify({ inl: r.inl, dnl: r.dnl, rail: r.railBody }));
+    // V1c (D32): every common row of the pair on screen in the rail, the logs folded to one line each.
+    const rr = await railRows(p, COMMON);
+    const off = COMMON.filter((k) => !rr.rows[k]?.on);
+    console.log(`${tag}: rail rows end at ${Math.max(...COMMON.map((k) => rr.rows[k]?.b ?? 0))} px of ${r.vh}`);
+    ok(rr.id === 'pair' && rr.scroll === 0 && off.length === 0 && /±/.test(rr.rows.inl?.text ?? '') && /±/.test(rr.rows.dnl?.text ?? '') && rr.folded.length === 2,
+      `${tag}: the pair's common rows (max |INL| and |DNL| with code and bar, missing codes, monotonic, offset, gain, LSB, resolution) are on screen in the rail without scrolling; A and B are one line each`,
+      off.length ? `not on screen: ${off.join(', ')}` : `${rr.rows.inl.text}; ${rr.rows.dnl.text}; missing ${rr.rows.missing.text}; folded: ${rr.folded.join(' / ')}`);
+    if (size.w === 1440) await railClicks(h, p, tag);
     ok(r.left && r.left.x === 0 && r.rail && r.rail.r === r.vw && r.logsInLeft && r.inspectorInLeft,
       `${tag}: Logs & Setup on the left (Logs and Inspector), the rail on the right`, JSON.stringify({ left: r.left, rail: r.rail }));
     ok(r.layout && r.layout.left === size.side && r.layout.right === size.side && Math.abs(r.left.w - size.side) <= 1 && Math.abs(r.rail.w - size.side) <= 1,

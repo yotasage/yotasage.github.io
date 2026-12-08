@@ -7,7 +7,8 @@
  *   shape), never per-file edits other than the typed ADC tests by log id (L11c). Read back by `parseStoredSettings`
  *   of lib/inl/export/session.ts, so every field goes through the core's own `checkSettings` and a bad value drops the
  *   whole record (it is removed), never crashes.
- * - `inl.view.v1`: the chosen chart tab, the chart's guides, the dock's tab and the Inspector's open sections. Each
+ * - `inl.view.v1`: the chosen chart tab, the chart's guides, the dock's tab, the Inspector's open sections and (V1c)
+ *   whether the Results rail's "More figures" is open. Each
  *   field is read by its owner against its own list of allowed values (`pickPref`, `boolPref`, `listPref`); a value
  *   that is not allowed is ignored, a record that is not JSON is removed.
  *
@@ -17,7 +18,7 @@
 export const INL_SETTINGS_KEY = 'inl.settings.v1';
 export const INL_VIEW_KEY = 'inl.view.v1';
 /** The view fields kept (others in a stored record are dropped on the next write). */
-export const VIEW_FIELDS = ['chart', 'half', 'one', 'dock', 'sections'] as const;
+export const VIEW_FIELDS = ['chart', 'half', 'one', 'dock', 'sections', 'more'] as const;
 export type ViewField = (typeof VIEW_FIELDS)[number];
 const VIEW_MAX_CHARS = 2048;
 

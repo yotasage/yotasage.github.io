@@ -347,3 +347,236 @@
   margin-bottom: var(--pl-space-1);
   overflow-wrap: anywhere;
 }
+
+/* ---- V1c (D32): the Results rail (ResultsRail.tsx): a group per source, rows of label and value, the shown group
+   open and the others one line each ---- */
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rail > .summary {
+  border-top: 0;
+  padding-top: var(--pl-space-1);
+}
+
+.rail > .adcRail:first-child {
+  border-top: 0;
+}
+
+.busyNote {
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-s);
+}
+
+.groupBody {
+  min-width: 0;
+}
+
+.groupNotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+  margin: 0;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--pl-space-2);
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.rowLabel {
+  min-width: 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.rowValue {
+  margin: 0;
+  text-align: right;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rowSub {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: right;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  overflow-wrap: anywhere;
+}
+
+.row[data-k='inl'] .rowValue,
+.row[data-k='dnl'] .rowValue,
+.row[data-k='max-inl'] .rowValue,
+.row[data-k='max-dnl'] .rowValue {
+  font-weight: 600;
+}
+
+/* Long values (monotonic with its codes, a range) wrap under the label rather than widen the rail. */
+.row[data-k='mono'] .rowValue,
+.row[data-k='range'] .rowValue,
+.row[data-k='input'] .rowValue,
+.row[data-k='overdrive'] .rowValue {
+  white-space: normal;
+}
+
+.go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.go:hover {
+  color: var(--pl-accent);
+  text-decoration: underline;
+}
+
+.go:focus-visible,
+.fold:focus-visible,
+.info:focus-visible,
+.railWarns:focus-visible,
+.more > summary:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: var(--pl-space-1);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: 50%;
+  color: var(--pl-ink-3);
+  font-size: 10px;
+  font-style: italic;
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+
+.info:hover {
+  color: var(--pl-accent);
+  border-color: var(--pl-accent);
+}
+
+.pick {
+  margin: var(--pl-space-2) 0 0;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+}
+
+.pick .row {
+  grid-template-columns: minmax(0, 1fr);
+  border-bottom: 0;
+}
+
+.pick .rowValue {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rail .hints {
+  margin: var(--pl-space-2) 0 0;
+  font-size: var(--pl-text-s);
+}
+
+.rail .hints ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.more {
+  margin: var(--pl-space-1) 0 0;
+}
+
+.more > summary {
+  padding: 2px 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  color: var(--pl-ink);
+}
+
+.foldText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold .dot {
+  flex: 0 0 auto;
+}
+
+.group:not([data-shown]) > .groupHead,
+.adcRail:not([data-shown]) > .groupHead {
+  margin: 0;
+}
+
+.adcRail:not([data-shown]) {
+  padding-top: var(--pl-space-1);
+  padding-bottom: var(--pl-space-1);
+}
+
+.railWarns {
+  margin-left: auto;
+  padding: 1px var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: 999px;
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.railWarns:hover {
+  color: var(--pl-ink);
+}
