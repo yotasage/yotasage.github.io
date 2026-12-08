@@ -14,8 +14,9 @@ import { runWindow } from './ui-window.mjs';
 import { runCoherent } from './ui-coherent.mjs';
 import { runWaits } from './ui-waits.mjs';
 import { runToday } from './ui-today.mjs';
+import { runFiles } from './ui-files.mjs';
 
-const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday };
+const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles };
 
 const args = process.argv.slice(2);
 const given = args.find((a) => !a.startsWith('--'));

@@ -96,11 +96,25 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 
 ### data/
 
-- [data/parsers.ts](../../lib/fft/data/parsers.ts) (28.4): the tool's own readers, to be removed in A3 (D12):
-  `MAX_ROWS`, `maxRowsFor(columns)`, `MAX_COLS`, `MAX_CELL_LEN`, `parseNumberToken`, `detectDifferentialPair`,
-  `parseTextDataset`, `parseNpyDataset`, `parseWavDataset`, `parseSpiceRawDataset`, `ReadWatch`,
-  `parseUploadedFile(file, id, watch)` (streams bytes with `readBytes`, reports `onBytes`, honours `signal`),
-  `buildSignalSamples` (single, diff A − B, common mode with gain and offset). E20–E25.
+- [data/open.ts](../../lib/fft/data/open.ts) (15.2, A3, D12): the one way in for files and pasted text, through the
+  plotter's readers (`lib/waveforms/stream/index.ts` and `rsRtb.ts` loaded with `await import` on the first file):
+  `OPEN_ACCEPT` (the picker's names), `ReadWatch` (`onBytes`, `signal`), `ReadFix` and `fixFor(ImportFixId)` (the
+  readers' fixes as options), `OpenUnit` (a file and its `companion`), `pairFiles(files)` (RTB by `pairRtbFiles`,
+  `.siqh`/`.siqd`, `.r3h`/`.r3a`, `.raw`/`.log`; BL225), `openUnit(unit, id, watch, fix, name)` (`streamWaveform` at
+  f64 with `badLines: 'error'`; E22's sniff `looksSpacedDecimalComma` sets `delimiter: 'ws'` and `decimalComma`),
+  `openFile`, `openText` (paste: the same readers on the text's bytes), `datasetFromWaveform(ds, id, name, notes)`
+  (X first unless it is the sample index, never the default time when it is a frequency; a stepped record's first run;
+  digital lines left out; `MAX_COLS`; each choice a `ReadNote`), `ReadProblem` and `readProblem(err, file)` (word key
+  `fft.data.err.<key>`: `lineColumns`, `lineNumber` with line and column, `format.<problem>`, `pair`, `digital`,
+  `limit`, `cancelled`, `other`; the fixes without `raw-samples`, which waits for X1's form).
+- [data/signal.ts](../../lib/fft/data/signal.ts) (6.7, A3): `MAX_COLS` (512), `ColumnSpec`, `detectDifferentialPair`,
+  `datasetFromColumns(id, name, format, specs, fs, notes)` (column statistics; the default time column: marked time,
+  else named like time, else the first rising column; the pair by `pairByPolarity`; fs from the median step; the
+  `cells` note for values that are not numbers, E23), `buildSignalSamples` (single, diff A − B, common mode with gain and
+  offset).
+- [data/open.test.ts](../../lib/fft/data/open.test.ts) (5 tests): text families (CSV names and units, E22, paste, one
+  column), the line error and its fix, binary families (LTspice names, .npy, JSON, a VCD refused), pairing, resampling
+  (anti-alias −60 dBc, the cap, the cache, C15).
 - [data/handoff.ts](../../lib/fft/data/handoff.ts) (6.3): the receiving end of Send to FFT: `datasetFromHandoff(p,
   scans)` (one column per trace, named after the trace(s) and range; a pair opens as `diff` with A = P, B = N;
   dataset `handoff-<sendId>`, "(from Plotter)", no time column), `datasetBytes`, `keepReceived(list, add, replace,
@@ -110,9 +124,13 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [data/presets.ts](../../lib/fft/data/presets.ts) (11.0): the six built-in signals, seeded (Mulberry32):
   `BuiltinPresetId`, `BuiltinPresetMeta`, `BUILTIN_PRESETS` (coherent 12-bit ADC (diff), non-coherent audio, SPICE
   variable step, second-order ΔΣ, two-tone IMD3, 4-channel interleaved), `generateBuiltinPreset(id)`.
-- [data/timegrid.ts](../../lib/fft/data/timegrid.ts) (7.5): `analyseTimeGrid(time)` (uniform, uniform with gaps,
-  non-uniform, none) and `resampleSignal` (linear or natural cubic spline with error bounds; E26: whole record, no
-  anti-alias filter).
+- [data/timegrid.ts](../../lib/fft/data/timegrid.ts) (14.2): `analyseTimeGrid(time)` (uniform, uniform with gaps,
+  non-uniform, none), `timeGridOf` (kept per time array), `RESAMPLE_MAX_SAMPLES` (the byte budget over four columns),
+  `ANTI_ALIAS_MAX_FACTOR` (64), `antiAliasFactor`, `resampleSignal(t, y, method, fs, max, dtMedian)` (linear or
+  natural cubic spline with error bounds; A3, D14: on a grid coarser than the median step the interpolant on a grid
+  `factor` times finer goes through `kaiserLowpass` of lib/waveforms/decimate.ts, passband to 0.8·fs/2, 66 dB from
+  fs/2, in blocks of 4096 outputs; `wantedSamples` and `antiAlias` in the report), `uniformDataset(ds, timeCol, cols,
+  method, fs)` (each column resampled once per dataset, time column, method and rate, kept in a WeakMap).
 
 ### dsp/
 
@@ -144,9 +162,11 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (12.9): `formatSi`, `MAX_FFT_N` (re-exports),
   `DEFAULT_CONVENTIONS` (noise fill on, D9), `createDefaultSetup`, `AnalysisInput`, `runAnalysis(input)` (the stages
   below in order, entering analysisPlan.ts' phases; the result adds `conditions`, `sineFit`, `leakage`, `noise`, and its
-  `setup.windowParams` are the ones used, Auto's Kaiser β included), `analyzeDataset(dataset, signal, setup)`.
-- [metrics/record.ts](../../lib/fft/metrics/record.ts) (7.0): `MAX_FFT_N`, `PreparedRecord`, `prepareRecord` (time grid,
-  resampling, slice, clean copy, statistics, clipping), `plannedLength`, `buildTimePlotData`.
+  `setup.windowParams` are the ones used, Auto's Kaiser β included; `timeGrid` and `resampled` given when the record is
+  resampled already), `analyzeDataset(dataset, signal, setup)` (a non-uniform time column through `uniformDataset`:
+  resampled once per dataset and rate, D14).
+- [metrics/record.ts](../../lib/fft/metrics/record.ts) (7.0): `MAX_FFT_N`, `PreparedRecord`, `resampleTarget`,
+  `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `plannedLength`, `buildTimePlotData`.
 - [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (4.6): `SpectrumStage`, `spectrumStage` (Auto: the
   first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30; a typed window:
   one spectrum), `cztStage`.
@@ -159,7 +179,7 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [metrics/twoTone.ts](../../lib/fft/metrics/twoTone.ts) (4.5): `twoToneStage` (second tone, IMD2, IMD3, OIP3, IIP3 by
   region power), `interleaveStage` (offset and gain/timing spurs by region power, notes-A2a §8).
 - [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `formatSi`, `ChecksInput`, `buildDiagnosticsChecks`
-  (C1–C12; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
+  (C1–C12, C14 resampled record cut, C15 anti-alias filter; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).
 - [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (14.7): `MetricsListInput`, `buildMetricsList` (the
   grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)", HD "≤" under the
@@ -219,7 +239,8 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   onWorkspaceChange, wideView, references })`. Holds datasets, active id, signal, setup, plot toggles (`plotTheme`,
   Y unit, X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the first analysis in a
   `useState` initialiser (P31), the analysis effect through `runAnalysisAsync` (lines 245–274), `activateDataset`
-  (resets the setup: P22), file reading with `fftWaits`, the plotter handoff (URL id from IndexedDB, then the
+  (resets the setup: P22), file reading (`readUnits`: `pairFiles`, then `openUnit` per read with `fftWaits`; a failed
+  read keeps a `retry` with the fix; paste through `openText`), the plotter handoff (URL id from IndexedDB, then the
   channel; `listenInWorker`, `adoptDataset`, the `received` banner), Compare's `useMemo` analyses on the page (lines
   443–451, P32), presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
   `data-df`, `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`,
@@ -227,8 +248,11 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (20.3): fs, N, Start, snap to integer cycles, "Coherent
   setup…", estimator, window and its parameter, full scale, band, interleaving, two-tone, resampling, conventions, the
   `/simsetup/main` link: `SetupPanelProps`, default `SetupPanel`. Number fields commit per keystroke (P29, P30).
-- [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (12.5): drop zone, file picker, paste, starter waveforms, the
-  loaded datasets, signal mode, columns, gain and offset: `DataPanelProps`, default `DataPanel`.
+- [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (14.5): drop zone (formats line `fft.data.formats`), file picker
+  (`multiple`, `OPEN_ACCEPT`, `data-testid="fft-file-input"`), paste, starter waveforms, the loaded datasets with the
+  active one's read notes (`fft-read-note`), each failed read (`fft-read-error` with `data-key`, `data-line`,
+  `data-column`, the fixes as `button[data-fix]`; A3, P23), signal mode, columns, gain and offset: `ReadProblemView`,
+  `DataPanelProps`, default `DataPanel`.
 - [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (18.4): the KPI strip, the plot tabs, the toolbar (Y unit, X
   scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
   Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
@@ -261,7 +285,9 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (30.8): `en` and `nb` (454 keys `fft.*`: page, workspaces, panels,
   plot, results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (2.4): `en`, `nb` with `fft.wait.*`.
-- [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (0.2): registers `fft` and `fftWaits` with
+- [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (6.7, A3): `en`, `nb` with `fft.data.formats`, `fft.data.pasted`,
+  `fft.data.err.*`, `fft.data.fix.*`, `fft.data.note.*`, `fft.checks.C14`, `fft.checks.C15`.
+- [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (0.2): registers `fft`, `fftWaits` and `fftData` with
   `registerI18nModules`. A new part file is added here.
 
 ## lib/waveforms/ — the FFT side of Send to FFT (shared with the plotter)

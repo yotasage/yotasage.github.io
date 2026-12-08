@@ -21,7 +21,6 @@ export const en = {
   'fft.wait.moreTip': 'Also running: {list}',
   'fft.wait.cancel': 'Cancel',
   'fft.wait.cancelTip': 'Cancel {what}',
-  'fft.wait.readCancelled': 'Reading {name} was cancelled; nothing was added.',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -45,5 +44,4 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.wait.moreTip': 'Pågår også: {list}',
   'fft.wait.cancel': 'Avbryt',
   'fft.wait.cancelTip': 'Avbryt {what}',
-  'fft.wait.readCancelled': 'Lesingen av {name} ble avbrutt; ingenting ble lagt til.',
 };

@@ -1,9 +1,17 @@
 // Data loading (drop, file picker, paste, built-in presets) and Signal Builder panel.
 import React, { useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
+import type { TranslationKey } from '../../lib/ui/translations';
 import type { ParsedDataset, SignalDef, SignalKind, SignalUnit } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../lib/fft/data/presets';
+import { OPEN_ACCEPT, type ReadProblem } from '../../lib/fft/data/open';
+import type { ImportFixId } from '../../lib/waveforms/stream/csv';
 import styles from '../../styles/Fft.module.css';
+
+/** A3 (P23): a failed read as the panel shows it; `retry` re-reads that file with one of the readers' fixes. */
+export interface ReadProblemView extends ReadProblem {
+  retry?: (fix: ImportFixId) => void;
+}
 
 export interface DataPanelProps {
   datasets: ParsedDataset[];
@@ -12,6 +20,7 @@ export interface DataPanelProps {
   signal: SignalDef;
   activePresetId: BuiltinPresetId | null;
   parseError: string | null;
+  readProblems?: ReadProblemView[];
   onSelectDataset: (id: string) => void;
   onRemoveDataset: (id: string) => void;
   onToggleCompare: (id: string) => void;
@@ -28,6 +37,7 @@ export default function DataPanel({
   signal,
   activePresetId,
   parseError,
+  readProblems = [],
   onSelectDataset,
   onRemoveDataset,
   onToggleCompare,
@@ -93,12 +103,13 @@ export default function DataPanel({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
       >
-        {t('fft.data.dropHint')}
+        {t('fft.data.formats')}
         <input
           ref={fileInputRef}
           type="file"
           multiple
-          accept=".csv,.tsv,.txt,.dat,.npy,.wav,.raw,.bin,.wfm,.isf,.trc,.mat,.h5,.hdf5,.tdms,.parquet,.r3f"
+          accept={OPEN_ACCEPT}
+          data-testid="fft-file-input"
           style={{ display: 'none' }}
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
@@ -144,6 +155,29 @@ export default function DataPanel({
       )}
 
       {parseError && <div className={styles.errorBanner}>{parseError}</div>}
+      {readProblems.map((p, i) => (
+        <div
+          key={`${p.file}-${i}`}
+          className={styles.errorBanner}
+          role="alert"
+          data-testid="fft-read-error"
+          data-key={p.key}
+          data-line={p.line ?? ''}
+          data-column={p.column ?? ''}
+        >
+          <div>{t(`fft.data.err.${p.key}` as TranslationKey, p.params)}</div>
+          {p.line !== undefined && p.params.excerpt && <code>{p.params.excerpt}</code>}
+          {p.retry && p.fixes.length > 0 && (
+            <div className={styles.rowActions}>
+              {p.fixes.map((f) => (
+                <button key={f} type="button" className={`${styles.btn} ${styles.btnSmall}`} data-fix={f} onClick={() => p.retry?.(f)}>
+                  {t(`fft.data.fix.${f}` as TranslationKey)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
 
       <div style={{ marginTop: 10 }}>
         <div className={styles.label}>{t('fft.data.presetsLabel')}</div>
@@ -204,6 +238,11 @@ export default function DataPanel({
               );
             })}
           </div>
+          {activeDs?.readNotes?.map((n, i) => (
+            <div key={`${n.key}-${i}`} className={styles.datasetMeta} data-testid="fft-read-note" data-key={n.key}>
+              {t(`fft.data.note.${n.key}` as TranslationKey, n.params)}
+            </div>
+          ))}
         </div>
       )}
 

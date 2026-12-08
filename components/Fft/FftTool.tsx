@@ -12,7 +12,7 @@ import type {
   YAxisUnit,
 } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
-import { parseTextDataset, parseUploadedFile } from '../../lib/fft/data/parsers';
+import { fixFor, openText, openUnit, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
 import { analyzeDataset, createDefaultSetup } from '../../lib/fft/metrics/analyze';
 import { ackTaken, checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../lib/waveforms/fftChannel';
 import { takeHandoff } from '../../lib/waveforms/handoffStore';
@@ -30,7 +30,7 @@ import {
   saveUserPreset,
   type SavedUserPreset,
 } from '../../lib/fft/state/settings';
-import DataPanel from './DataPanel';
+import DataPanel, { type ReadProblemView } from './DataPanel';
 import SetupPanel from './SetupPanel';
 import PlotStage, { type WindowViewId } from './PlotStage';
 import ResultsAndChecks from './ResultsAndChecks';
@@ -107,6 +107,9 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   const [windowed, setWindowed] = useState(false);
   const [windowAtF0, setWindowAtF0] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+  // A3 (P23): failed reads with their line, column and the readers' fixes (each re-reads that file with the fix).
+  const [readProblems, setReadProblems] = useState<ReadProblemView[]>([]);
+  const readUnitsRef = useRef<((units: OpenUnit[], fix?: ReadFix) => Promise<void>) | null>(null);
   const [savedPresets, setSavedPresets] = useState<SavedUserPreset[]>([]);
 
   // Initial synchronous analysis for immediate first-paint rendering
@@ -296,53 +299,77 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     [datasets, activateDataset],
   );
 
-  const handleUploadFiles = useCallback(
-    async (files: FileList | File[]) => {
+  // A3 (D12): every file through the plotter's readers (lib/fft/data/open.ts); header and data pairs read as one.
+  const readUnits = useCallback(
+    async (units: OpenUnit[], fix?: ReadFix) => {
       setParseError(null);
-      const list = Array.from(files);
       const parsed: ParsedDataset[] = [];
-      for (let i = 0; i < list.length; i++) {
-        const f = list[i];
+      const problems: ReadProblemView[] = [];
+      for (let i = 0; i < units.length; i++) {
+        const unit = units[i];
+        const f = unit.file;
         // O3c: "Reading X (40 MB)" with the bytes read of the file's, cancellable (× on the wait).
         const abort = { aborted: false };
-        const wait = fftWaits.begin({ kind: 'read', name: f.name, bytes: f.size, index: i + 1, count: list.length }, { cancel: () => void (abort.aborted = true) });
+        const wait = fftWaits.begin(
+          { kind: 'read', name: f.name, bytes: f.size + (unit.companion?.size ?? 0), index: i + 1, count: units.length },
+          { cancel: () => void (abort.aborted = true) },
+        );
         try {
           const uid = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-          const ds = await parseUploadedFile(f, uid, {
+          const ds = await openUnit(unit, uid, {
             onBytes: (read, total) => wait.progress(total > 0 ? read / total : null, { n: read, of: total, unit: 'bytes' }),
             signal: abort,
-          });
+          }, fix);
           parsed.push(ds);
         } catch (err) {
-          if (abort.aborted) setParseError(t('fft.wait.readCancelled', { name: f.name }));
-          else setParseError(err instanceof Error ? err.message : `Could not parse ${f.name}`);
+          const p = readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, f.name);
+          problems.push({ ...p, retry: p.fixes.length > 0 ? (id) => void readUnitsRef.current?.([unit], { ...fix, ...fixFor(id) }) : undefined });
         } finally {
           wait.end();
         }
       }
+      setReadProblems(problems);
       if (parsed.length > 0) {
         setDatasets((prev) => [...prev, ...parsed]);
         setCompareIds((prev) => [...prev, ...parsed.map((d) => d.id)]);
         activateDataset(parsed[0], null);
       }
     },
-    [activateDataset, t],
+    [activateDataset],
+  );
+  readUnitsRef.current = readUnits;
+
+  const handleUploadFiles = useCallback(
+    async (files: FileList | File[]) => {
+      setReadProblems([]);
+      await readUnits(await pairFiles(Array.from(files)));
+    },
+    [readUnits],
   );
 
   const handlePasteText = useCallback(
     (text: string) => {
-      try {
-        setParseError(null);
+      setParseError(null);
+      setReadProblems([]);
+      const name = `${t('fft.data.pasted')} (${new Date().toLocaleTimeString()})`;
+      const read = (fix?: ReadFix) => {
         const uid = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        const ds = parseTextDataset(text, `Pasted (${new Date().toLocaleTimeString()})`, uid);
-        setDatasets((prev) => [...prev, ds]);
-        setCompareIds((prev) => [...prev, ds.id]);
-        activateDataset(ds, null);
-      } catch (err) {
-        setParseError(err instanceof Error ? err.message : 'Could not parse pasted text');
-      }
+        openText(text, name, uid, fix).then(
+          (ds) => {
+            setReadProblems([]);
+            setDatasets((prev) => [...prev, ds]);
+            setCompareIds((prev) => [...prev, ds.id]);
+            activateDataset(ds, null);
+          },
+          (err) => {
+            const p = readProblem(err, name);
+            setReadProblems([{ ...p, retry: p.fixes.length > 0 ? (id) => read({ ...fix, ...fixFor(id) }) : undefined }]);
+          },
+        );
+      };
+      read();
     },
-    [activateDataset],
+    [activateDataset, t],
   );
 
   const handleSelectDataset = useCallback(
@@ -522,6 +549,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
               signal={signal}
               activePresetId={activePresetId}
               parseError={parseError}
+              readProblems={readProblems}
               onSelectDataset={handleSelectDataset}
               onRemoveDataset={handleRemoveDataset}
               onToggleCompare={handleToggleCompare}

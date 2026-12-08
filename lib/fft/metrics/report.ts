@@ -137,6 +137,15 @@ export function buildDiagnosticsChecks(p: ChecksInput): CheckResult[] {
       params: { method: p.resampleReport.method, errDb: r1(p.resampleReport.errorBoundDbBelowSig), fs: formatSi(p.fs, 'Hz', 3) },
       action: 'resample',
     });
+    // A3 (E26): the byte budget cut the resampled record (C14); D14: an anti-alias low-pass ran first (C15).
+    const rr = p.resampleReport;
+    if (rr.wantedSamples !== undefined && rr.wantedSamples > rr.resampledSamples) {
+      checks.push({ id: 'C14', level: 'warn', name: 'resample-cut', params: { kept: rr.resampledSamples, wanted: rr.wantedSamples, fs: formatSi(rr.targetFs, 'Hz', 3) }, action: 'resample' });
+    }
+    if (rr.antiAlias) {
+      const aa = rr.antiAlias;
+      checks.push({ id: 'C15', level: 'info', name: 'resample-filtered', params: { fs: formatSi(rr.targetFs, 'Hz', 3), pass: formatSi(aa.passHz, 'Hz', 3), stop: formatSi(aa.stopHz, 'Hz', 3), atten: aa.attenDb, taps: aa.taps } });
+    }
   }
   if (p.harmonicOverlapCount > 0) {
     // Overlapping harmonics are left out of THD and SINAD (E15); fewer harmonics, or another f0, avoid them.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { computeWindowMetrics } from './dsp/windowMetrics';
 import { computeWelchSpectrum, computeWindowedSpectrum } from './dsp/spectrum';
 import { analyseTimeGrid, resampleSignal } from './data/timegrid';
-import { parseNpyDataset, parseTextDataset } from './data/parsers';
+import { openFile } from './data/open';
 import { generateBuiltinPreset } from './data/presets';
 import { foldFrequency } from '../dsp/tone';
 import { analyzeDataset, createDefaultSetup } from './metrics/analyze';
@@ -222,7 +222,7 @@ describe('Figures of merit, folded harmonics, presets & diagnostics', () => {
 });
 
 describe('Security boundaries & parser/exporter hardening', () => {
-  it('rejects NumPy .npy object/pickle arrays and shape overflows', () => {
+  it('rejects NumPy .npy object/pickle arrays and shape overflows', async () => {
     const makeNpy = (header: string, payloadBytes = 16): ArrayBuffer => {
       const hBytes = new TextEncoder().encode(header + '\n');
       const pad = (16 - ((10 + hBytes.length) % 16)) % 16;
@@ -236,17 +236,18 @@ describe('Security boundaries & parser/exporter hardening', () => {
       return buf;
     };
 
-    assert.throws(
-      () => parseNpyDataset(makeNpy("{'descr': '|O', 'fortran_order': False, 'shape': (2,), }"), 'evil.npy', 't-evil'),
-      /object|pickle|unsupported/i,
+    // A3: through the plotter's .npy reader (lib/waveforms), as every file now is.
+    await assert.rejects(
+      openFile(new File([makeNpy("{'descr': '|O', 'fortran_order': False, 'shape': (2,), }")], 'evil.npy'), 't-evil'),
+      /object|pickle|unsupported|dtype/i,
     );
-    assert.throws(
-      () => parseNpyDataset(makeNpy("{'descr': '<f8', 'fortran_order': False, 'shape': (999999999,), }"), 'bomb.npy', 't-bomb'),
-      /limit|truncated/i,
+    await assert.rejects(
+      openFile(new File([makeNpy("{'descr': '<f8', 'fortran_order': False, 'shape': (999999999,), }")], 'bomb.npy'), 't-bomb'),
+      /limit|truncated|holds|claims|most/i,
     );
   });
 
-  it('auto-detects differential pairs and SPICE suffixes in CSV text', () => {
+  it('auto-detects differential pairs and SPICE suffixes in CSV text', async () => {
     const csv = [
       'time,v(outp),v(outn)',
       '0u,1.25,0.75',
@@ -254,7 +255,7 @@ describe('Security boundaries & parser/exporter hardening', () => {
       '2u,1.25,0.75',
       '3u,1.00,1.00',
     ].join('\n');
-    const ds = parseTextDataset(csv, 'diff.csv', 't-diff');
+    const ds = await openFile(new File([csv], 'diff.csv'), 't-diff');
     assert.equal(ds.defaultKind, 'diff');
     assert.equal(ds.defaultTimeCol, 0);
     assert.equal(ds.defaultSigACol, 1);

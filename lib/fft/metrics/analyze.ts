@@ -3,17 +3,17 @@
 // (peak, coherence D7, sine fit D10), measure.ts (lib/dsp/metrics.ts: regions D8, fill D9, spurs D11, harmonics E15,
 // leakage limit), twoTone.ts (IMD, interleaving spurs), report.ts (checks) and metricsList.ts (figures of merit).
 
-import { buildSignalSamples } from '../data/parsers';
-import { analyseTimeGrid } from '../data/timegrid';
+import { buildSignalSamples } from '../data/signal';
+import { analyseTimeGrid, timeGridOf, uniformDataset } from '../data/timegrid';
 import { buildSpectrumView } from '../dsp/spectrum';
 import { analysisCounted } from '../dsp/progress';
 import { DEFAULT_WINDOW_PARAMS } from '../../dsp/windows';
 import { SPUR_FALSE_ALARM } from '../../dsp/noise';
-import type { AnalysisConditions, AnalysisResult, Conventions, ParsedDataset, Setup, SignalDef, SignalUnit, SineFitInfo } from '../types';
+import type { AnalysisConditions, AnalysisResult, Conventions, ParsedDataset, ResampleReport, Setup, SignalDef, SignalUnit, SineFitInfo, TimeGrid } from '../types';
 import { analysisPlan, enterPhase } from './analysisPlan';
 import { measureSpectrum, type Measured } from './measure';
 import { buildMetricsList } from './metricsList';
-import { buildTimePlotData, MAX_FFT_N, plannedLength, prepareRecord, type PreparedRecord } from './record';
+import { buildTimePlotData, MAX_FFT_N, plannedLength, prepareRecord, resampleTarget, type PreparedRecord } from './record';
 import { buildDiagnosticsChecks, formatSi } from './report';
 import { cztStage, spectrumStage, type SpectrumStage } from './spectrumStage';
 import { transformLength } from './tone';
@@ -72,6 +72,9 @@ export interface AnalysisInput {
   samples: Float64Array;
   cmMonitor: Float64Array | null;
   setup: Setup;
+  /** A3 (D14): the time grid of the original record and the report of its resampling, when `time` is resampled already. */
+  timeGrid?: TimeGrid;
+  resampled?: ResampleReport;
 }
 
 /** The sine fit as the result shows it: A·cos(2π f0 t + φ) + offset, φ at the first fitted sample. */
@@ -258,13 +261,13 @@ function report(input: AnalysisInput, s: SpectrumStage, m: Measured, rec: Prepar
 export function runAnalysis(input: AnalysisInput): AnalysisResult {
   const tStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const { setup } = input;
-  const timeGrid = analyseTimeGrid(input.time);
+  const timeGrid = input.timeGrid ?? analyseTimeGrid(input.time);
   // O3c: the phases' shares for a counted analysis (in the FFT tool's worker; analysisPlan.ts), else nothing.
   const rows = input.samples.length;
   const plan = analysisCounted()
     ? analysisPlan({
         rows,
-        resample: timeGrid.kind === 'nonuniform' && !!input.time,
+        resample: timeGrid.kind === 'nonuniform' && !!input.time && !input.resampled,
         n: plannedLength(rows, setup),
         estimator: setup.estimator,
         probe: setup.window === 'auto',
@@ -343,7 +346,19 @@ export function runAnalysis(input: AnalysisInput): AnalysisResult {
 
 /** Convenience wrapper that extracts the active signal from a ParsedDataset and runs analysis. */
 export function analyzeDataset(dataset: ParsedDataset, signal: SignalDef, setup: Setup): AnalysisResult {
-  const built = buildSignalSamples(dataset, signal);
+  // D14 (A3): a non-uniform time column is resampled once per dataset, method and rate (cached), not per analysis.
+  const timeCol = signal.timeCol;
+  const time = timeCol !== null ? (dataset.data[timeCol] ?? null) : null;
+  const timeGrid = timeGridOf(time);
+  let source = dataset;
+  let resampled: ResampleReport | undefined;
+  if (timeCol !== null && time && timeGrid.kind === 'nonuniform' && timeGrid.fs !== null) {
+    const cols = signal.kind !== 'single' && signal.colB !== null ? [signal.colA, signal.colB] : [signal.colA];
+    const u = uniformDataset(dataset, timeCol, cols, setup.resampleMethod, resampleTarget(setup, timeGrid, setup.fs > 0 ? setup.fs : 1));
+    source = u.dataset;
+    resampled = u.report;
+  }
+  const built = buildSignalSamples(source, signal);
   return runAnalysis({
     datasetName: dataset.name,
     signalLabel: built.label,
@@ -352,5 +367,6 @@ export function analyzeDataset(dataset: ParsedDataset, signal: SignalDef, setup:
     samples: built.samples,
     cmMonitor: built.cmMonitor,
     setup,
+    ...(resampled ? { timeGrid, resampled } : {}),
   });
 }

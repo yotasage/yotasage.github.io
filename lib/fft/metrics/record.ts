@@ -13,6 +13,8 @@ export interface RecordInput {
   time: Float64Array | null;
   samples: Float64Array;
   cmMonitor: Float64Array | null;
+  /** A3 (D14): the record was resampled already (`uniformDataset`, cached per dataset and rate): its report. */
+  resampled?: ResampleReport;
 }
 
 export interface PreparedRecord {
@@ -93,6 +95,11 @@ function cleanAndStats(record: Float64Array, fullScale: number | null): { clean:
   return { clean, stats, fsHalf };
 }
 
+/** The rate a non-uniform record is resampled to: the typed one, else the median step's. */
+export function resampleTarget(setup: Setup, timeGrid: TimeGrid, fallback: number): number {
+  return setup.resampleFs && setup.resampleFs > 0 ? setup.resampleFs : (timeGrid.fs ?? fallback);
+}
+
 /** Time grid, resampling of an uneven grid, the slice and its statistics. */
 export function prepareRecord(input: RecordInput, setup: Setup, timeGrid: TimeGrid, plan: Plan): PreparedRecord {
   enterPhase(plan, 'resample');
@@ -101,14 +108,17 @@ export function prepareRecord(input: RecordInput, setup: Setup, timeGrid: TimeGr
   let cmFull = input.cmMonitor;
   let fs = setup.fs > 0 ? setup.fs : (timeGrid.fs ?? 1);
   let resample: ResampleReport | null = null;
-  if (timeGrid.kind === 'nonuniform' && input.time) {
-    const targetFs = setup.resampleFs && setup.resampleFs > 0 ? setup.resampleFs : (timeGrid.fs ?? fs);
-    const res = resampleSignal(input.time, input.samples, setup.resampleMethod, targetFs);
+  if (input.resampled) {
+    resample = input.resampled;
+    fs = resample.targetFs;
+  } else if (timeGrid.kind === 'nonuniform' && input.time) {
+    const targetFs = resampleTarget(setup, timeGrid, fs);
+    const res = resampleSignal(input.time, input.samples, setup.resampleMethod, targetFs, undefined, timeGrid.dtMedian);
     timeFull = res.tUniform;
     samplesFull = res.yUniform;
     resample = res.report;
     fs = targetFs;
-    if (input.cmMonitor) cmFull = resampleSignal(input.time, input.cmMonitor, setup.resampleMethod, targetFs).yUniform;
+    if (input.cmMonitor) cmFull = resampleSignal(input.time, input.cmMonitor, setup.resampleMethod, targetFs, undefined, timeGrid.dtMedian).yUniform;
   }
   const total = samplesFull.length;
   const start = Math.max(0, Math.min(Math.max(0, total - 2), Math.floor(setup.start)));

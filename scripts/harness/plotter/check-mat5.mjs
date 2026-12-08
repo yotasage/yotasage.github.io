@@ -12,7 +12,7 @@
 //    names, deep nesting, decompression bombs (output past the inner tag's size; a declared size past the cap),
 //    corrupt zlib data and checksums, truncation, data sizes that do not fit the dimensions, nested compression, the
 //    channel cap. (MATLAB v7.3 files are read by N1c-1: check-hdf5.mjs.)
-// 4. The FFT tool's `parseUploadedFile` opens a `.mat` by content; reading speed in Node.
+// 4. The FFT tool's opener (`openFile`, lib/fft/data/open.ts) opens a `.mat` by content; reading speed in Node.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { basename, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import * as importedStream from '../../../lib/waveforms/stream/index.ts';
 import * as importedLimits from '../../../lib/waveforms/limits.ts';
-import * as importedFft from '../../../lib/fft/data/parsers.ts';
+import * as importedFft from '../../../lib/fft/data/open.ts';
 import { cell, chr, compressed, element, header, matFile, MI, num, other, sparse, struct } from './fixtures/mat5gen.mjs';
 import { publicFiles } from './fixtures/public.mjs';
 import { expect, HERE, REAL, section, skip } from './lib.mjs';
@@ -341,9 +341,9 @@ async function fftAndSpeed() {
   const bytes = matFile([num('t', [1, 1024], range(1024, (i) => i / 1e4)), num('v', [1, 1024], range(1024, (i) => Math.sin(i / 10)))], { compress: true });
   const file = new File([bytes], 'scope.mat');
   try {
-    const ds = await fft.parseUploadedFile(file, 'fft1');
+    const ds = await fft.openFile(file, 'fft1');
     const names = ds.columns.map((c) => c.name).join(', ');
-    if (ds.format !== 'scope' || ds.rows !== 1024 || !/^Time.*, v$/.test(names)) p.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
+    if (ds.format === 'csv' || ds.rows !== 1024 || !/^Time.*, v$/.test(names)) p.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
     if (ds.data[1][100] !== Math.sin(10)) p.push(`FFT: v[100] = ${ds.data[1][100]}`);
   } catch (e) {
     p.push(`FFT tool: ${e.message}`);

@@ -2,6 +2,7 @@
 
 import type { WindowKind as DspWindowKind, WindowParams } from '../dsp/windows';
 import type { WindowFacts } from '../dsp/windowFacts';
+import type { WaveformFormat } from '../waveforms/types';
 
 export type { WindowFacts, WindowParams };
 
@@ -129,7 +130,8 @@ export interface ColumnInfo {
 export interface ParsedDataset {
   id: string;
   name: string;
-  format: 'csv' | 'npy' | 'wav' | 'spice-raw' | 'preset' | 'scope';
+  /** The reader's format (A3: every file is read by lib/waveforms); 'preset' for the built-in signals. */
+  format: WaveformFormat;
   rows: number;
   columns: ColumnInfo[];
   data: Float64Array[];
@@ -145,6 +147,14 @@ export interface ParsedDataset {
   defaultTwoTone?: boolean;
   delimiter?: string;
   notes?: string;
+  /** A3: what the opener left out or found while reading, as word keys (`fft.data.note.<key>`) with their values. */
+  readNotes?: ReadNote[];
+}
+
+/** A3: one note of a read (lib/fft/data/open.ts), shown under the file list. */
+export interface ReadNote {
+  key: 'firstRun' | 'digital' | 'columns' | 'cells' | 'frequency' | 'skipped';
+  params: Record<string, string | number>;
 }
 
 export interface SignalDef {
@@ -175,6 +185,10 @@ export interface ResampleReport {
   errorBoundDbBelowSig: number;
   originalSamples: number;
   resampledSamples: number;
+  /** A3 (E26): the samples the record's span asks for; more than `resampledSamples` when the byte budget cut it (C14). */
+  wantedSamples?: number;
+  /** A3 (D14): the anti-alias low-pass applied before a grid coarser than the median sample step (C15), else null. */
+  antiAlias?: { factor: number; taps: number; passHz: number; stopHz: number; attenDb: number } | null;
 }
 
 export interface Conventions {

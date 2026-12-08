@@ -1,8 +1,18 @@
 // A-DENS, A-RESAMPLE, A-READ, A-EXPORT, the hostile records (no crash) and the engine-only security checks of
 // docs/fft/security.md §3 (hostile presets and links, escapes).
 
-import * as importedParsers from '../../../lib/fft/data/parsers.ts';
-import * as importedLoaders from '../../../lib/waveforms/loaders.ts';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as importedOpen from '../../../lib/fft/data/open.ts';
+import * as importedStream from '../../../lib/waveforms/stream/index.ts';
+import * as importedTimegrid from '../../../lib/fft/data/timegrid.ts';
+import * as importedAnalyze from '../../../lib/fft/metrics/analyze.ts';
+import { keysightBinFile, keysightBinSet, ngspiceRawHeader, zipBytes } from '../plotter/fixtures/formats.mjs';
+import { isfBytes, tekWfmBytes } from '../plotter/fixtures/tek.mjs';
+import { lecroyBytes } from '../plotter/fixtures/lecroy.mjs';
+import { tekIqSet } from '../plotter/fixtures/tekiq.mjs';
+import { ngspiceAppended } from '../plotter/fixtures/sweeps.mjs';
 import * as importedSettings from '../../../lib/fft/state/settings.ts';
 import * as importedResults from '../../../lib/fft/export/results.ts';
 import * as importedExporters from '../../../lib/fft/plot/exporters.ts';
@@ -10,8 +20,10 @@ import { ALL, guard, row, unwrap } from './lib.mjs';
 import { FIXTURES, FS_PP, fixture, forget } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';
 
-const PARSE = unwrap(importedParsers);
-const LOAD = unwrap(importedLoaders);
+const OPEN = unwrap(importedOpen);
+const STREAM = unwrap(importedStream);
+const TG = unwrap(importedTimegrid);
+const AN = unwrap(importedAnalyze);
 const SET = unwrap(importedSettings);
 const RES = unwrap(importedResults);
 const EXP = unwrap(importedExporters);
@@ -78,50 +90,111 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
     const spur = 10 * Math.log10(top / pt);
     row({ budget: 'A-RESAMPLE', fixture: 'tone-nonuniform aliases', value: spur, truth: t.aliasLimitDbc, diff: spur - t.aliasLimitDbc, ok: spur < t.aliasLimitDbc, xfail: XF_RESAMPLE.aliases, detail: `largest bin outside the tone at ${((at * r.spectrum.df) / 1e3).toFixed(2)} kHz (budget: under −100 dBc); the tool's own worst spur is ${r.worstSpur?.dbc.toFixed(1)} dBc at ${r.worstSpur ? (r.worstSpur.freqHz / 1e3).toFixed(2) : '—'} kHz, the skirt (E13)` });
     const span = Math.round((fx.time[fx.time.length - 1] - fx.time[0]) * fx.setup.fs) + 1;
-    row({ budget: 'A-RESAMPLE', fixture: 'tone-nonuniform whole record', value: rs?.resampledSamples ?? null, truth: span, ok: !!rs && rs.resampledSamples >= span - 1, xfail: 'E26', detail: 'the resampled record is capped at 2^20 samples and its tail dropped without a word' });
+    row({ budget: 'A-RESAMPLE', fixture: 'tone-nonuniform whole record', value: rs?.resampledSamples ?? null, truth: span, ok: !!rs && rs.resampledSamples >= span - 1, detail: rs ? `${rs.resampledSamples} of ${rs.wantedSamples} samples kept (cap: the byte budget, C14 when cut)` : 'not resampled' });
     forget('tone-nonuniform');
   });
+  // D14: a grid coarser than the median step is low-passed first. A jittered 1 MHz record with tones at 50 kHz and
+  // 330 kHz resampled to 250 kHz: 330 kHz would fold to 80 kHz at the tone's level; it must be 60 dB under it.
+  await guard('A-RESAMPLE', 'anti-alias', () => {
+    const n = 1 << 18, rate = 1e6, fT = 250e3;
+    const t = new Float64Array(n), y = new Float64Array(n);
+    let sd = 99;
+    for (let i = 0; i < n; i++) {
+      sd = (sd * 1103515245 + 12345) >>> 0;
+      t[i] = (i + (i > 0 && i < n - 1 ? 0.25 * (sd / 2 ** 32 - 0.5) : 0)) / rate;
+      y[i] = 0.5 * Math.sin(2 * Math.PI * 50e3 * t[i]) + 0.5 * Math.sin(2 * Math.PI * 330e3 * t[i]);
+    }
+    const r = AN.runAnalysis({ datasetName: 'aa', signalLabel: 'aa', unit: 'V', time: t, samples: y, cmMonitor: null, setup: AN.createDefaultSetup({ fs: rate, n: 1 << 16, fullScale: 2, bits: null, window: 'blackman-harris', resampleFs: fT, resampleMethod: 'cubic' }) });
+    const P = r.spectrum.power, df = r.spectrum.df;
+    const band = (f) => { const k = Math.round(f / df); let s = 0; for (let j = k - 8; j <= k + 8; j++) s += P[j] ?? 0; return s; };
+    const dbc = 10 * Math.log10(band(80e3) / band(50e3));
+    const aa = r.resample?.antiAlias;
+    row({ budget: 'A-RESAMPLE', fixture: 'anti-alias (330 kHz → 80 kHz)', value: dbc, truth: -60, diff: dbc + 60, ok: dbc < -60 && !!aa && r.checks.some((c) => c.id === 'C15'), detail: aa ? `×${aa.factor} grid, ${aa.taps} taps, passband to ${(aa.passHz / 1e3).toFixed(0)} kHz, ${aa.attenDb} dB from ${(aa.stopHz / 1e3).toFixed(0)} kHz; C15 ${r.checks.some((c) => c.id === 'C15') ? 'shown' : 'missing'}` : 'no anti-alias filter' });
+  });
+  // D14: one resample per dataset, column and rate (the second analysis reuses the first's arrays).
+  await guard('A-RESAMPLE', 'once per dataset and rate', () => {
+    const n = 1 << 16, rate = 1e6;
+    const t = Float64Array.from({ length: n }, (_, i) => (i + (i > 0 && i < n - 1 ? 0.2 * Math.sin(i * 1.7) : 0)) / rate);
+    const y = t.map((v) => Math.sin(2 * Math.PI * 12345 * v));
+    const ds = { id: 'c', name: 'c', format: 'csv', rows: n, columns: [{ index: 0, name: 't', kind: 'float', min: 0, max: t[n - 1], nonFiniteCount: 0, isMonotonic: true }, { index: 1, name: 'v', kind: 'float', min: -1, max: 1, nonFiniteCount: 0, isMonotonic: false }], data: [t, y], defaultTimeCol: 0, defaultSigACol: 1, defaultSigBCol: null, defaultKind: 'single', defaultFs: rate, defaultFullScale: 2, defaultBits: null, defaultBand: null };
+    const a = TG.uniformDataset(ds, 0, [1], 'cubic', rate), b = TG.uniformDataset(ds, 0, [1], 'cubic', rate);
+    const t0 = performance.now(), sig = { kind: 'single', timeCol: 0, colA: 1, colB: null, gain: 1, offset: 0, unit: 'V' };
+    const setup = AN.createDefaultSetup({ fs: rate, n: 4096, fullScale: 2, resampleMethod: 'cubic' });
+    AN.analyzeDataset(ds, sig, setup);
+    const second = performance.now();
+    AN.analyzeDataset(ds, sig, setup);
+    const t2 = performance.now();
+    row({ budget: 'A-RESAMPLE', fixture: 'once per dataset and rate', value: a.dataset.data[1] === b.dataset.data[1] ? 'same' : 'new', truth: 'same', ok: a.dataset.data[1] === b.dataset.data[1], detail: `the same arrays for the same rate; analyses ${(second - t0).toFixed(1)} ms then ${(t2 - second).toFixed(1)} ms` });
+  });
 
-  // --- A-READ -------------------------------------------------------------------------------------------------------
+  // --- A-READ (A3: every file through lib/waveforms) ----------------------------------------------------------------
+  // Each format family through the FFT tool's opener (lib/fft/data/open.ts: pairing, mapping to columns) and through
+  // the plotter's `streamWaveform` directly: the same samples, bit for bit, and X as the time column where it is kept.
   const x = fixture('tone-coh-12').samples.subarray(0, 4096);
   const rate = 1000000;
-  const readRow = (label, tool, plotter, xfail = '') => {
-    const d = firstDiff(tool, plotter);
-    row({ budget: 'A-READ', fixture: label, value: tool.length, truth: plotter.length, ok: d === '', xfail, detail: d || "bit-identical to the plotter's reader" });
+  const both = async (label, files, check) => {
+    const units = await OPEN.pairFiles(files.map((f) => new File([f.bytes], f.name)));
+    const u = units[0];
+    const ds = await OPEN.openUnit(u, 'a');
+    const ref = (await STREAM.streamWaveform(STREAM.byteSource(u.file), u.file.name, { precision: 'f64', ...(u.companion ? { companion: { name: u.companion.name, source: STREAM.byteSource(u.companion) } } : {}) })).ds;
+    const runs = ref.sweep?.runs ?? [];
+    const [a, b] = runs.length > 1 ? [runs[0].start, runs[0].start + runs[0].count] : [0, ref.x.length];
+    const analog = ref.channels.filter((c) => c.kind === 'analog');
+    const off = ds.columns.length - analog.length;
+    const problems = [];
+    if (units.length !== 1) problems.push(`${units.length} reads for ${files.length} files`);
+    if (off !== 0 && off !== 1) problems.push(`${ds.columns.length} columns for ${analog.length} channels`);
+    if (off === 1) { const d = firstDiff(Array.from(ds.data[0]), Array.from(ref.x.subarray(a, b))); if (d) problems.push(`X: ${d}`); }
+    analog.forEach((c, k) => { const d = firstDiff(Array.from(ds.data[off + k] ?? []), Array.from(c.values.subarray(a, b))); if (d) problems.push(`${c.name}: ${d}`); });
+    const extra = check ? check(ds, ref) : '';
+    if (extra) problems.push(extra);
+    row({ budget: 'A-READ', fixture: label, value: ds.rows, truth: b - a, ok: problems.length === 0, detail: problems.join('; ') || `${analog.length} channel(s)${off ? ' and X' : ''} bit-identical to the plotter's reader${runs.length > 1 ? `, run 1 of ${runs.length}` : ''}` });
   };
-  const toolCol = (ds) => Array.from(ds.data[ds.defaultSigACol]);
-  await guard('A-READ', 'csv', () => {
-    const text = 't,v\n' + Array.from(x, (v, i) => `${i / rate},${v}`).join('\n') + '\n';
-    readRow('CSV (t, v)', toolCol(PARSE.parseTextDataset(text, 'x.csv', 'a')), Array.from(LOAD.parseDelimitedText(text, 'x.csv').channels[0].values));
-  });
-  await guard('A-READ', 'npy', () => {
-    const b = npy(Float64Array.from(x));
-    readRow('.npy <f8', toolCol(PARSE.parseNpyDataset(ab(b), 'x.npy', 'a')), Array.from(LOAD.parseNpyBuffer(ab(b), 'x.npy').channels[0].values));
-  });
-  for (const kind of ['f32', 'pcm16']) {
-    await guard('A-READ', `wav ${kind}`, () => {
-      const b = wav(x, rate, kind);
-      readRow(`.wav ${kind}`, toolCol(PARSE.parseWavDataset(ab(b), 'x.wav', 'a')), Array.from(LOAD.parseWavBuffer(ab(b), 'x.wav').channels[0].values), XF_READ[kind] ?? '');
-    });
-  }
-  await guard('A-READ', 'decimal comma', () => {
+  const fam = (label, files, check) => guard('A-READ', label, () => both(label, files, check));
+  const text = (s) => new TextEncoder().encode(s);
+  await fam('CSV (t, v)', [{ name: 'x.csv', bytes: text('t,v\n' + Array.from(x, (v, i) => `${i / rate},${v}`).join('\n') + '\n') }]);
+  await fam('TSV, two channels', [{ name: 'x.tsv', bytes: text('time\tvp\tvn\n' + Array.from(x, (v, i) => `${i / rate}\t${v}\t${-v}`).join('\n') + '\n') }], (ds) => (ds.defaultKind === 'diff' ? '' : 'the vp/vn pair is not the default'));
+  await fam('.npy <f8', [{ name: 'x.npy', bytes: npy(Float64Array.from(x)) }]);
+  await fam('.npz', [{ name: 'x.npz', bytes: zipBytes([{ name: 'v.npy', data: npy(Float64Array.from(x)), method: 8 }]) }]);
+  for (const kind of ['f32', 'pcm16']) await fam(`.wav ${kind}`, [{ name: 'x.wav', bytes: wav(x, rate, kind) }], (ds) => (Math.abs(ds.defaultFs - rate) < 1e-6 ? '' : `fs ${ds.defaultFs}`));
+  await fam('JSON {t, v}', [{ name: 'x.json', bytes: text(JSON.stringify({ t: Array.from(x.subarray(0, 256), (_, i) => i / rate), v: Array.from(x.subarray(0, 256)) })) }]);
+  const n = 64;
+  const tt = Float64Array.from({ length: n }, (_, i) => i * 1e-6);
+  const vv = Float64Array.from({ length: n }, (_, i) => Math.fround(Math.sin(i / 5)));
+  await fam('LTspice .raw (UTF-16)', [{ name: 'x.raw', bytes: ltspiceRaw(tt, vv) }], (ds) => (ds.columns.map((c) => c.name).join(',') === 'time,V(out)' ? '' : `names ${ds.columns.map((c) => c.name)} (E21)`));
+  const ng = new Uint8Array(ngspiceRawHeader('* fft harness', [['time', 'time'], ['v(out)', 'voltage'], ['i(r1)', 'current']], n).length + n * 24);
+  ng.set(ngspiceRawHeader('* fft harness', [['time', 'time'], ['v(out)', 'voltage'], ['i(r1)', 'current']], n));
+  { const dv = new DataView(ng.buffer, ng.length - n * 24); for (let i = 0; i < n; i++) { dv.setFloat64(24 * i, tt[i], true); dv.setFloat64(24 * i + 8, Math.sin(i / 5), true); dv.setFloat64(24 * i + 16, Math.cos(i / 5) * 1e-3, true); } }
+  await fam('ngspice .raw (binary)', [{ name: 'y.raw', bytes: ng }], (ds) => (ds.columns.map((c) => c.name).join(',') === 'time,v(out),i(r1)' ? '' : `names ${ds.columns.map((c) => c.name)} (E21)`));
+  await fam('ngspice stepped .raw', [{ name: 'step.raw', bytes: ngspiceAppended().bytes }], (ds) => (ds.readNotes?.some((r) => r.key === 'firstRun') ? '' : 'no note that only the first run is kept'));
+  await fam('Touchstone .s1p', [{ name: 'f.s1p', bytes: text('! fft harness\n# Hz S RI R 50\n1e6 0.1 0.2\n2e6 0.3 0.4\n3e6 0.5 0.6\n') }], (ds) => (ds.defaultTimeCol === null ? '' : 'a frequency axis taken for time'));
+  const RTB = join(dirname(fileURLToPath(import.meta.url)), '..', 'plotter', 'fixtures', 'real', 'rtb2004');
+  await fam('RTB .BXM + .BIN (pair)', [{ name: 'WFMSS02.BIN', bytes: readFileSync(join(RTB, 'WFMSS02.BIN')) }, { name: 'WFMSS02.BXM', bytes: readFileSync(join(RTB, 'WFMSS02.BXM')) }]);
+  await fam('RTB .FXM + .FLT (pair)', [{ name: 'WFMSS01.FXM', bytes: readFileSync(join(RTB, 'WFMSS01.FXM')) }, { name: 'WFMSS01.FLT', bytes: readFileSync(join(RTB, 'WFMSS01.FLT')) }]);
+  const kb = keysightBinSet()[0];
+  await fam('Keysight .bin', [{ name: kb.name, bytes: keysightBinFile(kb) }]);
+  await fam('Tektronix .wfm', [{ name: 'scope.wfm', bytes: tekWfmBytes().bytes }]);
+  await fam('Tektronix .isf', [{ name: 'scope.isf', bytes: isfBytes().bytes }]);
+  await fam('LeCroy .trc', [{ name: 'scope.trc', bytes: lecroyBytes().bytes }]);
+  const iq = tekIqSet();
+  const tiq = iq.find((e) => e.kind === 'tiq');
+  await fam('Tektronix .tiq (I, Q)', [{ name: tiq.name, bytes: tiq.bytes }]);
+  const pair = iq.find((e) => e.kind !== 'tiq' && e.kind !== 'siq');
+  if (pair) await fam('Tektronix .siqh + .siqd (pair)', [{ name: 'p.siqd', bytes: pair.d }, { name: 'p.siqh', bytes: pair.h }]);
+  await guard('A-READ', 'whitespace, decimal comma', async () => {
     const vals = [1.5, -2.25, 3.125, 0.5];
-    const text = vals.map((v, i) => `${i} ${String(v).replace('.', ',')}`).join('\n') + '\n';
+    const body = vals.map((v, i) => `${i} ${String(v).replace('.', ',')}`).join('\n') + '\n';
     let got = [];
-    try { const ds = PARSE.parseTextDataset(text, 'x.txt', 'a'); got = Array.from(ds.data[ds.columns.length > 1 ? 1 : 0]); } catch (e) { got = [`threw ${e.message}`]; }
+    try { const ds = await OPEN.openFile(new File([body], 'x.txt'), 'a'); got = Array.from(ds.data[ds.defaultSigACol]); } catch (e) { got = [`threw ${e.message}`]; }
     const d = firstDiff(got, vals);
-    row({ budget: 'A-READ', fixture: 'whitespace, decimal comma', value: got.length, truth: vals.length, ok: d === '', xfail: 'E22', detail: d ? `"0 1,5" rows: ${d}` : 'read right' });
+    row({ budget: 'A-READ', fixture: 'whitespace, decimal comma', value: got.length, truth: vals.length, ok: d === '', detail: d ? `"0 1,5" rows: ${d}` : 'read right (E22; the plotter reads it with the delimiter and decimal comma given)' });
   });
-  await guard('A-READ', 'ltspice', () => {
-    const n = 64;
-    const t = Float64Array.from({ length: n }, (_, i) => i * 1e-6);
-    const v = Float64Array.from({ length: n }, (_, i) => Math.fround(Math.sin(i / 5)));
-    let got = [], err = '';
-    try { const ds = PARSE.parseSpiceRawDataset(ab(ltspiceRaw(t, v)), 'x.raw', 'a'); got = Array.from(ds.data[ds.defaultSigACol]); } catch (e) { err = e.message; }
-    const d = err ? `threw "${err}"` : firstDiff(got, Array.from(v));
-    row({ budget: 'A-READ', fixture: 'LTspice .raw (UTF-16)', value: got.length, truth: n, ok: d === '', xfail: 'E20', detail: d || 'read right' });
+  await guard('A-READ', 'line and column', async () => {
+    const body = 't,v\n' + Array.from({ length: 20 }, (_, i) => `${i},${i / 2}`).join('\n') + '\n20\n21,10.5\n';
+    let p = null;
+    try { await OPEN.openFile(new File([body], 'bad.csv'), 'a'); } catch (e) { p = OPEN.readProblem(e, 'bad.csv'); }
+    row({ budget: 'A-READ', fixture: 'bad line: line, column, fixes', value: p?.line ?? null, truth: 22, ok: p?.line === 22 && (p?.column ?? 0) >= 1 && !!p?.fixes.includes('skip-bad-lines'), detail: p ? `${p.key}, line ${p.line}, column ${p.column}, fixes ${p.fixes.join(', ')}` : 'read without an error (E23)' });
   });
-  row({ budget: 'A-READ', fixture: 'other plotter formats', ok: false, xfail: 'A3', detail: 'RTB pairs, Tek IQ, .npz, JSON, raw binary, stepped SPICE: the tool cannot open them until A3 routes every file through lib/waveforms (E25)' });
 
   // --- A-EXPORT -----------------------------------------------------------------------------------------------------
   await guard('A-EXPORT', 'results', () => {
@@ -257,5 +330,4 @@ async function densChecks() {
 
 // Today's expected failures here (measured in S1a), as in check-tone.mjs's XF.
 const XF_RESAMPLE = { aliases: '' };
-const XF_READ = {};
 const XF_SEC = { escapes: 'E47' };

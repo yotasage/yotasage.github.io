@@ -6,7 +6,7 @@
 |---|---|---|
 | Page | `pages/fft/main.tsx` (site `ToolHeader`, four workspaces), `components/Fft/FftTool.tsx` (about 30 `useState`s: data, setup, plot toggles, presets, handoff), `DataPanel`, `SetupPanel`, `PlotStage` (canvas, tabs, KPI strip, exports), `ResultsAndChecks`, `CoherentSetup`, `CompareWorkspace`, `TheoryWorkspace`, `WindowFigures`, `FftWait` | All state in one component; every change re-renders the workbench (P48) |
 | Settings | `lib/fft/state/settings.ts` | Setup type, `sanitizeSetup`, the `#s=` link (solid), saved presets in `localStorage` (not sanitised, E38), the `/simsetup/main` link |
-| Data | `lib/fft/data/parsers.ts` (own text, NPY, WAV, SPICE readers; the plotter's for scope formats), `timegrid.ts` (resampling), `presets.ts` (6 examples), `handoff.ts` (Send to FFT) | Text read whole (E24); LTspice broken (E20) |
+| Data | `lib/fft/data/open.ts` (A3: every file and paste through the plotter's readers in `lib/waveforms/`, pairs, errors with line and column), `signal.ts` (columns, defaults, the signal), `timegrid.ts` (resampling once per dataset and rate, anti-alias filter), `presets.ts` (6 examples), `handoff.ts` (Send to FFT) | Fixed in A3 (E20–E26) |
 | DSP | `lib/fft/dsp/fft.ts` (radix-2, Bluestein, CZT), `windows.ts`, `windowFacts.ts` (exact), `spectrum.ts` (scaling, Welch), `coherent.ts`, `coherentRecord.ts`, `progress.ts` | Two window-facts paths (E2); copies in the plotter (E44) |
 | Metrics | `lib/fft/metrics/analyze.ts` (`runAnalysis`, about 720 lines), `report.ts` (checks C1–C12), `windowView.ts`, `analysisPlan.ts` (cost model) | Wrong numbers E10–E17 |
 | Worker | `lib/fft/worker/dspWorker.ts`, `client.ts` | Holds the last 3 datasets; results cloned (E33); no cancel (E34); N < 8192 on the page (E35) |
