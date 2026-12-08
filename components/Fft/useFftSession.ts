@@ -1,0 +1,118 @@
+// FFT U1c-2c (P48): the page's start, out of FftTool. D21 (P25): the saved session back (its files from IndexedDB,
+// the examples made again), then a `#s=` link and the `?fs=&f0=&n=` bridge over it (one entry each, then off the
+// address: P51), then the autosave on with `flush` on `pagehide`; the analysis, opened files and sends wait for this.
+import { useEffect, useMemo, useState } from 'react';
+import type { ParsedDataset } from '../../lib/fft/types';
+import type { FftWorkspace } from '../../lib/fft/state/doc';
+import type { FftStore } from '../../lib/fft/state/store';
+import type { FftKv } from '../../lib/fft/state/storage';
+import { parseSimSetupQuery } from '../../lib/fft/state/settings';
+import { restoreSession, startAutosave, type Autosaver, type Restored, type SaveState } from '../../lib/fft/state/autosave';
+import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
+import { decodeLink } from '../../lib/fft/state/link';
+import { clearAddress, linkDoc, restoredDoc, restoredNote } from './session';
+import { createSignal } from './FftShell';
+import type { TFunc } from '../../lib/ui/i18n';
+
+export interface FftSessionDeps {
+  store: FftStore;
+  dataRef: { readonly current: Map<string, ParsedDataset> };
+  /** Re-renders after the samples map was changed in place (useFftData). */
+  bump: () => void;
+  /** The example a restored session falls back to when nothing of it is left. */
+  initialDs: ParsedDataset;
+  kv: () => { ready: Promise<FftKv | null> };
+  setStorageFull: (full: boolean) => void;
+  workspace: FftWorkspace;
+  onWorkspaceChange: (ws: FftWorkspace) => void;
+  t: TFunc;
+}
+
+/**
+ * `ready` (state) and `restored` (a promise resolved at the same moment) once the session, the link and the bridge
+ * are in; the notes on the restored session and the link; `saved`, the autosave's state for the status line (a signal
+ * read there without re-rendering the page). Also keeps the store's workspace in step with the page's tabs.
+ */
+export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageFull, workspace, onWorkspaceChange, t }: FftSessionDeps) {
+  const dispatch = store.dispatch;
+  const [sessionNote, setSessionNote] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const restored = useMemo(() => {
+    let done!: () => void;
+    const promise = new Promise<void>((r) => (done = r));
+    return { promise, done };
+  }, []);
+  const [saved] = useState(() => createSignal<SaveState | null>(null));
+
+  useEffect(() => {
+    let cancelled = false;
+    let saver: Autosaver | null = null;
+    const flush = () => saver?.flush();
+    const takeRestored = (r: Restored) => {
+      dispatch({ type: 'load', doc: restoredDoc(r, dataRef.current, initialDs), view: r.state.view, ui: r.state.ui });
+      bump();
+      setSessionNote(restoredNote(r, t));
+      if (r.state.ui.workspace !== 'analyzer') onWorkspaceChange(r.state.ui.workspace);
+    };
+    const takeLink = () => {
+      const link = decodeLink(window.location.hash);
+      const q = parseSimSetupQuery(window.location.search);
+      if (link) {
+        const { doc, note } = linkDoc(store.getState().history.present, link, dataRef.current, t);
+        dispatch({ type: 'apply', doc, label: { key: 'fft.undo.link' } });
+        bump();
+        setLinkNote(note);
+      }
+      if (q.fs || q.f0 || q.n) {
+        const cur = store.getState().history.present.setup;
+        dispatch({
+          type: 'setup',
+          patch: { fs: q.fs ?? undefined, f0Hint: q.f0 ?? undefined, n: q.n ? Math.min(cur.n, Math.max(16, Math.round(q.n))) : undefined },
+        });
+      }
+      if (link || q.fs || q.f0 || q.n) clearAddress();
+    };
+    void (async () => {
+      try {
+        let has = false;
+        try {
+          has = !!window.localStorage.getItem(FFT_STORAGE_KEYS.session);
+        } catch {
+          /* storage blocked: nothing to restore */
+        }
+        if (has) {
+          const r = await restoreSession(window.localStorage, await kv().ready);
+          if (!cancelled && r.ok === true) takeRestored(r.restored);
+        }
+      } catch {
+        /* a session that cannot be read is left alone; the page starts fresh */
+      }
+      if (cancelled) return;
+      takeLink();
+      try {
+        saver = startAutosave(store, { storage: window.localStorage, onError: (why) => why === 'quota' && setStorageFull(true), onState: saved.set });
+      } catch {
+        saver = null;
+      }
+      window.addEventListener('pagehide', flush);
+      setReady(true);
+      restored.done();
+      kv(); // opened now, so a file opened later is copied into it at once
+    })();
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pagehide', flush);
+      saver?.flush();
+      saver?.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The workspace is the page's (ToolHeader's tabs); the store keeps it for the session.
+  useEffect(() => {
+    dispatch({ type: 'ui', patch: { workspace } });
+  }, [dispatch, workspace]);
+
+  return { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote };
+}

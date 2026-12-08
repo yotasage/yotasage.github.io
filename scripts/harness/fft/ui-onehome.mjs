@@ -1,0 +1,255 @@
+// Area `onehome` of `npm run ui` (U1c-2c, after the plotter's ui-onehome.mjs; milestones.md U1c "Done when": every
+// setting reachable, every setting and metric in one place). The Analyzer at 1440×900 with both panels and the dock
+// open and every setup section expanded is walked: each plot view, the Show and Export menus, each dock tab, Paste
+// data, and the settings that ask for more fields (Welch, CZT, the windows with a parameter, single-ended, a record that
+// needs resampling), each undone after. Every visible control in the shell is listed by test id, element id or
+// accessible name with its place (title bar, toolbar, a menu, a setup section, Results, the dock, the status line), and
+// every metric shown (the Results rows, the cycles in the coherence line and the status summary, HD2/HD3 in the
+// Harmonics table, ENBW in the conditions line and the Window figures). A control or a metric in two places is a
+// duplicate: the known ones are XFAIL rows naming their finding (P1, P2, P59; U4 gives each its one home), any other
+// is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
+// header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
+// presets are also counted over the Examples and Compare workspaces (P3; U1c-3 merges them).
+import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
+
+const A = 'onehome';
+const VIEW = { width: 1440, height: 900 };
+const VIEWS = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
+const DOCK_TABS = ['harmonics', 'spurs', 'window'];
+/** Settings that ask for more fields: [list, value, what it shows]. Each is undone after. */
+const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['fft-window', 'kaiser', 'Kaiser'], ['fft-window', 'chebyshev', 'Chebyshev'],
+  ['fft-window', 'gaussian', 'Gaussian'], ['fft-window', 'tukey', 'Tukey'], ['fft-sig-mode', 'single', 'single-ended']];
+
+/**
+ * Known duplicates, each with its finding and the step that fixes it (docs/fft/findings-page.md). `keys` are the
+ * inventory's keys of one setting or metric; together they must be in one place.
+ */
+const KNOWN = [
+  { kind: 'control', finding: 'P2', name: 'the coherence entry points: "Coherent setup…" by N, the f₀ row\'s coherence line, "Snap to integer cycles", the Simulation setup link',
+    keys: ['fft-open-coherent', 'fft-coherence-badge', 'button "Snap to integer cycles"', 'link /simsetup/main'] },
+  ...[['M-SNDR', 'SNDR / SINAD'], ['M-ENOB', 'ENOB'], ['M-SFDR', 'SFDR'], ['M-THD', 'THD'], ['M-SNR', 'SNR'], ['M-FUND', 'f₀']].map(([k, n]) => (
+    { kind: 'metric', finding: 'P1', name: `${n}: the headline row and the full list`, keys: [k] })),
+  { kind: 'metric', finding: 'P59', name: 'the cycles in the record M: the f₀ row\'s coherence line, the Cycles row, the status line\'s summary', keys: ['M-CYCLES'] },
+  { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: their row in the full list and the dock\'s Harmonics table', keys: ['M-HD2'] },
+  { kind: 'metric', finding: 'P59', name: 'ENBW: the conditions line under Results and the dock\'s Window figures', keys: ['ENBW'] },
+];
+
+/** In the page: every visible control inside the shell as [key, place]. */
+function controlsInPage() {
+  const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
+    'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot' };
+  const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const shell = document.querySelector('[data-testid=fft-shell]');
+  const out = [];
+  for (const e of shell.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=tab], [role=combobox], [role=switch], [role=checkbox], [role=slider], [role=radio]')) {
+    if (e.closest('[role=listbox]') || e.type === 'file' || !vis(e)) continue; // a list's options; the file input is opened by its drop zone
+    let key = e.dataset.testid || e.id || '';
+    if (key === 'fft-dataset-name') key += ` "${e.title}"`;
+    if (!key) {
+      const name = txt(e.getAttribute('aria-label')) || txt(e.labels?.[0]?.textContent) || txt(e.textContent) || e.title || e.placeholder || '';
+      if (/^(Smaller|Larger)$/.test(name)) {
+        let p = e.parentElement;
+        while (p && !p.querySelector('input')) p = p.parentElement;
+        key = `${p?.querySelector('input')?.id || '?'} ${name}`;
+      } else if (e.tagName === 'A') key = `link ${new URL(e.href).pathname}`;
+      else key = `${e.getAttribute('role') || e.tagName.toLowerCase()} "${name.slice(0, 60)}"`;
+    }
+    let place = 'Page';
+    for (let p = e; p && p !== document.body; p = p.parentElement) {
+      const id = p.dataset?.testid;
+      if (!id) continue;
+      if (id.startsWith('fft-setup-section-')) { place = `Setup: ${id.slice(18)}`; break; }
+      if (PLACES[id]) { place = PLACES[id]; break; }
+    }
+    out.push([key, place]);
+  }
+  return out;
+}
+
+/** In the page: every metric shown as [key, place]. */
+function metricsInPage() {
+  const vis = (e) => e && e.getClientRects().length > 0;
+  const q = (s) => document.querySelector(`[data-testid=${s}]`);
+  const out = [];
+  for (const r of document.querySelectorAll('[data-testid=fft-result-row]')) {
+    if (!vis(r)) continue;
+    const m = r.dataset.metric;
+    out.push([m === 'head-f0' ? 'M-FUND' : m.replace(/^head-/, ''), m.startsWith('head-') ? 'Results: headline' : 'Results: full list']);
+  }
+  if (vis(q('fft-coherence-badge'))) out.push(['M-CYCLES', 'Results: f₀ row']);
+  if (vis(q('fft-status-summary')) && /M\s*=\s*\d/.test(q('fft-status-summary').textContent)) out.push(['M-CYCLES', 'Status line']);
+  const harm = q('fft-harmonics-table');
+  if (vis(harm) && [...harm.querySelectorAll('tbody tr')].some((tr) => /^H[23]$/.test(tr.cells[0]?.textContent.trim()))) out.push(['M-HD2', 'Dock: Harmonics table']);
+  if (vis(q('fft-conditions')) && /ENBW/.test(q('fft-conditions').textContent)) out.push(['ENBW', 'Results: conditions']);
+  for (const f of document.querySelectorAll('[data-testid=fft-window-figures] [data-fig]')) if (vis(f)) out.push([f.dataset.fig === 'enbw' ? 'ENBW' : `window ${f.dataset.fig}`, 'Dock: Window figures']);
+  return out;
+}
+
+/** Adds a state's [key, place] pairs to `inv` (key → its places, and the most copies of it at once in one place). */
+function add(inv, pairs) {
+  const here = new Map(); // key → place → copies in this state
+  for (const [k, p] of pairs) {
+    const e = inv.get(k) ?? { places: new Set(), most: 0 };
+    e.places.add(p);
+    inv.set(k, e);
+    const at = here.get(k) ?? new Map();
+    at.set(p, (at.get(p) ?? 0) + 1);
+    here.set(k, at);
+  }
+  for (const [k, at] of here) inv.get(k).most = Math.max(inv.get(k).most, ...at.values());
+}
+/** How many homes `e` has: its places, plus the extra copies shown at once in one place. */
+const homes = (e) => (e ? e.places.size + Math.max(0, e.most - 1) : 0);
+
+const isOpen = (page, sel) => page.evaluate((s) => document.querySelector('[data-testid=fft-shell]').hasAttribute(s), sel);
+async function expandSections(page) {
+  for (const b of await page.locator('[data-testid^=fft-setup-toggle-][aria-expanded=false]').all()) await b.click();
+}
+async function closeMenus(page) {
+  await page.keyboard.press('Escape');
+  await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid$=-menu-panel]')), 2000);
+}
+async function undo(page) {
+  await page.locator('[data-testid=fft-undo]').click();
+  await idle(page);
+}
+
+/** The walk: the inventory of controls (with the state each was first seen in) and of metrics. */
+async function walk(page) {
+  const controls = new Map();
+  const metrics = new Map();
+  const seen = new Map(); // key → the state it was first seen in
+  const take = async (state) => {
+    const c = await page.evaluate(controlsInPage);
+    for (const [k] of c) if (!seen.has(k)) seen.set(k, state);
+    add(controls, c);
+    add(metrics, await page.evaluate(metricsInPage));
+  };
+  if (!(await isOpen(page, 'data-dock-open'))) await page.locator('[data-testid=fft-toggle-dock]').click();
+  await expandSections(page);
+  await page.getByRole('button', { name: 'Paste data', exact: true }).click();
+  for (const v of VIEWS) {
+    await page.locator(`[data-testid=fft-plot-tab-${v}]`).click();
+    await page.waitForTimeout(150);
+    await take(`view ${v}`);
+    for (const m of v === 'spectrum' ? ['fft-show-menu', 'fft-export-menu'] : ['fft-export-menu']) {
+      await openMenu(page, m);
+      await take(`view ${v}, ${m}`);
+      await closeMenus(page);
+    }
+  }
+  await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
+  for (const d of DOCK_TABS) {
+    await page.locator(`[data-testid=fft-dock-tab-${d}]`).click();
+    await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, d), 3000);
+    await take(`dock ${d}`);
+  }
+  for (const [id, value, what] of CONDITIONS) {
+    await pick(page, id, value);
+    await idle(page);
+    await take(`condition ${what}`);
+    await undo(page);
+  }
+  // A record on a non-uniform time grid asks for the resampling method.
+  await page.getByRole('button', { name: 'SPICE Var-Step', exact: true }).click();
+  await idle(page);
+  await take('condition SPICE record');
+  await undo(page);
+  return { controls, metrics, seen };
+}
+
+/** On a first visit: each control the walk found visible at once, or after one opening click; a setting's fields when it is chosen. */
+async function reach(page, controls, seen) {
+  const keysNow = async () => new Set((await page.evaluate(controlsInPage)).map(([k]) => k));
+  const want = new Set(controls.keys());
+  const how = new Map();
+  for (const k of await keysNow()) if (want.has(k)) how.set(k, 'at once');
+  const openers = [];
+  for (const id of await page.evaluate(() => [...document.querySelectorAll('[data-testid^=fft-setup-toggle-][aria-expanded=false]')].map((b) => b.dataset.testid))) {
+    openers.push([id, (p) => p.locator(`[data-testid=${id}]`).click(), (p) => p.locator(`[data-testid=${id}]`).click()]);
+  }
+  openers.push(['fft-show-menu', (p) => openMenu(p, 'fft-show-menu'), closeMenus], ['fft-export-menu', (p) => openMenu(p, 'fft-export-menu'), closeMenus]);
+  openers.push(['fft-toggle-dock', (p) => p.locator('[data-testid=fft-toggle-dock]').click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
+  // Paste data sits in Datasets: open that section first if it is closed (its header is then the opening click).
+  openers.push(['Paste data', async (p) => { await expandSections(p); await p.getByRole('button', { name: 'Paste data', exact: true }).click(); }, (p) => p.getByRole('button', { name: 'Paste data', exact: true }).click()]);
+  for (const v of VIEWS.slice(1)) openers.push([`fft-plot-tab-${v}`, (p) => p.locator(`[data-testid=fft-plot-tab-${v}]`).click(), (p) => p.locator('[data-testid=fft-plot-tab-spectrum]').click()]);
+  for (const [name, open, close] of openers) {
+    await open(page);
+    await page.waitForTimeout(150);
+    for (const k of await keysNow()) if (want.has(k) && !how.has(k)) how.set(k, name);
+    await close(page);
+  }
+  // A setting's own fields: they appear when it is chosen (no click more).
+  await expandSections(page);
+  for (const [id, value, what] of CONDITIONS) {
+    await pick(page, id, value);
+    await idle(page);
+    for (const k of await keysNow()) if (want.has(k) && !how.has(k)) how.set(k, `choosing ${what}`);
+    await undo(page);
+  }
+  await page.getByRole('button', { name: 'SPICE Var-Step', exact: true }).click();
+  await idle(page);
+  for (const k of await keysNow()) if (want.has(k) && !how.has(k)) how.set(k, 'opening a non-uniform record');
+  // The Paste data box and the second dataset's own buttons are reached by their own clicks above; the dataset list's
+  // entries follow the files open.
+  const missing = [...want].filter((k) => !how.has(k) && !/^fft-dataset-name |^input "Compare |^button "Remove /.test(k));
+  return { how, missing };
+}
+
+export async function runOneHome(browser, base) {
+  // 1. The inventory.
+  let { context, page } = await openArea(browser, base, A, { viewport: VIEW });
+  let inv;
+  try {
+    inv = await walk(page);
+  } finally {
+    await closeArea(A, context, page);
+  }
+  const { controls, metrics, seen } = inv;
+  const places = (m) => [...m.values()].reduce((a, e) => { for (const p of e.places) a[p] = (a[p] ?? 0) + 1; return a; }, {});
+  note(A, 'controls listed by place', Object.entries(places(controls)).map(([p, n]) => `${p} ${n}`).join(', ') + ` (${controls.size} controls)`);
+  note(A, 'metrics listed by place', Object.entries(places(metrics)).map(([p, n]) => `${p} ${n}`).join(', ') + ` (${metrics.size} metrics)`);
+
+  const known = new Set();
+  for (const g of KNOWN) {
+    const inv2 = g.kind === 'control' ? controls : metrics;
+    const where = g.keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
+    g.keys.forEach((k) => known.add(`${g.kind} ${k}`));
+    const count = g.keys.reduce((n, k) => n + homes(inv2.get(k)), 0);
+    check(A, `one place: ${g.name}`, count === 1, where.join('; ') || 'not found', g.finding);
+  }
+  const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
+  const tc = twice(controls, 'control');
+  check(A, `every other control in one place (${controls.size} listed over the views, menus, dock tabs and settings)`, tc.length === 0, tc.join('; ') || 'none twice');
+  const tm = twice(metrics, 'metric');
+  check(A, `every other metric in one place (${metrics.size} listed)`, tm.length === 0, tm.join('; ') || 'none twice');
+
+  // 2. Every control reachable on a first visit.
+  ({ context, page } = await openArea(browser, base, A, { viewport: VIEW }));
+  try {
+    const { how, missing } = await reach(page, controls, seen);
+    const by = {};
+    for (const v of how.values()) by[v] = (by[v] ?? 0) + 1;
+    check(A, 'every setting reachable on a first visit: visible at once or after one opening click (a section, a menu, the dock, Paste data, a view)',
+      missing.length === 0, missing.length ? `not reached: ${missing.map((k) => `${k} (seen in ${seen.get(k)})`).join('; ')}` : Object.entries(by).map(([w, n]) => `${w} ${n}`).join(', '));
+
+    // 3. The presets over the workspaces (P3: the Datasets section, Examples, Compare's "+" chips).
+    const label = 'SPICE Var-Step';
+    const count = async () => page.evaluate((l) => [...document.querySelectorAll('button, [role=button]')].filter((b) => b.getClientRects().length && b.textContent.replace(/^\+\s*/, '').includes(l)).length, label);
+    let n = 0;
+    const where = [];
+    for (const ws of ['Analyzer', 'Examples', 'Compare']) {
+      await page.locator('[data-testid=fft-title-bar]').getByRole('tab', { name: ws, exact: true }).click();
+      await page.waitForTimeout(400);
+      if (ws === 'Analyzer') await expandSections(page);
+      const c = await waitFor(page, count, 5000);
+      if (c) where.push(`${ws} ×${c}`);
+      n += c || 0;
+    }
+    check(A, `one place: the example records (${label} as the sample)`, n === 1, where.join(', '), 'P3');
+  } finally {
+    await closeArea(A, context, page);
+  }
+}

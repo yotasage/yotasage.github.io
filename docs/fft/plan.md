@@ -13,7 +13,7 @@ it) or **Proposed** (waits for the owner or for a step's research); all are in [
 a label: **Verified** (read in the code on 2026-12-07 at `b2d0858`, with `file:line`), **Measured** (run in Node, Python
 or Edge on 2026-12-07 by a reviewer, with the numbers), **Suspected** (seen but not confirmed; S0 settles it),
 **General knowledge** (confirm in the named step before relying on it). Every finding is in [findings.md](findings.md)
-(engine, E1–E45) and [findings-page.md](findings-page.md) (page, P1–P58) with the step that fixes it.
+(engine, E1–E45) and [findings-page.md](findings-page.md) (page, P1–P59) with the step that fixes it.
 
 ## Goal
 
@@ -120,7 +120,7 @@ Details and each step's "Done when" are in [milestones.md](milestones.md).
 | U1c-1 | Studio shell and shared tokens (page) | **Done** ([notes-U1c-1.md](notes-U1c-1.md)): `styles/StudioTokens.module.css` (`.studioRoot`, the plotter's `--pl-*` moved, `PlotterTokens.module.css` a `composes` shim; `check-tokens.mjs` holds `Plotter*`, `Inl*`, `Fft*`, every FFT style converted), `FftShell.tsx` (title bar, toolbar row, Data & Setup \| plot \| Results with the plotter's splitters, dock with Harmonics and Spurs, status line with the summary, readout, wait, received note and saved state; `ys.fft.layout.v1`), the plot fills the stage (P10: 39 → 46 % with both panels open, 80 % closed); area `shell` in `npm run ui` |
 | U1c-2a | Data & Setup panel (page) | **Done** ([notes-U1c-2a.md](notes-U1c-2a.md)): seven collapsible sections (`ys.fft.setup.v1`) with label-left fields and `PlSelect`, Conventions in words (P6), `components/Fft/setup/` reading the store (P49, P50), left pane 240 px (plot 46 → 49 % with both panels open); area `setup` in `npm run ui` |
 | U1c-2b | Results list, dock tabs, one-row toolbar (page); done when the plot takes ≥ 60 % with both panels open | **Done** ([notes-U1c-2b.md](notes-U1c-2b.md)): Results one list of rows at 200 px (`ResultsList.tsx`), the dock's tabs Harmonics table, Spurs, Window figures (`dock.tsx`, `ys.fft.dock.v1`, the closed dock's tabs on the status line; the Window view's figure strip moved there), the toolbar one row at ≥ 1280 px (`PlotToolbar.tsx`, "Show ▾" and "Export ▾" in `ToolbarMenu.tsx`), the plot edge to edge (P10: 49 → 60.9 % with both panels open, 88 % closed); area `dock` in `npm run ui` |
-| U1c-2c | FftTool split into the store's consumers (P48, each file ≤ about 15 kB) and the inventory check (`ui-onehome.mjs`-style) (page) | Not started |
+| U1c-2c | FftTool split into the store's consumers (P48, each file ≤ about 15 kB) and the inventory check (`ui-onehome.mjs`-style) (page) | **Done** ([notes-U1c-2c.md](notes-U1c-2c.md)): FftTool 34.3 → 9.4 kB, its parts in `useFftData`, `useFftSession`, `useFftOpen`, `useFftReceive`, `useSavedSetups`, `useCoherent` and `useFftAnalysis` (`AnalysisRunner`), no visible change and fewer renders per setting; area `onehome` of `npm run ui` (141 controls and 25 metrics listed, every setting reachable with at most one opening click, the duplicates XFAIL with P1, P2, P3 and the new P59); `npm run ui` whole PASS 109, FAIL 0, XFAIL 13 |
 | U1c-3 | Merged workspaces (D22): Compare in the dock (P45), Examples on the start screen, Theory as a panel; shots in all themes (page) | Not started |
 | U2a | The spectrum on the plotter's renderer: an FFT figure builder for the scene, ticks, themes, peak-preserving reduction (engine) | Not started |
 | U2b | Zoom, pan, fit, zoom history, modifier wheel, hover outside React, zoom around the tone (page) | Not started |
@@ -181,7 +181,7 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 
 - [decisions.md](decisions.md): every decision with its status and reason (D1 and on).
 - [findings.md](findings.md): the engine's findings (E1–E45), labelled, with the step that fixes each.
-- [findings-page.md](findings-page.md): the page's findings (P1–P58), labelled, with the step that fixes each.
+- [findings-page.md](findings-page.md): the page's findings (P1–P59), labelled, with the step that fixes each.
 - [accuracy.md](accuracy.md): what "right" means for every number, the references, the signals with known answers and
   the accuracy budgets (A-…).
 - [performance.md](performance.md): budgets (B-…), fixtures, how they are measured.

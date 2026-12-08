@@ -193,7 +193,7 @@ the four workspaces merged (D22); Compare's empty half gone (P45). Split in thre
   Cursors is U3's) with the closed dock's tabs on the status line and the tab kept in `ys.fft.dock.v1`, the toolbar in
   one row at ≥ 1280 px (segmented views, compact `PlSelect`s, "Show ▾" and "Export ▾" menus); area `dock` of
   `npm run ui`. Done when: the plot takes ≥ 60 % of 1440×900 with both panels open (60.9 %; was 49 % after U1c-2a).
-- **U1c-2c: FftTool split and inventory**: `FftTool.tsx` (34 kB) split into the store's consumers (P48): the samples'
+- **U1c-2c: FftTool split and inventory** (done, [notes-U1c-2c.md](notes-U1c-2c.md)): `FftTool.tsx` (34 kB) split into the store's consumers (P48): the samples'
   `dataRef`, the analysis, opening files, Snap and Coherent setup into hooks or consumers of the store, each file at
   most about 15 kB; the inventory check (`ui-onehome.mjs`-style, as the plotter's U2a): every setting and every metric
   found in exactly one place on the page (today the headline figures are also in the full list: P1, U4's). Done when:

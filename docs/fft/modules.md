@@ -58,7 +58,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   column), the line error and its fix, binary families (LTspice names, .npy, JSON, a VCD refused), pairing, resampling
   (anti-alias −60 dBc, the cap, the cache, C15).
 - [data/receivePage.ts](../../lib/fft/data/receivePage.ts) (0.7, P2): what the page needs to receive a send itself,
-  re-exported as one module FftTool loads with `await import` when a send is there.
+  re-exported as one module the page (`components/Fft/useFftReceive.ts` since U1c-2c) loads with `await import` when a send is there.
 - [data/handoff.ts](../../lib/fft/data/handoff.ts) (6.3): the receiving end of Send to FFT: `datasetFromHandoff(p,
   scans)` (one column per trace, named after the trace(s) and range; a pair opens as `diff` with A = P, B = N;
   dataset `handoff-<sendId>`, "(from Plotter)", no time column), `datasetBytes`, `keepReceived(list, add, replace,
@@ -268,7 +268,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 
 ## components/Fft/, styles and words — the page
 
-In [modules-page.md](modules-page.md) (split out in U1c-1 when this file passed 40 kB): FftTool, FftShell, the title
+In [modules-page.md](modules-page.md) (split out in U1c-1 when this file passed 40 kB): FftTool and its hooks (U1c-2c), FftShell, the title
 bar, the panels, PlotStage, the dialogs, the waits, the FFT styles (on `styles/StudioTokens.module.css`) and the
 words.
 

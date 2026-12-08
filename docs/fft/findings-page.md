@@ -1,4 +1,4 @@
-# FFT tool: findings register, page (P1–P58)
+# FFT tool: findings register, page (P1–P59)
 
 Every problem found on the page (`pages/fft/main.tsx`, `components/Fft/`, `styles/Fft*.module.css`, the words) by the
 page review of 2026-12-07 ([research.md](research.md) §3). The engine's findings are in [findings.md](findings.md).
@@ -101,8 +101,8 @@ folder only; S2 makes the matrix in the repo's harness.
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified; **Fixed (U1b)**: the document lives in the store; the plot choices are read only by `PlotSlot`/`CompareSlot` (components/Fft/slots.tsx), the panels' open state by `usePanel`, the undo labels by `UndoRedo`; FftTool reads setup, signal and datasets (the split into consumers is U1c) | `FftTool.tsx:89-118, 560-588` | U1b |
-| P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified; **SetupPanel fixed (U1c-2a)**: split by section into `components/Fft/setup/` (largest 8.1 kB); `DataPanel.tsx` folded in; CoherentSetup and PlotStage remain | `wc -c` | U1c, U2b, U6 |
+| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified; **Fixed (U1b)**: the document lives in the store; the plot choices are read only by `PlotSlot`/`CompareSlot` (components/Fft/slots.tsx), the panels' open state by `usePanel`, the undo labels by `UndoRedo`; FftTool reads setup, signal and datasets (the split into consumers is U1c); **Fixed (U1c-2c)**: FftTool (9.4 kB) composes the store's consumers: `useFftData` (the samples), `useFftSession` (the start), `useFftOpen`, `useFftReceive`, `useSavedSetups`, `useCoherent` with `CoherentOverlay`, and `AnalysisRunner` (the one reader of the setup and signal that starts the worker's jobs), each ≤ 7.3 kB; it reads only the datasets and the signal's kind, so a setting renders it 2 times instead of 3 (Results 2 instead of 3) | `FftTool.tsx:89-118, 560-588` | U1b |
+| P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified; **SetupPanel fixed (U1c-2a)**: split by section into `components/Fft/setup/` (largest 8.1 kB); `DataPanel.tsx` folded in; CoherentSetup and PlotStage remain; **FftTool fixed (U1c-2c)**: 34.3 → 9.4 kB, its parts in seven files of at most 7.3 kB | `wc -c` | U1c, U2b, U6 |
 | P50 | Inline styles and one-off sizes, native `<select>`s instead of shared controls | Verified; **Data & Setup fixed (U1c-2a)**: no inline style, every list the plotter's `PlSelect`, fields at `--pl-ctrl-h` on `--pl-*` tokens, each section reads the store itself instead of a prop chain; PlotStage and Compare remain | `SetupPanel.tsx:89, 130`; `PlotStage.tsx:289-320`; `CompareWorkspace.tsx:98` | U4 |
 | P51 | `TheoryWorkspace` builds a new `Bibliography` on every render; `CompareWorkspace` lays the plot out again on every render; the hash is written by `replaceState` but read only on mount | Verified; the hash **Fixed (U1b)**: "Copy settings link" only copies (v2), a `#s=` link is read once on load as one undo entry and then taken off the address; the Theory and Compare re-renders remain (X2) | `TheoryWorkspace.tsx:14`; `CompareWorkspace.tsx:69-81`; `FftTool.tsx:413` | U1a, X2 |
 
@@ -119,6 +119,7 @@ Pictures in `scripts/harness/fft/out/shots/S2/` (`npm run shots`, production bui
 | P56 | At 1024×768 the page is one column (under 1040 px), so the plot starts about 1300 px down, below the first screen; P34 is the same at 390 | Measured | `*-1024-*.png` (page 3010 px tall on arrival) | U1c |
 | P57 | Compare draws datasets of 100 MS/s, 48 kS/s and the SPICE preset's rate on one linear 0–50 MHz axis: the 48 kHz audio spectrum is squeezed into the first pixel and cannot be seen, the SPICE one into the first 5 % | Measured | `compare-3-1440-dark.png` | N2 |
 | P58 | The Window tab's Response at 390 px: the title wraps over two lines and the "−3 dB" label at the top runs into the legend | Measured | `window-response-390-light.png` | U2a |
+| P59 | Metrics shown in two or three places besides P1's headline rows: the cycles in the record M (the f₀ row's coherence line, the "Cycles in record" row, the status line's summary), HD2 and HD3 (their row in the full list and the dock's Harmonics table), ENBW (the conditions line under Results at 3 decimals and the dock's Window figures at 2) | Measured (U1c-2c's inventory, area `onehome`) | `ResultsList.tsx`, `ResultsAndChecks.tsx` (conditions), `DockTables.tsx`, `WindowFigures.tsx`, `lib/fft/layout.ts` `analysisSummary` | U4 |
 
 ## Facts the steps need (page)
 

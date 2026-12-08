@@ -5,21 +5,41 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 
 ## components/Fft/ — the page (React)
 
-- [FftTool.tsx](../../components/Fft/FftTool.tsx) (36.4, U1b; U1c-1 renders FftShell with its regions, the autosave's
-  `onState` into a `Signal` the status line reads, the summary from `lib/fft/layout.ts`): the store's page: `FftWorkspaceId`, `FftToolProps`,
-  default `FftTool` (U1c-2a: the left region is `setup/SetupPanel`; the setup, signal, chip, remove and compare
-  callbacks moved into its sections). One store (`createFftStore`, the 12-bit example open); reads setup, signal, datasets and the fs/N
-  chips; keeps the samples by id (`dataRef`) while `referencedDatasetIds` holds them (else `dropDataset`). Every edit is
-  an action: `openDataset` (files, paste, examples, sends with the budget's `drop`), `selectDataset`, `removeDataset`
-  (the last stays), `compare`, `setup` (only the changed fields: D18's `owned`), `signal`, `followBack`, Snap
-  (`fft.undo.snap`), a saved setup (`apply`, `fft.undo.preset`), Coherent setup a gesture (Done commits, Cancel
-  cancels). On mount: `restoreSession` (session note, workspace), the link and the `?fs=&f0=&n=` bridge (one entry, then
-  off the address: P51), `startAutosave` with `flush` on `pagehide`; the analysis waits for that (`data-analysing` 1).
-  The analysis through `runAnalysisAsync`, the worker-lost notice (`fft-worker-lost`: a `load` without the lost files),
-  the plotter handoff (after the restore), Compare's panels `compare:<id>`, notes `fft-session-note`, `fft-link-note`,
-  `fft-not-kept`, `fft-storage-full`. The shell `fft-shell` carries `data-active`, `data-n`, `data-df`, `data-ms`,
-  `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`, `data-sends` (the
-  plotter's sendfft and realfiles areas read them).
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (9.4, U1b; U1c-1 renders FftShell; U1c-2c split it, P48): the store's
+  page as a thin composition: `FftWorkspaceId`, `FftToolProps`, default `FftTool`. One store (`createFftStore`, the
+  12-bit example open); reads only the datasets (through `useFftData`) and the signal's kind; holds the result and
+  `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
+  shell: the notes (`fft-session-note`, `fft-link-note`, `fft-not-kept`, `fft-storage-full`, the worker-lost notice),
+  the overlays (`CoherentOverlay`, the wait bar), the regions (SetupPanel, PlotSlot or `fft-first`, ResultsAndChecks)
+  and the Compare, Examples and Theory pages. The shell `fft-shell` carries `data-active`, `data-n`, `data-df`,
+  `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`, `data-sends`
+  (the plotter's sendfft and realfiles areas read them). Hooks are called in the order the effects ran before the split.
+- [useFftData.ts](../../components/Fft/useFftData.ts) (4.4, U1c-2c): `useFftData(store, initialDs)`: the samples by id
+  (`dataRef`; the store holds metadata only) kept while `referencedDatasetIds` holds them (else `dropDataset`), `keep`,
+  `bump`, `listNow`, the listed `datasets`, `activeDs`, `compareIds`; reads only the datasets slice.
+  `useWorkerLost(store, listNow, keep)`: the worker-lost notice (`lost`) and the `load` without the lost files (E37, P1b).
+- [useFftSession.ts](../../components/Fft/useFftSession.ts) (5.3, U1c-2c): `useFftSession(deps)`: on mount
+  `restoreSession` (session note, workspace), the `#s=` link and the `?fs=&f0=&n=` bridge (one entry, then off the
+  address: P51), `startAutosave` with `flush` on `pagehide`; gives `ready`, `restored` (the promise files and sends wait
+  for), `saved` (the status line's signal) and the two notes; keeps the store's workspace in step with the page's tabs.
+- [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t)`: the saved
+  setups (`fft:presets`, read after mount), Copy settings link (copied only, P51), save, load (`apply`,
+  `fft.undo.preset`, the E38 note) and delete.
+- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (6.7, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
+  (A3, P23), files through the readers in the worker with their wait and Cancel, pasted text, the built-in examples,
+  choosing a dataset and an example added to Compare; each one undo entry (`openDataset`, `selectDataset`, `apply`).
+- [useFftReceive.ts](../../components/Fft/useFftReceive.ts) (7.2, U1c-2c): `useFftReceive(deps)`: the plotter's sends
+  (the stored send under `?handoff=`, then the channel; in the worker, or on the page without one or once it stopped),
+  the receive wait, the byte budget's `drop` in the same entry; gives `received` (the status line's note) and `sends`.
+- [useFftAnalysis.tsx](../../components/Fft/useFftAnalysis.tsx) (5.4, U1c-2c): `AnalysisRunner` (memo, draws nothing):
+  the one reader of the setup and signal that starts the worker's jobs (`runAnalysisAsync` on panel `main` with the
+  plot's hint, the analysis wait, newest request wins), so a setting renders it rather than the page;
+  `useCompareResults(workspace, datasets, compareIds, activeId, result)`: Compare's other datasets analysed with their
+  own defaults on their panels `compare:<id>` while Compare is open.
+- [useCoherent.tsx](../../components/Fft/useCoherent.tsx) (3.5, U1c-2c): `useCoherent(store, result, activeDs)`: Snap
+  (`fft.undo.snap`), Coherent setup as a gesture (`begin` on open, Done `commit`, Cancel `cancel`), `useUndoKeys` and
+  `useSliderGestures` (blocked while it is open; `onPointerDownCapture` for the shell); `CoherentOverlay`: the lazy
+  CoherentSetup with the setup and signal read from the store.
 - [FftShell.tsx](../../components/Fft/FftShell.tsx) (10.6, U1c-1, design.md §3): the studio shell on the plotter's
   `useShellLayout(panels, FFT_SHELL)`: `fft-shell` (the analysis `data-*` FftTool passes as `data`, plus `data-mode`
   wide/medium/narrow/phone, `data-workspace`, `data-left-open`, `data-right-open`, `data-dock-open`), FftTitleBar, the
