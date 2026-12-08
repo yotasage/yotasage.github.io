@@ -157,11 +157,21 @@ thumbnails load on first use (the plotter's P5 and the site's P5b).
 
 The store of architecture.md §5 with labelled undo (D20) and gestures, the autosave (D21) with the plotter's storage
 pattern, old presets read once (E38), the link carrying everything but the samples (groundwork for X2). Unit tests as
-the plotter's B2: any sequence of commits then as many undos returns the first state.
+the plotter's B2: any sequence of commits then as many undos returns the first state. Framework-free (a reducer and
+selectors with a tiny React binding); no page change.
 
-**Done when:** the property tests pass; a reload restores the session (`ui` check); `npm run verify`.
+**Done when:** the property tests pass; autosave round trips (save, restore) pass in Node against a fake IndexedDB or
+the store's own serialiser; `npm run verify`.
 
-### U1b: Studio shell (page)
+### U1b: The store on the page (page)
+
+`FftTool.tsx`'s state moves into the store (P48); Undo and Redo buttons with their labels in the tooltips,
+Ctrl+Z / Ctrl+Shift+Z (the full key table is X2's); autosave on and the session restored on reload (P25, P26).
+
+**Done when:** the `today` area's P25 and a new undo check (change the window, Undo, it is back; one entry per commit)
+pass; `npm run ui` whole has no FAIL; `npm run verify`.
+
+### U1c: Studio shell (page)
 
 The shell of design.md §3 with the shared tokens (moved from the plotter, its checks green), Data & Setup and Results
 panels with splitters, the dock, the status line, breakpoints; `FftTool.tsx` split into the store's consumers (P48);

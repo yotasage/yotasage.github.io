@@ -18,7 +18,7 @@ folder only; S2 makes the matrix in the repo's harness.
 | P2 | Coherence has four entry points that look different: the f₀ KPI badge, "Coherent setup…" by N, "Snap to integer cycles" (changes N silently) and the link to the Simulation setup calculator (`/simsetup/main`) | Verified | `PlotStage.tsx:248-258`; `SetupPanel.tsx:82-92, 127-134, 575-577` | U4 |
 | P3 | The same six presets live in three places with three looks: Starter waveforms in the Data panel, the Examples workspace, "+ preset" chips in Compare | Verified | `DataPanel.tsx:148-162`; `FftTool.tsx:603-622`; `CompareWorkspace.tsx:130-142` | X1, U4 |
 | P4 | Export is split over three rows in three cards (figure, results, compare), with no preview, size, font or preset; "Copy settings link" and "Save setup" sit in the Results card, far from the Setup they save | Verified | `PlotStage.tsx:448-500`; `ResultsAndChecks.tsx:104-245`; `CompareWorkspace.tsx:104-126` | E1, X2 |
-| P5 | Plot settings are spread: Y unit and X scale only on Spectrum, the plot theme (MPL Default/Grid/Dark) apart from the site theme, the Window tab's own controls in the same row; the visible controls change between tabs (54 → 49/46/48) | Measured | `PlotStage.tsx:286-399` | U1b, U4 |
+| P5 | Plot settings are spread: Y unit and X scale only on Spectrum, the plot theme (MPL Default/Grid/Dark) apart from the site theme, the Window tab's own controls in the same row; the visible controls change between tabs (54 → 49/46/48) | Measured | `PlotStage.tsx:286-399` | U1c, U4 |
 | P6 | "Conventions & bin rules" (harmonic count, interleave, gain, power, Z ref, five switches) is hidden in a closed `<details>` at the bottom of Setup, yet changes every headline number; the codes shown instead (`snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`) are developer tokens | Verified | `SetupPanel.tsx:432-571` | U4 |
 | P7 | Words drift: the legend says "Mean bin floor", the switch "Mean floor"; "Auto (rectangular)" vs "rectangular"; a Welch analysis is titled "blackman-harris (N = 1,048,576)" with no word Welch or segment length | Measured | screenshots of the first view and the 1 M record | U4 |
 
@@ -28,7 +28,7 @@ folder only; S2 makes the matrix in the repo's harness.
 |---|---|---|---|---|
 | P8 | The plot cannot be zoomed or panned: the wheel scrolls the page, drag and double click do nothing, no keys. On a 1 M-sample record the 12.3 kHz tone and its harmonics sit in the left 5 % of a 0–500 kHz axis | Measured | `PlotStage.tsx:411-421` (only mousemove and leave) | U2b |
 | P9 | No cursors or markers of the visitor's own: no Δf/ΔdB, no marker on a chosen spur, no peak search, no band power or integrated noise between two frequencies, no noise density at a frequency; only a hover line under the plot | Verified | `PlotStage.tsx:425-438` | U3 |
-| P10 | The plot takes 39 % of a 1440×900 window (canvas 938×540), capped at 540 px tall whatever the window; the matplotlib-style figure adds its own white frame and margins | Measured | `PlotStage.tsx:120` (`canvasH = max(320, min(540, w·0.62))`) | U1b |
+| P10 | The plot takes 39 % of a 1440×900 window (canvas 938×540), capped at 540 px tall whatever the window; the matplotlib-style figure adds its own white frame and margins | Measured | `PlotStage.tsx:120` (`canvasH = max(320, min(540, w·0.62))`) | U1c |
 | P11 | The Dark site theme still draws a white plot (the plot has its own theme select); High Contrast takes the same path. S0, production build: with `site.theme` = `hc` (`lib/ui/theme.tsx`: localStorage `site.theme`, `html[data-ds-theme]`) the page is black (`rgb(0, 0, 0)`) and the plot's canvas white (255, 255, 255 at its corner and middle); nothing in `components/Fft/` reads `useTheme` | Measured (Dark, HC; S0) | `FftTool.tsx:100`; `PlotStage.tsx:132` | U2a |
 | P12 | Axes: the unit "(Hz)" in the label while every tick repeats "10.00 MHz"; marker labels clip at the right edge and overlap the noise; the hover readout is a text line with no badges on the axes | Measured | first view; `hoverReadout` | U2a, U3 |
 | P13 | Hover works only with a mouse (`onMouseMove`): on a phone there is no readout, tap or pinch | Verified | `PlotStage.tsx:414-420` | U2b, U5 |
@@ -52,14 +52,14 @@ folder only; S2 makes the matrix in the repo's harness.
 | P21 | Files open only through the sidebar's drop zone or picker: no drop anywhere on the page, no Ctrl+V or Ctrl+O; "Paste data" opens a text area | Verified | `DataPanel.tsx:78-110` | X1 |
 | P22 | **Opening a file, choosing a dataset or loading a preset resets the whole setup** (window, band, conventions) to the dataset's defaults, with no notice and no undo; settings from a shared link are lost the moment the visitor opens a file | Verified; **Fixed (A4a)**: fields the visitor chose are kept when a dataset is opened, chosen or a starter is loaded; fs and N follow the data with chips and a way back (`carrySetup` in FftTool.tsx) | `FftTool.tsx:178-186, 276-282` (`activateDataset` → `setSetup(defaultSetupFor(ds))`) | A4 (D18) |
 | P23 | Read errors show the raw `err.message` (English, no line or column, no fix); the paste fallback is a hard-coded English string | Verified **Fixed in part (A3)**: a failed read shows its file, line and column in English or Norwegian (`lib/ui/i18n/fftData.ts`) with the readers' fixes as buttons that read the file again; pasted text goes through the same readers and gets the same errors. X1 still does the error card's design, the raw-samples form and the 'pick the missing file' button | `FftTool.tsx:316-318, 341-343` | A3, X1 |
-| P24 | Strength: the plotter handoff says what arrived, its range and any dropped datasets, and the receive wait shows name, size and progress | Verified | `FftTool.tsx:137-238, 534-546` | keep (moves to the status line in U1b) |
+| P24 | Strength: the plotter handoff says what arrived, its range and any dropped datasets, and the receive wait shows name, size and progress | Verified | `FftTool.tsx:137-238, 534-546` | keep (moves to the status line in U1c) |
 
 ## 5. State, undo, forced modes
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P25 | Nothing survives a reload: window, plot tab, N and the opened files return to their defaults; the hash is written only by "Copy settings link" | Measured | `FftTool.tsx:404-421` | U1a, X1 |
-| P26 | No undo or redo anywhere; "Snap to integer cycles", typing, a preset or a file change the analysis for good; only the Coherent setup panel has Cancel | Verified | no "undo" in `components/Fft/` | U1a |
+| P25 | Nothing survives a reload: window, plot tab, N and the opened files return to their defaults; the hash is written only by "Copy settings link" | Measured | `FftTool.tsx:404-421` | U1b, X1 |
+| P26 | No undo or redo anywhere; "Snap to integer cycles", typing, a preset or a file change the analysis for good; only the Coherent setup panel has Cancel | Verified | no "undo" in `components/Fft/` | U1b |
 | P27 | The settings link carries the setup, Y unit, X scale and theme but not the dataset or preset, signal mode, columns, gain, offset or plot tab, so a shared link reproduces another analysis | Verified | `FftTool.tsx:404-411`; `settings.ts:43-50` | X2 |
 | P28 | Long records switch to Welch on their own (with the estimator select as the way back), but the choice is undone on every dataset switch; Window "Auto" resolves silently, its result only in the option's text | Verified | `FftTool.tsx:67-84`; `SetupPanel.tsx:163-165` | X2 (D17) |
 
@@ -93,7 +93,7 @@ folder only; S2 makes the matrix in the repo's harness.
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
 | P44 | Compare overlays spectra with no hover, zoom, own Y unit or legend control, cannot remove a dataset inside the workspace, and analyses every other dataset with its own defaults, so the rows are not comparable | Verified | `CompareWorkspace.tsx:31-197`; `FftTool.tsx:444-451` | N2 |
-| P45 | Compare at 1440 px leaves half the window empty under a 480 px plot | Measured | — | U1b |
+| P45 | Compare at 1440 px leaves half the window empty under a 480 px plot | Measured | — | U1c |
 | P46 | Examples is a gallery of the same six presets (P3) with text only, no picture of the spectrum | Measured | `FftTool.tsx:603-622` | X1 |
 | P47 | Theory is one long card of formulas and prose with citations, not linked from the numbers (the "i" buttons open a separate dialog) and mostly English | Verified | `TheoryWorkspace.tsx` | U6 (words), N9 (links) |
 
@@ -101,8 +101,8 @@ folder only; S2 makes the matrix in the repo's harness.
 
 | ID | Finding | Label | Evidence | Fix in |
 |---|---|---|---|---|
-| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified | `FftTool.tsx:89-118, 560-588` | U1a |
-| P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified | `wc -c` | U1b, U2b, U6 |
+| P48 | `FftTool.tsx` (25 kB) holds about 30 `useState`s and passes 26 props to `PlotStage`; any change re-renders the whole workbench | Verified | `FftTool.tsx:89-118, 560-588` | U1b |
+| P49 | Files near the budget: `CoherentSetup.tsx` 23 kB, `SetupPanel.tsx` 20 kB, `PlotStage.tsx` 19 kB, `lib/ui/i18n/fft.ts` 31 kB (EN and NB in one file; will pass 40 kB once P41 is done) | Verified | `wc -c` | U1c, U2b, U6 |
 | P50 | Inline styles and one-off sizes, native `<select>`s instead of shared controls | Verified | `SetupPanel.tsx:89, 130`; `PlotStage.tsx:289-320`; `CompareWorkspace.tsx:98` | U4 |
 | P51 | `TheoryWorkspace` builds a new `Bibliography` on every render; `CompareWorkspace` lays the plot out again on every render; the hash is written by `replaceState` but read only on mount | Verified | `TheoryWorkspace.tsx:14`; `CompareWorkspace.tsx:69-81`; `FftTool.tsx:413` | U1a, X2 |
 
@@ -115,8 +115,8 @@ Pictures in `scripts/harness/fft/out/shots/S2/` (`npm run shots`, production bui
 | P52 | A harmonic with next to no power is printed as a number: HD2 / HD3 "−2996.5 / −141.7 dBc" on the coherent 16-bit tone, and the ENOB deficit as "−0.00 bits"; no "below the floor" | Measured | `coherent-16-1440-light.png` | A2b, U4 |
 | P53 | A record without a tone still gets tone metrics: white noise (Welch, 2^20) shows a fundamental at a noise peak (338 kHz, "f0" marker), SNDR −34.5 dB, THD 262 %, SFDR −0.63 dBc, with no "no tone found" state | Measured | `welch-1M-1440-light.png` | A2b |
 | P54 | Check C10 on the non-coherent tone with Auto (Blackman-Harris) says to "use a deeper window (Blackman-Harris, Kaiser, Chebyshev)", naming the window already in use | Measured | `noncoherent-auto-1024-hc.png` | A2b, U4 |
-| P55 | At 1024 px the site header cuts the title ("FFT & Spectr…") and the Theory workspace tab falls off the end of the pill row | Measured | `noncoherent-auto-1024-hc.png` | U1b |
-| P56 | At 1024×768 the page is one column (under 1040 px), so the plot starts about 1300 px down, below the first screen; P34 is the same at 390 | Measured | `*-1024-*.png` (page 3010 px tall on arrival) | U1b |
+| P55 | At 1024 px the site header cuts the title ("FFT & Spectr…") and the Theory workspace tab falls off the end of the pill row | Measured | `noncoherent-auto-1024-hc.png` | U1c |
+| P56 | At 1024×768 the page is one column (under 1040 px), so the plot starts about 1300 px down, below the first screen; P34 is the same at 390 | Measured | `*-1024-*.png` (page 3010 px tall on arrival) | U1c |
 | P57 | Compare draws datasets of 100 MS/s, 48 kS/s and the SPICE preset's rate on one linear 0–50 MHz axis: the 48 kHz audio spectrum is squeezed into the first pixel and cannot be seen, the SPICE one into the first 5 % | Measured | `compare-3-1440-dark.png` | N2 |
 | P58 | The Window tab's Response at 390 px: the title wraps over two lines and the "−3 dB" label at the top runs into the legend | Measured | `window-response-390-light.png` | U2a |
 

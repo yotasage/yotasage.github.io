@@ -17,11 +17,11 @@ The FFT tool takes the plotter's studio design language (D16, Q3): read the plot
 ## 2. Tokens
 
 The plotter's `--pl-*` tokens (`styles/PlotterTokens.module.css`), moved to a shared module (for example
-`styles/StudioTokens.module.css`, names kept) in U1b, so both tools read one set. The plot follows the site theme
+`styles/StudioTokens.module.css`, names kept) in U1c, so both tools read one set. The plot follows the site theme
 (Light, Dark, High Contrast) with the plotter's palettes (Okabe–Ito, HC); the matplotlib looks (MPL Default, Grid,
 Dark) become export presets, not page themes (P11).
 
-## 3. The studio shell (U1b)
+## 3. The studio shell (U1c)
 
 ```
 ┌ title bar: FFT & Spectrum Analyzer · dataset name · Start · ⋯ ───────────────────────────────┐
