@@ -1,12 +1,13 @@
 // npm run check: the FFT tool's accuracy table (docs/fft/accuracy.md §4) against fixtures with known answers and the
 // numpy, scipy and MATLAB references in ref/, plus the engine-only security checks (docs/fft/security.md §3).
 // Options: --all (adds the slow tier: 10 M samples), --summary (only FAIL and XPASS rows and the counts),
-// --only=dsp,tone,dens,misc (groups), --verbose (rows as they come).
+// --only=dsp,tone,dens,misc,fig (groups), --verbose (rows as they come).
 // Exit code 1 only on FAIL (an XFAIL is today's known failure; an XPASS is printed but does not fail the run).
 
 import { runDspChecks } from './check-dsp.mjs';
 import { runToneChecks } from './check-tone.mjs';
 import { runMiscChecks } from './check-misc.mjs';
+import { runFigChecks } from './check-fig.mjs';
 import { ARGS, printTable } from './lib.mjs';
 
 const t0 = performance.now();
@@ -16,6 +17,7 @@ const on = (g) => !only || only.includes(g);
 if (on('dsp')) await runDspChecks();
 if (on('tone')) await runToneChecks();
 if (on('misc') || on('dens')) await runMiscChecks({ dens: on('dens'), misc: on('misc') });
+if (on('fig')) await runFigChecks();
 
 const fails = printTable(t0);
 process.exitCode = fails > 0 ? 1 : 0;

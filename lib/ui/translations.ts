@@ -37,6 +37,8 @@ import { en as fftEn } from './i18n/fft';
 import { nb as fftNb } from './i18n/fftNb';
 import { en as fftWaitsEn } from './i18n/fftWaits';
 import { nb as fftWaitsNb } from './i18n/fftWaitsNb';
+import { en as fftFigureEn } from './i18n/fftFigure';
+import { nb as fftFigureNb } from './i18n/fftFigureNb';
 import { en as fftDataEn } from './i18n/fftData';
 import { nb as fftDataNb } from './i18n/fftDataNb';
 import { en as fftUndoEn } from './i18n/fftUndo';
@@ -150,6 +152,7 @@ export const en = {
   ...calculusIdentitiesEn,
   ...fftEn,
   ...fftWaitsEn,
+  ...fftFigureEn,
   ...fftDataEn,
   ...fftUndoEn,
   ...fftShellEn,
@@ -269,6 +272,7 @@ export const nb: Record<TranslationKey, string> = {
   ...calculusIdentitiesNb,
   ...fftNb,
   ...fftWaitsNb,
+  ...fftFigureNb,
   ...fftDataNb,
   ...fftUndoNb,
   ...fftShellNb,

@@ -8,7 +8,7 @@ import { generateWindow } from '../../dsp/windows';
 import { analysisCounted, drain, reportAnalysis } from './progress';
 import { computeWindowMetrics } from './windowMetrics';
 
-const EPS_POWER = 1e-300;
+export const EPS_POWER = 1e-300;
 
 export interface RawSpectrum {
   freqs: Float64Array;

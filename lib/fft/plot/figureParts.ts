@@ -1,0 +1,180 @@
+// The FFT figure builder's shared parts (U2a-2, D15, D25): the view it is asked for, its words, the trace maker and the
+// colours. Colours are slots of the plotter's light Okabe–Ito set (DEFAULT_PALETTES.light), which the scene draws as
+// the same slot of the Dark or High Contrast set (traceStyle.ts `shownColor`), so the figure follows the site theme
+// with `theme: 'auto'` (P11). Framework-free.
+
+import { en as fftEn } from '../../ui/i18n/fft';
+import { en as figEn } from '../../ui/i18n/fftFigure';
+import type { AnalysisResult, PlotTabId, ResolvedWindowKind, SpectrumScale, WindowParams, YAxisUnit } from '../types';
+import type { LineStyle, MarkerShape, PlotMarker, PlotMode, RefLineItem, ResolvedTrace, ShadedSpanItem, TickFormatMode, TraceConfig } from '../../plotter/types';
+import { makeTrace } from '../../plotter/traceData';
+import { IDENTITY_TRANSFORM } from '../../plotter/data/draw';
+import type { TimeAxis, Values } from '../../plotter/data/timeAxis';
+
+/** A key of the FFT tool's words (lib/ui/i18n/fft.ts or fftFigure.ts). */
+export type FigureKey = keyof typeof fftEn | keyof typeof figEn;
+/** The page's translator: the words of `key` with its `{name}` parameters filled in. */
+export type FigureWords = (key: FigureKey, params?: Record<string, string | number>) => string;
+
+const ENGLISH: Record<string, string> = { ...fftEn, ...figEn };
+/** English words (tests, the harness, exports without a page). */
+export const englishWords: FigureWords = (key, params = {}) =>
+  ENGLISH[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
+
+/** A second window drawn dashed in the Window view (the same shape as windowSpecs.ts's `WindowCompare`). */
+export interface FigureWindowCompare {
+  kind: ResolvedWindowKind;
+  params: WindowParams;
+}
+
+/** What the page shows: the tab and its settings (notes-S0.md §5 "The shape for U2a"). */
+export interface FftView {
+  tab: PlotTabId;
+  yUnit: YAxisUnit;
+  /** D6: dBFS, dBV and dBm on the amplitude scale (default 'tone') or as power per bin ('noise'). */
+  scale?: SpectrumScale;
+  xScale: 'linear' | 'log';
+  /** The shown X and Y ranges (null: the figure's home, which the builder works out). On Integrated noise Y is the right axis. */
+  xLim: [number, number] | null;
+  yLim: [number, number] | null;
+  markers: boolean;
+  idealFloor: boolean;
+  noiseFloor: boolean;
+  windowView: 'shape' | 'response';
+  windowCompare: FigureWindowCompare | null;
+  /** Time tab: x[n]·w[n] over the FFT span (DFT, CZT) or the Welch segment windows. */
+  windowed: boolean;
+  /** Spectrum tab: |W(f − f0)| placed on the fundamental's peak bin (DFT, Welch). */
+  windowAtF0: boolean;
+  /** Spectrum tab: overlays of other results (their DFT or Welch spectrum on the same scale). */
+  compare?: AnalysisResult[];
+}
+
+/** How the builder places marker labels: the plot area's size in CSS px and a text measure (the page measures on a canvas). */
+export interface FigureOptions {
+  /** Width in CSS px of `text` in the plotter's marker caption font (monospace, weight 600) at `px`. */
+  measure?: (text: string, px: number) => number;
+  /** The plot area (the axes' rectangle) in CSS px; default 720 × 380. */
+  plot?: { width: number; height: number };
+}
+
+/** A fixed-width measure (0.6 em per character, a monospace font's advance), for tests and the harness. */
+export const fixedMeasure = (text: string, px: number): number => text.length * px * 0.6;
+
+/** Light-set slots of DEFAULT_PALETTES (lib/plotter/types.ts). */
+export const SLOT = {
+  orange: '#bb8100',
+  sky: '#4794c0',
+  green: '#009e73',
+  olive: '#968e29',
+  blue: '#0072b2',
+  vermillion: '#d55e00',
+  purple: '#c2739f',
+  ink: '#000000',
+} as const;
+
+/** The colours by role (the old engine's theme accents, as slots). */
+export const ROLE = {
+  primary: SLOT.blue,
+  fundamental: SLOT.vermillion,
+  harmonic: SLOT.orange,
+  spur: SLOT.purple,
+  floor: SLOT.green,
+  ideal: SLOT.sky,
+  band: SLOT.sky,
+  second: SLOT.vermillion,
+} as const;
+
+/** Compare overlays after the primary (the primary's blue and the fundamental's vermillion last). */
+export const COMPARE_COLOURS = [SLOT.green, SLOT.purple, SLOT.orange, SLOT.sky, SLOT.olive, SLOT.vermillion, SLOT.ink];
+
+export interface TraceStyle {
+  color: string;
+  lineWidth?: number;
+  lineStyle?: LineStyle;
+  marker?: MarkerShape;
+  markerSize?: number;
+  opacity?: number;
+  yAxis?: 'left' | 'right';
+  /** The unit of a value read off the trace (marker captions, hover); '' for dB values (formatEng would prefix them). */
+  unit?: string;
+}
+
+/** A resolved analog trace over `axis` and `values` (no copy), with the identity transform. */
+export function figureTrace(id: string, label: string, axis: TimeAxis, values: Values, style: TraceStyle): ResolvedTrace {
+  const config: TraceConfig = {
+    id,
+    datasetId: 'fft',
+    channelId: id,
+    label,
+    unit: style.unit ?? '',
+    visible: true,
+    color: style.color,
+    lineWidth: style.lineWidth ?? 1.25,
+    lineStyle: style.lineStyle ?? 'solid',
+    marker: style.marker ?? 'none',
+    markerSize: style.markerSize ?? 4,
+    opacity: style.opacity ?? 1,
+    yAxis: style.yAxis ?? 'left',
+    subplot: 0,
+  };
+  return makeTrace(config, axis, values, IDENTITY_TRANSFORM, 'analog', undefined, '');
+}
+
+const NUMBER_ARRAYS = new WeakMap<number[], Float64Array>();
+/** A number[] of a result (the window shape's samples) as a Float64Array, made once per array. */
+export function float64Of(a: number[]): Float64Array {
+  let f = NUMBER_ARRAYS.get(a);
+  if (!f) NUMBER_ARRAYS.set(a, (f = Float64Array.from(a)));
+  return f;
+}
+
+/** The min and max of the finite values of `y` from index `from` on (NaN when none). */
+export function finiteRange(y: ArrayLike<number>, from = 0): { min: number; max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = from; i < y.length; i++) {
+    const v = y[i];
+    if (!Number.isFinite(v)) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return min <= max ? { min, max } : { min: NaN, max: NaN };
+}
+
+/** One view's figure before the frame (`buildFftFigure` adds the theme, the shown limits, the labels' places). */
+export interface FigurePart {
+  title: string;
+  xLabel: string;
+  yLabel: string;
+  yRightLabel?: string;
+  xScale: 'linear' | 'log';
+  /** The view's home: the limits the old engine chose. */
+  xLim: [number, number];
+  yLim: [number, number];
+  yRightLim?: [number, number];
+  mode: PlotMode;
+  yTickFormat: TickFormatMode;
+  traces: ResolvedTrace[];
+  markers: PlotMarker[];
+  refLines: RefLineItem[];
+  spans: ShadedSpanItem[];
+  showLegend: boolean;
+  /** The traces whose curves marker labels keep clear of (default: every trace on the left axis). */
+  curves?: ResolvedTrace[];
+}
+
+/** A marker pinned on a trace's point; its label shows unless it is empty. */
+export function pin(id: string, x: number, y: number, label: string, color: string, shape: MarkerShape, traceId: string | null): PlotMarker {
+  return { id, x, y, traceId, label, color, subplot: 0, yAxis: 'left', shape, showLabel: label !== '' };
+}
+
+/** A horizontal reference line with its label on the plot. */
+export function hLine(id: string, value: number, label: string, color: string, yAxis: 'left' | 'right' = 'left'): RefLineItem {
+  return { id, orientation: 'h', value, label, color, subplot: 0, yAxis };
+}
+
+/** A shaded X span. */
+export function vSpan(id: string, min: number, max: number, label: string, color: string, opacity = 0.16, showLabel = true): ShadedSpanItem {
+  return { id, orientation: 'v', min, max, label, color, subplot: 0, opacity, showLabel };
+}

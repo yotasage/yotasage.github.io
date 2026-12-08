@@ -159,6 +159,20 @@ U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X
   `SHAPE_DOTS_MAX_N`, `mixColor`, `compareWindowData`, `buildWindowShapeSpec`, `buildWindowResponseSpec`,
   `buildWindowedTimeSpec`, `windowAtF0Series` (the options `windowView`, `windowCompare`, `windowed`, `windowAtF0` of
   `buildPlotSpec`).
+- [plot/figure.ts](../../lib/fft/plot/figure.ts) (16.7, U2a-2, [notes-U2a-2.md](notes-U2a-2.md)): the FFT figure builder,
+  `buildFftFigure(result, view, words, { measure, plot })` → `{ figure: FigureConfig, traces: ResolvedTrace[], cursors }`
+  for every tab (Spectrum with Compare, floors as refLines, band and DC spans, f0/harmonic/spur markers with placed
+  labels, Window at f0, log X; Time plain and windowed; Harmonics as stems; Window Shape and Response; Integrated noise
+  on the right axis over the density), `shownSpectrum` (D13: the unit's array once per spectrum, unit and scale, a
+  WeakMap; bit for bit `spectrumY`'s), re-exports `FftView`, `FigureWords`, `englishWords`, `fixedMeasure`. Parts:
+  [plot/figureParts.ts](../../lib/fft/plot/figureParts.ts) (7.6: `FftView`, `FigureOptions`, `FigureWords` over
+  `lib/ui/i18n/fft.ts` and `fftFigure.ts`, `FigurePart`, colour slots `SLOT`/`ROLE`/`COMPARE_COLOURS`, `figureTrace`,
+  `pin`, `hLine`, `vSpan`, `float64Of`, `finiteRange`), [plot/figureWindow.ts](../../lib/fft/plot/figureWindow.ts)
+  (15.0: `compareWindowData`, `windowShapePart`, `windowResponsePart`, `windowedTimePart`, `windowAtF0Trace`),
+  [plot/figureLabels.ts](../../lib/fft/plot/figureLabels.ts) (5.9: `placeMarkerLabels`, P12: callouts without
+  overlap or clipping, clear of the floors' labels, the legend and the curve where they can; hidden when no place is
+  free), [plot/figureParity.ts](../../lib/fft/plot/figureParity.ts) (11.3: `specOptionsOf`, `oldSpec`, `INTENDED`,
+  `figureParity(spec, built)` per aspect; goes with `engine.ts` in U2a-3). Test `figure.test.ts`; harness group `fig`.
 - [plot/exporters.ts](../../lib/fft/plot/exporters.ts) (26.5): `escapeXml`, `escapeLatex`, `sanitizeCsvCell`,
   `pyStringLiteral`, `exportPlotSvg`, `exportPlotPng` (HiDPI canvas), `parsePlotColor`, `exportPlotPdf(spec)`
   (`@cantoo/pdf-lib` on use, standard fonts), `exportPlotTikz`, `exportPlotMatplotlibZip` (fflate). E29–E32.
