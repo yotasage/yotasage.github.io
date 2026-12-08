@@ -7,7 +7,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 
 - [FftTool.tsx](../../components/Fft/FftTool.tsx) (36.4, U1b; U1c-1 renders FftShell with its regions, the autosave's
   `onState` into a `Signal` the status line reads, the summary from `lib/fft/layout.ts`): the store's page: `FftWorkspaceId`, `FftToolProps`,
-  default `FftTool`. One store (`createFftStore`, the 12-bit example open); reads setup, signal, datasets and the fs/N
+  default `FftTool` (U1c-2a: the left region is `setup/SetupPanel`; the setup, signal, chip, remove and compare
+  callbacks moved into its sections). One store (`createFftStore`, the 12-bit example open); reads setup, signal, datasets and the fs/N
   chips; keeps the samples by id (`dataRef`) while `referencedDatasetIds` holds them (else `dropDataset`). Every edit is
   an action: `openDataset` (files, paste, examples, sends with the budget's `drop`), `selectDataset`, `removeDataset`
   (the last stays), `compare`, `setup` (only the changed fields: D18's `owned`), `signal`, `followBack`, Snap
@@ -46,19 +47,36 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   the samples map; none left → the example), `restoredNote`, `linkDoc` (a link's example opened, chosen fields owned,
   the data said), `clearAddress`, `pageHolds`, `useKeptFiles` (`rememberDataset` when the page holds the samples, with
   the database open copied at once; else `notKept` once per file; `storageFull`).
-- [SetupPanel.tsx](../../components/Fft/SetupPanel.tsx) (26.4): fs, N, Start, snap to integer cycles, "Coherent
-  setup…", estimator, window and its parameter, full scale, band, interleaving, two-tone, resampling, conventions, the
-  `/simsetup/main` link: `FollowedValue` (doc.ts's), `SetupPanelProps` (`followed`, `onUseOwn`, `presetNote`), default
-  `SetupPanel`. Every number field is a `NumField` (D19: a draft committed on Enter, Tab, blur or − + and the arrow
-  keys; `parseSiNumber`; a bad value's message with its limit, the last good value kept; E39's cut notes under N,
-  Welch segments, band and CZT f1/f2; `beside` puts "Coherent setup…" beside N, P42), the fs and N chips (`fft-chip-fs`, `fft-chip-n`) and the preset note
-  (`fft-preset-note`).
-- [DataPanel.tsx](../../components/Fft/DataPanel.tsx) (14.5): drop zone (formats line `fft.data.formats`), file picker
-  (`multiple`, `OPEN_ACCEPT`, `data-testid="fft-file-input"`), paste, starter waveforms, the loaded datasets with the
-  active one's read notes (`fft-read-note`), each failed read (`fft-read-error` with `data-key`, `data-line`,
-  `data-column`, the fixes as `button[data-fix]`; A3, P23), signal mode, columns, gain and offset (`DraftNumber`: on
-  Enter or blur, U1b): `ReadProblemView`,
-  `DataPanelProps`, default `DataPanel`.
+- [setup/](../../components/Fft/setup/) (U1c-2a, design.md §3; P48, P49, P50): Data & Setup as one column of
+  collapsible sections, each reading and changing the store itself (`useFft`, `useStore`), no file over 8.1 kB.
+  `SetupPanel.tsx` (4.1): `fft-setup`, the notes for the whole setup (`fft-preset-note`, the resampled grid), the seven
+  sections in order, the `/simsetup/main` link; `SetupPanelProps` (only what the page has: the samples, the analysis,
+  the readers' messages, open/paste/preset/select, Snap, Coherent setup, the preset note), `ReadProblemView`.
+  `Section.tsx` (5.4): `SetupSection` (`fft-setup-section-<id>` with `data-collapsed`, header button
+  `fft-setup-toggle-<id>` with `aria-expanded`; collapsed bodies are not rendered; the collapsed list is read once
+  from `ys.fft.setup.v1` through `lib/fft/setupView.ts` with `useSyncExternalStore`, open while pre-rendered; a view
+  setting, never an undo entry), `Row` (label left, control right on the section's subgrid, `data-setup-row`, a unit
+  after the control), `CheckRow` (a setting in words with its checkbox inline, P6), `Hint`, `useSetupPatch` (`patch`,
+  `patchConv`, `patchWin`: `setup` actions with only the given fields, D18). `NumField.tsx` (6.6): the setup's number
+  field (D19: a draft committed on Enter, Tab, blur or − + and the arrow keys; `parseSiNumber`; a bad value's message
+  with its limit, the last good value kept; E39's notes; `after` for what goes under it), `plain`, `shown`, `by1`,
+  `byPow2`; the plotter's `SiNumberInput` is not used (it scrubs, prints SI prefixes and clamps without saying so).
+  `DatasetsSection.tsx` (8.1): drop zone and file input `fft-file-input` (`OPEN_ACCEPT`, formats line), Paste data,
+  each failed read (`fft-read-error` with `data-key`, `data-line`, `data-column`, fixes as `button[data-fix]`), the
+  starter waveforms (`aria-pressed`), the open datasets (choose, Compare with an accessible name, remove through the
+  store; the last stays) and the active one's read notes (`fft-read-note`). `SignalSection.tsx` (5.1): signal mode,
+  time column, channels A/B or unit (`PlSelect` with test ids `fft-sig-mode`, `fft-time-col`, `fft-col-a`,
+  `fft-col-b`, `fft-unit`), gain (not 0) and offset as `NumField`s, input gain, full scale, bits, interleave M.
+  `RecordSection.tsx` (4.7): fs (Hz) with its chip `fft-chip-fs`, N with `fft-chip-n` and "Snap to integer cycles"
+  and "Coherent setup…" (`fft-open-coherent`) under it (P42), Start, the resampling method (`fft-rs-method`) when the
+  grid needs it; Δf in the header. `EstimatorSection.tsx` (3.6): `fft-est`, Welch segments and overlap (`fft-w-ov`),
+  CZT from/to. `WindowSection.tsx` (3.3): `fft-window` ("Auto (<chosen window>)" and the catalogue) and the
+  parameter's slider (`fft-kaiser-beta`, `fft-cheb-db`, `fft-gauss-sigma`, `fft-tukey-alpha`; a drag is one entry
+  through the shell's `useSliderGestures`). `BandSection.tsx` (2.3): band from f1 / to f2, two-tone IMD.
+  `ConventionsSection.tsx` (2.4): "Harmonics counted" with "H2 to H10 (MATLAB uses 6)", the four switches as sentences
+  ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
+  fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
+  lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
 - [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (19.1): the KPI strip (the f₀ sub-line wraps and carries its full text: P16), the plot tabs, the toolbar (Y unit, the
   scale switch "Tone level / Power per bin" beside it, hidden for ASD and NSD (D6, `fft-scale`; the axis words through
   `t`), X scale, theme, markers, floors; FW2: Window tab's Shape | Response and "Compare with", the Time tab's "Windowed", the
@@ -103,8 +121,11 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 
 ## Styles and words
 
-- [styles/Fft.module.css](../../styles/Fft.module.css) (16.9): the page, panels, KPI tiles, tabs, buttons, `.wait*`,
-  `.lazy*` (P2).
+- [styles/Fft.module.css](../../styles/Fft.module.css) (12.9; U1c-2a removed the old panels' rules): the page, KPI
+  tiles, tabs, buttons, Results, `.wait*`, `.lazy*` (P2).
+- [styles/FftSetup.module.css](../../styles/FftSetup.module.css) (10.0, U1c-2a): the Data & Setup column: sections
+  edge to edge, each a grid with a `fit-content(48%)` label column and subgrid rows (a section's controls line up,
+  label words are never broken), fields at `--pl-ctrl-h`, chips, the datasets list; `--pl-*` tokens only.
 - [styles/FftShell.module.css](../../styles/FftShell.module.css) (12.4, U1c-1): the shell after PlotterShell.module.css:
   title bar, toolbar row, grid with `--sh-left`/`--sh-right`/`--sh-dock`, splitters, dock, status line, the medium and
   narrow overlays and the stacked phone layout.
@@ -117,6 +138,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
 - [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status).
+- [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the
+  column's new field words; the older field words (`fft.setup.*`, `fft.data.*`) stay in fft.ts and fftData.ts, some
+  shortened for the 240 px column.
 - [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (5.2, A3): `en` with `fft.data.*`, `fft.checks.C14`, `C15`.
 - [lib/ui/i18n/fftUndo.ts](../../lib/ui/i18n/fftUndo.ts) (U1b): `fft.undo.*` (buttons, labels, `fft.undo.f.<field>`),
   `fft.session.*`, `fft.link.*`, `fft.results.linkCopiedWithout`.

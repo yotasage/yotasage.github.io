@@ -2,7 +2,7 @@
 // entry's label, Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), one entry per commit (a field's typing adds none until Enter, Tab or
 // blur; Ctrl+Z in a field stays the field's), a slider's drag as one entry, and the session restored on reload with an
 // opened file (kept in IndexedDB) and the setup.
-import { check, closeArea, idle, openArea, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'undo';
 const UNDO = '[data-testid=fft-undo]';
@@ -38,7 +38,7 @@ async function windowUndo(browser, base) {
   try {
     const s0 = await state(page);
     const before = (await idle(page)).window;
-    await page.locator('#fft-window').selectOption('blackman-harris');
+    await pick(page, 'fft-window', 'blackman-harris');
     await idle(page, 30_000, (d) => d.window === 'blackman-harris');
     const s1 = await state(page);
     check(A, 'a new page has nothing to undo; a window change is one entry with its label in the tooltip',
@@ -72,7 +72,7 @@ async function typing(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
     const n0 = (await idle(page)).n;
-    await page.locator('#fft-est').selectOption('dft');
+    await pick(page, 'fft-est', 'dft');
     await idle(page, 30_000, (d) => d.estimator === 'dft');
     const est = (await state(page)).undoTitle;
     await page.locator('#fft-n').click();
@@ -97,7 +97,7 @@ async function typing(browser, base) {
     check(A, 'Undo takes N back', !!d2 && (await state(page)).undoTitle === est, `N ${d2 ? d2.n : '?'} (was ${n0} on Welch), tooltip "${(await state(page)).undoTitle}"`);
 
     // Kaiser's β slider: a drag across it is one entry.
-    await page.locator('#fft-window').selectOption('kaiser');
+    await pick(page, 'fft-window', 'kaiser');
     await idle(page, 30_000, (d) => d.window === 'kaiser');
     await page.locator('#fft-kaiser-beta').scrollIntoViewIfNeeded();
     const box = await page.locator('#fft-kaiser-beta').boundingBox();
@@ -124,7 +124,7 @@ async function reloadFile(browser, base) {
   try {
     await page.locator('[data-testid=fft-file-input]').setInputFiles(smallCsv('kept-tone.csv'));
     const d0 = await idle(page, 30_000, (d) => d.active.includes('kept-tone'));
-    await page.locator('#fft-window').selectOption('flattop');
+    await pick(page, 'fft-window', 'flattop');
     await idle(page, 30_000, (d) => d.window === 'flattop');
     await page.getByRole('tab', { name: 'Time domain', exact: true }).click();
     await page.waitForTimeout(1500); // the autosave's 500 ms and the IndexedDB write

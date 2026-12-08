@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
-import { check, closeArea, note, openArea, shell, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, note, openArea, pick, shell, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'waits';
 const NAME = 'waits-100MB.wav';
@@ -169,7 +169,7 @@ async function flow(browser, base, area, w, nb) {
     // at least 0.5 s left).
     await take(page);
     const t1 = await nowMs(page);
-    await page.locator('#fft-w-ov').selectOption('0.75');
+    await pick(page, 'fft-w-ov', '0.75');
     await waitFor(page, async () => (await shell(page))?.analysing === '1', 5000, 20);
     const done = await waitFor(page, async () => { const d = await shell(page); return d && d.analysing === '0' ? d : null; }, 120000, 50);
     const tEnd = await nowMs(page);

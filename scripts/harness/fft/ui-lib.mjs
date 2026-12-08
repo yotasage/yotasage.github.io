@@ -182,6 +182,28 @@ export async function waitFor(page, cond, ms = 4000, every = 50) {
 export const idle = (page, ms = 30_000, pred = () => true) =>
   waitFor(page, async () => { const d = await shell(page); return d && d.analysing === '0' && pred(d) ? d : null; }, ms, 50);
 
+/**
+ * U1c-2a: chooses `value` in the setup's list with test id `id` (the plotter's PlSelect: a button that opens a listbox)
+ * as a visitor would, by clicking it and the option; nothing when it already holds the value.
+ */
+export async function pick(page, id, value) {
+  const btn = page.locator(`[data-testid=${id}]`);
+  if ((await btn.getAttribute('data-value')) === String(value)) return;
+  await btn.scrollIntoViewIfNeeded();
+  await btn.click();
+  await page.locator(`[data-testid=${id}-list] [role=option][data-value="${value}"]`).click();
+}
+
+/** The option texts of the setup's list with test id `id` (opens it, reads them, closes it with Escape). */
+export async function pickOptions(page, id) {
+  await page.locator(`[data-testid=${id}]`).click();
+  const list = page.locator(`[data-testid=${id}-list] [role=option]`);
+  await list.first().waitFor();
+  const texts = await list.allTextContents();
+  await page.keyboard.press('Escape');
+  return texts;
+}
+
 /** A screenshot of the page, at most 1000 px wide, into UI_SHOTS when set (never into the repo). */
 export async function shot(page, name) {
   if (!process.env.UI_SHOTS) return;

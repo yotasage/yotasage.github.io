@@ -5,11 +5,13 @@ import { en as fftWaitsEn } from '../i18n/fftWaits';
 import { en as fftDataEn } from '../i18n/fftData';
 import { en as fftUndoEn } from '../i18n/fftUndo';
 import { en as fftShellEn } from '../i18n/fftShell';
+import { en as fftSetupEn } from '../i18n/fftSetup';
 import type * as FftNb from '../i18n/fftNb';
 import type * as FftWaitsNb from '../i18n/fftWaitsNb';
 import type * as FftDataNb from '../i18n/fftDataNb';
 import type * as FftUndoNb from '../i18n/fftUndoNb';
 import type * as FftShellNb from '../i18n/fftShellNb';
+import type * as FftSetupNb from '../i18n/fftSetupNb';
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 
 registerI18n(fftEn, {});
@@ -17,6 +19,7 @@ registerI18n(fftWaitsEn, {});
 registerI18n(fftDataEn, {});
 registerI18n(fftUndoEn, {});
 registerI18n(fftShellEn, {});
+registerI18n(fftSetupEn, {});
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.
@@ -29,5 +32,7 @@ registerI18nNbLoader(() =>
     import('../i18n/fftUndoNb') as Promise<typeof FftUndoNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/fftShellNb') as Promise<typeof FftShellNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftSetupNb') as Promise<typeof FftSetupNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );

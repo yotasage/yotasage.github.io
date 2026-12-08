@@ -10,7 +10,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
-import { check, closeArea, npyFloat64, openArea, shot as shotTo, stored } from './ui-lib.mjs';
+import { check, closeArea, npyFloat64, openArea, pick, shot as shotTo, stored } from './ui-lib.mjs';
 
 const A = 'window';
 const FS = 1e6;
@@ -57,10 +57,10 @@ export async function runWindow(browser, base) {
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.active?.includes('fft-window-sine'));
     await page.locator('#fft-fs').fill(String(FS));
     await page.locator('#fft-fs').press('Enter');
-    await page.locator('#fft-est').selectOption('dft');
+    await pick(page, 'fft-est', 'dft');
     await page.locator('#fft-n').fill(String(N));
     await page.locator('#fft-n').press('Enter');
-    await page.locator('#fft-window').selectOption('hann');
+    await pick(page, 'fft-window', 'hann');
     await settled(N, 'hann');
     let s = await shell();
     report(s.estimator === 'dft' && s.n === String(N) && s.window === 'hann', 'setup', `${s.estimator}, N ${s.n}, ${s.window}`);
@@ -134,16 +134,16 @@ export async function runWindow(browser, base) {
     await page.locator('[data-testid=fft-win-at-f0]').check();
     report(hasF0 && (await series()).includes('win-at-f0'), 'Window at f0 on the DFT spectrum');
     await shot('fft-spectrum-f0-1280.png');
-    await page.locator('#fft-est').selectOption('czt');
+    await pick(page, 'fft-est', 'czt');
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.estimator === 'czt');
     await settled(null);
     report((await page.locator('[data-testid=fft-win-at-f0]').count()) === 0 && !(await series()).includes('win-at-f0'), 'Window at f0 hidden for CZT');
-    await page.locator('#fft-est').selectOption('dft');
+    await pick(page, 'fft-est', 'dft');
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.estimator === 'dft');
     await settled(null);
 
     // Blackman-Harris updates the strip.
-    await page.locator('#fft-window').selectOption('blackman-harris');
+    await pick(page, 'fft-window', 'blackman-harris');
     await settled(N, 'blackman-harris');
     await tab('Window');
     const bh = await page.locator('[data-testid=fft-window-figures]').evaluate((e) => ({ ...e.dataset }));
@@ -151,14 +151,14 @@ export async function runWindow(browser, base) {
     report(bh.kind === 'blackman-harris' && Math.abs(Number(bh.enbw) - 2.0) < 0.005 && /2\.00 bins/.test(bhText), 'Blackman-Harris: ENBW 2.00 bins', `${bh.enbw}, "${bhText.replace(/\s+/g, ' ')}"`);
 
     // Welch: the overlap in use joins the strip and the line names the segments.
-    await page.locator('#fft-est').selectOption('welch');
+    await pick(page, 'fft-est', 'welch');
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.estimator === 'welch');
     await settled(null);
     const wl = await page.locator('[data-testid=fft-window-line]').innerText();
     const wTiles = await page.locator('[data-testid=fft-window-figures] [data-fig]').count();
     report(/each of \d+ segments of [\d\s]+ samples/.test(wl) && wTiles === 11, 'Welch: segments line and overlap in use', `"${wl.trim()}", ${wTiles} tiles`);
-    await page.locator('#fft-est').selectOption('dft');
-    await page.locator('#fft-window').selectOption('hann');
+    await pick(page, 'fft-est', 'dft');
+    await pick(page, 'fft-window', 'hann');
     await settled(N, 'hann');
 
     // Phone width.

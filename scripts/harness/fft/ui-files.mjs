@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { check, closeArea, idle, openArea, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, pickOptions, waitFor } from './ui-lib.mjs';
 import { wavFixture } from './fixtures/wav.mjs';
 
 const A = 'files';
@@ -27,14 +27,12 @@ function ltspiceRaw(n) {
   return Buffer.concat([hb, Buffer.from(d.buffer)]);
 }
 
-const options = (page, sel) => page.locator(`${sel} option`).allTextContents();
-
 async function spiceNames(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
     await page.locator('[data-testid=fft-file-input]').setInputFiles(bin('sim.raw', ltspiceRaw(4096)));
     const d = await idle(page, 30_000, (s) => s.active === 'sim.raw');
-    const cols = d ? await options(page, '#fft-col-a') : [];
+    const cols = d ? await pickOptions(page, 'fft-col-a') : [];
     const ok = !!d && cols.some((c) => c.includes('V(outp)')) && cols.some((c) => c.includes('V(outn)')) && d.kind === 'diff';
     check(A, 'an LTspice .raw from the file input opens with its names (time, V(outp), V(outn)) and the pair as differential', ok,
       d ? `columns ${cols.join(' | ')}; signal ${d.kind}; ${d.full} samples` : 'not opened within 30 s');
@@ -52,7 +50,7 @@ async function rtbPair(browser, base) {
     ]);
     const d = await idle(page, 30_000, (s) => /WFMSS01/i.test(s.active));
     const errors = await page.locator('[data-testid=fft-read-error]').count();
-    const files = await page.locator('[class*=datasetNameBtn]').allTextContents();
+    const files = await page.locator('[data-testid=fft-dataset-name]').allTextContents();
     const ok = !!d && errors === 0 && Number(d.full) > 0 && files.filter((f) => /WFMSS01/i.test(f)).length === 1;
     check(A, 'an RTB .FXM and .FLT picked together open as one dataset', ok, d ? `"${d.active}", ${d.full} samples, ${errors} errors, files ${files.join(', ')}` : `not opened within 30 s; ${errors} errors`);
   } finally {

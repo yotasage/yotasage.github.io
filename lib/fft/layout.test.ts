@@ -16,6 +16,8 @@ describe('FFT shell layout', () => {
     assert.equal(FFT_SHELL.key, FFT_LAYOUT_KEY);
     assert.deepEqual(parseLayout(null, FFT_SHELL), { ...FFT_SHELL.defaults });
     assert.equal(FFT_SHELL.defaults.rightOpen, true);
+    // U1c-2a: Data & Setup's sections fit 240 px, so the plot keeps the rest (notes-U1c-1.md §3).
+    assert.ok(FFT_SHELL.defaults.left <= 240 && FFT_SHELL.defaults.left >= FFT_SHELL.limits.left.min);
     assert.deepEqual(parseLayout(null), { ...DEFAULT_LAYOUT });
   });
 

@@ -3,7 +3,7 @@
 // row turns from XFAIL to PASS, an XPASS meanwhile), plus two checks that pass today: the plotter's Send to FFT into
 // a new tab, and (in ui.mjs, over every area) no request leaving the origin.
 import { wavFixture } from './fixtures/wav.mjs';
-import { check, closeArea, idle, openArea, plot, retry, shell, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, pick, plot, retry, shell, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'today';
 const TAB = (page, name) => page.getByRole('tab', { name, exact: true });
@@ -72,7 +72,7 @@ async function fields(browser, base) {
     });
     check(A, 'typing "50e6" into fs gives 50 MHz with one analysis', r.ok, r.detail);
 
-    await page.locator('#fft-est').selectOption('dft');
+    await pick(page, 'fft-est', 'dft');
     await idle(page, 30_000, (d) => d.estimator === 'dft');
     const nBefore = (await shell(page)).n;
     await retype(page, '#fft-n', '1024');
@@ -89,7 +89,7 @@ async function keepWindow(browser, base) {
   const wav = wavFixture('tone-coh-ideal');
   const { context, page } = await openArea(browser, base, A);
   try {
-    await page.locator('#fft-window').selectOption('blackman-harris');
+    await pick(page, 'fft-window', 'blackman-harris');
     await idle(page, 30_000, (d) => d.window === 'blackman-harris');
     await page.locator('input[type=file]').first().setInputFiles(wav.file);
     const d = await idle(page, 60_000, (s) => s.active.includes('tone-coh-ideal') && Number(s.full) === wav.n);
@@ -104,7 +104,7 @@ async function keepWindow(browser, base) {
 async function reload(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
-    await page.locator('#fft-window').selectOption('blackman-harris');
+    await pick(page, 'fft-window', 'blackman-harris');
     await idle(page, 30_000, (d) => d.window === 'blackman-harris');
     await TAB(page, 'Window').click();
     await waitFor(page, async () => (await plot(page))?.tab === 'window', 5000);

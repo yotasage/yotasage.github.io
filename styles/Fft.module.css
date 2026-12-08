@@ -64,26 +64,6 @@
   margin: 2px 0 0;
 }
 
-/* Dropzone & Data Panel */
-.dropzone {
-  border: 1.5px dashed var(--pl-line-strong, var(--pl-line));
-  border-radius: 8px;
-  background: var(--pl-well);
-  padding: 14px 12px;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
-  font-size: 0.8rem;
-  color: var(--pl-ink-3);
-}
-
-.dropzone:hover,
-.dropzoneActive {
-  border-color: var(--pl-accent);
-  background: color-mix(in srgb, var(--pl-accent) 6%, var(--pl-well));
-  color: var(--pl-ink);
-}
-
 .rowActions {
   display: flex;
   flex-wrap: wrap;
@@ -91,124 +71,11 @@
   margin-top: 8px;
 }
 
-.presetGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.presetBtn {
-  text-align: left;
-  padding: 6px 8px;
-  border-radius: 7px;
-  border: 1px solid var(--pl-line);
-  background: var(--pl-well);
-  color: var(--pl-ink);
-  font-size: 0.74rem;
-  font-weight: 550;
-  cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
-  line-height: 1.25;
-}
-
-.presetBtn:hover {
-  border-color: var(--pl-accent);
-}
-
-.presetBtnActive {
-  border-color: var(--pl-accent);
-  background: color-mix(in srgb, var(--pl-accent) 12%, var(--pl-panel));
-  color: var(--pl-accent);
-}
-
-.datasetList {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 8px;
-}
-
-.datasetRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--pl-line);
-  background: var(--pl-well);
-  font-size: 0.76rem;
-}
-
-.datasetRowActive {
-  border-color: var(--pl-accent);
-  background: color-mix(in srgb, var(--pl-accent) 9%, var(--pl-panel));
-}
-
-.datasetNameBtn {
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  color: var(--pl-ink);
-  font-size: 0.77rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  min-width: 0;
-}
-
 .datasetMeta {
   font-family: var(--pl-mono);
   font-size: 0.7rem;
   color: var(--pl-ink-3);
   white-space: nowrap;
-}
-
-/* Form controls */
-.formGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.formRow {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.formRowFull {
-  grid-column: 1 / -1;
-}
-
-/* P42: the N field with the "Coherent setup…" button beside it; the button drops under the field when the column is
-   too narrow for both, so the label stays one line and the button stays in the card. */
-.fieldWithBtn {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 4px;
-  min-width: 0;
-}
-
-.fieldWithBtn > :first-child {
-  flex: 1 1 110px;
-  min-width: 0;
-}
-
-.fieldBtn {
-  flex: 0 1 auto;
-  max-width: 100%;
-  padding: 3px 8px;
-  font-size: 0.7rem;
-  white-space: normal;
 }
 
 .label {
@@ -222,8 +89,7 @@
 }
 
 .input,
-.select,
-.textarea {
+.select {
   width: 100%;
   box-sizing: border-box;
   padding: 6px 8px;
@@ -241,16 +107,9 @@
 }
 
 .input:focus,
-.select:focus,
-.textarea:focus {
+.select:focus {
   outline: 2px solid color-mix(in srgb, var(--pl-accent) 45%, transparent);
   border-color: var(--pl-accent);
-}
-
-.textarea {
-  min-height: 88px;
-  resize: vertical;
-  font-size: 0.74rem;
 }
 
 .btn {
@@ -313,28 +172,6 @@
   color: var(--pl-ink-3);
   cursor: pointer;
   user-select: none;
-}
-
-.detailsBody {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 8px;
-}
-
-.bridgeLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 10px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--pl-accent);
-  text-decoration: none;
-}
-
-.bridgeLink:hover {
-  text-decoration: underline;
 }
 
 /* KPI Strip */
@@ -687,26 +524,6 @@
   margin: 0 0 10px;
 }
 
-.noticeBanner {
-  padding: 8px 11px;
-  border-radius: 7px;
-  font-size: 0.78rem;
-  background: color-mix(in srgb, var(--pl-warn) 10%, var(--pl-panel));
-  border: 1px solid color-mix(in srgb, var(--pl-warn) 35%, var(--pl-line));
-  color: var(--pl-ink);
-  margin-bottom: 8px;
-}
-
-.errorBanner {
-  padding: 8px 11px;
-  border-radius: 7px;
-  font-size: 0.78rem;
-  background: color-mix(in srgb, var(--pl-bad) 10%, var(--pl-panel));
-  border: 1px solid color-mix(in srgb, var(--pl-bad) 40%, var(--pl-line));
-  color: var(--pl-bad);
-  margin-top: 6px;
-}
-
 @media (max-width: 1040px) {
   .workbenchGrid {
     grid-template-columns: 1fr;
@@ -723,12 +540,7 @@
   .kpiStrip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .formGrid {
-    grid-template-columns: 1fr;
-  }
-  .presetGrid {
-    grid-template-columns: 1fr;
-  }
+
   /* P35: the Figures of Merit table as stacked rows (name, value, note), so nothing is cut. */
   .metricTable thead {
     position: absolute;
@@ -827,82 +639,6 @@
   .waitProgress:indeterminate {
     animation: none;
   }
-}
-
-/* A4a (D19, D18): number fields with a draft, their messages and step buttons, and the fs and N chips. */
-.numWrap {
-  display: flex;
-  gap: 3px;
-  min-width: 0;
-}
-
-.numWrap .input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.stepBtn {
-  flex: 0 0 auto;
-  width: 24px;
-  padding: 0;
-  border-radius: 6px;
-  border: 1px solid var(--pl-line);
-  background: var(--pl-panel);
-  color: var(--pl-ink-3);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.stepBtn:hover {
-  color: var(--pl-ink);
-  border-color: var(--pl-accent);
-}
-
-.inputBad {
-  border-color: var(--pl-bad);
-}
-
-.fieldMsg,
-.fieldNote {
-  font-size: 0.68rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.fieldMsg {
-  color: var(--pl-bad);
-}
-
-.fieldNote {
-  color: var(--pl-warn);
-}
-
-.chipRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.66rem;
-  color: var(--pl-ink-3);
-}
-
-.chip {
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--pl-line);
-  background: color-mix(in srgb, var(--pl-accent) 8%, var(--pl-panel));
-  white-space: nowrap;
-}
-
-.chipBtn {
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--pl-accent);
-  background: transparent;
-  color: var(--pl-accent);
-  font-size: 0.66rem;
-  cursor: pointer;
-  white-space: nowrap;
 }
 
 /* P2: what shows while a part loaded on first use (Compare, Examples, Theory, Coherent setup, Window figures, a

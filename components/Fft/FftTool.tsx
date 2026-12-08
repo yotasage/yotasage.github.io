@@ -3,7 +3,7 @@
 // while the history refers to them, the analysis and its notes. Panels read their own slices (./fftStore.tsx).
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
-import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../../lib/fft/types';
+import type { AnalysisResult, ParsedDataset, Setup } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
 import type { CheckedHandoff } from '../../lib/waveforms/fftChannel';
@@ -15,14 +15,13 @@ import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import { deleteUserPreset, loadSavedPresets, parseSimSetupQuery, saveUserPreset, type SavedUserPreset } from '../../lib/fft/state/settings';
 import { defaultDoc, defaultSetupFor, defaultSignalFor, metaOf, type DatasetSource, type FftWorkspace, type PlotChoices } from '../../lib/fft/state/doc';
 import { referencedDatasetIds } from '../../lib/fft/state/history';
-import { applyDocAction, createFftState, createFftStore, selectActivePreset, selectSetup, selectSignal, type FftState } from '../../lib/fft/state/store';
+import { applyDocAction, createFftState, createFftStore, selectSetup, selectSignal, type FftState } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { restoreSession, startAutosave, type Autosaver, type Restored, type SaveState } from '../../lib/fft/state/autosave';
 import { analysisSummary } from '../../lib/fft/layout';
 import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
 import { decodeLink, encodeLink } from '../../lib/fft/state/link';
-import DataPanel, { type ReadProblemView } from './DataPanel';
-import SetupPanel from './SetupPanel';
+import SetupPanel, { type ReadProblemView } from './setup/SetupPanel';
 import ResultsAndChecks from './ResultsAndChecks';
 import { FftStoreContext, useSliderGestures, useUndoKeys } from './fftStore';
 import { CompareSlot, Note, PlotSlot } from './slots';
@@ -65,7 +64,6 @@ function initialState(ds: ParsedDataset): FftState {
 }
 
 const selectDatasetsDoc = (s: FftState) => s.history.present.datasets;
-const selectFollowed = (s: FftState) => s.history.present.followed;
 
 export default function FftTool({ workspace, onWorkspaceChange, references }: FftToolProps) {
   const { t } = useI18n();
@@ -75,8 +73,6 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
   const setup = useFftStore(store, selectSetup);
   const signal = useFftStore(store, selectSignal);
   const dsDoc = useFftStore(store, selectDatasetsDoc);
-  const followed = useFftStore(store, selectFollowed);
-  const activePresetId = useFftStore(store, selectActivePreset);
 
   // The samples by id (the store holds metadata only): kept while any undo entry refers to them (ux.md §3).
   const dataRef = useRef<Map<string, ParsedDataset> | null>(null);
@@ -121,6 +117,7 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
 
   // E38's note on a loaded saved setup; U1b's notes on the restored session, the kept files and the link.
   const [presetNote, setPresetNote] = useState<string | null>(null);
+  const dismissPresetNote = useCallback(() => setPresetNote(null), []);
   const [sessionNote, setSessionNote] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -473,27 +470,6 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
     dispatch({ type: 'selectDataset', id });
   }, [dispatch]);
 
-  // The last dataset stays (the page always has one to analyse).
-  const handleRemoveDataset = useCallback((id: string) => {
-    if (store.getState().history.present.datasets.list.length > 1) dispatch({ type: 'removeDataset', id });
-  }, [store, dispatch]);
-
-  const handleToggleCompare = useCallback((id: string) => {
-    const ids = store.getState().history.present.datasets.compareIds;
-    dispatch({ type: 'compare', ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
-  }, [store, dispatch]);
-
-  /** A change from the Setup panel: its changed fields become the visitor's; a typed fs or N ends its chip (D18). */
-  const changeSetup = useCallback((next: Setup) => {
-    const cur = store.getState().history.present.setup;
-    const patch: Partial<Setup> = {};
-    for (const k of Object.keys(next) as (keyof Setup)[]) if (next[k] !== cur[k]) (patch as Record<string, unknown>)[k] = next[k];
-    dispatch({ type: 'setup', patch });
-  }, [store, dispatch]);
-  const changeSignal = useCallback((next: SignalDef) => dispatch({ type: 'signal', patch: next }), [dispatch]);
-  /** A chip's way back: the visitor's own fs or N again (which ends the chip, as typing it would). */
-  const restoreOwn = useCallback((field: 'fs' | 'n') => dispatch({ type: 'followBack', field }), [dispatch]);
-
   const handleSnapIntegerCycles = useCallback(() => {
     if (!result || !activeDs) return;
     const f0 = result.tone.refinedFreqHz;
@@ -706,36 +682,21 @@ export default function FftTool({ workspace, onWorkspaceChange, references }: Ff
       }
       regions={(hosts) => ({
         left: (
-          <>
-            <DataPanel
-              datasets={datasets}
-              activeId={activeId ?? ''}
-              compareIds={compareIds}
-              signal={signal}
-              activePresetId={activePresetId}
-              parseError={parseError}
-              readProblems={readProblems}
-              onSelectDataset={handleSelectDataset}
-              onRemoveDataset={handleRemoveDataset}
-              onToggleCompare={handleToggleCompare}
-              onUploadFiles={handleUploadFiles}
-              onPasteText={handlePasteText}
-              onLoadPreset={handleLoadPreset}
-              onChangeSignal={changeSignal}
-            />
-            <SetupPanel
-              setup={setup}
-              maxRows={activeDs?.rows ?? 16384}
-              result={result}
-              onChange={changeSetup}
-              onSnapIntegerCycles={handleSnapIntegerCycles}
-              onOpenCoherent={openCoherent}
-              followed={followed}
-              onUseOwn={restoreOwn}
-              presetNote={presetNote}
-              onDismissPresetNote={() => setPresetNote(null)}
-            />
-          </>
+          <SetupPanel
+            datasets={datasets}
+            dataset={activeDs}
+            result={result}
+            parseError={parseError}
+            readProblems={readProblems}
+            onSelectDataset={handleSelectDataset}
+            onUploadFiles={handleUploadFiles}
+            onPasteText={handlePasteText}
+            onLoadPreset={handleLoadPreset}
+            onSnapIntegerCycles={handleSnapIntegerCycles}
+            onOpenCoherent={openCoherent}
+            presetNote={presetNote}
+            onDismissPresetNote={dismissPresetNote}
+          />
         ),
         stage: result ? (
           <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} onOpenCoherent={openCoherent} hosts={hosts} />

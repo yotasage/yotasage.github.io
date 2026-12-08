@@ -65,19 +65,28 @@ async function closePage(p) {
   await p.context.close().catch(() => {});
 }
 
-/** Sets a select or an input as a visitor's one change would (one change/input event); returns the page time before it. */
-const setField = (page, sel, val) => page.evaluate(([s, v]) => {
+/**
+ * Sets a list or an input as a visitor's one change would; returns the page time before it. A list is the setup's
+ * PlSelect (U1c-2a): it is opened first and the time taken just before the option's click, as a native select's change
+ * was; an input gets one input event and a blur (D19, A4a: a field commits on blur).
+ */
+const setField = (page, sel, val) => page.evaluate(async ([s, v]) => {
   const el = document.querySelector(s);
   if (!el) throw new Error(`no ${s}`);
-  const t = performance.now();
-  if (el instanceof HTMLSelectElement) {
-    el.value = v;
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  } else {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); // D19 (A4a): a field commits on blur
+  if (el.getAttribute('role') === 'combobox') {
+    el.click();
+    const list = `[data-testid="${el.dataset.testid}-list"] [role=option][data-value="${v}"]`;
+    let opt = null;
+    for (let i = 0; i < 200 && !(opt = document.querySelector(list)); i++) await new Promise((r) => setTimeout(r, 10));
+    if (!opt) throw new Error(`no option ${v} in ${s}`);
+    const t = performance.now();
+    opt.click();
+    return t;
   }
+  const t = performance.now();
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   return t;
 }, [sel, String(val)]);
 
@@ -89,7 +98,7 @@ async function apply(page, sel, val, pred = 'true', limit = 120_000) {
   const lt = await longTasks(page, t0, rec.painted);
   return { ms: rec.painted - t0, worker: rec.ms, task: lt.max, tasks: lt.count, rec };
 }
-const fieldValue = (page, sel) => page.evaluate((s) => document.querySelector(s)?.value ?? null, sel);
+const fieldValue = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? (e.dataset.value ?? e.value) : null; }, sel);
 /** Applies `val` only when the field holds something else. */
 async function ensure(page, sel, val, pred) {
   if ((await fieldValue(page, sel)) === String(val)) return null;
@@ -109,13 +118,13 @@ async function openFile(page, fx, limit = 120_000) {
 /** The 2^20-point DFT of the coherent 16-bit tone with Hann (B-SETTING, B-HOVER, B-EXPORT, B-LONG). */
 async function toneDft(page) {
   await openFile(page, F.tone1M);
-  await ensure(page, '#fft-est', 'dft', "r.est === 'dft'");
+  await ensure(page, '[data-testid=fft-est]', 'dft', "r.est === 'dft'");
   await ensure(page, '#fft-n', N1M, `r.n === ${N1M}`);
-  await ensure(page, '#fft-window', 'hann', "r.window === 'hann'");
+  await ensure(page, '[data-testid=fft-window]', 'hann', "r.window === 'hann'");
 }
 /** Welch over all 10 M samples with `k` segments. */
 async function noiseWelch(page, k) {
-  await ensure(page, '#fft-est', 'welch', "r.est === 'welch'");
+  await ensure(page, '[data-testid=fft-est]', 'welch', "r.est === 'welch'");
   await ensure(page, '#fft-n', N10M, `r.n === ${N10M}`);
   await ensure(page, '#fft-w-seg', k);
 }
@@ -155,8 +164,8 @@ const ROWS = [
     show: (v) => `${ms(v.ms)} (worker ${ms(v.worker)}), max task ${ms(v.task)}`,
     async measure() {
       const { page } = await tonePage();
-      const r = await apply(page, '#fft-window', 'blackman-harris', "r.window === 'blackman-harris'");
-      await apply(page, '#fft-window', 'hann', "r.window === 'hann'");
+      const r = await apply(page, '[data-testid=fft-window]', 'blackman-harris', "r.window === 'blackman-harris'");
+      await apply(page, '[data-testid=fft-window]', 'hann', "r.window === 'hann'");
       return { ms: r.ms, worker: r.worker, task: r.task };
     },
   },
@@ -233,8 +242,8 @@ const ROWS = [
         const tab = async (name) => { await page.getByRole('tab', { name, exact: true }).click(); await page.waitForTimeout(300); };
         await openFile(page, F.noiseWav);
         await noiseWelch(page, 64);
-        await apply(page, '#fft-window', 'blackman-harris', "r.window === 'blackman-harris'");
-        await apply(page, '#fft-est', 'dft', "r.est === 'dft'");
+        await apply(page, '[data-testid=fft-window]', 'blackman-harris', "r.window === 'blackman-harris'");
+        await apply(page, '[data-testid=fft-est]', 'dft', "r.est === 'dft'");
         await ensure(page, '#fft-n', N1M, `r.n === ${N1M}`);
         await hover();
         await tab('Time domain');
@@ -355,7 +364,7 @@ const ROWS = [
       const p = await newPage({ mobile: true });
       try {
         await openFile(p.page, F.phone);
-        await ensure(p.page, '#fft-est', 'dft', "r.est === 'dft'");
+        await ensure(p.page, '[data-testid=fft-est]', 'dft', "r.est === 'dft'");
         await ensure(p.page, '#fft-n', F.phone.n, `r.n === ${F.phone.n}`);
         const cdp = await p.context.newCDPSession(p.page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

@@ -5,7 +5,7 @@
 // takes the new size after it, its backing store matching its box) and by the keys (arrows, Enter collapses and
 // restores), both kept across a reload in ys.fft.layout.v1; a damaged stored layout gives the defaults; the dock opens
 // with the Harmonics and Spurs tables; at 1100 px Results starts closed and overlays the plot when opened.
-import { check, closeArea, idle, openArea, shot, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, pick, shot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'shell';
 const VIEW = { width: 1440, height: 900 };
@@ -73,7 +73,7 @@ async function firstVisit(browser, base) {
     }), 2000);
     check(A, 'hover readout on the status line', !!readout, readout || 'no x = … in the status line');
     await page.mouse.move(0, 0);
-    await page.locator('#fft-window').selectOption('blackman-harris');
+    await pick(page, 'fft-window', 'blackman-harris');
     await idle(page, 30_000, (d) => d.window === 'blackman-harris');
     const saved = await waitFor(page, () => page.evaluate(() => document.querySelector('[data-testid=fft-save-state]')?.dataset.state === 'saved'), 3000);
     check(A, 'saved state on the status line after an edit', !!saved, String(await page.evaluate(() => document.querySelector('[data-testid=fft-save-state]')?.textContent ?? 'none')));
@@ -146,7 +146,7 @@ async function damaged(browser, base) {
     try {
       await page.waitForSelector('[data-testid=fft-plot] canvas');
       const m = await measure(page);
-      check(A, `a stored layout ${label} gives the defaults`, m.left === 288 && m.right === 300 && m.leftOpen && m.rightOpen && !m.dockOpen, `left ${m.left}, right ${m.right}, open ${m.leftOpen}/${m.rightOpen}, dock ${m.dockOpen}`);
+      check(A, `a stored layout ${label} gives the defaults`, m.left === 240 && m.right === 300 && m.leftOpen && m.rightOpen && !m.dockOpen, `left ${m.left}, right ${m.right}, open ${m.leftOpen}/${m.rightOpen}, dock ${m.dockOpen}`);
     } finally {
       await closeArea(`${A}-stored`, context, page);
     }

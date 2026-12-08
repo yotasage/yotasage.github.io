@@ -11,7 +11,8 @@ export const FFT_LAYOUT_KEY = 'ys.fft.layout.v1';
 
 /**
  * Data & Setup on the left, Results on the right, both open on a first visit; the dock (Harmonics and Spurs) closed.
- * The widths are as narrow as today's panels read well, so the plot keeps most of the window.
+ * The widths are as narrow as the panels read well (U1c-2a: Data & Setup's label-left sections at 240 px), so the plot
+ * keeps most of the window.
  */
 export const FFT_SHELL: ShellSpec = Object.freeze({
   key: FFT_LAYOUT_KEY,
@@ -20,7 +21,7 @@ export const FFT_SHELL: ShellSpec = Object.freeze({
     right: Object.freeze({ min: 240, max: 480 }),
     dock: Object.freeze({ min: 0.12, max: 0.5 }),
   }),
-  defaults: Object.freeze({ left: 288, right: 300, dock: 0.3, leftOpen: true, rightOpen: true, dockOpen: false }),
+  defaults: Object.freeze({ left: 240, right: 300, dock: 0.3, leftOpen: true, rightOpen: true, dockOpen: false }),
   ids: Object.freeze({ left: 'fft-left-pane', right: 'fft-right-pane', dock: 'fft-dock' }),
 });
 

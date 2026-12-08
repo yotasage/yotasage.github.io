@@ -182,11 +182,17 @@ the four workspaces merged (D22); Compare's empty half gone (P45). Split in thre
   plotter's layout code (`ys.fft.layout.v1`), the panels' contents as they were, the plot filling the stage (P10), the
   status line (P24's note moved there), breakpoints; area `shell` of `npm run ui`. Done when: ≥ 75 % closed, the
   splitters and their keys kept across a reload, the status line's summary; `npm run ui` whole with no FAIL.
-- **U1c-2: panels and dock**: Data & Setup as collapsible sections with label-left fields (the plotter's
-  `SiNumberInput`, `PlSelect`), the Results list (the headline tiles and the metric table as one narrow list), the dock
-  as tabs (Harmonics, Spurs, Window figures, Cursors later), `FftTool.tsx` split into the store's consumers (P48),
-  the inventory check (`ui-onehome.mjs`-style). Done when: the plot takes ≥ 60 % of 1440×900 with both panels open
-  (needs the two panels and splitters ≤ about 470 px together with a one-row toolbar: notes-U1c-1.md §3).
+- **U1c-2a: Data & Setup panel** (done, [notes-U1c-2a.md](notes-U1c-2a.md)): one narrow column of collapsible
+  sections (Datasets, Signal, Record, Estimator, Window, Band, Conventions; collapse kept in `ys.fft.setup.v1`) with
+  label-left fields at `--pl-ctrl-h`, the plotter's `PlSelect`, Conventions in words (P6), `SetupPanel.tsx` split by
+  section into `components/Fft/setup/` reading the store (P49, P50), the left pane 240 px; area `setup` of
+  `npm run ui`. Done when: ≤ 240 px with nothing cut off in EN and NB, each section's collapse kept across a reload,
+  a window change one undo entry; `npm run ui` whole with no FAIL.
+- **U1c-2b: Results and dock**: the Results list narrow (≤ about 220 px: the headline tiles and the metric table as
+  one list), the dock as tabs (Harmonics, Spurs, Window figures, Cursors later), the toolbar in one row at ≥ 1280 px,
+  `FftTool.tsx` split into the store's consumers (P48), the inventory check (`ui-onehome.mjs`-style). Done when: the
+  plot takes ≥ 60 % of 1440×900 with both panels open (49 % after U1c-2a with 240 + 300 px and two toolbar rows;
+  notes-U1c-1.md §3).
 - **U1c-3: merged workspaces** (D22): Compare in the dock with overlays on the one plot (P45), Examples on the start
   screen, Theory as a panel opened from each number's "i"; the shots in all themes.
 

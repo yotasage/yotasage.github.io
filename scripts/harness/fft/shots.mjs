@@ -18,7 +18,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, OUT } from './lib.mjs';
-import { idle, launchBrowser, ROUTE, SHELL, startSite, waitFor } from './ui-lib.mjs';
+import { idle, launchBrowser, pick, ROUTE, SHELL, startSite, waitFor } from './ui-lib.mjs';
 import { wavFixture } from './fixtures/wav.mjs';
 
 const args = process.argv.slice(2);
@@ -67,9 +67,10 @@ async function openFile(page, file, stem) {
   if (!ok) throw new Error(`${stem} did not become the active dataset`);
   await settle(page);
 }
-async function choose(page, sel, value) {
-  if ((await page.locator(sel).inputValue()) === value) return;
-  await page.locator(sel).selectOption(value);
+/** Chooses `value` in the setup's list with test id `id` (U1c-2a: the plotter's PlSelect) and waits for the analysis. */
+async function choose(page, id, value) {
+  if ((await page.locator(`[data-testid=${id}]`).getAttribute('data-value')) === value) return;
+  await pick(page, id, value);
   await settle(page);
 }
 async function type(page, sel, value) {
@@ -104,7 +105,7 @@ const STATES = {
     how: 'tone-coh-16.wav (S1a: 2^16 samples, bin 4099, 16 bit, −0.5 dBFS, 1 MS/s) opened, DFT, N 65 536, bits 16, window as the page picks it',
     run: async (page) => {
       await openFile(page, F.coh16.file, 'tone-coh-16');
-      await choose(page, '#fft-est', 'dft');
+      await choose(page, 'fft-est', 'dft');
       await type(page, '#fft-n', 65536);
       await type(page, '#fft-bits', 16);
     },
@@ -113,16 +114,16 @@ const STATES = {
     how: 'tone-nc-0.25-96.wav (S1a: 2^16 samples, 1001.25 cycles, SNR 96 dB) opened, DFT, N 65 536, window Auto',
     run: async (page) => {
       await openFile(page, F.nc.file, 'tone-nc-0.25-96');
-      await choose(page, '#fft-est', 'dft');
+      await choose(page, 'fft-est', 'dft');
       await type(page, '#fft-n', 65536);
-      await choose(page, '#fft-window', 'auto');
+      await choose(page, 'fft-window', 'auto');
     },
   },
   'welch-1M': {
     how: 'noise-white-1M.wav (S1a: 2^20 samples of white noise, 1 MS/s) opened, Welch with the page\'s segments and overlap',
     run: async (page) => {
       await openFile(page, F.welch.file, 'noise-white-1M');
-      await choose(page, '#fft-est', 'welch');
+      await choose(page, 'fft-est', 'welch');
     },
   },
   harmonics: { how: 'the example, plot tab Harmonics', run: (page, w) => tab(page, w.harmonics) },
@@ -162,7 +163,7 @@ const STATES = {
     how: 'a broken file (shots-broken.wav: a RIFF header, then text) opened: the read error as the page shows it',
     run: async (page) => {
       await page.locator('input[type=file]').first().setInputFiles(F.broken);
-      const seen = await waitFor(page, () => page.evaluate(() => !!document.querySelector('[class*=errorBanner]')), 10_000, 50);
+      const seen = await waitFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid=fft-read-error], [data-testid=fft-parse-error]')), 10_000, 50);
       await idle(page, 30_000);
       return seen ? 'error banner shown' : 'no error banner within 10 s';
     },
