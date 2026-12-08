@@ -110,7 +110,7 @@ export default function PlotToolbar(p: PlotToolbarProps) {
       <PlSelect<PlotThemeId>
         className={r.compact}
         value={p.plotTheme}
-        options={[['mpl-default', t('fft.plot.themeDefault')], ['mpl-grid', t('fft.plot.themeGrid')], ['mpl-dark', t('fft.plot.themeDark')]]}
+        options={[['auto', t('fft.plot.themeAuto')], ['mpl-default', t('fft.plot.themeDefault')], ['mpl-grid', t('fft.plot.themeGrid')], ['mpl-dark', t('fft.plot.themeDark')]]}
         onChange={p.onChangePlotTheme}
         ariaLabel={t('fft.plot.theme')}
         testId="fft-plot-theme"

@@ -2,7 +2,7 @@
 // Response views (with a compare window and the fundamental's bins), the Time tab's windowed overlay and the
 // Spectrum tab's "Window at f0" curve. buildPlotSpec in engine.ts calls these from its options.
 
-import type { AnalysisResult, PlotThemeId, ResolvedWindowKind, WindowFacts, WindowParams } from '../types';
+import type { AnalysisResult, FigureStyleId, ResolvedWindowKind, WindowFacts, WindowParams } from '../types';
 import type { PlotHLine, PlotMarker, PlotSeries, PlotSpan, PlotSpec, PlotTheme } from './engine';
 import { generateWindow } from '../../dsp/windows';
 import { RESPONSE_STEPS_PER_BIN, computeWindowFacts, factsPrototype, responseGrid } from '../../dsp/windowFacts';
@@ -71,7 +71,7 @@ export function compareWindowData(cmp: WindowCompare, n: number): CompareData {
 export function buildWindowShapeSpec(
   result: AnalysisResult,
   theme: PlotTheme,
-  themeId: PlotThemeId,
+  themeId: FigureStyleId,
   compare?: WindowCompare | null,
 ): PlotSpec {
   const wm = result.windowMetrics;
@@ -168,7 +168,7 @@ function clampDb(y: ArrayLike<number>, floor: number): Float64Array {
 export function buildWindowResponseSpec(
   result: AnalysisResult,
   theme: PlotTheme,
-  themeId: PlotThemeId,
+  themeId: FigureStyleId,
   compare?: WindowCompare | null,
 ): PlotSpec {
   const wm = result.windowMetrics;
@@ -272,7 +272,7 @@ export function buildWindowResponseSpec(
  * dashed, zoomed to the FFT span; Welch draws each segment's window (scaled to peak|x|) faintly over the signal,
  * at most 64 of them. Null when the result has no window view.
  */
-export function buildWindowedTimeSpec(result: AnalysisResult, theme: PlotTheme, themeId: PlotThemeId): PlotSpec | null {
+export function buildWindowedTimeSpec(result: AnalysisResult, theme: PlotTheme, themeId: FigureStyleId): PlotSpec | null {
   const wv = result.windowView;
   if (!wv || (!wv.span && !wv.welch)) return null;
   const series: PlotSeries[] = [];

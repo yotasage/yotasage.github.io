@@ -178,9 +178,15 @@ export async function waitFor(page, cond, ms = 4000, every = 50) {
   }
 }
 
-/** Waits until the shell is there with no analysis running (and `pred(shell)` holds); the shell's data or false. */
+/** U2a-3a: true when the page shows no plot or its plot is drawn through the scene (its chunk is loaded). */
+const sceneDrawn = (page) => page.evaluate(() => { const e = document.querySelector('[data-testid=fft-plot]'); return !e || (e.dataset.scene === 'ready' && !!e.dataset.drawn); });
+
+/**
+ * Waits until the shell is there with no analysis running (and `pred(shell)` holds) and the plot, if any, is drawn
+ * through the scene (U2a-3a); the shell's data or false.
+ */
 export const idle = (page, ms = 30_000, pred = () => true) =>
-  waitFor(page, async () => { const d = await shell(page); return d && d.analysing === '0' && pred(d) ? d : null; }, ms, 50);
+  waitFor(page, async () => { const d = await shell(page); return d && d.analysing === '0' && pred(d) && (await sceneDrawn(page)) ? d : null; }, ms, 50);
 
 /**
  * U1c-2a: chooses `value` in the setup's list with test id `id` (the plotter's PlSelect: a button that opens a listbox)

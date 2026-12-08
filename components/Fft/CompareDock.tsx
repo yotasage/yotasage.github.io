@@ -7,7 +7,10 @@
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
 import { formatSi } from '../../lib/fft/metrics/analyze';
-import { PLOT_THEMES } from '../../lib/fft/plot/engine';
+import { COMPARE_COLOURS, ROLE, plotStyle } from '../../lib/fft/plot/figureParts';
+import { resolvePlotTheme } from '../../lib/plotter/types';
+import { shownColor } from '../../lib/plotter/traceStyle';
+import { useTheme } from '../../lib/ui/theme';
 import { groupDigits } from '../../lib/fft/layout';
 import { exportBatchCompareCsv, exportBatchCompareLatex } from '../../lib/fft/export/results';
 import type { FftState } from '../../lib/fft/state/store';
@@ -51,7 +54,10 @@ export default function CompareDock({ rows }: CompareDockProps) {
   const on = useFft(selectOn);
   const tab = useFft(selectTab);
   const theme = useFft(selectTheme);
-  const palette = (PLOT_THEMES[theme] ?? PLOT_THEMES['mpl-default']).palette;
+  // U2a-3a: the swatches in the colours the scene draws (the figure's slots in the shown theme).
+  const { theme: site } = useTheme();
+  const plotTokens = resolvePlotTheme(plotStyle(theme), site === 'hc' ? 'hc' : site === 'dark');
+  const swatch = (k: number) => shownColor(plotTokens, k === 0 ? ROLE.primary : COMPARE_COLOURS[(k - 1) % COMPARE_COLOURS.length]);
   const done = rows.map((x) => x.result).filter((x): x is AnalysisResult => !!x);
   const pending = rows.length - done.length;
 
@@ -115,7 +121,7 @@ export default function CompareDock({ rows }: CompareDockProps) {
               return (
                 <tr key={row.ds.id} data-testid="fft-compare-row" data-name={name} data-active={row.active ? '1' : '0'} data-shown={row.shown ? '1' : '0'} data-state={res ? 'done' : 'pending'}>
                   <td className={r.compareShow}>
-                    {row.colour >= 0 && <span className={r.swatch} style={{ background: palette[row.colour % palette.length] }} aria-hidden="true" />}
+                    {row.colour >= 0 && <span className={r.swatch} style={{ background: swatch(row.colour) }} aria-hidden="true" />}
                     {row.active ? (
                       <span className={r.compareNote}>{t('fft.compare.analysed')}</span>
                     ) : (

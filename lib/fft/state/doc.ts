@@ -174,7 +174,7 @@ export function defaultPlot(): PlotChoices {
     yUnit: 'dBFS',
     scale: DEFAULT_SPECTRUM_SCALE,
     xScale: 'linear',
-    theme: 'mpl-grid',
+    theme: 'auto',
     showMarkers: true,
     showIdealFloor: true,
     showNoiseFloor: true,

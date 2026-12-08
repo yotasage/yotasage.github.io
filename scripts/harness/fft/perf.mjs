@@ -163,7 +163,7 @@ const ROWS = [
   {
     id: 'B-SETTING', fixture: 'tone 2^20, 16 bit, DFT', budget: '≤ 250 ms; no task > 50 ms', key: 'ms',
     judge: (v) => v.ms <= 250 && v.task <= 50,
-    show: (v) => `${ms(v.ms)} (worker ${ms(v.worker)}), max task ${ms(v.task)}`,
+    show: (v) => `${ms(v.ms)} (worker ${ms(v.worker)}, page ${ms(v.ms - v.worker)}), max task ${ms(v.task)}`,
     async measure() {
       const { page } = await tonePage();
       const r = await apply(page, '[data-testid=fft-window]', 'blackman-harris', "r.window === 'blackman-harris'");

@@ -157,7 +157,7 @@ describe('session JSON (D21)', () => {
     assert.ok(d.setup.n < 1e15);
     assert.equal(d.signal.colA, 0);
     assert.equal(d.signal.gain, 1);
-    assert.equal(d.plot.theme, 'mpl-grid');
+    assert.equal(d.plot.theme, 'auto'); // the default since U2a-3a (Site theme)
     assert.equal(d.markers.length, 63, 'over the limit cut, the bad one skipped');
     assert.deepEqual(d.cursors, []);
     assert.deepEqual(d.owned, ['window']);

@@ -2,7 +2,7 @@
 // Builds a declarative PlotSpec -> Layout -> DrawList rendered identically to
 // Canvas 2D, SVG, Vector PDF, TikZ/pgfplots, and Matplotlib Python scripts.
 
-import type { AnalysisResult, PlotTabId, PlotThemeId, SpectrumScale, YAxisUnit } from '../types';
+import type { AnalysisResult, PlotTabId, FigureStyleId, SpectrumScale, YAxisUnit } from '../types';
 import { formatSi } from '../metrics/analyze';
 import { spectrumY, spectrumYMeta, type AxisWords } from './spectrumY';
 import { plotLevel } from '../dsp/spectrum';
@@ -16,7 +16,7 @@ import {
 } from './windowSpecs';
 
 export interface PlotTheme {
-  id: PlotThemeId;
+  id: FigureStyleId;
   bg: string;
   axesBg: string;
   fg: string;
@@ -45,7 +45,7 @@ export const TAB10 = [
   '#17becf',
 ];
 
-export const PLOT_THEMES: Record<PlotThemeId, PlotTheme> = {
+export const PLOT_THEMES: Record<FigureStyleId, PlotTheme> = {
   'mpl-default': {
     id: 'mpl-default',
     bg: '#ffffff',
@@ -154,7 +154,7 @@ export interface PlotSpec {
   yScale: 'linear';
   xLim: [number, number];
   yLim: [number, number];
-  themeId: PlotThemeId;
+  themeId: FigureStyleId;
   series: PlotSeries[];
   markers: PlotMarker[];
   hLines: PlotHLine[];
@@ -211,7 +211,7 @@ export interface SpectrumPlotOptions {
   /** The axis words (the page's translator); English without it. */
   words?: AxisWords;
   xScale: 'linear' | 'log';
-  themeId: PlotThemeId;
+  themeId: FigureStyleId;
   showMarkers: boolean;
   showIdealFloor: boolean;
   showNoiseFloor: boolean;

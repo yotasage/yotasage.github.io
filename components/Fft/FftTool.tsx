@@ -5,7 +5,7 @@
 // Compare is the dock's Compare tab and overlays on the one plot, no longer a workspace. U1c-3b (D22): the examples are
 // in the Datasets section only and Theory is a panel over the Results pane (TheoryDrawer), opened from the title bar and
 // from each metric's "i"; the Analyzer is the only workspace.
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
 import { generateBuiltinPreset } from '../../lib/fft/data/presets';
@@ -28,6 +28,7 @@ import { useFftSession } from './useFftSession';
 import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useFftReceive } from './useFftReceive';
+import { preloadSceneWhenIdle } from './useScene';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
@@ -49,6 +50,8 @@ const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
 
 export default function FftTool({ references }: FftToolProps) {
   const { t } = useI18n();
+  // U2a-3a: the plot's scene chunk, fetched when the page is idle after its first paint.
+  useEffect(() => preloadSceneWhenIdle(), []);
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
   const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
   const kind = useFftStore(store, selectKind);

@@ -74,7 +74,7 @@ export interface CompareRow {
   active: boolean;
   /** In `datasets.compareIds`: drawn over the analysed one while the overlays are on. */
   shown: boolean;
-  /** Its colour on the plot: the theme's palette index (0 the analysed one), or -1 when it is not drawn. */
+  /** Its colour on the plot: 0 the analysed one (the primary's), k the k-th overlay's (figureParts COMPARE_COLOURS), or -1 when it is not drawn. */
   colour: number;
 }
 

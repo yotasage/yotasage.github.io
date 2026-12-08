@@ -22,8 +22,9 @@ import { runDock } from './ui-dock.mjs';
 import { runOneHome } from './ui-onehome.mjs';
 import { runCompare } from './ui-compare.mjs';
 import { runTheory } from './ui-theory.mjs';
+import { runScene } from './ui-scene.mjs';
 
-const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo, shell: runShell, setup: runSetup, dock: runDock, onehome: runOneHome, compare: runCompare, theory: runTheory };
+const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo, shell: runShell, setup: runSetup, dock: runDock, onehome: runOneHome, compare: runCompare, theory: runTheory, scene: runScene };
 
 const args = process.argv.slice(2);
 const given = args.find((a) => !a.startsWith('--'));

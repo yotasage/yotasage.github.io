@@ -172,7 +172,15 @@ U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X
   [plot/figureLabels.ts](../../lib/fft/plot/figureLabels.ts) (5.9: `placeMarkerLabels`, P12: callouts without
   overlap or clipping, clear of the floors' labels, the legend and the curve where they can; hidden when no place is
   free), [plot/figureParity.ts](../../lib/fft/plot/figureParity.ts) (11.3: `specOptionsOf`, `oldSpec`, `INTENDED`,
-  `figureParity(spec, built)` per aspect; goes with `engine.ts` in U2a-3). Test `figure.test.ts`; harness group `fig`.
+  `figureParity(spec, built)` per aspect; goes with `engine.ts` in U2a-3b). Test `figure.test.ts`; harness group `fig`.
+  `figureParts.ts` also has `plotStyle(id)` (U2a-3a: the toolbar's style as the plotter's theme, 'auto' the site's).
+- [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
+  chunk (`await import` through `components/Fft/useScene.ts`): `sceneFigure(result, view, words, w, h, style, area)` →
+  `FftScene` (the figure with its labels placed in the plotter layout's plot area, built again once when that area
+  differs from `area`; `layout`, `plot`, `sub`), `drawScene(ctx, scene, w, h, dpr, shade)` (`canvasFigure` with the
+  layout, drawn with the overlay's items as exports show them: the markers and their callouts), `sceneHover(scene, result, view, words, shade, px, py)` → `SceneHover` (the spectrum's highest bin in the
+  pointer's pixel column, else the nearest sample; units, plot area, crosshair and dot colours), re-exports `plotStyle`.
+  Test `scene.test.ts`.
 - [plot/exporters.ts](../../lib/fft/plot/exporters.ts) (26.5): `escapeXml`, `escapeLatex`, `sanitizeCsvCell`,
   `pyStringLiteral`, `exportPlotSvg`, `exportPlotPng` (HiDPI canvas), `parsePlotColor`, `exportPlotPdf(spec)`
   (`@cantoo/pdf-lib` on use, standard fonts), `exportPlotTikz`, `exportPlotMatplotlibZip` (fflate). E29–E32.

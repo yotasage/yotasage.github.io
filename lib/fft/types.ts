@@ -114,7 +114,12 @@ export type SpectrumScale = 'tone' | 'noise';
 
 export type PlotTabId = 'spectrum' | 'time' | 'harmonics' | 'window' | 'intnoise';
 
-export type PlotThemeId = 'mpl-default' | 'mpl-grid' | 'mpl-dark';
+/** The figure exports' looks (the old engine's themes; U2a-3b and E1 move the exports to the plotter's presets). */
+export type FigureStyleId = 'mpl-default' | 'mpl-grid' | 'mpl-dark';
+
+/** The plot style chosen on the toolbar (U2a-3a): 'auto' follows the site theme on the page and draws the exports in
+ * MPL Grid; a look draws the page in the plotter's matching theme (lib/fft/plot/scene.ts `plotStyle`) and the exports in it. */
+export type PlotThemeId = 'auto' | FigureStyleId;
 
 export interface ColumnInfo {
   index: number;

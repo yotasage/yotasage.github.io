@@ -5,8 +5,8 @@
 
 import { en as fftEn } from '../../ui/i18n/fft';
 import { en as figEn } from '../../ui/i18n/fftFigure';
-import type { AnalysisResult, PlotTabId, ResolvedWindowKind, SpectrumScale, WindowParams, YAxisUnit } from '../types';
-import type { LineStyle, MarkerShape, PlotMarker, PlotMode, RefLineItem, ResolvedTrace, ShadedSpanItem, TickFormatMode, TraceConfig } from '../../plotter/types';
+import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, WindowParams, YAxisUnit } from '../types';
+import type { LineStyle, MarkerShape, PlotMarker, PlotMode, PlotThemeChoice, RefLineItem, ResolvedTrace, ShadedSpanItem, TickFormatMode, TraceConfig } from '../../plotter/types';
 import { makeTrace } from '../../plotter/traceData';
 import { IDENTITY_TRANSFORM } from '../../plotter/data/draw';
 import type { TimeAxis, Values } from '../../plotter/data/timeAxis';
@@ -84,6 +84,14 @@ export const ROLE = {
   band: SLOT.sky,
   second: SLOT.vermillion,
 } as const;
+
+/**
+ * The plot style chosen on the toolbar as the plotter's theme (U2a-3a, notes-U2a-3a.md): 'auto' follows the site theme
+ * (Light, Dark, High Contrast), the matplotlib looks map to the plotter's matching themes (High Contrast still wins).
+ */
+export function plotStyle(id: PlotThemeId): PlotThemeChoice {
+  return id === 'mpl-dark' ? 'dark-scope' : id === 'mpl-default' ? 'mpl-default' : id === 'mpl-grid' ? 'mpl-grid' : 'auto';
+}
 
 /** Compare overlays after the primary (the primary's blue and the fundamental's vermillion last). */
 export const COMPARE_COLOURS = [SLOT.green, SLOT.purple, SLOT.orange, SLOT.sky, SLOT.olive, SLOT.vermillion, SLOT.ink];

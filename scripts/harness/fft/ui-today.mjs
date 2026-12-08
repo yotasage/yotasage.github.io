@@ -140,7 +140,7 @@ async function infoDialog(browser, base) {
   }
 }
 
-/** P11 (U2a): with the site's High Contrast theme (stored before the page loads, notes-S0) the plot is dark too. */
+/** P11 (fixed in U2a-3a): with the site's High Contrast theme (stored before the page loads, notes-S0) the plot is dark too. */
 async function contrast(browser, base) {
   const { context, page } = await openArea(browser, base, A, { init: [stored('site.theme', 'hc')] });
   try {
@@ -151,7 +151,7 @@ async function contrast(browser, base) {
     });
     const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
     check(A, 'High Contrast draws a dark plot', lum(px.corner) < 64 && lum(px.middle) < 64,
-      `theme ${px.theme}; canvas corner rgb(${px.corner}), middle rgb(${px.middle})`, 'P11');
+      `theme ${px.theme}; canvas corner rgb(${px.corner}), middle rgb(${px.middle})`);
   } finally {
     await closeArea(A, context, page);
   }

@@ -7,7 +7,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 
 - [FftTool.tsx](../../components/Fft/FftTool.tsx) (10.2, U1b; U1c-1 renders FftShell; U1c-2c split it, P48): the store's
   page as a thin composition: `FftWorkspaceId`, `FftToolProps`, default `FftTool`. One store (`createFftStore`, the
-  12-bit example open); reads only the datasets (through `useFftData`) and the signal's kind; holds the result and
+  12-bit example open); reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
   `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
   shell: the notes (`fft-session-note`, `fft-link-note`, `fft-not-kept`, `fft-storage-full`, the worker-lost notice),
   the overlays (`CoherentOverlay`, the wait bar), the regions (SetupPanel, PlotSlot or `fft-first`, ResultsAndChecks)
@@ -119,22 +119,28 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (15.4; U1c-2b: the headline tiles moved to ResultsList, the
-  toolbar to PlotToolbar): the canvas (`buildPlotSpec` → `renderPlotToCanvas`; P1b: the spectrum from the worker's
-  reduced series through `seriesNow`/`seriesFor`, the last picture kept while a new one is asked for, `columnsRef`
-  telling FftTool its width; U1c-3a: `overlays`, the Compare overlays on the Spectrum view, as `compareResults` with
-  their reduced series from `useOverlaySeries`, in the figure exports too; series `cmp-<i>`, title "Spectrum comparison
-  (n datasets)", the legend from the series), the hover readout (React state per move: P14; on the spectrum the peak bin of the
-  pointer's pixel column), the figures' "Export ▾" menu (`fft-export-menu`, items `fft-export-png|svg|pdf|tikz|mpl`
-  with their old names; every bin, built when a figure is saved; P2: `loadExporters()` loads lib/fft/plot/exporters.ts
-  and fflate at the first save), the Window figures (`WindowFigures` through ./lazy.tsx) in the dock's Window figures
-  tab while it is shown (choosing the Window view opens it there: `dock.show('window')`; without a dock under the
-  canvas on the Window tab). `hosts` (`PlotHosts`: toolbar, readout, exports, `dock?`) put each part in its place
-  through `into`; with hosts the card fills the stage edge to edge (`.stageCard` padding 0, `.canvasFill` without a
-  border: P10) and the canvas takes the stage's width and height from a ResizeObserver, applied in the next frame, or
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (17.0; U1c-2b: the headline tiles moved to ResultsList, the
+  toolbar to PlotToolbar; U2a-3a: the scene): the canvas drawn through the plotter's scene (`useScene` →
+  `sceneFigure(result, view, t, w, h, plotStyle(theme), lastArea)` in render, `drawScene` in a layout effect with the
+  site shade from `useTheme`; every bin, the plotter's pyramid reduces; the Compare overlays, `overlays.results`, on the
+  Spectrum view), "Drawing the plot…" (`fft-plot-busy`) after 150 ms while a spectrum waits for the scene's chunk (or
+  the load's failure in words), the hover readout (React state per move until U2b: `sceneHover` on the scene's layout,
+  the spectrum's peak bin in the pointer's pixel column; the crosshair and dot as DOM lines over the canvas, so a move
+  never redraws it), the figures' "Export ▾" menu (`fft-export-menu`, items `fft-export-png|svg|pdf|tikz|mpl` with
+  their old names; still the old engine's `buildPlotSpec`, loaded with exporters.ts and fflate at the first save, the
+  style 'auto' as MPL Grid, until U2a-3b/E1), the Window figures (`WindowFigures` through ./lazy.tsx) in the dock's
+  Window figures tab while it is shown (choosing the Window view opens it there: `dock.show('window')`; without a dock
+  under the canvas on the Window tab). `hosts` (`PlotHosts`: toolbar, readout, exports, `dock?`) put each part in its
+  place through `into`; with hosts the card fills the stage edge to edge (`.stageCard` padding 0, `.canvasFill` without
+  a border: P10) and the canvas takes the stage's width and height from a ResizeObserver, applied in the next frame, or
   120 ms after the last change while the shell has `data-dragging`. `WindowViewId`, `PlotHosts`, `PlotStageProps`,
-  default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`, `data-markers`, `data-xlim`,
-  `data-title`) and `fft-readout`.
+  default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-scene` loading/ready/failed, `data-drawn`
+  (draws so far), `data-series`, `data-markers`, `data-xlim`, `data-title`, `data-area` (the plot area in CSS px),
+  `data-xdomain`, `data-xlabel`, `data-ylabel` (the layout's, with the SI prefix)) and `fft-readout` (`data-x`: the
+  snapped X).
+- [useScene.ts](../../components/Fft/useScene.ts) (2.3, U2a-3a): `loadScene()` (the `await import` of
+  lib/fft/plot/scene.ts, once; a failure is tried again), `preloadSceneWhenIdle()` (FftTool: `requestIdleCallback`
+  after the first frame, at the latest 1.5 s; `setTimeout` 200 ms without it), `useScene()` → `{ scene, failed }`.
 - [PlotToolbar.tsx](../../components/Fft/PlotToolbar.tsx) (6.6, U1c-2b): the plot's part of the toolbar row, one row
   from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`), the plotter's
   `PlSelect` for Y unit `fft-y-unit`, scale `fft-scale` (hidden for ASD and NSD, D6), X axis `fft-x-scale` (Spectrum)
@@ -167,12 +173,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   Compare tab `fft-compare` (`data-on`, `data-rows`, `data-pending`): the toggle `fft-compare-overlay` ("Show on the
   plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, the
   comparison CSV and LaTeX of the analysed rows, and the table `fft-compare-table`: a row `fft-compare-row` per listed
-  dataset (`data-name`, `data-active`, `data-shown`, `data-state` pending/done) with its colour on the plot, name, fs,
+  dataset (`data-name`, `data-active`, `data-shown`, `data-state` pending/done) with its colour on the plot (U2a-3a: the scene's, `ROLE.primary` or `COMPARE_COLOURS` as `shownColor` draws them in the shown theme), name, fs,
   N, window, SNDR, ENOB, SNR, THD, SFDR, checks, a "Show … on the plot" box (`compare` action) and remove
   (`removeDataset`; the last stays): `CompareDockProps`, default `CompareDock`.
-- [useOverlaySeries.ts](../../components/Fft/useOverlaySeries.ts) (2.5, U1c-3a): `useOverlaySeries(overlays, unit, scale,
-  log, columns)`: the Compare overlays' reduced series in the plot's unit, scale, X axis and width (`seriesNow`, else
-  asked with `seriesFor`), `waiting` until all are here (PlotStage keeps its last picture meanwhile).
 - [TheoryDrawer.tsx](../../components/Fft/TheoryDrawer.tsx) (3.1, U1c-3b, D22, design.md §3): the Theory panel's frame,
   in the main chunk: `fft-theory` (`id=fft-theory`, `role=dialog`, `aria-modal=false`: not modal, no focus trap;
   `data-at` the metric or empty, `data-wide`), the title `fft-theory-title` (focused when opened from the title bar),

@@ -49,6 +49,7 @@ const ALLOWED_WINDOWS: ReadonlySet<string> = new Set<WindowKind>([
 const ALLOWED_ESTIMATORS: ReadonlySet<string> = new Set<EstimatorKind>(['dft', 'welch', 'czt']);
 const ALLOWED_YUNITS: ReadonlySet<string> = new Set<YAxisUnit>(['dBFS', 'dBV', 'dBm', 'asd', 'nsd']);
 const ALLOWED_THEMES: ReadonlySet<string> = new Set<PlotThemeId>([
+  'auto',
   'mpl-default',
   'mpl-grid',
   'mpl-dark',

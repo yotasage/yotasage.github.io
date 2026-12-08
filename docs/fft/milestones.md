@@ -233,9 +233,19 @@ U2a is run in three steps:
 - **U2a-2: FFT figure builder (engine).** `lib/fft/plot/figure.ts` per notes-S0.md §5 "The shape for U2a"
   (`buildFftFigure(result, view, words)` → figure, traces, cursors for every tab), words through `words` (D25), no page
   change. **Done when:** a check per view compares the builder's series and markers with today's `buildPlotSpec`.
-- **U2a-3: the page on the plotter's renderer (page).** `renderPlotBaseCanvas` on the page (the scene loaded with
-  `await import`, notes-U2a-1.md "Weight"), the site theme (P11), ticks (P12); `engine.ts` and `windowSpecs.ts`
-  removed once every view draws (the exporters as E1 allows). **Done when:** every view draws through the scene, the
+- **U2a-3a: the page draws through the plotter's scene (page).** `lib/fft/plot/scene.ts` (the builder,
+  `computePlotLayout`, `renderPlotBaseCanvas`) loaded with `await import` when the page is idle after its first paint,
+  the plot's wait in words while it arrives, every view drawn from every bin, the site theme (P11) with the toolbar's
+  style as a way back, the plotter's ticks (P12), the hover on the scene's layout with the peak snap. **Done when:** every
+  view draws through the scene, `today`'s P11 passes, B-JS, B-SETTING and B-HOVER hold. **Done**
+  ([notes-U2a-3a.md](notes-U2a-3a.md)).
+- **U2a-3b: the old engine removed (page, with announced plotter changes).** `engine.ts`, `windowSpecs.ts` and
+  `figureParity.ts` removed (the FIG rows go with them; FIG's own figure checks may stay without the old side); the
+  figure exports routed so they no longer need the old engine (as far as E1 allows, else a thin export-only part, said
+  so); the dashed leader lines of offset marker labels (a plotter flag for "placed, not moved") and the dB units in the
+  plotter's `formatEng` (shared plotter changes, announced first); the `fft.fig.*` English words moved into the lazy
+  chunk; the worker's reduced series (P1b's `seriesNow`/`seriesFor`, the analysis's `PlotHint`) dropped now that the
+  page draws every bin. **Done when:** no import of the old engine is left, the exports pass `ui` and B-EXPORT, the
   plotter's goldens pass, B-JS holds.
 
 ### U2b: Zoom, pan and hover (page)
