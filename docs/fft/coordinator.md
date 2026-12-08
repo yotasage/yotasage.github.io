@@ -94,3 +94,11 @@ closed; 60 % open needs U1c-2's narrow panels and a one-row toolbar, notes-U1c-1
 U1c-2 split into U1c-2a (Data & Setup sections) and U1c-2b (Results list, dock tabs, one toolbar row, FftTool split,
 inventory check; the 60 % row passes). Decision: the one-row toolbar is U1c-2b's, since the 60 % bar needs it; U4 still
 decides each control's home.
+
+**After U1c (`87dbe72`):** U1c done in five steps (U1c-1, U1c-2a/b/c, U1c-3a/b; each page step still used 220–310k
+tokens): the plot takes 61.0 % of 1440×900 with both panels open and 88.1 % closed; `npm run ui` whole 133 PASS,
+0 FAIL, 13 XFAIL (P8, P11 and the `onehome` duplicates P1, P2, P59, P60 owned by U4); B-SETTING 222 ms, B-JS 248.2 kB.
+U2a is split in three: **U2a-1** the plotter seam of notes-S0.md §5 (log-X columns, `figureDefaults.ts`, the export
+setup's key, the scene's weight measured), announced to the INL & DNL coordinator before it started; **U2a-2** the FFT
+figure builder `lib/fft/plot/figure.ts` (engine, compared per view with today's `buildPlotSpec`); **U2a-3** the page
+drawing through the plotter's renderer (P11, P12) and `engine.ts`/`windowSpecs.ts` removed.
