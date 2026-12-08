@@ -224,6 +224,7 @@ export async function areaInventory(browser, base, flags, h) {
   await run(p, 'offer');
   await p.click('[data-testid=inl-pair-accept]');
   await waitSummary(p, { logs: 2, pair: true });
+  await p.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   // A DNL limit, so the limits row is there (and the undo label).
   const insp = '[data-testid=inl-inspector] [data-section=linearity]';
   if (!(await p.evaluate((s) => document.querySelector(s)?.open ?? false, insp))) await p.click(`${insp} > summary`);

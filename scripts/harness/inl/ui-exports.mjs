@@ -241,6 +241,7 @@ async function sessionFlow(h, browser, base, label, open) {
   const logName = await a.page.evaluate(() => document.querySelector('[data-testid=inl-log]')?.dataset.name ?? 'A');
   await a.page.click('[data-testid=inl-pair-accept]');
   await h.waitSummary(a.page, { pair: true });
+  await a.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   const insp = '[data-testid=inl-inspector] [data-section=linearity]';
   if (!(await a.page.evaluate((s) => document.querySelector(s)?.open ?? false, insp))) await a.page.click(`${insp} summary`);
   await a.page.selectOption('[data-testid=inl-set-line]', 'best');
@@ -295,6 +296,7 @@ export async function areaExports(browser, base, flags, h) {
   await waitSummary(ex.page, { logs: 2, chip: false });
   await ex.page.click('[data-testid=inl-pair-accept]');
   await waitSummary(ex.page, { pair: true, chip: false });
+  await ex.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   await tablesFlow(h, ex.page, 'example', false);
   await figuresFlow(h, ex.page, 'example', true);
   ok(ex.rec.outside.length === 0 && ex.rec.errors.length === 0, 'example: no outside request, no page error', [...ex.rec.outside, ...ex.rec.errors].slice(0, 3).join(' '));
@@ -333,6 +335,7 @@ export async function areaExports(browser, base, flags, h) {
   await waitSummary(o.page, { logs: 2 });
   await o.page.click('[data-testid=inl-pair-accept]');
   await waitSummary(o.page, { pair: true });
+  await o.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   await tablesFlow(h, o.page, 'owner', true);
   await figuresFlow(h, o.page, 'owner', false);
   if (flags.shots) {

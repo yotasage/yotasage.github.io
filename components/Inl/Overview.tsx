@@ -21,7 +21,7 @@ import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
-import { chartTheme, laneMetas, laneSelection, lanesKey, laneSteps, type LaneMeta, type LaneSteps } from './overviewLanes';
+import { chartTheme, DEFAULT_TRACES, PAIR_TRACES, laneMetas, laneSelection, lanesKey, laneSteps, sweepLanes, sweepPair, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
 
@@ -115,6 +115,7 @@ declare global {
   interface Window {
     __inlFrames?: number[];
     __inlReplies?: number[];
+    __inlOverview?: { ids: string[]; lanes: LaneInput[]; layout: OverviewLayout };
   }
 }
 
@@ -141,12 +142,17 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const zoomedRef = useRef(false);
   const miniRef = useRef<HTMLCanvasElement | null>(null);
   const miniInk = useRef<{ accent: string; line: string } | null>(null);
-  const metas = useMemo(() => laneMetas(x), [x]);
+  // V2b (D34): with an accepted pair, A − B is the main lane and P, N and the common mode are traces to show.
+  const logMetas = useMemo(() => laneMetas(x), [x]);
+  const [traces, setTraces] = useState<Record<PairTrace, boolean>>({ ...DEFAULT_TRACES });
+  const cmName = useCallback((p: string, n: string) => t('inl.ov.cm', { p, n }), [t]);
+  const metas = useMemo(() => sweepLanes(x, logMetas, traces, cmName), [x, logMetas, traces, cmName]);
+  const paired = useMemo(() => sweepPair(x, logMetas), [x, logMetas]);
   const key = lanesKey(x, metas);
   const runWord = useCallback((n: number) => t('inl.ov.run', { n }), [t]);
   const steps = useMemo(() => metas.map((m) => {
     const ls = laneSteps(x, m, colourBy, runWord);
-    if (ls && pick && pick.log === m.id) ls.bands.marks = marksFor(ls, pick);
+    if (ls && pick && pick.log === m.src) ls.bands.marks = marksFor(ls, pick);
     return ls;
   }), [metas, x, colourBy, runWord, pick]);
 
@@ -158,8 +164,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const layoutRef = useRef<OverviewLayout | null>(null);
   const themeRef = useRef<ChartTheme | null>(null);
   const frameRef = useRef(0);
-  const live = useRef({ x, metas, steps, size, mode });
-  live.current = { x, metas, steps, size, mode };
+  const live = useRef({ x, metas, logMetas, steps, size, mode });
+  live.current = { x, metas, logMetas, steps, size, mode };
   const idsRef = useRef('');
   const inflight = useRef<{ busy: boolean; again: boolean }>({ busy: false, again: false });
 
@@ -170,7 +176,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       const full = h.full.get(m.id);
       const view = h.view.get(m.id);
       const sel = laneSelection(xs, m);
-      const mask = xs.result?.logs.find((l) => l.log === m.id)?.mask.value;
+      const mask = xs.result?.logs.find((l) => l.log === m.src)?.mask.value;
       return {
         name: m.name, unit: m.unit, colour: m.colour, sources: [view, full].filter((q): q is OverviewLane => !!q),
         lo: full?.lo ?? NaN, hi: full?.hi ?? NaN, startMs: full?.startMs ?? NaN, endMs: full?.endMs ?? NaN,
@@ -250,6 +256,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       wrap.dataset.runs = lanes.map((l) => l.runs.length).join(',');
       wrap.dataset.marks = lanes.map((l) => (l.bands?.marks ? l.bands.marks.reduce((a, q) => a + (q ? 1 : 0), 0) : 0)).join(',');
       wrap.dataset.kind = lanes.map((l) => l.sources[0]?.kind ?? '').join(',');
+      wrap.dataset.traces = live.current.metas.map((m) => m.trace ?? 'log').join(',');
+      // V2b: the lanes as drawn (references, nothing copied), for the harness to compare with the core's values.
+      window.__inlOverview = { ids: live.current.metas.map((m) => m.id), lanes, layout: L };
     }
   }, [lanesFor]);
 
@@ -395,7 +404,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   };
 
   const commitRange = useCallback((a: number, b: number) => {
-    const { x: xs, metas: ms } = live.current;
+    // The range is every log's (V2b: the same from any lane, A − B included).
+    const { x: xs, logMetas: ms } = live.current;
     const timed = ms.every((m) => m.timed);
     const selections = { ...xs.edit.selections };
     for (const m of ms) {
@@ -407,10 +417,11 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   }, [t]);
 
   const commitExclusion = useCallback((a: number, b: number, lane: number) => {
-    const { x: xs, metas: ms } = live.current;
+    // A stretch of a lane leaves out its logs' readings (V2b: both of the pair from A − B or the common mode).
+    const { x: xs, metas: lanes, logMetas: ms } = live.current;
     const timed = ms.every((m) => m.timed);
     const selections = { ...xs.edit.selections };
-    const which = lane >= 0 && ms[lane] ? [ms[lane]] : ms;
+    const which = lane >= 0 && lanes[lane] ? ms.filter((m) => lanes[lane].logs.includes(m.id)) : ms;
     for (const m of which) {
       const cur = selections[m.id] ?? EMPTY_SELECTION;
       selections[m.id] = { ...cur, exclusions: [...cur.exclusions, [ownTime(a, m.clock, m.first), ownTime(b, m.clock, m.first)]] };
@@ -476,13 +487,13 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const a = st.levels.visits[i];
     const vis = st.steps.visits[i];
     const code = a && a.level >= 0 ? st.levels.levels[a.level]?.code ?? null : null;
-    onPick({ log: m.id, code, visitMs: (vis.startMs + vis.endMs) / 2, run: a && a.run >= 0 ? a.run : null });
+    onPick({ log: m.src, code, visitMs: (vis.startMs + vis.endMs) / 2, run: a && a.run >= 0 ? a.run : null });
   }
 
   // L7b: a warning or a table's "Show" zooms to a stretch of one log (its own clock → the reference clock).
   useEffect(() => {
     if (!focus) return;
-    const m = live.current.metas.find((q) => q.id === focus.log);
+    const m = live.current.metas.find((q) => q.src === focus.log);
     if (!m) return;
     setView([refTime(focus.fromMs, m.clock, m.first), refTime(focus.toMs, m.clock, m.first)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -591,7 +602,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     <section className={s.overview} ref={wrapRef} data-testid="inl-overview" data-fullscreen={fullscreen ? '' : undefined} aria-label={t('inl.ov.title')}>
       <OverviewBar
         x={x}
-        metas={metas}
+        metas={logMetas}
+        traces={paired ? { shown: traces, names: { diff: `${paired.p.name} − ${paired.n.name}`, p: paired.p.name, n: paired.n.name, cm: cmName(paired.p.name, paired.n.name) }, onToggle: (k: PairTrace) => setTraces((s) => (PAIR_TRACES.some((q) => (q === k ? !s[k] : s[q])) ? { ...s, [k]: !s[k] } : s)) } : null}
         mode={mode}
         onMode={setMode}
         colourBy={colourBy}
@@ -621,7 +633,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
             if (!pick || pick.code === null) return;
             if (e.key === 'Enter') onOpenVisits();
             else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-              const k = live.current.metas.findIndex((m) => m.id === pick.log);
+              const k = live.current.metas.findIndex((m) => m.src === pick.log);
               const codes = (live.current.steps[k]?.levels.levels ?? []).map((q) => q.code).sort((a, b) => a - b);
               const at = codes.indexOf(pick.code);
               const next = codes[Math.max(0, Math.min(codes.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)))];

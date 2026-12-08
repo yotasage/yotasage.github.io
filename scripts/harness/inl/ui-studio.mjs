@@ -261,6 +261,9 @@ export async function areaStudio(browser, base, flags, h) {
     ok((await waitSummary(p, { logs: 2 })) !== null, `${tag}: opens to the summary`);
     await p.click('[data-testid=inl-pair-accept]');
     ok((await waitSummary(p, { logs: 2, pair: true })) !== null, `${tag}: the pair accepted`);
+    // V2b (D30): accepting shows the pair's sweep once; the INL tab is the way back.
+    ok((await p.getAttribute('[data-testid=inl-chart-tab-sweep]', 'aria-selected')) === 'true', `${tag}: accepting the pair shows the Sweep tab`);
+    await p.click('[data-testid=inl-chart-tab-inl]');
     await p.waitForFunction(() => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === 'inl', null, { timeout: 15000 }).catch(() => {});
     const r = await regions(p);
     const screen = { y: 0, x: 0, b: r.vh, r: r.vw };
@@ -320,7 +323,8 @@ export async function areaStudio(browser, base, flags, h) {
         const o = document.querySelector('[data-testid=inl-overview]');
         const c = document.querySelector('[data-testid=inl-overview-canvas]')?.getBoundingClientRect();
         const st = document.querySelector('[data-testid=inl-stage]');
-        return o?.dataset.lanes === '2' && c && c.height > 0 ? { h: Math.round(c.height), w: Math.round(c.width), b: Math.round(c.bottom), vh: innerHeight, scroll: st.scrollHeight - st.clientHeight, chartHidden: !document.querySelector('[data-testid=inl-chart]')?.getClientRects().length } : null;
+        // V2b: the accepted pair's sweep is one lane, A − B.
+        return o?.dataset.lanes === '1' && o.dataset.traces === 'diff' && c && c.height > 0 ? { h: Math.round(c.height), w: Math.round(c.width), b: Math.round(c.bottom), vh: innerHeight, scroll: st.scrollHeight - st.clientHeight, chartHidden: !document.querySelector('[data-testid=inl-chart]')?.getClientRects().length } : null;
       }, null, { timeout: 20000 }).then((x) => x.jsonValue(), () => null);
       ok(sw && sw.h >= 300 && sw.b <= sw.vh && sw.scroll <= 1 && sw.chartHidden, 'the Sweep tab shows the overview at the stage\'s size in place of the chart', JSON.stringify(sw));
       ok(!(await p.locator('[data-testid=inl-ov-minimap]').count()), 'no minimap over the whole span');

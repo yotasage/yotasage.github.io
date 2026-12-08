@@ -92,6 +92,7 @@ export async function areaMemory(browser, base, flags, h) {
   const logName = await page.evaluate(() => document.querySelector('[data-testid=inl-log]')?.dataset.name ?? 'A');
   await page.click('[data-testid=inl-pair-accept]');
   await waitSummary(page, { pair: true });
+  await page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   await setLine(page);
   const before = await untilTiles(page, logName, (t) => t.limits && t.dnl?.value);
   const want = await groupTiles(page);

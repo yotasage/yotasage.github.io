@@ -2,3 +2,4 @@
 out/
 .build-exports/
 .build-bench/
+.build-sweep/

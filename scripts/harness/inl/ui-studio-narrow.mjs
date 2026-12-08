@@ -34,6 +34,8 @@ async function open(h, page, files) {
   await h.waitSummary(page, { logs: 2 });
   await page.evaluate(() => document.querySelector('[data-testid=inl-pair-accept]')?.click());
   await h.waitSummary(page, { logs: 2, pair: true });
+  // V2b (D30): accepting shows the pair's sweep once; the INL tab is the way back.
+  await page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click());
   await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === 'inl', null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(300);
 }

@@ -59,7 +59,7 @@ function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, Par
   }
 }
 
-function PairBlock({ x }: { x: InlSession }) {
+function PairBlock({ x, onAccept }: { x: InlSession; onAccept?(): void }) {
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
   const sp = shownPair(x);
@@ -73,7 +73,10 @@ function PairBlock({ x }: { x: InlSession }) {
           type="button"
           className={s.btn}
           data-testid="inl-pair-make"
-          onClick={() => x.commit(t('inl.undo.pair', { p: logName(e, a), n: logName(e, b) }), { ...e, pairs: [{ p: a.id, n: b.id }], dismissed: e.dismissed.filter((k) => k !== pairKeyOf(a.id, b.id)) })}
+          onClick={() => {
+            x.commit(t('inl.undo.pair', { p: logName(e, a), n: logName(e, b) }), { ...e, pairs: [{ p: a.id, n: b.id }], dismissed: e.dismissed.filter((k) => k !== pairKeyOf(a.id, b.id)) });
+            onAccept?.();
+          }}
         >
           {t('inl.pair.make', { p: logName(e, a), n: logName(e, b) })}
         </button>
@@ -109,7 +112,7 @@ function PairBlock({ x }: { x: InlSession }) {
       <div className={s.rowBtns}>
         {state !== 'accepted' ? (
           <>
-            <button type="button" className={`${s.btn} ${s.primary}`} data-testid="inl-pair-accept" onClick={() => x.commit(t('inl.undo.pair', { p: pName, n: nName }), { ...e, pairs: [{ p: p.id, n: n.id }] })}>
+            <button type="button" className={`${s.btn} ${s.primary}`} data-testid="inl-pair-accept" onClick={() => { x.commit(t('inl.undo.pair', { p: pName, n: nName }), { ...e, pairs: [{ p: p.id, n: n.id }] }); onAccept?.(); }}>
               {t('inl.pair.accept')}
             </button>
             <button type="button" className={s.btn} data-testid="inl-pair-dismiss" onClick={() => x.commit(t('inl.undo.notPair', { p: pName, n: nName }), { ...e, dismissed: [...e.dismissed, key] })}>
@@ -239,7 +242,8 @@ function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: Lo
   );
 }
 
-export default function LogsPanel({ x, selected, onSelect, onOpen }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void }) {
+/** V2b (D30): `onAccept` runs when the visitor defines the pair (the stage then shows its sweep once). */
+export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void; onAccept?(): void }) {
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
   const failed = x.logs?.failed ?? [];
@@ -251,7 +255,7 @@ export default function LogsPanel({ x, selected, onSelect, onOpen }: { x: InlSes
       </div>
       <div className={s.panelBody}>
         {logs.length === 0 && <p className={s.muted}>{t('inl.logs.empty')}</p>}
-        <PairBlock x={x} />
+        <PairBlock x={x} onAccept={onAccept} />
         <ol className={s.logs}>
           {logs.map((l, i) => (
             <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} />

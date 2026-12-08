@@ -5,6 +5,8 @@
 // B-PAN (draw time per frame while zooming and panning a 10M-reading synthetic log made in the core, p95 ≤ 16 ms);
 // no sideways overflow at 390×844. Called by ui.mjs with its helpers.
 
+import { areaSweep } from './ui-sweep.mjs';
+
 const B_PAN_MS = 16;
 
 const pct = (a, p) => {
@@ -184,6 +186,9 @@ export async function areaOverview(browser, base, flags, h) {
     ok(o.rec.errors.length === 0, 'owner: no page error', o.rec.errors.slice(0, 3).join(' '));
     await o.context.close();
   }
+
+  // 2b. V2b: the pair's differential sweep (ui-sweep.mjs).
+  await areaSweep(browser, base, flags, h);
 
   // 3. B-PAN: a 10M-reading log made in the core; zoom and pan by the wheel with its modifiers.
   const big = await openPage(browser, base.replace(/\/$/, ''), {}, '?inlFixture=10M');

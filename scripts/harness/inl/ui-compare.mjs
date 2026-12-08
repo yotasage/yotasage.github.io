@@ -55,6 +55,7 @@ async function flow(h, page, label, owner) {
   const { ok } = h;
   await page.click('[data-testid=inl-pair-accept]');
   ok((await h.waitSummary(page, { pair: true })) !== null, `${label}: the pair accepted`);
+  await page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
 
   // The INL chart's LSB ticks (L8a's chart, fixed here) and the status note.

@@ -363,7 +363,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
             {head('left')}
             <div className={s.column}>
-              <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} />
+              <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} onAccept={() => showSweep(true)} />
               <InlInspector
                 x={x}
                 selected={selected}

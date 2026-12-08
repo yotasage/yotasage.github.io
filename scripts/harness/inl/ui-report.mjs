@@ -53,6 +53,7 @@ export async function areaReport(browser, base, flags, h) {
   await waitSummary(o.page, { logs: 2 });
   await o.page.click('[data-testid=inl-pair-accept]');
   await waitSummary(o.page, { pair: true });
+  await o.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
 
   // The hash in each part's menu.
   for (const f of Object.keys(bytes)) {

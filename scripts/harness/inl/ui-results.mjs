@@ -76,6 +76,7 @@ async function flow(h, page, label, expect) {
   const { ok } = h;
   await page.click('[data-testid=inl-pair-accept]');
   const pms = await h.waitSummary(page, { pair: true });
+  await page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   ok(pms !== null, `${label}: the pair accepted`);
   const tl = await tiles(page);
   const groups = Object.keys(tl);

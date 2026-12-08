@@ -353,8 +353,8 @@ async function og(browser, base) {
   await waitSummary(page, { logs: 2 });
   await page.click('[data-testid=inl-pair-accept]');
   await waitSummary(page, { pair: true });
-  // L6b: the overview of both logs with their bands, the status note closed so it has the room.
-  await waitOverview(page, 2);
+  // L6b, V2b: the overview of the accepted pair (A − B with its bands), the status note closed so it has the room.
+  await waitOverview(page, 1);
   await page.click('[data-testid=inl-status-note] button');
   // Off the canvas in steps, so it sees the pointer leave and draws no hover line.
   await page.mouse.move(100, 560, { steps: 8 });

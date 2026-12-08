@@ -49,6 +49,7 @@ async function flow(h, page, label, owner) {
   const { ok } = h;
   await page.click('[data-testid=inl-pair-accept]');
   ok((await h.waitSummary(page, { pair: true })) !== null, `${label}: the pair accepted`);
+  await page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   await page.locator('[data-testid=inl-charts]').scrollIntoViewIfNeeded();
   const names = owner ? ['A', 'B'] : await page.evaluate(() => [...document.querySelectorAll('[data-testid=inl-chart-source] option')].slice(1).map((o) => o.textContent));
 

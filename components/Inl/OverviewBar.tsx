@@ -12,7 +12,7 @@ import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, parseClock } from './format';
 import type { DragMode } from './Overview';
-import { laneSelection, type LaneMeta } from './overviewLanes';
+import { laneSelection, PAIR_TRACES, type LaneMeta, type PairTrace } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 
 interface Props {
@@ -26,6 +26,8 @@ interface Props {
   onFit(): void;
   fullscreen: boolean;
   onFullscreen(on: boolean): void;
+  /** V2b: an accepted pair's traces on the Sweep tab (A − B, P, N, common mode), each shown or not; null without one. */
+  traces: { shown: Readonly<Record<PairTrace, boolean>>; names: Record<PairTrace, string>; onToggle(k: PairTrace): void } | null;
 }
 
 function RangeField({ label, hint, value, start, timed, testId, onSet }: { label: string; hint: string; value: string; start: number; timed: boolean; testId: string; onSet(ms: number | null): void }) {
@@ -70,7 +72,7 @@ function RangeField({ label, hint, value, start, timed, testId, onSet }: { label
   );
 }
 
-export default function OverviewBar({ x, metas, mode, onMode, colourBy, onColourBy, onZoom, onFit, fullscreen, onFullscreen }: Props) {
+export default function OverviewBar({ x, metas, mode, onMode, colourBy, onColourBy, onZoom, onFit, fullscreen, onFullscreen, traces }: Props) {
   const { t } = useI18n();
   const timed = metas.length > 0 && metas.every((m) => m.timed);
   const first = metas[0];
@@ -135,6 +137,17 @@ export default function OverviewBar({ x, metas, mode, onMode, colourBy, onColour
             <option value="run">{t('inl.ov.byRun')}</option>
           </select>
         </label>
+        {traces && (
+          <span className={s.traces} role="group" aria-label={t('inl.ov.traces')} title={t('inl.ov.tracesTitle')} data-testid="inl-ov-traces">
+            <span>{t('inl.ov.traces')}</span>
+            {PAIR_TRACES.map((k) => (
+              <label key={k} className={s.check}>
+                <input type="checkbox" checked={traces.shown[k]} onChange={() => traces.onToggle(k)} data-testid={`inl-ov-trace-${k}`} />
+                <span>{traces.names[k]}</span>
+              </label>
+            ))}
+          </span>
+        )}
         <span className={s.spacer} />
         <button type="button" className={s.btn} onClick={() => onZoom(1 / 1.6)} aria-label={t('inl.ov.zoomIn')} title={t('inl.ov.zoomIn')} data-testid="inl-ov-zoom-in">+</button>
         <button type="button" className={s.btn} onClick={() => onZoom(1.6)} aria-label={t('inl.ov.zoomOut')} title={t('inl.ov.zoomOut')} data-testid="inl-ov-zoom-out">−</button>
