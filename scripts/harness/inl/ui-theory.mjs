@@ -87,6 +87,8 @@ export async function areaTheory(browser, base, flags, h) {
     document.getElementById('inl-theory').open = false;
   });
   await page.waitForTimeout(100);
+  // V1a (D28): below 1024 px the Results rail lies over the stage and starts closed; its toolbar button opens it.
+  if (!(await page.locator('[data-testid=inl-results]').isVisible())) await page.click('[data-testid=inl-toggle-right]');
   await page.click('[data-testid=inl-summary-log] [data-k=dnl] [data-testid=inl-theory-link]');
   v = await inView(page, 'inl-theory-lines');
   s = await page.evaluate(state);

@@ -201,6 +201,9 @@ export async function areaResults(browser, base, flags, h) {
   const r = await waitChart(ph.page, (c) => c.marks > 0 && c.ink > 100);
   const w = await noOverflow(ph.page);
   const cb = await ph.page.locator('[data-testid=inl-chart]').boundingBox();
+  // V1a (D28, notes-V0 §1): on a phone the figures are in the Results sheet.
+  await ph.page.click('[data-testid=inl-sheet-right]');
+  await ph.page.locator('[data-testid=inl-summary]').waitFor({ timeout: 5000 }).catch(() => {});
   const tb = await ph.page.locator('[data-testid=inl-summary]').boundingBox();
   ok(r.ok && w.sw <= w.w && w.bw <= w.w && cb && cb.x >= 0 && cb.x + cb.width <= 390.5 && tb && tb.x + tb.width <= 390.5, 'phone 390×844: the chart and the tiles fit the width', JSON.stringify({ ...w, chart: cb && Math.round(cb.width), tiles: tb && Math.round(tb.width) }));
   if (flags.shots) await ph.page.screenshot({ path: join(OUT, 'ui-results-phone.png') });
