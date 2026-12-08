@@ -50,8 +50,8 @@ the docs and the one commit to write, and limits (context budget, time-limited w
 
 ## Agreements with the INL & DNL analyser's session
 
-(Its coordinator was `yotasage-github-io-73`, then from 2026-12-08 `yotasage-github-io-db`, who confirmed every line
-below; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
+(Its coordinator was `yotasage-github-io-73`, then `yotasage-github-io-db`, and from 2026-12-08 about 11:30 again
+`yotasage-github-io-73` (owner's word); every line below is confirmed by both; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
 owner paused `inl-dnl` at L11a; that session messages this one before it touches `lib/plotter/`, `lib/waveforms/`,
 `styles/PlotterTokens*` or `scripts/harness/plotter/`.)
 
@@ -118,3 +118,22 @@ each announced and cleared by the INL & DNL coordinator: `data/draw.ts` logX, `s
 test. U2b is split into **U2b-1** (view model and gestures: modifier wheels, drag pan, box zoom, Fit, zoom history,
 touch pan and pinch; B-PAN) and **U2b-2** (hover outside React with badges and peak snap, Zoom to tone and band, legend
 drag and hide, `PlotStage.tsx` split).
+
+## State at the third handover (2026-12-08, from `yotasage-github-io-30` back to `yotasage-github-io-bf`, after `e891c0fd`)
+
+**U3 done** (U3a engine, U3b cursors, U3c markers and chips): cursors A/B with every band number equal to the engine's
+(band power of `noise-white-1M` within 0.003 dB of truth), peak search P/N/Shift+N, pinned markers with a Markers dock
+tab (the sixth), markers and cursors in every figure export, measurement chips under the plot.
+`npm run check` 453 PASS, 0 FAIL, 1 XFAIL (E2); `npm run ui` whole 196 PASS, 0 FAIL, 12 XFAIL (P8 gone; P11 gone; left:
+`onehome`'s U4 rows P1 ×7 with the chips, P2, P3?, P59 ×3, P60, and the `today` rows the notes name); B-HOVER and B-PAN
+p95 about 1.6 ms, B-SETTING median 152–234 ms with the page's share 12–16 ms (the rest is the worker, bimodal: watch the
+250 ms budget), B-EXPORT median 102 ms, B-JS 238.8 kB (U2a-3b; not re-measured since).
+
+**Next: U4** (one home per control: `onehome`'s XFAIL rows are its list; the chips/Results pair and the Markers tab's
+automatic rows against the Harmonics and Spurs tables are new for it), then U5, U6, Checkpoint 2, X1–X2, E1–E2,
+Checkpoint 3, N1–N10, R1. Split U4 before it starts (page steps still reach 260–370k tokens; engine steps 180–280k).
+
+**Since the second handover:** fft backlog next free **BL305** (BL304: cursors on the CZT grid). BL413 (on `inl-dnl`)
+unifies `lib/fft/plot/view.ts` with `lib/inl/plot/view.ts` after both merges. `inl-dnl` finished its plan (R1,
+`0ddd8df`) and then started a phase 5 studio rework (V0–V3a by `eddc590c`) that touches nothing under `lib/plotter/`
+and copies no fft code. Shots from U2b–U3c are in the session scratchpad only, not in the repo.
