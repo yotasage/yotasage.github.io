@@ -5,7 +5,8 @@
 // mouse moves are read (the harness's B-HOVER sends `mousemove`), and mouse events the browser makes after a touch are
 // left out. On touch a tap (one finger, still, short) shows the readout and badges at that point until the next tap
 // (elsewhere on the plot it moves there; off the plot it goes). The hover hides while a gesture moves the view and
-// comes back with the drawn scene (`refresh`).
+// comes back with the drawn scene (`refresh`). U3c: the pointer moved onto a badge keeps the point (the canvas shows a
+// pointer and a tooltip), so a click there pins a marker (./usePlotMarkers).
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type { FftView, FigureWords } from '../../lib/fft/plot/figureParts';
@@ -23,7 +24,7 @@ export interface HoverSource {
   shade: SiteShade;
   /** True while a gesture moves the view. */
   busy: () => boolean;
-  text: { empty: string; peak: string; bin: string };
+  text: { empty: string; peak: string; bin: string; pin: string };
 }
 
 export interface PlotHover {
@@ -36,12 +37,16 @@ export interface PlotHover {
   refresh: () => void;
   /** U3b: the point shown now (the peak snap, or the bin under the pointer with Alt), null off the plot: C places there. */
   point: () => SceneHover | null;
+  /** U3c: (`x`, `y`) in canvas px lies on one of the shown badges (a click there pins a marker at the point). */
+  badgeAt: (x: number, y: number) => boolean;
 }
 
 /** Mouse events this soon after a touch are the browser's compatibility events. */
 const TOUCH_QUIET_MS = 800;
 const TAP_MOVE_PX = 10;
 const TAP_MS = 600;
+/** U3c: how far around a badge (CSS px) the pointer still holds the point. */
+const BADGE_SLACK = 4;
 
 export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<HTMLCanvasElement | null>): PlotHover {
   const readout = useRef<HTMLDivElement | null>(null);
@@ -54,6 +59,8 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
   const touches = useRef(new Set<number>());
   const tap = useRef<{ id: number; x: number; y: number; t: number } | null>(null);
   const shown = useRef<SceneHover | null>(null);
+  // U3c: the shown badges' boxes (canvas px), so the pointer can go onto one and click it.
+  const rects = useRef<{ x: number; y: number; w: number; h: number }[]>([]);
 
   const writeReadout = (h: SceneHover | null) => {
     const el = readout.current;
@@ -81,6 +88,7 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
     const mod = src.current.mod;
     if (!o) return;
     if (!h || !mod) {
+      rects.current = [];
       o.hidden = true;
       o.dataset.badges = '';
       return;
@@ -107,6 +115,7 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
       el.style.color = b.fg;
     });
     o.dataset.badges = badges.map((b) => [b.axis, b.of, b.text, b.x.toFixed(1), b.y.toFixed(1), b.w.toFixed(1), b.bg].join('|')).join(';');
+    rects.current = badges.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
     o.dataset.x = String(h.x);
     o.dataset.y = String(h.y);
     o.dataset.bin = String(h.index);
@@ -127,9 +136,13 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
     draw(null);
   };
 
+  /** U3c: on a shown badge (4 px of slack, so the gap between the plot area and the X axis's badge is crossed). */
+  const onBadge = (x: number, y: number) =>
+    !!shown.current && rects.current.some((r) => x >= r.x - BADGE_SLACK && x <= r.x + r.w + BADGE_SLACK && y >= r.y - BADGE_SLACK && y <= r.y + r.h + BADGE_SLACK);
+
   // The latest functions for the listeners, which are added once.
-  const fns = useRef({ update, drop, draw });
-  fns.current = { update, drop, draw };
+  const fns = useRef({ update, drop, draw, onBadge });
+  fns.current = { update, drop, draw, onBadge };
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -143,7 +156,20 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
       if (fromTouch()) return;
       over.current = true;
       sticky.current = false;
-      pos.current = local(e);
+      const p = local(e);
+      // U3c: on a badge the point stays (the pointer went there to click it and pin a marker).
+      if (!e.buttons && fns.current.onBadge(p.x, p.y)) {
+        if (c.dataset.pin !== '1') {
+          c.dataset.pin = '1';
+          c.title = src.current.text.pin;
+        }
+        return;
+      }
+      if (c.dataset.pin) {
+        delete c.dataset.pin;
+        c.removeAttribute('title');
+      }
+      pos.current = p;
       alt.current = e.altKey;
       if (e.buttons || src.current.busy()) return;
       fns.current.update();
@@ -151,6 +177,8 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
     const onOut = (e: MouseEvent) => {
       if (fromTouch() || (e.relatedTarget instanceof Node && c.contains(e.relatedTarget))) return;
       over.current = false;
+      delete c.dataset.pin;
+      c.removeAttribute('title');
       fns.current.drop();
     };
     const onDown = (e: PointerEvent) => {
@@ -237,6 +265,7 @@ export function usePlotHover(src: RefObject<HoverSource>, canvasRef: RefObject<H
       clear: () => fns.current.draw(null),
       refresh: () => (pos.current && (over.current || sticky.current) ? fns.current.update() : fns.current.draw(null)),
       point: () => (over.current || sticky.current ? shown.current : null),
+      badgeAt: (x: number, y: number) => (over.current || sticky.current) && fns.current.onBadge(x, y),
     }),
     [readoutRef, overlayRef],
   );

@@ -43,7 +43,7 @@ function result(name, over = {}) {
 
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
-/** The 20 cases: name, the result, the view's changes from VIEW. */
+/** The 21 cases (20 since U2a-2, one with pinned markers and cursors since U3c): name, the result, the view's changes from VIEW. */
 export function figCases() {
   const BH = { kind: 'blackman-harris', params: WIN.DEFAULT_WINDOW_PARAMS };
   const WELCH = { estimator: 'welch', welchSegments: 16 };
@@ -68,6 +68,8 @@ export function figCases() {
     ['cmp3', () => result('tone-coh-12'), { compare: [result('tone-coh-8'), result('tone-harm')] }],
     ['cmp3 log dBV', () => result('tone-coh-12'), { compare: [result('tone-coh-8'), result('tone-harm')], xScale: 'log', yUnit: 'dBV' }],
     ['ideal1M spec', () => result('tone-coh-ideal'), {}],
+    // U3c: two pinned markers and cursors A and B (a new case; the 20 above are unchanged).
+    ['harm pinned+AB', () => result('tone-harm'), { pinned: [{ id: 'm1', bin: 4022, label: 'M1' }, { id: 'm2', bin: 6033, label: 'probe' }], cursors: { a: 1900, b: 2200 } }],
   ];
 }
 

@@ -3,7 +3,8 @@
 // status line and the Window figures in the dock (U1c-2b); the Compare overlays on the Spectrum view (U1c-3a). U2b-2
 // (P49): split by concern — the size (./usePlotSize), the gestures (./usePlotView, ./usePlotPointer, ./usePlotKeys),
 // the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
-// this file builds the scene for the view and draws it.
+// this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
+// measurement chips (./PlotChips).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
@@ -15,6 +16,8 @@ import PlotExports from './PlotExports';
 import { usePlotView, type PlotViewApi, type ViewPainter } from './usePlotView';
 import { usePlotHover, type HoverSource } from './usePlotHover';
 import { usePlotCursors, type CursorSource } from './usePlotCursors';
+import { usePlotMarkers } from './usePlotMarkers';
+import PlotChips from './PlotChips';
 import { usePlotSize } from './usePlotSize';
 import { useCommitCount } from './commitCount';
 import styles from '../../styles/Fft.module.css';
@@ -53,8 +56,9 @@ export default function PlotStage(props: PlotStageProps) {
     const y = s.figure.yRightLim ?? s.figure.yLeftLim;
     w.dataset.ylim = y ? `${y[0]},${y[1]}` : '';
     w.dataset.zoomed = s.limits ? '1' : '0';
-    // U3b: the cursors follow every drawn scene (a gesture's frames too).
+    // U3b: the cursors follow every drawn scene (a gesture's frames too); U3c: the selected marker's ring too.
     cursors.draw(s);
+    pinMarks.draw(s);
   };
   const freqAxis = plotTab === 'spectrum' || plotTab === 'intnoise';
   const painter = useRef<ViewPainter | null>(null);
@@ -87,13 +91,15 @@ export default function PlotStage(props: PlotStageProps) {
     words,
     shade,
     busy: () => pvRef.current?.busy() ?? false,
-    text: { empty: t('fft.plot.hoverEmpty'), peak: t('fft.hover.peak'), bin: t('fft.hover.bin') },
+    text: { empty: t('fft.plot.hoverEmpty'), peak: t('fft.hover.peak'), bin: t('fft.hover.bin'), pin: t('fft.marker.badgeTip') },
   };
   const hover = usePlotHover(hoverSrc, canvasRef);
   // U3b: cursors A and B outside React (./usePlotCursors); their numbers are CursorReadout's.
   const cursorSrc = useRef<CursorSource>(null as unknown as CursorSource);
   cursorSrc.current = { mod: sceneMod, result, view, words, shade, on: freqAxis };
   const cursors = usePlotCursors(cursorSrc, canvasRef, hover);
+  // U3c: pinning (M, a hover badge's click), selecting and removing the pinned markers the figure draws.
+  const pinMarks = usePlotMarkers(cursorSrc, canvasRef, hover);
   const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip);
   pvRef.current = pv;
 
@@ -196,6 +202,9 @@ export default function PlotStage(props: PlotStageProps) {
             <span className={p.badge} />
             <span className={p.badge} />
           </div>
+          <div ref={pinMarks.overlayRef} className={p.cursors} data-testid="fft-pins" aria-hidden="true">
+            <span className={p.markSel} hidden data-testid="fft-marker-sel" />
+          </div>
           <div ref={hover.overlayRef} className={p.hover} hidden data-testid="fft-hover" aria-hidden="true">
             <span className={p.hoverV} />
             <span className={p.hoverH} />
@@ -205,6 +214,7 @@ export default function PlotStage(props: PlotStageProps) {
           </div>
           <div ref={boxRef} className={styles.zoomBox} hidden data-testid="fft-zoom-box" />
           <div ref={hintRef} className={styles.wheelHint} hidden role="status" data-testid="fft-wheel-hint">{t('fft.view.wheelHint')}</div>
+          {scene && <PlotChips result={result} tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (
             <PlotLegend
               look={legend}

@@ -323,6 +323,8 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
     const hide = (t: ResolvedTrace): ResolvedTrace => (shown(t) ? t : { ...t, config: { ...t.config, visible: false } });
     part = { ...part, traces: part.traces.map(hide), curves: (part.curves ?? part.traces.filter((t) => t.config.yAxis === 'left')).filter(shown) };
   }
+  const freqAxis = view.tab === 'spectrum' || view.tab === 'intnoise';
+  if (freqAxis && view.pinned?.length) priority = addPinned(part, result, view, priority);
   const visible = part.traces.filter((t) => t.config.visible);
 
   const right = part.yRightLim !== undefined;
@@ -381,5 +383,54 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
     ? [xLim[0] * (xLim[1] / xLim[0]) ** (1 / 3), xLim[0] * (xLim[1] / xLim[0]) ** (2 / 3)]
     : [xLim[0] + (xLim[1] - xLim[0]) / 3, xLim[0] + (2 * (xLim[1] - xLim[0])) / 3];
   const home = { x: part.xLim, y: right ? part.yRightLim! : part.yLim, xLog: part.xScale === 'log' };
-  return { figure, traces: part.traces, cursors: { enabled: false, a, b }, home, legend: part.showLegend };
+  const cursors: CursorState = { enabled: false, a, b };
+  if (freqAxis && view.cursors) addCursors(figure, cursors, view.cursors, result.spectrum.df);
+  return { figure, traces: part.traces, cursors, home, legend: part.showLegend };
+}
+
+/**
+ * U3c: the visitor's pinned markers on the analysed spectrum's bins, at its level in the view's unit and scale (on the
+ * Integrated noise view the density's), drawn in their own look (a square in the ink slot) with their label always
+ * shown. Their labels are placed after the tones' and before the spur's and the harmonics' (the new priority).
+ */
+function addPinned(part: FigurePart, result: AnalysisResult, view: FftView, priority: number[]): number[] {
+  const shown = shownSpectrum(result, view.yUnit, view.scale ?? 'tone', true);
+  const n = shown.y.length;
+  const czt = result.setup.estimator === 'czt' && !!result.cztView;
+  const traceId = view.tab === 'intnoise' ? 'density' : czt ? null : 'primary';
+  const df = result.spectrum.df;
+  const markers = [...part.markers];
+  const first = markers.length;
+  for (const m of view.pinned ?? []) {
+    if (!(m.bin >= 0 && m.bin < n)) continue;
+    markers.push({ ...pin(`pin-${m.id}`, m.bin * df, shown.y[m.bin], m.label, SLOT.ink, 'square', traceId), showLabel: true });
+  }
+  part.markers = markers;
+  const pins: number[] = [];
+  for (let i = first; i < markers.length; i++) pins.push(i);
+  const tones = priority.filter((i) => /^f[01]$/.test(markers[i].id));
+  return [...tones, ...pins, ...priority.filter((i) => !tones.includes(i))];
+}
+
+/**
+ * U3c: cursors A and B in the figure (exports only): both placed are the plotter's A and B with the band between them
+ * shaded (a span that follows them) and their badges under the plot; one alone is a line of its own in the export
+ * look's cursor colour.
+ */
+function addCursors(figure: FigureConfig, cursors: CursorState, c: NonNullable<FftView['cursors']>, df: number): void {
+  if (c.a === undefined && c.b === undefined) return;
+  figure.exportShowCursors = true;
+  if (c.a !== undefined && c.b !== undefined) {
+    const fa = c.a * df;
+    const fb = c.b * df;
+    Object.assign(cursors, { enabled: true, a: fa, b: fb, aLabel: 'A', bLabel: 'B' });
+    figure.spans = [
+      ...figure.spans,
+      { id: 'cursor-band', orientation: 'v', min: Math.min(fa, fb), max: Math.max(fa, fb), label: '', color: '', subplot: 0, opacity: 0.12, followCursors: true, showLabel: false },
+    ];
+    return;
+  }
+  const w = c.a !== undefined ? 'a' : 'b';
+  const k = (w === 'a' ? c.a : c.b) as number;
+  cursors.extraCursors = [{ id: `cursor-${w}`, orientation: 'v', value: k * df, label: w.toUpperCase(), color: c.colours?.[w] ?? (w === 'a' ? SLOT.vermillion : SLOT.blue) }];
 }

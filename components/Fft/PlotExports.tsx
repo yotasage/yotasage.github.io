@@ -1,12 +1,15 @@
 // U2b-2 (P49): the figure's Export menu, split from ./PlotStage (U2a-3b: the plotter's exporters over the same figure,
 // lib/fft/plot/figureExport.ts, loaded at the first save). The figure is the page's view (its limits and hidden series)
-// with the figure's own legend.
+// with the figure's own legend. U3c: with the pinned markers and cursors A and B.
 import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, PlotTabId, PlotThemeId } from '../../lib/fft/types';
 import type * as FigureExport from '../../lib/fft/plot/figureExport';
 import type { FftView, FigureWords } from '../../lib/fft/plot/figureParts';
 import ToolbarMenu from './ToolbarMenu';
+import { marksOn } from '../../lib/fft/state/marks';
+import { useStore } from './fftStore';
+import { gridOf } from './usePlotCursors';
 import r from '../../styles/FftPanels.module.css';
 
 /** The figure files (the plotter's exporters, pdf-lib and fflate) load at the first save (P2); TS2835 as in ./lazy.tsx. */
@@ -35,6 +38,7 @@ const FORMATS = [
 export default function PlotExports({ result, view, words, plotTheme, plotTab }: { result: AnalysisResult; view: FftView; words: FigureWords; plotTheme: PlotThemeId; plotTab: PlotTabId }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
+  const store = useStore();
   const save = async (fmt: (typeof FORMATS)[number][0]) => {
     setBusy(fmt);
     try {
@@ -42,7 +46,10 @@ export default function PlotExports({ result, view, words, plotTheme, plotTab }:
       // reduced by the plotter's exporters; written in slices on the page.
       const { exportFigureFile } = await loadFigureExport();
       const slug = result.datasetName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
-      const file = await exportFigureFile(result, { ...view, pageLegend: false }, words, plotTheme, fmt, `${slug}_${plotTab}`);
+      // U3c: the pinned markers are in the view; cursors A and B (with the band between them) are added for the file.
+      const c = marksOn(store.getState().history.present, gridOf(result)).cursors;
+      const cursors = c.a !== undefined || c.b !== undefined ? { a: c.a, b: c.b } : undefined;
+      const file = await exportFigureFile(result, { ...view, pageLegend: false, cursors }, words, plotTheme, fmt, `${slug}_${plotTab}`);
       triggerDownload(file.blob, file.filename);
     } finally {
       setBusy(null);

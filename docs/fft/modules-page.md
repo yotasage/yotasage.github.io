@@ -62,7 +62,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   is drawn in `fft-stage-row` over the Results pane, `theoryOpen` and `onTheory` go to the title bar's Theory button. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in
   it changes so the memoised plot does not re-render), `Signal`, `createSignal`, `FftShellProps`, default `FftShell`;
   `regions(hosts)` gives the left, stage and right content once the places exist.
-- [dock.tsx](../../components/Fft/dock.tsx) (4.6, U1c-2b, after the plotter's dockTabs.tsx; U1c-3a adds the Compare tab, U3b the Cursors tab): `DockHost` (`el`, `tab`,
+- [dock.tsx](../../components/Fft/dock.tsx) (4.9, U1c-2b, after the plotter's dockTabs.tsx; U1c-3a adds the Compare tab, U3b the Cursors tab, U3c the Markers tab): `DockHost` (`el`, `tab`,
   `shown`: open or stacked on a phone, `show(tab)`: choose and open), `DOCK_TABS` (harmonics, spurs, window, compare with
   their icons), `useDockTab()` (`ys.fft.dock.v1` read in a layout effect before the first paint, written on each choice),
   `DockTabStrip` (`role=tablist`, tabs `fft-dock-tab-<id>`, arrows, Home and End), `StatusDockTabs` (the closed dock's
@@ -119,7 +119,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (11.2; U3b: the cursors' overlay `fft-cursors` under the hover's, the canvas focusable with its keys in its label, `cursors.draw` on each drawn scene; U1c-2b: the headline tiles moved to ResultsList, the
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (12.4; U3c: the `fft-pins` overlay, usePlotMarkers, PlotChips over the canvas; U3b: the cursors' overlay `fft-cursors` under the hover's, the canvas focusable with its keys in its label, `cursors.draw` on each drawn scene; U1c-2b: the headline tiles moved to ResultsList, the
   toolbar to PlotToolbar; U2a-3a: the scene; U2b-2, P49: split by concern into the files below): the canvas drawn in a
   layout effect (`drawScene` with the site shade; while a gesture runs its live view), then `hover.refresh()`; the
   `ViewPainter` for the gestures (`paint(limits)` builds and draws a scene outside React and sets `data-drawn`,
@@ -140,7 +140,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   as shown (the exports draw it), `sceneLegend` for the legend, the site shade.
 - [usePlotSize.ts](../../components/Fft/usePlotSize.ts) (1.4, U2b-2): the canvas box's size from a ResizeObserver,
   applied in the next frame, or 120 ms after the last change while the shell has `data-dragging`.
-- [usePlotHover.ts](../../components/Fft/usePlotHover.ts) (9.6, U2b-2, [notes-U2b-2.md](notes-U2b-2.md), P14, P13,
+- [usePlotHover.ts](../../components/Fft/usePlotHover.ts) (11.7, U2b-2; U3c: the pointer on a shown badge keeps the point, the canvas `data-pin` and a tooltip, `badgeAt(x, y)`; [notes-U2b-2.md](notes-U2b-2.md), P14, P13,
   E28): the hover outside React. Native `mousemove`/`mouseout` on the canvas (mouse events within 800 ms of a touch
   are the browser's and left out), `sceneHover` through the scene chunk (Alt held: the bin under the pointer; Alt over
   the plot is prevented so the browser's menu does not open, and pressing or letting go reads again), and direct DOM
@@ -159,7 +159,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   Compare dock), `win-at-f0` through the Show menu's toggle, others through `view.hidden` (`{ type: 'hideSeries' }`);
   one hidden through another home stays listed dimmed while the page is open. Shown when the view has more than one
   series or any is hidden. Styles in `styles/FftPlot.module.css`.
-- [PlotExports.tsx](../../components/Fft/PlotExports.tsx) (2.8, U2b-2): the figures' "Export ▾" menu (`fft-export-menu`,
+- [PlotExports.tsx](../../components/Fft/PlotExports.tsx) (3.4, U2b-2; U3c: adds cursors A and B to the exported view): the figures' "Export ▾" menu (`fft-export-menu`,
   items `fft-export-png|svg|pdf|tikz|mpl`; U2a-3b: the figure the page shows, its hidden series too, with the
   figure's own legend, through lib/fft/plot/figureExport.ts loaded at the first save, written in 8 ms slices on the
   page; E1 brings the Export dialog).
@@ -187,7 +187,25 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `begin` … `commit` around a held key. `grip` (`CursorGrip`: `hit`, `start` = `begin` and the cursor made active,
   `move` = the bin under the pointer, `end` = `commit` or `cancel`) for usePlotPointer; `data-grip` on the canvas shows
   `ew-resize`. `CursorSource`, `PlotCursors`, `gridOf`.
-- [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) (11.4, U3b): the cursors' numbers (FftTool mounts it in
+- [usePlotMarkers.ts](../../components/Fft/usePlotMarkers.ts) (6.9, U3c, [notes-U3c.md](notes-U3c.md)): pinned markers outside
+  React: M pins at `hover.point()` (else the active cursor), a click on a hover badge (`hover.badgeAt`) pins there, each
+  the store's `pinMarker` (one entry) and the new marker selected; a click on a pinned marker (`pinnedAt`) selects it,
+  elsewhere clears; Delete removes the selected one (usePlotCursors leaves Delete to it then). The overlay `fft-pins`
+  (`data-pins` `id|px|py;…`, `data-selected`) with the ring `fft-marker-sel`, drawn on every scene (`draw`). The figure
+  draws the markers themselves (`view.pinned` from usePlotScene, `markerName`: the name or "M<n>").
+- [pageMarks.ts](../../components/Fft/pageMarks.ts) (1.4, U3c): per store, the selected marker and the band chips' text
+  (`BandChips`, set by CursorReadout) as signals; `useSignal`. Not saved, not undone.
+- [MarkersTab.tsx](../../components/Fft/MarkersTab.tsx) (11.2, U3c): the dock's sixth tab `fft-markers-tab` (`data-count`,
+  `data-selected`): rows `fft-marker-row` (`data-kind` auto|pinned, `data-id`, `data-bin`, `data-selected`, `data-dropped`)
+  with `fft-marker-f|level|dbc` (`data-value`); the automatic markers read-only first, then the pinned ones with the name
+  field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
+  re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin.
+- [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (4.4, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
+  area's bottom left, buttons `fft-chip-snr|sinad|enob|sfdr|thd` (`data-metric`, `data-value`: the metric's formatted value
+  and unit) on Spectrum, Harmonics and Integrated noise, and `fft-chip-band-power|band-snr` with A and B placed on the
+  frequency views; a click opens Results (`hosts.showResults`) or the Cursors tab and flashes the row (flashRow.ts:
+  `flashWhen`, `data-flash` 1, or `still` with reduced motion).
+- [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) (14.6, U3b; U3c: publishes the band chips' text): the cursors' numbers (FftTool mounts it in
   the stage region with the result): `cursorsAsync` for the shown bins, unit and scale (newest wins, an answer for
   other cursors never shown, "Reading the cursors…" after 150 ms); on the status line `fft-status-cursors` (`data-fresh`;
   A and B with f and level, Δf, ΔdB, band, noise, mean ASD, SNR) or once per new grid the re-bin note

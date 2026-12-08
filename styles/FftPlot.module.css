@@ -205,3 +205,83 @@
   outline: 2px solid var(--pl-focus);
   outline-offset: -2px;
 }
+
+/* U3c: the pointer on a hover badge (a click pins a marker there). */
+.curCanvas[data-pin='1'] {
+  cursor: pointer !important;
+}
+
+/* U3c: the ring around the selected pinned marker (usePlotMarkers), drawn outside React. */
+.markSel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid var(--pl-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--pl-well);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.markSel[hidden] {
+  display: none;
+}
+
+/* U3c: the measurement chips along the bottom of the plot area (the plotter's MeasureChips look), above the X axis. */
+.chips {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  transform: translateY(-100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.chip {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.94;
+}
+
+.chip:hover {
+  background: var(--pl-well-hover);
+  opacity: 1;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.chip[data-band='1'] {
+  border-color: var(--pl-accent);
+}
+
+.chipLabel {
+  color: var(--pl-ink-3);
+}
+
+.chipValue {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}

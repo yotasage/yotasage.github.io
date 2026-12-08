@@ -108,9 +108,10 @@ export default function FftShell(p: FftShellProps) {
   // On a phone the dock is stacked under the plot, so its tab is seen whether or not it was opened.
   const dockShown = L.dockOpen || L.mode === 'phone';
   // The same object while nothing in it changes, so the memoised plot does not re-render for a shell render.
+  const showResults = useCallback(() => setOpen('right', true), [setOpen]);
   const hosts = useMemo<ShellHosts>(
-    () => ({ toolbar: places.toolbar, readout: places.readout, exports: places.exports, dock: { el: places.dock, tab: dockTab, shown: dockShown, show: showDock } }),
-    [places, dockTab, dockShown, showDock],
+    () => ({ toolbar: places.toolbar, readout: places.readout, exports: places.exports, dock: { el: places.dock, tab: dockTab, shown: dockShown, show: showDock }, showResults }),
+    [places, dockTab, dockShown, showDock, showResults],
   );
   const r = p.regions(hosts);
   const dataAttrs = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [`data-${k}`, v]));

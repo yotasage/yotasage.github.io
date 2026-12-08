@@ -13,6 +13,8 @@ export interface PlotHosts {
   exports: HTMLElement | null;
   /** U1c-2b: the dock, whose Window figures tab shows the window's figure strip. */
   dock?: DockHost;
+  /** U3c: opens the Results pane (a measurement chip opens its row there). */
+  showResults?: () => void;
 }
 
 export interface PlotStageProps {

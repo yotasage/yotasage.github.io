@@ -18,6 +18,7 @@ import ResultsAndChecks from './ResultsAndChecks';
 import { FftStoreContext } from './fftStore';
 import { CompareSlot, Note, PlotSlot } from './slots';
 import CursorReadout from './CursorReadout';
+import MarkersTab from './MarkersTab';
 import { presetMeta, useKeptFiles } from './session';
 import { useI18n } from '../../lib/ui/i18n';
 import TheoryDrawer from './TheoryDrawer';
@@ -199,6 +200,7 @@ export default function FftTool({ references }: FftToolProps) {
             )}
             <CompareSlot dock={hosts.dock} rows={compare.rows} onSeen={setCompareSeen} />
             {result && <CursorReadout store={store} result={result} readout={hosts.readout} dock={hosts.dock} />}
+            {result && <MarkersTab store={store} result={result} readout={hosts.readout} dock={hosts.dock} />}
           </>
         ),
         right: result ? (

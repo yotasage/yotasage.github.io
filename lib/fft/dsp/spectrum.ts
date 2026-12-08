@@ -536,7 +536,7 @@ export function buildSpectrumView(
  * (or the noise scale, `toneDb` lower), ASD in dB of unit/√Hz, NSD in dBFS/Hz. For the worker's reduced series and
  * queries (P1a), without making the unit's array.
  */
-export function plotLevel(w: SpectrumWire, yUnit: 'dBFS' | 'dBV' | 'dBm' | 'asd' | 'nsd', scale: 'tone' | 'noise'): (p: number) => number {
+export function plotLevel(w: Pick<SpectrumWire, 'df' | 'pfs' | 'rRef' | 'gainSq' | 'toneDb'>, yUnit: 'dBFS' | 'dBV' | 'dBm' | 'asd' | 'nsd', scale: 'tone' | 'noise'): (p: number) => number {
   if (yUnit === 'asd') {
     const asd = unitLevel(w, 'asd');
     return (p) => 20 * Math.log10(Math.max(asd(p), 1e-18));

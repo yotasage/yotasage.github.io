@@ -3,10 +3,10 @@
 // 4:3, in the chosen look ('auto', the site's theme on the page, exports as MPL Grid, as the old default did);
 // the files are the plotter's `exportJob` (worker/exportRun.ts: PNG at 300 dpi, SVG, PDF, TikZ, and the matplotlib
 // ZIP of script, data and SVG), run on the page in slices of about 8 ms so no task is long. Loaded with `await import`
-// at the first save (P2). E1 replaces the menu with the Export dialog (presets, preview, caption).
+// at the first save (P2). U3c: with the visitor's pinned markers and cursors A and B (the band shaded). E1 replaces the menu with the Export dialog (presets, preview, caption).
 
 import type { AnalysisResult, PlotThemeId } from '../types';
-import type { CursorState, FigureConfig, PlotThemeChoice, ResolvedTrace } from '../../plotter/types';
+import { resolvePlotTheme, type CursorState, type FigureConfig, type PlotThemeChoice, type ResolvedTrace } from '../../plotter/types';
 import type { Steps } from '../../plotter/scene/steps';
 import { exportJob } from '../../plotter/worker/exportRun';
 import type { ExportFormat } from '../../plotter/worker/protocol';
@@ -30,7 +30,13 @@ export interface ExportFigure {
 
 /** The figure of `result` as `view` shows it, at the export's size and in `theme`'s export look. */
 export function exportFigureOf(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId): ExportFigure {
-  const s = sceneFigure(result, view, words, EXPORT_W, EXPORT_H, exportLook(theme), null);
+  const look = exportLook(theme);
+  // U3c: the pinned markers come with the view; cursors A and B too, in the look's cursor colours.
+  if (view.cursors) {
+    const th = resolvePlotTheme(look, false);
+    view = { ...view, cursors: { ...view.cursors, colours: { a: th.cursorA, b: th.cursorB } } };
+  }
+  const s = sceneFigure(result, view, words, EXPORT_W, EXPORT_H, look, null);
   return { traces: s.traces, figure: { ...s.figure, aspectRatio: EXPORT_W / EXPORT_H }, cursors: s.cursors };
 }
 

@@ -11,7 +11,7 @@ import { check, closeArea, idle, openArea, openMenu, shot, stored, waitFor } fro
 const A = 'dock';
 const VIEW = { width: 1440, height: 900 };
 const KEY = 'ys.fft.dock.v1';
-const TABS = ['harmonics', 'spurs', 'window', 'compare', 'cursors'];
+const TABS = ['harmonics', 'spurs', 'window', 'compare', 'cursors', 'markers'];
 
 const dockState = (page) => page.evaluate(() => {
   const sh = document.querySelector('[data-testid=fft-shell]');
@@ -36,7 +36,7 @@ async function tabs(browser, base) {
   try {
     await page.waitForSelector('[data-testid=fft-plot] canvas');
     let d = await dockState(page);
-    check(A, `first visit: the dock closed, its ${TABS.length} tabs on the status line (U1c-3a: Compare the fourth, U3b: Cursors the fifth)`, !d.open && d.statusTabs === TABS.length, fmt(d));
+    check(A, `first visit: the dock closed, its ${TABS.length} tabs on the status line (U1c-3a: Compare the fourth, U3b: Cursors the fifth, U3c: Markers the sixth)`, !d.open && d.statusTabs === TABS.length, fmt(d));
 
     await page.locator('[data-testid=fft-status-tab-spurs]').click();
     d = await waitFor(page, async () => { const x = await dockState(page); return x.open && x.tab === 'spurs' && x.spurs === 1 ? x : null; }, 3000) || (await dockState(page));
@@ -202,7 +202,7 @@ async function phoneDock(browser, base) {
     const got = [];
     for (const t of TABS) {
       await page.locator(`[data-testid=fft-dock-tab-${t}]`).evaluate((e) => e.click());
-      const sel = { harmonics: '[data-testid=fft-harmonics-table]', spurs: '[data-testid=fft-spurs-table], [data-testid=fft-dock-panel] p', window: '[data-testid=fft-window-figures]', compare: '[data-testid=fft-compare]', cursors: '[data-testid=fft-cursors-tab]' }[t];
+      const sel = { harmonics: '[data-testid=fft-harmonics-table]', spurs: '[data-testid=fft-spurs-table], [data-testid=fft-dock-panel] p', window: '[data-testid=fft-window-figures]', compare: '[data-testid=fft-compare]', cursors: '[data-testid=fft-cursors-tab]', markers: '[data-testid=fft-markers-tab]' }[t];
       await waitFor(page, () => page.evaluate((s) => !!document.querySelector(`[data-testid=fft-dock-panel] :is(${s})`), sel), 15_000);
       await page.waitForTimeout(200);
       const m = await page.evaluate((s) => {

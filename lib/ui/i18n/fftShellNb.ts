@@ -29,6 +29,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.dock.window': 'Vindustall',
   'fft.dock.compare': 'Sammenlign',
   'fft.dock.cursors': 'Markørlinjer',
+  'fft.dock.markers': 'Markører',
   'fft.dock.open': 'Åpne {tab} i dokken',
   'fft.dock.noSpurs': 'Ingen spuriøse utenom DC i denne analysen.',
   'fft.toolbar.tabs': 'Plottvisning',

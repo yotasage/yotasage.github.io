@@ -1,6 +1,6 @@
 // U3b: the FFT tool's words for cursors A and B on the page: the plot's keys, the dock's Cursors tab and the status line.
 export const en = {
-  'fft.cursor.canvas': 'Plot. C and Shift+C place cursors A and B, the arrow keys move the active one (Shift: ten bins), P, N and Shift+N find peaks, Delete removes it.',
+  'fft.cursor.canvas': 'Plot. C and Shift+C place cursors A and B, the arrow keys move the active one (Shift: ten bins), P, N and Shift+N find peaks, Delete removes it (or the selected marker), M pins a marker.',
   'fft.cursor.empty': 'No cursors yet: hover the spectrum and press C for cursor A and Shift+C for cursor B, or drag a cursor line.',
   'fft.cursor.keys': 'C / Shift+C place A / B at the pointer (Alt: the bin under it) · drag a line to move it · ← → one bin, Shift ten (plot focused) · P highest peak in view, N next lower, Shift+N next higher · Delete removes the active cursor.',
   'fft.cursor.reading': 'Reading the cursors…',

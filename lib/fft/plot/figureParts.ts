@@ -52,6 +52,24 @@ export interface FftView {
   hidden?: readonly string[];
   /** U2b-2: the page shows the legend itself (a list over the plot that also lists the hidden series), so the figure's is off. */
   pageLegend?: boolean;
+  /**
+   * U3c: the visitor's pinned markers on the Spectrum and Integrated noise views: bins of the analysed spectrum (the
+   * document's, re-binned to the result's grid) with the label shown (the name, or "M<n>").
+   */
+  pinned?: readonly PinnedMark[];
+  /**
+   * U3c: cursors A and B as bins of the analysed spectrum, drawn by the figure with the band between them shaded. Only
+   * the exports pass them (the page draws the cursors in its own overlay, so a drag builds no figure); `colours` are the
+   * export look's cursor colours, used when only one cursor is placed.
+   */
+  cursors?: { a?: number; b?: number; colours?: { a: string; b: string } };
+}
+
+/** U3c: a pinned marker as the figure draws it. */
+export interface PinnedMark {
+  id: string;
+  bin: number;
+  label: string;
 }
 
 /** How the builder places marker labels: the plot area's size in CSS px and a text measure (the page measures on a canvas). */

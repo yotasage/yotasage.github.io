@@ -27,6 +27,7 @@ export const en = {
   'fft.dock.window': 'Window figures',
   'fft.dock.compare': 'Compare',
   'fft.dock.cursors': 'Cursors',
+  'fft.dock.markers': 'Markers',
   'fft.dock.open': 'Open {tab} in the dock',
   'fft.dock.noSpurs': 'No spurs found besides DC in this analysis.',
   'fft.toolbar.tabs': 'Plot view',

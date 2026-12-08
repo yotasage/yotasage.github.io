@@ -23,6 +23,7 @@ import { marksOn, type CursorId } from '../../lib/fft/state/marks';
 import { peakAsync } from '../../lib/fft/worker/client';
 import type { PeakDirection } from '../../lib/fft/cursors';
 import { isTextEntry, useStore } from './fftStore';
+import { pageMarks } from './pageMarks';
 import type { Scene } from './useScene';
 import type { PlotHover } from './usePlotHover';
 
@@ -205,6 +206,8 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
       else if (l === 'p' && !e.shiftKey) fns.current.seek('top');
       else if (l === 'n') fns.current.seek(e.shiftKey ? 'higher' : 'lower');
       else if (k === 'Delete' && !e.shiftKey) {
+        // U3c: a selected pinned marker goes first (./usePlotMarkers removes it).
+        if (pageMarks(store).selected.get()) return;
         const cur = place();
         if (cur[cur.active] === undefined) return;
         setCursor(cur.active, null);

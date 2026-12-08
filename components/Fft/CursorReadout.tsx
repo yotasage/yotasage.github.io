@@ -14,6 +14,7 @@ import { cursorsAsync } from '../../lib/fft/worker/client';
 import { marksOn, type CursorId } from '../../lib/fft/state/marks';
 import { selectPlot, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
+import { pageMarks } from './pageMarks';
 import { formatSi } from '../../lib/fft/metrics/report';
 import { spectrumYMeta, type AxisWords } from '../../lib/fft/plot/spectrumY';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
@@ -162,6 +163,24 @@ export default function CursorReadout({ store, result, readout, dock }: Props) {
     const h = (window as { __fft?: Record<string, unknown> }).__fft;
     if (h) h.cursors = (ca: number | null, cb: number | null, unit: YAxisUnit, scale: SpectrumScale) => cursorsAsync('main', ca, cb, unit, scale);
   }, []);
+
+  // U3c: the band's chips (./PlotChips) read the tab's own words for its power and SNR; while a new answer is on its way
+  // the last ones stay, and they go when A or B is removed.
+  const marks = pageMarks(store);
+  const bandPower = a !== null && b !== null && data?.band ? powerDb(result, data.band.power, w) : null;
+  const bandSnr = a !== null && b !== null && data?.band?.noise ? `${dB(data.band.noise.snrDb)} dB` : null;
+  const both = a !== null && b !== null;
+  useEffect(() => {
+    const cur = marks.band.get();
+    if (!both) {
+      marks.band.set(null);
+      return;
+    }
+    if (bandPower === null) return;
+    if (cur && cur.power === bandPower && cur.snr === bandSnr) return;
+    marks.band.set({ power: bandPower, snr: bandSnr });
+  }, [marks, both, bandPower, bandSnr]);
+  useEffect(() => () => marks.band.set(null), [marks]);
 
   const placed = a !== null || b !== null;
   const line = placed && data ? summary(data, result, w, t) : placed ? '…' : '';

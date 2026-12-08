@@ -157,7 +157,9 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `spectrumYMeta` (P1b: the label and unit alone), `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
   noise scale and its axis label from the `fft.plot.y*` keys (notes-A2a §6; English without a translator). Test
   `spectrumY.test.ts` (scales, words, the scale's sanitising, CZT units, points and the fs/2 cut).
-- [plot/figure.ts](../../lib/fft/plot/figure.ts) (16.7, U2a-2, [notes-U2a-2.md](notes-U2a-2.md)): the FFT figure builder,
+- [plot/figure.ts](../../lib/fft/plot/figure.ts) (21.0, U2a-2, [notes-U2a-2.md](notes-U2a-2.md); U3c: `view.pinned` adds the visitor's
+  markers (`pin-<id>`, squares in the ink slot, labels placed after the tones') on Spectrum and Integrated noise, `view.cursors`
+  (exports only) A and B with `exportShowCursors` and a `cursor-band` span that follows them, one alone as an extra cursor): the FFT figure builder,
   `buildFftFigure(result, view, words, { measure, plot })` → `{ figure: FigureConfig, traces: ResolvedTrace[], cursors }`
   for every tab (Spectrum with Compare, floors as refLines, band and DC spans, f0/harmonic/spur markers with placed
   labels, Window at f0, log X; Time plain and windowed; Harmonics as stems; Window Shape and Response; Integrated noise
@@ -213,6 +215,10 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   the trace read, the band between A and B clipped to the plot area, the X and Y badges in the plot theme's
   `cursorA`/`cursorB`, the plotter's badge look), `cursorAt(marks, x, y)` (the grip), `binAtPx`, `binsInView`,
   `levelText`; `cursorMarks.test.ts`.
+- [plot/pinMarks.ts](../../lib/fft/plot/pinMarks.ts) (1.7, U3c, [notes-U3c.md](notes-U3c.md)), part of the scene chunk
+  (re-exported by scene.ts): `PinnedPlace`, `PIN_HIT_PX` (8), `pinnedPlaces(scene)` (each `pin-<id>` marker of the
+  figure inside the plot area in canvas px), `pinnedAt(places, x, y)` (the nearest within 8 px); `pinMarks.test.ts`
+  (also the builder's pinned markers and cursors).
 - [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink).
 - [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`

@@ -18,7 +18,8 @@ import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from 
 const A = 'onehome';
 const VIEW = { width: 1440, height: 900 };
 const VIEWS = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
-const DOCK_TABS = ['harmonics', 'spurs', 'window', 'compare'];
+// Compare last: the tab left open when the SPICE record is opened at the end, so its row's remove button is seen (P60).
+const DOCK_TABS = ['harmonics', 'spurs', 'window', 'markers', 'compare'];
 /** Settings that ask for more fields: [list, value, what it shows]. Each is undone after. */
 const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['fft-window', 'kaiser', 'Kaiser'], ['fft-window', 'chebyshev', 'Chebyshev'],
   ['fft-window', 'gaussian', 'Gaussian'], ['fft-window', 'tukey', 'Tukey'], ['fft-sig-mode', 'single', 'single-ended']];
@@ -35,6 +36,10 @@ const KNOWN = [
   { kind: 'metric', finding: 'P59', name: 'the cycles in the record M: the f₀ row\'s coherence line, the Cycles row, the status line\'s summary', keys: ['M-CYCLES'] },
   { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: their row in the full list and the dock\'s Harmonics table', keys: ['M-HD2'] },
   { kind: 'metric', finding: 'P59', name: 'ENBW: the conditions line under Results and the dock\'s Window figures', keys: ['ENBW'] },
+  // U3c: the measurement chips repeat the headline figures of the Results list (and the band's power and SNR of the Cursors
+  // tab); whether a chip and its row are one home is U4's (P1). Counted as their own keys (the P1 rows above stay as they
+  // were), so this row holds the five chips beside the five rows they open: a known pair, XFAIL until U4 decides.
+  { kind: 'metric', finding: 'P1', name: 'the measurement chips (SNR, SINAD, ENOB, SFDR, THD) beside the Results rows they open (U4)', keys: ['chip M-SNR', 'chip M-SNDR', 'chip M-ENOB', 'chip M-SFDR', 'chip M-THD'] },
   // U1c-3a (D22): the Compare table removes a dataset as the Datasets list does (each dataset's own button).
   { kind: 'control', finding: 'P60', name: 'removing a dataset: the Datasets list and the Compare dock tab\'s table', match: /^button "Remove / },
 ];
@@ -43,7 +48,7 @@ const KNOWN = [
 function controlsInPage() {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-theory': 'Theory panel' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-theory': 'Theory panel' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
@@ -90,6 +95,8 @@ function metricsInPage() {
   if (vis(harm) && [...harm.querySelectorAll('tbody tr')].some((tr) => /^H[23]$/.test(tr.cells[0]?.textContent.trim()))) out.push(['M-HD2', 'Dock: Harmonics table']);
   if (vis(q('fft-conditions')) && /ENBW/.test(q('fft-conditions').textContent)) out.push(['ENBW', 'Results: conditions']);
   for (const f of document.querySelectorAll('[data-testid=fft-window-figures] [data-fig]')) if (vis(f)) out.push([f.dataset.fig === 'enbw' ? 'ENBW' : `window ${f.dataset.fig}`, 'Dock: Window figures']);
+  // U3c: the measurement chips (each under its own key; KNOWN pairs them with the Results rows, P1/U4).
+  for (const c of document.querySelectorAll('[data-testid=fft-chips] [data-metric]')) if (vis(c)) out.push([`chip ${c.dataset.metric}`, 'Plot chips']);
   return out;
 }
 

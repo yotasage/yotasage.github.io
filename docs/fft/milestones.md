@@ -286,7 +286,7 @@ ux.md §5: cursors A and B with Δ, band power, integrated noise, mean density a
   on the page equals U3a's on the fixtures, and cursors survive reload and undo. **Done** ([notes-U3b.md](notes-U3b.md)).
 - **U3c: markers and chips.** Pin from a hover badge or M, name, remove, the Markers list in the dock, pinned
   markers in every figure export, measurement chips along the plot's bottom for the shown metrics and the cursors'
-  band, each opening its row. **Done when:** markers survive reload, undo and export.
+  band, each opening its row. **Done when:** markers survive reload, undo and export. **Done** ([notes-U3c.md](notes-U3c.md)); **U3 done**.
 
 ### U4: One home per control (page)
 

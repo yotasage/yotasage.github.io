@@ -483,3 +483,89 @@
   font-size: var(--pl-text-s);
   color: var(--pl-ink-3);
 }
+
+/* ---- U3c: the dock's Markers tab and the chips' flash ---- */
+.markersTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-height: 8rem;
+}
+
+.markersTab th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.markersTab tr[data-selected='1'] > * {
+  background: var(--pl-well-hover);
+}
+
+.markersTab tr[data-pinned='1'] {
+  cursor: pointer;
+}
+
+.markersTab tr[data-dropped='1'] {
+  color: var(--pl-ink-3);
+}
+
+.markName {
+  width: 9rem;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--pl-line);
+  border-radius: 4px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+}
+
+.markName:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 0;
+}
+
+.markRemove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.markRemove:hover {
+  border-color: var(--pl-line);
+  color: var(--pl-ink);
+}
+
+.markRemove:focus-visible {
+  outline: 2px solid var(--pl-focus);
+}
+
+/* A chip's row, opened and scrolled to: a short highlight (none with reduced motion). */
+.flash {
+  animation: fftFlash 1.2s ease-out 1;
+}
+
+@keyframes fftFlash {
+  0%,
+  30% {
+    background: color-mix(in srgb, var(--pl-accent) 28%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
+}

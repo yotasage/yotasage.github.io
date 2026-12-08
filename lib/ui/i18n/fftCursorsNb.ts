@@ -2,7 +2,7 @@
 import type { en } from './fftCursors';
 
 export const nb: Record<keyof typeof en, string> = {
-  'fft.cursor.canvas': 'Plott. C og Shift+C setter markørlinje A og B, piltastene flytter den aktive (Shift: ti bin), P, N og Shift+N finner topper, Delete fjerner den.',
+  'fft.cursor.canvas': 'Plott. C og Shift+C setter markørlinje A og B, piltastene flytter den aktive (Shift: ti bin), P, N og Shift+N finner topper, Delete fjerner den (eller den valgte markøren), M fester en markør.',
   'fft.cursor.empty': 'Ingen markørlinjer ennå: hold pekeren over spekteret og trykk C for markørlinje A og Shift+C for B, eller dra en markørlinje.',
   'fft.cursor.keys': 'C / Shift+C setter A / B ved pekeren (Alt: binen under den) · dra en linje for å flytte den · ← → én bin, Shift ti (plottet i fokus) · P høyeste topp i visningen, N neste lavere, Shift+N neste høyere · Delete fjerner den aktive.',
   'fft.cursor.reading': 'Leser markørlinjene…',
