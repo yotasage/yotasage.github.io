@@ -1,7 +1,8 @@
 /**
  * L6a: the analyser's slim title bar, copied as a pattern from components/Plotter/PlotterTitleBar.tsx (U1b): skip
  * link, home link, "INL & DNL analyser" and the session name, and the site's theme, language, command palette and
- * settings controls in the studio's style.
+ * settings controls in the studio's style. V1d (D33): the Theory button (`inl-theory-open`) opens and closes the
+ * Theory panel.
  */
 import Link from 'next/link';
 import { useRef } from 'react';
@@ -14,7 +15,7 @@ import HomeIcon from '../icons/home';
 import { IconGear, IconMoon, IconSearch, IconSun } from '../Plotter/PlotterIcons';
 import s from '../../styles/InlShell.module.css';
 
-export default function InlTitleBar({ sessionName }: { sessionName: string | null }) {
+export default function InlTitleBar({ sessionName, theoryOpen, onTheory }: { sessionName: string | null; theoryOpen: boolean; onTheory(from: HTMLElement): void }) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -46,6 +47,9 @@ export default function InlTitleBar({ sessionName }: { sessionName: string | nul
       <h1 className={s.appTitle}>{t('inl.title')}</h1>
       {sessionName ? <span className={s.sessionName} title={sessionName}>{sessionName}</span> : null}
       <div className={s.titleRight}>
+        <button type="button" className={`${s.titleBtn} ${s.hideOnPhone}`} onClick={(e) => onTheory(e.currentTarget)} aria-pressed={theoryOpen} aria-haspopup="dialog" title={t('inl.th.title')} data-testid="inl-theory-open">
+          {t('inl.theory.open')}
+        </button>
         <div className={`${s.segmented} ${s.hideOnPhone}`} role="group" aria-label={t('header.themeSelector')}>
           {themes.map((th) => (
             <button key={th.id} type="button" className={s.segBtn} aria-label={th.label} title={th.label} aria-pressed={active === th.id} onClick={() => setTheme(th.id)}>

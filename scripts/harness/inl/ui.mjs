@@ -9,7 +9,7 @@
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
 // Areas overview (L6b), settings (L7a) and tables (L7b) are in ui-overview.mjs, ui-settings.mjs and ui-tables.mjs.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|adc|theory|a11y] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|adc|theory|a11y|inventory] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
@@ -32,6 +32,7 @@ import { areaMemory } from './ui-memory.mjs';
 import { areaTheory } from './ui-theory.mjs';
 import { areaA11y } from './ui-a11y.mjs';
 import { areaStudio } from './ui-studio.mjs';
+import { areaInventory } from './ui-inventory.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -385,6 +386,7 @@ try {
   if (!onlyArea || onlyArea === 'arch') await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'drift') await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'adc') await areaAdc(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (!onlyArea || onlyArea === 'inventory') await areaInventory(browser, site.base, flags, { ok, openPage, waitSummary });
   if (!onlyArea || onlyArea === 'theory') await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT });
   if (!onlyArea || onlyArea === 'a11y') await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
   if (args.includes('--og')) await og(browser, site.base);

@@ -144,7 +144,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V1a | Studio regions (page): Logs & Setup left (Logs + Inspector), the Results rail right with today's tiles, the overview as the stage's Sweep tab, `inl.layout.v2` | Done 2026-12-08 ([notes-V1a.md](notes-V1a.md)) |
 | V1b | Tab strip (primary tabs, More ▾, Show ▾) and the toolbar's one source switch for chart and rail; ADC charts as tabs (page) | Done 2026-12-08 ([notes-V1b.md](notes-V1b.md)) |
 | V1c | The Results rail: common and folded FoMs per source, missing codes, links to chart, code and theory, hints in the rail (page); the common values without scrolling at 1280×800 and up | Done 2026-12-08 ([notes-V1c.md](notes-V1c.md)) |
-| V1d | Theory as a panel over the rail; narrow and phone (headline strip, sheets); the inventory area (page) | Not started |
+| V1d | Theory as a panel over the rail; narrow and phone (headline strip, sheets); the inventory area (page) | Done 2026-12-08 ([notes-V1d.md](notes-V1d.md)) |
 | V2a | Differential sweep (engine): `pair:diff`/`pair:cm` log views matched in time, `worker/coreOverview.ts`, B-SWEEP | Not started |
 | V2b | Differential sweep (page): with a pair, the Sweep tab draws A − B, with P, N and CM as traces that can be shown | Not started |
 | V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Not started |

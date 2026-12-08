@@ -7,7 +7,9 @@
  * out" (HintList, moved from the dock's Notes: the first three, then "All (n)"). Each value is a button that opens its
  * chart with its code picked (chartLink.ts), each label a TermLink to its theory topic and each "i" a link to it.
  * A folded group keeps its rows in the page, hidden, so nothing of a source is lost. The warnings count is
- * `RailWarnings`, in the rail's head. While an analysis runs the DAC groups are dimmed with "Updating…".
+ * `RailWarnings`, in the rail's head. While an analysis runs the DAC groups are dimmed with "Updating…". V1d: each "i"
+ * and TermLink opens the Theory panel at its topic (useTheoryPanel.ts); `Headline` is the strip of four figures under
+ * the chart below 1024 px (D28), whose tap opens the rail.
  */
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -18,7 +20,7 @@ import { adcTiles, adcWords, type AdcShown } from './adcView';
 import { shownPair } from './LogsPanel';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import { summaryTiles } from './ResultTiles';
-import { adcRows, adcTarget, dacRows, dacTarget, foldText, missingCodes, missingTile, rowValue, type RailRows, type RailTile } from './railRows';
+import { adcRows, adcTarget, dacRows, dacTarget, foldText, headlineRows, missingCodes, missingTile, rowValue, type RailRows, type RailTile } from './railRows';
 import { limitsOf } from './stageEdit';
 import HintList from './HintList';
 import TermLink from './TermLink';
@@ -176,6 +178,26 @@ function AdcGroup({ a, open, onPick, onSource, more, setMore }: { a: AdcShown; o
         )}
       </div>
     </section>
+  );
+}
+
+/** V1d (D28): below 1024 px, the shown source's four headline figures under the chart (railRows.ts `headlineRows`);
+ *  a tap opens the Results rail (on a phone its sheet). */
+export function Headline({ x, source, adc, onOpen }: { x: InlSession; source: ResultSource | null; adc: AdcShown | null; onOpen(): void }) {
+  const { t } = useI18n();
+  const tiles = adc ? (adc.result ? headlineRows(adcTiles(t, adc), true) : []) : source ? headlineRows(dacTilesOf(t, x, source, null).common, false) : [];
+  if (!tiles.length) return null;
+  const name = adc ? t('inl.rail.adcName', { name: adc.name }) : source ? sourceName(t, source) : '';
+  const label = `${t('inl.headline.open')}: ${name}, ${tiles.map((q) => `${q.label} ${q.value}`).join(', ')}`;
+  return (
+    <button type="button" className={rs.headline} data-testid="inl-headline" data-source={adc?.id ?? source?.id ?? ''} aria-label={label} title={t('inl.headline.open')} onClick={onOpen}>
+      {tiles.map((q) => (
+        <span key={q.k} className={rs.headItem} data-k={q.k}>
+          <span className={rs.headLabel}>{q.label}</span>
+          <span className={rs.headValue}>{q.value}</span>
+        </span>
+      ))}
+    </button>
   );
 }
 

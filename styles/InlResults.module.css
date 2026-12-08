@@ -580,3 +580,63 @@
 .railWarns:hover {
   color: var(--pl-ink);
 }
+
+/* V1d (D28): the headline strip under the chart below 1024 px (ResultsRail.tsx `Headline`): four figures in a row,
+   2 × 2 on a phone; a tap opens the Results rail. */
+.headline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-line);
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.headline:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.headItem {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  background: var(--pl-panel);
+}
+
+.headline:hover .headItem {
+  background: var(--pl-well-hover);
+}
+
+.headLabel {
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.headValue {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .headline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

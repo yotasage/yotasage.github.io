@@ -1,15 +1,14 @@
 /**
- * L14a: the INL & DNL analyser's theory, below the studio shell on /inl-dnl/main and folded by default: seven topics
- * (theoryTopics.ts) in plain sentences (lib/ui/i18n/inlTheory.ts, inlTheory2.ts), the equations by KatexSpan, the
- * citations by the page's Bibliography (IEEE style, numbered by first citation) with the clause, section or equation
- * each was read for (docs/inl-dnl/research.md, claims.md), and the reference list at the end. A link to
- * `#inl-theory-<topic>` anywhere on the page (the tiles, the ADC box, the hints) opens the section and the topic and
- * scrolls to it.
+ * L14a: the INL & DNL analyser's theory: seven topics (theoryTopics.ts) in plain sentences (lib/ui/i18n/inlTheory.ts,
+ * inlTheory2.ts), the equations by KatexSpan, the citations by the page's Bibliography (IEEE style, numbered by first
+ * citation) with the clause, section or equation each was read for (docs/inl-dnl/research.md, claims.md), and the
+ * reference list at the end. V1d (D33): the content of the Theory panel (TheoryPanel.tsx, which loads this file on
+ * its first opening); the panel says which topic to show, and this file opens it, scrolls the panel to it and gives
+ * it the focus.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import { useI18n } from '../../lib/ui/i18n';
-import useReplayHighlight from '../../lib/useReplayHighlight';
 import css from '../../styles/InlTheory.module.css';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
@@ -95,40 +94,54 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
   ],
 };
 
-const isTopic = (s: string): s is TheoryTopic => (THEORY_TOPICS as readonly string[]).includes(s);
+export interface TheoryProps {
+  references: BibEntry[];
+  /** The topic the panel was opened at (null: the top), and the opening's count (the same topic again scrolls again). */
+  at: TheoryTopic | null;
+  seq: number;
+}
 
-export default function Theory({ references }: { references: BibEntry[] }) {
+/** Scrolls the panel's body (not the page) so the element's top is at the body's top. */
+function scrollBodyTo(el: HTMLElement | null, body: HTMLElement | null) {
+  if (!el || !body) return;
+  body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+}
+
+export default function Theory({ references, at, seq }: TheoryProps) {
   const { t } = useI18n();
-  useReplayHighlight();
-  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [closed, setClosed] = useState<Partial<Record<TheoryTopic, boolean>>>({});
 
-  // A link to the section or a topic opens both and scrolls there, also when the hash is already that link's.
+  // Each opening: the topic asked for is opened, scrolled to the top of the panel's body and given the focus (its
+  // summary); with no topic the body goes to its top and the focus stays on the panel's title.
   useEffect(() => {
-    const go = (hash: string): boolean => {
-      if (hash !== `#${THEORY_ID}` && !hash.startsWith(`#${THEORY_ID}-`)) return false;
-      const topic = hash.slice(THEORY_ID.length + 2);
-      setOpen(true);
-      if (isTopic(topic)) setClosed((was) => (was[topic] ? { ...was, [topic]: false } : was));
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })));
-      return true;
-    };
-    go(window.location.hash);
-    const onClick = (event: MouseEvent) => {
-      const link = (event.target as Element).closest?.(`a[href^="#${THEORY_ID}"]`);
-      const hash = link?.getAttribute('href');
-      if (!hash || !go(hash)) return;
-      event.preventDefault();
-      if (window.location.hash !== hash) window.history.pushState(null, '', hash);
-    };
-    const onHash = () => void go(window.location.hash);
-    document.addEventListener('click', onClick);
-    window.addEventListener('hashchange', onHash);
-    return () => {
-      document.removeEventListener('click', onClick);
-      window.removeEventListener('hashchange', onHash);
-    };
-  }, []);
+    if (at) setClosed((was) => (was[at] ? { ...was, [at]: false } : was));
+    const raf = requestAnimationFrame(() => {
+      const body = rootRef.current?.closest<HTMLElement>('[data-theory-body]') ?? null;
+      if (!at) {
+        if (body) body.scrollTop = 0;
+        return;
+      }
+      const el = document.getElementById(theoryId(at));
+      scrollBodyTo(el, body);
+      el?.querySelector<HTMLElement>(':scope > summary')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [at, seq]);
+
+  // A citation or another in-page link inside the theory moves the panel's body to its target (not the page, which
+  // would scroll the studio out of place) and gives the target the focus; links to topics are useTheoryPanel's.
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const link = (event.target as Element).closest?.('a[href^="#"]');
+    const hash = link?.getAttribute('href') ?? '';
+    if (!link || hash.startsWith(`#${THEORY_ID}`)) return;
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!target || !rootRef.current?.contains(target)) return;
+    event.preventDefault();
+    scrollBodyTo(target, rootRef.current.closest<HTMLElement>('[data-theory-body]'));
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  };
 
   // Made on every render: the numbers follow the order of the citations below, and the list comes last.
   const bib = new Bibliography(references);
@@ -150,69 +163,54 @@ export default function Theory({ references }: { references: BibEntry[] }) {
   );
 
   return (
-    <details
-      id={THEORY_ID}
-      className={css.theory}
-      data-testid="inl-theory"
-      open={open}
-      onToggle={(e) => {
-        const now = e.currentTarget.open;
-        if (now !== open) setOpen(now);
-      }}
-    >
-      <summary className={css.head}>
-        <h2>{t('inl.th.title')}</h2>
-        <span className={css.chevron} aria-hidden="true" />
-      </summary>
-      <div className={css.body}>
-        <p className={css.intro}>{t('inl.th.intro')}</p>
-        <nav aria-label={t('inl.th.contents')} className={css.contents}>
-          <h3>{t('inl.th.contents')}</h3>
-          <ol>
-            {THEORY_TOPICS.map((id) => (
-              <li key={id}>
-                <a href={theoryHref(id)}>{t(`inl.th.topic.${id}`)}</a>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        {THEORY_TOPICS.map((id, n) => (
-          <details
-            key={id}
-            id={theoryId(id)}
-            className={css.topic}
-            data-topic={id}
-            open={!closed[id]}
-            onToggle={(e) => {
-              const now = e.currentTarget.open;
-              setClosed((was) => (!was[id] === now ? was : { ...was, [id]: !now }));
-            }}
-          >
-            <summary>
-              <span className={css.topicNo}>{n + 1}</span>
-              <h3>{t(`inl.th.topic.${id}`)}</h3>
-            </summary>
-            <div className={css.topicBody}>
-              {BLOCKS[id].map((b, i) =>
-                'eq' in b ? (
-                  <div key={i} className={css.eq} data-testid="inl-theory-eq">
-                    <KatexSpan text={b.eq} displayMode />
-                  </div>
-                ) : (
-                  <p key={i} data-key={b.p}>
-                    {t(`inl.th.${b.p}`)}
-                    {b.cites && cites(b.cites)}
-                  </p>
-                ),
-              )}
-            </div>
-          </details>
-        ))}
-        <section className={css.refs} data-testid="inl-theory-refs" aria-label={t('inl.th.refs')}>
-          <h3>{t('inl.th.refs')}</h3>
-          {bib.list()}
-        </section>
-      </div>
-    </details>
+    <div ref={rootRef} id={THEORY_ID} className={css.theory} data-testid="inl-theory" onClick={onClick}>
+      <p className={css.intro}>{t('inl.th.intro')}</p>
+      <nav aria-label={t('inl.th.contents')} className={css.contents}>
+        <h3>{t('inl.th.contents')}</h3>
+        <ol>
+          {THEORY_TOPICS.map((id) => (
+            <li key={id}>
+              <a href={theoryHref(id)}>{t(`inl.th.topic.${id}`)}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {THEORY_TOPICS.map((id, n) => (
+        <details
+          key={id}
+          id={theoryId(id)}
+          className={css.topic}
+          data-topic={id}
+          open={!closed[id]}
+          onToggle={(e) => {
+            const now = e.currentTarget.open;
+            setClosed((was) => (!was[id] === now ? was : { ...was, [id]: !now }));
+          }}
+        >
+          <summary>
+            <span className={css.topicNo}>{n + 1}</span>
+            <h3>{t(`inl.th.topic.${id}`)}</h3>
+          </summary>
+          <div className={css.topicBody}>
+            {BLOCKS[id].map((b, i) =>
+              'eq' in b ? (
+                <div key={i} className={css.eq} data-testid="inl-theory-eq">
+                  <KatexSpan text={b.eq} displayMode />
+                </div>
+              ) : (
+                <p key={i} data-key={b.p}>
+                  {t(`inl.th.${b.p}`)}
+                  {b.cites && cites(b.cites)}
+                </p>
+              ),
+            )}
+          </div>
+        </details>
+      ))}
+      <section className={css.refs} data-testid="inl-theory-refs" aria-label={t('inl.th.refs')}>
+        <h3>{t('inl.th.refs')}</h3>
+        {bib.list()}
+      </section>
+    </div>
   );
 }

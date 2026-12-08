@@ -193,3 +193,13 @@ export function foldText(t: TFunc, name: string, inl: number | null, dnl: number
 
 /** The value of a row's `data-value`, or null. */
 export const rowValue = (tiles: readonly RailTile[], k: string): number | null => num(tiles.find((q) => q.k === k)?.data?.value);
+
+/** V1d (D28): the headline strip's four figures below 1024 px: max |INL|, max |DNL|, missing codes and monotonic for a
+ *  DAC source; an ADC log has no monotonic row, so its RMS DNL is the fourth. Those a source has, in that order. */
+export const HEADLINE_DAC = ['inl', 'dnl', 'missing', 'mono'] as const;
+export const HEADLINE_ADC = ['max-inl', 'max-dnl', 'missing', 'rms'] as const;
+
+export function headlineRows<T extends RailTile>(tiles: readonly T[], adc: boolean): T[] {
+  const by = new Map(tiles.map((q) => [q.k, q]));
+  return (adc ? HEADLINE_ADC : HEADLINE_DAC).flatMap((k) => by.get(k) ?? []);
+}

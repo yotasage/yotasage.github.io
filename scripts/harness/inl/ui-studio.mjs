@@ -13,10 +13,12 @@
 // LSB, effective resolution) on screen in the Results rail without scrolling at both sizes, the logs folded to one line
 // each; at 1440 px each common row's value opens its chart with its code picked and the selected-code block shows; on
 // the ADC fixture the ADC log's rows are open in the rail and max |DNL| picks its code on the ADC chart.
+// V1d: narrow and phone in ui-studio-narrow.mjs (the headline strip, the chart first on a phone, the four sheets).
 // Called by ui.mjs.
 
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
+import { studioNarrow } from './ui-studio-narrow.mjs';
 
 const SIZES = [
   { w: 1440, h: 900, side: 280, dsf: 0.69 },
@@ -375,4 +377,7 @@ export async function areaStudio(browser, base, flags, h) {
     'medium 1100×800: the rail in the grid, Logs & Setup closed, then over the stage', JSON.stringify({ rail: md.rail, left: md.left, over }));
   ok(m.rec.errors.length === 0, 'medium: no page error', m.rec.errors.slice(0, 3).join(' '));
   await m.context.close();
+
+  // V1d (D28): narrow and phone (ui-studio-narrow.mjs).
+  await studioNarrow(browser, base, { ...h, flags }, files, label);
 }

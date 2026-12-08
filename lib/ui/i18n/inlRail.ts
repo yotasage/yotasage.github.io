@@ -1,4 +1,5 @@
-// V1c: the INL & DNL analyser's Results rail (components/Inl/ResultsRail.tsx, rows by railRows.ts). English and
+// V1c: the INL & DNL analyser's Results rail (components/Inl/ResultsRail.tsx, rows by railRows.ts); V1d: the Theory
+// panel's frame (TheoryPanel.tsx) and the headline strip. English and
 // Norwegian together.
 export const en = {
   'inl.rail.missing': 'Missing codes',
@@ -17,6 +18,12 @@ export const en = {
   'inl.rail.goTitle': 'Show it on its chart',
   'inl.rail.info': 'i',
   'inl.rail.adcName': '{name} (ADC)',
+  'inl.theory.open': 'Theory',
+  'inl.theory.close': 'Close the theory',
+  'inl.theory.wide': 'Full width',
+  'inl.theory.narrow': 'Beside the results',
+  'inl.theory.loading': 'Loading the theory…',
+  'inl.headline.open': 'Show all results',
 } as const;
 
 export const nb: Record<keyof typeof en, string> = {
@@ -36,4 +43,10 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.rail.goTitle': 'Vis i diagrammet',
   'inl.rail.info': 'i',
   'inl.rail.adcName': '{name} (ADC)',
+  'inl.theory.open': 'Teori',
+  'inl.theory.close': 'Lukk teorien',
+  'inl.theory.wide': 'Full bredde',
+  'inl.theory.narrow': 'Ved siden av resultatene',
+  'inl.theory.loading': 'Laster teorien …',
+  'inl.headline.open': 'Vis alle resultater',
 } as const;

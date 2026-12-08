@@ -11,6 +11,8 @@
  * tiles and the ADC tiles); F (or the Sweep tab's fullscreen button) is the stage's fullscreen for every chart.
  * V1c (D32): the rail is ResultsRail (a group per source, the shown one open) with the warnings count in its head,
  * which opens the dock's Notes.
+ * V1d (D28, D33): the Theory panel (TheoryPanel.tsx) over the rail; below 1024 px the headline strip under the chart;
+ * on a phone the bottom bar has Setup, Results, Dock and Theory.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -30,7 +32,10 @@ import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
-import ResultsRail, { RailWarnings } from './ResultsRail';
+import ResultsRail, { Headline, RailWarnings } from './ResultsRail';
+import TheoryPanel from './TheoryPanel';
+import { useTheoryPanel } from './useTheoryPanel';
+import type { BibEntry } from '../../lib/bibtex';
 import AdcBox from './AdcBox';
 import { adcShownAll, adcShownOf } from './adcView';
 import { resultSources, shownSource } from './resultSources';
@@ -99,8 +104,10 @@ function chips(x: InlSession, t: ReturnType<typeof useI18n>['t']): string[] {
   return out;
 }
 
-export default function InlTool() {
+export default function InlTool({ references }: { references: BibEntry[] }) {
   const { t } = useI18n();
+  // V1d (D33): the Theory panel over the rail, opened by the title bar, every "i" and TermLink and the hash.
+  const theory = useTheoryPanel();
   const openedRef = useRef<OpenedListener | null>(null);
   const x = useInlSession((f, p) => openedRef.current?.(f, p));
   const L = useInlLayout();
@@ -303,7 +310,7 @@ export default function InlTool() {
       data-drop={dragging ? '' : undefined}
       data-fullscreen={fullscreen && !empty ? '' : undefined}
     >
-      <InlTitleBar sessionName={sessionName(x)} />
+      <InlTitleBar sessionName={sessionName(x)} theoryOpen={theory.open} onTheory={theory.toggle} />
       <KeyMap open={keysOpen} onClose={() => setKeysOpen(false)} />
       {noteOpen && !(fullscreen && !empty) && (
         <div className={s.note} data-testid="inl-status-note" role="note">
@@ -379,6 +386,7 @@ export default function InlTool() {
                 <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
                   <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                 </div>
+                {(phone || L.mode === 'narrow') && !fullscreen && <Headline x={x} source={source} adc={adcOn ? adcShown : null} onOpen={() => { if (!L.rightShown) L.toggle('right'); }} />}
               </>
             )}
           </div>
@@ -401,6 +409,7 @@ export default function InlTool() {
               </div>
             </aside>
           </div>
+          <TheoryPanel panel={theory} references={references} />
         </div>
         <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
         <div className={s.dock} data-testid="inl-dock">
@@ -466,6 +475,9 @@ export default function InlTool() {
               {paneTitle[p]}
             </button>
           ))}
+          <button type="button" className={s.navBtn} aria-expanded={theory.open} aria-haspopup="dialog" onClick={(e) => theory.toggle(e.currentTarget)} data-testid="inl-sheet-theory">
+            {t('inl.theory.open')}
+          </button>
         </nav>
       )}
       <input

@@ -1,13 +1,14 @@
 // Area `a11y` of npm run ui, part 2 (step L14b): keys and phone. The key map opens from its toolbar button and from
 // `?`, lists the page's keys by group, keeps the focus inside and gives it back on Escape; `?` typed in a field does not
 // open it. Tab from the top of the page with the example open reaches the toolbar, the Export menu, the key map button,
-// the Logs, the Inspector, the chart tabs and the chart, the dock's table and the theory, ends in the site footer (no
+// the Logs, the Inspector, the chart tabs and the chart, the dock's table and the Theory panel (opened), ends in the site footer (no
 // trap), and every stop shows a focus ring (outline or box-shadow) of at least 3:1 against what is behind it, in Light,
 // Dark and High Contrast. At 390×844: the shell, the Logs, Inspector and dock sheets, every dock and chart tab, the
 // Export menu, the key map, the theory and the ADC box without sideways overflow. Called by ui-a11y.mjs.
 
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
+import { openTheory } from './ui-theory.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
@@ -38,7 +39,7 @@ async function tabWalk(page, max = 600) {
         : el.closest('[data-testid=inl-dock-body]') ? 'dock'
         : el.closest('[data-testid=inl-charts]') ? 'charts'
         : el.closest('[data-testid=inl-toolbar]') ? 'toolbar'
-        : el.closest('#inl-theory') ? 'theory'
+        : el.closest('[data-testid=inl-theory-panel]') ? 'theory'
         : el.closest('footer') ? 'footer'
         : el.closest('[data-testid=inl-title-bar]') ? 'title'
         : el.closest('[data-testid=inl-status-line]') ? 'status'
@@ -131,6 +132,8 @@ export async function areaA11yKeys(browser, base, flags, h) {
     if (!(await o.page.locator('[data-testid=inl-inspector]').isVisible())) await o.page.click('[data-testid=inl-toggle-left]');
     if (!(await o.page.locator('[data-testid=inl-dock-body]').count())) await o.page.click('[data-testid=inl-toggle-dock]');
     await o.page.click('[data-testid=inl-dock-tab-codes]');
+    // V1d: the theory is a panel over the rail, in the page's order after it, while open.
+    await openTheory(o.page);
     await o.page.waitForTimeout(300);
     const stops = await tabWalk(o.page);
     const reached = new Set(stops.map((s) => s.where));
@@ -182,12 +185,10 @@ export async function areaA11yKeys(browser, base, flags, h) {
     await check('key map');
     await pp.keyboard.press('Escape');
   }
-  await pp.evaluate(() => {
-    const th = document.getElementById('inl-theory');
-    th.open = true;
-    th.querySelectorAll('details').forEach((d) => (d.open = true));
-  });
+  await openTheory(pp, { phone: true });
+  await pp.evaluate(() => document.querySelectorAll('#inl-theory details').forEach((d) => (d.open = true)));
   await check('theory');
+  await pp.click('[data-testid=inl-theory-close]');
   await ph.context.close();
   const ad = await openThemed(h, browser, base, 'hc', '?inlFixture=adc', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await showFirstAdc(ad.page);

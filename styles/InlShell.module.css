@@ -668,3 +668,82 @@
 .exportMsg[data-kind='error'] {
   color: var(--pl-danger);
 }
+
+/* ---- V1d (D33): the Theory panel over the Results rail (TheoryPanel.tsx), at least 480 px, so the chart stays in
+   view beside it; Full width covers the row; on a phone it covers the screen ---- */
+.theoryPanel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: max(480px, var(--inl-right, 280px));
+  max-width: 100%;
+  border-left: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  box-shadow: var(--pl-shadow-float);
+}
+
+.theoryPanel[data-wide] {
+  left: 0;
+  width: auto;
+}
+
+.theoryHead {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 var(--pl-space-2) 0 var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.theoryTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+}
+
+.theoryTitle:focus {
+  outline: none;
+}
+
+.theoryTitle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.theoryBody {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.theoryLoading {
+  margin: var(--pl-space-3);
+  color: var(--pl-ink-2);
+}
+
+.shell[data-mode='phone'] .theoryPanel {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: auto;
+  padding-top: env(safe-area-inset-top);
+  border: 0;
+}
+
+/* V1d (D28): on a phone the chart (its strip and 300–360 px) comes first, then the headline strip; the stage scrolls
+   for the rest. */
+.shell[data-mode='phone'] .stage > [data-fill],
+.shell[data-mode='phone'] .sweep {
+  flex: 0 0 auto;
+  height: calc(clamp(300px, 40vh, 360px) + 36px);
+  min-height: 0;
+}

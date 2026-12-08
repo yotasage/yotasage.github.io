@@ -2,8 +2,9 @@
 
 The tool is at [/inl-dnl/main](https://yotasage.github.io/inl-dnl/main). It runs in your browser; the files you open
 never leave your device. This page is for a visitor: what the tool does, how to do the main tasks, and where its limits
-are. The plan and the build notes are in [plan.md](plan.md); the theory with its sources is on the page itself, below
-the tool, and every claim it makes is listed in [claims.md](claims.md).
+are. The plan and the build notes are in [plan.md](plan.md); the theory with its sources is on the page itself, in the
+Theory panel (the **Theory** button in the title bar; on a phone the Theory button at the bottom), and every claim it
+makes is listed in [claims.md](claims.md).
 
 ## What it does
 
@@ -22,7 +23,9 @@ stepped tests.
 3. Read the result in the **summary tiles** (LSB, offset and gain error, largest |DNL| and |INL| with their error bars,
    RMS DNL, monotonic or not) and on the charts below the overview (transfer, INL, DNL, DNL histogram).
 4. Click a code on a chart or in the overview to pick it; it is marked everywhere, and its row shows in the tiles.
-5. A tile's name is a link: it opens the theory below the tool at the topic that explains it.
+5. A figure's name in the Results rail, and the small "i" beside it, open the Theory panel at the topic that explains
+   it, over the rail, with the chart still in view beside it. Escape or × closes it; **Full width** gives it the whole
+   row. On a narrow screen the four headline figures sit under the chart; tap them for the rest.
 
 ## Changing what the tool found
 
