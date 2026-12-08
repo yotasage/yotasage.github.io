@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { areaA11yKeys } from './ui-a11y-keys.mjs';
+import { showSweep } from './ui-overview.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -134,7 +135,7 @@ export async function areaA11y(browser, base, flags, h) {
       await o.context.close();
       continue;
     }
-    if (!(await page.locator('[data-testid=inl-inspector]').isVisible())) await page.click('[data-testid=inl-toggle-right]');
+    if (!(await page.locator('[data-testid=inl-inspector]').isVisible())) await page.click('[data-testid=inl-toggle-left]');
     await page.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
     await settle(page);
     const shellHard = await scan(page, theme, 'shell + Inspector');
@@ -237,19 +238,26 @@ export async function areaA11y(browser, base, flags, h) {
   await h.waitSummary(s.page, { logs: 2 });
   await s.page.click('[data-testid=inl-title-bar] [role=group] button:nth-child(3)');
   await s.page.waitForFunction(() => document.documentElement.dataset.dsTheme === 'hc', null, { timeout: 5000 });
-  let paint = null;
-  for (let i = 0; i < 40; i++) {
-    await settle(s.page, 100);
-    paint = await s.page.evaluate(() => {
-      const A = window.__a11y;
-      const canvas = A.rgba(getComputedStyle(document.querySelector('[data-testid=inl-charts]')).getPropertyValue('--pl-canvas').trim());
-      return [...document.querySelectorAll('[data-testid=inl-shell] canvas')].filter((c) => c.width > 4 && c.height > 4).map((c) => {
-        const d = c.getContext('2d').getImageData(1, 1, 1, 1).data;
-        return Math.max(...[0, 1, 2].map((k) => Math.abs(d[k] - canvas[k])));
+  // V1a: the shown canvases (the chart, then the Sweep tab's overview; a hidden one repaints when shown).
+  const paintOf = async () => {
+    let d = null;
+    for (let i = 0; i < 40; i++) {
+      await settle(s.page, 100);
+      d = await s.page.evaluate(() => {
+        const A = window.__a11y;
+        const canvas = A.rgba(getComputedStyle(document.querySelector('[data-testid=inl-charts]')).getPropertyValue('--pl-canvas').trim());
+        return [...document.querySelectorAll('[data-testid=inl-shell] canvas')].filter((c) => c.width > 4 && c.height > 4 && c.getClientRects().length > 0).map((c) => {
+          const px = c.getContext('2d').getImageData(1, 1, 1, 1).data;
+          return Math.max(...[0, 1, 2].map((k) => Math.abs(px[k] - canvas[k])));
+        });
       });
-    });
-    if (paint.length >= 2 && paint.every((d) => d <= 2)) break;
-  }
+      if (d.length >= 1 && d.every((q) => q <= 2)) break;
+    }
+    return d;
+  };
+  const paintChart = await paintOf();
+  await showSweep(s.page);
+  const paint = [...paintChart, ...(await paintOf())];
   ok(paint.length >= 2 && paint.every((d) => d <= 2), 'Light → High Contrast without a reload repaints every chart canvas in the new --pl-canvas', `colour distance ${paint.join(', ')}`);
   await s.context.close();
 

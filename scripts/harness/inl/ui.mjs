@@ -9,7 +9,7 @@
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
 // Areas overview (L6b), settings (L7a) and tables (L7b) are in ui-overview.mjs, ui-settings.mjs and ui-tables.mjs.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|adc|theory|a11y] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|adc|theory|a11y] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
@@ -31,6 +31,7 @@ import { areaReport } from './ui-report.mjs';
 import { areaMemory } from './ui-memory.mjs';
 import { areaTheory } from './ui-theory.mjs';
 import { areaA11y } from './ui-a11y.mjs';
+import { areaStudio } from './ui-studio.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -371,6 +372,7 @@ try {
   console.log(`browser: ${b.name} ${browser.version()}, site ${site.base}`);
   const flags = { shots: args.includes('--shots'), verbose: args.includes('--verbose') };
   if (!onlyArea || onlyArea === 'shell') await areaShell(browser, site.base, flags);
+  if (!onlyArea || onlyArea === 'studio') await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'settings') await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'tables') await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });

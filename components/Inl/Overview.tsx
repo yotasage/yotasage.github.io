@@ -6,6 +6,9 @@
  * wait for a reply. A drag chooses the range (or, with Shift or the Leave out mode, a stretch to leave out); Ctrl+wheel
  * zooms and Shift+wheel pans (ux.md: every wheel action needs a modifier); every choice is an undoable edit of the
  * selection settings, which rerun the pipeline from the selection stage.
+ * V1a (D29): the stage's Sweep tab at the stage's full size; while zoomed, a 28 px minimap under the canvas draws the
+ * whole-span envelope with the view's window, and a drag on it pans. While the tab is hidden the export figure is kept
+ * at the print size, so the Export menu always offers it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -17,7 +20,7 @@ import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/o
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, voltText } from './format';
 import OverviewBar from './OverviewBar';
-import { setFigure } from './figureRegistry';
+import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import { chartTheme, laneMetas, laneSelection, lanesKey, laneSteps, type LaneMeta, type LaneSteps } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
@@ -40,6 +43,64 @@ function marksFor(ls: LaneSteps, pick: InlPick): Uint8Array {
 /** Columns of the whole-span envelope (drawn while a view's own is on its way, and outside it). */
 const FULL_COLUMNS = 2048;
 const FRAME_LOG = 600;
+/** V1a (D29): the minimap's height and the view's share of the span below which it shows. */
+const MINI_H = 28;
+const MINI_ZOOMED = 0.98;
+
+/** V1a: the minimap: each lane's whole-span envelope in its own strip, and the view's window over the plot's width. */
+function drawMinimap(canvas: HTMLCanvasElement, L: OverviewLayout, span: [number, number], view: [number, number], lanes: readonly { lane: OverviewLane | undefined; colour: string }[], ink: { accent: string; line: string }) {
+  const w = canvas.clientWidth;
+  if (w < 10) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.round(w * dpr);
+  const H = Math.round(MINI_H * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, MINI_H);
+  const sw = span[1] - span[0];
+  const xOf = (t: number) => L.plotX + ((t - span[0]) / sw) * L.plotW;
+  const n = Math.max(1, lanes.length);
+  const lh = (MINI_H - 4) / n;
+  lanes.forEach(({ lane, colour }, k) => {
+    if (!lane || !(lane.hi >= lane.lo)) return;
+    const y0 = 2 + k * lh;
+    const yOf = (v: number) => y0 + lh - 1 - ((v - lane.lo) / (lane.hi - lane.lo || 1)) * (lh - 2);
+    ctx.fillStyle = colour;
+    if (lane.kind === 'envelope') {
+      const cw = (lane.toMs - lane.fromMs) / lane.width;
+      for (let i = 0; i < lane.width; i++) {
+        const a = lane.min[i];
+        const b = lane.max[i];
+        if (!(b >= a)) continue;
+        const x = xOf(lane.fromMs + i * cw);
+        const top = yOf(b);
+        ctx.fillRect(x, top, Math.max(1, xOf(lane.fromMs + (i + 1) * cw) - x), Math.max(1, yOf(a) - top));
+      }
+    } else {
+      for (let i = 0; i < lane.t.length; i++) ctx.fillRect(xOf(lane.t[i]), yOf(lane.v[i]), 1, 1);
+    }
+  });
+  const a = Math.max(L.plotX, xOf(view[0]));
+  const b = Math.min(L.plotX + L.plotW, xOf(view[1]));
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = ink.accent;
+  ctx.fillRect(a, 0, Math.max(2, b - a), MINI_H);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = ink.accent;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(a + 0.75, 0.75, Math.max(2, b - a) - 1.5, MINI_H - 1.5);
+  ctx.strokeStyle = ink.line;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, 0.5);
+  ctx.lineTo(w, 0.5);
+  ctx.stroke();
+}
 
 export type DragMode = 'range' | 'exclude' | 'pan';
 
@@ -76,6 +137,10 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const [colourBy, setColourBy] = useState<'code' | 'run'>('code');
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [loaded, setLoaded] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const zoomedRef = useRef(false);
+  const miniRef = useRef<HTMLCanvasElement | null>(null);
+  const miniInk = useRef<{ accent: string; line: string } | null>(null);
   const metas = useMemo(() => laneMetas(x), [x]);
   const key = lanesKey(x, metas);
   const runWord = useCallback((n: number) => t('inl.ov.run', { n }), [t]);
@@ -120,7 +185,17 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const canvas = canvasRef.current;
     const v = viewRef.current;
     const { w, h } = live.current.size;
-    if (!canvas || !v || w < 10 || h < 10) return;
+    if (!canvas || !v) return;
+    if (w < 10 || h < 10) {
+      // V1a: the Sweep tab is hidden; the export figure is kept at the print size from the whole span's columns.
+      if (held.current.full.size) {
+        const lanes = lanesFor();
+        const timed = live.current.metas.every((m) => m.timed);
+        const PL = overviewLayout(CHART_W, CHART_H, lanes.length);
+        setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null }, PL) });
+      }
+      return;
+    }
     const t0 = performance.now();
     if (!themeRef.current && wrapRef.current) themeRef.current = chartTheme(wrapRef.current);
     const dpr = window.devicePixelRatio || 1;
@@ -146,6 +221,21 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     // L9a: the overview as shown (its span and size), without hover and drag, for an export.
     const span = { fromMs: v[0], toMs: v[1] };
     setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null }, L) });
+    // V1a (D29): the minimap while zoomed.
+    const span0 = held.current.span;
+    const isZoomed = !!span0 && v[1] - v[0] < (span0[1] - span0[0]) * MINI_ZOOMED;
+    if (isZoomed !== zoomedRef.current) {
+      zoomedRef.current = isZoomed;
+      setZoomed(isZoomed);
+    }
+    const mini = miniRef.current;
+    if (isZoomed && span0 && mini && wrapRef.current) {
+      if (!miniInk.current) {
+        const cs = getComputedStyle(wrapRef.current);
+        miniInk.current = { accent: cs.getPropertyValue('--pl-accent').trim() || '#0072B2', line: cs.getPropertyValue('--pl-line').trim() || '#888' };
+      }
+      drawMinimap(mini, L, span0, v, live.current.metas.map((m) => ({ lane: held.current.full.get(m.id), colour: m.colour })), miniInk.current);
+    }
     const frames = (window.__inlFrames ??= []);
     frames.push(performance.now() - t0);
     if (frames.length > FRAME_LOG) frames.splice(0, frames.length - FRAME_LOG);
@@ -277,6 +367,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     ro.observe(el);
     const mo = new MutationObserver(() => {
       themeRef.current = null;
+      miniInk.current = null;
       schedule();
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ds-theme', 'data-theme', 'class', 'style'] });
@@ -289,6 +380,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     schedule();
     fetchView();
   }, [size, schedule, fetchView]);
+  useEffect(() => {
+    if (zoomed) schedule();
+  }, [zoomed, schedule]);
   useEffect(() => () => {
     cancelAnimationFrame(frameRef.current);
     setFigure('overview', null);
@@ -473,6 +567,19 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(0, py - 10))}px)`;
   }
 
+  // V1a (D29): a press or drag on the minimap centres the view there, keeping its width.
+  const miniPan = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const v = viewRef.current;
+    const span = held.current.span;
+    const L = layoutRef.current;
+    if (!v || !span || !L) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - r.left - L.plotX) / L.plotW));
+    const c = span[0] + f * (span[1] - span[0]);
+    const half = (v[1] - v[0]) / 2;
+    setView([c - half, c + half]);
+  };
+
   const zoom = (k: number) => {
     const v = viewRef.current;
     if (!v) return;
@@ -527,6 +634,24 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         {!loaded && <div className={s.loading}>{t('inl.ov.loading')}</div>}
         {x.busy && loaded && <div className={s.busy}>{t('inl.ov.busy')}</div>}
       </div>
+      {zoomed && (
+        <canvas
+          ref={miniRef}
+          className={s.minimap}
+          data-testid="inl-ov-minimap"
+          role="img"
+          aria-label={t('inl.ov.minimap')}
+          title={t('inl.ov.minimap')}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            miniPan(e);
+          }}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) miniPan(e);
+          }}
+        />
+      )}
     </section>
   );
 }

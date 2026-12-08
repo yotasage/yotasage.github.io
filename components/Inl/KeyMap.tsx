@@ -43,6 +43,7 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'chart-step', group: 'charts', label: 'chart-step', keys: ['←', '→'] },
   { id: 'chart-ends', group: 'charts', label: 'chart-ends', keys: ['Home', 'End'] },
   { id: 'chart-hide', group: 'charts', label: 'chart-hide', keys: ['Esc'] },
+  { id: 'fullscreen', group: 'charts', label: 'fullscreen', keys: ['F'] },
   { id: 'table-rows', group: 'tables', label: 'table-rows', keys: ['↑', '↓'] },
   { id: 'table-page', group: 'tables', label: 'table-page', keys: ['PgUp', 'PgDn'] },
   { id: 'table-ends', group: 'tables', label: 'table-ends', keys: ['Home', 'End'] },

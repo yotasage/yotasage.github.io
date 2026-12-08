@@ -9,6 +9,8 @@
 // dock sheet open; with a code picked, the arrow keys on the overview step through the codes and Enter opens the
 // Visits tab; "Show in overview" zooms to the selected visit. Called by ui.mjs with its helpers.
 
+import { showSweep } from './ui-overview.mjs';
+
 /** The page as the checks need it. */
 const state = (page) =>
   page.evaluate(() => {
@@ -81,6 +83,7 @@ async function clickRow(page, id, want, k = 4, at = 0) {
 
 async function flow(h, page, label) {
   const { ok } = h;
+  await showSweep(page);
   await openDock(page);
   await tab(page, 'visits');
   let r = await until(page, (s) => s.visits && s.visits.count > 0);
@@ -168,6 +171,7 @@ async function flow(h, page, label) {
       : true;
     ok(r.ok && where, `${label}: the "${w.text}" chip leads to its place`, `tab ${r.s.tab}, run ${r.s.runSel?.i ?? '–'}, code ${r.s.levelSel?.cells.code ?? r.s.pick ?? '–'}, view ${Math.round((r.s.to - r.s.from) / 1000)} s`);
   }
+  await showSweep(page);
   await page.click('[data-testid=inl-ov-fit]');
 
   // A click on the band picks a code: marked on the overview, selected in the visits table, in the summary; Escape clears.

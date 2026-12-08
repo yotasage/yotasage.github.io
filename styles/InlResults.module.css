@@ -9,6 +9,34 @@
   border-top: 1px solid var(--pl-line);
 }
 
+/* V1a (D27, D29): the stage's chart fills the stage below its tabs; the chart body is kept mounted, out of sight,
+   while the Sweep tab shows. */
+.charts[data-fill] {
+  flex: 1 1 auto;
+  min-height: 280px;
+}
+
+.chartBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.charts[data-fill] > .chartBody {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.charts[data-fill] > .chartBody > .chartBox {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 200px;
+}
+
+.chartBody[data-off] {
+  display: none;
+}
+
 .chartBar {
   display: flex;
   flex-wrap: wrap;
@@ -241,9 +269,15 @@
   outline-offset: 1px;
 }
 
-/* ---- L11b: the ADC test (AdcBox.tsx) ---- */
-.adcTiles {
-  padding: var(--pl-space-2) var(--pl-space-3) 0;
+/* ---- L11b: the ADC test (AdcBox.tsx); V1a: its tiles and notes in the Results rail (AdcTiles) ---- */
+.adcRail {
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-3);
+  border-top: 1px solid var(--pl-line);
+}
+
+.adcRail .adcNotes {
+  padding-left: 1em;
+  padding-right: 0;
 }
 
 .adcMsg {

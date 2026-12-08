@@ -4,8 +4,11 @@
  * list of lib/inl/chart/results.ts drawn by the plotter's canvas writer (L9 exports the same list). The pointer reads
  * code, level, INL and DNL with their bars; a click picks the code (L7b's pick, marked on every chart and table);
  * with the chart focused, ←/→ step the code, Home and End go to the ends. The wrapper carries `data-*` for the harness.
+ * V1a (D29): the stage's one chart at full height; the Sweep tab (InlTool's, `sweep`) is first in the tab list, and
+ * while it shows only the tabs stay and the chart is kept mounted out of sight.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { binAt, codeAt, limitOf, padded, range, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
 import { COMPARE_KINDS, type CompareKind } from '../../lib/inl/chart/compare';
@@ -42,10 +45,15 @@ export interface ChartsProps {
   /** L8b: the session and the lanes' clocks (Drift reads the visits on the overview's clock). */
   x: InlSession;
   metas: readonly LaneMeta[];
+  /** V1a: the stage's Sweep tab (first in the tab list), whether it is shown, and leaving it for a chart. */
+  sweep?: { on: boolean; tab: ReactNode; onLeave(): void };
 }
 
-export default function ResultCharts({ sources, source, onSource, interval, pick, onPick, x, metas }: ChartsProps) {
+export default function ResultCharts({ sources, source, onSource, interval, pick, onPick, x, metas, sweep }: ChartsProps) {
   const { t } = useI18n();
+  const sweepOn = !!sweep?.on;
+  const leaveRef = useRef(sweep?.onLeave);
+  leaveRef.current = sweep?.onLeave;
   const dsTheme = useDsTheme();
   const [chosenKind, setKind] = useState<ResultsKind | CompareKind | ArchKind | DriftKind>('inl');
   // L13b: the Bits tab's change view and the INL chart's polynomial overlay.
@@ -57,6 +65,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
     if (g.chart === 'bits') setChange(!!g.change);
     if (g.poly) setPoly(true);
     setKind(g.chart);
+    leaveRef.current?.();
     document.querySelector('[data-testid=inl-charts]')?.scrollIntoView({ block: 'nearest' });
   }), []);
   const [half, setHalf] = useState(false);
@@ -190,7 +199,23 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme]);
   useEffect(() => () => setFigure('chart', null), []);
 
-  if (!source || !series) return null;
+  // V1a: before the first result the strip holds the Sweep tab alone.
+  if (!source || !series) {
+    return sweep ? (
+      <section className={rs.charts} data-testid="inl-charts" aria-label={t('inl.res.title')}>
+        <div className={rs.chartBar}>
+          <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweep.tab}</div>
+        </div>
+      </section>
+    ) : null;
+  }
+  const choose = (k: typeof chosenKind) => {
+    setKind(k);
+    if (sweepOn) {
+      sweep?.onLeave();
+      setViewPref('chart', k);
+    }
+  };
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -267,30 +292,32 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
   const polyNote = kind === 'inl' && poly && p2 && p3 ? ` · ${t('inl.arch.polyNote', { p2: pctText(p2.explained), p3: pctText(p3.explained) })}` : '';
 
   return (
-    <section className={rs.charts} data-testid="inl-charts" aria-label={t('inl.res.title')}>
+    <section className={rs.charts} data-fill={sweepOn ? undefined : ''} data-testid="inl-charts" aria-label={t('inl.res.title')}>
       <div className={rs.chartBar}>
         <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>
+          {sweep?.tab}
           {RESULTS_KINDS.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
+            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
               {t(`inl.res.tab.${k}`)}
             </button>
           ))}
           {offered.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
+            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
               {t(`inl.cmp.tab.${k}`)}
             </button>
           ))}
           {archOffered.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
+            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
               {t(`inl.arch.tab.${k}`)}
             </button>
           ))}
           {driftOffered.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setKind(k)} data-testid={`inl-chart-tab-${k}`}>
+            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
               {t(`inl.drift.tab.${k}`)}
             </button>
           ))}
         </div>
+        {!sweepOn && (<>
         {sources.length > 1 && kind !== 'logs' && kind !== 'pair' && (
           <label className={rs.chartField}>
             {t('inl.res.source')}
@@ -324,7 +351,9 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         <span className={rs.chartNote} data-testid="inl-chart-note">
           {dview ? dview.note : arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`}
         </span>
+        </>)}
       </div>
+      <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
       {driftKind && dview ? (
         <DriftBox view={dview} source={source} />
       ) : archKind && arch ? (
@@ -360,6 +389,7 @@ export default function ResultCharts({ sources, source, onSource, interval, pick
         )}
       </div>
       )}
+      </div>
     </section>
   );
 }

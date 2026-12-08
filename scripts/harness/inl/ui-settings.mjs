@@ -160,7 +160,7 @@ export async function areaSettings(browser, base, flags, h) {
   const ph = await openPage(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await ph.page.click('[data-testid=inl-start-example]');
   await waitSummary(ph.page, { logs: 2, chip: false });
-  await ph.page.click('[data-testid=inl-sheet-right]');
+  await ph.page.click('[data-testid=inl-sheet-left]');
   await openSection(ph.page, 'steps');
   await openSection(ph.page, 'linearity');
   const r = await until(ph.page, (s) => s.settling?.drawn > 10, 15000);

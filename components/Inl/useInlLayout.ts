@@ -1,19 +1,23 @@
 /**
  * L6a: the analyser's shell layout, the pattern of components/Plotter/useShellLayout.ts: the mode by width
- * (`shellModeFor`, reused as it is), panel sizes and open panels kept in `localStorage` `inl.layout.v1` (D17),
- * splitters with ARIA (`role=separator`, arrow keys ±16 px, Shift ±64, double-click collapses) and pointer drag;
- * below 1280 px the Inspector overlays the canvas, below 1024 the Logs panel too, below 768 the panels and the dock
- * are bottom sheets (`sheetAfterSwipe`, reused as it is).
+ * (`shellModeFor`, reused as it is), panel sizes and open panels kept in `localStorage`, splitters with ARIA
+ * (`role=separator`, arrow keys ±16 px, Shift ±64, double-click collapses) and pointer drag; below 768 the panels and
+ * the dock are bottom sheets (`sheetAfterSwipe`, reused as it is).
+ * V1a (D27, D28): the left pane is Logs & Setup and the right one the Results rail, kept in `inl.layout.v2` (v1's
+ * right width was the Inspector's, so only its left width, open flags and dock height carry over); first-visit widths
+ * 280/280 at 1440 px and up, 260/260 below; at medium width (1024–1279) the rail stays in the grid and Logs & Setup
+ * overlays the stage, below 1024 both overlay.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { shellModeFor, sheetAfterSwipe, type ShellMode, type SheetSize } from '../../lib/plotter/shellLayout';
 
-export const INL_LAYOUT_KEY = 'inl.layout.v1';
+export const INL_LAYOUT_KEY = 'inl.layout.v2';
+export const INL_LAYOUT_V1 = 'inl.layout.v1';
 export type InlPane = 'left' | 'right' | 'dock';
 export type InlSheet = InlPane;
 
-const LIMITS: Record<InlPane, [number, number]> = { left: [240, 420], right: [280, 440], dock: [120, 600] };
+const LIMITS: Record<InlPane, [number, number]> = { left: [240, 420], right: [240, 400], dock: [120, 600] };
 
 export interface InlLayout {
   left: number;
@@ -24,17 +28,27 @@ export interface InlLayout {
   dockOpen: boolean;
 }
 
-export const DEFAULT_INL_LAYOUT: Readonly<InlLayout> = Object.freeze({ left: 300, right: 320, dock: 220, leftOpen: true, rightOpen: true, dockOpen: false });
+export const DEFAULT_INL_LAYOUT: Readonly<InlLayout> = Object.freeze({ left: 280, right: 280, dock: 220, leftOpen: true, rightOpen: true, dockOpen: false });
+
+/** D28's first-visit layout for a window `width` px wide: 280/280 from 1440 px, 260/260 below. */
+export function defaultInlLayout(width: number): InlLayout {
+  const w = width >= 1440 ? 280 : 260;
+  return { ...DEFAULT_INL_LAYOUT, left: w, right: w };
+}
 
 const clamp = (pane: InlPane, v: number) => Math.round(Math.min(LIMITS[pane][1], Math.max(LIMITS[pane][0], v)));
 
-export function parseInlLayout(raw: string | null): InlLayout {
-  const out = { ...DEFAULT_INL_LAYOUT };
-  if (!raw) return out;
-  try {
-    const o = JSON.parse(raw) as Partial<Record<keyof InlLayout, unknown>>;
-    for (const p of ['left', 'right', 'dock'] as const) if (typeof o[p] === 'number' && Number.isFinite(o[p])) out[p] = clamp(p, o[p] as number);
+/** The kept layout (v2), else v1's left width, open flags and dock height over the first-visit one. */
+export function parseInlLayout(raw: string | null, width = 1440, v1: string | null = null): InlLayout {
+  const out = defaultInlLayout(width);
+  const read = (text: string, panes: readonly InlPane[]) => {
+    const o = JSON.parse(text) as Partial<Record<keyof InlLayout, unknown>>;
+    for (const p of panes) if (typeof o[p] === 'number' && Number.isFinite(o[p])) out[p] = clamp(p, o[p] as number);
     for (const k of ['leftOpen', 'rightOpen', 'dockOpen'] as const) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
+  };
+  try {
+    if (raw) read(raw, ['left', 'right', 'dock']);
+    else if (v1) read(v1, ['left', 'dock']);
   } catch {
     /* the default */
   }
@@ -66,9 +80,10 @@ export function useInlLayout() {
 
   useLayoutEffect(() => {
     try {
-      setLayout(parseInlLayout(window.localStorage.getItem(INL_LAYOUT_KEY)));
+      const ls = window.localStorage;
+      setLayout(parseInlLayout(ls.getItem(INL_LAYOUT_KEY), window.innerWidth, ls.getItem(INL_LAYOUT_V1)));
     } catch {
-      /* storage blocked: the default */
+      setLayout(defaultInlLayout(window.innerWidth));
     }
     loaded.current = true;
     const measure = () => setMode(shellModeFor(window.innerWidth));
@@ -91,8 +106,8 @@ export function useInlLayout() {
     setSheet(null);
   }, [mode]);
 
-  const leftInGrid = (mode === 'wide' || mode === 'medium') && layout.leftOpen;
-  const rightInGrid = mode === 'wide' && layout.rightOpen;
+  const leftInGrid = mode === 'wide' && layout.leftOpen;
+  const rightInGrid = (mode === 'wide' || mode === 'medium') && layout.rightOpen;
   const leftShown = mode === 'phone' ? sheet === 'left' : leftInGrid || overlay === 'left';
   const rightShown = mode === 'phone' ? sheet === 'right' : rightInGrid || overlay === 'right';
   const dockShown = mode === 'phone' ? sheet === 'dock' : layout.dockOpen;
@@ -104,8 +119,8 @@ export function useInlLayout() {
       return;
     }
     if (pane === 'dock') return setLayout((l) => ({ ...l, dockOpen: !l.dockOpen }));
-    if (pane === 'left' && (mode === 'wide' || mode === 'medium')) return setLayout((l) => ({ ...l, leftOpen: !l.leftOpen }));
-    if (pane === 'right' && mode === 'wide') return setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }));
+    if (pane === 'left' && mode === 'wide') return setLayout((l) => ({ ...l, leftOpen: !l.leftOpen }));
+    if (pane === 'right' && (mode === 'wide' || mode === 'medium')) return setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }));
     setOverlay((o) => (o === pane ? null : pane));
   }, [mode]);
 

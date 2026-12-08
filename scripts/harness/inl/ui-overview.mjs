@@ -32,7 +32,16 @@ async function settle(page, waitSummary, prev, ms = 20000) {
 }
 
 /** Waits until the overview shows `lanes` lanes, each with bands and runs; its dataset, or null. */
+/** V1a (D29): the overview is the stage's Sweep tab; chooses it (the tab is there once logs are open). Clicked even
+ * when it shows already: before the first result it shows by itself and would give way to the INL chart after. */
+export async function showSweep(page, ms = 30000) {
+  const tab = '[data-testid=inl-chart-tab-sweep]';
+  await page.waitForSelector(tab, { timeout: ms });
+  await page.click(tab);
+}
+
 export async function waitOverview(page, lanes, ms = 30000) {
+  await showSweep(page, ms).catch(() => {});
   try {
     const h = await page.waitForFunction(
       (lanes) => {

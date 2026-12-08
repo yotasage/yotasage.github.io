@@ -6,6 +6,8 @@
 // Dark and High Contrast. At 390×844: the shell, the Logs, Inspector and dock sheets, every dock and chart tab, the
 // Export menu, the key map, the theory and the ADC box without sideways overflow. Called by ui-a11y.mjs.
 
+import { showSweep } from './ui-overview.mjs';
+
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
   await page.evaluate(() => {
@@ -90,10 +92,12 @@ export async function areaA11yKeys(browser, base, flags, h) {
   const byKey = await p.waitForSelector('[data-testid=inl-keys]', { timeout: 3000 }).then(() => true, () => false);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(150);
+  // V1a: the overview's From/To fields are on the Sweep tab.
+  await showSweep(p, 3000).catch((e) => console.log(`NOTE a11y-keys: no Sweep tab: ${String(e).slice(0, 160)}`));
   // `?` typed into a field types it (the first visible text field of the shell).
   const before = await p.locator('[data-testid=inl-keys]').count();
   const focused = await p.evaluate(() => {
-    const el = [...document.querySelectorAll('[data-testid=inl-shell] input')].find((i) => /^(text|search|)$/.test(i.getAttribute('type') ?? '') && i.getClientRects().length > 0 && !i.disabled);
+    const el = [...document.querySelectorAll('[data-testid=inl-shell] input')].find((i) => /^(text|search|)$/.test(i.getAttribute('type') ?? '') && i.getClientRects().length > 0 && !i.disabled && !i.closest('details:not([open])'));
     el?.focus();
     return document.activeElement === el && el ? el.tagName + (el.dataset.testid ? `[${el.dataset.testid}]` : '') : null;
   });
@@ -117,7 +121,7 @@ export async function areaA11yKeys(browser, base, flags, h) {
     const o = await openThemed(h, browser, base, theme, '', { viewport: { width: 1440, height: 900 } });
     await o.page.click('[data-testid=inl-start-example]');
     await waitSummary(o.page, { logs: 2 });
-    if (!(await o.page.locator('[data-testid=inl-inspector]').isVisible())) await o.page.click('[data-testid=inl-toggle-right]');
+    if (!(await o.page.locator('[data-testid=inl-inspector]').isVisible())) await o.page.click('[data-testid=inl-toggle-left]');
     if (!(await o.page.locator('[data-testid=inl-dock-body]').count())) await o.page.click('[data-testid=inl-toggle-dock]');
     await o.page.click('[data-testid=inl-dock-tab-codes]');
     await o.page.waitForTimeout(300);
@@ -148,7 +152,7 @@ export async function areaA11yKeys(browser, base, flags, h) {
   for (const sheet of ['left', 'right', 'dock']) {
     if (!(await pp.locator(`[data-testid=inl-sheet-${sheet}]`).count())) continue;
     await pp.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
-    if (sheet === 'right') await pp.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+    if (sheet === 'left') await pp.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
     await check(`sheet ${sheet}`);
     if (sheet === 'dock') {
       for (const tab of ['codes', 'visits', 'runs', 'levels', 'notes']) {

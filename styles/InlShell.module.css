@@ -252,10 +252,58 @@
 .left,
 .right {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: var(--pl-panel);
+}
+
+/* V1a (D27): Logs & Setup is one scrolling column (the Logs panel, then the Inspector's sections), each panel's head
+   kept in view; the rail's panel scrolls on its own. */
+.column {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.column > aside {
+  height: auto;
+}
+
+.column > aside > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pl-panel);
+}
+
+.column > aside > div:last-child {
+  overflow: visible;
+}
+
+.right > aside {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.railEmpty {
+  margin: var(--pl-space-3);
+}
+
+/* V1a (D29): the Sweep tab's panel fills the stage below the tabs; kept mounted while another tab shows. */
+.sweep {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 280px;
+  min-width: 0;
+}
+
+.sweep[data-off] {
+  display: none;
 }
 
 .left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--pl-line); }
@@ -463,8 +511,7 @@
   margin-left: auto;
 }
 
-/* ---- Medium and narrow: panels over the canvas ---- */
-.shell[data-mode='medium'] .right[data-shown],
+/* ---- Medium: Logs & Setup over the stage; narrow: both panels over it (V1a, D28) ---- */
 .shell[data-mode='narrow'] .right[data-shown] {
   position: absolute;
   top: 0;
@@ -475,6 +522,7 @@
   box-shadow: var(--pl-shadow-float);
 }
 
+.shell[data-mode='medium'] .left[data-shown],
 .shell[data-mode='narrow'] .left[data-shown] {
   position: absolute;
   top: 0;
@@ -582,7 +630,7 @@
   display: none;
 }
 
-/* ---- Fullscreen (L6b): the toolbar, the overview and the status line only ---- */
+/* ---- Fullscreen (L6b; V1a: the stage's, for every chart): the toolbar, the stage and the status line only ---- */
 .shell[data-fullscreen]:not([data-mode='phone']) .mainRow {
   grid-template-columns: 0 0 minmax(0, 1fr) 0 0;
 }

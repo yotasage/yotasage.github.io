@@ -4,8 +4,11 @@
  * drawn with the canvas writer with its hover readout, a click and ←/→, Home and End picking codes, the tiles and the
  * notes in words. `data-*` on `inl-adc-chart` and the tiles describe what is drawn for the harness. L11c: the chart shown
  * is the figure slot `adc` (the Export menu and the bar's FigureButton `inl-adc-export`: PNG, SVG, PDF).
+ * V1a (D27): the tiles and notes are `AdcTiles`, shown in the Results rail; with no DAC source the box fills the stage
+ * and carries the Sweep tab (`sweep`), its own chart kept mounted while the Sweep tab shows.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '../../lib/inl/chart/adc';
 import { useI18n } from '../../lib/ui/i18n';
@@ -21,12 +24,43 @@ import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
 import { useDsTheme } from './useDsTheme';
 
-export default function AdcBox({ all, shown, onShow, pick, onPick }: {
+/** V1a: the ADC log's tiles and notes, in the Results rail. */
+export function AdcTiles({ shown }: { shown: AdcShown }) {
+  const { t } = useI18n();
+  const r = shown.result;
+  const tiles = r ? adcTiles(t, shown) : [];
+  if (!tiles.length && !(r && r.notes.length)) return null;
+  return (
+    <section className={rs.adcRail} data-testid="inl-adc-rail" data-log={shown.id} aria-label={t('inl.adc.title')}>
+      <h3 className={rs.groupHead}>{t('inl.adc.title')} · {shown.name}</h3>
+      {tiles.length > 0 && (
+        <dl className={rs.tiles} data-testid="inl-adc-tiles">
+          {tiles.map((q) => (
+            <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
+              <dt><TermLink topic={adcTileTopic()}>{q.label}</TermLink></dt>
+              <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
+              {q.sub && <dd className={rs.tileSub}>{q.sub}</dd>}
+            </div>
+          ))}
+        </dl>
+      )}
+      {r && r.notes.length > 0 && (
+        <ul className={rs.adcNotes} data-testid="inl-adc-notes">
+          {r.notes.map((n) => <li key={n.key} data-k={n.key}>{adcWords(t, 'note', n)}</li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default function AdcBox({ all, shown, onShow, pick, onPick, sweep }: {
   all: readonly AdcShown[];
   shown: AdcShown;
   onShow(id: string): void;
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
+  /** V1a: with no DAC source, the stage's Sweep tab (first in the tab list) and whether it is shown. */
+  sweep?: { on: boolean; tab: ReactNode; onLeave(): void };
 }) {
   const { t } = useI18n();
   const dsTheme = useDsTheme();
@@ -119,18 +153,19 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
   }
 
   const st = shown.state;
-  const tiles = r ? adcTiles(t, shown) : [];
+  const sweepOn = !!sweep?.on;
   return (
-    <section className={rs.charts} data-testid="inl-adc" data-log={shown.id} data-name={shown.name} data-mode={st.mode ?? ''} data-typed={st.typed ? 'true' : 'false'} aria-label={t('inl.adc.title')}>
+    <section className={rs.charts} data-fill={sweep && !sweepOn ? '' : undefined} data-testid="inl-adc" data-log={shown.id} data-name={shown.name} data-mode={st.mode ?? ''} data-typed={st.typed ? 'true' : 'false'} aria-label={t('inl.adc.title')}>
       <div className={rs.chartBar}>
         <div className={rs.chartTabs} role="tablist" aria-label={t('inl.adc.title')}>
+          {sweep?.tab}
           {(isHist ? (['hist', 'trans'] as const) : (['trans'] as const)).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} className={rs.chartTab} onClick={() => setWant(k)} data-testid={`inl-adc-tab-${k}`}>
+            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => { setWant(k); sweep?.onLeave(); }} data-testid={`inl-adc-tab-${k}`}>
               {t(`inl.adc.tab.${k}`)}
             </button>
           ))}
         </div>
-        {all.length > 1 && (
+        {!sweepOn && all.length > 1 && (
           <label className={rs.chartField}>
             {t('inl.adc.log')}
             <select value={shown.id} onChange={(e) => onShow(e.target.value)} data-testid="inl-adc-log">
@@ -138,12 +173,13 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
             </select>
           </label>
         )}
-        {data && <FigureButton slot="adc" testId="inl-adc-export" />}
-        <span className={rs.chartNote} data-testid="inl-adc-note">
+        {!sweepOn && data && <FigureButton slot="adc" testId="inl-adc-export" />}
+        {!sweepOn && <span className={rs.chartNote} data-testid="inl-adc-note">
           {all.length === 1 && `${shown.name} · `}
           {kind === 'hist' ? t('inl.adc.chart.noteHist') : t('inl.adc.chart.noteTrans', { line: words.line, bars: t(shown.k === 1 ? 'inl.res.barsU' : 'inl.res.bars95') })}
-        </span>
+        </span>}
       </div>
+      <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
       {st.error === 'need-code' ? (
         <p className={`${s.muted} ${rs.adcMsg}`} data-testid="inl-adc-error" data-k="need-code">{t('inl.adc.needCode')}</p>
       ) : st.error ? (
@@ -181,22 +217,7 @@ export default function AdcBox({ all, shown, onShow, pick, onPick }: {
           )}
         </div>
       )}
-      {tiles.length > 0 && (
-        <dl className={`${rs.tiles} ${rs.adcTiles}`} data-testid="inl-adc-tiles">
-          {tiles.map((q) => (
-            <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
-              <dt><TermLink topic={adcTileTopic()}>{q.label}</TermLink></dt>
-              <dd className={rs.tileValue} title={q.title}>{q.value}</dd>
-              {q.sub && <dd className={rs.tileSub}>{q.sub}</dd>}
-            </div>
-          ))}
-        </dl>
-      )}
-      {r && r.notes.length > 0 && (
-        <ul className={rs.adcNotes} data-testid="inl-adc-notes">
-          {r.notes.map((n) => <li key={n.key} data-k={n.key}>{adcWords(t, 'note', n)}</li>)}
-        </ul>
-      )}
+      </div>
     </section>
   );
 }

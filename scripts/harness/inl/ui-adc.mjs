@@ -37,9 +37,9 @@ async function until(page, f, arg, ms = 30000) {
 const box = () => {
   const b = document.querySelector('[data-testid=inl-adc]');
   if (!b) return null;
-  const tiles = Object.fromEntries([...b.querySelectorAll('[data-testid=inl-adc-tiles] [data-k]')].map((r) => [r.dataset.k, { ...r.dataset, text: r.querySelector('dd')?.textContent ?? '' }]));
+  const tiles = Object.fromEntries([...document.querySelectorAll('[data-testid=inl-adc-tiles] [data-k]')].map((r) => [r.dataset.k, { ...r.dataset, text: r.querySelector('dd')?.textContent ?? '' }]));
   const c = b.querySelector('[data-testid=inl-adc-chart]');
-  return { log: b.dataset.log, name: b.dataset.name, mode: b.dataset.mode, typed: b.dataset.typed, tiles, chart: c ? { ...c.dataset } : null, notes: [...b.querySelectorAll('[data-testid=inl-adc-notes] li')].map((li) => li.dataset.k), error: b.querySelector('[data-testid=inl-adc-error]')?.textContent ?? null };
+  return { log: b.dataset.log, name: b.dataset.name, mode: b.dataset.mode, typed: b.dataset.typed, tiles, chart: c ? { ...c.dataset } : null, notes: [...document.querySelectorAll('[data-testid=inl-adc-notes] li')].map((li) => li.dataset.k), error: b.querySelector('[data-testid=inl-adc-error]')?.textContent ?? null };
 };
 
 async function untilBox(page, pred, ms = 30000) {

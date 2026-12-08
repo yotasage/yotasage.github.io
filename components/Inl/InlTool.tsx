@@ -6,6 +6,9 @@
  * hand edits. Below 768 px the Logs panel, the Inspector and the dock are bottom sheets opened from a bottom bar.
  * L7b: the pick (a code, visit or run, BL252) shared by the overview, the dock's tables and the summary (Escape
  * clears it), the dock's tab and log, and the warnings on the status line, each leading to its place.
+ * V1a (D27–D30): Logs & Setup on the left (the Logs panel, then the Inspector's sections, one scrolling column), the
+ * stage with one chart at full height and the overview as its Sweep tab, the Results rail on the right (the summary
+ * tiles and the ADC tiles); F (or the Sweep tab's fullscreen button) is the stage's fullscreen for every chart.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -25,7 +28,7 @@ import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
 import ResultTiles from './ResultTiles';
-import AdcBox from './AdcBox';
+import AdcBox, { AdcTiles } from './AdcBox';
 import { adcShownAll, adcShownOf } from './adcView';
 import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
@@ -38,6 +41,8 @@ import { useInlSession, type InlSession, type OpenedListener } from './useInlSes
 import { laneMetas } from './overviewLanes';
 import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
 import ts from '../../styles/InlTables.module.css';
+import rs from '../../styles/InlResults.module.css';
+import ps from '../../styles/InlPanels.module.css';
 
 function Splitter({ label, props, hidden }: { label: string; props: SplitterProps; hidden?: boolean }) {
   return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
@@ -109,6 +114,16 @@ export default function InlTool() {
   const [focus, setFocus] = useState<OverviewFocus | null>(null);
   const [tableLog, setTableLog] = useState<string | null>(null);
   const [sourceId, setSourceId] = useState<string | null>(null);
+  // V1a (D29, D30): the stage shows the Sweep tab (the overview) or the chart chosen in the tabs; INL opens first and
+  // the kept tab wins on reload.
+  const [sweep, setSweep] = useState(false);
+  const showSweep = (on: boolean) => {
+    setSweep(on);
+    if (on) setViewPref('chart', 'sweep');
+  };
+  useEffect(() => {
+    if (viewPrefs().chart === 'sweep') setSweep(true);
+  }, []);
   const seq = useRef(0);
   const fullRef = useRef(false);
   fullRef.current = fullscreen;
@@ -160,6 +175,12 @@ export default function InlTool() {
         setKeysOpen(true);
         return;
       }
+      // V1a (D29): F is the stage's fullscreen for every chart (not while typing, nor with nothing open).
+      if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !inField(e.target) && xRef.current.phase === 'ready') {
+        e.preventDefault();
+        setFullscreen((v) => !v);
+        return;
+      }
       if (e.key === 'Escape' && !inField(e.target) && !e.defaultPrevented) {
         if (fullRef.current) setFullscreen(false);
         else setPick(null);
@@ -196,7 +217,7 @@ export default function InlTool() {
   };
 
   const empty = x.phase !== 'ready';
-  const paneTitle: Record<InlPane, string> = { left: t('inl.logs.title'), right: t('inl.insp.title'), dock: t('inl.dock.title') };
+  const paneTitle: Record<InlPane, string> = { left: t('inl.shell.left'), right: t('inl.shell.results'), dock: t('inl.dock.title') };
   const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
   const warns = inlWarnings(x, t);
@@ -239,13 +260,28 @@ export default function InlTool() {
     if (w.pick) onPick({ log: w.log, ...w.pick });
     else setTableLog(w.log);
     if (w.tab) openDock(w.tab);
-    if (w.zoom) setFocus({ log: w.log, fromMs: w.zoom[0], toMs: w.zoom[1], seq: ++seq.current });
+    if (w.zoom) {
+      setFocus({ log: w.log, fromMs: w.zoom[0], toMs: w.zoom[1], seq: ++seq.current });
+      showSweep(true);
+    }
     if (w.kind === 'flagged') {
-      const el = document.querySelector<HTMLElement>('[data-testid=inl-ov-used]');
-      el?.scrollIntoView({ block: 'nearest' });
-      el?.focus();
+      showSweep(true);
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>('[data-testid=inl-ov-used]');
+        el?.scrollIntoView({ block: 'nearest' });
+        el?.focus();
+      });
     }
   };
+  // V1a: the Sweep tab shows when chosen, and while no chart can be shown yet.
+  const hasChart = x.noDac ? !!adcShown : !!source;
+  const sweepOn = sweep || !hasChart;
+  const sweepTab = (
+    <button type="button" role="tab" aria-selected={sweepOn} className={rs.chartTab} onClick={() => showSweep(true)} data-testid="inl-chart-tab-sweep">
+      {t('inl.res.tab.sweep')}
+    </button>
+  );
+  const sweepProps = { on: sweepOn, tab: sweepTab, onLeave: () => setSweep(false) };
 
   return (
     <div
@@ -298,10 +334,10 @@ export default function InlTool() {
         </button>
         {!phone && (
           <>
-            <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.logs')} title={t('inl.shell.logs')} data-testid="inl-toggle-left">
+            <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
               <IconPanelLeft />
             </button>
-            <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.insp.title')} title={t('inl.insp.title')} data-testid="inl-toggle-right">
+            <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
               <IconPanelRight />
             </button>
           </>
@@ -309,9 +345,19 @@ export default function InlTool() {
       </div>
       <main id="main-content" className={s.body}>
         <div className={s.mainRow}>
-          <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.logs.title')}>
+          <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
             {head('left')}
-            <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} />
+            <div className={s.column}>
+              <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} />
+              <InlInspector
+                x={x}
+                selected={selected}
+                onShowLogs={() => {
+                  if (!L.leftShown) L.toggle('left');
+                  requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
+                }}
+              />
+            </div>
           </div>
           <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
           <div className={s.stage} data-testid="inl-stage">
@@ -319,28 +365,35 @@ export default function InlTool() {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
-                <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
-                {!fullscreen && (
-                  <>
-                    {adcShown && <AdcBox all={adcAll} shown={adcShown} onShow={setSourceId} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} />}
-                    {!x.noDac && <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} />}
-                    {!x.noDac && <ResultTiles x={x} pick={pick?.code ?? null} />}
-                  </>
-                )}
+                {adcShown && (x.noDac || !sweepOn) && <AdcBox all={adcAll} shown={adcShown} onShow={setSourceId} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={x.noDac ? sweepProps : undefined} />}
+                {!x.noDac && <ResultCharts sources={sources} source={source} onSource={setSourceId} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
+                {x.noDac && !adcShown && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div></div></div>}
+                <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
+                  <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
+                </div>
               </>
             )}
           </div>
           <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />
-          <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.insp.title')}>
+          <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.shell.results')} data-testid="inl-results">
             {head('right')}
-            <InlInspector
-              x={x}
-              selected={selected}
-              onShowLogs={() => {
-                if (!L.leftShown) L.toggle('left');
-                requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
-              }}
-            />
+            <aside className={ps.panel} aria-label={t('inl.shell.results')}>
+              {!phone && (
+                <div className={ps.panelHead}>
+                  <h2 className={ps.panelTitle}>{t('inl.shell.results')}</h2>
+                </div>
+              )}
+              <div className={ps.panelBody} style={{ padding: 0 }}>
+                {empty ? (
+                  <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
+                ) : (
+                  <>
+                    {!x.noDac && <ResultTiles x={x} pick={pick?.code ?? null} />}
+                    {adcShown && <AdcTiles shown={adcShown} />}
+                  </>
+                )}
+              </div>
+            </aside>
           </div>
         </div>
         <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
@@ -356,7 +409,10 @@ export default function InlTool() {
               timed={metas.find((m) => m.id === dockLog)?.timed ?? true}
               pick={pick}
               onPick={onPick}
-              onShow={(log, fromMs, toMs) => setFocus({ log, fromMs, toMs, seq: ++seq.current })}
+              onShow={(log, fromMs, toMs) => {
+                setFocus({ log, fromMs, toMs, seq: ++seq.current });
+                showSweep(true);
+              }}
               sources={sources}
               source={source}
               onSource={setSourceId}
