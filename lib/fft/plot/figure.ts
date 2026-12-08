@@ -43,6 +43,8 @@ export interface FftFigure {
   cursors: CursorState;
   /** U2b-1: the figure's own ranges (Fit): X, and Y of the axis the view's `yLim` moves (the right one on Integrated noise). */
   home: { x: [number, number]; y: [number, number]; xLog: boolean };
+  /** U2b-2: the view has a legend (more than one series), whether the figure draws it or the page does (`pageLegend`). */
+  legend: boolean;
 }
 
 // ---- The shown spectrum, once per unit (D13) ----------------------------------------------------------------------
@@ -314,6 +316,14 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
   else if (view.tab === 'harmonics') part = harmonicsPart(result, words);
   else if (view.tab === 'window') part = view.windowView === 'response' ? windowResponsePart(result, words, view.windowCompare) : windowShapePart(result, words, view.windowCompare);
   else part = intNoisePart(result, view, words);
+  if (view.hidden?.length) {
+    // U2b-2: hidden series stay in the traces (the page's legend lists them dimmed), drawn and read by nothing.
+    const hidden = new Set(view.hidden);
+    const shown = (t: ResolvedTrace) => !hidden.has(t.config.id);
+    const hide = (t: ResolvedTrace): ResolvedTrace => (shown(t) ? t : { ...t, config: { ...t.config, visible: false } });
+    part = { ...part, traces: part.traces.map(hide), curves: (part.curves ?? part.traces.filter((t) => t.config.yAxis === 'left')).filter(shown) };
+  }
+  const visible = part.traces.filter((t) => t.config.visible);
 
   const right = part.yRightLim !== undefined;
   const xLim = view.xLim ?? part.xLim;
@@ -336,7 +346,7 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
         unitOf: (id) => (id ? (units.get(id) ?? '') : ''),
         curves: part.curves ?? part.traces.filter((t) => t.config.yAxis === 'left'),
         refLines: part.refLines,
-        legend: part.showLegend ? part.traces.map((t) => t.config.label) : [],
+        legend: part.showLegend ? visible.map((t) => t.config.label) : [],
       },
       priority,
     );
@@ -352,7 +362,7 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
     xScale: part.xScale,
     yLeftScale: 'linear',
     yRightScale: 'linear',
-    showLegend: part.showLegend,
+    showLegend: part.showLegend && !view.pageLegend && visible.length > 0,
     legendPos: 'upper-right',
     autoDualY: false,
     xLim,
@@ -371,5 +381,5 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
     ? [xLim[0] * (xLim[1] / xLim[0]) ** (1 / 3), xLim[0] * (xLim[1] / xLim[0]) ** (2 / 3)]
     : [xLim[0] + (xLim[1] - xLim[0]) / 3, xLim[0] + (2 * (xLim[1] - xLim[0])) / 3];
   const home = { x: part.xLim, y: right ? part.yRightLim! : part.yLim, xLog: part.xScale === 'log' };
-  return { figure, traces: part.traces, cursors: { enabled: false, a, b }, home };
+  return { figure, traces: part.traces, cursors: { enabled: false, a, b }, home, legend: part.showLegend };
 }

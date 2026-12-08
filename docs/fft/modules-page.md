@@ -42,7 +42,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `useCompareResults(want, datasets, compareIds, activeId, result)` (U1c-3a): while `want` (the overlays on or the
   Compare dock tab seen) every listed dataset but the analysed one is analysed with its own defaults on its panel
   `compare:<id>` with its wait (`fftWaits`, the status line and the wait bar); gives `rows` (`CompareRow`: dataset,
-  result or null, active, shown, colour index) and `overlays` (`CompareOverlays`: the shown others' results and panels,
+  result or null, active, shown, colour index) and `overlays` (`CompareOverlays`: the shown others' results, panels and (U2b-2) dataset ids,
   the same object while they do not change; `NO_OVERLAYS` otherwise).
 - [useCoherent.tsx](../../components/Fft/useCoherent.tsx) (3.5, U1c-2c): `useCoherent(store, result, activeDs)`: Snap
   (`fft.undo.snap`), Coherent setup as a gesture (`begin` on open, Done `commit`, Cancel `cancel`), `useUndoKeys` and
@@ -119,41 +119,70 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
   lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).
-- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (18.6; U1c-2b: the headline tiles moved to ResultsList, the
-  toolbar to PlotToolbar; U2a-3a: the scene): the canvas drawn through the plotter's scene (`useScene` →
-  `sceneFigure(result, view, t, w, h, plotStyle(theme), lastArea)` in render, `drawScene` in a layout effect with the
-  site shade from `useTheme`; every bin, the plotter's pyramid reduces; the Compare overlays, `overlays.results`, on the
-  Spectrum view), "Drawing the plot…" (`fft-plot-busy`) after 150 ms while a spectrum waits for the scene's chunk (or
-  the load's failure in words), U2b-1: the tab's stored view (`useFft` of `view.limits[tab]`) through `sceneWithView`
-  (the exports draw the view shown), `usePlotView` for the gestures with a `ViewPainter` (`paint(limits)` builds and
-  draws a scene outside React and sets `data-drawn`, `data-xlim`, `data-ylim`, `data-zoomed`; the layout effect paints
-  the gesture's live view while one runs), PlotViewBar into the exports host, the box (`fft-zoom-box`) and the wheel
-  hint (`fft-wheel-hint`) over the canvas; the hover readout (React state per move until U2b-2, skipped while a gesture runs: `sceneHover` on the scene's layout,
-  the spectrum's peak bin in the pointer's pixel column; the crosshair and dot as DOM lines over the canvas, so a move
-  never redraws it), the figures' "Export ▾" menu (`fft-export-menu`, items `fft-export-png|svg|pdf|tikz|mpl` with
-  their old names and file names; U2a-3b: the figure the page shows through the plotter's exporters,
-  lib/fft/plot/figureExport.ts loaded at the first save, 960 × 720 figure units in the chosen look, 'auto' as MPL Grid,
-  written in 8 ms slices on the page; E1 brings the Export dialog), the Window figures (`WindowFigures` through ./lazy.tsx) in the dock's
-  Window figures tab while it is shown (choosing the Window view opens it there: `dock.show('window')`; without a dock
-  under the canvas on the Window tab). `hosts` (`PlotHosts`: toolbar, readout, exports, `dock?`) put each part in its
-  place through `into`; with hosts the card fills the stage edge to edge (`.stageCard` padding 0, `.canvasFill` without
-  a border: P10) and the canvas takes the stage's width and height from a ResizeObserver, applied in the next frame, or
-  120 ms after the last change while the shell has `data-dragging`. `WindowViewId`, `PlotHosts`, `PlotStageProps`,
-  default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-scene` loading/ready/failed, `data-drawn`
-  (draws so far), `data-series`, `data-markers`, `data-xlim`, `data-title`, `data-area` (the plot area in CSS px),
-  `data-xdomain`, `data-xlabel`, `data-ylabel` (the layout's, with the SI prefix)) and `fft-readout` (`data-x`: the
-  snapped X).
-- [usePlotView.ts](../../components/Fft/usePlotView.ts) (16.2, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (10.3; U1c-2b: the headline tiles moved to ResultsList, the
+  toolbar to PlotToolbar; U2a-3a: the scene; U2b-2, P49: split by concern into the files below): the canvas drawn in a
+  layout effect (`drawScene` with the site shade; while a gesture runs its live view), then `hover.refresh()`; the
+  `ViewPainter` for the gestures (`paint(limits)` builds and draws a scene outside React and sets `data-drawn`,
+  `data-xlim`, `data-ylim`, `data-zoomed`; `targets`: the tone (`tone.freqHz`, `spectrum.df`) and the band on the
+  views with a frequency axis), "Drawing the plot…" (`fft-plot-busy`) after 150 ms while a spectrum waits for the
+  scene's chunk, PlotToolbar into the toolbar host, PlotViewBar and PlotExports into the exports host, the box
+  (`fft-zoom-box`), the wheel hint (`fft-wheel-hint`), the hover overlay (`fft-hover`) and PlotLegend over the canvas,
+  the readout element (`fft-readout`, written only by the hover) into the readout host, the Window figures in the
+  dock's Window figures tab while it is shown (choosing the Window view opens it: `dock.show('window')`). `hosts`
+  (`PlotHosts`) put each part in its place through `into`; with hosts the card fills the stage (P10). Test ids
+  `fft-plot` (`data-tab`, `data-view`, `data-scene` loading/ready/failed, `data-drawn`, `data-series` (the visible
+  series), `data-hidden` (U2b-2), `data-markers`, `data-xlim`, `data-title`, `data-area` (the plot area in CSS px),
+  `data-xdomain`, `data-xlabel`, `data-ylabel`). Re-exports the types of plotStageTypes.ts.
+- [plotStageTypes.ts](../../components/Fft/plotStageTypes.ts) (2.6, U2b-2): `WindowViewId`, `PlotHosts`, `PlotStageProps`.
+- [usePlotScene.ts](../../components/Fft/usePlotScene.ts) (3.6, U2b-2): the figure's view (`FftView` with the hidden
+  series from `view.hidden` and `pageLegend`), the scene through `useScene` → `sceneWithView(result, view, stored
+  limits, t, w, h, plotStyle(theme), lastArea)` in render (U2b-1: the tab's stored view kept by `keepLimits`), the view
+  as shown (the exports draw it), `sceneLegend` for the legend, the site shade.
+- [usePlotSize.ts](../../components/Fft/usePlotSize.ts) (1.4, U2b-2): the canvas box's size from a ResizeObserver,
+  applied in the next frame, or 120 ms after the last change while the shell has `data-dragging`.
+- [usePlotHover.ts](../../components/Fft/usePlotHover.ts) (9.6, U2b-2, [notes-U2b-2.md](notes-U2b-2.md), P14, P13,
+  E28): the hover outside React. Native `mousemove`/`mouseout` on the canvas (mouse events within 800 ms of a touch
+  are the browser's and left out), `sceneHover` through the scene chunk (Alt held: the bin under the pointer; Alt over
+  the plot is prevented so the browser's menu does not open, and pressing or letting go reads again), and direct DOM
+  writes: the crosshair, the point's marker (a ring for the exact bin) and the two axis badges (`hoverBadges`, the
+  plotter's look) in the `fft-hover` overlay (`data-badges` `axis|of|text|x|y|w|colour;…`, `data-x`, `data-y`,
+  `data-bin`, `data-snap` peak/bin, `data-tap`), the readout's text and `data-x`, `data-bin`, `data-snap`. A tap (one
+  finger, ≤ 10 px, ≤ 600 ms, no gesture running) keeps the readout until a tap off the plot. `clear()` (a gesture
+  starts, a tab changes), `refresh()` (after a scene is drawn: read again where the pointer is). `HoverSource`,
+  `PlotHover`.
+- [PlotLegend.tsx](../../components/Fft/PlotLegend.tsx) (8.1, U2b-2, P15): the page's legend over the canvas (the
+  figure's own is off on the page, kept in the exports): `fft-legend` (`data-offset`), the grip `fft-legend-grip`
+  (drag through window listeners, arrow keys 10 px or 1 px with Shift, double click back to the corner), entries
+  `fft-legend-<key>` (`aria-pressed` shown, `data-entry`; a hidden one at 45 % opacity, struck through). The place is
+  the store's `view.legend[tab]` (`{ type: 'legend' }`, outside undo, autosaved), kept inside the plot's box. Each
+  series hides at its one home: `cmp:<dataset>` entries through `datasets.compareIds` (`{ type: 'compare' }`, as the
+  Compare dock), `win-at-f0` through the Show menu's toggle, others through `view.hidden` (`{ type: 'hideSeries' }`);
+  one hidden through another home stays listed dimmed while the page is open. Shown when the view has more than one
+  series or any is hidden. Styles in `styles/FftPlot.module.css`.
+- [PlotExports.tsx](../../components/Fft/PlotExports.tsx) (2.8, U2b-2): the figures' "Export ▾" menu (`fft-export-menu`,
+  items `fft-export-png|svg|pdf|tikz|mpl`; U2a-3b: the figure the page shows, its hidden series too, with the
+  figure's own legend, through lib/fft/plot/figureExport.ts loaded at the first save, written in 8 ms slices on the
+  page; E1 brings the Export dialog).
+- [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
+  React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).
+- [usePlotView.ts](../../components/Fft/usePlotView.ts) (10.9, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
   of the plot, calling only lib/fft/plot/view.ts: the tool (`pointer` | `zoom` | `pan`), the wheel as a non-passive
-  listener on `fft-plot` (a plain wheel is not prevented and shows the hint once per visit of the pointer), pointer
-  handlers on the canvas (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
-  `touch-action: none`), double click and R (Fit), B and Shift+B (Back, Forward; not in a text field or with
-  Ctrl/Alt/Meta). Each step asks for one animation frame that paints its limits through the `ViewPainter`; the store
-  gets the view (`{ type: 'view', tab, limits }`) when the gesture ends (release, or 250 ms after the last wheel step)
-  and the tab's `ViewHistory` one entry; no React render per move. `PlotTool`, `ViewPainter`, `PlotViewApi`.
-- [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (2.5, U2b-1): the toolbar's icon group Pointer, Zoom box,
-  Pan (`fft-tool-pointer|zoom|pan`, `aria-pressed`) and Fit, Back, Forward (`fft-view-fit|back|forward`, disabled at
-  the history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts`; styles `.viewBar`,
+  listener on `fft-plot` (a plain wheel is not prevented and shows the hint once per visit of the pointer), double
+  click (Fit), U2b-2: `tone()` and `band()` (`toneLimits`, `bandLimits`; one history entry each, `canTarget` on the
+  views with a frequency axis). Each step asks for one animation frame that paints its limits through the
+  `ViewPainter`; the store gets the view (`{ type: 'view', tab, limits }`) when the gesture ends (release, or 250 ms
+  after the last wheel step) and the tab's `ViewHistory` one entry; no React render per move. `ViewPainter`,
+  `PlotViewApi`; re-exports `PlotTool`.
+- [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (6.8, U2b-2, split from usePlotView): the canvas's
+  pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
+  `touch-action: none`), `dragging()`. `PlotTool`, `PointerContext`, `PlotPointer`.
+- [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.5, U2b-2, split from usePlotView): R Fit, B and Shift+B
+  Back and Forward, T Zoom to tone and Shift+T Zoom to band, Space held over the plot pans (not in a text field or
+  with Ctrl/Alt/Meta).
+- [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
+  box, Pan (`fft-tool-pointer|zoom|pan`, `aria-pressed`) and Fit, Zoom to tone, Zoom to band, Back, Forward
+  (`fft-view-fit|tone|band|back|forward`; tone and band only on the views with a frequency axis, Back and Forward disabled at the
+  history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts`; styles `.viewBar`,
   `.iconItem` in FftPanels.module.css, `.zoomBox`, `.wheelHint` in Fft.module.css.
 - [useScene.ts](../../components/Fft/useScene.ts) (2.3, U2a-3a): `loadScene()` (the `await import` of
   lib/fft/plot/scene.ts, once; a failure is tried again), `preloadSceneWhenIdle()` (FftTool: `requestIdleCallback`
@@ -218,6 +247,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [styles/Fft.module.css](../../styles/Fft.module.css) (10.9; U1c-2a removed the old panels' rules, U1c-2b the KPI
   strip's, the old plot toolbar's, the metric table's and the dock tables' wrapper): the page, the KPI tile classes the
   window strip uses, buttons, tables, checks, `.stageCard`/`.canvasFill` (edge to edge), `.wait*`, `.lazy*` (P2).
+- [styles/FftPlot.module.css](../../styles/FftPlot.module.css) (2.6, U2b-2): the hover overlay (`.hover`, `.hoverV`,
+  `.hoverH`, `.hoverDot` with `[data-snap=bin]` a ring, `.badge`) and the legend (`.legend`, `.legendGrip`, `.legendEntry`
+  dimmed when `aria-pressed=false`, `.legendSwatch`, `.legendLabel`).
 - [styles/FftPanels.module.css](../../styles/FftPanels.module.css) (7.6, U1c-2b): the Results list (`.section`,
   `.secHead`, `.row` wrapping its value under the label when needed, `.label`, `.value`, `.unit`, `.sub`, `.subBtn`,
   `.conditions`, `.actions`), the dock's tab strip and captions, the toolbar's `.bar`, `.seg`/`.segItem`, `.compact`

@@ -176,19 +176,32 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   the data; log in decades), `keepAxis`/`keepLimits` (the persistence rule), `limitsOf` (an axis at home stored as
   null), `wheelView`, `dragView`, `boxView` (`BOX_MIN` 5 px: a flat box zooms X), `pinchView` (two-point, `PINCH_MIN`
   40 px, else pan), `FIT`, the zoom history (`ViewHistory`, `createViewHistory`, `pushView`, `stepView`,
-  `canStepBack`/`canStepForward`, 30 entries); zoom and pan factors from the plotter's `wheel.ts`. Test `view.test.ts`.
+  `canStepBack`/`canStepForward`, 30 entries), U2b-2: `toneLimits(frame, f0, df)` (X f0 ± `TONE_BINS` = 32 bins,
+  clamped, positive on log X; Y home) and `bandLimits(frame, band)` (X the band, Y home; Fit without one); zoom and pan
+  factors from the plotter's `wheel.ts`. Test `view.test.ts`.
 - [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
   chunk (`await import` through `components/Fft/useScene.ts`): `sceneFigure(result, view, words, w, h, style, area)` →
   `FftScene` (the figure with its labels placed in the plotter layout's plot area, built again once when that area
   differs from `area`; `layout`, `plot`, `sub`), `drawScene(ctx, scene, w, h, dpr, shade)` (`canvasFigure` with the
-  layout, drawn with the overlay's items as exports show them: the markers and their callouts), `sceneHover(scene, result, view, words, shade, px, py)` → `SceneHover` (the spectrum's highest bin in the
-  pointer's pixel column, else the nearest sample; units, plot area, crosshair and dot colours), re-exports `plotStyle`.
+  layout, drawn with the overlay's items as exports show them: the markers and their callouts), re-exports `plotStyle`,
+  U2b-2: the hover of plot/hover.ts and `sceneLegend` of plot/legend.ts (part of this chunk).
   U2b-1: `sceneWithView(result, view, limits, …)` → `ViewScene` (the stored limits, each axis kept by `keepLimits`
   against the figure's `home`, else fitted; `limits` what it shows) and `sceneFrame(scene)` → `ViewFrame` (each axis's
   shown range from the layout's domains, home, log, the data's X step); `buildFftFigure` returns `home` (X, and Y of
-  the axis `yLim` moves).
+  the axis `yLim` moves). U2b-2: `FftView.hidden` (trace ids kept in the traces with `visible` false) and `pageLegend` (the
+  figure's legend off; the page draws its own); `FftFigure.legend` says the view has one.
   Test `scene.test.ts`. U2a-3b: it registers the figure's English words (`lib/ui/i18nRegister/fftFigure.ts`) as it
   loads, so they are not in the first load.
+- [plot/hover.ts](../../lib/fft/plot/hover.ts) (9.0, U2b-2, [notes-U2b-2.md](notes-U2b-2.md), E28): `sceneHover(scene,
+  result, view, words, shade, px, py, exact)` → `SceneHover` (on the spectrum the highest bin in the shown unit among
+  the pixel columns within `SNAP_PX` = 3 px of the pointer, each column's highest bin scanned once per scene and kept in
+  a WeakMap, `peakBinNear`; `exact` (Alt): the bin under the pointer; elsewhere the nearest sample of the first visible
+  trace; index, trace, units, snap, colours), `hoverXText`, `hoverYText` (dB with two decimals, else SI),
+  `hoverBadges(hover, measure)` (the X badge under the plot at the point, the Y badge on the trace's axis in its
+  colour, the plotter's `spreadAlong`, `inkOn`, `BADGE_H`), `badgeMeasure`, `firstTrace`; re-exports `BADGE_FONT`. Tests
+  in `scene.test.ts` (a 2^18-sample tone: the peak bin from ±3 px, Alt's neighbour, the badges, a hidden series).
+- [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
+  with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink).
 - [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`
   at the first save: `exportLook(theme)` ('auto' as MPL Grid), `exportFigureOf(result, view, words, theme)` (the
   figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area),
@@ -219,7 +232,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `owned` D18's visitor-chosen setup keys, `followed` fs/N chips, `signal`, `plot: PlotChoices` (tab, Y unit, scale,
   X scale, theme, the three overlays, window view/compare, windowed, at f0), `markers`, `cursors` (provisional until
   U3), `datasets: DatasetsDoc` of `DatasetMeta` (id, name, format, rows, columns, source file/preset/received,
-  `presetId`, `defaults`; never samples)), `FftView` (limits per tab, outside undo), `FftUi` (workspace, panels);
+  `presetId`, `defaults`; never samples)), `FftView` (limits per tab, outside undo; U2b-2: `legend` offsets per tab and `hidden` series ids, checked by `sanitizeView`, `isSeriesId`, `LEGEND_OFFSET_MAX`, `HIDDEN_MAX`), `FftUi` (workspace, panels);
   `DOC_LIMITS`, `defaultDoc`/`defaultPlot`/`defaultSignal`/`defaultView`/`defaultUi`, `metaOf(ds, source, presetId)`,
   D18's `defaultSignalFor`, `defaultSetupFor`, `carrySetup` (copies of the page's, which U1b removes), and every check
   of untrusted input: `sanitizeSignal`, `sanitizePlot`, `sanitizeMarkers`, `sanitizeCursors`, `checkDatasetMeta`,
@@ -232,7 +245,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `referencedDatasetIds(stack)`.
 - [state/store.ts](../../lib/fft/state/store.ts) (13.4): `FftState` (history, view, ui), `DocAction` (`setup`,
   `signal`, `plot`, `markers`, `cursors`, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
-  `apply`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, `ui`,
+  `apply`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
   `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`), `createFftStore`
   (`getState`, `dispatch`, `subscribe`). Tests in store.test.ts (the B2 property tests).

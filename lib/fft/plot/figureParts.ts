@@ -48,6 +48,10 @@ export interface FftView {
   windowAtF0: boolean;
   /** Spectrum tab: overlays of other results (their DFT or Welch spectrum on the same scale). */
   compare?: AnalysisResult[];
+  /** U2b-2: trace ids hidden from the legend: kept in the figure's traces with `visible` false (not drawn, not read). */
+  hidden?: readonly string[];
+  /** U2b-2: the page shows the legend itself (a list over the plot that also lists the hidden series), so the figure's is off. */
+  pageLegend?: boolean;
 }
 
 /** How the builder places marker labels: the plot area's size in CSS px and a text measure (the page measures on a canvas). */

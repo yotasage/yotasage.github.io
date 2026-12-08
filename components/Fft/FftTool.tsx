@@ -32,6 +32,7 @@ import { preloadSceneWhenIdle } from './useScene';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
+import { useCommitCount } from './commitCount';
 import styles from '../../styles/Fft.module.css';
 
 export interface FftToolProps {
@@ -50,6 +51,7 @@ const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
 
 export default function FftTool({ references }: FftToolProps) {
   const { t } = useI18n();
+  useCommitCount('FftTool');
   // U2a-3a: the plot's scene chunk, fetched when the page is idle after its first paint.
   useEffect(() => preloadSceneWhenIdle(), []);
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
@@ -105,6 +107,8 @@ export default function FftTool({ references }: FftToolProps) {
     full: result?.timePlot.fullCount,
     'tone-hz': result?.tone.refinedFreqHz,
     'tone-dbv': result?.tone.dbv,
+    'tone-bin': result?.tone.bin,
+    'tone-f': result?.tone.freqHz,
     df: result?.spectrum.df,
     ms: result ? Math.round(result.computeMs) : undefined,
     kind,

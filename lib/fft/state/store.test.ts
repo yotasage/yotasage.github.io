@@ -240,3 +240,37 @@ describe('undo history (D20)', () => {
     assert.ok(sameData(createFftState().history.present, defaultDoc()));
   });
 });
+
+describe('the legend and hidden series (U2b-2)', () => {
+  it('keeps the legend offset per tab outside undo, rounded and clamped, and null puts it back', () => {
+    let s = createFftState();
+    const past = s.history.past.length;
+    s = reduceFft(s, { type: 'legend', tab: 'spectrum', offset: { x: -120.4, y: 33.6 } });
+    assert.deepEqual(s.view.legend, { spectrum: { x: -120, y: 34 } });
+    assert.equal(s.history.past.length, past);
+    const same = reduceFft(s, { type: 'legend', tab: 'spectrum', offset: { x: -120, y: 34 } });
+    assert.equal(same, s);
+    s = reduceFft(s, { type: 'legend', tab: 'time', offset: { x: 1e9, y: Number.NaN } });
+    assert.equal(s.view.legend?.time, undefined);
+    s = reduceFft(s, { type: 'legend', tab: 'time', offset: { x: 1e9, y: -1e9 } });
+    assert.deepEqual(s.view.legend?.time, { x: 4000, y: -4000 });
+    s = reduceFft(s, { type: 'legend', tab: 'spectrum', offset: null });
+    s = reduceFft(s, { type: 'legend', tab: 'time', offset: null });
+    assert.equal(s.view.legend, undefined);
+  });
+
+  it('hides and shows a series once, refuses odd ids, and a view change keeps both', () => {
+    let s = createFftState();
+    s = reduceFft(s, { type: 'hideSeries', id: 'primary', hidden: true });
+    s = reduceFft(s, { type: 'hideSeries', id: 'primary', hidden: true });
+    assert.deepEqual(s.view.hidden, ['primary']);
+    assert.equal(reduceFft(s, { type: 'hideSeries', id: '<script>', hidden: true }), s);
+    s = reduceFft(s, { type: 'legend', tab: 'spectrum', offset: { x: -10, y: 5 } });
+    s = reduceFft(s, { type: 'view', tab: 'spectrum', limits: { x: [1, 2], y: null } });
+    assert.deepEqual(s.view.hidden, ['primary']);
+    assert.deepEqual(s.view.legend, { spectrum: { x: -10, y: 5 } });
+    s = reduceFft(s, { type: 'hideSeries', id: 'primary', hidden: false });
+    assert.equal(s.view.hidden, undefined);
+    assert.equal(s.history.past.length, 0);
+  });
+});

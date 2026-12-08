@@ -56,6 +56,8 @@ function richState(): FftState {
   s = reduceFft(s, { type: 'cursors', cursors: [{ id: 'c1', axis: 'x', value: 12.5 }] });
   s = reduceFft(s, { type: 'compare', ids: ['f1', 'f2'] });
   s = reduceFft(s, { type: 'view', tab: 'spectrum', limits: { x: [10, 2000], y: [-140, 0] } });
+  s = reduceFft(s, { type: 'legend', tab: 'spectrum', offset: { x: -240, y: 60 } });
+  s = reduceFft(s, { type: 'hideSeries', id: 'primary', hidden: true });
   s = reduceFft(s, { type: 'plot', patch: { compare: true } });
   s = reduceFft(s, { type: 'ui', patch: { workspace: 'analyzer', panels: { setup: true, results: false } } });
   return s;
@@ -147,7 +149,7 @@ describe('session JSON (D21)', () => {
         owned: ['window', '__proto__', 'nope'],
         datasets: { ...doc.datasets, list: [...doc.datasets.list, { id: 'evil', name: 5 }], activeId: 'gone', compareIds: ['f1', 'nope'] },
       },
-      view: { limits: { spectrum: { x: [5, 1], y: null }, bogus: { x: null, y: null } } },
+      view: { limits: { spectrum: { x: [5, 1], y: null }, bogus: { x: null, y: null } }, legend: { spectrum: { x: 'a', y: 1 }, time: { x: -50, y: 20 } }, hidden: ['primary', '<img>', 'primary'] },
       ui: { workspace: 'admin', panels: { ok: true, bad: 'yes' } },
     };
     const back = parseSession(JSON.stringify(hostile));
@@ -165,8 +167,10 @@ describe('session JSON (D21)', () => {
     assert.equal(d.datasets.activeId, 'f2', 'an unknown active id falls back to the last dataset');
     assert.deepEqual(d.datasets.compareIds, ['f1']);
     assert.deepEqual(back.view.limits, {});
+    assert.deepEqual(back.view.legend, { time: { x: -50, y: 20 } });
+    assert.deepEqual(back.view.hidden, ['primary']);
     assert.deepEqual(back.ui, { workspace: 'analyzer', panels: { ok: true } });
-    for (const p of ['setup.window', 'setup.n', 'setup.bogus', 'signal.colA', 'signal.gain', 'plot.theme', 'plot.tab', 'markers[0]', 'cursors', 'owned', 'datasets.list[3]', 'datasets.activeId', 'view.limits.spectrum', 'ui.workspace', 'ui.panels'])
+    for (const p of ['setup.window', 'setup.n', 'setup.bogus', 'signal.colA', 'signal.gain', 'plot.theme', 'plot.tab', 'markers[0]', 'cursors', 'owned', 'datasets.list[3]', 'datasets.activeId', 'view.limits.spectrum', 'view.legend.spectrum', 'view.hidden', 'ui.workspace', 'ui.panels'])
       assert.ok(back.problems.includes(p), `names ${p}: ${back.problems.join(', ')}`);
     assert.equal(({} as Record<string, unknown>).polluted, undefined);
   });

@@ -1,9 +1,10 @@
 // U2b-1: the plot's tools and view buttons in the toolbar row (ux.md §4): Pointer (hover), Zoom box and Pan as one
 // group, then Fit (R, double click), zoom Back (B) and Forward (Shift+B), icon buttons with the keys in the tooltips
-// (the plotter's icons and order).
+// (the plotter's icons and order). U2b-2 (R5): Zoom to tone (T) and Zoom to band (Shift+T) in the zoom group, on the
+// views with a frequency axis (Spectrum, Integrated noise; not shown on the others).
 import type { ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconArrowLeft, IconArrowRight, IconHand, IconMousePointer, IconResetView, IconSearch } from '../Plotter/PlotterIcons';
+import { IconActivity, IconArrowLeft, IconArrowRight, IconHand, IconMousePointer, IconResetView, IconSearch, IconSpan } from '../Plotter/PlotterIcons';
 import type { PlotTool } from './usePlotView';
 import r from '../../styles/FftPanels.module.css';
 
@@ -13,6 +14,10 @@ export interface PlotViewBarProps {
   onFit: () => void;
   onBack: () => void;
   onForward: () => void;
+  onTone: () => void;
+  onBand: () => void;
+  /** The view has a frequency axis (Spectrum, Integrated noise). */
+  canTarget: boolean;
   canBack: boolean;
   canForward: boolean;
 }
@@ -49,6 +54,8 @@ export default function PlotViewBar(p: PlotViewBarProps) {
       </span>
       <span className={r.seg} role="group" aria-label={t('fft.view.zoom')}>
         {btn(t('fft.view.fit'), 'fft-view-fit', p.onFit, <IconResetView />, false, 'R')}
+        {p.canTarget && btn(t('fft.view.tone'), 'fft-view-tone', p.onTone, <IconActivity />, false, 'T')}
+        {p.canTarget && btn(t('fft.view.band'), 'fft-view-band', p.onBand, <IconSpan />, false, 'Shift+T')}
         {btn(t('fft.view.back'), 'fft-view-back', p.onBack, <IconArrowLeft />, !p.canBack, 'B')}
         {btn(t('fft.view.forward'), 'fft-view-forward', p.onForward, <IconArrowRight />, !p.canForward, 'Shift+B')}
       </span>

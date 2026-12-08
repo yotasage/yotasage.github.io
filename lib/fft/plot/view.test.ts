@@ -11,6 +11,8 @@ import { englishWords, type FftView } from './figure';
 import { sceneFrame, sceneWithView } from './scene';
 import {
   FIT,
+  TONE_BINS,
+  bandLimits,
   boxView,
   canStepBack,
   canStepForward,
@@ -25,6 +27,7 @@ import {
   pushView,
   pxToValue,
   stepView,
+  toneLimits,
   valueToPx,
   wheelView,
   type ViewFrame,
@@ -208,5 +211,26 @@ describe('keeping a stored view for a new analysis', () => {
     const fitted = sceneWithView(tone(1024), view, narrow, englishWords, 900, 500, 'mpl-grid', null);
     assert.equal(fitted.limits, null, 'N = 1024: a bin is 977 Hz, the view is under two');
     assert.deepEqual(fitted.figure.xLim, [0, FS / 2]);
+  });
+});
+
+describe('zoom to tone and to band (U2b-2, R5)', () => {
+  it('T shows f0 ± 32 bins with Y at home, clamped to two bins and positive on log X', () => {
+    const f = frame(lin([0, 500e3], [0, 500e3], 0.5));
+    const v = toneLimits(f, 12_345, 0.5);
+    assert.deepEqual(v, { x: [12_345 - TONE_BINS * 0.5, 12_345 + TONE_BINS * 0.5], y: null });
+    // A tone at DC on a log axis: the low end stays positive.
+    const lg = frame({ lim: [1, 500e3], home: [1, 500e3], log: true, step: 1 });
+    const v2 = toneLimits(lg, 4, 1);
+    assert.ok(v2?.x && v2.x[0] > 0 && v2.x[1] === 4 + TONE_BINS, `log ${v2?.x}`);
+    assert.equal(toneLimits(f, 100, 0), null);
+    assert.equal(toneLimits(f, Number.NaN, 1), null);
+  });
+
+  it('band shows the analysis band with Y at home; no band is Fit', () => {
+    const f = frame(lin([10e3, 20e3]), { lim: [-50, 0], home: [-160, 0], log: false, step: 0 });
+    assert.deepEqual(bandLimits(f, [1e3, 200e3]), { x: [1e3, 200e3], y: null });
+    assert.equal(bandLimits(f, null), FIT);
+    assert.equal(bandLimits(f, [0, 500e3]), FIT, 'a band over the whole span is the home');
   });
 });

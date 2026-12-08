@@ -595,8 +595,8 @@
   color: var(--pl-ink-3);
 }
 
-/* U2a-3a: the plot's wait while its scene arrives (the site's waits rule: nothing for 150 ms), and the hover crosshair
-   over the scene's picture (DOM lines, so a pointer move never redraws the canvas). */
+/* U2a-3a: the plot's wait while its scene arrives (the site's waits rule: nothing for 150 ms). The hover's overlay is
+   in FftPlot.module.css (U2b-2). */
 .plotBusy {
   position: absolute;
   inset: 0;
@@ -609,28 +609,3 @@
   pointer-events: none;
 }
 
-.hoverV,
-.hoverH,
-.hoverDot {
-  position: absolute;
-  pointer-events: none;
-}
-
-.hoverV {
-  width: 0;
-  border-left: 1px dashed;
-  opacity: 0.45;
-}
-
-.hoverH {
-  height: 0;
-  border-top: 1px dashed;
-  opacity: 0.45;
-}
-
-.hoverDot {
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 50%;
-}

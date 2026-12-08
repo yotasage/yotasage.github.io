@@ -114,9 +114,25 @@ export interface FftDoc {
 
 export type ViewLimits = { x: [number, number] | null; y: [number, number] | null };
 
-/** Pan and zoom per plot tab (outside undo; the zoom history is U2's). */
+/** U2b-2: where the visitor dragged a tab's legend, in CSS px from its corner (the plot's upper right). */
+export type LegendOffset = { x: number; y: number };
+
+/** The farthest a stored legend offset may be from its corner (CSS px); the page keeps it inside the plot anyway. */
+export const LEGEND_OFFSET_MAX = 4000;
+/** At most this many hidden series are kept, each id at most 64 characters. */
+export const HIDDEN_MAX = 32;
+
+/** Pan and zoom per plot tab, the legend's place and the hidden series (outside undo, autosaved with the session). */
 export interface FftView {
   limits: Partial<Record<PlotTabId, ViewLimits>>;
+  /** U2b-2: the legend's offset per tab; absent: its corner. */
+  legend?: Partial<Record<PlotTabId, LegendOffset>>;
+  /**
+   * U2b-2: the figure's series (trace ids) hidden from the legend that have no other home: the analysed spectrum, the
+   * Time tab's signal and common mode, Integrated noise's density and sum, the Window tab's curves. A Compare overlay
+   * hides through `datasets.compareIds` and "Window at f0" through its Show-menu toggle, never here.
+   */
+  hidden?: string[];
 }
 
 /** U1c-3b (D22): the Analyzer is the only workspace (Compare is a dock tab, U1c-3a; the examples are in the Datasets
@@ -522,7 +538,33 @@ export function sanitizeView(raw: unknown, problems: string[] = []): FftView {
     if (oneOf(PLOT_TABS, tab) && lim) view.limits[tab] = lim;
     else problems.push(`view.limits.${tab.slice(0, 16)}`);
   }
+  if (raw.legend !== undefined) {
+    if (!isRecord(raw.legend)) problems.push('view.legend');
+    else {
+      const legend: Partial<Record<PlotTabId, LegendOffset>> = {};
+      for (const tab of Object.keys(raw.legend)) {
+        const o = raw.legend[tab];
+        const ok = (v: unknown) => isFiniteNum(v) && Math.abs(v) <= LEGEND_OFFSET_MAX;
+        if (oneOf(PLOT_TABS, tab) && isRecord(o) && ok(o.x) && ok(o.y)) legend[tab] = { x: o.x as number, y: o.y as number };
+        else problems.push(`view.legend.${tab.slice(0, 16)}`);
+      }
+      if (Object.keys(legend).length) view.legend = legend;
+    }
+  }
+  if (raw.hidden !== undefined) {
+    if (!Array.isArray(raw.hidden)) problems.push('view.hidden');
+    else {
+      const hidden = [...new Set(raw.hidden.filter(isSeriesId))].slice(0, HIDDEN_MAX);
+      if (hidden.length !== raw.hidden.length) problems.push('view.hidden');
+      if (hidden.length) view.hidden = hidden;
+    }
+  }
   return view;
+}
+
+/** A series id the view may hide: a figure's own trace id (letters, digits, `-`, `_`, `.`, `:`), at most 64 characters. */
+export function isSeriesId(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9:._-]+$/.test(v);
 }
 
 export function sanitizeUi(raw: unknown, problems: string[] = []): FftUi {

@@ -118,7 +118,7 @@ async function axesAndHover(browser, base) {
     const text = await page.locator('[data-testid=fft-readout]').innerText();
     await page.mouse.move(0, 0);
     check(A, "the hover reads the tone's bin on the coherent example (peak snap in the pointer's pixel column)",
-      readings.every((x) => Math.abs(x - f0) <= 1e-6 * df) && /^x = .*Hz\s+y = -?\d+\.\d{3} dBFS$/.test(text.trim()),
+      readings.every((x) => Math.abs(x - f0) <= 1e-6 * df) && /^x = .*Hz\s+y = -?\d+\.\d{3} dBFS\s+· peak bin/.test(text.trim()) /* U2b-2: the snap mode after the level */,
       `X ${d.xdomain} (xlim ${d.xlim}); bin ${k} = ${f0} Hz; readings ${readings.join(', ')}; "${text.trim()}"`);
   } finally {
     await closeArea(A, context, page);

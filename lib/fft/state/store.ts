@@ -11,11 +11,15 @@ import {
   defaultSignalFor,
   defaultUi,
   defaultView,
+  HIDDEN_MAX,
+  isSeriesId,
+  LEGEND_OFFSET_MAX,
   type Cursor,
   type DatasetMeta,
   type FftDoc,
   type FftUi,
   type FftView,
+  type LegendOffset,
   type Marker,
   type PlotChoices,
   type ViewLimits,
@@ -83,6 +87,10 @@ export type OtherAction =
   /** Pan and zoom of one tab (null: back to the automatic limits). Never in undo. */
   | { type: 'view'; tab: PlotTabId; limits: ViewLimits | null }
   | { type: 'resetView' }
+  /** U2b-2: the legend dragged on a tab (null: back to its corner). Never in undo. */
+  | { type: 'legend'; tab: PlotTabId; offset: LegendOffset | null }
+  /** U2b-2: a series without another home hidden or shown from the legend (`FftView.hidden`). Never in undo. */
+  | { type: 'hideSeries'; id: string; hidden: boolean }
   | { type: 'ui'; patch: Partial<FftUi> }
   /** A restored session or a fresh start: the document, view and ui replaced, the history emptied. */
   | { type: 'load'; doc: FftDoc; view?: FftView; ui?: FftUi };
@@ -249,7 +257,30 @@ export function reduceFft(state: FftState, action: FftAction): FftState {
       if (action.limits) limits[action.tab] = action.limits;
       else if (limits[action.tab]) delete limits[action.tab];
       else return state;
-      return { ...state, view: { limits } };
+      return { ...state, view: { ...state.view, limits } };
+    }
+    case 'legend': {
+      const cur = state.view.legend?.[action.tab];
+      const o = action.offset;
+      const clamp = (v: number) => Math.max(-LEGEND_OFFSET_MAX, Math.min(LEGEND_OFFSET_MAX, Math.round(v)));
+      const next = o && Number.isFinite(o.x) && Number.isFinite(o.y) ? { x: clamp(o.x), y: clamp(o.y) } : null;
+      if (next ? cur && cur.x === next.x && cur.y === next.y : !cur) return state;
+      const legend = { ...state.view.legend };
+      if (next) legend[action.tab] = next;
+      else delete legend[action.tab];
+      const view: FftView = { ...state.view, legend };
+      if (!Object.keys(legend).length) delete view.legend;
+      return { ...state, view };
+    }
+    case 'hideSeries': {
+      if (!isSeriesId(action.id)) return state;
+      const cur = state.view.hidden ?? [];
+      const has = cur.includes(action.id);
+      if (has === action.hidden || (action.hidden && cur.length >= HIDDEN_MAX)) return state;
+      const hidden = action.hidden ? [...cur, action.id] : cur.filter((x) => x !== action.id);
+      const view: FftView = { ...state.view, hidden };
+      if (!hidden.length) delete view.hidden;
+      return { ...state, view };
     }
     case 'resetView':
       return Object.keys(state.view.limits).length ? { ...state, view: defaultView() } : state;

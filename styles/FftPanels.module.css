@@ -435,9 +435,10 @@
   gap: var(--pl-space-1);
 }
 
+/* U2b-2: 24 px (the WCAG 2.2 target size) so the zoom group's Tone and Band keep the toolbar one row at 1280 px. */
 .iconItem.iconItem {
   justify-content: center;
-  width: 26px;
+  width: 24px;
   padding: 0;
 }
 

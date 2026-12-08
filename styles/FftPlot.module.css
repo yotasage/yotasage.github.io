@@ -1,0 +1,146 @@
+/* U2b-2: the FFT plot's hover overlay (crosshair, the point's marker, the axis badges in the plotter's look) and the
+   page's legend (draggable, each entry a show/hide button, a hidden one dimmed). */
+
+.hover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hover[hidden] {
+  display: none;
+}
+
+.hoverV,
+.hoverH,
+.hoverDot,
+.badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  /* Each part on its own layer: a move only moves layers (the badges' text repaints its own small layer). */
+  will-change: transform;
+}
+
+.hoverV {
+  width: 0;
+  border-left: 1px dashed currentColor;
+  opacity: 0.55;
+}
+
+.hoverH {
+  height: 0;
+  border-top: 1px dashed currentColor;
+  opacity: 0.55;
+}
+
+.hoverDot {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1.5px var(--pl-well);
+}
+
+/* The exact bin (Alt held): a ring, so the snap that is on shows on the point too. */
+.hoverDot[data-snap='bin'] {
+  background: transparent;
+  border: 2px solid currentColor;
+  box-shadow: none;
+}
+
+.badge {
+  height: 16px;
+  line-height: 16px;
+  border-radius: 3px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  max-width: 54%;
+  padding: 4px 6px 4px 2px;
+  border: 1px solid;
+  border-radius: 6px;
+  box-shadow: var(--pl-shadow-tab);
+  font-size: 12px;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.legendGrip {
+  grid-row: 1 / span 64;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  opacity: 0.55;
+  cursor: grab;
+}
+
+.legendGrip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.legendEntry {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.legendEntry:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.legendEntry[aria-pressed='false'] {
+  opacity: 0.45;
+}
+
+.legendEntry[aria-pressed='false'] .legendLabel {
+  text-decoration: line-through;
+}
+
+.legendSwatch {
+  flex: none;
+  width: 18px;
+  height: 0;
+  border-top-width: 2.2px;
+}
+
+.legendLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendGrip:focus-visible,
+.legendEntry:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}

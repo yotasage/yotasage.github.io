@@ -11,7 +11,7 @@ import { resolvePlotTheme, PLOT_THEMES } from '../../plotter/types';
 import type { AnalysisResult, PlotTabId } from '../types';
 import { englishWords, type FftView } from './figure';
 import { plotStyle } from './figureParts';
-import { sceneFigure, sceneHover } from './scene';
+import { hoverBadges, sceneFigure, sceneHover, SNAP_PX } from './scene';
 
 const FS = 1e6;
 const N = 4096;
@@ -96,3 +96,51 @@ describe('scene (U2a-3a)', () => {
     assert.ok(Math.abs(h.x / dt - Math.round(h.x / dt)) < 1e-6, `a sample time: ${h.x}`);
   });
 });
+
+describe('the hover on a large spectrum (U2b-2, E28)', () => {
+  const NB = 1 << 18;
+  const M = 4099;
+  const x = new Float64Array(NB);
+  for (let i = 0; i < NB; i++) x[i] = 0.9 * Math.sin((2 * Math.PI * M * i) / NB) + 1e-4 * Math.sin(i * 2.3) + 1e-4 * Math.cos(i * 0.71);
+  const big = runAnalysis({ datasetName: 'big', signalLabel: 'big', unit: 'V', time: null, samples: x, cmMonitor: null, setup: createDefaultSetup({ fs: FS, n: NB, fullScale: 2 }) });
+  const v = view('spectrum');
+  const s = sceneFigure(big, v, englishWords, 900, 500, 'auto', null);
+  const px = mapValueToPx(big.tone.freqHz, s.layout.xDomain, s.sub.x, s.sub.width);
+  const py = s.sub.y + s.sub.height * 0.8;
+
+  it(`reads the tone's peak bin from anywhere within ±${SNAP_PX} px, with ${NB / 2} bins in ${s.sub.width.toFixed(0)} px`, () => {
+    for (let dx = -SNAP_PX; dx <= SNAP_PX; dx += 0.5) {
+      const h = sceneHover(s, big, v, englishWords, false, px + dx, py)!;
+      assert.equal(h.index, big.tone.bin, `dx ${dx}`);
+      assert.equal(h.snap, 'peak');
+    }
+  });
+
+  it('reads the bin under the pointer with the snap off (Alt)', () => {
+    const h = sceneHover(s, big, v, englishWords, false, px + 2, py, true)!;
+    assert.equal(h.snap, 'bin');
+    assert.notEqual(h.index, big.tone.bin);
+    const binsPerPx = NB / 2 / s.sub.width;
+    assert.ok(Math.abs(h.index - big.tone.bin - 2 * binsPerPx) <= binsPerPx, `${h.index} vs ${big.tone.bin} + 2 px`);
+  });
+
+  it('lays out the badges beside the plot: X under it at the point, Y on the left in the trace colour', () => {
+    const h = sceneHover(s, big, v, englishWords, false, px, py)!;
+    const [bx, by] = hoverBadges(h, (t) => t.length * 6);
+    assert.equal(bx.axis, 'x');
+    assert.ok(Math.abs(bx.x + bx.w / 2 - h.px) < 1e-6 && bx.y >= s.sub.y + s.sub.height, 'X under the point');
+    assert.match(bx.text, /kHz$/);
+    assert.equal(by.axis, 'yl');
+    assert.ok(by.x + by.w <= s.sub.x && /dBFS$/.test(by.text), by.text);
+    assert.equal(by.bg, h.dot);
+  });
+
+  it('reads nothing when the series is hidden, and the hidden series stays in the traces', () => {
+    const hv = { ...v, hidden: ['primary'], pageLegend: true };
+    const sh = sceneFigure(big, hv, englishWords, 900, 500, 'auto', null);
+    assert.equal(sh.traces.find((t) => t.config.id === 'primary')?.config.visible, false);
+    assert.equal(sh.figure.showLegend, false);
+    assert.equal(sceneHover(sh, big, hv, englishWords, false, px, py), null);
+  });
+});
+

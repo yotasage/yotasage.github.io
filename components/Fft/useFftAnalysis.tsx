@@ -78,9 +78,11 @@ export interface CompareRow {
 export interface CompareOverlays {
   results: AnalysisResult[];
   panels: string[];
+  /** U2b-2: the datasets the results are of, in the same order (the legend's Compare entries hide through them). */
+  ids: string[];
 }
 
-export const NO_OVERLAYS: CompareOverlays = Object.freeze({ results: [], panels: [] }) as unknown as CompareOverlays;
+export const NO_OVERLAYS: CompareOverlays = Object.freeze({ results: [], panels: [], ids: [] }) as unknown as CompareOverlays;
 
 /**
  * Compare (U1c-3a, D22): while `want` (the overlays are on or the Compare dock tab is seen), every listed dataset but
@@ -126,14 +128,16 @@ export function useCompareResults(
     if (!want) return NO_OVERLAYS;
     const results: AnalysisResult[] = [];
     const panels: string[] = [];
+    const ids: string[] = [];
     for (const ds of datasets) {
       if (ds.id === activeId || !compareIds.includes(ds.id)) continue;
       const r = others.get(ds);
       if (!r) continue;
       results.push(r);
       panels.push(comparePanel(ds));
+      ids.push(ds.id);
     }
-    return results.length ? { results, panels } : NO_OVERLAYS;
+    return results.length ? { results, panels, ids } : NO_OVERLAYS;
   }, [want, datasets, compareIds, activeId, others]);
 
   const rows = useMemo(() => {

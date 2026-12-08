@@ -7,7 +7,7 @@ import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import { useI18n } from '../../lib/ui/i18n';
 import PlSelect, { type PlOption } from '../Plotter/PlSelect';
 import ToolbarMenu from './ToolbarMenu';
-import type { WindowViewId } from './PlotStage';
+import type { WindowViewId } from './plotStageTypes';
 import r from '../../styles/FftPanels.module.css';
 
 export interface PlotToolbarProps {

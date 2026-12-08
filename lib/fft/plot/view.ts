@@ -241,6 +241,29 @@ export function pinchView(f: ViewFrame, area: Area, start: Touch2, now: Touch2):
   return [clampAxis(x, f.x), clampAxis(y, f.y)];
 }
 
+// ---- Zoom to tone and to band (U2b-2, R5) ------------------------------------------------------------------------
+
+/** Zoom to tone: this many bins each side of f0. */
+export const TONE_BINS = 32;
+
+/**
+ * Zoom to tone (T): X ±`bins` bins around `f0` (clamped as every view, positive on a log axis), Y its home. Null when
+ * the frame has no frequency to zoom to (`df` or `f0` not a positive number).
+ */
+export function toneLimits(f: ViewFrame, f0: number, df: number, bins = TONE_BINS): ViewLimits | null {
+  if (!(df > 0) || !(f0 >= 0) || !Number.isFinite(f0)) return null;
+  let lo = f0 - bins * df;
+  const hi = f0 + bins * df;
+  if (f.x.log && lo <= 0) lo = Math.max(f.x.home[0], Math.min(df, f0 / 2));
+  return limitsOf(clampAxis([lo, hi], f.x), f.y.home, f);
+}
+
+/** Zoom to band: X the analysis band (`band`; the whole span when none is set), Y its home. */
+export function bandLimits(f: ViewFrame, band: readonly [number, number] | null): ViewLimits | null {
+  if (!band || !(band[1] > band[0])) return null;
+  return limitsOf(clampAxis([band[0], band[1]], f.x), f.y.home, f);
+}
+
 // ---- Fit and the zoom history ---------------------------------------------------------------------------------------
 
 /** Fit: the figure's home on both axes. */

@@ -6,21 +6,22 @@
 import type { AnalysisResult } from '../types';
 import type { PlotLayout, SubplotRect } from '../../plotter/layout';
 import { computePlotLayout } from '../../plotter/layout';
-import { mapPxToValue, mapValueToPx } from '../../plotter/layoutMap';
-import { type PlotThemeChoice, type ResolvedTrace, type SiteShade, resolvePlotTheme } from '../../plotter/types';
+import type { PlotThemeChoice, SiteShade } from '../../plotter/types';
 import { canvasFigure } from '../../plotter/render/base';
 import { drawDisplayList } from '../../plotter/scene/canvas';
 import { toDisplayList } from '../../plotter/scene/display';
 import { MONO_FONT } from '../../plotter/render/ctx';
-import { traceLength, traceNearestIndex, traceTimeAt, traceValueAt } from '../../plotter/traceData';
-import { shownColor } from '../../plotter/traceStyle';
+import { traceLength, traceTimeAt } from '../../plotter/traceData';
 import { buildFftFigure, type FftFigure, type FftView, type FigureWords } from './figure';
 // U2a-3b: the figure's English words come with this chunk (not the first load).
 import '../../ui/i18nRegister/fftFigure';
 
 export { plotStyle } from './figureParts';
-import { spectrumYMeta } from './spectrumY';
 import { keepLimits, type ViewFrame } from './view';
+import { firstTrace } from './hover';
+// U2b-2: the hover (peak snap, badges) is in ./hover, part of this chunk.
+export { BADGE_FONT, badgeMeasure, hoverBadges, hoverXText, sceneHover, SNAP_PX, type HoverSnap, type SceneHover } from './hover';
+export { sceneLegend, type LegendLook, type LegendSeries } from './legend';
 import type { ViewLimits } from '../state/doc';
 
 /** The plot area the label placement was given (CSS px). */
@@ -95,10 +96,6 @@ export function sceneFigure(
   return { ...f.built, layout: f.layout, plot, sub: f.sub };
 }
 
-/** The trace the pointer reads and the view's data step come from: the first visible one on the left axis. */
-const firstTrace = (scene: FftFigure): ResolvedTrace | undefined =>
-  scene.traces.find((t) => t.config.visible && t.config.yAxis !== 'right') ?? scene.traces.find((t) => t.config.visible);
-
 /**
  * U2b-1: the view frame of a scene: each axis's shown range (the layout's domains, which are the figure's limits),
  * its home, log or not and the data's X step (two of which are the narrowest view).
@@ -155,72 +152,4 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: FftScene, width:
   ctx.clearRect(0, 0, width, height);
   const fig = canvasFigure(ctx, scene.traces, scene.figure, width, height, { isSiteDark: shade, precomputedLayout: scene.layout, cursors: scene.cursors });
   drawDisplayList(ctx, toDisplayList(fig, { overlay: true }));
-}
-
-export interface SceneHover {
-  /** The snapped point in CSS px on the canvas. */
-  px: number;
-  py: number;
-  /** The snapped sample's X and Y. */
-  x: number;
-  y: number;
-  xUnit: string;
-  yUnit: string;
-  /** The plot area (for the crosshair) and the colours of the crosshair and the dot in the drawn theme. */
-  area: { x: number; y: number; width: number; height: number };
-  ink: string;
-  dot: string;
-}
-
-const bracket = (label: string) => /\[([^\]]+)\]\s*$/.exec(label)?.[1] ?? '';
-
-/**
- * The point the pointer at (`px`, `py`) reads, or null outside the plot area. On the spectrum (`peak`) it is the
- * highest bin among those in the pointer's pixel column (the nearest bin when none is), as before; elsewhere the
- * sample nearest in X on the first trace.
- */
-export function sceneHover(scene: FftScene, result: AnalysisResult, view: FftView, words: FigureWords, shade: SiteShade, px: number, py: number): SceneHover | null {
-  const { layout, sub } = scene;
-  if (!sub || px < sub.x || px > sub.x + sub.width || py < sub.y || py > sub.y + sub.height) return null;
-  const xd = layout.xDomain;
-  const tr = firstTrace(scene);
-  if (!tr || traceLength(tr) === 0) return null;
-  const n = traceLength(tr);
-  let i = -1;
-  if (view.tab === 'spectrum') {
-    const xa = mapPxToValue(px - 0.5, xd, sub.x, sub.width);
-    const xb = mapPxToValue(px + 0.5, xd, sub.x, sub.width);
-    let a = traceNearestIndex(tr, xa);
-    if (traceTimeAt(tr, a) < xa) a++;
-    let b = traceNearestIndex(tr, xb);
-    if (traceTimeAt(tr, b) > xb) b--;
-    let best = -Infinity;
-    for (let k = Math.max(0, a); k <= Math.min(n - 1, b); k++) {
-      const v = traceValueAt(tr, k);
-      if (v > best) {
-        best = v;
-        i = k;
-      }
-    }
-  }
-  if (i < 0) i = traceNearestIndex(tr, mapPxToValue(px, xd, sub.x, sub.width));
-  const x = traceTimeAt(tr, i);
-  const y = traceValueAt(tr, i);
-  const right = tr.config.yAxis === 'right' && sub.yRight;
-  const yd = right ? sub.yRight! : sub.yLeft;
-  const label = right ? scene.figure.yRightLabel : scene.figure.yLeftLabel;
-  let yUnit = tr.config.unit || bracket(label ?? '');
-  if (!yUnit && (view.tab === 'spectrum' || view.tab === 'intnoise')) yUnit = spectrumYMeta(result, view.yUnit, view.scale, words).unit;
-  const theme = resolvePlotTheme(scene.figure.theme, shade);
-  return {
-    px: mapValueToPx(x, xd, sub.x, sub.width),
-    py: Number.isFinite(y) ? mapValueToPx(y, yd, sub.y, sub.height, true) : py,
-    x,
-    y,
-    xUnit: bracket(scene.figure.xLabel ?? ''),
-    yUnit,
-    area: { x: sub.x, y: sub.y, width: sub.width, height: sub.height },
-    ink: theme.spine,
-    dot: shownColor(theme, tr.config.color),
-  };
 }
