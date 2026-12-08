@@ -106,3 +106,15 @@ U2a is split in three: **U2a-1** the plotter seam of notes-S0.md §5 (log-X colu
 setup's key, the scene's weight measured), announced to the INL & DNL coordinator before it started; **U2a-2** the FFT
 figure builder `lib/fft/plot/figure.ts` (engine, compared per view with today's `buildPlotSpec`); **U2a-3** the page
 drawing through the plotter's renderer (P11, P12) and `engine.ts`/`windowSpecs.ts` removed.
+
+**After U2a (`75e84db2`):** U2a done in four steps (U2a-1 the plotter seam, U2a-2 the builder, U2a-3a the page on the
+scene, U2a-3b the old engine removed): every view and every figure export goes through the plotter's scene; the scene
+is loaded with `await import` when the page is idle (hooks rejected: they saved about 10 kB of a 38–57 kB chunk);
+`npm run check` 434 PASS (the FIG rows now against fixed values), `npm run ui` whole 146 PASS, 0 FAIL, 12 XFAIL;
+B-SETTING 195 ms (the worker's unused reduced series removed), B-JS 238.8 kB, B-EXPORT PASS. Shared plotter changes,
+each announced and cleared by the INL & DNL coordinator: `data/draw.ts` logX, `scene/displayPlot.ts` `axisSeries`,
+`scene/code.ts`, `figureDefaults.ts`, `exportPresets.ts` key, `scene/displayOverlay.ts` leader rule, `types.ts`
+`formatEng` without SI prefixes on dB units. `inl-dnl` finished at `0ddd8df` (L0–L15, R1) and waits for the owner's
+test. U2b is split into **U2b-1** (view model and gestures: modifier wheels, drag pan, box zoom, Fit, zoom history,
+touch pan and pinch; B-PAN) and **U2b-2** (hover outside React with badges and peak snap, Zoom to tone and band, legend
+drag and hide, `PlotStage.tsx` split).
