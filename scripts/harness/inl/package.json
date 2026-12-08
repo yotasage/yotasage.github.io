@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "node check.mjs",
-    "ui": "node ui.mjs"
+    "ui": "node ui.mjs",
+    "bench": "node bench.mjs"
   }
 }

@@ -308,7 +308,7 @@ async function areaShell(browser, base, flags) {
     console.log(JSON.stringify(await readout(o.page), null, 1));
     await o.page.click('[data-testid=inl-pair-accept]');
     const pms = await waitSummary(o.page, { pair: true });
-    ok(pms !== null, 'owner: the pair accepted shows the differential');
+    ok(pms !== null, 'owner: the pair accepted shows the differential', pms !== null ? `${Math.round(pms)} ms` : 'timed out');
     const pr = await readout(o.page);
     console.log(JSON.stringify(pr[0]));
     ok(/192\.36/.test(pr[0]?.lsb ?? ''), 'owner: differential LSB 192.366 mV (test-files.md)', pr[0]?.lsb ?? '');

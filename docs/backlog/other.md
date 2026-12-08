@@ -1,6 +1,6 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (87 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (88 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -35,6 +35,7 @@ Open backlog items for Site, Resistor lookup, QR code reader/generator, and othe
 | BL409 | INL & DNL analyser | Live numbers and figures in the theory: the open source's own LSB, max \|DNL\|/\|INL\|, batch-means ratio and Allan minimum beside each topic's example (as the resistor's theory does), and small figures (a staircase with the end-point, best-fit and ideal lines; a major carry's step) drawn as display lists | 2026-12-08, step L14a: the topics give the owner's numbers as fixed text |
 | BL410 | INL & DNL analyser | Put the status note and the toolbar row inside a landmark (the title bar's `header` or a `region`), so axe's moderate `region` finding (2 nodes on every state) is gone; the shell's grid areas need to follow | 2026-12-08, step L14b: moderate, left by the a11y area |
 | BL411 | INL & DNL analyser | A stricter focus check in area `a11y`: compare each Tab stop's outline and box-shadow with the same element unfocused, so a card's own shadow cannot count as its focus ring; and a key map and axe pass in Norwegian | 2026-12-08, step L14b |
+| BL412 | INL & DNL analyser | `npm run bench` on the owner-like synth pair (`synth-owner`, with its known levels) when the owner's A0/B0 are absent, and a median of several page drops for the browser time, so the benchmark runs on any machine and its times are less noisy | 2026-12-08, step L15: the bench needs the owner's files and times the page once |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |
