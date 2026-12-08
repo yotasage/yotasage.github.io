@@ -1,0 +1,32 @@
+// Norwegian (bokmål) for fftWaits.ts, apart so the FFT tool loads it only when Norwegian is chosen (P2).
+import type { en } from './fftWaits';
+
+export const nb: Record<keyof typeof en, string> = {
+  'fft.wait.receive': 'Tar imot en kurve fra plotteren',
+  'fft.wait.receiveOf': 'Tar imot {name} fra plotteren ({size})',
+  'fft.wait.welch': 'Beregner Welch-spekteret til {name}',
+  'fft.wait.dft': 'Beregner FFT-en til {name} ({n} punkter)',
+  'fft.wait.czt': 'Beregner zoom-FFT-en (CZT) til {name}',
+  'fft.wait.read': 'Leser {name} ({size})',
+  'fft.wait.readOf': 'Fil {index} av {count}: leser {name} ({size})',
+  'fft.wait.count.segments': 'segment {n} av {of}',
+  'fft.wait.count.stages': 'FFT-trinn {n} av {of}',
+  'fft.wait.count.samples': '{n} av {of} sampler',
+  'fft.wait.count.bytes': '{n} av {of}',
+  'fft.wait.percent': '{pct} %',
+  'fft.wait.left': 'omtrent {time} igjen',
+  'fft.wait.underMinute': 'under ett minutt igjen',
+  'fft.wait.seconds': '{n} s',
+  'fft.wait.minutes': '{n} min',
+  'fft.wait.more': '+{n} til',
+  'fft.wait.moreTip': 'Pågår også: {list}',
+  'fft.wait.cancel': 'Avbryt',
+  'fft.wait.cancelTip': 'Avbryt {what}',
+  'fft.wait.first': 'Analyserer eksempelet …',
+  'fft.wait.lost': 'Analysen stoppet uventet, og {list} forsvant med den: åpne filen igjen for å analysere den.',
+  'fft.wait.lostMany': 'Analysen stoppet uventet, og {n} filer forsvant med den ({list}): åpne dem igjen for å analysere dem.',
+  'fft.wait.lostSent': 'Kurver sendt fra plotteren kan ikke åpnes her: send dem på nytt.',
+  'fft.wait.lostRest': 'De andre filene er her fortsatt og analyseres på denne siden fra nå av.',
+  'fft.wait.openAgain': 'Åpne igjen …',
+  'fft.wait.dismiss': 'Lukk',
+};

@@ -15,11 +15,11 @@ import type {
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import { fixFor, OPEN_ACCEPT, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
 import { createDefaultSetup } from '../../lib/fft/metrics/analyze';
-import { ackTaken, checkHandoffPayload, listenFftHandoff, scanColumnsSteps, type CheckedHandoff } from '../../lib/waveforms/fftChannel';
-import { takeHandoff } from '../../lib/waveforms/handoffStore';
+import type { CheckedHandoff } from '../../lib/waveforms/fftChannel';
 import { fftWaits } from '../../lib/fft/waits';
 import type { WaitHandle, WaitWhat } from '../../lib/waits/registry';
-import { datasetFromHandoff, handoffNote, keepReceived, pause, type HandoffNote } from '../../lib/fft/data/handoff';
+import type { HandoffNote } from '../../lib/fft/data/handoff';
+import type * as ReceivePage from '../../lib/fft/data/receivePage';
 import { adoptDataset, dropDataset, heldOnlyByWorker, listenInWorker, onWorkerLost, readFileAsync, ReadFailed, runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import {
@@ -37,12 +37,21 @@ import SetupPanel, { type FollowedValue } from './SetupPanel';
 import PlotStage, { type WindowViewId } from './PlotStage';
 import ResultsAndChecks from './ResultsAndChecks';
 import { useI18n } from '../../lib/ui/i18n';
-import ExamplesGallery, { type ExampleCardItem } from '../UI/ExamplesGallery';
-import CompareWorkspace from './CompareWorkspace';
-import TheoryWorkspace from './TheoryWorkspace';
-import CoherentSetup from './CoherentSetup';
+import type { ExampleCardItem } from '../UI/ExamplesGallery';
+import { CoherentSetup, CompareWorkspace, ExamplesGallery, TheoryWorkspace } from './lazy';
 import { FftWaitBar } from './FftWait';
 import styles from '../../styles/Fft.module.css';
+
+/**
+ * The page's part of receiving a send from the plotter, loaded when a send is there (P2; lib/fft/data/receivePage.ts).
+ * One promise, so sends are added in the order they came.
+ */
+let receivePage: Promise<typeof ReceivePage> | null = null;
+function loadReceive(): Promise<typeof ReceivePage> {
+  // @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
+  receivePage ??= import('../../lib/fft/data/receivePage') as Promise<typeof ReceivePage>;
+  return receivePage;
+}
 
 export type FftWorkspaceId = 'analyzer' | 'compare' | 'examples' | 'theory';
 
@@ -207,9 +216,10 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   // O1e: every send adds a dataset (named after its traces and range); `replace` replaces the one received last.
   // Received datasets are kept within the byte budget, the oldest dropped first (the note says how many).
   // P1a: from the worker, `ds` is the metadata only (its samples are held there under `key`).
-  const addReceived = useCallback((p: CheckedHandoff, ds: ParsedDataset, key: number | null) => {
-    endReceive();
+  const addReceived = useCallback(async (p: CheckedHandoff, ds: ParsedDataset, key: number | null) => {
     if (key !== null) adoptDataset(ds, key);
+    const { handoffNote, keepReceived } = await loadReceive();
+    endReceive();
     const r = keepReceived(datasetsRef.current, ds, p.replace, MAX_ARRAY_BYTES);
     const ids = new Set(r.next.map((d) => d.id));
     datasetsRef.current = r.next;
@@ -227,6 +237,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     const token = ++recvRef.current;
     performance.mark?.('fft-handoff-receive');
     beginReceive({ kind: 'receive', name: p.sourceLabel, bytes: p.columns.reduce((a, c) => a + c.byteLength, 0) });
+    const { datasetFromHandoff, pause, scanColumnsSteps } = await loadReceive();
+    if (token !== recvRef.current) return;
     const slices = p.columns.reduce((a, c) => a + Math.ceil(c.length / (1 << 20)), 0) || 1;
     const g = scanColumnsSteps(p);
     let r = g.next();
@@ -242,7 +254,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
       setParseError(t('fft.received.bad'));
       return;
     }
-    addReceived(p, datasetFromHandoff(p, r.value), null);
+    void addReceived(p, datasetFromHandoff(p, r.value), null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -282,6 +294,7 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
     }
     // E37: when the worker dies, the page listens itself from then on.
     let stopLocal: (() => void) | null = null;
+    let unmounted = false;
     const inWorker = listenInWorker(
       {
         reading: (n, name, bytes) => {
@@ -289,31 +302,41 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
           beginReceive({ kind: 'receive', name, bytes: bytes ?? n * 8 });
         },
         progress: (done) => recvWait.current?.progress(done),
-        done: (p, ds, key) => addReceived(p, ds, key),
+        done: (p, ds, key) => void addReceived(p, ds, key),
         bad: () => {
           endReceive();
           setParseError(t('fft.received.bad'));
         },
         lost: () => {
-          stopLocal = listenFftHandoff((p) => void receiveHandoff(p), { hello: false, seen: id });
+          void loadReceive().then(({ listenFftHandoff }) => {
+            if (!unmounted) stopLocal = listenFftHandoff((p) => void receiveHandoff(p), { hello: false, seen: id });
+          });
         },
       },
       !!token,
       id,
     );
-    if (inWorker) return () => stopLocal?.();
-    if (id) {
-      void takeHandoff(id).then((raw) => {
-        const p = raw ? checkHandoffPayload(raw) : null;
-        if (!p) {
-          endReceive();
-          return;
-        }
-        ackTaken(id);
-        void receiveHandoff(p);
-      });
-    }
-    return listenFftHandoff((p) => void receiveHandoff(p), { hello: !!token, seen: id });
+    const stop = () => {
+      unmounted = true;
+      stopLocal?.();
+    };
+    if (inWorker) return stop;
+    void loadReceive().then(({ ackTaken, checkHandoffPayload, listenFftHandoff, takeHandoff }) => {
+      if (unmounted) return;
+      if (id) {
+        void takeHandoff(id).then((raw) => {
+          const p = raw ? checkHandoffPayload(raw) : null;
+          if (!p) {
+            endReceive();
+            return;
+          }
+          ackTaken(id);
+          void receiveHandoff(p);
+        });
+      }
+      stopLocal = listenFftHandoff((p) => void receiveHandoff(p), { hello: !!token, seen: id });
+    });
+    return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -604,8 +627,8 @@ export default function FftTool({ workspace, onWorkspaceChange, wideView, refere
   // way to open them again; the rest stay and run on the page.
   const [lost, setLost] = useState<{ files: string[]; sent: number } | null>(null);
   const reopenRef = useRef<HTMLInputElement>(null);
-  useEffect(() => onWorkerLost((lostData) => {
-    if (!lostData) return;
+  // P2: also when the worker stops while idle (no job lost), which left a file only it held on the list, unusable.
+  useEffect(() => onWorkerLost(() => {
     const gone = datasetsRef.current.filter((d) => heldOnlyByWorker(d));
     if (gone.length === 0) return;
     const goneSet = new Set(gone);

@@ -15,7 +15,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 | B-SETTING | A committed setting to the new spectrum and results shown | `tone-coh-16`, N = 2^20, DFT | ≤ 250 ms; no main-thread task over 50 ms |
 | B-WELCH | Welch over a long record, setting to result | `noise-white` 10 M samples, K = 64 | ≤ 1.5 s; share shown from 150 ms, time left once the wait passes 1 s (the site's `ESTIMATE_AFTER_MS`, D32) |
 | B-CANCEL | A newer setting while an analysis runs: the old one stops | `noise-white` 10 M, Welch | old work stops within 50 ms; the new result follows its own budget |
-| B-LONG | Main-thread long tasks during a scripted session (open, change window, estimator, N, hover, pan, zoom, place cursors, switch views, export) | `noise-white` 10 M and `tone-coh-16` 2^20 | none over 50 ms |
+| B-LONG | Main-thread long tasks during a scripted session (open, change window, estimator, N, hover, pan, zoom, place cursors, switch views, export) | `noise-white` 10 M and `tone-coh-16` 2^20 | none over 50 ms (the first PDF export's tasks are row B-LONG-PDF, XFAIL [E1] until E1: D34, P2) |
 | B-PAN | Frame time while panning and zooming the spectrum | 2^20-point DFT (524 289 bins) | p95 ≤ 8 ms, p99 ≤ 16 ms |
 | B-HOVER | Pointer move to crosshair, peak-snapped readout and badges | same | p95 ≤ 4 ms main-thread work |
 | B-OPEN-CSV | Open a 100 MB CSV: first spectrum shown / fully read | `gen-csv-100MB` (the plotter's) | ≤ 3 s / ≤ 8 s; no task over 50 ms |

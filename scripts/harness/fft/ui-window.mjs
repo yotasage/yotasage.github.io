@@ -181,6 +181,8 @@ export async function runWindow(browser, base) {
     const { context: nbCtx, page: nb } = await openArea(browser, base, 'window-nb', { init: [stored('site.lang', 'nb')] });
     await nb.waitForFunction(() => document.documentElement.lang === 'nb');
     await nb.getByRole('tab', { name: 'Vindu', exact: true }).click();
+    // P2: the Window tab's figures load on first use; read the stage once they are there.
+    await nb.locator('[data-testid=fft-window-figures]').waitFor({ timeout: 30_000 });
     const nbShape = await nb.locator('[data-testid=fft-win-shape]').innerText();
     const nbResp = await nb.locator('[data-testid=fft-win-response]').innerText();
     const nbStage = await nb.locator('section[aria-label="Plot stage"]').innerText();

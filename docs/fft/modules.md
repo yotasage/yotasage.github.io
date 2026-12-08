@@ -118,6 +118,8 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [data/open.test.ts](../../lib/fft/data/open.test.ts) (5 tests): text families (CSV names and units, E22, paste, one
   column), the line error and its fix, binary families (LTspice names, .npy, JSON, a VCD refused), pairing, resampling
   (anti-alias −60 dBc, the cap, the cache, C15).
+- [data/receivePage.ts](../../lib/fft/data/receivePage.ts) (0.7, P2): what the page needs to receive a send itself,
+  re-exported as one module FftTool loads with `await import` when a send is there.
 - [data/handoff.ts](../../lib/fft/data/handoff.ts) (6.3): the receiving end of Send to FFT: `datasetFromHandoff(p,
   scans)` (one column per trace, named after the trace(s) and range; a pair opens as `diff` with A = P, B = N;
   dataset `handoff-<sendId>`, "(from Plotter)", no time column), `datasetBytes`, `keepReceived(list, add, replace,
@@ -272,18 +274,19 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 
 ## components/Fft/ — the page (React)
 
-- [FftTool.tsx](../../components/Fft/FftTool.tsx) (36.5 after P1b): the tool's state and layout: `FftWorkspaceId`
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (37.7 after P2): the tool's state and layout: `FftWorkspaceId`
   (`analyzer` | `compare` | `examples` | `theory`), `FftToolProps`, default `FftTool({ workspace,
   onWorkspaceChange, wideView, references })`. Holds datasets, active id, signal, setup, plot toggles (`plotTheme`,
   Y unit, `scale` (D6; in the link and saved setups), X scale, markers, floors, `windowView`, `windowCompare`, `windowed`, `windowAtF0`), the result (null until the
   example's first analysis, run once in the worker: P31; `fft-first` holds the place), the analysis effect through
   `runAnalysisAsync` with the plot hint (`plotRef`, `plotColsRef`), the worker-lost notice (`fft-worker-lost`, "Open
-  again…" `fft-open-again`; the lost datasets taken off the list), `activateDataset`
+  again…" `fft-open-again`; the lost datasets taken off the list, P2: also when the worker stops while idle), `activateDataset`
   through `carrySetup` (D18: the fields the visitor chose, `ownedRef`, are kept; fs and N follow the data as
   `followed` chips with `restoreOwn`; `changeSetup` marks the Setup panel's changes), a loaded saved setup's
   `presetNote` (E38), file reading (`readUnits`: `pairFiles`, then `readFileAsync` per read, in the worker (P1b), with `fftWaits`; a failed
   read keeps a `retry` with the fix; paste through `openText`), the plotter handoff (URL id from IndexedDB, then the
-  channel; `listenInWorker`, `adoptDataset`, the `received` banner), Compare's analyses as panels `compare:<id>`
+  channel; `listenInWorker`, `adoptDataset`, the `received` banner; P2: the page's own receiving, `loadReceive()` of
+  lib/fft/data/receivePage.ts, loads only when a send is there or without a worker), Compare's analyses as panels `compare:<id>`
   (`comparePanel`) through the client, presets and the settings link. The shell `data-testid="fft-shell"` carries `data-active`, `data-n`,
   `data-df`, `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`,
   `data-sends` for the harnesses (the plotter's sendfft and realfiles areas read them: keep or update together).
@@ -305,12 +308,14 @@ refiners and table are gone; the table step is split in three: tone and sine fit
   Spectrum tab's "Window at f₀", hidden for CZT), the canvas (`buildPlotSpec` → `renderPlotToCanvas`, height
   `max(320, min(540, w·0.62))`: P10; P1b: the spectrum from the worker's reduced series through `seriesNow`/`seriesFor`, the
   last picture kept while a new one is asked for, `columnsRef` telling FftTool its width), the hover readout (React state per move: P14; on the spectrum the peak bin of the
-  pointer's pixel column), the figure export row (every bin, built when a figure is saved):
+  pointer's pixel column), the figure export row (every bin, built when a figure is saved; P2: `loadExporters()` loads
+  lib/fft/plot/exporters.ts and fflate at the first save; the Window tab's `WindowFigures` through ./lazy.tsx):
   `WindowViewId`, `PlotStageProps`, default `PlotStage`. Test ids `fft-plot` (`data-tab`, `data-view`, `data-series`,
   `data-markers`, `data-xlim`, `data-title`) and `fft-readout`.
 - [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (13.2): diagnostics C1–C12, the grouped figures
   of merit with KaTeX info dialogs (`MetricInfoDialog`, through `useDialogFocus`: P39), stacked rows below 600 px
-  (`.metricTable`, P35), harmonics and top spurs tables, result exports, settings link, saved presets:
+  (`.metricTable`, P35), harmonics and top spurs tables, result exports (P2: `loadResults()` loads
+  lib/fft/export/results.ts at the first save; the dialog's formula through ./lazy.tsx's `KatexSpan`), settings link, saved presets:
   `ResultsAndChecksProps`, default `ResultsAndChecks`.
 - [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
   beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
@@ -328,22 +333,24 @@ refiners and table are gone; the table step is split in three: tone and sine fit
 - [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip under the Window tab (10
   tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris (1978) reference:
   `WindowFiguresProps`, `windowName(kind)`, default `WindowFigures`.
+- [lazy.tsx](../../components/Fft/lazy.tsx) (3.3, P2): `next/dynamic` parts loaded on first use: Compare, Theory,
+  Coherent setup, Window figures, `ExamplesGallery`, `KatexSpan`; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
 - [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText`,
   `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
   pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).
 
 ## Styles and words
 
-- [styles/Fft.module.css](../../styles/Fft.module.css) (13.5): the page, panels, KPI tiles, tabs, buttons, `.wait*`.
+- [styles/Fft.module.css](../../styles/Fft.module.css) (16.9): the page, panels, KPI tiles, tabs, buttons, `.wait*`,
+  `.lazy*` (P2).
 - [styles/FftCoherent.module.css](../../styles/FftCoherent.module.css) (5.0): the Coherent setup panel.
 - [styles/FftWindow.module.css](../../styles/FftWindow.module.css) (1.2): the window strip, on the KPI tiles.
-- [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (30.8): `en` and `nb` (454 keys `fft.*`: page, workspaces, panels,
-  plot, results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
-- [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (2.4): `en`, `nb` with `fft.wait.*`.
-- [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (6.7, A3): `en`, `nb` with `fft.data.formats`, `fft.data.pasted`,
-  `fft.data.err.*`, `fft.data.fix.*`, `fft.data.note.*`, `fft.checks.C14`, `fft.checks.C15`.
-- [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (0.2): registers `fft`, `fftWaits` and `fftData` with
-  `registerI18nModules`. A new part file is added here.
+- [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,
+  results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
+- [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
+- [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (5.2, A3): `en` with `fft.data.*`, `fft.checks.C14`, `C15`.
+- P2: each one's `nb` is in its `*Nb.ts` twin; [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (1.0)
+  registers the English and loads the twins with `registerI18nNbLoader` when Norwegian is chosen (the plotter's P5).
 
 ## lib/waveforms/ — the FFT side of Send to FFT (shared with the plotter)
 

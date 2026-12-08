@@ -33,25 +33,41 @@ export function detectDifferentialPair(columns: readonly ColumnInfo[], timeCol: 
 
 function columnInfo(index: number, spec: ColumnSpec): ColumnInfo {
   const arr = spec.values;
+  const n = arr.length;
+  // P2 (B-OPEN-WAV): three tight loops instead of one with every test; the integer and rising tests stop at their
+  // first miss (noise is neither past its first samples; a WAV's time column rises to the end).
   let min = Infinity;
   let max = -Infinity;
   let nonFiniteCount = 0;
-  let allInt = true;
-  let monotonic = arr.length >= 2;
-  let prev = -Infinity;
-  for (let i = 0; i < arr.length; i++) {
+  for (let i = 0; i < n; i++) {
     const v = arr[i];
     if (v - v !== 0) {
       nonFiniteCount++;
-      monotonic = false;
-      allInt = false;
       continue;
     }
     if (v < min) min = v;
     if (v > max) max = v;
-    if (allInt && !Number.isInteger(v)) allInt = false;
-    if (monotonic && i > 0 && v <= prev) monotonic = false;
-    prev = v;
+  }
+  let allInt = nonFiniteCount === 0;
+  if (allInt) {
+    for (let i = 0; i < n; i++) {
+      if (!Number.isInteger(arr[i])) {
+        allInt = false;
+        break;
+      }
+    }
+  }
+  let monotonic = n >= 2 && nonFiniteCount === 0;
+  if (monotonic) {
+    let prev = arr[0];
+    for (let i = 1; i < n; i++) {
+      const v = arr[i];
+      if (v <= prev) {
+        monotonic = false;
+        break;
+      }
+      prev = v;
+    }
   }
   const name = spec.name.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 120) || `col_${index}`;
   return {

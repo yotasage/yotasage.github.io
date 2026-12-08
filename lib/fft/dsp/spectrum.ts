@@ -2,7 +2,7 @@
 // and unit conversions (dBFS, dBV, dBm, ASD, NSD).
 
 import type { ResolvedWindowKind, SpectrumView, WindowMetrics, WindowParams } from '../types';
-import { fftReal, realFft, realFftPlan } from '../../dsp/fft';
+import { fftReal, realFft, realFftPlan, type RealFftPlan } from '../../dsp/fft';
 import { welchLayout } from '../../dsp/welch';
 import { generateWindow } from '../../dsp/windows';
 import { analysisCounted, drain, reportAnalysis } from './progress';
@@ -191,6 +191,71 @@ export function computeWelchSpectrum(
   return drain(computeWelchSpectrumSteps(samples, fs, windowKind, windowParams, numSegments, overlapFraction, detrend));
 }
 
+/**
+ * One Welch segment from `start`: detrended, windowed into `segBuf`, transformed and added to `avgPower`; returns the
+ * windowed segment's energy. P2 (B-OPEN-WAV): a plain function, which V8 optimises fully (the same loops in the
+ * generator ran slower); the energy is summed in the loop that makes the segment (the same sums in the same order as a
+ * pass of its own), and the end bins are out of the accumulation loop.
+ */
+function welchSegment(
+  samples: Float64Array,
+  start: number,
+  segLen: number,
+  w: Float64Array,
+  detrend: 'none' | 'mean' | 'linear',
+  segBuf: Float64Array,
+  plan: RealFftPlan,
+  spec: { re: Float64Array; im: Float64Array },
+  avgPower: Float64Array,
+  denom: number,
+  isEven: boolean,
+): number {
+  let wSq = 0;
+  if (detrend === 'mean') {
+    let mean = 0;
+    for (let i = 0; i < segLen; i++) mean += samples[start + i];
+    mean /= segLen;
+    for (let i = 0; i < segLen; i++) {
+      const v = (samples[start + i] - mean) * w[i];
+      segBuf[i] = v;
+      wSq += v * v;
+    }
+  } else if (detrend === 'linear') {
+    let sumX = 0;
+    let sumY = 0;
+    let sumXX = 0;
+    let sumXY = 0;
+    for (let i = 0; i < segLen; i++) {
+      const y = samples[start + i];
+      sumX += i;
+      sumY += y;
+      sumXX += i * i;
+      sumXY += i * y;
+    }
+    const d = segLen * sumXX - sumX * sumX;
+    const slope = d !== 0 ? (segLen * sumXY - sumX * sumY) / d : 0;
+    const intercept = (sumY - slope * sumX) / segLen;
+    for (let i = 0; i < segLen; i++) {
+      const v = (samples[start + i] - (intercept + slope * i)) * w[i];
+      segBuf[i] = v;
+      wSq += v * v;
+    }
+  } else {
+    for (let i = 0; i < segLen; i++) {
+      const v = samples[start + i] * w[i];
+      segBuf[i] = v;
+      wSq += v * v;
+    }
+  }
+  const { re, im } = realFft(plan, segBuf, spec);
+  const bins = avgPower.length;
+  const last = isEven ? bins - 1 : bins;
+  avgPower[0] += (re[0] * re[0] + im[0] * im[0]) / denom;
+  for (let k = 1; k < last; k++) avgPower[k] += (2 * (re[k] * re[k] + im[k] * im[k])) / denom;
+  if (isEven && bins > 1) avgPower[bins - 1] += (re[bins - 1] * re[bins - 1] + im[bins - 1] * im[bins - 1]) / denom;
+  return wSq;
+}
+
 /** `computeWelchSpectrum` in slices (P1a, E34): yields after every segment, so a job can stop between them. */
 export function* computeWelchSpectrumSteps(
   samples: Float64Array,
@@ -220,43 +285,8 @@ export function* computeWelchSpectrumSteps(
   const counted = analysisCounted();
 
   for (let seg = 0, start = 0; seg < totalSegments; seg++, start += hop) {
-    if (detrend === 'mean') {
-      let mean = 0;
-      for (let i = 0; i < segLen; i++) mean += samples[start + i];
-      mean /= segLen;
-      for (let i = 0; i < segLen; i++) segBuf[i] = (samples[start + i] - mean) * w[i];
-    } else if (detrend === 'linear') {
-      let sumX = 0;
-      let sumY = 0;
-      let sumXX = 0;
-      let sumXY = 0;
-      for (let i = 0; i < segLen; i++) {
-        const y = samples[start + i];
-        sumX += i;
-        sumY += y;
-        sumXX += i * i;
-        sumXY += i * y;
-      }
-      const d = segLen * sumXX - sumX * sumX;
-      const slope = d !== 0 ? (segLen * sumXY - sumX * sumY) / d : 0;
-      const intercept = (sumY - slope * sumX) / segLen;
-      for (let i = 0; i < segLen; i++) {
-        segBuf[i] = (samples[start + i] - (intercept + slope * i)) * w[i];
-      }
-    } else {
-      for (let i = 0; i < segLen; i++) segBuf[i] = samples[start + i] * w[i];
-    }
-
-    let wSq = 0;
-    for (let i = 0; i < segLen; i++) wSq += segBuf[i] * segBuf[i];
+    const wSq = welchSegment(samples, start, segLen, w, detrend, segBuf, plan, spec, avgPower, denom, isEven);
     expectedSumAvg += windowMetrics.s2 > 0 ? wSq / windowMetrics.s2 : 0;
-
-    const { re, im } = realFft(plan, segBuf, spec);
-    for (let k = 0; k < bins; k++) {
-      const magSq = re[k] * re[k] + im[k] * im[k];
-      const factor = k === 0 || (isEven && k === bins - 1) ? 1 : 2;
-      avgPower[k] += (factor * magSq) / denom;
-    }
     actualSegments++;
     if (counted) reportAnalysis(actualSegments / totalSegments, { n: actualSegments, of: totalSegments, unit: 'segments' });    yield;
   }

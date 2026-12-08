@@ -150,6 +150,11 @@ export function timeGridOf(time: Float64Array | null): TimeGrid {
   return g;
 }
 
+/** The grid `timeGridOf` already worked out for `time`, if it did (no scan). */
+export function knownTimeGrid(time: Float64Array): TimeGrid | undefined {
+  return gridCache.get(time);
+}
+
 /** The last index `seg` in [0, n − 2] with t[seg] < tk (0 when none). */
 function segmentAt(t: Float64Array, n: number, tk: number): number {
   let lo = 0;

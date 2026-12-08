@@ -11,13 +11,7 @@ import {
   snapHoverPoint,
   type HoverReadout,
 } from '../../lib/fft/plot/engine';
-import {
-  exportPlotMatplotlibZip,
-  exportPlotPdf,
-  exportPlotPng,
-  exportPlotSvg,
-  exportPlotTikz,
-} from '../../lib/fft/plot/exporters';
+import type * as Exporters from '../../lib/fft/plot/exporters';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import { seriesFor, seriesNow } from '../../lib/fft/worker/client';
 import { seriesView } from '../../lib/fft/worker/core';
@@ -25,7 +19,11 @@ import type { SeriesData } from '../../lib/fft/worker/protocol';
 import styles from '../../styles/Fft.module.css';
 import coh from '../../styles/FftCoherent.module.css';
 import win from '../../styles/FftWindow.module.css';
-import WindowFigures from './WindowFigures';
+import { WindowFigures } from './lazy';
+
+/** The figure writers (and fflate) load at the first save (P2); TS2835 as in ./lazy.tsx. */
+// @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
+const loadExporters = () => import('../../lib/fft/plot/exporters') as Promise<typeof Exporters>;
 
 export type WindowViewId = 'shape' | 'response';
 
@@ -218,6 +216,7 @@ export default function PlotStage({
     try {
       // The figure files keep every bin of the spectrum (made here only when one is saved).
       const spec = buildPlotSpec(result, plotTab, specOpts);
+      const { exportPlotMatplotlibZip, exportPlotPdf, exportPlotPng, exportPlotSvg, exportPlotTikz } = await loadExporters();
       if (fmt === 'png') {
         const blob = await exportPlotPng(spec, 300, false);
         triggerDownload(blob, `${safeSlug}_${plotTab}.png`);

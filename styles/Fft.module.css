@@ -862,3 +862,51 @@
   cursor: pointer;
   white-space: nowrap;
 }
+
+/* P2: what shows while a part loaded on first use (Compare, Examples, Theory, Coherent setup, Window figures, a
+   metric's formula) arrives, after 150 ms (components/Fft/lazy.tsx). */
+.lazyInline,
+.lazyFloat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ds-ink-muted);
+  font-size: 0.8rem;
+}
+
+.lazyInline {
+  padding: 1rem;
+}
+
+.lazyFloat {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+  padding: 0.55rem 0.9rem;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 8px;
+}
+
+.lazySpin {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid var(--ds-border-strong);
+  border-top-color: var(--ds-accent);
+  animation: fftLazySpin 0.8s linear infinite;
+}
+
+@keyframes fftLazySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lazySpin {
+    animation: none;
+  }
+}

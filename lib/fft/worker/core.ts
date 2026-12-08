@@ -12,7 +12,7 @@ import { ByteLru, scopedCache } from '../metrics/stageCache';
 import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
 import { plotLevel, spectrumWire } from '../dsp/spectrum';
 import { analysisState, restoreAnalysisState, setAnalysisSink, type AnalysisCount } from '../dsp/progress';
-import { analyseTimeGrid } from '../data/timegrid';
+import { knownTimeGrid } from '../data/timegrid';
 import type { AnalysisResultWire, BandPowerData, QueryData, SeriesData, SeriesView } from './protocol';
 
 /** The error of a request naming a dataset the core does not hold. */
@@ -44,7 +44,13 @@ interface PanelResult {
 
 const EMPTY = new Float64Array(0);
 
-/** The column's implied times when it is evenly spaced to 1e-6 of its step, else null. */
+/**
+ * The column's implied times when it is evenly spaced to 1e-6 of its step, else null. Its grid is the one
+ * `timeGridOf` worked out when the reader had no rate, else made in the same pass (P2, B-OPEN-WAV: a WAV's 10 M times
+ * cost 90 ms more through `analyseTimeGrid`, which copies and sorts every step): every step is within 2·10⁻⁶ of `dt`,
+ * so the grid is uniform with the line's step as its median (the analysis uses its kind, and its rate only when fs is
+ * not set).
+ */
 function impliedTime(t: Float64Array): ImpliedTime | null {
   const n = t.length;
   if (n < 3) return null;
@@ -52,8 +58,21 @@ function impliedTime(t: Float64Array): ImpliedTime | null {
   const dt = (t[n - 1] - t0) / (n - 1);
   if (!(dt > 0) || !Number.isFinite(dt)) return null;
   const tol = 1e-6 * dt;
-  for (let i = 0; i < n; i++) if (!(Math.abs(t[i] - (t0 + i * dt)) <= tol)) return null;
-  return { t0, dt, grid: analyseTimeGrid(t) };
+  let dtMin = Infinity;
+  let dtMax = -Infinity;
+  let prev = t0;
+  for (let i = 0; i < n; i++) {
+    const v = t[i];
+    if (!(Math.abs(v - (t0 + i * dt)) <= tol)) return null;
+    const d = v - prev;
+    if (i > 0) {
+      if (d < dtMin) dtMin = d;
+      if (d > dtMax) dtMax = d;
+    }
+    prev = v;
+  }
+  const grid: TimeGrid = knownTimeGrid(t) ?? { kind: 'uniform', fs: 1 / dt, dtMin, dtMax, dtMedian: dt, relSpread: (dtMax - dtMin) / dt, gapCount: 0 };
+  return { t0, dt, grid };
 }
 
 /** The source the plot draws: the zoom FFT's points for CZT, else the spectrum. */

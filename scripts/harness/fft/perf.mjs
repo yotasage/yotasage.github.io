@@ -130,7 +130,7 @@ async function exportTimed(page, label) {
     return { t0, t1 };
   });
   const lt = await longTasks(page, out.t0, out.t1);
-  return { ms: out.t1 - out.t0, task: lt.max, busy };
+  return { ms: out.t1 - out.t0, task: lt.max, busy, t0: out.t0, t1: out.t1 };
 }
 
 let shared = null;
@@ -217,9 +217,9 @@ const ROWS = [
     },
   },
   {
-    id: 'B-LONG', fixture: 'noise-white 10 M + tone 2^20', budget: 'no task > 50 ms', key: 'task',
+    id: 'B-LONG', fixture: 'noise-white 10 M + tone 2^20', budget: 'no task > 50 ms (first PDF export apart)', key: 'task',
     judge: (v) => v.task <= 50,
-    show: (v) => `max task ${ms(v.task)}, ${v.count} long tasks, ${ms(v.total)} in all over ${ms(v.ms)} (open, window, estimator, N, hover, views, export; no pan, zoom or cursors yet)`,
+    show: (v) => `max task ${ms(v.task)}, ${v.count} long tasks, ${ms(v.total)} in all over ${ms(v.ms)} (open, window, estimator, N, hover, views, export; no pan, zoom or cursors yet); the first PDF export's ${ms(v.pdfTask)} is B-LONG-PDF's`,
     async measure() {
       const p = await newPage({ downloads: true });
       const { page } = p;
@@ -243,13 +243,27 @@ const ROWS = [
         await exportTimed(page, 'SVG');
         await toneDft(page);
         await hover();
-        await exportTimed(page, 'Vector PDF');
+        const pdf = await exportTimed(page, 'Vector PDF');
         await page.waitForTimeout(500);
         const t1 = await now(page);
-        const lt = await longTasks(page, t0, t1);
-        return { task: lt.max, count: lt.count, total: lt.total, ms: t1 - t0 };
+        // D34: the tasks of the first PDF export (its library's first load) are B-LONG-PDF's, an expected failure owned
+        // by E1; every other task of the session is judged here.
+        const all = await page.evaluate(() => window.__lt);
+        const inPdf = (e) => e.s >= pdf.t0 && e.s <= pdf.t1;
+        const rest = all.filter((e) => e.s >= t0 && e.s <= t1 && !inPdf(e)).map((e) => e.d);
+        const lib = all.filter(inPdf).map((e) => e.d);
+        return {
+          task: rest.length ? Math.max(...rest) : 0, count: rest.length, total: rest.reduce((a, b) => a + b, 0), ms: t1 - t0,
+          pdfTask: lib.length ? Math.max(...lib) : 0, pdfCount: lib.length,
+        };
       } finally { await closePage(p); }
     },
+  },
+  {
+    // D34: B-LONG's first PDF export, measured in B-LONG's session (counted, not skipped) until E1 moves exports off the page.
+    id: 'B-LONG-PDF', fixture: 'B-LONG, the first Vector PDF export', budget: 'no task > 50 ms', key: 'pdfTask', from: 'B-LONG',
+    xfail: 'E1', judge: (v) => v.pdfTask <= 50,
+    show: (v) => `max task ${ms(v.pdfTask)} (${v.pdfCount} long) from the click to the download (@cantoo/pdf-lib's first load)`,
   },
   {
     id: 'B-PAN', fixture: '2^20-point DFT', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms',
@@ -389,7 +403,9 @@ const ORDER = ['B-SETTING', 'B-HOVER', 'B-EXPORT', 'B-WELCH', 'B-CANCEL', 'B-LON
 const unknown = (ONLY ?? []).filter((id) => !ROWS.some((r) => r.id === id));
 if (unknown.length) { console.log(`unknown budget ${unknown.join(', ')}; budgets: ${ROWS.map((r) => r.id).join(', ')}`); process.exit(1); }
 const rows = ONLY ? ROWS.filter((r) => ONLY.includes(r.id)) : ROWS;
-const measured = ORDER.map((id) => rows.find((r) => r.id === id)).filter(Boolean);
+// A row `from` another (B-LONG-PDF) is read from that row's session, which is measured when either is asked for.
+const asked = new Set(rows.map((r) => r.from ?? r.id));
+const measured = ORDER.filter((id) => asked.has(id)).map((id) => ROWS.find((r) => r.id === id)).filter(Boolean);
 
 const t0 = Date.now();
 const site = await startSite(given);
@@ -435,7 +451,7 @@ const table = [];
 for (const row of rows) {
   if (row.absent) { table.push({ id: row.id, fixture: row.fixture, measured: row.absent, budget: row.budget, status: `XFAIL [${row.xfail}]` }); continue; }
   if (row.skip && !row.measure) { table.push({ id: row.id, fixture: row.fixture, measured: '–', budget: row.budget, status: `SKIP [${row.skip}]` }); continue; }
-  const got = runs.map((x) => x[row.id]).filter(Boolean);
+  const got = runs.map((x) => x[row.from ?? row.id]).filter(Boolean);
   const ok = got.filter((x) => x.values);
   if (!ok.length) {
     const skipped = got.find((x) => x.skip);

@@ -2,16 +2,11 @@
 // Harmonics & Top Spurs tables, results exports, shareable settings link, and saved presets.
 import { useState } from 'react';
 import { useDialogFocus } from './useDialogFocus';
-import KatexSpan from '../KatexSpan';
+import { KatexSpan } from './lazy';
 import { useI18n } from '../../lib/ui/i18n';
 import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
-import {
-  exportResultsCsv,
-  exportResultsJson,
-  exportResultsLatex,
-  exportResultsMarkdown,
-} from '../../lib/fft/export/results';
+import type * as ResultsExport from '../../lib/fft/export/results';
 import type { SavedUserPreset } from '../../lib/fft/state/settings';
 import { formatSi } from '../../lib/fft/metrics/analyze';
 import styles from '../../styles/Fft.module.css';
@@ -24,6 +19,10 @@ export interface ResultsAndChecksProps {
   onLoadUserPreset: (preset: SavedUserPreset) => void;
   onDeleteUserPreset: (id: string) => void;
 }
+
+/** The results' writers load at the first save (P2); TS2835 as in ./lazy.tsx. */
+// @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
+const loadResults = () => import('../../lib/fft/export/results') as Promise<typeof ResultsExport>;
 
 function downloadText(content: string, filename: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
@@ -166,7 +165,7 @@ export default function ResultsAndChecks({
               type="button"
               className={`${styles.btn} ${styles.btnSmall}`}
               onClick={() =>
-                downloadText(exportResultsCsv(result), `${safeSlug}_results.csv`, 'text/csv;charset=utf-8')
+                void loadResults().then((x) => downloadText(x.exportResultsCsv(result), `${safeSlug}_results.csv`, 'text/csv;charset=utf-8'))
               }
             >
               CSV
@@ -175,7 +174,7 @@ export default function ResultsAndChecks({
               type="button"
               className={`${styles.btn} ${styles.btnSmall}`}
               onClick={() =>
-                downloadText(exportResultsJson(result), `${safeSlug}_results.json`, 'application/json;charset=utf-8')
+                void loadResults().then((x) => downloadText(x.exportResultsJson(result), `${safeSlug}_results.json`, 'application/json;charset=utf-8'))
               }
             >
               JSON
@@ -184,7 +183,7 @@ export default function ResultsAndChecks({
               type="button"
               className={`${styles.btn} ${styles.btnSmall}`}
               onClick={() =>
-                downloadText(exportResultsLatex(result), `${safeSlug}_results.tex`, 'text/x-tex;charset=utf-8')
+                void loadResults().then((x) => downloadText(x.exportResultsLatex(result), `${safeSlug}_results.tex`, 'text/x-tex;charset=utf-8'))
               }
             >
               LaTeX
@@ -193,7 +192,7 @@ export default function ResultsAndChecks({
               type="button"
               className={`${styles.btn} ${styles.btnSmall}`}
               onClick={() =>
-                downloadText(exportResultsMarkdown(result), `${safeSlug}_results.md`, 'text/markdown;charset=utf-8')
+                void loadResults().then((x) => downloadText(x.exportResultsMarkdown(result), `${safeSlug}_results.md`, 'text/markdown;charset=utf-8'))
               }
             >
               Markdown

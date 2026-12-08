@@ -278,7 +278,8 @@ function toBase64Url(str: string): string {
   const bytes = new TextEncoder().encode(str);
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  const b64 = typeof btoa === 'function' ? btoa(bin) : Buffer.from(bytes).toString('base64');
+  // btoa and atob are in every browser and in Node 16 on; naming Node's Buffer here made the bundler ship its polyfill (P2).
+  const b64 = btoa(bin);
   return b64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
 }
 
@@ -286,13 +287,10 @@ function fromBase64Url(b64url: string): string {
   const b64 = b64url.replaceAll('-', '+').replaceAll('_', '/');
   const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
   const full = b64 + pad;
-  if (typeof atob === 'function') {
-    const bin = atob(full);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  }
-  return Buffer.from(full, 'base64').toString('utf8');
+  const bin = atob(full);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
 }
 
 /** Encode settings-only payload into `#s=<base64url>` (guaranteed <= 4 KiB). */

@@ -1,11 +1,13 @@
 // Area `files` of `npm run ui` (A3): files from the page's file input go through the plotter's readers. An
 // LTspice-layout .raw opens with its names (E20, E21), a Rohde & Schwarz RTB header and data pair picked together
 // opens as one dataset (BL225), and a CSV with a short line shows its file, line and column with the readers' fix as
-// a button, which reads it (E23, P23).
+// a button, which reads it (E23, P23). P2: when the analysis worker is lost, a file only it held is taken off the list
+// and named in the notice with "Open again…", which reads it again on the page (E37).
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, closeArea, idle, openArea, waitFor } from './ui-lib.mjs';
+import { wavFixture } from './fixtures/wav.mjs';
 
 const A = 'files';
 const RTB = join(dirname(fileURLToPath(import.meta.url)), '..', 'plotter', 'fixtures', 'real', 'rtb2004');
@@ -84,9 +86,59 @@ async function badLine(browser, base) {
   }
 }
 
+/**
+ * Keeps every Worker the page makes in `window.__fftWorkers` (an init script, before the page's own), so a check can
+ * end one as the browser would: `terminate()` and then its `error` event, which the page takes for a lost worker.
+ */
+function keepWorkers() {
+  const W = window.Worker;
+  window.__fftWorkers = [];
+  window.Worker = class extends W {
+    constructor(...a) {
+      super(...a);
+      window.__fftWorkers.push(this);
+    }
+  };
+}
+
+/** E37 (P1b left no check, P2): the worker is lost while it alone holds an opened 1 M-sample WAV. */
+async function workerLost(browser, base) {
+  const wav = wavFixture('tone-coh-ideal');
+  const name = basename(wav.file);
+  const { context, page } = await openArea(browser, base, A, { init: [[keepWorkers, null]] });
+  try {
+    await page.locator('[data-testid=fft-file-input]').setInputFiles(wav.file);
+    const d = await idle(page, 60_000, (s) => s.active.includes('tone-coh-ideal') && Number(s.full) === wav.n);
+    check(A, 'a 1 M-sample WAV opens in the worker (its 8 MB of samples are held only there)', !!d, d ? `${d.full} samples` : 'not analysed within 60 s');
+    const ended = await page.evaluate(() => {
+      const ws = window.__fftWorkers ?? [];
+      for (const w of ws) {
+        w.terminate();
+        w.dispatchEvent(new ErrorEvent('error', { message: 'ui check: the worker ended' }));
+      }
+      return ws.length;
+    });
+    const notice = await waitFor(page, async () => {
+      const e = page.locator('[data-testid=fft-worker-lost]');
+      return (await e.count()) ? { text: await e.innerText(), again: await page.locator('[data-testid=fft-open-again]').count() } : null;
+    }, 10_000);
+    const s = await idle(page, 30_000, (x) => !x.active.includes('tone-coh-ideal'));
+    check(A, 'the worker lost: a notice names the file with "Open again…", and the file is off the list', !!notice && notice.again === 1 && notice.text.includes(name) && !!s,
+      notice ? `${ended} worker(s) ended; "${notice.text.replace(/\s+/g, ' ').slice(0, 160)}"; shown now: ${s?.active ?? '?'}` : `${ended} worker(s) ended; no notice within 10 s`);
+    // "Open again…" clicks the notice's own file input; the harness gives that input the file, as the picker would.
+    await page.locator('[data-testid=fft-worker-lost] input[type=file]').setInputFiles(wav.file);
+    const back = await idle(page, 90_000, (x) => x.active.includes('tone-coh-ideal') && Number(x.full) === wav.n);
+    const gone = await page.locator('[data-testid=fft-worker-lost]').count();
+    check(A, '"Open again…" reads the file again, on the page now, and the notice goes', !!back && gone === 0,
+      back ? `${back.full} samples, notice ${gone ? 'still shown' : 'gone'}` : 'not analysed again within 90 s');
+  } finally {
+    await closeArea(A, context, page);
+  }
+}
+
 /** Area `files`. */
 export async function runFiles(browser, base) {
-  for (const f of [spiceNames, rtbPair, badLine]) {
+  for (const f of [spiceNames, rtbPair, badLine, workerLost]) {
     try {
       await f(browser, base);
     } catch (e) {

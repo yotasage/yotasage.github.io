@@ -45,28 +45,72 @@ export const RECORD_SLICE = 1 << 18;
  * sums the statistics; the record is copied (non-finite samples as 0) only when there are any (E36), and a second
  * pass counts the clipped samples, which needs the mean and the extremes.
  */
+/**
+ * One slice of the first pass: `acc` holds [sum, sum of squares, min, max, non-finite count] and goes on from where
+ * the last slice left it (the same sums in the same order as one loop). P2: the loops are plain functions, which V8
+ * optimises fully, where the same loop in the generator ran four times slower (B-OPEN-WAV).
+ */
+function statsSlice(record: Float64Array, lo: number, hi: number, acc: Float64Array): void {
+  let sum = acc[0];
+  let sumSq = acc[1];
+  let min = acc[2];
+  let max = acc[3];
+  let nonFiniteCount = acc[4];
+  for (let i = lo; i < hi; i++) {
+    const v = record[i];
+    if (v - v !== 0) {
+      nonFiniteCount++;
+      continue;
+    }
+    sum += v;
+    sumSq += v * v;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  acc[0] = sum;
+  acc[1] = sumSq;
+  acc[2] = min;
+  acc[3] = max;
+  acc[4] = nonFiniteCount;
+}
+
+/** The clipped samples of one slice at the full-scale rail (|x − mean| ≥ rail). */
+function railSlice(clean: Float64Array, lo: number, hi: number, mean: number, rail: number): number {
+  let c = 0;
+  for (let i = lo; i < hi; i++) if (Math.abs(clean[i] - mean) >= rail) c++;
+  return c;
+}
+
+/**
+ * The samples of one slice stuck with the one before at the record's max or min (within `eps`). A sample well inside
+ * (min + 2ε, max − 2ε) is at neither, so most skip the four exact tests (P2).
+ */
+function stuckSlice(clean: Float64Array, lo: number, hi: number, min: number, max: number, eps: number): number {
+  const inLo = min + 2 * eps;
+  const inHi = max - 2 * eps;
+  let c = 0;
+  for (let i = Math.max(1, lo); i < hi; i++) {
+    const v = clean[i];
+    if (v > inLo && v < inHi) continue;
+    const prev = clean[i - 1];
+    const bothMax = Math.abs(v - max) <= eps && Math.abs(prev - max) <= eps;
+    const bothMin = Math.abs(v - min) <= eps && Math.abs(prev - min) <= eps;
+    if (bothMax || bothMin) c++;
+  }
+  return c;
+}
+
 function* cleanAndStatsSteps(record: Float64Array, fullScale: number | null): Generator<void, { clean: Float64Array; stats: SignalStats; fsHalf: number | null }> {
   const n = record.length;
-  let nonFiniteCount = 0;
-  let sum = 0;
-  let sumSq = 0;
-  let min = Infinity;
-  let max = -Infinity;
+  const acc = new Float64Array([0, 0, Infinity, -Infinity, 0]);
   for (let lo = 0; lo < n; lo += RECORD_SLICE) {
-    const hi = Math.min(n, lo + RECORD_SLICE);
-    for (let i = lo; i < hi; i++) {
-      const v = record[i];
-      if (v - v !== 0) {
-        nonFiniteCount++;
-        continue;
-      }
-      sum += v;
-      sumSq += v * v;
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
+    statsSlice(record, lo, Math.min(n, lo + RECORD_SLICE), acc);
     yield;
   }
+  const [sum, sumSq] = acc;
+  let min = acc[2];
+  let max = acc[3];
+  const nonFiniteCount = acc[4];
   let clean = record;
   if (nonFiniteCount > 0) {
     clean = new Float64Array(n);
@@ -89,18 +133,8 @@ function* cleanAndStatsSteps(record: Float64Array, fullScale: number | null): Ge
   const fsHalf = fullScale && fullScale > 0 ? fullScale / 2 : null;
   for (let lo = 0; lo < n; lo += RECORD_SLICE) {
     const hi = Math.min(n, lo + RECORD_SLICE);
-    if (fsHalf !== null) {
-      const rail = fsHalf * (1 - 1e-4);
-      for (let i = lo; i < hi; i++) if (Math.abs(clean[i] - mean) >= rail) clippedCount++;
-    } else if (peakToPeak > 0) {
-      for (let i = Math.max(1, lo); i < hi; i++) {
-        const v = clean[i];
-        const prev = clean[i - 1];
-        const bothMax = Math.abs(v - max) <= railEps && Math.abs(prev - max) <= railEps;
-        const bothMin = Math.abs(v - min) <= railEps && Math.abs(prev - min) <= railEps;
-        if (bothMax || bothMin) clippedCount++;
-      }
-    }
+    if (fsHalf !== null) clippedCount += railSlice(clean, lo, hi, mean, fsHalf * (1 - 1e-4));
+    else if (peakToPeak > 0) clippedCount += stuckSlice(clean, lo, hi, min, max, railEps);
     yield;
   }
   const stats: SignalStats = {
