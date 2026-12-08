@@ -1,6 +1,6 @@
-// The FFT figure builder's window views (U2a-2; what lib/fft/plot/windowSpecs.ts builds for the old engine, FW1): the
+// The FFT figure builder's window views (U2a-2; what the old engine's windowSpecs.ts built, FW1): the
 // Window tab's Shape and Response (with a compare window and the fundamental's bins), the Time tab's windowed overlay
-// and the Spectrum tab's "Window at f0" trace. Framework-free; windowSpecs.ts goes in U2a-3.
+// and the Spectrum tab's "Window at f0" trace. Framework-free.
 //
 // Where the plotter has no per-trace legend switch, a pair the old engine drew as two series is one trace here: the
 // ±envelope is one closed outline (+w·peak forward, −w·peak back), and the Welch segment windows are one trace, each

@@ -1,8 +1,10 @@
-// U2a-2: the FFT figure builder against the old engine's buildPlotSpec per view (figureParity.ts), the shown unit's
-// cache (D13), the marker label places (P12) and the words (D25).
+// U2a-2, U2a-3b: the FFT figure builder per view against fixed values (figureCheck.ts, figure.golden.json: taken where
+// it matched the old engine's buildPlotSpec), the shown unit's cache (D13), the marker label places (P12) and the words (D25).
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { DEFAULT_WINDOW_PARAMS } from '../../dsp/windows';
 import { createDefaultSetup, runAnalysis } from '../metrics/analyze';
@@ -10,8 +12,8 @@ import { nb as figNb } from '../../ui/i18n/fftFigureNb';
 import { en as figEn } from '../../ui/i18n/fftFigure';
 import { formatEng } from '../../plotter/types';
 import type { AnalysisResult, Setup } from '../types';
-import { buildFftFigure, englishWords, fixedMeasure, shownSpectrum, type FftView, type FigureWords } from './figure';
-import { INTENDED, figureParity, oldSpec } from './figureParity';
+import { buildFftFigure, englishWords, fixedMeasure, shownSpectrum, type FftFigure, type FftView, type FigureWords } from './figure';
+import { compareSummary, figureSummary, type FigureSummary } from './figureCheck';
 import { spectrumY } from './spectrumY';
 
 const FS = 1e6;
@@ -65,67 +67,88 @@ const welch = record('welch', 1 << 20, 100003.3, { estimator: 'welch', welchSegm
 const czt = record('czt', 8192, 1009, { estimator: 'czt', cztF1: 1.2e5, cztF2 : 1.27e5, cztPoints: 512 });
 const third = record('third', 4096, 333, {}, [1e-3], 1e-4, 9);
 
-/** Every parity row of `result` in `view`, asserted ok; returns the intended differences found. */
-function parity(result: AnalysisResult, view: FftView): string[] {
-  const rows = figureParity(oldSpec(result, view), buildFftFigure(result, view));
-  for (const r of rows) assert.ok(r.ok, `${view.tab} ${r.aspect}: ${r.detail}`);
-  return rows.flatMap((r) => r.intended);
+const GOLDEN = join(process.cwd(), 'lib', 'fft', 'plot', 'figure.golden.json');
+const WRITE = process.env.FFT_FIG_GOLDEN === 'write';
+const golden: Record<string, FigureSummary> = WRITE || !existsSync(GOLDEN) ? {} : JSON.parse(readFileSync(GOLDEN, 'utf8'));
+const written: Record<string, FigureSummary> = {};
+
+/**
+ * `result` in `view` against its fixed values (figure.golden.json, taken at 36a450f where every view below matched the
+ * old engine's buildPlotSpec within 1e-9 relative: notes-U2a-3b.md). `FFT_FIG_GOLDEN=write` writes them from the
+ * builder instead (only on purpose). Returns the build.
+ */
+function fixed(name: string, result: AnalysisResult, view: FftView): FftFigure {
+  const built = buildFftFigure(result, view);
+  if (WRITE) {
+    written[name] = figureSummary(built);
+    writeFileSync(GOLDEN, `${JSON.stringify(written)}\n`);
+    return built;
+  }
+  const want = golden[name];
+  assert.ok(want, `no fixed values for ${name}`);
+  for (const r of compareSummary(built, want)) assert.ok(r.ok, `${name} ${r.aspect}: ${r.detail}`);
+  return built;
 }
 
-describe('figure parity with the old engine (per view)', () => {
-  it('Spectrum, coherent tone: series, markers, floors, band, every unit and scale, log X', () => {
-    const int = parity(coh, VIEW);
-    assert.ok(int.includes(INTENDED.floorsLegend) && int.includes(INTENDED.dc));
-    for (const yUnit of ['dBV', 'dBm', 'asd', 'nsd'] as const) parity(coh, { ...VIEW, yUnit });
-    parity(coh, { ...VIEW, scale: 'noise' });
-    parity(coh, { ...VIEW, xScale: 'log', windowAtF0: true });
-    const f = buildFftFigure(coh, VIEW).figure;
+describe('the figure per view, against fixed values', () => {
+  it('Spectrum, coherent tone: series, markers, floors, band, units and scale, log X', () => {
+    const b = fixed('coh dBFS', coh, VIEW);
+    fixed('coh dBV', coh, { ...VIEW, yUnit: 'dBV' });
+    fixed('coh nsd', coh, { ...VIEW, yUnit: 'nsd' });
+    fixed('coh noise', coh, { ...VIEW, scale: 'noise' });
+    fixed('coh log f0w', coh, { ...VIEW, xScale: 'log', windowAtF0: true });
+    const f = b.figure;
     assert.deepEqual(f.markers.map((m) => m.id), ['f0', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'spur'].slice(0, f.markers.length));
     assert.equal(f.refLines.length, 2);
     assert.equal(f.theme, 'auto');
+    // The floors are labelled on the plot, not in the legend; the DC bins left out of the noise are a span.
+    assert.equal(f.showLegend, false);
+    assert.ok(f.spans.some((s) => s.id === 'dc'));
   });
   it('Spectrum, non-coherent with Auto, and Window at f0', () => {
-    parity(nc, { ...VIEW, windowAtF0: true });
-    const t = buildFftFigure(nc, { ...VIEW, windowAtF0: true }).traces;
+    const t = fixed('nc f0w', nc, { ...VIEW, windowAtF0: true }).traces;
     assert.ok(t.some((x) => x.config.id === 'win-at-f0'));
   });
   it('Spectrum, Welch 1 M and its windowed time (segments as one trace)', () => {
-    parity(welch, VIEW);
-    assert.ok(parity(welch, { ...VIEW, tab: 'time', windowed: true }).includes(INTENDED.segments));
-    parity(welch, { ...VIEW, tab: 'window' });
-    parity(welch, { ...VIEW, tab: 'intnoise', xScale: 'log' });
+    fixed('welch spec', welch, VIEW);
+    const tw = fixed('welch time w', welch, { ...VIEW, tab: 'time', windowed: true });
+    assert.equal(tw.traces.filter((t) => t.config.id === 'segments').length, 1);
+    fixed('welch window', welch, { ...VIEW, tab: 'window' });
+    fixed('welch int log', welch, { ...VIEW, tab: 'intnoise', xScale: 'log' });
   });
   it('Spectrum, zoom FFT (CZT)', () => {
-    parity(czt, VIEW);
-    parity(czt, { ...VIEW, yUnit: 'nsd' });
+    fixed('czt', czt, VIEW);
+    fixed('czt nsd', czt, { ...VIEW, yUnit: 'nsd' });
   });
   it('Compare of three', () => {
-    parity(coh, { ...VIEW, compare: [nc, third] });
-    parity(coh, { ...VIEW, compare: [nc, third], xScale: 'log', yUnit: 'dBV' });
+    fixed('cmp3', coh, { ...VIEW, compare: [nc, third] });
+    fixed('cmp3 log dBV', coh, { ...VIEW, compare: [nc, third], xScale: 'log', yUnit: 'dBV' });
   });
   it('Time, plain and windowed (DFT: the envelope as an outline)', () => {
-    parity(coh, { ...VIEW, tab: 'time' });
-    assert.ok(parity(coh, { ...VIEW, tab: 'time', windowed: true }).includes(INTENDED.envelope));
+    fixed('coh time', coh, { ...VIEW, tab: 'time' });
+    const tw = fixed('coh time w', coh, { ...VIEW, tab: 'time', windowed: true });
+    assert.ok(tw.traces.some((t) => t.config.id === 'win-env'));
   });
   it('Harmonics as stems', () => {
-    assert.ok(parity(coh, { ...VIEW, tab: 'harmonics' }).includes(INTENDED.stems));
+    assert.equal(fixed('coh harmonics', coh, { ...VIEW, tab: 'harmonics' }).figure.mode, 'stem');
   });
   it('Window Shape and Response, alone and with a compare window', () => {
     const cmp = { kind: 'blackman-harris' as const, params: DEFAULT_WINDOW_PARAMS };
-    for (const r of [coh, nc]) {
-      parity(r, { ...VIEW, tab: 'window', windowView: 'shape' });
-      parity(r, { ...VIEW, tab: 'window', windowView: 'response' });
-      parity(r, { ...VIEW, tab: 'window', windowView: 'shape', windowCompare: cmp });
-      parity(r, { ...VIEW, tab: 'window', windowView: 'response', windowCompare: cmp });
-    }
+    fixed('coh shape', coh, { ...VIEW, tab: 'window', windowView: 'shape' });
+    fixed('coh resp', coh, { ...VIEW, tab: 'window', windowView: 'response' });
+    fixed('nc shape', nc, { ...VIEW, tab: 'window', windowView: 'shape' });
+    fixed('nc resp', nc, { ...VIEW, tab: 'window', windowView: 'response' });
+    fixed('nc shape +BH', nc, { ...VIEW, tab: 'window', windowView: 'shape', windowCompare: cmp });
+    fixed('nc resp +BH', nc, { ...VIEW, tab: 'window', windowView: 'response', windowCompare: cmp });
     // Short windows draw their dots as the trace's circles.
     const short = record('short', 64, 5, {});
-    assert.ok(parity(short, { ...VIEW, tab: 'window' }).includes(INTENDED.dots));
+    const s = fixed('short shape', short, { ...VIEW, tab: 'window' });
+    assert.equal(s.traces.find((t) => t.config.id === 'win-shape')?.config.marker, 'circle');
+    assert.equal(s.figure.markers.length, 0);
   });
   it('Integrated noise: the cumulative curve on the right axis', () => {
-    const int = parity(coh, { ...VIEW, tab: 'intnoise' });
-    assert.ok(int.includes(INTENDED.density));
-    const b = buildFftFigure(coh, { ...VIEW, tab: 'intnoise' });
+    const b = fixed('coh intnoise', coh, { ...VIEW, tab: 'intnoise' });
+    assert.ok(b.traces.some((t) => t.config.id === 'density'));
     assert.equal(b.traces.find((t) => t.config.id === 'intnoise')?.config.yAxis, 'right');
     assert.ok(b.figure.yRightLim && b.figure.yRightLim[0] === 0);
   });
@@ -169,7 +192,9 @@ describe('marker labels (P12)', () => {
       .map((m) => {
         const px = ((m.x - x0) / (x1 - x0)) * width;
         const py = (1 - (m.y - y0) / (y1 - y0)) * height;
-        const text = `${m.label} (${formatEng(m.x, 'Hz')}, ${formatEng(m.y, '')})`;
+        // The plotter's caption, with the trace's unit (dBFS since U2a-3b, without an SI prefix).
+        const unit = b.traces.find((t) => t.config.id === m.traceId)?.config.unit ?? '';
+        const text = `${m.label} (${formatEng(m.x, 'Hz')}, ${formatEng(m.y, unit)})`;
         return { id: m.id, x: px + m.labelDx!, y: py + m.labelDy!, w: fixedMeasure(text, 10.5) + 12, h: 20 };
       });
   };
@@ -185,6 +210,12 @@ describe('marker labels (P12)', () => {
         }
     });
   }
+  it('read the dB unit without a prefix (formatEng, U2a-3b)', () => {
+    const b = buildFftFigure(coh, VIEW);
+    assert.equal(b.traces[0].config.unit, 'dBFS');
+    const f0 = b.figure.markers.find((m) => m.id === 'f0')!;
+    assert.match(formatEng(f0.y, 'dBFS'), /^-?\d+(\.\d+)? dBFS$/);
+  });
   it('keeps the fundamental labelled first', () => {
     assert.equal(boxes(coh, 340, 220)[0].id, 'f0');
   });

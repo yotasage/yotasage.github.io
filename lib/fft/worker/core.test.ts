@@ -1,9 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MessageChannel } from 'node:worker_threads';
-import { FftCore, JobQueue, resultWire, seriesOf, seriesView } from './core';
-import { buildPlotSpec, layoutPlot, snapHoverPoint } from '../plot/engine';
-import { spectrumY } from '../plot/spectrumY';
+import { FftCore, JobQueue, resultWire } from './core';
 import { checkRequest } from './protocol';
 import { createDefaultSetup, analyzeDataset } from '../metrics/analyze';
 import { spectrumCounter } from '../metrics/spectrumStage';
@@ -51,7 +49,8 @@ describe('FFT worker protocol (P1a): checkRequest', () => {
     assert.equal(checkRequest(good)?.t, 'analyse');
     assert.equal(checkRequest({ t: 'open', key: 4, ds })?.t, 'open');
     assert.equal(checkRequest({ t: 'cancel', job: 9 })?.t, 'cancel');
-    assert.equal(checkRequest({ t: 'series', req: 1, panel: 'main', unit: 'dBFS', scale: 'tone', view: { f1: 10, f2: 1e6, log: true }, columns: 800 })?.t, 'series');
+    // U2a-3b: the reduced series are gone (the page draws every bin); the request is refused.
+    assert.equal(checkRequest({ t: 'series', req: 1, panel: 'main', unit: 'dBFS', scale: 'tone', view: { f1: 10, f2: 1e6, log: true }, columns: 800 }), null);
     assert.equal(checkRequest({ t: 'query', req: 1, panel: 'main', f: 5e3, unit: 'asd', scale: 'noise', view: null, columns: 1 })?.t, 'query');
     assert.equal(checkRequest({ t: 'bandPower', req: 2, panel: 'compare:x', f1: 0, f2: 1e3 })?.t, 'bandPower');
     assert.equal(checkRequest({ t: 'receive', hello: true, take: 'abc_9-Z' })?.t, 'receive');
@@ -71,10 +70,10 @@ describe('FFT worker protocol (P1a): checkRequest', () => {
       { t: 'open', key: 1, ds: { ...ds, defaultSigACol: 3 } },
       { t: 'open', key: 1, ds: { ...ds, name: 'x'.repeat(5000) } },
       { t: 'open', key: 1, ds: Object.assign(Object.create({ polluted: true }), ds) },
-      { t: 'series', req: 1, panel: 'main', unit: 'dBFS', scale: 'tone', view: { f1: 5, f2: 1, log: false }, columns: 10 },
-      { t: 'series', req: 1, panel: 'main', unit: 'dBFS', scale: 'tone', view: { f1: 0, f2: 1, log: true }, columns: 10 },
-      { t: 'series', req: 1, panel: 'main', unit: 'dBW', scale: 'tone', view: { f1: 0, f2: 1, log: false }, columns: 10 },
-      { t: 'series', req: 1, panel: 'main', unit: 'dBFS', scale: 'tone', view: { f1: 0, f2: 1, log: false }, columns: 1e7 },
+      { t: 'query', req: 1, panel: 'main', f: 1, unit: 'dBFS', scale: 'tone', view: { f1: 5, f2: 1, log: false }, columns: 10 },
+      { t: 'query', req: 1, panel: 'main', f: 1, unit: 'dBFS', scale: 'tone', view: { f1: 0, f2: 1, log: true }, columns: 10 },
+      { t: 'query', req: 1, panel: 'main', f: 1, unit: 'dBW', scale: 'tone', view: { f1: 0, f2: 1, log: false }, columns: 10 },
+      { t: 'query', req: 1, panel: 'main', f: 1, unit: 'dBFS', scale: 'tone', view: { f1: 0, f2: 1, log: false }, columns: 1e7 },
       { t: 'query', req: 1, panel: 'main', f: Number.NaN, unit: 'dBFS', scale: 'tone', view: null, columns: 1 },
       { t: 'bandPower', req: 1, panel: 'main', f1: 10, f2: 1 },
       { t: 'receive', hello: 1, take: null }, { t: 'receive', hello: true, take: 'a b' },
@@ -139,7 +138,7 @@ describe('FFT analysis core (P1a)', () => {
     assert.equal(r.metrics.find((x) => x.id === 'sinad')?.value, plain.metrics.find((x) => x.id === 'sinad')?.value);
   });
 
-  it('series, query and band power read the panel\'s spectrum', () => {
+  it('query and band power read the panel\'s spectrum', () => {
     const n = 1 << 14;
     const core = new FftCore();
     core.hold(3, dataset(n));
@@ -150,12 +149,8 @@ describe('FFT analysis core (P1a)', () => {
     let sum = 0;
     for (const p of sp.power) sum += p;
     assert.ok(Math.abs((bp?.power ?? 0) - sum) <= 1e-12 * sum);
-    const s = core.series('main', 'dBFS', 'tone', { f1: 0, f2: 5e7, log: false }, 300);
-    assert.ok(s && !s.exact && s.hi.length === 300);
     let max = -Infinity;
     for (let k = 0; k < sp.dbfs.length; k++) max = Math.max(max, sp.dbfs[k]);
-    assert.ok(Math.abs(Math.max(...(s?.hi ?? [])) - max) < 1e-9, 'peak-preserving');
-    assert.strictEqual(core.series('main', 'dBFS', 'tone', { f1: 0, f2: 5e7, log: false }, 300), s, 'cached per view');
     const q = core.query('main', 1.234e6, 'dBFS', 'tone', { f1: 0, f2: 5e7, log: false }, 300);
     assert.ok(q && Math.abs(q.f - 1.234e6) <= sp.df / 2);
     assert.equal(q?.value, sp.dbfs[q?.bin ?? 0]);
@@ -235,63 +230,11 @@ describe('FFT job queue (P1a, E34)', () => {
   });
 });
 
-describe('FFT plot from the reduced series (P1b)', () => {
-  const n = 1 << 14;
-  const core = new FftCore();
-  core.hold(4, dataset(n));
-  const r = drain(core.analyse(4, 'main', SIG, createDefaultSetup({ fs: 1e8, n, fullScale: 1, window: 'hann' })));
-  const page = { ...r, spectrum: spectrumFromWire(resultWire(r).wire.spectrum) };
-  const opts = { yUnit: 'dBFS' as const, scale: 'tone' as const, xScale: 'linear' as const, themeId: 'mpl-grid' as const, showMarkers: true, showIdealFloor: true, showNoiseFloor: true };
-
-  it('every bin when there are fewer bins than columns: the levels of spectrumY, its Y range without DC', () => {
-    const view = seriesView(page, false);
-    assert.ok(view);
-    const s = seriesOf(page, 'dBFS', 'noise', view!, 1 << 14);
-    const y = spectrumY(page, 'dBFS', 'noise').y;
-    assert.ok(s.exact && s.x.length === y.length);
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (let k = 0; k < y.length; k++) {
-      assert.ok(Math.abs(s.hi[k] - y[k]) <= 1e-9 * Math.max(1, Math.abs(y[k])), `bin ${k}`);
-      if (k >= 1 && Number.isFinite(y[k])) {
-        lo = Math.min(lo, y[k]);
-        hi = Math.max(hi, y[k]);
-      }
-    }
-    assert.ok(Math.abs(s.vmin - lo) < 1e-9 && Math.abs(s.vmax - hi) < 1e-9);
-  });
-
-  it('the spec drawn from the series has the limits, markers and floors of the one from every bin', () => {
-    const view = seriesView(page, false)!;
-    const red = seriesOf(page, 'dBFS', 'tone', view, 700);
-    const full = buildPlotSpec(page, 'spectrum', opts);
-    const fast = buildPlotSpec(page, 'spectrum', { ...opts, reduced: { main: red } });
-    assert.deepEqual(fast.xLim, full.xLim);
-    assert.deepEqual(fast.yLim, full.yLim);
-    assert.deepEqual(fast.hLines, full.hLines);
-    assert.equal(fast.markers.length, full.markers.length);
-    fast.markers.forEach((m, i) => assert.ok(Math.abs(m.y - full.markers[i].y) < 1e-9 && m.x === full.markers[i].x, m.label));
-    assert.equal(fast.yLabel, full.yLabel);
-    assert.ok(fast.series[0].x.length <= 1400 && full.series[0].x.length === n / 2 + 1);
-  });
-
-  it("the hover reads the peak bin of the pointer's pixel column", () => {
-    const view = seriesView(page, false)!;
-    const layout = layoutPlot(buildPlotSpec(page, 'spectrum', { ...opts, reduced: { main: seriesOf(page, 'dBFS', 'tone', view, 700) } }), 760, 470);
-    const px = layout.xToPx(1.234e6);
-    const h = snapHoverPoint(layout, px, layout.axes.y + 20);
-    const tone = page.tone.bin;
-    assert.ok(h && Math.abs(h.snappedX - tone * page.spectrum.df) < 1e-6, `${h?.snappedX}`);
-    const y = spectrumY(page, 'dBFS', 'tone').y;
-    assert.ok(Math.abs((h?.snappedY ?? 0) - y[tone]) < 1e-9);
-  });
-
-  it('checkRequest takes a plot hint with an analysis and a file to read, and refuses bad ones', () => {
+describe('FFT worker protocol (P1b): reading a file', () => {
+  it('checkRequest takes a file to read and refuses bad ones; an analysis carries no plot hint (U2a-3b)', () => {
     const base = { t: 'analyse', job: 1, panel: 'main', key: 2, signal: SIG, setup: createDefaultSetup({}) };
-    assert.deepEqual(checkRequest({ ...base, plot: { unit: 'dBV', scale: 'noise', log: true, columns: 900 } })?.t === 'analyse' && (checkRequest({ ...base, plot: { unit: 'dBV', scale: 'noise', log: true, columns: 900 } }) as { plot?: unknown }).plot, { unit: 'dBV', scale: 'noise', log: true, columns: 900 });
-    for (const plot of [{ unit: 'dBW', scale: 'tone', log: false, columns: 9 }, { unit: 'dBFS', scale: 'tone', log: 'no', columns: 9 }, { unit: 'dBFS', scale: 'tone', log: false, columns: 0 }, [1]]) {
-      assert.equal(checkRequest({ ...base, plot }), null, JSON.stringify(plot));
-    }
+    const checked = checkRequest({ ...base, plot: { unit: 'dBV', scale: 'noise', log: true, columns: 900 } });
+    assert.ok(checked?.t === 'analyse' && !('plot' in checked));
     const file = new File([`t,v\n0,1\n`], 'a.csv');
     const read = { t: 'read', req: 3, key: 4, id: 'u', name: 'a.csv', file, companion: null, fix: { delimiter: ';', decimalComma: true, badLines: 'skip' } };
     assert.equal(checkRequest(read)?.t, 'read');

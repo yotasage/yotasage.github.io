@@ -16,7 +16,6 @@ import styles from '../../styles/Fft.module.css';
 interface PlotSlotProps {
   store: FftStore;
   result: AnalysisResult;
-  columnsRef: { current: number };
   references: BibEntry[];
   /** U1c-1: the studio shell's places for the plot's tabs, readout, exports and the dock (Undo and Redo are its own). */
   hosts?: PlotHosts;
@@ -25,13 +24,12 @@ interface PlotSlotProps {
 }
 
 /** PlotStage with the plot choices from the store: a plot choice re-renders only this (P48). */
-export const PlotSlot = memo(function PlotSlot({ store, result, columnsRef, references, hosts, overlays }: PlotSlotProps) {
+export const PlotSlot = memo(function PlotSlot({ store, result, references, hosts, overlays }: PlotSlotProps) {
   const p = useFftStore(store, selectPlot);
   const set = useCallback((patch: Partial<PlotChoices>) => store.dispatch({ type: 'plot', patch }), [store]);
   const flip = (k: 'showMarkers' | 'showIdealFloor' | 'showNoiseFloor' | 'windowed' | 'windowAtF0') => () => set({ [k]: !store.getState().history.present.plot[k] });
   return (
     <PlotStage
-      columnsRef={columnsRef}
       result={result}
       plotTab={p.tab}
       yUnit={p.yUnit}

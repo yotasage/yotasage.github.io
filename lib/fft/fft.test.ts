@@ -10,14 +10,10 @@ import { openFile } from './data/open';
 import { generateBuiltinPreset } from './data/presets';
 import { foldFrequency } from '../dsp/tone';
 import { analyzeDataset, createDefaultSetup } from './metrics/analyze';
-import { buildPlotSpec } from './plot/engine';
-import {
-  exportPlotMatplotlibZip,
-  exportPlotSvg,
-  exportPlotTikz,
-  pyStringLiteral,
-  sanitizeCsvCell,
-} from './plot/exporters';
+import { pyStringLiteral, sanitizeCsvCell } from './export/escape';
+import { exportFigureOf } from './plot/figureExport';
+import { englishWords, type FftView } from './plot/figure';
+import { exportMatplotlibZipBundle, exportPlotSvg, exportPlotTikz } from '../plotter/exporters';
 import { exportResultsCsv, exportResultsLatex } from './export/results';
 import { decodeSettingsHash, encodeSettingsHash } from './state/settings';
 import type { SignalDef } from './types';
@@ -272,19 +268,28 @@ describe('Security boundaries & parser/exporter hardening', () => {
     ds.name = '=HYPERLINK("x") <script>alert(1)</script> \\write18{id}';
     const sig: SignalDef = { kind: 'single', timeCol: 0, colA: 1, colB: null, gain: 1, offset: 0, unit: 'V' };
     const res = analyzeDataset(ds, sig, createDefaultSetup({ fs: 1e6, n: 1024, fullScale: 1 }));
-    const spec = buildPlotSpec(res, 'spectrum', {
+    const view: FftView = {
+      tab: 'spectrum',
       yUnit: 'dBFS',
       xScale: 'linear',
-      themeId: 'mpl-default',
-      showMarkers: true,
-      showIdealFloor: true,
-      showNoiseFloor: true,
-    });
+      xLim: null,
+      yLim: null,
+      markers: true,
+      idealFloor: true,
+      noiseFloor: true,
+      windowView: 'shape',
+      windowCompare: null,
+      windowed: false,
+      windowAtF0: false,
+    };
+    // U2a-3b: the figure files are the plotter's exporters over the FFT figure, the name in its title.
+    const fig = exportFigureOf(res, view, englishWords, 'mpl-default');
+    assert.ok(fig.figure.title.includes('<script>'), 'the title carries the name');
 
-    const svg = exportPlotSvg(spec);
+    const svg = exportPlotSvg(fig.traces, fig.figure, fig.cursors);
     assert.ok(!svg.includes('<script>'), 'SVG must escape <script>');
 
-    const tikz = exportPlotTikz(spec);
+    const tikz = exportPlotTikz(fig.traces, fig.figure, fig.cursors);
     assert.ok(!tikz.includes('\\write18{id}'), 'TikZ must escape \\write18');
 
     const latex = exportResultsLatex(res);
@@ -293,7 +298,7 @@ describe('Security boundaries & parser/exporter hardening', () => {
     const csv = exportResultsCsv(res);
     assert.ok(csv.includes('Metric,'), 'CSV generated');
 
-    const zipBytes = exportPlotMatplotlibZip(spec);
+    const zipBytes = exportMatplotlibZipBundle(fig.traces, fig.figure, fig.cursors, 'fft');
     assert.ok(zipBytes.byteLength > 200, 'Matplotlib ZIP generated');
   });
 

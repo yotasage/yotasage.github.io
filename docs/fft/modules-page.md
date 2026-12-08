@@ -37,8 +37,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   (the stored send under `?handoff=`, then the channel; in the worker, or on the page without one or once it stopped),
   the receive wait, the byte budget's `drop` in the same entry; gives `received` (the status line's note) and `sends`.
 - [useFftAnalysis.tsx](../../components/Fft/useFftAnalysis.tsx) (7.5, U1c-2c): `AnalysisRunner` (memo, draws nothing):
-  the one reader of the setup and signal that starts the worker's jobs (`runAnalysisAsync` on panel `main` with the
-  plot's hint, the analysis wait, newest request wins), so a setting renders it rather than the page;
+  the one reader of the setup and signal that starts the worker's jobs (`runAnalysisAsync` on panel `main`; U2a-3b: no
+  plot hint, the page draws every bin; the analysis wait, newest request wins), so a setting renders it rather than the page;
   `useCompareResults(want, datasets, compareIds, activeId, result)` (U1c-3a): while `want` (the overlays on or the
   Compare dock tab seen) every listed dataset but the analysed one is analysed with its own defaults on its panel
   `compare:<id>` with its wait (`fftWaits`, the status line and the wait bar); gives `rows` (`CompareRow`: dataset,
@@ -127,8 +127,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   the load's failure in words), the hover readout (React state per move until U2b: `sceneHover` on the scene's layout,
   the spectrum's peak bin in the pointer's pixel column; the crosshair and dot as DOM lines over the canvas, so a move
   never redraws it), the figures' "Export ▾" menu (`fft-export-menu`, items `fft-export-png|svg|pdf|tikz|mpl` with
-  their old names; still the old engine's `buildPlotSpec`, loaded with exporters.ts and fflate at the first save, the
-  style 'auto' as MPL Grid, until U2a-3b/E1), the Window figures (`WindowFigures` through ./lazy.tsx) in the dock's
+  their old names and file names; U2a-3b: the figure the page shows through the plotter's exporters,
+  lib/fft/plot/figureExport.ts loaded at the first save, 960 × 720 figure units in the chosen look, 'auto' as MPL Grid,
+  written in 8 ms slices on the page; E1 brings the Export dialog), the Window figures (`WindowFigures` through ./lazy.tsx) in the dock's
   Window figures tab while it is shown (choosing the Window view opens it there: `dock.show('window')`; without a dock
   under the canvas on the Window tab). `hosts` (`PlotHosts`: toolbar, readout, exports, `dock?`) put each part in its
   place through `into`; with hosts the card fills the stage edge to edge (`.stageCard` padding 0, `.canvasFill` without
@@ -224,7 +225,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
 - [lib/ui/i18n/fftFigure.ts](../../lib/ui/i18n/fftFigure.ts) (3.3, U2a-2): `fft.fig.*`, the figure builder's titles, axis
-  labels (units in brackets), legend names and the labels of floors, spans and markers (D25).
+  labels (units in brackets), legend names and the labels of floors, spans and markers (D25). U2a-3b: registered in English
+  by [lib/ui/i18nRegister/fftFigure.ts](../../lib/ui/i18nRegister/fftFigure.ts), which the scene's chunk imports, so
+  they are not in the first load.
 - [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status);
   U1c-2b: `fft.dock.*` (tabs, open, no spurs), `fft.toolbar.*` (views, Show, Export), `fft.results.headline`/`all`.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the
@@ -234,4 +237,4 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [lib/ui/i18n/fftUndo.ts](../../lib/ui/i18n/fftUndo.ts) (U1b): `fft.undo.*` (buttons, labels, `fft.undo.f.<field>`),
   `fft.session.*`, `fft.link.*`, `fft.results.linkCopiedWithout`.
 - P2: each one's `nb` is in its `*Nb.ts` twin; [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (1.0)
-  registers the English and loads the twins with `registerI18nNbLoader` when Norwegian is chosen (the plotter's P5).
+  registers the English (the figure's with the scene, above) and loads the twins with `registerI18nNbLoader` when Norwegian is chosen (the plotter's P5).

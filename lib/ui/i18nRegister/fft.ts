@@ -1,12 +1,12 @@
 // The FFT tool's words: English at once, Norwegian loaded only when Norwegian is chosen (P2, as the plotter's P5).
-// With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md).
+// With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md). The figure's English
+// words load with the plot's scene (./fftFigure.ts, U2a-3b).
 import { en as fftEn } from '../i18n/fft';
 import { en as fftWaitsEn } from '../i18n/fftWaits';
 import { en as fftDataEn } from '../i18n/fftData';
 import { en as fftUndoEn } from '../i18n/fftUndo';
 import { en as fftShellEn } from '../i18n/fftShell';
 import { en as fftSetupEn } from '../i18n/fftSetup';
-import { en as fftFigureEn } from '../i18n/fftFigure';
 import type * as FftNb from '../i18n/fftNb';
 import type * as FftWaitsNb from '../i18n/fftWaitsNb';
 import type * as FftDataNb from '../i18n/fftDataNb';
@@ -22,7 +22,6 @@ registerI18n(fftDataEn, {});
 registerI18n(fftUndoEn, {});
 registerI18n(fftShellEn, {});
 registerI18n(fftSetupEn, {});
-registerI18n(fftFigureEn, {});
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.

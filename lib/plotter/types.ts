@@ -680,8 +680,9 @@ export function formatEng(value: number, unit = '', sig = 4): string {
       [1e-12, 'p'],
       [1e-15, 'f'],
     ];
-    // Do not SI-prefix dB, %, deg, °C, bit
-    const skipPrefix = ['dB', '%', 'deg', '°', '°C', 'bit', 'FS'].includes(unit);
+    // Do not SI-prefix %, deg, °C, bit, FS or any dB-family unit (dB, dBFS, dBc, dBm, dBV, dBµV, dB/Hz, dBFS/Hz, …):
+    // −0.5 dBFS reads "-0.5 dBFS", not "-500 mdBFS".
+    const skipPrefix = unit.startsWith('dB') || ['%', 'deg', '°', '°C', 'bit', 'FS'].includes(unit);
     if (!skipPrefix) {
       for (const [scale, pfx] of prefixes) {
         if (abs >= scale * 0.9999 && abs < scale * 1000) {

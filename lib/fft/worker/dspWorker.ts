@@ -1,7 +1,7 @@
 // The FFT tool's analysis worker (P1a, D13; architecture.md §4): every message is checked (protocol.ts `checkRequest`),
 // datasets are held once in the core (core.ts), analyses and tone fits run as sliced jobs that a cancel or a newer
 // analysis of the same panel stops at the next slice (E34), results go back with their power transferred (E33), and
-// reduced series, queries and band powers are answered between slices from each panel's last result.
+// queries and band powers are answered between slices from each panel's last result.
 
 import { ackTaken, checkHandoffPayload, listenFftHandoff, SCAN_SLICE, scanColumnsSteps, type CheckedHandoff } from '../../waveforms/fftChannel';
 import { takeHandoff } from '../../waveforms/handoffStore';
@@ -10,8 +10,8 @@ import { openUnit, readProblem } from '../data/open';
 import { computeWindowFacts, FACTS_PROTO_MAX } from '../../dsp/windowFacts';
 import { DEFAULT_WINDOW_PARAMS, type WindowKind } from '../../dsp/windows';
 import type { AnalysisCount } from '../dsp/progress';
-import { FftCore, JobQueue, messageTurn, NOT_HELD, resultWire, seriesKey, seriesView } from './core';
-import { checkRequest, refusedIds, type HandoffReply, type Reply, type Request, type SeriesData } from './protocol';
+import { FftCore, JobQueue, messageTurn, NOT_HELD, resultWire } from './core';
+import { checkRequest, refusedIds, type HandoffReply, type Reply, type Request } from './protocol';
 
 /** O3c: an analysis's share is posted at most this often (and at the end of each count). */
 const PROGRESS_MS = 40;
@@ -21,12 +21,6 @@ const jobs = new JobQueue(messageTurn());
 
 function post(m: Reply | HandoffReply, transfer: Transferable[] = []): void {
   (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer);
-}
-
-/** A series as posted: its arrays copied (the core's cache keeps its own) and transferred. */
-function seriesCopy(s: SeriesData): { data: SeriesData; transfer: ArrayBuffer[] } {
-  const data: SeriesData = { x: s.x.slice(), lo: s.lo.slice(), hi: s.hi.slice(), peak: s.peak.slice(), fpk: s.fpk.slice(), exact: s.exact, vmin: s.vmin, vmax: s.vmax };
-  return { data, transfer: [data.x.buffer, data.lo.buffer, data.hi.buffer, data.peak.buffer, data.fpk.buffer] as ArrayBuffer[] };
 }
 
 function failure(err: Error): { code: 'notHeld' | 'failed'; error: string } {
@@ -180,13 +174,7 @@ function handle(msg: Request): void {
             ahead = 0;
             setTimeout(workAhead, 50);
           }
-          // P1b: the whole spectrum reduced for the plot the page shows it in, posted with the result.
-          const hint = msg.plot;
-          const view = hint ? seriesView(result, hint.log) : null;
-          const s = hint && view ? core.series(msg.panel, hint.unit, hint.scale, view, hint.columns) : null;
-          if (!hint || !view || !s) return post({ t: 'result', job, result: wire }, transfer);
-          const c = seriesCopy(s);
-          post({ t: 'result', job, result: wire, series: { ...c.data, key: seriesKey(hint.unit, hint.scale, view, hint.columns) } }, [...transfer, ...c.transfer]);
+          post({ t: 'result', job, result: wire }, transfer);
         },
         failed: (err) => post({ t: 'error', job, ...failure(err) }),
         cancelled: () => post({ t: 'cancelled', job }),
@@ -212,12 +200,6 @@ function handle(msg: Request): void {
     case 'cancel':
       jobs.cancel(msg.job);
       return;
-    case 'series': {
-      const s = core.series(msg.panel, msg.unit, msg.scale, msg.view, msg.columns);
-      if (!s) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
-      const c = seriesCopy(s);
-      return post({ t: 'series', req: msg.req, ...c.data }, c.transfer);
-    }
     case 'query': {
       const q = core.query(msg.panel, msg.f, msg.unit, msg.scale, msg.view, msg.columns);
       if (!q) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });

@@ -15,7 +15,7 @@ import { tekIqSet } from '../plotter/fixtures/tekiq.mjs';
 import { ngspiceAppended } from '../plotter/fixtures/sweeps.mjs';
 import * as importedSettings from '../../../lib/fft/state/settings.ts';
 import * as importedResults from '../../../lib/fft/export/results.ts';
-import * as importedExporters from '../../../lib/fft/plot/exporters.ts';
+import * as importedExporters from '../../../lib/fft/export/escape.ts';
 import { ALL, guard, row, unwrap } from './lib.mjs';
 import { FIXTURES, FS_PP, fixture, forget } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';

@@ -2,7 +2,7 @@
 // that starts the worker's jobs, so a setting re-renders it (it draws nothing) rather than the page; the page hears
 // only `analysing` and the result. `useCompareResults` analyses the other datasets while Compare is wanted (U1c-3a: its
 // overlays are on or its dock tab is seen).
-import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
 import { fftWaits } from '../../lib/fft/waits';
 import { runAnalysisAsync, WorkerLost } from '../../lib/fft/worker/client';
@@ -16,8 +16,6 @@ export interface AnalysisRunnerProps {
   dataset: ParsedDataset | undefined;
   /** The saved session is back (P31: the example is analysed once, after the page started). */
   ready: boolean;
-  /** P1b: the plot's width in columns, so the worker posts its reduced series with the result (PlotStage keeps it). */
-  columnsRef: MutableRefObject<number>;
   onResult: (r: AnalysisResult) => void;
   onAnalysing: (on: boolean) => void;
 }
@@ -26,7 +24,7 @@ export interface AnalysisRunnerProps {
  * Runs the analysis whenever the dataset, the signal or the setup changes, in the worker for large N (P1b). The newest
  * request wins: an older one's result is dropped and its wait ended (the client cancels its job, AnalysisCancelled).
  */
-export const AnalysisRunner = memo(function AnalysisRunner({ store, dataset, ready, columnsRef, onResult, onAnalysing }: AnalysisRunnerProps) {
+export const AnalysisRunner = memo(function AnalysisRunner({ store, dataset, ready, onResult, onAnalysing }: AnalysisRunnerProps) {
   const setup = useFftStore(store, selectSetup);
   const signal = useFftStore(store, selectSignal);
   const reqIdRef = useRef(0);
@@ -38,9 +36,7 @@ export const AnalysisRunner = memo(function AnalysisRunner({ store, dataset, rea
     // O3c: "Computing the Welch spectrum of C3" with its segments (or the FFT's stages), share and time left; shown
     // only past 150 ms (lib/fft/waits.ts). A newer setup ends it (the worker then runs the new one after it).
     const wait = fftWaits.begin({ kind: 'analysis', name: dataset.name, model: setup.estimator, samples: Math.min(setup.n, dataset.rows) });
-    const pl = store.getState().history.present.plot;
-    const hint = { unit: pl.yUnit, scale: pl.scale, log: pl.xScale === 'log', columns: Math.max(1, Math.min(16384, Math.round(columnsRef.current))) };
-    runAnalysisAsync(dataset, signal, setup, (done, count) => wait.progress(done, count), 'main', hint)
+    runAnalysisAsync(dataset, signal, setup, (done, count) => wait.progress(done, count), 'main')
       .then((res) => {
         if (!cancelled && reqId === reqIdRef.current) onResult(res);
       })
@@ -57,7 +53,7 @@ export const AnalysisRunner = memo(function AnalysisRunner({ store, dataset, rea
       cancelled = true;
       wait.end();
     };
-  }, [dataset, signal, setup, ready, store, columnsRef, onResult, onAnalysing]);
+  }, [dataset, signal, setup, ready, store, onResult, onAnalysing]);
   return null;
 });
 

@@ -21,7 +21,7 @@ const ENGLISH: Record<string, string> = { ...fftEn, ...figEn };
 export const englishWords: FigureWords = (key, params = {}) =>
   ENGLISH[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 
-/** A second window drawn dashed in the Window view (the same shape as windowSpecs.ts's `WindowCompare`). */
+/** A second window drawn dashed in the Window view. */
 export interface FigureWindowCompare {
   kind: ResolvedWindowKind;
   params: WindowParams;
@@ -104,7 +104,7 @@ export interface TraceStyle {
   markerSize?: number;
   opacity?: number;
   yAxis?: 'left' | 'right';
-  /** The unit of a value read off the trace (marker captions, hover); '' for dB values (formatEng would prefix them). */
+  /** The unit of a value read off the trace (marker captions, hover; dB units too since U2a-3b: formatEng gives them no prefix). */
   unit?: string;
 }
 

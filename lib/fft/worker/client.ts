@@ -15,8 +15,8 @@ import { analysisCostNs } from '../metrics/analysisPlan';
 import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
 import { drain, type AnalysisCount } from '../dsp/progress';
 import { spectrumFromWire } from '../dsp/spectrum';
-import { FftCore, JobQueue, messageTurn, seriesKey, seriesOf, seriesView } from './core';
-import type { AnalysisResultWire, BandPowerData, HandoffReply, PlotHint, QueryData, Reply, Request, SeriesData, SeriesView } from './protocol';
+import { FftCore, JobQueue, messageTurn } from './core';
+import type { AnalysisResultWire, BandPowerData, HandoffReply, QueryData, Reply, Request, SeriesView } from './protocol';
 import type { CheckedHandoff } from '../../waveforms/fftChannel';
 import { openUnit, type OpenUnit, type ReadFix, type ReadProblem, type ReadWatch } from '../data/open';
 
@@ -83,18 +83,6 @@ const inWorker = new Set<number>();
 let receiver: HandoffReceiver | null = null;
 let receiving = false;
 const lostListeners = new Set<(lostData: boolean) => void>();
-
-/** P1b: each panel's last result, and the reduced series known for each result (the worker's, or made here). */
-const latest = new Map<string, AnalysisResult>();
-const seriesKnown = new WeakMap<AnalysisResult, Map<string, SeriesData>>();
-
-function keepSeries(r: AnalysisResult, key: string, s: SeriesData): SeriesData {
-  let m = seriesKnown.get(r);
-  if (!m) seriesKnown.set(r, (m = new Map()));
-  if (m.size >= 8) m.delete(m.keys().next().value as string);
-  m.set(key, s);
-  return s;
-}
 
 /** P1b: files being read in the worker, by request number. */
 interface Reading {
@@ -164,14 +152,7 @@ function onReply(m: Reply | HandoffReply): void {
       const p = settle(m.job);
       if (!p) return;
       const r = hydrate(m.result);
-      if (p.panel !== undefined) {
-        panelAt.set(p.panel, 'worker');
-        latest.set(p.panel, r);
-      }
-      if (m.series) {
-        const { key, ...data } = m.series;
-        keepSeries(r, key, data);
-      }
+      if (p.panel !== undefined) panelAt.set(p.panel, 'worker');
       p.resolve(r);
       return;
     }
@@ -187,7 +168,6 @@ function onReply(m: Reply | HandoffReply): void {
       if (id !== undefined) settle(id)?.reject(new Error(m.error));
       return;
     }
-    case 'series':
     case 'query':
     case 'bandPower': {
       const { t: _t, req, ...data } = m;
@@ -315,7 +295,6 @@ function analyseOnPage(ds: ParsedDataset, signal: SignalDef, setup: Setup, panel
     return Promise.resolve().then(() => {
       const r = drain(pageCore.analyse(key, panel, signal, setup));
       panelAt.set(panel, 'page');
-      latest.set(panel, r);
       return r;
     });
   }
@@ -331,7 +310,6 @@ function analyseOnPage(ds: ParsedDataset, signal: SignalDef, setup: Setup, panel
       progress: onProgress,
       done: (r) => {
         panelAt.set(panel, 'page');
-        latest.set(panel, r);
         settle(job)?.resolve(r);
       },
       failed: (e) => settle(job)?.reject(e),
@@ -342,12 +320,11 @@ function analyseOnPage(ds: ParsedDataset, signal: SignalDef, setup: Setup, panel
 
 /**
  * The analysis of `setup` on `dataset` for `panel` (one running per panel). O3c: `onProgress` hears its share while
- * it runs in the worker (or in slices on the page). P1b: with `plot`, the worker posts the whole spectrum's reduced
- * series for that plot with the result (`seriesNow` then has it). P1b: with a worker every analysis runs there, small
+ * it runs in the worker (or in slices on the page). P1b: with a worker every analysis runs there, small
  * ones too: the page's first analysis of the session costs it 60–80 ms (the analysis code loaded and compiled cold), a
  * long task the cost model cannot see (P31, B-COMPARE); the page runs them only without a worker.
  */
-export function runAnalysisAsync(dataset: ParsedDataset, signal: SignalDef, setup: Setup, onProgress?: AnalysisProgress, panel = 'main', plot?: PlotHint): Promise<AnalysisResult> {
+export function runAnalysisAsync(dataset: ParsedDataset, signal: SignalDef, setup: Setup, onProgress?: AnalysisProgress, panel = 'main'): Promise<AnalysisResult> {
   supersede(panel);
   const local = !movedAway.has(dataset);
   const w = getWorker();
@@ -362,7 +339,7 @@ export function runAnalysisAsync(dataset: ParsedDataset, signal: SignalDef, setu
       const key = ensureHeld(w, dataset);
       pending.set(job, { resolve: resolve as (v: unknown) => void, reject, progress: onProgress, panel, onPage });
       panelJob.set(panel, job);
-      send(w, plot ? { t: 'analyse', job, panel, key, signal, setup, plot } : { t: 'analyse', job, panel, key, signal, setup });
+      send(w, { t: 'analyse', job, panel, key, signal, setup });
     } catch (err) {
       settle(job);
       if (onPage) onPage().then(resolve, reject);
@@ -427,40 +404,6 @@ function ask<T>(panel: string, m: (req: number) => Request, here: () => T | null
     pending.set(req, { resolve: resolve as (v: unknown) => void, reject, onPage: null });
     send(w, m(req));
   });
-}
-
-/** `panel`'s spectrum reduced to `columns` pixel columns over `view` (peak-preserving; cached per view where it is). */
-export function seriesAsync(panel: string, unit: YAxisUnit, scale: SpectrumScale, view: SeriesView, columns: number): Promise<SeriesData> {
-  return ask(panel, (req) => ({ t: 'series', req, panel, unit, scale, view, columns }), () => pageCore.series(panel, unit, scale, view, columns));
-}
-
-/**
- * P1b: the reduced series of `result` (`panel`'s) over its whole spectrum for a plot, when it is at hand: the one the
- * worker posted with the result or sent since, or, for a result the worker does not hold (it ran on the page, a newer
- * one replaced it, or the worker stopped), made here from the result's power. Null when the worker has to be asked
- * (`seriesFor`) or the spectrum has no view.
- */
-export function seriesNow(panel: string, result: AnalysisResult, unit: YAxisUnit, scale: SpectrumScale, log: boolean, columns: number): SeriesData | null {
-  const view = seriesView(result, log);
-  if (!view) return null;
-  const key = seriesKey(unit, scale, view, columns);
-  const hit = seriesKnown.get(result)?.get(key);
-  if (hit) return hit;
-  if (panelAt.get(panel) === 'worker' && latest.get(panel) === result && worker) return null;
-  return keepSeries(result, key, seriesOf(result, unit, scale, view, columns));
-}
-
-/** `seriesNow`, asking the worker when it holds the result (made here when it cannot answer). */
-export function seriesFor(panel: string, result: AnalysisResult, unit: YAxisUnit, scale: SpectrumScale, log: boolean, columns: number): Promise<SeriesData | null> {
-  const now = seriesNow(panel, result, unit, scale, log, columns);
-  const view = seriesView(result, log);
-  if (now || !view) return Promise.resolve(now);
-  const key = seriesKey(unit, scale, view, columns);
-  const here = () => keepSeries(result, key, seriesOf(result, unit, scale, view, columns));
-  return seriesAsync(panel, unit, scale, view, columns).then(
-    (s) => (latest.get(panel) === result ? keepSeries(result, key, s) : here()),
-    here,
-  );
 }
 
 /** The exact bin at `f` and, with a view, the peak of its pixel column (hover, cursors). */

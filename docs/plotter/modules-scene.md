@@ -57,7 +57,9 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   items as an export shows them (no selection, handles, drafts or crosshair), every size, colour and font the
   overlay's: spans that follow the cursors, vertical cursors (A and B only with `exportCursors`, extra ones always; dashed
   line, pill, snap dot rings; N3: each linked lane's value tags from `SceneFigure.cursorRows`), horizontal cursors (Y1, Y2 with the ΔY readout, extra ones), markers (pin shapes with the
-  halo, callout with leader line and coordinates), text boxes (fill with its opacity, border, padding, alignment, lines)
+  halo, callout with leader line and coordinates; the leader from the marker to the box's nearest point, dashed when
+  the label was moved (`labelDx` and `labelDy` both set, as `computeMarkerLabelRect` places it), solid at the default
+  place: FFT U2a-3b, scene.test.ts), text boxes (fill with its opacity, border, padding, alignment, lines)
   and arrows (line, filled head, label box), and the A and B badges of `layoutBadges`. Circles are 32-gons.
 - [export.ts](../../lib/plotter/scene/export.ts) (E2a): `exportDisplayList(traces, figure, cursors, width, transparentBg,
   isSiteDark, { measure?, dpr?, xUnit?, height? })` → `{ list, measure }` (every export's list: `cleanForExport`, `buildFigure` with `dpr` (1;

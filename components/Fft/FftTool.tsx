@@ -90,7 +90,6 @@ export default function FftTool({ references }: FftToolProps) {
   /** An analysis of the setup in use is running (the "Coherent setup…" panel shows the wait). */
   const [analysing, setAnalysing] = useState(false);
   // P1b: the plot the result is shown in, so the worker posts its reduced series with the result.
-  const plotColsRef = useRef(760);
 
   const coh = useCoherent(store, result, activeDs);
   const activeId = activeDs?.id ?? null;
@@ -120,7 +119,7 @@ export default function FftTool({ references }: FftToolProps) {
   };
   return (
     <FftStoreContext.Provider value={store}>
-    <AnalysisRunner store={store} dataset={activeDs} ready={ready} columnsRef={plotColsRef} onResult={setResult} onAnalysing={setAnalysing} />
+    <AnalysisRunner store={store} dataset={activeDs} ready={ready} onResult={setResult} onAnalysing={setAnalysing} />
     <FftShell
       dataset={activeDs?.name}
       data={shellData}
@@ -187,7 +186,7 @@ export default function FftTool({ references }: FftToolProps) {
         stage: (
           <>
             {result ? (
-              <PlotSlot store={store} result={result} columnsRef={plotColsRef} references={references} hosts={hosts} overlays={compare.overlays} />
+              <PlotSlot store={store} result={result} references={references} hosts={hosts} overlays={compare.overlays} />
             ) : (
               <div className={styles.firstWait} aria-busy="true" data-testid="fft-first">
                 {t('fft.wait.first')}

@@ -8,7 +8,8 @@ import { CZT_POINTS } from '../../dsp/limits';
 import { createDefaultSetup, runAnalysis } from '../metrics/analyze';
 import { DEFAULT_SPECTRUM_SCALE, decodeSettingsHash, encodeSettingsHash, sanitizeSpectrumScale } from '../state/settings';
 import type { AnalysisResult, Setup, WindowKind } from '../types';
-import { buildPlotSpec } from './engine';
+import { buildFftFigure, type FftView } from './figure';
+import { traceLength, traceValueAt } from '../../plotter/traceData';
 import { spectrumY } from './spectrumY';
 
 const N = 4096;
@@ -34,13 +35,28 @@ function tone(amp: number, delta: number, setup: Partial<Setup>): AnalysisResult
   });
 }
 
+const valuesOf = (t: Parameters<typeof traceLength>[0]): number[] => Array.from({ length: traceLength(t) }, (_, i) => traceValueAt(t, i));
+
 const max = (a: ArrayLike<number>): number => {
   let m = -Infinity;
   for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i];
   return m;
 };
 
-const BASE = { xScale: 'linear', themeId: 'mpl-default', showMarkers: false, showIdealFloor: false, showNoiseFloor: false } as const;
+const BASE: FftView = {
+  tab: 'spectrum',
+  yUnit: 'dBFS',
+  xScale: 'linear',
+  xLim: null,
+  yLim: null,
+  markers: false,
+  idealFloor: false,
+  noiseFloor: false,
+  windowView: 'shape',
+  windowCompare: null,
+  windowed: false,
+  windowAtF0: false,
+};
 
 describe('spectrum scale (D6)', () => {
   it('reads a coherent tone at its level on the amplitude scale for every window', () => {
@@ -68,8 +84,8 @@ describe('spectrum scale (D6)', () => {
     assert.equal(y.label, 'Tone level, dB re 1 V² (peak-calibrated, window: Hann)');
     assert.equal(y.unit, 'dB');
     assert.ok(Math.abs(max(y.y) - 10 * Math.log10(0.125)) < 0.01);
-    // The plot spec uses the same words (today's page: the default, the amplitude scale).
-    assert.equal(buildPlotSpec(r, 'spectrum', { ...BASE, yUnit: 'dBFS' }).yLabel, spectrumY(r, 'dBFS').label);
+    // The figure uses the same words (today's page: the default, the amplitude scale).
+    assert.equal(buildFftFigure(r, BASE).figure.yLeftLabel, spectrumY(r, 'dBFS').label);
   });
 
   it('draws every Compare overlay in the chosen Y unit and scale (E27)', () => {
@@ -77,15 +93,15 @@ describe('spectrum scale (D6)', () => {
     const b = tone(0.05, 0.3, { window: 'hann' });
     for (const yUnit of ['dBFS', 'dBV', 'dBm', 'asd', 'nsd'] as const) {
       for (const scale of ['tone', 'noise'] as const) {
-        const spec = buildPlotSpec(a, 'spectrum', { ...BASE, yUnit, scale, compareResults: [b] });
-        const overlay = spec.series.find((s) => s.id === 'cmp-0');
+        const built = buildFftFigure(a, { ...BASE, yUnit, scale, compare: [b] });
+        const overlay = built.traces.find((t) => t.config.id === 'cmp-0');
         assert.ok(overlay, `${yUnit}: an overlay`);
-        assert.deepEqual(Array.from(overlay.y), Array.from(spectrumY(b, yUnit, scale).y), `${yUnit} ${scale}`);
-        assert.equal(spec.yUnit, spectrumY(a, yUnit, scale).unit);
+        assert.deepEqual(valuesOf(overlay), Array.from(spectrumY(b, yUnit, scale).y), `${yUnit} ${scale}`);
+        assert.ok(built.figure.yLeftLabel?.includes(spectrumY(a, yUnit, scale).unit), `${yUnit}: the unit in the label`);
       }
     }
     // ASD is not dBFS: the overlay is not its dBFS series (the fall-through E27 found).
-    const asd = buildPlotSpec(a, 'spectrum', { ...BASE, yUnit: 'asd', compareResults: [b] }).series[1].y;
+    const asd = valuesOf(buildFftFigure(a, { ...BASE, yUnit: 'asd', compare: [b] }).traces[1]);
     assert.ok(Math.abs(max(asd) - max(b.spectrum.dbfs)) > 1);
   });
 

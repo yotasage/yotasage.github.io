@@ -5,7 +5,7 @@
 // cell), LaTeX names through `texText`, Markdown through `mdText`.
 
 import type { AnalysisResult } from '../types';
-import { escapeLatex } from '../plot/exporters';
+import { escapeLatex } from './escape';
 import { csvCell, texText, xmlText } from '../../plotter/escape';
 
 /** One comma-separated CSV row, every cell through the plotter's `csvCell`. */

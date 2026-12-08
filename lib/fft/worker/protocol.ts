@@ -33,17 +33,6 @@ export interface SeriesView {
   log: boolean;
 }
 
-/**
- * P1b: the plot an analysis is shown in (its Y unit and scale, a log X axis, its pixel columns): the worker posts the
- * whole spectrum's reduced series with the result, so the page draws it without a further request.
- */
-export interface PlotHint {
-  unit: YAxisUnit;
-  scale: SpectrumScale;
-  log: boolean;
-  columns: number;
-}
-
 /** Page → worker. */
 export type Request =
   | { t: 'open'; key: number; ds: ParsedDataset }
@@ -51,30 +40,14 @@ export type Request =
   | { t: 'cancelRead'; req: number }
   | { t: 'drop'; key: number }
   | { t: 'receive'; hello: boolean; take: string | null }
-  | { t: 'analyse'; job: number; panel: string; key: number; signal: SignalDef; setup: Setup; plot?: PlotHint }
+  | { t: 'analyse'; job: number; panel: string; key: number; signal: SignalDef; setup: Setup }
   | { t: 'fit'; job: number; key: number; signal: SignalDef; setup: Setup }
   | { t: 'cancel'; job: number }
-  | { t: 'series'; req: number; panel: string; unit: YAxisUnit; scale: SpectrumScale; view: SeriesView; columns: number }
   | { t: 'query'; req: number; panel: string; f: number; unit: YAxisUnit; scale: SpectrumScale; view: SeriesView | null; columns: number }
   | { t: 'bandPower'; req: number; panel: string; f1: number; f2: number };
 
 /** A result as posted: its spectrum is the power (transferred), the noise mask and the scalars (E33). */
 export type AnalysisResultWire = Omit<AnalysisResult, 'spectrum'> & { spectrum: SpectrumWire };
-
-/**
- * A reduced series: per pixel column the lowest and highest level, the bin of the highest and its frequency (or every
- * bin, `exact`), and the lowest and highest finite level from bin 1 on (P1b: the plot's Y range).
- */
-export interface SeriesData {
-  x: Float64Array;
-  lo: Float64Array;
-  hi: Float64Array;
-  peak: Int32Array;
-  fpk: Float64Array;
-  exact: boolean;
-  vmin: number;
-  vmax: number;
-}
 
 export interface QueryData {
   bin: number;
@@ -104,11 +77,10 @@ export type HandoffReply =
 /** Worker → page. */
 export type Reply =
   | { t: 'progress'; job: number; done: number; count?: AnalysisCount }
-  | { t: 'result'; job: number; result: AnalysisResultWire; series?: SeriesData & { key: string } }
+  | { t: 'result'; job: number; result: AnalysisResultWire }
   | { t: 'fitted'; job: number; fit: RecordToneFit }
   | { t: 'cancelled'; job: number }
   | { t: 'error'; job?: number; req?: number; code: 'bad' | 'notHeld' | 'failed'; error: string }
-  | ({ t: 'series'; req: number } & SeriesData)
   | ({ t: 'query'; req: number } & QueryData)
   | ({ t: 'bandPower'; req: number } & BandPowerData)
   | ReadReply
@@ -254,24 +226,15 @@ export function checkRequest(raw: unknown): Request | null {
       const setup = sanitizeSetup(m.setup);
       if (m.t === 'fit') return { t: 'fit', job: m.job, key: m.key, signal, setup };
       if (typeof m.panel !== 'string' || !PANEL.test(m.panel)) return null;
-      if (m.plot === undefined) return { t: 'analyse', job: m.job, panel: m.panel, key: m.key, signal, setup };
-      const h = m.plot;
-      if (!plain(h) || !Y_UNITS.has(h.unit as string) || (h.scale !== 'tone' && h.scale !== 'noise') || typeof h.log !== 'boolean' || !intIn(h.columns, 1, PROTOCOL_LIMITS.pixels)) return null;
-      const plot: PlotHint = { unit: h.unit as YAxisUnit, scale: h.scale as SpectrumScale, log: h.log, columns: h.columns };
-      return { t: 'analyse', job: m.job, panel: m.panel, key: m.key, signal, setup, plot };
+      return { t: 'analyse', job: m.job, panel: m.panel, key: m.key, signal, setup };
     }
     case 'cancel':
       return intIn(m.job, 0, Number.MAX_SAFE_INTEGER) ? { t: 'cancel', job: m.job } : null;
-    case 'series':
     case 'query': {
       if (!intIn(m.req, 0, Number.MAX_SAFE_INTEGER) || typeof m.panel !== 'string' || !PANEL.test(m.panel)) return null;
       if (!Y_UNITS.has(m.unit as string) || (m.scale !== 'tone' && m.scale !== 'noise') || !intIn(m.columns, 1, PROTOCOL_LIMITS.pixels)) return null;
       const unit = m.unit as YAxisUnit;
       const scale = m.scale as SpectrumScale;
-      if (m.t === 'series') {
-        const view = checkView(m.view);
-        return view ? { t: 'series', req: m.req, panel: m.panel, unit, scale, view, columns: m.columns } : null;
-      }
       const view = m.view === null ? null : checkView(m.view);
       if ((m.view !== null && !view) || !isNum(m.f)) return null;
       return { t: 'query', req: m.req, panel: m.panel, f: m.f, unit, scale, view, columns: m.columns };

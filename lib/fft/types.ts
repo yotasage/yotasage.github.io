@@ -114,11 +114,12 @@ export type SpectrumScale = 'tone' | 'noise';
 
 export type PlotTabId = 'spectrum' | 'time' | 'harmonics' | 'window' | 'intnoise';
 
-/** The figure exports' looks (the old engine's themes; U2a-3b and E1 move the exports to the plotter's presets). */
+/** The matplotlib looks the plot and its exports may take (the plotter's mpl-default, mpl-grid and dark-scope themes,
+ * lib/fft/plot/figureParts.ts `plotStyle`; U2a-3b). */
 export type FigureStyleId = 'mpl-default' | 'mpl-grid' | 'mpl-dark';
 
 /** The plot style chosen on the toolbar (U2a-3a): 'auto' follows the site theme on the page and draws the exports in
- * MPL Grid; a look draws the page in the plotter's matching theme (lib/fft/plot/scene.ts `plotStyle`) and the exports in it. */
+ * MPL Grid; a look draws the page and the exports in the plotter's matching theme (lib/fft/plot/figureParts.ts `plotStyle`). */
 export type PlotThemeId = 'auto' | FigureStyleId;
 
 export interface ColumnInfo {

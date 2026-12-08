@@ -15,6 +15,8 @@ import { MONO_FONT } from '../../plotter/render/ctx';
 import { traceLength, traceNearestIndex, traceTimeAt, traceValueAt } from '../../plotter/traceData';
 import { shownColor } from '../../plotter/traceStyle';
 import { buildFftFigure, type FftFigure, type FftView, type FigureWords } from './figure';
+// U2a-3b: the figure's English words come with this chunk (not the first load).
+import '../../ui/i18nRegister/fftFigure';
 
 export { plotStyle } from './figureParts';
 import { spectrumYMeta } from './spectrumY';

@@ -1,6 +1,6 @@
 // The FFT figure builder (U2a-2, D15; notes-S0.md §5 "The shape for U2a"): a result and the page's view → the
 // plotter's FigureConfig, ResolvedTraces and CursorState for every tab, drawn by lib/plotter/scene/ (U2a-3). It
-// replaces lib/fft/plot/engine.ts's `buildPlotSpec`; lib/fft/plot/figureParity.ts compares the two per view.
+// replaced the old engine's `buildPlotSpec` (removed in U2a-3b); lib/fft/plot/figureCheck.ts holds it to fixed values.
 //
 // D13: the spectrum is one power array; the shown unit's array is made from it once per (spectrum, unit, scale) and
 // kept in a WeakMap by the spectrum, so switching back to a unit or redrawing makes nothing. Every trace refers to the
@@ -133,7 +133,7 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
   const xMax = fAt(n - 1) ?? sp.nyquist;
 
   const traces: ResolvedTrace[] = [
-    figureTrace('primary', result.datasetName, shown.axis, shown.y, { color: ROLE.primary, lineWidth: 1.25, unit: dB ? '' : meta.unit }),
+    figureTrace('primary', result.datasetName, shown.axis, shown.y, { color: ROLE.primary, lineWidth: 1.25, unit: meta.unit }),
   ];
   let xMaxAll = xMax;
   const others = !czt ? (view.compare ?? []) : [];
@@ -142,7 +142,7 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
     const ps = other.spectrum;
     const otherMax = ps.power.length > 0 ? (ps.power.length - 1) * ps.df : ps.nyquist;
     if (otherMax > xMaxAll) xMaxAll = otherMax;
-    traces.push(figureTrace(`cmp-${idx}`, other.datasetName, o.axis, o.y, { color: COMPARE_COLOURS[idx % COMPARE_COLOURS.length], lineWidth: 1.1, unit: dB ? '' : meta.unit }));
+    traces.push(figureTrace(`cmp-${idx}`, other.datasetName, o.axis, o.y, { color: COMPARE_COLOURS[idx % COMPARE_COLOURS.length], lineWidth: 1.1, unit: meta.unit }));
   });
   if (view.windowAtF0 && !czt) {
     const t = windowAtF0Trace(result, levelAt, botLim, words);
@@ -288,7 +288,7 @@ function intNoisePart(result: AnalysisResult, view: FftView, words: FigureWords)
     mode: 'line',
     yTickFormat: dB ? 'plain' : 'si',
     traces: [
-      figureTrace('density', result.datasetName, shown.axis, shown.y, { color: SLOT.sky, lineWidth: 1, opacity: 0.55, unit: dB ? '' : meta.unit }),
+      figureTrace('density', result.datasetName, shown.axis, shown.y, { color: SLOT.sky, lineWidth: 1, opacity: 0.55, unit: meta.unit }),
       figureTrace('intnoise', words('fft.fig.intNoise'), axis, cum, { color: ROLE.primary, lineWidth: 1.6, yAxis: 'right', unit: rmsUnit }),
     ],
     markers: [],

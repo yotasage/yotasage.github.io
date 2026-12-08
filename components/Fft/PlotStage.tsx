@@ -1,6 +1,6 @@
 // The plot stage: the plot drawn through the plotter's scene (U2a-3a: lib/fft/plot/scene.ts, loaded with `await import`
 // through ./useScene; the site theme or the chosen look, the plotter's ticks), its toolbar part (PlotToolbar, through a
-// portal into the shell's toolbar row), the figures' Export menu (still the old engine's, U2a-3b), the hover readout and
+// portal into the shell's toolbar row), the figures' Export menu (U2a-3b: the plotter's exporters over the same figure, lib/fft/plot/figureExport.ts), the hover readout and
 // the Window figures in the dock (U1c-2b). U1c-3a (D22): the Compare overlays, the other shown datasets' spectra, over
 // the Spectrum view.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -8,8 +8,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
 import type { BibEntry } from '../../lib/bibtex';
-import type * as Engine from '../../lib/fft/plot/engine';
-import type * as Exporters from '../../lib/fft/plot/exporters';
+import type * as FigureExport from '../../lib/fft/plot/figureExport';
 import type { FftView, FigureWords } from '../../lib/fft/plot/figureParts';
 import type { PlotArea, SceneHover } from '../../lib/fft/plot/scene';
 import type { SiteShade } from '../../lib/plotter/types';
@@ -24,11 +23,9 @@ import ToolbarMenu from './ToolbarMenu';
 import type { DockHost } from './dock';
 import type { CompareOverlays } from './useFftAnalysis';
 
-/** The figure writers (and fflate) and the old engine they draw load at the first save (P2); TS2835 as in ./lazy.tsx. */
+/** The figure files (the plotter's exporters, pdf-lib and fflate) load at the first save (P2); TS2835 as in ./lazy.tsx. */
 // @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
-const loadExporters = () => import('../../lib/fft/plot/exporters') as Promise<typeof Exporters>;
-// @ts-expect-error TS2835, as above.
-const loadEngine = () => import('../../lib/fft/plot/engine') as Promise<typeof Engine>;
+const loadFigureExport = () => import('../../lib/fft/plot/figureExport') as Promise<typeof FigureExport>;
 
 /** The readout's X: Hz and s with SI prefixes, else five significant figures. */
 const readX = (h: SceneHover) => (h.xUnit === 'Hz' || h.xUnit === 's' ? formatSi(h.x, h.xUnit, 5) : h.x.toPrecision(5));
@@ -44,8 +41,6 @@ export interface PlotHosts {
 }
 
 export interface PlotStageProps {
-  /** P1b: where the plot's width (pixel columns) is kept for the next analysis's reduced series. */
-  columnsRef?: { current: number };
   result: AnalysisResult;
   plotTab: PlotTabId;
   yUnit: YAxisUnit;
@@ -126,7 +121,6 @@ export default function PlotStage({
   onToggleWindowed,
   onToggleWindowAtF0,
   references,
-  columnsRef,
   toolbarEnd,
   hosts,
   overlays,
@@ -176,7 +170,6 @@ export default function PlotStage({
     () => (windowCompare ? { kind: windowCompare, params: result.setup.windowParams } : null),
     [windowCompare, result.setup.windowParams],
   );
-  if (columnsRef) columnsRef.current = canvasW;
   const onSpectrum = plotTab === 'spectrum';
   const compare = onSpectrum && overlays && overlays.results.length > 0 ? overlays.results : undefined;
 
@@ -244,40 +237,11 @@ export default function PlotStage({
   const handleExport = async (fmt: 'png' | 'svg' | 'pdf' | 'tikz' | 'mpl') => {
     setExportBusy(fmt);
     try {
-      // The figure files keep every bin of the spectrum and the old engine's looks (made only when one is saved;
-      // U2a-3b and E1 move them to the plotter's exports).
-      const [{ buildPlotSpec }, { exportPlotMatplotlibZip, exportPlotPdf, exportPlotPng, exportPlotSvg, exportPlotTikz }] = await Promise.all([loadEngine(), loadExporters()]);
-      const spec = buildPlotSpec(result, plotTab, {
-        yUnit,
-        scale,
-        words: t,
-        xScale,
-        themeId: plotTheme === 'auto' ? 'mpl-grid' : plotTheme,
-        showMarkers,
-        showIdealFloor,
-        showNoiseFloor,
-        windowView,
-        windowCompare: compareSpec,
-        windowed,
-        windowAtF0,
-        compareResults: compare ?? [],
-      });
-      if (fmt === 'png') {
-        const blob = await exportPlotPng(spec, 300, false);
-        triggerDownload(blob, `${safeSlug}_${plotTab}.png`);
-      } else if (fmt === 'svg') {
-        const svg = exportPlotSvg(spec, 768, 576, false);
-        triggerDownload(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${safeSlug}_${plotTab}.svg`);
-      } else if (fmt === 'pdf') {
-        const bytes = await exportPlotPdf(spec);
-        triggerDownload(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' }), `${safeSlug}_${plotTab}.pdf`);
-      } else if (fmt === 'tikz') {
-        const tex = exportPlotTikz(spec);
-        triggerDownload(new Blob([tex], { type: 'text/x-tex;charset=utf-8' }), `${safeSlug}_${plotTab}.tex`);
-      } else {
-        const zip = exportPlotMatplotlibZip(spec);
-        triggerDownload(new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }), `${safeSlug}_${plotTab}_matplotlib.zip`);
-      }
+      // U2a-3b: the figure the page shows, at the export size in the chosen look ('auto' as MPL Grid), every bin
+      // reduced by the plotter's exporters; written in slices on the page.
+      const { exportFigureFile } = await loadFigureExport();
+      const file = await exportFigureFile(result, view, words, plotTheme, fmt, `${safeSlug}_${plotTab}`);
+      triggerDownload(file.blob, file.filename);
     } finally {
       setExportBusy(null);
     }

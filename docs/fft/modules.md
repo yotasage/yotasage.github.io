@@ -137,28 +137,19 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (figures, ±16-bin response, tone-bin markers, the FFT span's x·w, Welch segments), called at the end of
   `runAnalysis`. Test `windowView.test.ts`.
 
-### plot/ (replaced by the plotter's renderer in U2a and E1, D15)
+### plot/ (on the plotter's renderer and exporters since U2a, D15)
 
 U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X columns (`data/draw.ts`
 `DrawWindow.logX`, used by the scene for `xScale: 'log'`), `figureDefaults.ts` `createBaseFigure`, and
 `exportPresets.ts` `loadSetup(key)`/`saveSetup(s, key)` for the FFT's own `ys.fft.exportSetup.v1`.
 
-- [plot/engine.ts](../../lib/fft/plot/engine.ts) (37.1 after P1b, under 40; split in U2; `SpectrumPlotOptions.scale` and `.words`, A2b-2): the tool's own Matplotlib-look renderer:
-  `PlotTheme`, `TAB10`, `PLOT_THEMES` (three, independent of the site theme: P11), `PlotSeries`, `PlotMarker`,
-  `PlotHLine`, `PlotSpan`, `PlotSpec`, `AxisTick`, `PlotRect`, `PlotLayout`, `SpectrumPlotOptions`, `maxNTicks`,
-  `logTicks`, `formatTickLabel`, `decimateSeriesMinMax`, `buildPlotSpec(result, options)` (every tab's spec),
-  `layoutPlot`, `HoverReadout`, `renderPlotToCanvas` (with `drawCanvasTitle`: a title wider than a phone's canvas
-  moves to the centre, shrinks to 11 or 10 px and wraps), `snapHoverPoint`. E28, E31, P12. P1b: `SpectrumPlotOptions.reduced` (the spectrum and the Compare entries from reduced
-  series; markers and Window at f₀ read their bins' power through `plotLevel`), `PlotSpec.hoverPeaks` (the hover takes
-  the highest bin of the pointer's pixel column).
+U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' figure writers) and its check
+`figureParity.ts` ([notes-U2a-3b.md](notes-U2a-3b.md)).
+
 - [plot/spectrumY.ts](../../lib/fft/plot/spectrumY.ts) (3.8, A2b-2): `AxisWords`, `SpectrumY`, `windowName`,
   `spectrumYMeta` (P1b: the label and unit alone), `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
   noise scale and its axis label from the `fft.plot.y*` keys (notes-A2a §6; English without a translator). Test
   `spectrumY.test.ts` (scales, words, the scale's sanitising, CZT units, points and the fs/2 cut).
-- [plot/windowSpecs.ts](../../lib/fft/plot/windowSpecs.ts) (14.9, FW1): `WindowCompare`, `WELCH_MAX_DRAWN`,
-  `SHAPE_DOTS_MAX_N`, `mixColor`, `compareWindowData`, `buildWindowShapeSpec`, `buildWindowResponseSpec`,
-  `buildWindowedTimeSpec`, `windowAtF0Series` (the options `windowView`, `windowCompare`, `windowed`, `windowAtF0` of
-  `buildPlotSpec`).
 - [plot/figure.ts](../../lib/fft/plot/figure.ts) (16.7, U2a-2, [notes-U2a-2.md](notes-U2a-2.md)): the FFT figure builder,
   `buildFftFigure(result, view, words, { measure, plot })` → `{ figure: FigureConfig, traces: ResolvedTrace[], cursors }`
   for every tab (Spectrum with Compare, floors as refLines, band and DC spans, f0/harmonic/spur markers with placed
@@ -171,8 +162,12 @@ U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X
   (15.0: `compareWindowData`, `windowShapePart`, `windowResponsePart`, `windowedTimePart`, `windowAtF0Trace`),
   [plot/figureLabels.ts](../../lib/fft/plot/figureLabels.ts) (5.9: `placeMarkerLabels`, P12: callouts without
   overlap or clipping, clear of the floors' labels, the legend and the curve where they can; hidden when no place is
-  free), [plot/figureParity.ts](../../lib/fft/plot/figureParity.ts) (11.3: `specOptionsOf`, `oldSpec`, `INTENDED`,
-  `figureParity(spec, built)` per aspect; goes with `engine.ts` in U2a-3b). Test `figure.test.ts`; harness group `fig`.
+  free), [plot/figureCheck.ts](../../lib/fft/plot/figureCheck.ts) (U2a-3b: `figureSummary(built)` (axes, each
+  series' length, ends, sums and range, markers, floors, spans, legend) and `compareSummary(built, want)` per aspect
+  within 1e-9 relative, against fixed values taken at 36a450f where the builder matched the old engine:
+  `plot/figure.golden.json` for `figure.test.ts` (25 views; `FFT_FIG_GOLDEN=write` writes it), the harness's
+  `fixtures/fig-golden.json` for group `fig`). Test `figure.test.ts`; harness group `fig`. U2a-3b: the spectrum's dB
+  traces carry their unit (dBFS, dBV, dBm, dBFS/Hz), read without a prefix by the plotter's `formatEng`.
   `figureParts.ts` also has `plotStyle(id)` (U2a-3a: the toolbar's style as the plotter's theme, 'auto' the site's).
 - [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
   chunk (`await import` through `components/Fft/useScene.ts`): `sceneFigure(result, view, words, w, h, style, area)` →
@@ -180,13 +175,18 @@ U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X
   differs from `area`; `layout`, `plot`, `sub`), `drawScene(ctx, scene, w, h, dpr, shade)` (`canvasFigure` with the
   layout, drawn with the overlay's items as exports show them: the markers and their callouts), `sceneHover(scene, result, view, words, shade, px, py)` → `SceneHover` (the spectrum's highest bin in the
   pointer's pixel column, else the nearest sample; units, plot area, crosshair and dot colours), re-exports `plotStyle`.
-  Test `scene.test.ts`.
-- [plot/exporters.ts](../../lib/fft/plot/exporters.ts) (26.5): `escapeXml`, `escapeLatex`, `sanitizeCsvCell`,
-  `pyStringLiteral`, `exportPlotSvg`, `exportPlotPng` (HiDPI canvas), `parsePlotColor`, `exportPlotPdf(spec)`
-  (`@cantoo/pdf-lib` on use, standard fonts), `exportPlotTikz`, `exportPlotMatplotlibZip` (fflate). E29–E32.
-
+  Test `scene.test.ts`. U2a-3b: it registers the figure's English words (`lib/ui/i18nRegister/fftFigure.ts`) as it
+  loads, so they are not in the first load.
+- [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`
+  at the first save: `exportLook(theme)` ('auto' as MPL Grid), `exportFigureOf(result, view, words, theme)` (the
+  figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area),
+  `figureFileSteps(fig, fmt, base)` (the plotter's `exportJob`: PNG 300 dpi, SVG, PDF, TikZ, the matplotlib ZIP as
+  `<base>_matplotlib.zip`), `runSliced(steps, 8)` (on the page, a message turn whenever a slice ran 8 ms),
+  `exportFigureFile(…, fmt, base)` → `{ blob, filename }`.
 ### export/, state/, worker/
 
+- [export/escape.ts](../../lib/fft/export/escape.ts) (U2a-3b, from the old plot/exporters.ts): `escapeXml`,
+  `escapeLatex` (the results' LaTeX), `sanitizeCsvCell`, `pyStringLiteral`.
 - [export/results.ts](../../lib/fft/export/results.ts) (8.1): `exportResultsCsv`, `exportResultsJson`,
   `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
   one carries the conventions and the fired checks. Names reach each format through the plotter's escapes (E47, A4b):
@@ -256,40 +256,35 @@ U2a-1 added the seam in `lib/plotter/` ([notes-U2a-1.md](notes-U2a-1.md)): log X
   `dropped`), `decodeLink(hash)` (v1 and v2, checked, `samples: false`, `problems`), `docFromLink(doc, link)` (for an
   `apply` action labelled `fft.undo.link`).
 - [worker/protocol.ts](../../lib/fft/worker/protocol.ts) (P1a, D13, architecture.md §4): `PROTOCOL_LIMITS`, `SeriesView`,
-  `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `series`, `query`, `bandPower`), `Reply`
-  (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `series`, `query`, `bandPower`,
-  `handoff`), `AnalysisResultWire` (the spectrum as `SpectrumWire`: one power array and the noise mask), `SeriesData`,
+  `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `query`, `bandPower`), `Reply`
+  (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `query`, `bandPower`,
+  `handoff`), `AnalysisResultWire` (the spectrum as `SpectrumWire`: one power array and the noise mask),
   `QueryData`, `BandPowerData`, `checkDataset`, `checkSignal`, `checkRequest(raw)` (types, sizes, ids; a setup through
-  `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`. P1b: `PlotHint` (an `analyse` may carry
-  the plot it is shown in; the `result` reply then carries that series with its key), `SeriesData` with `fpk` (each
-  column's peak frequency) and `vmin`/`vmax` (the Y range from bin 1), `read`/`cancelRead` (a `File` and its companion
+  `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`. P1b: `read`/`cancelRead` (a `File` and its companion
   read in the worker; fix fields checked) and `ReadReply` (progress, done with the columns when under 4 MB, failed with
-  the `ReadProblem`).
+  the `ReadProblem`). U2a-3b: P1b's reduced series (`PlotHint`, the `series` request and reply, `SeriesData`) are
+  gone: the page draws every bin through the plotter's pyramid.
 - [worker/core.ts](../../lib/fft/worker/core.ts) (P1a): `NOT_HELD`, `STAGE_CACHE_BYTES` (24 MB), `SLICE_MS` (8),
   `FftCore` (`hold(key, ds, compact)`: each dataset once, an evenly spaced time column kept as t0 and dt;
   `analyse(key, panel, signal, setup)` a step generator over `analyzeDatasetSteps` with the record's scoped
-  `ByteLru`, the result kept per panel; `fit`; `series` (peak-preserving per pixel column, linear or log, cached per
-  view), `query` (the exact bin and the peak of its column), `bandPower`), `resultWire(r)` (the power copied and
+  `ByteLru`, the result kept per panel; `fit`; `query` (the exact bin and the peak of its column), `bandPower`), `resultWire(r)` (the power copied and
   transferred with the mask, E33), `Job`, `messageTurn()` (a message-channel yield), `JobQueue` (one job at a time in
   8 ms slices; a newer job of the panel or `cancel(id)` stops a job at its next slice, E34; each job's progress state
-  kept with it). Used by the worker and by the page's own core in client.ts. P1b: `seriesKey`, `seriesView(result, log)`
-  (the whole spectrum's view as the plot first shows it), `seriesOf(result, unit, scale, view, columns)` (the reduction,
-  pure: the core's `series` caches it, the page runs it for results the worker does not hold).
+  kept with it). Used by the worker and by the page's own core in client.ts. (P1b's `series`, `seriesKey`, `seriesView` and
+  `seriesOf` removed in U2a-3b.)
 - [worker/client.ts](../../lib/fft/worker/client.ts) (P1a): `AnalysisProgress`, `PAGE_NS` (6 ms of modelled work),
   `TRANSFER_BYTES` (4 MB), `AnalysisCancelled`, `WorkerLost`, `HandoffReceiver` (`done(p, ds, key)` with the metadata
   only; `lost`), `runAnalysisAsync(ds, signal, setup, onProgress, panel = 'main')` (the page when the cost model says
   under `PAGE_NS` and the page has the data, E35; else the worker, the dataset posted once: moved when large, D13),
-  `cancelAnalysis`, `fitToneAsync`, `seriesAsync`, `queryAsync`, `bandPowerAsync`, `listenInWorker`, `adoptDataset`,
+  `cancelAnalysis`, `fitToneAsync`, `queryAsync`, `bandPowerAsync`, `listenInWorker`, `adoptDataset`,
   `dropDataset`, `onWorkerLost` (E37: jobs whose data the page has rerun there, the others end with `WorkerLost`),
   `heldOnlyByWorker`, `terminateFftWorker`. Marks `fft-cancel-asked` / `fft-cancel-done` for B-CANCEL. P1b:
-  `runAnalysisAsync(…, panel, plot?, preferWorker?)`, each panel's latest result, `seriesNow(panel, result, unit, scale,
-  log, columns)` (the series at hand, or null when the worker must be asked) and `seriesFor` (asks it),
   `readFileAsync(unit, id, watch, fix)` (the file read in the worker; read again on the page when it stops) and
   `ReadFailed` (its `problem`).
 - [worker/dspWorker.ts](../../lib/fft/worker/dspWorker.ts) (P1a): the module worker: every message through
   `checkRequest`, `FftCore` and a `JobQueue`, progress every 40 ms, results with their power transferred, plotter sends
   held in the core under negative keys with only their metadata posted (`handoff` `done` with `meta`). P1b: files read
-  with lib/fft/data/open.ts and held under the page's key; the plot hint's series posted with the result; after the first
+  with lib/fft/data/open.ts and held under the page's key; after the first
   result the fixed windows' shape figures are worked out while idle (one a task).
 
 ## components/Fft/, styles and words — the page

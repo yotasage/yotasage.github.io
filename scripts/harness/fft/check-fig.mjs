@@ -1,20 +1,25 @@
-// FIG (U2a-2): the FFT figure builder (lib/fft/plot/figure.ts) against today's buildPlotSpec (lib/fft/plot/engine.ts)
-// per view and fixture, one row per aspect (axes, series, markers, floors, spans, legend) through figureParity.ts,
-// each intended difference named in the row; FIG-T times the builder on a 2^20-point spectrum (first build of a unit
-// ≤ 30 ms, a build with the unit cached ≤ 5 ms).
+// FIG (U2a-2, U2a-3b): the FFT figure builder (lib/fft/plot/figure.ts) per view and fixture, one row per aspect (axes,
+// series, markers, floors, spans, legend) against fixed values (fixtures/fig-golden.json, through
+// lib/fft/plot/figureCheck.ts). The values were taken at 36a450f, where these 20 cases matched the old engine's
+// buildPlotSpec within 1e-9 relative in every aspect (notes-U2a-2.md, notes-U2a-3b.md). `--write-fig-golden` writes
+// them again from the builder (only on purpose, with the reason in the step's notes). FIG-T times the builder on a
+// 2^20-point spectrum (first build of a unit ≤ 30 ms, a build with the unit cached ≤ 5 ms).
 
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as importedFigure from '../../../lib/fft/plot/figure.ts';
-import * as importedParity from '../../../lib/fft/plot/figureParity.ts';
+import * as importedCheck from '../../../lib/fft/plot/figureCheck.ts';
 import * as importedWindows from '../../../lib/dsp/windows.ts';
 import { fixture } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';
-import { guard, row, unwrap } from './lib.mjs';
+import { ARGS, HERE, guard, row, unwrap } from './lib.mjs';
 
 const FIG = unwrap(importedFigure);
-const PAR = unwrap(importedParity);
+const CHK = unwrap(importedCheck);
 const WIN = unwrap(importedWindows);
+const GOLDEN = join(HERE, 'fixtures', 'fig-golden.json');
 
-const VIEW = {
+export const VIEW = {
   tab: 'spectrum',
   yUnit: 'dBFS',
   xScale: 'linear',
@@ -38,10 +43,11 @@ function result(name, over = {}) {
 
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
-export async function runFigChecks() {
+/** The 20 cases: name, the result, the view's changes from VIEW. */
+export function figCases() {
   const BH = { kind: 'blackman-harris', params: WIN.DEFAULT_WINDOW_PARAMS };
   const WELCH = { estimator: 'welch', welchSegments: 16 };
-  const cases = [
+  return [
     ['coh12 spec', () => result('tone-coh-12', { band: [1e3, 4e5] }), {}],
     ['coh12 log f0w', () => result('tone-coh-12', { band: [1e3, 4e5] }), { xScale: 'log', windowAtF0: true }],
     ['coh12 dBV noise', () => result('tone-coh-12'), { yUnit: 'dBV', scale: 'noise' }],
@@ -63,13 +69,22 @@ export async function runFigChecks() {
     ['cmp3 log dBV', () => result('tone-coh-12'), { compare: [result('tone-coh-8'), result('tone-harm')], xScale: 'log', yUnit: 'dBV' }],
     ['ideal1M spec', () => result('tone-coh-ideal'), {}],
   ];
-  for (const [name, make, over] of cases) {
+}
+
+export async function runFigChecks() {
+  if (ARGS.has('--write-fig-golden')) {
+    const out = {};
+    for (const [name, make, over] of figCases()) out[name] = CHK.figureSummary(FIG.buildFftFigure(make(), { ...VIEW, ...over }));
+    writeFileSync(GOLDEN, `${JSON.stringify(out)}\n`);
+    console.log(`wrote ${GOLDEN}`);
+  }
+  const golden = JSON.parse(readFileSync(GOLDEN, 'utf8'));
+  for (const [name, make, over] of figCases()) {
     await guard('FIG', name, () => {
-      const r = make();
-      const view = { ...VIEW, ...over };
-      for (const p of PAR.figureParity(PAR.oldSpec(r, view), FIG.buildFftFigure(r, view))) {
-        const intended = p.intended.length > 0 ? `; intended: ${p.intended.join(' | ')}` : '';
-        row({ budget: 'FIG', fixture: `${name}: ${p.aspect}`, ok: p.ok, detail: `${p.detail}${intended}` });
+      const want = golden[name];
+      if (!want) throw new Error(`no fixed values for ${name} in fixtures/fig-golden.json`);
+      for (const p of CHK.compareSummary(FIG.buildFftFigure(make(), { ...VIEW, ...over }), want)) {
+        row({ budget: 'FIG', fixture: `${name}: ${p.aspect}`, ok: p.ok, detail: p.detail });
       }
     });
   }

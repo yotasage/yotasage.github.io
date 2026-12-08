@@ -216,3 +216,28 @@ test('the canvas replays a list with each item\'s state, assigning only what cha
   assert.ok(names.includes('rotate') && names.includes('clip'));
   assert.equal(names.filter((n) => n === 'save').length, names.filter((n) => n === 'restore').length);
 });
+
+test('marker callouts: a moved label (labelDx/labelDy) has a dashed leader to its box, a placed one a solid leader', () => {
+  // A marker in the middle of the line fixture's plot.
+  const plain = sceneOf('line');
+  const xd = plain.layout.xDomain;
+  const yd = plain.layout.subplots[0].yLeft;
+  const marker = { id: 'm1', x: (xd.min + xd.max) / 2, y: (yd.min + yd.max) / 2, traceId: null, label: 'peak', color: '#f00', subplot: 0, yAxis: 'left' as const };
+  const callout = (m: FigureConfig['markers'][number]) => {
+    const fig = sceneOf('line', (f) => ({ markers: [m], xLim: f.xLim }));
+    const base = toDisplayList(fig).items.length;
+    const over = toDisplayList(fig, { overlay: true }).items.slice(base);
+    const i = over.findIndex((x) => x.k === 'rrect');
+    assert.ok(i > 0, 'a callout box');
+    return { leader: over[i - 1] as DLPath, box: over[i] as Extract<DisplayItem, { k: 'rrect' }> };
+  };
+  const placed = callout(marker);
+  assert.equal(placed.leader.k, 'path');
+  assert.ok(!placed.leader.stroke?.dash || placed.leader.stroke.dash.length === 0, 'placed: solid');
+  const { leader, box } = callout({ ...marker, labelDx: 60, labelDy: -70 });
+  assert.deepEqual(leader.stroke?.dash, [3, 2], 'moved: dashed');
+  const [px, py, ex, ey] = leader.xy;
+  // From the marker to the nearest point of the box (its lower edge), the box where the offset puts it.
+  assert.ok(Math.abs(box.x - (px + 60)) < 1e-9 && Math.abs(box.y - (py - 70)) < 1e-9, `box at ${box.x}, ${box.y}`);
+  assert.ok(ex >= box.x - 1e-9 && ex <= box.x + box.w + 1e-9 && Math.abs(ey - (box.y + box.h)) < 1e-9, 'ends on the box edge');
+});
