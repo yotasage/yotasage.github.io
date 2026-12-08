@@ -221,6 +221,13 @@ function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: Lo
                     <MenuItem onSelect={() => x.commit(t('inl.undo.split', { name, part: file }), { ...e, edits: [...e.edits, { kind: 'split', log: log.id, at: pid }] })}>{t('inl.part.split')}</MenuItem>
                   )}
                   {others.length === 0 && log.parts.length === 1 && <MenuLabel>{t('inl.part.nothing')}</MenuLabel>}
+                  {part?.sha256 && <MenuSeparator />}
+                  {part?.sha256 && (
+                    <MenuLabel>
+                      <span className={s.mono} title={t('inl.part.shaTitle', { sha: part.sha256 })} data-testid="inl-part-sha" data-sha={part.sha256}>{t('inl.part.sha', { short: part.sha256.slice(0, 16) })}</span>
+                    </MenuLabel>
+                  )}
+                  {part?.sha256 && <MenuItem onSelect={() => void navigator.clipboard?.writeText(part.sha256!).catch(() => undefined)}>{t('inl.part.copySha')}</MenuItem>}
                 </ToolbarMenu>
               </div>
               <p className={s.reason} data-testid="inl-reason" data-kind={reasons.get(pid)?.kind ?? ''}>{reasonText(t, reasons.get(pid), parts)}</p>

@@ -220,3 +220,17 @@ test('visit edits (L7b): exclude, split and merge rerun from the visits stage, k
   assert.match(checkSettings({ v: 1, logs: { [a]: { visits: [{ kind: 'cut', atMs: 1 }] } } }) ?? '', /kind/);
   assert.match(checkSettings({ v: 1, logs: { [a]: { visits: [{ kind: 'split', atMs: Infinity }] } } }) ?? '', /atMs/);
 });
+
+test('L9b: every part read from a file carries the SHA-256 of its bytes (as Node computes it), and the reply passes the check', async () => {
+  const { createHash } = await import('node:crypto');
+  const files = pairFiles();
+  const core = new InlCore({ budgetMs: 50 });
+  const logs = await core.open(files);
+  assert.equal(logs.parts.length, files.length);
+  for (const f of files) {
+    const part = logs.parts.find((p) => p.fileName === f.name);
+    const bytes = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data as ArrayBuffer);
+    assert.equal(part?.sha256, createHash('sha256').update(bytes).digest('hex'), f.name);
+  }
+  assert.equal(checkReply({ v: 1, type: 'result', id: 1, stage: 'open', payload: logs }).ok, true);
+});

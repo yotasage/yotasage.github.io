@@ -16,6 +16,9 @@ import { laneMetas } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import { limitsOf } from './stageEdit';
 import type { InlSession } from './useInlSession';
+import { reportInput, scriptInput } from './reportInput';
+import { scriptText } from '../../lib/inl/export/script';
+import type { TFunc } from '../../lib/ui/i18n';
 
 /** The stem of the files: the logs' shown names joined. */
 export function baseName(x: InlSession): string {
@@ -41,7 +44,7 @@ export function logTables(x: InlSession): LogTables[] {
   return out;
 }
 
-const MIME: Record<string, string> = { csv: 'text/csv;charset=utf-8', tsv: 'text/tab-separated-values;charset=utf-8', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', pdf: 'application/pdf' };
+const MIME: Record<string, string> = { html: 'text/html;charset=utf-8', py: 'text/x-python;charset=utf-8', csv: 'text/csv;charset=utf-8', tsv: 'text/tab-separated-values;charset=utf-8', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', pdf: 'application/pdf' };
 const BOM = '﻿';
 
 function save(text: string | Blob, stem: string, ext: string): string {
@@ -113,4 +116,29 @@ export function saveSession(x: InlSession, view: SessionView): string {
 export function settingsLink(x: InlSession): string | null {
   const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
+}
+
+/** L9b: the one-page report (A4) as PDF or self-contained HTML, with its wait shown. */
+export async function saveReport(x: InlSession, sources: readonly ResultSource[], format: 'pdf' | 'html', t: TFunc, lang: string): Promise<string> {
+  const name = safeFileName(`${baseName(x)}_report`, format);
+  const w = inlWaits.begin({ kind: 'export', name });
+  try {
+    // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
+    const m: typeof import('../../lib/inl/export/report') = await import('../../lib/inl/export/report');
+    const input = reportInput(x, sources, logTables(x), t, lang);
+    const blob = format === 'pdf'
+      ? new Blob([(await m.reportPdf(input)) as Uint8Array<ArrayBuffer>], { type: MIME.pdf })
+      : new Blob([await m.reportHtml(input)], { type: MIME.html });
+    triggerDownload(blob, name, MIME[format]);
+    return name;
+  } finally {
+    w.end();
+  }
+}
+
+/** L9b (F31): the Python/numpy script that recomputes the Codes table from the visit CSV. */
+export function saveScript(x: InlSession): string {
+  const name = safeFileName(`${baseName(x)}_inl_from_visits`, 'py');
+  triggerDownload(new Blob([scriptText(scriptInput(x, baseName(x)))], { type: MIME.py }), name, MIME.py);
+  return name;
 }

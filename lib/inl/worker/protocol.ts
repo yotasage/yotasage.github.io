@@ -137,6 +137,8 @@ export interface PartInfo {
   source: PartSource;
   stem: string;
   index: number | null;
+  /** L9b: SHA-256 of the file's bytes (hex), null when not computed (over 512 MB, or a synthetic part). */
+  sha256: string | null;
 }
 
 /** A log as the page sees it (the grouping stage's output with the parts' sums). */
@@ -392,7 +394,7 @@ const pairCheck: Check = (v, p) => (isObj(v) && Array.isArray(v.pairs) && Array.
 const partInfo = obj({
   id: str(), fileName: str(), bytes: num(0), lastModified: nullable(finite), channel: str(), unit: str(), otherChannels: arr(str(), 4096), n: int(0, 2 ** 52),
   flagNames: arr(str(), 64), flagged: int(0, 2 ** 52), nanCount: int(0, 2 ** 52), startMs: nullable(finite), endMs: nullable(finite), intervalS: num(0),
-  source: anyObj, stem: str(), index: nullable(int(0, 2 ** 52)),
+  source: anyObj, stem: str(), index: nullable(int(0, 2 ** 52)), sha256: nullable(str(64)),
 });
 const logInfo = obj({
   id: str(), name: str(), parts: arr(str(), PROTOCOL_LIMITS.files), reasons: arr(anyObj, PROTOCOL_LIMITS.files), clock: logClock, n: int(0, 2 ** 52),

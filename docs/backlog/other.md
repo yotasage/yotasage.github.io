@@ -1,9 +1,13 @@
 # Backlog — Site, Resistor lookup, QR tools & other
 
-Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (53 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for Site, Resistor lookup, QR code reader/generator, and other tools (57 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
+| BL281 | INL & DNL analyser | Hash files over 512 MB too, as they stream through the reader (an incremental SHA-256 fed by the read loop) rather than leaving them without a hash | 2026-12-08, step L9b: Web Crypto digests a whole buffer only, so larger files are not hashed (the report says so) |
+| BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
+| BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
+| BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |
 | BL277 | INL & DNL analyser | The settings link could also carry per-log choices (the range, left-out stretches, visit edits) by log name, as an option, for logs of the same test opened again | 2026-12-08, step L9a: the link holds the stage settings, the bars and the limits only (no names, as the brief asked); the session file carries the rest |
 | BL276 | INL & DNL analyser | The session file could keep the view more fully: the chart tab, the guides and switches (±0.5/±1 LSB, difference to pooled, side by side), the dock tab and the overview's span | 2026-12-08, step L9a: a session restores the hand edits, every setting, the shown source and the picked code |
 | BL275 | INL & DNL analyser | Export every chart at once (a ZIP of all tabs for every source, as the plotter's publication bundle), and the settling chart of a chosen log rather than the one last drawn | 2026-12-08, step L9a: a figure is the shown tab, the overview as shown or the settling chart the Inspector last drew |

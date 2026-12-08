@@ -35,7 +35,7 @@ function plotterReader(join, ROOT) {
 }
 
 /** Clicks an item of a menu and returns the download it starts: its name and bytes. */
-async function grab(page, item, menu = '[data-testid=inl-export-menu]', ms = 60000) {
+export async function grab(page, item, menu = '[data-testid=inl-export-menu]', ms = 60000) {
   const dl = page.waitForEvent('download', { timeout: ms });
   await page.click(menu);
   await page.click(item);
@@ -43,7 +43,7 @@ async function grab(page, item, menu = '[data-testid=inl-export-menu]', ms = 600
   const { readFileSync } = await import('node:fs');
   return { name: d.suggestedFilename(), bytes: readFileSync(await d.path()) };
 }
-const text = (d) => d.bytes.toString('utf8').replace(/^﻿/, '');
+export const text = (d) => d.bytes.toString('utf8').replace(/^﻿/, '');
 const csvLines = (d) => text(d).split(/\r\n/).filter((l, i, a) => !(i === a.length - 1 && l === ''));
 /** A CSV line's cells (quoted cells with commas kept whole). */
 const cells = (line, sep = ',') => {
@@ -64,14 +64,14 @@ const cells = (line, sep = ',') => {
   return out;
 };
 
-const tiles = (page, name) =>
+export const tiles = (page, name) =>
   page.evaluate((name) => {
     const g = [...document.querySelectorAll('[data-testid=inl-summary-log], [data-testid=inl-summary-pair]')].find((q) => q.dataset.name === name);
     if (!g) return null;
     return Object.fromEntries([...g.querySelectorAll('[data-k]')].map((r) => [r.dataset.k, { ...r.dataset, text: r.querySelector('dd')?.textContent ?? r.textContent }]));
   }, name);
 
-async function untilTiles(page, name, pred, ms = 30000) {
+export async function untilTiles(page, name, pred, ms = 30000) {
   const t0 = Date.now();
   let t = null;
   while (Date.now() - t0 < ms) {

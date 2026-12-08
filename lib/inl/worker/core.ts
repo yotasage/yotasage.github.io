@@ -200,8 +200,22 @@ function partInfo(p: Part): PartInfo {
   return {
     id: p.id, fileName: p.fileName, bytes: p.bytes, lastModified: p.lastModified, channel: p.channel, unit: p.unit, otherChannels: p.otherChannels.slice(),
     n: p.values.length, flagNames: p.flagNames.slice(), flagged: p.flagged, nanCount: p.nanCount, startMs: p.startMs, endMs: p.endMs, intervalS: p.intervalS,
-    source: p.source, stem: p.stem, index: p.index,
+    source: p.source, stem: p.stem, index: p.index, sha256: p.sha256 ?? null,
   };
+}
+
+/** Files up to this size are hashed (the whole file is held once more while Web Crypto digests it). */
+export const HASH_MAX_BYTES = 512 * 1024 * 1024;
+
+/** SHA-256 of a file's bytes as lower-case hex; null over HASH_MAX_BYTES or without Web Crypto. */
+export async function sha256Hex(data: FileInput['data']): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle || sizeOf(data) > HASH_MAX_BYTES) return null;
+  const buf: BufferSource = data instanceof ArrayBuffer ? data : data instanceof Uint8Array ? (data as Uint8Array<ArrayBuffer>) : await (data as Blob).arrayBuffer();
+  const d = new Uint8Array(await subtle.digest('SHA-256', buf));
+  let out = '';
+  for (const b of d) out += b.toString(16).padStart(2, '0');
+  return out;
 }
 
 /** Relative weights of the stages per reading (for the share done; the steps stage is about 90 % of a fresh analysis). */
@@ -256,6 +270,8 @@ export class InlCore {
       const tr = this.now();
       try {
         const part = await readPart({ name: f.name, data: f.data, lastModified: f.lastModified }, { control });
+        // L9b: the file's SHA-256 (Web Crypto, in the worker) for the report and the Logs panel.
+        part.sha256 = (await sha256Hex(f.data)) ?? undefined;
         this.parts.set(part.id, part);
         this.runs.read++;
         stats.stages.read.runs++;

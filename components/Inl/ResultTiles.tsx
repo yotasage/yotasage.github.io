@@ -30,7 +30,7 @@ export function barTitle(t: TFunc, k: number, u: number, interval: '95' | 'u'): 
   return t(interval === '95' ? 'inl.sum.bar95' : 'inl.sum.barU', { k: k.toFixed(2), df: dfText, u: u.toFixed(4) });
 }
 
-function tiles(t: TFunc, src: ResultSource, interval: '95' | 'u', zeroTyped: boolean, pick: number | null, limits: Limits): Tile[] {
+export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', zeroTyped: boolean, pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
   const line = table.chosen;
   const out: Tile[] = [{ k: 'lsb', label: t('inl.sum.lsb', { line: line ? t(`inl.line.${line.kind}`) : '' }), value: line ? voltText(line.lsb) : '–' }];
@@ -94,7 +94,7 @@ export default function ResultTiles({ x, pick }: { x: InlSession; pick: number |
               {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
             </h3>
             <dl className={rs.tiles}>
-              {tiles(t, src, interval, src.id === 'pair' ? zeroDiff : zeroSides, pick, limitsOf(x.edit.stages)).map((q) => (
+              {summaryTiles(t, src, interval, src.id === 'pair' ? zeroDiff : zeroSides, pick, limitsOf(x.edit.stages)).map((q) => (
                 <div key={q.k} className={rs.tile} data-k={q.k} {...Object.fromEntries(Object.entries(q.data ?? {}).map(([a, b]) => [`data-${a}`, b]))}>
                   <dt>{q.label}</dt>
                   <dd className={rs.tileValue} title={q.title}>{q.value}</dd>

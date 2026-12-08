@@ -40,7 +40,7 @@ export default function ExportMenu({ x, sources, source, view, msg, setMsg, open
   openSession(file: File, others: File[]): void;
   phone: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale: lang } = useI18n();
   useFigures();
   const input = useRef<HTMLInputElement | null>(null);
   const ready = x.phase === 'ready' && !!x.result;
@@ -87,6 +87,10 @@ export default function ExportMenu({ x, sources, source, view, msg, setMsg, open
           )),
         )}
         {figs.length > 0 && <MenuSeparator />}
+        <MenuItem onSelect={() => run((m) => m.saveReport(x, sources, 'pdf', t, lang))} disabled={!ready} title={t('inl.exp.reportTitle')} testId="inl-exp-report-pdf">{t('inl.exp.reportPdf')}</MenuItem>
+        <MenuItem onSelect={() => run((m) => m.saveReport(x, sources, 'html', t, lang))} disabled={!ready} title={t('inl.exp.reportTitle')} testId="inl-exp-report-html">{t('inl.exp.reportHtml')}</MenuItem>
+        <MenuItem onSelect={() => run((m) => m.saveScript(x))} disabled={!ready} title={t('inl.exp.scriptTitle')} testId="inl-exp-script">{t('inl.exp.script')}</MenuItem>
+        <MenuSeparator />
         <MenuItem onSelect={() => run((m) => m.saveSession(x, view))} disabled={x.phase !== 'ready'} title={t('inl.exp.saveSessionTitle')} testId="inl-exp-session-save">{t('inl.exp.saveSession')}</MenuItem>
         <MenuItem onSelect={() => input.current?.click()} testId="inl-exp-session-open">{t('inl.exp.openSession')}</MenuItem>
         <MenuItem onSelect={copyLink} title={t('inl.exp.copyLinkTitle')} testId="inl-exp-link">{t('inl.exp.copyLink')}</MenuItem>

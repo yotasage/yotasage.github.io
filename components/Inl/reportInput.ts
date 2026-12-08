@@ -1,0 +1,136 @@
+/**
+ * L9b: what the one-page report and the Python script are made of, from the page's state (loaded with exportRun.ts on
+ * the first export): the files with their readings, clock times and SHA-256 (from the core, PartInfo.sha256), the pair
+ * and its clock, the settings that differ from automatic, each source's summary tiles (the tiles' own text,
+ * ResultTiles' `summaryTiles`), its INL and DNL charts (the chart builders with the print look), what the bars cover
+ * (D23) and the method. lib/inl/export/report.ts lays it out; lib/inl/export/script.ts writes the script.
+ */
+import { resultsList, resultsSeries, type ResultsKind } from '../../lib/inl/chart/results';
+import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
+import type { ScriptInput } from '../../lib/inl/export/script';
+import { clockWords, safeFileName } from '../../lib/inl/export/tables';
+import type { TFunc } from '../../lib/ui/i18n';
+import { getPageHeadMeta } from '../../lib/ui/pageHeadMeta';
+import { bytesText, countText } from './format';
+import { logName, shownPair } from './LogsPanel';
+import { summaryTiles } from './ResultTiles';
+import type { ResultSource } from './resultSources';
+import { EMPTY_IDEAL, limitsOf } from './stageEdit';
+import type { InlSession } from './useInlSession';
+import type { LogTables } from '../../lib/inl/export/tables';
+
+const ROUTE = '/inl-dnl/main';
+
+const isoMinute = (ms: number): string => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+const isoSecond = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+
+/** The settings that differ from automatic, one short phrase each. */
+export function changedSettings(x: InlSession): string[] {
+  const st = x.edit.stages;
+  const out: string[] = [];
+  const val = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 80);
+  for (const [group, o] of [['steps', st.steps], ['levels', st.levels], ['linearity', st.linearity]] as const) {
+    for (const [k, v] of Object.entries(o)) if (v !== undefined) out.push(`${group}.${k} = ${val(v)}`);
+  }
+  for (const [k, v] of Object.entries(st.ideal)) if (v !== null && v !== EMPTY_IDEAL[k as keyof typeof EMPTY_IDEAL]) out.push(`ideal.${k} = ${val(v)}`);
+  if (st.interval !== '95') out.push('bars = u');
+  const lim = limitsOf(st);
+  if (lim.inl !== null) out.push(`INL limit ± ${lim.inl} LSB`);
+  if (lim.dnl !== null) out.push(`DNL limit ± ${lim.dnl} LSB`);
+  if (x.edit.flagsIn) out.push('flagged readings kept');
+  const typed = Object.keys(x.edit.clocks).length;
+  if (typed) out.push(`typed clocks: ${typed}`);
+  const visitEdits = Object.values(x.edit.visitEdits).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0);
+  if (visitEdits) out.push(`visit edits: ${visitEdits}`);
+  if (x.edit.edits.length) out.push(`grouping edits: ${x.edit.edits.length}`);
+  return out;
+}
+
+function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['charts'] {
+  const st = x.edit.stages;
+  const series = resultsSeries(src.table, st.interval);
+  if (!series) return [];
+  const lim = limitsOf(st);
+  const guides = { half: false, one: false, inlLimit: lim.inl, dnlLimit: lim.dnl };
+  const words = {
+    code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
+    line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
+  };
+  const chart = (kind: ResultsKind, title: string) => ({
+    title,
+    build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) =>
+      resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words }).list,
+  });
+  return [chart('inl', t('inl.rep.inlOf', { name: src.name })), chart('dnl', t('inl.rep.dnlOf', { name: src.name }))];
+}
+
+/** Everything the report shows, as text and chart builders. */
+export function reportInput(x: InlSession, sources: readonly ResultSource[], logs: readonly LogTables[], t: TFunc, lang: string): ReportInput {
+  const st = x.edit.stages;
+  const meta = getPageHeadMeta(ROUTE);
+  const parts = x.logs?.parts ?? [];
+  const logList = x.logs?.logs ?? [];
+  const logOf = new Map<string, string>();
+  for (const l of logList) for (const p of l.parts) logOf.set(p, logName(x.edit, l));
+  const files = parts.map((p) => ({
+    name: p.fileName, log: logOf.get(p.id) ?? '–', size: bytesText(p.bytes), readings: countText(p.n),
+    times: p.startMs !== null && p.endMs !== null ? t('inl.rep.times', { a: isoSecond(p.startMs), b: isoSecond(p.endMs) }) : t('inl.rep.noTimes'),
+    sha256: p.sha256,
+  }));
+  const setup: string[] = [];
+  const sp = x.candidate ? null : shownPair(x);
+  const pairSrc = sources.find((q) => q.pn);
+  if (sp && pairSrc?.pn) {
+    setup.push(t('inl.rep.pair', { p: pairSrc.pn[0], n: pairSrc.pn[1], how: t(pairSrc.matched ? 'inl.rep.matched' : 'inl.rep.pooledSep') }));
+    const nTables = logs.find((g) => g.clock && g.clockOf);
+    if (nTables) setup.push(t('inl.rep.clock', { log: nTables.name, clock: clockWords(nTables) }));
+  } else if (logList.length > 1) setup.push(t('inl.rep.noPair'));
+  const changed = changedSettings(x);
+  setup.push(changed.length ? t('inl.rep.changed', { list: changed.join('; ') }) : t('inl.rep.auto'));
+  const repSources: ReportSource[] = sources.map((src) => {
+    const zero = src.id === 'pair' ? st.ideal.diffZeroV !== null : st.ideal.zeroV !== null;
+    const tiles = summaryTiles(t, src, st.interval, zero, null, limitsOf(st)).map((q) => ({ k: q.k, label: q.label, value: q.value, sub: q.sub }));
+    const name = src.pn ? t('inl.sum.pairHead', { p: src.pn[0], n: src.pn[1] }) : src.name;
+    return { name, colour: src.colour, tiles, charts: chartsOf(t, x, src) };
+  });
+  const lin = sources.find((q) => q.lin)?.lin ?? null;
+  const set = lin?.settings;
+  const line = sources[0]?.table.chosen?.kind ?? set?.line ?? 'terminal';
+  const method = t('inl.rep.method', {
+    weights: t(set?.weights === 'visits' ? 'inl.rep.wVisits' : 'inl.rep.wReadings'),
+    runs: t(set?.runs === 'all' ? 'inl.rep.runsAll' : Array.isArray(set?.runs) ? 'inl.rep.runsList' : 'inl.rep.runsDominant'),
+    combine: t(set?.combine === 'normalised' ? 'inl.rep.combineNorm' : 'inl.rep.combinePooled'),
+    line: t(`inl.line.${line}`),
+  });
+  const names = logList.map((l) => logName(x.edit, l)).join(', ');
+  return {
+    title: t('inl.rep.title', { names }),
+    subtitle: t('inl.rep.subtitle', { date: `${isoMinute(Date.now())} UTC`, commit: meta.commitShort || 'unknown' }),
+    url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
+    files, setup, sources: repSources,
+    interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'),
+    method,
+    words: {
+      files: t('inl.rep.files'), setup: t('inl.rep.setup'), summary: t('inl.rep.summary'), charts: t('inl.rep.charts'), method: t('inl.rep.methodHead'),
+      noHash: t('inl.rep.noHash'), log: t('inl.rep.log'), readings: t('inl.rep.readings'), times: t('inl.rep.timesHead'),
+    },
+    lang,
+  };
+}
+
+/** What the script needs: each log's counted runs and the analyser's choices. */
+export function scriptInput(x: InlSession, stem: string): ScriptInput {
+  const logs = (x.result?.logs ?? []).flatMap((la) => {
+    const lin = la.linearity.value?.linearity;
+    const log = x.logs?.logs.find((l) => l.id === la.log);
+    if (!lin) return [];
+    return [{ name: log ? logName(x.edit, log) : la.name, runs: lin.runs.filter((r) => r.included).map((r) => r.run + 1) }];
+  });
+  const set = (x.result?.logs ?? []).map((la) => la.linearity.value?.linearity?.settings).find(Boolean);
+  return {
+    logs, weights: set?.weights ?? 'readings', line: set?.line ?? 'terminal', combine: set?.combine ?? 'pooled',
+    written: new Date().toISOString().slice(0, 19) + 'Z', commit: getPageHeadMeta(ROUTE).commitShort,
+    url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
+    visitsFile: safeFileName(`${stem}_visits`, 'csv'),
+  };
+}

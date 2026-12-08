@@ -24,7 +24,8 @@ export const PNG_SCALE = 2;
 const FONT = 'stix';
 
 let fontSet: Promise<PubFontSet> | null = null;
-const pubFont = (): Promise<PubFontSet> => {
+/** The publication font, loaded once per page (the report lays out with it too). */
+export const pubFont = (): Promise<PubFontSet> => {
   fontSet ??= loadPubFont(FONT);
   fontSet.catch(() => (fontSet = null));
   return fontSet;
@@ -37,7 +38,7 @@ export async function printTheme(): Promise<ChartTheme> {
 }
 
 /** A rough width of text in a CSS font (only for the SVG's `maxWidth` of text the publication font does not hold). */
-function roughMeasure(text: string, css: string): number {
+export function roughMeasure(text: string, css: string): number {
   const m = /(\d+(?:\.\d+)?)px/.exec(css);
   return text.length * (m ? Number(m[1]) : 10) * 0.55;
 }
