@@ -58,7 +58,7 @@ function randomAction(r: () => number, doc: FftDoc): FftAction {
     case 3:
       return { type: 'plot', patch: { tab: pick(['spectrum', 'time', 'window'] as const), yUnit: pick(['dBFS', 'dBV'] as const) } };
     case 4:
-      return { type: 'markers', markers: r() < 0.5 ? [] : [{ id: 'm1', freqHz: Math.round(r() * 1e5) }] };
+      return { type: 'markers', markers: r() < 0.5 ? [] : [{ id: 'm1', bin: Math.floor(r() * 2049) }], grid: { df: 1e6 / 4096, bins: 2049 } };
     case 5:
       return { type: 'openDataset', meta: pick([META_A, META_B]) };
     case 6:
@@ -163,7 +163,7 @@ describe('undo history (D20)', () => {
     assert.equal(selectUndoLabel(s)?.params?.field, 'conventions.harmonicsCount');
     s = reduceFft(s, { type: 'openDataset', meta: META_A });
     assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.open', params: { name: 'a.csv' } });
-    s = reduceFft(s, { type: 'apply', doc: { markers: [{ id: 'm', freqHz: 1 }] }, label: { key: 'fft.undo.preset' } });
+    s = reduceFft(s, { type: 'apply', doc: { markers: [{ id: 'm', bin: 1 }], binGrid: { df: 1, bins: 10 } }, label: { key: 'fft.undo.preset' } });
     assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.preset' });
     s = reduceFft(s, { type: 'begin', label: { key: 'fft.undo.moveMarker' } });
     assert.deepEqual(selectUndoLabel(s), { key: 'fft.undo.moveMarker' }, 'a running gesture shows its label');

@@ -5,6 +5,7 @@
 import type { Setup, SignalDef } from '../types';
 import type { WindowParams } from '../../dsp/windows';
 import type { FftDoc, PlotChoices } from './doc';
+import { marksLabel } from './marks';
 
 export {
   beginGesture,
@@ -112,8 +113,7 @@ export function describeEdit(before: FftDoc, after: FftDoc): HistoryLabel {
   if (signal.length) parts.push(changeLabel('signal', signal));
   const plot = fieldChanges<PlotChoices>(before.plot, after.plot);
   if (plot.length) parts.push(changeLabel('plot', plot));
-  if (!same(before.markers, after.markers)) parts.push({ key: 'fft.undo.markers', params: { count: after.markers.length } });
-  if (!same(before.cursors, after.cursors)) parts.push({ key: 'fft.undo.cursors', params: { count: after.cursors.length } });
+  parts.push(...marksLabel(before, after));
   if (parts.length === 1) return parts[0];
   if (parts.length === 0) {
     if (!same(before.followed, after.followed)) return { key: 'fft.undo.followed' };

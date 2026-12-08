@@ -269,10 +269,24 @@ Split in two (coordinator, 2026-12-08):
 ### U3: Cursors and markers (page, with a small engine part)
 
 ux.md §5: cursors A and B with Δ, band power, integrated noise, mean density and SNR over a band (the worker's
-`bandPower`), peak search keys, pinned markers saved and exported, measurement chips (P9).
+`bandPower`), peak search keys, pinned markers saved and exported, measurement chips (P9). Split in three:
 
-**Done when:** each cursor number equals the engine's value on the fixtures (band power of `noise-white` within 0.05
-dB of truth); cursors and markers survive reload and undo.
+- **U3a: cursors and markers, the engine.** `lib/fft/cursors.ts` run in the worker (`cursors` and `peak` requests,
+  checked): at A and B f, the level in the shown unit and the density; between them Δf, ΔdB, the band power, the
+  integrated noise as the analysis counts it (its claimed bins filled or left out, said in the result), the mean
+  density and the SNR over the band; the peak search (highest in a range, next lower, next higher) on the analysis's
+  floor and D11 factor. The store's cursors `{a?, b?, active}` and pinned markers `{id, bin, name?}` on a bin grid,
+  with labelled undo, autosave, the v2 link and the re-bin rule. **Done when:** group `CUR` of `npm run check` passes
+  (`noise-white` band power and integrated noise within 0.05 dB of truth, the density at a cursor equal to the
+  analysis's, Δf/ΔdB exact, the peak walk on `tone-harm`, the full-band SNR within 0.01 dB of the analysis's).
+  **Done** ([notes-U3a.md](notes-U3a.md)).
+- **U3b: cursors on the page.** C / Shift+C place A / B at the pointer, drag, arrow keys (Shift: ten bins), the
+  dock's Cursors tab and the status line with every U3a number, the peak-search keys P / N / Shift+N, badges for A
+  and B through the hover controller, the band shaded between them, the re-bin note. **Done when:** each cursor number
+  on the page equals U3a's on the fixtures, and cursors survive reload and undo.
+- **U3c: markers and chips.** Pin from a hover badge or M, name, remove, the Markers list in the dock, pinned
+  markers in every figure export, measurement chips along the plot's bottom for the shown metrics and the cursors'
+  band, each opening its row. **Done when:** markers survive reload, undo and export.
 
 ### U4: One home per control (page)
 

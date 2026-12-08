@@ -14,6 +14,7 @@ import type { CheckedHandoff } from '../../waveforms/fftChannel';
 import { sanitizeSetup } from '../state/settings';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
 import type { ReadFix, ReadProblem } from '../data/open';
+import type { CursorData, PeakDirection } from '../cursors';
 
 export const PROTOCOL_LIMITS = {
   /** Columns of a dataset (lib/fft/data/signal.ts MAX_COLS). */
@@ -44,7 +45,11 @@ export type Request =
   | { t: 'fit'; job: number; key: number; signal: SignalDef; setup: Setup }
   | { t: 'cancel'; job: number }
   | { t: 'query'; req: number; panel: string; f: number; unit: YAxisUnit; scale: SpectrumScale; view: SeriesView | null; columns: number }
-  | { t: 'bandPower'; req: number; panel: string; f1: number; f2: number };
+  | { t: 'bandPower'; req: number; panel: string; f1: number; f2: number }
+  /** U3a: what cursors A and B (bins of the panel's spectrum, null when not placed) read, in the plotted unit. */
+  | { t: 'cursors'; req: number; panel: string; a: number | null; b: number | null; unit: YAxisUnit; scale: SpectrumScale }
+  /** U3a: the peak search: the highest peak in bins first … last, or the next lower or higher one than bin `from`. */
+  | { t: 'peak'; req: number; panel: string; dir: PeakDirection; from: number | null; first: number | null; last: number | null };
 
 /** A result as posted: its spectrum is the power (transferred), the noise mask and the scalars (E33). */
 export type AnalysisResultWire = Omit<AnalysisResult, 'spectrum'> & { spectrum: SpectrumWire };
@@ -67,6 +72,12 @@ export interface BandPowerData {
   rms: number;
 }
 
+/** U3a: the peak search's bin and its frequency (null: no peak there). */
+export interface PeakData {
+  bin: number | null;
+  f: number | null;
+}
+
 /** What the worker tells the page about a plotter send (O1e, O3c). */
 export type HandoffReply =
   | { t: 'handoff'; phase: 'reading'; samples: number; name?: string; bytes?: number }
@@ -83,6 +94,8 @@ export type Reply =
   | { t: 'error'; job?: number; req?: number; code: 'bad' | 'notHeld' | 'failed'; error: string }
   | ({ t: 'query'; req: number } & QueryData)
   | ({ t: 'bandPower'; req: number } & BandPowerData)
+  | ({ t: 'cursors'; req: number } & CursorData)
+  | ({ t: 'peak'; req: number } & PeakData)
   | ReadReply
   | HandoffReply;
 
@@ -116,6 +129,8 @@ const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isSaf
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isText = (v: unknown, max: number = PROTOCOL_LIMITS.text): v is string => typeof v === 'string' && v.length <= max;
 const intIn = (v: unknown, lo: number, hi: number): v is number => isInt(v) && v >= lo && v <= hi;
+/** U3a: a bin of a spectrum (at most a 2^32-point DFT's 2^31 + 1 bins) or null. */
+const binOrNull = (v: unknown): v is number | null => v === null || intIn(v, 0, 2 ** 31);
 const colOrNull = (v: unknown, cols: number) => v === null || intIn(v, 0, cols - 1);
 
 function column(c: unknown, i: number): ColumnInfo | null {
@@ -242,6 +257,18 @@ export function checkRequest(raw: unknown): Request | null {
     case 'bandPower':
       if (!intIn(m.req, 0, Number.MAX_SAFE_INTEGER) || typeof m.panel !== 'string' || !PANEL.test(m.panel) || !isNum(m.f1) || !isNum(m.f2) || m.f2 < m.f1) return null;
       return { t: 'bandPower', req: m.req, panel: m.panel, f1: m.f1, f2: m.f2 };
+    case 'cursors': {
+      if (!intIn(m.req, 0, Number.MAX_SAFE_INTEGER) || typeof m.panel !== 'string' || !PANEL.test(m.panel)) return null;
+      if (!binOrNull(m.a) || !binOrNull(m.b) || !Y_UNITS.has(m.unit as string) || (m.scale !== 'tone' && m.scale !== 'noise')) return null;
+      return { t: 'cursors', req: m.req, panel: m.panel, a: m.a, b: m.b, unit: m.unit as YAxisUnit, scale: m.scale };
+    }
+    case 'peak': {
+      if (!intIn(m.req, 0, Number.MAX_SAFE_INTEGER) || typeof m.panel !== 'string' || !PANEL.test(m.panel)) return null;
+      if (m.dir !== 'top' && m.dir !== 'lower' && m.dir !== 'higher') return null;
+      if (!binOrNull(m.from) || (m.dir !== 'top' && m.from === null) || !binOrNull(m.first) || !binOrNull(m.last)) return null;
+      if (m.first !== null && m.last !== null && m.first > m.last) return null;
+      return { t: 'peak', req: m.req, panel: m.panel, dir: m.dir, from: m.from, first: m.first, last: m.last };
+    }
     default:
       return null;
   }

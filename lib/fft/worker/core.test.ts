@@ -54,6 +54,9 @@ describe('FFT worker protocol (P1a): checkRequest', () => {
     assert.equal(checkRequest({ t: 'query', req: 1, panel: 'main', f: 5e3, unit: 'asd', scale: 'noise', view: null, columns: 1 })?.t, 'query');
     assert.equal(checkRequest({ t: 'bandPower', req: 2, panel: 'compare:x', f1: 0, f2: 1e3 })?.t, 'bandPower');
     assert.equal(checkRequest({ t: 'receive', hello: true, take: 'abc_9-Z' })?.t, 'receive');
+    assert.equal(checkRequest({ t: 'cursors', req: 3, panel: 'main', a: 12, b: null, unit: 'nsd', scale: 'noise' })?.t, 'cursors');
+    assert.equal(checkRequest({ t: 'peak', req: 4, panel: 'main', dir: 'top', from: null, first: 0, last: 2 ** 31 })?.t, 'peak');
+    assert.equal(checkRequest({ t: 'peak', req: 5, panel: 'main', dir: 'lower', from: 7, first: null, last: null })?.t, 'peak');
   });
 
   it('refuses hostile messages', () => {
@@ -76,6 +79,17 @@ describe('FFT worker protocol (P1a): checkRequest', () => {
       { t: 'query', req: 1, panel: 'main', f: 1, unit: 'dBFS', scale: 'tone', view: { f1: 0, f2: 1, log: false }, columns: 1e7 },
       { t: 'query', req: 1, panel: 'main', f: Number.NaN, unit: 'dBFS', scale: 'tone', view: null, columns: 1 },
       { t: 'bandPower', req: 1, panel: 'main', f1: 10, f2: 1 },
+      { t: 'cursors', req: 1, panel: 'main', a: -1, b: null, unit: 'dBFS', scale: 'tone' },
+      { t: 'cursors', req: 1, panel: 'main', a: 1.5, b: null, unit: 'dBFS', scale: 'tone' },
+      { t: 'cursors', req: 1, panel: 'main', a: 2 ** 31 + 1, b: null, unit: 'dBFS', scale: 'tone' },
+      { t: 'cursors', req: 1, panel: 'main', a: 1, b: '2', unit: 'dBFS', scale: 'tone' },
+      { t: 'cursors', req: 1, panel: 'main', a: 1, b: 2, unit: 'dBW', scale: 'tone' },
+      { t: 'cursors', req: 1, panel: 'main', a: 1, b: 2, unit: 'dBFS', scale: 'both' },
+      { t: 'cursors', req: 1, panel: '../x', a: 1, b: 2, unit: 'dBFS', scale: 'tone' },
+      { t: 'peak', req: 1, panel: 'main', dir: 'up', from: 1, first: null, last: null },
+      { t: 'peak', req: 1, panel: 'main', dir: 'lower', from: null, first: null, last: null },
+      { t: 'peak', req: 1, panel: 'main', dir: 'top', from: null, first: 9, last: 3 },
+      { t: 'peak', req: 1, panel: 'main', dir: 'top', from: null, first: Number.NaN, last: null },
       { t: 'receive', hello: 1, take: null }, { t: 'receive', hello: true, take: 'a b' },
     ];
     for (const m of bad) assert.equal(checkRequest(m), null, JSON.stringify(m, (_k, v) => (ArrayBuffer.isView(v) ? `[${v.constructor.name}]` : v))?.slice(0, 120));
@@ -155,6 +169,30 @@ describe('FFT analysis core (P1a)', () => {
     assert.ok(q && Math.abs(q.f - 1.234e6) <= sp.df / 2);
     assert.equal(q?.value, sp.dbfs[q?.bin ?? 0]);
     assert.ok(q?.peak && Math.abs((q.peak.value) - max) < 1e-9, 'the peak of the column that holds the tone');
+  });
+
+  it('cursors and the peak search read the panel spectrum (U3a)', () => {
+    const n = 1 << 14;
+    const core = new FftCore();
+    core.hold(4, dataset(n));
+    assert.equal(core.cursors('main', 1, 2, 'dBFS', 'tone'), null, 'no result yet');
+    const r = drain(core.analyse(4, 'main', SIG, createDefaultSetup({ fs: 1e8, n, fullScale: 1, window: 'hann' })));
+    const sp = r.spectrum;
+    const top = core.peak('main', 'top', null, null, null);
+    assert.equal(top?.bin, r.tone.bin, 'P finds the tone');
+    const next = core.peak('main', 'lower', top?.bin ?? 0, null, null);
+    assert.ok(next?.bin !== null && Math.abs((next?.f ?? 0) - 2.468e6) <= sp.df, `N finds H2: ${next?.f}`);
+    assert.equal(core.peak('main', 'higher', next?.bin ?? 0, null, null)?.bin, top?.bin, 'Shift+N goes back');
+    assert.equal(core.peak('main', 'higher', top?.bin ?? 0, null, null)?.bin, null, 'nothing above the tone');
+    const a = 100, b = 4000;
+    const c = core.cursors('main', a, b, 'dBFS', 'tone');
+    assert.ok(c && c.a && c.b && c.band);
+    assert.equal(c.a.level, sp.dbfs[a]);
+    assert.equal(c.b.asd, sp.asd[b]);
+    assert.equal(c.band.df, (b - a) * sp.df);
+    assert.equal(c.band.power, core.bandPower('main', (a - 0.4) * sp.df, (b + 0.4) * sp.df)?.power, 'one band-power formula');
+    assert.deepEqual(core.cursors('main', a, null, 'dBV', 'noise')?.band, null);
+    assert.equal(core.cursors('main', sp.power.length, null, 'dBV', 'noise')?.a, null, 'off the spectrum');
   });
 
   it('posts one power array, transferred: the posted buffer is detached and the cache keeps its own (E33)', async () => {

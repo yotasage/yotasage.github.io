@@ -16,7 +16,8 @@ import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
 import { drain, type AnalysisCount } from '../dsp/progress';
 import { spectrumFromWire } from '../dsp/spectrum';
 import { FftCore, JobQueue, messageTurn } from './core';
-import type { AnalysisResultWire, BandPowerData, HandoffReply, QueryData, Reply, Request, SeriesView } from './protocol';
+import type { AnalysisResultWire, BandPowerData, HandoffReply, PeakData, QueryData, Reply, Request, SeriesView } from './protocol';
+import type { CursorData, PeakDirection } from '../cursors';
 import type { CheckedHandoff } from '../../waveforms/fftChannel';
 import { openUnit, type OpenUnit, type ReadFix, type ReadProblem, type ReadWatch } from '../data/open';
 
@@ -169,7 +170,9 @@ function onReply(m: Reply | HandoffReply): void {
       return;
     }
     case 'query':
-    case 'bandPower': {
+    case 'bandPower':
+    case 'cursors':
+    case 'peak': {
       const { t: _t, req, ...data } = m;
       settle(req)?.resolve(data);
       return;
@@ -414,6 +417,16 @@ export function queryAsync(panel: string, f: number, unit: YAxisUnit, scale: Spe
 /** The power of `panel`'s spectrum between f1 and f2. */
 export function bandPowerAsync(panel: string, f1: number, f2: number): Promise<BandPowerData> {
   return ask(panel, (req) => ({ t: 'bandPower', req, panel, f1, f2 }), () => pageCore.bandPower(panel, f1, f2));
+}
+
+/** U3a: what cursors at bins `a` and `b` of `panel`'s spectrum read (lib/fft/cursors.ts), in the plotted unit. */
+export function cursorsAsync(panel: string, a: number | null, b: number | null, unit: YAxisUnit, scale: SpectrumScale): Promise<CursorData> {
+  return ask(panel, (req) => ({ t: 'cursors', req, panel, a, b, unit, scale }), () => pageCore.cursors(panel, a, b, unit, scale));
+}
+
+/** U3a: the peak search on `panel`'s spectrum: P (`top` in first … last), N (`lower` than `from`), Shift+N (`higher`). */
+export function peakAsync(panel: string, dir: PeakDirection, from: number | null, first: number | null = null, last: number | null = null): Promise<PeakData> {
+  return ask(panel, (req) => ({ t: 'peak', req, panel, dir, from, first, last }), () => pageCore.peak(panel, dir, from, first, last));
 }
 
 /**

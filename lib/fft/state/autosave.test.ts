@@ -52,8 +52,8 @@ function richState(): FftState {
   s = reduceFft(s, { type: 'openDataset', meta: metaOf(dataset('f2', 4096), 'received') });
   s = reduceFft(s, { type: 'setup', patch: { window: 'kaiser', n: 1024, band: [100, 5000] } });
   s = reduceFft(s, { type: 'plot', patch: { tab: 'harmonics', yUnit: 'dBV', theme: 'mpl-dark', windowCompare: 'hann' } });
-  s = reduceFft(s, { type: 'markers', markers: [{ id: 'm1', freqHz: 1000, label: 'fund' }] });
-  s = reduceFft(s, { type: 'cursors', cursors: [{ id: 'c1', axis: 'x', value: 12.5 }] });
+  s = reduceFft(s, { type: 'markers', markers: [{ id: 'm1', bin: 100, name: 'fund' }], grid: { df: 10, bins: 513 } });
+  s = reduceFft(s, { type: 'cursors', cursors: { a: 12, b: 400, active: 'b' }, grid: { df: 10, bins: 513 } });
   s = reduceFft(s, { type: 'compare', ids: ['f1', 'f2'] });
   s = reduceFft(s, { type: 'view', tab: 'spectrum', limits: { x: [10, 2000], y: [-140, 0] } });
   s = reduceFft(s, { type: 'legend', tab: 'spectrum', offset: { x: -240, y: 60 } });
@@ -144,7 +144,7 @@ describe('session JSON (D21)', () => {
         setup: { ...doc.setup, window: '<script>', n: 1e15, bogus: 1 },
         signal: { ...doc.signal, colA: -3, gain: 'x' },
         plot: { ...doc.plot, theme: 'javascript:', tab: 42 },
-        markers: [{ id: 'm1', freqHz: 'NaN' }, { id: 'ok', freqHz: 5 }, ...Array.from({ length: 100 }, (_, i) => ({ id: `x${i}`, freqHz: i }))],
+        markers: [{ id: 'm1', bin: 'NaN' }, { id: 'ok', bin: 5 }, { id: 'past', bin: 513 }, ...Array.from({ length: 100 }, (_, i) => ({ id: `x${i}`, bin: i }))],
         cursors: 'nope',
         owned: ['window', '__proto__', 'nope'],
         datasets: { ...doc.datasets, list: [...doc.datasets.list, { id: 'evil', name: 5 }], activeId: 'gone', compareIds: ['f1', 'nope'] },
@@ -160,8 +160,9 @@ describe('session JSON (D21)', () => {
     assert.equal(d.signal.colA, 0);
     assert.equal(d.signal.gain, 1);
     assert.equal(d.plot.theme, 'auto'); // the default since U2a-3a (Site theme)
-    assert.equal(d.markers.length, 63, 'over the limit cut, the bad one skipped');
-    assert.deepEqual(d.cursors, []);
+    assert.equal(d.markers.length, 62, 'over the limit cut, the bad one and the one past the grid skipped');
+    assert.deepEqual(d.cursors, { active: 'a' });
+    assert.deepEqual(d.binGrid, { df: 10, bins: 513 });
     assert.deepEqual(d.owned, ['window']);
     assert.equal(d.datasets.list.length, 3);
     assert.equal(d.datasets.activeId, 'f2', 'an unknown active id falls back to the last dataset');
@@ -170,7 +171,7 @@ describe('session JSON (D21)', () => {
     assert.deepEqual(back.view.legend, { time: { x: -50, y: 20 } });
     assert.deepEqual(back.view.hidden, ['primary']);
     assert.deepEqual(back.ui, { workspace: 'analyzer', panels: { ok: true } });
-    for (const p of ['setup.window', 'setup.n', 'setup.bogus', 'signal.colA', 'signal.gain', 'plot.theme', 'plot.tab', 'markers[0]', 'cursors', 'owned', 'datasets.list[3]', 'datasets.activeId', 'view.limits.spectrum', 'view.legend.spectrum', 'view.hidden', 'ui.workspace', 'ui.panels'])
+    for (const p of ['setup.window', 'setup.n', 'setup.bogus', 'signal.colA', 'signal.gain', 'plot.theme', 'plot.tab', 'markers[0]', 'markers[2]', 'cursors', 'owned', 'datasets.list[3]', 'datasets.activeId', 'view.limits.spectrum', 'view.legend.spectrum', 'view.hidden', 'ui.workspace', 'ui.panels'])
       assert.ok(back.problems.includes(p), `names ${p}: ${back.problems.join(', ')}`);
     assert.equal(({} as Record<string, unknown>).polluted, undefined);
   });

@@ -30,6 +30,13 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   `InterleaveSpur`, `ImToneInfo`, `BinSets`, `MetricGroup`, `MetricValue`, `CheckLevel`, `CheckResult`,
   `SpectrumView`, `SignalStats`, `AnalysisResult`. The plotter's `harmonics.ts` and `spectrogram.ts` take lib/dsp's
   `WindowKind` (A1b); `lib/plotter/types.ts` and `specConfig.ts` still import `ResolvedWindowKind` from here.
+- [cursors.ts](../../lib/fft/cursors.ts) (10.0, U3a, [notes-U3a.md](notes-U3a.md)): `CursorSource`, `binRangePower` (the one
+  band-power sum, also the worker's `bandPower`), `CursorPoint`, `BandNoise`, `CursorBand`, `CursorData`,
+  `cursorPoint` (f, level by `plotLevel`, ASD and NSD by `unitLevel`), `bandNoise` (P_n's own count over the cursors'
+  range within the analysis band: noise and spur bins, claimed bins filled at `fillDensity` or left out, the floor
+  clamp; rms, mean density, SNR), `measureCursors`, `peaksOf` (cached per power array: claimed runs give their top,
+  other bins local maxima, all above `spurFactor·perBin`), `PeakDirection`, `findPeak` (top in a range, next lower,
+  next higher).
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to
@@ -228,23 +235,30 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `buildSimSetupHref` (the `/simsetup/main` bridge), `KeyValueStorage`, `migrateLegacyPresets(storage)` (U1a: the old
   key read once through `sanitizePreset`, moved, removed), `loadSavedPresets` (migrates first), `saveUserPreset`,
   `deleteUserPreset`. P25, P27.
-- [state/doc.ts](../../lib/fft/state/doc.ts) (20.4; U1a, architecture.md §5): the undoable document `FftDoc` (`setup`,
+- [state/doc.ts](../../lib/fft/state/doc.ts) (25.9; U1a, architecture.md §5): the undoable document `FftDoc` (`setup`,
   `owned` D18's visitor-chosen setup keys, `followed` fs/N chips, `signal`, `plot: PlotChoices` (tab, Y unit, scale,
-  X scale, theme, the three overlays, window view/compare, windowed, at f0), `markers`, `cursors` (provisional until
-  U3), `datasets: DatasetsDoc` of `DatasetMeta` (id, name, format, rows, columns, source file/preset/received,
+  X scale, theme, the three overlays, window view/compare, windowed, at f0), U3a's `markers: Marker[]` (`id`, `bin`,
+  `name?`), `cursors: CursorsDoc` (`a?`, `b?`, `active`) and `binGrid: BinGrid | null` (`df`, `bins`), `datasets: DatasetsDoc` of `DatasetMeta` (id, name, format, rows, columns, source file/preset/received,
   `presetId`, `defaults`; never samples)), `FftView` (limits per tab, outside undo; U2b-2: `legend` offsets per tab and `hidden` series ids, checked by `sanitizeView`, `isSeriesId`, `LEGEND_OFFSET_MAX`, `HIDDEN_MAX`), `FftUi` (workspace, panels);
   `DOC_LIMITS`, `defaultDoc`/`defaultPlot`/`defaultSignal`/`defaultView`/`defaultUi`, `metaOf(ds, source, presetId)`,
   D18's `defaultSignalFor`, `defaultSetupFor`, `carrySetup` (copies of the page's, which U1b removes), and every check
-  of untrusted input: `sanitizeSignal`, `sanitizePlot`, `sanitizeMarkers`, `sanitizeCursors`, `checkDatasetMeta`,
+  of untrusted input: `sanitizeSignal`, `sanitizePlot`, `checkBinGrid`, `checkMarker`, `sanitizeMarkers(raw, grid)`,
+  `sanitizeCursors(raw, grid)` (marks off the grid, or without one, dropped and named), `checkDatasetMeta`,
   `sanitizeDatasets`, `checkLimits`, `sanitizeView`, `sanitizeUi`, `sanitizeDoc` (each names what it dropped).
+- [state/marks.ts](../../lib/fft/state/marks.ts) (10.7, U3a): `CursorId`, `MarkAction` (`cursor`, `activeCursor`,
+  `pinMarker`, `renameMarker`, `removeMarker`, `markers`, `cursors`), `MARK_ACTIONS`, `sameGrid`, `rebin` (nearest
+  bin at the same frequency, null past the last), `MarksOnGrid`, `marksOn(doc, grid)` (what the page shows on a
+  result's grid, with `dropped` for the note), `onGrid`, `nextMarkerId`, `applyMarkAction` (an edit on a new grid
+  re-bins the document in the same entry), `binText`, `marksLabel` (the undo labels below). Tests in marks.test.ts.
 - [state/history.ts](../../lib/fft/state/history.ts) (6.5; D20): re-exports the plotter's undo stack and gesture API
   (`createUndoStack`, `pushEdit`, `beginGesture`, `updateGesture`, `commitGesture`, `cancelGesture`, `undoEdit`,
   `redoEdit`, `undoLabel`, `redoLabel`, `sameData`), `FFT_UNDO_LIMIT` (100), `windowText` ("kaiser β 14"),
   `labelValue`, `setupChanges`, `describeEdit(before, after)` (labels `fft.undo.setup|signal|plot` with field, from,
-  to; `…Many`, `open`, `remove`, `select`, `compare`, `markers`, `cursors`, `followed`, `many`, `edit`),
+  to; `…Many`, `open`, `remove`, `select`, `compare`, U3a's `cursor` {cursor, from, to}, `cursors`, `cursorActive`,
+  `markerPin` {f}, `markerRename`, `markerRemove`, `markers`, then `followed`, `many`, `edit`),
   `referencedDatasetIds(stack)`.
-- [state/store.ts](../../lib/fft/state/store.ts) (13.4): `FftState` (history, view, ui), `DocAction` (`setup`,
-  `signal`, `plot`, `markers`, `cursors`, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
+- [state/store.ts](../../lib/fft/state/store.ts) (15.2): `FftState` (history, view, ui), `DocAction` (`setup`,
+  `signal`, `plot`, U3a's `MarkAction`s, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
   `apply`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
   `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`), `createFftStore`
@@ -275,14 +289,15 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   schedule, onError})` (writes the session 500 ms after the last change, not during a drag, unchanged text not again,
   a full storage reported as `quota`; `flush`, `stop`), `restoreSession(storage, kv)` ("Continue": the session and its
   kept datasets, presets to make again, `lost` datasets taken out of the document with the reason, `problems`).
-- [state/link.ts](../../lib/fft/state/link.ts) (7.2; P27, groundwork for X2): `LINK_VERSION` 2, `encodeLink(doc, view)`
+- [state/link.ts](../../lib/fft/state/link.ts) (8.9; P27, groundwork for X2): `LINK_VERSION` 2, `encodeLink(doc, view)`
   (`#s=`: the setup's non-default fields, signal, plot, data as preset id or file name and rows, the shown tab's
-  limits, up to 16 markers; within 4 KiB, leaving out markers, then halving the name, then the view, said in
-  `dropped`), `decodeLink(hash)` (v1 and v2, checked, `samples: false`, `problems`), `docFromLink(doc, link)` (for an
+  limits, U3a's `marks` (grid, up to 16 markers, the cursors); within 4 KiB, leaving out markers, then the cursors,
+  then halving the name, then the view, said in `dropped`), `decodeLink(hash)` (v1 and v2, checked, `samples: false`, `problems`), `docFromLink(doc, link)` (for an
   `apply` action labelled `fft.undo.link`).
 - [worker/protocol.ts](../../lib/fft/worker/protocol.ts) (P1a, D13, architecture.md §4): `PROTOCOL_LIMITS`, `SeriesView`,
-  `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `query`, `bandPower`), `Reply`
-  (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `query`, `bandPower`,
+  `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `query`, `bandPower`, U3a's `cursors` and
+  `peak`: bins checked as integers 0 … 2^31, `from` needed for N), `PeakData`, `Reply`
+  (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `query`, `bandPower`, `cursors`, `peak`,
   `handoff`), `AnalysisResultWire` (the spectrum as `SpectrumWire`: one power array and the noise mask),
   `QueryData`, `BandPowerData`, `checkDataset`, `checkSignal`, `checkRequest(raw)` (types, sizes, ids; a setup through
   `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`. P1b: `read`/`cancelRead` (a `File` and its companion
@@ -292,7 +307,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
 - [worker/core.ts](../../lib/fft/worker/core.ts) (P1a): `NOT_HELD`, `STAGE_CACHE_BYTES` (24 MB), `SLICE_MS` (8),
   `FftCore` (`hold(key, ds, compact)`: each dataset once, an evenly spaced time column kept as t0 and dt;
   `analyse(key, panel, signal, setup)` a step generator over `analyzeDatasetSteps` with the record's scoped
-  `ByteLru`, the result kept per panel; `fit`; `query` (the exact bin and the peak of its column), `bandPower`), `resultWire(r)` (the power copied and
+  `ByteLru`, the result kept per panel; `fit`; `query` (the exact bin and the peak of its column), `bandPower` (on `binRangePower`), U3a's `cursors` and `peak`), `resultWire(r)` (the power copied and
   transferred with the mask, E33), `Job`, `messageTurn()` (a message-channel yield), `JobQueue` (one job at a time in
   8 ms slices; a newer job of the panel or `cancel(id)` stops a job at its next slice, E34; each job's progress state
   kept with it). Used by the worker and by the page's own core in client.ts. (P1b's `series`, `seriesKey`, `seriesView` and
@@ -301,7 +316,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `TRANSFER_BYTES` (4 MB), `AnalysisCancelled`, `WorkerLost`, `HandoffReceiver` (`done(p, ds, key)` with the metadata
   only; `lost`), `runAnalysisAsync(ds, signal, setup, onProgress, panel = 'main')` (the page when the cost model says
   under `PAGE_NS` and the page has the data, E35; else the worker, the dataset posted once: moved when large, D13),
-  `cancelAnalysis`, `fitToneAsync`, `queryAsync`, `bandPowerAsync`, `listenInWorker`, `adoptDataset`,
+  `cancelAnalysis`, `fitToneAsync`, `queryAsync`, `bandPowerAsync`, U3a's `cursorsAsync` and `peakAsync`, `listenInWorker`, `adoptDataset`,
   `dropDataset`, `onWorkerLost` (E37: jobs whose data the page has rerun there, the others end with `WorkerLost`),
   `heldOnlyByWorker`, `terminateFftWorker`. Marks `fft-cancel-asked` / `fft-cancel-done` for B-CANCEL. P1b:
   `readFileAsync(unit, id, watch, fix)` (the file read in the worker; read again on the page when it stops) and

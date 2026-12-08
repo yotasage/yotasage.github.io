@@ -1,7 +1,8 @@
 // U1a (P27, groundwork for X2): the settings link `#s=` carries everything but the samples: which data (a built-in
 // signal's id, or a file's name and length), the signal, the setup, the plot choices, the shown tab's limits and the
-// markers. Version 2 of the link; version 1 links (setup, Y unit, scale, X scale, theme) still decode. The text stays
-// within 4 KiB: markers go first, then the file name is shortened, and what was left out is said.
+// markers and cursors (U3a: bins of their grid, `marks`). Version 2 of the link; version 1 links (setup, Y unit, scale,
+// X scale, theme) still decode. The text stays within 4 KiB: markers go first, then the cursors, then the file name is
+// shortened, then the zoom, and what was left out is said.
 
 import type { BuiltinPresetId } from '../data/presets';
 import type { PlotTabId, Setup, SignalDef } from '../types';
@@ -13,9 +14,13 @@ import {
   cleanText,
   isRecord,
   legacyWorkspace,
+  checkBinGrid,
+  sanitizeCursors,
   sanitizeMarkers,
   sanitizePlot,
   sanitizeSignal,
+  type BinGrid,
+  type CursorsDoc,
   type FftDoc,
   type FftView,
   type Marker,
@@ -37,7 +42,8 @@ export interface DecodedLink {
   signal?: SignalDef;
   data?: LinkData;
   view?: { tab: PlotTabId; limits: ViewLimits };
-  markers?: Marker[];
+  /** U3a: the markers (at most 16) and cursors, bins of `grid`. */
+  marks?: { grid: BinGrid; markers: Marker[]; cursors: CursorsDoc };
   samples: false;
   /** Fields of the link that were dropped or reset. */
   problems: string[];
@@ -49,7 +55,7 @@ export interface DecodedLink {
 
 export interface EncodedLink {
   hash: string;
-  /** What did not fit in 4 KiB ("markers", "name"). */
+  /** What did not fit in 4 KiB ("markers", "cursors", "name", "view"). */
   dropped: string[];
 }
 
@@ -75,19 +81,30 @@ export function encodeLink(doc: FftDoc, view?: FftView): EncodedLink {
     plot: doc.plot,
     ...(data ? { data } : {}),
     ...(limits ? { view: { tab: doc.plot.tab, x: limits.x, y: limits.y } } : {}),
-    ...(doc.markers.length ? { markers: doc.markers.slice(0, LINK_LIMITS.markers) } : {}),
   };
+  const placed = doc.cursors.a !== undefined || doc.cursors.b !== undefined;
+  if (doc.binGrid && (doc.markers.length || placed)) {
+    payload.marks = {
+      grid: doc.binGrid,
+      ...(doc.markers.length ? { markers: doc.markers.slice(0, LINK_LIMITS.markers) } : {}),
+      ...(placed ? { cursors: doc.cursors } : {}),
+    };
+  }
   const dropped: string[] = [];
   if (doc.markers.length > LINK_LIMITS.markers) dropped.push('markers');
   const enc = () => toBase64Url(JSON.stringify(payload));
   let text = enc();
   while (text.length + 3 > MAX_HASH_BYTES) {
-    const markers = payload.markers as Marker[] | undefined;
+    const marks = payload.marks as { markers?: Marker[]; cursors?: CursorsDoc } | undefined;
     const d = payload.data as { name?: string } | undefined;
-    if (markers?.length) {
-      payload.markers = markers.slice(0, Math.floor(markers.length / 2));
-      if (!(payload.markers as Marker[]).length) delete payload.markers;
+    if (marks?.markers?.length) {
+      marks.markers = marks.markers.slice(0, Math.floor(marks.markers.length / 2));
+      if (!marks.markers.length) delete marks.markers;
       if (!dropped.includes('markers')) dropped.push('markers');
+      if (!marks.markers && !marks.cursors) delete payload.marks;
+    } else if (marks?.cursors) {
+      delete payload.marks;
+      dropped.push('cursors');
     } else if (d?.name && d.name.length > 8) {
       payload.data = { ...d, name: d.name.slice(0, Math.floor(d.name.length / 2)) };
       if (!dropped.includes('name')) dropped.push('name');
@@ -149,7 +166,15 @@ export function decodeLink(hash: string): DecodedLink | null {
     if (isRecord(v) && typeof v.tab === 'string' && (PLOT_TABS as readonly string[]).includes(v.tab) && lim) out.view = { tab: v.tab as PlotTabId, limits: lim };
     else problems.push('view');
   }
-  if (parsed.markers !== undefined) out.markers = sanitizeMarkers(parsed.markers, problems, LINK_LIMITS.markers);
+  if (parsed.marks !== undefined) {
+    const m = parsed.marks;
+    const grid = isRecord(m) ? checkBinGrid(m.grid) : null;
+    if (isRecord(m) && grid) {
+      const markers = sanitizeMarkers(m.markers, grid, problems, LINK_LIMITS.markers);
+      const cursors = sanitizeCursors(m.cursors, grid, problems);
+      out.marks = { grid, markers, cursors };
+    } else problems.push('marks');
+  }
   // U1c-3a, U1c-3b (D22): Compare, Examples and Theory were workspaces; a link that names one opens the Analyzer, with
   // the overlays on for Compare and the Theory panel for Theory (v2 never wrote the field: only hand-made links have it).
   const old = legacyWorkspace(parsed.workspace);
@@ -162,12 +187,16 @@ export function decodeLink(hash: string): DecodedLink | null {
 }
 
 /**
- * The document a link gives (one undo entry, `fft.undo.link`): its setup, signal, plot choices and markers over the
+ * The document a link gives (one undo entry, `fft.undo.link`): its setup, signal, plot choices and marks over the
  * current document; the datasets stay (which data the link meant is in `DecodedLink.data` for the page to say).
  */
 export function docFromLink(doc: FftDoc, link: DecodedLink): Partial<FftDoc> {
   const out: Partial<FftDoc> = { setup: link.setup, plot: { ...doc.plot, ...link.plot } };
   if (link.signal) out.signal = link.signal;
-  if (link.markers) out.markers = link.markers;
+  if (link.marks) {
+    out.markers = link.marks.markers;
+    out.cursors = link.marks.cursors;
+    out.binGrid = link.marks.grid;
+  }
   return out;
 }

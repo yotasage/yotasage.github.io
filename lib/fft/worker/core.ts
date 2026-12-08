@@ -13,7 +13,8 @@ import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
 import { plotLevel, spectrumWire } from '../dsp/spectrum';
 import { analysisState, restoreAnalysisState, setAnalysisSink, type AnalysisCount } from '../dsp/progress';
 import { knownTimeGrid } from '../data/timegrid';
-import type { AnalysisResultWire, BandPowerData, QueryData, SeriesView } from './protocol';
+import type { AnalysisResultWire, BandPowerData, PeakData, QueryData, SeriesView } from './protocol';
+import { binRangePower, findPeak, measureCursors, type CursorData, type PeakDirection } from '../cursors';
 
 /** The error of a request naming a dataset the core does not hold. */
 export const NOT_HELD = 'Dataset not held by the analysis worker';
@@ -206,9 +207,22 @@ export class FftCore {
     let first = Math.max(0, Math.ceil(f1 / sp.df));
     let last = Math.min(last0, Math.floor(f2 / sp.df));
     if (last < first) first = last = Math.max(0, Math.min(last0, Math.round((f1 + f2) / 2 / sp.df)));
-    let power = 0;
-    for (let k = first; k <= last; k++) power += p[k];
+    const power = binRangePower(p, first, last);
     return { first, last, bins: last - first + 1, power, rms: Math.sqrt(power / (sp.gainSq || 1)) };
+  }
+
+  /** U3a: what cursors at bins `a` and `b` of the panel's spectrum read (lib/fft/cursors.ts). */
+  cursors(panel: string, a: number | null, b: number | null, unit: YAxisUnit, scale: SpectrumScale): CursorData | null {
+    const pr = this.panel(panel);
+    return pr ? measureCursors(pr.result, a, b, unit, scale) : null;
+  }
+
+  /** U3a: the peak search on the panel's spectrum (lib/fft/cursors.ts `findPeak`). */
+  peak(panel: string, dir: PeakDirection, from: number | null, first: number | null, last: number | null): PeakData | null {
+    const pr = this.panel(panel);
+    if (!pr) return null;
+    const bin = findPeak(pr.result, dir, from, first, last);
+    return { bin, f: bin === null ? null : bin * pr.result.spectrum.df };
   }
 }
 

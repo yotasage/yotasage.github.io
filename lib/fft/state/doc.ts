@@ -1,8 +1,8 @@
 // U1a (architecture.md §5): the FFT tool's document, the part of its state that undo covers (D20) and the autosave
-// keeps (D21): setup, signal, plot choices, markers and cursors, the datasets' metadata (never their samples) and
-// D18's bookkeeping (the fields the visitor chose, the fs and N that followed the data). The view (limits) and the ui
-// (workspace, open panels) sit beside it, outside undo. Framework-free; every check of untrusted input is here so the
-// session, the stored records and the link share it.
+// keeps (D21): setup, signal, plot choices, markers and cursors (U3a: bins of `binGrid`), the datasets' metadata (never
+// their samples) and D18's bookkeeping (the fields the visitor chose, the fs and N that followed the data). The view
+// (limits) and the ui (workspace, open panels) sit beside it, outside undo. Framework-free; every check of untrusted
+// input is here so the session, the stored records and the link share it.
 
 import type {
   ParsedDataset,
@@ -81,17 +81,27 @@ export interface PlotChoices {
   compare: boolean;
 }
 
-/** Provisional (U3 gives markers and cursors their kinds); the store and its checks already carry them. */
-export interface Marker {
-  id: string;
-  freqHz: number;
-  label?: string;
+/**
+ * U3a: the bins that cursors and markers sit on: the spectrum they were placed on, bin k at k·df, `bins` bins (0 …
+ * bins − 1). A result on another grid (fs or N changed) shows them at the same frequency, re-binned (state/marks.ts).
+ */
+export interface BinGrid {
+  df: number;
+  bins: number;
 }
 
-export interface Cursor {
+/** U3a: a pinned marker: a bin of `FftDoc.binGrid` (its frequency derived) and the visitor's name for it. */
+export interface Marker {
   id: string;
-  axis: 'x' | 'y';
-  value: number;
+  bin: number;
+  name?: string;
+}
+
+/** U3a: cursors A and B, each a bin of `FftDoc.binGrid` when placed, and the one the keys move. */
+export interface CursorsDoc {
+  a?: number;
+  b?: number;
+  active: 'a' | 'b';
 }
 
 /** D18: fs and N that followed the opened data, each with the visitor's own value before it (the chips' way back). */
@@ -108,7 +118,9 @@ export interface FftDoc {
   signal: SignalDef;
   plot: PlotChoices;
   markers: Marker[];
-  cursors: Cursor[];
+  cursors: CursorsDoc;
+  /** U3a: the grid the markers' and cursors' bins refer to; null while none is placed. */
+  binGrid: BinGrid | null;
   datasets: DatasetsDoc;
 }
 
@@ -152,8 +164,9 @@ export const DOC_LIMITS = Object.freeze({
   id: 64,
   datasets: 64,
   markers: 64,
-  cursors: 16,
   label: 48,
+  /** U3a: the most bins a grid may have (a 2^32-point DFT's half plus one). */
+  bins: 2 ** 31 + 1,
   panels: 64,
   columns: 1 << 20,
   rows: 2 ** 31,
@@ -214,7 +227,8 @@ export function defaultDoc(): FftDoc {
     signal: defaultSignal(),
     plot: defaultPlot(),
     markers: [],
-    cursors: [],
+    cursors: { active: 'a' },
+    binGrid: null,
     datasets: { list: [], activeId: null, compareIds: [] },
   };
 }
@@ -386,28 +400,51 @@ function checkList<T>(raw: unknown, max: number, check: (v: unknown) => T | null
   return out;
 }
 
-export function checkMarker(v: unknown): Marker | null {
-  if (!isRecord(v) || !isId(v.id) || !isFiniteNum(v.freqHz)) return null;
-  const m: Marker = { id: v.id, freqHz: v.freqHz };
-  if (v.label !== undefined) {
-    const label = cleanText(v.label, DOC_LIMITS.label);
-    if (label === null) return null;
-    m.label = label;
+/** U3a: a bin grid (df > 0 and finite, 1 … 2^31 + 1 bins), else null. */
+export function checkBinGrid(v: unknown): BinGrid | null {
+  if (!isRecord(v) || !isFiniteNum(v.df) || !(v.df > 0) || !Number.isInteger(v.bins) || (v.bins as number) < 1 || (v.bins as number) > DOC_LIMITS.bins) return null;
+  return { df: v.df, bins: v.bins as number };
+}
+
+/** A marker on a grid of `bins` bins: an id, an integer bin under `bins`, a name of at most 48 characters. */
+export function checkMarker(v: unknown, bins: number = DOC_LIMITS.bins): Marker | null {
+  if (!isRecord(v) || !isId(v.id) || !isIndex(v.bin, bins)) return null;
+  const m: Marker = { id: v.id, bin: v.bin };
+  if (v.name !== undefined) {
+    const name = cleanText(v.name, DOC_LIMITS.label);
+    if (name === null) return null;
+    if (name.trim()) m.name = name;
   }
   return m;
 }
 
-export function checkCursor(v: unknown): Cursor | null {
-  if (!isRecord(v) || !isId(v.id) || (v.axis !== 'x' && v.axis !== 'y') || !isFiniteNum(v.value)) return null;
-  return { id: v.id, axis: v.axis, value: v.value };
+/** Markers on `grid` (none without one: each is then named in `problems`); bad or repeated ones dropped and named. */
+export function sanitizeMarkers(raw: unknown, grid: BinGrid | null, problems: string[] = [], max: number = DOC_LIMITS.markers): Marker[] {
+  if (raw === undefined) return [];
+  if (!grid) {
+    if (!Array.isArray(raw) || raw.length) problems.push('markers');
+    return [];
+  }
+  return checkList(raw, max, (v) => checkMarker(v, grid.bins), problems, 'markers');
 }
 
-export function sanitizeMarkers(raw: unknown, problems: string[] = [], max: number = DOC_LIMITS.markers): Marker[] {
-  return checkList(raw, max, checkMarker, problems, 'markers');
-}
-
-export function sanitizeCursors(raw: unknown, problems: string[] = []): Cursor[] {
-  return checkList(raw, DOC_LIMITS.cursors, checkCursor, problems, 'cursors');
+/** Cursors on `grid`: a cursor that is not a bin of it is dropped and named; `active` 'a' unless 'b'. */
+export function sanitizeCursors(raw: unknown, grid: BinGrid | null, problems: string[] = []): CursorsDoc {
+  const out: CursorsDoc = { active: 'a' };
+  if (raw === undefined) return out;
+  if (!isRecord(raw)) {
+    problems.push('cursors');
+    return out;
+  }
+  if (raw.active === 'b') out.active = 'b';
+  else if (raw.active !== 'a' && raw.active !== undefined) problems.push('cursors.active');
+  for (const k of ['a', 'b'] as const) {
+    const v = raw[k];
+    if (v === undefined) continue;
+    if (grid && isIndex(v, grid.bins)) out[k] = v;
+    else problems.push(`cursors.${k}`);
+  }
+  return out;
 }
 
 const posOrNull = (v: unknown): v is number | null => v === null || (isFiniteNum(v) && v > 0);
@@ -609,14 +646,17 @@ export function sanitizeDoc(raw: unknown, checkSetup: (raw: unknown, problems: s
     return doc;
   }
   const datasets = sanitizeDatasets(raw.datasets, problems);
+  const binGrid = raw.binGrid === undefined || raw.binGrid === null ? null : checkBinGrid(raw.binGrid);
+  if (binGrid === null && raw.binGrid !== undefined && raw.binGrid !== null) problems.push('binGrid');
   return {
     setup: checkSetup(raw.setup, problems),
     owned: sanitizeOwned(raw.owned, problems),
     followed: sanitizeFollowed(raw.followed, problems),
     signal: sanitizeSignal(raw.signal, doc.signal, problems),
     plot: sanitizePlot(raw.plot, doc.plot, problems),
-    markers: sanitizeMarkers(raw.markers, problems),
-    cursors: sanitizeCursors(raw.cursors, problems),
+    markers: sanitizeMarkers(raw.markers, binGrid, problems),
+    cursors: sanitizeCursors(raw.cursors, binGrid, problems),
+    binGrid,
     datasets,
   };
 }

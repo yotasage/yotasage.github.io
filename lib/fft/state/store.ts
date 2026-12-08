@@ -14,7 +14,7 @@ import {
   HIDDEN_MAX,
   isSeriesId,
   LEGEND_OFFSET_MAX,
-  type Cursor,
+  type CursorsDoc,
   type DatasetMeta,
   type FftDoc,
   type FftUi,
@@ -41,6 +41,7 @@ import {
   type HistoryLabel,
   type UndoStack,
 } from './history';
+import { MARK_ACTIONS, applyMarkAction, type MarkAction } from './marks';
 
 export interface FftState {
   history: UndoStack<FftDoc>;
@@ -54,8 +55,8 @@ export type DocAction =
   | { type: 'setup'; patch: Partial<Setup>; owned?: boolean; label?: HistoryLabel }
   | { type: 'signal'; patch: Partial<SignalDef>; label?: HistoryLabel }
   | { type: 'plot'; patch: Partial<PlotChoices>; label?: HistoryLabel }
-  | { type: 'markers'; markers: Marker[]; label?: HistoryLabel }
-  | { type: 'cursors'; cursors: Cursor[]; label?: HistoryLabel }
+  /** U3a: cursors and pinned markers (state/marks.ts). */
+  | MarkAction
   /**
    * D18: adds (or replaces by id) a dataset and makes it active; the visitor's setup is carried, fs and N follow. New
    * ids join Compare. U1b: `more` are opened with it (several files at once, `meta` active), `drop` are taken out in
@@ -156,10 +157,14 @@ export function applyDocAction(doc: FftDoc, a: DocAction): FftDoc {
       const plot = patchOf(doc.plot, a.patch);
       return plot === doc.plot ? doc : { ...doc, plot };
     }
+    case 'cursor':
+    case 'activeCursor':
+    case 'pinMarker':
+    case 'renameMarker':
+    case 'removeMarker':
     case 'markers':
-      return { ...doc, markers: a.markers.slice() };
     case 'cursors':
-      return { ...doc, cursors: a.cursors.slice() };
+      return applyMarkAction(doc, a);
     case 'openDataset': {
       const drop = new Set(a.drop ?? []);
       let list = doc.datasets.list.slice();
@@ -209,7 +214,7 @@ export function applyDocAction(doc: FftDoc, a: DocAction): FftDoc {
 }
 
 const DOC_ACTIONS: ReadonlySet<string> = new Set([
-  'setup', 'signal', 'plot', 'markers', 'cursors', 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply',
+  'setup', 'signal', 'plot', ...MARK_ACTIONS, 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply',
 ]);
 
 export function isDocAction(a: FftAction): a is DocAction {
@@ -300,7 +305,7 @@ export const selectSetup = (s: FftState): Setup => s.history.present.setup;
 export const selectSignal = (s: FftState): SignalDef => s.history.present.signal;
 export const selectPlot = (s: FftState): PlotChoices => s.history.present.plot;
 export const selectMarkers = (s: FftState): Marker[] => s.history.present.markers;
-export const selectCursors = (s: FftState): Cursor[] => s.history.present.cursors;
+export const selectCursors = (s: FftState): CursorsDoc => s.history.present.cursors;
 export const selectDatasets = (s: FftState): DatasetMeta[] => s.history.present.datasets.list;
 export const selectView = (s: FftState): FftView => s.view;
 export const selectUi = (s: FftState): FftUi => s.ui;

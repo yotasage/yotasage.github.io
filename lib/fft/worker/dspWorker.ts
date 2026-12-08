@@ -210,6 +210,16 @@ function handle(msg: Request): void {
       if (!b) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
       return post({ t: 'bandPower', req: msg.req, ...b });
     }
+    case 'cursors': {
+      const c = core.cursors(msg.panel, msg.a, msg.b, msg.unit, msg.scale);
+      if (!c) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
+      return post({ t: 'cursors', req: msg.req, ...c });
+    }
+    case 'peak': {
+      const pk = core.peak(msg.panel, msg.dir, msg.from, msg.first, msg.last);
+      if (!pk) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
+      return post({ t: 'peak', req: msg.req, ...pk });
+    }
   }
 }
 
