@@ -57,5 +57,8 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   not measured.
 - An ADC histogram test assumes the ADC is monotonic and has no hysteresis, as the standard does.
 - The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
+- Not done yet: one P/N pair at a time; charts and tables in LSB only (not in V or % of full scale); the report is
+  one page, without the bit weights or the drift model; ADC results are in LSB, with no gain or offset error against an
+  ideal ADC, and a stepped ADC test needs its input and its codes as two logs; no pinch zoom on touch screens.
 - The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
   DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.

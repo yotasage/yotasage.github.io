@@ -1,5 +1,7 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-08, R1: the plan is finished** with step R1's commit on `inl-dnl` (the commit after `bcb4fa8`); it waits for the owner's test before any merge into `main`.
+
 **2026-12-08, later: session `yotasage-github-io-db` coordinates now.** The owner said to resume the work and answered
 the open questions: the full scale is assumed from the data (D25, new step L13c), `inl-dnl` is not merged until the
 owner has tested it (R1 ends with a dev server left running on port 3000 and its port given to the owner), and Fritzing

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 A personal collection of browser tools (smart calculator, simulation setup calculator, QR code generator and reader, PDF tools, Base64 image
-converter, text case converter, 3D viewer, PCB viewer, resistor lookup, Smith chart, EM simulation), so the owner does not have to use other people's sites with ads and bad design. Next.js 16 Pages Router,
+converter, text case converter, 3D viewer, PCB viewer, resistor lookup, Smith chart, EM simulation, INL & DNL analyser), so the owner does not have to use other people's sites with ads and bad design. Next.js 16 Pages Router,
 React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 
 > **Before starting multi-step work:** For any feature, phase, or plan work beyond a quick single-file fix, **read [docs/agent-workflow.md](docs/agent-workflow.md) before writing code** and follow it (coordinator + one step subagent at a time, targeted briefs, watchdog schedule, verification bar, and per-step commits). `AGENTS.md`, `GEMINI.md`, and `.agents/rules/agent-workflow.md` all point here so every AI tool follows the same workflow.
@@ -206,6 +206,14 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `lib/waveforms/`), `modules-engine.md` (data, render, worker, storage) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
   `lib/waveforms/` is shared with the FFT tool. Feature freeze until the plan's U6. Checks will live in
   `scripts/harness/plotter/` (S1).
+- INL & DNL analyser (`/inl-dnl/main`; plan finished with R1, on branch `inl-dnl`, merged only after the owner's
+  test): [docs/inl-dnl/plan.md](docs/inl-dnl/plan.md) (decisions, status, "State at the end of the plan"), `howto.md`
+  for visitors. **Where code lives: the module map**, `modules.md` (`lib/inl/` engine, `lib/inl/worker/` worker),
+  `modules-page.md` (`components/Inl/`, `styles/Inl*.module.css` in the plotter's studio look, words in
+  `lib/ui/i18n/inl*.ts`) and `modules-harness.md`; read the part you need rather than the code. Checks in
+  `scripts/harness/inl/`: `npm run check` (engine, numpy references), `npm run ui` (next build, then the browser areas
+  against `next start` on 3028), `npm run bench`. The owner's logs: [test-files.md](docs/inl-dnl/test-files.md), read
+  by exact name only. `lib/waveforms/` is shared with the plotter and FFT; `lib/inl/worker/core.ts` is at the 40 kB budget.
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -295,7 +303,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
   `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.
 - [docs/inl-dnl/](docs/inl-dnl/plan.md): INL & DNL analyser plan (owner's request 2026-12-07; branch `inl-dnl`,
-  steps L0–L15 and R1): `plan.md` (index: goal, requirements, ground rules, open questions, status), `decisions.md`,
+  steps L0–L15 and R1, finished 2026-12-08; the merge into `main` waits for the owner's test): `plan.md` (index: goal, requirements, ground rules, open questions, status), `decisions.md`,
   `milestones.md`, `research.md`, `architecture.md`, `performance.md`, `ux.md`, `design.md`, `security.md`,
   `test-files.md` (the owner's HMC8012 staircase logs `A0.CSV`/`B0.CSV` in `E:\OneDrive - NTNU\MEAS`, read by exact
   name only) and `modules.md`.

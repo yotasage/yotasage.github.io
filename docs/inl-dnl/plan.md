@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), not built yet |
+| Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0 done (2026-12-07); owner answers recorded. Plan written. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | **Finished** 2026-12-08: L0–L15 and R1 done (see "State at the end of the plan"). Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -133,7 +133,27 @@ Details and the "done when" of every step are in [milestones.md](milestones.md).
 | L14a | Theory section with citations, claims.md, howto.md | **Done** 2026-12-08: a theory section below the shell, folded by default, with seven topics (INL and DNL with the LSB and the lines, pooling and error bars, runs and drift, bit weights and carries, the Allan deviation, the ADC tests, the assumed full scale), 18 KaTeX equations and citations of IEEE 1241-2010, IEEE 1658, TI SLAA013, Doernberg et al. 1984 and Zięba 2010 by clause, section or equation; the tiles, ADC tiles and hints link to their topic; [claims.md](claims.md), [howto.md](howto.md), area `theory` of `npm run ui`; notes in [notes-L14a.md](notes-L14a.md) |
 | L14b | Accessibility (axe), High Contrast, key map, phone width; area `a11y` | **Done** 2026-12-08: axe-core in Light, Dark and High Contrast on the shell with the owner's logs, the Inspector, every dock and chart tab, the Export menu, the key map, the theory and the ADC box, 0 serious or critical (7 per theme before); the tiles' notes as `dd`, text on the accent in `--pl-accent-ink`, underlined citations, the charts repainted on a theme switch; a key map dialog from a Keys button and `?`; the Tab order and focus rings and 390×844 checked; area `a11y` of `npm run ui`; notes in [notes-L14b.md](notes-L14b.md) |
 | L15 | Benchmark against a Python/numpy script, Excel and MATLAB on the owner's files; full UI harness | **Done** 2026-12-08: `npm run bench` times the tool and three quick scripts (numpy, MATLAB, Excel through COM) on A0/B0: tool 0.47 s in Edge (drop → summary), numpy 0.76 s, MATLAB 6.6 s warm (6.2 s start-up), Excel 12.9 s; per-code INL/DNL within 1.2·10⁻³ LSB (A), 4.6·10⁻⁵ (B), 6.4·10⁻⁴ (A − B), all from the scripts pooling A's pre-run visit, the fast runs and edge readings; the full UI harness passed at `c9208c5` (432 checks) ([notes-L15.md](notes-L15.md)) |
-| R1 | Release: status note, README, CLAUDE.md, licences, backlog for what is left | Not started |
+| R1 | Release: status note, README, CLAUDE.md, licences, backlog for what is left | **Done** 2026-12-08: the status note final (what works, how it is checked, what is not done yet; EN and NB), a row in README's tools table, the CLAUDE.md entry, nothing new for `/licenses` (`npm run check:repo`'s licence coverage passes; KaTeX, STIX Two Text and the bib entries were listed before), the backlog rows below; no merge |
+
+**State at the end of the plan** (2026-12-08, R1). Every step L0–L15 and R1 is done on the branch `inl-dnl`. The tool
+is at `/inl-dnl/main` with its card on the main page: HMC8012 logs and the files `lib/waveforms` reads, joined
+across files; steps, visits, levels, runs and codes found on their own with every setting a default with a way back;
+INL and DNL on the terminal, best-fit and ideal lines (the ideal one assumed from the data, D25) with D23's error bars;
+P/N pairs with the clock fit, the differential and the common mode; runs, logs and sides compared, drift model,
+reference, code and auxiliary logs, noise, up/down, limits; bit weights, major carries, Allan deviation, curve fit and
+"What stands out"; ADC histogram (ramp, sine) and stepped tests; tables, figures, the one-page report, the numpy script,
+session file, settings link, kept settings and recent logs; the theory with citations, a key map, Light, Dark and High
+Contrast, phone width, EN and NB. **How it is checked** (in `scripts/harness/inl/`): `npm run check` (the engine's
+unit tests and the numpy references `ref.py`, within 10⁻⁹, the synth truths and the coverage study, the owner's A0/B0
+against notes-CPE.md), `npm run ui` (`next build`, then every browser area against `next start` on 3028; 432 checks
+at `c9208c5`; `--area <name>` runs one), `npm run bench` (the tool against numpy, MATLAB and Excel on A0/B0,
+[notes-L15.md](notes-L15.md)); `npm run verify` at the root. **What is left** is in `docs/backlog/other.md`, none
+scheduled: reading and pairing (BL239–BL243, BL251 several pairs, BL255–BL257, BL294), linearity and error bars
+(BL244–BL247, BL258, BL270, BL287, BL299, BL400), the page and its charts (BL250, BL253–BL254, BL259–BL269, BL271–BL273,
+BL289–BL290, BL297), architecture, drift and linked logs (BL285–BL286, BL291–BL293, BL295–BL296, BL298), ADC tests
+(BL401–BL407), exports and memory (BL238, BL274–BL284, BL288), theory and checks (BL248–BL249, BL408–BL412). **The
+merge into `main` waits for the owner's test** (owner, 2026-12-08); at the merge, the conflicts named in
+[coordinator.md](coordinator.md) (the `fft` branch's StudioTokens filter, `lib/plotter/scene/`) are resolved as it says.
 
 ## How a step is run
 
