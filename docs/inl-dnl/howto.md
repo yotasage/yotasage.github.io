@@ -47,8 +47,11 @@ stepped tests.
 
 Every chart zooms and pans, the Sweep included (zooming in there shows finer data, down to single readings). Hold
 **Ctrl** and turn the wheel to zoom X about the pointer (Ctrl+Shift: Y); **Shift**+wheel pans X, **Alt**+wheel pans Y.
-A plain wheel leaves the chart alone. The tools at the right of the chart strip: Select (V), Pan (H) and Zoom box (Z;
-Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R or a double-click) shows everything,
+A plain wheel leaves the chart alone. **Drag a box** to zoom to it: with the right button on every chart and with any
+tool, or with the left button in Select on every chart but the Sweep (there the plain drag chooses the range). Start
+the drag on an axis to zoom only that axis, drag across the transfer's two panels to zoom only X, and hold **Alt** to
+zoom out. A click still picks its code, and a left drag on an axis pans it. The tools at the right of the chart strip:
+Select (V), Pan (H) and Zoom box (Z; Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R or a double-click) shows everything,
 Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views; + and - zoom about
 the middle. On the Sweep, Fit is the way back to the whole time. On a phone, two fingers pan and pinch, and the
 strip's buttons sit in a row under its tabs. Exported figures show the chart as you see it; the report always shows the whole chart.

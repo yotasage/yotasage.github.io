@@ -5,7 +5,8 @@ import type { en } from './inlView';
 export const nb: Record<keyof typeof en, string> = {
   'inl.view.hint': 'Ctrl+hjul for å zoome, Shift+hjul for å panorere',
   'inl.view.tools': 'Pekerverktøy',
-  'inl.view.select': 'Velg (V): et klikk velger en kode',
+  'inl.view.hintDrag': 'Dra zoomer · høyre-dra overalt · dobbeltklikk tilpasser · B går tilbake',
+  'inl.view.select': 'Velg (V): et klikk velger en kode, et drag zoomer',
   'inl.view.pan': 'Panorer (H): dra for å flytte visningen',
   'inl.view.zoom': 'Zoomeboks (Z): dra en boks for å zoome til den, Alt+dra for å zoome ut',
   'inl.view.fit': 'Tilpass (R eller dobbeltklikk): vis alt',

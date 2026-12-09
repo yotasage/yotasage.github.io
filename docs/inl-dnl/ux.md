@@ -36,7 +36,16 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   inverse). Space held or the middle button pans from any tool. Double-click (a double tap) or R fits, Y fits Y over
   the X in view, B and Shift+B (and the strip's arrows) go back and forward through the views (one entry per wheel
   turn, drag or pinch; at most 50 per chart), + and - zoom about the centre. Touch: one finger is the tool, two fingers
-  pan and pinch. The keys work when the focus is not in a field, a dialog or a menu; arrow keys keep stepping codes and
+  pan and pinch.
+- **Drag zoom** (P4, D51, the plotter's right-drag): a right-button drag zooms to the box on every chart in every tool
+  (from the x-axis strip x only, from the y-axis strip y only, across stacked panels such as the transfer's two x only,
+  Alt zooms out; on the Sweep the time axis only); in Select a plain left drag on empty plot area does the same on
+  every chart but the Sweep, whose plain drag keeps choosing the range (mouse and pen only; a press that moves under
+  5 px stays a click and picks its code; the legend and the notes keep their presses). In Select a left drag on an
+  axis strip pans that axis (not on the Sweep). One history entry per box; the first drag zoom of a visit shows
+  "Drag zooms · right-drag anywhere · double-click fits · B goes back" for 2 s. The browser's menu is suppressed over
+  the plot areas and their axis strips only (and after a right-drag let go elsewhere). One finger on touch in Select
+  scrolls the page and picks, never zooms or pans. The keys work when the focus is not in a field, a dialog or a menu; arrow keys keep stepping codes and
   F stays the stage's fullscreen. V6c: the charts that show one code (Drift, Averaging, Auxiliary) have a 28 px head
   above the chart that is their title and the code selector in one ("Code ◀ 37 ▶ · the largest run-to-run spread",
   then Largest spread or Mid-scale back to the suggestion); ◀ ▶ step through the codes with data for that chart, a

@@ -9,7 +9,7 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   `zoom`), Space held, the wheel hint's time and the **active chart** (`ActiveChart`: key, the panels and items last
   drawn, the panel last under the pointer, the axes a drag and `+`/`-` change), registered by the hook of the chart box
   that has a size. `changeView(key, next, gesture?)`, `viewBack`, `viewForward`, `forgetView`, `setTool`, `setSpace`,
-  `showHint`; `fitActive`, `fitYActive` (`fitY` with `itemsYExtent(panelItems(items, panel))`), `zoomActive` (`+`/`-`),
+  `showHint(kind)` (P4: `hintKind` `wheel` or `drag`; `dragHint` shows the drag hint once per visit); `fitActive`, `fitYActive` (`fitY` with `itemsYExtent(panelItems(items, panel))`), `zoomActive` (`+`/`-`),
   `backActive`, `forwardActive`; `useChartView(key)` and `useViewStrip()` (useSyncExternalStore); `installViewKeys(ready)`
   (V H Z R Y B Shift+B + - and Space held, not in a field, dialog or menu, nor with Ctrl, ⌘ or Alt; Space on a button
   still presses it), installed once by InlTool.tsx.
@@ -23,6 +23,14 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   Returns the stable `drawn(panels, items)` the chart calls after each frame (it writes `data-view-panels`
   `id,x,y,w,h,x0,x1,y0,y1,xLog,yLog;…` on the box for the harness). `usePlotView(opts)` adds `view` (a render when
   this key's view changes).
+- **P4 (D51), drag zoom** in usePlotView.ts ([notes-P4.md](notes-P4.md)): a right-button drag box-zooms in every tool
+  (`dragZoomAxes` of lib/inl/plot/drag.ts: from the plot both axes, from an axis strip that axis, across stacked panels x only; Alt
+  out; the Sweep's right-drag time only, `xOnly` when its `axes` lack y); in Select a plain left drag on the plot
+  (mouse and pen) is pending until it moves `DRAG_PX` 5, so a click stays the chart's, then box-zooms; a left drag on an
+  axis strip pans that axis; Pan tool, Space and middle drag from an axis strip pan that axis only; `contextmenu`
+  suppressed where `dragFrom` finds a panel or strip and after a right-drag; option `plainDrag: false` (Overview.tsx)
+  leaves the plain left drag, on the plot and the axes, to the chart. The band `inl-zoom-box` is drawn from
+  `dragZoomAxes`' box; one `changeView` per box; `dragHint()` after a right or plain drag zoom.
 - [ViewTools.tsx](../../components/Inl/ViewTools.tsx) (V4b-1): the strip's tools (`inl-view-tools` with `data-key`,
   `data-tool`): the radio group Select, Pan, Zoom box (`inl-tool-v|h|z`), Fit (`inl-fit`), Back and Forward
   (`inl-view-back`, `inl-view-fwd`, disabled with nothing to go to); in ResultCharts' strip (also while the Sweep shows

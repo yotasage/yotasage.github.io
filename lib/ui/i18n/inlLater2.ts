@@ -196,6 +196,7 @@ export const en = {
   'inl.keys.overview-range': 'Choose the range',
   'inl.keys.overview-leave': 'Leave a stretch out',
   'inl.keys.overview-zoom': 'Zoom about the pointer',
+  'inl.keys.overview-box': 'Zoom the time axis to the span dragged (Alt: out)',
   'inl.keys.overview-pan': 'Pan',
   'inl.keys.overview-step': 'Previous or next code (with a code picked)',
   'inl.keys.overview-visits': 'Open the picked code’s visits',
@@ -241,4 +242,9 @@ export const en = {
   'inl.keys.middleDrag': 'Middle-drag',
   'inl.keys.dblClick': 'Double-click',
   'inl.keys.twoFingers': 'Two fingers',
+  'inl.keys.view-drag': 'Select tool: zoom to the box dragged on the plot (not on the Sweep)',
+  'inl.keys.view-right': 'Zoom to the box in every tool: from an axis that axis, across panels X; Alt zooms out',
+  'inl.keys.view-axis': 'Pan that axis',
+  'inl.keys.rightDrag': 'Right-drag',
+  'inl.keys.axisDrag': 'Drag on an axis',
 };

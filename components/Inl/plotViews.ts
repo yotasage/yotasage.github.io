@@ -33,6 +33,8 @@ let views: Views = {};
 let tool: PlotTool = 'select';
 let space = false;
 let hintAt = 0;
+let hintIs: HintKind = 'wheel';
+let dragHinted = false;
 let active: ActiveChart | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
@@ -47,6 +49,8 @@ export const getViews = (): Views => views;
 export const getTool = (): PlotTool => tool;
 export const spaceHeld = (): boolean => space;
 export const hintTime = (): number => hintAt;
+/** Which hint shows: the plain wheel's, or the first drag zoom's (P4, D51). */
+export const hintKind = (): HintKind => hintIs;
 export const activeChart = (): ActiveChart | null => active;
 
 /** A new view for `key` (one history entry, or merged into the last one by its gesture). */
@@ -102,9 +106,17 @@ export function setSpace(on: boolean): void {
 
 /** The plain wheel's hint on the status line (shown for `HINT_MS`). */
 export const HINT_MS = 2000;
-export function showHint(): void {
+export type HintKind = 'wheel' | 'drag';
+export function showHint(kind: HintKind = 'wheel'): void {
   hintAt = performance.now();
+  hintIs = kind;
   emit();
+}
+/** P4 (D51): the first drag zoom of a visit says how drag zoom works, once. */
+export function dragHint(): void {
+  if (dragHinted) return;
+  dragHinted = true;
+  showHint('drag');
 }
 
 export function setActive(a: ActiveChart): void {

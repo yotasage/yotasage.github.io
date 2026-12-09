@@ -1,15 +1,22 @@
 /**
- * V4b-1 (D36): zoom and pan on a chart canvas, over V4a's pure view functions (lib/inl/plot/view.ts) and the page's
- * view store (plotViews.ts). The hook listens on the chart's box (the element holding its canvas), in the capture
- * phase, so a gesture it takes never reaches the chart's own handlers (a click that picks a code, the Sweep's range
- * drag):
+ * V4b-1 (D36), P4 (D51): zoom and pan on a chart canvas, over V4a's pure view functions (lib/inl/plot/view.ts) and the
+ * page's view store (plotViews.ts). The hook listens on the chart's box (the element holding its canvas), in the
+ * capture phase, so a gesture it takes never reaches the chart's own handlers (a click that picks a code, the Sweep's
+ * range drag):
  *
  * - **Wheel** (docs/plotter/ux.md §2, lib/plotter/wheel.ts): a plain wheel changes nothing and shows the hint;
  *   Ctrl+wheel zooms X, Ctrl+Shift+wheel zooms Y, Shift+wheel pans X, Alt+wheel pans Y, all about the pointer (over an
  *   axis, that axis); not passive, `preventDefault` only with a modifier. One wheel turn is one history entry.
- * - **Drag**: the Pan tool, Space held or the middle button pans (one entry per drag); the Zoom box tool zooms to the
- *   box (Alt: out, the inverse). The Select tool leaves the press to the chart.
- * - **Double-click** (a double tap) fits; **touch**: two fingers pan and pinch, one finger is the tool.
+ * - **Drag zoom** (D51, the plotter's right-drag; `dragZoomAxes`): a right-button drag in every tool, the Zoom box
+ *   tool's drag, and in Select a plain left drag on empty plot area (mouse and pen; not on the Sweep, `plainDrag`
+ *   false, whose plain drag chooses its range) zoom to the box: from the plot both axes, from the x-axis strip x only,
+ *   from the y-axis strip y only, across stacked panels x only; Alt zooms out. A Select press stays the chart's until
+ *   it moves `DRAG_PX`, so a click still picks its code. One history entry per box; the first of a visit shows the hint.
+ *   The browser's menu is suppressed over the plot areas and their axis strips only.
+ * - **Pan**: the Pan tool, Space held or the middle button (one entry per drag); in Select a left drag on an axis
+ *   strip pans that axis.
+ * - **Double-click** (a double tap) fits; **touch**: two fingers pan and pinch, one finger is the tool (in Select the
+ *   page scrolls; the Zoom box tool still zooms).
  *
  * The chart passes `view` (from `usePlotView`) to its builder and calls `drawn(panels, items)` after each frame; the
  * hook works on those panels with the domains asked for since (so wheel events between two frames add up). The box
@@ -20,22 +27,26 @@ import type { DisplayItem } from '../../lib/plotter/scene/list';
 import { panFraction, wheelDelta, wheelRule, zoomFactor, type WheelOver } from '../../lib/plotter/wheel';
 import type { ChartPanel, ChartView } from '../../lib/inl/plot/frame';
 import { boxZoom, fitAll, MERGE_GAP_MS, ownerOf, panBy, usable, viewOf, zoomAt, type Axis } from '../../lib/inl/plot/view';
-import { changeView, dropActive, getTool, noteTool, getViews, setActive, showHint, spaceHeld, subscribeViews, useChartView, type ActiveChart } from './plotViews';
+import { DRAG_PX, dragFrom, dragZoomAxes } from '../../lib/inl/plot/drag';
+import { changeView, dragHint, dropActive, getTool, noteTool, getViews, setActive, showHint, spaceHeld, subscribeViews, useChartView, type ActiveChart } from './plotViews';
 
 const XY: readonly Axis[] = ['x', 'y'];
 /** Two taps within this time and distance are a double tap. */
 const TAP_MS = 320;
 const TAP_PX = 24;
+const BOX_CSS = 'position:absolute;pointer-events:none;border:1px solid var(--pl-accent,#0072B2);background:color-mix(in srgb,var(--pl-accent,#0072B2) 12%,transparent);z-index:2;display:none';
 
 export interface PlotInputOptions {
   /** The chart key (`chartKey(kind, source)`). */
   key: string;
   /** The box holding the canvas (its top left is the canvas's). */
   wrap: RefObject<HTMLElement | null>;
-  /** The axes a pan drag and `+`/`-` change (default both; the Sweep: time only). */
+  /** The axes a pan drag and `+`/`-` change (default both; the Sweep: time only, and its right-drag zooms time). */
   axes?: readonly Axis[];
   /** V4b-2: a press or double-click at this point is not the view's (the chart's legend). */
   skip?: (px: number, py: number) => boolean;
+  /** P4: false leaves a plain left drag in Select to the chart (the Sweep's range), on the plot and on its axes. */
+  plainDrag?: boolean;
 }
 
 /** Drawn panels with the domains the view asks for put in (the frame not drawn yet). */
@@ -53,12 +64,8 @@ export function panelsWithView(panels: readonly ChartPanel[], v: ChartView): rea
 
 /** The panel at (px, py) and what part of it the pointer is over. */
 function hit(ps: readonly ChartPanel[], px: number, py: number): { p: ChartPanel; over: WheelOver } | null {
-  for (const p of ps) if (px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h) return { p, over: 'plot' };
-  for (const p of ps) {
-    if (py >= p.y && py <= p.y + p.h && px < p.x) return { p, over: 'yLeft' };
-    if (py >= p.y && py <= p.y + p.h && px > p.x + p.w) return { p, over: 'yRight' };
-  }
-  for (const p of ps) if (px >= p.x && px <= p.x + p.w && py > p.y + p.h && py < p.y + p.h + 44) return { p, over: 'x' };
+  const w = dragFrom(ps, px, py);
+  if (w) return { p: w.panel, over: w.from === 'y' ? (px < w.panel.x ? 'yLeft' : 'yRight') : w.from };
   let best: ChartPanel | null = null;
   let bd = Infinity;
   for (const p of ps) {
@@ -85,6 +92,14 @@ interface Drag {
   tag: string;
   out: boolean;
   box: HTMLDivElement | null;
+  /** The axes a pan moves (on an axis strip: that axis). */
+  axes: readonly Axis[];
+  /** A box of the time axis only (the Sweep's right-drag). */
+  xOnly: boolean;
+  /** A plain left drag in Select not yet past `DRAG_PX`: the chart still has the press (a click picks). */
+  pending: boolean;
+  /** A drag zoom by a gesture of P4 (right-drag, the plain left drag): shows the first drag zoom's hint. */
+  hint: boolean;
 }
 
 /**
@@ -131,6 +146,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     let lastPlain = -Infinity;
     let drag: Drag | null = null;
     let taken = false;
+    let menuHold = false;
     const touches = new Map<number, { x: number; y: number }>();
     let pinch: { d: number; cx: number; cy: number; panel: string; tag: string } | null = null;
     let tap = { t: -Infinity, x: 0, y: 0 };
@@ -143,13 +159,13 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     const view = () => viewOf(getViews(), key());
     const panels = () => panelsWithView(drawnRef.current.panels, view());
     const axes = () => o.current.axes ?? XY;
-    const only = (d: { x: number; y: number }) => ({ x: axes().includes('x') ? d.x : undefined, y: axes().includes('y') ? d.y : undefined });
+    const only = (d: { x: number; y: number }, ax: readonly Axis[] = axes()) => ({ x: ax.includes('x') ? d.x : undefined, y: ax.includes('y') ? d.y : undefined });
 
     let shown = '';
     const look = () => {
       const tool = getTool();
       const tl = spaceHeld() || tool === 'pan' ? 'grab' : tool === 'zoom' ? 'zoom-in' : noteTool(tool) ? 'crosshair' : '';
-      const cur = drag?.kind === 'pan' ? 'grabbing' : tl;
+      const cur = drag?.kind === 'pan' && !drag.pending ? 'grabbing' : tl;
       const sig = `${cur}|${tool}`;
       if (sig === shown) return;
       shown = sig;
@@ -190,12 +206,35 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
       look();
     };
 
+    /** The press becomes the view's: the chart no longer sees it, and its click is swallowed. */
+    const take = (e: PointerEvent, d: Drag) => {
+      e.stopPropagation();
+      e.preventDefault();
+      taken = true;
+      d.pending = false;
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer already gone */
+      }
+      if (d.kind === 'box') {
+        const b = document.createElement('div');
+        b.dataset.testid = 'inl-zoom-box';
+        b.style.cssText = BOX_CSS;
+        el.appendChild(b);
+        d.box = b;
+      }
+      look();
+    };
+
     const onDown = (e: PointerEvent) => {
       if (onControl(e.target)) return;
       taken = false;
+      menuHold = false;
       const p = pos(e);
       if (o.current.skip?.(p.x, p.y)) return;
-      if (e.pointerType === 'touch') {
+      const mouse = e.pointerType !== 'touch';
+      if (!mouse) {
         touches.set(e.pointerId, p);
         if (touches.size === 2) {
           // Two fingers: pan and pinch (whatever the first finger began is left as it is).
@@ -220,30 +259,45 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
         }
         tap = { t: e.timeStamp, x: p.x, y: p.y };
       }
-      const pan = e.button === 1 || (e.button === 0 && (spaceHeld() || getTool() === 'pan'));
-      const box = e.button === 0 && !pan && getTool() === 'zoom';
-      if (!pan && !box) return;
+      const tool = getTool();
       const ps = panels();
-      const h = hit(ps, p.x, p.y);
-      if (!h) return;
-      e.stopPropagation();
-      e.preventDefault();
-      taken = true;
-      lastPanel.current = h.p.id;
-      try {
-        el.setPointerCapture(e.pointerId);
-      } catch {
-        /* a pointer already gone */
+      const w = dragFrom(ps, p.x, p.y);
+      const strip = w && w.from !== 'plot' ? [w.from] : null;
+      const plain = o.current.plainDrag !== false;
+      let kind: 'pan' | 'box' | null = null;
+      let pAxes = axes();
+      let pending = false;
+      let hint = false;
+      if (e.button === 2) {
+        if (!w || !mouse) return;
+        kind = 'box';
+        hint = true;
+        menuHold = true;
+      } else if (e.button === 1 || (e.button === 0 && (spaceHeld() || tool === 'pan'))) {
+        kind = 'pan';
+        if (strip) pAxes = pAxes.filter((x) => x === strip[0]);
+      } else if (e.button === 0 && tool === 'zoom') {
+        kind = 'box';
+      } else if (e.button === 0 && tool === 'select' && mouse && plain && w) {
+        if (strip) {
+          kind = 'pan';
+          pAxes = pAxes.filter((x) => x === strip[0]);
+        } else {
+          kind = 'box';
+          pending = true;
+          hint = true;
+        }
       }
-      drag = { kind: pan ? 'pan' : 'box', id: e.pointerId, panel: h.p.id, x0: p.x, y0: p.y, lx: p.x, ly: p.y, tag: `pan:${e.timeStamp}`, out: e.altKey, box: null };
-      if (box) {
-        const b = document.createElement('div');
-        b.dataset.testid = 'inl-zoom-box';
-        b.style.cssText = 'position:absolute;pointer-events:none;border:1px solid var(--pl-accent,#0072B2);background:color-mix(in srgb,var(--pl-accent,#0072B2) 12%,transparent);z-index:2;display:none';
-        el.appendChild(b);
-        drag.box = b;
-      }
-      look();
+      if (!kind || !pAxes.length) return;
+      const panel = w?.panel ?? hit(ps, p.x, p.y)?.p;
+      if (!panel) return;
+      lastPanel.current = panel.id;
+      const d: Drag = {
+        kind, id: e.pointerId, panel: panel.id, x0: p.x, y0: p.y, lx: p.x, ly: p.y, tag: `pan:${e.timeStamp}`, out: e.altKey, box: null,
+        axes: pAxes, xOnly: e.button === 2 && !axes().includes('y'), pending, hint,
+      };
+      drag = d;
+      if (!pending) take(e, d);
     };
 
     const onMove = (e: PointerEvent) => {
@@ -274,34 +328,35 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
         }
         return;
       }
+      if (drag.pending) {
+        // A press let go outside the box (no pointerup here): forget it.
+        if (!(e.buttons & 1)) {
+          drag = null;
+          return;
+        }
+        if (Math.hypot(p.x - drag.x0, p.y - drag.y0) < DRAG_PX) return;
+        take(e, drag);
+        document.getSelection()?.removeAllRanges();
+      }
       e.stopPropagation();
       if (drag.kind === 'pan') {
-        const next = panBy(view(), panels(), drag.panel, only({ x: p.x - drag.lx, y: p.y - drag.ly }));
+        const next = panBy(view(), panels(), drag.panel, only({ x: p.x - drag.lx, y: p.y - drag.ly }, drag.axes));
         drag.lx = p.x;
         drag.ly = p.y;
         changeView(key(), next, { tag: drag.tag, at: e.timeStamp });
         return;
       }
-      const pn = drawnRef.current.panels.find((q) => q.id === drag!.panel);
-      const b = drag.box;
-      if (!b || !pn) return;
-      const cl = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-      const x1 = cl(p.x, pn.x, pn.x + pn.w);
-      const y1 = cl(p.y, pn.y, pn.y + pn.h);
-      const x0 = cl(drag.x0, pn.x, pn.x + pn.w);
-      const y0 = cl(drag.y0, pn.y, pn.y + pn.h);
       drag.lx = p.x;
       drag.ly = p.y;
-      // A box under the least size on one side zooms the other axis only: it spans the panel on that side.
-      const sx = Math.abs(x1 - x0) >= 8;
-      const sy = Math.abs(y1 - y0) >= 8;
-      const bx = sx ? Math.min(x0, x1) : pn.x;
-      const by = sy ? Math.min(y0, y1) : pn.y;
-      b.style.display = sx || sy ? 'block' : 'none';
-      b.style.left = `${bx}px`;
-      b.style.top = `${by}px`;
-      b.style.width = `${sx ? Math.abs(x1 - x0) : pn.w}px`;
-      b.style.height = `${sy ? Math.abs(y1 - y0) : pn.h}px`;
+      const b = drag.box;
+      if (!b) return;
+      const z = dragZoomAxes(drawnRef.current.panels, { x: drag.x0, y: drag.y0 }, p, { xOnly: drag.xOnly });
+      b.style.display = z ? 'block' : 'none';
+      if (!z) return;
+      b.style.left = `${z.box.x0}px`;
+      b.style.top = `${z.box.y0}px`;
+      b.style.width = `${z.box.x1 - z.box.x0}px`;
+      b.style.height = `${z.box.y1 - z.box.y0}px`;
     };
 
     const onUp = (e: PointerEvent) => {
@@ -314,11 +369,20 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
         }
       }
       if (!drag || e.pointerId !== drag.id) return;
+      if (drag.pending) {
+        // Under the drag threshold: a click, the chart's.
+        drag = null;
+        return;
+      }
       e.stopPropagation();
       const d = drag;
       if (d.kind === 'box' && e.type === 'pointerup') {
-        const p = pos(e);
-        changeView(key(), boxZoom(view(), panels(), d.panel, { x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }, { out: d.out || e.altKey }));
+        const ps = panels();
+        const z = dragZoomAxes(ps, { x: d.x0, y: d.y0 }, pos(e), { xOnly: d.xOnly });
+        if (z) {
+          changeView(key(), boxZoom(view(), ps, z.panel, z.box, { out: d.out || e.altKey, axes: z.axes }));
+          if (d.hint) dragHint();
+        }
       }
       endDrag();
     };
@@ -337,6 +401,13 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     };
     const noAutoscroll = (e: MouseEvent) => {
       if (e.button === 1) e.preventDefault();
+    };
+    // The browser's menu: not over the plot areas and their axis strips (a right-drag zooms there), nor after a
+    // right-drag let go elsewhere (Windows opens it on release); everywhere else it stays.
+    const onMenu = (e: MouseEvent) => {
+      const q = pos(e);
+      if (menuHold || dragFrom(drawnRef.current.panels, q.x, q.y)) e.preventDefault();
+      menuHold = false;
     };
 
     // The chart shown is the one whose box has a size (a hidden tab's box has none).
@@ -357,6 +428,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     el.addEventListener('click', onClick, cap);
     el.addEventListener('dblclick', onDbl, cap);
     el.addEventListener('mousedown', noAutoscroll, cap);
+    el.addEventListener('contextmenu', onMenu, cap);
     return () => {
       ro.disconnect();
       unsub();
@@ -370,6 +442,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
       el.removeEventListener('click', onClick, cap);
       el.removeEventListener('dblclick', onDbl, cap);
       el.removeEventListener('mousedown', noAutoscroll, cap);
+      el.removeEventListener('contextmenu', onMenu, cap);
     };
   }
 

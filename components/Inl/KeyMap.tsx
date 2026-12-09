@@ -13,7 +13,7 @@ import { IconX } from './InlIcons';
 import css from '../../styles/InlKeys.module.css';
 
 type Group = 'page' | 'overview' | 'charts' | 'view' | 'tables' | 'panels';
-type Word = 'drag' | 'shiftDrag' | 'arrows' | 'spaceDrag' | 'middleDrag' | 'dblClick' | 'twoFingers';
+type Word = 'drag' | 'shiftDrag' | 'arrows' | 'spaceDrag' | 'middleDrag' | 'dblClick' | 'twoFingers' | 'rightDrag' | 'axisDrag';
 /** A key is text as typed, a word to translate (`{ w }`), or a modifier with the wheel (`{ mod, wheel }`). */
 type KeyText = string | { w: Word } | { mod: 'Ctrl' | 'Shift' | 'Ctrl+Shift' | 'Alt'; wheel: true };
 interface KeyRow {
@@ -38,6 +38,7 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'overview-range', group: 'overview', label: 'overview-range', keys: [{ w: 'drag' }] },
   { id: 'overview-leave', group: 'overview', label: 'overview-leave', keys: [{ w: 'shiftDrag' }] },
   { id: 'overview-zoom', group: 'overview', label: 'overview-zoom', keys: [{ mod: 'Ctrl', wheel: true }] },
+  { id: 'overview-box', group: 'overview', label: 'overview-box', keys: [{ w: 'rightDrag' }] },
   { id: 'overview-pan', group: 'overview', label: 'overview-pan', keys: [{ mod: 'Shift', wheel: true }] },
   { id: 'overview-step', group: 'overview', label: 'overview-step', keys: ['←', '→'] },
   { id: 'overview-visits', group: 'overview', label: 'overview-visits', keys: ['Enter'] },
@@ -51,6 +52,9 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'view-zoom-y', group: 'view', label: 'view-zoom-y', keys: [{ mod: 'Ctrl+Shift', wheel: true }] },
   { id: 'view-pan-x', group: 'view', label: 'view-pan-x', keys: [{ mod: 'Shift', wheel: true }] },
   { id: 'view-pan-y', group: 'view', label: 'view-pan-y', keys: [{ mod: 'Alt', wheel: true }] },
+  { id: 'view-drag', group: 'view', label: 'view-drag', keys: [{ w: 'drag' }] },
+  { id: 'view-right', group: 'view', label: 'view-right', keys: [{ w: 'rightDrag' }] },
+  { id: 'view-axis', group: 'view', label: 'view-axis', keys: [{ w: 'axisDrag' }] },
   { id: 'view-select', group: 'view', label: 'view-select', keys: ['V'] },
   { id: 'view-pan', group: 'view', label: 'view-pan', keys: ['H'] },
   { id: 'view-box', group: 'view', label: 'view-box', keys: ['Z'] },

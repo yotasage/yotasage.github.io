@@ -6,7 +6,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { IconArrowLeft, IconArrowRight, IconArrowUpRight, IconHand, IconMousePointer, IconPin, IconResetView, IconSearch, IconType } from './InlIcons';
-import { backActive, fitActive, forwardActive, HINT_MS, hintTime, noteTool, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
+import { backActive, fitActive, forwardActive, HINT_MS, hintKind, hintTime, noteTool, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
 import { useNoteCaps } from './plotNotes';
 import TracesMenu from './TracesMenu';
@@ -91,8 +91,8 @@ export function ViewHint({ className }: { className?: string }) {
   }, [at]);
   if (!on) return null;
   return (
-    <span className={className} role="status" data-testid="inl-view-hint">
-      {t('inl.view.hint')}
+    <span className={className} role="status" data-testid="inl-view-hint" data-kind={hintKind()}>
+      {t(hintKind() === 'drag' ? 'inl.view.hintDrag' : 'inl.view.hint')}
     </span>
   );
 }

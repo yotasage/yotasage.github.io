@@ -12,6 +12,7 @@ import { sourceId } from './ui-compare.mjs';
 import { grab, text } from './ui-exports.mjs';
 import { checkLooks, looksSession } from './ui-plotlooks.mjs';
 import { checkLongLegend, checkReadout } from './ui-legendfit.mjs';
+import { checkDrag, checkPresses, phoneTouch, sweepDrag } from './ui-dragzoom.mjs';
 
 /** Longer than MERGE_GAP_MS (600 ms), so each gesture is its own history entry. */
 const GAP = 700;
@@ -372,7 +373,11 @@ export async function areaPlotview(browser, base, flags, h) {
   await checkChart(h, page, SWEEP, 'example Sweep');
   await checkLooks(h, page, SWEEP, 'example Sweep');
   await sweepRange(h, page);
+  await sweepDrag(h, page);
   const kinds = await stripKinds(page);
+  // P4: drag zoom on Transfer, INL, DNL, the histogram and the first More ▾ chart.
+  const results = ['transfer', 'inl', 'dnl', 'hist'];
+  const dragKinds = [...results, kinds.find((k) => !results.includes(k))].filter(Boolean);
   for (const k of kinds) {
     if (!(await chartTab(page, k))) continue;
     if (!(await ready(page, CHART))) {
@@ -381,10 +386,13 @@ export async function areaPlotview(browser, base, flags, h) {
     }
     await checkChart(h, page, CHART, `example ${k}`);
     await checkLooks(h, page, CHART, `example ${k}`);
+    if (dragKinds.includes(k)) await checkDrag(h, page, CHART, `example ${k}`, { pick: results.includes(k) });
   }
+  ok(dragKinds.length === 5, 'example: drag zoom is checked on Transfer, INL, DNL, the histogram and a More ▾ chart', dragKinds.join(', '));
   await chartTab(page, 'inl');
   await ready(page, CHART);
   await checkKeys(h, page, 'example INL');
+  await checkPresses(h, page);
   // V6a: the hover readout clear of the legend.
   await checkReadout(h, page, h.OUT, h.join);
   // Views are kept per chart key while the page is open: a zoomed DNL is still zoomed after a visit to INL.
@@ -491,8 +499,13 @@ export async function areaPlotview(browser, base, flags, h) {
     if (await ready(ap, ADC)) {
       await checkChart(h, ap, ADC, `adc ${k}`);
       await checkLooks(h, ap, ADC, `adc ${k}`);
+      await checkDrag(h, ap, ADC, `adc ${k}`, { pick: true });
     } else ok(false, `adc ${k}: the chart is drawn`);
   }
   ok(ad.rec.errors.length === 0, 'adc fixture: no page error', ad.rec.errors.slice(0, 3).join(' '));
   await ad.context.close();
+  // P4: one finger in Select on a phone neither zooms nor pans; two fingers pan.
+  await phoneTouch(h, browser, base);
 }
+
+export { dom, fitted, GAP, mainOf, panel, panelsOf, pxOf, ready, until };

@@ -5,7 +5,8 @@
  * request at a time (the latest view wins), while the page draws at once from what it holds, so pan and zoom never
  * wait for a reply. A drag chooses the range (or, with Shift or the Leave out mode, a stretch to leave out); the wheel,
  * the view tools and keys zoom and pan through usePlotView.ts (V4b-1: the span is the view's `time` x of `SWEEP_KEY`
- * in the page's view store, each lane's y its own panel's); every choice is an undoable edit of the
+ * in the page's view store, each lane's y its own panel's; P4, D51: a right-drag zooms time, `plainDrag` false keeps
+ * the plain drag the range's, also on the axes); every choice is an undoable edit of the
  * selection settings, which rerun the pipeline from the selection stage.
  * V1a (D29): the stage's Sweep tab at the stage's full size; while zoomed, a 28 px minimap under the canvas draws the
  * whole-span envelope with the view's window, and a drag on it pans. While the tab is hidden the export figure is kept
@@ -167,7 +168,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const nt = useChartNotes({ key: SWEEP_KEY, wrap: boxRef, markers: false, legendSkip: lg.skip, redraw: () => redrawRef.current?.() });
   const ntRef = useRef(nt);
   ntRef.current = nt;
-  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
+  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY, plainDrag: false, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DragMode>('range');

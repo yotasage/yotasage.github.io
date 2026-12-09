@@ -195,6 +195,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.keys.overview-range': 'Velg området',
   'inl.keys.overview-leave': 'Utelat et strekk',
   'inl.keys.overview-zoom': 'Zoom rundt pekeren',
+  'inl.keys.overview-box': 'Zoom tidsaksen til spennet som dras (Alt: ut)',
   'inl.keys.overview-pan': 'Panorer',
   'inl.keys.overview-step': 'Forrige eller neste kode (med en kode valgt)',
   'inl.keys.overview-visits': 'Åpne besøkene til den valgte koden',
@@ -240,4 +241,9 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.keys.middleDrag': 'Midtknapp+dra',
   'inl.keys.dblClick': 'Dobbeltklikk',
   'inl.keys.twoFingers': 'To fingre',
+  'inl.keys.view-drag': 'Velgeverktøy: zoom til boksen som dras i plottet (ikke i Sveip)',
+  'inl.keys.view-right': 'Zoom til boksen i alle verktøy: fra en akse den aksen, over paneler X; Alt zoomer ut',
+  'inl.keys.view-axis': 'Panorer den aksen',
+  'inl.keys.rightDrag': 'Høyre-dra',
+  'inl.keys.axisDrag': 'Dra på en akse',
 };

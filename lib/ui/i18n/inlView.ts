@@ -3,7 +3,8 @@
 export const en = {
   'inl.view.hint': 'Ctrl+wheel to zoom, Shift+wheel to pan',
   'inl.view.tools': 'Pointer tool',
-  'inl.view.select': 'Select (V): a click picks a code',
+  'inl.view.hintDrag': 'Drag zooms · right-drag anywhere · double-click fits · B goes back',
+  'inl.view.select': 'Select (V): a click picks a code, a drag zooms',
   'inl.view.pan': 'Pan (H): drag to move the view',
   'inl.view.zoom': 'Zoom box (Z): drag a box to zoom to it, Alt+drag to zoom out',
   'inl.view.fit': 'Fit (R or double-click): show everything',
