@@ -135,7 +135,8 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (X first unless it is the sample index, never the default time when it is a frequency; a stepped record's first run;
   digital lines left out; `MAX_COLS`; each choice a `ReadNote`), `ReadProblem` and `readProblem(err, file)` (word key
   `fft.data.err.<key>`: `lineColumns`, `lineNumber` with line and column, `format.<problem>`, `pair`, `digital`,
-  `limit`, `cancelled`, `other`; the fixes without `raw-samples`, which waits for X1's form).
+  `limit`, `cancelled`, `other`; X1a: `raw: true` offers the raw-samples form, `ReadFix.raw`). X1a's recent files,
+  thumbnails, `data/readFix.ts` and `data/exampleThumbs.ts`: [modules-state.md](modules-state.md) "Recent files".
 - [data/signal.ts](../../lib/fft/data/signal.ts) (6.7, A3): `MAX_COLS` (512), `ColumnSpec`, `detectDifferentialPair`,
   `datasetFromColumns(id, name, format, specs, fs, notes)` (column statistics; the default time column: marked time,
   else named like time, else the first rising column; the pair by `pairByPolarity`; fs from the median step; the

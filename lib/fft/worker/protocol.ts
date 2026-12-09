@@ -14,6 +14,7 @@ import type { CheckedHandoff } from '../../waveforms/fftChannel';
 import { sanitizeSetup } from '../state/settings';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
 import type { ReadFix, ReadProblem } from '../data/open';
+import { checkReadFix } from '../data/readFix';
 import type { CursorData, PeakDirection } from '../cursors';
 
 export const PROTOCOL_LIMITS = {
@@ -113,8 +114,6 @@ const SIGNAL_UNITS = new Set(['V', 'A', 'code', 'none']);
 const Y_UNITS = new Set(['dBFS', 'dBV', 'dBm', 'asd', 'nsd']);
 const COLUMN_KINDS = new Set(['float', 'int', 'text']);
 const PANEL = /^[A-Za-z0-9:._-]{1,64}$/;
-/** The readers' delimiters a fix may set (lib/waveforms/stream/csv.ts `Delimiter`). */
-const DELIMITERS = new Set([',', ';', '\t', 'ws']);
 const TAKE = /^[A-Za-z0-9_-]{1,64}$/;
 
 type Obj = Record<string, unknown>;
@@ -211,21 +210,9 @@ export function checkRequest(raw: unknown): Request | null {
       const isFile = (f: unknown): f is File => typeof File !== 'undefined' && f instanceof File;
       if (!intIn(m.req, 0, Number.MAX_SAFE_INTEGER) || !isInt(m.key) || !isText(m.id) || !isText(m.name) || !isFile(m.file)) return null;
       if (m.companion !== null && !isFile(m.companion)) return null;
-      const f = m.fix;
-      if (!plain(f)) return null;
-      const fix: ReadFix = {};
-      if (f.decimalComma !== undefined) {
-        if (typeof f.decimalComma !== 'boolean') return null;
-        fix.decimalComma = f.decimalComma;
-      }
-      if (f.delimiter !== undefined) {
-        if (!DELIMITERS.has(f.delimiter as string)) return null;
-        fix.delimiter = f.delimiter as ReadFix['delimiter'];
-      }
-      if (f.badLines !== undefined) {
-        if (f.badLines !== 'skip' && f.badLines !== 'error') return null;
-        fix.badLines = f.badLines;
-      }
+      // X1a: the fix through the one check (lib/fft/data/readFix.ts), `raw` against this file's size.
+      const fix = checkReadFix(m.fix, m.file.size);
+      if (!fix) return null;
       return { t: 'read', req: m.req, key: m.key, id: m.id, name: m.name, file: m.file, companion: m.companion as File | null, fix };
     }
     case 'cancelRead':

@@ -104,12 +104,37 @@ the part you need here rather than the code.
   `serializeSession` (a running gesture's base), `parseSession`/`checkSession` (refused with `empty`, `size`, `json`,
   `format`, `version`; else the checked parts and `problems`; U8d-1: `rawNotes`, the unread `doc.notes`, which
   autosave.ts `restoreSession` checks by awaiting ./notesCheck `withNotes` (a failed load drops them, named `notes`)).
-- [state/storage.ts](../../lib/fft/state/storage.ts) (16.0; D21): IndexedDB `ys-fft` v1 (stores `datasets`, `recent`),
+- [state/storage.ts](../../lib/fft/state/storage.ts) (16.7; D21; X1a: v2 adds the store `FILES` = `files`, a blocked
+  upgrade gives no storage (null) instead of a hang, each connection closes on `versionchange`): IndexedDB `ys-fft` (stores `datasets`, `recent`, `files`),
   `FftKv`, `openFftKv`, `MemoryFftKv` (structured-clone copies; tests), `STORAGE_LIMITS` (12 recent, 256 MiB, 512-byte
   thumbnail), `checkStoredDataset` (format, version, ids, Float64Array columns of `rows`, size, defaults; known fields
   only), `saveDataset`, `loadDataset` (`missing`, or the check's reason), `RecentEntry`, `checkRecentEntry`,
   `loadRecent` (bad entries skipped and named), `boundRecent`, `rememberDataset(kv, ds, {thumb, keep})` (the same
-  file again replaces its entry; the dropped datasets' samples deleted), `forgetRecent`, `collectDatasets`.
+  file again replaces its entry; the dropped datasets' samples deleted), `forgetRecent`, `collectDatasets`. These v1
+  list functions are what session.ts calls until X1b-1 moves it to ./recent.ts (they write a v1 list, which recent.ts
+  reads as dropped and named).
+
+### Recent files (X1a, [notes-X1a.md](notes-X1a.md); off the first load)
+
+- [state/recent.ts](../../lib/fft/state/recent.ts) (16.5): a recent file keeps the file itself as a Blob in `files`
+  (key = the dataset id). `FILE_FORMAT` (`ys-fft-file`) v1, `RECENT_VERSION` 2 (same key `list`), `RECENT_LIMITS` (12
+  entries, 256 MiB of file bytes, 128-byte thumbs, 1024-char file names, 4096 channels), `StoredFile`, `RecentFile`
+  (v1's `RecentEntry` + `size`, `fileKey`, `lastModified`, `channels?`, `fs?`), `RecentOpen`, `Collected`,
+  `checkRecentFile`, `checkStoredFile` (format, version, name, `blob instanceof Blob` of `size`, companion, fix
+  through readFix.ts, `pasted`), `loadRecentFiles` (v1 entries dropped and named `recent[i]: v1, no file kept`),
+  `boundRecentFiles`, `collectStored(kv, keep, entries?)` (both stores), `rememberFile(kv, ds, file, {companion, fix,
+  pasted, thumb, channels, fs, keep, now})` (same name, size and lastModified replaces; over 256 MiB `fft-not-kept`; a
+  quota error drops the oldest once, then `fft-storage-full`; other errors thrown), `loadRecentFile(kv, id)` (Files for
+  the readers, the fix kept), `setRecentThumb`, `forgetRecent`, `clearRecent` (Clear all, both stores, `keep` spared).
+- [recentThumb.ts](../../lib/fft/recentThumb.ts) (3.3): `THUMB_COLUMNS` (128), `thumbSeries(spectrum)` (dBFS, else
+  dBV), `spectrumThumb(series)` (peak-hold columns quantised 0…255 between the 10th percentile, kept 20–160 dB below
+  the top, and the top), `thumbPath(thumb, w, h)` (SVG `M…L…`).
+- [data/readFix.ts](../../lib/fft/data/readFix.ts) (2.7): `checkReadFix(fix, size)` (the worker's `read` request and
+  a stored file's fix), `checkRawOptions` (the readers' `rawOptionsProblem` against the file size, channels ≤ 4096).
+- [data/exampleThumbs.ts](../../lib/fft/data/exampleThumbs.ts) (2.3): `EXAMPLE_THUMBS` (the six examples' thumbs as
+  base64 data, no generator import), `exampleThumb(id)`; exampleThumbs.test.ts recomputes them (generator → default
+  setup → analysis → `spectrumThumb`); regenerate with `FFT_THUMBS=print node scripts/run-unit-tests.mjs
+  lib/fft/data/exampleThumbs.test.ts`.
 - [layout.ts](../../lib/fft/layout.ts) (3.3, U1c-1): `FFT_LAYOUT_KEY` (`ys.fft.layout.v1`), `FFT_SHELL` (the
   plotter's `ShellSpec`: Data & Setup 240–440 px, first 240 (U1c-2a); Results 180–480, first 200 (U1c-2b); both open, dock
   closed; pane ids `fft-left-pane`, `fft-right-pane`, `fft-dock`), U1c-2b's dock tab (`FFT_DOCK_KEY` `ys.fft.dock.v1`
@@ -137,7 +162,7 @@ the part you need here rather than the code.
   `peak`: bins checked as integers 0 … 2^31, `from` needed for N), `PeakData`, `Reply`
   (`progress`, `result`, `fitted`, `cancelled`, `error` with `bad`/`notHeld`/`failed`, `query`, `bandPower`, `cursors`, `peak`,
   `handoff`), `AnalysisResultWire` (the spectrum as `SpectrumWire`: one power array and the noise mask),
-  `QueryData`, `BandPowerData`, `checkDataset`, `checkSignal`, `checkRequest(raw)` (types, sizes, ids; a setup through
+  `QueryData`, `BandPowerData`, `checkDataset`, `checkSignal`, `checkRequest(raw)` (types, sizes, ids; X1a: `read`'s fix through data/readFix.ts; a setup through
   `sanitizeSetup`; anything else refused), `refusedIds`. Tests in `core.test.ts`. P1b: `read`/`cancelRead` (a `File` and its companion
   read in the worker; fix fields checked) and `ReadReply` (progress, done with the columns when under 4 MB, failed with
   the `ReadProblem`). U2a-3b: P1b's reduced series (`PlotHint`, the `series` request and reply, `SeriesData`) are

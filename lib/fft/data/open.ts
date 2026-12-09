@@ -9,6 +9,7 @@ import type * as StreamTypes from '../../waveforms/stream/index';
 import type * as RtbTypes from '../../waveforms/rsRtb';
 import type { BadLinePolicy, Delimiter, ImportFixId, ImportIssue } from '../../waveforms/stream/csv';
 import type { WaveformDataset } from '../../waveforms/types';
+import type { RawSampleOptions } from '../../waveforms/stream/raw';
 import type { ParsedDataset, ReadNote } from '../types';
 import { datasetFromColumns, MAX_COLS, type ColumnSpec } from './signal';
 
@@ -25,11 +26,16 @@ export interface ReadWatch {
   signal?: { readonly aborted: boolean };
 }
 
-/** The reader options a fix sets (the plotter's `fixOptions`): decimal comma, delimiter, skipping bad lines. */
+/**
+ * The reader options a fix sets (the plotter's `fixOptions`): decimal comma, delimiter, skipping bad lines; X1a: `raw`,
+ * the "Read as raw samples" form's settings (`StreamOptions.raw`), checked by lib/fft/data/readFix.ts where it crosses
+ * into the worker or comes back from storage.
+ */
 export interface ReadFix {
   decimalComma?: boolean;
   delimiter?: Delimiter;
   badLines?: BadLinePolicy;
+  raw?: RawSampleOptions;
 }
 
 /** The reader options of one of the readers' fixes (as `fixOptions` in lib/waveforms/stream/csv.ts). */
@@ -167,6 +173,7 @@ export async function openUnit(unit: OpenUnit, id: string, watch?: ReadWatch, fi
         badLines: fix.badLines ?? 'error',
         ...(fix.decimalComma !== undefined ? { decimalComma: fix.decimalComma } : {}),
         ...(fix.delimiter ? { delimiter: fix.delimiter } : {}),
+        ...(fix.raw ? { raw: fix.raw } : {}),
         ...(c ? { companion: { name: c.name, source: stream.byteSource(c) } } : {}),
       },
       control,
@@ -266,8 +273,14 @@ export interface ReadProblem {
   params: Record<string, string>;
   line?: number;
   column?: number;
-  /** The reader options that may help (offered as buttons; "Read as raw samples" waits for its form, X1). */
+  /** The reader options that may help, each a one-press re-read (offered as buttons). */
   fixes: ImportFixId[];
+  /**
+   * X1a: "Read as raw samples" is offered (the readers' `raw-samples` fix, as the plotter's loader offers it for an
+   * unknown or refused format). It needs its form (X1c), so it is not one of `fixes`; the form's first guess of the
+   * sample type and byte order is in `params.rawType` and `params.rawOrder`.
+   */
+  raw?: true;
 }
 
 const FORMAT_KEYS = new Set(['unsupported', 'unknown', 'ambiguous', 'parquet-encrypted', 'parquet-codec', 'tdms-index', 'damaged', 'not-read']);
@@ -286,12 +299,13 @@ export function readProblem(err: unknown, file: string): ReadProblem {
       params: { file, line: String(i.line), column: String(i.column), excerpt: i.excerpt, expected: String(i.expected), found: String(i.found) },
       line: i.line,
       column: i.column,
-      fixes: i.fixes.filter((f) => f !== 'raw-samples'),
+      fixes: i.fixes.filter((f) => f !== 'raw-samples'), // a line's issue never offers it (csv.ts); a format error does
     };
   }
   if (e.code === 'format' && e.params) {
     const problem = e.params.problem ?? '';
-    return FORMAT_KEYS.has(problem) ? { file, key: `format.${problem}`, params: { detail, ...e.params, file }, fixes: [] } : { file, key: 'other', params: { file, detail }, fixes: [] };
+    const raw = /raw-samples/.test(e.params.fixes ?? '') ? { raw: true as const } : {};
+    return FORMAT_KEYS.has(problem) ? { file, key: `format.${problem}`, params: { detail, ...e.params, file }, fixes: [], ...raw } : { file, key: 'other', params: { file, detail }, fixes: [], ...raw };
   }
   if (e.code === 'rsRtb' && e.params && PAIR_KEYS.has(e.params.problem ?? '')) return { file, key: 'pair', params: { file, need: e.params.need ?? '' }, fixes: [] };
   if (e.code === 'fftDigitalOnly') return { file, key: 'digital', params: { file }, fixes: [] };

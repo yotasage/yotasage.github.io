@@ -1,17 +1,20 @@
 // U1a (D21, the plotter's storage pattern, security.md): the FFT tool's IndexedDB database `ys-fft`. Datasets are kept
 // natively (structured clone: Float64Array columns, no text conversion) in `datasets`, the recent files list in
 // `recent`. Every record is versioned and checked on the way out; a bad one is skipped with a reason, never thrown.
-// An in-memory store with the same structured-clone copies serves the Node tests and the harness.
+// An in-memory store with the same structured-clone copies serves the Node tests and the harness. X1a: v2 adds the
+// store `files` (a recent file's own bytes as a Blob); its records and the v2 recent list are read and written only by
+// ./recent.ts, which the page's first load does not import.
 
 import type { ParsedDataset, ReadNote } from '../types';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
 import { DOC_LIMITS, cleanText, isId, isRecord } from './doc';
 
 export const FFT_DB_NAME = 'ys-fft';
-export const FFT_DB_VERSION = 1;
+export const FFT_DB_VERSION = 2;
 export const DATASETS = 'datasets';
 export const RECENT = 'recent';
-export type FftStoreName = typeof DATASETS | typeof RECENT;
+export const FILES = 'files';
+export type FftStoreName = typeof DATASETS | typeof RECENT | typeof FILES;
 
 export const DATASET_FORMAT = 'ys-fft-dataset';
 export const RECENT_FORMAT = 'ys-fft-recent';
@@ -81,9 +84,20 @@ export async function openFftKv(factory: IDBFactory | undefined = typeof indexed
     const req = factory.open(FFT_DB_NAME, FFT_DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const name of [DATASETS, RECENT]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+      for (const name of [DATASETS, RECENT, FILES]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
     };
-    return new IdbKv(await request(req));
+    // X1a: an upgrade waits for every other tab's connection to close; rather than hang the restore, this page goes
+    // without storage (`blocked`), and its own connection makes way for a later version's upgrade.
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      req.onsuccess = () => {
+        const d = req.result;
+        d.onversionchange = () => d.close();
+        resolve(d);
+      };
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('blocked'));
+    });
+    return new IdbKv(db);
   } catch {
     return null;
   }
@@ -91,7 +105,7 @@ export async function openFftKv(factory: IDBFactory | undefined = typeof indexed
 
 /** The same stores in `Map`s, values copied with `structuredClone` both ways as IndexedDB does (tests, harness). */
 export class MemoryFftKv implements FftKv {
-  readonly stores: Record<FftStoreName, Map<string, unknown>> = { datasets: new Map(), recent: new Map() };
+  readonly stores: Record<FftStoreName, Map<string, unknown>> = { datasets: new Map(), recent: new Map(), files: new Map() };
 
   async get(store: FftStoreName, key: string): Promise<unknown> {
     const v = this.stores[store].get(key);
