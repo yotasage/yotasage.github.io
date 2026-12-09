@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { IconBinary as Binary, IconTrash as Trash2 } from '../PlotterIcons';
-import ColorSwatchPicker from '../ColorSwatchPicker';
+import ColorSwatchPicker from '../../UI/ColorSwatchPicker';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import type { LineStyle, MarkerShape } from '../../../lib/plotter/types';

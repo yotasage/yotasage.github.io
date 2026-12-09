@@ -3,7 +3,7 @@
  * several selected items (shared colour, "Mixed" until edited; delete them all).
  */
 
-import ColorSwatchPicker from '../ColorSwatchPicker';
+import ColorSwatchPicker from '../../UI/ColorSwatchPicker';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import { updateCursorById } from '../../../lib/plotter/cursors';

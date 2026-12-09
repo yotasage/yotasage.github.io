@@ -2,7 +2,7 @@ import React from 'react';
 
 // Icons for the tool cards on the main page, in the style of components/PdfTools/ToolIcon.tsx. Filled shapes use
 // currentColor, which the <svg> sets to the tool's colour.
-export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim';
+export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim' | 'serial';
 
 const SAMPLES: [number, number][] = [[6, 24], [12, 12], [18, 12], [24, 24], [30, 36], [36, 36], [42, 24]];
 
@@ -317,6 +317,15 @@ const ICONS: Record<HomeIconName, React.ReactNode> = {
       <path d="M12 42C12 21 36 21 36 42" opacity={0.6} />
       <path d="M5 42C5 8 43 8 43 42" opacity={0.35} />
       <rect x={18} y={28} width={12} height={5} rx={1.2} fill="currentColor" />
+    </>
+  ),
+  // Serial monitor: a UART frame (idle high, start bit, data bits, stop bit) over a DE-9 connector with its pins.
+  serial: (
+    <>
+      <path d="M4 10h6v8h5v-8h4v8h8v-8h5v8h4v-8h8" />
+      <path d="M6 26h36l-4 16H10z" />
+      {[13, 18.5, 24, 29.5, 35].map((x) => <circle key={x} cx={x} cy={31} r={1.9} fill="currentColor" stroke="none" />)}
+      {[15.75, 21.25, 26.75, 32.25].map((x) => <circle key={x} cx={x} cy={37} r={1.9} fill="currentColor" stroke="none" />)}
     </>
   ),
 };

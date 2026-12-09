@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CURATED_SWATCHES } from '../../lib/plotter/types';
-import styles from '../../styles/Plotter.module.css';
+import { CURATED_SWATCHES } from '../../lib/ui/swatches';
+import styles from '../../styles/ColorSwatchPicker.module.css';
 import { useI18n } from '../../lib/ui/i18n';
 
 interface ColorSwatchPickerProps {
@@ -14,7 +14,8 @@ interface ColorSwatchPickerProps {
 
 /**
  * Compact colour picker: the default Okabe–Ito slots, scope and accent colours (named in English and Norwegian),
- * and a custom hex / native picker.
+ * and a custom hex / native picker. Shared by the tools (the plotter's Inspector first); its own small stylesheet uses the
+ * plotter's --pl-* tokens where they are set and the site's design-system values elsewhere.
  */
 export default function ColorSwatchPicker({
   value,
@@ -69,23 +70,23 @@ export default function ColorSwatchPicker({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={styles.swatchPickerWrap}>
+    <div ref={rootRef} className={styles.wrap}>
       <button
         type="button"
-        className={styles.swatchTrigger}
+        className={styles.trigger}
         ref={triggerRef}
         aria-label={`${label}: ${mixed ?? value.toUpperCase()}`}
         aria-expanded={open}
         data-testid={testId}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={styles.swatchPreview} style={{ background: value }} />
-        <span className={`${styles.swatchHex} ${styles.cssText}`} data-text={mixed ?? value.toUpperCase()} />
+        <span className={styles.preview} style={{ background: value }} />
+        <span className={styles.hex} data-text={mixed ?? value.toUpperCase()} />
       </button>
 
       {open && (
-        <div className={styles.swatchPopover} role="dialog" aria-label={label}>
-          <div ref={gridRef} className={styles.swatchGrid} onKeyDown={onGridKey}>
+        <div className={styles.popover} role="dialog" aria-label={label}>
+          <div ref={gridRef} className={styles.grid} onKeyDown={onGridKey}>
             {CURATED_SWATCHES.map((sw) => {
               const active = sw.hex.toLowerCase() === value.toLowerCase();
               return (
@@ -95,7 +96,7 @@ export default function ColorSwatchPicker({
                   title={`${t(sw.key)} (${sw.hex})`}
                   aria-label={t(sw.key)}
                   aria-pressed={active}
-                  className={`${styles.swatchCell} ${active ? styles.swatchCellActive : ''}`}
+                  className={active ? `${styles.cell} ${styles.cellActive}` : styles.cell}
                   style={{ background: sw.hex }}
                   onClick={() => {
                     onChange(sw.hex);
@@ -106,19 +107,18 @@ export default function ColorSwatchPicker({
               );
             })}
           </div>
-          <div className={styles.swatchCustomRow}>
+          <div className={styles.customRow}>
             <input
               type="color"
               aria-label={t('plotter.swatch.custom')}
-              className={styles.swatchNativeInput}
+              className={styles.native}
               value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#2563eb'}
               onChange={(e) => onChange(e.target.value)}
             />
             <input
               type="text"
               aria-label={t('plotter.swatch.hex')}
-              className={`${styles.input} ${styles.inputMono}`}
-              style={{ padding: '0.2rem 0.35rem', fontSize: '0.72rem' }}
+              className={styles.hexInput}
               value={value}
               onChange={(e) => {
                 const v = e.target.value;
