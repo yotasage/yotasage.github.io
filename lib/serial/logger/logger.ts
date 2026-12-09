@@ -52,7 +52,9 @@ export type LoggerState = 'stopped' | 'armed' | 'running' | 'paused';
 
 export type PauseReason =
   | { kind: 'batch'; ms: number; lines: number; limit: number }
-  | { kind: 'share'; ms: number; span: number; limit: number };
+  | { kind: 'share'; ms: number; span: number; limit: number }
+  /** S4b, D45: held when the worker was restarted after it stopped answering for `ms` (a regex may have run away). */
+  | { kind: 'restart'; ms: number };
 
 /** A batch of lines handed to each logger: lines [from, from + count) of `store`. */
 export interface LineBatch {
@@ -585,8 +587,10 @@ export class LoggerSet {
       const before = lg.pause;
       const t0 = cpu();
       lg.process(batch, t0 + this.env.batchLimit);
-      lg.flush();
+      // D45 times the rule, not the sink: one slow storage write (S4b measured single OPFS writes of 100–220 ms)
+      // must not pause a logger whose rule is cheap.
       const spent = cpu() - t0;
+      lg.flush();
       lg.cpu += spent;
       if (lg.pause !== before && lg.pause?.kind === 'batch') lg.pause.ms = spent;
       else this.share(lg, spent, times[0], last);

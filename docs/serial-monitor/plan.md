@@ -15,7 +15,8 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 
 | File | What it holds |
 |---|---|
-| [decisions.md](decisions.md) | Every decision with its status and reason |
+| [decisions.md](decisions.md) | The plan-time decisions (D1–D34) with their status and reason |
+| [decisions-build.md](decisions-build.md) | Decisions made while building (D35 on), one block per step |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |
@@ -129,7 +130,7 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S3a | Engine: loggers (rules, captures, formats, throttling, start/stop, rotation, "Log this value") | **Done** 2026-12-09 ([notes-S3a.md](notes-S3a.md)) |
 | S3b | Engine: storage (browser journal, disk copy, recovery, Firefox downloads) | **Done** 2026-12-09 ([notes-S3b.md](notes-S3b.md)) |
 | S4a | The port layer: settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, device names | **Done** 2026-12-09 ([notes-S4a.md](notes-S4a.md)) |
-| S4b | The worker: real and simulated ports in the worker, the S2/S3 pipeline, batched updates to the page, values, the watchdog, B-RATE | — |
+| S4b | The worker: real and simulated ports in the worker, the S2/S3 pipeline, batched updates to the page, values, the watchdog, B-RATE | **Done** 2026-12-09 ([notes-S4b.md](notes-S4b.md)) |
 | S5a | Page: the shell, start screen with examples, ports panel with activity lights, the terminal view (DOM rows, font size, scrollback limit), 1200-baud confirmation, status line | — |
 | S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | — |
 | S5c | Page: the terminal's selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo | — |

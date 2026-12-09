@@ -9,11 +9,14 @@
 // (row, PASS/FAIL/SKIP, detail); exit 1 on any FAIL. `node check.mjs --storage` runs only the storage's tests and rows.
 // (5) the port layer (S4a, ports.mjs): lib/serial/port.ts and ports.ts in a dedicated worker over the fake;
 // `node check.mjs --ports` runs only those rows and the port unit tests.
+// (6) the worker (S4b, check-worker.mjs, port 3052): its unit tests, B-RATE at full speed and at 4×, B-RATE-LOG,
+// B-LATENCY's worker part, the D45 watchdog and the page core; `node check.mjs --worker` runs only those (about 6 min).
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { runPorts } from './ports.mjs';
 import { runStorage } from './storage.mjs';
+import { runWorker } from './check-worker.mjs';
 import {
   bundleDevices, bundleSerial, compileDevices, compileSerial, devicesBundle, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
 } from './lib.mjs';
@@ -43,6 +46,11 @@ function testRows(group, files, order) {
 const t0 = performance.now();
 const storageOnly = process.argv.includes('--storage');
 const portsOnly = process.argv.includes('--ports');
+const workerOnly = process.argv.includes('--worker');
+if (workerOnly) {
+  await runWorker();
+  process.exit(printSummary(t0) ? 1 : 0);
+}
 let bundle;
 let serialBundle;
 if (!storageOnly && !portsOnly) {
@@ -130,5 +138,8 @@ if (!storageOnly) await runPorts(serialBundle, bundle ?? devicesBundle(), record
 
 // --- 5. the storage (S3b): recovery after a killed renderer, the disk copy into the real test folder ---------------
 if (!portsOnly) await runStorage(serialBundle, record);
+
+// --- 6. the worker (S4b): B-RATE, B-RATE-LOG, latency, the watchdog and the page core ---------------------------------
+if (!storageOnly && !portsOnly) await runWorker();
 
 process.exit(printSummary(t0) ? 1 : 0);
