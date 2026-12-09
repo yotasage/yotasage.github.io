@@ -120,23 +120,56 @@ export function stackLabel(taken: number[], x0: number, x1: number, y: number, h
   return d;
 }
 
-function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
-  const theme = fig.theme;
-  const font: SceneFont = { weight: '600', size: 10.5, family: theme.fontFamily };
+const REF_FONT_SIZE = 10.5;
+
+/**
+ * U7f (BL322): each reference line's label width and its `stackLabel` shift (figure units, + down) in `s`, in the
+ * order of `s.refLines` (0 for a line with no label). The display list and the TikZ and matplotlib writers all place
+ * their labels by it, so the code exports stack the labels as the picture does.
+ */
+export function refLabelPlaces(fig: SceneFigure, s: SceneSubplot): { tw: number; shift: number }[] {
+  const css = fontCss({ weight: '600', size: REF_FONT_SIZE, family: fig.theme.fontFamily });
   const takenH: number[] = [];
   const takenV: number[] = [];
+  const out: { tw: number; shift: number }[] = [];
   for (const ref of s.refLines) {
+    if (!ref.label) {
+      out.push({ tw: 0, shift: 0 });
+      continue;
+    }
+    const tw = fig.measure(ref.label, css);
+    let shift: number;
+    if (ref.orientation === 'h') {
+      const dom = ref.yAxis === 'right' && s.yRight ? s.yRight.domain : s.yLeft!.domain;
+      const py = crisp(mapValueToPx(ref.value, dom, s.y, s.height, true));
+      const rx = s.x + s.width - tw - 12;
+      const ry0 = Math.max(s.y + 4, py - 18);
+      shift = stackLabel(takenH, rx, rx + tw + 8, ry0, 15, s.y + 4, s.y + s.height);
+    } else {
+      const lx = crisp(mapValueToPx(ref.value, fig.x.domain, s.x, s.width)) + 6;
+      shift = stackLabel(takenV, lx - 3, lx + tw + 5, s.y + 10, 16, s.y + 4, s.y + s.height);
+    }
+    out.push({ tw, shift });
+  }
+  return out;
+}
+
+function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
+  const theme = fig.theme;
+  const font: SceneFont = { weight: '600', size: REF_FONT_SIZE, family: theme.fontFamily };
+  const places = s.refLines.some((r) => r.label) ? refLabelPlaces(fig, s) : null;
+  for (let i = 0; i < s.refLines.length; i++) {
+    const ref = s.refLines[i];
     const color = shownColor(theme, ref.color || theme.muted);
     const stroke: DLStroke = { color, width: 1.25, dash: [5, 4] };
-    const tw = ref.label ? fig.measure(ref.label, fontCss(font)) : 0;
     if (ref.orientation === 'h') {
       const dom = ref.yAxis === 'right' && s.yRight ? s.yRight.domain : s.yLeft!.domain;
       const py = crisp(mapValueToPx(ref.value, dom, s.y, s.height, true));
       out.push({ k: 'path', xy: Float64Array.of(s.x, py, s.x + s.width, py), stroke });
       if (ref.label) {
+        const { tw, shift } = places![i];
         const rx = s.x + s.width - tw - 12;
-        const ry0 = Math.max(s.y + 4, py - 18);
-        const ry = ry0 + stackLabel(takenH, rx, rx + tw + 8, ry0, 15, s.y + 4, s.y + s.height);
+        const ry = Math.max(s.y + 4, py - 18) + shift;
         out.push({ k: 'rrect', x: rx, y: ry, w: tw + 8, h: 15, r: 3, fill: theme.legendBg });
         out.push({ k: 'text', text: ref.label, x: rx + 4, y: ry + 7.5, font, color, align: 'left', baseline: 'middle' });
       }
@@ -144,8 +177,9 @@ function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): vo
       const px = crisp(mapValueToPx(ref.value, fig.x.domain, s.x, s.width));
       out.push({ k: 'path', xy: Float64Array.of(px, s.y, px, s.y + s.height), stroke });
       if (ref.label) {
+        const { tw, shift } = places![i];
         const lx = px + 6;
-        const ly = s.y + 12 + stackLabel(takenV, lx - 3, lx + tw + 5, s.y + 10, 16, s.y + 4, s.y + s.height);
+        const ly = s.y + 12 + shift;
         out.push({ k: 'rrect', x: lx - 3, y: ly - 2, w: tw + 8, h: 16, r: 3, fill: theme.legendBg });
         out.push({ k: 'text', text: ref.label, x: lx + 1, y: ly + 1, font, color, align: 'left', baseline: 'top' });
       }

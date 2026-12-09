@@ -31,6 +31,7 @@ import {
   timeLanes,
 } from './code';
 import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
+import { refLabelPlaces } from './displayPlot';
 import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneAxis, SceneFigure, SceneSeries, SceneSubplot } from './figure';
@@ -546,15 +547,24 @@ function spans(S: Script, s: SceneSubplot): void {
 function refLines(S: Script, s: SceneSubplot): void {
   const f = S.fig;
   const bbox = `bbox=dict(boxstyle="round,pad=0.25", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec="none")`;
-  for (const r of s.refLines) {
+  // U7f (BL322): a label stacked under (or over) an earlier one is moved by the display list's own shift, as an
+  // offset in points; one that overlaps nothing is the plain `text` it always was.
+  const places = s.refLines.some((r) => r.label) ? refLabelPlaces(f, s) : null;
+  const label = (ax: string, x: string, y: string, transform: string, text: string, rest: string, dy: number) =>
+    dy === 0
+      ? `${ax}.text(${x}, ${y}, ${text}, transform=${transform}, ${rest})`
+      : `${ax}.annotate(${text}, (${x}, ${y}), xycoords=${transform}, xytext=(0, ${pt(-dy)}), textcoords="offset points", ${rest})`;
+  for (let i = 0; i < s.refLines.length; i++) {
+    const r = s.refLines[i];
+    const dy = places ? places[i].shift : 0;
     const ax = S.axOf(s, r.yAxis === 'right');
     const c = pyColour(r.color || f.theme.muted, '#64748b');
     if (r.orientation === 'h') {
       S.push(`${ax}.axhline(${num(r.value)}, color=${c}, lw=${pt(1.25)}, ls=(0, (5, 4)), label=${str(r.label)})`);
-      if (r.label) S.push(`${ax}.text(${num(1 - 8 / s.width)}, ${num(r.value)}, ${str(r.label)}, transform=${ax}.get_yaxis_transform(), ha="right", va="bottom", color=${c}, fontsize=${pt(10.5)}, fontweight="semibold", ${bbox})`);
+      if (r.label) S.push(label(ax, num(1 - 8 / s.width), num(r.value), `${ax}.get_yaxis_transform()`, str(r.label), `ha="right", va="bottom", color=${c}, fontsize=${pt(10.5)}, fontweight="semibold", ${bbox}`, dy));
     } else {
       S.push(`${ax}.axvline(${num(r.value)}, color=${c}, lw=${pt(1.25)}, ls=(0, (5, 4)), label=${str(r.label)})`);
-      if (r.label) S.push(`${ax}.text(${num(r.value)}, ${num(1 - 12 / s.height)}, ${str(r.label)}, transform=${ax}.get_xaxis_transform(), ha="left", va="top", color=${c}, fontsize=${pt(10.5)}, fontweight="semibold", ${bbox})`);
+      if (r.label) S.push(label(ax, num(r.value), num(1 - 12 / s.height), `${ax}.get_xaxis_transform()`, str(r.label), `ha="left", va="top", color=${c}, fontsize=${pt(10.5)}, fontweight="semibold", ${bbox}`, dy));
     }
   }
 }

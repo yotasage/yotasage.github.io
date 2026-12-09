@@ -31,6 +31,7 @@ import {
   timeLanes,
   valueAt,
 } from './code';
+import { refLabelPlaces } from './displayPlot';
 import { specCellFreq, specStops } from './specCode';
 import type { ExportFigure } from './export';
 import type { SceneAxis, SceneFigure, SceneFont, SceneSubplot, SceneLegend } from './figure';
@@ -478,7 +479,11 @@ function spansAndLines(D: Doc, s: SceneSubplot): void {
     D.push(`\\fill[${area(sp.color, 'rgba(16,185,129,0.14)', sp.opacity)}] (axis cs:${tn(xd.min)},${tn(a)}) rectangle (axis cs:${tn(xd.max)},${tn(b)});`);
     if (sp.showLabel !== false && sp.label) D.push(`\\node[anchor=east, text=${muted}, ${font(10, true)}] at (axis cs:${tn(xd.max)},${tn((a + b) / 2)}) [xshift=${L(-8)}] {${texText(sp.label)}};`);
   }
-  for (const r of s.refLines) {
+  // U7f (BL322): a label stacked under (or over) an earlier one is moved by the display list's own shift.
+  const places = s.refLines.some((r) => r.label) ? refLabelPlaces(f, s) : null;
+  for (let i = 0; i < s.refLines.length; i++) {
+    const r = s.refLines[i];
+    const dy = places ? places[i].shift : 0;
     const c = D.c(r.color || th.muted, '#64748b');
     const box = `fill=${D.c(th.legendBg, '#ffffff')}, text=${c}, rounded corners=${L(3)}, inner sep=${L(3)}, ${font(10.5, true)}`;
     const stroke = `draw=${c}, line width=${L(1.25)}, dash pattern=on ${L(5)} off ${L(4)}`;
@@ -486,11 +491,11 @@ function spansAndLines(D: Doc, s: SceneSubplot): void {
       const d = yDom(s, r.yAxis === 'right');
       if (!inDom(d, r.value) || d !== yd) continue;
       D.push(`\\draw[${stroke}] (axis cs:${tn(xd.min)},${tn(r.value)}) -- (axis cs:${tn(xd.max)},${tn(r.value)});`);
-      if (r.label) D.push(`\\node[anchor=south east, ${box}] at (axis cs:${tn(xd.max)},${tn(r.value)}) [xshift=${L(-8)}, yshift=${L(2)}] {${texText(r.label)}};`);
+      if (r.label) D.push(`\\node[anchor=south east, ${box}] at (axis cs:${tn(xd.max)},${tn(r.value)}) [xshift=${L(-8)}, yshift=${L(2 - dy)}] {${texText(r.label)}};`);
     } else {
       if (!inDom(xd, r.value)) continue;
       D.push(`\\draw[${stroke}] (axis cs:${tn(r.value)},${tn(yd.min)}) -- (axis cs:${tn(r.value)},${tn(yd.max)});`);
-      if (r.label) D.push(`\\node[anchor=north west, ${box}] at (axis cs:${tn(r.value)},${tn(yd.max)}) [xshift=${L(4)}, yshift=${L(-10)}] {${texText(r.label)}};`);
+      if (r.label) D.push(`\\node[anchor=north west, ${box}] at (axis cs:${tn(r.value)},${tn(yd.max)}) [xshift=${L(4)}, yshift=${L(-10 - dy)}] {${texText(r.label)}};`);
     }
   }
 }

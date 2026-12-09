@@ -456,7 +456,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   six examples and reads f₀ right in each; the check appears on a user file with the same band and its fixes work;
   B-JS ≤ 251.5 kB. **Also BL325** (noise with no tone above it is never called "coherent", as the owner's
   screenshot showed "16 coherent" on noise; σ_δ on Welch from the averaged spectrum).
-- **U7f: stacked labels in the code exports (BL322; owner, 2026-12-09).** The TikZ and matplotlib writers
+- **U7f: stacked labels in the code exports (BL322; owner, 2026-12-09). Done** ([notes-U7f.md](notes-U7f.md)). The TikZ and matplotlib writers
   (`lib/plotter/scene/tikz.ts`, `matplotlib.ts`) stack reference-line labels as `stackLabel` does (TikZ `yshift`,
   matplotlib an offset in points); a label that overlaps nothing is written exactly as before. Cleared with `-9b`: INL
   writes its own matplotlib export and has no TikZ; its P6 imports `exportPresets.ts`, `ExportSetupFields.tsx`,
