@@ -98,6 +98,8 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
     if (m.type() === 'error') session.consoleErrors.push({ area, text: m.text().slice(0, 300) });
   });
   page.on('request', (r) => session.requests.push({ area, url: r.url() }));
+  // S5c3: the leave warning while a logger runs (D11) is accepted, so a reload goes on as a visitor's "Leave" would
+  page.on('dialog', (d) => void (d.type() === 'beforeunload' ? d.accept() : d.dismiss()).catch(() => undefined));
   await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60000 });
   await page.waitForSelector('[data-testid=serial-shell]', { timeout: 30000 });
   return { context, page };

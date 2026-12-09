@@ -18,13 +18,15 @@ interface TermMenuProps {
   onCopy: (mode: CopyMode) => void;
   onSelectAll: () => void;
   onLogValue: () => void;
+  /** S5c3, D26: "Values in these lines" over the selection. */
+  onValuesIn?: () => void;
   /** `focus`: give the focus back to the terminal (Escape, Tab, an item chosen). */
   onClose: (focus: boolean) => void;
 }
 
 const ITEMS = '[role=menuitem]:not([disabled])';
 
-export default function TermMenu({ t, at, hasSelection, timesShown, canPick, onCopy, onSelectAll, onLogValue, onClose }: TermMenuProps) {
+export default function TermMenu({ t, at, hasSelection, timesShown, canPick, onCopy, onSelectAll, onLogValue, onValuesIn, onClose }: TermMenuProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -103,6 +105,11 @@ export default function TermMenu({ t, at, hasSelection, timesShown, canPick, onC
       <MenuItem onSelect={run(onLogValue)} disabled={!canPick} title={t('serialSelect.logValueTitle')} testId="serial-menu-log-value">
         {t('serialSelect.logValue')}
       </MenuItem>
+      {onValuesIn && (
+        <MenuItem onSelect={run(onValuesIn)} disabled={!hasSelection} title={t('serialValues.menuTitle')} testId="serial-menu-values-in">
+          {t('serialValues.menu')}
+        </MenuItem>
+      )}
       <MenuSeparator />
       <MenuItem onSelect={run(onSelectAll)} keys="Ctrl+A" testId="serial-menu-select-all">
         {t('serialSelect.selectAll')}

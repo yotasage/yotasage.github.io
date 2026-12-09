@@ -28,6 +28,8 @@ interface TerminalProps {
   onCopy: (mode?: CopyMode) => void;
   /** S5c1, D142: "Log this value" on a value the selection picks (S5c2's logger editor receives it). */
   onLogValue?: (pick: ValuePick) => void;
+  /** S5c3, D26: "Values in these lines" over the selected lines (the newest 200 the page holds). */
+  onValuesIn?: (source: string, lines: string[]) => unknown;
 }
 
 /**
@@ -35,7 +37,7 @@ interface TerminalProps {
  * pill, the Frozen badge and the empty note. The view itself is outside React: React only hands it the source and the
  * settings; batches call `view.schedule()` (SerialTool.tsx).
  */
-export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, start, frozen, onFrozen, viewRef, onCopy, onLogValue }: TerminalProps) {
+export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onValuesIn }: TerminalProps) {
   const vp = useRef<HTMLDivElement | null>(null);
   const sc = useRef<HTMLDivElement | null>(null);
   const ly = useRef<HTMLDivElement | null>(null);
@@ -110,6 +112,14 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
     v.logged = p;
     logRef.current?.(p);
   }, [viewRef]);
+  /** S5c3: the selected lines' texts for "Values in these lines". */
+  const valuesIn = useCallback(() => {
+    const c = viewRef.current?.copySpec('none');
+    if (!c || !onValuesIn) return;
+    const lines: string[] = [];
+    for (let n = c.range.eLine; n >= c.range.sLine && lines.length < 200; n--) if (c.m.has(n)) lines.unshift(c.m.text(n));
+    onValuesIn(c.m.id, lines);
+  }, [onValuesIn, viewRef]);
   const closeMenu = useCallback((focus: boolean) => {
     setMenu(null);
     if (focus) sc.current?.focus({ preventScroll: true });
@@ -196,6 +206,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
         onCopy={(m) => onCopy(m)}
         onSelectAll={() => viewRef.current?.selectAll()}
         onLogValue={logValue}
+        onValuesIn={onValuesIn ? valuesIn : undefined}
         onClose={closeMenu}
       />
     </div>

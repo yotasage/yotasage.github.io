@@ -18,6 +18,7 @@ function whatText(t: TFunc, w: Wait): string {
   if (w.what.kind === 'trial') return t('serialLoggers.wait.trial');
   if (w.what.kind === 'history') return t('serialLoggers.wait.history');
   if (w.what.kind === 'copy') return t('serialSelect.wait.copy');
+  if (w.what.kind === 'values') return t('serialValues.wait.suggest');
   return t('serial.wait.engine');
 }
 

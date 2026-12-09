@@ -15,8 +15,9 @@ import { runSelect } from './ui-select.mjs';
 import { runSend } from './ui-send.mjs';
 import { runStart } from './ui-start.mjs';
 import { runTerminal } from './ui-terminal.mjs';
+import { runValues } from './ui-values.mjs';
 
-const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers };
+const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues };
 const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */

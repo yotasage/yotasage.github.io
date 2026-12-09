@@ -7,6 +7,7 @@ import type { TimeForm } from './view/time';
 import { MACROS_KEY } from './page/macros';
 import { PROFILES_KEY, readProfiles, writeProfiles, type PortProfile } from './profiles';
 import { LOGGERS_KEY, readLoggers, writeLoggers, type LoggersSettings } from './page/loggers';
+import type { TileSpec } from './page/tiles';
 import {
   DEFAULT_SEND, parseSend, readMacroSettings, SEND_KEY, writeMacroSettings,
   type FilterSettings, type MacroSettings, type RulesSettings, type SendSettings,
@@ -92,7 +93,23 @@ export interface Settings {
   ports: PortsSettings;
   /** S5c2: the loggers (`serial.loggers`, D150–D158): one entry per logger with its port, spec, on/off and colour. */
   loggers: LoggersSettings;
+  /** S5c3: the values strip (`serial.tiles`, D165–D170; the page hands in page/tilesCodec.ts) and keep awake (`serial.awake`, D11, D171). */
+  tiles: TilesSettings;
+  awake: AwakeSettings;
 }
+
+/** S5c3's values strip: the tiles in order (tiles.ts `checkTiles`) and whether the strip is folded to one line of chips. */
+export interface TilesSettings {
+  list: TileSpec[];
+  collapsed: boolean;
+}
+
+/** S5c3: keep the screen awake while a logger runs (D11, D171; on unless turned off). */
+export interface AwakeSettings {
+  on: boolean;
+}
+
+export const AWAKE_KEY = 'serial.awake';
 
 /** S5a2's part: the checked profile list, newest first (profiles.ts). */
 export interface PortsSettings {
@@ -102,7 +119,7 @@ export interface PortsSettings {
 /** The parts' defaults before the page reads its storage (the server render, a fresh hub). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   view: DEFAULT_VIEW, send: DEFAULT_SEND, rules: { list: [] }, macros: { sets: {} }, filters: { by: {} },
-  ports: { list: [] }, loggers: { list: [] },
+  ports: { list: [] }, loggers: { list: [] }, tiles: { list: [], collapsed: false }, awake: { on: true },
 });
 
 /** A kept part: its storage key, its checked reader and its written form. */
@@ -122,6 +139,7 @@ const KEPT: PartCodecs = {
   macros: { key: MACROS_KEY, read: readMacroSettings, write: writeMacroSettings },
   ports: { key: PROFILES_KEY, read: (raw) => ({ list: readProfiles(raw) }), write: (v) => writeProfiles(v.list) },
   loggers: { key: LOGGERS_KEY, read: (raw) => ({ list: readLoggers(raw) }), write: (v) => writeLoggers(v.list) },
+  awake: { key: AWAKE_KEY, read: (raw) => ({ on: raw !== 'off' }), write: (v) => (v.on ? 'on' : 'off') },
 };
 
 export type SettingsPart = keyof Settings;
@@ -165,6 +183,7 @@ export class SettingsHub {
       view: parseView(read(VIEW_KEY)), send: parseSend(read(SEND_KEY)), rules: k.rules ? k.rules.read(read(k.rules.key)) : { list: [] },
       macros: readMacroSettings(read(MACROS_KEY)), filters: { by: {} },
       ports: { list: readProfiles(read(PROFILES_KEY)) }, loggers: { list: readLoggers(read(LOGGERS_KEY)) },
+      tiles: k.tiles ? k.tiles.read(read(k.tiles.key)) : { list: [], collapsed: false }, awake: { on: read(AWAKE_KEY) !== 'off' },
     };
   }
 

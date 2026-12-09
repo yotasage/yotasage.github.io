@@ -1,0 +1,273 @@
+/* The serial monitor's values (S5c3, design.md "Values strip"): the strip above the terminal with one tile per pinned
+   capture or counter (the value in large type, its unit, a sparkline, min/max/mean of the window and the age), the
+   "Values in these lines" offer, the pins in the logger editor and the keep-awake chip. Tiles sit in one row that
+   scrolls sideways at any width (390 px included), so the strip never pushes the layout. Only --pl-* and --se-*
+   tokens (D81); a tile's own colour (its logger's) comes inline as --se-tile-c. */
+
+.strip {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 0;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  padding: 4px var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.offer b {
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  padding: 4px var(--pl-space-1);
+}
+
+.fold,
+.add {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 2px 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / 1.3 var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fold:hover,
+.add:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.tiles {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 2px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.tiles > li {
+  flex: 0 0 auto;
+  display: flex;
+}
+
+.tile {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'label spark'
+    'value spark'
+    'stats stats'
+    'age age';
+  column-gap: var(--pl-space-2);
+  align-items: center;
+  min-width: 132px;
+  max-width: 260px;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--pl-line);
+  border-left: 3px solid var(--se-tile-c, var(--pl-accent));
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background: var(--pl-well-hover);
+}
+
+.tile[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+  border-left-color: var(--se-tile-c, var(--pl-accent));
+  box-shadow: 0 0 0 1px var(--pl-accent);
+}
+
+.tile:focus-visible,
+.fold:focus-visible,
+.add:focus-visible,
+.pin:focus-visible,
+.awake:focus-visible,
+.offer button:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.label {
+  grid-area: label;
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.val {
+  grid-area: value;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.val b {
+  font: 600 22px / 26px var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--pl-ink-2);
+  font: 500 var(--pl-text-s) / 1 var(--pl-font);
+}
+
+.spark {
+  grid-area: spark;
+  width: 80px;
+  height: 24px;
+  overflow: visible;
+}
+
+.spark path {
+  fill: none;
+  stroke: var(--se-tile-c, var(--pl-accent));
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.stats {
+  grid-area: stats;
+  display: flex;
+  gap: 8px;
+  color: var(--pl-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stats i {
+  color: var(--pl-ink-3);
+  font-style: normal;
+}
+
+.age {
+  grid-area: age;
+  overflow: hidden;
+  color: var(--pl-ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.age:empty {
+  display: none;
+}
+
+.tile[data-stale] .val b,
+.tile[data-stale] .spark {
+  opacity: 0.55;
+}
+
+.tile[data-stale] .age {
+  color: var(--pl-warn);
+}
+
+.tile[data-state='none'] .val b {
+  color: var(--pl-ink-3);
+}
+
+/* Folded: one line of chips (label and value). */
+.strip[data-collapsed] .tile {
+  grid-template-columns: auto auto;
+  grid-template-areas: 'label value';
+  min-width: 0;
+  padding: 1px 8px 1px 8px;
+}
+
+.strip[data-collapsed] .val b {
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+}
+
+/* The editor's pin beside a capture column's unit. */
+.pin {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink-3);
+  cursor: pointer;
+}
+
+.pin[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent-ink);
+}
+
+/* The status line's keep-awake chip (D11). */
+.awake {
+  padding: 0 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.awake[data-state='held'] {
+  border-color: var(--pl-good);
+  color: var(--pl-ink);
+}
+
+.awake[data-state='off'],
+.awake[data-state='none'],
+.awake[data-state='refused'] {
+  border-style: dashed;
+}
+
+.awake:hover {
+  background: var(--pl-well-hover);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -34,7 +34,21 @@ export interface ValueTileSpec {
   si: boolean | null;
   /** Stale after this many ms without a match, or null for 3 × the median interval. */
   staleMs: number | null;
+  /** S5c3 (D168): the window of min, max, mean and the sparkline, ms (one of WINDOWS; absent: WINDOW_MS). */
+  windowMs?: number;
+  /** S5c3 (D168): the statistics the tile leaves out (absent: it shows them all). */
+  hide?: TileStat[];
 }
+
+/** What a value tile can show besides its value (D168). */
+export type TileStat = 'min' | 'max' | 'mean' | 'spark';
+export const TILE_STATS: readonly TileStat[] = ['min', 'max', 'mean', 'spark'];
+/** The windows the Inspector offers, ms (D168). */
+export const WINDOWS: readonly number[] = [10_000, 60_000, 600_000, 3_600_000];
+/** A tile's window, ms. */
+export const windowOf = (t: ValueTileSpec): number => t.windowMs ?? WINDOW_MS;
+/** The values a tile's window takes when fewer came in its time: the default's last 100, else only its time. */
+export const countOf = (t: ValueTileSpec): number => (t.windowMs === undefined ? WINDOW_COUNT : 1);
 
 export interface CounterTileSpec {
   kind: 'counter';
@@ -108,7 +122,7 @@ export function checkTile(x: unknown): TileSpec | null {
   if (!logger || !column) return null;
   const d = o.decimals;
   const stale = o.staleMs;
-  return {
+  const t: ValueTileSpec = {
     kind: 'value',
     id: o.id,
     logger,
@@ -119,6 +133,12 @@ export function checkTile(x: unknown): TileSpec | null {
     si: typeof o.si === 'boolean' ? o.si : null,
     staleMs: typeof stale === 'number' && Number.isFinite(stale) && stale >= 100 ? Math.min(stale, 86_400_000) : null,
   };
+  if (typeof o.windowMs === 'number' && WINDOWS.includes(o.windowMs) && o.windowMs !== WINDOW_MS) t.windowMs = o.windowMs;
+  if (Array.isArray(o.hide)) {
+    const hide = TILE_STATS.filter((x) => (o.hide as unknown[]).includes(x));
+    if (hide.length) t.hide = hide;
+  }
+  return t;
 }
 
 export function checkTiles(x: unknown): TileSpec[] {
@@ -403,7 +423,7 @@ export function tileView(spec: ValueTileSpec, track: ValueTrack | undefined, sta
   const value = formatValue(raw, f);
   if (!value) return { ...base, state: 'text', value: null, raw, age, stale: age > limit };
   const places = textPlaces(raw);
-  const w = windowStats(track, c, now);
+  const w = windowStats(track, c, now, windowOf(spec), countOf(spec));
   const fmt = (v: number) => (v === v ? (formatValue(v, f, places)?.text ?? '') : '');
   return { ...base, state: 'number', value, raw, age, stale: age > limit, window: w, minText: fmt(w.min), maxText: fmt(w.max), meanText: fmt(w.mean) };
 }

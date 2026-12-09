@@ -65,6 +65,8 @@ export interface Draft {
   isNew: boolean;
   /** The saved entry's JSON (for "changed"), '' for a new one. */
   base: string;
+  /** S5c3 (D166): capture columns this new logger pins to the values strip when it is saved. */
+  pin?: string[];
 }
 
 /** Live data of the panel, outside React's tree (a batch can bring logger counters every frame). */
@@ -281,8 +283,8 @@ export function useLoggers(d: LoggersDeps) {
   const setColour = useCallback((id: string, hex: string) => put(id, { colour: hex.toLowerCase() }, tRef.current('serialLoggers.undo.colour', { name: nameOf(id) })), [put]);
 
   // --- the editor -------------------------------------------------------------------------------------------------------
-  const openDraft = useCallback((entry: LoggerEntry, isNew: boolean) => {
-    setDraftState({ entry, isNew, base: isNew ? '' : JSON.stringify(entry) });
+  const openDraft = useCallback((entry: LoggerEntry, isNew: boolean, pin?: string[]) => {
+    setDraftState({ entry, isNew, base: isNew ? '' : JSON.stringify(entry), ...(pin ? { pin } : {}) });
     setPreview({ kind: 'idle' });
     openInspector();
     // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
@@ -302,6 +304,9 @@ export function useLoggers(d: LoggersDeps) {
   const setDraft = useCallback((fn: (e: LoggerEntry) => LoggerEntry) => {
     setDraftState((dr) => (dr ? { ...dr, entry: fn(dr.entry) } : dr));
   }, []);
+  // S5c3: the values strip's pins of a new logger (the editor's pin buttons) and who adds them when it is saved (D166)
+  const setPins = useCallback((pin: string[]) => setDraftState((dr) => (dr ? { ...dr, pin } : dr)), []);
+  const pinned = useRef<((e: LoggerEntry, columns: readonly string[]) => void) | null>(null);
 
   // An undo or redo that changes the entry under an unchanged draft shows the entry as it now is; a deleted one closes.
   useEffect(() => {
@@ -399,6 +404,7 @@ export function useLoggers(d: LoggersDeps) {
     if (draft.isNew) {
       const entry = { ...e, id: newLoggerId(all), on: startIt };
       commit([...all, entry], tRef.current(startIt ? 'serialLoggers.undo.addStart' : 'serialLoggers.undo.add', { name }));
+      if (draft.pin?.length) pinned.current?.(entry, draft.pin); // S5c3: its tiles join this undo entry (D166)
       setDraftState({ entry, isNew: false, base: JSON.stringify(entry) });
     } else {
       const saved = { ...e, on: all.find((x) => x.id === e.id)?.on ?? e.on };
@@ -425,7 +431,7 @@ export function useLoggers(d: LoggersDeps) {
       return false;
     }
     const all = listRef.current;
-    openDraft(suggestedEntry(all, s, port, nextColour(all, PALETTE)), true);
+    openDraft(suggestedEntry(all, s, port, nextColour(all, PALETTE)), true, [s.name]);
     return true;
   }, [openDraft, portOf, say]);
 
@@ -465,7 +471,8 @@ export function useLoggers(d: LoggersDeps) {
   const api = useMemo(() => ({
     list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour,
     logValue, record, addSpec, sourceFor, placedKey: (id: string) => placed.current.get(id)?.key ?? null,
-  }), [list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, addSpec, sourceFor]);
+    pinned, setPins,
+  }), [setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, addSpec, sourceFor]);
 
   // The harness's handle (S5c1's terminal sends picks through onLogValue; until then the harness calls logValue here).
   const apiRef = useRef(api);

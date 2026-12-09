@@ -102,6 +102,9 @@ const HL = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight
 const PARTIAL_KEY = 'o';
 const OVERSCAN = 4;
 
+/** How long after a resize the scroller's own scroll events keep a following view at the end (S5c3). */
+const RESIZE_GRACE_MS = 300;
+
 export class TerminalView {
   private src: SrcState | null = null;
   private readonly states = new Map<string, SrcState>();
@@ -129,6 +132,8 @@ export class TerminalView {
   private touchPan = false;
   /** The scroller's position as the view last wrote or saw it. */
   private wrote = -1;
+  /** S5c3: when the scroller last changed size while the view followed (the scroll events a resize brings follow on). */
+  private resizedAt = -Infinity;
   private drag: { x: number; y: number; raf: number } | null = null;
   private readonly ro: ResizeObserver;
   private readonly mc: MessageChannel | null = null;
@@ -833,6 +838,7 @@ export class TerminalView {
   private resize(): void {
     const h = this.p.scroller.clientHeight;
     const dpr = devicePixelRatio || 1;
+    if (this.src?.win.following && !this.src.win.frozen) this.resizedAt = performance.now();
     for (const st of this.states.values()) st.win.resize(h, this.rowH, dpr);
     this.prevFrom = -1;
     this.invalidate();
@@ -872,6 +878,14 @@ export class TerminalView {
     // be taken back to it, and while following that is the end (S5c1).
     if (Math.abs(top - this.wrote) < 1) return;
     this.wrote = top;
+    // the scroll the browser makes for a size change comes before the ResizeObserver's call: take the size first
+    if (st && Math.abs(this.p.scroller.clientHeight - st.win.viewport) >= 1) this.resize();
+    // S5c3: a scroll the browser makes as the scroller changes size (the values strip, a bar or the window) is not
+    // the visitor leaving the end: a view that followed goes on following (else the fire hose stops on screen)
+    if (st && performance.now() - this.resizedAt < RESIZE_GRACE_MS) {
+      if (st.win.follow()) this.invalidate();
+      return;
+    }
     if (st && st.win.onScroll(top, this.touchPan)) this.invalidate();
   };
 

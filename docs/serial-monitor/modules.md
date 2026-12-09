@@ -236,6 +236,15 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 - S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts`. Harness: `ui-select.mjs` (area select).
 - S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts`. lib: `page/loggers.ts` (`LoggerEntry`, `readLoggers`/`writeLoggers` for `serial.loggers`, `suggestedEntry`, `recordEntry`, `planLoggers`, `cleanSpec`, `uniqueName`), `page/loggerPreview.ts` (`previewLogger`, `specPatterns`, `csvSample`); tests `page/loggers.test.ts`, `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
+- S5c3, values (and `terminalView.ts`'s follow through a resize, D176): `useValues.ts` (the tiles part with undo, pins and their join to a logger's save, the offer and
+  "Values in these lines", keep awake, the Web Lock and the leave warning, `window.__serialValues`; D165–D175);
+  `tileBoard.ts` (`TileBoard`: values events → `TileStats`, paints at 4 Hz outside React, `view(id)` for the harness);
+  `ValuesStrip.tsx` (the strip, the offer, `TilePin`, `AwakeChip`); `TileInspector.tsx` (Inspector › Tile);
+  `styles/SerialValues.module.css`; `lib/ui/i18n/serialValues.ts`. lib: `page/values.ts` (`valuesSpec`, `valuesEntry`,
+  `pinsFor`, `pinOf`, `renamedTiles`, `hasValuesLogger`, `activeLoggers`, `moved`), `page/tilesCodec.ts`
+  (`TILES_CODEC` for `serial.tiles`); `tiles.ts` gains `windowMs`, `hide`, `WINDOWS`, `TILE_STATS`, `windowOf`,
+  `countOf`; `undo.ts` gains `UndoHistory.join`; `settings.ts` gains the parts `tiles` and `awake`; test
+  `page/values.test.ts`. Harness `ui-values.mjs` (area `values`).
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

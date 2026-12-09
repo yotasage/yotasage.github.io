@@ -68,6 +68,30 @@ export class UndoHistory {
     return e.label;
   }
 
+  /**
+   * S5c3 (D166): a change made together with the last entry (the tiles a logger's capture pins as the logger is saved)
+   * becomes part of it: undone before it, redone after it. With no entry it is one of its own, labelled `label`.
+   * Ignored while an undo or redo runs.
+   */
+  join(change: { undo(): void; redo(): void }, label = ''): void {
+    if (this.applying) return;
+    const top = this.done[this.done.length - 1];
+    if (!top) {
+      this.push({ label, undo: () => change.undo(), redo: () => change.redo() });
+      return;
+    }
+    const u = top.undo, r = top.redo;
+    top.undo = () => {
+      change.undo();
+      u();
+    };
+    top.redo = () => {
+      r();
+      change.redo();
+    };
+    this.emit();
+  }
+
   /** Ends the joining of the last entry (a blur, Enter): the next change is an entry of its own. */
   seal(): void {
     const top = this.done[this.done.length - 1];

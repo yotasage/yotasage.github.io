@@ -132,7 +132,7 @@ function PreviewView({ t, p, format }: { t: TFunc; p: PreviewState; format: LogF
   );
 }
 
-export default function LoggerEditor({ t, lo, open, onOpen }: { t: TFunc; lo: Loggers; open: boolean; onOpen: (open: boolean) => void }) {
+export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; lo: Loggers; open: boolean; onOpen: (open: boolean) => void; pin?: (column: string) => ReactNode }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const draft = lo.draft;
   if (!draft) return null;
@@ -249,6 +249,7 @@ export default function LoggerEditor({ t, lo, open, onOpen }: { t: TFunc; lo: Lo
               names.map((n) => (
                 <Field key={n} label={t('serialLoggers.ed.column', { name: n })}>
                   <input type="text" value={units[n] ?? ''} maxLength={16} placeholder={t('serialLoggers.ed.unit')} onChange={(ev) => set((x) => withPattern(x, capPattern, { ...unitsOf(x), [n]: ev.target.value.trim() }))} data-testid="serial-le-unit" />
+                  {pin?.(n) /* S5c3: the column's pin to the values strip */}
                 </Field>
               ))
             )}

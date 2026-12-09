@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { TimeFormatter } from '../../lib/serial/view/time';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -18,6 +18,8 @@ interface StatusProps {
   frozen: boolean;
   /** S5a2: the port chip opens the Inspector's port section (design.md "One home per control"). */
   onPort?: () => void;
+  /** S5c3: the keep-awake chip while a logger runs (D11). */
+  extra?: ReactNode;
 }
 
 interface Snap {
@@ -38,7 +40,7 @@ const EOL: Record<string, string> = { '\r\n': 'CRLF', '\n': 'LF', '\r': 'CR', cr
  * running wait, and the engine's state (on the page when no worker could be made; Restart when it stalls, D65). It
  * reads the mirror twice a second, never per batch.
  */
-export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort }: StatusProps) {
+export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra }: StatusProps) {
   const [snap, setSnap] = useState<Snap | null>(null);
   const samples = useRef<{ end: number; at: number }[]>([]);
   useEffect(() => {
@@ -103,6 +105,7 @@ export default function SerialStatusLine({ t, entry, mirror, engine, stalled, on
       </span>
       <SerialWait t={t} />
       <span className={s.statusRight}>
+        {extra}
         {stalled && (
           <>
             <span className={s.message} data-kind="error">{t('serial.status.stalled')}</span>

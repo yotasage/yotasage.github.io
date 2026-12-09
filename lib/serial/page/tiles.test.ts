@@ -195,3 +195,20 @@ test('tiles: from the examples and kept', () => {
     { kind: 'value', id: 'z', logger: 'l', column: 'c', label: '', unit: '', decimals: null, si: null, staleMs: null },
   ]);
 });
+
+test('tiles: a chosen window and the statistics left out (S5c3, D168)', () => {
+  const spec: ValueTileSpec = { kind: 'value', id: 't1', logger: 'l', column: 'v', label: '', unit: '', decimals: null, si: null, staleMs: null };
+  const tr = new ValueTrack();
+  for (let i = 0; i < 30; i++) tr.push(i * 1000, ['v'], [String(i)], [i]);
+  // the default: the last minute, or the last 100 values when fewer came in it (here all 30)
+  assert.equal(tileView(spec, tr, null, 29_000).minText, '0');
+  // 10 s: only its time, (19 … 29], not the last 100 values
+  const ten = tileView({ ...spec, windowMs: 10_000 }, tr, null, 29_000);
+  assert.equal(ten.minText, '19');
+  assert.equal(ten.maxText, '29');
+  assert.equal(ten.window.n, 11);
+  const kept = checkTiles([{ ...spec, windowMs: 10_000, hide: ['mean', 'spark', 'bogus'] }, { ...spec, id: 't2', windowMs: 1234, hide: 'min' }, { ...spec, id: 't3', windowMs: 60_000, hide: [] }]);
+  assert.deepEqual(kept[0], { ...spec, windowMs: 10_000, hide: ['mean', 'spark'] });
+  assert.deepEqual(kept[1], { ...spec, id: 't2' });
+  assert.deepEqual(kept[2], { ...spec, id: 't3' });
+});

@@ -31,6 +31,10 @@ import LoggerEditor from './LoggerEditor';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
 import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
+import { TILES_CODEC } from '../../lib/serial/page/tilesCodec';
+import TileInspector from './TileInspector';
+import { useValues } from './useValues';
+import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 type DevicesModule = typeof import('../../lib/serial/devices');
@@ -73,8 +77,8 @@ function frameInterval(): Promise<number> {
  * React (terminalView.ts); batches only schedule its next frame.
  */
 export default function SerialTool() {
-  const { t } = useI18n();
-  const [hub] = useState(() => new SettingsHub(typeof window === 'undefined' ? null : safeStorage(), { rules: RULES_CODEC }));
+  const { t, locale } = useI18n();
+  const [hub] = useState(() => new SettingsHub(typeof window === 'undefined' ? null : safeStorage(), { rules: RULES_CODEC, tiles: TILES_CODEC }));
   const settings = useSyncExternalStore(hub.subscribe, hub.get, () => SERVER_SETTINGS);
   const view = settings.view;
   const L = useSerialLayout();
@@ -301,6 +305,7 @@ export default function SerialTool() {
   rdRef.current = rd;
   const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openRight });
   loRef.current = lo;
+  const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openRight });
   const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
 
@@ -330,6 +335,7 @@ export default function SerialTool() {
       left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
       stage={
         <>
+          <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} />
           <FindBar rd={rd} />
           <FilterBar rd={rd} />
           <Terminal
@@ -347,6 +353,7 @@ export default function SerialTool() {
             viewRef={viewRef}
             onCopy={onCopy}
             onLogValue={onLogValue}
+            onValuesIn={values.valuesIn}
           />
           {entry && <SendBar rd={rd} open={isOpen} />}
           {entry && <MacroRow rd={rd} open={isOpen} />}
@@ -361,8 +368,8 @@ export default function SerialTool() {
           )}
         </>
       }
-      right={lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} />}
+      right={values.selected ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} extra={<AwakeChip t={t} v={values} />} />}
     />
   );
 }
