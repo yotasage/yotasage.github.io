@@ -33,6 +33,13 @@ cron is cancelled: set your own (`7,37 * * * *`) when you brief the next step.
   P6a's sheet faults, with a check that no legend covers data and every note lies inside the figure) and **P6b-2**
   (drawn formats at a preset); milestones-4.md and plan.md updated. FFT's coordinator moves from -28 back to
   `yotasage-github-io-49` once FFT's U7g is done (the owner's word); its agreements are in docs/fft/coordinator.md.
+- **With FFT (-49), 2026-12-09:** INL also imports types only from `lib/plotter/types.ts` (`MarkerShape`, `LineStyle`,
+  `PlotAnnotation`, `TraceInfo`): part of the import list; FFT asks before changing their shape. FFT's U7h-1 changes
+  `lib/dsp/` (not on inl-dnl-2; INL imports none of it). FFT's U8c adds an optional `leaderDash?: boolean` to
+  `PlotMarker`/`SceneMarker`, read by displayOverlay.ts, tikz.ts and scene/matplotlib.ts (absent = today's look);
+  INL uses none of those, and P7's leader flip stays in lib/inl/plot/annotate.ts.
+- P6b-1 `65047b4b`, P6b-2 `3bdf9d2a` (backlog BL455–BL460; inl-dnl's backlog continues in docs/backlog/inl-dnl-2.md);
+  modules.md split (`modules-export.md`); P6c split into P6c-1 (B-JS room, ≤ 116.3 kB) and P6c-2 (the dialog).
 
 **2026-12-09, night: the owner tested phases 5 and 6** and asked for R18–R22 (plan.md: theory as a header tab,
 contrast of the panel toggles and the headline figures, drag zoom as the plotter's, a trace inspector with free
