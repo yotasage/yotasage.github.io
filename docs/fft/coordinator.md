@@ -86,6 +86,16 @@ owner paused `inl-dnl` at L11a; that session messages this one before it touches
   (b32e50b). Tell it about any change to their signatures.
 - **BL300** (the shared readers misread space-separated decimal commas) is confirmed by both; `lib/waveforms/` is
   unchanged on both branches; the FFT opener works around it.
+- **The plotter's side panels in every studio tool** (2026-12-10, INL's W0 `6f7f9edd` on `inl-dnl-2`,
+  docs/inl-dnl/notes-W0.md): fft said yes to the seam D63 (`Section` in components/Plotter/inspector/Field.tsx takes an
+  optional `title`, `testId` and a `string` id; a new `inspector/Frame.tsx` that Inspector.tsx renders through; the
+  plotter's DOM, words and test ids unchanged), made on `inl-dnl-2` in its W4a; fft has not changed those files since
+  `b2d0858` (only `useShellLayout.ts` and `lib/plotter/types.ts`). The layout D57–D64 is fft's target too, adopted in a
+  step of its own after the merge: left Data and Traces tabs, right **Results · Inspector** tabs with Results first
+  (this answers where the FFT's Results rail goes), the view tools in one fixed toolbar group (PlotViewBar's Zoom to
+  tone and band disabled, never hidden, on views without a frequency axis), the bottom dock and the view tabs as they
+  are. The plotter bug BL462 (undoing "Remove file" brings back the traces but not the file) stays on INL's side. INL's
+  coordinator from 2026-12-10 is `yotasage-github-io-9b`.
 
 ## Open with the owner
 
@@ -323,3 +333,15 @@ Briefs now say "only the touched areas while working, the whole run once at the 
 **INL & DNL (`-77`):** phase 7 finished (`a44cf793`); phase 8 (R23–R26, the plotter's panels) starting with W0. INL
 imports types `MarkerShape`, `LineStyle`, `PlotAnnotation`, `TraceInfo` from `lib/plotter/types.ts` (ask before a shape
 change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height placeholder) stays with INL.
+
+## Since the seventh handover (coordinator `yotasage-github-io-28`)
+
+- 2026-12-10: the owner's `next dev` on 3032 started again; watchdog `13,43 * * * *`. X1's research `cfa2db35`
+  ([notes-X1-research.md](notes-X1-research.md)) splits X1 into **X1a** (recent-files store with the file kept as a
+  Blob in IndexedDB v2, thumbnails, raw-sample options; engine), **X1b-1** (the start screen and recent files on the
+  page, the example generators off the first load, the harness's `openArea` start option), **X1b-2** (drop anywhere,
+  paste, Ctrl+O and Ctrl+V), **X1c** (error cards, raw samples, pick the missing file) and **X1d** (B-OPEN-WAV, the
+  Auto probe on fewer Welch segments, measured after X1b-1). Its three owner questions are taken with their defaults
+  (memory rule: decide, record, continue; the owner may still change them): a first visit shows the start screen with
+  the 12-bit example's card first; recent files keep the file's bytes in this browser (12 files, 256 MiB, Remove and
+  Clear all); the probe on fewer segments if the accuracy table stays green (a D-number in X1d).
