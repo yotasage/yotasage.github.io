@@ -28,6 +28,11 @@ cron is cancelled: set your own (`7,37 * * * *`) when you brief the next step.
   and asks before changing any; INL asks before changing anything shared. INL does not use displayPlot.ts,
   ItemTextEditor, `annotationItems`, scene/matplotlib.ts or tikz.ts (FFT changed or will change those). BL450: the
   plotter's own toolbar `.on` contrast fault is left for BL309. Next free backlog id BL455.
+- **Taken over by `yotasage-github-io-77`** (2026-12-09, evening): state confirmed at `463918ad`, dev server on 3000
+  up, watchdog `7,37 * * * *` set, -9b and -28 told. P6b split into **P6b-1** (Python for the other 16 charts and
+  P6a's sheet faults, with a check that no legend covers data and every note lies inside the figure) and **P6b-2**
+  (drawn formats at a preset); milestones-4.md and plan.md updated. FFT's coordinator moves from -28 back to
+  `yotasage-github-io-49` once FFT's U7g is done (the owner's word); its agreements are in docs/fft/coordinator.md.
 
 **2026-12-09, night: the owner tested phases 5 and 6** and asked for R18–R22 (plan.md: theory as a header tab,
 contrast of the panel toggles and the headline figures, drag zoom as the plotter's, a trace inspector with free

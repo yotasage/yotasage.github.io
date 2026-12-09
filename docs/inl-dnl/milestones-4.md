@@ -127,16 +127,30 @@ views applied (colour, width, dash, marker, alpha, limits checked in the JSON); 
 stays text; the CSV form reads back equal; `npm test`, `npm run typecheck`, `npm run check:repo` and the harness
 `npm run check` pass; one contact sheet of matplotlib's PNGs beside the site's PNGs looked at.
 
-### P6b Python for the other charts; drawn formats at a preset (engine; about 120k tokens; D54, D55)
+### P6b Python for the other charts; drawn formats at a preset (engine; D54, D55)
+Split by the coordinator (2026-12-09) into P6b-1 and P6b-2: the two halves share no code, and P6a's faults on its
+contact sheet add work to the Python half.
+
+### P6b-1 Python for the other charts, and P6a's faults (engine; about 110k tokens; D55)
 `pyspec/compare.ts` (runs with the map, up/down, logs, pair, drift), `pyspec/more.ts` (noise, bits, averaging, drift
-model, auxiliary), `pyspec/sweep.ts` (the drawn envelope of the view, its readings as CSV up to 200 000);
+model, auxiliary), `pyspec/sweep.ts` (the drawn envelope of the view, its readings as CSV up to 200 000), on P6a's
+`SeriesSink` pattern. Fixes of what P6a's contact sheet showed: the Default's text too small to read (check the sheet
+was made after P6a's change of the Default's scale), at IEEE one column the legend covering data on busy charts (INL
+with polynomials, DNL with carries, the histogram, the ADC transitions), the note boxes of the styled ADC cases drawn
+outside the axes, and long legend names pushing into the plot.
+**Done when** check-py covers all 29 golden cases at Default and IEEE one column as P6a's bar (artists equal to the
+spec at 1e-12, the spec's arrays equal to the input's fields, sizes, looks, limits, hidden traces absent); the check
+JSON gives each legend's and note's box in figure pixels, and in every case no legend box covers a data point or line
+vertex and every note box lies inside the figure; a contact sheet of all 29 kinds at both presets is looked at; `npm
+test`, typecheck, check:repo and `npm run check` pass.
+
+### P6b-2 Drawn formats at a preset (engine; about 90k tokens; D54)
 `lib/inl/export/figures.ts`: a figure built at an `ExportSetup`'s layout (`ptPerUnit = textPt / 10`, figure units,
 lines scaled so the widest trace is the preset's, STIX Two Text or CMU Serif, PNG at the DPI capped at 8192 px), the
 Default preset giving today's files exactly; `components/Inl/figureRegistry.ts` builders take a size.
-**Done when** check-py covers all 29 golden cases at Default and IEEE one column as P6a's bar; an IEEE one-column PDF
-of each kind is 252 × 180 pt with its ticks at 8 pt (read back from the file) and the Default's PDF, SVG and PNG equal
-today's byte for byte; every kind at IEEE one column is looked at on a contact sheet and what overlaps is fixed or put
-in the backlog; `npm test`, typecheck, check:repo and `npm run check` pass.
+**Done when** an IEEE one-column PDF of each kind is 252 × 180 pt with its ticks at 8 pt (read back from the file) and
+the Default's PDF, SVG and PNG equal today's byte for byte; every kind at IEEE one column is looked at on a contact
+sheet and what overlaps is fixed or put in the backlog; `npm test`, typecheck, check:repo and `npm run check` pass.
 
 ### P6c The export dialog (page; about 140k tokens; D54)
 `components/Inl/FigureExport.tsx` (lazy part `figExport`): "Figure for publication…" from each chart's export button
