@@ -8,6 +8,8 @@ import { metricText, overlapWords, type Words } from './resultsWords';
 
 /** The rail's headline rows (components/Fft/ResultsList.tsx reads the same list). */
 export const HEADLINE_METRICS = ['M-SNR', 'M-SNDR', 'M-ENOB', 'M-SFDR', 'M-THD', 'M-FUND'] as const;
+/** U7g: the rail's heading, also read by the text alternative: a two-tone record's f₂, IMD3 / IMD2 and OIP3 / IIP3 follow f₁. */
+export const HEAD_IDS: readonly string[] = [...HEADLINE_METRICS, 'M-FUND2', 'M-IMD', 'M-IP3'];
 
 /** At most this many harmonics are read out; the rest are counted. */
 export const SUMMARY_HARMONICS = 9;
@@ -22,7 +24,7 @@ export function plotSummaryParts(r: AnalysisResult, t: Words, title: string, key
     out.push(t('fft.a11y.tone', { f: fmtSi(tone.freqHz, 'Hz', 7), level }));
   } else out.push(t('fft.a11y.noTone'));
   const byId = new Map(r.metrics.map((m) => [m.id, m]));
-  const figs = HEADLINE_METRICS.flatMap((id) => {
+  const figs = HEAD_IDS.flatMap((id) => {
     const m = byId.get(id);
     if (!m) return [];
     const w = metricText(m, t);
@@ -30,7 +32,8 @@ export function plotSummaryParts(r: AnalysisResult, t: Words, title: string, key
     return [`${w.label} ${value}`];
   });
   if (figs.length) out.push(t('fft.a11y.figures', { list: figs.join('; ') }));
-  const hs = r.harmonics.filter((h) => h.order >= 2);
+  // U7g (BL324): a two-tone record's harmonics of one tone are no figure (its IMD rows are above).
+  const hs = r.setup.twoToneMode && r.secondTone ? [] : r.harmonics.filter((h) => h.order >= 2);
   if (hs.length) {
     const said = hs.slice(0, SUMMARY_HARMONICS).map((h) => {
       const level = `${h.underNoise ? '≤ ' : ''}${fmtDb(h.dbc, 2, 'dBc')}`;

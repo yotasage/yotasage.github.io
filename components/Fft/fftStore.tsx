@@ -2,7 +2,7 @@
 // a slice (a component re-renders only when its slice changes), the undo labels worded, the Undo and Redo buttons and
 // the open state of a panel kept in the store's ui.
 import { createContext, useCallback, useContext, useEffect, useRef, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
-import { fmtNumber, fmtParams, fmtSi, windowShortName } from '../../lib/fft/format';
+import { fmtBandLabel, fmtNumber, fmtParams, fmtSi, windowShortName } from '../../lib/fft/format';
 import type { HistoryLabel } from '../../lib/fft/state/history';
 import { selectRedoLabel, selectUndoLabel, type FftAction, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
@@ -81,6 +81,7 @@ function valueText(field: string, v: string | number | undefined, t: TFunc): str
   if (field === 'yUnit' && (v === 'nsd' || v === 'asd')) return v.toUpperCase();
   // U4c-1 (P2): a frequency in hertz with its prefix ("fs: 50 MHz → 125 MHz", ux.md §2).
   if (typeof v === 'number' && HZ_FIELDS.has(field)) return fmtSi(v, 'Hz', 7);
+  if (field === 'band' && typeof v === 'string') return fmtBandLabel(v);
   return typeof v === 'number' ? fmtNumber(v) : v;
 }
 

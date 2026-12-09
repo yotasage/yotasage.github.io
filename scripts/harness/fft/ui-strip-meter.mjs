@@ -228,7 +228,10 @@ export async function runStripMeter(browser, base) {
       for (const f of Object.keys(COLS)) {
         const want = act.v[f] - ref.v[f];
         const shown = num(s[f].delta);
-        const ok = s[f].delta !== null && s[f].delta !== '—' && Math.abs(shown - want) <= 0.0101 && Math.abs(Number(s[f].exact) - want) <= 0.0101;
+        // U7g (BL324): a two-tone reference has no THD (the Compare tab shows "—"): the difference is "—" too.
+        const ok = Number.isNaN(want)
+          ? s[f].delta === '—'
+          : s[f].delta !== null && s[f].delta !== '—' && Math.abs(shown - want) <= 0.0101 && Math.abs(Number(s[f].exact) - want) <= 0.0101;
         okAll &&= ok;
         if (!ok || f === 'M-SNR') rows.push(`${f} vs ${ref.name.slice(0, 14)}: ${s[f].delta} (Compare ${act.v[f]} − ${ref.v[f]} = ${want.toFixed(2)})`);
       }

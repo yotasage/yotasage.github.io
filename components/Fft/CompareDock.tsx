@@ -160,7 +160,7 @@ export default function CompareDock({ rows }: CompareDockProps) {
                             {res.checks.map((c, i) => (
                               <li key={`${c.id}-${i}`} data-check={c.id} data-level={c.level}>
                                 <span className={`${styles.checkLevel} ${levelClass(c.level)}`}>{t(`fft.checks.level.${c.level}`)}</span>{' '}
-                                {t(`fft.checks.${c.id}` as TranslationKey, checkWords(c.params, t))}
+                                {t((c.words ?? `fft.checks.${c.id}`) as TranslationKey, checkWords(c.params, t))}
                               </li>
                             ))}
                           </ul>

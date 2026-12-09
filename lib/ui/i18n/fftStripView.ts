@@ -56,6 +56,7 @@ export const en = {
   'fft.strip.why.jitter': 'Not computed for this record',
   'fft.strip.why.notComputed': 'Not in this analysis',
   'fft.strip.why.harmonic': 'Not among the harmonics counted',
+  'fft.strip.why.twoToneHarm': 'Not on a two-tone record: see IMD3 / IMD2',
   'fft.strip.why.cursors': 'Place cursors A and B',
   'fft.strip.why.bandSnr': 'No band SNR for this band',
   'fft.strip.collapse': 'Collapse the headline strip to a thin bar',

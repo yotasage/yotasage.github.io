@@ -4,6 +4,7 @@
 import type {
   Conventions,
   HarmonicInfo,
+  ImToneInfo,
   InterleaveSpur,
   MetricPhrase,
   MetricValue,
@@ -14,7 +15,7 @@ import type {
   SpurInfo,
   ToneInfo,
 } from '../types';
-import { tonePair } from '../tonePair';
+import { imName, imProductAt, tonePair, type TonePair } from '../tonePair';
 import { DB_DECIMALS, fmtCycles, fmtDb as dbText, fmtInt, fmtPct, fmtSi, fmtSig } from '../format';
 
 /** A words key of the metric list (`fft.m.<key>`, lib/ui/i18n/fftResults.ts) with its values (U6a-1). */
@@ -58,6 +59,8 @@ export interface MetricsListInput {
   peakToPeak: number;
   acRms: number;
   clippedPercent: number;
+  /** The IM products of a two-tone record (U7g: listed in the IMD row, and naming the SFDR spur at one). */
+  imTones?: ImToneInfo[];
   imd3Dbc: number | null;
   imd2Dbc: number | null;
   oip3Dbm: number | null;
@@ -75,6 +78,27 @@ const fmtDb = (v: number | null) => (v === null ? '—' : dbText(v, DB_DECIMALS.
 // A harmonic under the noise is shown as an upper bound; one left out of THD names why.
 const hd = (h: HarmonicInfo) =>
   h.leftOut === 'overlap' || h.leftOut === 'dc' || h.leftOut === 'nyquist' ? `(${h.overlappedWith})` : `${h.underNoise ? '≤ ' : ''}${dbText(h.dbc, DB_DECIMALS.note, '')}`;
+
+const levelText = (t: ToneInfo, unitSym: string) =>
+  `${t.dbfs !== null ? dbText(t.dbfs, DB_DECIMALS.level, 'dBFS') : dbText(t.dbv, DB_DECIMALS.level, 'dBV')} · ${fmtSi(t.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`;
+
+/** U7g (BL324): a two-tone record's upper tone f₂, a row of its own beside f₁. */
+function upperTone(p: MetricsListInput, pair: TonePair): MetricValue {
+  return {
+    id: 'M-FUND2',
+    group: 'fundamental',
+    label: 'Upper tone (f₂)',
+    words: { label: W('fundUpper') },
+    value: pair.f2.refinedFreqHz,
+    formatted: fmtSi(pair.f2.refinedFreqHz, 'Hz', 5),
+    unit: '',
+    convention: 'tone:upper',
+    formulaTex: 'f_2 > f_1',
+    description: 'The upper of the two tones: its frequency, level and peak amplitude, measured as the lower tone is.',
+    referenceKey: 'IEEE1241',
+    secondary: levelText(pair.f2, unitOf(p)),
+  };
+}
 
 /** The fundamental, SNDR, ENOB, SNR and THD+N. */
 function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
@@ -99,10 +123,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       description:
         'Fundamental frequency (IEEE 1057 4-parameter sine fit, or the integer bin of a coherent tone) and the power summed over the bins its exact window response needs.',
       referenceKey: 'IEEE1241',
-      secondary:
-        ft.dbfs !== null
-          ? `${dbText(ft.dbfs, DB_DECIMALS.level, 'dBFS')} · ${fmtSi(ft.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`
-          : `${dbText(ft.dbv, DB_DECIMALS.level, 'dBV')} · ${fmtSi(ft.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`,
+      secondary: levelText(ft, unitSym),
     },
     {
       id: 'M-CYCLES',
@@ -207,14 +228,41 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
   ];
 }
 
-/** THD, HD2/HD3, SFDR and the worst non-harmonic spur. */
-function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
+/**
+ * THD, HD2/HD3, SFDR and the worst non-harmonic spur. U7g (BL324): on a two-tone record (`pair`) the harmonics of one
+ * tone of the pair are no figure (THD, HD2/HD3 and the worst non-harmonic spur are left out: IMD3 / IMD2 and OIP3 are
+ * its figures), and the SFDR spur is named by the IM product it is at, else "Spur", never "Hn".
+ */
+function distortionAndSpurs(p: MetricsListInput, pair: TonePair | null): MetricValue[] {
+  const w = p.worstSpur;
+  const im = pair && w ? imProductAt(w.bins, p.imTones ?? []) : null;
+  const spurName = !w ? '' : pair ? (im ? imName(im.label) : 'Spur') : w.label;
   const sfdrSub = [
     p.sfdrDbfs !== null ? dbText(p.sfdrDbfs, DB_DECIMALS.level, 'dBFS') : null,
-    p.worstSpur ? `@ ${fmtSi(p.worstSpur.freqHz, 'Hz', 4)} (${p.worstSpur.label})` : null,
+    w ? `@ ${fmtSi(w.freqHz, 'Hz', 4)} (${spurName})` : null,
   ]
     .filter(Boolean)
     .join(' · ');
+  const sfdr: MetricValue = {
+    id: 'M-SFDR',
+    group: 'spurs',
+    label: 'SFDR',
+    value: p.sfdrDbc,
+    formatted: p.noise.sfdrBound ? `> ${fmtDb(p.sfdrDbc)} (no spur above the noise)` : fmtDb(p.sfdrDbc),
+    // U7b (BL312): the value stays short ("> 126.94 dBc", as the strip's tile shows it); the words go first in the sub-line.
+    words: p.noise.sfdrBound
+      ? { formatted: W('sfdrBound', { db: fmtDb(p.sfdrDbc) }), sub: sfdrSub ? [W('noSpur'), W('plain', { text: sfdrSub })] : [W('noSpur')] }
+      : undefined,
+    unit: 'dBc',
+    convention: w?.isHarmonic && !pair ? `worst:${w.label}` : 'worst:non-harm',
+    formulaTex:
+      '\\text{SFDR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{\\max P_{\\text{spur}}}\\right)',
+    description:
+      'Spurious-Free Dynamic Range from fundamental to the largest spur (harmonic or non-harmonic).',
+    referenceKey: 'IEEE1241',
+    secondary: sfdrSub,
+  };
+  if (pair) return [sfdr];
   return [
     {
       id: 'M-THD',
@@ -249,25 +297,7 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
         '2nd and 3rd harmonic distortion levels relative to the fundamental (including Nyquist folding).',
       referenceKey: 'IEEE1241',
     },
-    {
-      id: 'M-SFDR',
-      group: 'spurs',
-      label: 'SFDR',
-      value: p.sfdrDbc,
-      formatted: p.noise.sfdrBound ? `> ${fmtDb(p.sfdrDbc)} (no spur above the noise)` : fmtDb(p.sfdrDbc),
-      // U7b (BL312): the value stays short ("> 126.94 dBc", as the strip's tile shows it); the words go first in the sub-line.
-      words: p.noise.sfdrBound
-        ? { formatted: W('sfdrBound', { db: fmtDb(p.sfdrDbc) }), sub: sfdrSub ? [W('noSpur'), W('plain', { text: sfdrSub })] : [W('noSpur')] }
-        : undefined,
-      unit: 'dBc',
-      convention: p.worstSpur?.isHarmonic ? `worst:${p.worstSpur.label}` : 'worst:non-harm',
-      formulaTex:
-        '\\text{SFDR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{\\max P_{\\text{spur}}}\\right)',
-      description:
-        'Spurious-Free Dynamic Range from fundamental to the largest spur (harmonic or non-harmonic).',
-      referenceKey: 'IEEE1241',
-      secondary: sfdrSub,
-    },
+    sfdr,
     {
       id: 'M-SFDR-NH',
       group: 'spurs',
@@ -360,10 +390,18 @@ function noiseAndStats(p: MetricsListInput): MetricValue[] {
 
 /** Assembles grouped MetricValue[] with KaTeX formulas, conventions, and citation keys. */
 export function buildMetricsList(p: MetricsListInput): MetricValue[] {
-  const metrics: MetricValue[] = [...fundamentalAndCombined(p), ...distortionAndSpurs(p), ...noiseAndStats(p)];
-
   const pair = tonePair(p);
+  const fund = fundamentalAndCombined(p);
+  if (pair) fund.splice(1, 0, upperTone(p, pair));
+  const metrics: MetricValue[] = [...fund, ...distortionAndSpurs(p, pair), ...noiseAndStats(p)];
+
   if (pair) {
+    // U7g: the four products the engine measures, worst first within each order, in the row's sub-line.
+    const products = (p.imTones ?? [])
+      .slice()
+      .sort((a, b) => b.order - a.order || b.dbc - a.dbc)
+      .map((x) => `${imName(x.label)} ${dbText(x.dbc, DB_DECIMALS.note, '')}`)
+      .join(' · ');
     metrics.push({
       id: 'M-IMD',
       group: 'spurs',
@@ -376,7 +414,7 @@ export function buildMetricsList(p: MetricsListInput): MetricValue[] {
         '\\text{IMD}_3 = 10\\log_{10}\\!\\left(\\frac{\\max(P_{2f_1-f_2}, P_{2f_2-f_1})}{\\min(P_{f_1}, P_{f_2})}\\right)',
       description:
         'Worst 3rd-order and 2nd-order intermodulation products relative to the weaker fundamental tone.',
-      secondary: `f₂ = ${fmtSi(pair.f2.refinedFreqHz, 'Hz', 5)}`,
+      secondary: products ? `${products} dBc` : undefined,
     });
     metrics.push({
       id: 'M-IP3',

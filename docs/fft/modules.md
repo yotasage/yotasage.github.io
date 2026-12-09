@@ -81,12 +81,14 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   `sameFigs`; `editStrip(store, edit, label)` takes its label, `pinLabel(fig)` for a rail pin. Moved to stripView.ts (out
   of the first load, B-JS): `presetOf`, `serializeStrip`, `saveStrip`, `stripLabel`. U4d-2b ([notes-U4d-2b.md](notes-U4d-2b.md)):
   `StripDoc.meter` (the meter view) and `StripDoc.reference` (a dataset's id, ≤ 64 characters), checked by `sanitizeStrip`
-  (a bad one named), compared by `sameStrip`; `loadStrip` hands the stored object to `sanitizeStrip` whole.
+  (a bad one named), compared by `sameStrip`; `loadStrip` hands the stored object to `sanitizeStrip` whole. U7g: figure
+  `M-FUND2` (f₂), preset `twotone`; `stripForTwoTone` (store.ts: the untouched ADC preset follows two-tone mode).
 - [tonePair.ts](../../lib/fft/tonePair.ts) (U7d, types only): `tonePair(result)`, a two-tone record's f₁ (lower) and f₂
   (upper), for metricsList's M-FUND and M-IMD rows, stripView's `tileName(t, fig, result)` (f₁ for f₀ in a tile's name; the
   cycles per segment on Welch) and f₁'s level tile, and figure.ts's callouts (f1, f2 and the IMD products `IM0`–`IM3` in
   place of H2–H8). The Markers tab (first load) writes the same rule out so the first load takes no shared module (B-JS).
-  Test `tonePair.test.ts` (the Two-Tone example).
+  Test `tonePair.test.ts` (the Two-Tone example). U7g: `imName`, `imProductAt` (the SFDR spur named by its IM
+  product); test `twoToneRail.test.ts` (no harmonic row, tiles equal rows).
 - [stripView.ts](../../lib/fft/stripView.ts) (U4d-1, loaded with the strip's chunk): `removeTile`, `moveTile`, `setTileUnit`,
   `Phrase`, `StripHome`, `HomeMatch`, `TileView`, `BandWords`, `tileView(result, tile, band)` (the value exactly as its
   home shows it: the rail row's `formatted` and unit, THD or THD+N in % the first part of the row's sub-line, f₀'s level
@@ -210,7 +212,8 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   setting fixes it, an `action` id: `CheckAction` in types.ts).
 - [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (17.1; U6a-1: each metric's `words`, `fft.m.*` keys with their formatted values beside the English the exports keep): `MetricsListInput`, `buildMetricsList` (the
   grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)" (U7b, BL312: its words "> X" with "No spur above the noise" first in the sub-line), HD "≤" under the
-  noise or the reason it is left out, THD "includes noise").
+  noise or the reason it is left out, THD "includes noise"). U7g: on a two-tone record M-FUND2 (f₂), the IM products in
+  M-IMD's sub-line, no THD, HD2/HD3 or M-SFDR-NH, SFDR's spur never "Hn".
 - [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,
   `AnalysisPlanInput`, `PlannedPhase`, `analysisPlan(p)` (each phase's share by a measured cost model),
   `enterPhase(plan, name)`. P1a (E49): phases `resample`, `stats`, `probe`, `tone`, `spectrum`, `metrics`, `czt`, `timeplot`, with costs measured per stage (notes-P1a.md §3; Auto's second pass at half cost; cached phases free), `analysisCostNs` (the client's page-or-worker rule, E35), `phaseProbe` (the harness's per-stage timing).
@@ -304,7 +307,9 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   display list places them, stacked by its `stackLabel` since U7c (BL317), which PlotLegend's first place keeps clear of).
 - [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`
   at the first save: `exportLook(theme)` ('auto' as MPL Grid), `exportFigureOf(result, view, words, theme)` (the
-  figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area),
+  figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area;
+  U7g `legendClearOfNotes`: the legend moved clear of the reference lines' labels by the page's rule, test
+  `exportLegend.test.ts`),
   `figureFileSteps(fig, fmt, base)` (the plotter's `exportJob`: PNG 300 dpi, SVG, PDF, TikZ, the matplotlib ZIP as
   `<base>_matplotlib.zip`), `runSliced(steps, 8)` (on the page, a message turn whenever a slice ran 8 ms),
   `exportFigureFile(…, fmt, base)` → `{ blob, filename }`.

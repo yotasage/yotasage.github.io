@@ -52,7 +52,9 @@ describe('the Two-Tone example (U7d)', () => {
     assert.equal(fund.words?.label?.key, 'fft.m.fundLower');
     assert.ok(Math.abs((fund.value as number) - f1) < 1e-6 * f1);
     const imd = r.metrics.find((m) => m.id === 'M-IMD');
-    assert.ok(imd && /^f₂ = 11\.80[0-9]* MHz$/.test(imd.secondary ?? ''), imd?.secondary ?? 'no M-IMD');
+    // U7g: f₂ is a row of its own (M-FUND2); the IMD row's sub-line lists the products.
+    const upper = r.metrics.find((m) => m.id === 'M-FUND2');
+    assert.ok(imd && upper && /^11\.80[0-9]* MHz$/.test(upper.formatted), upper?.formatted ?? 'no M-FUND2');
     const tile = tileView(r, { fig: 'M-FUND' }, null);
     assert.equal(tile.value, fund.formatted);
     const words = (d: Record<string, string>) => (k: string) => d[k] ?? k;

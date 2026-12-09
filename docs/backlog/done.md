@@ -59,3 +59,11 @@ Done: BL319 (FFT: axe's moderate `region` named the analyzer's tab panel in ever
 Done: BL325 (FFT: a record with no tone above the noise still called coherent; σ_δ on Welch from one segment), done 2026-12-09 by step U7e: D7 in the shared `lib/dsp/estimate.ts` also asks that the peak bin stand over the floor by D11's spur factor, and σ_δ is the averaged spectrum's (one segment's over √(ν/2)); the plotter's harmonic table changes the same way (its harness 257 PASS). Accuracy rows A-NOISE-COH ([../fft/notes-U7e.md](../fft/notes-U7e.md)).
 
 Done: BL322 (FFT, plotter: the TikZ and matplotlib exports drew two reference-line labels at one height over each other, as the display list did before BL317), done 2026-12-09 by step U7f: `refLabelPlaces` in lib/plotter/scene/displayPlot.ts gives each label its `stackLabel` shift, which the display list and the shared writers scene/tikz.ts (`yshift`) and scene/matplotlib.ts (`annotate` with an offset in points) all use; a label with no shift is written byte for byte as before; unit test in scene/code.test.ts, the Shape view with Rectangular compiled with pdflatex and run in matplotlib ([fft/notes-U7f.md](../fft/notes-U7f.md)).
+
+Done: BL324 (FFT: two-tone mode's rail, tiles and Customize… listed harmonics, THD and HD2/HD3 counted from the stronger tone; the Markers tab's dBc did not say its tone), done 2026-12-09 by step U7g: the rail lists f₁, f₂ (M-FUND2), IMD3 / IMD2 with the four IM products and OIP3 / IIP3, no THD, HD2/HD3 or worst non-harmonic spur, SFDR's spur named by its IM product or "Spur"; a two-tone preset that the untouched ADC strip becomes with two-tone mode; Customize… and the tiles name f₁ and f₂; "dBc to f₂" ([../fft/notes-U7g.md](../fft/notes-U7g.md)).
+
+Done: BL323 (FFT: check C1 said "record" on a Welch estimate), done 2026-12-09 by step U7g: `fft.checks.C1seg`, "in each Welch segment" / "i hvert Welch-segment".
+
+Done: BL326 (FFT: the band's edges in fix and undo words as raw hertz), done 2026-12-09 by step U7g: `fmtBandLabel`, "Band 0–100.77 kHz → 0–22 MHz".
+
+Done: BL327 (FFT: the exported legend covered the Shape view's "RMS 1"), done 2026-12-09 by step U7g: `legendClearOfNotes` in lib/fft/plot/figureExport.ts places the export's legend by the page's rule (no shared code changed).

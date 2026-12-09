@@ -25,6 +25,7 @@ import {
   setReference,
   setTileUnit,
   takesLimit,
+  tileName,
   tileView,
   type BandWords,
   type TileView,
@@ -220,7 +221,7 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
     const i = strip.tiles.findIndex((x) => x.fig === fig);
     const tile = strip.tiles[i];
     if (!tile) return null;
-    const name = figName(t, fig);
+    const name = tileName(t, fig, result);
     const units = STRIP_UNITS[fig];
     return (
       <div {...common} role="group" aria-label={t('fft.strip.menu', { name })} data-testid="fft-tile-menu-panel">
@@ -301,7 +302,8 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
 
   const figRow = (f: StripFigure, k: number) => {
     const ticked = k >= 0;
-    const name = figName(t, f);
+    // U7g: f₁ for f₀ on a two-tone record, as the tiles name it.
+    const name = tileName(t, f, result);
     const units = ticked ? STRIP_UNITS[f] : undefined;
     const tile = strip.tiles[k];
     return (

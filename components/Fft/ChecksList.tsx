@@ -100,7 +100,7 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
               <div key={`${chk.id}-${idx}`} className={`${styles.checkItem} ${cls}`} data-testid="fft-check" data-check={chk.id} data-level={chk.level}>
                 <span className={`${styles.checkLevel} ${levelCls}`}>{t(`fft.checks.level.${chk.level}`)}</span>
                 <div className={styles.checkBody}>
-                  <span>{t(`fft.checks.${chk.id}` as TranslationKey, checkWords(chk.params, t))}</span>
+                  <span>{t((chk.words ?? `fft.checks.${chk.id}`) as TranslationKey, checkWords(chk.params, t))}</span>
                   {f.length ? (
                     f.map((x) => (
                       <button

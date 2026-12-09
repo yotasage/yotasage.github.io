@@ -67,6 +67,7 @@ export function conventionWords(m: Pick<MetricValue, 'id' | 'convention'>, t: Wo
   if (code === 'all-noise-as-jitter') return t('fft.conv.jitter');
   if ((x = code.match(/^N=(\d+)$/))) return t('fft.conv.record', { n: fmtInt(Number(x[1])) });
   if (code === 'ref:weaker-tone') return t('fft.conv.weakerTone');
+  if (code === 'tone:upper') return t('fft.conv.upperTone');
   if ((x = code.match(/^R=(.+)Ω$/))) return t('fft.conv.zref', { r: fmtSi(Number(x[1]), 'Ω', 4) });
   if ((x = code.match(/^(offset|gain-timing):k=(\d+)$/))) return t(x[1] === 'offset' ? 'fft.conv.ilvOffset' : 'fft.conv.ilvGainTiming', { k: Number(x[2]) });
   if ((x = code.match(/^P=(.+)$/))) return t('fft.conv.power', { p: x[1] });

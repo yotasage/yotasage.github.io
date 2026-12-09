@@ -18,6 +18,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.theory.d.M-STAT': 'Opptakets middelverdi (DC-forskyvning), topp-til-topp-sving, AC-RMS og andelen klippede sampler.',
   'fft.theory.d.M-IMD': 'De verste intermodulasjonsproduktene av 3. og 2. orden, relativt til den svakeste grunntonen.',
   'fft.theory.d.M-IP3': 'Tredjeordens skjæringspunkt på utgangen og inngangen, beregnet fra toneeffekten og det verste IM3-produktet.',
+  'fft.theory.d.M-FUND2': 'Den øvre av de to tonene: frekvensen, nivået og toppamplituden, målt som for den nedre tonen.',
   'fft.theory.d.M-ILV': 'Den sterkeste speilspuren fra flettingen av M kanaler, fra forskyvning eller fra avvik i forsterkning eller tid.',
   'fft.theory.d.M-FOMW': 'Energi per konverteringssteg (Waldens godhetstall). Lavere er bedre.',
   'fft.theory.d.M-FOMS': 'Schreiers godhetstall, som kombinerer SNDR, signalbåndbredde og effektforbruk. Høyere er bedre.',

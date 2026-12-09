@@ -56,6 +56,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.strip.why.jitter': 'Ikke regnet ut for dette opptaket',
   'fft.strip.why.notComputed': 'Ikke i denne analysen',
   'fft.strip.why.harmonic': 'Ikke blant de harmoniske som telles',
+  'fft.strip.why.twoToneHarm': 'Ikke på et totoneopptak: se IMD3 / IMD2',
   'fft.strip.why.cursors': 'Sett markørlinjene A og B',
   'fft.strip.why.bandSnr': 'Ingen SNR for dette båndet',
   'fft.strip.collapse': 'Fold nøkkeltallstripen sammen til en tynn list',

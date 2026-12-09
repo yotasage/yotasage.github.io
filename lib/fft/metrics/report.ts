@@ -71,6 +71,8 @@ function coherenceChecks(p: ChecksInput, checks: CheckResult[]): void {
       },
       name: 'not-coherent',
       action: 'coherent-setup',
+      // U7g (BL323): on Welch the cycles are one segment's, as the Cycles row says.
+      ...(p.setup.estimator === 'welch' ? { words: 'fft.checks.C1seg' } : {}),
     });
   }
   if (p.leakage.fires) {

@@ -270,6 +270,7 @@ describe('words', () => {
   it('every figure and preset is named in EN and NB', () => {
     for (const f of STRIP_FIGURES) for (const d of [en, nb] as Record<string, string>[]) assert.ok(d[`fft.strip.fig.${f}`], f);
     for (const p of [...STRIP_PRESETS, 'custom']) for (const d of [en, nb] as Record<string, string>[]) assert.ok(d[`fft.strip.preset.${p}`], p);
-    assert.equal(Object.keys(PRESET_TILES).length, 7);
+    // D38's seven and U7g's two-tone preset.
+    assert.equal(Object.keys(PRESET_TILES).length, 8);
   });
 });

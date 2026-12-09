@@ -12,7 +12,7 @@ import type { AnalysisResult, MetricValue } from './types';
 import { DB_DECIMALS, fmtDb, fmtFixed, fmtSi, fmtSig, NONE, takesPrefix } from './format';
 import type { HistoryLabel } from '../plotter/history';
 import { metricText, type Words } from './resultsWords';
-import { tonePair } from './tonePair';
+import { imName, imProductAt, tonePair } from './tonePair';
 import {
   PRESET_TILES,
   sameFigs,
@@ -175,6 +175,7 @@ export function defaultDir(fig: StripFigure, unit: string): StripLimit['dir'] {
 /** The base unit of a figure shown with an SI prefix (the limit is kept in it: "21.4 MHz" is 21.4e6 Hz). */
 const SI_BASE: Partial<Record<StripFigure, (u: string) => string>> = {
   'M-FUND': () => 'Hz',
+  'M-FUND2': () => 'Hz',
   'M-NINT': (u) => `${u}rms`,
   'M-JIT': () => 's',
   'M-FOMW': () => 'J/step',
@@ -327,9 +328,13 @@ function overlapPhrase(w: string): Phrase {
   return P('overlap', { with: w });
 }
 
+/** U7g (BL324): the harmonic figures of one tone, which a two-tone record does not show (its IMD rows instead). */
+const TWO_TONE_OUT: ReadonlySet<StripFigure> = new Set<StripFigure>(['M-THD', 'H-2', 'H-3', 'M-SFDR-NH']);
+
 /** Why a metric the strip asks for is not in this analysis. */
 function whyMissing(fig: StripFigure, r: AnalysisResult): Phrase {
-  if (fig === 'M-IMD' || fig === 'M-IP3') return WHY(r.setup.twoToneMode ? 'secondTone' : 'twoTone');
+  if (fig === 'M-IMD' || fig === 'M-IP3' || fig === 'M-FUND2') return WHY(r.setup.twoToneMode ? 'secondTone' : 'twoTone');
+  if (TWO_TONE_OUT.has(fig) && tonePair(r)) return WHY('twoToneHarm');
   if (fig === 'M-ILV') return WHY(r.setup.interleaveChannels > 1 ? 'noIlvSpur' : 'interleave');
   if (fig === 'M-FOMW' || fig === 'M-FOMS') return WHY(r.setup.powerWatts === null ? 'power' : 'notComputed');
   if (fig === 'M-JIT') return WHY('jitter');
@@ -352,6 +357,11 @@ function railSub(fig: StripFigure, m: MetricValue, r: AnalysisResult): Phrase | 
     case 'M-SFDR': {
       const w = r.worstSpur;
       if (!w || r.noise.sfdrBound) return P('noSpur');
+      if (tonePair(r)) {
+        // U7g: a two-tone record's spur by its IM product, never a harmonic of one tone.
+        const im = imProductAt(w.bins, r.imTones);
+        return im ? P('spurHarm', { h: imName(im.label), f: fmtSi(w.freqHz, 'Hz', 4) }) : P('spurAt', { f: fmtSi(w.freqHz, 'Hz', 4) });
+      }
       return w.isHarmonic ? P('spurHarm', { h: w.label, f: fmtSi(w.freqHz, 'Hz', 4) }) : P('spurAt', { f: fmtSi(w.freqHz, 'Hz', 4) });
     }
     case 'M-THD':
@@ -359,6 +369,8 @@ function railSub(fig: StripFigure, m: MetricValue, r: AnalysisResult): Phrase | 
       return P('plain', { text: firstPart(m) });
     case 'M-FUND':
       return { key: r.tone.isCoherent ? 'fft.kpi.coherent' : 'fft.kpi.nonCoherent' };
+    case 'M-FUND2':
+      return P('plain', { text: firstPart(m) });
     case 'M-SFDR-NH':
       return r.worstNonHarmonicSpur ? P('at', { f: fmtSi(r.worstNonHarmonicSpur.freqHz, 'Hz', 4) }) : P('noSpur');
     case 'M-NF':
@@ -402,6 +414,7 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
     const order = fig === 'H-2' ? 2 : 3;
     const h = r.harmonics.find((x) => x.order === order);
     const home: StripHome = { kind: 'harmonic', order };
+    if (tonePair(r)) return view(tile, null, null, WHY('twoToneHarm'), home);
     if (!h) return view(tile, null, null, WHY('harmonic'), home);
     const f = fmtSi(h.foldedFreqHz, 'Hz', 5);
     const sub = h.overlappedWith ? overlapPhrase(h.overlappedWith) : h.underNoise ? P('underNoise', { f }) : P('at', { f });

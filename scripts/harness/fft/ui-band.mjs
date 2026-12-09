@@ -65,6 +65,17 @@ export async function runBand(browser, base) {
     const typed = await state(page);
     check(A, 'the band 0–100.77 kHz typed on the 12-bit ADC example: the check "the band leaves out the strongest tone" shows first (C16)',
       typed.hi === '100770' && typed.checks.split(' ')[0] === 'C16', `band ${typed.lo}–${typed.hi}, f0 ${typed.f0}, checks ${typed.checks}`);
+    // U7g (BL326): the widen fix and its undo words give the edges in the page's frequency format, not raw hertz.
+    const widen = page.locator('[data-testid=fft-check][data-check=C16] [data-testid=fft-check-fix][data-fix=band-widen]');
+    const fixText = ((await widen.textContent({ timeout: 5000 }).catch(() => '')) ?? '').trim();
+    await widen.click();
+    await idle(page);
+    const undoWords = (await page.locator('[data-testid=fft-undo]').getAttribute('title')) ?? '';
+    await page.locator('[data-testid=fft-undo]').click();
+    await idle(page);
+    const kHz = /0–100\.77 kHz → 0–22 MHz/;
+    check(A, 'the band fix says "0–100.77 kHz → 0–22 MHz" in its button and its undo entry (BL326), not raw hertz', kHz.test(fixText) && kHz.test(undoWords) && !/100770/.test(fixText + undoWords),
+      `button "${fixText}"; undo "${undoWords}"`);
     const want = [
       ['Non-coherent Audio', [5125.4], ''],
       ['SPICE Var-Step', [317e3], ''],

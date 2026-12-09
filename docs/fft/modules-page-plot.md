@@ -90,7 +90,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `data-selected`): rows `fft-marker-row` (`data-kind` auto|pinned, `data-id`, `data-bin`, `data-selected`, `data-dropped`)
   with `fft-marker-f|level|dbc` (`data-value`); the automatic markers read-only first, then the pinned ones with the name
   field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
-  re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin.
+  re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin. U7g: on two tones the dBc column's head names the stronger tone (`fft-marker-dbc-head`, "dBc to f₂").
 - [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (2.9, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
   area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip). U4d-1
   (D38): only the band chips are left, `fft-chip-band-power|band-snr` (`data-band`, `data-value`) with A and B placed, on

@@ -26,6 +26,8 @@ const PRESETS = {
   ilv: 'M-ILV M-SFDR M-SNDR M-ENOB',
   // f₀, its level, THD in %, HD2, HD3, RMS (D38's order).
   power: 'M-FUND M-FUND.level M-THD H-2 H-3 M-STAT.rms',
+  // U7g (BL324): a two-tone record's figures, which the untouched ADC preset becomes in two-tone mode.
+  twotone: 'M-FUND M-FUND2 M-IMD M-IP3',
 };
 const FIXTURE = { rf: 'Two-Tone IMD3', ilv: '4-ch Interleaved' };
 
@@ -47,7 +49,7 @@ function stripState() {
       else same = norm(home.querySelector('[data-part=value]')?.textContent) === norm(value);
     }
     const r = c.getBoundingClientRect();
-    return { fig: c.dataset.figure, value, empty: !!c.dataset.empty, shown: c.textContent.replace(/\s+/g, ' ').trim(), sub, same, top: Math.round(li.getBoundingClientRect().top), w: r.width, h: r.height };
+    return { fig: c.dataset.figure, value, empty: !!c.dataset.empty, shown: c.textContent.replace(/\s+/g, ' ').trim(), whole: li.textContent, sub, same, top: Math.round(li.getBoundingClientRect().top), w: r.width, h: r.height };
   });
   return { preset: strip.dataset.preset, presetName: document.querySelector('[data-testid=fft-strip-preset]')?.textContent, figs: tiles.map((t) => t.fig).join(' '), tiles };
 }
@@ -127,6 +129,40 @@ export async function runStrip(browser, base) {
         check(A, 'with two tones the same IMD tile has its value, equal to the rail\'s IMD3 / IMD2 row', !!imd && !imd.empty && imd.same === true, imd ? `"${imd.value}"` : 'no tile');
       }
       if (FIXTURE[p]) await starter(page, '12-bit ADC (Diff)');
+    }
+
+    // 3b. U7g (BL324): the Two-Tone example from the ADC preset: the two-tone preset (f₁, f₂, IMD, IP3),
+    // every tile its row's value; the rail lists f₂ and no THD, HD2 / HD3 or worst non-harmonic spur; Customize… and the
+    // tiles name f₁ and f₂; the swap is part of the example's one undo entry; the Markers tab's dBc names its tone.
+    {
+    await choosePreset(page, 'adc');
+    await starter(page, 'Two-Tone IMD3');
+    await waitFor(page, async () => (await state(page))?.preset === 'twotone', 4000);
+    s = await state(page);
+    const rail = await page.evaluate(() => ['M-FUND2', 'M-IMD', 'M-IP3', 'M-THD', 'M-HD2', 'M-SFDR-NH'].filter((id) => document.querySelector(`[data-testid=fft-results-list] [data-metric="${id}"]`)).join(' '));
+    const named = (f) => s.tiles.find((t) => t.fig === f)?.whole ?? '';
+    check(A, 'Two-Tone from the ADC preset: the two-tone preset, every tile exactly its rail row\'s value, named f₁ and f₂; the rail lists f₂, IMD and IP3 and no THD, HD2 / HD3 or non-harmonic spur row',
+      s.preset === 'twotone' && s.figs === PRESETS.twotone && tilesOk(s) && s.tiles.every((t) => !t.empty) && named('M-FUND').includes('f₁') && named('M-FUND2').includes('f₂') && rail === 'M-FUND2 M-IMD M-IP3',
+      `${s.presetName}: ${fmtTiles(s)}; rail rows ${rail}`);
+    await openCustomize(page);
+    const ticks = await page.evaluate(() => ['M-FUND', 'M-FUND2', 'M-FUND.level'].map((f) => document.querySelector(`[data-testid="fft-strip-tick-${f}"]`)?.closest('label, li')?.textContent.trim() ?? ''));
+    await closePop(page);
+    check(A, 'Customize… names the two-tone tiles f₁, f₂ and "Level of f₁"', ticks[0].includes('f₁') && ticks[1].includes('f₂') && ticks[2].includes('f₁') && !ticks.join(' ').includes('f₀'), ticks.join(' | '));
+    if (!(await isOpen(page, 'data-dock-open'))) await page.locator('[data-testid=fft-toggle-dock]').click();
+    await page.locator('[data-testid=fft-dock-tab-markers]').click();
+    const head = await page.locator('[data-testid=fft-marker-dbc-head]').textContent({ timeout: 5000 }).catch(() => '');
+    check(A, 'the Markers tab\'s dBc says it is against f₂, the stronger tone of the Two-Tone example', head.trim() === 'dBc to f₂', `"${head}"`);
+    await page.locator('[data-testid=fft-undo]').click();
+    await waitFor(page, async () => (await state(page))?.preset === 'adc', 4000);
+    const undone = await state(page);
+    await page.locator('[data-testid=fft-redo]').click();
+    await waitFor(page, async () => (await state(page))?.preset === 'twotone', 4000);
+    const redone = await state(page);
+    await starter(page, '12-bit ADC (Diff)');
+    await waitFor(page, async () => (await state(page))?.preset === 'adc', 4000);
+    const back = await state(page);
+    check(A, 'the swap is in the example\'s one undo entry (undo: ADC, redo: two-tone) and a one-tone example brings the ADC preset back',
+      undone.preset === 'adc' && redone.preset === 'twotone' && back.preset === 'adc' && back.figs === PRESETS.adc, `${undone.preset} → ${redone.preset} → ${back.preset}`);
     }
 
     // 4. A tile's click opens and flashes its home: SFDR's rail row (Results closed first), Audio's HD2 in the Harmonics table.

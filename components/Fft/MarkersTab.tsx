@@ -1,7 +1,7 @@
 // U3c (ux.md §5): the dock's Markers tab, the one home of the markers' actions besides the plot's keys. The automatic
 // markers the figure draws (f₀, f₁, H2–H8, the largest spur) are listed read-only first, then the visitor's pinned
 // markers, each with its name (edited in place: one undo entry when it is kept with Enter or by leaving the field,
-// Escape puts it back), frequency, level in the plotted unit and scale, its level re f₀ in dBc (per bin, as drawn) and a
+// Escape puts it back), frequency, level in the plotted unit and scale, its level re f₀ in dBc (per bin, as drawn; a two-tone record's re the stronger tone, which the head names, U7g) and a
 // remove button (one undo entry). A row's click selects that marker (the plot rings it, Delete removes it; ./pageMarks).
 // After a new fs or N a marker keeps its frequency; one beyond the new spectrum is listed as hidden and the status line
 // says so once for that grid (as ./CursorReadout does for the cursors). Mounted by FftTool beside CursorReadout.
@@ -137,7 +137,7 @@ export default function MarkersTab({ store, result, readout, dock }: Props) {
                   <th>{t('fft.marker.name')}</th>
                   <th className={styles.numHead}>{t('fft.marker.f')}</th>
                   <th className={styles.numHead}>{t('fft.marker.level')}</th>
-                  <th className={styles.numHead}>{t('fft.marker.dbc')}</th>
+                  <th className={styles.numHead} data-testid="fft-marker-dbc-head">{t2 ? t('fft.marker.dbc').replace('f₀', t2.refinedFreqHz < result.tone.refinedFreqHz ? 'f₂' : 'f₁') : t('fft.marker.dbc')}</th>
                   <th />
                 </tr>
               </thead>

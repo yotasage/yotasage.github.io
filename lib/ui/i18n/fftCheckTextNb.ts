@@ -26,6 +26,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.look.C14': 'Et kortere opptak beholder alt ved denne raten.',
   'fft.look.C15': 'Ingenting å endre: dette sier hva resamplingen gjorde.',
   'fft.checks.C1': 'Tonen får ikke plass til et helt antall sykluser i opptaket, så effekten sprer seg til nabobøttene; analysen bruker {window}-vinduet.',
+  'fft.checks.C1seg': 'Tonen får ikke plass til et helt antall sykluser i hvert Welch-segment, så effekten sprer seg til nabobøttene; analysen bruker {window}-vinduet.',
   'fft.checks.C2': 'Grunntonebøtte ({bin}) ligger for nær DC eller Nyquist (bøtte {nyquistBin}); hovedlobelekkasje kan påvirke tallene.',
   'fft.checks.C3': 'Klipping eller metning oppdaget: {count} prøver ({pct}%) ved fullskala.',
   'fft.checks.C4': 'Ikke-uniformt tidsnett resamplet med {method} til {fs} (estimert feilgrense {errDb} dB under signal).',

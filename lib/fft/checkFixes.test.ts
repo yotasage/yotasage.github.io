@@ -10,6 +10,7 @@ import { defaultDoc, defaultSetupFor, defaultSignalFor, metaOf } from './state/d
 import type { ParsedDataset, Setup, SignalDef } from './types';
 import { checkFix, checkFixes, coherentN, snapN, type FixId } from './checkFixes';
 import { isPendingWhat, resolveLabel, whatLabel } from './state/history';
+import { fmtBandLabel } from './format';
 import { en as checksEn } from '../ui/i18n/fftCheckText';
 import { nb as checksNb } from '../ui/i18n/fftCheckTextNb';
 
@@ -142,5 +143,27 @@ describe('named undo labels (U4c-1, P2)', () => {
     assert.equal(l.key, 'fft.undo.whatMore');
     const one = whatLabel('fft.fix.offset', before, { ...before, signal: { ...before.signal, offset: -1 } });
     assert.deepEqual(one, { key: 'fft.undo.what', params: { what: 'fft.fix.offset', field: 'offset', from: 0, to: -1 } });
+  });
+  it('C16: its fix and undo words give the band edges in the page frequency format (U7g, BL326)', () => {
+    const before = defaultDoc();
+    const owner = { ...before, setup: { ...before.setup, band: [0, 100.77e3] as [number, number] } };
+    const label = (to: [number, number] | null) => whatLabel('fft.fix.band-widen', owner, { ...owner, setup: { ...owner.setup, band: to } });
+    const w = label([0, 320e3]).params!;
+    assert.equal(`${fmtBandLabel(String(w.from))} → ${fmtBandLabel(String(w.to))}`, '0–100.77 kHz → 0–320 kHz');
+    assert.equal(fmtBandLabel(String(label([10e3, 80e3]).params!.to)), '10–80 kHz');
+    assert.equal(fmtBandLabel(String(label([500, 2e3]).params!.to)), '500 Hz–2 kHz');
+    assert.equal(fmtBandLabel(String(label([0, 22e6]).params!.to)), '0–22 MHz');
+    assert.equal(label(null).params!.to, '—');
+    assert.equal(fmtBandLabel('—'), '—');
+  });
+  it('C1 on a Welch estimate says "segment", in English and Norwegian (U7g, BL323)', () => {
+    const ds = file('welch', 8192, sine(1013.37, 8192));
+    const dft = analyse(ds).result.checks.find((c) => c.id === 'C1');
+    const welch = analyse(ds, { estimator: 'welch' }).result.checks.find((c) => c.id === 'C1');
+    assert.ok(dft && welch, 'C1 on both');
+    assert.equal(dft.words, undefined);
+    assert.equal(welch.words, 'fft.checks.C1seg');
+    assert.match(checksEn['fft.checks.C1seg'], /each Welch segment/);
+    assert.match(checksNb['fft.checks.C1seg'], /hvert Welch-segment/);
   });
 });

@@ -26,6 +26,7 @@ export const en = {
   'fft.look.C14': 'A shorter record keeps all of it at this rate.',
   'fft.look.C15': 'Nothing to change: this says what the resampling did.',
   'fft.checks.C1': 'The tone does not fit a whole number of cycles in the record, so its power spreads into nearby bins; the analysis uses the {window} window.',
+  'fft.checks.C1seg': 'The tone does not fit a whole number of cycles in each Welch segment, so its power spreads into nearby bins; the analysis uses the {window} window.',
   'fft.checks.C2': 'Fundamental bin ({bin}) is too close to DC or Nyquist (bin {nyquistBin}); main-lobe leakage may bias metrics.',
   'fft.checks.C3': 'Clipping or saturation detected: {count} samples ({pct}%) at full scale.',
   'fft.checks.C4': 'Non-uniform time grid resampled via {method} to {fs} (est. error bound {errDb} dB rel. signal).',

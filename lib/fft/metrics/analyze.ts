@@ -169,6 +169,7 @@ function report(input: AnalysisInput, s: SpectrumStage, m: Measured, rec: Prepar
     conv: setup.conventions,
     tone: m.tone,
     secondTone: two.secondTone,
+    imTones: two.imTones,
     toneBins: m.bins.signalBins,
     noise: m.noise,
     bwHz: f.bwHz,

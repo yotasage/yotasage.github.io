@@ -146,7 +146,8 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - [ux.md](ux.md): interaction rules: fields, undo, the plot, cursors, files, keys, touch, accessibility.
 - [security.md](security.md): trust boundaries and checks.
 - [status.md](status.md): every step's state (split out of this file on 2026-12-09).
-- [milestones.md](milestones.md): every step with its scope and "Done when".
+- [milestones.md](milestones.md): every step with its scope and "Done when" (phase 3's finished U1–U6 in
+  [milestones-done.md](milestones-done.md)).
 - [research.md](research.md): the request, what was read, the two reviews, options considered, alternatives and the
   benchmark tasks.
 - [modules.md](modules.md): the module map (S0). [notes-S0.md](notes-S0.md): the survey.

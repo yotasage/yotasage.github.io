@@ -9,9 +9,11 @@ import type { AnalysisResult, PlotThemeId } from '../types';
 import { resolvePlotTheme, type CursorState, type FigureConfig, type PlotThemeChoice, type ResolvedTrace } from '../../plotter/types';
 import type { Steps } from '../../plotter/scene/steps';
 import { exportJob } from '../../plotter/worker/exportRun';
+import { computeLegendBox } from '../../plotter/interaction';
 import type { ExportFormat } from '../../plotter/worker/protocol';
 import { plotStyle, type FftView, type FigureWords } from './figureParts';
-import { sceneFigure } from './scene';
+import { sceneFigure, type FftScene } from './scene';
+import { sceneLegend } from './legend';
 
 export type FigureFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'mpl';
 
@@ -37,7 +39,26 @@ export function exportFigureOf(result: AnalysisResult, view: FftView, words: Fig
     view = { ...view, cursors: { ...view.cursors, colours: { a: th.cursorA, b: th.cursorB } } };
   }
   const s = sceneFigure(result, view, words, EXPORT_W, EXPORT_H, look, null);
-  return { traces: s.traces, figure: { ...s.figure, aspectRatio: EXPORT_W / EXPORT_H }, cursors: s.cursors };
+  const legendOffset = legendClearOfNotes(s);
+  return { traces: s.traces, figure: { ...s.figure, aspectRatio: EXPORT_W / EXPORT_H, ...(legendOffset ? { legendOffset } : {}) }, cursors: s.cursors };
+}
+
+/**
+ * U7g (BL327): the exported legend's place by the page's rule (U7b, BL313; components/Fft/PlotLegend.tsx `home`): in
+ * its corner when it ends 4 px above the reference lines' labels or misses them, else 4 px under them when it fits
+ * above the plot's bottom margin, else the corner. Both are in the export's figure units at its size (the scene the
+ * exporters draw is built at the same size, so the labels' band, sceneLegend's `notes`, is where they are drawn); the
+ * box's height needs no text measure. Undefined when the legend stays where it is (every figure without such labels).
+ */
+export function legendClearOfNotes(s: FftScene): { x: number; y: number } | undefined {
+  const box = computeLegendBox(s.layout, s.figure);
+  const notes = sceneLegend(s, false).notes;
+  if (!box || box.outsideTop || !notes) return undefined;
+  if (box.y + box.height + 4 <= notes.top || box.y >= notes.bottom + 4) return undefined;
+  const y = notes.bottom + 4;
+  if (y + box.height + 10 > s.sub.y + s.sub.height) return undefined;
+  const o = s.figure.legendOffset;
+  return { x: o?.x ?? 0, y: (o?.y ?? 0) + y - box.y };
 }
 
 export interface FigureFile {

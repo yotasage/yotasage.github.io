@@ -9,7 +9,7 @@
 // the rail leaves the "HD2 / HD3" row out; the results exports keep both. U4d-1 (D38): each row has a pin that puts its
 // figure on the headline strip above the plot, or takes it off (one undo entry; ./HeadlineStrip); a strip tile points
 // back at its row (the same value, a click flashes the row).
-import { HEADLINE_METRICS } from '../../lib/fft/plotSummary';
+import { HEAD_IDS, HEADLINE_METRICS } from '../../lib/fft/plotSummary';
 import type { ReactNode } from 'react';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
 import { conventionWords, metricText, type Words } from '../../lib/fft/resultsWords';
@@ -32,7 +32,7 @@ export interface ResultsListProps {
 
 /** The headline figures in the rail's order (design.md §3; the chips follow it). */
 export { HEADLINE_METRICS };
-const HEADLINE = new Set<string>(HEADLINE_METRICS);
+const HEADLINE = new Set<string>(HEAD_IDS);
 /** Figures whose home is elsewhere on the page (D36): HD2 and HD3 in the dock's Harmonics table. Exports keep them. */
 const NOT_IN_RAIL = new Set<string>(['M-HD2']);
 
@@ -128,7 +128,7 @@ export default function ResultsList({ result, onInfo, onShowCoherence }: Results
     );
   };
   const byId = new Map(result.metrics.map((m) => [m.id, m]));
-  const head = HEADLINE_METRICS.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  const head = HEAD_IDS.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   const rest = result.metrics.filter((m) => !HEADLINE.has(m.id) && !NOT_IN_RAIL.has(m.id));
 
   return (

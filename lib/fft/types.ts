@@ -463,6 +463,8 @@ export interface CheckResult {
   /** A stable name (C10: 'leakage-limited'). */
   name?: string;
   action?: CheckAction;
+  /** The sentence's key when it is not `fft.checks.<id>` (U7g: C1 on a Welch estimate, `fft.checks.C1seg`). */
+  words?: string;
 }
 
 /** The zoom FFT's points in every Y unit (the DFT's normalisation, E8) and the range it used. */

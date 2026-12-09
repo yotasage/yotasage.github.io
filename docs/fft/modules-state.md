@@ -49,7 +49,7 @@ the part you need here rather than the code.
   `referencedDatasetIds(stack)`. U4c-1: `whatLabel(what, before, after)` (`fft.undo.what`/`whatMore`: a named action with its change, N first), `isPendingWhat`, `resolveLabel` (the store words a pending label on an edit and on a gesture's commit).
 - [state/store.ts](../../lib/fft/state/store.ts) (15.2): `FftState` (history, view, ui), `DocAction` (`setup`,
   `signal`, `plot`, U3a's `MarkAction`s, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
-  `apply`; U7e: `activate` gives a starter example its own band, full scale, bits, channels and two-tone mode, `EXAMPLE_OWN` dropped from `owned`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
+  `apply`; U7e: `activate` gives a starter example its own band, full scale, bits, channels and two-tone mode, `EXAMPLE_OWN` dropped from `owned`; U7g: `applyDocAction` swaps the untouched ADC strip and the two-tone preset when two-tone mode changes, strip.ts `stripForTwoTone`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
   `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`, U4d-1's `selectStrip`; a strip
   change is an `apply` with `{ strip }` and its label: strip.ts `pinLabel` or stripView.ts `changeLabel`), `createFftStore`

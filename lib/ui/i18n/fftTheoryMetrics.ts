@@ -18,6 +18,7 @@ export const en = {
   'fft.theory.d.M-STAT': 'Record mean (DC offset), peak-to-peak swing, AC RMS, and clipped sample fraction.',
   'fft.theory.d.M-IMD': 'Worst 3rd-order and 2nd-order intermodulation products relative to the weaker fundamental tone.',
   'fft.theory.d.M-IP3': 'Output and input third-order intercept points computed from tone power and worst IM3 product.',
+  'fft.theory.d.M-FUND2': 'The upper of the two tones: its frequency, level and peak amplitude, measured as the lower tone is.',
   'fft.theory.d.M-ILV': 'Strongest offset or gain/timing-skew interleaving image spur across M channels.',
   'fft.theory.d.M-FOMW': 'Energy per conversion step (Walden Figure of Merit). Lower is better.',
   'fft.theory.d.M-FOMS': 'Schreier Figure of Merit combining SNDR, signal bandwidth, and power dissipation. Higher is better.',

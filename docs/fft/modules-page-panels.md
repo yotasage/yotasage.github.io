@@ -20,11 +20,13 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   of every row (U4d-1, D38: and its pin `fft-pin-<metric>`, `aria-pressed` while the figure is on the headline strip, beside
   the "i" in `.rowBtns`, one undo entry through lib/fft/strip.ts `editStrip`; the sub-line is `data-part=sub`); f₀'s coherence line is the button `fft-coherence-badge`, a pointer to the coherence home (U4c-1, D37: its words, a click opens and flashes the home; U4b-2, D36: "Coherent" or "Non-coherent" only; M is the "Cycles in record (M)" row's, first under "More figures of merit"); `NOT_IN_RAIL` leaves out `M-HD2` (HD2/HD3 are the Harmonics table's, D36; the exports keep it). A label wraps at its spaces, a value
   that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
+  U7g: a two-tone record's `M-FUND2`, `M-IMD` and `M-IP3` follow f₁ under the heading (`HEAD_IDS`).
 - [ChecksList.tsx](../../components/Fft/ChecksList.tsx) (U4c-1, D37, P18): `fft-checks`, the count `fft-checks-count` in words, each
   `fft-check` (`data-check` id, `data-level`) with its level and finding in words, then `fft-check-fix` (`data-fix`,
   worded as its undo entry; lib/fft/checkFixes.ts `checkFixes`, two for C16 (U7e); C1/C10's coherent N through `onSnap`) or `fft-check-look`; `fft-check-applied`.
   U7e (B-JS): the sentences, fixes and looks (`lib/ui/i18n/fftCheckText.ts`, registered by `lib/ui/i18nRegister/fftCheckText.ts`) load after the first paint (`useCheckWords`; `FftLazyLoading` until then); CompareDock imports the register.
-  `checkWords(params)` (exported in U5b-2 for CompareDock's Checks column).
+  `checkWords(params)` (exported in U5b-2 for CompareDock's Checks column). U7g: a check's `words` key, when set, is its
+  sentence (C1 on Welch: `fft.checks.C1seg`); the band's edges in a fix or undo text by `fmtBandLabel` (fftStore.tsx).
 - [AppliedNote.tsx](../../components/Fft/AppliedNote.tsx) (U4c-1): `useApplied()` (`mark()` after a dispatch; `shown` while that
   entry is the last) and the line "Changed: …" (`fft.fix.applied`).
 - [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36; U4d-1: rows `data-order`, the level cell `data-part=value`, the home of the strip's HD2 and HD3 tiles) and
@@ -109,7 +111,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`data-delta` the text, "—", `self` or `wait`; `data-delta-exact`) on its label's line (in the meter view under its
   sub-line with "vs …"), and Customize… names the reference `fft-strip-vs`. FftTool's `selectStripRef` adds a reference
   to what makes `useCompareResults` analyse the other datasets.
-- [StripPopover.tsx](../../components/Fft/StripPopover.tsx) (U4d-1, lazy): Customize… `fft-strip-panel` (role dialog: the
+- [StripPopover.tsx](../../components/Fft/StripPopover.tsx) (U4d-1, lazy; U7g: figures named by `tileName`, f₁ and f₂ on two tones): Customize… `fft-strip-panel` (role dialog: the
   presets `fft-strip-preset-<id>` as radios, "Custom" when edited; the figures `fft-strip-figures`, the strip's first
   with their handle `fft-strip-handle-<figure>` (a pointer drag, or ↑ ↓ with the focus kept), tick `fft-strip-tick-<figure>`
   and units `fft-strip-unit-<figure>-own|pct`, then the rest, "(not in this analysis)" where the figure would show "—";

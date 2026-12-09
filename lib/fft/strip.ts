@@ -17,12 +17,13 @@ import type { FftStore } from './state/store';
 /**
  * Every figure a tile can show. `M-…` is the results rail's row of that metric; `M-FUND.level` and `M-STAT.rms` are
  * a part of the f₀ and statistics rows' sub-lines; `H-2` and `H-3` the dock's Harmonics table's rows (D36: HD2 and
- * HD3 live there); `C-POWER` and `C-SNR` the Cursors tab's band power and band SNR (offered while A and B are placed).
+ * HD3 live there); `C-POWER` and `C-SNR` the Cursors tab's band power and band SNR (offered while A and B are placed);
+ * `M-FUND2` a two-tone record's upper tone f₂ (U7g).
  */
 export const STRIP_FIGURES = [
   'M-SNR', 'M-SNDR', 'M-ENOB', 'M-SFDR', 'M-THD', 'M-FUND', 'M-FUND.level', 'M-THDN', 'H-2', 'H-3', 'M-SFDR-NH',
   'M-NF', 'M-NINT', 'M-JIT', 'M-CYCLES', 'M-STAT', 'M-STAT.rms', 'M-IMD', 'M-IP3', 'M-ILV', 'M-FOMW', 'M-FOMS',
-  'C-POWER', 'C-SNR',
+  'C-POWER', 'C-SNR', 'M-FUND2',
 ] as const;
 export type StripFigure = (typeof STRIP_FIGURES)[number];
 
@@ -54,7 +55,7 @@ export interface StripDoc {
   reference?: string;
 }
 
-export const STRIP_PRESETS = ['adc', 'dac', 'fom', 'rf', 'audio', 'ilv', 'power'] as const;
+export const STRIP_PRESETS = ['adc', 'dac', 'fom', 'rf', 'audio', 'ilv', 'power', 'twotone'] as const;
 export type StripPreset = (typeof STRIP_PRESETS)[number];
 
 const T = (...figs: (StripFigure | [StripFigure, StripUnit])[]): StripTile[] =>
@@ -70,7 +71,19 @@ export const PRESET_TILES: Readonly<Record<StripPreset, readonly StripTile[]>> =
   audio: T('M-THDN', 'M-THD', 'M-SNR', 'H-2', 'H-3', 'M-FUND'),
   ilv: T('M-ILV', 'M-SFDR', 'M-SNDR', 'M-ENOB'),
   power: T('M-FUND', 'M-FUND.level', ['M-THD', 'pct'], 'H-2', 'H-3', 'M-STAT.rms'),
+  // U7g (BL324): a two-tone record's figures, no harmonics of one tone; the ADC preset becomes it with two-tone mode.
+  // Four tiles: IMD's and IP3's pairs of values are wide, and six such tiles would scroll at 1024 px (BL312).
+  twotone: T('M-FUND', 'M-FUND2', 'M-IMD', 'M-IP3'),
 };
+
+/**
+ * U7g: the strip after two-tone mode changed from `was` to `now` (an example's own setup, D44, or the setup's box): the
+ * untouched ADC preset becomes the two-tone preset and back, in the same undo entry; any other strip is the visitor's.
+ */
+export function stripForTwoTone(s: StripDoc, was: boolean, now: boolean): StripDoc {
+  if (was === now || s.tiles.some((t) => t.limit) || !sameFigs(s.tiles, PRESET_TILES[now ? 'adc' : 'twotone'])) return s;
+  return { ...s, tiles: PRESET_TILES[now ? 'twotone' : 'adc'].map((t) => ({ ...t })) };
+}
 
 export const STRIP_STORAGE_KEY = 'ys.fft.strip.v1';
 export const STRIP_VERSION = 1;

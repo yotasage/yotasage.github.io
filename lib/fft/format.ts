@@ -71,6 +71,19 @@ export function fmtSig(v: number, sig = 4): string {
 }
 
 /**
+ * U7g (BL326): a band's edges in an undo label ("0–100770", lib/fft/state/history.ts labelValue) in hertz with the
+ * upper edge's prefix, "0–100.77 kHz", "10–80 kHz", "500 Hz–2 kHz"; any other text as it is.
+ */
+export function fmtBandLabel(v: string): string {
+  const m = /^(-?[\d.e+-]+)–(-?[\d.e+-]+)$/.exec(v);
+  if (!m) return v;
+  const hi = fmtSi(Number(m[2]), 'Hz', 7);
+  const lo = Number(m[1]) === 0 ? '0' : fmtSi(Number(m[1]), 'Hz', 7);
+  const unit = hi.slice(hi.lastIndexOf(' '));
+  return `${lo.endsWith(unit) ? lo.slice(0, -unit.length) : lo}–${hi}`;
+}
+
+/**
  * A quantity with an SI prefix and `sig` significant figures, no padded zeros: fmtSi(0.94, 'Vpk') = "940 mVpk",
  * fmtSi(-5.96e-7, 'V') = "-596 nV". A dB unit gets fmtDb's fixed decimals instead, a unit without prefixes
  * (takesPrefix) fmtSig's figures.

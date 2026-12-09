@@ -3,7 +3,7 @@
 // the view (limits) and the ui (workspace, panels) beside it never enter undo. Framework-free: the React binding is
 // useFftStore.ts.
 
-import type { StripDoc } from '../strip';
+import { stripForTwoTone, type StripDoc } from '../strip';
 import type { BuiltinPresetId } from '../data/presets';
 import type { PlotTabId, Setup, SignalDef } from '../types';
 import {
@@ -140,8 +140,18 @@ function activate(doc: FftDoc, meta: DatasetMeta, list: DatasetMeta[], compareId
   };
 }
 
-/** The document after a doc action (the same object when the action changes nothing). */
+/**
+ * The document after a doc action (the same object when the action changes nothing). U7g: when two-tone mode changes
+ * (an example's own setup or the setup's box), the untouched ADC strip and the two-tone preset follow it in that entry.
+ */
 export function applyDocAction(doc: FftDoc, a: DocAction): FftDoc {
+  const next = docAfter(doc, a);
+  if (next === doc || a.type === 'apply') return next;
+  const strip = stripForTwoTone(next.strip, doc.setup.twoToneMode, next.setup.twoToneMode);
+  return strip === next.strip ? next : { ...next, strip };
+}
+
+function docAfter(doc: FftDoc, a: DocAction): FftDoc {
   switch (a.type) {
     case 'setup': {
       const setup = patchOf(doc.setup, a.patch);
