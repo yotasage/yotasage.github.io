@@ -28,7 +28,7 @@ import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/o
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, voltText } from './format';
 import OverviewBar from './OverviewBar';
-import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { CHART_H, CHART_SIZE, CHART_W, setFigure } from './figureRegistry';
 import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, laneSelection, lanesKey, laneSteps, sweepLanes, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
@@ -245,8 +245,10 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const { absent } = live.current;
         setFigure('overview', {
           name: 'overview',
-          build: (th) => {
-            const f = overviewChart({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style, names }, PL);
+          size: CHART_SIZE,
+          build: (th, sz) => {
+            const at = sz.width === CHART_W && sz.height === CHART_H ? PL : overviewLayout(sz.width, sz.height, lanes.length);
+            const f = overviewChart({ width: sz.width, height: sz.height, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style, names }, at);
             return figure({ ...f, traces: withAbsent(f.traces, absent), list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style }) }, th);
           },
         });
@@ -285,8 +287,10 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const span = { fromMs: v[0], toMs: v[1] };
     setFigure('overview', {
       name: 'overview',
-      build: (th) => {
-        const f = overviewChart({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names }, L);
+      size: { width: w, height: h },
+      build: (th, sz) => {
+        const at = sz.width === w && sz.height === h ? L : overviewLayout(sz.width, sz.height, lanes.length);
+        const f = overviewChart({ width: sz.width, height: sz.height, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names }, at);
         return look.figure({ ...f, traces: withAbsent(f.traces, absent), list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style: look.style }) }, th);
       },
     });

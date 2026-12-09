@@ -3,16 +3,18 @@
  * Each chart registers its builder when it draws (the same input as on screen, without hover and drag) and removes
  * it when it goes; the Export menu and the charts' own export buttons read them here.
  */
-import type { ChartTheme } from '../../lib/inl/chart/theme';
-import type { DisplayList } from '../../lib/plotter/scene/list';
+import type { FigureSize, FigureSource } from '../../lib/inl/export/figures';
 
 /** L11c: `adc` is the ADC box's chart (the tab shown). */
 export type FigureSlot = 'overview' | 'settling' | 'chart' | 'adc';
 
-export interface Figure {
+/**
+ * P6b-2: `build(theme, size)` draws the chart at `size` (figure units; an export setup's layout, figures.ts
+ * `figureLayout`); `size` is the chart's own, which the Default preset and the one-click exports use.
+ */
+export interface Figure extends FigureSource {
   /** The file name's stem (made safe on download) and the PDF's title. */
   name: string;
-  build(theme: ChartTheme): DisplayList;
 }
 
 const figures = new Map<FigureSlot, Figure>();
@@ -35,3 +37,5 @@ export function onFigures(l: () => void): () => void {
 /** The size of an exported chart tab, in figure units (0.8 pt each: 608 × 352 pt). */
 export const CHART_W = 760;
 export const CHART_H = 440;
+/** The exported chart tab's own size. */
+export const CHART_SIZE: FigureSize = { width: CHART_W, height: CHART_H };

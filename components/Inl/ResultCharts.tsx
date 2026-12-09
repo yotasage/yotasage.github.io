@@ -27,7 +27,7 @@ import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
-import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { CHART_SIZE, setFigure } from './figureRegistry';
 import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
@@ -233,8 +233,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     // L9a: the same chart for an export, at the print size and without pick or hover.
     setFigure('chart', {
       name: `${source?.name ?? 'inl'} ${rkind}`,
-      build: (pt) => {
-        const f = resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
+      size: CHART_SIZE,
+      build: (pt, sz) => {
+        const f = resultsList({ width: sz.width, height: sz.height, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
         return lg.figure({ ...f, list: nt.figure(f.list, { ...nd, th: pt, panels: f.panels }) }, pt);
       },
     });

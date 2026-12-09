@@ -11,7 +11,7 @@ import { secondsText, weightName } from '../../lib/inl/hintWords';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
-import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { CHART_SIZE, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
@@ -127,7 +127,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         largest: view.bits.largest ? `${catShort(t)(view.bits.cats[view.bits.largest.cat])}|${view.bits.largest.value}` : '',
       });
       const data = view.bits;
-      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, build: (pt) => lg.figure(bitsList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
+      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, size: CHART_SIZE, build: (pt, sz) => lg.figure(bitsList({ width: sz.width, height: sz.height, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
     } else if (view.allan) {
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const words = allanWords(t, view.allan);
@@ -142,7 +142,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
       });
       const data = view.allan;
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => lg.figure(allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
+      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, size: CHART_SIZE, build: (pt, sz) => lg.figure(allanList({ width: sz.width, height: sz.height, data, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';

@@ -12,7 +12,7 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { signed, stampText, voltText } from './format';
 import { spreadWords } from './InspectorDrift';
 import { chartTheme } from './overviewLanes';
-import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { CHART_SIZE, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
@@ -106,7 +106,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
         spreadBefore: String(source.drift?.before.rmsV ?? ''), spreadAfter: String(source.drift?.after.rmsV ?? ''),
       });
-      setFigure('chart', { name: `${source.name} drift model`, build: (pt) => lg.figure(driftModelList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names }), pt) });
+      setFigure('chart', { name: `${source.name} drift model`, size: CHART_SIZE, build: (pt, sz) => lg.figure(driftModelList({ width: sz.width, height: sz.height, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names }), pt) });
     } else if (view.aux) {
       const code = view.aux;
       const words = { x: view.auxName, y: t('inl.aux.y', { c: code.code }), fit: t('inl.aux.fit', { slope: slopeText(code) }) };
@@ -116,7 +116,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
-      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, build: (pt) => lg.figure(auxList({ width: CHART_W, height: CHART_H, code, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names }), pt) });
+      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, size: CHART_SIZE, build: (pt, sz) => lg.figure(auxList({ width: sz.width, height: sz.height, code, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names }), pt) });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';

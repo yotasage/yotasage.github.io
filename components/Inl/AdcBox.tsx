@@ -20,7 +20,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
 import { levelText, type AdcShown } from './adcView';
 import { adcChartWords, adcFigureBuild, adcFigureName } from './adcFigure';
-import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { CHART_SIZE, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
 import { isAdcTarget, onChartRequest } from './chartLink';
 import { chartTheme } from './overviewLanes';
@@ -81,7 +81,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   // L11c: the chart shown as the figure slot `adc` (print look, no pick or hover), gone with the box.
   useEffect(() => {
     const build = adcFigureBuild(shown, kind, words, view, { style: lg.style, names: lg.names, place: lg.place });
-    setFigure('adc', build ? { name: adcFigureName(shown, kind), build: (theme) => build(theme, CHART_W, CHART_H) } : null);
+    setFigure('adc', build ? { name: adcFigureName(shown, kind), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height) } : null);
   }, [shown, kind, words, view, lg.style, lg.names, lg.place]);
   useEffect(() => () => setFigure('adc', null), []);
 

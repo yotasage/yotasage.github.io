@@ -113,7 +113,7 @@ export async function saveFigure(slot: FigureSlot, format: FigureFormat): Promis
     if (anyNotes()) await NOTES.load();
     // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
     const m: typeof import('../../lib/inl/export/figures') = await import('../../lib/inl/export/figures');
-    const blob = await m.figureBlob(f.build, format, f.name);
+    const blob = await m.figureBlob(f, format, f.name);
     triggerDownload(blob, name, MIME[format]);
     return name;
   } finally {

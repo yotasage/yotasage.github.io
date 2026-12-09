@@ -17,7 +17,7 @@ import type { PooledLevel } from '../../lib/inl/linearityTypes';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { clockText, signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
-import { CHART_H, CHART_W, setFigure } from './figureRegistry';
+import { CHART_SIZE, setFigure } from './figureRegistry';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
@@ -216,7 +216,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     const c = compareList(input, L);
     pv.drawn(c.panels, c.list.items);
     // L9a: the same chart for an export, at the print size and without pick or hover.
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => lg.figure(compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null}), th) });
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, size: CHART_SIZE, build: (th, sz) => lg.figure(compareList({ ...input, width: sz.width, height: sz.height, theme: th, pick: null, hover: null}), th) });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;
