@@ -1,0 +1,136 @@
+# Serial monitor: plan
+
+| | |
+|---|---|
+| Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), not built yet; a card on the main page when phase 1 ends |
+| Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
+| Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
+| Status | Plan written (P0). Next: S0 (research). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
+
+**How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
+said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
+it) or **Proposed** (waits for a step's research); all are in [decisions.md](decisions.md). Facts carry a label:
+**Measured** (seen on the owner's machine on the date given), **Web** (read on a named page on 2026-12-09),
+**General knowledge** (S0 confirms it before anything relies on it).
+
+| File | What it holds |
+|---|---|
+| [decisions.md](decisions.md) | Every decision with its status and reason |
+| [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
+| [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
+| [design.md](design.md) | The studio shell applied to this tool |
+| [examples.md](examples.md) | The built-in simulated devices and the loggers each opens with |
+| [performance.md](performance.md) | Budgets |
+| [security.md](security.md) | What the page must never do with received bytes, files and scripts |
+| [milestones.md](milestones.md) | Every step's scope and "done when" |
+| [test-files.md](test-files.md) | The Pico 2 on COM11, what it prints, what the harness may send |
+
+## Goal
+
+A serial monitor that an engineer keeps open all day instead of PuTTY, Tera Term, CoolTerm, RealTerm, Docklight or the
+Arduino IDE's monitor, because:
+
+1. **Logging is first class.** Any number of loggers read the same port, each with its own rule (every line, lines a
+   regex includes or excludes, regex groups as CSV columns), its own format and its own file, in the browser or on
+   disk, and a log that runs for days survives a crashed tab.
+2. **It shows what matters.** The latest captured values are large tiles above the terminal; the terminal stays smooth
+   with millions of lines, with timestamps, search, filters and colour rules.
+3. **It is a polished program.** The studio look and interaction rules of the plotter, the FFT tool and the INL & DNL
+   analyser; every setting undoable; every wait shown; reconnects by itself when a board reboots.
+4. **It can be tried without hardware.** Built-in simulated devices stream realistic text in real time, each opening
+   with loggers already set up; later, visitors describe their own device in Python.
+
+## Owner requirements (2026-12-09)
+
+| ID | Requirement | Planned in |
+|---|---|---|
+| R1 | A new tool: a serial monitor | this set |
+| R2 | Logging to one or more files, in the browser or to a file on the filesystem | S3, S5c |
+| R3 | Several logging sessions on the same port, each with its own criteria or regex | S3, S5c |
+| R4 | The example use: log when each temperature reading was taken, from the Pico 2 firmware's status line (`…, U10 31.25 C`) | S3, S5c, S6 (the sensor is not connected: the harness's simulated device carries the temperature, the real Pico 2 the rest) |
+| R5 | Most if not all features of high-end, popular serial monitors | S0 (survey), phases 1–3 |
+| R6 | UI and UX matter most; shaped like the plotter, FFT and INL & DNL tools | design.md, ux.md, S5a–S5d |
+| R7 | Built-in examples where data comes in over time | S1, S5a, [examples.md](examples.md) |
+| R8 | Visitors describe a device's behaviour in code (Python) that writes text to the terminal, to experiment with logging | T5 (D5 designs for it from S1) |
+| R9 | The work is done on its own branch | `serial-monitor` |
+| R10 | Site rules: static export, files never leave the device, every wait shown, no forced modes, undo, phone width, EN and NB, Light/Dark/High Contrast | every step |
+| R11 | A planning session first; no work before every question is settled (owner, 2026-12-09) | Q1–Q12 below |
+| R12 | Plain human-readable ASCII text is the main use; everything else is a bonus for later (Q4) | D3 |
+
+## Owner answers (2026-12-09)
+
+| Q | Question | Answer | Where it went |
+|---|---|---|---|
+| Q1 | Where logs go | Every line to browser storage at once (survives a crashed tab), copied to a disk file every 10 s and on rotation | D7 |
+| Q2 | Timestamps | The PC's receive time, plus an optional device time taken from the line by a named group; about 1 ms is good enough | D8 |
+| Q3 | Phase 1 cut | As proposed: values strip in phase 1, live plot and full VT100 in phase 2 | Phases |
+| Q4 | Binary protocols | Mainly plain ASCII text; everything else is a bonus and can come later | D3, R12 |
+| Q5 | Send to plotter / INL & DNL | Yes, in phase 2, once `inl-dnl` is merged | D21, T4 |
+| Q6 | A read-only capture of COM11 | Yes; done 2026-12-09 ([test-files.md](test-files.md)) | test-files.md |
+| Q7 | Python devices: when | Wait, but design and build with them in mind (the Python playground and its Pyodide are already on `main`) | D5, D22 |
+| Q8 | A speed control for simulated time | No: real time is good enough | D18 |
+| Q9 | Hex out of phase 1 completely | Yes: only visible marks for control characters and bad bytes in phase 1 | D3 |
+| Q10 | Python devices in which phase | At the end of phase 2 | D22, T5 |
+| Q11 | Keep the screen awake while a logger runs, and warn on closing the tab | Yes | D11 |
+| Q12 | May the harness send commands to the Pico 2 | Yes (`help`, `ctrl`, waveform commands); never 1200 baud | D23, test-files.md |
+
+The Pico 2 on COM11 is not connected to anything (owner, 2026-12-09): it reports `RC32504A NOT configured, U10 no
+answer`, so its lines carry no temperature.
+
+## Ground rules (CLAUDE.md applied to this tool)
+
+- **Static export, no server.** Everything runs in the browser; reading ports, splitting lines, matching and logging
+  run in a Web Worker where the browser allows it (S0).
+- **Files and received data never leave the device.** No uploads, analytics or third-party requests; the harness
+  checks that the page makes no request outside the site.
+- **Self-hosted assets only**; a **licence check** for every new dependency, listed on `/licenses`. The plan expects
+  no new site dependency in phase 1 (xterm.js for phase 2's VT100 mode is already served by the Python playground
+  through `lib/python/xtermLoader.ts`; Pyodide for T5 likewise).
+- **Site rules:** `components/PageHead.tsx`, the home link, the site footer, a home card (`lib/ui/toolCatalog.ts`)
+  with an icon (`components/Home/ToolIcon.tsx`), an Open Graph image in `public/og/`, EN/NB text with parity
+  (`check:repo`), Light, Dark and High Contrast, phone width. The look is the plotter's studio language (D13).
+- **Size.** No file over 40 kB, docs included; text split under `lib/ui/i18n/serial*.ts` before any part nears it.
+- **Where things go.** `lib/serial/` (framework-free engine), `lib/serial/worker/`, `lib/serial/devices/`,
+  `components/Serial/`, `styles/Serial*.module.css`, `scripts/harness/serial/` (own `package.json`, `node_modules`
+  ignored), `docs/serial-monitor/`.
+- **Verify** with `npm run verify` and the tool's harness (`npm run check`, later `npm run ui`) before a step is done.
+- **Hardware.** The owner's Pico 2 on COM11 is used by the exact rules of [test-files.md](test-files.md): never open
+  it at 1200 baud, only the commands listed there, and skip the hardware rows with a note when it is not there.
+- **Ports.** Dev `3000` is the main folder's; this worktree's dev server uses **3051**, the harness's `next start`
+  **3050** (3020–3049 are named by other tools' docs; S0 confirms both are free).
+- **Worktree setup.** The worktree needs its own `npm install` before its first build (S0 runs it; `postinstall`
+  fills the git-ignored `public/` assets and `lib/generated/`).
+- **Commits.** One per step on `serial-monitor`, explicit paths, no push, one paragraph of tagged sentences
+  (`ADDED:`, `CHANGED:`, `FIXED:`, `REMOVED:`, `UPDATED:`), ending with the Co-Authored-By line.
+- **The owner does not review code.** Quality comes from tests against known answers (simulated devices with a
+  known stream), the harness and measured budgets.
+- **Do not stop at checkpoints** (owner, 2026-12-04): small questions are decided with the recommended option,
+  recorded in decisions.md and raised in the progress message.
+- **Steps by agents** per [docs/agent-workflow.md](../agent-workflow.md): one agent at a time, under about 200k tokens
+  of context, engine and page split, a watchdog while agents run.
+
+## Phases and status
+
+Phase 1 is the smallest version the owner can use every day; the owner tries it before phase 2 starts.
+
+| Step | What | Status |
+|---|---|---|
+| P0 | This plan, after the planning session | **Done** 2026-12-09 |
+| **Phase 1** | | |
+| S0 | Research: Web Serial in Edge, Chrome and Firefox; file durability; background tabs; timestamps; the survey of other monitors; code to reuse; how the harness drives a port | Next |
+| S1 | Device contract, the built-in simulated devices, the fake Web Serial for tests, the harness skeleton | — |
+| S2 | Engine: bytes to lines (decoding, line ends, ANSI colours, `\r` overwrite, timestamps), the line store, search and filters | — |
+| S3 | Engine: loggers (rules, captures, formats, throttling, start/stop, rotation) and storage (browser journal, disk copy, recovery) | — |
+| S4 | The worker and the port layer: real and simulated ports, settings, signals, errors, reconnect, profiles, batched updates to the page | — |
+| S5a | Page: the shell, start screen with examples, ports panel, the terminal view, status line | — |
+| S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | — |
+| S5c | Page: loggers panel and editor with live preview, values strip, folder, keep awake, undo | — |
+| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log | — |
+| S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |
+| **Phase 2** (after the owner has tried phase 1) | | |
+| T1 | Live plot of captured values with the plotter's engine | — |
+| T2 | Triggers (beep, notification, auto-reply, start a logger), send a file, scripts | — |
+| T3 | Full VT100 terminal mode (xterm.js, already on the site) | — |
+| T4 | Send to plotter; Send to INL & DNL (code log and auxiliary log), after `inl-dnl` is merged | — |
+| T5 | Python devices (Pyodide from the Python playground) and replay of a saved log as a device | — |
+| **Later** (bonus, R12) | Hex and mixed view, hex send, binary framing (COBS, SLIP, length-prefixed), decoders (NMEA fields, Modbus); Bluetooth serial ports; Android (WebUSB polyfill, or Web Serial on Android 17) | — |
