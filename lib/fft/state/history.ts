@@ -114,8 +114,6 @@ export function describeEdit(before: FftDoc, after: FftDoc): HistoryLabel {
   const plot = fieldChanges<PlotChoices>(before.plot, after.plot);
   if (plot.length) parts.push(changeLabel('plot', plot));
   parts.push(...marksLabel(before, after));
-  const labels = labelsLabel(before, after);
-  if (labels) parts.push(labels);
   if (parts.length === 1) return parts[0];
   if (parts.length === 0) {
     if (!same(before.followed, after.followed)) return { key: 'fft.undo.followed' };
@@ -124,35 +122,7 @@ export function describeEdit(before: FftDoc, after: FftDoc): HistoryLabel {
   return { key: 'fft.undo.many', params: { count: parts.length } };
 }
 
-/**
- * U8c (D42): the label of what an edit did to the moved callouts (none when nothing): one callout moved or put back,
- * `fft.undo.labelMove` / `fft.undo.labelReset` {name}, else `fft.undo.labelsReset`. A pinned marker's callout that went
- * with its marker is the marker's edit, not one of these. The page passes its own label with the callout's name; this
- * words the rest (a pinned marker by its id: "M1").
- */
-export function labelsLabel(before: FftDoc, after: FftDoc): HistoryLabel | null {
-  if (before.labels === after.labels) return null;
-  const kept = new Set(after.markers.map((m) => m.id));
-  const gone = new Set(before.markers.filter((m) => !kept.has(m.id)).map((m) => `pin-${m.id}`));
-  const ids = new Set<string>();
-  let moved = false;
-  for (const tab of ['spectrum', 'intnoise'] as const) {
-    const b = before.labels?.[tab] ?? {};
-    const a = after.labels?.[tab] ?? {};
-    for (const id of new Set([...Object.keys(b), ...Object.keys(a)])) {
-      if (gone.has(id)) continue;
-      const x = b[id];
-      const y = a[id];
-      if (x && y && x[0] === y[0] && x[1] === y[1]) continue;
-      ids.add(id);
-      if (y) moved = true;
-    }
-  }
-  if (ids.size === 0) return null;
-  if (ids.size > 1) return { key: 'fft.undo.labelsReset' };
-  const id = [...ids][0];
-  return { key: moved ? 'fft.undo.labelMove' : 'fft.undo.labelReset', params: { name: id.startsWith('pin-') ? id.slice(4).toUpperCase() : id } };
-}
+// U8c (D42): the moved callouts' own words are ./labelEdits `labelsLabel` (off the first load since U8d-1).
 
 /**
  * U4c-1 (P2, P18): the label of an action the tool names, with what it changed: "Snap to integer cycles: N 4096 →

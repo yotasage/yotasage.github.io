@@ -11,6 +11,17 @@ import { createDefaultSetup, runAnalysis } from '../metrics/analyze';
 import type { AnalysisResult } from '../types';
 import { englishWords, type FftView } from './figure';
 import { labelGrip, labelPlaces, labelsText, sceneFigure, type FftScene, type LabelHost } from './scene';
+import { defaultDoc } from '../state/doc';
+import type { EditAction } from '../state/store';
+
+/** U8d-1: the grip dispatches the store's `edit` (lib/fft/state/labelEdits.ts); read back as the callout it changed. */
+function asLabel(a: EditAction, labels: FftView['labels']) {
+  const before = { ...defaultDoc(), ...(labels ? { labels: { spectrum: labels } } : {}) };
+  const after = a.edit(before).labels?.spectrum ?? {};
+  const was = labels ?? {};
+  const id = [...new Set([...Object.keys(was), ...Object.keys(after)])].find((k) => JSON.stringify(was[k]) !== JSON.stringify(after[k]))!;
+  return { type: 'label', tab: 'spectrum', id, at: after[id] ?? null, label: a.label };
+}
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};
 
@@ -81,7 +92,7 @@ function setup(labels?: FftView['labels'], on = true) {
       tab: 'spectrum',
       record: labels,
       paint: (l) => painted.push(l),
-      dispatch: (a) => sent.push(a),
+      dispatch: (a) => sent.push(asLabel(a, labels)),
     } as LabelHost,
   };
   const s = stage();

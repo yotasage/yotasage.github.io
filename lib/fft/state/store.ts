@@ -72,7 +72,14 @@ export type DocAction =
   /** D18's chip: back to the visitor's own fs or N. */
   | { type: 'followBack'; field: 'fs' | 'n'; label?: HistoryLabel }
   /** Several parts at once (a preset, "Snap to integer cycles", a link): one entry with the given label. */
-  | { type: 'apply'; doc: Partial<FftDoc>; label: HistoryLabel };
+  | { type: 'apply'; doc: Partial<FftDoc>; label: HistoryLabel }
+  | EditAction;
+
+/**
+ * U8d-1: an edit built off the first load (the moved callouts, ./labelEdits; the notes, ./notes): the document after it
+ * (the same object: no entry) and its label, or the words of what it changed.
+ */
+export type EditAction = { type: 'edit'; edit: (doc: FftDoc) => FftDoc; label: HistoryLabel | ((before: FftDoc, after: FftDoc) => HistoryLabel) };
 
 export type HistoryAction =
   | { type: 'undo' }
@@ -185,9 +192,9 @@ function docAfter(doc: FftDoc, a: DocAction): FftDoc {
     case 'removeMarker':
     case 'markers':
     case 'cursors':
-    case 'label':
-    case 'labels':
       return applyMarkAction(doc, a);
+    case 'edit':
+      return a.edit(doc);
     case 'openDataset': {
       const drop = new Set(a.drop ?? []);
       let list = doc.datasets.list.slice();
@@ -237,7 +244,7 @@ function docAfter(doc: FftDoc, a: DocAction): FftDoc {
 }
 
 const DOC_ACTIONS: ReadonlySet<string> = new Set([
-  'setup', 'signal', 'plot', ...MARK_ACTIONS, 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply',
+  'setup', 'signal', 'plot', ...MARK_ACTIONS, 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply', 'edit',
 ]);
 
 export function isDocAction(a: FftAction): a is DocAction {
@@ -254,7 +261,7 @@ export function reduceFft(state: FftState, action: FftAction): FftState {
     const h = state.history;
     const next = applyDocAction(h.present, action);
     if (next === h.present) return state;
-    const history = h.gesture ? updateGesture(h, next) : pushEdit(h, next, resolveLabel(action.label, h.present, next));
+    const history = h.gesture ? updateGesture(h, next) : pushEdit(h, next, resolveLabel(typeof action.label === 'function' ? action.label(h.present, next) : action.label, h.present, next));
     return history === h ? state : { ...state, history };
   }
   switch (action.type) {

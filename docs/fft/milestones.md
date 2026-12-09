@@ -230,6 +230,12 @@ headline strip, phone, first load, accessibility) are done; their entries are in
     (mouse, pen, one finger), double click and double tap to put one back, no A on a long press over one, Show ▾ "Reset
     label places", the Markers tab's ↺, room made by loading touch's gestures on the first touch; area `labels`.
     **U8c done.** Moving a callout by the keyboard and showing hidden ones: BL332.
+  - **U8d-1: notes, the model, the figure and the exports (D43). Done** ([notes-U8d-1.md](notes-U8d-1.md)): room in
+    B-JS first (the callouts' edits through the store's generic `edit`, built off the first load; the notes checked in
+    the async restore), `FftDoc.notes` (session yes, link no; hostile input dropped and named), add, edit, move and
+    delete as one entry each with their words, the unit rule (a spectrum note hides in another unit or scale), the
+    notes drawn as the plotter's annotations on the page and in every export, `noteMarks.ts` for the tools.
+    U8d-2a (tools, press router, editor), U8d-2b (Notes list, phone, touch) and U8d-3 (styling) next.
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

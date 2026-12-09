@@ -41,23 +41,45 @@ the part you need here rather than the code.
   `spur`, `pin-<marker id>`), `isLabelOffset` (finite, ≤ `LEGEND_OFFSET_MAX`), `sanitizeLabels` (bad entries named
   `labels.<tab>.<id>`, the first 16 a tab), `dropPinLabels(labels, keep)`; `sanitizeDoc` drops pinned callouts without
   their marker. Kept in the session, never in the link (`docFromLink` drops the pinned ones with the markers it replaces).
+  U8d-1 (D43): `notes?: FftNote[]` (absent when none) and the type `FftNote` (id `n<k>`, `kind` textbox | arrow, `tab`,
+  data `x`, `y`, an arrow's tail `x2`, `y2`, `text`; spectrum `unit` + `scale`, window `view`). No check here: session.ts
+  keeps the raw list as `rawNotes` and [state/notesCheck.ts](../../lib/fft/state/notesCheck.ts) reads it off the first load.
+- [state/notes.ts](../../lib/fft/state/notes.ts) (U8d-1, D43, [notes-U8d-1.md](notes-U8d-1.md); scene chunk, types-only
+  imports): `NOTES_MAX` 64, `NOTE_TEXT_MAX` 1000, `NOTE_COORD_MAX` 1e300, `noteText` (`
+`, `	` kept, other controls
+  out), `isNoteId`, `isNoteCoord`, `nextNoteId`, `NotePlot`, `noteWhere(plot)` (a new note's unit + scale or view), the
+  unit rule `noteShown`/`notesShown(list, plot)` (spectrum: unit, and scale for dBFS/dBV/dBm; window: view; others
+  always), `notesHidden(list, plot)` ({count, places}: the Notes list's line, U8d-2b), list edits `addNote`, `editNote`,
+  `movedNote`, `moveNote` (data units; body moves an arrow's both ends), `placeNote` (a drag's place), `removeNote(s)`,
+  `withNotes(doc, list)` ([] → key deleted), and the store actions `noteAdd`, `noteEdit`, `noteMove` ({handle, dx, dy}
+  or {at}), `noteDelete`, `notesDelete(ids?)`: each an `edit` with its words (`fft.undo.noteAdd|arrowAdd|noteEdit|
+  arrowEdit|noteMove|arrowMove|noteDelete|arrowDelete|notesDelete`, in lib/ui/i18n/fftFigure*.ts). Tests: notes.test.ts.
+- [state/notesCheck.ts](../../lib/fft/state/notesCheck.ts) (U8d-1, loaded by `restoreSession` only for a session with
+  notes): `sanitizeNotes(raw, problems)` (not an array `notes`; bad or duplicate `notes.<i>` (16, then `notes.…`); cut
+  text `notes.<i>.text`; reading stops at 64 kept or 256 read, the rest one `notes.…`; fresh literals, so no
+  `__proto__`), `withNotes(checked)` (the sync twin the tests use: `rawNotes` → `doc.notes` + problems).
+- [state/labelEdits.ts](../../lib/fft/state/labelEdits.ts) (U8d-1 moved U8c's callout edits off the first load; the scene
+  chunk re-exports `labelEdit`): `LabelAction` (`label` {tab, id, at | null}, `labels` {tab?, ids?}),
+  `applyLabelAction`, `labelsLabel` (`fft.undo.labelMove|labelReset` {name}, `labelsReset`), `labelEdit(a)` → the
+  store's `edit` (the page's label, or labelsLabel's words). Tests: labels.test.ts.
 - [state/marks.ts](../../lib/fft/state/marks.ts) (10.7, U3a): `CursorId`, `MarkAction` (`cursor`, `activeCursor`,
-  `pinMarker`, `renameMarker`, `removeMarker`, `markers`, `cursors`; U8c-1: `label` {tab, id, at | null} and `labels`
-  {tab?, ids?}, a removed marker's callouts dropped in the same entry), `MARK_ACTIONS`, `sameGrid`, `rebin` (nearest
+  `pinMarker`, `renameMarker`, `removeMarker`, `markers`, `cursors`; a removed marker's callouts dropped in the same
+  entry; U8d-1 moved U8c-1's `label`/`labels` to ./labelEdits), `withLabels`, `MARK_ACTIONS`, `sameGrid`, `rebin` (nearest
   bin at the same frequency, null past the last), `MarksOnGrid`, `marksOn(doc, grid)` (what the page shows on a
   result's grid, with `dropped` for the note), `onGrid`, `nextMarkerId`, `applyMarkAction` (an edit on a new grid
   re-bins the document in the same entry), `binText`, `marksLabel` (the undo labels below). Tests in marks.test.ts.
 - [state/history.ts](../../lib/fft/state/history.ts) (6.5; D20): re-exports the plotter's undo stack and gesture API
   (`createUndoStack`, `pushEdit`, `beginGesture`, `updateGesture`, `commitGesture`, `cancelGesture`, `undoEdit`,
   `redoEdit`, `undoLabel`, `redoLabel`, `sameData`), `FFT_UNDO_LIMIT` (100), `windowText` ("kaiser β 14"),
-  `labelValue`, `setupChanges`, U8c-1's `labelsLabel` (`fft.undo.labelMove|labelReset` {name}, `labelsReset`),
+  `labelValue`, `setupChanges` (U8c-1's `labelsLabel` moved to ./labelEdits in U8d-1),
   `describeEdit(before, after)` (labels `fft.undo.setup|signal|plot` with field, from,
   to; `…Many`, `open`, `remove`, `select`, `compare`, U3a's `cursor` {cursor, from, to}, `cursors`, `cursorActive`,
   `markerPin` {f}, `markerRename`, `markerRemove`, `markers`, then `followed`, `many`, `edit`),
   `referencedDatasetIds(stack)`. U4c-1: `whatLabel(what, before, after)` (`fft.undo.what`/`whatMore`: a named action with its change, N first), `isPendingWhat`, `resolveLabel` (the store words a pending label on an edit and on a gesture's commit).
 - [state/store.ts](../../lib/fft/state/store.ts) (15.2): `FftState` (history, view, ui), `DocAction` (`setup`,
   `signal`, `plot`, U3a's `MarkAction`s, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
-  `apply`; U7e: `activate` gives a starter example its own band, full scale, bits, channels and two-tone mode, `EXAMPLE_OWN` dropped from `owned`; U7g: `applyDocAction` swaps the untouched ADC strip and the two-tone preset when two-tone mode changes, strip.ts `stripForTwoTone`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
+  `apply`, U8d-1's `EditAction` `edit` {edit(doc) → doc, label or (before, after) → label}: the callouts' and notes'
+  edits built off the first load, one case in the reducer; U7e: `activate` gives a starter example its own band, full scale, bits, channels and two-tone mode, `EXAMPLE_OWN` dropped from `owned`; U7g: `applyDocAction` swaps the untouched ADC strip and the two-tone preset when two-tone mode changes, strip.ts `stripForTwoTone`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
   `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`, U4d-1's `selectStrip`; a strip
   change is an `apply` with `{ strip }` and its label: strip.ts `pinLabel` or stripView.ts `changeLabel`), `createFftStore`
@@ -67,7 +89,8 @@ the part you need here rather than the code.
 - [state/session.ts](../../lib/fft/state/session.ts) (3.0; D21): `FFT_STORAGE_KEYS` (`ys.fft.session.v1`,
   `ys.fft.presets.v1`), `SESSION_FORMAT` (`ys-fft-session`) v1, `MAX_SESSION_CHARS` (256 Ki), `sessionOf`,
   `serializeSession` (a running gesture's base), `parseSession`/`checkSession` (refused with `empty`, `size`, `json`,
-  `format`, `version`; else the checked parts and `problems`).
+  `format`, `version`; else the checked parts and `problems`; U8d-1: `rawNotes`, the unread `doc.notes`, which
+  autosave.ts `restoreSession` checks by awaiting ./notesCheck `withNotes` (a failed load drops them, named `notes`)).
 - [state/storage.ts](../../lib/fft/state/storage.ts) (16.0; D21): IndexedDB `ys-fft` v1 (stores `datasets`, `recent`),
   `FftKv`, `openFftKv`, `MemoryFftKv` (structured-clone copies; tests), `STORAGE_LIMITS` (12 recent, 256 MiB, 512-byte
   thumbnail), `checkStoredDataset` (format, version, ids, Float64Array columns of `rows`, size, defaults; known fields

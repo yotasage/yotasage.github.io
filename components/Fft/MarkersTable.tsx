@@ -18,6 +18,7 @@ import { plotLevel } from '../../lib/fft/dsp/spectrum';
 import { fmtDb, fmtFreqAt } from '../../lib/fft/format';
 import { spectrumYMeta, type AxisWords } from '../../lib/fft/plot/spectrumY';
 import { useI18n } from '../../lib/ui/i18n';
+import { loadScene } from './useScene';
 import type { PageMarks } from './pageMarks';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
@@ -60,7 +61,7 @@ export default function MarkersTable({ store, result, on, binGrid, full, marks, 
         data-testid={`fft-marker-label-reset-${row}`}
         aria-label={t('fft.undo.labelReset', { name })}
         title={t('fft.undo.labelReset', { name })}
-        onClick={() => store.dispatch({ type: 'labels', ids: [id], label: { key: 'fft.undo.labelReset', params: { name } } })}
+        onClick={() => void loadScene().then((m) => store.dispatch(m.labelEdit({ type: 'labels', ids: [id], label: { key: 'fft.undo.labelReset', params: { name } } })))}
       >
         ↺
       </button>

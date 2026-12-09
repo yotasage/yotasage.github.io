@@ -31,7 +31,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   limits, t, w, h, plotStyle(theme), lastArea)` in render (U2b-1: the tab's stored view kept by `keepLimits`), the view
   as shown (the exports draw it), `sceneLegend` for the legend, the site shade. U8c-1 (D42): `view.labels`, the tab's
   moved callouts from `history.present.labels` (Spectrum, Integrated noise; the stored record, so stable), so a
-  session or a test store shows them and the exports draw them (the drag is U8c-2's).
+  session or a test store shows them and the exports draw them (the drag is U8c-2's). U8d-1 (D43): `view.notes`, the
+  document's notes list (`selectNotes`, every tab's; the figure shows this view's), so a session or a test store shows
+  them and the exports draw them; the tools are U8d-2's.
 - [usePlotSize.ts](../../components/Fft/usePlotSize.ts) (1.4, U2b-2): the canvas box's size from a ResizeObserver,
   applied in the next frame, or 120 ms after the last change while the shell has `data-dragging`.
 - [usePlotHover.ts](../../components/Fft/usePlotHover.ts) (11.7, U2b-2; U3c: the pointer on a shown badge keeps the point, the canvas `data-pin` and a tooltip, `badgeAt(x, y)`; [notes-U2b-2.md](notes-U2b-2.md), P14, P13,

@@ -1,0 +1,82 @@
+// U8d-1 (D43): the notes of a session file checked, off the first load. session.ts `checkSession` keeps the raw
+// `doc.notes` as `rawNotes` without reading it; autosave.ts `restoreSession` (already async) loads this module only when
+// a session has notes and calls `withNotes`; tests call the same `withNotes` synchronously on `parseSession`'s result.
+// Hostile input loses only what is wrong, each named: not an array (`notes`), a bad note (`notes.<i>`, the first 16,
+// then `notes.…`), a text cut at NOTE_TEXT_MAX (./notes) (`notes.<i>.text`), a duplicate id, and everything past NOTES_MAX kept
+// (one `notes.…`). Reading stops at NOTES_MAX kept or 4 × NOTES_MAX read, so 100 000 notes cost a short loop. Every
+// note is a fresh literal of known fields, so a raw `__proto__` is never copied.
+
+import { PLOT_TABS, isRecord, type FftDoc, type FftNote } from './doc';
+import { isYAxisUnit } from './settings';
+import { NOTES_MAX, isNoteCoord, isNoteId, noteText } from './notes';
+
+/** One note read back, or null; `cut` is set when its text was cut or cleaned. */
+function checkNote(v: unknown, flags: { cut: boolean }): FftNote | null {
+  if (!isRecord(v) || !isNoteId(v.id) || (v.kind !== 'textbox' && v.kind !== 'arrow') || typeof v.text !== 'string') return null;
+  const tab = v.tab;
+  if (typeof tab !== 'string' || !(PLOT_TABS as readonly string[]).includes(tab) || !isNoteCoord(v.x) || !isNoteCoord(v.y)) return null;
+  const text = noteText(v.text);
+  flags.cut = text.length !== v.text.length;
+  const n: FftNote = { id: v.id, kind: v.kind, tab: tab as FftNote['tab'], x: v.x, y: v.y, text };
+  if (v.kind === 'arrow') {
+    if (!isNoteCoord(v.x2) || !isNoteCoord(v.y2)) return null;
+    n.x2 = v.x2;
+    n.y2 = v.y2;
+  }
+  if (tab === 'spectrum') {
+    if (!isYAxisUnit(v.unit) || (v.scale !== 'tone' && v.scale !== 'noise')) return null;
+    n.unit = v.unit;
+    n.scale = v.scale;
+  } else if (tab === 'window') {
+    if (v.view !== 'shape' && v.view !== 'response') return null;
+    n.view = v.view;
+  }
+  return n;
+}
+
+/** The notes of a session file (undefined: none kept). Every dropped or cut one is named in `problems`. */
+export function sanitizeNotes(raw: unknown, problems: string[] = []): FftNote[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    problems.push('notes');
+    return undefined;
+  }
+  const out: FftNote[] = [];
+  const ids = new Set<string>();
+  let bad = 0;
+  const name = (p: string) => {
+    if (bad++ < 16) problems.push(p);
+    else if (bad === 17) problems.push('notes.…');
+  };
+  const flags = { cut: false };
+  for (let i = 0; i < raw.length; i++) {
+    if (out.length >= NOTES_MAX || i >= 4 * NOTES_MAX) {
+      if (bad <= 16) problems.push('notes.…');
+      break;
+    }
+    const n = checkNote(raw[i], flags);
+    if (!n || ids.has(n.id)) {
+      name(`notes.${i}`);
+      continue;
+    }
+    if (flags.cut) name(`notes.${i}.text`);
+    ids.add(n.id);
+    out.push(n);
+  }
+  return out.length ? out : undefined;
+}
+
+/**
+ * A checked session with its notes read: `rawNotes` checked into `doc.notes` (problems added) and taken off. The async
+ * restore and the tests share it.
+ */
+export function withNotes<T extends { doc: FftDoc; problems: string[]; rawNotes?: unknown }>(checked: T): T {
+  if (!('rawNotes' in checked)) return checked;
+  const { rawNotes, ...rest } = checked;
+  const problems = [...checked.problems];
+  const notes = sanitizeNotes(rawNotes, problems);
+  const doc = { ...checked.doc };
+  if (notes) doc.notes = notes;
+  else delete doc.notes;
+  return { ...rest, doc, problems } as T;
+}

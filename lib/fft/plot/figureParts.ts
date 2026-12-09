@@ -10,6 +10,7 @@ import type { LineStyle, MarkerShape, PlotMarker, PlotMode, PlotThemeChoice, Ref
 import { makeTrace } from '../../plotter/traceData';
 import { IDENTITY_TRANSFORM } from '../../plotter/data/draw';
 import type { TimeAxis, Values } from '../../plotter/data/timeAxis';
+import type { FftNote } from '../state/doc';
 
 /** A key of the FFT tool's words (lib/ui/i18n/fft.ts or fftFigure.ts). */
 export type FigureKey = keyof typeof fftEn | keyof typeof figEn;
@@ -68,6 +69,11 @@ export interface FftView {
    * its pin in CSS px. Placed first, clamped inside the plot, never hidden, with a solid leader (Spectrum, Integrated noise).
    */
   labels?: Readonly<Record<string, readonly [number, number]>>;
+  /**
+   * U8d (D43): the document's notes (every tab's: the list itself, stable between edits); the figure draws those this
+   * view shows (./figureNotes).
+   */
+  notes?: readonly FftNote[];
 }
 
 /** U3c: a pinned marker as the figure draws it. */

@@ -8,6 +8,8 @@ import { figureXToPx, mapValueToPx } from '../../plotter/layoutMap';
 import { MONO_FONT } from '../../plotter/render/ctx';
 import { formatEng } from '../../plotter/types';
 import type { FftScene } from './scene';
+import { labelEdit } from '../state/labelEdits';
+import type { EditAction } from '../state/store';
 
 /** The caption's size (px), the box's height and how far inside the plot a callout stays (px), as ./figureLabels. */
 const CAPTION_PX = 10.5;
@@ -118,8 +120,8 @@ export interface LabelHost {
   record: Readonly<Record<string, readonly [number, number]>> | undefined;
   /** Draws the stored view with these callouts now, outside React (undefined: as stored). */
   paint: (labels?: Readonly<Record<string, readonly [number, number]>>) => void;
-  /** One undo entry: a `label` action (lib/fft/state/marks.ts). */
-  dispatch: (a: { type: 'label'; tab: 'spectrum' | 'intnoise'; id: string; at: readonly [number, number] | null; label: { key: string; params: { name: string } } }) => void;
+  /** One undo entry: a callout edit (lib/fft/state/labelEdits.ts `labelEdit`). */
+  dispatch: (a: EditAction) => void;
 }
 
 /** U8c-2: the callouts under the pointer (./usePlotPointer's press, the hover hand, the double click). */
@@ -207,13 +209,13 @@ export function labelGrip(host: { current: LabelHost }, canvas: HTMLCanvasElemen
       drag = null;
       mark('1');
       // The frame of the last move may not be drawn yet: the stored place (one render) draws it.
-      d.h.dispatch({ type: 'label', tab: d.h.tab, id: d.place.id, at: d.at, label: { key: 'fft.undo.labelMove', params: { name: d.place.label } } });
+      d.h.dispatch(labelEdit({ type: 'label', tab: d.h.tab, id: d.place.id, at: d.at, label: { key: 'fft.undo.labelMove', params: { name: d.place.label } } }));
     },
     reset: (x, y) => {
       const pl = hit(x, y);
       if (!pl?.moved) return false;
       const h = host.current;
-      h.dispatch({ type: 'label', tab: h.tab, id: pl.id, at: null, label: { key: 'fft.undo.labelReset', params: { name: pl.label } } });
+      h.dispatch(labelEdit({ type: 'label', tab: h.tab, id: pl.id, at: null, label: { key: 'fft.undo.labelReset', params: { name: pl.label } } }));
       return true;
     },
     dispose: () => {

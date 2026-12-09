@@ -19,6 +19,7 @@ import { harmonicName, tonePair } from '../tonePair';
 import { spectrumY, spectrumYMeta, windowName } from './spectrumY';
 import { DB_DECIMALS, FIGURE_GROUP, fmtDb, fmtInt } from '../format';
 import { placeMarkerLabels } from './figureLabels';
+import { noteAnnotations } from './figureNotes';
 import { windowAtF0Trace, windowResponsePart, windowShapePart, windowedTimePart } from './figureWindow';
 import {
   COMPARE_COLOURS,
@@ -423,6 +424,8 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
     refLines: part.refLines,
     spans: part.spans,
     markers: part.markers,
+    // U8d (D43): the visitor's notes this view shows, on the axis the view's Y range moves.
+    annotations: noteAnnotations(view, xLim, right ? yRight! : yLeft, part.xScale === 'log'),
   });
 
   const [a, b] = part.xScale === 'log' && xLim[0] > 0

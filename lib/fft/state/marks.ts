@@ -9,21 +9,14 @@ import type { HistoryLabel } from '../../plotter/history';
 import { fmtSi } from '../format';
 import {
   DOC_LIMITS,
-  LABELS_MAX,
-  LABEL_TABS,
   checkBinGrid,
   cleanText,
   dropPinLabels,
-  filterLabels,
   isId,
-  isLabelId,
-  isLabelOffset,
   type BinGrid,
   type CursorsDoc,
   type FftDoc,
   type FftLabels,
-  type LabelOffset,
-  type LabelTab,
   type Marker,
 } from './doc';
 
@@ -42,16 +35,13 @@ export type MarkAction =
   /** Every marker at once (a list edit, "Remove all"). */
   | { type: 'markers'; markers: Marker[]; grid: BinGrid; label?: HistoryLabel }
   /** Both cursors at once. */
-  | { type: 'cursors'; cursors: CursorsDoc; grid: BinGrid; label?: HistoryLabel }
-  /** U8c (D42): a callout of `tab` moved to `at` (its box's top-left minus its pin, CSS px); null: back in its place. */
-  | { type: 'label'; tab: LabelTab; id: string; at: LabelOffset | null; label?: HistoryLabel }
-  /** U8c: callouts back in their places: `ids` (every one when absent) on `tab` (both tabs when absent). */
-  | { type: 'labels'; tab?: LabelTab; ids?: readonly string[]; label?: HistoryLabel };
+  | { type: 'cursors'; cursors: CursorsDoc; grid: BinGrid; label?: HistoryLabel };
+// U8c (D42): the moved callouts' edits are built by ./labelEdits (off the first load since U8d-1) as the store's `edit`.
 
-export const MARK_ACTIONS: readonly MarkAction['type'][] = ['cursor', 'activeCursor', 'pinMarker', 'renameMarker', 'removeMarker', 'markers', 'cursors', 'label', 'labels'];
+export const MARK_ACTIONS: readonly MarkAction['type'][] = ['cursor', 'activeCursor', 'pinMarker', 'renameMarker', 'removeMarker', 'markers', 'cursors'];
 
 /** `doc` with `labels` (undefined: the field left out, so a document without moved callouts is as it was). */
-function withLabels(doc: FftDoc, labels: FftLabels | undefined): FftDoc {
+export function withLabels(doc: FftDoc, labels: FftLabels | undefined): FftDoc {
   if (labels === doc.labels) return doc;
   const out = { ...doc };
   if (labels) out.labels = labels;
@@ -61,18 +51,6 @@ function withLabels(doc: FftDoc, labels: FftLabels | undefined): FftDoc {
 
 /** `next` with the callouts of pinned markers not in `keep` (marker ids) dropped: a later pin may take a removed id. */
 const keepPinLabels = (next: FftDoc, keep: ReadonlySet<string>): FftDoc => withLabels(next, dropPinLabels(next.labels, keep));
-
-/** The document after a callout action; the same object when nothing changes (so no entry is made). */
-function applyLabelAction(doc: FftDoc, a: Extract<MarkAction, { type: 'label' | 'labels' }>): FftDoc {
-  if (a.type === 'labels') return withLabels(doc, filterLabels(doc.labels, (tab, id) => (!!a.tab && tab !== a.tab) || (!!a.ids && !a.ids.includes(id))));
-  if (!(LABEL_TABS as readonly string[]).includes(a.tab) || !isLabelId(a.id)) return doc;
-  if (a.at === null) return withLabels(doc, filterLabels(doc.labels, (tab, id) => tab !== a.tab || id !== a.id));
-  // isLabelId keeps the ids off Object.prototype's names.
-  const rec = doc.labels?.[a.tab] ?? {};
-  const was = rec[a.id];
-  if (!isLabelOffset(a.at) || (was ? was[0] === a.at[0] && was[1] === a.at[1] : Object.keys(rec).length >= LABELS_MAX)) return doc;
-  return withLabels(doc, { ...doc.labels, [a.tab]: { ...rec, [a.id]: [a.at[0], a.at[1]] } });
-}
 
 export const sameGrid = (a: BinGrid | null, b: BinGrid | null): boolean => a === b || (!!a && !!b && a.df === b.df && a.bins === b.bins);
 
@@ -207,9 +185,6 @@ export function applyMarkAction(doc: FftDoc, a: MarkAction): FftDoc {
       }
       return sameCursors(cursors, d.cursors) ? doc : { ...d, cursors };
     }
-    case 'label':
-    case 'labels':
-      return applyLabelAction(doc, a);
   }
 }
 

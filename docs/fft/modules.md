@@ -323,7 +323,11 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `labelAt(places, x, y)` (topmost within `LABEL_HIT_PX` 3), `dragLabel(scene, place, p0, p)` (the new offset, clamped
   in the plot); `labelMarks.test.ts` (placement, display-list equality, SVG/TikZ/matplotlib leaders). U8c-2 (10.4):
   `labelGrip(host, canvas)` (the page's press, live frame, release entry, Escape, double-click reset, hover hand;
-  modules-page-plot.md) and `labelsText` (`data-labels`); `labelGrip.test.ts`.
+  modules-page-plot.md) and `labelsText` (`data-labels`); `labelGrip.test.ts`. U8d-1: dispatches `labelEdit`.
+- U8d-1 (D43, [notes-U8d-1.md](notes-U8d-1.md)), scene chunk: [plot/figureNotes.ts](../../lib/fft/plot/figureNotes.ts)
+  `noteAnnotations` (shown notes in view → PlotAnnotation, `subplot: 0`, `color: ''`, right axis on intnoise);
+  [plot/noteMarks.ts](../../lib/fft/plot/noteMarks.ts) `notePlaces(scene, shade, measure?)`, `noteAt`, `dragNote`,
+  `noteMeasure`; tests noteMarks.test.ts (display list within 0.5 px, hostile SVG/TikZ/matplotlib).
 - [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
   BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's

@@ -11,6 +11,7 @@ import type { CompareOverlays, CompareRow } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CompareDock } from './lazy';
 import { into } from './portal';
+import { loadScene } from './useScene';
 import styles from '../../styles/Fft.module.css';
 
 interface PlotSlotProps {
@@ -51,7 +52,7 @@ export const PlotSlot = memo(function PlotSlot({ store, result, references, host
       onToggleIdealFloor={flip('showIdealFloor')}
       onToggleNoiseFloor={flip('showNoiseFloor')}
       labelsMoved={moved}
-      onResetLabels={() => store.dispatch({ type: 'labels', label: { key: 'fft.undo.labelsReset' } })}
+      onResetLabels={() => void loadScene().then((m) => store.dispatch(m.labelEdit({ type: 'labels', label: { key: 'fft.undo.labelsReset' } })))}
       windowView={p.windowView}
       windowCompare={p.windowCompare}
       windowed={p.windowed}

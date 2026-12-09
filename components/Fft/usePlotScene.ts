@@ -3,7 +3,7 @@
 // chosen look. U2b-1: the tab's stored view (the store's `view.limits`, outside undo) applied by `sceneWithView`, kept
 // for a new result while it makes sense. U2b-2: the hidden series (`view.hidden`) and the page's own legend. U3c: the
 // pinned markers (`view.pinned`), drawn by the figure. U8c (D42): the tab's moved callouts (`view.labels`), so a session
-// file or a test store shows them and the exports draw them.
+// file or a test store shows them and the exports draw them. U8d (D43): the document's notes (`view.notes`), likewise.
 import { useCallback, useMemo, useRef } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
@@ -21,6 +21,8 @@ const NO_HIDDEN: string[] = [];
 const selectHidden = (s: FftState) => s.view.hidden ?? NO_HIDDEN;
 const selectMarkers = (s: FftState) => s.history.present.markers;
 const selectGrid = (s: FftState) => s.history.present.binGrid;
+// U8d (D43): the document's notes (the list itself; the figure picks the ones this view shows).
+const selectNotes = (s: FftState) => s.history.present.notes;
 
 /** U3c: a pinned marker's shown name: its own, or "M<n>" from its id. */
 export const markerName = (m: { id: string; name?: string }): string => m.name ?? m.id.toUpperCase();
@@ -55,6 +57,8 @@ export function usePlotScene(props: PlotStageProps, canvasW: number, canvasH: nu
     ),
   );
 
+  const notes = useFft(selectNotes);
+
   // The view without limits; `sceneWithView` applies the stored ones.
   const baseView = useMemo<FftView>(
     () => ({
@@ -76,8 +80,9 @@ export function usePlotScene(props: PlotStageProps, canvasW: number, canvasH: nu
       pageLegend: true,
       pinned,
       labels,
+      notes,
     }),
-    [plotTab, yUnit, scale, xScale, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0, compare, hidden, pinned, labels],
+    [plotTab, yUnit, scale, xScale, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0, compare, hidden, pinned, labels, notes],
   );
   const words = t as unknown as FigureWords;
   const { scene: sceneMod, failed } = useScene();

@@ -55,4 +55,13 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.fig.titleIntNoise': 'Kumulativ integrert RMS-støy ({unit}rms)',
   'fft.fig.yIntNoise': 'Kumulativ RMS-støy [{unit}rms]',
   'fft.fig.intNoise': 'Kumulativ støy',
+  'fft.undo.noteAdd': 'Legg til notat',
+  'fft.undo.arrowAdd': 'Legg til pil',
+  'fft.undo.noteEdit': 'Rediger notat',
+  'fft.undo.arrowEdit': 'Rediger pil',
+  'fft.undo.noteMove': 'Flytt notat',
+  'fft.undo.arrowMove': 'Flytt pil',
+  'fft.undo.noteDelete': 'Slett notat',
+  'fft.undo.arrowDelete': 'Slett pil',
+  'fft.undo.notesDelete': 'Slett alle notater',
 } as const;

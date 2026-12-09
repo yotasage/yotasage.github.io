@@ -55,4 +55,14 @@ export const en = {
   'fft.fig.titleIntNoise': 'Cumulative integrated RMS noise ({unit}rms)',
   'fft.fig.yIntNoise': 'Cumulative RMS noise [{unit}rms]',
   'fft.fig.intNoise': 'Cumulative noise',
+  // U8d-1 (D43): the notes' undo words (lib/fft/state/notes.ts); an entry exists only once the scene chunk is loaded.
+  'fft.undo.noteAdd': 'Add note',
+  'fft.undo.arrowAdd': 'Add arrow',
+  'fft.undo.noteEdit': 'Edit note',
+  'fft.undo.arrowEdit': 'Edit arrow',
+  'fft.undo.noteMove': 'Move note',
+  'fft.undo.arrowMove': 'Move arrow',
+  'fft.undo.noteDelete': 'Delete note',
+  'fft.undo.arrowDelete': 'Delete arrow',
+  'fft.undo.notesDelete': 'Delete all notes',
 } as const;

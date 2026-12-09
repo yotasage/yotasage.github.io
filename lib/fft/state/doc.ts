@@ -127,6 +127,36 @@ export interface FftDoc {
   strip: StripDoc;
   /** U8c (D42): the callouts the visitor moved; absent when none is. In the session, never in the link. */
   labels?: FftLabels;
+  /**
+   * U8d (D43): the visitor's notes on the plot; absent when there are none. In the session (checked off the first
+   * load: session.ts `rawNotes`, ./notesCheck), never in the link.
+   */
+  notes?: FftNote[];
+}
+
+/**
+ * U8d (D43): a note on a plot tab, in the tab's data coordinates (the plotter's PlotAnnotation, mapped by
+ * lib/fft/plot/figureNotes.ts). A textbox's anchor is its box's left middle; an arrow's (`x`, `y`) is its tip and
+ * (`x2`, `y2`) its tail, where its label sits. A spectrum note keeps the unit and scale it was placed in and is shown only
+ * in them; a window note only in its view (Shape or Response). Limits and checks: ./notes, ./notesCheck.
+ */
+export interface FftNote {
+  /** `n<1–6 digits>`, unique in the document (compared only, never an object key). */
+  id: string;
+  kind: 'textbox' | 'arrow';
+  tab: PlotTabId;
+  x: number;
+  y: number;
+  /** The arrow's tail (arrows only). */
+  x2?: number;
+  y2?: number;
+  /** Line breaks kept; other control characters removed (./notes `noteText`). */
+  text: string;
+  /** Spectrum notes: the unit and scale they were placed in. */
+  unit?: YAxisUnit;
+  scale?: SpectrumScale;
+  /** Window notes: the view they were placed in. */
+  view?: WindowViewId;
 }
 
 /** U8c (D42): the tabs whose callouts can be moved. */

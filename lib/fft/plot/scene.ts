@@ -27,6 +27,11 @@ export { pinnedAt, pinnedPlaces, PIN_HIT_PX, type PinnedPlace } from './pinMarks
 // U8c (D42): the callouts' boxes for the page's drag (./labelMarks), part of this chunk.
 export { dragLabel, labelAt, labelGrip, labelPlaces, labelsText, LABEL_HIT_PX, type LabelGrip, type LabelHost, type LabelPlace } from './labelMarks';
 import { captionMeasure } from './labelMarks';
+// U8d-1: the callouts' edits (off the first load), for Show ▾ and the Markers tab through `loadScene`.
+export { labelEdit } from '../state/labelEdits';
+// U8d (D43): the notes' places for the page's tools (./noteMarks) and their edits (lib/fft/state/notes.ts), in this chunk.
+export { dragNote, noteAt, noteMeasure, notePlaces, NOTE_BOX_PX, NOTE_END_PX, NOTE_SHAFT_PX, type NoteBox, type NotePlace } from './noteMarks';
+export { noteAdd, noteDelete, noteEdit, noteMove, notesDelete, notesHidden, notesShown, noteWhere, type NoteHandle, type NotePlot } from '../state/notes';
 export { binAtPx, binsInView, cursorAt, cursorMarks, CURSOR_GRIP_PX, levelText, type CursorKey, type CursorLine, type CursorMarks, type CursorPlace } from './cursorMarks';
 import type { ViewLimits } from '../state/doc';
 

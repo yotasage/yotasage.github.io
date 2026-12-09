@@ -9,6 +9,10 @@ import type { KeyValueStorage } from './settings';
 import { migrateLegacyPresets } from './settings';
 import { FFT_STORAGE_KEYS, parseSession, serializeSession, type SessionRefusal } from './session';
 import { loadDataset, type Checked, type FftKv } from './storage';
+import type * as NotesCheck from './notesCheck';
+
+// @ts-expect-error TS2835: TypeScript wants an extension Turbopack does not resolve (CLAUDE.md).
+const importNotesCheck = () => import('./notesCheck') as Promise<typeof NotesCheck>;
 import { createFftState, reduceFft, type FftState, type FftStore } from './store';
 
 export interface AutosaveOptions {
@@ -126,8 +130,19 @@ export async function restoreSession(
   } catch {
     return { ok: false, reason: 'read' };
   }
-  const checked = parseSession(text);
+  let checked = parseSession(text);
   if (checked.ok === false) return { ok: false, reason: checked.reason };
+  // U8d-1 (D43): a session's notes are checked by a module loaded only when it has some (off the first load).
+  if (checked.rawNotes !== undefined) {
+    const raw = checked;
+    checked = await importNotesCheck().then(
+      (m) => m.withNotes(raw),
+      () => {
+        const { rawNotes: _, ...rest } = raw;
+        return { ...rest, problems: [...raw.problems, 'notes'] };
+      },
+    );
+  }
   const datasets = new Map<string, ParsedDataset>();
   const presets: Restored['presets'] = [];
   const lost: Restored['lost'] = [];

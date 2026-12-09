@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { LABELS_MAX, LEGEND_OFFSET_MAX, sanitizeDoc, sanitizeLabels, type FftDoc } from './doc';
 import { checkSetup } from './settings';
-import { describeEdit, labelsLabel } from './history';
+import { labelEdit, labelsLabel } from './labelEdits';
 import { createFftState, reduceFft, selectUndoLabel, type FftState } from './store';
 import { parseSession, serializeSession } from './session';
 import { decodeLink, docFromLink, encodeLink } from './link';
@@ -75,11 +75,11 @@ describe('the label actions (U8c-1)', () => {
   it('a move is one entry, a no-op none, a reset one; undo gives the document back', () => {
     let s = createFftState();
     const first = s.history.present;
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'H3', at: [10, -40] });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'H3', at: [10, -40] }));
     assert.equal(s.history.past.length, 1);
     assert.deepEqual(s.history.present.labels, { spectrum: { H3: [10, -40] } });
     assert.deepEqual(labelOf(s), { key: 'fft.undo.labelMove', params: { name: 'H3' } });
-    const same = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'H3', at: [10, -40] });
+    const same = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'H3', at: [10, -40] }));
     assert.equal(same.history.past.length, 1, 'no entry for the same place');
     // A bad tab, id or offset changes nothing.
     for (const bad of [
@@ -87,29 +87,29 @@ describe('the label actions (U8c-1)', () => {
       { type: 'label', tab: 'spectrum', id: '__proto__', at: [1, 1] },
       { type: 'label', tab: 'spectrum', id: 'H3', at: [NaN, 1] },
       { type: 'label', tab: 'spectrum', id: 'H2', at: null },
-    ] as const) assert.equal(reduceFft(s, bad as never).history.past.length, 1, JSON.stringify(bad));
-    s = reduceFft(s, { type: 'label', tab: 'intnoise', id: 'pin-m1', at: [4, 5] });
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'H3', at: null });
+    ] as const) assert.equal(reduceFft(s, labelEdit(bad as never)).history.past.length, 1, JSON.stringify(bad));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'intnoise', id: 'pin-m1', at: [4, 5] }));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'H3', at: null }));
     assert.deepEqual(labelOf(s), { key: 'fft.undo.labelReset', params: { name: 'H3' } });
     assert.deepEqual(s.history.present.labels, { intnoise: { 'pin-m1': [4, 5] } });
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'f0', at: [7, 8] });
-    s = reduceFft(s, { type: 'labels' });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'f0', at: [7, 8] }));
+    s = reduceFft(s, labelEdit({ type: 'labels' }));
     assert.deepEqual(labelOf(s), { key: 'fft.undo.labelsReset' });
     assert.ok(!('labels' in s.history.present), 'no labels key once every callout is back');
-    assert.equal(reduceFft(s, { type: 'labels' }).history.past.length, s.history.past.length, 'nothing to reset: no entry');
+    assert.equal(reduceFft(s, labelEdit({ type: 'labels' })).history.past.length, s.history.past.length, 'nothing to reset: no entry');
     for (let i = 0; i < 5; i++) s = reduceFft(s, { type: 'undo' });
     assert.deepEqual(s.history.present, first);
   });
 
   it('labels with ids resets those ids on both tabs, or on one tab', () => {
     let s = createFftState();
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'pin-m1', at: [1, 2] });
-    s = reduceFft(s, { type: 'label', tab: 'intnoise', id: 'pin-m1', at: [3, 4] });
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'f0', at: [5, 6] });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'pin-m1', at: [1, 2] }));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'intnoise', id: 'pin-m1', at: [3, 4] }));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'f0', at: [5, 6] }));
     const n = s.history.past.length;
-    const one = reduceFft(s, { type: 'labels', tab: 'intnoise', ids: ['pin-m1'] });
+    const one = reduceFft(s, labelEdit({ type: 'labels', tab: 'intnoise', ids: ['pin-m1'] }));
     assert.deepEqual(one.history.present.labels, { spectrum: { 'pin-m1': [1, 2], f0: [5, 6] } });
-    s = reduceFft(s, { type: 'labels', ids: ['pin-m1'] });
+    s = reduceFft(s, labelEdit({ type: 'labels', ids: ['pin-m1'] }));
     assert.equal(s.history.past.length, n + 1);
     assert.deepEqual(s.history.present.labels, { spectrum: { f0: [5, 6] } });
     assert.deepEqual(labelOf(s), { key: 'fft.undo.labelReset', params: { name: 'M1' } });
@@ -119,9 +119,9 @@ describe('the label actions (U8c-1)', () => {
     let s = createFftState();
     s = reduceFft(s, { type: 'pinMarker', bin: 100, grid: G });
     s = reduceFft(s, { type: 'pinMarker', bin: 200, grid: G });
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'pin-m2', at: [20, -30] });
-    s = reduceFft(s, { type: 'label', tab: 'intnoise', id: 'pin-m2', at: [-20, 30] });
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'pin-m1', at: [9, 9] });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'pin-m2', at: [20, -30] }));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'intnoise', id: 'pin-m2', at: [-20, 30] }));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'pin-m1', at: [9, 9] }));
     const n = s.history.past.length;
     const before = s.history.present;
     s = reduceFft(s, { type: 'removeMarker', id: 'm2' });
@@ -135,7 +135,7 @@ describe('the label actions (U8c-1)', () => {
     s = reduceFft(s, { type: 'undo' });
     assert.deepEqual(s.history.present, before, 'undo brings the marker and its callouts back');
     // A list edit (Remove all) drops every pinned callout and keeps the tones'.
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'f0', at: [1, 1] });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'f0', at: [1, 1] }));
     s = reduceFft(s, { type: 'markers', markers: [], grid: G });
     assert.deepEqual(s.history.present.labels, { spectrum: { f0: [1, 1] } });
   });
@@ -150,18 +150,20 @@ describe('the label actions (U8c-1)', () => {
     const d = createFftState().history.present;
     const a: FftDoc = { ...d, labels: { spectrum: { f0: [1, 2] } } };
     assert.equal(labelsLabel(d, d), null);
-    assert.deepEqual(describeEdit(d, a), { key: 'fft.undo.labelMove', params: { name: 'f0' } });
+    assert.deepEqual(labelsLabel(d, a), { key: 'fft.undo.labelMove', params: { name: 'f0' } });
+    // Without a page label the edit is worded by labelsLabel.
+    assert.deepEqual(labelOf(reduceFft(createFftState(), labelEdit({ type: 'label', tab: 'intnoise', id: 'pin-m3', at: [1, 2] }))), { key: 'fft.undo.labelMove', params: { name: 'M3' } });
     // The page's own label wins.
     let s = createFftState();
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'IM3', at: [1, 2], label: { key: 'fft.undo.labelMove', params: { name: '2f1−f2' } } });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'IM3', at: [1, 2], label: { key: 'fft.undo.labelMove', params: { name: '2f1−f2' } } }));
     assert.deepEqual(labelOf(s), { key: 'fft.undo.labelMove', params: { name: '2f1−f2' } });
   });
 
   it('the session keeps the callouts; the link leaves them out and drops the pinned ones with the markers it replaces', () => {
     let s = createFftState();
     s = reduceFft(s, { type: 'pinMarker', bin: 100, grid: G });
-    s = reduceFft(s, { type: 'label', tab: 'spectrum', id: 'pin-m1', at: [20, -30] });
-    s = reduceFft(s, { type: 'label', tab: 'intnoise', id: 'f0', at: [-12.5, 40] });
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'pin-m1', at: [20, -30] }));
+    s = reduceFft(s, labelEdit({ type: 'label', tab: 'intnoise', id: 'f0', at: [-12.5, 40] }));
     const back = parseSession(serializeSession(s));
     assert.ok(back.ok);
     assert.deepEqual(back.problems, []);
