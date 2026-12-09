@@ -154,7 +154,8 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V4b-2 | Looks (page): stable trace ids and names, the legend in the canvas (hide, colour, drag), Traces ▾, the look undo, session, link and kept settings; exports as on screen | Done 2026-12-08 ([notes-V4b-2.md](notes-V4b-2.md)) |
 | V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Done 2026-12-09 ([notes-V5a.md](notes-V5a.md)) |
 | V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Done 2026-12-09 ([notes-V5b.md](notes-V5b.md)) |
-| V6 | Checks and polish: every area of `npm run ui` on the new layout, all themes, phone, docs | Not started |
+| V6a | Polish (page): the faults seen in V4b-2 and V5b shots (phone tab strip, the Sweep's two Traces controls and its wrapping zoom row, the hover readout over the legend, long legends BL430), docs (module maps, design.md, ux.md, howto.md, the status note) | Not started |
+| V6b | Final check: every area of `npm run ui` on the new layout, shots in Light, Dark and High Contrast at 1440, 1280, 1024 and 390 in EN and NB looked at through contact sheets, B-JS and B-OWNER, the R14 no-scroll check and the inventory area | Not started |
 
 **State at the end of the plan** (2026-12-08, R1). Every step L0–L15 and R1 is done on the branch `inl-dnl`. The tool
 is at `/inl-dnl/main` with its card on the main page: HMC8012 logs and the files `lib/waveforms` reads, joined

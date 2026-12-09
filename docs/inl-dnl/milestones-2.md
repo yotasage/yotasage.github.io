@@ -142,6 +142,12 @@ SVG and PDF exports and the report, undoes each, and reads them back from a sess
 pass.
 
 ### V6 Checks and polish
+Split by the coordinator (2026-12-09) into **V6a** (polish and docs: the faults the coordinator saw in the V4b-2 and
+V5b screenshots: at 390 px the tab strip runs off screen with Show ▾ cut; the Sweep has a "Traces" checkbox row and
+Traces ▾, two controls of one name; without a pair the Sweep's zoom row (+, −, Show all, fullscreen) wraps to a
+second line at 1440 px; the hover readout covers the legend in the top right; long legends overflow (BL430); then
+the docs below) and **V6b** (the final run, the shots looked at through contact sheets, the budgets and the R14
+check). V6a's areas pass and the whole `npm run ui` passes; V6b is done when the list below holds.
 Every area of `npm run ui` passes on the new layout; shots in Light, Dark and High Contrast at 1440, 1280, 1024 and 390,
 EN and NB, looked at; the module maps (modules.md, modules-page.md, modules-harness.md), design.md and ux.md (the new
 regions, the rail, the tools and keys), howto.md and the status note updated; B-JS ≤ 120 kB and B-OWNER held.
