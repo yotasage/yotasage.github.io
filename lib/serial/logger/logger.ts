@@ -6,7 +6,6 @@
 // reason (D45: over `batchLimit` ms in one batch, or over `shareLimit` of the line clock's time over a second or more)
 // and the stream and the other loggers go on.
 
-import type { LoggerPreset } from '../devices/index';
 import { CLEAR, NOTE, SENT, type LineStore } from '../store';
 import { createCapture, DeviceTimeRule, type Capture, type CaptureSpec } from './capture';
 import {
@@ -695,18 +694,5 @@ export class LoggerSet {
   }
 }
 
-/** A device preset's logger (lib/serial/devices/index.ts) as a spec. */
-export function fromPreset(p: LoggerPreset): LoggerSpec {
-  const steps = [
-    ...(p.include ? [{ kind: 'include' as const, text: p.include, regex: true }] : []),
-    ...(p.exclude ? [{ kind: 'exclude' as const, text: p.exclude, regex: true }] : []),
-  ];
-  return {
-    name: p.name,
-    format: p.format,
-    rule: { steps },
-    capture: p.rule ? { kind: 'regex', pattern: p.rule } : undefined,
-    columns: p.columns,
-    start: p.starts === 'open' ? { kind: 'now' } : { kind: 'manual' },
-  };
-}
+/** A device preset's logger (lib/serial/devices/index.ts) as a spec; in preset.ts since S6e (D330). */
+export { fromPreset } from './preset';

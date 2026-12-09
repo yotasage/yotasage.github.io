@@ -59,6 +59,16 @@ import { nb as serialPhoneNb } from './i18n/serialPhoneNb';
 import { en as serialNoteEn } from './i18n/serialNote';
 import { en as serialKeysEn } from './i18n/serialKeys';
 import { nb as serialKeysNb } from './i18n/serialKeysNb';
+import { en as serialRulesEn } from './i18n/serialRules';
+import { nb as serialRulesNb } from './i18n/serialRulesNb';
+import { en as serialMacroEn } from './i18n/serialMacro';
+import { nb as serialMacroNb } from './i18n/serialMacroNb';
+import { en as serialTileEn } from './i18n/serialTile';
+import { nb as serialTileNb } from './i18n/serialTileNb';
+import { en as serialReviewEn } from './i18n/serialReview';
+import { nb as serialReviewNb } from './i18n/serialReviewNb';
+import { en as serialLoggerEdEn } from './i18n/serialLoggerEd';
+import { nb as serialLoggerEdNb } from './i18n/serialLoggerEdNb';
 import { nb as serialNoteNb } from './i18n/serialNoteNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
@@ -178,6 +188,11 @@ export const en = {
   ...serialPhoneEn,
   ...serialNoteEn,
   ...serialKeysEn,
+  ...serialRulesEn,
+  ...serialMacroEn,
+  ...serialTileEn,
+  ...serialReviewEn,
+  ...serialLoggerEdEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -306,6 +321,11 @@ export const nb: Record<TranslationKey, string> = {
   ...serialPhoneNb,
   ...serialNoteNb,
   ...serialKeysNb,
+  ...serialRulesNb,
+  ...serialMacroNb,
+  ...serialTileNb,
+  ...serialReviewNb,
+  ...serialLoggerEdNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

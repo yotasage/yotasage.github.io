@@ -14,6 +14,7 @@ import type { MarkedLine } from '../../lib/serial/page/loggerPreview';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import type { TFunc } from '../../lib/ui/i18n';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
+import '../../lib/ui/i18nRegister/serialLoggerEd';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';

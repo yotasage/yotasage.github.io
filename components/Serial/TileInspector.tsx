@@ -7,6 +7,7 @@ import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import { MAX_DECIMALS, siDefault, TILE_STATS, WINDOW_MS, WINDOWS, windowOf, type TileSpec, type TileStat, type ValueTileSpec } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
+import '../../lib/ui/i18nRegister/serialTile';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';

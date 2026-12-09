@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import type { Problem } from '../../lib/serial/page/session';
 import type { TFunc } from '../../lib/ui/i18n';
+import '../../lib/ui/i18nRegister/serialReview';
 import lg from '../../styles/SerialLoggers.module.css';
 import css from '../../styles/SerialSession.module.css';
 import type { SessionApi } from './useSession';

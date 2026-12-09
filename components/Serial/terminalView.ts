@@ -6,7 +6,8 @@
 // fewer rows than it draws the pool is rotated so the rows that stay keep their elements. Selection and find are CSS
 // Custom Highlight API ranges over the spans' text nodes (no DOM changes). The renderer stays behind this class's
 // small surface (`setSource`, `schedule`, `hit`, `resize` by its own observer), so a canvas renderer could replace it.
-// What a row element holds is written by RowPainter (terminalRows.ts, S6a's split, D267).
+// What a row element holds is written by RowPainter (terminalRows.ts, S6a's split, D267); the scroll, wheel, touch,
+// pointer and keys are handled by TermInput (terminalInput.ts, S6e's split, D331).
 
 import type { LineList, Matcher } from '../../lib/serial/find';
 import type { ColorRuleSet } from '../../lib/serial/page/colorRules';
@@ -15,11 +16,12 @@ import { copyRange, type CopyOptions, type CopyResult, type Range as LineRange }
 import { ExpandedRows } from '../../lib/serial/view/expand';
 import { buildRows, ROW_PLACEHOLDER, ROW_TEXT, StyleKeys, type RowContext, type RowModel } from '../../lib/serial/view/rows';
 import { CUT, WIDE } from '../../lib/serial/store';
-import { colAtCell, LINE_END, movesBack, pickOf, Selection, shiftMove, type Pick, type RowList, type SelectMove } from '../../lib/serial/view/select';
+import { colAtCell, LINE_END, pickOf, Selection, type Pick, type RowList } from '../../lib/serial/view/select';
 import { TimeFormatter, type TimeStyle } from '../../lib/serial/view/time';
 import { FramePacer, ViewWindow } from '../../lib/serial/view/window';
 import { cellAt, colsFor, LineCells, lineCells } from '../../lib/serial/view/wrap';
 import { PickButton } from './pickButton';
+import { TermInput } from './terminalInput';
 import { TermLayout, type LayoutState } from './terminalLayout';
 import { RowPainter, type RowEl, type TermWords } from './terminalRows';
 
@@ -46,7 +48,7 @@ export interface CopySpec {
   opts: CopyOptions;
 }
 
-interface SrcState extends LayoutState {
+export interface SrcState extends LayoutState {
   sel: Selection;
   seenEnd: number;
   first: number;
@@ -77,9 +79,6 @@ interface Probe {
 
 const OVERSCAN = 4;
 
-/** How long after a resize the scroller's own scroll events keep a following view at the end (S5c3). */
-const RESIZE_GRACE_MS = 300;
-
 export class TerminalView {
   private src: SrcState | null = null;
   private readonly states = new Map<string, SrcState>();
@@ -99,12 +98,6 @@ export class TerminalView {
   private current = -1;
   private pillN = -2;
   private emptyShown: boolean | null = null;
-  private touchPan = false;
-  /** The scroller's position as the view last wrote or saw it. */
-  private wrote = -1;
-  /** S5c3: when the scroller last changed size while the view followed (the scroll events a resize brings follow on). */
-  private resizedAt = -Infinity;
-  private drag: { x: number; y: number; raf: number } | null = null;
   private readonly ro: ResizeObserver;
   private readonly mc: MessageChannel | null = null;
   private probeT = 0;
@@ -126,6 +119,8 @@ export class TerminalView {
   private readonly pk: PickButton;
   /** S5b: sees the terminal's keys first ("Type in terminal", Ctrl+B, typing into the send bar); true = handled. */
   keyHook: ((e: KeyboardEvent) => boolean) | null = null;
+  /** Scroll, wheel, touch, pointer and keys (terminalInput.ts, S6e's split, D331). */
+  private readonly input: TermInput;
   /** The rows' DOM (terminalRows.ts, D267). */
   private readonly painter: RowPainter;
   /** S6d1: wrapped rows and bar rows (terminalLayout.ts, D310–D313). */
@@ -143,15 +138,12 @@ export class TerminalView {
     const s = p.scroller;
     this.painter = new RowPainter(p.rows, p.viewport, this.stats);
     this.pk = new PickButton(p.logBtn ?? null, p.viewport, s);
-    s.addEventListener('scroll', this.onScroll, { passive: true });
-    s.addEventListener('wheel', this.onWheel, { passive: false });
-    s.addEventListener('keydown', this.onKey);
-    s.addEventListener('touchstart', this.onTouch, { passive: true });
-    s.addEventListener('touchend', this.onTouchEnd, { passive: true });
-    s.addEventListener('touchcancel', this.onTouchEnd, { passive: true });
-    p.layer.addEventListener('mousedown', this.onDown);
     p.layer.addEventListener('click', this.onBar);
-    p.layer.addEventListener('contextmenu', this.onMenu);
+    this.input = new TermInput(p, this, {
+      src: () => this.src, rowH: () => this.rowH, cw: () => this.cw, wrapOn: () => this.wrapOn, sx: () => this.sx,
+      setSx: (px) => this.setSx(px), resize: () => this.resize(), invalidate: () => this.invalidate(),
+      reveal: (st, line, align) => this.reveal(st, line, align),
+    });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(s);
     if ((globalThis as { __serialProbe?: Probe }).__serialProbe) {
@@ -167,18 +159,10 @@ export class TerminalView {
 
   dispose(): void {
     cancelAnimationFrame(this.raf);
-    if (this.drag) cancelAnimationFrame(this.drag.raf);
+    this.input.dispose();
     this.ro.disconnect();
     const s = this.p.scroller;
-    s.removeEventListener('scroll', this.onScroll);
-    s.removeEventListener('wheel', this.onWheel);
-    s.removeEventListener('keydown', this.onKey);
-    s.removeEventListener('touchstart', this.onTouch);
-    s.removeEventListener('touchend', this.onTouchEnd);
-    s.removeEventListener('touchcancel', this.onTouchEnd);
-    this.p.layer.removeEventListener('mousedown', this.onDown);
     this.p.layer.removeEventListener('click', this.onBar);
-    this.p.layer.removeEventListener('contextmenu', this.onMenu);
     this.mc?.port1.close();
     this.painter.dispose();
   }
@@ -467,16 +451,6 @@ export class TerminalView {
     return pk && st ? { source: st.m.id, ...pk } : null;
   }
 
-  /** Shift+key with nothing selected: the selection starts at a caret on the line in sight (D140). */
-  private caret(st: SrcState, move: SelectMove): boolean {
-    const back = movesBack(move);
-    const line = back ? this.bottomLine() : this.topLine();
-    if (line < 0 || line >= st.m.end) return false;
-    st.sel.click(st.m, line, back ? (st.m.has(line) ? st.m.text(line).length : LINE_END) : 0);
-    return true;
-  }
-
-
   /** Something changed: paint at the next frame (batches call this). */
   schedule = (): void => {
     if (this.raf === 0) this.raf = requestAnimationFrame(this.frame);
@@ -585,7 +559,7 @@ export class TerminalView {
     const vh = win.viewport;
     const sp = `${Math.max(0, Math.round(f.spacer - vh))}px`;
     if (p.spacer.style.height !== sp) p.spacer.style.height = sp;
-    if (Math.abs(p.scroller.scrollTop - f.scrollTop) >= 1) p.scroller.scrollTop = this.wrote = f.scrollTop;
+    if (Math.abs(p.scroller.scrollTop - f.scrollTop) >= 1) p.scroller.scrollTop = this.input.wrote = f.scrollTop;
 
     const ctx: RowContext = { time: this.fmt, find: this.find, current: this.current, selection: st.sel.empty ? null : st.sel, look: this.look };
     const blo = lay.bounds(st)[0];
@@ -650,7 +624,7 @@ export class TerminalView {
     p.rows.style.transform = `translateY(${y}px)`;
     this.painter.highlights(this.pool, this.models, n, this.current);
     if (p.logBtn) {
-      this.pk.place(st.m, st.sel, this.picks && !this.drag, n, rowH, this.cw, lay.cols, this.sx, `${this.painter.tw}|${this.cw}|${lay.cols}`,
+      this.pk.place(st.m, st.sel, this.picks && !this.input.dragging, n, rowH, this.cw, lay.cols, this.sx, `${this.painter.tw}|${this.cw}|${lay.cols}`,
         (i) => (this.pool[i].line === this.models[i].line ? this.pool[i].x : null), (i) => this.models[i].line, (i) => this.tops[i] + (this.bars[i] ? rowH : 0));
     }
     let newRows = f.newRows;
@@ -729,7 +703,7 @@ export class TerminalView {
     const vs = this.p.viewport.style;
     vs.setProperty('--se-vw', `${s.clientWidth}px`);
     vs.setProperty('--se-vh', `${h}px`);
-    if (this.src?.win.following && !this.src.win.frozen) this.resizedAt = performance.now();
+    if (this.src?.win.following && !this.src.win.frozen) this.input.resizedAt = performance.now();
     for (const st of this.states.values()) st.win.resize(h, this.rowH, dpr);
     this.prevFrom = -1;
     this.updateCols();
@@ -781,209 +755,4 @@ export class TerminalView {
     if (part < 0 || (part === 0 && cells < 0) || !m.has(line)) return { line, col: 0 };
     return { line, col: colAtCell(m.text(line), cellAt(part, cells, this.lay.cols)) };
   }
-
-  // --- events --------------------------------------------------------------------------------------------------------
-
-  private readonly onScroll = (): void => {
-    const st = this.src, top = this.p.scroller.scrollTop, left = this.p.scroller.scrollLeft;
-    // S6d1: a sideways scroll (lines not wrapped) moves the text column only, the time column stays (--se-sx)
-    if (left !== this.sx && !this.wrapOn) {
-      this.setSx(left);
-      this.invalidate();
-    }
-    // The echo of the view's own write comes after the frame: a jump made meanwhile (find, scrollToLine, a key) would
-    // be taken back to it, and while following that is the end (S5c1).
-    if (Math.abs(top - this.wrote) < 1) return;
-    this.wrote = top;
-    // the scroll the browser makes for a size change comes before the ResizeObserver's call: take the size first
-    if (st && Math.abs(this.p.scroller.clientHeight - st.win.viewport) >= 1) this.resize();
-    // S5c3: a scroll the browser makes as the scroller changes size (the values strip, a bar or the window) is not
-    // the visitor leaving the end: a view that followed goes on following (else the fire hose stops on screen); one
-    // paused meanwhile (a jump, a click) stays where it was put (D216)
-    if (st && st.win.following && performance.now() - this.resizedAt < RESIZE_GRACE_MS) {
-      if (st.win.follow()) this.invalidate();
-      return;
-    }
-    if (st && st.win.onScroll(top, this.touchPan)) this.invalidate();
-  };
-
-  private readonly onWheel = (e: WheelEvent): void => {
-    const st = this.src;
-    if (!st || e.ctrlKey) return;
-    if (st.win.wheel(e.deltaY, e.deltaMode)) {
-      e.preventDefault();
-      this.invalidate();
-    }
-  };
-
-  private readonly onTouch = (): void => {
-    this.touchPan = true;
-  };
-
-  private readonly onTouchEnd = (): void => {
-    this.touchPan = false;
-  };
-
-  /** A press on the rows (mouse events: a pointerdown's `detail` is always 0, and the click count picks the unit). */
-  private readonly onDown = (e: MouseEvent): void => {
-    const st = this.src;
-    if (!st || e.button !== 0) return;
-    if ((e.target as Element | null)?.closest?.('[data-hidbtn]')) {
-      // D269: a press on a bar keeps the focus on the terminal (the bar's button would take it, and the browser may
-      // scroll the focused button into view as the rows it sits in are drawn again); its click opens the lines
-      e.preventDefault();
-      this.p.scroller.focus({ preventScroll: true });
-      return;
-    }
-    const h = this.hit(e.clientX, e.clientY);
-    this.p.scroller.focus({ preventScroll: true });
-    if (!h) return;
-    e.preventDefault();
-    if (e.shiftKey && st.sel.active) st.sel.extend(st.m, h.line, h.col);
-    else st.sel.click(st.m, h.line, h.col, e.detail >= 3 ? 'line' : e.detail === 2 ? 'word' : 'char');
-    st.win.pause();
-    this.invalidate();
-    this.drag = { x: e.clientX, y: e.clientY, raf: 0 };
-    const move = (ev: MouseEvent) => {
-      if (!this.drag) return;
-      this.drag.x = ev.clientX;
-      this.drag.y = ev.clientY;
-      this.extendTo();
-      this.autoScroll();
-    };
-    const up = () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
-      if (this.drag) cancelAnimationFrame(this.drag.raf);
-      this.drag = null;
-      this.invalidate();
-      this.onSelect?.();
-    };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
-  };
-
-  private extendTo(): void {
-    const st = this.src, d = this.drag;
-    if (!st || !d) return;
-    const h = this.hit(d.x, d.y);
-    if (h) {
-      st.sel.extend(st.m, h.line, h.col);
-      this.invalidate();
-    }
-  }
-
-  /** While a drag is above or below the view, it scrolls, faster the further out. */
-  private autoScroll(): void {
-    const d = this.drag, st = this.src;
-    if (!d || !st || d.raf) return;
-    const tick = () => {
-      d.raf = 0;
-      if (this.drag !== d) return;
-      const b = this.p.layer.getBoundingClientRect();
-      const over = d.y < b.top ? d.y - b.top : d.y > b.bottom ? d.y - b.bottom : 0;
-      if (over === 0) return;
-      st.win.scrollBy(Math.sign(over) * Math.min(4 * this.rowH, Math.max(2, Math.abs(over) / 2)));
-      this.extendTo();
-      d.raf = requestAnimationFrame(tick);
-    };
-    d.raf = requestAnimationFrame(tick);
-  }
-
-  /** A right-click: outside the selection it selects the word under it (D144); then the page's menu opens there. */
-  private readonly onMenu = (e: MouseEvent): void => {
-    const st = this.src;
-    if (!st || !this.onContext) return;
-    e.preventDefault();
-    this.p.scroller.focus({ preventScroll: true });
-    const h = this.hit(e.clientX, e.clientY);
-    if (h && !st.sel.contains(h.line, h.col)) {
-      st.sel.click(st.m, h.line, h.col, 'word');
-      if (!st.sel.empty) st.win.pause();
-      this.invalidate();
-      this.onSelect?.();
-    }
-    this.onContext(e.clientX, e.clientY);
-  };
-
-  private readonly onKey = (e: KeyboardEvent): void => {
-    if (this.keyHook?.(e)) return;
-    const st = this.src;
-    if (!st) return;
-    const win = st.win, mod = e.ctrlKey || e.metaKey;
-    // A page is the rows wholly in sight but one (D268): with screenRows (part rows counted) a page of 670 px at 18 px
-    // moved 37 rows while 36 were whole, past the line at the top, and PgUp kept no line of the screen before.
-    const page = Math.max(1, Math.floor(win.viewport / win.rowHeight) - 1);
-    if (e.shiftKey && !e.altKey) {
-      const move = shiftMove(e.key, mod);
-      if (move && (st.sel.active || this.caret(st, move))) {
-        e.preventDefault();
-        st.sel.key(st.m, move, page, st.rows ?? undefined);
-        win.pause();
-        this.reveal(st, st.sel.fLine, 'nearest');
-        this.invalidate();
-        this.onSelect?.();
-        return;
-      }
-    }
-    if (mod && !e.altKey && (e.key === 'a' || e.key === 'A')) {
-      e.preventDefault();
-      this.selectAll();
-      return;
-    }
-    if (mod && !e.altKey && (e.key === 'c' || e.key === 'C' || e.key === 'Insert')) {
-      // one copy (copySelection.ts), not the browser's as well
-      e.preventDefault();
-      this.onCopyKey?.();
-      return;
-    }
-    if (mod || e.altKey) return;
-    let dy = 0;
-    switch (e.key) {
-      case 'End':
-        e.preventDefault();
-        this.follow();
-        return;
-      case 'Home':
-        e.preventDefault();
-        win.scrollToRow(win.lo, 'start');
-        this.invalidate();
-        return;
-      case 'PageDown':
-        dy = page * win.rowHeight;
-        break;
-      case 'PageUp':
-        dy = -page * win.rowHeight;
-        break;
-      case 'ArrowDown':
-        dy = win.rowHeight;
-        break;
-      case 'ArrowUp':
-        dy = -win.rowHeight;
-        break;
-      case 'ArrowLeft':
-      case 'ArrowRight':
-        // S6d1: lines not wrapped scroll sideways by 8 characters
-        if (this.wrapOn) return;
-        e.preventDefault();
-        this.p.scroller.scrollLeft += (e.key === 'ArrowLeft' ? -8 : 8) * this.cw;
-        return;
-      case ' ':
-        e.preventDefault();
-        this.onFreezeKey?.();
-        return;
-      case 'Escape':
-        if (!st.sel.empty) {
-          e.preventDefault();
-          this.clearSelection();
-        }
-        return;
-      default:
-        return;
-    }
-    e.preventDefault();
-    if (win.scrollBy(dy)) this.invalidate();
-  };
 }
-
-

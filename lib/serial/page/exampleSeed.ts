@@ -1,11 +1,13 @@
 // S6c1 (D280): what an example sets up on its first open (examples.md "Opens with"): its loggers as page entries of its
-// port (`starts: 'open'` on, `manual` off; the engine's `fromPreset` makes the spec; a tile's unit becomes its capture
-// column's unit, as "Log this value" does, D281) and its tiles naming those loggers, even when a name had to be made
-// unique. Which examples have been set up is kept under `serial.examplesSeen`, so a logger or tile the visitor removed
-// is not brought back on the next open. Framework-free (Node tests in exampleSeed.test.ts).
+// port (`starts: 'open'` on, `manual` off; the engine's `fromPreset` makes the spec, from preset.ts so that the engine
+// stays off the first load, D330; a tile's unit becomes its capture column's unit, as "Log this value" does, D281)
+// and its tiles naming those loggers, even when a name had to be made unique. Which examples have been set up is kept
+// under `serial.examplesSeen`, so a logger or tile the visitor removed is not brought back on the next open.
+// Framework-free (Node tests in exampleSeed.test.ts).
 
 import { regexGroups, type ColumnSpec, type RegexCaptureSpec } from '../logger/capture';
-import { fromPreset, type LoggerSpec } from '../logger/logger';
+import type { LoggerSpec } from '../logger/logger';
+import { fromPreset } from '../logger/preset';
 import type { LoggerPreset, TilePreset } from '../devices';
 import { newLoggerId, nextColour, uniqueName, type LoggerEntry, type PortRef } from './loggers';
 import { MAX_TILES, tileFromPreset, type TileSpec } from './tiles';

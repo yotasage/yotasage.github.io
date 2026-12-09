@@ -5,6 +5,7 @@
 // is left (D134).
 import { encodeSend } from '../../lib/serial/page/escapes';
 import { assignKey, KEY_NOTES, MAX_MACRO_NAME, MAX_MACRO_TEXT, MAX_REPEAT_MS, MIN_REPEAT_MS, type Macro } from '../../lib/serial/page/macros';
+import '../../lib/ui/i18nRegister/serialMacro';
 import css from '../../styles/SerialSend.module.css';
 import ic from '../../styles/SerialInspect.module.css';
 import InspectorFrame from './InspectorFrame';

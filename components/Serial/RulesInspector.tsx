@@ -4,6 +4,7 @@
 // up and remove), so it fits the Inspector's 280–400 px; the theme's suggestions follow the list. Every change is one
 // undo entry through the settings hub, a typed text joining its keystrokes until the field is left (D134).
 import { newRuleId, ruleError, SUGGESTIONS, type ColorRule } from '../../lib/serial/page/colorRules';
+import '../../lib/ui/i18nRegister/serialRules';
 import css from '../../styles/SerialSend.module.css';
 import ic from '../../styles/SerialInspect.module.css';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';

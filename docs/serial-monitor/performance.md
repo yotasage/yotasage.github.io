@@ -19,7 +19,7 @@ Lab board devices through the fake Web Serial.
 | B-JOURNAL | Each batch written to the journal at once and flushed at most every 100 ms; a flush ≤ 2 ms at B-RATE; a killed tab loses at most the last batch (≤ 100 ms of data), a power loss at most 100 ms more | D7 |
 | B-COPY | The disk copy every 10 s takes **≤ 150 ms of wall time per copy at any log size** (it runs in the browser process; the worker only awaits it and keeps reading), and writes no more to disk than the data plus one join; the join at stop or rotation is a wait with progress (≤ 2 s per 100 MB) | D7 |
 | B-SOAK | 2 h at B-RATE ÷ 10 (100 kB/s) and 12 h at 1 line/s (the lab board): memory flat after the store's limit, no growth in frame time, every log complete | D11 |
-| B-JS | First-load JavaScript of the page (gzip) ≤ 120 kB; the logger editor, Inspector sections and examples load on first use | As the INL & DNL analyser's budget |
+| B-JS | First-load JavaScript of the page (gzip) ≤ 120 kB; the logger editor, Inspector sections and examples load on first use | As the INL & DNL analyser's budget (116.2 kB after S6e, D330, D332) |
 | B-START | Page interactive ≤ 1.5 s on the workstation; an example streams ≤ 300 ms after its card is clicked | The first minute |
 
 ## Changes in S0 (2026-12-09)
