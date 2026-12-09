@@ -4,7 +4,7 @@ import type { EstimatorKind } from '../../../lib/fft/types';
 import { welchLayout } from '../../../lib/dsp/welch';
 import { WELCH_SEGMENTS } from '../../../lib/dsp/limits';
 import { fmtSi } from '../../../lib/fft/format';
-import { plannedLength } from '../../../lib/fft/metrics/record';
+import { plannedLength } from '../../../lib/fft/metrics/setupDefaults';
 import { selectActiveDataset, selectSetup, type FftState } from '../../../lib/fft/state/store';
 import PlSelect from '../../Plotter/PlSelect';
 import { useFft } from '../fftStore';

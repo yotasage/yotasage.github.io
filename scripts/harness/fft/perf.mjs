@@ -35,7 +35,7 @@ const PROXY_PORT = 3031;
 const LIMIT = 180_000;
 const N1M = 1 << 20;
 const N10M = 10_000_000;
-/** B-JS: the compressed first-load JavaScript of /fft/main measured in S1c (notes-S1c.md); P2's target is 75 % of it. */
+/** B-JS: the compressed first-load JavaScript of /fft/main measured in S1c (notes-S1c.md); the budget is 75 % of it. */
 const JS_BASELINE_KB = 335.3;
 
 const F = perfFixtures();
@@ -360,8 +360,9 @@ const ROWS = [
     },
   },
   {
-    id: 'B-JS', fixture: '—', budget: JS_BASELINE_KB ? `≤ ${(0.75 * JS_BASELINE_KB).toFixed(1)} kB (${JS_BASELINE_KB} − 25 %, P2)` : 'S1 baseline − 25 % after P2', key: 'kB',
-    xfail: 'P2', judge: (v) => JS_BASELINE_KB > 0 && v.kB <= 0.75 * JS_BASELINE_KB,
+    // A plain budget since U5c (P2, which set it, is long done): every later step keeps the first load under it.
+    id: 'B-JS', fixture: '—', budget: `≤ ${(0.75 * JS_BASELINE_KB).toFixed(1)} kB (S1c's ${JS_BASELINE_KB} − 25 %)`, key: 'kB',
+    judge: (v) => v.kB <= 0.75 * JS_BASELINE_KB,
     show: (v) => `${v.kB.toFixed(1)} kB gzip (${(v.raw / 1000).toFixed(0)} kB raw, ${v.scripts} scripts)`,
     unit: (x) => `${x.toFixed(1)} kB`,
     async measure() {

@@ -18,7 +18,7 @@ import type {
 } from '../types';
 import type { WaveformFormat } from '../../waveforms/types';
 import type { BuiltinPresetId } from '../data/presets';
-import { createDefaultSetup } from '../metrics/analyze';
+import { createDefaultSetup } from '../metrics/setupDefaults';
 import { DEFAULT_SPECTRUM_SCALE, isPlotTheme, isWindowKind, isYAxisUnit } from './settings';
 
 // ---- Types ---------------------------------------------------------------------------------------------------

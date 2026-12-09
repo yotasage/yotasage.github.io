@@ -10,7 +10,7 @@ import type {
   WindowKind,
   YAxisUnit,
 } from '../types';
-import { createDefaultSetup } from '../metrics/analyze';
+import { createDefaultSetup } from '../metrics/setupDefaults';
 import { MAX_ARRAY_BYTES } from '../../waveforms/limits';
 import {
   CHEBYSHEV_DB,

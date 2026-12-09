@@ -15,7 +15,7 @@ import {
 } from '../../lib/fft/dsp/coherent';
 import type { RecordToneFit } from '../../lib/fft/dsp/coherentRecord';
 import { fitToneAsync } from '../../lib/fft/worker/client';
-import { MAX_FFT_N } from '../../lib/fft/metrics/analyze';
+import { MAX_FFT_N } from '../../lib/fft/metrics/setupDefaults';
 import { DB_DECIMALS, fmtDb, fmtInt, fmtSi, fmtSig } from '../../lib/fft/format';
 import fft from '../../styles/Fft.module.css';
 import { fftLeftText, useFftWaits, useWaitNow } from './FftWait';

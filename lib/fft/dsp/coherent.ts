@@ -4,7 +4,7 @@
 // Framework-free; no UI strings. The page's "Coherent setup…" dialog is built on this.
 
 import { gcd } from '../../dsp/tone';
-import { MAX_FFT_N } from '../metrics/analyze';
+import { MAX_FFT_N } from '../metrics/setupDefaults';
 
 // ---------------------------------------------------------------------------------------------
 // Tone frequency from level crossings

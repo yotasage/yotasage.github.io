@@ -348,6 +348,8 @@ Split in two before it started:
 
 ### U5c: First load back under budget (page)
 
+**Done** ([notes-U5c.md](notes-U5c.md)).
+
 Added by the coordinator after U5b-2: B-JS was 267.5 kB against its 251.5 kB budget (238.8 kB after U2a-3b), and the
 harness still marked it an expected failure owned by P2, a step long done, so U3–U5 added about 29 kB without an
 owner. **Done when:** B-JS is ≤ 251.5 kB, its row is a plain PASS/FAIL with no owner left over, every part moved out

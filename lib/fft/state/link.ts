@@ -6,7 +6,7 @@
 
 import type { BuiltinPresetId } from '../data/presets';
 import type { PlotTabId, Setup, SignalDef } from '../types';
-import { createDefaultSetup } from '../metrics/analyze';
+import { createDefaultSetup } from '../metrics/setupDefaults';
 import { MAX_HASH_BYTES, checkSetup, decodeSettingsHash, fromBase64Url, parseGuardedJson, toBase64Url } from './settings';
 import {
   PLOT_TABS,

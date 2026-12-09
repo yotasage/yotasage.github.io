@@ -110,7 +110,11 @@ the part you need here rather than the code.
   `dropDataset`, `onWorkerLost` (E37: jobs whose data the page has rerun there, the others end with `WorkerLost`),
   `heldOnlyByWorker`, `terminateFftWorker`. Marks `fft-cancel-asked` / `fft-cancel-done` for B-CANCEL. P1b:
   `readFileAsync(unit, id, watch, fix)` (the file read in the worker; read again on the page when it stops) and
-  `ReadFailed` (its `problem`).
+  `ReadFailed` (its `problem`). U5c: the page's own core (core.ts, and through it analyze.ts with every stage) and the
+  record tone fit (dsp/coherentRecord.ts) are loaded with `await import` only when the page analyses or fits itself (no
+  worker, a short fit, or the worker lost with the data here), so they are not in the first load (B-JS); an analysis
+  replaced while the core loads is never started, and `queryAsync` and the others answer from the page core only once
+  it holds a result.
 - [worker/dspWorker.ts](../../lib/fft/worker/dspWorker.ts) (P1a): the module worker: every message through
   `checkRequest`, `FftCore` and a `JobQueue`, progress every 40 ms, results with their power transferred, plotter sends
   held in the core under negative keys with only their metadata posted (`handoff` `done` with `meta`). P1b: files read

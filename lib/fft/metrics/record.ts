@@ -1,15 +1,14 @@
 // The record stage of an analysis (architecture.md §8): the time grid and resampling, the slice [start, start + n),
 // the clean copy with its statistics and clipping count, and the decimated time plot.
 
-import { FFT_N } from '../../dsp/limits';
 import { resampleSignal } from '../data/timegrid';
 import type { ResampleReport, Setup, SignalStats, TimeGrid } from '../types';
 import { drain } from '../dsp/progress';
 import { enterPhase, type AnalysisPhaseName, type PlannedPhase } from './analysisPlan';
 import type { StageCache } from './stageCache';
+import { MAX_FFT_N } from './setupDefaults';
 
-/** The longest single FFT (DFT, CZT); Welch averages segments over longer records (O1d-1). */
-export const MAX_FFT_N = FFT_N.max;
+export { MAX_FFT_N, plannedLength } from './setupDefaults';
 
 export interface RecordInput {
   time: Float64Array | null;
@@ -215,11 +214,6 @@ export function sliceOf(total: number, setup: Setup): { start: number; n: number
 /** `prepareRecordSteps` at once. */
 export function prepareRecord(input: RecordInput, setup: Setup, timeGrid: TimeGrid, plan: Plan): PreparedRecord {
   return drain(prepareRecordSteps(input, setup, timeGrid, plan));
-}
-
-/** The phases' input: the record length the analysis will use (before the record is made). */
-export function plannedLength(rows: number, setup: Setup): number {
-  return Math.max(4, Math.min(rows - Math.max(0, Math.floor(setup.start)), setup.estimator === 'welch' ? rows : MAX_FFT_N, Math.floor(setup.n)));
 }
 
 export interface TimePlotData {

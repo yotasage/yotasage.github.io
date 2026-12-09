@@ -4,9 +4,8 @@
 import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult } from '../../../lib/fft/types';
 import { FFT_N } from '../../../lib/dsp/limits';
-import { MAX_FFT_N } from '../../../lib/fft/metrics/analyze';
 import { fmtSi } from '../../../lib/fft/format';
-import { plannedLength } from '../../../lib/fft/metrics/record';
+import { MAX_FFT_N, plannedLength } from '../../../lib/fft/metrics/setupDefaults';
 import { selectActiveDataset, selectSetup, type FftState } from '../../../lib/fft/state/store';
 import PlSelect from '../../Plotter/PlSelect';
 import { useFft, useStore } from '../fftStore';

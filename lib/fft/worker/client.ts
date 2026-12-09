@@ -12,10 +12,12 @@
 
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef, SpectrumScale, YAxisUnit } from '../types';
 import { analysisCostNs } from '../metrics/analysisPlan';
-import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
+import type * as CoherentRecord from '../dsp/coherentRecord';
+import type { RecordToneFit } from '../dsp/coherentRecord';
 import { drain, type AnalysisCount } from '../dsp/progress';
 import { spectrumFromWire } from '../dsp/spectrum';
-import { FftCore, JobQueue, messageTurn } from './core';
+import type * as Core from './core';
+import type { FftCore, JobQueue } from './core';
 import type { AnalysisResultWire, BandPowerData, HandoffReply, PeakData, QueryData, Reply, Request, SeriesView } from './protocol';
 import type { CursorData, PeakDirection } from '../cursors';
 import type { CheckedHandoff } from '../../waveforms/fftChannel';
@@ -106,9 +108,28 @@ export class ReadFailed extends Error {
   }
 }
 
-const pageCore = new FftCore();
+/**
+ * U5c: the page's own analysis engine (core.ts with analyze.ts and every stage, about 30 kB gzip) is loaded only when
+ * the page analyses (no worker, or the worker lost with the data still here); with a worker it never loads.
+ */
+let coreModule: Promise<typeof Core> | null = null;
+let pageCore: FftCore | null = null;
 const pageHeld = new Set<number>();
 let pageJobs: JobQueue | null = null;
+let fitModule: Promise<typeof CoherentRecord> | null = null;
+
+function loadCore(): Promise<typeof Core> {
+  // @ts-expect-error TS2835: TypeScript wants an extension that the bundler does not resolve (see CLAUDE.md).
+  coreModule ??= import('./core') as Promise<typeof Core>;
+  return coreModule;
+}
+
+/** The record tone fit (BL227) on the page: loaded with the "Coherent setup…" dialog's first fit here. */
+function fitOnPage(dataset: ParsedDataset, signal: SignalDef, setup: Setup): Promise<RecordToneFit> {
+  // @ts-expect-error TS2835: TypeScript wants an extension that the bundler does not resolve (see CLAUDE.md).
+  fitModule ??= import('../dsp/coherentRecord') as Promise<typeof CoherentRecord>;
+  return fitModule.then((m) => m.fitRecordTone(dataset, signal, setup));
+}
 
 function keyOf(ds: ParsedDataset): number {
   let key = keys.get(ds);
@@ -119,13 +140,16 @@ function keyOf(ds: ParsedDataset): number {
   return key;
 }
 
-function onPageCore(ds: ParsedDataset): number {
+/** The page core (loaded on first use) holding `ds`, with its key. */
+async function onPageCore(ds: ParsedDataset): Promise<{ core: FftCore; key: number; mod: typeof Core }> {
+  const mod = await loadCore();
+  const core = (pageCore ??= new mod.FftCore());
   const key = keyOf(ds);
   if (!pageHeld.has(key)) {
-    pageCore.hold(key, ds, false);
+    core.hold(key, ds, false);
     pageHeld.add(key);
   }
-  return key;
+  return { core, key, mod };
 }
 
 function hydrate(w: AnalysisResultWire): AnalysisResult {
@@ -293,31 +317,34 @@ function costOf(ds: ParsedDataset, setup: Setup): number {
 
 /** The analysis on the page: at once when small, else in slices (no worker). */
 function analyseOnPage(ds: ParsedDataset, signal: SignalDef, setup: Setup, panel: string, onProgress?: AnalysisProgress, small = true): Promise<AnalysisResult> {
-  const key = onPageCore(ds);
   if (small) {
-    return Promise.resolve().then(() => {
-      const r = drain(pageCore.analyse(key, panel, signal, setup));
+    return onPageCore(ds).then(({ core, key }) => {
+      const r = drain(core.analyse(key, panel, signal, setup));
       panelAt.set(panel, 'page');
       return r;
     });
   }
-  pageJobs ??= new JobQueue(messageTurn());
   const job = ++seq;
   return new Promise<AnalysisResult>((resolve, reject) => {
     pending.set(job, { resolve: resolve as (v: unknown) => void, reject, panel, onPage: null, progress: onProgress });
     panelJob.set(panel, job);
-    (pageJobs as JobQueue).submit({
-      id: job,
-      panel,
-      steps: pageCore.analyse(key, panel, signal, setup),
-      progress: onProgress,
-      done: (r) => {
-        panelAt.set(panel, 'page');
-        settle(job)?.resolve(r);
-      },
-      failed: (e) => settle(job)?.reject(e),
-      cancelled: () => settle(job)?.reject(new AnalysisCancelled()),
-    });
+    onPageCore(ds).then(({ core, key, mod }) => {
+      // Replaced by a newer analysis (or cancelled) while the engine loaded: its promise has already ended.
+      if (!pending.has(job)) return;
+      pageJobs ??= new mod.JobQueue(mod.messageTurn());
+      pageJobs.submit({
+        id: job,
+        panel,
+        steps: core.analyse(key, panel, signal, setup),
+        progress: onProgress,
+        done: (r) => {
+          panelAt.set(panel, 'page');
+          settle(job)?.resolve(r);
+        },
+        failed: (e) => settle(job)?.reject(e),
+        cancelled: () => settle(job)?.reject(new AnalysisCancelled()),
+      });
+    }, (e: unknown) => settle(job)?.reject(e instanceof Error ? e : new Error(String(e))));
   });
 }
 
@@ -386,12 +413,12 @@ export function cancelAnalysis(panel: string): void {
 export function fitToneAsync(dataset: ParsedDataset, signal: SignalDef, setup: Setup): Promise<RecordToneFit> {
   const local = !movedAway.has(dataset);
   const w = getWorker();
-  if (local && (!w || dataset.rows - setup.start <= FIT_LOCAL)) return Promise.resolve().then(() => fitRecordTone(dataset, signal, setup));
+  if (local && (!w || dataset.rows - setup.start <= FIT_LOCAL)) return fitOnPage(dataset, signal, setup);
   if (!w) return Promise.reject(new WorkerLost());
   const job = ++seq;
   return new Promise<RecordToneFit>((resolve, reject) => {
     const key = ensureHeld(w, dataset);
-    pending.set(job, { resolve: resolve as (v: unknown) => void, reject, onPage: local ? async () => fitRecordTone(dataset, signal, setup) : null });
+    pending.set(job, { resolve: resolve as (v: unknown) => void, reject, onPage: local ? () => fitOnPage(dataset, signal, setup) : null });
     send(w, { t: 'fit', job, key, signal, setup });
   });
 }
@@ -411,22 +438,22 @@ function ask<T>(panel: string, m: (req: number) => Request, here: () => T | null
 
 /** The exact bin at `f` and, with a view, the peak of its pixel column (hover, cursors). */
 export function queryAsync(panel: string, f: number, unit: YAxisUnit, scale: SpectrumScale, view: SeriesView | null, columns: number): Promise<QueryData> {
-  return ask(panel, (req) => ({ t: 'query', req, panel, f, unit, scale, view, columns }), () => pageCore.query(panel, f, unit, scale, view, columns));
+  return ask(panel, (req) => ({ t: 'query', req, panel, f, unit, scale, view, columns }), () => pageCore?.query(panel, f, unit, scale, view, columns) ?? null);
 }
 
 /** The power of `panel`'s spectrum between f1 and f2. */
 export function bandPowerAsync(panel: string, f1: number, f2: number): Promise<BandPowerData> {
-  return ask(panel, (req) => ({ t: 'bandPower', req, panel, f1, f2 }), () => pageCore.bandPower(panel, f1, f2));
+  return ask(panel, (req) => ({ t: 'bandPower', req, panel, f1, f2 }), () => pageCore?.bandPower(panel, f1, f2) ?? null);
 }
 
 /** U3a: what cursors at bins `a` and `b` of `panel`'s spectrum read (lib/fft/cursors.ts), in the plotted unit. */
 export function cursorsAsync(panel: string, a: number | null, b: number | null, unit: YAxisUnit, scale: SpectrumScale): Promise<CursorData> {
-  return ask(panel, (req) => ({ t: 'cursors', req, panel, a, b, unit, scale }), () => pageCore.cursors(panel, a, b, unit, scale));
+  return ask(panel, (req) => ({ t: 'cursors', req, panel, a, b, unit, scale }), () => pageCore?.cursors(panel, a, b, unit, scale) ?? null);
 }
 
 /** U3a: the peak search on `panel`'s spectrum: P (`top` in first … last), N (`lower` than `from`), Shift+N (`higher`). */
 export function peakAsync(panel: string, dir: PeakDirection, from: number | null, first: number | null = null, last: number | null = null): Promise<PeakData> {
-  return ask(panel, (req) => ({ t: 'peak', req, panel, dir, from, first, last }), () => pageCore.peak(panel, dir, from, first, last));
+  return ask(panel, (req) => ({ t: 'peak', req, panel, dir, from, first, last }), () => pageCore?.peak(panel, dir, from, first, last) ?? null);
 }
 
 /**
@@ -458,7 +485,7 @@ export function dropDataset(ds: ParsedDataset): void {
   if (key === undefined) return;
   if (worker && inWorker.has(key)) send(worker, { t: 'drop', key });
   inWorker.delete(key);
-  if (pageHeld.delete(key)) pageCore.drop(key);
+  if (pageHeld.delete(key)) pageCore?.drop(key);
   keys.delete(ds);
 }
 

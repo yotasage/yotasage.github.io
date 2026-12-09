@@ -7,13 +7,12 @@ import { buildSignalSamples } from '../data/signal';
 import { analyseTimeGrid, timeGridOf, uniformDataset } from '../data/timegrid';
 import { buildSpectrumView } from '../dsp/spectrum';
 import { analysisCounted, drain } from '../dsp/progress';
-import { DEFAULT_WINDOW_PARAMS } from '../../dsp/windows';
 import { SPUR_FALSE_ALARM } from '../../dsp/noise';
-import type { AnalysisConditions, AnalysisResult, Conventions, ParsedDataset, ResampleReport, Setup, SignalDef, SignalUnit, SineFitInfo, TimeGrid } from '../types';
+import type { AnalysisConditions, AnalysisResult, ParsedDataset, ResampleReport, Setup, SignalDef, SignalUnit, SineFitInfo, TimeGrid } from '../types';
 import { analysisPlan, enterPhase, type AnalysisPhaseName } from './analysisPlan';
 import { measureSpectrum, type Measured } from './measure';
 import { buildMetricsList } from './metricsList';
-import { buildTimePlotSteps, MAX_FFT_N, plannedLength, plotKey, prepareRecordSteps, resampleTarget, sliceOf, statsKey, type PreparedRecord } from './record';
+import { buildTimePlotSteps, plannedLength, plotKey, prepareRecordSteps, resampleTarget, sliceOf, statsKey, type PreparedRecord } from './record';
 import { buildDiagnosticsChecks } from './report';
 import { fmtSi } from '../format';
 import { cztStage, spectrumKey, spectrumStageSteps, type SpectrumStage } from './spectrumStage';
@@ -23,49 +22,7 @@ import { transformLength } from './tone';
 import { interleaveStage, twoToneStage, type TwoToneResult } from './twoTone';
 import { buildWindowView } from './windowView';
 
-export { MAX_FFT_N };
-
-export const DEFAULT_CONVENTIONS: Conventions = {
-  harmonicsCount: 10,
-  snrExcludesHarmonics: true,
-  thdNegativeDb: true,
-  enobFsCorrection: true,
-  // D9: the noise under DC, the tone and the harmonics is filled in from the unclaimed bins' mean.
-  noiseBinCompensation: true,
-  coherenceTol: 1e-3,
-  refImpedanceOhm: 50,
-  dcBinsOverride: null,
-  signalBinsOverride: null,
-};
-
-export function createDefaultSetup(overrides?: Partial<Setup>): Setup {
-  return {
-    fs: 100e6,
-    start: 0,
-    n: 8192,
-    window: 'auto',
-    windowParams: { ...DEFAULT_WINDOW_PARAMS },
-    estimator: 'dft',
-    welchSegments: 4,
-    welchOverlap: 0.5,
-    welchDetrend: 'mean',
-    cztF1: null,
-    cztF2: null,
-    cztPoints: 512,
-    fullScale: 2.0,
-    bits: 12,
-    f0Hint: null,
-    band: null,
-    inputGain: 1,
-    powerWatts: null,
-    interleaveChannels: 1,
-    twoToneMode: false,
-    resampleMethod: 'cubic',
-    resampleFs: null,
-    conventions: { ...DEFAULT_CONVENTIONS },
-    ...overrides,
-  };
-}
+export { createDefaultSetup, DEFAULT_CONVENTIONS, MAX_FFT_N } from './setupDefaults';
 
 export interface AnalysisInput {
   datasetName: string;

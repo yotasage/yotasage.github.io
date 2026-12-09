@@ -132,14 +132,17 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 
 `runAnalysis` split by stage in A2b-1 (E43; architecture.md §8, kept in `metrics/` so the importers stay):
 
-- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (12.9): `MAX_FFT_N` (re-export; `formatSi` gone in U4a, format.ts),
-  `DEFAULT_CONVENTIONS` (noise fill on, D9), `createDefaultSetup`, `AnalysisInput`, `runAnalysis(input)` (the stages
+- [metrics/setupDefaults.ts](../../lib/fft/metrics/setupDefaults.ts) (U5c, 1.9): `MAX_FFT_N` (`FFT_N.max`),
+  `DEFAULT_CONVENTIONS` (noise fill on, D9), `createDefaultSetup`, `plannedLength`; apart from the engine so the page's
+  store, link, settings, session and Setup sections (and dsp/coherent.ts) reach them without it (B-JS).
+- [metrics/analyze.ts](../../lib/fft/metrics/analyze.ts) (16.1): `MAX_FFT_N`, `DEFAULT_CONVENTIONS`, `createDefaultSetup`
+  (re-exports of setupDefaults.ts; `formatSi` gone in U4a, format.ts), `AnalysisInput`, `runAnalysis(input)` (the stages
   below in order, entering analysisPlan.ts' phases; the result adds `conditions`, `sineFit`, `leakage`, `noise`, and its
   `setup.windowParams` are the ones used, Auto's Kaiser β included; `timeGrid` and `resampled` given when the record is
   resampled already), `analyzeDataset(dataset, signal, setup)` (a non-uniform time column through `uniformDataset`:
   resampled once per dataset and rate, D14). P1a: `runAnalysisSteps(input, cache)` and `analyzeDatasetSteps(ds, signal, setup, cache, grid?)` in slices, the plan told which phases the record's cache holds; `runAnalysis` and `analyzeDataset` drain them; the time grid of a time column is the cached one, and the active signal is kept per record.
-- [metrics/record.ts](../../lib/fft/metrics/record.ts) (7.0): `MAX_FFT_N`, `PreparedRecord`, `resampleTarget`,
-  `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `plannedLength`, `buildTimePlotData`. P1a: `RECORD_SLICE` (2^18), `prepareRecordSteps` (statistics in one pass, a copy only when there are non-finite samples (E36), the clipping pass, both sliced; kept per slice and full scale), `statsKey`, `plotKey`, `sliceOf`, `TimePlotData`, `buildTimePlotSteps` (the envelope kept per record).
+- [metrics/record.ts](../../lib/fft/metrics/record.ts) (12.4): `MAX_FFT_N` and `plannedLength` (re-exports of setupDefaults.ts), `PreparedRecord`, `resampleTarget`,
+  `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `buildTimePlotData`. P1a: `RECORD_SLICE` (2^18), `prepareRecordSteps` (statistics in one pass, a copy only when there are non-finite samples (E36), the clipping pass, both sliced; kept per slice and full scale), `statsKey`, `plotKey`, `sliceOf`, `TimePlotData`, `buildTimePlotSteps` (the envelope kept per record).
 - [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (4.6): `SpectrumStage`, `spectrumStage` (Auto: the
   first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30; a typed window:
   one spectrum), `cztStage`. P1a: `spectrumKey` (record slice, fs, estimator settings, window and its parameters: E48), `spectrumCounter` (transforms made, for the tests), `SpectrumContext`, `spectrumStageSteps` (each pass from the cache when its key is held; the tone estimate as its own phase).

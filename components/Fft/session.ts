@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ParsedDataset, Setup } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
-import { createDefaultSetup } from '../../lib/fft/metrics/analyze';
+import { createDefaultSetup } from '../../lib/fft/metrics/setupDefaults';
 import { metaOf, type FftDoc } from '../../lib/fft/state/doc';
 import { applyDocAction, type FftStore } from '../../lib/fft/state/store';
 import { referencedDatasetIds } from '../../lib/fft/state/history';
