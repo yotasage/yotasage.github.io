@@ -214,3 +214,52 @@ off ports 3029–3032, committing only its own path. Checkpoint 2 reached at `b1
 (Welch level 0.81 dB low) and BL321, which go to U7d before U8. Order: U7c, U7d, U8a (running) → U8b…, X1. `-9b` cleared
 BL317's change to `displayPlot.ts` and asks to be told before any change to `lib/plotter/interaction.ts`,
 `exportPresets.ts`, `ExportSetupFields.tsx`, `escape.ts` or the fonts.
+
+## State at the sixth handover (2026-12-09, from `yotasage-github-io-28` back to `yotasage-github-io-49`, after `51335b92`)
+
+On the owner's word. No step agent is running; ports 3029–3031 are free; `-28` stops its `next dev` on 3032 and its
+watchdog at the handover, so the new coordinator starts its own server and watchdog at once (as at the fourth handover).
+
+**Done since the fifth handover** (one commit per step, each verified by `-28`: tree clean, `npm run check` counts,
+ports): plan.md's status table moved to [status.md](status.md); U6b-2a contrast (`71cb1ac1`), U6b-2b NB/EN layout check,
+window table, BL310 (`8c427eb1`; **U6 done**); U7 Theory as a header tab, D40 (`696336cc`); U7b BL312/313/315, tab
+contrast border, `beforePopState` (`88ecdf79`); Checkpoint 2 (`b1991d1b`, [notes-CP2.md](notes-CP2.md)); U8a research
+([notes-U8a.md](notes-U8a.md), D41–D43); U7c BL317 (shared `stackLabel` in `lib/plotter/scene/displayPlot.ts`)/318/319
+(`54f5d241`); U7d BL320/321 (shared `lib/dsp/estimate.ts` coherent rule, [notes-U7d-research.md](notes-U7d-research.md)),
+Two-Tone f₁/f₂ (`5a139f1c`); U7e the owner's kept-band case (starter examples apply their own band, check C16, D44; BL325
+no "coherent" on noise) (`78ab3faf`); U7f BL322 (shared TikZ/matplotlib writers stack labels, `refLabelPlaces`)
+(`5d42ee29`); U7g BL324/323/326/327 (two-tone rail and strip preset, C1 on Welch, C16 in kHz, export legend clear of the
+notes) (`51335b92`). milestones.md was split: U1–U6 in [milestones-done.md](milestones-done.md), phases 4–6 in
+[milestones-2.md](milestones-2.md).
+
+**Counts at `51335b92`:** `npm run check` 474 PASS, 0 FAIL, 1 XFAIL (E2); `npm run ui` whole 396 PASS, 0 FAIL; root
+`npm test` 1060 pass; the plotter harness `npm run check` 257 PASS; B-JS 250.6 kB of 251.5 (0.9 kB of room). Perf at
+Checkpoint 2: B-OPEN-WAV OVER (1.71–1.82 s under 65 % load from other sessions; 1.29 s quiet at U5c; X1 owns it);
+B-LONG-PDF XPASS (drop its `xfail: 'E1'`), B-TYPE XFAIL owned by P29 though A4a fixed P29 (give it a real
+measurement; notes-CP2.md).
+
+**Next: U8b** (drag zoom, D41 = INL's D51; notes-U8a.md §7 has the brief's scope; INL's as-built notes: the axis rule in
+its own file (`lib/fft/plot/drag.ts`, not view.ts: inside view.ts INL's bundler split a first-load chunk, +0.7 kB), a
+5 px threshold, axis-strip drags pan that axis in Select and with Pan/Space/middle, the context menu kept off over plot
+areas and strips and once after a right-drag ends, a new press handler must be in the chart's skip list, no React `key`
+on the zoom hint), then **U8c** (movable labels, D42; the leader "moved" flag in the scene's leader items is a shared
+change: tell INL first), **U8d-1/-2/-3** (notes, D43: `components/Plotter/ItemTextEditor.tsx` imported unchanged and
+lazy, `annotationItems` geometry; styling as the plotter's in U8d-3), then X1 (B-OPEN-WAV), X2, E1 (T1's figure is still
+10 × 7.5 in at 7.9 pt), E2, Checkpoint 3, N1–N10, R1. Open backlog of note: **BL328** (in two-tone mode the engine still
+counts the stronger tone's harmonics in SNR, SINAD, the Cycles row and the Harmonics table: the rest of the owner's
+two-tone report; worth a step before U8). fft's next free id **BL329**.
+
+**INL & DNL:** coordination is back with **`yotasage-github-io-77`** (from `-9b`, owner's word); `inl-dnl` was merged
+into `main` locally (`b2d0858` → `4f313904`), so **`fft` merges second** against `main` (keep `Plotter|Inl|Fft` in
+`check-tokens.mjs` and `check-repo.mjs`, the higher next-free backlog id). `inl-dnl-2` (phase 7) at `463918ad`, P6b
+next. INL imports unchanged and must be told before any change: `lib/plotter/exportPresets.ts`,
+`components/Plotter/ExportSetupFields.tsx`, `lib/plotter/escape.ts`, the fonts, `lib/plotter/scene/` list, canvas, svg,
+pdf, and `lib/plotter/interaction.ts` (`resolveBoxZoomRect`, test only). INL uses neither `displayPlot.ts`, `lib/dsp/`,
+`ItemTextEditor.tsx` nor `annotationItems`. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
+automatic and solid once dragged (INL flips its annotate.ts in P7).
+
+**The owner's standing words today:** fix the backlog items they name as they come; "You may start an additional agent
+for research and documentation work" (recorded in docs/agent-workflow.md); the owner's dev server on 3032 from this
+worktree. **Lesson 9:** a research agent beside the code step (no builds, no ports, its own notes file only) cut the
+following code step's cost (U7d's brief named the line to change); keep using it for the next code step's research.
+
