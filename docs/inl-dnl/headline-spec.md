@@ -4,7 +4,8 @@ Relayed 2026-12-09 by the FFT plan's coordinator (session `yotasage-github-io-49
 configurable headline strip of large figures for the FFT tool and wants the INL & DNL analyser to work the same way.
 The FFT side is step U4d, with its decision row in `docs/fft/decisions.md` on `fft`. Each branch builds the strip to
 the same spec under its own paths; one shared component replaces both after both merges (a backlog item from fft's
-range, id to come). Phase 6 starts after phase 5's V6b.
+range, id to come). Phase 6 starts after phase 5's V6b. **The owner confirmed it on 2026-12-09: "yes, go ahead
+with phase 6 after V6b".**
 
 ## The owner's decision (as relayed; mirrored here)
 
