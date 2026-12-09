@@ -259,6 +259,13 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - **No forced modes** (owner, 2026-12-07): anything a tool picks on its own (a layout, an axis kind, an alignment, a
   unit) is a default with a visible, easy way back where the change shows, plus undo; never a mode the visitor cannot
   leave. Plotter: ux.md §1.
+- **The studio tools look and work as one** (owner, 2026-12-10): the plotter, the FFT tool and the INL & DNL analyser
+  are in many ways the same tool; the FFT and INL & DNL tools are specialised plotters, the plotter the general one.
+  Keep them unified: the same layout (Data and Traces on the left, Inspector on the right, tables in the bottom dock),
+  the same toolbar (groups, order, icons, sizes, pressed and disabled looks, tooltips), the same row, panel and menu
+  behaviour. Differences only where a tool's specialisation needs them (its own charts, results and settings). Prefer
+  the plotter's parts imported unchanged; a fix found in one tool's shared look goes into the plotter's files (after
+  the other studio branches' coordinators agree) so all three get it. A shared studio kit is BL464.
 - **Lasting knowledge goes in this repo** (CLAUDE.md or `docs/`), not only in Claude's local memory, so it follows the
   repo to other machines: the owner's preferences, lessons learnt, where test files are.
 - **Large work in steps by agents** follows [docs/agent-workflow.md](docs/agent-workflow.md): steps sized so one agent
