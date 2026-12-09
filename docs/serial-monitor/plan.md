@@ -5,11 +5,11 @@
 | Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), not built yet; a card on the main page when phase 1 ends |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | Plan written (P0). Next: S0 (research). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | S0 (research) done 2026-12-09 ([research.md](research.md)). Next: S1 (waits for the owner's go). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
-it) or **Proposed** (waits for a step's research); all are in [decisions.md](decisions.md). Facts carry a label:
+it) or **Proposed** (waits for a step's research; none left after S0); all are in [decisions.md](decisions.md). Facts carry a label:
 **Measured** (seen on the owner's machine on the date given), **Web** (read on a named page on 2026-12-09),
 **General knowledge** (S0 confirms it before anything relies on it).
 
@@ -23,7 +23,8 @@ it) or **Proposed** (waits for a step's research); all are in [decisions.md](dec
 | [performance.md](performance.md) | Budgets |
 | [security.md](security.md) | What the page must never do with received bytes, files and scripts |
 | [milestones.md](milestones.md) | Every step's scope and "done when" |
-| [test-files.md](test-files.md) | The Pico 2 on COM11, what it prints, what the harness may send |
+| [test-files.md](test-files.md) | The Pico 2 on COM11, what it prints, what the harness may send, how it reaches it; the disk test folder |
+| [research.md](research.md) | S0's index and main answers, with its parts `research-platform.md`, `research-storage-view.md`, `research-survey.md`, `research-reuse.md` |
 
 ## Goal
 
@@ -80,10 +81,12 @@ answer`, so its lines carry no temperature.
 ## Ground rules (CLAUDE.md applied to this tool)
 
 - **Static export, no server.** Everything runs in the browser; reading ports, splitting lines, matching and logging
-  run in a Web Worker where the browser allows it (S0).
+  run in a Web Worker (Edge, Chrome and Firefox 151+ read ports in a worker: Measured in S0); the page core is the
+  fallback.
 - **Files and received data never leave the device.** No uploads, analytics or third-party requests; the harness
   checks that the page makes no request outside the site.
-- **Self-hosted assets only**; a **licence check** for every new dependency, listed on `/licenses`. The plan expects
+- **Self-hosted assets only**; a **licence check** for every new dependency, listed on `/licenses`. The harness may
+  install `playwright-core` in its own `package.json` (owner, 2026-12-09, D34); anything else needs the owner's OK. The plan expects
   no new site dependency in phase 1 (xterm.js for phase 2's VT100 mode is already served by the Python playground
   through `lib/python/xtermLoader.ts`; Pyodide for T5 likewise).
 - **Site rules:** `components/PageHead.tsx`, the home link, the site footer, a home card (`lib/ui/toolCatalog.ts`)
@@ -97,9 +100,11 @@ answer`, so its lines carry no temperature.
 - **Hardware.** The owner's Pico 2 on COM11 is used by the exact rules of [test-files.md](test-files.md): never open
   it at 1200 baud, only the commands listed there, and skip the hardware rows with a note when it is not there.
 - **Ports.** Dev `3000` is the main folder's; this worktree's dev server uses **3051**, the harness's `next start`
-  **3050** (3020–3049 are named by other tools' docs; S0 confirms both are free).
-- **Worktree setup.** The worktree needs its own `npm install` before its first build (S0 runs it; `postinstall`
-  fills the git-ignored `public/` assets and `lib/generated/`).
+  **3050** (3020–3049 are named by other tools' docs; both were free in S0).
+- **Worktree setup.** The worktree needs its own `npm install` before its first build (S0 ran it on 2026-12-09;
+  `postinstall` fills the git-ignored `public/` assets and `lib/generated/`).
+- **Real folders for tests** only outside AppData (Edge refuses system folders): `.local/serial-disk-test/` in the
+  worktree, emptied and removed after each check ([test-files.md](test-files.md)).
 - **Commits.** One per step on `serial-monitor`, explicit paths, no push, one paragraph of tagged sentences
   (`ADDED:`, `CHANGED:`, `FIXED:`, `REMOVED:`, `UPDATED:`), ending with the Co-Authored-By line.
 - **The owner does not review code.** Quality comes from tests against known answers (simulated devices with a
@@ -117,20 +122,21 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 |---|---|---|
 | P0 | This plan, after the planning session | **Done** 2026-12-09 |
 | **Phase 1** | | |
-| S0 | Research: Web Serial in Edge, Chrome and Firefox; file durability; background tabs; timestamps; the survey of other monitors; code to reuse; how the harness drives a port | Next |
-| S1 | Device contract, the built-in simulated devices, the fake Web Serial for tests, the harness skeleton | — |
+| S0 | Research: Web Serial in Edge, Chrome and Firefox; file durability; background tabs; timestamps; the survey of other monitors; code to reuse; how the harness drives a port | **Done** 2026-12-09 ([research.md](research.md)) |
+| S1 | Device contract (async waiting calls), the built-in simulated devices, the fake Web Serial for page and worker, the harness skeleton | Next (waits for the owner's go) |
 | S2 | Engine: bytes to lines (decoding, line ends, ANSI colours, `\r` overwrite, timestamps), the line store, search and filters | — |
 | S3 | Engine: loggers (rules, captures, formats, throttling, start/stop, rotation) and storage (browser journal, disk copy, recovery) | — |
-| S4 | The worker and the port layer: real and simulated ports, settings, signals, errors, reconnect, profiles, batched updates to the page | — |
-| S5a | Page: the shell, start screen with examples, ports panel, the terminal view, status line | — |
+| S4 | The worker and the port layer: real and simulated ports, settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, batched updates to the page | — |
+| S5a | Page: the shell, start screen with examples, ports panel with activity lights, the terminal view (DOM rows, font size, scrollback limit), 1200-baud confirmation, status line | — |
 | S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | — |
-| S5c | Page: loggers panel and editor with live preview, values strip, folder, keep awake, undo | — |
-| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log | — |
+| S5c | Page: the terminal's selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo | — |
+| S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | — |
+| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | — |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |
 | **Phase 2** (after the owner has tried phase 1) | | |
 | T1 | Live plot of captured values with the plotter's engine | — |
 | T2 | Triggers (beep, notification, auto-reply, start a logger), send a file, scripts | — |
 | T3 | Full VT100 terminal mode (xterm.js, already on the site) | — |
-| T4 | Send to plotter; Send to INL & DNL (code log and auxiliary log), after `inl-dnl` is merged | — |
-| T5 | Python devices (Pyodide from the Python playground) and replay of a saved log as a device | — |
-| **Later** (bonus, R12) | Hex and mixed view, hex send, binary framing (COBS, SLIP, length-prefixed), decoders (NMEA fields, Modbus); Bluetooth serial ports; Android (WebUSB polyfill, or Web Serial on Android 17) | — |
+| T4 | Send to plotter (with a receiver added to the plotter); Send to INL & DNL (code log and auxiliary log), after `inl-dnl` is merged | — |
+| T5 | Python devices (Pyodide from the Python playground, JSPI or the async device API) and replay of a saved log as a device | — |
+| **Later** (bonus, R12) | Hex and mixed view, hex send, binary framing (COBS, SLIP, length-prefixed), decoders (NMEA fields, Modbus); software flow control (XON/XOFF); Bluetooth serial ports; Android (WebUSB polyfill, or Web Serial on Android 17) | — |

@@ -5,143 +5,182 @@ module map (`modules.md`, started in S1) updated, the plan's status row set, `np
 passing. "Done when" is the bar; do not chase more than it asks. Engine steps (S1–S4) are checked by unit tests and
 the harness's engine checks alone: no dev server, no screenshots.
 
+Order of phase 1: S0, S1, S2, S3, S4, S5a, S5b, S5c, **S5e**, S5d, S6. S5e was split out of S5c in S0 (2026-12-09)
+and runs before S5d; it keeps its name so the research notes' references to S5d stay right.
+
 ## Phase 1
 
-### S0 Research
+### S0 Research (done 2026-12-09)
 
-Scope: no site code. Runs `npm install` in the worktree. Writes `research.md` (split before 40 kB), updates
-[architecture.md](architecture.md) and [decisions.md](decisions.md) (every **Proposed** item gets a Chosen answer with
-its reason), completes [test-files.md](test-files.md) if needed.
-
-- **Web Serial in Edge, Chrome and Firefox 151+** (spec, MDN, Chrome's article; small probe pages in the scratchpad,
-  run against the fake device and, read-only, the Pico 2): `open()` options and their limits (baud rates, data bits,
-  `bufferSize`), DTR/RTS at open, `setSignals`/`getSignals` on a USB CDC device, read chunk sizes and timing, the
-  error kinds and how reading resumes, `connect`/`disconnect` events (page and worker), `getInfo()`, what identifies a
-  port after replug, reading from a dedicated worker (how the page hands the port over), the 1200-baud touch (read
-  the Pico SDK source or docs, do not try it).
-- **Throughput:** can a page read 1 MB/s from a USB CDC port (the Pico 2's limit is the firmware's; measure with the
-  fake device's streams in the browser, and what the USB path adds is General knowledge unless measurable).
-- **Timestamps (D8):** resolution of `performance.now()` in page and worker (cross-origin isolation is not on for this
-  route: say what that means), spread of chunk arrival against the device's 1 s line (the Pico, 2 min).
-- **Durability (D7):** OPFS `FileSystemSyncAccessHandle` in a worker (flush cost per batch; what survives killing
-  the renderer process); the disk copy methods of architecture §3 measured at 1, 10 and 100 MB; persistent folder
-  permissions in Edge, Chrome and Firefox (does Firefox 151 have `showDirectoryPicker`? If not: what the page offers
-  there: downloads at rotation, and saying so).
-- **Long runs (D11):** does reading continue in a hidden or minimised tab for an hour (timer throttling, tab freezing,
-  Memory Saver; whether an open serial port exempts the tab); Screen Wake Lock behaviour; `beforeunload`.
-- **The terminal renderer (D14):** a canvas and a DOM-rows prototype in the scratchpad at 15 000 lines/s with ANSI
-  styles; frames, memory, text selection and copy, accessibility (screen readers): recommend one.
-- **Survey of other monitors** (CoolTerm, Tera Term, PuTTY, RealTerm, Docklight, HTerm, YAT, Serial Studio, the
-  Arduino IDE 2 monitor and plotter, PlatformIO's monitor, minicom/picocom, VS Code's Serial Monitor, the web's
-  serialterminal.com and Google's serial terminal; their docs, not installs): a feature table with where each lands
-  (phase 1, phase 2, later, no), and anything the plan missed. Web lookups may run on a Haiku sub-agent.
-- **Code to reuse** (module maps, not code): the studio shell and tokens, `ColorSwatchPicker`, the key map and
-  command palette, waits, `toolPrefs`, `storageManager`, `toolCatalog`, `ToolIcon`, OG images, the worker client
-  pattern, the Notepad's file saving, `lib/python/xtermLoader.ts` and the Python worker client (for T3, T5).
-- **Harness approach:** the fake `navigator.serial` added by Playwright's init script in Edge; how a real-port check
-  gets past the chooser (a Chromium policy such as `SerialAllowUsbDevicesForUrls` in a test profile, a CDP prompt
-  handler, or the owner clicking once), without installing anything (ask first, CLAUDE.md).
-- Ports 3050 and 3051 free.
-
-Done when: every Proposed decision has a Chosen answer with a measurement or a source, research.md lists the
-features table, and the plan's later steps need no change or are changed in this step.
+Scope as planned: Web Serial in Edge, Chrome and Firefox 151+, throughput, timestamps, durability, long runs, the
+terminal renderer, the survey of other monitors, code to reuse, the harness approach. Results in
+[research.md](research.md) and its four parts; every decision that waited on S0 is Chosen in [decisions.md](decisions.md);
+the steps below carry what it found.
 
 ### S1 Devices and the harness
 
-- `lib/serial/devices/contract.ts` (D5), `clock.ts` (real and virtual clocks), `run.ts` (drives a device as a byte
-  stream with signals), the seven devices of [examples.md](examples.md), a seeded random source.
-- `scripts/harness/serial/` with its own `package.json`: `fakeSerial.js` (a `navigator.serial` with ports made from
-  the devices, USB IDs, unplug and replug, injected errors), `npm run check` (unit tests of the devices against
-  fixed expected output under a virtual clock: the lab board's first 10 minutes byte for byte, the GPS checksums, the
-  fire hose's sequence), a one-line summary table.
+- `lib/serial/devices/contract.ts` (D5, **asynchronous** waiting calls: `readLine`, `read` and `sleep` are awaited,
+  so a Python device with JSPI or `await` fits later), `clock.ts` (real and virtual clocks), `run.ts` (drives a device
+  as a byte stream with signals), the seven devices of [examples.md](examples.md), a seeded random source.
+- `scripts/harness/serial/` with its own `package.json` holding **`playwright-core` only** (D34: S1 runs `npm install`
+  there; `tsx`, `axe-core` or anything else needs the owner's OK first, until then the plotter harness's installed
+  packages by absolute path); `.edge-profile/` and `node_modules/` git-ignored.
+- `fakeSerial.js`: a `navigator.serial` with ports made from the devices, USB IDs, unplug and replug, injected errors
+  (each recoverable kind and `NetworkError`), written to run in `window` **and in a dedicated worker**
+  (`WorkerNavigator.prototype.serial`); `lib.mjs` with `installFakeSerial(context)` that adds it by init script to the
+  page and by `context.route` to the worker's chunk (the response holding the worker's marker string, architecture
+  §5).
+- `npm run check` (unit tests of the devices against fixed expected output under a virtual clock: the lab board's
+  first 10 minutes byte for byte, the GPS checksums, the fire hose's sequence), a one-line summary table.
 
 Done when: `npm run check` prints the table with every device PASS, and the fake serial opens, reads, writes, unplugs
-and replugs a device in a plain Edge page run by the harness.
+and replugs a device in a plain Edge page **and in that page's dedicated worker**, run by the harness.
 
 ### S2 Engine: lines
 
-- `lib/serial/decode.ts` (D3 marks), `lines.ts` (D15: auto line ends, partial lines, pause close, `\r` overwrite),
-  `ansi.ts` (SGR to style runs; other sequences counted and dropped), `store.ts` (chunked store with limits, D8
-  times, flags), `find.ts` (plain and regex find, filters, growing match lists, sliced with progress).
+- `lib/serial/decode.ts` (D3 marks), `lines.ts` (D15: auto line ends, partial lines, pause close, `\r` overwrite, a
+  line's time from the chunk of its first byte), `ansi.ts` (SGR to style runs; clear codes as an optional separator,
+  D32; other sequences counted and dropped), `store.ts` (chunked store with line and byte limits as settings, D31,
+  the oldest kept line's time, D8 times, flags), `find.ts` (plain and regex find, filters, growing match lists,
+  sliced with progress).
 - Unit tests: every line-end mix and chunk boundary (a CRLF split across chunks, a UTF-8 character split across
-  chunks), ANSI colours and resets, progress bars, 1 M lines in the store against the limits, find and filter
-  against a brute-force scan.
+  chunks, a line in 4 chunks within 3 ms as the Pico sends it), ANSI colours and resets, clear codes on and off,
+  progress bars, 1 M lines in the store against the limits, find and filter against a brute-force scan.
 
 Done when: the tests pass, the store meets B-MEM for 1 M lines in Node, and find meets B-FIND's 1 s in Node.
 
 ### S3 Engine: loggers and storage
 
 - `lib/serial/logger/rule.ts`, `capture.ts`, `throttle.ts`, `gate.ts` (start and stop), `format.ts` (raw, text, CSV,
-  JSON lines, D9 times, quoting), `rotate.ts` (D10 names), `journal.ts` (OPFS, by S0's method), `copy.ts` (the disk
-  copy by S0's method), `recover.ts` (the manifest), `suggest.ts` (a rule proposed from a selected value, ux.md).
+  JSON lines, D9 times, quoting, the D8 clock pair at start and rotation), `rotate.ts` (D10 names), `journal.ts` (OPFS
+  sync handle, written per batch, flushed at most every 100 ms), `copy.ts` (D7: a part file every 10 s, the join at
+  stop and rotation with progress, "save what was kept"), `download.ts` (Firefox's path: a finished file as a
+  download), `recover.ts` (the manifest), `suggest.ts` (a rule proposed from a selected value, ux.md; comma, space or
+  tab separated numbers and `name:value` pairs recognised, D26).
 - Unit tests under a virtual clock: the lab board's 24 h at 1 line/s through four loggers in milliseconds, every
   rule kind, throttling and on-change, each start and stop kind, rotation at size, time and midnight (and across a
-  daylight-saving change), CSV quoting, a stalling regex paused; `suggest` on the lab board's and the Pico's lines.
-- Harness (engine): a journal written in Edge, the tab killed, the journal recovered intact to the last batch.
+  daylight-saving change), CSV quoting, a stalling regex paused (and whether a per-batch time check is enough);
+  `suggest` on the lab board's and the Pico's lines and on Arduino plotter lines.
+- Harness (engine): a journal written in Edge, the tab killed, the journal recovered intact to the last batch; the
+  part copy and join in the real test folder `E:\repos\yotasage-serial\.local\serial-disk-test\` (git-ignored, picked
+  by the Win32 messages of research-storage-view §1.2, emptied and removed after the check).
 
-Done when: the tests pass, the recovery check passes, and the CSV of the temperature logger over the simulated day
-matches the device's own record of what it sent, value for value and within 1 ms in time.
+Done when: the tests pass, the recovery and real-folder checks pass (B-COPY), and the CSV of the temperature logger
+over the simulated day matches the device's own record of what it sent, value for value and within 1 ms in time.
 
 ### S4 Worker and ports
 
-- `lib/serial/worker/` (protocol, the worker, batching per frame), `lib/serial/client.ts` (worker or page fallback),
-  `lib/serial/port.ts` (open, settings, signals, error recovery, write queue, reconnect by S0's matching, the 1200-baud
-  guard), `profiles.ts`, `usbNames.ts` (device names by USB IDs), values for the strip.
-- Harness (engine, through the fake serial in Edge): B-RATE and B-RATE-LOG without the page's view (a counting
-  sink), reconnect with loggers running, every error kind, two ports at once.
+- `lib/serial/worker/` (protocol, the worker, batching per frame, all timing of repeats and macros), `lib/serial/client.ts`
+  (worker or page fallback, after `lib/plotter/worker/host.ts`), `lib/serial/port.ts`: the port **opened in the
+  worker** by `getPorts()` (the port new to the worker's set with the posted vendor and product, architecture §1),
+  settings with the `bufferSize` rule, signals (poll 1 s, "not reported"), error recovery (recoverable kinds take a
+  new reader; `NetworkError` waits), close by cancelling the reader first, the write queue with **send pacing** (D24)
+  and **commands on connect** (D25), **error and activity counters** per port (D29), reconnect by D16, **reopen the
+  ports this browser still allows after a reload** (D27), the 1200-baud guard (D17); `profiles.ts`, `usbNames.ts`
+  (device names by USB IDs), values for the strip.
+- Harness (engine, through the fake serial in Edge's worker): B-RATE and B-RATE-LOG without the page's view (a
+  counting sink), reconnect with loggers running (one match, two matches, none), every error kind and its counter,
+  pacing timed against the device's receive times, commands on connect after a replug, reopen after a reload, two
+  ports at once.
 
 Done when: those checks pass and B-RATE holds in the worker.
 
 ### S5a Page: shell, ports and terminal
 
-`pages/serial-monitor/main.tsx`, `components/Serial/` (the shell of design.md, the start screen, the Ports panel and
-its Inspector section, the terminal view by S0's renderer with autoscroll, pause pill, freeze, timestamps, marks,
-gap lines, tabs per port), `styles/Serial*.module.css`, EN words. Harness `npm run ui` (next build, `next start` on
-3050) with areas `start`, `connect`, `terminal`.
+`pages/serial-monitor/main.tsx`, `components/Serial/`: **the tool's own shell** (`SerialShell.tsx` and its layout hook
+after `PlotterShell`/`useShellLayout`, `ToolbarMenu.tsx` imported; D13), the start screen, the Ports panel and its
+Inspector section (settings, signals, error counts, "no XON/XOFF" note, the Firefox add-on note, **reopen on load**
+option), **RX/TX activity lights** on each Ports row (D29), the **1200-baud confirmation** for vendor 0x2E8A (D17), the
+terminal view by D14 (DOM rows, capped spacer, opaque row layer, every second frame while following fast) with
+autoscroll, pause pill, freeze, timestamps, marks, gap lines, tabs per port, **font size** (Ctrl+= / Ctrl+−, D30), the
+**scrollback limit** setting and the clear-code option (D31, D32), the status line with its waits;
+`styles/Serial*.module.css`, EN words. Harness `npm run ui` (next build, `next start` on 3050) with areas `start`,
+`connect`, `terminal`.
 
 Done when: the lab board example streams in the terminal at 1440×900 in three themes, B-LATENCY and B-SCROLL pass,
-and screenshots at 1440, 1024 and 390 px are in the notes.
+the 1200-baud choice asks first on a fake 0x2E8A port, and screenshots at 1440, 1024 and 390 px are in the notes.
 
 ### S5b Page: sending and reading
 
-The send bar (history, line ends, escapes, local echo, Ctrl+Enter), macros with F-keys and repeat, signals, "Type in
-terminal", find, filters, colour rules, bookmarks; their undo entries. Areas `send`, `find`, `rules`.
+The send bar (history, line ends, escapes, local echo, Ctrl+Enter), **send pacing** settings (D24), macros with F-keys,
+repeat and the **"send on connect"** flag (D25), signals, "Type in terminal", find, filters, colour rules (with
+`ColorSwatchPicker` and `CURATED_SWATCHES` moved out of the plotter's files to a shared place with a small CSS
+module, the plotter importing them from there), bookmarks; their undo entries. Areas `send`, `find`, `rules`.
 
-Done when: the command console example is driven from the harness through every send feature, and find and filter
-meet B-FIND on 1 M lines from the fire hose.
+Done when: the command console example is driven from the harness through every send feature (pacing measured at the
+device), and find and filter meet B-FIND on 1 M lines from the fire hose; the plotter's own harness area for colours
+still passes.
 
 ### S5c Page: loggers and values
 
-The Loggers panel, the logger editor with its live preview and CSV sample, "Log this value", Record, the values
-strip and tile Inspector, the folder picker and permissions, Logs (saved in the browser: save, download, delete),
-recovery on load, keep awake and the leave warning, the session file. Areas `loggers`, `values`, `recover`.
+**The terminal's selection model over the store** (D14: drag, Shift+click, keyboard; Ctrl+C with or without times;
+reaches lines not drawn), the Loggers panel, the logger editor with its live preview and CSV sample, "Log this value",
+Record (with **"include the lines already shown"**, D28), the values strip and tile Inspector, the **"Values in these
+lines"** offer (D26), keep awake (asked again when shown), the Web Lock and the leave warning (D11). Areas `loggers`,
+`values`, `select`.
 
-Done when: from a selected `31.25` on the lab board, two clicks start a temperature logger whose CSV and tile match
-the device's record; four loggers run on one port; a killed tab's logs are offered back.
+Done when: from a selected `31.25` on the lab board, two clicks start a temperature logger whose tile matches the
+device's record; four loggers run on one port (browser only); a selection across 10 000 lines copies exactly those
+lines; Arduino-style lines offer their values in one click.
+
+### S5e Page: storage and logs (split from S5c in S0; runs before S5d)
+
+The **folder picker** and permissions (D10: "Reconnect folder" after a browser restart, the system-folder refusal in
+words, the part copy and join shown as waits), Logs (saved in the browser: save, download, delete), **Firefox's path**
+(downloads at rotation and stop, the words of research-storage-view §1.4), recovery on load ("resumed" or "save what
+was kept"), the session file (`.serial.json`), **save the terminal** (the whole store or the filtered view, D28).
+Areas `logs`, `recover`, `folder` (the real test folder of S3, picked by Win32 messages).
+
+Done when: a logger copies to the test folder and its joined file matches the journal byte for byte; a killed tab's
+logs are offered back; after a browser restart in the same profile the page asks once and the copy resumes; Firefox
+gets the finished file as a download; the session file round-trips.
 
 ### S5d Page: finish
 
 Phone layout, Norwegian words, the home card and icon, the Open Graph image, `docs/serial-monitor/howto.md`, the
 status note at the top of the page (what works, what is checked, what is not done yet), opening a saved log, the
-browser-without-serial message, the storage manager entry, B-JS. Areas `phone`, `nb`, `offline`.
+browser-without-serial message, the storage manager entry (`serial.` keys) **and the size and clear action for the
+logs kept in this browser** (OPFS and the folder handle, D19), **settings in a link** (D33), B-JS. Areas `phone`,
+`nb`, `offline`, `link`.
 
 Done when: `npm run verify` and `npm run ui` pass, B-JS ≤ 120 kB, and the page works at 390×844.
 
 ### S6 Checks
 
-The whole harness, `npm run perf` (every budget), a soak run (B-SOAK), the real Pico 2 by [test-files.md](test-files.md)
-(skipped with a note when absent), a review of the page against ux.md and design.md; fixes to a small fix agent.
-Writes "State at the end of phase 1" in plan.md and asks the owner to try it, including unplug and replug by hand.
+The whole harness, `npm run perf` (every budget, **B-RATE also at 4× CPU slow-down** by CDP), a soak run (B-SOAK),
+**the background check** (Edge launched by path with `--remote-debugging-port` and driven only over the browser-level
+CDP socket, not by Playwright's launch, because Playwright keeps pages visible: research-platform §5): an hour
+minimised with a logger on a simulated source and one on the Pico, no line lost, stamps late at most a few seconds;
+the real Pico 2 by [test-files.md](test-files.md) through the **dedicated Edge profile** where the owner clicks
+Connect once (skipped with a note when absent); the disk test folder of S3; a review of the page against ux.md and
+design.md; fixes to a small fix agent. Writes "State at the end of phase 1" in plan.md and asks the owner to try it,
+including unplug and replug by hand (D16's events were not measured on a replug).
 
 Done when: every budget is PASS or has a reason and a backlog item, and the hardware rows pass on the Pico 2.
 
 ## Phase 2 (planned in detail after the owner's test of phase 1)
 
 - **T1 Live plot:** a dock under the terminal plotting captured values over time with the plotter's engine (zoom,
-  pan, cursors, the plotter's rules), one trace per capture, a rolling window or everything kept.
+  pan, cursors, the plotter's rules), one trace per capture (including D26's values), a rolling window or everything
+  kept.
 - **T2 Automation:** triggers (a rule that beeps, notifies, sends a reply, starts or stops a logger, adds a
-  bookmark), send a file (paced by bytes, lines or delay, with progress), scripts (send, wait for a pattern with a
-  timeout, loop, variables) with a run log.
-- **T3 Terminal mode:** a VT100 tab with xterm.js (already on the site), for menus and full-screen device programs.
-- **T4 Handoffs** (after `inl-dnl` is in `main`): Send to plotter; Send to INL & DNL (time → code, auxiliary log).
-- **T5 More devices:** Python devices (D22) with "Make your own" from each example; replay of a saved log as a device.
+  bookmark; a logger started by a trigger may include the N lines before it, from the store), send a file (paced by
+  bytes, lines or delay with D24's settings, with progress), scripts (send, wait for a pattern with a timeout, loop,
+  variables, signals and delays) with a run log. All timing in the worker.
+- **T3 Terminal mode:** a VT100 tab with xterm.js (already on the site, `lib/python/xtermLoader.ts`), for menus and
+  full-screen device programs.
+- **T4 Handoffs** (after `inl-dnl` is in `main`): Send to plotter, which first **adds a receiver to the plotter**
+  (`listen…Handoff` as FFT's `listenFftHandoff`, through `lib/waveforms/handoff.ts`); Send to INL & DNL (time → code,
+  auxiliary log).
+- **T5 More devices:** Python devices (D22) with "Make your own" from each example, on the Python playground's worker
+  **with JSPI or the async device API** (this route is not cross-origin isolated, so no `SharedArrayBuffer` stdin,
+  D5); replay of a saved log as a device.
+
+## Later (bonus, R12, not scheduled)
+
+Hex and mixed view, hex send, binary framing (COBS, SLIP, length-prefixed), CRCs and file transfer protocols
+(XMODEM and the like), decoders (NMEA fields, Modbus); **software flow control (XON/XOFF)**: Web Serial has none, the
+page could hold its own sending on a received XOFF; Bluetooth serial ports and WebSocket sources; spy and echo ports;
+sliders and knobs that send commands; Python stream transforms (after T5); Android (WebUSB polyfill, or Web Serial on
+Android 17). The survey's "later" rows ([research-survey.md](research-survey.md)) are the full list. Not in
+docs/BACKLOG.md until this branch is merged (its BL ids would collide with another branch).

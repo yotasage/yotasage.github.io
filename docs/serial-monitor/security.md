@@ -2,7 +2,7 @@
 
 What arrives on a port is untrusted input; so are saved logs, session files and (T5) shared scripts.
 
-1. **Received bytes never become markup.** Text is drawn as text (canvas or `textContent`), never through
+1. **Received bytes never become markup.** Text is drawn as text (`textContent` in the DOM rows, D14), never through
    `innerHTML`; ANSI sequences map to a fixed set of styles. No escape sequence may change the title, write the
    clipboard (OSC 52), open a link (OSC 8 is shown as plain text), resize anything or answer the device on its own
    (no automatic replies to device status queries in phase 1; T3's xterm.js mode turns its answering features off

@@ -45,7 +45,9 @@ to a serial monitor.
 - **Signals:** DTR and RTS buttons show their state; Break (hold or for N ms); CTS, DSR, DCD and RI as small lights
   that blink on change. For devices that report none (most USB CDC), the lights say "not reported".
 - **Reconnect** (D16): when the device goes away, its row says "Waiting for Raspberry Pi Pico…", the terminal shows
-  the gap line, loggers keep their files open; when it is back, everything continues. "Stop waiting" closes it.
+  the gap line, loggers keep their files open; when it is back, everything continues. When two granted devices of the
+  same kind could match, it asks which; when the browser forgot the grant (a device without a serial number), the
+  row shows **Reconnect**, one click to the chooser filtered to that device. "Stop waiting" closes it.
 - **Waits:** opening a port (> 150 ms), searching or filtering a large store, saving a log, copying journals to disk,
   opening a saved log: each shows what runs, progress and time left on the status line and at its place.
 - **Undo** (D20): every setting change is one entry with words ("Undo: logger temp: rule `U10 …`").
@@ -62,7 +64,9 @@ to a serial monitor.
   strip.
 - **Format** with a sample of the output; **Throttle** (at most one line per … / only on change of …); **Start and
   stop** (by hand, at a line matching…, after N lines, after a time, at a clock time); **Rotation** (none, size, time,
-  midnight); **Saves to** (browser only; browser and a folder; browser and one file).
+  midnight); **Saves to** (browser only; browser and a folder; browser and one file; in Firefox, which has no folder
+  picker: browser only, or browser and downloads, D12). After a browser restart the folder needs one click on
+  "Reconnect folder" (D10); lines wait in the journal meanwhile.
 - A logger can be duplicated, paused, renamed; deleting one with unsaved lines asks.
 
 ## Words
