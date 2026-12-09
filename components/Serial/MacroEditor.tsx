@@ -1,17 +1,20 @@
-// A macro's editor beside the macro row (S5b, ux.md "Macros", D103, D130–D132): name, text with escapes, line end,
-// F-key, repeat, send on connect. Moved out of MacroRow.tsx by S5d1 so it loads on first use (lazy.tsx, B-JS); it is
-// mounted with its Popover only while a macro is edited.
-import type { RefObject } from 'react';
+// Inspector › Macro (S6d2, D323; design.md "One home per control"): a macro's one home, opened by the macro row's `+`,
+// a right-click (or a long press) on a macro: name, text with escapes, line end, F-key, repeat, send on connect,
+// Remove and Done (S5b, ux.md "Macros", D103, D130–D132). Was a popover beside the macro row until S6d2; loaded on
+// first use (lazy.tsx, B-JS). Every change is one undo entry; a typed name or text joins its keystrokes until the field
+// is left (D134).
 import { encodeSend } from '../../lib/serial/page/escapes';
 import { assignKey, KEY_NOTES, MAX_MACRO_NAME, MAX_MACRO_TEXT, MAX_REPEAT_MS, MIN_REPEAT_MS, type Macro } from '../../lib/serial/page/macros';
 import css from '../../styles/SerialSend.module.css';
+import ic from '../../styles/SerialInspect.module.css';
+import InspectorFrame from './InspectorFrame';
 import { REPEATS } from './MacroRow';
-import Popover from './Popover';
 import type { Reading } from './useReading';
 
 const ENDS = ['profile', 'none', 'cr', 'lf', 'crlf'] as const;
 
-export default function MacroEditor({ rd, m, anchor, onClose }: { rd: Reading; m: Macro; anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
+export default function MacroEditor({ rd, m, open, onOpen }: { rd: Reading; m: Macro; open: boolean; onOpen: (open: boolean) => void }) {
+  const onClose = () => rd.setMacroEdit(null);
   const { t, macros } = rd;
   const put = (patch: Partial<Macro>, label: string) => rd.setMacros(macros.map((x) => (x.id === m.id ? { ...x, ...patch } : x)), label);
   const name = m.name || m.text || t('serialSend.macro.unnamed');
@@ -19,21 +22,18 @@ export default function MacroEditor({ rd, m, anchor, onClose }: { rd: Reading; m
   const owner = (k: number) => macros.find((x) => x.key === k && x.id !== m.id);
   const isPort = rd.entry?.kind === 'port';
   return (
-    <Popover open label={t('serialSend.macro.editor', { name })} anchor={anchor} onClose={onClose} up align="end" wide testId="serial-macro-editor">
-      <div className={css.popHead}>
-        <strong>{t('serialSend.macro.title')}</strong>
-        <button type="button" className={css.x} data-close onClick={onClose} aria-label={t('serialSend.close')}>×</button>
-      </div>
-      <label className={css.row2}>
+    <InspectorFrame t={t} open={open} onOpen={onOpen} onClose={onClose} title={name} kind={t('serialSend.macro.kind')} closeLabel={t('serialSend.macro.close')} testId="serial-macro-editor">
+      <div className={ic.stack}>
+      <label className={ic.field}>
         <span>{t('serialSend.macro.name')}</span>
-        <input className={css.input} value={m.name} maxLength={MAX_MACRO_NAME} onChange={(e) => put({ name: e.target.value }, t('serialSend.undo.macroName', { name: e.target.value }))} onBlur={() => rd.history.seal()} data-testid="serial-macro-name" />
+        <input className={css.input} value={m.name} maxLength={MAX_MACRO_NAME} onChange={(e) => put({ name: e.target.value }, t('serialSend.undo.macroName', { name: e.target.value }))} onBlur={() => rd.history.seal()} data-testid="serial-macro-name" data-autofocus />
       </label>
-      <label className={css.row2}>
+      <label className={ic.field}>
         <span>{t('serialSend.macro.text')}</span>
         <input className={`${css.input} ${css.mono}`} value={m.text} maxLength={MAX_MACRO_TEXT} aria-invalid={!!bad} spellCheck={false} onChange={(e) => put({ text: e.target.value }, t('serialSend.undo.macroText', { name }))} onBlur={() => rd.history.seal()} data-testid="serial-macro-text" />
       </label>
       {bad && <p className={css.err}>{t(`serialSend.esc.${bad.code}`, { esc: m.text.slice(bad.at, bad.end), col: bad.at + 1 })}</p>}
-      <div className={css.row3}>
+      <div className={ic.wrap}>
         <label className={css.check}>
           <input type="checkbox" checked={m.escapes} onChange={(e) => put({ escapes: e.target.checked }, t('serialSend.undo.macroEscapes', { name }))} />
           {t('serialSend.macro.escapes')}
@@ -65,7 +65,7 @@ export default function MacroEditor({ rd, m, anchor, onClose }: { rd: Reading; m
       </div>
       {m.key > 0 && KEY_NOTES[m.key] && <p className={css.note}>{t(`serialSend.macro.keyNote.${KEY_NOTES[m.key]}`, { key: `F${m.key}` })}</p>}
       {REPEATS && (
-        <div className={css.row3}>
+        <div className={ic.wrap}>
           <label className={css.check}>
             <input type="checkbox" checked={!!m.repeat} onChange={(e) => put({ repeat: e.target.checked ? { every: 1000, count: 0 } : null }, t('serialSend.undo.macroRepeat', { name }))} data-testid="serial-macro-repeat" />
             {t('serialSend.macro.repeat')}
@@ -91,15 +91,16 @@ export default function MacroEditor({ rd, m, anchor, onClose }: { rd: Reading; m
         {t('serialSend.macro.onConnect')}
       </label>
       <p className={css.note}>{isPort ? t('serialSend.macro.onConnectNote') : t('serialSend.macro.onConnectDevice')}</p>
-      <div className={css.popFoot}>
+      <div className={ic.actions}>
         <button type="button" className={css.danger} onClick={() => {
-          rd.setMacros(macros.filter((x) => x.id !== m.id), t('serialSend.undo.macroRemove', { name }));
           onClose();
+          rd.setMacros(macros.filter((x) => x.id !== m.id), t('serialSend.undo.macroRemove', { name }));
         }} data-testid="serial-macro-remove">
           {t('serialSend.macro.remove')}
         </button>
         <button type="button" className={css.primary} onClick={onClose}>{t('serialSend.done')}</button>
       </div>
-    </Popover>
+      </div>
+    </InspectorFrame>
   );
 }

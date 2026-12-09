@@ -142,8 +142,9 @@ export async function runSend(browser, base, bundle) {
     record(G, 'macros: click ping, F3 get all', pongA.ok && all.ok, `${pongA.ok ? 'pong' : 'no pong'}; get all ${all.lines.filter((l) => /=/.test(l.text)).length} values`);
 
     // A new macro with its own key; undo takes it away.
+    // S6d2 (D323): `+` opens the new macro in the Inspector, its one home
     await page.click('[data-testid=serial-macro-add]');
-    await page.waitForSelector('[data-testid=serial-macro-editor]');
+    await page.waitForSelector('#serial-right-pane [data-testid=serial-macro-editor]');
     await page.fill('[data-testid=serial-macro-name]', 'manual');
     await page.fill('[data-testid=serial-macro-text]', 'set mode manual');
     await page.selectOption('[data-testid=serial-macro-key]', '6');

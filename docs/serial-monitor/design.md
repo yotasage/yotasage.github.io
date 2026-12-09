@@ -11,7 +11,7 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
 +--------------------------------------------------------------------------------------------+
 | title bar 36: home · "Serial monitor" · session name · … · theme · EN/NB · help              |
 +--------------------------------------------------------------------------------------------+
-| toolbar 40: [+ Port ▾] [Record] | [Time ▾] [Wrap] [Marks] | [Find] [Filter ▾] [Colours ▾] | [Clear] … [Undo][Redo][Save ▾] |
+| toolbar 40: [+ Port ▾] [Record] | [Time ▾] [Wrap] [Marks] | [Find] [Filter ▾] [Colours] | [Clear] … [Undo][Redo][Save ▾] |
 +--------------+-------------------------------------------------------------+---------------+
 | Ports        | values strip 64 (collapsible): ┌U10 temp ─────┐┌ Rate ──┐  | Inspector     |
 |  ● Lab board |                                 │ 31.25 °C  ⌇⌇ ││ 1.00/s │  | (the selected |

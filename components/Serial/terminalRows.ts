@@ -43,6 +43,8 @@ export interface RowEl {
   hid: number;
   /** The bar's button (S5c1: a click shows those lines), made on first use. */
   hb: HTMLButtonElement | null;
+  /** S6d1: visual rows the element is tall (a wrapped line, a bar row), as drawn. */
+  k: number;
 }
 
 const HL = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
@@ -91,7 +93,7 @@ export class RowPainter {
     el.append(t, d, x);
     el.className = css.row;
     this.rowsEl.appendChild(el);
-    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0, hb: null };
+    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0, hb: null, k: 1 };
   }
 
   /** The open line (no line end yet, e.g. a prompt) as the last row. */

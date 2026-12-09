@@ -1,8 +1,8 @@
 /**
  * The serial monitor's parts that the first paint does not need (S5d1, B-JS ≤ 120 kB, D234), loaded on first use with
  * `next/dynamic` as the plotter's (components/Plotter/lazy.tsx): the port Inspector (shown once a port or an example is
- * open), the logger editor, the tile settings, the terminal's menu, a macro's editor, Colours ▾ and Marks ▾, and the
- * review of an opened session file. Their
+ * open), the logger editor, the tile settings, the terminal's menu, a macro's editor and the colour rules (Inspector
+ * parts since S6d2), Marks ▾, the key map, and the review of an opened session file. Their
  * chunks are also fetched once the page is idle after its first paint (`usePreloadParts`), so a visitor seldom waits;
  * when an Inspector part is still on its way, a "Loading the …" note shows in its place after 150 ms (shorter waits
  * show nothing).
@@ -16,15 +16,18 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ph from '../../styles/SerialPhone.module.css';
+import type KeyMapComponent from './KeyMap';
 import type LoggerEditorComponent from './LoggerEditor';
 import type MacroEditorComponent from './MacroEditor';
 import type PortInspectorComponent from './PortInspector';
 import type * as ReadingPopsModule from './ReadingPops';
+import type RulesInspectorComponent from './RulesInspector';
 import type SessionReviewComponent from './SessionReview';
 import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
 
-type Part = 'editor' | 'tile' | 'port';
+type Part = 'editor' | 'tile' | 'port' | 'rules' | 'macro' | 'keys';
+const FLOAT = { position: 'fixed', top: 44, right: 12, zIndex: 120, height: 'auto', borderRadius: 6, boxShadow: 'var(--pl-shadow-dialog)' } as const;
 
 function Loading({ part }: { part: Part }) {
   const { t } = useI18n();
@@ -33,12 +36,14 @@ function Loading({ part }: { part: Part }) {
     const id = window.setTimeout(() => setShown(true), 150);
     return () => window.clearTimeout(id);
   }, []);
+  // the key map has no slot of its own while it loads: its wait floats under the title bar
+  if (part === 'keys' && !shown) return null;
   return (
-    <div className={ph.lazy} role="status" data-testid="serial-lazy-loading" data-part={part}>
+    <div className={ph.lazy} style={part === 'keys' ? FLOAT : undefined} role="status" data-testid="serial-lazy-loading" data-part={part}>
       {shown && (
         <>
           <span className={ph.lazySpin} aria-hidden="true" />
-          {t(`serialPhone.loading.${part}`)}
+          {part === 'keys' ? t('serial.shell.keysLoading') : t(`serialPhone.loading.${part}`)}
         </>
       )}
     </div>
@@ -67,6 +72,12 @@ const loadMacro = () =>
 const loadPops = () =>
   // @ts-expect-error TS2835, see above.
   import('./ReadingPops') as Promise<typeof ReadingPopsModule>;
+const loadRules = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./RulesInspector') as Promise<{ default: typeof RulesInspectorComponent }>;
+const loadKeys = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./KeyMap') as Promise<{ default: typeof KeyMapComponent }>;
 
 export const LoggerEditor = dynamic(loadEditor, { ssr: false, loading: () => <Loading part="editor" /> }) as typeof LoggerEditorComponent;
 export const TileInspector = dynamic(loadTile, { ssr: false, loading: () => <Loading part="tile" /> }) as typeof TileInspectorComponent;
@@ -76,17 +87,20 @@ export const SessionReview = dynamic(loadReview, { ssr: false }) as typeof Sessi
 /** The terminal's menu (right-click, a long press, the menu key): mounted only while open; it places and focuses
  * itself on mount. */
 export const TermMenu = dynamic(loadMenu, { ssr: false }) as typeof TermMenuComponent;
-/** A macro's editor and the toolbar's Colours ▾ and Marks ▾: each mounted with its Popover only while open, so the
- * Popover's focus and placing run once the content is there. */
-export const MacroEditor = dynamic(loadMacro, { ssr: false }) as typeof MacroEditorComponent;
-export const ColoursPop = dynamic(() => loadPops().then((m) => m.ColoursPop), { ssr: false }) as typeof ReadingPopsModule.ColoursPop;
+/** S6d2 (D323): Inspector › Macro and Inspector › Colour rules, the Inspector's parts for a macro and the colour rules,
+ * with their wait in the Inspector's place as the other parts. */
+export const MacroEditor = dynamic(loadMacro, { ssr: false, loading: () => <Loading part="macro" /> }) as typeof MacroEditorComponent;
+export const RulesInspector = dynamic(loadRules, { ssr: false, loading: () => <Loading part="rules" /> }) as typeof RulesInspectorComponent;
+/** Marks ▾: mounted with its Popover only while open, so the Popover's focus and placing run once the content is there. */
+/** S6d2: the key map (`?`, the title bar's Keys): mounted only while open; it takes the focus on mount. */
+export const KeyMap = dynamic(loadKeys, { ssr: false, loading: () => <Loading part="keys" /> }) as typeof KeyMapComponent;
 export const MarksPop = dynamic(() => loadPops().then((m) => m.MarksPop), { ssr: false }) as typeof ReadingPopsModule.MarksPop;
 
 /** Fetches the parts' chunks once the page is idle after its first paint (each at most once). */
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadEditor, loadTile, loadReview]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {

@@ -1,17 +1,22 @@
 /* The terminal's selection extras (S5c1): the "N lines hidden" bar's button that shows those lines (D143) and the
    "Log this value" button by a picked value (D142). The menu uses PlotterToolbar.module.css's popup. Tokens only. */
 
-.hidBtn {
+/* S6d1 (D312): the button fills the height of the bar's own row, never more: the phone's 40 px touch targets (the
+   plotter shell's F26 rule) would cover the line below it, so it is a terminal row’s height there too (three times: over that
+   rule, whose :is() counts as two classes). */
+.hidBtn.hidBtn.hidBtn {
   position: absolute;
-  top: -1px;
+  top: 0;
   left: 50%;
   z-index: 1;
-  padding: 0 6px;
+  height: var(--se-rh, 18px);
+  min-height: 0;
+  padding: 0 8px;
   border: 0;
-  border-radius: 0 0 var(--pl-radius-s) var(--pl-radius-s);
+  border-radius: var(--pl-radius-s);
   background: var(--se-term-bg);
   color: var(--pl-ink-3);
-  font: var(--pl-text-s) / calc(var(--se-rh, 18px) * 0.6) var(--pl-font);
+  font: var(--pl-text-s) / var(--se-rh, 18px) var(--pl-font);
   white-space: nowrap;
   transform: translateX(-50%);
   cursor: pointer;

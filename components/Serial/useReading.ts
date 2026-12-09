@@ -101,7 +101,23 @@ export function useReading(d: ReadingDeps) {
   const [typing, setTyping] = useState(false);
   const [marksTick, setMarksTick] = useState(0);
   /** The macro whose editor is open (here, so it outlives a re-mount of the macro row). */
-  const [macroEdit, setMacroEdit] = useState<string | null>(null);
+  const [macroEdit, setMacroEditState] = useState<string | null>(null);
+  /** S6d2 (D323): Inspector › Colour rules is shown. It and a macro's section take turns: opening one closes the other. */
+  const [rulesOpen, setRulesOpenState] = useState(false);
+  /** Counts the openings of either section, so the page shows a hidden Inspector again for each (SerialTool.tsx). */
+  const [inspectTick, setInspectTick] = useState(0);
+  const setMacroEdit = useCallback((id: string | null) => {
+    setMacroEditState(id);
+    if (!id) return;
+    setRulesOpenState(false);
+    setInspectTick((n) => n + 1);
+  }, []);
+  const setRulesOpen = useCallback((on: boolean) => {
+    setRulesOpenState(on);
+    if (!on) return;
+    setMacroEditState(null);
+    setInspectTick((n) => n + 1);
+  }, []);
   const run = useRef<FindRun>({ h: null, matcher: null, current: -1, t0: 0, firstMs: -1, doneMs: -1, wait: null, timer: 0 });
   const filterTimer = useRef(0);
   const filters = useRef(new Map<string, FilterRun>());
@@ -524,7 +540,7 @@ export function useReading(d: ReadingDeps) {
     t, hub, settings, history, entry, mirror, active, clientRef, viewRef, say,
     find, setFind, findInfo, findNext, openFind, closeFind, findFocus,
     filterOpen, setFilterOpen, filterList, setFilters, filterInfo, openFilter,
-    typing, setTyping, sendFocus, macroEdit, setMacroEdit, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
+    typing, setTyping, sendFocus, macroEdit, setMacroEdit, rulesOpen, setRulesOpen, inspectTick, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
     toggleMark, jumpMark, markList, marksTick, undo, redo,
     /** S5e2: the shown port's filter query (its visible lines in `list`, `done` once scanned), or null with no filter on. */
     filterHandle: (): QueryHandle | null => {

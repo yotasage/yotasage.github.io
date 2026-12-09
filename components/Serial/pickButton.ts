@@ -4,6 +4,7 @@
 // needs one layout read per pick or time-column change, the paint after that sets only a transform.
 import type { RowSource } from '../../lib/serial/view/source';
 import { cellOf, pickOf, type Pick, type Selection } from '../../lib/serial/view/select';
+import { partOf } from '../../lib/serial/view/wrap';
 
 export class PickButton {
   private ver = -1;
@@ -19,11 +20,13 @@ export class PickButton {
   }
 
   /**
-   * After a paint: `y` the rows' offset, `n` rows drawn, `textOf(i)` row i's text span when it shows its model's
-   * line, `lineOf(i)` row i's line.
+   * After a paint: `n` rows drawn, `cols` the cells of a wrapped row (0: not wrapped, scrolled sideways by `sx` px),
+   * `look` a key of what moves the text column (time width, cell width, cols), `textOf(i)` row i's text span when it
+   * shows its model's line, `lineOf(i)` row i's line, `topOf(i)` the top of row i's first text row (S6d1: rows are
+   * k rows tall, a bar may take the first; the button goes by the part row the value ends in).
    */
-  place(src: RowSource, sel: Selection, on: boolean, y: number, n: number, rowH: number, cw: number, tw: number,
-    textOf: (i: number) => HTMLElement | null, lineOf: (i: number) => number): void {
+  place(src: RowSource, sel: Selection, on: boolean, n: number, rowH: number, cw: number, cols: number, sx: number, look: string,
+    textOf: (i: number) => HTMLElement | null, lineOf: (i: number) => number, topOf: (i: number) => number): void {
     const b = this.b;
     if (!b) return;
     if (this.sel !== sel || this.ver !== sel.version) {
@@ -37,16 +40,18 @@ export class PickButton {
     if (pk) for (let k = 0; k < n; k++) if (lineOf(k) === pk.line) i = k;
     const el = i >= 0 ? textOf(i) : null;
     if (!pk || !el) return this.hide();
-    const key = `${tw}|${cw}`;
-    if (this.x !== this.x || key !== this.key) {
-      this.x = el.getBoundingClientRect().left - this.viewport.getBoundingClientRect().left + cellOf(pk.text, pk.end) * cw;
-      this.key = key;
+    if (this.x !== this.x || look !== this.key) {
+      // the text column's left edge (one layout read per pick or look)
+      this.x = el.getBoundingClientRect().left - this.viewport.getBoundingClientRect().left;
+      this.key = look;
     }
+    const end = cellOf(pk.text, pk.end), part = partOf(end, cols);
     if (b.hidden) b.hidden = false;
     const w = b.offsetWidth || 120, h = b.offsetHeight || 24, vh = this.scroller.clientHeight;
-    const x = Math.max(4, Math.min(this.x + 4, this.scroller.clientWidth - w - 4));
-    let top = y + (i + 1) * rowH + 2;
-    if (top + h > vh) top = y + i * rowH - h - 2;
+    const x = Math.max(4, Math.min(this.x + (end - part * cols) * cw - (cols > 0 ? 0 : sx) + 4, this.scroller.clientWidth - w - 4));
+    const y = topOf(i) + part * rowH;
+    let top = y + rowH + 2;
+    if (top + h > vh) top = y - h - 2;
     b.style.transform = `translate(${Math.round(x)}px, ${Math.round(top)}px)`;
   }
 }

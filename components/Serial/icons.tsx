@@ -25,6 +25,12 @@ export const IconText = () => (
     <path d="M2.5 12.5 5.5 4l3 8.5M3.6 9.6h3.8M10 12.5l2-5.5 2 5.5M10.7 10.8h2.6" />
   </Svg>
 );
+/** S6d1: Wrap (a line running to the edge and turning back under itself). */
+export const IconWrap = () => (
+  <Svg>
+    <path d="M2.5 4h11M2.5 8h9a2 2 0 0 1 0 4H8.5M10 10.5 8.5 12l1.5 1.5M2.5 12h3" />
+  </Svg>
+);
 export const IconFreeze = () => (
   <Svg>
     <path d="M8 1.75v12.5M2.6 4.9l10.8 6.2M2.6 11.1l10.8-6.2M6.5 2.6 8 4l1.5-1.4M6.5 13.4 8 12l1.5 1.4" />
@@ -73,5 +79,11 @@ export const IconGear = () => (
   <Svg>
     <circle cx="8" cy="8" r="2.25" />
     <path d="M8 1.75v1.6M8 12.65v1.6M14.25 8h-1.6M3.35 8h-1.6M12.4 3.6l-1.15 1.15M4.75 11.25 3.6 12.4M12.4 12.4l-1.15-1.15M4.75 4.75 3.6 3.6" />
+  </Svg>
+);
+export const IconKeys = () => (
+  <Svg>
+    <rect x="1.75" y="4" width="12.5" height="8" rx="1.5" />
+    <path d="M4.25 6.5h.01M6.5 6.5h.01M8.75 6.5h.01M11 6.5h.01M4.25 8.5h.01M11 8.5h.01M6 10h4" />
   </Svg>
 );

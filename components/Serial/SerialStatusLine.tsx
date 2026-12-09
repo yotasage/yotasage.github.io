@@ -23,6 +23,12 @@ interface StatusProps {
   extra?: ReactNode;
   /** S6c2: how many loggers run (ux.md "Leaving", D11), always said while any does; the chip opens the Loggers panel. */
   loggers?: number;
+  /**
+   * S6d2 (D324): the source's state as the page heard it (`states[active]`, from the client's 'state' events): a change
+   * reads the mirror at once, so the port chip never says "closed · 0 lines" for up to a tick (or longer, while the
+   * page is busy starting) after the port opened.
+   */
+  state?: string;
   onLoggers?: () => void;
 }
 
@@ -44,11 +50,14 @@ const EOL: Record<string, string> = { '\r\n': 'CRLF', '\n': 'LF', '\r': 'CR', cr
  * running wait, and the engine's state (on the page when no worker could be made; Restart when it stalls, D65). It
  * reads the mirror twice a second, never per batch.
  */
-export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra, loggers = 0, onLoggers }: StatusProps) {
+export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra, loggers = 0, onLoggers, state }: StatusProps) {
   const [snap, setSnap] = useState<Snap | null>(null);
   const samples = useRef<{ end: number; at: number }[]>([]);
+  // the rate's samples belong to one mirror; a state change keeps them
   useEffect(() => {
     samples.current = [];
+  }, [mirror]);
+  useEffect(() => {
     if (!mirror) {
       setSnap(null);
       return undefined;
@@ -74,7 +83,7 @@ export default function SerialStatusLine({ t, entry, mirror, engine, stalled, on
     read();
     const id = setInterval(read, 500);
     return () => clearInterval(id);
-  }, [mirror]);
+  }, [mirror, state]);
 
   const eol = snap?.eol ? EOL[snap.eol] ?? snap.eol : null;
   return (

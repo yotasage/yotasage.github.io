@@ -587,10 +587,17 @@
   white-space: nowrap;
 }
 
-/* ---- The filtered view's "N lines hidden" bar (terminalView.ts adds .hid and data-hid to a row) ---- */
+/* ---- The filtered view's "N lines hidden" bar (terminalView.ts adds .hid and data-hid to a row) ----
+   S6d1 (D312): the bar takes a row of its own above the line (terminalLayout.ts counts it), so its label never covers
+   text: the hairline runs through the middle of that row and the label sits on it. */
+/* (twice: over .row's own padding whatever order the style sheets load in) */
+.hid.hid {
+  padding-top: var(--se-rh, 18px);
+}
+
 .hid::before {
   position: absolute;
-  top: 0;
+  top: calc(var(--se-rh, 18px) / 2);
   right: 0;
   left: 0;
   border-top: 1px dotted var(--pl-ink-3);

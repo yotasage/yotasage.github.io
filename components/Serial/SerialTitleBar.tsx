@@ -9,14 +9,14 @@ import type { ResolvedTheme } from '../../lib/ui/theme';
 import shell from '../../styles/PlotterShell.module.css';
 import ph from '../../styles/SerialPhone.module.css';
 import HomeIcon from '../icons/home';
-import { IconGear, IconMoon, IconSearch, IconSun } from './icons';
+import { IconGear, IconKeys, IconMoon, IconSearch, IconSun } from './icons';
 
 /**
  * The studio's slim title bar (design.md "The shell", after PlotterTitleBar): skip link, home link, "Serial monitor"
  * and the session's name (the port in view), Examples (the start screen), and the site's theme, language, command
- * palette and settings controls in the studio's style.
+ * palette and settings controls in the studio's style, and Keys (S6d2, D320: the key map, also on `?`).
  */
-export default function SerialTitleBar({ name, onExamples }: { name?: string; onExamples?: () => void }) {
+export default function SerialTitleBar({ name, onExamples, keys }: { name?: string; onExamples?: () => void; keys?: { open: boolean; onOpen: () => void } }) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -89,6 +89,11 @@ export default function SerialTitleBar({ name, onExamples }: { name?: string; on
           <IconSearch size={16} />
           <kbd className={`${shell.kbd} ${shell.glyphText}`} aria-hidden="true" data-text="Ctrl K" />
         </button>
+        {keys && (
+          <button type="button" className={shell.titleBtn} onClick={keys.onOpen} aria-label={t('serial.shell.keys')} title={t('serial.shell.keys')} aria-haspopup="dialog" aria-expanded={keys.open} aria-keyshortcuts="?" data-testid="serial-keys-button">
+            <IconKeys />
+          </button>
+        )}
         <button
           ref={settingsRef}
           type="button"

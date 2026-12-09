@@ -134,6 +134,15 @@ export class ViewWindow {
     return this.place();
   }
 
+  /** A new row range numbered afresh, with the fractional row `top` at the viewport's top (S6d1, D311: rows laid out
+   * again, as wrapped rows changing height or wrap turned on or off); following stays at the end. */
+  reframe(lo: number, hi: number, top: number): boolean {
+    this.lo = lo;
+    this.hi = Math.max(hi, lo);
+    this.off = (top - lo) * this.rowHeight;
+    return this.place();
+  }
+
   /** Rows were put inside the range (S5c1: lines a filter hides shown again): they are not new rows for the pill. */
   grew(n: number): void {
     this.leftAt += n;

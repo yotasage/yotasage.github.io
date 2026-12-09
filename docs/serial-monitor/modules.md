@@ -93,6 +93,8 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
 - [view/copyLong.ts](../../lib/serial/view/copyLong.ts) (6 kB): `copyLong`, `HeldRows`, `holdsSpan` (D141); copy.ts gains `RangeCopy`.
 - [view/expand.ts](../../lib/serial/view/expand.ts) (4.5 kB): `ExpandedRows` (D143). select.ts gains `pickOf`, `Pick`, `shiftMove`, `movesBack` (D140, D142); window.ts `grew`.
 - Tests: `lib/serial/view/copyLong.test.ts` (RangeCopy, copyLong over a partial mirror and a filtered view, lost/missing/cancel, HeldRows, ExpandedRows, pickOf).
+- [view/wrap.ts](../../lib/serial/view/wrap.ts) (7.6 kB): `RowMap` (visual rows over base rows), `LineCells`, `lineCells`, `rowsOf`, `colsFor`, `cellAt`, `partOf`, `UNKNOWN` (D310–D313); window.ts gains `reframe` (D311). Test: `view/wrap.test.ts`.
+- settings.ts gains `ViewSettings.wrap`, `WrapMode`, `wrapsAt` (D310).
 
 ## lib/serial/logger/ — loggers (S3a) and storage (S3b)
 

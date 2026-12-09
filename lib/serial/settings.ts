@@ -39,6 +39,17 @@ export interface ViewSettings {
   clearSeparator: boolean;
   /** Most lines kept per port (D31). */
   scrollback: number;
+  /** S6d1 (D310): long lines wrap at the view's width ('on'), scroll sideways ('off'), or by the width ('auto': wrapped
+   * below 768 px, the phone's layout). */
+  wrap: WrapMode;
+}
+
+export type WrapMode = 'auto' | 'on' | 'off';
+const WRAPS: readonly WrapMode[] = ['auto', 'on', 'off'];
+
+/** Whether lines wrap: the setting, or its default by the layout (on for the phone's, below 768 px). */
+export function wrapsAt(mode: WrapMode, phone: boolean): boolean {
+  return mode === 'auto' ? phone : mode === 'on';
 }
 
 export const DEFAULT_VIEW: Readonly<ViewSettings> = Object.freeze({
@@ -48,6 +59,7 @@ export const DEFAULT_VIEW: Readonly<ViewSettings> = Object.freeze({
   date: false,
   clearSeparator: false,
   scrollback: DEFAULT_SCROLLBACK,
+  wrap: 'auto',
 });
 
 export function parseView(raw: string | null | undefined): ViewSettings {
@@ -68,6 +80,7 @@ export function parseView(raw: string | null | undefined): ViewSettings {
     date: typeof r.date === 'boolean' ? r.date : d.date,
     clearSeparator: typeof r.clearSeparator === 'boolean' ? r.clearSeparator : d.clearSeparator,
     scrollback: (SCROLLBACK as readonly number[]).includes(r.scrollback as number) ? (r.scrollback as number) : d.scrollback,
+    wrap: WRAPS.includes(r.wrap as WrapMode) ? (r.wrap as WrapMode) : d.wrap,
   };
 }
 

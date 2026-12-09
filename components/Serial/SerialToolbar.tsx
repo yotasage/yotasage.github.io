@@ -6,7 +6,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ss from '../../styles/Serial.module.css';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconClear, IconClock, IconCopy, IconFreeze, IconPanel, IconPlug, IconText } from './icons';
+import { IconClear, IconClock, IconCopy, IconFreeze, IconPanel, IconPlug, IconText, IconWrap } from './icons';
 
 export const DEVICE_IDS: readonly DeviceId[] = ['lab-board', 'weather-station', 'gps-receiver', 'booting-gadget', 'command-console', 'flaky-sensor', 'fire-hose'];
 const FORMS: readonly TimeForm[] = ['off', 'absolute', 'relative', 'delta', 'device'];
@@ -20,6 +20,7 @@ export function viewLabel(t: TFunc, patch: Partial<ViewSettings>): string {
   if (patch.date !== undefined) return t('serial.set.date', { on: on(patch.date) });
   if (patch.clearSeparator !== undefined) return t('serial.set.clearSep', { on: on(patch.clearSeparator) });
   if (patch.scrollback !== undefined) return t('serial.set.scrollback', { n: patch.scrollback.toLocaleString() });
+  if (patch.wrap !== undefined) return patch.wrap === 'auto' ? t('serial.set.wrapAuto') : t('serial.set.wrap', { on: on(patch.wrap === 'on') });
   return '';
 }
 
@@ -32,6 +33,8 @@ interface ToolbarProps {
   t: TFunc;
   hub: SettingsHub;
   view: ViewSettings;
+  /** S6d1 (D310): whether lines wrap now (the setting, or its default by the width). */
+  wrap: boolean;
   hasSerial: boolean;
   hasSource: boolean;
   leftOpen: boolean;
@@ -114,6 +117,10 @@ export default function SerialToolbar(p: ToolbarProps) {
               {t('serial.view.resetFont', { size: 13 })}
             </MenuItem>
             <MenuSeparator />
+            <MenuItem role="menuitemcheckbox" checked={view.wrap === 'auto'} onSelect={() => set({ wrap: view.wrap === 'auto' ? (p.wrap ? 'on' : 'off') : 'auto' })} testId="serial-wrap-auto">
+              {t('serial.view.wrapAuto')}
+            </MenuItem>
+            <MenuSeparator />
             <MenuItem role="menuitemcheckbox" checked={view.clearSeparator} onSelect={() => set({ clearSeparator: !view.clearSeparator })} testId="serial-clear-sep">
               {t('serial.view.clearSep')}
             </MenuItem>
@@ -125,6 +132,18 @@ export default function SerialToolbar(p: ToolbarProps) {
               </MenuItem>
             ))}
           </ToolbarMenu>
+          <button
+            type="button"
+            className={`${tb.btn} ${p.wrap ? ss.tbOn : ''}`}
+            aria-pressed={p.wrap}
+            aria-label={t('serial.tb.wrap')}
+            title={t('serial.tb.wrapTitle')}
+            onClick={() => set({ wrap: p.wrap ? 'off' : 'on' })}
+            data-testid="serial-wrap"
+          >
+            <IconWrap />
+            <span className={ss.tbText}>{t('serial.tb.wrap')}</span>
+          </button>
         </div>
         <div className={tb.group}>
           <button

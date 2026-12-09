@@ -75,7 +75,7 @@
 /* S6c2 (D302): the title bar in one row on a phone, the title whole. The plotter's phone rules put its workspace tabs,
    the palette and the settings in a second row; the serial monitor has no tabs, so the row stays one: home, title,
    theme, language and settings. The command palette (Ctrl+K, a keyboard's tool) and Examples (Port ▾ lists the same
-   examples) give way below 768 px. */
+   examples) give way below 768 px, and so does Keys (S6d2, D322: a keyboard's map; `?` still opens it). */
 @media (max-width: 767px) {
   header.titleBar {
     flex-wrap: nowrap;
@@ -86,7 +86,8 @@
   }
 
   .titleBar :global([data-cmdk-trigger]),
-  .titleBar :global([data-testid='serial-examples-button']) {
+  .titleBar :global([data-testid='serial-examples-button']),
+  .titleBar :global([data-testid='serial-keys-button']) {
     display: none;
   }
 }

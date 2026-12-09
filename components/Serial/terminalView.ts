@@ -13,11 +13,14 @@ import type { ColorRuleSet } from '../../lib/serial/page/colorRules';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { copyRange, type CopyOptions, type CopyResult, type Range as LineRange } from '../../lib/serial/view/copy';
 import { ExpandedRows } from '../../lib/serial/view/expand';
-import { buildRows, ROW_PLACEHOLDER, StyleKeys, type RowContext, type RowModel } from '../../lib/serial/view/rows';
+import { buildRows, ROW_PLACEHOLDER, ROW_TEXT, StyleKeys, type RowContext, type RowModel } from '../../lib/serial/view/rows';
+import { CUT, WIDE } from '../../lib/serial/store';
 import { colAtCell, LINE_END, movesBack, pickOf, Selection, shiftMove, type Pick, type RowList, type SelectMove } from '../../lib/serial/view/select';
 import { TimeFormatter, type TimeStyle } from '../../lib/serial/view/time';
 import { FramePacer, ViewWindow } from '../../lib/serial/view/window';
+import { cellAt, colsFor, LineCells, lineCells } from '../../lib/serial/view/wrap';
 import { PickButton } from './pickButton';
+import { TermLayout, type LayoutState } from './terminalLayout';
 import { RowPainter, type RowEl, type TermWords } from './terminalRows';
 
 export type { TermWords } from './terminalRows';
@@ -43,9 +46,7 @@ export interface CopySpec {
   opts: CopyOptions;
 }
 
-interface SrcState {
-  m: SourceMirror;
-  win: ViewWindow;
+interface SrcState extends LayoutState {
   sel: Selection;
   seenEnd: number;
   first: number;
@@ -58,7 +59,15 @@ interface SrcState {
   rows: ExpandedRows | null;
   lineOf: ((row: number) => number) | undefined;
   seenRows: number;
+  /** S6d1: with a map, the base row (line or list entry) where following stopped, for the pill's count; −1 while
+   * following. */
+  leftBase: number;
+  /** S6d1: the widest line drawn without wrap, in cells (the sideways scroll's width). */
+  maxCells: number;
 }
+
+/** The rows' side padding (`.row`: --pl-space-2 left, --pl-space-3 right). */
+const PAD_L = 8, PAD_R = 12;
 
 /** The harness's probe (B-LATENCY): when present, the time from a chunk's arrival to the frame that showed its line. */
 interface Probe {
@@ -119,6 +128,16 @@ export class TerminalView {
   keyHook: ((e: KeyboardEvent) => boolean) | null = null;
   /** The rows' DOM (terminalRows.ts, D267). */
   private readonly painter: RowPainter;
+  /** S6d1: wrapped rows and bar rows (terminalLayout.ts, D310–D313). */
+  private readonly lay = new TermLayout();
+  private wrapOn = false;
+  /** The sideways scroll without wrap (px) and the time column's width the wrap width was worked out for. */
+  private sx = 0;
+  private twSeen = -1;
+  private xw = '';
+  /** Each drawn row's top (px from the viewport's top) and whether a bar takes its first visual row. */
+  private readonly tops: number[] = [];
+  private readonly bars: boolean[] = [];
 
   constructor(private readonly p: TermParts) {
     const s = p.scroller;
@@ -175,8 +194,9 @@ export class TerminalView {
         st = {
           m, win: new ViewWindow({ rowHeight: this.rowH, viewport: this.p.scroller.clientHeight, overscan: OVERSCAN, dpr: devicePixelRatio || 1 }),
           sel: new Selection(), seenEnd: 0, first: m.first, ver: -1, keys: new StyleKeys(m.styles), stylesRef: m.styles,
-          list: null, rows: null, lineOf: undefined, seenRows: 0,
+          list: null, rows: null, lineOf: undefined, seenRows: 0, cells: new LineCells(), map: null, leftBase: -1, maxCells: 0,
         };
+        if (this.lay.wants(st)) st.map = this.lay.newMap(st);
         this.states.set(m.id, st);
       } else {
         st.win.resize(this.p.scroller.clientHeight, this.rowH, devicePixelRatio || 1);
@@ -206,7 +226,59 @@ export class TerminalView {
     this.fmt = style && style.form !== 'off' ? new TimeFormatter(style) : null;
     this.look = style ? `${style.form}|${style.decimals ?? 3}|${style.date ? 1 : 0}|${style.start ?? 0}` : '';
     this.painter.resetTimeWidth();
+    this.updateCols();
     this.invalidate();
+  }
+
+  /** S6d1 (D310): long lines wrap at the view's width (on), or the terminal scrolls sideways (off). */
+  setWrap(on: boolean): void {
+    if (on === this.wrapOn) return;
+    this.wrapOn = on;
+    const vp = this.p.viewport;
+    if (on) vp.dataset.wrap = '';
+    else delete vp.dataset.wrap;
+    if (on && this.p.scroller.scrollLeft !== 0) this.p.scroller.scrollLeft = 0;
+    this.setSx(0);
+    this.updateCols();
+  }
+
+  get wrapping(): boolean {
+    return this.wrapOn;
+  }
+
+  /** The cells a wrapped row holds for the view's width now; a change lays every source out again. */
+  private updateCols(): void {
+    this.twSeen = this.painter.tw;
+    const cols = this.wrapOn ? colsFor(this.p.scroller.clientWidth - this.textLeft() - PAD_R, this.cw) : 0;
+    // a wrapped row's text column is exactly `cols` cells (+ half a pixel for the glyphs' rounding), so the browser
+    // breaks the line where the view counts its rows
+    const xw = `${cols * this.cw + 0.5}px`;
+    if (xw !== this.xw) this.p.viewport.style.setProperty('--se-xw', (this.xw = xw));
+    if (cols === this.lay.cols) return;
+    this.lay.cols = cols;
+    for (const st of this.states.values()) this.remap(st);
+    this.invalidate();
+  }
+
+  /** The text column's left edge in a row (px): padding, the time column when shown, the direction mark. */
+  private textLeft(): number {
+    return PAD_L + (this.fmt ? (this.painter.tw + 1.5) * this.cw : 0) + 2 * this.cw;
+  }
+
+  /** Makes or drops a source's map for the layout now (wrap, width, filter), keeping its top line in place. */
+  private remap(st: SrcState): void {
+    this.lay.relayout(st, () => {
+      if (!this.lay.wants(st)) st.map = null;
+      else if (!st.map) st.map = this.lay.newMap(st);
+      else st.map.invalidateAll();
+    });
+    this.prevFrom = -1;
+  }
+
+  private setSx(px: number): void {
+    if (px === this.sx) return;
+    this.sx = px;
+    this.p.viewport.style.setProperty('--se-sx', `${px}px`);
   }
 
   setWords(w: TermWords): void {
@@ -246,7 +318,9 @@ export class TerminalView {
     st.seenRows = rl ? rl.dropped + rl.length : 0;
     st.win = new ViewWindow({ rowHeight: this.rowH, viewport: this.p.scroller.clientHeight, overscan: OVERSCAN, dpr: devicePixelRatio || 1 });
     st.win.frozen = frozen;
-    const [lo, hi] = this.bounds(st);
+    st.map = this.lay.wants(st) ? this.lay.newMap(st) : null;
+    st.leftBase = -1;
+    const [lo, hi] = this.lay.vbounds(st);
     st.win.sync(lo, hi);
     if (!following && top >= 0) {
       st.win.pause();
@@ -256,32 +330,40 @@ export class TerminalView {
     this.invalidate();
   }
 
-  /** The row range [lo, hi) of a source: its lines, or its filter's list (and the open line in either). */
-  private bounds(st: SrcState): [number, number] {
-    const m = st.m, open = m.partial ? 1 : 0, rl = st.rows;
-    return rl ? [rl.dropped, rl.dropped + rl.length + open] : [m.first, m.end + open];
-  }
-
-  /** The row of a line (with a filter: of the first visible line at or after it). */
+  /** The window's row of a line (with a filter: of the first visible line at or after it; wrapped: its first row). */
   private rowOf(st: SrcState, line: number): number {
     const rl = st.rows;
-    return rl ? rl.dropped + rl.lowerBound(line) : line;
+    return this.lay.toV(st, rl ? rl.dropped + rl.lowerBound(line) : line);
+  }
+
+  /** Brings a line's rows into sight (S6d1: 'end' and 'nearest' by its last visual row too, so a wrapped line or a
+   * line under its bar shows whole). */
+  private reveal(st: SrcState, line: number, align: 'start' | 'center' | 'end' | 'nearest'): void {
+    const rl = st.rows, b = rl ? rl.dropped + rl.lowerBound(line) : line;
+    const v = this.lay.toV(st, b), last = v + this.lay.kAt(st, b) - 1;
+    if (align === 'end' || align === 'nearest') st.win.scrollToRow(last, align);
+    if (align !== 'end') st.win.scrollToRow(v, align);
+  }
+
+  /** The line a window row shows (−1 for none). */
+  private lineAtRow(st: SrcState, row: number): number {
+    if (row < 0) return -1;
+    const b = this.lay.toBase(st, row);
+    return st.lineOf ? st.lineOf(b) : b;
   }
 
   /** The line at the top of the view (−1 with none). */
   topLine(): number {
     const st = this.src;
-    if (!st) return -1;
-    const row = st.win.rowAt(0);
-    return row < 0 ? -1 : st.lineOf ? st.lineOf(row) : row;
+    return st ? this.lineAtRow(st, st.win.rowAt(0)) : -1;
   }
 
   /** The line at the bottom of the view (−1 with none). */
   bottomLine(): number {
     const st = this.src;
     if (!st) return -1;
-    const row = st.win.rowAt(Math.max(0, st.win.viewport - 1));
-    return row < 0 ? -1 : Math.min(st.lineOf ? st.lineOf(row) : row, st.m.end - 1);
+    const line = this.lineAtRow(st, st.win.rowAt(Math.max(0, st.win.viewport - 1)));
+    return line < 0 ? -1 : Math.min(line, st.m.end - 1);
   }
 
   /** The selection's focus line, or −1 (Ctrl+B marks it, S5b). */
@@ -295,7 +377,7 @@ export class TerminalView {
     const st = this.src;
     if (!st) return;
     st.win.pause();
-    st.win.scrollToRow(this.rowOf(st, line), align);
+    this.reveal(st, line, align);
     this.invalidate();
   }
 
@@ -431,10 +513,12 @@ export class TerminalView {
       // a restarted worker numbers lines from 0 again
       st.seenEnd = 0;
       st.sel.clear();
+      st.cells.clear();
+      if (st.map) st.map = this.lay.newMap(st);
     }
     let added = m.end - st.seenEnd;
     st.seenEnd = m.end;
-    const [lo, hi] = this.bounds(st);
+    const [lo, hi] = this.lay.vbounds(st);
     if (st.rows) {
       // rows are the filter's: what arrived is what it lets through (the list grows by query updates)
       const n = st.rows.dropped + st.rows.length;
@@ -445,6 +529,7 @@ export class TerminalView {
     if (lo !== win.lo || hi !== win.hi) win.sync(lo, hi);
     if (m.first > st.first) {
       st.first = m.first;
+      st.cells.drop(m.first);
       st.rows?.dropBefore(m.first);
       if (st.sel.drop(m.first)) this.dirty = true;
     }
@@ -481,15 +566,30 @@ export class TerminalView {
       return;
     }
     this.stats.painted++;
-    const m = st.m, win = st.win;
+    const m = st.m, win = st.win, lay = this.lay, map = st.map, rowH = this.rowH;
     const f = win.frame();
+    let from = f.from, to = f.to, y = f.y;
+    if (map) {
+      // S6d1: the window's rows are visual rows; the rows drawn are base rows, each k rows tall. Rows about to be drawn
+      // whose k changed (a line measured as its block arrived, a bar come or gone at the top) are laid out again
+      // first, the top line kept in place.
+      for (let tries = 0; ; tries++) {
+        from = lay.toBase(st, f.from);
+        to = f.to > f.from ? lay.toBase(st, f.to - 1) + 1 : from;
+        if (tries >= 2 || !lay.check(st, from, to)) break;
+        lay.relayout(st, () => undefined);
+        win.frame();
+      }
+      y = f.y - (f.from - lay.toV(st, from)) * rowH;
+    }
     const vh = win.viewport;
     const sp = `${Math.max(0, Math.round(f.spacer - vh))}px`;
     if (p.spacer.style.height !== sp) p.spacer.style.height = sp;
     if (Math.abs(p.scroller.scrollTop - f.scrollTop) >= 1) p.scroller.scrollTop = this.wrote = f.scrollTop;
 
     const ctx: RowContext = { time: this.fmt, find: this.find, current: this.current, selection: st.sel.empty ? null : st.sel, look: this.look };
-    const n = st.lineOf ? buildRows(m, f.from, f.to, ctx, this.models, st.lineOf, win.lo) : buildRows(m, f.from, f.to, ctx, this.models);
+    const blo = lay.bounds(st)[0];
+    const n = st.lineOf ? buildRows(m, from, to, ctx, this.models, st.lineOf, blo) : buildRows(m, from, to, ctx, this.models);
     let placeholders = false;
     for (let i = 0; i < n; i++) {
       const md = this.models[i];
@@ -499,7 +599,7 @@ export class TerminalView {
 
     // Rotate the pool so rows that stay in sight keep their elements (a scroll by a few rows rewrites only those).
     while (this.pool.length < n) this.pool.push(this.painter.newRow());
-    const d = f.from - this.prevFrom;
+    const d = from - this.prevFrom;
     if (this.prevFrom >= 0 && d !== 0 && Math.abs(d) < this.count) {
       const rowsEl = p.rows;
       if (d > 0) {
@@ -515,29 +615,60 @@ export class TerminalView {
         this.pool.unshift(...moved);
       }
     }
-    this.prevFrom = f.from;
+    this.prevFrom = from;
+    const wide = !this.wrapOn;
+    let ty = y;
     for (let i = 0; i < n; i++) {
       const r = this.pool[i], md = this.models[i];
       if (r.el.hidden) r.el.hidden = false;
-      if (r.key !== md.key) this.painter.write(r, md, st.keys);
+      if (r.key !== md.key) {
+        this.painter.write(r, md, st.keys);
+        // without wrap the terminal scrolls sideways as far as the widest line drawn (D310)
+        if (wide && md.kind === ROW_TEXT) {
+          const c = lineCells(md.text, (md.flags & WIDE) !== 0, (md.flags & CUT) !== 0);
+          if (c > st.maxCells) st.maxCells = c;
+        }
+      }
+      const k = map ? lay.kAt(st, from + i) : 1;
+      if (r.k !== k) {
+        r.k = k;
+        r.el.style.height = k === 1 ? '' : `calc(var(--se-rh) * ${k})`;
+      }
+      this.tops[i] = ty;
+      this.bars[i] = !!map && lay.bar(st, from + i);
+      ty += k * rowH;
     }
     for (let i = n; i < this.count; i++) {
       this.pool[i].el.hidden = true;
       this.pool[i].key = '';
     }
     this.count = n;
-    const lineOf = st.lineOf, top = !lineOf || f.from - 1 < win.lo;
-    this.painter.hiddenBars(this.pool, this.models, n, lineOf, top, lineOf ? (top ? m.first - 1 : lineOf(f.from - 1)) : 0, m.end);
-    p.rows.style.transform = `translateY(${f.y}px)`;
+    const sw = wide ? `${Math.ceil(this.textLeft() + st.maxCells * this.cw + PAD_R)}px` : '';
+    if (p.spacer.style.width !== sw) p.spacer.style.width = sw;
+    const lineOf = st.lineOf, top = !lineOf || from - 1 < blo;
+    this.painter.hiddenBars(this.pool, this.models, n, lineOf, top, lineOf ? (top ? m.first - 1 : lineOf(from - 1)) : 0, m.end);
+    p.rows.style.transform = `translateY(${y}px)`;
     this.painter.highlights(this.pool, this.models, n, this.current);
-    if (p.logBtn) this.pk.place(st.m, st.sel, this.picks && !this.drag, f.y, n, this.rowH, this.cw, this.painter.tw, (i) => this.pool[i].line === this.models[i].line ? this.pool[i].x : null, (i) => this.models[i].line);
-    this.pillState(f.newRows, f.following);
+    if (p.logBtn) {
+      this.pk.place(st.m, st.sel, this.picks && !this.drag, n, rowH, this.cw, lay.cols, this.sx, `${this.painter.tw}|${this.cw}|${lay.cols}`,
+        (i) => (this.pool[i].line === this.models[i].line ? this.pool[i].x : null), (i) => this.models[i].line, (i) => this.tops[i] + (this.bars[i] ? rowH : 0));
+    }
+    let newRows = f.newRows;
+    if (map) {
+      // the pill counts lines (base rows), not wrapped rows
+      const bhi = lay.bounds(st)[1];
+      if (f.following) st.leftBase = -1;
+      else if (st.leftBase < 0) st.leftBase = f.newRows > 0 ? lay.toBase(st, win.hi - f.newRows) : bhi;
+      newRows = f.following ? 0 : Math.max(0, bhi - st.leftBase);
+    }
+    this.pillState(newRows, f.following);
     this.emptyState(m.size === 0 && !m.partial);
     if (placeholders) this.schedule();
+    if (this.wrapOn && this.painter.tw !== this.twSeen) this.updateCols();
 
     const probe = (globalThis as { __serialProbe?: Probe }).__serialProbe;
     if (probe && this.mc) {
-      const last = Math.min(f.to, m.end) - 1;
+      const last = Math.min(to, m.end) - 1;
       if (last > probe.last && m.has(last)) {
         probe.last = last;
         this.probeT = m.time(last);
@@ -557,6 +688,10 @@ export class TerminalView {
     const before = rl.length;
     if (i <= 0 || !rl.open(rl.at(i - 1) + 1, r.line)) return;
     st.seenRows = rl.dropped + rl.length;
+    const map = st.map;
+    // S6d1: the bar's row and every row after it are laid out again (the lines shown in place of the bar)
+    if (map) this.lay.relayout(st, () => map.invalidate(rl.dropped + i));
+    if (st.leftBase >= 0) st.leftBase += rl.length - before;
     st.win.grew(rl.length - before);
     this.prevFrom = -1;
     for (const x of this.pool) x.hid = -1;
@@ -588,11 +723,16 @@ export class TerminalView {
   }
 
   private resize(): void {
-    const h = this.p.scroller.clientHeight;
+    const s = this.p.scroller, h = s.clientHeight;
     const dpr = devicePixelRatio || 1;
+    // the layer is the scroller's size (its content box may be wider: lines not wrapped scroll sideways)
+    const vs = this.p.viewport.style;
+    vs.setProperty('--se-vw', `${s.clientWidth}px`);
+    vs.setProperty('--se-vh', `${h}px`);
     if (this.src?.win.following && !this.src.win.frozen) this.resizedAt = performance.now();
     for (const st of this.states.values()) st.win.resize(h, this.rowH, dpr);
     this.prevFrom = -1;
+    this.updateCols();
     this.invalidate();
   }
 
@@ -602,8 +742,11 @@ export class TerminalView {
     if (!st || st.m.size === 0) return null;
     const m = st.m;
     const top = this.p.layer.getBoundingClientRect().top;
-    const row = st.win.rowAt(clientY - top);
-    if (row < 0) return null;
+    const vr = st.win.rowAt(clientY - top);
+    if (vr < 0) return null;
+    // S6d1: a wrapped line's part row, below its bar when one takes its first row (−1: on the bar)
+    const row = this.lay.toBase(st, vr);
+    const part = st.map ? vr - this.lay.toV(st, row) - (this.lay.bar(st, row) ? 1 : 0) : 0;
     const rl = st.rows;
     let line: number;
     if (rl) {
@@ -633,15 +776,21 @@ export class TerminalView {
       r ??= any;
     }
     const left = r ? r.x.getBoundingClientRect().left : this.p.layer.getBoundingClientRect().left;
-    const cells = (clientX - left) / this.cw;
-    if (cells < 0 || !m.has(line)) return { line, col: 0 };
-    return { line, col: colAtCell(m.text(line), cells) };
+    // without wrap the text column is scrolled sideways by sx (its box stays where it is)
+    const cells = (clientX - left + (this.lay.cols > 0 ? 0 : this.sx)) / this.cw;
+    if (part < 0 || (part === 0 && cells < 0) || !m.has(line)) return { line, col: 0 };
+    return { line, col: colAtCell(m.text(line), cellAt(part, cells, this.lay.cols)) };
   }
 
   // --- events --------------------------------------------------------------------------------------------------------
 
   private readonly onScroll = (): void => {
-    const st = this.src, top = this.p.scroller.scrollTop;
+    const st = this.src, top = this.p.scroller.scrollTop, left = this.p.scroller.scrollLeft;
+    // S6d1: a sideways scroll (lines not wrapped) moves the text column only, the time column stays (--se-sx)
+    if (left !== this.sx && !this.wrapOn) {
+      this.setSx(left);
+      this.invalidate();
+    }
     // The echo of the view's own write comes after the frame: a jump made meanwhile (find, scrollToLine, a key) would
     // be taken back to it, and while following that is the end (S5c1).
     if (Math.abs(top - this.wrote) < 1) return;
@@ -771,7 +920,7 @@ export class TerminalView {
         e.preventDefault();
         st.sel.key(st.m, move, page, st.rows ?? undefined);
         win.pause();
-        win.scrollToRow(this.rowOf(st, st.sel.fLine), 'nearest');
+        this.reveal(st, st.sel.fLine, 'nearest');
         this.invalidate();
         this.onSelect?.();
         return;
@@ -812,6 +961,13 @@ export class TerminalView {
       case 'ArrowUp':
         dy = -win.rowHeight;
         break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        // S6d1: lines not wrapped scroll sideways by 8 characters
+        if (this.wrapOn) return;
+        e.preventDefault();
+        this.p.scroller.scrollLeft += (e.key === 'ArrowLeft' ? -8 : 8) * this.cw;
+        return;
       case ' ':
         e.preventDefault();
         this.onFreezeKey?.();

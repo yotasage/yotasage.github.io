@@ -39,7 +39,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   [ui-lib.mjs](../../scripts/harness/serial/ui-lib.mjs) (site, areas, frames, shots),
   [ui-start.mjs](../../scripts/harness/serial/ui-start.mjs), [ui-terminal.mjs](../../scripts/harness/serial/ui-terminal.mjs).
 - S5a2, the Ports panel: `usePorts.ts`, `PortsPanel.tsx` (rewritten), `PortInspector.tsx` (with the 1200-baud dialog), `styles/SerialPorts.module.css`, `lib/ui/i18n/serialPorts.ts` + `serialPortsNb.ts`; harness `ui-connect.mjs` (area `connect`).
-- S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, editor, repeat, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group, colour rules editor, bookmarks); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts` + `serialSendNb.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
+- S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, repeat; the editor is Inspector › Macro since S6d2,, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group: find, filter, Colours, Marks ▾, undo); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts` + `serialSendNb.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 - S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts` + `serialSelectNb.ts`. Harness: `ui-select.mjs` (area select).
 - S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts` + `serialLoggersNb.ts`. lib: `page/loggers.ts` (`LoggerEntry`, `readLoggers`/`writeLoggers` for `serial.loggers`, `suggestedEntry`, `recordEntry`, `planLoggers`, `cleanSpec`, `uniqueName`), `page/loggerPreview.ts` (`previewLogger`, `specPatterns`, `csvSample`); tests `page/loggers.test.ts`, `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
@@ -134,3 +134,26 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   capture); `macros.ts` `freeKey` from F2; `values.ts` `hasValuesLogger` takes regex loggers; `keptStore.ts` lists
   `serial.examplesSeen`. Harness: `openArea({ examples })`, `runLoggersS6c1` in `ui-loggers.mjs`, two rows in
   `ui-values.mjs`.
+
+## Long lines and the key map (S6d1, S6d2)
+
+- [terminalLayout.ts](../../components/Serial/terminalLayout.ts) (5.5 kB, S6d1): `TermLayout` (a source's map: bounds, visual bounds, `toV`/`toBase`, k of a row with its bar, the open line's rows, `check`, `relayout`), `LayoutState`. terminalView.ts gains `setWrap`, `wrapping`, the sideways scroll (`--se-sx`, `--se-vw`, `--se-vh`, `.content`), the map in the frame, the hit test and the pill; `RowEl.k`; `pickButton.ts` places by the part row. Toolbar `serial-wrap`, View ▾ `serial-wrap-auto`. Harness: `ui-wrap.mjs` (area wrap).
+
+Key map and the Inspector’s reading sections (S6d2):
+
+- `lib/serial/page/keyMap.ts` (`KeyGroup`, `KeyEntry`, `KEY_GROUPS`, `KEY_TABLE`, `keyName`, `opensKeyMap`; test
+  `keyMap.test.ts`): every key of the page, the one list the key map shows (D320). `components/Serial/KeyMap.tsx` (the
+  dialog, lazy part `KeyMap`; `styles/SerialKeys.module.css`; the plotter's `useDialogFocus`), `useKeyMap.ts`
+  (`useKeyMap(typingTerminal)` → `{ open, show, close }`, `takesText(el)`; `?` on the window's capture phase, D321).
+  `SerialTitleBar.tsx` takes `keys: { open, onOpen }` (the Keys button, `serial-keys-button`). Words
+  `lib/ui/i18n/serialKeys.ts` + `serialKeysNb.ts`, registered by `lib/ui/i18nRegister/serialKeys.ts`, imported by
+  KeyMap.tsx (the part); `keyMapKey.ts` holds
+  `opensKeyMap` apart from the table, for the first load.
+- `InspectorFrame.tsx` (head, ×, rail, Escape, focus in and back; D323), `RulesInspector.tsx` (Inspector › Colour
+  rules, lazy part `RulesInspector`, `serial-rules`), `MacroEditor.tsx` (Inspector › Macro, lazy part `MacroEditor`,
+  `serial-macro-editor`); `styles/SerialInspect.module.css`. `useReading.ts` returns `rulesOpen`, `setRulesOpen`,
+  `inspectTick`; `ReadingTools.tsx` takes `rulesShown`; SerialTool.tsx's Inspector order: colour rules, macro, tile,
+  logger editor, port.
+- `SerialStatusLine.tsx` takes `state` (D324).
+- Harness: `ui-keys.mjs` (area `keys`).
+- S5d1’s lazy parts: `ColoursPop` is gone (ReadingPops.tsx holds `MarksPop` only); `RulesInspector` and `KeyMap` are lazy parts too.

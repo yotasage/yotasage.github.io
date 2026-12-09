@@ -3,7 +3,7 @@ import type { SerialClient } from '../../lib/serial/client';
 import type { DeviceId } from '../../lib/serial/devices';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { PortSettings, SourceOptions } from '../../lib/serial/worker/protocol';
-import { DEFAULT_SETTINGS, scrollbackBytes, SettingsHub, stepFont, type Settings, type ViewSettings } from '../../lib/serial/settings';
+import { DEFAULT_SETTINGS, scrollbackBytes, SettingsHub, stepFont, wrapsAt, type Settings, type ViewSettings } from '../../lib/serial/settings';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import { RULES_CODEC } from '../../lib/serial/page/rulesCodec';
 import { useTheme } from '../../lib/ui/theme';
@@ -14,7 +14,8 @@ import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import { LoggerEditor, PortInspector, SessionReview, TileInspector } from './lazy';
+import { KeyMap, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SessionReview, TileInspector } from './lazy';
+import { useKeyMap } from './useKeyMap';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
 import SerialShell from './SerialShell';
@@ -84,6 +85,7 @@ export default function SerialTool() {
   const settings = useSyncExternalStore(hub.subscribe, hub.get, () => SERVER_SETTINGS);
   const view = settings.view;
   const L = useSerialLayout();
+  const wrap = wrapsAt(view.wrap, L.mode === 'phone');
   const [hasSerial, setHasSerial] = useState(true);
   const [sources, setSources] = useState<SourceEntry[]>([]);
   const [states, setStates] = useState<Record<string, string>>({});
@@ -314,6 +316,13 @@ export default function SerialTool() {
   const named = names.find((s) => s.id === active) ?? null;
   const rd = useReading({ t, hub, settings, theme, clientRef, viewRef, entry, mirror, active, say });
   rdRef.current = rd;
+  // S6d2 (D323): Inspector › Colour rules and Inspector › Macro open the Inspector; a tile or a logger opened later takes
+  // its place, and a macro's section closes when another port is shown (its macros are the port's)
+  const rulesOpen = rd.rulesOpen, macroEdit = rd.macroEdit, setRulesOpen = rd.setRulesOpen, setMacroEdit = rd.setMacroEdit;
+  useEffect(() => {
+    if (rd.inspectTick) layoutRef.current.setOpen('right', true);
+  }, [rd.inspectTick]);
+  useEffect(() => setMacroEdit(null), [active, setMacroEdit]);
   const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openRight });
   loRef.current = lo;
   const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openRight });
@@ -321,6 +330,16 @@ export default function SerialTool() {
   const ss = useSession({ t, hub, settings, history: rd.history, clientRef, sources: names, mirrors, active, mirror, lo, rd, ports, openExample, say, start });
   // S5d3: a saved log opened as a read-only tab (Save ▾ › Open a saved log…, and Logs' Open).
   const lf = useLogFile({ t, getClient, begin, setMirrors, failed, say, limits: () => ({ lines: viewSet.current.scrollback, bytes: scrollbackBytes(viewSet.current.scrollback) }) });
+  const draftId = lo.draft?.entry.id ?? null;
+  useEffect(() => {
+    if (!values.selected && !draftId) return;
+    setRulesOpen(false);
+    setMacroEdit(null);
+  }, [values.selected, draftId, setRulesOpen, setMacroEdit]);
+  const editingMacro = macroEdit ? rd.macros.find((m) => m.id === macroEdit) ?? null : null;
+  const onRight = useCallback((o: boolean) => layoutRef.current.setOpen('right', o), []);
+  // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
+  const keys = useKeyMap(() => !!rdRef.current?.typing && rdRef.current.entry?.kind !== 'file');
   const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
   const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
@@ -329,12 +348,13 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      titleBar={<><SerialTitleBar name={named?.name} onExamples={sources.length > 0 && !showStart ? () => setShowStart(true) : undefined} /><SerialNote /></>}
+      titleBar={<><SerialTitleBar name={named?.name} onExamples={sources.length > 0 && !showStart ? () => setShowStart(true) : undefined} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar
           t={t}
           hub={hub}
           view={view}
+          wrap={wrap}
           hasSerial={hasSerial}
           hasSource={!!entry}
           leftOpen={L.leftOpen}
@@ -345,7 +365,7 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
-          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
+          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} rulesShown={rulesOpen && L.rightOpen} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
         />
       }
       left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
@@ -365,6 +385,7 @@ export default function SerialTool() {
             onClose={(id) => void closeSource(id)}
             mirror={mirror}
             view={view}
+            wrap={wrap}
             start={start}
             frozen={frozen}
             onFrozen={setFrozen}
@@ -387,8 +408,8 @@ export default function SerialTool() {
           )}
         </>
       }
-      right={values.selected ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} loggers={values.running} onLoggers={() => L.showLeft('loggers')} extra={<AwakeChip t={t} v={values} />} />}
+      right={rulesOpen ? <RulesInspector rd={rd} open={L.rightOpen} onOpen={onRight} /> : editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} onOpen={onRight} /> : values.selected ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} loggers={values.running} onLoggers={() => L.showLeft('loggers')} state={active ? states[active] : undefined} extra={<AwakeChip t={t} v={values} />} />}
     />
   );
 }

@@ -1,11 +1,11 @@
-// The toolbar's reading group (S5b, design.md "The shell"): Find (Ctrl+F), Filter (Ctrl+Shift+F), Colours ▾ (the colour
-// rules' editor, D129, with ux.md's suggestions and the shared ColorSwatchPicker), Marks ▾ (bookmarks: toggle, next,
-// previous, the list, D133), Undo and Redo (D134). Colour rules' one home is the Inspector (design.md); until S5c's
-// Inspector holds them, Colours ▾ is where they are edited. The two popovers are ReadingPops.tsx, loaded on first use (S5d1).
+// The toolbar's reading group (S5b, design.md "The shell"): Find (Ctrl+F), Filter (Ctrl+Shift+F), Colours (with the
+// count of rules on; it opens and closes Inspector › Colour rules, their one home since S6d2, D323: RulesInspector.tsx),
+// Marks ▾ (bookmarks: toggle, next, previous, the list, D133), Undo and Redo (D134). Marks ▾'s popover is
+// ReadingPops.tsx, loaded on first use (S5d1).
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ss from '../../styles/Serial.module.css';
-import { ColoursPop, MarksPop } from './lazy';
+import { MarksPop } from './lazy';
 import type { Reading } from './useReading';
 
 const Svg = ({ children }: { children: ReactNode }) => (
@@ -20,10 +20,11 @@ const IconMark = () => <Svg><path d="M4.5 2.5h7v11L8 11l-3.5 2.5Z" /></Svg>;
 const IconUndo = () => <Svg><path d="M5.5 4 2.5 7l3 3" /><path d="M2.5 7h7a4 4 0 0 1 0 8H7" /></Svg>;
 const IconRedo = () => <Svg><path d="M10.5 4l3 3-3 3" /><path d="M13.5 7h-7a4 4 0 0 0 0 8H9" /></Svg>;
 
-export default function ReadingTools({ rd }: { rd: Reading }) {
+/** `rulesShown`: Inspector › Colour rules is in sight (open and the Inspector not hidden); Colours then closes it, else
+ * opens it (showing a hidden Inspector again). */
+export default function ReadingTools({ rd, rulesShown = rd.rulesOpen }: { rd: Reading; rulesShown?: boolean }) {
   const { t } = rd;
-  const [pop, setPop] = useState<'colours' | 'marks' | null>(null);
-  const colRef = useRef<HTMLButtonElement | null>(null);
+  const [pop, setPop] = useState<'marks' | null>(null);
   const markRef = useRef<HTMLButtonElement | null>(null);
   const has = !!rd.active;
   const filters = rd.filterList.filter((f) => f.on && f.text).length;
@@ -42,10 +43,10 @@ export default function ReadingTools({ rd }: { rd: Reading }) {
         <span className={ss.tbText}>{filterText}</span>
         {filters > 0 && <span className={ss.tbCount} data-text={filters} aria-hidden="true" />}
       </button>
-      <button ref={colRef} type="button" className={`${tb.btn} ${pop === 'colours' ? ss.tbOn : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'colours'} title={t('serialSend.tb.coloursTitle')} aria-label={coloursText} onClick={() => setPop(pop === 'colours' ? null : 'colours')} data-testid="serial-tb-colours">
+      <button type="button" className={`${tb.btn} ${rulesShown ? ss.tbOn : ''}`} aria-controls="serial-right-pane" aria-expanded={rulesShown} title={t('serialSend.tb.coloursTitle')} aria-label={coloursText} onClick={() => rd.setRulesOpen(!rulesShown)} data-testid="serial-tb-colours">
         <IconPalette />
         <span className={ss.tbText}>{coloursText}</span>
-        {rules > 0 && <span className={ss.tbCount} data-text={rules} aria-hidden="true" />} ▾
+        {rules > 0 && <span className={ss.tbCount} data-text={rules} aria-hidden="true" />}
       </button>
       <button ref={markRef} type="button" className={`${tb.btn} ${pop === 'marks' ? ss.tbOn : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'marks'} disabled={!has} title={t('serialSend.tb.marksTitle')} aria-label={t('serialSend.tb.marks')} onClick={() => setPop(pop === 'marks' ? null : 'marks')} data-testid="serial-tb-marks">
         <IconMark />
@@ -57,7 +58,6 @@ export default function ReadingTools({ rd }: { rd: Reading }) {
       <button type="button" className={tb.btn} disabled={!rd.history.canRedo} title={rd.history.redoLabel ? t('serialSend.tb.redoWhat', { what: rd.history.redoLabel }) : t('serialSend.tb.redo')} aria-label={t('serialSend.tb.redo')} onClick={rd.redo} data-testid="serial-redo">
         <IconRedo />
       </button>
-      {pop === 'colours' && <ColoursPop rd={rd} anchor={colRef} onClose={close} />}
       {pop === 'marks' && <MarksPop rd={rd} anchor={markRef} onClose={close} />}
     </div>
   );

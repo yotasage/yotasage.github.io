@@ -19,6 +19,8 @@ interface TerminalProps {
   onClose: (id: string) => void;
   mirror: SourceMirror | null;
   view: ViewSettings;
+  /** S6d1 (D310): long lines wrap (the view setting, or its default by the width). */
+  wrap: boolean;
   /** The session's start (D8 clock), the zero of "Since the start". */
   start: number;
   frozen: boolean;
@@ -37,7 +39,7 @@ interface TerminalProps {
  * pill, the Frozen badge and the empty note. The view itself is outside React: React only hands it the source and the
  * settings; batches call `view.schedule()` (SerialTool.tsx).
  */
-export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onValuesIn }: TerminalProps) {
+export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onValuesIn }: TerminalProps) {
   const vp = useRef<HTMLDivElement | null>(null);
   const sc = useRef<HTMLDivElement | null>(null);
   const ly = useRef<HTMLDivElement | null>(null);
@@ -89,6 +91,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
     if (mirror) onFrozenRef.current(viewRef.current?.frozen ?? false);
   }, [mirror, viewRef]);
   useEffect(() => viewRef.current?.setFont(view.fontSize), [view.fontSize, viewRef]);
+  useEffect(() => viewRef.current?.setWrap(wrap), [wrap, viewRef]);
   useEffect(() => {
     viewRef.current?.setTime({ form: view.time, decimals: view.decimals, date: view.date, start });
   }, [view.time, view.decimals, view.date, start, viewRef]);
@@ -172,11 +175,13 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
           data-testid="serial-scroller"
           onKeyDown={menuKey}
         >
-          <div ref={ly} className={css.layer} data-testid="serial-layer">
-            <div ref={rw} className={css.rows} data-testid="serial-rows" />
-            <span ref={meas} className={css.measure} aria-hidden="true" />
+          <div className={css.content}>
+            <div ref={ly} className={css.layer} data-testid="serial-layer">
+              <div ref={rw} className={css.rows} data-testid="serial-rows" />
+              <span ref={meas} className={css.measure} aria-hidden="true" />
+            </div>
+            <div ref={spc} className={css.spacer} />
           </div>
-          <div ref={spc} className={css.spacer} />
         </div>
         <div ref={empty} className={css.empty} hidden>{t('serial.term.empty')}</div>
         <button

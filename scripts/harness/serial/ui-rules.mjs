@@ -1,4 +1,5 @@
-// Area `rules` of the serial monitor's `npm run ui` (S5b): colour rules (D104, D129). The booting gadget's example
+// Area `rules` of the serial monitor's `npm run ui` (S5b): colour rules (D104, D129), edited in Inspector › Colour rules
+// since S6d2 (D323; Colours on the toolbar opens it, Escape closes it). The booting gadget's example
 // rules colour its ERROR and WARN lines; a suggestion colours its matches only; a new rule on the prompt, its target
 // and on/off with undo; the colours follow the theme; the rules are kept after a reload; and frames stay smooth while
 // following the fire hose with a rule that colours half its lines.
@@ -32,11 +33,11 @@ export async function runRules(browser, base, bundle) {
     record(G, "the example's rules colour ERROR and WARN lines", err.length > 0 && err.every((r) => r.fg.every((c) => c === red)) && warn.length > 0 && warn.every((r) => r.fg.every((c) => c === amber)),
       `${err.length} ERROR rows ${err[0]?.fg[0]}, ${warn.length} WARN rows ${warn[0]?.fg[0]}`);
     const label = await page.textContent('[data-testid=serial-tb-colours]');
-    record(G, 'Colours ▾ counts the rules on', /\(2\)/.test(label ?? ''), `"${label}"`);
+    record(G, 'Colours counts the rules on', /\(2\)/.test(label ?? ''), `"${label}"`);
 
-    // A suggestion: ok/pass in green, matches only.
+    // A suggestion: ok/pass in green, matches only. S6d2 (D323): Colours opens Inspector › Colour rules, their one home.
     await page.click('[data-testid=serial-tb-colours]');
-    await page.waitForSelector('[data-testid=serial-rules]');
+    await page.waitForSelector('#serial-right-pane [data-testid=serial-rules]');
     const sugg = page.locator('[data-testid=serial-rule-suggest]').filter({ hasText: /ok/ });
     await sugg.click();
     await page.waitForTimeout(200);

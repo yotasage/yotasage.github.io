@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_VIEW, FONT_SIZES, parseView, serializeView, SettingsHub, stepFont, VIEW_KEY, type SettingsCommit } from './settings';
+import { DEFAULT_VIEW, FONT_SIZES, parseView, serializeView, SettingsHub, stepFont, VIEW_KEY, wrapsAt, type SettingsCommit } from './settings';
 
 class MemoryStorage {
   readonly map = new Map<string, string>();
@@ -14,12 +14,12 @@ class MemoryStorage {
 }
 
 test('settings: view settings round trip and each field checked on its own', () => {
-  const v = { ...DEFAULT_VIEW, fontSize: 16, time: 'delta' as const, decimals: 6, clearSeparator: true, scrollback: 100_000 };
+  const v = { ...DEFAULT_VIEW, fontSize: 16, time: 'delta' as const, decimals: 6, clearSeparator: true, scrollback: 100_000, wrap: 'off' as const };
   assert.deepEqual(parseView(serializeView(v)), v);
   assert.deepEqual(parseView(null), DEFAULT_VIEW);
   assert.deepEqual(parseView('{'), DEFAULT_VIEW);
   assert.deepEqual(parseView('[1]'), DEFAULT_VIEW);
-  const mixed = parseView(JSON.stringify({ fontSize: 99, time: 'device', decimals: 7, date: 'yes', scrollback: 5, clearSeparator: true }));
+  const mixed = parseView(JSON.stringify({ fontSize: 99, time: 'device', decimals: 7, date: 'yes', scrollback: 5, clearSeparator: true, wrap: 'sometimes' }));
   assert.deepEqual(mixed, { ...DEFAULT_VIEW, time: 'device', clearSeparator: true });
 });
 
@@ -58,4 +58,13 @@ test('settings: the hub keeps, notifies and reports commits; restore does not co
   assert.equal(new SettingsHub(store).get().view.time, 'relative');
   // no storage at all
   assert.deepEqual(new SettingsHub(null).get().view, DEFAULT_VIEW);
+});
+
+test('wrap: on by default in the phone layout only, and a choice holds at any width (D310)', () => {
+  assert.equal(DEFAULT_VIEW.wrap, 'auto');
+  assert.equal(wrapsAt('auto', true), true);
+  assert.equal(wrapsAt('auto', false), false);
+  assert.equal(wrapsAt('on', false), true);
+  assert.equal(wrapsAt('off', true), false);
+  assert.equal(parseView(JSON.stringify({ wrap: 'on' })).wrap, 'on');
 });

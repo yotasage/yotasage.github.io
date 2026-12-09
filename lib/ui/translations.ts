@@ -57,6 +57,8 @@ import { en as serialFilesStoreEn, nb as serialFilesStoreNb } from './i18n/seria
 import { en as serialPhoneEn } from './i18n/serialPhone';
 import { nb as serialPhoneNb } from './i18n/serialPhoneNb';
 import { en as serialNoteEn } from './i18n/serialNote';
+import { en as serialKeysEn } from './i18n/serialKeys';
+import { nb as serialKeysNb } from './i18n/serialKeysNb';
 import { nb as serialNoteNb } from './i18n/serialNoteNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
@@ -175,6 +177,7 @@ export const en = {
   ...serialFilesStoreEn,
   ...serialPhoneEn,
   ...serialNoteEn,
+  ...serialKeysEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -302,6 +305,7 @@ export const nb: Record<TranslationKey, string> = {
   ...serialFilesStoreNb,
   ...serialPhoneNb,
   ...serialNoteNb,
+  ...serialKeysNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,
