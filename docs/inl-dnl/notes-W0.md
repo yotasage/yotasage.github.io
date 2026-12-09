@@ -122,7 +122,7 @@ row; INL's chart tabs stay in its stage strip (too many for the row at 1280). R2
 hides Zoom to tone and band on views without a frequency axis, which moves Back and Forward; disabled, they would not.
 A shared studio kit (panel tabs, rows) is BL464, after both branches are merged.
 
-## 7. Questions for the owner (defaults taken)
+## 7. Questions for the owner (answered 2026-12-10: yes to all five defaults; the toolbar equal to the plotter's, D57)
 
 - **Q1** Results as a tab beside the Inspector (default), or in the bottom dock, or a column of its own?
 - **Q2** The view tools in the toolbar row like the plotter and the FFT (default), or at the right end of the chart
