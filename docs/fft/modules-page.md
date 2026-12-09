@@ -54,6 +54,9 @@ when it passed 40 kB (every line kept):
   never a value cut, labels and sub-lines with an ellipsis, a sideways scroll with a fade at the side with more; the row
   `contain: layout style`; the phone's swiped row; `.hold` while the chunk arrives) and
   [FftStripPop.module.css](../../styles/FftStripPop.module.css) (Customize… and a tile's menu, fixed under their button).
+  U4d-2b: `.top`/`.delta`/`.vs` (the difference on the label's line), `.meterBtn`, and `.strip.meter` with `.meterHead`,
+  `.back`, `.grid` (the meter view's type from `--mf`: the unit 0.42, the label 0.3, the sub-line and difference 0.26,
+  never under 13 px; a long unit `[data-below]` under its number); `.refRow`/`.refSelect` in FftStripPop.
 - [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,
   results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.

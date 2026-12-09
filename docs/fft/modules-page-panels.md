@@ -86,6 +86,16 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   strip's end collapses it (`data-collapsed`): a 6 px bar with the tab `fft-strip-expand` hanging over the corner of the
   plot's title band ("▾ Headline figures", and `fft-strip-summary` "Limits: 1 of 3 fail" with `data-verdict`); on a
   phone a bar of its own with a 40 px tab. Each one undo entry; the focus goes to the control that brings it back.
+  U4d-2b ([notes-U4d-2b.md](notes-U4d-2b.md)): ▣ `fft-strip-meter` (`aria-pressed`) after Customize… opens the meter view:
+  `fft-strip` gets `data-meter` and covers the stage (absolute, the plot and the stage's other children `inert`
+  underneath, so the plot's zoom and cursors stay), a head line `fft-meter-name` ("Meter view of …", "· vs …"),
+  Customize…, ▣ and "Back to plot" `fft-strip-plot`, and the grid `fft-meter` of the same tiles without their ⋮
+  (`--cols`, `--mf` and `data-font` from `meterLayout`, set outside React on resize); Escape closes it unless a
+  dialog, menu, listbox or sheet has the focus; one undo entry each way. Prop `rows` (FftTool's Compare rows): with
+  `strip.reference` listed, each tile with an exact number shows its difference `fft-tile-delta-<figure>`
+  (`data-delta` the text, "—", `self` or `wait`; `data-delta-exact`) on its label's line (in the meter view under its
+  sub-line with "vs …"), and Customize… names the reference `fft-strip-vs`. FftTool's `selectStripRef` adds a reference
+  to what makes `useCompareResults` analyse the other datasets.
 - [StripPopover.tsx](../../components/Fft/StripPopover.tsx) (U4d-1, lazy): Customize… `fft-strip-panel` (role dialog: the
   presets `fft-strip-preset-<id>` as radios, "Custom" when edited; the figures `fft-strip-figures`, the strip's first
   with their handle `fft-strip-handle-<figure>` (a pointer drag, or ↑ ↓ with the focus kept), tick `fft-strip-tick-<figure>`
@@ -99,6 +109,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `fft-limit-clear`; a "—" tile says a limit is set while it has a value. A preset keeps the limits of the figures it
   shares. The focus goes in once the panel is placed (it was lost while the panel was hidden, so Escape in a tile's menu
   did nothing).
+  U4d-2b: the one place the reference dataset is chosen: "Differences to" `fft-strip-ref` (the plotter's PlSelect, P50) under the presets (None, or
+  each listed dataset, the analysed one "(shown)"; disabled with one dataset, which a line says), one undo entry naming
+  the dataset (`fft.undo.stripRef`, its name passed through fftStore's `{ ...p }`).
 - [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText` (U4a: format.ts's `fmtBytes`, `fmtCount`),
   `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
   pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).

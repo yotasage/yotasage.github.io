@@ -342,7 +342,7 @@ configurable view of the results rail. Split in two:
   - **U4d-2b: meter view and compare.** The meter view; with several datasets the strip follows the active one and a
     tile can show its difference to a chosen reference dataset. **Done when:** the meter view's tiles are readable at
     1440×900 and 390×844 (sizes reported), the differences equal the Compare tab's, every state survives reload and
-    undo, and B-JS stays ≤ 251.5 kB. **U4d done.**
+    undo, and B-JS stays ≤ 251.5 kB. **Done** ([notes-U4d-2b.md](notes-U4d-2b.md)). **U4d done.**
 
 ### U5: Phone layout and touch (page)
 

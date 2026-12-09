@@ -8,9 +8,11 @@
 // a tile's menu each make one worded undo entry and the strip "Custom"; undo walks them all back and redo forward; the
 // custom strip survives a reload, the session record alone and its own key alone; with cursors A and B the band power
 // and SNR are offered and equal the Cursors tab's; the words in Norwegian; and at 390×844 one row swiped sideways, its
-// targets 40 px, the plot at least 60 % under it. U4d-2a adds the limits and collapse (./ui-strip-limits.mjs).
+// targets 40 px, the plot at least 60 % under it. U4d-2a adds the limits and collapse (./ui-strip-limits.mjs), U4d-2b
+// the meter view and the differences to a reference (./ui-strip-meter.mjs).
 import { check, closeArea, idle, note, openArea, stored, waitFor } from './ui-lib.mjs';
 import { runStripLimits } from './ui-strip-limits.mjs';
+import { runStripMeter } from './ui-strip-meter.mjs';
 
 const A = 'strip';
 const VIEW = { width: 1440, height: 900 };
@@ -285,4 +287,6 @@ export async function runStrip(browser, base) {
 
   // U4d-2a: the limits and collapse (ui-strip-limits.mjs).
   await runStripLimits(browser, base);
+  // U4d-2b: the meter view and the differences to a reference (ui-strip-meter.mjs).
+  await runStripMeter(browser, base);
 }

@@ -6,8 +6,10 @@
 //
 // U4d-2a: a tile may carry a limit (`limit`: ≥ or ≤ a value in the unit it was set in; pass or fail is judged in
 // ./stripView.ts on the exact value its home holds, which also words it and labels its undo entry, so it stays out of
-// the first load) and the strip a collapsed flag (`collapsed`: a thin bar, the plot gets the room back). Room for U4d-2b: a meter view and a reference dataset (`meter?`, `reference?` beside
-// `tiles`): sanitizeStrip keeps only the fields it knows, so a stored strip from a later version loses those parts.
+// the first load) and the strip a collapsed flag (`collapsed`: a thin bar, the plot gets the room back).
+// U4d-2b: the meter view (`meter`: the tiles fill the stage in very large type) and a reference dataset (`reference`, its
+// id: each tile shows its difference to that dataset's figure, ./stripView.ts tileDelta). sanitizeStrip keeps only the
+// fields it knows, so a stored strip from a later version loses those parts.
 
 import type { HistoryLabel } from '../plotter/history';
 import type { FftStore } from './state/store';
@@ -46,6 +48,10 @@ export interface StripDoc {
   tiles: StripTile[];
   /** U4d-2a: shown as a thin bar with the way back (absent: shown). */
   collapsed?: boolean;
+  /** U4d-2b: the meter view, the tiles filling the stage in very large type (absent: the plot). */
+  meter?: boolean;
+  /** U4d-2b: the dataset (its id) each tile shows its difference to (absent: none). */
+  reference?: string;
 }
 
 export const STRIP_PRESETS = ['adc', 'dac', 'fom', 'rf', 'audio', 'ilv', 'power'] as const;
@@ -80,7 +86,7 @@ export function presetStrip(p: StripPreset): StripDoc {
 export const sameLimit = (a?: StripLimit, b?: StripLimit) => a === b || (!!a && !!b && a.dir === b.dir && a.value === b.value && a.unit === b.unit);
 export const sameFigs = (a: StripTile[], b: readonly StripTile[]) => a.length === b.length && a.every((t, i) => t.fig === b[i].fig && t.unit === b[i].unit);
 export const sameStrip = (a: StripDoc, b: StripDoc) =>
-  !a.collapsed === !b.collapsed && sameFigs(a.tiles, b.tiles) && a.tiles.every((t, i) => sameLimit(t.limit, b.tiles[i].limit));
+  !a.collapsed === !b.collapsed && !a.meter === !b.meter && a.reference === b.reference && sameFigs(a.tiles, b.tiles) && a.tiles.every((t, i) => sameLimit(t.limit, b.tiles[i].limit));
 
 
 function sanitizeLimit(v: unknown): StripLimit | null {
@@ -119,8 +125,15 @@ export function sanitizeStrip(raw: unknown, problems: string[] = [], at = 'strip
     tiles.push(tile);
   }
   if (dropped || raw.tiles.length > STRIP_FIGURES.length * 2) problems.push(`${at}.tiles`);
-  if (raw.collapsed !== undefined && raw.collapsed !== true && raw.collapsed !== false) problems.push(`${at}.collapsed`);
-  return raw.collapsed === true ? { tiles, collapsed: true } : { tiles };
+  const out: StripDoc = { tiles };
+  for (const k of ['collapsed', 'meter'] as const) {
+    if (raw[k] === true) out[k] = true;
+    else if (raw[k] !== undefined && raw[k] !== false) problems.push(`${at}.${k}`);
+  }
+  const ref = raw.reference;
+  if (typeof ref === 'string' && ref && ref.length <= 64) out.reference = ref;
+  else if (ref !== undefined) problems.push(`${at}.reference`);
+  return out;
 }
 
 /** The visitor's strip kept under its own key (read at a start without a session; written on every change). */
@@ -130,7 +143,7 @@ export function loadStrip(storage: Pick<Storage, 'getItem'> | null): StripDoc {
     if (!text || text.length > 8192) return defaultStrip();
     const raw: unknown = JSON.parse(text);
     if (!isObj(raw) || raw.v !== STRIP_VERSION) return defaultStrip();
-    return sanitizeStrip({ tiles: raw.tiles, collapsed: raw.collapsed });
+    return sanitizeStrip(raw);
   } catch {
     return defaultStrip();
   }

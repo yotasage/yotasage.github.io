@@ -361,3 +361,183 @@ button.main:focus-visible,
   border-radius: var(--pl-radius-s);
   box-shadow: none;
 }
+
+/* U4d-2b: a tile's difference to the reference dataset, on its label's line (the strip keeps its height); the
+   reference is named once, under Customize…'s preset (its name ends in an ellipsis, whole in the tooltips), and in the
+   meter view after each difference. */
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.top .label {
+  flex: none;
+}
+
+.delta {
+  flex: none;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--pl-ink);
+  white-space: nowrap;
+}
+
+.vs {
+  margin-left: 0.4em;
+  font-weight: 400;
+  color: var(--pl-ink-3);
+}
+
+.customize .presetName {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ▣ at the strip's end: the meter view (pressed while it is shown). */
+.meterBtn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+}
+
+.meterBtn:hover,
+.meterBtn[aria-pressed='true'] {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.meterBtn:focus-visible,
+.back:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+/* U4d-2b: the meter view. The strip covers the whole stage (the plot stays underneath, inert, with its view as it was):
+   a line naming the dataset with Customize…, ▣ and "Back to plot", then the tiles in a grid whose columns and value size
+   components/Fft/HeadlineStrip.tsx sets (--cols, --mf) from lib/fft/stripView.ts meterLayout, the largest type that
+   fits every tile; the label, sub-line and difference scale with it, never under 13 px. */
+.strip.meter {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2);
+  border-bottom: 0;
+  overflow: hidden;
+}
+
+.meterHead {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--pl-space-1);
+  min-height: 34px;
+}
+
+.meterName {
+  flex: 1 1 auto;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.back {
+  flex: none;
+  padding: 0 var(--pl-space-3, 12px);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--pl-well-hover);
+}
+
+.grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip.meter .tile {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.strip.meter .main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 10px 16px;
+  overflow: hidden;
+}
+
+.strip.meter .top,
+.strip.meter .label {
+  display: block;
+  font-size: max(13px, calc(var(--mf, 48px) * 0.3));
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip.meter .value {
+  font-size: var(--mf, 48px);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.strip.meter .unit {
+  margin-left: 0.3em;
+  font-size: 0.42em;
+}
+
+.strip.meter .sub,
+.strip.meter .delta {
+  display: block;
+  font-size: max(13px, calc(var(--mf, 48px) * 0.26));
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+
+.strip.meter .unit[data-below] {
+  display: block;
+  margin-left: 0;
+  line-height: 1.15;
+}

@@ -326,3 +326,29 @@
   font-size: var(--pl-text-s);
   color: var(--pl-ink-3);
 }
+
+/* U4d-2b: "Differences to" (the reference dataset) under the presets. */
+.refRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--pl-space-2);
+  margin: var(--pl-space-1) 0;
+}
+
+.refRow .legend {
+  width: auto;
+}
+
+.refSelect {
+  flex: 1 1 10em;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-size: var(--pl-text-s);
+}
+
+.refRow .hint {
+  flex-basis: 100%;
+  margin: 0;
+}

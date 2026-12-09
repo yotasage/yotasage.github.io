@@ -6,6 +6,8 @@
 // (./HeadlineStrip editStrip).
 // U4d-2a: both hold a tile's limit editor (≥ or ≤, a value typed in the tile's unit, Set and Remove the limit); in
 // Customize… a ticked figure's "Limit…" opens it under its row. A preset keeps the limits of the figures it shares.
+// U4d-2b: Customize… is where the reference dataset is chosen ("Differences to": none or one of the listed datasets;
+// one undo entry naming it); each tile then shows its difference to that dataset's same figure.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { editStrip, STRIP_PRESETS, STRIP_UNITS, toggleFigure, type StripFigure, type StripLimit, type StripUnit } from '../../lib/fft/strip';
 import {
@@ -20,6 +22,7 @@ import {
   parseLimit,
   removeTile,
   setTileLimit,
+  setReference,
   setTileUnit,
   takesLimit,
   tileView,
@@ -27,12 +30,15 @@ import {
   type TileView,
 } from '../../lib/fft/stripView';
 import { fmtSig } from '../../lib/fft/format';
-import { selectStrip, type FftStore } from '../../lib/fft/state/store';
+import { selectDatasets, selectStrip, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import type { AnalysisResult } from '../../lib/fft/types';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { figName, limitWords } from './HeadlineStrip';
+import PlSelect from '../Plotter/PlSelect';
 import s from '../../styles/FftStripPop.module.css';
+
+const selectActiveId = (st: FftState) => st.history.present.datasets.activeId;
 
 export interface StripPopoverProps {
   store: FftStore;
@@ -150,6 +156,8 @@ function LimitEditor({ store, view, onSet, labelled }: { store: FftStore; view: 
 export default function StripPopover({ store, result, band, fig, anchor, onClose }: StripPopoverProps) {
   const { t } = useI18n();
   const strip = useFftStore(store, selectStrip);
+  const datasets = useFftStore(store, selectDatasets);
+  const activeId = useFftStore(store, selectActiveId);
   const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number; r: number; end: boolean } | null>(null);
   const [drag, setDrag] = useState<{ from: number; over: number; id: number } | null>(null);
@@ -362,6 +370,23 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
           </label>
         ))}
       </fieldset>
+      <div className={s.refRow}>
+        <span className={s.legend} aria-hidden="true">{t('fft.strip.ref')}</span>
+        <PlSelect<string>
+          className={s.refSelect}
+          value={datasets.some((d) => d.id === strip.reference) ? (strip.reference as string) : ''}
+          options={[['', t('fft.strip.refNone')] as const, ...datasets.map((d) => [d.id, d.id === activeId ? t('fft.strip.refShown', { name: d.name }) : d.name] as const)]}
+          disabled={datasets.length < 2 && !strip.reference}
+          ariaLabel={t('fft.strip.ref')}
+          testId="fft-strip-ref"
+          onChange={(v) => {
+            const id = v || undefined;
+            const name = datasets.find((d) => d.id === id)?.name ?? '';
+            editStrip(store, (st) => setReference(st, id), (a, b) => (b.reference ? { key: 'fft.undo.stripRef', params: { name } } : changeLabel(a, b)));
+          }}
+        />
+        {datasets.length < 2 && <span className={s.hint}>{t('fft.strip.refOne')}</span>}
+      </div>
       <p className={s.hint}>{t('fft.strip.figures')}</p>
       <ul className={s.figs} data-testid="fft-strip-figures">
         {on.map((f, k) => figRow(f, k))}

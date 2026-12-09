@@ -70,7 +70,9 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   ([notes-U4d-2a.md](notes-U4d-2a.md)): `StripLimit` {dir 'ge'|'le', value, unit} as `StripTile.limit`, `StripDoc.collapsed`;
   `sanitizeStrip` checks both (a bad limit dropped and named), `loadStrip` and the session carry them; `sameLimit`,
   `sameFigs`; `editStrip(store, edit, label)` takes its label, `pinLabel(fig)` for a rail pin. Moved to stripView.ts (out
-  of the first load, B-JS): `presetOf`, `serializeStrip`, `saveStrip`, `stripLabel`.
+  of the first load, B-JS): `presetOf`, `serializeStrip`, `saveStrip`, `stripLabel`. U4d-2b ([notes-U4d-2b.md](notes-U4d-2b.md)):
+  `StripDoc.meter` (the meter view) and `StripDoc.reference` (a dataset's id, ≤ 64 characters), checked by `sanitizeStrip`
+  (a bad one named), compared by `sameStrip`; `loadStrip` hands the stored object to `sanitizeStrip` whole.
 - [stripView.ts](../../lib/fft/stripView.ts) (U4d-1, loaded with the strip's chunk): `removeTile`, `moveTile`, `setTileUnit`,
   `Phrase`, `StripHome`, `HomeMatch`, `TileView`, `BandWords`, `tileView(result, tile, band)` (the value exactly as its
   home shows it: the rail row's `formatted` and unit, THD or THD+N in % the first part of the row's sub-line, f₀'s level
@@ -86,7 +88,14 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   the interleaving spur, integrated noise, jitter, Walden FoM; THD in positive dB ≥), `convertValue` and `limitIn` (THD's
   and THD+N's dB, dBc and %; any other unit change: null, the limit "not in this unit"), `judge` (in the limit's own unit,
   on the exact number), `parseLimit` (plain numbers for the dB family, %, bits; an SI prefix for units that take one; its
-  own reader), `setTileLimit`, `setCollapsed`. Test `stripLimit.test.ts`.
+  own reader), `setTileLimit`, `setCollapsed`. Test `stripLimit.test.ts`. U4d-2b: `setMeter` (the meter view; it and
+  `setCollapsed` exclude each other), `setReference`, `changeLabel` also `fft.undo.stripMeter|Plot|Ref|NoRef`, `presetFrom`
+  keeping the meter view and reference, `serializeStrip` `{ v, ...strip }` (a plain strip written as before); `TileDelta`
+  and `tileDelta(view, refView)` (the two exact numbers' difference in the tile's unit: dB with the row's decimals, a
+  prefix where the unit takes one, % and bits with the shown decimals, a sign on a non-zero difference; null on a tile
+  without an exact number; "—" with the reference's reason, or `fft.strip.deltaUnit` when its unit differs); `METER`,
+  `unitBelow` (a unit over four characters under the number) and `meterLayout(w, h, tiles, lines)` (the grid's columns
+  and the value's px, the largest that fits every tile). Test `stripMeter.test.ts`.
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to

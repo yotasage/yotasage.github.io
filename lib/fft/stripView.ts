@@ -5,9 +5,11 @@
 // U4d-2a: a tile's limit judged on the exact value its home holds (the metric's number, not its rounded text), in the
 // unit the limit was set in (THD and THD+N convert between dB, dBc and %; any other change of unit, e.g. dBFS to dBV
 // when the full scale goes, leaves the limit "not in this unit"); collapse.
+// U4d-2b: the meter view (`setMeter`; it and collapse exclude each other) and the difference of a tile to the same
+// figure of a reference dataset (`setReference`, `tileDelta`: the two exact numbers' difference in the tile's unit).
 
 import type { AnalysisResult, MetricValue } from './types';
-import { DB_DECIMALS, fmtDb, fmtSi, fmtSig, NONE, takesPrefix } from './format';
+import { DB_DECIMALS, fmtDb, fmtFixed, fmtSi, fmtSig, NONE, takesPrefix } from './format';
 import type { HistoryLabel } from '../plotter/history';
 import {
   PRESET_TILES,
@@ -32,7 +34,7 @@ export function presetOf(s: StripDoc): StripPreset | 'custom' {
 }
 
 export function serializeStrip(s: StripDoc): string {
-  return JSON.stringify(s.collapsed ? { v: STRIP_VERSION, tiles: s.tiles, collapsed: true } : { v: STRIP_VERSION, tiles: s.tiles });
+  return JSON.stringify({ v: STRIP_VERSION, ...s });
 }
 
 /** Writes the strip under its key unless it is there already (a full storage is no error: the session keeps it). */
@@ -78,6 +80,8 @@ export function limitText(l: StripLimit): string {
 
 /** The undo label of any change of the strip: collapse or show, a limit set or removed, else ./strip.ts `stripLabel`. */
 export function changeLabel(before: StripDoc, after: StripDoc): HistoryLabel {
+  if (!before.meter !== !after.meter) return { key: after.meter ? 'fft.undo.stripMeter' : 'fft.undo.stripPlot' };
+  if (before.reference !== after.reference) return after.reference ? { key: 'fft.undo.stripRef', params: { name: after.reference } } : { key: 'fft.undo.stripNoRef' };
   if (!before.collapsed !== !after.collapsed) return { key: after.collapsed ? 'fft.undo.stripCollapse' : 'fft.undo.stripExpand' };
   if (sameFigs(before.tiles, after.tiles)) {
     const k = after.tiles.findIndex((t, i) => !sameLimit(t.limit, before.tiles[i].limit));
@@ -89,13 +93,13 @@ export function changeLabel(before: StripDoc, after: StripDoc): HistoryLabel {
   return stripLabel(before, after);
 }
 
-/** A preset's tiles, each keeping the limit its figure had in `from`, and `from`'s collapsed flag. */
+/** A preset's tiles, each keeping the limit its figure had in `from`, and `from`'s collapsed flag, meter view and reference. */
 export function presetFrom(p: StripPreset, from: StripDoc): StripDoc {
   const tiles = PRESET_TILES[p].map((t) => {
     const limit = from.tiles.find((x) => x.fig === t.fig)?.limit;
     return limit ? { ...t, limit } : { ...t };
   });
-  return from.collapsed ? { tiles, collapsed: true } : { tiles };
+  return { ...from, tiles };
 }
 
 export function removeTile(s: StripDoc, i: number): StripDoc {
@@ -133,11 +137,25 @@ export function setTileLimit(s: StripDoc, i: number, limit: StripLimit | undefin
   return { ...s, tiles };
 }
 
-/** The strip collapsed to its thin bar, or shown again. */
+/** The strip collapsed to its thin bar (which ends the meter view), or shown again. */
 export function setCollapsed(s: StripDoc, on: boolean): StripDoc {
   if (!s.collapsed === !on) return s;
-  const { collapsed: _c, ...rest } = s;
-  return on ? { ...rest, collapsed: true } : rest;
+  const { collapsed: _c, meter: _m, ...rest } = s;
+  return on ? { ...rest, collapsed: true } : s.meter ? { ...rest, meter: true } : rest;
+}
+
+/** U4d-2b: the meter view (the tiles fill the stage; it shows a collapsed strip again), or the plot back. */
+export function setMeter(s: StripDoc, on: boolean): StripDoc {
+  if (!s.meter === !on) return s;
+  const { meter: _m, collapsed: _c, ...rest } = s;
+  return on ? { ...rest, meter: true } : s.collapsed ? { ...rest, collapsed: true } : rest;
+}
+
+/** U4d-2b: the dataset each tile shows its difference to (its id), or none. */
+export function setReference(s: StripDoc, id: string | undefined): StripDoc {
+  if (s.reference === id) return s;
+  const { reference: _r, ...rest } = s;
+  return id ? { ...rest, reference: id } : rest;
 }
 
 // ---- Limits (U4d-2a) -------------------------------------------------------------------------------------------
@@ -404,4 +422,86 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
 /** The figures Customize… lists: every one, the band's only while A and B are placed or when on the strip. */
 export function offeredFigures(s: StripDoc, band: boolean): StripFigure[] {
   return STRIP_FIGURES.filter((f) => (f !== 'C-POWER' && f !== 'C-SNR') || band || s.tiles.some((t) => t.fig === f));
+}
+
+// ---- The difference to a reference dataset (U4d-2b) ------------------------------------------------------------
+
+/** A tile's difference to the reference's same figure: its text ("+1.20 dB") and exact number, or "—" with the reason. */
+export interface TileDelta {
+  text: string | null;
+  exact: number | null;
+  why: Phrase | null;
+}
+
+/**
+ * The tile's value less the reference's (both the exact numbers the tiles hold, D35, in the tile's unit): a dB figure in
+ * dB with its row's decimals, a prefixed one with its prefix ("+12.5 kHz"), % and bits with the shown decimals. Null
+ * when the tile itself has no number to compare (a "—" tile, the band's, the cycles, the statistics row); "—" with the
+ * reason when the reference lacks the figure or has it in another unit (dBV against dBFS).
+ */
+export function tileDelta(v: TileView, ref: TileView): TileDelta | null {
+  if (v.exact === null || v.limitUnit === null) return null;
+  if (ref.exact === null || ref.limitUnit === null) return { text: null, exact: null, why: ref.why ?? WHY('notComputed') };
+  if (ref.limitUnit !== v.limitUnit) return { text: null, exact: null, why: { key: 'fft.strip.deltaUnit', params: { unit: ref.limitUnit } } };
+  const d = v.exact - ref.exact;
+  const u = v.limitUnit;
+  const places = (/\.(\d+)/.exec(v.main)?.[1].length ?? 0);
+  const text = u.startsWith('dB')
+    ? fmtDb(d, Math.max(places, DB_DECIMALS.level), 'dB')
+    : takesPrefix(u)
+      ? fmtSi(d, u, 4)
+      : u === '%'
+        ? `${fmtSig(d, 3)} %`
+        : `${fmtFixed(d, places)}${u ? ` ${u}` : ''}`;
+  return { text: /^-|^0(\.0*)?( |$)/.test(text) ? text : `+${text}`, exact: d, why: null };
+}
+
+// ---- The meter view's grid (U4d-2b) ----------------------------------------------------------------------------
+
+/**
+ * The meter view's type (styles/FftStrip.module.css `.meter` sets the same, from `--mf`, the value's size): the value in
+ * JetBrains Mono (0.6 em a character) at line height 1.1, its unit at 0.42 of it after a 0.3 em space (a unit of more
+ * than four characters, "dBFS per bin", on a line of its own under the number at line height 1.15), the label at 0.3
+ * and the sub-line and difference at 0.26 of it but never under 13 px, at line heights 1.25 and 1.3, and a tile's
+ * padding (the tile menu is not in the meter view: Customize… in its head line does all it does).
+ */
+export const METER = { unit: 0.42, label: 0.3, sub: 0.26, min: 13, padX: 16, padY: 10, max: 240, gap: 8 } as const;
+
+/** In the meter view a long unit goes under the number (so it does not set the width of every tile's type). */
+export const unitBelow = (unit: string): boolean => [...unit].length > 4;
+
+/** A value's width in em of its own size in the meter view. */
+function meterWidth(x: { main: string; unit: string }): number {
+  const n = 0.6 * [...x.main].length;
+  const u = 0.6 * METER.unit * [...x.unit].length;
+  return !x.unit ? n : unitBelow(x.unit) ? Math.max(n, u) : n + u + 0.3 * METER.unit;
+}
+
+/**
+ * The columns of the meter view's grid in a `w`×`h` box and the value's font size (px) that is the largest letting every
+ * tile's value fit whole: each column count is tried, the one giving the largest type wins. `lines` is the number of
+ * small lines under the value (the sub-line, and the difference to a reference).
+ */
+export function meterLayout(w: number, h: number, tiles: readonly { main: string; unit: string }[], lines: number): { cols: number; font: number } {
+  const n = Math.max(1, tiles.length);
+  const M = METER;
+  const wide = Math.max(1, ...tiles.map(meterWidth));
+  const below = tiles.some((x) => unitBelow(x.unit)) ? 1.15 * M.unit : 0;
+  const tall = (f: number) => (1.1 + below) * f + 1.25 * Math.max(M.min, M.label * f) + lines * 1.3 * Math.max(M.min, M.sub * f) + 2 * M.padY + 2;
+  let best = { cols: 1, font: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const tw = (w - (cols - 1) * M.gap) / cols - 2 * M.padX - 2;
+    const th = (h - (rows - 1) * M.gap) / rows;
+    let lo = 0;
+    let hi = Math.min(M.max, tw / wide);
+    if (hi > 0 && tall(hi) <= th) lo = hi;
+    else for (let k = 0; k < 30 && hi > 0; k++) {
+      const mid = (lo + hi) / 2;
+      if (tall(mid) <= th) lo = mid;
+      else hi = mid;
+    }
+    if (lo > best.font) best = { cols, font: lo };
+  }
+  return { cols: best.cols, font: Math.max(8, Math.floor(best.font * 0.97)) };
 }

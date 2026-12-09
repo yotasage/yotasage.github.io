@@ -56,6 +56,7 @@ const NO_METRICS: AnalysisResult['metrics'] = [];
 const selectKind = (s: FftState) => s.history.present.signal.kind;
 const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
 const selectStripCollapsed = (s: FftState) => !!s.history.present.strip.collapsed;
+const selectStripRef = (s: FftState) => !!s.history.present.strip.reference;
 
 /**
  * U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home: Data & Setup opens, the Record section
@@ -81,6 +82,8 @@ export default function FftTool({ references }: FftToolProps) {
   const kind = useFftStore(store, selectKind);
   const compareOn = useFftStore(store, selectCompareOn);
   const stripCollapsed = useFftStore(store, selectStripCollapsed);
+  // U4d-2b: a strip with a reference dataset wants the other datasets analysed, as Compare does.
+  const stripRef = useFftStore(store, selectStripRef);
   // U1c-3a: the dock as the shell last gave it, so an old session or link in Compare opens its tab.
   const dockRef = useRef<DockHost | undefined>(undefined);
   const onOpenCompare = useCallback(() => dockRef.current?.show('compare'), []);
@@ -120,7 +123,7 @@ export default function FftTool({ references }: FftToolProps) {
   const activeId = activeDs?.id ?? null;
   // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
   const [compareSeen, setCompareSeen] = useState(false);
-  const compare = useCompareResults(compareOn || compareSeen, datasets, compareIds, activeId, result);
+  const compare = useCompareResults(compareOn || compareSeen || stripRef, datasets, compareIds, activeId, result);
   const { lost, setLost } = useWorkerLost(store, listNow, keep);
 
   const dismiss = t('fft.wait.dismiss');
@@ -214,7 +217,7 @@ export default function FftTool({ references }: FftToolProps) {
           <>
             {result && (
               <StripSlot collapsed={stripCollapsed}>
-                <HeadlineStrip store={store} result={result} hosts={hosts} />
+                <HeadlineStrip store={store} result={result} hosts={hosts} rows={compare.rows} />
               </StripSlot>
             )}
             {result ? (
