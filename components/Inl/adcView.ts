@@ -2,7 +2,7 @@
  * L11b: what the page shows of the ADC tests: the ADC log shown (the shared source choice when it names an ADC log,
  * else the first), its result on the Linearity section's line with bars 95 % (k = 1.96, the counts' normal
  * approximation) or u, the tiles (max |DNL| and |INL| with code and bar, missing codes, the sine's amplitude and
- * offset or the ramp's or steps' input range, the ends' overdrive, RMS DNL, β99, samples) and the reasons and notes
+ * offset or the ramp's or steps' input range, the ends' overdrive, the gain error (H1b), RMS DNL, β99, samples) and the reasons and notes
  * in words. Levels are in LSB for a histogram and in the input's unit for a stepped test. The charts' words and
  * figures are in adcFigure.ts (V6d), loaded with the ADC charts on first use.
  */
@@ -84,6 +84,23 @@ export function overText(t: TFunc, r: AdcResult): { value: string; state: string
   return { value: t(`inl.adc.over.${state}`), state };
 }
 
+/** H1b (D47, D48): the gain error on the chosen line in LSB with its % FS, against the full scale assumed from a
+ *  stepped test's data; "–" with the reason in the sub-line (and `data-why`) when there is none. */
+function gainTile(t: TFunc, a: AdcShown, r: AdcResult, bar: (u: number) => string): AdcTile {
+  const g = r.transitions.gain;
+  const label = t('inl.adc.tile.gain');
+  if (!g || g.kind === 'none') {
+    const why = g?.kind === 'none' ? g.why : { key: 'gain-hist', params: {} };
+    return { k: 'gain', label, value: '–', sub: t(`inl.adc.gain.${why.key}`, why.params), data: { value: '', why: why.key } };
+  }
+  const q = a.line === 'best-fit' ? g.bestFit : g.terminal;
+  const fs = `${Number(g.fullScale.toPrecision(6))}${a.unit ? ` ${a.unit}` : ''}`;
+  return {
+    k: 'gain', label, value: `${signed(q.gainLsb, 3)} ± ${bar(q.gainU)} LSB`, sub: `${signed(q.pctFs, 3)} ± ${bar(q.pctFsU)} % FS · ${t('inl.adc.gain.fs', { fs })}`,
+    data: { value: String(q.gainLsb), u: String(q.gainU), pct: String(q.pctFs), 'pct-u': String(q.pctFsU), fs: String(g.fullScale) },
+  };
+}
+
 export function adcTiles(t: TFunc, a: AdcShown): AdcTile[] {
   const r = a.result;
   if (!r) return [];
@@ -121,6 +138,7 @@ export function adcTiles(t: TFunc, a: AdcShown): AdcTile[] {
     const s = h.sine;
     tiles.push({ k: 'overdrive', label: t('inl.adc.tile.overdrive'), value: over.value, sub: s && h.clipped.low && h.clipped.high ? t('inl.adc.over.by', { lo: s.overdriveLowLsb.toFixed(1), hi: s.overdriveHighLsb.toFixed(1) }) : undefined, data: { state: over.state } });
   }
+  tiles.push(gainTile(t, a, r, bar));
   tiles.push({ k: 'rms', label: t('inl.adc.tile.rms'), value: `${line.rmsDnl.toFixed(3)} LSB`, data: { value: String(line.rmsDnl) } });
   if (h) {
     tiles.push({ k: 'beta', label: t('inl.adc.tile.beta'), value: `± ${h.beta99Lsb.toFixed(3)} LSB`, sub: t('inl.adc.tile.betaSub'), data: { value: String(h.beta99Lsb) } });

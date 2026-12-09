@@ -88,10 +88,12 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - The tool reads the static levels a meter sees: a 1 s reading averages the DAC's noise, so glitches and settling are
   not measured.
 - An ADC histogram test assumes the ADC is monotonic and has no hysteresis, as the standard does.
+- An ADC's gain error comes from a stepped test only: its line's span against 2^bits × the LSB snapped to a common full
+  scale within 0.5 % (as for a DAC); a histogram scales its levels by its own end transitions, so it cannot see one.
 - The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
 - Not done yet: one P/N pair at a time; charts and tables in LSB only (not in V or % of full scale); the report is
-  one page, without the bit weights or the drift model; ADC results are in LSB, with no gain or offset error against an
-  ideal ADC, and a stepped ADC test needs its input and its codes as two logs; notes only on the Transfer, INL, DNL,
+  one page, without the bit weights or the drift model; ADC results are in LSB, a gain error only from a stepped test
+  and an offset only from a sine histogram, and a stepped ADC test needs its input and its codes as two logs; notes only on the Transfer, INL, DNL,
   histogram and Sweep charts; pinch zoom on touch screens is built but not yet checked by the tests.
 - The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
   DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.

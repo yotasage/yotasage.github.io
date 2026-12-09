@@ -82,7 +82,7 @@ function numberIn(row: RailTile | undefined, fig: FigId, kind: SourceKind, unit:
 
 /** Why a figure is "—" on a source kind (`inl.head.why.*`). */
 const WHY: Record<FigId, [string, string]> = {
-  inl: ['line', 'line'], dnl: ['line', 'line'], missing: ['none', 'none'], mono: ['none', 'onlyDac'], offset: ['ideal', 'sine'], gain: ['ideal', 'notAdc'],
+  inl: ['line', 'line'], dnl: ['line', 'line'], missing: ['none', 'none'], mono: ['none', 'onlyDac'], offset: ['ideal', 'sine'], gain: ['ideal', 'line'],
   limits: ['limits', 'onlyDac'], lsb: ['line', 'stepped'], resolution: ['none', 'none'], zero: ['line', 'onlyDac'], rms: ['line', 'line'], runs: ['runs', 'onlyDac'],
   readings: ['none', 'onlyDac'], levels: ['none', 'onlyDac'], cm: ['pair', 'pair'], pick: ['pick', 'onlyDac'], input: ['hist', 'hist'], amplitude: ['sine', 'sine'],
   range: ['rampStep', 'rampStep'], steps: ['stepped', 'stepped'], overdrive: ['hist', 'hist'], beta: ['hist', 'hist'], samples: ['hist', 'hist'],
@@ -149,6 +149,8 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
     folded: !!row && split.folded.includes(row), find: null, part: -1, value: null, big: DASH, rest: '', sub: '', reason: null, number: null, state: null, limit: null, delta: null, deltaValue: null,
   };
   const dash = (why: string, vars?: Record<string, string | number>): TileView => ({ ...out, reason: t(`inl.head.why.${why}`, vars) });
+  // A row that says why it has no value (an ADC log's gain error, H1b) gives its own words.
+  if (row && row.value === NONE && row.data?.why) return { ...out, reason: row.sub ?? null };
   if (!row || row.value === NONE || row.value === '') return dash(WHY[fig][kind === 'dac' ? 0 : 1]);
   let value = row.value;
   if (unit !== null && unit !== units[0]) {

@@ -137,6 +137,8 @@ async function synth(h, browser, base) {
   ok(b.ok && T.input?.value === 'sine' && T.input?.from === 'assumed' && /assumed/.test(T.input.text), 'adc-sine: the input tile says sine, assumed', T.input?.text);
   ok(b.ok && T.missing?.value === '1' && T.missing?.codes === '77', 'adc-sine: the missing-codes tile names code 77', T.missing && `${T.missing.value}: ${T.missing.codes}`);
   ok(b.ok && Math.abs(+T.amplitude.value - 130) < 0.1 && Math.abs(+T.offset.value - 0.3) < 0.1 && T.overdrive?.state === 'both', 'adc-sine: amplitude about 130 LSB, offset about 0.3 LSB from mid-scale, both ends clipped (the fixture\'s sine)', b.b && `A ${T.amplitude?.value} ± ${T.amplitude?.u}, offset ${T.offset?.value} ± ${T.offset?.u}, ends ${T.overdrive?.state}`);
+  // H1b: the gain error's row is in every ADC log's group; a histogram's says why it has none.
+  ok(b.ok && T.gain?.why === 'gain-hist' && /–/.test(T.gain.text), 'adc-sine: the gain error row is "–" with its reason (a histogram cannot see a gain error)', T.gain && `${T.gain.text} (${T.gain.why})`);
   let c = b.b?.chart ?? {};
   ok(b.ok && b.b.chart && b.b.chart.kind === 'hist' && c.missing === '77' && c.missingN === '1' && c.bars === '255' && c.ideal === '256', 'adc-sine: the histogram draws 255 bars, the ideal density over 256 codes and code 77 shaded', JSON.stringify({ kind: c.kind, bars: c.bars, ideal: c.ideal, missing: c.missing }));
   let hv = await hoverCode(page, 77);
@@ -208,6 +210,8 @@ async function synth(h, browser, base) {
   b = await untilBox(page, (b) => b.log === ids.input && !!b.tiles.steps);
   const S = b.b?.tiles ?? {};
   ok(b.ok && b.b.mode === 'adc-stepped' && b.b.typed === 'true' && S.missing?.codes === '20' && +S.steps.value > 600 && Math.abs(+S.lsb.value - 0.01) < 2e-4, 'adc-in: ADC stepped gives the transition levels (over 600 steps, LSB about 10 mV, code 20 missing)', b.b && `steps ${S.steps?.value}, LSB ${S.lsb?.value}, missing ${S.missing?.codes}`);
+  // H1b: the fixture's code width is exactly 10 mV (no gain): the gain error against 0.64 V assumed lies within 4.5 u of 0.
+  ok(b.ok && S.gain?.fs === '0.64' && Number.isFinite(+S.gain.value) && Math.abs(+S.gain.value) < 4.5 * +S.gain.u && Number.isFinite(+S.gain.pct) && /LSB/.test(S.gain.text), 'adc-in: the gain error row shows the gain against 0.64 V full scale, within its uncertainty of 0 (the fixture has no gain)', S.gain && `${S.gain.text}; ${S.gain.pct} % FS; fs ${S.gain.fs}`);
   ok(b.ok && b.b.chart?.kind === 'trans' && b.b.chart.missing === '20' && !(await page.locator('[data-testid=inl-adc-tab-hist]').count()), 'adc-in: a stepped test shows the transition-level chart only, code 20 shaded', JSON.stringify(b.b?.chart ?? {}));
   const sumIn = await page.evaluate((n) => !!document.querySelector(`[data-testid=inl-summary-log][data-name="${n}"]`), 'adc-in');
   ok(!sumIn, 'adc-in: in an ADC mode it is not analysed as a DAC (no DAC summary)');

@@ -35,7 +35,6 @@ export const en = {
   'inl.head.why.ideal': 'Needs the ideal line',
   'inl.head.why.onlyDac': 'Only for DAC sources',
   'inl.head.why.sine': 'Only a sine test gives it',
-  'inl.head.why.notAdc': 'Not computed for an ADC log',
   'inl.head.why.limits': 'Type an INL or DNL limit in the Inspector',
   'inl.head.why.stepped': 'Only a stepped test gives it',
   'inl.head.why.none': 'Not computed for this source',

@@ -35,7 +35,7 @@ export const DAC_FOLDED = ['zero', 'rms', 'runs', 'readings', 'levels', 'cm'] as
  *  the ramp's range); a stepped test's range and steps are folded. */
 export const ADC_HEAD = ['max-dnl', 'max-inl', 'missing'] as const;
 export const ADC_SCALE = ['lsb', 'amplitude', 'range'] as const;
-export const ADC_TAIL = ['offset', 'rms', 'input'] as const;
+export const ADC_TAIL = ['offset', 'gain', 'rms', 'input'] as const;
 export const ADC_FOLDED = ['overdrive', 'range', 'steps', 'beta', 'samples'] as const;
 
 function split<T extends RailTile>(tiles: readonly T[], common: readonly string[], folded: readonly string[]): RailRows<T> {

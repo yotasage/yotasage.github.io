@@ -97,6 +97,26 @@ export async function checkAdc({ build, ok, ownerViews }) {
     ok(zl < 4.5 && zt < 4.5 && JSON.stringify(r.transitions.missing) === '[33]', `stepped: levels ${zl.toFixed(2)} u, lines ${zt.toFixed(2)} u, missing ${r.transitions.missing}`);
     console.log(`  stepped 6 bits: ${r.stepped.steps} steps of ${r.stepped.perStep} readings (${ms.toFixed(1)} ms, tolerance ${(r.stepped.groupTol * 1e6).toFixed(1)} µV); LSB ${(r.transitions.terminal.lsb * 1e3).toFixed(4)} mV; max |INL| ${f4(r.transitions.terminal.maxInl)}; missing [${r.transitions.missing}]; levels within ${zl.toFixed(2)} u, lines within ${zt.toFixed(2)} u of the truth`);
   }
+  // ── H1b (D47, D48): the gain error of a stepped test with a known gain, against the full scale snapped from the data ──
+  for (const [bits, fs, g, seed] of [[6, 0.64, 0.003, 41], [8, 2.5, -0.002, 43], [8, 2.048, 0, 45]]) {
+    const m = 2 ** bits;
+    const t = Y.adcLevels({ bits, seed, dnlSigma: 0.08, bowLsb: 0.3 });
+    const st = Y.steppedAdc(t, { fromLsb: -1, toLsb: m, stepLsb: 0.1, perStep: 30, noiseLsb: 0.3, seed: seed + 1, lsbV: (fs / m) * (1 + g), zeroV: 0.05 });
+    const r = St.analyseStepped(st.input, (i) => st.codes[i], null, S({ mode: 'stepped', bits }));
+    const truth = Y.adcTruth(st.tV);
+    const gain = r.transitions.gain;
+    const name = `stepped ${bits} bits, gain ${g >= 0 ? '+' : '−'}${Math.abs(g * 100)} %`;
+    if (!ok(gain.kind === 'gain' && gain.fullScale === fs && r.transitions.notFound.length === 0, `${name}: ${JSON.stringify(gain)}`)) continue;
+    const zs = [];
+    for (const [line, tl] of [['terminal', truth.terminal], ['bestFit', truth.bestFit]]) {
+      const want = ((m - 2) * (Math.abs(tl.lsb) - fs / m)) / (fs / m);
+      zs.push(`${line} ${gain[line].gainLsb >= 0 ? '+' : '−'}${Math.abs(gain[line].gainLsb).toFixed(4)} ± ${gain[line].gainU.toFixed(4)} LSB (${gain[line].pctFs.toFixed(4)} % FS) against ${want.toFixed(4)}, ${((gain[line].gainLsb - want) / gain[line].gainU).toFixed(2)} u`);
+      ok(Math.abs(gain[line].gainLsb - want) < 4.5 * gain[line].gainU, `${name}, ${line}: ${gain[line].gainLsb} ± ${gain[line].gainU} against ${want}`);
+    }
+    console.log(`  ${name}: full scale ${fs} (from ${gain.fullScaleRaw.toPrecision(6)}); ${zs.join('; ')}`);
+    cases.push({ name, kind: 'stepped', r });
+  }
+  for (const c of cases.filter((x) => x.kind !== 'stepped')) ok(c.r.transitions.gain.kind === 'none' && c.r.transitions.gain.why.key === 'gain-hist', `${c.name}: a histogram gives no gain error`);
   {
     // Timing: 12 bits, 10 M samples of a sine (the histogram and both lines).
     const t = Y.adcLevels({ bits: 12, seed: 21, dnlSigma: 0.05 });
@@ -113,7 +133,7 @@ export async function checkAdc({ build, ok, ownerViews }) {
   else {
     const inPath = join(outDir, 'adc-in.json');
     const outPath = join(outDir, 'adc-out.json');
-    writeFileSync(inPath, JSON.stringify({ cases: cases.map((c) => ({ name: c.name, kind: c.kind, counts: Array.from(c.r.histogram.counts) })) }));
+    writeFileSync(inPath, JSON.stringify({ cases: cases.map((c) => (c.kind === 'stepped' ? { name: c.name, kind: c.kind, t: Array.from(c.r.transitions.t.slice(1)), u: Array.from(c.r.transitions.tU.slice(1)) } : { name: c.name, kind: c.kind, counts: Array.from(c.r.histogram.counts) })) }));
     const r = spawnSync(python, [join(here, 'ref.py'), 'adc', inPath, outPath], { encoding: 'utf8' });
     if (ok(r.status === 0 && existsSync(outPath), `ref.py adc failed: ${r.stderr}`)) {
       const ref = JSON.parse(readFileSync(outPath, 'utf8')).cases;
@@ -121,11 +141,27 @@ export async function checkAdc({ build, ok, ownerViews }) {
       cases.forEach((c, i) => {
         const tr = c.r.transitions;
         const py = ref[i];
-        const parts = [['T', tr.t.slice(1), py.t, 0]];
+        // H1b: the slopes' u everywhere; the gain error of a stepped test (a histogram has none, in both).
+        // A histogram's terminal LSB is fixed by its normalisation (u 0 in both, numpy's a rounding residue under a
+        // square root), so that one u is compared relative to the LSB itself.
+        const slopes = [['terminal', tr.terminal], ['bestFit', tr.bestFit]].flatMap(([line, ts]) => [[`${line} LSB`, [ts.lsb], [py[line].lsb], 0], [`${line} LSB u`, [ts.lsbU], [py[line].lsbU], c.kind !== 'stepped' && line === 'terminal' ? Math.abs(ts.lsb) : 0]]);
+        ok((py.gain === null) === (tr.gain.kind === 'none'), `${c.name}: numpy ${py.gain ? 'has' : 'has no'} gain error, TS ${tr.gain.kind}`);
+        if (c.kind === 'stepped') {
+          const parts = [...slopes];
+          if (py.gain && tr.gain.kind === 'gain') {
+            parts.push(['full scale', [tr.gain.fullScale], [py.gain.fullScale], 0]);
+            for (const line of ['terminal', 'bestFit']) for (const f of ['gainLsb', 'gainU', 'pctFs', 'pctFsU']) parts.push([`${line} ${f}`, [tr.gain[line][f]], [py.gain[line][f]], 0]);
+          }
+          const worst = Math.max(...parts.map(([, a, b, f]) => relDiff(a, b, f)));
+          all = Math.max(all, worst);
+          ok(worst <= 1e-9, `${c.name}: TS and numpy differ by ${worst.toExponential(2)} (${parts.find(([, a, b, f]) => relDiff(a, b, f) === worst)[0]})`);
+          return;
+        }
+        const parts = [['T', tr.t.slice(1), py.t, 0], ...slopes];
         const tMax = Math.max(...py.t.map(Math.abs));
         for (const [line, ts] of [['terminal', tr.terminal], ['bestFit', tr.bestFit]]) {
           const fl = tMax / Math.abs(ts.lsb);
-          parts.push([`${line} INL`, ts.inl.slice(1), py[line].inl, fl], [`${line} DNL`, ts.dnl.slice(1, -1), py[line].dnl, fl], [`${line} INL u`, ts.inlU.slice(1), py[line].inlU, 0], [`${line} LSB`, [ts.lsb], [py[line].lsb], 0]);
+          parts.push([`${line} INL`, ts.inl.slice(1), py[line].inl, fl], [`${line} DNL`, ts.dnl.slice(1, -1), py[line].dnl, fl], [`${line} INL u`, ts.inlU.slice(1), py[line].inlU, 0]);
         }
         if (py.sine) parts.push(['sine', [c.r.histogram.sine.amplitudeLsb, c.r.histogram.sine.centreLsb], [py.sine.amplitude, py.sine.centre], 0]);
         const worst = Math.max(...parts.map(([, a, b, f]) => relDiff(a, b, f)));
@@ -133,7 +169,7 @@ export async function checkAdc({ build, ok, ownerViews }) {
         all = Math.max(all, worst);
         ok(worst <= 1e-9, `${c.name}: TS and numpy differ by ${worst.toExponential(2)} (${at})`);
       });
-      console.log(`  numpy (IEEE 1241 eq. 20 and 27, dense covariance): levels, DNL and INL (relative to the levels), LSB and INL u of ${cases.length} histograms agree within ${all.toExponential(2)} relative`);
+      console.log(`  numpy (IEEE 1241 eq. 20 and 27, dense covariance): levels, DNL and INL (relative to the levels), LSB, LSB u and INL u of ${cases.filter((c) => c.kind !== 'stepped').length} histograms, and LSB, LSB u, full scale and gain error (LSB, % FS, u) of ${cases.filter((c) => c.kind === 'stepped').length} stepped tests agree within ${all.toExponential(2)} relative`);
     }
   }
 

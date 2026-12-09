@@ -11,6 +11,7 @@
  * included), divided by lsb² (the lsb's own uncertainty is second order). The DNL of code k is (T[k + 1] − T[k])/lsb − 1.
  */
 
+import { adcGain } from './gain';
 import type { AdcExtreme, AdcLine, AdcTransitions } from './types';
 
 export type LevelCov =
@@ -68,7 +69,7 @@ function dnlOf(t: Float64Array, cov: LevelCov, lsb: number): { dnl: Float64Array
   return { dnl, dnlU };
 }
 
-function finishLine(kind: AdcLine['kind'], lsb: number, offset: number, t: Float64Array, cov: LevelCov, inl: Float64Array, inlU: Float64Array, codeMin: number): AdcLine {
+function finishLine(kind: AdcLine['kind'], lsb: number, lsbU: number, offset: number, t: Float64Array, cov: LevelCov, inl: Float64Array, inlU: Float64Array, codeMin: number): AdcLine {
   const { dnl, dnlU } = dnlOf(t, cov, lsb);
   let s2 = 0;
   let n = 0;
@@ -76,7 +77,7 @@ function finishLine(kind: AdcLine['kind'], lsb: number, offset: number, t: Float
     s2 += dnl[k] * dnl[k];
     n++;
   }
-  return { kind, lsb, offset, dnl, dnlU, inl, inlU, maxDnl: extreme(dnl, dnlU, codeMin), maxInl: extreme(inl, inlU, codeMin), rmsDnl: n ? Math.sqrt(s2 / n) : NaN };
+  return { kind, lsb, lsbU, offset, dnl, dnlU, inl, inlU, maxDnl: extreme(dnl, dnlU, codeMin), maxInl: extreme(inl, inlU, codeMin), rmsDnl: n ? Math.sqrt(s2 / n) : NaN };
 }
 
 /** The line through the first and last level found (T[1] and T[M − 1] when both are there). */
@@ -90,7 +91,7 @@ export function terminalLine(t: Float64Array, cov: LevelCov, codeMin: number): A
     if (a < 0) a = k;
     b = k;
   }
-  if (a < 0 || b === a) return finishLine('terminal', NaN, NaN, t, cov, inl, inlU, codeMin);
+  if (a < 0 || b === a) return finishLine('terminal', NaN, NaN, NaN, t, cov, inl, inlU, codeMin);
   const lsb = (t[b] - t[a]) / (b - a);
   const offset = t[a] - a * lsb;
   const eaa = covEntry(cov, a, a);
@@ -103,7 +104,9 @@ export function terminalLine(t: Float64Array, cov: LevelCov, codeMin: number): A
     const v = covEntry(cov, k, k) + (1 - w) ** 2 * eaa + w * w * ebb - 2 * (1 - w) * covEntry(cov, k, a) - 2 * w * covEntry(cov, k, b) + 2 * w * (1 - w) * eab;
     inlU[k] = Math.sqrt(Math.max(0, v)) / Math.abs(lsb);
   }
-  return finishLine('terminal', lsb, offset, t, cov, inl, inlU, codeMin);
+  // H1b: Var(lsb) = Var(T_b − T_a)/(b − a)².
+  const lsbU = Math.sqrt(Math.max(0, eaa + ebb - 2 * eab)) / (b - a);
+  return finishLine('terminal', lsb, lsbU, offset, t, cov, inl, inlU, codeMin);
 }
 
 /** The least-squares line T ≈ a + b·k over the levels found (IEEE 1241's independently based line). */
@@ -114,7 +117,7 @@ export function bestFitLine(t: Float64Array, cov: LevelCov, codeMin: number): Ad
   const list: number[] = [];
   for (let k = 1; k < m; k++) if (t[k] === t[k]) list.push(k);
   const n = list.length;
-  if (n < 2) return finishLine('best-fit', NaN, NaN, t, cov, inl, inlU, codeMin);
+  if (n < 2) return finishLine('best-fit', NaN, NaN, NaN, t, cov, inl, inlU, codeMin);
   const idx = Int32Array.from(list);
   // Centred abscissa for a well-conditioned fit: x = k − x̄.
   let xm = 0;
@@ -159,7 +162,7 @@ export function bestFitLine(t: Float64Array, cov: LevelCov, codeMin: number): Ad
     const v = covEntry(cov, k, k) - 2 * cross + c00 + 2 * x * c01 + x * x * c11;
     inlU[k] = Math.sqrt(Math.max(0, v)) / Math.abs(lsb);
   }
-  return finishLine('best-fit', lsb, offset, t, cov, inl, inlU, codeMin);
+  return finishLine('best-fit', lsb, Math.sqrt(Math.max(0, c11)), offset, t, cov, inl, inlU, codeMin);
 }
 
 /** Both lines, the missing codes and the monotonicity of a set of transition levels. */
@@ -179,7 +182,7 @@ export function transitionsResult(t: Float64Array, cov: LevelCov, bits: number, 
   }
   const tU = new Float64Array(m).fill(NaN);
   for (let k = 1; k < m; k++) if (t[k] === t[k]) tU[k] = Math.sqrt(Math.max(0, covEntry(cov, k, k)));
-  return { bits, codeMin, m, unit, t, tU, terminal, bestFit, missing, nonMonotonic, notFound };
+  return { bits, codeMin, m, unit, t, tU, terminal, bestFit, missing, nonMonotonic, notFound, gain: adcGain(m, codeMin, stepped, notFound, terminal, bestFit) };
 }
 
 /** An ADC test the data cannot give (no inner codes, a sine in one code, no paired readings); the core makes it a `no-data` error. */

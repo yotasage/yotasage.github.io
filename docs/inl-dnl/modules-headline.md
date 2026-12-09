@@ -31,7 +31,8 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   words, `sanitize` naming dropped parts, the kept record through prefs.ts on a stand-in `localStorage`, the session
   field: older files byte for byte, round trips, bad parts named), `view.test.ts` (on the owner-like pair, A, B and the
   sine, ramp and stepped ADC tests built with ResultTiles' `summaryTiles` + `missingTile` and adcView's `adcTiles`:
-  every figure's value equals its row's or is "—" with a reason in EN and NB, 16/15/15/10/9/7 computed; folded homes
+  every figure's value equals its row's or is "—" with a reason in EN and NB, 16/15/15/10/9/8 computed (H1b: the stepped
+  test's gain error; a histogram's gain row gives its own reason); folded homes
   and the pick; % FS and V parts; the presets on every source; each limit flips exactly at its value; INL/DNL agree
   with the verdict; Δ equals the rows' `data-value` difference).
 
@@ -53,5 +54,9 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
 - [components/Inl/ResultTiles.tsx](../../components/Inl/ResultTiles.tsx): `data-value` on lsb, zero, offset, rms,
   readings, levels and cm; `data-pct` on offset and gain; offset's `data-code`; the verdict's `data-checked`; the
   pick's `data-code`.
+- H1b (D47, D48): `FIGS.gain` is homed on ADC logs (row `gain`, units LSB and % FS) and **ADC static** has six tiles;
+  adcView.ts `gainTile` makes the ADC row (`data-value`, `data-u`, `data-pct`, `data-pct-u`, `data-fs`; "–" with
+  `data-why` and the reason as its sub-line, which `tileView` gives as the tile's reason); railRows.ts `ADC_TAIL` puts
+  it after the offset.
 - [components/Inl/logLook.ts](../../components/Inl/logLook.ts): `logName`, `logColour`, `shownPair` moved out of
   LogsPanel.tsx (which re-exports them), so adcView.ts and resultSources.ts load in Node without the panel's styles.

@@ -46,8 +46,10 @@ export interface AdcExtreme {
 /** DNL and INL on one line through the transition levels (IEEE 1241 eq. 37–45). */
 export interface AdcLine {
   kind: 'terminal' | 'best-fit';
-  /** The line T(k) = offset + k·lsb in the levels' unit. */
+  /** The line T(k) = offset + k·lsb in the levels' unit; lsbU the slope's standard uncertainty from the levels'
+   *  covariance (H1b: the terminal line's Var(T_b − T_a)/(b − a)², the best fit's slope variance). */
   lsb: number;
+  lsbU: number;
   offset: number;
   /** Per code (index), NaN at the end codes and where a level is missing; in LSB of `lsb`. */
   dnl: Float64Array;
@@ -78,7 +80,28 @@ export interface AdcTransitions {
   nonMonotonic: number[] | null;
   /** Transitions the data do not reach (stepped input outside them). */
   notFound: number[];
+  /** H1b (D47, D48): the gain error on both lines, or why there is none. */
+  gain: AdcGain;
 }
+
+/** One line's gain error (D48): its span T[1] … T[M − 1] against the ideal M − 2 code widths, in LSB of the ideal
+ *  width and in % of the full scale M·Q, with the standard uncertainties from the line's slope. */
+export interface AdcGainLine {
+  lsb: number;
+  lsbU: number;
+  gainLsb: number;
+  gainU: number;
+  pctFs: number;
+  pctFsU: number;
+}
+
+/** The gain error of a stepped test against the full scale assumed from the data (M × the terminal LSB snapped to a
+ *  common value within 0.5 %, as D25 assumes a DAC's), or why there is none: `gain-hist` (a histogram's levels are
+ *  scaled by its end transitions), `gain-ends` (the input does not reach both end transitions), `gain-fs` (no common
+ *  full scale within 0.5 %). */
+export type AdcGain =
+  | { kind: 'gain'; fullScale: number; fullScaleRaw: number; q: number; terminal: AdcGainLine; bestFit: AdcGainLine }
+  | { kind: 'none'; why: AdcReason<'gain-hist' | 'gain-ends' | 'gain-fs'> };
 
 export interface AdcSine {
   /** In LSB: the amplitude A, the centre C on the code scale and its offset from mid-scale (M − 1)/2. */

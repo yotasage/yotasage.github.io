@@ -155,8 +155,9 @@ test('every figure on every source: the row\'s value text exactly, or "—" with
       }
     }
   }
-  // notes-H0.md §1: 16 figures on the pair, 15 on one log (no common mode), 10, 9 and 7 on the sine, ramp and stepped tests.
-  assert.deepEqual(counts, { pair: 16, A: 15, B: 15, sine: 10, ramp: 9, stepped: 7 });
+  // notes-H0.md §1: 16 figures on the pair, 15 on one log (no common mode), 10, 9 and 8 on the sine, ramp and stepped
+  // tests (H1b: a stepped test's gain error; a histogram's gain row says why it has none).
+  assert.deepEqual(counts, { pair: 16, A: 15, B: 15, sine: 10, ramp: 9, stepped: 8 });
 });
 
 test('the reasons a figure is "—" name what is missing', async () => {
@@ -165,7 +166,8 @@ test('the reasons a figure is "—" name what is missing', async () => {
   const why = (src: string, fig: FigId) => tileView(T, by[src], { fig }).reason;
   assert.equal(why('A', 'cm'), 'Only for a P/N pair');
   assert.equal(why('sine', 'mono'), 'Only for DAC sources');
-  assert.equal(why('sine', 'gain'), 'Not computed for an ADC log');
+  assert.equal(why('sine', 'gain'), 'A histogram scales its levels by its end transitions, so it cannot see a gain error; a stepped test can');
+  assert.equal(tileView(words('nb'), all.find(([n]) => n === 'ramp')![2], { fig: 'gain' }).reason, 'Et histogram skalerer nivåene etter endeovergangene sine, så det kan ikke se en forsterkningsfeil; en trinnvis test kan');
   assert.equal(why('ramp', 'offset'), 'Only a sine test gives it');
   assert.equal(why('sine', 'lsb'), 'Only a stepped test gives it');
   assert.equal(why('stepped', 'samples'), 'Only for a histogram test');
@@ -221,6 +223,14 @@ test('units: % FS and V are the parts of the row\'s sub-line that name them, the
   assert.equal(v.unit, 'lsb');
   assert.equal(v.value, rowOf(sine, 'offset')!.value);
   assert.deepEqual(unitsOf('offset', 'adc'), ['lsb']);
+  // H1b: a stepped test's gain error in LSB and in % FS, the part of its row's sub-line and its data-pct.
+  const stepped = (await sources()).find(([n]) => n === 'stepped')![1];
+  const row = rowOf(stepped, 'gain')!;
+  const g = tileView(T, stepped, { fig: 'gain', unit: 'pctfs' });
+  assert.deepEqual(unitsOf('gain', 'adc'), ['lsb', 'pctfs']);
+  assert.equal(g.value, row.sub!.split(' · ')[0]);
+  assert.equal(g.number, Number(row.data!.pct));
+  assert.equal(tileView(T, stepped, { fig: 'gain' }).number, Number(row.data!.value));
 });
 
 test('the value split: the leading number large, the rest as it is, words whole', () => {
@@ -232,7 +242,7 @@ test('the value split: the leading number large, the rest as it is, words whole'
   assert.deepEqual(splitValue('Pass'), { big: 'Pass', rest: '' });
 });
 
-test('presets resolve on every source kind: DAC static\'s monotonic and gain are "—" on an ADC log, ADC static\'s offset on a ramp', async () => {
+test('presets resolve on every source kind: DAC static\'s monotonic is "—" on an ADC log and gain on a histogram; ADC static has six tiles',async () => {
   for (const [name, rows] of await sources()) {
     for (const p of PRESET_IDS) {
       const doc: HeadDoc = { v: 1, tiles: PRESETS[p].map((fig) => ({ fig })) };
@@ -240,8 +250,8 @@ test('presets resolve on every source kind: DAC static\'s monotonic and gain are
       assert.equal(views.length, PRESETS[p].length);
       const dashes = views.filter((v) => v.value === null).map((v) => v.fig);
       const want: Record<string, Record<string, FigId[]>> = {
-        dac: { pair: [], A: [], B: [], sine: ['mono', 'gain'], ramp: ['mono', 'offset', 'gain'], stepped: ['mono', 'offset', 'gain'] },
-        adc: { pair: [], A: [], B: [], sine: [], ramp: ['offset'], stepped: ['offset'] },
+        dac: { pair: [], A: [], B: [], sine: ['mono', 'gain'], ramp: ['mono', 'offset', 'gain'], stepped: ['mono', 'offset'] },
+        adc: { pair: [], A: [], B: [], sine: ['gain'], ramp: ['offset', 'gain'], stepped: ['offset'] },
         production: { pair: [], A: [], B: [], sine: ['limits', 'mono'], ramp: ['limits', 'mono'], stepped: ['limits', 'mono'] },
       };
       assert.deepEqual(dashes, want[p][name], `${p} on ${name}`);

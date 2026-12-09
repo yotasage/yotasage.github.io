@@ -24,12 +24,12 @@ test('a DAC source without limits, ideal line or resolution keeps the order of w
   assert.equal(r.pick, null);
 });
 
-test('an ADC log: the scale is LSB when stepped, the amplitude for a sine, the range for a ramp', () => {
-  const stepped = adcRows(['max-dnl', 'max-inl', 'missing', 'range', 'steps', 'lsb', 'rms'].map((k) => tile(k)));
-  assert.deepEqual(keys(stepped.common), ['max-dnl', 'max-inl', 'missing', 'lsb', 'rms']);
+test('an ADC log: the scale is LSB when stepped, the amplitude for a sine, the range for a ramp; the gain error after the offset', () => {
+  const stepped = adcRows(['max-dnl', 'max-inl', 'missing', 'range', 'steps', 'lsb', 'gain', 'rms'].map((k) => tile(k)));
+  assert.deepEqual(keys(stepped.common), ['max-dnl', 'max-inl', 'missing', 'lsb', 'gain', 'rms']);
   assert.deepEqual(keys(stepped.folded), ['range', 'steps']);
-  const sine = adcRows(['input', 'max-dnl', 'max-inl', 'missing', 'amplitude', 'offset', 'overdrive', 'rms', 'beta', 'samples'].map((k) => tile(k)));
-  assert.deepEqual(keys(sine.common), ['max-dnl', 'max-inl', 'missing', 'amplitude', 'offset', 'rms', 'input']);
+  const sine = adcRows(['input', 'max-dnl', 'max-inl', 'missing', 'amplitude', 'offset', 'overdrive', 'gain', 'rms', 'beta', 'samples'].map((k) => tile(k)));
+  assert.deepEqual(keys(sine.common), ['max-dnl', 'max-inl', 'missing', 'amplitude', 'offset', 'gain', 'rms', 'input']);
   assert.deepEqual(keys(sine.folded), ['overdrive', 'beta', 'samples']);
   const ramp = adcRows(['input', 'max-dnl', 'max-inl', 'missing', 'range', 'overdrive', 'rms', 'beta', 'samples'].map((k) => tile(k)));
   assert.deepEqual(keys(ramp.common), ['max-dnl', 'max-inl', 'missing', 'range', 'rms', 'input']);

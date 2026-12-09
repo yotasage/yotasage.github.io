@@ -22,11 +22,12 @@ const doc = (figs: readonly string[], more: Partial<HeadDoc> = {}): HeadDoc => (
 
 test('the three presets hold exactly D41\'s figures and presetOf names them; an edit gives Custom, an edit back the preset', () => {
   assert.deepEqual(PRESETS.dac, ['inl', 'dnl', 'mono', 'missing', 'offset', 'gain']);
-  assert.deepEqual(PRESETS.adc, ['dnl', 'inl', 'missing', 'rms', 'offset']);
+  // D47 (H1b): ADC static gains the gain error as its sixth tile.
+  assert.deepEqual(PRESETS.adc, ['dnl', 'inl', 'missing', 'rms', 'offset', 'gain']);
   assert.deepEqual(PRESETS.production, ['limits', 'inl', 'dnl', 'missing', 'mono']);
   assert.equal(FIG_IDS.length, 23);
   assert.equal(FIG_IDS.filter((f) => FIGS[f].dac).length, 16);
-  assert.equal(FIG_IDS.filter((f) => FIGS[f].adc).length, 13);
+  assert.equal(FIG_IDS.filter((f) => FIGS[f].adc).length, 14);
   for (const p of ['dac', 'adc', 'production'] as const) assert.equal(presetOf(doc(PRESETS[p]).tiles), p);
   assert.equal(presetOf(DEFAULT_HEAD.tiles), 'dac');
   let d = editHead(DEFAULT_HEAD, { kind: 'remove', fig: 'offset' });
@@ -195,7 +196,7 @@ test('the session\'s headline: written only when not plain DAC static, older fil
   const b = parseSession(JSON.stringify(bad));
   assert.ok(b.ok);
   assert.deepEqual(b.value.headline, doc(PRESETS.adc));
-  assert.deepEqual(b.dropped, ['headline.tiles[5]', 'headline.reference']);
+  assert.deepEqual(b.dropped, [`headline.tiles[${PRESETS.adc.length}]`, 'headline.reference']);
   bad.headline = { v: 3 };
   const c = parseSession(JSON.stringify(bad));
   assert.ok(c.ok);

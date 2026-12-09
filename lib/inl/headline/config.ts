@@ -39,7 +39,7 @@ export const FIGS: Readonly<Record<FigId, Fig>> = {
   missing: f('missing', 'missing', N, N, 'hi', true),
   mono: f('mono', null, [], [], 'mono', false),
   offset: f('offset', 'offset', ['lsb', 'pctfs', 'v'], L, 'lohi', true),
-  gain: f('gain', null, ['lsb', 'pctfs'], [], 'lohi', true),
+  gain: f('gain', 'gain', ['lsb', 'pctfs'], ['lsb', 'pctfs'], 'lohi', true),
   limits: f('limits', null, [], [], 'own', false),
   lsb: f('lsb', 'lsb', V, V, 'lohi', true),
   resolution: f('resolution', null, ['bits'], [], 'lo', true),
@@ -93,7 +93,7 @@ export type PresetId = (typeof PRESET_IDS)[number];
 /** D41: figures only, never units or limits. */
 export const PRESETS: Readonly<Record<PresetId, readonly FigId[]>> = {
   dac: ['inl', 'dnl', 'mono', 'missing', 'offset', 'gain'],
-  adc: ['dnl', 'inl', 'missing', 'rms', 'offset'],
+  adc: ['dnl', 'inl', 'missing', 'rms', 'offset', 'gain'],
   production: ['limits', 'inl', 'dnl', 'missing', 'mono'],
 };
 export const DEFAULT_HEAD: HeadDoc = Object.freeze({ v: 1, tiles: Object.freeze(PRESETS.dac.map((fig) => Object.freeze({ fig }))) });

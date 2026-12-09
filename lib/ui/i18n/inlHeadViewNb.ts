@@ -35,7 +35,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.why.ideal': 'Trenger den ideelle linjen',
   'inl.head.why.onlyDac': 'Bare for DAC-kilder',
   'inl.head.why.sine': 'Bare en sinustest gir den',
-  'inl.head.why.notAdc': 'Ikke beregnet for en ADC-logg',
   'inl.head.why.limits': 'Skriv en INL- eller DNL-grense i Inspektør',
   'inl.head.why.stepped': 'Bare en trinnvis test gir den',
   'inl.head.why.none': 'Ikke beregnet for denne kilden',

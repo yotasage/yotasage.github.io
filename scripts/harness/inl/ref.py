@@ -423,8 +423,56 @@ def drift_main(inp, outp):
     json.dump({"fits": [drift_fit(tb) for tb in data["tables"]]}, open(outp, "w", encoding="utf-8"))
 
 
+COMMON_FS = [1, 1.024, 1.2, 1.25, 1.5, 1.8, 2, 2.048, 2.4, 2.5, 3, 3.3, 3.6, 4, 4.096, 4.5, 5, 6, 6.25, 6.4, 8, 8.192]
+
+
+def snap_fs(raw):
+    """D25: the nearest common full scale (× 10^e) within 0.5 %, else None."""
+    e = math.floor(math.log10(raw))
+    best = min((float(f"{b * 10.0 ** x:.12g}") for x in (e - 1, e, e + 1) for b in COMMON_FS), key=lambda v: abs(v - raw))
+    return best if abs(best - raw) / raw <= 0.005 else None
+
+
+def slope_u(R, cov_t):
+    """The standard uncertainty of the slope row R (a linear map of the levels) from the dense covariance."""
+    return float(math.sqrt(max(0.0, R @ cov_t @ R)))
+
+
+def adc_gain(m, lines, stepped):
+    """H1b (D48): (M − 2)(|b| − Q)/Q LSB and 100 × that / M % FS against Q = FS/M, FS = M × |terminal LSB| snapped."""
+    if not stepped:
+        return None
+    fs = snap_fs(m * abs(lines["terminal"]["lsb"]))
+    if fs is None:
+        return None
+    q = fs / m
+    out = {"fullScale": fs, "q": q}
+    for name in ("terminal", "bestFit"):
+        g = (m - 2) * (abs(lines[name]["lsb"]) - q) / q
+        u = (m - 2) * lines[name]["lsbU"] / q
+        out[name] = {"gainLsb": g, "gainU": u, "pctFs": 100 * g / m, "pctFsU": 100 * u / m}
+    return out
+
+
+def adc_stepped_case(c):
+    """H1b: a stepped test's levels (independent u per level, all found) → both lines' LSB, its u and the gain."""
+    t = np.asarray(c["t"], dtype=float)
+    u = np.asarray(c["u"], dtype=float)
+    m = len(t) + 1
+    k = np.arange(1, m).astype(float)
+    cov_t = np.diag(u * u)
+    r_t = np.zeros(len(t))
+    r_t[0], r_t[-1] = -1 / (m - 2), 1 / (m - 2)
+    X = np.column_stack([np.ones(len(t)), k])
+    r_b = (np.linalg.inv(X.T @ X) @ X.T)[1]
+    lines = {"terminal": {"lsb": float(r_t @ t), "lsbU": slope_u(r_t, cov_t)}, "bestFit": {"lsb": float(r_b @ t), "lsbU": slope_u(r_b, cov_t)}}
+    return {"name": c["name"], **lines, "gain": adc_gain(m, lines, True)}
+
+
 def adc_case(c):
     """L11a: IEEE 1241 eq. 20 (ramp) or 27 (sine) from the counts, both lines, INL uncertainty from the dense covariance."""
+    if c["kind"] == "stepped":
+        return adc_stepped_case(c)
     h = np.asarray(c["counts"], dtype=float)
     m = len(h)
     s = h.sum()
@@ -471,6 +519,12 @@ def adc_case(c):
         dnl = np.diff(t) / lsb - 1  # codes 1 … M − 2
         u = np.sqrt(np.maximum(0, np.diag(R @ cov_t @ R.T))) / abs(lsb)
         out[name] = {"lsb": float(lsb), "inl": inl.tolist(), "dnl": dnl.tolist(), "inlU": u.tolist()}
+    # H1b: the slopes' uncertainties (the terminal's (T[M − 1] − T[1])/(M − 2), the least-squares slope row).
+    r_term = np.zeros(n)
+    r_term[0], r_term[-1] = -1 / (m - 2), 1 / (m - 2)
+    out["terminal"]["lsbU"] = slope_u(r_term, cov_t)
+    out["bestFit"]["lsbU"] = slope_u((np.linalg.inv(X.T @ X) @ X.T)[1], cov_t)
+    out["gain"] = adc_gain(m, out, False)
     return out
 
 
