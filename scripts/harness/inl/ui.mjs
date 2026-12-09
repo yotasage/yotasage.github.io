@@ -14,7 +14,8 @@
 // width with seven tiles, a limit and a reference, and BL449 (a reference dropped when its source goes away).
 // V6d: area bjs (check-bjs.mjs) measures B-JS on the build just made (not with a base URL); area parts (ui-parts.mjs)
 // the parts loaded on first use and their waits.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|headhome|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// P1: area contrast (ui-contrast.mjs) the toggles' and the headline's contrast in three themes, with the table.
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the 30 screenshots' contact sheets out/v6b-sheet-<n>.png.
 
@@ -46,6 +47,7 @@ import { areaShots } from './ui-shots.mjs';
 import { areaParts } from './ui-parts.mjs';
 import { areaHeadline } from './ui-headline.mjs';
 import { areaHeadHome } from './ui-headhome.mjs';
+import { areaContrast } from './ui-contrast.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -393,6 +395,8 @@ try {
   if (!onlyArea || onlyArea === 'headline') await areaHeadline(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // H3: the one-home rule over every preset and source kind in EN and NB, D42 at every width, BL449.
   if (!onlyArea || onlyArea === 'headhome') await areaHeadHome(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  // P1 (D50): the toggles' and the headline's contrast in Light, Dark and High Contrast, with the table.
+  if (!onlyArea || onlyArea === 'contrast') await areaContrast(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'studio') await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'settings') await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });

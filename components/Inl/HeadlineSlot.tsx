@@ -24,6 +24,7 @@ import type { InlSession } from './useInlSession';
 import { IconPanelTop } from './InlIcons';
 import h from '../../styles/InlHeadline.module.css';
 import tb from '../../styles/PlotterToolbar.module.css';
+import sh from '../../styles/InlShell.module.css';
 
 // @ts-expect-error TS2835: Turbopack resolves our own files without the extension (CLAUDE.md, "tsconfig uses module node16").
 export const HEAD = part('head', () => import('./HeadlineStrip') as Promise<typeof HeadlineStripModule>);
@@ -59,7 +60,7 @@ export function HeadToggle({ doc }: { doc: HeadDoc }) {
   const { t } = useI18n();
   const shown = !doc.collapsed;
   return (
-    <button type="button" className={`${tb.btn} ${shown ? tb.on : ''}`} onClick={() => setHeadFlags({ collapsed: shown })} aria-pressed={shown} aria-label={t('inl.head.toggle')} title={t('inl.head.toggleTip')} data-testid="inl-headline-toggle">
+    <button type="button" className={`${tb.btn} ${sh.toggle}`} onClick={() => setHeadFlags({ collapsed: shown })} aria-pressed={shown} aria-label={t('inl.head.toggle')} title={t('inl.head.toggleTip')} data-testid="inl-headline-toggle">
       <IconPanelTop />
     </button>
   );

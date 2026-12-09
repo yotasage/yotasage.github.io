@@ -167,6 +167,11 @@ button.tile:focus-visible {
   color: var(--pl-bad);
 }
 
+/* P1 (D50): in Light a step darker (4.8 → about 6:1) for margin; Dark and High Contrast keep --pl-bad. */
+:global(html[data-ds-theme='light']) .tile[data-state='fail'] .big {
+  color: color-mix(in srgb, var(--pl-bad) 85%, var(--pl-ink));
+}
+
 /* Pass and fail in words before the limit (not colour alone), readable on the tile in every theme. */
 .verdict {
   font-weight: 600;

@@ -425,10 +425,10 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
         <HeadToggle doc={headline} />
         {!phone && (
           <>
-            <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
+            <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
               <IconPanelLeft />
             </button>
-            <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
+            <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
               <IconPanelRight />
             </button>
           </>

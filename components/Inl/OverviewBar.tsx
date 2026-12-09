@@ -10,6 +10,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { ownTime } from '../../lib/inl/overview';
 import { IconMaximize, IconMinimize, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
+import sh from '../../styles/InlShell.module.css';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, parseClock } from './format';
 import type { DragMode } from './Overview';
@@ -128,7 +129,7 @@ export default function OverviewBar({ x, metas, mode, onMode, fullscreen, onFull
         <span className={s.spacer} />
         <button
           type="button"
-          className={`${tb.btn} ${fullscreen ? tb.on : ''}`}
+          className={`${tb.btn} ${sh.toggle}`}
           onClick={() => onFullscreen(!fullscreen)}
           aria-pressed={fullscreen}
           aria-label={fullscreen ? t('inl.ov.exitFullscreen') : t('inl.ov.fullscreen')}

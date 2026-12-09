@@ -110,8 +110,9 @@
   background: var(--pl-well-hover);
 }
 
+/* P1 (D50): the chosen tab's border in the accent, so it is told from the others at ≥ 3:1, not by its hue alone. */
 .chartTab[aria-selected='true'] {
-  border-color: var(--pl-line);
+  border-color: var(--pl-accent);
   background: var(--pl-panel-raised);
   color: var(--pl-accent);
   font-weight: 600;
@@ -753,9 +754,10 @@
   background: var(--pl-well-hover);
 }
 
+/* P1 (D50): checked as a pressed toggle (InlShell's .toggle): the accent on its tint with an accent border. */
 .viewBtn[aria-checked='true'] {
-  border-color: var(--pl-line);
-  background: var(--pl-panel-raised);
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
   color: var(--pl-accent);
 }
 
