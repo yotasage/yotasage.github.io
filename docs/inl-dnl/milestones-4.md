@@ -152,7 +152,16 @@ Default preset giving today's files exactly; `components/Inl/figureRegistry.ts` 
 the Default's PDF, SVG and PNG equal today's byte for byte; every kind at IEEE one column is looked at on a contact
 sheet and what overlaps is fixed or put in the backlog; `npm test`, typecheck, check:repo and `npm run check` pass.
 
-### P6c The export dialog (page; about 140k tokens; D54)
+### P6c-1 Room under B-JS for the dialog (page; about 70k tokens; D56)
+Split from P6c by the coordinator (2026-12-09): B-JS is 117.5 of 120 kB and P6c's target is ≤ 116.8 kB, so the room
+comes first in a step of its own. Candidates (notes-P5b.md "For P6–P7"): P5a's `restyle`/`lineMarkers` and the legend's
+look drawing loaded only when a chart has a look set (a chart with no look draws the same list without them, P5a's
+goldens), and the Export menu's items as a lazy part that P6c-2 then extends.
+**Done when** B-JS ≤ 116.3 kB (area `bjs`, each chunk listed); the 29 chart goldens unchanged with and without looks;
+areas `plotlooks`, `exports`, `report`, `parts` and `bjs` pass, with `?inlSlowParts=1500` showing the wait where a
+part now loads; the whole `npm run ui` passes.
+
+### P6c-2 The export dialog (page; about 140k tokens; D54)
 `components/Inl/FigureExport.tsx` (lazy part `figExport`): "Figure for publication…" from each chart's export button
 (`inl-chart-export`, `inl-adc-export`) and Export ▾'s figures; the plotter's `ExportSetupFields` (with its words'
 register module) and setup shared through `loadSetup`/`saveSetup`; a preview that is the PNG's drawing at 96 DPI ×
