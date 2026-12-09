@@ -255,7 +255,11 @@ into `main` locally (`b2d0858` → `4f313904`), so **`fft` merges second** again
 next. INL imports unchanged and must be told before any change: `lib/plotter/exportPresets.ts`,
 `components/Plotter/ExportSetupFields.tsx`, `lib/plotter/escape.ts`, the fonts, `lib/plotter/scene/` list, canvas, svg,
 pdf, and `lib/plotter/interaction.ts` (`resolveBoxZoomRect`, test only). INL uses neither `displayPlot.ts`, `lib/dsp/`,
-`ItemTextEditor.tsx` nor `annotationItems`. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
+`ItemTextEditor.tsx` nor `annotationItems`. **Added 2026-12-09 (`-77`):** INL also imports types only from
+`lib/plotter/types.ts`: `MarkerShape`, `LineStyle`, `PlotAnnotation`, `TraceInfo`; ask first if one of them changes
+shape. U8c's shared field is agreed as `leaderDash?: boolean` on `PlotMarker` and `SceneMarker` (absent = today's look;
+not "moved", since the plotter dashes a moved leader, the reverse of D42); INL uses neither type, displayOverlay.ts,
+tikz.ts nor scene/matplotlib.ts. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
 automatic and solid once dragged (INL flips its annotate.ts in P7).
 
 **The owner's standing words today:** fix the backlog items they name as they come; "You may start an additional agent
