@@ -52,7 +52,7 @@ Each step of the [plan](plan.md) with its state. Details and each step's "Done w
 | U6b-2b | The NB screenshot matrix looked through, the Theory's window table at 390 px, BL310 (page) | **Done** ([notes-U6b-2b.md](notes-U6b-2b.md)): area `layout` probes every state of the matrix in NB and EN at 390, 1024 and 1440 (78 shots) for clipped text, cut ellipses, overlapping siblings and sideways page scroll, three exceptions allowed by name; the status line's hint shortened, the Theory's window table stacked below 600 px with wrapping column names above, the Compare show column's header words (BL310); check 461 PASS, ui 373 PASS (1 FAIL in the whole run, hover's legend place after a reload, passing alone), B-JS 250.8 kB. **U6 done.** |
 | U7 | The Theory as a tab in the title bar, "Analyzer · Theory", in place of the drawer (page; owner's D40) | **Done** ([notes-U7.md](notes-U7.md)): the site's PillTabs centred in the title bar (in the phone's top bar below 768 px), the Theory a full-width view over the analyzer, which stays laid out, hidden and inert (no worker message, no plot render on the way back, its keys off); the "i", the tab, `#theory` and `#fft-theory-m-<id>` in, the Analyzer tab, Escape and Back out with the focus restored; the address and the session keep the tab only while it shows; the drawer, its Full width and × gone. The phone's bars, the worker-lost notice and the Theory view load on first use to keep B-JS at 251.2 kB. Area `theory` rewritten (12 checks); check 461 PASS, ui 378 PASS 0 FAIL. |
 | U7b | BL312 (the SFDR tile's long value), BL313 (the Shape legend over the coherent-gain note at 390), BL315 (the Theory's `main`) (page; owner, 2026-12-09) | **Done** ([notes-U7b.md](notes-U7b.md)): SFDR's value "> 126.94 dBc" with the words in the sub-line (row and tile), a desk strip that would scroll goes tight (values a step smaller, ⋮ in the corner) so six tiles fit 1024; the legend's first place clear of the reference-line notes; the Theory's view the page's `main`; with the coordinator's two: the chosen Analyzer · Theory tab's accent border (1.12 → 3:1+ in Light) and Next.js's popstate held for hash-only entries (a citation, the Analyzer tab and Back lost `#theory`). check 461 PASS, 1 XFAIL; ui 383 PASS, 0 FAIL; B-JS 251.3 kB |
-| | **Checkpoint 2: consistent and smooth** (benchmark again) | |
+| | **Checkpoint 2: consistent and smooth** (benchmark again) | **Reached** (2026-12-09, [notes-CP2.md](notes-CP2.md)): see the paragraph under this table |
 | X1 | Start screen, drop anywhere, Ctrl+O and Ctrl+V, recent files, examples with thumbnails, errors with a fix | Not started |
 | X2 | Keys and palette from one table, a settings link that reproduces the analysis, automatic choices as chips | Not started |
 | E1 | Exports through the plotter's scene: SVG, PDF with embedded fonts, PNG, TikZ, matplotlib, parity matrix; one Export dialog with preview and publication presets; the conditions caption | Not started |
@@ -70,4 +70,13 @@ within 0.06 dB of that limit). A tone 1e-4 cycles off an integer, which read 74.
 0.2 dB. A tone's peak reads its level in dBFS with every window (A-LEVEL, 12 windows), the plotter's spectrum agrees
 with this tool to the digit, and every format the plotter reads opens here too. The benchmark's T1 (a 16-bit ADC,
 SNR −1.41 dB off in S2b) is next measured at Checkpoint 2.
+
+**Checkpoint 2 (for the owner): the benchmark again.** On the four benchmark tasks the tool now needs fewer actions
+than any alternative that does the whole task (T1 11 against 15 for HSDC Pro, T2 7 against 14 for the scope). Its own
+work also beats the Python script's whole run on T1, T2 and T4: 0.99 s against 2.04 s, 1.72 against 1.99 and 0.63
+against 1.71 (MATLAB takes 12 to 31 s). T2 was lost in S2b, but a band change no longer redoes the Welch.
+T1's SNR, SINAD and ENOB, wrong in S2b, are now right within 0.06 dB. Two things are still not right. T1's PDF is
+10 × 7.5 in with no size setting, not a 3.5 in IEEE column; that is step E1. T2's spur level reads 0.81 dB low on the
+Welch spectrum (BL320), with a false "coherent" in its cycles row (BL321). The budgets pass, apart from opening a
+40 MB WAV, at 1.7–1.8 s against 1.5 s on a busy machine (1.29 s quiet at U5c, step X1).
 

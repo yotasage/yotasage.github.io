@@ -10,12 +10,12 @@
 import { basename } from 'node:path';
 import { SHELL } from '../ui-lib.mjs';
 
-/** Init script: window.__fftSig() is the analysis shown (the shell's data and the Figures of Merit text). A small
+/** Init script: window.__fftSig() is the analysis shown (the shell's data and the Results rail's text, U4). A small
  *  analysis runs on the page and its busy flag never reaches the DOM, so a change is seen by this signature. */
 export const BENCH_INIT = [() => {
   window.__fftSig = () => {
     const d = document.querySelector('[data-testid=fft-shell]');
-    const t = document.querySelector('section[aria-label="Figures of Merit"] tbody');
+    const t = document.querySelector('[data-testid=fft-results-list]');
     return d ? JSON.stringify({ ...d.dataset, analysing: '' }) + (t?.innerText ?? '') : '';
   };
 }, undefined];
@@ -91,14 +91,14 @@ export async function openFile(s, file, label = `open ${basename(file)}`) {
   return s.analysed(label, () => fc.setFiles(file), { active: stem });
 }
 
-/** The Figures of Merit table as the page shows it: { label: { value, more } } (value: the first line). */
-export const meritTable = (page) => page.evaluate(() => {
-  const sec = document.querySelector('section[aria-label="Figures of Merit"]');
+/** The Results rail (U4: every metric's one row) as the page shows it: { metricId: { label, value, more } } (value: the
+ *  row's value with its unit, more: its sub-line). Ids as M-SNR, M-SNDR, M-ENOB, M-SFDR, M-THD, M-FUND, M-NF, M-NINT. */
+export const resultsRail = (page) => page.evaluate(() => {
   const out = {};
-  for (const tr of sec?.querySelectorAll('tbody tr') ?? []) {
-    const k = tr.querySelector('strong')?.textContent.trim();
-    const lines = (tr.querySelector('td:nth-child(2)')?.innerText ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-    if (k) out[k] = { value: lines[0] ?? '', more: lines.slice(1).join(' · ') };
+  const txt = (e) => (e?.innerText ?? '').replace(/\s+/g, ' ').trim();
+  for (const r of document.querySelectorAll('[data-testid=fft-results-list] [data-testid=fft-result-row]')) {
+    const l = r.querySelector('[data-part=label]');
+    out[r.dataset.metric] = { label: txt(l).slice(0, txt(l).length - txt(l?.querySelector('[data-part=info]')).length).trim(), value: txt(r.querySelector('[data-part=value]')), more: txt(r.querySelector('[data-part=sub]')) };
   }
   return out;
 });

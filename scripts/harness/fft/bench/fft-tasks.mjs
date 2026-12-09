@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROUTE, SHELL } from '../ui-lib.mjs';
-import { BENCH_INIT, clickCounted, meritTable, newSession, num, openFile, typeField } from './session.mjs';
+import { BENCH_INIT, clickCounted, newSession, resultsRail, num, openFile, typeField } from './session.mjs';
 
 const VIEW = { width: 1440, height: 900 };
 
@@ -22,9 +22,11 @@ async function fftPage(ctx, base) {
   await page.waitForFunction((sel) => document.querySelector(sel)?.dataset.analysing === '0', SHELL, { timeout: 60_000 });
   return page;
 }
-const row = (t, label) => t[label] ?? Object.entries(t).find(([k]) => k.startsWith(label))?.[1] ?? { value: '', more: '' };
+const row = (t, id) => t[id] ?? { label: '', value: '', more: '' };
+const shownRow = (t, id) => `${row(t, id).value}${row(t, id).more ? ` (${row(t, id).more})` : ''}`;
 
-/** T1: the 16-bit codes CSV; fs, full scale and bits typed; SNR, SINAD, ENOB, SFDR, THD read; the spectrum as PDF. */
+/** T1: the 16-bit codes CSV; fs, full scale and bits typed; SNR, SINAD, ENOB, SFDR, THD read in the Results rail;
+ *  the spectrum as PDF from the toolbar's Export menu (U1c-2b: Export ▾, Vector PDF). */
 export async function fftT1(browser, base, fx, outDir) {
   const ctx = await context(browser);
   const t0 = performance.now();
@@ -35,32 +37,33 @@ export async function fftT1(browser, base, fx, outDir) {
     await s.analysed('fs', () => typeField(s, '#fft-fs', 10000000, 'Sample rate'));
     await s.analysed('full scale', () => typeField(s, '#fft-fs-scale', 65536, 'Full scale'));
     await s.analysed('bits', () => typeField(s, '#fft-bits', 16, 'Bits'));
-    const t = await meritTable(page);
+    const t = await resultsRail(page);
     const shell = await page.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
-    // The figure: the plot's Vector PDF (the Spectrum tab is the one open).
-    const pdfBtn = page.getByRole('button', { name: 'Vector PDF', exact: true });
+    // The figure: Export ▾ in the toolbar, then Vector PDF (the Spectrum view is the one open).
+    await clickCounted(s, page.locator('[data-testid=fft-export-menu]'), 'Export ▾');
     const dl = page.waitForEvent('download', { timeout: 30_000 });
     const t1 = performance.now();
-    await clickCounted(s, pdfBtn, 'Vector PDF');
+    await clickCounted(s, page.locator('[data-testid=fft-export-pdf]'), 'Vector PDF');
     const d = await dl;
     s.work.push({ label: 'PDF', ms: performance.now() - t1 });
     mkdirSync(outDir, { recursive: true });
     const pdf = join(outDir, 't1-fft.pdf');
     await d.saveAs(pdf);
+    const ids = ['M-SNR', 'M-SNDR', 'M-ENOB', 'M-SFDR', 'M-THD'];
     return {
       s, wallMs: performance.now() - t0, pdf, shell,
       read: {
-        snr: num(row(t, 'SNR').value), sinad: num(row(t, 'SNDR / SINAD').value), enob: num(row(t, 'ENOB').value),
-        sfdr: num(row(t, 'SFDR').value), thd: num(row(t, 'THD (').value),
+        snr: num(row(t, 'M-SNR').value), sinad: num(row(t, 'M-SNDR').value), enob: num(row(t, 'M-ENOB').value),
+        sfdr: num(row(t, 'M-SFDR').value), thd: num(row(t, 'M-THD').value),
       },
-      shown: Object.fromEntries(['SNR', 'SNDR / SINAD', 'ENOB', 'SFDR', 'THD ('].map((k) => [k, `${row(t, k).value}${row(t, k).more ? ` (${row(t, k).more})` : ''}`])),
-      thdLabel: Object.keys(t).find((k) => k.startsWith('THD (')) ?? '',
+      shown: Object.fromEntries(ids.map((k) => [row(t, k).label || k, shownRow(t, k)])),
+      thdLabel: row(t, 'M-THD').label,
     };
   } finally { await ctx.close(); }
 }
 
-/** T2: the 10 M-sample WAV (Welch by default); the spur read from the full band; band 10 Hz–100 kHz typed; ASD and
- *  integrated noise read. */
+/** T2: the 10 M-sample WAV (Welch by default); the spur read from the full band (the Fundamental row, its level in
+ *  dBV on the sub-line); band 10 Hz–100 kHz typed; ASD (the Mean floor / NSD row's sub-line) and integrated noise read. */
 export async function fftT2(browser, base, fx) {
   const ctx = await context(browser);
   const t0 = performance.now();
@@ -68,23 +71,22 @@ export async function fftT2(browser, base, fx) {
     const page = await fftPage(ctx, base);
     const s = newSession(page);
     await openFile(s, fx.file);
-    const full = await meritTable(page);
+    const full = await resultsRail(page);
     const shell = await page.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
     await s.analysed('band f1', () => typeField(s, '#fft-band-lo', 10, 'Band f1'));
     await s.analysed('band f2', () => typeField(s, '#fft-band-hi', 100000, 'Band f2'));
-    const t = await meritTable(page);
-    const fund = row(full, 'Fundamental');
-    const asdText = /ASD:\s*([^·]+)/.exec(row(t, 'Mean floor').more)?.[1]?.trim() ?? '';
-    // The level is shown as dBFS (a WAV's full scale is ±1) and V peak: the peak, as V rms, gives dBV.
-    const vpk = /([\d.]+\s*[µmnk]?)Vpk/.exec(fund.more)?.[1] ?? '';
+    const t = await resultsRail(page);
+    const fund = row(full, 'M-FUND');
+    const asdText = /ASD:\s*([^·]+)/.exec(row(t, 'M-NF').more)?.[1]?.trim() ?? '';
+    const dbvText = /([-−]?[\d.]+)\s*dBV\b/.exec(fund.more)?.[0] ?? '';
     return {
       s, wallMs: performance.now() - t0, shell,
-      texts: { spurHz: fund.value, spurDbv: vpk ? `${vpk}Vpk` : '', asd: asdText, vint: row(t, 'Integrated noise').value },
+      texts: { spurHz: fund.value, spurDbv: dbvText, asd: asdText, vint: row(t, 'M-NINT').value },
       read: {
-        spurHz: num(fund.value, true), spurDbv: vpk ? 20 * Math.log10(num(vpk, true) / Math.SQRT2) : null,
-        asd: num(asdText, true), vint: num(row(t, 'Integrated noise').value, true),
+        spurHz: num(fund.value, true), spurDbv: dbvText ? num(dbvText) : null,
+        asd: num(asdText, true), vint: num(row(t, 'M-NINT').value, true),
       },
-      shown: { Fundamental: `${fund.value} (${fund.more})`, 'ASD (band)': asdText, 'Integrated noise (band)': `${row(t, 'Integrated noise').value} (${row(t, 'Integrated noise').more})`, estimator: `${shell.estimator}, N ${shell.n}, df ${Number(shell.df).toPrecision(4)} Hz` },
+      shown: { Fundamental: shownRow(full, 'M-FUND'), 'ASD (band)': asdText, 'Integrated noise (band)': shownRow(t, 'M-NINT'), estimator: `${shell.estimator}, N ${shell.n}, df ${Number(shell.df).toPrecision(4)} Hz` },
     };
   } finally { await ctx.close(); }
 }
@@ -111,21 +113,21 @@ export async function fftT3(browser, base, fx) {
     await s.analysed(`apply M = ${best.m}, N = ${best.n}`, () => clickCounted(s, page.locator(`[data-testid=fft-coh-table] tbody tr[data-m="${best.m}"]`), `the row M = ${best.m}`), { n: String(best.n) });
     await clickCounted(s, page.locator('[data-testid=fft-coh-done]'), 'Done');
     await page.waitForSelector('[data-testid=fft-coherent]', { state: 'detached', timeout: 10_000 });
-    const coh = await meritTable(page);
+    const coh = await resultsRail(page);
     const cohShell = await page.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
     await s.analysed('N = 2^20 (non-coherent)', () => typeField(s, '#fft-n', 1048576, 'N'), { n: '1048576' });
-    const nc = await meritTable(page);
+    const nc = await resultsRail(page);
     const ncShell = await page.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
     return {
       s, wallMs: performance.now() - t0,
       read: {
-        m: best.m, n: best.n, cycles: num(row(coh, 'Cycles').value), coherent: row(coh, 'Cycles').value,
-        snrCoh: num(row(coh, 'SNR').value), snrNc: num(row(nc, 'SNR').value), cyclesNc: num(row(nc, 'Cycles').value),
+        m: best.m, n: best.n, cycles: num(row(coh, 'M-CYCLES').value), coherent: row(coh, 'M-CYCLES').value,
+        snrCoh: num(row(coh, 'M-SNR').value), snrNc: num(row(nc, 'M-SNR').value), cyclesNc: num(row(nc, 'M-CYCLES').value),
       },
       shown: {
         opened: `${opened.estimator}, N ${opened.n}`, fit: f0Shown.replace(/\s+/g, ' ').slice(0, 120),
-        coherent: `${cohShell.estimator} N ${cohShell.n} ${cohShell.window}: cycles ${row(coh, 'Cycles').value} ${row(coh, 'Cycles').more}, SNR ${row(coh, 'SNR').value}`,
-        nonCoherent: `${ncShell.estimator} N ${ncShell.n} ${ncShell.window}: cycles ${row(nc, 'Cycles').value}, SNR ${row(nc, 'SNR').value}`,
+        coherent: `${cohShell.estimator} N ${cohShell.n} ${cohShell.window}: cycles ${shownRow(coh, 'M-CYCLES')}, SNR ${row(coh, 'M-SNR').value}`,
+        nonCoherent: `${ncShell.estimator} N ${ncShell.n} ${ncShell.window}: cycles ${shownRow(nc, 'M-CYCLES')}, SNR ${row(nc, 'M-SNR').value}`,
       },
     };
   } finally { await ctx.close(); }
