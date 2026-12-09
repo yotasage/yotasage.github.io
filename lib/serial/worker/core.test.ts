@@ -101,6 +101,59 @@ test('core: one batch until the ack, then everything since (rows of the newest l
   await until('disposed', () => posts.some((p) => p.type === 'reply' && p.req === 2));
 });
 
+test('core: DTR, RTS and a break on a silent source each reach the page in a batch at once (D124)', { timeout: 30_000 }, async () => {
+  const posts: WorkerEvent[] = [];
+  const core = new SerialCore({
+    post: (m) => {
+      posts.push(m);
+      // the page acks every batch as soon as it has it
+      if (m.type === 'batch') queueMicrotask(() => core.handle({ type: 'ack', seq: m.seq }));
+    },
+    serial: null,
+    local: false,
+  });
+  cleanups.push(() => core.handle({ type: 'dispose', req: 99 }));
+  core.handle({ type: 'init', journal: false });
+  await until('ready', () => posts.some((p) => p.type === 'ready'));
+  const lab = () => posts.flatMap((p) => (p.type === 'batch' ? p.sources.filter((x) => x.id === 'lab') : []));
+  const replied = (req: number) => posts.some((p) => p.type === 'reply' && p.req === req);
+  core.handle({ type: 'open', req: 1, id: 'lab', spec: { kind: 'device', device: 'lab-board' } });
+  await until('open', () => replied(1));
+  await until('help text', () => lab().some((b) => b.end > 0));
+  assert.equal(lab().at(-1)!.counters.dtr, true);
+
+  // DTR off: the lab board writes nothing more, yet the page hears DTR off at once
+  let n = lab().length;
+  const t0 = Date.now();
+  core.handle({ type: 'signals', req: 2, id: 'lab', dtr: false });
+  await until('DTR off in a batch', () => lab().slice(n).some((b) => b.counters.dtr === false), 500);
+  const dtrMs = Date.now() - t0;
+  assert.ok(dtrMs < 500, `${dtrMs} ms`);
+  await until('reply', () => replied(2));
+  await sleep(1300);
+  const end = lab().at(-1)!.end;
+  n = lab().length;
+  await sleep(1200);
+  assert.equal(lab().length, n, 'the source is silent: no batch without a change');
+  assert.equal(lab().at(-1)!.end, end);
+
+  // RTS off on the silent source
+  core.handle({ type: 'signals', req: 3, id: 'lab', rts: false });
+  await until('RTS off in a batch', () => lab().slice(n).some((b) => b.counters.rts === false && b.counters.dtr === false), 500);
+  await until('reply', () => replied(3));
+
+  // a break of 200 ms: on, then off, each in a batch, with no new data
+  n = lab().length;
+  core.handle({ type: 'break', req: 4, id: 'lab', ms: 200 });
+  await until('break on in a batch', () => lab().slice(n).some((b) => b.counters.brk === true), 150);
+  await until('break done', () => replied(4), 1000);
+  await until('break off in a batch', () => lab().at(-1)!.counters.brk === false, 200);
+  assert.equal(lab().at(-1)!.end, end, 'no new line');
+
+  core.handle({ type: 'dispose', req: 5 });
+  await until('disposed', () => replied(5));
+});
+
 test('client: the fire hose for 1.2 s arrives whole, find and values follow it', { timeout: 30_000 }, async () => {
   const made = { n: 0 };
   const c = await opened(SerialClient.open({ spawn: () => fakeWorker(made), loadCore: noCore, journal: false }));

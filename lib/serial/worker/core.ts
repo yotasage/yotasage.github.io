@@ -234,9 +234,16 @@ export class SerialCore {
       case 'rescan':
         void this.live(cmd.id).rescan().then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
         return;
-      case 'break':
-        void this.live(cmd.id).sendBreak(cmd.ms ?? 250).then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
+      case 'break': {
+        // D124: break on and break off each ride the next batch (counters.brk), even on a silent source.
+        const s = this.src(cmd.id);
+        const done = () => this.touchKept(s);
+        void this.live(cmd.id)
+          .sendBreak(cmd.ms ?? 250, done)
+          .finally(done)
+          .then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
         return;
+      }
       case 'clearQueue':
         this.sources.get(cmd.id)?.source?.clearQueue();
         return;
@@ -262,7 +269,11 @@ export class SerialCore {
       case 'signals': {
         const s = this.src(cmd.id);
         if (!s.source) throw new Error('The source is not open.');
-        void s.source.signals(cmd).then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
+        // D124: the new DTR/RTS state rides the next batch, even on a silent source (the lab board stops with DTR off).
+        void s.source
+          .signals(cmd)
+          .finally(() => this.touchKept(s))
+          .then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
         return;
       }
       case 'options':
@@ -634,6 +645,11 @@ export class SerialCore {
   private touch(s: Src): void {
     this.dirty.add(s);
     this.schedule();
+  }
+
+  /** touch, unless the source was removed meanwhile (a signal or break that ended after the close). */
+  private touchKept(s: Src): void {
+    if (this.sources.get(s.id) === s) this.touch(s);
   }
 
   private schedule(): void {

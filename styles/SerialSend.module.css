@@ -259,7 +259,6 @@
 .icon,
 .x,
 .link,
-.sig,
 .primary,
 .danger,
 .suggest,
@@ -292,7 +291,6 @@
 .icon:hover:not(:disabled),
 .x:hover:not(:disabled),
 .link:hover:not(:disabled),
-.sig:hover:not(:disabled),
 .suggest:hover,
 .macro:hover:not(:disabled),
 .macroAdd:hover:not(:disabled) {
@@ -349,7 +347,6 @@
 
 .tog:disabled,
 .icon:disabled,
-.sig:disabled,
 .primary:disabled,
 .macro:disabled,
 .macroAdd:disabled,
@@ -362,7 +359,6 @@
 .icon:focus-visible,
 .x:focus-visible,
 .link:focus-visible,
-.sig:focus-visible,
 .primary:focus-visible,
 .danger:focus-visible,
 .suggest:focus-visible,
@@ -377,33 +373,6 @@
   width: 1px;
   margin: 2px 0;
   background: var(--pl-line);
-}
-
-/* ---- Signals ---- */
-.signals {
-  display: inline-flex;
-  gap: var(--pl-space-1);
-}
-
-.sig {
-  border-color: var(--pl-line);
-  font-family: var(--pl-mono);
-}
-
-.led {
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--pl-ink-3);
-  border-radius: 50%;
-}
-
-.sigOn {
-  color: var(--pl-ink);
-}
-
-.sigOn .led {
-  border-color: var(--pl-good);
-  background: var(--pl-good);
 }
 
 .chip {

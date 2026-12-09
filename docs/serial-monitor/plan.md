@@ -138,7 +138,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S5p | Logic for the page steps (send escapes, keys, history, macros, colour rules, tiles, session file, link, undo) | Done 2026-12-09 |
 | S5a2 | Page: the Ports panel and its Inspector section, RX/TX activity lights, 1200-baud confirmation, area connect, screenshots at 390 px | **Done** 2026-12-09 ([notes-S5a2.md](notes-S5a2.md)) |
 | S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | **Done** 2026-12-09 ([notes-S5b.md](notes-S5b.md)); the filter's first rows on 1 M lines were made newest-first in S4d |
-| S5c | Page: the terminal's selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo | — |
+| S5c0 | Signals reach the page at once (D124), D118’s "as set" gone, DTR/RTS/Break only in the Inspector (D123), filters from a paused view’s top line | **Done** 2026-12-09 ([notes-S5c0.md](notes-S5c0.md)) |
+| S5c | Page: the terminal’s selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo; split by the coordinator into S5c1 (selection), S5c2 (loggers panel, editor, Log this value, Record) and S5c3 (values strip and tiles, values offer, keep awake, leave warning) | S5c1, S5c2 running |
 | S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | — |
 | S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | — |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |

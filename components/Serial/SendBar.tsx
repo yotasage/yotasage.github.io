@@ -1,7 +1,8 @@
 // The send bar (S5b, ux.md "Send bar", D100–D102, D125, D126): a field read with escapes (a bad one marked in place
 // and nothing sent), Enter with the line end, Ctrl+Enter without, Up/Down through the port's history and Ctrl+R to
 // search it, the line end (Auto follows what the device sends), Escapes and Echo, "Type in terminal" (keys go to the
-// device; Ctrl+] or the button leaves, as Escape belongs to the device), DTR, RTS and Break, and the port's pacing.
+// device; Ctrl+] or the button leaves, as Escape belongs to the device) and the port's pacing. DTR, RTS and Break
+// live in the port Inspector's Signals section only (D123).
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { encodeSend, type EscapeError } from '../../lib/serial/page/escapes';
 import { historyFor, HISTORY_KEY, HistoryWalk, readHistories, writeHistories, type Histories } from '../../lib/serial/page/history';
@@ -11,7 +12,6 @@ import css from '../../styles/SerialSend.module.css';
 import type { Reading } from './useReading';
 
 const ENDS: readonly SendEnd[] = ['auto', 'none', 'cr', 'lf', 'crlf'];
-const MIN_BREAK_MS = 250;
 
 function loadHistories(): Histories {
   try {
@@ -35,24 +35,16 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
   const [text, setText] = useState('');
   const [bad, setBad] = useState<EscapeError | null>(null);
   const [search, setSearch] = useState<{ query: string; index: number; draft: string } | null>(null);
-  const [signals, setSignals] = useState<{ dtr: boolean; rts: boolean; brk: boolean }>({ dtr: true, rts: true, brk: false });
   const field = useRef<HTMLInputElement | null>(null);
   const back = useRef<HTMLDivElement | null>(null);
   const walk = useRef<HistoryWalk | null>(null);
   const all = useRef<Histories | null>(null);
-  const brk = useRef({ down: 0, on: false });
   const key = rd.macroKey ?? '';
 
   const hist = useCallback(() => {
     if (!all.current) all.current = loadHistories();
     return historyFor(all.current, key || 'none');
   }, [key]);
-
-  // The output signals as the source last reported them (a click changes them at once, then the worker confirms).
-  const c0 = rd.mirror?.counters;
-  useEffect(() => {
-    if (c0) setSignals({ dtr: c0.dtr, rts: c0.rts, brk: c0.brk });
-  }, [active, c0]);
 
   useEffect(() => {
     rd.sendFocus.current = () => field.current?.focus();
@@ -192,33 +184,6 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
     }
   };
 
-  const setSignal = (k: 'dtr' | 'rts', on: boolean) => {
-    const c = clientRef.current;
-    if (!c || !active) return;
-    setSignals((x) => ({ ...x, [k]: on }));
-    c.setSignals(active, { [k]: on }).catch((err: unknown) => {
-      setSignals((x) => ({ ...x, [k]: !on }));
-      say(t('serialSend.sigFailed', { message: err instanceof Error ? err.message : String(err) }), 'error');
-    });
-  };
-  const breakDown = () => {
-    const c = clientRef.current;
-    if (!c || !active) return;
-    brk.current = { down: performance.now(), on: true };
-    setSignals((x) => ({ ...x, brk: true }));
-    void c.setSignals(active, { brk: true }).catch(() => undefined);
-  };
-  const breakUp = () => {
-    if (!brk.current.on) return;
-    brk.current.on = false;
-    const left = Math.max(0, MIN_BREAK_MS - (performance.now() - brk.current.down));
-    const id = active;
-    window.setTimeout(() => {
-      setSignals((x) => ({ ...x, brk: false }));
-      if (id) void clientRef.current?.setSignals(id, { brk: false }).catch(() => undefined);
-    }, left);
-  };
-
   const pacing = (rd.entry as { pacing?: { char: number; line: number } } | null)?.pacing;
   const endLabel = (e: SendEnd) => (e === 'auto' ? t('serialSend.end.auto', { end: t(`serialSend.end.${rd.autoEnd}`) }) : t(`serialSend.end.${e}`));
   const backdrop = useMemo(() => (bad ? [text.slice(0, bad.at), text.slice(bad.at, bad.end), text.slice(bad.end)] : null), [bad, text]);
@@ -300,24 +265,6 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
         <button type="button" className={`${css.tog} ${rd.typing ? css.onStrong : ''}`} aria-pressed={rd.typing} disabled={!active} title={t('serialSend.typeTitle')} onClick={toggleTyping} data-testid="serial-type">
           {t('serialSend.type')}
         </button>
-        <span className={css.sep} aria-hidden="true" />
-        <div className={css.signals} role="group" aria-label={t('serialSend.signals')}>
-          {(['dtr', 'rts'] as const).map((k) => (
-            <button key={k} type="button" className={`${css.sig} ${signals[k] ? css.sigOn : ''}`} aria-pressed={signals[k]} disabled={disabled}
-              title={t(`serialSend.${k}Title`, { state: t(signals[k] ? 'serial.on' : 'serial.off') })} onClick={() => setSignal(k, !signals[k])} data-testid={`serial-sig-${k}`}>
-              <span className={css.led} aria-hidden="true" />
-              {k.toUpperCase()}
-            </button>
-          ))}
-          <button type="button" className={`${css.sig} ${signals.brk ? css.sigOn : ''}`} disabled={disabled} title={t('serialSend.breakTitle')}
-            onPointerDown={breakDown} onPointerUp={breakUp} onPointerLeave={breakUp} onPointerCancel={breakUp}
-            onClick={(e) => {
-              if (e.detail === 0 && active) void clientRef.current?.sendBreak(active, MIN_BREAK_MS).catch(() => undefined);
-            }}
-            data-testid="serial-sig-break">
-            {t('serialSend.break')}
-          </button>
-        </div>
         {pacing && (pacing.char > 0 || pacing.line > 0) && (
           <span className={css.chip} title={t('serialSend.pacingTitle')} data-testid="serial-send-pacing">
             {t('serialSend.pacing', { c: pacing.char, l: pacing.line })}

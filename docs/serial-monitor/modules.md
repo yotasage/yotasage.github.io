@@ -180,7 +180,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 ## lib/serial/worker/ — the worker (S4b)
 
 - [protocol.ts](../../lib/serial/worker/protocol.ts) (12 kB): `Command`, `WorkerEvent`, `Batch`, `SourceBatch`, `Rows`, `SourceSpec`, `SourceCounters`, `LoggerInfo`, `ValueInfo`, `StorageEvent`, `QueryUpdate`, `WorkerStats`, `ReopenKind`, `WORKER_MARKER`, `TAIL_ROWS`, `FRAME_MS` (D60–D63).
-- [core.ts](../../lib/serial/worker/core.ts) (25 kB): `SerialCore` (`handle`; sources, LoggerSet, journal, disk copy, batches with backpressure, stats).
+- [core.ts](../../lib/serial/worker/core.ts) (25 kB): `SerialCore` (`handle`; sources, LoggerSet, journal, disk copy, batches with backpressure, stats); marks a source dirty after `signals` and during and after `break` (D124, D137, `touchKept`).
 - [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.
 - [queries.ts](../../lib/serial/worker/queries.ts) (5 kB): `Queries` (find and filter in slices, list deltas, `nearest`).
@@ -229,7 +229,8 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   [ui-lib.mjs](../../scripts/harness/serial/ui-lib.mjs) (site, areas, frames, shots),
   [ui-start.mjs](../../scripts/harness/serial/ui-start.mjs), [ui-terminal.mjs](../../scripts/harness/serial/ui-terminal.mjs).
 - S5a2, the Ports panel: `usePorts.ts`, `PortsPanel.tsx` (rewritten), `PortInspector.tsx` (with the 1200-baud dialog), `styles/SerialPorts.module.css`, `lib/ui/i18n/serialPorts.ts`; harness `ui-connect.mjs` (area `connect`).
-- S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, signals, D125, D126); `MacroRow.tsx` (macros, editor, repeat, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group, colour rules editor, bookmarks); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
+- S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, editor, repeat, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group, colour rules editor, bookmarks); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
+- S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

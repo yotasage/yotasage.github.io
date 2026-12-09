@@ -283,7 +283,7 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
         {isPort && profile && (
           <Section id="signals" title={t('serial.port.sec.signals')} closed={closed.includes('signals')} onToggle={toggle}>
             {(['dtr', 'rts'] as const).map((k) => {
-              const on = ports.outs[entry.id]?.[k] ?? !!counters?.[k];
+              const on = !!counters?.[k];
               return (
                 <Field key={k} label={t(`serial.port.${k}`)} group>
                   <button type="button" className={pp.toggle} aria-pressed={on} disabled={!isOpen} onClick={() => ports.setOut(entry.id, { [k]: !on })} data-testid={`serial-insp-${k}`}>

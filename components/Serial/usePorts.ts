@@ -141,9 +141,6 @@ export function usePorts(d: PortsDeps) {
   const needsGrantRef = useRef(needsGrant);
   needsGrantRef.current = needsGrant;
   const [touch, setTouch] = useState<{ id: string; name: string } | null>(null);
-  /** DTR and RTS as last set (D118): the worker sends counters only with new data, and a device may fall silent
-   * when DTR drops, so the page keeps what it set until the port opens again. */
-  const [outs, setOuts] = useState<Record<string, { dtr?: boolean; rts?: boolean }>>({});
   const [opened, setOpened] = useState<Record<string, Opened>>({});
   const openedRef = useRef(opened);
   openedRef.current = opened;
@@ -325,12 +322,12 @@ export function usePorts(d: PortsDeps) {
     D.clientRef.current?.choose(id, i).catch((err: unknown) => D.say(D.t('serial.port.chooseErr', { message: err instanceof Error ? err.message : String(err) }), 'error'));
   }, []);
 
+  /** Sets DTR or RTS; the Inspector shows the state the worker reports with the next batch (D124). */
   const setOut = useCallback((id: string, s: { dtr?: boolean; rts?: boolean }) => {
     const D = deps.current;
-    void D.clientRef.current?.setSignals(id, s).then(
-      () => setOuts((m) => ({ ...m, [id]: { ...m[id], ...s } })),
-      (err: unknown) => D.say(D.t('serial.err.open', { name: entry(id)?.name ?? id, message: err instanceof Error ? err.message : String(err) }), 'error'),
-    );
+    D.clientRef.current
+      ?.setSignals(id, s)
+      .catch((err: unknown) => D.say(D.t('serial.err.open', { name: entry(id)?.name ?? id, message: err instanceof Error ? err.message : String(err) }), 'error'));
   }, []);
 
   const sendBreak = useCallback((id: string) => {
@@ -339,11 +336,7 @@ export function usePorts(d: PortsDeps) {
 
   /** Listens for the client's state and signal events; call once when the client exists. */
   const attach = useCallback((c: SerialClient) => {
-    c.on('state', (id, st) => {
-      setFull((m) => ({ ...m, [id]: st }));
-      // A (re)open sets DTR and RTS from the profile again.
-      if (st.kind === 'opening' || st.kind === 'waiting') setOuts((m) => (m[id] ? { ...m, [id]: {} } : m));
-    });
+    c.on('state', (id, st) => setFull((m) => ({ ...m, [id]: st })));
     c.on('events', (id, evs) => {
       for (const ev of evs) if (ev.type === 'signals') setSignals((m) => ({ ...m, [id]: ev.signals }));
     });
@@ -478,7 +471,6 @@ export function usePorts(d: PortsDeps) {
     list,
     full,
     signals,
-    outs,
     needsGrant,
     touch,
     connect,

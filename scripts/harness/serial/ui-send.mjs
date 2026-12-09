@@ -192,20 +192,39 @@ export async function runSend(browser, base, bundle) {
       `echo typed → ${r.ok ? 'typed' : 'nothing'}; after Escape ${stillOn}, after Ctrl+] ${off}; a key then goes to ${focusedField}`);
     await page.fill('[data-testid=serial-send-field]', '');
 
-    // Signals: DTR off and on as the worker reports them; a break.
-    const sig = () => page.evaluate((i) => {
-      const c = window.__serial.client.mirrors.get(i).counters;
-      return c ? { dtr: c.dtr, rts: c.rts } : null;
-    }, ID);
-    // (a silent device sends no batch, so a command brings the counters)
-    await page.click('[data-testid=serial-sig-dtr]');
-    await sendText(page, 'ping');
-    const dtrOff = await waitFor(page, async () => (await sig())?.dtr === false, 2000);
-    await page.click('[data-testid=serial-sig-dtr]');
-    await sendText(page, 'ping');
-    const dtrOn = await waitFor(page, async () => (await sig())?.dtr === true, 2000);
-    await page.click('[data-testid=serial-sig-break]');
-    record(G, 'DTR off and on; Break', !!dtrOff && !!dtrOn, `counters dtr ${dtrOff ? 'false' : '?'} → ${dtrOn ? 'true' : '?'}`);
+    // D123: DTR, RTS and Break are in the port Inspector only (checked in ui-connect.mjs, with D124).
+    const sigs = await page.locator('[data-testid=serial-send] [data-testid^=serial-sig-]').count();
+    record(G, 'the send bar has no signal buttons (D123)', sigs === 0, `${sigs} signal buttons`);
+    // The send row stays tidy without them: every control inside the bar, none overlapping, at 1440 and 390 px.
+    const tidy = () => page.evaluate(() => {
+      const bar = document.querySelector('[data-testid=serial-send]').getBoundingClientRect();
+      const row = document.querySelector('[data-testid=serial-send-field]').closest('div[class]').parentElement;
+      const els = [...row.children].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 0);
+      let bad = 0;
+      for (let i = 0; i < els.length; i++) {
+        const r = els[i];
+        if (r.left < bar.left - 0.5 || r.right > bar.right + 0.5) bad++;
+        for (let j = i + 1; j < els.length; j++) {
+          const q = els[j];
+          if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 0.5 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 0.5) bad++;
+        }
+      }
+      let lines = 0, bottom = -Infinity;
+      for (const r of [...els].sort((x, y) => x.top - y.top)) {
+        if (r.top >= bottom - 0.5) lines++;
+        bottom = Math.max(r.top >= bottom - 0.5 ? r.bottom : bottom, r.bottom);
+      }
+      return { n: els.length, bad, lines, h: Math.round(row.getBoundingClientRect().height) };
+    });
+    const wide = await tidy();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const narrow = await tidy();
+    await shot(page, 'send-390-light');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(200);
+    record(G, 'the send row is tidy at 1440 and 390 px', wide.bad === 0 && narrow.bad === 0 && wide.lines === 1 && narrow.lines <= 3,
+      `1440: ${wide.n} controls on ${wide.lines} line, ${wide.h} px; 390: ${narrow.lines} lines, ${narrow.h} px; ${wide.bad + narrow.bad} out of place`);
 
     // The console as a fake port: a macro "send on connect" reaches the device at the next connect.
     await page.evaluate((s) => globalThis.__fakeSerial.choose(s), CONSOLE_SLOT);

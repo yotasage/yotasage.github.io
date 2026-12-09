@@ -159,6 +159,7 @@ export async function runConnect(browser, base, bundle) {
     const fr = await waitFor(page, async () => ((await text(page, '[data-testid=serial-insp-count-framing]')) === '1' ? true : null), 4000);
     const inputs = await text(page, '[data-testid=serial-insp-inputs]');
     const dis = await page.evaluate(() => document.querySelector('[data-testid=serial-insp-dtr]')?.disabled);
+    const t0 = Date.now();
     await page.click('[data-testid=serial-insp-dtr]');
     const trace = [];
     const dtrOff = await waitFor(page, async () => {
@@ -168,9 +169,42 @@ export async function runConnect(browser, base, bundle) {
       const err = await page.locator('[data-testid=serial-status-message][data-kind=error]').count();
       return pressed === 'false' && i.state === 'open' && err === 0;
     }, 4000, 200);
+    const dtrMs = Date.now() - t0;
     const why = dtrOff ? '' : `disabled ${dis}, trace ${trace.join(' ')}`;
+    record(G, 'a framing error is counted; inputs "not reported"; DTR switches off', !!fr && /not reported/.test(inputs) && !!dtrOff, `framing ${fr ? 1 : 0}, inputs "${inputs.replace(/^Inputs/, '')}", DTR off ${!!dtrOff} in ${dtrMs} ms ${why}`);
+
+    // D124: the lab board writes nothing while DTR is off, yet RTS and a break reach the Inspector at once, and DTR on
+    // brings the help text back. (Before D124 the worker sent counters only with new data.)
+    const endOf = () => page.evaluate((i) => window.__serial.client.mirrors.get(i).end, A);
+    const pressed = (k) => page.getAttribute(`[data-testid=serial-insp-${k}]`, 'aria-pressed');
+    await page.waitForTimeout(1300);
+    const e0 = await endOf();
+    const t1 = Date.now();
+    await page.click('[data-testid=serial-insp-rts]');
+    const rtsOff = await waitFor(page, async () => (await pressed('rts')) === 'false' && (await info(page, A))?.counters?.rts === false, 2000, 10);
+    const rtsMs = Date.now() - t1;
+    await page.evaluate((i) => {
+      const seen = (window.__brkSeen = []);
+      const m = window.__serial.client.mirrors.get(i);
+      const t = performance.now();
+      const loop = () => {
+        const b = !!m.counters?.brk;
+        if (seen.length === 0 ? b : seen[seen.length - 1].b !== b) seen.push({ b, ms: Math.round(performance.now() - t) });
+        if (performance.now() - t < 1500) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }, A);
+    await page.click('[data-testid=serial-insp-break]');
+    await page.waitForTimeout(1000);
+    const brk = await page.evaluate(() => window.__brkSeen);
+    const e1 = await endOf();
+    const brkOk = brk.length >= 2 && brk[0].b && brk[0].ms < 500 && !brk[1].b && brk[1].ms < 900;
+    await page.click('[data-testid=serial-insp-rts]');
     await page.click('[data-testid=serial-insp-dtr]');
-    record(G, 'a framing error is counted; inputs "not reported"; DTR switches off and on', !!fr && /not reported/.test(inputs) && !!dtrOff, `framing ${fr ? 1 : 0}, inputs "${inputs.replace(/^Inputs/, '')}", DTR off ${!!dtrOff} ${why}`);
+    const dtrOn = await waitFor(page, async () => (await pressed('dtr')) === 'true' && (await pressed('rts')) === 'true' && (await endOf()) > e1, 3000, 20);
+    record(G, 'D124: with DTR off the board is silent, yet RTS off shows within 0.5 s and a break on and off; DTR on brings data back',
+      !!rtsOff && rtsMs < 500 && brkOk && e1 === e0 && !!dtrOn,
+      `RTS off shown in ${rtsMs} ms; break ${brk.map((x) => `${x.b ? 'on' : 'off'}@${x.ms}`).join(' ') || 'never seen'}; lines ${e0} → ${e1} while silent; DTR on ${dtrOn ? 'brings lines' : 'no data'}`);
 
     // 5. D16: unplug → waiting → replug reopens with a reconnect counted.
     await page.evaluate(() => window.__fakeSerial.unplug(0));

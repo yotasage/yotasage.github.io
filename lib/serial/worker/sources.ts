@@ -25,7 +25,8 @@ export interface Source {
   choose(i: number): Promise<void>;
   /** D16: look for the device again after the page's Reconnect. */
   rescan(): Promise<void>;
-  sendBreak(ms: number): Promise<void>;
+  /** Holds break for `ms`; `onSet` runs once break is on. */
+  sendBreak(ms: number, onSet?: () => void): Promise<void>;
   clearQueue(): void;
   close(): Promise<void>;
   /** Fills the port's share of the counters. */
@@ -102,8 +103,9 @@ export class DeviceSource implements Source {
 
   async rescan(): Promise<void> {}
 
-  async sendBreak(ms: number): Promise<void> {
+  async sendBreak(ms: number, onSet?: () => void): Promise<void> {
     await this.signals({ brk: true });
+    onSet?.();
     await new Promise((r) => setTimeout(r, ms));
     if (this.dev) await this.signals({ brk: false });
   }
@@ -207,9 +209,9 @@ export class PortSource implements Source {
     if (this.link) await this.link.rescan();
   }
 
-  async sendBreak(ms: number): Promise<void> {
+  async sendBreak(ms: number, onSet?: () => void): Promise<void> {
     if (!this.link) throw new Error('The port is not open.');
-    await this.link.sendBreak(ms);
+    await this.link.sendBreak(ms, onSet);
   }
 
   clearQueue(): void {

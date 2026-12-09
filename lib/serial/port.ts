@@ -545,9 +545,10 @@ export class SerialLink {
     if (s.brk !== undefined) this.out.brk = s.brk;
   }
 
-  /** Holds break for `ms`. */
-  async sendBreak(ms = 250): Promise<void> {
+  /** Holds break for `ms`; `onSet` runs once break is on (D124: the worker reports it at once). */
+  async sendBreak(ms = 250, onSet?: () => void): Promise<void> {
     await this.setSignals({ brk: true });
+    onSet?.();
     await waitUntil(performance.now() + ms);
     if (this._state.kind === 'open') await this.setSignals({ brk: false });
   }

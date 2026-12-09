@@ -335,7 +335,10 @@ export function useReading(d: ReadingDeps) {
           qs.push({ query: queryOf(f), mode: f.mode });
         }
         if (!qs.length) continue;
-        filters.current.set(id, { key, h: c.filter(id, qs), t0: now(), doneMs: -1, wait: waits.begin({ kind: 'filter' }) });
+        // D135: a paused view's filter scans out from the line at its top, so its first rows are where the eye is.
+        const v = id === active ? viewRef.current : null;
+        const top = v && !v.following ? v.topLine() : -1;
+        filters.current.set(id, { key, h: c.filter(id, qs, top >= 0 ? top : undefined), t0: now(), doneMs: -1, wait: waits.begin({ kind: 'filter' }) });
       }
     }
     const fr = active ? filters.current.get(active) : undefined;
