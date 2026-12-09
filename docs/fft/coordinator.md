@@ -10,6 +10,11 @@ handover. The plan itself is [plan.md](plan.md); this file says how the work has
   analyser's session works there on `inl-dnl` (owner's Q1, D30). Nothing is pushed; nothing is merged into `main`.
 - **Ports:** harness `next start` on 3029, the worktree's dev server on 3030 (the main folder uses 3000, INL & DNL's
   harness 3028).
+- **The owner's dev server** (owner's request, 2026-12-09): `next dev -H 0.0.0.0 -p 3032` from this worktree, run by
+  the coordinator in the background so the owner can watch the work (phone: the PC's LAN address, port 3032). Every
+  brief says it is the owner's and must be left alone. `next dev` rewrites `AGENTS.md` and `next-env.d.ts` on start:
+  restore them with `git checkout --` at every step check. The harness's timing rows can fail when another session's
+  browser checks load the machine; rerun before treating one as a regression.
 - **Harness:** `scripts/harness/fft/` (`npm run check` ≈ 7 s, `npm run ui` ≈ 1–2 min with the build, `npm run perf`,
   `npm run shots`, `npm run bench`); its module map is [modules-harness.md](modules-harness.md).
 - **The plotter harness has its own packages** in this worktree: the owner approved `npm ci` in

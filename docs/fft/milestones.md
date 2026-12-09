@@ -346,6 +346,14 @@ Split in two before it started:
     label), nothing scrolls sideways in any sheet, and no check id shows in any tab. **Done**
     ([notes-U5b-2.md](notes-U5b-2.md)). **U5 done.**
 
+### U5c: First load back under budget (page)
+
+Added by the coordinator after U5b-2: B-JS was 267.5 kB against its 251.5 kB budget (238.8 kB after U2a-3b), and the
+harness still marked it an expected failure owned by P2, a step long done, so U3–U5 added about 29 kB without an
+owner. **Done when:** B-JS is ≤ 251.5 kB, its row is a plain PASS/FAIL with no owner left over, every part moved out
+of the first load still works on first use (the whole `npm run ui` passes), and B-OPEN-WAV's median over 5 runs is
+said with its spread (≤ 1.5 s, or the cause named and an owner recorded).
+
 ### U6: Accessibility, High Contrast, EN and NB (page)
 
 ux.md §9 (P37, P38, P40), every visible word and canvas word translated (P41, D25), `fft.ts` split by area (P49),
