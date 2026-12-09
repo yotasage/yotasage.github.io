@@ -1,11 +1,14 @@
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from 'react';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { ViewSettings } from '../../lib/serial/settings';
 import type { TFunc } from '../../lib/ui/i18n';
 import css from '../../styles/SerialTerminal.module.css';
+import selCss from '../../styles/SerialSelect.module.css';
+import type { CopyMode } from './copySelection';
 import { IconClose, IconFreeze } from './icons';
+import TermMenu from './TermMenu';
 import { TerminalView } from './terminalView';
-import type { SourceEntry } from './types';
+import type { SourceEntry, ValuePick } from './types';
 
 interface TerminalProps {
   t: TFunc;
@@ -21,7 +24,10 @@ interface TerminalProps {
   frozen: boolean;
   onFrozen: (on: boolean) => void;
   viewRef: MutableRefObject<TerminalView | null>;
-  onCopy: () => void;
+  /** Copies the selection (S5c1: Ctrl+C and the menu's copies, copySelection.ts). */
+  onCopy: (mode?: CopyMode) => void;
+  /** S5c1, D142: "Log this value" on a value the selection picks (S5c2's logger editor receives it). */
+  onLogValue?: (pick: ValuePick) => void;
 }
 
 /**
@@ -29,7 +35,7 @@ interface TerminalProps {
  * pill, the Frozen badge and the empty note. The view itself is outside React: React only hands it the source and the
  * settings; batches call `view.schedule()` (SerialTool.tsx).
  */
-export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, start, frozen, onFrozen, viewRef, onCopy }: TerminalProps) {
+export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, start, frozen, onFrozen, viewRef, onCopy, onLogValue }: TerminalProps) {
   const vp = useRef<HTMLDivElement | null>(null);
   const sc = useRef<HTMLDivElement | null>(null);
   const ly = useRef<HTMLDivElement | null>(null);
@@ -38,6 +44,10 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
   const pill = useRef<HTMLButtonElement | null>(null);
   const empty = useRef<HTMLDivElement | null>(null);
   const meas = useRef<HTMLSpanElement | null>(null);
+  const logBtn = useRef<HTMLButtonElement | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; pick: boolean; times: boolean; sel: boolean } | null>(null);
+  const logRef = useRef(onLogValue);
+  logRef.current = onLogValue;
   const frozenRef = useRef(frozen);
   frozenRef.current = frozen;
   const copyRef = useRef(onCopy);
@@ -48,18 +58,22 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
   useEffect(() => {
     const v = new TerminalView({
       viewport: vp.current!, scroller: sc.current!, layer: ly.current!, rows: rw.current!, spacer: spc.current!,
-      pill: pill.current!, empty: empty.current!, measure: meas.current!,
+      pill: pill.current!, empty: empty.current!, measure: meas.current!, logBtn: logBtn.current!,
     });
     v.onFreezeKey = () => onFrozenRef.current(!frozenRef.current);
-    v.onCopyKey = () => copyRef.current();
+    v.onCopyKey = () => copyRef.current('shown');
+    v.onContext = (x, y) => setMenu({ x, y, pick: !!v.valuePick(), times: v.timesShown, sel: v.hasSelection });
+    v.picks = true;
     viewRef.current = v;
-    // The browser's own Copy (a menu, Ctrl+Insert) with the terminal focused copies the terminal's selection.
+    // The browser's own Copy (its menu) with the terminal focused copies the terminal's selection: at once when the page
+    // holds every line of it, else as Ctrl+C does (copySelection.ts fetches the rest).
     const onDocCopy = (e: ClipboardEvent) => {
       if (!sc.current?.contains(document.activeElement)) return;
       const r = v.copy();
       if (!r || !e.clipboardData) return;
-      e.clipboardData.setData('text/plain', r.text);
       e.preventDefault();
+      if (r.missing > 0) copyRef.current('shown');
+      else e.clipboardData.setData('text/plain', r.text);
     };
     document.addEventListener('copy', onDocCopy);
     return () => {
@@ -82,11 +96,33 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
       gap: (ms) => (ms === ms && ms > 0 ? t('serial.term.gap', { s: (ms / 1000).toFixed(1) }) : t('serial.term.gapUnknown')),
       newLines: (n) => (n === 1 ? t('serial.term.newLine') : t('serial.term.newLines', { n: n.toLocaleString() })),
       hidden: (n) => (n === 1 ? t('serialSend.hidden1') : t('serialSend.hiddenN', { n: n.toLocaleString() })),
+      showHidden: t('serialSelect.showHidden'),
     });
   }, [t, viewRef]);
   useEffect(() => {
     if (viewRef.current && viewRef.current.frozen !== frozen) viewRef.current.setFrozen(frozen);
   }, [frozen, viewRef]);
+
+  /** "Log this value": the value the selection picks goes to the page (S5c2's logger editor). */
+  const logValue = useCallback(() => {
+    const v = viewRef.current, p = v?.valuePick();
+    if (!v || !p) return;
+    v.logged = p;
+    logRef.current?.(p);
+  }, [viewRef]);
+  const closeMenu = useCallback((focus: boolean) => {
+    setMenu(null);
+    if (focus) sc.current?.focus({ preventScroll: true });
+  }, []);
+  /** Shift+F10 or the menu key opens the menu by the value's button, else at the view's top left. */
+  const menuKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return;
+    const v = viewRef.current;
+    if (!v) return;
+    e.preventDefault();
+    const b = logBtn.current && !logBtn.current.hidden ? logBtn.current.getBoundingClientRect() : sc.current!.getBoundingClientRect();
+    setMenu({ x: b.left + 8, y: b.top + 8, pick: !!v.valuePick(), times: v.timesShown, sel: v.hasSelection });
+  };
 
   const name = sources.find((s) => s.id === active)?.name ?? '';
   return (
@@ -122,7 +158,9 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
           tabIndex={0}
           role="region"
           aria-label={t('serial.term.label', { name })}
+          aria-haspopup="menu"
           data-testid="serial-scroller"
+          onKeyDown={menuKey}
         >
           <div ref={ly} className={css.layer} data-testid="serial-layer">
             <div ref={rw} className={css.rows} data-testid="serial-rows" />
@@ -131,12 +169,35 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
           <div ref={spc} className={css.spacer} />
         </div>
         <div ref={empty} className={css.empty} hidden>{t('serial.term.empty')}</div>
+        <button
+          ref={logBtn}
+          type="button"
+          className={selCss.logBtn}
+          hidden
+          title={t('serialSelect.logValueTitle')}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={logValue}
+          data-testid="serial-log-value"
+        >
+          {t('serialSelect.logValue')}
+        </button>
         <button ref={pill} type="button" className={css.pill} hidden title={t('serial.term.newLinesTitle')} onClick={() => viewRef.current?.follow()} data-testid="serial-pill" />
         <button type="button" className={css.frozen} hidden={!frozen} title={t('serial.term.frozenTitle')} onClick={() => onFrozen(false)} data-testid="serial-frozen">
           <IconFreeze />
           {t('serial.term.frozen')}
         </button>
       </div>
+      <TermMenu
+        t={t}
+        at={menu}
+        hasSelection={menu?.sel ?? false}
+        timesShown={menu?.times ?? false}
+        canPick={menu?.pick ?? false}
+        onCopy={(m) => onCopy(m)}
+        onSelectAll={() => viewRef.current?.selectAll()}
+        onLogValue={logValue}
+        onClose={closeMenu}
+      />
     </div>
   );
 }

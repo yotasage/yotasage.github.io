@@ -12,3 +12,13 @@ export interface SourceEntry {
   /** Settings in one line ("115200 8N1"). */
   settings: string;
 }
+
+/** A value the visitor picked in the terminal (S5c1 sends it, S5c2's "Log this value" receives it): characters
+ * `start`–`end` (UTF-16 offsets, end exclusive) of the stored line `line` of source `source`, whose whole text is `text`. */
+export interface ValuePick {
+  source: string;
+  line: number;
+  text: string;
+  start: number;
+  end: number;
+}

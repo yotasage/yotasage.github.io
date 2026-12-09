@@ -10,13 +10,16 @@
 import type { LineList, Matcher } from '../../lib/serial/find';
 import { newRuleSpans, type ColorRuleSet } from '../../lib/serial/page/colorRules';
 import type { SourceMirror } from '../../lib/serial/mirror';
-import { copyRange, type CopyResult } from '../../lib/serial/view/copy';
+import { copyRange, type CopyOptions, type CopyResult, type Range as LineRange } from '../../lib/serial/view/copy';
+import { ExpandedRows } from '../../lib/serial/view/expand';
 import { buildRows, ROW_CLEAR, ROW_PLACEHOLDER, ROW_TEXT, StyleKeys, type RowContext, type RowModel } from '../../lib/serial/view/rows';
-import { colAtCell, LINE_END, Selection, type SelectMove } from '../../lib/serial/view/select';
+import { colAtCell, LINE_END, movesBack, pickOf, Selection, shiftMove, type Pick, type RowList, type SelectMove } from '../../lib/serial/view/select';
 import { TimeFormatter, type TimeStyle } from '../../lib/serial/view/time';
 import { FramePacer, ViewWindow } from '../../lib/serial/view/window';
+import { PickButton } from './pickButton';
 import css from '../../styles/SerialTerminal.module.css';
 import sendCss from '../../styles/SerialSend.module.css';
+import selCss from '../../styles/SerialSelect.module.css';
 
 export interface TermWords {
   cleared: string;
@@ -24,6 +27,8 @@ export interface TermWords {
   newLines: (n: number) => string;
   /** S5b: the "N lines hidden" bar above a row a filter left a gap before. */
   hidden?: (n: number) => string;
+  /** S5c1: the bar's tooltip ("Show these lines"). */
+  showHidden?: string;
 }
 
 export interface TermParts {
@@ -35,6 +40,16 @@ export interface TermParts {
   pill: HTMLButtonElement;
   empty: HTMLElement;
   measure: HTMLElement;
+  /** S5c1: the "Log this value" button by a selection within one line (placed by the view, clicked through the page). */
+  logBtn?: HTMLElement;
+}
+
+/** What a copy of the selection reads (S5c1, copySelection.ts). */
+export interface CopySpec {
+  m: SourceMirror;
+  range: LineRange;
+  rows: RowList | undefined;
+  opts: CopyOptions;
 }
 
 interface SpanEl extends HTMLSpanElement {
@@ -56,6 +71,8 @@ interface RowEl {
   seol: boolean;
   /** Lines a filter hides just above this row (S5b), as drawn. */
   hid: number;
+  /** The bar's button (S5c1: a click shows those lines), made on first use. */
+  hb: HTMLButtonElement | null;
 }
 
 interface SrcState {
@@ -67,8 +84,10 @@ interface SrcState {
   ver: number;
   keys: StyleKeys;
   stylesRef: object;
-  /** S5b, D128: a filter's visible lines; rows are then its running index (`rows.dropped + i`), else line numbers. */
-  rows: LineList | null;
+  /** S5b, D128: a filter's visible lines; rows are then its running index (`rows.dropped + i`), else line numbers.
+   * `rows` is the list with the stretches a click on a "N lines hidden" bar opened (S5c1, D143). */
+  list: LineList | null;
+  rows: ExpandedRows | null;
   lineOf: ((row: number) => number) | undefined;
   seenRows: number;
 }
@@ -108,6 +127,8 @@ export class TerminalView {
   private emptyShown: boolean | null = null;
   private hlWas = false;
   private touchPan = false;
+  /** The scroller's position as the view last wrote or saw it. */
+  private wrote = -1;
   private drag: { x: number; y: number; raf: number } | null = null;
   private readonly ro: ResizeObserver;
   private readonly mc: MessageChannel | null = null;
@@ -121,6 +142,13 @@ export class TerminalView {
   onFreezeKey: (() => void) | null = null;
   onCopyKey: (() => void) | null = null;
   onSelect: (() => void) | null = null;
+  /** S5c1: a right-click on the rows (the page opens the terminal's menu there). */
+  onContext: ((x: number, y: number) => void) | null = null;
+  /** S5c1: the page shows "Log this value" (the floating button is placed only while this is set). */
+  picks = false;
+  /** The last value "Log this value" sent (the harness reads it). */
+  logged: (Pick & { source: string }) | null = null;
+  private readonly pk: PickButton;
   /** S5b: sees the terminal's keys first ("Type in terminal", Ctrl+B, typing into the send bar); true = handled. */
   keyHook: ((e: KeyboardEvent) => boolean) | null = null;
   private rules: ColorRuleSet | null = null;
@@ -128,6 +156,7 @@ export class TerminalView {
 
   constructor(private readonly p: TermParts) {
     const s = p.scroller;
+    this.pk = new PickButton(p.logBtn ?? null, p.viewport, s);
     s.addEventListener('scroll', this.onScroll, { passive: true });
     s.addEventListener('wheel', this.onWheel, { passive: false });
     s.addEventListener('keydown', this.onKey);
@@ -135,6 +164,8 @@ export class TerminalView {
     s.addEventListener('touchend', this.onTouchEnd, { passive: true });
     s.addEventListener('touchcancel', this.onTouchEnd, { passive: true });
     p.layer.addEventListener('mousedown', this.onDown);
+    p.layer.addEventListener('click', this.onBar);
+    p.layer.addEventListener('contextmenu', this.onMenu);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(s);
     if ((globalThis as { __serialProbe?: Probe }).__serialProbe) {
@@ -160,6 +191,8 @@ export class TerminalView {
     s.removeEventListener('touchend', this.onTouchEnd);
     s.removeEventListener('touchcancel', this.onTouchEnd);
     this.p.layer.removeEventListener('mousedown', this.onDown);
+    this.p.layer.removeEventListener('click', this.onBar);
+    this.p.layer.removeEventListener('contextmenu', this.onMenu);
     this.mc?.port1.close();
     if (HL) for (const n of ['serial-sel', 'serial-find', 'serial-cur']) CSS.highlights.delete(n);
   }
@@ -175,7 +208,7 @@ export class TerminalView {
         st = {
           m, win: new ViewWindow({ rowHeight: this.rowH, viewport: this.p.scroller.clientHeight, overscan: OVERSCAN, dpr: devicePixelRatio || 1 }),
           sel: new Selection(), seenEnd: 0, first: m.first, ver: -1, keys: new StyleKeys(m.styles), stylesRef: m.styles,
-          rows: null, lineOf: undefined, seenRows: 0,
+          list: null, rows: null, lineOf: undefined, seenRows: 0,
         };
         this.states.set(m.id, st);
       } else {
@@ -238,11 +271,13 @@ export class TerminalView {
    */
   setRows(list: LineList | null): void {
     const st = this.src;
-    if (!st || st.rows === list) return;
+    if (!st || st.list === list) return;
     const top = this.topLine(), following = st.win.following, frozen = st.win.frozen;
-    st.rows = list;
-    st.lineOf = list ? (row: number) => (row - list.dropped < list.length ? list.at(row - list.dropped) : st.m.end) : undefined;
-    st.seenRows = list ? list.dropped + list.length : 0;
+    const rl = list ? new ExpandedRows(list) : null;
+    st.list = list;
+    st.rows = rl;
+    st.lineOf = rl ? (row: number) => (row - rl.dropped < rl.length ? rl.at(row - rl.dropped) : st.m.end) : undefined;
+    st.seenRows = rl ? rl.dropped + rl.length : 0;
     st.win = new ViewWindow({ rowHeight: this.rowH, viewport: this.p.scroller.clientHeight, overscan: OVERSCAN, dpr: devicePixelRatio || 1 });
     st.win.frozen = frozen;
     const [lo, hi] = this.bounds(st);
@@ -352,12 +387,47 @@ export class TerminalView {
     return !!this.src && !this.src.sel.empty;
   }
 
-  /** The selection's text from the mirror (rows not held are left out and counted in `missing`). */
+  /** The selection's text from the mirror as Ctrl+C copies it (rows not held are left out and counted in `missing`). */
   copy(): CopyResult | null {
+    const c = this.copySpec('shown');
+    return c && copyRange(c.m, c.range, c.opts, c.rows);
+  }
+
+  /**
+   * What a copy of the selection reads (D141): `shown` with the times when the time column shows them, `none` without,
+   * `times` with them (the absolute time when the column is off), `escapes` without times and marks as escapes.
+   */
+  copySpec(mode: 'shown' | 'none' | 'times' | 'escapes'): CopySpec | null {
     const st = this.src;
     if (!st || st.sel.empty) return null;
-    return copyRange(st.m, st.sel, { marks: 'shown', attrs: st.m.styles.attrs, clearText: `--- ${this.words.cleared} ---` }, st.rows ?? undefined);
+    const s = st.sel;
+    const time = mode === 'shown' ? this.fmt : mode === 'times' ? this.fmt ?? new TimeFormatter({ form: 'absolute', decimals: 3 }) : null;
+    const opts: CopyOptions = { marks: mode === 'escapes' ? 'escapes' : 'shown', attrs: st.m.styles.attrs, clearText: `--- ${this.words.cleared} ---` };
+    if (time) opts.time = time;
+    return { m: st.m, range: { sLine: s.sLine, sCol: s.sCol, eLine: s.eLine, eCol: s.eCol }, rows: st.rows ?? undefined, opts };
   }
+
+  /** The time column's words for the menu: shown or not. */
+  get timesShown(): boolean {
+    return this.fmt !== null;
+  }
+
+  /** The value the selection picks (D142) with its source, or null. */
+  valuePick(): (Pick & { source: string }) | null {
+    const st = this.src;
+    const pk = st ? pickOf(st.m, st.sel) : null;
+    return pk && st ? { source: st.m.id, ...pk } : null;
+  }
+
+  /** Shift+key with nothing selected: the selection starts at a caret on the line in sight (D140). */
+  private caret(st: SrcState, move: SelectMove): boolean {
+    const back = movesBack(move);
+    const line = back ? this.bottomLine() : this.topLine();
+    if (line < 0 || line >= st.m.end) return false;
+    st.sel.click(st.m, line, back ? (st.m.has(line) ? st.m.text(line).length : LINE_END) : 0);
+    return true;
+  }
+
 
   /** Something changed: paint at the next frame (batches call this). */
   schedule = (): void => {
@@ -409,6 +479,7 @@ export class TerminalView {
     if (lo !== win.lo || hi !== win.hi) win.sync(lo, hi);
     if (m.first > st.first) {
       st.first = m.first;
+      st.rows?.dropBefore(m.first);
       if (st.sel.drop(m.first)) this.dirty = true;
     }
     // A change that brought no new line (a row block fetched, the open line, flags) paints at once.
@@ -436,6 +507,7 @@ export class TerminalView {
     const p = this.p;
     if (!st) {
       for (const r of this.pool) r.el.hidden = true;
+      this.pk.hide();
       this.count = 0;
       p.spacer.style.height = '0px';
       this.pillState(0, true);
@@ -448,7 +520,7 @@ export class TerminalView {
     const vh = win.viewport;
     const sp = `${Math.max(0, Math.round(f.spacer - vh))}px`;
     if (p.spacer.style.height !== sp) p.spacer.style.height = sp;
-    if (Math.abs(p.scroller.scrollTop - f.scrollTop) >= 1) p.scroller.scrollTop = f.scrollTop;
+    if (Math.abs(p.scroller.scrollTop - f.scrollTop) >= 1) p.scroller.scrollTop = this.wrote = f.scrollTop;
 
     const ctx: RowContext = { time: this.fmt, find: this.find, current: this.current, selection: st.sel.empty ? null : st.sel, look: this.look };
     const n = st.lineOf ? buildRows(m, f.from, f.to, ctx, this.models, st.lineOf, win.lo) : buildRows(m, f.from, f.to, ctx, this.models);
@@ -491,6 +563,7 @@ export class TerminalView {
     this.hiddenBars(st, f.from, n);
     p.rows.style.transform = `translateY(${f.y}px)`;
     this.highlights(st, n);
+    if (p.logBtn) this.pk.place(st.m, st.sel, this.picks && !this.drag, f.y, n, this.rowH, this.cw, this.tw, (i) => this.pool[i].line === this.models[i].line ? this.pool[i].x : null, (i) => this.models[i].line);
     this.pillState(f.newRows, f.following);
     this.emptyState(m.size === 0 && !m.partial);
     if (placeholders) this.schedule();
@@ -549,7 +622,7 @@ export class TerminalView {
     el.append(t, d, x);
     el.className = css.row;
     this.p.rows.appendChild(el);
-    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0 };
+    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0, hb: null };
   }
 
   private rowClass(tokens: string): string {
@@ -579,6 +652,7 @@ export class TerminalView {
     r.line = md.line;
     r.seol = false;
     r.el.className = this.rowClass(md.cls);
+    r.hid = -1;
     if (r.t.textContent !== md.time) r.t.textContent = md.time;
     if (md.time.length > this.tw) {
       this.tw = md.time.length;
@@ -636,21 +710,60 @@ export class TerminalView {
     s.textContent = text;
   }
 
-  /** The "N lines hidden" bars of a filtered view (D128): a hairline with its count above a row after hidden lines. */
+  /**
+   * The "N lines hidden" bars of a filtered view (D128): a hairline with its count above a row after hidden lines, the
+   * count a button that shows them (D143; not the bar above the list's first line, which may still grow upward).
+   */
   private hiddenBars(st: SrcState, from: number, n: number): void {
     const lineOf = st.lineOf, m = st.m;
-    let prev = lineOf ? (from - 1 >= st.win.lo ? lineOf(from - 1) : m.first - 1) : 0;
+    const top = !lineOf || from - 1 < st.win.lo;
+    let prev = lineOf ? (top ? m.first - 1 : lineOf(from - 1)) : 0;
     for (let i = 0; i < n; i++) {
       const r = this.pool[i], line = this.models[i].line;
-      const h = lineOf ? Math.max(0, line - prev - 1) : 0;
+      const h = lineOf && line < m.end ? Math.max(0, line - prev - 1) : 0;
+      // a bar is opened only between two shown lines (a list grows at its ends)
+      const shut = i === 0 && top;
       prev = line;
-      if (h === r.hid) continue;
-      r.hid = h;
+      const v = h > 0 && shut ? -h - 1 : h;
+      if (v === r.hid) continue;
+      r.hid = v;
       r.el.classList.toggle(sendCss.hid, h > 0);
-      if (h > 0) r.el.dataset.hid = this.words.hidden ? this.words.hidden(h) : String(h);
-      else delete r.el.dataset.hid;
+      let b = r.hb;
+      if (h > 0) {
+        if (!b) {
+          b = r.hb = document.createElement('button');
+          b.type = 'button';
+          b.className = selCss.hidBtn;
+          b.dataset.hidbtn = '';
+          b.tabIndex = -1;
+        }
+        if (!b.isConnected) r.el.appendChild(b);
+        b.textContent = r.el.dataset.hid = this.words.hidden ? this.words.hidden(h) : String(h);
+        b.disabled = shut;
+        b.title = shut ? '' : this.words.showHidden ?? '';
+      } else {
+        if (b?.isConnected) b.remove();
+        delete r.el.dataset.hid;
+      }
     }
   }
+
+  /** A click on a bar's button: the lines it hides are shown in place (D143). */
+  private readonly onBar = (e: MouseEvent): void => {
+    const b = (e.target as Element | null)?.closest?.('[data-hidbtn]');
+    const st = this.src, rl = st?.rows;
+    if (!b || !st || !rl) return;
+    const r = this.pool.find((x) => x.hb === b);
+    if (!r || r.line < 0) return;
+    const i = rl.lowerBound(r.line);
+    const before = rl.length;
+    if (i <= 0 || !rl.open(rl.at(i - 1) + 1, r.line)) return;
+    st.seenRows = rl.dropped + rl.length;
+    st.win.grew(rl.length - before);
+    this.prevFrom = -1;
+    for (const x of this.pool) x.hid = -1;
+    this.invalidate();
+  };
 
   /** Selection and find as highlight ranges over the drawn rows' text nodes. */
   private highlights(st: SrcState, n: number): void {
@@ -754,8 +867,12 @@ export class TerminalView {
   // --- events --------------------------------------------------------------------------------------------------------
 
   private readonly onScroll = (): void => {
-    const st = this.src;
-    if (st && st.win.onScroll(this.p.scroller.scrollTop, this.touchPan)) this.invalidate();
+    const st = this.src, top = this.p.scroller.scrollTop;
+    // The echo of the view's own write comes after the frame: a jump made meanwhile (find, scrollToLine, a key) would
+    // be taken back to it, and while following that is the end (S5c1).
+    if (Math.abs(top - this.wrote) < 1) return;
+    this.wrote = top;
+    if (st && st.win.onScroll(top, this.touchPan)) this.invalidate();
   };
 
   private readonly onWheel = (e: WheelEvent): void => {
@@ -778,7 +895,7 @@ export class TerminalView {
   /** A press on the rows (mouse events: a pointerdown's `detail` is always 0, and the click count picks the unit). */
   private readonly onDown = (e: MouseEvent): void => {
     const st = this.src;
-    if (!st || e.button !== 0) return;
+    if (!st || e.button !== 0 || (e.target as Element | null)?.closest?.('[data-hidbtn]')) return;
     const h = this.hit(e.clientX, e.clientY);
     this.p.scroller.focus({ preventScroll: true });
     if (!h) return;
@@ -800,6 +917,7 @@ export class TerminalView {
       window.removeEventListener('mouseup', up);
       if (this.drag) cancelAnimationFrame(this.drag.raf);
       this.drag = null;
+      this.invalidate();
       this.onSelect?.();
     };
     window.addEventListener('mousemove', move);
@@ -833,15 +951,31 @@ export class TerminalView {
     d.raf = requestAnimationFrame(tick);
   }
 
+  /** A right-click: outside the selection it selects the word under it (D144); then the page's menu opens there. */
+  private readonly onMenu = (e: MouseEvent): void => {
+    const st = this.src;
+    if (!st || !this.onContext) return;
+    e.preventDefault();
+    this.p.scroller.focus({ preventScroll: true });
+    const h = this.hit(e.clientX, e.clientY);
+    if (h && !st.sel.contains(h.line, h.col)) {
+      st.sel.click(st.m, h.line, h.col, 'word');
+      if (!st.sel.empty) st.win.pause();
+      this.invalidate();
+      this.onSelect?.();
+    }
+    this.onContext(e.clientX, e.clientY);
+  };
+
   private readonly onKey = (e: KeyboardEvent): void => {
     if (this.keyHook?.(e)) return;
     const st = this.src;
     if (!st) return;
     const win = st.win, mod = e.ctrlKey || e.metaKey;
     const page = Math.max(1, win.screenRows - 1);
-    if (e.shiftKey && !mod && st.sel.active) {
-      const move = SHIFT_MOVES[e.key];
-      if (move) {
+    if (e.shiftKey && !e.altKey) {
+      const move = shiftMove(e.key, mod);
+      if (move && (st.sel.active || this.caret(st, move))) {
         e.preventDefault();
         st.sel.key(st.m, move, page, st.rows ?? undefined);
         win.pause();
@@ -857,6 +991,8 @@ export class TerminalView {
       return;
     }
     if (mod && !e.altKey && (e.key === 'c' || e.key === 'C' || e.key === 'Insert')) {
+      // one copy (copySelection.ts), not the browser's as well
+      e.preventDefault();
       this.onCopyKey?.();
       return;
     }
@@ -902,7 +1038,4 @@ export class TerminalView {
   };
 }
 
-const SHIFT_MOVES: Record<string, SelectMove> = {
-  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end',
-  PageUp: 'pageUp', PageDown: 'pageDown',
-};
+

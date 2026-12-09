@@ -72,7 +72,8 @@ export async function runTerminal(browser, base, bundle) {
         const c = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
         return c.includes('T1') ? c : null;
       }, 3000);
-      const want = `${a.text}\n${b.text}`;
+      // S5c1 (D141): Ctrl+C copies the times the column shows in front of each line.
+      const want = `${a.time} ${a.text}\n${b.time} ${b.text}`;
       record(G, 'copy of a selection (Ctrl+C)', clip === want && hl >= 2, clip === want ? `2 lines, ${clip.length} characters, ${hl} highlight ranges` : `got ${JSON.stringify(String(clip).slice(0, 120))}, want ${JSON.stringify(want.slice(0, 120))}`);
       await page.keyboard.press('Escape');
     } else record(G, 'copy of a selection (Ctrl+C)', false, 'fewer than two status lines drawn');

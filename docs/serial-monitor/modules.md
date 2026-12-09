@@ -90,6 +90,9 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
 - [view/rows.ts](../../lib/serial/view/rows.ts) (10 kB): `buildRow(s)`, `RowModel`, `newRow`, `StyleKeys`, `styleKey`, `ROW_*` (D77, D78).
 - [view/time.ts](../../lib/serial/view/time.ts) (5 kB): `TimeFormatter`, `TimeStyle`, `civil` (D74).
 - Tests: `lib/serial/view/{window,select,copy,rows}.test.ts`.
+- [view/copyLong.ts](../../lib/serial/view/copyLong.ts) (6 kB): `copyLong`, `HeldRows`, `holdsSpan` (D141); copy.ts gains `RangeCopy`.
+- [view/expand.ts](../../lib/serial/view/expand.ts) (4.5 kB): `ExpandedRows` (D143). select.ts gains `pickOf`, `Pick`, `shiftMove`, `movesBack` (D140, D142); window.ts `grew`.
+- Tests: `lib/serial/view/copyLong.test.ts` (RangeCopy, copyLong over a partial mirror and a filtered view, lost/missing/cancel, HeldRows, ExpandedRows, pickOf).
 
 ## lib/serial/logger/ — loggers (S3a) and storage (S3b)
 
@@ -231,6 +234,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S5a2, the Ports panel: `usePorts.ts`, `PortsPanel.tsx` (rewritten), `PortInspector.tsx` (with the 1200-baud dialog), `styles/SerialPorts.module.css`, `lib/ui/i18n/serialPorts.ts`; harness `ui-connect.mjs` (area `connect`).
 - S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, editor, repeat, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group, colour rules editor, bookmarks); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
+- S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts`. Harness: `ui-select.mjs` (area select).
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

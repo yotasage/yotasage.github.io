@@ -1,0 +1,52 @@
+/* The terminal's selection extras (S5c1): the "N lines hidden" bar's button that shows those lines (D143) and the
+   "Log this value" button by a picked value (D142). The menu uses PlotterToolbar.module.css's popup. Tokens only. */
+
+.hidBtn {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  z-index: 1;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0 0 var(--pl-radius-s) var(--pl-radius-s);
+  background: var(--se-term-bg);
+  color: var(--pl-ink-3);
+  font: var(--pl-text-s) / calc(var(--se-rh, 18px) * 0.6) var(--pl-font);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.hidBtn:hover:not(:disabled) {
+  color: var(--pl-accent);
+  text-decoration: underline;
+}
+
+.hidBtn:disabled {
+  cursor: default;
+}
+
+.logBtn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  padding: 2px 10px;
+  border: 1px solid var(--pl-accent);
+  border-radius: 999px;
+  background: var(--pl-accent);
+  color: var(--pl-on-accent);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  box-shadow: var(--pl-shadow-float);
+  cursor: pointer;
+}
+
+.logBtn[hidden] {
+  display: none;
+}
+
+.logBtn:focus-visible {
+  outline: 2px solid var(--pl-ink);
+  outline-offset: 2px;
+}

@@ -266,6 +266,50 @@ export function cmp(l1: number, c1: number, l2: number, c2: number): number {
   return l1 !== l2 ? l1 - l2 : c1 - c2;
 }
 
+const SHIFT_MOVES: Record<string, SelectMove> = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end',
+  PageUp: 'pageUp', PageDown: 'pageDown',
+};
+const CTRL_SHIFT_MOVES: Record<string, SelectMove> = { ArrowLeft: 'wordLeft', ArrowRight: 'wordRight', Home: 'docStart', End: 'docEnd' };
+
+/** The move of Shift + `key` (with Ctrl or ⌘ when `mod`: by words, to the first or last line), or undefined. */
+export function shiftMove(key: string, mod: boolean): SelectMove | undefined {
+  return (mod ? CTRL_SHIFT_MOVES : SHIFT_MOVES)[key];
+}
+
+/** Moves that start, with nothing selected, from the end of the bottom line in sight; the others from the top line's
+ * start (D140). */
+export function movesBack(m: SelectMove): boolean {
+  return m === 'left' || m === 'wordLeft' || m === 'up' || m === 'pageUp' || m === 'home' || m === 'docStart';
+}
+
+/** A value the selection picks (S5c1, "Log this value"): its line, the line's text and [start, end). */
+export interface Pick {
+  line: number;
+  text: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * The value a selection picks (D142): a selection within one line (a selection ending at the next line's start counts
+ * as its line's), without white space at its ends, when it holds a character and its line's text is at hand; else
+ * null.
+ */
+export function pickOf(src: RowSource, s: Selection): Pick | null {
+  if (s.empty) return null;
+  const line = s.sLine;
+  let end = s.eCol;
+  if (s.eLine === line + 1 && s.eCol === 0) end = LINE_END;
+  else if (s.eLine !== line) return null;
+  if (!src.has(line)) return null;
+  const text = src.text(line);
+  let a = Math.min(s.sCol, text.length), b = Math.min(end, text.length);
+  while (a < b && text.charCodeAt(a) <= 0x20) a++;
+  while (b > a && text.charCodeAt(b - 1) <= 0x20) b--;
+  return a < b ? { line, text, start: a, end: b } : null;
+}
+
 function lineText(src: RowSource, n: number): string | null {
   return src.has(n) ? src.text(n) : null;
 }

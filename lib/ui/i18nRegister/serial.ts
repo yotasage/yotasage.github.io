@@ -2,6 +2,7 @@
 import * as serial from '../i18n/serial';
 import * as serialPorts from '../i18n/serialPorts';
 import * as serialSend from '../i18n/serialSend';
+import * as serialSelect from '../i18n/serialSelect';
 import { registerI18nModules } from '../i18nCore';
 
-registerI18nModules([serial, serialPorts, serialSend]);
+registerI18nModules([serial, serialPorts, serialSend, serialSelect]);

@@ -134,6 +134,11 @@ export class ViewWindow {
     return this.place();
   }
 
+  /** Rows were put inside the range (S5c1: lines a filter hides shown again): they are not new rows for the pill. */
+  grew(n: number): void {
+    this.leftAt += n;
+  }
+
   /** New viewport or row height (font size, D30): the row at the top stays at the top; following stays at the end. */
   resize(viewport: number, rowHeight = this.rowHeight, dpr = this.dpr): boolean {
     const top = this.off / this.rowHeight;

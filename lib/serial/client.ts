@@ -13,7 +13,7 @@ import type { Dest } from './logger/journal';
 import type { SerialLike } from './ports';
 import type { SerialCore } from './worker/core';
 import type {
-  Batch, Command, LoggerInfo, LoggerOp, QueryUpdate, RepeatInfo, ReopenKind, SourceEvent, SourceOptions, SourceSpec, SourceState, StorageEvent,
+  Batch, Command, LoggerInfo, LoggerOp, QueryUpdate, RepeatInfo, ReopenKind, Rows, SourceEvent, SourceOptions, SourceSpec, SourceState, StorageEvent,
   WorkerEvent, WorkerStats,
 } from './worker/protocol';
 
@@ -114,7 +114,7 @@ export class SerialClient {
   private host: Host | null = null;
   private req = 0;
   private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
-  private readonly rowCalls = new Map<number, { mirror: SourceMirror; gen: number; asked: number }>();
+  private readonly rowCalls = new Map<number, { mirror: SourceMirror; gen: number; asked: number } | { done: (r: Rows | null) => void }>();
   private readonly listeners = new Map<keyof ClientEvents, Set<Listener<never[]>>>();
   private readonly specs = new Map<string, { spec: SourceSpec; options: SourceOptions; open: boolean }>();
   private readonly loggerSpecs = new Map<number, LoggerSpec>();
@@ -262,7 +262,13 @@ export class SerialClient {
       case 'rows': {
         const r = this.rowCalls.get(m.req);
         this.rowCalls.delete(m.req);
-        if (r && r.gen === r.mirror.generation) r.mirror.applyRows(r.asked, m.rows, m.first);
+        if (!r) return;
+        if ('done' in r) {
+          r.done(m.rows);
+          return;
+        }
+        const mc = r as { mirror: SourceMirror; gen: number; asked: number };
+        if (mc.gen === mc.mirror.generation) mc.mirror.applyRows(mc.asked, m.rows, m.first);
         return;
       }
       case 'batch':
@@ -358,6 +364,7 @@ export class SerialClient {
     this.host = null;
     for (const c of this.calls.values()) c.reject(Object.assign(new Error('The worker was restarted.'), { name: 'AbortError' }));
     this.calls.clear();
+    for (const r of this.rowCalls.values()) if ('done' in r) r.done(null);
     this.rowCalls.clear();
     for (const m of this.mirrors.values()) m.reset();
     if (this.repeats.size) {
@@ -406,6 +413,18 @@ export class SerialClient {
       this.mirrors.set(id, (m = mm));
     }
     return m;
+  }
+
+  /**
+   * Lines [from, to) of a source as the worker holds them, not kept in its mirror (S5c1: a copy that reaches lines the
+   * view does not hold, copyLong.ts); null when none is kept there or the worker restarted meanwhile.
+   */
+  rowsFor(id: string, from: number, to: number): Promise<Rows | null> {
+    return new Promise((done) => {
+      const req = ++this.req;
+      this.rowCalls.set(req, { done });
+      this.post({ type: 'rows', req, id, from, to });
+    });
   }
 
   async openSource(id: string, spec: SourceSpec, options: SourceOptions = {}): Promise<SourceMirror> {

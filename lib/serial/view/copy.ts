@@ -101,6 +101,70 @@ export function copyRange(src: RowSource, r: Range, o: CopyOptions = {}, rows?: 
   return { text: out.join(w.eol), lines: out.length, missing };
 }
 
+/**
+ * copyRange in steps (S5c1, D141): the same text, written a stretch of lines at a time, so a long selection over a
+ * page mirror can fetch the rows it does not hold between steps (copyLong.ts). `nextLine()` is the next line to write
+ * (−1 when done); `step(upTo)` writes the lines up to `upTo` (inclusive). A line not at hand is counted in `lost` when
+ * the store dropped it meanwhile, else in `missing`.
+ */
+export class RangeCopy {
+  readonly out: string[] = [];
+  missing = 0;
+  lost = 0;
+  /** Lines dealt with so far (written, lost or missing; gap lines not counted). */
+  done = 0;
+  /** Lines of the range (a filtered view's: those it shows), counted when made. */
+  readonly total: number;
+  readonly lo: number;
+  readonly hi: number;
+  private next: number;
+  private readonly sCol: number;
+  private readonly eCol: number;
+  private readonly w: LineWriter;
+
+  constructor(private readonly src: RowSource, r: Range, o: CopyOptions = {}, private readonly rows?: RowList) {
+    this.lo = Math.max(r.sLine, src.dropped);
+    this.hi = Math.min(r.eLine, src.dropped + src.size - 1);
+    this.sCol = r.sLine < this.lo ? 0 : r.sCol;
+    this.eCol = r.eLine > this.hi ? 0x7fffffff : r.eCol;
+    this.next = r.sLine < 0 || this.hi < this.lo ? this.hi + 1 : this.lo;
+    this.w = new LineWriter(src, o, timeOf(o.time), false);
+    this.total = this.next > this.hi ? 0 : rows ? Math.max(0, rows.lowerBound(this.hi + 1) - rows.lowerBound(this.lo)) : this.hi - this.lo + 1;
+  }
+
+  /** The next line to write, or −1 when every line is written. */
+  nextLine(): number {
+    if (this.next > this.hi) return -1;
+    const rows = this.rows;
+    if (!rows) return this.next;
+    const i = rows.lowerBound(this.next);
+    const n = i < rows.length ? rows.at(i) : Infinity;
+    return n > this.hi ? -1 : n;
+  }
+
+  step(upTo: number): void {
+    const src = this.src, rows = this.rows, stop = Math.min(upTo, this.hi);
+    const one = (n: number) => {
+      this.done++;
+      if (src.has(n)) this.w.line(n, n === this.lo ? this.sCol : 0, n === this.hi ? this.eCol : 0x7fffffff, this.out);
+      else if (n < src.dropped) this.lost++;
+      else this.missing++;
+    };
+    if (rows) {
+      for (let i = rows.lowerBound(this.next); i < rows.length; i++) {
+        const n = rows.at(i);
+        if (n > stop) break;
+        one(n);
+      }
+    } else for (let n = this.next; n <= stop; n++) one(n);
+    if (stop + 1 > this.next) this.next = stop + 1;
+  }
+
+  result(): CopyResult & { lost: number } {
+    return { text: this.out.join(this.w.eol), lines: this.out.length, missing: this.missing, lost: this.lost };
+  }
+}
+
 function allLoaded(src: RowSource, lo: number, hi: number): boolean {
   return src.has(lo) && src.has(hi);
 }

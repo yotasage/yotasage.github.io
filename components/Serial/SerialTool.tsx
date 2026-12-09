@@ -24,7 +24,8 @@ import SerialToolbar, { setView } from './SerialToolbar';
 import StartScreen from './StartScreen';
 import Terminal from './Terminal';
 import type { TerminalView } from './terminalView';
-import type { SourceEntry } from './types';
+import type { SourceEntry, ValuePick } from './types';
+import { copySelection, type CopyMode } from './copySelection';
 import { useSerialLayout } from './useSerialLayout';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
@@ -151,6 +152,8 @@ export default function SerialTool() {
     setStates((s) => ({ ...s, [id]: 'failed' }));
     say(t('serial.err.open', { name, message: msg }), 'error');
   }, [say, t]);
+  // S5c1's "Log this value" (D142): S5c2's logger editor receives it.
+  const onLogValue = useCallback((_pick: ValuePick) => undefined, []);
 
   const openExample = useCallback(async (d: DeviceId) => {
     const id = `dev-${d}`;
@@ -237,11 +240,9 @@ export default function SerialTool() {
     for (const s of sourcesRef.current) c.setOptions(s.id, { limits: o.limits, line: o.line });
   }, [view]);
 
-  const onCopy = useCallback(() => {
-    const r = viewRef.current?.copy();
-    if (!r) return;
-    void navigator.clipboard?.writeText(r.text).catch(() => undefined);
-    say(r.missing > 0 ? t('serial.term.copyMissing', { n: r.lines.toLocaleString(), m: r.missing.toLocaleString() }) : r.lines === 1 ? t('serial.term.copied1') : t('serial.term.copied', { n: r.lines.toLocaleString() }));
+  // S5c1: Ctrl+C, Copy and the terminal's menu copy the selection exactly, fetching lines the page does not hold.
+  const onCopy = useCallback((mode?: CopyMode) => {
+    void copySelection(viewRef.current, clientRef.current, typeof mode === 'string' ? mode : 'shown', t, say);
   }, [say, t]);
 
   // Ctrl+= / Ctrl+− / Ctrl+0 change the terminal's text size anywhere on the page (D30), not the browser's zoom.
@@ -333,6 +334,7 @@ export default function SerialTool() {
             onFrozen={setFrozen}
             viewRef={viewRef}
             onCopy={onCopy}
+            onLogValue={onLogValue}
           />
           {entry && <SendBar rd={rd} open={isOpen} />}
           {entry && <MacroRow rd={rd} open={isOpen} />}
