@@ -3,104 +3,17 @@
 // holds the rest of the toolbar: the view's choices, Show, the tools and view buttons, Export); Data & Setup, Results
 // and the dock are bottom sheets over the plot, one at a time, opened from the bottom bar. The plotter's sheet code
 // names its own panes, words and test ids, so the FFT keeps this small copy on the plotter's `sheetAfterSwipe`.
+// U7: the sheets' state is ./fftSheets.ts (first load); these bars and heads load only on a phone (./lazy.tsx).
 import { DIALOG_FOCUSABLE } from './useDialogFocus';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import { FFT_SHELL } from '../../lib/fft/layout';
-import { sheetAfterSwipe, type SheetSize } from '../../lib/plotter/shellLayout';
+import { sheetAfterSwipe } from '../../lib/plotter/shellLayout';
 import { useI18n } from '../../lib/ui/i18n';
 import shell from '../../styles/FftShell.module.css';
 import { IconDockUp, IconMaximize, IconMinimize, IconMore, IconPanelLeft, IconPanelRight, IconX } from '../Plotter/PlotterIcons';
 import { UndoRedo } from './fftStore';
-
-export type SheetId = 'left' | 'right' | 'dock';
-const ORDER = ['right', 'left', 'dock'] as const;
-const NAV = 'fft-phone-nav';
-/** A press inside these never closes a sheet: its own dialogs (Coherent setup, the site's palette and settings) and Theory. */
-const KEEP = '[role=dialog], [aria-modal=true], [data-testid=fft-theory]';
-
-export interface FftSheets {
-  /** The open sheet, or null (always null above the phone width). */
-  open: SheetId | null;
-  size: SheetSize;
-  setSize: (s: SheetSize) => void;
-  close: (id: SheetId) => void;
-  toggle: (id: SheetId) => void;
-}
-
-interface Panes {
-  phone: boolean;
-  leftOpen: boolean;
-  rightOpen: boolean;
-  dockOpen: boolean;
-  setOpen: (id: SheetId, open: boolean) => void;
-}
-
-const paneOf = (id: SheetId) => document.getElementById(FFT_SHELL.ids[id]);
-
-/**
- * One sheet at a time from the panes' own open state (so nothing mounts again across 768 px): a newly opened sheet
- * closes the others, starts half height and takes the focus (its title) before paint; the last one closed gives the
- * focus back to what opened it. Escape, or a press outside the sheet and the bottom bar, closes it.
- */
-export function useFftSheets({ phone, leftOpen, rightOpen, dockOpen, setOpen }: Panes): FftSheets {
-  const [size, setSize] = useState<SheetSize>('half');
-  const prev = useRef({ left: false, right: false, dock: false });
-  const returnTo = useRef<HTMLElement | null>(null);
-  const last = useRef<SheetId | null>(null);
-  const now = { left: leftOpen, right: rightOpen, dock: dockOpen };
-  const open: SheetId | null = !phone ? null : ORDER.find((k) => now[k]) ?? null;
-
-  useLayoutEffect(() => {
-    const p = prev.current;
-    prev.current = { left: leftOpen, right: rightOpen, dock: dockOpen };
-    if (!phone) return;
-    const opened = ORDER.find((k) => now[k] && !p[k]);
-    if (opened) {
-      const wasOpen = p.left || p.right || p.dock;
-      for (const k of ORDER) if (k !== opened && now[k]) setOpen(k, false);
-      setSize('half');
-      last.current = opened;
-      if (!wasOpen) returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      paneOf(opened)?.querySelector<HTMLElement>('[data-sheet-title]')?.focus({ preventScroll: true });
-    } else if (!leftOpen && !rightOpen && !dockOpen && (p.left || p.right || p.dock)) {
-      // WebKit does not focus a pressed button: then the focus goes to the bottom bar's button of the sheet.
-      const kept = returnTo.current;
-      const inSheet = !!kept && !!last.current && !!paneOf(last.current)?.contains(kept);
-      const back = kept?.isConnected && kept !== document.body && !inSheet
-        ? kept
-        : last.current ? document.querySelector<HTMLElement>(`[data-testid=${NAV}] [aria-controls=${FFT_SHELL.ids[last.current]}]`) : null;
-      returnTo.current = null;
-      back?.focus({ preventScroll: true });
-    }
-    // `now` is rebuilt from the three flags each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone, leftOpen, rightOpen, dockOpen, setOpen]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const target = e.target as Node | null;
-      if (target && target !== document.body && !paneOf(open)?.contains(target)) return;
-      e.preventDefault();
-      setOpen(open, false);
-    };
-    const onDown = (e: PointerEvent) => {
-      const el = e.target as Element | null;
-      if (!el?.isConnected || paneOf(open)?.contains(el) || el.closest(`[data-testid=${NAV}], ${KEEP}`)) return;
-      setOpen(open, false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown, true);
-    };
-  }, [open, setOpen]);
-
-  return { open, size, setSize, close: (id) => setOpen(id, false), toggle: (id) => setOpen(id, !now[id]) };
-}
+import { KEEP, NAV, paneOf, type FftSheets, type SheetId } from './fftSheets';
 
 /** A sheet's head: the handle with the title (a swipe up makes it full, down half or closed), size and close. */
 export function SheetHead({ id, title, sheets }: { id: SheetId; title: string; sheets: FftSheets }) {
@@ -195,7 +108,9 @@ function acts(e: ReactMouseEvent<HTMLElement>): boolean {
  * it is closed (hidden), so nothing in the plot renders again when it opens. It closes on Escape (the focus back on
  * More), a press outside, and after a button that acts.
  */
-export function PhoneTopBar({ views, toolbar, exports }: { views: Ref<HTMLDivElement>; toolbar: Ref<HTMLDivElement>; exports: Ref<HTMLDivElement> }) {
+/** U7 (D40): `tabs`, the Analyzer · Theory tabs, come first; while Theory shows (`away`) they stay and the rest of the
+ *  bar is hidden and inert under the view (FftShell). */
+export function PhoneTopBar({ views, toolbar, exports, tabs, away }: { views: Ref<HTMLDivElement>; toolbar: Ref<HTMLDivElement>; exports: Ref<HTMLDivElement>; tabs: ReactNode; away: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -229,6 +144,8 @@ export function PhoneTopBar({ views, toolbar, exports }: { views: Ref<HTMLDivEle
 
   return (
     <>
+      {tabs}
+      <div className={shell.contents} inert={away} data-away={away ? '' : undefined}>
       <div ref={views} className={shell.phoneViews} />
       <UndoRedo />
       <div ref={wrap} className={shell.phoneMoreWrap}>
@@ -262,6 +179,7 @@ export function PhoneTopBar({ views, toolbar, exports }: { views: Ref<HTMLDivEle
           <div ref={toolbar} className={shell.toolbarPlot} />
           <div ref={exports} className={shell.toolbarExports} role="group" aria-label={t('fft.shell.exports')} />
         </div>
+      </div>
       </div>
     </>
   );

@@ -9,7 +9,7 @@
 // floor", a window by its id such as "blackman-harris"), and when the floor's switch and its line on the plot, or a
 // Welch analysis's title, do not say the same thing. U4b-1 (P6, P17): it also fails on a developer code in the text or
 // a tooltip (`DEV_CODES`: the metrics' export codes such as `snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`), read in
-// the same states plus the Theory panel (each metric's convention), and when the conditions under Results do not name
+// the same states plus the Theory tab (each metric's convention), and when the conditions under Results do not name
 // the estimator, the window, the band, the harmonics and the conventions in words, in English and Norwegian.
 // U4c-1 (P18): and on a check's id (`CHECK_IDS`) in the same states. U5b-2 (BL307): those states include the Compare
 // tab with every example opened, whose Checks column must have checks to word.
@@ -116,11 +116,11 @@ async function walk(page, texts) {
     await take(`12-bit, dock ${d}, cursors, marker, hover`);
   }
   await page.mouse.move(0, 0);
-  // U4b-1: the Theory panel, with each metric's convention.
-  await page.locator('[data-testid=fft-theory-open]').click();
-  await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
-  await take('Theory panel');
+  // U4b-1: the Theory, with each metric's convention (U7: the Theory tab; the conditions are read before it hides them).
   texts.conditions = await conditionsText(page);
+  await page.locator('[data-testid=fft-ws-tab-theory]').click();
+  await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
+  await take('Theory tab');
   await page.keyboard.press('Escape');
   await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-theory]')), 3000);
   await page.locator('[data-testid=fft-open-coherent]').first().click();
@@ -206,7 +206,7 @@ export async function runNumbers(browser, base) {
     en.sw === 'Mean floor' && en.line.startsWith('Mean floor (') && nb.sw === 'Snittgulv' && nb.line.startsWith('Snittgulv ('),
     `EN switch "${en.sw}", line "${en.line}"; NB switch "${nb.sw}", line "${nb.line}"`);
   const dev = finds(texts, DEV_CODES);
-  check(A, 'no developer code in the page\'s text or tooltips, the Theory panel included (P6)', dev.length === 0, dev.slice(0, 6).join('; ') || `none in ${texts.length} states`);
+  check(A, 'no developer code in the page\'s text or tooltips, the Theory tab included (P6)', dev.length === 0, dev.slice(0, 6).join('; ') || `none in ${texts.length} states`);
   const ids = finds(texts, CHECK_IDS);
   const cmp = texts.compareChecks ?? [];
   check(A, 'no check id (C1–C15, C-LEAK) or "N item(s)" header on the page, the checks of every example included, in Results and in the Compare tab’s Checks column (P18, BL307)',

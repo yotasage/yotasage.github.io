@@ -12,11 +12,12 @@ import { IconGear, IconMoon, IconSearch, IconSun } from '../Plotter/PlotterIcons
 
 /**
  * The FFT studio's slim title bar (U1c-1, design.md §3), in place of the site's ToolHeader on this page, as the
- * plotter's: skip link, home link, the tool's name and the analysed dataset, the Theory button (U1c-3b, D22: the
- * workspace tabs went; it opens and closes the Theory panel), and the site's theme, language, command palette and
- * settings controls.
+ * plotter's: skip link, home link, the tool's name and the analysed dataset, the "Analyzer · Theory" tabs centred
+ * (U7, D40: `tabs`, ./TheoryView.tsx's WorkspaceTabs; none on a phone, whose top bar holds them), and the site's theme,
+ * language, command palette and settings controls. The left and right groups share the room left beside the tabs
+ * equally, so the tabs sit in the middle while both fit (the dataset's name gives way first).
  */
-export default function FftTitleBar({ dataset, theoryOpen, onTheory }: { dataset?: string; theoryOpen: boolean; onTheory: (opener: HTMLElement) => void }) {
+export default function FftTitleBar({ dataset, tabs }: { dataset?: string; tabs: ReactNode }) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -26,7 +27,8 @@ export default function FftTitleBar({ dataset, theoryOpen, onTheory }: { dataset
   const active: ResolvedTheme | null = mounted ? theme : null;
 
   const skip = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    const target = document.getElementById('main-content');
+    // U7: while Theory shows, its text is the content (the analyzer under it is inert).
+    const target = document.querySelector<HTMLElement>('[data-testid=fft-theory-body]') ?? document.getElementById('main-content');
     if (!target) return;
     e.preventDefault();
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
@@ -43,23 +45,15 @@ export default function FftTitleBar({ dataset, theoryOpen, onTheory }: { dataset
   return (
     <header className={`${shell.titleBar} ds-no-print`} data-testid="fft-title-bar">
       <a href="#main-content" className={shell.skipLink} onClick={skip}>{t('common.skipToContent')}</a>
-      <Link href="/" className={shell.homeLink} aria-label={t('header.homeAria')} title={t('header.homeAria')}>
-        <HomeIcon width={14} height={15} color="currentColor" />
-      </Link>
-      <h1 className={shell.appTitle}>{t('fft.title')}</h1>
-      {dataset ? <span className={shell.datasetName} title={dataset}>{dataset}</span> : null}
+      <div className={shell.titleLeft}>
+        <Link href="/" className={shell.homeLink} aria-label={t('header.homeAria')} title={t('header.homeAria')}>
+          <HomeIcon width={14} height={15} color="currentColor" />
+        </Link>
+        <h1 className={shell.appTitle}>{t('fft.title')}</h1>
+        {dataset ? <span className={shell.datasetName} title={dataset}>{dataset}</span> : null}
+      </div>
+      {tabs}
       <div className={shell.titleRight}>
-        <button
-          type="button"
-          className={shell.titleBtn}
-          data-testid="fft-theory-open"
-          aria-expanded={theoryOpen}
-          aria-controls={theoryOpen ? 'fft-theory' : undefined}
-          title={t('fft.theory.title')}
-          onClick={(e) => onTheory(e.currentTarget)}
-        >
-          {t('fft.ws.theory')}
-        </button>
         <div className={shell.segmented} role="group" aria-label={t('header.themeSelector')}>
           {themes.map((th) => (
             <button key={th.id} type="button" className={shell.segBtn} aria-label={th.label} title={th.label} aria-pressed={active === th.id} onClick={() => setTheme(th.id)}>

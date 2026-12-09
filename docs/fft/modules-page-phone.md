@@ -18,11 +18,13 @@ The phone layout below 768 px (U5a, design.md §5, [notes-U5a.md](notes-U5a.md))
   what had the focus; the last one closed gives it back (to the bottom bar's button when that was inside the sheet or is
   gone); Escape in the sheet (or on the body) closes it unless something inside took the key (`defaultPrevented`); a
   press outside the sheet and the bottom bar closes it, except in a dialog (Coherent setup, the site's palette and
-  settings) or the Theory panel. `SheetHead` (`fft-sheet-head-<id>`): grip, title `h2`, size button
+  settings), the Theory or the Analyzer · Theory tabs (U7: `KEEP` in fftSheets.ts, with `useFftSheets`; these bars and
+  heads are lazy, lazy.tsx). `SheetHead` (`fft-sheet-head-<id>`): grip, title `h2`, size button
   `fft-sheet-size-<id>` (full/half), close `fft-sheet-close-<id>`; a swipe on it moves the sheet through the custom
   property `--sheet-dy` and on release asks `sheetAfterSwipe` (±48 px). `PhoneNav` (`fft-phone-nav`): three labelled
   buttons with the desktop toggles' test ids `fft-toggle-left|right|dock`, `aria-expanded`, `aria-controls`.
-  `PhoneTopBar({ views, toolbar, exports })`: the view menu's place `views`, `UndoRedo`, More `fft-phone-more`
+  `PhoneTopBar({ views, toolbar, exports, tabs, away })` (U7: the Analyzer · Theory tabs first; while Theory shows the
+  rest is in a `display: contents` wrapper that is `inert` and hidden): the view menu's place `views`, `UndoRedo`, More `fft-phone-more`
   (`aria-expanded`, `aria-controls`) and its panel `fft-phone-more-panel` (`role=group`, `hidden` while closed, so the
   places of the plot's toolbar part and of the view bar and exports inside it stay mounted and the plot does not render
   again when it opens); More closes on Escape inside it (the focus back on More), a press outside, and a press on a
@@ -45,7 +47,7 @@ The phone layout below 768 px (U5a, design.md §5, [notes-U5a.md](notes-U5a.md))
   Export open in place: `position: static`), the plot filling the rows, the panes and the dock hidden until opened as
   fixed bottom sheets above the status line and the bottom bar (`55dvh`, full `100dvh` less both; `sheetIn`; a
   transform only while dragged), `.sheetHead`, `.sheetGrip`, `.sheetTitle`, `.sheetBtn`, `.phoneNav`, `.phoneNavBtn`,
-  the Theory panel over the sheets (z 80); the old stacked layout (page scroll, `62vh` stage, sticky status) is gone.
+  (U7) the Theory view under the top bar over the rest, an open sheet hidden under it, the tabs' well without padding; the old stacked layout (page scroll, `62vh` stage, sticky status) is gone.
 - styles/FftPanels.module.css: `.segColumn`; below 768 px the dock's tab strip wraps (`.dockBar`).
 - styles/FftPlot.module.css (R5): the legend is at least `min(100% − 20px, 280px)` wide at most (54 % as before on a
   wider plot); below 768 px a name longer than it wraps.

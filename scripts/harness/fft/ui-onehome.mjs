@@ -11,7 +11,7 @@
 // header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
 // presets are also counted over the Analyzer and the Compare dock tab (P3: U1c-3b gave them one home, the Datasets
 // section, when the Examples workspace went). U1c-3a: the Compare dock tab is walked like the others (with a second
-// dataset open it holds each row's remove button too, P60). U1c-3b: the Theory panel is walked (opened from the title
+// dataset open it holds each row's remove button too, P60). U1c-3b: the Theory (U7: the Theory tab) is walked (opened from the title
 // bar); its citations and reference links are the text's, not controls, and are left out. U4b-1 (D35, P1): every
 // figure has one row in the results rail (the headline rows are no longer repeated in the full list), and a
 // measurement chip is a pointer to its rail row, not a second home: it counts as none when it shows exactly that row's
@@ -65,7 +65,7 @@ const HOMES = [
 export function controlsInPage(active = false) {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory panel' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
@@ -192,10 +192,10 @@ async function walk(page) {
     await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, d), 3000);
     await take(`dock ${d}`);
   }
-  // U1c-3b: the Theory panel, opened from the title bar (a metric's "i" opens the same panel).
-  await page.locator('[data-testid=fft-theory-open]').click();
+  // U7 (D40): the Theory tab, opened from the title bar (a metric's "i" opens the same view).
+  await page.locator('[data-testid=fft-ws-tab-theory]').click();
   await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
-  await take('Theory panel');
+  await take('Theory tab');
   await page.keyboard.press('Escape');
   await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-theory]')), 3000);
   for (const [id, value, what] of CONDITIONS) {
@@ -244,9 +244,9 @@ async function reach(page, controls, seen) {
   for (const d of DOCK_TABS) openers.push([`fft-status-tab-${d}`, (p) => p.locator(`[data-testid=fft-status-tab-${d}]`).click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
   // Paste data sits in Datasets: open that section first if it is closed (its header is then the opening click).
   openers.push(['Paste data', async (p) => { await expandSections(p); await p.getByRole('button', { name: 'Paste data', exact: true }).click(); }, (p) => p.getByRole('button', { name: 'Paste data', exact: true }).click()]);
-  // U1c-3b: the Theory panel's own buttons, from the title bar's Theory button.
-  openers.push(['fft-theory-open', async (p) => { await p.locator('[data-testid=fft-theory-open]').click(); await p.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 }); },
-    (p) => p.locator('[data-testid=fft-theory-close]').click()]);
+  // U7: the Theory view's own controls, from the title bar's Theory tab, left by the Analyzer tab.
+  openers.push(['fft-ws-tab-theory', async (p) => { await p.locator('[data-testid=fft-ws-tab-theory]').click(); await p.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 }); },
+    (p) => p.locator('[data-testid=fft-ws-tab-analyzer]').click()]);
   for (const v of VIEWS.slice(1)) openers.push([`fft-plot-tab-${v}`, (p) => p.locator(`[data-testid=fft-plot-tab-${v}]`).click(), (p) => p.locator('[data-testid=fft-plot-tab-spectrum]').click()]);
   for (const [name, open, close] of openers) {
     await open(page);
@@ -387,9 +387,10 @@ export async function runOneHome(browser, base) {
       if (c) where.push(`${ws} ×${c}`);
       n += c || 0;
     }
-    const tabs = await page.locator('[data-testid=fft-title-bar] [role=tab]').count();
-    check(A, `one place: the example records (${label} as the sample), the Datasets section; no workspace tabs in the title bar`, n === 1 && tabs === 0,
-      `${where.join(', ')}; ${tabs} title bar tabs`);
+    // U7 (D40): the title bar's tabs are Analyzer and Theory only (no Examples or Compare workspace).
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-title-bar] [role=tab]')].map((b) => b.dataset.testid).join(','));
+    check(A, `one place: the example records (${label} as the sample), the Datasets section; the title bar's tabs are Analyzer and Theory only`, n === 1 && tabs === 'fft-ws-tab-analyzer,fft-ws-tab-theory',
+      `${where.join(', ')}; title bar tabs ${tabs || 'none'}`);
   } finally {
     await closeArea(A, context, page);
   }

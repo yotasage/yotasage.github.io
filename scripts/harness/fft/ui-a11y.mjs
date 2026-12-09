@@ -13,7 +13,7 @@
 //    (U6b-2a, ringMeasure in ui-contrast.mjs) and the regions in ux.md §9's order (title bar,
 //    toolbar, Data & Setup, headline strip, plot, Results, dock, status line); a tab list's tabs by the arrow keys. Then
 //    the states of the onehome inventory reached by keys only (each view chosen with the arrows and Enter, the Show and
-//    Export menus opened with Enter, each dock tab by the arrows, the Theory panel, Paste data, the settings that ask
+//    Export menus opened with Enter, each dock tab by the arrows, the Theory tab, Paste data, the settings that ask
 //    for more fields chosen in their lists by keys, undone with Ctrl+Z): every control of the inventory is reached.
 // 3. The plot: one tab stop with role, name and text alternative (the tone, the rail's headline rows exactly, the
 //    harmonics; renewed for another dataset), the arrow keys moving cursor A one bin and Shift ten, and the polite live
@@ -372,14 +372,14 @@ async function walkInventory(browser, base) {
       }
     };
     await dockWalk('');
-    // The Theory panel from the title bar, walked, closed with Escape.
-    await press(page, '[data-testid=fft-theory-open]');
+    // U7: the Theory tab (Enter on it from the title bar), walked from its Back link, left with Escape.
+    await press(page, '[data-testid=fft-ws-tab-theory]');
     await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
-    await page.focus('[data-testid=fft-theory] button');
+    await page.focus('[data-testid=fft-theory-back]');
     const first = await keyOf(page);
-    if (first && !reached.has(first)) reached.set(first, 'Theory panel');
-    await tabWalk(page, 'Theory panel', reached, { inside: (f) => f.region === 'theory', max: 200 });
-    await page.focus('[data-testid=fft-theory] button').catch(() => {});
+    if (first && !reached.has(first)) reached.set(first, 'Theory');
+    await tabWalk(page, 'Theory', reached, { inside: (f) => f.region === 'theory', max: 200 });
+    await page.focus('[data-testid=fft-theory-back]').catch(() => {});
     await page.keyboard.press('Escape');
     await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-theory]')), 3000);
     // The settings that ask for more fields, chosen by keys, walked in Data & Setup, undone with Ctrl+Z.

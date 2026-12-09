@@ -1,7 +1,8 @@
-// FFT U1c-3b (D22, P47): the theory and references as the Theory panel's content (it was the Theory workspace), loaded
-// on first use (./lazy.tsx, P2). Section 2 holds each figure of the analysis shown with its description, formula,
-// convention and source: a metric's "i" opens the panel there (`at`, the metric's id), scrolls it into view and gives
-// its heading the focus (U4b-1: the convention in words, lib/fft/resultsWords.ts, not the exports' code); without `at` the frame's title has it (TheoryDrawer.tsx). KaTeX MathML; citations through the
+// FFT U1c-3b (D22, P47): the theory and references as the Theory's content (U7, D40: the Theory tab's view, TheoryView.tsx, which loads it),
+// loaded on first use (./lazy.tsx, P2). Section 2 holds each figure of the analysis shown with its description, formula,
+// convention and source: a metric's "i" or `#fft-theory-m-<id>` opens the tab there (`at`, the metric's id), scrolls it
+// into view and gives its heading the focus (U4b-1: the convention in words, lib/fft/resultsWords.ts, not the exports'
+// code); without `at` the focus stays where it is (the tab). KaTeX MathML; citations through the
 // IEEE `Bibliography` from getStaticProps (pages/fft/main.tsx). U6a-2 (P41): every word is in lib/ui/i18n/fftTheory.ts
 // and fftTheoryMetrics.ts (EN and NB); a sentence holding formulas or citations has `{name}` places that `fill` puts
 // them in, and the citations are made in this code's order, so they are numbered the same in both languages. Formulas
@@ -15,6 +16,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { conventionWords, metricDescription, metricText, type Words } from '../../lib/fft/resultsWords';
 import styles from '../../styles/Fft.module.css';
 import '../../lib/ui/i18nRegister/fftTheory';
+import { theoryPartId } from './theoryTab';
 
 export interface TheoryPanelProps {
   references: BibEntry[];
@@ -26,8 +28,6 @@ export interface TheoryPanelProps {
   nonce: number;
 }
 
-/** The element id of a metric's part in the panel. */
-export const theoryPartId = (metricId: string) => `fft-theory-m-${metricId}`;
 
 /** A sentence of the words with its `{name}` places filled by nodes (inline formulas, citations). */
 function fill(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -40,13 +40,15 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
   const bib = new Bibliography(references);
   const known = new Set(references.map((r) => r.key));
 
+  // U7: an address naming a part can come before the first analysis; its part is found once the figures are in.
+  const has = metrics.length > 0;
   useEffect(() => {
     if (at === null) return;
     const part = document.getElementById(theoryPartId(at));
     if (!part) return;
     part.scrollIntoView({ block: 'start' });
     part.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
-  }, [at, nonce]);
+  }, [at, nonce, has]);
 
   return (
     <div data-testid="fft-theory-content">

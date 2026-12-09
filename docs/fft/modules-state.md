@@ -29,7 +29,7 @@ the part you need here rather than the code.
   X scale, theme, the three overlays, window view/compare, windowed, at f0), U3a's `markers: Marker[]` (`id`, `bin`,
   `name?`), `cursors: CursorsDoc` (`a?`, `b?`, `active`) and `binGrid: BinGrid | null` (`df`, `bins`), `datasets: DatasetsDoc` of `DatasetMeta` (id, name, format, rows, columns, source file/preset/received,
   `presetId`, `defaults`; never samples), U4d-1's `strip: StripDoc` (lib/fft/strip.ts; `sanitizeDoc` checks it with
-  `sanitizeStrip`, a session without one gets the ADC preset)), `FftView` (limits per tab, outside undo; U2b-2: `legend` offsets per tab and `hidden` series ids, checked by `sanitizeView`, `isSeriesId`, `LEGEND_OFFSET_MAX`, `HIDDEN_MAX`), `FftUi` (workspace, panels);
+  `sanitizeStrip`, a session without one gets the ADC preset)), `FftView` (limits per tab, outside undo; U2b-2: `legend` offsets per tab and `hidden` series ids, checked by `sanitizeView`, `isSeriesId`, `LEGEND_OFFSET_MAX`, `HIDDEN_MAX`), `FftUi` (workspace, panels; U7, D40: `FftWorkspace` is 'analyzer' | 'theory', 'theory' saved while the Theory tab shows and read back as the Analyzer with `openTheory`);
   `DOC_LIMITS`, `defaultDoc`/`defaultPlot`/`defaultSignal`/`defaultView`/`defaultUi`, `metaOf(ds, source, presetId)`,
   D18's `defaultSignalFor`, `defaultSetupFor`, `carrySetup` (copies of the page's, which U1b removes), and every check
   of untrusted input: `sanitizeSignal`, `sanitizePlot`, `checkBinGrid`, `checkMarker`, `sanitizeMarkers(raw, grid)`,

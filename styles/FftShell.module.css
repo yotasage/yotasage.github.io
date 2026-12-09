@@ -6,8 +6,11 @@
   --sh-split: 6px;
   /* U5a: the phone's bottom bar (none above 768 px); the floating wait keeps above it. */
   --sh-nav-h: 0px;
-  display: flex;
-  flex-direction: column;
+  /* U7 (D40): a grid of one column and the rows title bar, notes, toolbar, body, status line, phone bar, so the Theory
+     view can lie over the rows under the title bar (under the top bar on a phone) while the analyzer keeps its size. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
   height: 100vh;
   height: 100dvh;
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -41,6 +44,7 @@
 
 /* ---- Title bar ---- */
 .titleBar {
+  grid-row: 1;
   position: relative;
   display: flex;
   align-items: center;
@@ -107,11 +111,50 @@
   margin-right: var(--pl-space-2);
 }
 
+/* U7: the left and right groups share the room beside the tabs equally, so the tabs are centred while both fit. */
+.titleLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .titleRight {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--pl-space-1);
+  flex: 1 1 0;
   margin-left: auto;
+}
+
+/* The Analyzer · Theory tabs (the site's PillTabs, size sm: 34 px in the 36 px bar). */
+.wsTabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+/* No box of its own: its children are the shell's grid rows (the Analyzer's tab panel, the phone's top bar tools). */
+.contents {
+  display: contents;
+}
+
+/* U7: every row in the one column (the Theory view spans rows 2 to the end over them; without this, a row whose cells
+   it takes would be placed in a second column). */
+.titleBar,
+.notes,
+.toolbarRow,
+.body,
+.status,
+.phoneNav {
+  grid-column: 1;
+}
+
+/* U7: while Theory shows, the analyzer's parts under it keep their place and size but are not drawn (and inert). */
+.shell [data-away] {
+  visibility: hidden;
 }
 
 .segmented {
@@ -188,6 +231,7 @@
 /* ---- Toolbar row: the panel toggles, the plot's tabs and choices, the figure exports, undo and redo; one row from
    1280 px (U1c-2b), above the stage so its menus open over the plot ---- */
 .toolbarRow {
+  grid-row: 3;
   position: relative;
   z-index: 30;
   display: flex;
@@ -225,6 +269,7 @@
 
 /* ---- Notes (session, link, worker lost) under the title bar ---- */
 .notes {
+  grid-row: 2;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
@@ -242,6 +287,7 @@
 
 /* ---- Body: panels and plot, then the dock ---- */
 .body {
+  grid-row: 4;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -392,6 +438,7 @@
 
 /* ---- Status line ---- */
 .status {
+  grid-row: 5;
   display: flex;
   align-items: center;
   gap: var(--pl-space-3);
@@ -503,20 +550,15 @@
   to { opacity: 1; }
 }
 
-/* ---- Theory panel (U1c-3b, D22): a drawer over the Results pane, opened from the title bar and each "i" ---- */
+/* ---- Theory (U7, D40): the Theory tab's full-width view over the rows under the title bar (on a phone under the top
+   bar, whose tabs stay); the analyzer stays laid out beneath it ---- */
 .theory {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  grid-row: 2 / -1;
+  grid-column: 1;
   z-index: 35;
   display: flex;
-  flex-direction: column;
-  width: min(100%, max(var(--sh-right), 480px));
-  box-sizing: border-box;
+  min-height: 0;
   background: var(--pl-panel);
-  border-left: 1px solid var(--pl-line);
-  box-shadow: var(--pl-shadow-pop);
   animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
 }
 
@@ -528,34 +570,40 @@
   text-underline-offset: 2px;
 }
 
-.theory[data-wide] {
-  width: 100%;
-  border-left: 0;
+.theorySection {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .theoryHead {
-  display: flex;
-  align-items: center;
-  gap: var(--pl-space-1);
   flex: 0 0 auto;
   min-height: var(--pl-panel-head-h);
-  padding: 0 var(--pl-space-1) 0 var(--pl-space-3);
+  padding: 0 var(--pl-space-4);
   border-bottom: 1px solid var(--pl-line);
 }
 
-.theoryTitle {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--pl-text-m);
+/* "Back to the analyzer": a link (underlined as the Theory's others), its arrow drawn and not read. */
+.theory .theoryBack {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: var(--pl-panel-head-h);
+  color: var(--pl-accent);
   font-weight: 600;
-  color: var(--pl-ink);
-  outline: none;
 }
 
-.theoryTitle:focus-visible {
-  outline: 2px solid var(--pl-focus);
-  outline-offset: 2px;
+.theory .theoryBack::before {
+  content: '←' / '';
+}
+
+.theoryTitle {
+  margin: 0 0 var(--pl-space-2);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--pl-ink);
 }
 
 .theoryBody {
@@ -566,7 +614,7 @@
   padding: var(--pl-space-3) var(--pl-space-4) var(--pl-space-4);
 }
 
-/* Full width keeps lines to a readable length. */
+/* Lines kept to a readable length. */
 .theoryMeasure {
   max-width: 880px;
   margin: 0 auto;
@@ -861,6 +909,7 @@
 }
 
 .phoneNav {
+  grid-row: 6;
   display: flex;
   flex: 0 0 var(--sh-nav-h);
   gap: var(--pl-space-1);
@@ -904,13 +953,21 @@
   color: var(--pl-ink);
 }
 
-/* Theory fills the screen over the sheets (opened from a Results row's "i"). */
+/* U7: the Analyzer · Theory tabs first in the top bar; their well without its padding, so the row stays one 40 px
+   target high (48 px). */
+.shell[data-mode='phone'] .wsTabs [role='tablist'] {
+  padding: 0;
+}
+
+/* Theory under the top bar, whose tabs stay; the notes above it stay too. */
 .shell[data-mode='phone'] .theory {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  width: auto;
-  border-left: 0;
+  grid-row: 4 / -1;
+}
+
+.shell[data-mode='phone'] .theoryHead,
+.shell[data-mode='phone'] .theoryBody {
+  padding-left: var(--pl-space-3);
+  padding-right: var(--pl-space-3);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -923,4 +980,9 @@
   .shell[data-mode='phone'][data-sheet] :is(.left, .right, .dock) {
     animation: none;
   }
+}
+
+/* U7: an open phone sheet under Theory is hidden too (after its own `visibility: visible` above). */
+.shell[data-theory][data-mode='phone'] :is(.left, .right, .dock) {
+  visibility: hidden;
 }

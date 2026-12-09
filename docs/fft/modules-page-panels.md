@@ -10,8 +10,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   band, harmonics and conventions in words; U4a: numbers by lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
   checks (ChecksList), then the settings link, the results exports (P2: `loadResults()` loads
   lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
-  Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory panel at its part; the
-  metric info dialog went). `ResultsAndChecksProps` (`dock`, `onShowCoherence`, `onSnap`, `onInfo`), default `ResultsAndChecks`.
+  Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory at its part, U7: the
+  Theory tab; the metric info dialog went). `ResultsAndChecksProps` (`dock`, `onShowCoherence`, `onSnap`, `onInfo`), default `ResultsAndChecks`.
 - [ResultsList.tsx](../../components/Fft/ResultsList.tsx) (4.2, U1c-2b, design.md §3): `fft-results-list`, one list of
   rows `fft-result-row` (U4b-1, D35, P1: one row per metric, `data-metric` the metric's id; `HEADLINE_METRICS`, SNR,
   SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under
@@ -51,11 +51,12 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   dataset is removed in the Datasets section, which the line `fft-compare-remove-note` under the table names
   (`fft.compare.removeWhere`); U6b-2b (BL310): the show column's header is words for a screen reader only
   (`fft.compare.overlay` in FftPlot.module.css's `.srOnly`): `CompareDockProps`, default `CompareDock`.
-- [TheoryDrawer.tsx](../../components/Fft/TheoryDrawer.tsx) (3.1, U1c-3b, D22, design.md §3): the Theory panel's frame,
-  in the main chunk: `fft-theory` (`id=fft-theory`, `role=dialog`, `aria-modal=false`: not modal, no focus trap;
-  `data-at` the metric or empty, `data-wide`), the title `fft-theory-title` (focused when opened from the title bar),
-  "Full width" `fft-theory-wide` (`aria-pressed`), × `fft-theory-close`, Escape inside it closes; the scrolling body
-  `fft-theory-body` with the lazy TheoryPanel: `TheoryDrawerProps`, default `TheoryDrawer`.
+- [TheoryView.tsx](../../components/Fft/TheoryView.tsx) (U7, D40, design.md §3; lazy with its content): the Theory
+  tab's panel `fft-theory` (`id=fft-ws-panel-theory`, `role=tabpanel` labelled by the Theory tab, `data-at` the metric
+  or empty), a `section` landmark named by the title: the head with "Back to the analyzer" `fft-theory-back` (a link;
+  the focus goes back as Escape's), the scrolling body `fft-theory-body` (to the top on each opening without a part)
+  with the title `fft-theory-title` and TheoryPanel. `TheoryViewProps`, default `TheoryView`. (TheoryDrawer.tsx, the
+  drawer with Full width and ×, went in U7.)
 - [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx) (8.4, was TheoryWorkspace.tsx; U1c-3b): the theory and
   references (KaTeX MathML, IEEE `Bibliography` from getStaticProps) as the panel's content `fft-theory-content`;
   section 2 has a part per metric of the analysis shown (`fft-theory-m-<id>`: heading, description, formula,
@@ -65,13 +66,15 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   inline formulas and citations into a sentence's `{name}` places, the citations made in the code's order so they are
   numbered the same in EN and NB. U6b-2b: section 3's window table (`fft-theory-windows`) is a `.stackTable` with
   `data-wrap` (column names on two lines when narrow; below 600 px each window a block of four labelled values, `data-head`
-  and `data-label`, real `th`/`td`), so it never scrolls sideways. `TheoryPanelProps`, `theoryPartId(id)`, default `TheoryPanel`.
+  and `data-label`, real `th`/`td`), so it never scrolls sideways. U7: a part asked for before the first analysis is
+  found once the figures are in; `theoryPartId` is theoryTab.tsx's. `TheoryPanelProps`, default `TheoryPanel`.
 - [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U4b-2, D36: the one home of ENBW; a width of one bin reads "1 bin"; U1c-2b: in the dock's
   Window figures tab; 10 tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris
   (1978) reference: `WindowFiguresProps`, default `WindowFigures` (U4a: numbers by lib/fft/format.ts, locale-free, the
   window by `windowShortName`; its own `windowName` and the Norwegian decimal comma went).
 - [lazy.tsx](../../components/Fft/lazy.tsx) (2.6, P2): `next/dynamic` parts loaded on first use: CompareDock (U1c-3a),
-  TheoryPanel (U1c-3b; `ExamplesGallery` and the info dialog's `KatexSpan` went), Coherent setup, Window figures; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
+  TheoryView with TheoryPanel (U1c-3b, U7; `ExamplesGallery` and the info dialog's `KatexSpan` went), Coherent setup, Window figures;
+  U7 (B-JS): PhoneTopBar, PhoneNav and SheetHead (below 768 px only) and LostNotice; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
   U4d-1: `HeadlineStrip` (fetched at start by `preloadHeadlineStrip`, drawn with the first result; an empty `.hold` band of
   the strip's height until then) and `StripPopover` (on first use). U4d-2a: `StripSlot` (no box of its own; FftTool marks it
   `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed).

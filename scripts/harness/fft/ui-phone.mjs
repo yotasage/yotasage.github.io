@@ -92,7 +92,7 @@ async function arrival(page) {
     return {
       stage: r('[data-testid=fft-stage]'), strip: r('[data-testid=fft-strip]'), canvas: r('[data-testid=fft-plot] canvas'), bar: r('[data-testid=fft-toolbar-row]'), status: r('[data-testid=fft-status-line]'),
       nav: r('[data-testid=fft-phone-nav]'), title: r('[data-testid=fft-title-bar]'),
-      barItems: ['fft-view-menu', 'fft-undo', 'fft-redo', 'fft-phone-more'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
+      barItems: ['fft-ws-tab-analyzer', 'fft-ws-tab-theory', 'fft-view-menu', 'fft-undo', 'fft-redo', 'fft-phone-more'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
       navItems: [...document.querySelectorAll('[data-testid=fft-phone-nav] button')].map((b) => b.dataset.testid),
       desk: ['fft-show-menu', 'fft-export-menu', 'fft-plot-tab-time', 'fft-view-fit'].filter((id) => document.querySelector(`[data-testid=${id}]`)?.getClientRects().length),
       vh: innerHeight, vw: innerWidth,
@@ -107,9 +107,9 @@ async function arrival(page) {
   const canvas = m.canvas ? (m.canvas.w * m.canvas.h) / area : 0;
   check(A, 'arrival (390×844): the plot first: it takes at least 60 % of the screen, all of it on the first screen (P34)',
     share >= 0.6 && !!m.stage && m.stage.t >= 0 && m.stage.b <= m.vh, `plot ${(share * 100).toFixed(1)} % (${Math.round(m.stage?.w)}×${Math.round((m.stage?.b ?? 0) - plotTop)} at ${Math.round(plotTop)} px, under the headline strip of ${Math.round(m.strip?.h ?? 0)} px), canvas ${(canvas * 100).toFixed(1)} %`);
-  check(A, 'arrival: a title bar of two rows, the top bar in one row (view menu, Undo, Redo, More; the rest in More), the status line and the bottom bar (Data & Setup, Results, the dock) on the first screen; no sheet open and nothing wider than 390 px',
+  check(A, 'arrival: a title bar of two rows, the top bar in one row (the Analyzer · Theory tabs (U7), view menu, Undo, Redo, More; the rest in More), the status line and the bottom bar (Data & Setup, Results, the dock) on the first screen; no sheet open and nothing wider than 390 px',
     // U5b-2: two rows of 40 px targets (P36) and the bar's border: at most 88 px (a third row would be 120).
-    m.title?.h <= 88 && m.bar?.h <= 48 && m.barItems.length === 4 && m.desk.length === 0 && m.navItems.join() === 'fft-toggle-left,fft-toggle-right,fft-toggle-dock' &&
+    m.title?.h <= 88 && m.bar?.h <= 48 && m.barItems.length === 6 && m.desk.length === 0 && m.navItems.join() === 'fft-toggle-left,fft-toggle-right,fft-toggle-dock' &&
     m.status && m.status.b <= m.nav?.t + 1 && m.nav?.b <= m.vh && d.mode === 'phone' && !d.sheet && !isSideways(s),
     `title ${Math.round(m.title?.h)} px, top bar ${Math.round(m.bar?.h)} px with ${m.barItems.join(' ')}; outside More ${m.desk.join(' ') || 'none'}; status ${Math.round(m.status?.t)}–${Math.round(m.status?.b)}, bottom bar ${Math.round(m.nav?.t)}–${Math.round(m.nav?.b)}; sheet ${d.sheet ?? 'none'}; ${fmtSide(s)}`);
   note(A, "the plot's share on arrival", `${(share * 100).toFixed(1)} % of 390×844 (the canvas ${(canvas * 100).toFixed(1)} %)`);
@@ -359,7 +359,7 @@ async function reach(page, want) {
     await take(`the dock, ${d}`);
   }
   await escape();
-  await page.locator('[data-testid=fft-theory-open]').click();
+  await page.locator('[data-testid=fft-ws-tab-theory]').click();
   await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
   await take('Theory');
   await escape();

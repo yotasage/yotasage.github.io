@@ -3,8 +3,8 @@
 // saved setups are hooks and components of their own (./useFft*.ts, ./useCoherent.tsx, ./useSavedSetups.ts); this
 // file reads only the datasets and the signal's kind from the store and holds the result and the notes. U1c-3a (D22):
 // Compare is the dock's Compare tab and overlays on the one plot, no longer a workspace. U1c-3b (D22): the examples are
-// in the Datasets section only and Theory is a panel over the Results pane (TheoryDrawer), opened from the title bar and
-// from each metric's "i"; the Analyzer is the only workspace.
+// in the Datasets section only. U7 (D40): Theory is a tab in the title bar ("Analyzer · Theory") with a full-width view
+// over the analyzer (./theoryTab.tsx, ./TheoryView.tsx), also opened from each metric's "i".
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
@@ -23,17 +23,16 @@ import CursorReadout from './CursorReadout';
 import MarkersTab from './MarkersTab';
 import { presetMeta, useKeptFiles } from './session';
 import { useI18n } from '../../lib/ui/i18n';
-import TheoryDrawer from './TheoryDrawer';
+import { useTheoryTab } from './theoryTab';
 import { FftWaitBar } from './FftWait';
 import FftShell from './FftShell';
-import { LostNotice } from './FftNotes';
 import { useFftData, useWorkerLost } from './useFftData';
 import { useFftSession } from './useFftSession';
 import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
-import { HeadlineStrip, preloadHeadlineStrip, StripSlot } from './lazy';
+import { HeadlineStrip, LostNotice, preloadHeadlineStrip, StripSlot, TheoryView } from './lazy';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
@@ -42,7 +41,7 @@ import { loadStrip } from '../../lib/fft/strip';
 import styles from '../../styles/Fft.module.css';
 
 export interface FftToolProps {
-  /** For the Theory panel's citations (getStaticProps, pages/fft/main.tsx). */
+  /** For the Theory's citations (getStaticProps, pages/fft/main.tsx). */
   references: BibEntry[];
 }
 
@@ -87,23 +86,8 @@ export default function FftTool({ references }: FftToolProps) {
   // U1c-3a: the dock as the shell last gave it, so an old session or link in Compare opens its tab.
   const dockRef = useRef<DockHost | undefined>(undefined);
   const onOpenCompare = useCallback(() => dockRef.current?.show('compare'), []);
-  // U1c-3b: the Theory panel (null while closed): the metric whose part it shows (or null, the top) and a count that
-  // changes on every opening; what opened it gets the focus back when it closes.
-  const [theory, setTheory] = useState<{ at: string | null; nonce: number } | null>(null);
-  const [theoryWide, setTheoryWide] = useState(false);
-  const theoryOpener = useRef<HTMLElement | null>(null);
-  const theoryCount = useRef(0);
-  const openTheory = useCallback((at: string | null, opener: HTMLElement | null) => {
-    theoryOpener.current = opener;
-    setTheory({ at, nonce: ++theoryCount.current });
-  }, []);
-  const closeTheory = useCallback(() => {
-    setTheory(null);
-    const o = theoryOpener.current;
-    theoryOpener.current = null;
-    if (o?.isConnected) o.focus();
-  }, []);
-  const onOpenTheory = useCallback(() => openTheory(null, null), [openTheory]);
+  // U7 (D40): the Theory tab (null while the Analyzer shows): the metric whose part it shows (or null, the top).
+  const { theory, open: openTheory, close: closeTheory, onOpenTheory, onTab } = useTheoryTab(store);
   const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store, initialDs);
   const { kv, remember, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
   const presets = useSavedSetups(store, t);
@@ -248,21 +232,8 @@ export default function FftTool({ references }: FftToolProps) {
         ) : null,
         };
       }}
-      theoryOpen={theory !== null}
-      onTheory={(opener) => (theory ? closeTheory() : openTheory(null, opener))}
-      panel={
-        theory && (
-          <TheoryDrawer
-            references={references}
-            metrics={result?.metrics ?? NO_METRICS}
-            at={theory.at}
-            nonce={theory.nonce}
-            wide={theoryWide}
-            onWide={setTheoryWide}
-            onClose={closeTheory}
-          />
-        )
-      }
+      onTab={onTab}
+      theory={theory && <TheoryView references={references} metrics={result?.metrics ?? NO_METRICS} theory={theory} onBack={closeTheory} />}
     />
     </FftStoreContext.Provider>
   );

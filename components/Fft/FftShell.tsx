@@ -13,7 +13,9 @@ import { ReceivedStatus, type ReceivedNote } from './FftNotes';
 import { UndoRedo } from './fftStore';
 import type { PlotHosts } from './PlotStage';
 import { DockTabStrip, StatusDockTabs, useDockTab, type DockHost } from './dock';
-import { PhoneNav, PhoneTopBar, SheetHead, useFftSheets } from './FftPhone';
+import { useFftSheets } from './fftSheets';
+import { PhoneNav, PhoneTopBar, SheetHead } from './lazy';
+import { WorkspaceTabs, type Workspace } from './theoryTab';
 
 /** The places the shell gives the panels' parts (U1c-1): the plot's tabs and choices, readout and exports, and the
  *  dock's chosen tab (U1c-2b: Harmonics table, Spurs, Window figures). */
@@ -53,10 +55,10 @@ export interface FftShellProps {
   overlays: ReactNode;
   /** The analyzer's regions, given the places for their parts once the shell has laid them out. */
   regions: (hosts: ShellHosts) => { left: ReactNode; stage: ReactNode; right: ReactNode };
-  /** U1c-3b (D22): the Theory panel, a drawer over the Results pane (null while closed), and the title bar's button. */
-  panel: ReactNode;
-  theoryOpen: boolean;
-  onTheory: (opener: HTMLElement) => void;
+  /** U7 (D40): the Theory tab's view while it shows (TheoryView, else null): the analyzer stays laid out under it,
+   *  hidden and inert; and the Analyzer · Theory tabs' choice. */
+  theory: ReactNode;
+  onTab: (ws: Workspace) => void;
   summary: string | null;
   received: ReceivedNote | null;
   saved: Signal<SaveState | null>;
@@ -120,6 +122,12 @@ export default function FftShell(p: FftShellProps) {
     [places, phone, dockTab, dockShown, showDock, showResults, showSetup],
   );
   const r = p.regions(hosts);
+  // U7 (D40): while Theory shows, the analyzer's parts under it are hidden and inert (still laid out at their size);
+  // on a phone the top bar stays above the view with its tabs (PhoneTopBar hides the rest), and so do the notes.
+  const away = p.theory != null;
+  const off = away ? { inert: true, 'data-away': '' } : {};
+  const deskOff = phone ? {} : off;
+  const tabs = <WorkspaceTabs theory={away} onTab={p.onTab} />;
   const dataAttrs = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [`data-${k}`, v]));
 
   const toggle = (pane: 'left' | 'right' | 'dock', open: boolean, show: string, hide: string, icon: ReactNode) => (
@@ -149,14 +157,17 @@ export default function FftShell(p: FftShellProps) {
       data-dock-open={L.dockOpen ? '' : undefined}
       data-sheet={sheets.open ?? undefined}
       data-sheet-size={sheets.open ? sheets.size : undefined}
+      data-theory={away ? '' : undefined}
       onPointerDownCapture={p.onPointerDownCapture}
       {...dataAttrs}
     >
-      <FftTitleBar dataset={p.dataset} theoryOpen={p.theoryOpen} onTheory={p.onTheory} />
-      <div className={shell.notes}>{p.notes}</div>
-      <div className={shell.toolbarRow} data-testid="fft-toolbar-row" data-phone={phone ? '' : undefined} role="region" aria-label={t('fft.shell.toolbar')}>
+      <FftTitleBar dataset={p.dataset} tabs={phone ? null : tabs} />
+      {/* The Analyzer tab's panel: no box of its own (display: contents), its parts are the shell's grid rows. */}
+      <div id="fft-ws-panel-analyzer" role="tabpanel" aria-labelledby="fft-ws-tab-analyzer" className={shell.contents}>
+      <div className={shell.notes} {...deskOff}>{p.notes}</div>
+      <div className={shell.toolbarRow} data-testid="fft-toolbar-row" data-phone={phone ? '' : undefined} role="region" aria-label={t('fft.shell.toolbar')} {...deskOff}>
         {phone ? (
-          <PhoneTopBar views={refs.views} toolbar={refs.toolbar} exports={refs.exports} />
+          <PhoneTopBar views={refs.views} toolbar={refs.toolbar} exports={refs.exports} tabs={tabs} away={away} />
         ) : (
           <>
             {toggle('left', !leftCollapsed, t('fft.shell.showLeft'), t('fft.shell.hideLeft'), <IconPanelLeft />)}
@@ -167,7 +178,7 @@ export default function FftShell(p: FftShellProps) {
           </>
         )}
       </div>
-      <main id="main-content" ref={L.bodyRef} className={shell.body}>
+      <main id="main-content" ref={L.bodyRef} className={shell.body} {...off}>
         <div className={shell.mainRow} data-testid="fft-stage-row">
           <div id={FFT_SHELL.ids.left} className={shell.left} role="region" aria-label={t('fft.shell.left')} data-testid="fft-left-pane">
             {phone && <SheetHead id="left" title={t('fft.shell.left')} sheets={sheets} />}
@@ -180,7 +191,6 @@ export default function FftShell(p: FftShellProps) {
             {phone && <SheetHead id="right" title={t('fft.shell.right')} sheets={sheets} />}
             <div className={shell.paneBody} data-testid="fft-results-pane">{r.right}</div>
           </div>
-          {p.panel}
         </div>
         <Splitter label={t('fft.shell.splitDock')} props={L.splitter('dock')} />
         <div id={FFT_SHELL.ids.dock} className={shell.dock} data-testid="fft-dock" data-tab={dockTab} role="region" aria-label={t('fft.shell.dock')}>
@@ -199,7 +209,7 @@ export default function FftShell(p: FftShellProps) {
           />
         </div>
       </main>
-      <div className={shell.status} data-testid="fft-status-line" role="region" aria-label={t('fft.shell.status')}>
+      <div className={shell.status} data-testid="fft-status-line" role="region" aria-label={t('fft.shell.status')} {...off}>
         <span ref={refs.readout} className={shell.statusHint} data-testid="fft-status-hint" />
         <StatusWait />
         {p.received && <ReceivedStatus note={p.received} />}
@@ -212,8 +222,12 @@ export default function FftShell(p: FftShellProps) {
         {!L.dockOpen && !phone && <StatusDockTabs onOpen={showDock} />}
         {!phone && toggle('dock', L.dockOpen, t('fft.shell.showDock'), t('fft.shell.hideDock'), L.dockOpen ? <IconDockDown /> : <IconDockUp />)}
       </div>
-      {phone && <PhoneNav sheets={sheets} />}
-      {p.overlays}
+      <div className={shell.contents} {...off}>
+        {phone && <PhoneNav sheets={sheets} />}
+        {p.overlays}
+      </div>
+      </div>
+      {p.theory}
     </div>
   );
 }

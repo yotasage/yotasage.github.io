@@ -43,12 +43,13 @@ checks are area `a11y` in [modules-harness-ui.md](modules-harness-ui.md).
 - [fftStore.tsx](../../components/Fft/fftStore.tsx) `UndoRedo`: Undo and Redo are named by their text (the arrows
   `aria-hidden`); the step stays their tooltip, which is their description (axe label-content-name-mismatch in
   Norwegian: "Gjør om" against "Ingenting å gjøre om").
-- [FftPhone.tsx](../../components/Fft/FftPhone.tsx) `PhoneTopBar`: More, opened, puts the focus on its first control;
+- [FftPhone.tsx](../../components/Fft/FftPhone.tsx) `PhoneTopBar` (U7: the tabs first, the rest inert while Theory shows): More, opened, puts the focus on its first control;
   a button in it that acts closes it with the focus back on More (Escape did so before).
 - [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx): with `closeOnPick` (the phone's view menu) the picked item
   closes the panel and the focus goes back to the menu's button.
-- [TheoryDrawer.tsx](../../components/Fft/TheoryDrawer.tsx): the non-modal `role=dialog` is a `div` (an `aside` may not
-  take that role; axe aria-allowed-role). [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx): the formula boxes and
+- [TheoryView.tsx](../../components/Fft/TheoryView.tsx) (U7, was TheoryDrawer.tsx's non-modal dialog): the Theory tab's
+  `role=tabpanel` with a `section` landmark named by its title (axe region), the analyzer under it `inert`; the tabs are
+  the site's PillTabs (arrows, Home, End, roving Tab stop). [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx): the formula boxes and
   the window table's scroller are Tab stops (`tabIndex=0`, the table's a labelled group) so they scroll by keys;
   styles/FftShell.module.css `.theory a[href]`: the Theory's links and citations are underlined (axe
   link-in-text-block).
@@ -61,7 +62,9 @@ checks are area `a11y` in [modules-harness-ui.md](modules-harness-ui.md).
 ## Focus order
 
 The Tab order is the DOM order: the skip and home links, the title bar, the toolbar row, Data & Setup, (splitter), the
-headline strip, the plot (canvas, legend, chips), (splitter), Results, (the Theory panel when open), (dock splitter),
-the dock, the status line; then the site footer. The strip reads naturally between Data & Setup and the plot: it is the
+headline strip, the plot (canvas, legend, chips), (splitter), Results, (dock splitter),
+the dock, the status line; then the site footer. U7: the title bar holds the Analyzer · Theory tabs (one Tab stop, the
+arrows between them); while Theory shows, the order is the skip and home links, the title bar with the tabs, Back, the
+Theory's text (formula boxes, the window table's scroller, citations), then the footer. The strip reads naturally between Data & Setup and the plot: it is the
 stage's first row. Every stop shows the site's focus ring (`[data-ds=v2] :focus-visible`) or its own (the canvas, the
 fields' ring).

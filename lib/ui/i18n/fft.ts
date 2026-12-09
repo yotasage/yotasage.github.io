@@ -10,6 +10,8 @@ export const en = {
   'fft.subtitle':
     'Analyze waveforms locally in your browser with convention-tagged ADC/RF figures of merit, coherent sampling checks, and publication-ready Matplotlib-style plots.',
 
+  // U7 (D40): the title bar's tabs.
+  'fft.ws.analyzer': 'Analyzer',
   'fft.ws.theory': 'Theory',
   'fft.lazy.loading': 'Loading…',
 

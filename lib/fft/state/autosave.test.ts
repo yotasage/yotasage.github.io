@@ -125,6 +125,19 @@ describe('session JSON (D21)', () => {
     assert.equal(plain.openTheory, undefined, 'a session saved in the Analyzer opens no panel');
   });
 
+  it('keeps the Theory tab in the session only while it shows (U7, D40)', () => {
+    const on = reduceFft(richState(), { type: 'ui', patch: { workspace: 'theory' } });
+    const back = parseSession(serializeSession(on));
+    assert.ok(back.ok);
+    assert.deepEqual(back.problems, [], 'nothing dropped');
+    assert.equal(back.openTheory, true, 'a reload on Theory opens it again');
+    assert.equal(back.ui.workspace, 'analyzer', 'the store holds the Analyzer; the page opens the tab');
+    const off = reduceFft(on, { type: 'ui', patch: { workspace: 'analyzer' } });
+    const left = parseSession(serializeSession(off));
+    assert.ok(left.ok);
+    assert.equal(left.openTheory, undefined, 'back on the Analyzer, a reload stays there');
+  });
+
   it('refuses a wrong format, version, size or text, with the reason', () => {
     const good = JSON.parse(serializeSession(richState())) as Record<string, unknown>;
     assert.deepEqual(parseSession(null), { ok: false, reason: 'empty' });

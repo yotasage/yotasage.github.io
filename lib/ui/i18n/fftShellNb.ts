@@ -43,9 +43,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.phone.more': 'Mer',
   'fft.phone.moreTip': 'Flere av plottets valg: enheter, skala, stil, Vis, verktøy, zoom og Eksporter',
   'fft.theory.title': 'Teori og konvensjoner for spektralanalyse',
-  'fft.theory.wide': 'Full bredde',
-  'fft.theory.narrow': 'Tilbake til sidepanel',
-  'fft.theory.close': 'Lukk Teori',
+  'fft.theory.back': 'Tilbake til analysatoren',
   // U6a-1: the phone's sheets in the FFT's own words (the plotter's sheet words are not loaded in Norwegian here).
   'fft.sheet.nav': 'Paneler',
   'fft.sheet.full': 'Full høyde',

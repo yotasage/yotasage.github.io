@@ -120,20 +120,21 @@ async function reload(browser, base) {
 }
 
 /** P39 (fixed in A4b): the metric info dialog takes the focus, closes on Escape and gives the focus back. U1c-3b: the
- *  "i" opens the Theory panel (a dialog, not modal) instead; the same three hold for it (area `theory` checks every "i"). */
+ *  "i" opens the Theory instead (U7: the Theory tab's view, a tab panel); the same three hold for it (area `theory`
+ *  checks every "i"). */
 async function infoDialog(browser, base) {
   const { context, page } = await openArea(browser, base, A);
   try {
     const btn = page.locator('button[aria-label^="Formula and convention for"]').first();
     await btn.click();
-    const dialog = page.locator('[role=dialog]');
-    const open = await dialog.first().isVisible().catch(() => false);
-    const focusIn = open && !!(await waitFor(page, () => page.evaluate(() => !!document.activeElement?.closest('[role=dialog]')), 1000));
+    const dialog = page.locator('[data-testid=fft-theory]');
+    const open = !!(await waitFor(page, () => dialog.first().isVisible().catch(() => false), 15_000));
+    const focusIn = open && !!(await waitFor(page, () => page.evaluate(() => !!document.activeElement?.closest('[data-testid=fft-theory]')), 15_000));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     const closed = (await dialog.count()) === 0;
     const back = await btn.evaluate((b) => document.activeElement === b).catch(() => false);
-    check(A, 'the metric info (U1c-3b: the Theory panel from the "i") takes the focus, closes on Escape and gives the focus back', open && focusIn && closed && back,
+    check(A, 'the metric info (U7: the Theory tab from the "i") takes the focus, closes on Escape and gives the focus back', open && focusIn && closed && back,
       `open ${open}, focus inside ${focusIn}, closed by Escape ${closed}, focus back on its button ${back}`);
   } finally {
     await closeArea(A, context, page);

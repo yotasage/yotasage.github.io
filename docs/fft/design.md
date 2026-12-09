@@ -24,7 +24,7 @@ Dark) become export presets, not page themes (P11).
 ## 3. The studio shell (U1c)
 
 ```
-┌ title bar: FFT & Spectrum Analyzer · dataset name · Start · ⋯ ───────────────────────────────┐
+┌ title bar: FFT & Spectrum Analyzer · dataset name ─── ( Analyzer · Theory ) ─── theme EN/NB ⌘K ⚙ ┐
 ├ toolbar: File │ View: Spectrum Time Harmonics Window Noise │ Unit Scale │ Cursors Markers │ Fit │ Export ┤
 ├──────────────┬───────────────────────────────────────────────────────────┬───────────────────┤
 │ Data & Setup │                                                           │ Results           │
@@ -49,8 +49,15 @@ Dark) become export presets, not page themes (P11).
   figures (FW2's strip).
 - **Status line:** the tool hint, cursor deltas, the waits (the plotter's), the analysis in short ("DFT · N 1 048 576
   · Kaiser β 38 · coherent"; M is the results rail's Cycles row's, D36), the saved state; Send to FFT's received note lives here (P24).
-- **Dialogs:** Coherent setup (kept, docked as today), Export, Theory panel; one dialog component with focus and
-  Escape (P39).
+- **Dialogs:** Coherent setup (kept, docked as today), Export; one dialog component with focus and Escape (P39).
+- **Theory (U7, owner's D40, amends D22):** a tab in the title bar, "Analyzer · Theory" (NB "Analysator · Teori"), the
+  site's PillTabs (small) centred between the name and the site's controls; on a phone the same tabs lead the top bar.
+  The Theory is a full-width view over the rows under the title bar (under the top bar on a phone): "← Back to the
+  analyzer", the title, then the theory and references in a column of at most 880 px. The analyzer stays laid out under
+  it, hidden and inert, so nothing in it is measured again or redrawn on the way back, its keys are off and the worker
+  is sent nothing. Ways in: the tab, each metric's "i" (at its part), `#theory` and `#fft-theory-m-<id>`; ways out: the
+  Analyzer tab, Escape, Back, the focus returning to the "i" or the Analyzer tab. The address names it while it shows,
+  and the session keeps the tab only then.
 
 ## 4. The plot (U2)
 

@@ -30,7 +30,7 @@ export type SessionRefusal = 'empty' | 'size' | 'json' | 'format' | 'version';
 
 export type CheckedSession =
   /** `openCompare`: a session saved in the old Compare workspace (U1c-3a): the page opens the Compare dock tab.
-   *  `openTheory`: saved in the old Theory workspace (U1c-3b): the page opens the Theory panel. */
+   *  `openTheory`: saved on the Theory tab (U7, D40; the old Theory workspace before U1c-3b): the page opens it. */
   | { ok: true; doc: FftDoc; view: FftView; ui: FftUi; savedAt: string; problems: string[]; openCompare?: true; openTheory?: true }
   | { ok: false; reason: SessionRefusal };
 

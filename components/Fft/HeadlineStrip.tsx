@@ -16,6 +16,7 @@
 // reference dataset chosen in Customize… each tile shows its difference to that dataset's same figure (tileDelta, from
 // the Compare tab's analysis of it: rows); the strip follows the analysed (active) dataset, as `result` does.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { keysOff } from './fftStore';
 import { editStrip, type StripFigure } from '../../lib/fft/strip';
 import { changeLabel, meterLayout, presetOf, saveStrip, setCollapsed, setMeter, tileDelta, tileView, unitBelow, type StripHome, type TileDelta, type TileView } from '../../lib/fft/stripView';
 import { selectStrip, type FftStore } from '../../lib/fft/state/store';
@@ -141,7 +142,7 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
     const others = [...stage.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.contains(root));
     for (const o of others) o.inert = true;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || keysOff()) return;
       if (document.activeElement?.closest('[role=dialog], [role=menu], [role=listbox], [data-sheet]')) return;
       e.preventDefault();
       showMeter(false);

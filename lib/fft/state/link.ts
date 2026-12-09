@@ -49,7 +49,7 @@ export interface DecodedLink {
   problems: string[];
   /** U1c-3a: a link naming the old Compare workspace: the overlays on and the Compare dock tab opened. */
   openCompare?: true;
-  /** U1c-3b: a link naming the old Theory workspace: the Theory panel opened. */
+  /** U1c-3b: a link naming the old Theory workspace: the Theory tab opened (U7, D40). */
   openTheory?: true;
 }
 

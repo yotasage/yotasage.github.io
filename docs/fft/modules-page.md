@@ -42,9 +42,10 @@ when it passed 40 kB (every line kept):
   wraps inside itself), grid with `--sh-left`/`--sh-right`/`--sh-dock`, splitters, dock (a flex column: tab strip, then
   `.dockPanel` scrolling), status line, the medium and narrow overlays, the phone part (U5a, U5b-2's 40 px targets:
   modules-page-phone.md),
-  the Theory drawer (`.theory` over the Results pane, at
-  least 480 px, `[data-wide]` the whole row, fixed over the screen on a phone; `.theoryHead`, `.theoryTitle`,
-  `.theoryBody`, `.theoryMeasure` at most 880 px wide).
+  U7 (D40): the shell's grid rows (each part `grid-column: 1`), `.titleLeft`, `.wsTabs`, `.contents`, `[data-away]`
+  hidden, the Theory view (`.theory` over rows 2 to the end, rows 4 to the end on a phone; `.theorySection`,
+  `.theoryHead` with `.theoryBack`, `.theoryTitle`, `.theoryBody`, `.theoryMeasure` at most 880 px wide), an open phone
+  sheet hidden under it.
 - [styles/StudioTokens.module.css](../../styles/StudioTokens.module.css) (U1c-1): the studios' `--pl-*` tokens on
   `.studioRoot` (moved from PlotterTokens.module.css, now a shim; `--pl-scrim-faint` added for Coherent setup). Every
   FFT style module uses only these (`scripts/harness/plotter/check-tokens.mjs`, in `check:repo`). U4c-2 (P50): font sizes
@@ -74,7 +75,7 @@ when it passed 40 kB (every line kept):
   places for inline formulas and citations, the window table, the words inside `\text{}` of section 4; U6a-2) with
   [fftTheoryMetrics.ts](../../lib/ui/i18n/fftTheoryMetrics.ts) (2.7, `fft.theory.d.<id>`, each metric's description, the
   English exactly the engine's; U6a-2), both registered by `i18nRegister/fftTheory.ts`, each by its
-  `lib/ui/i18nRegister/fft<Area>.ts` that the component imports. The Theory drawer's frame words are in fftShell.ts.
+  `lib/ui/i18nRegister/fft<Area>.ts` that the component imports. The Theory view's frame words (`fft.theory.title`, `fft.theory.back`) are in fftShell.ts, the tabs' (`fft.ws.*`) in fft.ts.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (2.0): `en` with `fft.wait.*`; U6a-1: `fft.coh.computing` and `computingLeft` (the coherent search's waits).
 - [lib/ui/i18n/fftFigure.ts](../../lib/ui/i18n/fftFigure.ts) (3.3, U2a-2): `fft.fig.*`, the figure builder's titles, axis
   labels (units in brackets), legend names and the labels of floors, spans and markers (D25). U2a-3b: registered in English

@@ -106,6 +106,15 @@ export function undoText(label: HistoryLabel, t: TFunc): string {
   return hasTranslationKey(label.key) ? t(label.key, fmtParams(p)) : t('fft.undo.edit');
 }
 
+let away = false;
+/** U7 (D40): while the Theory tab shows, the analyzer under it is inert and its page keys are off. */
+export const setKeysAway = (v: boolean): void => {
+  away = v;
+};
+/** Whether the analyzer's page keys (undo, the plot's keys, cursors, markers, the meter's and sheets' Escape) leave
+ *  a key alone: the Theory tab shows (U7), or with `el`, it is typed into a field. */
+export const keysOff = (el?: EventTarget | null): boolean => away || (el !== undefined && isTextEntry(el));
+
 /** Whether Ctrl+Z belongs to the focused element (a field the keyboard types into keeps its own text undo). */
 export function isTextEntry(el: EventTarget | null): boolean {
   if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return false;
@@ -122,7 +131,7 @@ export function useUndoKeys(store: FftStore, blocked: { current: boolean }): voi
       const k = e.key.toLowerCase();
       const undo = k === 'z' && !e.shiftKey;
       const redo = (k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey);
-      if ((!undo && !redo) || isTextEntry(e.target) || blocked.current) return;
+      if ((!undo && !redo) || keysOff(e.target) || blocked.current) return;
       e.preventDefault();
       store.dispatch({ type: undo ? 'undo' : 'redo' });
     };

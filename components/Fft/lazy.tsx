@@ -1,6 +1,6 @@
 /**
  * The parts of the FFT tool that the first view does not draw (P2, as the plotter's P5), loaded on first use with
- * `next/dynamic`: the Compare dock tab, the Theory panel's content (U1c-3b), the Coherent setup panel, the Window
+ * `next/dynamic`: the Compare dock tab, the Theory tab's view and content (U1c-3b, U7), the Coherent setup panel, the Window
  * figures, the headline strip's Customize… panel and tile menu (U4d-1). While a chunk arrives for more than 150 ms (the site's waits rule), a
  * small "Loading…" shows in its place.
  *
@@ -14,11 +14,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import type CompareDockComponent from './CompareDock';
-import type TheoryPanelComponent from './TheoryPanel';
+import type TheoryViewComponent from './TheoryView';
 import type CoherentSetupComponent from './CoherentSetup';
 import type WindowFiguresComponent from './WindowFigures';
 import type StripPopoverComponent from './StripPopover';
 import type HeadlineStripComponent from './HeadlineStrip';
+import type * as FftPhoneModule from './FftPhone';
+import type LostNoticeComponent from './LostNotice';
 import strip from '../../styles/FftStrip.module.css';
 
 /** Shown in a part's place while its chunk arrives; nothing for the first 150 ms. */
@@ -44,9 +46,10 @@ export const CompareDock = dynamic(
   { ssr: false, loading: () => <FftLazyLoading /> },
 );
 
-export const TheoryPanel = dynamic(
+// U7 (D40): the Theory tab's view with its content (TheoryPanel), in one chunk.
+export const TheoryView = dynamic(
   // @ts-expect-error TS2835, see above.
-  () => import('./TheoryPanel') as Promise<{ default: typeof TheoryPanelComponent }>,
+  () => import('./TheoryView') as Promise<{ default: typeof TheoryViewComponent }>,
   { ssr: false, loading: () => <FftLazyLoading /> },
 );
 
@@ -87,6 +90,34 @@ export function StripSlot({ collapsed, children }: { collapsed: boolean; childre
     </div>
   );
 }
+/**
+ * U7 (D40; notes-U5c §3's candidate): the phone's top bar, bottom bar and sheet heads, loaded only below 768 px (the
+ * first load gained the site's PillTabs for the Analyzer · Theory tabs). Nothing shows while they arrive: the bars'
+ * rows keep their height in the shell's grid.
+ */
+export const PhoneTopBar = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./FftPhone').then((m: typeof FftPhoneModule) => m.PhoneTopBar),
+  { ssr: false },
+);
+export const PhoneNav = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./FftPhone').then((m: typeof FftPhoneModule) => m.PhoneNav),
+  { ssr: false },
+);
+export const SheetHead = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./FftPhone').then((m: typeof FftPhoneModule) => m.SheetHead),
+  { ssr: false },
+);
+
+/** P1b (U7: out of the first load): the notice when the worker stopped with files only it held. */
+export const LostNotice = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./LostNotice') as Promise<{ default: typeof LostNoticeComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading /> },
+);
+
 export function preloadHeadlineStrip(): void {
   // @ts-expect-error TS2835, see above.
   void import('./HeadlineStrip');

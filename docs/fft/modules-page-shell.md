@@ -10,9 +10,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
   shell: the notes (`fft-session-note`, `fft-link-note`, `fft-not-kept`, `fft-storage-full`, the worker-lost notice),
   the overlays (`CoherentOverlay`, the wait bar), the regions (SetupPanel, PlotSlot or `fft-first`, ResultsAndChecks)
-  and the Theory panel (U1c-3b: `theory` {at, nonce} or null, `openTheory(at, opener)` from the title bar's button and
-  each metric's "i", `closeTheory` giving the focus back to the opener, `theoryWide`; the Examples page went, the
-  examples are the Datasets section's; FftToolProps is `references` only) (U1c-3a: Compare is no workspace; it reads `plot.compare` and whether the Compare
+  and the Theory tab (U7, D40: `useTheoryTab(store)` from theoryTab.tsx; `theory` {at, nonce} or null, `openTheory` as
+  each metric's "i", the lazy TheoryView as the shell's `theory`, `onTab` for the tabs; the Examples page went, the
+  examples are the Datasets section's; FftToolProps is `references` only; U7: the worker-lost notice is the lazy
+  LostNotice) (U1c-3a: Compare is no workspace; it reads `plot.compare` and whether the Compare
   dock tab is seen, `useCompareResults` while either holds, passes its overlays to PlotSlot and its rows to CompareSlot,
   and keeps the shell's `hosts.dock` so an old session or link in Compare opens that tab). The shell `fft-shell` carries `data-active`, `data-n`, `data-df`,
   `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`, `data-sends`
@@ -57,8 +58,13 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   panel `fft-dock-panel`, `role=tabpanel`, which the panels fill through portals; closed it takes no row), the status
   line `fft-status-line` (`fft-status-hint` holding the readout, `fft-status-wait`, `fft-received`,
   `fft-status-summary`, `fft-save-state` with `data-state` pending/saved/failed, while the dock is closed its tabs
-  `fft-status-tab-<id>`, `fft-toggle-dock`). U1c-3b (D22): no workspaces and no `page`; `panel` (the Theory drawer)
-  is drawn in `fft-stage-row` over the Results pane, `theoryOpen` and `onTheory` go to the title bar's Theory button. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in
+  `fft-status-tab-<id>`, `fft-toggle-dock`). U1c-3b (D22): no workspaces and no `page`. U7 (D40): the shell is a grid
+  of one column and six rows (title bar, notes, toolbar row, body, status line, phone bar); `theory` (TheoryView or
+  null) spans rows 2 to the end (4 to the end on a phone) over the analyzer, whose parts are wrapped in
+  `fft-ws-panel-analyzer` (`role=tabpanel`, `display: contents`) and, while Theory shows, get `inert` and `data-away`
+  (`visibility: hidden`; on a phone not the notes and the top bar, whose PhoneTopBar hides all but the tabs);
+  `data-theory` on `fft-shell`; `WorkspaceTabs` go to the title bar (`tabs`) or on a phone to PhoneTopBar; `onTab`.
+  The phone's PhoneTopBar, PhoneNav and SheetHead come from lazy.tsx, `useFftSheets` from fftSheets.ts. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in
   it changes so the memoised plot does not re-render), `Signal`, `createSignal`, `FftShellProps`, default `FftShell`;
   `regions(hosts)` gives the left, stage and right content once the places exist.
 - [dock.tsx](../../components/Fft/dock.tsx) (4.9, U1c-2b, after the plotter's dockTabs.tsx; U1c-3a adds the Compare tab, U3b the Cursors tab, U3c the Markers tab): `DockHost` (`el`, `tab`,
@@ -69,15 +75,29 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx) (2.3, U1c-2b): a toolbar button with a panel under it (a
   disclosure, so its items stay buttons and checkboxes): `aria-expanded`, the panel `<testId>-panel`, closes on Escape
   (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`.
-- [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (5.0, U1c-1; U1c-3b: the workspace tabs went, the Theory button `fft-theory-open` with `aria-expanded` opens and closes the Theory panel): `fft-title-bar`, as the plotter's: skip link,
-  home link, `h1`, the dataset name, the workspace tabs (`PillTabs`), theme, EN/NB, command palette, settings.
+- [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (4.9, U1c-1; U7, D40: the Theory button went for the tabs): `fft-title-bar`, as the plotter's: skip link
+  (to the Theory's text while it shows), `.titleLeft` (home link, `h1`, the dataset name), `tabs` (the Analyzer · Theory
+  WorkspaceTabs, centred: the left and right groups share the room beside them equally; none on a phone), `.titleRight`
+  (theme, EN/NB, command palette, settings).
+- [theoryTab.tsx](../../components/Fft/theoryTab.tsx) (U7, D40; first load): `useTheoryTab(store)` → `{ theory, open(at,
+  opener?), close, onOpenTheory, onTab }`: the address (`#theory`, `#fft-theory-m-<id>`, replaceState) and the store's
+  `ui.workspace` follow the tab (a store subscription puts it right after a restored session's load), `setKeysAway`,
+  the focus back to the opener or `fft-ws-tab-analyzer` before paint, Escape (not inside a dialog, menu or list), the
+  hash read on load and on `hashchange`; a session's or old link's `onOpenTheory` only before anything was chosen.
+  `WorkspaceTabs` (`fft-ws-tabs`, the site's PillTabs unchanged, `size="sm"`, `idPrefix="fft-ws"`: tabs
+  `fft-ws-tab-analyzer|theory`, panels `fft-ws-panel-<id>`), `theoryPartId(id)`, `theoryAt(hash)`, `Workspace`, `TheoryAt`.
+- [fftSheets.ts](../../components/Fft/fftSheets.ts) (U7: out of FftPhone.tsx, first load): `useFftSheets`, `FftSheets`,
+  `SheetId`, `NAV`, `KEEP` (now with `fft-ws-tabs`), `paneOf`; its Escape is off while Theory shows.
 - [FftNotes.tsx](../../components/Fft/FftNotes.tsx) (3.5, U1c-1): `ReceivedNote`, `receivedText`, `ReceivedStatus`
-  (`fft-received` on the status line, P24), `LostNotice` (`fft-worker-lost`, `fft-open-again`), out of FftTool.
+  (`fft-received` on the status line, P24), out of FftTool.
+- [LostNotice.tsx](../../components/Fft/LostNotice.tsx) (U7: out of FftNotes.tsx, lazy): default `LostNotice`
+  (`fft-worker-lost`, `fft-open-again`), the notice when the worker stopped with files only it held (P1b).
 - [portal.ts](../../components/Fft/portal.ts) (0.5, U1c-1): `into(host, node)`: a part into its place in the shell
   through a portal, or where it is.
 - [fftStore.tsx](../../components/Fft/fftStore.tsx) (7.6, U1b): `FftStoreContext`, `useStore`, `useFft(selector)`,
   `useFftDispatch`, `usePanel(id)` (a `<details>` open in `ui.panels`), `undoText(label, t)` (keys and field names
-  worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; not in text fields
+  worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; U7: `keysOff(el)` and `setKeysAway`: the page keys (undo, the plot's
+  keys, cursors, markers, the meter's and sheets' Escape) are off while Theory shows; not in text fields
   or the Coherent panel), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
 - [slots.tsx](../../components/Fft/slots.tsx) (4.0, U1b, P48): `PlotSlot` (memo; PlotStage with the plot choices from
   the store and the shell's `hosts`, the dock among them; Undo/Redo moved to the shell's toolbar row in U1c-1; U1c-2b:

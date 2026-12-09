@@ -41,9 +41,7 @@ export const en = {
   'fft.phone.more': 'More',
   'fft.phone.moreTip': 'More of the plot’s choices: units, scale, style, Show, tools, zoom and Export',
   'fft.theory.title': 'Spectral Analysis Theory & Conventions',
-  'fft.theory.wide': 'Full width',
-  'fft.theory.narrow': 'Back to a side panel',
-  'fft.theory.close': 'Close Theory',
+  'fft.theory.back': 'Back to the analyzer',
   // U6a-1: the phone's sheets in the FFT's own words (the plotter's sheet words are not loaded in Norwegian here).
   'fft.sheet.nav': 'Panels',
   'fft.sheet.full': 'Full height',

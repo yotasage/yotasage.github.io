@@ -166,12 +166,12 @@ export const STATES = {
   },
   'export-dialog': { later: 'E1', how: 'the Export dialog with its live preview: not built; today export is three rows of buttons (P4)' },
   theory: {
-    how: 'the Theory panel (U1c-3b) opened from the "i" of SNDR in Results, over the Results pane',
+    how: 'the Theory tab (U7, D40) opened from the "i" of SNDR in Results, a full-width view over the analyzer',
     run: async (page) => {
       await jsClick(page, '[data-testid=fft-results-list] [data-metric="M-SNDR"] [data-part=info]');
       await page.waitForSelector('[data-testid=fft-theory-content] .katex', { timeout: 30_000 });
       await frames(page, 4);
-      return 'Theory panel at SNDR';
+      return 'Theory tab at SNDR';
     },
   },
 };

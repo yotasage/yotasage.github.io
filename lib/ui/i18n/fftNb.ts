@@ -10,6 +10,8 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.subtitle':
     'Analyser bølgeformer lokalt i nettleseren med konvensjonsmerkede ADC-/RF-nøkkeltall, koherenssjekker og publikasjonsklare Matplotlib-plott.',
 
+  // U7 (D40): the title bar's tabs.
+  'fft.ws.analyzer': 'Analysator',
   'fft.ws.theory': 'Teori',
   'fft.lazy.loading': 'Laster…',
 

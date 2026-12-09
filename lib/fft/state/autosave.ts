@@ -107,7 +107,7 @@ export interface Restored {
   problems: string[];
   /** U1c-3a: saved in the old Compare workspace; the page opens the Compare dock tab (the overlays are on). */
   openCompare?: true;
-  /** U1c-3b: saved in the old Theory workspace; the page opens the Theory panel. */
+  /** Saved on the Theory tab (U7, D40; the old Theory workspace before U1c-3b): the page opens the Theory tab. */
   openTheory?: true;
 }
 

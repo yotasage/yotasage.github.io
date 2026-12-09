@@ -151,8 +151,9 @@ export interface FftView {
 }
 
 /** U1c-3b (D22): the Analyzer is the only workspace (Compare is a dock tab, U1c-3a; the examples are in the Datasets
- *  section and Theory is a panel, U1c-3b); a saved 'compare', 'examples' or 'theory' is read as the Analyzer. */
-export type FftWorkspace = 'analyzer';
+ *  section); a saved 'compare' or 'examples' is read as the Analyzer. U7 (D40): 'theory' is saved while the Theory tab
+ *  shows and read back as the Analyzer with `openTheory` (legacyWorkspace), so a reload on Theory comes back to it. */
+export type FftWorkspace = 'analyzer' | 'theory';
 
 export interface FftUi {
   workspace: FftWorkspace;
@@ -176,14 +177,15 @@ export const DOC_LIMITS = Object.freeze({
 });
 
 export const PLOT_TABS: readonly PlotTabId[] = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
+/** The workspaces kept in the store as read; 'theory' (U7) is read through LEGACY_WORKSPACES as the Analyzer. */
 export const WORKSPACES: readonly FftWorkspace[] = ['analyzer'];
 /** The workspace Compare was until U1c-3a: old sessions and links that name it open the Analyzer with Compare on. */
 export const LEGACY_COMPARE_WORKSPACE = 'compare';
-/** The workspaces before U1c-3b: Compare, Examples and Theory, each read as the Analyzer without a problem. */
+/** The workspaces before U1c-3b (Compare, Examples) and the Theory tab (U7), each read as the Analyzer without a problem. */
 export const LEGACY_WORKSPACES: readonly string[] = [LEGACY_COMPARE_WORKSPACE, 'examples', 'theory'];
 
-/** What an old session or link that names a workspace asks the page to open (U1c-3a, U1c-3b; D22): the Compare dock
- *  tab with the overlays on for 'compare', the Theory panel for 'theory', nothing more for 'examples'. */
+/** What a session or old link that names a workspace asks the page to open (U1c-3a, U1c-3b; D22): the Compare dock
+ *  tab with the overlays on for 'compare', the Theory tab for 'theory' (U7, D40), nothing more for 'examples'. */
 export function legacyWorkspace(ws: unknown): { openCompare?: true; openTheory?: true } {
   if (ws === LEGACY_COMPARE_WORKSPACE) return { openCompare: true };
   if (ws === 'theory') return { openTheory: true };

@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { PinnedPlace, ViewScene } from '../../lib/fft/plot/scene';
 import { marksOn } from '../../lib/fft/state/marks';
-import { isTextEntry, useStore } from './fftStore';
+import { keysOff, useStore } from './fftStore';
 import { pageMarks } from './pageMarks';
 import { gridOf, type CursorSource } from './usePlotCursors';
 import type { PlotHover } from './usePlotHover';
@@ -85,7 +85,7 @@ export function usePlotMarkers(src: RefObject<CursorSource>, canvasRef: RefObjec
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || isTextEntry(e.target)) return;
+      if (e.ctrlKey || e.metaKey || keysOff(e.target)) return;
       if (e.key === 'Delete' && !e.shiftKey && !e.altKey) {
         if (fns.current.removeSelected()) e.preventDefault();
         return;

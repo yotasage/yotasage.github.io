@@ -2,7 +2,7 @@
 // to tone and Shift+T Zoom to band, and Space held over the plot pans with a drag (the plotter's rule), also when a
 // toolbar button has the focus; elsewhere Space is the page's own. Never while typing in a field.
 import { useEffect, type RefObject } from 'react';
-import { isTextEntry } from './fftStore';
+import { keysOff } from './fftStore';
 import type { PlotTool } from './usePlotPointer';
 
 export interface PlotKeyActions {
@@ -27,7 +27,7 @@ export function usePlotKeys(
       if (c) c.dataset.hand = space.current || tool.current === 'pan' ? 'grab' : '';
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || isTextEntry(e.target) || !ready()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || keysOff(e.target) || !ready()) return;
       if (e.key === ' ' || e.code === 'Space') {
         if (!over.current) return;
         e.preventDefault();

@@ -22,7 +22,7 @@ import type { BinGrid, CursorsDoc } from '../../lib/fft/state/doc';
 import { marksOn, type CursorId } from '../../lib/fft/state/marks';
 import { peakAsync } from '../../lib/fft/worker/client';
 import type { PeakDirection } from '../../lib/fft/cursors';
-import { isTextEntry, useStore } from './fftStore';
+import { keysOff, useStore } from './fftStore';
 import { pageMarks } from './pageMarks';
 import type { Scene } from './useScene';
 import type { PlotHover } from './usePlotHover';
@@ -195,7 +195,7 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || isTextEntry(e.target)) return;
+      if (e.ctrlKey || e.metaKey || keysOff(e.target)) return;
       const s = src.current;
       if (!s.on || !scene.current || !s.mod) return;
       const k = e.key;

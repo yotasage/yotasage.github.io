@@ -1,7 +1,7 @@
 // Results (U1c-2b): the figures as one narrow list (ResultsList) with the conditions under it (U4b-1, P17: which
 // settings produced the figures, in words: lib/fft/resultsWords.ts), the checks in words with their fixes (U4c-1,
 // ChecksList), the results exports, the settings link and saved presets; the Harmonics table and the Spurs in the dock's
-// tabs (DockTables). U1c-3b: a metric's "i" opens the Theory panel at its part (the info dialog went).
+// tabs (DockTables). U1c-3b: a metric's "i" opens the Theory at its part (the info dialog went; U7: the Theory tab).
 import { useState } from 'react';
 import { into } from './portal';
 import ResultsList from './ResultsList';
@@ -30,7 +30,7 @@ export interface ResultsAndChecksProps {
   onShowCoherence?: () => void;
   /** The coherence home's Snap, used by the fix of C1 and C10 (true when it changed N). */
   onSnap: (what: string) => boolean;
-  /** U1c-3b: a metric's "i" opens the Theory panel at its part. */
+  /** U1c-3b: a metric's "i" opens the Theory at its part (U7, D40: the Theory tab; the "i" gets the focus back). */
   onInfo: (metricId: string, opener: HTMLElement) => void;
 }
 
