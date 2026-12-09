@@ -7,9 +7,12 @@
 // the screen. Every control of the 1440×900 inventory (area `onehome`'s walk) is reached on a first visit through the
 // top bar, More, the view menu, the sheets and Theory, within two taps of opening its sheet or menu, with no sideways
 // scroll in any state walked. The Shape view's legend with a long compare window fits the plot (R5). Back at 1440 px the
-// desktop toolbar and toggles return. The overflow of the dock's tables inside their own boxes is listed as a NOTE.
+// desktop toolbar and toggles return. U5b-2 (P36, BL307, BL308, notes-U5b-2.md): every target shown in every state of
+// the walk is at least 40 × 40 px (check boxes through their label), a table scrolling inside its own box counts as
+// sideways scroll, and the dock's Harmonics and Compare tables are stacked rows at 390 px with Compare's Checks in words.
 import { check, closeArea, idle, note, openArea, openMenu, openMore, openSheet, openSheetId, phoneView, pick, waitFor } from './ui-lib.mjs';
 import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
+import { CHECK_IDS } from './ui-numbers.mjs';
 
 const A = 'phone';
 const PHONE = { width: 390, height: 844 };
@@ -41,11 +44,35 @@ function sideways(body) {
   };
 }
 
+/** In the page (U5b-2, P36): every visible target under 40 px in either dimension (the plotter's rule, design.md §9):
+ * buttons, links, fields, tabs, options, menu items, switches, `tabindex=0`, and a check box or radio by its label,
+ * in the shell (title bar, top bar, More, the plot's chips and legend, the sheets, the status line, the bottom bar) and
+ * its menus, lists and dialogs. Each as "name w×h". */
+function smallTargets() {
+  const SEL = 'button, select, textarea, summary, a[href], input:not([type=hidden]), [role=tab], [role=button], [role=option], [role=switch], [role=slider], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [tabindex="0"]';
+  const out = [];
+  let total = 0;
+  for (const el of document.querySelectorAll(`:is([data-testid=fft-shell], [role=dialog], [role=listbox], [role=menu]) :is(${SEL})`)) {
+    if (!el.checkVisibility({ visibilityProperty: true })) continue;
+    const r0 = el.getBoundingClientRect();
+    if (r0.width === 0 || r0.height === 0 || r0.bottom <= 0) continue; // not shown (the skip link waits above the window)
+    if (el.type === 'file') continue; // a hidden file input behind its button
+    const lab = el.type === 'checkbox' || el.type === 'radio' ? el.closest('label') : null;
+    const r = lab ? lab.getBoundingClientRect() : r0;
+    total++;
+    if (r.width >= 39.5 && r.height >= 39.5) continue;
+    const name = el.dataset.testid || el.getAttribute('aria-label') || el.title || (lab ?? el).textContent.trim().slice(0, 24) || el.tagName.toLowerCase();
+    out.push(`${String(name).replace(/\s+/g, ' ').slice(0, 40)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  return { small: [...new Set(out)], total };
+}
+
 const shellData = (page) => page.evaluate(() => ({ ...document.querySelector('[data-testid=fft-shell]').dataset }));
 const box = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
 const focusIn = (page) => page.evaluate(() => { const a = document.activeElement; return { id: a?.dataset?.testid ?? '', title: a?.hasAttribute('data-sheet-title') ?? false, pane: a?.closest('#fft-left-pane, #fft-right-pane, #fft-dock')?.id ?? '' }; });
-const isSideways = (s) => s.page > 0 || s.sheet > 1 || s.body > 1 || s.more > 1;
-const fmtSide = (s) => `page +${s.page}, sheet +${s.sheet}, body +${s.body}, More +${s.more}`;
+// U5b-2 (BL308): a table scrolling sideways inside its own box counts too (it was a NOTE until then).
+const isSideways = (s) => s.page > 0 || s.sheet > 1 || s.body > 1 || s.more > 1 || s.inner.length > 0;
+const fmtSide = (s) => `page +${s.page}, sheet +${s.sheet}, body +${s.body}, More +${s.more}${s.inner.length ? `, inside ${s.inner.join(', ')}` : ''}`;
 async function closedWithFocus(page, id) {
   const gone = await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
   const f = await focusIn(page);
@@ -73,7 +100,8 @@ async function arrival(page) {
   check(A, 'arrival (390×844): the plot first: it takes at least 60 % of the screen, all of it on the first screen (P34)',
     share >= 0.6 && !!m.stage && m.stage.t >= 0 && m.stage.b <= m.vh, `plot ${(share * 100).toFixed(1)} % (${Math.round(m.stage?.w)}×${Math.round(m.stage?.h)} at ${Math.round(m.stage?.t)} px), canvas ${(canvas * 100).toFixed(1)} %`);
   check(A, 'arrival: a title bar of two rows, the top bar in one row (view menu, Undo, Redo, More; the rest in More), the status line and the bottom bar (Data & Setup, Results, the dock) on the first screen; no sheet open and nothing wider than 390 px',
-    m.title?.h <= 80 && m.bar?.h <= 48 && m.barItems.length === 4 && m.desk.length === 0 && m.navItems.join() === 'fft-toggle-left,fft-toggle-right,fft-toggle-dock' &&
+    // U5b-2: two rows of 40 px targets (P36) and the bar's border: at most 88 px (a third row would be 120).
+    m.title?.h <= 88 && m.bar?.h <= 48 && m.barItems.length === 4 && m.desk.length === 0 && m.navItems.join() === 'fft-toggle-left,fft-toggle-right,fft-toggle-dock' &&
     m.status && m.status.b <= m.nav?.t + 1 && m.nav?.b <= m.vh && d.mode === 'phone' && !d.sheet && !isSideways(s),
     `title ${Math.round(m.title?.h)} px, top bar ${Math.round(m.bar?.h)} px with ${m.barItems.join(' ')}; outside More ${m.desk.join(' ') || 'none'}; status ${Math.round(m.status?.t)}–${Math.round(m.status?.b)}, bottom bar ${Math.round(m.nav?.t)}–${Math.round(m.nav?.b)}; sheet ${d.sheet ?? 'none'}; ${fmtSide(s)}`);
   note(A, "the plot's share on arrival", `${(share * 100).toFixed(1)} % of 390×844 (the canvas ${(canvas * 100).toFixed(1)} %)`);
@@ -147,7 +175,53 @@ async function sheets(page) {
   check(A, 'one sheet at a time: Results opened over Data & Setup closes it', d.sheet === 'right' && one.join() === 'fft-right-pane', `sheet ${d.sheet}, shown ${one.join(' ')}`);
   await page.keyboard.press('Escape');
   await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
-  if (inner.size) note(A, "tables wider than the phone scroll inside their own box (the sheets do not; BL308)", [...inner].join('; '));
+}
+
+/** U5b-2 (BL308, BL307): with three datasets (the example and two starters with checks), the dock's Harmonics and
+ * Compare tables at 390 px: stacked rows inside the sheet, nothing scrolling sideways, every value under its column's
+ * name, Compare's Checks in words; their targets at 40 px. */
+async function tables(page) {
+  await openSheet(page, 'left');
+  for (const label of ['Non-coherent Audio', 'Two-Tone IMD3']) {
+    await page.locator('[data-testid=fft-left-pane]').getByRole('button', { name: label, exact: true }).click();
+    await idle(page, 30_000);
+  }
+  await openSheet(page, 'dock');
+  const got = [];
+  const bad = [];
+  for (const tab of ['harmonics', 'compare']) {
+    await page.locator(`[data-testid=fft-dock-tab-${tab}]`).click();
+    await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, tab), 3000);
+    if (tab === 'compare') {
+      await waitFor(page, () => page.evaluate(() => { const r = [...document.querySelectorAll('[data-testid=fft-compare-row]')]; return r.length === 3 && r.every((x) => x.dataset.state === 'done'); }), 30_000);
+    }
+    await page.waitForTimeout(250);
+    const m = await page.evaluate((tab) => {
+      const box = document.querySelector(`[data-testid=fft-${tab}-table]`);
+      const rows = [...box.querySelectorAll('tbody tr')];
+      const pane = document.getElementById('fft-dock').getBoundingClientRect();
+      // Every value shown with its column's name (the row's name cells have none), inside the sheet.
+      const cells = rows.flatMap((r) => [...r.cells]);
+      const named = cells.filter((c) => c.hasAttribute('data-label')).every((c) => getComputedStyle(c, '::before').content.replace(/"/g, '') === c.dataset.label);
+      const inside = cells.every((c) => { const b = c.getBoundingClientRect(); return b.left >= pane.left - 0.5 && b.right <= pane.right + 0.5; });
+      return {
+        table: Math.round(box.querySelector('table').getBoundingClientRect().width), scroll: box.scrollWidth, client: box.clientWidth,
+        rows: rows.length, cells: cells.length, named, inside, head: getComputedStyle(box.querySelector('thead')).position,
+        checks: [...box.querySelectorAll('[data-testid=fft-compare-checks]')].map((c) => c.textContent.replace(/\s+/g, ' ').trim()),
+      };
+    }, tab);
+    const s = await page.evaluate(sideways, BODY);
+    if (isSideways(s) || m.scroll > m.client + 1 || !m.named || !m.inside || m.head !== 'absolute' || m.rows < 3) bad.push(`${tab}: ${JSON.stringify(m)}; ${fmtSide(s)}`);
+    if (tab === 'compare' && (m.checks.length !== 3 || m.checks.some((c) => new RegExp(CHECK_IDS.source).test(c)) || !m.checks.some((c) => /to look at/.test(c)))) bad.push(`compare checks: ${m.checks.join(' | ')}`);
+    got.push(`${tab} ${m.rows} stacked rows in ${m.table} px (box ${m.scroll}/${m.client})`);
+    if (tab === 'compare') got.push(`Checks: ${m.checks.map((c) => c.slice(0, 60)).join(' | ')}`);
+    const small = (await page.evaluate(smallTargets)).small;
+    if (small.length) bad.push(`${tab} targets under 40 px: ${small.join(', ')}`);
+  }
+  check(A, "the dock's Harmonics and Compare tables at 390 px with three datasets: stacked rows that do not scroll sideways, every value under its column's name, Compare's Checks in words (no ids), every target 40 px (BL308, BL307)",
+    bad.length === 0, bad.join('; ') || got.join('; '));
+  await page.keyboard.press('Escape');
+  await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
 }
 
 /** More, its Show and Export menus, and the view menu: within the screen; Escape and a tap outside close them. */
@@ -194,12 +268,18 @@ async function menus(page) {
 async function reach(page, want) {
   const how = new Map();
   const side = [];
+  const small = new Map();
   let states = 0;
+  let targets = 0;
   const take = async (route) => {
     states++;
     for (const [k] of await page.evaluate(controlsInPage)) if (want.has(k) && !how.has(k)) how.set(k, route);
     const s = await page.evaluate(sideways, BODY);
     if (isSideways(s)) side.push(`${route}: ${fmtSide(s)}`);
+    // U5b-2 (P36): every target shown in this state at least 40 px both ways.
+    const t = await page.evaluate(smallTargets);
+    targets += t.total;
+    for (const x of t.small) if (!small.has(x)) small.set(x, route);
   };
   const escape = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(120); };
   const undoInSheet = async () => { await page.locator('[data-testid=fft-undo]').click(); await idle(page); await openSheet(page, 'left'); };
@@ -233,6 +313,16 @@ async function reach(page, want) {
   await page.getByRole('button', { name: 'Paste data', exact: true }).click();
   await take('Data & Setup, Paste data');
   await page.getByRole('button', { name: 'Paste data', exact: true }).click();
+  // U5b-2: a list open (the Window field's options) and the Coherent setup dialog.
+  await page.locator('[data-testid=fft-window]').click();
+  await page.locator('[data-testid=fft-window-list] [role=option]').first().waitFor();
+  await take('Data & Setup, the Window list');
+  await escape();
+  await page.locator('[data-testid=fft-open-coherent]').first().click();
+  await page.waitForSelector('[data-testid=fft-coherent]');
+  await take('Data & Setup, Coherent setup');
+  await page.locator('[data-testid=fft-coh-cancel]').click();
+  await openSheet(page, 'left');
   // A setting's fields show in Data & Setup, and the checks it raises (with their fix buttons) in Results.
   for (const [id, value, what] of CONDITIONS) {
     await pick(page, id, value);
@@ -263,7 +353,7 @@ async function reach(page, want) {
   await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
   await take('Theory');
   await escape();
-  return { how, side, states };
+  return { how, side, states, small, targets };
 }
 
 /** R5: the Shape view's legend with a long compare window, at 390 px: inside the plot, every name whole. */
@@ -320,18 +410,21 @@ export async function runPhone(browser, base) {
     await sheets(page);
     await menus(page);
     await shapeLegend(page);
+    await tables(page);
     await wide(page);
   } finally {
     await closeArea(A, context, page);
   }
   ({ context, page } = await openArea(browser, base, A, { viewport: PHONE }));
   try {
-    const { how, side, states } = await reach(page, want);
+    const { how, side, states, small, targets } = await reach(page, want);
     const missing = [...want].filter((k) => !how.has(k));
     const by = {};
     for (const v of how.values()) by[v] = (by[v] ?? 0) + 1;
     check(A, `every control of the 1440×900 inventory (${want.size}) reached on a first visit at 390×844 through the top bar, More, the view menu, the sheets and Theory, within two taps of opening its sheet or menu`,
       missing.length === 0, missing.length ? `not reached: ${missing.map((k) => `${k} (seen at 1440 in ${seen.get(k)})`).join('; ')}` : Object.entries(by).map(([w, n]) => `${w} ${n}`).join(', '));
+    check(A, `every target at least 40 px in both dimensions (check boxes through their label) in every state walked (${states}; the title bar, the top bar, More with its menus, the view menu, the plot's chips and legend, each sheet with every section, list and dock tab, the bottom bar, Theory; P36)`,
+      small.size === 0, small.size ? `${small.size} under 40 px: ${[...small].slice(0, 40).map(([x, w]) => `${x} (${w})`).join('; ')}` : `${targets} targets measured, none under 40 px`);
     check(A, `nothing scrolls sideways in any state walked (${states}: each view with More and Export, every sheet and section, each dock tab, the settings that ask for fields, Theory)`, side.length === 0, side.join('; ') || 'none');
   } finally {
     await closeArea(A, context, page);

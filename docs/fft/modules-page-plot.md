@@ -1,0 +1,124 @@
+# FFT tool: module map, the page: the plot
+
+Part of the page's module map ([modules-page.md](modules-page.md), the index; split out in U5b-2).
+
+## components/Fft/ — the page (React), continued
+
+- [PlotStage.tsx](../../components/Fft/PlotStage.tsx) (12.4; U4a: `data-lines`, the figure's line labels for the
+  harness; U3c: the `fft-pins` overlay, usePlotMarkers, PlotChips over the canvas; U3b: the cursors' overlay `fft-cursors` under the hover's, the canvas focusable with its keys in its label, `cursors.draw` on each drawn scene; U1c-2b: the headline tiles moved to ResultsList, the
+  toolbar to PlotToolbar; U2a-3a: the scene; U2b-2, P49: split by concern into the files below): the canvas drawn in a
+  layout effect (`drawScene` with the site shade; while a gesture runs its live view), then `hover.refresh()`; the
+  `ViewPainter` for the gestures (`paint(limits)` builds and draws a scene outside React and sets `data-drawn`,
+  `data-xlim`, `data-ylim`, `data-zoomed`; `targets`: the tone (`tone.freqHz`, `spectrum.df`) and the band on the
+  views with a frequency axis), "Drawing the plot…" (`fft-plot-busy`) after 150 ms while a spectrum waits for the
+  scene's chunk, PlotToolbar into the toolbar host, PlotViewBar and PlotExports into the exports host, the box
+  (`fft-zoom-box`), the wheel hint (`fft-wheel-hint`), the hover overlay (`fft-hover`) and PlotLegend over the canvas,
+  the readout element (`fft-readout`, written only by the hover) into the readout host, the Window figures in the
+  dock's Window figures tab while it is shown (choosing the Window view opens it: `dock.show('window')`). `hosts`
+  (`PlotHosts`) put each part in its place through `into`; with hosts the card fills the stage (P10). Test ids
+  `fft-plot` (`data-tab`, `data-view`, `data-scene` loading/ready/failed, `data-drawn`, `data-series` (the visible
+  series), `data-hidden` (U2b-2), `data-markers`, `data-xlim`, `data-title`, `data-area` (the plot area in CSS px),
+  `data-xdomain`, `data-xlabel`, `data-ylabel`). Re-exports the types of plotStageTypes.ts.
+- [plotStageTypes.ts](../../components/Fft/plotStageTypes.ts) (2.6, U2b-2): `WindowViewId`, `PlotHosts`, `PlotStageProps`.
+- [usePlotScene.ts](../../components/Fft/usePlotScene.ts) (3.6, U2b-2): the figure's view (`FftView` with the hidden
+  series from `view.hidden` and `pageLegend`), the scene through `useScene` → `sceneWithView(result, view, stored
+  limits, t, w, h, plotStyle(theme), lastArea)` in render (U2b-1: the tab's stored view kept by `keepLimits`), the view
+  as shown (the exports draw it), `sceneLegend` for the legend, the site shade.
+- [usePlotSize.ts](../../components/Fft/usePlotSize.ts) (1.4, U2b-2): the canvas box's size from a ResizeObserver,
+  applied in the next frame, or 120 ms after the last change while the shell has `data-dragging`.
+- [usePlotHover.ts](../../components/Fft/usePlotHover.ts) (11.7, U2b-2; U3c: the pointer on a shown badge keeps the point, the canvas `data-pin` and a tooltip, `badgeAt(x, y)`; [notes-U2b-2.md](notes-U2b-2.md), P14, P13,
+  E28): the hover outside React. Native `mousemove`/`mouseout` on the canvas (mouse events within 800 ms of a touch
+  are the browser's and left out), `sceneHover` through the scene chunk (Alt held: the bin under the pointer; Alt over
+  the plot is prevented so the browser's menu does not open, and pressing or letting go reads again), and direct DOM
+  writes: the crosshair, the point's marker (a ring for the exact bin) and the two axis badges (`hoverBadges`, the
+  plotter's look) in the `fft-hover` overlay (`data-badges` `axis|of|text|x|y|w|colour;…`, `data-x`, `data-y`,
+  `data-bin`, `data-snap` peak/bin, `data-tap`), the readout's text and `data-x`, `data-bin`, `data-snap`. A tap (one
+  finger, ≤ 10 px, < 500 ms, no gesture running; U5b-1: dragged, it moves the readout) keeps it until a tap off the plot. `clear()` (a gesture
+  starts, a tab changes), `refresh()` (after a scene is drawn: read again where the pointer is). `HoverSource`,
+  `PlotHover`.
+- [PlotLegend.tsx](../../components/Fft/PlotLegend.tsx) (8.1, U2b-2, P15): the page's legend over the canvas (the
+  figure's own is off on the page, kept in the exports): `fft-legend` (`data-offset`; U4c-2: its place and the plot
+  theme's look are custom properties `--lg-right`, `--lg-top`, `--lg-bg`, `--lg-line`, `--lg-ink`, the drag sets the place's
+  with `setProperty`, a swatch's colour is `--sw` and its dash `data-dashed`), the grip `fft-legend-grip`
+  (drag through window listeners, arrow keys 10 px or 1 px with Shift, double click back to the corner), entries
+  `fft-legend-<key>` (`aria-pressed` shown, `data-entry`; a hidden one at 45 % opacity, struck through). The place is
+  the store's `view.legend[tab]` (`{ type: 'legend' }`, outside undo, autosaved), kept inside the plot's box. Each
+  series hides at its one home: `cmp:<dataset>` entries through `datasets.compareIds` (`{ type: 'compare' }`, as the
+  Compare dock), `win-at-f0` through the Show menu's toggle, others through `view.hidden` (`{ type: 'hideSeries' }`);
+  one hidden through another home stays listed dimmed while the page is open. Shown when the view has more than one
+  series or any is hidden. Styles in `styles/FftPlot.module.css`.
+- [PlotExports.tsx](../../components/Fft/PlotExports.tsx) (3.4, U2b-2; U3c: adds cursors A and B to the exported view): the figures' "Export ▾" menu (`fft-export-menu`,
+  items `fft-export-png|svg|pdf|tikz|mpl`; U2a-3b: the figure the page shows, its hidden series too, with the
+  figure's own legend, through lib/fft/plot/figureExport.ts loaded at the first save, written in 8 ms slices on the
+  page; E1 brings the Export dialog).
+- [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
+  React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).
+- [usePlotView.ts](../../components/Fft/usePlotView.ts) (10.9, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
+  of the plot, calling only lib/fft/plot/view.ts: the tool (`pointer` | `zoom` | `pan`), the wheel as a non-passive
+  listener on `fft-plot` (a plain wheel is not prevented and shows the hint once per visit of the pointer), double
+  click (Fit), U2b-2: `tone()` and `band()` (`toneLimits`, `bandLimits`; one history entry each, `canTarget` on the
+  views with a frequency axis). Each step asks for one animation frame that paints its limits through the
+  `ViewPainter`; the store gets the view (`{ type: 'view', tab, limits }`) when the gesture ends (release, or 250 ms
+  after the last wheel step) and the tab's `ViewHistory` one entry; no React render per move. `ViewPainter`,
+  `PlotViewApi` (U5b-1: `press`); re-exports `PlotTool`.
+- [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (6.8, U2b-2, split from usePlotView): the canvas's
+  pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
+  `touch-action: none`), `dragging()`; U5b-1's touch changes in [modules-page-phone.md](modules-page-phone.md). U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
+  Fft.module.css (also set by usePlotKeys and usePlotView), not `style.cursor`. U3b: a press on a cursor's line (`PointerContext.grip`) drags that cursor
+  with any tool, before a pan or a box. `PlotTool`, `PointerContext`, `PlotPointer`.
+- [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
+  outside React: the overlay `fft-cursors` (`data-a`, `data-b` bins drawn, `data-pa`, `data-pb` their px, `data-active`,
+  `data-band`, `data-badges` as the hover's) with the band, two lines, two points and four badges, drawn by
+  `cursorMarks` (scene chunk) on every scene PlotStage draws (`draw(scene)`, also each gesture frame) and on every change
+  of the store's cursors (a subscription); `marksOn` puts the document's bins on the result's grid (`gridOf(result)`).
+  Keys on the document (not in a field, no Ctrl/Meta): C / Shift+C at `hover.point()` (else the view's middle), P / N /
+  Shift+N through `peakAsync` (newest wins), Delete, and ← → (Shift ten) while the canvas (`tabIndex` 0) has the focus,
+  `begin` … `commit` around a held key. `grip` (`CursorGrip`: `hit`, `start` = `begin` and the cursor made active,
+  `move` = the bin under the pointer, `end` = `commit` or `cancel`) for usePlotPointer; `data-grip` on the canvas shows
+  `ew-resize`. `CursorSource`, `PlotCursors` (U5b-1: `placeAtPx`), `gridOf`.
+- [usePlotMarkers.ts](../../components/Fft/usePlotMarkers.ts) (6.9, U3c, [notes-U3c.md](notes-U3c.md)): pinned markers outside
+  React: M pins at `hover.point()` (else the active cursor), a click on a hover badge (`hover.badgeAt`) pins there, each
+  the store's `pinMarker` (one entry) and the new marker selected; a click on a pinned marker (`pinnedAt`) selects it,
+  elsewhere clears; Delete removes the selected one (usePlotCursors leaves Delete to it then). The overlay `fft-pins`
+  (`data-pins` `id|px|py;…`, `data-selected`) with the ring `fft-marker-sel`, drawn on every scene (`draw`). The figure
+  draws the markers themselves (`view.pinned` from usePlotScene, `markerName`: the name or "M<n>").
+- [pageMarks.ts](../../components/Fft/pageMarks.ts) (1.4, U3c): per store, the selected marker and the band chips' text
+  (`BandChips`, set by CursorReadout) as signals; `useSignal`. Not saved, not undone.
+- [MarkersTab.tsx](../../components/Fft/MarkersTab.tsx) (11.2, U3c): the dock's sixth tab `fft-markers-tab` (`data-count`,
+  `data-selected`): rows `fft-marker-row` (`data-kind` auto|pinned, `data-id`, `data-bin`, `data-selected`, `data-dropped`)
+  with `fft-marker-f|level|dbc` (`data-value`); the automatic markers read-only first, then the pinned ones with the name
+  field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
+  re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin.
+- [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (4.4, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
+  area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip), buttons `fft-chip-snr|sinad|enob|sfdr|thd` (`data-metric`, `data-value`: the metric's formatted value
+  and unit) on Spectrum, Harmonics and Integrated noise, and `fft-chip-band-power|band-snr` with A and B placed on the
+  frequency views; a click opens Results (`hosts.showResults`) or the Cursors tab and flashes the row (flashRow.ts:
+  `flashWhen`, `data-flash` 1, or `still` with reduced motion). U4b-1 (D35): a chip is a pointer to its rail row
+  (`fft-results-list` row `data-metric` = the chip's), with exactly its value; it is not a second home.
+- [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) (14.6, U3b; U3c: publishes the band chips' text): the cursors' numbers (FftTool mounts it in
+  the stage region with the result): `cursorsAsync` for the shown bins, unit and scale (newest wins, an answer for
+  other cursors never shown, "Reading the cursors…" after 150 ms); on the status line `fft-status-cursors` (`data-fresh`;
+  A and B with f and level, Δf, ΔdB, band, noise, mean ASD, SNR) or once per new grid the re-bin note
+  `fft-cursor-note` ("Cursor B is beyond the new range and is hidden"); while the dock shows its Cursors tab
+  `fft-cursors-tab` (`data-a`, `data-b`, `data-fresh`, `data-waiting`) with the table at A and B
+  (`fft-cursor-{a,b}-{f,level,asd,nsd}`) and between them (`fft-cursor-{df,dlevel,power,noise-rms,mean-asd,mean-nsd,snr}`,
+  each with `data-value`), the noise note (`fft-cursors-note`: claimed bins filled or left out, clipped, harmonics in
+  the SNR), the CZT line (`fft-cursors-czt`), the empty line and the keys. Sets `window.__fft.cursors` for the harness
+  when `window.__fft` exists.
+- [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.5, U2b-2, split from usePlotView): R Fit, B and Shift+B
+  Back and Forward, T Zoom to tone and Shift+T Zoom to band, Space held over the plot pans (not in a text field or
+  with Ctrl/Alt/Meta).
+- [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
+  box, Pan (`fft-tool-pointer|zoom|pan`, `aria-pressed`) and Fit, Zoom to tone, Zoom to band, Back, Forward
+  (`fft-view-fit|tone|band|back|forward`; tone and band only on the views with a frequency axis, Back and Forward disabled at the
+  history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts`; styles `.viewBar`,
+  `.iconItem` in FftPanels.module.css, `.zoomBox`, `.wheelHint` in Fft.module.css.
+- [useScene.ts](../../components/Fft/useScene.ts) (2.3, U2a-3a): `loadScene()` (the `await import` of
+  lib/fft/plot/scene.ts, once; a failure is tried again), `preloadSceneWhenIdle()` (FftTool: `requestIdleCallback`
+  after the first frame, at the latest 1.5 s; `setTimeout` 200 ms without it), `useScene()` → `{ scene, failed }`.
+- [PlotToolbar.tsx](../../components/Fft/PlotToolbar.tsx) (7.2, U1c-2b; U5a: the view menu on a phone): the plot's part of the toolbar row, one row
+  from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`), the plotter's
+  `PlSelect` for Y unit `fft-y-unit`, scale `fft-scale` (hidden for ASD and NSD, D6), X axis `fft-x-scale` (Spectrum)
+  and style `fft-plot-theme`; on Spectrum "Show ▾" (`fft-show-menu`: `fft-markers`, `fft-ideal-floor`,
+  `fft-noise-floor`, `fft-win-at-f0` hidden for CZT); on Time `fft-windowed`; on Window Shape | Response
+  (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.

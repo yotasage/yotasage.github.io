@@ -254,6 +254,47 @@
   vertical-align: middle;
 }
 
+/* U5b-2: the colour and the show box are one label (a 40 px target on a phone, FftShell.module.css). */
+.compareShowLabel {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* U5b-2 (BL307): the Checks column in words: the count, then each check's level and finding. */
+.compareChecks {
+  min-width: 16rem;
+  max-width: 26rem;
+}
+
+.compareChecks ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compareChecks li {
+  margin-top: 2px;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* Stacked (below 600 px, Fft.module.css `.stackTable`): the colour and show box, then the name, on one line. */
+@media (max-width: 599px) {
+  .compare td[data-lead] {
+    flex: 0 0 auto;
+  }
+
+  .compare td[data-lead] + td[data-head] {
+    flex: 1 1 calc(100% - 72px);
+  }
+
+  .compareChecks {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
 .swatch {
   display: inline-block;
   width: 10px;

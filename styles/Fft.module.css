@@ -438,6 +438,82 @@
   color: var(--pl-ink-3);
 }
 
+/* U5b-2 (BL308, after P35's stacked Figures of Merit): below 600 px a wide table (the dock's Harmonics and Compare)
+   is stacked rows that never scroll sideways: the row's name across (`data-head`, or the cells before it in Compare),
+   then each value under its column's name (`data-label`), two to a line; a cell marked `data-wide` takes the line.
+   The header row stays for screen readers only. */
+@media (max-width: 599px) {
+  .stackTable,
+  .stackTable tbody {
+    display: block;
+  }
+
+  .stackTable caption {
+    display: block;
+  }
+
+  .stackTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stackTable tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--pl-space-3);
+    padding: var(--pl-space-1) 0 6px;
+    border-bottom: 1px solid var(--pl-line);
+  }
+
+  .stackTable td {
+    display: flex;
+    flex: 1 1 calc(50% - var(--pl-space-3));
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--pl-space-2);
+    min-width: 0;
+    padding: 2px 0;
+    border-bottom: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .stackTable td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-family: var(--pl-font);
+    font-size: var(--pl-text-s);
+    font-weight: 600;
+    color: var(--pl-ink-3);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .stackTable td:not([data-label])::before {
+    content: none;
+  }
+
+  .stackTable td[data-head] {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    font-weight: 650;
+    color: var(--pl-ink);
+    text-align: left;
+  }
+
+  .stackTable td[data-wide] {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+}
+
 .infoBtn {
   background: none;
   border: 1px solid var(--pl-line);
@@ -457,6 +533,34 @@
 .infoBtn:hover {
   border-color: var(--pl-accent);
   color: var(--pl-accent);
+}
+
+/* U5b-2 (P36): on a phone the "i" is a 40 px target (FftShell.module.css) drawn as the same 19 px ring, its ::before. */
+[data-mode='phone'] .infoBtn {
+  position: relative;
+  margin: -10px -10px -10px -4px;
+  border-color: transparent;
+}
+
+[data-mode='phone'] .infoBtn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 19px;
+  height: 19px;
+  margin: -9.5px 0 0 -9.5px;
+  box-sizing: border-box;
+  border: 1px solid var(--pl-line);
+  border-radius: 50%;
+}
+
+[data-mode='phone'] .infoBtn:hover {
+  border-color: transparent;
+}
+
+[data-mode='phone'] .infoBtn:hover::before {
+  border-color: var(--pl-accent);
 }
 
 .formulaBox {

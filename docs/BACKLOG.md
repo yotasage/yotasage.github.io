@@ -24,7 +24,7 @@ done the row is removed and recorded there too.
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, other tools | 14 |
 | [backlog/python.md](backlog/python.md) | Python playground | 2 |
 | [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL231–BL237, BL300; BL224 and BL227 done; BL225, BL228–BL230 moved to the FFT plan) | 9 |
-| [backlog/fft.md](backlog/fft.md) | FFT & Spectrum Analyzer (BL225, BL228–BL230 scheduled into its plan; BL301–BL308) | 8 |
+| [backlog/fft.md](backlog/fft.md) | FFT & Spectrum Analyzer (BL225, BL228–BL230 scheduled into its plan; BL301–BL306; BL307 and BL308 done) | 6 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |
 
 Total open items: **182**.

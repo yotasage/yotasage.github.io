@@ -551,6 +551,38 @@
   --sh-nav-h: 48px;
 }
 
+/* U5b-2 (P36, design.md §9): every control in the shell, its sheets, menus, lists, popovers and Theory is a touch
+   target of at least 40 × 40 px, after the plotter's F26 rule; a check box or radio is reached through its label.
+   `min-width`/`min-height` win over a component's fixed `height`. Wider layouts are unchanged. */
+.shell[data-mode='phone'] :is(button, select, summary, a[href], [role='tab'], [role='button'], [role='option'], [role='switch'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [tabindex='0']) {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.shell[data-mode='phone'] :is(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), textarea) {
+  min-height: 40px;
+}
+
+.shell[data-mode='phone'] label:has(> input:is([type='checkbox'], [type='radio'])) {
+  display: flex;
+  align-items: center;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* A link in running text (Theory's citations and DOIs, the Window figures' source): padding gives it a 40 px hit
+   area and the negative margin takes the padding back out of the line, so the text sets as before. */
+/* (The page's own links are the skip link, the home link and Simulation setup's; every other one is in text.) */
+.shell[data-mode='phone'] a[href]:not(.skipLink, .homeLink, [data-testid]) {
+  padding: 13px;
+  margin: 0 -13px;
+}
+
+/* The theme switch without its well's padding, so the title bar's second row stays one 40 px target high. */
+.shell[data-mode='phone'] .segmented {
+  padding: 0;
+}
+
 .shell[data-mode='phone'] .titleBar {
   flex-wrap: wrap;
   column-gap: var(--pl-space-2);
@@ -578,7 +610,7 @@
 .toolbarRow[data-phone] > button,
 .phoneViews button,
 .phoneMore {
-  min-height: 36px;
+  min-height: 40px;
 }
 
 /* The view menu: the button names the view shown; its panel lists the views as a column. */
@@ -804,7 +836,8 @@
   flex: 0 0 var(--sh-nav-h);
   gap: var(--pl-space-1);
   height: var(--sh-nav-h);
-  padding: 4px var(--pl-space-2);
+  /* 3 px above (under the 1 px border) leaves the buttons their 40 px. */
+  padding: 3px var(--pl-space-2) 4px;
   box-sizing: border-box;
   border-top: 1px solid var(--pl-line);
   background: var(--pl-panel);

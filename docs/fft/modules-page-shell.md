@@ -1,0 +1,120 @@
+# FFT tool: module map, the page: the tool, the shell and Data & Setup
+
+Part of the page's module map ([modules-page.md](modules-page.md), the index; split out in U5b-2). The phone layout is in [modules-page-phone.md](modules-page-phone.md).
+
+## components/Fft/ — the page (React)
+
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (10.2, U1b; U1c-1 renders FftShell; U1c-2c split it, P48): the store's
+  page as a thin composition: `FftWorkspaceId`, `FftToolProps`, default `FftTool`. One store (`createFftStore`, the
+  12-bit example open); reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
+  `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
+  shell: the notes (`fft-session-note`, `fft-link-note`, `fft-not-kept`, `fft-storage-full`, the worker-lost notice),
+  the overlays (`CoherentOverlay`, the wait bar), the regions (SetupPanel, PlotSlot or `fft-first`, ResultsAndChecks)
+  and the Theory panel (U1c-3b: `theory` {at, nonce} or null, `openTheory(at, opener)` from the title bar's button and
+  each metric's "i", `closeTheory` giving the focus back to the opener, `theoryWide`; the Examples page went, the
+  examples are the Datasets section's; FftToolProps is `references` only) (U1c-3a: Compare is no workspace; it reads `plot.compare` and whether the Compare
+  dock tab is seen, `useCompareResults` while either holds, passes its overlays to PlotSlot and its rows to CompareSlot,
+  and keeps the shell's `hosts.dock` so an old session or link in Compare opens that tab). The shell `fft-shell` carries `data-active`, `data-n`, `data-df`,
+  `data-ms`, `data-estimator`, `data-window`, `data-analysing`, `data-kind`, `data-cm`, `data-received`, `data-sends`
+  (the plotter's sendfft and realfiles areas read them). Hooks are called in the order the effects ran before the split.
+- [useFftData.ts](../../components/Fft/useFftData.ts) (4.4, U1c-2c): `useFftData(store, initialDs)`: the samples by id
+  (`dataRef`; the store holds metadata only) kept while `referencedDatasetIds` holds them (else `dropDataset`), `keep`,
+  `bump`, `listNow`, the listed `datasets`, `activeDs`, `compareIds`; reads only the datasets slice.
+  `useWorkerLost(store, listNow, keep)`: the worker-lost notice (`lost`) and the `load` without the lost files (E37, P1b).
+- [useFftSession.ts](../../components/Fft/useFftSession.ts) (5.2, U1c-2c; U1c-3a: `onOpenCompare` for a restored session's or a link's `openCompare`; U1c-3b: `onOpenTheory` for `openTheory`, the workspace sync gone): `useFftSession(deps)`: on mount
+  `restoreSession` (session note), the `#s=` link and the `?fs=&f0=&n=` bridge (one entry, then off the
+  address: P51), `startAutosave` with `flush` on `pagehide`; gives `ready`, `restored` (the promise files and sends wait
+  for), `saved` (the status line's signal) and the two notes.
+- [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t)`: the saved
+  setups (`fft:presets`, read after mount), Copy settings link (copied only, P51), save, load (`apply`,
+  `fft.undo.preset`, the E38 note) and delete.
+- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (6.0, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
+  (A3, P23), files through the readers in the worker with their wait and Cancel, pasted text, the built-in examples and
+  choosing a dataset; each one undo entry (`openDataset`, `selectDataset`); an opened dataset is a shown Compare row
+  (U1c-3a: `onAddPresetToCompare` and Compare's "+ preset" chips are gone, P3).
+- [useFftReceive.ts](../../components/Fft/useFftReceive.ts) (7.2, U1c-2c): `useFftReceive(deps)`: the plotter's sends
+  (the stored send under `?handoff=`, then the channel; in the worker, or on the page without one or once it stopped),
+  the receive wait, the byte budget's `drop` in the same entry; gives `received` (the status line's note) and `sends`.
+- [useFftAnalysis.tsx](../../components/Fft/useFftAnalysis.tsx) (7.5, U1c-2c): `AnalysisRunner` (memo, draws nothing):
+  the one reader of the setup and signal that starts the worker's jobs (`runAnalysisAsync` on panel `main`; U2a-3b: no
+  plot hint, the page draws every bin; the analysis wait, newest request wins), so a setting renders it rather than the page;
+  `useCompareResults(want, datasets, compareIds, activeId, result)` (U1c-3a): while `want` (the overlays on or the
+  Compare dock tab seen) every listed dataset but the analysed one is analysed with its own defaults on its panel
+  `compare:<id>` with its wait (`fftWaits`, the status line and the wait bar); gives `rows` (`CompareRow`: dataset,
+  result or null, active, shown, colour index) and `overlays` (`CompareOverlays`: the shown others' results, panels and (U2b-2) dataset ids,
+  the same object while they do not change; `NO_OVERLAYS` otherwise).
+- [useCoherent.tsx](../../components/Fft/useCoherent.tsx) (3.5, U1c-2c): `useCoherent(store, result, activeDs)`: Snap
+  (`onSnap(what)`: snapN, one `fft.undo.what` entry, true when N changed; U4c-1), Coherent setup as a gesture (`begin` on open, Done `commit` worded with N's change, Cancel `cancel`), `useUndoKeys` and
+  `useSliderGestures` (blocked while it is open; `onPointerDownCapture` for the shell); `CoherentOverlay`: the lazy
+  CoherentSetup with the setup and signal read from the store.
+- [FftShell.tsx](../../components/Fft/FftShell.tsx) (11.5, U1c-1, design.md §3; U5a: the phone, see modules-page-phone.md): the studio shell on the plotter's
+  `useShellLayout(panels, FFT_SHELL)`: `fft-shell` (the analysis `data-*` FftTool passes as `data`, plus `data-mode`
+  wide/medium/narrow/phone, `data-left-open`, `data-right-open`, `data-dock-open`), FftTitleBar, the
+  notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's part (PlotToolbar) and the Export menu
+  through portals, `UndoRedo`, `fft-toggle-right`; one row of 40 px from 1280 px, U1c-2b), `<main id=main-content>` with
+  `fft-left-pane`, `fft-splitter-left`, `fft-stage`, `fft-splitter-right`, `fft-right-pane` (`fft-results-pane` holding
+  Results), `fft-splitter-dock` and `fft-dock` (`data-tab`; U1c-2b: the tab strip `DockTabStrip` and the chosen tab's
+  panel `fft-dock-panel`, `role=tabpanel`, which the panels fill through portals; closed it takes no row), the status
+  line `fft-status-line` (`fft-status-hint` holding the readout, `fft-status-wait`, `fft-received`,
+  `fft-status-summary`, `fft-save-state` with `data-state` pending/saved/failed, while the dock is closed its tabs
+  `fft-status-tab-<id>`, `fft-toggle-dock`). U1c-3b (D22): no workspaces and no `page`; `panel` (the Theory drawer)
+  is drawn in `fft-stage-row` over the Results pane, `theoryOpen` and `onTheory` go to the title bar's Theory button. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in
+  it changes so the memoised plot does not re-render), `Signal`, `createSignal`, `FftShellProps`, default `FftShell`;
+  `regions(hosts)` gives the left, stage and right content once the places exist.
+- [dock.tsx](../../components/Fft/dock.tsx) (4.9, U1c-2b, after the plotter's dockTabs.tsx; U1c-3a adds the Compare tab, U3b the Cursors tab, U3c the Markers tab): `DockHost` (`el`, `tab`,
+  `shown`: open or stacked on a phone, `show(tab)`: choose and open), `DOCK_TABS` (harmonics, spurs, window, compare with
+  their icons), `useDockTab()` (`ys.fft.dock.v1` read in a layout effect before the first paint, written on each choice),
+  `DockTabStrip` (`role=tablist`, tabs `fft-dock-tab-<id>`, arrows, Home and End), `StatusDockTabs` (the closed dock's
+  buttons `fft-status-tab-<id>`, each opening the dock at its tab).
+- [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx) (2.3, U1c-2b): a toolbar button with a panel under it (a
+  disclosure, so its items stay buttons and checkboxes): `aria-expanded`, the panel `<testId>-panel`, closes on Escape
+  (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`.
+- [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (5.0, U1c-1; U1c-3b: the workspace tabs went, the Theory button `fft-theory-open` with `aria-expanded` opens and closes the Theory panel): `fft-title-bar`, as the plotter's: skip link,
+  home link, `h1`, the dataset name, the workspace tabs (`PillTabs`), theme, EN/NB, command palette, settings.
+- [FftNotes.tsx](../../components/Fft/FftNotes.tsx) (3.5, U1c-1): `ReceivedNote`, `receivedText`, `ReceivedStatus`
+  (`fft-received` on the status line, P24), `LostNotice` (`fft-worker-lost`, `fft-open-again`), out of FftTool.
+- [portal.ts](../../components/Fft/portal.ts) (0.5, U1c-1): `into(host, node)`: a part into its place in the shell
+  through a portal, or where it is.
+- [fftStore.tsx](../../components/Fft/fftStore.tsx) (7.6, U1b): `FftStoreContext`, `useStore`, `useFft(selector)`,
+  `useFftDispatch`, `usePanel(id)` (a `<details>` open in `ui.panels`), `undoText(label, t)` (keys and field names
+  worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; not in text fields
+  or the Coherent panel), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
+- [slots.tsx](../../components/Fft/slots.tsx) (4.0, U1b, P48): `PlotSlot` (memo; PlotStage with the plot choices from
+  the store and the shell's `hosts`, the dock among them; Undo/Redo moved to the shell's toolbar row in U1c-1; U1c-2b:
+  Coherent setup is opened from Results' f₀ row; U1c-3a: `overlays` passed on while `plot.compare` is on),
+  `CompareSlot` (U1c-3a: says whether the dock's Compare tab is seen and portals the lazy CompareDock into it), `Note`.
+- [session.ts](../../components/Fft/session.ts) (6.3, U1b): `presetMeta`, `restoredDoc` (kept files and examples into
+  the samples map; none left → the example), `restoredNote`, `linkDoc` (a link's example opened, chosen fields owned,
+  the data said), `clearAddress`, `pageHolds`, `useKeptFiles` (`rememberDataset` when the page holds the samples, with
+  the database open copied at once; else `notKept` once per file; `storageFull`).
+- [setup/](../../components/Fft/setup/) (U1c-2a, design.md §3; P48, P49, P50): Data & Setup as one column of
+  collapsible sections, each reading and changing the store itself (`useFft`, `useStore`), no file over 8.1 kB.
+  `SetupPanel.tsx` (4.1): `fft-setup`, the notes for the whole setup (`fft-preset-note`, the resampled grid), the seven
+  sections in order (the `/simsetup/main` link is in the coherence home since U4c-1); `SetupPanelProps` (only what the page has: the samples, the analysis,
+  the readers' messages, open/paste/preset/select, Snap, Coherent setup, the preset note), `ReadProblemView`.
+  `Section.tsx` (5.4): `SetupSection` (`fft-setup-section-<id>` with `data-collapsed`, header button
+  `fft-setup-toggle-<id>` with `aria-expanded`; collapsed bodies are not rendered; the collapsed list is read once
+  from `ys.fft.setup.v1` through `lib/fft/setupView.ts` with `useSyncExternalStore`, open while pre-rendered; a view
+  setting, never an undo entry), `Row` (label left, control right on the section's subgrid, `data-setup-row`, a unit
+  after the control), `CheckRow` (a setting in words with its checkbox inline, P6), `Hint`, `useSetupPatch` (`patch`,
+  `patchConv`, `patchWin`: `setup` actions with only the given fields, D18). `NumField.tsx` (6.6): the setup's number
+  field (D19: a draft committed on Enter, Tab, blur or − + and the arrow keys; `parseSiNumber`; a bad value's message
+  with its limit, the last good value kept; E39's notes; `after` for what goes under it), `plain`, `shown`, `by1`,
+  `byPow2`; the plotter's `SiNumberInput` is not used (it scrubs, prints SI prefixes and clamps without saying so).
+  `DatasetsSection.tsx` (8.1): drop zone and file input `fft-file-input` (`OPEN_ACCEPT`, formats line), Paste data,
+  each failed read (`fft-read-error` with `data-key`, `data-line`, `data-column`, fixes as `button[data-fix]`), the
+  starter waveforms (`aria-pressed`, `fft-example-<id>`, the description as the tooltip; U1c-3b: the examples' one
+  home, P3), the open datasets (choose, remove through the store, the one place to remove one since U4b-2, D36, P60; the last stays; U1c-3a: the
+  Compare box moved to the Compare dock tab's rows) and the active one's read notes (`fft-read-note`). `SignalSection.tsx` (5.1): signal mode,
+  time column, channels A/B or unit (`PlSelect` with test ids `fft-sig-mode`, `fft-time-col`, `fft-col-a`,
+  `fft-col-b`, `fft-unit`), gain (not 0) and offset as `NumField`s, input gain, full scale, bits, interleave M.
+  `RecordSection.tsx` (4.7): fs (Hz) with its chip `fft-chip-fs`, N with `fft-chip-n` and the coherence home
+  `CoherenceBox.tsx` under it (U4c-1, D37, P2: `fft-coherence`, state `fft-coherence-state`, `fft-snap`, `fft-open-coherent`, `fft-simsetup-link`, the note `fft-coherence-note`), Start, the resampling method (`fft-rs-method`) when the
+  grid needs it; Δf in the header. `EstimatorSection.tsx` (3.6): `fft-est`, Welch segments and overlap (`fft-w-ov`),
+  CZT from/to. `WindowSection.tsx` (3.3): `fft-window` ("Auto (<chosen window>)" and the catalogue) and the
+  parameter's slider (`fft-kaiser-beta`, `fft-cheb-db`, `fft-gauss-sigma`, `fft-tukey-alpha`; a drag is one entry
+  through the shell's `useSliderGestures`). `BandSection.tsx` (2.3): band from f1 / to f2, two-tone IMD.
+  `ConventionsSection.tsx` (2.4): "Harmonics counted" with "H2 to H10 (MATLAB uses 6)", the four switches as sentences
+  ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
+  fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;
+  lists are `PlSelect` buttons with `data-value`, chosen in the harness with `pick` (ui-lib.mjs).

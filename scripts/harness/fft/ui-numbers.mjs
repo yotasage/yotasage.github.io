@@ -11,7 +11,8 @@
 // a tooltip (`DEV_CODES`: the metrics' export codes such as `snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`), read in
 // the same states plus the Theory panel (each metric's convention), and when the conditions under Results do not name
 // the estimator, the window, the band, the harmonics and the conventions in words, in English and Norwegian.
-// U4c-1 (P18): and on a check's id (`CHECK_IDS`) in the same states.
+// U4c-1 (P18): and on a check's id (`CHECK_IDS`) in the same states. U5b-2 (BL307): those states include the Compare
+// tab with every example opened, whose Checks column must have checks to word.
 import { check, closeArea, idle, note, openArea, openMenu, pick, plot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'numbers';
@@ -151,6 +152,11 @@ async function walk(page, texts) {
     await dockTab(page, 'spurs');
     await take(`example ${name}, spurs`);
   }
+  // U5b-2 (BL307): the Compare tab with every example opened (each a dataset, several with checks), its Checks column.
+  await dockTab(page, 'compare');
+  await waitFor(page, () => page.evaluate(() => { const r = [...document.querySelectorAll('[data-testid=fft-compare-row]')]; return r.length > 2 && r.every((x) => x.dataset.state === 'done'); }), 60_000);
+  texts.compareChecks = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-compare-checks]')].map((c) => +c.dataset.checks));
+  await take('Compare tab with every example');
 }
 
 /** The conditions under Results, one line each. */
@@ -202,7 +208,9 @@ export async function runNumbers(browser, base) {
   const dev = finds(texts, DEV_CODES);
   check(A, 'no developer code in the page\'s text or tooltips, the Theory panel included (P6)', dev.length === 0, dev.slice(0, 6).join('; ') || `none in ${texts.length} states`);
   const ids = finds(texts, CHECK_IDS);
-  check(A, 'no check id (C1–C15, C-LEAK) or "N item(s)" header on the page, the checks of every example included (P18)', ids.length === 0, ids.slice(0, 6).join('; ') || `none in ${texts.length} states`);
+  const cmp = texts.compareChecks ?? [];
+  check(A, 'no check id (C1–C15, C-LEAK) or "N item(s)" header on the page, the checks of every example included, in Results and in the Compare tab’s Checks column (P18, BL307)',
+    ids.length === 0 && cmp.length > 2 && cmp.some((n) => n > 0), ids.slice(0, 6).join('; ') || `none in ${texts.length} states; Compare rows with ${cmp.join(', ')} checks`);
   const c = texts.conditions ?? [];
   const w = texts.welchConditions ?? [];
   const nbc = texts.nbConditions ?? [];

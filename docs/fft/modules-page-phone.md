@@ -3,8 +3,9 @@
 The phone layout below 768 px (U5a, design.md §5, [notes-U5a.md](notes-U5a.md)), split from
 [modules-page.md](modules-page.md) so that file stays under 40 kB, after the plotter's
 [modules-page-phone.md](../plotter/modules-page-phone.md). The rest of the page is in modules-page.md; the check is area
-`phone` (`ui-phone.mjs`) in [modules-harness.md](modules-harness.md). Touch on the plot is U5b-1's (below, area `touch`,
-[notes-U5b-1.md](notes-U5b-1.md)); the 40 px targets are U5b-2's.
+`phone` (`ui-phone.mjs`) in [modules-harness-ui.md](modules-harness-ui.md). Touch on the plot is U5b-1's (below, area `touch`,
+[notes-U5b-1.md](notes-U5b-1.md)); the 40 px targets and the stacked tables are U5b-2's (below,
+[notes-U5b-2.md](notes-U5b-2.md)).
 
 ## Files
 
@@ -74,3 +75,23 @@ ux.md §7 after the plotter's §10 and its `useCanvasTouch.ts`; the timings and 
   shorter than the long press (500 ms); one finger dragged with nothing else dragging (the Pointer tool) moves the
   readout (`pointermove`, `data-tap` 1); `pointAt(x, y)` (the snapped point without showing it) and `cancelTap()`.
 - PlotStage.tsx: the cue's element after the zoom box; styles/Fft.module.css `.pressCue` (a 44 px ring in the accent).
+
+## Targets and tables (U5b-2)
+
+design.md §9 and the plotter's F26 rule (P36, BL307, BL308); checked by area `phone` in every state it walks.
+
+- styles/FftShell.module.css, phone part: every button, select, summary, link, tab, option, switch, menu item and
+  `tabindex=0` in the shell (title bar, top bar, More and its menus, the plot's chips and legend, the sheets, their
+  lists and dialogs, Theory, the status line, the bottom bar) at least 40 × 40 px (`min-width`/`min-height`, which win
+  over the components' `height`); fields 40 px high; a check box or radio through its label (`display: flex`, 40 px);
+  a link in running text (Theory's citations and DOIs: every `a[href]` but the skip, home and Simulation setup links)
+  a 40 px hit area by `padding: 13px` taken back out of the line by `margin: 0 -13px`; the theme switch's well without
+  its padding (the title bar's second row stays 40 px); the top bar's controls 40 px (were 36); the bottom bar 3 px
+  above its buttons (40 px, were 39).
+- Drawn small, hit at 40 px: the plot's chips (FftPlot.module.css: the pill is the chip's `::before`, the row 10 px
+  lower so the pills stay put) and Results' "i" (Fft.module.css `.infoBtn`: the 19 px ring is its `::before`, negative
+  margins keep the row's layout).
+- The dock's Harmonics and Compare tables are stacked below 600 px (`.stackTable`, modules-page-panels.md), so no
+  table scrolls sideways at 390 px; the Compare row's show box is a label with its swatch.
+- Wider layouts unchanged: everything above is under `[data-mode='phone']` or below 600 px (the 1440×900 and NB
+  1280×800 screenshots are byte for byte the same).

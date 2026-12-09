@@ -1,5 +1,7 @@
 // FFT U1c-2b: the dock's Harmonics table and Spurs tabs (the tables that sat under the Figures of Merit until U1c-1).
-// `show` picks the tab's table; 'both' is the page without a dock (the tables follow Results).
+// `show` picks the tab's table; 'both' is the page without a dock (the tables follow Results). U5b-2 (BL308): below
+// 600 px the Harmonics table is stacked rows (`.stackTable`: the order across, then each value under its column's
+// name from `data-label`), so it does not scroll sideways in the phone's dock sheet.
 import type { AnalysisResult } from '../../lib/fft/types';
 import { fmtDb, fmtInt, fmtSi } from '../../lib/fft/format';
 import { useI18n } from '../../lib/ui/i18n';
@@ -12,7 +14,7 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
     <>
       {show !== 'spurs' && (
         <div className={styles.tableScroll} data-testid="fft-harmonics-table">
-          <table className={styles.table} aria-label={t('fft.results.harmonicsTitle')}>
+          <table className={`${styles.table} ${styles.stackTable}`} aria-label={t('fft.results.harmonicsTitle')}>
             <caption className={r.caption}>
               {t('fft.results.harmonicsTitle')} ({result.harmonics.length})
             </caption>
@@ -29,12 +31,12 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
             <tbody>
               {result.harmonics.map((h) => (
                 <tr key={h.order}>
-                  <td className={styles.mono}>H{h.order}</td>
-                  <td className={styles.mono}>{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
-                  <td className={styles.mono}>{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
-                  <td className={styles.mono}>NZ{h.nyquistZone}</td>
-                  <td className={styles.numCell}>{fmtDb(h.dbc, 2, 'dBc')}</td>
-                  <td className={styles.convCell}>{h.overlappedWith ?? '—'}</td>
+                  <td className={styles.mono} data-head="">H{h.order}</td>
+                  <td className={styles.mono} data-label="Ideal freq">{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
+                  <td className={styles.mono} data-label="Folded freq">{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
+                  <td className={styles.mono} data-label="Zone">NZ{h.nyquistZone}</td>
+                  <td className={styles.numCell} data-label="Level (dBc)">{fmtDb(h.dbc, 2, 'dBc')}</td>
+                  <td className={styles.convCell} data-label="Overlap">{h.overlappedWith ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

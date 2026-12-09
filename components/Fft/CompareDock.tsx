@@ -5,6 +5,9 @@
 // and LaTeX of the analysed rows. U4b-2 (D36, P60): a dataset is removed in the Datasets section only (its ×, one undo
 // entry); a line under the table says so. Loaded on first use (./lazy.tsx); the page portals it into the dock.
 // Comparable rows with one shared setup, hover and legend control on the overlays are N2's (P44).
+// U5b-2: the Checks column in words as Results has them since U4c-1 (BL307: the count, then each check's level and
+// finding; the id only in `data-check`), and below 600 px the table is stacked rows (BL308, Fft.module.css
+// `.stackTable`): the colour and show box with the name across, then each value under its column's name.
 import type { CSSProperties } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
@@ -15,6 +18,8 @@ import { shownColor } from '../../lib/plotter/traceStyle';
 import { useTheme } from '../../lib/ui/theme';
 import { exportBatchCompareCsv, exportBatchCompareLatex } from '../../lib/fft/export/results';
 import type { FftState } from '../../lib/fft/state/store';
+import type { TranslationKey } from '../../lib/ui/translations';
+import { checkWords } from './ChecksList';
 import { useFft, useStore } from './fftStore';
 import type { CompareRow } from './useFftAnalysis';
 import styles from '../../styles/Fft.module.css';
@@ -48,6 +53,7 @@ const METRICS = [
 ] as const;
 
 const valOf = (res: AnalysisResult, id: string) => res.metrics.find((m) => m.id === id)?.formatted ?? '—';
+const levelClass = (level: string) => (level === 'error' ? styles.statusBad : level === 'warn' ? styles.statusWarn : '');
 
 export default function CompareDock({ rows }: CompareDockProps) {
   const { t } = useI18n();
@@ -93,7 +99,7 @@ export default function CompareDock({ rows }: CompareDockProps) {
       </div>
       {rows.length < 2 && <p className={r.dockEmpty}>{t('fft.compare.empty')}</p>}
       <div className={styles.tableScroll} data-testid="fft-compare-table">
-        <table className={styles.table} aria-label={t('fft.dock.compare')}>
+        <table className={`${styles.table} ${styles.stackTable}`} aria-label={t('fft.dock.compare')}>
           <caption className={r.caption}>{t('fft.compare.caption')}</caption>
           <thead>
             <tr>
@@ -116,31 +122,48 @@ export default function CompareDock({ rows }: CompareDockProps) {
               const name = row.ds.name;
               return (
                 <tr key={row.ds.id} data-testid="fft-compare-row" data-name={name} data-active={row.active ? '1' : '0'} data-shown={row.shown ? '1' : '0'} data-state={res ? 'done' : 'pending'}>
-                  <td className={r.compareShow}>
-                    {row.colour >= 0 && <span className={r.swatch} style={{ '--sw': swatch(row.colour) } as CSSProperties} aria-hidden="true" />}
+                  <td className={r.compareShow} data-lead="">
                     {row.active ? (
-                      <span className={r.compareNote}>{t('fft.compare.analysed')}</span>
+                      <>
+                        {row.colour >= 0 && <span className={r.swatch} style={{ '--sw': swatch(row.colour) } as CSSProperties} aria-hidden="true" />}
+                        <span className={r.compareNote}>{t('fft.compare.analysed')}</span>
+                      </>
                     ) : (
-                      <input type="checkbox" checked={row.shown} aria-label={t('fft.compare.show', { name })} title={t('fft.compare.show', { name })} onChange={() => toggleShown(row.ds.id)} />
+                      <label className={r.compareShowLabel} title={t('fft.compare.show', { name })}>
+                        {row.colour >= 0 && <span className={r.swatch} style={{ '--sw': swatch(row.colour) } as CSSProperties} aria-hidden="true" />}
+                        <input type="checkbox" checked={row.shown} aria-label={t('fft.compare.show', { name })} onChange={() => toggleShown(row.ds.id)} />
+                      </label>
                     )}
                   </td>
-                  <td>
+                  <td data-head="">
                     <strong>{name}</strong>
                   </td>
                   {res ? (
                     <>
-                      <td className={styles.numCell}>{res.setup.fs ? fmtSi(res.setup.fs, 'S/s', 5) : '—'}</td>
-                      <td className={styles.numCell}>{fmtInt(res.setup.n)}</td>
-                      <td className={styles.mono}>{windowShortName(res.resolvedWindow, res.conditions?.kaiserBeta ?? null)}</td>
-                      {METRICS.map(([id]) => (
-                        <td key={id} className={styles.numCell}>
+                      <td className={styles.numCell} data-label="fs">{res.setup.fs ? fmtSi(res.setup.fs, 'S/s', 5) : '—'}</td>
+                      <td className={styles.numCell} data-label="N">{fmtInt(res.setup.n)}</td>
+                      <td className={styles.mono} data-label="Window">{windowShortName(res.resolvedWindow, res.conditions?.kaiserBeta ?? null)}</td>
+                      {METRICS.map(([id, label]) => (
+                        <td key={id} className={styles.numCell} data-label={label}>
                           {valOf(res, id)}
                         </td>
                       ))}
-                      <td className={styles.convCell}>{res.checks.length === 0 ? 'OK' : res.checks.map((c) => c.id).join(', ')}</td>
+                      <td className={`${styles.convCell} ${r.compareChecks}`} data-label="Checks" data-wide="" data-testid="fft-compare-checks" data-checks={res.checks.length}>
+                        <span>{res.checks.length === 0 ? t('fft.checks.none') : res.checks.length === 1 ? t('fft.checks.one') : t('fft.checks.many', { count: res.checks.length })}</span>
+                        {res.checks.length > 0 && (
+                          <ul>
+                            {res.checks.map((c, i) => (
+                              <li key={`${c.id}-${i}`} data-check={c.id} data-level={c.level}>
+                                <span className={`${styles.checkLevel} ${levelClass(c.level)}`}>{t(`fft.checks.level.${c.level}`)}</span>{' '}
+                                {t(`fft.checks.${c.id}` as TranslationKey, checkWords(c.params))}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
                     </>
                   ) : (
-                    <td colSpan={4 + METRICS.length} className={r.compareNote} aria-busy="true">
+                    <td colSpan={4 + METRICS.length} className={r.compareNote} aria-busy="true" data-wide="">
                       {t('fft.compare.rowPending')}
                     </td>
                   )}

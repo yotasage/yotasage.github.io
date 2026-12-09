@@ -16,8 +16,9 @@ import AppliedNote, { useApplied } from './AppliedNote';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 
-/** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7). */
-function checkWords(params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
+/** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7). Also the
+ * Compare tab's Checks column (U5b-2, BL307). */
+export function checkWords(params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
   const p = fmtParams(params);
   return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null) } : p;
 }

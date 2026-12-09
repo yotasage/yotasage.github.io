@@ -218,8 +218,8 @@ async function phone(browser, base) {
     await openSheet(page, 'dock');
     await openCompareTab(page);
     await waitFor(page, () => allDone(2)(page), 30_000);
-    // The overlay toggle is clicked in the DOM (its 40 px target is U5b's).
-    await page.locator('[data-testid=fft-compare-overlay]').evaluate((e) => e.click());
+    // U5b-2: the overlay toggle is a 40 px target, clicked as a visitor would.
+    await page.locator('[data-testid=fft-compare-overlay]').click();
     const s = await waitFor(page, async () => { const x = await cmpState(page); return x.overlays === 1 ? x : null; }, 30_000) || (await cmpState(page));
     const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, table: document.querySelector('[data-testid=fft-compare-table]')?.getBoundingClientRect().width ?? 0 }));
     check(A, 'phone width (390 px): the page does not widen with the Compare table (it scrolls inside the dock), the overlay is drawn', w.doc <= 390 && w.table <= 390 && s.overlays === 1, `page ${w.doc} px wide, table box ${Math.round(w.table)} px; ${fmt(s)}`);
