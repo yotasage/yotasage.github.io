@@ -1,6 +1,6 @@
 # FFT tool: steps
 
-Status lives in [plan.md](plan.md). Size every step by context: one agent stays under about 200k tokens; engine steps
+Status lives in [status.md](status.md). Size every step by context: one agent stays under about 200k tokens; engine steps
 (framework-free, checked by tests and `npm run check`, no browser) are separate from page steps (build, browser,
 screenshots). Research steps write `docs/fft/notes-<step>.md` (under 10k tokens) and change no product code. Every
 step ends with `npm run verify` and the FFT harness passing (expected failures only where a later step owns them),

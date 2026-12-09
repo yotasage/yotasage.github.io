@@ -1,7 +1,7 @@
 # FFT plan: coordinator's notes
 
 For the session that coordinates this plan. Written at the first handover (2026-12-08); keep it current at every later
-handover. The plan itself is [plan.md](plan.md); this file says how the work has actually been run and what was learnt.
+handover. The plan itself is [plan.md](plan.md), each step's state [status.md](status.md); this file says how the work has actually been run and what was learnt.
 
 ## Where things are
 
@@ -183,3 +183,15 @@ inl-dnl's is BL450. BL309 (one shared headline strip after both merges) and BL41
 starts its own (`npx next dev -H 0.0.0.0 -p 3032` from this worktree, in the background) so the owner can keep
 watching, restores `AGENTS.md` and `next-env.d.ts` after it starts, and keeps saying in every brief that 3032 is the
 owner's.
+
+## State at the fifth handover (2026-12-09, from `yotasage-github-io-49` to `yotasage-github-io-28`, after `1715f3a8`)
+
+The owner named session `yotasage-github-io-28` (working folder `E:epos\yotasage.github.io`; every FFT command still
+runs in this worktree). It found the state as the fourth handover says: the tree clean, no agent running, ports
+3029–3032 free. It restarted the owner's dev server on 3032 from this worktree, set the watchdog (`13,43 * * * *`) and
+told `yotasage-github-io-9b`, who confirmed the agreements, recorded the change on `inl-dnl` and plans no `inl-dnl` step
+until the owner has tested phases 5 and 6.
+
+**Housekeeping done:** the status table and the Checkpoint 1 paragraph moved verbatim from `plan.md` to
+[status.md](status.md) (plan.md 13.5 kB, status.md 27.4 kB); plan.md, milestones.md and this file link to it. Steps
+now write their row in status.md. **Next: U6b-2**, as the fourth handover describes.
