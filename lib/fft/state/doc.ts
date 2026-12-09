@@ -172,17 +172,6 @@ export type FftLabels = Partial<Record<LabelTab, Readonly<Record<string, LabelOf
 /** At most this many moved callouts per tab (a two-tone record at 10 harmonics marks 108 products, 64 pins). */
 export const LABELS_MAX = 256;
 
-/** A figure marker id a moved callout may be kept under. */
-export function isLabelId(v: unknown): v is string {
-  if (typeof v !== 'string') return false;
-  if (v.startsWith('pin-')) return isId(v.slice(4));
-  return /^(?:f[012]|H\d{1,3}|IM\d{1,3}|spur)$/.test(v);
-}
-
-/** A stored callout offset: two finite numbers, each at most LEGEND_OFFSET_MAX from the pin. */
-export const isLabelOffset = (v: unknown): v is LabelOffset =>
-  Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= LEGEND_OFFSET_MAX);
-
 /**
  * The labels with only the entries `keep` keeps: the same object when every one stays (and each tab's record when
  * all of its stay), undefined when nothing is left.
@@ -685,38 +674,6 @@ export function sanitizeView(raw: unknown, problems: string[] = []): FftView {
   return view;
 }
 
-/**
- * U8c (D42): moved callouts read back (a session file): known tabs, figure marker ids (isLabelId), finite offsets within
- * LEGEND_OFFSET_MAX, at most LABELS_MAX a tab. Every dropped entry is named `labels.<tab>.<id>` (the first 16 a tab,
- * then `labels.<tab>.…`); undefined when nothing is kept.
- */
-export function sanitizeLabels(raw: unknown, problems: string[] = []): FftLabels | undefined {
-  if (raw === undefined) return undefined;
-  const out: FftLabels = {};
-  if (!isRecord(raw)) problems.push('labels');
-  else
-    for (const tab of Object.keys(raw)) {
-      const rec = raw[tab];
-      if (!oneOf(LABEL_TABS, tab) || !isRecord(rec)) {
-        problems.push(`labels.${tab.slice(0, 16)}`);
-        continue;
-      }
-      const kept: Record<string, LabelOffset> = {};
-      let n = 0;
-      let bad = 0;
-      for (const id of Object.keys(rec)) {
-        const v = rec[id];
-        if (n < LABELS_MAX && isLabelId(id) && isLabelOffset(v)) {
-          kept[id] = [v[0], v[1]];
-          n++;
-        } else if (bad++ < 16) problems.push(`labels.${tab}.${id.slice(0, 16)}`);
-        else if (bad === 17) problems.push(`labels.${tab}.…`);
-      }
-      if (n) out[tab] = kept;
-    }
-  return Object.keys(out).length ? out : undefined;
-}
-
 /** A series id the view may hide: a figure's own trace id (letters, digits, `-`, `_`, `.`, `:`), at most 64 characters. */
 export function isSeriesId(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9:._-]+$/.test(v);
@@ -767,8 +724,7 @@ export function sanitizeDoc(raw: unknown, checkSetup: (raw: unknown, problems: s
   const binGrid = raw.binGrid === undefined || raw.binGrid === null ? null : checkBinGrid(raw.binGrid);
   if (binGrid === null && raw.binGrid !== undefined && raw.binGrid !== null) problems.push('binGrid');
   const markers = sanitizeMarkers(raw.markers, binGrid, problems);
-  // U8c: a pinned marker's callout is kept only with its marker (a later pin may take its id).
-  const labels = dropPinLabels(sanitizeLabels(raw.labels, problems), new Set(markers.map((m) => m.id)));
+  // U8c: the moved callouts are checked off the first load since U8d-2a (session.ts `rawLabels`, ./labelsCheck).
   return {
     setup: checkSetup(raw.setup, problems),
     owned: sanitizeOwned(raw.owned, problems),
@@ -780,6 +736,5 @@ export function sanitizeDoc(raw: unknown, checkSetup: (raw: unknown, problems: s
     binGrid,
     datasets,
     strip: sanitizeStrip(raw.strip, problems),
-    ...(labels ? { labels } : {}),
   };
 }

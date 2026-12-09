@@ -10,7 +10,7 @@ import { referencedDatasetIds } from '../../lib/fft/state/history';
 import { openFftKv, rememberDataset, type FftKv } from '../../lib/fft/state/storage';
 import { heldOnlyByWorker } from '../../lib/fft/worker/client';
 import type { Restored } from '../../lib/fft/state/autosave';
-import { docFromLink, type DecodedLink } from '../../lib/fft/state/link';
+import type { DecodedLink, docFromLink } from '../../lib/fft/state/link';
 import type { TFunc } from '../../lib/ui/i18n';
 
 export const presetMeta = (ds: ParsedDataset, id: BuiltinPresetId) => metaOf(ds, 'preset', id);
@@ -57,9 +57,10 @@ export function restoredNote(r: Restored, t: TFunc): string | null {
 
 /**
  * The document a `#s=` link gives (one entry, `fft.undo.link`): a link made with an example opens it, its setup's
- * chosen fields become the visitor's; the note says which data the link meant (a link holds no samples).
+ * chosen fields become the visitor's; the note says which data the link meant (a link holds no samples). U8d-2a:
+ * `fromLink` is lib/fft/state/link.ts `docFromLink` (that module is off the first load, ./useFftSession).
  */
-export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, ParsedDataset>, t: TFunc): { doc: FftDoc; note: string | null } {
+export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, ParsedDataset>, t: TFunc, fromLink: typeof docFromLink): { doc: FftDoc; note: string | null } {
   const notes: string[] = [];
   if (link.data && 'preset' in link.data) {
     const id = link.data.preset;
@@ -74,7 +75,7 @@ export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, Parsed
   }
   if (link.problems.length) notes.push(t('fft.link.problems', { fields: link.problems.join(', ') }));
   const owned = [...new Set([...base.owned, ...chosenKeys(link.setup)])];
-  return { doc: { ...base, ...docFromLink(base, link), owned, followed: {} }, note: notes.length ? notes.join(' ') : null };
+  return { doc: { ...base, ...fromLink(base, link), owned, followed: {} }, note: notes.length ? notes.join(' ') : null };
 }
 
 /** P51: the link and the `?fs=&f0=&n=` bridge are read once; the address keeps neither, so a reload restores the session. */

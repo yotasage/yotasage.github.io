@@ -64,4 +64,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.undo.noteDelete': 'Slett notat',
   'fft.undo.arrowDelete': 'Slett pil',
   'fft.undo.notesDelete': 'Slett alle notater',
+  'fft.notes.new': 'Notat',
+  'fft.notes.editText': 'Notattekst',
+  'fft.notes.editArrow': 'Pilens etikett',
 } as const;

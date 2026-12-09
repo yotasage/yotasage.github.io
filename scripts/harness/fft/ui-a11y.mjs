@@ -62,6 +62,8 @@ const EXTRA = {
   customize: { run: (page) => openPanel(page, 'fft-strip-customize', 'fft-strip-panel') },
   'tile-menu': {
     run: async (page) => {
+      // U8d-2a: the strip is lazy: wait up to 5 s for a tile's ⋮.
+      await page.waitForSelector('[data-testid^=fft-tile-menu-]', { state: 'attached', timeout: 5000 }).catch(() => {});
       const id = await page.evaluate(() => document.querySelector('[data-testid^=fft-tile-menu-]')?.dataset.testid);
       if (!id) throw new Error('no tile menu button');
       await openPanel(page, id, 'fft-tile-menu-panel');

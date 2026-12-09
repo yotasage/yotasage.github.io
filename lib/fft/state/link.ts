@@ -6,8 +6,7 @@
 
 import type { BuiltinPresetId } from '../data/presets';
 import type { PlotTabId, Setup, SignalDef } from '../types';
-import { createDefaultSetup } from '../metrics/setupDefaults';
-import { MAX_HASH_BYTES, checkSetup, decodeSettingsHash, fromBase64Url, parseGuardedJson, toBase64Url } from './settings';
+import { MAX_HASH_BYTES, checkSetup, decodeSettingsHash, fromBase64Url, parseGuardedJson } from './settings';
 import {
   PLOT_TABS,
   checkLimits,
@@ -23,7 +22,6 @@ import {
   type BinGrid,
   type CursorsDoc,
   type FftDoc,
-  type FftView,
   type Marker,
   type PlotChoices,
   type ViewLimits,
@@ -58,64 +56,6 @@ export interface EncodedLink {
   hash: string;
   /** What did not fit in 4 KiB ("markers", "cursors", "name", "view"). */
   dropped: string[];
-}
-
-function setupDiff(setup: Setup): Partial<Setup> {
-  const base = createDefaultSetup() as unknown as Record<string, unknown>;
-  const cur = setup as unknown as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const k of Object.keys(cur)) if (JSON.stringify(cur[k]) !== JSON.stringify(base[k])) out[k] = cur[k];
-  return out as Partial<Setup>;
-}
-
-/** The link of a document and view: `#s=` and base64url JSON, at most 4 KiB. */
-export function encodeLink(doc: FftDoc, view?: FftView): EncodedLink {
-  const active = doc.datasets.list.find((m) => m.id === doc.datasets.activeId);
-  let data: LinkData | undefined;
-  if (active?.source === 'preset' && active.presetId) data = { preset: active.presetId };
-  else if (active) data = { name: active.name.slice(0, LINK_LIMITS.name), rows: active.rows };
-  const limits = view?.limits[doc.plot.tab];
-  const payload: Record<string, unknown> = {
-    v: LINK_VERSION,
-    setup: setupDiff(doc.setup),
-    signal: doc.signal,
-    plot: doc.plot,
-    ...(data ? { data } : {}),
-    ...(limits ? { view: { tab: doc.plot.tab, x: limits.x, y: limits.y } } : {}),
-  };
-  const placed = doc.cursors.a !== undefined || doc.cursors.b !== undefined;
-  if (doc.binGrid && (doc.markers.length || placed)) {
-    payload.marks = {
-      grid: doc.binGrid,
-      ...(doc.markers.length ? { markers: doc.markers.slice(0, LINK_LIMITS.markers) } : {}),
-      ...(placed ? { cursors: doc.cursors } : {}),
-    };
-  }
-  const dropped: string[] = [];
-  if (doc.markers.length > LINK_LIMITS.markers) dropped.push('markers');
-  const enc = () => toBase64Url(JSON.stringify(payload));
-  let text = enc();
-  while (text.length + 3 > MAX_HASH_BYTES) {
-    const marks = payload.marks as { markers?: Marker[]; cursors?: CursorsDoc } | undefined;
-    const d = payload.data as { name?: string } | undefined;
-    if (marks?.markers?.length) {
-      marks.markers = marks.markers.slice(0, Math.floor(marks.markers.length / 2));
-      if (!marks.markers.length) delete marks.markers;
-      if (!dropped.includes('markers')) dropped.push('markers');
-      if (!marks.markers && !marks.cursors) delete payload.marks;
-    } else if (marks?.cursors) {
-      delete payload.marks;
-      dropped.push('cursors');
-    } else if (d?.name && d.name.length > 8) {
-      payload.data = { ...d, name: d.name.slice(0, Math.floor(d.name.length / 2)) };
-      if (!dropped.includes('name')) dropped.push('name');
-    } else if (payload.view) {
-      delete payload.view;
-      dropped.push('view');
-    } else throw new Error('The settings do not fit in a 4 KiB link.');
-    text = enc();
-  }
-  return { hash: `#s=${text}`, dropped };
 }
 
 /** A `#s=` link of version 1 or 2, checked; null when it is not one (never throws). */

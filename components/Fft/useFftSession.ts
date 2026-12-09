@@ -8,7 +8,7 @@ import type { FftKv } from '../../lib/fft/state/storage';
 import { parseSimSetupQuery } from '../../lib/fft/state/settings';
 import { restoreSession, startAutosave, type Autosaver, type Restored, type SaveState } from '../../lib/fft/state/autosave';
 import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
-import { decodeLink } from '../../lib/fft/state/link';
+import type * as LinkModule from '../../lib/fft/state/link';
 import { clearAddress, linkDoc, restoredDoc, restoredNote } from './session';
 import { createSignal } from './FftShell';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -58,11 +58,17 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
       if (r.openCompare) onOpenCompare();
       if (r.openTheory) onOpenTheory();
     };
-    const takeLink = () => {
-      const link = decodeLink(window.location.hash);
+    // U8d-2a: the link's reader (lib/fft/state/link.ts) is off the first load: fetched only for an address with `s=`,
+    // from the start, beside the session's restore.
+    const reader = /(?:^#|&)s=/.test(window.location.hash)
+      ? // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+        (import('../../lib/fft/state/link') as Promise<typeof LinkModule>).catch(() => null)
+      : null;
+    const takeLink = (m: typeof LinkModule | null) => {
+      const link = m?.decodeLink(window.location.hash);
       const q = parseSimSetupQuery(window.location.search);
-      if (link) {
-        const { doc, note } = linkDoc(store.getState().history.present, link, dataRef.current, t);
+      if (m && link) {
+        const { doc, note } = linkDoc(store.getState().history.present, link, dataRef.current, t, m.docFromLink);
         dispatch({ type: 'apply', doc, label: { key: 'fft.undo.link' } });
         bump();
         setLinkNote(note);
@@ -93,8 +99,9 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
       } catch {
         /* a session that cannot be read is left alone; the page starts fresh */
       }
+      const m = await reader;
       if (cancelled) return;
-      takeLink();
+      takeLink(m);
       try {
         saver = startAutosave(store, { storage: window.localStorage, onError: (why) => why === 'quota' && setStorageFull(true), onState: saved.set });
       } catch {

@@ -9,7 +9,7 @@
 // band), each one zoom-history entry. U8b (D41): drag zoom as the plotter's (./usePlotPointer): the wheel follows the
 // plotter's rule (Alt pans Y, Ctrl+Shift zooms Y), and the first drag zoom of a visit shows the drag hint for 2 s in the
 // wheel hint's place (`fft-wheel-hint`, its `drag` line; no React `key` on it). U8c-2: a double click on a moved
-// callout puts it back (`fitAt`; elsewhere it still fits).
+// callout puts it back (`fitAt`; elsewhere it still fits); U8d-2a: on a note it edits it (the grips' `reset`).
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   FIT,
@@ -33,9 +33,8 @@ import type { PlotTabId } from '../../lib/fft/types';
 import type { ViewScene } from '../../lib/fft/plot/scene';
 import { useStore } from './fftStore';
 import { usePlotKeys } from './usePlotKeys';
-import { usePlotPointer, type DragGeo, type PlotPointer, type PlotTool } from './usePlotPointer';
+import { usePlotPointer, type DragGeo, type PlotPointer, type PlotTool, type PressGrip } from './usePlotPointer';
 import type { CursorGrip } from './usePlotCursors';
-import type { LabelGrip } from '../../lib/fft/plot/labelMarks';
 
 export type { PlotTool } from './usePlotPointer';
 
@@ -95,7 +94,7 @@ export function usePlotView(
   hintRef: RefObject<HTMLDivElement | null>,
   onStart: () => void,
   grip?: RefObject<CursorGrip | null>,
-  labels?: RefObject<LabelGrip | null>,
+  grips: RefObject<PressGrip | null>[] = [],
 ): PlotViewApi {
   const store = useStore();
   const [tool, setTool] = useState<PlotTool>('pointer');
@@ -290,10 +289,10 @@ export function usePlotView(
     tab: () => painter.current?.tab ?? null,
     actions: api,
     grip,
-    labels,
+    grips,
   });
   const fitAt = (x: number, y: number) => {
-    if (!labels?.current?.reset(x, y)) api.current.fit();
+    if (!grips.some((g) => g.current?.reset(x, y))) api.current.fit();
   };
 
   return {

@@ -57,7 +57,12 @@ the part you need here rather than the code.
 - [state/notesCheck.ts](../../lib/fft/state/notesCheck.ts) (U8d-1, loaded by `restoreSession` only for a session with
   notes): `sanitizeNotes(raw, problems)` (not an array `notes`; bad or duplicate `notes.<i>` (16, then `notes.…`); cut
   text `notes.<i>.text`; reading stops at 64 kept or 256 read, the rest one `notes.…`; fresh literals, so no
-  `__proto__`), `withNotes(checked)` (the sync twin the tests use: `rawNotes` → `doc.notes` + problems).
+  `__proto__`), `withNotes(checked)` (the sync twin the tests use: `rawNotes` → `doc.notes` + problems; U8d-2a: also
+  `rawLabels` → `doc.labels` by ./labelsCheck, the pinned callouts kept only with their markers). U8d-2a: loaded for a
+  session with notes or moved callouts.
+- [state/labelsCheck.ts](../../lib/fft/state/labelsCheck.ts) (U8d-2a, moved from doc.ts off the first load):
+  `isLabelId`, `isLabelOffset` (also ./labelEdits'), `sanitizeLabels(raw, problems)`; session.ts keeps the raw
+  `doc.labels` as `rawLabels` for it.
 - [state/labelEdits.ts](../../lib/fft/state/labelEdits.ts) (U8d-1 moved U8c's callout edits off the first load; the scene
   chunk re-exports `labelEdit`): `LabelAction` (`label` {tab, id, at | null}, `labels` {tab?, ids?}),
   `applyLabelAction`, `labelsLabel` (`fft.undo.labelMove|labelReset` {name}, `labelsReset`), `labelEdit(a)` → the
@@ -112,7 +117,9 @@ the part you need here rather than the code.
   schedule, onError})` (writes the session 500 ms after the last change, not during a drag, unchanged text not again,
   a full storage reported as `quota`; `flush`, `stop`), `restoreSession(storage, kv)` ("Continue": the session and its
   kept datasets, presets to make again, `lost` datasets taken out of the document with the reason, `problems`).
-- [state/link.ts](../../lib/fft/state/link.ts) (8.9; P27, groundwork for X2): `LINK_VERSION` 2, `encodeLink(doc, view)`
+- [state/link.ts](../../lib/fft/state/link.ts) (P27, groundwork for X2; U8d-2a: off the first load, fetched by
+  components/Fft/useFftSession.ts only for an address with `s=`, beside the restore; the encoder is
+  [state/linkEncode.ts](../../lib/fft/state/linkEncode.ts), fetched at idle and by "Copy settings link"): `LINK_VERSION` 2, `encodeLink(doc, view)`
   (`#s=`: the setup's non-default fields, signal, plot, data as preset id or file name and rows, the shown tab's
   limits, U3a's `marks` (grid, up to 16 markers, the cursors); within 4 KiB, leaving out markers, then the cursors,
   then halving the name, then the view, said in `dropped`), `decodeLink(hash)` (v1 and v2, checked, `samples: false`, `problems`), `docFromLink(doc, link)` (for an

@@ -4,7 +4,8 @@
 // words ("Move label {name}", "Reset label {name}", "Reset label places"), none for a no-op. Framework-free.
 
 import type { HistoryLabel } from '../../plotter/history';
-import { LABELS_MAX, LABEL_TABS, filterLabels, isLabelId, isLabelOffset, type FftDoc, type LabelOffset, type LabelTab } from './doc';
+import { LABELS_MAX, LABEL_TABS, filterLabels, type FftDoc, type LabelOffset, type LabelTab } from './doc';
+import { isLabelId, isLabelOffset } from './labelsCheck';
 import { withLabels } from './marks';
 import type { EditAction } from './store';
 

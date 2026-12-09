@@ -123,6 +123,14 @@
   font-size: var(--pl-text-s);
 }
 
+/* U8d-2a: below 1366 px on the desktop layout Undo and Redo show their arrows only (the words stay their names and
+   tooltips), so the toolbar keeps one row at 1280 px with the notes' Text and Arrow tools. */
+@media (min-width: 768px) and (max-width: 1365px) {
+  .undoWord {
+    display: none;
+  }
+}
+
 .checkLabel {
   display: flex;
   align-items: center;

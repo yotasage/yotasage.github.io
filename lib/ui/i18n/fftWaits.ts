@@ -8,6 +8,7 @@ export const en = {
   'fft.wait.czt': 'Computing the zoom FFT (CZT) of {name}',
   'fft.wait.read': 'Reading {name} ({size})',
   'fft.wait.touch': 'Loading the touch gestures',
+  'fft.wait.notes': 'Loading the notes',
   'fft.wait.readOf': 'File {index} of {count}: reading {name} ({size})',
   'fft.wait.count.segments': 'segment {n} of {of}',
   'fft.wait.count.stages': 'FFT stage {n} of {of}',

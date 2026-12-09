@@ -4,8 +4,16 @@ import type { Setup } from '../../lib/fft/types';
 import { deleteUserPreset, loadSavedPresets, saveUserPreset, type SavedUserPreset } from '../../lib/fft/state/settings';
 import type { PlotChoices } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
-import { encodeLink } from '../../lib/fft/state/link';
+import type * as LinkEncodeModule from '../../lib/fft/state/linkEncode';
 import type { TFunc } from '../../lib/ui/i18n';
+import { whenIdle } from './lazy';
+
+// U8d-2a: the link's encoder is off the first load (lib/fft/state/linkEncode.ts), fetched when the page is idle, so
+// "Copy settings link" normally has it at once (the clipboard is written in the click's own turn).
+let linkEncode: typeof LinkEncodeModule | null = null;
+const loadEncode = () =>
+  // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+  (import('../../lib/fft/state/linkEncode') as Promise<typeof LinkEncodeModule>).then((m) => (linkEncode = m));
 
 /** The saved setups (`localStorage` `fft:presets`, read after mount), the note on a loaded one (E38) and the actions. */
 export function useSavedSetups(store: FftStore, t: TFunc) {
@@ -13,11 +21,13 @@ export function useSavedSetups(store: FftStore, t: TFunc) {
   const [presetNote, setPresetNote] = useState<string | null>(null);
   const dismissPresetNote = useCallback(() => setPresetNote(null), []);
   useEffect(() => setSavedPresets(loadSavedPresets()), []);
+  useEffect(() => whenIdle(() => void loadEncode().catch(() => {})), []);
 
   // P27: the link carries everything but the samples (lib/fft/state/link.ts); P51: copied only, the address is left alone.
   const onCopySettingsLink = useCallback(async () => {
     try {
       const s = store.getState();
+      const { encodeLink } = linkEncode ?? (await loadEncode());
       const { hash, dropped } = encodeLink(s.history.present, s.view);
       const url = `${window.location.origin}${window.location.pathname}${hash}`;
       if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);

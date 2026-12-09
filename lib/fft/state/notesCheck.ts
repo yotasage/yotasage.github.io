@@ -6,7 +6,8 @@
 // (one `notes.…`). Reading stops at NOTES_MAX kept or 4 × NOTES_MAX read, so 100 000 notes cost a short loop. Every
 // note is a fresh literal of known fields, so a raw `__proto__` is never copied.
 
-import { PLOT_TABS, isRecord, type FftDoc, type FftNote } from './doc';
+import { PLOT_TABS, dropPinLabels, isRecord, type FftDoc, type FftNote } from './doc';
+import { sanitizeLabels } from './labelsCheck';
 import { isYAxisUnit } from './settings';
 import { NOTES_MAX, isNoteCoord, isNoteId, noteText } from './notes';
 
@@ -67,15 +68,20 @@ export function sanitizeNotes(raw: unknown, problems: string[] = []): FftNote[] 
 }
 
 /**
- * A checked session with its notes read: `rawNotes` checked into `doc.notes` (problems added) and taken off. The async
- * restore and the tests share it.
+ * A checked session with its notes and moved callouts read: `rawNotes` and `rawLabels` checked into `doc.notes` and
+ * `doc.labels` (problems added) and taken off. The async restore and the tests share it.
  */
-export function withNotes<T extends { doc: FftDoc; problems: string[]; rawNotes?: unknown }>(checked: T): T {
-  if (!('rawNotes' in checked)) return checked;
-  const { rawNotes, ...rest } = checked;
+export function withNotes<T extends { doc: FftDoc; problems: string[]; rawNotes?: unknown; rawLabels?: unknown }>(checked: T): T {
+  if (!('rawNotes' in checked) && !('rawLabels' in checked)) return checked;
+  const { rawNotes, rawLabels, ...rest } = checked;
   const problems = [...checked.problems];
-  const notes = sanitizeNotes(rawNotes, problems);
   const doc = { ...checked.doc };
+  // U8d-2a: the moved callouts (./labelsCheck); a pinned marker's callout is kept only with its marker (a later pin may
+  // take its id).
+  const labels = dropPinLabels(sanitizeLabels(rawLabels, problems), new Set(doc.markers.map((m) => m.id)));
+  if (labels) doc.labels = labels;
+  else delete doc.labels;
+  const notes = sanitizeNotes(rawNotes, problems);
   if (notes) doc.notes = notes;
   else delete doc.notes;
   return { ...rest, doc, problems } as T;

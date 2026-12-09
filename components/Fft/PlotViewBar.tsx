@@ -4,7 +4,7 @@
 // views with a frequency axis (Spectrum, Integrated noise; not shown on the others).
 import type { ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconActivity, IconArrowLeft, IconArrowRight, IconHand, IconMousePointer, IconResetView, IconSearch, IconSpan } from '../Plotter/PlotterIcons';
+import { IconActivity, IconArrowLeft, IconArrowRight, IconArrowUpRight, IconHand, IconMousePointer, IconResetView, IconSearch, IconSpan, IconType } from '../Plotter/PlotterIcons';
 import type { PlotTool } from './usePlotView';
 import r from '../../styles/FftPanels.module.css';
 
@@ -29,6 +29,9 @@ export default function PlotViewBar(p: PlotViewBarProps) {
     { id: 'pointer', label: t('fft.view.pointer'), icon: <IconMousePointer />, key: 'V' },
     { id: 'zoom', label: t('fft.view.zoomBox'), icon: <IconSearch />, key: 'Z' },
     { id: 'pan', label: t('fft.view.pan'), icon: <IconHand />, key: 'H' },
+    // U8d-2a (D43): the notes' tools (the plotter's icons); Text has no key (T is Zoom to tone), Arrow is A.
+    { id: 'text', label: t('fft.view.text'), icon: <IconType />, key: '' },
+    { id: 'arrow', label: t('fft.view.arrow'), icon: <IconArrowUpRight />, key: 'A' },
   ];
   const btn = (label: string, testId: string, onClick: () => void, icon: ReactNode, disabled = false, keys?: string) => (
     <button type="button" className={`${r.segItem} ${r.iconItem}`} title={label} aria-label={label} aria-keyshortcuts={keys} data-testid={testId} disabled={disabled} onClick={onClick}>
@@ -46,7 +49,7 @@ export default function PlotViewBar(p: PlotViewBarProps) {
             aria-pressed={p.tool === tool.id}
             title={tool.label}
             aria-label={tool.label}
-            aria-keyshortcuts={tool.key}
+            aria-keyshortcuts={tool.key || undefined}
             data-testid={`fft-tool-${tool.id}`}
             onClick={() => p.onTool(tool.id)}
           >

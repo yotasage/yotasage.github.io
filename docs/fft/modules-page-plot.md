@@ -77,7 +77,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   holds two lines (`data-kind` wheel|drag, no React `key`): the wheel's once per visit of the pointer (1.8 s), the drag
   hint "Drag zooms · right-drag anywhere · double-click fits · B goes back" once per page visit (2 s, `dragHint`).
   U8c-2: the last argument `labels` (the callouts' grip) goes to usePlotPointer; `fitAt(x, y)` (a double click or tap:
-  `labels.reset` puts a moved callout there back, one entry, else Fit) is `handlers.onDoubleClick`'s.
+  `labels.reset` puts a moved callout there back, one entry, else Fit) is `handlers.onDoubleClick`'s. U8d-2a: the last
+  argument is `grips` (`[labelGrip, noteGrip]`, `PressGrip`s); `fitAt` asks each grip's `reset` in turn (a note opens
+  its editor) before Fit.
 - [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (14.5, U2b-2, split from usePlotView): the canvas's
   pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
   `touch-action: none`), `dragging()`; U5b-1's touch changes in [modules-page-phone.md](modules-page-phone.md). U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
@@ -88,8 +90,11 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   a pending box until 5 px (`DRAG_PX`; before that ./usePlotMarkers' click, not prevented or captured), on a strip it
   pans that axis; the middle button pans (prevented), a strip press with Pan, Space or middle that axis only. Press
   order: cursor line → callout (U8c-2: Pointer only, mouse and pen button 0 or one finger; `PointerContext.labels`,
-  drag kind `label`, moves and the release or cancel to the grip; a second finger is ignored while it runs) → strip →
-  box. `onContextMenu` prevents the menu over the area and the strips; a right press holds
+  drag kind `label`, moves and the release or cancel to the grip; a second finger is ignored while it runs) → note
+  (U8d-2a: `PointerContext.grips` is `[labels, notes]`, each a `PressGrip` (`hit`, `start`, `move`, `end`, `reset`);
+  the drag kind `label` carries its grip `g`; with Text or Arrow the notes' grip also takes the plot area to place one,
+  and with no grip yet (the part loading) such a press does nothing and marks `data-label-press`, so no click) → strip →
+  box. `PlotTool` adds `'text' | 'arrow'`. `onContextMenu` prevents the menu over the area and the strips; a right press holds
   the next `contextmenu` off (a window capture listener, 600 ms after the release). Each box one `endGesture`.
 - [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
   outside React: the overlay `fft-cursors` (`data-a`, `data-b` bins drawn, `data-pa`, `data-pb` their px, `data-active`,
@@ -142,9 +147,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.7, U2b-2, split from usePlotView): R Fit, B and Shift+B
   Back and Forward, T Zoom to tone and Shift+T Zoom to band, Space held over the plot pans (not in a text field or
   with Ctrl/Alt/Meta). U8b: V, H and Z pick Pointer, Pan and Zoom box (`setTool`; PlotViewBar's buttons name them in
-  the tooltip and `aria-keyshortcuts`).
+  the tooltip and `aria-keyshortcuts`). U8d-2a: A picks Arrow.
 - [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
-  box, Pan (`fft-tool-pointer|zoom|pan`, `aria-pressed`) and Fit, Zoom to tone, Zoom to band, Back, Forward
+  box, Pan, Text, Arrow (`fft-tool-pointer|zoom|pan|text|arrow`, `aria-pressed`; U8d-2a: Text has no key and no
+  `aria-keyshortcuts`, Arrow is A; the plotter's IconType and IconArrowUpRight) and Fit, Zoom to tone, Zoom to band, Back, Forward
   (`fft-view-fit|tone|band|back|forward`; tone and band only on the views with a frequency axis, Back and Forward disabled at the
   history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts`; styles `.viewBar`,
   `.iconItem` in FftPanels.module.css, `.zoomBox`, `.wheelHint` in Fft.module.css.
@@ -158,3 +164,17 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `fft-noise-floor`, `fft-win-at-f0` hidden for CZT; U8c-2: the button `fft-labels-reset` "Reset label places" while
   a callout is moved, one `labels` action for both tabs, and the menu closes on it, `closeOnPick`); on Time `fft-windowed`; on Window Shape | Response
   (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.
+- [notes/NotesLayer.tsx](../../components/Fft/notes/NotesLayer.tsx) (11; U8d-2a, D43, [notes-U8d-2a.md](notes-U8d-2a.md)):
+  the lazy notes part (./lazy.tsx `notesPart(now, got)`: at once on a Text or Arrow tool or a document with notes,
+  with the wait `notes` "Loading the notes"; else at idle; `?fftSlowParts=<ms>` ≤ 10 s delays it and skips the idle
+  load), mounted by PlotStage inside `fft-plot` with every page value as a prop (it imports no first-load module). The
+  notes' `PressGrip` (`hit`: a note by `noteAt` with Pointer, Text or Arrow, else with Text or Arrow the plot area as a
+  new note's place; `start`: `begin` with "Add/Move note/arrow", `noteAdd` for a new one; `move`: `noteMove` with `at`
+  from `dragNote` of the note at the press, one per animation frame; `end`: `commit`/`cancel`, or for a new note the
+  editor, which ends the gesture; `reset`: a double click on a note edits it). The editor is
+  components/Plotter/ItemTextEditor.tsx unchanged, mounted once the note is in `scene.figure.annotations`, its sinks
+  mapped to `noteEdit`/`begin`/`commit`/`cancel`; a capture `pointerdown` on the wrap commits an open edit first. Keys
+  (document, capture): Escape ends a drag with no entry; Delete removes the selected note; Enter or F2 on the plot edits
+  it; Escape with Text or Arrow goes back to Pointer. The selection is the dashed `fft-note-sel`; `data-note` on the
+  canvas (the pointer over a note, `cursor: move` in FftPlot.module.css); for the harness `data-notes`
+  ("id|kind|tipX|tipY|tailX|tailY|boxX|boxY|boxW|boxH;…") and `data-note-sel` on `fft-plot`.

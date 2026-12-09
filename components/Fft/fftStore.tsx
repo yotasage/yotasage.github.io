@@ -177,10 +177,11 @@ export function UndoRedo() {
         disabled={!undo}
         title={undoTitle}
         aria-keyshortcuts="Control+Z"
+        aria-label={t('fft.undo.undo')}
         data-testid="fft-undo"
         onClick={() => store.dispatch({ type: 'undo' })}
       >
-        <span aria-hidden="true">↶</span> {t('fft.undo.undo')}
+        <span aria-hidden="true">↶</span> <span className={styles.undoWord}>{t('fft.undo.undo')}</span>
       </button>
       <button
         type="button"
@@ -189,9 +190,10 @@ export function UndoRedo() {
         title={redoTitle}
         aria-keyshortcuts="Control+Shift+Z Control+Y"
         data-testid="fft-redo"
+        aria-label={t('fft.undo.redo')}
         onClick={() => store.dispatch({ type: 'redo' })}
       >
-        <span aria-hidden="true">↷</span> {t('fft.undo.redo')}
+        <span aria-hidden="true">↷</span> <span className={styles.undoWord}>{t('fft.undo.redo')}</span>
       </button>
     </>
   );

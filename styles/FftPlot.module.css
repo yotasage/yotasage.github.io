@@ -223,6 +223,17 @@
   cursor: grabbing;
 }
 
+/* U8d-2a (D43): the notes' tools place with a crosshair; the pointer over a note (components/Fft/notes/NotesLayer.tsx's
+   data-note) moves it. */
+[data-tool='text'] > .curCanvas,
+[data-tool='arrow'] > .curCanvas {
+  cursor: crosshair;
+}
+
+.curCanvas[data-note='1'] {
+  cursor: move;
+}
+
 /* The pointer over a cursor's line, or dragging it (usePlotCursors' data-grip): wins over the tools' cursors. */
 .curCanvas[data-grip='1'] {
   cursor: ew-resize !important;

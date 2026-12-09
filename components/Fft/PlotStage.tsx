@@ -5,11 +5,13 @@
 // the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
 // this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
 // band chips (./PlotChips; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip). U8c-2 (D42): the
-// callouts' grip (lib/fft/plot/labelMarks.ts `labelGrip`, in the scene chunk) and `data-labels` for the harness.
+// callouts' grip (lib/fft/plot/labelMarks.ts `labelGrip`, in the scene chunk) and `data-labels` for the harness. U8d-2a
+// (D43): the notes part (./notes/NotesLayer through ./lazy `notesPart`: the notes' grip after the callouts', the editor).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
-import type { LabelGrip, LabelHost, ViewScene } from '../../lib/fft/plot/scene';
+import type { LabelHost, ViewScene } from '../../lib/fft/plot/scene';
+import type { PressGrip } from './usePlotPointer';
 import { useStore } from './fftStore';
 import { usePlotScene } from './usePlotScene';
 import PlotViewBar from './PlotViewBar';
@@ -25,7 +27,7 @@ import { usePlotSize } from './usePlotSize';
 import { useCommitCount } from './commitCount';
 import styles from '../../styles/Fft.module.css';
 import p from '../../styles/FftPlot.module.css';
-import { WindowFigures } from './lazy';
+import { WindowFigures, notesPart, type NotesPart } from './lazy';
 import { into } from './portal';
 import PlotToolbar from './PlotToolbar';
 import { usePlotLive } from './usePlotLive';
@@ -109,7 +111,8 @@ export default function PlotStage(props: PlotStageProps) {
   const pinMarks = usePlotMarkers(cursorSrc, canvasRef, hover);
   // U8c-2: the callouts' grip, made with the scene chunk; it reads the page through `labelHost`.
   const store = useStore();
-  const labelGrip = useRef<LabelGrip | null>(null);
+  const labelGrip = useRef<PressGrip | null>(null);
+  const noteGrip = useRef<PressGrip | null>(null);
   const labelHost = useRef<LabelHost>(null as unknown as LabelHost);
   useEffect(() => {
     const c = canvasRef.current;
@@ -120,7 +123,11 @@ export default function PlotStage(props: PlotStageProps) {
       labelGrip.current = null;
     };
   }, [sceneMod]);
-  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip, labelGrip);
+  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip, [labelGrip, noteGrip]);
+  // U8d-2a: the notes part, at once for Text, Arrow or a document with notes, else when the page is idle.
+  const [notes, setNotes] = useState<NotesPart | null>(null);
+  const notesNow = pv.tool === 'text' || pv.tool === 'arrow' || !!baseView.notes?.length;
+  useEffect(() => (sceneMod && !notes ? notesPart(notesNow, setNotes) : undefined), [sceneMod, notes, notesNow]);
   pvRef.current = pv;
   labelHost.current = {
     on: () => freqAxis && pv.tool === 'pointer',
@@ -282,6 +289,9 @@ export default function PlotStage(props: PlotStageProps) {
             <span data-kind="wheel">{t('fft.view.wheelHint')}</span>
             <span data-kind="drag" hidden>{t('fft.view.dragHint')}</span>
           </div>
+          {notes && sceneMod && (
+            <notes.default grip={noteGrip} canvas={canvasRef} scene={scene} mod={sceneMod} view={baseView} tool={pv.tool} setTool={pv.setTool} shade={shade} width={canvasW} height={canvasH} store={store} t={t} />
+          )}
           {scene && <PlotChips tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (
             <PlotLegend

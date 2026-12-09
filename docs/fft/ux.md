@@ -31,7 +31,8 @@ in the tooltip, no toasts.
 ## 4. The plot
 
 - **Tools** (the plotter's §2): Pointer (hover, click a marker), Zoom box, Pan (also Space-drag), Cursor; V, H and Z
-  pick Pointer, Pan and Zoom box (U8b).
+  pick Pointer, Pan and Zoom box (U8b). Text and Arrow (U8d-2a, D43) add notes: A picks Arrow, Text has no key (T is
+  Zoom to tone); Escape goes back to Pointer.
 - **Wheel** (U8b, D41: the plotter's rule): Ctrl+wheel zooms X about the pointer, Ctrl+Shift+wheel zooms Y, Shift+wheel
   pans X, Alt+wheel pans Y; a plain wheel scrolls the page and hints; two fingers pan and pinch on touch (§7).
 - **Drag zoom** (U8b, D41 = the INL & DNL analyser's D51, the plotter's): a right drag zooms to its box with every
@@ -56,6 +57,16 @@ in the tooltip, no toasts.
   double click on a moved callout puts it back (elsewhere it still fits), as do Show ▾ "Reset label places" (all of
   them, shown only while one is moved) and the Markers tab's ↺ on its row, each one entry. Kept in the session and the
   exports, never in the link. Moving one by the keyboard and showing the hidden ones are BL332.
+- **Notes** (U8d-2a, D43, the plotter's annotations): with Text a click on the plot area places "Note" and opens the
+  plotter's inline editor over it (Enter keeps it, Shift+Enter is a new line, Escape keeps it as placed, a press
+  elsewhere commits); with Arrow a drag draws from the tip (the press) to the tail (the release, where the label goes;
+  a click draws a short one) and opens the editor on its label. Placing and typing are one undo entry ("Add note",
+  "Add arrow"); a new note left empty leaves none. Order of a press: a cursor's line, a callout, a note, an axis strip,
+  the box; with Pointer, Text or Arrow a press on a note's body, an arrow's tip or its tail drags that part (one entry
+  "Move note"/"Move arrow", none under 1 px or on Escape); a click selects it (a dashed box; no marker pinned), Delete
+  removes it, a double click, Enter or F2 edits it. The pointer shows "move" over a note and a crosshair with Text and
+  Arrow. A spectrum note shows only in the unit and scale it was placed in. The part loads on a Text or Arrow press, for
+  a document with notes, or when the page is idle ("Loading the notes" after 150 ms).
 
 ## 5. Cursors and markers (U3)
 
@@ -103,6 +114,8 @@ palette and the handlers read:
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
 | R / T / B | Fit / Zoom to tone / zoom Back (Shift+B Forward) |
 | V / H / Z | Pointer / Pan / Zoom box tool (U8b) |
+| A | Arrow tool (U8d-2a; Text has no key); Escape back to Pointer |
+| Delete, Enter / F2 | remove / edit the selected note (U8d-2a) |
 | 1–5 | Spectrum, Time, Harmonics, Window, Integrated noise |
 | C, Shift+C | cursor A, cursor B |
 | P, N, Shift+N | highest peak, next lower, next higher |

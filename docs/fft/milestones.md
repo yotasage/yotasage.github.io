@@ -236,6 +236,12 @@ headline strip, phone, first load, accessibility) are done; their entries are in
     delete as one entry each with their words, the unit rule (a spectrum note hides in another unit or scale), the
     notes drawn as the plotter's annotations on the page and in every export, `noteMarks.ts` for the tools.
     U8d-2a (tools, press router, editor), U8d-2b (Notes list, phone, touch) and U8d-3 (styling) next.
+  - **U8d-2a: notes, the tools, the press router and the editor (D43). Done** ([notes-U8d-2a.md](notes-U8d-2a.md)):
+    room in B-JS first (the moved callouts checked in the async restore with the notes, the settings link's reader
+    fetched only for an address with `s=`, its encoder at idle); Text (no key) and Arrow (A) in the view bar; a note's
+    body, tip and tail dragged in the press order after the callouts, one entry each; the plotter's inline editor,
+    lazy, as one entry with the placing; Delete, double click, Escape; the lazy notes part with "Loading the notes"
+    and `?fftSlowParts`; area `notes`. U8d-2b (Notes list, phone, touch) and U8d-3 (styling) next.
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

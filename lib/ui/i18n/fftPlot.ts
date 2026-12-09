@@ -23,6 +23,8 @@ export const en = {
   'fft.view.tools': 'Plot tools',
   'fft.view.zoom': 'View',
   'fft.view.pointer': 'Pointer (V): hover reads the plot, drag zooms',
+  'fft.view.text': 'Text: click the plot to add a note',
+  'fft.view.arrow': 'Arrow (A): drag from the point to where the label goes',
   'fft.view.zoomBox': 'Zoom box (Z): drag a box to zoom to it',
   'fft.view.pan': 'Pan (H): drag to move the view (or hold Space and drag)',
   'fft.view.fit': 'Fit: show everything (R, double click)',

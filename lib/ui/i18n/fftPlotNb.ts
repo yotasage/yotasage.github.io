@@ -24,6 +24,8 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.view.tools': 'Plottverktøy',
   'fft.view.zoom': 'Visning',
   'fft.view.pointer': 'Peker (V): hold over plottet for avlesning, dra for å zoome',
+  'fft.view.text': 'Tekst: klikk i plottet for å legge til et notat',
+  'fft.view.arrow': 'Pil (A): dra fra punktet til der etiketten skal stå',
   'fft.view.zoomBox': 'Rammezoom (Z): dra en ramme for å zoome til den',
   'fft.view.pan': 'Panorer (H): dra for å flytte visningen (eller hold mellomrom og dra)',
   'fft.view.fit': 'Tilpass: vis alt (R, dobbeltklikk)',

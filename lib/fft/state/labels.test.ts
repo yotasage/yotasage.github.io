@@ -5,12 +5,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LABELS_MAX, LEGEND_OFFSET_MAX, sanitizeDoc, sanitizeLabels, type FftDoc } from './doc';
+import { LABELS_MAX, LEGEND_OFFSET_MAX, sanitizeDoc, type FftDoc } from './doc';
+import { sanitizeLabels } from './labelsCheck';
+import { withNotes } from './notesCheck';
 import { checkSetup } from './settings';
 import { labelEdit, labelsLabel } from './labelEdits';
 import { createFftState, reduceFft, selectUndoLabel, type FftState } from './store';
 import { parseSession, serializeSession } from './session';
-import { decodeLink, docFromLink, encodeLink } from './link';
+import { decodeLink, docFromLink } from './link';
+import { encodeLink } from './linkEncode';
 import { en } from '../../ui/i18n/fftUndo';
 import { nb } from '../../ui/i18n/fftUndoNb';
 
@@ -58,14 +61,18 @@ describe('sanitizeLabels (U8c-1)', () => {
     assert.equal(problems.at(-1), 'labels.spectrum.…');
   });
 
-  it('sanitizeDoc: a document without labels has no labels key; pinned callouts without their marker go', () => {
+  it('a session without labels has no labels key; pinned callouts without their marker go (U8d-2a: the late check)', () => {
     const plain = sanitizeDoc(JSON.parse(JSON.stringify(createFftState().history.present)), checkSetup);
     assert.ok(!('labels' in plain));
     const doc = { ...createFftState().history.present, binGrid: G, markers: [{ id: 'm1', bin: 10 }], labels: { spectrum: { 'pin-m1': [1, 2], 'pin-m9': [3, 4], f0: [5, 6] } } };
-    const problems: string[] = [];
-    const back = sanitizeDoc(JSON.parse(JSON.stringify(doc)), checkSetup, problems);
-    assert.deepEqual(back.labels, { spectrum: { 'pin-m1': [1, 2], f0: [5, 6] } });
-    assert.deepEqual(problems, []);
+    // sanitizeDoc leaves the callouts to ./labelsCheck (off the first load); the session keeps them raw for it.
+    assert.ok(!('labels' in sanitizeDoc(JSON.parse(JSON.stringify(doc)), checkSetup)));
+    const checked = parseSession(serializeSession({ ...createFftState(), history: { ...createFftState().history, present: doc as unknown as FftDoc } }));
+    assert.ok(checked.ok && 'rawLabels' in checked);
+    const back = withNotes(checked);
+    assert.ok(!('rawLabels' in back));
+    assert.deepEqual(back.doc.labels, { spectrum: { 'pin-m1': [1, 2], f0: [5, 6] } });
+    assert.deepEqual(back.problems, []);
   });
 });
 
@@ -164,8 +171,9 @@ describe('the label actions (U8c-1)', () => {
     s = reduceFft(s, { type: 'pinMarker', bin: 100, grid: G });
     s = reduceFft(s, labelEdit({ type: 'label', tab: 'spectrum', id: 'pin-m1', at: [20, -30] }));
     s = reduceFft(s, labelEdit({ type: 'label', tab: 'intnoise', id: 'f0', at: [-12.5, 40] }));
-    const back = parseSession(serializeSession(s));
-    assert.ok(back.ok);
+    const checked = parseSession(serializeSession(s));
+    assert.ok(checked.ok);
+    const back = withNotes(checked);
     assert.deepEqual(back.problems, []);
     assert.deepEqual(back.doc.labels, s.history.present.labels);
     const hash = encodeLink(s.history.present).hash;

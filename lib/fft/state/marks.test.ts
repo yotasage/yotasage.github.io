@@ -12,7 +12,8 @@ import { checkSetup } from './settings';
 import { applyMarkAction, marksOn, nextMarkerId, rebin, type CursorId } from './marks';
 import { createFftState, reduceFft, selectUndoLabel, type FftAction, type FftState } from './store';
 import { parseSession, serializeSession } from './session';
-import { decodeLink, docFromLink, encodeLink } from './link';
+import { decodeLink, docFromLink } from './link';
+import { encodeLink } from './linkEncode';
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;

@@ -65,4 +65,8 @@ export const en = {
   'fft.undo.noteDelete': 'Delete note',
   'fft.undo.arrowDelete': 'Delete arrow',
   'fft.undo.notesDelete': 'Delete all notes',
+  // U8d-2a: the inline editor's name (components/Plotter/ItemTextEditor.tsx through components/Fft/notes/NotesLayer.tsx).
+  'fft.notes.new': 'Note',
+  'fft.notes.editText': 'Note text',
+  'fft.notes.editArrow': 'Arrow label',
 } as const;

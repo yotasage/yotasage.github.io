@@ -22,6 +22,8 @@ import type HeadlineStripComponent from './HeadlineStrip';
 import type * as FftPhoneModule from './FftPhone';
 import type LostNoticeComponent from './LostNotice';
 import type MarkersTableComponent from './MarkersTable';
+import type * as NotesModule from './notes/NotesLayer';
+import { fftWaits } from '../../lib/fft/waits';
 import strip from '../../styles/FftStrip.module.css';
 
 /** Shown in a part's place while its chunk arrives; nothing for the first 150 ms. */
@@ -133,13 +135,38 @@ export const MarkersTable = dynamic(
 
 /** Fetches the Markers table's chunk when the page is idle (at the latest after 3 s); returns the cancel. */
 export function preloadMarkersTable(): () => void {
-  if (typeof window === 'undefined') return () => {};
   // @ts-expect-error TS2835, see above.
-  const start = () => void import('./MarkersTable').catch(() => {});
+  return whenIdle(() => void import('./MarkersTable').catch(() => {}));
+}
+
+/** Runs `start` when the page is idle (at the latest after 3 s); returns the cancel. */
+export function whenIdle(start: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(start, { timeout: 3000 });
     return () => window.cancelIdleCallback(id);
   }
   const id = window.setTimeout(start, 1000);
   return () => window.clearTimeout(id);
+}
+
+export type NotesPart = typeof NotesModule;
+let notesLoad: Promise<NotesPart> | null = null;
+
+/**
+ * U8d-2a (D43): the notes part (./notes/NotesLayer: the notes' grip and the inline editor), given to `got` at once
+ * when `now` (a Text or Arrow press, a document with notes; its wait "Loading the notes", lib/fft/waits.ts kind `notes`),
+ * else when the page is idle. `?fftSlowParts=<ms>` (at most 10 s, for the harness, as the INL's `?inlSlowParts`) delays
+ * it and keeps the idle load off. Returns the cancel of an idle load.
+ */
+export function notesPart(now: boolean, got: (m: NotesPart) => void): () => void {
+  const slow = Math.min(1e4, Number(new URLSearchParams(window.location.search).get('fftSlowParts')) || 0);
+  const go = () => {
+    // @ts-expect-error TS2835, see above.
+    const p = (notesLoad ??= new Promise((r) => window.setTimeout(r, slow)).then(() => import('./notes/NotesLayer') as Promise<NotesPart>));
+    const wait = now ? fftWaits.begin({ kind: 'notes' }) : null;
+    p.then(got, () => (notesLoad = null)).finally(() => wait?.end());
+  };
+  if (now) go();
+  return now || slow ? () => {} : whenIdle(go);
 }

@@ -31,7 +31,7 @@ export type SessionRefusal = 'empty' | 'size' | 'json' | 'format' | 'version';
 export type CheckedSession =
   /** `openCompare`: a session saved in the old Compare workspace (U1c-3a): the page opens the Compare dock tab.
    *  `openTheory`: saved on the Theory tab (U7, D40; the old Theory workspace before U1c-3b): the page opens it. */
-  | { ok: true; doc: FftDoc; view: FftView; ui: FftUi; savedAt: string; problems: string[]; openCompare?: true; openTheory?: true; rawNotes?: unknown }
+  | { ok: true; doc: FftDoc; view: FftView; ui: FftUi; savedAt: string; problems: string[]; openCompare?: true; openTheory?: true; rawNotes?: unknown; rawLabels?: unknown }
   | { ok: false; reason: SessionRefusal };
 
 export function sessionOf(state: FftState, now: Date = new Date()): SessionRecord {
@@ -63,7 +63,9 @@ export function checkSession(raw: unknown): CheckedSession {
   const problems: string[] = [];
   let doc = sanitizeDoc(raw.doc, (s, p) => checkSetup(s, p), problems);
   // U8d-1 (D43): the notes are checked off the first load (./notesCheck `withNotes`, which restoreSession awaits).
+  // U8d-2a: the moved callouts too (./labelsCheck, through the same `withNotes`).
   const rawNotes = isRecord(raw.doc) ? raw.doc.notes : undefined;
+  const rawLabels = isRecord(raw.doc) ? raw.doc.labels : undefined;
   const view = sanitizeView(raw.view, problems);
   const ui = sanitizeUi(raw.ui, problems);
   const savedAt = typeof raw.savedAt === 'string' && raw.savedAt.length <= 40 ? raw.savedAt : '';
@@ -71,5 +73,5 @@ export function checkSession(raw: unknown): CheckedSession {
   // open, Theory with the Theory panel open, Examples as it is.
   const old = legacyWorkspace(isRecord(raw.ui) ? raw.ui.workspace : undefined);
   if (old.openCompare) doc = { ...doc, plot: { ...doc.plot, compare: true } };
-  return { ok: true, doc, view, ui, savedAt, problems, ...old, ...(rawNotes !== undefined ? { rawNotes } : {}) };
+  return { ok: true, doc, view, ui, savedAt, problems, ...old, ...(rawNotes !== undefined ? { rawNotes } : {}), ...(rawLabels !== undefined ? { rawLabels } : {}) };
 }

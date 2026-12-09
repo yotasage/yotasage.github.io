@@ -36,13 +36,19 @@ export async function sheet(page, id) {
 }
 /** Clicks the tab (workspace or plot tab) whose text is `name`, through the DOM (U5a: on a phone in the view menu). */
 export async function tab(page, name) {
-  if ((await isPhone(page)) && !(await page.locator('[data-testid=fft-view-menu-panel]').count())) await jsClick(page, '[data-testid=fft-view-menu]');
-  const ok = await page.evaluate((n) => {
-    const t = [...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.trim() === n);
-    if (!t) return false;
-    t.click();
-    return true;
-  }, name);
+  // U8d-2a: the tab may come a moment later (the phone's view menu is lazy, idle loads compete): up to 5 s, the menu
+  // opened again while it is not open.
+  let ok = false;
+  for (const t0 = Date.now(); !ok && Date.now() - t0 < 5000; ) {
+    if ((await isPhone(page)) && !(await page.locator('[data-testid=fft-view-menu-panel]').count())) await jsClick(page, '[data-testid=fft-view-menu]');
+    ok = await page.evaluate((n) => {
+      const t = [...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.trim() === n);
+      if (!t) return false;
+      t.click();
+      return true;
+    }, name);
+    if (!ok) await page.waitForTimeout(100);
+  }
   if (!ok) throw new Error(`no tab "${name}"`);
   await frames(page, 2);
 }

@@ -775,6 +775,13 @@
   gap: var(--pl-space-1) var(--pl-space-2);
 }
 
+/* U8d-2a: with the notes' Text and Arrow the view bar's two groups are wider than a phone: the zoom group wraps under
+   the tools. */
+.phoneMorePanel [data-testid='fft-view-bar'] {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 .phoneMorePanel div:has(> [data-testid$='-menu-panel']) {
   flex-direction: column;
   align-items: flex-start;

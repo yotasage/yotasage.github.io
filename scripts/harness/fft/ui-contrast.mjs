@@ -129,6 +129,8 @@ export function limitMarks() {
 const MENU = '[data-testid=fft-tile-menu-panel]';
 /** Sets a tile's limit from its ⋮ menu by script clicks (the menu then closes). */
 async function limitOn(page, fig, dir, text) {
+  // U8d-2a: the headline strip is lazy: its tile's ⋮ may come a moment later (up to 5 s).
+  await page.waitForSelector(`[data-testid="fft-tile-menu-${fig}"]`, { state: 'attached', timeout: 5000 }).catch(() => {});
   if (!(await jsClick(page, `[data-testid="fft-tile-menu-${fig}"]`))) throw new Error(`no menu of ${fig}`);
   await page.waitForSelector(`${MENU} [data-testid=fft-limit-value]`, { timeout: 20_000 });
   await jsClick(page, `${MENU} [data-testid=fft-limit-dir-${dir}]`);

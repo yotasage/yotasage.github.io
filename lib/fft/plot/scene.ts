@@ -32,6 +32,8 @@ export { labelEdit } from '../state/labelEdits';
 // U8d (D43): the notes' places for the page's tools (./noteMarks) and their edits (lib/fft/state/notes.ts), in this chunk.
 export { dragNote, noteAt, noteMeasure, notePlaces, NOTE_BOX_PX, NOTE_END_PX, NOTE_SHAFT_PX, type NoteBox, type NotePlace } from './noteMarks';
 export { noteAdd, noteDelete, noteEdit, noteMove, notesDelete, notesHidden, notesShown, noteWhere, type NoteHandle, type NotePlot } from '../state/notes';
+// U8d-2a: the plot's theme for the notes part's inline editor (components/Fft/notes/NotesLayer.tsx imports no page module).
+export { resolvePlotTheme } from '../../plotter/types';
 export { binAtPx, binsInView, cursorAt, cursorMarks, CURSOR_GRIP_PX, levelText, type CursorKey, type CursorLine, type CursorMarks, type CursorPlace } from './cursorMarks';
 import type { ViewLimits } from '../state/doc';
 

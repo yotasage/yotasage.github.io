@@ -133,13 +133,14 @@ export async function restoreSession(
   let checked = parseSession(text);
   if (checked.ok === false) return { ok: false, reason: checked.reason };
   // U8d-1 (D43): a session's notes are checked by a module loaded only when it has some (off the first load).
-  if (checked.rawNotes !== undefined) {
+  // U8d-2a: the moved callouts likewise (./labelsCheck through the same module).
+  if (checked.rawNotes !== undefined || checked.rawLabels !== undefined) {
     const raw = checked;
     checked = await importNotesCheck().then(
       (m) => m.withNotes(raw),
       () => {
-        const { rawNotes: _, ...rest } = raw;
-        return { ...rest, problems: [...raw.problems, 'notes'] };
+        const { rawNotes, rawLabels, ...rest } = raw;
+        return { ...rest, problems: [...raw.problems, ...(rawNotes !== undefined ? ['notes'] : []), ...(rawLabels !== undefined ? ['labels'] : [])] };
       },
     );
   }
