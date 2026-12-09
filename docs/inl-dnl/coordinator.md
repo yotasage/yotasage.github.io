@@ -1,5 +1,28 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-09, evening: hand-over from `yotasage-github-io-77` to a new coordinator session** (the owner's word). State
+at `9975a00b` (plus this note), tree clean but for `AGENTS.md` (the Next.js block `next dev` writes: leave it
+uncommitted), nothing pushed, not merged. No agent of -77 is running; its watchdog cron is cancelled; set your own
+(`7,37 * * * *`, agent-workflow.md).
+- **Done since the last hand-over:** phase 5 V3a–V6b, then V6c (a code selector on Drift, Averaging and Auxiliary,
+  the owner's request), V6d (B-JS 202.6 → 114.6 kB; B-SETTING A/B showed no regression, its failures are other
+  sessions' CPU load), and phase 6 (the headline strip, R17, D40–D48; headline-spec.md, milestones-3.md): H0, H1,
+  H1b (ADC gain error, owner's choice D47; histogram tests show "—" by D48), H2a, H2b, H2c, H3. Whole `npm run ui`
+  at H3: 1320 PASS, 0 FAIL; B-JS 119.0 of 120 kB (little room: new page code loads on first use, lazyPart.tsx).
+- **How steps ran:** one background agent per step, briefed with milestone sections, the earlier notes and a
+  verification bar; page steps ran the whole `npm run ui` before reporting and saved screenshots the coordinator
+  looked at (that caught the cut tile text and the 0.477 limit text). Page agents ran 260–385k tokens.
+- **The owner's dev server on port 3000** must stay running (it stopped once overnight and was restarted with
+  `npm run dev`). Another session's harness uses port 3029 with headless Edge: not ours.
+- **Open with the owner:** their test of phases 5 and 6, then the merge into `main`; V0's five defaults
+  (notes-V0.md §8); D41's presets as defaults to confirm; Breadboard reminder question from 2026-12-14 (CLAUDE.md
+  "Waiting on").
+- **With the FFT plan** (coordinator `yotasage-github-io-49`, worktree `E:epos\yotasage-fft`): the strip mirrors
+  fft's D38/D39 (U4d-1/U4d-2); BL309 (fft's) makes one shared strip after both merges, as BL413 does for the plot
+  view. inl-dnl's backlog is in docs/backlog/inl-dnl.md, next free BL450 (docs/BACKLOG.md); fft uses BL300–BL399.
+  Tell -49 that coordination moved.
+- **Next work:** none planned; the owner decides after testing. Backlog items from phases 5–6 are BL413–BL449.
+
 **2026-12-09: phase 6 (the headline strip, R17) is finished** with step H3's commit (notes-H3.md; "State at the end of phase 6" in plan.md); nothing pushed, the merge into `main` waits for the owner's test of phases 5 and 6.
 
 **2026-12-09: phase 5 (studio rework, R13–R16) is finished** with step V6b's commit (the one after `ec44adf4`): whole `npm run ui` 888 PASS, notes-V6b.md; B-JS is over its budget (200.7 kB of 120, BL438) and wants a step of its own; nothing pushed, the merge into `main` waits for the owner's test.
