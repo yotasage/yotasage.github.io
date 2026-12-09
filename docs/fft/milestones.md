@@ -385,6 +385,24 @@ the Theory prose in the words files, High Contrast checked by contrast ratios as
 **Done when:** axe-core finds no serious or critical issue in any state of the matrix; `check:repo` parity passes with
 no English-only string left (a check for JSX text added to the harness); the matrix in NB looks right.
 
+Split in three before it started (page steps reach 250–430k tokens):
+
+- **U6a-1: every word in the words files.** `lib/ui/i18n/fft.ts` and `fftNb.ts` split by area (P49); every visible
+  English-only string of the page, the canvas (plot titles, series labels, legend and axis words: D25), aria-labels,
+  table headers (also the phone's stacked-row labels) and preset names into the words files with NB (P41); a harness
+  check that fails on English literal text in `components/Fft/` JSX and canvas labels (the Theory files XFAIL, owned by
+  U6a-2). **Done when:** that check passes outside the Theory, `check:repo` parity passes, and no words file passes 40 kB.
+- **U6a-2: the Theory in the words files.** The Theory panel's prose and equations' captions moved into words files
+  (EN and NB, split by topic), NB written from the EN with the site's terms. **Done when:** the JSX text check has no
+  XFAIL left and the NB Theory reads right in screenshots.
+- **U6b: accessibility and contrast.** ux.md §9: focus order and visible focus, the plot as a tab stop with a text
+  alternative (tone, metrics, harmonics) and a polite live region at most once a second (P37), the plot tabs as real
+  tabs (P38), the compare checkbox's name (P40), dialogs take and give back focus and close on Escape (P39); contrast
+  ratios in Dark, Light and High Contrast as the plotter's U6b, covering the strip, its limits and the meter view (and
+  the selected starter button in Light). **Done when:** axe-core finds no serious or critical issue in any state of the
+  screenshot matrix, every text pair meets its contrast ratio in the three themes, and the matrix in NB looks right.
+  **U6 done.**
+
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 
 ## Phase 4: the first minute
