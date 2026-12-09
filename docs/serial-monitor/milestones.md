@@ -111,6 +111,11 @@ Done when: those checks pass and B-RATE holds in the worker.
 
 ### S5a Page: shell, ports and terminal
 
+Split by the coordinator on 2026-12-09 into **S5a1** (the route, the shell, the start screen with the example cards,
+the terminal view, the status line, the words, `npm run ui` with areas `start` and `terminal`; done 2026-12-09,
+[notes-S5a1.md](notes-S5a1.md)) and **S5a2** (the Ports panel and its Inspector section, the RX/TX lights, the
+1200-baud confirmation, area `connect`, the screenshots at 390 px). The whole of S5a as planned:
+
 `pages/serial-monitor/main.tsx`, `components/Serial/`: **the tool's own shell** (`SerialShell.tsx` and its layout hook
 after `PlotterShell`/`useShellLayout`, `ToolbarMenu.tsx` imported; D13), the start screen, the Ports panel and its
 Inspector section (settings, signals, error counts, "no XON/XOFF" note, the Firefox add-on note, **reopen on load**

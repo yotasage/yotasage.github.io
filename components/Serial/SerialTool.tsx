@@ -1,0 +1,352 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { SerialClient } from '../../lib/serial/client';
+import type { DeviceId } from '../../lib/serial/devices';
+import type { SourceMirror } from '../../lib/serial/mirror';
+import type { SerialPortLike } from '../../lib/serial/port';
+import type { PortSettings, SourceOptions } from '../../lib/serial/worker/protocol';
+import { DEFAULT_VIEW, scrollbackBytes, SettingsHub, stepFont, type Settings, type ViewSettings } from '../../lib/serial/settings';
+import { waits } from './waits';
+import { useI18n } from '../../lib/ui/i18n';
+import PortsPanel from './PortsPanel';
+import SerialShell from './SerialShell';
+import SerialStatusLine from './SerialStatusLine';
+import SerialTitleBar from './SerialTitleBar';
+import SerialToolbar, { setView } from './SerialToolbar';
+import StartScreen from './StartScreen';
+import Terminal from './Terminal';
+import type { TerminalView } from './terminalView';
+import type { SourceEntry } from './types';
+import { useSerialLayout } from './useSerialLayout';
+
+type SpawnModule = typeof import('../../lib/serial/worker/spawn');
+type DevicesModule = typeof import('../../lib/serial/devices');
+type NamesModule = typeof import('../../lib/serial/usbNames');
+
+interface PageSerial {
+  requestPort(options?: { filters?: { usbVendorId?: number; usbProductId?: number }[] }): Promise<SerialPortLike>;
+}
+
+const SERVER_SETTINGS: Settings = { view: DEFAULT_VIEW };
+const DEFAULT_PORT: PortSettings = { baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' };
+const now = (): number => performance.timeOrigin + performance.now();
+
+/** "115200 8N1" (and "RTS/CTS" with flow control). */
+export function settingsText(s: PortSettings): string {
+  const parity = s.parity === 'even' ? 'E' : s.parity === 'odd' ? 'O' : 'N';
+  return `${s.baudRate} ${s.dataBits ?? 8}${parity}${s.stopBits ?? 1}${s.flowControl === 'hardware' ? ' RTS/CTS' : ''}`;
+}
+
+function sourceOptions(v: ViewSettings, deviceTime?: string): SourceOptions {
+  return {
+    limits: { lines: v.scrollback, bytes: scrollbackBytes(v.scrollback) },
+    line: { clearSeparator: v.clearSeparator },
+    ...(deviceTime ? { deviceTime } : {}),
+  };
+}
+
+/** The median of a few animation-frame intervals (ms), so the worker's batches follow this screen's frames (D60). */
+function frameInterval(): Promise<number> {
+  return new Promise((resolve) => {
+    const ts: number[] = [];
+    const step = (t: number) => {
+      ts.push(t);
+      if (ts.length < 12) requestAnimationFrame(step);
+      else {
+        const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
+        resolve(Math.max(4, Math.min(50, d[d.length >> 1])));
+      }
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/**
+ * The serial monitor's page (S5a1): the sources open (simulated devices and granted ports), the client to the serial
+ * worker (opened on first use), the settings hub (D20, D80), and the shell's parts. The terminal's drawing is outside
+ * React (terminalView.ts); batches only schedule its next frame.
+ */
+export default function SerialTool() {
+  const { t } = useI18n();
+  const [hub] = useState(() => new SettingsHub(typeof window === 'undefined' ? null : safeStorage()));
+  const settings = useSyncExternalStore(hub.subscribe, hub.get, () => SERVER_SETTINGS);
+  const view = settings.view;
+  const L = useSerialLayout();
+  const [hasSerial, setHasSerial] = useState(true);
+  const [sources, setSources] = useState<SourceEntry[]>([]);
+  const [states, setStates] = useState<Record<string, string>>({});
+  const [mirrors, setMirrors] = useState<Record<string, SourceMirror>>({});
+  const [active, setActive] = useState<string | null>(null);
+  const [showStart, setShowStart] = useState(false);
+  const [frozen, setFrozen] = useState(false);
+  const [engine, setEngine] = useState<'worker' | 'local' | null>(null);
+  const [stalled, setStalled] = useState(false);
+  const [message, setMessage] = useState<{ text: string; kind: 'info' | 'error' } | null>(null);
+  const [start, setStart] = useState(0);
+  const clientRef = useRef<SerialClient | null>(null);
+  const pending = useRef<Promise<SerialClient> | null>(null);
+  const viewRef = useRef<TerminalView | null>(null);
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
+  const viewSet = useRef(view);
+  viewSet.current = view;
+  const portSeq = useRef(0);
+  const msgTimer = useRef(0);
+
+  useEffect(() => setHasSerial(typeof navigator !== 'undefined' && 'serial' in navigator), []);
+
+  const say = useCallback((text: string, kind: 'info' | 'error' = 'info') => {
+    setMessage({ text, kind });
+    window.clearTimeout(msgTimer.current);
+    msgTimer.current = window.setTimeout(() => setMessage(null), kind === 'error' ? 10000 : 4000);
+  }, []);
+
+  const getClient = useCallback((): Promise<SerialClient> => {
+    if (!pending.current) {
+      const w = waits.begin({ kind: 'engine' });
+      // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+      const p = (import('../../lib/serial/worker/spawn') as Promise<SpawnModule>)
+        .then((mod) => mod.openSerialClient())
+        .then((c) => {
+          clientRef.current = c;
+          setEngine(c.kind);
+          c.on('batch', () => viewRef.current?.schedule());
+          c.on('state', (id, st) => setStates((s) => (s[id] === st.kind ? s : { ...s, [id]: st.kind })));
+          c.on('stall', () => setStalled(true));
+          c.on('answer', () => setStalled(false));
+          c.on('restart', () => {
+            setStalled(false);
+            viewRef.current?.schedule();
+          });
+          // Batches at half this screen's frame interval (D83): a line then waits at most half a frame for its batch
+          // and one frame for the paint, so it is on screen about a frame after it arrived (B-LATENCY at B-RATE).
+          void frameInterval().then((ms) => c.frame(ms / 2));
+          return c;
+        })
+        .finally(() => w.end());
+      p.catch(() => {
+        pending.current = null;
+      });
+      pending.current = p;
+    }
+    return pending.current;
+  }, []);
+
+  const begin = useCallback((entry: SourceEntry) => {
+    setShowStart(false);
+    setSources((list) => [...list, entry]);
+    setStates((s) => ({ ...s, [entry.id]: 'opening' }));
+    setActive(entry.id);
+    setStart((s) => s || now());
+    window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid=serial-scroller]')?.focus({ preventScroll: true }), 0);
+  }, []);
+
+  const failed = useCallback((id: string, name: string, e: unknown) => {
+    const msg = e instanceof Error ? e.message : String(e);
+    setStates((s) => ({ ...s, [id]: 'failed' }));
+    say(t('serial.err.open', { name, message: msg }), 'error');
+  }, [say, t]);
+
+  const openExample = useCallback(async (d: DeviceId) => {
+    const id = `dev-${d}`;
+    if (sourcesRef.current.some((s) => s.id === id)) {
+      setShowStart(false);
+      setActive(id);
+      return;
+    }
+    const name = t(`serial.dev.${d}`);
+    begin({ id, name, kind: 'device', device: d, settings: '115200 8N1' });
+    const w = waits.begin({ kind: 'open', name });
+    try {
+      // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+      const devs = import('../../lib/serial/devices') as Promise<DevicesModule>;
+      const c = await getClient();
+      setMirrors((m) => ({ ...m, [id]: c.mirror(id) }));
+      const entry = (await devs).DEVICES.find((x) => x.id === d);
+      if (entry) setSources((list) => list.map((s) => (s.id === id ? { ...s, settings: settingsText(entry.settings) } : s)));
+      await c.openSource(id, { kind: 'device', device: d }, sourceOptions(viewSet.current, entry?.deviceTime));
+    } catch (e) {
+      failed(id, name, e);
+    } finally {
+      w.end();
+    }
+  }, [begin, failed, getClient, t]);
+
+  const connectPort = useCallback(() => {
+    const serial = (navigator as Navigator & { serial?: PageSerial }).serial;
+    if (!serial) return;
+    // requestPort must run in the click itself; the client and the names load after.
+    serial.requestPort().then(
+      async (port) => {
+        const ids = port.getInfo();
+        const id = `port-${++portSeq.current}`;
+        // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+        const names = (await import('../../lib/serial/usbNames')) as NamesModule;
+        const name = names.portLabel(ids, '');
+        begin({ id, name, kind: 'port', usb: { vendorId: ids.usbVendorId, productId: ids.usbProductId }, settings: settingsText(DEFAULT_PORT) });
+        const w = waits.begin({ kind: 'open', name });
+        try {
+          const c = await getClient();
+          setMirrors((m) => ({ ...m, [id]: c.mirror(id) }));
+          await c.openSource(id, { kind: 'port', usbVendorId: ids.usbVendorId, usbProductId: ids.usbProductId, settings: DEFAULT_PORT, dtr: true, rts: true }, sourceOptions(viewSet.current));
+        } catch (e) {
+          failed(id, name, e);
+        } finally {
+          w.end();
+        }
+      },
+      (e: unknown) => {
+        if ((e as { name?: string })?.name === 'NotFoundError') say(t('serial.err.request'));
+        else say(t('serial.err.open', { name: t('serial.tb.port'), message: e instanceof Error ? e.message : String(e) }), 'error');
+      },
+    );
+  }, [begin, failed, getClient, say, t]);
+
+  const closeSource = useCallback(async (id: string) => {
+    const c = clientRef.current;
+    const list = sourcesRef.current;
+    const i = list.findIndex((s) => s.id === id);
+    const next = list.filter((s) => s.id !== id);
+    setSources(next);
+    setActive((a) => (a === id ? next[Math.min(i, next.length - 1)]?.id ?? null : a));
+    setMirrors((m) => {
+      const n = { ...m };
+      delete n[id];
+      return n;
+    });
+    viewRef.current?.forget(id);
+    if (!c) return;
+    try {
+      await c.closeSource(id);
+    } catch {
+      // already closed or never opened
+    }
+    c.removeSource(id);
+  }, []);
+
+  // Settings that the worker applies (D31, D32) go to every open source.
+  const applied = useRef({ scrollback: view.scrollback, clearSeparator: view.clearSeparator });
+  useEffect(() => {
+    const a = applied.current;
+    if (a.scrollback === view.scrollback && a.clearSeparator === view.clearSeparator) return;
+    applied.current = { scrollback: view.scrollback, clearSeparator: view.clearSeparator };
+    const c = clientRef.current;
+    if (!c) return;
+    const o = sourceOptions(view);
+    for (const s of sourcesRef.current) c.setOptions(s.id, { limits: o.limits, line: o.line });
+  }, [view]);
+
+  const onCopy = useCallback(() => {
+    const r = viewRef.current?.copy();
+    if (!r) return;
+    void navigator.clipboard?.writeText(r.text).catch(() => undefined);
+    say(r.missing > 0 ? t('serial.term.copyMissing', { n: r.lines.toLocaleString(), m: r.missing.toLocaleString() }) : r.lines === 1 ? t('serial.term.copied1') : t('serial.term.copied', { n: r.lines.toLocaleString() }));
+  }, [say, t]);
+
+  // Ctrl+= / Ctrl+− / Ctrl+0 change the terminal's text size anywhere on the page (D30), not the browser's zoom.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const v = hub.get().view;
+      let size = 0;
+      if (e.key === '=' || e.key === '+') size = stepFont(v.fontSize, 1);
+      else if (e.key === '-' || e.key === '_') size = stepFont(v.fontSize, -1);
+      else if (e.key === '0') size = 13;
+      else return;
+      e.preventDefault();
+      if (size !== v.fontSize) setView(hub, t, { fontSize: size });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hub, t]);
+
+  // The harness's handle (and a console's): the client, the view and the sources.
+  useEffect(() => {
+    (window as unknown as { __serial?: unknown }).__serial = {
+      get client() {
+        return clientRef.current;
+      },
+      get view() {
+        return viewRef.current;
+      },
+      sources: () => sourcesRef.current,
+      hub,
+    };
+  }, [hub]);
+
+  useEffect(() => () => {
+    window.clearTimeout(msgTimer.current);
+    void clientRef.current?.dispose();
+  }, []);
+
+  const entry = sources.find((s) => s.id === active) ?? null;
+  const mirror = active ? mirrors[active] ?? null : null;
+  const startShown = sources.length === 0 || showStart;
+  const toggleFreeze = useCallback(() => setFrozen((f) => !f), []);
+  const restart = useCallback(() => void clientRef.current?.restart(), []);
+  const names = useMemo(() => sources.map((s) => (s.kind === 'device' && s.device ? { ...s, name: t(`serial.dev.${s.device}`) } : s)), [sources, t]);
+  const named = names.find((s) => s.id === active) ?? null;
+
+  return (
+    <SerialShell
+      t={t}
+      layout={L}
+      titleBar={<SerialTitleBar name={named?.name} onExamples={sources.length > 0 && !showStart ? () => setShowStart(true) : undefined} />}
+      toolbar={
+        <SerialToolbar
+          t={t}
+          hub={hub}
+          view={view}
+          hasSerial={hasSerial}
+          hasSource={!!entry}
+          leftOpen={L.leftOpen}
+          frozen={frozen}
+          onToggleLeft={() => L.setOpen('left', !L.leftOpen)}
+          onConnect={connectPort}
+          onExample={(d) => void openExample(d)}
+          onFreeze={toggleFreeze}
+          onCopy={onCopy}
+          onClear={() => active && clientRef.current?.clear(active)}
+        />
+      }
+      left={<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />}
+      stage={
+        <>
+          <Terminal
+            t={t}
+            sources={names}
+            active={active}
+            states={states}
+            onActivate={setActive}
+            onClose={(id) => void closeSource(id)}
+            mirror={mirror}
+            view={view}
+            start={start}
+            frozen={frozen}
+            onFrozen={setFrozen}
+            viewRef={viewRef}
+            onCopy={onCopy}
+          />
+          {startShown && (
+            <StartScreen
+              t={t}
+              hasSerial={hasSerial}
+              onClose={sources.length > 0 ? () => setShowStart(false) : undefined}
+              onConnect={connectPort}
+              onExample={(d) => void openExample(d)}
+            />
+          )}
+        </>
+      }
+      right={null}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} />}
+    />
+  );
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "check": "node check.mjs",
-    "bench": "node --expose-gc bench-lines.mjs && node bench-loggers.mjs"
+    "bench": "node --expose-gc bench-lines.mjs && node bench-loggers.mjs",
+    "ui": "node ui.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.0"

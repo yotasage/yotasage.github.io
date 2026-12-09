@@ -206,7 +206,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `lib/waveforms/`), `modules-engine.md` (data, render, worker, storage) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
   `lib/waveforms/` is shared with the FFT tool. Feature freeze until the plan's U6. Checks will live in
   `scripts/harness/plotter/` (S1).
-- Serial monitor (`/serial-monitor/main`, not built yet; planned with the owner 2026-12-09, Q1–Q12 answered; branch
+- Serial monitor (`/serial-monitor/main`, being built in steps, no home card until S5d; planned with the owner 2026-12-09, Q1–Q12 answered; branch
   `serial-monitor` in its own worktree `E:\repos\yotasage-serial`, dev server 3051, harness 3050):
   [docs/serial-monitor/plan.md](docs/serial-monitor/plan.md) (requirements, owner answers, ground rules, phases and
   status), `decisions.md`, `architecture.md`, `ux.md`, `design.md` (the plotter's studio look), `examples.md` (the
@@ -216,7 +216,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   disk every 10 s. Where code lives: the module map `modules.md` (`lib/serial/devices/` since S1; the engine's
   bytes-to-lines, line store and find in `lib/serial/` since S2, API in `notes-S2.md`); checks in
   `scripts/harness/serial/` (`npm run check`: the devices' and the engine's tests, the engine's bench in Node, and the
-  fake Web Serial in a page and its worker; `npm run bench` alone).
+  fake Web Serial in a page and its worker; `npm run bench` alone; `npm run ui [base URL]`: next build, `next start` on
+  3050, the page's areas in Edge with the fake serial, since S5a1). The page: `pages/serial-monitor/main.tsx`,
+  `components/Serial/` (the shell after the plotter's, the terminal view's DOM in `terminalView.ts`), settings through
+  one hub (`lib/serial/settings.ts`), words in `lib/ui/i18n/serial*.ts`; module map part "The page".
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs

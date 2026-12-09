@@ -191,6 +191,43 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 - Tests: [core.test.ts](../../lib/serial/worker/core.test.ts), [rows.test.ts](../../lib/serial/worker/rows.test.ts).
 - Harness: [check-worker.mjs](../../scripts/harness/serial/check-worker.mjs) (port 3052; `--seconds`, `--long`, `--only`) and [page/worker-check.js](../../scripts/harness/serial/page/worker-check.js); `node check.mjs --worker`. logger.ts gained the pause reason `restart` and times only the rule in D45's checks (D67).
 
+## The page — shell, start screen, terminal (S5a1)
+
+Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
+
+- [pages/serial-monitor/main.tsx](../../pages/serial-monitor/main.tsx) (1.4 kB): the route; `plotterRoot` and
+  `serialRoot` tokens on the root, PageHead (`/og/home.png` until S5d), the accent, `SerialTool`.
+- [components/Serial/SerialTool.tsx](../../components/Serial/SerialTool.tsx) (14 kB): the page's state: sources
+  (`SourceEntry`), their states and mirrors, the active tab, the client opened on first use (D84), the settings hub
+  (D80), examples and `requestPort`, close, copy, Ctrl+= / Ctrl+− / Ctrl+0 (D86), `window.__serial` (client, view,
+  sources, hub); `settingsText`.
+- [SerialShell.tsx](../../components/Serial/SerialShell.tsx) (3 kB): the frame with slots `titleBar`, `toolbar`,
+  `left`, `stage`, `right` (null: no column), `status`, in `PlotterShell.module.css` (D81);
+  [useSerialLayout.ts](../../components/Serial/useSerialLayout.ts) (6 kB): modes, panel sizes and open states under
+  `serial.layout`, splitters.
+- [SerialTitleBar.tsx](../../components/Serial/SerialTitleBar.tsx) (5 kB), [SerialToolbar.tsx](../../components/Serial/SerialToolbar.tsx)
+  (7 kB: Ports panel, Port ▾, Time ▾, View ▾, Freeze, Copy, Clear; `DEVICE_IDS`, `viewLabel`, `setView`),
+  [StartScreen.tsx](../../components/Serial/StartScreen.tsx) (3 kB), [PortsPanel.tsx](../../components/Serial/PortsPanel.tsx)
+  (2.5 kB, S5a1's short Ports list and the rail), [SerialStatusLine.tsx](../../components/Serial/SerialStatusLine.tsx)
+  (4.5 kB, read twice a second), [SerialWait.tsx](../../components/Serial/SerialWait.tsx) (2.5 kB),
+  [icons.tsx](../../components/Serial/icons.tsx) (2.4 kB), [types.ts](../../components/Serial/types.ts) (`SourceEntry`).
+- [Terminal.tsx](../../components/Serial/Terminal.tsx) (6 kB): tabs per port, the view's elements, the pill, Frozen,
+  the empty note, the `copy` event; [terminalView.ts](../../components/Serial/terminalView.ts) (26 kB):
+  `TerminalView` (D82, D83): `setSource`, `forget`, `setFont`, `setTime`, `setWords`, `setFind`, `setFrozen`,
+  `follow`, `selectAll`, `clearSelection`, `copy`, `schedule`, `hit`, `stats`; callbacks `onFreezeKey`,
+  `onCopyKey`, `onSelect`.
+- [lib/serial/settings.ts](../../lib/serial/settings.ts) (5.5 kB): `SettingsHub`, `ViewSettings`, `parseView`,
+  `stepFont`, `FONT_SIZES`, `SCROLLBACK`, `scrollbackBytes` (D80, D86, D87); test `settings.test.ts`.
+  [components/Serial/waits.ts](../../components/Serial/waits.ts): the page's `WaitRegistry` (kinds engine, open, lines).
+- Words: [lib/ui/i18n/serial.ts](../../lib/ui/i18n/serial.ts) (14 kB, EN and NB), registered by
+  [lib/ui/i18nRegister/serial.ts](../../lib/ui/i18nRegister/serial.ts). Styles:
+  [Serial.module.css](../../styles/Serial.module.css) (start screen, Ports, status items),
+  [SerialTerminal.module.css](../../styles/SerialTerminal.module.css) (the view, row and style tokens, highlights),
+  [SerialTokens.module.css](../../styles/SerialTokens.module.css) (`--se-*`, the ANSI palettes; the only raw colours).
+- Harness: [ui.mjs](../../scripts/harness/serial/ui.mjs) (`npm run ui [base URL]`, `UI_ONLY=start,terminal`),
+  [ui-lib.mjs](../../scripts/harness/serial/ui-lib.mjs) (site, areas, frames, shots),
+  [ui-start.mjs](../../scripts/harness/serial/ui-start.mjs), [ui-terminal.mjs](../../scripts/harness/serial/ui-terminal.mjs).
+
 ## scripts/harness/serial/ — checks (S1)
 
 - [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`, `npm run bench`.

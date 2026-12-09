@@ -131,7 +131,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S3b | Engine: storage (browser journal, disk copy, recovery, Firefox downloads) | **Done** 2026-12-09 ([notes-S3b.md](notes-S3b.md)) |
 | S4a | The port layer: settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, device names | **Done** 2026-12-09 ([notes-S4a.md](notes-S4a.md)) |
 | S4b | The worker: real and simulated ports in the worker, the S2/S3 pipeline, batched updates to the page, values, the watchdog, B-RATE | **Done** 2026-12-09 ([notes-S4b.md](notes-S4b.md)) |
-| S5a | Page: the shell, start screen with examples, ports panel with activity lights, the terminal view (DOM rows, font size, scrollback limit), 1200-baud confirmation, status line | — |
+| S5a1 | Page: the route, the shell, start screen with the examples, the terminal view (DOM rows, follow, freeze, the new-lines pill, timestamps, marks, gap lines, tabs, text size, lines kept, clear separator, selection and copy), status line with waits, words; `npm run ui` areas start and terminal (S5a split in two) | **Done** 2026-12-09 ([notes-S5a1.md](notes-S5a1.md)) |
+| S5a2 | Page: the Ports panel and its Inspector section, RX/TX activity lights, 1200-baud confirmation, area connect, screenshots at 390 px | — |
 | S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | — |
 | S5c | Page: the terminal's selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo | — |
 | S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | — |

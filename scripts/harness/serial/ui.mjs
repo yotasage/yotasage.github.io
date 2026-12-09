@@ -1,0 +1,58 @@
+// The serial monitor's `npm run ui` (S5a1): next build, next start on 3050 (or a base URL given as the first
+// argument), Edge headless with the fake Web Serial in every page and its worker, the areas in turn (UI_ONLY=a,b picks
+// some), then the session's checks: every request to the site itself, no page error, no console error, and the
+// Serial*.module.css files free of raw colours outside SerialTokens.module.css. One table; exit 1 on a FAIL.
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { devicesBundle, launchEdge, printSummary, record, ROOT } from './lib.mjs';
+import { session, startSite } from './ui-lib.mjs';
+import { runStart } from './ui-start.mjs';
+import { runTerminal } from './ui-terminal.mjs';
+
+const AREAS = { start: runStart, terminal: runTerminal };
+const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS);
+
+/** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
+function tokenProblems() {
+  const dir = join(ROOT, 'styles');
+  const out = [];
+  for (const f of readdirSync(dir).filter((x) => /^Serial.*\.module\.css$/.test(x) && x !== 'SerialTokens.module.css')) {
+    const text = readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of text.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(|--ds-/g)) out.push(`${f}: ${m[0]}`);
+  }
+  return out;
+}
+
+const t0 = performance.now();
+const { base, stop } = await startSite(process.argv[2]);
+const bundle = devicesBundle();
+const browser = await launchEdge();
+console.log(`=== ${browser.version()} against ${base}`);
+try {
+  for (const name of only) {
+    const run = AREAS[name];
+    if (!run) {
+      record('ui', `unknown area ${name}`, false);
+      continue;
+    }
+    console.log(`=== area ${name}`);
+    try {
+      await run(browser, base, bundle);
+    } catch (e) {
+      record(name, 'area ran to the end', false, String(e?.stack ?? e).split('\n').slice(0, 3).join(' | '));
+    }
+  }
+} finally {
+  await browser.close().catch(() => {});
+  stop();
+}
+
+const origin = new URL(base).origin;
+const foreign = session.requests.filter((r) => !r.url.startsWith(origin) && !r.url.startsWith('data:') && !r.url.startsWith('blob:'));
+record('session', 'every request to the site itself', foreign.length === 0, foreign.length ? foreign.slice(0, 3).map((r) => r.url).join(' ') : `${session.requests.length} requests`);
+record('session', 'no page error', session.pageErrors.length === 0, session.pageErrors.slice(0, 2).map((e) => `${e.area}: ${e.text}`).join(' | '));
+record('session', 'no console error', session.consoleErrors.length === 0, session.consoleErrors.slice(0, 2).map((e) => `${e.area}: ${e.text}`).join(' | '));
+const tok = tokenProblems();
+record('session', 'Serial styles use tokens only', tok.length === 0, tok.slice(0, 4).join('; '));
+process.exit(printSummary(t0) > 0 ? 1 : 0);
