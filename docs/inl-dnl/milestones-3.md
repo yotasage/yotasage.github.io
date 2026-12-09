@@ -39,6 +39,17 @@ limit flips pass/fail exactly at its value (INL/DNL: exactly with the verdict ro
 `data-value` difference; every label, sub-line and reason in EN and NB without a code; `npm test`, `npm run
 typecheck`, `npm run check:repo` pass.
 
+### H1b ADC gain error (engine and rail row; about 100k tokens; D47, owner 2026-12-09)
+The owner chose to add a gain error for ADC logs (H0's Q1). `lib/inl/adc/`: the gain error from the transition
+levels (the line as the DAC side's end-point and best-fit lines, in LSB and % FS) with its uncertainty from the
+levels' covariance or as the DAC side does; the numpy reference in `scripts/harness/inl/ref.py adc` and
+`check-adc.mjs`; the ADC group's rail row (`adcTiles`) with the words in EN and NB; the figure `gain` homed on ADC logs
+in `lib/inl/headline/config.ts` and **ADC static** with six tiles.
+**Done when** the gain error on the synth ADC fixtures (ramp, sine, stepped) recovers the fixtures' known gain within
+its uncertainty and equals numpy within 1e-9 relative; the rail row shows it on each ADC log; the H1 tests hold with
+the new figure (ADC static resolves to six tiles; the tile equals the row); `npm test`, `npm run typecheck`, `npm run
+check:repo`, the harness `npm run check` (goldens unchanged) pass; `npm run ui -- --area adc` passes.
+
 ### H2a The strip on the page (page; about 140k tokens)
 `components/Inl/HeadlineStrip.tsx` (a `lazyPart` fetched at page start, a placeholder of 76 px, 73 on a phone, 0
 collapsed), `styles/InlHeadline.module.css`: the stage's first row above the tab strip on every tab and at every
