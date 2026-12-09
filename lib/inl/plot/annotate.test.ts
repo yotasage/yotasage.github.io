@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DisplayItem, DLClip, DLRoundRect, DLText } from '../../plotter/scene/list';
 import { parseSession, sessionText, type SessionV1 } from '../export/session';
-import { en } from '../../ui/i18n/inlLooks';
-import { nb } from '../../ui/i18n/inlLooksNb';
+import { en } from '../../ui/i18n/inlNotes';
+import { nb } from '../../ui/i18n/inlNotesNb';
 import { LIGHT_THEME as TH } from '../chart/theme';
 import {
   addNote, canAddNote, dragNote, markerAt, markerText, newNote, NOTE_HIT, noteHit, noteLayout, notesOf, nextNoteId, noteUndoLabel, onNote, putNote,

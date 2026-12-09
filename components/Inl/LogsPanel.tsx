@@ -1,6 +1,6 @@
 /**
  * L6a: the Logs panel (design.md "Left panel", the plotter's Data & Layers): the P/N pair with its clock chip (D18,
- * D19: suggested, accept, swap, unpair), then every log with its colour, name (rename), readings and times, and its
+ * D19: suggested, accept, swap, unpair), then every log with its colour (P5b: its swatch opens the log's trace in the Inspector through `onLook`), name (rename), readings and times, and its
  * parts in order with the reason each is there (D5); a part can be moved to another log or a log of its own, a log
  * split at a part or joined with another. Every change is one undo entry (useInlSession `commit`).
  */
@@ -11,7 +11,7 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconMore } from './InlIcons';
 import ClockChip from './ClockChip';
-import { countText, durationText, LOG_COLOURS, stampText } from './format';
+import { countText, durationText, stampText } from './format';
 import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 import { logColour, logName, shownPair } from './logLook';
@@ -126,7 +126,7 @@ function PairBlock({ x, onAccept }: { x: InlSession; onAccept?(): void }) {
   );
 }
 
-function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void }) {
+function LogCard({ x, log, index, selected, onSelect, onLook }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void; onLook(name: string): void }) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
   const e = x.edit;
@@ -153,7 +153,12 @@ function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: Lo
           style={{ background: colour }}
           title={t('inl.log.colourTip')}
           aria-label={t('inl.log.colourTip')}
-          onClick={() => x.commit(t('inl.undo.colour', { name }), { ...e, colours: { ...e.colours, [log.id]: ((typeof e.colours[log.id] === 'number' ? (e.colours[log.id] as number) : index) + 1) % LOG_COLOURS.length } })}
+          data-testid="inl-log-swatch"
+          onClick={() => {
+            // P5b (D52): the log's trace in the Inspector's section Trace (no more stepping through the colours).
+            onSelect();
+            onLook(name);
+          }}
         />
         {renaming !== null ? (
           <input
@@ -230,7 +235,7 @@ function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: Lo
 }
 
 /** V2b (D30): `onAccept` runs when the visitor defines the pair (the stage then shows its sweep once). */
-export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void; onAccept?(): void }) {
+export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept, onLook }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void; onAccept?(): void; onLook(id: string, name: string): void }) {
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
   const failed = x.logs?.failed ?? [];
@@ -245,7 +250,7 @@ export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept }: {
         <PairBlock x={x} onAccept={onAccept} />
         <ol className={s.logs}>
           {logs.map((l, i) => (
-            <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} />
+            <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} />
           ))}
         </ol>
         {failed.length > 0 && (

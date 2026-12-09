@@ -48,6 +48,7 @@ import { areaParts } from './ui-parts.mjs';
 import { areaHeadline } from './ui-headline.mjs';
 import { areaHeadHome } from './ui-headhome.mjs';
 import { areaContrast } from './ui-contrast.mjs';
+import { areaPlotLooks } from './ui-traceinsp.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -414,6 +415,8 @@ try {
   if (!onlyArea || onlyArea === 'inventory') await areaInventory(browser, site.base, flags, { ok, openPage, waitSummary });
   if (!onlyArea || onlyArea === 'theory') await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'plotview') await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
+  if (!onlyArea || onlyArea === 'plotlooks') await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'annotate') await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'a11y') await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
   // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).

@@ -35,7 +35,7 @@ import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
 import ViewTools, { ViewHint } from './ViewTools';
 import { SweepShow } from './ChartStrip';
 import { installViewKeys } from './plotViews';
-import { syncLooks, type LookCommit } from './plotLooks';
+import { openTrace, setTraceOpener, syncLooks, type LookCommit } from './plotLooks';
 import { installNoteKeys, syncNotes, type NoteCommit } from './plotNotes';
 import { NOTES } from './notesPart';
 import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWords } from '../../lib/inl/plot/plotState';
@@ -175,6 +175,16 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // P5b (D52): a trace opened in the Inspector's section Trace: its log selected, the left panel (a phone's Setup sheet) shown.
+  const LRef = useRef(L);
+  LRef.current = L;
+  useEffect(() => {
+    setTraceOpener((tg) => {
+      if (tg.id.startsWith('log:')) setSelected(tg.id.slice(4));
+      if (!LRef.current.leftShown) LRef.current.toggle('left');
+    });
+    return () => setTraceOpener(null);
+  }, []);
   const [noteOpen, setNoteOpen] = useState(true);
   // L8b: the note is two lines at most; what works in detail opens on demand.
   const [noteMore, setNoteMore] = useState(false);
@@ -449,7 +459,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
                 {head('left')}
                 <div className={s.column}>
-                  <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} onAccept={() => showSweep(true)} />
+                  <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} onAccept={() => showSweep(true)} onLook={(id, n) => openTrace(null, '*', `log:${id}`, n, true)} />
                   <InlInspector
                     x={x}
                     selected={selected}

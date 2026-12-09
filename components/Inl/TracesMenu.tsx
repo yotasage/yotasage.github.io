@@ -3,15 +3,19 @@
  * one-row strip keeps its room at 1280 px), the keyboard's way to the legend: a check box
  * (`inl-trace-<id>`) and a colour button (`inl-trace-colour-<id>`, `ColorSwatchPicker`) per trace of the chart shown
  * (as it last drew them, plotLooks.ts), its own colour again (`inl-trace-own-<id>`) where one was picked, the kind's
- * looks back to their defaults (`inl-traces-reset`) and the legend back in its corner (`inl-traces-legend-auto`). One
+ * looks back to their defaults (`inl-traces-reset`) and the legend back in its corner (`inl-traces-legend-auto`); P5b
+ * (D52): "Properties…" (`inl-trace-props-<id>`) closes the menu and opens the trace in the Inspector's section Trace; the
+ * rows are in the part `look` (TracesRows.tsx). One
  * state with the legend and Show ▾: every change goes through plotLooks.ts and is one undo entry.
  */
 import { useI18n } from '../../lib/ui/i18n';
 import { kindOfKey } from '../../lib/inl/plot/view';
+import type { ChartTrace } from '../../lib/inl/plot/frame';
 import ToolbarMenu from '../Plotter/ToolbarMenu';
 import { IconLayers } from './InlIcons';
-import ColorSwatchPicker from './SwatchPart';
-import { colourTrace, getLooks, hideTrace, moveLegend, ownColour, resetKind, useKindLook, useShownTraces } from './plotLooks';
+import { PartLoading, usePart } from './lazyPart';
+import { LOOK } from './lookPart';
+import { getLooks, useKindLook, useShownTraces } from './plotLooks';
 import { useViewStrip } from './plotViews';
 import rs from '../../styles/InlResults.module.css';
 
@@ -20,46 +24,20 @@ export default function TracesMenu() {
   const { key } = useViewStrip();
   const shown = useShownTraces(key);
   const kind = shown?.kind ?? (key ? kindOfKey(key) : '');
-  const { style, place } = useKindLook(kind);
+  useKindLook(kind);
   if (!key || !shown) return null;
   const look = getLooks()[kind];
   return (
     <span className={rs.stripItem} data-testid="inl-chart-traces-wrap" data-kind={kind} data-count={shown.traces.length}>
       <ToolbarMenu label={t('inl.looks.tracesTitle')} icon={<IconLayers size={14} />} testId="inl-chart-traces" kind="dialog" active={!!look} className={look ? rs.menuOn : undefined}>
-        <div className={rs.tracesPop}>
-          {!shown.traces.length && <p className={rs.tracesHelp}>{t('inl.looks.none')}</p>}
-          {shown.traces.map((tr) => {
-            const s = style.traces[tr.id];
-            const hidden = !!s?.hidden;
-            const colour = s?.colour || tr.colour;
-            return (
-              <div key={tr.id} className={rs.traceRow} data-hidden={hidden ? '' : undefined} data-trace={tr.id}>
-                <label title={tr.label}>
-                  <input type="checkbox" checked={!hidden} onChange={(e) => hideTrace(kind, tr.id, !e.target.checked, tr.label)} data-testid={`inl-trace-${tr.id}`} />
-                  {tr.label}
-                </label>
-                <ColorSwatchPicker value={colour} ariaLabel={t('inl.looks.colourOf', { name: tr.label })} testId={`inl-trace-colour-${tr.id}`} onChange={(hex) => colourTrace(kind, tr.id, hex, tr.label)} />
-                {s?.colour ? (
-                  <button type="button" className={rs.viewBtn} onClick={() => ownColour(kind, tr.id, tr.label)} aria-label={t('inl.looks.ownColour', { name: tr.label })} title={t('inl.looks.ownColour', { name: tr.label })} data-testid={`inl-trace-own-${tr.id}`}>
-                    ↺
-                  </button>
-                ) : (
-                  <span />
-                )}
-              </div>
-            );
-          })}
-          <div className={rs.tracesFoot}>
-            <button type="button" className={rs.looksBtn} onClick={() => resetKind(kind)} disabled={!look} data-testid="inl-traces-reset">
-              {t('inl.looks.reset')}
-            </button>
-            <button type="button" className={rs.looksBtn} onClick={() => moveLegend(kind, null)} disabled={!place} data-testid="inl-traces-legend-auto">
-              {t('inl.looks.legendAuto')}
-            </button>
-          </div>
-          <p className={rs.tracesHelp}>{t('inl.looks.help')}</p>
-        </div>
+        <Rows chartKey={key} kind={kind} traces={shown.traces} />
       </ToolbarMenu>
     </span>
   );
+}
+
+/** P5b (B-JS): the rows in the part `look` (TracesRows.tsx), its wait in their place. */
+function Rows(props: { chartKey: string; kind: string; traces: readonly ChartTrace[] }) {
+  const p = usePart(LOOK);
+  return p.mod ? <p.mod.TracesRows {...props} /> : <PartLoading name="look" failed={p.failed} />;
 }

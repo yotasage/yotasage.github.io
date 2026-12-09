@@ -75,6 +75,10 @@ import { en as inlHeadEn } from './i18n/inlHead';
 import { nb as inlHeadNb } from './i18n/inlHeadNb';
 import { en as inlHeadViewEn } from './i18n/inlHeadView';
 import { nb as inlHeadViewNb } from './i18n/inlHeadViewNb';
+import { en as inlLooks2En } from './i18n/inlLooks2';
+import { nb as inlLooks2Nb } from './i18n/inlLooks2Nb';
+import { en as inlNotesEn } from './i18n/inlNotes';
+import { nb as inlNotesNb } from './i18n/inlNotesNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -201,6 +205,8 @@ export const en = {
   ...inlLater2En,
   ...inlHeadEn,
   ...inlHeadViewEn,
+  ...inlLooks2En,
+  ...inlNotesEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -337,6 +343,8 @@ export const nb: Record<TranslationKey, string> = {
   ...inlLater2Nb,
   ...inlHeadNb,
   ...inlHeadViewNb,
+  ...inlLooks2Nb,
+  ...inlNotesNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

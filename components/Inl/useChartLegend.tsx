@@ -5,10 +5,12 @@
  * own pick, hover and range drag: a press on the legend is the legend's (the view hook skips it through `skip`); a click
  * on a name hides or shows the trace, a click on its swatch opens `ColorSwatchPicker` as a popover at the entry, a drag
  * moves the legend (shown while dragging, one undo entry when let go). The popover is rendered by the chart beside its
- * box (`popover`), outside the box's `role=img`, placed over the entry. For the harness the box carries `data-legend`
+ * box (`popover`, P5b: in the part `look`, LegendPopover.tsx), outside the box's `role=img`, placed over the entry. For the harness the box carries `data-legend`
  * (the box, its corner and each row's id, label, hidden, colour and swatch and name rects, and V6a's `more` row, as JSON).
  * V6a: a legend longer than half its room ends in "+ n more" (BL430), which opens Traces ▾; the chart's hover readout
  * (`readout`) moves under the legend where it would cover it.
+ * P5b (D52): a double-click on a name opens the trace in the Inspector's section Trace (a name's single click waits
+ * `DBL_MS` for a second, so a double-click never hides and shows it), and the popover's "More…" (`inl-legend-more`) does too.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
@@ -16,9 +18,12 @@ import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartStyle, FrameOutput, TraceNames } from '../../lib/inl/plot/frame';
 import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, listWithLegend, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
-import ColorSwatchPicker from './SwatchPart';
-import { colourTrace, flushColour, hideTrace, legendMeasure, legendMore, moveLegend, publishTraces, traceNames, useKindLook } from './plotLooks';
-import rs from '../../styles/InlResults.module.css';
+import { usePart } from './lazyPart';
+import { LOOK } from './lookPart';
+import { flushColour, hideTrace, legendMeasure, legendMore, moveLegend, openTrace, publishTraces, traceNames, useKindLook } from './plotLooks';
+
+/** P5b: how long a click on a legend name waits for a second one (a double-click opens the trace's properties). */
+const DBL_MS = 280;
 
 export interface ChartLegend {
   /** The builder's `style` (a colour being picked shown) and `names` (the page's words). */
@@ -54,7 +59,7 @@ function avoidLegend(el: HTMLElement | null, L: LegendLayout | null | undefined,
   el.dataset.avoid = '';
 }
 
-interface Pop {
+export interface Pop {
   id: string;
   name: string;
   colour: string;
@@ -135,6 +140,7 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     let press: { id: number; x: number; y: number; L: LegendLayout; room: Rect; moved: boolean } | null = null;
     let swallow = false;
     let cursor: string | null = null;
+    let named: { id: string; timer: number } | null = null;
     const pos = (e: { clientX: number; clientY: number }) => {
       const r = el.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -203,8 +209,21 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
       }
       const row = hit && pr.L.rows.find((r) => r.id === hit.id);
       if (!hit || !row) return;
-      if (hit.part === 'name') hideTrace(kindRef.current, row.id, !row.hidden, row.label);
-      else {
+      if (hit.part === 'name') {
+        const k = kindRef.current;
+        if (named) window.clearTimeout(named.timer);
+        if (named?.id === row.id) {
+          named = null;
+          openTrace(o.current.key, k, row.id, row.label);
+          return;
+        }
+        const id = row.id;
+        const hide = !row.hidden;
+        named = { id, timer: window.setTimeout(() => {
+          named = null;
+          hideTrace(k, id, hide, row.label);
+        }, DBL_MS) };
+      } else {
         const r = el.getBoundingClientRect();
         setPop({ id: row.id, name: row.label, colour: row.colour, x: r.left + row.swatch.x, y: r.top + row.swatch.y + row.swatch.h });
       }
@@ -229,6 +248,7 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     el.addEventListener('dblclick', onDbl, cap);
     el.addEventListener('pointerleave', onLeave);
     return () => {
+      if (named) window.clearTimeout(named.timer);
       el.removeEventListener('pointerdown', onDown, cap);
       el.removeEventListener('pointermove', onMove, cap);
       el.removeEventListener('pointerup', onUp, cap);
@@ -239,54 +259,12 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     };
   }
 
-  const popover = pop ? <LegendPopover key={`${pop.id}@${pop.x},${pop.y}`} pop={pop} kind={kind} label={t('inl.looks.colourOf', { name: pop.name })} onClose={() => setPop(null)} /> : null;
+  const popover = pop ? <LegendPop key={`${pop.id}@${pop.x},${pop.y}`} pop={pop} chartKey={key} kind={kind} onClose={() => setPop(null)} /> : null;
   return { style: look.style, names: traceNames(t), place, draw, figure, skip, popover, readout };
 }
 
-/** The picker over a legend entry: opened at once; closing it (outside click, Escape, a swatch chosen) commits. */
-function LegendPopover({ pop, kind, label, onClose }: { pop: Pop; kind: string; label: string; onClose(): void }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [colour, setColour] = useState(pop.colour);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const trigger = ref.current?.querySelector<HTMLButtonElement>('[data-testid=inl-legend-colour]');
-    if (!trigger) return undefined;
-    trigger.click();
-    let opened = false;
-    const mo = new MutationObserver(() => {
-      const open = trigger.getAttribute('aria-expanded') === 'true';
-      if (open) opened = true;
-      else if (opened) {
-        flushColour();
-        close.current();
-      }
-    });
-    mo.observe(trigger, { attributes: true, attributeFilter: ['aria-expanded'] });
-    const gone = () => {
-      flushColour();
-      close.current();
-    };
-    window.addEventListener('scroll', gone, { capture: true, passive: true });
-    window.addEventListener('resize', gone);
-    return () => {
-      mo.disconnect();
-      window.removeEventListener('scroll', gone, { capture: true });
-      window.removeEventListener('resize', gone);
-    };
-  }, []);
-  const left = Math.max(4, Math.min(pop.x, (typeof window === 'undefined' ? 1000 : window.innerWidth) - 236));
-  return (
-    <div ref={ref} className={rs.legendPop} style={{ left, top: pop.y }} data-testid="inl-legend-pop" data-trace={pop.id}>
-      <ColorSwatchPicker
-        value={colour}
-        ariaLabel={label}
-        testId="inl-legend-colour"
-        onChange={(hex) => {
-          setColour(hex);
-          colourTrace(kind, pop.id, hex, pop.name);
-        }}
-      />
-    </div>
-  );
+/** P5b (B-JS): the legend's popover, in the part `look` (LegendPopover.tsx); nothing until it is there (the wait on the status line). */
+function LegendPop(props: { pop: Pop; chartKey: string; kind: string; onClose(): void }) {
+  const p = usePart(LOOK);
+  return p.mod ? <p.mod.LegendPopover {...props} /> : null;
 }

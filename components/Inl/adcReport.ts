@@ -9,7 +9,7 @@ import type { ReportSource } from '../../lib/inl/export/report';
 import type { TFunc } from '../../lib/ui/i18n';
 import { adcTiles, adcWords, modeShort, type AdcShown } from './adcView';
 import { adcChartWords, adcFigureBuild } from './adcFigure';
-import { traceNames } from './plotLooks';
+import { kindTraces, traceNames } from './plotLooks';
 import type { KindLook, PlotWords } from '../../lib/inl/plot/plotState';
 
 /** The tiles the report keeps (β99 and the sample count stay on the page and in the tables). */
@@ -25,7 +25,7 @@ export function adcReportSources(t: TFunc, all: readonly AdcShown[], looks?: Rea
     const words = adcChartWords(t, a);
     const charts: ReportSource['charts'] = [];
     for (const kind of r.histogram ? (['hist', 'trans'] as const) : (['trans'] as const)) {
-      const build = adcFigureBuild(a, kind, words, undefined, { style: { traces: looks?.[`adc-${kind}`]?.traces ?? {} }, names: traceNames(t as PlotWords) });
+      const build = adcFigureBuild(a, kind, words, undefined, { style: { traces: kindTraces(looks, `adc-${kind}`) }, names: traceNames(t as PlotWords) });
       if (build) charts.push({ title: t(kind === 'hist' ? 'inl.adc.rep.histOf' : 'inl.adc.rep.transOf', { name: a.name }), build });
     }
     out.push({ name: t('inl.adc.source', { name: a.name }), colour: a.colour, tiles, charts, notes: r.notes.map((n) => adcWords(t, 'note', n)) });

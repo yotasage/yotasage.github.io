@@ -11,6 +11,7 @@ import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
 import type { ScriptInput } from '../../lib/inl/export/script';
 import { clockWords, safeFileName } from '../../lib/inl/export/tables';
 import type { TFunc } from '../../lib/ui/i18n';
+import '../../lib/ui/i18nRegister/inlNotes';
 import { getPageHeadMeta } from '../../lib/ui/pageHeadMeta';
 import { bytesText, countText } from './format';
 import { logName, shownPair } from './LogsPanel';
@@ -21,7 +22,7 @@ import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
 import { adcReportSources } from './adcReport';
-import { reportLegend, traceNames } from './plotLooks';
+import { kindTraces, reportLegend, traceNames } from './plotLooks';
 import { EMPTY_PLOTS, type PlotWords } from '../../lib/inl/plot/plotState';
 import { noteLayout, noteNumber, notesOf, withNotes } from '../../lib/inl/plot/annotate';
 import { chartKey } from '../../lib/inl/plot/view';
@@ -74,7 +75,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   const chart = (kind: ResultsKind, title: string) => ({
     title,
     build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) => {
-      const style = { traces: looks?.[kind]?.traces ?? {} };
+      const style = { traces: kindTraces(looks, kind) };
       const c = resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words, style, names });
       const unit = resultsUnit(kind);
       const NL = noteLayout(notesOf(x.edit.plots ?? EMPTY_PLOTS, chartKey(kind, src.id)), c.panels, theme, {

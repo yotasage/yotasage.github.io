@@ -64,7 +64,12 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   shown now and the edit's looks and notes); `legendMeasure(theme)` (the legend font's widths on a canvas of its own)
   and `reportLegend` (the report's charts: the looks chosen, the legend in its automatic place). V6a: `DEFAULT_HIDDEN`
   (the Sweep's `p`, `n`, `cm`: hidden until shown, kept as `shown`), `traceHidden(kind, id)`, `styleFor` marks them
-  hidden; `legendMore()` (the "+ n more" words, `inl.looks.more`, set with `traceNames`).
+  hidden; `legendMore()` (the "+ n more" words, `inl.looks.more`, set with `traceNames`). P5b (D52, D53): `styleFor` and
+  `reportLegend` merge a log's looks in every chart (`ALL_KINDS`) under the kind's own (`kindTraces(looks, kind)`, also
+  used by reportInput.ts and adcReport.ts); the inspector's target store `openTrace(key, kind, id, name, colour?)`
+  (`TraceTarget` with a `seq` per opening; the focus is given back on `closeTrace`), `useTraceTarget`, `setTraceOpener`
+  (InlTool), `shownTrace(key, id)` (that chart's trace as drawn, else any chart's) and `sendLook(change, next)` (a look's
+  change through the page's commit).
 - [useChartLegend.tsx](../../components/Inl/useChartLegend.tsx) (V4b-2): `useChartLegend({ key, kind, wrap, redraw? })`
   → `style` and `names` for the builder, `place` (the live drag's or the kept one), `draw(c, items, theme)` (the legend's
   items after the chart's list; publishes the traces and writes `data-legend` on the box: box, corner, rows with id,
@@ -74,12 +79,36 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   resizing closes it). Its own capture listeners on the box take a press on the legend before the chart's handlers.
   V6a: a press on "+ n more" (BL430) opens Traces ▾; `readout` (the ref every chart's hover readout takes) moves the
   readout under the legend after each render where they would overlap (`data-avoid` on it); `data-legend` gains `more`.
+  P5b: a click on a name waits `DBL_MS` (280 ms) for a second; a double-click opens the trace in the Inspector
+  (`openTrace`) and neither hides it nor makes an undo entry; the popover is `LegendPop`, which renders the part `look`'s
+  `LegendPopover` (nothing until it is there).
 - [TracesMenu.tsx](../../components/Inl/TracesMenu.tsx) (V4b-2): Traces ▾ (`inl-chart-traces`, a layers icon named by its
   label, so the one-row strip still fits at 1280 px; the view buttons are 22 px wide since V5b (24 before), `.viewTools` has no gap and `.chartBar`'s gap is 4 px since V5b; wrapper
   `inl-chart-traces-wrap` with `data-kind`, `data-count`), rendered at the end of `ViewTools`, so every strip with the
   view tools has it: per trace of the active chart a check box `inl-trace-<id>`, a `ColorSwatchPicker`
   `inl-trace-colour-<id>` and, once coloured, `inl-trace-own-<id>`; `inl-traces-reset`, `inl-traces-legend-auto`.
   Styles `.legendPop`, `.tracesPop`, `.traceRow`, `.tracesFoot`, `.tracesHelp`, `.looksBtn` in InlResults.module.css.
+  P5b: TracesMenu.tsx keeps the button; its rows are the part `look`'s `TracesRows` (`PartLoading` in their place).
+- [TracesRows.tsx](../../components/Inl/TracesRows.tsx) (P5b, part `look`): the rows of Traces ▾ as above, plus per row
+  a sample of the trace's look (`Sample`: colour, width, dash, marker, opacity), `data-look` (the looks set: width, dash,
+  marker, markerSize, opacity, label) and **⋯** "Properties…" (`inl-trace-props-<id>`, `useCloseMenu` then `openTrace`).
+- [LegendPopover.tsx](../../components/Inl/LegendPopover.tsx) (P5b, part `look`; split from useChartLegend.tsx): the
+  legend entry's ColorSwatchPicker opened at once, and **More…** (`inl-legend-more`, acting on the press so the picker's
+  outside press does not close it first), which opens the trace in the Inspector.
+- [TraceInspector.tsx](../../components/Inl/TraceInspector.tsx) (P5b, D52, D53; the part `look` through
+  [lookPart.ts](../../components/Inl/lookPart.ts), which also re-exports `LegendPopover` and `TracesRows`): the
+  Inspector's section **Trace** (`inl-trace-inspector`, `data-trace`, `data-kind` = the looks' kind written, `data-scope`
+  `all|chart|kind`; heading `inl-look-title`, close `inl-look-close`): colour `inl-look-colour` (the plotter's
+  ColorSwatchPicker), width `inl-look-width` and line style `inl-look-dash` (line, guide), markers `inl-look-marker` and
+  size `inl-look-markerSize` (line, points; points without `none`), opacity `inl-look-opacity` (%), name `inl-look-label`
+  (on Enter or blur), shown `inl-look-shown` (from a chart), scope `inl-look-scope-all|chart` (a log's trace from a
+  chart), reset `inl-look-reset`. Values shown: the style's, else the trace's `drawn`. A log's trace in every chart
+  writes `edit.colours[log]` (a hex, after 350 ms of quiet, `inl.undo.traceColour`) and the looks' kind `*`; its reset
+  takes both back in one entry. Numbers are committed 350 ms after the last change or when the field is left
+  (`useQuiet`), each through lib/inl/plot/lookSetters.ts and `sendLook`; a value equal to the one set makes no entry.
+  Words `inl.look.*` (and Traces ▾'s rows' and the popover's `inl.looks.*`) in lib/ui/i18n/inlLooks2.ts /
+  inlLooks2Nb.ts, registered by lib/ui/i18nRegister/inlLooks2.ts; styles `.trace`, `.traceHead`, `.traceTitle`,
+  `.traceClose`, `.scope`, `.text` in InlSettings.module.css.
 - **The charts** (V4b-2): ResultCharts, CompareBox, ArchBox, DriftBox, AdcBox and Overview call `useChartLegend` with
   the chart key and its kind (the Sweep's kind is `sweep`), pass `skip` to `usePlotView`/`usePlotInput`, `style`,
   `names` and (Bits, Averaging, the comparisons, Noise) `ownLegend: false` to the builders, draw `lg.draw(…)` after the

@@ -775,7 +775,14 @@
 .legendPop {
   position: fixed;
   z-index: 60;
-  width: 9.5rem;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  width: 14rem;
+}
+
+.legendPop > .looksBtn {
+  flex: 0 0 auto;
 }
 
 .tracesPop {
@@ -790,7 +797,7 @@
 
 .traceRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 8.5rem 28px;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 28px 28px;
   align-items: center;
   gap: var(--pl-space-2);
 }
@@ -803,6 +810,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.traceSample {
+  flex: 0 0 auto;
 }
 
 .traceRow[data-hidden] label {

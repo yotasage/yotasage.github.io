@@ -3,6 +3,8 @@
  * section order): Data, Test (L11b: InspectorAdc.tsx), Steps, Levels and codes, Pair, Linearity, Advanced, each collapsible. Data shows the selected
  * log (its files, readings, flags, times, the meter). L7a: the stage sections hold every stage setting (its one home,
  * InspectorSteps.tsx and InspectorStages.tsx), with the selected log's automatic values and results beside them.
+ * P5b (D52): at the top, while a trace is opened (plotLooks.ts' `openTrace`), the section Trace, its body the part `look`
+ * (TraceInspector.tsx).
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { listPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
@@ -10,6 +12,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
 import type * as InspectorPartsModule from './InspectorParts';
+import { LOOK } from './lookPart';
+import { useTraceTarget } from './plotLooks';
 import { part, PartLoading, usePart } from './lazyPart';
 import TestSection from './InspectorAdc';
 import type { InlSession } from './useInlSession';
@@ -23,6 +27,19 @@ type SectionId = (typeof SECTIONS)[number];
 // @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
 const SETUP = part('setup', () => import('./InspectorParts') as Promise<typeof InspectorPartsModule>);
 const EAGER: readonly string[] = ['data', 'test'];
+
+/** P5b: the section Trace while a trace is opened; its wait in its place until the part `look` is there. */
+function TraceSection({ x }: { x: InlSession }) {
+  const tg = useTraceTarget();
+  const look = usePart(LOOK, !!tg);
+  if (!tg) return null;
+  const P = look.mod;
+  return P ? <P.default key={tg.seq} x={x} target={tg} /> : (
+    <section className={s.inspSection} data-testid="inl-trace-inspector" data-trace={tg.id} aria-busy="true">
+      <div className={s.inspBody}><PartLoading name="look" failed={look.failed} /></div>
+    </section>
+  );
+}
 const OpenCtx = createContext<{ open: readonly string[]; toggle(id: SectionId, on: boolean): void }>({ open: ['data'], toggle: () => {} });
 
 function Section({ id, title, children }: { id: SectionId; title: string; children: ReactNode }) {
@@ -69,6 +86,7 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
         <h2 className={s.panelTitle}>{t('inl.insp.title')}</h2>
       </div>
       <div className={s.panelBody} style={{ padding: 0 }}>
+        <TraceSection x={x} />
         <Section id="data" title={t('inl.insp.data')}>
           {log ? (
             <dl className={s.facts}>

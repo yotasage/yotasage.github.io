@@ -8,9 +8,10 @@ import { linkHash, parseLinkHash, parseSession, sessionText, type SessionV1 } fr
 import { en } from '../../ui/i18n/inlLooks';
 import { nb } from '../../ui/i18n/inlLooksNb';
 import {
-  ALL_KINDS, EMPTY_PLOTS, linkPlots, LOOKS_MAX_CHARS, looksText, parseLooksText, plotUndoLabel, readLooks, resetTrace, setColour, setDash, setHidden,
-  setLabel, setLegend, setMarker, setMarkerSize, setOpacity, setWidth, styleOf, withLinkLooks, type PlotChange, type PlotsState,
+  ALL_KINDS, EMPTY_PLOTS, linkPlots, LOOKS_MAX_CHARS, looksText, parseLooksText, plotUndoLabel, readLooks, setColour, setHidden,
+  setLegend, styleOf, withLinkLooks, type PlotChange, type PlotsState,
 } from './plotState';
+import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth } from './lookSetters';
 
 const STAGES = { limits: { inl: 0.5, dnl: 0.15 } } as unknown as SessionV1['edit']['stages'];
 const EDIT = { edits: [], names: {}, colours: { 'log:A': 2 }, pairs: [], clocks: {}, dismissed: [], selections: {}, flagsIn: false, stages: STAGES, visitEdits: {} } as unknown as SessionV1['edit'];

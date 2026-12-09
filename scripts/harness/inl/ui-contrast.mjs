@@ -5,13 +5,15 @@
 //   (inl-ov-fullscreen), each pressed, not pressed and hovered in both;
 // - every visible [aria-pressed=true], [aria-checked=true] and [aria-selected=true] of the toolbar, the chart strip (and
 //   the Sweep's own row while it shows) and the title bar;
-// - the headline's label, value, value's rest, sub-line, "—", Pass, Fail, a failing value and its buttons.
+// - the headline's label, value, value's rest, sub-line, "—", Pass, Fail, a failing value and its buttons;
+// - P5b: the trace inspector's heading, labels, notes, fields and buttons (`traceContrast`, ui-traceinsp.mjs).
 // Passes when icons and text are ≥ 4.5:1 on their own background and a pressed or checked control is told from the
 // surface around it (where a control that is not pressed shows nothing) by a border, an inset ring or its background
 // at ≥ 3:1. Prints the table. With --shots (or always: they are small) writes out/p1-toolbar-<theme>.png, the title bar,
 // toolbar, headline and chart strip at 1440 downscaled to 1000 px wide.
 import { COLOUR_JS } from './ui-a11y.mjs';
 import { closePops, setLimit } from './ui-headedit.mjs';
+import { traceContrast } from './ui-traceinsp.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const THEME_NAME = { light: 'Light', dark: 'Dark', hc: 'HC' };
@@ -213,6 +215,8 @@ export async function areaContrast(browser, base, flags, h) {
     await closePops(page);
     await rest(page);
     for (const r of (await headParts(page)).filter((q) => ['Pass', 'Fail', 'failing value'].includes(q.what))) rows.push({ theme: name, ...r, state: 'headline', need: 'fg' });
+    // P5b: the trace inspector's heading, labels, notes, fields and buttons.
+    for (const r of await traceContrast(page)) rows.push({ theme: name, ...r, need: r.need ?? 'fg' });
     // The Sweep: its fullscreen not pressed and pressed, hovered in both, and its own row's pressed controls.
     await page.click('[data-testid=inl-chart-tab-sweep]');
     const sweep = await page.waitForSelector('[data-testid=inl-ov-fullscreen]', { timeout: 20000 }).then(() => true, () => false);

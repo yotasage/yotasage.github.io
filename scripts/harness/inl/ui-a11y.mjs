@@ -8,6 +8,7 @@
 // axis and bad ≥ 3:1 on --pl-canvas), and every chart canvas painted in --pl-canvas, also after a theme switch without
 // a reload. The keys, the tab order and phone width are in ui-a11y-keys.mjs. Called by ui.mjs with its helpers.
 
+import { traceA11y } from './ui-traceinsp.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -205,6 +206,9 @@ export async function areaA11y(browser, base, flags, h) {
       await settle(page, 400);
     }
     ok(looksSeen === 2 && looksHard === 0, `${theme}: Traces ▾ with its colour picker and the legend's colour popover have no serious or critical axe violation`, `${looksSeen} of 2 opened, ${looksHard}`);
+    // P5b: the trace inspector (the Inspector's section Trace) from the legend popover's "More…": axe and a Tab walk.
+    const ti = await traceA11y(page, theme, scan);
+    ok(ti.opened && ti.hard === 0 && ti.reached && ti.rings, `${theme}: the trace inspector has no serious or critical axe violation and Tab reaches its close, colour, width, line style, opacity, name and shown, each with a focus ring`, JSON.stringify(ti));
     await page.click('[data-testid=inl-export-menu]');
     await page.waitForSelector('[role=menu]', { timeout: 5000 });
     const menuHard = await scan(page, theme, 'Export menu');

@@ -64,6 +64,15 @@ Traces ▾ with all of them. The readout under the pointer steps below the legen
 Hidden traces, colours and the legend's place are kept in this browser for each kind of chart, saved in a session file
 (with the zoom), and the settings link carries the hidden traces and colours.
 
+To change more than the colour, open the trace's properties: click a log's colour square in **Logs**, double-click a
+name in a legend, choose **More…** under a legend's colour picker, or **⋯** (Properties…) on a row of Traces ▾. The
+**Trace** section at the top of the left panel then shows what that trace draws: its colour (a swatch, the colour
+picker or a typed hex code such as #ff00ff), line width and style, markers and their size, opacity, the name in the
+legend, whether this chart shows it, and **Reset this trace**. A log's trace is the log's look in every chart that draws
+it (the Sweep, the Logs comparison and Noise); opened from one of those charts you can choose **Only in this chart**
+instead. Each change is one step of Ctrl+Z; the looks are kept in this browser and saved in a session file (the
+settings link keeps only hidden traces and colours). On a phone the section opens in the Setup sheet.
+
 You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the strip holds three tools, also on keys. **T** (text) and a click place a note,
 **A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
 code and its value and follows that code when a setting changes the values. Click a note to select it: drag it, double-click

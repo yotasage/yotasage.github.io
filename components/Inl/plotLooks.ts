@@ -13,7 +13,7 @@ import { LEGEND, listWithLegend, type LegendPlace, type Measure, type MoreLabel 
 import { fontCss } from '../../lib/plotter/scene/font';
 import type { DisplayList } from '../../lib/plotter/scene/list';
 import { font, type ChartTheme } from '../../lib/inl/chart/theme';
-import { goodColour, resetLook, setColour, setHidden, setLegend, type KindLook, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
+import { ALL_KINDS, goodColour, resetLook, setColour, setHidden, setLegend, styleOf, type KindLook, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
 import type { PlotWords } from '../../lib/inl/plot/plotState';
 import { shownViews } from '../../lib/inl/plot/view';
 import { getViews } from './plotViews';
@@ -67,18 +67,23 @@ export function traceHidden(kind: string, id: string): boolean {
   const s = looks[kind]?.traces[id];
   return byDefault(kind, id) ? !s?.shown : !!s?.hidden;
 }
-const styles = new Map<string, { traces: unknown; pv: unknown; style: ChartStyle }>();
+/** P5b: a kind's trace styles with a log's looks in every chart (`ALL_KINDS`) under the kind's own (plotState.ts' `styleOf`). */
+export const kindTraces = (lk: Readonly<Record<string, KindLook>> | undefined, kind: string): Readonly<Record<string, TraceStyle>> =>
+  styleOf({ views: {}, looks: lk ?? {}, notes: {} }, kind).traces;
+const styles = new Map<string, { traces: unknown; all: unknown; pv: unknown; style: ChartStyle }>();
 /** The builder's style of a kind (stable while nothing changes), with a colour being picked shown and the default-hidden traces hidden. */
 export function styleFor(kind: string): ChartStyle {
-  const traces = looks[kind]?.traces ?? EMPTY;
+  const own = looks[kind]?.traces ?? EMPTY;
+  const all = looks[ALL_KINDS]?.traces;
   const pv = preview?.kind === kind ? preview : null;
   const c = styles.get(kind);
-  if (c && c.traces === traces && c.pv === pv) return c.style;
+  if (c && c.traces === own && c.all === all && c.pv === pv) return c.style;
+  const traces = all ? kindTraces(looks, kind) : own;
   const out: Record<string, TraceStyle> = { ...traces };
   for (const id of DEFAULT_HIDDEN[kind] ?? []) if (!traces[id]?.shown) out[id] = { ...traces[id], hidden: true };
   if (pv) out[pv.id] = { ...out[pv.id], colour: pv.colour };
   const style: ChartStyle = { traces: out };
-  styles.set(kind, { traces, pv, style });
+  styles.set(kind, { traces: own, all, pv, style });
   return style;
 }
 
@@ -93,6 +98,60 @@ export function useKindLook(kind: string): { style: ChartStyle; place: LegendPla
 
 function send(change: PlotChange, next: (p: PlotsState) => PlotsState): void {
   commitFn?.(change, next);
+}
+
+/** P5b: a change of a trace's looks from its inspector (TraceInspector.tsx), one undo entry. */
+export function sendLook(change: PlotChange, next: (p: PlotsState) => PlotsState): void {
+  flushColour();
+  send(change, next);
+}
+
+/** P5b (D52): the trace the Inspector's section Trace shows: its chart key (null: a log's from Logs), looks' kind and id. */
+export interface TraceTarget {
+  key: string | null;
+  kind: string;
+  id: string;
+  name: string;
+  /** Bumped on each opening, so the section takes the focus again. */
+  seq: number;
+  /** The colour field focused rather than the heading (the log's swatch in Logs). */
+  colour?: boolean;
+}
+let target: TraceTarget | null = null;
+let back: Element | null = null;
+let opener: ((t: TraceTarget) => void) | null = null;
+/** The page's reaction to an opening (InlTool: the log selected, the left panel or the Setup sheet shown). */
+export const setTraceOpener = (f: ((t: TraceTarget) => void) | null): void => {
+  opener = f;
+};
+export function openTrace(key: string | null, kind: string, id: string, name: string, colour = false): void {
+  flushColour();
+  back = typeof document === 'undefined' ? null : document.activeElement;
+  target = { key, kind, id, name, seq: (target?.seq ?? 0) + 1, colour };
+  emit();
+  opener?.(target);
+}
+/** The section closed; the focus back where it was when it opened, if that is still there. */
+export function closeTrace(): void {
+  if (!target) return;
+  target = null;
+  emit();
+  if (back instanceof HTMLElement && back.isConnected) back.focus();
+  back = null;
+}
+export function useTraceTarget(): TraceTarget | null {
+  useSyncExternalStore(subscribeLooks, snapshot, snapshot);
+  return target;
+}
+/** A trace as a chart last drew it (that key's, else any chart's). */
+export function shownTrace(key: string | null, id: string): ChartTrace | undefined {
+  const own = key ? shown.get(key)?.traces.find((q) => q.id === id) : undefined;
+  if (own) return own;
+  for (const v of shown.values()) {
+    const q = v.traces.find((r) => r.id === id);
+    if (q) return q;
+  }
+  return undefined;
 }
 
 /** A trace hidden or shown (one undo entry). */
@@ -196,7 +255,7 @@ export function legendMeasure(th: ChartTheme): Measure | undefined {
 
 /** A built chart's list with the kind's looks' legend in its automatic place (the report). */
 export function reportLegend(c: Parameters<typeof listWithLegend>[0], th: ChartTheme, looks: Readonly<Record<string, KindLook>> | undefined, kind: string): DisplayList {
-  return listWithLegend(c, th, { traces: looks?.[kind]?.traces ?? {} }, null, legendMeasure(th), legendMore());
+  return listWithLegend(c, th, { traces: kindTraces(looks, kind) }, null, legendMeasure(th), legendMore());
 }
 
 let namesOf: { t: PlotWords; names: TraceNames; more: MoreLabel } | null = null;

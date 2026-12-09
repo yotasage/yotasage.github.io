@@ -37,5 +37,6 @@ export const en = {
   'inl.part.headEdit': 'the headline\'s settings',
   'inl.part.notes': 'the notes',
   'inl.part.theory': 'the theory',
+  'inl.part.look': 'the trace’s properties',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

@@ -1,6 +1,6 @@
-// V4b-2: the INL & DNL analyser's chart looks (the legend in the chart, Traces ▾, the trace names the charts have no
-// words of their own for) and V5a's annotations (their kinds, the marker's label, their undo labels) and P5a's trace looks' undo labels, in
-// English.
+// V4b-2: the INL & DNL analyser's chart looks (the legend in the chart, Traces ▾'s title, the trace names the charts
+// have no words of their own for) and P5a's trace looks' undo labels, in English. P5b (B-JS): Traces ▾'s rows and the
+// legend popover's words are in inlLooks2.ts with the trace inspector's, V5a's annotations in inlNotes.ts.
 // V6d (B-JS): Norwegian in inlLooksNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
   'inl.trace.band': 'Uncertainty band',
@@ -13,33 +13,7 @@ export const en = {
   'inl.trace.visits': 'Other visits',
   'inl.looks.traces': 'Traces',
   'inl.looks.tracesTitle': 'Traces: show, hide and colour what the chart draws',
-  'inl.looks.none': 'This chart has no traces to show or hide.',
-  'inl.looks.colourOf': 'Colour of {name}',
-  'inl.looks.ownColour': 'Own colour of {name}',
-  'inl.looks.reset': 'Default looks',
-  'inl.looks.legendAuto': 'Legend back in the emptiest corner',
   'inl.looks.more': '+ {n} more in Traces',
-  'inl.looks.help': 'In the chart: a click on a name in the legend hides or shows it, a click on its swatch picks a colour, and the legend can be dragged.',
-  'inl.ann.text': 'text',
-  'inl.ann.arrow': 'arrow',
-  'inl.ann.marker': 'marker',
-  'inl.ann.markerLabel': 'code {code}: {value}',
-  'inl.ann.placeholder': 'Note',
-  'inl.ann.editor': 'Text of the {what}',
-  'inl.ann.editorHint': 'Enter keeps, Esc cancels',
-  'inl.ann.pop': 'Selected {what}',
-  'inl.ann.colour': 'Colour of the {what}',
-  'inl.ann.size': 'Text size',
-  'inl.ann.sizeAuto': 'Default size',
-  'inl.ann.edit': 'Edit text',
-  'inl.ann.delete': 'Delete',
-  'inl.ann.orphans': 'Markers not shown, their code or trace is gone: {n}',
-  'inl.ann.orphansDelete': 'Delete them',
-  'inl.ann.full': 'This chart holds {n} notes, the most it can.',
-  'inl.undo.addNote': 'add {what}',
-  'inl.undo.moveNote': 'move {what}',
-  'inl.undo.editNote': 'edit {what}',
-  'inl.undo.deleteNote': 'delete {what}',
   'inl.undo.traceWidth': 'line width of {name}',
   'inl.undo.traceDash': 'line style of {name}',
   'inl.undo.traceMarker': 'markers of {name}',

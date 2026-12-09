@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
+import '../../lib/ui/i18nRegister/inlNotes';
 import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartPanel } from '../../lib/inl/plot/frame';
