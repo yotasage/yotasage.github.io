@@ -165,3 +165,20 @@ test('frame pacer paints every second frame when following faster than a screen 
   assert.equal(p.frame(250, screen, true, true), true);
   assert.equal(p.frame(250, screen, false), true);
 });
+
+test('rows added at the top (a filter scanning back) keep the rows in sight still; following stays at the end', () => {
+  for (const n of [1000, 1_000_000]) {
+    const base = 2 ** 40;
+    const w = make(n, base);
+    w.scrollToRow(base + Math.floor(n * 0.6), 'start');
+    w.onScroll(Math.round(w.scrollTop));
+    const top = w.topRow, first = w.frame().first;
+    w.sync(base - 4096, base + n);
+    assert.ok(Math.abs(w.topRow - top) < 1e-6, `top at ${n}`);
+    assert.equal(w.frame().first, first);
+    const f = make(n, base);
+    f.sync(base - 4096, base + n);
+    assert.ok(f.following && f.atEnd);
+    assert.equal(f.frame().last, base + n);
+  }
+});

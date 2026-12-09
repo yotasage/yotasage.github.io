@@ -7,7 +7,10 @@
 // (the 'm' flag makes ^ and $ the line's ends). A match that crosses one is checked on its line alone. Patterns with
 // lookaround, which could see past a line's end, are tested line by line. Plain text is a regex of the escaped text
 // (V8 searches a literal with its string search). Results are sorted line-number lists that grow as lines arrive and
-// lose their front as the store drops old lines. Work is done in slices with a deadline and progress.
+// lose their front as the store drops old lines. Work is done in slices with a deadline and progress: a search or a
+// filter scans the lines that arrive first, then the older ones from where it started backwards (the newest by default,
+// where a following view looks), so its scanned lines are one stretch [scannedFrom, scannedTo) and its list grows at
+// both ends (S4d, D135).
 
 import { BLOCK_LINES, type Block, type LineStore } from './store';
 
@@ -56,11 +59,21 @@ export function matchesLine(m: Matcher, text: string): boolean {
 
 // --- sorted line lists -----------------------------------------------------------------------------------------------
 
+/** The page's query lists start their running index here, so entries added in front never take it below 0 (D136). */
+export const ROWS_BASE = 2 ** 40;
+
 /** A growing sorted list of line numbers (Float64, so numbers past 2³² stay exact) with a movable front. */
 export class LineList {
+  /** A running index: entry i is row `dropped + i` of a filtered view. Entries dropped from the front add to it and
+   * entries added in front take from it, so every entry keeps its row (S5b, D136). */
+  dropped: number;
   private a = new Float64Array(1024);
   private h = 0;
   private n = 0;
+
+  constructor(dropped = 0) {
+    this.dropped = dropped;
+  }
 
   get length(): number {
     return this.n - this.h;
@@ -84,6 +97,29 @@ export class LineList {
     this.a[this.n++] = x;
   }
 
+  /** Puts sorted entries, all below the first one, in front. */
+  prepend(src: Float64Array): void {
+    const k = src.length;
+    if (k === 0) return;
+    if (this.h < k) {
+      const live = this.n - this.h;
+      const room = Math.max(k + live, 1024);
+      const b = new Float64Array(room + 2 * live + 1024);
+      b.set(this.a.subarray(this.h, this.n), room);
+      this.a = b;
+      this.h = room;
+      this.n = room + live;
+    }
+    this.h -= k;
+    this.a.set(src, this.h);
+    this.dropped -= k;
+  }
+
+  /** The entries (a view: valid until the list changes). */
+  view(): Float64Array {
+    return this.a.subarray(this.h, this.n);
+  }
+
   /** Index of the first entry ≥ x (length when none). */
   lowerBound(x: number): number {
     let lo = this.h, hi = this.n;
@@ -97,10 +133,15 @@ export class LineList {
 
   /** Drops the entries below `first`. */
   dropBefore(first: number): void {
-    if (this.n > this.h && this.a[this.h] < first) this.h += this.lowerBound(first);
+    if (this.n > this.h && this.a[this.h] < first) {
+      const k = this.lowerBound(first);
+      this.h += k;
+      this.dropped += k;
+    }
   }
 
   clear(): void {
+    this.dropped += this.n - this.h;
     this.h = 0;
     this.n = 0;
   }
@@ -227,62 +268,126 @@ export interface Progress {
 /** One stretch of at most a block, from `n`, ending before `end` and within `budget` lines. */
 const stretchEnd = (n: number, end: number, budget: number): number =>
   Math.min(end, (Math.floor(n / BLOCK_LINES) + 1) * BLOCK_LINES, n + budget);
+/** One stretch of at most a block ending at `n` (exclusive), from `first` on and within `budget` lines. */
+const stretchStart = (n: number, first: number, budget: number): number =>
+  Math.max(first, Math.floor((n - 1) / BLOCK_LINES) * BLOCK_LINES, n - budget);
 
-/** A find over the whole store that keeps up with new lines: call `step` until done, and again as lines arrive. */
-export class Search {
-  readonly matches = new LineList();
-  private next: number;
+/**
+ * A scan that keeps up with new lines (D135): its scanned lines are one stretch [lo, hi), started at `from` (default
+ * the store's end). Each step first scans the lines past `hi` (those that arrived, or below a view's top), then goes
+ * backwards from `lo`, so a following view gets its rows first; `list` stays sorted and grows at both ends.
+ */
+abstract class Scan {
+  protected lo: number;
+  protected hi: number;
+  private readonly tmp = new LineList();
 
-  constructor(readonly store: LineStore, readonly matcher: Matcher) {
-    this.next = store.first;
+  constructor(readonly store: LineStore, from = store.end) {
+    this.lo = this.hi = Math.min(Math.max(from, store.first), store.end);
   }
 
-  /** Every kept line before this has been scanned. */
+  protected abstract get list(): LineList;
+  /** Pushes the listed lines of [a, b) (within one block) to `out` in order. */
+  protected abstract scan(a: number, b: number, out: LineList): void;
+
+  /** The first kept line scanned. */
+  get scannedFrom(): number {
+    return Math.max(this.lo, this.store.first);
+  }
+
+  /** Every kept line from `scannedFrom` up to this has been scanned. */
   get scannedTo(): number {
-    return Math.max(this.next, this.store.first);
+    return Math.max(this.hi, this.store.first);
   }
 
   get done(): boolean {
-    return this.scannedTo >= this.store.end;
+    return this.lo <= this.store.first && this.hi >= this.store.end;
   }
 
-  /** Scans until the deadline (performance.now() ms) or `maxLines` lines, whichever first. */
+  protected clamp(): void {
+    const first = this.store.first;
+    this.list.dropBefore(first);
+    if (this.hi < first) this.hi = first;
+    if (this.lo < first) this.lo = first;
+  }
+
+  /** Scans one stretch below `lo` (at most `budget` lines), puts what it lists in front; returns the count. */
+  protected back(budget: number): number {
+    const a = stretchStart(this.lo, this.store.first, budget), tmp = this.tmp;
+    tmp.clear();
+    this.scan(a, this.lo, tmp);
+    this.list.prepend(tmp.view());
+    this.lo = a;
+    return tmp.length;
+  }
+
+  /** Scans until the deadline (performance.now() ms) or `maxLines` lines, whichever first: new lines, then older. */
   step(deadline = Infinity, maxLines = Infinity): Progress {
-    const store = this.store;
-    this.matches.dropBefore(store.first);
-    if (this.next < store.first) this.next = store.first;
-    let budget = maxLines;
-    while (this.next < store.end && budget > 0) {
-      const to = stretchEnd(this.next, store.end, budget);
-      scanLines(store, this.matcher, this.next, to, this.matches);
-      budget -= to - this.next;
-      this.next = to;
-      if (now() > deadline) break;
+    const store = this.store, list = this.list;
+    this.clamp();
+    let budget = maxLines, late = false;
+    while (this.hi < store.end && budget > 0 && !late) {
+      const to = stretchEnd(this.hi, store.end, budget);
+      this.scan(this.hi, to, list);
+      budget -= to - this.hi;
+      this.hi = to;
+      late = now() > deadline;
+    }
+    while (this.lo > store.first && budget > 0 && !late) {
+      const a = this.lo;
+      this.back(budget);
+      budget -= a - this.lo;
+      late = now() > deadline;
     }
     return this.progress();
   }
 
   progress(): Progress {
     const s = this.store;
-    return { scanned: this.scannedTo - s.first, total: s.size, matches: this.matches.length, done: this.done };
+    return { scanned: this.scannedTo - this.scannedFrom, total: s.size, matches: this.list.length, done: this.done };
+  }
+}
+
+/** A find over the whole store that keeps up with new lines: call `step` until done, and again as lines arrive. */
+export class Search extends Scan {
+  readonly matches = new LineList();
+
+  constructor(store: LineStore, readonly matcher: Matcher, from?: number) {
+    super(store, from);
   }
 
-  /** The matching line nearest to `from` in direction `dir` (−1 if none), scanning what is not scanned yet. */
+  protected get list(): LineList {
+    return this.matches;
+  }
+
+  protected scan(a: number, b: number, out: LineList): void {
+    const blk = this.store.blockOf(a);
+    scanBlock(blk, a - blk.base, b - blk.base, this.matcher, out);
+  }
+
+  /** The matching line nearest to `from` in direction `dir` (−1 if none), scanning what is not scanned yet; going
+   * back past the scanned lines adds what it scans to the search, which would scan them next anyway. */
   nearest(from: number, dir: 1 | -1): number {
-    this.matches.dropBefore(this.store.first);
-    const list = this.matches;
-    const next = this.scannedTo;
+    this.clamp();
+    const store = this.store, m = this.matcher, list = this.matches, lo = this.lo, hi = this.hi;
     if (dir > 0) {
+      if (from < lo) {
+        const r = findNearest(store, m, from, 1, Infinity, lo);
+        if (r.line >= 0) return r.line;
+      }
       const i = list.lowerBound(from);
       if (i < list.length) return list.at(i);
-      return findNearest(this.store, this.matcher, Math.max(from, next), 1).line;
+      return findNearest(store, m, Math.max(from, hi), 1).line;
     }
-    if (from >= next) {
-      const r = findNearest(this.store, this.matcher, from, -1, Infinity, next - 1);
+    if (from < lo) return findNearest(store, m, from, -1).line;
+    if (from >= hi) {
+      const r = findNearest(store, m, from, -1, Infinity, hi - 1);
       if (r.line >= 0) return r.line;
     }
-    const i = list.lowerBound(Math.min(from, next - 1) + 1) - 1;
-    return i >= 0 ? list.at(i) : -1;
+    const i = list.lowerBound(Math.min(from, hi - 1) + 1) - 1;
+    if (i >= 0) return list.at(i);
+    while (this.lo > store.first) if (this.back(Infinity) > 0) return list.at(0);
+    return -1;
   }
 }
 
@@ -296,65 +401,49 @@ export interface Filter {
 
 /** The lines left visible by a set of filters (every 'show' filter matches and no 'hide' filter does), kept up to
  * date like a Search. With no filters every line is visible. */
-export class FilterView {
+export class FilterView extends Scan {
   readonly visible = new LineList();
-  private next: number;
   private readonly lists: LineList[];
+  private readonly ptr: Int32Array;
 
-  constructor(readonly store: LineStore, readonly filters: readonly Filter[]) {
-    this.next = store.first;
+  /** `from`: the line to start at (a view's top line; default the newest, D135). */
+  constructor(store: LineStore, readonly filters: readonly Filter[], from?: number) {
+    super(store, from);
     this.lists = filters.map(() => new LineList());
+    this.ptr = new Int32Array(filters.length);
   }
 
-  get scannedTo(): number {
-    return Math.max(this.next, this.store.first);
-  }
-
-  get done(): boolean {
-    return this.scannedTo >= this.store.end;
+  protected get list(): LineList {
+    return this.visible;
   }
 
   /** Scanned lines that are hidden. */
   get hidden(): number {
-    return this.scannedTo - this.store.first - this.visible.length;
+    return this.scannedTo - this.scannedFrom - this.visible.length;
   }
 
-  step(deadline = Infinity, maxLines = Infinity): Progress {
-    const store = this.store;
-    this.visible.dropBefore(store.first);
-    if (this.next < store.first) this.next = store.first;
-    const fs = this.filters, lists = this.lists, nf = fs.length;
-    const ptr = new Int32Array(nf);
-    let budget = maxLines;
-    while (this.next < store.end && budget > 0) {
-      const a = this.next;
-      const to = stretchEnd(a, store.end, budget);
-      for (let f = 0; f < nf; f++) {
-        lists[f].clear();
-        scanLines(store, fs[f].matcher, a, to, lists[f]);
-        ptr[f] = 0;
-      }
-      for (let n = a; n < to; n++) {
-        let show = true;
-        for (let f = 0; f < nf; f++) {
-          const l = lists[f];
-          let p = ptr[f];
-          while (p < l.length && l.at(p) < n) p++;
-          ptr[f] = p;
-          const hit = p < l.length && l.at(p) === n;
-          if (hit === (fs[f].mode === 'hide')) {
-            show = false;
-            break;
-          }
-        }
-        if (show) this.visible.push(n);
-      }
-      budget -= to - a;
-      this.next = to;
-      if (now() > deadline) break;
+  protected scan(a: number, to: number, out: LineList): void {
+    const store = this.store, fs = this.filters, lists = this.lists, nf = fs.length, ptr = this.ptr;
+    for (let f = 0; f < nf; f++) {
+      lists[f].clear();
+      scanLines(store, fs[f].matcher, a, to, lists[f]);
+      ptr[f] = 0;
     }
-    const s = this.store;
-    return { scanned: this.scannedTo - s.first, total: s.size, matches: this.visible.length, done: this.done };
+    for (let n = a; n < to; n++) {
+      let show = true;
+      for (let f = 0; f < nf; f++) {
+        const l = lists[f];
+        let p = ptr[f];
+        while (p < l.length && l.at(p) < n) p++;
+        ptr[f] = p;
+        const hit = p < l.length && l.at(p) === n;
+        if (hit === (fs[f].mode === 'hide')) {
+          show = false;
+          break;
+        }
+      }
+      if (show) out.push(n);
+    }
   }
 }
 

@@ -197,8 +197,10 @@ export interface QueryUpdate {
   total: number;
   matches: number;
   done: boolean;
-  /** Entries of the list (sorted line numbers) added since the last update. */
+  /** Entries of the list (sorted line numbers) added at its end since the last update. */
   add: Float64Array;
+  /** Entries added in front (sorted, all below the page's first entry; D135, D136). */
+  pre?: Float64Array;
   /** Entries below this line were dropped. */
   first: number;
   /** Set once for a regex that failed to compile. */
@@ -260,7 +262,7 @@ export type Command =
   | { type: 'logger'; req: number; op: 'add'; key: number; spec: LoggerSpec; held?: number }
   | { type: 'logger'; req: number; op: LoggerOp; key: number }
   | { type: 'find'; qid: number; id: string; query: Query }
-  | { type: 'filter'; qid: number; id: string; filters: { query: Query; mode: FilterMode }[] }
+  | { type: 'filter'; qid: number; id: string; filters: { query: Query; mode: FilterMode }[]; from?: number }
   | { type: 'unquery'; qid: number }
   | { type: 'nearest'; req: number; qid: number; from: number; dir: 1 | -1 }
   | { type: 'folder'; req: number; handle: FileSystemDirectoryHandle | null }

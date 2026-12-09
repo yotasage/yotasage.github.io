@@ -7,7 +7,8 @@
 // Custom Highlight API ranges over the spans' text nodes (no DOM changes). The renderer stays behind this class's
 // small surface (`setSource`, `schedule`, `hit`, `resize` by its own observer), so a canvas renderer could replace it.
 
-import type { Matcher } from '../../lib/serial/find';
+import type { LineList, Matcher } from '../../lib/serial/find';
+import { newRuleSpans, type ColorRuleSet } from '../../lib/serial/page/colorRules';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { copyRange, type CopyResult } from '../../lib/serial/view/copy';
 import { buildRows, ROW_CLEAR, ROW_PLACEHOLDER, ROW_TEXT, StyleKeys, type RowContext, type RowModel } from '../../lib/serial/view/rows';
@@ -15,11 +16,14 @@ import { colAtCell, LINE_END, Selection, type SelectMove } from '../../lib/seria
 import { TimeFormatter, type TimeStyle } from '../../lib/serial/view/time';
 import { FramePacer, ViewWindow } from '../../lib/serial/view/window';
 import css from '../../styles/SerialTerminal.module.css';
+import sendCss from '../../styles/SerialSend.module.css';
 
 export interface TermWords {
   cleared: string;
   gap: (ms: number) => string;
   newLines: (n: number) => string;
+  /** S5b: the "N lines hidden" bar above a row a filter left a gap before. */
+  hidden?: (n: number) => string;
 }
 
 export interface TermParts {
@@ -50,6 +54,8 @@ interface RowEl {
   key: string;
   line: number;
   seol: boolean;
+  /** Lines a filter hides just above this row (S5b), as drawn. */
+  hid: number;
 }
 
 interface SrcState {
@@ -61,6 +67,10 @@ interface SrcState {
   ver: number;
   keys: StyleKeys;
   stylesRef: object;
+  /** S5b, D128: a filter's visible lines; rows are then its running index (`rows.dropped + i`), else line numbers. */
+  rows: LineList | null;
+  lineOf: ((row: number) => number) | undefined;
+  seenRows: number;
 }
 
 /** The harness's probe (B-LATENCY): when present, the time from a chunk's arrival to the frame that showed its line. */
@@ -111,6 +121,10 @@ export class TerminalView {
   onFreezeKey: (() => void) | null = null;
   onCopyKey: (() => void) | null = null;
   onSelect: (() => void) | null = null;
+  /** S5b: sees the terminal's keys first ("Type in terminal", Ctrl+B, typing into the send bar); true = handled. */
+  keyHook: ((e: KeyboardEvent) => boolean) | null = null;
+  private rules: ColorRuleSet | null = null;
+  private readonly rspans = newRuleSpans();
 
   constructor(private readonly p: TermParts) {
     const s = p.scroller;
@@ -161,6 +175,7 @@ export class TerminalView {
         st = {
           m, win: new ViewWindow({ rowHeight: this.rowH, viewport: this.p.scroller.clientHeight, overscan: OVERSCAN, dpr: devicePixelRatio || 1 }),
           sel: new Selection(), seenEnd: 0, first: m.first, ver: -1, keys: new StyleKeys(m.styles), stylesRef: m.styles,
+          rows: null, lineOf: undefined, seenRows: 0,
         };
         this.states.set(m.id, st);
       } else {
@@ -209,6 +224,85 @@ export class TerminalView {
     this.invalidate();
   }
 
+  /** Colour rules (S5b, D129): drawn over the rows' own colours; null for none. */
+  setRules(set: ColorRuleSet | null): void {
+    if (set === this.rules) return;
+    this.rules = set;
+    for (const r of this.pool) r.key = '';
+    this.invalidate();
+  }
+
+  /**
+   * A filter's visible lines for the shown source (S5b, D128), or null for every line. The rows become the list's
+   * running index; the line at the top stays at the top unless the view follows.
+   */
+  setRows(list: LineList | null): void {
+    const st = this.src;
+    if (!st || st.rows === list) return;
+    const top = this.topLine(), following = st.win.following, frozen = st.win.frozen;
+    st.rows = list;
+    st.lineOf = list ? (row: number) => (row - list.dropped < list.length ? list.at(row - list.dropped) : st.m.end) : undefined;
+    st.seenRows = list ? list.dropped + list.length : 0;
+    st.win = new ViewWindow({ rowHeight: this.rowH, viewport: this.p.scroller.clientHeight, overscan: OVERSCAN, dpr: devicePixelRatio || 1 });
+    st.win.frozen = frozen;
+    const [lo, hi] = this.bounds(st);
+    st.win.sync(lo, hi);
+    if (!following && top >= 0) {
+      st.win.pause();
+      st.win.scrollToRow(this.rowOf(st, top), 'start');
+    }
+    this.prevFrom = -1;
+    this.invalidate();
+  }
+
+  /** The row range [lo, hi) of a source: its lines, or its filter's list (and the open line in either). */
+  private bounds(st: SrcState): [number, number] {
+    const m = st.m, open = m.partial ? 1 : 0, rl = st.rows;
+    return rl ? [rl.dropped, rl.dropped + rl.length + open] : [m.first, m.end + open];
+  }
+
+  /** The row of a line (with a filter: of the first visible line at or after it). */
+  private rowOf(st: SrcState, line: number): number {
+    const rl = st.rows;
+    return rl ? rl.dropped + rl.lowerBound(line) : line;
+  }
+
+  /** The line at the top of the view (−1 with none). */
+  topLine(): number {
+    const st = this.src;
+    if (!st) return -1;
+    const row = st.win.rowAt(0);
+    return row < 0 ? -1 : st.lineOf ? st.lineOf(row) : row;
+  }
+
+  /** The line at the bottom of the view (−1 with none). */
+  bottomLine(): number {
+    const st = this.src;
+    if (!st) return -1;
+    const row = st.win.rowAt(Math.max(0, st.win.viewport - 1));
+    return row < 0 ? -1 : Math.min(st.lineOf ? st.lineOf(row) : row, st.m.end - 1);
+  }
+
+  /** The selection's focus line, or −1 (Ctrl+B marks it, S5b). */
+  cursorLine(): number {
+    const st = this.src;
+    return !st || st.sel.empty ? -1 : st.sel.fLine;
+  }
+
+  /** Brings a line into sight and stops following (find, bookmarks). */
+  scrollToLine(line: number, align: 'start' | 'center' | 'end' | 'nearest' = 'center'): void {
+    const st = this.src;
+    if (!st) return;
+    st.win.pause();
+    st.win.scrollToRow(this.rowOf(st, line), align);
+    this.invalidate();
+  }
+
+  /** Paints again (a bookmark set, a query's list grown). */
+  refresh(): void {
+    this.invalidate();
+  }
+
   setFrozen(on: boolean): void {
     const st = this.src;
     if (!st) return;
@@ -240,7 +334,7 @@ export class TerminalView {
   selectAll(): void {
     const st = this.src;
     if (!st) return;
-    st.sel.selectAll(st.m);
+    st.sel.selectAll(st.m, st.rows ?? undefined);
     st.win.pause();
     this.invalidate();
     this.onSelect?.();
@@ -262,7 +356,7 @@ export class TerminalView {
   copy(): CopyResult | null {
     const st = this.src;
     if (!st || st.sel.empty) return null;
-    return copyRange(st.m, st.sel, { marks: 'shown', attrs: st.m.styles.attrs, clearText: `--- ${this.words.cleared} ---` });
+    return copyRange(st.m, st.sel, { marks: 'shown', attrs: st.m.styles.attrs, clearText: `--- ${this.words.cleared} ---` }, st.rows ?? undefined);
   }
 
   /** Something changed: paint at the next frame (batches call this). */
@@ -302,10 +396,17 @@ export class TerminalView {
       st.seenEnd = 0;
       st.sel.clear();
     }
-    const added = m.end - st.seenEnd;
+    let added = m.end - st.seenEnd;
     st.seenEnd = m.end;
-    const hi = m.end + (m.partial ? 1 : 0);
-    if (m.first !== win.lo || hi !== win.hi) win.sync(m.first, hi);
+    const [lo, hi] = this.bounds(st);
+    if (st.rows) {
+      // rows are the filter's: what arrived is what it lets through (the list grows by query updates)
+      const n = st.rows.dropped + st.rows.length;
+      added = Math.max(0, n - st.seenRows);
+      st.seenRows = n;
+      if (lo !== win.lo || hi !== win.hi) this.dirty = true;
+    }
+    if (lo !== win.lo || hi !== win.hi) win.sync(lo, hi);
     if (m.first > st.first) {
       st.first = m.first;
       if (st.sel.drop(m.first)) this.dirty = true;
@@ -350,7 +451,7 @@ export class TerminalView {
     if (Math.abs(p.scroller.scrollTop - f.scrollTop) >= 1) p.scroller.scrollTop = f.scrollTop;
 
     const ctx: RowContext = { time: this.fmt, find: this.find, current: this.current, selection: st.sel.empty ? null : st.sel, look: this.look };
-    const n = buildRows(m, f.from, f.to, ctx, this.models);
+    const n = st.lineOf ? buildRows(m, f.from, f.to, ctx, this.models, st.lineOf, win.lo) : buildRows(m, f.from, f.to, ctx, this.models);
     let placeholders = false;
     for (let i = 0; i < n; i++) {
       const md = this.models[i];
@@ -387,6 +488,7 @@ export class TerminalView {
       this.pool[i].key = '';
     }
     this.count = n;
+    this.hiddenBars(st, f.from, n);
     p.rows.style.transform = `translateY(${f.y}px)`;
     this.highlights(st, n);
     this.pillState(f.newRows, f.following);
@@ -447,7 +549,7 @@ export class TerminalView {
     el.append(t, d, x);
     el.className = css.row;
     this.p.rows.appendChild(el);
-    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false };
+    return { el, t, d, x, spans: [], used: 0, starts: [], key: '', line: -1, seol: false, hid: 0 };
   }
 
   private rowClass(tokens: string): string {
@@ -492,13 +594,21 @@ export class TerminalView {
       r.starts[0] = 0;
     } else if (md.kind === ROW_TEXT) {
       const text = md.text;
-      k = md.spans;
+      // Colour rules (D129) split the row's spans; a rule's colour replaces the device's for its target.
+      const set = this.rules, rs = set ? set.apply(text, md, this.rspans) : null;
+      const sp = rs ?? md;
+      k = sp.spans;
       for (let i = 0; i < k; i++) {
-        const id = md.spanStyle[i];
+        const id = sp.spanStyle[i];
         const kk = id === 0 ? null : st.keys.get(id);
-        const inline = kk && (kk.fg || kk.bg) ? `${kk.fg ? `color:${kk.fg};` : ''}${kk.bg ? `background:${kk.bg};` : ''}` : '';
-        this.span(r, i, id === 0 ? '' : this.spanClass(st, id), inline, text.slice(md.spanStart[i], md.spanEnd[i]));
-        r.starts[i] = md.spanStart[i];
+        let fg = kk?.fg ?? '', bg = kk?.bg ?? '';
+        if (rs) {
+          if (rs.fg[i]) fg = set!.colours[rs.fg[i] - 1];
+          if (rs.bg[i]) bg = set!.colours[rs.bg[i] - 1];
+        }
+        const inline = fg || bg ? `${fg ? `color:${fg};` : ''}${bg ? `background:${bg};` : ''}` : '';
+        this.span(r, i, id === 0 ? '' : this.spanClass(st, id), inline, text.slice(sp.spanStart[i], sp.spanEnd[i]));
+        r.starts[i] = sp.spanStart[i];
       }
     }
     for (let i = k; i < r.used; i++) r.spans[i].remove();
@@ -524,6 +634,22 @@ export class TerminalView {
       s.s = style;
     }
     s.textContent = text;
+  }
+
+  /** The "N lines hidden" bars of a filtered view (D128): a hairline with its count above a row after hidden lines. */
+  private hiddenBars(st: SrcState, from: number, n: number): void {
+    const lineOf = st.lineOf, m = st.m;
+    let prev = lineOf ? (from - 1 >= st.win.lo ? lineOf(from - 1) : m.first - 1) : 0;
+    for (let i = 0; i < n; i++) {
+      const r = this.pool[i], line = this.models[i].line;
+      const h = lineOf ? Math.max(0, line - prev - 1) : 0;
+      prev = line;
+      if (h === r.hid) continue;
+      r.hid = h;
+      r.el.classList.toggle(sendCss.hid, h > 0);
+      if (h > 0) r.el.dataset.hid = this.words.hidden ? this.words.hidden(h) : String(h);
+      else delete r.el.dataset.hid;
+    }
   }
 
   /** Selection and find as highlight ranges over the drawn rows' text nodes. */
@@ -607,9 +733,18 @@ export class TerminalView {
     const top = this.p.layer.getBoundingClientRect().top;
     const row = st.win.rowAt(clientY - top);
     if (row < 0) return null;
-    if (row >= m.end) return { line: m.end - 1, col: LINE_END };
-    const line = Math.max(m.first, row);
-    const r = this.prevFrom >= 0 ? this.pool[line - this.prevFrom] : undefined;
+    const rl = st.rows;
+    let line: number;
+    if (rl) {
+      const i = row - rl.dropped;
+      if (rl.length === 0) return null;
+      if (i >= rl.length) return { line: rl.at(rl.length - 1), col: LINE_END };
+      line = rl.at(Math.max(0, i));
+    } else {
+      if (row >= m.end) return { line: m.end - 1, col: LINE_END };
+      line = Math.max(m.first, row);
+    }
+    const r = this.prevFrom >= 0 ? this.pool[row - this.prevFrom] : undefined;
     const left = r && !r.el.hidden && r.line === line ? r.x.getBoundingClientRect().left : this.p.layer.getBoundingClientRect().left;
     const cells = (clientX - left) / this.cw;
     if (cells < 0 || !m.has(line)) return { line, col: 0 };
@@ -699,6 +834,7 @@ export class TerminalView {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
+    if (this.keyHook?.(e)) return;
     const st = this.src;
     if (!st) return;
     const win = st.win, mod = e.ctrlKey || e.metaKey;
@@ -707,9 +843,9 @@ export class TerminalView {
       const move = SHIFT_MOVES[e.key];
       if (move) {
         e.preventDefault();
-        st.sel.key(st.m, move, page);
+        st.sel.key(st.m, move, page, st.rows ?? undefined);
         win.pause();
-        win.scrollToRow(st.sel.fLine, 'nearest');
+        win.scrollToRow(this.rowOf(st, st.sel.fLine), 'nearest');
         this.invalidate();
         this.onSelect?.();
         return;

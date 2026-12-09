@@ -4,6 +4,12 @@
 // validated on its own: a damaged or hand-edited entry gives the default for that field only.
 
 import type { TimeForm } from './view/time';
+import { MACROS_KEY } from './page/macros';
+import { PROFILES_KEY, readProfiles, writeProfiles, type PortProfile } from './profiles';
+import {
+  DEFAULT_SEND, parseSend, readMacroSettings, SEND_KEY, writeMacroSettings,
+  type FilterSettings, type MacroSettings, type RulesSettings, type SendSettings,
+} from './page/readingSettings';
 
 export const VIEW_KEY = 'serial.view';
 
@@ -76,7 +82,43 @@ export function stepFont(size: number, dir: 1 | -1): number {
 /** All settings the hub holds (S5b and S5c add their parts here). */
 export interface Settings {
   view: ViewSettings;
+  /** S5b: the send bar (`serial.send`), colour rules (`serial.colours`), macros (`serial.macros`), view filters (not kept). */
+  send: SendSettings;
+  rules: RulesSettings;
+  macros: MacroSettings;
+  filters: FilterSettings;
+  /** S5a2: the port profiles (`serial.ports`, D57): settings, name, pacing and reopen per kind of device. */
+  ports: PortsSettings;
 }
+
+/** S5a2's part: the checked profile list, newest first (profiles.ts). */
+export interface PortsSettings {
+  list: PortProfile[];
+}
+
+/** The parts' defaults before the page reads its storage (the server render, a fresh hub). */
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  view: DEFAULT_VIEW, send: DEFAULT_SEND, rules: { list: [] }, macros: { sets: {} }, filters: { by: {} },
+  ports: { list: [] },
+});
+
+/** A kept part: its storage key, its checked reader and its written form. */
+export interface PartCodec<K extends SettingsPart> {
+  key: string;
+  read: (raw: string | null) => Settings[K];
+  write: (v: Settings[K]) => string;
+}
+
+export type PartCodecs = { [K in SettingsPart]?: PartCodec<K> };
+
+/** The parts the hub keeps itself (filters are not kept; the page hands in the colour rules' codec, S5b's
+ * page/rulesCodec.ts, so this file never pulls colorRules.ts and the theme swatches outside lib/serial). */
+const KEPT: PartCodecs = {
+  view: { key: VIEW_KEY, read: parseView, write: serializeView },
+  send: { key: SEND_KEY, read: parseSend, write: (v) => JSON.stringify(v) },
+  macros: { key: MACROS_KEY, read: readMacroSettings, write: writeMacroSettings },
+  ports: { key: PROFILES_KEY, read: (raw) => ({ list: readProfiles(raw) }), write: (v) => writeProfiles(v.list) },
+};
 
 export type SettingsPart = keyof Settings;
 
@@ -104,14 +146,22 @@ export class SettingsHub {
   private readonly listeners = new Set<() => void>();
   onCommit: ((c: SettingsCommit) => void) | null = null;
 
-  constructor(private readonly store: Storage | null) {
-    let raw: string | null = null;
-    try {
-      raw = store?.getItem(VIEW_KEY) ?? null;
-    } catch {
-      raw = null;
-    }
-    this.state = { view: parseView(raw) };
+  private readonly kept: PartCodecs;
+
+  constructor(private readonly store: Storage | null, codecs: PartCodecs = {}) {
+    const k = (this.kept = { ...KEPT, ...codecs });
+    const read = (k: string): string | null => {
+      try {
+        return store?.getItem(k) ?? null;
+      } catch {
+        return null;
+      }
+    };
+    this.state = {
+      view: parseView(read(VIEW_KEY)), send: parseSend(read(SEND_KEY)), rules: k.rules ? k.rules.read(read(k.rules.key)) : { list: [] },
+      macros: readMacroSettings(read(MACROS_KEY)), filters: { by: {} },
+      ports: { list: readProfiles(read(PROFILES_KEY)) },
+    };
   }
 
   get = (): Settings => this.state;
@@ -138,9 +188,10 @@ export class SettingsHub {
 
   private apply<K extends SettingsPart>(part: K, value: Settings[K]): void {
     this.state = { ...this.state, [part]: value };
-    if (part === 'view') {
+    const kept = this.kept[part] as PartCodec<K> | undefined;
+    if (kept) {
       try {
-        this.store?.setItem(VIEW_KEY, serializeView(value as ViewSettings));
+        this.store?.setItem(kept.key, kept.write(value));
       } catch {
         // private mode or full: the setting is only not kept
       }

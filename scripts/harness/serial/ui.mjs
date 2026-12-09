@@ -7,10 +7,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { devicesBundle, launchEdge, printSummary, record, ROOT } from './lib.mjs';
 import { session, startSite } from './ui-lib.mjs';
+import { runConnect } from './ui-connect.mjs';
+import { runFind } from './ui-find.mjs';
+import { runRules } from './ui-rules.mjs';
+import { runSend } from './ui-send.mjs';
 import { runStart } from './ui-start.mjs';
 import { runTerminal } from './ui-terminal.mjs';
 
-const AREAS = { start: runStart, terminal: runTerminal };
+const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules };
 const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */

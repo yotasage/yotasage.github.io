@@ -6,7 +6,7 @@
 // holds the loggers with a regex that were running ("restart" pause) and marks the gap in each source's new lines.
 // Spawning the worker and loading the page core are passed in (spawn.ts), so this file loads in Node and the harness.
 
-import { LineList, type FilterMode, type Query } from './find';
+import { LineList, ROWS_BASE, type FilterMode, type Query } from './find';
 import { SourceMirror, ValueTrack } from './mirror';
 import type { LoggerSpec } from './logger/logger';
 import type { Dest } from './logger/journal';
@@ -316,6 +316,7 @@ export class SerialClient {
     if (!q) return;
     const h = q.h;
     if (u.error) h.error = u.error;
+    if (u.pre) h.list.prepend(u.pre);
     h.list.dropBefore(u.first);
     for (let i = 0; i < u.add.length; i++) h.list.push(u.add[i]);
     h.scanned = u.scanned;
@@ -383,7 +384,7 @@ export class SerialClient {
     }
     this.lastRestart = { ms, errors };
     for (const q of this.queries.values()) {
-      q.h.list = new LineList();
+      q.h.list = new LineList(ROWS_BASE);
       q.h.version++;
       this.post(q.cmd);
     }
@@ -550,7 +551,7 @@ export class SerialClient {
 
   private query(source: string, make: (qid: number) => Command): QueryHandle {
     const qid = this.nextQid++;
-    const h: QueryHandle = { qid, source, list: new LineList(), scanned: 0, total: 0, matches: 0, done: false, error: null, version: 0 };
+    const h: QueryHandle = { qid, source, list: new LineList(ROWS_BASE), scanned: 0, total: 0, matches: 0, done: false, error: null, version: 0 };
     const cmd = make(qid);
     this.queries.set(qid, { h, cmd });
     this.post(cmd);
@@ -562,9 +563,10 @@ export class SerialClient {
     return this.query(source, (qid) => ({ type: 'find', qid, id: source, query }));
   }
 
-  /** The lines a filter set shows (S2's FilterView in the worker). */
-  filter(source: string, filters: { query: Query; mode: FilterMode }[]): QueryHandle {
-    return this.query(source, (qid) => ({ type: 'filter', qid, id: source, filters }));
+  /** The lines a filter set shows (S2's FilterView in the worker), scanned from `from` (a paused view's top line;
+   * default the newest, so a following view gets its rows first, D135). */
+  filter(source: string, filters: { query: Query; mode: FilterMode }[], from?: number): QueryHandle {
+    return this.query(source, (qid) => ({ type: 'filter', qid, id: source, filters, from }));
   }
 
   /** Next or previous match from a line (scans what is not scanned yet). */

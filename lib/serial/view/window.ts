@@ -126,8 +126,9 @@ export class ViewWindow {
   /** New row range. Rows dropped at the top keep the rows in sight still; while following the view stays at the end.
    * Returns true when the scroll position changed. */
   sync(lo: number, hi: number): boolean {
-    // Rows dropped at the top: the same rows stay in sight (place() clamps at 0 when the top row itself went).
-    if (lo > this.lo) this.off -= (lo - this.lo) * this.rowHeight;
+    // Rows dropped at the top: the same rows stay in sight (place() clamps at 0 when the top row itself went). Rows added
+    // at the top (a filter scanning back, D136: lo lower, hi not) keep them in sight as well.
+    if (lo > this.lo || (lo < this.lo && hi >= this.hi)) this.off -= (lo - this.lo) * this.rowHeight;
     this.lo = lo;
     this.hi = Math.max(hi, lo);
     return this.place();

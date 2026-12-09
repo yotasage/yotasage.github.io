@@ -81,6 +81,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
       cleared: t('serial.term.cleared'),
       gap: (ms) => (ms === ms && ms > 0 ? t('serial.term.gap', { s: (ms / 1000).toFixed(1) }) : t('serial.term.gapUnknown')),
       newLines: (n) => (n === 1 ? t('serial.term.newLine') : t('serial.term.newLines', { n: n.toLocaleString() })),
+      hidden: (n) => (n === 1 ? t('serialSend.hidden1') : t('serialSend.hiddenN', { n: n.toLocaleString() })),
     });
   }, [t, viewRef]);
   useEffect(() => {

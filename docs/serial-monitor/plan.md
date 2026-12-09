@@ -133,10 +133,11 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S4a | The port layer: settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, device names | **Done** 2026-12-09 ([notes-S4a.md](notes-S4a.md)) |
 | S4b | The worker: real and simulated ports in the worker, the S2/S3 pipeline, batched updates to the page, values, the watchdog, B-RATE | **Done** 2026-12-09 ([notes-S4b.md](notes-S4b.md)) |
 | S4c | Engine additions: repeats in the worker, raw connect commands, the regex trial worker | Done 2026-12-09 |
+| S4d | Filter and find scan the newest lines first | Done 2026-12-09 (notes-S4d.md) |
 | S5a1 | Page: the route, the shell, start screen with the examples, the terminal view (DOM rows, follow, freeze, the new-lines pill, timestamps, marks, gap lines, tabs, text size, lines kept, clear separator, selection and copy), status line with waits, words; `npm run ui` areas start and terminal (S5a split in two) | **Done** 2026-12-09 ([notes-S5a1.md](notes-S5a1.md)) |
 | S5p | Logic for the page steps (send escapes, keys, history, macros, colour rules, tiles, session file, link, undo) | Done 2026-12-09 |
-| S5a2 | Page: the Ports panel and its Inspector section, RX/TX activity lights, 1200-baud confirmation, area connect, screenshots at 390 px | — |
-| S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | — |
+| S5a2 | Page: the Ports panel and its Inspector section, RX/TX activity lights, 1200-baud confirmation, area connect, screenshots at 390 px | **Done** 2026-12-09 ([notes-S5a2.md](notes-S5a2.md)) |
+| S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | **Done** 2026-12-09 ([notes-S5b.md](notes-S5b.md)); the filter's first rows on 1 M lines were made newest-first in S4d |
 | S5c | Page: the terminal's selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo | — |
 | S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | — |
 | S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | — |

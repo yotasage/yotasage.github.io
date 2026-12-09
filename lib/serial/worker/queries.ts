@@ -1,6 +1,6 @@
 // Find and filter in the worker (S4b over S2's find.ts): each query scans its source's store in slices of at most
 // `SLICE_MS` so chunks and batches go on between them, keeps growing as lines arrive, and hands the page what its list
-// gained since the last batch (D63).
+// gained since the last batch (D63): at its end, and in front while it scans back from the newest line (D135, D136).
 
 import { compileQuery, FilterView, Search, type LineList, type Filter, type FilterMode, type Query } from '../find';
 import type { LineStore } from '../store';
@@ -14,13 +14,16 @@ interface Running {
   store: LineStore;
   task: Search | FilterView;
   list: LineList;
-  /** Largest line number handed to the page. */
-  posted: number;
+  /** Smallest and largest line numbers handed to the page (lo > hi: none yet). Every list entry between them has been
+   * handed, as the scanned lines are one stretch that only grows at its ends. */
+  lo: number;
+  hi: number;
   changed: boolean;
   error?: string;
   sentError: boolean;
-  last: { scanned: number; total: number; matches: number; done: boolean };
 }
+
+const copy = (list: LineList, i: number, j: number): Float64Array => list.view().slice(i, j);
 
 export class Queries {
   private readonly runs = new Map<number, Running>();
@@ -34,23 +37,24 @@ export class Queries {
     const c = compileQuery(query);
     if (!c.matcher) return this.failed(qid, source, store, c.error);
     const s = new Search(store, c.matcher);
-    this.add({ qid, source, store, task: s, list: s.matches, posted: -1, changed: true, sentError: false, last: s.progress() });
+    this.add({ qid, source, store, task: s, list: s.matches, lo: Infinity, hi: -Infinity, changed: true, sentError: false });
   }
 
-  filter(qid: number, source: string, store: LineStore, filters: { query: Query; mode: FilterMode }[]): void {
+  /** `from`: where the scan starts (a paused view's top line); default the newest line (D135). */
+  filter(qid: number, source: string, store: LineStore, filters: { query: Query; mode: FilterMode }[], from?: number): void {
     const fs: Filter[] = [];
     for (const f of filters) {
       const c = compileQuery(f.query);
       if (!c.matcher) return this.failed(qid, source, store, c.error);
       fs.push({ matcher: c.matcher, mode: f.mode });
     }
-    const v = new FilterView(store, fs);
-    this.add({ qid, source, store, task: v, list: v.visible, posted: -1, changed: true, sentError: false, last: { scanned: 0, total: store.size, matches: 0, done: false } });
+    const v = new FilterView(store, fs, from);
+    this.add({ qid, source, store, task: v, list: v.visible, lo: Infinity, hi: -Infinity, changed: true, sentError: false });
   }
 
   private failed(qid: number, source: string, store: LineStore, error: string): void {
     const s = new Search(store, compileQuery({ text: '' }).matcher!);
-    this.runs.set(qid, { qid, source, store, task: s, list: s.matches, posted: Infinity, changed: true, error, sentError: false, last: { scanned: 0, total: 0, matches: 0, done: true } });
+    this.runs.set(qid, { qid, source, store, task: s, list: s.matches, lo: Infinity, hi: -Infinity, changed: true, error, sentError: false });
     this.onChange();
   }
 
@@ -102,7 +106,6 @@ export class Queries {
     for (const r of this.runs.values()) {
       if (r.error || r.task.done) continue;
       const p = r.task.step(deadline);
-      r.last = p;
       r.changed = true;
       if (!p.done) more = true;
       if (this.now() > deadline) {
@@ -127,14 +130,19 @@ export class Queries {
       }
       const list = r.list;
       list.dropBefore(r.store.first);
-      const i = list.lowerBound(r.posted + 1);
-      if (!r.changed && i >= list.length) continue;
+      const some = r.lo <= r.hi;
+      const j = some ? list.lowerBound(r.lo) : 0;
+      const i = some ? list.lowerBound(r.hi + 1) : 0;
+      if (!r.changed && j === 0 && i >= list.length) continue;
       r.changed = false;
-      const add = new Float64Array(list.length - i);
-      for (let k = 0; k < add.length; k++) add[k] = list.at(i + k);
-      if (add.length) r.posted = add[add.length - 1];
-      const p = r.task instanceof Search ? r.task.progress() : r.last;
-      (out ??= []).push({ qid: r.qid, scanned: p.scanned, total: r.store.size, matches: list.length, done: r.task.done, add, first: r.store.first });
+      const pre = j > 0 ? copy(list, 0, j) : undefined;
+      const add = copy(list, i, list.length);
+      // the page's list is now this list
+      const n = list.length;
+      r.lo = n ? list.at(0) : Infinity;
+      r.hi = n ? list.at(n - 1) : -Infinity;
+      const p = r.task.progress();
+      (out ??= []).push({ qid: r.qid, scanned: p.scanned, total: r.store.size, matches: list.length, done: r.task.done, add, pre, first: r.store.first });
     }
     return out;
   }

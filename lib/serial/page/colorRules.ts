@@ -9,6 +9,7 @@
 import type { ColourRulePreset } from '../devices';
 import { escapeRegExp } from '../find';
 import { DEFAULT_PALETTES } from '../../ui/swatches';
+import type { ColorRule } from './ruleTypes';
 
 export const COLOURS_KEY = 'serial.colours';
 export const COLOURS_VERSION = 1;
@@ -19,20 +20,7 @@ export const MAX_RULE_MATCHES = 256;
 /** One rule's exec on one line taking longer than this turns it off for the session (`paused`), as D45 does for loggers. */
 export const RULE_STALL_MS = 20;
 
-export interface ColorRule {
-  /** Unique in the list: [A-Za-z0-9_-], 1–32 characters. */
-  id: string;
-  text: string;
-  regex: boolean;
-  caseSensitive: boolean;
-  /** Colour the whole line, or only the matched text. */
-  scope: 'line' | 'match';
-  /** Text colour or background. */
-  target: 'fg' | 'bg';
-  /** `#rrggbb`, lower case (a swatch, or any colour the picker gives). */
-  colour: string;
-  on: boolean;
-}
+export type { ColorRule } from './ruleTypes';
 
 /** Light-set swatches (lib/ui/swatches.ts) the suggestions and the examples' styles use. */
 export const RULE_COLOURS = { red: '#dc2626', amber: '#bb8100', green: '#009e73', blue: '#4794c0', slate: '#64748b' } as const;

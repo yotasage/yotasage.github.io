@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { DeviceId } from '../../lib/serial/devices';
 import { FONT_SIZES, SCROLLBACK, stepFont, type SettingsHub, type ViewSettings } from '../../lib/serial/settings';
 import type { TimeForm } from '../../lib/serial/view/time';
@@ -40,6 +41,8 @@ interface ToolbarProps {
   onFreeze: () => void;
   onCopy: () => void;
   onClear: () => void;
+  /** S5b's group: Find, Filter, Colours, Marks, Undo, Redo (ReadingTools.tsx). */
+  reading?: ReactNode;
 }
 
 /**
@@ -143,6 +146,7 @@ export default function SerialToolbar(p: ToolbarProps) {
             {t('serial.tb.clear')}
           </button>
         </div>
+        {p.reading}
       </div>
     </div>
   );

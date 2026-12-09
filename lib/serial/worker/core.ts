@@ -297,7 +297,7 @@ export class SerialCore {
         this.queries.find(cmd.qid, cmd.id, this.src(cmd.id).store, cmd.query);
         return;
       case 'filter':
-        this.queries.filter(cmd.qid, cmd.id, this.src(cmd.id).store, cmd.filters);
+        this.queries.filter(cmd.qid, cmd.id, this.src(cmd.id).store, cmd.filters, cmd.from);
         return;
       case 'unquery':
         this.queries.remove(cmd.qid);
@@ -673,7 +673,10 @@ export class SerialCore {
       const q = this.queries.updates();
       if (q) {
         b.queries = q;
-        for (const u of q) transfer.push(u.add.buffer);
+        for (const u of q) {
+          transfer.push(u.add.buffer);
+          if (u.pre) transfer.push(u.pre.buffer);
+        }
       }
     }
     if (this.cpuFactor > 1) {

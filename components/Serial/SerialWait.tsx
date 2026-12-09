@@ -13,6 +13,8 @@ const serverSnapshot = () => EMPTY;
 function whatText(t: TFunc, w: Wait): string {
   if (w.what.kind === 'open') return t('serial.wait.open', { name: w.what.name ?? '' });
   if (w.what.kind === 'lines') return t('serial.wait.lines');
+  if (w.what.kind === 'find') return t('serialSend.wait.find');
+  if (w.what.kind === 'filter') return t('serialSend.wait.filter');
   return t('serial.wait.engine');
 }
 

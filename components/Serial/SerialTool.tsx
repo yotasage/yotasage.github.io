@@ -2,12 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { SerialClient } from '../../lib/serial/client';
 import type { DeviceId } from '../../lib/serial/devices';
 import type { SourceMirror } from '../../lib/serial/mirror';
-import type { SerialPortLike } from '../../lib/serial/port';
 import type { PortSettings, SourceOptions } from '../../lib/serial/worker/protocol';
-import { DEFAULT_VIEW, scrollbackBytes, SettingsHub, stepFont, type Settings, type ViewSettings } from '../../lib/serial/settings';
+import { DEFAULT_SETTINGS, scrollbackBytes, SettingsHub, stepFont, type Settings, type ViewSettings } from '../../lib/serial/settings';
+import { portKey } from '../../lib/serial/page/readingSettings';
+import { RULES_CODEC } from '../../lib/serial/page/rulesCodec';
+import { useTheme } from '../../lib/ui/theme';
+import { FilterBar, FindBar } from './FindBar';
+import MacroRow from './MacroRow';
+import ReadingTools from './ReadingTools';
+import SendBar from './SendBar';
+import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
+import PortInspector from './PortInspector';
 import PortsPanel from './PortsPanel';
+import { usePorts } from './usePorts';
 import SerialShell from './SerialShell';
 import SerialStatusLine from './SerialStatusLine';
 import SerialTitleBar from './SerialTitleBar';
@@ -20,14 +29,7 @@ import { useSerialLayout } from './useSerialLayout';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 type DevicesModule = typeof import('../../lib/serial/devices');
-type NamesModule = typeof import('../../lib/serial/usbNames');
-
-interface PageSerial {
-  requestPort(options?: { filters?: { usbVendorId?: number; usbProductId?: number }[] }): Promise<SerialPortLike>;
-}
-
-const SERVER_SETTINGS: Settings = { view: DEFAULT_VIEW };
-const DEFAULT_PORT: PortSettings = { baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' };
+const SERVER_SETTINGS: Settings = DEFAULT_SETTINGS;
 const now = (): number => performance.timeOrigin + performance.now();
 
 /** "115200 8N1" (and "RTS/CTS" with flow control). */
@@ -67,7 +69,7 @@ function frameInterval(): Promise<number> {
  */
 export default function SerialTool() {
   const { t } = useI18n();
-  const [hub] = useState(() => new SettingsHub(typeof window === 'undefined' ? null : safeStorage()));
+  const [hub] = useState(() => new SettingsHub(typeof window === 'undefined' ? null : safeStorage(), { rules: RULES_CODEC }));
   const settings = useSyncExternalStore(hub.subscribe, hub.get, () => SERVER_SETTINGS);
   const view = settings.view;
   const L = useSerialLayout();
@@ -91,6 +93,9 @@ export default function SerialTool() {
   viewSet.current = view;
   const portSeq = useRef(0);
   const msgTimer = useRef(0);
+  const attachPorts = useRef<((c: SerialClient) => void) | null>(null);
+  const rdRef = useRef<Reading | null>(null);
+  const { theme } = useTheme();
 
   useEffect(() => setHasSerial(typeof navigator !== 'undefined' && 'serial' in navigator), []);
 
@@ -108,6 +113,7 @@ export default function SerialTool() {
         .then((mod) => mod.openSerialClient())
         .then((c) => {
           clientRef.current = c;
+          attachPorts.current?.(c);
           setEngine(c.kind);
           c.on('batch', () => viewRef.current?.schedule());
           c.on('state', (id, st) => setStates((s) => (s[id] === st.kind ? s : { ...s, [id]: st.kind })));
@@ -163,6 +169,7 @@ export default function SerialTool() {
       setMirrors((m) => ({ ...m, [id]: c.mirror(id) }));
       const entry = (await devs).DEVICES.find((x) => x.id === d);
       if (entry) setSources((list) => list.map((s) => (s.id === id ? { ...s, settings: settingsText(entry.settings) } : s)));
+      if (entry) rdRef.current?.seedExample(id, entry);
       await c.openSource(id, { kind: 'device', device: d }, sourceOptions(viewSet.current, entry?.deviceTime));
     } catch (e) {
       failed(id, name, e);
@@ -170,36 +177,6 @@ export default function SerialTool() {
       w.end();
     }
   }, [begin, failed, getClient, t]);
-
-  const connectPort = useCallback(() => {
-    const serial = (navigator as Navigator & { serial?: PageSerial }).serial;
-    if (!serial) return;
-    // requestPort must run in the click itself; the client and the names load after.
-    serial.requestPort().then(
-      async (port) => {
-        const ids = port.getInfo();
-        const id = `port-${++portSeq.current}`;
-        // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
-        const names = (await import('../../lib/serial/usbNames')) as NamesModule;
-        const name = names.portLabel(ids, '');
-        begin({ id, name, kind: 'port', usb: { vendorId: ids.usbVendorId, productId: ids.usbProductId }, settings: settingsText(DEFAULT_PORT) });
-        const w = waits.begin({ kind: 'open', name });
-        try {
-          const c = await getClient();
-          setMirrors((m) => ({ ...m, [id]: c.mirror(id) }));
-          await c.openSource(id, { kind: 'port', usbVendorId: ids.usbVendorId, usbProductId: ids.usbProductId, settings: DEFAULT_PORT, dtr: true, rts: true }, sourceOptions(viewSet.current));
-        } catch (e) {
-          failed(id, name, e);
-        } finally {
-          w.end();
-        }
-      },
-      (e: unknown) => {
-        if ((e as { name?: string })?.name === 'NotFoundError') say(t('serial.err.request'));
-        else say(t('serial.err.open', { name: t('serial.tb.port'), message: e instanceof Error ? e.message : String(e) }), 'error');
-      },
-    );
-  }, [begin, failed, getClient, say, t]);
 
   const closeSource = useCallback(async (id: string) => {
     const c = clientRef.current;
@@ -222,6 +199,31 @@ export default function SerialTool() {
     }
     c.removeSource(id);
   }, []);
+
+  // S5a2: real ports, their profiles, the Inspector's actions and the reopen after a reload (usePorts.ts).
+  const ports = usePorts({
+    t,
+    hub,
+    getClient,
+    clientRef,
+    sources,
+    sourcesRef,
+    setSources,
+    setMirrors,
+    begin,
+    failed,
+    say,
+    options: () => sourceOptions(viewSet.current),
+    nextId: () => `port-${++portSeq.current}`,
+    close: (id) => void closeSource(id),
+    openInspector: () => {
+      if (L.mode === 'wide') L.setOpen('right', true);
+    },
+    // D25: the port's macros flagged "send on connect" (S5b) go after every open and reconnect
+    connectFor: (usb) => rdRef.current?.connectFor(portKey({ kind: 'port', usb })) ?? [],
+  });
+  attachPorts.current = ports.attach;
+  const connectPort = ports.connect;
 
   // Settings that the worker applies (D31, D32) go to every open source.
   const applied = useRef({ scrollback: view.scrollback, clearSeparator: view.clearSeparator });
@@ -285,6 +287,9 @@ export default function SerialTool() {
   const restart = useCallback(() => void clientRef.current?.restart(), []);
   const names = useMemo(() => sources.map((s) => (s.kind === 'device' && s.device ? { ...s, name: t(`serial.dev.${s.device}`) } : s)), [sources, t]);
   const named = names.find((s) => s.id === active) ?? null;
+  const rd = useReading({ t, hub, settings, theme, clientRef, viewRef, entry, mirror, active, say });
+  rdRef.current = rd;
+  const isOpen = !!active && states[active] === 'open';
 
   return (
     <SerialShell
@@ -306,11 +311,14 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
+          reading={<ReadingTools rd={rd} />}
         />
       }
-      left={<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />}
+      left={<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />}
       stage={
         <>
+          <FindBar rd={rd} />
+          <FilterBar rd={rd} />
           <Terminal
             t={t}
             sources={names}
@@ -326,6 +334,8 @@ export default function SerialTool() {
             viewRef={viewRef}
             onCopy={onCopy}
           />
+          {entry && <SendBar rd={rd} open={isOpen} />}
+          {entry && <MacroRow rd={rd} open={isOpen} />}
           {startShown && (
             <StartScreen
               t={t}
@@ -337,8 +347,8 @@ export default function SerialTool() {
           )}
         </>
       }
-      right={null}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} />}
+      right={named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} />}
     />
   );
 }

@@ -3,6 +3,7 @@ import type { SourceMirror } from '../../lib/serial/mirror';
 import { TimeFormatter } from '../../lib/serial/view/time';
 import type { TFunc } from '../../lib/ui/i18n';
 import s from '../../styles/Serial.module.css';
+import pp from '../../styles/SerialPorts.module.css';
 import SerialWait from './SerialWait';
 import type { SourceEntry } from './types';
 
@@ -15,6 +16,8 @@ interface StatusProps {
   onRestart: () => void;
   message: { text: string; kind: 'info' | 'error' } | null;
   frozen: boolean;
+  /** S5a2: the port chip opens the Inspector's port section (design.md "One home per control"). */
+  onPort?: () => void;
 }
 
 interface Snap {
@@ -35,7 +38,7 @@ const EOL: Record<string, string> = { '\r\n': 'CRLF', '\n': 'LF', '\r': 'CR', cr
  * running wait, and the engine's state (on the page when no worker could be made; Restart when it stalls, D65). It
  * reads the mirror twice a second, never per batch.
  */
-export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen }: StatusProps) {
+export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort }: StatusProps) {
   const [snap, setSnap] = useState<Snap | null>(null);
   const samples = useRef<{ end: number; at: number }[]>([]);
   useEffect(() => {
@@ -73,12 +76,12 @@ export default function SerialStatusLine({ t, entry, mirror, engine, stalled, on
       <span className={s.statusLeft}>
         {entry && snap ? (
           <>
-            <span className={s.chip} data-testid="serial-status-port">
+            <button type="button" className={`${s.chip} ${pp.chipBtn}`} data-testid="serial-status-port" onClick={onPort} title={t('serial.port.chipTitle')}>
               <span className={s.stateDot} data-state={snap.state} aria-hidden="true" />
               <b>{entry.name}</b>
               <span>{entry.settings}</span>
               <span>{snap.state === 'failed' ? t('serial.state.failed', { message: snap.failed }) : t(`serial.state.${snap.state}`)}</span>
-            </span>
+            </button>
             <span className={s.chip} data-testid="serial-status-lines">{t('serial.status.lines', { n: snap.lines.toLocaleString() })}</span>
             <span className={s.chip} data-testid="serial-status-rate">{t('serial.status.rate', { n: Math.round(snap.rate).toLocaleString() })}</span>
             {eol && <span className={s.chip}>{t('serial.status.lineEnd', { eol })}</span>}

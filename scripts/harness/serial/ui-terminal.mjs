@@ -64,7 +64,8 @@ export async function runTerminal(browser, base, bundle) {
       await page.keyboard.down('Shift');
       await page.mouse.click(box.x + 300, box.y + b.top + b.h / 2);
       await page.keyboard.up('Shift');
-      const hl = await waitFor(page, () => page.evaluate(() => (CSS.highlights?.get('serial-sel')?.size ?? 0)), 2000);
+      // (two rows: wait for both ranges, not the triple click's one)
+      const hl = await waitFor(page, () => page.evaluate(() => ((CSS.highlights?.get('serial-sel')?.size ?? 0) >= 2 ? CSS.highlights.get('serial-sel').size : 0)), 2000);
       await page.keyboard.press('Control+c');
       const clip = await waitFor(page, async () => {
         // Windows' clipboard writes CRLF for every line break.

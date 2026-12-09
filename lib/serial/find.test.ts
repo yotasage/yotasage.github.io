@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { fireHoseLine } from './devices/fireHose';
 import { createRandom } from './devices/random';
 import {
-  compileQuery, FilterView, findNearest, LineList, matchesLine, runSliced, Search, type Filter, type Matcher,
+  compileQuery, FilterView, findNearest, LineList, matchesLine, ROWS_BASE, runSliced, Search, type Filter, type Matcher,
   type Progress, type Query,
 } from './find';
 import { LineSplitter } from './lines';
-import { LineStore } from './store';
+import { BLOCK_LINES, LineStore } from './store';
+import { Queries } from './worker/queries';
 
 const enc = new TextEncoder();
 
@@ -120,7 +121,7 @@ test('find: a growing search matches new lines as they arrive and drops what the
       for (const l of lines.slice(i, i + n)) sp.push(bytesOf(l), i);
       i += n;
       search.step(Infinity, rnd.int(0, 4999));
-      assert.deepEqual(search.matches.toArray(), brute(store, m, store.first, search.scannedTo), JSON.stringify(q));
+      assert.deepEqual(search.matches.toArray(), brute(store, m, search.scannedFrom, search.scannedTo), JSON.stringify(q));
     }
     search.step();
     assert.deepEqual(search.matches.toArray(), brute(store, m));
@@ -143,6 +144,8 @@ test('find: nearest forward and backward, from the list and from unscanned lines
       assert.equal(search.nearest(from, -1), back, `${q.text} ${from} back`);
       assert.equal(findNearest(store, m, from, 1).line, fwd);
       assert.equal(findNearest(store, m, from, -1).line, back);
+      // going back past the scanned lines adds them to the search
+      assert.deepEqual(search.matches.toArray(), brute(store, m, search.scannedFrom, search.scannedTo));
     }
     // A deadline in the past gives up after one block and says where to go on.
     if (all.length === 0) {
@@ -218,4 +221,144 @@ test('find: LineList keeps order, drops its front and grows', () => {
   assert.equal(l.length, 8000);
   assert.equal(l.lowerBound(2 ** 33 + 3001), 1);
   assert.equal(l.at(l.length - 1), 8999 * 3 + 2 ** 33);
+});
+
+test('find: LineList puts entries in front, every entry keeping its row', () => {
+  const l = new LineList(ROWS_BASE);
+  for (let n = 900_000; n < 900_100; n++) l.push(n);
+  const rowOf = (x: number): number => l.dropped + l.lowerBound(x);
+  const r0 = rowOf(900_050);
+  for (let k = 1; k <= 300; k++) {
+    const hi = 900_000 - (k - 1) * 3000;
+    const add = Float64Array.from({ length: 1000 }, (_, i) => hi - 3000 + i * 3);
+    l.prepend(add);
+    assert.equal(rowOf(900_050), r0);
+    if (k % 50 === 0) l.push(900_100 + k);
+  }
+  const a = l.toArray();
+  assert.equal(a.length, 100 + 300_000 + 6);
+  for (let i = 1; i < a.length; i++) assert.ok(a[i] > a[i - 1]);
+  assert.ok(l.dropped > 0);
+  l.dropBefore(900_000);
+  assert.equal(rowOf(900_050), r0);
+  assert.equal(l.at(0), 900_000);
+});
+
+test('find: search and filter scan the newest lines first, then back, as lines arrive and go', () => {
+  const lines = makeLines(11, 60_000);
+  const rnd = createRandom(12);
+  const sets: [Query, Filter['mode']][][] = [[[QUERIES[8], 'show']], [[QUERIES[1], 'show'], [QUERIES[12], 'hide']]];
+  for (const set of sets) {
+    const filters = set.map(([q, mode]) => ({ matcher: compile(q), mode }));
+    const m = filters[0].matcher;
+    const store = new LineStore({ lines: 30_000 });
+    const sp = new LineSplitter(store);
+    let i = 0;
+    for (; i < 20_000; i++) sp.push(bytesOf(lines[i]), i);
+    const search = new Search(store, m);
+    const view = new FilterView(store, filters);
+    const visible = (from: number, to: number): number[] => {
+      const out: number[] = [];
+      for (let n = from; n < to; n++) {
+        const t = store.text(n);
+        if (filters.every((f) => matchesLine(f.matcher, t) === (f.mode === 'show'))) out.push(n);
+      }
+      return out;
+    };
+    // the first stretch is the newest lines
+    view.step(Infinity, 100);
+    search.step(Infinity, 100);
+    assert.equal(view.scannedTo, store.end);
+    assert.equal(view.scannedFrom, store.end - 100);
+    assert.deepEqual(search.matches.toArray(), brute(store, m, store.end - 100, store.end));
+    while (i < lines.length) {
+      const n = 1 + rnd.int(0, 2999);
+      for (const l of lines.slice(i, i + n)) sp.push(bytesOf(l), i);
+      i += n;
+      view.step(Infinity, rnd.int(0, 5999));
+      search.step(Infinity, rnd.int(0, 5999));
+      assert.ok(view.scannedFrom <= view.scannedTo);
+      assert.deepEqual(view.visible.toArray(), visible(view.scannedFrom, view.scannedTo));
+      assert.equal(view.hidden, view.scannedTo - view.scannedFrom - view.visible.length);
+      assert.deepEqual(search.matches.toArray(), brute(store, m, search.scannedFrom, search.scannedTo));
+    }
+    view.step();
+    search.step();
+    assert.ok(view.done && search.done);
+    assert.deepEqual(view.visible.toArray(), visible(store.first, store.end));
+    assert.deepEqual(search.matches.toArray(), brute(store, m));
+  }
+});
+
+test('find: a filter started at the top line of a view lists that line first', () => {
+  const store = makeStore(makeLines(13, 30_000));
+  const filters = [{ matcher: compile(QUERIES[8]), mode: 'show' as const }];
+  const from = 12_345;
+  const view = new FilterView(store, filters, from);
+  view.step(Infinity, 10);
+  assert.equal(view.scannedFrom, from);
+  assert.equal(view.scannedTo, from + 10);
+  view.step();
+  assert.equal(view.scannedFrom, store.first);
+  const want = brute(store, filters[0].matcher);
+  assert.deepEqual(view.visible.toArray(), want);
+});
+
+test('queries: the deltas, applied as the page does in any order of arrival, give the brute-force list', async () => {
+  const lines = makeLines(14, 3 * BLOCK_LINES * 8);
+  const store = new LineStore({ lines: 9 * BLOCK_LINES });
+  const sp = new LineSplitter(store);
+  let i = 0;
+  for (; i < 6 * BLOCK_LINES; i++) sp.push(bytesOf(lines[i]), i);
+  // a clock far behind performance.now(): every slice's deadline has passed, so each step scans one stretch
+  const qs = new Queries(() => {}, () => -1e9);
+  let pres = 0;
+  const m = compile(QUERIES[8]);
+  try {
+    qs.filter(1, 's', store, [{ query: QUERIES[8], mode: 'show' }]);
+    qs.find(2, 's', store, QUERIES[8]);
+    const pages = new Map([[1, new LineList(ROWS_BASE)], [2, new LineList(ROWS_BASE)]]);
+    const rows = new Map<number, number>();
+    const done = new Map<number, boolean>();
+    const rnd = createRandom(15);
+    for (let round = 0; round < 3000; round++) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1));
+      const push = i < lines.length && rnd.next() < 0.5;
+      if (push) {
+        const n = 1 + rnd.int(0, 999);
+        for (const l of lines.slice(i, i + n)) sp.push(bytesOf(l), i);
+        i += n;
+        qs.grew('s');
+      }
+      const us = qs.updates() ?? [];
+      for (const u of us) {
+        const page = pages.get(u.qid)!;
+        done.set(u.qid, u.done);
+        if (u.pre) {
+          pres++;
+          if (page.length) assert.ok(u.pre[u.pre.length - 1] < page.at(0));
+          page.prepend(u.pre);
+        }
+        page.dropBefore(u.first);
+        if (u.add.length && page.length) assert.ok(u.add[0] > page.at(page.length - 1));
+        for (const x of u.add) page.push(x);
+        if (u.qid === 1) {
+          // a line keeps its row while the list grows in front and loses its front
+          for (const [x, row] of rows) if (x >= store.first) assert.equal(page.dropped + page.lowerBound(x), row);
+          if (rnd.next() < 0.2 && page.length) {
+            const x = page.at(rnd.int(0, page.length - 1));
+            rows.set(x, page.dropped + page.lowerBound(x));
+          }
+        }
+        assert.ok(page.dropped >= 0);
+      }
+      // (lines pushed this round reach the page once the slice they kick has run)
+      if (i >= lines.length && !push && us.length === 0 && done.get(1) && done.get(2)) break;
+    }
+    assert.ok(i >= lines.length && done.get(1) && done.get(2));
+    assert.ok(pres >= 4, `${pres} updates in front`);
+    for (const page of pages.values()) assert.deepEqual(page.toArray(), brute(store, m));
+  } finally {
+    qs.dispose();
+  }
 });
