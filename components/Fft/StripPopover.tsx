@@ -37,6 +37,7 @@ import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { figName, limitWords } from './HeadlineStrip';
 import PlSelect from '../Plotter/PlSelect';
 import s from '../../styles/FftStripPop.module.css';
+import type { Words } from '../../lib/fft/resultsWords';
 
 const selectActiveId = (st: FftState) => st.history.present.datasets.activeId;
 
@@ -223,7 +224,7 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
     const units = STRIP_UNITS[fig];
     return (
       <div {...common} role="group" aria-label={t('fft.strip.menu', { name })} data-testid="fft-tile-menu-panel">
-        {takesLimit(fig) && <LimitEditor key={`${tile.unit ?? ''}`} store={store} view={tileView(result, tile, band)} onSet={close} labelled />}
+        {takesLimit(fig) && <LimitEditor key={`${tile.unit ?? ''}`} store={store} view={tileView(result, tile, band, t as Words)} onSet={close} labelled />}
         {units &&
           [undefined, ...units].map((u) => (
             <button
@@ -264,7 +265,7 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
   const preset = presetOf(strip);
   const on = strip.tiles.map((x) => x.fig);
   const off = offeredFigures(strip, band !== null).filter((f) => !on.includes(f));
-  const notNow = (f: StripFigure) => tileView(result, strip.tiles.find((x) => x.fig === f) ?? { fig: f }, band).value === null;
+  const notNow = (f: StripFigure) => tileView(result, strip.tiles.find((x) => x.fig === f) ?? { fig: f }, band, t as Words).value === null;
 
   // Dragging a handle: the row under the pointer is where the tile goes; one entry when it is let go.
   const overAt = (y: number) => {
@@ -338,15 +339,15 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
             type="button"
             className={s.limitToggle}
             aria-expanded={openLimit === f}
-            aria-label={`${t('fft.strip.limitFor', { name })}${tile.limit ? `: ${limitWords(t, tileView(result, tile, band)) || limitText(tile.limit)}` : ''}`}
+            aria-label={`${t('fft.strip.limitFor', { name })}${tile.limit ? `: ${limitWords(t, tileView(result, tile, band, t as Words)) || limitText(tile.limit)}` : ''}`}
             data-testid={`fft-strip-limit-${f}`}
             data-set={tile.limit ? '' : undefined}
             onClick={() => setOpenLimit(openLimit === f ? null : f)}
           >
-            {tile.limit ? limitWords(t, tileView(result, tile, band)) || limitText(tile.limit) : t('fft.strip.limitAdd')}
+            {tile.limit ? limitWords(t, tileView(result, tile, band, t as Words)) || limitText(tile.limit) : t('fft.strip.limitAdd')}
           </button>
         )}
-        {tile && openLimit === f && takesLimit(f) && <LimitEditor key={`${tile.unit ?? ''}`} store={store} view={tileView(result, tile, band)} onSet={() => setOpenLimit(null)} />}
+        {tile && openLimit === f && takesLimit(f) && <LimitEditor key={`${tile.unit ?? ''}`} store={store} view={tileView(result, tile, band, t as Words)} onSet={() => setOpenLimit(null)} />}
       </li>
     );
   };

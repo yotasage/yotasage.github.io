@@ -11,6 +11,7 @@ import type { MetricValue } from '../../lib/fft/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { conventionWords, type Words } from '../../lib/fft/resultsWords';
 import styles from '../../styles/Fft.module.css';
+import '../../lib/ui/i18nRegister/fftTheory';
 
 export interface TheoryPanelProps {
   references: BibEntry[];

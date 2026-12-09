@@ -1,7 +1,8 @@
 // The FFT tool's words: English at once, Norwegian loaded only when Norwegian is chosen (P2, as the plotter's P5).
 // With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md). The figure's English
 // words load with the plot's scene (./fftFigure.ts, U2a-3b), the headline strip's own words with the strip's chunk
-// (components/Fft/HeadlineStrip.tsx, U4d-1).
+// (components/Fft/HeadlineStrip.tsx, U4d-1); U6a-1: the coherent dialog's, the Window tab's, the Compare tab's and the
+// Theory's with their chunks (./fftCoh.ts, ./fftWin.ts, ./fftCompare.ts, ./fftTheory.ts).
 import { en as fftEn } from '../i18n/fft';
 import { en as fftWaitsEn } from '../i18n/fftWaits';
 import { en as fftDataEn } from '../i18n/fftData';
@@ -13,6 +14,7 @@ import { en as fftMarkersEn } from '../i18n/fftMarkers';
 import { en as fftResultsEn } from '../i18n/fftResults';
 import { en as fftChecksEn } from '../i18n/fftChecks';
 import { en as fftStripEn } from '../i18n/fftStrip';
+import { en as fftPlotEn } from '../i18n/fftPlot';
 import type * as FftNb from '../i18n/fftNb';
 import type * as FftWaitsNb from '../i18n/fftWaitsNb';
 import type * as FftDataNb from '../i18n/fftDataNb';
@@ -26,6 +28,11 @@ import type * as FftResultsNb from '../i18n/fftResultsNb';
 import type * as FftChecksNb from '../i18n/fftChecksNb';
 import type * as FftStripNb from '../i18n/fftStripNb';
 import type * as FftStripViewNb from '../i18n/fftStripViewNb';
+import type * as FftCohNb from '../i18n/fftCohNb';
+import type * as FftWinNb from '../i18n/fftWinNb';
+import type * as FftPlotNb from '../i18n/fftPlotNb';
+import type * as FftCompareNb from '../i18n/fftCompareNb';
+import type * as FftTheoryNb from '../i18n/fftTheoryNb';
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 
 registerI18n(fftEn, {});
@@ -39,6 +46,7 @@ registerI18n(fftMarkersEn, {});
 registerI18n(fftResultsEn, {});
 registerI18n(fftChecksEn, {});
 registerI18n(fftStripEn, {});
+registerI18n(fftPlotEn, {});
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.
@@ -67,5 +75,15 @@ registerI18nNbLoader(() =>
     import('../i18n/fftStripNb') as Promise<typeof FftStripNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/fftStripViewNb') as Promise<typeof FftStripViewNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftCohNb') as Promise<typeof FftCohNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftWinNb') as Promise<typeof FftWinNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftPlotNb') as Promise<typeof FftPlotNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftCompareNb') as Promise<typeof FftCompareNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftTheoryNb') as Promise<typeof FftTheoryNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );

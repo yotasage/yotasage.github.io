@@ -157,13 +157,13 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
           <button
             key={p.id}
             type="button"
-            title={p.summary}
+            title={t(`fft.preset.${p.id}.tip`)}
             data-testid={`fft-example-${p.id}`}
             aria-pressed={activePresetId === p.id}
             className={`${s.preset} ${activePresetId === p.id ? s.presetOn : ''}`}
             onClick={() => onLoadPreset(p.id)}
           >
-            {p.label}
+            {t(`fft.preset.${p.id}`)}
           </button>
         ))}
       </div>

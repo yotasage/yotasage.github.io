@@ -122,7 +122,7 @@ export default function ResultsAndChecks({
           <input
             type="text"
             className={`${styles.input} ${styles.inputSmall}`}
-            placeholder="Setup name…"
+            placeholder={t('fft.results.setupName')}
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
           />
@@ -130,7 +130,7 @@ export default function ResultsAndChecks({
             type="button"
             className={`${styles.btn} ${styles.btnSmall}`}
             onClick={() => {
-              onSaveUserPreset(presetName || `${result.datasetName} setup`);
+              onSaveUserPreset(presetName || t('fft.results.setupOf', { name: result.datasetName }));
               setPresetName('');
             }}
           >
@@ -146,7 +146,7 @@ export default function ResultsAndChecks({
                   <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => onLoadUserPreset(p)}>
                     {p.name}
                   </button>
-                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} aria-label={`Delete ${p.name}`} onClick={() => onDeleteUserPreset(p.id)}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} aria-label={t('fft.results.deleteSetup', { name: p.name })} title={t('fft.results.deleteSetup', { name: p.name })} onClick={() => onDeleteUserPreset(p.id)}>
                     ×
                   </button>
                 </span>

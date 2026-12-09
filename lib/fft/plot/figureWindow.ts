@@ -13,6 +13,7 @@ import { generateWindow } from '../../dsp/windows';
 import { DB_DECIMALS, FIGURE_GROUP, fmtBins, fmtDb, fmtInt, fmtSig, windowShortName } from '../format';
 import { RESPONSE_STEPS_PER_BIN, computeWindowFacts, factsPrototype, responseGrid } from '../../dsp/windowFacts';
 import {
+  type FigureKey,
   type FigurePart,
   type FigureWindowCompare,
   type FigureWords,
@@ -32,7 +33,7 @@ export const SHAPE_DOTS_MAX_N = 128;
 const SHAPE_POINTS = 1024;
 
 /** The window's one name (P7). */
-const wn = (kind: string): string => windowShortName(kind, null);
+const wn = (kind: string, words: FigureWords): string => windowShortName(kind, null, (k) => words(k as FigureKey));
 const unitOf = (r: AnalysisResult): string => (r.unit === 'V' || r.unit === 'A' ? r.unit : '');
 
 /** Window length of the result: N, or the Welch segment length L. */
@@ -81,7 +82,7 @@ export function windowShapePart(result: AnalysisResult, words: FigureWords, comp
   const last = Math.max(1, len - 1);
   const traces: ResolvedTrace[] = [
     figureTrace('win-rect', words('fft.fig.rectangular'), arrayAxis(Float64Array.of(0, last)), Float64Array.of(1, 1), { color: SLOT.ink, lineWidth: 1, opacity: 0.4 }),
-    figureTrace('win-shape', words('fft.fig.shape', { window: wn(wm.kind) }), arrayAxis(float64Of(wm.shapeX)), float64Of(wm.shapeY), {
+    figureTrace('win-shape', words('fft.fig.shape', { window: wn(wm.kind, words) }), arrayAxis(float64Of(wm.shapeX)), float64Of(wm.shapeY), {
       color: ROLE.primary,
       lineWidth: 1.6,
       marker: len <= SHAPE_DOTS_MAX_N ? 'circle' : 'none',
@@ -96,7 +97,7 @@ export function windowShapePart(result: AnalysisResult, words: FigureWords, comp
   }
   if (compare) {
     const c = compareWindowData(compare, len);
-    traces.push(figureTrace('win-compare', words('fft.fig.compare', { window: wn(compare.kind) }), arrayAxis(c.shapeX), c.shapeY, { color: ROLE.second, lineWidth: 1.4, lineStyle: 'dashed' }));
+    traces.push(figureTrace('win-compare', words('fft.fig.compare', { window: wn(compare.kind, words) }), arrayAxis(c.shapeX), c.shapeY, { color: ROLE.second, lineWidth: 1.4, lineStyle: 'dashed' }));
     for (const v of c.shapeY) {
       if (v < yMin) yMin = v;
       if (v > yMax) yMax = v;
@@ -110,8 +111,8 @@ export function windowShapePart(result: AnalysisResult, words: FigureWords, comp
   const pad = 0.06 * (yMax - yMin);
   return {
     title: welch
-      ? words('fft.fig.titleShapeWelch', { window: wn(wm.kind), count: welch.count, n: fmtInt(len, FIGURE_GROUP) })
-      : words('fft.fig.titleShape', { window: wn(wm.kind), n: fmtInt(len, FIGURE_GROUP) }),
+      ? words('fft.fig.titleShapeWelch', { window: wn(wm.kind, words), count: welch.count, n: fmtInt(len, FIGURE_GROUP) })
+      : words('fft.fig.titleShape', { window: wn(wm.kind, words), n: fmtInt(len, FIGURE_GROUP) }),
     xLabel: words('fft.fig.xSample'),
     yLabel: words('fft.fig.yShape'),
     xScale: 'linear',
@@ -153,13 +154,13 @@ export function windowResponsePart(result: AnalysisResult, words: FigureWords, c
 
   const resp = wv ? wv.response : { u: new Float64Array(0), db: new Float64Array(0) };
   const traces: ResolvedTrace[] = [
-    figureTrace('win-freq', words('fft.fig.response', { window: wn(wm.kind) }), arrayAxis(resp.u), clampDb(resp.db, floor - 10), { color: ROLE.primary, lineWidth: 1.5 }),
+    figureTrace('win-freq', words('fft.fig.response', { window: wn(wm.kind, words) }), arrayAxis(resp.u), clampDb(resp.db, floor - 10), { color: ROLE.primary, lineWidth: 1.5 }),
   ];
   if (cmp && compare) {
     traces.push(
       figureTrace(
         'win-compare',
-        words('fft.fig.responseCompare', { window: wn(compare.kind), sidelobe: fmtDb(cmp.facts.highestSidelobeDb, DB_DECIMALS.note, '') }),
+        words('fft.fig.responseCompare', { window: wn(compare.kind, words), sidelobe: fmtDb(cmp.facts.highestSidelobeDb, DB_DECIMALS.note, '') }),
         arrayAxis(cmp.response.u),
         clampDb(cmp.response.db, floor - 10),
         { color: ROLE.second, lineWidth: 1.3, lineStyle: 'dashed' },
@@ -190,7 +191,7 @@ export function windowResponsePart(result: AnalysisResult, words: FigureWords, c
   }
   const toneNote = tone ? words('fft.fig.toneAt', { delta: `${tone.delta >= 0 ? '+' : '-'}${fmtSig(Math.abs(tone.delta), 3)}` }) : '';
   return {
-    title: words('fft.fig.titleResponse', { window: wn(wm.kind), enbw: fmtBins(enbw), sidelobe: fmtDb(hsl, DB_DECIMALS.note, ''), tone: toneNote }),
+    title: words('fft.fig.titleResponse', { window: wn(wm.kind, words), enbw: fmtBins(enbw), sidelobe: fmtDb(hsl, DB_DECIMALS.note, ''), tone: toneNote }),
     xLabel: words('fft.fig.xBins'),
     yLabel: words('fft.fig.yResponse'),
     xScale: 'linear',
@@ -246,11 +247,11 @@ export function windowedTimePart(result: AnalysisResult, words: FigureWords): Fi
     traces.push(
       figureTrace('signal-raw', words('fft.fig.asRecorded', { name: result.signalLabel }), arrayAxis(s.rawT), s.rawY, { color: ROLE.primary, lineWidth: 1, opacity: 0.35, unit }),
       figureTrace('signal-windowed', words('fft.fig.windowedSignal'), arrayAxis(s.t), s.xw, { color: ROLE.primary, lineWidth: 1.25, unit }),
-      figureTrace('win-env', words('fft.fig.envelope', { window: wn(wv.kind) }), arrayAxis(ex), ey, { color: ROLE.second, lineWidth: 1.1, lineStyle: 'dashed', unit }),
+      figureTrace('win-env', words('fft.fig.envelope', { window: wn(wv.kind, words) }), arrayAxis(ex), ey, { color: ROLE.second, lineWidth: 1.1, lineStyle: 'dashed', unit }),
     );
     range(s.rawY);
     range([peak, -peak]);
-    title = words('fft.fig.titleWindowed', { name: result.signalLabel, window: wn(wv.kind), n: fmtInt(s.n, FIGURE_GROUP) });
+    title = words('fft.fig.titleWindowed', { name: result.signalLabel, window: wn(wv.kind, words), n: fmtInt(s.n, FIGURE_GROUP) });
     xLim = [s.startT, s.endT > s.startT ? s.endT : s.startT + 1 / Math.max(1e-300, wv.fs)];
   } else {
     const ws = wv.welch!;
@@ -332,7 +333,7 @@ export function windowAtF0Trace(result: AnalysisResult, levelAt: (bin: number) =
     xs[n] = f;
     ys[n++] = Math.max(yFloor - 10, tone.overlayDb[i] + offset);
   }
-  return figureTrace('win-at-f0', words('fft.fig.winAtF0', { window: wn(wv.kind) }), arrayAxis(xs.subarray(0, n)), ys.subarray(0, n), {
+  return figureTrace('win-at-f0', words('fft.fig.winAtF0', { window: wn(wv.kind, words) }), arrayAxis(xs.subarray(0, n)), ys.subarray(0, n), {
     color: ROLE.fundamental,
     lineWidth: 1.2,
     lineStyle: 'dashed',

@@ -6,7 +6,7 @@
 // goes through lib/fft/format.ts. Framework-free: the words come in as `t` (lib/ui/i18n/fftResults*.ts).
 
 import { fmtInt, fmtPct, fmtSi, windowShortName } from './format';
-import type { AnalysisResult, MetricValue } from './types';
+import type { AnalysisResult, MetricPhrase, MetricValue } from './types';
 
 /** The page's words: `useI18n().t` cast to plain keys (as FftTool does for the status summary). */
 export type Words = (key: string, params?: Record<string, string | number>) => string;
@@ -29,7 +29,7 @@ export function conditionsLines(r: AnalysisResult, t: Words): string[] {
       lines.push(t('fft.cond.czt', { f1: fmtSi(r.cztView.f1, 'Hz', 5), f2: fmtSi(r.cztView.f2, 'Hz', 5), p: fmtInt(r.cztView.points) }));
     }
   }
-  const w = windowShortName(c.window, c.kaiserBeta);
+  const w = windowShortName(c.window, c.kaiserBeta, t);
   // The window's ENBW is the dock's Window figures' (U4b-2, D36, P59): the line names the window and who chose it.
   lines.push(t(c.windowReason.id === 'fixed' ? 'fft.cond.window' : 'fft.cond.windowAuto', { w }));
   const [lo, hi] = c.bandHz;
@@ -72,4 +72,39 @@ export function conventionWords(m: Pick<MetricValue, 'id' | 'convention'>, t: Wo
   if ((x = code.match(/^P=(.+)$/))) return t('fft.conv.power', { p: x[1] });
   if ((x = code.match(/^BW=(.+)$/))) return t('fft.conv.bw', { bw: x[1] });
   return '';
+}
+
+/** A metric's row as the page shows it (U6a-1, P41): its label, value, unit and sub-line in the visitor's words. */
+export interface MetricText {
+  label: string;
+  formatted: string;
+  unit: string;
+  sub?: string;
+}
+
+/** `m.words` said in `t`; a part without words is the engine's (symbols, units and numbers read the same). */
+export function metricText(m: MetricValue, t: Words): MetricText {
+  const w = m.words;
+  if (!w) return { label: m.label, formatted: m.formatted, unit: m.unit, sub: m.secondary };
+  const say = (p: MetricPhrase) => t(p.key, p.params);
+  return {
+    label: w.label ? say(w.label) : m.label,
+    formatted: w.formatted ? say(w.formatted) : m.formatted,
+    unit: w.unit ? say(w.unit) : m.unit,
+    sub: w.sub ? w.sub.map(say).join(' · ') : m.secondary,
+  };
+}
+
+/** The engine's names of what a harmonic overlaps or where it is left out (lib/dsp/metrics.ts, metrics/measure.ts). */
+const OVERLAP: Record<string, string> = {
+  'the fundamental': 'fft.table.withFund',
+  'tone 2': 'fft.table.withTone2',
+  'at DC': 'fft.table.atDc',
+  'at Nyquist': 'fft.table.atNyquist',
+};
+
+/** A harmonic's overlap in words ("the fundamental" → "grunntonen"); "DC" and "H3" read the same. */
+export function overlapWords(raw: string, t: Words): string {
+  const key = OVERLAP[raw];
+  return key ? t(key) : raw;
 }

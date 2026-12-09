@@ -100,4 +100,9 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.undo.stripPlot': 'Nøkkeltall: tilbake til plottet',
   'fft.undo.stripRef': 'Nøkkeltall: forskjeller til {name}',
   'fft.undo.stripNoRef': 'Nøkkeltall: ingen forskjeller',
+  // U6a-1: a left-out harmonic's sub-line by what it overlaps or where it falls.
+  'fft.strip.sub.overlapFund': 'På grunntonen, utelatt',
+  'fft.strip.sub.overlapTone2': 'På tone 2, utelatt',
+  'fft.strip.sub.leftAtDc': 'Ved DC, utelatt',
+  'fft.strip.sub.leftAtNyquist': 'Ved Nyquist, utelatt',
 };

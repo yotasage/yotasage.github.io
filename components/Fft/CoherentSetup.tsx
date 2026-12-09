@@ -20,6 +20,7 @@ import { DB_DECIMALS, fmtDb, fmtInt, fmtSi, fmtSig } from '../../lib/fft/format'
 import fft from '../../styles/Fft.module.css';
 import { fftLeftText, useFftWaits, useWaitNow } from './FftWait';
 import styles from '../../styles/FftCoherent.module.css';
+import '../../lib/ui/i18nRegister/fftCoh';
 
 export type CoherentLock = 'm' | 'n' | 'bin' | 'span';
 const LOCKS: CoherentLock[] = ['m', 'n', 'bin', 'span'];

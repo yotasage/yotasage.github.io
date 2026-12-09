@@ -30,6 +30,7 @@ import { pageMarks, useSignal } from './pageMarks';
 import type { PlotHosts } from './plotStageTypes';
 import type { CompareRow } from './useFftAnalysis';
 import s from '../../styles/FftStrip.module.css';
+import type { Words } from '../../lib/fft/resultsWords';
 
 /** The element a tile's home is (the harness compares the tile's value with it). */
 export function homeSelector(h: StripHome): string {
@@ -92,7 +93,7 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
   const band = useSignal(pageMarks(store).band);
   const [pop, setPop] = useState<Pop | null>(null);
   useEffect(() => saveStrip(typeof localStorage === 'undefined' ? null : localStorage, strip), [strip]);
-  const views = useMemo(() => strip.tiles.map((tile) => tileView(result, tile, band)), [strip, result, band]);
+  const views = useMemo(() => strip.tiles.map((tile) => tileView(result, tile, band, t as Words)), [strip, result, band]);
   const preset = presetOf(strip);
   const meter = !!strip.meter;
   // U4d-2b: the reference's row (a reference no longer listed shows nothing) and each tile's difference to it.

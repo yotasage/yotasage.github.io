@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 
 import { parseLayout, serializeLayout, sizeAfterKey, DEFAULT_LAYOUT } from '../plotter/shellLayout';
 import type { AnalysisConditions } from './types';
+import { en as plotEn } from '../ui/i18n/fftPlot';
 import { FFT_DOCK_KEY, FFT_DOCK_TABS, FFT_LAYOUT_KEY, FFT_SHELL, analysisSummary, parseDockTab, serializeDockTab } from './layout';
 import { windowShortName } from './format';
 
-const words = (key: string, p: Record<string, string | number> = {}) => `${key}(${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')})`;
+// The window's name comes from the plot's words (U6a-1, fft.wname.*); every other key is echoed with its values.
+const words = (key: string, p: Record<string, string | number> = {}) =>
+  key.startsWith('fft.wname.') ? (plotEn as Record<string, string>)[key] : `${key}(${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')})`;
 
 describe('FFT shell layout', () => {
   it('has its own key and first visit, the plotter keeps its own', () => {

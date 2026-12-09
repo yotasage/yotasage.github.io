@@ -29,4 +29,6 @@ export const en = {
   'fft.wait.lostRest': 'The other files are still here and are analysed on this page from now on.',
   'fft.wait.openAgain': 'Open again…',
   'fft.wait.dismiss': 'Dismiss',
+  'fft.coh.computing': 'Computing the spectrum…',
+  'fft.coh.computingLeft': 'Computing the spectrum… about {time} left',
 } as const;

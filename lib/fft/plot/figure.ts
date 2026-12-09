@@ -193,8 +193,8 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
       title: isCompare
         ? words('fft.fig.titleCompare', { count: traces.length - (traces[traces.length - 1].config.id === 'win-at-f0' ? 1 : 0) })
         : result.conditions?.estimator === 'welch'
-          ? words('fft.fig.titleSpectrumWelch', { name: result.datasetName, window: windowName(result), count: fmtInt(result.conditions.segments, FIGURE_GROUP), len: fmtInt(result.conditions.transformN, FIGURE_GROUP) })
-          : words('fft.fig.titleSpectrum', { name: result.datasetName, window: windowName(result), n: fmtInt(result.setup.n, FIGURE_GROUP) }),
+          ? words('fft.fig.titleSpectrumWelch', { name: result.datasetName, window: windowName(result, words), count: fmtInt(result.conditions.segments, FIGURE_GROUP), len: fmtInt(result.conditions.transformN, FIGURE_GROUP) })
+          : words('fft.fig.titleSpectrum', { name: result.datasetName, window: windowName(result, words), n: fmtInt(result.setup.n, FIGURE_GROUP) }),
       xLabel: words('fft.fig.xFreq'),
       yLabel: meta.label,
       xScale: view.xScale,

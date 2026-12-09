@@ -126,7 +126,7 @@ const listFit = (page) => page.evaluate(() => {
     twice: ids.filter((id, i) => ids.indexOf(id) !== i),
     allMetrics: metrics.length === rows.length,
     metrics: metrics.length,
-    infos: metrics.filter((r) => r.querySelector('button[aria-label^="Formula and convention for"]')).length,
+    infos: metrics.filter((r) => r.querySelector('button[data-part=info]')).length,
     bad,
     checksAfter: !!document.querySelector('[data-testid=fft-results] ~ [data-testid=fft-checks]'),
     conditions: document.querySelector('[data-testid=fft-conditions]')?.textContent ?? '',

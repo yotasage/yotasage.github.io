@@ -48,7 +48,6 @@ const Y_UNITS: readonly PlOption<YAxisUnit>[] = [
   ['nsd', 'NSD (dBFS/Hz)'],
   ['asd', 'ASD (dB/√Hz)'],
 ];
-const COMPARE: readonly PlOption<string>[] = WINDOW_CATALOGUE.map((w) => [w.id, w.label] as const);
 
 export default function PlotToolbar(p: PlotToolbarProps) {
   const { t } = useI18n();
@@ -162,7 +161,7 @@ export default function PlotToolbar(p: PlotToolbarProps) {
             <PlSelect<string>
               className={r.compact}
               value={p.windowCompare ?? ''}
-              options={[['', t('fft.plot.compareNone')], ...COMPARE]}
+              options={[['', t('fft.plot.compareNone')], ...WINDOW_CATALOGUE.map((w) => [w.id, t(`fft.wname.${w.id}`)] as const)]}
               onChange={(v) => p.onChangeWindowCompare((v || null) as ResolvedWindowKind | null)}
               ariaLabel={t('fft.plot.compareWith')}
               testId="fft-win-compare"

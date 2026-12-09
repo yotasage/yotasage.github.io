@@ -100,4 +100,9 @@ export const en = {
   'fft.undo.stripPlot': 'Headline strip: back to the plot',
   'fft.undo.stripRef': 'Headline strip: differences to {name}',
   'fft.undo.stripNoRef': 'Headline strip: no differences',
+  // U6a-1: a left-out harmonic's sub-line by what it overlaps or where it falls.
+  'fft.strip.sub.overlapFund': 'On the fundamental, left out',
+  'fft.strip.sub.overlapTone2': 'On tone 2, left out',
+  'fft.strip.sub.leftAtDc': 'At DC, left out',
+  'fft.strip.sub.leftAtNyquist': 'At Nyquist, left out',
 };

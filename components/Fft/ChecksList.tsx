@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type { TranslationKey } from '../../lib/ui/translations';
 import { useI18n } from '../../lib/ui/i18n';
-import { fmtParams, windowShortName } from '../../lib/fft/format';
+import { fmtParams, windowShortName, type NameWords } from '../../lib/fft/format';
 import { checkFix, type CheckFix } from '../../lib/fft/checkFixes';
 import { whatLabel } from '../../lib/fft/state/history';
 import { selectActiveDataset } from '../../lib/fft/state/store';
@@ -18,9 +18,9 @@ import r from '../../styles/FftPanels.module.css';
 
 /** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7). Also the
  * Compare tab's Checks column (U5b-2, BL307). */
-export function checkWords(params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
+export function checkWords(params: Record<string, string | number> | undefined, words?: NameWords): Record<string, string | number> | undefined {
   const p = fmtParams(params);
-  return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null) } : p;
+  return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null, words) } : p;
 }
 
 export interface ChecksListProps {
@@ -79,7 +79,7 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
               <div key={`${chk.id}-${idx}`} className={`${styles.checkItem} ${cls}`} data-testid="fft-check" data-check={chk.id} data-level={chk.level}>
                 <span className={`${styles.checkLevel} ${levelCls}`}>{t(`fft.checks.level.${chk.level}`)}</span>
                 <div className={styles.checkBody}>
-                  <span>{t(`fft.checks.${chk.id}` as TranslationKey, checkWords(chk.params))}</span>
+                  <span>{t(`fft.checks.${chk.id}` as TranslationKey, checkWords(chk.params, t))}</span>
                   {f ? (
                     <button
                       type="button"

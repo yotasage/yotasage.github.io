@@ -97,4 +97,9 @@ export const en = {
   'fft.link.part.cursors': 'cursors',
   'fft.link.part.name': 'the full file name',
   'fft.link.part.view': 'the zoom',
+  // U6a-1: chosen values in an undo label (components/Fft/fftStore.tsx VALUE_WORDS).
+  'fft.undo.v.none': 'none',
+  'fft.undo.v.mean': 'mean',
+  'fft.undo.v.linear': 'linear',
+  'fft.undo.v.log': 'log',
 } as const;

@@ -5,9 +5,13 @@ import assert from 'node:assert/strict';
 
 import { createDefaultSetup, runAnalysis } from './metrics/analyze';
 import type { AnalysisResult, Conventions, Setup } from './types';
-import { conditionsLines, conventionWords, type Words } from './resultsWords';
+import { conditionsLines, conventionWords, metricText, overlapWords, type Words } from './resultsWords';
+import { windowLabel, windowShortName } from './format';
+import { WINDOW_CATALOGUE } from '../dsp/windows';
 import { en } from '../ui/i18n/fftResults';
 import { nb } from '../ui/i18n/fftResultsNb';
+import { en as plotEn } from '../ui/i18n/fftPlot';
+import { nb as plotNb } from '../ui/i18n/fftPlotNb';
 
 const FS = 1e6;
 const words = (dict: Record<string, string>): Words => (key, params) => {
@@ -15,8 +19,8 @@ const words = (dict: Record<string, string>): Words => (key, params) => {
   assert.ok(w !== undefined, `no words for ${key}`);
   return w.replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? `{${k}}`));
 };
-const tEn = words(en);
-const tNb = words(nb);
+const tEn = words({ ...en, ...plotEn });
+const tNb = words({ ...nb, ...plotNb });
 
 /** The page's developer codes as the numbers area finds them (scripts/harness/fft/ui-numbers.mjs DEV_CODES). */
 const DEV = /\b[a-z][a-z0-9]*(?:-[a-z0-9]+)*:[^\s/]|\.\.H\d|\bH2\.\.Hn\b|\b(?:excl|incl)-|\bfs-corr\b|\bnon-harm\b|\bfolded-bins\b|log-of-mean-power|all-noise-as-jitter|-SNDR\b/;
@@ -104,5 +108,44 @@ describe('conditionsLines (P17)', () => {
     for (const [name, r] of CASES) {
       for (const t of [tEn, tNb]) for (const l of conditionsLines(r, t)) assert.ok(!DEV.test(l) && !/\{\w+\}/.test(l) && !/ENBW/.test(l), `${name}: "${l}"`);
     }
+  });
+});
+
+describe('metricText, overlapWords and the window names (U6a-1, P41)', () => {
+  const bothEn = words({ ...en, ...plotEn });
+  const bothNb = words({ ...nb, ...plotNb });
+  it("says every metric in English exactly as the engine's text (the exports keep it) and in Norwegian with every place filled", () => {
+    let worded = 0;
+    for (const [name, r] of CASES) {
+      for (const m of r.metrics) {
+        const x = metricText(m, tEn);
+        assert.deepEqual(x, { label: m.label, formatted: m.formatted, unit: m.unit, sub: m.secondary }, `${name}: ${m.id} reads otherwise in English`);
+        const y = metricText(m, tNb);
+        for (const v of Object.values(y)) assert.ok(v === undefined || !/\{\w+\}/.test(v), `${name}: ${m.id} NB "${v}" has an unfilled place`);
+        if (m.words?.label) {
+          worded++;
+          assert.notEqual(y.label, x.label, `${name}: ${m.id} has the same label in Norwegian`);
+        }
+      }
+    }
+    assert.ok(worded >= 30, `only ${worded} worded labels`);
+  });
+
+  it('words a harmonic\'s overlap and keeps the names that read the same', () => {
+    assert.equal(overlapWords('the fundamental', tNb), 'grunntonen');
+    assert.equal(overlapWords('at Nyquist', tNb), 'ved Nyquist');
+    assert.equal(overlapWords('at DC', tEn), 'at DC');
+    assert.equal(overlapWords('H3', tNb), 'H3');
+  });
+
+  it("names every window of the catalogue in English as the catalogue does and in Norwegian", () => {
+    for (const w of WINDOW_CATALOGUE) {
+      assert.equal(windowLabel(w.id, bothEn), w.label);
+      assert.ok(windowLabel(w.id, bothNb).length > 0);
+      assert.equal(windowShortName(w.id, null, bothEn), windowShortName(w.id, null));
+    }
+    assert.equal(windowShortName('rectangular', null, bothNb), 'Rektangulært');
+    assert.equal(windowShortName('flattop', null, bothNb), 'Flattopp');
+    assert.equal(windowShortName('kaiser', 14, bothNb), 'Kaiser β 14');
   });
 });

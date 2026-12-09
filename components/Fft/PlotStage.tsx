@@ -160,7 +160,7 @@ export default function PlotStage(props: PlotStageProps) {
 
   return (
     <>
-      <section className={`${styles.card} ${hosts ? styles.stageCard : ''}`} aria-label="Plot stage">
+      <section className={`${styles.card} ${hosts ? styles.stageCard : ''}`} aria-label={t('fft.plot.stage')} data-testid="fft-plot-stage">
         {into(hosts?.toolbar, <PlotToolbar
           {...props}
           onTab={onTab}

@@ -57,7 +57,7 @@ export function analysisSummary(c: AnalysisConditions, tone: { isCoherent: boole
   const parts: string[] = [];
   if (c.estimator === 'welch') parts.push('Welch', `${fmtInt(c.segments)} × ${fmtInt(c.transformN)}`);
   else parts.push(c.estimator === 'czt' ? 'CZT' : 'DFT', `N ${fmtInt(c.transformN)}`);
-  parts.push(windowShortName(c.window, c.kaiserBeta));
+  parts.push(windowShortName(c.window, c.kaiserBeta, t));
   if (Number.isFinite(tone.cycles) && tone.cycles > 0) {
     parts.push(t(tone.isCoherent ? 'fft.shell.coherent' : 'fft.shell.nonCoherent'));
   }

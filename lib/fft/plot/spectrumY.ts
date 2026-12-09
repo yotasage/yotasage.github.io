@@ -3,7 +3,7 @@
 // always noise-calibrated, the zoom FFT (CZT) in every unit. The words are the `fft.plot.y*` keys of
 // lib/ui/i18n/fft.ts; without a translator the English ones are used. Framework-free.
 
-import { en } from '../../ui/i18n/fft';
+import { en } from '../../ui/i18n/fftPlot';
 import type { AnalysisResult, SpectrumScale, YAxisUnit } from '../types';
 import { fmtBins, windowShortName } from '../format';
 
@@ -22,10 +22,10 @@ export interface SpectrumY {
 }
 
 /** The window as every title and label names it (P7): "Kaiser β 19.1", "4-term Blackman–Harris". */
-export function windowName(result: AnalysisResult): string {
+export function windowName(result: AnalysisResult, words?: AxisWords): string {
   const kind = result.resolvedWindow;
   const beta = result.conditions?.kaiserBeta ?? (kind === 'kaiser' ? result.setup.windowParams?.kaiserBeta : null);
-  return windowShortName(kind, kind === 'kaiser' && typeof beta === 'number' ? beta : null);
+  return windowShortName(kind, kind === 'kaiser' && typeof beta === 'number' ? beta : null, words && ((k) => words(k as keyof typeof en, {})));
 }
 
 function minus(a: Float64Array, d: number): Float64Array {
@@ -63,7 +63,7 @@ export function spectrumYMeta(result: AnalysisResult, yUnit: YAxisUnit, scale: S
           : (sp.pfs !== null ? 'dBFS' : re1);
     label = noise
       ? words('fft.plot.yBin', { unit, enbw: fmtBins(sp.enbwBins ?? 1) })
-      : words('fft.plot.yTone', { unit, window: windowName(result) });
+      : words('fft.plot.yTone', { unit, window: windowName(result, words) });
     if (yUnit === 'dBm') unit = 'dBm';
   }
   if (czt) label = words('fft.plot.yCzt', { label });

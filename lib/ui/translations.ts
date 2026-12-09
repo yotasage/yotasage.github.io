@@ -59,6 +59,16 @@ import { en as fftStripEn } from './i18n/fftStrip';
 import { nb as fftStripNb } from './i18n/fftStripNb';
 import { en as fftStripViewEn } from './i18n/fftStripView';
 import { nb as fftStripViewNb } from './i18n/fftStripViewNb';
+import { en as fftCohEn } from './i18n/fftCoh';
+import { nb as fftCohNb } from './i18n/fftCohNb';
+import { en as fftWinEn } from './i18n/fftWin';
+import { nb as fftWinNb } from './i18n/fftWinNb';
+import { en as fftPlotEn } from './i18n/fftPlot';
+import { nb as fftPlotNb } from './i18n/fftPlotNb';
+import { en as fftCompareEn } from './i18n/fftCompare';
+import { nb as fftCompareNb } from './i18n/fftCompareNb';
+import { en as fftTheoryEn } from './i18n/fftTheory';
+import { nb as fftTheoryNb } from './i18n/fftTheoryNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -175,6 +185,11 @@ export const en = {
   ...fftStripEn,
   ...fftStripViewEn,
   ...fftSetupEn,
+  ...fftCohEn,
+  ...fftWinEn,
+  ...fftPlotEn,
+  ...fftCompareEn,
+  ...fftTheoryEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -301,6 +316,11 @@ export const nb: Record<TranslationKey, string> = {
   ...fftStripNb,
   ...fftStripViewNb,
   ...fftSetupNb,
+  ...fftCohNb,
+  ...fftWinNb,
+  ...fftPlotNb,
+  ...fftCompareNb,
+  ...fftTheoryNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

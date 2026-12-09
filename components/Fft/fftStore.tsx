@@ -53,6 +53,18 @@ function fieldText(field: string, t: TFunc): string {
 /** The setup's fields in hertz. */
 const HZ_FIELDS = new Set(['fs', 'cztF1', 'cztF2', 'f0Hint', 'resampleFs']);
 
+/** U6a-1 (P41): a chosen value of these fields in words, by its key ("Plot tab: Harmonics → Window"). */
+const VALUE_WORDS: Record<string, Record<string, string>> = {
+  tab: { spectrum: 'fft.plot.tabSpectrum', time: 'fft.plot.tabTime', harmonics: 'fft.plot.tabHarmonics', window: 'fft.plot.tabWindow', intnoise: 'fft.plot.tabIntNoise' },
+  estimator: { dft: 'fft.setup.estDft', welch: 'fft.setup.estWelch', czt: 'fft.setup.estCzt' },
+  resampleMethod: { linear: 'fft.setup.resampleLinear', cubic: 'fft.setup.resampleCubic' },
+  welchDetrend: { none: 'fft.undo.v.none', mean: 'fft.undo.v.mean', linear: 'fft.undo.v.linear' },
+  windowView: { shape: 'fft.plot.winShape', response: 'fft.plot.winResponse' },
+  scale: { tone: 'fft.plot.scaleTone', noise: 'fft.plot.scaleNoise' },
+  xScale: { linear: 'fft.undo.v.linear', log: 'fft.undo.v.log' },
+  theme: { auto: 'fft.plot.themeAuto', 'mpl-default': 'fft.plot.themeDefault', 'mpl-grid': 'fft.plot.themeGrid', 'mpl-dark': 'fft.plot.themeDark' },
+};
+
 /** A value in a label: windows by their catalogue name ("kaiser β 14" → "Kaiser β 14"), on and off worded. */
 function valueText(field: string, v: string | number | undefined, t: TFunc): string {
   if (v === undefined) return '—';
@@ -60,10 +72,13 @@ function valueText(field: string, v: string | number | undefined, t: TFunc): str
   if (v === 'off') return t('fft.undo.off');
   if ((field === 'window' || field === 'windowCompare') && typeof v === 'string') {
     const [kind, ...rest] = v.split(' ');
-    if (kind === 'auto') return 'Auto';
+    if (kind === 'auto') return t('fft.wname.auto');
     // The window's one name (P7); "kaiser β 14" reads "Kaiser β 14".
-    return [windowShortName(kind, null), ...rest].join(' ');
+    return [windowShortName(kind, null, t), ...rest].join(' ');
   }
+  const key = typeof v === 'string' ? VALUE_WORDS[field]?.[v] : undefined;
+  if (key) return t(key);
+  if (field === 'yUnit' && (v === 'nsd' || v === 'asd')) return v.toUpperCase();
   // U4c-1 (P2): a frequency in hertz with its prefix ("fs: 50 MHz → 125 MHz", ux.md §2).
   if (typeof v === 'number' && HZ_FIELDS.has(field)) return fmtSi(v, 'Hz', 7);
   return typeof v === 'number' ? fmtNumber(v) : v;

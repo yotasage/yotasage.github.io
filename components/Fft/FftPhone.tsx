@@ -130,13 +130,13 @@ export function SheetHead({ id, title, sheets }: { id: SheetId; title: string; s
     if (next === 'closed') sheets.close(id);
     else if (next !== sheets.size) sheets.setSize(next);
   };
-  const sizeLabel = full ? t('plotter.sheet.half') : t('plotter.sheet.full');
+  const sizeLabel = full ? t('fft.sheet.half') : t('fft.sheet.full');
 
   return (
     <div
       className={shell.sheetHead}
       data-testid={`fft-sheet-head-${id}`}
-      title={t('plotter.sheet.handle')}
+      title={t('fft.sheet.handle')}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={(e) => onEnd(e, false)}
@@ -147,7 +147,7 @@ export function SheetHead({ id, title, sheets }: { id: SheetId; title: string; s
       <button type="button" className={shell.sheetBtn} aria-label={sizeLabel} title={sizeLabel} data-testid={`fft-sheet-size-${id}`} onClick={() => sheets.setSize(full ? 'half' : 'full')}>
         {full ? <IconMinimize /> : <IconMaximize />}
       </button>
-      <button type="button" className={shell.sheetBtn} aria-label={t('plotter.sheet.close')} title={t('plotter.sheet.close')} data-testid={`fft-sheet-close-${id}`} onClick={() => sheets.close(id)}>
+      <button type="button" className={shell.sheetBtn} aria-label={t('fft.sheet.close')} title={t('fft.sheet.close')} data-testid={`fft-sheet-close-${id}`} onClick={() => sheets.close(id)}>
         <IconX />
       </button>
     </div>
@@ -163,7 +163,7 @@ export function PhoneNav({ sheets }: { sheets: FftSheets }) {
     { id: 'dock', label: t('fft.sheet.dock'), icon: <IconDockUp /> },
   ];
   return (
-    <nav className={shell.phoneNav} aria-label={t('plotter.sheet.nav')} data-testid={NAV}>
+    <nav className={shell.phoneNav} aria-label={t('fft.sheet.nav')} data-testid={NAV}>
       {items.map((it) => (
         <button
           key={it.id}

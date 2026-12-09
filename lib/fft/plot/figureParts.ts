@@ -3,7 +3,7 @@
 // the same slot of the Dark or High Contrast set (traceStyle.ts `shownColor`), so the figure follows the site theme
 // with `theme: 'auto'` (P11). Framework-free.
 
-import { en as fftEn } from '../../ui/i18n/fft';
+import { en as fftEn } from '../../ui/i18n/fftPlot';
 import { en as figEn } from '../../ui/i18n/fftFigure';
 import type { AnalysisResult, PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, WindowParams, YAxisUnit } from '../types';
 import type { LineStyle, MarkerShape, PlotMarker, PlotMode, PlotThemeChoice, RefLineItem, ResolvedTrace, ShadedSpanItem, TickFormatMode, TraceConfig } from '../../plotter/types';

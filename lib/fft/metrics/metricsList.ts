@@ -5,6 +5,7 @@ import type {
   Conventions,
   HarmonicInfo,
   InterleaveSpur,
+  MetricPhrase,
   MetricValue,
   NoiseAccount,
   Setup,
@@ -14,6 +15,9 @@ import type {
   ToneInfo,
 } from '../types';
 import { DB_DECIMALS, fmtCycles, fmtDb as dbText, fmtInt, fmtPct, fmtSi, fmtSig } from '../format';
+
+/** A words key of the metric list (`fft.m.<key>`, lib/ui/i18n/fftResults.ts) with its values (U6a-1). */
+const W = (key: string, params?: Record<string, string>): MetricPhrase => ({ key: `fft.m.${key}`, params });
 
 export interface MetricsListInput {
   unit: SignalUnit;
@@ -79,6 +83,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       id: 'M-FUND',
       group: 'fundamental',
       label: 'Fundamental (f₀)',
+      words: { label: W('fund') },
       value: p.tone.refinedFreqHz,
       formatted: fmtSi(p.tone.refinedFreqHz, 'Hz', 5),
       unit: '',
@@ -100,6 +105,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       value: p.tone.cycles,
       formatted: fmtCycles(p.tone.cycles, p.tone.isCoherent),
       unit: p.tone.isCoherent ? 'coherent' : 'non-coherent',
+      words: { label: W('cycles'), unit: W(p.tone.isCoherent ? 'coherent' : 'nonCoherent') },
       convention: 'coherence:leakage',
       formulaTex: 'M = \\frac{f_0 N}{f_s},\\quad \\gcd(M, N) = 1',
       description:
@@ -123,6 +129,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
         p.setup.bits !== null
           ? `Ideal ${p.setup.bits}-bit: ${dbText(6.0206 * p.setup.bits + 1.7609)}`
           : undefined,
+      words: p.setup.bits !== null ? { sub: [W('ideal', { bits: String(p.setup.bits), db: dbText(6.0206 * p.setup.bits + 1.7609) })] } : undefined,
     },
     {
       id: 'M-ENOB',
@@ -146,6 +153,15 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
           : p.fsCorrectionDb !== 0
             ? `FS corr: ${p.fsCorrectionDb >= 0 ? '+' : ''}${dbText(p.fsCorrectionDb)}`
             : undefined,
+      words: {
+        unit: W('bits'),
+        sub:
+          p.setup.bits !== null
+            ? [W('deficit', { d: dbText(p.setup.bits - p.enob, DB_DECIMALS.level, '') })]
+            : p.fsCorrectionDb !== 0
+              ? [W('fsCorr', { db: `${p.fsCorrectionDb >= 0 ? '+' : ''}${dbText(p.fsCorrectionDb)}` })]
+              : undefined,
+      },
     },
     {
       id: 'M-SNR',
@@ -153,6 +169,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       label: 'SNR',
       value: p.snrDb,
       formatted: p.noise.snrCapped ? '> 250 (no noise in the record)' : fmtDb(p.snrDb),
+      words: p.noise.snrCapped ? { formatted: W('snrCapped') } : undefined,
       unit: 'dB',
       convention: p.conv.snrExcludesHarmonics
         ? `snr:excl-H2..H${p.harmonicsCount}`
@@ -198,6 +215,7 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
         'Total Harmonic Distortion summed across folded harmonics H2 through Hn inside the active band.',
       referenceKey: 'IEEE1241',
       secondary: `${fmtPct(p.thdPercent)}${p.noise.thdIncludesNoise ? ' · includes noise' : ''}`,
+      words: p.noise.thdIncludesNoise ? { sub: [W('plain', { text: fmtPct(p.thdPercent) }), W('inclNoise')] } : undefined,
     },
     {
       id: 'M-HD2',
@@ -222,6 +240,7 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
       label: 'SFDR',
       value: p.sfdrDbc,
       formatted: p.noise.sfdrBound ? `> ${fmtDb(p.sfdrDbc)} (no spur above the noise)` : fmtDb(p.sfdrDbc),
+      words: p.noise.sfdrBound ? { formatted: W('sfdrBound', { db: fmtDb(p.sfdrDbc) }) } : undefined,
       unit: 'dBc',
       convention: p.worstSpur?.isHarmonic ? `worst:${p.worstSpur.label}` : 'worst:non-harm',
       formulaTex:
@@ -240,6 +259,7 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
       id: 'M-SFDR-NH',
       group: 'spurs',
       label: 'Worst non-harmonic spur',
+      words: { label: W('sfdrNh') },
       value: p.worstNonHarmonicSpur ? -p.worstNonHarmonicSpur.dbc : null,
       formatted: p.worstNonHarmonicSpur ? fmtDb(-p.worstNonHarmonicSpur.dbc) : '—',
       unit: 'dBc',
@@ -263,6 +283,7 @@ function noiseAndStats(p: MetricsListInput): MetricValue[] {
       id: 'M-NF',
       group: 'noise',
       label: 'Mean floor / NSD',
+      words: { label: W('nf') },
       value: p.spectrum.meanNoiseBinDbfs ?? p.spectrum.meanNoiseBinDbv,
       formatted:
         p.spectrum.meanNoiseBinDbfs !== null
@@ -284,6 +305,7 @@ function noiseAndStats(p: MetricsListInput): MetricValue[] {
       id: 'M-NINT',
       group: 'noise',
       label: p.setup.inputGain !== 1 ? 'Input-referred noise' : 'Integrated noise',
+      words: { label: W(p.setup.inputGain !== 1 ? 'noiseInput' : 'noiseInt'), sub: [W('plain', { text: `df = ${fmtSi(p.df, 'Hz', 3)}` }), W('noiseBins', { n: fmtInt(p.noiseBinCount) })] },
       value: p.intNoiseRms,
       formatted: fmtSi(p.intNoiseRms, unitSym ? `${unitSym}rms` : 'rms', 4),
       unit: '',
@@ -297,6 +319,7 @@ function noiseAndStats(p: MetricsListInput): MetricValue[] {
       id: 'M-JIT',
       group: 'noise',
       label: 'Equiv. jitter (upper bound)',
+      words: { label: W('jitter') },
       value: p.equivJitterSec,
       formatted: p.equivJitterSec !== null ? fmtSi(p.equivJitterSec, 's', 4) : '—',
       unit: 'rms',
@@ -310,6 +333,7 @@ function noiseAndStats(p: MetricsListInput): MetricValue[] {
       id: 'M-STAT',
       group: 'stats',
       label: 'DC offset / Peak-to-peak',
+      words: { label: W('stat'), sub: [W('plain', { text: `AC RMS: ${fmtSi(p.acRms, unitSym, 4)}` }), W('clipped', { pct: fmtPct(p.clippedPercent) })] },
       value: p.mean,
       formatted: `${fmtSi(p.mean, unitSym, 4)} / ${fmtSi(p.peakToPeak, unitSym, 4)}`,
       unit: '',
@@ -361,6 +385,7 @@ export function buildMetricsList(p: MetricsListInput): MetricValue[] {
       id: 'M-ILV',
       group: 'spurs',
       label: `Worst ${p.mCh}-ch interleaving spur`,
+      words: { label: W('ilv', { ch: String(p.mCh) }) },
       value: worstIlv.dbc,
       formatted: fmtDb(worstIlv.dbc),
       unit: 'dBc',
@@ -380,6 +405,7 @@ export function buildMetricsList(p: MetricsListInput): MetricValue[] {
       label: 'Walden FoM',
       value: p.fomWalden,
       formatted: fmtSi(p.fomWalden, 'J/step', 4),
+      words: { formatted: W('perStep', { v: fmtSi(p.fomWalden, 'J', 4) }) },
       unit: '',
       convention: `P=${fmtSi(p.pW ?? 0, 'W', 3)}`,
       formulaTex: '\\text{FoM}_W = \\frac{P}{2^{\\text{ENOB}} \\cdot 2\\,\\text{BW}}',

@@ -24,6 +24,7 @@ import { useFft, useStore } from './fftStore';
 import type { CompareRow } from './useFftAnalysis';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
+import '../../lib/ui/i18nRegister/fftCompare';
 
 export interface CompareDockProps {
   rows: CompareRow[];
@@ -104,16 +105,16 @@ export default function CompareDock({ rows }: CompareDockProps) {
           <thead>
             <tr>
               <th aria-label={t('fft.compare.overlay')} />
-              <th>Dataset</th>
+              <th>{t('fft.compare.dataset')}</th>
               <th className={styles.numHead}>fs</th>
               <th className={styles.numHead}>N</th>
-              <th>Window</th>
+              <th>{t('fft.compare.window')}</th>
               {METRICS.map(([id, label]) => (
                 <th key={id} className={styles.numHead}>
                   {label}
                 </th>
               ))}
-              <th>Checks</th>
+              <th>{t('fft.compare.checks')}</th>
             </tr>
           </thead>
           <tbody>
@@ -142,20 +143,20 @@ export default function CompareDock({ rows }: CompareDockProps) {
                     <>
                       <td className={styles.numCell} data-label="fs">{res.setup.fs ? fmtSi(res.setup.fs, 'S/s', 5) : '—'}</td>
                       <td className={styles.numCell} data-label="N">{fmtInt(res.setup.n)}</td>
-                      <td className={styles.mono} data-label="Window">{windowShortName(res.resolvedWindow, res.conditions?.kaiserBeta ?? null)}</td>
+                      <td className={styles.mono} data-label={t('fft.compare.window')}>{windowShortName(res.resolvedWindow, res.conditions?.kaiserBeta ?? null, t)}</td>
                       {METRICS.map(([id, label]) => (
                         <td key={id} className={styles.numCell} data-label={label}>
                           {valOf(res, id)}
                         </td>
                       ))}
-                      <td className={`${styles.convCell} ${r.compareChecks}`} data-label="Checks" data-wide="" data-testid="fft-compare-checks" data-checks={res.checks.length}>
+                      <td className={`${styles.convCell} ${r.compareChecks}`} data-label={t('fft.compare.checks')} data-wide="" data-testid="fft-compare-checks" data-checks={res.checks.length}>
                         <span>{res.checks.length === 0 ? t('fft.checks.none') : res.checks.length === 1 ? t('fft.checks.one') : t('fft.checks.many', { count: res.checks.length })}</span>
                         {res.checks.length > 0 && (
                           <ul>
                             {res.checks.map((c, i) => (
                               <li key={`${c.id}-${i}`} data-check={c.id} data-level={c.level}>
                                 <span className={`${styles.checkLevel} ${levelClass(c.level)}`}>{t(`fft.checks.level.${c.level}`)}</span>{' '}
-                                {t(`fft.checks.${c.id}` as TranslationKey, checkWords(c.params))}
+                                {t(`fft.checks.${c.id}` as TranslationKey, checkWords(c.params, t))}
                               </li>
                             ))}
                           </ul>

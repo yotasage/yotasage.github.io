@@ -391,7 +391,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   English-only string of the page, the canvas (plot titles, series labels, legend and axis words: D25), aria-labels,
   table headers (also the phone's stacked-row labels) and preset names into the words files with NB (P41); a harness
   check that fails on English literal text in `components/Fft/` JSX and canvas labels (the Theory files XFAIL, owned by
-  U6a-2). **Done when:** that check passes outside the Theory, `check:repo` parity passes, and no words file passes 40 kB.
+  U6a-2). **Done when:** that check passes outside the Theory, `check:repo` parity passes, and no words file passes 40 kB. **Done** ([notes-U6a-1.md](notes-U6a-1.md)).
 - **U6a-2: the Theory in the words files.** The Theory panel's prose and equations' captions moved into words files
   (EN and NB, split by topic), NB written from the EN with the site's terms. **Done when:** the JSX text check has no
   XFAIL left and the NB Theory reads right in screenshots.

@@ -57,18 +57,31 @@ when it passed 40 kB (every line kept):
   U4d-2b: `.top`/`.delta`/`.vs` (the difference on the label's line), `.meterBtn`, and `.strip.meter` with `.meterHead`,
   `.back`, `.grid` (the meter view's type from `--mf`: the unit 0.42, the label 0.3, the sub-line and difference 0.26,
   never under 13 px; a long unit `[data-below]` under its number); `.refRow`/`.refSelect` in FftStripPop.
-- [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,
-  results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
-- [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
+- U6a-1 (P49, P41): fft.ts was split by area; every visible word of the page and the canvas is in these files, in English
+  and in Norwegian in each one's `*Nb.ts` twin (largest now fftData.ts 7.0 kB); `check-words.mjs` keeps literal English out.
+- [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (2.8): the page's title and description, the Plotter's hand-over
+  (`fft.received.*`), the worker's loss and the coherence badge (`fft.kpi.*`).
+- [lib/ui/i18n/fftPlot.ts](../../lib/ui/i18n/fftPlot.ts) (4.0, U6a-1): `fft.plot.*` (tabs, Y units, axes, the stage),
+  `fft.view.*`, `fft.legend.*`, `fft.hover.*` and `fft.wname.*`, the windows' catalogue names (`windowLabel` and
+  `windowShortName` in lib/fft/format.ts take them as `words`; the canvas's figure builder too).
+- Registered with their chunks, not in the first load (U6a-1, as fftStripView): [fftCoh.ts](../../lib/ui/i18n/fftCoh.ts)
+  (2.4, `fft.coh.*`, CoherentSetup), [fftWin.ts](../../lib/ui/i18n/fftWin.ts) (2.3, `fft.win.*`, WindowFigures),
+  [fftCompare.ts](../../lib/ui/i18n/fftCompare.ts) (1.3, `fft.compare.*` with the Compare table's headers, CompareDock) and
+  [fftTheory.ts](../../lib/ui/i18n/fftTheory.ts) (2.0, `fft.theory.*`, TheoryPanel; U6a-2 adds the prose here), each by its
+  `lib/ui/i18nRegister/fft<Area>.ts` that the component imports. The Theory drawer's frame words are in fftShell.ts.
+- [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (2.0): `en` with `fft.wait.*`; U6a-1: `fft.coh.computing` and `computingLeft` (the coherent search's waits).
 - [lib/ui/i18n/fftFigure.ts](../../lib/ui/i18n/fftFigure.ts) (3.3, U2a-2): `fft.fig.*`, the figure builder's titles, axis
   labels (units in brackets), legend names and the labels of floors, spans and markers (D25). U2a-3b: registered in English
   by [lib/ui/i18nRegister/fftFigure.ts](../../lib/ui/i18nRegister/fftFigure.ts), which the scene's chunk imports, so
   they are not in the first load.
 - [lib/ui/i18n/fftShell.ts](../../lib/ui/i18n/fftShell.ts) (U1c-1): `fft.shell.*` (panels, toggles, splitters, status);
   U1c-2b: `fft.dock.*` (tabs, open, no spurs), `fft.toolbar.*` (views, Show, Export), `fft.results.headline`/`all`.
-- [lib/ui/i18n/fftResults.ts](../../lib/ui/i18n/fftResults.ts) (U4b-1): `fft.cond.*` (the conditions under Results)
+- [lib/ui/i18n/fftResults.ts](../../lib/ui/i18n/fftResults.ts) (5.4, U4b-1): `fft.cond.*` (the conditions under Results)
   and `fft.conv.*` (each metric's convention in words), read by lib/fft/resultsWords.ts; Norwegian in fftResultsNb.ts.
-- [lib/ui/i18n/fftChecks.ts](../../lib/ui/i18n/fftChecks.ts) (U4c-1): `fft.checks.*` counts and levels, `fft.fix.*`, `fft.look.C1`–`C15`, `fft.coh.home`; NB in fftChecksNb.ts.
+  U6a-1: `fft.results.*` (moved from fft.ts), `fft.table.*` (the Harmonics and Spurs tables' headers, also the stacked
+  rows' `data-label`, and a harmonic's overlap) and `fft.m.*` (the metrics' labels, values, units and sub-lines that are
+  words: `MetricValue.words`, said by `metricText`).
+- [lib/ui/i18n/fftChecks.ts](../../lib/ui/i18n/fftChecks.ts) (U4c-1): `fft.checks.*` counts and levels, `fft.fix.*`, `fft.look.C1`–`C15`, `fft.coh.home`; NB in fftChecksNb.ts. U6a-1: the rest of `fft.checks.*` from fft.ts.
 - [lib/ui/i18n/fftStrip.ts](../../lib/ui/i18n/fftStrip.ts) (U4d-1, D38): the headline strip's first-load words: the rail
   pins (`fft.strip.pin|unpin`), the figures' and presets' names (`fft.strip.fig.*`, `fft.strip.preset.*`), the units and
   the undo labels `fft.undo.strip*`; NB in fftStripNb.ts. [fftStripView.ts](../../lib/ui/i18n/fftStripView.ts): the strip's
@@ -77,9 +90,9 @@ when it passed 40 kB (every line kept):
 - [lib/ui/i18n/fftCursors.ts](../../lib/ui/i18n/fftCursors.ts) (U3b): `fft.cursor.*` (the canvas's label, the Cursors
   tab, the status line, the re-bin note); Norwegian in fftCursorsNb.ts.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the
-  column's new field words; the older field words (`fft.setup.*`, `fft.data.*`) stay in fft.ts and fftData.ts, some
-  shortened for the 240 px column.
-- [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (5.2, A3): `en` with `fft.data.*`, `fft.checks.C14`, `C15`.
+  column's new field words; U6a-1 moved the older field words (`fft.setup.*`) here from fft.ts.
+- [lib/ui/i18n/fftData.ts](../../lib/ui/i18n/fftData.ts) (7.0, A3): `en` with `fft.data.*`, `fft.checks.C14`, `C15`;
+  U6a-1: the built-in examples' names and tooltips `fft.preset.<id>` and `.tip`.
 - [lib/ui/i18n/fftUndo.ts](../../lib/ui/i18n/fftUndo.ts) (U1b): `fft.undo.*` (buttons, labels, `fft.undo.f.<field>`),
   `fft.session.*`, `fft.link.*`, `fft.results.linkCopiedWithout`.
 - P2: each one's `nb` is in its `*Nb.ts` twin; [lib/ui/i18nRegister/fft.ts](../../lib/ui/i18nRegister/fft.ts) (1.0)

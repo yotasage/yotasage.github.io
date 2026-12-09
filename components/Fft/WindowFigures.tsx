@@ -8,6 +8,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { Reference } from '../Bibliography';
 import styles from '../../styles/Fft.module.css';
 import win from '../../styles/FftWindow.module.css';
+import '../../lib/ui/i18nRegister/fftWin';
 
 export interface WindowFiguresProps {
   view: WindowView;
@@ -60,7 +61,7 @@ export default function WindowFigures({ view, references }: WindowFiguresProps) 
     });
   }
 
-  const name = windowShortName(view.kind, null);
+  const name = windowShortName(view.kind, null, t);
   const line = view.welch
     ? t('fft.win.lineWelch', { name, k: fmtInt(view.welch.count), l: fmtInt(view.length) })
     : t('fft.win.lineN', { name, n: fmtInt(view.length) });

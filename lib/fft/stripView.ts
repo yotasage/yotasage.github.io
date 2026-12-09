@@ -11,6 +11,7 @@
 import type { AnalysisResult, MetricValue } from './types';
 import { DB_DECIMALS, fmtDb, fmtFixed, fmtSi, fmtSig, NONE, takesPrefix } from './format';
 import type { HistoryLabel } from '../plotter/history';
+import { metricText, type Words } from './resultsWords';
 import {
   PRESET_TILES,
   sameFigs,
@@ -294,7 +295,11 @@ const P = (key: string, params?: Phrase['params']): Phrase => ({ key: `fft.strip
 const WHY = (key: string): Phrase => ({ key: `fft.strip.why.${key}` });
 /** The first part of a row's sub-line ("0.0122 %" of "0.0122 % · includes noise"). */
 const firstPart = (m: MetricValue | undefined) => (m?.secondary ?? '').split(' · ')[0];
-const rowValue = (m: MetricValue) => (m.unit ? `${m.formatted} ${m.unit}` : m.formatted);
+/** The row's value and unit as the rail shows them: in the page's words when given (U6a-1: "1753 koherent"). */
+const rowValue = (m: MetricValue, words?: Words) => {
+  const x = words ? metricText(m, words) : m;
+  return x.unit ? `${x.formatted} ${x.unit}` : x.formatted;
+};
 const unitSym = (r: AnalysisResult) => (r.unit === 'none' ? '' : r.unit);
 
 function view(tile: StripTile, value: string | null, sub: Phrase | null, why: Phrase | null, home: StripHome, match: HomeMatch = 'value', unit?: string, basis?: Basis | null): TileView {
@@ -312,6 +317,13 @@ function view(tile: StripTile, value: string | null, sub: Phrase | null, why: Ph
     };
   }
   return { tile, value, main: s.main, unit: s.unit, sub, why, home, match, limitUnit, exact, limit };
+}
+
+/** A left-out harmonic's sub-line (U6a-1): what it overlaps, or where it falls (DC, Nyquist), in words. */
+function overlapPhrase(w: string): Phrase {
+  if (w === 'at DC' || w === 'at Nyquist') return P(w === 'at DC' ? 'leftAtDc' : 'leftAtNyquist');
+  if (w === 'the fundamental' || w === 'tone 2') return P(w === 'tone 2' ? 'overlapTone2' : 'overlapFund');
+  return P('overlap', { with: w });
 }
 
 /** Why a metric the strip asks for is not in this analysis. */
@@ -377,7 +389,7 @@ function railSub(fig: StripFigure, m: MetricValue, r: AnalysisResult): Phrase | 
 }
 
 /** What the tile shows for this analysis and the cursors' band (null while A and B are not both placed). */
-export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | null): TileView {
+export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | null, words?: Words): TileView {
   const fig = tile.fig;
   if (fig === 'C-POWER' || fig === 'C-SNR') {
     const home: StripHome = { kind: 'cursor', cell: fig === 'C-POWER' ? 'power' : 'snr' };
@@ -390,7 +402,7 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
     const home: StripHome = { kind: 'harmonic', order };
     if (!h) return view(tile, null, null, WHY('harmonic'), home);
     const f = fmtSi(h.foldedFreqHz, 'Hz', 5);
-    const sub = h.overlappedWith ? P('overlap', { with: h.overlappedWith }) : h.underNoise ? P('underNoise', { f }) : P('at', { f });
+    const sub = h.overlappedWith ? overlapPhrase(h.overlappedWith) : h.underNoise ? P('underNoise', { f }) : P('at', { f });
     return view(tile, fmtDb(h.dbc, 2, 'dBc'), sub, null, home, 'value', 'dBc', { v: h.dbc, unit: 'dBc' });
   }
   const metric = fig === 'M-FUND.level' ? 'M-FUND' : fig === 'M-STAT.rms' ? 'M-STAT' : fig;
@@ -409,10 +421,10 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
   if (tile.unit === 'pct') {
     const pct = firstPart(m);
     if (!pct.endsWith(' %')) return view(tile, null, null, WHY('notComputed'), home);
-    return view(tile, pct, P('plain', { text: rowValue(m) }), null, home, 'part', '%', m.value === null ? null : { v: m.value, unit: m.unit });
+    return view(tile, pct, P('plain', { text: rowValue(m, words) }), null, home, 'part', '%', m.value === null ? null : { v: m.value, unit: m.unit });
   }
-  const text = rowValue(m);
-  const unit = m.unit || undefined;
+  const text = rowValue(m, words);
+  const unit = (words ? metricText(m, words).unit : m.unit) || undefined;
   const si = SI_BASE[fig];
   // The basis's unit: the SI base of a prefixed value, the floor's "dBFS per bin" (its row's unit is "per bin"), else the row's.
   const bu = si ? si(unitSym(r)) : fig === 'M-NF' ? split(text, unit).unit : m.unit;

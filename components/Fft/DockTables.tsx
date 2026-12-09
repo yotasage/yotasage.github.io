@@ -1,9 +1,11 @@
 // FFT U1c-2b: the dock's Harmonics table and Spurs tabs (the tables that sat under the Figures of Merit until U1c-1).
 // `show` picks the tab's table; 'both' is the page without a dock (the tables follow Results). U5b-2 (BL308): below
 // 600 px the Harmonics table is stacked rows (`.stackTable`: the order across, then each value under its column's
-// name from `data-label`), so it does not scroll sideways in the phone's dock sheet.
+// name from `data-label`), so it does not scroll sideways in the phone's dock sheet. U6a-1 (P19, P41): the headers
+// and the overlap's words in English and Norwegian (`fft.table.*`, lib/ui/i18n/fftResults.ts).
 import type { AnalysisResult } from '../../lib/fft/types';
 import { fmtDb, fmtInt, fmtSi } from '../../lib/fft/format';
+import { overlapWords } from '../../lib/fft/resultsWords';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
@@ -20,23 +22,23 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
             </caption>
             <thead>
               <tr>
-                <th>Order</th>
-                <th>Ideal freq</th>
-                <th>Folded freq</th>
-                <th>Zone</th>
-                <th className={styles.numHead}>Level (dBc)</th>
-                <th>Overlap</th>
+                <th>{t('fft.table.order')}</th>
+                <th>{t('fft.table.ideal')}</th>
+                <th>{t('fft.table.folded')}</th>
+                <th>{t('fft.table.zone')}</th>
+                <th className={styles.numHead}>{t('fft.table.level')}</th>
+                <th>{t('fft.table.overlap')}</th>
               </tr>
             </thead>
             <tbody>
               {result.harmonics.map((h) => (
                 <tr key={h.order} data-order={h.order}>
                   <td className={styles.mono} data-head="">H{h.order}</td>
-                  <td className={styles.mono} data-label="Ideal freq">{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
-                  <td className={styles.mono} data-label="Folded freq">{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
-                  <td className={styles.mono} data-label="Zone">NZ{h.nyquistZone}</td>
-                  <td className={styles.numCell} data-label="Level (dBc)" data-part="value">{fmtDb(h.dbc, 2, 'dBc')}</td>
-                  <td className={styles.convCell} data-label="Overlap">{h.overlappedWith ?? '—'}</td>
+                  <td className={styles.mono} data-label={t('fft.table.ideal')}>{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
+                  <td className={styles.mono} data-label={t('fft.table.folded')}>{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
+                  <td className={styles.mono} data-label={t('fft.table.zone')}>NZ{h.nyquistZone}</td>
+                  <td className={styles.numCell} data-label={t('fft.table.level')} data-part="value">{fmtDb(h.dbc, 2, 'dBc')}</td>
+                  <td className={styles.convCell} data-label={t('fft.table.overlap')}>{h.overlappedWith ? overlapWords(h.overlappedWith, t) : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -52,10 +54,10 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
               </caption>
               <thead>
                 <tr>
-                  <th>Label</th>
-                  <th>Frequency</th>
-                  <th>Bin</th>
-                  <th className={styles.numHead}>Level (dBc)</th>
+                  <th>{t('fft.table.label')}</th>
+                  <th>{t('fft.table.freq')}</th>
+                  <th>{t('fft.table.bin')}</th>
+                  <th className={styles.numHead}>{t('fft.table.level')}</th>
                 </tr>
               </thead>
               <tbody>

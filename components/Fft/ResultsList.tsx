@@ -11,7 +11,7 @@
 // back at its row (the same value, a click flashes the row).
 import type { ReactNode } from 'react';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
-import { conventionWords, type Words } from '../../lib/fft/resultsWords';
+import { conventionWords, metricText, type Words } from '../../lib/fft/resultsWords';
 import { useI18n } from '../../lib/ui/i18n';
 import { coherenceKey } from './setup/CoherenceBox';
 import { editStrip, figureOfMetric, pinLabel, toggleFigure } from '../../lib/fft/strip';
@@ -43,7 +43,7 @@ const pinIcon = (on: boolean) => (
   </svg>
 );
 
-function Row({ id, headline, label, value, unit, sub, info, title, pin, children }: {
+function Row({ id, headline, label, value, unit, sub, info, infoLabel, title, pin, children }: {
   id: string;
   headline?: boolean;
   title?: string;
@@ -52,6 +52,7 @@ function Row({ id, headline, label, value, unit, sub, info, title, pin, children
   unit?: string;
   sub?: string;
   info?: (opener: HTMLElement) => void;
+  infoLabel?: string;
   pin?: { on: boolean; name: string; toggle: () => void; t: (k: string, p?: Record<string, string>) => string };
   children?: ReactNode;
 }) {
@@ -61,7 +62,7 @@ function Row({ id, headline, label, value, unit, sub, info, title, pin, children
         {label}
         <span className={r.rowBtns}>
         {info && (
-          <button type="button" className={styles.infoBtn} data-part="info" aria-label={`Formula and convention for ${label}`} aria-haspopup="dialog" onClick={(e) => info(e.currentTarget)}>
+          <button type="button" className={styles.infoBtn} data-part="info" aria-label={infoLabel} aria-haspopup="dialog" onClick={(e) => info(e.currentTarget)}>
             i
           </button>
         )}
@@ -103,25 +104,28 @@ export default function ResultsList({ result, onInfo, onShowCoherence }: Results
     if (!fig) return undefined;
     return { on: strip.tiles.some((x) => x.fig === fig), name: t(`fft.strip.fig.${fig}`), toggle: () => editStrip(store, (st) => toggleFigure(st, fig), pinLabel(fig)), t };
   };
-  const row = (m: MetricValue, headline: boolean) => (
-    <Row key={m.id} id={m.id} headline={headline} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={conventionWords(m, t as Words)} info={(el) => onInfo(m.id, el)} pin={pinOf(m.id)}>
-      {m.id === 'M-FUND' &&
-        (onShowCoherence ? (
-          <button
-            type="button"
-            className={`${r.subBtn} ${cohCls}`}
-            onClick={onShowCoherence}
-            aria-label={`${coherenceText}. ${t('fft.kpi.coherentOpen')}`}
-            title={`${coherenceText} — ${t('fft.kpi.coherentOpen')}`}
-            data-testid="fft-coherence-badge"
-          >
-            {coherenceText}
-          </button>
-        ) : (
-          <span className={`${r.sub} ${cohCls}`}>{coherenceText}</span>
-        ))}
-    </Row>
-  );
+  const row = (m: MetricValue, headline: boolean) => {
+    const x = metricText(m, t as Words);
+    return (
+      <Row key={m.id} id={m.id} headline={headline} label={x.label} value={x.formatted} unit={x.unit} sub={x.sub} title={conventionWords(m, t as Words)} info={(el) => onInfo(m.id, el)} infoLabel={t('fft.results.infoFor', { name: x.label })} pin={pinOf(m.id)}>
+        {m.id === 'M-FUND' &&
+          (onShowCoherence ? (
+            <button
+              type="button"
+              className={`${r.subBtn} ${cohCls}`}
+              onClick={onShowCoherence}
+              aria-label={`${coherenceText}. ${t('fft.kpi.coherentOpen')}`}
+              title={`${coherenceText} — ${t('fft.kpi.coherentOpen')}`}
+              data-testid="fft-coherence-badge"
+            >
+              {coherenceText}
+            </button>
+          ) : (
+            <span className={`${r.sub} ${cohCls}`}>{coherenceText}</span>
+          ))}
+      </Row>
+    );
+  };
   const byId = new Map(result.metrics.map((m) => [m.id, m]));
   const head = HEADLINE_METRICS.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   const rest = result.metrics.filter((m) => !HEADLINE.has(m.id) && !NOT_IN_RAIL.has(m.id));

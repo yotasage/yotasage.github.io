@@ -153,9 +153,21 @@ export function fmtCycles(cycles: number, coherent: boolean): string {
   return coherent ? fmtInt(cycles) : fmtSig(cycles, 6);
 }
 
-/** A window's one name everywhere (P7): the catalogue's, short (no bracketed alias), with Kaiser's β: "Kaiser β 19.1". */
-export function windowShortName(kind: string, kaiserBeta: number | null): string {
-  const label = (WINDOW_CATALOGUE.find((w) => w.id === kind)?.label ?? kind).replace(/\s*\([^)]*\)\s*$/, '');
+/** The page's words for a key (U6a-1): `fft.wname.<id>` gives the catalogue's names in the visitor's language. */
+export type NameWords = (key: string) => string;
+
+/** A window's catalogue name ("4-term Blackman–Harris", "Flat-Top (ISO 18431)"), in `words` when given (U6a-1, D25). */
+export function windowLabel(kind: string, words?: NameWords): string {
+  const w = WINDOW_CATALOGUE.find((x) => x.id === kind);
+  return w ? (words ? words(`fft.wname.${kind}`) : w.label) : kind;
+}
+
+/**
+ * A window's one name everywhere (P7): the catalogue's, short (no bracketed alias), with Kaiser's β: "Kaiser β 19.1";
+ * in the page's words when `words` is given (U6a-1), in English for the exports and the engine.
+ */
+export function windowShortName(kind: string, kaiserBeta: number | null, words?: NameWords): string {
+  const label = windowLabel(kind, words).replace(/\s*\([^)]*\)\s*$/, '');
   return kaiserBeta !== null && Number.isFinite(kaiserBeta) ? `${label} β ${fmtSig(Number(kaiserBeta.toFixed(1)), 6)}` : label;
 }
 

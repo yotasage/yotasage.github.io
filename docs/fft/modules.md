@@ -37,7 +37,8 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   clamp; rms, mean density, SNR), `measureCursors`, `peaksOf` (cached per power array: claimed runs give their top,
   other bins local maxima, all above `spurFactor·perBin`), `PeakDirection`, `findPeak` (top in a range, next lower,
   next higher).
-- [format.ts](../../lib/fft/format.ts) (8.0, U4a, [notes-U4a.md](notes-U4a.md) §2): the one number formatter every
+- [format.ts](../../lib/fft/format.ts) (8.6, U4a, [notes-U4a.md](notes-U4a.md) §2; U6a-1: `windowLabel(kind, words?)` and
+  `windowShortName(kind, beta, words?)` name a window in the page's words, `fft.wname.*`, English without them): the one number formatter every
   shown number goes through (P19) and the windows' one name (P7): `NONE` ("—"), `DB_DECIMALS` (level 2, note 1),
   `GROUP` (thin space U+2009, as the plotter's counts), `FIGURE_GROUP` (plain space, for the figure's text),
   `takesPrefix`, `fmtSig` (significant figures, no padded zeros, an exponent beyond 1e-4…1e9), `fmtSi` (SI prefix and
@@ -58,7 +59,10 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   the noise fill, the impedance) and `conventionWords(metric, t)` (a metric's export code such as `snr:excl-H2..H10`
   read into words for its row's tooltip and the Theory panel; '' for a code it does not know). The codes themselves
   stay in `metricsList.ts` for the results exports. Words in `lib/ui/i18n/fftResults*.ts`. Test `resultsWords.test.ts`
-  (every metric's code of seven analyses worded in EN and NB with no code left, the conditions' lines).
+  (every metric's code of seven analyses worded in EN and NB with no code left, the conditions' lines). U6a-1 (P41):
+  `metricText(metric, t)` (a row's label, value, unit and sub-line from `MetricValue.words`, else the engine's text) and
+  `overlapWords(raw, t)` (a harmonic's overlap: "the fundamental", "tone 2", "at DC", "at Nyquist"); tested that the
+  English equals the engine's text for every metric of the seven analyses and that the window names read in both languages.
 - [strip.ts](../../lib/fft/strip.ts) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline strip's model, in the
   first load: `STRIP_FIGURES` (the rail's `M-…` rows, `M-FUND.level` and `M-STAT.rms` parts of a row's sub-line, `H-2`
   and `H-3` the Harmonics table's, `C-POWER` and `C-SNR` the Cursors tab's band), `STRIP_UNITS` (THD and THD+N in %),
@@ -194,7 +198,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 - [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `ChecksInput`, `buildDiagnosticsChecks` (numbers in params by format.ts; `formatSi` replaced by `fmtSi` in U4a)
   (C1–C12, C14 resampled record cut, C15 anti-alias filter; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).
-- [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (14.7): `MetricsListInput`, `buildMetricsList` (the
+- [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (17.1; U6a-1: each metric's `words`, `fft.m.*` keys with their formatted values beside the English the exports keep): `MetricsListInput`, `buildMetricsList` (the
   grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)", HD "≤" under the
   noise or the reason it is left out, THD "includes noise").
 - [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,

@@ -98,4 +98,9 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.link.part.cursors': 'markørlinjer',
   'fft.link.part.name': 'hele filnavnet',
   'fft.link.part.view': 'zoomen',
+  // U6a-1: chosen values in an undo label (components/Fft/fftStore.tsx VALUE_WORDS).
+  'fft.undo.v.none': 'ingen',
+  'fft.undo.v.mean': 'middelverdi',
+  'fft.undo.v.linear': 'lineær',
+  'fft.undo.v.log': 'log',
 };

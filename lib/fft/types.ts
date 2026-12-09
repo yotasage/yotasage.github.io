@@ -422,6 +422,26 @@ export interface MetricValue {
   description: string;
   referenceKey?: string;
   secondary?: string;
+  /**
+   * U6a-1 (P41): the page's words for what `label`, `formatted`, `unit` and `secondary` say in English (those stay as
+   * they are for the exports): keys `fft.m.*` of lib/ui/i18n/fftResults.ts with their numbers already formatted. A
+   * part left out reads the same in every language (symbols, units, numbers).
+   */
+  words?: MetricWords;
+}
+
+/** A words key with its parameters (U6a-1). */
+export interface MetricPhrase {
+  key: string;
+  params?: Record<string, string>;
+}
+
+/** A metric's words for the page (U6a-1); the `sub` parts are joined with " · " as `secondary`'s are. */
+export interface MetricWords {
+  label?: MetricPhrase;
+  formatted?: MetricPhrase;
+  unit?: MetricPhrase;
+  sub?: MetricPhrase[];
 }
 
 export type CheckLevel = 'info' | 'warn' | 'error';

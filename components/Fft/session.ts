@@ -67,7 +67,7 @@ export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, Parsed
     const ds = map.get(pid) ?? generateBuiltinPreset(id);
     map.set(pid, ds);
     base = applyDocAction(base, base.datasets.list.some((m) => m.id === pid) ? { type: 'selectDataset', id: pid } : { type: 'openDataset', meta: presetMeta(ds, id) });
-    notes.push(t('fft.link.preset', { name: BUILTIN_PRESETS.find((b) => b.id === id)?.label ?? id }));
+    notes.push(t('fft.link.preset', { name: BUILTIN_PRESETS.some((b) => b.id === id) ? t(`fft.preset.${id}`) : id }));
   } else if (link.data && 'name' in link.data) {
     const rows = link.data.rows;
     notes.push(t('fft.link.file', { name: link.data.name, rows: rows !== undefined ? t('fft.link.rows', { rows }) : '' }));

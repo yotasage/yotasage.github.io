@@ -29,4 +29,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.wait.lostRest': 'De andre filene er her fortsatt og analyseres på denne siden fra nå av.',
   'fft.wait.openAgain': 'Åpne igjen …',
   'fft.wait.dismiss': 'Lukk',
+  'fft.coh.computing': 'Beregner spekteret…',
+  'fft.coh.computingLeft': 'Beregner spekteret… omtrent {time} igjen',
 };

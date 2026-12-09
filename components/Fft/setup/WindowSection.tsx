@@ -11,7 +11,6 @@ import { useFft } from '../fftStore';
 import { Row, SetupSection, useSetupPatch } from './Section';
 import s from '../../../styles/FftSetup.module.css';
 
-const CATALOGUE: readonly PlOption<WindowKind>[] = WINDOW_CATALOGUE.map((w) => [w.id, w.label] as const);
 
 interface SliderProps {
   id: string;
@@ -38,7 +37,7 @@ export default function WindowSection({ result }: { result: AnalysisResult | nul
   const setup = useFft(selectSetup);
   const { patchWin, patch } = useSetupPatch();
   const p = setup.windowParams;
-  const auto = t('fft.setup.windowAuto', { w: result ? windowShortName(result.resolvedWindow, null) : 'Rectangular / BH4' });
+  const auto = t('fft.setup.windowAuto', { w: result ? windowShortName(result.resolvedWindow, null, t) : `${windowShortName('rectangular', null, t)} / BH4` });
 
   return (
     <SetupSection id="window">
@@ -47,7 +46,7 @@ export default function WindowSection({ result }: { result: AnalysisResult | nul
           value={setup.window}
           ariaLabel={t('fft.setup.window')}
           testId="fft-window"
-          options={[['auto', auto], ...CATALOGUE]}
+          options={[['auto', auto], ...WINDOW_CATALOGUE.map((w) => [w.id, t(`fft.wname.${w.id}`)] as PlOption<WindowKind>)]}
           onChange={(v) => patch({ window: v })}
         />
       </Row>
