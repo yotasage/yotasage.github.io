@@ -47,6 +47,10 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (whole when coherent, else six figures), `fmtFreqAt` (enough figures to tell bins apart), `fmtBins`,
   `windowShortName` (moved from layout.ts). Locale-free. Data exports (CSV, JSON) do not use it. Test
   `format.test.ts`.
+- [checkFixes.ts](../../lib/fft/checkFixes.ts) (U4c-1, D37, P18): `checkFix(check, ctx)` the one setting that clears a check
+  (C1, C10, C5, C6, C8, C13) or null, `coherentN` (nearest N from N/2 with whole cycles by D7's rule, through
+  dsp/coherent.ts), `snapN` (that, else the cycles rounded), `analysisFs`, `FixId`, `CheckFix`, `FixContext`. Test
+  `checkFixes.test.ts` (each fix re-analysed clears its check; the named undo labels).
 - [resultsWords.ts](../../lib/fft/resultsWords.ts) (5.1, U4b-1, D35, P6, P17): the results rail's words, framework-free
   with the words as `t` (`Words`): `conditionsLines(result, t)` (the conditions under Results, a line each: data, the
   estimator with N and fs, Welch's segments, overlap and detrend, the CZT zoom for the plot only, the window and

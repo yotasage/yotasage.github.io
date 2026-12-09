@@ -45,7 +45,7 @@ the part you need here rather than the code.
   `labelValue`, `setupChanges`, `describeEdit(before, after)` (labels `fft.undo.setup|signal|plot` with field, from,
   to; `…Many`, `open`, `remove`, `select`, `compare`, U3a's `cursor` {cursor, from, to}, `cursors`, `cursorActive`,
   `markerPin` {f}, `markerRename`, `markerRemove`, `markers`, then `followed`, `many`, `edit`),
-  `referencedDatasetIds(stack)`.
+  `referencedDatasetIds(stack)`. U4c-1: `whatLabel(what, before, after)` (`fft.undo.what`/`whatMore`: a named action with its change, N first), `isPendingWhat`, `resolveLabel` (the store words a pending label on an edit and on a gesture's commit).
 - [state/store.ts](../../lib/fft/state/store.ts) (15.2): `FftState` (history, view, ui), `DocAction` (`setup`,
   `signal`, `plot`, U3a's `MarkAction`s, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
   `apply`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,

@@ -1,6 +1,6 @@
 // FFT U1c-2b: Results as one narrow list of rows (label, value, unit; design.md §3). U4b-1 (D35, P1): the results rail;
 // every figure has one row: the six headline figures (SNR, SINAD, ENOB, SFDR, THD and f₀, with the coherence line
-// that opens Coherent setup) come first under their heading, then the rest of the figures of merit, each with its
+// that points at the coherence home in Record, U4c-1) come first under their heading, then the rest of the figures of merit, each with its
 // sub-line, its convention in words as the tooltip and its "i" (U1c-3b: the Theory panel at the metric's part). The
 // plot's chips point at these rows (PlotChips: the same value, a click opens the row and flashes it). Fits 200 px in
 // English and Norwegian: a label wraps at its spaces, a value that does not fit beside it goes under it, nothing is cut.
@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
 import { conventionWords, type Words } from '../../lib/fft/resultsWords';
 import { useI18n } from '../../lib/ui/i18n';
+import { coherenceKey } from './setup/CoherenceBox';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 
@@ -18,8 +19,8 @@ export interface ResultsListProps {
   result: AnalysisResult;
   /** U1c-3b: a metric's "i": the Theory panel opens at its part; `opener` gets the focus back when it closes. */
   onInfo: (metricId: string, opener: HTMLElement) => void;
-  /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
-  onOpenCoherent?: () => void;
+  /** U4c-1 (D37): the coherence line under f₀ opens and flashes the coherence home in Record. */
+  onShowCoherence?: () => void;
 }
 
 /** The headline figures in the rail's order (design.md §3; the chips follow it). */
@@ -59,20 +60,20 @@ function Row({ id, headline, label, value, unit, sub, info, title, children }: {
   );
 }
 
-export default function ResultsList({ result, onInfo, onOpenCoherent }: ResultsListProps) {
+export default function ResultsList({ result, onInfo, onShowCoherence }: ResultsListProps) {
   const { t } = useI18n();
-  // P2's coherence line (U4c): coherent or not in words; M is the Cycles row's (D36).
-  const coherenceText = t(result.tone.isCoherent ? 'fft.kpi.coherent' : 'fft.kpi.nonCoherent');
+  // U4c-1 (P2, D37): the coherence line is a pointer to the coherence home in Record, with exactly its words (M is
+  // the Cycles row's, D36); a click opens Data & Setup and the Record section and flashes the home.
+  const coherenceText = t(coherenceKey(result.tone.isCoherent));
   const cohCls = result.tone.isCoherent ? styles.statusGood : styles.statusWarn;
   const row = (m: MetricValue, headline: boolean) => (
     <Row key={m.id} id={m.id} headline={headline} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={conventionWords(m, t as Words)} info={(el) => onInfo(m.id, el)}>
       {m.id === 'M-FUND' &&
-        (onOpenCoherent ? (
+        (onShowCoherence ? (
           <button
             type="button"
             className={`${r.subBtn} ${cohCls}`}
-            onClick={onOpenCoherent}
-            aria-haspopup="dialog"
+            onClick={onShowCoherence}
             aria-label={`${coherenceText}. ${t('fft.kpi.coherentOpen')}`}
             title={`${coherenceText} — ${t('fft.kpi.coherentOpen')}`}
             data-testid="fft-coherence-badge"

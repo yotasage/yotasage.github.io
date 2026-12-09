@@ -2,7 +2,7 @@
 // a slice (a component re-renders only when its slice changes), the undo labels worded, the Undo and Redo buttons and
 // the open state of a panel kept in the store's ui.
 import { createContext, useCallback, useContext, useEffect, useRef, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
-import { fmtNumber, fmtParams, windowShortName } from '../../lib/fft/format';
+import { fmtNumber, fmtParams, fmtSi, windowShortName } from '../../lib/fft/format';
 import type { HistoryLabel } from '../../lib/fft/state/history';
 import { selectRedoLabel, selectUndoLabel, type FftAction, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
@@ -50,6 +50,9 @@ function fieldText(field: string, t: TFunc): string {
   return hasTranslationKey(key) ? t(key) : field;
 }
 
+/** The setup's fields in hertz. */
+const HZ_FIELDS = new Set(['fs', 'cztF1', 'cztF2', 'f0Hint', 'resampleFs']);
+
 /** A value in a label: windows by their catalogue name ("kaiser β 14" → "Kaiser β 14"), on and off worded. */
 function valueText(field: string, v: string | number | undefined, t: TFunc): string {
   if (v === undefined) return '—';
@@ -61,6 +64,8 @@ function valueText(field: string, v: string | number | undefined, t: TFunc): str
     // The window's one name (P7); "kaiser β 14" reads "Kaiser β 14".
     return [windowShortName(kind, null), ...rest].join(' ');
   }
+  // U4c-1 (P2): a frequency in hertz with its prefix ("fs: 50 MHz → 125 MHz", ux.md §2).
+  if (typeof v === 'number' && HZ_FIELDS.has(field)) return fmtSi(v, 'Hz', 7);
   return typeof v === 'number' ? fmtNumber(v) : v;
 }
 
@@ -72,6 +77,13 @@ export function undoText(label: HistoryLabel, t: TFunc): string {
     return t(label.key, { field: fieldText(field, t), from: valueText(field, p.from, t), to: valueText(field, p.to, t) });
   }
   if (/^fft\.undo\.(setup|signal|plot)Many$/.test(label.key)) return t(label.key, { count: fmtNumber(Number(p.count ?? 0)), field: fieldText(field, t) });
+  if (label.key === 'fft.undo.what' || label.key === 'fft.undo.whatMore') {
+    // U4c-1: an action the tool names, with what it changed ("Snap to integer cycles: N 4096 → 4093").
+    const what = String(p.what ?? '');
+    const name = hasTranslationKey(what) ? t(what) : t('fft.undo.edit');
+    if (p.field === undefined) return name;
+    return t(label.key, { what: name, field: fieldText(field, t), from: valueText(field, p.from, t), to: valueText(field, p.to, t), count: fmtNumber(Number(p.count ?? 0)) });
+  }
   return hasTranslationKey(label.key) ? t(label.key, fmtParams(p)) : t('fft.undo.edit');
 }
 

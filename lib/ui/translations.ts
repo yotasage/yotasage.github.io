@@ -53,6 +53,8 @@ import { en as fftMarkersEn } from './i18n/fftMarkers';
 import { nb as fftMarkersNb } from './i18n/fftMarkersNb';
 import { en as fftResultsEn } from './i18n/fftResults';
 import { nb as fftResultsNb } from './i18n/fftResultsNb';
+import { en as fftChecksEn } from './i18n/fftChecks';
+import { nb as fftChecksNb } from './i18n/fftChecksNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -165,6 +167,7 @@ export const en = {
   ...fftCursorsEn,
   ...fftMarkersEn,
   ...fftResultsEn,
+  ...fftChecksEn,
   ...fftSetupEn,
   ...plotterEn,
   ...plotterRtbEn,
@@ -288,6 +291,7 @@ export const nb: Record<TranslationKey, string> = {
   ...fftCursorsNb,
   ...fftMarkersNb,
   ...fftResultsNb,
+  ...fftChecksNb,
   ...fftSetupNb,
   ...plotterNb,
   ...plotterRtbNb,

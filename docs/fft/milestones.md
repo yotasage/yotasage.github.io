@@ -315,7 +315,7 @@ Split in three before it started (page steps reach 260–370k tokens):
   - **U4b-2: the other duplicates.** **Done** ([notes-U4b-2.md](notes-U4b-2.md)). **U4b done.** The cycles M, HD2/HD3 and ENBW in one place each (P59), one place to remove a
     dataset (P60). **Done when:** onehome's P59 and P60 rows pass plainly (removed from `KNOWN`).
 - **U4c: coherence, checks and fields (page).** Split in two before it started:
-  - **U4c-1: coherence and checks.** One coherence home (P2: the f₀ badge, "Coherent setup…", "Snap to integer
+  - **U4c-1: coherence and checks.** **Done** ([notes-U4c-1.md](notes-U4c-1.md)). One coherence home (P2: the f₀ badge, "Coherent setup…", "Snap to integer
     cycles", the Simulation setup link), checks in words instead of ids with a button that applies the setting that
     fixes them (P18). **Done when:** onehome has no XFAIL row left, no check id shows on the page, and each fix
     button's setting is checked to clear its check.

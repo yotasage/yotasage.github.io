@@ -16,7 +16,8 @@ import { DockTabStrip, StatusDockTabs, useDockTab, type DockHost } from './dock'
 
 /** The places the shell gives the panels' parts (U1c-1): the plot's tabs and choices, readout and exports, and the
  *  dock's chosen tab (U1c-2b: Harmonics table, Spurs, Window figures). */
-export type ShellHosts = PlotHosts & { dock: DockHost };
+/** U4c-1: `showSetup` opens the Data & Setup pane (the f₀ row's coherence line opens its home there). */
+export type ShellHosts = PlotHosts & { dock: DockHost; showSetup: () => void };
 
 type Places = { toolbar: HTMLElement | null; readout: HTMLElement | null; exports: HTMLElement | null; dock: HTMLElement | null };
 
@@ -109,9 +110,10 @@ export default function FftShell(p: FftShellProps) {
   const dockShown = L.dockOpen || L.mode === 'phone';
   // The same object while nothing in it changes, so the memoised plot does not re-render for a shell render.
   const showResults = useCallback(() => setOpen('right', true), [setOpen]);
+  const showSetup = useCallback(() => setOpen('left', true), [setOpen]);
   const hosts = useMemo<ShellHosts>(
-    () => ({ toolbar: places.toolbar, readout: places.readout, exports: places.exports, dock: { el: places.dock, tab: dockTab, shown: dockShown, show: showDock }, showResults }),
-    [places, dockTab, dockShown, showDock, showResults],
+    () => ({ toolbar: places.toolbar, readout: places.readout, exports: places.exports, dock: { el: places.dock, tab: dockTab, shown: dockShown, show: showDock }, showResults, showSetup }),
+    [places, dockTab, dockShown, showDock, showResults, showSetup],
   );
   const r = p.regions(hosts);
   const dataAttrs = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [`data-${k}`, v]));

@@ -6,8 +6,8 @@
 // accessible name with its place (title bar, toolbar, a menu, a setup section, Results, the dock, the status line), and
 // every metric shown (the Results rows, the cycles in the coherence line and the status summary, HD2/HD3 in the
 // Harmonics table, ENBW in the conditions line and the Window figures). A control or a metric in two places is a
-// duplicate: the known ones are XFAIL rows naming their finding (P2 for U4c; P1 since U4b-1 and P59, P60 since U4b-2 left them), any other
-// is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
+// duplicate: the known ones were XFAIL rows naming their finding (P1 left in U4b-1, P59 and P60 in U4b-2, P2 in U4c-1:
+// `KNOWN` is empty now), any other is a FAIL. Then, on a first visit, every listed control is visible at once or after one opening click (a section's
 // header, a menu, the dock, Paste data, a plot view), and each field a setting asks for appears when it is chosen. The
 // presets are also counted over the Analyzer and the Compare dock tab (P3: U1c-3b gave them one home, the Datasets
 // section, when the Examples workspace went). U1c-3a: the Compare dock tab is walked like the others (with a second
@@ -22,6 +22,8 @@
 // coherence line and the status summary count as places again as soon as they show any number of cycles), HD2/HD3 in
 // the dock's Harmonics table (the rail has no HD row), ENBW in the Window figures (the conditions count as a place when
 // they name ENBW), and each dataset's remove button in the Datasets section (the Compare table has none).
+// U4c-1 (D37, P2): Snap, Coherent setup… and the Simulation setup link are the coherence home's (Setup: record), and
+// the f₀ row's coherence line is a pointer to it: the same words, a click opens Data & Setup and Record and flashes it.
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
@@ -38,10 +40,7 @@ const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['
  * Known duplicates, each with its finding and the step that fixes it (docs/fft/findings-page.md). `keys` are the
  * inventory's keys of one setting or metric; together they must be in one place.
  */
-const KNOWN = [
-  { kind: 'control', finding: 'P2', name: 'the coherence entry points: "Coherent setup…" by N, the f₀ row\'s coherence line, "Snap to integer cycles", the Simulation setup link',
-    keys: ['fft-open-coherent', 'fft-coherence-badge', 'button "Snap to integer cycles"', 'link /simsetup/main'] },
-];
+const KNOWN = [];
 
 /**
  * U4b-2 (D36): duplicates given one home, each a plain row: every key in exactly one place, and that place the one
@@ -52,6 +51,9 @@ const HOMES = [
   { kind: 'metric', finding: 'P59', name: 'HD2 and HD3: the dock\'s Harmonics table (no HD row in the rail)', keys: ['M-HD2'], home: 'Dock: Harmonics table' },
   { kind: 'metric', finding: 'P59', name: 'ENBW: the dock\'s Window figures (not the conditions under Results)', keys: ['ENBW'], home: 'Dock: Window figures' },
   { kind: 'control', finding: 'P60', name: 'removing a dataset: the Datasets section\'s × (none in the Compare dock tab\'s table)', match: /^button "Remove /, home: 'Setup: datasets' },
+  // U4c-1 (D37, P2): Snap, Coherent setup… and the Simulation setup link in the coherence home under N; the f₀ row's
+  // coherence line is a pointer to it (coherencePointer), not a fourth entry point.
+  { kind: 'control', finding: 'P2', name: 'coherence: "Snap to integer cycles", "Coherent setup…" and the Simulation setup link in the coherence home in Record', keys: ['fft-snap', 'fft-open-coherent', 'fft-simsetup-link'], home: 'Setup: record' },
 ];
 
 /** In the page: every visible control inside the shell as [key, place]. */
@@ -268,6 +270,23 @@ async function chipsOpenTheirRows(page) {
   return { ids, bad };
 }
 
+/**
+ * U4c-1 (D37, P2): the f₀ row's coherence line points at the coherence home: it says exactly the home's state, and a
+ * click (with Data & Setup closed and the Record section collapsed first) opens both and flashes the home.
+ */
+async function coherencePointer(page) {
+  const text = (id) => page.locator(`[data-testid=${id}]`).textContent().then((x) => (x ?? '').trim());
+  if (await page.locator('[data-testid=fft-setup-toggle-record][aria-expanded=true]').count()) await page.locator('[data-testid=fft-setup-toggle-record]').click();
+  if (await isOpen(page, 'data-left-open')) await page.locator('[data-testid=fft-toggle-left]').click();
+  await page.waitForTimeout(150);
+  const badge = await text('fft-coherence-badge');
+  await page.locator('[data-testid=fft-coherence-badge]').click();
+  const flashed = await waitFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid=fft-coherence][data-flash]')), 3000);
+  const left = await isOpen(page, 'data-left-open');
+  const home = await text('fft-coherence-state');
+  return { ok: !!flashed && left && badge !== '' && badge === home, detail: `line "${badge}", home "${home}", Setup open ${left}, home flashed ${!!flashed}` };
+}
+
 export async function runOneHome(browser, base) {
   // 1. The inventory.
   let { context, page } = await openArea(browser, base, A, { viewport: VIEW });
@@ -277,6 +296,8 @@ export async function runOneHome(browser, base) {
     const chips = await chipsOpenTheirRows(page);
     check(A, `each measurement chip points at its own row in the results rail: the same value, and a click opens and flashes that row (${chips.ids.length} chips; D35, P1)`,
       chips.ids.length === 5 && chips.bad.length === 0, chips.bad.join('; ') || chips.ids.join(' '));
+    const ptr = await coherencePointer(page);
+    check(A, 'the f₀ row\'s coherence line points at the coherence home: the same words, and a click opens Data & Setup and Record and flashes the home (D37, P2)', ptr.ok, ptr.detail);
   } finally {
     await closeArea(A, context, page);
   }
@@ -301,7 +322,7 @@ export async function runOneHome(browser, base) {
     const where = keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
     keys.forEach((k) => known.add(`${g.kind} ${k}`));
     const ok = keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1 && inv2.get(k).places.has(g.home));
-    check(A, `one place (${g.finding}, D36): ${g.name}`, ok, where.join('; ') || 'not found');
+    check(A, `one place (${g.finding}, ${g.finding === 'P2' ? 'D37' : 'D36'}): ${g.name}`, ok, where.join('; ') || 'not found');
   }
   const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
   const tc = twice(controls, 'control');

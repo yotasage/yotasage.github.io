@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
-import { check, closeArea, npyFloat64, openArea, shot as shotTo } from './ui-lib.mjs';
+import { check, closeArea, npyFloat64, openArea, shot as shotTo, waitFor } from './ui-lib.mjs';
 
 const A = 'coherent';
 const FS = 1.25e9;
@@ -165,8 +165,11 @@ export async function runCoherent(browser, base) {
     report(gone && s.n === before.n && s.estimator === before.estimator && s.window === before.window,
       'Cancel restores', `N ${s.n}, ${s.estimator}, ${s.window}; before N ${before.n}, ${before.estimator}, ${before.window}`);
 
-    // Done keeps a row chosen in the table (opened from the badge this time).
+    // Done keeps a row chosen in the table. U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home in
+    // Record (it opens and flashes it); the panel is opened from there.
     await page.locator('[data-testid=fft-coherence-badge]').click();
+    const flashed = await waitFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid=fft-coherence][data-flash]')), 3000);
+    await page.locator('[data-testid=fft-open-coherent]').click();
     await page.waitForSelector('[data-testid=fft-coherent]');
     await page.waitForFunction(() => document.querySelector('[data-testid=fft-coh-f0]')?.dataset.f0 !== '');
     await page.locator('[data-testid=fft-coh-table] tbody tr[data-m="41"]').click();
@@ -174,8 +177,10 @@ export async function runCoherent(browser, base) {
     await page.locator('[data-testid=fft-coh-done]').click();
     await page.waitForTimeout(300);
     s = await shell();
-    report((await page.locator('[data-testid=fft-coherent]').count()) === 0 && s.n === '1024999' && s.estimator === 'dft',
-      'Done keeps (opened from the badge, row M = 41)', `N ${s.n}, ${s.estimator}`);
+    // U4c-1: the entry is worded with what it changed ("Coherent setup: N … → 1024999").
+    const undoTitle = (await page.locator('[data-testid=fft-undo]').getAttribute('title')) ?? '';
+    report((await page.locator('[data-testid=fft-coherent]').count()) === 0 && s.n === '1024999' && s.estimator === 'dft' && !!flashed && /^Undo Coherent setup: N [\d\s]+ → 1\s?024\s?999/.test(undoTitle),
+      'Done keeps (opened from the coherence home the f₀ line flashes, row M = 41), one undo entry worded with N', `N ${s.n}, ${s.estimator}, home flashed ${!!flashed}, undo "${undoTitle}"`);
 
     // Escape cancels.
     await open();

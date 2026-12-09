@@ -45,7 +45,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   result or null, active, shown, colour index) and `overlays` (`CompareOverlays`: the shown others' results, panels and (U2b-2) dataset ids,
   the same object while they do not change; `NO_OVERLAYS` otherwise).
 - [useCoherent.tsx](../../components/Fft/useCoherent.tsx) (3.5, U1c-2c): `useCoherent(store, result, activeDs)`: Snap
-  (`fft.undo.snap`), Coherent setup as a gesture (`begin` on open, Done `commit`, Cancel `cancel`), `useUndoKeys` and
+  (`onSnap(what)`: snapN, one `fft.undo.what` entry, true when N changed; U4c-1), Coherent setup as a gesture (`begin` on open, Done `commit` worded with N's change, Cancel `cancel`), `useUndoKeys` and
   `useSliderGestures` (blocked while it is open; `onPointerDownCapture` for the shell); `CoherentOverlay`: the lazy
   CoherentSetup with the setup and signal read from the store.
 - [FftShell.tsx](../../components/Fft/FftShell.tsx) (10.6, U1c-1, design.md §3): the studio shell on the plotter's
@@ -91,7 +91,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [setup/](../../components/Fft/setup/) (U1c-2a, design.md §3; P48, P49, P50): Data & Setup as one column of
   collapsible sections, each reading and changing the store itself (`useFft`, `useStore`), no file over 8.1 kB.
   `SetupPanel.tsx` (4.1): `fft-setup`, the notes for the whole setup (`fft-preset-note`, the resampled grid), the seven
-  sections in order, the `/simsetup/main` link; `SetupPanelProps` (only what the page has: the samples, the analysis,
+  sections in order (the `/simsetup/main` link is in the coherence home since U4c-1); `SetupPanelProps` (only what the page has: the samples, the analysis,
   the readers' messages, open/paste/preset/select, Snap, Coherent setup, the preset note), `ReadProblemView`.
   `Section.tsx` (5.4): `SetupSection` (`fft-setup-section-<id>` with `data-collapsed`, header button
   `fft-setup-toggle-<id>` with `aria-expanded`; collapsed bodies are not rendered; the collapsed list is read once
@@ -109,8 +109,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   Compare box moved to the Compare dock tab's rows) and the active one's read notes (`fft-read-note`). `SignalSection.tsx` (5.1): signal mode,
   time column, channels A/B or unit (`PlSelect` with test ids `fft-sig-mode`, `fft-time-col`, `fft-col-a`,
   `fft-col-b`, `fft-unit`), gain (not 0) and offset as `NumField`s, input gain, full scale, bits, interleave M.
-  `RecordSection.tsx` (4.7): fs (Hz) with its chip `fft-chip-fs`, N with `fft-chip-n` and "Snap to integer cycles"
-  and "Coherent setup…" (`fft-open-coherent`) under it (P42), Start, the resampling method (`fft-rs-method`) when the
+  `RecordSection.tsx` (4.7): fs (Hz) with its chip `fft-chip-fs`, N with `fft-chip-n` and the coherence home
+  `CoherenceBox.tsx` under it (U4c-1, D37, P2: `fft-coherence`, state `fft-coherence-state`, `fft-snap`, `fft-open-coherent`, `fft-simsetup-link`, the note `fft-coherence-note`), Start, the resampling method (`fft-rs-method`) when the
   grid needs it; Δf in the header. `EstimatorSection.tsx` (3.6): `fft-est`, Welch segments and overlap (`fft-w-ov`),
   CZT from/to. `WindowSection.tsx` (3.3): `fft-window` ("Auto (<chosen window>)" and the catalogue) and the
   parameter's slider (`fft-kaiser-beta`, `fft-cheb-db`, `fft-gauss-sigma`, `fft-tukey-alpha`; a drag is one entry
@@ -238,17 +238,22 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `fft-results` (ResultsList and the conditions `fft-conditions`; U4b-1, P17: "Measured with" (`fft.cond.title`) and a
   `<li>` per line of `conditionsLines` (lib/fft/resultsWords.ts): data, estimator with N and fs, the window and whether Auto chose it (U4b-2, D36: its ENBW is the Window figures'),
   band, harmonics and conventions in words; U4a: numbers by lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
-  diagnostics C1–C12 `fft-checks`, then the settings link, the results exports (P2: `loadResults()` loads
+  checks (ChecksList), then the settings link, the results exports (P2: `loadResults()` loads
   lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
   Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory panel at its part; the
-  metric info dialog went). `ResultsAndChecksProps` (`dock`, `onOpenCoherent`, `onInfo`), default `ResultsAndChecks`.
+  metric info dialog went). `ResultsAndChecksProps` (`dock`, `onShowCoherence`, `onSnap`, `onInfo`), default `ResultsAndChecks`.
 - [ResultsList.tsx](../../components/Fft/ResultsList.tsx) (4.2, U1c-2b, design.md §3): `fft-results-list`, one list of
   rows `fft-result-row` (U4b-1, D35, P1: one row per metric, `data-metric` the metric's id; `HEADLINE_METRICS`, SNR,
   SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under
   "More figures of merit"; parts `data-part=label|value`): label, value at the analysis's own formatting, unit, the
   sub-line (the metric's `secondary`), the convention in words as the row's tooltip (`conventionWords`) and the "i"
-  of every row; f₀'s coherence line is the button `fft-coherence-badge` that opens Coherent setup (U4b-2, D36: "Coherent" or "Non-coherent" only; M is the "Cycles in record (M)" row's, first under "More figures of merit"); `NOT_IN_RAIL` leaves out `M-HD2` (HD2/HD3 are the Harmonics table's, D36; the exports keep it). A label wraps at its spaces, a value
+  of every row; f₀'s coherence line is the button `fft-coherence-badge`, a pointer to the coherence home (U4c-1, D37: its words, a click opens and flashes the home; U4b-2, D36: "Coherent" or "Non-coherent" only; M is the "Cycles in record (M)" row's, first under "More figures of merit"); `NOT_IN_RAIL` leaves out `M-HD2` (HD2/HD3 are the Harmonics table's, D36; the exports keep it). A label wraps at its spaces, a value
   that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
+- [ChecksList.tsx](../../components/Fft/ChecksList.tsx) (U4c-1, D37, P18): `fft-checks`, the count `fft-checks-count` in words, each
+  `fft-check` (`data-check` id, `data-level`) with its level and finding in words, then `fft-check-fix` (`data-fix`,
+  worded as its undo entry; lib/fft/checkFixes.ts; C1/C10's coherent N through `onSnap`) or `fft-check-look`; `fft-check-applied`.
+- [AppliedNote.tsx](../../components/Fft/AppliedNote.tsx) (U4c-1): `useApplied()` (`mark()` after a dispatch; `shown` while that
+  entry is the last) and the line "Changed: …" (`fft.fix.applied`).
 - [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36) and
   the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
 - [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
@@ -326,6 +331,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   U1c-2b: `fft.dock.*` (tabs, open, no spurs), `fft.toolbar.*` (views, Show, Export), `fft.results.headline`/`all`.
 - [lib/ui/i18n/fftResults.ts](../../lib/ui/i18n/fftResults.ts) (U4b-1): `fft.cond.*` (the conditions under Results)
   and `fft.conv.*` (each metric's convention in words), read by lib/fft/resultsWords.ts; Norwegian in fftResultsNb.ts.
+- [lib/ui/i18n/fftChecks.ts](../../lib/ui/i18n/fftChecks.ts) (U4c-1): `fft.checks.*` counts and levels, `fft.fix.*`, `fft.look.C1`–`C15`, `fft.coh.home`; NB in fftChecksNb.ts.
 - [lib/ui/i18n/fftCursors.ts](../../lib/ui/i18n/fftCursors.ts) (U3b): `fft.cursor.*` (the canvas's label, the Cursors
   tab, the status line, the re-bin note); Norwegian in fftCursorsNb.ts.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the

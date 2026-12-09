@@ -1,5 +1,5 @@
-// U1c-2a: the Record section: fs, N with "Coherent setup…" and "Snap to integer cycles" under it (P42), the start
-// sample, the resampling method when the time grid needs it; Δf in the header. D18's chips say when fs or N followed the
+// U1c-2a: the Record section: fs, N with the coherence home under it (U4c-1, P2, D37: CoherenceBox with "Snap to
+// integer cycles", "Coherent setup…" and the Simulation setup link; P42), the start sample, the resampling method when the time grid needs it; Δf in the header. D18's chips say when fs or N followed the
 // data, with the way back to the visitor's own value.
 import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult } from '../../../lib/fft/types';
@@ -12,6 +12,7 @@ import PlSelect from '../../Plotter/PlSelect';
 import { useFft, useStore } from '../fftStore';
 import NumField, { by1, byPow2, shown } from './NumField';
 import { Row, SetupSection, useSetupPatch } from './Section';
+import CoherenceBox from './CoherenceBox';
 import s from '../../../styles/FftSetup.module.css';
 
 const selectFollowed = (st: FftState) => st.history.present.followed;
@@ -20,7 +21,7 @@ const selectRows = (st: FftState) => selectActiveDataset(st)?.rows ?? 16384;
 /** fs without trailing zeros: "100 MHz". */
 const fsText = (v: number) => fmtSi(v, 'Hz', 7);
 
-export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoherent }: { result: AnalysisResult | null; onSnapIntegerCycles: () => void; onOpenCoherent: () => void }) {
+export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoherent }: { result: AnalysisResult | null; onSnapIntegerCycles: () => boolean; onOpenCoherent: () => void }) {
   const { t } = useI18n();
   const store = useStore();
   const setup = useFft(selectSetup);
@@ -73,20 +74,9 @@ export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoher
         step={byPow2}
         note={nNote}
         onCommit={(v) => v !== null && patch({ n: v })}
-        after={
-          <>
-            {followed.n && chip('n', t('fft.chip.n'), shown(followed.n.own))}
-            <div className={s.actions}>
-              <button type="button" className={s.btn} onClick={onSnapIntegerCycles}>
-                {t('fft.setup.snapCycles')}
-              </button>
-              <button type="button" className={s.btn} onClick={onOpenCoherent} aria-haspopup="dialog" data-testid="fft-open-coherent">
-                {t('fft.setup.coherent')}
-              </button>
-            </div>
-          </>
-        }
+        after={followed.n && chip('n', t('fft.chip.n'), shown(followed.n.own))}
       />
+      <CoherenceBox result={result} onSnap={onSnapIntegerCycles} onOpenCoherent={onOpenCoherent} />
       <NumField
         id="fft-start"
         label={t('fft.setup.start')}

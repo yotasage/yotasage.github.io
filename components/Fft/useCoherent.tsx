@@ -7,23 +7,24 @@ import { selectSetup, selectSignal, type FftStore } from '../../lib/fft/state/st
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { useSliderGestures, useUndoKeys } from './fftStore';
 import { CoherentSetup } from './lazy';
+import { snapN } from '../../lib/fft/checkFixes';
 
 /**
- * Snap (`fft.undo.snap`: N for a whole number of cycles of the found tone) and Coherent setup (BL227): a gesture from
- * opening to Done (one entry) or Cancel (none); each choice is used at once. ux.md §3: Ctrl+Z, Ctrl+Shift+Z and
+ * Snap (N for whole cycles of the found tone, lib/fft/checkFixes.ts's snapN; `what` names the entry, the Checks' fix
+ * of C1 and C10 passes its own) and Coherent setup (BL227): a gesture from opening to Done (one entry, worded with
+ * what it changed on commit, U4c-1) or Cancel (none); each choice is used at once. ux.md §3: Ctrl+Z, Ctrl+Shift+Z and
  * Ctrl+Y on the page, a slider's drag one entry (./fftStore.tsx); `onPointerDownCapture` goes on the shell.
  */
 export function useCoherent(store: FftStore, result: AnalysisResult | null, activeDs: ParsedDataset | undefined) {
   const dispatch = store.dispatch;
-  const onSnap = useCallback(() => {
-    if (!result || !activeDs) return;
-    const f0 = result.tone.refinedFreqHz;
-    if (!Number.isFinite(f0) || f0 <= 0) return;
-    const s = store.getState().history.present.setup;
-    const targetCycles = Math.max(1, Math.round((f0 * s.n) / s.fs));
-    const idealN = Math.round((targetCycles * s.fs) / f0);
-    const n = Math.max(16, Math.min(activeDs.rows - s.start, idealN));
-    dispatch({ type: 'setup', patch: { n }, label: { key: 'fft.undo.snap', params: { n } } });
+  const onSnap = useCallback((what: string = 'fft.setup.snapCycles'): boolean => {
+    if (!result || !activeDs) return false;
+    const doc = store.getState().history.present;
+    const n = snapN({ result, setup: doc.setup, signal: doc.signal, rows: activeDs.rows });
+    if (n === null || n === doc.setup.n) return false;
+    // U4c-1 (P2): one entry worded with its change, "Snap to integer cycles: N 4096 → 4093".
+    dispatch({ type: 'setup', patch: { n }, label: { key: 'fft.undo.what', params: { what } } });
+    return true;
   }, [result, activeDs, store, dispatch]);
 
   const [coherentOpen, setCoherentOpen] = useState(false);
@@ -31,7 +32,7 @@ export function useCoherent(store: FftStore, result: AnalysisResult | null, acti
   const openCoherent = useCallback(() => {
     if (coherentRef.current) return;
     coherentRef.current = true;
-    dispatch({ type: 'begin', label: { key: 'fft.undo.coherent' } });
+    dispatch({ type: 'begin', label: { key: 'fft.undo.what', params: { what: 'fft.undo.coherent' } } });
     setCoherentOpen(true);
   }, [dispatch]);
   const applyCoherentN = useCallback(

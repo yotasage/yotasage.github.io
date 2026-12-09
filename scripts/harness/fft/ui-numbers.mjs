@@ -11,6 +11,7 @@
 // a tooltip (`DEV_CODES`: the metrics' export codes such as `snr:excl-H2..H10`, `thdn:-SNDR`, `enob:fs-corr`), read in
 // the same states plus the Theory panel (each metric's convention), and when the conditions under Results do not name
 // the estimator, the window, the band, the harmonics and the conventions in words, in English and Norwegian.
+// U4c-1 (P18): and on a check's id (`CHECK_IDS`) in the same states.
 import { check, closeArea, idle, note, openArea, openMenu, pick, plot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'numbers';
@@ -36,6 +37,12 @@ export const OLD_WORDS = /Mean bin floor|Snittgulv per bin|\b(?:blackman-harris|
  * lib/fft/resultsWords.test.ts uses the same pattern on every metric's words.
  */
 export const DEV_CODES = /\b(?!sha256:)[a-z][a-z0-9]*(?:-[a-z0-9]+)*:[^\s/]|\.\.H\d|\bH2\.\.Hn\b|\b(?:excl|incl)-|\bfs-corr\b|\bnon-harm\b|\bfolded-bins\b|log-of-mean-power|all-noise-as-jitter|-SNDR\b/g;
+
+/**
+ * U4c-1 (P18): a check's id (C1–C15, or a code such as C-LEAK) and the checks' old English-only header ("3 item(s)").
+ * The ids stay in `data-check` and in the results exports.
+ */
+export const CHECK_IDS = /\bC(?:1[0-5]|[1-9])\b|\bC-[A-Z]{2,}\b|\b\d+ item\(s\)/g;
 
 /** The page's visible text and the plot's words that are drawn on the canvas (title, axis labels, lines, badges). */
 const pageText = () => {
@@ -194,6 +201,8 @@ export async function runNumbers(browser, base) {
     `EN switch "${en.sw}", line "${en.line}"; NB switch "${nb.sw}", line "${nb.line}"`);
   const dev = finds(texts, DEV_CODES);
   check(A, 'no developer code in the page\'s text or tooltips, the Theory panel included (P6)', dev.length === 0, dev.slice(0, 6).join('; ') || `none in ${texts.length} states`);
+  const ids = finds(texts, CHECK_IDS);
+  check(A, 'no check id (C1–C15, C-LEAK) or "N item(s)" header on the page, the checks of every example included (P18)', ids.length === 0, ids.slice(0, 6).join('; ') || `none in ${texts.length} states`);
   const c = texts.conditions ?? [];
   const w = texts.welchConditions ?? [];
   const nbc = texts.nbConditions ?? [];

@@ -123,6 +123,31 @@ export function describeEdit(before: FftDoc, after: FftDoc): HistoryLabel {
 }
 
 /**
+ * U4c-1 (P2, P18): the label of an action the tool names, with what it changed: "Snap to integer cycles: N 4096 →
+ * 4093" is `{ key: 'fft.undo.what', params: { what: 'fft.setup.snapCycles', field: 'n', from: 4096, to: 4093 } }`
+ * (`what` is the words' key). N comes first, then fs; the other changes are counted (`fft.undo.whatMore`).
+ */
+export function whatLabel(what: string, before: FftDoc, after: FftDoc): HistoryLabel {
+  const changes = [...setupChanges(before.setup, after.setup), ...fieldChanges<SignalDef>(before.signal, after.signal)];
+  const at = (f: string) => changes.findIndex((c) => c.field === f);
+  const c = changes[at('n') >= 0 ? at('n') : Math.max(0, at('fs'))];
+  if (!c) return { key: 'fft.undo.what', params: { what } };
+  if (changes.length === 1) return { key: 'fft.undo.what', params: { what, ...c } };
+  return { key: 'fft.undo.whatMore', params: { what, ...c, count: changes.length - 1 } };
+}
+
+/** A label still to be worded from its change: `fft.undo.what` with only `what` (the store fills in the rest). */
+export function isPendingWhat(l: HistoryLabel | undefined): boolean {
+  return !!l && l.key === 'fft.undo.what' && l.params?.field === undefined && typeof l.params?.what === 'string';
+}
+
+/** The label an edit is kept under: a pending `fft.undo.what` worded from its change, else the given one or describeEdit's. */
+export function resolveLabel(label: HistoryLabel | undefined, before: FftDoc, after: FftDoc): HistoryLabel {
+  if (label && isPendingWhat(label)) return whatLabel(String(label.params?.what), before, after);
+  return label ?? describeEdit(before, after);
+}
+
+/**
  * Every dataset id the history refers to (past, present, future and a running gesture's base): the page keeps those
  * datasets' samples and may drop any other (ux.md §3: "their samples kept until no entry refers to them").
  */

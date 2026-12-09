@@ -1,18 +1,17 @@
 // Results (U1c-2b): the figures as one narrow list (ResultsList) with the conditions under it (U4b-1, P17: which
-// settings produced the figures, in words: lib/fft/resultsWords.ts), the diagnostics
-// C1-C12, the results exports, the settings link and saved presets; the Harmonics table and the Spurs in the dock's
+// settings produced the figures, in words: lib/fft/resultsWords.ts), the checks in words with their fixes (U4c-1,
+// ChecksList), the results exports, the settings link and saved presets; the Harmonics table and the Spurs in the dock's
 // tabs (DockTables). U1c-3b: a metric's "i" opens the Theory panel at its part (the info dialog went).
 import { useState } from 'react';
 import { into } from './portal';
 import ResultsList from './ResultsList';
 import DockTables from './DockTables';
+import ChecksList from './ChecksList';
 import type { DockHost } from './dock';
 import { useI18n } from '../../lib/ui/i18n';
-import type { TranslationKey } from '../../lib/ui/translations';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type * as ResultsExport from '../../lib/fft/export/results';
 import type { SavedUserPreset } from '../../lib/fft/state/settings';
-import { fmtParams, windowShortName } from '../../lib/fft/format';
 import { conditionsLines, type Words } from '../../lib/fft/resultsWords';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
@@ -27,8 +26,10 @@ export interface ResultsAndChecksProps {
   onDeleteUserPreset: (id: string) => void;
   /** U1c-2b: the studio shell's dock; its Harmonics table and Spurs tabs show the tables (else they follow Results). */
   dock?: DockHost;
-  /** Opens the "Coherent setup…" panel from the coherence line under Fundamental f₀ (BL227). */
-  onOpenCoherent?: () => void;
+  /** U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home in Record: opens and flashes it. */
+  onShowCoherence?: () => void;
+  /** The coherence home's Snap, used by the fix of C1 and C10 (true when it changed N). */
+  onSnap: (what: string) => boolean;
   /** U1c-3b: a metric's "i" opens the Theory panel at its part. */
   onInfo: (metricId: string, opener: HTMLElement) => void;
 }
@@ -50,12 +51,6 @@ function downloadText(content: string, filename: string, mime: string): void {
 }
 
 
-/** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7). */
-function checkWords(params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
-  const p = fmtParams(params);
-  return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null) } : p;
-}
-
 export default function ResultsAndChecks({
   result,
   savedPresets,
@@ -64,7 +59,8 @@ export default function ResultsAndChecks({
   onLoadUserPreset,
   onDeleteUserPreset,
   dock,
-  onOpenCoherent,
+  onShowCoherence,
+  onSnap,
   onInfo,
 }: ResultsAndChecksProps) {
   const { t } = useI18n();
@@ -96,7 +92,7 @@ export default function ResultsAndChecks({
   return (
     <>
       <section className={r.section} aria-label={t('fft.results.title')} data-testid="fft-results">
-        <ResultsList result={result} onInfo={onInfo} onOpenCoherent={onOpenCoherent} />
+        <ResultsList result={result} onInfo={onInfo} onShowCoherence={onShowCoherence} />
         <div className={r.conditions} data-testid="fft-conditions">
           <h4 className={r.condHead}>{t('fft.cond.title')}</h4>
           <ul className={r.condList}>
@@ -107,32 +103,7 @@ export default function ResultsAndChecks({
         </div>
       </section>
 
-      <section className={r.section} aria-label={t('fft.checks.title')} data-testid="fft-checks">
-        <h3 className={r.secHead}>
-          {t('fft.checks.title')}
-          <span className={r.secMeta}>{result.checks.length === 0 ? 'OK' : `${result.checks.length} item(s)`}</span>
-        </h3>
-        {result.checks.length === 0 ? (
-          <div className={`${styles.checkItem} ${styles.checkInfo}`}>
-            <span className={`${styles.checkCode} ${styles.statusGood}`}>OK</span>
-            <span>{t('fft.checks.allClear')}</span>
-          </div>
-        ) : (
-          <div className={styles.checkList}>
-            {result.checks.map((chk, idx) => {
-              const key = `fft.checks.${chk.id}` as TranslationKey;
-              const cls = chk.level === 'error' ? styles.checkError : chk.level === 'warn' ? styles.checkWarn : styles.checkInfo;
-              const codeCls = chk.level === 'error' ? styles.statusBad : chk.level === 'warn' ? styles.statusWarn : '';
-              return (
-                <div key={`${chk.id}-${idx}`} className={`${styles.checkItem} ${cls}`}>
-                  <span className={`${styles.checkCode} ${codeCls}`}>{chk.id}</span>
-                  <span>{t(key, checkWords(chk.params))}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      <ChecksList result={result} onSnap={onSnap} />
 
       <section className={r.section} aria-label={t('fft.results.exportLabel')}>
         <div className={r.actions}>

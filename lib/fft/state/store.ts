@@ -30,11 +30,12 @@ import {
   cancelGesture,
   commitGesture,
   createUndoStack,
-  describeEdit,
   pushEdit,
   redoEdit,
   redoLabel,
   referencedDatasetIds,
+  isPendingWhat,
+  resolveLabel,
   undoEdit,
   undoLabel,
   updateGesture,
@@ -231,7 +232,7 @@ export function reduceFft(state: FftState, action: FftAction): FftState {
     const h = state.history;
     const next = applyDocAction(h.present, action);
     if (next === h.present) return state;
-    const history = h.gesture ? updateGesture(h, next) : pushEdit(h, next, action.label ?? describeEdit(h.present, next));
+    const history = h.gesture ? updateGesture(h, next) : pushEdit(h, next, resolveLabel(action.label, h.present, next));
     return history === h ? state : { ...state, history };
   }
   switch (action.type) {
@@ -248,7 +249,9 @@ export function reduceFft(state: FftState, action: FftAction): FftState {
     case 'commit': {
       const h = state.history;
       const g = h.gesture;
-      const labelled = g && g.label === DESCRIBE_ON_COMMIT ? { ...h, gesture: { ...g, label: describeEdit(g.base, h.present) } } : h;
+      // U4c-1: a gesture named by the tool (Coherent setup) is worded with what it changed when it is committed.
+      const relabel = g && (g.label === DESCRIBE_ON_COMMIT || isPendingWhat(g.label));
+      const labelled = g && relabel ? { ...h, gesture: { ...g, label: resolveLabel(g.label === DESCRIBE_ON_COMMIT ? undefined : g.label, g.base, h.present) } } : h;
       const history = commitGesture(labelled);
       if (history === labelled) return state;
       return { ...state, history };

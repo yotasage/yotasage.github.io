@@ -14,6 +14,8 @@ import { applyDocAction, createFftState, createFftStore, type FftState } from '.
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { analysisSummary } from '../../lib/fft/layout';
 import SetupPanel from './setup/SetupPanel';
+import { expandSetupSection } from './setup/Section';
+import { flashWhen } from './flashRow';
 import ResultsAndChecks from './ResultsAndChecks';
 import { FftStoreContext } from './fftStore';
 import { CompareSlot, Note, PlotSlot } from './slots';
@@ -50,6 +52,16 @@ function initialState(ds: ParsedDataset): FftState {
 const NO_METRICS: AnalysisResult['metrics'] = [];
 const selectKind = (s: FftState) => s.history.present.signal.kind;
 const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
+
+/**
+ * U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home: Data & Setup opens, the Record section
+ * opens, and the home is scrolled to and flashed (as a chip's row, D35).
+ */
+function showCoherence(showSetup: () => void): void {
+  showSetup();
+  expandSetupSection('record');
+  void flashWhen(() => document.querySelector<HTMLElement>('[data-testid=fft-coherence]'));
+}
 
 export default function FftTool({ references }: FftToolProps) {
   const { t } = useI18n();
@@ -212,7 +224,8 @@ export default function FftTool({ references }: FftToolProps) {
             onLoadUserPreset={presets.onLoadUserPreset}
             onDeleteUserPreset={presets.onDeleteUserPreset}
             dock={hosts.dock}
-            onOpenCoherent={coh.openCoherent}
+            onShowCoherence={() => showCoherence(hosts.showSetup)}
+            onSnap={coh.onSnap}
             onInfo={openTheory}
           />
         ) : null,

@@ -37,6 +37,11 @@ function toggle(id: SetupSectionId): void {
   for (const l of listeners) l();
 }
 
+/** Opens section `id` if it is collapsed (U4c-1: a pointer such as the f₀ row's coherence line opens its home). */
+export function expandSetupSection(id: SetupSectionId): void {
+  if (current().includes(id)) toggle(id);
+}
+
 function subscribe(l: () => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);

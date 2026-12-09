@@ -1,16 +1,12 @@
 // U1c-2a: Data & Setup as one narrow column of collapsible sections (docs/fft/design.md §3): Datasets, Signal, Record,
 // Estimator, Window, Band, Conventions (the order and its reasons in lib/fft/setupView.ts), with the notes that belong
-// to the whole setup above them (a loaded saved setup, E38; a resampled time grid) and the /simsetup/main link under
-// them. Each section reads and changes the store itself (P48, P50); the props are what only the page has: the
+// to the whole setup above them (a loaded saved setup, E38; a resampled time grid); the /simsetup/main link is in the
+// Record section's coherence home since U4c-1 (P2). Each section reads and changes the store itself (P48, P50); the props are what only the page has: the
 // samples, the analysis, the readers' messages and the actions that need them.
-import Link from 'next/link';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult, ParsedDataset } from '../../../lib/fft/types';
 import type { BuiltinPresetId } from '../../../lib/fft/data/presets';
-import { buildSimSetupHref } from '../../../lib/fft/state/settings';
 import { DB_DECIMALS, fmtDb, fmtSi } from '../../../lib/fft/format';
-import { selectSetup } from '../../../lib/fft/state/store';
-import { useFft } from '../fftStore';
 import DatasetsSection, { type ReadProblemView } from './DatasetsSection';
 import SignalSection from './SignalSection';
 import RecordSection from './RecordSection';
@@ -33,7 +29,8 @@ export interface SetupPanelProps {
   onUploadFiles: (files: FileList | File[]) => void;
   onPasteText: (text: string) => void;
   onLoadPreset: (id: BuiltinPresetId) => void;
-  onSnapIntegerCycles: () => void;
+  /** True when it changed N. */
+  onSnapIntegerCycles: () => boolean;
   onOpenCoherent: () => void;
   /** E38: the note on a loaded saved setup, with its way to dismiss it. */
   presetNote: string | null;
@@ -42,11 +39,9 @@ export interface SetupPanelProps {
 
 export default function SetupPanel(props: SetupPanelProps) {
   const { t } = useI18n();
-  const setup = useFft(selectSetup);
   const { result } = props;
   const grid = result?.timeGrid.kind;
   const resample = (grid === 'nonuniform' || grid === 'gaps') && result?.resample ? result.resample : null;
-  const simHref = buildSimSetupHref(setup.fs, result?.tone.refinedFreqHz ?? setup.f0Hint, setup.n);
 
   return (
     <div className={s.column} data-testid="fft-setup">
@@ -85,9 +80,6 @@ export default function SetupPanel(props: SetupPanelProps) {
       <WindowSection result={result} />
       <BandSection />
       <ConventionsSection />
-      <Link href={simHref} className={s.link}>
-        {t('fft.setup.checkSimsetup')}
-      </Link>
     </div>
   );
 }
