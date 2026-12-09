@@ -47,3 +47,13 @@ with phase 6 after V6b".**
 - **H2** page (split if large): the strip, Customize…, pins, tile menu, pass/fail, meter view, collapse, phone.
 - **H3** checks: a one-home area (every tile equals its rail row; a click opens and flashes it), every preset, the
   phone ≥ 60 % rule, the whole `npm run ui`.
+
+## From the FFT's build (relayed 2026-12-09 by -49; fft commit `25b7d3c8`, notes-U4d-1.md there)
+
+- **D39 (owner, 2026-12-09), layout:** with the strip shown, the chart keeps at least 55 % of 1440×900 with both side
+  panels open, and at least 60 % with the strip collapsed; the strip keeps its full size (large figures readable from
+  a distance win over chart area). Phone: ≥ 60 % of 390×844, unchanged. The FFT's strip is a 76 px row at 1440 px.
+- The strip's code went into a chunk fetched at page start and drawn with the first result, with a placeholder of its
+  height so the chart does not move; that kept the first-load JS budget (INL: B-JS, V6d).
+- A tile whose figure is not computed shows "—" with the reason, rather than hiding.
+- H0 reads `notes-U4d-1.md` at fft `25b7d3c8` for the tile and config model (docs only).
