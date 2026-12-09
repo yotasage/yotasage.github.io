@@ -262,7 +262,15 @@ not "moved", since the plotter dashes a moved leader, the reverse of D42); INL u
 tikz.ts nor scene/matplotlib.ts. INL finished phase 7 (`a44cf793`, its own leader flip in `lib/inl/plot/annotate.ts`,
 no plotter file changed). INL's **BL461**: the Height field's placeholder in the shared
 `components/Plotter/ExportSetupFields.tsx` is cut at every width; it stays with INL unless an fft step touches that
-file, which then fixes it and tells INL first. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
+file, which then fixes it and tells INL first.
+**The plotter's side panels in all three studio tools** (owner to INL, 2026-12-10: "Why not use the same trace and data
+views / panes as the plotter tool has in the left sidepanel? And putting the inspector in the right sidepanel ... The
+same goes for the FFT tool really"; the chart toolbar's buttons in one place for every chart kind, INL's R25). Agreed
+with `-77` on 2026-12-10: INL's research step W0 (`docs/inl-dnl/notes-W0.md` on `inl-dnl-2`, written to apply to the
+FFT too, the Results rail's place included) proposes the generic seam in the shared plotter panel files
+(DataSidebarPanel, Inspector, inspector/*, PlotterShell, PlotterRegions); INL sends it to fft's coordinator before any
+code; **`inl-dnl-2` makes it, and fft changes none of those files** until it takes `inl-dnl-2`'s version at the merge
+and builds its own adoption on it. StudioTokens, `useShellLayout` and the shell spec stay fft's; INL asks first. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
 automatic and solid once dragged (INL flips its annotate.ts in P7).
 
 **The owner's standing words today:** fix the backlog items they name as they come; "You may start an additional agent
@@ -270,3 +278,48 @@ for research and documentation work" (recorded in docs/agent-workflow.md); the o
 worktree. **Lesson 9:** a research agent beside the code step (no builds, no ports, its own notes file only) cut the
 following code step's cost (U7d's brief named the line to change); keep using it for the next code step's research.
 
+
+## State at the seventh handover (2026-12-10, from `yotasage-github-io-49` to `yotasage-github-io-28`, after `9ec2389c`)
+
+On the owner's word. No step agent is running; ports 3029–3031 are free; `-49` stops its `next dev` on 3032 and its
+watchdog at the handover, so the new coordinator starts its own server and watchdog at once.
+
+**Done since the sixth handover** (one commit per step, each verified by `-49`: tree clean, `npm run check` counts,
+ports): U8b drag zoom, D41 (`469eb02b`); BL328's research (`4ee7d3ad`, [notes-U7h-research.md](notes-U7h-research.md))
+and **U7h-1** the two-tone noise account in the engine, D45 (`d375975a`; shared `lib/dsp/metrics.ts`/`estimate.ts`,
+single tone bit for bit, plotter check 257) and **U7h-2** its page (`2b09356b`; product names, Cycles M₁/M₂, SNR words;
+**BL328 done**); U8c research (`c05227e3`), **U8c-1** callout model, placement, exports and the shared `leaderDash`
+(`3cf6485e`) and **U8c-2** the drag, resets and touch (`f94fa3b3`); U8d research (`b791f116`), **U8d-1** notes model
+(`3b4b8904`), **U8d-2a** Text and Arrow tools, editor, lazy part (`d478917d`), **U8d-2b** Notes list, touch, phone
+(`5f6ccd9e`) and **U8d-3** note styling (`9ec2389c`). **U8 is done.** status.md was split (finished rows in
+[status-done.md](status-done.md)); modules.md lost its waveforms part to modules-waveforms.md; modules-harness-ui.md
+has a part 2.
+
+**Counts at `9ec2389c`:** `npm run check` 487 PASS, 0 FAIL, 1 XFAIL (E2); `npm run ui` whole 515 PASS, 1 FAIL (`hover`'s
+legend after a reload 8 px off under load; 15/15 alone; the known flaky row); root `npm test` 1138 pass, 0 fail, 2
+skipped; the plotter's check 257 PASS; perf B-JS 250.9 of 251.5 kB (15 scripts), B-PAN 1.3 ms, B-HOVER 1.5 ms,
+B-PHONE 5.3 ms. Flakes seen once each and passed alone: area `phone` (a 60 s wait), `a11y`'s customize state, the
+plotter's random `sliced.test.ts` case 962.
+
+**B-JS lessons (U8b–U8d-3, recorded in their notes):** a module shared between the first load and a lazy chunk leaves
+the big concatenated module and compresses worse; a lazy part that imports a first-load CSS module split a chunk
+(+0.9 kB). Pass state and styles in as props. Room was made by MarkersTable, usePlotTouch, the label edits, the
+session's label and note checks and the link's encoder and reader going lazy (a link visit now fetches one small chunk
+more). Undo and Redo show only their arrows from 768 to 1365 px so the toolbar keeps one row from 1280 px.
+
+**Next:** X1 (start screen; B-OPEN-WAV OVER under load is X1's), X2, E1 (T1's figure 10 × 7.5 in at 7.9 pt), E2,
+Checkpoint 3, N1–N10, R1. Backlog added: BL329 (TikZ/matplotlib callout boxes one box height above the SVG's), BL330
+(single-tone SINAD counts the noise fill in harmonic bins twice; moves results, its own step), BL331 (the two-tone
+product table's 108 rows; C5's look-at word), BL332 (callouts by keyboard, hidden callouts). fft's next free id
+**BL333**. **New owner request** (to INL, 2026-12-10, naming the FFT too): the plotter's side panels in every studio
+tool (see "Agreements" above: INL's W0 designs the shared seam, `inl-dnl-2` makes it, fft adopts it after taking that
+branch at the merge). Plan the FFT's adoption as a step of its own once W0's notes arrive from `-77`; FFT's open
+question is where the Results rail goes (the dock is a candidate).
+
+**Cost:** every code step reached 240–340k tokens against a 130k brief, even with a research agent's file:line notes
+first; the extra came mostly from repeated whole `npm run ui` runs and harness flakes. Research agents cost 150–210k.
+Briefs now say "only the touched areas while working, the whole run once at the end".
+
+**INL & DNL (`-77`):** phase 7 finished (`a44cf793`); phase 8 (R23–R26, the plotter's panels) starting with W0. INL
+imports types `MarkerShape`, `LineStyle`, `PlotAnnotation`, `TraceInfo` from `lib/plotter/types.ts` (ask before a shape
+change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height placeholder) stays with INL.
