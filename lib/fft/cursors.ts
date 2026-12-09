@@ -11,9 +11,10 @@
 import type { AnalysisResult, SpectrumScale, YAxisUnit } from './types';
 import { plotLevel, unitLevel } from './dsp/spectrum';
 import { FLOOR_REL } from '../dsp/metrics';
+import { harmonicName, tonePair } from './tonePair';
 
 /** The parts of a result the cursors and the peak search read. */
-export type CursorSource = Pick<AnalysisResult, 'spectrum' | 'bins' | 'noise' | 'conditions' | 'tone' | 'harmonics' | 'setup'>;
+export type CursorSource = Pick<AnalysisResult, 'spectrum' | 'bins' | 'noise' | 'conditions' | 'tone' | 'secondTone' | 'harmonics' | 'setup'>;
 
 /** Σ P[k] for k = first … last (unit², noise-calibrated): the band power of a range of bins, the one formula for it. */
 export function binRangePower(power: ArrayLike<number>, first: number, last: number): number {
@@ -55,9 +56,12 @@ export interface BandNoise {
   /** Mean density over the counted bins: input-referred unit/√Hz and dB re FS² (or 1 unit²) per Hz. */
   meanAsd: number;
   meanNsdDb: number;
-  /** 10·log10(P_s / noise) (with the harmonics in the range added when the SNR convention counts them). */
+  /** 10·log10(P_s / noise) (with the harmonics in the range added when the SNR convention counts them). On two tones
+   *  (D45, U7h-2) P_s is both tones' power and the distortion products take the harmonics' place. */
   snrDb: number;
   harmonicsIncluded: boolean;
+  /** Two tones: `excluded` names the tones f₁, f₂ and the distortion products ("2f₁ − f₂"). */
+  products: boolean;
   /** The tone's peak bin lies in the cursors' range. */
   toneInBand: boolean;
 }
@@ -114,8 +118,15 @@ export function bandNoise(r: CursorSource, first: number, last: number): BandNoi
   const excluded: string[] = [];
   const meets = (s: number, e: number) => s <= hi && e >= lo;
   if (r.bins.dcEnd >= 0 && meets(0, r.bins.dcEnd)) excluded.push('DC');
-  if (meets(r.bins.signalBins[0], r.bins.signalBins[1])) excluded.push('f0');
-  for (const h of r.bins.harmonicBins) if (meets(h.start, h.end)) excluded.push(`H${h.order}`);
+  const pair = tonePair(r);
+  const strong = pair ? (pair.f1 === r.tone ? 'f₁' : 'f₂') : 'f0';
+  if (meets(r.bins.signalBins[0], r.bins.signalBins[1])) excluded.push(strong);
+  if (pair) {
+    // Two tones (D45): the other tone at its peak bin, the products by name from their own bins (BinSets keeps only
+    // the order, several products per order).
+    if (r.secondTone!.bin >= lo && r.secondTone!.bin <= hi) excluded.push(strong === 'f₁' ? 'f₂' : 'f₁');
+    for (const h of r.harmonics) if (h.leftOut === null && meets(h.bins[0], h.bins[1])) excluded.push(harmonicName(h));
+  } else for (const h of r.bins.harmonicBins) if (meets(h.start, h.end)) excluded.push(`H${h.order}`);
   const harmonicsIncluded = !r.setup.conventions.snrExcludesHarmonics;
   let harmonicPower = 0;
   if (harmonicsIncluded) for (const h of r.harmonics) if (h.counted && h.bin >= lo && h.bin <= hi) harmonicPower += h.power;
@@ -134,8 +145,9 @@ export function bandNoise(r: CursorSource, first: number, last: number): BandNoi
     rms: Math.sqrt(power / gainSq),
     meanAsd: Math.sqrt(perBin / (Math.max(1e-30, sp.df) * gainSq)),
     meanNsdDb: unitLevel(sp, 'nsdDbfsHz')(perBin),
-    snrDb: 10 * Math.log10(r.tone.power / Math.max(1e-300, power + harmonicPower)),
+    snrDb: 10 * Math.log10((r.tone.power + (pair ? r.secondTone!.power : 0)) / Math.max(1e-300, power + harmonicPower)),
     harmonicsIncluded,
+    products: pair !== null,
     toneInBand: r.tone.bin >= first && r.tone.bin <= last,
   };
 }

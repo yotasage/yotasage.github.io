@@ -62,14 +62,16 @@ export function exportResultsCsv(result: AnalysisResult): string {
     );
   }
 
+  // U7h-2 (D45): a two-tone record's distortion products by name ("2f1 − f2", dBc to the weaker tone) with m, n and order.
   for (const h of result.harmonics) {
+    const product = h.m !== undefined && h.n !== undefined && h.label !== undefined;
     rows.push(
       csvRow([
-        'Harmonic',
-        `HD${h.order}`,
+        product ? 'Product' : 'Harmonic',
+        product ? h.label! : `HD${h.order}`,
         h.dbc.toFixed(4),
         'dBc',
-        `folded=${h.foldedFreqHz.toFixed(3)}Hz;zone=${h.nyquistZone}${h.overlappedWith ? `;overlap=${h.overlappedWith}` : ''}`,
+        `${product ? `m=${h.m};n=${h.n};order=${h.order};` : ''}folded=${h.foldedFreqHz.toFixed(3)}Hz;zone=${h.nyquistZone}${h.overlappedWith ? `;overlap=${h.overlappedWith}` : ''}`,
       ]),
     );
   }

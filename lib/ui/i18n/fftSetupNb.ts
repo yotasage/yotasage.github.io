@@ -59,6 +59,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.setup.resampleLinear': 'Lineær',
   'fft.setup.resampleCubic': 'Kubisk spline',
   'fft.setup.convSnrExcl': 'SNR utelater H2–H{n} (IEEE 1241); av teller de som støy',
+  'fft.setup.convSnrExclIm': 'SNR utelater IM-produktene av orden 2–{n}; av teller de som støy',
   'fft.setup.convThdNeg': 'THD som negativ dBc (−80 dBc, ikke 80 dB)',
   'fft.setup.convEnobFs': 'ENOB referert til fullskala (0 dBFS) når fullskala er satt',
   'fft.setup.convNoiseComp': 'Støybøtter som er utelatt (DC, tone, harmoniske) fylles inn fra resten',

@@ -15,6 +15,7 @@ import { buildMetricsList } from './metricsList';
 import { buildTimePlotSteps, plannedLength, plotKey, prepareRecordSteps, resampleTarget, sliceOf, statsKey, type PreparedRecord } from './record';
 import { buildDiagnosticsChecks } from './report';
 import { fmtSi } from '../format';
+import { harmonicName } from '../tonePair';
 import { cztStage, spectrumKey, spectrumStageSteps, type SpectrumStage } from './spectrumStage';
 import { KAISER_BETA } from '../../dsp/limits';
 import type { StageCache } from './stageCache';
@@ -163,6 +164,7 @@ function report(input: AnalysisInput, s: SpectrumStage, m: Measured, rec: Prepar
     sndrDb: f.sndrDb,
     fs,
     harmonicOverlapCount: m.harmonics.filter((h) => h.leftOut === 'overlap').length,
+    productOverlaps: m.harmonics.some((h) => h.label !== undefined) ? m.harmonics.filter((h) => h.leftOut === 'overlap').map(harmonicName) : null,
     parsevalRelError: s.raw.parsevalRelError,
     spectrum,
     setup,

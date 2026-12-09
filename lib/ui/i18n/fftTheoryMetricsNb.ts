@@ -3,11 +3,11 @@ import type { en } from './fftTheoryMetrics';
 
 export const nb: Record<keyof typeof en, string> = {
   'fft.theory.d.M-FUND': 'Grunntonens frekvens (sinustilpasning med fire parametre etter IEEE 1057, eller heltallsbinen til en koherent tone) og effekten summert over de binene vinduets eksakte respons trenger.',
-  'fft.theory.d.M-CYCLES': 'Antall perioder av grunntonen i opptaket på N sampler, og om M og N er relativt primiske (koherens).',
-  'fft.theory.d.M-SNDR': 'Forholdet mellom signal og støy pluss forvrengning over alle bins i det aktive båndet, utenom DC og grunntonen.',
-  'fft.theory.d.M-ENOB': 'Effektivt antall bit utledet fra SNDR, eventuelt korrigert for et inngangssignal under fullt utslag.',
-  'fft.theory.d.M-SNR': 'Signal-støy-forholdet utenom DC, grunntonen og (som standard) de harmoniske binene H2–Hn.',
-  'fft.theory.d.M-THDN': 'Total harmonisk forvrengning pluss støy, relativt til grunntonen.',
+  'fft.theory.d.M-CYCLES': 'Antall perioder av grunntonen i opptaket på N sampler, og om M og N er relativt primiske (koherens). Med to toner gis hver tones perioder (M₁, M₂) og koherens.',
+  'fft.theory.d.M-SNDR': 'Forholdet mellom signal og støy pluss forvrengning over alle bins i det aktive båndet, utenom DC og grunntonen. Med to toner er signalet begge tonene og forvrengningen alle IM-produkter av orden 2–n.',
+  'fft.theory.d.M-ENOB': 'Effektivt antall bit utledet fra SNDR, eventuelt korrigert for et inngangssignal under fullt utslag. Med to toner er A_pk amplituden til en sinus med begge tonenes effekt.',
+  'fft.theory.d.M-SNR': 'Signal-støy-forholdet utenom DC, grunntonen og (som standard) de harmoniske binene H2–Hn. Med to toner er signalet begge tonene, og IM-produktene m·f₁ + n·f₂ av orden 2–n tar de harmoniskes plass.',
+  'fft.theory.d.M-THDN': 'Total harmonisk forvrengning pluss støy, relativt til grunntonen. Med to toner er den relativ til begge tonenes effekt, og IM-produktene av orden 2–n regnes som forvrengning.',
   'fft.theory.d.M-THD': 'Total harmonisk forvrengning summert over de foldede harmoniske H2 til Hn innenfor det aktive båndet.',
   'fft.theory.d.M-HD2': 'Nivåene til 2. og 3. harmoniske relativt til grunntonen (med folding om Nyquist).',
   'fft.theory.d.M-SFDR': 'Spuriousfritt dynamisk område fra grunntonen til den største spuren (harmonisk eller ikke-harmonisk).',

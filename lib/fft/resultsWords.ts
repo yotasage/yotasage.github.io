@@ -7,6 +7,7 @@
 
 import { fmtInt, fmtPct, fmtSi, windowShortName } from './format';
 import type { AnalysisResult, MetricPhrase, MetricValue } from './types';
+import { imName, tonePair } from './tonePair';
 
 /** The page's words: `useI18n().t` cast to plain keys (as FftTool does for the status summary). */
 export type Words = (key: string, params?: Record<string, string | number>) => string;
@@ -35,7 +36,9 @@ export function conditionsLines(r: AnalysisResult, t: Words): string[] {
   const [lo, hi] = c.bandHz;
   lines.push(s.band ? t('fft.cond.band', { lo: fmtSi(lo, 'Hz', 5), hi: fmtSi(hi, 'Hz', 5) }) : t('fft.cond.bandAll', { hi: fmtSi(hi, 'Hz', 5) }));
   const h = c.harmonics;
-  lines.push(t(conv.snrExcludesHarmonics ? 'fft.cond.snrExcl' : 'fft.cond.snrIncl', { n: h }));
+  // U7h-2 (D45): on two tones the SNR convention leaves out (or counts) the IM products of orders 2…H.
+  const im = tonePair(r) !== null;
+  lines.push(t(conv.snrExcludesHarmonics ? (im ? 'fft.cond.snrExclIm' : 'fft.cond.snrExcl') : im ? 'fft.cond.snrInclIm' : 'fft.cond.snrIncl', { n: h }));
   lines.push(t(conv.thdNegativeDb ? 'fft.cond.thdNeg' : 'fft.cond.thdPos', { n: h }));
   lines.push(t(s.fullScale === null ? 'fft.cond.enobNoScale' : conv.enobFsCorrection ? 'fft.cond.enobFs' : 'fft.cond.enobNoFs'));
   lines.push(t(c.noiseFill ? 'fft.cond.fill' : 'fft.cond.noFill'));
@@ -58,6 +61,8 @@ export function conventionWords(m: Pick<MetricValue, 'id' | 'convention'>, t: Wo
   if (code === 'enob:no-fs-corr') return t('fft.conv.enobNoFs');
   if ((x = code.match(/^snr:excl-H2\.\.H(\d+)$/))) return t('fft.conv.snrExcl', { n: Number(x[1]) });
   if (code === 'snr:incl-harm') return t('fft.conv.snrIncl');
+  if ((x = code.match(/^snr:excl-IM2\.\.IM(\d+)$/))) return t('fft.conv.snrExclIm', { n: Number(x[1]) });
+  if (code === 'snr:incl-im') return t('fft.conv.snrInclIm');
   if (code === 'thdn:-SNDR') return t('fft.conv.thdn');
   if ((x = code.match(/^thd:H2\.\.H(\d+):(neg|pos)$/))) return t(x[2] === 'neg' ? 'fft.conv.thdNeg' : 'fft.conv.thdPos', { n: Number(x[1]) });
   if (code === 'folded-bins') return t('fft.conv.folded');
@@ -112,8 +117,9 @@ const OVERLAP: Record<string, string> = {
   'at Nyquist': 'fft.table.atNyquist',
 };
 
-/** A harmonic's overlap in words ("the fundamental" → "grunntonen"); "DC" and "H3" read the same. */
+/** A harmonic's overlap in words ("the fundamental" → "grunntonen"); "DC" and "H3" read the same, a two-tone product
+ *  with subscripts ("f1 + f2" → "f₁ + f₂", U7h-2). */
 export function overlapWords(raw: string, t: Words): string {
   const key = OVERLAP[raw];
-  return key ? t(key) : raw;
+  return key ? t(key) : imName(raw);
 }

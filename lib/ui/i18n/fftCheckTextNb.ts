@@ -31,6 +31,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.checks.C3': 'Klipping eller metning oppdaget: {count} prøver ({pct}%) ved fullskala.',
   'fft.checks.C4': 'Ikke-uniformt tidsnett resamplet med {method} til {fs} (estimert feilgrense {errDb} dB under signal).',
   'fft.checks.C5': 'Overlapp eller drift i harmoniske oppdaget ({overlaps} overlapp, maks drift {driftBins} bøtter).',
+  'fft.checks.C5im': 'IM-produkter faller på en tone eller på hverandre ({products}), så de utelates fra SINAD og THD+N.',
   'fft.checks.C6': 'Stor DC-offset ({dc}) overstiger AC-toppverdi ({amp}); DC-bøtter utelates fra AC-effekt.',
   'fft.checks.C7': 'Parseval-energikontroll overskred toleransen (relativ feil {relErr}).',
   'fft.checks.C8': 'Grunntonen er svak, eller en annen tone er nesten like sterk ({marginDb} dB over gulvet).',

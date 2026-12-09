@@ -14,6 +14,7 @@
 // U4c-1 (P18): and on a check's id (`CHECK_IDS`) in the same states. U5b-2 (BL307): those states include the Compare
 // tab with every example opened, whose Checks column must have checks to word.
 import { check, closeArea, idle, note, openArea, openMenu, pick, plot, stored, waitFor } from './ui-lib.mjs';
+import { runTwoTone } from './ui-twotone.mjs';
 
 const A = 'numbers';
 const VIEW = { width: 1440, height: 900 };
@@ -224,4 +225,6 @@ export async function runNumbers(browser, base) {
     condOk, `EN: ${c.join(' | ')}; Welch: ${w[1] ?? 'none'}; NB: ${nbc.slice(1, 4).join(' | ')}`);
   const wt = texts.welchTitle ?? '';
   check(A, 'a Welch analysis is titled Welch with its window and segments (P7)', /— Welch, [^,]+, \d+ segments of [\d ]+$/.test(wt), `"${wt}"`);
+  // U7h-2 (D45): a two-tone record's products, rail and words (ui-twotone.mjs).
+  await runTwoTone(browser, base);
 }

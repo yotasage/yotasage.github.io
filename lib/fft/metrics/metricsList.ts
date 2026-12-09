@@ -100,6 +100,29 @@ function upperTone(p: MetricsListInput, pair: TonePair): MetricValue {
   };
 }
 
+const TWO = ' With two tones ';
+const CYCLES_TEXT = `Number of fundamental periods captured in the N-sample record and prime/coprime coherence status.${TWO}each tone's cycles (M₁, M₂) and coherence are given.`;
+
+/** U7h-2 (D45): a two-tone record's Cycles row: both tones' cycles (M₁ of f₁, M₂ of f₂) and each one's coherence. */
+function cyclesPair(pair: TonePair, perSegment: boolean): MetricValue {
+  const { f1, f2 } = pair;
+  const coh = f1.isCoherent && f2.isCoherent ? 'coherent' : f1.isCoherent ? 'f₁ coherent' : f2.isCoherent ? 'f₂ coherent' : 'non-coherent';
+  const cohKey = f1.isCoherent && f2.isCoherent ? 'coherent' : f1.isCoherent ? 'coherentF1' : f2.isCoherent ? 'coherentF2' : 'nonCoherent';
+  return {
+    id: 'M-CYCLES',
+    group: 'fundamental',
+    label: perSegment ? 'Cycles per segment (M₁, M₂)' : 'Cycles in record (M₁, M₂)',
+    value: f1.cycles,
+    formatted: `${fmtCycles(f1.cycles, f1.isCoherent)}, ${fmtCycles(f2.cycles, f2.isCoherent)}`,
+    unit: coh,
+    words: { label: W(perSegment ? 'cyclesSegmentPair' : 'cyclesPair'), unit: W(cohKey) },
+    convention: 'coherence:leakage',
+    formulaTex: 'M_i = \\frac{f_i N}{f_s},\\quad \\gcd(M_i, N) = 1',
+    description: CYCLES_TEXT,
+    referenceKey: 'AD',
+  };
+}
+
 /** The fundamental, SNDR, ENOB, SNR and THD+N. */
 function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
   const unitSym = unitOf(p);
@@ -125,7 +148,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       referenceKey: 'IEEE1241',
       secondary: levelText(ft, unitSym),
     },
-    {
+    pair ? cyclesPair(pair, perSegment) : {
       id: 'M-CYCLES',
       group: 'fundamental',
       label: perSegment ? 'Cycles per segment (M)' : 'Cycles in record (M)',
@@ -135,8 +158,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       words: { label: W(perSegment ? 'cyclesSegment' : 'cycles'), unit: W(p.tone.isCoherent ? 'coherent' : 'nonCoherent') },
       convention: 'coherence:leakage',
       formulaTex: 'M = \\frac{f_0 N}{f_s},\\quad \\gcd(M, N) = 1',
-      description:
-        'Number of fundamental periods captured in the N-sample record and prime/coprime coherence status.',
+      description: CYCLES_TEXT,
       referenceKey: 'AD',
     },
     {
@@ -150,7 +172,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       formulaTex:
         '\\text{SNDR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{P_{\\text{noise}} + P_{\\text{THD}}}\\right)',
       description:
-        'Signal-to-Noise-and-Distortion ratio over all active band bins excluding DC and fundamental.',
+        `Signal-to-Noise-and-Distortion ratio over all active band bins excluding DC and fundamental.${TWO}the signal is both tones and the distortion every IM product of orders 2–n.`,
       referenceKey: 'IEEE1241',
       secondary:
         p.setup.bits !== null
@@ -172,7 +194,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
           ? '\\text{ENOB} = \\frac{\\text{SNDR} - 1.76 + 20\\log_{10}\\!\\left(\\frac{\\text{FS}}{2 A_{\\text{pk}}}\\right)}{6.02}'
           : '\\text{ENOB} = \\frac{\\text{SNDR} - 1.76}{6.02}',
       description:
-        'Effective Number of Bits derived from SNDR, optionally corrected for input drive below full scale.',
+        `Effective Number of Bits derived from SNDR, optionally corrected for input drive below full scale.${TWO}A_pk is the amplitude of a sine with both tones' power.`,
       referenceKey: 'KesterMT003',
       secondary:
         p.setup.bits !== null
@@ -201,13 +223,14 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
         ? { formatted: W('snrCapped'), sub: p.osr > 1.05 ? [W('noNoise'), W('plain', { text: `OSR = ${fmtSig(p.osr, 3)}×` })] : [W('noNoise')] }
         : undefined,
       unit: 'dB',
+      // U7h-2 (D45): on two tones the convention leaves out (or counts) the IM products of orders 2…H.
       convention: p.conv.snrExcludesHarmonics
-        ? `snr:excl-H2..H${p.harmonicsCount}`
-        : 'snr:incl-harm',
+        ? pair ? `snr:excl-IM2..IM${p.harmonicsCount}` : `snr:excl-H2..H${p.harmonicsCount}`
+        : pair ? 'snr:incl-im' : 'snr:incl-harm',
       formulaTex:
         '\\text{SNR} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{sig}}}{P_{\\text{noise}}}\\right)',
       description:
-        'Signal-to-Noise Ratio excluding DC, fundamental, and (by default) harmonic bins H2–Hn.',
+        `Signal-to-Noise Ratio excluding DC, fundamental, and (by default) harmonic bins H2–Hn.${TWO}the signal is both tones, and the IM products m·f₁ + n·f₂ of orders 2–n take the harmonics' place.`,
       referenceKey: 'IEEE1241',
       secondary: p.osr > 1.05 ? `OSR = ${fmtSig(p.osr, 3)}×` : undefined,
     },
@@ -221,7 +244,7 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       convention: 'thdn:-SNDR',
       formulaTex:
         '\\text{THD+N} = 10\\log_{10}\\!\\left(\\frac{P_{\\text{noise}} + P_{\\text{THD}}}{P_{\\text{sig}}}\\right)',
-      description: 'Total Harmonic Distortion plus Noise relative to the fundamental tone.',
+      description: `Total Harmonic Distortion plus Noise relative to the fundamental tone.${TWO}it is relative to both tones' power, the IM products of orders 2–n counted as distortion.`,
       referenceKey: 'KesterMT003',
       secondary: fmtPct(100 * Math.sqrt(p.pNoisePlusDist / p.pSig)),
     },

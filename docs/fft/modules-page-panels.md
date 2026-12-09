@@ -32,7 +32,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36; U4d-1: rows `data-order`, the level cell `data-part=value`, the home of the strip's HD2 and HD3 tiles) and
   the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
   U5b-2 (BL308): the Harmonics table is a `.stackTable` (Fft.module.css): below 600 px stacked rows, the order across
-  (`data-head`), each value under its column's name (`data-label`).
+  (`data-head`), each value under its column's name (`data-label`). U7h-2 (D45): on two tones "Distortion products
+  (orders 2–{n}, folded)", each row a product by `harmonicName` ("2f₁ − f₂") with an Order column, rows `data-m`,
+  `data-n`, the table `data-products`.
 - [CoherentSetup.tsx](../../components/Fft/CoherentSetup.tsx) (21.5, BL227): the "Coherent setup…" panel (opened
   beside N and from the coherence badge; locks M, N, bin width or span with ◀ ▶, prime M only, largest N, live
   preview, Cancel restores; the search gets `setup.bits`, E18): `CoherentLock`, `CoherentSetupProps`, `parseSi(text)`, default `CoherentSetup`. Test ids

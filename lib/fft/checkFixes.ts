@@ -102,7 +102,8 @@ export function checkFix(check: CheckResult, ctx: FixContext): CheckFix | null {
       return r.conditions.windowReason.id === 'fixed' ? { id: 'window-auto', setup: { window: 'auto' } } : coherentFix(ctx);
     case 'C5': {
       // Count the harmonics up to the one before the first that overlaps (H2 at least); lower ones never overlap a
-      // higher one, so none is left out after.
+      // higher one, so none is left out after. U7h-2 (D45): on two tones the list holds the products m·f₁ + n·f₂ by order
+      // (|m| + |n|), each left out when it falls on a tone or an earlier product: the same rule clears them all.
       let first = Infinity;
       for (const h of r.harmonics) if (h.leftOut === 'overlap' && h.order < first) first = h.order;
       const k = first - 1;

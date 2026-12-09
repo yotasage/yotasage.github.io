@@ -61,7 +61,9 @@ describe('the Two-Tone example (U7d)', () => {
     assert.equal(tileName(words(stripEn), 'M-FUND', r), 'f₁');
     assert.equal(tileName(words(stripEn), 'M-FUND.level', r), 'Level of f₁');
     assert.equal(tileName(words(stripNb), 'M-FUND.level', r), 'Nivå for f₁');
-    assert.equal(tileName(words(resultsEn), 'M-CYCLES', { ...r, setup: { ...r.setup, estimator: 'welch' } }), 'Cycles per segment (M)');
+    assert.equal(tileName(words(resultsEn), 'M-CYCLES', { ...r, setup: { ...r.setup, estimator: 'welch' } }), 'Cycles per segment (M₁, M₂)');
+    // U7h-2 (D45): both tones' cycles, the rail row's name.
+    assert.equal(tileName(words(resultsEn), 'M-CYCLES', r), 'Cycles in record (M₁, M₂)');
   });
 
   it('the plot marks f1, f2 and the IMD products, and no H2–H8', () => {

@@ -31,6 +31,7 @@ export const en = {
   'fft.checks.C3': 'Clipping or saturation detected: {count} samples ({pct}%) at full scale.',
   'fft.checks.C4': 'Non-uniform time grid resampled via {method} to {fs} (est. error bound {errDb} dB rel. signal).',
   'fft.checks.C5': 'Harmonic overlap or drift detected ({overlaps} overlaps, max drift {driftBins} bins).',
+  'fft.checks.C5im': 'IM products fall on a tone or on each other ({products}), so they are left out of SINAD and THD+N.',
   'fft.checks.C6': 'Large DC offset ({dc}) exceeds AC peak amplitude ({amp}); DC bins are excluded from AC power.',
   'fft.checks.C7': 'Parseval energy check exceeded tolerance (relative error {relErr}).',
   'fft.checks.C8': 'The fundamental is weak, or a second tone is close to it in level ({marginDb} dB above the floor).',

@@ -45,6 +45,8 @@ export interface ChecksInput {
   sndrDb: number;
   fs: number;
   harmonicOverlapCount: number;
+  /** U7h-2 (D45): on two tones, the names of the products left out for an overlap ("2f₁ − f₂"); null on one tone. */
+  productOverlaps?: string[] | null;
   parsevalRelError: number;
   spectrum: SpectrumView;
   setup: Setup;
@@ -174,7 +176,9 @@ export function buildDiagnosticsChecks(p: ChecksInput): CheckResult[] {
   }
   if (p.harmonicOverlapCount > 0) {
     // Overlapping harmonics are left out of THD and SINAD (E15); fewer harmonics, or another f0, avoid them.
-    checks.push({ id: 'C5', level: 'warn', params: { overlaps: p.harmonicOverlapCount, driftBins: 0 }, action: 'harmonics-count' });
+    // U7h-2 (D45): on two tones the products that overlap, by name.
+    const named = p.productOverlaps ? { words: 'fft.checks.C5im', params: { overlaps: p.harmonicOverlapCount, driftBins: 0, products: p.productOverlaps.join(', ') } } : null;
+    checks.push({ id: 'C5', level: 'warn', params: { overlaps: p.harmonicOverlapCount, driftBins: 0 }, ...named, action: 'harmonics-count' });
   }
   if (Math.abs(p.mean) > p.peakAmp && p.peakAmp > 0) {
     const u = p.unit === 'none' ? '' : p.unit;

@@ -347,7 +347,10 @@ function railSub(fig: StripFigure, m: MetricValue, r: AnalysisResult): Phrase | 
     case 'M-SNR': {
       if (r.noise.snrCapped) return P('noNoise');
       const n = /^snr:excl-H2\.\.H(\d+)$/.exec(m.convention);
-      return n ? P('snrExcl', { n: n[1] }) : P('snrIncl');
+      if (n) return P('snrExcl', { n: n[1] });
+      // U7h-2 (D45): on two tones the IM products of orders 2…H.
+      const im = /^snr:excl-IM2\.\.IM(\d+)$/.exec(m.convention);
+      return im ? P('snrExclIm', { n: im[1] }) : P(m.convention === 'snr:incl-im' ? 'snrInclIm' : 'snrIncl');
     }
     case 'M-SNDR':
       return r.setup.bits !== null ? P('ideal', { bits: r.setup.bits, db: fmtDb(6.0206 * r.setup.bits + 1.7609) }) : P('sinad');
@@ -450,7 +453,12 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
 
 /** A tile's name (U7d): the cycles per segment on Welch (the rail row's words), f₁ for f₀ on a two-tone record, else the figure's. */
 export function tileName(t: (key: string) => string, fig: StripFigure, r: AnalysisResult): string {
-  if (fig === 'M-CYCLES' && r.setup.estimator === 'welch') return t('fft.m.cyclesSegment');
+  if (fig === 'M-CYCLES') {
+    // U7h-2 (D45): both tones' cycles on a two-tone record.
+    const two = tonePair(r) !== null;
+    if (r.setup.estimator === 'welch') return t(two ? 'fft.m.cyclesSegmentPair' : 'fft.m.cyclesSegment');
+    if (two) return t('fft.m.cyclesPair');
+  }
   const name = t(`fft.strip.fig.${fig}`);
   return tonePair(r) ? name.replace('f₀', 'f₁') : name;
 }

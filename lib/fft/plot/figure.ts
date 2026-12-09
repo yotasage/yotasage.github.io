@@ -15,7 +15,7 @@ import { createBaseFigure } from '../../plotter/figureDefaults';
 import { arrayAxis } from '../../plotter/traceData';
 import { uniformAxis, type TimeAxis } from '../../plotter/data/timeAxis';
 import { EPS_POWER } from '../dsp/spectrum';
-import { tonePair } from '../tonePair';
+import { harmonicName, tonePair } from '../tonePair';
 import { spectrumY, spectrumYMeta, windowName } from './spectrumY';
 import { DB_DECIMALS, FIGURE_GROUP, fmtDb, fmtInt } from '../format';
 import { placeMarkerLabels } from './figureLabels';
@@ -254,6 +254,7 @@ function timePart(result: AnalysisResult, view: FftView, words: FigureWords): Fi
 /** Harmonics: a stem per order down from 0 dBc (the plotter's bars and stems start at zero; a stem's dot marks the level). */
 function harmonicsPart(result: AnalysisResult, words: FigureWords): FigurePart {
   const hs = result.harmonics;
+  if (tonePair(result)) return productsPart(result, words);
   const xs = Float64Array.from(hs, (h) => h.order);
   const ys = Float64Array.from(hs, (h) => h.dbc);
   let yMin = -120;
@@ -269,6 +270,40 @@ function harmonicsPart(result: AnalysisResult, words: FigureWords): FigurePart {
     yTickFormat: 'plain',
     traces: [figureTrace('harmonics', words('fft.fig.harmonics'), arrayAxis(xs), ys, { color: ROLE.harmonic, lineWidth: 2, marker: 'circle', markerSize: 5 })],
     markers: [],
+    refLines: [],
+    spans: [],
+    showLegend: false,
+  };
+}
+
+/** The products' callouts drawn at most (U7h-2): orders 2–3 have 10, 2–5 have 28; the rest stay unnamed stems. */
+const PRODUCT_CALLOUTS = 28;
+
+/**
+ * U7h-2 (D45): a two-tone record's distortion products m·f₁ + n·f₂ of orders 2…H as stems in the list's order (by
+ * order, then sums before differences), each named in a callout ("2f₁ − f₂"), at dBc to the weaker tone.
+ */
+function productsPart(result: AnalysisResult, words: FigureWords): FigurePart {
+  const hs = result.harmonics;
+  const xs = Float64Array.from(hs, (_, i) => i + 1);
+  const ys = Float64Array.from(hs, (h) => h.dbc);
+  let yMin = -120;
+  for (const v of ys) if (Number.isFinite(v) && v - 10 < yMin) yMin = Math.floor((v - 10) / 10) * 10;
+  const markers: PlotMarker[] = [];
+  hs.slice(0, PRODUCT_CALLOUTS).forEach((h, i) => {
+    if (Number.isFinite(h.dbc)) markers.push(pin(`P${i}`, i + 1, h.dbc, harmonicName(h), ROLE.harmonic, 'circle', 'products'));
+  });
+  return {
+    title: words('fft.fig.titleProducts', { count: hs.length, n: result.conditions.harmonics }),
+    xLabel: words('fft.fig.xProduct'),
+    yLabel: words('fft.fig.yHarmonic'),
+    xScale: 'linear',
+    xLim: [0.5, Math.max(5.5, hs.length + 0.5)],
+    yLim: [Math.max(-180, yMin), 0],
+    mode: 'stem',
+    yTickFormat: 'plain',
+    traces: [figureTrace('products', words('fft.fig.products'), arrayAxis(xs), ys, { color: ROLE.harmonic, lineWidth: 2, marker: 'circle', markerSize: 5 })],
+    markers,
     refLines: [],
     spans: [],
     showLegend: false,

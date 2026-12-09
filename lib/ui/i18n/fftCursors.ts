@@ -22,6 +22,7 @@ export const en = {
   'fft.cursor.noClaimed': 'No bins of the tone, its harmonics or DC lie between the cursors.',
   'fft.cursor.clipped': 'The noise is counted only inside the analysis band.',
   'fft.cursor.snrHarmonics': 'The SNR counts the harmonics between the cursors as noise (the SNR convention).',
+  'fft.cursor.snrProducts': 'The SNR counts the distortion products between the cursors as noise (the SNR convention).',
   'fft.cursor.outsideBand': 'The band between the cursors lies outside the analysis band, so no noise is counted.',
   'fft.cursor.dropped': 'Cursor {name} is beyond the new range and is hidden',
   'fft.cursor.droppedBoth': 'Cursors A and B are beyond the new range and are hidden',

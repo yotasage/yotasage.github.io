@@ -8,7 +8,8 @@ the part you need here rather than the code.
 
 - [export/escape.ts](../../lib/fft/export/escape.ts) (U2a-3b, from the old plot/exporters.ts): `escapeXml`,
   `escapeLatex` (the results' LaTeX), `sanitizeCsvCell`, `pyStringLiteral`.
-- [export/results.ts](../../lib/fft/export/results.ts) (8.1): `exportResultsCsv`, `exportResultsJson`,
+- [export/results.ts](../../lib/fft/export/results.ts) (8.6; U7h-2: on two tones the CSV's `Product` rows by name, "2f1 − f2", with
+  `m=…;n=…;order=…`; the JSON's `harmonics` carry `m`, `n`, `label`): `exportResultsCsv`, `exportResultsJson`,
   `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
   one carries the conventions and the fired checks. Names reach each format through the plotter's escapes (E47, A4b):
   CSV cells through `csvCell` (the CSV starts with Record rows for the dataset and signal), LaTeX names through

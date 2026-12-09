@@ -22,3 +22,6 @@ export const imName = (label: string): string => label.replace(/f([12])/g, (_, d
 export function imProductAt(bins: readonly [number, number], imTones: readonly ImToneInfo[]): ImToneInfo | null {
   return imTones.find((x) => x.bin >= bins[0] && x.bin <= bins[1]) ?? null;
 }
+
+/** U7h-2 (D45): a row of the Harmonics list by its name: a two-tone product's ("2f₁ − f₂"), else the harmonic's ("H3"). */
+export const harmonicName = (h: { order: number; label?: string }): string => (h.label ? imName(h.label) : `H${h.order}`);

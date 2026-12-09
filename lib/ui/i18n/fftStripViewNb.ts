@@ -22,6 +22,8 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.strip.notNow': 'ikke i denne analysen',
   'fft.strip.sub.snrExcl': 'Uten H2–H{n}',
   'fft.strip.sub.snrIncl': 'Harmoniske regnet som støy',
+  'fft.strip.sub.snrExclIm': 'Uten IM-produkter 2–{n}',
+  'fft.strip.sub.snrInclIm': 'IM-produkter regnet som støy',
   'fft.strip.sub.ideal': 'Ideell {bits}-bit: {db}',
   'fft.strip.sub.sinad': 'Støy og forvrengning',
   'fft.strip.sub.deficit': '{d} bit under {bits}',

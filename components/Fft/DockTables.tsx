@@ -2,8 +2,11 @@
 // `show` picks the tab's table; 'both' is the page without a dock (the tables follow Results). U5b-2 (BL308): below
 // 600 px the Harmonics table is stacked rows (`.stackTable`: the order across, then each value under its column's
 // name from `data-label`), so it does not scroll sideways in the phone's dock sheet. U6a-1 (P19, P41): the headers
-// and the overlap's words in English and Norwegian (`fft.table.*`, lib/ui/i18n/fftResults.ts).
+// and the overlap's words in English and Norwegian (`fft.table.*`, lib/ui/i18n/fftResults.ts). U7h-2 (D45): on two tones
+// the table lists the distortion products m·f₁ + n·f₂ of orders 2 up to the Harmonics count, each by its name
+// ("2f₁ − f₂") with an order column.
 import type { AnalysisResult } from '../../lib/fft/types';
+import { harmonicName, tonePair } from '../../lib/fft/tonePair';
 import { fmtDb, fmtInt, fmtSi } from '../../lib/fft/format';
 import { overlapWords } from '../../lib/fft/resultsWords';
 import { useI18n } from '../../lib/ui/i18n';
@@ -12,17 +15,20 @@ import r from '../../styles/FftPanels.module.css';
 
 export default function DockTables({ result, show }: { result: AnalysisResult; show: 'harmonics' | 'spurs' | 'both' }) {
   const { t } = useI18n();
+  const two = tonePair(result) !== null;
+  const title = two ? t('fft.results.productsTitle', { n: result.conditions.harmonics }) : t('fft.results.harmonicsTitle');
   return (
     <>
       {show !== 'spurs' && (
         <div className={styles.tableScroll} data-testid="fft-harmonics-table">
-          <table className={`${styles.table} ${styles.stackTable}`} aria-label={t('fft.results.harmonicsTitle')}>
+          <table className={`${styles.table} ${styles.stackTable}`} aria-label={title} data-products={two ? '1' : undefined}>
             <caption className={r.caption}>
-              {t('fft.results.harmonicsTitle')} ({result.harmonics.length})
+              {title} ({result.harmonics.length})
             </caption>
             <thead>
               <tr>
-                <th>{t('fft.table.order')}</th>
+                <th>{t(two ? 'fft.table.product' : 'fft.table.order')}</th>
+                {two && <th>{t('fft.table.order')}</th>}
                 <th>{t('fft.table.ideal')}</th>
                 <th>{t('fft.table.folded')}</th>
                 <th>{t('fft.table.zone')}</th>
@@ -32,8 +38,9 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
             </thead>
             <tbody>
               {result.harmonics.map((h) => (
-                <tr key={h.label ?? h.order} data-order={h.order}>
-                  <td className={styles.mono} data-head="">{h.label ?? `H${h.order}`}</td>
+                <tr key={h.label ?? h.order} data-order={h.order} data-m={h.m} data-n={h.n}>
+                  <td className={styles.mono} data-head="">{harmonicName(h)}</td>
+                  {two && <td className={styles.mono} data-label={t('fft.table.order')}>{h.order}</td>}
                   <td className={styles.mono} data-label={t('fft.table.ideal')}>{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono} data-label={t('fft.table.folded')}>{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono} data-label={t('fft.table.zone')}>NZ{h.nyquistZone}</td>

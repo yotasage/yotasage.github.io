@@ -3,11 +3,11 @@
 // `description` (lib/fft/metrics/metricsList.ts), which the exports keep; lib/fft/resultsWords.test.ts checks it.
 export const en = {
   'fft.theory.d.M-FUND': 'Fundamental frequency (IEEE 1057 4-parameter sine fit, or the integer bin of a coherent tone) and the power summed over the bins its exact window response needs.',
-  'fft.theory.d.M-CYCLES': 'Number of fundamental periods captured in the N-sample record and prime/coprime coherence status.',
-  'fft.theory.d.M-SNDR': 'Signal-to-Noise-and-Distortion ratio over all active band bins excluding DC and fundamental.',
-  'fft.theory.d.M-ENOB': 'Effective Number of Bits derived from SNDR, optionally corrected for input drive below full scale.',
-  'fft.theory.d.M-SNR': 'Signal-to-Noise Ratio excluding DC, fundamental, and (by default) harmonic bins H2–Hn.',
-  'fft.theory.d.M-THDN': 'Total Harmonic Distortion plus Noise relative to the fundamental tone.',
+  'fft.theory.d.M-CYCLES': "Number of fundamental periods captured in the N-sample record and prime/coprime coherence status. With two tones each tone's cycles (M₁, M₂) and coherence are given.",
+  'fft.theory.d.M-SNDR': 'Signal-to-Noise-and-Distortion ratio over all active band bins excluding DC and fundamental. With two tones the signal is both tones and the distortion every IM product of orders 2–n.',
+  'fft.theory.d.M-ENOB': "Effective Number of Bits derived from SNDR, optionally corrected for input drive below full scale. With two tones A_pk is the amplitude of a sine with both tones' power.",
+  'fft.theory.d.M-SNR': "Signal-to-Noise Ratio excluding DC, fundamental, and (by default) harmonic bins H2–Hn. With two tones the signal is both tones, and the IM products m·f₁ + n·f₂ of orders 2–n take the harmonics' place.",
+  'fft.theory.d.M-THDN': "Total Harmonic Distortion plus Noise relative to the fundamental tone. With two tones it is relative to both tones' power, the IM products of orders 2–n counted as distortion.",
   'fft.theory.d.M-THD': 'Total Harmonic Distortion summed across folded harmonics H2 through Hn inside the active band.',
   'fft.theory.d.M-HD2': '2nd and 3rd harmonic distortion levels relative to the fundamental (including Nyquist folding).',
   'fft.theory.d.M-SFDR': 'Spurious-Free Dynamic Range from fundamental to the largest spur (harmonic or non-harmonic).',

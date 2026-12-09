@@ -22,6 +22,8 @@ export const en = {
   'fft.strip.notNow': 'not in this analysis',
   'fft.strip.sub.snrExcl': 'Without H2–H{n}',
   'fft.strip.sub.snrIncl': 'Harmonics counted as noise',
+  'fft.strip.sub.snrExclIm': 'Without IM products 2–{n}',
+  'fft.strip.sub.snrInclIm': 'IM products counted as noise',
   'fft.strip.sub.ideal': 'Ideal {bits}-bit: {db}',
   'fft.strip.sub.sinad': 'Noise and distortion',
   'fft.strip.sub.deficit': '{d} bits short of {bits}',

@@ -24,6 +24,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.cursor.noClaimed': 'Ingen bin av tonen, harmoniske eller DC ligger mellom markørlinjene.',
   'fft.cursor.clipped': 'Støyen telles bare innenfor analysebåndet.',
   'fft.cursor.snrHarmonics': 'SNR teller de harmoniske mellom markørlinjene som støy (SNR-konvensjonen).',
+  'fft.cursor.snrProducts': 'SNR teller forvrengningsproduktene mellom markørlinjene som støy (SNR-konvensjonen).',
   'fft.cursor.outsideBand': 'Båndet mellom markørlinjene ligger utenfor analysebåndet, så ingen støy telles.',
   'fft.cursor.dropped': 'Markørlinje {name} er utenfor det nye området og er skjult',
   'fft.cursor.droppedBoth': 'Markørlinje A og B er utenfor det nye området og er skjult',

@@ -242,7 +242,7 @@ function CursorsTab({ result, data, waiting, a, b, active, w }: TabProps) {
           ? t(n.filled ? 'fft.cursor.filled' : 'fft.cursor.leftOut', { count: n.excludedBins, list: n.excluded.join(', ') })
           : t('fft.cursor.noClaimed'),
         n.clipped ? t('fft.cursor.clipped') : '',
-        n.harmonicsIncluded ? t('fft.cursor.snrHarmonics') : '',
+        n.harmonicsIncluded ? t(n.products ? 'fft.cursor.snrProducts' : 'fft.cursor.snrHarmonics') : '',
       ].filter(Boolean).join(' ')
     : both && data && band ? t('fft.cursor.outsideBand') : '';
   return (

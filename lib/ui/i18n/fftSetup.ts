@@ -58,6 +58,7 @@ export const en = {
   'fft.setup.resampleLinear': 'Linear',
   'fft.setup.resampleCubic': 'Cubic spline',
   'fft.setup.convSnrExcl': 'SNR leaves out H2–H{n} (IEEE 1241); off, they count as noise',
+  'fft.setup.convSnrExclIm': 'SNR leaves out the IM products of orders 2–{n}; off, they count as noise',
   'fft.setup.convThdNeg': 'THD as negative dBc (−80 dBc, not 80 dB)',
   'fft.setup.convEnobFs': 'ENOB referred to full scale (0 dBFS) when a full scale is set',
   'fft.setup.convNoiseComp': 'Noise bins left out (DC, tone, harmonics) filled in from the rest',

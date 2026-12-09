@@ -67,3 +67,5 @@ Done: BL323 (FFT: check C1 said "record" on a Welch estimate), done 2026-12-09 b
 Done: BL326 (FFT: the band's edges in fix and undo words as raw hertz), done 2026-12-09 by step U7g: `fmtBandLabel`, "Band 0–100.77 kHz → 0–22 MHz".
 
 Done: BL327 (FFT: the exported legend covered the Shape view's "RMS 1"), done 2026-12-09 by step U7g: `legendClearOfNotes` in lib/fft/plot/figureExport.ts places the export's legend by the page's rule (no shared code changed).
+
+Done: BL328 (FFT: two-tone mode counted the second tone's IM products as noise, with the stronger tone as the one fundamental behind SNR, SINAD, THD+N, the Cycles row and the Harmonics table), done 2026-12-09 by steps U7h-1 (engine, D45: both tones the signal, every product m·f₁ + n·f₂ of orders 2…H the distortion; the Two-Tone example's SNR 91.44 dB, not 66.39) and U7h-2 (page: the products table by name with an order column, the Cycles row M₁, M₂, the SNR convention, cursors, C5, the CSV and the Theory in EN and NB; [fft/notes-U7h-2.md](../fft/notes-U7h-2.md)).

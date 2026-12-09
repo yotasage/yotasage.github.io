@@ -5,7 +5,7 @@ Read the part you need here rather than the code; open a file only at the ranges
 40 kB is read whole). Every step updates this map for the files it adds, splits or removes. Findings are in
 [findings.md](findings.md) (E…) and [findings-page.md](findings-page.md) (P…); the target layout is in
 [architecture.md](architecture.md). Until S1 makes `scripts/harness/fft/`, the FFT's browser checks live in the
-plotter's harness (last section).
+plotter's harness ([modules-waveforms.md](modules-waveforms.md)).
 
 ## Page and route
 
@@ -36,7 +36,9 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   range within the analysis band: noise and spur bins, claimed bins filled at `fillDensity` or left out, the floor
   clamp; rms, mean density, SNR), `measureCursors`, `peaksOf` (cached per power array: claimed runs give their top,
   other bins local maxima, all above `spurFactor·perBin`), `PeakDirection`, `findPeak` (top in a range, next lower,
-  next higher).
+  next higher). U7h-2 (D45): on two tones `bandNoise` names f₁, f₂ and each counted product by `harmonicName`, P_s is
+  both tones' power (the band's SNR over the whole band is the analysis's), `BandNoise.products` picks the cursor note
+  `fft.cursor.snrProducts`.
 - [format.ts](../../lib/fft/format.ts) (8.6, U4a, [notes-U4a.md](notes-U4a.md) §2; U6a-1: `windowLabel(kind, words?)` and
   `windowShortName(kind, beta, words?)` name a window in the page's words, `fft.wname.*`, English without them): the one number formatter every
   shown number goes through (P19) and the windows' one name (P7): `NONE` ("—"), `DB_DECIMALS` (level 2, note 1),
@@ -88,7 +90,10 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   cycles per segment on Welch) and f₁'s level tile, and figure.ts's callouts (f1, f2 and the IMD products `IM0`–`IM3` in
   place of H2–H8). The Markers tab (first load) writes the same rule out so the first load takes no shared module (B-JS).
   Test `tonePair.test.ts` (the Two-Tone example). U7g: `imName`, `imProductAt` (the SFDR spur named by its IM
-  product); test `twoToneRail.test.ts` (no harmonic row, tiles equal rows).
+  product); test `twoToneRail.test.ts` (no harmonic row, tiles equal rows). U7h-2 (D45): `harmonicName(h)`, a row of
+  the Harmonics list by name (a two-tone product "2f₁ − f₂", else "H3"), for DockTables, figure.ts' `productsPart`,
+  cursors.ts, report.ts' C5; test `twoToneWords.test.ts` (the SNR convention `snr:excl-IM2..IM{n}` / `snr:incl-im`
+  in words, the Cycles row M₁, M₂, the CSV's `Product` rows, the cursors' names and SNR, the figure's callouts).
 - [stripView.ts](../../lib/fft/stripView.ts) (U4d-1, loaded with the strip's chunk): `removeTile`, `moveTile`, `setTileUnit`,
   `Phrase`, `StripHome`, `HomeMatch`, `TileView`, `BandWords`, `tileView(result, tile, band)` (the value exactly as its
   home shows it: the rail row's `formatted` and unit, THD or THD+N in % the first part of the row's sub-line, f₀'s level
@@ -210,7 +215,9 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 - [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `ChecksInput`, `buildDiagnosticsChecks` (numbers in params by format.ts; `formatSi` replaced by `fmtSi` in U4a)
   (C1–C12, C14 resampled record cut, C15 anti-alias filter, U7e's C16 `band-hides-tone` first (D44: the largest bin past DC outside a typed band > 20 dB over the band's, `bandBins` in the input; params `f`, `lo`, `hi`, `db`, `toneHz`, `wideLo`, `wideHi`); C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).
-- [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (17.1; U6a-1: each metric's `words`, `fft.m.*` keys with their formatted values beside the English the exports keep): `MetricsListInput`, `buildMetricsList` (the
+- [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (21.4; U7h-2: `cyclesPair` (M-CYCLES on two tones: "919, 967",
+  `fft.m.cyclesPair`, each tone's coherence), the SNR convention `snr:excl-IM2..IM{n}` / `snr:incl-im` on two tones, a two-tone
+  sentence in the M-SNR, M-SNDR, M-THDN, M-ENOB and M-CYCLES descriptions; U6a-1: each metric's `words`, `fft.m.*` keys with their formatted values beside the English the exports keep): `MetricsListInput`, `buildMetricsList` (the
   grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)" (U7b, BL312: its words "> X" with "No spur above the noise" first in the sub-line), HD "≤" under the
   noise or the reason it is left out, THD "includes noise"). U7g: on a two-tone record M-FUND2 (f₂), the IM products in
   M-IMD's sub-line, no THD, HD2/HD3 or M-SFDR-NH, SFDR's spur never "Hn".
@@ -236,7 +243,8 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `spectrumYMeta` (P1b: the label and unit alone), `spectrumY(result, yUnit, scale, words)`: the spectrum tab's series (DFT, Welch or the CZT's) on the amplitude or
   noise scale and its axis label from the `fft.plot.y*` keys (notes-A2a §6; English without a translator). Test
   `spectrumY.test.ts` (scales, words, the scale's sanitising, CZT units, points and the fs/2 cut).
-- [plot/figure.ts](../../lib/fft/plot/figure.ts) (21.0, U2a-2, [notes-U2a-2.md](notes-U2a-2.md); U3c: `view.pinned` adds the visitor's
+- [plot/figure.ts](../../lib/fft/plot/figure.ts) (23.1; U7h-2: `productsPart`, a two-tone record's Harmonics view: the products as
+  stems in list order, the first 28 called out by name, `fft.fig.titleProducts`; U2a-2, [notes-U2a-2.md](notes-U2a-2.md); U3c: `view.pinned` adds the visitor's
   markers (`pin-<id>`, squares in the ink slot, labels placed after the tones') on Spectrum and Integrated noise, `view.cursors`
   (exports only) A and B with `exportShowCursors` and a `cursor-band` span that follows them, one alone as an extra cursor): the FFT figure builder,
   `buildFftFigure(result, view, words, { measure, plot })` → `{ figure: FigureConfig, traces: ResolvedTrace[], cursors }`
@@ -336,46 +344,7 @@ words; U5b-2 split it into an index with the styles and words and three parts: [
 [modules-page-panels.md](modules-page-panels.md) (Results, the dock's tabs, Theory, the waits). The phone layout (U5a: the
 top bar, More, the sheets; U5b-1's touch; U5b-2's 40 px targets) in [modules-page-phone.md](modules-page-phone.md).
 
-## lib/waveforms/ — the FFT side of Send to FFT (shared with the plotter)
+## lib/waveforms/ and the plotter harness's checks
 
-A change here runs the plotter's checks too. The plotter's side (sendFft.ts, exportJobs.ts, handoffRelay.ts,
-decimate.ts, fftSender wiring) is in [../plotter/modules-handoff.md](../plotter/modules-handoff.md).
-
-- [handoff.ts](../../lib/waveforms/handoff.ts) (18.1): the payload (version 3, `HANDOFF_VERSION`;
-  `MAX_HANDOFF_COLUMNS`, `MAX_HANDOFF_SAMPLES` = 201 326 592, `MIN_HANDOFF_SAMPLES`, `secondsPerXUnit`; types
-  `FftHandoffPayload`, `FftHandoffBuild`, `FftHandoffResult`, `HandoffReduction`, `HandoffSamples`),
-  `HandoffColumn`, `HandoffSource`, `resampledCount`, `ColumnLayout`, `HandoffLayout`, `handoffLayout`,
-  `fftHandoffSteps(src, report)` (sliced copy, resample, decimate), `buildFftHandoff`.
-- [fftChannel.ts](../../lib/waveforms/fftChannel.ts) (24.0): `FFT_CHANNEL` (`ys-fft-handoff`), `dataChannel`,
-  `postData`, `FFT_TARGET` (`ys-fft`), `fftUrl(id)`, `PING_MS`, `ACK_MS`, `ACK_BYTES_PER_MS`, `PENDING_MS`,
-  `TAKEN_MS`, `HandoffRange`, `HandoffInfo`, `WirePayload`, `CheckedHandoff`, `ChannelMsg`, `checkHandoffPayload`
-  (hostile payloads refused), `SCAN_SLICE`, `scanHandoffSteps`, `ColumnScan`, `scanColumnsSteps`,
-  `checkHandoffFull`, `checkChannelMsg`, `newId`, `ChannelLike`, `ChannelCtor`, `SendOutcome`, `Carrier`,
-  `SenderEnv`, `FftSender` (the plotter's half), `ReceiverEnv`, `ackTaken(id)`, `listenFftHandoff(onPayload, { hello,
-  seen })` (the FFT tool's half).
-- [handoffStore.ts](../../lib/waveforms/handoffStore.ts) (3.6): IndexedDB `ys_fft_handoff_v1` (store `sends`, index
-  `until`), `HANDOFF_TTL_MS` (60 s), `putHandoff`, `takeHandoff` (read and delete in one transaction).
-- [diffPair.ts](../../lib/waveforms/diffPair.ts) (2.4): `polarityOf(name)`, `pairByPolarity`, `guessDiffPair` (P/N
-  by name; the FFT tool's `detectDifferentialPair` and the send's pair guess).
-- Tests: `handoffMulti.test.ts` (hostile multi-column payloads, the common grid, the pair guess, the FFT dataset and
-  `keepReceived`), `fftChannel.test.ts`, `handoffProgress.test.ts`, `decimate.test.ts`.
-
-## Checks today (in the plotter's harness, `scripts/harness/plotter/`)
-
-The FFT tool's own harness, `scripts/harness/fft/` (S1a: `npm run check`, the A-table), is mapped in
-[modules-harness.md](modules-harness.md). The browser scripts below move or are mirrored there in S1b.
-
-S0's decision for each (notes-S0.md §8): **move** = S1 makes it an area of `scripts/harness/fft/` and removes it
-here; **stay** = the plotter's side of Send to FFT; **mirror** = stays, and the FFT harness gets its own area for the
-FFT side.
-
-- `ui-fft.mjs` (area `precision`): the plotter's precision setting and Send to FFT opening `/fft/main`. **Stay.**
-- `ui-fftwindow.mjs` (standalone, FW2): the window view on a generated `.npy`. **Moved** in S1b (`scripts/harness/fft/ui-window.mjs`, area `window`).
-- `ui-fftcoherent.mjs` (standalone, BL227): the Coherent setup panel on a generated square wave. **Moved** in S1b
-  (`scripts/harness/fft/ui-coherent.mjs`, area `coherent`).
-- `ui-sendfft.mjs`, `ui-sendfft-pair.mjs` (areas `sendfft`, `sendfftnb`): Quick and Advanced sends, pairs.
-  **Stay; mirror** the receiving end (FFT area `receive`).
-- `ui-waits3.mjs` (areas `waits3`, `waits3nb`): the send's waits (stay) and the FFT tool's own read and Welch waits
-  (that part **moved** in S1b to `scripts/harness/fft/ui-waits.mjs`, area `waits`).
-- `ui-realfiles.mjs`: the owner's C3/C4 pair opened in the FFT tool (`fftPair`). **Stay; mirror** (FFT area
-  `realfiles`, D31).
+In [modules-waveforms.md](modules-waveforms.md) (split out in U7h-2 when this file passed 40 kB): the FFT side of
+Send to FFT in `lib/waveforms/` (shared with the plotter) and the FFT's checks in `scripts/harness/plotter/`.

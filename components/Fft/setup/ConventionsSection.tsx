@@ -28,7 +28,7 @@ export default function ConventionsSection() {
         after={<Hint>{t('fft.setup.harmonicsHint', { n })}</Hint>}
       />
       <CheckRow checked={c.snrExcludesHarmonics} onChange={(v) => patchConv({ snrExcludesHarmonics: v })}>
-        {t('fft.setup.convSnrExcl', { n })}
+        {t(setup.twoToneMode ? 'fft.setup.convSnrExclIm' : 'fft.setup.convSnrExcl', { n })}
       </CheckRow>
       <CheckRow checked={c.thdNegativeDb} onChange={(v) => patchConv({ thdNegativeDb: v })}>
         {t('fft.setup.convThdNeg')}
