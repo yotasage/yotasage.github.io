@@ -90,6 +90,9 @@ export const en = {
   // H2c: the short forms of the sub-line, the meter view and the comparison.
   'inl.head.limitEachShort': '± {v} LSB',
   'inl.head.deltaShort': 'Δ {d}',
+  // H3: a value that rounds onto its limit, with the digits that decide it.
+  'inl.head.limitEdge': 'Limit {lim}; the value is {x}',
+  'inl.head.limEdge': '{x} {op} {b}{u}',
   'inl.head.deltaNone': 'Δ none',
   'inl.head.meter': 'Meter view: the figures in large type across the stage',
   'inl.head.meterOff': 'Back to the chart (Esc)',

@@ -6,10 +6,13 @@
 // (`stripReach`), and at 1280×800 and up the chart on screen without scrolling (R14); elements whose text is cut
 // (scrollWidth past clientWidth with overflow hidden) are printed as NOTEs. Then contact sheets: an HTML page of six
 // shots in a grid, each labelled (theme, width, language and the measures), rendered by the same browser and saved as
-// out/v6b-sheet-<n>.png at most 1600 px wide.
+// out/v6b-sheet-<n>.png at most 1600 px wide. H3 adds a last sheet: the headline compared with a log and two limits,
+// and its meter view, in Light, Dark and High Contrast at 1440×900 (the meter view also on a phone in Dark).
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach } from './ui-studio-narrow.mjs';
 import { openTheory } from './ui-theory.mjs';
+import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
+import { look, meterOn } from './ui-headmeter.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const LANGS = ['en', 'nb'];
@@ -86,6 +89,8 @@ const measure = (page) =>
       // An ellipsis with the whole text in the title is by design (the status line's long chip, V6b).
       if (cs.textOverflow === 'ellipsis' && el.title) continue;
       const r = el.getBoundingClientRect();
+      // Text for screen readers only (a 1 px clipped box, H2c's whole words) is not seen.
+      if (r.width <= 1 && r.height <= 1) continue;
       if (r.right < 0 || r.left > vw || r.bottom < 0 || r.top > vh) continue;
       const name = el.dataset.testid || el.getAttribute('aria-label') || `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`;
       cut.push(`${name} "${el.textContent.trim().slice(0, 28)}" ${el.scrollWidth}>${el.clientWidth}`);
@@ -268,4 +273,34 @@ export async function areaShots(browser, base, flags, h) {
   await sheet(browser, h, ++n, 'Detail: 1024 title bar, toolbar and strip; phone top (1:1)', [...part(desk.filter((s) => s.w < 1280), 'top'), ...part(all.filter((s) => s.w < 600), 'top')], 1);
   await sheet(browser, h, ++n, 'Detail: status lines and the headline strips (1:1)', [...part(all, 'status'), ...part(all, 'head')], 1);
   await sheet(browser, h, ++n, "Detail: the extra shots' charts", part(extra, 'chart'), 2);
+
+  // H3: the headline compared with a log, with an offset and an INL limit, and the meter view, in the three themes at
+  // 1440 EN; the meter view on a phone in Dark.
+  const head = [];
+  for (const [theme, size] of [...THEMES.map((t) => [t, SIZES[0]]), ['dark', SIZES.at(-1)]]) {
+    const o = await openAs(h, browser, base, size, theme, 'en');
+    const p = o.page;
+    await openPair(h, p, files);
+    const label = `${THEME_NAME[theme]} ${size.w}×${size.h} EN`;
+    await p.waitForFunction(() => document.querySelector('[data-testid=inl-headline]'), null, { timeout: 15000 }).catch(() => {});
+    if (size.w > 600) {
+      await openCz(p);
+      const ref = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-head-ref] option')].map((x) => x.value).find((v) => v && v !== 'pair') ?? null);
+      if (ref) await p.selectOption('[data-testid=inl-head-ref]', ref);
+      await closePops(p);
+      const off = (await look(p))?.tiles.find((q) => q.fig === 'offset')?.number;
+      await setLimit(p, 'offset', { hi: String(off ?? 1) });
+      await setLimit(p, 'inl', { hi: '0.5' });
+      await closePops(p);
+      await until(p, async () => ((await look(p))?.tiles.filter((q) => q.state).length ?? 0) >= 2, 15000);
+      await settle(p, 400);
+      head.push(await shoot(h, p, `${label} compared, two limits`, { strip: true }));
+    }
+    await meterOn(p, true);
+    await settle(p, 400);
+    head.push(await shoot(h, p, `${label} meter view`, { strip: false }));
+    ok(o.errors.length === 0, `${label} headline compared and meter: no page errors`, o.errors.join(' | '));
+    await o.context.close();
+  }
+  await sheet(browser, h, ++n, `Headline: compared with limits, and the meter view (${src})`, head, 2);
 }

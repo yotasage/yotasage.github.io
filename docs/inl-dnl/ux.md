@@ -103,7 +103,9 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   where a figure has two, "(not in this source)" where its tile would be "—", Reset. A pin beside a Results row's
   name shows that figure in the strip (pressed while it is there). Each tile's ⋮ (or its context menu): its units,
   Move left, Move right, Remove, Limit… (lo/hi in the unit shown; monotonic "must be monotonic"; INL and DNL edit the
-  Inspector's limits: one setting, both ways in), Customize…. Every change is one undo entry ("Headline: add LSB");
+  Inspector's limits: one setting, both ways in), Customize…. A value that rounds onto its limit (0.477 beside "≤ 0.477",
+  failing on 0.4771) is compared in the sub-line with the digits that decide it ("Fail · 0.4771 > 0.477 LSB"; the
+  whole words "Limit ≤ 0.477 LSB; the value is 0.4771 LSB"), H3. Every change is one undo entry ("Headline: add LSB");
   collapse is not. The tiles live in the session file and the kept settings; the dialogs close on Escape or a press
   outside and give the focus back.
 - **Meter view and compare (H2c, D45):** the meter button above Customize… lifts the strip over the whole stage: the

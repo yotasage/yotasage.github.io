@@ -34,7 +34,8 @@ stepped tests.
    The headline button in the toolbar hides it and brings it back; on a phone, swipe the row for more.
    **Customize…** at its end picks a preset or any figures, their order (drag or ↑ ↓) and units; the pin beside a
    Results row adds or removes that figure; each tile's ⋮ changes its unit, moves or removes it, or sets a limit, and
-   the tile then says Pass or Fail (INL and DNL use the Inspector's limits). Undo takes back each change, and the
+   the tile then says Pass or Fail (INL and DNL use the Inspector's limits; a value that only rounds onto its limit is
+   shown with the digits that decide it, as "0.4771 > 0.477 LSB"). Undo takes back each change, and the
    headline is kept for your next visit and saved in a session file.
    The **meter view** button (above Customize…) shows the figures across the whole stage in very large type, to read
    from across the room; press it again or Escape for the chart. **Compare with** (in Customize… or a tile's ⋮) picks

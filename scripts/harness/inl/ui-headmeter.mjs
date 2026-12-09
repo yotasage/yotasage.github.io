@@ -14,7 +14,7 @@ import { closePops, menu, openCz, setLimit, stripOf, until } from './ui-headedit
 const KEY = 'inl.headline.v1';
 
 /** The strip's state for these checks: every tile's number and Δ, sizes, cuts, the meter's box against the stage's. */
-const look = (page) =>
+export const look = (page) =>
   page.evaluate(() => {
     const s = document.querySelector('[data-testid=inl-headline]');
     if (!s) return null;
@@ -29,7 +29,7 @@ const look = (page) =>
       const tb = e.getBoundingClientRect();
       const vb = big?.getBoundingClientRect();
       return {
-        fig: e.dataset.fig, number: e.dataset.number === undefined ? null : Number(e.dataset.number), delta: e.dataset.delta === undefined ? null : Number(e.dataset.delta),
+        fig: e.dataset.fig, state: e.dataset.state ?? null, number: e.dataset.number === undefined ? null : Number(e.dataset.number), delta: e.dataset.delta === undefined ? null : Number(e.dataset.delta),
         fs: big ? parseFloat(getComputedStyle(big).fontSize) : 0, cutValue: cut(v) || (!!vb && (vb.right > tb.right + 0.5 || vb.left < tb.left - 0.5)),
         cutLabel: cut(lab), cutSub: cut(sub), sub: (sub?.textContent ?? '').replace(/\s+/g, ' ').trim(), label: (lab?.textContent ?? '').trim(),
         name: (e.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -59,7 +59,7 @@ const chart = (page) =>
     return { box: [b.x, b.y, b.width, b.height].map(Math.round).join(), px: px.length, hash: [...px].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7) };
   });
 
-async function meterOn(page, on) {
+export async function meterOn(page, on) {
   const now = await page.evaluate(() => document.querySelector('[data-testid=inl-headline]')?.hasAttribute('data-meter') ?? false);
   if (now !== on) await page.click('[data-testid=inl-headline-meter]');
   return until(page, async () => {

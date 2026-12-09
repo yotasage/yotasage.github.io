@@ -229,6 +229,26 @@ export async function areaHeadEdit(browser, base, h, openPair, files, label) {
   });
   ok(Number.isFinite(v) && pass?.tiles.offset?.state === 'pass' && pass.tiles.offset.verdict === 'Pass' && /· ≤ /.test(pass.tiles.offset.sub) && fail?.tiles.offset?.verdict === 'Fail',
     `${label}: an offset limit at the row's number (${off?.value} LSB) passes and one just below fails, said in words`, `${pass?.tiles.offset?.sub} / ${fail?.tiles.offset?.sub}`);
+  // H3: a limit the shown value rounds onto (the value's own text typed, a hair under its number, half way to the
+  // shown text). Where the shown value would read the other way than the verdict ("Fail · ≤ 0.477 LSB" beside 0.477),
+  // the sub-line puts the value with the digits that decide it ("Fail · 0.4771 > 0.477 LSB"); elsewhere the plain limit.
+  const shownNum = Number((pass?.tiles.offset?.value ?? '').replace('−', '-').replace(/[^\d.+-]/g, ''));
+  const edgeRows = [];
+  for (const hi of [String(shownNum), below, String((v + shownNum) / 2)]) {
+    const lim = String(Number(hi)).replace('-', '−');
+    await setLimit(p, 'offset', { hi });
+    const q = await until(p, async () => {
+      const t = (await stripOf(p))?.tiles.offset;
+      return t && t.sub.endsWith(` ${lim} LSB`) ? t : null;
+    });
+    const want = v <= Number(hi) ? 'pass' : 'fail';
+    const apart = (shownNum <= Number(hi)) !== (v <= Number(hi));
+    const m = /^(Pass|Fail) · (\S+) ([≤>]) (\S+) LSB$/.exec(q?.sub ?? '');
+    const okk = !!q && q.state === want && (apart ? !!m && m[2] !== m[4] && m[3] === (want === 'pass' ? '≤' : '>') : /· ≤ /.test(q.sub));
+    edgeRows.push({ hi, apart, sub: q?.sub, okk });
+  }
+  ok(edgeRows.every((q) => q.okk) && (shownNum === v || edgeRows.some((q) => q.apart)),
+    `${label}: a limit the shown value ${pass?.tiles.offset?.value} rounds onto says the value with the digits that decide it (${edgeRows.filter((q) => q.apart).length} of ${edgeRows.length} read apart)`, JSON.stringify(edgeRows));
   // Monotonic: "must be monotonic", agreeing with its row.
   await setLimit(p, 'mono', { mono: true });
   const mono = await until(p, async () => (await stripOf(p))?.tiles.mono?.state);

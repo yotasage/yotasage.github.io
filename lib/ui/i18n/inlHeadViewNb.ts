@@ -90,6 +90,9 @@ export const nb: Record<keyof typeof en, string> = {
   // H2c
   'inl.head.limitEachShort': '± {v} LSB',
   'inl.head.deltaShort': 'Δ {d}',
+  // H3: a value that rounds onto its limit, with the digits that decide it.
+  'inl.head.limitEdge': 'Grense {lim}; verdien er {x}',
+  'inl.head.limEdge': '{x} {op} {b}{u}',
   'inl.head.deltaNone': 'Δ ingen',
   'inl.head.meter': 'Målervisning: tallene i stor skrift over hele scenen',
   'inl.head.meterOff': 'Tilbake til grafen (Esc)',

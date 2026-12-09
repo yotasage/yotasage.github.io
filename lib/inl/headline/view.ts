@@ -139,6 +139,38 @@ function deltaText(t: HeadWords, d: number, unit: HeadUnit | null, big: string, 
   return `${signed(d * scale, dec, true)}${u ? ` ${u}` : ''}`;
 }
 
+const decs = (s: string): number => (/[.,](\d+)/.exec(s)?.[1] ?? '').length;
+const within = (x: number, lo?: number, hi?: number): boolean => (lo === undefined || x >= lo) && (hi === undefined || x <= hi);
+const fixed = (x: number, d: number): string => x.toFixed(Math.min(Math.max(d, 0), 20)).replace('-', '−');
+
+/** H3: when the value as shown and the limit's text read the other way than the verdict (0.477 shown, "≤ 0.477"
+ *  failing on 0.4771), the comparison with the bound in question and the value given with just enough decimals to
+ *  tell them apart and agree with the verdict ("0.4771 > 0.477"); null when the shown value already reads right.
+ *  `shown`: the value's decimals as shown in the limit's unit, null when the tile shows another unit (then the
+ *  bound's own decimals are what the visitor compares). */
+export function limitEdge(x: number, lo: number | undefined, hi: number | undefined, shown: number | null): { x: string; op: string; b: string } | null {
+  const ok = within(x, lo, hi);
+  const bound = (y: number): number => (hi !== undefined && y > hi ? hi : lo !== undefined && y < lo ? lo : hi ?? lo!);
+  const b0 = ok ? null : bound(x);
+  const dShown = shown ?? decs(String(b0 ?? hi ?? lo));
+  const r = Number(x.toFixed(Math.min(Math.max(dShown, 0), 20)));
+  if (within(r, lo, hi) === ok) return null;
+  const b = b0 ?? bound(r);
+  let d = Math.max(dShown, decs(String(b)));
+  for (; d < 20; d++) {
+    const xr = Number(x.toFixed(d));
+    if (within(xr, lo, hi) === ok && (ok || xr !== b)) break;
+  }
+  const op = b === hi && (ok || x > b) ? (ok ? '≤' : '>') : ok ? '≥' : '<';
+  return { x: fixed(x, d), op, b: String(b).replace('-', '−') };
+}
+
+/** The value's decimals as shown, in a unit's own scale (a volt value shown in mV has three more). */
+function shownDecimals(big: string, rest: string, unit: HeadUnit | null): number {
+  const p = unit === 'v' ? (/([mµn]?)V\s*$/.exec(rest)?.[1] ?? '') : '';
+  return decs(big) + (p === 'm' ? 3 : p === 'µ' ? 6 : p === 'n' ? 9 : 0);
+}
+
 /** What a tile shows on the shown source's rows, with the Δ to a reference's rows when one is given. */
 export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: HeadRows | null): TileView {
   const { fig } = tile;
@@ -186,9 +218,16 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
   } else if (lim) {
     const { lo, hi, unit: lu } = lim as { lo?: number; hi?: number; unit: HeadUnit };
     const x = units.includes(lu) ? numberIn(row, fig, kind, lu) : null;
-    if (x !== null) out.state = (lo === undefined || x >= lo) && (hi === undefined || x <= hi) ? 'pass' : 'fail';
+    if (x !== null) out.state = within(x, lo, hi) ? 'pass' : 'fail';
     out.limitShort = limitText(lim, t);
     out.limit = t('inl.head.limit', { lim: out.limitShort });
+    // H3: a value that rounds onto the limit is shown with the digits that decide it.
+    const edge = x === null ? null : limitEdge(x, lo, hi, lu === unit ? shownDecimals(big, rest, unit) : null);
+    if (edge) {
+      const u = lu === 'n' ? '' : ` ${t(`inl.head.unit.${lu}`)}`;
+      out.limit = t('inl.head.limitEdge', { lim: out.limitShort, x: `${edge.x}${u}` });
+      out.limitShort = t('inl.head.limEdge', { ...edge, u });
+    }
   }
   // Δ to the reference (D45): of the rows' numbers in the unit shown, of magnitudes for max |INL| and |DNL|.
   if (ref && FIGS[fig].delta && ref.kind === kind && out.number !== null) {

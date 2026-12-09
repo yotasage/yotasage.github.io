@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17)** started 2026-12-09 (H0 done, H1–H3 next). Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6"). Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -129,9 +129,24 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | H2a | The strip on the page at every width in its own chunk, tiles as pointers that flash their rows, collapse, the phone row (page) | **Done** 2026-12-09 ([notes-H2a.md](notes-H2a.md)): HeadlineSlot.tsx (first load) and HeadlineStrip.tsx (chunk `head`), area `headline`; D42 at 1440×900 46.3 / 51.4 / 61.5 %, 390×844 62.8 %; B-JS 117.9 kB; BL446 |
 | H2b | Customize…, pins on rail rows, a tile's menu, units, limits with pass/fail (page) | **Done** 2026-12-09 ([notes-H2b.md](notes-H2b.md)): HeadlineEdit.tsx (part `headEdit`), pins and `headEdit` in the strip's chunk, the tiles in the undo edit, the session's `headline`; area `headline` (+ ui-headedit.mjs) and a11y; B-JS 118.9 kB; BL447–BL448 |
 | H2c | Meter view, compare with a reference source (page) | **Done** 2026-12-09 ([notes-H2c.md](notes-H2c.md)): the meter view over the stage (`inl-headline-meter`, kept), "Compare with" in Customize… and the tile menu, Δ after the limit, the chip that clears it, short sub-lines and tiles sized to their text (nothing cut); area `headline` (+ ui-headmeter.mjs, 81 checks), B-JS 118.9 kB |
-| H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | |
+| H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | **Done** 2026-12-09 ([notes-H3.md](notes-H3.md)): area `headhome` (one home: 112 strips, 1062 tiles, 620 presses in EN and NB; D42 at four sizes with seven tiles, a limit and a Δ; BL449 closed), a limit the value rounds onto shown with the digits that decide it; whole `npm run ui` 1320 PASS; B-JS 119.0 kB |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
+
+**State at the end of phase 6** (2026-12-09, H3). The owner's R17: a **headline strip** of large figures is the
+stage's first row on every tab and at every width (76 px, 73 on a phone, one swiped row there), each tile a pointer to
+its row in the Results rail (exactly its value, or the named part of its sub-line in % FS or V; a press opens the rail
+and flashes the row; "—" with the reason). Presets By source (DAC static on a DAC source, ADC static with an ADC gain
+error on an ADC log), DAC static, ADC static and Production, Customize… (ticks, drag, units), pins on rail rows, a
+tile's ⋮ (units, move, remove, limits with Pass and Fail in words; INL and DNL the Inspector's limits), the meter view
+over the stage, Compare with another source of the same kind (Δ in each sub-line), collapse from the toolbar; one undo
+entry per change, kept between visits and saved in session files (D40–D48). **Checks at the end**: areas `headline`
+and `headhome` (the one-home rule over every preset, source kind and both languages, the meter view, D42 at 1440×900
+46.3 / 51.4 / 61.5 % and 390×844 62.8 %), the whole `npm run ui` 1320 PASS, area `shots` with its tenth sheet looked
+at, B-JS 119.0 kB of 120, `npm test`, `npm run typecheck`, `npm run check:repo`, the harness's `npm run check` and
+`npm run verify`. **Waiting for the owner**: their test of phases 5 and 6 before the merge into `main`; V0's five
+defaults ([notes-V0.md](notes-V0.md) §8); the presets of D41 (DAC static, ADC static, Production) as taken defaults to
+confirm (H0's Q3). What is left is in `docs/backlog/inl-dnl.md` (BL442–BL448 for phase 6).
 
 **State at the end of phase 5** (2026-12-09, V6b). The owner's test of R1 asked for R13–R16; every step V0–V6b is done
 on `inl-dnl`. **R13**: the theory is a non-modal panel over the Results rail (full screen on a phone), opened from the

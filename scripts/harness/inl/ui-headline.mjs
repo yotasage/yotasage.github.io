@@ -15,7 +15,7 @@ import { areaHeadMeter } from './ui-headmeter.mjs';
 
 const KEY = 'inl.headline.v1';
 
-const read = (page) =>
+export const read = (page) =>
   page.evaluate(() => {
     const strip = document.querySelector('[data-testid=inl-headline]');
     if (!strip) return null;
@@ -38,7 +38,7 @@ const read = (page) =>
 
 /** Presses a tile (a click, or Enter on it) and reads what was flashed: every `[data-flash]`, whether it is the row in
  *  the shown group, whether the focus is inside it, and whether the rail (or its sheet) shows. */
-async function press(page, fig, how = 'click') {
+export async function press(page, fig, how = 'click') {
   await page.evaluate(() => {
     for (const e of document.querySelectorAll('[data-flash]')) e.removeAttribute('data-flash');
   });
@@ -66,10 +66,10 @@ async function press(page, fig, how = 'click') {
   return r;
 }
 
-const exact = (r, tile) => !!r && r.flashed.length === 1 && r.flashed[0].k === tile.home && r.flashed[0].shown && r.flashed[0].rail && r.flashed[0].seen && r.focus && r.railShown;
+export const exact = (r, tile) => !!r && r.flashed.length === 1 && r.flashed[0].k === tile.home && r.flashed[0].shown && r.flashed[0].rail && r.flashed[0].seen && r.focus && r.railShown;
 
 /** The chart canvas's share of the window, and the strip's height. */
-const share = (page) =>
+export const share = (page) =>
   page.evaluate(() => {
     const c = [...document.querySelectorAll('[data-testid=inl-chart] canvas, [data-testid=inl-adc-chart]')].find((e) => e.getClientRects().length);
     const b = c?.getBoundingClientRect();
@@ -77,7 +77,7 @@ const share = (page) =>
     return { w: Math.round(b?.width ?? 0), h: Math.round(b?.height ?? 0), y: Math.round(b?.y ?? 0), pct: b ? (100 * b.width * b.height) / (innerWidth * innerHeight) : 0, strip: s ? Math.round(s.getBoundingClientRect().height) : 0, scrollY: scrollY };
   });
 
-async function openPair(h, page, files) {
+export async function openPair(h, page, files) {
   if (files) await h.dropFiles(page, files);
   else await page.evaluate(() => document.querySelector('[data-testid=inl-start-example]').click());
   await h.waitSummary(page, { logs: 2 });
@@ -89,7 +89,7 @@ async function openPair(h, page, files) {
   await page.waitForTimeout(300);
 }
 
-async function showSource(page, id) {
+export async function showSource(page, id) {
   await page.selectOption('[data-testid=inl-chart-source]', id);
   await page.waitForFunction((id) => document.querySelector('[data-testid=inl-headline]')?.dataset.source === id && document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', id, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(200);

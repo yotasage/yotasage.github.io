@@ -20,7 +20,7 @@ import { adcTiles, type AdcShown } from '../../../components/Inl/adcView';
 import type { ResultSource } from '../../../components/Inl/resultSources';
 import { TRANSLATIONS, type Locale } from '../../ui/translations';
 import { FIG_IDS, FIGS, PRESET_IDS, PRESETS, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadWords } from './config';
-import { DASH, partOf, shownTiles, splitValue, stripView, tileView, type HeadRows } from './view';
+import { DASH, limitEdge, partOf, shownTiles, splitValue, stripView, tileView, type HeadRows } from './view';
 
 const words = (loc: Locale): HeadWords => (k, v) => {
   const raw = (TRANSLATIONS[loc] as Record<string, string>)[k] ?? k;
@@ -289,6 +289,45 @@ test('each limit flips pass/fail exactly at its value, in the unit it was typed 
   // H2c: the strip's short form is the limit's own words, the whole in `limit`.
   assert.equal(v.limitShort, `≤ ${String(pct).replace('-', '−')} % FS`);
   assert.equal(tileView(T, pair, { fig: 'offset', limit: { hi: below(pct), unit: 'pctfs' } }).state, 'fail');
+});
+
+test('H3: a value that rounds onto its limit is compared with the digits that decide it', async () => {
+  // The bare rule: only when the shown rounding reads the other way than the verdict.
+  assert.equal(limitEdge(0.477, undefined, 0.477, 3), null, 'equal passes and reads right');
+  assert.deepEqual(limitEdge(0.47712, undefined, 0.477, 3), { x: '0.4771', op: '>', b: '0.477' });
+  assert.deepEqual(limitEdge(0.47705, undefined, 0.477, 3), { x: '0.47705', op: '>', b: '0.477' });
+  assert.deepEqual(limitEdge(0.4766, undefined, 0.4768, 3), { x: '0.4766', op: '≤', b: '0.4768' });
+  assert.deepEqual(limitEdge(-0.4771, -0.477, undefined, 3), { x: '−0.4771', op: '<', b: '−0.477' });
+  assert.equal(limitEdge(0.6, undefined, 0.477, 3), null, 'clearly over reads right');
+  assert.equal(limitEdge(0.3, -1, 1, 3), null);
+  // On the pair's offset: its number as the limit, the value's own text typed as the limit, and a hair under.
+  const [[, pair]] = await sources();
+  const x = Number(rowOf(pair, 'offset')!.data!.value);
+  const shown = tileView(T, pair, { fig: 'offset' });
+  const asShown = Number(shown.big.replace('−', '-'));
+  const at = tileView(T, pair, { fig: 'offset', limit: { hi: x, unit: 'lsb' } });
+  assert.equal(at.state, 'pass');
+  // At its own number: the plain limit, or (a negative value shown rounded up past it) the two side by side, equal.
+  const own = String(x).replace('-', '−');
+  assert.ok(at.limitShort === `≤ ${own} LSB` || at.limitShort === `${own} ≤ ${own} LSB`, at.limitShort!);
+  let edges = 0;
+  let edgeAt = 0;
+  for (const hi of [asShown, below(x), (x + asShown) / 2]) {
+    const v = tileView(T, pair, { fig: 'offset', limit: { hi, unit: 'lsb' } });
+    assert.equal(v.state, x <= hi ? 'pass' : 'fail');
+    if ((asShown <= hi) === (x <= hi)) continue;
+    edges++;
+    edgeAt = hi;
+    const m = /^(\S+) ([≤>]) (\S+) LSB$/.exec(v.limitShort ?? '');
+    assert.ok(m, `edge words: ${v.limitShort}`);
+    assert.notEqual(m![1], m![3], 'the value and the limit read apart');
+    assert.equal(m![2], x <= hi ? '≤' : '>');
+    assert.ok(Math.abs(Number(m![1].replace('−', '-')) - x) < Math.abs(Number(m![3].replace('−', '-')) - x) || m![2] === '≤', 'the digits shown are the value\'s');
+    assert.ok(v.limit!.startsWith('Limit ≤ ') && v.limit!.includes('the value is'), v.limit!);
+  }
+  assert.ok(edges >= 1, 'the shown value just under its number is an edge');
+  const nb = tileView(words('nb'), pair, { fig: 'offset', limit: { hi: edgeAt, unit: 'lsb' } });
+  assert.ok(isWords(nb.limit) && /verdien er/.test(nb.limit!), nb.limit!);
 });
 
 test('INL and DNL take the Inspector\'s limits and the verdict row\'s per-code fails; the verdict its own Pass/Fail', async () => {

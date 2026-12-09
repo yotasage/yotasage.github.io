@@ -22,7 +22,9 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   the Inspector's `limits`, `name`), `TileView` (label, `home` row key, `folded`, `find` `value`/`sub` with `part`,
   `value` exactly the row's, `big` + `rest`, `sub` in words, `reason` for "—", `number` from `data-value` /
   `data-pct` / `data-v`, `state` pass/fail, `limit` words, `delta` words and `deltaValue`), `tileView(t, rows, tile,
-  ref?)`, `stripView(t, rows, doc, ref?)`, `splitValue`, `partOf(sub, unit)`, `DASH`. INL/DNL take their colour from
+  ref?)`, `stripView(t, rows, doc, ref?)`, `splitValue`, `partOf(sub, unit)`, `DASH`; H3: `limitEdge(x, lo, hi, shown)`,
+  the comparison ("0.4771 > 0.477") when the value as shown and the limit's text read the other way than the verdict,
+  put in `limitShort` (`inl.head.limEdge`) and `limit` (`inl.head.limitEdge`). INL/DNL take their colour from
   the verdict row's `data-inl-fails`/`data-dnl-fails`; the verdict tile its own `data-state`; Δ of magnitudes for
   max |INL| and |DNL|, in the shown text's decimals and prefix.
 - [volt.ts](../../lib/inl/headline/volt.ts): `voltForm(lsb, lsbV)` → `{ text, v }` and `withVolt(sub, form)`: the
@@ -127,7 +129,7 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
 - [lib/ui/i18n/inlHead.ts](../../lib/ui/i18n/inlHead.ts) / `inlHeadNb.ts` (first load, registered by
   `lib/ui/i18nRegister/inl.ts`): `inl.head.fig.*`, `.preset.*`, `.unit.*`, `.lim.*`, `.undo.*`, the toggle and pins.
 - [lib/ui/i18n/inlHeadView.ts](../../lib/ui/i18n/inlHeadView.ts) / `inlHeadViewNb.ts`: `inl.head.sub.*`,
-  `.why.*`, `.limit`, `.limitEach`, `.delta`, `.deltaMag`, `.refNone`, `.pickCode`, `.region`, `.moreHint` (H2a); English registered by
+  `.why.*`, `.limit`, `.limitEach`, `.limitEdge` and `.limEdge` (H3), `.delta`, `.deltaMag`, `.refNone`, `.pickCode`, `.region`, `.moreHint` (H2a); English registered by
   [lib/ui/i18nRegister/inlHeadView.ts](../../lib/ui/i18nRegister/inlHeadView.ts) (the strip imports it), Norwegian with
   the analyser's other Norwegian words.
 

@@ -70,8 +70,8 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 
 H2a (D40, D42): the **headline strip** is the stage's first row at every width, 76 px (73 on a phone): tiles on the
 canvas colour in a panel-coloured row, the label 12 px in ink-2, the value's leading number 1.3 rem mono semibold
-with the rest (± bar, unit) 11 px, the sub-line 11 px; each tile as wide as its value (at least 104 px) sharing what
-is left; label and sub-line end in an ellipsis with the whole text in the title; "—" in ink-3; pass and fail as a
+with the rest (± bar, unit) 11 px, the sub-line 11 px; each tile as wide as its value (at least 104 px; from H2c as
+wide as its label and sub-line too, never cut, the row scrolling instead); "—" in ink-3; pass and fail as a
 3 px bar in the good/bad colour (fail also colours the value); a fade and a "›" where more tiles follow; a flashed
 rail row gets the accent tint and a 3 px accent bar for 1.4 s (held without motion when reduced motion is asked).
 H2b: a tile's ⋮ (14 × 18 px, ink-2) sits in its label's line without widening it; Customize… is a 28 px sliders
@@ -89,6 +89,8 @@ header with the source's name (and "Δ to B" in ink-2), tiles in a grid with 8 p
 `--fs` (the stage and the longest value decide, measured in the mono font; the ± part and unit at 0.42 em beside the
 number, or under it when that makes the number a tenth larger), the label at 0.24 em and the sub-line at 0.2 em of it
 (13–26 px and 12–22 px), the sub-line wrapping with the whole words.
+H3: a limit the shown value rounds onto is never shown beside a verdict it seems to contradict: the sub-line then
+compares the value, with the digits that decide it, and the limit ("Fail · 0.4771 > 0.477 LSB"), in the same 11 px.
 On a phone the strip (one swiped row, a snap per tile) and then the chart at full width, filling the stage (at least
 300–360 px of plot), and Setup, Results, Dock
 and Theory are sheets from the bottom bar (40 px targets). In the status line a long chip ends in an ellipsis with its
