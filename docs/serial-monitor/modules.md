@@ -1,0 +1,78 @@
+# Serial monitor: module map
+
+One line per file: what it does and its main exports, with sizes so agents know what to read. Started in S1
+(2026-12-09); each step updates the lines for the files it adds, splits or removes. Read the part you need rather
+than the code.
+
+## lib/serial/devices/ — simulated devices (S1)
+
+Framework-free; runs in Node, a page and a worker. Devices compute their output with + − × ÷ and `Math.sqrt` only, so
+a seed gives the same bytes on every engine (CI's Node 22 and the workstation's newer Node alike).
+
+- [contract.ts](../../lib/serial/devices/contract.ts) (3.1 kB): the device contract of D5 with awaited waiting calls:
+  `Device` (`print`, `write`, `readLine(timeout)`, `read(timeout)`, `time`, `sleep`, `onSignal`, `signals`, `log`,
+  `unplug(seconds)`, `random`, `lineEnd`), `DeviceProgram`, `SignalName`/`SignalState` (`dtr`, `rts`, `break`),
+  `Random`, `DeviceStopped` (what a stopped device's waits reject with).
+- [clock.ts](../../lib/serial/devices/clock.ts) (3.5 kB): `Clock` (`now()` in seconds, `timer(delay, fn)` → cancel),
+  `realClock()` (`performance.now`, `setTimeout`), `VirtualClock` (`advance`, `advanceTo`: timers in time order, ties
+  in the order set, a turn of the event loop after each), `macrotask()`.
+- [random.ts](../../lib/serial/devices/random.ts) (1.2 kB): `createRandom(seed)`: SFC32 seeded by SplitMix32 (`next`,
+  `int`, `range`, `gauss` as four uniforms, `pick`).
+- [run.ts](../../lib/serial/devices/run.ts) (7.4 kB): `run(program, { clock, seed, lineEnd, output, note, event,
+  signals })` → `DeviceRun` (`input`, `setSignals`, `signals`, `time`, `stop`, `stopped`, `unplugged`, `done` →
+  `RunResult` returned/stopped/error); `RunEvent` (`unplug` with seconds, `replug`). Input lines end at CR, LF or CRLF
+  (also split across chunks); one wait at a time.
+- [simulate.ts](../../lib/serial/devices/simulate.ts) (2.3 kB): `simulate(program, { seconds, seed, lineEnd, signals,
+  steps })` under a `VirtualClock` → `SimResult` (`chunks` with device time, `events`, `notes`, `result`, `bytes`,
+  `text`); `SimStep` sends input or changes signals at a time. For tests of later steps too.
+- [labBoard.ts](../../lib/serial/devices/labBoard.ts) (5.6 kB): example 1, `labBoard`, `LAB_HELP` (21 lines on DTR
+  on); CRLF status line at 0.8 s + n, `T1 xx.xx C` on a warm-up curve or `T1 not ready` every 120–300 s; commands
+  `help`/`h`/`?`, `status`, `sine`, `dc`, `stair` echoed `> cmd`, ended by CR, LF or 0.3 s, cut at 31 characters;
+  silent while DTR is off.
+- [weatherStation.ts](../../lib/serial/devices/weatherStation.ts) (1.5 kB): example 2, `weatherStation` (a line every
+  2 s from 0.5 s); shared `startWeather`, `stepWeather`, `weatherLine`, `WEATHER_PERIOD`, `idleUntil(d, t)` (waits,
+  dropping input).
+- [gpsReceiver.ts](../../lib/serial/devices/gpsReceiver.ts) (3.8 kB): example 3, `gpsReceiver` (GGA, RMC, GSV ×3, VTG
+  at 0.1 s + n, fix from 20 s), `nmeaChecksum`, `nmea`, `GPS_FIX_AFTER`.
+- [bootingGadget.ts](../../lib/serial/devices/bootingGadget.ts) (2.6 kB): example 4, `bootingGadget` (ANSI boot log,
+  `\r` bar in 21 frames, prompt `GADGET_PROMPT`; `help`, `version`, `reboot`; echoes each line).
+- [commandConsole.ts](../../lib/serial/devices/commandConsole.ts) (3.1 kB): example 5, `commandConsole` (no echo;
+  `help`, `get`, `set`, `ping` → `pong N ms`, `echo`, `ERR …`), `CONSOLE_HELP`.
+- [flakySensor.ts](../../lib/serial/devices/flakySensor.ts) (1.1 kB): example 6, `flakySensor` (weather lines;
+  `unplug` for 3–8 s every 45–75 s; `sensor ready` at start and after each return).
+- [fireHose.ts](../../lib/serial/devices/fireHose.ts) (1.3 kB): example 7, `fireHose` (15 000 lines/s of 67 bytes in
+  10 ms chunks, catching up when late), `fireHoseLine(seq)`, `FIRE_HOSE_RATE`, `FIRE_HOSE_LINE`.
+- [index.ts](../../lib/serial/devices/index.ts) (8.2 kB): `DEVICES` (seven `DeviceEntry`: id, name, summary, program,
+  line end, seed, USB IDs 0x1209:0x5E01–0x5E07, `PortSettings`, and as plain data `LoggerPreset`s, `TilePreset`s,
+  `ColourRulePreset`s, `MacroPreset`s, `viewExclude`, `deviceTime`), `deviceById`, `DeviceId`; re-exports `run`,
+  clocks, `createRandom`, `DeviceStopped` and the contract's types (the harness bundle's entry).
+- Tests (`npm test`, and `npm run check` in the harness): [run.test.ts](../../lib/serial/devices/run.test.ts)
+  (random, virtual clock, line reading, signals, stop, errors, unplug), [labBoard.test.ts](../../lib/serial/devices/labBoard.test.ts)
+  (10 minutes byte for byte: SHA-256, byte count, first and last status lines; DTR; commands; seeds),
+  [devices.test.ts](../../lib/serial/devices/devices.test.ts) (each other device, the index's presets against real
+  output, determinism of all seven).
+
+## scripts/harness/serial/ — checks (S1)
+
+- [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`.
+- [check.mjs](../../scripts/harness/serial/check.mjs): compiles the devices and their tests, runs the tests with
+  `node --test` (one row per device), bundles the devices, serves `page/` on 127.0.0.1:3050, runs the page and worker
+  scenarios in headless Edge, prints one line per row; exit 1 on a FAIL.
+- [lib.mjs](../../scripts/harness/serial/lib.mjs): `compileDevices()` (the worktree's `tsc` into a temp folder,
+  CommonJS), `bundleDevices(compiled)` (one classic script defining `globalThis.__serialDevices`), `devicesBundle()`,
+  `fakeSerialScript(bundle, config)`, **`installFakeSerial(context, { ports, workerGlob, marker, bundle })`** (init
+  script for pages; `context.route` on `workerGlob`, default `**/_next/static/**/*.js`, prefixing the response that
+  holds `WORKER_MARKER` = `__SERIAL_WORKER__`), `launchEdge()`, `serve(dir, port)`, `timeLimit`, `record`,
+  `printSummary`, `PORT` 3050.
+- [fakeSerial.js](../../scripts/harness/serial/fakeSerial.js) (23 kB): the fake `navigator.serial` for window and
+  dedicated worker: `requestPort` (filters checked, page only), `getPorts`, `SerialPort` (`getInfo`, `connected`,
+  `open` with Blink's option checks, `readable`/`writable`, chunks ≤ `bufferSize`, `setSignals`, `getSignals`,
+  `close`, `forget`), `connect`/`disconnect` on port and `navigator.serial`, recoverable errors and `NetworkError`,
+  overrun past `overrunBytes`. The window is the hub over `BroadcastChannel('__fakeSerial')`; control as
+  `globalThis.__fakeSerial` (`unplug`, `replug`, `inject`, `grant`, `forget`, `choose`, `state`, `notes`, `devices`).
+- [page/index.html](../../scripts/harness/serial/page/index.html), [page/tests.js](../../scripts/harness/serial/page/tests.js)
+  (`serialTests`: `TextReader` with time limits, `labScenario(where, ctl, slot)`: open and read, write, signals,
+  recoverable errors, unplug, replug), [page/page.js](../../scripts/harness/serial/page/page.js) (`runPage`: chooser,
+  open checks, the lab scenario, `NetworkError` without unplug, all seven devices, the fire hose's 1 MB/s; `runWorker`),
+  [page/serial-test-worker.js](../../scripts/harness/serial/page/serial-test-worker.js) (the worker: the page's
+  grants, a port busy in the page, the lab scenario).

@@ -5,7 +5,7 @@
 | Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), not built yet; a card on the main page when phase 1 ends |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | S0 (research) done 2026-12-09 ([research.md](research.md)). Next: S1 (waits for the owner's go). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | S0 (research) done 2026-12-09 ([research.md](research.md)); S1 (devices and the harness) done 2026-12-09 ([notes-S1.md](notes-S1.md), module map [modules.md](modules.md)). Next: S2. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
@@ -123,7 +123,7 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | P0 | This plan, after the planning session | **Done** 2026-12-09 |
 | **Phase 1** | | |
 | S0 | Research: Web Serial in Edge, Chrome and Firefox; file durability; background tabs; timestamps; the survey of other monitors; code to reuse; how the harness drives a port | **Done** 2026-12-09 ([research.md](research.md)) |
-| S1 | Device contract (async waiting calls), the built-in simulated devices, the fake Web Serial for page and worker, the harness skeleton | Next (waits for the owner's go) |
+| S1 | Device contract (async waiting calls), the built-in simulated devices, the fake Web Serial for page and worker, the harness skeleton | **Done** 2026-12-09 ([notes-S1.md](notes-S1.md)) |
 | S2 | Engine: bytes to lines (decoding, line ends, ANSI colours, `\r` overwrite, timestamps), the line store, search and filters | — |
 | S3 | Engine: loggers (rules, captures, formats, throttling, start/stop, rotation) and storage (browser journal, disk copy, recovery) | — |
 | S4 | The worker and the port layer: real and simulated ports, settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, batched updates to the page | — |

@@ -213,7 +213,8 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   built-in simulated devices, which are also the harness's fake devices), `performance.md`, `security.md`,
   `milestones.md`, `test-files.md` (the owner's Pico 2 on COM11, connected to nothing: what it prints, which commands
   the harness may send, never 1200 baud). Text first (hex and binary later); loggers write to OPFS at once and copy to
-  disk every 10 s.
+  disk every 10 s. Where code lives: the module map `modules.md` (`lib/serial/devices/` since S1); checks in
+  `scripts/harness/serial/` (`npm run check`: the devices' tests and the fake Web Serial in a page and its worker).
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs

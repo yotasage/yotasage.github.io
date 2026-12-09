@@ -1,0 +1,185 @@
+// The serial monitor harness's shared parts: compiling and bundling lib/serial/devices for the browser, the fake Web
+// Serial's installation (installFakeSerial), Edge, a tiny static server, and the PASS/FAIL table.
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const HERE = dirname(fileURLToPath(import.meta.url));
+export const ROOT = join(HERE, '..', '..', '..');
+export const DEVICES_DIR = join(ROOT, 'lib', 'serial', 'devices');
+/** The string a worker script holds so that installFakeSerial prefixes the fake to it (S4's worker keeps it). */
+export const WORKER_MARKER = '__SERIAL_WORKER__';
+export const PORT = 3050;
+
+// --- compiling and bundling the devices --------------------------------------------------------------------------
+
+/** Compiles lib/serial/devices (sources and tests) with the worktree's TypeScript into a temporary folder as
+ * CommonJS. Returns the folder, the compiled test files and the source module names. */
+export function compileDevices() {
+  const outDir = mkdtempSync(join(tmpdir(), 'serial-harness-'));
+  const files = readdirSync(DEVICES_DIR).filter((f) => f.endsWith('.ts')).map((f) => join(DEVICES_DIR, f));
+  const tsconfig = {
+    compilerOptions: {
+      lib: ['dom', 'dom.iterable', 'ES2022'],
+      target: 'ES2022',
+      module: 'node16',
+      moduleResolution: 'node16',
+      esModuleInterop: true,
+      isolatedModules: true,
+      skipLibCheck: true,
+      strict: true,
+      noEmit: false,
+      outDir,
+      rootDir: DEVICES_DIR,
+      typeRoots: [join(ROOT, 'node_modules', '@types')],
+      types: ['node'],
+    },
+    files,
+  };
+  const cfg = join(outDir, 'tsconfig.json');
+  writeFileSync(cfg, JSON.stringify(tsconfig));
+  const tsc = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+  const r = spawnSync(process.execPath, [tsc, '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
+  writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
+  const names = readdirSync(outDir).filter((f) => f.endsWith('.js'));
+  return {
+    outDir,
+    tests: names.filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, f)),
+    modules: names.filter((f) => !f.endsWith('.test.js')).map((f) => f.slice(0, -3)),
+    cleanup: () => rmSync(outDir, { recursive: true, force: true }),
+  };
+}
+
+/** One classic script that defines `globalThis.__serialDevices` (the exports of index.ts) from the compiled modules. */
+export function bundleDevices(compiled) {
+  const parts = ['(function () {', '"use strict";', 'const defs = Object.create(null);', 'const cache = Object.create(null);'];
+  for (const name of compiled.modules.filter((n) => n !== 'simulate')) {
+    const code = readFileSync(join(compiled.outDir, `${name}.js`), 'utf8');
+    parts.push(`defs[${JSON.stringify(name)}] = function (exports, require, module) {\n${code}\n};`);
+  }
+  parts.push(
+    'function load(name) {',
+    '  if (cache[name]) return cache[name].exports;',
+    '  const def = defs[name];',
+    '  if (!def) throw new Error("devices bundle: no module " + name);',
+    '  const module = { exports: {} };',
+    '  cache[name] = module;',
+    '  def(module.exports, (spec) => { if (!spec.startsWith("./")) throw new Error("devices bundle: cannot load " + spec); return load(spec.slice(2).replace(/\\.js$/, "")); }, module);',
+    '  return module.exports;',
+    '}',
+    'globalThis.__serialDevices = load("index");',
+    '})();',
+  );
+  return parts.join('\n');
+}
+
+let cachedBundle = null;
+/** The devices bundle, compiled once per process. */
+export function devicesBundle() {
+  if (cachedBundle === null) {
+    const compiled = compileDevices();
+    try {
+      cachedBundle = bundleDevices(compiled);
+    } finally {
+      compiled.cleanup();
+    }
+  }
+  return cachedBundle;
+}
+
+/** The script that installs the fake: devices, configuration, fakeSerial.js. */
+export function fakeSerialScript(bundle, config = {}) {
+  const fake = readFileSync(join(HERE, 'fakeSerial.js'), 'utf8');
+  return `${bundle}\n;globalThis.__fakeSerialConfig = ${JSON.stringify(config)};\n${fake}\n`;
+}
+
+/**
+ * Installs the fake Web Serial in a Playwright browser context: by init script in every page, and by `route` in the
+ * dedicated worker whose script holds `marker` (init scripts do not run in workers, research-platform §6).
+ * Options: `ports` (fakeSerial.js's config; one port per built-in device when absent), `workerGlob` (the URLs that
+ * may be the worker's script; Next's chunks by default), `marker`, `bundle` (a prebuilt devices bundle).
+ */
+export async function installFakeSerial(context, options = {}) {
+  const { ports, workerGlob = '**/_next/static/**/*.js', marker = WORKER_MARKER } = options;
+  const script = fakeSerialScript(options.bundle ?? devicesBundle(), ports ? { ports } : {});
+  await context.addInitScript({ content: script });
+  await context.route(workerGlob, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (!body.includes(marker)) {
+      await route.fulfill({ response, body });
+      return;
+    }
+    await route.fulfill({ response, body: `${script}\n${body}` });
+  });
+  return script;
+}
+
+// --- Edge and the static server ----------------------------------------------------------------------------------
+
+/** Headless Edge (Chrome, then Playwright's Chromium, when Edge is missing). */
+export async function launchEdge() {
+  const { chromium } = await import('playwright-core');
+  let last;
+  for (const channel of ['msedge', 'chrome', undefined]) {
+    try {
+      return await chromium.launch({ channel, headless: true });
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
+
+/** Serves the files of `dir` on 127.0.0.1:`port` (`/` is index.html). */
+export function serve(dir, port = PORT) {
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname;
+    const file = normalize(join(dir, path === '/' ? 'index.html' : path));
+    if (!file.startsWith(dir) || !existsSync(file)) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(readFileSync(file));
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => resolve(server));
+  });
+}
+
+/** Rejects after `ms` with `what`. */
+export function timeLimit(promise, ms, what) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${what}: no answer within ${ms / 1000} s`)), ms);
+    }),
+  ]);
+}
+
+// --- results -----------------------------------------------------------------------------------------------------
+
+export const results = [];
+export function record(group, row, ok, detail = '') {
+  results.push({ group, row, status: ok === null ? 'SKIP' : ok ? 'PASS' : 'FAIL', detail });
+}
+
+/** Prints one line per row (group, row, PASS/FAIL, detail) and the totals; returns the number of FAILs. */
+export function printSummary(t0) {
+  const w = Math.max(...results.map((r) => `${r.group} / ${r.row}`.length));
+  console.log('');
+  for (const r of results) console.log(`${`${r.group} / ${r.row}`.padEnd(w)}  ${r.status}  ${r.detail}`);
+  const count = (s) => results.filter((r) => r.status === s).length;
+  console.log(`\n${results.length} rows: ${count('PASS')} PASS, ${count('FAIL')} FAIL, ${count('SKIP')} SKIP in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  return count('FAIL');
+}
