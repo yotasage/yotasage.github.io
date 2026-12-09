@@ -228,6 +228,20 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   [ui-lib.mjs](../../scripts/harness/serial/ui-lib.mjs) (site, areas, frames, shots),
   [ui-start.mjs](../../scripts/harness/serial/ui-start.mjs), [ui-terminal.mjs](../../scripts/harness/serial/ui-terminal.mjs).
 
+## lib/serial/page/ — logic for the page steps (S5p) and shared parts
+
+- `lib/serial/page/escapes.ts`: send-bar escapes, text ↔ bytes with the error's place, default send line end (D100).
+- `lib/serial/page/keys.ts`: "Type in terminal" key → bytes (D101).
+- `lib/serial/page/history.ts`: send history per port, walks, Ctrl+R search, kept form `serial.history` (D102).
+- `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
+- `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104).
+- `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105).
+- `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106).
+- `lib/serial/page/session.ts`: the session file `.serial.json`, its checked reader (D107).
+- `lib/serial/page/link.ts`: settings in a link `#cfg=…` (D108).
+- `lib/serial/page/undo.ts`: the undo history and the settings hub's plug (D109).
+- `components/UI/ColorSwatchPicker.tsx` (5.1 kB) with `styles/ColorSwatchPicker.module.css` and `lib/ui/swatches.ts`: colour picker (swatches, custom hex, keys) for colour rules (S5b), tile and logger colours (S5c). (side task, D90)
+
 ## scripts/harness/serial/ — checks (S1)
 
 - [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`, `npm run bench`.

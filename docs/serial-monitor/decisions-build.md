@@ -1,6 +1,6 @@
 # Serial monitor: decisions made while building
 
-The plan-time decisions (D1–D34), the status words and the "later" list are in [decisions.md](decisions.md). Each step
+The plan-time decisions (D1–D34), the status words and the "later" list are in [decisions.md](decisions.md). D100 on are in [decisions-build-2.md](decisions-build-2.md). Each step
 adds its own rows here, **Chosen** unless the owner said otherwise; numbers are never reused.
 
 | ID | Decision | Status | Reason |
@@ -57,3 +57,4 @@ adds its own rows here, **Chosen** unless the owner said otherwise; numbers are 
 | D87 | **Lines kept per port:** 10 000, 100 000, 1 000 000 (default) or 2 000 000 lines, with a byte limit of max(256 MB, 256 B a line); a change goes to every open source at once (`setOptions`). The clear separator (D32) applies to bytes read from then on | Chosen 2026-12-09 (S5a1) | D31; a 1 M-line store is about 100 MB in the worker |
 | D88 | **Before the home card:** `scripts/check-repo.mjs` skips the card check for `serial-monitor` (`CARD_LATER`) and the page uses `/og/home.png` until S5d adds the card, the icon's use and the tool's own Open Graph image, and removes the exception | Chosen 2026-12-09 (S5a1) | The coordinator placed the card in S5d; `npm run verify` must pass meanwhile |
 | D89 | **`npm run ui` (S5a1):** next build, `next start` on 3050, the fake Web Serial in every page and the worker; B-LATENCY from a line's D8 time to a `MessageChannel` task after the frame that drew it (`window.__serialProbe`, set by an init script; the view reads it once); B-SCROLL's thumb drag is one absolute `scrollTop` per frame from top to bottom and 60 jumps (a 15 M px scroller's thumb is a few pixels); the theme through `site.theme`; screenshots to `SERIAL_SHOTS` or `.local/serial-shots` | Chosen 2026-12-09 (S5a1) | Measured honestly without hooks in the renderer's work |
+| D90 | **The colour picker is shared:** `components/UI/ColorSwatchPicker.tsx`, `styles/ColorSwatchPicker.module.css` (`var(--pl-*, var(--ds-*))`), `lib/ui/swatches.ts`; swatch names keep `plotter.swatch.*` keys | Chosen 2026-12-09 (side 1) | Users no longer load the plotter's stylesheet or types; identical in the plotter (measured). |
