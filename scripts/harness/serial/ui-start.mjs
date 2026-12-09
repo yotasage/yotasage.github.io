@@ -1,19 +1,26 @@
 // Area `start` (S5a1): the start screen's cards, an example opening and streaming, "Connect a port" through the fake
 // Web Serial in the worker, the browser without Web Serial (a calm note, the examples still work), and Norwegian words.
+// Each part picks the language it starts in (S6a); the last part reads the start screen in Norwegian from the first
+// paint on, with and without Web Serial.
 
 import { record } from './lib.mjs';
 import { drawnRows, mirrorOf, openArea, shot, waitFor } from './ui-lib.mjs';
 
 const G = 'start';
 const NAMES = ['Lab board with a temperature sensor', 'Weather station', 'GPS receiver', 'Booting gadget', 'Command console', 'Flaky sensor', 'Fire hose'];
+const NAMES_NB = ['Laboratoriekort med temperaturføler', 'Værstasjon', 'GPS-mottaker', 'Dings som starter opp', 'Kommandokonsoll', 'Ustabil føler', 'Brannslange'];
+/** The start screen's own words in Norwegian (lib/ui/i18n/serialNb.ts) and the English they replace. */
+const START_NB = ['Prøv et eksempel', 'Koble til en port', 'Nettleseren viser portene du kan velge mellom.', 'Ingenting du mottar eller logger, forlater denne enheten.', 'simulert'];
+const START_EN = ['Try an example', 'Connect a port', 'The browser lists the ports you can choose from.', 'Nothing you receive or log leaves this device.', 'simulated'];
+const cardNames = (page) => page.$$eval('[data-testid=serial-start-examples] button', (b) => b.map((x) => x.querySelector('span span')?.textContent ?? ''));
 
 export async function runStart(browser, base, bundle) {
   // 1. The cards and the connect button.
   {
-    const { context, page } = await openArea(browser, base, G, { bundle });
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en' });
     try {
       await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
-      const cards = await page.$$eval('[data-testid=serial-start-examples] button', (b) => b.map((x) => x.querySelector('span span')?.textContent ?? ''));
+      const cards = await cardNames(page);
       record(G, 'seven example cards', cards.length === 7 && NAMES.every((n, i) => cards[i] === n), cards.join(' | '));
       const connect = await page.locator('[data-testid=serial-start-connect]').isVisible();
       record(G, '"Connect a port" shown with Web Serial', connect, connect ? 'shown' : 'missing');
@@ -59,7 +66,7 @@ export async function runStart(browser, base, bundle) {
 
   // 5. No Web Serial: one calm sentence; the examples work the same.
   {
-    const { context, page } = await openArea(browser, base, G, { serial: false, bundle });
+    const { context, page } = await openArea(browser, base, G, { serial: false, bundle, lang: 'en' });
     try {
       await page.waitForSelector('[data-testid=serial-no-serial]', { timeout: 15000 });
       const noBtn = (await page.locator('[data-testid=serial-start-connect]').count()) === 0;
@@ -72,14 +79,53 @@ export async function runStart(browser, base, bundle) {
     }
   }
 
-  // 6. Norwegian.
+  // 6. Norwegian at run time: an English page switches with the language button.
   {
-    const { context, page } = await openArea(browser, base, G, { bundle });
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en' });
     try {
       await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
       await page.click('[data-testid=serial-lang]');
       const nb = await waitFor(page, async () => (await page.textContent('[data-testid=serial-start]')).includes('Prøv et eksempel'), 4000);
       record(G, 'Norwegian words', !!nb, nb ? 'Prøv et eksempel' : 'still English');
+    } finally {
+      await context.close();
+    }
+  }
+
+  // 7. A page opened in Norwegian (S6a): the start screen's words, the cards and the no-Web-Serial note in Norwegian,
+  // no English left, and the language button back to English.
+  {
+    const { context, page } = await openArea(browser, base, G, { bundle, lang: 'nb' });
+    try {
+      await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
+      const text = await waitFor(page, async () => {
+        const t = (await page.textContent('[data-testid=serial-start]')) ?? '';
+        return t.includes('Prøv et eksempel') ? t : null;
+      }, 4000);
+      const cards = await cardNames(page);
+      const lang = await page.evaluate(() => document.documentElement.lang);
+      const missing = START_NB.filter((w) => !(text || '').includes(w));
+      const english = START_EN.filter((w) => (text || '').includes(w));
+      const okCards = cards.length === 7 && NAMES_NB.every((n, i) => cards[i] === n);
+      record(G, 'opened in Norwegian: the start screen\'s words and the seven cards', !!text && lang === 'nb' && !missing.length && !english.length && okCards,
+        `lang ${lang}; missing ${missing.length ? missing.join(' | ') : 'none'}; English ${english.length ? english.join(' | ') : 'none'}; cards ${cards.join(' | ')}`);
+      await shot(page, 'start-1440-nb');
+      await page.click('[data-testid=serial-lang]');
+      const en = await waitFor(page, async () => (await page.textContent('[data-testid=serial-start]')).includes('Try an example'), 4000);
+      record(G, 'opened in Norwegian: the language button switches to English', !!en, en ? 'Try an example' : 'still Norwegian');
+    } finally {
+      await context.close();
+    }
+  }
+  {
+    const { context, page } = await openArea(browser, base, G, { serial: false, bundle, lang: 'nb' });
+    try {
+      await page.waitForSelector('[data-testid=serial-no-serial]', { timeout: 15000 });
+      const note = await waitFor(page, async () => {
+        const t = (await page.textContent('[data-testid=serial-no-serial]')) ?? '';
+        return t.includes('Web Serial') && t.includes('nettleseren') ? t : null;
+      }, 4000);
+      record(G, 'opened in Norwegian without Web Serial: the note in Norwegian', !!note, (note || (await page.textContent('[data-testid=serial-no-serial]')) || '').slice(0, 90));
     } finally {
       await context.close();
     }

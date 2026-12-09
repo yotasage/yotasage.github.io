@@ -24,6 +24,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   [icons.tsx](../../components/Serial/icons.tsx) (2.4 kB), [types.ts](../../components/Serial/types.ts) (`SourceEntry`).
 - [Terminal.tsx](../../components/Serial/Terminal.tsx) (6 kB): tabs per port, the view's elements, the pill, Frozen,
   the empty note, the `copy` event; [terminalView.ts](../../components/Serial/terminalView.ts) (26 kB):
+- [terminalRows.ts](../../components/Serial/terminalRows.ts) (10.8 kB, S6a, D267): `RowPainter` (the row elements and what is written into them: spans with colour rules, the open line, the hidden-line bars, the selection and find highlights), `TermWords`, `RowEl`; terminalView.ts is 31.8 kB after the split. The logger editor shows the saved-log note `serial-le-filenote` (D271).
   `TerminalView` (D82, D83): `setSource`, `forget`, `setFont`, `setTime`, `setWords`, `setFind`, `setFrozen`,
   `follow`, `selectAll`, `clearSelection`, `copy`, `schedule`, `hit`, `stats`; callbacks `onFreezeKey`,
   `onCopyKey`, `onSelect`.

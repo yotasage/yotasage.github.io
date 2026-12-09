@@ -207,10 +207,12 @@ export async function runFiles(browser, base, bundle) {
       return window.__serialLoggers.logValue({ source: id, line, text, start: i, end: i + 5 });
     }, bigId).then(async (ok) => {
       await page.waitForTimeout(400);
-      return { ok, draft: await page.evaluate(() => { const d = window.__serialLoggers.api.draft; return d ? `${d.entry?.port ?? d.port ?? '?'} ${d.entry?.spec?.name ?? ''}` : ''; }) };
+      // D253 (S6a): the editor says that a logger does not run over a finished file yet
+      const note = await waitFor(page, () => page.locator('[data-testid=serial-le-filenote]').textContent().catch(() => null), 3000);
+      return { ok, note, draft: await page.evaluate(() => { const d = window.__serialLoggers.api.draft; return d ? `${d.entry?.port ?? d.port ?? '?'} ${d.entry?.spec?.name ?? ''}` : ''; }) };
     });
-    record(G, 'find works in the opened log (every MARK found), and Log this value makes a logger from its line',
-      n === big.marks && pick.ok && /file:/.test(pick.draft), `"${count}" in ${Date.now() - tf} ms (want ${big.marks}); Log this value ${pick.ok}, editor "${pick.draft}"`);
+    record(G, 'find works in the opened log (every MARK found), and Log this value makes a logger from its line, the editor saying it does not run over the file',
+      n === big.marks && pick.ok && /file:/.test(pick.draft) && /finished file/.test(pick.note || ''), `"${count}" in ${Date.now() - tf} ms (want ${big.marks}); Log this value ${pick.ok}, editor "${pick.draft}", note "${pick.note || 'missing'}"`);
     await shot(page, 'files-big');
   } finally {
     rmSync(BIG, { force: true });

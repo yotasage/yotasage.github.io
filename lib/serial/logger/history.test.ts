@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { SENT } from '../store';
-import { HISTORY_SLICE } from './logger';
+import { HISTORY_SHARE, HISTORY_SLICE } from './logger';
 import { BASE, csvRows, Rig } from './testkit';
 
 /** Lines of a text log without its clock line: [time, text]. */
@@ -11,7 +11,9 @@ function body(text: string): string[] {
 }
 
 test('history (D28, D152): a Record with "include the lines already shown" logs the store first, then live lines, each once', () => {
-  const rig = new Rig();
+  // A CPU clock that stands still: these tests check what is logged, not D45's time checks (D265; on a loaded
+  // machine the real clock ended a slice early and the five new lines did not finish the catch-up).
+  const rig = new Rig({ cpu: () => 0 });
   const n0 = HISTORY_SLICE * 2 + 123; // three slices before it has caught up
   for (let i = 0; i < n0; i++) rig.store.appendText(`old ${i}`, BASE + i, i % 1000 === 7 ? SENT : 0);
   rig.now = BASE + n0;
@@ -30,7 +32,8 @@ test('history (D28, D152): a Record with "include the lines already shown" logs 
 });
 
 test('history: the old lines keep their own times; lines the store dropped meanwhile are skipped; CSV captures work', () => {
-  const rig = new Rig();
+  // Before D265 a slice over 50 ms of real CPU time paused the logger as too slow (6699 rows instead of 50 000 once).
+  const rig = new Rig({ cpu: () => 0 });
   rig.store.setLimits({ lines: 20_000 });
   for (let i = 0; i < 20_000; i++) rig.store.appendText(`T1 ${(20 + i / 1000).toFixed(3)} C`, BASE + i * 1000);
   rig.now = BASE + 20_000_000;
@@ -68,4 +71,38 @@ test('history: a raw logger ignores it; a logger without it starts with the new 
   rig.line('y', BASE + 100);
   rig.set.stopAll();
   assert.deepEqual(body(rig.sink.text(rig.sink.of('plain')[0])), ['y']);
+});
+
+test('history (D265): a slice ends early, without a pause, after half of the batch limit; the catch-up goes on at the next batch', () => {
+  let c = 0;
+  // every reading of the CPU clock costs 1 ms: process reads it once a line, so a slice takes about 25 lines
+  const rig = new Rig({ cpu: () => ++c });
+  const n0 = 300;
+  for (let i = 0; i < n0; i++) rig.store.appendText(`old ${i}`, BASE + i);
+  rig.now = BASE + n0;
+  const lg = rig.set.add({ name: 'all', format: 'text', history: true });
+  rig.line('new 0', BASE + n0);
+  const first = lg.backlog;
+  assert.ok(first > 0 && first <= 50 * HISTORY_SHARE + 1, `first slice ended at ${first}`);
+  assert.equal(lg.state, 'running');
+  let k = 1;
+  while (lg.backlog >= 0 && k < 100) rig.line(`new ${k}`, BASE + n0 + k++);
+  assert.ok(lg.backlog === -1, 'caught up');
+  assert.equal(lg.state, 'running');
+  assert.equal(lg.pause, null);
+  rig.line(`new ${k}`, BASE + n0 + k++);
+  rig.set.stopAll();
+  const want = [...Array.from({ length: n0 }, (_, i) => `old ${i}`), ...Array.from({ length: k }, (_, i) => `new ${i}`)];
+  assert.deepEqual(body(rig.sink.text(rig.sink.of('all')[0])), want);
+});
+
+test('history (D265): a line that alone takes longer than the batch limit still pauses the logger (D45)', () => {
+  let c = 0;
+  const rig = new Rig({ cpu: () => (c += 60) });
+  for (let i = 0; i < 100; i++) rig.store.appendText(`old ${i}`, BASE + i);
+  rig.now = BASE + 100;
+  const lg = rig.set.add({ name: 'all', format: 'text', history: true });
+  rig.line('new 0', BASE + 100);
+  assert.equal(lg.state, 'paused');
+  assert.equal(lg.pause?.kind, 'batch');
 });

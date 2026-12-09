@@ -115,6 +115,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* D269: the view alone places the content; the browser's scroll anchoring moved a paused view by rows as the rows'
+     DOM changed (and the view took its scroll for the visitor's) */
+  overflow-anchor: none;
   outline: none;
   background: var(--se-term-bg);
   color: var(--se-term-ink);

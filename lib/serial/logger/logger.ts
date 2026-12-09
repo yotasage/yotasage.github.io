@@ -54,8 +54,13 @@ export interface LoggerSpec {
   history?: boolean;
 }
 
-/** Lines of the store a `history` logger takes per batch until it has caught up (D152). */
+/**
+ * Lines of the store a `history` logger takes per batch until it has caught up (D152); a slice also ends, without a
+ * pause, once it has used HISTORY_SHARE of D45's batch limit (D265), so a busy machine slows the catch-up instead of
+ * pausing the logger as too slow.
+ */
 export const HISTORY_SLICE = 8192;
+export const HISTORY_SHARE = 0.5;
 
 export type LoggerState = 'stopped' | 'armed' | 'running' | 'paused';
 
@@ -351,8 +356,11 @@ export class Logger {
     }
   }
 
-  /** A batch of lines; stops early (paused) when the CPU clock passes `deadline`. */
-  process(b: LineBatch, deadline: number): void {
+  /**
+   * A batch of lines; stops early (paused) when the CPU clock passes `deadline`, or (not paused) after a line that
+   * ends past `yieldAt` (D265, the history's slices). Returns the lines it went through.
+   */
+  process(b: LineBatch, deadline: number, yieldAt = Infinity): number {
     const { texts, times, flags } = b;
     const raw = this.format === 'raw';
     const gate = this.gate;
@@ -362,7 +370,7 @@ export class Logger {
       if (t >= this.due) this.advance(t);
       const st = this.st;
       if (st === STOPPED) {
-        if (this.due === Infinity) return;
+        if (this.due === Infinity) return b.count;
         continue;
       }
       if (st === PAUSED) continue;
@@ -394,11 +402,14 @@ export class Logger {
       }
       if ((raw ? true : this.take(b, i, text, t, f)) && gate.recorded()) last = true;
       if (last) this.end();
-      if (cpu() > deadline) {
+      const c = cpu();
+      if (c > deadline) {
         this.hold({ kind: 'batch', ms: 0, lines: i + 1, limit: this.env.batchLimit });
-        return;
+        return b.count;
       }
+      if (c > yieldAt) return i + 1;
     }
+    return b.count;
   }
 
   private note(text: string, t: number): void {
@@ -609,34 +620,44 @@ export class LoggerSet {
     return { store, source, from, count, texts, times, flags };
   }
 
-  /** One logger over one batch, with D45's checks. */
-  private run(lg: Logger, batch: LineBatch, first: number, last: number): void {
+  /**
+   * One logger over one batch, with D45's checks; `last` is the line time of the batch's end, NaN to take it from the
+   * lines gone through (a history slice that ended early, D265). Returns the lines gone through.
+   */
+  private run(lg: Logger, batch: LineBatch, first: number, last: number, yieldAt = Infinity): number {
     const cpu = this.env.cpu;
     const before = lg.pause;
     const t0 = cpu();
-    lg.process(batch, t0 + this.env.batchLimit);
+    const n = lg.process(batch, t0 + this.env.batchLimit, t0 + yieldAt);
     // D45 times the rule, not the sink: one slow storage write (S4b measured single OPFS writes of 100–220 ms)
     // must not pause a logger whose rule is cheap.
     const spent = cpu() - t0;
     lg.flush();
     lg.cpu += spent;
     if (lg.pause !== before && lg.pause?.kind === 'batch') lg.pause.ms = spent;
-    else this.share(lg, spent, first, last);
+    else this.share(lg, spent, first, last === last ? last : batch.times[Math.max(0, n - 1)]);
+    return n;
   }
 
-  /** D152: a `history` logger takes the store's lines from where it is, at most HISTORY_SLICE, up to `to`. */
+  /**
+   * D152: a `history` logger takes the store's lines from where it is, at most HISTORY_SLICE, up to `to`; D265: the
+   * slice ends early, without a pause, once it has used HISTORY_SHARE of the batch limit, and the next batch goes on.
+   */
   private catchUp(lg: Logger, store: LineStore, to: number, source: string): void {
     const a = Math.max(lg.backlog, store.first);
     const b = Math.min(to, a + HISTORY_SLICE);
-    lg.backlog = b >= to ? -1 : b;
-    if (b <= a) return;
+    if (b <= a) {
+      lg.backlog = -1;
+      return;
+    }
     // Its own arrays: the shared ones hold this call's new lines for the loggers after it.
     const keep = [this.times, this.flags] as const;
     this.times = new Float64Array(b - a);
     this.flags = new Uint16Array(b - a);
     const batch = this.batch(store, a, b, source);
-    this.run(lg, batch, batch.times[0], batch.times[b - a - 1]);
+    const n = this.run(lg, batch, batch.times[0], NaN, this.env.batchLimit * HISTORY_SHARE);
     [this.times, this.flags] = keep;
+    lg.backlog = a + n >= to ? -1 : a + n;
   }
 
   private share(lg: Logger, spent: number, first: number, last: number): void {

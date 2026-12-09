@@ -155,7 +155,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S5d3 | Page: settings in a link (through the session's checks), the storage manager's serial keys and the browser's logs with size and clear, open a saved log (D245–D256) | **Done** 2026-12-09 ([notes-S5d3.md](notes-S5d3.md)) |
 | S5d4 | Norwegian on first use for every serial word file (D236, D260), B-JS 123.0 → 111.9 kB; three Norwegian words in serialSession.ts; the status note’s "not yet" | **Done** 2026-12-09 ([notes-S5d4.md](notes-S5d4.md)) |
 | S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | Split by the coordinator into S5d1 (phone sheets, no-serial message, B-JS), S5d2 (home card, OG image, howto, status note, Norwegian) and S5d3 (settings in a link, storage manager, open a saved log); **Done** 2026-12-09 (S5d1–S5d4; B-JS 111.9 kB) |
-| S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |
+| S6a | Open items before S6b: the history slice that paused a logger under load (D265), timing tests (D266), terminalView.ts split (D267), PgUp’s page (D268), the hidden-lines bar and scroll anchoring (D269), area start in EN and NB (D270), the saved log’s editor note (D271), backlog block BL600–BL699 (D273) | **Done** 2026-12-09 ([notes-S6a.md](notes-S6a.md)) |
+| S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | Split by the coordinator: S6a (open items), S6r (review, [notes-S6r.md](notes-S6r.md)), S6c1/S6c2/S6d (the review’s fixes), S6b (measure, soak, Pico, the state at the end) |
 | **Phase 2** (after the owner has tried phase 1) | | |
 | T1 | Live plot of captured values with the plotter's engine | — |
 | T2 | Triggers (beep, notification, auto-reply, start a logger), send a file, scripts | — |

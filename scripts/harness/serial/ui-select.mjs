@@ -238,7 +238,9 @@ export async function runSelect(browser, base, bundle) {
     }
     record(G, '10 000 lines copied exactly with the times shown (Ctrl+C), most fetched from the worker', okT && c1.fetched >= 2 && c1.missing === 0,
       `${tl.length} lines ${X}…${Y}, ${c1.fetched} blocks fetched, ${c1.ms.toFixed(0)} ms; first ${short(tl[0])}`);
-    const inside = await locate(page, SEQ(Y - 5), 4);
+    // the mirror holds 2 blocks here, so a batch of the fire hose may have dropped the block in sight: its rows are
+    // placeholders until the worker's reply (one round trip) draws them again (S6a, D272)
+    const inside = await waitFor(page, () => locate(page, SEQ(Y - 5), 4), 3000);
     const plain = await menuCopy(page, inside, 'serial-menu-copy-times', 30000);
     const c2 = await page.evaluate(() => ({ ...window.__serialCopy }));
     // The worker's store, read here with its own decoding (rowsFor's raw rows).
@@ -364,26 +366,64 @@ export async function runSelect(browser, base, bundle) {
 
     // A "9 lines hidden" bar opens in place: the nine lines appear between its rows.
     await page.keyboard.press('Escape');
-    const bar = await page.evaluate(() => {
+    // (S6a, D269) The bar is clicked as a visitor would: where it stands once it has stood still for two frames and is
+    // the element under that point (not Playwright's element click, whose scroll-into-view scrolls the scroller for a
+    // button in the sticky layer), not at a point read before the page settled after Escape.
+    await page.waitForFunction(() => !window.__serial.view.hasSelection, null, { timeout: 2000 }).catch(() => undefined);
+    const barEl = await page.evaluateHandle(() => {
       const layer = document.querySelector('[data-testid=serial-layer]').getBoundingClientRect();
-      const b = [...document.querySelectorAll('[data-testid=serial-rows] > div > [data-hidbtn]:not([disabled])')].find((x) => {
+      return [...document.querySelectorAll('[data-testid=serial-rows] > div > [data-hidbtn]:not([disabled])')].find((x) => {
         const r = x.getBoundingClientRect();
         return r.top > layer.top + 40 && r.bottom < layer.top + 300;
-      });
-      if (!b) return null;
-      const r = b.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, line: Number(b.parentElement.children[2].textContent.slice(0, 10)), label: b.textContent };
+      }) ?? null;
     });
+    const bar = await barEl.evaluate((b) => (b ? { line: Number(b.parentElement.children[2].textContent.slice(0, 10)), label: b.textContent } : null));
     let okX = false, detail = 'no bar in sight';
     if (bar) {
-      await page.mouse.click(bar.x, bar.y);
+      // a trace of what happens around the click (kept in the row's detail when it fails)
+      await page.evaluate(() => {
+        const tr = (window.__barTrace = []), sc = document.querySelector('[data-testid=serial-scroller]');
+        const at = () => `${window.__serial.view.topLine()}`;
+        tr.push(`start top ${at()} st ${Math.round(sc.scrollTop)}`);
+        sc.addEventListener('scroll', () => tr.push(`scroll st ${Math.round(sc.scrollTop)} top ${at()}`));
+        for (const k of ['mousedown', 'mouseup', 'click', 'focusin']) document.addEventListener(k, (e) => {
+          const b = e.target?.closest?.('[data-hidbtn]');
+          tr.push(`${k} ${e.target?.tagName}${b ? ` bar@${b.parentElement.children[2].textContent.slice(4, 10)}` : ''} top ${at()}`);
+        }, true);
+      });
+      const pt = await barEl.evaluate((b) => new Promise((resolve) => {
+        let prev = '', n = 0;
+        const tick = () => {
+          const r = b.getBoundingClientRect(), k = `${r.left},${r.top}`;
+          if (k === prev && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b) return resolve({ x: r.left + r.width / 2, y: r.top + r.height / 2, line: Number(b.parentElement.children[2].textContent.slice(0, 10)) });
+          prev = k;
+          if (++n > 60) return resolve(null);
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }));
+      if (pt) {
+        if (pt.line !== bar.line) bar.moved = `(its row moved from ${bar.line} before the click) `;
+        bar.line = pt.line;
+        await page.mouse.click(pt.x, pt.y);
+      }
+      let last = '';
       const seen = await waitFor(page, async () => {
         const t = (await rowsInSight(page)).map((r) => r.text);
         const i = t.findIndex((x) => x.startsWith(String(bar.line).padStart(10, '0')));
+        last = `${t.length} rows in sight, ${String(bar.line)} at ${i}: ${t.slice(0, 16).map((x) => x.slice(4, 10)).join(' ')}`;
         return i >= 10 ? t.slice(i - 10, i + 1) : null;
       }, 2000);
       okX = !!seen && seen.slice(1).every((x, k) => x === hoseLine(bar.line - 9 + k));
-      detail = `"${bar.label}" above ${bar.line}: ${seen ? `${seen[1].slice(0, 10)}…${seen[10].slice(0, 10)} shown` : 'not opened'}`;
+      detail = `${bar.moved ?? ''}${pt ? '' : '(never stood still) '}"${bar.label}" above ${bar.line}: ${seen ? `${seen[1].slice(0, 10)}…${seen[10].slice(0, 10)} shown` : 'not opened'}`;
+      if (!okX) {
+        // what the view showed, for the next one who sees this fail
+        const at = await page.evaluate(() => ({
+          following: window.__serial.view.following, top: window.__serial.view.topLine(), bottom: window.__serial.view.bottomLine(),
+          rows: [...document.querySelectorAll('[data-testid=serial-rows] > div')].filter((r) => !r.hidden).slice(0, 16).map((r) => (r.children[2]?.textContent ?? '').slice(4, 10) + (r.dataset.hid ? `[${r.dataset.hid}]` : '')).join(' '),
+        }));
+        detail += `; last poll ${last}; view ${JSON.stringify(at)}; trace ${(await page.evaluate(() => window.__barTrace)).slice(0, 30).join(' | ')}`;
+      }
       await shot(page, 'select-expanded-light');
     }
     record(G, 'a "N lines hidden" bar opens those lines in place', okX, detail);

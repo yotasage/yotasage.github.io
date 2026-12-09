@@ -24,6 +24,13 @@ function typeAt(page, sel, value) {
 function watch(page, t0, ms, which) {
   return page.evaluate(([t, limit, w]) => new Promise((resolve) => {
     const out = { cur: -1, progress: -1, done: -1, rowsOk: -1, ends: [] };
+    // The progress note is seen when the page adds it (S6a, D270): under the 20× CPU slow-down frames come so seldom
+    // that a note shown from 150 ms to the scan's end at ~450 ms could fall between two ticks.
+    const sel = w === 'find' ? '[data-testid=serial-find-progress]' : '[data-testid=serial-filter-progress]';
+    const mo = new MutationObserver(() => {
+      if (out.progress < 0 && document.querySelector(sel)) out.progress = performance.now() - t;
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
     const tick = () => {
       const now = performance.now() - t;
       const r = window.__serialReading;
@@ -43,10 +50,11 @@ function watch(page, t0, ms, which) {
           if (done.length > 5 && done.every((x) => /7 /.test(x.children[2]?.textContent?.slice(0, 11) ?? ''))) out.rowsOk = now;
         }
       }
-      if (out.progress < 0 && document.querySelector(w === 'find' ? '[data-testid=serial-find-progress]' : '[data-testid=serial-filter-progress]')) out.progress = now;
+      if (out.progress < 0 && document.querySelector(sel)) out.progress = now;
       out.ends.push(window.__serial.client.mirrors.get('dev-fire-hose').end);
       if ((out.done >= 0 && (w !== 'find' || out.cur >= 0) && (w === 'find' || out.rowsOk >= 0)) || now > limit) {
         out.ends = [out.ends[0], out.ends[out.ends.length - 1]];
+        mo.disconnect();
         resolve(out);
       } else requestAnimationFrame(tick);
     };

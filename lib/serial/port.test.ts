@@ -215,15 +215,17 @@ test('port: reading, recoverable errors, loss and the same port again, close', a
 
 test('port: the write queue keeps senders apart and paces; commands on connect', async () => {
   const port = new StubPort();
+  const t0 = performance.now();
   const link = await SerialLink.open(port, { settings: S(9600), onChunk: () => {}, connectCommands: [enc.encode('hello\n')], pacing: { charDelay: 0, lineDelay: 15 } });
   const a = link.send(enc.encode('one\ntwo\n'));
   const b = link.send(enc.encode('x\n'), { charDelay: 0, lineDelay: 0 });
   await Promise.all([a, b]);
   assert.deepEqual(port.written.map((w) => w.text), ['hello\n', 'one\n', 'two\n', 'x\n']);
   // The schedule is absolute (a late piece shortens the next gap), and Node's timers on Windows run late by up to
-  // ~15 ms under load: check each piece's offset from the first against its lower bound only (the harness times
-  // pacing in Edge).
-  port.written.forEach((w, k) => assert.ok(w.t - port.written[0].t >= 15 * k - 0.5, `piece ${k} at ${(w.t - port.written[0].t).toFixed(2)} ms`));
+  // ~15 ms under load: check each piece's time against its lower bound only, from a time before the schedule began
+  // (D266: measured from the first piece, a late first piece made the next gap 10.6 ms once; the harness times
+  // pacing in Edge). Without pacing the four pieces would all come within a few ms of t0.
+  port.written.forEach((w, k) => assert.ok(w.t - t0 >= 15 * k - 0.5, `piece ${k} at ${(w.t - t0).toFixed(2)} ms after open`));
   assert.equal(link.counters.txBytes, 16);
   await link.close();
   await assert.rejects(link.send(enc.encode('late')));
