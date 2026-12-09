@@ -124,6 +124,7 @@
 
 .figRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--pl-space-1);
   min-height: 24px;
@@ -215,4 +216,113 @@
   font: inherit;
   font-size: var(--pl-text-s);
   cursor: pointer;
+}
+
+/* U4d-2a: a tile's limit (StripPopover LimitEditor): ≥ or ≤, the value in the tile's unit, Set, Remove the limit. In
+   Customize… it opens under its figure's row from "Limit…" (which shows the limit once set). */
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1) 0 var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.figRow .limit {
+  flex: 1 0 100%;
+  padding-left: 26px;
+  border-bottom: 0;
+}
+
+.limitRow {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.limitInput {
+  flex: 1 1 auto;
+  width: 7em;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+}
+
+.limitInput[aria-invalid='true'] {
+  border-color: var(--pl-bad);
+}
+
+.limitInput:focus-visible,
+.limitBtn:focus-visible,
+.limitToggle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -1px;
+}
+
+.limitLabel {
+  flex: none;
+  margin-right: var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.limitUnit {
+  flex: none;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+}
+
+.limitBtn,
+.limitToggle {
+  flex: none;
+  height: 24px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.limit > .limitBtn {
+  align-self: flex-start;
+}
+
+.limitBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.limitBtn:hover:not(:disabled),
+.limitToggle:hover {
+  background: var(--pl-well-hover);
+}
+
+.limitToggle {
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-2);
+}
+
+.limitToggle[data-set] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+.limitNote {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
 }

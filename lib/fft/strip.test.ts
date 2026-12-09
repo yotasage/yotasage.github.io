@@ -13,19 +13,16 @@ import {
   editStrip,
   loadStrip,
   PRESET_TILES,
-  presetOf,
   presetStrip,
   sanitizeStrip,
-  saveStrip,
   STRIP_FIGURES,
   STRIP_PRESETS,
   STRIP_STORAGE_KEY,
-  stripLabel,
   toggleFigure,
   type StripDoc,
   type StripFigure,
 } from './strip';
-import { moveTile, offeredFigures, removeTile, setTileUnit, tileView } from './stripView';
+import { moveTile, offeredFigures, presetOf, removeTile, saveStrip, setTileUnit, stripLabel, tileView } from './stripView';
 import { createFftState, createFftStore, selectStrip, selectUndoLabel } from './state/store';
 import { parseSession, serializeSession } from './state/session';
 import { en as enStrip } from '../ui/i18n/fftStrip';
@@ -121,9 +118,9 @@ describe('edits and labels', () => {
     const store = createFftStore(createFftState());
     const before = selectStrip(store.getState());
     const next = presetStrip('rf');
-    editStrip(store, () => next);
+    editStrip(store, () => next, stripLabel);
     const n = store.getState().history.past.length;
-    editStrip(store, () => presetStrip('rf'));
+    editStrip(store, () => presetStrip('rf'), stripLabel);
     assert.equal(store.getState().history.past.length, n, 'no entry when nothing changes');
     assert.equal(figs(selectStrip(store.getState())), figs(next));
     assert.deepEqual(selectUndoLabel(store.getState()), { key: 'fft.undo.stripPreset', params: { preset: 'rf' } });

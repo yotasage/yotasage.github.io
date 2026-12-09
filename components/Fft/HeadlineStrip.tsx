@@ -7,9 +7,12 @@
 // only sideways scroll the phone layout allows). This file and lib/fft/stripView.ts are a chunk of their own (./lazy
 // HeadlineStrip, fetched when the page starts and drawn with the first result, as the plot's scene), so they are not
 // in the first load (B-JS).
+// U4d-2a: a tile with a limit shows pass or fail in colour with a word and the limit at the start of its sub-line (a tile
+// showing "—" shows neither; a limit in a unit the tile no longer has says so); ▴ collapses the strip to a thin bar
+// whose tab brings it back and names how many limits fail; each one undo entry.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { presetOf, saveStrip, type StripFigure } from '../../lib/fft/strip';
-import { tileView, type StripHome } from '../../lib/fft/stripView';
+import { editStrip, type StripFigure } from '../../lib/fft/strip';
+import { changeLabel, presetOf, saveStrip, setCollapsed, tileView, type StripHome, type TileView } from '../../lib/fft/stripView';
 import { selectStrip, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import type { AnalysisResult } from '../../lib/fft/types';
@@ -41,6 +44,14 @@ function openHome(h: StripHome, hosts: PlotHosts | undefined): void {
 
 const openKey = (h: StripHome) => (h.kind === 'rail' ? 'fft.strip.open' : h.kind === 'harmonic' ? 'fft.strip.openHarm' : 'fft.strip.openCursors');
 export const figName = (t: TFunc, fig: string) => t(`fft.strip.fig.${fig}`);
+
+/** A tile's limit in words: the limit ("IMD3 ≤ −70 dBc"), or that it is in a unit the tile no longer has. */
+export function limitWords(t: TFunc, v: TileView): string {
+  const l = v.limit;
+  if (!l) return '';
+  const text = l.part ? `${l.part} ${l.text}` : l.text;
+  return l.verdict === 'na' ? t('fft.strip.limitNa', { limit: text }) : text;
+}
 
 interface Props {
   store: FftStore;
@@ -75,9 +86,43 @@ function HeadlineStrip({ store, result, hosts }: Props) {
       ro.disconnect();
       row.removeEventListener('scroll', mark);
     };
-  }, [views]);
-  // A tile menu whose tile went (undo, Customize, its Remove) closes.
-  const shownPop = pop && pop.kind === 'tile' && !strip.tiles.some((x) => x.fig === pop.fig) ? null : pop;
+  }, [views, strip.collapsed]);
+  // A tile menu whose tile went (undo, Customize, its Remove) closes; so does any panel when the strip collapses.
+  const shownPop = strip.collapsed || (pop && pop.kind === 'tile' && !strip.tiles.some((x) => x.fig === pop.fig)) ? null : pop;
+  const collapse = (on: boolean) => {
+    setPop(null);
+    editStrip(store, (st) => setCollapsed(st, on), changeLabel);
+    // The focus goes to the control that brings it back (the bar's tab, or ▴ again).
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid=fft-strip-${on ? 'expand' : 'collapse'}]`)?.focus());
+  };
+
+  if (strip.collapsed) {
+    const judged = views.filter((v) => v.value !== null && v.limit && v.limit.verdict !== 'na');
+    const fails = judged.filter((v) => v.limit?.verdict === 'fail').length;
+    const summary = judged.length === 0 ? '' : fails ? t('fft.strip.limitsFail', { fail: fails, n: judged.length }) : t('fft.strip.limitsPass', { n: judged.length });
+    return (
+      <div className={`${s.strip} ${s.collapsed}`} role="region" aria-label={t('fft.strip.label')} data-testid="fft-strip" data-preset={preset} data-collapsed="">
+        <button
+          type="button"
+          className={s.expand}
+          aria-expanded={false}
+          title={t('fft.strip.expandTitle')}
+          data-testid="fft-strip-expand"
+          data-verdict={judged.length === 0 ? undefined : fails ? 'fail' : 'pass'}
+          onClick={() => collapse(false)}
+        >
+          <span aria-hidden="true">▾</span>
+          <span>{t('fft.strip.expand')}</span>
+          {summary && (
+            <span className={s.summary} data-testid="fft-strip-summary">
+              <span className={s.sym} aria-hidden="true">{fails ? '✗' : '✓'}</span>
+              {summary}
+            </span>
+          )}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={s.strip} role="region" aria-label={t('fft.strip.label')} data-testid="fft-strip" data-preset={preset}>
@@ -90,6 +135,24 @@ function HeadlineStrip({ store, result, hosts }: Props) {
             const name = figName(t, fig);
             const sub = v.value === null ? v.why : v.sub;
             const subText = sub ? t(sub.key, sub.params) : '';
+            // U4d-2a: a tile with a limit has its verdict and the limit as its sub-line (its own sub-line is in its title).
+            const lim = v.value === null ? null : v.limit;
+            const limText = lim ? limitWords(t, v) : '';
+            const verdict = lim && lim.verdict !== 'na' ? t(`fft.strip.${lim.verdict}`) : '';
+            const subLine = lim ? (
+              <>
+                {verdict && (
+                  <span className={s.mark} data-testid={`fft-tile-verdict-${fig}`}>
+                    <span className={s.sym} aria-hidden="true">{lim.verdict === 'pass' ? '✓' : '✗'}</span>
+                    {verdict}
+                  </span>
+                )}
+                {` ${limText}`}
+              </>
+            ) : (
+              subText
+            );
+            const limTitle = verdict ? ` ${t('fft.strip.verdictTitle', { verdict, limit: limText })}.` : limText ? ` ${limText}.` : '';
             const body = (
               <>
                 <span className={s.label}>{name}</span>
@@ -97,12 +160,12 @@ function HeadlineStrip({ store, result, hosts }: Props) {
                   {v.main}
                   {v.unit ? <span className={s.unit}>{v.unit}</span> : null}
                 </span>
-                <span className={s.sub}>{subText}</span>
+                <span className={s.sub}>{subLine}</span>
               </>
             );
             const menuOpen = shownPop?.kind === 'tile' && shownPop.fig === fig;
             return (
-              <li key={fig} className={`${s.tile} ${v.value === null ? s.none : ''}`} data-tile={fig}>
+              <li key={fig} className={`${s.tile} ${v.value === null ? s.none : ''}`} data-tile={fig} data-verdict={lim?.verdict}>
                 {v.value === null ? (
                   <div className={s.main} data-testid={`fft-tile-${fig}`} data-figure={fig} data-empty="1" title={`${name}: ${subText}`}>
                     {body}
@@ -116,7 +179,9 @@ function HeadlineStrip({ store, result, hosts }: Props) {
                     data-value={v.value}
                     data-home={homeSelector(v.home)}
                     data-match={v.match}
-                    title={`${name}: ${v.value}${subText ? ` (${subText})` : ''}. ${t(openKey(v.home), { name })}`}
+                    data-exact={v.exact ?? undefined}
+                    data-limit-unit={v.limitUnit ?? undefined}
+                    title={`${name}: ${v.value}${subText ? ` (${subText})` : ''}.${limTitle} ${t(openKey(v.home), { name })}`}
                     onClick={() => openHome(v.home, hosts)}
                   >
                     {body}
@@ -150,6 +215,17 @@ function HeadlineStrip({ store, result, hosts }: Props) {
       >
         <span>{t('fft.strip.customize')}</span>
         <span className={s.presetName} data-testid="fft-strip-preset">{t(`fft.strip.preset.${preset}`)}</span>
+      </button>
+      <button
+        type="button"
+        className={s.collapse}
+        aria-expanded
+        aria-label={t('fft.strip.collapse')}
+        title={t('fft.strip.collapse')}
+        data-testid="fft-strip-collapse"
+        onClick={() => collapse(true)}
+      >
+        <span aria-hidden="true">▴</span>
       </button>
       {shownPop && (
         <StripPopover

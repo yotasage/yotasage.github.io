@@ -338,7 +338,7 @@ configurable view of the results rail. Split in two:
   - **U4d-2a: limits and collapse.** Limits per tile with pass/fail in colour and the limit in the sub-line; collapse
     (one click, kept); the shell's and Compare's plot-share rows by D39 (≥ 55 % with the strip, ≥ 60 % collapsed).
     **Done when:** pass/fail flips exactly at the limit on the fixtures, limits and the collapsed state survive reload,
-    undo and the session, both share rows pass, and B-JS stays ≤ 251.5 kB.
+    undo and the session, both share rows pass, and B-JS stays ≤ 251.5 kB. **Done** ([notes-U4d-2a.md](notes-U4d-2a.md)).
   - **U4d-2b: meter view and compare.** The meter view; with several datasets the strip follows the active one and a
     tile can show its difference to a chosen reference dataset. **Done when:** the meter view's tiles are readable at
     1440×900 and 390×844 (sizes reported), the differences equal the Compare tab's, every state survives reload and

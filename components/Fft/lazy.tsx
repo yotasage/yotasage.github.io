@@ -10,7 +10,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 import type CompareDockComponent from './CompareDock';
@@ -79,6 +79,14 @@ export const HeadlineStrip = dynamic(
   () => import('./HeadlineStrip') as Promise<{ default: typeof HeadlineStripComponent }>,
   { ssr: false, loading: () => <div className={`${strip.strip} ${strip.hold}`} aria-hidden="true" /> },
 );
+/** U4d-2a: the strip's slot (no box of its own); a collapsed strip's place while the chunk arrives is the thin bar's. */
+export function StripSlot({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+  return (
+    <div className={strip.slot} data-collapsed={collapsed ? '' : undefined}>
+      {children}
+    </div>
+  );
+}
 export function preloadHeadlineStrip(): void {
   // @ts-expect-error TS2835, see above.
   void import('./HeadlineStrip');

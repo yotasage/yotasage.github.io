@@ -68,7 +68,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [lazy.tsx](../../components/Fft/lazy.tsx) (2.6, P2): `next/dynamic` parts loaded on first use: CompareDock (U1c-3a),
   TheoryPanel (U1c-3b; `ExamplesGallery` and the info dialog's `KatexSpan` went), Coherent setup, Window figures; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
   U4d-1: `HeadlineStrip` (fetched at start by `preloadHeadlineStrip`, drawn with the first result; an empty `.hold` band of
-  the strip's height until then) and `StripPopover` (on first use).
+  the strip's height until then) and `StripPopover` (on first use). U4d-2a: `StripSlot` (no box of its own; FftTool marks it
+  `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed).
 - [HeadlineStrip.tsx](../../components/Fft/HeadlineStrip.tsx) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline
   strip `fft-strip` (`data-preset`) at the top of the stage above the plot (FftTool's stage region): the row
   `fft-strip-row` (`data-many` from seven tiles: smaller values; `data-more` start/end when it scrolls, a fade at that
@@ -78,13 +79,26 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   Cursors cell); its ⋮ `fft-tile-menu-<figure>`; `fft-strip-customize` (Customize… and the preset's name
   `fft-strip-preset`). Writes the strip to `ys.fft.strip.v1` on every change. Imports lib/ui/i18nRegister/fftStripView.ts (the
   strip's own words, lib/ui/i18n/fftStripView.ts, registered with its chunk). `figName`, `homeSelector`. Styles `styles/FftStrip.module.css`.
+  U4d-2a ([notes-U4d-2a.md](notes-U4d-2a.md)): a tile with a limit has `li[data-verdict]` pass|fail|na (the status colour
+  as its border, a 3 px stripe and a tint), its sub-line the mark `fft-tile-verdict-<figure>` ("✓ Pass" / "✗ Fail", the
+  symbol coloured, the word in the ink) and the limit (`limitWords`; "Limit … : not in this unit" for na), its own
+  sub-line moving to the title; the button carries `data-exact` and `data-limit-unit`. ▴ `fft-strip-collapse` at the
+  strip's end collapses it (`data-collapsed`): a 6 px bar with the tab `fft-strip-expand` hanging over the corner of the
+  plot's title band ("▾ Headline figures", and `fft-strip-summary` "Limits: 1 of 3 fail" with `data-verdict`); on a
+  phone a bar of its own with a 40 px tab. Each one undo entry; the focus goes to the control that brings it back.
 - [StripPopover.tsx](../../components/Fft/StripPopover.tsx) (U4d-1, lazy): Customize… `fft-strip-panel` (role dialog: the
   presets `fft-strip-preset-<id>` as radios, "Custom" when edited; the figures `fft-strip-figures`, the strip's first
   with their handle `fft-strip-handle-<figure>` (a pointer drag, or ↑ ↓ with the focus kept), tick `fft-strip-tick-<figure>`
   and units `fft-strip-unit-<figure>-own|pct`, then the rest, "(not in this analysis)" where the figure would show "—";
   Done `fft-strip-done`) and a tile's menu `fft-tile-menu-panel` (`fft-tile-unit-own|pct`, `fft-tile-move-left|right`,
   `fft-tile-remove`), fixed under their button (`--pop-x|y|r`, `data-end`); Escape and a press outside close with the
-  focus back. Every change one undo entry (`editStrip`). Styles `styles/FftStripPop.module.css`.
+  focus back. Every change one undo entry (`editStrip`). Styles `styles/FftStripPop.module.css`. U4d-2a: `LimitEditor`
+  `fft-limit-<figure>` at the top of a tile's menu and under a figure's row in Customize… (opened by its "Limit…" button
+  `fft-strip-limit-<figure>`, which shows the limit once set): ≥ ≤ `fft-limit-dir-ge|le` (the figure's side first), the
+  value `fft-limit-value` in the tile's unit (Enter or Set `fft-limit-set`; a bad number says so), Remove the limit
+  `fft-limit-clear`; a "—" tile says a limit is set while it has a value. A preset keeps the limits of the figures it
+  shares. The focus goes in once the panel is placed (it was lost while the panel was hidden, so Escape in a tile's menu
+  did nothing).
 - [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText` (U4a: format.ts's `fmtBytes`, `fmtCount`),
   `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
   pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).

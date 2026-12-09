@@ -1,6 +1,7 @@
 // Area `shell` of `npm run ui` (U1c-1): the studio shell of docs/fft/design.md §3. At 1440×900 on a first visit the
 // shell fills the window with the title bar, toolbar row, both panels, the plot and the status line; the canvas's
-// share of the window with both panels open (≥ 60 %, P10) and closed (≥ 75 %); the status line's analysis summary,
+// share of the window with both panels open (D39: ≥ 55 % with the headline strip shown, ≥ 60 % with it collapsed) and
+// closed (≥ 75 %); the status line's analysis summary,
 // hover readout and saved state; a splitter dragged by the pointer (the canvas keeps its picture during the drag and
 // takes the new size after it, its backing store matching its box) and by the keys (arrows, Enter collapses and
 // restores), both kept across a reload in ys.fft.layout.v1; a damaged stored layout gives the defaults; the dock opens
@@ -33,6 +34,7 @@ const measure = (page) => page.evaluate(() => {
     rightOpen: sh?.hasAttribute('data-right-open'),
     dockOpen: sh?.hasAttribute('data-dock-open'),
     summary: q('[data-testid=fft-status-summary]')?.textContent ?? '',
+    strip: Math.round(q('[data-testid=fft-strip]')?.getBoundingClientRect().height ?? -1),
     stored: localStorage.getItem('ys.fft.layout.v1'),
   };
 });
@@ -43,14 +45,24 @@ async function firstVisit(browser, base) {
   const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
   try {
     await page.waitForSelector('[data-testid=fft-plot] canvas');
+    await page.waitForSelector('[data-testid=fft-strip-row]');
     await page.waitForTimeout(300);
     let m = await measure(page);
     const regions = await page.evaluate(() => ['fft-title-bar', 'fft-toolbar-row', 'fft-left-pane', 'fft-stage', 'fft-right-pane', 'fft-status-line'].filter((id) => !document.querySelector(`[data-testid=${id}]`)));
     check(A, 'first visit at 1440×900: the shell fills the window, every region there, both panels open', m.shellH === m.winH && regions.length === 0 && m.mode === 'wide' && m.leftOpen && m.rightOpen && !m.dockOpen,
       `shell ${m.shellH}/${m.winH} px, mode ${m.mode}, missing [${regions}], left ${m.left}, right ${m.right}`);
-    // design.md §1: the plot takes ≥ 60 % of 1440×900 with both panels open (P10; U1c-2b: Results as a 200 px list,
-    // the toolbar in one row, the plot edge to edge).
-    check(A, 'canvas ≥ 60 % of the window with both panels open', m.share >= 0.6 && m.left >= 240 && m.right >= 200, `${pct(m.share)} (canvas ${m.box}, panels ${m.left} + ${m.right} px)`);
+    // design.md §1: the plot's share of 1440×900 with both panels open (P10; U1c-2b: Results as a 200 px list, the
+    // toolbar in one row, the plot edge to edge); D39 (U4d-2a): ≥ 55 % with the headline strip shown, ≥ 60 % with it
+    // collapsed (one click on its ▴; ▾ on the bar's tab brings it back).
+    check(A, 'canvas ≥ 55 % of the window with both panels open and the headline strip shown (D39)', m.share >= 0.55 && m.left >= 240 && m.right >= 200 && m.strip >= 60,
+      `${pct(m.share)} (canvas ${m.box}, panels ${m.left} + ${m.right} px, strip ${m.strip} px)`);
+    await page.locator('[data-testid=fft-strip-collapse]').click();
+    await waitFor(page, async () => { const x = await measure(page); return x.strip < 20 && x.crisp; }, 3000);
+    const folded = await measure(page);
+    check(A, 'canvas ≥ 60 % of the window with both panels open and the headline strip collapsed (D39)', folded.share >= 0.6 && folded.left >= 240 && folded.right >= 200 && folded.strip < 20,
+      `${pct(folded.share)} (canvas ${folded.box}, panels ${folded.left} + ${folded.right} px, bar ${folded.strip} px)`);
+    await page.locator('[data-testid=fft-strip-expand]').click();
+    await page.waitForSelector('[data-testid=fft-strip-row]');
     check(A, 'status line: the analysis in short', /^(DFT · N|Welch · |CZT · N)[\s\S]* · /.test(m.summary), m.summary);
     await shot(page, 'shell-1440-open.png');
 

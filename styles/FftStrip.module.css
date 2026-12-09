@@ -25,6 +25,19 @@
   height: 73px;
 }
 
+/* U4d-2a: the place of a collapsed strip (components/Fft/FftTool.tsx marks its slot). */
+.slot {
+  display: contents;
+}
+
+.slot[data-collapsed] .hold {
+  height: 7px;
+}
+
+[data-mode='phone'] .slot[data-collapsed] .hold {
+  height: 45px;
+}
+
 .row {
   flex: 1 1 auto;
   min-width: 0;
@@ -208,6 +221,108 @@ button.main:focus-visible,
   color: var(--pl-ink-3);
 }
 
+/* U4d-2a: a tile with a limit. Pass or fail in the status colours (a stripe down its left and a tint) and always with
+   a word and a symbol at the start of its sub-line (never colour alone); the word stays in the ink, so it reads in
+   Light, Dark and High Contrast. A limit in a unit the tile no longer has ("na") is only words. */
+.tile[data-verdict='pass'] {
+  border-color: var(--pl-good);
+  box-shadow: inset 3px 0 0 var(--pl-good);
+  background: linear-gradient(var(--pl-good-soft), var(--pl-good-soft)), var(--pl-panel-raised);
+}
+
+.tile[data-verdict='fail'] {
+  border-color: var(--pl-bad);
+  box-shadow: inset 3px 0 0 var(--pl-bad);
+  background: linear-gradient(var(--pl-bad-soft), var(--pl-bad-soft)), var(--pl-panel-raised);
+}
+
+.mark {
+  font-weight: 700;
+  color: var(--pl-ink);
+}
+
+.sym {
+  margin-right: 0.25em;
+  font-weight: 700;
+}
+
+.tile[data-verdict='pass'] .sym,
+.expand[data-verdict='pass'] .sym {
+  color: var(--pl-good);
+}
+
+.tile[data-verdict='fail'] .sym,
+.expand[data-verdict='fail'] .sym {
+  color: var(--pl-bad);
+}
+
+/* ▴ at the strip's end collapses it (one undo entry). */
+.collapse {
+  flex: none;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-3);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.collapse:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+/* Collapsed: a thin bar across the stage (D39: the plot keeps ≥ 60 % of 1440×900 with both panels open), with a tab
+   hanging from its left end over the corner of the plot's title band that brings the strip back. */
+.strip.collapsed {
+  height: 6px;
+  padding: 0;
+  border-bottom: 1px solid var(--pl-line-strong);
+  background: var(--pl-well);
+}
+
+.expand {
+  position: absolute;
+  top: 100%;
+  left: var(--pl-space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  height: 22px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-top: 0;
+  border-radius: 0 0 var(--pl-radius-s) var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-tab);
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.expand:hover {
+  color: var(--pl-ink);
+  background: var(--pl-well-hover);
+}
+
+.collapse:focus-visible,
+.expand:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.summary {
+  padding-left: var(--pl-space-1);
+  border-left: 1px solid var(--pl-line);
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
 /* A phone: one row of tiles swiped sideways (the only sideways scroll of the phone layout), Customize… beside it. */
 [data-mode='phone'] .row {
   scroll-snap-type: x proximity;
@@ -231,4 +346,18 @@ button.main:focus-visible,
 
 [data-mode='phone'] .customize {
   padding: 0 6px;
+}
+
+/* U4d-2a: on a phone the collapsed strip is a bar of its own with the tab in it (the plot's title is as wide as the
+   screen, so the tab does not hang over it); the plot keeps far more than 60 % of 390×844. */
+[data-mode='phone'] .strip.collapsed {
+  height: auto;
+  padding: 2px var(--pl-space-2);
+}
+
+[data-mode='phone'] .expand {
+  position: static;
+  border-top: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  box-shadow: none;
 }

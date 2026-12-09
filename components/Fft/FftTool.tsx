@@ -33,7 +33,7 @@ import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
-import { HeadlineStrip, preloadHeadlineStrip } from './lazy';
+import { HeadlineStrip, preloadHeadlineStrip, StripSlot } from './lazy';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
@@ -55,6 +55,7 @@ function initialState(ds: ParsedDataset): FftState {
 const NO_METRICS: AnalysisResult['metrics'] = [];
 const selectKind = (s: FftState) => s.history.present.signal.kind;
 const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
+const selectStripCollapsed = (s: FftState) => !!s.history.present.strip.collapsed;
 
 /**
  * U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home: Data & Setup opens, the Record section
@@ -79,6 +80,7 @@ export default function FftTool({ references }: FftToolProps) {
   const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
   const kind = useFftStore(store, selectKind);
   const compareOn = useFftStore(store, selectCompareOn);
+  const stripCollapsed = useFftStore(store, selectStripCollapsed);
   // U1c-3a: the dock as the shell last gave it, so an old session or link in Compare opens its tab.
   const dockRef = useRef<DockHost | undefined>(undefined);
   const onOpenCompare = useCallback(() => dockRef.current?.show('compare'), []);
@@ -210,7 +212,11 @@ export default function FftTool({ references }: FftToolProps) {
         ),
         stage: (
           <>
-            {result && <HeadlineStrip store={store} result={result} hosts={hosts} />}
+            {result && (
+              <StripSlot collapsed={stripCollapsed}>
+                <HeadlineStrip store={store} result={result} hosts={hosts} />
+              </StripSlot>
+            )}
             {result ? (
               <PlotSlot store={store} result={result} references={references} hosts={hosts} overlays={compare.overlays} />
             ) : (

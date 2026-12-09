@@ -80,10 +80,12 @@ async function main(browser, base) {
       `${fmt(s)}; swatches ${swatches}; "${s.undoTitle}"`);
 
     // P45: the plot keeps its full stage (no separate page with an empty half); with the dock closed it takes ≥ 60 %.
+    // U4d-1 (D38): the headline strip is the stage's first row; the plot fills the stage under it.
     const fill = await page.evaluate(() => {
       const st = document.querySelector('[data-testid=fft-stage]').getBoundingClientRect();
+      const sp = document.querySelector('[data-testid=fft-strip]').getBoundingClientRect();
       const pl = document.querySelector('[data-testid=fft-plot]').getBoundingClientRect();
-      return { share: (pl.width * pl.height) / (st.width * st.height) };
+      return { share: (pl.width * pl.height) / (st.width * (st.bottom - sp.bottom)), rects: [st, sp, pl].map((r) => [r.x, r.y, r.width, r.height].map(Math.round).join(',')).join(' | ') };
     });
     await page.locator('[data-testid=fft-toggle-dock]').click();
     await page.waitForTimeout(400);
@@ -91,8 +93,19 @@ async function main(browser, base) {
       const pl = document.querySelector('[data-testid=fft-plot]').getBoundingClientRect();
       return { share: (pl.width * pl.height) / (innerWidth * innerHeight), series: document.querySelector('[data-testid=fft-plot]').dataset.series };
     });
-    check(A, 'P45: the overlays are on the one plot, which fills its stage; with the dock closed the plot takes ≥ 60 % of 1440×900 and keeps them',
-      fill.share >= 0.95 && closed.share >= 0.6 && /cmp-1/.test(closed.series), `plot ${(fill.share * 100).toFixed(1)} % of the stage; dock closed: ${(closed.share * 100).toFixed(1)} % of the window, series ${closed.series}`);
+    // D39 (U4d-2a): with the headline strip shown the plot takes ≥ 55 % of 1440×900, with it collapsed ≥ 60 %.
+    check(A, 'P45: the overlays are on the one plot, which fills its stage; with the dock closed and the headline strip shown the plot takes ≥ 55 % of 1440×900 (D39) and keeps them',
+      fill.share >= 0.95 && closed.share >= 0.55 && /cmp-1/.test(closed.series), `plot ${(fill.share * 100).toFixed(1)} % of the stage under the strip (${fill.rects}); dock closed: ${(closed.share * 100).toFixed(1)} % of the window, series ${closed.series}`);
+    await page.locator('[data-testid=fft-strip-collapse]').click();
+    await page.waitForTimeout(400);
+    const folded = await page.evaluate(() => {
+      const pl = document.querySelector('[data-testid=fft-plot]').getBoundingClientRect();
+      return { share: (pl.width * pl.height) / (innerWidth * innerHeight), series: document.querySelector('[data-testid=fft-plot]').dataset.series };
+    });
+    check(A, 'P45: with the dock closed and the headline strip collapsed the plot takes ≥ 60 % of 1440×900 (D39) and keeps the overlays',
+      folded.share >= 0.6 && /cmp-1/.test(folded.series), `${(folded.share * 100).toFixed(1)} % of the window, series ${folded.series}`);
+    await page.keyboard.press('Control+z');
+    await page.waitForSelector('[data-testid=fft-strip-row]');
     await openCompareTab(page);
 
     const hidden = rowBox(page, 'noncoherent');

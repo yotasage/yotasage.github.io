@@ -52,7 +52,7 @@ the part you need here rather than the code.
   `apply`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
   `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`, U4d-1's `selectStrip`; a strip
-  change is an `apply` with `{ strip }` and its `stripLabel`), `createFftStore`
+  change is an `apply` with `{ strip }` and its label: strip.ts `pinLabel` or stripView.ts `changeLabel`), `createFftStore`
   (`getState`, `dispatch`, `subscribe`). Tests in store.test.ts (the B2 property tests).
 - [state/useFftStore.ts](../../lib/fft/state/useFftStore.ts) (0.5): `useFftStore(store, selector)`
   (`useSyncExternalStore`; selectors must return stable values).

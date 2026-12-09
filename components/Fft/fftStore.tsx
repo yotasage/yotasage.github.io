@@ -86,7 +86,7 @@ export function undoText(label: HistoryLabel, t: TFunc): string {
   }
   if (label.key.startsWith('fft.undo.strip')) {
     // U4d-1 (D38): the headline strip's edits, with the figure's, preset's or unit's words.
-    return t(label.key, { fig: t(`fft.strip.fig.${String(p.fig ?? '')}`), preset: t(`fft.strip.preset.${String(p.preset ?? '')}`), unit: t(`fft.strip.unit.${String(p.unit ?? '')}`) });
+    return t(label.key, { fig: t(`fft.strip.fig.${String(p.fig ?? '')}`), preset: t(`fft.strip.preset.${String(p.preset ?? '')}`), unit: t(`fft.strip.unit.${String(p.unit ?? '')}`), limit: String(p.limit ?? '') });
   }
   return hasTranslationKey(label.key) ? t(label.key, fmtParams(p)) : t('fft.undo.edit');
 }

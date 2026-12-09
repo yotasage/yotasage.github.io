@@ -14,7 +14,7 @@ import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
 import { conventionWords, type Words } from '../../lib/fft/resultsWords';
 import { useI18n } from '../../lib/ui/i18n';
 import { coherenceKey } from './setup/CoherenceBox';
-import { editStrip, figureOfMetric, toggleFigure } from '../../lib/fft/strip';
+import { editStrip, figureOfMetric, pinLabel, toggleFigure } from '../../lib/fft/strip';
 import { selectStrip } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { useStore } from './fftStore';
@@ -101,7 +101,7 @@ export default function ResultsList({ result, onInfo, onShowCoherence }: Results
   const pinOf = (id: string) => {
     const fig = figureOfMetric(id);
     if (!fig) return undefined;
-    return { on: strip.tiles.some((x) => x.fig === fig), name: t(`fft.strip.fig.${fig}`), toggle: () => editStrip(store, (st) => toggleFigure(st, fig)), t };
+    return { on: strip.tiles.some((x) => x.fig === fig), name: t(`fft.strip.fig.${fig}`), toggle: () => editStrip(store, (st) => toggleFigure(st, fig), pinLabel(fig)), t };
   };
   const row = (m: MetricValue, headline: boolean) => (
     <Row key={m.id} id={m.id} headline={headline} label={m.label} value={m.formatted} unit={m.unit} sub={m.secondary} title={conventionWords(m, t as Words)} info={(el) => onInfo(m.id, el)} pin={pinOf(m.id)}>

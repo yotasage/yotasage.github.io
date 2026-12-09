@@ -66,13 +66,27 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   `presetStrip`, `sameStrip`, `presetOf` ('custom' when none), `isStripFigure`, `sanitizeStrip` (unknown figures, repeats
   and units a figure lacks dropped and named), `STRIP_STORAGE_KEY` `ys.fft.strip.v1` with `loadStrip`, `serializeStrip`,
   `saveStrip`, `toggleFigure`, `stripLabel` (`fft.undo.stripPreset|Add|Remove|Move|Unit|Edit`), `figureOfMetric`,
-  `editStrip(store, edit)` (one `apply` entry, none when nothing changes). Test `strip.test.ts`.
+  `editStrip(store, edit)` (one `apply` entry, none when nothing changes). Test `strip.test.ts`. U4d-2a
+  ([notes-U4d-2a.md](notes-U4d-2a.md)): `StripLimit` {dir 'ge'|'le', value, unit} as `StripTile.limit`, `StripDoc.collapsed`;
+  `sanitizeStrip` checks both (a bad limit dropped and named), `loadStrip` and the session carry them; `sameLimit`,
+  `sameFigs`; `editStrip(store, edit, label)` takes its label, `pinLabel(fig)` for a rail pin. Moved to stripView.ts (out
+  of the first load, B-JS): `presetOf`, `serializeStrip`, `saveStrip`, `stripLabel`.
 - [stripView.ts](../../lib/fft/stripView.ts) (U4d-1, loaded with the strip's chunk): `removeTile`, `moveTile`, `setTileUnit`,
   `Phrase`, `StripHome`, `HomeMatch`, `TileView`, `BandWords`, `tileView(result, tile, band)` (the value exactly as its
   home shows it: the rail row's `formatted` and unit, THD or THD+N in % the first part of the row's sub-line, f₀'s level
   and the AC RMS as the row's sub-line words them, HD2 and HD3 as the Harmonics table; the sub-line in words; "—" with the
   reason: two-tone mode, interleaved channels, the power, the cursors…), `offeredFigures` (the band's only while A and B
-  are placed or on the strip).
+  are placed or on the strip). U4d-2a: from strip.ts `presetOf` (figures and units only: a limit keeps the preset),
+  `serializeStrip` and `saveStrip` (`{ v, tiles, collapsed? }`), `stripLabel`; `changeLabel` (collapse and show, a limit
+  set or removed, else `stripLabel`: `fft.undo.stripLimit|NoLimit|Collapse|Expand`), `presetFrom(p, from)` (a preset
+  keeping the limits of the figures it shares), `limitText` ("≥ 80 dBc", "≥ 21.4 MHz"); `TileView.limitUnit` (the unit a limit is typed in: the row's, THD/THD+N "%" in %,
+  the SI base of a prefixed figure, "dBFS per bin" for the floor; null for the band, cycles and DC/peak-to-peak, which take
+  no limit, and a "—" tile), `exact` (the home's number in it) and `limit` (`TileLimit` {verdict pass|fail|na, text, part
+  "IMD3"/"OIP3"}); `takesLimit`, `defaultDir` (≥ for SNR, SINAD, ENOB, SFDR…; ≤ for THD, THD+N, the floor, HD2/HD3, IMD,
+  the interleaving spur, integrated noise, jitter, Walden FoM; THD in positive dB ≥), `convertValue` and `limitIn` (THD's
+  and THD+N's dB, dBc and %; any other unit change: null, the limit "not in this unit"), `judge` (in the limit's own unit,
+  on the exact number), `parseLimit` (plain numbers for the dB family, %, bits; an SI prefix for units that take one; its
+  own reader), `setTileLimit`, `setCollapsed`. Test `stripLimit.test.ts`.
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to

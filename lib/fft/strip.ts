@@ -4,9 +4,10 @@
 // one entry). What a tile shows and the other edits are in ./stripView.ts, loaded with the strip (not in the first
 // load, B-JS). Framework-free; the words are keys of lib/ui/i18n/fftStrip.ts.
 //
-// Room for U4d-2: a tile may later carry a limit (`limit?: { lo?: number; hi?: number }`) and the strip a meter view,
-// a reference dataset and a collapsed flag (`meter?`, `reference?`, `collapsed?`): sanitizeStrip keeps only the fields
-// it knows, so a stored strip from a later version loses those parts and keeps its tiles.
+// U4d-2a: a tile may carry a limit (`limit`: ≥ or ≤ a value in the unit it was set in; pass or fail is judged in
+// ./stripView.ts on the exact value its home holds, which also words it and labels its undo entry, so it stays out of
+// the first load) and the strip a collapsed flag (`collapsed`: a thin bar, the plot gets the room back). Room for U4d-2b: a meter view and a reference dataset (`meter?`, `reference?` beside
+// `tiles`): sanitizeStrip keeps only the fields it knows, so a stored strip from a later version loses those parts.
 
 import type { HistoryLabel } from '../plotter/history';
 import type { FftStore } from './state/store';
@@ -27,14 +28,24 @@ export type StripFigure = (typeof STRIP_FIGURES)[number];
 export type StripUnit = 'pct';
 export const STRIP_UNITS: Partial<Record<StripFigure, readonly StripUnit[]>> = { 'M-THD': ['pct'], 'M-THDN': ['pct'] };
 
+/** A tile's limit (U4d-2a): the value must be ≥ (`ge`) or ≤ (`le`) `value`, in `unit` (the tile's unit when it was set). */
+export interface StripLimit {
+  dir: 'ge' | 'le';
+  value: number;
+  unit: string;
+}
+
 export interface StripTile {
   fig: StripFigure;
   /** Absent: the unit of the figure's home row. */
   unit?: StripUnit;
+  limit?: StripLimit;
 }
 
 export interface StripDoc {
   tiles: StripTile[];
+  /** U4d-2a: shown as a thin bar with the way back (absent: shown). */
+  collapsed?: boolean;
 }
 
 export const STRIP_PRESETS = ['adc', 'dac', 'fom', 'rf', 'audio', 'ilv', 'power'] as const;
@@ -66,12 +77,16 @@ export function presetStrip(p: StripPreset): StripDoc {
   return { tiles: PRESET_TILES[p].map((t) => ({ ...t })) };
 }
 
-const sameTile = (a: StripTile, b: StripTile) => a.fig === b.fig && a.unit === b.unit;
-export const sameStrip = (a: StripDoc, b: StripDoc) => a.tiles.length === b.tiles.length && a.tiles.every((t, i) => sameTile(t, b.tiles[i]));
+export const sameLimit = (a?: StripLimit, b?: StripLimit) => a === b || (!!a && !!b && a.dir === b.dir && a.value === b.value && a.unit === b.unit);
+export const sameFigs = (a: StripTile[], b: readonly StripTile[]) => a.length === b.length && a.every((t, i) => t.fig === b[i].fig && t.unit === b[i].unit);
+export const sameStrip = (a: StripDoc, b: StripDoc) =>
+  !a.collapsed === !b.collapsed && sameFigs(a.tiles, b.tiles) && a.tiles.every((t, i) => sameLimit(t.limit, b.tiles[i].limit));
 
-/** The preset the strip is, or 'custom' once edited away from every preset. */
-export function presetOf(s: StripDoc): StripPreset | 'custom' {
-  return STRIP_PRESETS.find((p) => sameStrip(s, { tiles: PRESET_TILES[p] as StripTile[] })) ?? 'custom';
+
+function sanitizeLimit(v: unknown): StripLimit | null {
+  if (!isObj(v) || (v.dir !== 'ge' && v.dir !== 'le') || typeof v.value !== 'number' || !Number.isFinite(v.value)) return null;
+  if (typeof v.unit !== 'string' || v.unit.length > 24) return null;
+  return { dir: v.dir, value: v.value, unit: v.unit };
 }
 
 export const isStripFigure = (v: unknown): v is StripFigure => typeof v === 'string' && (STRIP_FIGURES as readonly string[]).includes(v);
@@ -96,10 +111,16 @@ export function sanitizeStrip(raw: unknown, problems: string[] = [], at = 'strip
       if (typeof t.unit === 'string' && (STRIP_UNITS[t.fig] as readonly string[] | undefined)?.includes(t.unit)) tile.unit = t.unit as StripUnit;
       else dropped = true;
     }
+    if (t.limit !== undefined) {
+      const l = sanitizeLimit(t.limit);
+      if (l) tile.limit = l;
+      else dropped = true;
+    }
     tiles.push(tile);
   }
   if (dropped || raw.tiles.length > STRIP_FIGURES.length * 2) problems.push(`${at}.tiles`);
-  return { tiles };
+  if (raw.collapsed !== undefined && raw.collapsed !== true && raw.collapsed !== false) problems.push(`${at}.collapsed`);
+  return raw.collapsed === true ? { tiles, collapsed: true } : { tiles };
 }
 
 /** The visitor's strip kept under its own key (read at a start without a session; written on every change). */
@@ -109,68 +130,40 @@ export function loadStrip(storage: Pick<Storage, 'getItem'> | null): StripDoc {
     if (!text || text.length > 8192) return defaultStrip();
     const raw: unknown = JSON.parse(text);
     if (!isObj(raw) || raw.v !== STRIP_VERSION) return defaultStrip();
-    return sanitizeStrip({ tiles: raw.tiles });
+    return sanitizeStrip({ tiles: raw.tiles, collapsed: raw.collapsed });
   } catch {
     return defaultStrip();
   }
 }
 
-export function serializeStrip(s: StripDoc): string {
-  return JSON.stringify({ v: STRIP_VERSION, tiles: s.tiles });
-}
-
-/** Writes the strip under its key unless it is there already (a full storage is no error: the session keeps it). */
-export function saveStrip(storage: Pick<Storage, 'getItem' | 'setItem'> | null, s: StripDoc): void {
-  try {
-    const text = serializeStrip(s);
-    if (storage && storage.getItem(STRIP_STORAGE_KEY) !== text) storage.setItem(STRIP_STORAGE_KEY, text);
-  } catch {
-    /* quota or private mode */
-  }
-}
 
 // ---- Edits (each one undo entry; the label names what changed) -------------------------------------------------
 
 /** Adds the figure at the end, or takes it away when it is on the strip (a pin, a tick box). */
 export function toggleFigure(s: StripDoc, fig: StripFigure): StripDoc {
-  return s.tiles.some((t) => t.fig === fig) ? { tiles: s.tiles.filter((t) => t.fig !== fig) } : { tiles: [...s.tiles, { fig }] };
+  return { ...s, tiles: s.tiles.some((t) => t.fig === fig) ? s.tiles.filter((t) => t.fig !== fig) : [...s.tiles, { fig }] };
 }
 
-/** The undo entry's label for a change of the strip (`fft.undo.strip*`, worded by the page with the figure's name). */
-export function stripLabel(before: StripDoc, after: StripDoc): HistoryLabel {
-  const preset = presetOf(after);
-  const b = before.tiles.map((t) => t.fig);
-  const a = after.tiles.map((t) => t.fig);
-  const added = a.filter((f) => !b.includes(f));
-  const removed = b.filter((f) => !a.includes(f));
-  if (added.length + removed.length > 1 && preset !== 'custom') return { key: 'fft.undo.stripPreset', params: { preset } };
-  if (added.length === 1 && removed.length === 0) return { key: 'fft.undo.stripAdd', params: { fig: added[0] } };
-  if (removed.length === 1 && added.length === 0) return { key: 'fft.undo.stripRemove', params: { fig: removed[0] } };
-  if (added.length === 0 && removed.length === 0) {
-    const unit = after.tiles.find((t) => before.tiles.some((x) => x.fig === t.fig && x.unit !== t.unit));
-    if (unit) return { key: 'fft.undo.stripUnit', params: { fig: unit.fig, unit: unit.unit ?? 'db' } };
-    // A move: the tile that went furthest.
-    let moved: StripFigure | null = null;
-    let far = 0;
-    for (const f of a) {
-      const d = Math.abs(a.indexOf(f) - b.indexOf(f));
-      if (d > far) [moved, far] = [f, d];
-    }
-    if (moved) return { key: 'fft.undo.stripMove', params: { fig: moved } };
-  }
-  if (preset !== 'custom') return { key: 'fft.undo.stripPreset', params: { preset } };
-  return { key: 'fft.undo.stripEdit' };
-}
+
+/** The label of a rail row's pin: the figure added to the strip or taken off. */
+export const pinLabel = (fig: StripFigure) => (_: StripDoc, after: StripDoc): HistoryLabel => ({
+  key: after.tiles.some((t) => t.fig === fig) ? 'fft.undo.stripAdd' : 'fft.undo.stripRemove',
+  params: { fig },
+});
 
 /** The figure a rail row pins (the row's metric; every rail row has one). */
 export function figureOfMetric(id: string): StripFigure | null {
   return isStripFigure(id) && id.startsWith('M-') ? id : null;
 }
 
-/** One undo entry for a change of the strip, labelled with what changed (nothing when it is the same). */
-export function editStrip(store: FftStore, edit: (s: StripDoc) => StripDoc): void {
+/**
+ * One undo entry for a change of the strip, labelled with what changed (nothing when it is the same): `label` is
+ * `pinLabel` for a rail row's pin, ./stripView.ts `changeLabel` for every edit the strip's chunk makes. (U4d-2a moved the
+ * full labels, `presetOf` and the key's writer to ./stripView.ts, out of the first load: B-JS.)
+ */
+export function editStrip(store: FftStore, edit: (s: StripDoc) => StripDoc, label: (a: StripDoc, b: StripDoc) => HistoryLabel): void {
   const cur = store.getState().history.present.strip;
   const next = edit(cur);
   if (sameStrip(cur, next)) return;
-  store.dispatch({ type: 'apply', doc: { strip: next }, label: stripLabel(cur, next) });
+  store.dispatch({ type: 'apply', doc: { strip: next }, label: label(cur, next) });
 }
