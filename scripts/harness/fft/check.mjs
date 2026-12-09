@@ -1,7 +1,7 @@
 // npm run check: the FFT tool's accuracy table (docs/fft/accuracy.md §4) against fixtures with known answers and the
 // numpy, scipy and MATLAB references in ref/, plus the engine-only security checks (docs/fft/security.md §3).
 // Options: --all (adds the slow tier: 10 M samples), --summary (only FAIL and XPASS rows and the counts),
-// --only=dsp,tone,dens,misc,fig,cur (groups), --verbose (rows as they come).
+// --only=dsp,tone,dens,misc,fig,cur,style (groups; style: U4c-2's static read of components/Fft and the FFT style modules, P50), --verbose (rows as they come).
 // Exit code 1 only on FAIL (an XFAIL is today's known failure; an XPASS is printed but does not fail the run).
 
 import { runDspChecks } from './check-dsp.mjs';
@@ -9,7 +9,8 @@ import { runToneChecks } from './check-tone.mjs';
 import { runMiscChecks } from './check-misc.mjs';
 import { runFigChecks } from './check-fig.mjs';
 import { runCurChecks } from './check-cur.mjs';
-import { ARGS, printTable } from './lib.mjs';
+import { runStyleChecks } from './check-style.mjs';
+import { ARGS, printTable, row } from './lib.mjs';
 
 const t0 = performance.now();
 const only = [...ARGS].find((a) => a.startsWith('--only='))?.slice(7).split(',') ?? null;
@@ -20,6 +21,7 @@ if (on('tone')) await runToneChecks();
 if (on('misc') || on('dens')) await runMiscChecks({ dens: on('dens'), misc: on('misc') });
 if (on('fig')) await runFigChecks();
 if (on('cur')) await runCurChecks();
+if (on('style')) await runStyleChecks(row);
 
 const fails = printTable(t0);
 process.exitCode = fails > 0 ? 1 : 0;

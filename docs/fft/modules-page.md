@@ -152,7 +152,9 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   starts, a tab changes), `refresh()` (after a scene is drawn: read again where the pointer is). `HoverSource`,
   `PlotHover`.
 - [PlotLegend.tsx](../../components/Fft/PlotLegend.tsx) (8.1, U2b-2, P15): the page's legend over the canvas (the
-  figure's own is off on the page, kept in the exports): `fft-legend` (`data-offset`), the grip `fft-legend-grip`
+  figure's own is off on the page, kept in the exports): `fft-legend` (`data-offset`; U4c-2: its place and the plot
+  theme's look are custom properties `--lg-right`, `--lg-top`, `--lg-bg`, `--lg-line`, `--lg-ink`, the drag sets the place's
+  with `setProperty`, a swatch's colour is `--sw` and its dash `data-dashed`), the grip `fft-legend-grip`
   (drag through window listeners, arrow keys 10 px or 1 px with Shift, double click back to the corner), entries
   `fft-legend-<key>` (`aria-pressed` shown, `data-entry`; a hidden one at 45 % opacity, struck through). The place is
   the store's `view.legend[tab]` (`{ type: 'legend' }`, outside undo, autosaved), kept inside the plot's box. Each
@@ -176,7 +178,8 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `PlotViewApi`; re-exports `PlotTool`.
 - [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (6.8, U2b-2, split from usePlotView): the canvas's
   pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
-  `touch-action: none`), `dragging()`. U3b: a press on a cursor's line (`PointerContext.grip`) drags that cursor
+  `touch-action: none`), `dragging()`. U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
+  Fft.module.css (also set by usePlotKeys and usePlotView), not `style.cursor`. U3b: a press on a cursor's line (`PointerContext.grip`) drags that cursor
   with any tool, before a pan or a box. `PlotTool`, `PointerContext`, `PlotPointer`.
 - [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
   outside React: the overlay `fft-cursors` (`data-a`, `data-b` bins drawn, `data-pa`, `data-pb` their px, `data-active`,
@@ -202,7 +205,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
   re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin.
 - [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (4.4, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
-  area's bottom left, buttons `fft-chip-snr|sinad|enob|sfdr|thd` (`data-metric`, `data-value`: the metric's formatted value
+  area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip), buttons `fft-chip-snr|sinad|enob|sfdr|thd` (`data-metric`, `data-value`: the metric's formatted value
   and unit) on Spectrum, Harmonics and Integrated noise, and `fft-chip-band-power|band-snr` with A and B placed on the
   frequency views; a click opens Results (`hosts.showResults`) or the Cursors tab and flashes the row (flashRow.ts:
   `flashWhen`, `data-flash` 1, or `still` with reduced motion). U4b-1 (D35): a chip is a pointer to its rail row
@@ -266,8 +269,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   Used by `CoherentSetup` (the metric info dialog it served went in U1c-3b).
 - [CompareDock.tsx](../../components/Fft/CompareDock.tsx) (7.8, U1c-3a, D22; replaces CompareWorkspace.tsx): the dock's
   Compare tab `fft-compare` (`data-on`, `data-rows`, `data-pending`): the toggle `fft-compare-overlay` ("Show on the
-  plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, the
-  comparison CSV and LaTeX of the analysed rows, and the table `fft-compare-table`: a row `fft-compare-row` per listed
+  plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, the comparison CSV and LaTeX of the analysed rows, and the table `fft-compare-table` (U4c-2: the swatch's colour is `--sw`): a row `fft-compare-row` per listed
   dataset (`data-name`, `data-active`, `data-shown`, `data-state` pending/done) with its colour on the plot (U2a-3a: the scene's, `ROLE.primary` or `COMPARE_COLOURS` as `shownColor` draws them in the shown theme), name, fs,
   N, window, SNDR, ENOB, SNR, THD, SFDR, checks, a "Show … on the plot" box (`compare` action); U4b-2 (D36, P60): no remove button, a
   dataset is removed in the Datasets section, which the line `fft-compare-remove-note` under the table names
@@ -297,8 +299,10 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 
 - [styles/Fft.module.css](../../styles/Fft.module.css) (10.9; U1c-2a removed the old panels' rules, U1c-2b the KPI
   strip's, the old plot toolbar's, the metric table's and the dock tables' wrapper): the page, the KPI tile classes the
-  window strip uses, buttons, tables, checks, `.stageCard`/`.canvasFill` (edge to edge), `.wait*`, `.lazy*` (P2).
-- [styles/FftPlot.module.css](../../styles/FftPlot.module.css) (2.6, U2b-2): the hover overlay (`.hover`, `.hoverV`,
+  window strip uses, buttons, tables (U4c-2: `.numHead` for a numeric column's header), `.inputSmall` (the setup name
+  under Results), the canvas's `data-hand` cursors, checks, `.stageCard`/`.canvasFill` (edge to edge), `.wait*`, `.lazy*` (P2).
+- [styles/FftPlot.module.css](../../styles/FftPlot.module.css) (2.6, U2b-2; U4c-2: the legend's place and look and
+  the chips' place read the custom properties their components set): the hover overlay (`.hover`, `.hoverV`,
   `.hoverH`, `.hoverDot` with `[data-snap=bin]` a ring, `.badge`) and the legend (`.legend`, `.legendGrip`, `.legendEntry`
   dimmed when `aria-pressed=false`, `.legendSwatch`, `.legendLabel`).
 - [styles/FftPanels.module.css](../../styles/FftPanels.module.css) (7.6, U1c-2b): the Results list (`.section`,
@@ -317,7 +321,10 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   `.theoryBody`, `.theoryMeasure` at most 880 px wide).
 - [styles/StudioTokens.module.css](../../styles/StudioTokens.module.css) (U1c-1): the studios' `--pl-*` tokens on
   `.studioRoot` (moved from PlotterTokens.module.css, now a shim; `--pl-scrim-faint` added for Coherent setup). Every
-  FFT style module uses only these (`scripts/harness/plotter/check-tokens.mjs`, in `check:repo`).
+  FFT style module uses only these (`scripts/harness/plotter/check-tokens.mjs`, in `check:repo`). U4c-2 (P50): font sizes
+  a text token fits (11–12.8 px) use `--pl-text-s|head|m`, spacing of 4, 8, 12 and 16 px `--pl-space-1…4`, radii of 8, 12
+  and 16 px `--pl-radius-s|ctrl|pop` (the sizes left as numbers: [notes-U4c-2.md](notes-U4c-2.md) §3); the FFT harness's
+  group `style` fails on a font size a token fits written as a number.
 - [styles/FftCoherent.module.css](../../styles/FftCoherent.module.css) (5.0): the Coherent setup panel.
 - [styles/FftWindow.module.css](../../styles/FftWindow.module.css) (1.2): the window strip, on the KPI tiles.
 - [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,

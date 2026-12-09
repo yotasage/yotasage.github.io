@@ -24,7 +24,7 @@ export function usePlotKeys(
   useEffect(() => {
     const canvasCursor = () => {
       const c = canvasRef.current;
-      if (c) c.style.cursor = space.current || tool.current === 'pan' ? 'grab' : '';
+      if (c) c.dataset.hand = space.current || tool.current === 'pan' ? 'grab' : '';
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTextEntry(e.target) || !ready()) return;

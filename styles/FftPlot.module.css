@@ -62,17 +62,22 @@
 }
 
 .legend {
+  /* Its place and the plot theme's look come from PlotLegend as custom properties (--lg-*), the drag writes the place. */
   position: absolute;
+  right: var(--lg-right, 0);
+  top: var(--lg-top, 0);
   z-index: 2;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   max-width: 54%;
-  padding: 4px 6px 4px 2px;
-  border: 1px solid;
+  padding: var(--pl-space-1) 6px var(--pl-space-1) 2px;
+  border: 1px solid var(--lg-line, var(--pl-line));
   border-radius: 6px;
+  background: var(--lg-bg, var(--pl-panel));
+  color: var(--lg-ink, var(--pl-ink));
   box-shadow: var(--pl-shadow-tab);
-  font-size: 12px;
+  font-size: var(--pl-text-head);
   user-select: none;
   touch-action: none;
   cursor: grab;
@@ -104,7 +109,7 @@
   gap: 7px;
   min-width: 0;
   min-height: 22px;
-  padding: 1px 4px;
+  padding: 1px var(--pl-space-1);
   border: 0;
   border-radius: 4px;
   background: none;
@@ -130,7 +135,11 @@
   flex: none;
   width: 18px;
   height: 0;
-  border-top-width: 2.2px;
+  border-top: 2.2px solid var(--sw, currentColor);
+}
+
+.legendSwatch[data-dashed='1'] {
+  border-top-style: dashed;
 }
 
 .legendLabel {
@@ -232,12 +241,16 @@
 
 /* U3c: the measurement chips along the bottom of the plot area (the plotter's MeasureChips look), above the X axis. */
 .chips {
+  /* Along the bottom of the plot area: PlotChips gives the area's left, bottom and width (--area-*). */
   position: absolute;
+  left: calc(var(--area-l, 0px) + 6px);
+  top: calc(var(--area-b, 0px) - var(--pl-space-1));
+  max-width: max(0px, calc(var(--area-w, 0px) - 12px));
   z-index: 4;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--pl-space-1);
   transform: translateY(-100%);
   overflow: hidden;
   pointer-events: none;
@@ -248,7 +261,7 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--pl-space-1);
   height: 20px;
   padding: 0 6px;
   border: 1px solid var(--pl-line);
@@ -256,7 +269,7 @@
   background: var(--pl-well);
   color: var(--pl-ink);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--pl-text-s);
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;

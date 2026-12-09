@@ -121,8 +121,7 @@ export default function ResultsAndChecks({
         <div className={r.actions}>
           <input
             type="text"
-            className={styles.input}
-            style={{ padding: '3px 7px', fontSize: '0.74rem' }}
+            className={`${styles.input} ${styles.inputSmall}`}
             placeholder="Setup name…"
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}

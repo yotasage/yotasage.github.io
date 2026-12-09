@@ -22,7 +22,7 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
                 <th>Ideal freq</th>
                 <th>Folded freq</th>
                 <th>Zone</th>
-                <th style={{ textAlign: 'right' }}>Level (dBc)</th>
+                <th className={styles.numHead}>Level (dBc)</th>
                 <th>Overlap</th>
               </tr>
             </thead>
@@ -53,7 +53,7 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
                   <th>Label</th>
                   <th>Frequency</th>
                   <th>Bin</th>
-                  <th style={{ textAlign: 'right' }}>Level (dBc)</th>
+                  <th className={styles.numHead}>Level (dBc)</th>
                 </tr>
               </thead>
               <tbody>

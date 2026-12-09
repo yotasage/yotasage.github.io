@@ -129,10 +129,10 @@ export default function MarkersTab({ store, result, readout, dock }: Props) {
             <table className={styles.table} aria-label={t('fft.marker.title')}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left' }}>{t('fft.marker.name')}</th>
-                  <th style={{ textAlign: 'right' }}>{t('fft.marker.f')}</th>
-                  <th style={{ textAlign: 'right' }}>{t('fft.marker.level')}</th>
-                  <th style={{ textAlign: 'right' }}>{t('fft.marker.dbc')}</th>
+                  <th>{t('fft.marker.name')}</th>
+                  <th className={styles.numHead}>{t('fft.marker.f')}</th>
+                  <th className={styles.numHead}>{t('fft.marker.level')}</th>
+                  <th className={styles.numHead}>{t('fft.marker.dbc')}</th>
                   <th />
                 </tr>
               </thead>

@@ -6,7 +6,7 @@
 // inside the plot area just above the X axis and its badges, left-aligned (the legend's corner is the upper right), and
 // are not shown on the Time and Window views. U4b-1 (D35, P1): a chip is a pointer to its row in the results rail, not
 // a second home: it shows that row's value exactly and opens it (the harness counts the two as one place).
-import { memo } from 'react';
+import { memo, type CSSProperties } from 'react';
 import type { AnalysisResult, PlotTabId } from '../../lib/fft/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { useStore } from './fftStore';
@@ -79,7 +79,7 @@ function PlotChips({ result, tab, box, hosts }: Props) {
   return (
     <div
       className={p.chips}
-      style={{ left: box.left + 6, top: box.bottom - 4, maxWidth: Math.max(0, box.width - 12) }}
+      style={{ '--area-l': `${box.left}px`, '--area-b': `${box.bottom}px`, '--area-w': `${box.width}px` } as CSSProperties}
       role="group"
       aria-label={t('fft.chips.label')}
       data-testid="fft-chips"

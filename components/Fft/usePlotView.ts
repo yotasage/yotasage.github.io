@@ -246,7 +246,7 @@ export function usePlotView(
 
   useEffect(() => {
     const c = canvasRef.current;
-    if (c) c.style.cursor = space.current || tool === 'pan' ? 'grab' : '';
+    if (c) c.dataset.hand = space.current || tool === 'pan' ? 'grab' : '';
   }, [tool, canvasRef]);
 
   useEffect(

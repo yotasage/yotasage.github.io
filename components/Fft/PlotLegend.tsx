@@ -6,7 +6,7 @@
 // every other series (the analysed spectrum, the Time tab's signal and common mode, Integrated noise's two curves, the
 // Window tab's curves) the view's `hidden` list. A series hidden here through another home stays listed dimmed while the
 // page is open, so the same click brings it back; after a reload its home (the dock, the Show menu) is the way back.
-import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
 import type { LegendLook, LegendSeries } from '../../lib/fft/plot/scene';
@@ -99,8 +99,8 @@ export default function PlotLegend({ look, wanted, tab, area, width, height, com
     return { x: anchorRight - right, y: top - anchorTop };
   };
   const place = (el: HTMLElement, o: LegendOffset) => {
-    el.style.right = `${Math.max(0, anchorRight - o.x)}px`;
-    el.style.top = `${Math.max(0, anchorTop + o.y)}px`;
+    el.style.setProperty('--lg-right', `${Math.max(0, anchorRight - o.x)}px`);
+    el.style.setProperty('--lg-top', `${Math.max(0, anchorTop + o.y)}px`);
   };
   const commit = (o: LegendOffset | null) => store.dispatch({ type: 'legend', tab, offset: o && (o.x !== 0 || o.y !== 0) ? o : null });
 
@@ -146,7 +146,7 @@ export default function PlotLegend({ look, wanted, tab, area, width, height, com
       aria-label={t('fft.legend.label')}
       data-testid="fft-legend"
       data-offset={`${offset.x},${offset.y}`}
-      style={{ right: Math.max(0, anchorRight - o.x), top: Math.max(0, anchorTop + o.y), background: look.bg, borderColor: look.border, color: look.fg }}
+      style={{ '--lg-right': `${Math.max(0, anchorRight - o.x)}px`, '--lg-top': `${Math.max(0, anchorTop + o.y)}px`, '--lg-bg': look.bg, '--lg-line': look.border, '--lg-ink': look.fg } as CSSProperties}
       onPointerDown={onDown}
     >
       <button type="button" className={p.legendGrip} title={t('fft.legend.move')} aria-label={t('fft.legend.move')} data-testid="fft-legend-grip" onKeyDown={onKey} onDoubleClick={() => commit(null)}>
@@ -163,7 +163,7 @@ export default function PlotLegend({ look, wanted, tab, area, width, height, com
           title={t(e.shown ? 'fft.legend.hide' : 'fft.legend.show', { name: e.label })}
           onClick={() => toggle(e, i)}
         >
-          <span className={p.legendSwatch} style={{ borderTopColor: e.shown ? e.color : look.fg, borderTopStyle: e.dashed ? 'dashed' : 'solid' }} />
+          <span className={p.legendSwatch} data-dashed={e.dashed ? '1' : undefined} style={e.shown ? ({ '--sw': e.color } as CSSProperties) : undefined} />
           <span className={p.legendLabel}>{e.label}</span>
         </button>
       ))}

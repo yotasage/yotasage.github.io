@@ -319,7 +319,7 @@ Split in three before it started (page steps reach 260–370k tokens):
     cycles", the Simulation setup link), checks in words instead of ids with a button that applies the setting that
     fixes them (P18). **Done when:** onehome has no XFAIL row left, no check id shows on the page, and each fix
     button's setting is checked to clear its check.
-  - **U4c-2: shared controls.** The plotter's controls and tokens in the plot stage, Compare, the dock tables, the
+  - **U4c-2: shared controls.** **Done** ([notes-U4c-2.md](notes-U4c-2.md)). **U4 done.** The plotter's controls and tokens in the plot stage, Compare, the dock tables, the
     chips, the legend and the Theory panel (P50's rest). **Done when:** no inline style (other than CSS custom
     properties set from data) and no native `<select>` is left in `components/Fft/`, checked by the harness. **U4 done.**
 

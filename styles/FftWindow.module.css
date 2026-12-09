@@ -18,7 +18,7 @@
 .label {
   text-transform: none;
   letter-spacing: 0.01em;
-  font-size: 0.72rem;
+  font-size: var(--pl-text-s);
   line-height: 1.25;
 }
 
@@ -32,7 +32,7 @@
 
 .note {
   margin: 6px 0 0;
-  font-size: 0.74rem;
+  font-size: var(--pl-text-head);
   line-height: 1.45;
   color: var(--pl-ink-3);
 }
@@ -44,17 +44,9 @@
 
 .source {
   margin: 2px 0 0;
-  font-size: 0.7rem;
+  font-size: var(--pl-text-s);
   line-height: 1.45;
   color: var(--pl-ink-3);
-}
-
-.compareSelect {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.76rem;
-  color: var(--pl-ink);
 }
 
 @media (max-width: 600px) {

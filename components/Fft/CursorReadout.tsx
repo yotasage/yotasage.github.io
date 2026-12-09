@@ -258,8 +258,8 @@ function CursorsTab({ result, data, waiting, a, b, active, w }: TabProps) {
               <thead>
                 <tr>
                   <th />
-                  <th style={{ textAlign: 'right' }} data-active={active === 'a' ? '1' : '0'}>A{active === 'a' ? ` (${t('fft.cursor.active')})` : ''}</th>
-                  <th style={{ textAlign: 'right' }} data-active={active === 'b' ? '1' : '0'}>B{active === 'b' ? ` (${t('fft.cursor.active')})` : ''}</th>
+                  <th className={styles.numHead} data-active={active === 'a' ? '1' : '0'}>A{active === 'a' ? ` (${t('fft.cursor.active')})` : ''}</th>
+                  <th className={styles.numHead} data-active={active === 'b' ? '1' : '0'}>B{active === 'b' ? ` (${t('fft.cursor.active')})` : ''}</th>
                 </tr>
               </thead>
               <tbody>

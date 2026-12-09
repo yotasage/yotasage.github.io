@@ -5,6 +5,7 @@
 // and LaTeX of the analysed rows. U4b-2 (D36, P60): a dataset is removed in the Datasets section only (its ×, one undo
 // entry); a line under the table says so. Loaded on first use (./lazy.tsx); the page portals it into the dock.
 // Comparable rows with one shared setup, hover and legend control on the overlays are N2's (P44).
+import type { CSSProperties } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
 import { fmtInt, fmtSi, windowShortName } from '../../lib/fft/format';
@@ -98,11 +99,11 @@ export default function CompareDock({ rows }: CompareDockProps) {
             <tr>
               <th aria-label={t('fft.compare.overlay')} />
               <th>Dataset</th>
-              <th style={{ textAlign: 'right' }}>fs</th>
-              <th style={{ textAlign: 'right' }}>N</th>
+              <th className={styles.numHead}>fs</th>
+              <th className={styles.numHead}>N</th>
               <th>Window</th>
               {METRICS.map(([id, label]) => (
-                <th key={id} style={{ textAlign: 'right' }}>
+                <th key={id} className={styles.numHead}>
                   {label}
                 </th>
               ))}
@@ -116,7 +117,7 @@ export default function CompareDock({ rows }: CompareDockProps) {
               return (
                 <tr key={row.ds.id} data-testid="fft-compare-row" data-name={name} data-active={row.active ? '1' : '0'} data-shown={row.shown ? '1' : '0'} data-state={res ? 'done' : 'pending'}>
                   <td className={r.compareShow}>
-                    {row.colour >= 0 && <span className={r.swatch} style={{ background: swatch(row.colour) }} aria-hidden="true" />}
+                    {row.colour >= 0 && <span className={r.swatch} style={{ '--sw': swatch(row.colour) } as CSSProperties} aria-hidden="true" />}
                     {row.active ? (
                       <span className={r.compareNote}>{t('fft.compare.analysed')}</span>
                     ) : (

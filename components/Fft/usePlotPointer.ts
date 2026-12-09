@@ -41,7 +41,8 @@ export interface PlotPointer {
   dragging: () => boolean;
 }
 
-const cursorFor = (c: PointerContext) => (c.space.current || c.tool.current === 'pan' ? 'grab' : '');
+/** The canvas's hand (`data-hand`, read by Fft.module.css's `.plotCanvas`): grab with the Pan tool or Space held. */
+const handFor = (c: PointerContext) => (c.space.current || c.tool.current === 'pan' ? 'grab' : '');
 
 export function usePlotPointer(c: PointerContext): PlotPointer {
   const drag = useRef<Drag | null>(null);
@@ -117,7 +118,7 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     drag.current = mode === 'pan'
       ? { kind: 'pan', id: e.pointerId, x0: p.x, y0: p.y, f: cur.f, area: cur.area }
       : { kind: 'box', id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, f: cur.f, area: cur.area };
-    if (mode === 'pan') e.currentTarget.style.cursor = 'grabbing';
+    if (mode === 'pan') e.currentTarget.dataset.hand = 'grabbing';
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -169,7 +170,7 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     }
     if (d.id !== e.pointerId) return;
     drag.current = null;
-    e.currentTarget.style.cursor = cursorFor(c);
+    e.currentTarget.dataset.hand = handFor(c);
     if (d.kind === 'pan') {
       act.endGesture();
       return;

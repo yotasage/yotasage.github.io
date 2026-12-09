@@ -115,10 +115,10 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
             <thead>
               <tr>
                 <th>Window</th>
-                <th style={{ textAlign: 'right' }}>Coherent gain</th>
-                <th style={{ textAlign: 'right' }}>ENBW (bins)</th>
-                <th style={{ textAlign: 'right' }}>Highest sidelobe</th>
-                <th style={{ textAlign: 'right' }}>Scalloping loss</th>
+                <th className={styles.numHead}>Coherent gain</th>
+                <th className={styles.numHead}>ENBW (bins)</th>
+                <th className={styles.numHead}>Highest sidelobe</th>
+                <th className={styles.numHead}>Scalloping loss</th>
               </tr>
             </thead>
             <tbody>
