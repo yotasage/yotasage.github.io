@@ -15,6 +15,7 @@
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
 //   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
 //   7e. step V3a: the chart goldens (golden-charts.mjs): every chart kind's default display list against its hash;
+//   7f. step P6a: the Python figures (check-py.mjs): every results and ADC chart's matplotlib script run and read back;
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
 //      `--only core` compiles and runs this part alone.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
@@ -244,6 +245,11 @@ await checkAdc({ build, ok, ownerViews });
 console.log('\nchart goldens (V3a): golden-charts.mjs');
 const golden = spawnSync(process.execPath, [join(here, 'golden-charts.mjs')], { cwd: here, stdio: 'inherit' });
 ok(golden.status === 0, 'chart goldens: a default display list differs from its hash (see the lines above)');
+
+// ── 7f. The Python figures (P6a): every results and ADC chart as a matplotlib script, run and read back ───────────
+console.log('\npython figures (P6a): check-py.mjs');
+const py = spawnSync(process.execPath, [join(here, 'check-py.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
+ok(py.status === 0, 'python figures: a script differs from its spec (see the lines above)');
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
 const { checkCore } = await import('./check-core.mjs');

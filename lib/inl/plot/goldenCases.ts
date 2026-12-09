@@ -19,9 +19,9 @@ import type { LineResult, LinearityTable } from '../linearityTypes';
 import { defaultSelection, selectionMask } from '../selection';
 import { detectSteps } from '../steps';
 import { ownerPairSpec, synthPair, synthView } from '../synth';
-import { adcChartData, adcList } from '../chart/adc';
+import { adcChartData, adcList, type AdcChartInput } from '../chart/adc';
 import { allanData, allanList, bitsData, bitsList, carryMarks, polyOverlays } from '../chart/arch';
-import { resultsList, resultsSeries, type ResultsKind } from '../chart/results';
+import { resultsList, resultsSeries, type ResultsInput, type ResultsKind } from '../chart/results';
 import { LIGHT_THEME } from '../chart/theme';
 import type { ChartStyle, ChartView } from './frame';
 import { goldenCasesB } from './goldenCasesB';
@@ -39,6 +39,8 @@ export interface GoldenCase {
   /** The chart kind (`transfer`, `inl`, `dnl`, `hist`, `adc-hist`, `adc-trans`, `bits`, `allan`, …). */
   kind: string;
   build(frame?: { view?: ChartView; style?: ChartStyle; ownLegend?: boolean }): GoldenChart;
+  /** P6a: the builder's input with the frame (the results and ADC cases), for the Python spec builders. */
+  input?(frame?: { view?: ChartView; style?: ChartStyle }): { family: 'results'; input: ResultsInput } | { family: 'adc'; input: AdcChartInput };
 }
 
 /** A 3-bit DAC measured at codes 0…7 without `missing`, 1 mV per code, the mid-scale step 0.2 LSB short (results.test.ts). */
@@ -96,10 +98,13 @@ export function goldenCases(): GoldenCase[] {
   const ov = polyOverlays(O.arch.poly, [2, 3], (n, e) => `${n}: ${(e * 100).toFixed(1)} %`);
   const none = { half: false, one: false };
   const all = { half: true, one: true, inlLimit: 0.3, dnlLimit: 0.25 };
+  const resIn = (kind: ResultsKind, s: typeof so, extra: Record<string, unknown>, w: number, h: number, f?: object): ResultsInput =>
+    ({ width: w, height: h, kind, series: s, theme: LIGHT_THEME, colour: BLUE, guides: none, pick: null, hover: null, words: RW, ...extra, ...(f ?? {}) }) as ResultsInput;
   const res = (name: string, kind: ResultsKind, s: typeof so, extra: Record<string, unknown>, w = 640, h = 320): GoldenCase => ({
     name: `${kind}-${name}`,
     kind,
-    build: (f) => resultsList({ width: w, height: h, kind, series: s, theme: LIGHT_THEME, colour: BLUE, guides: none, pick: null, hover: null, words: RW, ...extra, ...(f ?? {}) }),
+    build: (f) => resultsList(resIn(kind, s, extra, w, h, f)),
+    input: (f) => ({ family: 'results', input: resIn(kind, s, extra, w, h, f) }),
   });
   const t8 = adcLevels({ bits: 8, seed: 11, dnlSigma: 0.08, bowLsb: 0.6, missing: [77] });
   const sine = analyseHistogram(sineCodes(t8, { n: 200_000, amplitudeLsb: 130, centreLsb: 127.8, seed: 12 }), null, { ...DEFAULT_ADC_SETTINGS });
@@ -108,10 +113,13 @@ export function goldenCases(): GoldenCase[] {
   const dSine = adcChartData(sine, 'terminal', 1.96);
   const dSineBest = adcChartData(sine, 'best-fit', 1);
   const dRamp = adcChartData(ramp, 'terminal', 1.96);
+  const adcIn = (kind: 'hist' | 'trans', data: typeof dSine, pick: number | null, hover: number | null, w: number, h: number, f?: object): AdcChartInput =>
+    ({ width: w, height: h, kind, data, theme: LIGHT_THEME, colour: BLUE, words: AW, pick, hover, ...(f ?? {}) });
   const adc = (name: string, kind: 'hist' | 'trans', data: typeof dSine, pick: number | null, hover: number | null, w = 900, h = 360): GoldenCase => ({
     name: `adc-${kind}-${name}`,
     kind: `adc-${kind}`,
-    build: (f) => adcList({ width: w, height: h, kind, data, theme: LIGHT_THEME, colour: BLUE, words: AW, pick, hover, ...(f ?? {}) }),
+    build: (f) => adcList(adcIn(kind, data, pick, hover, w, h, f)),
+    input: (f) => ({ family: 'adc', input: adcIn(kind, data, pick, hover, w, h, f) }),
   });
   const bErr = bitsData(O.bw, 'error', '95', BN)!;
   const bChg = bitsData(O.bw, 'change', 'u', BN)!;

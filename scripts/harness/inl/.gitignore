@@ -4,3 +4,4 @@ out/
 .build-bench/
 .build-sweep/
 .build-golden/
+.build-py/
