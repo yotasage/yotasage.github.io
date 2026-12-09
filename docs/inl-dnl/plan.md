@@ -54,6 +54,10 @@ faster to a right answer and shows more:
 | R20 | Zoom by dragging on the chart, as the plotter does (owner, 2026-12-09) | P4 (D51) |
 | R21 | A trace inspector as the plotter has: a trace's properties opened from the left panel, with a freely chosen colour and its other looks, not a click that steps to the next colour (owner, 2026-12-09) | P5a, P5b (D52, D53) |
 | R22 | Export every chart as a figure, the Python code that draws it, and presets for publications (owner, 2026-12-09) | P6a–P6c (D54, D55) |
+| R23 | A trace or log opens in the inspector by a click on its row (the box with its colour square), not by the colour square (owner, 2026-12-10, after testing phase 7) | Phase 8 (milestones-5.md) |
+| R24 | "Figure for publication…" is far from what the owner wanted; to be taken up again later, after the owner says what they want (owner, 2026-12-10). Until then the dialog stays as built in P6c-2 | Waits for the owner |
+| R25 | The chart toolbar's buttons (from Select to the chart's export) stay in one place for every chart kind, instead of left on some and right on others (owner, 2026-12-10) | Phase 8 |
+| R26 | The left side panel with the plotter's trace and data views (with a clear way to remove a trace or log) and the inspector in the right side panel, as the plotter has them, so every studio tool keeps the same things in the same place: "the INL/DNL tool is basically a plotter, but specialized. The same goes for the FFT tool" (owner, 2026-12-10) | Phase 8, with the FFT plan |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -149,6 +153,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | P6c-1 | Room under B-JS for the dialog: looks' drawing and the Export menu's items loaded on first use (page, D56) | Done 2026-12-09: [notes-P6c-1.md](notes-P6c-1.md) |
 | P6c-2 | The export dialog "Figure for publication…" with the plotter's preset fields, preview, PNG/SVG/PDF/Python/ZIP and Copy Python (page, D54) | Done 2026-12-09: [notes-P6c-2.md](notes-P6c-2.md) |
 | P7 | Checks: the whole `npm run ui`, area `shots` with the new parts, `contrast`, B-JS, `npm run verify`, docs and the state of phase 7 | Done 2026-12-09: the leader rule flipped (dashed in place, solid dragged; also in the Python figure), the dialog's subtitle in the chart's words, `npm run ui` 1501 PASS, B-JS 116.6 kB, shots sheets 11–19 looked at ([notes-P7.md](notes-P7.md)) |
+| W0 | Phase 8 research (R23, R25, R26; with the FFT plan): the plotter's left trace and data views and right inspector against this tool's Logs, Inspector and Results rail; the chart toolbar in one place; a row's click opens the inspector; a log removed; the steps W1… in milestones-5.md and decisions D57 on | Planned |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
