@@ -55,6 +55,45 @@ export function compileDevices() {
   };
 }
 
+export const SERIAL_DIR = join(ROOT, 'lib', 'serial');
+
+/** Compiles lib/serial (the S2 engine and its tests, with the devices they use) into a temporary folder as CommonJS,
+ * keeping the folder layout (devices in devices/). Returns the folder, the engine's compiled test files and cleanup. */
+export function compileSerial() {
+  const outDir = mkdtempSync(join(tmpdir(), 'serial-engine-'));
+  const ts = (dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
+  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR)];
+  const tsconfig = {
+    compilerOptions: {
+      lib: ['dom', 'dom.iterable', 'ES2022'],
+      target: 'ES2022',
+      module: 'node16',
+      moduleResolution: 'node16',
+      esModuleInterop: true,
+      isolatedModules: true,
+      skipLibCheck: true,
+      strict: true,
+      noEmit: false,
+      outDir,
+      rootDir: SERIAL_DIR,
+      typeRoots: [join(ROOT, 'node_modules', '@types')],
+      types: ['node'],
+    },
+    files,
+  };
+  const cfg = join(outDir, 'tsconfig.json');
+  writeFileSync(cfg, JSON.stringify(tsconfig));
+  const tsc = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+  const r = spawnSync(process.execPath, [tsc, '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
+  writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
+  return {
+    outDir,
+    tests: readdirSync(outDir).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, f)),
+    cleanup: () => rmSync(outDir, { recursive: true, force: true }),
+  };
+}
+
 /** One classic script that defines `globalThis.__serialDevices` (the exports of index.ts) from the compiled modules. */
 export function bundleDevices(compiled) {
   const parts = ['(function () {', '"use strict";', 'const defs = Object.create(null);', 'const cache = Object.create(null);'];

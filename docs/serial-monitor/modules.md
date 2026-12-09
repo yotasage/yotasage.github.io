@@ -52,13 +52,45 @@ a seed gives the same bytes on every engine (CI's Node 22 and the workstation's 
   [devices.test.ts](../../lib/serial/devices/devices.test.ts) (each other device, the index's presets against real
   output, determinism of all seven).
 
+## lib/serial/ — the engine: bytes to lines, the line store, find (S2)
+
+Framework-free; S4 runs it in the dedicated worker. The API, memory layout and measured numbers are in
+[notes-S2.md](notes-S2.md).
+
+- [decode.ts](../../lib/serial/decode.ts) (6 kB): `ByteDecoder` (UTF-8 by the WHATWG rules, Latin-1, ASCII; `step(b)` →
+  code point, `MORE`, `BAD`, `BAD_REPLAY` with the bad subpart in `bytes[0..count)`; `flush`, `reset`),
+  `writeByteMark` (`⟨E2 82⟩`), `writeControlMark` (`␀`…`␟`, `␡`, `⟨1B⟩`, C1 as `⟨C2 85⟩`), `bytesOfMarkedText`, `MAX_MARK`.
+- [ansi.ts](../../lib/serial/ansi.ts) (12.5 kB): attribute bits (`BOLD` … `STRIKE`, `MARK`), colour values (`TRUE_COLOUR`,
+  `paletteIndex`, `xterm256`), `StyleTable` (`intern`, `marked`, arrays `fg`/`bg`/`attrs`, D38), `Pen` (SGR `apply`
+  with `;` and `:` forms), `EscParser` (CSI, two-character escapes, OSC/DCS/SOS/PM/APC; `step` → `ESC_*`; `dropped`).
+- [lines.ts](../../lib/serial/lines.ts) (17 kB): `LineSplitter` (`push(bytes, t)`, `idle(now)`, `pauseDue()`, `flush()`,
+  `partial()`, `setOptions`, `markGap`, `markError`, `detected`, counters `bytes`, `marks`, `badBytes`, `clears`,
+  `dropped`), `LineOptions` and `DEFAULT_LINE_OPTIONS`, `LineEndMode`, `PartialLine`, `MAX_LINE` (D15, D36).
+- [store.ts](../../lib/serial/store.ts) (14.5 kB): `LineStore` (`appendCodes`, `appendText`, `text`, `textRange`, `time`,
+  `endTime`, `flags`, `setFlags`, `findFlag`, `runs`, `deviceTime`, `setDeviceTime`, `oldestTime`, `setLimits`,
+  `clear`, `blockOf`, `memory`; `first`, `end`, `bytes`), `Block`, line flags (`BOOKMARK`, `GAP`, `MARKS`, `PAUSED`,
+  `CUT`, `CLEAR`, `SENT`, `NOTE`, `WIDE`, `ERROR`), `BLOCK_LINES`, `DEFAULT_LIMITS` (D8, D31, D35).
+- [find.ts](../../lib/serial/find.ts) (13 kB): `compileQuery` → `Matcher`, `matchesLine`, `escapeRegExp`, `LineList`,
+  `scanLines`, `findNearest`, `Search` (`step`, `nearest`, `matches`), `FilterView` (`step`, `visible`, `hidden`),
+  `runSliced`, `Progress` (D37, B-FIND).
+- Tests (`npm test` and the harness's `npm run check`, one row per module): [decode.test.ts](../../lib/serial/decode.test.ts)
+  (against TextDecoder on random bytes, the WHATWG cases, every byte kept), [ansi.test.ts](../../lib/serial/ansi.test.ts)
+  (colours, attributes, resets, styles across lines and chunks, clear codes, dropped sequences, the style cap),
+  [lines.test.ts](../../lib/serial/lines.test.ts) (every line end, every chunk cut, the Pico's 4 chunks, times, pause,
+  overwrite, marks, cuts, the lab board's 10 minutes and the fire hose), [store.test.ts](../../lib/serial/store.test.ts)
+  (1 M lines against the limits, a random model), [find.test.ts](../../lib/serial/find.test.ts) (24 queries, growing
+  searches, nearest, filters and slices against a line-by-line scan).
+
 ## scripts/harness/serial/ — checks (S1)
 
-- [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`.
+- [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`, `npm run bench`.
 - [check.mjs](../../scripts/harness/serial/check.mjs): compiles the devices and their tests, runs the tests with
-  `node --test` (one row per device), bundles the devices, serves `page/` on 127.0.0.1:3050, runs the page and worker
+  `node --test` (one row per device), the engine's tests (one row per module) and bench-lines.mjs (its rows), bundles the devices, serves `page/` on 127.0.0.1:3050, runs the page and worker
   scenarios in headless Edge, prints one line per row; exit 1 on a FAIL.
-- [lib.mjs](../../scripts/harness/serial/lib.mjs): `compileDevices()` (the worktree's `tsc` into a temp folder,
+- [bench-lines.mjs](../../scripts/harness/serial/bench-lines.mjs) (S2): ingest rate of three streams at 64, 255 and
+  4096 B chunks, B-MEM's worker share for 1 M lines of 80 characters (with `--expose-gc`), B-FIND for five queries and
+  a filter; prints rows and `BENCH <json>`.
+- [lib.mjs](../../scripts/harness/serial/lib.mjs): `compileSerial()` (lib/serial and its devices, S2), `compileDevices()` (the worktree's `tsc` into a temp folder,
   CommonJS), `bundleDevices(compiled)` (one classic script defining `globalThis.__serialDevices`), `devicesBundle()`,
   `fakeSerialScript(bundle, config)`, **`installFakeSerial(context, { ports, workerGlob, marker, bundle })`** (init
   script for pages; `context.route` on `workerGlob`, default `**/_next/static/**/*.js`, prefixing the response that

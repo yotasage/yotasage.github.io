@@ -1,18 +1,19 @@
-// npm run check: the serial monitor's S1 checks. (1) The device unit tests (lib/serial/devices/*.test.ts, also run by
-// the site's npm test) compiled here and run with node:test, one row per device; (2) the fake Web Serial in a plain
-// Edge page served on 127.0.0.1:3050 and in that page's dedicated worker: open, read, write, signals, errors, unplug
-// and replug. Prints one line per row (row, PASS/FAIL, detail); exit 1 on any FAIL.
+// npm run check: the serial monitor's checks. (1) The device unit tests (lib/serial/devices/*.test.ts, also run by
+// the site's npm test) compiled here and run with node:test, one row per device; (2) the S2 engine's unit tests
+// (lib/serial/*.test.ts: decode, ansi, lines, store, find), one row per module, and its bench in Node (bench-lines.mjs:
+// ingest rate, B-MEM's worker share for 1 M lines, B-FIND); (3) the fake Web Serial in a plain Edge page served on
+// 127.0.0.1:3050 and in that page's dedicated worker: open, read, write, signals, errors, unplug and replug. Prints one
+// line per row (row, PASS/FAIL, detail); exit 1 on any FAIL.
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { bundleDevices, compileDevices, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit } from './lib.mjs';
+import {
+  bundleDevices, compileDevices, compileSerial, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
+} from './lib.mjs';
 
-const t0 = performance.now();
-const compiled = compileDevices();
-let bundle;
-try {
-  // --- 1. the devices against their known answers, under the virtual clock ---------------------------------------
-  const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...compiled.tests], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 });
+/** Runs compiled node:test files and records one row per test-name prefix ("lines: …" → lines). */
+function testRows(group, files, order) {
+  const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 });
   const tests = [];
   for (const line of (run.stdout ?? '').split('\n')) {
     const m = /^\s*(not ok|ok) \d+ - (.+?)(?:\s+#\s.*)?$/.exec(line);
@@ -24,19 +25,40 @@ try {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(t);
   }
-  const ORDER = ['contract', 'lab-board', 'weather-station', 'gps-receiver', 'booting-gadget', 'command-console', 'flaky-sensor', 'fire-hose', 'index', 'determinism'];
-  const rank = (k) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);
+  const rank = (k) => (order.includes(k) ? order.indexOf(k) : order.length);
   for (const [key, list] of [...groups].sort((x, y) => rank(x[0]) - rank(y[0]))) {
     const failed = list.filter((t) => !t.ok);
-    record('devices', key, failed.length === 0, failed.length === 0 ? `${list.length} test${list.length === 1 ? '' : 's'}` : `failed: ${failed.map((t) => t.name).join(' | ')}`);
+    record(group, key, failed.length === 0, failed.length === 0 ? `${list.length} test${list.length === 1 ? '' : 's'}` : `failed: ${failed.map((t) => t.name).join(' | ')}`);
   }
-  record('devices', 'all tests ran', run.status === 0 && tests.length > 0, `${tests.length} tests, node --test exit ${run.status}${run.status ? `: ${(run.stderr || run.stdout).slice(-300)}` : ''}`);
+  record(group, 'all tests ran', run.status === 0 && tests.length > 0, `${tests.length} tests, node --test exit ${run.status}${run.status ? `: ${(run.stderr || run.stdout).slice(-300)}` : ''}`);
+}
+
+const t0 = performance.now();
+const compiled = compileDevices();
+let bundle;
+try {
+  // --- 1. the devices against their known answers, under the virtual clock ---------------------------------------
+  testRows('devices', compiled.tests, ['contract', 'lab-board', 'weather-station', 'gps-receiver', 'booting-gadget', 'command-console', 'flaky-sensor', 'fire-hose', 'index', 'determinism']);
   bundle = bundleDevices(compiled);
 } finally {
   compiled.cleanup();
 }
 
-// --- 2. the fake Web Serial in a page and its dedicated worker ---------------------------------------------------
+// --- 2. the S2 engine: unit tests and the bench ----------------------------------------------------------------------
+{
+  const engine = compileSerial();
+  try {
+    testRows('engine', engine.tests, ['decode', 'ansi', 'lines', 'store', 'find']);
+    const bench = spawnSync(process.execPath, ['--expose-gc', join(HERE, 'bench-lines.mjs'), engine.outDir], { cwd: HERE, encoding: 'utf8', timeout: 300_000 });
+    const line = (bench.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
+    if (!line) record('bench', 'bench-lines.mjs', false, `exit ${bench.status}: ${(bench.stderr || bench.stdout || '').slice(-400)}`);
+    else for (const r of JSON.parse(line.slice(6))) record('bench', r.row, r.ok, r.detail);
+  } finally {
+    engine.cleanup();
+  }
+}
+
+// --- 3. the fake Web Serial in a page and its dedicated worker ---------------------------------------------------
 const server = await serve(join(HERE, 'page'), PORT);
 let browser = null;
 try {
