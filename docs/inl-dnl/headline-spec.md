@@ -1,5 +1,8 @@
 # INL & DNL analyser: the headline strip (phase 6, spec as relayed)
 
+**Working spec**: [notes-H0.md](notes-H0.md) (the tiles, presets, config, layout and differences from the FFT, step H0) and
+[milestones-3.md](milestones-3.md) (steps H1–H3), with D40–D46 in [decisions.md](decisions.md). This file keeps the request as relayed.
+
 Relayed 2026-12-09 by the FFT plan's coordinator (session `yotasage-github-io-49`, branch `fft`): the owner decided a
 configurable headline strip of large figures for the FFT tool and wants the INL & DNL analyser to work the same way.
 The FFT side is step U4d, with its decision row in `docs/fft/decisions.md` on `fft`. Each branch builds the strip to

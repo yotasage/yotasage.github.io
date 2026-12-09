@@ -4,7 +4,7 @@ Every step: one agent (or a research/code/check split), one commit on `inl-dnl`,
 updated, the plan's status row set, `npm run verify` and the tool's harness passing. "Done when" is the bar; do not
 chase more than it asks.
 
-Parts: this file (L0–L15, R1) and [milestones-2.md](milestones-2.md) (phase 5, V0–V6).
+Parts: this file (L0–L15, R1), [milestones-2.md](milestones-2.md) (phase 5, V0–V6) and [milestones-3.md](milestones-3.md) (phase 6, H0–H3).
 
 ## L0 Research
 

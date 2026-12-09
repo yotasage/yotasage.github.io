@@ -1,6 +1,6 @@
 # INL & DNL analyser: milestones, part 2 (phase 5)
 
-Part 2 of [milestones.md](milestones.md) (L0–L15 and R1 are there; the rules for every step at its top hold here too).
+Part 2 of [milestones.md](milestones.md) (L0–L15 and R1 are there; the rules for every step at its top hold here too). Phase 6 is in [milestones-3.md](milestones-3.md).
 
 ## Phase 5: studio rework (owner's test, 2026-12-08)
 
