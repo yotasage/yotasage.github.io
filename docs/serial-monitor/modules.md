@@ -81,6 +81,16 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
   (1 M lines against the limits, a random model), [find.test.ts](../../lib/serial/find.test.ts) (24 queries, growing
   searches, nearest, filters and slices against a line-by-line scan).
 
+## lib/serial/view/ — the terminal view's logic (S2b)
+
+- [view/source.ts](../../lib/serial/view/source.ts) (2 kB): `RowSource`, the read-only subset of `LineStore` the view reads (D70).
+- [view/window.ts](../../lib/serial/view/window.ts) (11 kB): `ViewWindow` (capped spacer, follow, drop, wheel, `frame()`), `SPACER_CAP`, `FramePacer` (D71–D73).
+- [view/select.ts](../../lib/serial/view/select.ts) (15 kB): `Selection`, `LINE_END`, `wordAt`, `wordEdge`, `graphemeEdge`, `snap`, `cellWidth`, `cellOf`, `colAtCell` (D75).
+- [view/copy.ts](../../lib/serial/view/copy.ts) (13 kB): `copyRange`, `markEscapes`, `TextSave`, `saveHeader`, `SAVE_WORDS` (D76, D28).
+- [view/rows.ts](../../lib/serial/view/rows.ts) (10 kB): `buildRow(s)`, `RowModel`, `newRow`, `StyleKeys`, `styleKey`, `ROW_*` (D77, D78).
+- [view/time.ts](../../lib/serial/view/time.ts) (5 kB): `TimeFormatter`, `TimeStyle`, `civil` (D74).
+- Tests: `lib/serial/view/{window,select,copy,rows}.test.ts`.
+
 ## lib/serial/logger/ — loggers (S3a) and storage (S3b)
 
 Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API and what S3b/S4/S5c need:

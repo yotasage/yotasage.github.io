@@ -111,8 +111,8 @@ answer`, so its lines carry no temperature.
   known stream), the harness and measured budgets.
 - **Do not stop at checkpoints** (owner, 2026-12-04): small questions are decided with the recommended option,
   recorded in decisions.md and raised in the progress message.
-- **Steps by agents** per [docs/agent-workflow.md](../agent-workflow.md): one agent at a time, under about 200k tokens
-  of context, engine and page split, a watchdog while agents run.
+- **Steps by agents** per [docs/agent-workflow.md](../agent-workflow.md): under about 200k tokens of context, engine and page split, a watchdog while agents run. **Up to 3 agents at once**
+  (owner, 2026-12-09) where steps do not depend on each other, by the rules for parallel agents in agent-workflow.md.
 
 ## Phases and status
 
@@ -125,6 +125,7 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S0 | Research: Web Serial in Edge, Chrome and Firefox; file durability; background tabs; timestamps; the survey of other monitors; code to reuse; how the harness drives a port | **Done** 2026-12-09 ([research.md](research.md)) |
 | S1 | Device contract (async waiting calls), the built-in simulated devices, the fake Web Serial for page and worker, the harness skeleton | **Done** 2026-12-09 ([notes-S1.md](notes-S1.md)) |
 | S2 | Engine: bytes to lines (decoding, line ends, ANSI colours, `\r` overwrite, timestamps), the line store, search and filters | **Done** 2026-12-09 ([notes-S2.md](notes-S2.md)) |
+| S2b | Engine: the terminal view's logic (window and capped spacer, follow, frame pacer, selection, copy and save, row model, find highlights) | **Done** 2026-12-09 ([notes-S2b.md](notes-S2b.md)) |
 | S3a | Engine: loggers (rules, captures, formats, throttling, start/stop, rotation, "Log this value") | **Done** 2026-12-09 ([notes-S3a.md](notes-S3a.md)) |
 | S3b | Engine: storage (browser journal, disk copy, recovery, Firefox downloads) | **Done** 2026-12-09 ([notes-S3b.md](notes-S3b.md)) |
 | S4a | The port layer: settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, device names | **Done** 2026-12-09 ([notes-S4a.md](notes-S4a.md)) |

@@ -5,7 +5,7 @@ module map (`modules.md`, started in S1) updated, the plan's status row set, `np
 passing. "Done when" is the bar; do not chase more than it asks. Engine steps (S1–S4) are checked by unit tests and
 the harness's engine checks alone: no dev server, no screenshots.
 
-Order of phase 1: S0, S1, S2, S3a, S3b, S4, S5a, S5b, S5c, **S5e**, S5d, S6. S5e was split out of S5c in S0 (2026-12-09)
+Order of phase 1: S0, S1, S2, S2b, S3a, S3b, S4a, S4b, S5a, S5b, S5c, **S5e**, S5d, S6. S5e was split out of S5c in S0 (2026-12-09)
 and runs before S5d; it keeps its name so the research notes' references to S5d stay right.
 
 ## Phase 1
