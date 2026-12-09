@@ -4,7 +4,9 @@ Relayed 2026-12-09 by the FFT plan's coordinator (session `yotasage-github-io-49
 configurable headline strip of large figures for the FFT tool and wants the INL & DNL analyser to work the same way.
 The FFT side is step U4d, with its decision row in `docs/fft/decisions.md` on `fft`. Each branch builds the strip to
 the same spec under its own paths; one shared component replaces both after both merges (a backlog item from fft's
-range, id to come). Phase 6 starts after phase 5's V6b. **The owner confirmed it on 2026-12-09: "yes, go ahead
+range: **BL309**, in `docs/backlog/fft.md` on `fft`). The FFT's spec is D38 in `docs/fft/decisions.md` and steps
+U4d-1/U4d-2 in `docs/fft/milestones.md`, at fft commit `9bcfa9c1` (`git -C E:/repos/yotasage-fft show
+9bcfa9c1:docs/fft/decisions.md`); H0 compares the two line by line (docs only, never code). Phase 6 starts after phase 5's V6b. **The owner confirmed it on 2026-12-09: "yes, go ahead
 with phase 6 after V6b".**
 
 ## The owner's decision (as relayed; mirrored here)
