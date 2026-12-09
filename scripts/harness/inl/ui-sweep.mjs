@@ -4,6 +4,7 @@
 // the drawn A − B at a zoom that draws points equals the core's pair:diff (the core compiled here and run in Node on
 // the same files); its run bands and visits are P's; a range dragged on A − B gives the same selection as on A; a
 // stretch left out on A − B leaves out both logs; the tip; the common mode; unpaired, the Sweep tab as before.
+// V6a: the pair's traces are shown and hidden in Traces ▾ (the strip) and the legend, one state: no row of its own.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -51,6 +52,27 @@ async function waitTraces(page, traces, ms = 30000) {
   }
 }
 
+const PAIR_IDS = ['diff', 'p', 'n', 'cm'];
+/** V6a: Traces ▾'s check boxes of the pair's traces (`id:1` shown, `id:0` hidden), opening it if closed. */
+async function pairBoxes(page) {
+  if (!(await page.locator('[data-testid=inl-chart-traces-pop]').count())) await page.click('[data-testid=inl-chart-traces]');
+  const got = await page.evaluate((ids) => ids.map((k) => document.querySelector(`input[type=checkbox][data-testid="inl-trace-${k}"]`)).map((c, i) => (c ? `${ids[i]}:${c.checked ? 1 : 0}` : '')).filter(Boolean).join(','), PAIR_IDS);
+  await page.keyboard.press('Escape');
+  return got;
+}
+/** V6a: a pair's trace shown or hidden from Traces ▾ (closed again after). */
+async function toggleTrace(page, k) {
+  if (!(await page.locator('[data-testid=inl-chart-traces-pop]').count())) await page.click('[data-testid=inl-chart-traces]');
+  await page.click(`[data-testid="inl-trace-${k}"]`);
+  if (await page.locator('[data-testid=inl-chart-traces-pop]').count()) await page.keyboard.press('Escape');
+}
+/** V6a: the Sweep legend's rows as `id:hidden` for the pair's traces. */
+const legendPair = (page) =>
+  page.evaluate((ids) => {
+    const L = JSON.parse(document.querySelector('[data-testid=inl-overview] [data-legend]')?.dataset.legend || 'null');
+    return L ? L.rows.filter((r) => ids.includes(r.id)).map((r) => `${r.id}:${r.hidden ? 0 : 1}`).join(',') : '';
+  }, PAIR_IDS);
+
 /** Waits until the readings used differ from `prev` (an edit has been analysed). */
 async function changed(page, prev, ms = 20000) {
   const before = JSON.stringify(prev);
@@ -97,14 +119,17 @@ export async function areaSweep(browser, base, flags, h) {
   const tab = await page.evaluate(() => ({ sweep: document.querySelector('[data-testid=inl-chart-tab-sweep]')?.getAttribute('aria-selected'), off: document.querySelector('[data-testid=inl-sweep]')?.hasAttribute('data-off') }));
   ok(tab.sweep === 'true' && tab.off === false, `${label}: accepting the pair shows the Sweep tab (D30)`, JSON.stringify(tab));
   const d0 = await waitTraces(page, 'diff');
-  const listed = await page.evaluate(() => [...document.querySelectorAll('[data-testid^=inl-ov-trace-]')].map((c) => `${c.dataset.testid.slice(13)}:${c.checked ? 1 : 0}`).join(','));
-  ok(d0 !== null && listed === 'diff:1,p:0,n:0,cm:0', `${label}: A − B is the one lane; P, N and the common mode listed, hidden`, `${d0 ? `bands ${d0.bands}, runs ${d0.runs}` : 'timed out'}; ${listed} (before accepting: ${before})`);
+  const listed = await pairBoxes(page);
+  const inLegend = await legendPair(page);
+  const row = await page.locator('[data-testid=inl-ov-traces]').count();
+  ok(d0 !== null && listed === 'diff:1,p:0,n:0,cm:0' && inLegend === listed && row === 0,
+    `${label}: A − B is the one lane; P, N and the common mode listed hidden in Traces ▾ and the legend alike, with no row of their own`, `${d0 ? `bands ${d0.bands}, runs ${d0.runs}` : 'timed out'}; Traces ▾ ${listed}; legend ${inLegend}; row ${row} (before accepting: ${before})`);
   if (!d0) return void (await o.context.close());
   const names = Object.keys(await used(page));
   const [pName] = names;
 
   // P's run bands and visits on A − B: the same as on P's own lane.
-  await page.click('[data-testid=inl-ov-trace-p]');
+  await toggleTrace(page, 'p');
   await waitTraces(page, 'diff,p');
   const same = await page.evaluate(() => {
     const [d, p] = window.__inlOverview.lanes;
@@ -135,7 +160,7 @@ export async function areaSweep(browser, base, flags, h) {
   ok(names.every((n) => u2[n].excluded > 0 && u2[n].kept < u1[n].kept), `${label}: Shift+drag on A − B leaves the stretch out of both logs`, names.map((n) => `${n} ${u2[n].excluded} left out`).join(', '));
   await page.keyboard.press('Control+z');
   await changed(page, u2);
-  await page.click('[data-testid=inl-ov-trace-p]');
+  await toggleTrace(page, 'p');
   await waitTraces(page, 'diff');
 
   // The tip on A − B: its name, the time, the value, P's visit and code.
@@ -189,22 +214,35 @@ export async function areaSweep(browser, base, flags, h) {
     }
     ok(drawn.kind === 'points' && drawn.id === S.pairLaneId('diff', a, b) && drawn.t.length > 10 && agree === drawn.t.length && finite > 0, `${label}: the drawn A − B equals the core's pair:diff reading for reading`, `${agree} of ${drawn.t.length} readings (${finite} finite) at ${drawn.kind}${bad.length ? `; ${bad.join('; ')}` : ''}`);
   } else ok(drawn.kind === 'points' && drawn.t.length > 10, `${label}: A − B drawn reading by reading when zoomed`, `${drawn.t.length} readings`);
-  await page.click('[data-testid=inl-ov-fit]');
+  await page.click('[data-testid=inl-fit]');
 
-  // The common mode, then every trace; the last one cannot be hidden.
-  await page.click('[data-testid=inl-ov-trace-cm]');
+  // The common mode, then every trace; with every one hidden, A − B keeps its (empty) lane.
+  await toggleTrace(page, 'cm');
   const cm = await waitTraces(page, 'diff,cm');
   const cmRange = await page.evaluate(() => { const l = window.__inlOverview.lanes[1]; return [l.lo, l.hi]; });
   ok(cm !== null && cmRange.every((x) => x === x), `${label}: the common mode as a lane of its own`, `${cmRange.map((x) => x.toFixed(4)).join(' … ')} V`);
-  for (const k of ['p', 'n']) await page.click(`[data-testid=inl-ov-trace-${k}]`);
+  for (const k of ['p', 'n']) await toggleTrace(page, k);
   ok((await waitTraces(page, 'diff,p,n,cm')) !== null, `${label}: A − B, P, N and the common mode shown together`);
+  // One state: a click on N's name in the legend hides its lane, and Traces ▾ agrees; undo brings it back.
+  const nRow = await page.evaluate(() => JSON.parse(document.querySelector('[data-testid=inl-overview] [data-legend]').dataset.legend).rows.find((r) => r.id === 'n'));
+  const nBox = await page.locator('[data-testid=inl-overview] [data-legend]').boundingBox();
+  await page.mouse.click(nBox.x + nRow.name.x + 6, nBox.y + nRow.name.y + nRow.name.h / 2);
+  const noN = await waitTraces(page, 'diff,p,cm');
+  const boxesNoN = await pairBoxes(page);
+  await page.keyboard.press('Control+z');
+  const backN = await waitTraces(page, 'diff,p,n,cm');
+  ok(noN !== null && boxesNoN === 'diff:1,p:1,n:0,cm:1' && backN !== null, `${label}: N hidden from the legend leaves its lane and is unticked in Traces ▾; undo shows it again`, boxesNoN);
   if (flags.shots) await page.screenshot({ path: join(OUT, 'ui-sweep-owner.png'), clip: { x: 0, y: 0, width: 1000, height: 900 } });
-  for (const k of ['p', 'n', 'cm', 'diff']) await page.click(`[data-testid=inl-ov-trace-${k}]`);
-  ok((await waitTraces(page, 'diff')) !== null && (await page.isChecked('[data-testid=inl-ov-trace-diff]')), `${label}: the last trace shown stays`);
+  for (const k of ['p', 'n', 'cm', 'diff']) await toggleTrace(page, k);
+  const none = await waitTraces(page, 'diff');
+  const noneBoxes = await pairBoxes(page);
+  ok(none !== null && noneBoxes === 'diff:0,p:0,n:0,cm:0' && (await legendPair(page)) === noneBoxes, `${label}: every trace hidden: A − B keeps its lane, empty, and each is listed hidden`, noneBoxes);
+  await toggleTrace(page, 'diff');
 
   // Unpaired: the Sweep tab as before, a lane per log.
   await page.click('[data-testid=inl-pair-unpair]');
-  ok((await waitTraces(page, 'log,log')) !== null && (await page.locator('[data-testid=inl-ov-traces]').count()) === 0, `${label}: without a pair, a lane per log and no traces list`);
+  const unpaired = (await waitTraces(page, 'log,log')) !== null ? await pairBoxes(page) : null;
+  ok(unpaired === '', `${label}: without a pair, a lane per log and none of the pair's traces in Traces ▾`, String(unpaired));
   ok(o.rec.errors.length === 0, `${label}: no page error`, o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 }

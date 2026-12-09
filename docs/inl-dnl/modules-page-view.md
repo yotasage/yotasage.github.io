@@ -36,7 +36,8 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   Overview.tsx (the Sweep, `SWEEP_KEY` = `sweep:lanes`) calls `usePlotInput` on its canvas box with `axes ['x']`,
   subscribes to the store itself (no React render per frame): the view's `time` x is the span it draws (clamped as
   before, `applyView`), each lane's y its own panel's (`laneView` strips `time` and passes the rest to `overviewChart`);
-  its own pan mode, minimap, zoom buttons and a warning's focus write the store through `setView`; other logs forget
+  its own pan mode, minimap and a warning's focus write the store through `setView` (V6a: its +, − and Show all
+  buttons are gone: the strip's Fit, the Zoom box and the keys); other logs forget
   the key (fitted, no history). Its old wheel handler is gone.
 
 ## The looks (V4b-2)
@@ -53,7 +54,9 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   for Traces ▾; `traceNames(t)` (the EN/NB `inl.trace.*` words for `band`, `bars`, `half`, `one`, `limit`, `carry`,
   `largest`, `visits`, words in lib/ui/i18n/inlLooks.ts); `sessionPlots(edit)` (the session file's `plots`: the views
   shown now and the edit's looks and notes); `legendMeasure(theme)` (the legend font's widths on a canvas of its own)
-  and `reportLegend` (the report's charts: the looks chosen, the legend in its automatic place).
+  and `reportLegend` (the report's charts: the looks chosen, the legend in its automatic place). V6a: `DEFAULT_HIDDEN`
+  (the Sweep's `p`, `n`, `cm`: hidden until shown, kept as `shown`), `traceHidden(kind, id)`, `styleFor` marks them
+  hidden; `legendMore()` (the "+ n more" words, `inl.looks.more`, set with `traceNames`).
 - [useChartLegend.tsx](../../components/Inl/useChartLegend.tsx) (V4b-2): `useChartLegend({ key, kind, wrap, redraw? })`
   → `style` and `names` for the builder, `place` (the live drag's or the kept one), `draw(c, items, theme)` (the legend's
   items after the chart's list; publishes the traces and writes `data-legend` on the box: box, corner, rows with id,
@@ -61,6 +64,8 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   `skip(px, py)` (given to the view hook), `popover` (rendered by the chart beside its box: `inl-legend-pop` with the
   picker `inl-legend-colour`, fixed over the entry, outside the box's `role=img`; closing it commits, scrolling or
   resizing closes it). Its own capture listeners on the box take a press on the legend before the chart's handlers.
+  V6a: a press on "+ n more" (BL430) opens Traces ▾; `readout` (the ref every chart's hover readout takes) moves the
+  readout under the legend after each render where they would overlap (`data-avoid` on it); `data-legend` gains `more`.
 - [TracesMenu.tsx](../../components/Inl/TracesMenu.tsx) (V4b-2): Traces ▾ (`inl-chart-traces`, a layers icon named by its
   label, so the one-row strip still fits at 1280 px; the view buttons are 22 px wide since V5b (24 before), `.viewTools` has no gap and `.chartBar`'s gap is 4 px since V5b; wrapper
   `inl-chart-traces-wrap` with `data-kind`, `data-count`), rendered at the end of `ViewTools`, so every strip with the

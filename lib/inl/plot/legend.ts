@@ -40,7 +40,8 @@ export interface LegendPlace {
   fy?: number;
 }
 
-export const LEGEND = { pad: 6, row: 14, swatch: 16, gap: 5, fontPx: 10, margin: 6, cell: 8 } as const;
+/** `share`: the most of the room's height the legend takes (V6a, BL430); more entries fold into a "+ n more" row. */
+export const LEGEND = { pad: 6, row: 14, swatch: 16, gap: 5, fontPx: 10, margin: 6, cell: 8, share: 0.5 } as const;
 
 export interface Rect {
   x: number;
@@ -58,7 +59,13 @@ export interface LegendLayout extends Rect {
   /** The corner it sits in, null when the visitor placed it. */
   corner: Corner | null;
   rows: LegendRow[];
+  /** V6a (BL430): the last row when the entries do not fit `LEGEND.share` of the room: how many are left out, its text and rect. */
+  more?: { n: number; label: string; rect: Rect };
 }
+
+/** V6a (BL430): the words of the "+ n more" row (the page passes its own language's). */
+export type MoreLabel = (n: number) => string;
+const moreEnglish: MoreLabel = (n) => `+ ${n} more`;
 
 /** Text width in px; the default is an estimate (0.6 em a character), the page passes the canvas's own. */
 export type Measure = (text: string) => number;
@@ -151,12 +158,17 @@ export function emptiestCorner(p: Rect, w: number, h: number, items: readonly Di
 }
 
 /** The legend's box and rows over panel `p`, in the corner with least of `items` or where `place` puts it. */
-export function legendLayout(entries: readonly LegendEntry[], p: ChartPanel | Rect, items: readonly DisplayItem[], place?: LegendPlace | null, measure: Measure = estimate): LegendLayout {
+export function legendLayout(all: readonly LegendEntry[], p: ChartPanel | Rect, items: readonly DisplayItem[], place?: LegendPlace | null, measure: Measure = estimate, more: MoreLabel = moreEnglish): LegendLayout {
   const { pad, row, swatch, gap } = LEGEND;
-  let tw = 0;
+  // V6a (BL430): at most `share` of the room's height (never fewer than two rows); the rest as one "+ n more" row.
+  const fit = Math.max(2, Math.floor((p.h * LEGEND.share - pad * 2) / row));
+  const cut = all.length > fit ? all.length - (fit - 1) : 0;
+  const entries = cut ? all.slice(0, fit - 1) : all;
+  const moreText = cut ? more(cut) : '';
+  let tw = cut ? measure(moreText) - swatch - gap : 0;
   for (const e of entries) tw = Math.max(tw, measure(e.label));
   const w = Math.ceil(pad * 2 + swatch + gap + tw);
-  const h = pad * 2 + row * entries.length;
+  const h = pad * 2 + row * (entries.length + (cut ? 1 : 0));
   let x: number;
   let y: number;
   let corner: Corner | null = null;
@@ -172,17 +184,18 @@ export function legendLayout(entries: readonly LegendEntry[], p: ChartPanel | Re
     const ry = y + pad + i * row;
     return { ...e, swatch: { x: x + pad, y: ry, w: swatch, h: row }, name: { x: x + pad + swatch + gap, y: ry, w: w - pad * 2 - swatch - gap, h: row } };
   });
-  return { x, y, w, h, corner, rows };
+  return { x, y, w, h, corner, rows, ...(cut ? { more: { n: cut, label: moreText, rect: { x: x + pad, y: y + pad + entries.length * row, w: w - pad * 2, h: row } } } : {}) };
 }
 
 const inside = (r: Rect, px: number, py: number) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
 
-/** The entry and part under a point: `name` hides or shows, `swatch` opens the colour; null outside the rows. */
-export function legendHit(L: LegendLayout, px: number, py: number): { id: string; part: 'swatch' | 'name' } | null {
+/** The entry and part under a point: `name` hides or shows, `swatch` opens the colour, `more` (id '') the "+ n more" row; null outside the rows. */
+export function legendHit(L: LegendLayout, px: number, py: number): { id: string; part: 'swatch' | 'name' | 'more' } | null {
   for (const r of L.rows) {
     if (inside(r.swatch, px, py)) return { id: r.id, part: 'swatch' };
     if (inside(r.name, px, py)) return { id: r.id, part: 'name' };
   }
+  if (L.more && inside(L.more.rect, px, py)) return { id: '', part: 'more' };
   return null;
 }
 
@@ -198,6 +211,8 @@ export function legendItems(L: LegendLayout, th: ChartTheme): DisplayItem[] {
     else out.push({ k: 'path', xy: Float64Array.of(s.x, cy, s.x + s.w, cy), stroke: { color: r.colour, width: r.kind === 'guide' ? 1 : 1.75, ...(r.kind === 'guide' ? { dash: [4, 3] } : {}) }, alpha: a });
     out.push(textItem(r.label, r.name.x, cy, font(th.sans, LEGEND.fontPx), th.ink, 'left', 'middle', { maxWidth: r.name.w, alpha: a }));
   }
+  const m = L.more;
+  if (m) out.push(textItem(m.label, m.rect.x, m.rect.y + m.rect.h / 2, font(th.sans, LEGEND.fontPx, '600'), th.ink, 'left', 'middle', { maxWidth: m.rect.w, alpha: 0.75 }));
   return out;
 }
 
@@ -227,10 +242,10 @@ export function roomItems(items: readonly DisplayItem[], panels: readonly ChartP
 }
 
 /** The legend of a built chart: every trace, in the room of its panels, in the corner with least data or at `place`. */
-export function chartLegend(c: FrameOutput, items: readonly DisplayItem[], style?: ChartStyle | null, place?: LegendPlace | null, measure?: Measure): LegendLayout | null {
+export function chartLegend(c: FrameOutput, items: readonly DisplayItem[], style?: ChartStyle | null, place?: LegendPlace | null, measure?: Measure, more?: MoreLabel): LegendLayout | null {
   const room = legendRoom(c.panels);
   if (!room || !c.traces.length) return null;
-  return legendLayout(legendEntries(c.traces, style), room, roomItems(items, c.panels), place, measure);
+  return legendLayout(legendEntries(c.traces, style), room, roomItems(items, c.panels), place, measure, more);
 }
 
 /** The list with the legend drawn over it (the list itself when there is none). */
@@ -239,8 +254,8 @@ export function withLegend(list: DisplayList, L: LegendLayout | null, th: ChartT
 }
 
 /** A built chart's list with its legend (figure exports and the report). */
-export function listWithLegend(c: FrameOutput & { list: DisplayList }, th: ChartTheme, style?: ChartStyle | null, place?: LegendPlace | null, measure?: Measure): DisplayList {
-  return withLegend(c.list, chartLegend(c, c.list.items, style, place, measure), th);
+export function listWithLegend(c: FrameOutput & { list: DisplayList }, th: ChartTheme, style?: ChartStyle | null, place?: LegendPlace | null, measure?: Measure, more?: MoreLabel): DisplayList {
+  return withLegend(c.list, chartLegend(c, c.list.items, style, place, measure, more), th);
 }
 
 /** Where a legend dragged by (dx, dy) px from layout `L` ends, as the share of the room left (`fx`, `fy` in 0…1). */

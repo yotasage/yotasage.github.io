@@ -37,7 +37,7 @@ import { resultsMarkers, resultsSource, resultsUnit } from './noteSources';
 import { hideTraces, useKindLook } from './plotLooks';
 import ViewTools from './ViewTools';
 import FigureButton from './FigureButton';
-import { MoreMenu, ShowMenu, type ExtraChart } from './ChartStrip';
+import { MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './ChartStrip';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import { barTitle } from './ResultTiles';
@@ -239,6 +239,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       <section className={rs.charts} data-testid="inl-charts" aria-label={t('inl.res.title')}>
         <div className={rs.chartBar}>
           <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweep.tab}</div>
+          <SweepShow />
           <ViewTools />
         </div>
       </section>
@@ -370,6 +371,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
           )}
         </div>
         <MoreMenu items={extras} kind={sweepOn ? '' : kind} onChoose={(k) => choose(k as typeof chosenKind)} />
+        {sweepOn && <SweepShow />}
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
         <span className={rs.chartNote} data-testid="inl-chart-note" title={noteText}>{noteText}</span>
@@ -407,7 +409,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       >
         <canvas ref={canvas} className={rs.chartCanvas} />
         {readout && (
-          <div className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
+          <div ref={lg.readout} className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
             {readout}
           </div>
         )}

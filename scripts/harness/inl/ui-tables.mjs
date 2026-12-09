@@ -172,7 +172,7 @@ async function flow(h, page, label) {
     ok(r.ok && where, `${label}: the "${w.text}" chip leads to its place`, `tab ${r.s.tab}, run ${r.s.runSel?.i ?? '–'}, code ${r.s.levelSel?.cells.code ?? r.s.pick ?? '–'}, view ${Math.round((r.s.to - r.s.from) / 1000)} s`);
   }
   await showSweep(page);
-  await page.click('[data-testid=inl-ov-fit]');
+  await page.click('[data-testid=inl-fit]');
 
   // A click on the band picks a code: marked on the overview, selected in the visits table, in the summary; Escape clears.
   await page.keyboard.press('Escape');
@@ -214,7 +214,7 @@ async function flow(h, page, label) {
   await page.click('[data-testid=inl-visit-show]');
   r = await until(page, (s) => s.to - s.from < span0 / 4, 5000);
   ok(r.ok, `${label}: "Show in overview" zooms to the selected visit`, `${Math.round(span0 / 1000)} s → ${Math.round((r.s.to - r.s.from) / 1000)} s`);
-  await page.click('[data-testid=inl-ov-fit]');
+  await page.click('[data-testid=inl-fit]');
 }
 
 export async function areaTables(browser, base, flags, h) {

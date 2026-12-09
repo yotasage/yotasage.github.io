@@ -18,7 +18,7 @@
 
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
-import { studioNarrow } from './ui-studio-narrow.mjs';
+import { stripReach, studioNarrow } from './ui-studio-narrow.mjs';
 
 const SIZES = [
   { w: 1440, h: 900, side: 280, dsf: 0.69 },
@@ -329,8 +329,10 @@ export async function areaStudio(browser, base, flags, h) {
       ok(sw && sw.h >= 300 && sw.b <= sw.vh && sw.scroll <= 1 && sw.chartHidden, 'the Sweep tab shows the overview at the stage\'s size in place of the chart', JSON.stringify(sw));
       ok(!(await p.locator('[data-testid=inl-ov-minimap]').count()), 'no minimap over the whole span');
       const from0 = await p.evaluate(() => +document.querySelector('[data-testid=inl-overview]').dataset.from);
-      await p.click('[data-testid=inl-ov-zoom-in]');
-      await p.click('[data-testid=inl-ov-zoom-in]');
+      // V6a: + from the keyboard (the Sweep's own +, − and Show all buttons are the strip's view tools now).
+      await p.locator('[data-testid=inl-overview-canvas]').focus();
+      await p.keyboard.press('+');
+      await p.keyboard.press('+');
       const mini = await p.locator('[data-testid=inl-ov-minimap]').waitFor({ timeout: 5000 }).then(() => true, () => false);
       const before = await p.evaluate(() => ({ from: +document.querySelector('[data-testid=inl-overview]').dataset.from, to: +document.querySelector('[data-testid=inl-overview]').dataset.to }));
       const mb = await p.locator('[data-testid=inl-ov-minimap]').boundingBox();
@@ -341,7 +343,7 @@ export async function areaStudio(browser, base, flags, h) {
       }, before.from, { timeout: 5000 }).then((x) => x.jsonValue(), () => null);
       ok(mini && mb && mb.height >= 27 && mb.height <= 29 && before.from > from0 && after !== null && after > before.from,
         'zoomed: the 28 px minimap shows, and a press near its right end moves the view right', JSON.stringify({ mini: mb && Math.round(mb.height), from0, before: before.from, after }));
-      await p.click('[data-testid=inl-ov-fit]');
+      await p.click('[data-testid=inl-fit]');
       const gone = await p.waitForFunction(() => !document.querySelector('[data-testid=inl-ov-minimap]'), null, { timeout: 5000 }).then(() => true, () => false);
       ok(gone, 'Show all: the minimap goes');
 
@@ -379,6 +381,11 @@ export async function areaStudio(browser, base, flags, h) {
   });
   ok(md.rail && md.rail.r === md.vw && !md.left && over && over.shown && over.pos === 'absolute' && over.x === 0,
     'medium 1100×800: the rail in the grid, Logs & Setup closed, then over the stage', JSON.stringify({ rail: md.rail, left: md.left, over }));
+  // V6a: below 1280 px the strip wraps rather than scrolling its controls out of sight.
+  await m.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click());
+  await m.page.waitForTimeout(300);
+  const ms = await stripReach(m.page);
+  ok(!!ms && ms.out.length === 0 && ms.cut <= 1 && ms.tabsIn && ms.show && ms.traces, 'medium 1100×800: every control of the chart strip in sight', JSON.stringify(ms));
   ok(m.rec.errors.length === 0, 'medium: no page error', m.rec.errors.slice(0, 3).join(' '));
   await m.context.close();
 

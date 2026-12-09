@@ -11,6 +11,7 @@ import { chartTab, stripKinds, untilOffered } from './ui-strip.mjs';
 import { sourceId } from './ui-compare.mjs';
 import { grab, text } from './ui-exports.mjs';
 import { checkLooks, looksSession } from './ui-plotlooks.mjs';
+import { checkLongLegend, checkReadout } from './ui-legendfit.mjs';
 
 /** Longer than MERGE_GAP_MS (600 ms), so each gesture is its own history entry. */
 const GAP = 700;
@@ -384,6 +385,8 @@ export async function areaPlotview(browser, base, flags, h) {
   await chartTab(page, 'inl');
   await ready(page, CHART);
   await checkKeys(h, page, 'example INL');
+  // V6a: the hover readout clear of the legend.
+  await checkReadout(h, page, h.OUT, h.join);
   // Views are kept per chart key while the page is open: a zoomed DNL is still zoomed after a visit to INL.
   await chartTab(page, 'dnl');
   const D = await ready(page, CHART);
@@ -401,6 +404,8 @@ export async function areaPlotview(browser, base, flags, h) {
   await o.context.close();
   // V4b-2: Show ▾ and the legend, the session file, a reload, the link, the screenshots.
   await looksSession(h, browser, base);
+  // V6a (BL430): a long legend folds into "+ n more".
+  await checkLongLegend(h, browser, base, h.OUT, h.join);
 
   // The drift fixture: Drift model and Auxiliary.
   const df = await openPage(browser, base, {}, '?inlFixture=drift');

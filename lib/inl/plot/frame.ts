@@ -27,6 +27,8 @@ export const DEFAULT_VIEW: ChartView = Object.freeze({ panels: Object.freeze({})
 
 export interface TraceStyle {
   hidden?: boolean;
+  /** V6a: shown, for a trace the page hides until asked (the Sweep's P, N and common mode); the page turns it into `hidden`. */
+  shown?: boolean;
   /** A CSS colour replacing every colour of the trace's items. */
   colour?: string;
 }

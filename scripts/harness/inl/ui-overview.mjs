@@ -148,6 +148,22 @@ async function edits(h, page, label) {
   ok(names.every((n) => u5[n].range > 0 && u5[n].range < u1[n].range && u6[n].range === 0 && u6[n].kept === u0[n].kept), `${label}: a cleared To field opens the range to the end, Whole log uses everything`, `To was ${typed}; ${names.map((n) => `${n} ${u1[n].range} → ${u5[n].range} → ${u6[n].range}`).join('; ')}`);
 }
 
+/** V6a: the Sweep's toolbar row: how many lines its controls take, how many there are, ids of zoom or traces controls of its own, and the strip's Fit and Traces ▾ present. */
+const sweepRow = (page) =>
+  page.evaluate(() => {
+    const row = document.querySelector('[data-testid=inl-overview] [role=toolbar]');
+    const kids = row ? [...row.children].filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 0) : [];
+    const tops = [];
+    for (const e of kids) {
+      const t = Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2);
+      if (!tops.some((q) => Math.abs(q - t) <= 6)) tops.push(t);
+    }
+    const dupes = ['inl-ov-zoom-in', 'inl-ov-zoom-out', 'inl-ov-fit', 'inl-ov-traces'].filter((id) => document.querySelector(`[data-testid=${id}]`));
+    if (row?.querySelector('[data-testid=inl-ov-colour]')) dupes.push('inl-ov-colour');
+    const strip = !!document.querySelector('[data-testid=inl-view-tools] [data-testid=inl-fit]') && !!document.querySelector('[data-testid=inl-view-tools] [data-testid=inl-chart-traces]') && !!document.querySelector('[data-testid=inl-charts] [data-testid=inl-chart-show]');
+    return { lines: tops.length, n: kids.length, whole: document.querySelector('[data-testid=inl-ov-whole]')?.textContent ?? '', w: row ? Math.round(row.getBoundingClientRect().width) : 0, dupes, strip };
+  });
+
 export async function areaOverview(browser, base, flags, h) {
   const { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync } = h;
   console.log('\n=== area overview');
@@ -157,6 +173,18 @@ export async function areaOverview(browser, base, flags, h) {
   await ex.page.click('[data-testid=inl-start-example]');
   ok((await waitSummary(ex.page, { logs: 2 })) !== null, 'example: opens');
   await edits(h, ex.page, 'example');
+  // V6a: without a pair the Sweep's own row (drag mode, range, flags, fullscreen) stays one line at 1440 and 1280, in
+  // EN and NB; band colours, zoom, Show all and the traces are the strip's (Show ▾, Fit, Traces ▾), each in one place.
+  for (const [w, lang] of [[1440, 'en'], [1280, 'en'], [1280, 'nb']]) {
+    await ex.page.setViewportSize({ width: w, height: 900 });
+    if (lang === 'nb') await ex.page.click('[data-testid=inl-lang]');
+    await ex.page.waitForTimeout(200);
+    const r = await sweepRow(ex.page);
+    if (lang === 'nb') await ex.page.click('[data-testid=inl-lang]');
+    ok(r.lines === 1 && r.n >= 7 && (lang === 'en') === /Whole/.test(r.whole) && r.dupes.length === 0 && r.strip, `example ${w}×900 ${lang.toUpperCase()} unpaired: the Sweep's row is one line, with no zoom or traces control of its own beside the strip's`, JSON.stringify(r));
+    if (w === 1440) await ex.page.screenshot({ path: join(OUT, 'v6a-sweep-unpaired-1440.png'), clip: { x: 0, y: 0, width: 1440, height: 420 } });
+  }
+  await ex.page.setViewportSize({ width: 1440, height: 900 });
   // Fullscreen: the overview alone between the toolbar and the status line; Escape leaves it.
   await ex.page.click('[data-testid=inl-ov-fullscreen]');
   const fs = await ex.page.evaluate(() => ({ on: document.querySelector('[data-testid=inl-shell]').hasAttribute('data-fullscreen'), logs: !!document.querySelector('[data-testid=inl-logs]')?.offsetParent, h: document.querySelector('[data-testid=inl-overview-canvas]').getBoundingClientRect().height }));

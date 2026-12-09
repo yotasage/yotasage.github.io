@@ -3,7 +3,7 @@
 // `data-k`) is found in its new place after phase 5's moves: the title bar, the toolbar, Logs & Setup, the stage,
 // the Results rail, the dock, the status line, the Theory panel, the key map, a menu, or the phone bar. Each item is
 // revealed the way a visitor reaches it (a menu, a tab, a dock tab, Show ▾, the Sweep tab, the ADC or drift fixture,
-// a phone); the two ids that were merged away name their replacement. Items that only show in a passing state (a
+// a phone); the ids that were merged away (two in V1d, the Sweep's Show all, + and − in V6a) name their replacement. Items that only show in a passing state (a
 // wait, an error, a failed file, a hover, the recent logs) are found in the components' source and name the area
 // that sees them on screen. Prints the count per place; FAILs list what was not found. Called by ui.mjs.
 
@@ -62,7 +62,12 @@ const ITEMS = [
   ['inl-pick', 'status', 'pick'],
   ['inl-chart-hover', 'stage', 'hover'],
   // The Sweep tab (the overview, moved from above the charts).
-  ...['inl-overview', 'inl-overview-canvas', 'inl-ov-colour', 'inl-ov-fit', 'inl-ov-flags', 'inl-ov-from', 'inl-ov-to', 'inl-ov-fullscreen', 'inl-ov-mode-', 'inl-ov-used', 'inl-ov-whole', 'inl-ov-zoom-in', 'inl-ov-zoom-out'].map((id) => [id, 'stage', 'sweep']),
+  ['inl-ov-colour', 'stage', 'show:sweep'],
+  ...['inl-overview', 'inl-overview-canvas', 'inl-ov-flags', 'inl-ov-from', 'inl-ov-to', 'inl-ov-fullscreen', 'inl-ov-mode-', 'inl-ov-used', 'inl-ov-whole'].map((id) => [id, 'stage', 'sweep']),
+  // V6a: the Sweep's band colours in its Show ▾; its Show all, + and − merged into the strip's view tools (Fit; the
+  // Zoom box beside the + and − keys).
+  ['inl-ov-fit', 'stage', 'sweep', '[data-testid=inl-view-tools] [data-testid=inl-fit]'],
+  ...['inl-ov-zoom-in', 'inl-ov-zoom-out'].map((id) => [id, 'stage', 'sweep', '[data-testid=inl-view-tools] [data-testid=inl-tool-z]']),
   ['inl-overview-tip', 'stage', 'sweep-hover'],
   // The chart's check boxes, now in Show ▾ of the chart they belong to.
   ['inl-chart-half', 'stage', 'show:dnl'],
@@ -282,6 +287,10 @@ export async function areaInventory(browser, base, flags, h) {
   await showSweep(p);
   await settle(p, 400);
   await run(p, 'sweep');
+  await p.click('[data-testid=inl-chart-show]').catch(() => {});
+  await settle(p, 200);
+  await run(p, 'show:sweep');
+  await closePop(p);
   const ob = await p.locator('[data-testid=inl-overview-canvas]').boundingBox();
   if (ob) {
     await p.mouse.move(ob.x + ob.width * 0.4, ob.y + ob.height * 0.3);

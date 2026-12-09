@@ -267,11 +267,3 @@
   }
 }
 
-/* V2b: the pair's traces on the Sweep tab (A − B, P, N, common mode). */
-.traces {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pl-space-1) var(--pl-space-2);
-  min-width: 0;
-}

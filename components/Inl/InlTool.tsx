@@ -28,6 +28,7 @@ import InlWait from './InlWait';
 import ExportMenu from './ExportMenu';
 import KeyMap from './KeyMap';
 import ViewTools, { ViewHint } from './ViewTools';
+import { SweepShow } from './ChartStrip';
 import { installViewKeys } from './plotViews';
 import { syncLooks, type LookCommit } from './plotLooks';
 import { installNoteKeys, syncNotes, type NoteCommit } from './plotNotes';
@@ -413,7 +414,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <>
                 {adcOn && adcShown && <AdcBox all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
                 {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
-                {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><ViewTools /></div></div>}
+                {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
                 <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
                   <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                 </div>

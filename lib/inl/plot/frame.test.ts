@@ -211,3 +211,19 @@ test('legend: entries with hidden ones marked, the emptiest corner, a place over
   const faded = drawn.filter((it) => it.k === 'text' && it.alpha === 0.35);
   assert.equal(faded.length, 1);
 });
+
+test('V6a (BL430): a legend longer than half its room folds into "+ n more", which a hit names', () => {
+  const room = { x: 0, y: 0, w: 400, h: 200 };
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: `run:${i + 1}`, label: `Run ${i + 1}`, colour: '#123', kind: 'line' as const, hidden: false }));
+  const L = legendLayout(many, room, []);
+  // (200 × 0.5 − 12) / 14 → 6 rows: five entries and the "+ 15 more" row.
+  assert.equal(L.rows.length, 5);
+  assert.equal(L.more?.n, 15);
+  assert.equal(L.more?.label, '+ 15 more');
+  assert.ok(L.h <= room.h * 0.5 && L.h === 12 + 14 * 6);
+  assert.deepEqual(legendHit(L, L.more!.rect.x + 4, L.more!.rect.y + 7), { id: '', part: 'more' });
+  assert.equal(legendLayout(many, room, [], null, undefined, (n) => `+ ${n} til`).more?.label, '+ 15 til');
+  assert.equal(legendItems(L, LIGHT_THEME).filter((it) => it.k === 'text').length, 6);
+  assert.equal(legendLayout(many.slice(0, 6), room, []).more, undefined, 'six entries fit: no fold');
+  assert.equal(legendLayout(many, { ...room, h: 20 }, []).rows.length, 1, 'never fewer than one entry and the fold');
+});

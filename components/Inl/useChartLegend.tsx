@@ -6,16 +6,18 @@
  * on a name hides or shows the trace, a click on its swatch opens `ColorSwatchPicker` as a popover at the entry, a drag
  * moves the legend (shown while dragging, one undo entry when let go). The popover is rendered by the chart beside its
  * box (`popover`), outside the box's `role=img`, placed over the entry. For the harness the box carries `data-legend`
- * (the box, its corner and each row's id, label, hidden, colour and swatch and name rects, as JSON).
+ * (the box, its corner and each row's id, label, hidden, colour and swatch and name rects, and V6a's `more` row, as JSON).
+ * V6a: a legend longer than half its room ends in "+ n more" (BL430), which opens Traces ▾; the chart's hover readout
+ * (`readout`) moves under the legend where it would cover it.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartStyle, FrameOutput, TraceNames } from '../../lib/inl/plot/frame';
 import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, listWithLegend, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
 import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
-import { colourTrace, flushColour, hideTrace, legendMeasure, moveLegend, publishTraces, traceNames, useKindLook } from './plotLooks';
+import { colourTrace, flushColour, hideTrace, legendMeasure, legendMore, moveLegend, publishTraces, traceNames, useKindLook } from './plotLooks';
 import rs from '../../styles/InlResults.module.css';
 
 export interface ChartLegend {
@@ -32,6 +34,24 @@ export interface ChartLegend {
   skip(px: number, py: number): boolean;
   /** The colour popover, to render beside the chart box. */
   popover: ReactNode;
+  /** V6a: the ref of the chart's hover readout, which then moves under the legend wherever it would cover it. */
+  readout(el: HTMLElement | null): void;
+}
+
+/** V6a: a readout in the chart box put under the legend's box (4 px apart) when the two would overlap; `data-avoid` says so. */
+function avoidLegend(el: HTMLElement | null, L: LegendLayout | null | undefined, box: HTMLElement | null): void {
+  if (!el) return;
+  el.style.top = '';
+  delete el.dataset.avoid;
+  if (!L || !box) return;
+  const b = box.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const x = r.left - b.left;
+  const y = r.top - b.top;
+  const pad = 4;
+  if (x >= L.x + L.w + pad || x + r.width <= L.x - pad || y >= L.y + L.h + pad || y + r.height <= L.y - pad) return;
+  el.style.top = `${Math.round(Math.max(0, Math.min(L.y + L.h + pad, b.height - r.height - pad)))}px`;
+  el.dataset.avoid = '';
 }
 
 interface Pop {
@@ -66,7 +86,7 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     const sig = `${c.panels.map((p) => `${p.id},${p.x},${p.y},${p.w},${p.h},${p.x0},${p.x1},${p.y0},${p.y1}`).join(';')}|${c.traces.map((q) => q.id).join(' ')}`;
     const auto = auto0.current;
     const at = place ?? (auto && auto.sig === sig ? { corner: auto.corner } : null);
-    const L = chartLegend(c, items, look.style, at, legendMeasure(th));
+    const L = chartLegend(c, items, look.style, at, legendMeasure(th), legendMore());
     if (!place && L?.corner) auto0.current = { sig, corner: L.corner };
     const room = legendRoom(c.panels);
     laid.current = L && room ? { L, room } : null;
@@ -76,6 +96,7 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
         ? JSON.stringify({
             x: L.x, y: L.y, w: L.w, h: L.h, corner: L.corner,
             rows: L.rows.map((r) => ({ id: r.id, label: r.label, hidden: r.hidden, colour: r.colour, kind: r.kind, swatch: r.swatch, name: r.name })),
+            more: L.more ?? null,
           })
         : '';
     }
@@ -85,10 +106,16 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
   // An export puts the legend where the screen has it (the corner the screen chose, or the visitor's place).
   const figure = useCallback((c: FrameOutput & { list: DisplayList }, th: ChartTheme): DisplayList => {
     const auto = auto0.current;
-    return listWithLegend(c, th, look.style, place ?? (auto ? { corner: auto.corner } : null), legendMeasure(th));
+    return listWithLegend(c, th, look.style, place ?? (auto ? { corner: auto.corner } : null), legendMeasure(th), legendMore());
   }, [look.style, place]);
 
   const skip = useCallback((px: number, py: number) => onLegend(laid.current?.L, px, py), []);
+  const readoutEl = useRef<HTMLElement | null>(null);
+  const readout = useCallback((el: HTMLElement | null) => {
+    readoutEl.current = el;
+  }, []);
+  // After every render of the chart (a hover moves its readout): clear of the legend as last laid out.
+  useLayoutEffect(() => avoidLegend(readoutEl.current, laid.current?.L, o.current.wrap.current));
 
   // The pointer on the legend, before the chart's own handlers and the view hook (which skips it); attached to the
   // box as it is after each render (a chart's box can come and go with its tab).
@@ -169,6 +196,11 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
         return;
       }
       const hit = legendHit(pr.L, p.x, p.y);
+      // V6a (BL430): "+ n more" opens Traces ▾ in the strip, after this press's click is done with.
+      if (hit?.part === 'more') {
+        window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-testid=inl-chart-traces]')?.click(), 0);
+        return;
+      }
       const row = hit && pr.L.rows.find((r) => r.id === hit.id);
       if (!hit || !row) return;
       if (hit.part === 'name') hideTrace(kindRef.current, row.id, !row.hidden, row.label);
@@ -208,7 +240,7 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
   }
 
   const popover = pop ? <LegendPopover key={`${pop.id}@${pop.x},${pop.y}`} pop={pop} kind={kind} label={t('inl.looks.colourOf', { name: pop.name })} onClose={() => setPop(null)} /> : null;
-  return { style: look.style, names: traceNames(t), place, draw, figure, skip, popover };
+  return { style: look.style, names: traceNames(t), place, draw, figure, skip, popover, readout };
 }
 
 /** The picker over a legend entry: opened at once; closing it (outside click, Escape, a swatch chosen) commits. */

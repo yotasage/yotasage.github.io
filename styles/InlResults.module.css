@@ -37,30 +37,34 @@
   display: none;
 }
 
-/* V1b: the strip is one 32 px row (tabs, More ▾, Show ▾, the note in the free width, the export); where it does not
-   fit (phone) it scrolls sideways rather than wrapping. */
+/* V1b: the strip is one 32 px row (tabs, More ▾, Show ▾, the note in the free width, the export). V6a: where it does
+   not fit (below 1280 px, the phone) it wraps rather than scrolling off screen: the tabs scroll sideways in a row of
+   their own when wider than the strip, and the menus and view tools follow on the next row, every one in sight. */
 .chartBar {
   box-sizing: border-box;
   display: flex;
-  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
   /* V5b: 4 px between the items, so Notes ▾ fits the one row at 1280 px. */
-  gap: var(--pl-space-1);
-  height: 32px;
+  gap: 2px var(--pl-space-1);
+  min-height: 32px;
   padding: 0 var(--pl-space-3);
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
   font-size: var(--pl-text-s);
   color: var(--pl-ink-2);
 }
 
 .chartTabs {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   flex-wrap: nowrap;
   gap: var(--pl-space-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
 .stripItem {

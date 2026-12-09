@@ -20,10 +20,11 @@ stepped tests.
    another are joined into one log.
 2. When two logs look like the P and N sides of one DAC, the tool suggests the pair. Accept it to see the differential
    P − N; the meters' clocks are lined up for you. The Sweep tab then shows A − B reading by reading over the whole
-   time; tick A, B or (A + B)/2 under Traces to see them too.
-3. Read the result in the **summary tiles** (LSB, offset and gain error, largest |DNL| and |INL| with their error bars,
-   RMS DNL, monotonic or not) and on the charts below the overview (transfer, INL, DNL, DNL histogram).
-4. Click a code on a chart or in the overview to pick it; it is marked everywhere, and its row shows in the tiles.
+   time; click A, B or (A + B)/2 in its legend, or tick them in **Traces ▾**, to see them too.
+3. Read the result in the **Results** rail on the right (largest |INL| and |DNL| with their codes and error bars,
+   missing codes, monotonic or not, offset and gain error, LSB) and on the charts in the middle: the strip above them
+   has Transfer, INL, DNL, the DNL histogram and, under **More ▾**, the rest.
+4. Click a code on a chart or on the Sweep to pick it; it is marked everywhere, and its row shows in the rail.
 5. A figure's name in the Results rail, and the small "i" beside it, open the Theory panel at the topic that explains
    it, over the rail, with the chart still in view beside it. Escape or × closes it; **Full width** gives it the whole
    row. On a narrow screen the four headline figures sit under the chart; tap them for the rest.
@@ -34,12 +35,15 @@ Every chart zooms and pans, the Sweep included (zooming in there shows finer dat
 **Ctrl** and turn the wheel to zoom X about the pointer (Ctrl+Shift: Y); **Shift**+wheel pans X, **Alt**+wheel pans Y.
 A plain wheel leaves the chart alone. The tools at the right of the chart strip: Select (V), Pan (H) and Zoom box (Z;
 Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R or a double-click) shows everything,
-Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views. On a phone, two
-fingers pan and pinch. Exported figures show the chart as you see it; the report always shows the whole chart.
+Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views; + and - zoom about
+the middle. On the Sweep, Fit is the way back to the whole time. On a phone, two fingers pan and pinch, and the
+strip's buttons sit in a row under its tabs. Exported figures show the chart as you see it; the report always shows the whole chart.
 
 Every chart has a legend in a corner with little data. Click a name to hide or show that trace (a hidden one stays in
 the legend, faded), click its colour to pick another, and drag the legend where you like it. **Traces ▾** (the layers button at
 the right of the strip) does the same with check boxes and colour buttons, and puts the defaults back. Ctrl+Z undoes each change.
+A legend with many traces (many runs, say) keeps to half the chart and ends in "+ n more in Traces", which opens
+Traces ▾ with all of them. The readout under the pointer steps below the legend rather than covering it.
 Hidden traces, colours and the legend's place are kept in this browser for each kind of chart, saved in a session file
 (with the zoom), and the settings link carries the hidden traces and colours.
 
@@ -53,11 +57,11 @@ step. Notes are saved in a session file and drawn in exported figures and in the
 
 Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".
 
-- **Overview**: choose the time range, leave out stretches, or let flagged readings back in.
-- **Inspector** (right): the settings of each stage (steps, settling, levels, runs, codes, the line), the ideal line
+- **Sweep tab**: choose the time range, leave out stretches, or let flagged readings back in.
+- **Logs & Setup** (left): the settings of each stage (steps, settling, levels, runs, codes, the line), the ideal line
   (bits and full scale), INL and DNL limits, the drift model and linked logs, and for an ADC log the test it holds.
 - **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
-  the runs that count, and the Notes tab with "what stands out" in plain sentences.
+  the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.
 
 ## The numbers, in short
 
@@ -84,6 +88,7 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 - The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
 - Not done yet: one P/N pair at a time; charts and tables in LSB only (not in V or % of full scale); the report is
   one page, without the bit weights or the drift model; ADC results are in LSB, with no gain or offset error against an
-  ideal ADC, and a stepped ADC test needs its input and its codes as two logs; no pinch zoom on touch screens.
+  ideal ADC, and a stepped ADC test needs its input and its codes as two logs; notes only on the Transfer, INL, DNL,
+  histogram and Sweep charts; pinch zoom on touch screens is built but not yet checked by the tests.
 - The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
   DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.

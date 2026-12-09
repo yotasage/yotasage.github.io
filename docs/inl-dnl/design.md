@@ -19,48 +19,58 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
   `--pl-mono` with tabular figures for every number that can change, `--pl-toolbar-h` 40, `--pl-status-h` 24,
   `--pl-dur-*`). The accent is the analyser's own home-card colour, set as `--pl-accent` on its root (D1's card).
 
-## The shell (plotter design.md §3, applied)
+## The shell (plotter design.md §3, applied; the studio of phase 5, as built through V6a)
 
 ```
 +--------------------------------------------------------------------------------+
-| title bar 36: home · "INL & DNL analyser" · session name · theme · EN/NB · help |
+| title bar: home · "INL & DNL analyser" · EN/NB · theme · Theory                 |
 +--------------------------------------------------------------------------------+
-| toolbar 40: [file] [view: INL · DNL · Transfer · Runs · Drift · Settling ·     |
-|             Overview] [line: end-point/best fit/ideal] [units: LSB/V/%FS]      |
-|             ... [undo redo] [export] [fullscreen]                              |
-+------------+-----------------------------------------------+-------------------+
-| Logs       |                                               | Inspector         |
-| 240–360    |    canvas: the chosen chart (overview with    | (contextual)      |
-| (parts,    |    step bands on top when the view needs it)  | 280–400           |
-| pairs,     |                                               |                   |
-| clocks)    +-----------------------------------------------+                   |
-|            | summary strip: LSB · offset · gain · max|DNL| · max|INL| · runs  |
-+------------+-----------------------------------------------+-------------------+
-| dock: Codes table · Visits · Runs · Levels · Notes      (0–50 %, collapsible)   |
+| status note (what works, what is checked; dismissable)                          |
 +--------------------------------------------------------------------------------+
-| status line 24: waits with progress and time left · assumption chips · undo     |
+| toolbar row: File ▾ · Export ▾ · source switch (pair, A, B, ADC logs) · undo    |
+|              redo · Logs & Setup / Results toggles · key map                    |
++------------+-----------------------------------------------+-------------------+
+| Logs &     | strip (32 px): Sweep Transfer INL DNL DNL     | Results rail      |
+| Setup      |   histogram [extra] More ▾ Show ▾ note …      | 260–280           |
+| 260–280    |   V H Z Notes ▾ Fit ← → Traces ▾ [export]     | (groups per       |
+| (Logs, then|-----------------------------------------------| source, the       |
+| Inspector  |  stage: one chart, filling the stage, its     | selected code,    |
+| sections)  |  legend inside it; the Sweep tab is the       | What stands out)  |
+|            |  overview with its own row above the lanes    | Theory panel over |
++------------+-----------------------------------------------+-------------------+
+| dock: Codes · Visits · Runs · Levels · Notes                (collapsible)       |
++--------------------------------------------------------------------------------+
+| status line: waits with progress and time left · assumption chips · undo label  |
 +--------------------------------------------------------------------------------+
 ```
 
-- **Left panel, Logs** (the plotter's Data & Layers): the logs in order with their parts (continuation reasons,
-  move/split/join), each log's colour, the **clock chip** (D19: "B's clock is 8 h 02 min 53 s ahead of A's"), the
-  **pair** (D18: P and N marked, swap), the range and exclusions as a list.
-- **Inspector, right** (one home per control, plotter design.md §5): what is selected decides the content: a log
-  (flags filter, clock offset, its part list), the steps stage (detection values with their automatic marks, settling,
-  schedule), the codes stage (first code, step, direction), the result (line, LSB source, combine runs, dwell classes,
-  matched or pooled separately for a pair), a code (its level, visits, uncertainty, per-run values), a visit, a run.
-  Sections in a fixed order, collapsible: **Data**, **Steps**, **Levels and codes**, **Linearity**, **Advanced**.
-- **Canvas:** one chart at a time, chosen in the toolbar's view control, the overview strip (whole log, step bands,
-  runs, flagged readings; drag sets the range) shown above the INL, DNL and Drift views; the summary strip along the
-  bottom of the canvas as chips (plotter design.md §7 readouts), each opening its value's home in the Inspector.
-- **Dock:** the per-code table (virtualised, sortable, copy as TSV), the visits table, the runs table (direction,
-  full or partial, dwell class, start and end), the levels (clustering view), notes (warnings with links).
-- **Status line:** the waits (stage, share done, time left; plotter's StatusWait pattern), the **assumption chips**
-  ("64 levels · settling 1 reading (auto) · B clock +8 h 02 min 53 s · pair A − B · end-point line"), each opening its
-  home in the Inspector; the undo status.
+- **Logs & Setup, left** (`inl-left`): the logs with their parts, colours, clock chip and pair, then the Inspector's
+  sections in one column (Data, Steps, Levels and codes, Linearity, Advanced, links). Between 1024 and 1279 px it is
+  closed and opens over the stage; the rail stays in the grid.
+- **Stage:** one chart at a time, filling the stage under the strip. **The strip** holds the tabs (Sweep, Transfer,
+  INL, DNL, DNL histogram and the extra chart chosen last; ADC: Sweep, Code histogram, Transition levels), More ▾ (the
+  other charts the source offers), Show ▾ (the chart's options; on the Sweep its band colours), the chart's note in the
+  free width, the view tools (Select, Pan, Zoom box as a radio group, Notes ▾ with Text, Arrow and Marker, Fit, Back,
+  Forward), Traces ▾ and the figure export. It is one 32 px row at 1280 px and up in EN and NB, with 4 px between
+  items and 22 px view buttons; narrower, it wraps (V6a): the tabs keep a row of their own and scroll sideways when
+  wider than the stage, the menus and tools follow on the next row, all in sight. The Sweep's own row above its lanes
+  keeps drag mode, Whole log, From and To, flagged readings and fullscreen on one line at 1280 px.
+- **Legend:** inside each chart, in the corner with the least data or where it was dragged, at most half the chart's
+  height: more traces fold into a last "+ n more" row that opens Traces ▾ (V6a). The hover readout sits at the top of
+  the chart beside the pointer and moves under the legend where the two would meet (V6a).
+- **Results rail, right** (`inl-results`): a group per source (the shown one open, the others one line each) with the
+  common figures (max |INL| and |DNL| with code and bar, missing codes, monotonic, offset, gain, LSB, effective
+  resolution), the limits verdict, the selected code, More figures, What stands out; each value opens its chart at its
+  code, each "i" the Theory panel at its topic.
+- **Theory panel** (D33): over the rail, opened from the title bar, every "i" and every term link; wide or narrow, the
+  chart stays in view beside it at 1440 px.
+- **Dock:** the per-code table, the visits, the runs, the levels and the notes (warnings with links).
+- **Status line:** the waits (stage, share done, time left), the **assumption chips**, each opening its home, the
+  undo label and the plain wheel's hint.
 
-Breakpoints, splitters, fullscreen and the phone layout (Logs, Inspector and dock as bottom sheets, the chart first and
-full width, 40 px targets) follow plotter design.md §3 and §9. Panel sizes are kept in `inl.layout.v1` (D17's prefix).
+Below 1024 px a headline strip of four figures (max |INL|, max |DNL|, missing codes, monotonic) sits under the chart
+and opens the rail. On a phone the chart comes first at full width with the strip under it, and Setup, Results, Dock
+and Theory are sheets from the bottom bar (40 px targets). Panel sizes are kept in `inl.layout.v2`.
 
 ## Charts
 

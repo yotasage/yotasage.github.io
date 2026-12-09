@@ -11,7 +11,7 @@
  * whole-span envelope with the view's window, and a drag on it pans. While the tab is hidden the export figure is kept
  * at the print size, so the Export menu always offers it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
@@ -28,7 +28,8 @@ import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
-import { chartTheme, DEFAULT_TRACES, PAIR_TRACES, laneMetas, laneSelection, lanesKey, laneSteps, sweepLanes, sweepPair, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, laneSelection, lanesKey, laneSteps, sweepLanes, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
 
@@ -139,6 +140,9 @@ declare global {
   }
 }
 
+/** V6a: the chart's traces with the pair's hidden ones (no lane) after them, for the legend and Traces ▾. */
+const withAbsent = (traces: readonly ChartTrace[], absent: readonly ChartTrace[]): ChartTrace[] => (absent.length ? [...traces, ...absent] : traces.slice());
+
 export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, focus, onOpenVisits }: {
   x: InlSession;
   fullscreen: boolean;
@@ -167,7 +171,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DragMode>('range');
-  const [colourBy, setColourBy] = useState<'code' | 'run'>('code');
+  const colourBy = useSyncExternalStore(subscribeBandColour, getBandColour, getBandColour);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [loaded, setLoaded] = useState(false);
   const [zoomed, setZoomed] = useState(false);
@@ -176,10 +180,14 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const miniInk = useRef<{ accent: string; line: string } | null>(null);
   // V2b (D34): with an accepted pair, A − B is the main lane and P, N and the common mode are traces to show.
   const logMetas = useMemo(() => laneMetas(x), [x]);
-  const [traces, setTraces] = useState<Record<PairTrace, boolean>>({ ...DEFAULT_TRACES });
+  // V6a: which of them are shown is the Sweep's looks (plotLooks.ts: P, N and the common mode hidden until shown), so
+  // the legend and Traces ▾ are the one place; a hidden one has no lane and is listed by `absent`.
+  const pairStyle = lg.style.traces;
+  const traces = useMemo(() => Object.fromEntries(PAIR_TRACES.map((k) => [k, !pairStyle[k]?.hidden])) as Record<PairTrace, boolean>,
+    [pairStyle]);
   const cmName = useCallback((p: string, n: string) => t('inl.ov.cm', { p, n }), [t]);
   const metas = useMemo(() => sweepLanes(x, logMetas, traces, cmName), [x, logMetas, traces, cmName]);
-  const paired = useMemo(() => sweepPair(x, logMetas), [x, logMetas]);
+  const absent = useMemo(() => absentPairTraces(x, logMetas, metas, cmName), [x, logMetas, metas, cmName]);
   const key = lanesKey(x, metas);
   const runWord = useCallback((n: number) => t('inl.ov.run', { n }), [t]);
   const steps = useMemo(() => metas.map((m) => {
@@ -196,8 +204,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const layoutRef = useRef<OverviewLayout | null>(null);
   const themeRef = useRef<ChartTheme | null>(null);
   const frameRef = useRef(0);
-  const live = useRef({ x, metas, logMetas, steps, size, mode });
-  live.current = { x, metas, logMetas, steps, size, mode };
+  const live = useRef({ x, metas, logMetas, steps, size, mode, absent });
+  live.current = { x, metas, logMetas, steps, size, mode, absent };
   const idsRef = useRef('');
   const inflight = useRef<{ busy: boolean; again: boolean }>({ busy: false, again: false });
 
@@ -233,11 +241,12 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const view = laneView(viewOf(getViews(), SWEEP_KEY));
         const { style, names, figure } = lgRef.current;
         const notes = ntRef.current;
+        const { absent } = live.current;
         setFigure('overview', {
           name: 'overview',
           build: (th) => {
             const f = overviewChart({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style, names }, PL);
-            return figure({ ...f, list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style }) }, th);
+            return figure({ ...f, traces: withAbsent(f.traces, absent), list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style }) }, th);
           },
         });
       }
@@ -269,14 +278,15 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const look = lgRef.current;
     const notes = ntRef.current;
-    drawDisplayList(ctx, { ...list, items: [...list.items, ...notes.draw({ th: themeRef.current!, panels: chart.panels, traces: chart.traces, style: look.style }), ...look.draw(chart, list.items, themeRef.current!)] });
+    const { absent } = live.current;
+    drawDisplayList(ctx, { ...list, items: [...list.items, ...notes.draw({ th: themeRef.current!, panels: chart.panels, traces: chart.traces, style: look.style }), ...look.draw({ ...chart, traces: withAbsent(chart.traces, absent) }, list.items, themeRef.current!)] });
     // L9a: the overview as shown (its span and size), without hover and drag, for an export.
     const span = { fromMs: v[0], toMs: v[1] };
     setFigure('overview', {
       name: 'overview',
       build: (th) => {
         const f = overviewChart({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names }, L);
-        return look.figure({ ...f, list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style: look.style }) }, th);
+        return look.figure({ ...f, traces: withAbsent(f.traces, absent), list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style: look.style }) }, th);
       },
     });
     // V1a (D29): the minimap while zoomed.
@@ -657,25 +667,14 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     setView([c - half, c + half], { tag: 'ov-minimap', at: e.timeStamp });
   };
 
-  const zoom = (k: number) => {
-    const v = viewRef.current;
-    if (!v) return;
-    const c = (v[0] + v[1]) / 2;
-    setView([c - ((v[1] - v[0]) / 2) * k, c + ((v[1] - v[0]) / 2) * k]);
-  };
 
   return (
     <section className={s.overview} ref={wrapRef} data-testid="inl-overview" data-fullscreen={fullscreen ? '' : undefined} aria-label={t('inl.ov.title')}>
       <OverviewBar
         x={x}
         metas={logMetas}
-        traces={paired ? { shown: traces, names: { diff: `${paired.p.name} − ${paired.n.name}`, p: paired.p.name, n: paired.n.name, cm: cmName(paired.p.name, paired.n.name) }, onToggle: (k: PairTrace) => setTraces((s) => (PAIR_TRACES.some((q) => (q === k ? !s[k] : s[q])) ? { ...s, [k]: !s[k] } : s)) } : null}
         mode={mode}
         onMode={setMode}
-        colourBy={colourBy}
-        onColourBy={setColourBy}
-        onZoom={zoom}
-        onFit={() => held.current.span && setView(held.current.span)}
         fullscreen={fullscreen}
         onFullscreen={onFullscreen}
       />

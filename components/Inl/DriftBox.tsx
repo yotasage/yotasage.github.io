@@ -171,7 +171,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
     >
       <canvas ref={canvas} className={rs.chartCanvas} />
       {readout && (
-        <div className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
+        <div ref={lg.readout} className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
           {readout}
         </div>
       )}

@@ -10,6 +10,7 @@ import { refTime } from '../../lib/inl/overview';
 import type { LevelsResult } from '../../lib/inl/levelTypes';
 import type { LogClock, StepsResult } from '../../lib/inl/types';
 import { pairLaneId } from '../../lib/inl/pairLane';
+import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { logColour, logName } from './LogsPanel';
 import { EMPTY_SELECTION, type InlSession, type LogSelectionEdit } from './useInlSession';
 
@@ -37,8 +38,6 @@ export interface LaneMeta {
 /** V2b (D34): the traces of an accepted pair on the Sweep tab: A − B (the main lane), P, N and the common mode. */
 export type PairTrace = 'diff' | 'p' | 'n' | 'cm';
 export const PAIR_TRACES: readonly PairTrace[] = ['diff', 'p', 'n', 'cm'];
-/** Shown before the visitor chooses: A − B alone. */
-export const DEFAULT_TRACES: Readonly<Record<PairTrace, boolean>> = { diff: true, p: false, n: false, cm: false };
 const DIFF_COLOUR = '#0b7285';
 const CM_COLOUR = '#7048e8';
 
@@ -92,6 +91,41 @@ export function sweepLanes(x: InlSession, metas: readonly LaneMeta[], shown: Rea
   for (const m of metas) if (m !== p && m !== n) out.push(m);
   return out;
 }
+
+/**
+ * V6a: the pair's traces without a lane (hidden ones the Sweep leaves out), as legend and Traces ▾ entries on the first
+ * lane's panel, so a click there shows them (plotLooks.ts' default-hidden P, N and common mode).
+ */
+export function absentPairTraces(x: InlSession, logMetas: readonly LaneMeta[], lanes: readonly LaneMeta[], cmName: (p: string, n: string) => string): ChartTrace[] {
+  const pr = sweepPair(x, logMetas);
+  if (!pr || !lanes.length) return [];
+  const { p, n } = pr;
+  const panel = lanes[0].trace ?? `log:${lanes[0].id}`;
+  const all: ChartTrace[] = [
+    { id: 'diff', label: `${p.name} − ${n.name}`, kind: 'line', colour: DIFF_COLOUR, panel },
+    { id: 'p', label: p.name, kind: 'line', colour: p.colour, panel },
+    { id: 'n', label: n.name, kind: 'line', colour: n.colour, panel },
+    { id: 'cm', label: cmName(p.name, n.name), kind: 'line', colour: CM_COLOUR, panel },
+  ];
+  return all.filter((tr) => !lanes.some((m) => m.trace === tr.id));
+}
+
+/** V6a: what the Sweep's bands are coloured by, chosen in its Show ▾ (ChartStrip.tsx) and kept while the page is open. */
+export type BandColour = 'code' | 'run';
+let bandColour: BandColour = 'code';
+const bandSubs = new Set<() => void>();
+export const getBandColour = (): BandColour => bandColour;
+export function setBandColour(c: BandColour): void {
+  if (c === bandColour) return;
+  bandColour = c;
+  bandSubs.forEach((f) => f());
+}
+export const subscribeBandColour = (f: () => void): (() => void) => {
+  bandSubs.add(f);
+  return () => {
+    bandSubs.delete(f);
+  };
+};
 
 /** A key that changes when a lane's data must be read again (its parts, readings or clock). */
 export function lanesKey(x: InlSession, metas: readonly LaneMeta[]): string {

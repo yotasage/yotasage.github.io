@@ -40,6 +40,28 @@ async function open(h, page, files) {
   await page.waitForTimeout(300);
 }
 
+/** V6a: the chart strip's controls (tabs apart) outside the strip or the screen, the strip's own overflow, its rows, and whether the tabs sit inside the screen. */
+export const stripReach = (page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('[data-testid=inl-charts] > div:first-child');
+    if (!bar) return null;
+    const b = bar.getBoundingClientRect();
+    const tabs = bar.querySelector('[role=tablist]');
+    const items = [...bar.querySelectorAll(':scope > *, [data-testid=inl-view-tools] button, [data-testid=inl-view-tools] [data-testid$=-wrap]')]
+      .filter((e) => e !== tabs && e.dataset.testid !== 'inl-chart-note' && e.dataset.testid !== 'inl-view-tools' && e.getClientRects().length);
+    const out = items.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left < Math.max(0, b.left) - 0.5 || r.right > Math.min(innerWidth, b.right) + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5;
+    }).map((e) => e.dataset.testid || e.getAttribute('aria-label') || e.className);
+    const t = tabs?.getBoundingClientRect();
+    const has = (id) => !!bar.querySelector(`[data-testid=${id}]`)?.getClientRects().length;
+    return {
+      vw: innerWidth, h: Math.round(b.height), items: items.length, out, cut: bar.scrollWidth - bar.clientWidth,
+      tabsIn: !!t && t.left >= -0.5 && t.right <= innerWidth + 0.5, tabsScroll: tabs ? tabs.scrollWidth - tabs.clientWidth : 0,
+      show: has('inl-chart-show'), traces: has('inl-chart-traces'), notes: has('inl-tool-notes'), fit: has('inl-fit'),
+    };
+  });
+
 export async function studioNarrow(browser, base, h, files, label) {
   const { ok, openPage } = h;
   // Narrow: the strip under the chart; a tap opens the rail.
@@ -91,6 +113,29 @@ export async function studioNarrow(browser, base, h, files, label) {
     await p.waitForTimeout(200);
     await p.screenshot({ path: h.join(h.OUT, 'ui-studio-phone.png') });
   }
+  // V6a: the chart strip at phone width on the INL chart: every menu and view tool inside the strip and the screen
+  // (they wrap to a row under the tabs), the tabs inside the screen (scrolling sideways in their own row), the strip
+  // itself never wider than the screen; Show ▾ and Traces ▾ open on screen.
+  await p.evaluate(() => document.querySelector('[data-testid=inl-sheet-right]')?.click());
+  await p.waitForTimeout(200);
+  await p.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click());
+  await p.waitForFunction(() => document.querySelector('[data-testid=inl-chart]')?.dataset.kind === 'inl', null, { timeout: 8000 }).catch(() => null);
+  await p.waitForTimeout(300);
+  const sr = await stripReach(p);
+  const pops = {};
+  for (const id of ['inl-chart-show', 'inl-chart-traces']) {
+    await p.click(`[data-testid=${id}]`);
+    pops[id] = await p.evaluate((id) => {
+      const el = document.querySelector(`[data-testid=${id}-pop]`);
+      const b = el?.getBoundingClientRect();
+      return !!b && b.width > 0 && b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.top >= 0;
+    }, id);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+  }
+  ok(!!sr && sr.out.length === 0 && sr.cut <= 1 && sr.tabsIn && sr.show && sr.traces && sr.notes && sr.fit && Object.values(pops).every(Boolean),
+    `${label} 390×844: every control of the chart strip is on screen (the menus and view tools under the tabs), and Show ▾ and Traces ▾ open on screen`, JSON.stringify({ ...sr, pops }));
+  await p.screenshot({ path: h.join(h.OUT, 'v6a-phone-strip.png'), clip: { x: 0, y: 0, width: 390, height: 560 } });
   ok(ph.rec.errors.length === 0 && n.rec.errors.length === 0, `${label} narrow and phone: no page error`, [...ph.rec.errors, ...n.rec.errors].slice(0, 3).join(' '));
   await ph.context.close();
 }

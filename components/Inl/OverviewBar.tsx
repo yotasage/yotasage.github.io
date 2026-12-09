@@ -1,8 +1,9 @@
 /**
  * L6b: the overview's controls: what a drag does (choose the range, leave a stretch out, pan), the whole log, the
- * range typed as clock times, the flags filter (D11: flagged readings left out by default), band colours by code or
- * run, zoom, show all and fullscreen; under them the readings each log uses and why the others are not, and the
- * stretches left out, each with a button to use it again. Every change of the selection is one undo entry.
+ * range typed as clock times, the flags filter (D11: flagged readings left out by default) and fullscreen; under them
+ * the readings each log uses and why the others are not, and the stretches left out, each with a button to use it
+ * again. Every change of the selection is one undo entry. V6a: the band colours are in the strip's Show ▾, zoom and
+ * Show all its view tools and keys, the pair's traces its Traces ▾, so this row keeps one line at 1280 px.
  */
 import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
@@ -12,7 +13,7 @@ import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, parseClock } from './format';
 import type { DragMode } from './Overview';
-import { laneSelection, PAIR_TRACES, type LaneMeta, type PairTrace } from './overviewLanes';
+import { laneSelection, type LaneMeta } from './overviewLanes';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 
 interface Props {
@@ -20,14 +21,8 @@ interface Props {
   metas: LaneMeta[];
   mode: DragMode;
   onMode(m: DragMode): void;
-  colourBy: 'code' | 'run';
-  onColourBy(c: 'code' | 'run'): void;
-  onZoom(k: number): void;
-  onFit(): void;
   fullscreen: boolean;
   onFullscreen(on: boolean): void;
-  /** V2b: an accepted pair's traces on the Sweep tab (A − B, P, N, common mode), each shown or not; null without one. */
-  traces: { shown: Readonly<Record<PairTrace, boolean>>; names: Record<PairTrace, string>; onToggle(k: PairTrace): void } | null;
 }
 
 function RangeField({ label, hint, value, start, timed, testId, onSet }: { label: string; hint: string; value: string; start: number; timed: boolean; testId: string; onSet(ms: number | null): void }) {
@@ -72,7 +67,7 @@ function RangeField({ label, hint, value, start, timed, testId, onSet }: { label
   );
 }
 
-export default function OverviewBar({ x, metas, mode, onMode, colourBy, onColourBy, onZoom, onFit, fullscreen, onFullscreen, traces }: Props) {
+export default function OverviewBar({ x, metas, mode, onMode, fullscreen, onFullscreen }: Props) {
   const { t } = useI18n();
   const timed = metas.length > 0 && metas.every((m) => m.timed);
   const first = metas[0];
@@ -121,7 +116,7 @@ export default function OverviewBar({ x, metas, mode, onMode, colourBy, onColour
         </button>
         <RangeField label={t('inl.ov.from')} hint={timed ? t('inl.ov.timeHint') : t('inl.ov.secondsHint')} value={fromRef === null ? '' : text(fromRef)} start={start} timed={timed} testId="inl-ov-from" onSet={(ms) => setRange(ms, toRef)} />
         <RangeField label={t('inl.ov.to')} hint={timed ? t('inl.ov.timeHint') : t('inl.ov.secondsHint')} value={toRef === null ? '' : text(toRef)} start={start} timed={timed} testId="inl-ov-to" onSet={(ms) => setRange(fromRef, ms)} />
-        <label className={s.check}>
+        <label className={s.check} title={t('inl.ov.flagsTitle')}>
           <input
             type="checkbox"
             checked={x.edit.flagsIn}
@@ -130,28 +125,7 @@ export default function OverviewBar({ x, metas, mode, onMode, colourBy, onColour
           />
           <span>{t('inl.ov.flagsIn')}</span>
         </label>
-        <label className={s.field}>
-          <span>{t('inl.ov.colour')}</span>
-          <select value={colourBy} onChange={(e) => onColourBy(e.target.value as 'code' | 'run')} data-testid="inl-ov-colour">
-            <option value="code">{t('inl.ov.byCode')}</option>
-            <option value="run">{t('inl.ov.byRun')}</option>
-          </select>
-        </label>
-        {traces && (
-          <span className={s.traces} role="group" aria-label={t('inl.ov.traces')} title={t('inl.ov.tracesTitle')} data-testid="inl-ov-traces">
-            <span>{t('inl.ov.traces')}</span>
-            {PAIR_TRACES.map((k) => (
-              <label key={k} className={s.check}>
-                <input type="checkbox" checked={traces.shown[k]} onChange={() => traces.onToggle(k)} data-testid={`inl-ov-trace-${k}`} />
-                <span>{traces.names[k]}</span>
-              </label>
-            ))}
-          </span>
-        )}
         <span className={s.spacer} />
-        <button type="button" className={s.btn} onClick={() => onZoom(1 / 1.6)} aria-label={t('inl.ov.zoomIn')} title={t('inl.ov.zoomIn')} data-testid="inl-ov-zoom-in">+</button>
-        <button type="button" className={s.btn} onClick={() => onZoom(1.6)} aria-label={t('inl.ov.zoomOut')} title={t('inl.ov.zoomOut')} data-testid="inl-ov-zoom-out">−</button>
-        <button type="button" className={s.btn} onClick={onFit} data-testid="inl-ov-fit">{t('inl.ov.fit')}</button>
         <button
           type="button"
           className={`${tb.btn} ${fullscreen ? tb.on : ''}`}

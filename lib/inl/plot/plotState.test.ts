@@ -47,6 +47,18 @@ test('state changes: hide, colour, legend, reset; empty looks removed', () => {
   assert.equal(setNotes(p, 'inl:log:A', []).notes['inl:log:A'], undefined);
 });
 
+test('V6a: a trace hidden by default kept as shown once shown, hidden again by removing it; kept and read back', () => {
+  const on = setHidden(EMPTY_PLOTS, 'sweep', 'p', false, true);
+  assert.deepEqual(styleOf(on, 'sweep').traces, { p: { shown: true } });
+  const coloured = setColour(on, 'sweep', 'p', '#123456');
+  assert.deepEqual(coloured.looks.sweep.traces.p, { shown: true, colour: '#123456' });
+  assert.equal(setHidden(on, 'sweep', 'p', true, true).looks.sweep, undefined, 'hidden again: nothing left');
+  assert.deepEqual(setHidden(on, 'sweep', 'p', true).looks.sweep.traces.p, { hidden: true }, 'an ordinary hide drops shown');
+  assert.deepEqual(parseLooksText(looksText(coloured.looks)), coloured.looks);
+  assert.deepEqual(readLooks({ sweep: { traces: { p: { shown: true, hidden: true }, n: { shown: 'yes' } } } }), { sweep: { traces: { p: { hidden: true } } } });
+  assert.equal(linkPlots(on.looks), undefined, 'the link carries hidden traces and colours only');
+});
+
 test('session file: plots read back exactly; an old file reads as before; bad entries dropped, not refused', () => {
   const p = sample();
   const text = sessionText({ ...base(), plots: p });

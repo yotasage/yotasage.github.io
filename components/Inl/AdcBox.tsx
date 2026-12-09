@@ -26,6 +26,7 @@ import type { InlPick } from './warnings';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
+import { SweepShow } from './ChartStrip';
 import ViewTools from './ViewTools';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
@@ -156,6 +157,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
             </button>
           ))}
         </div>
+        {sweepOn && <SweepShow />}
         {!sweepOn && <span className={rs.chartNote} data-testid="inl-adc-note" title={note}>{note}</span>}
         <ViewTools />
         {!sweepOn && data && <FigureButton slot="adc" testId="inl-adc-export" />}
@@ -192,7 +194,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
         >
           <canvas ref={canvas} className={rs.chartCanvas} />
           {readout && (
-            <div className={rs.hover} data-testid="inl-adc-hover" data-code={hover?.code} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
+            <div ref={lg.readout} className={rs.hover} data-testid="inl-adc-hover" data-code={hover?.code} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
               {readout}
             </div>
           )}

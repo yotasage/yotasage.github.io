@@ -82,8 +82,9 @@ function readTraceStyle(v: unknown): TraceStyle | null {
   if (!isObj(v)) return null;
   const out: TraceStyle = {};
   if (v.hidden === true) out.hidden = true;
+  if (v.shown === true && !out.hidden) out.shown = true;
   if (goodColour(v.colour)) out.colour = v.colour;
-  return out.hidden || out.colour ? out : null;
+  return out.hidden || out.shown || out.colour ? out : null;
 }
 
 export function readPlace(v: unknown): LegendPlace | null {
@@ -241,14 +242,14 @@ function putTrace<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string
   const look = p.looks[kind] ?? { traces: {} };
   const s = f({ ...look.traces[id] });
   const traces = { ...look.traces };
-  if (s.hidden || s.colour) traces[id] = { ...(s.hidden ? { hidden: true } : {}), ...(s.colour ? { colour: s.colour } : {}) };
+  if (s.hidden || s.shown || s.colour) traces[id] = { ...(s.hidden ? { hidden: true } : s.shown ? { shown: true } : {}), ...(s.colour ? { colour: s.colour } : {}) };
   else delete traces[id];
   return putLook(p, kind, { ...look, traces });
 }
 
-/** A trace of a kind hidden or shown. */
-export const setHidden = <A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, hidden: boolean): PlotsState<A> =>
-  putTrace(p, kind, id, (s) => ({ ...s, hidden: hidden || undefined }));
+/** A trace of a kind hidden or shown; `byDefault`: one the page hides until asked (V6a), kept as `shown` when shown. */
+export const setHidden = <A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, hidden: boolean, byDefault = false): PlotsState<A> =>
+  putTrace(p, kind, id, (s) => (byDefault ? { ...s, hidden: undefined, shown: hidden ? undefined : true } : { ...s, hidden: hidden || undefined, shown: undefined }));
 
 /** A trace of a kind in a colour (`null`: its own colour again). A colour that is not allowed changes nothing. */
 export function setColour<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, colour: string | null): PlotsState<A> {

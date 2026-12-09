@@ -9,7 +9,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { ChartStyle, ChartTrace, TraceNames, TraceStyle } from '../../lib/inl/plot/frame';
-import { LEGEND, listWithLegend, type LegendPlace, type Measure } from '../../lib/inl/plot/legend';
+import { LEGEND, listWithLegend, type LegendPlace, type Measure, type MoreLabel } from '../../lib/inl/plot/legend';
 import { fontCss } from '../../lib/plotter/scene/font';
 import type { DisplayList } from '../../lib/plotter/scene/list';
 import { font, type ChartTheme } from '../../lib/inl/chart/theme';
@@ -55,14 +55,29 @@ export function syncLooks(next: Readonly<Record<string, KindLook>>, commit: Look
 export const getLooks = (): Readonly<Record<string, KindLook>> => looks;
 
 const EMPTY: Readonly<Record<string, TraceStyle>> = Object.freeze({});
+/**
+ * V6a: traces hidden until the visitor shows them (kept as `shown` then, plotState.ts' `setHidden(…, byDefault)`): the
+ * Sweep's P, N and common mode of an accepted pair (D34: A − B alone at first), whose lanes Overview.tsx makes only when
+ * shown, so the legend and Traces ▾ are the one place to show them.
+ */
+const DEFAULT_HIDDEN: Readonly<Record<string, ReadonlySet<string>>> = { sweep: new Set(['p', 'n', 'cm']) };
+const byDefault = (kind: string, id: string): boolean => !!DEFAULT_HIDDEN[kind]?.has(id);
+/** Whether a trace of a kind is hidden now (a default-hidden one until shown). */
+export function traceHidden(kind: string, id: string): boolean {
+  const s = looks[kind]?.traces[id];
+  return byDefault(kind, id) ? !s?.shown : !!s?.hidden;
+}
 const styles = new Map<string, { traces: unknown; pv: unknown; style: ChartStyle }>();
-/** The builder's style of a kind (stable while nothing changes), with a colour being picked shown. */
+/** The builder's style of a kind (stable while nothing changes), with a colour being picked shown and the default-hidden traces hidden. */
 export function styleFor(kind: string): ChartStyle {
   const traces = looks[kind]?.traces ?? EMPTY;
   const pv = preview?.kind === kind ? preview : null;
   const c = styles.get(kind);
   if (c && c.traces === traces && c.pv === pv) return c.style;
-  const style: ChartStyle = { traces: pv ? { ...traces, [pv.id]: { ...traces[pv.id], colour: pv.colour } } : traces };
+  const out: Record<string, TraceStyle> = { ...traces };
+  for (const id of DEFAULT_HIDDEN[kind] ?? []) if (!traces[id]?.shown) out[id] = { ...traces[id], hidden: true };
+  if (pv) out[pv.id] = { ...out[pv.id], colour: pv.colour };
+  const style: ChartStyle = { traces: out };
   styles.set(kind, { traces, pv, style });
   return style;
 }
@@ -83,16 +98,16 @@ function send(change: PlotChange, next: (p: PlotsState) => PlotsState): void {
 /** A trace hidden or shown (one undo entry). */
 export function hideTrace(kind: string, id: string, hidden: boolean, name: string): void {
   flushColour();
-  if (!!looks[kind]?.traces[id]?.hidden === hidden) return;
-  send({ kind: hidden ? 'hide' : 'show', name }, (p) => setHidden(p, kind, id, hidden));
+  if (traceHidden(kind, id) === hidden) return;
+  send({ kind: hidden ? 'hide' : 'show', name }, (p) => setHidden(p, kind, id, hidden, byDefault(kind, id)));
 }
 
 /** Several traces hidden or shown as one undo entry (Show ▾'s polynomials). */
 export function hideTraces(kind: string, ids: readonly string[], hidden: boolean, name: string): void {
   flushColour();
-  const todo = ids.filter((id) => !!looks[kind]?.traces[id]?.hidden !== hidden);
+  const todo = ids.filter((id) => traceHidden(kind, id) !== hidden);
   if (!todo.length) return;
-  send({ kind: hidden ? 'hide' : 'show', name }, (p) => todo.reduce((q, id) => setHidden(q, kind, id, hidden), p));
+  send({ kind: hidden ? 'hide' : 'show', name }, (p) => todo.reduce((q, id) => setHidden(q, kind, id, hidden, byDefault(kind, id)), p));
 }
 
 /** A colour picked for a trace: shown at once, committed when the picking pauses (`now`: at once). */
@@ -181,14 +196,19 @@ export function legendMeasure(th: ChartTheme): Measure | undefined {
 
 /** A built chart's list with the kind's looks' legend in its automatic place (the report). */
 export function reportLegend(c: Parameters<typeof listWithLegend>[0], th: ChartTheme, looks: Readonly<Record<string, KindLook>> | undefined, kind: string): DisplayList {
-  return listWithLegend(c, th, { traces: looks?.[kind]?.traces ?? {} }, null, legendMeasure(th));
+  return listWithLegend(c, th, { traces: looks?.[kind]?.traces ?? {} }, null, legendMeasure(th), legendMore());
 }
 
-let namesOf: { t: PlotWords; names: TraceNames } | null = null;
+let namesOf: { t: PlotWords; names: TraceNames; more: MoreLabel } | null = null;
 /** The page's words for the traces the charts have no words of their own for (`names` of every builder). */
 export function traceNames(t: PlotWords): TraceNames {
   if (namesOf?.t === t) return namesOf.names;
   const names: TraceNames = Object.freeze(Object.fromEntries(['band', 'bars', 'half', 'one', 'limit', 'carry', 'largest', 'visits'].map((id) => [id, t(`inl.trace.${id}`)])));
-  namesOf = { t, names };
+  namesOf = { t, names, more: (n) => t('inl.looks.more', { n }) };
   return names;
+}
+
+/** V6a (BL430): the words of a long legend's "+ n more" row in the page's language (English before the first chart). */
+export function legendMore(): MoreLabel | undefined {
+  return namesOf?.more;
 }

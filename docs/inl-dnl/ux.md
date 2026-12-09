@@ -64,6 +64,16 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   chart shown, its own colour again, Default looks and Legend back in the corner. Show ▾'s ±0.5 LSB, ±1 LSB and
   polynomials are traces too: unticking hides them (still listed), ticking asks for them and shows them. Every change
   is an entry of the page's one undo stack ("hide B", "colour of B", "move legend").
+- **The strip and the Sweep** (V6a): each control has one place. Zoom, Show all and the traces of every chart are the
+  strip's (Fit, the Zoom box, + and -, Traces ▾); the Sweep's own row keeps what only the Sweep does (drag mode, Whole
+  log, From and To, flagged readings, fullscreen), and its band colours are in its Show ▾. With an accepted pair the
+  Sweep shows A − B alone at first; P, N and the common mode are in its legend and Traces ▾, listed hidden, and a
+  click there shows each as a lane of its own (one undo entry, kept with the looks); hidden again, its lane goes. With
+  every one hidden, A − B keeps its lane, empty. Below 1280 px the strip wraps rather than scrolling its controls out
+  of sight.
+- **A long legend** (V6a, BL430) takes at most half the chart's height: the traces past that fold into a last row,
+  "+ n more in Traces", whose click opens Traces ▾ with every trace. The hover readout moves under the legend wherever
+  it would cover it.
 - **Every wait shown** (CLAUDE.md): the running stage, its share done and time left on the status line, and a busy
   note in the place whose result is being recomputed (dimmed, never shown as current); short waits (< 150 ms) show
   nothing; Cancel within 200 ms.
@@ -75,7 +85,8 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   readings left out, clock fit residual high) opens the place that shows it.
 - **Clock offset:** typed in the Inspector (h, min, s and an optional rate in ppm), nudged by ± 1 reading with keys,
   or reset to the fitted value or to "header clocks only"; the overview of the second log moves live while it changes.
-- **Phone:** the chart first and full width; Logs, Inspector and dock as bottom sheets (plotter design.md §9); 40 px
+- **Phone:** the chart first and full width with its strip (tabs in one row, the menus and tools under them) and the
+  headline figures under it; Setup, Results, Dock and Theory as sheets from the bottom bar (plotter design.md §9); 40 px
   targets; no hover-only controls.
 
 ## Words
