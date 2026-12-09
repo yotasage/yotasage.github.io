@@ -49,11 +49,11 @@ faster to a right answer and shows more:
 | R15 | With a differential pair defined, the main plot shows the sweep as the differential signal (owner, 2026-12-08) | V2a–V2b |
 | R16 | Plotting as in the plotter: zoom and pan, annotations, each trace shown or hidden in every plot, trace colours, "and so on" (owner, 2026-12-08) | V3a–V5b |
 | R17 | A configurable headline strip of the most common figures above the chart, in large type readable from a distance, each tile a pointer to its row in the Results rail (one home), with Customize…, pins, units, presets by application, limits with pass/fail, a meter view, compare to a reference and collapse, kept and undoable; the same as the FFT tool's (owner, 2026-12-09, relayed by the FFT coordinator; confirmed "yes, go ahead with phase 6 after V6b") | H0–H3 |
-| R18 | Theory as a tab in the header, as the site's other tools have it, not the narrow panel over the rail (owner, 2026-12-09, after testing phases 5 and 6: "the theory sidebar is just too narrow"; amends R13 and D33) | P0, phase 7 |
-| R19 | Enough contrast on the buttons that collapse and show the side panels and on the headline strip's figures (owner, 2026-12-09: "almost not possible to see properly") | P0, phase 7 |
-| R20 | Zoom by dragging on the chart, as the plotter does (owner, 2026-12-09) | P0, phase 7 |
-| R21 | A trace inspector as the plotter has: a trace's properties opened from the left panel, with a freely chosen colour and its other looks, not a click that steps to the next colour (owner, 2026-12-09) | P0, phase 7 |
-| R22 | Export every chart as a figure, the Python code that draws it, and presets for publications (owner, 2026-12-09) | P0, phase 7 |
+| R18 | Theory as a tab in the header, as the site's other tools have it, not the narrow panel over the rail (owner, 2026-12-09, after testing phases 5 and 6: "the theory sidebar is just too narrow"; amends R13 and D33) | P3 (D49) |
+| R19 | Enough contrast on the buttons that collapse and show the side panels and on the headline strip's figures (owner, 2026-12-09: "almost not possible to see properly") | P1 (D50) |
+| R20 | Zoom by dragging on the chart, as the plotter does (owner, 2026-12-09) | P4 (D51) |
+| R21 | A trace inspector as the plotter has: a trace's properties opened from the left panel, with a freely chosen colour and its other looks, not a click that steps to the next colour (owner, 2026-12-09) | P5a, P5b (D52, D53) |
+| R22 | Export every chart as a figure, the Python code that draws it, and presets for publications (owner, 2026-12-09) | P6a–P6c (D54, D55) |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -103,7 +103,7 @@ faster to a right answer and shows more:
 
 ## Phases and status
 
-Details and the "done when" of every step are in [milestones.md](milestones.md) (L0–R1) and [milestones-2.md](milestones-2.md) (phase 5), [milestones-3.md](milestones-3.md) (phase 6). The finished rows of phases 1–4 are in [plan-done.md](plan-done.md).
+Details and the "done when" of every step are in [milestones.md](milestones.md) (L0–R1) and [milestones-2.md](milestones-2.md) (phase 5), [milestones-3.md](milestones-3.md) (phase 6), [milestones-4.md](milestones-4.md) (phase 7). The finished rows of phases 1–4 are in [plan-done.md](plan-done.md).
 
 | Step | What | Status |
 |---|---|---|
@@ -135,8 +135,18 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | H2b | Customize…, pins on rail rows, a tile's menu, units, limits with pass/fail (page) | **Done** 2026-12-09 ([notes-H2b.md](notes-H2b.md)): HeadlineEdit.tsx (part `headEdit`), pins and `headEdit` in the strip's chunk, the tiles in the undo edit, the session's `headline`; area `headline` (+ ui-headedit.mjs) and a11y; B-JS 118.9 kB; BL447–BL448 |
 | H2c | Meter view, compare with a reference source (page) | **Done** 2026-12-09 ([notes-H2c.md](notes-H2c.md)): the meter view over the stage (`inl-headline-meter`, kept), "Compare with" in Customize… and the tile menu, Δ after the limit, the chip that clears it, short sub-lines and tiles sized to their text (nothing cut); area `headline` (+ ui-headmeter.mjs, 81 checks), B-JS 118.9 kB |
 | H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | **Done** 2026-12-09 ([notes-H3.md](notes-H3.md)): area `headhome` (one home: 112 strips, 1062 tiles, 620 presses in EN and NB; D42 at four sizes with seven tiles, a limit and a Δ; BL449 closed), a limit the value rounds onto shown with the digits that decide it; whole `npm run ui` 1320 PASS; B-JS 119.0 kB |
-| | **Phase 7: the owner's test of phases 5 and 6** (R18–R22, 2026-12-09; branch `inl-dnl-2`; [milestones-4.md](milestones-4.md) once P0 writes it) | |
-| P0 | Research and decisions: the theory tab (R18), the contrast faults measured (R19), the plotter's drag zoom against `lib/inl/plot/view.ts` (R20), a trace inspector reusing the plotter's parts where the display lists allow (R21), figure export, Python code and publication presets reusing the plotter's (R22); B-JS room; splits the steps | Running |
+| | **Phase 7: the owner's test of phases 5 and 6** (R18–R22, 2026-12-09; branch `inl-dnl-2`; [milestones-4.md](milestones-4.md), [notes-P0.md](notes-P0.md), D49–D56) | |
+| P0 | Research and decisions: the theory tab (R18), the contrast faults measured (R19), the plotter's drag zoom against `lib/inl/plot/view.ts` (R20), a trace inspector reusing the plotter's parts where the display lists allow (R21), figure export, Python code and publication presets reusing the plotter's (R22); B-JS room; splits the steps | **Done** 2026-12-09 ([notes-P0.md](notes-P0.md), D49–D56 in [decisions-2.md](decisions-2.md), steps in [milestones-4.md](milestones-4.md)): the theory tab as the FFT's U7 (five differences listed); the pressed panel and headline toggles measured at 1.20 / 1.30 / 1.28:1 (Light / Dark / HC), the headline's figures all ≥ 4.8:1; right-drag zoom everywhere and left-drag in Select but on the Sweep; the trace inspector in the left Inspector; Python per chart kind with the plotter's presets (Python 3.14 with matplotlib here); B-JS room by BL440 first; owner questions Q1–Q5 with defaults |
+| P1 | Contrast of the panel, headline and fullscreen toggles and the checked view tools in INL's own CSS; area `contrast` in three themes (page, D50) | Planned |
+| P2 | Room under B-JS: the notes' code loaded on first use (BL440), B-JS ≤ 114 kB (page, D56) | Planned |
+| P3 | Theory as a tab: centred "Analyser · Theory" in the title bar (also on a phone), a full-width view with contents, links and Back returning with the focus, the analyser kept; `#theory` and the session (page, D49) | Planned |
+| P4 | Drag zoom: right-drag everywhere, left-drag in Select on every chart but the Sweep, axis-strip pan; `dragZoomAxes` checked against the plotter (engine and page, D51) | Planned |
+| P5a | Trace looks (engine): width, dash, markers, opacity, name per trace; the log-wide kind `*`; hex log colours; forms and undo labels (D53) | Planned |
+| P5b | The trace inspector (page): the Inspector's Trace section opened from Logs, the legend and Traces ▾, in its own part (D52) | Planned |
+| P6a | Python figures (engine): `PyFigure`, the matplotlib writer with presets, Transfer, INL, DNL, histogram and ADC; `check-py.mjs` runs the scripts (D55) | Planned |
+| P6b | Python for compare, noise, bits, averaging, drift, auxiliary and the Sweep; PNG, SVG and PDF at a preset's size, text and lines (engine, D54, D55) | Planned |
+| P6c | The export dialog "Figure for publication…" with the plotter's preset fields, preview, PNG/SVG/PDF/Python/ZIP and Copy Python (page, D54) | Planned |
+| P7 | Checks: the whole `npm run ui`, area `shots` with the new parts, `contrast`, B-JS, `npm run verify`, docs and the state of phase 7 | Planned |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
@@ -196,14 +206,14 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 
 ## Files of this plan
 
-- [decisions.md](decisions.md): every decision with its status and reason (D1 and on).
+- [decisions.md](decisions.md): every decision with its status and reason (D1–D48); [decisions-2.md](decisions-2.md) D49 and on.
 - [research.md](research.md): the answers in short and the sources (L0), with [research-methods.md](research-methods.md),
   [research-steps.md](research-steps.md) and [research-tools.md](research-tools.md) (the features list, R8).
 - [architecture.md](architecture.md): the data model, the pipeline, the worker, what is reused from the site (L0).
 - [performance.md](performance.md): budgets, fixtures, how they are measured.
 - [ux.md](ux.md): the flow, the first minute, interaction rules. [design.md](design.md): the page's look.
 - [security.md](security.md): what the tool reads and writes, and the limits.
-- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research; [milestones-3.md](milestones-3.md) for phase 6 (H0–H3), with [notes-H0.md](notes-H0.md); [plan-done.md](plan-done.md) the finished rows of phases 1–4.
+- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research; [milestones-3.md](milestones-3.md) for phase 6 (H0–H3), with [notes-H0.md](notes-H0.md); [milestones-4.md](milestones-4.md) for phase 7 (P0–P7), with [notes-P0.md](notes-P0.md); [plan-done.md](plan-done.md) the finished rows of phases 1–4.
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
 - [coordinator.md](coordinator.md): the hand-over of 2026-12-08: state, the paused L11a, how steps were run, the agreements with the FFT plan.
 - [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md), the harness in [modules-harness.md](modules-harness.md), the ADC tests in [modules-adc.md](modules-adc.md)).
