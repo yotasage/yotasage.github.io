@@ -205,3 +205,12 @@ change: the footer's Cite colour, BL311 for the other pages; next free **BL312**
 `inl-dnl-2` (phase 7, R18–R22: theory tab, contrast, drag zoom, trace inspector, figure export); `-9b` messages before
 any of its steps changes `lib/plotter/`, `components/Plotter/`, the studio tokens or `scripts/harness/plotter/`. Both
 sessions agree a shared token change before either makes one.
+
+**Owner's word, 2026-12-09 (later):** fix BL317, BL318 and BL319 (U7c); drag zoom, movable harmonic and fundamental
+labels and annotations as in the plotter (U8; INL's D51 is the gesture list, adopted as is, its left drag on empty plot
+area included); and **"You may start an additional agent for research and documentation work"**: beside the one code
+step agent, one research/docs agent may run, writing only its own notes file, with no builds, browsers or harness UI and
+off ports 3029–3032, committing only its own path. Checkpoint 2 reached at `b1991d1b` (notes-CP2.md); it found BL320
+(Welch level 0.81 dB low) and BL321, which go to U7d before U8. Order: U7c, U7d, U8a (running) → U8b…, X1. `-9b` cleared
+BL317's change to `displayPlot.ts` and asks to be told before any change to `lib/plotter/interaction.ts`,
+`exportPresets.ts`, `ExportSetupFields.tsx`, `escape.ts` or the fonts.

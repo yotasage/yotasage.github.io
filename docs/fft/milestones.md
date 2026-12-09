@@ -429,6 +429,26 @@ Split in three before it started (page steps reach 250–430k tokens):
   1440 or 1024 in EN and NB in any state of the matrix; area `strip` still finds every tile equal to its row; a check
   finds the legend and the note apart at 390 in EN and NB; axe on the Theory has no landmark-one-main; B-JS ≤ 251.5 kB.
 
+
+- **U7c: three more small fixes (owner, 2026-12-09).** BL317: reference-line labels that would overlap are stacked in
+  `lib/plotter/scene/displayPlot.ts` `refLineItems` (cleared with the INL & DNL coordinator `-9b`: INL does not use it);
+  labels that do not overlap stay where they are. BL318: SNR's capped value short, its words in the sub-line, as SFDR's
+  (U7b). BL319: what axe's `region` counts outside a landmark on the analyzer's tab panel gets a landmark or none.
+  **Done when:** the Shape view with Rectangular shows both labels apart in EN and NB at 390 and 1440; the plotter's
+  `npm test` and harness `npm run check` pass unchanged; area `strip` finds every tile equal to its row; axe's moderate
+  list has no `region` in any scan; B-JS ≤ 251.5 kB.
+- **U7d: Welch levels and frequency (engine; Checkpoint 2).** BL320: a tone's level on a Welch spectrum reads 0.81 dB
+  low (T2's spur, 0.23 bin off the segment's grid; right in S2b): find the cause (the band summed around the peak, the
+  window Auto picks on a Welch, the bin centre) and fix it with an A-row against the truth. BL321: on a Welch estimate the
+  frequency is interpolated as on a single record and "coherent" is judged per segment honestly (or not claimed).
+  **Done when:** an accuracy row reads a tone's level on a Welch spectrum within ±0.2 dB and its frequency within ±0.1 bin
+  at 0, 0.23 and 0.5 bin off the grid for Auto, Hann and Blackman–Harris; no Welch estimate says "coherent" unless every
+  segment is; the benchmark's T2 is right again.
+- **U8: drag zoom, movable labels, annotations (owner, 2026-12-09:** "the same drag action zoom features as the plotter
+  tool", "The text boxes for the harmonics and fundamental should be movable", "Annotations should be possible to add
+  same as for the plotter tool"**).** U8a researches and proposes D41–D43 and the code steps ([notes-U8a.md](notes-U8a.md));
+  drag zoom follows the INL & DNL analyser's D51 so the two tools work alike.
+
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 
 ## Phase 4: the first minute

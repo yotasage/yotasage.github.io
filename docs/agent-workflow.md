@@ -50,6 +50,8 @@ cost about 45% less, before counting savings from fewer checks.
 - **One agent at a time.** Do not run two agents side by side, not even a research agent beside a code agent: the
   owner often has other sessions open, and parallel agents use up the 5-hour limit too fast (2026-11-11, resistor
   lookup). Pause the second one and resume it with `SendMessage` when the first is done.
+  Exception (owner, 2026-12-09): one research or documentation agent may run beside the code step agent, if it
+  only reads and writes its own notes file, runs no builds, browsers or harness UI, and commits only its own path.
 - **Split a step into engine and page** when it has both: an agent that writes framework-free code checked by tests
   alone (no dev server, no screenshots) stays smaller than one that also builds and looks at the page. In the
   resistor lookup the page steps still reached 215–285k tokens against briefs asking for 150–180k, so give a page
