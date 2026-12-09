@@ -6,9 +6,10 @@
 // trial within 1.1 s and cannot be saved; Record with and without "include the lines already shown"; undo and redo of
 // add, edit, start/stop and delete; a reload keeps the setup and running loggers start with their port; the panel and
 // editor in Dark and High Contrast, at 800 px (panel and editor over the terminal) and Record at 390 px.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileDevices, record } from './lib.mjs';
+import { compileDevices, record, ROOT } from './lib.mjs';
 import { f1, openArea, shot, waitFor } from './ui-lib.mjs';
 
 const G = 'loggers';
@@ -200,7 +201,8 @@ export async function runLoggers(browser, base, bundle) {
     await page.click('[data-testid=serial-le-start]');
     const tempId = await waitFor(page, () => idOf(page, 'temp'), 3000);
     const running = await waitFor(page, async () => (await infos(page))[tempId]?.state === 'running', 5000);
-    record(G, 'Start (the second click) runs the temperature logger', !!running && csvHead.join(',') === 'time,temp', `id ${tempId}; CSV sample ${csvHead.join(',')}`);
+    // S6c1 (D281): the capture takes the unit the line writes after the value
+    record(G, 'Start (the second click) runs the temperature logger', !!running && csvHead.join(',') === 'time,temp (°C)', `id ${tempId}; CSV sample ${csvHead.join(',')}`);
     await shot(page, 'loggers-1440-editor');
     await page.waitForTimeout(12000);
     await stopById(page, tempId);
@@ -439,6 +441,124 @@ export async function runLoggers(browser, base, bundle) {
     await shot(page, 'loggers-390-record');
     record(G, 'at 800 px the panel shows and the editor fits; at 390 px Record works', panelVisible && !!fits && fits.right <= fits.vw + 1 && fits.over <= 1 && phoneRec,
       `panel ${panelVisible}; editor ${JSON.stringify(fits)}; Record at 390 px ${phoneRec}`);
+  } finally {
+    await context.close();
+  }
+  await runLoggersS6c1(browser, base, bundle);
+}
+
+const hubParts = (page) => page.evaluate(() => {
+  const h = window.__serial.hub.get();
+  return { loggers: h.loggers.list, tiles: h.tiles.list, rules: h.rules.list.length };
+});
+
+/** The tile's value and unit as drawn, painted now (S5c3's handle). */
+const tileDrawn = (page, id) => page.evaluate((i) => {
+  window.__serialValues?.paint();
+  const el = document.querySelector(`[data-testid=serial-tile][data-id=${i}]`);
+  const q = (k) => el?.querySelector(`[data-testid=serial-tile-${k}]`)?.textContent ?? null;
+  return el ? { value: q('value'), unit: q('unit') } : null;
+}, id);
+
+const editorOpen = (page) => page.$('[data-testid=serial-logger-editor]').then((x) => !!x);
+
+/**
+ * S6c1: an example's first open sets up its loggers and tiles as one undo entry, and only once (D280, finding 2);
+ * Escape closes the logger editor from the terminal and from its own fields, but a dialog takes it first (D289,
+ * finding 21); Record is off on a saved log's tab with its reason (D286, finding 13). A context of its own, with the
+ * examples not yet set up (`examples: true`).
+ */
+export async function runLoggersS6c1(browser, base, bundle) {
+  const { context, page } = await openArea(browser, base, G, { bundle, examples: true });
+  try {
+    await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
+    await page.click('[data-device=lab-board]');
+    const seeded = await waitFor(page, async () => {
+      const h = await hubParts(page);
+      return h.loggers.length === 1 && h.tiles.length === 1 ? h : false;
+    }, 6000);
+    const lg = seeded ? seeded.loggers[0] : null;
+    const tile = seeded ? seeded.tiles[0] : null;
+    const running = lg ? await waitFor(page, async () => (await infos(page))[lg.id]?.state === 'running', 8000) : false;
+    const drawn = tile ? await waitFor(page, async () => {
+      const x = await tileDrawn(page, tile.id);
+      return x && /\d/.test(x.value ?? '') ? x : false;
+    }, 12000) : null;
+    const undoTitle = await page.getAttribute('[data-testid=serial-undo]', 'title');
+    await shot(page, 'loggers-1440-example');
+    record(G, 'the lab board opens with its temperature logger running and its T1 tile in °C (examples.md, finding 2)',
+      !!lg && lg.spec.name === 'temperature' && lg.on && !!running && tile?.label === 'T1' && tile?.unit === '°C' && tile?.logger === 'temperature' && drawn?.unit === '°C' && seeded?.rules === 1,
+      `logger ${lg?.spec.name} ${running ? 'running' : 'not running'}; tile ${tile?.label} "${drawn?.value} ${drawn?.unit}"; ${seeded?.rules} colour rule; undo "${undoTitle}"`);
+
+    await page.click('[data-testid=serial-undo]');
+    const gone = await waitFor(page, async () => {
+      const h = await hubParts(page);
+      return h.loggers.length === 0 && h.tiles.length === 0 && h.rules === 0 ? h : false;
+    }, 3000);
+    const stripGone = gone ? await waitFor(page, async () => !(await page.$('[data-testid=serial-tile]')), 2000) : false;
+    // a later open (after a reload) does not set them up again
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('[data-testid=serial-shell]', { timeout: 30000 });
+    if (await page.isVisible('[data-testid=serial-start]')) await page.click('[data-device=lab-board]');
+    else {
+      await page.click('[data-testid=serial-port-menu]');
+      await page.click('[data-testid=serial-menu-dev-lab-board]');
+    }
+    await waitFor(page, () => page.evaluate((i) => (window.__serial?.client?.mirrors.get(i)?.size ?? 0) >= 3, LAB), 20000);
+    await page.waitForTimeout(800);
+    const again = await hubParts(page);
+    record(G, 'one undo takes the example\'s logger, tile and colour rule away; a later open does not set them up again',
+      !!gone && !!stripGone && again.loggers.length === 0 && again.tiles.length === 0,
+      `after undo ${gone ? `${gone.loggers.length} loggers, ${gone.tiles.length} tiles, ${gone.rules} rules` : 'still there'}, strip gone ${!!stripGone}; reopened: ${again.loggers.length} loggers, ${again.tiles.length} tiles`);
+
+    // Escape closes the editor: from the terminal, from its own field; an open pop-up takes it first
+    await page.click('[data-testid=serial-logger-new]');
+    await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
+    await page.evaluate(() => document.querySelector('[data-testid=serial-scroller]')?.focus());
+    await page.keyboard.press('Escape');
+    const fromTerm = await waitFor(page, async () => !(await editorOpen(page)), 2000);
+    await page.click('[data-testid=serial-logger-new]');
+    await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
+    await page.focus('[data-testid=serial-le-name]');
+    await page.keyboard.press('Escape');
+    const fromField = await waitFor(page, async () => !(await editorOpen(page)), 2000);
+    await page.click('[data-testid=serial-logger-new]');
+    await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
+    await page.click('[data-testid=serial-record-menu]');
+    await page.waitForSelector('[data-testid=serial-record-pop]', { timeout: 3000 });
+    await page.focus('[data-testid=serial-record-shown]');
+    await page.keyboard.press('Escape');
+    const popClosed = await waitFor(page, async () => !(await page.isVisible('[data-testid=serial-record-pop]')), 2000);
+    const stillOpen = await editorOpen(page);
+    await page.keyboard.press('Escape');
+    const thenClosed = await waitFor(page, async () => !(await editorOpen(page)), 2000);
+    record(G, 'Escape closes the logger editor from the terminal and from its fields; an open pop-up takes it first (finding 21)',
+      !!fromTerm && !!fromField && !!popClosed && stillOpen && !!thenClosed,
+      `from the terminal ${!!fromTerm}; from the name field ${!!fromField}; Record ▾ closed first ${!!popClosed} with the editor kept ${stillOpen}, then closed ${!!thenClosed}`);
+
+    // Record on a saved log's tab: off, with its reason; on again on the port's tab
+    mkdirSync(join(ROOT, '.local'), { recursive: true });
+    const small = join(ROOT, '.local', 's6c1-small.csv');
+    writeFileSync(small, `time,temp\n${Array.from({ length: 50 }, (_, i) => `2026-12-09T13:00:${String(i).padStart(2, '0')}.000Z,${(25 + i / 100).toFixed(2)}`).join('\n')}\n`);
+    await page.setInputFiles('[data-testid=serial-log-file]', small);
+    const fileId = await waitFor(page, () => page.evaluate(() => {
+      const m = [...window.__serial.client.mirrors.entries()].find(([k, v]) => k.startsWith('file-') && v.state.kind === 'closed' && v.end > 10);
+      return m ? m[0] : false;
+    }), 15000);
+    if (fileId) await page.click(`[data-testid=serial-tab][data-id="${fileId}"]`).catch(() => undefined);
+    const onFile = await waitFor(page, () => page.evaluate(() => {
+      const b = document.querySelector('[data-testid=serial-record]');
+      return b && b.disabled ? { title: b.title, menu: document.querySelector('[data-testid=serial-record-menu]')?.disabled } : false;
+    }), 3000);
+    await shot(page, 'loggers-1440-record-file');
+    const n0 = (await list(page)).length;
+    await page.evaluate(() => window.__serialLoggers.api.record(false));
+    const n1 = (await list(page)).length;
+    await page.click(`[data-testid=serial-tab][data-id=${LAB}]`).catch(() => undefined);
+    const onPort = await waitFor(page, () => page.isEnabled('[data-testid=serial-record]'), 3000);
+    record(G, 'Record is off on a saved log\'s tab, with its reason in its title, and on again on the port\'s tab (finding 13)',
+      !!fileId && !!onFile && onFile.menu === true && /saved log/.test(onFile.title) && n1 === n0 && !!onPort,
+      `tab ${fileId}; Record ${onFile ? `off ("${onFile.title.slice(0, 70)}…"), ▾ off ${onFile.menu}` : 'on'}; record() made ${n1 - n0} loggers; on the port's tab ${!!onPort}`);
   } finally {
     await context.close();
   }

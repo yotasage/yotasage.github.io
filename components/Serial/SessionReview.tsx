@@ -41,7 +41,7 @@ export default function SessionReview({ t, s }: { t: TFunc; s: SessionApi }) {
           {rv.saved && <p className={`${css.sec} ${css.muted}`}>{t('serialSession.review.saved', { when: new Date(rv.saved).toLocaleString() })}</p>}
           {!sum && (
             <p className={css.sec} role="status" data-testid="serial-review-trying">
-              {t('serialSession.review.trying', { n: rv.trial.n })} {rv.trial.n > 0 ? `${rv.trial.done} / ${rv.trial.n}` : ''}
+              {t(rv.trial.n === 1 ? 'serialSession.review.trying1' : 'serialSession.review.trying', { n: rv.trial.n })} {rv.trial.n > 0 ? `${rv.trial.done} / ${rv.trial.n}` : ''}
             </p>
           )}
           {sum && (

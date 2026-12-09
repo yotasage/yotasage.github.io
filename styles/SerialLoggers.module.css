@@ -413,3 +413,44 @@
   max-width: 300px;
   padding: var(--pl-space-2);
 }
+
+/* S6c1 (D282): the preview's last lines, the rule's lines with a bar, the capture's match and groups tinted in the
+   logger's colour (--lg-c); the text keeps the panel's ink, so its contrast stays that of the well */
+.marked {
+  max-height: 140px;
+  overflow: auto;
+  padding: 2px 0;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  font: 400 11px / 17px var(--pl-mono);
+}
+
+.mline {
+  padding: 0 6px 0 4px;
+  border-left: 3px solid transparent;
+  color: var(--pl-ink-2);
+  white-space: pre;
+}
+
+.mline[data-taken] {
+  border-left-color: var(--lg-c, var(--pl-accent));
+  color: var(--pl-ink);
+}
+
+.match,
+.group {
+  padding: 1px 0;
+  border-radius: 2px;
+  color: inherit;
+}
+
+.match {
+  background: color-mix(in srgb, var(--lg-c, var(--pl-accent)) 16%, transparent);
+}
+
+.group {
+  background: color-mix(in srgb, var(--lg-c, var(--pl-accent)) 38%, transparent);
+  text-decoration: underline 2px var(--lg-c, var(--pl-accent));
+  text-underline-offset: 3px;
+}

@@ -104,7 +104,7 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
               )}
             </>
           ) : (
-            <p className={ins.hint}>{t('serialValues.ins.port', { name: sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
+            <p className={ins.hint}>{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? t(`serial.dev.${tile.source.slice(7)}`) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
           )}
         </Section>
       </div>
@@ -167,9 +167,10 @@ function StatsFields({ t, tile, set }: { t: TFunc; tile: ValueTileSpec; set: (p:
         <Field label={t('serialValues.ins.stale')}>
           <select value={tile.staleMs === null ? 'auto' : 'set'} onChange={(e) => set({ staleMs: e.target.value === 'auto' ? null : 10_000 })} data-testid="serial-ti-stale-kind">
             <option value="auto">{t('serialValues.ins.staleAuto')}</option>
-            <option value="set">{t('serialValues.ins.staleS')}</option>
+            <option value="set">{t('serialValues.ins.staleSet')}</option>
           </select>
         </Field>
+        {tile.staleMs === null && <p className={ins.hint}>{t('serialValues.ins.staleAutoHint')}</p>}
         {tile.staleMs !== null && (
           <Field label={t('serialValues.ins.staleS')}>
             <input

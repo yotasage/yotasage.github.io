@@ -24,9 +24,12 @@ import { runPhone } from './ui-phone.mjs';
 import { runOffline } from './ui-offline.mjs';
 import { runLink } from './ui-link.mjs';
 import { runFiles } from './ui-files.mjs';
+import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
-const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: runPhone, offline: runOffline, link: runLink, files: runFiles, bjs: runBjs };
+/** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs). */
+const also = (run, more) => async (...a) => { await run(...a); await more(...a); };
+const AREAS = { start: also(runStart, shellStart), connect: also(runConnect, shellConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone), offline: runOffline, link: runLink, files: runFiles, bjs: runBjs };
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */
 async function runBjs() {
   checkBjs(ROOT, (ok, row, detail) => record('bjs', row, ok, detail));

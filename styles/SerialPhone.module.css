@@ -56,3 +56,37 @@
     animation: none;
   }
 }
+
+/* S6c2 (D300): the left sheet shows the part the bottom bar asked for: Ports alone, or Loggers with Logs, each under
+   its own title, so the bar's two buttons open two different sheets. Above 768 px the column shows both as before.
+   The Inspector's own hide-panel button is left out in its sheet, whose head has the size and close buttons. */
+@media (max-width: 767px) {
+  .leftPane[data-part='ports'] :global([data-testid='serial-loggers']),
+  .leftPane[data-part='ports'] :global([data-testid='serial-logs']),
+  .leftPane[data-part='loggers'] :global([data-testid='serial-ports']) {
+    display: none;
+  }
+
+  .rightPane :global([data-testid='serial-insp-hide']) {
+    display: none;
+  }
+}
+
+/* S6c2 (D302): the title bar in one row on a phone, the title whole. The plotter's phone rules put its workspace tabs,
+   the palette and the settings in a second row; the serial monitor has no tabs, so the row stays one: home, title,
+   theme, language and settings. The command palette (Ctrl+K, a keyboard's tool) and Examples (Port ▾ lists the same
+   examples) give way below 768 px. */
+@media (max-width: 767px) {
+  header.titleBar {
+    flex-wrap: nowrap;
+  }
+
+  header.titleBar::before {
+    display: none;
+  }
+
+  .titleBar :global([data-cmdk-trigger]),
+  .titleBar :global([data-testid='serial-examples-button']) {
+    display: none;
+  }
+}

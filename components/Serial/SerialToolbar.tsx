@@ -4,6 +4,7 @@ import { FONT_SIZES, SCROLLBACK, stepFont, type SettingsHub, type ViewSettings }
 import type { TimeForm } from '../../lib/serial/view/time';
 import type { TFunc } from '../../lib/ui/i18n';
 import tb from '../../styles/PlotterToolbar.module.css';
+import ss from '../../styles/Serial.module.css';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconClear, IconClock, IconCopy, IconFreeze, IconPanel, IconPlug, IconText } from './icons';
 
@@ -58,7 +59,7 @@ export default function SerialToolbar(p: ToolbarProps) {
       <div className={tb.bar} role="toolbar" aria-label={t('serial.a11y.toolbar')} data-testid="serial-toolbar">
         <button
           type="button"
-          className={`${tb.btn} ${p.leftOpen ? tb.on : ''}`}
+          className={`${tb.btn} ${p.leftOpen ? ss.tbOn : ''}`}
           aria-pressed={p.leftOpen}
           aria-controls="serial-left-pane"
           title={t(p.leftOpen ? 'serial.shell.hideLeft' : 'serial.shell.showLeft')}
@@ -84,7 +85,7 @@ export default function SerialToolbar(p: ToolbarProps) {
           </ToolbarMenu>
         </div>
         <div className={tb.group}>
-          <ToolbarMenu label={t('serial.tb.timeMenu')} testId="serial-time-menu" icon={<IconClock />} text={t('serial.tb.time')} value={view.time}>
+          <ToolbarMenu label={t('serial.tb.timeMenu')} testId="serial-time-menu" icon={<IconClock />} text={t('serial.tb.time')} textClass={ss.tbText} value={view.time}>
             {FORMS.map((f) => (
               <MenuItem key={f} role="menuitemradio" checked={view.time === f} onSelect={() => set({ time: f })} testId={`serial-time-${f}`}>
                 {t(`serial.time.${f}`)}
@@ -102,7 +103,7 @@ export default function SerialToolbar(p: ToolbarProps) {
               </MenuItem>
             ))}
           </ToolbarMenu>
-          <ToolbarMenu label={t('serial.tb.viewMenu')} testId="serial-view-menu" icon={<IconText />} text={t('serial.tb.view')} value={String(view.fontSize)}>
+          <ToolbarMenu label={t('serial.tb.viewMenu')} testId="serial-view-menu" icon={<IconText />} text={t('serial.tb.view')} textClass={ss.tbText} value={String(view.fontSize)}>
             <MenuItem onSelect={() => set({ fontSize: stepFont(view.fontSize, 1) })} keys="Ctrl+=" disabled={view.fontSize >= FONT_SIZES[FONT_SIZES.length - 1]} testId="serial-font-up">
               {t('serial.view.bigger')}
             </MenuItem>
@@ -128,23 +129,24 @@ export default function SerialToolbar(p: ToolbarProps) {
         <div className={tb.group}>
           <button
             type="button"
-            className={`${tb.btn} ${p.frozen ? tb.on : ''}`}
+            className={`${tb.btn} ${p.frozen ? ss.tbOn : ''}`}
             aria-pressed={p.frozen}
+            aria-label={t('serial.tb.freeze')}
             disabled={!p.hasSource}
             title={t('serial.tb.freezeTitle')}
             onClick={p.onFreeze}
             data-testid="serial-freeze"
           >
             <IconFreeze />
-            {t('serial.tb.freeze')}
+            <span className={ss.tbText}>{t('serial.tb.freeze')}</span>
           </button>
-          <button type="button" className={tb.btn} disabled={!p.hasSource} title={t('serial.tb.copyTitle')} onClick={p.onCopy} data-testid="serial-copy">
+          <button type="button" className={tb.btn} disabled={!p.hasSource} title={t('serial.tb.copyTitle')} aria-label={t('serial.tb.copy')} onClick={p.onCopy} data-testid="serial-copy">
             <IconCopy />
-            {t('serial.tb.copy')}
+            <span className={ss.tbText}>{t('serial.tb.copy')}</span>
           </button>
-          <button type="button" className={tb.btn} disabled={!p.hasSource} title={t('serial.tb.clearTitle')} onClick={p.onClear} data-testid="serial-clear">
+          <button type="button" className={tb.btn} disabled={!p.hasSource} title={t('serial.tb.clearTitle')} aria-label={t('serial.tb.clear')} onClick={p.onClear} data-testid="serial-clear">
             <IconClear />
-            {t('serial.tb.clear')}
+            <span className={ss.tbText}>{t('serial.tb.clear')}</span>
           </button>
         </div>
         {p.reading}

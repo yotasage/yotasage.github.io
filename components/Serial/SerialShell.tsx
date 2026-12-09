@@ -31,14 +31,15 @@ interface ShellProps {
  * The serial monitor's studio shell (D13, design.md "The shell"; after PlotterShell with the plotter's own regions and
  * styles): title bar, toolbar row, Ports | terminal | Inspector with splitters, and the status line, filling the
  * window (100dvh) above the site footer. No dock in phase 1. Slots are plain nodes, so each step adds its parts without
- * touching the frame. From 768 to 1023 px the side panels overlay the terminal; below 768 px they are bottom sheets
- * opened from the bottom bar (S5d1, PhoneSheets.tsx), one at a time.
+ * touching the frame. From 1024 px the panels sit beside the terminal and narrow it (D301); from 768 to 1023 px they
+ * overlay it; below 768 px they are bottom sheets opened from the bottom bar (S5d1, PhoneSheets.tsx), one at a time,
+ * the left one showing only the part asked for (D300).
  */
 export default function SerialShell({ t, layout: L, titleBar, toolbar, left, stage, right, status }: ShellProps) {
   const phone = L.mode === 'phone';
   const noRight = right === null;
   usePreloadParts();
-  const sheets = useSerialSheets({ phone, leftOpen: L.leftOpen, rightOpen: L.rightOpen && !noRight, setOpen: L.setOpen });
+  const sheets = useSerialSheets({ phone, leftOpen: L.leftOpen, rightOpen: L.rightOpen && !noRight, setOpen: L.setOpen, part: L.leftPart, setPart: L.setLeftPart });
   return (
     <div
       ref={L.shellRef}
@@ -57,14 +58,14 @@ export default function SerialShell({ t, layout: L, titleBar, toolbar, left, sta
       </div>
       <main id="main-content" ref={L.bodyRef} className={shell.body}>
         <div className={shell.mainRow} style={noRight ? NO_RIGHT : undefined}>
-          <div id="serial-left-pane" className={shell.left} role="region" aria-label={t('serial.a11y.ports')}>
-            {phone && <SheetHead id="left" title={t('serialPhone.leftTitle')} sheets={sheets} t={t} />}
+          <div id="serial-left-pane" className={`${shell.left} ${ph.leftPane}`} role="region" aria-label={t('serial.a11y.ports')} data-part={L.leftPart}>
+            {phone && <SheetHead id="left" title={t(L.leftPart === 'loggers' ? 'serialPhone.loggersTitle' : 'serialPhone.portsTitle')} sheets={sheets} t={t} />}
             <div className={ph.sheetBody}>{left}</div>
           </div>
           <Splitter label={t('serial.shell.splitLeft')} props={L.splitter('left')} />
           <div className={shell.stage}>{stage}</div>
           {!noRight && <Splitter label={t('serial.shell.splitRight')} props={L.splitter('right')} />}
-          <div id="serial-right-pane" className={shell.right} role="region" aria-label={t('serial.a11y.inspector')} hidden={noRight}>
+          <div id="serial-right-pane" className={`${shell.right} ${ph.rightPane}`} role="region" aria-label={t('serial.a11y.inspector')} hidden={noRight}>
             {phone && !noRight && <SheetHead id="right" title={t('serialPhone.rightTitle')} sheets={sheets} t={t} />}
             {right}
           </div>

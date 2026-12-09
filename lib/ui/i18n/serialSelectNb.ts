@@ -13,7 +13,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialSelect.logValueTitle': 'Registrer denne verdien fra hver linje som denne (en logger)',
   'serialSelect.showHidden': 'Vis disse linjene',
   'serialSelect.wait.copy': 'Kopierer linjer',
-  'serialSelect.copyLost': 'Kopierte {n} linjer; {m} linjer ble fjernet av grensen for linjer som beholdes, før de ble kopiert',
+  'serialSelect.copyLost': 'Kopierte {lines}; linjer som grensen for linjer som beholdes, fjernet før de ble kopiert: {m}',
   'serialSelect.copyStopped': 'Kopieringen ble stoppet',
   'serialSelect.copyFailed': 'Kunne ikke kopiere: {message}',
 };

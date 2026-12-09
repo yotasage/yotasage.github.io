@@ -4,9 +4,10 @@
 // CSV sample of the captures. Its regexes are tried first in S4c's trial worker (D45, D113: `trialPatterns`), so a
 // runaway one never runs here. Framework-free.
 
+import { regexGroups } from '../logger/capture';
 import { LoggerSet, type Logger, type LoggerSpec } from '../logger/logger';
 import { MemorySink } from '../logger/sink';
-import type { PatternSpec } from '../logger/rule';
+import { Rule, type PatternSpec } from '../logger/rule';
 import type { TimeZone } from '../logger/format';
 import { LineStore } from '../store';
 
@@ -26,6 +27,21 @@ export interface ValueRange {
   max: string;
 }
 
+/** S6c1 (D282): one of the last lines as the preview marks it: whether the rule takes it, the capture's match, its groups. */
+export interface MarkedLine {
+  /** The line's text, cut at MARK_CHARS. */
+  text: string;
+  taken: boolean;
+  /** The capture's whole match [start, end) in `text`, when it matched. */
+  match?: [number, number];
+  /** Each group that took part, by its column name, [start, end) in `text`. */
+  groups: { name: string; start: number; end: number }[];
+}
+
+/** The preview's marked lines: how many of the last, and how much of each line. */
+export const MARK_LINES = 6;
+export const MARK_CHARS = 240;
+
 export interface LoggerPreview {
   /** Lines given, lines the rule took, records written, lines a capture did not match. */
   given: number;
@@ -39,6 +55,8 @@ export interface LoggerPreview {
   columns: string[];
   rows: string[][];
   ranges: ValueRange[];
+  /** S6c1 (D282): the last lines with what the rule takes and the capture's match and groups marked. */
+  marked: MarkedLine[];
   /** The engine refused the spec (a bad column, a regex the trial let through as untried). */
   error?: string;
 }
@@ -104,7 +122,7 @@ export function csvSample(text: string, delimiter = ','): string[][] {
  * the rule and captures make); rotation is left out (the first rows are what matters); the file's rows and the CSV
  * sample stop at `rows`.
  */
-export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o: { rows?: number; zone?: TimeZone } = {}): LoggerPreview {
+export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o: { rows?: number; zone?: TimeZone; marked?: number } = {}): LoggerPreview {
   const max = o.rows ?? 8;
   const t0 = lines.length > 0 ? lines[0].time : 0;
   const sink = new MemorySink();
@@ -113,7 +131,7 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
   const start = !base.start || base.start.kind === 'manual' || base.start.kind === 'at' ? { kind: 'now' as const } : base.start;
   const stop = base.stop?.kind === 'at' ? undefined : base.stop;
   const own: LoggerSpec = { ...base, rule: { steps: base.rule?.steps }, start, stop, save: true };
-  const out: LoggerPreview = { given: lines.length, lines: 0, records: 0, unmatched: 0, file: '', head: [], columns: [], rows: [], ranges: [] };
+  const out: LoggerPreview = { given: lines.length, lines: 0, records: 0, unmatched: 0, file: '', head: [], columns: [], rows: [], ranges: [], marked: [] };
   let lg: Logger;
   let twin: Logger;
   try {
@@ -123,6 +141,7 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
     out.error = e instanceof Error ? e.message : String(e);
     return out;
   }
+  out.marked = markLines(spec, lines, o.marked ?? MARK_LINES);
   const store = new LineStore({ lines: lines.length + 16 });
   for (const l of lines) store.appendText(l.text, l.time, l.flags);
   set.lines(store, store.first, store.end);
@@ -161,4 +180,46 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
 /** The CSV sample's columns for a non-CSV spec: time, then the captures (or the line). */
 function csvColumns(spec: LoggerSpec): string[] | undefined {
   return spec.columns && spec.columns.length > 0 ? [...spec.columns] : undefined;
+}
+
+/**
+ * S6c1 (D282): the last `n` non-empty lines (oldest first) with what the spec's rule takes and, on those, the regex
+ * capture's match and groups (named groups by name; unnamed ones as `g1`… as the capture names its columns). The
+ * regexes were tried in the trial worker first, as for the rest of the preview.
+ */
+export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = MARK_LINES): MarkedLine[] {
+  const pick: string[] = [];
+  for (let i = lines.length - 1; i >= 0 && pick.length < n; i--) if (lines[i].text !== '') pick.unshift(lines[i].text.slice(0, MARK_CHARS));
+  let rule: Rule;
+  try {
+    rule = new Rule({ steps: spec.rule?.steps });
+  } catch {
+    return pick.map((text) => ({ text, taken: false, groups: [] }));
+  }
+  const cap = spec.capture?.kind === 'regex' && spec.capture.pattern ? spec.capture : null;
+  let re: RegExp | null = null;
+  let names: string[] = [];
+  if (cap) {
+    try {
+      re = new RegExp(cap.pattern, cap.caseSensitive === false ? 'di' : 'd');
+      const g = regexGroups(cap.pattern);
+      const named = g.some((x, i) => i > 0 && x !== null);
+      names = g.map((x, i) => (i === 0 ? '' : named ? x ?? '' : `g${i}`));
+    } catch {
+      re = null;
+    }
+  }
+  return pick.map((text) => {
+    const taken = rule.test(text);
+    const m: MarkedLine = { text, taken, groups: [] };
+    if (!taken || !re) return m;
+    const r = re.exec(text) as (RegExpExecArray & { indices?: ([number, number] | undefined)[] }) | null;
+    if (!r?.indices?.[0]) return m;
+    m.match = r.indices[0];
+    for (let i = 1; i < r.indices.length; i++) {
+      const at = r.indices[i];
+      if (at && names[i] && at[1] > at[0]) m.groups.push({ name: names[i], start: at[0], end: at[1] });
+    }
+    return m;
+  });
 }

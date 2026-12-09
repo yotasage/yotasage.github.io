@@ -249,7 +249,7 @@ export class TileBoard {
     const f = formatValue(rate >= 100 ? Math.round(rate) : Math.round(rate * 100) / 100, { decimals: rate >= 100 ? 0 : null, si: false, comma: this.comma });
     this.put(r, 'value', f ? grouped(f.text) : '0');
     this.put(r, 'unit', this.t('serialValues.perS'));
-    this.put(r, 'age', this.t(`serialValues.total.${spec.counts}`, { n: total.toLocaleString(this.locale === 'nb' ? 'nb-NO' : 'en-GB') }));
+    this.put(r, 'age', total === 1 ? this.t(`serialValues.total.${spec.counts}1`) : this.t(`serialValues.total.${spec.counts}`, { n: total.toLocaleString(this.locale === 'nb' ? 'nb-NO' : 'en-GB') }));
   }
 }
 

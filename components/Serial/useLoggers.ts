@@ -457,15 +457,18 @@ export function useLoggers(d: LoggersDeps) {
     return true;
   }, [openDraft, portOf, say]);
 
+  /** S6c1 (D286): a read-only saved-log tab (no logger runs over a finished file, so Record is not offered there). */
+  const isFile = useCallback((sourceId: string | null): boolean => sourcesRef.current.find((x) => x.id === sourceId)?.kind === 'file', []);
+
   const record = useCallback((withShown: boolean) => {
     const port = portOf(active);
-    if (!port) return null;
+    if (!port || isFile(active)) return null;
     const all = listRef.current;
     const e = recordEntry(all, port, nextColour(all, PALETTE), withShown);
     commit([...all, e], tRef.current(withShown ? 'serialLoggers.undo.recordShown' : 'serialLoggers.undo.record', { name: e.spec.name, port: port.name }));
     openDraft(e, false);
     return e.id;
-  }, [active, commit, openDraft, portOf]);
+  }, [active, commit, isFile, openDraft, portOf]);
 
   const newLogger = useCallback(() => {
     const port = portOf(active);
@@ -492,10 +495,10 @@ export function useLoggers(d: LoggersDeps) {
 
   const api = useMemo(() => ({
     list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour,
-    logValue, record, addSpec, sourceFor, placedKey: (id: string) => placed.current.get(id)?.key ?? null,
+    logValue, record, isFile, addSpec, sourceFor, placedKey: (id: string) => placed.current.get(id)?.key ?? null,
     logs, setDest, asking, cancelRemove,
     pinned, setPins,
-  }), [setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
+  }), [setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, isFile, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
 
   // The harness's handle (S5c1's terminal sends picks through onLogValue; until then the harness calls logValue here).
   const apiRef = useRef(api);

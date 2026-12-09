@@ -9,6 +9,7 @@ import type { SourceMirror } from '../../lib/serial/mirror';
 import type { SourceOptions } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { SourceEntry } from './types';
+import { lineCount } from './counts';
 import { waits } from './waits';
 
 /** LogsPanel's "Open" calls the page's opener through this (set while the page is mounted). */
@@ -76,7 +77,7 @@ export function useLogFile(d: LogFileDeps) {
         const lines = m.end - m.first;
         const timed = lines > 0 && m.has(m.end - 1) && m.time(m.end - 1) === m.time(m.end - 1);
         if (m.first > 0) D.say(D.t('serialFiles.cut', { name, n: lines.toLocaleString(), max: limits.lines?.toLocaleString() ?? '' }));
-        else D.say(D.t(timed ? 'serialFiles.opened' : 'serialFiles.openedNoTimes', { name, n: lines.toLocaleString() }));
+        else D.say(D.t(timed ? 'serialFiles.opened' : 'serialFiles.openedNoTimes', { name, lines: lineCount(D.t, lines) }));
       }
       return id;
     } catch (e) {

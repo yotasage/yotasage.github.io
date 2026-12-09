@@ -95,7 +95,7 @@ export const en = {
   'serial.term.gapUnknown': 'Lines may be missing here',
   'serial.term.copied': 'Copied {n} lines',
   'serial.term.copied1': 'Copied 1 line',
-  'serial.term.copyMissing': 'Copied {n} lines; {m} lines far from the view were left out',
+  'serial.term.copyMissing': 'Copied {lines}; lines far from the view left out: {m}',
   'serial.term.close': 'Close {name}',
 
   'serial.ports.title': 'Ports',
@@ -111,8 +111,13 @@ export const en = {
   'serial.state.failed': 'failed: {message}',
 
   'serial.status.ready': 'Connect a port or try an example.',
-  'serial.status.lines': '{n} lines',
+  'serial.count.line': '1 line',
+  'serial.count.lines': '{n} lines',
   'serial.status.rate': '{n} lines/s',
+  'serial.status.rate1': '1 line/s',
+  'serial.status.loggers': '{n} loggers running',
+  'serial.status.loggers1': '1 logger running',
+  'serial.status.loggersTitle': 'Show the loggers. While one runs, closing the tab asks first.',
   'serial.status.oldest': 'oldest {t}',
   'serial.status.oldestTitle': 'Older lines were dropped to stay under the limit of lines kept per port',
   'serial.status.lineEnd': '{eol} (auto)',

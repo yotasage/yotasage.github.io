@@ -4,11 +4,12 @@ import { sheetAfterSwipe } from '../../lib/plotter/shellLayout';
 import type { SheetSize } from '../../lib/plotter/shellLayout';
 import type { TFunc } from '../../lib/ui/i18n';
 import shell from '../../styles/PlotterShell.module.css';
+import type { LeftPart } from './useSerialLayout';
 
 /*
  * The serial monitor's phone layout (S5d1, design.md "Phone layout", D230–D233), on the plotter's pattern
- * (components/Plotter/PhoneSheet.tsx, plotter design.md §9): below 768 px the left column (Ports over Loggers and Logs)
- * and the Inspector (a port, the logger editor or a tile) are bottom sheets over the terminal, half or nearly full
+ * (components/Plotter/PhoneSheet.tsx, plotter design.md §9): below 768 px the left column (Ports, or Loggers with Logs:
+ * the part the bottom bar asked for, D300) and the Inspector (a port, the logger editor or a tile) are bottom sheets over the terminal, half or nearly full
  * height, one at a time. Each has a head with a drag handle (sheetAfterSwipe), a size button and a close button;
  * opening one moves the focus to its title and closing it gives the focus back to what opened it; Escape closes it.
  * The bottom bar (PhoneNav) opens them. The sheets are the shell's own panes (`.left`, `.right`) styled as sheets by
@@ -17,8 +18,7 @@ import shell from '../../styles/PlotterShell.module.css';
  */
 
 export type SheetId = 'left' | 'right';
-/** Which part of the left sheet the bottom bar's button asked for. */
-export type LeftPart = 'ports' | 'loggers';
+export type { LeftPart };
 
 const PANE_ID: Record<SheetId, string> = { left: 'serial-left-pane', right: 'serial-right-pane' };
 
@@ -37,18 +37,14 @@ interface Panes {
   leftOpen: boolean;
   rightOpen: boolean;
   setOpen: (id: SheetId, open: boolean) => void;
-}
-
-/** The loggers' heading of the left sheet, brought into view when the bottom bar's Loggers opened it. */
-function showPart(part: LeftPart): void {
-  if (part !== 'loggers') return;
-  document.querySelector<HTMLElement>(`#${PANE_ID.left} [data-testid=serial-loggers]`)?.scrollIntoView({ block: 'nearest' });
+  /** The left column's part (useSerialLayout): on a phone the left sheet shows only it (D300). */
+  part: LeftPart;
+  setPart: (p: LeftPart) => void;
 }
 
 /** One sheet at a time, its size, the focus moved in and back, and Escape. */
-export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen }: Panes): PhoneSheets {
+export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen, part, setPart }: Panes): PhoneSheets {
   const [size, setSize] = useState<SheetSize>('half');
-  const [part, setPart] = useState<LeftPart>('ports');
   const prev = useRef({ left: false, right: false });
   const returnTo = useRef<HTMLElement | null>(null);
   const last = useRef<SheetId | null>(null);
@@ -68,13 +64,12 @@ export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen }: Panes):
       last.current = opened;
       if (!wasOpen) returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       document.querySelector<HTMLElement>(`#${PANE_ID[opened]} [data-sheet-title]`)?.focus({ preventScroll: true });
-      if (opened === 'left') showPart(part);
     } else if (!leftOpen && !rightOpen && (p.left || p.right)) {
       // WebKit does not focus a pressed button: then the focus goes to the bottom bar's button of the sheet.
       const kept = returnTo.current;
       const back = kept?.isConnected && kept !== document.body && !kept.closest('[hidden]')
         ? kept
-        : last.current ? document.querySelector<HTMLElement>(`[data-testid=serial-phone-nav] [aria-controls=${PANE_ID[last.current]}]`) : null;
+        : last.current ? document.querySelector<HTMLElement>(`[data-testid=serial-nav-${last.current === 'left' ? part : 'inspector'}]`) : null;
       returnTo.current = null;
       back?.focus({ preventScroll: true });
     }
@@ -106,9 +101,10 @@ export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen }: Panes):
     toggle: (id, want) => {
       if (id === 'left' && want) {
         setPart(want);
-        // Open on the other part: the sheet stays and shows the part asked for.
+        // Open on the other part: the sheet stays, shows the part asked for under its own title, and the focus moves
+        // to that title.
         if (now.left && want !== part) {
-          showPart(want);
+          requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${PANE_ID.left} [data-sheet-title]`)?.focus({ preventScroll: true }));
           return;
         }
       }

@@ -40,7 +40,10 @@ test('values: "Values in these lines" makes a values logger that reads them (D26
   assert.equal(hasValuesLogger([e], port.key, ['temp', 'hum']), true);
   assert.equal(hasValuesLogger([e], port.key, ['temp', 'wind']), false);
   assert.equal(hasValuesLogger([e], 'device:other', ['temp']), false);
-  assert.equal(hasValuesLogger([entry('l1', 'x')], port.key, ['temp']), false);
+  // S6c1 (D280): a regex logger with a group of each name takes them too (the weather station's own logger)
+  assert.equal(hasValuesLogger([entry('l1', 'x')], port.key, ['temp']), true);
+  assert.equal(hasValuesLogger([entry('l1', 'x')], port.key, ['temp', 'hum']), false);
+  assert.equal(hasValuesLogger([entry('l1', 'x', { spec: { name: 'x', format: 'text' } })], port.key, ['temp']), false);
 });
 
 test('values: tiles follow a renamed logger, and the strip\'s order', () => {

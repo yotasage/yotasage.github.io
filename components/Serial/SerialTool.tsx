@@ -120,6 +120,8 @@ export default function SerialTool() {
     window.clearTimeout(msgTimer.current);
     msgTimer.current = window.setTimeout(() => setMessage(null), kind === 'error' ? 10000 : 4000);
   }, []);
+  // S6c1 (D288): a message said in one language goes when the page switches to the other (finding 17)
+  useEffect(() => setMessage(null), [locale]);
 
   const getClient = useCallback((): Promise<SerialClient> => {
     if (!pending.current) {
@@ -258,7 +260,14 @@ export default function SerialTool() {
     void copySelection(viewRef.current, clientRef.current, typeof mode === 'string' ? mode : 'shown', t, say);
   }, [say, t]);
   // S5c1's "Log this value" (D142) opens S5c2's logger editor with the suggested rule (D150).
-  const onLogValue = useCallback((pick: ValuePick) => void loRef.current?.logValue(pick), []);
+  // S6c1 (D283): once the editor has the value, the selection, its button and the pause it made go; the view follows
+  // again, so the new values are seen arriving (finding 7)
+  const onLogValue = useCallback((pick: ValuePick) => void loRef.current?.logValue(pick).then((ok) => {
+    const v = viewRef.current;
+    if (!ok || !v) return;
+    v.clearSelection();
+    v.follow();
+  }), []);
 
   // Ctrl+= / Ctrl+− / Ctrl+0 change the terminal's text size anywhere on the page (D30), not the browser's zoom.
   useEffect(() => {
@@ -373,12 +382,13 @@ export default function SerialTool() {
               onClose={sources.length > 0 ? () => setShowStart(false) : undefined}
               onConnect={connectPort}
               onExample={(d) => void openExample(d)}
+              onOpenLog={(f, n, m) => { setShowStart(false); return lf.open(f, n, m); }}
             />
           )}
         </>
       }
       right={values.selected ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} extra={<AwakeChip t={t} v={values} />} />}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} loggers={values.running} onLoggers={() => L.showLeft('loggers')} extra={<AwakeChip t={t} v={values} />} />}
     />
   );
 }

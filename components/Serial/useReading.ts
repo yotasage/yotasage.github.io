@@ -8,6 +8,7 @@ import type { DeviceEntry } from '../../lib/serial/devices';
 import { compileQuery, type Matcher, type Query } from '../../lib/serial/find';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { ColorRuleSet, checkRules, ruleFromPreset } from '../../lib/serial/page/colorRules';
+import { EXAMPLES_SEEN_KEY, exampleSetup, readSeen, writeSeen } from '../../lib/serial/page/exampleSeed';
 import { defaultSendEnd } from '../../lib/serial/page/escapes';
 import { connectCommands, fKey, keyMap, macroFromPreset, type Macro } from '../../lib/serial/page/macros';
 import { newFilterId, portKey, type FilterSpec } from '../../lib/serial/page/readingSettings';
@@ -16,6 +17,7 @@ import type { LineEnd } from '../../lib/serial/profiles';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';
 import { BOOKMARK } from '../../lib/serial/store';
 import type { TFunc } from '../../lib/ui/i18n';
+import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { ResolvedTheme } from '../../lib/ui/theme';
 import type { WaitHandle } from '../../lib/waits/registry';
 import type { TerminalView } from './terminalView';
@@ -82,6 +84,7 @@ interface FilterRun {
 }
 
 const now = (): number => performance.now();
+const PALETTE = CURATED_SWATCHES.map((c) => c.hex);
 const editable = (el: Element | null): boolean =>
   !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
 const filterKey = (list: readonly FilterSpec[]): string => JSON.stringify(list.filter((f) => f.on && f.text).map((f) => [f.text, f.regex, f.caseSensitive, f.mode]));
@@ -107,6 +110,8 @@ export function useReading(d: ReadingDeps) {
   const findFocus = useRef<(() => void) | null>(null);
   const sendFocus = useRef<(() => void) | null>(null);
   const macroSend = useRef<((m: Macro) => void) | null>(null);
+  /** S6c1: examples set up in this page when the browser keeps nothing (seedExample). */
+  const seededHere = useRef(new Set<string>());
 
   // --- undo (D134): S5p's history over S5a1's hub ----------------------------------------------------------------------
   useEffect(() => {
@@ -154,7 +159,11 @@ export function useReading(d: ReadingDeps) {
   }, [settings.rules.list, d.theme]);
   useEffect(() => viewRef.current?.setRules(ruleSet), [ruleSet, viewRef]);
 
-  /** An example's macros, colour rules and view filters, the first time it opens (not an undo entry for macros). */
+  /**
+   * An example's macros, colour rules and view filters, the first time it opens (not an undo entry for macros), and on
+   * its very first open its loggers and tiles (S6c1, D280; examples.md "Opens with"): the rules, loggers and tiles it
+   * adds are one undo entry.
+   */
   const seedExample = useCallback((id: string, dev: DeviceEntry) => {
     const s = hub.get();
     const key = `device:${dev.id}`;
@@ -166,19 +175,53 @@ export function useReading(d: ReadingDeps) {
       });
       hub.restore('macros', { sets: { ...s.macros.sets, [key]: list } });
     }
-    const have = new Set(s.rules.list.map((r) => r.text));
-    const add = dev.colourRules.filter((p) => !have.has(p.pattern));
-    if (add.length) {
-      const list = [...s.rules.list];
-      for (const p of add) list.push(ruleFromPreset(p, list));
-      hub.set('rules', { list: checkRules(list) }, t('serialSend.undo.exampleRules', { name: t(`serial.dev.${dev.id}`) }));
-    }
     if (dev.viewExclude.length && !s.filters.by[id]) {
       const list: FilterSpec[] = [];
       for (const text of dev.viewExclude) list.push({ id: newFilterId(list), text, regex: true, caseSensitive: true, mode: 'hide', on: true });
       hub.restore('filters', { by: { ...s.filters.by, [id]: list } });
     }
-  }, [hub, t]);
+    const name = t(`serial.dev.${dev.id}`);
+    const before = { rules: s.rules, loggers: s.loggers, tiles: s.tiles };
+    const after = { ...before };
+    const have = new Set(s.rules.list.map((r) => r.text));
+    const add = dev.colourRules.filter((p) => !have.has(p.pattern));
+    if (add.length) {
+      const list = [...s.rules.list];
+      for (const p of add) list.push(ruleFromPreset(p, list));
+      after.rules = { list: checkRules(list) };
+    }
+    let seen: Set<string> | null = null;
+    try {
+      seen = readSeen(localStorage.getItem(EXAMPLES_SEEN_KEY));
+    } catch {
+      seen = null; // no storage: an example is set up only once a page anyway (the hub is not kept either)
+    }
+    const first = seen ? !seen.has(dev.id) : !seededHere.current.has(dev.id);
+    seededHere.current.add(dev.id);
+    if (first) {
+      const r = exampleSetup(dev, { key, name }, s.loggers.list, s.tiles.list, PALETTE);
+      if (r) {
+        after.loggers = { list: r.loggers };
+        after.tiles = { ...s.tiles, list: r.tiles };
+      }
+      if (seen) {
+        seen.add(dev.id);
+        try {
+          localStorage.setItem(EXAMPLES_SEEN_KEY, writeSeen(seen));
+        } catch {
+          // full or private: only not kept
+        }
+      }
+    }
+    const parts = (['rules', 'loggers', 'tiles'] as const).filter((p) => after[p] !== before[p]);
+    if (parts.length === 0) return;
+    const put = (v: typeof before) => {
+      for (const p of parts) hub.restore(p, v[p] as never);
+    };
+    put(after);
+    const label = parts.length === 1 && parts[0] === 'rules' ? t('serialSend.undo.exampleRules', { name }) : t('serialSend.undo.exampleSetup', { name });
+    history.push({ label, undo: () => put(before), redo: () => put(after) });
+  }, [history, hub, t]);
 
   // --- find (D127) -----------------------------------------------------------------------------------------------------
   const endFind = useCallback(() => {

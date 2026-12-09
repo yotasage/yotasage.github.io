@@ -109,3 +109,28 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `SourceSpec` `file`; `readingSettings.portKey` `file:`; `view/time.ts` NaN times blank. Tests
   `page/linkApply.test.ts`, `page/keptLogs.test.ts`, `logfile.test.ts`. Harness `ui-link.mjs` (area `link`),
   `ui-files.mjs` (area `files`).
+
+
+## Review fixes (S6c1, S6c2)
+
+- Under the shell: `useSerialLayout.ts` also exports `serialModeFor` (1024 px and up is 'wide', D301), `LeftPart`, and
+  returns `leftPart`, `setLeftPart`, `showLeft(part)` (D300). `SerialStatusLine.tsx` takes `loggers` and `onLoggers`
+  (the "N loggers running" chip, D298). `StartScreen.tsx` takes `onOpenLog` (D299). `counts.ts` (S6c2): `lineCount(t, n)`
+  for every "N lines" message (D296).
+- Under S5d1's phone part: `PhoneSheets.tsx`'s `useSerialSheets` takes `part`/`setPart` from the layout; the left pane
+  carries `data-part`, and SerialPhone.module.css hides the other part and the Inspector's hide icon below 768 px, and
+  puts the title bar in one row (D300, D302).
+- Styles: `Serial.module.css` `.tbOn` (pressed toolbar toggles, D295), `.tbText`/`.tbCount` (toolbar texts that give
+  way below a 1180 px toolbar), `.saveGroup` (sticky Save ▾, D297), `.startOpen`, `.rateChip`, `.portChip`,
+  `.statusName`, `.statusSettings`, `.runDot`.
+- Harness: `ui-shellfix.mjs` (S6c2's rows in areas start, send, connect and phone).
+- S6c1, review fixes (D280–D293): `useReading.ts` `seedExample` sets up an example's loggers and tiles on its first
+  open, one undo entry with its colour rules (lib `page/exampleSeed.ts`: `exampleSetup`, `presetSpec`, `readSeen`,
+  `writeSeen`, `EXAMPLES_SEEN_KEY` = `serial.examplesSeen`, test `exampleSeed.test.ts`); `LoggerEditor.tsx` marks the
+  preview's last lines (`MarkedRow`; lib `loggerPreview.ts` `markLines`, `MarkedLine`), closes on Escape, drops the
+  kind word the name says; `LoggersPanel.tsx` `portLabel`, `countText`, Record off on a saved log's tab
+  (`useLoggers.isFile`); `SerialTool.tsx` clears the selection and follows after "Log this value" and drops a
+  message on a language switch; `suggest.ts` `unitOf` and `RuleSuggestion.unit` (`suggestedEntry` puts it on the
+  capture); `macros.ts` `freeKey` from F2; `values.ts` `hasValuesLogger` takes regex loggers; `keptStore.ts` lists
+  `serial.examplesSeen`. Harness: `openArea({ examples })`, `runLoggersS6c1` in `ui-loggers.mjs`, two rows in
+  `ui-values.mjs`.

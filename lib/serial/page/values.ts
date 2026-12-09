@@ -1,6 +1,7 @@
 // The values strip's page logic that needs no browser (S5c3, D165–D172): "Values in these lines" (D26) as a logger
 // entry, a capture column's pin, tiles that follow a renamed logger, what the offer leaves out, and which loggers keep
 // the tab awake (D11). Framework-free (Node tests in values.test.ts).
+import { regexGroups } from '../logger/capture';
 import type { LoggerSpec } from '../logger/logger';
 import type { LoggerInfo } from '../worker/protocol';
 import { newLoggerId, uniqueName, type LoggerEntry, type PortRef } from './loggers';
@@ -47,11 +48,24 @@ export function renamedTiles(tiles: readonly TileSpec[], before: readonly Logger
   return changed ? out : null;
 }
 
-/** True when a logger of the port already takes these values (the offer is not made again). */
+/**
+ * True when a logger of the port already takes these values (the offer is not made again): a values capture of them,
+ * or (S6c1, an example's own logger, D280) a regex capture with a group of each name.
+ */
 export function hasValuesLogger(list: readonly LoggerEntry[], port: string, names: readonly string[]): boolean {
   return list.some((e) => {
-    if (e.port !== port || e.spec.capture?.kind !== 'values') return false;
-    const have = e.spec.capture.names;
+    const c = e.spec.capture;
+    if (e.port !== port || !c) return false;
+    if (c.kind === 'regex') {
+      let groups: (string | null)[] = [];
+      try {
+        groups = regexGroups(c.pattern);
+      } catch {
+        return false;
+      }
+      return names.every((n) => groups.includes(n));
+    }
+    const have = c.names;
     return !have || names.every((n) => have.includes(n));
   });
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
-import { suggestRule, suggestValues } from './suggest';
+import { suggestRule, suggestValues, unitOf } from './suggest';
 import { BASE, csvRows, Rig } from './testkit';
 
 const LAB = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 31.25 C';
@@ -42,6 +42,19 @@ test('suggest: other values on the lab board\'s lines: names from units, words b
   const word = pick(LAB, 'locked');
   assert.deepEqual([word?.pattern, finds(LAB, word)], [String.raw`clock (?<clock>\w+)`, 'locked']);
   assert.equal(suggestRule(LAB, 9, 10), null, 'only a comma and a space selected');
+});
+
+test("suggest: the unit the line writes after the value, in the tile's form (S6c1, D281)", () => {
+  assert.equal(pick(LAB, '31.25')?.unit, '°C');
+  assert.equal(pick(LAB, '1000.000')?.unit, 'Hz');
+  assert.equal(pick(LAB, '25000000')?.unit, '', 'samples/s is not a unit word');
+  assert.equal(pick(LAB, 'locked')?.unit, '', 'a word has no unit');
+  assert.equal(pick('V1 3.30V, I 12.5 mA', '3.30')?.unit, 'V');
+  assert.equal(pick('V1 3.30V, I 12.5 mA', '12.5')?.unit, 'mA');
+  assert.equal(pick('hum=48.2 %', '48.2')?.unit, '%');
+  assert.equal(pick('f 25MHz', '25')?.unit, 'MHz');
+  assert.equal(pick('t 31.25 Cold', '31.25')?.unit, '', 'a longer word is not a unit');
+  assert.deepEqual(['C', '°C', 'degC', '℃', 'F', 'uA', 'kohm', '%RH', 'hPa', 'x', 'c'].map(unitOf), ['°C', '°C', '°C', '°C', '°F', 'µA', 'kΩ', '%', 'hPa', '', '']);
 });
 
 test('suggest: the rule from the lab board\'s line logs its 10 minutes', async () => {

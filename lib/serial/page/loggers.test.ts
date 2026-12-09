@@ -8,7 +8,7 @@ import {
   cleanSpec, effectiveDest, newLoggerId, planLoggers, placedSpec, readLoggers, recordEntry, suggestedEntry, uniqueName, workerSpec, writeLoggers,
   type LoggerEntry, type Placed,
 } from './loggers';
-import { csvSample, previewLogger, specPatterns, type PreviewLine } from './loggerPreview';
+import { csvSample, markLines, previewLogger, specPatterns, type PreviewLine } from './loggerPreview';
 
 const LAB = (t: string) => `Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 ${t} C`;
 const port = { key: 'device:lab-board', name: 'Lab board' };
@@ -28,7 +28,7 @@ test('loggers: "Log this value" on the lab board\'s temperature makes a CSV logg
   const e = suggestedEntry([], s, port, '#0072b2');
   assert.equal(e.spec.name, 'temp');
   assert.equal(e.spec.format, 'csv');
-  assert.deepEqual(e.spec.capture, { kind: 'regex', pattern: String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` });
+  assert.deepEqual(e.spec.capture, { kind: 'regex', pattern: String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C`, columns: [{ name: 'temp', unit: '°C' }] });
   assert.deepEqual(e.spec.columns, ['time', 'temp']);
   assert.equal(e.on, true);
   const again = suggestedEntry([e], s, port, '#000000');
@@ -131,14 +131,22 @@ test('preview (D155): matches, value ranges, the file\'s first rows and the CSV 
   assert.equal(p.records, 198);
   assert.equal(p.unmatched, 1);
   assert.deepEqual(p.ranges, [{ name: 'temp', min: '25.00', max: '26.99' }]);
-  assert.deepEqual(p.columns, ['time', 'temp']);
+  assert.deepEqual(p.columns, ['time', 'temp (°C)'], 'the unit "Log this value" read from the line (S6c1, D281)');
   assert.equal(p.rows.length, 8);
   for (const [k, [time, temp]] of p.rows.entries()) {
     assert.equal(temp, (25 + k / 100).toFixed(2));
     assert.ok(Math.abs(Date.parse(time) - lines[k].time) <= 1, `${time} against ${lines[k].time}`);
   }
   assert.match(p.head[0], /^# clock pair: unix_ms=/);
-  assert.equal(p.head[1], 'time,temp');
+  assert.equal(p.head[1], 'time,temp (°C)');
+  // S6c1 (D282): the last lines with the match and the group marked
+  assert.equal(p.marked.length, 6);
+  const last = p.marked[5];
+  assert.equal(last.text, lines[199].text);
+  assert.equal(last.taken, true);
+  const at = last.text.indexOf('T1 26.99 C');
+  assert.deepEqual(last.match, [at, at + 'T1 26.99 C'.length]);
+  assert.deepEqual(last.groups, [{ name: 'temp', start: at + 3, end: at + 8 }]);
   assert.match(p.file, /^temp-2026-12-09-\d{6}\.csv$/);
   // the text form: the head holds lines as written, the CSV sample time and line
   const text = previewLogger({ name: 'all', format: 'text' }, lines, { zone: euZone() });
@@ -148,6 +156,11 @@ test('preview (D155): matches, value ranges, the file\'s first rows and the CSV 
   // an exclude step and a start pattern
   const ex = previewLogger({ name: 'x', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'not ready' }] }, capture: { kind: 'regex', pattern: 'T1 (?<t>[\\d.]+)' }, start: { kind: 'lines', count: 10 } }, lines);
   assert.equal(ex.records, 198 - 10);
+  // marked lines: a line the rule leaves out has no match; unnamed groups are g1…; a text logger takes every line
+  const mk = markLines({ name: 'm', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'not ready' }] }, capture: { kind: 'regex', pattern: 'T1 ([\\d.]+) (C)' } }, lines.slice(48, 52), 3);
+  assert.deepEqual(mk.map((m) => [m.taken, m.groups.map((g) => g.name).join()]), [[true, 'g1,g2'], [false, ''], [true, 'g1,g2']]);
+  assert.equal(mk[1].match, undefined);
+  assert.deepEqual(markLines({ name: 'all', format: 'text' }, lines.slice(0, 2)).map((m) => [m.taken, m.match]), [[true, undefined], [true, undefined]]);
   // a bad column is named
   assert.match(previewLogger({ name: 'b', format: 'csv', columns: ['nope'] }, lines).error ?? '', /nope/);
   // no lines: nothing, no error

@@ -7,7 +7,9 @@ import type { TFunc } from '../../lib/ui/i18n';
 import lg from '../../styles/SerialLoggers.module.css';
 import css from '../../styles/SerialSession.module.css';
 import tb from '../../styles/PlotterToolbar.module.css';
+import ss from '../../styles/Serial.module.css';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
+import { lineCount } from './counts';
 import type { SessionApi } from './useSession';
 
 const TIMES_KEY = 'serial.saveTimes';
@@ -39,7 +41,7 @@ export function SaveMenu({ t, s, shown, filtered, hasSource, onOpenLog }: { t: T
     }
   };
   return (
-    <div className={tb.group}>
+    <div className={`${tb.group} ${ss.saveGroup}`}>
       <ToolbarMenu label={t('serialSession.menuLabel')} testId="serial-save-menu" icon={<IconSave />} text={t('serialSession.menu')}>
         <MenuItem onSelect={() => void s.saveSession()} title={t('serialSession.saveTitle')} testId="serial-session-save">
           {t('serialSession.save')}
@@ -61,7 +63,7 @@ export function SaveMenu({ t, s, shown, filtered, hasSource, onOpenLog }: { t: T
           {t('serialSession.all', { n: shown.toLocaleString() })}
         </MenuItem>
         <MenuItem onSelect={() => s.saveLines(true, times)} disabled={!hasSource || filtered === null} testId="serial-save-filtered">
-          {filtered === null ? t('serialSession.filteredNone') : t('serialSession.filtered', { n: filtered.toLocaleString() })}
+          {filtered === null ? t('serialSession.filteredNone') : t('serialSession.filtered', { lines: lineCount(t, filtered) })}
         </MenuItem>
         <MenuItem role="menuitemcheckbox" checked={times} onSelect={flip} testId="serial-save-times">
           {t('serialSession.times')}
@@ -109,7 +111,7 @@ export function RecoverBar({ t, s }: { t: TFunc; s: SessionApi }) {
         {s.offers.map((o) => {
           const e = o.row.entry;
           const saved = o.row.status === 'folder' && e.target;
-          const parts = e.dest === 'folder' && e.parts > 0 && !saved && e.target ? t('serialSession.rec.parts', { n: e.parts, dir: e.target.replace(/\.[^.]*$/, '') + '.parts' }) : '';
+          const parts = e.dest === 'folder' && e.parts > 0 && !saved && e.target ? t(e.parts === 1 ? 'serialSession.rec.parts1' : 'serialSession.rec.parts', { n: e.parts, dir: e.target.replace(/\.[^.]*$/, '') + '.parts' }) : '';
           return (
             <li key={o.row.key} className={css.offer} data-testid="serial-recover-row" data-key={o.row.key} data-kind={o.kind} data-state={o.state}>
               <p className={css.offerText}>

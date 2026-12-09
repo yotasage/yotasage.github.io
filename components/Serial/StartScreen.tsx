@@ -12,15 +12,18 @@ interface StartProps {
   onClose?: () => void;
   onConnect: () => void;
   onExample: (d: DeviceId) => void;
+  /** S6c2 (D299): a saved log from disk into a read-only tab (ux.md "The first minute" step 1). */
+  onOpenLog?: (file: Blob, name: string, modified?: number) => unknown;
 }
 
 /**
  * The start screen (ux.md "The first minute", plotter ux.md §6): what the tool does in two lines, "Connect a port"
  * (or, without Web Serial, one calm sentence on why and which browsers have it), the seven examples as cards, and the
- * privacy line. It covers the terminal's region; opening anything closes it.
+ * privacy line, with "Open a saved log" under Connect. It covers the terminal's region; opening anything closes it.
  */
-export default function StartScreen({ t, hasSerial, onClose, onConnect, onExample }: StartProps) {
+export default function StartScreen({ t, hasSerial, onClose, onConnect, onExample, onOpenLog }: StartProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const logInput = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (!onClose) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -54,6 +57,28 @@ export default function StartScreen({ t, hasSerial, onClose, onConnect, onExampl
             </button>
           )}
         </div>
+        {onOpenLog && (
+          <div className={s.startOpen}>
+            <button type="button" className={s.secondary} onClick={() => logInput.current?.click()} title={t('serialFiles.openTitle')} data-testid="serial-start-open-log">
+              {t('serialFiles.open')}
+            </button>
+            <span className={s.hint}>{t('serialFiles.startHint')}</span>
+            <input
+              ref={logInput}
+              type="file"
+              accept=".txt,.log,.csv,.tsv,.jsonl,text/plain,text/csv"
+              hidden
+              tabIndex={-1}
+              aria-hidden="true"
+              data-testid="serial-start-log-file"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) onOpenLog(f, f.name, f.lastModified);
+              }}
+            />
+          </div>
+        )}
         <h3 className={s.startHead}>{t('serial.start.examples')}</h3>
         <ul className={s.cards} data-testid="serial-start-examples">
           {DEVICE_IDS.map((d) => (

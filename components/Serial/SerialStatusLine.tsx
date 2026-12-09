@@ -4,6 +4,7 @@ import { TimeFormatter } from '../../lib/serial/view/time';
 import type { TFunc } from '../../lib/ui/i18n';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
+import { lineCount } from './counts';
 import SerialWait from './SerialWait';
 import type { SourceEntry } from './types';
 
@@ -20,6 +21,9 @@ interface StatusProps {
   onPort?: () => void;
   /** S5c3: the keep-awake chip while a logger runs (D11). */
   extra?: ReactNode;
+  /** S6c2: how many loggers run (ux.md "Leaving", D11), always said while any does; the chip opens the Loggers panel. */
+  loggers?: number;
+  onLoggers?: () => void;
 }
 
 interface Snap {
@@ -40,7 +44,7 @@ const EOL: Record<string, string> = { '\r\n': 'CRLF', '\n': 'LF', '\r': 'CR', cr
  * running wait, and the engine's state (on the page when no worker could be made; Restart when it stalls, D65). It
  * reads the mirror twice a second, never per batch.
  */
-export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra }: StatusProps) {
+export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra, loggers = 0, onLoggers }: StatusProps) {
   const [snap, setSnap] = useState<Snap | null>(null);
   const samples = useRef<{ end: number; at: number }[]>([]);
   useEffect(() => {
@@ -78,14 +82,18 @@ export default function SerialStatusLine({ t, entry, mirror, engine, stalled, on
       <span className={s.statusLeft}>
         {entry && snap ? (
           <>
-            <button type="button" className={`${s.chip} ${pp.chipBtn}`} data-testid="serial-status-port" onClick={onPort} title={t('serial.port.chipTitle')}>
+            <button type="button" className={`${s.chip} ${pp.chipBtn} ${s.portChip}`} data-testid="serial-status-port" onClick={onPort} title={t('serial.port.chipTitle')}>
               <span className={s.stateDot} data-state={snap.state} aria-hidden="true" />
-              <b>{entry.name}</b>
-              <span>{entry.settings}</span>
+              <b className={s.statusName}>{entry.name}</b>
+              <span className={s.statusSettings}>{entry.settings}</span>
               <span>{snap.state === 'failed' ? t('serial.state.failed', { message: snap.failed }) : t(`serial.state.${snap.state}`)}</span>
             </button>
-            <span className={s.chip} data-testid="serial-status-lines">{t('serial.status.lines', { n: snap.lines.toLocaleString() })}</span>
-            <span className={s.chip} data-testid="serial-status-rate">{t('serial.status.rate', { n: Math.round(snap.rate).toLocaleString() })}</span>
+            <span className={s.chip} data-testid="serial-status-lines">{lineCount(t, snap.lines)}</span>
+            {entry.kind !== 'file' && (
+              <span className={`${s.chip} ${s.rateChip}`} data-testid="serial-status-rate">
+                {Math.round(snap.rate) === 1 ? t('serial.status.rate1') : t('serial.status.rate', { n: Math.round(snap.rate).toLocaleString() })}
+              </span>
+            )}
             {eol && <span className={s.chip}>{t('serial.status.lineEnd', { eol })}</span>}
             {snap.oldest === snap.oldest && (
               <span className={s.chip} title={t('serial.status.oldestTitle')} data-testid="serial-status-oldest">
@@ -105,6 +113,12 @@ export default function SerialStatusLine({ t, entry, mirror, engine, stalled, on
       </span>
       <SerialWait t={t} />
       <span className={s.statusRight}>
+        {loggers > 0 && (
+          <button type="button" className={`${s.chip} ${pp.chipBtn}`} onClick={onLoggers} title={t('serial.status.loggersTitle')} data-testid="serial-status-loggers" data-n={loggers}>
+            <span className={s.runDot} aria-hidden="true" />
+            {loggers === 1 ? t('serial.status.loggers1') : t('serial.status.loggers', { n: loggers })}
+          </button>
+        )}
         {extra}
         {stalled && (
           <>

@@ -156,6 +156,7 @@ export const en = {
   'serialSend.undo.escapes': 'Escapes {on}',
   'serialSend.undo.echo': 'Local echo {on}',
   'serialSend.undo.exampleRules': 'Colour rules of the example {name}',
+  'serialSend.undo.exampleSetup': 'Example set up: {name}',
   'serialSend.undo.filterAdd': 'Filter added',
   'serialSend.undo.filterText': 'Filter "{what}"',
   'serialSend.undo.filterMode': 'Filter "{what}": show or hide',

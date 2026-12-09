@@ -17,9 +17,21 @@ import { LogsPanel } from './LogsPanel';
 
 const HISTORY_KEY = 'serial.recordShown';
 
+/** "1 line · 82 B", "1 234 lines · 1.2 MB" (S6c1: the singular, finding 14). */
+export const countText = (t: TFunc, n: number, bytes: number): string =>
+  n === 1 ? t('serialLoggers.count1', { size: formatBytes(bytes) }) : t('serialLoggers.count', { n: n.toLocaleString(), size: formatBytes(bytes) });
+
+/**
+ * A logger's port as shown (S6c1, D287): an example by its device id in the page's language (the name kept with the
+ * entry is in the language it was made in), any other port by the name kept.
+ */
+export function portLabel(t: TFunc, e: Pick<LoggerEntry, 'port' | 'portName'>): string {
+  return e.port.startsWith('device:') ? t(`serial.dev.${e.port.slice(7)}`) : e.portName;
+}
+
 /** The state words of a logger (D153): what it does and, when held, why. */
 export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined, port: { state: string } | null): { kind: string; text: string } {
-  if (!port) return { kind: 'waiting', text: t('serialLoggers.state.noPort', { port: e.portName }) };
+  if (!port) return { kind: 'waiting', text: t('serialLoggers.state.noPort', { port: portLabel(t, e) }) };
   if (!e.on) return { kind: 'stopped', text: t('serialLoggers.state.stopped') };
   if (!info) return { kind: 'waiting', text: t('serialLoggers.state.starting') };
   if (info.state === 'paused' && info.pause) {
@@ -29,7 +41,7 @@ export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined
   }
   if (info.state === 'armed') return { kind: 'armed', text: t('serialLoggers.state.armed') };
   if (info.state === 'stopped') return { kind: 'stopped', text: t('serialLoggers.state.done') };
-  if (port.state !== 'open') return { kind: 'waiting', text: t('serialLoggers.state.portWaits', { port: e.portName }) };
+  if (port.state !== 'open') return { kind: 'waiting', text: t('serialLoggers.state.portWaits', { port: portLabel(t, e) }) };
   return { kind: 'running', text: t('serialLoggers.state.running') };
 }
 
@@ -68,11 +80,11 @@ export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active:
                   </span>
                   <span className={lg.line} data-testid="serial-logger-state">
                     {refused ? t('serialLoggers.state.refused', { message: refused }) : st.text}
-                    {lo.list.some((x) => x.port !== e.port) ? ` · ${e.portName}` : ''}
+                    {lo.list.some((x) => x.port !== e.port) ? ` · ${portLabel(t, e)}` : ''}
                   </span>
                   {info && (
                     <span className={lg.line} data-testid="serial-logger-count">
-                      {t('serialLoggers.count', { n: info.records.toLocaleString(), size: formatBytes(info.bytes) })}
+                      {countText(t, info.records, info.bytes)}
                       {info.unmatched > 0 ? ` · ${t('serialLoggers.unmatched', { n: info.unmatched.toLocaleString() })}` : ''}
                     </span>
                   )}
@@ -93,7 +105,7 @@ export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active:
                       {t('serialLoggers.stop')}
                     </button>
                   ) : (
-                    <button type="button" className={lg.act} data-primary="" onClick={() => lo.start(e.id)} disabled={!!refused} title={port ? t('serialLoggers.startTitle') : t('serialLoggers.startLater', { port: e.portName })} data-testid="serial-logger-start">
+                    <button type="button" className={lg.act} data-primary="" onClick={() => lo.start(e.id)} disabled={!!refused} title={port ? t('serialLoggers.startTitle') : t('serialLoggers.startLater', { port: portLabel(t, e) })} data-testid="serial-logger-start">
                       {t('serialLoggers.start')}
                     </button>
                   )}
@@ -146,23 +158,26 @@ export function RecordTools({ t, lo, active, shown }: { t: TFunc; lo: Loggers; a
     setOpen(false);
     lo.record(h);
   };
+  // S6c1 (D286): a saved log's tab is read-only and no logger runs over a finished file, so Record says why it is off
+  const file = lo.isFile(active);
+  const off = !active || file;
   return (
     <div className={tb.group}>
-      <button type="button" className={`${tb.btn} ${lg.record}`} disabled={!active} title={withShown ? t('serialLoggers.recordShownTitle') : t('serialLoggers.recordTitle')} onClick={() => go(withShown)} data-testid="serial-record">
+      <button type="button" className={`${tb.btn} ${lg.record}`} disabled={off} title={file ? t('serialLoggers.recordFile') : withShown ? t('serialLoggers.recordShownTitle') : t('serialLoggers.recordTitle')} onClick={() => go(withShown)} data-testid="serial-record">
         <IconRecord />
         {t('serialLoggers.record')}
       </button>
-      <button ref={ref} type="button" className={tb.btn} disabled={!active} aria-haspopup="dialog" aria-expanded={open} aria-label={t('serialLoggers.recordOptions')} title={t('serialLoggers.recordOptions')} onClick={() => {
+      <button ref={ref} type="button" className={tb.btn} disabled={off} aria-haspopup="dialog" aria-expanded={open && !off} aria-label={t('serialLoggers.recordOptions')} title={file ? t('serialLoggers.recordFile') : t('serialLoggers.recordOptions')} onClick={() => {
           setCount(shown());
           setOpen(!open);
         }} data-testid="serial-record-menu">
         ▾
       </button>
-      <Popover open={open} label={t('serialLoggers.recordOptions')} anchor={ref} onClose={() => setOpen(false)} testId="serial-record-pop">
+      <Popover open={open && !off} label={t('serialLoggers.recordOptions')} anchor={ref} onClose={() => setOpen(false)} testId="serial-record-pop">
         <div className={lg.recordPop}>
           <label className={lg.check}>
             <input type="checkbox" checked={withShown} onChange={(e) => keep(e.target.checked)} data-testid="serial-record-shown" />
-            {t('serialLoggers.includeShown', { n: count.toLocaleString() })}
+            {count === 1 ? t('serialLoggers.includeShown1') : t('serialLoggers.includeShown', { n: count.toLocaleString() })}
           </label>
           <p className={lg.hint}>{t('serialLoggers.recordHint')}</p>
           <button type="button" className={lg.act} data-primary="" onClick={() => go(withShown)} data-testid="serial-record-go">

@@ -133,7 +133,7 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
   // into this field.
   const setTyping = rd.setTyping;
   const typingRef = useRef({ typing: rd.typing, end: rd.sendEnd, bs: s.backspace, active, open });
-  typingRef.current = { typing: rd.typing, end: rd.sendEnd, bs: s.backspace, active, open };
+  typingRef.current = { typing: rd.typing && rd.entry?.kind !== 'file', end: rd.sendEnd, bs: s.backspace, active, open };
   useEffect(() => {
     const v = viewRef.current;
     if (!v) return;
@@ -188,7 +188,11 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
   const endLabel = (e: SendEnd) => (e === 'auto' ? t('serialSend.end.auto', { end: t(`serialSend.end.${rd.autoEnd}`) }) : t(`serialSend.end.${e}`));
   const backdrop = useMemo(() => (bad ? [text.slice(0, bad.at), text.slice(bad.at, bad.end), text.slice(bad.end)] : null), [bad, text]);
   const match = search && search.index >= 0 ? hist().entries[search.index] : null;
-  const disabled = !active || !open;
+  // S6c2 (D303): a saved log's tab is read-only: the field, the line end, the toggles, Send and "Type in terminal" are
+  // off with the reason in their titles and the field's placeholder.
+  const readOnly = rd.entry?.kind === 'file';
+  const noSend = readOnly ? t('serialFiles.noSend') : undefined;
+  const disabled = !active || !open || readOnly;
 
   return (
     <div className={css.send} data-testid="serial-send">
@@ -230,19 +234,21 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
             }}
             onKeyDown={onKey}
             onBlur={() => rd.history.seal()}
-            placeholder={rd.typing ? t('serialSend.placeholderTyping') : t('serialSend.placeholder')}
+            placeholder={readOnly ? t('serialFiles.noSendShort') : rd.typing ? t('serialSend.placeholderTyping') : t('serialSend.placeholder')}
+            title={noSend}
             aria-label={t('serialSend.field')}
             aria-invalid={!!bad}
             spellCheck={false}
             autoComplete="off"
-            disabled={!active}
+            disabled={!active || readOnly}
             data-testid="serial-send-field"
           />
         </div>
-        <label className={css.selWrap} title={t('serialSend.end.title')}>
+        <label className={css.selWrap} title={noSend ?? t('serialSend.end.title')}>
           <span className={css.srOnly}>{t('serialSend.end.label')}</span>
           <select
             className={css.sel}
+            disabled={readOnly}
             value={s.lineEnd}
             onChange={(e) => hub.set('send', { lineEnd: e.target.value as SendEnd }, t('serialSend.undo.end', { end: endLabel(e.target.value as SendEnd) }))}
             data-testid="serial-send-end"
@@ -250,19 +256,19 @@ export default function SendBar({ rd, open }: { rd: Reading; open: boolean }) {
             {ENDS.map((e) => <option key={e} value={e}>{endLabel(e)}</option>)}
           </select>
         </label>
-        <button type="button" className={`${css.tog} ${s.escapes ? css.on : ''}`} aria-pressed={s.escapes} title={t('serialSend.escapesTitle')}
+        <button type="button" className={`${css.tog} ${s.escapes ? css.on : ''}`} aria-pressed={s.escapes} disabled={readOnly} title={noSend ?? t('serialSend.escapesTitle')}
           onClick={() => hub.set('send', { escapes: !s.escapes }, t('serialSend.undo.escapes', { on: t(s.escapes ? 'serial.off' : 'serial.on') }))} data-testid="serial-send-escapes">
           {'\\n'}
         </button>
-        <button type="button" className={`${css.tog} ${s.echo ? css.on : ''}`} aria-pressed={s.echo} title={t('serialSend.echoTitle')}
+        <button type="button" className={`${css.tog} ${s.echo ? css.on : ''}`} aria-pressed={s.echo} disabled={readOnly} title={noSend ?? t('serialSend.echoTitle')}
           onClick={() => hub.set('send', { echo: !s.echo }, t('serialSend.undo.echo', { on: t(s.echo ? 'serial.off' : 'serial.on') }))} data-testid="serial-send-echo">
           {t('serialSend.echo')}
         </button>
-        <button type="button" className={css.primary} disabled={disabled} onClick={() => send(false)} title={t('serialSend.sendTitle')} data-testid="serial-send-btn">
+        <button type="button" className={css.primary} disabled={disabled} onClick={() => send(false)} title={noSend ?? t('serialSend.sendTitle')} data-testid="serial-send-btn">
           {t('serialSend.send')}
         </button>
         <span className={css.sep} aria-hidden="true" />
-        <button type="button" className={`${css.tog} ${rd.typing ? css.onStrong : ''}`} aria-pressed={rd.typing} disabled={!active} title={t('serialSend.typeTitle')} onClick={toggleTyping} data-testid="serial-type">
+        <button type="button" className={`${css.tog} ${rd.typing && !readOnly ? css.onStrong : ''}`} aria-pressed={rd.typing && !readOnly} disabled={!active || readOnly} title={noSend ?? t('serialSend.typeTitle')} onClick={toggleTyping} data-testid="serial-type">
           {t('serialSend.type')}
         </button>
         {pacing && (pacing.char > 0 || pacing.line > 0) && (

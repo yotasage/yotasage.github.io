@@ -11,6 +11,7 @@ import type { CopyOptions } from '../../lib/serial/view/copy';
 import { LINE_END } from '../../lib/serial/view/select';
 import { TimeFormatter, type TimeStyle } from '../../lib/serial/view/time';
 import type { TFunc } from '../../lib/ui/i18n';
+import { lineCount } from './counts';
 import { waits } from './waits';
 
 const FETCH_LIMIT_MS = 10000;
@@ -121,8 +122,8 @@ export async function saveTerminal(o: TerminalSave): Promise<number | null> {
     const text = r.text === '' ? '' : `${r.text}\n`;
     await writeOut(handle, new Blob([text], { type: 'text/plain;charset=utf-8' }), name);
     Object.assign(lastSave, { count: lastSave.count + 1, text, lines: r.lines, lost: r.lost, missing: r.missing, ms: performance.now() - t0, name, picker: !!handle });
-    const n = r.lines.toLocaleString();
-    o.say(r.lost > 0 ? t('serialSession.savedLost', { n, name, m: r.lost.toLocaleString() }) : t('serialSession.savedLines', { n, name }));
+    const lines = lineCount(t, r.lines);
+    o.say(r.lost > 0 ? t('serialSession.savedLost', { lines, name, m: r.lost.toLocaleString() }) : t('serialSession.savedLines', { lines, name }));
     return r.lines;
   } catch (e) {
     o.say(t('serialSession.saveFailed', { name, message: e instanceof Error ? e.message : String(e) }), 'error');

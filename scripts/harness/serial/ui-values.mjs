@@ -172,6 +172,14 @@ export async function runValues(browser, base, bundle) {
     const re = await waitFor(page, async () => !!(await idOf(page, 'temp')) && (await tiles(page)).list.length === 1 && (await infos(page))[tempId]?.state === 'running', 5000);
     record(G, '"Log this value" → Start adds the temperature logger with its tile, one undo entry', pinShown === 'true' && !!tempId && !!tile1 && !!drawn1 && !!un && !!re,
       `pin pressed ${pinShown}; logger ${tempId}, tile ${tile1?.id} drawn ${!!drawn1}; undo removes both ${!!un}, redo brings both back running ${!!re}`);
+    // S6c1 (D281, finding 8): the unit the line writes after the value (`T1 25.63 C`) is the tile's, °C
+    const unitDrawn = tile1 ? await waitFor(page, async () => {
+      const x = await tileTexts(page, tile1.id);
+      return x && /\d/.test(x.value ?? '') ? x : false;
+    }, 6000) : null;
+    const unitSpec = (await tiles(page)).list.find((x) => x.id === tile1?.id)?.unit;
+    record(G, 'the tile from "Log this value" shows the unit of its line, °C (finding 8)', unitSpec === '°C' && unitDrawn?.unit === '°C',
+      `tile unit "${unitSpec}"; drawn "${unitDrawn?.value} ${unitDrawn?.unit}"`);
 
     // Keep awake while it runs (D11): requested, Web Lock held, leave warning on, the chip on the status line.
     const runAwake = await waitFor(page, async () => (await page.evaluate(() => window.__serialValues.awake())) === 'held', 4000);
@@ -240,6 +248,22 @@ export async function runValues(browser, base, bundle) {
     const id1 = tile1.id;
     await page.click(tileSel(id1));
     await page.waitForSelector('[data-testid=serial-tile-inspector]', { timeout: 3000 });
+    // S6c1 (finding 19): every choice of the Tile Inspector's lists is shown whole in its field
+    const cut = await page.evaluate(() => {
+      const c = document.createElement('canvas').getContext('2d');
+      const out = [];
+      for (const sel of document.querySelectorAll('[data-testid=serial-tile-inspector] select')) {
+        const cs = getComputedStyle(sel);
+        c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const room = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 20;
+        for (const o of sel.options) {
+          const w = c.measureText(o.text).width;
+          if (w > room) out.push(`${sel.dataset.testid}: "${o.text}" ${Math.round(w)} > ${Math.round(room)} px`);
+        }
+      }
+      return out;
+    });
+    record(G, 'the choices of the Tile Inspector fit their fields (finding 19)', cut.length === 0, cut.length ? cut.slice(0, 3).join('; ') : 'every option fits');
     const dec = async () => (await tileTexts(page, id1))?.value ?? '';
     const d0 = await dec();
     const labStart = (await tiles(page)).list[0].label;

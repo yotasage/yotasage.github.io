@@ -5,6 +5,7 @@ import type { SerialClient } from '../../lib/serial/client';
 import { copyLong, type CopyLongResult } from '../../lib/serial/view/copyLong';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { TerminalView } from './terminalView';
+import { lineCount } from './counts';
 import { waits } from './waits';
 
 export type CopyMode = 'shown' | 'none' | 'times' | 'escapes';
@@ -55,8 +56,8 @@ export async function copySelection(view: TerminalView | null, client: SerialCli
   }
   Object.assign(lastCopy, { count: lastCopy.count + 1, lines: r.lines, missing: r.missing, lost: r.lost, fetched: r.fetched, ms: performance.now() - t0, mode });
   const n = r.lines.toLocaleString();
-  if (r.lost > 0) say(t('serialSelect.copyLost', { n, m: r.lost.toLocaleString() }));
-  else if (r.missing > 0) say(t('serial.term.copyMissing', { n, m: r.missing.toLocaleString() }));
+  if (r.lost > 0) say(t('serialSelect.copyLost', { lines: lineCount(t, r.lines), m: r.lost.toLocaleString() }));
+  else if (r.missing > 0) say(t('serial.term.copyMissing', { lines: lineCount(t, r.lines), m: r.missing.toLocaleString() }));
   else say(r.lines === 1 ? t('serial.term.copied1') : t('serial.term.copied', { n }));
   return r;
 }

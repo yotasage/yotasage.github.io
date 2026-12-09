@@ -30,6 +30,7 @@ export const en = {
   'serialFilesStore.key.serial.logsOpen': 'Logs section open or folded',
   'serialFilesStore.key.serial.recoverSeen': 'Logs already offered back after a closed tab',
   'serialFilesStore.key.serial.saveTimes': 'Save the terminal: with times',
+  'serialFilesStore.key.serial.examplesSeen': 'Examples whose loggers and tiles are already set up',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -61,4 +62,5 @@ export const nb: Record<keyof typeof en, string> = {
   'serialFilesStore.key.serial.logsOpen': 'Logger-delen åpen eller lukket',
   'serialFilesStore.key.serial.recoverSeen': 'Logger som alt er tilbudt etter en lukket fane',
   'serialFilesStore.key.serial.saveTimes': 'Lagre terminalen: med tider',
+  'serialFilesStore.key.serial.examplesSeen': 'Eksempler der loggere og fliser alt er satt opp',
 };

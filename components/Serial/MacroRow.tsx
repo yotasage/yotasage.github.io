@@ -29,7 +29,7 @@ export default function MacroRow({ rd, open }: { rd: Reading; open: boolean }) {
 
   const sendMacro = useCallback((m: Macro) => {
     const c = clientRef.current;
-    if (!c || !active || !open) return;
+    if (!c || !active || !open || rd.entry?.kind === 'file') return;
     const e = macroBytes(m, rd.sendEnd);
     if (e.error) {
       say(t('serialSend.macro.bad', { name: m.name || m.text }), 'error');
@@ -46,7 +46,7 @@ export default function MacroRow({ rd, open }: { rd: Reading; open: boolean }) {
       return;
     }
     c.send(active, e.bytes, echo).catch((err: unknown) => say(t('serialSend.sendFailed', { message: err instanceof Error ? err.message : String(err) }), 'error'));
-  }, [active, clientRef, open, rd.sendEnd, rd.settings.send.echo, rid, say, t]);
+  }, [active, clientRef, open, rd.entry, rd.sendEnd, rd.settings.send.echo, rid, say, t]);
 
   useEffect(() => {
     rd.macroSend.current = sendMacro;
@@ -64,6 +64,8 @@ export default function MacroRow({ rd, open }: { rd: Reading; open: boolean }) {
     setEdit(m.id);
   };
   const editing = macros.find((m) => m.id === edit) ?? null;
+  // S6c2 (D303): nothing is sent from a saved log's read-only tab; its macros and `+` say so.
+  const noSend = rd.entry?.kind === 'file' ? t('serialFiles.noSend') : null;
 
   return (
     <div className={css.macros} role="toolbar" aria-label={t('serialSend.macro.row')} data-testid="serial-macros">
@@ -74,9 +76,9 @@ export default function MacroRow({ rd, open }: { rd: Reading; open: boolean }) {
             key={m.id}
             type="button"
             className={`${css.macro} ${r ? css.macroOn : ''}`}
-            disabled={!open}
+            disabled={!open || !!noSend}
             aria-pressed={REPEATS && m.repeat ? !!r : undefined}
-            title={`${m.text}${m.key ? ` (F${m.key})` : ''}${REPEATS && m.repeat ? ` · ${t('serialSend.macro.repeatHint', { ms: m.repeat.every })}` : ''} · ${t('serialSend.macro.editHint')}`}
+            title={noSend ?? `${m.text}${m.key ? ` (F${m.key})` : ''}${REPEATS && m.repeat ? ` · ${t('serialSend.macro.repeatHint', { ms: m.repeat.every })}` : ''} · ${t('serialSend.macro.editHint')}`}
             onClick={() => sendMacro(m)}
             onContextMenu={(e) => context(e, m)}
             data-testid="serial-macro"
@@ -90,7 +92,7 @@ export default function MacroRow({ rd, open }: { rd: Reading; open: boolean }) {
         );
       })}
       <div className={css.anchor}>
-        <button ref={addRef} type="button" className={css.macroAdd} onClick={add} disabled={macros.length >= MAX_MACROS} title={t('serialSend.macro.add')} aria-label={t('serialSend.macro.add')} data-testid="serial-macro-add">
+        <button ref={addRef} type="button" className={css.macroAdd} onClick={add} disabled={macros.length >= MAX_MACROS || !!noSend} title={noSend ?? t('serialSend.macro.add')} aria-label={t('serialSend.macro.add')} data-testid="serial-macro-add">
           +
         </button>
         {editing && <MacroEditor key={editing.id} rd={rd} m={editing} anchor={addRef} onClose={() => setEdit(null)} />}

@@ -77,7 +77,7 @@ export async function startSite(given) {
  * the browser's own away), the latency probe, the clipboard and the recorders. `probe`: installs
  * `window.__serialProbe` before the page's scripts (terminalView.ts reads it once).
  */
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle, init, lang } = {}) {
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle, init, lang, examples = false } = {}) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   if (serial) await installFakeSerial(context, { bundle });
@@ -92,8 +92,6 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
     }
     if (pr) window.__serialProbe = { lat: [], last: -1 };
   }, [theme, probe]);
-  // S5e1: a script of the area's own before the page's (`logs` hides the folder picker as Firefox has none).
-  if (init) await context.addInitScript(init);
   // S6a: the language the page starts in (the site's `site.lang`), set once per context so a switch the area makes
   // lasts through its reloads; without it the page starts in its default, English
   if (lang) await context.addInitScript((l) => {
@@ -106,6 +104,19 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
       // opaque origin
     }
   }, lang);
+  // S6c1 (D280): an example sets up its loggers and tiles on its first open; the areas written before that open the
+  // examples as already set up (their rows count the loggers and tiles they make), unless they ask for `examples`.
+  if (!examples) await context.addInitScript(() => {
+    try {
+      if (localStorage.getItem('serial.examplesSeen') === null) {
+        localStorage.setItem('serial.examplesSeen', JSON.stringify(['lab-board', 'weather-station', 'gps-receiver', 'booting-gadget', 'command-console', 'flaky-sensor', 'fire-hose']));
+      }
+    } catch {
+      // opaque origin
+    }
+  });
+  // S5e1: a script of the area's own before the page's (`logs` hides the folder picker as Firefox has none).
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.on('pageerror', (e) => session.pageErrors.push({ area, text: String(e.message).slice(0, 300) }));
   page.on('console', (m) => {

@@ -156,6 +156,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialSend.undo.escapes': 'Escape-koder {on}',
   'serialSend.undo.echo': 'Lokalt ekko {on}',
   'serialSend.undo.exampleRules': 'Fargereglene til eksempelet {name}',
+  'serialSend.undo.exampleSetup': 'Eksempel satt opp: {name}',
   'serialSend.undo.filterAdd': 'Filter lagt til',
   'serialSend.undo.filterText': 'Filter «{what}»',
   'serialSend.undo.filterMode': 'Filter «{what}»: vis eller skjul',

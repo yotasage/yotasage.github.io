@@ -7,6 +7,7 @@ import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useTheme } from '../../lib/ui/theme';
 import type { ResolvedTheme } from '../../lib/ui/theme';
 import shell from '../../styles/PlotterShell.module.css';
+import ph from '../../styles/SerialPhone.module.css';
 import HomeIcon from '../icons/home';
 import { IconGear, IconMoon, IconSearch, IconSun } from './icons';
 
@@ -40,7 +41,7 @@ export default function SerialTitleBar({ name, onExamples }: { name?: string; on
   const langLabel = locale === 'en' ? t('header.switchToNb') : t('header.switchToEn');
 
   return (
-    <header className={`${shell.titleBar} ds-no-print`} data-testid="serial-title-bar">
+    <header className={`${shell.titleBar} ${ph.titleBar} ds-no-print`} data-testid="serial-title-bar">
       <a href="#main-content" className={shell.skipLink} onClick={skip}>{t('common.skipToContent')}</a>
       <Link href="/" className={shell.homeLink} aria-label={t('header.homeAria')} title={t('header.homeAria')}>
         <HomeIcon width={14} height={15} color="currentColor" />

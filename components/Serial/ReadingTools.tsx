@@ -4,6 +4,7 @@
 // Inspector holds them, Colours ▾ is where they are edited. The two popovers are ReadingPops.tsx, loaded on first use (S5d1).
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import tb from '../../styles/PlotterToolbar.module.css';
+import ss from '../../styles/Serial.module.css';
 import { ColoursPop, MarksPop } from './lazy';
 import type { Reading } from './useReading';
 
@@ -28,23 +29,27 @@ export default function ReadingTools({ rd }: { rd: Reading }) {
   const filters = rd.filterList.filter((f) => f.on && f.text).length;
   const rules = rd.settings.rules.list.filter((r) => r.on).length;
   const close = useCallback(() => setPop(null), []);
+  const filterText = filters ? t('serialSend.tb.filterN', { n: filters }) : t('serialSend.tb.filter');
+  const coloursText = rules ? t('serialSend.tb.coloursN', { n: rules }) : t('serialSend.tb.colours');
   return (
     <div className={tb.group}>
-      <button type="button" className={`${tb.btn} ${rd.find.open ? tb.on : ''}`} aria-pressed={rd.find.open} disabled={!has} title={t('serialSend.tb.findTitle')} onClick={() => (rd.find.open ? rd.closeFind() : rd.openFind())} data-testid="serial-tb-find">
+      <button type="button" className={`${tb.btn} ${rd.find.open ? ss.tbOn : ''}`} aria-pressed={rd.find.open} disabled={!has} title={t('serialSend.tb.findTitle')} aria-label={t('serialSend.tb.find')} onClick={() => (rd.find.open ? rd.closeFind() : rd.openFind())} data-testid="serial-tb-find">
         <IconFind />
-        {t('serialSend.tb.find')}
+        <span className={ss.tbText}>{t('serialSend.tb.find')}</span>
       </button>
-      <button type="button" className={`${tb.btn} ${filters ? tb.on : ''}`} aria-pressed={rd.filterOpen} disabled={!has} title={t('serialSend.tb.filterTitle')} onClick={() => (rd.filterOpen ? rd.setFilterOpen(false) : rd.openFilter())} data-testid="serial-tb-filter">
+      <button type="button" className={`${tb.btn} ${filters ? ss.tbOn : ''}`} aria-pressed={rd.filterOpen} disabled={!has} title={t('serialSend.tb.filterTitle')} aria-label={filterText} onClick={() => (rd.filterOpen ? rd.setFilterOpen(false) : rd.openFilter())} data-testid="serial-tb-filter">
         <IconFilter />
-        {filters ? t('serialSend.tb.filterN', { n: filters }) : t('serialSend.tb.filter')}
+        <span className={ss.tbText}>{filterText}</span>
+        {filters > 0 && <span className={ss.tbCount} data-text={filters} aria-hidden="true" />}
       </button>
-      <button ref={colRef} type="button" className={`${tb.btn} ${pop === 'colours' ? tb.on : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'colours'} title={t('serialSend.tb.coloursTitle')} onClick={() => setPop(pop === 'colours' ? null : 'colours')} data-testid="serial-tb-colours">
+      <button ref={colRef} type="button" className={`${tb.btn} ${pop === 'colours' ? ss.tbOn : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'colours'} title={t('serialSend.tb.coloursTitle')} aria-label={coloursText} onClick={() => setPop(pop === 'colours' ? null : 'colours')} data-testid="serial-tb-colours">
         <IconPalette />
-        {rules ? t('serialSend.tb.coloursN', { n: rules }) : t('serialSend.tb.colours')} ▾
+        <span className={ss.tbText}>{coloursText}</span>
+        {rules > 0 && <span className={ss.tbCount} data-text={rules} aria-hidden="true" />} ▾
       </button>
-      <button ref={markRef} type="button" className={`${tb.btn} ${pop === 'marks' ? tb.on : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'marks'} disabled={!has} title={t('serialSend.tb.marksTitle')} onClick={() => setPop(pop === 'marks' ? null : 'marks')} data-testid="serial-tb-marks">
+      <button ref={markRef} type="button" className={`${tb.btn} ${pop === 'marks' ? ss.tbOn : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'marks'} disabled={!has} title={t('serialSend.tb.marksTitle')} aria-label={t('serialSend.tb.marks')} onClick={() => setPop(pop === 'marks' ? null : 'marks')} data-testid="serial-tb-marks">
         <IconMark />
-        {t('serialSend.tb.marks')} ▾
+        <span className={ss.tbText}>{t('serialSend.tb.marks')}</span> ▾
       </button>
       <button type="button" className={tb.btn} disabled={!rd.history.canUndo} title={rd.history.undoLabel ? t('serialSend.tb.undoWhat', { what: rd.history.undoLabel }) : t('serialSend.tb.undo')} aria-label={t('serialSend.tb.undo')} onClick={rd.undo} data-testid="serial-undo">
         <IconUndo />

@@ -12,7 +12,7 @@ export const en = {
   'serialSelect.logValueTitle': 'Record this value from every line like this one (a logger)',
   'serialSelect.showHidden': 'Show these lines',
   'serialSelect.wait.copy': 'Copying lines',
-  'serialSelect.copyLost': 'Copied {n} lines; {m} lines were dropped by the scrollback limit before they were copied',
+  'serialSelect.copyLost': 'Copied {lines}; lines dropped by the scrollback limit before they were copied: {m}',
   'serialSelect.copyStopped': 'Copy stopped',
   'serialSelect.copyFailed': 'Could not copy: {message}',
 };

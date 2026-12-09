@@ -18,7 +18,8 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [decisions.md](decisions.md) | The plan-time decisions (D1–D34) with their status and reason |
 | [decisions-build.md](decisions-build.md) | Decisions made while building (D35–D99), one block per step |
 | [decisions-build-2.md](decisions-build-2.md) | Decisions made while building (D100–D164) |
-| [decisions-build-3.md](decisions-build-3.md) | Decisions made while building (D165 on) |
+| [decisions-build-3.md](decisions-build-3.md) | Decisions made while building (D165–D309) |
+| [decisions-build-4.md](decisions-build-4.md) | Decisions made while building (D310 on) |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |
@@ -156,6 +157,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S5d4 | Norwegian on first use for every serial word file (D236, D260), B-JS 123.0 → 111.9 kB; three Norwegian words in serialSession.ts; the status note’s "not yet" | **Done** 2026-12-09 ([notes-S5d4.md](notes-S5d4.md)) |
 | S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | Split by the coordinator into S5d1 (phone sheets, no-serial message, B-JS), S5d2 (home card, OG image, howto, status note, Norwegian) and S5d3 (settings in a link, storage manager, open a saved log); **Done** 2026-12-09 (S5d1–S5d4; B-JS 111.9 kB) |
 | S6a | Open items before S6b: the history slice that paused a logger under load (D265), timing tests (D266), terminalView.ts split (D267), PgUp’s page (D268), the hidden-lines bar and scroll anchoring (D269), area start in EN and NB (D270), the saved log’s editor note (D271), backlog block BL600–BL699 (D273) | **Done** 2026-12-09 ([notes-S6a.md](notes-S6a.md)) |
+| S6c1 | The review’s fixes in loggers, values and the editor: examples set up their loggers and tiles, the tile’s unit, the preview’s marks, Escape, Record off on a saved log, singular counts, words after a language switch, F2 for a new macro (S6r findings 2, 7, 8, 9, 13, 14, 17–21; D280–D293) | **Done** 2026-12-09 ([notes-S6c1.md](notes-S6c1.md)) |
+| S6c2 | The review’s fixes in the shell: loggers running in the status line, readable pressed toggles, the Inspector beside the terminal from 1024 px, Open a saved log on the start screen, send controls off on a saved log, singular counts, 390 px, the two phone sheets (S6r findings 3, 4, 10, 12, 13, 14, 15, 16; D295–D303) | **Done** 2026-12-09 ([notes-S6c2.md](notes-S6c2.md)) |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | Split by the coordinator: S6a (open items), S6r (review, [notes-S6r.md](notes-S6r.md)), S6c1/S6c2/S6d (the review’s fixes), S6b (measure, soak, Pico, the state at the end) |
 | **Phase 2** (after the owner has tried phase 1) | | |
 | T1 | Live plot of captured values with the plotter's engine | — |

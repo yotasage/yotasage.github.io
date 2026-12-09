@@ -103,6 +103,10 @@ test('macros: F-keys', () => {
   assert.deepEqual(keyConflicts([a, m({ id: 'd', key: 1 }), b]), [{ key: 1, ids: ['a', 'd'] }]);
   assert.equal(freeKey([a, b]), 3);
   assert.equal(freeKey(Array.from({ length: 12 }, (_, i) => m({ id: `k${i}`, key: i + 1 }))), 0);
+  // S6c1 (D284): the first macro made with + gets F2, never F1 (the browser's help)
+  assert.equal(freeKey([]), 2);
+  assert.equal(freeKey([c]), 2);
+  assert.equal(freeKey(Array.from({ length: 11 }, (_, i) => m({ id: `k${i}`, key: i + 2 }))), 0);
 });
 
 test('macros: bytes, presets and commands on connect', () => {

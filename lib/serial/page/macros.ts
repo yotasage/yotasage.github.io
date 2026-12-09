@@ -182,10 +182,13 @@ export function assignKey(list: readonly Macro[], id: string, key: number): { li
   return { list: out, took };
 }
 
-/** The lowest F-key no macro holds, or 0. */
+/**
+ * The lowest F-key from F2 no macro holds, or 0 (S6c1, D284): F1 opens the browser's help outside the page, so a new
+ * macro never gets it on its own, as the examples' macros start at F2 (D130); the editor can still give it F1.
+ */
 export function freeKey(list: readonly Macro[]): number {
   const used = new Set(list.map((m) => m.key));
-  for (let k = 1; k <= 12; k++) if (!used.has(k)) return k;
+  for (let k = 2; k <= 12; k++) if (!used.has(k)) return k;
   return 0;
 }
 

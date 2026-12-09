@@ -11,6 +11,18 @@ export const SERIAL_LAYOUT_KEY = 'serial.layout';
 export const RAIL_W = 38;
 
 type Pane = 'left' | 'right';
+/** Which part of the left column was asked for (the phone's sheet shows only that part, D300). */
+export type LeftPart = 'ports' | 'loggers';
+
+/**
+ * The shell's mode for a width (D301): the plotter's breakpoints, except that from 1024 px the serial monitor's Inspector
+ * sits beside the terminal and narrows it ('wide'), never over the find bar, the send bar and the macros. Below 1024 the
+ * side panels still overlay ('narrow'), below 768 they are the phone's sheets.
+ */
+export function serialModeFor(width: number): ShellMode {
+  const m = shellModeFor(width);
+  return m === 'medium' ? 'wide' : m;
+}
 
 function readStored(): ShellLayout {
   try {
@@ -36,9 +48,8 @@ export interface SerialSplitterProps {
 }
 
 /**
- * The shell's layout (S5a1, after the plotter's useShellLayout): the breakpoint mode (from 1280 px the panels sit
- * beside the terminal; 1024–1279 the Inspector overlays it; 768–1023 both do; below 768 they are the phone's sheets,
- * PhoneSheets.tsx), the
+ * The shell's layout (S5a1, after the plotter's useShellLayout): the breakpoint mode (from 1024 px the panels sit
+ * beside the terminal, D301; 768–1023 both overlay it; below 768 they are the phone's sheets, PhoneSheets.tsx), the
  * panel widths and open states kept under `serial.layout`, and the splitters (drag, arrows, Home/End, Enter). A drag
  * moves the CSS variable only; React renders once when it ends.
  */
@@ -49,20 +60,23 @@ export function useSerialLayout() {
   const [sizes, setSizes] = useState({ left: 260, right: 300 });
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(false);
+  const [leftPart, setLeftPart] = useState<LeftPart>('ports');
   const stored = useRef<ShellLayout | null>(null);
 
   useIsoLayoutEffect(() => {
     const l = readStored();
     stored.current = l;
-    const m = shellModeFor(window.innerWidth);
+    const m = serialModeFor(window.innerWidth);
     setMode(m);
     setSizes({ left: l.left, right: l.right });
-    setLeftOpen(m === 'wide' || m === 'medium' ? l.leftOpen : false);
-    setRightOpen(m === 'wide' ? l.rightOpen : false);
+    setLeftOpen(m === 'wide' ? l.leftOpen : false);
+    // From 1024 to 1279 px the Inspector starts closed, as it did when it overlaid: the terminal keeps its width until
+    // something opens it.
+    setRightOpen(m === 'wide' && window.innerWidth >= 1280 ? l.rightOpen : false);
     const queries = [768, 1024, 1280].map((w) => window.matchMedia(`(min-width: ${w}px)`));
     let last = m;
     const onChange = () => {
-      const next = shellModeFor(window.innerWidth);
+      const next = serialModeFor(window.innerWidth);
       if (next === last) return;
       last = next;
       setMode(next);
@@ -70,7 +84,6 @@ export function useSerialLayout() {
         setLeftOpen(false);
         setRightOpen(false);
       }
-      if (next === 'medium') setRightOpen(false);
     };
     queries.forEach((q) => q.addEventListener('change', onChange));
     return () => queries.forEach((q) => q.removeEventListener('change', onChange));
@@ -83,7 +96,7 @@ export function useSerialLayout() {
       ...prev,
       left: sizes.left,
       right: sizes.right,
-      leftOpen: mode === 'wide' || mode === 'medium' ? leftOpen : prev.leftOpen,
+      leftOpen: mode === 'wide' ? leftOpen : prev.leftOpen,
       rightOpen: mode === 'wide' ? rightOpen : prev.rightOpen,
     };
     if (serializeLayout(next) === serializeLayout(prev)) return;
@@ -96,6 +109,16 @@ export function useSerialLayout() {
   }, [sizes, leftOpen, rightOpen, mode]);
 
   const setOpen = useCallback((pane: Pane, open: boolean) => (pane === 'left' ? setLeftOpen(open) : setRightOpen(open)), []);
+  /** Opens the left column on the part asked for (the status line's loggers chip, the phone's Ports and Loggers) and
+   * brings that part into view once it is drawn. */
+  const showLeft = useCallback((part: LeftPart) => {
+    setLeftPart(part);
+    setLeftOpen(true);
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`#serial-left-pane [data-testid=${part === 'loggers' ? 'serial-loggers' : 'serial-ports'}]`);
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+  }, []);
   const cssVar = (pane: Pane) => (pane === 'left' ? '--sh-left' : '--sh-right');
 
   const splitter = (pane: Pane): SerialSplitterProps => {
@@ -168,5 +191,5 @@ export function useSerialLayout() {
     '--sh-rail': `${RAIL_W}px`,
   } as CSSProperties;
 
-  return { shellRef, bodyRef, mode, leftOpen, rightOpen, setOpen, splitter, style };
+  return { shellRef, bodyRef, mode, leftOpen, rightOpen, setOpen, leftPart, setLeftPart, showLeft, splitter, style };
 }

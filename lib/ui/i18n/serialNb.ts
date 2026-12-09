@@ -95,7 +95,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.term.gapUnknown': 'Linjer kan mangle her',
   'serial.term.copied': 'Kopierte {n} linjer',
   'serial.term.copied1': 'Kopierte 1 linje',
-  'serial.term.copyMissing': 'Kopierte {n} linjer; {m} linjer langt fra visningen ble utelatt',
+  'serial.term.copyMissing': 'Kopierte {lines}; linjer langt fra visningen som ble utelatt: {m}',
   'serial.term.close': 'Lukk {name}',
 
   'serial.ports.title': 'Porter',
@@ -111,8 +111,13 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.state.failed': 'mislyktes: {message}',
 
   'serial.status.ready': 'Koble til en port eller prøv et eksempel.',
-  'serial.status.lines': '{n} linjer',
+  'serial.count.line': '1 linje',
+  'serial.count.lines': '{n} linjer',
   'serial.status.rate': '{n} linjer/s',
+  'serial.status.rate1': '1 linje/s',
+  'serial.status.loggers': '{n} loggere kjører',
+  'serial.status.loggers1': '1 logger kjører',
+  'serial.status.loggersTitle': 'Vis loggerne. Mens en kjører, spør siden før fanen lukkes.',
   'serial.status.oldest': 'eldste {t}',
   'serial.status.oldestTitle': 'Eldre linjer er fjernet for å holde antallet under grensen for linjer som beholdes per port',
   'serial.status.lineEnd': '{eol} (auto)',

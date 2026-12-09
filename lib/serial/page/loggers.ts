@@ -4,6 +4,7 @@
 // with the entries (`planLoggers`): undo and redo only change the entries, and the plan adds, removes, starts and
 // stops the worker's loggers to match. Framework-free (Node tests in loggers.test.ts).
 
+import type { RegexCaptureSpec } from '../logger/capture';
 import type { LoggerSpec } from '../logger/logger';
 import type { RuleSuggestion } from '../logger/suggest';
 import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
@@ -121,13 +122,17 @@ export interface PortRef {
   name: string;
 }
 
-/** "Log this value" (D46, D150): a CSV logger of the suggested capture, its time and value columns. */
+/**
+ * "Log this value" (D46, D150): a CSV logger of the suggested capture, its time and value columns; the unit the line
+ * writes after the value is the capture column's (S6c1, D281), so the tile it pins shows it.
+ */
 export function suggestedEntry(list: readonly LoggerEntry[], s: RuleSuggestion, port: PortRef, colour: string): LoggerEntry {
+  const capture: RegexCaptureSpec = { kind: 'regex', pattern: s.pattern, ...(s.unit ? { columns: [{ name: s.name, unit: s.unit }] } : {}) };
   return {
     id: newLoggerId(list),
     port: port.key,
     portName: port.name,
-    spec: { name: uniqueName(list, s.name), format: 'csv', capture: { kind: 'regex', pattern: s.pattern }, columns: s.columns },
+    spec: { name: uniqueName(list, s.name), format: 'csv', capture, columns: s.columns },
     on: true,
     colour,
     dest: 'browser',

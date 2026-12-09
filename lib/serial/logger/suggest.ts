@@ -19,6 +19,8 @@ export interface RuleSuggestion {
   end: number;
   /** Columns for a CSV logger of it. */
   columns: string[];
+  /** S6c1 (D281): the value's unit as the line writes it after the number, in the tile's form (`C` → `°C`); '' when none. */
+  unit: string;
 }
 
 export interface ValuesSuggestion {
@@ -50,6 +52,24 @@ const UNITS: ReadonlyArray<[RegExp, string]> = [
   [/^rpm$/i, 'speed'],
   [/^(?:[µumn]?s|sec)$/, 'duration'],
 ];
+
+/**
+ * S6c1 (D281): a unit word after a value, in the form a tile shows (`C`, `degC`, `℃` → `°C`; `ohm` → `Ω`; `u` → `µ`);
+ * '' when the word is not a known unit. Only the word right after the number counts (`31.25 C`, `25MHz`).
+ */
+export function unitOf(word: string): string {
+  const w = word.trim();
+  if (/^(?:°?C|degC|℃)$/.test(w)) return '°C';
+  if (/^(?:°F|degF|℉)$/.test(w) || w === 'F') return '°F';
+  if (w === 'K') return 'K';
+  if (/^%(?:RH|rh)?$/.test(w) || w === 'RH') return '%';
+  let m = /^([µumkMGn]?)(V|A|W|Hz|s)$/.exec(w);
+  if (m) return `${m[1] === 'u' ? 'µ' : m[1]}${m[2]}`;
+  m = /^([kM]?)(?:Ω|ohms?)$/.exec(w);
+  if (m) return `${m[1]}Ω`;
+  if (/^(?:[hk]?Pa|m?bar|psi|dB[mV]?|rpm|ppm|lux|lx)$/.test(w)) return w;
+  return '';
+}
 
 const isWord = (c: number): boolean => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
 
@@ -135,6 +155,8 @@ export function suggestRule(line: string, start: number, end: number): RuleSugge
   while (segEnd > tok.end && /\s/.test(line[segEnd - 1])) segEnd--;
   const suffix = line.slice(tok.end, segEnd);
   const name = nameFor(line.slice(segStart, tok.start), suffix, position);
+  const unitWord = tok.kind === 'word' ? null : /^\s?([^\s\d(),;:=|]+)(?=$|[\s,;|)])/.exec(suffix);
+  const unit = unitWord ? unitOf(unitWord[1]) : '';
   const group = `(?<${name}>${tok.kind === 'word' ? (/^\w+$/.test(value) ? '\\w+' : '[^\\s,;|]+') : tok.kind === 'hex' ? HEX : tok.kind === 'exp' ? DEC_EXP : DEC})`;
   const tail = generalise(suffix);
   for (;;) {
@@ -146,10 +168,10 @@ export function suggestRule(line: string, start: number, end: number): RuleSugge
     } catch {
       return null;
     }
-    if (ok) return { pattern, name, value, start: tok.start, end: tok.end, columns: ['time', name] };
+    if (ok) return { pattern, name, value, start: tok.start, end: tok.end, columns: ['time', name], unit };
     if (segStart === 0) {
       pattern = `^${pattern}`;
-      return { pattern, name, value, start: tok.start, end: tok.end, columns: ['time', name] };
+      return { pattern, name, value, start: tok.start, end: tok.end, columns: ['time', name], unit };
     }
     segStart--;
     while (segStart > 0 && !DELIM.test(line[segStart - 1])) segStart--;
