@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), not built yet; a card on the main page when phase 1 ends |
+| Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), with its card on the main page (S5d2) |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | S0 (research) done 2026-12-09 ([research.md](research.md)); S1 (devices and the harness) done 2026-12-09 ([notes-S1.md](notes-S1.md), module map [modules.md](modules.md)); S2 (engine: lines) done 2026-12-09 ([notes-S2.md](notes-S2.md)); S3 split into S3a and S3b, S3a (engine: loggers) done 2026-12-09 ([notes-S3a.md](notes-S3a.md)); S3b (engine: storage) done 2026-12-09 ([notes-S3b.md](notes-S3b.md)); S4a (the port layer) done 2026-12-09 ([notes-S4a.md](notes-S4a.md)). Next: S4b. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | Phase 1: S0–S5 done 2026-12-09 (S5 in steps S5a1–S5d4 and fix1, each with its `notes-<step>.md`). Next: S6 (whole harness, budgets on a quiet machine, soak, the real Pico 2, "State at the end of phase 1"), then the owner tries it. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
@@ -17,7 +17,8 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 |---|---|
 | [decisions.md](decisions.md) | The plan-time decisions (D1–D34) with their status and reason |
 | [decisions-build.md](decisions-build.md) | Decisions made while building (D35–D99), one block per step |
-| [decisions-build-2.md](decisions-build-2.md) | Decisions made while building (D100 on) |
+| [decisions-build-2.md](decisions-build-2.md) | Decisions made while building (D100–D164) |
+| [decisions-build-3.md](decisions-build-3.md) | Decisions made while building (D165 on) |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |
@@ -27,6 +28,8 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [milestones.md](milestones.md) | Every step's scope and "done when" |
 | [test-files.md](test-files.md) | The Pico 2 on COM11, what it prints, what the harness may send, how it reaches it; the disk test folder |
 | [research.md](research.md) | S0's index and main answers, with its parts `research-platform.md`, `research-storage-view.md`, `research-survey.md`, `research-reuse.md` |
+| [modules.md](modules.md) | The module map: engine, worker, harness; the page in [modules-page.md](modules-page.md) |
+| [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
 
 ## Goal
 
@@ -148,9 +151,10 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | fix1 | The terminal: a right-click within a frame of a size change picks the right word (D215); a view paused just after a resize stays put (D216); a whole-harness baseline (149 rows; open: one intermittent "N lines hidden" row) | **Done** 2026-12-09 ([notes-fix1.md](notes-fix1.md)) |
 | S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | Split by the coordinator into S5e1 (folder, Saves to, Logs, Firefox downloads) and S5e2 (recovery, session file, save the terminal); **Done** 2026-12-09 |
 | S5d2 | Page: home card, Open Graph image, howto.md, status note, Norwegian review (D220–D226) | **Done** 2026-12-09 ([notes-S5d2.md](notes-S5d2.md)) |
-| S5d1 | Page: phone sheets and bottom bar, the browser without Web Serial, text on the accent, parts on first use and B-JS (D230–D238) | **Done** 2026-12-09 except B-JS ≤ 120 kB (123.0 kB), which needs D236's split (`.local/s5d1-split-nb.mjs`, −11.8 kB) ([notes-S5d1.md](notes-S5d1.md)) |
+| S5d1 | Page: phone sheets and bottom bar, the browser without Web Serial, text on the accent, parts on first use and B-JS (D230–D238) | **Done** 2026-12-09 ([notes-S5d1.md](notes-S5d1.md)); B-JS ≤ 120 kB reached in S5d4 |
 | S5d3 | Page: settings in a link (through the session's checks), the storage manager's serial keys and the browser's logs with size and clear, open a saved log (D245–D256) | **Done** 2026-12-09 ([notes-S5d3.md](notes-S5d3.md)) |
-| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | Split by the coordinator into S5d1 (phone sheets, no-serial message, B-JS), S5d2 (home card, OG image, howto, status note, Norwegian) and S5d3 (settings in a link, storage manager, open a saved log); S5d4 (Norwegian on first use for B-JS) next |
+| S5d4 | Norwegian on first use for every serial word file (D236, D260), B-JS 123.0 → 111.9 kB; three Norwegian words in serialSession.ts; the status note’s "not yet" | **Done** 2026-12-09 ([notes-S5d4.md](notes-S5d4.md)) |
+| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | Split by the coordinator into S5d1 (phone sheets, no-serial message, B-JS), S5d2 (home card, OG image, howto, status note, Norwegian) and S5d3 (settings in a link, storage manager, open a saved log); **Done** 2026-12-09 (S5d1–S5d4; B-JS 111.9 kB) |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |
 | **Phase 2** (after the owner has tried phase 1) | | |
 | T1 | Live plot of captured values with the plotter's engine | — |

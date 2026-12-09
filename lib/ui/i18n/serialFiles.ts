@@ -1,6 +1,6 @@
 // The serial monitor's words for files and links (S5d3): settings in a link (copy, too long, the review's name) and
-// opening a saved log as a read-only tab, English and Norwegian together. The storage manager's words are in
-// serialFilesStore.ts (loaded with the Data tab).
+// opening a saved log as a read-only tab, in English; the Norwegian is serialFilesNb.ts, loaded only when Norwegian is
+// chosen (D236, S5d4). The storage manager's words are in serialFilesStore.ts (loaded with the Data tab).
 export const en = {
   'serialFiles.link.copy': 'Copy settings link',
   'serialFiles.link.copyTitle': 'A link to this page with the shown port’s example or port profile, its loggers, macros and filters, and the colour rules and tiles (never the lines received or what you typed)',
@@ -24,29 +24,4 @@ export const en = {
   'serialFiles.empty': '{name} is empty',
   'serialFiles.readOnly': 'Saved log · read-only',
   'serialFiles.wait': 'Reading {name}',
-};
-
-export const nb: Record<keyof typeof en, string> = {
-  'serialFiles.link.copy': 'Kopier innstillingslenke',
-  'serialFiles.link.copyTitle': 'En lenke til denne siden med eksempelet eller portprofilen til porten som vises, loggerne, makroene og filtrene dens, og fargereglene og flisene (aldri linjene som er mottatt eller det du har skrevet)',
-  'serialFiles.link.copied': 'Innstillingslenken er kopiert ({n} tegn)',
-  'serialFiles.link.shown': 'Innstillingslenke ({n} tegn): kopier den fra adressefeltet',
-  'serialFiles.link.tooLong': 'Oppsettet er for langt for en lenke: {n} tegn, høyst {max}. Lagre en øktfil i stedet.',
-  'serialFiles.link.name': 'innstillingslenke',
-  'serialFiles.link.err.too-long': 'Innstillingslenken er for lang ({n} tegn, høyst {max}); ingenting ble åpnet.',
-  'serialFiles.link.err.corrupt': 'Innstillingslenken er skadet; ingenting ble åpnet.',
-  'serialFiles.link.err.too-large': 'Innstillingslenken inneholder for mye; ingenting ble åpnet.',
-  'serialFiles.link.err.newer': 'Innstillingslenken er laget av en nyere versjon av denne siden; ingenting ble åpnet.',
-  'serialFiles.link.err.unsupported': 'Denne nettleseren kan ikke lese komprimerte innstillingslenker; ingenting ble åpnet.',
-  'serialFiles.open': 'Åpne en lagret logg…',
-  'serialFiles.openTitle': 'Åpne en .txt-, .log-, .csv- eller .jsonl-logg fra disken i en skrivebeskyttet fane, med tidene filen har',
-  'serialFiles.openRow': 'Åpne',
-  'serialFiles.openRowTitle': 'Åpne denne loggen i en skrivebeskyttet fane',
-  'serialFiles.opened': 'Åpnet {name}: {n} linjer med tidene sine',
-  'serialFiles.openedNoTimes': 'Åpnet {name}: {n} linjer (filen har ingen tider)',
-  'serialFiles.cut': 'Åpnet {name}: de nyeste {n} linjene beholdes (rullehistorikken rommer {max})',
-  'serialFiles.failed': 'Kunne ikke åpne {name}: {message}',
-  'serialFiles.empty': '{name} er tom',
-  'serialFiles.readOnly': 'Lagret logg · skrivebeskyttet',
-  'serialFiles.wait': 'Leser {name}',
 };

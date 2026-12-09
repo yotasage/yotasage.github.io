@@ -1,0 +1,110 @@
+# Serial monitor: module map, the page
+
+The page’s files (`pages/serial-monitor/main.tsx`, `components/Serial/`, `styles/Serial*.module.css`, the words). The engine, worker and harness are in [modules.md](modules.md).
+
+## The page — shell, start screen, terminal (S5a1)
+
+Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
+
+- [pages/serial-monitor/main.tsx](../../pages/serial-monitor/main.tsx) (1.4 kB): the route; `plotterRoot` and
+  `serialRoot` tokens on the root, PageHead (`/og/home.png` until S5d), the accent, `SerialTool`.
+- [components/Serial/SerialTool.tsx](../../components/Serial/SerialTool.tsx) (14 kB): the page's state: sources
+  (`SourceEntry`), their states and mirrors, the active tab, the client opened on first use (D84), the settings hub
+  (D80), examples and `requestPort`, close, copy, Ctrl+= / Ctrl+− / Ctrl+0 (D86), `window.__serial` (client, view,
+  sources, hub); `settingsText`.
+- [SerialShell.tsx](../../components/Serial/SerialShell.tsx) (3 kB): the frame with slots `titleBar`, `toolbar`,
+  `left`, `stage`, `right` (null: no column), `status`, in `PlotterShell.module.css` (D81);
+  [useSerialLayout.ts](../../components/Serial/useSerialLayout.ts) (6 kB): modes, panel sizes and open states under
+  `serial.layout`, splitters.
+- [SerialTitleBar.tsx](../../components/Serial/SerialTitleBar.tsx) (5 kB), [SerialToolbar.tsx](../../components/Serial/SerialToolbar.tsx)
+  (7 kB: Ports panel, Port ▾, Time ▾, View ▾, Freeze, Copy, Clear; `DEVICE_IDS`, `viewLabel`, `setView`),
+  [StartScreen.tsx](../../components/Serial/StartScreen.tsx) (3 kB), [PortsPanel.tsx](../../components/Serial/PortsPanel.tsx)
+  (2.5 kB, S5a1's short Ports list and the rail), [SerialStatusLine.tsx](../../components/Serial/SerialStatusLine.tsx)
+  (4.5 kB, read twice a second), [SerialWait.tsx](../../components/Serial/SerialWait.tsx) (2.5 kB),
+  [icons.tsx](../../components/Serial/icons.tsx) (2.4 kB), [types.ts](../../components/Serial/types.ts) (`SourceEntry`).
+- [Terminal.tsx](../../components/Serial/Terminal.tsx) (6 kB): tabs per port, the view's elements, the pill, Frozen,
+  the empty note, the `copy` event; [terminalView.ts](../../components/Serial/terminalView.ts) (26 kB):
+  `TerminalView` (D82, D83): `setSource`, `forget`, `setFont`, `setTime`, `setWords`, `setFind`, `setFrozen`,
+  `follow`, `selectAll`, `clearSelection`, `copy`, `schedule`, `hit`, `stats`; callbacks `onFreezeKey`,
+  `onCopyKey`, `onSelect`.
+- [lib/serial/settings.ts](../../lib/serial/settings.ts) (5.5 kB): `SettingsHub`, `ViewSettings`, `parseView`,
+  `stepFont`, `FONT_SIZES`, `SCROLLBACK`, `scrollbackBytes` (D80, D86, D87); test `settings.test.ts`.
+  [components/Serial/waits.ts](../../components/Serial/waits.ts): the page's `WaitRegistry` (kinds engine, open, lines).
+- Words: [lib/ui/i18n/serial.ts](../../lib/ui/i18n/serial.ts) (English; its Norwegian is serialNb.ts), registered by [lib/ui/i18nRegister/serial.ts](../../lib/ui/i18nRegister/serial.ts), which registers every serial word file’s English at once and loads their `<stem>Nb.ts` files when Norwegian is chosen (D236, S5d4); serialFilesStore.ts stays together and is registered with the Data tab (D260). Styles:
+  [Serial.module.css](../../styles/Serial.module.css) (start screen, Ports, status items),
+  [SerialTerminal.module.css](../../styles/SerialTerminal.module.css) (the view, row and style tokens, highlights),
+  [SerialTokens.module.css](../../styles/SerialTokens.module.css) (`--se-*`, the ANSI palettes; the only raw colours).
+- Harness: [ui.mjs](../../scripts/harness/serial/ui.mjs) (`npm run ui [base URL]`, `UI_ONLY=start,terminal`),
+  [ui-lib.mjs](../../scripts/harness/serial/ui-lib.mjs) (site, areas, frames, shots),
+  [ui-start.mjs](../../scripts/harness/serial/ui-start.mjs), [ui-terminal.mjs](../../scripts/harness/serial/ui-terminal.mjs).
+- S5a2, the Ports panel: `usePorts.ts`, `PortsPanel.tsx` (rewritten), `PortInspector.tsx` (with the 1200-baud dialog), `styles/SerialPorts.module.css`, `lib/ui/i18n/serialPorts.ts` + `serialPortsNb.ts`; harness `ui-connect.mjs` (area `connect`).
+- S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, editor, repeat, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group, colour rules editor, bookmarks); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts` + `serialSendNb.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
+- S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
+- S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts` + `serialSelectNb.ts`. Harness: `ui-select.mjs` (area select).
+- S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts` + `serialLoggersNb.ts`. lib: `page/loggers.ts` (`LoggerEntry`, `readLoggers`/`writeLoggers` for `serial.loggers`, `suggestedEntry`, `recordEntry`, `planLoggers`, `cleanSpec`, `uniqueName`), `page/loggerPreview.ts` (`previewLogger`, `specPatterns`, `csvSample`); tests `page/loggers.test.ts`, `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
+- S5c3, values (and `terminalView.ts`'s follow through a resize, D176): `useValues.ts` (the tiles part with undo, pins and their join to a logger's save, the offer and
+  "Values in these lines", keep awake, the Web Lock and the leave warning, `window.__serialValues`; D165–D175);
+  `tileBoard.ts` (`TileBoard`: values events → `TileStats`, paints at 4 Hz outside React, `view(id)` for the harness);
+  `ValuesStrip.tsx` (the strip, the offer, `TilePin`, `AwakeChip`); `TileInspector.tsx` (Inspector › Tile);
+  `styles/SerialValues.module.css`; `lib/ui/i18n/serialValues.ts` + `serialValuesNb.ts`. lib: `page/values.ts` (`valuesSpec`, `valuesEntry`,
+  `pinsFor`, `pinOf`, `renamedTiles`, `hasValuesLogger`, `activeLoggers`, `moved`), `page/tilesCodec.ts`
+  (`TILES_CODEC` for `serial.tiles`); `tiles.ts` gains `windowMs`, `hide`, `WINDOWS`, `TILE_STATS`, `windowOf`,
+  `countOf`; `undo.ts` gains `UndoHistory.join`; `settings.ts` gains the parts `tiles` and `awake`; test
+  `page/values.test.ts`. Harness `ui-values.mjs` (area `values`).
+- S5e1, storage: `useLogs.ts` (the folder kept in IndexedDB and posted to the worker while granted, Reconnect, the
+  copy's waits, Firefox's downloads, the Logs list, `window.__serialLogs`; D180–D191; used by `useLoggers` as
+  `lo.logs`); `LogsPanel.tsx` (Logs folded under Loggers: folder line, rows, Download, Save to folder, Delete with its
+  question, `timeText`); `LogsFolder.tsx` (`DestSection` for the editor's Saves to, `ReconnectBar`, `FolderAsk` on the
+  toolbar, `NoteText`, `RemoveQuestion`); `styles/SerialLogs.module.css`; `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. lib:
+  `page/folder.ts` (`loadFolder`, `saveFolder`, `folderPermission`, `pickFolder`, `FOLDER_DB`), `page/logs.ts`
+  (`LogRow`, `LogStatus`, `liveStatus`, `logRows`, `rowActions`, `unsavedLines`); `page/loggers.ts` gains `LoggerDest`
+  with folder and download, `LOGGER_DESTS`, `effectiveDest`, `Placed.dest`, the plan's `dest` op. Engine:
+  `Journal.destOf`, `entry`, `forget`; protocol `logger add … dest`, `loggerDest`, `entry`; `SerialClient.addLogger(spec,
+  dest)`, `loggerDest`, `entryDone`, `forgetEntry`. Tests `worker/dest.test.ts`, `page/logs.test.ts`. Harness
+  `ui-logs.mjs` (area `logs`), `ui-folder.mjs` (area `folder`, Edge by path; storage.mjs exports `launch`, `dialog`,
+  `close`, `DISK`, `MARKER`; folder-dialog.ps1 gains mode `front` and lists the buttons it saw on NO_BUTTON).
+- S5e2, sessions and recovery: `useSession.ts` (Save session, Open session with the trial and the review, `confirm` as
+  one undo entry, Save the terminal, the recovery offer on load, `window.__serialSession`; D195–D209);
+  `SessionUi.tsx` (`SaveMenu` on the toolbar, `RecoverBar`, `SessionReview`); `saveTerminal.ts` (`saveTerminal`,
+  `pickSave`, `writeOut`, `terminalFileName`, `window.__serialSave`); `styles/SerialSession.module.css`;
+  `lib/ui/i18n/serialSession.ts` + `serialSessionNb.ts`. `usePorts` gains `reopenProfiles` (D27's path as a function), `useLogs` `checked`,
+  `useReading` `filterHandle()`. lib: `page/sessionApply.ts` (`sessionOf`, `sessionPatterns`, `STRESS_LINES`,
+  `withoutRunaways`, `sessionSummary`, `planOpen`, `portKeyOfProfile`, `normalSession`, `exampleSourceId`),
+  `page/recoverOffer.ts` (`offerKind`, `offerRows`, `readSeen`, `writeSeen`, `SEEN_KEY`); `page/session.ts`'s
+  `SessionLogger` gains `port`, `portName`, `colour`, `dest` and `FilterSpec` `on`. Test `page/sessionApply.test.ts`.
+  Harness `ui-recover.mjs` (area `recover`), `ui-session.mjs` (area `session`).
+- S5d2, publishing: `components/Serial/SerialNote.tsx` (the status note under the title bar, `data-testid`
+  `serial-note`, `serial-note-more`; D220), `styles/SerialNote.module.css`, `lib/ui/i18n/serialNote.ts` + `serialNoteNb.ts`;
+  `public/og/serial-monitor.png` (D222); the home card in `lib/ui/toolCatalog.ts` and `home.tool.serial.*` in
+  `lib/ui/i18n/home.ts` (D221); the visitors' guide `docs/serial-monitor/howto.md`. In the route's line, replace
+  "PageHead (`/og/home.png` until S5d)" with "PageHead (`/og/serial-monitor.png`)".
+- [PhoneSheets.tsx](../../components/Serial/PhoneSheets.tsx) (8 kB, S5d1): below 768 px, `useSerialSheets({ phone,
+  leftOpen, rightOpen, setOpen })` → `{ open, size, part, setSize, close, toggle(id, part?) }` (one sheet at a time,
+  focus to `[data-sheet-title]` and back, Escape), `SheetHead` (`serial-sheet-head|size|close-<left|right>`,
+  `sheetAfterSwipe`), `PhoneNav` (`serial-phone-nav`, `serial-nav-ports|loggers|inspector`); SerialShell sets
+  `data-sheet`, `data-sheet-size` and `data-mode="phone"` and wraps the left slot in `.sheetBody`
+  ([SerialPhone.module.css](../../styles/SerialPhone.module.css), also the lazy parts' note).
+- [lazy.tsx](../../components/Serial/lazy.tsx) (5 kB, S5d1, D234): `next/dynamic` parts — `PortInspector`,
+  `LoggerEditor`, `TileInspector` (note `serial-lazy-loading[data-part]` after 150 ms), `TermMenu`, `SessionReview`,
+  `MacroEditor`, `ColoursPop`, `MarksPop` — and `usePreloadParts()` (idle fetch). New files split out for it:
+  [SessionReview.tsx](../../components/Serial/SessionReview.tsx) (from SessionUi.tsx; mounted while `ss.review`),
+  [MacroEditor.tsx](../../components/Serial/MacroEditor.tsx) (from MacroRow.tsx),
+  [ReadingPops.tsx](../../components/Serial/ReadingPops.tsx) (`ColoursPop`, `MarksPop`, from ReadingTools.tsx).
+- Words: lib/ui/i18n/serialPhone.ts + serialPhoneNb.ts (`serialPhone.*`), the Norwegian by `registerI18nNbLoader`.
+- Harness: [ui-phone.mjs](../../scripts/harness/serial/ui-phone.mjs) (area `phone`),
+  [ui-offline.mjs](../../scripts/harness/serial/ui-offline.mjs) (area `offline`),
+  [check-bjs.mjs](../../scripts/harness/serial/check-bjs.mjs) (area `bjs`, `measureBjs`, `checkBjs`, `B_JS_KB`).
+- S5d3, links, storage and saved logs: `useSession.ts` gains `openLink`, `copyLink`, `trialReview` (a file and a link
+  share the session's checks), the `#cfg=` hash on load and on `hashchange`, cleared when the review closes;
+  `SessionUi.tsx`'s `SaveMenu` gains Copy settings link and Open a saved log…; `useLogFile.ts` (`useLogFile().open`,
+  `logOpener`); `useLogs.ts` gains `openInTab` and registers the storage manager's hook (`setKeptHook`);
+  `LogsPanel.tsx` rows gain Open; `types.ts` `SourceEntry.kind` `'file'`; `SerialWait.tsx` `files.read`;
+  `components/UI/StorageExtras.tsx` in `SettingsModal.tsx`'s Data tab; `lib/ui/storageExtras.ts` (`EXTRA_STORES`,
+  `ExtraStore`, `ExtraStoreView`); `lib/ui/storageManager.ts` groups `serial.`; words `lib/ui/i18n/serialFiles.ts` + `serialFilesNb.ts` and
+  `serialFilesStore.ts` (registered by `i18nRegister/serialFilesStore.ts`, imported by keptStore.ts).
+  lib: `page/linkApply.ts` (`linkOf`, `sessionOfLink`, `LinkShown`), `page/keptLogs.ts` (`keptSize`, `clearKept`),
+  `page/keptHook.ts` (`setKeptHook`, `keptHook`, `KeptHook`), `page/keptStore.ts` (`store`, `SERIAL_KEYS`), `logfile.ts` (`LogTimes`,
+  `logKindOf`, `splitFields`, `LOG_EXTENSIONS`), `worker/fileSource.ts` (`FileSource`, `FILE_SLICE`); protocol
+  `SourceSpec` `file`; `readingSettings.portKey` `file:`; `view/time.ts` NaN times blank. Tests
+  `page/linkApply.test.ts`, `page/keptLogs.test.ts`, `logfile.test.ts`. Harness `ui-link.mjs` (area `link`),
+  `ui-files.mjs` (area `files`).
