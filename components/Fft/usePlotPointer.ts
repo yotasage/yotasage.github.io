@@ -11,8 +11,9 @@
 // Pointer a plain left drag on the plot area box-zooms too (mouse and pen; a finger stays U5b-1's readout): it stays the
 // press of ./usePlotMarkers (a click pins or selects) until it moves 5 px. A middle drag pans, and a left drag on an axis
 // strip with Pointer (or a strip press with Pan, Space or the middle button) pans that axis only. The browser's menu is
-// kept off over the plot area and the strips, and once after a right drag. Order of a press: a cursor's line, an axis
-// strip, the box (labels and notes come before the strips in U8c and U8d).
+// kept off over the plot area and the strips, and once after a right drag. Order of a press: a cursor's line, a callout
+// (U8c-2, Pointer only: mouse and pen button 0, one finger; dragged by PlotStage's label grip, lib/fft/plot/labelMarks.ts `labelGrip`, one undo entry on the
+// release, none on a cancel), an axis strip, the box (U8d's notes come before the strips).
 import { useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { TOUCH_SLOP_PX } from '../../lib/plotter/touch';
 import { dragView, touchLockAt, touchLockNow, touchView, type Area, type Lim, type Touch2, type TouchLock, type ViewFrame } from '../../lib/fft/plot/view';
@@ -20,6 +21,7 @@ import type { DragFrom } from '../../lib/fft/plot/drag';
 import type { Scene } from './useScene';
 import type { PlotTabId } from '../../lib/fft/types';
 import type { CursorGrip } from './usePlotCursors';
+import type { LabelGrip } from '../../lib/fft/plot/labelMarks';
 
 export type PlotTool = 'pointer' | 'zoom' | 'pan';
 
@@ -31,7 +33,8 @@ type Drag =
   | ({ kind: 'pan'; id: number; x0: number; y0: number; held: boolean; ax: boolean; ay: boolean } & At)
   | ({ kind: 'box'; id: number; x0: number; y0: number; x1: number; y1: number; held: boolean; from: DragFrom; pending: boolean; hint: boolean } & At)
   | { kind: 'pinch'; start: Touch2; ids: [number, number]; f: ViewFrame; area: Area; lock: TouchLock; shown: boolean }
-  | { kind: 'cursor'; id: number };
+  | { kind: 'cursor'; id: number }
+  | { kind: 'label'; id: number; x0: number; y0: number; held: boolean };
 
 /** What the gestures read from the view hook (its latest values; the hook renews `actions` every render). */
 export interface PointerContext {
@@ -44,6 +47,8 @@ export interface PointerContext {
   actions: RefObject<{ show: (tab: PlotTabId, f: ViewFrame, x: Lim, y: Lim) => void; endGesture: () => void; dragHint: () => void }>;
   /** U3b: the cursors' lines (a press on one drags it). */
   grip?: RefObject<CursorGrip | null>;
+  /** U8c-2: the callouts (a press on one with Pointer moves it). */
+  labels?: RefObject<LabelGrip | null>;
 }
 
 export interface PlotPointer {
@@ -57,7 +62,7 @@ export interface PlotPointer {
   onContextMenu: (e: ReactMouseEvent<HTMLCanvasElement>) => void;
   /** True while a drag, box or pinch runs (a Pointer press under 5 px is not one yet). */
   dragging: () => boolean;
-  /** U5b-1: what the press does now ('pan', 'box', 'pinch', 'cursor'), or null. */
+  /** U5b-1: what the press does now ('pan', 'box', 'pinch', 'cursor', 'label'), or null. */
   kind: () => Drag['kind'] | null;
   /** U5b-1: drops a one-finger pan or box that has not moved yet (a long press took the finger): no view, no step. */
   abort: () => void;
@@ -115,6 +120,11 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     // A Pointer press released off the canvas before it moved 5 px left its press behind: dropped here.
     if (prev?.kind === 'box' && prev.pending) drag.current = null;
     else if (button > 2 || prev?.kind === 'cursor' || (!touch && prev)) return;
+    // U8c-2: a second finger takes over from a callout's drag (it goes back), for the pinch.
+    if (prev?.kind === 'label') {
+      drag.current = null;
+      c.labels?.current?.end(true);
+    }
     const cur = c.current();
     if (!cur) return;
     const p = at(e);
@@ -174,6 +184,16 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       drag.current = { kind: 'box', id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, f, area, geo, held: touch, from: strip ? where : 'plot', pending: false, hint: false };
       return;
     }
+    // U8c-2: with Pointer, a press on a callout (mouse, pen or one finger) moves it (labelMarks.ts `labelGrip`).
+    const lab = c.labels?.current;
+    const hit = lab?.hit(p.x, p.y);
+    if (lab && hit) {
+      take(e);
+      // A finger holds it until it leaves the slop, so a tap on a callout is still the readout's.
+      drag.current = { kind: 'label', id: e.pointerId, x0: p.x, y0: p.y, held: touch };
+      lab.start(hit, p);
+      return;
+    }
     // Pointer: one finger is the readout's (U5b-1); a mouse or pen pans an axis strip, or box-zooms the plot area once
     // it has moved 5 px (until then the press is ./usePlotMarkers' click: neither prevented nor captured).
     if (touch || !where) return;
@@ -188,8 +208,12 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { ...p, touch: e.pointerType === 'touch' });
     const tab = c.tab();
     if (!tab) return;
-    if (d.kind === 'cursor') {
-      if (d.id === e.pointerId) c.grip?.current?.move(p.x);
+    if (d.kind === 'cursor' || d.kind === 'label') {
+      if (d.id !== e.pointerId) return;
+      if (d.kind === 'cursor') return c.grip?.current?.move(p.x);
+      if (d.held && Math.hypot(p.x - d.x0, p.y - d.y0) <= TOUCH_SLOP_PX) return;
+      d.held = false;
+      c.labels?.current?.move(p.x, p.y);
       return;
     }
     const act = c.actions.current;
@@ -232,10 +256,10 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     pointers.current.delete(e.pointerId);
     const d = drag.current;
     if (!d) return;
-    if (d.kind === 'cursor') {
+    if (d.kind === 'cursor' || d.kind === 'label') {
       if (d.id !== e.pointerId) return;
       drag.current = null;
-      c.grip?.current?.end(cancelled);
+      (d.kind === 'cursor' ? c.grip : c.labels)?.current?.end(cancelled);
       return;
     }
     const act = c.actions.current;
@@ -299,7 +323,10 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       onPointerCancel: (e) => finish(e, true),
     },
     onContextMenu,
-    dragging: () => drag.current !== null && !(drag.current.kind === 'box' && drag.current.pending),
+    dragging: () => {
+      const d = drag.current;
+      return d !== null && !(d.kind === 'box' && d.pending) && !(d.kind === 'label' && d.held);
+    },
     kind: () => drag.current?.kind ?? null,
     abort: () => {
       const d = drag.current;

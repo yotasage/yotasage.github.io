@@ -8,6 +8,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.wait.dft': 'Beregner FFT-en til {name} ({n} punkter)',
   'fft.wait.czt': 'Beregner zoom-FFT-en (CZT) til {name}',
   'fft.wait.read': 'Leser {name} ({size})',
+  'fft.wait.touch': 'Laster inn berøringsbevegelsene',
   'fft.wait.readOf': 'Fil {index} av {count}: leser {name} ({size})',
   'fft.wait.count.segments': 'segment {n} av {of}',
   'fft.wait.count.stages': 'FFT-trinn {n} av {of}',

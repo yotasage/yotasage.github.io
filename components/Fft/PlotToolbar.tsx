@@ -36,6 +36,9 @@ export interface PlotToolbarProps {
   onToggleMarkers: () => void;
   onToggleIdealFloor: () => void;
   onToggleNoiseFloor: () => void;
+  /** U8c-2: Show ▾ "Reset label places" while a callout is moved (slots.tsx). */
+  labelsMoved?: boolean;
+  onResetLabels?: () => void;
   onWindowView: (v: WindowViewId) => void;
   onChangeWindowCompare: (k: ResolvedWindowKind | null) => void;
   onToggleWindowed: () => void;
@@ -154,11 +157,16 @@ export default function PlotToolbar(p: PlotToolbarProps) {
       />
 
       {p.plotTab === 'spectrum' && (
-        <ToolbarMenu label={t('fft.toolbar.show')} title={t('fft.toolbar.showTip')} testId="fft-show-menu">
+        <ToolbarMenu label={t('fft.toolbar.show')} title={t('fft.toolbar.showTip')} testId="fft-show-menu" closeOnPick>
           <span className={r.menuItem}>{check(p.showMarkers, p.onToggleMarkers, t('fft.plot.markers'), 'fft-markers')}</span>
           <span className={r.menuItem}>{check(p.showIdealFloor, p.onToggleIdealFloor, t('fft.plot.idealFloor'), 'fft-ideal-floor')}</span>
           <span className={r.menuItem}>{check(p.showNoiseFloor, p.onToggleNoiseFloor, t('fft.plot.noiseFloor'), 'fft-noise-floor')}</span>
           {!p.isCzt && <span className={r.menuItem}>{check(p.windowAtF0, p.onToggleWindowAtF0, t('fft.plot.winAtF0'), 'fft-win-at-f0', t('fft.plot.winAtF0Tip'))}</span>}
+          {p.labelsMoved && (
+            <button type="button" className={r.menuItem} data-testid="fft-labels-reset" onClick={p.onResetLabels}>
+              {t('fft.undo.labelsReset')}
+            </button>
+          )}
         </ToolbarMenu>
       )}
 

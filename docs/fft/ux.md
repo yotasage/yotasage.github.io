@@ -48,6 +48,14 @@ in the tooltip, no toasts.
 - **Fit** (R key) shows the whole span; **Zoom to tone** (T) ±32 bins around f₀; **Zoom to band** fits the analysis
   band.
 - Double click on the plot is Fit; a double click on an axis types its limits.
+- **Callouts** (U8c, D42): every marker's caption box (f₀, f₁, f₂, the harmonics and products, the spur, the pinned
+  markers) moves by a drag with the Pointer tool (mouse, pen, one finger); the hand shows over it. Order of a press: a
+  cursor's line, then a callout, then an axis strip, then the box. A move is one undo entry "Move label H3" on the
+  release (none under 1 px); Escape or a cancelled pointer leaves none. A moved callout stays where it was put relative
+  to its pin, 4 px inside the plot, with a solid leader; the automatic ones keep clear of it with dashed leaders. A
+  double click on a moved callout puts it back (elsewhere it still fits), as do Show ▾ "Reset label places" (all of
+  them, shown only while one is moved) and the Markers tab's ↺ on its row, each one entry. Kept in the session and the
+  exports, never in the link. Moving one by the keyboard and showing the hidden ones are BL332.
 
 ## 5. Cursors and markers (U3)
 
@@ -79,6 +87,10 @@ the Pointer's drag zoom is for a mouse and a pen only) taps for the readout and 
 10 px slop), and on a cursor's line it drags the line. A long press (500 ms) places A with the peak snap, shows a ring
 (no vibration), and neither pans nor opens the readout. The canvas keeps `touch-action: none`, so the page neither
 scrolls nor zooms under the plot.
+
+U8c-2: with the Pointer tool one finger on a callout drags it (from the first touch on), a long press there keeps
+dragging it and places no A, and a double tap on a moved one puts it back. Touch's own gestures are loaded on the
+first touch; the first finger works meanwhile and its long press still counts from its start.
 
 ## 8. Keys (X2)
 

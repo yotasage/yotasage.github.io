@@ -38,6 +38,9 @@ export interface PlotStageProps {
   onToggleMarkers: () => void;
   onToggleIdealFloor: () => void;
   onToggleNoiseFloor: () => void;
+  /** U8c-2 (D42): a callout is moved (Show ▾ offers "Reset label places", which puts every one back on both tabs). */
+  labelsMoved?: boolean;
+  onResetLabels?: () => void;
   /** The Window tab's view, its compare window (null: none), the Time tab's windowed overlay and the Spectrum tab's
    * "Window at f0" curve (plan docs/plotter/fft-window.md). */
   windowView: WindowViewId;

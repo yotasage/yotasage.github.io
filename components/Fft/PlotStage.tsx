@@ -4,11 +4,13 @@
 // (P49): split by concern — the size (./usePlotSize), the gestures (./usePlotView, ./usePlotPointer, ./usePlotKeys),
 // the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
 // this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
-// band chips (./PlotChips; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip).
+// band chips (./PlotChips; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip). U8c-2 (D42): the
+// callouts' grip (lib/fft/plot/labelMarks.ts `labelGrip`, in the scene chunk) and `data-labels` for the harness.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
-import type { ViewScene } from '../../lib/fft/plot/scene';
+import type { LabelGrip, LabelHost, ViewScene } from '../../lib/fft/plot/scene';
+import { useStore } from './fftStore';
 import { usePlotScene } from './usePlotScene';
 import PlotViewBar from './PlotViewBar';
 import PlotLegend from './PlotLegend';
@@ -73,10 +75,10 @@ export default function PlotStage(props: PlotStageProps) {
         frame: sceneMod.sceneFrame,
         geo: sceneMod,
         targets: freqAxis ? { tone: { f0: result.tone.freqHz, df: result.spectrum.df }, band: result.setup.band } : null,
-        paint: (limits) => {
+        paint: (limits, labels) => {
           const ctx = canvasRef.current?.getContext('2d');
           if (!ctx) return null;
-          const s = sceneMod.sceneWithView(result, baseView, limits, words, canvasW, canvasH, sceneMod.plotStyle(plotTheme), plotArea.current);
+          const s = sceneMod.sceneWithView(result, labels ? { ...baseView, labels } : baseView, limits, words, canvasW, canvasH, sceneMod.plotStyle(plotTheme), plotArea.current);
           plotArea.current = s.plot;
           sceneMod.drawScene(ctx, s, canvasW, canvasH, dpr, shade);
           marks(s);
@@ -105,14 +107,35 @@ export default function PlotStage(props: PlotStageProps) {
   const cursors = usePlotCursors(cursorSrc, canvasRef, hover);
   // U3c: pinning (M, a hover badge's click), selecting and removing the pinned markers the figure draws.
   const pinMarks = usePlotMarkers(cursorSrc, canvasRef, hover);
-  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip);
+  // U8c-2: the callouts' grip, made with the scene chunk; it reads the page through `labelHost`.
+  const store = useStore();
+  const labelGrip = useRef<LabelGrip | null>(null);
+  const labelHost = useRef<LabelHost>(null as unknown as LabelHost);
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!sceneMod || !c) return;
+    const g = (labelGrip.current = sceneMod.labelGrip(labelHost, c));
+    return () => {
+      g.dispose();
+      labelGrip.current = null;
+    };
+  }, [sceneMod]);
+  const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip, labelGrip);
   pvRef.current = pv;
+  labelHost.current = {
+    on: () => freqAxis && pv.tool === 'pointer',
+    scene,
+    tab: plotTab === 'intnoise' ? 'intnoise' : 'spectrum',
+    record: baseView.labels,
+    paint: (labels) => painter.current?.paint(scene?.limits ?? null, labels),
+    dispatch: store.dispatch,
+  };
   // U5b-1: touch on the plot (long press for A, double tap Fit; one and two fingers through the view hook).
   const cueRef = useRef<HTMLDivElement | null>(null);
   const touch = usePlotTouch({
     handlers: pv.handlers,
     press: pv.press,
-    fit: pv.fit,
+    fit: pv.fitAt,
     cursorsOn: () => cursorSrc.current.on,
     place: cursors.placeAtPx,
     hover,
@@ -217,6 +240,7 @@ export default function PlotStage(props: PlotStageProps) {
           data-xdomain={scene ? `${scene.layout.xDomain.min},${scene.layout.xDomain.max}` : ''}
           data-xlabel={scene ? (scene.sub.xLabel ?? scene.layout.xLabel) : ''}
           data-ylabel={scene?.sub.yLeftLabel ?? ''}
+          data-labels={scene && sceneMod && freqAxis ? sceneMod.labelsText(scene) : ''}
         >
           <canvas
             ref={canvasRef}

@@ -225,8 +225,11 @@ headline strip, phone, first load, accessibility) are done; their entries are in
   - **U8c-1: movable callouts, the engine (D42). Done** ([notes-U8c-1.md](notes-U8c-1.md)): `FftDoc.labels` per tab and
     marker id (session yes, link no), the `label`/`labels` actions and their undo words, moved callouts placed first
     and clamped, never hidden, with solid leaders (`leaderDash`, a shared plotter field cleared with the INL & DNL
-    session), every automatic leader dashed in every export format, `labelMarks.ts` for the drag. **U8c-2** adds the
-    drag, double click, long press, Show ▾ "Reset label places" and the Markers tab's ↺.
+    session), every automatic leader dashed in every export format, `labelMarks.ts` for the drag.
+  - **U8c-2: movable callouts, the interaction (D42). Done** ([notes-U8c-2.md](notes-U8c-2.md)): the drag in Pointer
+    (mouse, pen, one finger), double click and double tap to put one back, no A on a long press over one, Show ▾ "Reset
+    label places", the Markers tab's ↺, room made by loading touch's gestures on the first touch; area `labels`.
+    **U8c done.** Moving a callout by the keyboard and showing hidden ones: BL332.
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

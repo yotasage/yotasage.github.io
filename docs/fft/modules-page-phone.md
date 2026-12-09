@@ -61,13 +61,20 @@ ux.md §7 after the plotter's §10 and its `useCanvasTouch.ts`; the timings and 
 (`lib/plotter/touch.ts`: `LONG_PRESS_MS` 500, `TOUCH_SLOP_PX` 10, `TAP_MS` 300, `DOUBLE_TAP_PX` 30, `pinchLock`,
 `pinchScale`), read only.
 
-- [usePlotTouch.ts](../../components/Fft/usePlotTouch.ts) (7.7, U5b-1): the canvas's handlers (PlotStage spreads them
-  instead of usePlotView's). Mouse and pen go to usePlotView's handlers unchanged; on touch: a second finger goes to the
+- [usePlotTouch.ts](../../components/Fft/usePlotTouch.ts) (5.0, U5b-1; U8c-2: the first-load half): the canvas's
+  handlers (PlotStage spreads them instead of usePlotView's). Mouse and pen go to usePlotView's handlers unchanged;
+  touch goes to [plotTouch.ts](../../components/Fft/plotTouch.ts) (6.9, U8c-2: imported on the first touch, a wait
+  `touch` "Loading the touch gestures" of lib/fft/waits.ts, shown after 150 ms; it imports nothing the first load has,
+  lib/plotter/touch's four numbers come as an argument). Until it arrives the view hook has the finger as it is, and
+  the hook notes the latest finger (`EarlyTouch`) for the part to adopt: a held finger's long press still counts from
+  its start, a tap it ended may start a double tap. In plotTouch.ts, on touch: a second finger goes to the
   view hook's pinch; a long press (500 ms within the slop, one finger, a view with cursors, not on a cursor's line)
   drops the press's pan or box (`press.abort()`), places A through usePlotCursors' `placeAtPx` (the hover's peak snap
   at the press, one undo entry), cancels the tap (`hover.cancelTap()`), and plays the ring `fft-press-cue` once
   (`data-count` counts them; `--cue-x`, `--cue-y`; Web Animations, fade only under reduced motion; no vibration); a
-  second tap within 300 ms and 30 px of a tap is Fit, and the browser's own double click after a touch is left out.
+  second tap within 300 ms and 30 px of a tap puts a moved callout there back, else is Fit (usePlotView `fitAt`), and
+  the browser's own double click after a touch is left out. A long press on a callout (`press.kind()` 'label') keeps
+  dragging it, as on a cursor's line.
   `TouchArgs`, `PlotTouchHandlers`.
 - usePlotPointer.ts: two fingers use view.ts `touchView` with a `TouchLock` (the pinch's axis from the fingers' line at
   the start, the pan's axis decided once the centre leaves the slop) and show nothing until something moved, so a

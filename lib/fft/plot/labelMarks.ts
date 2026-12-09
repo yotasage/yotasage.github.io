@@ -79,6 +79,14 @@ export function labelPlaces(scene: FftScene, measure: (text: string, px: number)
   return out;
 }
 
+/** U8c-2: the scene's callouts as "id|x|y|w|h|m;…" (CSS px to 0.1, m 1 when moved): PlotStage's `data-labels`. */
+export function labelsText(scene: FftScene): string {
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return labelPlaces(scene)
+    .map((l) => `${l.id}|${r(l.x)}|${r(l.y)}|${r(l.w)}|${r(l.h)}|${l.moved ? 1 : 0}`)
+    .join(';');
+}
+
 /** The callout under (`x`, `y`) within LABEL_HIT_PX (the topmost: the last drawn), or null. */
 export function labelAt(places: readonly LabelPlace[], x: number, y: number): LabelPlace | null {
   for (let i = places.length - 1; i >= 0; i--) {
@@ -97,4 +105,121 @@ export function dragLabel(scene: FftScene, place: LabelPlace, p0: { x: number; y
   const bx = Math.max(sub.x + EDGE, Math.min(place.x + (p.x - p0.x), sub.x + sub.width - EDGE - place.w));
   const by = Math.max(sub.y + EDGE, Math.min(place.y + (p.y - p0.y), sub.y + sub.height - EDGE - place.h));
   return [bx - place.px, by - place.py];
+}
+
+/** U8c-2: what the page lends the callout grip (PlotStage, renewed every render). */
+export interface LabelHost {
+  /** Callouts can be pressed now: Spectrum or Integrated noise with the Pointer tool. */
+  on: () => boolean;
+  /** The scene shown (the stored view's). */
+  scene: FftScene | null;
+  tab: 'spectrum' | 'intnoise';
+  /** The tab's moved callouts as stored (FftView.labels). */
+  record: Readonly<Record<string, readonly [number, number]>> | undefined;
+  /** Draws the stored view with these callouts now, outside React (undefined: as stored). */
+  paint: (labels?: Readonly<Record<string, readonly [number, number]>>) => void;
+  /** One undo entry: a `label` action (lib/fft/state/marks.ts). */
+  dispatch: (a: { type: 'label'; tab: 'spectrum' | 'intnoise'; id: string; at: readonly [number, number] | null; label: { key: string; params: { name: string } } }) => void;
+}
+
+/** U8c-2: the callouts under the pointer (./usePlotPointer's press, the hover hand, the double click). */
+export interface LabelGrip {
+  hit: (x: number, y: number) => LabelPlace | null;
+  start: (place: LabelPlace, p: { x: number; y: number }) => void;
+  move: (x: number, y: number) => void;
+  /** The release (one undo entry when it moved 1 px or more) or a cancel (the stored places drawn again). */
+  end: (cancelled: boolean) => void;
+  /** A double click or tap at (`x`, `y`): a moved callout there goes back (one entry); false when there is none. */
+  reset: (x: number, y: number) => boolean;
+  dispose: () => void;
+}
+
+/**
+ * The callouts' grip on `canvas` (U8c-2, D42): a press with the Pointer tool takes the callout under it, each move draws
+ * it at the dragged place (one frame per animation frame, outside React: no render per move), the release stores it as
+ * one undo entry "Move label {name}" (none under 1 px), Escape or a cancel draws the stored places again with no
+ * entry. `data-label` on the canvas: `1` over a callout (the hand), `drag` while one moves; `data-label-press` marks a
+ * press that began on a callout, so ./usePlotMarkers' click after it neither pins nor selects.
+ */
+export function labelGrip(host: { current: LabelHost }, canvas: HTMLCanvasElement): LabelGrip {
+  let cache: [FftScene, LabelPlace[]] | null = null;
+  let drag: { place: LabelPlace; p0: { x: number; y: number }; at: [number, number] | null; h: LabelHost } | null = null;
+  let raf = 0;
+  const places = (s: FftScene) => {
+    if (cache?.[0] !== s) cache = [s, labelPlaces(s)];
+    return cache[1];
+  };
+  const hit = (x: number, y: number) => {
+    const h = host.current;
+    return h.on() && h.scene ? labelAt(places(h.scene), x, y) : null;
+  };
+  const mark = (v: string) => {
+    if (v) canvas.dataset.label = v;
+    else delete canvas.dataset.label;
+  };
+  const stop = () => {
+    window.cancelAnimationFrame(raf);
+    raf = 0;
+    window.removeEventListener('keydown', onKey, true);
+  };
+  const cancel = () => {
+    stop();
+    if (drag?.at) drag.h.paint();
+    drag = null;
+    mark('1');
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !drag) return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  };
+  const over = (e: MouseEvent) => {
+    if (e.buttons || drag) return;
+    const r = canvas.getBoundingClientRect();
+    const on = hit(e.clientX - r.left, e.clientY - r.top) ? '1' : '';
+    if ((canvas.dataset.label ?? '') !== on) mark(on);
+  };
+  canvas.addEventListener('mousemove', over);
+  return {
+    hit,
+    start: (place, p) => {
+      stop();
+      drag = { place, p0: p, at: null, h: host.current };
+      canvas.dataset.labelPress = '1';
+      mark('drag');
+      window.addEventListener('keydown', onKey, true);
+    },
+    move: (x, y) => {
+      const d = drag;
+      if (!d?.h.scene || (!d.at && Math.hypot(x - d.p0.x, y - d.p0.y) < 1)) return;
+      d.at = dragLabel(d.h.scene, d.place, d.p0, { x, y });
+      raf ||= window.requestAnimationFrame(() => {
+        raf = 0;
+        if (drag?.at) drag.h.paint({ ...drag.h.record, [drag.place.id]: drag.at });
+      });
+    },
+    end: (cancelled) => {
+      const d = drag;
+      if (!d) return;
+      if (cancelled || !d.at) return cancel();
+      stop();
+      drag = null;
+      mark('1');
+      // The frame of the last move may not be drawn yet: the stored place (one render) draws it.
+      d.h.dispatch({ type: 'label', tab: d.h.tab, id: d.place.id, at: d.at, label: { key: 'fft.undo.labelMove', params: { name: d.place.label } } });
+    },
+    reset: (x, y) => {
+      const pl = hit(x, y);
+      if (!pl?.moved) return false;
+      const h = host.current;
+      h.dispatch({ type: 'label', tab: h.tab, id: pl.id, at: null, label: { key: 'fft.undo.labelReset', params: { name: pl.label } } });
+      return true;
+    },
+    dispose: () => {
+      stop();
+      drag = null;
+      canvas.removeEventListener('mousemove', over);
+    },
+  };
 }

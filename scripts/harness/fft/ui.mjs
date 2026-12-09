@@ -35,8 +35,9 @@ import { runTouch } from './ui-touch.mjs';
 import { runStrip } from './ui-strip.mjs';
 import { runA11y } from './ui-a11y.mjs';
 import { runLayout } from './ui-layout.mjs';
+import { runLabels } from './ui-labels.mjs';
 
-const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo, shell: runShell, setup: runSetup, dock: runDock, onehome: runOneHome, phone: runPhone, touch: runTouch, compare: runCompare, theory: runTheory, scene: runScene, zoom: runZoom, hover: runHover, cursors: runCursors, markers: runMarkers, numbers: runNumbers, fixes: runFixes, band: runBand, strip: runStrip, a11y: runA11y, layout: runLayout };
+const AREAS = { window: runWindow, coherent: runCoherent, waits: runWaits, today: runToday, files: runFiles, undo: runUndo, shell: runShell, setup: runSetup, dock: runDock, onehome: runOneHome, phone: runPhone, touch: runTouch, compare: runCompare, theory: runTheory, scene: runScene, zoom: runZoom, hover: runHover, cursors: runCursors, markers: runMarkers, labels: runLabels, numbers: runNumbers, fixes: runFixes, band: runBand, strip: runStrip, a11y: runA11y, layout: runLayout };
 
 const args = process.argv.slice(2);
 const given = args.find((a) => !a.startsWith('--'));

@@ -25,7 +25,7 @@ export { sceneLegend, type LegendLook, type LegendSeries } from './legend';
 export { axisStripAt, boxOutView, dragZoomAxes, dragZoomFrom, dragZoomView, DRAG_PX, type DragFrom, type DragRect, type DragZoom } from './drag';
 export { pinnedAt, pinnedPlaces, PIN_HIT_PX, type PinnedPlace } from './pinMarks';
 // U8c (D42): the callouts' boxes for the page's drag (./labelMarks), part of this chunk.
-export { dragLabel, labelAt, labelPlaces, LABEL_HIT_PX, type LabelPlace } from './labelMarks';
+export { dragLabel, labelAt, labelGrip, labelPlaces, labelsText, LABEL_HIT_PX, type LabelGrip, type LabelHost, type LabelPlace } from './labelMarks';
 import { captionMeasure } from './labelMarks';
 export { binAtPx, binsInView, cursorAt, cursorMarks, CURSOR_GRIP_PX, levelText, type CursorKey, type CursorLine, type CursorMarks, type CursorPlace } from './cursorMarks';
 import type { ViewLimits } from '../state/doc';

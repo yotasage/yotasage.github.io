@@ -30,7 +30,7 @@ async function geom(page) {
 }
 const pageXOf = (g, f) => g.box.x + g.area.x + ((f - g.dom[0]) / (g.dom[1] - g.dom[0])) * g.area.w;
 const pageY = (g, k) => g.box.y + g.area.y + k * g.area.h;
-const undoTitle = (page) => page.evaluate(() => document.querySelector('[data-testid=fft-undo]')?.title ?? '');
+export const undoTitle = (page) => page.evaluate(() => document.querySelector('[data-testid=fft-undo]')?.title ?? '');
 const steady = (page) => waitFor(page, () => page.evaluate((sel) => {
   const c = document.querySelector(sel);
   const k = Math.min(devicePixelRatio || 1, 2);
@@ -38,7 +38,7 @@ const steady = (page) => waitFor(page, () => page.evaluate((sel) => {
 }, CANVAS), 8000);
 
 /** The pinned markers as the page shows them: the plot's count, the pins overlay and the document (through the tab when open). */
-const pins = (page) => page.evaluate(() => {
+export const pins = (page) => page.evaluate(() => {
   const o = document.querySelector('[data-testid=fft-pins]');
   const list = (o?.dataset.pins ?? '').split(';').filter(Boolean).map((s) => { const [id, x, y] = s.split('|'); return { id, x: Number(x), y: Number(y) }; });
   const tab = document.querySelector('[data-testid=fft-markers-tab]');
@@ -52,7 +52,7 @@ const pins = (page) => page.evaluate(() => {
 });
 const until = async (page, pred, ms = 5000) => (await waitFor(page, async () => { const p = await pins(page); return pred(p) ? p : null; }, ms)) || (await pins(page));
 
-async function openWav(page, name) {
+export async function openWav(page, name) {
   const w = wavFixture(name);
   await page.locator('input[type=file]').first().setInputFiles(w.file);
   await idle(page, 120_000, (d) => d.full === String(w.n));
@@ -60,7 +60,7 @@ async function openWav(page, name) {
   await page.waitForTimeout(300);
   return w;
 }
-async function dockTab(page, tab) {
+export async function dockTab(page, tab) {
   const st = page.locator(`[data-testid=fft-status-tab-${tab}]`);
   if (await st.count()) await st.click();
   else await page.locator(`[data-testid=fft-dock-tab-${tab}]`).click();
@@ -102,7 +102,7 @@ function pdfTexts(bytes) {
   }
   return out;
 }
-async function download(page, label) {
+export async function download(page, label) {
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), exportFigure(page, label)]);
   const path = await dl.path();
   return { path, name: dl.suggestedFilename(), bytes: readFileSync(path) };

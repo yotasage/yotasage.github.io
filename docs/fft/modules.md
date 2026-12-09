@@ -317,11 +317,13 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   (re-exported by scene.ts): `PinnedPlace`, `PIN_HIT_PX` (8), `pinnedPlaces(scene)` (each `pin-<id>` marker of the
   figure inside the plot area in canvas px), `pinnedAt(places, x, y)` (the nearest within 8 px); `pinMarks.test.ts`
   (also the builder's pinned markers and cursors).
-- [plot/labelMarks.ts](../../lib/fft/plot/labelMarks.ts) (4.4, U8c-1, D42, [notes-U8c-1.md](notes-U8c-1.md)), scene
+- [plot/labelMarks.ts](../../lib/fft/plot/labelMarks.ts) (U8c-1, D42, [notes-U8c-1.md](notes-U8c-1.md)), scene
   chunk (re-exported by scene.ts): `captionMeasure` (the caption font on a canvas; scene.ts's measure), `LabelPlace`,
   `labelPlaces(scene, measure?)` (the callouts' boxes as displayOverlay draws them, with pin and `moved`),
   `labelAt(places, x, y)` (topmost within `LABEL_HIT_PX` 3), `dragLabel(scene, place, p0, p)` (the new offset, clamped
-  in the plot); `labelMarks.test.ts` (placement, display-list equality, SVG/TikZ/matplotlib leaders).
+  in the plot); `labelMarks.test.ts` (placement, display-list equality, SVG/TikZ/matplotlib leaders). U8c-2 (10.4):
+  `labelGrip(host, canvas)` (the page's press, live frame, release entry, Escape, double-click reset, hover hand;
+  modules-page-plot.md) and `labelsText` (`data-labels`); `labelGrip.test.ts`.
 - [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
   BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's

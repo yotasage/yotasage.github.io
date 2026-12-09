@@ -50,6 +50,21 @@ export interface MarkersTableProps {
 export default function MarkersTable({ store, result, on, binGrid, full, marks, selected, markerName }: MarkersTableProps) {
   const { t } = useI18n();
   const plot = useFftStore(store, selectPlot);
+  // U8c-2 (D42): ↺ on a row whose callout is moved (on Spectrum or Integrated noise) puts it back on both, one entry.
+  const labels = useFftStore(store, (s) => s.history.present.labels);
+  const labelReset = (row: string, id: string, name: string) =>
+    labels?.spectrum?.[id] || labels?.intnoise?.[id] ? (
+      <button
+        type="button"
+        className={r.markRemove}
+        data-testid={`fft-marker-label-reset-${row}`}
+        aria-label={t('fft.undo.labelReset', { name })}
+        title={t('fft.undo.labelReset', { name })}
+        onClick={() => store.dispatch({ type: 'labels', ids: [id], label: { key: 'fft.undo.labelReset', params: { name } } })}
+      >
+        ↺
+      </button>
+    ) : null;
 
   // The levels in the plotted unit and scale, per bin of the analysed spectrum (as the figure draws the markers).
   const sp = result.spectrum;
@@ -106,7 +121,7 @@ export default function MarkersTable({ store, result, on, binGrid, full, marks, 
                   <tr key={row.id} data-testid="fft-marker-row" data-kind="auto" data-id={row.id} data-bin={row.bin}>
                     <th scope="row">{row.name}</th>
                     {nums(row)}
-                    <td />
+                    <td>{labelReset(row.id, row.id, row.name)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -132,6 +147,7 @@ export default function MarkersTable({ store, result, on, binGrid, full, marks, 
                     </th>
                     {nums(row)}
                     <td>
+                      {labelReset(row.id, `pin-${row.id}`, row.name)}
                       <button type="button" className={r.markRemove} data-testid={`fft-marker-remove-${row.id}`} aria-label={t('fft.marker.remove', { name: row.name })} title={t('fft.marker.remove', { name: row.name })} onClick={() => remove(row.id)}>
                         ×
                       </button>

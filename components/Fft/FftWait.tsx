@@ -37,6 +37,8 @@ export function fftWaitText(t: TFunc, w: WaitWhat): string {
   switch (w.kind) {
     case 'receive':
       return w.name ? t('fft.wait.receiveOf', { name, size }) : t('fft.wait.receive');
+    case 'touch':
+      return t('fft.wait.touch');
     case 'read':
       return (w.count ?? 1) > 1 ? t('fft.wait.readOf', { name, size, index: w.index ?? 1, count: w.count ?? 1 }) : t('fft.wait.read', { name, size });
     case 'analysis':

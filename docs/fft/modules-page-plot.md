@@ -18,8 +18,14 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`PlotHosts`) put each part in its place through `into`; with hosts the card fills the stage (P10). Test ids
   `fft-plot` (`data-tab`, `data-view`, `data-scene` loading/ready/failed, `data-drawn`, `data-series` (the visible
   series), `data-hidden` (U2b-2), `data-markers`, `data-xlim`, `data-title`, `data-area` (the plot area in CSS px),
-  `data-xdomain`, `data-xlabel`, `data-ylabel`). Re-exports the types of plotStageTypes.ts.
-- [plotStageTypes.ts](../../components/Fft/plotStageTypes.ts) (2.6, U2b-2): `WindowViewId`, `PlotHosts`, `PlotStageProps`.
+  `data-xdomain`, `data-xlabel`, `data-ylabel`). Re-exports the types of plotStageTypes.ts. U8c-2 (D42,
+  [notes-U8c-2.md](notes-U8c-2.md)): `paint(limits, labels?)` draws with moved callouts too; the callouts' grip
+  (`labelGrip`) is made with the scene chunk (`sceneMod.labelGrip(labelHost, canvas)`, an effect per chunk) and lent
+  to usePlotView; `labelHost` (renewed every render): `on` (Spectrum or Integrated noise with the Pointer tool), the
+  scene, the tab, the stored record (`baseView.labels`), `paint` and the store's `dispatch`; `data-labels` on
+  `fft-plot` ("id|x|y|w|h|m;…", `labelsText`, m 1 when moved).
+- [plotStageTypes.ts](../../components/Fft/plotStageTypes.ts) (2.6, U2b-2): `WindowViewId`, `PlotHosts`, `PlotStageProps`
+  (U8c-2: `labelsMoved`, `onResetLabels` from slots.tsx's PlotSlot, for Show ▾).
 - [usePlotScene.ts](../../components/Fft/usePlotScene.ts) (3.6, U2b-2): the figure's view (`FftView` with the hidden
   series from `view.hidden` and `pageLegend`), the scene through `useScene` → `sceneWithView(result, view, stored
   limits, t, w, h, plotStyle(theme), lastArea)` in render (U2b-1: the tab's stored view kept by `keepLimits`), the view
@@ -68,6 +74,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `current()`'s `right` (the Y axis on the right) for the pointer; `onContextMenu`; the hint element `fft-wheel-hint`
   holds two lines (`data-kind` wheel|drag, no React `key`): the wheel's once per visit of the pointer (1.8 s), the drag
   hint "Drag zooms · right-drag anywhere · double-click fits · B goes back" once per page visit (2 s, `dragHint`).
+  U8c-2: the last argument `labels` (the callouts' grip) goes to usePlotPointer; `fitAt(x, y)` (a double click or tap:
+  `labels.reset` puts a moved callout there back, one entry, else Fit) is `handlers.onDoubleClick`'s.
 - [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (14.5, U2b-2, split from usePlotView): the canvas's
   pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
   `touch-action: none`), `dragging()`; U5b-1's touch changes in [modules-page-phone.md](modules-page-phone.md). U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
@@ -77,7 +85,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   scene chunk, `DragGeo`), Alt on release zooms out (`boxOutView`); in Pointer a mouse or pen left drag on the area is
   a pending box until 5 px (`DRAG_PX`; before that ./usePlotMarkers' click, not prevented or captured), on a strip it
   pans that axis; the middle button pans (prevented), a strip press with Pan, Space or middle that axis only. Press
-  order: cursor line → strip → box. `onContextMenu` prevents the menu over the area and the strips; a right press holds
+  order: cursor line → callout (U8c-2: Pointer only, mouse and pen button 0 or one finger; `PointerContext.labels`,
+  drag kind `label`, moves and the release or cancel to the grip; a second finger is ignored while it runs) → strip →
+  box. `onContextMenu` prevents the menu over the area and the strips; a right press holds
   the next `contextmenu` off (a window capture listener, 600 ms after the release). Each box one `endGesture`.
 - [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
   outside React: the overlay `fft-cursors` (`data-a`, `data-b` bins drawn, `data-pa`, `data-pb` their px, `data-active`,
@@ -94,7 +104,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the store's `pinMarker` (one entry) and the new marker selected; a click on a pinned marker (`pinnedAt`) selects it,
   elsewhere clears; Delete removes the selected one (usePlotCursors leaves Delete to it then). The overlay `fft-pins`
   (`data-pins` `id|px|py;…`, `data-selected`) with the ring `fft-marker-sel`, drawn on every scene (`draw`). The figure
-  draws the markers themselves (`view.pinned` from usePlotScene, `markerName`: the name or "M<n>").
+  draws the markers themselves (`view.pinned` from usePlotScene, `markerName`: the name or "M<n>"). U8c-2: a click
+  after a press on a callout (`data-label-press`, set by the grip after this hook's own pointerdown clears it) neither
+  pins nor selects.
 - [pageMarks.ts](../../components/Fft/pageMarks.ts) (1.4, U3c): per store, the selected marker and the band chips' text
   (`BandChips`, set by CursorReadout) as signals; `useSignal`. Not saved, not undone.
 - [MarkersTab.tsx](../../components/Fft/MarkersTab.tsx) (3.5, U3c; U8b: the first load's part) keeps the re-bin note and
@@ -104,7 +116,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   sixth tab `fft-markers-tab` (`data-count`,
   `data-selected`): rows `fft-marker-row` (`data-kind` auto|pinned, `data-id`, `data-bin`, `data-selected`, `data-dropped`)
   with `fft-marker-f|level|dbc` (`data-value`); the automatic markers read-only first, then the pinned ones with the name
-  field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
+  field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; U8c-2:
+  ↺ `fft-marker-label-reset-<id>` on a row whose callout (`<id>` or `pin-<id>`) is moved on either tab (the store's
+  `labels` read here), one `labels` action for both tabs worded "Reset label {name}"; the
   re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin. U7g: on two tones the dBc column's head names the stronger tone (`fft-marker-dbc-head`, "dBc to f₂").
 - [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (2.9, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
   area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip). U4d-1
@@ -139,5 +153,6 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`), the plotter's
   `PlSelect` for Y unit `fft-y-unit`, scale `fft-scale` (hidden for ASD and NSD, D6), X axis `fft-x-scale` (Spectrum)
   and style `fft-plot-theme`; on Spectrum "Show ▾" (`fft-show-menu`: `fft-markers`, `fft-ideal-floor`,
-  `fft-noise-floor`, `fft-win-at-f0` hidden for CZT); on Time `fft-windowed`; on Window Shape | Response
+  `fft-noise-floor`, `fft-win-at-f0` hidden for CZT; U8c-2: the button `fft-labels-reset` "Reset label places" while
+  a callout is moved, one `labels` action for both tabs, and the menu closes on it, `closeOnPick`); on Time `fft-windowed`; on Window Shape | Response
   (`fft-win-shape`, `fft-win-response`) and "Compare with" `fft-win-compare`. `PlotToolbarProps`, default.

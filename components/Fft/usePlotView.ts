@@ -8,7 +8,8 @@
 // (./usePlotPointer, U2b-2). U2b-2 (R5): Zoom to tone (T, ±32 bins around f0) and Zoom to band (Shift+T, the analysis
 // band), each one zoom-history entry. U8b (D41): drag zoom as the plotter's (./usePlotPointer): the wheel follows the
 // plotter's rule (Alt pans Y, Ctrl+Shift zooms Y), and the first drag zoom of a visit shows the drag hint for 2 s in the
-// wheel hint's place (`fft-wheel-hint`, its `drag` line; no React `key` on it).
+// wheel hint's place (`fft-wheel-hint`, its `drag` line; no React `key` on it). U8c-2: a double click on a moved
+// callout puts it back (`fitAt`; elsewhere it still fits).
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   FIT,
@@ -34,6 +35,7 @@ import { useStore } from './fftStore';
 import { usePlotKeys } from './usePlotKeys';
 import { usePlotPointer, type DragGeo, type PlotPointer, type PlotTool } from './usePlotPointer';
 import type { CursorGrip } from './usePlotCursors';
+import type { LabelGrip } from '../../lib/fft/plot/labelMarks';
 
 export type { PlotTool } from './usePlotPointer';
 
@@ -42,8 +44,8 @@ export interface ViewPainter {
   tab: PlotTabId;
   /** The scene React drew (the stored view, as kept for this result). */
   scene: ViewScene | null;
-  /** Builds and draws the scene for `limits` now, outside React; the scene drawn. */
-  paint: (limits: ViewLimits | null) => ViewScene | null;
+  /** Builds and draws the scene for `limits` now, outside React (U8c-2: with these moved callouts); the scene drawn. */
+  paint: (limits: ViewLimits | null, labels?: Readonly<Record<string, readonly [number, number]>>) => ViewScene | null;
   /** The scene's view frame (scene.ts `sceneFrame`). */
   frame: (scene: ViewScene) => ViewFrame;
   /** U8b: drag zoom's geometry (the scene chunk's lib/fft/plot/drag.ts). */
@@ -56,6 +58,8 @@ export interface PlotViewApi {
   tool: PlotTool;
   setTool: (t: PlotTool) => void;
   fit: () => void;
+  /** U8c-2: a double click or tap at canvas px: a moved callout there goes back (one undo entry), else Fit. */
+  fitAt: (x: number, y: number) => void;
   back: () => void;
   forward: () => void;
   /** U2b-2: Zoom to tone (T) and Zoom to band (Shift+T); `canTarget` when the tab has a frequency axis. */
@@ -71,7 +75,7 @@ export interface PlotViewApi {
   /** True while a gesture moves the view (the hover stays still). */
   busy: () => boolean;
   /** The canvas's pointer handlers (drag, box, pinch) and double click. */
-  handlers: PlotPointer['handlers'] & { onDoubleClick: () => void };
+  handlers: PlotPointer['handlers'] & { onDoubleClick: (e: { clientX: number; clientY: number; currentTarget: Element }) => void };
   /** U8b: the canvas's context menu (off over the plot area and the strips). */
   onContextMenu: PlotPointer['onContextMenu'];
   /** U5b-1: what the press does now, and dropping a finger's pan or box before it moved (./usePlotTouch's long press). */
@@ -91,6 +95,7 @@ export function usePlotView(
   hintRef: RefObject<HTMLDivElement | null>,
   onStart: () => void,
   grip?: RefObject<CursorGrip | null>,
+  labels?: RefObject<LabelGrip | null>,
 ): PlotViewApi {
   const store = useStore();
   const [tool, setTool] = useState<PlotTool>('pointer');
@@ -285,12 +290,17 @@ export function usePlotView(
     tab: () => painter.current?.tab ?? null,
     actions: api,
     grip,
+    labels,
   });
+  const fitAt = (x: number, y: number) => {
+    if (!labels?.current?.reset(x, y)) api.current.fit();
+  };
 
   return {
     tool,
     setTool,
     fit,
+    fitAt,
     back,
     forward,
     tone,
@@ -306,7 +316,13 @@ export function usePlotView(
       if (!active.current) live.current = null;
     }, []),
     busy: () => active.current || pointer.dragging(),
-    handlers: { ...pointer.handlers, onDoubleClick: () => api.current.fit() },
+    handlers: {
+      ...pointer.handlers,
+      onDoubleClick: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        fitAt(e.clientX - r.left, e.clientY - r.top);
+      },
+    },
     onContextMenu: pointer.onContextMenu,
     press: { kind: pointer.kind, abort: pointer.abort },
   };

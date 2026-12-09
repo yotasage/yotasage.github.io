@@ -27,6 +27,9 @@ interface PlotSlotProps {
 export const PlotSlot = memo(function PlotSlot({ store, result, references, hosts, overlays }: PlotSlotProps) {
   const p = useFftStore(store, selectPlot);
   const set = useCallback((patch: Partial<PlotChoices>) => store.dispatch({ type: 'plot', patch }), [store]);
+  // U8c-2: Show ▾ "Reset label places" while a callout is moved on Spectrum or Integrated noise (one entry, both tabs).
+  // The document has no `labels` when none is moved (doc.ts `filterLabels`, `sanitizeLabels`).
+  const moved = useFftStore(store, (s) => !!s.history.present.labels);
   const flip = (k: 'showMarkers' | 'showIdealFloor' | 'showNoiseFloor' | 'windowed' | 'windowAtF0') => () => set({ [k]: !store.getState().history.present.plot[k] });
   return (
     <PlotStage
@@ -47,6 +50,8 @@ export const PlotSlot = memo(function PlotSlot({ store, result, references, host
       onToggleMarkers={flip('showMarkers')}
       onToggleIdealFloor={flip('showIdealFloor')}
       onToggleNoiseFloor={flip('showNoiseFloor')}
+      labelsMoved={moved}
+      onResetLabels={() => store.dispatch({ type: 'labels', label: { key: 'fft.undo.labelsReset' } })}
       windowView={p.windowView}
       windowCompare={p.windowCompare}
       windowed={p.windowed}

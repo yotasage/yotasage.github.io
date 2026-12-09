@@ -105,11 +105,13 @@ export function usePlotMarkers(src: RefObject<CursorSource>, canvasRef: RefObjec
     const onDown = (e: PointerEvent) => {
       const c = canvasRef.current;
       down = c && e.button === 0 ? local(e, c) : null;
+      // U8c-2: a press on a callout (labelMarks.ts `labelGrip`, which marks it after this) has no click here.
+      if (c) delete c.dataset.labelPress;
     };
     const onClick = (e: MouseEvent) => {
       const c = canvasRef.current;
       const s = src.current;
-      if (!c || !down || !s.on || !s.mod) return;
+      if (!c || !down || !s.on || !s.mod || c.dataset.labelPress) return;
       const p = local(e, c);
       const moved = Math.hypot(p.x - down.x, p.y - down.y);
       down = null;

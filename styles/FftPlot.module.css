@@ -214,6 +214,15 @@
   background: var(--pl-well);
 }
 
+/* U8c-2: the pointer over a callout (labelMarks.ts `labelGrip`'s data-label), and while one is moved. */
+.curCanvas[data-label='1'] {
+  cursor: grab;
+}
+
+.curCanvas[data-label='drag'] {
+  cursor: grabbing;
+}
+
 /* The pointer over a cursor's line, or dragging it (usePlotCursors' data-grip): wins over the tools' cursors. */
 .curCanvas[data-grip='1'] {
   cursor: ew-resize !important;

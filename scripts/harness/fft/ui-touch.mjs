@@ -4,7 +4,7 @@
 // example: two fingers whose line is within 20° of horizontal zoom X only and of vertical Y only, at 35° both, by the
 // fingers' distance ratio; a two-finger pan within 20° of an axis pans only that axis, at 45° both; each gesture is one
 // zoom-history entry (Back gives the view before it and has nothing further). A long press at the tone places cursor
-// A on the tone's bin (the hover's peak snap), shows the ring, opens no readout and leaves the view alone; it is one
+// A on the tone's bin (the hover's peak snap; U8c-2: at a height under no callout, whose long press keeps it), shows the ring, opens no readout and leaves the view alone; it is one
 // labelled undo entry (Undo and Redo), and A's numbers in the dock's Cursors tab equal the worker's for that bin; with
 // the Pan tool a long press places A and does not pan, while one finger dragged pans. A double tap fits a zoomed view,
 // one zoom-history entry. A tap's readout and badges equal the mouse hover's at the same point; one finger dragged
@@ -241,7 +241,14 @@ async function longPress(browser, base) {
     await page.waitForTimeout(400);
     const sh = await shell(page);
     const g = await geom(page);
-    const at = { x: pageX(g, Number(sh.toneF)) + 2, y: g.box.y + g.area.y + g.area.h * 0.55 };
+    // U8c-2: a long press on a callout keeps it (no A), so the press is at the tone's frequency under no callout.
+    const boxes = await page.evaluate(() => (document.querySelector('[data-testid=fft-plot]')?.dataset.labels ?? '').split(';').filter(Boolean).map((s) => s.split('|').slice(1, 5).map(Number)));
+    const x = pageX(g, Number(sh.toneF)) + 2;
+    const fy = [0.55, 0.65, 0.75, 0.45, 0.85, 0.35, 0.25].find((f) => !boxes.some(([bx, by, bw, bh]) => {
+      const px = x - g.box.x, py = g.area.y + g.area.h * f;
+      return px >= bx - 6 && px <= bx + bw + 6 && py >= by - 6 && py <= by + bh + 6;
+    })) ?? 0.55;
+    const at = { x, y: g.box.y + g.area.y + g.area.h * fy };
     const cue0 = await cueCount(page);
     const undo0 = await undoTitle(page);
     await T.tap(at, 750);
