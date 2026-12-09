@@ -17,7 +17,8 @@ uncommitted), nothing pushed, not merged. No agent of -77 is running; its watchd
 - **Open with the owner:** their test of phases 5 and 6, then the merge into `main`; V0's five defaults
   (notes-V0.md §8); D41's presets as defaults to confirm; Breadboard reminder question from 2026-12-14 (CLAUDE.md
   "Waiting on").
-- **With the FFT plan** (coordinator `yotasage-github-io-49`, worktree `E:epos\yotasage-fft`): the strip mirrors
+- **With the FFT plan** (coordinator `yotasage-github-io-49`, worktree `E:
+epos\yotasage-fft`): the strip mirrors
   fft's D38/D39 (U4d-1/U4d-2); BL309 (fft's) makes one shared strip after both merges, as BL413 does for the plot
   view. inl-dnl's backlog is in docs/backlog/inl-dnl.md, next free BL450 (docs/BACKLOG.md); fft uses BL300–BL399.
   Tell -49 that coordination moved.
