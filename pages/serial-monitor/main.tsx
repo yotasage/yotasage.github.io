@@ -7,8 +7,8 @@ import tokens from '../../styles/PlotterTokens.module.css';
 import serialTokens from '../../styles/SerialTokens.module.css';
 
 // The serial monitor (S5a1): the studio shell of the plotter's design language (D13) with its own slim title bar
-// (home link, theme, language) in place of the site's ToolHeader, filling the window above the site footer. The Open
-// Graph image is the site's own until S5d takes the tool's.
+// (home link, theme, language) in place of the site's ToolHeader, filling the window above the site footer, with its
+// own Open Graph card (public/og/serial-monitor.png, S5d2).
 export default function SerialMonitorPage() {
   useDesignSystemPage('#4f46e5', '#818cf8');
   const { t } = useI18n();
@@ -18,7 +18,7 @@ export default function SerialMonitorPage() {
         title={t('serial.pageTitle')}
         description={t('serial.metaDescription')}
         path="/serial-monitor/main"
-        ogImage="/og/home.png"
+        ogImage="/og/serial-monitor.png"
         ogAlt="Serial monitor: a Web Serial terminal and logger in the browser"
       />
       <style jsx global>{`

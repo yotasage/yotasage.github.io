@@ -19,6 +19,7 @@ import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
 import SerialShell from './SerialShell';
 import SerialStatusLine from './SerialStatusLine';
+import SerialNote from './SerialNote';
 import SerialTitleBar from './SerialTitleBar';
 import SerialToolbar, { setView } from './SerialToolbar';
 import StartScreen from './StartScreen';
@@ -318,7 +319,7 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      titleBar={<SerialTitleBar name={named?.name} onExamples={sources.length > 0 && !showStart ? () => setShowStart(true) : undefined} />}
+      titleBar={<><SerialTitleBar name={named?.name} onExamples={sources.length > 0 && !showStart ? () => setShowStart(true) : undefined} /><SerialNote /></>}
       toolbar={
         <SerialToolbar
           t={t}

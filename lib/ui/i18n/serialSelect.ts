@@ -20,8 +20,8 @@ export const en = {
 export const nb: Record<keyof typeof en, string> = {
   'serialSelect.menu': 'Terminal',
   'serialSelect.copy': 'Kopier',
-  'serialSelect.copyNoTimes': 'Kopier uten tider',
-  'serialSelect.copyTimes': 'Kopier med tider',
+  'serialSelect.copyNoTimes': 'Kopier uten tidsstempler',
+  'serialSelect.copyTimes': 'Kopier med tidsstempler',
   'serialSelect.copyEscapes': 'Kopier som escape-koder',
   'serialSelect.copyEscapesTitle': 'Kontrolltegn og ugyldige byte som \\r \\n \\xHH, slik sendefeltet leser dem',
   'serialSelect.selectAll': 'Merk alt',
@@ -29,7 +29,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialSelect.logValueTitle': 'Registrer denne verdien fra hver linje som denne (en logger)',
   'serialSelect.showHidden': 'Vis disse linjene',
   'serialSelect.wait.copy': 'Kopierer linjer',
-  'serialSelect.copyLost': 'Kopierte {n} linjer; {m} linjer ble fjernet av grensen for historikk før de ble kopiert',
+  'serialSelect.copyLost': 'Kopierte {n} linjer; {m} linjer ble fjernet av grensen for linjer som beholdes, før de ble kopiert',
   'serialSelect.copyStopped': 'Kopieringen ble stoppet',
   'serialSelect.copyFailed': 'Kunne ikke kopiere: {message}',
 };

@@ -410,10 +410,6 @@ function checkLicenses() {
 // ---------------------------------------------------------------------------
 // 5. Route, tool-card, PDF registry & PageHead / OG consistency
 // ---------------------------------------------------------------------------
-// A tool being built in steps on its own branch, whose home card is a later step (the serial monitor's card comes in
-// its step S5d, which removes it from here; docs/serial-monitor/decisions-build.md D88).
-const CARD_LATER = new Set(['serial-monitor']);
-
 function checkRoutesAndMeta() {
   const errors = [];
   const pagesDir = join(root, 'pages');
@@ -429,7 +425,6 @@ function checkRoutesAndMeta() {
     const hasMain = [...PAGE_EXTENSIONS].some((ext) => existsExactCase(join(toolDir, `main${ext}`), true));
     if (!hasMain) continue;
     const expectedHref = `/${entry.name}/main`;
-    if (CARD_LATER.has(entry.name)) continue;
     if (!combinedCatalog.includes(`'${expectedHref}'`) && !combinedCatalog.includes(`"${expectedHref}"`)) {
       errors.push(`pages/${entry.name}/main.tsx is not linked ('${expectedHref}') from pages/index.tsx or lib/ui/toolCatalog.ts`);
     }

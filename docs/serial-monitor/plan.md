@@ -147,7 +147,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S5e2 | Page: recovery on load ("resumed", "save what was kept"), the session file (save, open with the trial and a review, one undo entry), save the terminal (D195–D209) | **Done** 2026-12-09 ([notes-S5e2.md](notes-S5e2.md)) |
 | fix1 | The terminal: a right-click within a frame of a size change picks the right word (D215); a view paused just after a resize stays put (D216); a whole-harness baseline (149 rows; open: one intermittent "N lines hidden" row) | **Done** 2026-12-09 ([notes-fix1.md](notes-fix1.md)) |
 | S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | Split by the coordinator into S5e1 (folder, Saves to, Logs, Firefox downloads) and S5e2 (recovery, session file, save the terminal); **Done** 2026-12-09 |
-| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | — |
+| S5d2 | Page: home card, Open Graph image, howto.md, status note, Norwegian review (D220–D226) | **Done** 2026-12-09 ([notes-S5d2.md](notes-S5d2.md)) |
+| S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | Split by the coordinator into S5d1 (phone sheets, no-serial message, B-JS), S5d2 (home card, OG image, howto, status note, Norwegian) and S5d3 (settings in a link, storage manager, open a saved log); S5d1 and S5d3 running |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |
 | **Phase 2** (after the owner has tried phase 1) | | |
 | T1 | Live plot of captured values with the plotter's engine | — |

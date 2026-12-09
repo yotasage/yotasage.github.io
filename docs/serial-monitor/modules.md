@@ -267,6 +267,11 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `page/recoverOffer.ts` (`offerKind`, `offerRows`, `readSeen`, `writeSeen`, `SEEN_KEY`); `page/session.ts`'s
   `SessionLogger` gains `port`, `portName`, `colour`, `dest` and `FilterSpec` `on`. Test `page/sessionApply.test.ts`.
   Harness `ui-recover.mjs` (area `recover`), `ui-session.mjs` (area `session`).
+- S5d2, publishing: `components/Serial/SerialNote.tsx` (the status note under the title bar, `data-testid`
+  `serial-note`, `serial-note-more`; D220), `styles/SerialNote.module.css`, `lib/ui/i18n/serialNote.ts`;
+  `public/og/serial-monitor.png` (D222); the home card in `lib/ui/toolCatalog.ts` and `home.tool.serial.*` in
+  `lib/ui/i18n/home.ts` (D221); the visitors' guide `docs/serial-monitor/howto.md`. In the route's line, replace
+  "PageHead (`/og/home.png` until S5d)" with "PageHead (`/og/serial-monitor.png`)".
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

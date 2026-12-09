@@ -49,7 +49,7 @@ export const CATEGORY_GROUPS: readonly { id: CategoryGroupId; labelKey: Translat
 ];
 
 export const SITE_TOOLS: readonly SiteTool[] = [
-  // Electronics & RF (7)
+  // Electronics & RF (9)
   {
     id: 'simsetup',
     href: '/simsetup/main',
@@ -175,6 +175,23 @@ export const SITE_TOOLS: readonly SiteTool[] = [
     tagsKey: 'home.tool.emsim.tags',
     aliases: ['emsim', 'em', 'microstrip', 'stripline'],
     searchKeywords: ['microstrip', 'stripline', 'coplanar', 'differential', 'stackup', 'trace', 'fdtd', 'impedance'],
+  },
+  {
+    id: 'serial',
+    href: '/serial-monitor/main',
+    group: 'electronics',
+    titleKey: 'home.tool.serial.title',
+    categoryKey: 'home.tool.serial.category',
+    descKey: 'home.tool.serial.desc',
+    icon: 'serial',
+    accentLight: '#4f46e5',
+    accentDark: '#818cf8',
+    tagsKey: 'home.tool.serial.tags',
+    aliases: ['serial', 'uart', 'com', 'tty', 'terminal', 'putty', 'teraterm'],
+    searchKeywords: [
+      'serial', 'monitor', 'uart', 'com port', 'web serial', 'baud', 'arduino', 'pico', 'esp32', 'terminal', 'putty',
+      'tera term', 'coolterm', 'log', 'logger', 'csv', 'regex', 'macro', 'seriell', 'logging',
+    ],
   },
 
   // Math & Logic (4)
