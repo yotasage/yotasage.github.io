@@ -25,8 +25,8 @@ a seed gives the same bytes on every engine (CI's Node 22 and the workstation's 
 - [simulate.ts](../../lib/serial/devices/simulate.ts) (2.3 kB): `simulate(program, { seconds, seed, lineEnd, signals,
   steps })` under a `VirtualClock` → `SimResult` (`chunks` with device time, `events`, `notes`, `result`, `bytes`,
   `text`); `SimStep` sends input or changes signals at a time. For tests of later steps too.
-- [labBoard.ts](../../lib/serial/devices/labBoard.ts) (5.6 kB): example 1, `labBoard`, `LAB_HELP` (21 lines on DTR
-  on); CRLF status line at 0.8 s + n, `T1 xx.xx C` on a warm-up curve or `T1 not ready` every 120–300 s; commands
+- [labBoard.ts](../../lib/serial/devices/labBoard.ts) (6.5 kB): example 1, `labBoard`, `LAB_HELP` (21 lines on DTR
+  on), `recordingLabBoard(record)` and `LabRecord` (S3a: each status line's time and temperature as printed); CRLF status line at 0.8 s + n, `T1 xx.xx C` on a warm-up curve or `T1 not ready` every 120–300 s; commands
   `help`/`h`/`?`, `status`, `sine`, `dc`, `stair` echoed `> cmd`, ended by CR, LF or 0.3 s, cut at 31 characters;
   silent while DTR is off.
 - [weatherStation.ts](../../lib/serial/devices/weatherStation.ts) (1.5 kB): example 2, `weatherStation` (a line every
@@ -81,16 +81,57 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
   (1 M lines against the limits, a random model), [find.test.ts](../../lib/serial/find.test.ts) (24 queries, growing
   searches, nearest, filters and slices against a line-by-line scan).
 
+## lib/serial/logger/ — loggers (S3a)
+
+Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API and what S3b/S4/S5c need:
+[notes-S3a.md](notes-S3a.md); rules D39–D46.
+
+- [rule.ts](../../lib/serial/logger/rule.ts) (2.6 kB): `PatternSpec`, `compilePattern`, `patternError`, `RuleStep`,
+  `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
+- [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
+  `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
+  `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `toNumber`,
+  `NUMBER`, `JSON_NUMBER`.
+- [throttle.ts](../../lib/serial/logger/throttle.ts) (3.5 kB): `ThrottleSpec` (every, onChange, nth), `Throttle`
+  (`pass`, `reset`, `held`), `throttleActive` (D41).
+- [gate.ts](../../lib/serial/logger/gate.ts) (3.9 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`,
+  `stopLine`, `recorded`, `startDue`, `stopDue`), `GO_ON`/`WITH_LINE`/`NOT_LINE` (D42).
+- [format.ts](../../lib/serial/logger/format.ts) (5.3 kB): `LogFormat`, `TimeKind`, `TimeZone`, `LOCAL_ZONE`,
+  `fixedZone`, `ClockPair`, `TimeWriter` (D9, a cached second), `isoLocal`, `localFields`, `CsvWriter` (quoting, the
+  formula guard), `jsonValue`, `clockLine`, `EXTENSION`, `EOL` (D40).
+- [rotate.ts](../../lib/serial/logger/rotate.ts) (3.3 kB): `RotateSpec`, `Rotation` (`plan`, `full`, `dueStamp`),
+  `fileName`, `safeName`, `nextLocalMidnight` (D10, D43).
+- [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44).
+- [suggest.ts](../../lib/serial/logger/suggest.ts) (7.7 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
+  `suggestValues(lines)` → `ValuesSuggestion` (D26, D46).
+- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`,
+  `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
+  `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
+  (D6, D45).
+- [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
+  settable clock; `line`, `push`, `feed`), `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
+- Tests: [rule.test.ts](../../lib/serial/logger/rule.test.ts) (rules, sources, captures, device times, values,
+  throttling), [gate.test.ts](../../lib/serial/logger/gate.test.ts) (each start and stop kind),
+  [format.test.ts](../../lib/serial/logger/format.test.ts) (times, both DST changes, TZ=Europe/Oslo, CSV quoting and
+  round trip, names, midnights, rotation), [suggest.test.ts](../../lib/serial/logger/suggest.test.ts),
+  [logger.test.ts](../../lib/serial/logger/logger.test.ts) (the day through four loggers against the board's record,
+  sent lines, size rotation, the stalling regex, the share check, watches, device time, presets, tick).
+
 ## scripts/harness/serial/ — checks (S1)
 
 - [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`, `npm run bench`.
 - [check.mjs](../../scripts/harness/serial/check.mjs): compiles the devices and their tests, runs the tests with
-  `node --test` (one row per device), the engine's tests (one row per module) and bench-lines.mjs (its rows), bundles the devices, serves `page/` on 127.0.0.1:3050, runs the page and worker
+  `node --test` (one row per device), the engine's tests (one row per module) and bench-lines.mjs (its rows), the
+  loggers' tests (one row per part) and bench-loggers.mjs, bundles the devices, serves `page/` on 127.0.0.1:3050, runs the page and worker
   scenarios in headless Edge, prints one line per row; exit 1 on a FAIL.
+- [bench-loggers.mjs](../../scripts/harness/serial/bench-loggers.mjs) (S3a): the lab board's day through four
+  loggers, B-RATE-LOG's cost in Node (the fire hose through raw, text, CSV with 3 captures, filtered JSON lines, less
+  the same stream without loggers); prints rows and `BENCH <json>`.
 - [bench-lines.mjs](../../scripts/harness/serial/bench-lines.mjs) (S2): ingest rate of three streams at 64, 255 and
   4096 B chunks, B-MEM's worker share for 1 M lines of 80 characters (with `--expose-gc`), B-FIND for five queries and
   a filter; prints rows and `BENCH <json>`.
-- [lib.mjs](../../scripts/harness/serial/lib.mjs): `compileSerial()` (lib/serial and its devices, S2), `compileDevices()` (the worktree's `tsc` into a temp folder,
+- [lib.mjs](../../scripts/harness/serial/lib.mjs): `compileSerial()` (lib/serial, its devices and loggers; `tests`,
+  `loggerTests`), `compileDevices()` (the worktree's `tsc` into a temp folder,
   CommonJS), `bundleDevices(compiled)` (one classic script defining `globalThis.__serialDevices`), `devicesBundle()`,
   `fakeSerialScript(bundle, config)`, **`installFakeSerial(context, { ports, workerGlob, marker, bundle })`** (init
   script for pages; `context.route` on `workerGlob`, default `**/_next/static/**/*.js`, prefixing the response that

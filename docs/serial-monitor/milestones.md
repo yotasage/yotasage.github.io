@@ -5,7 +5,7 @@ module map (`modules.md`, started in S1) updated, the plan's status row set, `np
 passing. "Done when" is the bar; do not chase more than it asks. Engine steps (S1–S4) are checked by unit tests and
 the harness's engine checks alone: no dev server, no screenshots.
 
-Order of phase 1: S0, S1, S2, S3, S4, S5a, S5b, S5c, **S5e**, S5d, S6. S5e was split out of S5c in S0 (2026-12-09)
+Order of phase 1: S0, S1, S2, S3a, S3b, S4, S5a, S5b, S5c, **S5e**, S5d, S6. S5e was split out of S5c in S0 (2026-12-09)
 and runs before S5d; it keeps its name so the research notes' references to S5d stay right.
 
 ## Phase 1
@@ -49,24 +49,37 @@ and replugs a device in a plain Edge page **and in that page's dedicated worker*
 
 Done when: the tests pass, the store meets B-MEM for 1 M lines in Node, and find meets B-FIND's 1 s in Node.
 
-### S3 Engine: loggers and storage
+### S3 Engine: loggers and storage (split by the coordinator into S3a and S3b, 2026-12-09)
 
-- `lib/serial/logger/rule.ts`, `capture.ts`, `throttle.ts`, `gate.ts` (start and stop), `format.ts` (raw, text, CSV,
-  JSON lines, D9 times, quoting, the D8 clock pair at start and rotation), `rotate.ts` (D10 names), `journal.ts` (OPFS
-  sync handle, written per batch, flushed at most every 100 ms), `copy.ts` (D7: a part file every 10 s, the join at
-  stop and rotation with progress, "save what was kept"), `download.ts` (Firefox's path: a finished file as a
-  download), `recover.ts` (the manifest), `suggest.ts` (a rule proposed from a selected value, ux.md; comma, space or
-  tab separated numbers and `name:value` pairs recognised, D26).
-- Unit tests under a virtual clock: the lab board's 24 h at 1 line/s through four loggers in milliseconds, every
-  rule kind, throttling and on-change, each start and stop kind, rotation at size, time and midnight (and across a
-  daylight-saving change), CSV quoting, a stalling regex paused (and whether a per-batch time check is enough);
-  `suggest` on the lab board's and the Pico's lines and on Arduino plotter lines.
+#### S3a Engine: loggers (done 2026-12-09, [notes-S3a.md](notes-S3a.md))
+
+- `lib/serial/logger/rule.ts`, `capture.ts` (regex groups, the D8 device time, D26 values without a regex),
+  `throttle.ts`, `gate.ts` (start and stop), `format.ts` (raw, text, CSV, JSON lines, D9 times, quoting, the D8
+  clock pair at start and rotation), `rotate.ts` (D10 names; size, time, local midnight), `suggest.ts` (a rule
+  proposed from a selected value, ux.md; comma, space or tab separated numbers and `name:value` pairs recognised,
+  D26), `sink.ts` (the interface S3b's journal implements, an in-memory sink), `logger.ts` (the LoggerSet over S2's
+  line batches and raw bytes, the per-batch time check).
+- Unit tests under a virtual clock: the lab board's 24 h at 1 line/s through four loggers, every rule kind,
+  throttling and on-change, each start and stop kind, rotation at size, time and midnight (and across both
+  daylight-saving changes), CSV quoting and the formula guard, a stalling regex paused (and whether a per-batch time
+  check is enough: D45); `suggest` on the lab board's and the Pico's lines and on Arduino plotter lines. Harness rows:
+  one per part, the day's run and B-RATE-LOG's cost in Node.
+
+Done when: the tests pass and the CSV of the temperature logger over the simulated day matches the device's own
+record of what it sent, value for value and within 1 ms in time. **Met:** 86 421 lines, every temperature equal, the
+worst time error 0 ms.
+
+#### S3b Engine: storage
+
+- `journal.ts` (OPFS sync handle implementing S3a's `LogSink`, written per batch, flushed at most every 100 ms),
+  `copy.ts` (D7: a part file every 10 s, the join at stop and rotation with progress, "save what was kept"),
+  `download.ts` (Firefox's path: a finished file as a download), `recover.ts` (the manifest, with each file's clock
+  pair).
 - Harness (engine): a journal written in Edge, the tab killed, the journal recovered intact to the last batch; the
   part copy and join in the real test folder `E:\repos\yotasage-serial\.local\serial-disk-test\` (git-ignored, picked
   by the Win32 messages of research-storage-view §1.2, emptied and removed after the check).
 
-Done when: the tests pass, the recovery and real-folder checks pass (B-COPY), and the CSV of the temperature logger
-over the simulated day matches the device's own record of what it sent, value for value and within 1 ms in time.
+Done when: the recovery and real-folder checks pass (B-COPY).
 
 ### S4 Worker and ports
 

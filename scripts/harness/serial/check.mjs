@@ -1,9 +1,11 @@
 // npm run check: the serial monitor's checks. (1) The device unit tests (lib/serial/devices/*.test.ts, also run by
 // the site's npm test) compiled here and run with node:test, one row per device; (2) the S2 engine's unit tests
 // (lib/serial/*.test.ts: decode, ansi, lines, store, find), one row per module, and its bench in Node (bench-lines.mjs:
-// ingest rate, B-MEM's worker share for 1 M lines, B-FIND); (3) the fake Web Serial in a plain Edge page served on
-// 127.0.0.1:3050 and in that page's dedicated worker: open, read, write, signals, errors, unplug and replug. Prints one
-// line per row (row, PASS/FAIL, detail); exit 1 on any FAIL.
+// ingest rate, B-MEM's worker share for 1 M lines, B-FIND), and the S3a loggers' tests (lib/serial/logger/*.test.ts,
+// one row per part) and bench (bench-loggers.mjs: the lab board's day through four loggers, B-RATE-LOG in Node);
+// (3) the fake Web Serial in a plain Edge page served on 127.0.0.1:3050 and in that page's dedicated worker: open,
+// read, write, signals, errors, unplug and replug. Prints one line per row (row, PASS/FAIL, detail); exit 1 on any
+// FAIL.
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -53,6 +55,12 @@ try {
     const line = (bench.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
     if (!line) record('bench', 'bench-lines.mjs', false, `exit ${bench.status}: ${(bench.stderr || bench.stdout || '').slice(-400)}`);
     else for (const r of JSON.parse(line.slice(6))) record('bench', r.row, r.ok, r.detail);
+    // the S3a loggers: unit tests (one row per part) and their bench
+    testRows('logger', engine.loggerTests, ['rule', 'capture', 'throttle', 'gate', 'format', 'rotate', 'suggest', 'logger']);
+    const lb = spawnSync(process.execPath, [join(HERE, 'bench-loggers.mjs'), engine.outDir], { cwd: HERE, encoding: 'utf8', timeout: 300_000 });
+    const lline = (lb.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
+    if (!lline) record('bench', 'bench-loggers.mjs', false, `exit ${lb.status}: ${(lb.stderr || lb.stdout || '').slice(-400)}`);
+    else for (const r of JSON.parse(lline.slice(6))) record('bench', r.row, r.ok, r.detail);
   } finally {
     engine.cleanup();
   }

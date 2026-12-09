@@ -56,13 +56,14 @@ export function compileDevices() {
 }
 
 export const SERIAL_DIR = join(ROOT, 'lib', 'serial');
+export const LOGGER_DIR = join(SERIAL_DIR, 'logger');
 
 /** Compiles lib/serial (the S2 engine and its tests, with the devices they use) into a temporary folder as CommonJS,
  * keeping the folder layout (devices in devices/). Returns the folder, the engine's compiled test files and cleanup. */
 export function compileSerial() {
   const outDir = mkdtempSync(join(tmpdir(), 'serial-engine-'));
   const ts = (dir) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f));
-  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR)];
+  const files = [...ts(SERIAL_DIR), ...ts(DEVICES_DIR), ...ts(LOGGER_DIR)];
   const tsconfig = {
     compilerOptions: {
       lib: ['dom', 'dom.iterable', 'ES2022'],
@@ -90,6 +91,7 @@ export function compileSerial() {
   return {
     outDir,
     tests: readdirSync(outDir).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, f)),
+    loggerTests: readdirSync(join(outDir, 'logger')).filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, 'logger', f)),
     cleanup: () => rmSync(outDir, { recursive: true, force: true }),
   };
 }

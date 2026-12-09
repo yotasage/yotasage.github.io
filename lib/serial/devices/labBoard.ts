@@ -49,8 +49,22 @@ function hms(seconds: number): string {
   return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
 
-export const labBoard: DeviceProgram = async (d: Device) => {
+/**
+ * The board's own record of what it sent (for the logger checks of S3): each status line's device time and its
+ * temperature as printed (`31.25`), or null for `T1 not ready`.
+ */
+export type LabRecord = (at: number, temp: string | null) => void;
+
+export const labBoard: DeviceProgram = (d: Device) => labProgram(d, null);
+
+/** The lab board, calling `record` for every status line it prints. */
+export function recordingLabBoard(record: LabRecord): DeviceProgram {
+  return (d: Device) => labProgram(d, record);
+}
+
+async function labProgram(d: Device, record: LabRecord | null): Promise<void> {
   const r = d.random;
+  let shown: string | null = null;
   let wave: Wave = { kind: 'sine', hz: 1000 };
   let tick = 0;
   let notReady = r.int(120, 300);
@@ -75,13 +89,22 @@ export const labBoard: DeviceProgram = async (d: Device) => {
   };
 
   const temperature = (at: number, ready: boolean): string => {
-    if (!ready) return 'T1 not ready';
+    if (!ready) {
+      shown = null;
+      return 'T1 not ready';
+    }
     const k = WARM_TAU / (at + WARM_TAU);
-    return `T1 ${(31 - 6 * k * k + noise).toFixed(2)} C`;
+    shown = (31 - 6 * k * k + noise).toFixed(2);
+    return `T1 ${shown} C`;
   };
 
   const status = (at: number, ready = true): string =>
     `Internal, ${RATE} samples/s, ${describe(at)}, clock locked, ${temperature(at, ready)}`;
+
+  const printStatus = (at: number, ready = true): void => {
+    d.print(status(at, ready));
+    record?.(at, shown);
+  };
 
   const answer = (text: string): void => {
     d.print(`> ${text}`);
@@ -96,7 +119,7 @@ export const labBoard: DeviceProgram = async (d: Device) => {
         help();
         return;
       case 'status':
-        d.print(status(d.time()));
+        printStatus(d.time());
         return;
       case 'sine':
         if (!(num >= 1 && num <= 1_000_000)) d.print(`Bad value: ${arg ?? '(none)'} (1 to 1000000 Hz)`);
@@ -143,7 +166,7 @@ export const labBoard: DeviceProgram = async (d: Device) => {
       noise += 0.3 * (0.02 * r.gauss() - noise);
       const ready = tick !== notReady;
       if (!ready) notReady += r.int(120, 300);
-      if (d.signals().dtr) d.print(status(due, ready));
+      if (d.signals().dtr) printStatus(due, ready);
       tick++;
       continue;
     }
@@ -162,4 +185,4 @@ export const labBoard: DeviceProgram = async (d: Device) => {
       }
     }
   }
-};
+}
